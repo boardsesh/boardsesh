@@ -23,9 +23,15 @@ const MAX_RETRY_AFTER_SECONDS = 24 * 60 * 60;
 
 /** Remote creates have no public idempotency key: only a definite rejection is safe to retry. */
 export function classifyCreateFailure(error: unknown): 'rate_limited' | 'rejected' | 'uncertain' {
-  if (!(error instanceof IntegrationHttpError)) return 'uncertain';
-  if (error.statusCode === 429) return 'rate_limited';
-  if (error.statusCode >= 400 && error.statusCode < 500 && error.statusCode !== 408) return 'rejected';
+  if (!(error instanceof IntegrationHttpError)) {
+    return 'uncertain';
+  }
+  if (error.statusCode === 429) {
+    return 'rate_limited';
+  }
+  if (error.statusCode >= 400 && error.statusCode < 500 && error.statusCode !== 408) {
+    return 'rejected';
+  }
   return 'uncertain';
 }
 
@@ -65,7 +71,9 @@ export async function executeIntegrationExport(context: BackgroundJobContext, ex
     .from(integrationExports)
     .where(eq(integrationExports.id, exportId))
     .limit(1);
-  if (!row || row.jobRunId !== context.runId || !['queued', 'uploading'].includes(row.status)) return;
+  if (!row || row.jobRunId !== context.runId || !['queued', 'uploading'].includes(row.status)) {
+    return;
+  }
   if (row.status === 'uploading' || row.dispatchedAt) {
     // This is a resumed job whose predecessor might have created the activity.
     await settle(context, row, 'uncertain', 'The previous upload outcome could not be confirmed');
@@ -93,7 +101,9 @@ export async function executeIntegrationExport(context: BackgroundJobContext, ex
     // Reauthorize current session access, while preserving the accepted snapshot.
     await requirePersonalSessionExportAccess(row.sessionId, row.userId, context.database);
   } catch (error) {
-    if (!(error instanceof PersonalSessionExportError)) throw new BackgroundJobError('INTEGRATION_ACCESS_UNAVAILABLE');
+    if (!(error instanceof PersonalSessionExportError)) {
+      throw new BackgroundJobError('INTEGRATION_ACCESS_UNAVAILABLE');
+    }
     await settle(context, row, 'cancelled', 'Export is no longer available');
     return;
   }
@@ -141,8 +151,9 @@ export async function executeIntegrationExport(context: BackgroundJobContext, ex
       currentCredential.status !== 'active' ||
       (row.trigger === 'automatic' &&
         !(await canAutomaticallyExportSession(database, currentCredential, row.sessionId)))
-    )
+    ) {
       return null;
+    }
     const [claimed] = await database
       .update(integrationExports)
       .set({
@@ -195,7 +206,9 @@ export async function executeIntegrationExport(context: BackgroundJobContext, ex
           )
           .limit(1)
           .for('update');
-        if (!current) return;
+        if (!current) {
+          return;
+        }
         const followUp = await context.enqueue(database, {
           family: 'integration-export',
           payload: { exportId: row.id.toString() },
@@ -267,8 +280,9 @@ export async function executeIntegrationExport(context: BackgroundJobContext, ex
       !currentExport ||
       currentExport.jobRunId !== context.runId ||
       !['uploading', 'uncertain'].includes(currentExport.status)
-    )
+    ) {
       throw new BackgroundJobError('INTEGRATION_ATTEMPT_LOST', { retryable: false });
+    }
     const stillAuthorized =
       currentCredential?.status === 'active' &&
       currentCredential.connectionGeneration === row.connectionGeneration &&
@@ -294,8 +308,12 @@ export async function executeIntegrationExport(context: BackgroundJobContext, ex
         ),
       )
       .returning({ id: integrationExports.id });
-    if (!saved) throw new BackgroundJobError('INTEGRATION_ATTEMPT_LOST', { retryable: false });
-    if (!stillAuthorized) return;
+    if (!saved) {
+      throw new BackgroundJobError('INTEGRATION_ATTEMPT_LOST', { retryable: false });
+    }
+    if (!stillAuthorized) {
+      return;
+    }
     await database
       .update(integrationCredentials)
       .set({ lastSyncAt: new Date(), updatedAt: new Date() })

@@ -386,11 +386,19 @@ function kindFor(site: ArgumentSite): SeedKind | null {
  * reason — which is the correct outcome, not a gap.
  */
 function fallbackValue(argName: string, type: GraphQLType): unknown {
-  if (argName === 'limit' || argName === 'pageSize' || argName === 'first') return 20;
-  if (argName === 'page') return 1;
-  if (argName === 'offset' || argName === 'sinceSequence') return 0;
+  if (argName === 'limit' || argName === 'pageSize' || argName === 'first') {
+    return 20;
+  }
+  if (argName === 'page') {
+    return 1;
+  }
+  if (argName === 'offset' || argName === 'sinceSequence') {
+    return 0;
+  }
   const named = namedType(type);
-  if (isEnumType(named)) return named.getValues()[0]?.name ?? null;
+  if (isEnumType(named)) {
+    return named.getValues()[0]?.name ?? null;
+  }
   switch (named.name) {
     case 'Int':
       return 0;
@@ -408,7 +416,9 @@ function fallbackValue(argName: string, type: GraphQLType): unknown {
 
 function namedType(type: GraphQLType): GraphQLNamedType {
   let current: GraphQLType = type;
-  while (isNonNullType(current) || isListType(current)) current = current.ofType;
+  while (isNonNullType(current) || isListType(current)) {
+    current = current.ofType;
+  }
   return current as GraphQLNamedType;
 }
 
@@ -445,11 +455,15 @@ function buildArguments(
       // validation error rather than a search of the wall.
       if (isNonNullType(arg.type) || nestedKinds.size > 0) {
         values[arg.name] = nested;
-        for (const nestedKind of nestedKinds) kindsSeen.add(nestedKind);
+        for (const nestedKind of nestedKinds) {
+          kindsSeen.add(nestedKind);
+        }
       }
       continue;
     }
-    if (isNonNullType(arg.type)) values[arg.name] = fallbackValue(arg.name, arg.type);
+    if (isNonNullType(arg.type)) {
+      values[arg.name] = fallbackValue(arg.name, arg.type);
+    }
   }
   return values;
 }
@@ -472,11 +486,17 @@ function stripNonNull(type: GraphQLType): GraphQLType {
  * own sweep row if it is a root field.
  */
 function selectionSetFor(type: GraphQLNamedType, depth: number, visiting: Set<string>): string | null {
-  if (isLeafType(type)) return null;
-  if (depth <= 0 || visiting.has(type.name)) return ' { __typename }';
+  if (isLeafType(type)) {
+    return null;
+  }
+  if (depth <= 0 || visiting.has(type.name)) {
+    return ' { __typename }';
+  }
 
   const possible = isObjectType(type) ? [type] : schemaPossibleTypes(type);
-  if (possible.length === 0) return ' { __typename }';
+  if (possible.length === 0) {
+    return ' { __typename }';
+  }
 
   const nextVisiting = new Set(visiting).add(type.name);
   const parts: string[] = ['__typename'];
@@ -495,15 +515,21 @@ function selectionSetFor(type: GraphQLNamedType, depth: number, visiting: Set<st
 function objectBody(objectType: GraphQLObjectType, depth: number, visiting: Set<string>): string[] {
   const body: string[] = [];
   for (const field of Object.values(objectType.getFields()) as GraphQLField<unknown, unknown>[]) {
-    if (field.args.some((arg) => isNonNullType(arg.type))) continue;
+    if (field.args.some((arg) => isNonNullType(arg.type))) {
+      continue;
+    }
     const fieldNamed = namedType(field.type);
     if (isLeafType(fieldNamed)) {
       body.push(field.name);
       continue;
     }
-    if (depth <= 1) continue;
+    if (depth <= 1) {
+      continue;
+    }
     const nested = selectionSetFor(fieldNamed, depth - 1, visiting);
-    if (nested) body.push(`${field.name}${nested}`);
+    if (nested) {
+      body.push(`${field.name}${nested}`);
+    }
   }
   return body;
 }
@@ -529,7 +555,9 @@ function schemaPossibleTypes(type: GraphQLNamedType): GraphQLObjectType[] {
  * longer payloads), numbers by equality.
  */
 function findSentinels(value: unknown, scanFor: Sentinel[], path = '', found: string[] = []): string[] {
-  if (value == null) return found;
+  if (value == null) {
+    return found;
+  }
   if (typeof value === 'string') {
     for (const sentinel of scanFor) {
       if (typeof sentinel.value === 'string' && value.includes(sentinel.value)) {
@@ -542,7 +570,9 @@ function findSentinels(value: unknown, scanFor: Sentinel[], path = '', found: st
   }
   if (typeof value === 'number') {
     for (const sentinel of scanFor) {
-      if (sentinel.value === value) found.push(`${sentinel.name} at ${path || '<root>'}`);
+      if (sentinel.value === value) {
+        found.push(`${sentinel.name} at ${path || '<root>'}`);
+      }
     }
     return found;
   }
@@ -785,11 +815,15 @@ function enumerateRows(): SweepRow[] {
   const enumerated: SweepRow[] = [];
   for (const rootName of ['Query', 'Subscription'] as const) {
     const root = rootName === 'Query' ? sweepSchema.getQueryType() : sweepSchema.getSubscriptionType();
-    if (!root) continue;
+    if (!root) {
+      continue;
+    }
     for (const field of Object.values(root.getFields()) as GraphQLField<unknown, unknown>[]) {
       const kindsSeen = new Set<SeedKind>();
       const variables = buildArguments(field.name, field.args, kindsSeen);
-      if (!isRelevant(kindsSeen)) continue;
+      if (!isRelevant(kindsSeen)) {
+        continue;
+      }
 
       const argumentList = field.args
         .filter((arg) => arg.name in variables)
@@ -858,7 +892,9 @@ async function withQueryDeadline<T>(work: Promise<T>, label: string, timeoutMs =
       }),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -1370,7 +1406,9 @@ beforeAll(async () => {
   rows = enumerateRows();
 
   for (const row of rows) {
-    if (!INTEGRATION_QUERY_KEYS.has(row.key)) outcomes.set(row.key, await captureViewers(row));
+    if (!INTEGRATION_QUERY_KEYS.has(row.key)) {
+      outcomes.set(row.key, await captureViewers(row));
+    }
   }
 
   // Preserve the live-session fixture for the other readers. Exports require
@@ -1381,7 +1419,9 @@ beforeAll(async () => {
     .set({ status: 'ended', endedAt: new Date(), timezone: 'UTC' })
     .where(eq(dbSchema.boardSessions.id, world.sessionId));
   const previewRow = rows.find(({ key }) => key === 'Query.integrationSessionPreview');
-  if (!previewRow) throw new Error('integrationSessionPreview must participate in the visibility sweep');
+  if (!previewRow) {
+    throw new Error('integrationSessionPreview must participate in the visibility sweep');
+  }
   // Exercise the live personal-facts read before a saved snapshot can hide it.
   unsavedIntegrationPreview = await captureViewers(previewRow);
   const snapshot = await loadPersonalSessionExport(world.sessionId, OWNER);
@@ -1433,7 +1473,9 @@ describe('the spray-wall visibility sweep', () => {
   it('keeps private session export links and both live and saved recap cards owner-only', () => {
     const status = outcomes.get('Query.sessionIntegrationExport');
     const savedPreview = outcomes.get('Query.integrationSessionPreview');
-    if (!status || !savedPreview) throw new Error('Both Strava session readers must participate in the sweep');
+    if (!status || !savedPreview) {
+      throw new Error('Both Strava session readers must participate in the sweep');
+    }
     expect(status.owner).toMatchObject({
       errorMessages: [],
       data: {
@@ -1473,7 +1515,9 @@ describe('the spray-wall visibility sweep', () => {
   it('keeps catalogue-only public related content empty for spray walls, including their owner', () => {
     const perViewer = outcomes.get('Query.publicClimbRelatedContent');
     expect(perViewer).toBeDefined();
-    if (!perViewer) throw new Error('publicClimbRelatedContent must participate in the visibility sweep');
+    if (!perViewer) {
+      throw new Error('publicClimbRelatedContent must participate in the visibility sweep');
+    }
     for (const viewer of VIEWERS) {
       expect(perViewer[viewer.name].errorMessages, viewer.name).toEqual([]);
       expect(perViewer[viewer.name].data, viewer.name).toMatchObject({
@@ -1488,7 +1532,9 @@ describe('the spray-wall visibility sweep', () => {
 
   it('returns the dormant session configuration to the private wall owner only', () => {
     const perViewer = outcomes.get('Query.sessionRestoreBoardPath');
-    if (!perViewer) throw new Error('sessionRestoreBoardPath must participate in the visibility sweep');
+    if (!perViewer) {
+      throw new Error('sessionRestoreBoardPath must participate in the visibility sweep');
+    }
     expect(perViewer.owner).toMatchObject({ data: { sessionRestoreBoardPath: world.boardPath }, errorMessages: [] });
     expect(perViewer.stranger).toMatchObject({ data: { sessionRestoreBoardPath: null }, errorMessages: [] });
     expect(perViewer.anonymous.data).toEqual({ sessionRestoreBoardPath: null });
@@ -1497,7 +1543,9 @@ describe('the spray-wall visibility sweep', () => {
 
   it('honors and revokes a wall grant on both named and positional restore paths', async () => {
     const row = rows.find(({ key }) => key === 'Query.sessionRestoreBoardPath');
-    if (!row || !world.wallSlug) throw new Error('Expected a restore reader and a named spray wall');
+    if (!row || !world.wallSlug) {
+      throw new Error('Expected a restore reader and a named spray wall');
+    }
     const { boardSessions, resourceGrants, resourcePrivacy } = dbSchema;
     // setup.ts resets durable sessions before each test. The new dormant
     // session is unlisted, so holding its ID opens the session itself.
@@ -1549,7 +1597,9 @@ describe('the spray-wall visibility sweep', () => {
   it('serves a private spray wall’s grade batch to its owner while refusing anonymous and stranger readers', () => {
     const perViewer = outcomes.get('Query.boardPresenceClimbGrades');
     expect(perViewer).toBeDefined();
-    if (!perViewer) throw new Error('boardPresenceClimbGrades must participate in the visibility sweep');
+    if (!perViewer) {
+      throw new Error('boardPresenceClimbGrades must participate in the visibility sweep');
+    }
     expect(perViewer.owner.errorMessages).toEqual([]);
     // The UUID is a caller-supplied echo, so a non-null grade is the positive
     // control that proves this query reached the seeded private wall's stats.
@@ -1565,7 +1615,9 @@ describe('the spray-wall visibility sweep', () => {
   it('discovers a published public gym wall but never private, unlisted, or moderated walls, even for owners', async () => {
     const row = rows.find((candidate) => candidate.key === 'Query.boardDiscovery');
     expect(row).toBeDefined();
-    if (!row) throw new Error('boardDiscovery must participate in the visibility sweep');
+    if (!row) {
+      throw new Error('boardDiscovery must participate in the visibility sweep');
+    }
     const [originalBoard] = await db
       .select({
         isPublic: userBoards.isPublic,
@@ -1580,7 +1632,9 @@ describe('the spray-wall visibility sweep', () => {
       .where(eq(sprayWalls.boardUuid, world.wallUuid));
     expect(originalBoard).toBeDefined();
     expect(originalWall).toBeDefined();
-    if (!originalBoard || !originalWall) throw new Error('The seeded discovery wall must exist');
+    if (!originalBoard || !originalWall) {
+      throw new Error('The seeded discovery wall must exist');
+    }
 
     try {
       await db
@@ -1781,7 +1835,9 @@ describe('the spray-wall visibility sweep', () => {
           outcome.errorMessages,
           scanFor.filter((sentinel) => sentinel.kind === 'secret'),
         );
-        for (const hit of [...inData, ...inErrors]) leaks.push(`${row.key} → ${viewer}: ${hit}`);
+        for (const hit of [...inData, ...inErrors]) {
+          leaks.push(`${row.key} → ${viewer}: ${hit}`);
+        }
       }
     }
     expect(leaks).toEqual([]);
@@ -2241,7 +2297,9 @@ describe('references to a hard-deleted spray climb', () => {
             ...findSentinels(outcome.data, orphanSentinels),
             ...findSentinels(outcome.errorMessages, orphanSentinels),
           ];
-          for (const hit of hits) leaks.push(`${row.key} → ${viewer}: ${hit}`);
+          for (const hit of hits) {
+            leaks.push(`${row.key} → ${viewer}: ${hit}`);
+          }
         }
       }
       expect(leaks).toEqual([]);
@@ -2730,8 +2788,11 @@ describe('private spray social references and anonymous aggregates', () => {
       const privateAnswer = await ask6037(viewer.ctx, document, {
         input: { entityType: 'tick', entityId: privateTickUuid },
       });
-      if (viewer.name === 'owner') expect(JSON.stringify(privateAnswer)).toContain(privateThreadBody);
-      else expect(privateAnswer).toEqual({ comments: { totalCount: 0, hasMore: false, comments: [] } });
+      if (viewer.name === 'owner') {
+        expect(JSON.stringify(privateAnswer)).toContain(privateThreadBody);
+      } else {
+        expect(privateAnswer).toEqual({ comments: { totalCount: 0, hasMore: false, comments: [] } });
+      }
       expect(
         JSON.stringify(
           await ask6037(viewer.ctx, document, { input: { entityType: 'tick', entityId: publicTickUuid } }),
@@ -2749,8 +2810,11 @@ describe('private spray social references and anonymous aggregates', () => {
         const rootAnswer = await ask6037(viewer.ctx, document, {
           input: { entityType: root.entityType, entityId: root.entityId },
         });
-        if (viewer.name === 'owner') expect(JSON.stringify(rootAnswer)).toContain(root.body);
-        else expect(rootAnswer).toEqual({ comments: { totalCount: 0, hasMore: false, comments: [] } });
+        if (viewer.name === 'owner') {
+          expect(JSON.stringify(rootAnswer)).toContain(root.body);
+        } else {
+          expect(rootAnswer).toEqual({ comments: { totalCount: 0, hasMore: false, comments: [] } });
+        }
       }
       for (const climbUuid of [deletedSprayUuid, deletedCatalogueUuid]) {
         expect(await ask6037(viewer.ctx, document, { input: { entityType: 'climb', entityId: climbUuid } })).toEqual({
@@ -2769,9 +2833,9 @@ describe('private spray social references and anonymous aggregates', () => {
         id: privateTickUuid,
         input: { entityType: 'tick', entityIds: [privateTickUuid, publicTickUuid] },
       });
-      if (viewer.name === 'owner')
+      if (viewer.name === 'owner') {
         expect(answer).toMatchObject({ voteSummary: { upvotes: 3, downvotes: 1, voteScore: 2 } });
-      else
+      } else {
         expect(answer).toMatchObject({
           voteSummary: { upvotes: 0, downvotes: 0, voteScore: 0, userVote: 0 },
           bulkVoteSummaries: [
@@ -2779,6 +2843,7 @@ describe('private spray social references and anonymous aggregates', () => {
             { entityId: publicTickUuid, upvotes: 2 },
           ],
         });
+      }
       const commentAnswer = await ask6037(viewer.ctx, document, {
         type: 'comment',
         id: privateCommentUuid,
@@ -2796,17 +2861,18 @@ describe('private spray social references and anonymous aggregates', () => {
       'query Privacy($uuid: String!) { climbCommunityStatus(climbUuid: $uuid, boardType: "spray", angle: 40) { communityGrade isClassic openProposalCount freezeReason } bulkClimbCommunityStatus(climbUuids: [$uuid], boardType: "spray", angle: 40) { communityGrade isClassic } climbClassicStatus(climbUuid: $uuid, boardType: "spray") { isClassic } }';
     for (const viewer of privacyViewers) {
       const answer = await ask6037(viewer.ctx, document, { uuid: world.climbUuid });
-      if (viewer.name === 'owner')
+      if (viewer.name === 'owner') {
         expect(answer).toMatchObject({
           climbCommunityStatus: { communityGrade: '27', isClassic: true },
           climbClassicStatus: { isClassic: true },
         });
-      else
+      } else {
         expect(answer).toEqual({
           climbCommunityStatus: { communityGrade: null, isClassic: false, openProposalCount: 0, freezeReason: null },
           bulkClimbCommunityStatus: [{ communityGrade: null, isClassic: false }],
           climbClassicStatus: { isClassic: false },
         });
+      }
     }
     expect(await ask6037(ctxFor(OWNER), document, { uuid: deletedSprayUuid })).toMatchObject({
       climbCommunityStatus: { communityGrade: null, openProposalCount: 0 },
@@ -2871,7 +2937,9 @@ describe('private spray social references and anonymous aggregates', () => {
       expect(detail).toMatchObject({
         sessionDetail: { totalSends: viewer.name === 'owner' ? 3 : 1, participants: card?.participants },
       });
-      if (viewer.name !== 'owner') expect(JSON.stringify(detail)).not.toContain(privateTickUuid);
+      if (viewer.name !== 'owner') {
+        expect(JSON.stringify(detail)).not.toContain(privateTickUuid);
+      }
       const summary = await generateSessionSummary(sessionId, viewer.name === 'owner' ? OWNER : null);
       expect(summary?.totalSends).toBe(3);
       expect(

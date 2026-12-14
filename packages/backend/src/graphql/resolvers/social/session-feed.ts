@@ -155,7 +155,9 @@ function featuredBetaRowsFromResult(result: unknown): FeaturedBetaRow[] {
 
 function parseDailySessionId(sessionId: string): DailySessionId | null {
   const match = /^daily:([^:]+):(\d{4}-\d{2}-\d{2})$/.exec(sessionId);
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   return { userId: match[1], day: match[2] };
 }
 
@@ -164,7 +166,9 @@ async function resolveBoardDailySession(
   tickUuid: string,
   viewerUserId: string | null,
 ): Promise<DailySessionId | null> {
-  if (!(await canAccessResource('board', boardUuid, viewerUserId))) return null;
+  if (!(await canAccessResource('board', boardUuid, viewerUserId))) {
+    return null;
+  }
   // The anchor is a readable log on this exact wall. Resolve its author and
   // date on the primary so a copied card cannot restore a moved or private log.
   const [anchor] = await db
@@ -211,14 +215,18 @@ export async function getSessionFeed(
   const participantFilterEnabled = !!userId || followingOnly;
 
   if (followingOnly) {
-    if (!ctx) throw new Error('Authentication required to perform this operation');
+    if (!ctx) {
+      throw new Error('Authentication required to perform this operation');
+    }
     requireAuthenticated(ctx);
   }
   const viewerUserId = ctx?.isAuthenticated ? (ctx.userId ?? null) : null;
-  if (userId && !(await canViewActivityIdentity(userId, viewerUserId)))
+  if (userId && !(await canViewActivityIdentity(userId, viewerUserId))) {
     return { sessions: [], cursor: null, hasMore: false };
-  if (validatedInput.boardUuid && !(await canAccessResource('board', validatedInput.boardUuid, viewerUserId)))
+  }
+  if (validatedInput.boardUuid && !(await canAccessResource('board', validatedInput.boardUuid, viewerUserId))) {
     return { sessions: [], cursor: null, hasMore: false };
+  }
 
   const offset = !pagination && validatedInput.cursor ? (decodeOffsetCursor(validatedInput.cursor) ?? 0) : 0;
 
@@ -738,18 +746,27 @@ export const sessionFeedQueries = {
     { sessionId, aggregateOnly = false }: { sessionId: string; aggregateOnly?: boolean },
     ctx?: ConnectionContext,
   ): Promise<SessionDetail | null> => {
-    if (!sessionId) return null;
+    if (!sessionId) {
+      return null;
+    }
     const viewerUserId = ctx?.isAuthenticated ? (ctx.userId ?? null) : null;
     const boardDailyMatch = /^daily:board:([^:]+):([^:]+)$/.exec(sessionId);
-    if (sessionId.startsWith('daily:board:') && !boardDailyMatch) return null;
+    if (sessionId.startsWith('daily:board:') && !boardDailyMatch) {
+      return null;
+    }
     const dailySession = boardDailyMatch
       ? await resolveBoardDailySession(boardDailyMatch[1], boardDailyMatch[2], viewerUserId)
       : parseDailySessionId(sessionId);
-    if (boardDailyMatch && !dailySession) return null;
+    if (boardDailyMatch && !dailySession) {
+      return null;
+    }
     if (dailySession) {
-      if (dailySession.boardId == null && !(await canViewActivityIdentity(dailySession.userId, viewerUserId)))
+      if (dailySession.boardId == null && !(await canViewActivityIdentity(dailySession.userId, viewerUserId))) {
         return null;
-    } else if (!aggregateOnly && !(await canAccessResource('session', sessionId, ctx?.userId))) return null;
+      }
+    } else if (!aggregateOnly && !(await canAccessResource('session', sessionId, ctx?.userId))) {
+      return null;
+    }
 
     const [partySession] = dailySession
       ? []
@@ -859,7 +876,9 @@ export const sessionFeedQueries = {
       .orderBy(desc(dbSchema.boardseshTicks.climbedAt));
 
     if (tickRows.length === 0) {
-      if (!viewerUserId || dailySession || aggregateOnly) return null;
+      if (!viewerUserId || dailySession || aggregateOnly) {
+        return null;
+      }
       // Partner history includes completed sessions without ticks. Keep those
       // readable by their owner/recorded participants without making sessions
       // whose ticks were privacy-filtered into empty public pages.
@@ -879,7 +898,9 @@ export const sessionFeedQueries = {
           ),
         )
         .limit(1);
-      if (!emptySession) return null;
+      if (!emptySession) {
+        return null;
+      }
       const ownsSession = emptySession.createdByUserId === viewerUserId;
       const durationSeconds = recordedSessionDuration(emptySession.startedAt, emptySession.endedAt);
       return {
@@ -1267,7 +1288,9 @@ async function fetchParticipants(
   userIds: string[],
   viewerUserId: string | null | undefined,
 ): Promise<SessionFeedParticipant[]> {
-  if (userIds.length === 0) return [];
+  if (userIds.length === 0) {
+    return [];
+  }
 
   // A policy read (who appears, by the same rule as the tick list), so the primary.
   const participantRows = await db.execute(sql`
@@ -1356,7 +1379,9 @@ async function fetchParticipantsBatch(
   { boardIdFilter, snapshotAt }: SessionFeedFilterOptions,
   viewerUserId: string | null | undefined,
 ): Promise<Map<string, SessionFeedParticipant[]>> {
-  if (sessionIds.length === 0) return new Map();
+  if (sessionIds.length === 0) {
+    return new Map();
+  }
 
   const batchTickFilter = tickScopeFilter(boardIdFilter, snapshotAt);
 
@@ -1433,7 +1458,9 @@ function foldGradeDistributionRows(rows: GradeDistributionRow[]): Map<string, Se
   const bucketsBySession = new Map<string, Map<string, SessionGradeDistributionItem>>();
   for (const row of rows) {
     const grade = getGradeLabel(row.diff_num, row.board_type);
-    if (!grade) continue;
+    if (!grade) {
+      continue;
+    }
     const buckets = bucketsBySession.get(row.session_id) ?? new Map<string, SessionGradeDistributionItem>();
     const bucket = buckets.get(grade);
     if (bucket) {
@@ -1456,7 +1483,9 @@ async function fetchGradeDistributionBatch(
   sessionIds: string[],
   { boardIdFilter, userIdFilter, snapshotAt }: SessionFeedFilterOptions,
 ): Promise<Map<string, SessionGradeDistributionItem[]>> {
-  if (sessionIds.length === 0) return new Map();
+  if (sessionIds.length === 0) {
+    return new Map();
+  }
 
   const batchTickFilter = tickScopeFilter(boardIdFilter, snapshotAt);
   const batchUserFilter = userIdFilter !== null ? sql`AND t.user_id = ${userIdFilter}` : sql``;
@@ -1500,7 +1529,9 @@ async function fetchSessionMetaBatch(
 ): Promise<
   Map<string, { name: string | null; goal: string | null; notes: string | null; ownerUserId: string | null }>
 > {
-  if (sessionIds.length === 0) return new Map();
+  if (sessionIds.length === 0) {
+    return new Map();
+  }
 
   const map = new Map<
     string,
@@ -1533,7 +1564,9 @@ async function fetchBoardTypesBatch(
   sessionIds: string[],
   { boardIdFilter, userIdFilter, snapshotAt }: SessionFeedFilterOptions,
 ): Promise<Map<string, string[]>> {
-  if (sessionIds.length === 0) return new Map();
+  if (sessionIds.length === 0) {
+    return new Map();
+  }
 
   const batchTickFilter = tickScopeFilter(boardIdFilter, snapshotAt);
   const batchUserFilter = userIdFilter !== null ? sql`AND t.user_id = ${userIdFilter}` : sql``;
@@ -1569,7 +1602,9 @@ async function fetchDailyParticipantsBatch(
   { boardIdFilter, snapshotAt }: SessionFeedFilterOptions,
   viewerUserId: string | null | undefined,
 ): Promise<Map<string, SessionFeedParticipant[]>> {
-  if (keys.length === 0) return new Map();
+  if (keys.length === 0) {
+    return new Map();
+  }
   const dailyRows = await dbRead.execute(sql`
     WITH daily_keys(session_id, user_id, day) AS (VALUES ${sql.join(
       keys.map((key) => sql`(${key.sessionId}, ${key.userId}, ${key.day}::date)`),
@@ -1720,7 +1755,9 @@ async function fetchTickHighlightsByUuid(
   viewerUserId: string | null | undefined,
   snapshotAt?: string,
 ): Promise<Map<string, SessionFeedTickHighlight>> {
-  if (tickUuids.length === 0) return new Map();
+  if (tickUuids.length === 0) {
+    return new Map();
+  }
 
   const result = await dbRead.execute(sql`
     SELECT
@@ -1770,7 +1807,9 @@ async function fetchHardestSendsBatch(
   viewerUserId: string | null | undefined,
 ): Promise<{ highlights: Map<string, SessionFeedTickHighlight>; coMemberVisible: Set<string> }> {
   const coMemberVisible = new Set<string>();
-  if (sessionIds.length === 0) return { highlights: new Map(), coMemberVisible };
+  if (sessionIds.length === 0) {
+    return { highlights: new Map(), coMemberVisible };
+  }
 
   const batchTickFilter = tickScopeFilter(boardIdFilter, snapshotAt);
   const batchUserFilter = userIdFilter !== null ? sql`AND t.user_id = ${userIdFilter}` : sql``;
@@ -1838,9 +1877,13 @@ async function fetchHardestSendsBatch(
   const ownerBoardsByUserId = await fetchOwnerBoards(rows.map((row) => row.userId));
   const highlights = new Map<string, SessionFeedTickHighlight>();
   for (const row of rows) {
-    if (!row.group_id) continue;
+    if (!row.group_id) {
+      continue;
+    }
     highlights.set(row.group_id, mapTickHighlightRow(row, ownerBoardsByUserId.get(row.userId) ?? []));
-    if (row.coMemberVisible) coMemberVisible.add(row.group_id);
+    if (row.coMemberVisible) {
+      coMemberVisible.add(row.group_id);
+    }
   }
   return { highlights, coMemberVisible };
 }
@@ -1850,7 +1893,9 @@ async function fetchDailyGradeDistributionBatch(
   { boardIdFilter, snapshotAt }: SessionFeedFilterOptions,
   viewerUserId: string | null | undefined,
 ): Promise<Map<string, SessionGradeDistributionItem[]>> {
-  if (dailyHighlightKeys.length === 0) return new Map();
+  if (dailyHighlightKeys.length === 0) {
+    return new Map();
+  }
 
   const batchTickFilter = tickScopeFilter(boardIdFilter, snapshotAt);
 
@@ -1945,7 +1990,9 @@ async function fetchBetaLinksByTick(
   viewerUserId: string | null | undefined,
 ): Promise<Map<string, BetaLinksGqlRow[]>> {
   const map = new Map<string, BetaLinksGqlRow[]>();
-  if (tickUuids.length === 0) return map;
+  if (tickUuids.length === 0) {
+    return map;
+  }
 
   const betaRows = await dbRead
     .select({
@@ -1973,7 +2020,9 @@ async function fetchBetaLinksByTick(
 
   for (const row of await blankHiddenBetaBoards(betaRows, viewerUserId)) {
     const tickUuid = row.betaLinkTickUuid;
-    if (!tickUuid) continue;
+    if (!tickUuid) {
+      continue;
+    }
     const existing = map.get(tickUuid);
     const mapped = mapBetaLinkRow(row);
     if (existing) {
@@ -1996,7 +2045,9 @@ async function fetchFeaturedBetaBatch(
     fetchDailyFeaturedBetaRows(dailyHighlightKeys, filterOptions, viewerUserId),
   ]);
   const betaRows = await blankHiddenBetaBoards([...sessionBetaRows, ...dailyBetaRows], viewerUserId);
-  if (betaRows.length === 0) return new Map();
+  if (betaRows.length === 0) {
+    return new Map();
+  }
 
   const tickHighlights = await fetchTickHighlightsByUuid(
     [...new Set(betaRows.map((row) => row.tickUuid))],
@@ -2006,7 +2057,9 @@ async function fetchFeaturedBetaBatch(
   const map = new Map<string, SessionFeedBetaHighlight>();
   for (const row of betaRows) {
     const tick = tickHighlights.get(row.tickUuid);
-    if (!tick) continue;
+    if (!tick) {
+      continue;
+    }
     map.set(row.groupId, { tick, betaLink: mapBetaLinkRow(row) });
   }
   return map;
@@ -2054,7 +2107,9 @@ async function fetchSessionFeaturedBetaRows(
   { boardIdFilter, userIdFilter, snapshotAt }: SessionFeedFilterOptions,
   viewerUserId: string | null | undefined,
 ): Promise<FeaturedBetaRow[]> {
-  if (sessionIds.length === 0) return [];
+  if (sessionIds.length === 0) {
+    return [];
+  }
 
   const batchTickFilter = tickScopeFilter(boardIdFilter, snapshotAt);
   const batchUserFilter = userIdFilter !== null ? sql`AND t.user_id = ${userIdFilter}` : sql``;
@@ -2105,7 +2160,9 @@ async function fetchDailyFeaturedBetaRows(
   { boardIdFilter, snapshotAt }: SessionFeedFilterOptions,
   viewerUserId: string | null | undefined,
 ): Promise<FeaturedBetaRow[]> {
-  if (dailyHighlightKeys.length === 0) return [];
+  if (dailyHighlightKeys.length === 0) {
+    return [];
+  }
 
   const batchTickFilter = tickScopeFilter(boardIdFilter, snapshotAt);
   const valuesSql = sql.join(

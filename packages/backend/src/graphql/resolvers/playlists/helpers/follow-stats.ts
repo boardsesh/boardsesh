@@ -12,7 +12,9 @@ export async function getPlaylistFollowStats(
 ): Promise<Map<string, { followerCount: number; isFollowedByMe: boolean }>> {
   const result = new Map<string, { followerCount: number; isFollowedByMe: boolean }>();
 
-  if (playlistUuids.length === 0) return result;
+  if (playlistUuids.length === 0) {
+    return result;
+  }
 
   // Follower counts
   const followerCounts = await db

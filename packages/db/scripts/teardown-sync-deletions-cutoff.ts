@@ -87,7 +87,9 @@ async function inspect(transaction: postgres.TransactionSql): Promise<Inspection
       FROM pg_catalog.pg_proc AS procedure
       WHERE procedure.oid <> ${helperOid} AND procedure.prosrc LIKE '%sync_deletions_safe_cutoff%'
     `;
-    for (const { dependant } of [...dependants, ...callers]) blockers.push(`${HELPER} is used by ${dependant}`);
+    for (const { dependant } of [...dependants, ...callers]) {
+      blockers.push(`${HELPER} is used by ${dependant}`);
+    }
   }
 
   if (ownerOid !== null) {
@@ -108,7 +110,9 @@ async function inspect(transaction: postgres.TransactionSql): Promise<Inspection
           AND dependency.dbid = (SELECT oid FROM pg_catalog.pg_database WHERE datname = pg_catalog.current_database())
         )
     `;
-    for (const { dependant } of ownerships) blockers.push(`${OWNER_ROLE} still owns or holds ${dependant}`);
+    for (const { dependant } of ownerships) {
+      blockers.push(`${OWNER_ROLE} still owns or holds ${dependant}`);
+    }
 
     const memberships = await transaction<{ granted: string; member: string }[]>`
       SELECT granted.rolname AS granted, member.rolname AS member
@@ -118,7 +122,9 @@ async function inspect(transaction: postgres.TransactionSql): Promise<Inspection
       WHERE membership.roleid = ${ownerOid}
          OR (membership.member = ${ownerOid} AND granted.rolname <> 'pg_read_all_stats')
     `;
-    for (const { granted, member } of memberships) blockers.push(`role membership ${member} -> ${granted}`);
+    for (const { granted, member } of memberships) {
+      blockers.push(`role membership ${member} -> ${granted}`);
+    }
   }
 
   return { helperOid, ownerOid, blockers };
@@ -126,7 +132,9 @@ async function inspect(transaction: postgres.TransactionSql): Promise<Inspection
 
 function describePlan({ helperOid, ownerOid }: Inspection): string[] {
   const steps: string[] = [];
-  if (helperOid !== null) steps.push(`DROP FUNCTION ${HELPER}`);
+  if (helperOid !== null) {
+    steps.push(`DROP FUNCTION ${HELPER}`);
+  }
   if (ownerOid !== null) {
     steps.push(`REVOKE pg_read_all_stats FROM ${OWNER_ROLE}`, `DROP ROLE ${OWNER_ROLE}`);
   }
@@ -134,7 +142,9 @@ function describePlan({ helperOid, ownerOid }: Inspection): string[] {
 }
 
 if (!adminUrl) {
-  if (process.argv.includes('--apply')) throw new Error('SYNC_CUTOFF_ADMIN_DATABASE_URL is required with --apply');
+  if (process.argv.includes('--apply')) {
+    throw new Error('SYNC_CUTOFF_ADMIN_DATABASE_URL is required with --apply');
+  }
   console.log(`Plan: drop ${HELPER}, revoke pg_read_all_stats from ${OWNER_ROLE}, then drop ${OWNER_ROLE}.`);
   console.log('Set SYNC_CUTOFF_ADMIN_DATABASE_URL to inspect a database; add --apply to remove them.');
 } else {
@@ -147,15 +157,23 @@ if (!adminUrl) {
       if (inspection.blockers.length > 0) {
         throw new Error(`Refusing to remove the cutoff helper:\n  - ${inspection.blockers.join('\n  - ')}`);
       }
-      if (steps.length === 0) return { steps, applied: false };
-      if (!apply) return { steps, applied: false };
+      if (steps.length === 0) {
+        return { steps, applied: false };
+      }
+      if (!apply) {
+        return { steps, applied: false };
+      }
 
       const [privileges] = await transaction<{ superuser: boolean }[]>`
         SELECT rolsuper AS superuser FROM pg_catalog.pg_roles WHERE rolname = current_user
       `;
-      if (!privileges.superuser) throw new Error('Teardown requires a superuser, like the bootstrap');
+      if (!privileges.superuser) {
+        throw new Error('Teardown requires a superuser, like the bootstrap');
+      }
 
-      if (inspection.helperOid !== null) await transaction.unsafe(`DROP FUNCTION ${HELPER}`);
+      if (inspection.helperOid !== null) {
+        await transaction.unsafe(`DROP FUNCTION ${HELPER}`);
+      }
       if (inspection.ownerOid !== null) {
         await transaction.unsafe(`REVOKE pg_read_all_stats FROM ${OWNER_ROLE}`);
         await transaction.unsafe(`DROP ROLE ${OWNER_ROLE}`);
@@ -164,7 +182,9 @@ if (!adminUrl) {
       // The contract the migration ACL preflight runs: with no helper it
       // passes only when stream_at is gone too.
       const [contract] = await transaction.unsafe<{ matches: boolean }[]>(contractSql);
-      if (!contract.matches) throw new Error('Cutoff contract does not hold after teardown; rolled back');
+      if (!contract.matches) {
+        throw new Error('Cutoff contract does not hold after teardown; rolled back');
+      }
       return { steps, applied: true };
     });
     if (outcome.steps.length === 0) {

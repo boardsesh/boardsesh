@@ -81,7 +81,9 @@ export async function getSessionIntegrationExport(
   sessionId: string,
 ): Promise<IntegrationExportResult | null> {
   let row = await findExportRow(provider, userId, sessionId);
-  if (!row) return null;
+  if (!row) {
+    return null;
+  }
   if ((row.status === 'queued' || row.status === 'uploading') && row.jobRunId) {
     await reconcileBackgroundJobRun(db, row.jobRunId);
     const [run] = await db.select().from(backgroundJobRuns).where(eq(backgroundJobRuns.id, row.jobRunId)).limit(1);
@@ -124,8 +126,9 @@ export async function syncPartySessionForUser(
   const existingResult = await getSessionIntegrationExport(userId, provider, sessionId);
   // Reopening a recap is not consent to retry a stopped export. Automatic 429
   // retries are bounded by the worker; all other retries require the share button.
-  if (existingResult && (options.automatic || !['FAILED', 'CANCELLED'].includes(existingResult.state)))
+  if (existingResult && (options.automatic || !['FAILED', 'CANCELLED'].includes(existingResult.state))) {
     return existingResult;
+  }
   const snapshot = await loadPersonalSessionExport(sessionId, userId);
   const boss = requireJobQueue();
   const result = await db.transaction(async (transaction) => {
@@ -136,7 +139,9 @@ export async function syncPartySessionForUser(
       .where(and(eq(integrationCredentials.provider, provider), eq(integrationCredentials.userId, userId)))
       .limit(1)
       .for('update');
-    if (!credential) throw new Error('Integration not connected');
+    if (!credential) {
+      throw new Error('Integration not connected');
+    }
     if (credential.status !== 'active') {
       throw new Error('Integration credential is not usable');
     }
@@ -180,7 +185,9 @@ export async function syncPartySessionForUser(
         )
         .limit(1)
         .for('update');
-      if (!existing) throw new Error('Export could not be queued');
+      if (!existing) {
+        throw new Error('Export could not be queued');
+      }
       // Only known pre-create failures/rejections may retry. Legacy rows are ambiguous.
       if (
         options.automatic ||
@@ -198,7 +205,9 @@ export async function syncPartySessionForUser(
         .where(eq(integrationExports.id, existing.id))
         .returning();
     }
-    if (!claimed) throw new Error('Export could not be queued');
+    if (!claimed) {
+      throw new Error('Export could not be queued');
+    }
     const queued = await enqueueBackgroundJobOn(transaction, boss, {
       family: 'integration-export',
       payload: { exportId: claimed.id.toString() },
@@ -207,7 +216,9 @@ export async function syncPartySessionForUser(
       // predecessor still occupying a retry slot during a deliberate safe retry.
       singletonKey: runId,
     });
-    if (queued.runId !== runId) throw new Error('Export job identity changed');
+    if (queued.runId !== runId) {
+      throw new Error('Export job identity changed');
+    }
     return mapExportRowToResult(claimed);
   });
   return result;
@@ -229,7 +240,9 @@ export async function autoSyncSessionForUser(sessionId: string, userId: string):
   // Unlike historical session-end fan-out, finalization propagates enqueue
   // failures so the phone can retry and never mistake dropped work for success.
   for (const credential of credentials) {
-    if (!(await canAutomaticallyExportSession(db, credential, sessionId))) continue;
+    if (!(await canAutomaticallyExportSession(db, credential, sessionId))) {
+      continue;
+    }
     await syncPartySessionForUser(credential.provider as ProviderName, userId, sessionId, { automatic: true });
   }
 }

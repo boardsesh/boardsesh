@@ -84,11 +84,19 @@ function createGate(initialLastSequence: number | null): SessionConnectionGate &
       return this.lastSequence;
     },
     decideReconnectStrategy({ lastSequence, serverSequence, serverStateHash, localStateHash }) {
-      if (lastSequence === null) return 'full-sync';
+      if (lastSequence === null) {
+        return 'full-sync';
+      }
       const gap = serverSequence - lastSequence;
-      if (gap > 0 && gap <= 100) return 'delta-replay';
-      if (gap > 100) return 'full-sync';
-      if (gap === 0) return localStateHash !== serverStateHash ? 'full-sync' : 'none';
+      if (gap > 0 && gap <= 100) {
+        return 'delta-replay';
+      }
+      if (gap > 100) {
+        return 'full-sync';
+      }
+      if (gap === 0) {
+        return localStateHash !== serverStateHash ? 'full-sync' : 'none';
+      }
       return 'none';
     },
   };
@@ -684,7 +692,9 @@ describe('createSessionConnectionController', () => {
     let joinShouldFail = true;
     const harness = createHarness({
       join: async () => {
-        if (joinShouldFail) return null;
+        if (joinShouldFail) {
+          return null;
+        }
         return { queueState: { sequence: 1, stateHash: 'h1' }, label: 'ok' };
       },
     });

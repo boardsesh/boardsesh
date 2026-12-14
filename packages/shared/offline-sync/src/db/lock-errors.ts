@@ -59,19 +59,27 @@ const BUSY_CONTROL_BYTE = String.fromCharCode(5);
 const BUSY_RESULT_CODE = new RegExp(`error code\\s*(?:${BUSY_CONTROL_BYTE}|5)\\s*:`, 'i');
 
 function isLockedLink(error: unknown): boolean {
-  if (error instanceof WriteQueueTimeoutError) return true;
+  if (error instanceof WriteQueueTimeoutError) {
+    return true;
+  }
   const message = messageOf(error);
   if (message !== null) {
-    if (LOCK_MARKERS.test(message)) return true;
+    if (LOCK_MARKERS.test(message)) {
+      return true;
+    }
     // Secondary: the busy result code only counts when the message ALSO says
     // something about a lock. On its own it would swallow unrelated errors that
     // happen to carry an "Error code N:" prefix.
-    if (BUSY_RESULT_CODE.test(message) && /lock/i.test(message)) return true;
+    if (BUSY_RESULT_CODE.test(message) && /lock/i.test(message)) {
+      return true;
+    }
   }
 
   if (error !== null && typeof error === 'object') {
     const code = (error as { code?: unknown }).code;
-    if (typeof code === 'string' && LOCK_MARKERS.test(code)) return true;
+    if (typeof code === 'string' && LOCK_MARKERS.test(code)) {
+      return true;
+    }
   }
 
   return false;

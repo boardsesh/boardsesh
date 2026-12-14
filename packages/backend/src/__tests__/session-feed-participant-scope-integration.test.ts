@@ -102,7 +102,9 @@ const cleanup = async () => {
 
 const findSession = (result: SessionFeedResult) => {
   const session = result.sessions.find((s) => s.sessionId === SESSION_ID);
-  if (!session) throw new Error(`Seeded session ${SESSION_ID} missing from feed result`);
+  if (!session) {
+    throw new Error(`Seeded session ${SESSION_ID} missing from feed result`);
+  }
   return session;
 };
 

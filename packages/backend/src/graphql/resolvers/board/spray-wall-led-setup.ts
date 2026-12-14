@@ -69,9 +69,13 @@ export const sprayWallLedSetupQueries = {
     const validatedUuid = validateInput(UUIDSchema, boardUuid, 'boardUuid');
     // Joined to the wall, so this is null for every board that is not a spray wall.
     const loaded = await loadWall('uuid', validatedUuid);
-    if (!loaded) return null;
+    if (!loaded) {
+      return null;
+    }
     const { wall, board } = loaded;
-    if (!(await sprayBoardRowIsReadable(board, ctx.userId, 'capability', db))) return null;
+    if (!(await sprayBoardRowIsReadable(board, ctx.userId, 'capability', db))) {
+      return null;
+    }
 
     const [row] = await db
       .select()
@@ -97,16 +101,22 @@ export const sprayWallLedSetupMutations = {
     );
 
     const loaded = await loadWall('uuid', boardUuid);
-    if (!loaded) throw notFound();
+    if (!loaded) {
+      throw notFound();
+    }
     const { wall, board } = loaded;
     if (!(await canEditBoard(ctx.userId!, board))) {
       // Whether someone else's wall exists is only worth telling a viewer who can see it.
-      if (!(await sprayBoardRowIsReadable(board, ctx.userId, 'capability', db))) throw notFound();
+      if (!(await sprayBoardRowIsReadable(board, ctx.userId, 'capability', db))) {
+        throw notFound();
+      }
       throw new GraphQLError('Only someone who can edit this wall can change its LED setup.', {
         extensions: { code: SPRAY_WALL_LED_EDIT_DENIED_CODE },
       });
     }
-    if (wall.archivedAt != null) throw sprayWallArchivedError();
+    if (wall.archivedAt != null) {
+      throw sprayWallArchivedError();
+    }
 
     const sentLayout = (input as { layout?: unknown } | null)?.layout;
     const sentPairs = typeof sentLayout === 'object' && sentLayout !== null && 'ledGroups' in sentLayout;

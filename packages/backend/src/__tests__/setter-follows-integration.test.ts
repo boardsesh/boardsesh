@@ -484,7 +484,9 @@ describe('setterFollowMutations: the account behind a setter name (real DB)', ()
   }
 
   beforeEach(async () => {
-    for (const id of USERS) await insertUser(id);
+    for (const id of USERS) {
+      await insertUser(id);
+    }
     await db.insert(dbSchema.userProfiles).values([
       { userId: PRIVATE_LINK, isPrivate: true },
       { userId: PUBLIC_LINK, isPrivate: false },
@@ -645,7 +647,9 @@ describe('setterFollowQueries.setterAvatars (real DB)', () => {
   }
 
   beforeEach(async () => {
-    for (const id of USERS) await insertUser(id);
+    for (const id of USERS) {
+      await insertUser(id);
+    }
     await db
       .insert(dbSchema.userProfiles)
       .values([
@@ -676,7 +680,9 @@ describe('setterFollowQueries.setterAvatars (real DB)', () => {
       { userId: CROSS_BOARD_LINK, boardType: 'tension', boardUsername: NAME('cross-board') },
     ]);
 
-    for (const name of AUTHORED_NAMES) await climbUnder(name, AUTHOR);
+    for (const name of AUTHORED_NAMES) {
+      await climbUnder(name, AUTHOR);
+    }
     await climbUnder(NAME('private-author'), PRIVATE_AUTHOR);
     await climbUnder(NAME('no-photo'), NO_PHOTO_AUTHOR);
     await climbUnder(NAME('provider-photo'), PROVIDER_PHOTO_AUTHOR);

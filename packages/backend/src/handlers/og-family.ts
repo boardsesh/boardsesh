@@ -117,7 +117,9 @@ async function serveOgFamilyCard(
   surface: 'playlist' | 'session-join' | 'session-recap' | 'profile' | 'setter' | 'place-gym' | 'place-board',
   load: () => Promise<LoadedOgFamilyCard | null>,
 ): Promise<void> {
-  if (!(await passRateLimit(req, res))) return;
+  if (!(await passRateLimit(req, res))) {
+    return;
+  }
 
   // The gate runs here, inside the loader, before the byte cache is touched:
   // the cache is keyed on the drawn data, so a card that went private must never
@@ -185,8 +187,11 @@ async function serveOgFamilyCard(
       wasmMs: Math.round(timings.wasmMs),
       bytes: buffer.length,
     };
-    if (totalMs > SLOW_RENDER_MS) logger.warn('[OGFamily] served (slow)', logPayload);
-    else logger.info('[OGFamily] served', logPayload);
+    if (totalMs > SLOW_RENDER_MS) {
+      logger.warn('[OGFamily] served (slow)', logPayload);
+    } else {
+      logger.info('[OGFamily] served', logPayload);
+    }
   } catch (error) {
     if (error instanceof RenderQueueSaturatedError) {
       sendSaturated(req, res, error.message);
@@ -199,7 +204,9 @@ async function serveOgFamilyCard(
 
 /** GET/HEAD/OPTIONS /og/playlist?uuid=… */
 export async function handleOgPlaylist(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
   const playlistId = url.searchParams.get('uuid');
   if (!playlistId || !OG_RESOURCE_ID_PATTERN.test(playlistId)) {
     sendNotFound(req, res);
@@ -217,7 +224,9 @@ export async function handleOgPlaylist(req: IncomingMessage, res: ServerResponse
  * Any other variant is a 404, so a typo cannot be used to probe an id.
  */
 export async function handleOgSession(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
   const sessionId = url.searchParams.get('sessionId');
   const variant = url.searchParams.get('variant');
   if (!sessionId || !OG_RESOURCE_ID_PATTERN.test(sessionId) || (variant !== null && variant !== 'join')) {
@@ -236,7 +245,9 @@ export async function handleOgSession(req: IncomingMessage, res: ServerResponse,
 
 /** GET/HEAD/OPTIONS /og/profile?user_id=… */
 export async function handleOgProfile(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
   const userId = url.searchParams.get('user_id');
   if (!userId || !OG_USER_ID_PATTERN.test(userId)) {
     sendNotFound(req, res);
@@ -247,7 +258,9 @@ export async function handleOgProfile(req: IncomingMessage, res: ServerResponse,
 
 /** GET/HEAD/OPTIONS /og/setter?username=… */
 export async function handleOgSetter(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
   const username = url.searchParams.get('username');
   if (!isAcceptableSetterName(username)) {
     sendNotFound(req, res);
@@ -263,7 +276,9 @@ export async function handleOgSetter(req: IncomingMessage, res: ServerResponse, 
  * accepted, so a share link never carries an invite and nothing here can log one.
  */
 export async function handleOgPlace(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
   const kind = url.searchParams.get('kind');
   const slug = url.searchParams.get('slug');
   if (

@@ -44,7 +44,9 @@ export function getInstagramMediaId(url: string): string | null {
  * Non-Instagram URLs (TikTok et al.) are returned unchanged. Idempotent.
  */
 export function normalizeBetaVideoUrl(url: string): string {
-  if (!isInstagramUrl(url)) return url;
+  if (!isInstagramUrl(url)) {
+    return url;
+  }
   return url.replace(/[?#].*$/, '');
 }
 
@@ -98,9 +100,13 @@ export type BetaLinksGqlRow = {
  */
 export function betaLinkIdentity(url: string): string {
   const instagramId = getInstagramMediaId(url);
-  if (instagramId) return `instagram:${instagramId}`;
+  if (instagramId) {
+    return `instagram:${instagramId}`;
+  }
   const tiktokId = getTikTokVideoId(url);
-  if (tiktokId) return `tiktok:${tiktokId}`;
+  if (tiktokId) {
+    return `tiktok:${tiktokId}`;
+  }
   return `raw:${url}`;
 }
 

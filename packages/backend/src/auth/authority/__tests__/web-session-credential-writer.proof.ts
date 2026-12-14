@@ -56,8 +56,9 @@ if (
   configuredContract !== 'private-first-password-v1' &&
   configuredContract !== 'private-native-handoff-v1' &&
   configuredContract !== 'private-browser-renewal-v1'
-)
+) {
   throw new Error('OWNED_WEB_SESSION_CONTRACT_REQUIRED');
+}
 const contract = configuredContract;
 const rpcSecret = 'owned-web-session-writer-rpc-secret-7596-b7';
 const nextAuthSecret = 'owned-web-session-writer-nextauth-secret-7596-b7';
@@ -130,8 +131,9 @@ async function login(email: string, presented?: PresentedWebSession) {
   );
   expect(status).toBe(200);
   const reply = passwordReplySchema.parse(body);
-  if (reply.outcome !== 'authenticated' || !reply.webSession)
+  if (reply.outcome !== 'authenticated' || !reply.webSession) {
     throw new Error(`No web session issued: ${JSON.stringify({ ...reply, credentialProof: undefined })}`);
+  }
   return reply.webSession;
 }
 
@@ -146,17 +148,20 @@ describe('web-session commands on the qualified credential LOGIN over real HTTP'
         .from(authEmailProjection)
         .where(eq(authEmailProjection.isCurrent, true));
       if (manifest) {
-        if (manifest.phase !== 'enforced') throw new Error('Owned web session proof requires an enforced projection');
+        if (manifest.phase !== 'enforced') {
+          throw new Error('Owned web session proof requires an enforced projection');
+        }
         projectionId = manifest.projectionId;
         // Passwords are on user_credentials, the current store's: select it if a suite before moved it.
         foundAuthority = manifest.writerAuthority;
-        if (manifest.writerAuthority !== 'current-store')
+        if (manifest.writerAuthority !== 'current-store') {
           await switchIdentityAuthority(transaction, {
             projectionId,
             epoch: manifest.writerEpoch,
             from: manifest.writerAuthority,
             to: 'current-store',
           });
+        }
         const [current] = await transaction
           .select()
           .from(authEmailProjection)
@@ -181,7 +186,9 @@ describe('web-session commands on the qualified credential LOGIN over real HTTP'
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Owned web session server failed to bind');
+    if (!address || typeof address === 'string') {
+      throw new Error('Owned web session server failed to bind');
+    }
     origin = `http://127.0.0.1:${address.port}`;
   });
   beforeEach(() => {
@@ -205,8 +212,9 @@ describe('web-session commands on the qualified credential LOGIN over real HTTP'
       AUTH_IDENTITY_MIRROR: 'on',
       EMAIL_VERIFICATION_ENABLED: 'false',
       DEBUG_SQL: 'false',
-    }))
+    })) {
       vi.stubEnv(name, content);
+    }
   });
   afterEach(async () => {
     await closeCredentialDatabase();
@@ -214,7 +222,7 @@ describe('web-session commands on the qualified credential LOGIN over real HTTP'
   });
   afterAll(async () => {
     await closeCredentialDatabase();
-    if (environment && foundAuthority !== 'current-store')
+    if (environment && foundAuthority !== 'current-store') {
       await environment.ownerDatabase.transaction(async (transaction) => {
         const [manifest] = await transaction
           .select()
@@ -227,8 +235,10 @@ describe('web-session commands on the qualified credential LOGIN over real HTTP'
           to: foundAuthority,
         });
       });
-    if (server)
+    }
+    if (server) {
       await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+    }
     await environment?.close();
   });
 
@@ -292,7 +302,9 @@ describe('web-session commands on the qualified credential LOGIN over real HTTP'
     const bridged = await sessionCommand('bridge', { credential });
     expect(bridged.status).toBe(200);
     const reply = webSessionBridgeReplySchema.parse(bridged.body);
-    if (reply.outcome !== 'bridged') throw new Error('Not bridged');
+    if (reply.outcome !== 'bridged') {
+      throw new Error('Not bridged');
+    }
     expect(reply.sessionId).toBe(authSessionId);
 
     const read = await sessionCommand('session', { presented: canonical(reply.token) });

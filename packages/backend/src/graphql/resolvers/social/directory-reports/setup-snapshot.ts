@@ -60,10 +60,18 @@ export function boardHasSetup(board: BoardSetupColumns, setup: BoardSetupSnapsho
 /** The `updateBoard` fields a change from `before` to `after` touches, for `onBoardEdited`. */
 export function changedSetupFields(before: BoardSetupSnapshot, after: BoardSetupSnapshot): string[] {
   const fields: string[] = [];
-  if (before.layoutId !== after.layoutId) fields.push('layoutId');
-  if (before.sizeId !== after.sizeId) fields.push('sizeId');
-  if (normaliseSetIds(before.setIds) !== normaliseSetIds(after.setIds)) fields.push('setIds');
-  if (after.angle !== null && before.angle !== after.angle) fields.push('angle');
+  if (before.layoutId !== after.layoutId) {
+    fields.push('layoutId');
+  }
+  if (before.sizeId !== after.sizeId) {
+    fields.push('sizeId');
+  }
+  if (normaliseSetIds(before.setIds) !== normaliseSetIds(after.setIds)) {
+    fields.push('setIds');
+  }
+  if (after.angle !== null && before.angle !== after.angle) {
+    fields.push('angle');
+  }
   return fields;
 }
 
@@ -74,9 +82,13 @@ export function toBoardSetup(setup: BoardSetupSnapshot): BoardSetup {
 
 /** The snapshot a jsonb column holds, or null when it holds none (or not a setup). */
 export function readSetupSnapshot(value: unknown): BoardSetupSnapshot | null {
-  if (typeof value !== 'object' || value === null) return null;
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
   const { layoutId, sizeId, setIds, angle } = value as Record<string, unknown>;
-  if (typeof layoutId !== 'number' || typeof sizeId !== 'number' || typeof setIds !== 'string') return null;
+  if (typeof layoutId !== 'number' || typeof sizeId !== 'number' || typeof setIds !== 'string') {
+    return null;
+  }
   return { layoutId, sizeId, setIds, angle: typeof angle === 'number' ? angle : null };
 }
 
@@ -98,7 +110,9 @@ export async function setupChangeStates(
   executor: DirectoryExecutor = db,
 ): Promise<Map<number, BoardSetupChangeState>> {
   const states = new Map<number, BoardSetupChangeState>();
-  if (changes.length === 0) return states;
+  if (changes.length === 0) {
+    return states;
+  }
   const boardIds = [...new Set(changes.map((change) => change.boardId))];
   const [boards, undos] = await Promise.all([
     executor
@@ -127,15 +141,18 @@ export async function setupChangeStates(
   );
   for (const change of changes) {
     const board = boardById.get(change.boardId);
-    if (undoneEventIds.has(change.id)) states.set(change.id, 'UNDONE');
-    else if (
+    if (undoneEventIds.has(change.id)) {
+      states.set(change.id, 'UNDONE');
+    } else if (
       board &&
       board.deletedAt === null &&
       board.mergedIntoBoardUuid === null &&
       boardHasSetup(board, change.after)
     ) {
       states.set(change.id, 'LIVE');
-    } else states.set(change.id, 'CHANGED_SINCE');
+    } else {
+      states.set(change.id, 'CHANGED_SINCE');
+    }
   }
   return states;
 }

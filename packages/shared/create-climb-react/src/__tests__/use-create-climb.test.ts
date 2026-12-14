@@ -1002,7 +1002,9 @@ describe('useCreateClimb', () => {
           result.current.undo();
         });
         undoCount += 1;
-        if (undoCount > 100) break; // safety against an infinite loop on a bug
+        if (undoCount > 100) {
+          break;
+        } // safety against an infinite loop on a bug
       }
       expect(undoCount).toBe(50);
       // The 10 oldest holds remain (history fell off the front, not the canvas).

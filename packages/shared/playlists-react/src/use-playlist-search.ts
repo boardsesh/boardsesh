@@ -63,12 +63,16 @@ const EMPTY_CREATORS: PlaylistCreator[] = [];
 
 /** Every page's playlists in order, keeping the first copy of a uuid a shifted offset page repeats. */
 export function flattenSearchPages(pages: readonly SearchPlaylistsResult[]): DiscoverablePlaylist[] {
-  if (pages.length === 0) return EMPTY_PLAYLISTS;
+  if (pages.length === 0) {
+    return EMPTY_PLAYLISTS;
+  }
   const seen = new Set<string>();
   const rows: DiscoverablePlaylist[] = [];
   for (const page of pages) {
     for (const playlist of page.playlists) {
-      if (seen.has(playlist.uuid)) continue;
+      if (seen.has(playlist.uuid)) {
+        continue;
+      }
       seen.add(playlist.uuid);
       rows.push(playlist);
     }
@@ -122,18 +126,24 @@ export function usePlaylistSearch({
   // `fetchNextPage` would cancel the first and ask again. One page at a time.
   const pageInFlightRef = useRef(false);
   const fetchOnePage = useCallback(() => {
-    if (pageInFlightRef.current) return;
+    if (pageInFlightRef.current) {
+      return;
+    }
     pageInFlightRef.current = true;
     void fetchNextPage().finally(() => {
       pageInFlightRef.current = false;
     });
   }, [fetchNextPage]);
   const loadMore = useCallback(() => {
-    if (!canSearch || !hasNextPage || isFetchingNextPage || isFetchNextPageError) return;
+    if (!canSearch || !hasNextPage || isFetchingNextPage || isFetchNextPageError) {
+      return;
+    }
     fetchOnePage();
   }, [canSearch, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchOnePage]);
   const retryLoadMore = useCallback(() => {
-    if (canSearch && hasNextPage && !isFetchingNextPage) fetchOnePage();
+    if (canSearch && hasNextPage && !isFetchingNextPage) {
+      fetchOnePage();
+    }
   }, [canSearch, hasNextPage, isFetchingNextPage, fetchOnePage]);
   const refetch = useCallback(() => {
     void refetchQuery();

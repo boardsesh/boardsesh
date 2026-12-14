@@ -24,7 +24,9 @@ function stubRuntime(overrides: Record<string, string>): void {
     DATABASE_URL: RAILWAY_DATABASE_URL,
     ...overrides,
   };
-  for (const [name, value] of Object.entries(runtime)) vi.stubEnv(name, value);
+  for (const [name, value] of Object.entries(runtime)) {
+    vi.stubEnv(name, value);
+  }
 }
 
 describe('production Sentry gate', () => {

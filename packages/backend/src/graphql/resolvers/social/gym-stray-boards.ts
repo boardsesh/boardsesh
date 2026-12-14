@@ -110,7 +110,9 @@ export async function collectMergedTwinGymIds(canonicalGymId: number): Promise<n
       .where(inArray(dbSchema.gyms.mergedIntoGymId, frontier));
     const next: number[] = [];
     for (const { id } of children) {
-      if (id === canonicalGymId || twinIds.has(id)) continue;
+      if (id === canonicalGymId || twinIds.has(id)) {
+        continue;
+      }
       twinIds.add(id);
       next.push(id);
     }
@@ -285,10 +287,14 @@ export async function findStrayBoardCandidates(gym: GymRow, viewerUserId: string
 
   const nearbyCandidates: StrayBoardCandidate[] = [];
   for (const row of nearbyRows) {
-    if (seen.has(row.uuid)) continue; // a twin-and-nearby board keeps the twin reason
+    if (seen.has(row.uuid)) {
+      continue;
+    } // a twin-and-nearby board keeps the twin reason
     const distance = distanceFromGym(gym, row);
     // Exact circle refine — the SQL box is a superset of the 150 m circle.
-    if (distance == null || distance > PROXIMITY_MATCH_RADIUS_METERS) continue;
+    if (distance == null || distance > PROXIMITY_MATCH_RADIUS_METERS) {
+      continue;
+    }
     seen.add(row.uuid);
     nearbyCandidates.push({
       boardId: row.boardId,
@@ -334,7 +340,9 @@ async function markLastBoardAtCurrentGym(candidates: StrayBoardCandidate[]): Pro
         .filter((gymId): gymId is number => typeof gymId === 'number'),
     ),
   ];
-  if (listingIds.length === 0) return;
+  if (listingIds.length === 0) {
+    return;
+  }
 
   const counts = await db
     .select({ gymId: dbSchema.userBoards.gymId, boardCount: sql<number>`count(*)::int` })
@@ -353,7 +361,9 @@ async function markLastBoardAtCurrentGym(candidates: StrayBoardCandidate[]): Pro
 
   const boardCountByGymId = new Map(counts.map((row) => [Number(row.gymId), Number(row.boardCount)]));
   for (const candidate of candidates) {
-    if (candidate.currentGymId == null) continue;
+    if (candidate.currentGymId == null) {
+      continue;
+    }
     candidate.isLastBoardAtCurrentGym = boardCountByGymId.get(candidate.currentGymId) === 1;
   }
 }
@@ -592,13 +602,17 @@ async function findRelistableHeldBoard(
     )
     .limit(1);
   const [board] = lockRow ? await query.for('update') : await query;
-  if (!board || !(await isHeldBoardRelistable(board, gymId, executor))) return undefined;
+  if (!board || !(await isHeldBoardRelistable(board, gymId, executor))) {
+    return undefined;
+  }
   return board;
 }
 
 async function findHeldOffBoardToRelist(gym: GymRow, boardUuid: string): Promise<AttachTarget | undefined> {
   const board = await findRelistableHeldBoard(gym.id, eq(dbSchema.userBoards.uuid, boardUuid));
-  if (!board) return undefined;
+  if (!board) {
+    return undefined;
+  }
   return { boardId: board.id, currentGymId: null, currentGymUuid: null, relistsHeldBoard: true };
 }
 
@@ -663,7 +677,9 @@ export const socialGymStrayBoardMutations = {
     }
 
     const relistActorRole = target.relistsHeldBoard ? await resolveGymEditActorRole(gym, userId) : null;
-    if (target.relistsHeldBoard && !relistActorRole) throw new Error('Not authorized to edit this gym');
+    if (target.relistsHeldBoard && !relistActorRole) {
+      throw new Error('Not authorized to edit this gym');
+    }
 
     // Compare-and-swap: only re-point if the board's gym_id is still what we saw
     // when we vetted it, so a concurrent re-link (the owner moving the board
@@ -793,7 +809,9 @@ export const socialGymStrayBoardMutations = {
     // types (a covering community role may rest on this very board). A creator
     // removing their own board places no hold on it.
     const actorRole = board.ownerId === userId ? 'board_owner' : await resolveGymEditActorRole(gym, userId);
-    if (!actorRole) throw new Error('Not authorized to edit this gym');
+    if (!actorRole) {
+      throw new Error('Not authorized to edit this gym');
+    }
 
     await transactionWithAfterCommit(async (tx) => {
       // Compare-and-swap so a concurrent re-link isn't silently clobbered, nor a

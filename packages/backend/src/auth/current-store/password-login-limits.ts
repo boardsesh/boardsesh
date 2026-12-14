@@ -62,7 +62,9 @@ function recordUnattributed(reason: UnattributedReason): void {
   metrics.unattributed[reason] += 1;
   sinceLastWarning.unattributed[reason] += 1;
   const now = Date.now();
-  if (now - lastUnattributedWarningAt < WARNING_INTERVAL_MS) return;
+  if (now - lastUnattributedWarningAt < WARNING_INTERVAL_MS) {
+    return;
+  }
   lastUnattributedWarningAt = now;
   logger.warn('[PasswordLogin] Sign-ins without a per-client limit used the per-process budget', {
     type: 'password_login_metrics',
@@ -75,7 +77,9 @@ function recordRedisFallback(): void {
   metrics.redisFallbacks += 1;
   sinceLastWarning.redisFallbacks += 1;
   const now = Date.now();
-  if (now - lastRedisWarningAt < WARNING_INTERVAL_MS) return;
+  if (now - lastRedisWarningAt < WARNING_INTERVAL_MS) {
+    return;
+  }
   lastRedisWarningAt = now;
   logger.warn('[PasswordLogin] Redis unavailable; per-client sign-in limits count this process only', {
     type: 'password_login_metrics',
@@ -111,7 +115,9 @@ export function createPasswordLoginLimiter(options: {
 }
 
 function sharedPasswordLoginRedis(): PasswordLoginRedis | null {
-  if (!redisClientManager.isRedisConnected()) return null;
+  if (!redisClientManager.isRedisConnected()) {
+    return null;
+  }
   const { publisher } = redisClientManager.getClients();
   return {
     eval: (script, numberOfKeys, ...args) => publisher.eval(script, numberOfKeys, ...args),
@@ -128,7 +134,9 @@ export const preEnforcementPasswordLoginLimiter = createPasswordLoginLimiter({
 /** The limiter the staged web sign-in route uses, on the backend's shared Redis. */
 export const passwordLoginLimiter = createPasswordLoginLimiter({
   redis: () => {
-    if (!redisClientManager.isRedisConnected()) return null;
+    if (!redisClientManager.isRedisConnected()) {
+      return null;
+    }
     const { publisher } = redisClientManager.getClients();
     return {
       eval: (script, numberOfKeys, ...args) => publisher.eval(script, numberOfKeys, ...args),

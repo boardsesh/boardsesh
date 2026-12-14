@@ -1863,7 +1863,9 @@ describe('a look off the climb on the wall keeps walking its list (#7227)', () =
       );
       const item = way === 'next' ? targets.nextItem : targets.prevItem;
       atTrackEnd = targets.atTrackEnd;
-      if (!item) break;
+      if (!item) {
+        break;
+      }
       // The climb on screen is the one the step leaves, as in PlayCore, and a
       // step with no preview on screen leaves the climb on the wall.
       const steppedOffQueueItemUuid = (previewItem ?? committedItem).uuid;
@@ -2246,12 +2248,16 @@ describe('the then-signposts read the walk the swipe takes', () => {
       for (let guard = 0; guard < queue.length; guard += 1) {
         const position = resolveTrackPosition(queue, from, walkSource);
         const step = next(from, walkSource);
-        if (!step.item) break;
+        if (!step.item) {
+          break;
+        }
         if (resolveStepTrack(position, step.trackResume) === 'list') {
           reachesList = true;
           break;
         }
-        if (step.trackResume !== undefined) walkSource = withPlaylistTrackResume(walkSource, step.trackResume);
+        if (step.trackResume !== undefined) {
+          walkSource = withPlaylistTrackResume(walkSource, step.trackResume);
+        }
         from = step.item;
       }
       const tail = upNextHandsBackToList(

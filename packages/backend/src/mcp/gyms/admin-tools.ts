@@ -66,7 +66,9 @@ function adminTool<Shape extends z.ZodRawShape>(options: {
   ): Promise<GymMcpAuthorizedAction> => {
     const parsed = options.schema.parse(arguments_);
     await assertGymMcpGlobalAdmin(context);
-    if (replay) await options.authorizeReplay?.(parsed, context);
+    if (replay) {
+      await options.authorizeReplay?.(parsed, context);
+    }
     return () => options.run(parsed, context);
   };
   return {
@@ -204,11 +206,12 @@ export const gymMcpAdminTools: readonly GymMcpTool[] = [
           arguments_.expectedStates.length !== selected.length ||
           !distinctUuids(arguments_.expectedStates.map((expected) => expected.gymUuid)) ||
           arguments_.expectedStates.some((expected) => !selected.includes(expected.gymUuid))
-        )
+        ) {
           refinement.addIssue({
             code: 'custom',
             message: 'Supply distinct canonical/duplicate gyms and exactly one state hash per gym.',
           });
+        }
       }),
     authorizeReplay: (arguments_, context) =>
       authorizeAdminMergeReplay('gym', arguments_.canonicalGymUuid, arguments_.duplicateGymUuids, context),
@@ -249,11 +252,12 @@ export const gymMcpAdminTools: readonly GymMcpTool[] = [
           arguments_.expectedStates.length !== selected.length ||
           !distinctUuids(arguments_.expectedStates.map((expected) => expected.boardUuid)) ||
           arguments_.expectedStates.some((expected) => !selected.includes(expected.boardUuid))
-        )
+        ) {
           refinement.addIssue({
             code: 'custom',
             message: 'Supply distinct canonical/duplicate boards and exactly one state hash per board.',
           });
+        }
       }),
     authorizeReplay: (arguments_, context) =>
       authorizeAdminMergeReplay('board', arguments_.canonicalBoardUuid, arguments_.duplicateBoardUuids, context),

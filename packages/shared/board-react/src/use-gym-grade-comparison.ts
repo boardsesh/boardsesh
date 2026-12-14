@@ -66,7 +66,9 @@ function denyGymReceipts(client: QueryClient, prefixes: readonly QueryKey[], err
         // TanStack's reverting cancellation restores old state synchronously.
         // Erase that state immediately afterward. The rejecting read itself
         // still needs to settle normally and publish its original error.
-        if (query.queryHash !== rejectingHash) void query.cancel({ revert: true });
+        if (query.queryHash !== rejectingHash) {
+          void query.cancel({ revert: true });
+        }
         query.setState({ data: undefined, dataUpdatedAt: 0, error: denial, status: 'error', fetchStatus: 'idle' });
       }
     }
@@ -76,7 +78,9 @@ function denyGymReceipts(client: QueryClient, prefixes: readonly QueryKey[], err
 let reconnectAt = 0;
 function subscribeOnline(notify: () => void) {
   return onlineManager.subscribe((online) => {
-    if (online) reconnectAt = Date.now();
+    if (online) {
+      reconnectAt = Date.now();
+    }
     notify();
   });
 }
@@ -118,7 +122,9 @@ function useVerifiedGymGradeRead<Data>(
     [queryClient, queryKey, dataUpdatedAt],
   );
   useEffect(() => {
-    if (isGymReportingAccessError(query.error)) return;
+    if (isGymReportingAccessError(query.error)) {
+      return;
+    }
     if (connectivity < 0) {
       void retireGymReportingReceipt(queryClient, { queryKey, exact: true });
     } else if (query.error) {
@@ -190,7 +196,9 @@ export function useGymGradeCollectionPicker(
       const response = await request<{ setGymGradeCollection: boolean }>(SET_GYM_GRADE_COLLECTION, {
         input: { gymUuid, boardUuid, playlistUuid },
       });
-      if (!response.setGymGradeCollection) throw new Error('Grade comparison collection was not saved');
+      if (!response.setGymGradeCollection) {
+        throw new Error('Grade comparison collection was not saved');
+      }
     },
     onSuccess: async () => {
       await retireComparison();
@@ -212,7 +220,9 @@ export function useGymGradeCollectionPicker(
     search,
     setSearch,
     searchNow: () => {
-      if (search.trim() === name && cursor === null) results.retry();
+      if (search.trim() === name && cursor === null) {
+        results.retry();
+      }
       setName(search.trim());
       setCursors([]);
     },

@@ -29,7 +29,9 @@ export type SyncHealthSnapshot = {
  * keeps the mapped and the defensive path in agreement.
  */
 function readTimestamp(value: Date | string): Date {
-  if (value instanceof Date) return value;
+  if (value instanceof Date) {
+    return value;
+  }
   const trimmed = value.trim();
   const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/.test(trimmed);
   return new Date(hasZone ? trimmed : `${trimmed.replace(' ', 'T')}Z`);

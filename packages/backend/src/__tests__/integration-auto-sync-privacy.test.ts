@@ -31,9 +31,12 @@ vi.mock('../integrations/registry', async (importOriginal) => ({
 const fixtureUsers: string[] = [];
 const fixtureClimbs: string[] = [];
 afterEach(async () => {
-  if (fixtureUsers.length) await db.delete(schema.users).where(inArray(schema.users.id, fixtureUsers.splice(0)));
-  if (fixtureClimbs.length)
+  if (fixtureUsers.length) {
+    await db.delete(schema.users).where(inArray(schema.users.id, fixtureUsers.splice(0)));
+  }
+  if (fixtureClimbs.length) {
     await db.delete(schema.boardClimbs).where(inArray(schema.boardClimbs.uuid, fixtureClimbs.splice(0)));
+  }
   vi.clearAllMocks();
 });
 
@@ -134,11 +137,12 @@ describe('private session automatic integration exports', () => {
     await executeAllIntegrationExports();
 
     expect(uploadSessionActivity).toHaveBeenCalledTimes(2);
-    for (const userId of [ownerId, privateId])
+    for (const userId of [ownerId, privateId]) {
       expect(uploadSessionActivity).toHaveBeenCalledWith(
         `token:${userId}`,
         expect.objectContaining({ name: 'Kilter session — 1 send' }),
         expect.any(AbortSignal),
       );
+    }
   });
 });

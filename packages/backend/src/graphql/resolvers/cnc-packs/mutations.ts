@@ -298,7 +298,9 @@ export const cncPackMutations = {
     const order = await getOrderById(Number(validated.orderId));
     // Not found and not yours are one answer, exactly as `Query.cncOrder`
     // returns null for both.
-    if (!order || order.userId !== ctx.userId) throw orderNotFoundError();
+    if (!order || order.userId !== ctx.userId) {
+      throw orderNotFoundError();
+    }
 
     if (order.status !== 'preview_ready') {
       throw new GraphQLError('Generate a preview of this wall before finalising it.', {
@@ -422,7 +424,9 @@ export const cncPackMutations = {
     }
 
     const order = await getOrderByLicenceId(validLicenceId);
-    if (!order || order.userId !== ctx.userId) throw orderNotFoundError();
+    if (!order || order.userId !== ctx.userId) {
+      throw orderNotFoundError();
+    }
 
     if (!isDownloadable(order, deliverable)) {
       throw new GraphQLError(
@@ -462,7 +466,9 @@ export const cncPackMutations = {
     const validLicenceId = validateInput(CncLicenceIdSchema, licenceId, 'licenceId');
 
     const order = await getOrderByLicenceId(validLicenceId);
-    if (!order) throw orderNotFoundError();
+    if (!order) {
+      throw orderNotFoundError();
+    }
 
     const now = new Date();
     const requeued = await transitionOrder(order.id, 'regenerate', {

@@ -178,7 +178,9 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
       });
       if (climbUuids.length > 0) {
         counters.withdrawnWithClimbs++;
-        for (const uuid of climbUuids) withdrawnUuids.add(uuid);
+        for (const uuid of climbUuids) {
+          withdrawnUuids.add(uuid);
+        }
         if (withdrawnSamples.length < WITHDRAWN_SAMPLE_LIMIT) {
           withdrawnSamples.push({ problemId: problem.id, name: problem.name, climbUuids });
         }
@@ -192,7 +194,9 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
       continue;
     }
     for (const stat of mapped.stats) {
-      if (stat.difficultyId === undefined) recordUnmappedMoonBoardGrade(unmappedGrades, stat.sourceGrade);
+      if (stat.difficultyId === undefined) {
+        recordUnmappedMoonBoardGrade(unmappedGrades, stat.sourceGrade);
+      }
     }
     const resolved = resolveCatalogClimbUuid(mapped, existingIndex);
 
@@ -314,12 +318,19 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
     // Count before the contest resolves: whether this problem wins or loses, it
     // is sharing a climb rather than contributing one, and both outcomes must
     // land in the same bucket for the totals to balance.
-    if (incumbent) counters.sharedClimbInBatch++;
+    if (incumbent) {
+      counters.sharedClimbInBatch++;
+    }
     const decision = resolveIncumbentReplacement(uuid, mapped, incumbent);
-    if (!decision.accept) continue;
+    if (!decision.accept) {
+      continue;
+    }
     if (!incumbent) {
-      if (resolved.matched) counters.matched++;
-      else counters.inserted++;
+      if (resolved.matched) {
+        counters.matched++;
+      } else {
+        counters.inserted++;
+      }
     }
     bestByUuid.set(uuid, mapped);
 

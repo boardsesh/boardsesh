@@ -31,7 +31,9 @@ export async function lockGymSettings(
     .from(gyms)
     .where(and(eq(gyms.id, gym.id), isNull(gyms.deletedAt)))
     .for('no key update');
-  if (!lockedGym) throw new GraphQLError('Gym not found', { extensions: { code: 'NOT_FOUND' } });
+  if (!lockedGym) {
+    throw new GraphQLError('Gym not found', { extensions: { code: 'NOT_FOUND' } });
+  }
   await tx
     .select({ userId: gymMembers.userId })
     .from(gymMembers)
@@ -73,7 +75,9 @@ export const gymReportingSettingsMutations = {
     const viewerId = requireReportingUser(ctx);
     await applyRateLimit(ctx, 20, 'setGymReportingBoardAlias');
     const { gymUuid, boardUuid, rootBoardUuid } = validateInput(SetGymReportingBoardAliasInputSchema, input, 'input');
-    if (boardUuid === rootBoardUuid) throw aliasConflict();
+    if (boardUuid === rootBoardUuid) {
+      throw aliasConflict();
+    }
     await db.transaction(async (tx) => {
       const gym = await lockGymSettings(tx, gymUuid, viewerId, requireGymOwnerOrAdmin);
       const requested = rootBoardUuid ? [boardUuid, rootBoardUuid] : [boardUuid];
@@ -82,7 +86,9 @@ export const gymReportingSettingsMutations = {
         .from(userBoards)
         .where(and(inArray(userBoards.uuid, requested), authorizedReportingBoardCondition(gym.id, viewerId)));
       const sourceIdRow = requestedRows.find((board) => board.uuid === boardUuid);
-      if (!sourceIdRow || requestedRows.length !== requested.length) throw reportingBoardNotFound();
+      if (!sourceIdRow || requestedRows.length !== requested.length) {
+        throw reportingBoardNotFound();
+      }
       const knownRelations = await tx
         .select({ boardId: gymReportingBoardAliases.boardId, rootBoardId: gymReportingBoardAliases.rootBoardId })
         .from(gymReportingBoardAliases)
@@ -120,8 +126,12 @@ export const gymReportingSettingsMutations = {
       ).filter((board) => !isSharedConfigFeedBoard(board));
       const source = endpoints.find((board) => board.uuid === boardUuid);
       const root = rootBoardUuid == null ? undefined : endpoints.find((board) => board.uuid === rootBoardUuid);
-      if (!source || (rootBoardUuid && !root)) throw reportingBoardNotFound();
-      if (root && (root.boardType !== source.boardType || source.boardType === 'spray')) throw aliasConflict();
+      if (!source || (rootBoardUuid && !root)) {
+        throw reportingBoardNotFound();
+      }
+      if (root && (root.boardType !== source.boardType || source.boardType === 'spray')) {
+        throw aliasConflict();
+      }
 
       const activeRelations = await tx
         .select()
@@ -149,22 +159,28 @@ export const gymReportingSettingsMutations = {
             (alias.rootBoardId === source.id || alias.boardId === root.id),
         );
         // Locks on the proposed endpoints serialize any simultaneous group change.
-        if (wouldNest) throw aliasConflict();
+        if (wouldNest) {
+          throw aliasConflict();
+        }
       }
       const previous = activeRelations.find((alias) => alias.boardId === source.id);
-      if (previous && root?.id === previous.rootBoardId && previous.gymId === gym.id) return;
-      if (previous)
+      if (previous && root?.id === previous.rootBoardId && previous.gymId === gym.id) {
+        return;
+      }
+      if (previous) {
         await tx
           .update(gymReportingBoardAliases)
           .set({ revokedAt: sql`clock_timestamp()`, revokedBy: viewerId })
           .where(eq(gymReportingBoardAliases.id, previous.id));
-      if (root)
+      }
+      if (root) {
         await tx.insert(gymReportingBoardAliases).values({
           gymId: gym.id,
           boardId: source.id,
           rootBoardId: root.id,
           verifiedBy: viewerId,
         });
+      }
     });
     return true;
   },

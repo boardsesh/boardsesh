@@ -15,12 +15,18 @@ import type { BoardName } from '@boardsesh/shared-schema';
  */
 export function generatedPlaylistSizeName(boardType: BoardName, layoutId: number, sizeId: number): string | null {
   const sizes = getSizesForLayoutId(boardType, layoutId);
-  if (sizes.length <= 1) return null;
+  if (sizes.length <= 1) {
+    return null;
+  }
   const size = getProductSize(boardType, sizeId);
-  if (!size) return `size ${sizeId}`;
+  if (!size) {
+    return `size ${sizeId}`;
+  }
   // Kilter and Tension names are published and pinned by the tests; Kilter
   // Homewall repeats its size names too, but its names already say which board.
-  if (boardType === 'kilter' || boardType === 'tension') return size.name;
+  if (boardType === 'kilter' || boardType === 'tension') {
+    return size.name;
+  }
   const sharedNames = new Set(sizes.map((entry) => entry.name)).size < sizes.length;
   return sharedNames && size.description ? `${size.name} ${size.description}` : size.name;
 }
@@ -36,8 +42,12 @@ export function generatedPlaylistNamedSize(boardType: BoardName, layoutId: numbe
   let match: string | null = null;
   for (const size of getSizesForLayoutId(boardType, layoutId)) {
     const name = generatedPlaylistSizeName(boardType, layoutId, size.id);
-    if (!name || (boardWords !== name && !boardWords.endsWith(` ${name}`))) continue;
-    if (!match || name.length > match.length) match = name;
+    if (!name || (boardWords !== name && !boardWords.endsWith(` ${name}`))) {
+      continue;
+    }
+    if (!match || name.length > match.length) {
+      match = name;
+    }
   }
   return match;
 }

@@ -154,9 +154,15 @@ export function isValidCronExpression(expression: string): boolean {
 }
 
 export function matchesCronExpression(expression: CronExpression, time: CronTimeFields): boolean {
-  if (!expression.minutes.has(time.minute)) return false;
-  if (!expression.hours.has(time.hour)) return false;
-  if (!expression.months.has(time.month)) return false;
+  if (!expression.minutes.has(time.minute)) {
+    return false;
+  }
+  if (!expression.hours.has(time.hour)) {
+    return false;
+  }
+  if (!expression.months.has(time.month)) {
+    return false;
+  }
 
   const dayOfMonthMatches = expression.daysOfMonth.has(time.dayOfMonth);
   const dayOfWeekMatches = expression.daysOfWeek.has(time.dayOfWeek);

@@ -56,7 +56,9 @@ function walkForward(
 ): ClimbQueueItem[] {
   const walked: ClimbQueueItem[] = [];
   const reached = new Set<string>();
-  if (from) reached.add(from.uuid);
+  if (from) {
+    reached.add(from.uuid);
+  }
   let walkFrom = from;
   let walkSource = source;
   let stepsLeft = queue.length + (source?.climbs.length ?? 0) + 1;
@@ -71,7 +73,9 @@ function walkForward(
       prepared,
       historyCount,
     );
-    if (!item || reached.has(item.uuid)) return walked;
+    if (!item || reached.has(item.uuid)) {
+      return walked;
+    }
     reached.add(item.uuid);
     if (walkSource && trackResume !== undefined) {
       walkSource = withPlaylistTrackResume(walkSource, trackResume, walkFrom?.uuid);
@@ -104,7 +108,9 @@ export function resolveThenFromListItems(
   source: PlaylistSuggestionSource | null,
   options: QueueWalkOptions = {},
 ): ClimbQueueItem[] {
-  if (!source) return [];
+  if (!source) {
+    return [];
+  }
   const prepared = prepareQueueNavigation(queue);
   const line = upNextStart(queue, currentItem, options.historyCount);
   return walkForward(queue, currentItem, source, prepared, options).filter((item) => {

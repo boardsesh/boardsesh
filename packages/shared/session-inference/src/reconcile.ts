@@ -31,10 +31,14 @@ export function expandReconciliationWindow(allTicks: InferenceTick[], from: numb
   // Bound by the input size, so long histories do not hit an arbitrary day limit.
   for (let expansion = 0; expansion <= allTicks.length; expansion++) {
     const ticks = expandWindow(allTicks, windowFrom, windowTo);
-    if (ticks.length === 0) return ticks;
+    if (ticks.length === 0) {
+      return ticks;
+    }
     const nextFrom = Math.min(windowFrom, dayStart(ticks[0].climbedAt));
     const nextTo = Math.max(windowTo, dayStart(ticks[ticks.length - 1].climbedAt) + 24 * 60 * 60 * 1000 - 1);
-    if (nextFrom === windowFrom && nextTo === windowTo) return ticks;
+    if (nextFrom === windowFrom && nextTo === windowTo) {
+      return ticks;
+    }
     windowFrom = nextFrom;
     windowTo = nextTo;
   }
@@ -60,10 +64,14 @@ export function expandReconciliationWindow(allTicks: InferenceTick[], from: numb
  * window for the expansion to terminate on real gaps.
  */
 export function expandWindow(allTicks: InferenceTick[], from: number, to: number): InferenceTick[] {
-  if (allTicks.length === 0) return [];
+  if (allTicks.length === 0) {
+    return [];
+  }
 
   let startIndex = allTicks.findIndex((tick) => tick.climbedAt >= from);
-  if (startIndex === -1) startIndex = allTicks.length - 1;
+  if (startIndex === -1) {
+    startIndex = allTicks.length - 1;
+  }
 
   let endIndex = startIndex;
   for (let i = allTicks.length - 1; i >= 0; i--) {
@@ -90,7 +98,9 @@ export function expandWindow(allTicks: InferenceTick[], from: number, to: number
 
 /** Split ticks into runs wherever the gap to the next tick exceeds the threshold. */
 function drawRuns(ticks: InferenceTick[]): InferenceTick[][] {
-  if (ticks.length === 0) return [];
+  if (ticks.length === 0) {
+    return [];
+  }
   const runs: InferenceTick[][] = [];
   let current: InferenceTick[] = [ticks[0]];
 
@@ -123,7 +133,9 @@ function resolveIdentity(
 ): { resolved: ResolvedRun[]; merges: SessionMerge[] } {
   const byAnchor = new Map<number, ExistingInferredSession>();
   for (const session of existingInferred) {
-    if (session.anchorTickId !== null) byAnchor.set(session.anchorTickId, session);
+    if (session.anchorTickId !== null) {
+      byAnchor.set(session.anchorTickId, session);
+    }
   }
 
   const explicitIds = new Set(explicitSessions.map((session) => session.id));
@@ -184,11 +196,15 @@ function resolveIdentity(
     }
 
     const survivor = claimants.reduce((best, candidate) => {
-      if (best.userEdited !== candidate.userEdited) return best.userEdited ? best : candidate;
+      if (best.userEdited !== candidate.userEdited) {
+        return best.userEdited ? best : candidate;
+      }
       return (best.anchorTickId ?? 0) <= (candidate.anchorTickId ?? 0) ? best : candidate;
     });
     for (const claimant of claimants) {
-      if (claimant.id !== survivor.id) merges.push({ survivorId: survivor.id, loserId: claimant.id });
+      if (claimant.id !== survivor.id) {
+        merges.push({ survivorId: survivor.id, loserId: claimant.id });
+      }
     }
 
     resolved.push({ sessionId: survivor.id, tickIds, anchorTickId, firstTickAt, lastTickAt });

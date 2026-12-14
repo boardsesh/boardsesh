@@ -18,7 +18,9 @@ export async function readLockedWebSubjectState(
     .from(users)
     .leftJoin(authSubjectCutoffs, eq(authSubjectCutoffs.userId, users.id))
     .where(eq(users.id, userId));
-  if (!subject || subject.deletedAt !== null) return undefined;
+  if (!subject || subject.deletedAt !== null) {
+    return undefined;
+  }
   const denied = await transaction
     .select({ sessionId: authSessionDenials.sessionId })
     .from(authSessionDenials)

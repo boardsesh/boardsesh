@@ -56,8 +56,12 @@ export const MAX_SET_IDS_LENGTH = MAX_SET_IDS * String(Number.MAX_SAFE_INTEGER).
 export const MAX_RENDER_OUTPUT_PIXELS = 3_000_000;
 
 export function normalizeOutputFormat(format: string): OutputFormat | null {
-  if (format === 'jpg') return 'jpeg';
-  if (format === 'webp' || format === 'png' || format === 'jpeg') return format;
+  if (format === 'jpg') {
+    return 'jpeg';
+  }
+  if (format === 'webp' || format === 'png' || format === 'jpeg') {
+    return format;
+  }
   return null;
 }
 
@@ -67,14 +71,18 @@ export function normalizeOutputFormat(format: string): OutputFormat | null {
  * with `x{placement}` removals.
  */
 export function isValidFrameSegment(segment: string): boolean {
-  if (segment.length === 0) return false;
+  if (segment.length === 0) {
+    return false;
+  }
   let cursor = 0;
 
   if (segment[cursor] === '"') {
     cursor++;
   }
 
-  if (cursor >= segment.length) return false;
+  if (cursor >= segment.length) {
+    return false;
+  }
 
   while (cursor < segment.length) {
     const current = segment[cursor];
@@ -84,31 +92,41 @@ export function isValidFrameSegment(segment: string): boolean {
       while (cursor < segment.length && segment[cursor] >= '0' && segment[cursor] <= '9') {
         cursor++;
       }
-      if (cursor === start) return false;
+      if (cursor === start) {
+        return false;
+      }
       continue;
     }
 
-    if (current !== 'p') return false;
+    if (current !== 'p') {
+      return false;
+    }
     cursor++;
     const placementStart = cursor;
     while (cursor < segment.length && segment[cursor] >= '0' && segment[cursor] <= '9') {
       cursor++;
     }
-    if (cursor === placementStart || segment[cursor] !== 'r') return false;
+    if (cursor === placementStart || segment[cursor] !== 'r') {
+      return false;
+    }
 
     cursor++;
     const roleStart = cursor;
     while (cursor < segment.length && segment[cursor] >= '0' && segment[cursor] <= '9') {
       cursor++;
     }
-    if (cursor === roleStart) return false;
+    if (cursor === roleStart) {
+      return false;
+    }
   }
 
   return true;
 }
 
 export function isValidFramesString(frames: string): boolean {
-  if (frames.length === 0) return true;
+  if (frames.length === 0) {
+    return true;
+  }
   return frames.split(',').every(isValidFrameSegment);
 }
 

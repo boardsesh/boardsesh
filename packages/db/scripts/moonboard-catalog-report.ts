@@ -113,8 +113,12 @@ export function buildCatalogRunReport(params: BuildCatalogRunReportParams): Cata
     boards: params.boards,
     totals: params.totals,
   };
-  if (params.error !== undefined) report.error = params.error;
-  if (params.failedFile !== undefined) report.failedFile = params.failedFile;
+  if (params.error !== undefined) {
+    report.error = params.error;
+  }
+  if (params.failedFile !== undefined) {
+    report.failedFile = params.failedFile;
+  }
   return report;
 }
 

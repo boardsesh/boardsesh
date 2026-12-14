@@ -8,7 +8,9 @@ let accountWipeEpoch = 0;
 
 export function advanceWipeEpoch(reason: 'account' | 'compaction'): void {
   globalWipeEpoch += 1;
-  if (reason === 'account') accountWipeEpoch += 1;
+  if (reason === 'account') {
+    accountWipeEpoch += 1;
+  }
 }
 
 export function getWipeEpoch(): number {

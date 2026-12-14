@@ -70,7 +70,9 @@ async function bounded<T>(pending: Promise<T>, milliseconds = 18000): Promise<T>
       }),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 async function admin(statement: SQL) {
@@ -95,8 +97,11 @@ function child(roleName: 'web' | 'native' | 'expo') {
   };
   // The private web credential arrives only in its own IPC message. An installed
   // consumer process never inherits a server credential from its test parent.
-  for (const key of Object.keys(environment))
-    if (/^(?:CURRENT_STORE_|NEXTAUTH_SECRET$|AUTH_SECRET$|CRON_SECRET$)/.test(key)) delete environment[key];
+  for (const key of Object.keys(environment)) {
+    if (/^(?:CURRENT_STORE_|NEXTAUTH_SECRET$|AUTH_SECRET$|CRON_SECRET$)/.test(key)) {
+      delete environment[key];
+    }
+  }
   const processHandle = spawn(
     process.execPath,
     [
@@ -119,20 +124,30 @@ function child(roleName: 'web' | 'native' | 'expo') {
     processHandle.once('error', () => {
       exited = true;
       reject(new Error('Owned consumer child failed'));
-      for (const listener of listeners) listener();
+      for (const listener of listeners) {
+        listener();
+      }
     });
     processHandle.on('message', (message: unknown) => {
-      if (message && typeof message === 'object' && !Array.isArray(message))
+      if (message && typeof message === 'object' && !Array.isArray(message)) {
         messages.push(message as Record<string, unknown>);
-      for (const listener of listeners) listener();
+      }
+      for (const listener of listeners) {
+        listener();
+      }
     });
     processHandle.once('exit', (code) => {
       exited = true;
       children.delete(processHandle);
       childCompletions.delete(processHandle);
-      if (code === 0) resolve();
-      else reject(new Error('Owned consumer child failed'));
-      for (const listener of listeners) listener();
+      if (code === 0) {
+        resolve();
+      } else {
+        reject(new Error('Owned consumer child failed'));
+      }
+      for (const listener of listeners) {
+        listener();
+      }
     });
   });
   childCompletions.set(processHandle, completion);
@@ -160,8 +175,11 @@ function child(roleName: 'web' | 'native' | 'expo') {
               return;
             }
             const found = messages.find((message) => message.kind === kind);
-            if (found) resolve(found);
-            else if (exited) reject(new Error('Owned child ended before receipt'));
+            if (found) {
+              resolve(found);
+            } else if (exited) {
+              reject(new Error('Owned child ended before receipt'));
+            }
           };
           listeners.add(wake);
           wake();
@@ -177,13 +195,16 @@ async function webHost() {
   const host = child('web');
   host.process.send({ role: 'web', origin, secret });
   const ready = await host.wait('ready');
-  if (typeof ready.origin !== 'string' || !/^http:\/\/127\.0\.0\.1:\d+$/.test(ready.origin))
+  if (typeof ready.origin !== 'string' || !/^http:\/\/127\.0\.0\.1:\d+$/.test(ready.origin)) {
     throw new Error('Invalid owned public origin');
+  }
   return {
     ...host,
     origin: ready.origin,
     async stop() {
-      if (host.process.exitCode === null) host.process.send({ action: 'stop' });
+      if (host.process.exitCode === null) {
+        host.process.send({ action: 'stop' });
+      }
       await bounded(host.completion);
     },
   };
@@ -211,7 +232,9 @@ async function consumer(
     expect(report.sameGeneration).toBe(true);
     return { success: report.success, status: report.status, network: report.network };
   } finally {
-    if (probe.process.exitCode === null && probe.process.signalCode === null) probe.process.kill('SIGKILL');
+    if (probe.process.exitCode === null && probe.process.signalCode === null) {
+      probe.process.kill('SIGKILL');
+    }
     await Promise.allSettled([probe.completion]);
   }
 }
@@ -239,8 +262,9 @@ describe('real public recovery routes, private HTTP and installed native/Expo co
     if (
       !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
       !url.pathname.startsWith('/boardsesh_backend_test_w')
-    )
+    ) {
       throw new Error('Only owned worker database allowed');
+    }
     originalHash = await bcrypt.hash('original-consumer-password', 12);
     await db.transaction(async (transaction) => {
       await transaction.execute(sql`SET LOCAL statement_timeout='5000ms'`);
@@ -274,7 +298,9 @@ describe('real public recovery routes, private HTTP and installed native/Expo co
         return;
       }
       const pending = handleCurrentStoreWebAuth(request, response, writer).catch(() => {
-        if (!response.headersSent) response.writeHead(503);
+        if (!response.headersSent) {
+          response.writeHead(503);
+        }
         response.end();
       });
       handlers.add(pending);
@@ -291,11 +317,15 @@ describe('real public recovery routes, private HTTP and installed native/Expo co
       server.listen(0, '127.0.0.1', resolve);
     });
     const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Owned private bind failed');
+    if (!address || typeof address === 'string') {
+      throw new Error('Owned private bind failed');
+    }
     origin = `http://127.0.0.1:${address.port}`;
   });
   beforeEach(async () => {
-    if (cleanupFailed || handlers.size || children.size) throw new Error('Owned consumer fixture not quiescent');
+    if (cleanupFailed || handlers.size || children.size) {
+      throw new Error('Owned consumer fixture not quiescent');
+    }
     for (const table of [
       authPasswordRecoveryTokens,
       authPasswordRecoveryState,
@@ -308,8 +338,9 @@ describe('real public recovery routes, private HTTP and installed native/Expo co
       authEmailProjection,
       verificationTokens,
       users,
-    ])
+    ]) {
       await db.delete(table);
+    }
     projectionId = randomUUID();
     await db.transaction(async (transaction) => {
       await grantIdentityMirrorBackendTables(transaction, role);
@@ -328,11 +359,15 @@ describe('real public recovery routes, private HTTP and installed native/Expo co
   });
   afterEach(async () => {
     accepting = false;
-    for (const processHandle of children) processHandle.kill('SIGKILL');
+    for (const processHandle of children) {
+      processHandle.kill('SIGKILL');
+    }
     try {
       await bounded(Promise.allSettled(childCompletions.values()), 6000);
       await bounded(Promise.allSettled(handlers), 10000);
-      if (handlers.size || children.size) throw new Error('Owned consumer teardown not quiescent');
+      if (handlers.size || children.size) {
+        throw new Error('Owned consumer teardown not quiescent');
+      }
     } catch {
       cleanupFailed = true;
       throw new Error('Owned consumer teardown failed; environment retained');
@@ -342,7 +377,9 @@ describe('real public recovery routes, private HTTP and installed native/Expo co
   afterAll(async () => {
     accepting = false;
     const failures: string[] = [];
-    for (const processHandle of children) processHandle.kill('SIGKILL');
+    for (const processHandle of children) {
+      processHandle.kill('SIGKILL');
+    }
     try {
       await bounded(Promise.allSettled(childCompletions.values()), 6000);
     } catch {
@@ -351,7 +388,9 @@ describe('real public recovery routes, private HTTP and installed native/Expo co
     try {
       if (server) {
         server.closeAllConnections();
-        for (const socket of sockets) socket.destroy();
+        for (const socket of sockets) {
+          socket.destroy();
+        }
         await bounded(new Promise<void>((resolve) => server.close(() => resolve())), 6000);
       }
     } catch {
@@ -359,7 +398,9 @@ describe('real public recovery routes, private HTTP and installed native/Expo co
     }
     try {
       await bounded(Promise.allSettled(handlers), 10000);
-      if (handlers.size || children.size) throw new Error('Active fixture work');
+      if (handlers.size || children.size) {
+        throw new Error('Active fixture work');
+      }
     } catch {
       failures.push('handlers');
     }
@@ -375,7 +416,9 @@ describe('real public recovery routes, private HTTP and installed native/Expo co
       } catch {
         failures.push('role-lookup');
       }
-      if (!exists) continue;
+      if (!exists) {
+        continue;
+      }
       try {
         await admin(sql`REVOKE ALL PRIVILEGES ON TABLE ${sql.join(allTables, sql`, `)} FROM ${sql.identifier(name)}`);
       } catch {
@@ -393,8 +436,12 @@ describe('real public recovery routes, private HTTP and installed native/Expo co
         failures.push('role');
       }
     }
-    if (!cleanupFailed && !failures.length) vi.unstubAllEnvs();
-    if (failures.length) throw new Error(`Owned consumer cleanup failed: ${failures.join(',')}`);
+    if (!cleanupFailed && !failures.length) {
+      vi.unstubAllEnvs();
+    }
+    if (failures.length) {
+      throw new Error(`Owned consumer cleanup failed: ${failures.join(',')}`);
+    }
   });
 
   it.each(['native', 'expo'] as const)(
@@ -418,7 +465,9 @@ describe('real public recovery routes, private HTTP and installed native/Expo co
         const mail = await host.wait('mail');
         expect(mail.roundTrip).toBe(true);
         expect(mail.email === owner.email).toBe(true);
-        if (typeof mail.token !== 'string') throw new Error('Owned mail capability absent');
+        if (typeof mail.token !== 'string') {
+          throw new Error('Owned mail capability absent');
+        }
         expect(await consumer(platform, host.origin, 'reset', 'wrong-hint@example.test', mail.token)).toEqual({
           success: true,
           status: 200,

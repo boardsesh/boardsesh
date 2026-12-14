@@ -142,7 +142,9 @@ describe('offline write coordinator', () => {
 
   it('flags one expiry per live writer from 30 seconds onward without interrupting it', async () => {
     const reporter = vi.fn((report: WriteContentionReport) => {
-      if (report.firstSlowOwnerTimeout) throw new Error('telemetry unavailable');
+      if (report.firstSlowOwnerTimeout) {
+        throw new Error('telemetry unavailable');
+      }
     });
     setWriteContentionReporter(reporter);
     const task = vi.fn(async () => {});

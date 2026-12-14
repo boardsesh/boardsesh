@@ -95,7 +95,9 @@ describe('first password for any account without one (decision of 2026-11-18)', 
       expiresAt: new Date(Date.now() + 3_600_000),
     });
     const before = await admit(owner.credential);
-    if (before.status !== 'admitted') throw new Error('Owner session not live');
+    if (before.status !== 'admitted') {
+      throw new Error('Owner session not live');
+    }
 
     const issued = await requestFirstPasswordChallenge(environment.database, runtime(), { actor: owner.webActor });
     const command = { actor: owner.webActor, challengeToken: issued.challengeToken };
@@ -113,7 +115,9 @@ describe('first password for any account without one (decision of 2026-11-18)', 
     ).toEqual({ outcome: 'committed', generation: 1 });
 
     const after = await admit(owner.credential);
-    if (after.status !== 'admitted') throw new Error('The requesting session did not survive');
+    if (after.status !== 'admitted') {
+      throw new Error('The requesting session did not survive');
+    }
     expect(after.session).toEqual({ ...before.session, generation: 1 });
     expect(await admit(other.credential)).toEqual({ status: 'denied' });
     const [native] = await environment.database
@@ -184,8 +188,9 @@ describe('first password for any account without one (decision of 2026-11-18)', 
 
   it('caps the mail: a sixth request in an hour, or an eleventh in a day, is refused with no row and no plan', async () => {
     const owner = await googleOnly();
-    for (let request = 0; request < 5; request += 1)
+    for (let request = 0; request < 5; request += 1) {
       await requestFirstPasswordChallenge(environment.database, runtime(), { actor: owner.webActor });
+    }
     const hourRows = await challengeRows(owner.userId);
     expect(hourRows).toHaveLength(5);
     await expect(
@@ -203,8 +208,9 @@ describe('first password for any account without one (decision of 2026-11-18)', 
       .update(authFirstPasswordChallenges)
       .set(agedChallengeTimes)
       .where(eq(authFirstPasswordChallenges.userId, owner.userId));
-    for (let request = 0; request < 5; request += 1)
+    for (let request = 0; request < 5; request += 1) {
       await requestFirstPasswordChallenge(environment.database, runtime(), { actor: owner.webActor });
+    }
     await environment.database
       .update(authFirstPasswordChallenges)
       .set(agedChallengeTimes)

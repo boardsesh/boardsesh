@@ -311,7 +311,9 @@ describe('playlist grade summaries', () => {
       const names = ['c0', 'c1', 'c2', 'c3', 'c4'];
       await insertStats(names.map((name, index) => ({ name, angle: 40, grade: 16 + index })));
       const ids = [];
-      for (const name of names) ids.push(await createPlaylist(name, OWNER_ID, [{ name, angle: 40 }]));
+      for (const name of names) {
+        ids.push(await createPlaylist(name, OWNER_ID, [{ name, angle: 40 }]));
+      }
 
       expect(await refreshAllPlaylistGradeSummaries(db, { chunkPlaylists: 2 })).toMatchObject({
         written: 5,
@@ -341,7 +343,9 @@ describe('playlist grade summaries', () => {
       const names = ['b0', 'b1', 'b2'];
       await insertStats(names.map((name) => ({ name, angle: 40, grade: 18 })));
       const ids = [];
-      for (const name of names) ids.push(await createPlaylist(name, OWNER_ID, [{ name, angle: 40 }]));
+      for (const name of names) {
+        ids.push(await createPlaylist(name, OWNER_ID, [{ name, angle: 40 }]));
+      }
 
       let chunksAllowed = 1;
       const stopped = await refreshAllPlaylistGradeSummaries(db, {
@@ -365,7 +369,9 @@ describe('playlist grade summaries', () => {
       let deletions = 0;
       const result = await refreshAllPlaylistGradeSummaries(db, {
         onComputed: async () => {
-          if (deletions > 0) return;
+          if (deletions > 0) {
+            return;
+          }
           deletions += 1;
           // Deleting a playlist takes no grade-summary lock, so it lands mid-chunk.
           await db.delete(dbSchema.playlists).where(eq(dbSchema.playlists.id, doomed));
@@ -383,7 +389,9 @@ describe('playlist grade summaries', () => {
     // writer paused inside its transaction for the next test to trip over.
     const openGates: Array<() => void> = [];
     afterEach(() => {
-      for (const release of openGates.splice(0)) release();
+      for (const release of openGates.splice(0)) {
+        release();
+      }
     });
 
     /** A promise the test resolves by hand, to hold one writer between its read and its write. */
@@ -403,7 +411,9 @@ describe('playlist grade summaries', () => {
           SELECT count(*)::int AS waiting FROM pg_locks
           WHERE locktype = 'advisory' AND NOT granted AND classid = ${PLAYLIST_LOCK_NAMESPACE}
         `);
-        if ((rows as unknown as Array<{ waiting: number }>)[0]?.waiting > 0) return;
+        if ((rows as unknown as Array<{ waiting: number }>)[0]?.waiting > 0) {
+          return;
+        }
         await new Promise((resolve) => setTimeout(resolve, 25));
       }
       throw new Error('no writer ever waited on the grade-summary lock');
@@ -417,7 +427,9 @@ describe('playlist grade summaries', () => {
           .where(
             and(eq(dbSchema.playlistClimbs.playlistId, playlistId), eq(dbSchema.playlistClimbs.climbUuid, climb(name))),
           );
-        if (rows.length === 0) return;
+        if (rows.length === 0) {
+          return;
+        }
         await new Promise((resolve) => setTimeout(resolve, 25));
       }
       throw new Error(`${name} was never removed`);

@@ -40,7 +40,9 @@ const sprayWallHidden = sql<boolean>`coalesce(${isNotNull(sprayWalls.hiddenAt)} 
 
 /** One row per exporter tick, keyed by uuid. Ticks outside `tickUuids` are never read. */
 export async function loadCardTickFacts(tickUuids: readonly string[]): Promise<Map<string, CardTickFacts>> {
-  if (tickUuids.length === 0) return new Map();
+  if (tickUuids.length === 0) {
+    return new Map();
+  }
   // The anonymous "listed" rule: a public post is read by strangers, so the
   // exporter's own drafts and unlisted climbs never light the board.
   const featurable = and(
@@ -220,7 +222,9 @@ export async function loadNotableHistory(params: {
   ]);
   const priorBestDifficultyByBoardType = new Map<string, number>();
   for (const row of bestRows) {
-    if (row.best !== null) priorBestDifficultyByBoardType.set(row.boardType, row.best);
+    if (row.best !== null) {
+      priorBestDifficultyByBoardType.set(row.boardType, row.best);
+    }
   }
   const earlierTriedClimbs = new Set<string>();
   const earlierSentClimbs = new Set<string>();
@@ -228,7 +232,9 @@ export async function loadNotableHistory(params: {
   for (const row of climbRows) {
     const key = notableClimbKey(row);
     earlierTriedClimbs.add(key);
-    if (row.sent) earlierSentClimbs.add(key);
+    if (row.sent) {
+      earlierSentClimbs.add(key);
+    }
     earlierTriesByClimb.set(key, row.tries ?? 0);
   }
   return { priorBestDifficultyByBoardType, earlierTriedClimbs, earlierSentClimbs, earlierTriesByClimb };
@@ -269,7 +275,9 @@ export async function loadCardBoardRow(boardId: number): Promise<CardTickFacts['
     .leftJoin(gyms, eq(userBoards.gymId, gyms.id))
     .where(eq(userBoards.id, boardId))
     .limit(1);
-  if (!row) return null;
+  if (!row) {
+    return null;
+  }
   const { gymName, gymIsPublic, gymIsListed, gymDeletedAt, ...board } = row;
   return {
     ...board,
@@ -295,7 +303,9 @@ export async function resolveCardRenderBoard(
   boardType: string,
   facts: CardTickFacts,
 ): Promise<RenderBoardConfig | null> {
-  if (!supportsStaticBoardRender(boardType) || facts.climbLayoutId === null) return null;
+  if (!supportsStaticBoardRender(boardType) || facts.climbLayoutId === null) {
+    return null;
+  }
   const ownerBoards = (await fetchOwnerBoards([userId])).get(userId) ?? [];
   return resolveRenderBoard({
     boardType,

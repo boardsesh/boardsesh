@@ -50,7 +50,9 @@ export const boardQueries: Pick<QueryResolvers, 'grades' | 'angles'> = {
 
 /** Angles represented by signed-catalog routes, excluding Boardsesh-authored rows. */
 export async function getQuantumCatalogAngles(layoutId: number): Promise<Array<{ angle: number }>> {
-  if (!QUANTUM_RELEASED_LAYOUT_IDS.includes(layoutId)) return [];
+  if (!QUANTUM_RELEASED_LAYOUT_IDS.includes(layoutId)) {
+    return [];
+  }
   const rows = await db
     .selectDistinct({ angle: dbSchema.boardClimbs.angle })
     .from(dbSchema.boardClimbs)

@@ -58,7 +58,9 @@ function committedRings(): CommittedRing[] {
   const rings: CommittedRing[] = [];
   for (const key of OVERRIDE_KEYS) {
     const file = overridesForKey(key);
-    if (file === null) throw new Error(`${key}: listed as an override file but did not read back`);
+    if (file === null) {
+      throw new Error(`${key}: listed as an override file but did not read back`);
+    }
     for (const table of ['outlines', 'ledInner'] as const) {
       for (const [placementText, ring] of Object.entries(file[table] ?? {})) {
         rings.push({ key, table, placementId: Number(placementText), ring });
@@ -166,7 +168,9 @@ describe('the gate-1 exemption', () => {
         expect([key, exempt]).toEqual([key, committed]);
         continue;
       }
-      for (const placementId of committed) expect(exempt).toContain(placementId);
+      for (const placementId of committed) {
+        expect(exempt).toContain(placementId);
+      }
       const siblingRows = new Set(
         overriddenShardKeys()
           .filter((sibling) => sibling !== key && sibling.startsWith(`${layoutPrefix}-`))
@@ -198,7 +202,9 @@ describe('overrides merged into the shards', () => {
     const mismatched: string[] = [];
     for (const key of OVERRIDE_KEYS) {
       const geometry = loadBoardArtGeometry(shardBoardForKey(key));
-      if (geometry === null) throw new Error(`${key}: shard did not load`);
+      if (geometry === null) {
+        throw new Error(`${key}: shard did not load`);
+      }
       for (const entry of COMMITTED.filter((candidate) => candidate.key === key && candidate.table === 'outlines')) {
         const shipped = geometry.outlines[entry.placementId];
         // Byte-for-byte, not near-equal. The generator emits the stored value
@@ -227,13 +233,21 @@ describe('overrides merged into the shards', () => {
     for (const entry of COMMITTED.filter((candidate) => candidate.table === 'outlines')) {
       const [boardName, layoutAndSize] = entry.key.split('/');
       const layoutPrefix = `${boardName}/${layoutAndSize.split('-')[0]}`;
-      if (!SAME_IMAGE_OVERRIDE_LAYOUTS.has(layoutPrefix)) continue;
+      if (!SAME_IMAGE_OVERRIDE_LAYOUTS.has(layoutPrefix)) {
+        continue;
+      }
       const sourceImage = imageFor(shardBoardForKey(entry.key), entry.placementId);
-      if (sourceImage === undefined) continue;
+      if (sourceImage === undefined) {
+        continue;
+      }
       for (const siblingKey of listBoardArtGeometryKeys()) {
-        if (siblingKey === entry.key || !siblingKey.startsWith(`${layoutPrefix}-`)) continue;
+        if (siblingKey === entry.key || !siblingKey.startsWith(`${layoutPrefix}-`)) {
+          continue;
+        }
         const sibling = shardBoardForKey(siblingKey);
-        if (imageFor(sibling, entry.placementId) !== sourceImage) continue;
+        if (imageFor(sibling, entry.placementId) !== sourceImage) {
+          continue;
+        }
         const shipped = loadBoardArtGeometry(sibling)?.outlines[entry.placementId];
         if (JSON.stringify(shipped) !== JSON.stringify(entry.ring)) {
           mismatched.push(`${siblingKey} outlines ${entry.placementId}: shard has ${JSON.stringify(shipped)}`);
@@ -247,7 +261,9 @@ describe('overrides merged into the shards', () => {
     const mismatched: string[] = [];
     for (const key of OVERRIDE_KEYS) {
       const geometry = loadBoardArtGeometry(shardBoardForKey(key));
-      if (geometry === null) throw new Error(`${key}: shard did not load`);
+      if (geometry === null) {
+        throw new Error(`${key}: shard did not load`);
+      }
       for (const entry of COMMITTED.filter((candidate) => candidate.key === key && candidate.table === 'ledInner')) {
         const shipped = geometry.ledInner?.[entry.placementId];
         if (JSON.stringify(shipped) !== JSON.stringify(entry.ring)) {
@@ -267,7 +283,9 @@ describe('overrides merged into the shards', () => {
     const orphaned: string[] = [];
     for (const key of OVERRIDE_KEYS) {
       const geometry = loadBoardArtGeometry(shardBoardForKey(key));
-      if (geometry === null) throw new Error(`${key}: shard did not load`);
+      if (geometry === null) {
+        throw new Error(`${key}: shard did not load`);
+      }
       for (const entry of COMMITTED.filter((candidate) => candidate.key === key && candidate.table === 'ledInner')) {
         if (geometry.outlines[entry.placementId] === undefined) {
           orphaned.push(`${key} ledInner ${entry.placementId}: no silhouette in the shard`);

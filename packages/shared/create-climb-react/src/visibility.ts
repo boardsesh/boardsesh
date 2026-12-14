@@ -13,7 +13,9 @@ export const FEEDBACK_VISIBILITY_AVAILABLE = false;
 
 /** The visibility of the row the editor is attached to. No row yet reads as a draft. */
 export function visibilityOfSnapshot(saved: SavedClimbSnapshot | null): ClimbVisibility {
-  if (!saved || saved.isDraft) return 'draft';
+  if (!saved || saved.isDraft) {
+    return 'draft';
+  }
   return 'published';
 }
 
@@ -27,11 +29,17 @@ export function isDraftForVisibility(visibility: ClimbVisibility): boolean {
  * the climb is a draft, has no publish time, or the window has closed.
  */
 export function editWindowHoursLeft(saved: SavedClimbSnapshot | null, now: number = Date.now()): number | null {
-  if (!saved || saved.isDraft || !saved.publishedAt) return null;
+  if (!saved || saved.isDraft || !saved.publishedAt) {
+    return null;
+  }
   const publishedMs = Date.parse(saved.publishedAt);
-  if (!Number.isFinite(publishedMs)) return null;
+  if (!Number.isFinite(publishedMs)) {
+    return null;
+  }
   const leftMs = EDIT_WINDOW_MS - (now - publishedMs);
-  if (leftMs <= 0) return null;
+  if (leftMs <= 0) {
+    return null;
+  }
   return Math.max(1, Math.ceil(leftMs / (60 * 60 * 1000)));
 }
 
@@ -120,17 +128,27 @@ export function createClimbCloseOutcome(input: {
   holdCount: number;
   saved: SavedClimbSnapshot | null;
 }): CreateClimbCloseOutcome {
-  if (input.saved && !input.saved.isDraft) return 'published';
-  if (input.saved && input.saved.delivery !== 'queued') return 'draft';
-  if (input.holdCount > 0) return 'local_only';
+  if (input.saved && !input.saved.isDraft) {
+    return 'published';
+  }
+  if (input.saved && input.saved.delivery !== 'queued') {
+    return 'draft';
+  }
+  if (input.holdCount > 0) {
+    return 'local_only';
+  }
   return 'empty';
 }
 
 /** Whole hours between a draft's creation and `now`, or null when unknown. */
 export function draftAgeHours(createdAt: string | null | undefined, now: number = Date.now()): number | null {
-  if (!createdAt) return null;
+  if (!createdAt) {
+    return null;
+  }
   const createdMs = Date.parse(createdAt);
-  if (!Number.isFinite(createdMs)) return null;
+  if (!Number.isFinite(createdMs)) {
+    return null;
+  }
   return Math.max(0, Math.floor((now - createdMs) / (60 * 60 * 1000)));
 }
 
@@ -177,10 +195,14 @@ function escapeRegExp(text: string): string {
  */
 export function isAutoDraftName(name: string, formatAutoName: (draftNumber: number) => string): boolean {
   const trimmed = name.trim();
-  if (trimmed === '') return false;
+  if (trimmed === '') {
+    return false;
+  }
   const sample = formatAutoName(AUTO_DRAFT_NUMBER_SAMPLE);
   const [prefix, suffix] = sample.split(String(AUTO_DRAFT_NUMBER_SAMPLE));
-  if (suffix === undefined) return false;
+  if (suffix === undefined) {
+    return false;
+  }
   return new RegExp(`^${escapeRegExp(prefix.trim())}\\s*\\d+\\s*${escapeRegExp(suffix.trim())}$`, 'u').test(trimmed);
 }
 

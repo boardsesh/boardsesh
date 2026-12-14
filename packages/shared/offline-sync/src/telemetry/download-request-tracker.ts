@@ -60,7 +60,9 @@ function isNonemptyString(candidate: unknown): candidate is string {
 }
 
 function parseContext(candidate: unknown, scopeKey: string): DownloadRequestContext | undefined {
-  if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) return undefined;
+  if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) {
+    return undefined;
+  }
   const context = candidate as Record<string, unknown>;
   if (
     !isNonemptyString(scopeKey) ||
@@ -96,11 +98,15 @@ function parseContext(candidate: unknown, scopeKey: string): DownloadRequestCont
 function readLedger(read: () => unknown): DownloadRequestLedger {
   const candidate = read();
   const ledger = Object.create(null) as DownloadRequestLedger;
-  if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) return ledger;
+  if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) {
+    return ledger;
+  }
   const entries: [string, DownloadRequestContext][] = [];
   for (const [scopeKey, storedContext] of Object.entries(candidate)) {
     const context = parseContext(storedContext, scopeKey);
-    if (context) entries.push([scopeKey, context]);
+    if (context) {
+      entries.push([scopeKey, context]);
+    }
   }
   return Object.assign(ledger, Object.fromEntries(entries));
 }
@@ -148,7 +154,9 @@ export function createDownloadRequestTracker(options: DownloadRequestTrackerOpti
         // Persist the whole batch before the first report or sync kick, so a
         // reporter that re-enters request() cannot create duplicate identities.
         options.write(ledger);
-        for (const context of contexts) report({ kind: 'requested', context });
+        for (const context of contexts) {
+          report({ kind: 'requested', context });
+        }
       }
       return uniqueScopes.map((scopeKey) => ledger[scopeKey]);
     },
@@ -160,7 +168,9 @@ export function createDownloadRequestTracker(options: DownloadRequestTrackerOpti
     started(scopeKey) {
       const ledger = readLedger(options.read);
       const context = ledger[scopeKey];
-      if (!context || context.state !== 'requested') return context;
+      if (!context || context.state !== 'requested') {
+        return context;
+      }
       const startedContext: DownloadRequestContext = { ...context, state: 'started' };
       options.write({ ...ledger, [scopeKey]: startedContext });
       report({ kind: 'started', context: startedContext });
@@ -170,7 +180,9 @@ export function createDownloadRequestTracker(options: DownloadRequestTrackerOpti
     resolve(scopeKey, outcome) {
       const ledger = readLedger(options.read);
       const context = ledger[scopeKey];
-      if (!context || !isOpen(context)) return context;
+      if (!context || !isOpen(context)) {
+        return context;
+      }
       const resolvedContext: DownloadRequestContext = { ...context, state: outcome };
       options.write({ ...ledger, [scopeKey]: resolvedContext });
       report({ kind: 'resolved', context: resolvedContext });

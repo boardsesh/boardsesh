@@ -92,7 +92,9 @@ async function importMoonBoard2024() {
     // rather than `=== null` (which would reject every record lacking the field).
     const problems = dump.data.filter((problem) => !problem.dateDeleted);
     const deleted = dump.data.length - problems.length;
-    if (deleted > 0) console.info(`   Skipping ${deleted} deleted problems`);
+    if (deleted > 0) {
+      console.info(`   Skipping ${deleted} deleted problems`);
+    }
 
     // Identity is name+setter+holds, so a re-scrape of the same problem maps to
     // the SAME uuid. Dedupe in memory (last wins) keyed by the conflict target of
@@ -110,7 +112,9 @@ async function importMoonBoard2024() {
       const mapped = mapMoonBoard2024Problem(problem, { layoutId, angle });
       // Ungraded "PROJECT"/empty-grade problems are imported with a null
       // difficulty rather than skipped, so the catalog is complete.
-      if (mapped.difficultyId === undefined) ungraded++;
+      if (mapped.difficultyId === undefined) {
+        ungraded++;
+      }
       mappedCount++;
 
       climbByUuid.set(mapped.uuid, {
@@ -189,9 +193,13 @@ async function importMoonBoard2024() {
     const holdsRecords = [...holdsByKey.values()];
     const aliasRecords = [...aliasByUuid.values()];
 
-    if (ungraded > 0) console.info(`   ${ungraded} problems are ungraded (imported with null difficulty)`);
+    if (ungraded > 0) {
+      console.info(`   ${ungraded} problems are ungraded (imported with null difficulty)`);
+    }
     const collapsed = mappedCount - climbRecords.length;
-    if (collapsed > 0) console.info(`   Collapsed ${collapsed} problem(s) with identical name+setter+holds`);
+    if (collapsed > 0) {
+      console.info(`   Collapsed ${collapsed} problem(s) with identical name+setter+holds`);
+    }
 
     // One transaction for all four tables: a mid-import crash must not leave a
     // climb without its holds/aliases.

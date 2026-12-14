@@ -115,8 +115,12 @@ function gymReviewReason(input: {
   hasGym: boolean;
   gymListingState: GymListingState | null;
 }): 'NO_GYM' | 'CLAIMED_GYM' | null {
-  if (!input.hasGym || input.gymListingState === null) return 'NO_GYM';
-  if (input.gymListingState === 'RUN_BY_GYM') return 'CLAIMED_GYM';
+  if (!input.hasGym || input.gymListingState === null) {
+    return 'NO_GYM';
+  }
+  if (input.gymListingState === 'RUN_BY_GYM') {
+    return 'CLAIMED_GYM';
+  }
   return null;
 }
 
@@ -133,7 +137,9 @@ function isSince(at: Date | null, since: Date): boolean {
  */
 export function setupSuggestionDecision(input: SetupSuggestionDecisionInput): SetupSuggestionDecision {
   const gymReason = gymReviewReason(input);
-  if (gymReason) return { outcome: 'review', reason: gymReason };
+  if (gymReason) {
+    return { outcome: 'review', reason: gymReason };
+  }
 
   const windows = setupSuggestionWindowStarts(input.now);
   if (isSince(input.lastUndoAt, windows.undoSince) || isSince(input.lastClimberChangeOverriddenAt, windows.undoSince)) {
@@ -165,8 +171,12 @@ export function setupSuggestionPreview(input: {
   gymListingState: GymListingState | null;
 }): SetupSuggestionPreview {
   const gymReason = gymReviewReason(input);
-  if (gymReason === 'NO_GYM') return 'creator_review';
-  if (gymReason === 'CLAIMED_GYM') return 'staff_review';
+  if (gymReason === 'NO_GYM') {
+    return 'creator_review';
+  }
+  if (gymReason === 'CLAIMED_GYM') {
+    return 'staff_review';
+  }
   return 'applies_for_everyone';
 }
 

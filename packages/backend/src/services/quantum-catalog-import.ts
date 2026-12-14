@@ -135,10 +135,12 @@ export async function importPreparedEwallsCatalog(
   if (incomingCatalog.hardwareFingerprint !== QUANTUM_HARDWARE_FINGERPRINT) {
     throw new QuantumHardwareFingerprintDriftError(QUANTUM_HARDWARE_FINGERPRINT, incomingCatalog.hardwareFingerprint);
   }
-  if (batch.kind === 'delta' && batch.baseCheckpoint !== input.expectedCheckpoint)
+  if (batch.kind === 'delta' && batch.baseCheckpoint !== input.expectedCheckpoint) {
     throw new EwallsCheckpointChangedError();
-  if (incomingCatalog.climbs.some((climb) => climb.layoutId !== layoutId))
+  }
+  if (incomingCatalog.climbs.some((climb) => climb.layoutId !== layoutId)) {
     throw new Error('eWalls catalogue crosses physical families');
+  }
   const database = options.database ?? db;
   const transactionRunner =
     options.transaction ??
@@ -161,7 +163,9 @@ export async function importPreparedEwallsCatalog(
     throwIfAborted(options.signal);
     const importedAt = (options.now ?? (() => new Date()))();
     const prior = await loadEwallsCatalogState(transaction, batch.scope, upstreamAccountId);
-    if ((prior?.checkpoint ?? null) !== input.expectedCheckpoint) throw new EwallsCheckpointChangedError();
+    if ((prior?.checkpoint ?? null) !== input.expectedCheckpoint) {
+      throw new EwallsCheckpointChangedError();
+    }
     const scopeRows = await transaction
       .select({ tableName: boardSharedSyncs.tableName, metadata: boardSharedSyncs.metadata })
       .from(boardSharedSyncs)
@@ -173,14 +177,20 @@ export async function importPreparedEwallsCatalog(
       );
     const otherScopes = [];
     for (const row of scopeRows) {
-      if (row.tableName === stateKey) continue;
+      if (row.tableName === stateKey) {
+        continue;
+      }
       const other = readEwallsCatalogState(row.metadata);
       if (other.upstreamAccountId !== upstreamAccountId || other.scope.board !== batch.scope.board) {
         throw new EwallsCatalogAuthorityChangedError();
       }
-      if (!RELEASED_EWALLS_BOARD_TYPES.includes(other.scope.forcedType)) continue;
+      if (!RELEASED_EWALLS_BOARD_TYPES.includes(other.scope.forcedType)) {
+        continue;
+      }
       const otherModelKey = releasedEwallsModel(other.scope.forcedType);
-      if (QUANTUM_MODELS[otherModelKey].layoutId !== layoutId) continue;
+      if (QUANTUM_MODELS[otherModelKey].layoutId !== layoutId) {
+        continue;
+      }
       otherScopes.push({ tableName: row.tableName, state: other });
     }
     const withdrawalRecords = { ...prior?.visibilityWithdrawals };
@@ -208,7 +218,9 @@ export async function importPreparedEwallsCatalog(
       const stored = storedRoutes.get(routeId);
       const latestPublicVersion = stored?.publicVersion;
       if (updatedAt && latestPublicVersion && updatedAt < latestPublicVersion) {
-        if (stored?.isListed && priorRouteIds.has(routeId)) routeIds.add(routeId);
+        if (stored?.isListed && priorRouteIds.has(routeId)) {
+          routeIds.add(routeId);
+        }
         continue;
       }
       const withdrawnAt =
@@ -225,12 +237,16 @@ export async function importPreparedEwallsCatalog(
       priorRouteIds,
       routeIds,
     );
-    for (const routeId of deletions) routeIds.delete(routeId);
+    for (const routeId of deletions) {
+      routeIds.delete(routeId);
+    }
 
     const retainedElsewhere = new Set<string>();
     for (const { tableName, state: other } of otherScopes) {
       const retainedIds = other.routeIds.filter((routeId) => !visibilityWithdrawals.has(routeId));
-      for (const routeId of retainedIds) retainedElsewhere.add(routeId);
+      for (const routeId of retainedIds) {
+        retainedElsewhere.add(routeId);
+      }
       if (retainedIds.length !== other.routeIds.length) {
         await transaction
           .update(boardSharedSyncs)
@@ -246,7 +262,9 @@ export async function importPreparedEwallsCatalog(
     ].map((routeId) => quantumCanonicalClimbUuid(layoutId, routeId));
     await assertNoForeignClimbUuidCollisions(transaction, catalog, options.signal);
     const existing = await assertExistingQuantumRouteGeometry(transaction, catalog, options.signal);
-    if (!prior) await upsertQuantumReferenceCatalog(transaction, catalog, options.signal);
+    if (!prior) {
+      await upsertQuantumReferenceCatalog(transaction, catalog, options.signal);
+    }
     await reconcileQuantumClimbs(transaction, catalog, existing, importedAt, removed, options.signal);
     throwIfAborted(options.signal);
     const metadata = makeEwallsCatalogState({
@@ -285,7 +303,9 @@ export async function importPreparedEwallsCatalog(
 
 function advanceRouteFence(fences: Map<string, string>, routeId: string, timestamp: string): void {
   const previous = fences.get(routeId);
-  if (previous === undefined || timestamp > previous) fences.set(routeId, timestamp);
+  if (previous === undefined || timestamp > previous) {
+    fences.set(routeId, timestamp);
+  }
 }
 
 type StoredEwallsRouteVersion = {
@@ -322,7 +342,9 @@ async function loadEwallsRouteVersions(
         ),
       );
     for (const row of storedRoutes) {
-      if (!row.routeId || row.uuid !== quantumCanonicalClimbUuid(layoutId, row.routeId)) continue;
+      if (!row.routeId || row.uuid !== quantumCanonicalClimbUuid(layoutId, row.routeId)) {
+        continue;
+      }
       versions.set(row.routeId, {
         isListed: row.isListed,
         publicVersion: normalizeEwallsTimestamp(row.publicVersion),
@@ -361,7 +383,9 @@ function filterEwallsPublicRevisions(
       routeIds.add(routeId);
     }
   }
-  if (excluded.size === 0) return catalog;
+  if (excluded.size === 0) {
+    return catalog;
+  }
   return {
     ...catalog,
     climbs: catalog.climbs.filter((climb) => !excluded.has(climb.uuid)),
@@ -410,9 +434,12 @@ async function assertNoForeignClimbUuidCollisions(
       )
       .for('update');
     for (const alias of existingAliases) {
-      if (alias.source !== 'quantum') throw new Error('Quantum source app UUID collides with an existing climb alias.');
-      if (canonicalByAlias.get(alias.aliasUuid) !== alias.canonicalUuid)
+      if (alias.source !== 'quantum') {
+        throw new Error('Quantum source app UUID collides with an existing climb alias.');
+      }
+      if (canonicalByAlias.get(alias.aliasUuid) !== alias.canonicalUuid) {
         throw new QuantumRouteGeometryDriftError(alias.canonicalUuid);
+      }
     }
   });
 }
@@ -814,7 +841,9 @@ async function processBatches<Row>(rows: readonly Row[], processBatch: (batch: R
 }
 
 function throwIfAborted(signal?: AbortSignal): void {
-  if (!signal?.aborted) return;
+  if (!signal?.aborted) {
+    return;
+  }
   const error = new Error('Quantum catalog import aborted.');
   error.name = 'AbortError';
   throw error;

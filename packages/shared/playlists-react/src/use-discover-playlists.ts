@@ -119,8 +119,12 @@ export function useDiscoverPlaylists({
 
   const fetchPages = useCallback(
     async (popularPage: number, recentPage: number, isInitial: boolean) => {
-      if (!enabled) return;
-      if (!isInitial && isFetchingRef.current) return;
+      if (!enabled) {
+        return;
+      }
+      if (!isInitial && isFetchingRef.current) {
+        return;
+      }
 
       const fetchId = activeFetchIdRef.current + 1;
       activeFetchIdRef.current = fetchId;
@@ -164,7 +168,9 @@ export function useDiscoverPlaylists({
             : Promise.resolve(null),
         ]);
 
-        if (activeFetchIdRef.current !== fetchId) return;
+        if (activeFetchIdRef.current !== fetchId) {
+          return;
+        }
 
         if (popularRes) {
           const { playlists: nextPopular, hasMore: more } = popularRes.discoverPlaylists;
@@ -183,7 +189,9 @@ export function useDiscoverPlaylists({
         loadMoreFailCountRef.current = 0;
         setHasError(false);
       } catch (err: unknown) {
-        if (activeFetchIdRef.current !== fetchId) return;
+        if (activeFetchIdRef.current !== fetchId) {
+          return;
+        }
         console.error('Failed to fetch discover playlists:', err);
         if (isInitial) {
           setHasError(true);
@@ -197,7 +205,9 @@ export function useDiscoverPlaylists({
           }
         }
       } finally {
-        if (activeFetchIdRef.current !== fetchId) return;
+        if (activeFetchIdRef.current !== fetchId) {
+          return;
+        }
         if (isInitial) {
           setIsLoading(false);
         } else {
@@ -248,8 +258,12 @@ export function useDiscoverPlaylists({
   }, [enabled, fetchPages, resetPagination]);
 
   const loadMore = useCallback(() => {
-    if (isFetchingRef.current) return;
-    if (!popularHasMoreRef.current && !recentHasMoreRef.current) return;
+    if (isFetchingRef.current) {
+      return;
+    }
+    if (!popularHasMoreRef.current && !recentHasMoreRef.current) {
+      return;
+    }
     void fetchPages(popularPageRef.current, recentPageRef.current, false);
   }, [fetchPages]);
 

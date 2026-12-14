@@ -94,8 +94,12 @@ export async function githubRequest<T>(path: string, init?: RequestInit, token?:
     'X-GitHub-Api-Version': '2022-11-28',
     'User-Agent': 'boardsesh-backend',
   };
-  if (token) headers.Authorization = `Bearer ${token}`;
-  if (init?.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  if (init?.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
 
   const response = await fetch(`${GITHUB_API}${path}`, {
     ...init,
@@ -105,7 +109,9 @@ export async function githubRequest<T>(path: string, init?: RequestInit, token?:
     throw new GithubRequestError(init?.method ?? 'GET', path, await readGithubErrorDetail(response));
   }
   // 204 No Content (label DELETE) has no body to parse.
-  if (response.status === 204) return undefined as T;
+  if (response.status === 204) {
+    return undefined as T;
+  }
   return (await response.json()) as T;
 }
 
@@ -122,7 +128,9 @@ export async function githubRequest<T>(path: string, init?: RequestInit, token?:
 function firstConfiguredValue(...values: Array<string | undefined>): string | undefined {
   for (const value of values) {
     const trimmed = value?.trim();
-    if (trimmed) return trimmed;
+    if (trimmed) {
+      return trimmed;
+    }
   }
   return undefined;
 }

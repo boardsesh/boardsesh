@@ -82,7 +82,9 @@ describe('createJoinSessionTracker', () => {
   it('clears the cache on failure so the next call retries', async () => {
     let fail = true;
     const execute = vi.fn(async () => {
-      if (fail) throw new Error('socket flake');
+      if (fail) {
+        throw new Error('socket flake');
+      }
     });
     const tracker = createJoinSessionTracker({
       execute,

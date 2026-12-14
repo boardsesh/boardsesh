@@ -199,7 +199,9 @@ function auditAttributes(element: Element, elementName: string): SvgSanitiseResu
   const { attributes } = element;
   for (let index = 0; index < attributes.length; index += 1) {
     const attribute = attributes.item(index);
-    if (!attribute) continue;
+    if (!attribute) {
+      continue;
+    }
 
     const name = attributeKey(attribute.name);
     const value = attribute.value;
@@ -262,7 +264,9 @@ function walkElement(element: Element, tally: WalkTally): SvgSanitiseResult | nu
   }
 
   const attributeProblem = auditAttributes(element, name);
-  if (attributeProblem) return attributeProblem;
+  if (attributeProblem) {
+    return attributeProblem;
+  }
 
   if (name === 'path') {
     tally.pathElements += 1;
@@ -279,7 +283,9 @@ function walkElement(element: Element, tally: WalkTally): SvgSanitiseResult | nu
   const { childNodes } = element;
   for (let index = 0; index < childNodes.length; index += 1) {
     const child = childNodes.item(index);
-    if (!child) continue;
+    if (!child) {
+      continue;
+    }
 
     switch (child.nodeType) {
       case NODE_TYPE_ELEMENT: {
@@ -289,7 +295,9 @@ function walkElement(element: Element, tally: WalkTally): SvgSanitiseResult | nu
           break;
         }
         const problem = walkElement(childElement, tally);
-        if (problem) return problem;
+        if (problem) {
+          return problem;
+        }
         break;
       }
       case NODE_TYPE_TEXT:
@@ -311,7 +319,9 @@ function walkElement(element: Element, tally: WalkTally): SvgSanitiseResult | nu
     }
   }
 
-  for (const node of doomed) element.removeChild(node);
+  for (const node of doomed) {
+    element.removeChild(node);
+  }
   return null;
 }
 
@@ -370,7 +380,9 @@ export function sanitiseSvg(source: string): SvgSanitiseResult {
   const parseErrors: string[] = [];
   const parser = new DOMParser({
     onError: (level, message) => {
-      if (level === 'error' || level === 'fatalError') parseErrors.push(message);
+      if (level === 'error' || level === 'fatalError') {
+        parseErrors.push(message);
+      }
     },
   });
 
@@ -400,7 +412,9 @@ export function sanitiseSvg(source: string): SvgSanitiseResult {
   const doomedTopLevel: Node[] = [];
   for (let index = 0; index < parsed.childNodes.length; index += 1) {
     const node = parsed.childNodes.item(index);
-    if (!node || node === root) continue;
+    if (!node || node === root) {
+      continue;
+    }
     if (node.nodeType === NODE_TYPE_COMMENT) {
       doomedTopLevel.push(node);
       continue;
@@ -415,13 +429,19 @@ export function sanitiseSvg(source: string): SvgSanitiseResult {
       );
     }
   }
-  for (const node of doomedTopLevel) parsed.removeChild(node);
+  for (const node of doomedTopLevel) {
+    parsed.removeChild(node);
+  }
 
   const viewBox = readViewBox(root);
-  if ('ok' in viewBox) return viewBox;
+  if ('ok' in viewBox) {
+    return viewBox;
+  }
 
   const problem = walkElement(root, { pathElements: 0, pathDataBytes: 0 });
-  if (problem) return problem;
+  if (problem) {
+    return problem;
+  }
 
   const svg = new XMLSerializer().serializeToString(parsed);
   if (Buffer.byteLength(svg, 'utf8') > MAX_SVG_BYTES) {

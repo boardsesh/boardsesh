@@ -50,8 +50,9 @@ describe('native device tokens (#7656)', () => {
   });
 
   it('reads forged and malformed presented tokens as absent', async () => {
-    for (const presented of [undefined, '', 'v1.forged', `v1.${'A'.repeat(22)}.1795000000.${'B'.repeat(43)}`])
+    for (const presented of [undefined, '', 'v1.forged', `v1.${'A'.repeat(22)}.1795000000.${'B'.repeat(43)}`]) {
       expect(await verifyPresentedDeviceToken(presented, 'user-a', environment)).toBeNull();
+    }
   });
 });
 
@@ -61,9 +62,13 @@ describe('device token codec boundary', () => {
 
   function sourceFiles(directory: string): string[] {
     return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-      if (entry.name === 'node_modules' || entry.name.startsWith('.')) return [];
+      if (entry.name === 'node_modules' || entry.name.startsWith('.')) {
+        return [];
+      }
       const path = join(directory, entry.name);
-      if (entry.isDirectory()) return sourceFiles(path);
+      if (entry.isDirectory()) {
+        return sourceFiles(path);
+      }
       return /\.(ts|tsx|js|jsx)$/.test(entry.name) ? [path] : [];
     });
   }

@@ -12,8 +12,12 @@ import { deliverSprayNotification } from '../services/spray-detection-notificati
 import { logger } from '../utils/logger';
 
 export async function replayNotificationPushDeliveries(limit: number, boss: PgBoss | null) {
-  if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new Error('PUSH_REPLAY_LIMIT_MUST_BE_1_TO_200');
-  if (boss) await assertQueuePrimary(boss.getDb());
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
+    throw new Error('PUSH_REPLAY_LIMIT_MUST_BE_1_TO_200');
+  }
+  if (boss) {
+    await assertQueuePrimary(boss.getDb());
+  }
   const candidates = await db
     .select({ id: notificationDeliveries.id, status: notificationDeliveries.status })
     .from(notificationDeliveries)
@@ -38,13 +42,16 @@ export async function replayNotificationPushDeliveries(limit: number, boss: PgBo
       // device access, skips terminal rows, and atomically schedules receipts.
       await deliverSprayNotification(boss, candidate.id);
     } catch (error) {
-      if (error instanceof Error && error.message === 'PUSH_RECEIPT_NOT_READY') summary.deferred++;
-      else if (
+      if (error instanceof Error && error.message === 'PUSH_RECEIPT_NOT_READY') {
+        summary.deferred++;
+      } else if (
         error instanceof Error &&
         (error.message === 'EXPO_PUSH_RETRY' || error.message === 'EXPO_PUSH_HTTP_FAILED')
-      )
+      ) {
         summary.retryableErrors++;
-      else throw error;
+      } else {
+        throw error;
+      }
     }
     const [after] = await db
       .select({ status: notificationDeliveries.status })

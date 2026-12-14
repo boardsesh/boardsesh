@@ -58,7 +58,9 @@ export function startFixedSystemOwnerBatchActor(input: {
   const privateOutput: Buffer[] = [];
   let escalation: ReturnType<typeof setTimeout> | undefined;
   function signalGroup(signal: NodeJS.Signals): void {
-    if (!child.pid || child.pid <= 1 || child.pid === process.pid) return;
+    if (!child.pid || child.pid <= 1 || child.pid === process.pid) {
+      return;
+    }
     try {
       process.kill(-child.pid, signal);
     } catch (error) {
@@ -69,7 +71,9 @@ export function startFixedSystemOwnerBatchActor(input: {
   }
   function stop(reason: string): void {
     failure ??= reason;
-    if (child.connected) child.send({ type: 'abort' }, () => {});
+    if (child.connected) {
+      child.send({ type: 'abort' }, () => {});
+    }
     signalGroup('SIGTERM');
     escalation ??= setTimeout(() => signalGroup('SIGKILL'), 1_000);
   }
@@ -89,7 +93,9 @@ export function startFixedSystemOwnerBatchActor(input: {
     process.removeListener('exit', parentExit);
   };
   function groupAlive(): boolean {
-    if (!child.pid) return false;
+    if (!child.pid) {
+      return false;
+    }
     const listing = execFileSync('ps', ['-eo', 'pgid=,stat='], {
       encoding: 'utf8',
       timeout: 1_000,
@@ -105,18 +111,27 @@ export function startFixedSystemOwnerBatchActor(input: {
   const deadline = setTimeout(() => stop('deadline'), 12_000);
   const capture = (chunk: Buffer) => {
     const remaining = Math.max(0, 65_536 - outputBytes);
-    if (remaining > 0) privateOutput.push(Buffer.from(chunk.subarray(0, remaining)));
+    if (remaining > 0) {
+      privateOutput.push(Buffer.from(chunk.subarray(0, remaining)));
+    }
     outputBytes += chunk.length;
-    if (outputBytes > 65_536) stop('output-limit');
+    if (outputBytes > 65_536) {
+      stop('output-limit');
+    }
   };
   child.stdout?.on('data', capture);
   child.stderr?.on('data', capture);
   child.once('error', () => stop('spawn'));
   child.on('message', (message: unknown) => {
-    if (typeof message !== 'object' || message === null || !('type' in message)) return;
+    if (typeof message !== 'object' || message === null || !('type' in message)) {
+      return;
+    }
     if (message.type === 'ready') {
-      if (failure) stop(failure);
-      else child.send({ type: 'run', ...captured }, (error) => error && stop('input'));
+      if (failure) {
+        stop(failure);
+      } else {
+        child.send({ type: 'run', ...captured }, (error) => error && stop('input'));
+      }
     } else if (message.type === 'held') {
       heldReported = true;
       resolveHeld(true);
@@ -140,7 +155,9 @@ export function startFixedSystemOwnerBatchActor(input: {
           ? { postgresCode: message.postgresCode }
           : {}),
       };
-    } else if (message.type === 'failure') stop('actor');
+    } else if (message.type === 'failure') {
+      stop('actor');
+    }
   });
   child.once('close', (code, signal) => {
     void (async () => {
@@ -162,8 +179,12 @@ export function startFixedSystemOwnerBatchActor(input: {
       } catch {
         failure ??= 'group-inspection';
       }
-      if (!groupDrained) signalGroup('SIGKILL');
-      if (escalation) clearTimeout(escalation);
+      if (!groupDrained) {
+        signalGroup('SIGKILL');
+      }
+      if (escalation) {
+        clearTimeout(escalation);
+      }
       removeParentHandlers();
       const positive = code === 0 && signal === null && !failure && groupDrained && reported?.poolClosed === true;
       if (!positive) {
@@ -185,7 +206,9 @@ export function startFixedSystemOwnerBatchActor(input: {
       });
     })().catch(() => {
       signalGroup('SIGKILL');
-      if (escalation) clearTimeout(escalation);
+      if (escalation) {
+        clearTimeout(escalation);
+      }
       removeParentHandlers();
       finished = true;
       resolveHeld(false);
@@ -196,11 +219,15 @@ export function startFixedSystemOwnerBatchActor(input: {
     held,
     result,
     release() {
-      if (!heldReported || !child.connected) throw new Error('Owned actor is not held');
+      if (!heldReported || !child.connected) {
+        throw new Error('Owned actor is not held');
+      }
       child.send({ type: 'release' }, (error) => error && stop('release'));
     },
     async stop() {
-      if (!finished) stop('cancelled');
+      if (!finished) {
+        stop('cancelled');
+      }
       await result;
     },
   };

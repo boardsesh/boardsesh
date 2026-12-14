@@ -128,7 +128,9 @@ export function createWallConfirmFallbackController(
     deps.clearTimeout ?? ((timeoutId) => clearTimeout(timeoutId));
 
   const cancelWatcher = () => {
-    if (!watcher) return;
+    if (!watcher) {
+      return;
+    }
     cancelTimeout(watcher.timeoutId);
     watcher.unsubscribe();
     watcher = null;
@@ -153,13 +155,17 @@ export function createWallConfirmFallbackController(
     let recordedFallback: WallConfirmFallback = 'pulse_only';
 
     const runReconcileBackstop = () => {
-      if (watcher?.token !== token) return;
+      if (watcher?.token !== token) {
+        return;
+      }
       // No late confirm arrived within the backstop — the timeout stands.
       cancelWatcher();
     };
 
     const runFallback = () => {
-      if (watcher?.token !== token) return;
+      if (watcher?.token !== token) {
+        return;
+      }
 
       callbacks.onTimeout?.({ climbUuid });
 
@@ -193,8 +199,12 @@ export function createWallConfirmFallbackController(
     };
 
     const unsubscribe = deps.subscribeToWallConfirm((confirmedUuid) => {
-      if (watcher?.token !== token) return;
-      if (confirmedUuid !== climbUuid) return;
+      if (watcher?.token !== token) {
+        return;
+      }
+      if (confirmedUuid !== climbUuid) {
+        return;
+      }
       const latencyMs = getNow() - armedAt;
       const confirmedByRole: 'self' | 'other' = deps.isBluetoothConnected() ? 'self' : 'other';
       const wasReconciling = watcher.phase === 'reconciling';

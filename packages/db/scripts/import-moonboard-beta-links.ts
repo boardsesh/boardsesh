@@ -56,13 +56,19 @@ export function parseBetaLinksCliArgs(argv: string[]): BetaLinksCliArgs {
 
   for (const arg of argv) {
     // `vp run ... -- --dry-run` forwards the separator verbatim.
-    if (arg === '--') continue;
+    if (arg === '--') {
+      continue;
+    }
     if (BOOLEAN_FLAGS.has(arg)) {
       dryRun = true;
       continue;
     }
-    if (VALUE_FLAGS.has(arg)) throw new Error(`${arg} needs a value`);
-    if (arg.startsWith('-')) throw new Error(`Unknown flag: ${arg}`);
+    if (VALUE_FLAGS.has(arg)) {
+      throw new Error(`${arg} needs a value`);
+    }
+    if (arg.startsWith('-')) {
+      throw new Error(`Unknown flag: ${arg}`);
+    }
     positional.push(arg);
   }
 
@@ -96,11 +102,15 @@ async function resolveClimbUuids(
   for (const problemId of problemIds) {
     const aliasUuid = catalogClimbUuid({ id: problemId });
     // No alias row at all means we have never imported this problem.
-    if (!canonicalByAlias.has(aliasUuid)) continue;
+    if (!canonicalByAlias.has(aliasUuid)) {
+      continue;
+    }
     // terminalCanonicalUuid returns undefined for a cyclic chain — a broken
     // redirect we refuse to reason about, same as the catalog importer.
     const canonicalUuid = terminalCanonicalUuid(aliasUuid, canonicalByAlias);
-    if (canonicalUuid) resolved.set(problemId, canonicalUuid);
+    if (canonicalUuid) {
+      resolved.set(problemId, canonicalUuid);
+    }
   }
 
   // Only attach beta to a climb row that exists. An alias can outlive its
@@ -117,11 +127,15 @@ async function resolveClimbUuids(
           inArray(boardClimbs.uuid, candidateUuids.slice(i, i + LOOKUP_CHUNK)),
         ),
       );
-    for (const row of rows) liveUuids.add(row.uuid);
+    for (const row of rows) {
+      liveUuids.add(row.uuid);
+    }
   }
 
   for (const [problemId, climbUuid] of resolved) {
-    if (!liveUuids.has(climbUuid)) resolved.delete(problemId);
+    if (!liveUuids.has(climbUuid)) {
+      resolved.delete(problemId);
+    }
   }
 
   return resolved;
@@ -239,10 +253,14 @@ async function importMoonBoardBetaLinks() {
             .returning({ link: boardBetaLinks.link });
           inserted += insertedRows.length;
         }
-        if (cli.dryRun) throw DRY_RUN_ROLLBACK;
+        if (cli.dryRun) {
+          throw DRY_RUN_ROLLBACK;
+        }
       });
     } catch (error) {
-      if (error !== DRY_RUN_ROLLBACK) throw error;
+      if (error !== DRY_RUN_ROLLBACK) {
+        throw error;
+      }
     }
 
     const [{ total }] = await db

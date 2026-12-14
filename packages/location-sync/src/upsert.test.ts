@@ -122,10 +122,18 @@ function sqlToText(fragment: unknown): string {
 }
 
 function tableLabel(table: unknown): string {
-  if (Object.is(table, users)) return 'users';
-  if (Object.is(table, gyms)) return 'gyms';
-  if (Object.is(table, locationSyncGymSources)) return 'locationSyncGymSources';
-  if (Object.is(table, userBoards)) return 'userBoards';
+  if (Object.is(table, users)) {
+    return 'users';
+  }
+  if (Object.is(table, gyms)) {
+    return 'gyms';
+  }
+  if (Object.is(table, locationSyncGymSources)) {
+    return 'locationSyncGymSources';
+  }
+  if (Object.is(table, userBoards)) {
+    return 'userBoards';
+  }
   return 'unknown';
 }
 
@@ -182,7 +190,9 @@ function inspectCondition(condition: unknown): { columns: Set<string>; intParams
   const columns = new Set<string>();
   const intParams: number[] = [];
   const visit = (node: unknown, depth: number): void => {
-    if (node == null || depth > 12 || typeof node !== 'object') return;
+    if (node == null || depth > 12 || typeof node !== 'object') {
+      return;
+    }
     const record = node as Record<string, unknown>;
     // A Drizzle Column: has a name + a column-type marker. Record and STOP.
     if (typeof record.name === 'string' && (record.columnType !== undefined || record.dataType !== undefined)) {
@@ -195,11 +205,15 @@ function inspectCondition(condition: unknown): { columns: Set<string>; intParams
     }
     const chunks = record.queryChunks;
     if (Array.isArray(chunks)) {
-      for (const chunk of chunks) visit(chunk, depth + 1);
+      for (const chunk of chunks) {
+        visit(chunk, depth + 1);
+      }
       return;
     }
     if (Array.isArray(node)) {
-      for (const element of node) visit(element, depth + 1);
+      for (const element of node) {
+        visit(element, depth + 1);
+      }
     }
   };
   visit(condition, 0);
@@ -337,8 +351,9 @@ class FakeSelectBuilder {
   }
 
   limit(_limit: number): AliasedGymRow[] | Array<{ id: number }> {
-    if (this.checksSlugReservation)
+    if (this.checksSlugReservation) {
       return this.fakeDb.reservedGymSlugId === null ? [] : [{ id: this.fakeDb.reservedGymSlugId }];
+    }
     // The alias lookup (findAliasedGym) joins the alias table to gyms; the
     // createOrUpdateSourceGym fallback selects gyms by uuid with no join.
     if (this.usedInnerJoin) {

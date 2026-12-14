@@ -86,7 +86,9 @@ function published(
 }
 
 function publish(event: SessionEvent) {
-  for (const listener of hooks.listeners) listener(event);
+  for (const listener of hooks.listeners) {
+    listener(event);
+  }
 }
 
 function subscribe() {
@@ -95,7 +97,9 @@ function subscribe() {
 
 async function nextEvent(stream: ReturnType<typeof subscribe>) {
   const result = await stream.next();
-  if (result.done) throw new Error('Subscription ended before its event');
+  if (result.done) {
+    throw new Error('Subscription ended before its event');
+  }
   return result.value.sessionUpdates;
 }
 

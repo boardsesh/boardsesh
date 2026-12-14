@@ -32,10 +32,14 @@ function sanitizeTokenLogArgument(argument: unknown): unknown {
 }
 
 async function authenticateHttpBearer(authHeader: string | null): Promise<AuthResult | null> {
-  if (!authHeader) return null;
+  if (!authHeader) {
+    return null;
+  }
 
   const bearerMatch = /^Bearer(?:\s+(.*))?$/i.exec(authHeader.trim());
-  if (!bearerMatch) return null;
+  if (!bearerMatch) {
+    return null;
+  }
 
   const token = bearerMatch[1]?.trim() ?? '';
   // Preserve the deployed transport contract: an invalid or expired optional
@@ -51,7 +55,9 @@ async function authenticateHttpBearer(authHeader: string | null): Promise<AuthRe
         extensions: { code: 'UNAUTHENTICATED', http: { status: 401 } },
       });
     }
-    if (!isAuthAdmissionUnavailable(error)) throw error;
+    if (!isAuthAdmissionUnavailable(error)) {
+      throw error;
+    }
     throw new GraphQLError('Authentication is temporarily unavailable', {
       extensions: { code: 'SERVICE_UNAVAILABLE', http: { status: 503 } },
     });
@@ -193,11 +199,17 @@ export function createYogaInstance() {
         // Skip GraphQLErrors triggered purely by client input (no originalError):
         // validation, parse, depth/cost limit, auth — high volume, low signal.
         for (const arg of safeArgs) {
-          if (!(arg instanceof Error)) continue;
-          if (arg instanceof GraphQLError && !arg.originalError) continue;
+          if (!(arg instanceof Error)) {
+            continue;
+          }
+          if (arg instanceof GraphQLError && !arg.originalError) {
+            continue;
+          }
           // A resolver already reported this with finer-grained tags/context
           // (e.g. createSession); don't emit a duplicate event.
-          if (wasErrorReported(arg)) continue;
+          if (wasErrorReported(arg)) {
+            continue;
+          }
           Sentry.captureException(arg, { tags: { source: 'graphql-yoga' } });
         }
       },

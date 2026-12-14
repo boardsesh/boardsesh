@@ -32,7 +32,9 @@ export async function enrichSprayNotificationTargets(
   recipientId: string,
 ): Promise<void> {
   const ids = targets.filter((target) => target.type === 'spray_wall_detection_completed').map((target) => target.uuid);
-  if (!ids.length) return;
+  if (!ids.length) {
+    return;
+  }
   const resetSource = alias(sprayWalls, 'reset_source_spray_wall');
   const sources = await db
     .select({
@@ -59,8 +61,9 @@ export async function enrichSprayNotificationTargets(
       source.board.deletedAt ||
       source.wall.hiddenAt ||
       !allowedBoardUuids.has(source.board.uuid)
-    )
+    ) {
       continue;
+    }
     target.sprayWallName = source.board.name;
     target.sprayWallUuid = source.wall.boardUuid;
     target.sprayVersionId = String(source.versionId);

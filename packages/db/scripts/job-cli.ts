@@ -34,7 +34,9 @@ export function cliJobLogger(environment: Readonly<Record<string, string | undef
 export function cliAbortSignal(): AbortSignal {
   const controller = new AbortController();
   const stop = (signal: NodeJS.Signals) => {
-    if (controller.signal.aborted) process.exit(130);
+    if (controller.signal.aborted) {
+      process.exit(130);
+    }
     console.warn(`[job] ${signal}: stopping after the current batch (send again to exit now)`);
     controller.abort(new Error(`Interrupted by ${signal}`));
   };

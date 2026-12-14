@@ -177,7 +177,9 @@ describe('ClimbNeighborIndex', () => {
     return Array.from({ length: count }, (_, position) => {
       const holds = new Set<number>();
       const size = minSize + Math.floor(random() * (maxSize - minSize + 1));
-      while (holds.size < size) holds.add(Math.floor(random() * holdSpace));
+      while (holds.size < size) {
+        holds.add(Math.floor(random() * holdSpace));
+      }
       return { uuid: `c${String(position).padStart(3, '0')}`, holdIds: [...holds].sort((left, right) => left - right) };
     });
   }
@@ -187,7 +189,9 @@ describe('ClimbNeighborIndex', () => {
   // threshold 0.
   function bruteForce(climbs: ReturnType<typeof randomCatalogue>, targetUuid: string, threshold: number) {
     const target = climbs.find(({ uuid }) => uuid === targetUuid);
-    if (!target) return [];
+    if (!target) {
+      return [];
+    }
     return climbs
       .filter((candidate) => candidate.uuid !== target.uuid)
       .map((candidate) => {
@@ -464,17 +468,23 @@ describe('incremental runs on a busy group', () => {
     let ticking = true;
     const tick = () => {
       ticks += 1;
-      if (ticking) setImmediate(tick);
+      if (ticking) {
+        setImmediate(tick);
+      }
     };
     setImmediate(tick);
     const original = Object.getOwnPropertyDescriptor(ClimbNeighborIndex.prototype, 'neighborsOf')?.value as
       | ClimbNeighborIndex['neighborsOf']
       | undefined;
-    if (!original) throw new Error('Missing neighborsOf implementation');
+    if (!original) {
+      throw new Error('Missing neighborsOf implementation');
+    }
     const seen: number[] = [];
     const spy = vi.spyOn(ClimbNeighborIndex.prototype, 'neighborsOf');
     spy.mockImplementation(function (this: ClimbNeighborIndex, ...args: Parameters<ClimbNeighborIndex['neighborsOf']>) {
-      if (args.length === 1) seen.push(ticks);
+      if (args.length === 1) {
+        seen.push(ticks);
+      }
       return original.apply(this, args);
     });
     try {

@@ -19,7 +19,9 @@ const INSTANCE_ID = process.env.HOSTNAME || process.env.FLY_MACHINE_ID || 'local
  * by `/sync-cron`. If the env var is unset the endpoint is disabled.
  */
 export async function handleApnsStats(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'GET') {
     res.writeHead(405, { 'Content-Type': 'application/json' });

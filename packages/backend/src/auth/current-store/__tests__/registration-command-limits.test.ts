@@ -24,23 +24,30 @@ describe('registration command admission isolation and bounds', () => {
     'enforces its own %s client window without coupling operations',
     async (operation) => {
       const guards = createRegistrationCommandGuards({ redis: () => null, now });
-      for (let attempt = 0; attempt < REGISTRATION_CLIENT_ATTEMPTS[operation]; attempt++)
+      for (let attempt = 0; attempt < REGISTRATION_CLIENT_ATTEMPTS[operation]; attempt++) {
         await guards.limits[operation].admit(client());
+      }
       await expect(guards.limits[operation].admit(client())).rejects.toBeInstanceOf(RateLimitError);
       await expect(guards.limits[operation].admit(client('1.1.1.1'))).resolves.toBeDefined();
-      for (const other of ['register', 'verify-email', 'resend-verification'] as RegistrationOperation[])
-        if (other !== operation) await expect(guards.limits[other].admit(client())).resolves.toBeDefined();
+      for (const other of ['register', 'verify-email', 'resend-verification'] as RegistrationOperation[]) {
+        if (other !== operation) {
+          await expect(guards.limits[other].admit(client())).resolves.toBeDefined();
+        }
+      }
     },
   );
   it('keeps an unrelated vouched client available after more than180 other clients', async () => {
     const guards = createRegistrationCommandGuards({ redis: () => null, now });
-    for (let index = 1; index <= 181; index++)
+    for (let index = 1; index <= 181; index++) {
       await guards.limits['verify-email'].admit(client(`8.8.${Math.floor(index / 250)}.${(index % 250) + 1}`));
+    }
     await expect(guards.limits['verify-email'].admit(client('1.1.1.1'))).resolves.toBeDefined();
   });
   it('charges only unvouched ingress to its process fallback budget', async () => {
     const guards = createRegistrationCommandGuards({ redis: () => null, now });
-    for (let index = 0; index < 180; index++) await guards.limits['verify-email'].admit({ clientAddress: undefined });
+    for (let index = 0; index < 180; index++) {
+      await guards.limits['verify-email'].admit({ clientAddress: undefined });
+    }
     await expect(guards.limits['verify-email'].admit({ clientAddress: undefined })).rejects.toBeInstanceOf(
       RateLimitError,
     );
@@ -50,8 +57,9 @@ describe('registration command admission isolation and bounds', () => {
   it('does not evict tracked clients when the bounded local table fills', async () => {
     const guards = createRegistrationCommandGuards({ redis: () => null, now, maxLocalClients: 1 });
     await guards.limits['verify-email'].admit(client('1.1.1.1'));
-    for (let index = 0; index < 180; index++)
+    for (let index = 0; index < 180; index++) {
       await guards.limits['verify-email'].admit(client(`8.8.${Math.floor(index / 250)}.${(index % 250) + 1}`));
+    }
     await expect(guards.limits['verify-email'].admit(client('9.9.9.9'))).rejects.toBeInstanceOf(RateLimitError);
     await expect(guards.limits['verify-email'].admit(client('1.1.1.1'))).resolves.toBeDefined();
   });
@@ -63,7 +71,9 @@ describe('registration command admission isolation and bounds', () => {
         expect(Number(ttl)).toBeGreaterThan(0);
         expect(Number(ttl)).toBeLessThanOrEqual(60_000);
         const stored = fields.get(String(key)) ?? new Set<string>();
-        if (stored.size >= Number(limit)) return 1;
+        if (stored.size >= Number(limit)) {
+          return 1;
+        }
         stored.add(String(attemptId));
         fields.set(String(key), stored);
         return 0;
@@ -72,7 +82,9 @@ describe('registration command admission isolation and bounds', () => {
     };
     const first = createRegistrationCommandGuards({ redis: () => redis, now });
     const second = createRegistrationCommandGuards({ redis: () => redis, now });
-    for (let index = 0; index < 20; index++) await (index % 2 ? first : second).limits['verify-email'].admit(client());
+    for (let index = 0; index < 20; index++) {
+      await (index % 2 ? first : second).limits['verify-email'].admit(client());
+    }
     await expect(first.limits['verify-email'].admit(client())).rejects.toBeInstanceOf(RateLimitError);
     await expect(second.limits.register.admit(client())).resolves.toBeDefined();
     expect([...fields.keys()]).toHaveLength(2);
@@ -93,7 +105,9 @@ describe('registration command admission isolation and bounds', () => {
       maxPendingRedisCommands: 1,
     });
     await guards.limits['verify-email'].admit(client()); //100ms caller deadline; underlying command still held
-    for (let index = 1; index <= 25; index++) await guards.limits['verify-email'].admit(client(`8.8.4.${index}`));
+    for (let index = 1; index <= 25; index++) {
+      await guards.limits['verify-email'].admit(client(`8.8.4.${index}`));
+    }
     expect(evaluate).toHaveBeenCalledTimes(1);
     settle();
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -145,7 +159,9 @@ describe('registration command admission isolation and bounds', () => {
       (error: unknown) => error,
     );
     instant = 60_010;
-    for (let index = 0; index < 20; index++) await guards.limits['verify-email'].admit(client('1.1.1.1'));
+    for (let index = 0; index < 20; index++) {
+      await guards.limits['verify-email'].admit(client('1.1.1.1'));
+    }
     await expect(guards.limits['verify-email'].admit(client('1.1.1.1'))).rejects.toBeInstanceOf(RateLimitError);
     expect(await old).toBeNull();
     await expect(guards.limits['verify-email'].admit(client('1.1.1.1'))).rejects.toBeInstanceOf(RateLimitError);

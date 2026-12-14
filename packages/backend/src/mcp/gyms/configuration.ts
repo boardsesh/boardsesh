@@ -22,7 +22,9 @@ export interface GymMcpConfiguration {
 }
 
 function pilotClientOrigins(rawOrigins: string | undefined): readonly string[] {
-  if (rawOrigins === undefined) return DEFAULT_GYM_MCP_PILOT_CLIENT_ORIGINS;
+  if (rawOrigins === undefined) {
+    return DEFAULT_GYM_MCP_PILOT_CLIENT_ORIGINS;
+  }
   try {
     return [
       ...new Set(
@@ -69,7 +71,9 @@ export function readGymMcpMode(rawMode: string | undefined = process.env.GYM_MCP
 
 export function readGymMcpConfiguration(environment: NodeJS.ProcessEnv = process.env): GymMcpConfiguration | undefined {
   const mode = parseGymMcpMode(environment.GYM_MCP_MODE);
-  if (mode === 'off') return undefined;
+  if (mode === 'off') {
+    return undefined;
+  }
   return {
     mode,
     pilotUserIds: (environment.GYM_MCP_PILOT_USER_IDS ?? '')
@@ -82,7 +86,9 @@ export function readGymMcpConfiguration(environment: NodeJS.ProcessEnv = process
 
 /** Pilot identity policy applies before sign-in, fetching, caching or client persistence. */
 export function gymMcpAllowsClientMetadata(configuration: GymMcpConfiguration | undefined, clientId: string): boolean {
-  if (configuration?.mode !== 'pilot') return true;
+  if (configuration?.mode !== 'pilot') {
+    return true;
+  }
   try {
     const origin = new URL(clientId).origin;
     return (configuration.pilotClientOrigins ?? DEFAULT_GYM_MCP_PILOT_CLIENT_ORIGINS).includes(origin);

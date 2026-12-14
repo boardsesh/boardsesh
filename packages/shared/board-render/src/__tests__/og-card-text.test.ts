@@ -106,7 +106,9 @@ describe('ogClimbQuerySchema card params', () => {
     const result = ogClimbQuerySchema.safeParse({ ...validQuery, n: 'a'.repeat(513) });
 
     expect(result.success).toBe(false);
-    if (!result.success) expect(result.error.issues[0]?.message).toBe('n is too large');
+    if (!result.success) {
+      expect(result.error.issues[0]?.message).toBe('n is too large');
+    }
   });
 
   it('truncates a long-but-allowed name to the drawn budget', () => {
@@ -159,7 +161,9 @@ describe('renderOgCardLayers', () => {
     ]) {
       const layers = await renderOgCardLayers(content);
       expect(layers).not.toHaveLength(0);
-      for (const layer of layers.slice(0, -1)) expect(layer.left).toBeGreaterThanOrEqual(OG_CARD_COLUMN_LEFT);
+      for (const layer of layers.slice(0, -1)) {
+        expect(layer.left).toBeGreaterThanOrEqual(OG_CARD_COLUMN_LEFT);
+      }
       expect(layers[0].left).toBe(OG_CARD_COLUMN_LEFT);
     }
   });

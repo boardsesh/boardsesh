@@ -304,7 +304,9 @@ export const discoverPlaylists = async (
   if (input.generatedRecommendation === true && input.boardType && input.layoutId != null && input.sizeId != null) {
     const board = { boardType: input.boardType, layoutId: input.layoutId, sizeId: input.sizeId };
     // With an angle, one board setup's lists; without one, every angle's.
-    if (input.angle != null) conditions.push(generatedPlaylistsForBoardCondition({ ...board, angle: input.angle }));
+    if (input.angle != null) {
+      conditions.push(generatedPlaylistsForBoardCondition({ ...board, angle: input.angle }));
+    }
     conditions.push(newBenchmarksClimbFitsBoardCondition(board));
   }
 

@@ -21,13 +21,17 @@ const PLYWOOD_CHIP = '#6B4F33';
 
 function gapOn(field: string, boardName: BoardName, layoutId: number, sizeId: number): number {
   const wall = getWallLightness({ boardName, layoutId, sizeId });
-  if (wall === null) throw new Error(`${boardName}/${layoutId}-${sizeId}: no wall lightness`);
+  if (wall === null) {
+    throw new Error(`${boardName}/${layoutId}-${sizeId}: no wall lightness`);
+  }
   return Math.round((wall.mean - oklabLightness(field)) * 1000) / 1000;
 }
 
 function veilOn(field: string, boardName: BoardName, layoutId: number, sizeId: number): number {
   const wall = getWallLightness({ boardName, layoutId, sizeId });
-  if (wall === null) throw new Error(`${boardName}/${layoutId}-${sizeId}: no wall lightness`);
+  if (wall === null) {
+    throw new Error(`${boardName}/${layoutId}-${sizeId}: no wall lightness`);
+  }
   return veilOpacityFor({ wallLightness: wall.mean, coverage: wall.coverage, fieldColor: field });
 }
 
@@ -94,7 +98,9 @@ describe('veilOpacityFor', () => {
     // own furniture — the A-K / 1-18 labels painted into the board art.
     const wall = getWallLightness({ boardName: 'moonboard', layoutId: 2, sizeId: 1 });
     expect(wall).not.toBeNull();
-    if (wall === null) return;
+    if (wall === null) {
+      return;
+    }
     expect(wall.coverage).toBeLessThan(VEIL_TUNING.veilMinCoverage);
     expect(gapOn(PLAY_FIELD, 'moonboard', 2, 1)).toBe(0.373);
     expect(veilOn(PLAY_FIELD, 'moonboard', 2, 1)).toBe(VEIL_TUNING.veilSoftOpacity);

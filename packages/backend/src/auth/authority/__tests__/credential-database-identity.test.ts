@@ -93,8 +93,11 @@ describe('actual credential/content target probe contract', () => {
   });
 
   it.each(mismatches)('refuses $name and still closes the transient pool', async ({ side, patch }) => {
-    if (side === 'writer') writer.query.mockResolvedValue([{ ...writerTarget, ...patch }]);
-    else content.query.mockResolvedValue([{ ...contentTarget, ...patch }]);
+    if (side === 'writer') {
+      writer.query.mockResolvedValue([{ ...writerTarget, ...patch }]);
+    } else {
+      content.query.mockResolvedValue([{ ...contentTarget, ...patch }]);
+    }
     await expect(assertSameCredentialDatabaseTarget(writer.pool, contentUrl, expected)).rejects.toThrow(
       'CREDENTIAL_DATABASE_TARGET_MISMATCH',
     );

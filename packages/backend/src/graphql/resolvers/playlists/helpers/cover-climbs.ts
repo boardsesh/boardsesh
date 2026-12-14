@@ -29,7 +29,9 @@ export const COVER_CLIMBS_WALK_CAP = 12;
 
 /** `coverClimbs(limit:)` as the server runs it: 1 to 3, and the default for a null or missing limit. */
 export function clampCoverClimbLimit(limit: number | null | undefined): number {
-  if (limit == null || !Number.isFinite(limit)) return COVER_CLIMBS_DEFAULT_LIMIT;
+  if (limit == null || !Number.isFinite(limit)) {
+    return COVER_CLIMBS_DEFAULT_LIMIT;
+  }
   return Math.min(COVER_CLIMBS_MAX_LIMIT, Math.max(1, Math.trunc(limit)));
 }
 
@@ -146,7 +148,9 @@ export async function getPlaylistCoverClimbs(
   viewerId: string | null,
   limit: number,
 ): Promise<ReadonlyMap<string, PlaylistCoverClimb[]>> {
-  if (playlistIds.length === 0) return new Map();
+  if (playlistIds.length === 0) {
+    return new Map();
+  }
   const rows = await playlistCoverClimbsQuery(playlistIds.map(BigInt), viewerId, limit);
   const covers = new Map<string, PlaylistCoverClimb[]>();
   for (const row of rows) {
@@ -159,8 +163,11 @@ export async function getPlaylistCoverClimbs(
       angle: row.angle ?? null,
     };
     const existing = covers.get(playlistId);
-    if (existing) existing.push(cover);
-    else covers.set(playlistId, [cover]);
+    if (existing) {
+      existing.push(cover);
+    } else {
+      covers.set(playlistId, [cover]);
+    }
   }
   return covers;
 }

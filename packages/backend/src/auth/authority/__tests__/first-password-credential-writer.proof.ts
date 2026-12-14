@@ -54,7 +54,9 @@ describe('private-first-password-v1 canonical0314 restricted LOGIN closure', () 
         .from(authEmailProjection)
         .where(eq(authEmailProjection.isCurrent, true));
       if (existing) {
-        if (existing.phase !== 'enforced') throw new Error('Owned first-password proof needs enforced projection');
+        if (existing.phase !== 'enforced') {
+          throw new Error('Owned first-password proof needs enforced projection');
+        }
         projectionId = existing.projectionId;
       } else {
         await prepareProjectionUnderUsersTableLock(transaction, { projectionId });
@@ -101,8 +103,9 @@ describe('private-first-password-v1 canonical0314 restricted LOGIN closure', () 
       'INSERT INTO oauth_refresh_token DEFAULT VALUES',
       'SELECT token FROM oauth_refresh_token WHERE false',
       'UPDATE oauth_connections SET user_id=user_id WHERE false',
-    ])
+    ]) {
       await expect(environment.writer.unsafe(statement)).rejects.toMatchObject({ code: '42501' });
+    }
     expect((await qualify()).contract).toBe('private-first-password-v1');
   });
   it.each(['DELETE', 'TRUNCATE', 'MAINTAIN'] as const)(
@@ -152,13 +155,14 @@ describe('private-first-password-v1 canonical0314 restricted LOGIN closure', () 
       };
       await environment.ownerDatabase.transaction(async (transaction) => {
         const receipt = await captureIdentityAuthority(transaction, qualification);
-        if (receipt.authority !== selected)
+        if (receipt.authority !== selected) {
           await switchIdentityAuthority(transaction, {
             projectionId,
             epoch: receipt.epoch,
             from: receipt.authority,
             to: selected,
           });
+        }
       });
       const providerRuntime = {
         qualification,
@@ -267,12 +271,15 @@ describe('private-first-password-v1 canonical0314 restricted LOGIN closure', () 
       DATABASE_URL: environment.legacyUrl,
       AUTH_IDENTITY_DATABASE_URL: environment.writerUrl,
     };
-    for (const [name, content] of Object.entries(configuration)) vi.stubEnv(name, content);
+    for (const [name, content] of Object.entries(configuration)) {
+      vi.stubEnv(name, content);
+    }
     try {
       const writer = await getCredentialDatabase('private-first-password-v1');
       expect(await runFirstPasswordPreparationMaintenance(configuration)).toEqual({ observed: 1, scrubbed: 1 });
-      for (const contract of ['private-web-v1', 'private-browser-v1', 'private-provider-v1'] as const)
+      for (const contract of ['private-web-v1', 'private-browser-v1', 'private-provider-v1'] as const) {
         expect(await getCredentialDatabase(contract)).toBe(writer);
+      }
       const [challenge] = await environment.database
         .select()
         .from(authFirstPasswordChallenges)

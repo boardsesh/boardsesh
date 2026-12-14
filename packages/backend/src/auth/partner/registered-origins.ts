@@ -39,7 +39,9 @@ export interface PartnerRegisteredOrigins {
 
 /** The scheme and authority of an `https:` redirect, as the browser's `Origin` header writes it, or null. */
 function httpsOrigin(prefix: string): string | null {
-  if (!URL.canParse(prefix)) return null;
+  if (!URL.canParse(prefix)) {
+    return null;
+  }
   const parsed = new URL(prefix);
   return parsed.protocol === 'https:' ? parsed.origin : null;
 }
@@ -88,7 +90,9 @@ async function readRegisteredOrigins(database: PartnerDatabase, limit: number): 
   const allOrigins = new Set<string>();
   for (const row of rows.slice(0, limit)) {
     const origin = httpsOrigin(row.origin);
-    if (!origin) continue;
+    if (!origin) {
+      continue;
+    }
     const clientOrigins = originsByClient.get(row.client_id) ?? new Set<string>();
     clientOrigins.add(origin);
     originsByClient.set(row.client_id, clientOrigins);
@@ -147,7 +151,9 @@ export function createPartnerOriginDirectory(
         logger.error('Partner OAuth could not read registered origins', {
           errorName: error instanceof Error ? error.name : 'unknown',
         });
-        if (Date.now() - loadedAt > ORIGIN_CACHE_TTL_MS * 5) snapshot = emptySnapshot;
+        if (Date.now() - loadedAt > ORIGIN_CACHE_TTL_MS * 5) {
+          snapshot = emptySnapshot;
+        }
       } finally {
         refreshing = null;
       }
@@ -156,8 +162,11 @@ export function createPartnerOriginDirectory(
   }
 
   async function currentSnapshot(): Promise<RegisteredOriginSnapshot> {
-    if (loadedAt === 0) await refresh();
-    else if (Date.now() - loadedAt > ORIGIN_CACHE_TTL_MS) void refresh();
+    if (loadedAt === 0) {
+      await refresh();
+    } else if (Date.now() - loadedAt > ORIGIN_CACHE_TTL_MS) {
+      void refresh();
+    }
     return snapshot;
   }
 
@@ -165,12 +174,18 @@ export function createPartnerOriginDirectory(
   async function lookUp(origin: string, clientId: string | null): Promise<boolean> {
     const key = `${clientId ?? ''}\n${origin}`;
     const cached = lookedUp.get(key);
-    if (cached && cached.expiresAt > Date.now()) return cached.found;
-    if (lookupsRunning >= ON_DEMAND_CONCURRENCY) return false;
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.found;
+    }
+    if (lookupsRunning >= ON_DEMAND_CONCURRENCY) {
+      return false;
+    }
     lookupsRunning += 1;
     try {
       const found = await lookUpOrigin(database, origin, clientId);
-      if (lookedUp.size >= ON_DEMAND_CACHE_LIMIT) lookedUp.clear();
+      if (lookedUp.size >= ON_DEMAND_CACHE_LIMIT) {
+        lookedUp.clear();
+      }
       lookedUp.set(key, { found, expiresAt: Date.now() + ON_DEMAND_TTL_MS });
       return found;
     } catch (error) {
@@ -186,16 +201,24 @@ export function createPartnerOriginDirectory(
   return {
     async isRegisteredOrigin(rawOrigin) {
       const origin = httpsOrigin(rawOrigin);
-      if (origin === null) return false;
+      if (origin === null) {
+        return false;
+      }
       const current = await currentSnapshot();
-      if (current.allOrigins.has(origin)) return true;
+      if (current.allOrigins.has(origin)) {
+        return true;
+      }
       return current.complete ? false : lookUp(origin, null);
     },
     async clientOwnsOrigin(clientId, rawOrigin) {
       const origin = httpsOrigin(rawOrigin);
-      if (origin === null) return false;
+      if (origin === null) {
+        return false;
+      }
       const current = await currentSnapshot();
-      if (current.originsByClient.get(clientId)?.has(origin)) return true;
+      if (current.originsByClient.get(clientId)?.has(origin)) {
+        return true;
+      }
       return current.complete ? false : lookUp(origin, clientId);
     },
     invalidate() {

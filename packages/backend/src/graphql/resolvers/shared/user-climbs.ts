@@ -87,7 +87,9 @@ export function userClimbsWhereCondition({
 }) {
   const climbs = dbSchema.boardClimbs;
   if (visibility === 'DRAFT') {
-    if (!isSelf) return sql`false`;
+    if (!isSelf) {
+      return sql`false`;
+    }
     return and(
       eq(climbs.userId, userId),
       eq(climbs.isDraft, true),
@@ -139,7 +141,9 @@ export async function fetchUserClimbs(
   const isSelf = !!viewerUserId && viewerUserId === userId;
   const draftsOnly = visibility === 'DRAFT';
   // Drafts are owner-only: answer everyone else without touching the table.
-  if (draftsOnly && !isSelf) return { climbs: [], totalCount: 0, hasMore: false };
+  if (draftsOnly && !isSelf) {
+    return { climbs: [], totalCount: 0, hasMore: false };
+  }
   const includeLinkedLogins = !draftsOnly && (isSelf || (await canViewUserActivity(viewerUserId, userId)));
   const linkedMappings = includeLinkedLogins ? await readUserClimbMappings(userId) : [];
   const tables = { climbs: dbSchema.boardClimbs };

@@ -32,14 +32,18 @@ async function sessionBoardLayout(session: {
   boardId: number | null;
 }): Promise<{ boardName: string; layoutId: number } | null> {
   const named = parseNamedBoardPath(session.boardPath);
-  if (!named) return parseBoardPath(session.boardPath);
+  if (!named) {
+    return parseBoardPath(session.boardPath);
+  }
   if (session.boardId != null) {
     const [bound] = await db
       .select({ boardType: userBoards.boardType, layoutId: userBoards.layoutId })
       .from(userBoards)
       .where(eq(userBoards.id, session.boardId))
       .limit(1);
-    if (bound) return { boardName: bound.boardType, layoutId: Number(bound.layoutId) };
+    if (bound) {
+      return { boardName: bound.boardType, layoutId: Number(bound.layoutId) };
+    }
   }
   const board = await resolveBoardBySlug(named.slug);
   return board ? { boardName: board.boardType, layoutId: Number(board.layoutId) } : null;
@@ -47,12 +51,16 @@ async function sessionBoardLayout(session: {
 
 /** Widget requests set an orientation on an exact queue slot, never on a moving index. */
 export async function handleWidgetMirror(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
   const reply = (status: number, body: unknown) => {
     res.writeHead(status, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(body));
   };
-  if (req.method !== 'POST') return reply(405, { error: 'Method not allowed' });
+  if (req.method !== 'POST') {
+    return reply(405, { error: 'Method not allowed' });
+  }
   let parsed: z.infer<typeof mirrorBody>;
   try {
     const chunks: Buffer[] = [];
@@ -60,7 +68,9 @@ export async function handleWidgetMirror(req: IncomingMessage, res: ServerRespon
     for await (const chunk of req) {
       const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string);
       length += bytes.length;
-      if (length > 4096) return reply(413, { error: 'Request too large' });
+      if (length > 4096) {
+        return reply(413, { error: 'Request too large' });
+      }
       chunks.push(bytes);
     }
     parsed = mirrorBody.parse(JSON.parse(Buffer.concat(chunks).toString('utf8')));
@@ -69,21 +79,33 @@ export async function handleWidgetMirror(req: IncomingMessage, res: ServerRespon
   }
   try {
     const auth = await authenticateWidget(req.headers.authorization, parsed.sessionId);
-    if (auth.kind !== 'ok') return reply(auth.kind === 'wrong-session' ? 410 : 401, { error: 'Unauthorized' });
-    if (!auth.userId) return reply(403, { error: 'An authenticated participant is required' });
+    if (auth.kind !== 'ok') {
+      return reply(auth.kind === 'wrong-session' ? 410 : 401, { error: 'Unauthorized' });
+    }
+    if (!auth.userId) {
+      return reply(403, { error: 'An authenticated participant is required' });
+    }
     ensureWidgetRateLimitPruner();
-    if (!checkWidgetRateLimit(parsed.sessionId)) return reply(429, { error: 'Too many requests' });
+    if (!checkWidgetRateLimit(parsed.sessionId)) {
+      return reply(429, { error: 'Too many requests' });
+    }
     const guard = await verifyWidgetSession(parsed.sessionId, auth.userId);
-    if (!guard.ok) return reply(guard.status, { error: guard.error });
+    if (!guard.ok) {
+      return reply(guard.status, { error: guard.error });
+    }
     const board = await sessionBoardLayout(guard.session);
     if (!board || !boardSupportsMirroring(board.boardName, board.layoutId)) {
       return reply(409, { error: 'This board does not support mirroring' });
     }
     const result = await mirrorSessionClimb(parsed.sessionId, parsed.mirrored, parsed.queueItemUuid);
-    if (!result) return reply(409, { error: 'No current climb' });
+    if (!result) {
+      return reply(409, { error: 'No current climb' });
+    }
     reply(200, { success: true, sessionId: parsed.sessionId, ...result.event, queueItemUuid: result.item.uuid });
   } catch (error) {
-    if (error instanceof MirrorTargetChangedError) return reply(409, { error: error.message });
+    if (error instanceof MirrorTargetChangedError) {
+      return reply(409, { error: error.message });
+    }
     logger.error('[WidgetMirror] Request failed:', error);
     reply(500, { error: 'Internal server error' });
   }

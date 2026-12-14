@@ -72,7 +72,9 @@ export function recordUnmappedMoonBoardGrade(
   sourceGrade: string | null | undefined,
 ): void {
   const normalizedSourceGrade = (sourceGrade ?? '').trim();
-  if (normalizedSourceGrade.length === 0) return;
+  if (normalizedSourceGrade.length === 0) {
+    return;
+  }
   counts.set(normalizedSourceGrade, (counts.get(normalizedSourceGrade) ?? 0) + 1);
 }
 
@@ -121,7 +123,9 @@ export function coordinateToHoldId(coord: string): number {
   const col = coord.charAt(0).toUpperCase();
   const row = parseInt(coord.slice(1), 10);
   const colIndex = COLUMNS.indexOf(col);
-  if (colIndex === -1) throw new Error(`Invalid column in coordinate: ${coord}`);
+  if (colIndex === -1) {
+    throw new Error(`Invalid column in coordinate: ${coord}`);
+  }
   return (row - 1) * NUM_COLUMNS + colIndex + 1;
 }
 
@@ -150,8 +154,12 @@ export function movesToFrames(moves: MoonBoardMove[]): string {
  * Get the hold state name for a move.
  */
 export function moveToHoldState(move: MoonBoardMove): string {
-  if (move.isStart) return 'STARTING';
-  if (move.isEnd) return 'FINISH';
+  if (move.isStart) {
+    return 'STARTING';
+  }
+  if (move.isEnd) {
+    return 'FINISH';
+  }
   return 'HAND';
 }
 

@@ -59,10 +59,13 @@ export function canonicalFirstPartySession(
   lineage: typeof authCredentialLineage.$inferSelect | undefined,
   now: Date,
 ): FirstPartySession | undefined {
-  if (!canonical || canonical.expiresAt.getTime() <= now.getTime()) return undefined;
+  if (!canonical || canonical.expiresAt.getTime() <= now.getTime()) {
+    return undefined;
+  }
   if (canonical.legacyLineageId && lineage?.id === canonical.legacyLineageId) {
-    if (lineage.revokedAt || lineage.userId !== canonical.userId || lineage.sessionId !== canonical.id)
+    if (lineage.revokedAt || lineage.userId !== canonical.userId || lineage.sessionId !== canonical.id) {
       return undefined;
+    }
   }
   return {
     userId: canonical.userId,
@@ -116,7 +119,9 @@ export async function readFirstPartySession(
     let session: FirstPartySession;
     if (credential.kind === 'legacy-jwe') {
       const proof = await verifyLegacyNextAuthJwe(credential.credential, credential.secret, now);
-      if (!proof) return { status: 'denied' };
+      if (!proof) {
+        return { status: 'denied' };
+      }
       session = {
         userId: proof.userId,
         authSessionId: proof.authSessionId ?? proof.lineageId,
@@ -131,13 +136,17 @@ export async function readFirstPartySession(
         lineageId: proof.lineageId,
       };
     } else {
-      if (!credential.token || credential.token.length > 4096) return { status: 'denied' };
+      if (!credential.token || credential.token.length > 4096) {
+        return { status: 'denied' };
+      }
       // Rows store only the token's digest; a stored digest presented as a token never matches.
       const [canonical] = await database
         .select()
         .from(authSession)
         .where(eq(authSession.token, sessionTokenDigest(credential.token)));
-      if (!canonical || canonical.expiresAt.getTime() <= now.getTime()) return { status: 'denied' };
+      if (!canonical || canonical.expiresAt.getTime() <= now.getTime()) {
+        return { status: 'denied' };
+      }
       const [lineage] = canonical.legacyLineageId
         ? await database
             .select()
@@ -145,7 +154,9 @@ export async function readFirstPartySession(
             .where(eq(authCredentialLineage.id, canonical.legacyLineageId))
         : [];
       const admitted = canonicalFirstPartySession(canonical, lineage, now);
-      if (!admitted) return { status: 'denied' };
+      if (!admitted) {
+        return { status: 'denied' };
+      }
       session = admitted;
     }
     return admitsFirstPartySession(session, await readSubject(session.userId), now)

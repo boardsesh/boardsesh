@@ -23,8 +23,9 @@ const connection = new URL(process.env.DATABASE_URL!);
 if (
   !['localhost', '127.0.0.1'].includes(connection.hostname) ||
   !connection.pathname.startsWith('/boardsesh_backend_test_w')
-)
+) {
   throw new Error('LOCAL_ISOLATED_TEST_DATABASE_REQUIRED');
+}
 const owner = postgres(connection.toString(), { max: 1, onnotice: () => {} });
 const queue = BACKGROUND_JOB_QUEUES['cnc-interactive'];
 const generatorSha = randomUUID().replaceAll('-', '').padEnd(40, 'a');
@@ -46,7 +47,9 @@ async function submit(viewer: string | null = null) {
 }
 async function execute() {
   const [job] = await requireJobQueue().fetch<BackgroundJobPayload>(queue, { includeMetadata: true, batchSize: 1 });
-  if (!job || !runIds.has(job.id)) throw new Error('Expected only a job created by this test');
+  if (!job || !runIds.has(job.id)) {
+    throw new Error('Expected only a job created by this test');
+  }
   return executeBackgroundJob(
     db,
     requireJobQueue(),
@@ -81,9 +84,15 @@ beforeEach(() => {
 });
 afterEach(async () => {
   // Only newly-created fixtures, never all computations, orders, users or ledger rows.
-  for (const runId of runIds) await requireJobQueue().cancel(queue, runId);
-  if (requestIds.size) await db.delete(cncComputations).where(inArray(cncComputations.id, [...requestIds]));
-  if (runIds.size) await db.delete(backgroundJobRuns).where(inArray(backgroundJobRuns.id, [...runIds]));
+  for (const runId of runIds) {
+    await requireJobQueue().cancel(queue, runId);
+  }
+  if (requestIds.size) {
+    await db.delete(cncComputations).where(inArray(cncComputations.id, [...requestIds]));
+  }
+  if (runIds.size) {
+    await db.delete(backgroundJobRuns).where(inArray(backgroundJobRuns.id, [...runIds]));
+  }
   requestIds.clear();
   runIds.clear();
   vi.unstubAllEnvs();

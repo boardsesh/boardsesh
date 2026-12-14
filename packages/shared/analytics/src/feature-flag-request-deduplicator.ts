@@ -30,7 +30,9 @@ function isReusableResponse(body: string): boolean {
   } catch {
     return false;
   }
-  if (!isRecord(payload) || (!isRecord(payload.flags) && !isRecord(payload.featureFlags))) return false;
+  if (!isRecord(payload) || (!isRecord(payload.flags) && !isRecord(payload.featureFlags))) {
+    return false;
+  }
   if (
     isRecord(payload.flags) &&
     Object.values(payload.flags).some(
@@ -40,13 +42,15 @@ function isReusableResponse(body: string): boolean {
         (flag.variant !== undefined && flag.variant !== null && typeof flag.variant !== 'string') ||
         flag.failed === true,
     )
-  )
+  ) {
     return false;
+  }
   if (
     isRecord(payload.featureFlags) &&
     Object.values(payload.featureFlags).some((flag) => typeof flag !== 'boolean' && typeof flag !== 'string')
-  )
+  ) {
     return false;
+  }
   const quotaLimited = payload.quotaLimited;
   return (
     (!Array.isArray(quotaLimited) || quotaLimited.length === 0) &&
@@ -96,17 +100,24 @@ export function createFeatureFlagRequestDeduplicator({
             if (response.status < 200 || response.status >= 300) {
               // The SDK retries statuses such as 503 without reading the body.
               // A failing or stalled error body must not delay that decision.
-              if (current === nextEntry) current = null;
+              if (current === nextEntry) {
+                current = null;
+              }
               return { ...buffered, body: response.body };
             }
             const body = await readBody();
             if (current === nextEntry) {
-              if (!isCancelled() && isReusableResponse(body)) nextEntry.expiresAt = now() + reuseWindowMs;
-              else current = null;
+              if (!isCancelled() && isReusableResponse(body)) {
+                nextEntry.expiresAt = now() + reuseWindowMs;
+              } else {
+                current = null;
+              }
             }
             return buffered;
           } catch (error) {
-            if (current === nextEntry) current = null;
+            if (current === nextEntry) {
+              current = null;
+            }
             throw error;
           }
         }),

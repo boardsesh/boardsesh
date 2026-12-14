@@ -48,7 +48,9 @@ describe('Kilter Aurora profile', () => {
     await showing;
     expect(writes.map(({ size }) => size)).toEqual(sizes);
     expect(writes.every((write) => write.mode === mode)).toBe(true);
-    if (writes.length > 1) expect(writes[1].at - writes[0].at).toBe(interval);
+    if (writes.length > 1) {
+      expect(writes[1].at - writes[0].at).toBe(interval);
+    }
     await session.disconnect();
   });
 });

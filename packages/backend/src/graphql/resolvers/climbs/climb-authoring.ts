@@ -79,7 +79,9 @@ export function prepareClimbAuthoring(input: ClimbAuthoringInput): ClimbAuthorin
     });
   }
   if (sprayTarget) {
-    if (input.operation === 'create' || input.angleProvided) assertSprayAngleMatchesWall(sprayTarget, input.angle!);
+    if (input.operation === 'create' || input.angleProvided) {
+      assertSprayAngleMatchesWall(sprayTarget, input.angle!);
+    }
     assertSprayClimbIsSingleFrame(input.framesCount, input.frames);
   }
 
@@ -140,7 +142,9 @@ export async function assertClimbCatalogPlacements(
   authoring: ClimbAuthoringPlan,
 ): Promise<void> {
   const placements = authoring.catalogPlacements;
-  if (!placements) return;
+  if (!placements) {
+    return;
+  }
   const { boardPlacements, boardLeds } = dbSchema;
   const [matchingSize] = await transaction
     .select({ sizeId: boardLeds.productSizeId })
@@ -174,7 +178,9 @@ export async function assertClimbWallPlacements(
   authoring: ClimbAuthoringPlan,
 ): Promise<boolean> {
   const target = authoring.sprayTarget;
-  if (!target) return false;
+  if (!target) {
+    return false;
+  }
   await assertSprayWallAcceptsClimbsUnderLock(transaction, target.wallId);
   await assertSprayHoldsAreAlive(
     transaction,

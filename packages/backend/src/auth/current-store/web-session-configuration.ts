@@ -8,11 +8,13 @@ export function assertWebSessionWriterConfiguration(
 ): void {
   const forwardSignOut = requiresWebSignOutForwarding(environment);
   const passwordMode = setPasswordMode(environment);
-  if ((forwardSignOut || passwordMode === 'backend-staging') && environment.DEBUG_SQL === 'true')
+  if ((forwardSignOut || passwordMode === 'backend-staging') && environment.DEBUG_SQL === 'true') {
     throw new Error('Unsafe web credential SQL logging');
+  }
   if (forwardSignOut) {
-    if (parseCutoffEnforcement(environment.AUTH_CUTOFF_ENFORCEMENT) !== 'enforce')
+    if (parseCutoffEnforcement(environment.AUTH_CUTOFF_ENFORCEMENT) !== 'enforce') {
       throw new Error('Web SID denial writer requires cutoff enforcement');
+    }
     currentStoreRpcSecret(environment);
   }
 }
@@ -22,8 +24,9 @@ export function assertWebSessionWriterActivationConfiguration(
   environment: Readonly<Record<string, string | undefined>> = process.env,
 ): void {
   assertWebSessionWriterConfiguration(environment);
-  if (requiresWebSignOutForwarding(environment))
+  if (requiresWebSignOutForwarding(environment)) {
     throw new Error(
       'Web SID denial activation blocked: historical issuer retirement and old no-SID safety proof required',
     );
+  }
 }

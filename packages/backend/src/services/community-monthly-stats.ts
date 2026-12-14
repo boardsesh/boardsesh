@@ -423,7 +423,9 @@ export async function computeCommunityMonthlyStats({
     .groupBy(accountMonth);
 
   const litByMonth = new Map<string, typeof litRows>();
-  for (const row of litRows) litByMonth.set(row.month, [...(litByMonth.get(row.month) ?? []), row]);
+  for (const row of litRows) {
+    litByMonth.set(row.month, [...(litByMonth.get(row.month) ?? []), row]);
+  }
   const sendsByMonth = new Map(sendRows.map((row) => [row.month, row]));
   const accountsByMonth = new Map(accountRows.map((row) => [row.month, row.newAccounts]));
 

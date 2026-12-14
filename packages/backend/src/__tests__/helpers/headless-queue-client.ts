@@ -275,7 +275,9 @@ export async function waitFor(
 ): Promise<void> {
   const start = Date.now();
   for (;;) {
-    if (predicate()) return;
+    if (predicate()) {
+      return;
+    }
     if (Date.now() - start > timeout) {
       throw new Error(`waitFor timed out after ${timeout}ms waiting for ${label}`);
     }
@@ -432,7 +434,9 @@ export class HeadlessParticipant {
     await fullSyncReady;
     // Guard against a dispose() that landed while fullSyncReady was pending —
     // it already set connected=false/disposed=true, so don't resurrect it here.
-    if (!this.disposed) this.connected = true;
+    if (!this.disposed) {
+      this.connected = true;
+    }
   }
 
   private openSubscriptions(): Promise<void> {
@@ -443,7 +447,9 @@ export class HeadlessParticipant {
       { query: QUEUE_UPDATES, variables: { sessionId: this.sessionId } },
       {
         next: (payload) => {
-          if (payload.queueUpdates.__typename === 'FullSync') sawFullSync = true;
+          if (payload.queueUpdates.__typename === 'FullSync') {
+            sawFullSync = true;
+          }
           this.handleQueueEvent(payload.queueUpdates);
         },
         error: (error) => {
@@ -517,7 +523,9 @@ export class HeadlessParticipant {
         return;
       }
       const decision = evaluateQueueEventSequence(this.lastSeq, event.sequence);
-      if (decision === 'ignore-stale') return;
+      if (decision === 'ignore-stale') {
+        return;
+      }
       if (decision === 'gap') {
         this.gapDetected += 1;
         void this.triggerResync();
@@ -526,7 +534,9 @@ export class HeadlessParticipant {
     }
 
     const result = mapSubscriptionEnvelopeToAction<ClimbQueueItem>(event, { context: { myClientId: this.clientId } });
-    if (result.kind === 'dispatch') this.dispatch(result.action);
+    if (result.kind === 'dispatch') {
+      this.dispatch(result.action);
+    }
 
     if (event.__typename === 'FullSync') {
       this.lastSeq = event.sequence;
@@ -547,12 +557,17 @@ export class HeadlessParticipant {
         // production client's applySessionRuntimeEvent handling. boardPath is
         // String! on the wire (empty-string sentinel, never null).
         this.users = event.users;
-        if (event.boardPath) this.boardPath = event.boardPath;
+        if (event.boardPath) {
+          this.boardPath = event.boardPath;
+        }
         this.rosterSnapshotUsers = event.users;
         break;
       case 'UserJoined':
-        if (!this.users.some((u) => u.id === event.user.id)) this.users = [...this.users, event.user];
-        else this.users = this.users.map((u) => (u.id === event.user.id ? event.user : u));
+        if (!this.users.some((u) => u.id === event.user.id)) {
+          this.users = [...this.users, event.user];
+        } else {
+          this.users = this.users.map((u) => (u.id === event.user.id ? event.user : u));
+        }
         break;
       case 'UserPresenceChanged':
         this.users = this.users.map((u) => (u.id === event.user.id ? event.user : u));
@@ -587,7 +602,9 @@ export class HeadlessParticipant {
    *  client's behavior. CI (Redis on) drives the replay path; local (no Redis)
    *  drives the FullSync fallback. Both reconcile to the same converged state. */
   async triggerResync(): Promise<void> {
-    if (this.disposed) return;
+    if (this.disposed) {
+      return;
+    }
     try {
       const data = await execute<{ eventsReplay: { currentSequence: number; events: RawQueueEvent[] } }>(this.client, {
         query: EVENTS_REPLAY,
@@ -602,7 +619,9 @@ export class HeadlessParticipant {
       // failures from a client disposed mid-flight (parallel test teardown) —
       // otherwise they surface as unhandled rejections.
       try {
-        if (!this.disposed) await this.resyncFromFullState();
+        if (!this.disposed) {
+          await this.resyncFromFullState();
+        }
       } catch {
         // Disconnected/disposed before the re-query landed — nothing to recover.
       }
@@ -690,7 +709,9 @@ export class HeadlessParticipant {
   /** Per-item mirrored flags, keyed by queue-item uuid (order-independent). */
   mirrorMap(): Record<string, boolean> {
     const map: Record<string, boolean> = {};
-    for (const item of this.state.queue) map[item.uuid] = Boolean(item.climb.mirrored);
+    for (const item of this.state.queue) {
+      map[item.uuid] = Boolean(item.climb.mirrored);
+    }
     if (this.state.currentClimbQueueItem) {
       map[this.state.currentClimbQueueItem.uuid] = Boolean(this.state.currentClimbQueueItem.climb.mirrored);
     }
@@ -811,7 +832,9 @@ export async function waitForConvergence(
     const converged = participants.every(
       (p) => (p.appliedSequence() ?? -1) >= targetSeq && p.localHash() === targetHash,
     );
-    if (converged) return server;
+    if (converged) {
+      return server;
+    }
     if (Date.now() - start > timeout) {
       const dump = participants.map((p) => `${p.username}@seq${p.appliedSequence()}/${p.localHash()}`).join(', ');
       throw new Error(`convergence timed out; server seq=${targetSeq}/${targetHash}, clients: ${dump}`);

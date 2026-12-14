@@ -150,8 +150,12 @@ export function buildPartnerRenderRequest(
   subject: PartnerRenderSubject,
   { preset, format, theme }: { preset: PartnerImagePreset; format: PartnerImageFormat; theme: PartnerImageTheme },
 ): PartnerRenderRequest {
-  if (preset !== 'card') return { preset, format, theme, climb: subject.climb };
-  if (!subject.card) throw new Error('A card needs its words read from the database first.');
+  if (preset !== 'card') {
+    return { preset, format, theme, climb: subject.climb };
+  }
+  if (!subject.card) {
+    throw new Error('A card needs its words read from the database first.');
+  }
   return { preset, format, theme, climb: subject.climb, card: subject.card };
 }
 
@@ -175,7 +179,9 @@ function cardGrade(card: PartnerCardText): string {
  * board, layout and size it is derived from.
  */
 function cardDigest(request: PartnerRenderRequest): string {
-  if (request.preset !== 'card') return 'none';
+  if (request.preset !== 'card') {
+    return 'none';
+  }
   const { card } = request;
   return createHash('sha256')
     .update(JSON.stringify([cardName(card), cardGrade(card), card.angle, PARTNER_CARD_FONT_FAMILY]))
@@ -248,7 +254,9 @@ export async function renderPartnerImage(request: PartnerRenderRequest): Promise
   assertRequest(request);
   const key = buildPartnerImageCacheKey(request);
   const cached = partnerImageCache.get(key);
-  if (cached) return { image: cached, cache: 'hit' };
+  if (cached) {
+    return { image: cached, cache: 'hit' };
+  }
   const alreadyRendering = partnerRendersInFlight.get(key);
   if (alreadyRendering) {
     partnerRendersJoined += 1;
@@ -264,7 +272,9 @@ export async function renderPartnerImage(request: PartnerRenderRequest): Promise
     .then((image) => {
       // The encoders throw rather than return an image without its credit, so
       // this only guards against a future path that skips them.
-      if (!isWatermarkedImage(image)) throw new Error('A partner render came back without its credit.');
+      if (!isWatermarkedImage(image)) {
+        throw new Error('A partner render came back without its credit.');
+      }
       partnerImageCache.set(key, image);
       return image;
     })
@@ -296,7 +306,9 @@ async function drawPartnerImage(request: PartnerRenderRequest): Promise<Watermar
       fontFamily: PARTNER_CARD_FONT_FAMILY,
     });
     // The angle is always there, so the card always has something to say.
-    if (!content) throw new Error('A partner card came out with nothing to say.');
+    if (!content) {
+      throw new Error('A partner card came out with nothing to say.');
+    }
     const background = await renderFrostedBokehBuffer(art.bokeh);
     return encodeWatermarkedCard({ background, art: art.layers, content, format });
   }
@@ -330,7 +342,9 @@ async function drawPartnerImage(request: PartnerRenderRequest): Promise<Watermar
  * @throws when the board config cannot be drawn, as the render itself would.
  */
 export function partnerImageSize(request: PartnerRenderRequest): { width: number; height: number } {
-  if (request.preset === 'card') return { width: OG_IMAGE_WIDTH, height: OG_IMAGE_HEIGHT };
+  if (request.preset === 'card') {
+    return { width: OG_IMAGE_WIDTH, height: OG_IMAGE_HEIGHT };
+  }
   const { climb } = request;
   const { config } = prepareRender(
     {

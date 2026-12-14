@@ -32,7 +32,9 @@ export async function resolveCanonicalClimbUuid(
 ): Promise<string> {
   const cacheKey = `${boardType}:${uuid}`;
   const cached = cache?.get(cacheKey);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) {
+    return cached;
+  }
 
   const rows = await db
     .select({ canonicalUuid: boardClimbAliases.canonicalUuid })

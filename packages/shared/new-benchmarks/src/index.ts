@@ -54,9 +54,15 @@ const inBand = (difficultyId: number | null, band: DifficultyBand | null): boole
 
 /** How many difficulty ids a grade sits outside the band; 0 inside it, Infinity with no grade. */
 function distanceFromBand(difficultyId: number | null, band: DifficultyBand): number {
-  if (difficultyId === null) return Number.POSITIVE_INFINITY;
-  if (difficultyId < band.minDifficultyId) return band.minDifficultyId - difficultyId;
-  if (difficultyId > band.maxDifficultyId) return difficultyId - band.maxDifficultyId;
+  if (difficultyId === null) {
+    return Number.POSITIVE_INFINITY;
+  }
+  if (difficultyId < band.minDifficultyId) {
+    return band.minDifficultyId - difficultyId;
+  }
+  if (difficultyId > band.maxDifficultyId) {
+    return difficultyId - band.maxDifficultyId;
+  }
   return 0;
 }
 
@@ -109,7 +115,9 @@ export function rankNewBenchmarks<Candidate extends NewBenchmarkCandidate>(
 
 // Infinity - Infinity is NaN, which a comparator must never return.
 function compareDistance(left: number, right: number): number {
-  if (left === right) return 0;
+  if (left === right) {
+    return 0;
+  }
   return left < right ? -1 : 1;
 }
 
@@ -142,10 +150,16 @@ export function fitKey(board: BenchmarkFitBoard): string {
  * than that lands. A shelf with no marks is never unseen.
  */
 export function isUnseen(newestMarkedAt: string | null, seenAt: string | null): boolean {
-  if (newestMarkedAt === null) return false;
+  if (newestMarkedAt === null) {
+    return false;
+  }
   const newestMs = Date.parse(newestMarkedAt);
-  if (Number.isNaN(newestMs)) return false;
-  if (seenAt === null) return true;
+  if (Number.isNaN(newestMs)) {
+    return false;
+  }
+  if (seenAt === null) {
+    return true;
+  }
   const seenMs = Date.parse(seenAt);
   return Number.isNaN(seenMs) || newestMs > seenMs;
 }

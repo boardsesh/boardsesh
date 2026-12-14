@@ -52,7 +52,9 @@ async function startSilentAfterAckPostgres() {
       pending = Buffer.concat([pending, chunk]);
       for (;;) {
         if (!started) {
-          if (pending.length < 8 || pending.length < pending.readInt32BE(0)) return;
+          if (pending.length < 8 || pending.length < pending.readInt32BE(0)) {
+            return;
+          }
           const length = pending.readInt32BE(0);
           const code = pending.readInt32BE(4);
           pending = pending.subarray(length);
@@ -64,11 +66,15 @@ async function startSilentAfterAckPostgres() {
           socket.write(Buffer.concat([AUTHENTICATION_OK, READY_FOR_QUERY]));
           continue;
         }
-        if (pending.length < 5 || pending.length < pending.readInt32BE(1) + 1) return;
+        if (pending.length < 5 || pending.length < pending.readInt32BE(1) + 1) {
+          return;
+        }
         const type = String.fromCharCode(pending.readUInt8(0));
         pending = pending.subarray(pending.readInt32BE(1) + 1);
         // A simple query ends at its Q message, an extended one at its Sync.
-        if (type !== 'Q' && type !== 'S') continue;
+        if (type !== 'Q' && type !== 'S') {
+          continue;
+        }
         if (connection === 0) {
           // Received and acknowledged, never answered.
           resolveSwallowed();
@@ -86,7 +92,9 @@ async function startSilentAfterAckPostgres() {
     sockets,
     swallowed,
     async close() {
-      for (const socket of sockets) socket.destroy();
+      for (const socket of sockets) {
+        socket.destroy();
+      }
       await new Promise<void>((resolve) => server.close(() => resolve()));
     },
   };
@@ -118,7 +126,9 @@ const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => {
   vi.useRealTimers();
   // Closing the server first ends every socket, which releases a client stuck in the pool.
-  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+  for (const cleanup of cleanups.splice(0).reverse()) {
+    await cleanup();
+  }
 });
 
 async function openPool(owner: 'worker' | 'backend') {
@@ -144,7 +154,9 @@ describe('a job-queue query that never gets an answer (#6683)', () => {
     expect(stuck.settled).toBe(true);
     expect(stuck.error).toMatchObject({ message: 'Query read timeout' });
     // pg destroyed the dead socket rather than leaving it to linger.
-    if (!server.sockets[0].destroyed) await once(server.sockets[0], 'close');
+    if (!server.sockets[0].destroyed) {
+      await once(server.sockets[0], 'close');
+    }
 
     await expect(pool.executeSql('SELECT $1::int AS fetched', [1])).resolves.toMatchObject({ rows: [] });
     expect(server.sockets).toHaveLength(2);

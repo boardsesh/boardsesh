@@ -102,18 +102,25 @@ export async function readLogbookClimbMetadata(
             eligiblePartnerSessionCondition(userId),
           ),
         );
-      for (const membership of currentSessions)
+      for (const membership of currentSessions) {
         metadata.tickSessionIds.set(membership.tickUuid, membership.sessionExportId);
+      }
     }
   }
-  if (ticks.length === 0) return metadata;
+  if (ticks.length === 0) {
+    return metadata;
+  }
   // Full workout plans can contain many more climbs than a tick page. Keep
   // the tuple query comfortably below PostgreSQL's 65,535 bind-parameter cap.
   if (ticks.length > 1000) {
     for (let offset = 0; offset < ticks.length; offset += 1000) {
       const chunk = await readLogbookClimbMetadata(transaction, userId, ticks.slice(offset, offset + 1000));
-      for (const [key, climb] of chunk.climbs) metadata.climbs.set(key, climb);
-      for (const [key, difficulty] of chunk.communityDifficulty) metadata.communityDifficulty.set(key, difficulty);
+      for (const [key, climb] of chunk.climbs) {
+        metadata.climbs.set(key, climb);
+      }
+      for (const [key, difficulty] of chunk.communityDifficulty) {
+        metadata.communityDifficulty.set(key, difficulty);
+      }
     }
     return metadata;
   }
@@ -179,10 +186,14 @@ const V_GRADE = /^V(\d+)$/;
  * id is off the table, rather than a grade nobody set.
  */
 export function logbookGrade(boardType: string, difficulty: number | null): Grade | null {
-  if (difficulty === null || !Number.isFinite(difficulty)) return null;
+  if (difficulty === null || !Number.isFinite(difficulty)) {
+    return null;
+  }
   const difficultyId = Math.round(difficulty);
   const grade = getBoulderGradesForBoard(boardType).find((candidate) => candidate.difficulty_id === difficultyId);
-  if (!grade) return null;
+  if (!grade) {
+    return null;
+  }
   const vGrade = V_GRADE.exec(grade.v_grade);
   return { v: vGrade ? Number(vGrade[1]) : null, font: grade.font_grade.toUpperCase(), label: grade.difficulty_name };
 }
@@ -194,7 +205,9 @@ export function logbookGrade(boardType: string, difficulty: number | null): Grad
  */
 export function utcTimestamp(stored: string): string {
   const parsed = new Date(`${stored.trim().replace(' ', 'T')}Z`);
-  if (Number.isNaN(parsed.getTime())) throw new RangeError('A stored tick timestamp is not a timestamp');
+  if (Number.isNaN(parsed.getTime())) {
+    throw new RangeError('A stored tick timestamp is not a timestamp');
+  }
   return parsed.toISOString();
 }
 

@@ -56,7 +56,9 @@ const read = (token: string) =>
 
 async function bridged(credential: string) {
   const reply = await bridge(credential);
-  if (reply.outcome !== 'bridged') throw new Error(`Synthetic bridge answered ${reply.outcome}`);
+  if (reply.outcome !== 'bridged') {
+    throw new Error(`Synthetic bridge answered ${reply.outcome}`);
+  }
   return reply;
 }
 
@@ -91,13 +93,19 @@ describe('the bridge command', () => {
       const { id } = await climber();
       const sessionId = randomUUID();
       const credential = await legacyCookie(id, { claims: shape.claims(sessionId) });
-      if (shape.label === 'joined from several chunks') expect(credential.length).toBeGreaterThan(4096);
+      if (shape.label === 'joined from several chunks') {
+        expect(credential.length).toBeGreaterThan(4096);
+      }
       const reply = await bridged(credential);
       expect(reply, shape.label).toMatchObject({ userId: id, generation: 0 });
       expect(reply.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
-      if (shape.keepsId) expect(reply.sessionId).toBe(sessionId);
+      if (shape.keepsId) {
+        expect(reply.sessionId).toBe(sessionId);
+      }
       // A cookie without its own id is keyed by its lineage, as the bridge always has.
-      else expect(reply.sessionId).toMatch(/^credential:[0-9a-f]{64}$/);
+      else {
+        expect(reply.sessionId).toMatch(/^credential:[0-9a-f]{64}$/);
+      }
       const [row] = await harnessDatabase().select().from(authSession).where(eq(authSession.id, reply.sessionId));
       expect(row.token).toBe(sessionTokenDigest(reply.token));
       expect(row.token).not.toBe(reply.token);
@@ -137,7 +145,9 @@ describe('the bridge command', () => {
     const replies = await Promise.all([bridge(credential), bridge(credential)]);
     expect(replies.map((reply) => reply.outcome)).toEqual(['bridged', 'bridged']);
     const [first, second] = replies;
-    if (first.outcome !== 'bridged' || second.outcome !== 'bridged') throw new Error('Unreachable');
+    if (first.outcome !== 'bridged' || second.outcome !== 'bridged') {
+      throw new Error('Unreachable');
+    }
     expect(second.token).toBe(first.token);
     expect((await rows(id)).sessions).toHaveLength(1);
     expect((await read(first.token)).status).toBe(200);
@@ -147,12 +157,13 @@ describe('the bridge command', () => {
     const cases: { label: string; credential: string; userId: string }[] = [];
     const moved = await climber();
     await moveGeneration(moved.id, 2);
-    for (const claims of [{ gen: 1 }, {}, { gen: 0 }, { gen: 3 }])
+    for (const claims of [{ gen: 1 }, {}, { gen: 0 }, { gen: 3 }]) {
       cases.push({
         label: `stamp ${JSON.stringify(claims)} on generation 2`,
         userId: moved.id,
         credential: await legacyCookie(moved.id, { claims: { ...claims, authSessionId: randomUUID() } }),
       });
+    }
     const noSid = await climber();
     await moveGeneration(noSid.id, 1);
     cases.push({ label: 'no-SID on generation 1', userId: noSid.id, credential: await legacyCookie(noSid.id) });
@@ -209,11 +220,15 @@ describe('the bridge command', () => {
       credential,
       secret: nextAuthSecret,
     });
-    if (legacy.status !== 'admitted') throw new Error('Synthetic cookie refused');
+    if (legacy.status !== 'admitted') {
+      throw new Error('Synthetic cookie refused');
+    }
     expect(requireFreshAuthentication(legacy.session)).toBe(true);
     const reply = await bridged(credential);
     const session = await readFirstPartySession(harnessDatabase(), { kind: 'canonical-token', token: reply.token });
-    if (session.status !== 'admitted') throw new Error('Bridged token refused');
+    if (session.status !== 'admitted') {
+      throw new Error('Bridged token refused');
+    }
     expect(session.session.source).toBe('bridge');
     expect(session.session.authenticatedAt?.getTime()).toBe(signedInAt * 1000);
     // Set-password, the developer console and webSignIn all go through these two.
@@ -233,7 +248,9 @@ describe('the bridge command', () => {
     expect(legacyExpiry).toBeLessThan(Date.now() + 2 * 3_600_000);
     const roll = await post(WEB_SESSION_COMMAND_PATHS.access, command('access', { presented: canonical(reply.token) }));
     const rolled = webSessionAccessReplySchema.parse(roll.body);
-    if (rolled.outcome !== 'active') throw new Error('Bridged roll refused');
+    if (rolled.outcome !== 'active') {
+      throw new Error('Bridged roll refused');
+    }
     expect(rolled.rolled).toBe(true);
     expect(new Date(rolled.expiresAt).getTime()).toBeGreaterThan(Date.now() + 29 * 86_400_000);
     const again = await bridged(credential);

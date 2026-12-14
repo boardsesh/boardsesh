@@ -104,7 +104,9 @@ function photoFilePath(photoUrl: string): string {
 
 function uploadPhoto(baseUrl: string, opts: { token?: string; gymUuid?: string; blob?: Blob }): Promise<Response> {
   const formData = new FormData();
-  if (opts.gymUuid !== undefined) formData.set('gymUuid', opts.gymUuid);
+  if (opts.gymUuid !== undefined) {
+    formData.set('gymUuid', opts.gymUuid);
+  }
   formData.set('photo', opts.blob ?? new Blob([JPEG_BYTES], { type: 'image/jpeg' }), 'gym-photo.jpg');
   return fetch(`${baseUrl}/api/gym-photos`, {
     method: 'POST',

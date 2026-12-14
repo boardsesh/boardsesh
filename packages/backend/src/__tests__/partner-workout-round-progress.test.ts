@@ -11,7 +11,9 @@ const block = WorkoutBlockSchema.parse({
   restBetweenClimbsSeconds: 0,
   restBetweenRoundsSeconds: 180,
 });
-if (block.type !== 'fourByFour') throw new Error('Expected fourByFour fixture');
+if (block.type !== 'fourByFour') {
+  throw new Error('Expected fourByFour fixture');
+}
 const roundBlock = block;
 const stage: SessionWorkoutPlanStage = {
   id: 'wk_fixture:0',

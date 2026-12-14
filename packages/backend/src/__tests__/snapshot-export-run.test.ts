@@ -452,7 +452,9 @@ describe('runExport — per-layout failure resilience', () => {
 
     // Fail exactly layout 2's artifact upload; every other upload succeeds.
     vi.mocked(uploadToS3).mockImplementation(async (_bucket, _buffer: Buffer, key: string) => {
-      if (key.includes('/kilter/2/')) throw new Error('simulated S3 outage for layout 2');
+      if (key.includes('/kilter/2/')) {
+        throw new Error('simulated S3 outage for layout 2');
+      }
       return { url: `https://cdn.example/${key}`, key };
     });
 
@@ -885,8 +887,11 @@ describe('runExport — artifact shape', () => {
   });
 
   afterEach(() => {
-    if (originalShape === undefined) delete process.env.SNAPSHOT_ARTIFACT_SHAPE;
-    else process.env.SNAPSHOT_ARTIFACT_SHAPE = originalShape;
+    if (originalShape === undefined) {
+      delete process.env.SNAPSHOT_ARTIFACT_SHAPE;
+    } else {
+      process.env.SNAPSHOT_ARTIFACT_SHAPE = originalShape;
+    }
     rmSync(scratchDir, { recursive: true, force: true });
   });
 
@@ -987,7 +992,9 @@ describe('runExport — artifact shape', () => {
     );
     const storage = uploadedStorage(entry.key);
     expect(storage.withoutRowid).toEqual({ board_climb_stats: false, board_climbs: false, snapshot_meta: false });
-    for (const indexName of SECONDARY_INDEXES) expect(storage.indexes).toContain(indexName);
+    for (const indexName of SECONDARY_INDEXES) {
+      expect(storage.indexes).toContain(indexName);
+    }
     expect(uploadedStorage(entry.grades!.key).withoutRowid.board_climb_grades).toBe(false);
   });
 

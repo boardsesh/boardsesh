@@ -58,7 +58,9 @@ export const DEFAULT_TILE_PLAN: Required<TilePlanOptions> = {
 export function roundHalfToEven(value: number): number {
   const floor = Math.floor(value);
   const fraction = value - floor;
-  if (fraction !== 0.5) return Math.round(value);
+  if (fraction !== 0.5) {
+    return Math.round(value);
+  }
   return floor % 2 === 0 ? floor : floor + 1;
 }
 
@@ -74,7 +76,9 @@ export function roundHalfToEven(value: number): number {
  * {@link roundHalfToEven} reproduces.
  */
 export function tileWindows(width: number, height: number, grid: TileGrid): TileRect[] {
-  if (grid.rows === 1 && grid.cols === 1) return [{ x0: 0, y0: 0, x1: width, y1: height }];
+  if (grid.rows === 1 && grid.cols === 1) {
+    return [{ x0: 0, y0: 0, x1: width, y1: height }];
+  }
 
   const tileWidth = roundHalfToEven((width / grid.cols) * (1 + grid.overlap));
   const tileHeight = roundHalfToEven((height / grid.rows) * (1 + grid.overlap));

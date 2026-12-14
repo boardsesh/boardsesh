@@ -127,7 +127,9 @@ export function createPublicApiHandler({
   partnerImageTermsVersion = PARTNER_IMAGE_TERMS_VERSION,
   now = () => new Date(),
 }: PublicApiHandlerOptions = {}): PublicApiHandler {
-  if (mode === 'off') return async () => false;
+  if (mode === 'off') {
+    return async () => false;
+  }
 
   let openApiDocument: string | undefined;
 
@@ -157,12 +159,16 @@ export function createPublicApiHandler({
         return serveWorkoutRoute(runtime, principal, route, req, requestId, requestBody);
       case 'me': {
         const climber = await runtime.api.readClimber(principal);
-        if (!climber) return unauthorized(requestId, CHALLENGE_INVALID_TOKEN, 'climber_gone');
+        if (!climber) {
+          return unauthorized(requestId, CHALLENGE_INVALID_TOKEN, 'climber_gone');
+        }
         return { status: 200, body: presentMe(climber, mediaBaseUrl()) };
       }
       case 'connection': {
         const outcome = await runtime.api.disconnect(principal);
-        if (outcome === 'token_invalid') return unauthorized(requestId, CHALLENGE_INVALID_TOKEN, 'changed_under_lock');
+        if (outcome === 'token_invalid') {
+          return unauthorized(requestId, CHALLENGE_INVALID_TOKEN, 'changed_under_lock');
+        }
         return { status: 204 };
       }
       case 'logbook-changes':
@@ -216,7 +222,9 @@ export function createPublicApiHandler({
 
     const acquireApiPermit = () => runtime.admission.acquire('api', apiLaneGroup(identity.key), identity.sharedEgress);
     let permit: HeldPlace | null = await acquireApiPermit();
-    if (!permit) return admissionRefused(requestId);
+    if (!permit) {
+      return admissionRefused(requestId);
+    }
     let appTurn: HeldPlace | null = null;
     try {
       const result = await runtime.api.authenticate(bearer.token);
@@ -231,10 +239,11 @@ export function createPublicApiHandler({
       await ledger.consume(principal.clientId, 'api-app', API_PER_APP);
       let requestBody: unknown;
       if (route.kind === 'workouts-create') {
-        if (!principal.scopes.includes('workouts:write'))
+        if (!principal.scopes.includes('workouts:write')) {
           return errorOutcome(403, 'insufficient_scope', 'This call needs workouts:write.', requestId, {
             headers: { 'www-authenticate': 'Bearer error="insufficient_scope", scope="workouts:write"' },
           });
+        }
         // Only authenticated writers may reserve the body pool. Slow bodies
         // hold no database admission permit; the write revalidates the bearer.
         permit.release();
@@ -260,7 +269,9 @@ export function createPublicApiHandler({
         }
       }
       permit ??= await acquireApiPermit();
-      if (!permit) return admissionRefused(requestId);
+      if (!permit) {
+        return admissionRefused(requestId);
+      }
       // Connected apps' "last used": a write at most once an hour per connection.
       await runtime.api.recordUse(principal);
       // Snapshot work hands both back before it runs on its own pool.
@@ -270,7 +281,9 @@ export function createPublicApiHandler({
       };
       return await serveForPrincipal(req, route, runtime, principal, requestId, releaseApiPermit, requestBody);
     } catch (error) {
-      if (error instanceof PartnerRateLimited || error instanceof WorkoutBodyError) throw error;
+      if (error instanceof PartnerRateLimited || error instanceof WorkoutBodyError) {
+        throw error;
+      }
       if (runtime.api.isDatabaseBusy(error)) {
         recordPartnerBusyRefusal('api', partnerBusyReason(getPostgresErrorCode(error)) ?? 'lock_timeout');
         return unavailable(requestId);
@@ -324,7 +337,9 @@ export function createPublicApiHandler({
     }
     // Only workout creation consumes a body. A complete HTTP message can still
     // have an unread stream, so retain the socket only after it was consumed.
-    if (requestHasBody(req) && !req.readableEnded) headers.connection = 'close';
+    if (requestHasBody(req) && !req.readableEnded) {
+      headers.connection = 'close';
+    }
     if (outcome.body === undefined) {
       res.writeHead(outcome.status, headers);
       res.end();
@@ -400,7 +415,9 @@ export function createPublicApiHandler({
       'access-control-allow-origin': '*',
       'x-content-type-options': 'nosniff',
     };
-    if (requestHasBody(req)) headers.connection = 'close';
+    if (requestHasBody(req)) {
+      headers.connection = 'close';
+    }
     res.writeHead(200, headers);
     res.end(openApiDocument);
   }
@@ -423,7 +440,9 @@ export function createPublicApiHandler({
   }
 
   return async function handlePublicApi(req, res): Promise<boolean> {
-    if (!isApiHost(req.headers.host)) return false;
+    if (!isApiHost(req.headers.host)) {
+      return false;
+    }
     // Image URLs carry no bearer: they have their own checks, limits and caching.
     const imageRequest = matchClimbImageRequest(req.method, req.url);
     if (imageRequest) {
@@ -438,7 +457,9 @@ export function createPublicApiHandler({
     }
     const route = matchPublicApiRoute(req.method, req.url);
     const preflight = route ? undefined : matchPublicApiPreflight(req.method, req.url);
-    if (!route && !preflight) return false;
+    if (!route && !preflight) {
+      return false;
+    }
 
     if ((route ?? preflight)?.kind === 'logbook-images' && !(await climbImagesEnabled())) {
       // Off, the route does not exist yet: the same 404 for the preflight too.
@@ -458,9 +479,13 @@ export function createPublicApiHandler({
       return true;
     }
 
-    if (route?.kind === 'openapi') serveOpenApiDocument(req, res);
-    else if (route) await serveRoute(req, res, route);
-    else await servePreflight(req, res);
+    if (route?.kind === 'openapi') {
+      serveOpenApiDocument(req, res);
+    } else if (route) {
+      await serveRoute(req, res, route);
+    } else {
+      await servePreflight(req, res);
+    }
     return true;
   };
 }

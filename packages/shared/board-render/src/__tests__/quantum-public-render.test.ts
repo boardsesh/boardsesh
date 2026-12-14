@@ -51,7 +51,9 @@ describe('Quantum public artwork and WASM rendering', () => {
         sizeId: model.sizeId,
       });
       expect(holdGeometry).not.toBeNull();
-      if (!holdGeometry) throw new Error('Expected bundled Quantum silhouettes');
+      if (!holdGeometry) {
+        throw new Error('Expected bundled Quantum silhouettes');
+      }
       const frames = geometry.placements
         .slice(0, 3)
         .map((placement, index) => `p${placement.placementId}r${[12, 13, 14][index]}`)
@@ -76,7 +78,9 @@ describe('Quantum public artwork and WASM rendering', () => {
         const overlay = await overlayRenderer.render(JSON.stringify(rendered.config));
         let visibleOverlayPixels = 0;
         for (let offset = 3; offset < overlay.rgba.length; offset += 4) {
-          if (overlay.rgba[offset] > 0) visibleOverlayPixels += 1;
+          if (overlay.rgba[offset] > 0) {
+            visibleOverlayPixels += 1;
+          }
         }
         expect(visibleOverlayPixels).toBeGreaterThan(0);
         const image = await renderBoardImageBuffer({
@@ -94,7 +98,9 @@ describe('Quantum public artwork and WASM rendering', () => {
         const metadata = await sharp(image.buffer).metadata();
         expect(metadata.format).toBe('jpeg');
         expect(metadata.width).toBe(isOgVariant ? 1200 : rendered.config.output_width);
-        if (isOgVariant) expect(metadata.height).toBe(630);
+        if (isOgVariant) {
+          expect(metadata.height).toBe(630);
+        }
         expect(image.buffer.length).toBeGreaterThan(1000);
       }
     },

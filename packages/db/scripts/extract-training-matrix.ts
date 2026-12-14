@@ -58,7 +58,9 @@ async function loadFeatures(db: Db, board: string): Promise<Map<number, HoldFeat
     FROM board_hold_features WHERE board_type = ${board}
   `)) as unknown as HoldFeatureLite[];
   const map = new Map<number, HoldFeatureLite>();
-  for (const row of rows) map.set(toNumber(row.placement_id), row);
+  for (const row of rows) {
+    map.set(toNumber(row.placement_id), row);
+  }
   return map;
 }
 
@@ -213,9 +215,13 @@ async function main(): Promise<void> {
     let holdTotal = 0;
     for (const stat of stats) {
       const holds = holdsByClimb.get(stat.climb_uuid);
-      if (!holds || holds.length === 0) continue;
+      if (!holds || holds.length === 0) {
+        continue;
+      }
       const row = buildTrainingRow(stat, holds, features, options.board, echoFraction);
-      if (row.holds.length === 0) continue;
+      if (row.holds.length === 0) {
+        continue;
+      }
       stream.write(`${JSON.stringify(row)}\n`);
       written++;
       holdTotal += row.holds.length;

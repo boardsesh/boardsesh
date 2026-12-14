@@ -80,7 +80,9 @@ function stubKilter() {
       if (pathname.endsWith('/sync/stream')) {
         return new Response(reference, { status: 200, headers: { 'content-type': 'application/x-ndjson' } });
       }
-      if (pathname === '/api/climbs/delteduuids') return json([]);
+      if (pathname === '/api/climbs/delteduuids') {
+        return json([]);
+      }
       if (pathname === `/api/climbs/all/${PLU}`) {
         return json([
           {
@@ -143,7 +145,9 @@ function fencedContext(validBatches: number) {
     database,
     transaction: (callback) => {
       batches += 1;
-      if (batches > validBatches) return Promise.reject(new BackgroundJobAttemptLostError());
+      if (batches > validBatches) {
+        return Promise.reject(new BackgroundJobAttemptLostError());
+      }
       return database.transaction(callback);
     },
     enqueue: async () => {
@@ -303,7 +307,9 @@ describe("the catalog donor's token, pinned to the link it was borrowed under", 
       boardType: 'kilter',
       candidateFilter: eq(auroraCredentials.userId, DONOR),
     });
-    if (!donor) throw new Error('expected the fixture donor');
+    if (!donor) {
+      throw new Error('expected the fixture donor');
+    }
     return { credentialId: donor.id, linkGeneration: donor.linkGeneration };
   };
 

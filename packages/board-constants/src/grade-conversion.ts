@@ -34,7 +34,9 @@ export function difficultyIdToVNumber(difficultyId: number): number | null {
  */
 export function effectiveSendVNumber(boardType: BoardName | string, difficultyId: number): number | null {
   const v = difficultyIdToVNumber(difficultyId);
-  if (v === null) return null;
+  if (v === null) {
+    return null;
+  }
   return boardType === 'moonboard' ? v + MOONBOARD_SANDBAG_V_OFFSET : v;
 }
 
@@ -58,7 +60,9 @@ export function gradeBandToDifficultyIds(
 ): { minDifficultyId: number; maxDifficultyId: number } | null {
   const lowV = Math.max(MIN_V, maxV - gradesBelow);
   const highV = Math.min(MAX_V, maxV + gradesAbove);
-  if (lowV > highV) return null;
+  if (lowV > highV) {
+    return null;
+  }
 
   const idsAtOrAboveLow = BOULDER_GRADES.filter((grade) => {
     const v = parseVNumber(grade.v_grade);
@@ -68,7 +72,9 @@ export function gradeBandToDifficultyIds(
     const v = parseVNumber(grade.v_grade);
     return v !== null && v <= highV;
   });
-  if (idsAtOrAboveLow.length === 0 || idsAtOrBelowHigh.length === 0) return null;
+  if (idsAtOrAboveLow.length === 0 || idsAtOrBelowHigh.length === 0) {
+    return null;
+  }
 
   return {
     minDifficultyId: Math.min(...idsAtOrAboveLow.map((grade) => grade.difficulty_id)),

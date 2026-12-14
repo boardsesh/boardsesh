@@ -46,7 +46,9 @@ function setupAlreadyUndone(): GraphQLError {
 
 /** A stored ISO time as a Date, or null for none (or not a time). */
 function readStoredTime(value: unknown): Date | null {
-  if (typeof value !== 'string') return null;
+  if (typeof value !== 'string') {
+    return null;
+  }
   const time = new Date(value);
   return Number.isNaN(time.getTime()) ? null : time;
 }
@@ -63,7 +65,9 @@ function freezeAfterUndo(
   details: { syncFrozenAtBefore?: string | null; syncFrozenAtSet?: string } | null,
 ): Date | null | undefined {
   const setByChange = readStoredTime(details?.syncFrozenAtSet);
-  if (!setByChange || board.syncFrozenAt?.getTime() !== setByChange.getTime()) return undefined;
+  if (!setByChange || board.syncFrozenAt?.getTime() !== setByChange.getTime()) {
+    return undefined;
+  }
   return readStoredTime(details?.syncFrozenAtBefore);
 }
 
@@ -81,11 +85,15 @@ async function undoActorRole(
   userId: string,
   board: UserBoardRow,
 ): Promise<BoardModerationActorRole | null> {
-  if (board.ownerId === userId && !isSystemOwner(board.ownerId)) return 'board_owner';
+  if (board.ownerId === userId && !isSystemOwner(board.ownerId)) {
+    return 'board_owner';
+  }
   if (board.gymId != null) {
     const gymRole = await viewerGymManagerRole(board.gymId, userId, executor);
     // Staff act on a board only while they can read it, as `updateBoard` asks.
-    if (gymRole && (await canAccessResource('board', board.uuid, userId, executor))) return gymRole;
+    if (gymRole && (await canAccessResource('board', board.uuid, userId, executor))) {
+      return gymRole;
+    }
   }
   return rolesGrantAdmin(await getUserCommunityRoles(userId, executor), null) ? 'global_admin' : null;
 }
@@ -128,14 +136,22 @@ export async function undoClimberSetupChange(userId: string, eventId: number): P
       .where(eq(dbSchema.userBoards.id, event.boardId))
       .limit(1)
       .for('no key update');
-    if (!board || board.deletedAt !== null || board.mergedIntoBoardUuid !== null) throw setupChangeNotFound();
+    if (!board || board.deletedAt !== null || board.mergedIntoBoardUuid !== null) {
+      throw setupChangeNotFound();
+    }
     const actorRole = await undoActorRole(tx, userId, board);
-    if (!actorRole) throw setupChangeNotFound();
+    if (!actorRole) {
+      throw setupChangeNotFound();
+    }
 
     const states = await setupChangeStates([{ id: event.id, boardId: board.id, after: climberSetup }], tx);
     const state = states.get(event.id);
-    if (state === 'UNDONE') throw setupAlreadyUndone();
-    if (state !== 'LIVE') throw setupChangedSince();
+    if (state === 'UNDONE') {
+      throw setupAlreadyUndone();
+    }
+    if (state !== 'LIVE') {
+      throw setupChangedSince();
+    }
 
     if (board.serialNumber) {
       await lockAndAssertBoardSerialAvailable(

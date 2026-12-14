@@ -46,7 +46,9 @@ export async function setWebPassword(
   authorityInput: WebPasswordAuthority,
   input: SetPasswordCommand,
 ): Promise<SetPasswordReply> {
-  if (setPasswordMode(process.env) !== 'backend-staging') throw new Error('Delegated set-password is disabled');
+  if (setPasswordMode(process.env) !== 'backend-staging') {
+    throw new Error('Delegated set-password is disabled');
+  }
   const configuredAuthority = captureAuthority(authorityInput);
   const { requestId, issuedAt } = input;
   const { password, expectedUserId, expectedAuthSessionId } = input.payload;
@@ -66,11 +68,17 @@ export async function setWebPassword(
   // provider-security rollout cannot use this cookie-only bootstrap to create
   // a chosen password and then qualify that password as independent proof.
   // A separately qualified first-password ownership flow remains required.
-  if (providerSecurityMode(process.env) === 'backend-staging') return { ...base, outcome: 'reauthentication_required' };
+  if (providerSecurityMode(process.env) === 'backend-staging') {
+    return { ...base, outcome: 'reauthentication_required' };
+  }
   // A canonical session is read only while the web session mode is on: dark otherwise.
-  if (canonicalToken !== undefined && !webSessionModeOn()) return { ...base, outcome: 'unauthenticated' };
+  if (canonicalToken !== undefined && !webSessionModeOn()) {
+    return { ...base, outcome: 'unauthenticated' };
+  }
   const secret = process.env.NEXTAUTH_SECRET;
-  if (legacyCredential !== undefined && !secret) throw new Error('Web session authority unavailable');
+  if (legacyCredential !== undefined && !secret) {
+    throw new Error('Web session authority unavailable');
+  }
   const receipt = await database.transaction(async (transaction) => {
     await transactionSettings(transaction);
     return captureIdentityAuthority(transaction, configuredAuthority);
@@ -81,11 +89,18 @@ export async function setWebPassword(
       ? { kind: 'canonical-token', token: canonicalToken }
       : { kind: 'legacy-jwe', credential: legacyCredential ?? '', secret: secret ?? '' };
   const proof = await readFirstPartySession(database, presented);
-  if (proof.status === 'unavailable') throw new Error('Web session authority unavailable');
-  if (proof.status === 'denied') return { ...base, outcome: 'unauthenticated' };
-  if (proof.session.userId !== expectedUserId || proof.session.authSessionId !== expectedAuthSessionId)
+  if (proof.status === 'unavailable') {
+    throw new Error('Web session authority unavailable');
+  }
+  if (proof.status === 'denied') {
+    return { ...base, outcome: 'unauthenticated' };
+  }
+  if (proof.session.userId !== expectedUserId || proof.session.authSessionId !== expectedAuthSessionId) {
     return { ...base, outcome: 'identity_changed' };
-  if (!requireFreshAuthentication(proof.session)) return { ...base, outcome: 'reauthentication_required' };
+  }
+  if (!requireFreshAuthentication(proof.session)) {
+    return { ...base, outcome: 'reauthentication_required' };
+  }
   const passwordHash = await hash(password, PASSWORD_HASH_COST);
   return database.transaction(async (transaction): Promise<SetPasswordReply> => {
     await transactionSettings(transaction);
@@ -94,20 +109,28 @@ export async function setWebPassword(
     const locked = await readFirstPartySession(transaction, presented, new Date(), (userId) =>
       readLockedWebSubjectState(transaction, userId),
     );
-    if (locked.status === 'unavailable') throw new Error('Web session authority unavailable');
+    if (locked.status === 'unavailable') {
+      throw new Error('Web session authority unavailable');
+    }
     if (
       locked.status !== 'admitted' ||
       locked.session.userId !== proof.session.userId ||
       locked.session.authSessionId !== proof.session.authSessionId ||
       locked.session.generation !== proof.session.generation
-    )
+    ) {
       return { ...base, outcome: 'unauthenticated' };
-    if (!requireFreshAuthentication(locked.session)) return { ...base, outcome: 'reauthentication_required' };
-    if (!(await claimCommand(transaction, { operation: 'set-password', requestId, issuedAt })))
+    }
+    if (!requireFreshAuthentication(locked.session)) {
+      return { ...base, outcome: 'reauthentication_required' };
+    }
+    if (!(await claimCommand(transaction, { operation: 'set-password', requestId, issuedAt }))) {
       return { ...base, outcome: 'error', code: 'replayed' };
+    }
     const identity = bindIdentityAuthority(transaction, receipt);
     const existing = await identity.readPassword(proof.session.userId);
-    if (existing) return { ...base, outcome: 'already_set' };
+    if (existing) {
+      return { ...base, outcome: 'already_set' };
+    }
     await identity.insertPassword(proof.session.userId, passwordHash, proof.session.generation);
     const { cutoff } = await recordIdentityPasswordMutation(
       transaction,
@@ -124,9 +147,11 @@ export async function setWebPassword(
     // A canonical session keeps its id and token at the new generation (#7596,
     // B4b: only login and sign-out write the cookie). A legacy cookie's bridged
     // row, if any, is rotated as before.
-    if (canonicalToken !== undefined)
+    if (canonicalToken !== undefined) {
       await keepCanonicalAfterSecurityMutation(transaction, locked.session, canonicalToken, cutoff.generation);
-    else await replaceCanonicalAfterSecurityMutation(transaction, locked.session, cutoff.generation);
+    } else {
+      await replaceCanonicalAfterSecurityMutation(transaction, locked.session, cutoff.generation);
+    }
     await transaction
       .update(mobileRefreshTokens)
       .set({ revokedAt: new Date() })

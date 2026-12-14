@@ -211,7 +211,9 @@ export function useSaveTick(boardName: BoardName | null) {
       }
 
       // Queued saves refresh server-backed lists when the outbox confirms the write.
-      if (delivery !== 'queued') invalidateTickPlaylists(queryClient);
+      if (delivery !== 'queued') {
+        invalidateTickPlaylists(queryClient);
+      }
       onTickSaved?.(options.climbUuid, options.angle);
 
       // Bust the stats caches so the next visit reflects the new tick.

@@ -69,10 +69,16 @@ async function verifyFreshGoogleSignIn(
 ): Promise<{ readonly fresh: VerifiedGoogleAuthenticationAssertion | null; readonly subjectMismatch: boolean }> {
   const none = { fresh: null, subjectMismatch: false } as const;
   const proof = request?.googleAuthentication;
-  if (provider !== 'google' || !proof) return none;
+  if (provider !== 'google' || !proof) {
+    return none;
+  }
   const configuration = captureProviderSecurityMethodsConfiguration(process.env);
-  if (!configuration.googleReauthenticationEnabled) return none;
-  if (digest([WEB_OAUTH_GOOGLE_NONCE_DOMAIN, proof.nonce]) !== flow) return none;
+  if (!configuration.googleReauthenticationEnabled) {
+    return none;
+  }
+  if (digest([WEB_OAUTH_GOOGLE_NONCE_DOMAIN, proof.nonce]) !== flow) {
+    return none;
+  }
   let assertion: VerifiedGoogleAuthenticationAssertion | null;
   try {
     assertion = await verifyProviderGoogleAuthenticationAssertion(configuration, {
@@ -82,7 +88,9 @@ async function verifyFreshGoogleSignIn(
   } catch {
     return none;
   }
-  if (!assertion) return none;
+  if (!assertion) {
+    return none;
+  }
   return assertion.subject === subject
     ? { fresh: assertion, subjectMismatch: false }
     : { fresh: null, subjectMismatch: true };
@@ -98,7 +106,9 @@ export async function recordWebOAuthIntent(
   const configuredAuthority = captureExpectedAuthority(authorityInput);
   const { requestId, issuedAt } = input;
   const { provider, flow, actorCookie } = input.payload;
-  if (!webOAuthProviderSchema.safeParse(provider).success) return denied('intent', requestId);
+  if (!webOAuthProviderSchema.safeParse(provider).success) {
+    return denied('intent', requestId);
+  }
   const receipt = await readIdentityAuthority(database, configuredAuthority);
   const authority = { ...configuredAuthority, expectedWriterEpoch: receipt.epoch };
   const captured = await captureActor(actorCookie, nextAuthSecret);
@@ -107,12 +117,17 @@ export async function recordWebOAuthIntent(
       await transactionSettings(transaction);
       await lockEnforcedProjection(transaction, authority);
       await revalidateIdentityAuthority(transaction, receipt);
-      if (!(await claim(transaction, { requestId, issuedAt, operation: 'intent' })))
+      if (!(await claim(transaction, { requestId, issuedAt, operation: 'intent' }))) {
         return denied('intent', requestId, 'replayed');
+      }
       assertFresh(Date.parse(issuedAt));
-      if (!captured.valid || !webOAuthActorStillValid(captured.actor)) return denied('intent', requestId);
+      if (!captured.valid || !webOAuthActorStillValid(captured.actor)) {
+        return denied('intent', requestId);
+      }
       const actor = await actorGeneration(transaction, captured.actor);
-      if (!actor.valid || !webOAuthActorStillValid(captured.actor)) return denied('intent', requestId);
+      if (!actor.valid || !webOAuthActorStillValid(captured.actor)) {
+        return denied('intent', requestId);
+      }
       return insertWebOAuthIntent(
         transaction,
         { requestId, provider, flow },
@@ -125,7 +140,9 @@ export async function recordWebOAuthIntent(
     // Every committing result, including denials and nonce conflicts, passes
     // the final deadline fence after all row/uniqueness waits.
     assertFresh(Date.parse(issuedAt));
-    if (!webOAuthActorStillValid(captured.actor)) throw new Error('Web OAuth actor expired before commit');
+    if (!webOAuthActorStillValid(captured.actor)) {
+      throw new Error('Web OAuth actor expired before commit');
+    }
     await revalidateIdentityAuthority(transaction, receipt);
     return result;
   });
@@ -141,7 +158,9 @@ export async function resolveWebOAuthIdentity(
   const configuredAuthority = captureExpectedAuthority(authorityInput);
   const { requestId, issuedAt, credentialProofVersion } = input;
   const { provider, flow, actorCookie, subject, email, name, image } = input.payload;
-  if (!webOAuthProviderSchema.safeParse(provider).success) return denied('resolve', requestId);
+  if (!webOAuthProviderSchema.safeParse(provider).success) {
+    return denied('resolve', requestId);
+  }
   // A sign-in that asks for a web session links nothing to the session it
   // arrived with: that session is presented only to be revoked.
   const sessionRequest = input.webSession
@@ -153,11 +172,14 @@ export async function resolveWebOAuthIdentity(
     : undefined;
   // And a session is never issued without the credential proof that gives
   // its legacy rollback cookie the same session id (#7596 B5a review, M1).
-  if (sessionRequest && (actorCookie !== null || credentialProofVersion === undefined))
+  if (sessionRequest && (actorCookie !== null || credentialProofVersion === undefined)) {
     return denied('resolve', requestId);
+  }
   // Network verification before any transaction or lock.
   const google = await verifyFreshGoogleSignIn(provider, flow, subject, sessionRequest);
-  if (google.subjectMismatch) return denied('resolve', requestId);
+  if (google.subjectMismatch) {
+    return denied('resolve', requestId);
+  }
   const freshGoogle = google.fresh;
   const receipt = await readIdentityAuthority(database, configuredAuthority);
   const authority = { ...configuredAuthority, expectedWriterEpoch: receipt.epoch };
@@ -217,8 +239,9 @@ export async function resolveWebOAuthIdentity(
       if (
         issuedProof &&
         (issuedProof.generation !== webSession.generation || issuedProof.authSessionId !== webSession.sessionId)
-      )
+      ) {
         throw new Error('Web credential proof and web session disagree');
+      }
       const credentialProof = issuedProof && {
         ...issuedProof,
         authenticatedAt: fresh ? new Date(freshGoogle.authenticatedAt * 1000).toISOString() : null,
@@ -252,8 +275,9 @@ export async function resolveWebOAuthIdentity(
       await transactionSettings(transaction);
       await lockEnforcedProjection(transaction, authority);
       await revalidateIdentityAuthority(transaction, receipt);
-      if (!ownedActorOnly && !(await claim(transaction, { requestId, issuedAt, operation: 'resolve' })))
+      if (!ownedActorOnly && !(await claim(transaction, { requestId, issuedAt, operation: 'resolve' }))) {
         return denied('resolve', requestId, 'replayed');
+      }
       assertFresh(Date.parse(issuedAt));
       // The provider subject's lock before the actor's users row (section 4's
       // order: gate, subject, users). A native sign-in for the same subject takes
@@ -278,15 +302,17 @@ export async function resolveWebOAuthIdentity(
         !webOAuthActorStillValid(captured.actor) ||
         intent.actorUserId !== (captured.actor?.userId ?? null) ||
         intent.actorLineageHash !== (captured.actor?.lineageHash ?? null)
-      )
+      ) {
         return denied('resolve', requestId);
+      }
       const actor = await actorGeneration(transaction, captured.actor);
       if (
         !actor.valid ||
         actor.generation !== intent.actorObservedGeneration ||
         !webOAuthActorStillValid(captured.actor)
-      )
+      ) {
         return denied('resolve', requestId);
+      }
       if (ownedActorOnly && captured.actor) {
         // A normal signed-in OAuth callback may renew only an already-owned
         // selected identity. The explicit provider-security flow is the sole
@@ -301,25 +327,32 @@ export async function resolveWebOAuthIdentity(
           owner.userId !== captured.actor.userId ||
           owner.generation !== actor.generation ||
           actorCookie === null
-        )
+        ) {
           return denied('resolve', requestId);
+        }
         const admitted = await readFirstPartySession(
           transaction,
           { kind: 'legacy-jwe', credential: actorCookie, secret: nextAuthSecret },
           new Date(await nowMilliseconds(transaction)),
           (userId) => readLockedWebSubjectState(transaction, userId),
         );
-        if (admitted.status === 'unavailable') throw new Error('Web actor authority unavailable');
+        if (admitted.status === 'unavailable') {
+          throw new Error('Web actor authority unavailable');
+        }
         if (
           admitted.status !== 'admitted' ||
           admitted.session.userId !== owner.userId ||
           admitted.session.generation !== owner.generation
-        )
+        ) {
           return denied('resolve', requestId);
+        }
       }
-      if (ownedActorOnly && !(await claim(transaction, { requestId, issuedAt, operation: 'resolve' })))
+      if (ownedActorOnly && !(await claim(transaction, { requestId, issuedAt, operation: 'resolve' }))) {
         return denied('resolve', requestId, 'replayed');
-      if (!(await consumeWebOAuthIntent(transaction, intentHash))) return denied('resolve', requestId);
+      }
+      if (!(await consumeWebOAuthIntent(transaction, intentHash))) {
+        return denied('resolve', requestId);
+      }
       // Users rows in one pass, in id order, each at its final strength: the
       // provider's owner FOR UPDATE (identity resolution writes its rows) and
       // the presented account FOR UPDATE (its session is revoked). Crossed
@@ -336,7 +369,9 @@ export async function resolveWebOAuthIdentity(
         // brings a provider identity no account owns is asking to connect it,
         // not to make a second account. Refuse with nothing created and the
         // presented session kept; the intent stays consumed, as on any end.
-        if (!owner && presentedSession) return denied('resolve', requestId, 'link_required');
+        if (!owner && presentedSession) {
+          return denied('resolve', requestId, 'link_required');
+        }
         await lockWebSessionAccounts(
           transaction,
           owner ? eq(users.id, owner.userId) : sql`false`,
@@ -352,8 +387,9 @@ export async function resolveWebOAuthIdentity(
         [subject, email, name, image].some(
           (text) => typeof text === 'string' && Buffer.from(text, 'utf8').toString('utf8') !== text,
         )
-      )
+      ) {
         return denied('resolve', requestId);
+      }
       const identity = await resolveReservedCurrentStoreOAuthIdentity(
         transaction,
         authority,
@@ -367,14 +403,25 @@ export async function resolveWebOAuthIdentity(
       if (
         !webOAuthActorStillValid(captured.actor) ||
         (await nowMilliseconds(transaction)) >= intent.expiresAt.getTime()
-      )
+      ) {
         throw new Error('Web OAuth intent expired before completion');
-      if (identity.outcome === 'sensitive_link_unavailable') return { outcome: 'unavailable' } as const;
-      if (identity.outcome === 'conflict') return denied('resolve', requestId, 'email_conflict');
-      if (identity.outcome === 'no_email') return denied('resolve', requestId, 'email_required');
-      if (identity.outcome !== 'linked' && identity.outcome !== 'created') return denied('resolve', requestId);
+      }
+      if (identity.outcome === 'sensitive_link_unavailable') {
+        return { outcome: 'unavailable' } as const;
+      }
+      if (identity.outcome === 'conflict') {
+        return denied('resolve', requestId, 'email_conflict');
+      }
+      if (identity.outcome === 'no_email') {
+        return denied('resolve', requestId, 'email_required');
+      }
+      if (identity.outcome !== 'linked' && identity.outcome !== 'created') {
+        return denied('resolve', requestId);
+      }
       const user = identity.user;
-      if (sessionRequest) return signInWithWebSession(transaction, user, identity.outcome === 'created');
+      if (sessionRequest) {
+        return signInWithWebSession(transaction, user, identity.outcome === 'created');
+      }
       let credentialProof = await issueWebCredentialProof(transaction, user.id, credentialProofVersion);
       if (credentialProof && actorCookie !== null) {
         const actorSession = await readFirstPartySession(
@@ -383,9 +430,12 @@ export async function resolveWebOAuthIdentity(
           new Date(),
           (userId) => readLockedWebSubjectState(transaction, userId),
         );
-        if (actorSession.status === 'unavailable') throw new Error('Web actor authority unavailable');
-        if (actorSession.status !== 'admitted' || actorSession.session.userId !== user.id)
+        if (actorSession.status === 'unavailable') {
+          throw new Error('Web actor authority unavailable');
+        }
+        if (actorSession.status !== 'admitted' || actorSession.session.userId !== user.id) {
           return denied('resolve', requestId);
+        }
         // A provider callback in an existing session is a link/renewal, not a new
         // authentication of that session's owner. Keep unknown age unknown.
         credentialProof = {
@@ -419,7 +469,9 @@ export async function resolveWebOAuthIdentity(
     // Every committing result, including denials and nonce conflicts, passes
     // the final deadline fence after all row/uniqueness waits.
     assertFresh(Date.parse(issuedAt));
-    if (!webOAuthActorStillValid(captured.actor)) throw new Error('Web OAuth actor expired before commit');
+    if (!webOAuthActorStillValid(captured.actor)) {
+      throw new Error('Web OAuth actor expired before commit');
+    }
     await revalidateIdentityAuthority(transaction, receipt);
     return result;
   });

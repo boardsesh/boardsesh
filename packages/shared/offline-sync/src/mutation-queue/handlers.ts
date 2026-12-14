@@ -91,11 +91,17 @@ function withoutRejectedInputFields(
 ): Record<string, unknown> | null {
   const droppable = DROPPABLE_INPUT_FIELDS[mutationName];
   const input = variables.input;
-  if (!droppable || input === null || typeof input !== 'object') return null;
+  if (!droppable || input === null || typeof input !== 'object') {
+    return null;
+  }
   const rejected = droppable.filter((field) => field in input && graphqlErrorRejectsUnknownInputField(error, field));
-  if (rejected.length === 0) return null;
+  if (rejected.length === 0) {
+    return null;
+  }
   const trimmedInput: Record<string, unknown> = { ...(input as Record<string, unknown>) };
-  for (const field of rejected) delete trimmedInput[field];
+  for (const field of rejected) {
+    delete trimmedInput[field];
+  }
   return { ...variables, input: trimmedInput };
 }
 
@@ -321,15 +327,23 @@ export async function processMutation(mutation: PendingMutation, graphqlFetch: G
   }
   const requestOptions = mutation.delivery_id ? { offlineWriteDeliveryId: mutation.delivery_id } : undefined;
   try {
-    if (requestOptions) await graphqlFetch(query, variables, requestOptions);
-    else await graphqlFetch(query, variables);
+    if (requestOptions) {
+      await graphqlFetch(query, variables, requestOptions);
+    } else {
+      await graphqlFetch(query, variables);
+    }
   } catch (error) {
     // One retry, without the optional field the server said it does not know.
     // Any other failure, and a failure of the retry, is thrown as it came so
     // the drainer classifies it the way it always has.
     const trimmedVariables = withoutRejectedInputFields(mutationName, variables, error);
-    if (!trimmedVariables) throw error;
-    if (requestOptions) await graphqlFetch(query, trimmedVariables, requestOptions);
-    else await graphqlFetch(query, trimmedVariables);
+    if (!trimmedVariables) {
+      throw error;
+    }
+    if (requestOptions) {
+      await graphqlFetch(query, trimmedVariables, requestOptions);
+    } else {
+      await graphqlFetch(query, trimmedVariables);
+    }
   }
 }

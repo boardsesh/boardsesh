@@ -100,7 +100,9 @@ describe('canTransition', () => {
     for (const from of ALL_STATUSES) {
       for (const event of ALL_EVENTS) {
         const pair = `${from}:${event}`;
-        if (!legal.has(pair) && canTransition(from, event)) wronglyAllowed.push(pair);
+        if (!legal.has(pair) && canTransition(from, event)) {
+          wronglyAllowed.push(pair);
+        }
       }
     }
     expect(wronglyAllowed).toEqual([]);

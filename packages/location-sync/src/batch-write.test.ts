@@ -60,7 +60,9 @@ function recordedQuery<Result>(execute: () => Result): RecordedQuery<Result> {
     'onConflictDoUpdate',
     'returning',
   ];
-  for (const method of methods) query[method] = () => query;
+  for (const method of methods) {
+    query[method] = () => query;
+  }
   return query;
 }
 
@@ -90,13 +92,21 @@ function transactionFixture(
         },
       ]),
     insert(table: unknown) {
-      if (table === users) return query('ensure user', []);
-      if (table === userBoards) return query('upsert board', [{ id: 23 }]);
+      if (table === users) {
+        return query('ensure user', []);
+      }
+      if (table === userBoards) {
+        return query('upsert board', [{ id: 23 }]);
+      }
       throw new Error('Unexpected fixture INSERT');
     },
     update(table: unknown) {
-      if (table === gyms) return query('refresh gym', []);
-      if (table === userBoards) return query('fill serial', []);
+      if (table === gyms) {
+        return query('refresh gym', []);
+      }
+      if (table === userBoards) {
+        return query('fill serial', []);
+      }
       throw new Error('Unexpected fixture UPDATE');
     },
     async transaction<Result>(callback: (transaction: LocationSyncTransaction) => Promise<Result>): Promise<Result> {
@@ -205,13 +215,17 @@ describe('caller-owned location transaction and synchronous checkpoints', () => 
       const inactive = new Error('Owned cancellation');
       const fixture = transactionFixture({
         afterStatement: (statement) => {
-          if (statement === boundary) active = false;
+          if (statement === boundary) {
+            active = false;
+          }
         },
       });
       await expect(
         applyPublicBoardLocationsInTransaction(fixture.transaction, [record('moonboard:first')], {
           assertActive: () => {
-            if (!active) throw inactive;
+            if (!active) {
+              throw inactive;
+            }
           },
         }),
       ).rejects.toBe(inactive);
@@ -231,7 +245,9 @@ describe('caller-owned location transaction and synchronous checkpoints', () => 
     await expect(
       applyPublicBoardLocationsInTransaction(fixture.transaction, [record('moonboard:first')], {
         assertActive: () => {
-          if (!active) throw inactive;
+          if (!active) {
+            throw inactive;
+          }
         },
       }),
     ).rejects.toBe(inactive);
@@ -270,7 +286,9 @@ describe('caller-owned location transaction and synchronous checkpoints', () => 
     };
     const summary = await upsertPublicBoardLocationsInBatches(runBatch, [record('moonboard:first')], {
       assertActive: () => {
-        if (!active) throw new Error('Already committed');
+        if (!active) {
+          throw new Error('Already committed');
+        }
       },
     });
     expect(committed).toBe(1);
@@ -318,7 +336,9 @@ describe('staged complete-gym delegation', () => {
           {
             batchWriter: async (batch) => {
               received.push(batch);
-              if (received.length === 2) throw new Error('Second whole batch failed');
+              if (received.length === 2) {
+                throw new Error('Second whole batch failed');
+              }
               return {
                 boardsSeen: batch.length,
                 boardsUpserted: batch.length,
@@ -335,8 +355,11 @@ describe('staged complete-gym delegation', () => {
       expect(received.map((batch) => batch.length)).toEqual([26, 1]);
       expect(received[0].filter((entry) => entry.gymSourceKey === 'moonboard:gym-0')).toHaveLength(2);
     } finally {
-      if (original === undefined) delete process.env.CURRENT_STORE_LOCATION_SYNC_MODE;
-      else process.env.CURRENT_STORE_LOCATION_SYNC_MODE = original;
+      if (original === undefined) {
+        delete process.env.CURRENT_STORE_LOCATION_SYNC_MODE;
+      } else {
+        process.env.CURRENT_STORE_LOCATION_SYNC_MODE = original;
+      }
     }
   });
 
@@ -355,8 +378,11 @@ describe('staged complete-gym delegation', () => {
       ).rejects.toThrow('requires a backend batch writer');
       expect(fixture.statements).toEqual([]);
     } finally {
-      if (original === undefined) delete process.env.CURRENT_STORE_LOCATION_SYNC_MODE;
-      else process.env.CURRENT_STORE_LOCATION_SYNC_MODE = original;
+      if (original === undefined) {
+        delete process.env.CURRENT_STORE_LOCATION_SYNC_MODE;
+      } else {
+        process.env.CURRENT_STORE_LOCATION_SYNC_MODE = original;
+      }
     }
   });
 });
@@ -386,8 +412,11 @@ it.each(['legacy', 'invalid-after-dispatch'])(
       expect(calls).toBe(1);
       expect(fixture.statements).toEqual([]);
     } finally {
-      if (original === undefined) delete process.env.CURRENT_STORE_LOCATION_SYNC_MODE;
-      else process.env.CURRENT_STORE_LOCATION_SYNC_MODE = original;
+      if (original === undefined) {
+        delete process.env.CURRENT_STORE_LOCATION_SYNC_MODE;
+      } else {
+        process.env.CURRENT_STORE_LOCATION_SYNC_MODE = original;
+      }
     }
   },
 );

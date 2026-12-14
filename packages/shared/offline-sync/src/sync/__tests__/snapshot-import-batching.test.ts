@@ -67,7 +67,9 @@ function twoLayoutArtifact(): ArtifactShape {
   // kilter layout 1, size 10 — the scope under test.
   for (let index = 0; index < 14; index += 1) {
     climbs.push({ uuid: `k1-10-${index}`, boardType: 'kilter', layoutId: 1, compatibleSizeIds: [10, 11] });
-    for (const angle of [40, 50]) stats.push({ climbUuid: `k1-10-${index}`, boardType: 'kilter', angle });
+    for (const angle of [40, 50]) {
+      stats.push({ climbUuid: `k1-10-${index}`, boardType: 'kilter', angle });
+    }
   }
   // kilter layout 1, a DIFFERENT size — in the artifact, out of this scope.
   for (let index = 0; index < 5; index += 1) {
@@ -322,7 +324,11 @@ describe('stats keyset query plan', () => {
 
     const planDb = new DatabaseSync(':memory:');
     try {
-      for (const migration of MIGRATIONS) for (const statement of migration.statements) planDb.exec(statement);
+      for (const migration of MIGRATIONS) {
+        for (const statement of migration.statements) {
+          planDb.exec(statement);
+        }
+      }
       planDb.exec(`ATTACH DATABASE '${artifactPath}' AS bs_snapshot`);
       planDb.exec('CREATE TEMP TABLE bs_import_climbs (uuid TEXT PRIMARY KEY)');
       const bindCount = (statsInsert as string).split('?').length - 1;
@@ -430,13 +436,17 @@ describe('the #4314 regression: the lock is released between batches', () => {
     const foregroundWrites: Promise<unknown>[] = [];
     let transactions = 0;
     vi.spyOn(adapterPrototype, 'execAsync').mockImplementation(async function (this: unknown, source: string) {
-      if (source === 'BEGIN EXCLUSIVE') transactions += 1;
+      if (source === 'BEGIN EXCLUSIVE') {
+        transactions += 1;
+      }
       // Reconcile runs first. Request a write while the first row batch
       // still owns SQLite, so an early handoff would fail immediately.
       if (source === 'COMMIT' && transactions === 2) {
         foregroundWrites.push(writeForegroundProbe(db));
         await Promise.resolve();
-        if (outcome === 'rollback') throw commitFailure;
+        if (outcome === 'rollback') {
+          throw commitFailure;
+        }
       }
       return realExecAsync.call(this, source);
     });
@@ -541,7 +551,9 @@ describe('the #4314 regression: the lock is released between batches', () => {
           ]);
           writesLanded += 1;
         } catch (error) {
-          if (!isDatabaseLockedError(error)) throw error;
+          if (!isDatabaseLockedError(error)) {
+            throw error;
+          }
           writesRejected += 1;
         }
       }
@@ -586,7 +598,9 @@ describe('interruption safety', () => {
     ) {
       if (source.includes('INSERT OR REPLACE INTO main.board_climbs')) {
         seenClimbBatches += 1;
-        if (seenClimbBatches === 3) throw injected;
+        if (seenClimbBatches === 3) {
+          throw injected;
+        }
       }
       return realRunAsync.call(this, source, ...(rest as never[]));
     } as typeof secondDb.runAsync);
@@ -702,9 +716,13 @@ describe('a throwing progress consumer', () => {
       // keeps its existing behaviour — a throw there propagates out of
       // `pullSync` and charges nothing, exactly as it did before.
       onProgress: (progress) => {
-        if (progress.snapshot?.stage !== 'import') return;
+        if (progress.snapshot?.stage !== 'import') {
+          return;
+        }
         framesOffered += 1;
-        if (framesOffered === 1) return;
+        if (framesOffered === 1) {
+          return;
+        }
         throw new Error('the progress sink blew up');
       },
     });
@@ -793,7 +811,9 @@ describe('a lost lock race is not a bad artifact', () => {
         exclusiveOpens += 1;
         // The FIRST acquisition is the reconcile's, so the whole injected wait
         // below belongs to `importReconcileMs`'s window and nothing else.
-        if (exclusiveOpens === 1) throw new Error('Error code 5: database is locked');
+        if (exclusiveOpens === 1) {
+          throw new Error('Error code 5: database is locked');
+        }
       }
       return realExecAsync.call(this, source);
     } as typeof db.execAsync);
@@ -834,7 +854,9 @@ describe('a lost lock race is not a bad artifact', () => {
     vi.spyOn(adapterPrototype, 'execAsync').mockImplementation(async function (this: unknown, source: string) {
       if (source === 'BEGIN EXCLUSIVE') {
         exclusiveOpens += 1;
-        if (exclusiveOpens === 3) throw new Error('Error code 5: database is locked');
+        if (exclusiveOpens === 3) {
+          throw new Error('Error code 5: database is locked');
+        }
       }
       return realExecAsync.call(this, source);
     } as typeof db.execAsync);
@@ -870,7 +892,9 @@ describe('a lost lock race is not a bad artifact', () => {
     ) {
       if (source.includes('INSERT OR REPLACE INTO main.board_climb_stats')) {
         statsBatches += 1;
-        if (statsBatches === 1) throw new Error('Error code 5: database is locked');
+        if (statsBatches === 1) {
+          throw new Error('Error code 5: database is locked');
+        }
       }
       return realRunAsync.call(this, source, ...(rest as never[]));
     } as typeof db.runAsync);

@@ -173,11 +173,14 @@ describe('same-transaction identity mirror', () => {
     const walk = (directory: URL) => {
       for (const entry of readdirSync(directory, { withFileTypes: true })) {
         if (entry.isDirectory()) {
-          if (entry.name !== '__tests__') walk(new URL(`${entry.name}/`, directory));
+          if (entry.name !== '__tests__') {
+            walk(new URL(`${entry.name}/`, directory));
+          }
         } else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts')) {
           const source = readFileSync(new URL(entry.name, directory), 'utf8');
-          if (source.includes('recordFunctionLevelIdentityMirrorForTests'))
+          if (source.includes('recordFunctionLevelIdentityMirrorForTests')) {
             callers.push(new URL(entry.name, directory).pathname.slice(root.pathname.length));
+          }
         }
       }
     };

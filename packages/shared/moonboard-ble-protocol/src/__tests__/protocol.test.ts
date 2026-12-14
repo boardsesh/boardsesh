@@ -21,7 +21,9 @@ function recordingTransport(legacy = false) {
   };
   const disconnect = vi.fn(async () => {});
   const getCharacteristic = vi.fn(async (target: BleCharacteristicRef) => {
-    if (legacy && target.serviceUuid === MOONBOARD_UART_SERVICE_UUID) throw new BleError('service-missing');
+    if (legacy && target.serviceUuid === MOONBOARD_UART_SERVICE_UUID) {
+      throw new BleError('service-missing');
+    }
     return characteristic;
   });
   const transport: BleTransport = {

@@ -143,7 +143,9 @@ function captureDownload(order: CncOrder, via: Requester['via']): void {
 }
 
 export async function handleCncPackDownload(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'GET') {
     sendJson(res, 405, { error: 'Method not allowed' });
@@ -157,7 +159,9 @@ export async function handleCncPackDownload(req: IncomingMessage, res: ServerRes
   }
 
   const requester = await identifyRequester(req, res, url);
-  if (!requester) return;
+  if (!requester) {
+    return;
+  }
 
   const order = await getOrderByLicenceId(licenceId);
   // One response for three different misses: no such licence, someone else's
@@ -304,7 +308,9 @@ export async function handleCncPackDownload(req: IncomingMessage, res: ServerRes
  * data exports.
  */
 export async function handleCncPackPreviewImage(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'GET') {
     sendJson(res, 405, { error: 'Method not allowed' });
@@ -320,7 +326,9 @@ export async function handleCncPackPreviewImage(req: IncomingMessage, res: Serve
   }
 
   const requester = await identifyRequester(req, res, url);
-  if (!requester) return;
+  if (!requester) {
+    return;
+  }
 
   const order = await getOrderByLicenceId(licenceId);
   // One answer for every miss, exactly as the download route does: unknown

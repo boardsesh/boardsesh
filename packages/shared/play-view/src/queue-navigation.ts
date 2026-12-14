@@ -40,7 +40,9 @@ export type PreparedQueueNavigation = {
 export function prepareQueueNavigation(queue: ClimbQueue): PreparedQueueNavigation {
   const firstIndexByUuid = new Map<string, number>();
   queue.forEach((item, index) => {
-    if (!firstIndexByUuid.has(item.uuid)) firstIndexByUuid.set(item.uuid, index);
+    if (!firstIndexByUuid.has(item.uuid)) {
+      firstIndexByUuid.set(item.uuid, index);
+    }
   });
   return { queue, firstIndexByUuid };
 }
@@ -71,8 +73,12 @@ export function findNextQueueItem(
   currentClimbQueueItem: ClimbQueueItem | null,
   historyCount?: number | null,
 ): ClimbQueueItem | null {
-  if (queue.length === 0) return null;
-  if (!currentClimbQueueItem) return queue[upNextStart(queue, null, historyCount)] ?? null;
+  if (queue.length === 0) {
+    return null;
+  }
+  if (!currentClimbQueueItem) {
+    return queue[upNextStart(queue, null, historyCount)] ?? null;
+  }
 
   const currentIndex = queue.findIndex(({ uuid }) => uuid === currentClimbQueueItem.uuid);
   const nextIndex = currentIndex + 1;
@@ -96,8 +102,12 @@ export function findPreviousQueueItem(
   currentClimbQueueItem: ClimbQueueItem | null,
   historyCount?: number | null,
 ): ClimbQueueItem | null {
-  if (queue.length === 0) return null;
-  if (!currentClimbQueueItem) return lastHistoryEntry(queue, historyCount);
+  if (queue.length === 0) {
+    return null;
+  }
+  if (!currentClimbQueueItem) {
+    return lastHistoryEntry(queue, historyCount);
+  }
 
   const currentIndex = queue.findIndex(({ uuid }) => uuid === currentClimbQueueItem.uuid);
   const prevIndex = currentIndex - 1;
@@ -146,7 +156,9 @@ function lastHistoryEntry(queue: ClimbQueue, historyCount: number | null | undef
 
 /** Where `climbUuid` sits on the track, or -1 with no track or off it. */
 function trackIndexOf(source: PlaylistSuggestionSource | null, climbUuid: string | undefined): number {
-  if (!source || !climbUuid) return -1;
+  if (!source || !climbUuid) {
+    return -1;
+  }
   return findPlaylistClimbIndex(source, climbUuid);
 }
 
@@ -196,7 +208,9 @@ export function resolveTrackPosition(
   prepared?: PreparedQueueNavigation,
 ): TrackPosition {
   const climbUuid = currentItem?.climb?.uuid;
-  if (!source || !currentItem || !climbUuid) return OFF_TRACK;
+  if (!source || !currentItem || !climbUuid) {
+    return OFF_TRACK;
+  }
   const { resume } = source;
   if (resume && resume.queueItemUuid !== currentItem.uuid && !isListWalkEntry(currentItem, source)) {
     const resumeIndex = trackIndexOf(source, resume.climbUuid);
@@ -223,8 +237,12 @@ export function resolveTrackListClimbUuid(
   position: TrackPosition,
   source: PlaylistSuggestionSource | null,
 ): string | null {
-  if (position.kind === 'upNext') return position.resume.climbUuid;
-  if (position.kind === 'list') return source?.climbs[position.trackIndex]?.uuid ?? null;
+  if (position.kind === 'upNext') {
+    return position.resume.climbUuid;
+  }
+  if (position.kind === 'list') {
+    return source?.climbs[position.trackIndex]?.uuid ?? null;
+  }
   return null;
 }
 
@@ -247,7 +265,9 @@ function upNextQueueItems(queue: ClimbQueue, currentIndex: number, source: Playl
   const upNext: ClimbQueue = [];
   for (let index = currentIndex + 1; index < queue.length; index += 1) {
     const item = queue[index];
-    if (!isListWalkEntry(item, source)) upNext.push(item);
+    if (!isListWalkEntry(item, source)) {
+      upNext.push(item);
+    }
   }
   return upNext;
 }
@@ -274,7 +294,9 @@ export function resolveUpNextProgress(
   isReachable?: ReachableClimbPredicate,
 ): { position: number; total: number } | null {
   const position = resolveTrackPosition(queue, currentItem, source, prepared);
-  if (position.kind !== 'upNext' || !source || !currentItem) return null;
+  if (position.kind !== 'upNext' || !source || !currentItem) {
+    return null;
+  }
   const currentIndex = findCurrentQueueIndex(queue, currentItem, prepared);
   let played = 1;
   let foundResume = false;
@@ -284,9 +306,13 @@ export function resolveUpNextProgress(
       foundResume = true;
       break;
     }
-    if (!isListWalkEntry(item, source) && !swipeWalksPast(item, activeConfig, isReachable)) played += 1;
+    if (!isListWalkEntry(item, source) && !swipeWalksPast(item, activeConfig, isReachable)) {
+      played += 1;
+    }
   }
-  if (!foundResume) return null;
+  if (!foundResume) {
+    return null;
+  }
   const ahead = countUpNextAhead(queue, currentIndex, source, position, activeConfig, isReachable);
   return { position: played, total: played + ahead };
 }
@@ -323,8 +349,12 @@ function countUpNextAhead(
   const listSuccessorUuid = listSuccessorOf(source, position)?.uuid;
   let ahead = 0;
   for (const item of upNextQueueItems(queue, currentIndex, source)) {
-    if (swipeWalksPast(item, activeConfig, isReachable)) continue;
-    if (item.climb?.uuid === listSuccessorUuid) break;
+    if (swipeWalksPast(item, activeConfig, isReachable)) {
+      continue;
+    }
+    if (item.climb?.uuid === listSuccessorUuid) {
+      break;
+    }
     ahead += 1;
   }
   return ahead;
@@ -348,11 +378,17 @@ export function countUpNextBeforeList(
   activeConfig?: ActiveBoardForCompatibility,
   isReachable?: ReachableClimbPredicate,
 ): number | null {
-  if (!source || !currentItem) return null;
+  if (!source || !currentItem) {
+    return null;
+  }
   const position = resolveTrackPosition(queue, currentItem, source, prepared);
-  if (position.kind !== 'list') return null;
+  if (position.kind !== 'list') {
+    return null;
+  }
   const currentIndex = findCurrentQueueIndex(queue, currentItem, prepared);
-  if (currentIndex < 0) return null;
+  if (currentIndex < 0) {
+    return null;
+  }
   return countUpNextAhead(queue, currentIndex, source, position, activeConfig, isReachable);
 }
 
@@ -365,7 +401,9 @@ export function countUpNextBeforeList(
  * passes over, never changes the answer.
  */
 export function upNextHandsBackToList(position: TrackPosition, source: PlaylistSuggestionSource | null): boolean {
-  if (!source || position.kind !== 'upNext') return false;
+  if (!source || position.kind !== 'upNext') {
+    return false;
+  }
   return listSuccessorOf(source, position) !== undefined;
 }
 
@@ -388,9 +426,15 @@ export function resolveStepTrack(
   position: TrackPosition,
   trackResume: PlaylistTrackResume | null | undefined,
 ): StepTrack {
-  if (position.kind === 'off') return 'queue';
-  if (trackResume === null) return 'list';
-  if (trackResume !== undefined) return 'upNext';
+  if (position.kind === 'off') {
+    return 'queue';
+  }
+  if (trackResume === null) {
+    return 'list';
+  }
+  if (trackResume !== undefined) {
+    return 'upNext';
+  }
   return position.kind;
 }
 
@@ -417,9 +461,13 @@ function findAdjacentQueueItemForClimb(
   climbUuid: string,
 ): ClimbQueueItem | null {
   const before = queue[currentIndex - 1];
-  if (before?.climb?.uuid === climbUuid) return before;
+  if (before?.climb?.uuid === climbUuid) {
+    return before;
+  }
   const after = queue[currentIndex + 1];
-  if (after?.climb?.uuid === climbUuid) return after;
+  if (after?.climb?.uuid === climbUuid) {
+    return after;
+  }
   return null;
 }
 
@@ -433,7 +481,9 @@ function swipeWalksPast(
   activeConfig: ActiveBoardForCompatibility | undefined,
   isReachable: ReachableClimbPredicate | undefined,
 ): boolean {
-  if (!item.climb || classifyClimbBoardCompatibility(activeConfig, item.climb) !== 'incompatible') return false;
+  if (!item.climb || classifyClimbBoardCompatibility(activeConfig, item.climb) !== 'incompatible') {
+    return false;
+  }
   return !isReachable?.(item.climb);
 }
 
@@ -464,15 +514,23 @@ function findQueuedListNeighbour(
   isReachable: ReachableClimbPredicate | undefined,
   aheadOnly = false,
 ): ClimbQueueItem | null {
-  if (currentIndex < 0) return null;
+  if (currentIndex < 0) {
+    return null;
+  }
   if (!aheadOnly) {
     const adjacentItem = findAdjacentQueueItemForClimb(queue, currentIndex, climbUuid);
-    if (adjacentItem || !activeConfig) return adjacentItem;
+    if (adjacentItem || !activeConfig) {
+      return adjacentItem;
+    }
   }
   for (let index = currentIndex + step; index >= 0 && index < queue.length; index += step) {
     const item = queue[index];
-    if (item.climb?.uuid === climbUuid) return item;
-    if (!swipeWalksPast(item, activeConfig, isReachable)) return null;
+    if (item.climb?.uuid === climbUuid) {
+      return item;
+    }
+    if (!swipeWalksPast(item, activeConfig, isReachable)) {
+      return null;
+    }
   }
   return null;
 }
@@ -519,7 +577,9 @@ function scanForFirstCompatible(
   isReachable?: ReachableClimbPredicate,
 ): NextQueueItemSelection {
   const { item, skippedCount } = findNextCompatibleQueueItem(items, null, activeConfig);
-  if (!isReachable) return { item, skippedItems: items.slice(0, skippedCount), atTrackEnd: false };
+  if (!isReachable) {
+    return { item, skippedItems: items.slice(0, skippedCount), atTrackEnd: false };
+  }
 
   // A reachable climb earlier in the queue outranks a compatible one further
   // along: the climber asked for the wall twenty metres away, so walking past it
@@ -528,7 +588,9 @@ function scanForFirstCompatible(
   // helper also answers the BLE senders' question — "can this wall physically
   // draw it" — where reachability is meaningless.
   const reachableIndex = items.findIndex(({ climb }) => climb != null && isReachable(climb));
-  if (reachableIndex < 0) return { item, skippedItems: items.slice(0, skippedCount), atTrackEnd: false };
+  if (reachableIndex < 0) {
+    return { item, skippedItems: items.slice(0, skippedCount), atTrackEnd: false };
+  }
 
   const compatibleIndex = item ? items.findIndex(({ uuid }) => uuid === item.uuid) : -1;
   if (compatibleIndex >= 0 && compatibleIndex <= reachableIndex) {
@@ -659,7 +721,9 @@ export function selectNextQueueItemWithSuggestions(
       activeConfig,
       isReachable,
     );
-    if (scanned.item) return scanned;
+    if (scanned.item) {
+      return scanned;
+    }
     const firstSuggestionAfterQueue = getPlaylistSuggestedClimbs(source, queue)[0];
     return {
       item: firstSuggestionAfterQueue ? toPeekItem(firstSuggestionAfterQueue) : null,
@@ -703,7 +767,9 @@ function selectNextOnTrack(
   // Up next is played (or holds nothing this wall can draw: those stay queued,
   // and the end card counts them). The list picks up again. Coming out of Up
   // next, only an entry ahead of the current climb carries the list on.
-  if (!listSuccessor) return TRACK_END;
+  if (!listSuccessor) {
+    return TRACK_END;
+  }
   const queuedItem = findQueuedListNeighbour(
     queue,
     currentIndex,
@@ -796,7 +862,9 @@ export function selectPreviousQueueItemWithSuggestions(
   historyCount?: number | null,
 ): PreviousQueueItemSelection {
   // Nothing current: History's last entry (F3), or nothing in legacy mode.
-  if (!currentClimbQueueItem) return { item: lastHistoryEntry(queue, historyCount) };
+  if (!currentClimbQueueItem) {
+    return { item: lastHistoryEntry(queue, historyCount) };
+  }
 
   const currentIndex = findCurrentQueueIndex(queue, currentClimbQueueItem, prepared);
   const position = resolveTrackPosition(queue, currentClimbQueueItem, source, prepared);
@@ -807,17 +875,25 @@ export function selectPreviousQueueItemWithSuggestions(
     }
     for (let index = currentIndex - 1; index >= 0; index -= 1) {
       const item = queue[index];
-      if (item.uuid === position.resume.queueItemUuid) return { item, trackResume: null };
-      if (isListWalkEntry(item, source) || swipeWalksPast(item, activeConfig, isReachable)) continue;
+      if (item.uuid === position.resume.queueItemUuid) {
+        return { item, trackResume: null };
+      }
+      if (isListWalkEntry(item, source) || swipeWalksPast(item, activeConfig, isReachable)) {
+        continue;
+      }
       return { item };
     }
     return NOTHING_PREVIOUS;
   }
   if (source && position.kind === 'list') {
     const listPredecessor = source.climbs[position.trackIndex - 1];
-    if (!listPredecessor) return NOTHING_PREVIOUS;
+    if (!listPredecessor) {
+      return NOTHING_PREVIOUS;
+    }
     const detour = retraceDetour(queue, currentIndex, source, position.trackIndex, activeConfig, isReachable, prepared);
-    if (detour) return detour;
+    if (detour) {
+      return detour;
+    }
     const upNextBehind = findUpNextBehind(
       queue,
       currentIndex,
@@ -827,7 +903,9 @@ export function selectPreviousQueueItemWithSuggestions(
       activeConfig,
       isReachable,
     );
-    if (upNextBehind) return upNextBehind;
+    if (upNextBehind) {
+      return upNextBehind;
+    }
     const queuedItem = findQueuedListNeighbour(
       queue,
       currentIndex,
@@ -884,7 +962,9 @@ function retraceDetour(
   prepared: PreparedQueueNavigation | undefined,
 ): PreviousQueueItemSelection | null {
   const { detour } = source;
-  if (!detour || trackIndexOf(source, detour.climbUuid) !== trackIndex - 1) return null;
+  if (!detour || trackIndexOf(source, detour.climbUuid) !== trackIndex - 1) {
+    return null;
+  }
   const orphan = currentIndex < 0;
   // The detour as the resume Previous steps back into: its two halves only.
   const trackResume: PlaylistTrackResume = { climbUuid: detour.climbUuid, queueItemUuid: detour.queueItemUuid };
@@ -892,14 +972,20 @@ function retraceDetour(
   for (let index = detourRetraceStart(queue, currentIndex, detour, prepared) - 1; index >= 0; index -= 1) {
     const item = queue[index];
     if (item.uuid === detour.queueItemUuid) {
-      if (lastPlayed) return { item: lastPlayed, trackResume };
+      if (lastPlayed) {
+        return { item: lastPlayed, trackResume };
+      }
       return orphan ? { item, trackResume: null } : null;
     }
     if (isListWalkEntry(item, source)) {
-      if (!lastPlayed && !orphan) return null;
+      if (!lastPlayed && !orphan) {
+        return null;
+      }
       continue;
     }
-    if (!lastPlayed && !swipeWalksPast(item, activeConfig, isReachable)) lastPlayed = item;
+    if (!lastPlayed && !swipeWalksPast(item, activeConfig, isReachable)) {
+      lastPlayed = item;
+    }
   }
   return null;
 }
@@ -921,7 +1007,9 @@ function detourRetraceStart(
 ): number {
   const fallback = currentIndex < 0 ? queue.length : currentIndex;
   const { lastUpNextQueueItemUuid } = detour;
-  if (!lastUpNextQueueItemUuid) return fallback;
+  if (!lastUpNextQueueItemUuid) {
+    return fallback;
+  }
   const lastUpNextIndex = findQueueIndexOfEntry(queue, lastUpNextQueueItemUuid, prepared);
   const leftIndex = findQueueIndexOfEntry(queue, detour.queueItemUuid, prepared);
   return lastUpNextIndex > leftIndex && lastUpNextIndex < fallback ? lastUpNextIndex + 1 : fallback;
@@ -966,8 +1054,12 @@ function findUpNextBehind(
         ? { item: lastPlayed, trackResume: { climbUuid: listPredecessorUuid, queueItemUuid: item.uuid } }
         : null;
     }
-    if (isListWalkEntry(item, source)) return null;
-    if (!lastPlayed && !swipeWalksPast(item, activeConfig, isReachable)) lastPlayed = item;
+    if (isListWalkEntry(item, source)) {
+      return null;
+    }
+    if (!lastPlayed && !swipeWalksPast(item, activeConfig, isReachable)) {
+      lastPlayed = item;
+    }
   }
   return null;
 }
@@ -998,9 +1090,13 @@ export function resolveUpNextCommitResume(
   targetItem: ClimbQueueItem,
   { walkedPeek = false, prepared }: { walkedPeek?: boolean; prepared?: PreparedQueueNavigation } = {},
 ): PlaylistTrackResume | null | undefined {
-  if (!source || !currentItem) return undefined;
+  if (!source || !currentItem) {
+    return undefined;
+  }
   const position = resolveTrackPosition(queue, currentItem, source, prepared);
-  if (position.kind === 'off') return undefined;
+  if (position.kind === 'off') {
+    return undefined;
+  }
   // The walk's own peek of a list climb (#7113 QA), reaching Put on board with
   // no list of its own: a look off the list climb on the wall did until #7227
   // gave it the list. Put on board commits it as a fresh entry. That is the
@@ -1017,13 +1113,19 @@ export function resolveUpNextCommitResume(
     return null;
   }
   const currentIndex = findCurrentQueueIndex(queue, currentItem, prepared);
-  if (currentIndex < 0 || targetQueueIndex <= currentIndex) return undefined;
+  if (currentIndex < 0 || targetQueueIndex <= currentIndex) {
+    return undefined;
+  }
   const listIndex = position.kind === 'list' ? position.trackIndex : position.resumeIndex;
   const listSuccessorUuid = source.climbs[listIndex + 1]?.uuid;
   // A finished list has no place to keep: the end card's "Keep going with your
   // queue" leaves it behind, previewed or not.
-  if (!listSuccessorUuid) return undefined;
-  if (targetItem.climb?.uuid === listSuccessorUuid || isListWalkEntry(targetItem, source)) return null;
+  if (!listSuccessorUuid) {
+    return undefined;
+  }
+  if (targetItem.climb?.uuid === listSuccessorUuid || isListWalkEntry(targetItem, source)) {
+    return null;
+  }
   return position.kind === 'list'
     ? { climbUuid: currentItem.climb.uuid, queueItemUuid: currentItem.uuid }
     : position.resume;
@@ -1092,7 +1194,9 @@ export function resolveNavigationSuggestionSource({
   committedItem: ClimbQueueItem | null;
   committedSource: PlaylistSuggestionSource | null;
 }): PlaylistSuggestionSource | null {
-  if (previewItem) return previewSource;
+  if (previewItem) {
+    return previewSource;
+  }
   return anchoredSuggestionSource(committedSource, committedItem);
 }
 
@@ -1117,8 +1221,12 @@ export function anchoredSuggestionSource(
   item: ClimbQueueItem | null,
 ): PlaylistSuggestionSource | null {
   const climbUuid = item?.climb?.uuid;
-  if (!source || !climbUuid) return source;
-  if (findPlaylistClimbIndex(source, climbUuid) >= 0) return source;
+  if (!source || !climbUuid) {
+    return source;
+  }
+  if (findPlaylistClimbIndex(source, climbUuid) >= 0) {
+    return source;
+  }
   // Playing Up next in the middle of the list (issue #6777): the climb is off
   // the list, and the list picks up again after it.
   return source.resume && findPlaylistClimbIndex(source, source.resume.climbUuid) >= 0 ? source : null;
@@ -1234,7 +1342,9 @@ export function resolvePreviewStepSource(
   trackResume: PlaylistTrackResume | null | undefined,
   { steppedOffQueueItemUuid, offWall = false }: { steppedOffQueueItemUuid?: string; offWall?: boolean } = {},
 ): PlaylistSuggestionSource | null {
-  if (!source) return null;
+  if (!source) {
+    return null;
+  }
   const walked = offWall ? asLookOffWall(source) : source;
   return trackResume === undefined ? walked : withPlaylistTrackResume(walked, trackResume, steppedOffQueueItemUuid);
 }
@@ -1323,14 +1433,18 @@ export function findUpcomingQueueItemsWithSuggestions(
   historyCount?: number | null,
 ): ClimbQueueItem[] {
   const upcomingItems: ClimbQueueItem[] = [];
-  if (count <= 0) return upcomingItems;
+  if (count <= 0) {
+    return upcomingItems;
+  }
 
   const seenItemUuids = new Set<string>();
   const seenClimbUuids = new Set<string>();
   if (currentClimbQueueItem) {
     seenItemUuids.add(currentClimbQueueItem.uuid);
     const currentClimbUuid = currentClimbQueueItem.climb?.uuid;
-    if (currentClimbUuid) seenClimbUuids.add(currentClimbUuid);
+    if (currentClimbUuid) {
+      seenClimbUuids.add(currentClimbUuid);
+    }
   }
 
   let walkFrom = currentClimbQueueItem;
@@ -1350,14 +1464,24 @@ export function findUpcomingQueueItemsWithSuggestions(
       prepared,
       historyCount,
     );
-    if (!nextItem) break;
-    if (seenItemUuids.has(nextItem.uuid)) break;
+    if (!nextItem) {
+      break;
+    }
+    if (seenItemUuids.has(nextItem.uuid)) {
+      break;
+    }
     seenItemUuids.add(nextItem.uuid);
     walkFrom = nextItem;
-    if (walkSource && trackResume !== undefined) walkSource = withPlaylistTrackResume(walkSource, trackResume);
+    if (walkSource && trackResume !== undefined) {
+      walkSource = withPlaylistTrackResume(walkSource, trackResume);
+    }
     const nextClimbUuid = nextItem.climb?.uuid;
-    if (nextClimbUuid !== undefined && seenClimbUuids.has(nextClimbUuid)) continue;
-    if (nextClimbUuid) seenClimbUuids.add(nextClimbUuid);
+    if (nextClimbUuid !== undefined && seenClimbUuids.has(nextClimbUuid)) {
+      continue;
+    }
+    if (nextClimbUuid) {
+      seenClimbUuids.add(nextClimbUuid);
+    }
     upcomingItems.push(nextItem);
   }
 

@@ -27,7 +27,9 @@ function cancelledImage(): GraphQLError {
 }
 
 function checkImageCancellation(signal: AbortSignal | undefined): void {
-  if (signal?.aborted) throw cancelledImage();
+  if (signal?.aborted) {
+    throw cancelledImage();
+  }
 }
 
 /** Validate before locking the OAuth grant; DNS pinning prevents a second lookup from reaching a private host. */
@@ -98,17 +100,22 @@ export async function fetchGymMcpImage(
     }
     bytes = await Promise.race([readBodyWithCap(response, maximumBytes), deadline, cancellation]);
   } catch (error) {
-    if (error instanceof GraphQLError) throw error;
+    if (error instanceof GraphQLError) {
+      throw error;
+    }
     invalidImage(
       'That image could not be fetched. Use a publicly accessible HTTPS image or upload it on the gym page.',
     );
   } finally {
     clearTimeout(timeout);
-    if (cancelRequest) signal?.removeEventListener('abort', cancelRequest);
+    if (cancelRequest) {
+      signal?.removeEventListener('abort', cancelRequest);
+    }
     controller.abort();
   }
-  if (!bytes?.length || detectImageMimeType(bytes) !== mimeType)
+  if (!bytes?.length || detectImageMimeType(bytes) !== mimeType) {
     invalidImage('The image contents do not match a supported image type or exceed the size limit.');
+  }
   checkImageCancellation(signal);
   let encoded: Buffer;
   try {
@@ -117,7 +124,9 @@ export async function fetchGymMcpImage(
     invalidImage('The image could not be decoded safely. Try another image.');
   }
   checkImageCancellation(signal);
-  if (encoded.length > maximumBytes) invalidImage('The decoded image is too large. Resize it and try again.');
+  if (encoded.length > maximumBytes) {
+    invalidImage('The decoded image is too large. Resize it and try again.');
+  }
   return { bytes: encoded, mimeType };
 }
 
@@ -128,17 +137,20 @@ export async function prepareGymMcpImage(
   imageUrl: string,
   signal?: AbortSignal,
 ): Promise<PreparedGymImage> {
-  if (!principal.scopes.includes('gyms:write'))
+  if (!principal.scopes.includes('gyms:write')) {
     throw new GraphQLError('Allow gym changes before uploading an image.', { extensions: { code: 'FORBIDDEN' } });
+  }
   checkImageCancellation(signal);
-  if (activeImageConnections.has(principal.connectionId))
+  if (activeImageConnections.has(principal.connectionId)) {
     throw new GraphQLError('An image upload is already in progress for this connection. Try again shortly.', {
       extensions: { code: 'RATE_LIMITED', retryAfterSeconds: 2 },
     });
-  if (activeImagePreparations >= 2)
+  }
+  if (activeImagePreparations >= 2) {
     throw new GraphQLError('Image uploads are busy. Try again shortly.', {
       extensions: { code: 'RATE_LIMITED', retryAfterSeconds: 2 },
     });
+  }
   activeImagePreparations += 1;
   activeImageConnections.add(principal.connectionId);
   try {

@@ -27,11 +27,16 @@ function resolveReference(document: unknown, reference: string): unknown {
 
 function expectReferencesToResolve(document: unknown, current: unknown = document): void {
   if (Array.isArray(current)) {
-    for (const item of current) expectReferencesToResolve(document, item);
+    for (const item of current) {
+      expectReferencesToResolve(document, item);
+    }
   } else if (current && typeof current === 'object') {
     for (const [key, child] of Object.entries(current)) {
-      if (key === '$ref' && typeof child === 'string') expect(resolveReference(document, child)).toBeDefined();
-      else expectReferencesToResolve(document, child);
+      if (key === '$ref' && typeof child === 'string') {
+        expect(resolveReference(document, child)).toBeDefined();
+      } else {
+        expectReferencesToResolve(document, child);
+      }
     }
   }
 }
@@ -105,8 +110,9 @@ describe('standalone API Markdown contracts', () => {
 
   it('keeps the HTML renderer supplied with the original complete document', async () => {
     const rendered = await APIPage({ document: 'partner', operations: [...operations] });
-    if (!isValidElement<{ preloaded: { docs: Record<string, Document> } }>(rendered))
+    if (!isValidElement<{ preloaded: { docs: Record<string, Document> } }>(rendered)) {
       throw new Error('HTML API page did not return an element');
+    }
     expect(rendered.type).toBe(OpenAPIPage);
     expect(rendered.props.preloaded.docs.partner).toBe(document);
   });

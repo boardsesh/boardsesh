@@ -13,7 +13,9 @@ export async function insertClimbHolds(
   climbUuid: string,
   holds: readonly NormalizedHoldRow[],
 ): Promise<void> {
-  if (holds.length === 0) return;
+  if (holds.length === 0) {
+    return;
+  }
   await transaction
     .insert(dbSchema.boardClimbHolds)
     .values(holds.map((hold) => ({ boardType, climbUuid, ...hold })))

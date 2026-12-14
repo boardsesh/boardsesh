@@ -94,8 +94,9 @@ export function derivePartnerRoundProgress(
     pacing?.advanceOn !== 'round' ||
     pacing.roundCount !== block.rounds ||
     pacing.climbsPerRound !== block.climbCount
-  )
+  ) {
     return unknown;
+  }
   const plannedVisits = block.rounds * block.climbCount;
   const itemsByUuid = new Map(stage.items.map((item) => [item.queueItemUuid, item]));
   const positions = new Set<number>();
@@ -105,8 +106,9 @@ export function derivePartnerRoundProgress(
       item.position < 0 ||
       item.position >= plannedVisits ||
       positions.has(item.position)
-    )
+    ) {
       return unknown;
+    }
     positions.add(item.position);
   }
   const itemByTick = new Map(tickMap.map((entry) => [entry.tickUuid, entry.queueItemUuid]));
@@ -132,18 +134,24 @@ export function derivePartnerRoundProgress(
       roundIndex: Math.floor(item.position / block.climbCount),
       climbIndex: item.position % block.climbCount,
     });
-    if (tick.status === 'attempt') falls += 1;
-    else sends += 1;
+    if (tick.status === 'attempt') {
+      falls += 1;
+    } else {
+      sends += 1;
+    }
   }
-  if (ambiguous) return unknown;
+  if (ambiguous) {
+    return unknown;
+  }
   let completedRounds = 0;
   for (let roundIndex = 0; roundIndex < block.rounds; roundIndex++) {
     if (
       Array.from({ length: block.climbCount }, (_, climbIndex) => roundIndex * block.climbCount + climbIndex).every(
         (position) => occupied.has(position),
       )
-    )
+    ) {
       completedRounds += 1;
+    }
   }
   return {
     positionByTick,
@@ -181,7 +189,9 @@ async function placeTicksByStoredTickMap(
     .from(sessionWorkouts)
     .where(and(eq(sessionWorkouts.sessionId, sessionId), eq(sessionWorkouts.userId, userId)));
   const recordedPlan = parseSessionWorkoutPlan(stored?.plan);
-  if (!recordedPlan) return null;
+  if (!recordedPlan) {
+    return null;
+  }
   // Catalog merges can leave an old alias in the saved plan while tick reads
   // already expose the surviving id. Resolve both in this same read snapshot.
   // A plan item has no board type: use its original catalog row when present,
@@ -213,7 +223,9 @@ async function placeTicksByStoredTickMap(
     const candidates = aliases.filter(
       (alias) => alias.aliasUuid === climbUuid && (boardType === undefined || alias.boardType === boardType),
     );
-    if (candidates.length === 1) canonicalByStoredId.set(climbUuid, candidates[0].canonicalUuid);
+    if (candidates.length === 1) {
+      canonicalByStoredId.set(climbUuid, candidates[0].canonicalUuid);
+    }
   }
   const sessionPlan = {
     ...recordedPlan,
@@ -229,15 +241,21 @@ async function placeTicksByStoredTickMap(
   const blockIndexByStage = new Map<string, number>();
   const workoutQueueItems = new Set<string>();
   for (const stage of sessionPlan.stages) {
-    if (!stage.id.startsWith(stagePrefix)) continue;
+    if (!stage.id.startsWith(stagePrefix)) {
+      continue;
+    }
     const blockIndexText = stage.id.slice(stagePrefix.length);
     const blockIndex = Number(blockIndexText);
     if (/^\d+$/.test(blockIndexText) && blockIndex < blocks.length) {
       blockIndexByStage.set(stage.id, blockIndex);
-      for (const item of stage.items) workoutQueueItems.add(item.queueItemUuid);
+      for (const item of stage.items) {
+        workoutQueueItems.add(item.queueItemUuid);
+      }
     }
   }
-  if (blockIndexByStage.size === 0) return null;
+  if (blockIndexByStage.size === 0) {
+    return null;
+  }
   // An unreadable map pins nothing; ticks are then placed by climb.
   const tickMap = parseSessionWorkoutTickMap(stored?.tickMap) ?? [];
   const pinnedTickUuids = new Set(
@@ -259,15 +277,21 @@ async function placeTicksByStoredTickMap(
   const blockIndexByTick = new Map<string, number>();
   for (const stage of derived.stages) {
     const blockIndex = blockIndexByStage.get(stage.id);
-    if (blockIndex === undefined) continue;
+    if (blockIndex === undefined) {
+      continue;
+    }
     for (const climb of stage.climbs) {
-      for (const tickUuid of climb.tickUuids) blockIndexByTick.set(tickUuid, blockIndex);
+      for (const tickUuid of climb.tickUuids) {
+        blockIndexByTick.set(tickUuid, blockIndex);
+      }
     }
   }
   const positionByTick = new Map<string, WorkoutTickPosition>();
   const progressByBlock = new Map<number, WorkoutBlockProgress | null>();
   for (const [index, block] of blocks.entries()) {
-    if (block.type !== 'fourByFour') continue;
+    if (block.type !== 'fourByFour') {
+      continue;
+    }
     const stage = sessionPlan.stages.find((candidate) => candidate.id === `${stagePrefix}${index}`);
     const roundResults = derivePartnerRoundProgress(
       block,
@@ -278,7 +302,9 @@ async function placeTicksByStoredTickMap(
       tickMap,
     );
     progressByBlock.set(index, roundResults.progress);
-    for (const [tickUuid, position] of roundResults.positionByTick) positionByTick.set(tickUuid, position);
+    for (const [tickUuid, position] of roundResults.positionByTick) {
+      positionByTick.set(tickUuid, position);
+    }
   }
   return {
     workoutTickUuids: new Set(workoutTicks.map((tick) => tick.uuid)),
@@ -332,9 +358,13 @@ export async function buildWorkoutResults(
   workout: typeof appWorkouts.$inferSelect,
 ): Promise<WorkoutResults | undefined> {
   const { sessionId } = workout;
-  if (!sessionId) return undefined;
+  if (!sessionId) {
+    return undefined;
+  }
   const [session] = await transaction.select().from(boardSessions).where(eq(boardSessions.id, sessionId));
-  if (!session?.startedAt || !session.endedAt) return undefined;
+  if (!session?.startedAt || !session.endedAt) {
+    return undefined;
+  }
   const spec = CreateWorkoutSchema.parse(workout.spec);
   // Start creates a session and attaches the workout in one transaction, a few
   // ms apart, so the session holds nothing from before the workout. Only a
@@ -352,7 +382,9 @@ export async function buildWorkoutResults(
     .where(and(eq(boardseshTicks.sessionId, sessionId), logbookVisibleTicksFilter(workout.userId)))
     .orderBy(asc(boardseshTicks.climbedAt), asc(boardseshTicks.uuid))
     .limit(WORKOUT_RESULT_MAX_TICKS + 1);
-  if (sessionTicks.length > WORKOUT_RESULT_MAX_TICKS) throw new WorkoutResultsTooLarge();
+  if (sessionTicks.length > WORKOUT_RESULT_MAX_TICKS) {
+    throw new WorkoutResultsTooLarge();
+  }
   const storedPlacement = await placeTicksByStoredTickMap(
     transaction,
     { workoutId: workout.id, userId: workout.userId, sessionId },

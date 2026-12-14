@@ -57,7 +57,9 @@ const RECIPIENT_ORDER: readonly DirectoryReportRecipient[] = ['creator', 'gym_st
 
 function routing(recipients: Iterable<DirectoryReportRecipient>): DirectoryReportRouting {
   const unique = new Set(recipients);
-  if (unique.size === 0) unique.add('admin');
+  if (unique.size === 0) {
+    unique.add('admin');
+  }
   const ordered = RECIPIENT_ORDER.filter((recipient) => unique.has(recipient));
   return { recipients: ordered, escalateNow: unique.has('admin') };
 }
@@ -74,18 +76,26 @@ export function routeBoardReport(input: BoardReportRoutingInput): DirectoryRepor
   if (input.boardOwnedBySystem) {
     recipients.add(runByGym ? 'gym_staff' : 'admin');
   } else {
-    if (!input.viewerIsCreator) recipients.add('creator');
-    if (runByGym) recipients.add('gym_staff');
+    if (!input.viewerIsCreator) {
+      recipients.add('creator');
+    }
+    if (runByGym) {
+      recipients.add('gym_staff');
+    }
   }
   // Wrong gym or place can be someone's home address on a public map: the
   // team looks at once, whoever else hears about it.
-  if (input.reason === 'wrong_place') recipients.add('admin');
+  if (input.reason === 'wrong_place') {
+    recipients.add('admin');
+  }
   return routing(recipients);
 }
 
 export function routeGymReport(input: GymReportRoutingInput): DirectoryReportRouting {
   // Staff can correct their own gym's details. Everything else about a gym
   // listing (a duplicate, a closure, a home wall on the map) is the team's call.
-  if (input.reason === 'wrong_details' && input.gymListingState === 'RUN_BY_GYM') return routing(['gym_staff']);
+  if (input.reason === 'wrong_details' && input.gymListingState === 'RUN_BY_GYM') {
+    return routing(['gym_staff']);
+  }
   return routing(['admin']);
 }

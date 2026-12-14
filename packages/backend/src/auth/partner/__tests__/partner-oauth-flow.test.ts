@@ -35,8 +35,12 @@ import {
 } from './partner-fixture';
 
 function revocationPresentation(token: string, presentation: string): string {
-  if (presentation === 'whitespace') return `  ${token}  `;
-  if (presentation === 'Bearer' || presentation === 'DPoP') return `${presentation} ${token}`;
+  if (presentation === 'whitespace') {
+    return `  ${token}  `;
+  }
+  if (presentation === 'Bearer' || presentation === 'DPoP') {
+    return `${presentation} ${token}`;
+  }
   return token;
 }
 

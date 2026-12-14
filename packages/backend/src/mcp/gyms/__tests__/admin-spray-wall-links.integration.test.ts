@@ -118,8 +118,9 @@ async function createWall(isPublic = false) {
       createdBy: ownerId,
     })
     .returning();
-  if (isPublic)
+  if (isPublic) {
     await db.update(tables.sprayWalls).set({ currentVersionId: version.id }).where(eq(tables.sprayWalls.id, wall.id));
+  }
   await db.insert(tables.sprayWallHolds).values({
     wallId: wall.id,
     holdId: 1,
@@ -533,15 +534,18 @@ describe('explicit admin spray wall gym links', () => {
   it.each(['board', 'privacy', 'gym'])('refuses a stale %s hash without attaching or auditing', async (changed) => {
     const fixture = await createWall();
     const input = await attachmentInput(fixture.board.uuid);
-    if (changed === 'board')
+    if (changed === 'board') {
       await db.update(tables.userBoards).set({ angle: 40 }).where(eq(tables.userBoards.id, fixture.board.id));
-    if (changed === 'privacy')
+    }
+    if (changed === 'privacy') {
       await db
         .update(tables.resourcePrivacy)
         .set({ audience: 'followers', revision: 3 })
         .where(eq(tables.resourcePrivacy.resourceId, fixture.board.uuid));
-    if (changed === 'gym')
+    }
+    if (changed === 'gym') {
       await db.update(tables.gyms).set({ name: 'Changed destination' }).where(eq(tables.gyms.id, gym.id));
+    }
     await expect(attachUnlinkedSprayWallToGym(input, context())).rejects.toMatchObject({
       extensions: { code: 'CONFLICT' },
     });
@@ -561,32 +565,39 @@ describe('explicit admin spray wall gym links', () => {
   ])('refuses %s', async (status) => {
     const fixture = await createWall();
     const input = await attachmentInput(fixture.board.uuid);
-    if (status === 'linked here' || status === 'linked elsewhere')
+    if (status === 'linked here' || status === 'linked elsewhere') {
       await db
         .update(tables.userBoards)
         .set({ gymId: status === 'linked here' ? gym.id : otherGym.id })
         .where(eq(tables.userBoards.id, fixture.board.id));
-    if (status === 'catalogue board')
+    }
+    if (status === 'catalogue board') {
       await db.update(tables.userBoards).set({ boardType: 'kilter' }).where(eq(tables.userBoards.id, fixture.board.id));
-    if (status === 'deleted board')
+    }
+    if (status === 'deleted board') {
       await db
         .update(tables.userBoards)
         .set({ deletedAt: new Date() })
         .where(eq(tables.userBoards.id, fixture.board.id));
-    if (status === 'deleted wall')
+    }
+    if (status === 'deleted wall') {
       await db
         .update(tables.sprayWalls)
         .set({ deletedAt: new Date() })
         .where(eq(tables.sprayWalls.id, fixture.wall.id));
-    if (status === 'archived wall')
+    }
+    if (status === 'archived wall') {
       await db
         .update(tables.sprayWalls)
         .set({ archivedAt: new Date() })
         .where(eq(tables.sprayWalls.id, fixture.wall.id));
-    if (status === 'deleted gym')
+    }
+    if (status === 'deleted gym') {
       await db.update(tables.gyms).set({ deletedAt: new Date() }).where(eq(tables.gyms.id, gym.id));
-    if (status === 'merged gym')
+    }
+    if (status === 'merged gym') {
       await db.update(tables.gyms).set({ mergedIntoGymId: otherGym.id }).where(eq(tables.gyms.id, gym.id));
+    }
     await expect(attachUnlinkedSprayWallToGym(input, context())).rejects.toBeInstanceOf(GraphQLError);
     expect(await audits()).toEqual([]);
   });
@@ -623,24 +634,27 @@ describe('explicit admin spray wall gym links', () => {
       release = resolve;
     });
     const holder = db.transaction(async (transaction) => {
-      if (locked === 'board')
+      if (locked === 'board') {
         await transaction
           .select()
           .from(tables.userBoards)
           .where(eq(tables.userBoards.id, fixture.board.id))
           .for('update');
-      if (locked === 'policy')
+      }
+      if (locked === 'policy') {
         await transaction
           .select()
           .from(tables.resourcePrivacy)
           .where(eq(tables.resourcePrivacy.resourceId, fixture.board.uuid))
           .for('update');
-      if (locked === 'wall')
+      }
+      if (locked === 'wall') {
         await transaction
           .select()
           .from(tables.sprayWalls)
           .where(eq(tables.sprayWalls.id, fixture.wall.id))
           .for('update');
+      }
       ready();
       await released;
     });

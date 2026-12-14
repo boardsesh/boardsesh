@@ -55,8 +55,12 @@ async function requireOwnedApp(database: PartnerDatabase, developerId: string, c
     .from(oauthAppPolicy)
     .innerJoin(oauthClient, eq(oauthClient.clientId, oauthAppPolicy.clientId))
     .where(and(eq(oauthAppPolicy.clientId, clientId), eq(oauthAppPolicy.ownerUserId, developerId)));
-  if (!app) throw new PartnerRegistrationError('not_found', 'No app with that client ID.');
-  if (app.disabled) throw new PartnerRegistrationError('suspended', 'This app is suspended.');
+  if (!app) {
+    throw new PartnerRegistrationError('not_found', 'No app with that client ID.');
+  }
+  if (app.disabled) {
+    throw new PartnerRegistrationError('suspended', 'This app is suspended.');
+  }
 }
 
 export async function readOwnedWebhook(
@@ -119,8 +123,9 @@ export async function updateOwnedWebhook(
   options: { resolve?: WebhookResolver } = {},
 ): Promise<PartnerWebhookCredentials> {
   const parsed = InputSchema.safeParse(input);
-  if (!parsed.success)
+  if (!parsed.success) {
     throw new PartnerRegistrationError('invalid_input', 'Choose a public HTTPS URL and at least one supported event.');
+  }
   const spec = parsed.data;
   await requireOwnedApp(database, developerId, spec.clientId);
   const [previous] = await database
@@ -134,7 +139,9 @@ export async function updateOwnedWebhook(
     try {
       url = parseWebhookUrl(spec.url);
     } catch (error) {
-      if (error instanceof UnsafeWebhookUrlError) throw new PartnerRegistrationError('invalid_input', error.message);
+      if (error instanceof UnsafeWebhookUrlError) {
+        throw new PartnerRegistrationError('invalid_input', error.message);
+      }
       throw error;
     }
     try {
@@ -212,7 +219,9 @@ export async function rotateOwnedWebhookSecret(
       .from(oauthClientWebhooks)
       .where(eq(oauthClientWebhooks.clientId, clientId))
       .for('update');
-    if (!existing) throw new PartnerRegistrationError('not_found', 'Configure a webhook first.');
+    if (!existing) {
+      throw new PartnerRegistrationError('not_found', 'Configure a webhook first.');
+    }
     let previousSecret: string | null = null;
     try {
       previousSecret = encryptWebhookSecret(decryptWebhookSecret(existing.secret));
@@ -242,7 +251,9 @@ export async function rotateOwnedWebhookSecret(
 
 /** Test and verification deliveries sent or waiting for these apps in the last hour. */
 async function recentTestDeliveries(database: PartnerDatabase, clientIds: string[], since: Date): Promise<number> {
-  if (clientIds.length === 0) return 0;
+  if (clientIds.length === 0) {
+    return 0;
+  }
   const [waiting] = await database
     .select({ total: count() })
     .from(partnerWebhookOutbox)
@@ -289,14 +300,16 @@ export async function enqueueOwnedWebhookTest(
       .from(oauthClientWebhooks)
       .where(eq(oauthClientWebhooks.clientId, clientId));
     const verifying = settings?.disabledReason === PARTNER_WEBHOOK_VERIFICATION_PENDING;
-    if (!settings || (!settings.enabled && !verifying))
+    if (!settings || (!settings.enabled && !verifying)) {
       throw new PartnerRegistrationError('invalid_input', 'Enable a webhook first.');
+    }
     const since = new Date(Date.now() - 60 * 60 * 1000);
-    if ((await recentTestDeliveries(transaction, [clientId], since)) >= TEST_DELIVERIES_PER_APP_PER_HOUR)
+    if ((await recentTestDeliveries(transaction, [clientId], since)) >= TEST_DELIVERIES_PER_APP_PER_HOUR) {
       throw new PartnerRegistrationError(
         'invalid_input',
         `This app has sent ${TEST_DELIVERIES_PER_APP_PER_HOUR} test or verification deliveries in the last hour. Try again later.`,
       );
+    }
     const ownedApps = await transaction
       .select({ clientId: oauthAppPolicy.clientId })
       .from(oauthAppPolicy)
@@ -307,11 +320,12 @@ export async function enqueueOwnedWebhookTest(
         ownedApps.map((app) => app.clientId),
         since,
       )) >= TEST_DELIVERIES_PER_DEVELOPER_PER_HOUR
-    )
+    ) {
       throw new PartnerRegistrationError(
         'invalid_input',
         `Your apps have sent ${TEST_DELIVERIES_PER_DEVELOPER_PER_HOUR} test or verification deliveries in the last hour. Try again later.`,
       );
+    }
     const [event] = await transaction
       .insert(partnerWebhookOutbox)
       .values({

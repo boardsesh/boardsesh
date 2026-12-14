@@ -53,9 +53,13 @@ export function resolveClientIdentity(rawValue: unknown): {
   clientIdentity?: ClientIdentity;
   clientIdentityRaw?: string;
 } {
-  if (typeof rawValue !== 'string') return {};
+  if (typeof rawValue !== 'string') {
+    return {};
+  }
   const trimmed = rawValue.trim();
-  if (trimmed.length === 0) return {};
+  if (trimmed.length === 0) {
+    return {};
+  }
   return {
     clientIdentity: parseClientIdentity(trimmed),
     clientIdentityRaw: trimmed.slice(0, CLIENT_IDENTITY_MAX_LENGTH),
@@ -102,7 +106,9 @@ export function recordContextOperation(
  * counters. Does nothing when no operation was counted.
  */
 export function flushClientUsage(): void {
-  if (buckets.size === 0) return;
+  if (buckets.size === 0) {
+    return;
+  }
   const flushed = buckets;
   buckets = new Map();
 
@@ -118,7 +124,9 @@ export function flushClientUsage(): void {
 }
 
 export function startClientUsageReporter(): void {
-  if (reporterTimer !== null) return;
+  if (reporterTimer !== null) {
+    return;
+  }
   reporterTimer = setInterval(() => {
     try {
       flushClientUsage();
@@ -146,7 +154,9 @@ export function getClientUsageSnapshotForTests(): ClientUsageBucket[] {
 }
 
 function readContextIdentity(contextValue: unknown): Pick<ConnectionContext, 'clientIdentity' | 'transport'> {
-  if (typeof contextValue !== 'object' || contextValue === null) return {};
+  if (typeof contextValue !== 'object' || contextValue === null) {
+    return {};
+  }
   const candidate = contextValue as Partial<ConnectionContext>;
   return { clientIdentity: candidate.clientIdentity, transport: candidate.transport };
 }

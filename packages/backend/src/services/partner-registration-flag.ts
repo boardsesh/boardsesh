@@ -68,7 +68,9 @@ let lastAccidentalPauseLogAt: number | null = null;
 
 function noteAccidentalPause(source: SystemServerFlagSource, now = Date.now()): void {
   const cause = ACCIDENTAL_PAUSE_CAUSES[source];
-  if (!cause) return;
+  if (!cause) {
+    return;
+  }
   if (
     lastAccidentalPauseLogAt !== null &&
     now - lastAccidentalPauseLogAt < PARTNER_REGISTRATION_ACCIDENTAL_PAUSE_LOG_INTERVAL_MS
@@ -89,7 +91,9 @@ export async function resolvePartnerRegistration(
   mode: PartnerOAuthMode,
   environment: FlagEnvironment = process.env,
 ): Promise<SystemServerFlagResolution> {
-  if (mode === 'open') return registrationFlag.resolve(environment);
+  if (mode === 'open') {
+    return registrationFlag.resolve(environment);
+  }
   const override = parseFeatureFlagOverrides(environment[FEATURE_FLAG_OVERRIDES_ENV])[PARTNER_REGISTRATION_FLAG];
   return override === false ? { enabled: false, source: 'override' } : { enabled: true, source: 'override' };
 }
@@ -100,7 +104,9 @@ export async function isPartnerRegistrationOpen(
   environment: FlagEnvironment = process.env,
 ): Promise<boolean> {
   const { enabled, source } = await resolvePartnerRegistration(mode, environment);
-  if (!enabled && mode === 'open') noteAccidentalPause(source);
+  if (!enabled && mode === 'open') {
+    noteAccidentalPause(source);
+  }
   return enabled;
 }
 
@@ -112,12 +118,16 @@ export async function isPartnerRegistrationOpen(
 export async function logPartnerRegistrationStateAtBoot(environment: FlagEnvironment = process.env): Promise<void> {
   try {
     const mode = parsePartnerOAuthMode(environment.PARTNER_OAUTH_MODE);
-    if (mode === 'off' || mode === 'hold') return;
+    if (mode === 'off' || mode === 'hold') {
+      return;
+    }
     const { enabled, source } = await resolvePartnerRegistration(mode, environment);
     logger.info(
       `[PartnerRegistration] At boot, new app registration is ${enabled ? 'open' : 'paused'} (mode ${mode}, from ${mode === 'open' ? source : 'the invite list and overrides'})`,
     );
-    if (!enabled && mode === 'open') noteAccidentalPause(source);
+    if (!enabled && mode === 'open') {
+      noteAccidentalPause(source);
+    }
   } catch (error) {
     logger.error('[PartnerRegistration] Could not read the registration state at boot', {
       errorName: error instanceof Error ? error.name : 'unknown',

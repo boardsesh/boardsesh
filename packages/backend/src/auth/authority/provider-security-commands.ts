@@ -60,7 +60,9 @@ export async function executeProviderSecurityCommand(
     requestId: command.requestId,
     operation: command.operation,
   };
-  if (!isWebPasswordCommandFresh(Date.parse(command.issuedAt))) throw new ProviderSecurityRefusal('denied', 'expired');
+  if (!isWebPasswordCommandFresh(Date.parse(command.issuedAt))) {
+    throw new ProviderSecurityRefusal('denied', 'expired');
+  }
   let result: unknown;
   try {
     switch (command.operation) {
@@ -105,8 +107,11 @@ export async function executeProviderSecurityCommand(
         break;
     }
   } catch (error) {
-    if (error instanceof ProviderSecurityRefusal) result = { outcome: error.outcome, code: error.code };
-    else throw error;
+    if (error instanceof ProviderSecurityRefusal) {
+      result = { outcome: error.outcome, code: error.code };
+    } else {
+      throw error;
+    }
   }
   // Only typed reply fields are serialized. Dates become ISO strings; errors,
   // SQL parameters, source credentials and nested causes never enter a reply.

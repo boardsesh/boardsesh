@@ -42,6 +42,8 @@ export const MIN_ATTEMPT_COUNT = 1;
  * the climb before. See issue #2888.
  */
 export function clampAttempts(attemptCount: number, status: TickStatus): number {
-  if (status === 'flash') return MIN_ATTEMPT_COUNT;
+  if (status === 'flash') {
+    return MIN_ATTEMPT_COUNT;
+  }
   return Math.max(MIN_ATTEMPT_COUNT, attemptCount);
 }

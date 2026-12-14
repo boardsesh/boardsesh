@@ -37,8 +37,9 @@ describe('device token codec', () => {
 
   it('gives nothing for another account, even one whose id shares a prefix', async () => {
     const { token } = await mintDeviceToken({ userId: owner, secret, now });
-    for (const userId of ['user-owner-2', 'user-owner-1 ', 'user-owner-10', ''])
+    for (const userId of ['user-owner-2', 'user-owner-1 ', 'user-owner-10', '']) {
       expect(await verifyDeviceToken(token, { userId, secret, now })).toBeNull();
+    }
   });
 
   it('reads a forged, altered or foreign-secret token as absent', async () => {
@@ -51,8 +52,9 @@ describe('device token codec', () => {
       `${version}.${tokenId}.${issuedAt}.${signature.slice(0, -1)}${signature.endsWith('A') ? 'B' : 'A'}`,
       `v2.${tokenId}.${issuedAt}.${signature}`,
     ];
-    for (const candidate of altered)
+    for (const candidate of altered) {
       expect(await verifyDeviceToken(candidate, { userId: owner, secret, now })).toBeNull();
+    }
     const otherSecret = randomSecret();
     expect(await verifyDeviceToken(token, { userId: owner, secret: otherSecret, now })).toBeNull();
     const foreign = (await mintDeviceToken({ userId: owner, secret: otherSecret, now })).token;
@@ -65,23 +67,27 @@ describe('device token codec', () => {
     const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
     const last = token.at(-1) ?? 'A';
     const variant = `${token.slice(0, -1)}${alphabet[alphabet.indexOf(last) | 3]}`;
-    if (variant !== token) expect(await verifyDeviceToken(variant, { userId: owner, secret, now })).toBeNull();
+    if (variant !== token) {
+      expect(await verifyDeviceToken(variant, { userId: owner, secret, now })).toBeNull();
+    }
   });
 
   it('reads a zero-padded issued-at as absent: one token, one spelling', async () => {
     const { token } = await mintDeviceToken({ userId: owner, secret, now });
     const [version, tokenId, issuedAt, signature] = token.split('.');
     // Same id, same MAC, same number, different text.
-    for (const padded of [`0${issuedAt}`, `00${issuedAt}`])
+    for (const padded of [`0${issuedAt}`, `00${issuedAt}`]) {
       expect(
         await verifyDeviceToken(`${version}.${tokenId}.${padded}.${signature}`, { userId: owner, secret, now }),
       ).toBeNull();
+    }
     expect(await verifyDeviceToken(`${version}.${tokenId}.0.${signature}`, { userId: owner, secret, now })).toBeNull();
   });
 
   it('reads malformed input as absent, never throws', async () => {
-    for (const input of [undefined, null, 42, {}, '', 'v1', 'v1...', `v1.${'a'.repeat(200)}`, 'x'.repeat(10_000)])
+    for (const input of [undefined, null, 42, {}, '', 'v1', 'v1...', `v1.${'a'.repeat(200)}`, 'x'.repeat(10_000)]) {
       expect(await verifyDeviceToken(input, { userId: owner, secret, now })).toBeNull();
+    }
   });
 
   it('expires after 400 days and refuses one issued in the future', async () => {
@@ -108,10 +114,11 @@ describe('device token secret', () => {
     expect(readDeviceTokenSecret({ [DEVICE_TOKEN_SECRET_ENV]: 'x'.repeat(31) })).toEqual({ problem: 'invalid' });
     expect(readDeviceTokenSecret({ [DEVICE_TOKEN_SECRET_ENV]: ` ${secret}` })).toEqual({ problem: 'invalid' });
     expect(DEVICE_TOKEN_OTHER_SECRET_ENV).toContain('AUTH_ACCOUNT_GUESS_LIMIT_EMAIL_KEY');
-    for (const other of DEVICE_TOKEN_OTHER_SECRET_ENV)
+    for (const other of DEVICE_TOKEN_OTHER_SECRET_ENV) {
       expect(readDeviceTokenSecret({ [DEVICE_TOKEN_SECRET_ENV]: secret, [other]: secret })).toEqual({
         problem: 'invalid',
       });
+    }
     expect(readDeviceTokenSecret({ [DEVICE_TOKEN_SECRET_ENV]: secret })).toEqual({ secret });
   });
 });

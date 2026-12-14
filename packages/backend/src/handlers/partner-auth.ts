@@ -113,15 +113,21 @@ function readBoundedBody(req: IncomingMessage, deadlineMs: number): Promise<Buff
       req.off('end', onEnd);
       req.off('error', onError);
       req.off('close', onClose);
-      if (outcome instanceof Buffer) resolve(outcome);
-      else reject(outcome);
+      if (outcome instanceof Buffer) {
+        resolve(outcome);
+      } else {
+        reject(outcome);
+      }
     };
     const deadline = setTimeout(() => finish(new PartnerBodyRefused(408)), deadlineMs);
     deadline.unref();
     const onData = (chunk: Buffer) => {
       receivedBytes += chunk.length;
-      if (receivedBytes > MAX_BODY_BYTES) finish(new PartnerBodyRefused(413));
-      else chunks.push(chunk);
+      if (receivedBytes > MAX_BODY_BYTES) {
+        finish(new PartnerBodyRefused(413));
+      } else {
+        chunks.push(chunk);
+      }
     };
     const onEnd = () => finish(Buffer.concat(chunks));
     const onError = () => finish(new PartnerBodyRefused(408));
@@ -153,12 +159,20 @@ function claimedClientId(req: IncomingMessage, fields: Record<string, string>): 
   if (basicCredential !== undefined) {
     const decoded = Buffer.from(basicCredential, 'base64').toString('utf8');
     const separator = decoded.indexOf(':');
-    if (separator > 0) basicClientId = new URLSearchParams(`v=${decoded.slice(0, separator)}`).get('v') ?? undefined;
+    if (separator > 0) {
+      basicClientId = new URLSearchParams(`v=${decoded.slice(0, separator)}`).get('v') ?? undefined;
+    }
   }
   const clientId = basicClientId ?? fields.client_id;
-  if (!clientId) return undefined;
-  if (CLIENT_ID_PATTERN.test(clientId)) return clientId;
-  if (clientId.length <= 2048 && URL.canParse(clientId) && new URL(clientId).protocol === 'https:') return clientId;
+  if (!clientId) {
+    return undefined;
+  }
+  if (CLIENT_ID_PATTERN.test(clientId)) {
+    return clientId;
+  }
+  if (clientId.length <= 2048 && URL.canParse(clientId) && new URL(clientId).protocol === 'https:') {
+    return clientId;
+  }
   return undefined;
 }
 
@@ -176,7 +190,9 @@ const ERRORS_AFTER_CLIENT_AUTHENTICATION: ReadonlySet<string> = new Set([
 
 /** Whether a refresh got far enough to have authenticated its client. */
 async function reachedAfterClientAuthentication(response: Response): Promise<boolean> {
-  if (response.ok) return true;
+  if (response.ok) {
+    return true;
+  }
   try {
     const body: unknown = await response.clone().json();
     const error = typeof body === 'object' && body !== null ? (body as { error?: unknown }).error : undefined;
@@ -215,8 +231,12 @@ function rateLimitedResponse(limited: PartnerRateLimited): Response {
 }
 
 function bodyRefusedResponse({ status }: PartnerBodyRefused): Response {
-  if (status === 413) return jsonError(413, 'payload_too_large', 'The request body is over 64 KB.');
-  if (status === 503) return unavailableResponse();
+  if (status === 413) {
+    return jsonError(413, 'payload_too_large', 'The request body is over 64 KB.');
+  }
+  if (status === 503) {
+    return unavailableResponse();
+  }
   return jsonError(408, 'request_timeout', 'The request body did not arrive in time.');
 }
 
@@ -265,7 +285,9 @@ function metadataRequester({ key, sharedEgress }: PartnerLimitIdentity): string 
 }
 
 function corsPolicyFor(kind: PartnerRouteKind): PartnerCorsPolicy | null {
-  if (CONSENT_ROUTES.has(kind)) return 'first-party';
+  if (CONSENT_ROUTES.has(kind)) {
+    return 'first-party';
+  }
   return kind === 'token' || kind === 'revoke' ? 'credential-free' : null;
 }
 
@@ -279,22 +301,33 @@ function createBodyReadSlots() {
   const take = (key: string) => held.set(key, (held.get(key) ?? 0) + 1);
   const give = (key: string) => {
     const remaining = (held.get(key) ?? 1) - 1;
-    if (remaining === 0) held.delete(key);
-    else held.set(key, remaining);
+    if (remaining === 0) {
+      held.delete(key);
+    } else {
+      held.set(key, remaining);
+    }
   };
   return {
     tryAcquire({ key, sharedEgress }: PartnerLimitIdentity): (() => void) | null {
       // Its own map key, so the zones' count never mixes with the address's header-less requests.
       const egressKey = sharedEgress === undefined ? undefined : `${WORKER_EGRESS_LIMIT_SUFFIX}:${sharedEgress}`;
-      if (total >= MAX_BODY_READS || (held.get(key) ?? 0) >= MAX_BODY_READS_PER_IP) return null;
-      if (egressKey && (held.get(egressKey) ?? 0) >= MAX_BODY_READS_PER_WORKER_EGRESS) return null;
+      if (total >= MAX_BODY_READS || (held.get(key) ?? 0) >= MAX_BODY_READS_PER_IP) {
+        return null;
+      }
+      if (egressKey && (held.get(egressKey) ?? 0) >= MAX_BODY_READS_PER_WORKER_EGRESS) {
+        return null;
+      }
       total += 1;
       take(key);
-      if (egressKey) take(egressKey);
+      if (egressKey) {
+        take(egressKey);
+      }
       return () => {
         total -= 1;
         give(key);
-        if (egressKey) give(egressKey);
+        if (egressKey) {
+          give(egressKey);
+        }
       };
     },
   };
@@ -304,7 +337,9 @@ function buildPartnerRequest(req: IncomingMessage, route: PartnerRoute, issuer: 
   const headers = new Headers();
   for (const name of FORWARDED_REQUEST_HEADERS) {
     const value = req.headers[name];
-    if (typeof value === 'string') headers.set(name, value);
+    if (typeof value === 'string') {
+      headers.set(name, value);
+    }
   }
   if (COOKIE_READING_ROUTES.has(route.kind) && typeof req.headers.cookie === 'string') {
     headers.set('cookie', req.headers.cookie);
@@ -335,10 +370,14 @@ async function writePartnerResponse(
   const { requestId, policy, clientId, rateLimitHeaders, closeConnection } = metadata;
   const headers = new Headers(response.headers);
   headers.set('boardsesh-request-id', requestId);
-  if (!headers.has('cache-control')) headers.set('cache-control', 'no-store');
+  if (!headers.has('cache-control')) {
+    headers.set('cache-control', 'no-store');
+  }
   // A 429 already names the limit it hit.
   if (!headers.has('ratelimit-limit')) {
-    for (const [name, value] of Object.entries(rateLimitHeaders)) headers.set(name, value);
+    for (const [name, value] of Object.entries(rateLimitHeaders)) {
+      headers.set(name, value);
+    }
   }
   if (policy && runtime) {
     const corsHeaders = await partnerResponseCorsHeaders({
@@ -349,15 +388,21 @@ async function writePartnerResponse(
       status: response.status,
       clientId,
     });
-    for (const [name, value] of Object.entries(corsHeaders)) headers.set(name, value);
+    for (const [name, value] of Object.entries(corsHeaders)) {
+      headers.set(name, value);
+    }
   }
-  if (closeConnection) headers.set('connection', 'close');
+  if (closeConnection) {
+    headers.set('connection', 'close');
+  }
 
   const responseBody = Buffer.from(await response.arrayBuffer());
   const responseHeaders = Object.fromEntries(headers.entries());
   delete responseHeaders['set-cookie'];
   res.writeHead(response.status, responseHeaders);
-  for (const cookie of response.headers.getSetCookie()) res.appendHeader('set-cookie', cookie);
+  for (const cookie of response.headers.getSetCookie()) {
+    res.appendHeader('set-cookie', cookie);
+  }
   res.end(responseBody);
 }
 
@@ -381,7 +426,9 @@ export function createPartnerAuthHandler({
   loadRuntime = loadPartnerAuthority,
   bodyReadDeadlineMs = BODY_READ_DEADLINE_MS,
 }: PartnerAuthHandlerOptions = {}): PartnerAuthHandler {
-  if (mode === 'off') return async () => false;
+  if (mode === 'off') {
+    return async () => false;
+  }
 
   const bodyReadSlots = createBodyReadSlots();
 
@@ -403,7 +450,9 @@ export function createPartnerAuthHandler({
   ): Promise<Buffer> {
     await consumePerAddress(ledger, identity, 'oauth-body-ip', BODY_READS_PER_IP);
     const releaseSlot = bodyReadSlots.tryAcquire(identity);
-    if (!releaseSlot) throw new PartnerBodyRefused(503);
+    if (!releaseSlot) {
+      throw new PartnerBodyRefused(503);
+    }
     try {
       return await readBoundedBody(req, bodyReadDeadlineMs);
     } finally {
@@ -434,7 +483,9 @@ export function createPartnerAuthHandler({
     } else {
       await consumePerAddress(ledger, identity, 'oauth-client', TOKEN_PER_APP_AND_IP, perApp);
     }
-    if (kind === 'token' && clientId) await ledger.check(clientId, 'oauth-client', TOKEN_PER_APP);
+    if (kind === 'token' && clientId) {
+      await ledger.check(clientId, 'oauth-client', TOKEN_PER_APP);
+    }
   }
 
   /**
@@ -446,7 +497,9 @@ export function createPartnerAuthHandler({
     clientId: string | undefined,
     response: Response,
   ): Promise<void> {
-    if (kind === 'token' && clientId && response.ok) await chargePartnerLimit(clientId, 'oauth-client');
+    if (kind === 'token' && clientId && response.ok) {
+      await chargePartnerLimit(clientId, 'oauth-client');
+    }
   }
 
   async function serveBodyRoute(
@@ -459,18 +512,24 @@ export function createPartnerAuthHandler({
   ): Promise<{ response: Response; clientId: string | undefined; authenticatedClientId?: string }> {
     const isConsent = CONSENT_ROUTES.has(route.kind);
     // One bucket for both: the screen reads the details once and posts once.
-    if (isConsent) await consumePerAddress(ledger, identity, 'oauth-consent', CONSENT_PER_IP);
+    if (isConsent) {
+      await consumePerAddress(ledger, identity, 'oauth-consent', CONSENT_PER_IP);
+    }
     const body = await bufferedBody(req, identity, ledger);
     // Consent posts JSON and carries no client credentials to bill.
     const fields = isConsent ? {} : formFields(body);
     const clientId = isConsent ? undefined : claimedClientId(req, fields);
-    if (!isConsent) await applyTokenLimits(route.kind, fields, clientId, identity, ledger);
+    if (!isConsent) {
+      await applyTokenLimits(route.kind, fields, clientId, identity, ledger);
+    }
 
     // Outbound fetches (a gym MCP client's metadata document) finish before a
     // permit is taken: a slow remote server must never hold one of the three.
     const partnerRequest = buildPartnerRequest(req, route, runtime.configuration.issuer, body);
     const preparation = await runtime.prepareRequest(partnerRequest, metadataRequester(identity));
-    if (preparation.kind === 'refused') return { response: preparation.response, clientId };
+    if (preparation.kind === 'refused') {
+      return { response: preparation.response, clientId };
+    }
 
     const permit = await runtime.admission.acquire('token');
     if (!permit) {
@@ -487,7 +546,9 @@ export function createPartnerAuthHandler({
       let tokenClientId: string | undefined;
       if (route.kind === 'token' && fields.grant_type === 'refresh_token' && fields.refresh_token) {
         const connection = await findRefreshConnectionSafely(runtime, fields.refresh_token, requestId);
-        if (connection === 'unavailable') return { response: unavailableResponse(), clientId };
+        if (connection === 'unavailable') {
+          return { response: unavailableResponse(), clientId };
+        }
         if (connection) {
           connectionBucket = `${connection.clientId}:${connection.connectionId}`;
           tokenClientId = connection.clientId;
@@ -526,7 +587,9 @@ export function createPartnerAuthHandler({
     } catch (error) {
       const postgresCode = getPostgresErrorCode(error);
       const busyReason = partnerBusyReason(postgresCode);
-      if (busyReason) recordPartnerBusyRefusal('oauth', busyReason);
+      if (busyReason) {
+        recordPartnerBusyRefusal('oauth', busyReason);
+      }
       logger.error('Partner OAuth refresh lookup failed', {
         requestId,
         errorName: error instanceof Error ? error.name : 'unknown',
@@ -547,7 +610,9 @@ export function createPartnerAuthHandler({
     await consumePerAddress(ledger, identity, 'oauth-authorize', AUTHORIZE_PER_IP);
     const partnerRequest = buildPartnerRequest(req, route, runtime.configuration.issuer, null);
     const preparation = await runtime.prepareRequest(partnerRequest, metadataRequester(identity));
-    if (preparation.kind === 'refused') return preparation.response;
+    if (preparation.kind === 'refused') {
+      return preparation.response;
+    }
     const permit = await runtime.admission.acquire('authorize');
     if (!permit) {
       recordPartnerBusyRefusal('oauth', 'admission_queue');
@@ -605,9 +670,11 @@ export function createPartnerAuthHandler({
         response = errorPageResponse(req.url);
       } else {
         runtime = await loadRuntimeForRequest();
-        if (!runtime) response = unavailableResponse();
-        else if (route.kind === 'discovery') response = await runtime.discoveryResponse({ requestId });
-        else if (route.kind === 'authorize') {
+        if (!runtime) {
+          response = unavailableResponse();
+        } else if (route.kind === 'discovery') {
+          response = await runtime.discoveryResponse({ requestId });
+        } else if (route.kind === 'authorize') {
           response = await serveAuthorize(req, route, runtime, identity, ledger, requestId);
         } else {
           const outcome = await serveBodyRoute(req, route, runtime, identity, ledger, requestId);
@@ -617,12 +684,15 @@ export function createPartnerAuthHandler({
         }
       }
     } catch (error) {
-      if (error instanceof PartnerRateLimited) response = rateLimitedResponse(error);
-      else if (error instanceof PartnerBodyRefused) {
+      if (error instanceof PartnerRateLimited) {
+        response = rateLimitedResponse(error);
+      } else if (error instanceof PartnerBodyRefused) {
         response = bodyRefusedResponse(error);
         // The sender may still be sending, so the socket goes after the reply.
         closeConnection = true;
-      } else throw error;
+      } else {
+        throw error;
+      }
     }
 
     await writePartnerResponse(req, res, response, runtime, {
@@ -637,10 +707,14 @@ export function createPartnerAuthHandler({
   }
 
   return async function handlePartnerAuth(req, res): Promise<boolean> {
-    if (!isApiHost(req.headers.host)) return false;
+    if (!isApiHost(req.headers.host)) {
+      return false;
+    }
     const route = matchPartnerRoute(req.method, req.url);
     const preflight = route ? undefined : matchPartnerPreflight(req.method, req.url);
-    if (!route && !preflight) return false;
+    if (!route && !preflight) {
+      return false;
+    }
 
     if (mode === 'hold') {
       const held = holdResponse();
@@ -649,8 +723,11 @@ export function createPartnerAuthHandler({
       return true;
     }
 
-    if (preflight) await servePreflight(req, res, preflight);
-    else if (route) await serveRoute(req, res, route);
+    if (preflight) {
+      await servePreflight(req, res, preflight);
+    } else if (route) {
+      await serveRoute(req, res, route);
+    }
     return true;
   };
 }

@@ -94,7 +94,9 @@ export interface OutlineOptions {
 export function maskToOutline(mask: MaskGrid, box: Box, options: OutlineOptions = {}): number[] | undefined {
   const upsample = Math.max(1, Math.floor(options.upsample ?? MASK_UPSAMPLE));
   const tolerance = options.tolerance ?? OUTLINE_SIMPLIFY_TOLERANCE;
-  if (mask.width <= 0 || mask.height <= 0) return undefined;
+  if (mask.width <= 0 || mask.height <= 0) {
+    return undefined;
+  }
 
   const width = mask.width * upsample;
   const height = mask.height * upsample;
@@ -117,7 +119,9 @@ export function maskToOutline(mask: MaskGrid, box: Box, options: OutlineOptions 
   const bottom = clamp(Math.ceil(box[3] * height) + margin, top + 1, height);
   const windowWidth = right - left;
   const windowHeight = bottom - top;
-  if (windowWidth < 2 || windowHeight < 2) return undefined;
+  if (windowWidth < 2 || windowHeight < 2) {
+    return undefined;
+  }
 
   const filled = new Uint8Array(windowWidth * windowHeight);
   for (let y = 0; y < windowHeight; y += 1) {
@@ -130,12 +134,18 @@ export function maskToOutline(mask: MaskGrid, box: Box, options: OutlineOptions 
   const centreX = Math.round(((box[0] + box[2]) / 2) * width) - left;
   const centreY = Math.round(((box[1] + box[3]) / 2) * height) - top;
   const component = componentAt(filled, windowWidth, windowHeight, centreX, centreY);
-  if (!component) return undefined;
+  if (!component) {
+    return undefined;
+  }
 
   const traced = traceBoundary(component, windowWidth, windowHeight);
-  if (traced.length < MIN_RING_POINTS) return undefined;
+  if (traced.length < MIN_RING_POINTS) {
+    return undefined;
+  }
   const simplified = enforceRingContract(traced, tolerance);
-  if (!simplified) return undefined;
+  if (!simplified) {
+    return undefined;
+  }
 
   // Out of window pixels, into units of r about the box centre.
   //
@@ -148,7 +158,9 @@ export function maskToOutline(mask: MaskGrid, box: Box, options: OutlineOptions 
   const boxWidth = Math.max(0, box[2] - box[0]) * width * scaleX;
   const boxHeight = Math.max(0, box[3] - box[1]) * height * scaleY;
   const radius = Math.sqrt((boxWidth * boxHeight) / Math.PI);
-  if (!(radius > 0)) return undefined;
+  if (!(radius > 0)) {
+    return undefined;
+  }
   const originX = ((box[0] + box[2]) / 2) * width - left;
   const originY = ((box[1] + box[3]) / 2) * height - top;
 
@@ -160,7 +172,9 @@ export function maskToOutline(mask: MaskGrid, box: Box, options: OutlineOptions 
   // A ring that escapes 4 radii is one the store will refuse, and a refusal at
   // save time reads to a climber as a broken save rather than a missing
   // silhouette. Drop it here, where the circle fallback is the visible result.
-  if (ring.some((value) => !Number.isFinite(value) || Math.abs(value) > MAX_RING_COORDINATE)) return undefined;
+  if (ring.some((value) => !Number.isFinite(value) || Math.abs(value) > MAX_RING_COORDINATE)) {
+    return undefined;
+  }
   return ring;
 }
 
@@ -182,7 +196,9 @@ function enforceRingContract(points: Array<[number, number]>, tolerance: number)
     current = simplify(points, attempt);
     attempt *= 1.6;
   }
-  if (current.length > MAX_RING_POINTS || current.length < MIN_RING_POINTS) return null;
+  if (current.length > MAX_RING_POINTS || current.length < MIN_RING_POINTS) {
+    return null;
+  }
   return current;
 }
 
@@ -213,7 +229,9 @@ function componentAt(filled: Uint8Array, width: number, height: number, x: numbe
   let seedY = clamp(y, 0, height - 1);
   if (filled[seedY * width + seedX] !== 1) {
     const found = nearestSet(filled, width, height, seedX, seedY);
-    if (!found) return null;
+    if (!found) {
+      return null;
+    }
     [seedX, seedY] = found;
   }
 
@@ -232,9 +250,13 @@ function componentAt(filled: Uint8Array, width: number, height: number, x: numbe
     ]) {
       const nx = cx + dx;
       const ny = cy + dy;
-      if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+      if (nx < 0 || ny < 0 || nx >= width || ny >= height) {
+        continue;
+      }
       const neighbour = ny * width + nx;
-      if (component[neighbour] === 1 || filled[neighbour] !== 1) continue;
+      if (component[neighbour] === 1 || filled[neighbour] !== 1) {
+        continue;
+      }
       component[neighbour] = 1;
       stack.push(neighbour);
     }
@@ -248,11 +270,17 @@ function nearestSet(filled: Uint8Array, width: number, height: number, x: number
   for (let radius = 1; radius < limit; radius += 1) {
     for (let dy = -radius; dy <= radius; dy += 1) {
       for (let dx = -radius; dx <= radius; dx += 1) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) {
+          continue;
+        }
         const nx = x + dx;
         const ny = y + dy;
-        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
-        if (filled[ny * width + nx] === 1) return [nx, ny];
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height) {
+          continue;
+        }
+        if (filled[ny * width + nx] === 1) {
+          return [nx, ny];
+        }
       }
     }
   }
@@ -271,7 +299,9 @@ function traceBoundary(component: Uint8Array, width: number, height: number): Ar
       break;
     }
   }
-  if (startIndex < 0) return [];
+  if (startIndex < 0) {
+    return [];
+  }
 
   const startX = startIndex % width;
   const startY = (startIndex - startX) / width;
@@ -302,16 +332,24 @@ function traceBoundary(component: Uint8Array, width: number, height: number): Ar
       const [dx, dy] = neighbours[candidate];
       const nx = currentX + dx;
       const ny = currentY + dy;
-      if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
-      if (component[ny * width + nx] !== 1) continue;
+      if (nx < 0 || ny < 0 || nx >= width || ny >= height) {
+        continue;
+      }
+      if (component[ny * width + nx] !== 1) {
+        continue;
+      }
       currentX = nx;
       currentY = ny;
       direction = candidate;
       moved = true;
       break;
     }
-    if (!moved) break;
-    if (currentX === startX && currentY === startY) break;
+    if (!moved) {
+      break;
+    }
+    if (currentX === startX && currentY === startY) {
+      break;
+    }
     ring.push([currentX, currentY]);
   }
   return ring;
@@ -319,7 +357,9 @@ function traceBoundary(component: Uint8Array, width: number, height: number): Ar
 
 /** Douglas–Peucker on a closed ring. */
 function simplify(points: Array<[number, number]>, tolerance: number): Array<[number, number]> {
-  if (points.length <= MIN_RING_POINTS || tolerance <= 0) return points;
+  if (points.length <= MIN_RING_POINTS || tolerance <= 0) {
+    return points;
+  }
   const keep = new Uint8Array(points.length);
   keep[0] = 1;
   keep[points.length - 1] = 1;
@@ -348,7 +388,9 @@ function perpendicularDistance(point: [number, number], start: [number, number],
   const dx = end[0] - start[0];
   const dy = end[1] - start[1];
   const lengthSquared = dx * dx + dy * dy;
-  if (lengthSquared === 0) return Math.hypot(point[0] - start[0], point[1] - start[1]);
+  if (lengthSquared === 0) {
+    return Math.hypot(point[0] - start[0], point[1] - start[1]);
+  }
   const t = ((point[0] - start[0]) * dx + (point[1] - start[1]) * dy) / lengthSquared;
   const clamped = Math.max(0, Math.min(1, t));
   return Math.hypot(point[0] - (start[0] + clamped * dx), point[1] - (start[1] + clamped * dy));

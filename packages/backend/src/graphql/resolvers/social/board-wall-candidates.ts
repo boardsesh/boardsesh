@@ -63,7 +63,9 @@ export const socialBoardWallCandidateQueries = {
     return {
       candidates: returned.flatMap((candidate) => {
         const board = enrichedByUuid.get(candidate.board.uuid);
-        if (!board) return [];
+        if (!board) {
+          return [];
+        }
         return [
           {
             board,

@@ -399,7 +399,9 @@ for (const entryPoint of ENTRY_POINTS) {
       // A fresh module registry so the dynamic import below picks up a new
       // @boardsesh/db/client mock. executeRows must be imported AFTER the reset;
       // importing it at the top of the file would capture the stale reference.
-      if (entryPoint.resetModules) vi.resetModules();
+      if (entryPoint.resetModules) {
+        vi.resetModules();
+      }
     });
 
     it('maps every required field onto the returned Climb', async () => {
@@ -505,22 +507,30 @@ function rootFieldsReturningClimb(schema: GraphQLSchema, skippedEdges: ReadonlyS
   // out on both ends: their fields are read directly below.
   const parentsByChild = new Map<string, Set<string>>();
   const addEdge = (parentName: string, childName: string) => {
-    if (rootTypeNames.has(parentName) || rootTypeNames.has(childName)) return;
+    if (rootTypeNames.has(parentName) || rootTypeNames.has(childName)) {
+      return;
+    }
     const parentNames = parentsByChild.get(childName) ?? new Set<string>();
     parentNames.add(parentName);
     parentsByChild.set(childName, parentNames);
   };
 
   for (const namedType of Object.values(schema.getTypeMap())) {
-    if (namedType.name.startsWith('__')) continue;
+    if (namedType.name.startsWith('__')) {
+      continue;
+    }
     if (isObjectType(namedType) || isInterfaceType(namedType)) {
       for (const field of Object.values(namedType.getFields())) {
-        if (skippedEdges.has(`${namedType.name}.${field.name}`)) continue;
+        if (skippedEdges.has(`${namedType.name}.${field.name}`)) {
+          continue;
+        }
         addEdge(namedType.name, getNamedType(field.type).name);
       }
     }
     if (isUnionType(namedType) || isInterfaceType(namedType)) {
-      for (const memberType of schema.getPossibleTypes(namedType)) addEdge(namedType.name, memberType.name);
+      for (const memberType of schema.getPossibleTypes(namedType)) {
+        addEdge(namedType.name, memberType.name);
+      }
     }
   }
 
@@ -529,7 +539,9 @@ function rootFieldsReturningClimb(schema: GraphQLSchema, skippedEdges: ReadonlyS
   while (pendingTypeNames.length > 0) {
     const childName = pendingTypeNames.pop()!;
     for (const parentName of parentsByChild.get(childName) ?? []) {
-      if (typesReachingClimb.has(parentName)) continue;
+      if (typesReachingClimb.has(parentName)) {
+        continue;
+      }
       typesReachingClimb.add(parentName);
       pendingTypeNames.push(parentName);
     }
@@ -565,7 +577,9 @@ describe('every GraphQL root that returns a Climb has a row in ENTRY_POINTS (#52
     const entryPointNames = new Set(ENTRY_POINTS.map((entryPoint) => entryPoint.name));
 
     for (const [rootField, coverage] of Object.entries(CLIMB_ROOT_COVERAGE)) {
-      if ('reference' in coverage) continue;
+      if ('reference' in coverage) {
+        continue;
+      }
       expect(coverage.entryPoints.length, `${rootField} names no ENTRY_POINTS row`).toBeGreaterThan(0);
       for (const entryPointName of coverage.entryPoints) {
         expect(entryPointNames.has(entryPointName), `${rootField} → missing ENTRY_POINTS row "${entryPointName}"`).toBe(

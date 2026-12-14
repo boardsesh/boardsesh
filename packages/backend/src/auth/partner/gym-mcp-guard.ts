@@ -54,7 +54,9 @@ export function gymMcpConsentGuard(
                   ? Object.fromEntries(new URLSearchParams(context.body.oauth_query))
                   : undefined;
             const clientId: unknown = query?.client_id;
-            if (typeof clientId !== 'string' || !isCimdClientIdUrlCandidate(clientId)) return;
+            if (typeof clientId !== 'string' || !isCimdClientIdUrlCandidate(clientId)) {
+              return;
+            }
             const resource: unknown = query?.resource;
             const scope: unknown = query?.scope;
             // The provider otherwise defaults an omitted scope to the client's
@@ -114,8 +116,9 @@ export function gymMcpConsentGuard(
               tokenResponse === null ||
               !('access_token' in tokenResponse) ||
               typeof tokenResponse.access_token !== 'string'
-            )
+            ) {
               return;
+            }
             const provider = getOAuthProviderApi(context, oauthOptions);
             const tokenHash = await provider.hashToken(tokenResponse.access_token, 'access_token');
             const [issued] = await currentPartnerTransaction()
@@ -123,9 +126,15 @@ export function gymMcpConsentGuard(
               .from(oauthAccessToken)
               .where(eq(oauthAccessToken.token, tokenHash))
               .limit(1);
-            if (!issued) throw new Error('Issued access token is missing.');
-            if (!issued.resources?.includes(GYM_MCP_RESOURCE) || !requestsAdminScopes(issued.scopes)) return;
-            if (issued.userId && (await lockGlobalAdmin(issued.userId))) return;
+            if (!issued) {
+              throw new Error('Issued access token is missing.');
+            }
+            if (!issued.resources?.includes(GYM_MCP_RESOURCE) || !requestsAdminScopes(issued.scopes)) {
+              return;
+            }
+            if (issued.userId && (await lockGlobalAdmin(issued.userId))) {
+              return;
+            }
             // Ordinary OAuth 4xx responses commit replay cleanup. This refusal
             // must instead roll back the provider's newly issued token rows.
             throw new PartnerRefusal(

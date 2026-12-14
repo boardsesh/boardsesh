@@ -55,7 +55,9 @@ function climb(uuid: string, sequence = 10) {
 
 function source(documents = [climb('hidden')], onPage?: (cursor: SyncCheckpoint | undefined) => void) {
   const fetch = vi.fn(async <T>(query: string, variables?: Record<string, unknown>): Promise<T> => {
-    if (query.includes('syncDeletions')) return { syncDeletions: { deletions: [], cursor: HEAD, hasMore: false } } as T;
+    if (query.includes('syncDeletions')) {
+      return { syncDeletions: { deletions: [], cursor: HEAD, hasMore: false } } as T;
+    }
     if (query.includes('syncClimbs(')) {
       const cursor = variables?.cursor as SyncCheckpoint | undefined;
       onPage?.(cursor);
@@ -77,7 +79,9 @@ function source(documents = [climb('hidden')], onPage?: (cursor: SyncCheckpoint 
       } as T;
     }
     const config = Object.values(TABLE_CONFIGS).find((entry) => query.includes(`${entry.queryName}(`));
-    if (!config) throw new Error('Unexpected query');
+    if (!config) {
+      throw new Error('Unexpected query');
+    }
     return { [config.queryName]: { documents: [], cursor: HEAD, hasMore: false } } as T;
   });
   return fetch as typeof fetch & GraphQLFetch;
@@ -176,7 +180,9 @@ describe('reference schema refresh', () => {
     const incomplete = async <T>(query: string, variables?: Record<string, unknown>): Promise<T> => {
       const result = await normal<Record<string, { documents: Record<string, unknown>[] }>>(query, variables);
       for (const document of result.syncClimbs?.documents ?? []) {
-        if (document.uuid === 'second') delete document.is_hidden;
+        if (document.uuid === 'second') {
+          delete document.is_hidden;
+        }
       }
       return result as T;
     };
@@ -212,7 +218,9 @@ describe('reference schema refresh', () => {
     const normal = source([{ ...newer }]);
     const incomplete = async <T>(query: string, variables?: Record<string, unknown>): Promise<T> => {
       const result = await normal<Record<string, { documents: Record<string, unknown>[] }>>(query, variables);
-      for (const document of result.syncClimbs?.documents ?? []) delete document.is_hidden;
+      for (const document of result.syncClimbs?.documents ?? []) {
+        delete document.is_hidden;
+      }
       return result as T;
     };
     unmetered = false;
@@ -257,7 +265,9 @@ describe('reference schema refresh', () => {
     const documents = [climb('hidden'), climb('second', 11)];
     await sync(
       source(documents, (cursor) => {
-        if (cursor?.syncSeq === '0') unmetered = false;
+        if (cursor?.syncSeq === '0') {
+          unmetered = false;
+        }
       }),
     );
     expect(await getSchemaRefreshState(db, 'board_climbs', SCOPE)).toMatchObject({ complete: false, syncSeq: '10' });
@@ -310,10 +320,18 @@ describe('reference schema refresh', () => {
       let release: (() => void) | undefined;
       await sync(
         source(undefined, (cursor) => {
-          if (cursor?.syncSeq !== '0') return;
-          if (interruption === 'background') setBackgrounded(true);
-          if (interruption === 'signout') setSigningOut(true);
-          if (interruption === 'purge') release = beginScopePurge('tension:10');
+          if (cursor?.syncSeq !== '0') {
+            return;
+          }
+          if (interruption === 'background') {
+            setBackgrounded(true);
+          }
+          if (interruption === 'signout') {
+            setSigningOut(true);
+          }
+          if (interruption === 'purge') {
+            release = beginScopePurge('tension:10');
+          }
         }),
       );
       release?.();
@@ -405,8 +423,9 @@ describe('spray-only refresh for retired_by_reset', () => {
 
   function sprayFetch(documents: ReturnType<typeof sprayClimb>[]) {
     const fetch = vi.fn(async <T>(query: string, variables?: Record<string, unknown>): Promise<T> => {
-      if (query.includes('syncDeletions'))
+      if (query.includes('syncDeletions')) {
         return { syncDeletions: { deletions: [], cursor: HEAD, hasMore: false } } as T;
+      }
       if (query.includes('syncClimbs(')) {
         const cursor = variables?.cursor as SyncCheckpoint | undefined;
         const remaining = documents.filter(
@@ -424,7 +443,9 @@ describe('spray-only refresh for retired_by_reset', () => {
         } as T;
       }
       const config = Object.values(TABLE_CONFIGS).find((entry) => query.includes(`${entry.queryName}(`));
-      if (!config) return {} as T;
+      if (!config) {
+        return {} as T;
+      }
       return { [config.queryName]: { documents: [], cursor: HEAD, hasMore: false } } as T;
     });
     return fetch as typeof fetch & GraphQLFetch;

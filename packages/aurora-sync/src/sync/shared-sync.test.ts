@@ -87,11 +87,17 @@ function createDbShim() {
   const fluent: Record<string, unknown> = {};
   const proxy: ProxyHandler<typeof fluent> = {
     get(_target, prop) {
-      if (prop === 'then') return undefined; // not a thenable, just chainable
-      if (prop === Symbol.toPrimitive) return undefined;
+      if (prop === 'then') {
+        return undefined;
+      } // not a thenable, just chainable
+      if (prop === Symbol.toPrimitive) {
+        return undefined;
+      }
       // An awaited write resolves to the shim itself; it carries no command
       // count, like a driver result that reports none.
-      if (prop === 'count' || prop === 'rowCount') return undefined;
+      if (prop === 'count' || prop === 'rowCount') {
+        return undefined;
+      }
       if (prop === 'transaction') {
         // Like a retrying transaction wrapper: when a commit is set to fail,
         // the callback runs again, and only the last run commits.
@@ -103,7 +109,9 @@ function createDbShim() {
           }
         };
       }
-      if (prop === 'execute') return async () => undefined;
+      if (prop === 'execute') {
+        return async () => undefined;
+      }
       if (prop === 'select') {
         return (selectedColumns: Record<string, unknown>) => {
           const isClimbStatKeySelect = 'climbUuid' in selectedColumns && 'angle' in selectedColumns;
@@ -114,7 +122,9 @@ function createDbShim() {
           return {
             from: () => ({
               where: (predicate: SQL) => {
-                if (isClimbStatKeySelect) shimClimbStatSelectPredicates.push(predicate);
+                if (isClimbStatKeySelect) {
+                  shimClimbStatSelectPredicates.push(predicate);
+                }
                 return terminal;
               },
             }),
@@ -463,10 +473,15 @@ function createNotificationDbShim(opts: {
       return {
         from(table: unknown) {
           let rows: unknown[];
-          if (table === setterFollows) rows = followerSeed;
-          else if (table === userBoardMappings) rows = mappingSeed;
-          else if (table === userFollows) rows = userFollowSeed;
-          else rows = [];
+          if (table === setterFollows) {
+            rows = followerSeed;
+          } else if (table === userBoardMappings) {
+            rows = mappingSeed;
+          } else if (table === userFollows) {
+            rows = userFollowSeed;
+          } else {
+            rows = [];
+          }
 
           // Drizzle's chain is `.from(table).where(cond)` (awaited at the end).
           // `createSetterSyncNotifications` always calls `.where()`, so we
@@ -715,13 +730,19 @@ describe('board_climb_stats empty-row guard (issue #4068)', () => {
     storedUpstreamCount: number | null,
   ): number {
     const coalesceMatch = rendered.match(/^coalesce\(([^()]*)\)$/);
-    if (!coalesceMatch) throw new Error(`not a bare COALESCE expression: ${rendered}`);
+    if (!coalesceMatch) {
+      throw new Error(`not a bare COALESCE expression: ${rendered}`);
+    }
 
     for (const argument of coalesceMatch[1].split(',').map((part) => part.trim())) {
       if (argument === 'excluded.upstream_ascensionist_count') {
-        if (incomingUpstreamCount != null) return incomingUpstreamCount;
+        if (incomingUpstreamCount != null) {
+          return incomingUpstreamCount;
+        }
       } else if (argument === '"board_climb_stats"."upstream_ascensionist_count"') {
-        if (storedUpstreamCount != null) return storedUpstreamCount;
+        if (storedUpstreamCount != null) {
+          return storedUpstreamCount;
+        }
       } else {
         return Number(argument);
       }
@@ -854,7 +875,9 @@ describe('board_climb_stats empty-row guard (issue #4068)', () => {
     async ({ rawCount, omitCount }) => {
       shimExistingClimbStatRows.push({ climbUuid: 'EMPTY-STAT', angle: 40 });
       const incomingStat = statWithRawCount(rawCount, { quality_average: 2 });
-      if (omitCount) delete incomingStat.ascensionist_count;
+      if (omitCount) {
+        delete incomingStat.ascensionist_count;
+      }
       mockSharedSync.mockResolvedValueOnce(complete({ climb_stats: [incomingStat] }));
 
       await syncSharedData(fakePostgresClient(), 'decoy', 'token');
@@ -1262,12 +1285,18 @@ describe('climb conflict policies (SQL)', () => {
    */
   const evalUpstreamCoalesce = (rendered: string, incoming: number | null, stored: number | null): number => {
     const coalesceMatch = rendered.match(/^coalesce\(([^()]*)\)$/);
-    if (!coalesceMatch) throw new Error(`not a bare COALESCE expression: ${rendered}`);
+    if (!coalesceMatch) {
+      throw new Error(`not a bare COALESCE expression: ${rendered}`);
+    }
     for (const argument of coalesceMatch[1].split(',').map((part) => part.trim())) {
       if (argument === 'excluded.upstream_ascensionist_count') {
-        if (incoming != null) return incoming;
+        if (incoming != null) {
+          return incoming;
+        }
       } else if (argument === '"board_climb_stats"."upstream_ascensionist_count"') {
-        if (stored != null) return stored;
+        if (stored != null) {
+          return stored;
+        }
       } else {
         return Number(argument); // literal fallback (the trailing 0)
       }

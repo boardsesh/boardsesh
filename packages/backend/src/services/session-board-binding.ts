@@ -15,8 +15,9 @@ export async function lockSessionCreatorBeforeBoards(
   transaction: DbTransaction,
   creatorUserId: string | null | undefined,
 ): Promise<void> {
-  if (creatorUserId)
+  if (creatorUserId) {
     await transaction.select({ id: users.id }).from(users).where(eq(users.id, creatorUserId)).for('key share').limit(1);
+  }
 }
 
 /**
@@ -42,9 +43,12 @@ export async function resolveSessionBoardId(
   const named = parseNamedBoardPath(boardPath);
   const tuple = parseBoardPath(boardPath);
   const spray = tuple?.boardName === 'spray' ? tuple : null;
-  if (!named && !spray) return null;
-  if (spray && (!Number.isSafeInteger(spray.layoutId) || spray.layoutId <= 0))
+  if (!named && !spray) {
+    return null;
+  }
+  if (spray && (!Number.isSafeInteger(spray.layoutId) || spray.layoutId <= 0)) {
     throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });
+  }
   const [board] = await db
     .select({ id: userBoards.id, uuid: userBoards.uuid, boardType: userBoards.boardType })
     .from(userBoards)
@@ -80,7 +84,9 @@ export async function resolveLockedSessionBoardId(
   inSessionId?: string,
 ): Promise<number | null> {
   const boardId = await resolveSessionBoardId(boardPath, viewerId, inSessionId);
-  if (boardId === null) return null;
+  if (boardId === null) {
+    return null;
+  }
   await lockSessionCreatorBeforeBoards(transaction, viewerId);
   try {
     const board = await lockActiveBoardForWrite(
@@ -89,12 +95,14 @@ export async function resolveLockedSessionBoardId(
       { lockTimeoutMs: SESSION_BOARD_LOCK_TIMEOUT_MS },
     );
     // Access may have changed after the candidate read; re-read it while pinned.
-    if (!board || (await resolveSessionBoardId(boardPath, viewerId, inSessionId)) !== boardId)
+    if (!board || (await resolveSessionBoardId(boardPath, viewerId, inSessionId)) !== boardId) {
       throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });
+    }
     return boardId;
   } catch (error) {
-    if (getPostgresErrorCode(error) === '55P03' || getPostgresErrorCode(error) === '40P01')
+    if (getPostgresErrorCode(error) === '55P03' || getPostgresErrorCode(error) === '40P01') {
       throw new GraphQLError('This board is changing. Retry the session action.', { extensions: { code: 'CONFLICT' } });
+    }
     throw error;
   }
 }

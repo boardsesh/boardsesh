@@ -107,11 +107,15 @@ async function deleteOlderRecipeArt(
 ): Promise<void> {
   const keys = new Set<string>();
   if (prior && prior.recipe !== ART_RECIPE && prior.cropKey && prior.cutoutKey) {
-    for (const key of artObjectKeys(prior.cropKey, prior.cutoutKey)) keys.add(key);
+    for (const key of artObjectKeys(prior.cropKey, prior.cutoutKey)) {
+      keys.add(key);
+    }
   }
   for (let recipe = 1; recipe < ART_RECIPE; recipe++) {
     const old = sprayWallArtKeys(wallUuid, versionId, recipe);
-    for (const key of artObjectKeys(old.cropKey, old.cutoutKey)) keys.add(key);
+    for (const key of artObjectKeys(old.cropKey, old.cutoutKey)) {
+      keys.add(key);
+    }
   }
   for (const key of keys) {
     await deleteFromS3('private', key).catch((error: unknown) =>
@@ -136,7 +140,9 @@ async function writeArtFailure(context: BackgroundJobContext, versionId: number,
         .where(eq(sprayWallVersions.id, versionId))
         .limit(1);
       // A finished image from an earlier attempt is worth more than this failure.
-      if (!current || current.art?.status === 'ready') return;
+      if (!current || current.art?.status === 'ready') {
+        return;
+      }
       const failed: SprayWallVersionArt = {
         recipe: ART_RECIPE,
         status: 'failed',
@@ -175,7 +181,9 @@ async function render(context: BackgroundJobContext, request: Payload): Promise<
     .where(and(eq(sprayWallVersions.id, request.versionId), isNull(sprayWalls.deletedAt)))
     .limit(1);
   // A deleted wall or a vanished version: nothing to render and nobody to show it to.
-  if (!row) throw new BackgroundJobError('SPRAY_ART_VERSION_MISSING', { retryable: false });
+  if (!row) {
+    throw new BackgroundJobError('SPRAY_ART_VERSION_MISSING', { retryable: false });
+  }
 
   const quality = sprayVersionQuality(row, row);
   if (quality.verdict === 'fail') {
@@ -199,7 +207,9 @@ async function render(context: BackgroundJobContext, request: Payload): Promise<
   }
 
   const object = await getFromS3Strict('private', row.photoKey);
-  if (!object) throw new BackgroundJobError('SPRAY_ART_PHOTO_MISSING', { retryable: false });
+  if (!object) {
+    throw new BackgroundJobError('SPRAY_ART_PHOTO_MISSING', { retryable: false });
+  }
   const photoBytes = await streamToBuffer(object.stream);
   // sharp cannot be interrupted mid-operation, so the lease is checked between
   // stages instead: an aborted attempt stops at the next one.
@@ -303,7 +313,9 @@ async function render(context: BackgroundJobContext, request: Payload): Promise<
       .from(sprayWalls)
       .where(and(eq(sprayWalls.id, row.wallId), isNull(sprayWalls.deletedAt)))
       .limit(1);
-    if (!wall) return { stillLive: false, prior: null };
+    if (!wall) {
+      return { stillLive: false, prior: null };
+    }
     const [before] = await transaction
       .select({ art: sprayWallVersions.art })
       .from(sprayWallVersions)
@@ -313,7 +325,9 @@ async function render(context: BackgroundJobContext, request: Payload): Promise<
     return { stillLive: true, prior: before?.art ?? null };
   });
   const stillLive = outcome.stillLive;
-  if (stillLive) await deleteOlderRecipeArt(row.boardUuid, row.versionId, outcome.prior);
+  if (stillLive) {
+    await deleteOlderRecipeArt(row.boardUuid, row.versionId, outcome.prior);
+  }
   if (!stillLive) {
     // Deleted while this rendered. The retention purge may already have swept
     // the prefix, and it never sweeps a wall twice, so take back what this job
@@ -356,7 +370,9 @@ export const sprayWallArtFamily: BackgroundJobFamilyModule<Payload> = {
     try {
       // Inside the try, so a worker with no bucket records `failed` rather
       // than leaving the row pending.
-      if (!isS3Configured('private')) throw new BackgroundJobError('SPRAY_ART_STORAGE_UNAVAILABLE');
+      if (!isS3Configured('private')) {
+        throw new BackgroundJobError('SPRAY_ART_STORAGE_UNAVAILABLE');
+      }
       await render(context, request);
     } catch (error) {
       const code =
@@ -372,7 +388,9 @@ export const sprayWallArtFamily: BackgroundJobFamilyModule<Payload> = {
         durationMs: Date.now() - startedAtMs,
         ...boundedErrorFields(error),
       });
-      if (code !== 'SPRAY_ART_VERSION_MISSING') await writeArtFailure(context, request.versionId, code);
+      if (code !== 'SPRAY_ART_VERSION_MISSING') {
+        await writeArtFailure(context, request.versionId, code);
+      }
       throw error;
     }
   },

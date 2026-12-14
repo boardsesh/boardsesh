@@ -111,7 +111,9 @@ function makeRequest(opts: { method: string; authHeader?: string }): MockReq {
   const emitter = new EventEmitter() as MockReq;
   emitter.method = opts.method;
   emitter.headers = {};
-  if (opts.authHeader) emitter.headers.authorization = opts.authHeader;
+  if (opts.authHeader) {
+    emitter.headers.authorization = opts.authHeader;
+  }
   return emitter;
 }
 
@@ -131,10 +133,14 @@ function makeResponse(): MockRes {
     headers: {},
     writeHead(status, headers) {
       this.statusCode = status;
-      if (headers) Object.assign(this.headers, headers);
+      if (headers) {
+        Object.assign(this.headers, headers);
+      }
     },
     end(body) {
-      if (body !== undefined) this.body = body;
+      if (body !== undefined) {
+        this.body = body;
+      }
     },
     setHeader(name, value) {
       this.headers[name] = value;

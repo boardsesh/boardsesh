@@ -45,8 +45,12 @@ const HASHED_PLACEMENT_FIELDS = ['panelIndex', 'xMm', 'yMm', 'widthMm', 'rotatio
 
 /** A JSON value with object keys in sorted order, so key order cannot change the hash. */
 function canonicalise(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonicalise);
-  if (typeof value !== 'object' || value === null) return value;
+  if (Array.isArray(value)) {
+    return value.map(canonicalise);
+  }
+  if (typeof value !== 'object' || value === null) {
+    return value;
+  }
   const entries = Object.entries(value as Record<string, unknown>)
     // `undefined` disappears in JSON anyway; dropping it here keeps a key that
     // was explicitly set to undefined from sorting differently to one that was

@@ -60,7 +60,9 @@ export function noteScopeDownloadTerminal(scopeKey: string): void {
   const namespace = purgeNamespaceForScopeKey(scopeKey);
   // A malformed key belongs to no namespace we can name, so there is no
   // generation to record it against — and nothing will ever claim against it.
-  if (namespace === undefined) return;
+  if (namespace === undefined) {
+    return;
+  }
   terminalByScope.set(scopeKey, teardownGeneration(namespace));
 }
 
@@ -71,7 +73,9 @@ export function noteScopeDownloadTerminal(scopeKey: string): void {
  */
 export function claimAbandonedDownloadTerminal(scopeKey: string, namespace: string): boolean {
   const generation = teardownGeneration(namespace);
-  if (terminalByScope.get(scopeKey) === generation) return false;
+  if (terminalByScope.get(scopeKey) === generation) {
+    return false;
+  }
   terminalByScope.set(scopeKey, generation);
   return true;
 }

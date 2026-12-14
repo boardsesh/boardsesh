@@ -51,11 +51,15 @@ function capabilitiesForPalette(palette?: RolePalette): BoardBleCapabilities {
 }
 
 function snapshotPalette(palette?: RolePalette): RolePalette | undefined {
-  if (!palette) return undefined;
+  if (!palette) {
+    return undefined;
+  }
   const snapshot: Partial<Record<BoardRole, readonly [number, number, number]>> = {};
   for (const role of roles) {
     const color = palette[role];
-    if (color) snapshot[role] = [color[0], color[1], color[2]];
+    if (color) {
+      snapshot[role] = [color[0], color[1], color[2]];
+    }
   }
   return snapshot;
 }
@@ -140,8 +144,9 @@ async function openAuroraSession(
           acceptedChunks > 0 ||
           !characteristic.writeWithResponse ||
           !isUnsupportedWrite(error)
-        )
+        ) {
           throw error;
+        }
         await writeChunks(
           characteristic,
           packet,
@@ -173,7 +178,9 @@ async function openAuroraSession(
           // Resolve and copy input before joining the queue, so neither mutable
           // caller arrays nor palette objects can change a queued command.
           const encoded = encodeAuroraLights(lights, { ...options, apiLevel });
-          if (encoded.allLedsDark) throw new AuroraProtocolError('all-leds-dark');
+          if (encoded.allLedsDark) {
+            throw new AuroraProtocolError('all-leds-dark');
+          }
           return send(encoded.packet, signal);
         } catch (error) {
           return Promise.reject(error);

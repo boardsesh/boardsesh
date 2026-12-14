@@ -190,16 +190,25 @@ function expectedFor(viewer: string, options: { controlsOn?: boolean } = {}): Ma
   const expected = new Map<string, string>();
   for (const [key, { audience, listed }] of matrix) {
     // Only friends (both follows); a one-way follow lists nothing either way.
-    if (!mutual.includes(viewer) || viewer === removed || audience === 'only_me') continue;
+    if (!mutual.includes(viewer) || viewer === removed || audience === 'only_me') {
+      continue;
+    }
     const hasGrant = viewer === member;
     const switchOn = listed && controlsOn;
     // The viewer follows the owner, so Public and Followers always open.
-    if (audience === 'public' || audience === 'followers') expected.set(key, 'CAN_CLIMB');
-    else if (hasGrant) expected.set(key, 'CAN_CLIMB');
-    else if (!switchOn) continue;
-    else if (audience === 'unlisted') expected.set(key, 'CAN_CLIMB');
+    if (audience === 'public' || audience === 'followers') {
+      expected.set(key, 'CAN_CLIMB');
+    } else if (hasGrant) {
+      expected.set(key, 'CAN_CLIMB');
+    } else if (!switchOn) {
+      continue;
+    } else if (audience === 'unlisted') {
+      expected.set(key, 'CAN_CLIMB');
+    }
     // Invite-only, switch on, no grant: the only ask card.
-    else expected.set(key, viewer === requester ? 'REQUESTED' : 'CAN_REQUEST');
+    else {
+      expected.set(key, viewer === requester ? 'REQUESTED' : 'CAN_REQUEST');
+    }
   }
   return expected;
 }
@@ -210,7 +219,9 @@ async function listedFor(viewer: string): Promise<Map<string, string>> {
   const listed = new Map<string, string>();
   for (const item of page.items) {
     const key = byUuid.get(item.preview.uuid);
-    if (key) listed.set(key, item.viewerAccess);
+    if (key) {
+      listed.set(key, item.viewerAccess);
+    }
   }
   expect(page.totalCount).toBe(page.items.length);
   return listed;

@@ -13,7 +13,9 @@ interface CredentialDatabaseConfiguration {
 
 function parseConnectionUrl(connectionString: string | undefined): URL {
   try {
-    if (!connectionString) throw new Error();
+    if (!connectionString) {
+      throw new Error();
+    }
     const parsed = new URL(connectionString);
     if (
       !['postgres:', 'postgresql:'].includes(parsed.protocol) ||
@@ -22,8 +24,9 @@ function parseConnectionUrl(connectionString: string | undefined): URL {
       !parsed.password ||
       parsed.pathname.length < 2 ||
       parsed.hash
-    )
+    ) {
       throw new Error();
+    }
     return parsed;
   } catch {
     throw new Error('CREDENTIAL_DATABASE_CONFIGURATION_REQUIRED');
@@ -42,8 +45,9 @@ export function credentialWriterContract(environment: CredentialDatabaseEnvironm
     contract !== 'private-first-password-v1' &&
     contract !== 'private-native-handoff-v1' &&
     contract !== 'private-browser-renewal-v1'
-  )
+  ) {
     throw new Error('CREDENTIAL_DATABASE_CONFIGURATION_REQUIRED');
+  }
   return contract;
 }
 
@@ -66,10 +70,13 @@ export function credentialDatabaseConfiguration(
       [...content.searchParams.keys()].some((name) => name !== 'sslmode') ||
       writer.searchParams.getAll('sslmode').length > 1 ||
       content.searchParams.getAll('sslmode').length > 1
-    )
+    ) {
       throw new Error();
+    }
     const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(writer.hostname);
-    if (!loopback && writer.searchParams.get('sslmode') !== 'verify-full') throw new Error();
+    if (!loopback && writer.searchParams.get('sslmode') !== 'verify-full') {
+      throw new Error();
+    }
     return Object.freeze({
       contract,
       connectionString: writer.href,

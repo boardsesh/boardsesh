@@ -46,7 +46,9 @@ export const initialBoardPresenceState: BoardPresenceState = {
  * both held by the same account, or both anonymous (which can't be told apart).
  */
 function isSameHolder(previous: BoardConnectionHolder | null, next: BoardConnectionHolder | null): boolean {
-  if (previous === null || next === null) return previous === next;
+  if (previous === null || next === null) {
+    return previous === next;
+  }
   return (previous.userId ?? null) === (next.userId ?? null);
 }
 
@@ -147,14 +149,18 @@ export function boardPresenceReducer(state: BoardPresenceState, action: BoardPre
     }
     case 'APPLY_CLIMB_SET': {
       const incomingClimb = action.payload;
-      if (!isSupportedBoardClimb(incomingClimb)) return state;
+      if (!isSupportedBoardClimb(incomingClimb)) {
+        return state;
+      }
       if (isImportedBoardClimb(incomingClimb)) {
         return updateWallFromHistory(state, mergeHistory(state.history, [incomingClimb]), state.lastSeq);
       }
 
       // A stale native set can fill history, but cannot regress native wall state.
       if (incomingClimb.seq <= state.lastSeq) {
-        if (historyHasEntry(state.history, incomingClimb)) return state;
+        if (historyHasEntry(state.history, incomingClimb)) {
+          return state;
+        }
         const history = mergeHistory(state.history, [incomingClimb]);
         return history === state.history ? state : { ...state, history };
       }
@@ -162,7 +168,9 @@ export function boardPresenceReducer(state: BoardPresenceState, action: BoardPre
     }
 
     case 'APPLY_CLIMB_CLEARED': {
-      if (action.payload.seq <= state.lastSeq) return state;
+      if (action.payload.seq <= state.lastSeq) {
+        return state;
+      }
       // Import arrival order cannot tell whether Kilter displayed a climb before
       // or after this clear. Keep its timestamp even after a later native set.
       const cleared = updateWallFromHistory(state, state.history, action.payload.seq, action.payload.clearedAt);
@@ -175,7 +183,9 @@ export function boardPresenceReducer(state: BoardPresenceState, action: BoardPre
 
     case 'BACKFILL_HISTORY': {
       const backfill = action.payload.filter((climb) => isNativeBoardClimb(climb));
-      if (backfill.length === 0) return state;
+      if (backfill.length === 0) {
+        return state;
+      }
       const history = mergeHistory(state.history, backfill);
       const lastSeq = backfill.reduce((highest, climb) => Math.max(highest, climb.seq), state.lastSeq);
       return updateWallFromHistory(state, history, lastSeq);
@@ -272,13 +282,17 @@ export function boardPresenceReducer(state: BoardPresenceState, action: BoardPre
     }
 
     case 'APPLY_LAYERS_CHANGED': {
-      if (action.payload.seq < state.lastLayersSeq) return state;
+      if (action.payload.seq < state.lastLayersSeq) {
+        return state;
+      }
       if (action.payload.seq === state.lastLayersSeq) {
         const currentLayers = state.layers;
         const promotesFetchedSnapshot =
           !action.payload.stale &&
           (currentLayers === null || (currentLayers.boardId === action.payload.boardId && currentLayers.stale));
-        if (!promotesFetchedSnapshot) return state;
+        if (!promotesFetchedSnapshot) {
+          return state;
+        }
       }
       return {
         ...state,
@@ -288,7 +302,9 @@ export function boardPresenceReducer(state: BoardPresenceState, action: BoardPre
     }
 
     case 'SEED_LAYERS': {
-      if (state.lastLayersSeq !== 0 || state.layers !== null) return state;
+      if (state.lastLayersSeq !== 0 || state.layers !== null) {
+        return state;
+      }
       return {
         ...state,
         layers: action.payload,
@@ -299,7 +315,9 @@ export function boardPresenceReducer(state: BoardPresenceState, action: BoardPre
     case 'REFRESH_LAYERS': {
       // Fetches lose equal-sequence ties to live events. This also prevents a
       // forced-stale catch-up snapshot from downgrading a fresh heartbeat.
-      if (action.payload.upToSeq <= state.lastLayersSeq) return state;
+      if (action.payload.upToSeq <= state.lastLayersSeq) {
+        return state;
+      }
       return {
         ...state,
         layers: action.payload.snapshot,

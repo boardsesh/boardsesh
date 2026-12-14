@@ -51,7 +51,9 @@ function generationIsValid(generation: unknown): generation is number {
   );
 }
 function assertProvider(provider: string, subject: string): void {
-  if (!provider || provider === 'credential' || !subject) throw new Error('IDENTITY_PROVIDER_NAMESPACE_INVALID');
+  if (!provider || provider === 'credential' || !subject) {
+    throw new Error('IDENTITY_PROVIDER_NAMESPACE_INVALID');
+  }
 }
 
 /**
@@ -72,22 +74,29 @@ export function bindIdentityAuthority(
   async function lockUser(userId: string, expectedGeneration?: number, allowDeleted = false): Promise<boolean> {
     await revalidateIdentityAuthority(transaction, receipt);
     const [user] = await transaction.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update');
-    if (!user) return false;
+    if (!user) {
+      return false;
+    }
     const [cutoff] = await transaction
       .select()
       .from(authSubjectCutoffs)
       .where(eq(authSubjectCutoffs.userId, userId))
       .for('update');
-    if (cutoff?.deletedAt && !allowDeleted) throw new Error('IDENTITY_SUBJECT_DELETED');
+    if (cutoff?.deletedAt && !allowDeleted) {
+      throw new Error('IDENTITY_SUBJECT_DELETED');
+    }
     if (
       expectedGeneration !== undefined &&
       (!generationIsValid(expectedGeneration) || (cutoff?.generation ?? 0) !== expectedGeneration)
-    )
+    ) {
       throw new Error('IDENTITY_GENERATION_STALE');
+    }
     return true;
   }
   async function canonicalPassword(userId: string): Promise<CanonicalAccount | null> {
-    if (!betterAuth) throw new Error('IDENTITY_AUTHORITY_MISMATCH');
+    if (!betterAuth) {
+      throw new Error('IDENTITY_AUTHORITY_MISMATCH');
+    }
     const found = await betterAuth.findMany<CanonicalAccount>({
       model: 'account',
       where: [
@@ -95,8 +104,9 @@ export function bindIdentityAuthority(
         { field: 'providerId', value: 'credential' },
       ],
     });
-    if (found.length > 1 || (found[0] && found[0].accountId !== userId))
+    if (found.length > 1 || (found[0] && found[0].accountId !== userId)) {
       throw new Error('IDENTITY_CREDENTIAL_AMBIGUOUS');
+    }
     return found[0] ?? null;
   }
   return {
@@ -104,17 +114,21 @@ export function bindIdentityAuthority(
     async readPassword(userId, lock) {
       await revalidateIdentityAuthority(transaction, receipt);
       if (betterAuth) {
-        if (lock === 'update')
+        if (lock === 'update') {
           await transaction
             .select({ id: authAccount.id })
             .from(authAccount)
             .where(and(eq(authAccount.userId, userId), eq(authAccount.providerId, 'credential')))
             .for('update');
+        }
         // Both fields come from ONE adapter SELECT, never a later cutoff read.
         const credential = await canonicalPassword(userId);
-        if (!credential) return null;
-        if (typeof credential.password !== 'string' || !generationIsValid(credential.sourceGeneration))
+        if (!credential) {
+          return null;
+        }
+        if (typeof credential.password !== 'string' || !generationIsValid(credential.sourceGeneration)) {
           throw new Error('IDENTITY_CREDENTIAL_UNQUALIFIED');
+        }
         return { userId, passwordHash: credential.password, generation: credential.sourceGeneration };
       }
       const query = transaction
@@ -127,7 +141,9 @@ export function bindIdentityAuthority(
         .leftJoin(authSubjectCutoffs, eq(authSubjectCutoffs.userId, userCredentials.userId))
         .where(eq(userCredentials.userId, userId));
       const [credential] = await (lock === 'update' ? query.for('update', { of: userCredentials }) : query);
-      if (!credential || credential.deletedAt) return null;
+      if (!credential || credential.deletedAt) {
+        return null;
+      }
       return { userId, passwordHash: credential.passwordHash, generation: credential.generation };
     },
     async findProvider(provider, subject, lock) {
@@ -137,12 +153,13 @@ export function bindIdentityAuthority(
         // The caller takes the user lock first. Waiting on this primary row
         // prevents an uncommitted unfenced owner change from hiding behind an
         // older MVCC snapshot; the adapter then reads the committed owner.
-        if (lock === 'update')
+        if (lock === 'update') {
           await transaction
             .select({ id: authAccount.id })
             .from(authAccount)
             .where(and(eq(authAccount.providerId, provider), eq(authAccount.accountId, subject)))
             .for('update');
+        }
         const found = await betterAuth.findOne<CanonicalAccount>({
           model: 'account',
           where: [
@@ -150,8 +167,12 @@ export function bindIdentityAuthority(
             { field: 'accountId', value: subject },
           ],
         });
-        if (!found) return null;
-        if (!generationIsValid(found.sourceGeneration)) throw new Error('IDENTITY_PROVIDER_UNQUALIFIED');
+        if (!found) {
+          return null;
+        }
+        if (!generationIsValid(found.sourceGeneration)) {
+          throw new Error('IDENTITY_PROVIDER_UNQUALIFIED');
+        }
         return { userId: found.userId, provider, subject, generation: found.sourceGeneration };
       }
       const query = transaction
@@ -179,7 +200,9 @@ export function bindIdentityAuthority(
             .orderBy(authAccount.id)
             .limit(MAX_PROVIDER_INVENTORY_ROWS + 1)
             .for('update');
-          if (locked.length > MAX_PROVIDER_INVENTORY_ROWS) throw new Error('IDENTITY_PROVIDER_INVENTORY_UNAVAILABLE');
+          if (locked.length > MAX_PROVIDER_INVENTORY_ROWS) {
+            throw new Error('IDENTITY_PROVIDER_INVENTORY_UNAVAILABLE');
+          }
         }
         const linked = await betterAuth.findMany<CanonicalAccount>({
           model: 'account',
@@ -191,13 +214,16 @@ export function bindIdentityAuthority(
           // unlink leaves a usable method. Oversized inventories refuse.
           limit: MAX_PROVIDER_INVENTORY_ROWS + 1,
         });
-        if (linked.length > MAX_PROVIDER_INVENTORY_ROWS) throw new Error('IDENTITY_PROVIDER_INVENTORY_UNAVAILABLE');
+        if (linked.length > MAX_PROVIDER_INVENTORY_ROWS) {
+          throw new Error('IDENTITY_PROVIDER_INVENTORY_UNAVAILABLE');
+        }
         return linked
           .filter((account) => account.providerId !== 'credential')
           .map((account) => {
             assertProvider(account.providerId, account.accountId);
-            if (account.userId !== userId || !generationIsValid(account.sourceGeneration))
+            if (account.userId !== userId || !generationIsValid(account.sourceGeneration)) {
               throw new Error('IDENTITY_PROVIDER_UNQUALIFIED');
+            }
             return {
               userId,
               provider: account.providerId,
@@ -220,7 +246,9 @@ export function bindIdentityAuthority(
       const linked = await (lock === 'update'
         ? query.orderBy(accounts.provider, accounts.providerAccountId).for('update', { of: accounts })
         : query);
-      if (linked.length > MAX_PROVIDER_INVENTORY_ROWS) throw new Error('IDENTITY_PROVIDER_INVENTORY_UNAVAILABLE');
+      if (linked.length > MAX_PROVIDER_INVENTORY_ROWS) {
+        throw new Error('IDENTITY_PROVIDER_INVENTORY_UNAVAILABLE');
+      }
       return linked;
     },
     async createUser(input) {
@@ -246,14 +274,20 @@ export function bindIdentityAuthority(
           .update(users)
           .set({ name: prepared.name ?? null, emailVerified: prepared.emailVerified })
           .where(eq(users.id, prepared.id));
-      } else await transaction.insert(users).values(prepared);
+      } else {
+        await transaction.insert(users).values(prepared);
+      }
       const [created] = await transaction.select().from(users).where(eq(users.id, prepared.id));
-      if (!created) throw new Error('IDENTITY_USER_CREATE_FAILED');
+      if (!created) {
+        throw new Error('IDENTITY_USER_CREATE_FAILED');
+      }
       return created;
     },
     async insertPassword(userId, passwordHash, generation) {
-      if (!(await lockUser(userId, generation))) throw new Error('IDENTITY_SUBJECT_MISSING');
-      if (betterAuth)
+      if (!(await lockUser(userId, generation))) {
+        throw new Error('IDENTITY_SUBJECT_MISSING');
+      }
+      if (betterAuth) {
         await betterAuth.create({
           model: 'account',
           forceAllowId: true,
@@ -266,11 +300,15 @@ export function bindIdentityAuthority(
             sourceGeneration: generation,
           },
         });
-      else await transaction.insert(userCredentials).values({ userId, passwordHash });
+      } else {
+        await transaction.insert(userCredentials).values({ userId, passwordHash });
+      }
     },
     async replacePassword(expected, passwordHash) {
       const prepared = { ...expected };
-      if (!(await lockUser(prepared.userId, prepared.generation))) return false;
+      if (!(await lockUser(prepared.userId, prepared.generation))) {
+        return false;
+      }
       if (betterAuth) {
         const changed = await betterAuth.update<CanonicalAccount>({
           model: 'account',
@@ -297,8 +335,10 @@ export function bindIdentityAuthority(
     async insertProvider(identity, generation) {
       const prepared = { ...identity };
       assertProvider(prepared.provider, prepared.subject);
-      if (!(await lockUser(prepared.userId, generation))) throw new Error('IDENTITY_SUBJECT_MISSING');
-      if (betterAuth)
+      if (!(await lockUser(prepared.userId, generation))) {
+        throw new Error('IDENTITY_SUBJECT_MISSING');
+      }
+      if (betterAuth) {
         await betterAuth.create({
           model: 'account',
           forceAllowId: true,
@@ -310,19 +350,22 @@ export function bindIdentityAuthority(
             sourceGeneration: generation,
           },
         });
-      else
+      } else {
         await transaction.insert(accounts).values({
           userId: prepared.userId,
           type: 'oauth',
           provider: prepared.provider,
           providerAccountId: prepared.subject,
         });
+      }
     },
     async removeProvider(identity, generation) {
       const prepared = { ...identity };
       assertProvider(prepared.provider, prepared.subject);
-      if (!(await lockUser(prepared.userId, generation))) return false;
-      if (betterAuth)
+      if (!(await lockUser(prepared.userId, generation))) {
+        return false;
+      }
+      if (betterAuth) {
         return (
           (await betterAuth.deleteMany({
             model: 'account',
@@ -333,6 +376,7 @@ export function bindIdentityAuthority(
             ],
           })) === 1
         );
+      }
       const removed = await transaction
         .delete(accounts)
         .where(
@@ -347,11 +391,19 @@ export function bindIdentityAuthority(
     },
     async verifyEmail(userId, expectedEmail, generation, requestedVerifiedAt) {
       const verifiedAt = new Date(requestedVerifiedAt.getTime());
-      if (!Number.isFinite(verifiedAt.getTime())) throw new Error('IDENTITY_VERIFICATION_TIME_INVALID');
-      if (!(await lockUser(userId, generation))) throw new Error('IDENTITY_SUBJECT_MISSING');
+      if (!Number.isFinite(verifiedAt.getTime())) {
+        throw new Error('IDENTITY_VERIFICATION_TIME_INVALID');
+      }
+      if (!(await lockUser(userId, generation))) {
+        throw new Error('IDENTITY_SUBJECT_MISSING');
+      }
       const [user] = await transaction.select().from(users).where(eq(users.id, userId));
-      if (!user || user.email !== expectedEmail) throw new Error('IDENTITY_VERIFICATION_ADDRESS_CHANGED');
-      if (user.emailVerified) return;
+      if (!user || user.email !== expectedEmail) {
+        throw new Error('IDENTITY_VERIFICATION_ADDRESS_CHANGED');
+      }
+      if (user.emailVerified) {
+        return;
+      }
       if (betterAuth) {
         const changed = await betterAuth.update({
           model: 'user',
@@ -362,7 +414,9 @@ export function bindIdentityAuthority(
           ],
           update: { emailVerified: true },
         });
-        if (!changed) throw new Error('IDENTITY_VERIFICATION_SOURCE_CHANGED');
+        if (!changed) {
+          throw new Error('IDENTITY_VERIFICATION_SOURCE_CHANGED');
+        }
       }
       // The shared users row stores the exact receipt clock, while Better Auth
       // exposes a boolean. As on createUser, restore the trusted timestamp after
@@ -379,14 +433,20 @@ export function bindIdentityAuthority(
           ),
         )
         .returning({ verifiedAt: users.emailVerified });
-      if (verified?.verifiedAt?.getTime() !== verifiedAt.getTime())
+      if (verified?.verifiedAt?.getTime() !== verifiedAt.getTime()) {
         throw new Error('IDENTITY_VERIFICATION_SOURCE_CHANGED');
+      }
       await revalidateIdentityAuthority(transaction, receipt);
     },
     async deleteUser(userId) {
-      if (!(await lockUser(userId, undefined, true))) return false;
-      if (betterAuth) await betterAuth.delete({ model: 'user', where: [{ field: 'id', value: userId }] });
-      else await transaction.delete(users).where(eq(users.id, userId));
+      if (!(await lockUser(userId, undefined, true))) {
+        return false;
+      }
+      if (betterAuth) {
+        await betterAuth.delete({ model: 'user', where: [{ field: 'id', value: userId }] });
+      } else {
+        await transaction.delete(users).where(eq(users.id, userId));
+      }
       return true;
     },
   };

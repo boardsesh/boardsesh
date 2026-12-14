@@ -152,10 +152,16 @@ describe('upsertDocuments batching (via pullSync)', () => {
 
   function fetchServingOnly(queryName: string, documents: Record<string, unknown>[]): void {
     graphqlFetch.mockImplementation(async (query: string) => {
-      if (query.includes('syncDeletions')) return makeDeletionsResult();
-      if (query.includes(queryName)) return makeSyncResult(queryName, documents, false);
+      if (query.includes('syncDeletions')) {
+        return makeDeletionsResult();
+      }
+      if (query.includes(queryName)) {
+        return makeSyncResult(queryName, documents, false);
+      }
       for (const config of Object.values(TABLE_CONFIGS)) {
-        if (query.includes(config.queryName)) return makeSyncResult(config.queryName, [], false);
+        if (query.includes(config.queryName)) {
+          return makeSyncResult(config.queryName, [], false);
+        }
       }
       throw new Error(`Unexpected query: ${query}`);
     });

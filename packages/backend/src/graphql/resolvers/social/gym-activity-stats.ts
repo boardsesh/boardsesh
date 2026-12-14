@@ -57,7 +57,9 @@ export const gymActivityStatsMutations = {
           const lockRows = await tx.execute<{ locked: boolean }>(
             sql`SELECT pg_try_advisory_xact_lock(${GYM_ACTIVITY_REFRESH_LOCK_KEY}) AS locked`,
           );
-          if (!lockRows[0]?.locked) decline('locked', 'another gym activity stats refresh is already running');
+          if (!lockRows[0]?.locked) {
+            decline('locked', 'another gym activity stats refresh is already running');
+          }
 
           const scanStartedAt = Date.now();
           const [previousRow] = await tx.select({ gymCount: count() }).from(gymActivityStats);
@@ -65,8 +67,9 @@ export const gymActivityStatsMutations = {
           scannedGymCount = await countGymsWithActivity(tx);
           scanDurationMs = Date.now() - scanStartedAt;
 
-          if (scannedGymCount === 0)
+          if (scannedGymCount === 0) {
             decline('empty', 'the refresh found 0 gyms with activity; refusing to empty the cache');
+          }
           // COUNT is nonnegative, so an initially empty cache cannot trip this guard.
           if (!forced && scannedGymCount * 2 < previousGymCount) {
             decline('shrank', 'the refresh found over 50% fewer gyms; retry with force: true if the drop is real');
@@ -92,7 +95,9 @@ export const gymActivityStatsMutations = {
         timestamp: new Date().toISOString(),
       };
     } catch (error) {
-      if (error instanceof GraphQLError) throw error;
+      if (error instanceof GraphQLError) {
+        throw error;
+      }
       logger.error('Gym activity stats refresh failed', error);
       throw new GraphQLError('Gym activity stats refresh failed', {
         extensions: { code: 'INTERNAL_SERVER_ERROR', http: { status: 500 } },

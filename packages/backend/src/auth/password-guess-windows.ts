@@ -155,10 +155,14 @@ export function __resetPasswordGuessStateForTests(): void {
  */
 function recordUnavailable(operation: PasswordGuessOperation, reason: PasswordGuessUnavailableReason): void {
   metrics[operation][reason] += 1;
-  if (reason === 'not_configured') return;
+  if (reason === 'not_configured') {
+    return;
+  }
   sinceLastWarning[operation][reason] += 1;
   const now = Date.now();
-  if (now - lastWarningAt < WARNING_INTERVAL_MS) return;
+  if (now - lastWarningAt < WARNING_INTERVAL_MS) {
+    return;
+  }
   lastWarningAt = now;
   logger.warn('[PasswordGuess] Guess counter unavailable; sign-in proceeded on per-address limits', {
     type: 'password_guess_metrics',
@@ -190,7 +194,9 @@ type Environment = Readonly<Record<string, string | undefined>>;
  */
 export function passwordGuessEmailKey(environment: Environment = process.env): string | null {
   const key = environment[PASSWORD_GUESS_EMAIL_KEY_ENV];
-  if (!key) return null;
+  if (!key) {
+    return null;
+  }
   const otherSecrets = [
     environment.NEXTAUTH_SECRET,
     environment.CRON_SECRET,
@@ -227,7 +233,9 @@ export function passwordGuessEmailSubject(
   environment: Environment = process.env,
 ): PasswordGuessSubject | null {
   const key = passwordGuessEmailKey(environment);
-  if (key === null) return null;
+  if (key === null) {
+    return null;
+  }
   return Object.freeze({ kind: 'email_digest', key: subjectDigest(key, 'email', normalizeAccountEmail(email)) });
 }
 
@@ -240,7 +248,9 @@ export function passwordGuessAccountSubject(
   environment: Environment = process.env,
 ): PasswordGuessSubject | null {
   const key = passwordGuessEmailKey(environment);
-  if (key === null || !userId) return null;
+  if (key === null || !userId) {
+    return null;
+  }
   return Object.freeze({ kind: 'account_digest', key: subjectDigest(key, 'account', userId) });
 }
 
@@ -298,7 +308,9 @@ function startBudgetedTransaction<Result>(
   const startedAt = Date.now();
   return store.transaction(async (transaction) => {
     const remaining = deadlineMs - (Date.now() - startedAt);
-    if (remaining <= 0) throw new DeadlinePassed();
+    if (remaining <= 0) {
+      throw new DeadlinePassed();
+    }
     onStarted();
     const statementBudget = String(Math.max(1, Math.ceil(remaining)));
     const lockBudget = String(Math.max(1, Math.ceil(remaining) - LOCK_WAIT_MARGIN_MS));
@@ -510,15 +522,23 @@ export async function giveBackPasswordGuess(
   options: { readonly deadlineMs?: number } = {},
 ): Promise<PasswordGuessWriteResult> {
   const previous = giveBacks.get(reservation);
-  if (previous !== undefined) return previous;
+  if (previous !== undefined) {
+    return previous;
+  }
   let underlyingSettled = false;
   const running = writeGiveBack(store, reservation, options.deadlineMs, (committed) => {
     underlyingSettled = true;
-    if (committed) giveBacks.set(reservation, 'done');
-    else giveBacks.delete(reservation);
+    if (committed) {
+      giveBacks.set(reservation, 'done');
+    } else {
+      giveBacks.delete(reservation);
+    }
   }).then((result) => {
-    if (result === 'done') giveBacks.set(reservation, 'done');
-    else if (underlyingSettled && giveBacks.get(reservation) === running) giveBacks.delete(reservation);
+    if (result === 'done') {
+      giveBacks.set(reservation, 'done');
+    } else if (underlyingSettled && giveBacks.get(reservation) === running) {
+      giveBacks.delete(reservation);
+    }
     return result;
   });
   giveBacks.set(reservation, running);
@@ -579,7 +599,9 @@ export async function giveBackPasswordGuessOnce(
       })
       .onConflictDoNothing()
       .returning({ token: verificationTokens.token });
-    if (claimed.length === 1) await uncount(transaction, reservation);
+    if (claimed.length === 1) {
+      await uncount(transaction, reservation);
+    }
   });
 }
 
@@ -652,7 +674,9 @@ export async function prunePasswordGuessWindows(
   let batches = 0;
   for (;;) {
     const remaining = budgetMs - (Date.now() - startedAt);
-    if (remaining <= 0) return { result: 'done', deleted, batches, drained: false };
+    if (remaining <= 0) {
+      return { result: 'done', deleted, batches, drained: false };
+    }
     let batchDeleted = 0;
     const result = await runWrite('prune', store, remaining, async (transaction) => {
       // `ctid` bounds one DELETE without a key to page on; the subquery re-checks `ended`.
@@ -671,10 +695,14 @@ export async function prunePasswordGuessWindows(
         .returning({ windowKind: authPasswordGuessWindows.windowKind });
       batchDeleted = removed.length;
     });
-    if (result === 'unavailable') return { result, deleted, batches, drained: false };
+    if (result === 'unavailable') {
+      return { result, deleted, batches, drained: false };
+    }
     deleted += batchDeleted;
     batches += 1;
-    if (batchDeleted < batchSize) return { result, deleted, batches, drained: true };
+    if (batchDeleted < batchSize) {
+      return { result, deleted, batches, drained: true };
+    }
   }
 }
 
@@ -703,10 +731,18 @@ async function runWrite(
  * transaction that only got a connection after the deadline never ran.
  */
 function unavailableReason(error: unknown): PasswordGuessUnavailableReason {
-  if (error instanceof DeadlinePassed) return 'pool_wait';
-  if (error instanceof CounterCapacityReached) return 'capacity';
+  if (error instanceof DeadlinePassed) {
+    return 'pool_wait';
+  }
+  if (error instanceof CounterCapacityReached) {
+    return 'capacity';
+  }
   const code = getPostgresErrorCode(error);
-  if (code === '55P03') return 'lock_wait';
-  if (code === '57014') return 'deadline';
+  if (code === '55P03') {
+    return 'lock_wait';
+  }
+  if (code === '57014') {
+    return 'deadline';
+  }
   return 'store_error';
 }

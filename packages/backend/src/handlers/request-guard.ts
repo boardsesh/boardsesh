@@ -36,7 +36,9 @@ export function createMalformedRequestRecorder(): { record: () => void; flushTim
   let refusedSinceLastLog = 0;
 
   const flushTimer = setInterval(() => {
-    if (refusedSinceLastLog === 0) return;
+    if (refusedSinceLastLog === 0) {
+      return;
+    }
     const refused = refusedSinceLastLog;
     refusedSinceLastLog = 0;
     try {
@@ -61,7 +63,9 @@ export function createMalformedRequestRecorder(): { record: () => void; flushTim
  * ended is left alone, so its last bytes still flush.
  */
 export function dropUnfinishedResponse(res: ServerResponse): void {
-  if (!res.writableEnded) res.destroy();
+  if (!res.writableEnded) {
+    res.destroy();
+  }
 }
 
 /**

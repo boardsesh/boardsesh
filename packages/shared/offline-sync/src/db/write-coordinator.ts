@@ -32,7 +32,9 @@ let reporter: ((report: WriteContentionReport) => void) | null = null;
 export function setWriteContentionReporter(listener: (report: WriteContentionReport) => void): () => void {
   reporter = listener;
   return () => {
-    if (reporter === listener) reporter = null;
+    if (reporter === listener) {
+      reporter = null;
+    }
   };
 }
 
@@ -74,7 +76,9 @@ export async function runCoordinatedWrite<T>(
 ): Promise<T> {
   const arrivedAt = Date.now();
   const budgetMs = Math.min(deadlineMs - arrivedAt, timeoutMs ?? Infinity);
-  if (budgetMs <= 0) throw new WriteQueueTimeoutError();
+  if (budgetMs <= 0) {
+    throw new WriteQueueTimeoutError();
+  }
 
   let queue = queues.get(db);
   if (!queue) {
@@ -95,9 +99,13 @@ export async function runCoordinatedWrite<T>(
       };
       const timer = setTimeout(() => {
         const position = lane.indexOf(grant);
-        if (position < 0) return;
+        if (position < 0) {
+          return;
+        }
         lane.splice(position, 1);
-        if (queue.background.length === 0) queue.bypasses = 0;
+        if (queue.background.length === 0) {
+          queue.bypasses = 0;
+        }
         resolve(false);
       }, budgetMs);
       lane.push(grant);
@@ -111,7 +119,9 @@ export async function runCoordinatedWrite<T>(
       // Only flag the same live writer, once across all waiters and retries.
       const firstSlowOwnerTimeout =
         expired && queue.owner === initialOwner && ownerHeldMs >= SLOW_OWNER_MS && !initialOwner.slowTimeoutReported;
-      if (firstSlowOwnerTimeout) initialOwner.slowTimeoutReported = true;
+      if (firstSlowOwnerTimeout) {
+        initialOwner.slowTimeoutReported = true;
+      }
       try {
         reporter({
           site,
@@ -126,7 +136,9 @@ export async function runCoordinatedWrite<T>(
         // A diagnostic failure must never fail a write or stall the handoff.
       }
     }
-    if (!acquired) throw new WriteQueueTimeoutError();
+    if (!acquired) {
+      throw new WriteQueueTimeoutError();
+    }
   } else {
     queue.owner = owner;
   }
@@ -134,7 +146,9 @@ export async function runCoordinatedWrite<T>(
   try {
     // Also check after a handoff. Timers can be delayed while the app sleeps.
     const remainingMs = initialOwner ? budgetMs - Math.max(0, Date.now() - arrivedAt) : budgetMs;
-    if (remainingMs <= 0) throw new WriteQueueTimeoutError();
+    if (remainingMs <= 0) {
+      throw new WriteQueueTimeoutError();
+    }
     // Count only live admissions. An expired handoff must neither use up a
     // foreground bypass nor reset a turn already owed to the next live page.
     queue.bypasses = priority === 'foreground' && queue.background.length > 0 ? queue.bypasses + 1 : 0;
@@ -160,7 +174,9 @@ export function runCoordinatedImmediateWrite(
     options.beforeOpen?.();
     return db.withExclusiveTransactionAsync(async (transaction) => {
       const busyMs = Math.min(remainingMs, attemptDeadline - Date.now());
-      if (busyMs <= 0) throw new WriteQueueTimeoutError();
+      if (busyMs <= 0) {
+        throw new WriteQueueTimeoutError();
+      }
       await beginImmediateWrite(transaction, busyMs);
       await task(transaction);
     });

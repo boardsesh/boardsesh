@@ -313,7 +313,9 @@ describe('saveTick with a stale sessionId (#2386)', () => {
       expect((rows as unknown as Array<{ session_id: string | null }>)[0].session_id).toBeNull();
     } finally {
       warnSpy.mockRestore();
-      if (result) await deleteTick(result.uuid);
+      if (result) {
+        await deleteTick(result.uuid);
+      }
     }
   });
 
@@ -336,7 +338,9 @@ describe('saveTick with a stale sessionId (#2386)', () => {
       `);
       expect((rows as unknown as Array<{ session_id: string | null }>)[0].session_id).toBe(sessionId);
     } finally {
-      if (result) await deleteTick(result.uuid);
+      if (result) {
+        await deleteTick(result.uuid);
+      }
       await deleteSession(sessionId);
     }
   });

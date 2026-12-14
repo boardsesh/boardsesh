@@ -121,7 +121,9 @@ async function boundedCleanup(pending: Promise<void>): Promise<void> {
       }),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -142,10 +144,14 @@ async function closeResources() {
       failures.push(new Error('Owned web OAuth browser resource cleanup failed'));
     }
   }
-  if (failures.length) throw new AggregateError(failures, 'Owned browser resource cleanup failed');
+  if (failures.length) {
+    throw new AggregateError(failures, 'Owned browser resource cleanup failed');
+  }
 }
 async function fixture(profile: { subject: string; email: string }) {
-  if (!pool || !browser) throw new Error('Missing owned browser resources');
+  if (!pool || !browser) {
+    throw new Error('Missing owned browser resources');
+  }
   const secret = randomBytes(32).toString('base64url');
   const nextAuthSecret = randomBytes(32).toString('base64url');
   for (const [name, content] of Object.entries({
@@ -155,8 +161,9 @@ async function fixture(profile: { subject: string; email: string }) {
     CURRENT_STORE_AUTH_RPC_SECRET: secret,
     NEXTAUTH_SECRET: nextAuthSecret,
     DEBUG_SQL: 'false',
-  }))
+  })) {
     vi.stubEnv(name, content);
+  }
   const backend = await startWebOAuthBackend(drizzle(pool));
   resources.push(backend);
   const harness = await startAppRouterHarness({
@@ -171,8 +178,9 @@ async function fixture(profile: { subject: string; email: string }) {
   let blocked = 0;
   await context.route('**/*', async (intercepted) => {
     const destination = new URL(intercepted.request().url());
-    if (destination.origin === harness.origin || destination.origin === harness.providerOrigin)
+    if (destination.origin === harness.origin || destination.origin === harness.providerOrigin) {
       return intercepted.continue();
+    }
     blocked += 1;
     return intercepted.abort('blockedbyclient');
   });
@@ -335,7 +343,9 @@ describe('real Chromium Apple continuation with production identity delegation',
       failures.push(new Error('Owned browser final resource cleanup failed'));
     }
     try {
-      if (browser) await boundedCleanup(browser.close());
+      if (browser) {
+        await boundedCleanup(browser.close());
+      }
     } catch {
       failures.push(new Error('Owned Chromium cleanup failed'));
     }
@@ -352,7 +362,9 @@ describe('real Chromium Apple continuation with production identity delegation',
       } catch {
         failures.push(new Error('Owned browser role lookup failed'));
       }
-      if (!roleMayExist) continue;
+      if (!roleMayExist) {
+        continue;
+      }
       for (const statement of [
         sql`REVOKE ALL PRIVILEGES ON TABLE ${sql.join(cleanupTables, sql`, `)} FROM ${sql.identifier(role)}`,
         sql`REVOKE ALL PRIVILEGES ON SCHEMA public FROM ${sql.identifier(role)}`,
@@ -365,8 +377,12 @@ describe('real Chromium Apple continuation with production identity delegation',
         }
       }
     }
-    if (!failures.length) vi.unstubAllEnvs();
-    if (failures.length) throw new AggregateError(failures, 'Owned browser final cleanup failed');
+    if (!failures.length) {
+      vi.unstubAllEnvs();
+    }
+    if (failures.length) {
+      throw new AggregateError(failures, 'Owned browser final cleanup failed');
+    }
   }, 30000);
 
   it('signs a new anonymous Apple climber in after an actual cross-site POST and same-origin continuation', async () => {

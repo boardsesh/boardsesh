@@ -26,28 +26,37 @@ let accepting = true;
 const deadline = setTimeout(() => process.exit(2), 120000);
 const send = (message: object) =>
   new Promise<void>((resolve, reject) => {
-    if (!process.send) return reject(new Error('Owned IPC unavailable'));
+    if (!process.send) {
+      return reject(new Error('Owned IPC unavailable'));
+    }
     process.send(message, (error) => (error ? reject(new Error('Owned IPC failed')) : resolve()));
   });
 const asRecord = (input: unknown): Record<string, unknown> => {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid owned input');
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new Error('Invalid owned input');
+  }
   return input as Record<string, unknown>;
 };
 
 async function start(input: Record<string, unknown>) {
-  if (input.webOAuthIdentity && (input.compound || input.sessionPublicationProof))
+  if (input.webOAuthIdentity && (input.compound || input.sessionPublicationProof)) {
     throw new Error('Owned identity proof requires its independent route mode');
+  }
   const webOAuthIdentity = input.webOAuthIdentity ? asRecord(input.webOAuthIdentity) : undefined;
   const compound = input.compound ? asRecord(input.compound) : undefined;
   const publicationPasswordBackend = input.publicationPasswordBackend
     ? asRecord(input.publicationPasswordBackend)
     : undefined;
-  if ((publicationPasswordBackend || input.publicationTopology) && input.sessionPublicationProof !== true)
+  if ((publicationPasswordBackend || input.publicationTopology) && input.sessionPublicationProof !== true) {
     throw new Error('Publication options require their explicit proof');
+  }
   for (const backend of [webOAuthIdentity, compound, publicationPasswordBackend]) {
-    if (!backend) continue;
-    if (typeof backend.origin !== 'string' || typeof backend.secret !== 'string')
+    if (!backend) {
+      continue;
+    }
+    if (typeof backend.origin !== 'string' || typeof backend.secret !== 'string') {
       throw new Error('Owned backend origin required');
+    }
     const destination = new URL(backend.origin);
     if (
       destination.origin !== backend.origin ||
@@ -60,8 +69,9 @@ async function start(input: Record<string, unknown>) {
       destination.pathname !== '/' ||
       destination.search ||
       destination.hash
-    )
+    ) {
       throw new Error('Unowned backend origin refused');
+    }
   }
   const webOAuthConsole = webOAuthIdentity ? installWebOAuthConsoleObserver() : undefined;
   phase = 'provider';
@@ -134,14 +144,21 @@ async function start(input: Record<string, unknown>) {
       let bytes = 0;
       for await (const chunk of request as AsyncIterable<Buffer>) {
         bytes += chunk.length;
-        if (bytes > 32768) throw new Error('Owned App Router body limit');
+        if (bytes > 32768) {
+          throw new Error('Owned App Router body limit');
+        }
         chunks.push(chunk);
       }
       const { NextRequest: RequestConstructor } = webRequire('next/server') as { NextRequest: typeof NextRequest };
       const headers = new Headers();
       for (const [name, content] of Object.entries(request.headers)) {
-        if (typeof content === 'string') headers.set(name, content);
-        else if (content) for (const member of content) headers.append(name, member);
+        if (typeof content === 'string') {
+          headers.set(name, content);
+        } else if (content) {
+          for (const member of content) {
+            headers.append(name, member);
+          }
+        }
       }
       headers.set('x-forwarded-host', new URL(origin).host);
       headers.set('x-forwarded-proto', 'https');
@@ -175,17 +192,20 @@ async function start(input: Record<string, unknown>) {
       const context = { params: Promise.resolve({ nextauth: parameters }) };
       const invoke = () => (current.method === 'POST' ? route.POST(current, context) : route.GET(current, context));
       const result = await requestStorage.run(current, async () => {
-        if (passwordPath && current.method === 'POST' && setPasswordRoute) return setPasswordRoute.POST(current);
+        if (passwordPath && current.method === 'POST' && setPasswordRoute) {
+          return setPasswordRoute.POST(current);
+        }
         if (input.sessionPublicationProof === true && current.nextUrl.pathname === '/__proof/server-session') {
           const { getServerSession } = webRequire(
             'next-auth/next',
           ) as typeof import('../../../../../../web/node_modules/next-auth/next');
           return Response.json(await getServerSession(options));
         }
-        if (input.sessionPublicationProof === true && current.nextUrl.pathname === '/__proof/page')
+        if (input.sessionPublicationProof === true && current.nextUrl.pathname === '/__proof/page') {
           return new Response('<!doctype html><html><body>Owned publication proof page</body></html>', {
             headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
           });
+        }
         return delegate ? delegate.run(current, invoke) : invoke();
       });
       publicationCors?.(current)?.applyHeaders?.(result);
@@ -197,7 +217,9 @@ async function start(input: Record<string, unknown>) {
         const gateId = armedResponseGate;
         armedResponseGate = undefined;
         const gate = responseGates.get(gateId);
-        if (!gate) throw new Error('Missing owned publication response gate');
+        if (!gate) {
+          throw new Error('Missing owned publication response gate');
+        }
         const authCookies = result.headers
           .getSetCookie()
           .filter((header) => /^(?:__Secure-)?next-auth\.session-token(?:\.\d+)?=/.test(header));
@@ -221,14 +243,18 @@ async function start(input: Record<string, unknown>) {
           ]);
           observation.released = true;
         } finally {
-          if (timer) clearTimeout(timer);
+          if (timer) {
+            clearTimeout(timer);
+          }
           responseGates.delete(gateId);
         }
       }
       if (input.browserIdentity && current.nextUrl.pathname === '/api/auth/signin/apple' && result.status === 302) {
         const originalCookies = result.headers.getSetCookie();
         const authorization = result.headers.get('Location');
-        if (!authorization) throw new Error('Missing configured browser provider redirect');
+        if (!authorization) {
+          throw new Error('Missing configured browser provider redirect');
+        }
         const callback = providers.authorize(
           authorization,
           asRecord(input.browserIdentity) as unknown as ConfiguredIdentity,
@@ -240,9 +266,15 @@ async function start(input: Record<string, unknown>) {
           count: originalCookies.length,
         });
       }
-      for (const [name, content] of result.headers) if (name !== 'set-cookie') response.setHeader(name, content);
+      for (const [name, content] of result.headers) {
+        if (name !== 'set-cookie') {
+          response.setHeader(name, content);
+        }
+      }
       const cookies = result.headers.getSetCookie();
-      if (cookies.length) response.setHeader('Set-Cookie', cookies);
+      if (cookies.length) {
+        response.setHeader('Set-Cookie', cookies);
+      }
       observations.forwardedCookies.push({
         preserved: JSON.stringify(cookies) === JSON.stringify(response.getHeader('set-cookie') ?? []),
         count: cookies.length,
@@ -250,7 +282,9 @@ async function start(input: Record<string, unknown>) {
       response.writeHead(result.status);
       response.end(Buffer.from(await result.arrayBuffer()));
     })().catch(() => {
-      if (!response.headersSent) response.writeHead(503, { 'Cache-Control': 'no-store' });
+      if (!response.headersSent) {
+        response.writeHead(503, { 'Cache-Control': 'no-store' });
+      }
       response.end('Owned proof unavailable');
     });
     active.add(pending);
@@ -267,10 +301,14 @@ async function start(input: Record<string, unknown>) {
     server.listen(0, '127.0.0.1', resolve);
   });
   const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Owned app bind failed');
+  if (!address || typeof address === 'string') {
+    throw new Error('Owned app bind failed');
+  }
   origin = `https://${input.publicationTopology === 'shared-domain' ? 'www.boardsesh.test' : 'localhost'}:${address.port}`;
   if (input.sessionPublicationProof === true) {
-    if (input.compound) throw new Error('Publication proof requires unchanged stock authority');
+    if (input.compound) {
+      throw new Error('Publication proof requires unchanged stock authority');
+    }
     // A second same-site origin supplies only an owned browser page. Actual
     // authentication still reaches the first listener's public route exports.
     peerServer = https.createServer(providers.tls, (request, response) => {
@@ -292,7 +330,9 @@ async function start(input: Record<string, unknown>) {
       peerServer!.listen(0, '127.0.0.1', resolve);
     });
     const peerAddress = peerServer.address();
-    if (!peerAddress || typeof peerAddress === 'string') throw new Error('Owned peer bind failed');
+    if (!peerAddress || typeof peerAddress === 'string') {
+      throw new Error('Owned peer bind failed');
+    }
     peerOrigin = `https://${input.publicationTopology === 'shared-domain' ? 'app.boardsesh.test' : 'localhost'}:${peerAddress.port}`;
   }
   providers.registerRedirect(origin);
@@ -354,10 +394,14 @@ async function start(input: Record<string, unknown>) {
     const pending = (async () => {
       try {
         const currentYoga = yoga;
-        if (!currentYoga) throw new Error('Owned admission is not ready');
+        if (!currentYoga) {
+          throw new Error('Owned admission is not ready');
+        }
         await currentYoga.handle(request, response);
       } catch {
-        if (!response.headersSent) response.writeHead(503, { 'Content-Type': 'application/json' });
+        if (!response.headersSent) {
+          response.writeHead(503, { 'Content-Type': 'application/json' });
+        }
         response.end(JSON.stringify({ error: 'unavailable' }));
       }
     })();
@@ -375,7 +419,9 @@ async function start(input: Record<string, unknown>) {
     admissionServer!.listen(0, '127.0.0.1', resolve);
   });
   const admissionAddress = admissionServer.address();
-  if (!admissionAddress || typeof admissionAddress === 'string') throw new Error('Owned admission bind failed');
+  if (!admissionAddress || typeof admissionAddress === 'string') {
+    throw new Error('Owned admission bind failed');
+  }
   admissionOrigin = `http://127.0.0.1:${admissionAddress.port}`;
   process.env.BACKEND_INTERNAL_URL = `${admissionOrigin}/graphql`;
   process.env.NEXT_PUBLIC_WS_URL = `${admissionOrigin.replace('http:', 'ws:')}/graphql`;
@@ -388,8 +434,9 @@ async function start(input: Record<string, unknown>) {
   const originalHttps = nativeHttps.request;
   mock.method(nativeHttps, 'request', (url: string | URL, options: https.RequestOptions) => {
     const parsed = new URL(url);
-    if (!providers.allowedDestinations.has(`${parsed.origin}${parsed.pathname}`) || options.agent !== providers.agent)
+    if (!providers.allowedDestinations.has(`${parsed.origin}${parsed.pathname}`) || options.agent !== providers.agent) {
       throw new Error('Unowned HTTPS request refused');
+    }
     return originalHttps(url, options);
   });
   mock.method(nativeHttp, 'request', () => {
@@ -423,8 +470,9 @@ async function start(input: Record<string, unknown>) {
       destination.hash ||
       destination.username ||
       destination.password
-    )
+    ) {
       throw new Error('Unowned fetch refused');
+    }
     const response = await originalFetch(address, { ...settings, redirect: 'error' });
     if (allowedAdmission && response.status === 503) {
       const result = asRecord(await response.clone().json());
@@ -434,8 +482,9 @@ async function start(input: Record<string, unknown>) {
           const extensions = asRecord(asRecord(error).extensions);
           return extensions.code === 'SERVICE_UNAVAILABLE';
         })
-      )
+      ) {
         observations.admission.unavailableResponses += 1;
+      }
     }
     if (
       allowedWebIdentity &&
@@ -470,11 +519,18 @@ async function start(input: Record<string, unknown>) {
   // Observe instrumentation failures without retaining SQL, owners, or tokens.
   // The activity recorder is deliberately denied INSERT by the existing role.
   const observeActivityFailure = (entry: Record<string | symbol, unknown>) => {
-    if (typeof entry.message !== 'string' || !entry.message.startsWith('[UserActivity] Failed to record user activity'))
+    if (
+      typeof entry.message !== 'string' ||
+      !entry.message.startsWith('[UserActivity] Failed to record user activity')
+    ) {
       return;
+    }
     const error = entry[Symbol.for('boardsesh.errorInstance')] ?? entry;
-    if (getPostgresErrorCode(error) === '42501') observations.admission.activityPermissionDeniedLogs += 1;
-    else observations.admission.activityOtherFailure += 1;
+    if (getPostgresErrorCode(error) === '42501') {
+      observations.admission.activityPermissionDeniedLogs += 1;
+    } else {
+      observations.admission.activityOtherFailure += 1;
+    }
   };
   logger.on('data', observeActivityFailure);
   yoga = createYogaInstance();
@@ -503,15 +559,18 @@ async function start(input: Record<string, unknown>) {
     ...options.events,
     async createUser(parameters) {
       observations.events.push('createUser');
-      if (createUser) await createUser(parameters);
+      if (createUser) {
+        await createUser(parameters);
+      }
     },
     async linkAccount() {
       observations.events.push('linkAccount');
     },
     async signIn() {
       observations.events.push('signIn');
-      if (webOAuthIdentity && input.faults && asRecord(input.faults).failEvent === true)
+      if (webOAuthIdentity && input.faults && asRecord(input.faults).failEvent === true) {
         throw new Error('Owned late sign-in event failed');
+      }
     },
   };
   options.logger = {
@@ -529,7 +588,9 @@ async function start(input: Record<string, unknown>) {
       },
     };
   }
-  if (input.sessionPublicationProof === true) publicationObserver = observeSessionPublication(options, jwt);
+  if (input.sessionPublicationProof === true) {
+    publicationObserver = observeSessionPublication(options, jwt);
+  }
   if (compound) {
     const publicJwt = webRequire('next-auth/jwt') as {
       encode: Parameters<typeof installAppRouterFixtureDelegate>[0]['encode'];
@@ -556,7 +617,9 @@ async function start(input: Record<string, unknown>) {
                   }),
                 ]);
               } finally {
-                if (timer) clearTimeout(timer);
+                if (timer) {
+                  clearTimeout(timer);
+                }
               }
             }
           : undefined,
@@ -565,10 +628,11 @@ async function start(input: Record<string, unknown>) {
   route = (await import(
     new URL('../../../../../../web/app/api/auth/[...nextauth]/route.ts', import.meta.url).href
   )) as typeof route;
-  if (publicationPasswordBackend)
+  if (publicationPasswordBackend) {
     setPasswordRoute = (await import(
       new URL('../../../../../../web/app/api/internal/set-password/route.ts', import.meta.url).href
     )) as typeof setPasswordRoute;
+  }
   if (input.publicationTopology === 'shared-domain') {
     const cors = (await import(
       new URL('../../../../../../web/app/lib/auth/cross-subdomain-cors.ts', import.meta.url).href
@@ -589,8 +653,9 @@ async function start(input: Record<string, unknown>) {
           typeof command.gateId !== 'string' ||
           !['/api/auth/session', '/api/auth/callback/apple', '/api/internal/set-password'].includes(responsePath) ||
           !/^[a-f0-9-]{36}$/i.test(command.gateId)
-        )
+        ) {
           throw new Error('Invalid owned publication gate');
+        }
         let release = () => {};
         const pending = new Promise<void>((resolve) => {
           release = resolve;
@@ -601,8 +666,9 @@ async function start(input: Record<string, unknown>) {
         return send({ kind: 'reply', id, result: true });
       }
       if (command.action === 'release-session-response') {
-        if (input.sessionPublicationProof !== true || typeof command.gateId !== 'string')
+        if (input.sessionPublicationProof !== true || typeof command.gateId !== 'string') {
           throw new Error('Invalid owned publication release');
+        }
         const gate = responseGates.get(String(command.gateId));
         if (armedResponseGate === command.gateId) {
           armedResponseGate = undefined;
@@ -623,7 +689,7 @@ async function start(input: Record<string, unknown>) {
         );
         return send({ kind: 'reply', id, result });
       }
-      if (command.action === 'snapshot')
+      if (command.action === 'snapshot') {
         return send({
           kind: 'reply',
           id,
@@ -635,12 +701,14 @@ async function start(input: Record<string, unknown>) {
             webOAuthConsole: webOAuthConsole?.snapshot(),
           },
         });
-      if (command.action === 'decode')
+      }
+      if (command.action === 'decode') {
         return send({
           kind: 'reply',
           id,
           result: await jwt.decode({ token: String(command.token), secret: String(input.secret) }),
         });
+      }
       if (command.action === 'encode') {
         let maxAge = 3600;
         if (command.maxAge !== undefined) {
@@ -650,8 +718,9 @@ async function start(input: Record<string, unknown>) {
             !Number.isFinite(command.maxAge) ||
             command.maxAge < -86400 ||
             command.maxAge > 2592000
-          )
+          ) {
             throw new Error('Invalid owned encode lifetime');
+          }
           maxAge = command.maxAge;
         }
         return send({
@@ -662,14 +731,22 @@ async function start(input: Record<string, unknown>) {
       }
       if (command.action === 'stop') {
         accepting = false;
-        for (const gate of responseGates.values()) gate.release();
+        for (const gate of responseGates.values()) {
+          gate.release();
+        }
         server.closeAllConnections();
         peerServer?.closeAllConnections();
         admissionServer?.closeAllConnections();
-        for (const socket of sockets) socket.destroy();
+        for (const socket of sockets) {
+          socket.destroy();
+        }
         await new Promise<void>((resolve) => server.close(() => resolve()));
-        if (peerServer) await new Promise<void>((resolve) => peerServer!.close(() => resolve()));
-        if (admissionServer) await new Promise<void>((resolve) => admissionServer!.close(() => resolve()));
+        if (peerServer) {
+          await new Promise<void>((resolve) => peerServer!.close(() => resolve()));
+        }
+        if (admissionServer) {
+          await new Promise<void>((resolve) => admissionServer!.close(() => resolve()));
+        }
         await Promise.allSettled(active);
         logger.removeListener('data', observeActivityFailure);
         const { closePool, closeReadPool } = await import('@boardsesh/db/client');

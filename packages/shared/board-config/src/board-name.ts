@@ -58,11 +58,19 @@ export function isSizeScopedBoard(boardType: string): boolean {
  * share one source of truth for board-name casing.
  */
 export function formatBoardDisplayName(boardType: string): string {
-  if (boardType === 'moonboard') return 'MoonBoard';
-  if (boardType === 'quantum') return 'Quantum Board';
-  if (boardType === 'soill') return 'So iLL';
+  if (boardType === 'moonboard') {
+    return 'MoonBoard';
+  }
+  if (boardType === 'quantum') {
+    return 'Quantum Board';
+  }
+  if (boardType === 'soill') {
+    return 'So iLL';
+  }
   // Not "Spray": the board type names a kind of wall, not a brand, so the label
   // has to say what it is. `SPRAY_DISPLAY_NAME` is the same string.
-  if (boardType === 'spray') return 'Spray wall';
+  if (boardType === 'spray') {
+    return 'Spray wall';
+  }
   return boardType.charAt(0).toUpperCase() + boardType.slice(1);
 }

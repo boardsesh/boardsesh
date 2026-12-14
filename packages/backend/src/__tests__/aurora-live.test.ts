@@ -330,10 +330,18 @@ describe('Aurora viewer-driven lifecycle', () => {
     async (staleReason) => {
       const instance = poller();
       vi.mocked(getAuroraLiveToken).mockImplementationOnce(async () => {
-        if (staleReason === 'redis') vi.spyOn(redisClientManager, 'isRedisConnected').mockReturnValue(false);
-        if (staleReason === 'owner-lease') await publisher.del(`aurora-live:${boardId}:owner`);
-        if (staleReason === 'global-flag') vi.stubEnv('AURORA_LIVE_SYNC_ENABLED', '0');
-        if (staleReason === 'board-allowlist') vi.stubEnv('AURORA_LIVE_SYNC_BOARDS', '');
+        if (staleReason === 'redis') {
+          vi.spyOn(redisClientManager, 'isRedisConnected').mockReturnValue(false);
+        }
+        if (staleReason === 'owner-lease') {
+          await publisher.del(`aurora-live:${boardId}:owner`);
+        }
+        if (staleReason === 'global-flag') {
+          vi.stubEnv('AURORA_LIVE_SYNC_ENABLED', '0');
+        }
+        if (staleReason === 'board-allowlist') {
+          vi.stubEnv('AURORA_LIVE_SYNC_BOARDS', '');
+        }
         return 'test-session';
       });
       instance.watch(boardId, userId, 'coordination-socket');

@@ -407,8 +407,9 @@ describe('account consent synchronization', () => {
     const writeAccountConsent = vi.fn(async (_accountId: string, _input: ConsentSyncInput) => grant);
     writeAccountConsent.mockReturnValueOnce(withdrawal.promise).mockResolvedValueOnce(externalDenial);
     const persistPendingDecision = vi.fn(async (_accountId: string, decision: PendingConsentDecision | null) => {
-      if (decision?.record.analytics === 'granted' && decision.basedOnDecidedAt === completedDenial.decidedAt)
+      if (decision?.record.analytics === 'granted' && decision.basedOnDecidedAt === completedDenial.decidedAt) {
         await rebasedStorageWrite.promise;
+      }
     });
     const coordinator = createConsentSyncCoordinator({
       initialRecord: grant,
@@ -624,7 +625,9 @@ describe('account consent synchronization', () => {
             (input.basedOnDecidedAt === null
               ? current.analytics !== 'granted'
               : current.decidedAt !== input.basedOnDecidedAt);
-        if (stale) return current;
+        if (stale) {
+          return current;
+        }
         nextSecond += 1;
         const { analytics, version, source } = input;
         rows.push({ analytics, version, source, decidedAt: `2026-10-08T13:00:0${nextSecond}.000Z` });

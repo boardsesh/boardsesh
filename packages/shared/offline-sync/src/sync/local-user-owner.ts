@@ -85,7 +85,9 @@ export async function assertLocalUserDataOwner(
   if (stampedUserId === null) {
     return currentUserId && (await holdsAnotherAccountsRows(db, currentUserId)) ? 'mismatch' : 'unstamped';
   }
-  if (!currentUserId) return 'mismatch';
+  if (!currentUserId) {
+    return 'mismatch';
+  }
   return stampedUserId === currentUserId ? 'ok' : 'mismatch';
 }
 
@@ -103,7 +105,9 @@ export async function assertLocalUserDataOwner(
  * wipe of a previous account's rows.
  */
 export async function isLocalDataStampedFor(db: SqlExecutor, userId: string | null | undefined): Promise<boolean> {
-  if (!userId) return false;
+  if (!userId) {
+    return false;
+  }
   return (await getLocalUserId(db)) === userId;
 }
 
@@ -152,6 +156,8 @@ export async function canServeLocalUserData(
   db: SqlExecutor,
   currentUserId: string | null | undefined,
 ): Promise<boolean> {
-  if ((await assertLocalUserDataOwner(db, currentUserId)) !== 'ok') return false;
+  if ((await assertLocalUserDataOwner(db, currentUserId)) !== 'ok') {
+    return false;
+  }
   return isUserDataComplete(db);
 }

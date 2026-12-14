@@ -10,20 +10,28 @@ const APPLE_ADS_MUTATION_NAME = 'exchangeAppleAdsAttribution';
  */
 export function sanitizeAppleAdsGraphqlError(error: GraphQLError): GraphQLError {
   const sourceBodies = [error.source?.body, ...(error.nodes ?? []).map((node) => node.loc?.source.body)];
-  if (!sourceBodies.some((source) => source?.includes(APPLE_ADS_MUTATION_NAME))) return error;
+  if (!sourceBodies.some((source) => source?.includes(APPLE_ADS_MUTATION_NAME))) {
+    return error;
+  }
   return new GraphQLError('Apple Ads attribution request could not be processed', {
     extensions: { code: 'BAD_USER_INPUT' },
   });
 }
 
 export function sanitizeAppleAdsLogArgument(argument: unknown): unknown {
-  if (argument instanceof GraphQLError) return sanitizeAppleAdsGraphqlError(argument);
-  if (Array.isArray(argument)) return argument.map(sanitizeAppleAdsLogArgument);
+  if (argument instanceof GraphQLError) {
+    return sanitizeAppleAdsGraphqlError(argument);
+  }
+  if (Array.isArray(argument)) {
+    return argument.map(sanitizeAppleAdsLogArgument);
+  }
   return argument;
 }
 
 function sanitizeResult(result: ExecutionResult): ExecutionResult {
-  if (!result.errors) return result;
+  if (!result.errors) {
+    return result;
+  }
   return { ...result, errors: result.errors.map(sanitizeAppleAdsGraphqlError) };
 }
 
@@ -31,7 +39,9 @@ function sanitizeResult(result: ExecutionResult): ExecutionResult {
 export function appleAdsTokenPrivacyPlugin(): Plugin {
   return {
     onResultProcess({ result, setResult }) {
-      if (Symbol.asyncIterator in result) return;
+      if (Symbol.asyncIterator in result) {
+        return;
+      }
       setResult(Array.isArray(result) ? result.map(sanitizeResult) : sanitizeResult(result));
     },
   };

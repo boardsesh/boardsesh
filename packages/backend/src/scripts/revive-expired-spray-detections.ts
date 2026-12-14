@@ -81,7 +81,9 @@ export class RevivalArgumentError extends Error {
 const ISO_TIMESTAMP_WITH_ZONE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
 
 function parseTimestamp(flag: string, argument: string | undefined): Date | null {
-  if (argument === undefined) return null;
+  if (argument === undefined) {
+    return null;
+  }
   const parsed = new Date(argument);
   // A zone is required: a bare local time would mean a different window on
   // every operator's machine.
@@ -97,21 +99,31 @@ export function parseArgs(argv: readonly string[]): RevivalOptions {
   for (let index = 0; index < argv.length; index++) {
     const flag = argv[index];
     if (flag === '--apply') {
-      if (apply) throw new RevivalArgumentError('Duplicate option: --apply');
+      if (apply) {
+        throw new RevivalArgumentError('Duplicate option: --apply');
+      }
       apply = true;
     } else if (flag === '--since' || flag === '--until') {
-      if (timestamps.has(flag)) throw new RevivalArgumentError(`Duplicate option: ${flag}`);
+      if (timestamps.has(flag)) {
+        throw new RevivalArgumentError(`Duplicate option: ${flag}`);
+      }
       const argument = argv[++index];
-      if (!argument || argument.startsWith('--')) throw new RevivalArgumentError(`${flag} requires an ISO timestamp`);
+      if (!argument || argument.startsWith('--')) {
+        throw new RevivalArgumentError(`${flag} requires an ISO timestamp`);
+      }
       timestamps.set(flag, argument);
     } else {
       throw new RevivalArgumentError(`Unknown option: ${flag}`);
     }
   }
   const since = parseTimestamp('--since', timestamps.get('--since'));
-  if (!since) throw new RevivalArgumentError('--since is required');
+  if (!since) {
+    throw new RevivalArgumentError('--since is required');
+  }
   const until = parseTimestamp('--until', timestamps.get('--until'));
-  if (until && until.getTime() <= since.getTime()) throw new RevivalArgumentError('--until must be after --since');
+  if (until && until.getTime() <= since.getTime()) {
+    throw new RevivalArgumentError('--until must be after --since');
+  }
   return { since, until, apply };
 }
 
@@ -152,11 +164,19 @@ async function revivalBlocker(
     )
     .where(eq(sprayWalls.id, expired.wallId))
     .limit(1);
-  if (!source || source.wall.deletedAt) return 'wall-deleted';
-  if (source.wall.archivedAt) return 'wall-archived';
-  if (!source.board || source.board.deletedAt) return 'board-deleted';
+  if (!source || source.wall.deletedAt) {
+    return 'wall-deleted';
+  }
+  if (source.wall.archivedAt) {
+    return 'wall-archived';
+  }
+  if (!source.board || source.board.deletedAt) {
+    return 'board-deleted';
+  }
   const { version, board } = source;
-  if (!version || version.status !== 'draft') return 'not-draft';
+  if (!version || version.status !== 'draft') {
+    return 'not-draft';
+  }
   if (
     version.photoKey !== expired.photoKey ||
     version.photoWidth !== expired.photoWidth ||
@@ -170,7 +190,9 @@ async function revivalBlocker(
     .where(and(eq(sprayWallDetections.versionId, version.id), eq(sprayWallDetections.photoKey, expired.photoKey)))
     .orderBy(desc(sprayWallDetections.createdAt), desc(sprayWallDetections.id))
     .limit(1);
-  if (latest?.id !== expired.id) return 'superseded';
+  if (latest?.id !== expired.id) {
+    return 'superseded';
+  }
   // The climber edited holds by hand while waiting: placed one on this draft,
   // or took one off. A late proposal would sit on top of their work, so leave
   // this draft alone.
@@ -184,9 +206,13 @@ async function revivalBlocker(
       ),
     )
     .limit(1);
-  if (editedHold) return 'manual-edits';
+  if (editedHold) {
+    return 'manual-edits';
+  }
   // The same rule `loadEditableWall` applies to the API request.
-  if (!(await canEditBoard(requestedBy, board, transaction))) return 'no-edit-access';
+  if (!(await canEditBoard(requestedBy, board, transaction))) {
+    return 'no-edit-access';
+  }
   return null;
 }
 
@@ -195,12 +221,18 @@ async function decide(
   boss: Pick<PgBoss, 'send'> | null,
 ): Promise<Pick<RevivalDecision, 'decision' | 'revivedId'>> {
   const requestedBy = expired.requestedBy;
-  if (!requestedBy) return { decision: 'skip:requester-gone', revivedId: null };
+  if (!requestedBy) {
+    return { decision: 'skip:requester-gone', revivedId: null };
+  }
   return db.transaction(
     async (transaction): Promise<Pick<RevivalDecision, 'decision' | 'revivedId'>> => {
       const blocker = await revivalBlocker(transaction, expired, requestedBy);
-      if (blocker) return { decision: `skip:${blocker}`, revivedId: null };
-      if (!boss) return { decision: 'revive', revivedId: null };
+      if (blocker) {
+        return { decision: `skip:${blocker}`, revivedId: null };
+      }
+      if (!boss) {
+        return { decision: 'revive', revivedId: null };
+      }
       // No hourly limit on this path. The limit stops one client flooding the
       // detector; these are requests the climber already made once, and one
       // person can have more expired imports than the limit allows in an hour.
@@ -233,7 +265,9 @@ async function decide(
  * parameters, which here include the requester's id and the photo key.
  */
 export function describeFailure(error: unknown): string {
-  if (error instanceof RevivalArgumentError) return error.message;
+  if (error instanceof RevivalArgumentError) {
+    return error.message;
+  }
   const errorClass = error instanceof Error ? error.constructor.name || error.name : typeof error;
   const code = getPostgresErrorCode(error);
   // A code is an identifier such as `23503` or `ECONNREFUSED`; anything else is dropped.
@@ -306,7 +340,9 @@ async function main(argv: readonly string[]): Promise<void> {
       `${LOG_PREFIX} ${decisions.length} expired import(s) from ${window}: ` +
         `${revived} ${options.apply ? 'revived' : 'to revive'}, ${decisions.length - revived} skipped.`,
     );
-    if (!options.apply) report(`${LOG_PREFIX} dry run: nothing was written. Re-run with --apply to queue them.`);
+    if (!options.apply) {
+      report(`${LOG_PREFIX} dry run: nothing was written. Re-run with --apply to queue them.`);
+    }
   } finally {
     await boss?.stop({ graceful: false, close: true });
   }

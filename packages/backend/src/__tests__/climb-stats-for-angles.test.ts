@@ -193,7 +193,9 @@ describe('climbStatsForClimbs resolver', () => {
     expect(aliasWhereMock).toHaveBeenCalledTimes(1);
     expect(whereMock).toHaveBeenCalledTimes(1);
     const { params } = new PgDialect().sqlToQuery(whereMock.mock.calls[0]?.[0] as SQL);
-    for (const climbUuid of climbUuids) expect(params).toContain(climbUuid);
+    for (const climbUuid of climbUuids) {
+      expect(params).toContain(climbUuid);
+    }
   });
 
   it('requires authentication before spending the shared rate-limit bucket', async () => {

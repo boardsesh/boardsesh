@@ -69,9 +69,15 @@ const isPresent = (value: unknown): boolean => value !== null && value !== undef
 
 // Earliest non-null created_at wins; nulls sort last.
 function compareCreatedAt(first: string | null, second: string | null): number {
-  if (first === second) return 0;
-  if (first === null) return 1;
-  if (second === null) return -1;
+  if (first === second) {
+    return 0;
+  }
+  if (first === null) {
+    return 1;
+  }
+  if (second === null) {
+    return -1;
+  }
   return first < second ? -1 : 1;
 }
 
@@ -104,9 +110,13 @@ function backfillField<Field extends MergeableBetaLinkField>(
   remove: BetaLinkRow[],
   field: Field,
 ): void {
-  if (isPresent(keep[field])) return;
+  if (isPresent(keep[field])) {
+    return;
+  }
   const donor = remove.find((row) => isPresent(row[field]));
-  if (donor) backfill[field] = donor[field];
+  if (donor) {
+    backfill[field] = donor[field];
+  }
 }
 
 // A dedupe that keeps the video_identity row can otherwise drop an `angle` or
@@ -143,13 +153,18 @@ export function groupDuplicateBetaLinks(rows: BetaLinkRow[]): BetaLinkDuplicateG
   for (const row of rows) {
     const key = betaLinkDedupeKey(row);
     const existing = byKey.get(key);
-    if (existing) existing.push(row);
-    else byKey.set(key, [row]);
+    if (existing) {
+      existing.push(row);
+    } else {
+      byKey.set(key, [row]);
+    }
   }
 
   const groups: BetaLinkDuplicateGroup[] = [];
   for (const [key, list] of byKey) {
-    if (list.length < 2) continue;
+    if (list.length < 2) {
+      continue;
+    }
     const { keep, remove, backfill } = chooseBetaLinkToKeep(list);
     groups.push({ key, keep, remove, backfill });
   }

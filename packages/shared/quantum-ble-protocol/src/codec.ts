@@ -119,7 +119,9 @@ export function quantumCrc16Modbus(bytes: Uint8Array): number {
 }
 
 export function quantumFrameHasValidCrc(frame: Uint8Array): boolean {
-  if (frame.length < 4) return false;
+  if (frame.length < 4) {
+    return false;
+  }
   const body = frame.slice(0, -2);
   const expected = quantumCrc16Modbus(body);
   const received = (frame[frame.length - 2] << 8) | frame[frame.length - 1];
@@ -151,7 +153,9 @@ export function encodeQuantumActivation({
   animation = 0,
   swipe = false,
 }: QuantumActivation): Uint8Array {
-  if (diodeIds.length === 0) throw new RangeError('Quantum activation requires at least one diode');
+  if (diodeIds.length === 0) {
+    throw new RangeError('Quantum activation requires at least one diode');
+  }
   if (diodeIds.length > QUANTUM_MAX_DIODE_IDS) {
     throw new RangeError(`Quantum activation is limited to ${QUANTUM_MAX_DIODE_IDS} diodes`);
   }
@@ -273,16 +277,22 @@ export function quantumControllerFailureFromCode(code: number): QuantumControlle
  * shape; callers must still use {@link parseQuantumBroadcast} before trusting it.
  */
 export function quantumBroadcastLength(framePrefix: Uint8Array): number | undefined {
-  if (framePrefix.length < 2 || framePrefix[0] !== 1) return undefined;
+  if (framePrefix.length < 2 || framePrefix[0] !== 1) {
+    return undefined;
+  }
   const rawCommand = framePrefix[1];
 
-  if ((rawCommand & 0x80) !== 0) return 3;
+  if ((rawCommand & 0x80) !== 0) {
+    return 3;
+  }
 
   switch (rawCommand) {
     case QuantumCommand.ACTIVATE_WALL:
     case QuantumCommand.BOARD_SWIPE:
     case QuantumCommand.REQUEST_USER_ROUTE_LIST: {
-      if (framePrefix.length < 4) return undefined;
+      if (framePrefix.length < 4) {
+        return undefined;
+      }
       const playerCount = framePrefix[2];
       return 4 + playerCount * QUANTUM_PLAYER_RECORD_BYTES;
     }
@@ -299,7 +309,9 @@ export function quantumBroadcastLength(framePrefix: Uint8Array): number | undefi
 
 export function parseQuantumBroadcast(frame: Uint8Array): QuantumBroadcast | undefined {
   const expectedLength = quantumBroadcastLength(frame);
-  if (expectedLength === undefined || frame.length < expectedLength) return undefined;
+  if (expectedLength === undefined || frame.length < expectedLength) {
+    return undefined;
+  }
 
   const rawCommand = frame[1];
   if ((rawCommand & 0x80) !== 0) {
@@ -354,15 +366,21 @@ export type QuantumControllerMetadata = {
 };
 
 export function parseQuantumControllerMetadata(bytes: Uint8Array): QuantumControllerMetadata | undefined {
-  if (bytes.length !== 41) return undefined;
+  if (bytes.length !== 41) {
+    return undefined;
+  }
 
   const controllerType = bytes[34];
   const model = QUANTUM_MODEL_BY_CONTROLLER_TYPE.get(controllerType);
-  if (!model) return undefined;
+  if (!model) {
+    return undefined;
+  }
 
   const columns = (bytes[35] << 8) | bytes[36];
   const rows = (bytes[37] << 8) | bytes[38];
-  if (columns !== model.columns || rows !== model.rows) return undefined;
+  if (columns !== model.columns || rows !== model.rows) {
+    return undefined;
+  }
 
   return { model, controllerType, columns, rows };
 }

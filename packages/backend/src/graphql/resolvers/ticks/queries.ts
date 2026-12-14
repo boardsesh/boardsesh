@@ -88,7 +88,9 @@ function logbookClimbVisibleCondition(viewerUserId: string | null): SQL {
     },
     viewerUserId,
   );
-  if (!viewerUserId) return draftVisible;
+  if (!viewerUserId) {
+    return draftVisible;
+  }
   return or(
     draftVisible,
     and(isNotNull(dbSchema.boardClimbs.publishedAt), eq(dbSchema.boardseshTicks.userId, viewerUserId)),
@@ -262,7 +264,9 @@ async function fetchUserBetaClimbKeys(
   tickUuids: string[],
   viewerId?: string | null,
 ): Promise<Set<string>> {
-  if (climbUuids.length === 0) return new Set();
+  if (climbUuids.length === 0) {
+    return new Set();
+  }
   const profileRows = await db
     .select({ instagramUrl: dbSchema.userProfiles.instagramUrl })
     .from(dbSchema.userProfiles)
@@ -591,9 +595,13 @@ export const tickQueries = {
       // leaving one out never changes the row set — only the fields it feeds.
       // Boardsesh grade at the tick's OWN angle (aliases resolved above). LEFT JOIN
       // so an ungraded climb still returns; the grade fields come back NULL.
-      if (needsGrades) query.leftJoin(dbSchema.boardClimbGrades, BOARDSESH_GRADE_TICK_JOIN);
+      if (needsGrades) {
+        query.leftJoin(dbSchema.boardClimbGrades, BOARDSESH_GRADE_TICK_JOIN);
+      }
       // Synced-rating fallback for quality — see boardClimbRatingsJoinCondition.
-      if (needsRatings) query.leftJoin(dbSchema.boardClimbRatings, boardClimbRatingsJoinCondition);
+      if (needsRatings) {
+        query.leftJoin(dbSchema.boardClimbRatings, boardClimbRatingsJoinCondition);
+      }
       return query.where(and(...conditions)).orderBy(desc(dbSchema.boardseshTicks.climbedAt));
     });
 
@@ -645,7 +653,9 @@ export const tickQueries = {
     { userId }: { userId: string },
     ctx?: ConnectionContext,
   ): Promise<Array<{ boardType: string; count: number }>> => {
-    if (!userId || typeof userId !== 'string' || userId.trim() === '') return [];
+    if (!userId || typeof userId !== 'string' || userId.trim() === '') {
+      return [];
+    }
 
     const rows = await db
       .select({ boardType: dbSchema.boardseshTicks.boardType, tickCount: count() })
@@ -1081,7 +1091,9 @@ export const tickQueries = {
   ): Promise<AscentFeedRow[]> => {
     // Public resolver that fans out to DB queries — rate-limit it like the other
     // public reads (ctx is always present for a real request; tests pass none).
-    if (ctx) await applyRateLimit(ctx, 10, 'userAscentCaptionMatches');
+    if (ctx) {
+      await applyRateLimit(ctx, 10, 'userAscentCaptionMatches');
+    }
 
     // Cap the caption before any scanning so a multi-MB payload can't make
     // matchAll/extract walk the whole string. 2 KB is ample for a real reel.
@@ -1091,7 +1103,9 @@ export const tickQueries = {
 
     const safeCaption = caption.slice(0, MAX_CAPTION_LENGTH);
     const quotedNames = extractQuotedClimbNames(safeCaption);
-    if (quotedNames.length === 0) return [];
+    if (quotedNames.length === 0) {
+      return [];
+    }
 
     // statusMode 'send' = flash + send (beta attaches to ascents, not attempts,
     // so a flash-only climb is still included). The climbName filter is an
@@ -1416,7 +1430,9 @@ export const tickQueries = {
     } of tickRows) {
       const key = `${tick.climbUuid}-${day}`;
       // Skip ticks that fell inside the date window but belong to a different group.
-      if (!pageKeySet.has(key)) continue;
+      if (!pageKeySet.has(key)) {
+        continue;
+      }
 
       const isNoMatch = resolveClimbNoMatch(tick.boardType, climbCharacteristics, climbDescription);
 

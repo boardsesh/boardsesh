@@ -63,7 +63,9 @@ export function buildMediaObjectUrl(
 }
 
 function parseSize(raw: string | null): AllowedImageSize | null {
-  if (!raw) return null;
+  if (!raw) {
+    return null;
+  }
   const parsed = Number(raw);
   return (ALLOWED_IMAGE_SIZES as readonly number[]).includes(parsed) ? (parsed as AllowedImageSize) : null;
 }
@@ -82,7 +84,9 @@ function parseSize(raw: string | null): AllowedImageSize | null {
  * base object instead of a guaranteed 404.
  */
 export function staticPathToMediaRedirect(pathname: string, search: URLSearchParams, baseUrl: string): string | null {
-  if (!pathname.startsWith('/static/')) return null;
+  if (!pathname.startsWith('/static/')) {
+    return null;
+  }
 
   const segments = pathname.slice('/static/'.length).split('/');
   const size = parseSize(search.get('size'));
@@ -91,18 +95,26 @@ export function staticPathToMediaRedirect(pathname: string, search: URLSearchPar
   // `/static/beta-link-thumbnails/<platform>/<file>`
   if (segments[0] === 'beta-link-thumbnails') {
     const [, platform, fileName, ...rest] = segments;
-    if (rest.length > 0 || !platform || !fileName) return null;
-    if (!BETA_THUMBNAIL_PLATFORMS.has(platform) || !BETA_THUMBNAIL_FILENAME.test(fileName)) return null;
+    if (rest.length > 0 || !platform || !fileName) {
+      return null;
+    }
+    if (!BETA_THUMBNAIL_PLATFORMS.has(platform) || !BETA_THUMBNAIL_FILENAME.test(fileName)) {
+      return null;
+    }
     return buildMediaObjectUrl(baseUrl, `beta-link-thumbnails/${platform}/${fileName}`, size, version);
   }
 
   // `/static/<avatars|gym-logos|gym-photos>/<file>`
   const [routeSegment, fileName, ...rest] = segments;
   const prefix = routeSegment ? SIMPLE_STATIC_ROUTES[routeSegment] : undefined;
-  if (!prefix || rest.length > 0 || !fileName) return null;
+  if (!prefix || rest.length > 0 || !fileName) {
+    return null;
+  }
   // Rejects `..`, empty names and anything with a path separator, which is the
   // same guard the proxying handlers apply via `path.basename`.
-  if (!SIMPLE_FILENAME.test(fileName) || fileName === '.' || fileName === '..') return null;
+  if (!SIMPLE_FILENAME.test(fileName) || fileName === '.' || fileName === '..') {
+    return null;
+  }
 
   return buildMediaObjectUrl(baseUrl, `${prefix}/${fileName}`, size, version);
 }

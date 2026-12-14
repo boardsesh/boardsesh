@@ -54,7 +54,9 @@ let passwordHash = '';
 const sockets = new Set<Socket>();
 
 export function harnessDatabase() {
-  if (!environment) throw new Error('Harness not started');
+  if (!environment) {
+    throw new Error('Harness not started');
+  }
   return environment.database;
 }
 
@@ -66,12 +68,12 @@ export function harnessDatabase() {
 export async function startHarness(options: { readonly prepareProjection?: boolean } = {}): Promise<void> {
   environment = await createEnvironment();
   passwordHash = await hash(PASSWORD, 4);
-  if (options.prepareProjection)
+  if (options.prepareProjection) {
     await environment.database.transaction(async (transaction) => {
       await prepareProjectionUnderUsersTableLock(transaction, { projectionId });
       await transaction.update(authEmailProjection).set({ phase: 'enforced' });
     });
-  else
+  } else {
     await environment.database.insert(authEmailProjection).values({
       projectionId,
       normalizerVersion: CURRENT_EMAIL_NORMALIZER_VERSION,
@@ -79,6 +81,7 @@ export async function startHarness(options: { readonly prepareProjection?: boole
       phase: 'enforced',
       preparedAt: new Date(),
     });
+  }
   const database = environment.database;
   const guards = { limits: createPasswordLoginLimiter({ redis: () => null }), gate: createPasswordCompareGate() };
   const owned = createServer((request, response) => {
@@ -86,7 +89,9 @@ export async function startHarness(options: { readonly prepareProjection?: boole
       ? handleCurrentStoreWebSession(request, response, database)
       : handleCurrentStoreWebAuth(request, response, database, guards);
     void handled.catch(() => {
-      if (!response.headersSent) response.writeHead(500);
+      if (!response.headersSent) {
+        response.writeHead(500);
+      }
       response.end();
     });
   });
@@ -96,7 +101,9 @@ export async function startHarness(options: { readonly prepareProjection?: boole
   });
   await new Promise<void>((resolve) => owned.listen(0, '127.0.0.1', resolve));
   const address = owned.address();
-  if (!address || typeof address === 'string') throw new Error('Owned command server failed to bind');
+  if (!address || typeof address === 'string') {
+    throw new Error('Owned command server failed to bind');
+  }
   server = owned;
   origin = `http://127.0.0.1:${address.port}`;
 }
@@ -123,13 +130,16 @@ export function stubCommandEnvironment(): void {
     EMAIL_VERIFICATION_ENABLED: 'false',
     NEXTAUTH_SECRET: nextAuthSecret,
     DEBUG_SQL: 'false',
-  }))
+  })) {
     vi.stubEnv(name, content);
+  }
 }
 
 export async function stopHarness(): Promise<void> {
   vi.unstubAllEnvs();
-  for (const socket of sockets) socket.destroy();
+  for (const socket of sockets) {
+    socket.destroy();
+  }
   await new Promise<void>((resolve) => (server ? server.close(() => resolve()) : resolve()));
   await environment?.close();
 }
@@ -177,7 +187,9 @@ export async function login(email: string, presented?: PresentedWebSession) {
   });
   expect(status).toBe(200);
   const reply = passwordReplySchema.parse(body);
-  if (reply.outcome !== 'authenticated' || !reply.webSession) throw new Error('No web session issued');
+  if (reply.outcome !== 'authenticated' || !reply.webSession) {
+    throw new Error('No web session issued');
+  }
   return reply.webSession;
 }
 

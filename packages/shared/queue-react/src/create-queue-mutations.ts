@@ -93,8 +93,19 @@ export type SessionRestCadenceSendOptions = {
  * retried on the legacy document.
  */
 function isUnknownBaselineArgumentError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
-  if (!message.includes('baselineSequence')) return false;
+  const resolveMessage = () => {
+    if (error instanceof Error) {
+      return error.message;
+    }
+    if (typeof error === 'string') {
+      return error;
+    }
+    return '' as const;
+  };
+  const message = resolveMessage();
+  if (!message.includes('baselineSequence')) {
+    return false;
+  }
   return /unknown argument|graphql_validation_failed|is not defined/i.test(message);
 }
 
@@ -121,8 +132,19 @@ const NOW_SLOT_SCHEMA_NAMES = [
  * (which runs its own document) applies the same rule.
  */
 export function isNowSlotValidationError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
-  if (!NOW_SLOT_SCHEMA_NAMES.some((name) => message.includes(name))) return false;
+  const resolveMessage2 = () => {
+    if (error instanceof Error) {
+      return error.message;
+    }
+    if (typeof error === 'string') {
+      return error;
+    }
+    return '' as const;
+  };
+  const message = resolveMessage2();
+  if (!NOW_SLOT_SCHEMA_NAMES.some((name) => message.includes(name))) {
+    return false;
+  }
   return /unknown argument|unknown type|cannot query field|graphql_validation_failed|is not defined/i.test(message);
 }
 
@@ -368,7 +390,9 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
       try {
         return await runMutation<TData>(client, nowSlotOperation);
       } catch (error) {
-        if (!isNowSlotValidationError(error)) throw error;
+        if (!isNowSlotValidationError(error)) {
+          throw error;
+        }
         onNowSlotDocumentsRejected?.(error);
       }
     }
@@ -430,7 +454,9 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
     removedUuids.add(uuid);
     if (removedUuids.size > REMOVED_UUID_MEMORY) {
       const oldest = removedUuids.values().next();
-      if (!oldest.done) removedUuids.delete(oldest.value);
+      if (!oldest.done) {
+        removedUuids.delete(oldest.value);
+      }
     }
   }
   // The climber put it back, so the earlier drop no longer describes what they
@@ -452,7 +478,9 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
   const addCandidateUuids: string[] = [];
   function rememberAddCandidate(uuid: string): void {
     addCandidateUuids.push(uuid);
-    if (addCandidateUuids.length > ADD_CANDIDATE_MEMORY) addCandidateUuids.shift();
+    if (addCandidateUuids.length > ADD_CANDIDATE_MEMORY) {
+      addCandidateUuids.shift();
+    }
   }
 
   // A rate-limit retry re-reads the live client, so a wait that spans a
@@ -496,13 +524,21 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
     const client = getClient();
     const captured = getSessionId();
     if (!ensureReady) {
-      if (!client || !captured) throw new Error(NOT_CONNECTED);
+      if (!client || !captured) {
+        throw new Error(NOT_CONNECTED);
+      }
       return { client, sessionId: captured };
     }
-    if (!client) return null;
-    if (!allowCreate && !captured) return null;
+    if (!client) {
+      return null;
+    }
+    if (!allowCreate && !captured) {
+      return null;
+    }
     const sessionId = await ensureReady(captured);
-    if (!sessionId) return null;
+    if (!sessionId) {
+      return null;
+    }
     const joinedClient = getClient();
     return joinedClient ? { client: joinedClient, sessionId } : null;
   }
@@ -512,8 +548,12 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
   async function resolveCurrent(): Promise<Ready | null> {
     const client = getClient();
     const captured = getSessionId();
-    if (!client || !captured) return null;
-    if (!ensureReady) return { client, sessionId: captured };
+    if (!client || !captured) {
+      return null;
+    }
+    if (!ensureReady) {
+      return { client, sessionId: captured };
+    }
     const sessionId = await ensureReady(captured);
     const joinedClient = getClient();
     return sessionId && joinedClient ? { client: joinedClient, sessionId } : null;
@@ -529,10 +569,14 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
       // Web intentionally broadcasts a null item to clear the current climb;
       // mobile never does, and must not lazily create a session just to send a
       // null — so only the ensureReady (mobile) path short-circuits on null.
-      if (ensureReady && !args.item) return;
+      if (ensureReady && !args.item) {
+        return;
+      }
       let client = getClient();
       if (!client) {
-        if (ensureReady) return;
+        if (ensureReady) {
+          return;
+        }
         throw new Error(NOT_CONNECTED);
       }
       if (ensureReady) {
@@ -542,10 +586,16 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
         // mid-flight; drop rather than apply a stale setCurrent to the new
         // session.
         const sessionId = await ensureReady(capturedSessionId);
-        if (!sessionId) return;
-        if (capturedSessionId !== null && getSessionId() !== capturedSessionId) return;
+        if (!sessionId) {
+          return;
+        }
+        if (capturedSessionId !== null && getSessionId() !== capturedSessionId) {
+          return;
+        }
         client = getClient();
-        if (!client) return;
+        if (!client) {
+          return;
+        }
       } else if (!capturedSessionId || getSessionId() !== capturedSessionId) {
         // Web: already-joined, never creates — a missing OR flipped captured
         // session is fatal (throws), unlike mobile which lazily creates above.
@@ -570,15 +620,21 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
     },
     sendDeferredQueueAdd: async (item, capturedSessionId) => {
       let client = getClient();
-      if (!client || !capturedSessionId || getSessionId() !== capturedSessionId) return;
+      if (!client || !capturedSessionId || getSessionId() !== capturedSessionId) {
+        return;
+      }
       if (ensureReady) {
         // capturedSessionId is concrete, so this only joins — but honour a null
         // return (session ended between the loss and this send) and bail rather
         // than fire an ADD against a dead session, mirroring the sendArgs path.
         const sessionId = await ensureReady(capturedSessionId);
-        if (!sessionId) return;
+        if (!sessionId) {
+          return;
+        }
         client = getClient();
-        if (!client) return;
+        if (!client) {
+          return;
+        }
       }
       const input = toQueueItemInput(item);
       // Read the position AFTER the session guards (a dead-session bail costs
@@ -592,7 +648,9 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
         // - The climber dropped it, by a per-item remove or by replacing the
         //   whole queue. Honour that; a bare ADD would resurrect a climb they
         //   just discarded onto the whole crew's queue.
-        if (removedUuids.has(input.uuid)) return;
+        if (removedUuids.has(input.uuid)) {
+          return;
+        }
         // - A wholesale server sync replaced the queue. The activation that
         //   started this coalesced burst was itself an add, so the server
         //   answered it with a FullSync, which INITIAL_QUEUE_DATA applies by
@@ -627,7 +685,9 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
       // for the same reason `removeQueueItem` records before them.
       forgetRemovedUuid(toQueueItemInput(item).uuid);
       const ready = await resolveCore({ allowCreate: true });
-      if (!ready) return;
+      if (!ready) {
+        return;
+      }
       await runMutation(ready.client, {
         query: ADD_QUEUE_ITEM,
         variables: { item: toQueueItemInput(item), position },
@@ -640,13 +700,17 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
       // must not resurrect it.
       rememberRemovedUuid(uuid);
       const ready = await resolveCore({ allowCreate: false });
-      if (!ready) return;
+      if (!ready) {
+        return;
+      }
       await runMutation(ready.client, { query: REMOVE_QUEUE_ITEM, variables: { uuid } });
     },
 
     reorderQueueItem: async (uuid, oldIndex, newIndex) => {
       const ready = await resolveCore({ allowCreate: false });
-      if (!ready) return;
+      if (!ready) {
+        return;
+      }
       await runMutation(ready.client, { query: REORDER_QUEUE_ITEM, variables: { uuid, oldIndex, newIndex } });
     },
 
@@ -678,7 +742,9 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
 
     mirrorCurrentClimb: async (mirrored, expectedQueueItemUuid) => {
       const ready = await resolveCore({ allowCreate: false });
-      if (!ready) return;
+      if (!ready) {
+        return;
+      }
       await runMutation(ready.client, { query: MIRROR_CURRENT_CLIMB, variables: { mirrored, expectedQueueItemUuid } });
     },
 
@@ -687,7 +753,9 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
       // local client, so there's nothing to broadcast. Silently no-op so the
       // engine can call this unconditionally on every state change.
       const ready = await resolveCurrent();
-      if (!ready) return;
+      if (!ready) {
+        return;
+      }
       try {
         await runMutation(ready.client, { query: PUBLISH_PLAYBACK_STATE, variables: { input } });
       } catch (error) {
@@ -729,21 +797,42 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
       if (addCandidateUuids.length > 0) {
         const nextUuids = new Set(queueInputs.map((queueInput) => queueInput.uuid));
         for (const candidate of addCandidateUuids) {
-          if (!nextUuids.has(candidate)) rememberRemovedUuid(candidate);
+          if (!nextUuids.has(candidate)) {
+            rememberRemovedUuid(candidate);
+          }
         }
       }
       const ready = await resolveCore({ allowCreate: false });
-      if (!ready) return;
+      if (!ready) {
+        return;
+      }
       const variables = {
         queue: queueInputs,
         currentClimbQueueItem: currentClimbQueueItem ? toQueueItemInput(currentClimbQueueItem) : undefined,
       };
-      const nowSlotOperation =
-        historyCount == null
-          ? null
-          : baselineSequence !== null
-            ? { query: SET_QUEUE_WITH_BASELINE_NOW_SLOT, variables: { ...variables, baselineSequence, historyCount } }
-            : { query: SET_QUEUE_NOW_SLOT, variables: { ...variables, historyCount } };
+      const resolveSetQueue = () => {
+        if (historyCount == null) {
+          return null;
+        }
+        if (baselineSequence !== null) {
+          return {
+            query: SET_QUEUE_WITH_BASELINE_NOW_SLOT,
+            variables: {
+              ...variables,
+              baselineSequence,
+              historyCount,
+            },
+          };
+        }
+        return {
+          query: SET_QUEUE_NOW_SLOT,
+          variables: {
+            ...variables,
+            historyCount,
+          },
+        };
+      };
+      const nowSlotOperation = resolveSetQueue();
       await runWithNowSlotFallback(ready.client, nowSlotOperation, async () => {
         if (baselineSequence !== null) {
           try {
@@ -758,7 +847,9 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
             // not a user error — retry once on the legacy document so nobody's
             // Clear button or playlist activation hard-fails during a rollout.
             // Any other failure (rate limit, transport, auth) propagates.
-            if (!isUnknownBaselineArgumentError(error)) throw error;
+            if (!isUnknownBaselineArgumentError(error)) {
+              throw error;
+            }
           }
         }
         await runMutation(ready.client, { query: SET_QUEUE, variables });
@@ -767,7 +858,9 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
 
     replaceQueueItem: async (uuid, item) => {
       const ready = await resolveCore({ allowCreate: false });
-      if (!ready) return;
+      if (!ready) {
+        return;
+      }
       await runMutation(ready.client, {
         query: REPLACE_QUEUE_ITEM,
         variables: { uuid, item: toQueueItemInput(item) },
@@ -776,7 +869,9 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
 
     confirmClimbOnWall: async (climbUuid) => {
       const ready = await resolveCurrent();
-      if (!ready) return;
+      if (!ready) {
+        return;
+      }
       try {
         await runMutation(ready.client, { query: CONFIRM_CLIMB_ON_WALL, variables: { climbUuid } });
       } catch (error) {
@@ -786,7 +881,9 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
 
     reportWallDisconnect: async () => {
       const ready = await resolveCurrent();
-      if (!ready) return;
+      if (!ready) {
+        return;
+      }
       try {
         await runMutation(ready.client, { query: REPORT_WALL_DISCONNECT, variables: {} });
       } catch (error) {
@@ -796,7 +893,9 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
 
     setSessionBoardSerial: async (serial) => {
       const ready = await resolveCurrent();
-      if (!ready) return;
+      if (!ready) {
+        return;
+      }
       try {
         await runMutation(ready.client, { query: SET_SESSION_BOARD_SERIAL, variables: { serial } });
       } catch (error) {
@@ -806,7 +905,9 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
 
     setSessionBoardPath: async (boardPath) => {
       const ready = await resolveCurrent();
-      if (!ready) return;
+      if (!ready) {
+        return;
+      }
       try {
         await runMutation(ready.client, { query: SET_SESSION_BOARD_PATH, variables: { boardPath } });
       } catch (error) {
@@ -816,7 +917,9 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
 
     setSessionRestCadence: async (input, options = {}) => {
       const ready = await resolveCurrent();
-      if (!ready) return null;
+      if (!ready) {
+        return null;
+      }
       const { timeoutMs, retryWhenRateLimited = true } = options;
       const result = await execute<{ setSessionRestCadence: SetSessionRestCadencePayload }>(
         liveClient(ready.client),

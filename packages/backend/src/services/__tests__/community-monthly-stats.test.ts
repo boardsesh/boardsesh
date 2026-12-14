@@ -471,7 +471,9 @@ describe('computeCommunityMonthlyStats', () => {
     // The totals are not privacy-filtered: every native send counts.
     expect(march.summary).toMatchObject({ sendsLogged: 32, climbersWhoLogged: 5 });
     const serialized = JSON.stringify(stats);
-    for (const userId of [anonymous, alice, bob, carol, privateClimber]) expect(serialized).not.toContain(userId);
+    for (const userId of [anonymous, alice, bob, carol, privateClimber]) {
+      expect(serialized).not.toContain(userId);
+    }
     for (const name of ['Hidden', 'Private Pat', 'Bob Account', 'Carol Account']) {
       expect(serialized).not.toContain(name);
     }
@@ -482,7 +484,9 @@ describe('computeCommunityMonthlyStats', () => {
     const displayNames = ['\t\t', '\u00a0\u00a0', '\u200b\u200d', 'Åsa', '李'];
     for (const [index, displayName] of displayNames.entries()) {
       const climber = await createUser(`${PREFIX}script-${index}`, { name: `Account ${index}`, displayName });
-      if (index === 0) await lightClimb(board, climber, '2025-03-02T10:00:00.000Z');
+      if (index === 0) {
+        await lightClimb(board, climber, '2025-03-02T10:00:00.000Z');
+      }
       await logSends(climber, displayNames.length - index);
     }
 

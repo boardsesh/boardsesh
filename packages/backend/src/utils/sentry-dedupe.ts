@@ -18,8 +18,12 @@ export function markErrorReported(err: unknown): void {
 }
 
 export function wasErrorReported(err: unknown): boolean {
-  if (!err || typeof err !== 'object') return false;
-  if ((err as Record<symbol, unknown>)[REPORTED]) return true;
+  if (!err || typeof err !== 'object') {
+    return false;
+  }
+  if ((err as Record<symbol, unknown>)[REPORTED]) {
+    return true;
+  }
   const original = (err as { originalError?: unknown }).originalError;
   return !!original && typeof original === 'object' && !!(original as Record<symbol, unknown>)[REPORTED];
 }

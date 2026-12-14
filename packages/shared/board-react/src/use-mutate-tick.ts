@@ -82,10 +82,14 @@ async function reconcileTickInLogbooks(
   // revert a query to its previous answer.
   await queryClient.cancelQueries(logbookRowsFilter);
   for (const [queryKey, entries] of queryClient.getQueriesData<LogbookEntry[]>(logbookRowsFilter)) {
-    if (!entries?.some((entry) => entry.uuid === uuid)) continue;
+    if (!entries?.some((entry) => entry.uuid === uuid)) {
+      continue;
+    }
     const answerTime = queryClient.getQueryState(queryKey)?.dataUpdatedAt;
     const reconciled = entries.flatMap((entry) => {
-      if (entry.uuid !== uuid) return [entry];
+      if (entry.uuid !== uuid) {
+        return [entry];
+      }
       const nextEntry = reconcile(entry);
       return nextEntry ? [nextEntry] : [];
     });
@@ -103,7 +107,9 @@ export function useUpdateTick() {
 
   return useMutation({
     mutationFn: async (variables: { uuid: string; input: UpdateTickInput }) => {
-      if (!isAuthenticated) throw new Error('Not authenticated');
+      if (!isAuthenticated) {
+        throw new Error('Not authenticated');
+      }
       const response = await executeHttp<UpdateTickResponse, UpdateTickVariables>(UPDATE_TICK, variables);
       return response.updateTick;
     },
@@ -169,7 +175,9 @@ function patchTickInAscentFeeds(queryClient: QueryClient, updatedTick: UpdateTic
   queryClient.setQueriesData<InfiniteData<GetUserGroupedAscentsFeedQueryResponse>>(
     { queryKey: ['userGroupedAscentsFeed'] },
     (cached) => {
-      if (!cached) return cached;
+      if (!cached) {
+        return cached;
+      }
       return {
         ...cached,
         pages: cached.pages.map((page) => ({
@@ -189,7 +197,9 @@ function patchTickInAscentFeeds(queryClient: QueryClient, updatedTick: UpdateTic
   queryClient.setQueriesData<InfiniteData<GetUserAscentsFeedQueryResponse>>(
     { queryKey: ['userAscentsFeed'] },
     (cached) => {
-      if (!cached) return cached;
+      if (!cached) {
+        return cached;
+      }
       return {
         ...cached,
         pages: cached.pages.map((page) => ({
@@ -220,11 +230,15 @@ function stripTickFromAscentFeeds(queryClient: QueryClient, uuid: string) {
   queryClient.setQueriesData<InfiniteData<GetUserGroupedAscentsFeedQueryResponse>>(
     { queryKey: ['userGroupedAscentsFeed'] },
     (cached) => {
-      if (!cached) return cached;
+      if (!cached) {
+        return cached;
+      }
       const holdsTick = cached.pages.some((page) =>
         page.userGroupedAscentsFeed.groups.some((group) => group.items.some((item) => item.uuid === uuid)),
       );
-      if (!holdsTick) return cached;
+      if (!holdsTick) {
+        return cached;
+      }
       // Decide the drop FIRST: totalCount copies live on every page, and a
       // flag mutated during the map would miss pages processed before the
       // emptied group's page (breaking the lockstep invariant the flat strip
@@ -237,7 +251,9 @@ function stripTickFromAscentFeeds(queryClient: QueryClient, uuid: string) {
         pages: cached.pages.map((page) => {
           const groups = page.userGroupedAscentsFeed.groups
             .map((group) => {
-              if (!group.items.some((item) => item.uuid === uuid)) return group;
+              if (!group.items.some((item) => item.uuid === uuid)) {
+                return group;
+              }
               const items = group.items.filter((item) => item.uuid !== uuid);
               if (items.length === 0) {
                 return null;
@@ -269,7 +285,9 @@ function stripTickFromAscentFeeds(queryClient: QueryClient, uuid: string) {
   queryClient.setQueriesData<InfiniteData<GetUserAscentsFeedQueryResponse>>(
     { queryKey: ['userAscentsFeed'] },
     (cached) => {
-      if (!cached) return cached;
+      if (!cached) {
+        return cached;
+      }
       // Each page carries a copy of the whole feed's totalCount — keep it
       // consistent with the strip so a surface reading the total isn't
       // stale-high until the background refetch reconciles. One tick = one off
@@ -279,7 +297,9 @@ function stripTickFromAscentFeeds(queryClient: QueryClient, uuid: string) {
       // the copies must stay in lockstep, and the refetch re-syncs any page
       // whose copy had already drifted.
       const anyRemoved = cached.pages.some((page) => page.userAscentsFeed.items.some((item) => item.uuid === uuid));
-      if (!anyRemoved) return cached;
+      if (!anyRemoved) {
+        return cached;
+      }
       return {
         ...cached,
         pages: cached.pages.map((page) => ({
@@ -302,7 +322,9 @@ export function useDeleteTick() {
 
   return useMutation({
     mutationFn: async (uuid: string) => {
-      if (!isAuthenticated) throw new Error('Not authenticated');
+      if (!isAuthenticated) {
+        throw new Error('Not authenticated');
+      }
       const response = await executeHttp<DeleteTickMutationResponse, DeleteTickMutationVariables>(DELETE_TICK, {
         uuid,
       });

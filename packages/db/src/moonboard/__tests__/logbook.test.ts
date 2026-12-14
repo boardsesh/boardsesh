@@ -73,8 +73,9 @@ void test('unknown ascent meanings, dates, grades, duplicate identities, and inc
     { apiId: 0 },
     { climbedAngle: '30°' },
     { isBenchmark: null },
-  ])
+  ]) {
     assert.throws(() => normalizeMoonBoardLogbook(snapshot([sourceRow(1, overrides)])), MoonBoardLogbookNeedsAttention);
+  }
   assert.throws(() => normalizeMoonBoardLogbook(snapshot([sourceRow(), sourceRow()])), MoonBoardLogbookNeedsAttention);
   assert.throws(
     () => normalizeMoonBoardLogbook({ ...snapshot(), observedAppCount: 2 }),
@@ -92,12 +93,13 @@ void test('personal grade and stars override public metadata, with explicit unse
   );
   assert.equal(personal.difficulty, 17);
   assert.equal(personal.quality, 3);
-  for (const userGrade of [null, '', '   '])
+  for (const userGrade of [null, '', '   ']) {
     for (const userRating of [null, 0]) {
       const [unset] = normalizeMoonBoardLogbook(snapshot([sourceRow(1, { userGrade, userRating })]));
       assert.equal(unset.difficulty, null);
       assert.equal(unset.quality, null);
     }
+  }
   for (const userRating of [1, 2, 3, 4, 5]) {
     assert.equal(normalizeMoonBoardLogbook(snapshot([sourceRow(1, { userRating })]))[0].quality, userRating);
   }
@@ -141,8 +143,9 @@ void test('known ascent buckets reuse the CSV classifier and retain minimum-coun
     { tries: 'Fail', userRating: 5 },
     { tries: '>3 tries', attempts: Number.MAX_SAFE_INTEGER },
     { attempts: Number.MAX_SAFE_INTEGER + 1 },
-  ])
+  ]) {
     assert.throws(() => normalizeMoonBoardLogbook(snapshot([sourceRow(1, overrides)])), MoonBoardLogbookNeedsAttention);
+  }
 });
 
 void test('explicit attempt counts that contradict fixed or minimum buckets reject instead of losing history', () => {
@@ -154,13 +157,14 @@ void test('explicit attempt counts that contradict fixed or minimum buckets reje
     ['more than 3 tries', [1, 2, 3]],
     ['> 3 tries', [1, 2, 3]],
     ['>3 tries', [1, 2, 3]],
-  ] as const)
+  ] as const) {
     for (const attempts of counts) {
       assert.throws(
         () => normalizeMoonBoardLogbook(snapshot([sourceRow(1, { tries, attempts, userRating: 0 })])),
         MoonBoardLogbookNeedsAttention,
       );
     }
+  }
 });
 
 const url = localMoonBoardTestDatabaseUrl(process.env.MOONBOARD_TEST_DATABASE_URL);
@@ -171,12 +175,16 @@ const sql = url
 const canonical = catalogClimbUuid({ id: 42 });
 
 before(async () => {
-  if (!sql) return;
+  if (!sql) {
+    return;
+  }
   await sql.unsafe(`CREATE SCHEMA "${schema}"`);
   await sql.unsafe(
     "CREATE TYPE tick_origin AS ENUM ('native','aurora_pull','kilter_pull','json_import','moonboard_import')",
   );
-  for (const table of [boardseshTicks, boardClimbs, boardClimbStats]) await createLooseTable(sql, table);
+  for (const table of [boardseshTicks, boardClimbs, boardClimbStats]) {
+    await createLooseTable(sql, table);
+  }
   await sql.unsafe(`
     CREATE UNIQUE INDEX ON boardsesh_ticks(uuid);
     CREATE UNIQUE INDEX ON board_climb_stats(board_type,climb_uuid,angle);
@@ -189,7 +197,9 @@ before(async () => {
   `);
 });
 beforeEach(async () => {
-  if (!sql) return;
+  if (!sql) {
+    return;
+  }
   await sql.unsafe(
     'TRUNCATE boardsesh_ticks,board_climbs,board_climb_stats,board_climb_aliases,moonboard_logbook_entries,completion,users,user_profiles',
   );
@@ -200,7 +210,9 @@ beforeEach(async () => {
   await sql`INSERT INTO board_climb_aliases VALUES ('moonboard',${canonical},${canonical})`;
 });
 after(async () => {
-  if (!sql) return;
+  if (!sql) {
+    return;
+  }
   await sql.unsafe(`DROP SCHEMA "${schema}" CASCADE`);
   await sql.end();
 });
@@ -258,7 +270,7 @@ dbTest('claims a compatible existing tick and preserves its user-authored fields
 for (const ids of [
   [1, 2],
   [2, 1],
-])
+]) {
   dbTest(`rejects two source rows matching one native tick in order ${ids.join(',')}`, async () => {
     await native();
     await assert.rejects(
@@ -268,6 +280,7 @@ for (const ids of [
     assert.equal((await sql!`SELECT * FROM moonboard_logbook_entries`).length, 0);
     assert.equal((await sql!`SELECT origin FROM boardsesh_ticks`)[0].origin, 'native');
   });
+}
 
 dbTest('two distinct source entries without a pre-existing candidate produce two ticks', async () => {
   assert.deepEqual(await applyMoonBoardLogbook(sql!, 'user', 'account', snapshot([sourceRow(1), sourceRow(2)])), {
@@ -394,8 +407,9 @@ void test('test database guard rejects remote, production-shaped and overridden 
     'postgres://test:synthetic@db.example.com/import_test',
     'postgres://test:synthetic@127.0.0.1/boardsesh',
     'postgres://test:synthetic@localhost/import_test?host=db.example.com',
-  ])
+  ]) {
     assert.throws(() => localMoonBoardTestDatabaseUrl(url), /require a local/);
+  }
   assert.throws(
     () => localMoonBoardTestDatabaseUrl('sensitive-invalid-target'),
     (error: unknown) => {

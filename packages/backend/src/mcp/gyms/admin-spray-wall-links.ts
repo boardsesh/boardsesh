@@ -66,10 +66,11 @@ function requireLegacyAccessAcknowledgement(
   effect: ReturnType<typeof legacyGymMemberAccess>,
   allowLegacyGymMemberAccess: boolean,
 ): void {
-  if (effect.requiresAcknowledgement && !allowLegacyGymMemberAccess)
+  if (effect.requiresAcknowledgement && !allowLegacyGymMemberAccess) {
     refusal(
       'This wall has no explicit privacy policy. Linking may let gym members read it and set climbs under legacy rules. Review the inspection and explicitly allowLegacyGymMemberAccess before attaching it. Hidden walls stay owner-only while hidden.',
     );
+  }
 }
 
 async function loadTarget(gymUuid: string) {
@@ -78,7 +79,9 @@ async function loadTarget(gymUuid: string) {
     .from(tables.gyms)
     .where(and(eq(tables.gyms.uuid, gymUuid), isNull(tables.gyms.deletedAt), isNull(tables.gyms.mergedIntoGymId)))
     .limit(1);
-  if (!gym) refusal('The selected gym is not active.', 'NOT_FOUND');
+  if (!gym) {
+    refusal('The selected gym is not active.', 'NOT_FOUND');
+  }
   return gym;
 }
 
@@ -88,8 +91,9 @@ export async function inspectSprayWallGymLinks(
   context: ConnectionContext,
 ) {
   const validated = inspectionSchema.parse(input);
-  if (new Set(validated.boardUuids).size !== validated.boardUuids.length)
+  if (new Set(validated.boardUuids).size !== validated.boardUuids.length) {
     refusal('Select each spray wall only once.', 'BAD_USER_INPUT');
+  }
   return runWithDatabaseTransaction(
     async () => {
       await assertGymMcpGlobalAdmin(context);
@@ -116,8 +120,9 @@ export async function inspectSprayWallGymLinks(
               walls.find((wall) => wall.boardUuid === board.uuid),
             ),
         )
-      )
+      ) {
         refusal('Select active spray walls that have not been deleted or archived.', 'NOT_FOUND');
+      }
       const policies = await db
         .select()
         .from(tables.resourcePrivacy)
@@ -187,14 +192,18 @@ async function lockSelection(input: SprayWallGymLinkInput, context: ConnectionCo
     .from(tables.userBoards)
     .where(eq(tables.userBoards.uuid, input.boardUuid))
     .limit(1);
-  if (!candidate) refusal('The selected spray wall is unavailable.', 'NOT_FOUND');
+  if (!candidate) {
+    refusal('The selected spray wall is unavailable.', 'NOT_FOUND');
+  }
   const [owner] = await db
     .select({ id: tables.users.id })
     .from(tables.users)
     .where(eq(tables.users.id, candidate.ownerId))
     .for('key share')
     .limit(1);
-  if (!owner) refusal('The selected spray wall is unavailable.', 'NOT_FOUND');
+  if (!owner) {
+    refusal('The selected spray wall is unavailable.', 'NOT_FOUND');
+  }
   const [gym] = await db
     .select()
     .from(tables.gyms)
@@ -202,7 +211,9 @@ async function lockSelection(input: SprayWallGymLinkInput, context: ConnectionCo
     .orderBy(asc(tables.gyms.id))
     .for('no key update')
     .limit(1);
-  if (!gym) refusal('The selected gym is not active.', 'NOT_FOUND');
+  if (!gym) {
+    refusal('The selected gym is not active.', 'NOT_FOUND');
+  }
   const [board] = await db
     .select()
     .from(tables.userBoards)
@@ -226,15 +237,22 @@ async function lockSelection(input: SprayWallGymLinkInput, context: ConnectionCo
     .where(eq(tables.sprayWalls.boardUuid, input.boardUuid))
     .for('update', { noWait: true })
     .limit(1);
-  if (!activeWall(board, wall)) refusal('The selected spray wall is not active.', 'NOT_FOUND');
-  if (board.ownerId !== candidate.ownerId) refusal('The spray wall owner changed. Inspect it again.');
-  if ((await isBoardHeldOffGym(board.id, gym.id)) || (await isLatestHoldEventStaffRemoval(board.id)))
+  if (!activeWall(board, wall)) {
+    refusal('The selected spray wall is not active.', 'NOT_FOUND');
+  }
+  if (board.ownerId !== candidate.ownerId) {
+    refusal('The spray wall owner changed. Inspect it again.');
+  }
+  if ((await isBoardHeldOffGym(board.id, gym.id)) || (await isLatestHoldEventStaffRemoval(board.id))) {
     refusal('This wall was removed by staff. Resolve its listing hold before attaching it.');
+  }
   return { gym, board, policy };
 }
 
 function handleLockFailure(error: unknown): never {
-  if (getPostgresErrorCode(error) === '55P03') refusal('The selected gym or wall is changing. Retry the same action.');
+  if (getPostgresErrorCode(error) === '55P03') {
+    refusal('The selected gym or wall is changing. Retry the same action.');
+  }
   throw error;
 }
 
@@ -244,13 +262,15 @@ export async function attachUnlinkedSprayWallToGym(input: SprayWallGymLinkInput,
   return runWithDatabaseTransaction(() =>
     transactionWithAfterCommit(async (transaction) => {
       const { gym, board, policy } = await lockSelection(validated, context);
-      if (board.gymId !== null)
+      if (board.gymId !== null) {
         refusal('The spray wall already belongs to a gym. This action only attaches unlinked walls.');
+      }
       if (
         boardRepairStateHash(board, policy) !== validated.expectedStateHash ||
         gymRepairStateHash(gym) !== validated.expectedGymStateHash
-      )
+      ) {
         refusal('The gym or wall changed. Inspect both again before attaching the wall.');
+      }
       const membershipEffect = legacyGymMemberAccess(board, policy);
       requireLegacyAccessAcknowledgement(membershipEffect, validated.allowLegacyGymMemberAccess);
       const now = new Date();
@@ -296,8 +316,9 @@ export async function authorizeSprayWallGymLinkReplay(input: SprayWallGymLinkInp
   const validated = attachmentSchema.parse(input);
   return runWithDatabaseTransaction(async () => {
     const { gym, board, policy } = await lockSelection(validated, context);
-    if (board.gymId !== gym.id || gymRepairStateHash(gym) !== validated.expectedGymStateHash)
+    if (board.gymId !== gym.id || gymRepairStateHash(gym) !== validated.expectedGymStateHash) {
       refusal('The selected gym or wall changed. Inspect them before starting a new action.');
+    }
     requireLegacyAccessAcknowledgement(legacyGymMemberAccess(board, policy), validated.allowLegacyGymMemberAccess);
     const [audit] = await db
       .select({ details: tables.gymDirectoryRepairAudit.details })
@@ -322,7 +343,8 @@ export async function authorizeSprayWallGymLinkReplay(input: SprayWallGymLinkInp
       typeof details !== 'object' ||
       !('stateHashAfter' in details) ||
       details.stateHashAfter !== boardRepairStateHash(board, policy)
-    )
+    ) {
       refusal('The spray wall changed. Inspect it before starting a new action.');
+    }
   }).catch(handleLockFailure);
 }

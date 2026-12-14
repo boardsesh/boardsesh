@@ -77,8 +77,12 @@ export function gymLimitReachedError(): GraphQLError {
  * (an `admin` community role with no board type), who set gyms up for others.
  */
 export async function assertGymCapNotReached(transaction: DbTransaction, ownerId: string): Promise<void> {
-  if (ownerId === SYSTEM_BOARD_OWNER_ID) return;
-  if (rolesGrantAdmin(await getUserCommunityRoles(ownerId, transaction), null)) return;
+  if (ownerId === SYSTEM_BOARD_OWNER_ID) {
+    return;
+  }
+  if (rolesGrantAdmin(await getUserCommunityRoles(ownerId, transaction), null)) {
+    return;
+  }
 
   const [{ count: listedGymCount }] = await transaction
     .select({ count: sql<number>`count(*)::int` })
@@ -112,7 +116,9 @@ export function blockingSimilarGyms(
   mode: GymDuplicateCheckMode,
   acknowledgedGymUuids: readonly string[],
 ): GymNameMatch[] {
-  if (mode === 'REJECT_IF_FOUND') return [...candidates];
+  if (mode === 'REJECT_IF_FOUND') {
+    return [...candidates];
+  }
   const acknowledged = new Set(acknowledgedGymUuids);
   return candidates.filter((candidate) => !acknowledged.has(candidate.uuid));
 }

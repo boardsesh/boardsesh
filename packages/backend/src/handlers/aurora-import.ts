@@ -17,7 +17,9 @@ const requestSchema = z.object({
 
 function extractAuthTokenFromHeader(req: IncomingMessage): string | null {
   const authHeader = req.headers.authorization;
-  if (!authHeader) return null;
+  if (!authHeader) {
+    return null;
+  }
 
   const match = authHeader.match(/^Bearer\s+(.+)$/i);
   return match ? match[1] : null;
@@ -31,7 +33,9 @@ async function authenticate(req: IncomingMessage, res: ServerResponse): Promise<
   }
 
   const admission = await validateHttpAuthToken(token, res);
-  if (!admission.available) return null;
+  if (!admission.available) {
+    return null;
+  }
   const authResult = admission.auth;
   if (!authResult) {
     sendJson(res, 401, { error: 'Invalid or expired token' });
@@ -64,7 +68,9 @@ async function readJsonBody(req: IncomingMessage): Promise<unknown> {
   }
 
   const body = Buffer.concat(chunks).toString('utf8');
-  if (!body.trim()) return {};
+  if (!body.trim()) {
+    return {};
+  }
 
   try {
     return JSON.parse(body) as unknown;
@@ -99,10 +105,16 @@ const SHAPE_MAX_KEY_LENGTH = 40;
 function describeExportRecordShape(records: unknown[]): string {
   const keys = new Set<string>();
   for (const record of records.slice(0, SHAPE_SAMPLE_RECORDS)) {
-    if (keys.size >= SHAPE_MAX_KEYS) break;
-    if (!record || typeof record !== 'object' || Array.isArray(record)) continue;
+    if (keys.size >= SHAPE_MAX_KEYS) {
+      break;
+    }
+    if (!record || typeof record !== 'object' || Array.isArray(record)) {
+      continue;
+    }
     for (const key of Object.keys(record)) {
-      if (keys.size >= SHAPE_MAX_KEYS) break;
+      if (keys.size >= SHAPE_MAX_KEYS) {
+        break;
+      }
       keys.add(key.slice(0, SHAPE_MAX_KEY_LENGTH));
     }
   }
@@ -111,14 +123,20 @@ function describeExportRecordShape(records: unknown[]): string {
 
 /** Log the sampled key names of one import chunk. Reads the RAW body, before zod strips it. */
 function logExportShape(body: unknown, boardType: string): void {
-  if (!body || typeof body !== 'object') return;
+  if (!body || typeof body !== 'object') {
+    return;
+  }
   const payload = (body as { data?: unknown }).data;
-  if (!payload || typeof payload !== 'object') return;
+  if (!payload || typeof payload !== 'object') {
+    return;
+  }
 
   const { ascents, attempts } = payload as { ascents?: unknown; attempts?: unknown };
   const ascentKeys = Array.isArray(ascents) ? describeExportRecordShape(ascents) : '';
   const attemptKeys = Array.isArray(attempts) ? describeExportRecordShape(attempts) : '';
-  if (!ascentKeys && !attemptKeys) return;
+  if (!ascentKeys && !attemptKeys) {
+    return;
+  }
 
   logger.info(
     `[AuroraImport][3521] export record shape: boardType=${boardType} ascentKeys=${ascentKeys} attemptKeys=${attemptKeys}`,
@@ -126,7 +144,9 @@ function logExportShape(body: unknown, boardType: string): void {
 }
 
 export async function handleAuroraImport(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed' });
@@ -134,7 +154,9 @@ export async function handleAuroraImport(req: IncomingMessage, res: ServerRespon
   }
 
   const userId = await authenticate(req, res);
-  if (!userId) return;
+  if (!userId) {
+    return;
+  }
 
   let body: unknown;
   try {

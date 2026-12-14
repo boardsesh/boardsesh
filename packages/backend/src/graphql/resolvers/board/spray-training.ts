@@ -148,7 +148,9 @@ type EligibleVersion = Awaited<ReturnType<typeof eligibleVersionsFrom>>[number];
 
 /** The SQL that narrows the eligible set to one review status. */
 function reviewStatusCondition(status: SprayTrainingReviewStatusWireName): SQL {
-  if (status === 'UNREVIEWED') return isNull(dbSchema.sprayWallTrainingReviews.versionId);
+  if (status === 'UNREVIEWED') {
+    return isNull(dbSchema.sprayWallTrainingReviews.versionId);
+  }
   return eq(dbSchema.sprayWallTrainingReviews.status, status === 'APPROVED' ? 'approved' : 'rejected');
 }
 
@@ -187,7 +189,9 @@ async function loadDoneDetections(
 ): Promise<Map<string, SprayDetectionRow[]>> {
   const byPhoto = new Map<string, SprayDetectionRow[]>();
   const photoKeys = [...new Set(versions.flatMap((version) => (version.photoKey ? [version.photoKey] : [])))];
-  if (photoKeys.length === 0) return byPhoto;
+  if (photoKeys.length === 0) {
+    return byPhoto;
+  }
   const rows = await executor
     .select()
     .from(dbSchema.sprayWallDetections)
@@ -214,7 +218,9 @@ function pickDetection(
   runs: readonly SprayDetectionRow[],
   holds: readonly SprayWallHoldRow[],
 ): SprayDetectionRow | null {
-  if (runs.length === 0) return null;
+  if (runs.length === 0) {
+    return null;
+  }
   const references = new Map<string, number>();
   for (const hold of holds) {
     if (hold.originDetectionId != null) {
@@ -248,13 +254,17 @@ function candidateFates(
   detection: SprayDetectionRow | null,
   holds: readonly Pick<SprayWallHoldRow, 'originDetectionId' | 'originCandidateIndex' | 'autoReview'>[],
 ): FatedCandidate[] {
-  if (!detection) return [];
+  if (!detection) {
+    return [];
+  }
   const holdByCandidate = new Map<number, (typeof holds)[number]>();
   for (const hold of holds) {
     if (hold.originDetectionId === detection.id && hold.originCandidateIndex != null) {
       const existing = holdByCandidate.get(hold.originCandidateIndex);
       // Two holds from one candidate (a split): edited if either was.
-      if (!existing || hold.autoReview === 'edited') holdByCandidate.set(hold.originCandidateIndex, hold);
+      if (!existing || hold.autoReview === 'edited') {
+        holdByCandidate.set(hold.originCandidateIndex, hold);
+      }
     }
   }
   const hasProvenance = holdByCandidate.size > 0;
@@ -262,10 +272,15 @@ function candidateFates(
   return detectionCandidates(detection).map((candidate, index) => {
     const hold = holdByCandidate.get(index);
     let fate: CandidateFate;
-    if (hold) fate = hold.autoReview === 'edited' ? 'EDITED' : 'KEPT';
-    else if (candidate.confidence < SPRAY_MAYBE_FLOOR) fate = 'NOT_SHOWN';
-    else if (!hasProvenance) fate = 'UNKNOWN';
-    else fate = 'DELETED';
+    if (hold) {
+      fate = hold.autoReview === 'edited' ? 'EDITED' : 'KEPT';
+    } else if (candidate.confidence < SPRAY_MAYBE_FLOOR) {
+      fate = 'NOT_SHOWN';
+    } else if (!hasProvenance) {
+      fate = 'UNKNOWN';
+    } else {
+      fate = 'DELETED';
+    }
     return { ...candidate, outline: candidate.outline ?? null, index, fate };
   });
 }
@@ -352,7 +367,9 @@ const REJECT_REASON_WIRE_NAME = Object.fromEntries(
 ) as Record<dbSchema.SprayTrainingRejectReason, SprayTrainingRejectReasonWireName>;
 
 function reviewWire(review: Pick<SprayTrainingReviewRow, 'status' | 'rejectReason' | 'notes' | 'reviewedAt'> | null) {
-  if (!review?.status) return { status: 'UNREVIEWED' as const, reason: null, notes: null, reviewedAt: null };
+  if (!review?.status) {
+    return { status: 'UNREVIEWED' as const, reason: null, notes: null, reviewedAt: null };
+  }
   return {
     status: review.status === 'approved' ? ('APPROVED' as const) : ('REJECTED' as const),
     reason: review.rejectReason == null ? null : REJECT_REASON_WIRE_NAME[review.rejectReason],
@@ -362,8 +379,12 @@ function reviewWire(review: Pick<SprayTrainingReviewRow, 'status' | 'rejectReaso
 }
 
 function visibilityWire(row: Pick<EligibleVersion, 'isPublic' | 'isUnlisted'>) {
-  if (row.isPublic) return 'PUBLIC' as const;
-  if (row.isUnlisted) return 'UNLISTED' as const;
+  if (row.isPublic) {
+    return 'PUBLIC' as const;
+  }
+  if (row.isUnlisted) {
+    return 'UNLISTED' as const;
+  }
   return 'PRIVATE' as const;
 }
 
@@ -432,9 +453,13 @@ async function queueTotals(executor: Executor) {
     .groupBy(dbSchema.sprayWallTrainingReviews.status);
   const totals = { unreviewed: 0, approved: 0, rejected: 0 };
   for (const row of rows) {
-    if (row.status === 'approved') totals.approved = Number(row.total);
-    else if (row.status === 'rejected') totals.rejected = Number(row.total);
-    else totals.unreviewed = Number(row.total);
+    if (row.status === 'approved') {
+      totals.approved = Number(row.total);
+    } else if (row.status === 'rejected') {
+      totals.rejected = Number(row.total);
+    } else {
+      totals.unreviewed = Number(row.total);
+    }
   }
   return totals;
 }
@@ -594,8 +619,12 @@ export const trainingRef = (kind: string, value: string) => sha256Hex(`spray-${k
  */
 export function trainingSplitForRoot(rootWallUuid: string): SprayTrainingSplit {
   const bucket = createHash('sha256').update(`spray-split:${rootWallUuid}`).digest().readUInt32BE(0) % 100;
-  if (bucket < 15) return 'eval';
-  if (bucket < 25) return 'valid';
+  if (bucket < 15) {
+    return 'eval';
+  }
+  if (bucket < 25) {
+    return 'valid';
+  }
   return 'train';
 }
 
@@ -617,7 +646,9 @@ async function rootWallUuids(executor: Executor, wallIds: readonly number[]): Pr
       })
       .from(dbSchema.sprayWalls)
       .where(inArray(dbSchema.sprayWalls.id, pending));
-    for (const row of rows) known.set(Number(row.id), { uuid: row.uuid, parentId: row.parentId });
+    for (const row of rows) {
+      known.set(Number(row.id), { uuid: row.uuid, parentId: row.parentId });
+    }
     pending = [
       ...new Set(rows.flatMap((row) => (row.parentId != null && !known.has(row.parentId) ? [row.parentId] : []))),
     ];
@@ -633,7 +664,9 @@ async function rootWallUuids(executor: Executor, wallIds: readonly number[]): Pr
       currentId = current.parentId;
       current = known.get(currentId);
     }
-    if (current) roots.set(wallId, current.uuid);
+    if (current) {
+      roots.set(wallId, current.uuid);
+    }
   }
   return roots;
 }
@@ -710,7 +743,9 @@ function cocoAnnotation(
   const boxHeight = round2(Math.max(...ys) - minY);
   // Entirely off the frame: clamping collapsed it to a line, and a zero-area
   // label teaches nothing.
-  if (boxWidth <= 0 || boxHeight <= 0) return null;
+  if (boxWidth <= 0 || boxHeight <= 0) {
+    return null;
+  }
   return {
     id: annotationId,
     image_id: imageId,
@@ -744,7 +779,9 @@ type StoredManifest = { exportId: string; fingerprint: string; versionIds: numbe
 function parseManifest(raw: string): StoredManifest | null {
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== 'object' || parsed === null) return null;
+    if (typeof parsed !== 'object' || parsed === null) {
+      return null;
+    }
     const record = parsed as Record<string, unknown>;
     const images = record.images;
     if (typeof record.exportId !== 'string' || typeof record.fingerprint !== 'string' || !Array.isArray(images)) {
@@ -753,7 +790,9 @@ function parseManifest(raw: string): StoredManifest | null {
     const versionIds = images.map((image) =>
       typeof image === 'object' && image !== null ? Number((image as Record<string, unknown>).versionId) : NaN,
     );
-    if (versionIds.some((versionId) => !Number.isInteger(versionId))) return null;
+    if (versionIds.some((versionId) => !Number.isInteger(versionId))) {
+      return null;
+    }
     return { exportId: record.exportId, fingerprint: record.fingerprint, versionIds };
   } catch {
     return null;
@@ -762,9 +801,13 @@ function parseManifest(raw: string): StoredManifest | null {
 
 async function readObjectBuffer(key: string): Promise<Buffer | null> {
   const object = await getFromS3Strict('private', key);
-  if (!object) return null;
+  if (!object) {
+    return null;
+  }
   const chunks: Buffer[] = [];
-  for await (const chunk of object.stream) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  for await (const chunk of object.stream) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
   return Buffer.concat(chunks);
 }
 
@@ -791,12 +834,16 @@ const manifestKeyOf = (exportId: string) => `${SPRAY_TRAINING_EXPORT_PREFIX}${ex
 async function deleteExports(exports: ReadonlyArray<{ exportId: string; keys: readonly string[] }>): Promise<void> {
   for (const { exportId, keys } of exports) {
     const manifestKey = manifestKeyOf(exportId);
-    if (keys.includes(manifestKey)) await deleteFromS3('private', manifestKey);
+    if (keys.includes(manifestKey)) {
+      await deleteFromS3('private', manifestKey);
+    }
   }
   for (const { exportId, keys } of exports) {
     const manifestKey = manifestKeyOf(exportId);
     for (const key of keys) {
-      if (key !== manifestKey) await deleteFromS3('private', key);
+      if (key !== manifestKey) {
+        await deleteFromS3('private', key);
+      }
     }
   }
 }
@@ -807,7 +854,9 @@ const exportIdFor = (instant: Date) => instant.toISOString().replace(/[:.]/g, '-
 /** The instant an export id names, or null for an id {@link exportIdFor} did not write. */
 function exportIdInstant(exportId: string): number | null {
   const parts = /^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/.exec(exportId);
-  if (!parts) return null;
+  if (!parts) {
+    return null;
+  }
   const instant = Date.parse(`${parts[1]}T${parts[2]}:${parts[3]}:${parts[4]}.${parts[5]}Z`);
   return Number.isNaN(instant) ? null : instant;
 }
@@ -829,7 +878,9 @@ function mintExportId(now: Date, storedExportIds: readonly string[]): string {
   let instant = now.getTime();
   for (const storedExportId of storedExportIds) {
     const storedInstant = exportIdInstant(storedExportId);
-    if (storedInstant != null && storedInstant >= instant) instant = storedInstant + 1;
+    if (storedInstant != null && storedInstant >= instant) {
+      instant = storedInstant + 1;
+    }
   }
   return exportIdFor(new Date(instant));
 }
@@ -847,7 +898,9 @@ async function listStoredExports(): Promise<Array<{ exportId: string; keys: stri
   const byExport = new Map<string, string[]>();
   for (const object of objects) {
     const exportId = object.key.slice(SPRAY_TRAINING_EXPORT_PREFIX.length).split('/')[0];
-    if (!exportId) continue;
+    if (!exportId) {
+      continue;
+    }
     const keys = byExport.get(exportId) ?? [];
     keys.push(object.key);
     byExport.set(exportId, keys);
@@ -966,8 +1019,11 @@ async function runExport(now: Date, checkDeadline: () => void): Promise<Omit<Spr
     const manifest = manifestBytes ? parseManifest(manifestBytes.toString('utf8')) : null;
     // No manifest is a run that died before its last write (the lock rules out
     // one still in flight); its files are an incomplete export nothing reads.
-    if (!manifest || manifest.versionIds.some((versionId) => !approvedIds.has(versionId))) stale.push(stored);
-    else kept.push({ ...manifest, keys: stored.keys });
+    if (!manifest || manifest.versionIds.some((versionId) => !approvedIds.has(versionId))) {
+      stale.push(stored);
+    } else {
+      kept.push({ ...manifest, keys: stored.keys });
+    }
   }
   await deleteExports(stale);
   let exportsRetired = stale.length;
@@ -1092,12 +1148,18 @@ async function runExport(now: Date, checkDeadline: () => void): Promise<Omit<Spr
     });
     for (const hold of versionLabels.holds) {
       const annotation = cocoAnnotation(hold, splitCoco.annotations.length + 1, imageId, width, height);
-      if (annotation) splitCoco.annotations.push(annotation);
+      if (annotation) {
+        splitCoco.annotations.push(annotation);
+      }
     }
 
     splitMembers[split].push(versionId);
-    for (const candidate of versionLabels.candidates) fateCounts[candidate.fate] += 1;
-    if (versionLabels.detection) modelVersions.add(versionLabels.detection.modelVersion);
+    for (const candidate of versionLabels.candidates) {
+      fateCounts[candidate.fate] += 1;
+    }
+    if (versionLabels.detection) {
+      modelVersions.add(versionLabels.detection.modelVersion);
+    }
     candidateEntries.push({
       versionId,
       file: imageFile,

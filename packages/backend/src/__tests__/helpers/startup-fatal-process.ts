@@ -48,14 +48,18 @@ class FakeServerSocket extends Duplex {
 
   private respond(frames: Buffer[]): void {
     setImmediate(() => {
-      if (!this.destroyed && !this.closing) this.push(Buffer.concat(frames));
+      if (!this.destroyed && !this.closing) {
+        this.push(Buffer.concat(frames));
+      }
     });
   }
 
   private hangUp(withError: boolean): void {
     this.closing = true;
     setImmediate(() => {
-      if (withError) this.push(queryWaitTimeout);
+      if (withError) {
+        this.push(queryWaitTimeout);
+      }
       this.push(null);
       setImmediate(() => this.destroy());
     });
@@ -70,7 +74,9 @@ class FakeServerSocket extends Duplex {
     }
     if (this.behaviour !== 'serve') {
       // The server rejects the packet; nothing is executed.
-      if (!this.closing) this.hangUp(this.behaviour === 'fail');
+      if (!this.closing) {
+        this.hangUp(this.behaviour === 'fail');
+      }
       callback();
       return;
     }
@@ -103,7 +109,9 @@ class FakeServerSocket extends Duplex {
         assert.fail(`Unexpected protocol frame: ${type}`);
       }
     }
-    if (responses.length) this.respond(responses);
+    if (responses.length) {
+      this.respond(responses);
+    }
     callback();
   }
 }
@@ -155,8 +163,12 @@ async function closedTypeFetch(): Promise<void> {
   }
 }
 
-if (scenario === 'fatal') await failedTypeFetch();
-else if (scenario === 'close') await closedTypeFetch();
-else assert.fail(`unknown scenario: ${scenario}`);
+if (scenario === 'fatal') {
+  await failedTypeFetch();
+} else if (scenario === 'close') {
+  await closedTypeFetch();
+} else {
+  assert.fail(`unknown scenario: ${scenario}`);
+}
 process.stdout.write('startup fatal verified\n');
 process.exit(0);

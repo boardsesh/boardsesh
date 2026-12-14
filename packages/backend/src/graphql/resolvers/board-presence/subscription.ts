@@ -100,7 +100,9 @@ export const boardPresenceSubscriptions = {
           // per-event access gate and redaction as live events, and a set that
           // lands in between outranks it by seq on the client.
           const activeClear = await pubsub.getActiveBoardClear(boardKey);
-          if (activeClear) push({ __typename: 'BoardClimbCleared', ...activeClear });
+          if (activeClear) {
+            push({ __typename: 'BoardClimbCleared', ...activeClear });
+          }
           // The managed lifetime closes late setup and idle subscriptions.
           // Keep the polling lease in the same owned source as its listener.
           let stopWatching = () => {};
@@ -126,14 +128,17 @@ export const boardPresenceSubscriptions = {
         const eventReaderId = isKeyReader ? await readViewerIdForBoard(ctx, await loadBoard()) : readerId;
         await requireAnonReadableBoard(boardId, eventReaderId, boardUuid);
         const gate = sprayStreamGate(presenceBoard?.boardType, presenceBoard?.layoutId, eventReaderId, boardUuid, db);
-        if (gate && !(await gate())) return;
+        if (gate && !(await gate())) {
+          return;
+        }
         // Old installed clients classify unknown sources as native. Do not
         // deliver Aurora displays until that subscription opts into them.
         if (
           event.__typename === 'BoardClimbSet' &&
           (!isSupportedBoardClimb(event.climb) || (includeAurora !== true && event.climb.source === 'aurora'))
-        )
+        ) {
           continue;
+        }
         const compatibleEvent =
           event.__typename === 'BoardHistoryUpdated'
             ? {
@@ -143,7 +148,9 @@ export const boardPresenceSubscriptions = {
                 ),
               }
             : event;
-        if (compatibleEvent.__typename === 'BoardHistoryUpdated' && compatibleEvent.climbs.length === 0) continue;
+        if (compatibleEvent.__typename === 'BoardHistoryUpdated' && compatibleEvent.climbs.length === 0) {
+          continue;
+        }
         yield {
           boardNowPlaying: await redactBoardEvent(compatibleEvent, ctx.userId, boardId, boardUuid, eventReaderId),
         };

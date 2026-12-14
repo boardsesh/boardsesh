@@ -4,7 +4,9 @@ import { specifiedRules, validate, type GraphQLError, type ValidationContext, ty
 import type { Plugin } from 'graphql-yoga';
 
 function reportLimitError(context: ValidationContext | null, error: GraphQLError): void {
-  if (!context) throw error;
+  if (!context) {
+    throw error;
+  }
   context.reportError(error);
 }
 
@@ -31,7 +33,9 @@ export const validateOperation: typeof validate = (schema, document, rules = spe
 export function operationLimitsPlugin(): Plugin {
   return {
     onValidate({ addValidationRule }) {
-      for (const rule of operationLimitRules) addValidationRule(rule);
+      for (const rule of operationLimitRules) {
+        addValidationRule(rule);
+      }
     },
   };
 }

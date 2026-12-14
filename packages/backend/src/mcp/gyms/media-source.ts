@@ -35,7 +35,9 @@ function sourceIdentifier(sourceUrl: string): string {
 }
 
 function previousImageIdentifier(previousUrl: string | null): string | null {
-  if (!previousUrl) return null;
+  if (!previousUrl) {
+    return null;
+  }
   try {
     if (previousUrl.startsWith('/') && !previousUrl.startsWith('//')) {
       return new URL(previousUrl, 'https://www.boardsesh.com').pathname;
@@ -85,7 +87,9 @@ export async function recordGymImageSource(input: {
 
 /** Only return provenance for the image currently saved on this gym. */
 export async function getGymImageSource(gymUuid: string, kind: 'photo' | 'logo', storedUrl: string | null) {
-  if (!storedUrl) return { gymUuid, kind, storedUrl, source: null };
+  if (!storedUrl) {
+    return { gymUuid, kind, storedUrl, source: null };
+  }
   const [receipt] = await db
     .select({ after: gymDirectoryRepairAudit.after, source: gymDirectoryRepairAudit.details })
     .from(gymDirectoryRepairAudit)

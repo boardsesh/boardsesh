@@ -16,8 +16,12 @@ const capabilities = {
 };
 function connection() {
   const request = vi.fn(async (op: WledBleOperation, _state?: Record<string, unknown>): Promise<unknown> => {
-    if (op === 'getInfo') return { name: 'Garage', ver: '16.0.1', leds: { count: 1000 } };
-    if (op === 'getState') return { on: true, bri: 64, seg: [{ id: 0 }, { id: 2 }] };
+    if (op === 'getInfo') {
+      return { name: 'Garage', ver: '16.0.1', leds: { count: 1000 } };
+    }
+    if (op === 'getState') {
+      return { on: true, bri: 64, seg: [{ id: 0 }, { id: 2 }] };
+    }
     return { success: true };
   });
   return { capabilities, request, disconnect: vi.fn(async () => {}) } satisfies WledBleConnection;
@@ -55,7 +59,9 @@ describe('WLED BLE driver', () => {
       return {
         ...device,
         request: async (op: WledBleOperation, state?: Record<string, unknown>) => {
-          if (ordinal === 1 && op === 'getInfo') await blocked;
+          if (ordinal === 1 && op === 'getInfo') {
+            await blocked;
+          }
           return device.request(op, state);
         },
         disconnect: async () => {

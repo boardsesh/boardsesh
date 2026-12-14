@@ -22,10 +22,14 @@ const RESIZED_IMAGE_SUFFIX = new RegExp(`@(?:${ALLOWED_IMAGE_SIZES.join('|')})\\
 
 /** Absolute display/CDN spellings still reference the same owned object family. */
 function managedImagePath(storedUrl: string): string | null {
-  if (storedUrl.startsWith('/static/')) return storedUrl;
+  if (storedUrl.startsWith('/static/')) {
+    return storedUrl;
+  }
   try {
     const parsed = new URL(storedUrl);
-    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return null;
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+      return null;
+    }
     for (const base of ['https://api.boardsesh.com', 'https://ws.boardsesh.com', backendPublicUrl()]) {
       const backend = new URL(base);
       const prefix = backend.pathname.replace(/\/+$/, '');
@@ -55,7 +59,9 @@ export async function storeVersionedGymImage(
   mimeType: string,
 ): Promise<string> {
   const extension = MIME_TO_EXT[mimeType];
-  if (!extension || !new RegExp(`^${UUID_PATTERN}$`, 'i').test(gymUuid)) throw new Error('Invalid gym image identity');
+  if (!extension || !new RegExp(`^${UUID_PATTERN}$`, 'i').test(gymUuid)) {
+    throw new Error('Invalid gym image identity');
+  }
   const prefix = kind === 'photo' ? 'gym-photos' : 'gym-logos';
   const fileName = `${gymUuid}.${randomUUID()}.${extension}`;
   const key = `${prefix}/${fileName}`;
@@ -88,10 +94,14 @@ export function versionedGymImageKey(
   kind: GymImageKind,
   storedUrl: string | null | undefined,
 ): string | null {
-  if (!storedUrl) return null;
+  if (!storedUrl) {
+    return null;
+  }
   const matched = VERSIONED_IMAGE_PATH.exec(storedUrl);
   const prefix = kind === 'photo' ? 'gym-photos' : 'gym-logos';
-  if (!matched || matched[1] !== prefix || matched[2]?.toLowerCase() !== gymUuid.toLowerCase()) return null;
+  if (!matched || matched[1] !== prefix || matched[2]?.toLowerCase() !== gymUuid.toLowerCase()) {
+    return null;
+  }
   return storedUrl.slice('/static/'.length).split('?')[0]!;
 }
 
@@ -101,11 +111,17 @@ export function managedGymImageKey(
   kind: GymImageKind,
   storedUrl: string | null | undefined,
 ): string | null {
-  if (!storedUrl) return null;
+  if (!storedUrl) {
+    return null;
+  }
   const storedPath = managedImagePath(storedUrl);
-  if (!storedPath) return null;
+  if (!storedPath) {
+    return null;
+  }
   const versionedKey = versionedGymImageKey(gymUuid, kind, storedPath);
-  if (versionedKey) return versionedKey;
+  if (versionedKey) {
+    return versionedKey;
+  }
   const legacyMatch = LEGACY_IMAGE_PATH.exec(storedPath);
   const prefix = kind === 'photo' ? 'gym-photos' : 'gym-logos';
   return legacyMatch && legacyMatch[1] === prefix && legacyMatch[2]?.toLowerCase() === gymUuid.toLowerCase()
@@ -119,7 +135,9 @@ export async function removeVersionedGymImage(
   storedUrl: string | null | undefined,
 ): Promise<void> {
   const key = versionedGymImageKey(gymUuid, kind, storedUrl);
-  if (!key) return;
+  if (!key) {
+    return;
+  }
   await removeGymImageKey(key);
 }
 
@@ -130,7 +148,9 @@ export async function removeManagedGymImage(
   storedUrl: string | null | undefined,
 ): Promise<void> {
   const key = managedGymImageKey(gymUuid, kind, storedUrl);
-  if (key) await removeGymImageKey(key);
+  if (key) {
+    await removeGymImageKey(key);
+  }
 }
 
 async function removeGymImageKey(key: string): Promise<void> {
@@ -143,7 +163,9 @@ async function removeGymImageKey(key: string): Promise<void> {
       );
     } else {
       await unlink(key).catch((error: unknown) => {
-        if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error;
+        if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
+          throw error;
+        }
       });
     }
   } catch (error) {

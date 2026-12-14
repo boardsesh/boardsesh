@@ -439,7 +439,9 @@ export const socialFeedQueries = {
         commentCount: Number(row.commentCount ?? 0),
       }));
 
-      if (!summaryRows) return { items, hasMore };
+      if (!summaryRows) {
+        return { items, hasMore };
+      }
 
       const total = summaryRows.find((row) => Number(row.isTotal) === 1);
       const byAngle = summaryRows

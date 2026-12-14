@@ -76,7 +76,9 @@ export class PartnerResponseRollback extends Error {
 export class PartnerRefusal extends PartnerResponseRollback {}
 
 export function rejectPartnerServerFailure(response: Response): Response {
-  if (response.status >= 500) throw new PartnerResponseRollback(response);
+  if (response.status >= 500) {
+    throw new PartnerResponseRollback(response);
+  }
   // An OAuth invalid_grant may need to commit its replay cleanup.
   return response;
 }
@@ -109,7 +111,9 @@ export function partnerBusyResponse(): Response {
  */
 export function currentPartnerTransaction(): ActivePartnerTransaction {
   const active = activeTransaction.getStore();
-  if (!active) throw new Error('A partner OAuth guard ran outside a partner request transaction.');
+  if (!active) {
+    throw new Error('A partner OAuth guard ran outside a partner request transaction.');
+  }
   return active;
 }
 
@@ -171,7 +175,9 @@ export async function handlePartnerRequest(
 ): Promise<Response> {
   let requestState: PartnerRequestState | undefined;
   try {
-    if (!transaction) return await handler(request);
+    if (!transaction) {
+      return await handler(request);
+    }
     return await runInPartnerTransaction(root, async (_transaction, state) => {
       requestState = state;
       return rejectPartnerServerFailure(await handler(request));

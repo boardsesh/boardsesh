@@ -45,8 +45,9 @@ test('materializes only313 original migrations and leaves the current appended c
   const directory = await materializedDirectory();
   const copied = await readHistoricalCredentialWriterMigrations(directory);
   assert.equal(copied.migrations.length, 313);
-  for (const migration of copied.migrations)
+  for (const migration of copied.migrations) {
     assert.equal(sha256(await readFile(join(directory, `${migration.tag}.sql`))), migration.hash);
+  }
   await assert.rejects(readFile(join(directory, '0313_provider_security_receipts.sql')), { code: 'ENOENT' });
   assert.deepEqual(await readFile(join(canonicalDirectory, 'meta', '_journal.json')), canonicalBefore);
 });

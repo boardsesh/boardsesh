@@ -199,7 +199,9 @@ async function loadVisibleTicks(
   userId: string,
   tickUuids: string[],
 ): Promise<Map<string, LogbookFeedTick>> {
-  if (tickUuids.length === 0) return new Map();
+  if (tickUuids.length === 0) {
+    return new Map();
+  }
 
   const rows = await transaction
     .select(logbookFeedTickColumns)
@@ -323,12 +325,13 @@ export async function readLogbookFeedPage(
         orderedEntities.filter((entity) => entity.entityType === 'tick').map((entity) => entity.entityId),
       );
       const entries = orderedEntities.map((entity): LogbookFeedEntry => {
-        if (entity.entityType === 'session')
+        if (entity.entityType === 'session') {
           return {
             type: 'session',
             id: entity.entityId,
             ...(entity.removeIfMissing ? {} : { removeIfMissing: false }),
           };
+        }
         const tick = visibleTicks.get(entity.entityId);
         return tick ? { type: 'tick', tick } : { type: 'tick.deleted', id: entity.entityId };
       });

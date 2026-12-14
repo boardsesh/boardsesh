@@ -64,13 +64,14 @@ async function fixture() {
 async function switchTo(to: IdentityAuthorityName) {
   await environment.database.transaction(async (transaction) => {
     const [manifest] = await transaction.select().from(authEmailProjection);
-    if (manifest.writerAuthority !== to)
+    if (manifest.writerAuthority !== to) {
       await switchIdentityAuthority(transaction, {
         projectionId,
         epoch: manifest.writerEpoch,
         from: manifest.writerAuthority,
         to,
       });
+    }
   });
 }
 async function issue(email: string) {
@@ -81,7 +82,9 @@ async function issue(email: string) {
     issuedAt: Date.now(),
     payload: { email },
   });
-  if (reply.outcome !== 'accepted' || !reply.mailPlan) throw new Error('Missing owned recovery fixture');
+  if (reply.outcome !== 'accepted' || !reply.mailPlan) {
+    throw new Error('Missing owned recovery fixture');
+  }
   return reply.mailPlan.token;
 }
 function reset(token: string, email?: string): ResetPasswordCommand {
@@ -133,13 +136,14 @@ describe('selected authority recovery writers', () => {
     vi.unstubAllEnvs();
   });
   afterAll(async () => environment?.close());
-  for (const selected of ['current-store', 'better-auth'] as const)
-    for (const format of ['versioned', 'bound-legacy'] as const)
+  for (const selected of ['current-store', 'better-auth'] as const) {
+    for (const format of ['versioned', 'bound-legacy'] as const) {
       it(`${selected} resets ${format} once, preserving exact mirror and revocation intent`, async () => {
         const owner = await fixture();
         let token: string;
-        if (format === 'versioned') token = await issue(owner.email);
-        else {
+        if (format === 'versioned') {
+          token = await issue(owner.email);
+        } else {
           token = randomUUID();
           await environment.database.insert(verificationTokens).values({
             identifier: `password-reset:${owner.email}`,
@@ -148,7 +152,9 @@ describe('selected authority recovery writers', () => {
           });
         }
         await switchTo(selected);
-        if (selected === 'better-auth') vi.stubEnv('AUTH_IDENTITY_MIRROR', 'off');
+        if (selected === 'better-auth') {
+          vi.stubEnv('AUTH_IDENTITY_MIRROR', 'off');
+        }
         expect(
           (await consumePasswordRecovery(environment.database, authority, reset(token, owner.email))).outcome,
         ).toBe('reset');
@@ -157,6 +163,8 @@ describe('selected authority recovery writers', () => {
           (await consumePasswordRecovery(environment.database, authority, reset(token, owner.email))).outcome,
         ).toBe('invalid_or_expired');
       });
+    }
+  }
   it('requests recovery from canonical presence even when the legacy credential copy is absent', async () => {
     const owner = await fixture();
     await switchTo('better-auth');
@@ -183,16 +191,17 @@ describe('selected authority recovery writers', () => {
     expect((await consumePasswordRecovery(environment.database, authority, reset(token))).outcome).toBe('reset');
     await assertReset(owner);
   });
-  for (const format of ['versioned', 'bound-legacy'] as const)
+  for (const format of ['versioned', 'bound-legacy'] as const) {
     it(`refuses primary hash drift after real bcrypt for ${format}, leaving the link usable`, async () => {
       const owner = await fixture();
       const token = format === 'versioned' ? await issue(owner.email) : randomUUID();
-      if (format === 'bound-legacy')
+      if (format === 'bound-legacy') {
         await environment.database.insert(verificationTokens).values({
           identifier: `password-reset:${owner.email}`,
           token: createHash('sha256').update(token).digest('hex'),
           expires: new Date(Date.now() + 3599000),
         });
+      }
       const changedHash = await bcrypt.hash(' intervening password ', 4);
       await switchTo('better-auth');
       const actualHash = bcrypt.hash.bind(bcrypt);
@@ -222,6 +231,7 @@ describe('selected authority recovery writers', () => {
       );
       await assertReset(owner);
     });
+  }
   it('refuses UID token binding drift after real bcrypt without replacing the credential', async () => {
     const owner = await fixture();
     const token = await issue(owner.email);
@@ -307,12 +317,13 @@ describe('selected authority recovery writers', () => {
     it(`refuses generation-only canonical drift after actual bcrypt for ${format} then admits a fresh retry`, async () => {
       const owner = await fixture();
       const token = format === 'versioned' ? await issue(owner.email) : randomUUID();
-      if (format === 'bound-legacy')
+      if (format === 'bound-legacy') {
         await environment.database.insert(verificationTokens).values({
           identifier: `password-reset:${owner.email}`,
           token: createHash('sha256').update(token).digest('hex'),
           expires: new Date(Date.now() + 3599000),
         });
+      }
       await switchTo('better-auth');
       const actualHash = bcrypt.hash.bind(bcrypt);
       vi.spyOn(bcrypt, 'hash').mockImplementationOnce(async (password, salt) => {
@@ -347,12 +358,13 @@ describe('selected authority recovery writers', () => {
       const owner = await fixture();
       const other = await fixture();
       const token = format === 'versioned' ? await issue(owner.email) : randomUUID();
-      if (format === 'bound-legacy')
+      if (format === 'bound-legacy') {
         await environment.database.insert(verificationTokens).values({
           identifier: `password-reset:${owner.email}`,
           token: createHash('sha256').update(token).digest('hex'),
           expires: new Date(Date.now() + 3599000),
         });
+      }
       const providerSubject = randomUUID();
       await environment.database
         .insert(accounts)

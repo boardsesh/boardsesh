@@ -9,7 +9,9 @@ import {
 
 describe('hosted gym MCP contract', () => {
   it('keeps unknown configuration disabled', () => {
-    for (const configured of [undefined, '', 'enabled', 'all', 'true']) expect(parseGymMcpMode(configured)).toBe('off');
+    for (const configured of [undefined, '', 'enabled', 'all', 'true']) {
+      expect(parseGymMcpMode(configured)).toBe('off');
+    }
     expect(parseGymMcpMode(' PILOT ')).toBe('pilot');
     expect(parseGymMcpMode('ON')).toBe('on');
   });

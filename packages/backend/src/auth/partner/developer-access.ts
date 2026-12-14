@@ -120,7 +120,9 @@ function readVariable(environment: Environment, name: string): string | null {
 function readApiKey(environment: Environment): string | null {
   for (const name of API_KEY_ENV_NAMES) {
     const key = readVariable(environment, name);
-    if (key) return key;
+    if (key) {
+      return key;
+    }
   }
   return null;
 }
@@ -134,13 +136,19 @@ function flagsUrl(environment: Environment): URL | null {
   } catch {
     return null;
   }
-  if (url.protocol === 'https:') return url;
+  if (url.protocol === 'https:') {
+    return url;
+  }
   return url.protocol === 'http:' && LOOPBACK_HOSTNAMES.has(url.hostname) ? url : null;
 }
 
 function decisionFor(reason: PartnerDeveloperAccessReason, detail: string | null = null): PartnerDeveloperAccess {
-  if (reason === 'posthog-enabled') return { decision: 'allowed', reason, detail };
-  if (reason === 'posthog-disabled') return { decision: 'refused', reason, detail };
+  if (reason === 'posthog-enabled') {
+    return { decision: 'allowed', reason, detail };
+  }
+  if (reason === 'posthog-disabled') {
+    return { decision: 'refused', reason, detail };
+  }
   return { decision: 'unavailable', reason, detail };
 }
 
@@ -153,7 +161,9 @@ function noteOutcome(access: PartnerDeveloperAccess): PartnerDeveloperAccess {
     outageLogged = false;
     return access;
   }
-  if (outageLogged) return access;
+  if (outageLogged) {
+    return access;
+  }
   outageLogged = true;
   const detail = access.detail ? `${access.reason}: ${access.detail}` : access.reason;
   logger.error('[PartnerDeveloperAccess] Could not check the developer-console flag; the console is shut', {
@@ -173,7 +183,9 @@ type PosthogFlagsResponse = {
 
 /** The same reading as www's `readFlagResolution`, plus PostHog's own "failed to compute". */
 function readAnswer(payload: unknown): PartnerDeveloperAccess {
-  if (!payload || typeof payload !== 'object') return decisionFor('request-failed', 'unreadable body');
+  if (!payload || typeof payload !== 'object') {
+    return decisionFor('request-failed', 'unreadable body');
+  }
   const { flags, featureFlags, errorsWhileComputingFlags, quotaLimited } = payload as PosthogFlagsResponse;
   const detail = flags?.[PARTNER_DEVELOPER_CONSOLE_FLAG];
   let enabled: boolean | undefined;
@@ -181,18 +193,30 @@ function readAnswer(payload: unknown): PartnerDeveloperAccess {
     enabled = detail.enabled;
   } else {
     const legacy = featureFlags?.[PARTNER_DEVELOPER_CONSOLE_FLAG];
-    if (typeof legacy === 'boolean') enabled = legacy;
+    if (typeof legacy === 'boolean') {
+      enabled = legacy;
+    }
     // A variant name means the account is in the flag.
-    else if (typeof legacy === 'string' && legacy.length > 0) enabled = true;
+    else if (typeof legacy === 'string' && legacy.length > 0) {
+      enabled = true;
+    }
   }
-  if (enabled === true) return decisionFor('posthog-enabled');
+  if (enabled === true) {
+    return decisionFor('posthog-enabled');
+  }
   // A `false` PostHog could not compute is not a refusal.
-  if (errorsWhileComputingFlags === true || detail?.failed === true) return decisionFor('flag-errored');
-  if (enabled === false) return decisionFor('posthog-disabled');
+  if (errorsWhileComputingFlags === true || detail?.failed === true) {
+    return decisionFor('flag-errored');
+  }
+  if (enabled === false) {
+    return decisionFor('posthog-disabled');
+  }
   const limited = Array.isArray(quotaLimited)
     ? quotaLimited.filter((product): product is string => typeof product === 'string' && product.trim().length > 0)
     : [];
-  if (limited.length > 0) return decisionFor('quota-limited', limited.join(', '));
+  if (limited.length > 0) {
+    return decisionFor('quota-limited', limited.join(', '));
+  }
   return decisionFor('flag-missing');
 }
 
@@ -217,7 +241,9 @@ async function askPosthog(userId: string, apiKey: string, url: URL): Promise<Par
       redirect: 'error',
       signal: controller.signal,
     });
-    if (!response.ok) return decisionFor('http-error', String(response.status));
+    if (!response.ok) {
+      return decisionFor('http-error', String(response.status));
+    }
     return readAnswer(await response.json());
   } catch (error) {
     return decisionFor('request-failed', error instanceof Error ? error.name : 'unknown error');
@@ -230,7 +256,9 @@ function remember(userId: string, enabled: boolean): void {
   answers.delete(userId);
   if (answers.size >= CACHE_MAX_ENTRIES) {
     const oldest = answers.keys().next().value;
-    if (oldest !== undefined) answers.delete(oldest);
+    if (oldest !== undefined) {
+      answers.delete(oldest);
+    }
   }
   answers.set(userId, { enabled, expiresAt: Date.now() + PARTNER_DEVELOPER_ACCESS_CACHE_MS });
 }
@@ -242,9 +270,13 @@ export async function checkPartnerDeveloperAccess(
 ): Promise<PartnerDeveloperAccess> {
   const override = parseFeatureFlagOverrides(environment[FEATURE_FLAG_OVERRIDES_ENV])[PARTNER_DEVELOPER_CONSOLE_FLAG];
   // A refusal is safe anywhere, and it is www's kill switch for the same pages.
-  if (override === false) return { decision: 'refused', reason: 'override', detail: null };
+  if (override === false) {
+    return { decision: 'refused', reason: 'override', detail: null };
+  }
   if (override === true) {
-    if (notProduction) return { decision: 'allowed', reason: 'override', detail: null };
+    if (notProduction) {
+      return { decision: 'allowed', reason: 'override', detail: null };
+    }
     if (!ignoredOverrideLogged) {
       ignoredOverrideLogged = true;
       logger.warn(
@@ -265,9 +297,13 @@ export async function checkPartnerDeveloperAccess(
   }
 
   const url = flagsUrl(environment);
-  if (!url) return noteOutcome(decisionFor('invalid-host'));
+  if (!url) {
+    return noteOutcome(decisionFor('invalid-host'));
+  }
   const access = await askPosthog(userId, apiKey, url);
-  if (access.decision !== 'unavailable') remember(userId, access.decision === 'allowed');
+  if (access.decision !== 'unavailable') {
+    remember(userId, access.decision === 'allowed');
+  }
   return noteOutcome(access);
 }
 

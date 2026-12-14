@@ -57,7 +57,9 @@ describe('unmounted public NextAuth4 callback with atomic backend compound ident
   });
   beforeEach(async () => {
     const closing = await Promise.allSettled(resources.splice(0).map((resource) => resource.close()));
-    if (closing.some((result) => result.status === 'rejected')) throw new Error('Owned proof cleanup failed');
+    if (closing.some((result) => result.status === 'rejected')) {
+      throw new Error('Owned proof cleanup failed');
+    }
     await db.delete(verificationTokens);
     await db.delete(sessions);
     await db.delete(authEmailReservationMembers);
@@ -106,13 +108,17 @@ describe('unmounted public NextAuth4 callback with atomic backend compound ident
   afterAll(async () => {
     const failures: Error[] = [];
     const closing = await Promise.allSettled(resources.splice(0).map((resource) => resource.close()));
-    if (closing.some((result) => result.status === 'rejected')) failures.push(new Error('Owned HTTP cleanup failed'));
+    if (closing.some((result) => result.status === 'rejected')) {
+      failures.push(new Error('Owned HTTP cleanup failed'));
+    }
     for (const role of trackedRoles) {
       try {
         const existing = await boundedAdmin(
           sql`SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = ${role}) AS present`,
         );
-        if (existing[0]?.present === false) continue;
+        if (existing[0]?.present === false) {
+          continue;
+        }
       } catch {
         failures.push(new Error('Owned role cleanup catalog lookup failed'));
       }
@@ -135,11 +141,19 @@ describe('unmounted public NextAuth4 callback with atomic backend compound ident
         failures.push(new Error('Owned role cleanup failed'));
       }
     }
-    if (originalTrustHost === undefined) delete process.env.AUTH_TRUST_HOST;
-    else process.env.AUTH_TRUST_HOST = originalTrustHost;
-    if (originalNextAuthUrl === undefined) delete process.env.NEXTAUTH_URL;
-    else process.env.NEXTAUTH_URL = originalNextAuthUrl;
-    if (failures.length) throw new AggregateError(failures, 'Owned public-handler fixture cleanup failed');
+    if (originalTrustHost === undefined) {
+      delete process.env.AUTH_TRUST_HOST;
+    } else {
+      process.env.AUTH_TRUST_HOST = originalTrustHost;
+    }
+    if (originalNextAuthUrl === undefined) {
+      delete process.env.NEXTAUTH_URL;
+    } else {
+      process.env.NEXTAUTH_URL = originalNextAuthUrl;
+    }
+    if (failures.length) {
+      throw new AggregateError(failures, 'Owned public-handler fixture cleanup failed');
+    }
   });
 
   async function fixture(
@@ -147,7 +161,9 @@ describe('unmounted public NextAuth4 callback with atomic backend compound ident
     existingOidc?: Awaited<ReturnType<typeof startLocalOidcFixture>>,
   ) {
     const oidc = existingOidc ?? (await startLocalOidcFixture());
-    if (!existingOidc) resources.push(oidc);
+    if (!existingOidc) {
+      resources.push(oidc);
+    }
     const proof = await startNextAuthPublicHandlerProof({ oidc, authority, writerRole, controls });
     resources.push(proof);
     return { oidc, proof, browser: new ProofBrowser(proof.origin) };
@@ -159,7 +175,9 @@ describe('unmounted public NextAuth4 callback with atomic backend compound ident
     const authorization = await current.browser.start();
     const callback = await current.oidc.authorize(authorization, profile);
     const destination = callback.headers.get('location');
-    if (!destination) throw new Error('No synthetic callback');
+    if (!destination) {
+      throw new Error('No synthetic callback');
+    }
     const response = await current.browser.request(destination);
     return { response, authorization, destination, profile };
   }
@@ -298,7 +316,9 @@ describe('unmounted public NextAuth4 callback with atomic backend compound ident
     const current = await fixture();
     const authorization = await current.browser.start();
     const second = new ProofBrowser(current.proof.origin);
-    for (const [name, cookie] of current.browser.cookies) second.cookies.set(name, cookie);
+    for (const [name, cookie] of current.browser.cookies) {
+      second.cookies.set(name, cookie);
+    }
     const redirects = await Promise.all([
       current.oidc.authorize(authorization, identity()),
       current.oidc.authorize(authorization, identity()),
@@ -319,7 +339,9 @@ describe('unmounted public NextAuth4 callback with atomic backend compound ident
     const current = await fixture();
     const authorization = await current.browser.start();
     const second = new ProofBrowser(current.proof.origin);
-    for (const [name, cookie] of current.browser.cookies) second.cookies.set(name, cookie);
+    for (const [name, cookie] of current.browser.cookies) {
+      second.cookies.set(name, cookie);
+    }
     const firstCallback = await current.oidc.authorize(authorization, identity());
     const secondCallback = await current.oidc.authorize(authorization, identity());
     await current.browser.request(firstCallback.headers.get('location')!);
@@ -382,8 +404,9 @@ describe('unmounted public NextAuth4 callback with atomic backend compound ident
       verificationTokens,
       authEmailReservations,
       authEmailReservationMembers,
-    ])
+    ]) {
       expect(await db.select().from(table)).toEqual([]);
+    }
     expect(current.proof.observations.compoundCalls).toBe(1);
   });
 
@@ -478,8 +501,9 @@ describe('unmounted public NextAuth4 callback with atomic backend compound ident
       const [cutoff] = await db.select().from(authSubjectCutoffs);
       expect(cutoff.generation).toBe(1);
       expect(await db.select().from(verificationTokens)).toHaveLength(1);
-      if (deletion) expect(await db.select().from(sessions)).toEqual([]);
-      else {
+      if (deletion) {
+        expect(await db.select().from(sessions)).toEqual([]);
+      } else {
         const [credential] = await db.select().from(userCredentials);
         expect(await compare('proof-reset-replacement-password', credential.passwordHash)).toBe(true);
       }

@@ -39,7 +39,9 @@ function session(overrides: Partial<FirstPartySession> = {}): FirstPartySession 
 
 async function issued(overrides: Partial<FirstPartySession> = {}) {
   const token = await issueBrowserAccessToken(key, session(overrides), now);
-  if (!token) throw new Error('No token issued');
+  if (!token) {
+    throw new Error('No token issued');
+  }
   return token;
 }
 
@@ -92,7 +94,9 @@ describe('issuing a browser access token', () => {
   });
 
   it('refuses a weak secret, and the key prints no bytes', () => {
-    for (const weak of ['', 'short', ` ${'x'.repeat(40)}`]) expect(() => browserAccessTokenKey(weak)).toThrow();
+    for (const weak of ['', 'short', ` ${'x'.repeat(40)}`]) {
+      expect(() => browserAccessTokenKey(weak)).toThrow();
+    }
     expect(JSON.stringify(key)).not.toMatch(/synthetic/);
   });
 });
@@ -136,7 +140,9 @@ describe('verifying a browser access token', () => {
   it('reads the unverified audience only to pick a verifier', async () => {
     expect(claimsBrowserAudience((await issued()).token)).toBe(true);
     expect(claimsBrowserAudience(await signed({}, { audience: 'boardsesh-mobile' }))).toBe(false);
-    for (const junk of ['', 'a.b.c', 'not-a-token']) expect(claimsBrowserAudience(junk)).toBe(false);
+    for (const junk of ['', 'a.b.c', 'not-a-token']) {
+      expect(claimsBrowserAudience(junk)).toBe(false);
+    }
     // A browser token padded past 4096 characters is never decoded.
     const padded = await signed({ padding: 'x'.repeat(4096) });
     expect(padded.length).toBeGreaterThan(4096);

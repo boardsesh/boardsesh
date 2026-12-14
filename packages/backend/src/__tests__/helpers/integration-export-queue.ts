@@ -44,7 +44,9 @@ export async function executeAllIntegrationExports(): Promise<void> {
       includeMetadata: true,
       batchSize: 1,
     });
-    if (!job) return;
+    if (!job) {
+      return;
+    }
     await executeBackgroundJob(db, boss, job, handlerForRole('maintenance-delivery'), new AbortController().signal);
   }
   throw new Error('Integration fixture exceeded its job bound');

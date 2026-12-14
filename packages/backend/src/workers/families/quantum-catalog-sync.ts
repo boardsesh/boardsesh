@@ -26,7 +26,9 @@ export const quantumCatalogSyncFamily: BackgroundJobFamilyModule<Record<string, 
     },
   ],
   async execute(context) {
-    if (!(await quantumCatalogSyncFlag.isEnabled())) return;
+    if (!(await quantumCatalogSyncFlag.isEnabled())) {
+      return;
+    }
     const { syncQuantumCatalogOnce } = await import('../../services/ewalls-catalog-sync');
     await syncQuantumCatalogOnce({
       database: context.database,

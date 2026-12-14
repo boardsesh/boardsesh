@@ -92,13 +92,19 @@ export type KilterReferencePull = {
 // objects — coerce defensively without tripping no-base-to-string.
 const num = (value: unknown): number => Number(value);
 const nullableNum = (value: unknown): number | null => {
-  if (value == null || value === '') return null;
+  if (value == null || value === '') {
+    return null;
+  }
   const parsed = Number(value);
   return Number.isNaN(parsed) ? null : parsed;
 };
 const str = (value: unknown): string => {
-  if (typeof value === 'string') return value;
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (typeof value === 'string') {
+    return value;
+  }
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
   return '';
 };
 const nullableStr = (value: unknown): string | null => (value == null ? null : str(value));
@@ -129,7 +135,9 @@ export async function pullKilterReference(args: {
     signal: args.signal,
     streams: ['global', 'global_gyms'],
     onOp: (op: PowerSyncOp) => {
-      if (op.op !== 'PUT' || !op.data) return;
+      if (op.op !== 'PUT' || !op.data) {
+        return;
+      }
       const data = op.data;
       switch (op.object_type) {
         case 'products':

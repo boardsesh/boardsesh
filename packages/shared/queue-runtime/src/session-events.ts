@@ -49,7 +49,9 @@ export function applySessionRuntimeEvent<
   event: RuntimeSessionEvent<TEventUser>,
   options: ApplySessionRuntimeEventOptions<TUser, TEventUser> = {},
 ): TSession | null {
-  if (!prev) return prev;
+  if (!prev) {
+    return prev;
+  }
 
   switch (event.__typename) {
     case 'SessionRosterSnapshot': {

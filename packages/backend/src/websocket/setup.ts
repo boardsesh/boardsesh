@@ -209,7 +209,9 @@ export function setupWebSocketServer(httpServer: HttpServer): {
     }
   };
   const checkHumanConnection = async (ctx: ServerContext): Promise<'admitted' | 'denied' | 'unavailable'> => {
-    if (!ctx.extra.context?.isAuthenticated) return 'admitted';
+    if (!ctx.extra.context?.isAuthenticated) {
+      return 'admitted';
+    }
     const socket = ctx.extra.socket,
       binding = humanBindings.get(socket);
     if (!binding) {
@@ -223,8 +225,9 @@ export function setupWebSocketServer(httpServer: HttpServer): {
         humanBindings.get(socket) !== binding ||
         getContext(binding.context.connectionId) !== binding.context ||
         binding.context.userId !== binding.userId
-      )
+      ) {
         return 'unavailable';
+      }
       if (!auth || auth.userId !== binding.userId) {
         closeAdmission(socket, false);
         return 'denied';
@@ -233,7 +236,9 @@ export function setupWebSocketServer(httpServer: HttpServer): {
     } catch {
       // graphql-ws treats an operation error as final, so a refused subscription
       // would never come back. Closing lets the client reconnect and resubscribe.
-      if (humanBindings.get(socket) === binding) closeAdmission(socket, true);
+      if (humanBindings.get(socket) === binding) {
+        closeAdmission(socket, true);
+      }
       return 'unavailable';
     }
   };
@@ -241,13 +246,16 @@ export function setupWebSocketServer(httpServer: HttpServer): {
   let sweepOutageLogged = false;
   let sweepBatchOffset = 0;
   const admissionSweep = setInterval(() => {
-    if (sweeping) return;
+    if (sweeping) {
+      return;
+    }
     sweeping = true;
     const captured = [...humanBindings.entries()];
     const userIds = [...new Set(captured.map(([, binding]) => binding.userId))];
     const batches: string[][] = [];
-    for (let offset = 0; offset < userIds.length; offset += AUTH_ADMISSION_BATCH_SIZE)
+    for (let offset = 0; offset < userIds.length; offset += AUTH_ADMISSION_BATCH_SIZE) {
       batches.push(userIds.slice(offset, offset + AUTH_ADMISSION_BATCH_SIZE));
+    }
     const { roundBatches, nextOffset } = selectSweepBatches(batches, sweepBatchOffset);
     sweepBatchOffset = nextOffset;
     let roundFailed = false;
@@ -281,14 +289,16 @@ export function setupWebSocketServer(httpServer: HttpServer): {
             humanBindings.get(socket) !== binding ||
             getContext(binding.context.connectionId) !== binding.context ||
             binding.context.userId !== binding.userId
-          )
+          ) {
             continue;
+          }
           const decision = decideCredential(binding.credential, subjects.get(binding.userId), decidedAt);
           if (
             !admitsCredential(decision, 'socket-sweep') ||
             (binding.browserSession && !isBrowserSessionStillLive(binding, liveBrowserSessions))
-          )
+          ) {
             closeAdmission(socket, false);
+          }
         }
       }),
     ).finally(() => {
@@ -334,7 +344,9 @@ export function setupWebSocketServer(httpServer: HttpServer): {
             // signed-in climber. 4401 makes it refresh, and the refresh's 401
             // signs it out. An outage is never a refusal: 1013, try again.
             const refused = error instanceof AuthCredentialRefusedError;
-            if (!refused && !isAuthAdmissionUnavailable(error)) throw error;
+            if (!refused && !isAuthAdmissionUnavailable(error)) {
+              throw error;
+            }
             closeAdmission(ctx.extra.socket, !refused);
             return false;
           }
@@ -534,7 +546,9 @@ export function setupWebSocketServer(httpServer: HttpServer): {
         ctx.extra.activityPlatform = resolveActivityPlatform(
           connectionParams?.[CLIENT_PLATFORM_CONNECTION_PARAM] ?? upgradeRequest?.headers[CLIENT_PLATFORM_HEADER],
         );
-        if (authenticatedUserId) void recordUserActivity(authenticatedUserId, ctx.extra.activityPlatform);
+        if (authenticatedUserId) {
+          void recordUserActivity(authenticatedUserId, ctx.extra.activityPlatform);
+        }
 
         return true; // Allow connection (both authenticated and unauthenticated)
       },
@@ -626,13 +640,14 @@ export function setupWebSocketServer(httpServer: HttpServer): {
       },
       onSubscribe: async (ctx: ServerContext, _id: string, payload) => {
         const admission = await checkHumanConnection(ctx);
-        if (admission !== 'admitted')
+        if (admission !== 'admitted') {
           return [
             new GraphQLError(
               admission === 'unavailable' ? 'Authentication is temporarily unavailable' : 'Authentication is required',
               { extensions: { code: admission === 'unavailable' ? 'SERVICE_UNAVAILABLE' : 'UNAUTHENTICATED' } },
             ),
           ];
+        }
         // Block this HTTP-only credential before parsing/coercing a document;
         // graphql-ws otherwise sends its original validation errors to clients.
         if (payload.query.includes('exchangeAppleAdsAttribution')) {
@@ -682,7 +697,9 @@ export function setupWebSocketServer(httpServer: HttpServer): {
         // instances without `originalError` are validation/parse/auth/depth
         // errors triggered by malformed client input — noisy, not actionable.
         for (const err of safeErrors) {
-          if (err instanceof GraphQLError && !err.originalError) continue;
+          if (err instanceof GraphQLError && !err.originalError) {
+            continue;
+          }
           Sentry.captureException(err, { tags: { source: 'graphql-ws' } });
         }
         return safeErrors;
@@ -716,7 +733,9 @@ export function setupWebSocketServer(httpServer: HttpServer): {
     wss.clients.forEach((ws) => {
       const aliveWs = ws as AliveWebSocket;
       if (!aliveWs.isAlive) {
-        if (DEBUG) logger.info('[WebSocket] Terminating unresponsive connection');
+        if (DEBUG) {
+          logger.info('[WebSocket] Terminating unresponsive connection');
+        }
         aliveWs.terminate();
         return;
       }

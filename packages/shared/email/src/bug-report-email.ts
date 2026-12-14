@@ -61,7 +61,9 @@ export async function sendBugReportIssueEmail(args: {
   issueUrl: string;
   issueNumber: number;
 }): Promise<void> {
-  if (!process.env.SMTP_USER || !process.env.SMTP_PASSWORD) return;
+  if (!process.env.SMTP_USER || !process.env.SMTP_PASSWORD) {
+    return;
+  }
 
   try {
     const { subject, html, text } = buildBugReportIssueEmail(args);

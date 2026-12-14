@@ -22,7 +22,9 @@ const deadline = setTimeout(() => process.exit(2), 25000);
 let phase = 'input';
 function send(message: object): Promise<void> {
   return new Promise((resolve, reject) => {
-    if (!process.send) return reject(new Error('Owned IPC unavailable'));
+    if (!process.send) {
+      return reject(new Error('Owned IPC unavailable'));
+    }
     process.send(message, (error) => (error ? reject(new Error('Owned IPC failed')) : resolve()));
   });
 }
@@ -32,7 +34,9 @@ async function finish(message: object, code = 0) {
   process.exit(code);
 }
 function localOrigin(input: unknown): URL {
-  if (typeof input !== 'string') throw new Error('Missing owned origin');
+  if (typeof input !== 'string') {
+    throw new Error('Missing owned origin');
+  }
   const url = new URL(input);
   if (
     url.protocol !== 'http:' ||
@@ -43,15 +47,18 @@ function localOrigin(input: unknown): URL {
     url.pathname !== '/' ||
     url.search ||
     url.hash
-  )
+  ) {
     throw new Error('Only exact owned loopback origins allowed');
+  }
   return url;
 }
 
 async function webHost(input: Record<string, unknown>) {
   phase = 'web-config';
   const backend = localOrigin(input.origin);
-  if (typeof input.secret !== 'string') throw new Error('Missing private fixture credential');
+  if (typeof input.secret !== 'string') {
+    throw new Error('Missing private fixture credential');
+  }
   Object.assign(process.env, {
     NODE_ENV: 'test',
     CURRENT_STORE_WEB_AUTH_MODE: 'backend-staging',
@@ -76,8 +83,9 @@ async function webHost(input: Record<string, unknown>) {
       target.hash ||
       target.username ||
       target.password
-    )
+    ) {
       throw new Error('Unowned web fixture fetch refused');
+    }
     return realFetch(address, { ...options, redirect: 'error' });
   };
   const offline = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: 'unix' });
@@ -97,11 +105,12 @@ async function webHost(input: Record<string, unknown>) {
   // can use require while this child uses import; replace only SMTP I/O in both.
   const requireEmail = createRequire(new URL('../../../../../../shared/email/package.json', import.meta.url));
   const commonJsMailer = requireEmail('nodemailer') as typeof nodemailer;
-  if (commonJsMailer !== nodemailer)
+  if (commonJsMailer !== nodemailer) {
     mock.method(commonJsMailer, 'createTransport', () => {
       transportSelected = true;
       return offline;
     });
+  }
   phase = 'web-load';
   const requireWeb = createRequire(new URL('../../../../../../web/package.json', import.meta.url));
   const next = requireWeb('next/server') as {
@@ -138,7 +147,9 @@ async function webHost(input: Record<string, unknown>) {
       for await (const chunk of request) {
         const buffer = Buffer.from(chunk);
         size += buffer.length;
-        if (size > 16384) throw new Error('Owned public body cap');
+        if (size > 16384) {
+          throw new Error('Owned public body cap');
+        }
         chunks.push(buffer);
       }
       const publicRequest = new next.NextRequest(`${origin}${request.url}`, {
@@ -153,13 +164,14 @@ async function webHost(input: Record<string, unknown>) {
       renderedText = '';
       renderedHtml = '';
       const result = await (request.url === '/api/auth/forgot-password' ? forgot : reset).POST(publicRequest);
-      if (request.url === '/api/auth/forgot-password')
+      if (request.url === '/api/auth/forgot-password') {
         await send({
           kind: 'mail-phase',
           transportSelected,
           compiledText: renderedText.length > 0,
           compiledHtml: renderedHtml.length > 0,
         });
+      }
       const link = renderedText.match(/https?:\/\/[^\s]+/)?.[0];
       if (link) {
         const url = new URL(link);
@@ -178,7 +190,9 @@ async function webHost(input: Record<string, unknown>) {
       response.writeHead(result.status, Object.fromEntries(result.headers));
       response.end(Buffer.from(await result.arrayBuffer()));
     })().catch(() => {
-      if (!response.headersSent) response.writeHead(503, { 'Content-Type': 'application/json' });
+      if (!response.headersSent) {
+        response.writeHead(503, { 'Content-Type': 'application/json' });
+      }
       response.end('{"error":"AuthBackendUnavailable"}');
     });
     active.add(pending);
@@ -196,12 +210,16 @@ async function webHost(input: Record<string, unknown>) {
     server.listen(0, '127.0.0.1', resolve);
   });
   const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Owned public bind failed');
+  if (!address || typeof address === 'string') {
+    throw new Error('Owned public bind failed');
+  }
   origin = `http://127.0.0.1:${address.port}`;
   process.env.BASE_URL = origin;
   process.env.NEXTAUTH_URL = origin;
   process.on('message', (message: unknown) => {
-    if (!message || typeof message !== 'object' || Array.isArray(message)) return;
+    if (!message || typeof message !== 'object' || Array.isArray(message)) {
+      return;
+    }
     const control = message as Record<string, unknown>;
     if (control.action === 'unavailable') {
       process.env.CURRENT_STORE_AUTH_RPC_SECRET = 'wrong-owned-credential-at-least-32bytes';
@@ -209,7 +227,9 @@ async function webHost(input: Record<string, unknown>) {
     } else if (control.action === 'stop') {
       accepting = false;
       server.closeAllConnections();
-      for (const socket of sockets) socket.destroy();
+      for (const socket of sockets) {
+        socket.destroy();
+      }
       void (async () => {
         await new Promise<void>((resolve) => server.close(() => resolve()));
         await Promise.allSettled(active);
@@ -229,8 +249,9 @@ async function consumer(input: Record<string, unknown>) {
     (input.role !== 'native' && input.role !== 'expo') ||
     (input.operation !== 'forgot' && input.operation !== 'reset') ||
     typeof input.email !== 'string'
-  )
+  ) {
     throw new Error('Invalid owned consumer');
+  }
   Object.assign(process.env, {
     NODE_ENV: 'test',
     EXPO_OS: 'ios',
@@ -240,8 +261,11 @@ async function consumer(input: Record<string, unknown>) {
     EXPO_PUBLIC_SENTRY_DSN: '',
     EXPO_PUBLIC_SCREENSHOT_MODE: '1',
   });
-  for (const key of Object.keys(process.env))
-    if (/^(?:CURRENT_STORE_|NEXTAUTH_SECRET$|AUTH_SECRET$|CRON_SECRET$)/.test(key)) delete process.env[key];
+  for (const key of Object.keys(process.env)) {
+    if (/^(?:CURRENT_STORE_|NEXTAUTH_SECRET$|AUTH_SECRET$|CRON_SECRET$)/.test(key)) {
+      delete process.env[key];
+    }
+  }
   Object.assign(globalThis, { __DEV__: false });
   const host = installNativeMobileHostBindings();
   const realFetch = globalThis.fetch;
@@ -267,7 +291,9 @@ async function consumer(input: Record<string, unknown>) {
       throw new Error('Unowned consumer fetch refused');
     }
     requests += 1;
-    if (typeof options?.body !== 'string') throw new Error('Expected installed public body');
+    if (typeof options?.body !== 'string') {
+      throw new Error('Expected installed public body');
+    }
     const payload = JSON.parse(options.body) as Record<string, unknown>;
     const expectedKeys = input.operation === 'forgot' ? 'email' : 'confirmPassword,email,password,token';
     noAuthority &&=
@@ -329,13 +355,14 @@ async function consumer(input: Record<string, unknown>) {
         );
   await Promise.allSettled(observations);
   let oldPreserved = true;
-  if (input.role === 'native')
+  if (input.role === 'native') {
     oldPreserved =
       (await store.getAuthToken()) === oldJwt &&
       (await store.getRefreshToken()) === oldRefresh &&
       (await store.getTokenExpiresAt())?.toISOString() === oldExpiry &&
       host.secureValues.size === before.size &&
       [...before].every(([key, value]) => host.secureValues.get(key) === value);
+  }
   await finish({
     kind: 'result',
     ok: true,
@@ -355,10 +382,15 @@ async function consumer(input: Record<string, unknown>) {
 
 process.once('message', (message: unknown) => {
   void (async () => {
-    if (!message || typeof message !== 'object' || Array.isArray(message)) throw new Error('Invalid owned input');
+    if (!message || typeof message !== 'object' || Array.isArray(message)) {
+      throw new Error('Invalid owned input');
+    }
     const input = message as Record<string, unknown>;
-    if (input.role === 'web') await webHost(input);
-    else await consumer(input);
+    if (input.role === 'web') {
+      await webHost(input);
+    } else {
+      await consumer(input);
+    }
   })().catch((error: unknown) => {
     const code =
       error &&

@@ -59,7 +59,9 @@ describe.each([
     expect(sql).toContain('archived.archived_at IS NOT NULL');
     expect(sql).toContain('"user_boards"."deleted_at" is null');
     expect(sql).not.toContain('is_angle_adjustable');
-    if (mode === 'proximity') expect(sql).toContain('ST_DWithin');
+    if (mode === 'proximity') {
+      expect(sql).toContain('ST_DWithin');
+    }
   });
 
   it('leaves both predicates identical when angles are omitted or empty', async () => {

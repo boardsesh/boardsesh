@@ -66,7 +66,9 @@ export const qaQueries = {
     // No loadable previews is a normal state, not a bad request. With
     // `includeBuilding` there may still be something to say — a tester who just
     // pushed has no branch yet and an empty `prNumbers`.
-    if (prNumbers.length === 0 && !includeBuilding) return [];
+    if (prNumbers.length === 0 && !includeBuilding) {
+      return [];
+    }
 
     // GitHub being unreachable is not the caller's problem and not an error
     // worth failing the screen over — an empty list renders "nothing to test".
@@ -86,14 +88,18 @@ export const qaQueries = {
     // cannot have named it. Add it here or nobody ever sees it.
     const wanted = new Set(prNumbers);
     if (includeBuilding) {
-      for (const prNumber of buildingPrNumbers(otaBuildStates)) wanted.add(prNumber);
+      for (const prNumber of buildingPrNumbers(otaBuildStates)) {
+        wanted.add(prNumber);
+      }
     }
 
     const openByNumber = new Map(openPullRequests.map((pullRequest) => [pullRequest.number, pullRequest]));
     const requested = [...wanted]
       .map((prNumber) => openByNumber.get(prNumber))
       .filter((pullRequest): pullRequest is NonNullable<typeof pullRequest> => pullRequest !== undefined);
-    if (requested.length === 0) return [];
+    if (requested.length === 0) {
+      return [];
+    }
     const requestedNumbers = requested.map((pullRequest) => pullRequest.number);
 
     // One query for every verdict this caller filed on the requested PRs,
@@ -106,7 +112,9 @@ export const qaQueries = {
 
     const latestVerdictByPr = new Map<number, QaVerdict>();
     for (const row of verdictRows) {
-      if (!latestVerdictByPr.has(row.prNumber)) latestVerdictByPr.set(row.prNumber, toQaVerdict(row));
+      if (!latestVerdictByPr.has(row.prNumber)) {
+        latestVerdictByPr.set(row.prNumber, toQaVerdict(row));
+      }
     }
 
     // Head commit dates let the app warn "you're testing an older revision"

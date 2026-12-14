@@ -260,10 +260,12 @@ describe('gym MCP metadata preparation', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ oauth_query: new URLSearchParams({ client_id: CLIENT_ID }).toString(), accept: true }),
     });
-    for (const request of [token, consent])
+    for (const request of [token, consent]) {
       expect((await clients.withPreparedMetadata(request, async () => new Response())).status).toBe(200);
-    for (const call of fetchMetadata.mock.calls)
+    }
+    for (const call of fetchMetadata.mock.calls) {
       expect(call[1]).toEqual(expect.objectContaining({ headers: { accept: 'application/json' } }));
+    }
   });
 
   it('refuses a non-default port before fetching, in every mode', async () => {
@@ -313,7 +315,9 @@ describe('gym MCP metadata fetch bounds', () => {
 
     const otherClient = await clients.prepareMetadata(token('https://second.example/client.json'), 'address-a');
     expect(statusOf(otherClient)).toBe(429);
-    if (otherClient.kind !== 'refused') throw new Error('expected a refusal');
+    if (otherClient.kind !== 'refused') {
+      throw new Error('expected a refusal');
+    }
     expect(otherClient.response.headers.get('retry-after')).toBe('2');
     expect((await otherClient.response.json()).error).toBe('rate_limited');
     expect(takePartnerBusyRefusals().get('oauth')?.metadata_rate_limited).toBe(1);
@@ -321,7 +325,9 @@ describe('gym MCP metadata fetch bounds', () => {
     const sameClient = clients.prepareMetadata(token(), 'address-a');
     const otherAddress = clients.prepareMetadata(token('https://third.example/client.json'), 'b');
     await vi.waitFor(() => expect(held).toHaveLength(2));
-    for (const { answer } of held) answer();
+    for (const { answer } of held) {
+      answer();
+    }
     expect(await first).toEqual(prepared);
     expect(await sameClient).toEqual(prepared);
     expect(await otherAddress).toEqual(prepared);
@@ -392,7 +398,9 @@ describe('gym MCP metadata fetch bounds', () => {
       // Another subdomain and path of the same registrable domain: no fetch at all.
       const refused = await clients.prepareMetadata(token('https://b.slow.example/other'), 'b');
       expect(refused).toEqual(unavailable);
-      if (refused.kind !== 'unverified' || refused.reason !== 'unavailable') throw new Error('expected unavailable');
+      if (refused.kind !== 'unverified' || refused.reason !== 'unavailable') {
+        throw new Error('expected unavailable');
+      }
       expect(refused.retryAfterSeconds).toBeGreaterThan(290);
       expect(fetchMetadata).toHaveBeenCalledTimes(3);
 
@@ -409,10 +417,14 @@ describe('gym MCP metadata fetch bounds', () => {
   it('forgets a failure streak once a fetch from the site succeeds', async () => {
     const fetchMetadata = vi.fn<ClientMetadataResourceFetch>(unreachable);
     const clients = createDiscovery(fetchMetadata);
-    for (const path of ['1', '2']) await clients.prepareMetadata(token(`https://flaky.example/${path}`), path);
+    for (const path of ['1', '2']) {
+      await clients.prepareMetadata(token(`https://flaky.example/${path}`), path);
+    }
     fetchMetadata.mockImplementationOnce(async (input) => Response.json({ ...document, client_id: String(input) }));
     expect(await clients.prepareMetadata(token('https://flaky.example/good'), 'g')).toEqual(prepared);
-    for (const path of ['3', '4']) await clients.prepareMetadata(token(`https://flaky.example/${path}`), path);
+    for (const path of ['3', '4']) {
+      await clients.prepareMetadata(token(`https://flaky.example/${path}`), path);
+    }
     // Two failures since the success: still fetched.
     await clients.prepareMetadata(token('https://flaky.example/5'), '5');
     expect(fetchMetadata).toHaveBeenCalledTimes(6);
@@ -573,7 +585,9 @@ describe('gym MCP metadata fetch bounds', () => {
     await vi.waitFor(() => expect(held).toHaveLength(4));
     // A third id on the site finds both the known-good place and the only slot taken.
     expect(await clients.prepareMetadata(token('https://hang.example/three'), 'c')).toEqual(unavailable);
-    for (const { answer } of held.slice(2)) answer();
+    for (const { answer } of held.slice(2)) {
+      answer();
+    }
     await Promise.all([hanging, second]);
   });
 });

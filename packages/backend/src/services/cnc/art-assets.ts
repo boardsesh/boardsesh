@@ -120,7 +120,9 @@ export async function getOwnedArtAssets(
   assetIds: readonly string[],
 ): Promise<Map<string, CncArtAsset>> {
   const wanted = [...new Set(assetIds)];
-  if (wanted.length === 0) return new Map();
+  if (wanted.length === 0) {
+    return new Map();
+  }
 
   const assets = await db
     .select()
@@ -156,7 +158,9 @@ export async function attachAssetsToOrder(
   assetIds: readonly string[],
 ): Promise<number> {
   const wanted = [...new Set(assetIds)];
-  if (wanted.length === 0) return 0;
+  if (wanted.length === 0) {
+    return 0;
+  }
 
   const attached = await db
     .update(cncArtAssets)
@@ -196,7 +200,9 @@ export async function releaseArtAssetsForOrder(orderId: number, executor: CncOrd
       .returning({ id: cncArtAssets.id });
     return released.length;
   } catch (error) {
-    if (executor !== db) throw error;
+    if (executor !== db) {
+      throw error;
+    }
     logger.error('[cnc-art] could not release the art assets of a cancelled order', { orderId, error });
     return 0;
   }

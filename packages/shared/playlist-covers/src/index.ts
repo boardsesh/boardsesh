@@ -85,7 +85,9 @@ function isOliveHue(hue: number): boolean {
 /** The spine colour in OKLCH: the source tamed into the window, or the id's palette colour. */
 function spineOklch(hex: string | null | undefined, playlistId: string): Oklch {
   const source = hex ? hexToOklch(hex) : null;
-  if (!source || source.chroma < COVER_GREY_CHROMA) return fallbackOklch(playlistId);
+  if (!source || source.chroma < COVER_GREY_CHROMA) {
+    return fallbackOklch(playlistId);
+  }
   if (isOliveHue(source.hue)) {
     return {
       lightness: COVER_OLIVE_HUES.lightness,
@@ -206,8 +208,12 @@ export type PlaylistMixKindSource = {
  * whatever icon it carries.
  */
 export function playlistMixKind(playlist: PlaylistMixKindSource): PlaylistMixKind | null {
-  if (isPlaylistMixKind(playlist.generatedKind)) return playlist.generatedKind;
-  if (!playlist.isGeneratedRecommendation || !playlist.icon) return null;
+  if (isPlaylistMixKind(playlist.generatedKind)) {
+    return playlist.generatedKind;
+  }
+  if (!playlist.isGeneratedRecommendation || !playlist.icon) {
+    return null;
+  }
   return MIX_KIND_BY_ICON[playlist.icon] ?? null;
 }
 
@@ -266,7 +272,9 @@ const GRADE_COVER_LIGHTNESS_STEP = 0.01;
 /** WCAG relative luminance of `#RRGGBB`, or null for anything else. */
 function luminance(hex: string): number | null {
   const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   const value = Number.parseInt(match[1], 16);
   const [red, green, blue] = [(value >> 16) & 255, (value >> 8) & 255, value & 255].map((channel) =>
     srgbChannelToLinear(channel / 255),
@@ -288,7 +296,9 @@ export function whiteContrast(hex: string): number {
  */
 export function tameForWhite(hex: string, target = GRADE_COVER_WHITE_CONTRAST): string {
   const source = hexToOklch(hex);
-  if (!source) return hex;
+  if (!source) {
+    return hex;
+  }
   let lightness = source.lightness;
   let tamed = hex;
   while (whiteContrast(tamed) < target && lightness > GRADE_COVER_MIN_LIGHTNESS) {
@@ -309,7 +319,9 @@ export function gradeCoverStops(lowColor: string, highColor: string | null | und
   const low = tameForWhite(lowColor);
   if (!highColor || highColor.toLowerCase() === lowColor.toLowerCase()) {
     const source = hexToOklch(low);
-    if (!source) return [low, low];
+    if (!source) {
+      return [low, low];
+    }
     return [low, oklchToHex({ ...source, lightness: Math.max(0, source.lightness - GRADE_COVER_SINGLE_STEP) })];
   }
   return [low, tameForWhite(highColor)];

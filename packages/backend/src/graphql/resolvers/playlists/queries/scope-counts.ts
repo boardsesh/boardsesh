@@ -62,7 +62,9 @@ export const playlistScopeCounts = async (
     // owner the viewer may see is a visible playlist. Not repeated, see above.
     playlistCreatorVisibilityCondition(viewerId),
   ];
-  if (viewerId) conditions.push(ne(dbSchema.playlistOwnership.userId, viewerId));
+  if (viewerId) {
+    conditions.push(ne(dbSchema.playlistOwnership.userId, viewerId));
+  }
 
   const groups = await db
     .select({
@@ -84,9 +86,13 @@ export const playlistScopeCounts = async (
   const otherLayouts: LayoutCount[] = [];
   for (const group of groups) {
     allBoardsCount += group.count;
-    if (group.boardType !== validatedInput.boardType) continue;
+    if (group.boardType !== validatedInput.boardType) {
+      continue;
+    }
     boardTypeCount += group.count;
-    if (group.layoutId == null) continue;
+    if (group.layoutId == null) {
+      continue;
+    }
     if (group.layoutId === layoutId) {
       layoutCount += group.count;
     } else if (group.boardType !== 'spray') {

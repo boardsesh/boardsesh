@@ -74,7 +74,9 @@ const SafePostgresError = postgres.PostgresError as unknown as new (
  */
 function withoutValues(error: unknown): unknown {
   const failure = error instanceof DrizzleQueryError && error.cause ? error.cause : error;
-  if (!(failure instanceof postgres.PostgresError)) return failure;
+  if (!(failure instanceof postgres.PostgresError)) {
+    return failure;
+  }
   const { code, severity, constraint_name, table_name, column_name } = failure;
   return new SafePostgresError({
     message: MESSAGES_WITHOUT_VALUES.has(code.slice(0, 2)) ? failure.message : `database error ${code}`,
@@ -187,8 +189,14 @@ export async function linkMoonBoardMigrationAccount(
   userId: string,
   account: MoonBoardMigrationAccount,
 ): Promise<MoonBoardMigrationStatus> {
-  if (!account.accountId.trim() || !account.username.trim() || !account.encryptedUsername || !account.encryptedPassword)
+  if (
+    !account.accountId.trim() ||
+    !account.username.trim() ||
+    !account.encryptedUsername ||
+    !account.encryptedPassword
+  ) {
     throw new Error('Invalid verified MoonBoard account');
+  }
   return admit(client, async (db) => {
     await lockAccount(db, userId);
     // Any credential replacement invalidates uncompleted consent and worker leases.
@@ -270,7 +278,9 @@ export async function requestMoonBoardMigration(
   return admit(client, async (db) => {
     await lockAccount(db, userId);
     const current = await statusOn(db, userId);
-    if (current.import?.status === 'complete') return current;
+    if (current.import?.status === 'complete') {
+      return current;
+    }
     const [account] = await db
       .select({
         accountId: sql<string>`${userBoardMappings.boardUserIdText}`,
@@ -290,7 +300,9 @@ export async function requestMoonBoardMigration(
           isNotNull(auroraCredentials.encryptedPassword),
         ),
       );
-    if (!account) throw new MoonBoardMigrationNotLinked();
+    if (!account) {
+      throw new MoonBoardMigrationNotLinked();
+    }
     await db
       .insert(moonboardImportJobs)
       .values({

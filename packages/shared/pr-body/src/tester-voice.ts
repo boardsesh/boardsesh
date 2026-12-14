@@ -59,19 +59,27 @@ export type StepVoiceProblem = {
  */
 export function findDeveloperVoice(step: string): StepVoiceProblem | null {
   const binary = DEVELOPER_BINARIES.exec(step);
-  if (binary) return { kind: 'command', quote: binary[0] };
+  if (binary) {
+    return { kind: 'command', quote: binary[0] };
+  }
 
   for (const [, inner] of step.matchAll(BACKTICKED)) {
     const command = AMBIGUOUS_COMMANDS.exec(inner.trim());
-    if (command) return { kind: 'command', quote: inner.trim() };
+    if (command) {
+      return { kind: 'command', quote: inner.trim() };
+    }
   }
 
   for (const [, word] of step.matchAll(RUN_PREFIX)) {
-    if (AMBIGUOUS_COMMANDS.test(word)) return { kind: 'command', quote: word };
+    if (AMBIGUOUS_COMMANDS.test(word)) {
+      return { kind: 'command', quote: word };
+    }
   }
 
   const path = SOURCE_PATH.exec(step) ?? REPO_DIRECTORY.exec(step);
-  if (path) return { kind: 'path', quote: path[0] };
+  if (path) {
+    return { kind: 'path', quote: path[0] };
+  }
 
   return null;
 }

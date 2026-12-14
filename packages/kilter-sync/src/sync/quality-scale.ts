@@ -29,8 +29,12 @@
  * - otherwise → `raw`, unchanged.
  */
 export function correctGripsQualityAverage(raw: number | null | undefined): number | null {
-  if (raw == null) return null;
+  if (raw == null) {
+    return null;
+  }
   const quality = Number(raw);
-  if (!Number.isFinite(quality) || quality < 1 || quality > 5) return null;
+  if (!Number.isFinite(quality) || quality < 1 || quality > 5) {
+    return null;
+  }
   return quality;
 }

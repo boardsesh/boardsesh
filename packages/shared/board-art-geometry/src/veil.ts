@@ -62,7 +62,9 @@ export const VEIL_TUNING = {
  */
 export function oklabLightness(hexColor: string): number {
   const hex = hexColor.startsWith('#') ? hexColor.slice(1) : hexColor;
-  if (!/^[0-9a-fA-F]{6}$/.test(hex)) return 0.5;
+  if (!/^[0-9a-fA-F]{6}$/.test(hex)) {
+    return 0.5;
+  }
   const toLinear = (channel: number): number => {
     const normalised = channel / 255;
     return normalised <= 0.04045 ? normalised / 12.92 : ((normalised + 0.055) / 1.055) ** 2.4;
@@ -96,8 +98,12 @@ export type VeilInput = {
  * the strong bucket, and the last three the soft one. On a white field every gap is negative and the veil is off.
  */
 export function veilOpacityFor({ wallLightness, coverage, fieldColor }: VeilInput): number {
-  if (!Number.isFinite(wallLightness) || !Number.isFinite(coverage) || coverage <= 0) return 0;
-  if (coverage < VEIL_TUNING.veilCoverageFloor) return 0;
+  if (!Number.isFinite(wallLightness) || !Number.isFinite(coverage) || coverage <= 0) {
+    return 0;
+  }
+  if (coverage < VEIL_TUNING.veilCoverageFloor) {
+    return 0;
+  }
   const gap = wallLightness - oklabLightness(fieldColor);
   const bucket =
     gap >= VEIL_TUNING.veilStrongGap

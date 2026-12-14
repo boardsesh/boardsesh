@@ -78,11 +78,16 @@ export class ClimbNeighborIndex {
       this.positionByUuid.set(climb.uuid, position);
       for (const holdId of climb.holdIds) {
         const posting = postings.get(holdId);
-        if (posting) posting.push(position);
-        else postings.set(holdId, [position]);
+        if (posting) {
+          posting.push(position);
+        } else {
+          postings.set(holdId, [position]);
+        }
       }
     });
-    for (const [holdId, posting] of postings) this.climbsByHold.set(holdId, Int32Array.from(posting));
+    for (const [holdId, posting] of postings) {
+      this.climbsByHold.set(holdId, Int32Array.from(posting));
+    }
     this.seenGeneration = new Int32Array(indexed.length);
     this.sharedCounts = new Uint16Array(indexed.length);
     this.admitted = new Int32Array(indexed.length);
@@ -117,7 +122,9 @@ export class ClimbNeighborIndex {
    */
   neighborsOf(uuid: string, minJaccard: number = CLIMB_NEIGHBOR_MIN_JACCARD): ComputedNeighbor[] {
     const position = this.positionByUuid.get(uuid);
-    if (position === undefined) return [];
+    if (position === undefined) {
+      return [];
+    }
     const targetHolds = this.holdIdsByPosition[position];
     const targetSize = targetHolds.length;
     const threshold = Math.max(0, Math.min(1, minJaccard));
@@ -162,10 +169,14 @@ export class ClimbNeighborIndex {
     for (let slot = 0; slot < admittedCount; slot += 1) {
       const candidate = admitted[slot];
       const shared = sharedCounts[candidate];
-      if (shared < minShared) continue;
+      if (shared < minShared) {
+        continue;
+      }
       const candidateSize = sizes[candidate];
       const jaccard = shared / (targetSize + candidateSize - shared);
-      if (jaccard + FLOAT_SLACK < threshold) continue;
+      if (jaccard + FLOAT_SLACK < threshold) {
+        continue;
+      }
       neighbors.push({
         neighborUuid: this.uuidsByPosition[candidate],
         sharedHoldCount: shared,

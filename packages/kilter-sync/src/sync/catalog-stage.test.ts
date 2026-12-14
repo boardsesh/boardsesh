@@ -65,7 +65,9 @@ function catalogRow(overrides: Partial<LayoutCatalogClimbRow> & Pick<LayoutCatal
 /** The fingerprint the staging path derives for a concat on a given layout. */
 function fingerprintFor(climbConcat: string, holeToPlacement: Map<number, number>, frameCount: number): string {
   const decoded = decodeGripsClimbConcat(climbConcat, holeToPlacement, frameCount);
-  if (!decoded.ok) throw new Error(`expected this concat to decode, got ${decoded.reason}`);
+  if (!decoded.ok) {
+    throw new Error(`expected this concat to decode, got ${decoded.reason}`);
+  }
   return fingerprintFromHolds(decoded.holds);
 }
 

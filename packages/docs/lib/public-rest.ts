@@ -9,7 +9,11 @@ export function projectPublicRestDocument(document: OpenAPIDocument): OpenAPIDoc
   for (const pathItem of Object.values(paths)) {
     for (const operation of Object.values(pathItem ?? {})) {
       if (operation && typeof operation === 'object' && 'tags' in operation && Array.isArray(operation.tags)) {
-        for (const tag of operation.tags) if (typeof tag === 'string') usedTags.add(tag);
+        for (const tag of operation.tags) {
+          if (typeof tag === 'string') {
+            usedTags.add(tag);
+          }
+        }
       }
     }
   }

@@ -418,7 +418,9 @@ export async function verifySprayExposureClosure(client: CatalogClient, webRole:
       SELECT EXISTS (SELECT 1 FROM pg_class
         WHERE relnamespace = 'public'::regnamespace
           AND relname IN (SELECT pg_catalog.jsonb_array_elements_text(${JSON.stringify([...GYM_INVENTORY_PRIVATE_TABLES, SPRAY_EXPOSURE_EVENT_SEQUENCE])}::text::jsonb))) AS installed`;
-    if (schema?.installed === false) return new Set(); // Pre-0337 schema fixture.
+    if (schema?.installed === false) {
+      return new Set();
+    } // Pre-0337 schema fixture.
   }
 
   const verified = new Set<string>();
@@ -444,7 +446,9 @@ export async function verifySprayExposureClosure(client: CatalogClient, webRole:
     }
     uniqueFunctions.add(fn.name);
   }
-  if (uniqueFunctions.size !== routineNames.length) throw new Error('UNREVIEWED_SPRAY_EXPOSURE_ROUTINE');
+  if (uniqueFunctions.size !== routineNames.length) {
+    throw new Error('UNREVIEWED_SPRAY_EXPOSURE_ROUTINE');
+  }
   for (const trigger of triggers) {
     const pin = attachments[trigger.name];
     if (
@@ -460,7 +464,11 @@ export async function verifySprayExposureClosure(client: CatalogClient, webRole:
     }
     verified.add(sprayExposureTriggerIdentity(trigger.schema, trigger.table, trigger.name, trigger.routine));
   }
-  if (verified.size !== triggerNames.length) throw new Error('UNREVIEWED_SPRAY_EXPOSURE_ATTACHMENT');
-  if (!(await verifySourceAndSink(client))) throw new Error('UNREVIEWED_SPRAY_EXPOSURE_CLOSURE');
+  if (verified.size !== triggerNames.length) {
+    throw new Error('UNREVIEWED_SPRAY_EXPOSURE_ATTACHMENT');
+  }
+  if (!(await verifySourceAndSink(client))) {
+    throw new Error('UNREVIEWED_SPRAY_EXPOSURE_CLOSURE');
+  }
   return verified;
 }

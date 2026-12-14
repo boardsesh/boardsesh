@@ -4,7 +4,9 @@ import type { RecommendationQueryParams, RecommendationType } from './types';
 
 /** Postgres int[] literal, safe for empty arrays (`&&` against `{}` is false). */
 function intArray(ids: number[]): SQL {
-  if (ids.length === 0) return sql`ARRAY[]::int[]`;
+  if (ids.length === 0) {
+    return sql`ARRAY[]::int[]`;
+  }
   return sql`ARRAY[${sql.join(
     ids.map((id) => sql`${id}`),
     sql`, `,
@@ -184,9 +186,13 @@ function buildParts(params: RecommendationQueryParams): QueryParts {
   `;
 
   const conditions = catalogConditions(params);
-  if (excludeUserId) conditions.push(personalExclusionCondition(params, excludeUserId));
+  if (excludeUserId) {
+    conditions.push(personalExclusionCondition(params, excludeUserId));
+  }
   const bounds = statsBoundsFor(params);
-  if (bounds) conditions.push(...recommendationStatsConditions(bounds, false));
+  if (bounds) {
+    conditions.push(...recommendationStatsConditions(bounds, false));
+  }
 
   // Reusable score fragments.
   const popularity = sql`LN(COALESCE(s.ascensionist_count, 0) + 1)`;
@@ -261,7 +267,9 @@ export function buildRecommendationRefsSql(params: RecommendationQueryParams, pa
 export function buildRecommendationCountSql(params: RecommendationQueryParams): SQL {
   const { angle, boardType } = params.target;
   const conditions = catalogConditions(params);
-  if (params.excludeUserId) conditions.push(personalExclusionCondition(params, params.excludeUserId));
+  if (params.excludeUserId) {
+    conditions.push(personalExclusionCondition(params, params.excludeUserId));
+  }
   const bounds = statsBoundsFor(params);
 
   if (bounds && STATS_DRIVEN_COUNT_TYPES.has(params.type)) {
@@ -277,7 +285,9 @@ export function buildRecommendationCountSql(params: RecommendationQueryParams): 
     `;
   }
 
-  if (bounds) conditions.push(...recommendationStatsConditions(bounds, false));
+  if (bounds) {
+    conditions.push(...recommendationStatsConditions(bounds, false));
+  }
   return sql`
     SELECT COUNT(*)::int AS count
     FROM board_climbs bc
@@ -308,7 +318,9 @@ export function buildRecommendationLoggedOverlapSql(params: RecommendationQueryP
   const { angle, boardType } = params.target;
   const conditions = catalogConditions(params);
   const bounds = statsBoundsFor(params);
-  if (bounds) conditions.push(...recommendationStatsConditions(bounds, false));
+  if (bounds) {
+    conditions.push(...recommendationStatsConditions(bounds, false));
+  }
   return sql`
     SELECT COUNT(*)::int AS count
     FROM (${loggedClimbsByUserSql(userId, boardType)}) sent

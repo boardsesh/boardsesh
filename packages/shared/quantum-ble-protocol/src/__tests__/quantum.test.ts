@@ -87,7 +87,9 @@ class ScriptedQuantumTransport implements QuantumRosterTransport {
     beforeWrite?: QuantumWritePreflight,
     onSubmitted?: () => void,
   ): Promise<void> {
-    if (beforeWrite) await beforeWrite();
+    if (beforeWrite) {
+      await beforeWrite();
+    }
     assertQuantumWriteEligible(isEligible);
     onSubmitted?.();
     this.writes.push(frame.slice());
@@ -95,14 +97,18 @@ class ScriptedQuantumTransport implements QuantumRosterTransport {
 
   async readState(): Promise<Uint8Array | undefined> {
     const scriptedRead = this.reads.shift();
-    if (scriptedRead instanceof Error) throw scriptedRead;
+    if (scriptedRead instanceof Error) {
+      throw scriptedRead;
+    }
     return scriptedRead;
   }
 
   async waitForNotification(timeoutMs: number): Promise<Uint8Array | undefined> {
     this.notificationTimeouts.push(timeoutMs);
     const scriptedNotification = this.notifications.shift();
-    if (scriptedNotification instanceof Error) throw scriptedNotification;
+    if (scriptedNotification instanceof Error) {
+      throw scriptedNotification;
+    }
     return scriptedNotification;
   }
 }
@@ -584,12 +590,15 @@ describe('Quantum roster transaction machine', () => {
         if (
           (phase === 'first roster' && transport.writes.length === 1) ||
           (phase === 'released roster' && transport.writes.length === 3)
-        )
+        ) {
           enabled = false;
+        }
         return scriptedRead();
       };
       time.sleep = async (milliseconds) => {
-        if (phase === 'release delay' && transport.writes.length === 2) enabled = false;
+        if (phase === 'release delay' && transport.writes.length === 2) {
+          enabled = false;
+        }
         await sleep(milliseconds);
       };
       const machine = new QuantumRosterTransactionMachine(transport, time);
@@ -625,11 +634,15 @@ describe('Quantum roster transaction machine', () => {
       const scriptedRead = transport.readState.bind(transport);
       transport.readState = async () => {
         const roster = await scriptedRead();
-        if (transport.writes.length === (phase === 'roster read' ? 1 : 3)) withdrawn = true;
+        if (transport.writes.length === (phase === 'roster read' ? 1 : 3)) {
+          withdrawn = true;
+        }
         return roster;
       };
       const assertTargetAvailable = async () => {
-        if (withdrawn) throw new QuantumRosterTransactionError('target-unavailable', 'Route withdrawn');
+        if (withdrawn) {
+          throw new QuantumRosterTransactionError('target-unavailable', 'Route withdrawn');
+        }
       };
 
       await expect(

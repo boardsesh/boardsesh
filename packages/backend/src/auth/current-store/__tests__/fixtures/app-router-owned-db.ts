@@ -1,6 +1,8 @@
 /** Test infrastructure boundary, never a production destination validator. */
 export function ownedAppRouterAdminDatabase(input: string | undefined): string {
-  if (!input) throw new Error('Explicit browser proof requires BOARDSESH_AUTH_PROOF_DATABASE_URL');
+  if (!input) {
+    throw new Error('Explicit browser proof requires BOARDSESH_AUTH_PROOF_DATABASE_URL');
+  }
   const database = new URL(input);
   if (
     !['postgres:', 'postgresql:'].includes(database.protocol) ||
@@ -11,8 +13,9 @@ export function ownedAppRouterAdminDatabase(input: string | undefined): string {
     !database.password ||
     database.search ||
     database.hash
-  )
+  ) {
     throw new Error('Explicit browser proof requires an owned local admin database');
+  }
   return database.href;
 }
 
@@ -27,7 +30,8 @@ export function ownedAppRouterDatabase(input: string): URL {
     !/^[a-f0-9]{64}$/.test(database.password) ||
     database.search ||
     database.hash
-  )
+  ) {
     throw new Error('Unowned proof database refused');
+  }
   return database;
 }

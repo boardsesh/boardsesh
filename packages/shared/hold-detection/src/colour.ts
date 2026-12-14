@@ -46,11 +46,17 @@ function hueAndSaturation(red: number, green: number, blue: number): [number, nu
   const max = Math.max(red, green, blue);
   const min = Math.min(red, green, blue);
   const span = max - min;
-  if (span === 0 || max === 0) return [0, 0];
+  if (span === 0 || max === 0) {
+    return [0, 0];
+  }
   let hue: number;
-  if (max === red) hue = ((green - blue) / span + 6) % 6;
-  else if (max === green) hue = (blue - red) / span + 2;
-  else hue = (red - green) / span + 4;
+  if (max === red) {
+    hue = ((green - blue) / span + 6) % 6;
+  } else if (max === green) {
+    hue = (blue - red) / span + 2;
+  } else {
+    hue = (red - green) / span + 4;
+  }
   return [hue / 6, span / max];
 }
 
@@ -71,7 +77,9 @@ export function describeColour(image: RgbaImage, box: Box): ColourDescriptor | u
   const y0 = Math.max(0, Math.floor(box[1]));
   const x1 = Math.min(image.width, Math.ceil(box[2]));
   const y1 = Math.min(image.height, Math.ceil(box[3]));
-  if (x1 <= x0 || y1 <= y0) return undefined;
+  if (x1 <= x0 || y1 <= y0) {
+    return undefined;
+  }
 
   let sumL = 0;
   let sumA = 0;
@@ -99,7 +107,9 @@ export function describeColour(image: RgbaImage, box: Box): ColourDescriptor | u
     }
   }
 
-  if (pixels === 0) return undefined;
+  if (pixels === 0) {
+    return undefined;
+  }
   // An entirely grey hold has no hue to report; leaving the bins at zero says
   // that honestly, where normalising by zero would not.
   const normaliser = hueWeight > 0 ? hueWeight : 1;

@@ -66,7 +66,9 @@ async function rollBackAlterColumnsAbove(
   version: number,
 ): Promise<void> {
   for (const added of ALTER_ADDED_COLUMNS) {
-    if (added.version <= version) continue;
+    if (added.version <= version) {
+      continue;
+    }
     await database.execAsync(`ALTER TABLE ${added.table} DROP COLUMN ${added.column}`);
   }
 }
@@ -97,7 +99,9 @@ describe('runMigrations', () => {
     const database = createTestDatabase();
     try {
       for (const migration of MIGRATIONS.filter((entry) => entry.version <= 13)) {
-        for (const statement of migration.statements) await database.execAsync(statement);
+        for (const statement of migration.statements) {
+          await database.execAsync(statement);
+        }
       }
       await database.execAsync(`CREATE TABLE schema_version (id INTEGER PRIMARY KEY, version INTEGER NOT NULL);
         INSERT INTO schema_version VALUES (1, 13);
@@ -132,7 +136,9 @@ describe('runMigrations', () => {
     try {
       if (version > 0) {
         for (const migration of MIGRATIONS.filter((entry) => entry.version <= version)) {
-          for (const statement of migration.statements) await database.execAsync(statement);
+          for (const statement of migration.statements) {
+            await database.execAsync(statement);
+          }
         }
         await database.execAsync(`CREATE TABLE schema_version (id INTEGER PRIMARY KEY, version INTEGER NOT NULL);
           INSERT INTO schema_version VALUES (1, ${version});
@@ -143,10 +149,11 @@ describe('runMigrations', () => {
         expect(new Set(await tableColumns(database, tableName)), tableName).toEqual(new Set(config.localColumns));
         expect(await primaryKeyColumns(database, tableName), tableName).toEqual(config.primaryKeyColumns);
       }
-      if (version > 0)
+      if (version > 0) {
         expect(
           await database.getFirstAsync("SELECT uuid, is_hidden FROM board_climbs WHERE uuid = 'keep'"),
         ).toMatchObject({ uuid: 'keep', is_hidden: null });
+      }
     } finally {
       database.close();
     }

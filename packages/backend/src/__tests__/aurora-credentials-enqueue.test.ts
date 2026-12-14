@@ -28,7 +28,9 @@ const queueHolder = vi.hoisted(() => ({ boss: null as PgBoss | null }));
 vi.mock('../services/job-queue', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/job-queue')>()),
   requireJobQueue: () => {
-    if (!queueHolder.boss) throw new Error('test queue not started');
+    if (!queueHolder.boss) {
+      throw new Error('test queue not started');
+    }
     return queueHolder.boss;
   },
 }));
@@ -42,7 +44,9 @@ vi.mock('@boardsesh/db/queries', async (importOriginal) => {
     setPendingProviderSyncRun: async (...args: Parameters<typeof actual.setPendingProviderSyncRun>) => {
       const failure = setPendingFailure.next;
       setPendingFailure.next = null;
-      if (failure) throw failure;
+      if (failure) {
+        throw failure;
+      }
       return actual.setPendingProviderSyncRun(...args);
     },
   };

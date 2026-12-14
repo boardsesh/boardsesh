@@ -107,12 +107,16 @@ export const QUEUE_FULL = 'QUEUE_FULL';
 
 /** Index of the current climb in `queue`; -1 when nothing is current or it is an orphan. */
 function currentIndexOf<TItem extends NowSlotQueueItem>(queue: readonly TItem[], current: TItem | null): number {
-  if (!current) return -1;
+  if (!current) {
+    return -1;
+  }
   return queue.findIndex((queueItem) => queueItem.uuid === current.uuid);
 }
 
 function clampLine(historyCount: number | null | undefined, queueLength: number): number {
-  if (historyCount == null || !Number.isFinite(historyCount)) return 0;
+  if (historyCount == null || !Number.isFinite(historyCount)) {
+    return 0;
+  }
   return Math.min(Math.max(Math.trunc(historyCount), 0), queueLength);
 }
 
@@ -193,7 +197,9 @@ export function isUpNextFull<TItem extends NowSlotQueueItem>(state: NowSlotState
  * 45°. The mirror flag is not part of the match.
  */
 export function isSameWallClimb(left: NowSlotClimb, right: NowSlotClimb): boolean {
-  if (left.uuid !== right.uuid || left.angle !== right.angle) return false;
+  if (left.uuid !== right.uuid || left.angle !== right.angle) {
+    return false;
+  }
   return !left.boardType || !right.boardType || left.boardType === right.boardType;
 }
 
@@ -325,8 +331,12 @@ export function placeOnWall<TItem extends NowSlotQueueItem>(
 
   const existingIndex = queue.findIndex((queueItem) => queueItem.uuid === item.uuid);
   if (existingIndex >= 0) {
-    if (existingIndex === currentIndex) return pointerTo(queue, existingIndex, 'none');
-    if (existingIndex === firstUpNext) return pointerTo(queue, existingIndex, 'next');
+    if (existingIndex === currentIndex) {
+      return pointerTo(queue, existingIndex, 'none');
+    }
+    if (existingIndex === firstUpNext) {
+      return pointerTo(queue, existingIndex, 'next');
+    }
     const isOldPhoneNext =
       !hasCurrent &&
       existingIndex === 0 &&
@@ -337,7 +347,9 @@ export function placeOnWall<TItem extends NowSlotQueueItem>(
     // With nothing current a shipped Next names queue[0], the oldest History
     // climb. Light the climb a new phone's Next picks instead of spilling
     // History into Up next.
-    if (isOldPhoneNext) return pointerTo(queue, firstUpNext, 'next-from-line');
+    if (isOldPhoneNext) {
+      return pointerTo(queue, firstUpNext, 'next-from-line');
+    }
     if (existingIndex < line) {
       // A shipped Previous and a track back-swipe can't be told apart, so they
       // keep today's pointer move while a climb is current (decision 3). With
@@ -345,10 +357,14 @@ export function placeOnWall<TItem extends NowSlotQueueItem>(
       // only History's last entry steps.
       const isLastHistory = existingIndex === line - 1;
       const isPointerStep = isLastHistory || hasCurrent;
-      if (placement !== 'NOW' && isPointerStep) return pointerTo(queue, existingIndex, 'step');
+      if (placement !== 'NOW' && isPointerStep) {
+        return pointerTo(queue, existingIndex, 'step');
+      }
       // NOW on History's last entry with nothing current: it already sits on
       // the line, so the move leaves the array as it is. Report the pointer.
-      if (isLastHistory && !hasCurrent) return pointerTo(queue, existingIndex, 'step');
+      if (isLastHistory && !hasCurrent) {
+        return pointerTo(queue, existingIndex, 'step');
+      }
       return moveIntoNow(queue, line, hasCurrent, existingIndex, 'move-history');
     }
     return moveIntoNow(queue, line, hasCurrent, existingIndex, 'move-up-next');
@@ -401,11 +417,15 @@ export function replaceUpNext<TItem extends NowSlotQueueItem>(
 ): NowSlotResolvedState<TItem> {
   const kept = state.queue.slice(0, upNextStart(state.queue, state.currentClimbQueueItem, state.historyCount));
   const keptUuids = new Set(kept.map(({ uuid }) => uuid));
-  if (state.currentClimbQueueItem) keptUuids.add(state.currentClimbQueueItem.uuid);
+  if (state.currentClimbQueueItem) {
+    keptUuids.add(state.currentClimbQueueItem.uuid);
+  }
   const added = new Set<string>();
   const queue = [...kept];
   for (const item of upNext) {
-    if (keptUuids.has(item.uuid) || added.has(item.uuid)) continue;
+    if (keptUuids.has(item.uuid) || added.has(item.uuid)) {
+      continue;
+    }
     added.add(item.uuid);
     queue.push(item);
   }
@@ -451,7 +471,9 @@ export function capHistory<TItem extends NowSlotQueueItem>(
   const line = historyLine(state);
   let trimmedCount = line >= HISTORY_TRIM_AT ? line - HISTORY_KEEP_COUNT : 0;
   const overflow = historyAndUpNextCount(state) - trimmedCount + headroom - MAX_SYNCED_QUEUE_ITEMS;
-  if (overflow > 0) trimmedCount = Math.min(line, trimmedCount + overflow);
+  if (overflow > 0) {
+    trimmedCount = Math.min(line, trimmedCount + overflow);
+  }
 
   return {
     queue: state.queue.slice(trimmedCount),
@@ -533,26 +555,40 @@ export function lineAfterDelta<TItem extends NowSlotQueueItem>(
     case 'add': {
       // An out-of-range index appends, as `insertQueueItemIdempotent` does.
       const addedIndex = delta.index >= 0 && delta.index <= queueLength ? delta.index : queueLength;
-      if (hasCurrent) return addedIndex <= currentIndex ? currentIndex + 1 : currentIndex;
+      if (hasCurrent) {
+        return addedIndex <= currentIndex ? currentIndex + 1 : currentIndex;
+      }
       return addedIndex < line ? line + 1 : line;
     }
     case 'remove': {
       const removedIndex = state.queue.findIndex((queueItem) => queueItem.uuid === delta.uuid);
-      if (removedIndex === -1) return line;
+      if (removedIndex === -1) {
+        return line;
+      }
       // Removing the current climb leaves History as everything before it.
-      if (removedIndex === currentIndex) return currentIndex;
+      if (removedIndex === currentIndex) {
+        return currentIndex;
+      }
       return removedIndex < line ? line - 1 : line;
     }
     case 'reorder': {
       const { oldIndex, newIndex } = delta;
-      if (oldIndex < 0 || oldIndex >= queueLength || newIndex < 0 || newIndex >= queueLength) return line;
+      if (oldIndex < 0 || oldIndex >= queueLength || newIndex < 0 || newIndex >= queueLength) {
+        return line;
+      }
       if (hasCurrent) {
-        if (oldIndex === currentIndex) return newIndex;
+        if (oldIndex === currentIndex) {
+          return newIndex;
+        }
         const indexWithoutMoved = oldIndex < currentIndex ? currentIndex - 1 : currentIndex;
         return newIndex <= indexWithoutMoved ? indexWithoutMoved + 1 : indexWithoutMoved;
       }
-      if (oldIndex < line && line <= newIndex) return line - 1;
-      if (newIndex < line && line <= oldIndex) return line + 1;
+      if (oldIndex < line && line <= newIndex) {
+        return line - 1;
+      }
+      if (newIndex < line && line <= oldIndex) {
+        return line + 1;
+      }
       return line;
     }
     case 'trim':
@@ -584,7 +620,9 @@ export function reorderAcrossLine<TItem extends NowSlotQueueItem>(
   newIndex: number,
 ): ReorderAcrossLine<TItem> | null {
   const queueLength = state.queue.length;
-  if (oldIndex < 0 || oldIndex >= queueLength || newIndex < 0 || newIndex >= queueLength) return null;
+  if (oldIndex < 0 || oldIndex >= queueLength || newIndex < 0 || newIndex >= queueLength) {
+    return null;
+  }
 
   const hasCurrent = currentIndexOf(state.queue, state.currentClimbQueueItem) >= 0;
   const line = historyLine(state);
@@ -618,8 +656,12 @@ export function clampInsertPosition<TItem extends NowSlotQueueItem>(
   position?: number | null,
 ): { index: number; clamped: boolean } {
   const queueLength = state.queue.length;
-  if (position == null || position < 0 || position > queueLength) return { index: queueLength, clamped: false };
-  if (currentIndexOf(state.queue, state.currentClimbQueueItem) >= 0) return { index: position, clamped: false };
+  if (position == null || position < 0 || position > queueLength) {
+    return { index: queueLength, clamped: false };
+  }
+  if (currentIndexOf(state.queue, state.currentClimbQueueItem) >= 0) {
+    return { index: position, clamped: false };
+  }
   const line = historyLine(state);
   return position < line ? { index: line, clamped: true } : { index: position, clamped: false };
 }
@@ -645,8 +687,12 @@ export function normaliseHistoryCount<TItem extends NowSlotQueueItem>(
   current: TItem | null,
 ): number | null {
   const currentIndex = currentIndexOf(queue, current);
-  if (currentIndex >= 0) return currentIndex;
-  if (input == null || !Number.isFinite(input)) return null;
+  if (currentIndex >= 0) {
+    return currentIndex;
+  }
+  if (input == null || !Number.isFinite(input)) {
+    return null;
+  }
   return clampLine(input, queue.length);
 }
 
@@ -712,13 +758,17 @@ export function chooseQueueEvent<TItem extends NowSlotQueueItem>(
 
   // A stored orphan is normalised by this write, so the array changes in a way
   // no shipped reducer predicts.
-  if (isOrphanCurrent(before)) return 'fullsync+trailing';
+  if (isOrphanCurrent(before)) {
+    return 'fullsync+trailing';
+  }
 
   const afterCurrentUuid = after.currentClimbQueueItem?.uuid ?? null;
   const lightsRequest = afterCurrentUuid === requestUuid;
 
   if (lightsRequest && sameUuids(before.queue, after.queue)) {
-    if (before.queue.some((queueItem) => queueItem.uuid === requestUuid)) return 'pointer';
+    if (before.queue.some((queueItem) => queueItem.uuid === requestUuid)) {
+      return 'pointer';
+    }
   }
 
   if (lightsRequest && after.queue.length === before.queue.length + 1) {

@@ -405,7 +405,9 @@ export async function requireSessionMember(
  * error).
  */
 export async function isSessionMember(ctx: ConnectionContext, sessionId: string): Promise<boolean> {
-  if (!(await canAccessResource('session', sessionId, ctx.userId))) return false;
+  if (!(await canAccessResource('session', sessionId, ctx.userId))) {
+    return false;
+  }
   // HTTP requests are stateless — never in the local context map, never in
   // distributed state — so the connection-based checks can't match; skip
   // straight to the durable record.
@@ -506,7 +508,9 @@ export async function applyRateLimit(
   operation = 'default',
   options: { windowMs?: number } = {},
 ): Promise<void> {
-  if (process.env.NODE_ENV === 'development') return;
+  if (process.env.NODE_ENV === 'development') {
+    return;
+  }
 
   const maxRequests = limit ?? 60;
   const windowMs = options.windowMs ?? RATE_LIMIT_WINDOW_MS;
@@ -534,8 +538,11 @@ export async function applyRateLimit(
   // is preserved for older clients. See #2763.
   try {
     // Tier 1: Synchronous in-memory rate limiting (fast path, per-instance)
-    if (customWindow) checkFixedWindowRateLimit(key, maxRequests, windowMs);
-    else checkRateLimit(key, maxRequests);
+    if (customWindow) {
+      checkFixedWindowRateLimit(key, maxRequests, windowMs);
+    } else {
+      checkRateLimit(key, maxRequests);
+    }
 
     // Tier 2: Distributed Redis rate limiting. Tier 1 already ran, so Redis
     // failures must not increment the same in-memory bucket a second time.

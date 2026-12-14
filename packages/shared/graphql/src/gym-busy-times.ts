@@ -41,8 +41,12 @@ function civilHourFormatter(locale: string, minute: boolean) {
 }
 
 function cellState(entry: GymBusyWeekday, insufficient: boolean): BusyCellState {
-  if (entry.eligibleDates === 0) return 'missing';
-  if (insufficient) return 'insufficient';
+  if (entry.eligibleDates === 0) {
+    return 'missing';
+  }
+  if (insufficient) {
+    return 'insufficient';
+  }
   return entry.recordedClimbers > 0 ? 'positive' : 'zero';
 }
 

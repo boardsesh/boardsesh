@@ -44,7 +44,9 @@ class FakeSocket {
 
   close(code = 1000, reason = ''): void {
     this.closeCodes.push(code);
-    if (this.readyState >= 2) return;
+    if (this.readyState >= 2) {
+      return;
+    }
     this.readyState = 2;
     setTimeout(() => {
       this.readyState = 3;

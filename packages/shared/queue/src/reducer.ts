@@ -62,7 +62,9 @@ function holdHistoryLine(
   current: ClimbQueueItem | null,
   historyCount: number | null | undefined,
 ): HeldHistoryLine | null {
-  if (historyCount == null || !Number.isFinite(historyCount)) return null;
+  if (historyCount == null || !Number.isFinite(historyCount)) {
+    return null;
+  }
   return { historyCount, queueUuids: queue.map(({ uuid }) => uuid), currentUuid: current?.uuid ?? null };
 }
 
@@ -76,9 +78,15 @@ export function heldHistoryCount(
   state: Pick<QueueState, 'queue' | 'currentClimbQueueItem' | 'heldHistoryLine'>,
 ): number | null {
   const held = state.heldHistoryLine;
-  if (!held) return null;
-  if ((state.currentClimbQueueItem?.uuid ?? null) !== held.currentUuid) return null;
-  if (state.queue.length !== held.queueUuids.length) return null;
+  if (!held) {
+    return null;
+  }
+  if ((state.currentClimbQueueItem?.uuid ?? null) !== held.currentUuid) {
+    return null;
+  }
+  if (state.queue.length !== held.queueUuids.length) {
+    return null;
+  }
   return state.queue.every((item, index) => item.uuid === held.queueUuids[index]) ? held.historyCount : null;
 }
 
@@ -121,7 +129,9 @@ function pointAtServerCurrent<TSearchParams extends QueueSearchParams>(
     return { queue: state.queue, currentClimbQueueItem: null, historyCount: lineAfterDelta(state, { kind: 'clear' }) };
   }
   const pointedIndex = state.queue.findIndex((queueItem) => queueItem.uuid === item.uuid);
-  if (pointedIndex >= 0) return { queue: state.queue, currentClimbQueueItem: item, historyCount: pointedIndex };
+  if (pointedIndex >= 0) {
+    return { queue: state.queue, currentClimbQueueItem: item, historyCount: pointedIndex };
+  }
   const insertIndex = upNextStart(state.queue, state.currentClimbQueueItem, state.historyCount);
   return {
     queue: [...state.queue.slice(0, insertIndex), item, ...state.queue.slice(insertIndex)],
@@ -149,7 +159,9 @@ function retireStaleUnconfirmedMove<TSearchParams extends QueueSearchParams>(
   state: QueueState<TSearchParams>,
 ): QueueState<TSearchParams> {
   const move = state.unconfirmedMove;
-  if (!move || state.currentClimbQueueItem?.uuid === move.itemUuid) return state;
+  if (!move || state.currentClimbQueueItem?.uuid === move.itemUuid) {
+    return state;
+  }
   return { ...state, unconfirmedMove: null };
 }
 
@@ -165,12 +177,16 @@ function replayUnconfirmedMove(
   move: UnconfirmedQueueMove,
   item: ClimbQueueItem,
 ): ClimbQueue {
-  if (!move.shouldAddToQueue || queue.some((queueItem) => queueItem.uuid === item.uuid)) return queue;
+  if (!move.shouldAddToQueue || queue.some((queueItem) => queueItem.uuid === item.uuid)) {
+    return queue;
+  }
   const anchorIndex =
     move.insertAfterCurrent && snapshotCurrentUuid !== null
       ? queue.findIndex((queueItem) => queueItem.uuid === snapshotCurrentUuid)
       : -1;
-  if (anchorIndex === -1) return [...queue, item];
+  if (anchorIndex === -1) {
+    return [...queue, item];
+  }
   return [...queue.slice(0, anchorIndex + 1), item, ...queue.slice(anchorIndex + 1)];
 }
 
@@ -242,7 +258,9 @@ function reduceQueue<TSearchParams extends QueueSearchParams>(
 ): QueueState<TSearchParams> {
   switch (action.type) {
     case 'SET_CURRENT_CLIMB': {
-      if (state.nowSlotMode) return { ...state, ...placeLocally(state, action.payload, 'NOW', false) };
+      if (state.nowSlotMode) {
+        return { ...state, ...placeLocally(state, action.payload, 'NOW', false) };
+      }
       const currentIndex = state.currentClimbQueueItem
         ? state.queue.findIndex(({ uuid }) => uuid === state.currentClimbQueueItem?.uuid)
         : -1;
@@ -259,7 +277,9 @@ function reduceQueue<TSearchParams extends QueueSearchParams>(
 
     case 'SET_CURRENT_CLIMB_QUEUE_ITEM':
       // Nothing outside tests dispatches this; deleted in the F3 cleanup PR.
-      if (state.nowSlotMode) return { ...state, ...placeLocally(state, action.payload, 'NOW', false) };
+      if (state.nowSlotMode) {
+        return { ...state, ...placeLocally(state, action.payload, 'NOW', false) };
+      }
       return {
         ...state,
         currentClimbQueueItem: action.payload,
@@ -443,7 +463,9 @@ function reduceQueue<TSearchParams extends QueueSearchParams>(
       };
 
     case 'MIRROR_CLIMB':
-      if (!state.currentClimbQueueItem) return state;
+      if (!state.currentClimbQueueItem) {
+        return state;
+      }
       return {
         ...state,
         currentClimbQueueItem: {
@@ -593,7 +615,9 @@ function reduceQueue<TSearchParams extends QueueSearchParams>(
         // navigation back onto this climb. The seeding block below is unreachable
         // from this early return, so seed here. No id ⇒ a pure local re-tap with
         // no broadcast: leave state untouched.
-        if (!correlationId) return state;
+        if (!correlationId) {
+          return state;
+        }
         // A re-assert of the move still waiting for confirmation is that move's
         // newest send: its echo is the one that confirms it now, and it replaces
         // any re-send the earlier send was waiting for.
@@ -734,7 +758,9 @@ function reduceQueue<TSearchParams extends QueueSearchParams>(
     case 'UNCONFIRMED_MOVE_NOT_SENT': {
       const move = state.unconfirmedMove;
       const { correlationId, serverViewIsLive } = action.payload;
-      if (!move || move.correlationId !== correlationId || move.resend !== 'none') return state;
+      if (!move || move.correlationId !== correlationId || move.resend !== 'none') {
+        return state;
+      }
       return {
         ...state,
         unconfirmedMove: { ...move, resend: serverViewIsLive ? 'ready' : 'awaiting-snapshot' },
@@ -743,22 +769,30 @@ function reduceQueue<TSearchParams extends QueueSearchParams>(
 
     case 'UNCONFIRMED_MOVE_RESENT': {
       const move = state.unconfirmedMove;
-      if (!move || move.correlationId !== action.payload.correlationId || move.resend !== 'ready') return state;
+      if (!move || move.correlationId !== action.payload.correlationId || move.resend !== 'ready') {
+        return state;
+      }
       return { ...state, unconfirmedMove: { ...move, resend: 'resent' } };
     }
 
     case 'UNCONFIRMED_MOVE_DROPPED': {
       const move = state.unconfirmedMove;
       const { correlationId } = action.payload;
-      if (!move || (correlationId !== undefined && move.correlationId !== correlationId)) return state;
+      if (!move || (correlationId !== undefined && move.correlationId !== correlationId)) {
+        return state;
+      }
       return { ...state, unconfirmedMove: null };
     }
 
     case 'DELTA_MIRROR_CURRENT_CLIMB': {
       const { mirrored, mirroredUuid } = action.payload;
-      if (mirroredUuid === null) return state;
+      if (mirroredUuid === null) {
+        return state;
+      }
       const mirrorsCurrent = state.currentClimbQueueItem?.uuid === mirroredUuid;
-      if (!mirrorsCurrent && !state.queue.some((item) => item.uuid === mirroredUuid)) return state;
+      if (!mirrorsCurrent && !state.queue.some((item) => item.uuid === mirroredUuid)) {
+        return state;
+      }
       const mirrorItem = (item: ClimbQueueItem) => ({ ...item, climb: { ...item.climb, mirrored } });
       // Optimistic navigation may already point elsewhere. The event still
       // updates its exact queue slot so returning to it preserves the flip.
@@ -793,8 +827,9 @@ function reduceQueue<TSearchParams extends QueueSearchParams>(
 
     case 'HYDRATE_CLIMBS': {
       const { climb, targets, boardType, layoutId, activeAngle } = action.payload;
-      if (!climb.uuid || !climb.name || !climb.frames || !climbMatchesReadScope(climb, boardType, layoutId))
+      if (!climb.uuid || !climb.name || !climb.frames || !climbMatchesReadScope(climb, boardType, layoutId)) {
         return state;
+      }
       const queuedTargets = new Map(
         targets.filter((target) => target.role === 'queue').map((target) => [target.uuid, target]),
       );
@@ -817,8 +852,9 @@ function reduceQueue<TSearchParams extends QueueSearchParams>(
           climb.angle !== targetAngle ||
           (item.climb.name && item.climb.frames) ||
           !climbMatchesReadScope(item.climb, boardType, layoutId)
-        )
+        ) {
           return item;
+        }
         changed = true;
         return { ...item, climb: { ...item.climb, ...climb, mirrored: item.climb.mirrored } };
       };
@@ -858,7 +894,9 @@ function reduceQueue<TSearchParams extends QueueSearchParams>(
         const patch = grades[item.climb.uuid];
         // Skip if there's no patch, or the climb already carries this angle
         // (idempotent — re-running after a patch / on a stale FullSync no-ops).
-        if (!patch || item.climb.angle === patch.angle) return item;
+        if (!patch || item.climb.angle === patch.angle) {
+          return item;
+        }
         if (
           !climbMatchesReadScope(item.climb, boardType, layoutId) ||
           (targets &&
@@ -869,8 +907,9 @@ function reduceQueue<TSearchParams extends QueueSearchParams>(
                 role === 'queue' ? queuedTargets?.get(item.uuid) : currentTarget,
                 patch.angle,
               )))
-        )
+        ) {
           return item;
+        }
         changed = true;
         return { ...item, climb: { ...item.climb, ...patch } };
       };
@@ -888,7 +927,9 @@ function reduceQueue<TSearchParams extends QueueSearchParams>(
 
       // Preserve the original state reference when nothing matched, so the
       // self-healing effect that dispatches this can't churn renders.
-      if (!changed) return state;
+      if (!changed) {
+        return state;
+      }
 
       return {
         ...state,
@@ -919,8 +960,12 @@ function reduceQueue<TSearchParams extends QueueSearchParams>(
       const patchKeys = Object.keys(patch) as Array<keyof typeof patch>;
       let changed = false;
       const refresh = (item: ClimbQueueItem): ClimbQueueItem => {
-        if (item.climb.uuid !== climbUuid) return item;
-        if (patchKeys.every((key) => item.climb[key] === patch[key])) return item;
+        if (item.climb.uuid !== climbUuid) {
+          return item;
+        }
+        if (patchKeys.every((key) => item.climb[key] === patch[key])) {
+          return item;
+        }
         changed = true;
         // The holds version describes the holds the item was queued with
         // (#6023). New holds make it stale, so drop it: an unknown holds
@@ -934,7 +979,9 @@ function reduceQueue<TSearchParams extends QueueSearchParams>(
 
       // Same state reference when nothing matched or nothing differs, so a save
       // of a climb that is not queued re-renders no queue consumer.
-      if (!changed) return state;
+      if (!changed) {
+        return state;
+      }
 
       return {
         ...state,
@@ -960,12 +1007,16 @@ function reduceQueue<TSearchParams extends QueueSearchParams>(
       };
 
     case 'SET_NOW_SLOT_MODE': {
-      if ((state.nowSlotMode ?? false) === action.payload) return state;
+      if ((state.nowSlotMode ?? false) === action.payload) {
+        return state;
+      }
       // Entering the mode takes a line a restore held for it, while that line
       // still describes this queue; otherwise it derives the line from the
       // current climb, and the next FullSync (or restore) brings the server's
       // or the snapshot's value. Either way the held line is spent.
-      if (!action.payload) return { ...state, nowSlotMode: false, historyCount: null, heldHistoryLine: null };
+      if (!action.payload) {
+        return { ...state, nowSlotMode: false, historyCount: null, heldHistoryLine: null };
+      }
       const held = heldHistoryCount(state);
       return {
         ...state,

@@ -40,7 +40,9 @@ vi.mock('../graphql/resolvers/climbs/climb-persistence', async (importOriginal) 
     ...original,
     seedClimbStats: async (...parameters: Parameters<typeof original.seedClimbStats>) => {
       await original.seedClimbStats(...parameters);
-      if (hooks.failAfterStats) throw new Error('Injected stats persistence failure');
+      if (hooks.failAfterStats) {
+        throw new Error('Injected stats persistence failure');
+      }
     },
   };
 });
@@ -179,7 +181,9 @@ describe('Quantum climb transaction boundaries', () => {
     });
     hooks.afterPlacementCheck = async () => {
       arrivals += 1;
-      if (arrivals === 2) releaseEdits();
+      if (arrivals === 2) {
+        releaseEdits();
+      }
       await bothLoaded;
     };
     const outcomes = await Promise.allSettled(

@@ -110,12 +110,12 @@ const UNRELEASED_LAYOUT_ID = 9105;
  */
 function climbShapes(): ClimbShape[] {
   const shapes: ClimbShape[] = [];
-  for (const boardType of ['quantum', 'kilter', 'moonboard'])
-    for (const layoutId of [RELEASED_LAYOUT_ID, UNRELEASED_LAYOUT_ID])
-      for (const isListed of [true, false, null])
-        for (const userId of [null, 'setter'])
-          for (const isBoardseshAuthored of [true, false])
-            for (const controllerRouteUuid of [null, 'route'])
+  for (const boardType of ['quantum', 'kilter', 'moonboard']) {
+    for (const layoutId of [RELEASED_LAYOUT_ID, UNRELEASED_LAYOUT_ID]) {
+      for (const isListed of [true, false, null]) {
+        for (const userId of [null, 'setter']) {
+          for (const isBoardseshAuthored of [true, false]) {
+            for (const controllerRouteUuid of [null, 'route']) {
               shapes.push({
                 id: shapes.length,
                 board_type: boardType,
@@ -125,6 +125,12 @@ function climbShapes(): ClimbShape[] {
                 is_boardsesh_authored: isBoardseshAuthored,
                 controller_route_uuid: controllerRouteUuid,
               });
+            }
+          }
+        }
+      }
+    }
+  }
   shapes.push({
     id: shapes.length,
     board_type: null,
@@ -185,7 +191,9 @@ describe('evaluated in Postgres against the helpers it replaced', () => {
       legacy_eligible: sql.raw(legacySnapshotQuantumEligibility('board_climbs.')),
       eligible: sql.raw(snapshotCatalogEligibility('board_climbs.')),
     });
-    for (const answer of answers) expect(answer.eligible).toBe(answer.legacy_eligible);
+    for (const answer of answers) {
+      expect(answer.eligible).toBe(answer.legacy_eligible);
+    }
     expect(new Set(answers.map((answer) => answer.eligible))).toEqual(new Set(['true', 'false', null]));
   });
 

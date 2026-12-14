@@ -9,7 +9,9 @@ function listen(callback: (climbUuid: string, origin: WallConfirmOrigin) => void
 }
 
 afterEach(() => {
-  for (const unsubscribe of unsubscribers.splice(0)) unsubscribe();
+  for (const unsubscribe of unsubscribers.splice(0)) {
+    unsubscribe();
+  }
 });
 
 describe('wall-confirm bus', () => {

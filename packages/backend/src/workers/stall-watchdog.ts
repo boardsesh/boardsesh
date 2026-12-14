@@ -75,7 +75,9 @@ export function watchJobQueueStall(options: {
     clearInterval(timer);
   };
   const timer = setInterval(() => {
-    if (finished || options.isStopping()) return;
+    if (finished || options.isStopping()) {
+      return;
+    }
     const checkedAt = now();
     const gapMs = checkedAt - lastCheck;
     lastCheck = checkedAt;
@@ -95,7 +97,9 @@ export function watchJobQueueStall(options: {
       options.onStalled({ reason: 'job-queue-silent', silentMs: checkedAt - lastSuccess });
       return;
     }
-    if (inFlight) return;
+    if (inFlight) {
+      return;
+    }
     inFlight = true;
     void Promise.resolve()
       .then(options.roundTrip)

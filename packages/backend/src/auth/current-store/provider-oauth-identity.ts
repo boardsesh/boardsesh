@@ -66,7 +66,9 @@ export function resolveCurrentStoreOAuthDisplayName(
     const parts = [forwardedName.firstName, forwardedName.lastName].filter(
       (part): part is string => typeof part === 'string' && part.trim().length > 0,
     );
-    if (parts.length > 0) return parts.join(' ').trim();
+    if (parts.length > 0) {
+      return parts.join(' ').trim();
+    }
   }
   return identity.name;
 }
@@ -85,7 +87,9 @@ export async function resolveReservedCurrentStoreOAuthIdentity(
   forwardedNameInput?: CurrentStoreOAuthForwardedName,
   receiptInput?: IdentityAuthorityReceipt,
 ): Promise<ReservedCurrentStoreOAuthIdentity> {
-  if (provider !== 'google' && provider !== 'apple') throw new CurrentStoreFoundationError('INVALID_COMMAND');
+  if (provider !== 'google' && provider !== 'apple') {
+    throw new CurrentStoreFoundationError('INVALID_COMMAND');
+  }
   const authority = captureExpectedAuthority(authorityInput);
   const identity = { ...identityInput };
   const policy = { ...policyInput };
@@ -96,8 +100,11 @@ export async function resolveReservedCurrentStoreOAuthIdentity(
   await revalidateIdentityAuthority(transaction, receipt);
   const storage = bindIdentityAuthority(transaction, receipt);
   async function mirror(userId: string) {
-    if (receipt.authority === 'better-auth') await mirrorAuthorityToCurrentStore(transaction, userId);
-    else await mirrorIdentityIfEnabled(transaction, userId);
+    if (receipt.authority === 'better-auth') {
+      await mirrorAuthorityToCurrentStore(transaction, userId);
+    } else {
+      await mirrorIdentityIfEnabled(transaction, userId);
+    }
     await revalidateIdentityAuthority(transaction, receipt);
   }
   // One sign-in per provider subject at a time, before its link is read: the
@@ -109,7 +116,9 @@ export async function resolveReservedCurrentStoreOAuthIdentity(
   const initialLink = await storage.findProvider(provider, identity.sub);
   if (initialLink) {
     const userId = initialLink.userId;
-    if (policy.actorUserId !== null && policy.actorUserId !== userId) return { outcome: 'actor_conflict' };
+    if (policy.actorUserId !== null && policy.actorUserId !== userId) {
+      return { outcome: 'actor_conflict' };
+    }
     const [initialUser] = await transaction.select({ email: users.email }).from(users).where(eq(users.id, userId));
     const user = await lockSubjectRow(transaction, userId);
     const [cutoff] = await transaction
@@ -117,29 +126,37 @@ export async function resolveReservedCurrentStoreOAuthIdentity(
       .from(authSubjectCutoffs)
       .where(eq(authSubjectCutoffs.userId, userId))
       .for('update');
-    if (cutoff?.deletedAt) return { outcome: 'deleted' };
-    if (!initialUser || !user || normalizeAccountEmail(initialUser.email) !== normalizeAccountEmail(user.email))
+    if (cutoff?.deletedAt) {
+      return { outcome: 'deleted' };
+    }
+    if (!initialUser || !user || normalizeAccountEmail(initialUser.email) !== normalizeAccountEmail(user.email)) {
       throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+    }
     const link = await storage.findProvider(provider, identity.sub, 'update');
-    if (!link || link.userId !== userId) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
-    if (initialLink.generation !== (cutoff?.generation ?? 0) || link.generation !== initialLink.generation)
+    if (!link || link.userId !== userId) {
+      throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+    }
+    if (initialLink.generation !== (cutoff?.generation ?? 0) || link.generation !== initialLink.generation) {
       throw new CurrentStoreFoundationError('STALE_GENERATION');
+    }
     const key = normalizeAccountEmail(user.email);
     const [reservation] = await transaction
       .select()
       .from(authEmailReservations)
       .where(eq(authEmailReservations.normalizedEmail, key))
       .for('update');
-    if (!reservation || reservation.basisProjectionId !== manifest.projectionId)
+    if (!reservation || reservation.basisProjectionId !== manifest.projectionId) {
       throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+    }
     if (reservation.state === 'owned') {
       const members = await transaction
         .select({ userId: authEmailReservationMembers.userId })
         .from(authEmailReservationMembers)
         .where(eq(authEmailReservationMembers.normalizedEmail, key))
         .limit(2);
-      if (reservation.ownerUserId !== userId || members.length !== 1 || members[0].userId !== userId)
+      if (reservation.ownerUserId !== userId || members.length !== 1 || members[0].userId !== userId) {
         throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+      }
     } else if (reservation.state === 'blocked_ambiguous') {
       const [member] = await transaction
         .select({ userId: authEmailReservationMembers.userId })
@@ -147,15 +164,23 @@ export async function resolveReservedCurrentStoreOAuthIdentity(
         .where(
           and(eq(authEmailReservationMembers.normalizedEmail, key), eq(authEmailReservationMembers.userId, userId)),
         );
-      if (!member) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
-    } else throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+      if (!member) {
+        throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+      }
+    } else {
+      throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+    }
     // Changed/missing provider email and name never rewrite a returning owner.
     await mirror(userId);
     return { outcome: 'linked', user };
   }
-  if (policy.actorUserId !== null) return { outcome: 'sensitive_link_unavailable' };
+  if (policy.actorUserId !== null) {
+    return { outcome: 'sensitive_link_unavailable' };
+  }
   const parsedEmail = parseCurrentStoreRegistrationEmail(identity.email);
-  if (!parsedEmail.ok) return { outcome: 'no_email' };
+  if (!parsedEmail.ok) {
+    return { outcome: 'no_email' };
+  }
   // Every new account stores the normalized form (BA-02), so the planned
   // unique index on lower(email) and Better Auth's exact lookup both find it.
   const key = parsedEmail.email;
@@ -164,8 +189,9 @@ export async function resolveReservedCurrentStoreOAuthIdentity(
   // A deleted account's address conflicts like a taken one until its digest expires.
   const reservation = await lockKeyReservation(transaction, key);
   if (reservation) {
-    if (reservation.basisProjectionId !== manifest.projectionId)
+    if (reservation.basisProjectionId !== manifest.projectionId) {
       throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+    }
     return { outcome: 'conflict' };
   }
   // Normalized, as login matches: another case of this mailbox is the same owner.
@@ -174,7 +200,9 @@ export async function resolveReservedCurrentStoreOAuthIdentity(
     .from(users)
     .where(sql`LOWER(${users.email}) = ${key}`)
     .limit(1);
-  if (existing) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  if (existing) {
+    throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  }
   const userId = randomUUID();
   const createdAt = new Date();
   const emailVerified = policy.emailVerification === 'provider' && identity.emailVerified ? new Date() : null;
@@ -192,8 +220,9 @@ export async function resolveReservedCurrentStoreOAuthIdentity(
   // never ignore it and mint a credential for an unconfirmed provider owner.
   await storage.insertProvider({ userId, provider, subject: identity.sub }, 0);
   const inserted = await storage.findProvider(provider, identity.sub);
-  if (!inserted || inserted.userId !== userId || inserted.generation !== 0)
+  if (!inserted || inserted.userId !== userId || inserted.generation !== 0) {
     throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  }
   await mirror(userId);
   return { outcome: 'created', user: created };
 }

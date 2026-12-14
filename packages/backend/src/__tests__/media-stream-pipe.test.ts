@@ -56,7 +56,9 @@ function abortingSource(): Readable {
   let started = false;
   const stream = new Readable({
     read() {
-      if (started) return;
+      if (started) {
+        return;
+      }
       started = true;
       this.push(FIRST_CHUNK);
       setTimeout(() => this.destroy(new Error('aborted')), 25);
@@ -70,7 +72,9 @@ function stallingSource(): Readable {
   let started = false;
   return new Readable({
     read() {
-      if (started) return;
+      if (started) {
+        return;
+      }
       started = true;
       this.push(FIRST_CHUNK);
     },

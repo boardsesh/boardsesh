@@ -145,19 +145,27 @@ export function resolveAuroraWallConfig(args: {
   isAngleAdjustable: boolean;
 }): BoardInstallConfig | null {
   const layout = getAllLayouts(args.boardType).find((candidate) => candidate.id === args.layoutId);
-  if (!layout) return null;
+  if (!layout) {
+    return null;
+  }
 
   const sizes = getSizesForLayoutId(args.boardType, args.layoutId);
-  if (!sizes.some((size) => size.id === args.productSizeId)) return null;
+  if (!sizes.some((size) => size.id === args.productSizeId)) {
+    return null;
+  }
 
   const availableSets = getSetsForLayoutAndSize(args.boardType, args.layoutId, args.productSizeId);
-  if (availableSets.length === 0) return null;
+  if (availableSets.length === 0) {
+    return null;
+  }
 
   // A wall listing sets that don't belong to its layout+size describes a board
   // we can't render, so treat it as unknown rather than trusting half of it.
   const availableSetIds = new Set(availableSets.map((set) => set.id));
   const wallSetIds = [...new Set(args.setIds)];
-  if (wallSetIds.length === 0 || wallSetIds.some((setId) => !availableSetIds.has(setId))) return null;
+  if (wallSetIds.length === 0 || wallSetIds.some((setId) => !availableSetIds.has(setId))) {
+    return null;
+  }
 
   return {
     boardType: args.boardType,

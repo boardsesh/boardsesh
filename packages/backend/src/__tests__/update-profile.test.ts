@@ -53,7 +53,9 @@ const { mockDb, sentryCaptureMock, txState } = vi.hoisted(() => {
 
   const mockDb = {
     transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) => {
-      if (txState.failWith) throw txState.failWith;
+      if (txState.failWith) {
+        throw txState.failWith;
+      }
       return callback(makeTx());
     }),
   };

@@ -24,7 +24,9 @@ export const AURORA_SHARED_SYNC_COOLDOWN_MS = 50 * 60 * 1000;
 
 /** When a stored cooldown stamp (`YYYY-MM-DD HH:MM:SS.ffffff[#marker]`, UTC) was taken; null when unreadable. */
 function stampTime(stamp: string | null): number | null {
-  if (!stamp) return null;
+  if (!stamp) {
+    return null;
+  }
   const parsed = Date.parse(`${stamp.split('#', 1)[0].replace(' ', 'T')}Z`);
   return Number.isNaN(parsed) ? null : parsed;
 }
@@ -44,8 +46,12 @@ export function orderBoardsByLeastRecentSharedSync<Board extends string>(
     .map((board, index) => ({ board, index, at: stampTime(stamps.get(board) ?? null) }))
     .sort((left, right) => {
       if (left.at !== right.at) {
-        if (left.at === null) return -1;
-        if (right.at === null) return 1;
+        if (left.at === null) {
+          return -1;
+        }
+        if (right.at === null) {
+          return 1;
+        }
         return left.at - right.at;
       }
       return left.index - right.index;
@@ -150,7 +156,9 @@ export const auroraSharedSyncFamily: BackgroundJobFamilyModule<AuroraSharedSyncP
         runId: context.runId,
       });
     } catch (error) {
-      if (context.signal.aborted || !isAuroraRequestError(error)) throw error;
+      if (context.signal.aborted || !isAuroraRequestError(error)) {
+        throw error;
+      }
       if (error.retryAfterMs !== undefined) {
         // Aurora asked us to wait: the runner closed the slot and held the
         // donor for that long, so a pg-boss retry minutes from now could only
@@ -165,7 +173,9 @@ export const auroraSharedSyncFamily: BackgroundJobFamilyModule<AuroraSharedSyncP
       // Aurora itself failed. A transport failure, a 429 or a 5xx is worth the
       // retry (the slot was re-stamped with the five-minute cooldown, by the
       // same classifier); anything else is not.
-      if (isTransientSharedSyncAuroraError(error)) throw new BackgroundJobError('PROVIDER_UNAVAILABLE');
+      if (isTransientSharedSyncAuroraError(error)) {
+        throw new BackgroundJobError('PROVIDER_UNAVAILABLE');
+      }
       throw new BackgroundJobError('SHARED_SYNC_FAILED', { retryable: false });
     }
     if (result.status === 'cooldown') {

@@ -365,12 +365,16 @@ export async function refetchClusterForApply(commandDb: ExecuteDb, cluster: Seri
   const flattenBoardIds = await lockClusterAndFlattenCandidates(commandDb, cluster);
   const lockedRows = await fetchCandidatesForApply(commandDb, boardIdsOf(cluster.boards));
   const lockedValidation = validateClusterRows(cluster, lockedRows);
-  if (!lockedValidation.ok) return lockedValidation;
+  if (!lockedValidation.ok) {
+    return lockedValidation;
+  }
 
   await lockBoardSerialWrite(commandDb, cluster.serial);
   const recheckedRows = await fetchActiveCandidatesForSerial(commandDb, cluster.serial);
   const recheckedValidation = validateClusterRows(cluster, recheckedRows);
-  if (!recheckedValidation.ok) return recheckedValidation;
+  if (!recheckedValidation.ok) {
+    return recheckedValidation;
+  }
   return { ...recheckedValidation, flattenBoardIds };
 }
 

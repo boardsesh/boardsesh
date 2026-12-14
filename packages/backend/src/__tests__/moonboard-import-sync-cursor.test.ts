@@ -120,7 +120,9 @@ async function pullAll(cursors: Cursors): Promise<{ cursors: Cursors; documents:
       const page = await pulls[surface](next[surface]);
       documents[surface].push(...page.documents.map((document) => documentKey(surface, document)));
       next[surface] = page.cursor;
-      if (!page.hasMore) break;
+      if (!page.hasMore) {
+        break;
+      }
     }
   }
   return { cursors: next, documents };
@@ -128,8 +130,12 @@ async function pullAll(cursors: Cursors): Promise<{ cursors: Cursors; documents:
 
 function documentKey(surface: Surface, document: unknown): string {
   const row = document as Record<string, unknown>;
-  if (surface === 'ticks' || surface === 'playlists') return String(row.uuid);
-  if (surface === 'playlistClimbs') return `${String(row.playlist_uuid)}:${String(row.climb_uuid)}`;
+  if (surface === 'ticks' || surface === 'playlists') {
+    return String(row.uuid);
+  }
+  if (surface === 'playlistClimbs') {
+    return `${String(row.playlist_uuid)}:${String(row.climb_uuid)}`;
+  }
   return `${String(row.climb_uuid)}:${String(row.angle)}`;
 }
 
@@ -139,10 +145,18 @@ async function readFeed(cursor: LogbookFeedCursor): Promise<{ cursor: LogbookFee
   let current = cursor;
   for (;;) {
     const page = await readLogbookFeedPage(db, { userId: CLIMBER, cursor: current, limit: 100 });
-    if (page.status !== 'ok') throw new Error(`Feed expired: ${page.reason}`);
-    for (const entry of page.entries) if (entry.type === 'tick') ticks.push(entry.tick.uuid);
+    if (page.status !== 'ok') {
+      throw new Error(`Feed expired: ${page.reason}`);
+    }
+    for (const entry of page.entries) {
+      if (entry.type === 'tick') {
+        ticks.push(entry.tick.uuid);
+      }
+    }
     current = { generation: page.generation, ...page.next };
-    if (!page.hasMore) return { cursor: current, ticks };
+    if (!page.hasMore) {
+      return { cursor: current, ticks };
+    }
   }
 }
 
@@ -156,8 +170,12 @@ async function importWaitingSince(blockerPid?: number): Promise<string> {
         AND wait_event_type = 'Lock'
         AND (${blockerPid ?? null}::integer IS NULL OR ${blockerPid ?? null} = ANY(pg_blocking_pids(pid)))
     `)) as unknown as Array<{ started: string }>;
-    if (waiting) return waiting.started;
-    if (Date.now() > deadline) throw new Error('The import never waited on its lock');
+    if (waiting) {
+      return waiting.started;
+    }
+    if (Date.now() > deadline) {
+      throw new Error('The import never waited on its lock');
+    }
     await delay(25);
   }
 }

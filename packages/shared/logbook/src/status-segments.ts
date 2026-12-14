@@ -30,9 +30,15 @@ export function repairLogbookStatus(filters: StatusFields): StatusFields {
  */
 export function statusSegmentFor(filters: StatusFields): LogbookStatusSegment {
   const status = repairLogbookStatus(filters);
-  if (status.flashOnly) return 'flashes';
-  if (status.includeSends && status.includeAttempts) return 'all';
-  if (status.includeSends) return 'sends';
+  if (status.flashOnly) {
+    return 'flashes';
+  }
+  if (status.includeSends && status.includeAttempts) {
+    return 'all';
+  }
+  if (status.includeSends) {
+    return 'sends';
+  }
   return 'attempts';
 }
 

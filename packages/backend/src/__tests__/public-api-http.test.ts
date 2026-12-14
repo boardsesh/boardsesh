@@ -199,7 +199,9 @@ describe('avatar URLs', () => {
 
   it.each(sweep)('never sends an ambiguous URL for %j', (stored) => {
     const sent = publicAvatarUrl(stored, MEDIA);
-    if (sent === null) return;
+    if (sent === null) {
+      return;
+    }
     expect(sent).not.toContain('\\');
     expect(new URL(sent).href).toBe(sent);
     // No userinfo: everything between `//` and the first `/` is the host.
@@ -400,7 +402,9 @@ describe('the admission gate', () => {
 
   type Permit = Awaited<ReturnType<ReturnType<typeof createPartnerAdmissionGate>['acquire']>>;
   const releaseAll = async (permits: Array<Promise<Permit> | Permit>) => {
-    for (const permit of await Promise.all(permits)) permit?.release();
+    for (const permit of await Promise.all(permits)) {
+      permit?.release();
+    }
   };
   /** Waiting work that hands its permit straight back, so a queue drains on its own. */
   const releaseOnGrant = (pending: Promise<Permit>) =>
@@ -444,7 +448,9 @@ describe('the admission gate', () => {
     await pause();
     expect(newcomerState.settled).toBe(false);
     const firstTwo = await Promise.all(burst.slice(0, 2));
-    for (const permit of firstTwo) permit?.release();
+    for (const permit of firstTwo) {
+      permit?.release();
+    }
     const granted = await Promise.all([...waitingBurst, ...others, newcomer]);
     expect(granted.every((permit) => permit !== null)).toBe(true);
     expect((await newcomer)?.lane).toBe('api');
@@ -485,7 +491,9 @@ describe('the admission gate', () => {
     const refused = await Promise.all(Array.from({ length: 8 }, () => gate.acquire('api', '203.0.113.7')));
     expect(refused.every((permit) => permit === null)).toBe(true);
     const firstTwo = await Promise.all(fillers.slice(0, 2));
-    for (const permit of firstTwo) permit?.release();
+    for (const permit of firstTwo) {
+      permit?.release();
+    }
     await Promise.all(waitingFillers);
     const next = await gate.acquire('api', '203.0.113.7');
     expect(next?.lane).toBe('api');
@@ -786,7 +794,9 @@ describe('the admission gate', () => {
     const token = await gate.acquire('token');
     expect(token).not.toBeNull();
     token?.release();
-    for (const permit of running) permit?.release();
+    for (const permit of running) {
+      permit?.release();
+    }
     await Promise.all(queued);
   });
 });
@@ -887,7 +897,9 @@ describe('per-app turns for heavy reads', () => {
     const turns = Array.from({ length: 4 }, () => admission.tryEnter('app-a', 'climber-1'));
     expect(turns.every((turn) => turn !== null)).toBe(true);
     expect(observed).toEqual(['app-a:heavy_reads_per_connection']);
-    for (const turn of turns) turn?.release();
+    for (const turn of turns) {
+      turn?.release();
+    }
     const off = createPartnerAppAdmission(limits, { mode: () => 'off' });
     expect(Array.from({ length: 10 }, () => off.tryEnter('app-a', 'climber-1')).every(Boolean)).toBe(true);
   });
@@ -931,13 +943,16 @@ describe('workout body reads', () => {
     const startedAt = Date.now();
     try {
       // Eight per connection, from any address: a week of workouts sent at once.
-      for (let index = 0; index < WORKOUT_BODY_READ_LIMITS.perConnection; index += 1)
+      for (let index = 0; index < WORKOUT_BODY_READ_LIMITS.perConnection; index += 1) {
         void read(`198.51.100.${index}`, 'app-slow', 'connection-0').reading.catch(() => {});
+      }
       await expect(read('198.51.100.200', 'app-slow', 'connection-0').reading).rejects.toMatchObject({ status: 503 });
       const connectionsPerApp = WORKOUT_BODY_READ_LIMITS.perApp / WORKOUT_BODY_READ_LIMITS.perConnection;
-      for (let connection = 1; connection < connectionsPerApp; connection += 1)
-        for (let index = 0; index < WORKOUT_BODY_READ_LIMITS.perConnection; index += 1)
+      for (let connection = 1; connection < connectionsPerApp; connection += 1) {
+        for (let index = 0; index < WORKOUT_BODY_READ_LIMITS.perConnection; index += 1) {
           void read(`203.0.${connection}.${index}`, 'app-slow', `connection-${connection}`).reading.catch(() => {});
+        }
+      }
       // The app's share of the process: the next is refused even on a new connection.
       await expect(read('192.0.2.1', 'app-slow', 'connection-99').reading).rejects.toMatchObject({ status: 503 });
       // Another app is unaffected.
@@ -967,7 +982,9 @@ describe('workout body reads', () => {
         read(`198.51.101.${index}`, 'app-observed', 'connection-observed'),
       );
       await new Promise((resolve) => setTimeout(resolve, 1500));
-      for (const { body } of reads) body.end('{"ok":true}');
+      for (const { body } of reads) {
+        body.end('{"ok":true}');
+      }
       expect(await Promise.all(reads.map(({ reading }) => reading))).toEqual(Array(reads.length).fill({ ok: true }));
       expect(info).toHaveBeenCalledWith(
         'Partner API limit would refuse',

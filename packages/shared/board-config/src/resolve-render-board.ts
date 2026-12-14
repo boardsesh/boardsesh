@@ -88,10 +88,14 @@ function climbFitsBoard(
   compatibleSizeIds: readonly number[] | null | undefined,
   requiredSetIds: readonly number[] | null | undefined,
 ): boolean {
-  if (compatibleSizeIds != null && !compatibleSizeIds.includes(board.sizeId)) return false;
+  if (compatibleSizeIds != null && !compatibleSizeIds.includes(board.sizeId)) {
+    return false;
+  }
   if (requiredSetIds != null && requiredSetIds.length > 0) {
     const installed = new Set(board.setIds);
-    if (!requiredSetIds.every((setId) => installed.has(setId))) return false;
+    if (!requiredSetIds.every((setId) => installed.has(setId))) {
+      return false;
+    }
   }
   return true;
 }
@@ -111,14 +115,18 @@ function candidateSizesForLayout(
   compatibleSizeIds: readonly number[] | null | undefined,
 ): ProductSizeData[] {
   const sizes = getSizesForLayoutId(boardName, layoutId);
-  if (sizes.length === 0 || compatibleSizeIds == null) return sizes;
+  if (sizes.length === 0 || compatibleSizeIds == null) {
+    return sizes;
+  }
   const fitting = sizes.filter((size) => compatibleSizeIds.includes(size.id));
   return fitting.length > 0 ? fitting : sizes;
 }
 
 function configForSize(boardName: BoardName, layoutId: number, sizeId: number): RenderBoardConfig | null {
   const sets = getSetsForLayoutAndSize(boardName, layoutId, sizeId);
-  if (sets.length === 0) return null;
+  if (sets.length === 0) {
+    return null;
+  }
   return { layoutId, sizeId, setIds: sets.map((set) => set.id) };
 }
 
@@ -133,16 +141,22 @@ export function getDefaultRenderBoard(
   climbLayoutId: number | null | undefined,
 ): RenderBoardConfig | null {
   const boardName = toBoardName(boardType);
-  if (!boardName) return null;
+  if (!boardName) {
+    return null;
+  }
 
   if (boardName === 'moonboard') {
     const layoutId = climbLayoutId ?? MOONBOARD_LAYOUTS['moonboard-2024'].id;
     const layoutKey = (Object.keys(MOONBOARD_LAYOUTS) as MoonBoardLayoutKey[]).find(
       (key) => MOONBOARD_LAYOUTS[key].id === layoutId,
     );
-    if (!layoutKey) return null;
+    if (!layoutKey) {
+      return null;
+    }
     const sets = MOONBOARD_SETS[layoutKey] ?? [];
-    if (sets.length === 0) return null;
+    if (sets.length === 0) {
+      return null;
+    }
     return { layoutId, sizeId: MOONBOARD_SIZE.id, setIds: sets.map((set) => set.id) };
   }
 
@@ -152,7 +166,9 @@ export function getDefaultRenderBoard(
     // ladder to walk — no size to choose between, no owner board that could make
     // it render differently — so a climb with no layout id has no wall to draw
     // on at all, and null is the honest answer rather than a guessed wall.
-    if (climbLayoutId == null) return null;
+    if (climbLayoutId == null) {
+      return null;
+    }
     return { layoutId: climbLayoutId, sizeId: spraySizeIdForLayout(climbLayoutId), setIds: [...SPRAY_SET_IDS] };
   }
 
@@ -169,14 +185,18 @@ export function getDefaultRenderBoard(
   }
 
   const layoutId = climbLayoutId ?? getAllLayouts(boardName)[0]?.id;
-  if (!layoutId) return null;
+  if (!layoutId) {
+    return null;
+  }
 
   const sizes = getSizesForLayoutId(boardName, layoutId);
   if (sizes.length === 0) {
     // Layouts that no longer appear in the product-size tables but still show up
     // in historical ticks — the reason web used to render no thumbnail at all.
     const orphaned = boardName === 'kilter' ? ORPHANED_KILTER_LAYOUT_DEFAULTS[layoutId] : undefined;
-    if (!orphaned) return null;
+    if (!orphaned) {
+      return null;
+    }
     const setIds = orphaned.setIds
       .split(',')
       .map((part) => Number(part.trim()))
@@ -241,7 +261,9 @@ function resolveWoodsRenderBoard({
   );
   if (fitting.length > 0) {
     const best = fitting.reduce((smallest, board) => {
-      if (board.isOwned !== smallest.isOwned) return board.isOwned ? board : smallest;
+      if (board.isOwned !== smallest.isOwned) {
+        return board.isOwned ? board : smallest;
+      }
       // `getSizeRank` warns it is only meaningful within one `productId`, and the
       // two Woods sizes deliberately carry different ones (D2: distinct product
       // ids stop `size-comparison` treating the 8x10 as a crop of the 12x12).
@@ -273,14 +295,18 @@ function resolveWoodsRenderBoard({
 export function resolveRenderBoard(args: ResolveRenderBoardArgs): RenderBoardConfig | null {
   const { boardType, climbLayoutId, compatibleSizeIds, requiredSetIds, tickBoard, ownerBoards } = args;
   const boardName = toBoardName(boardType);
-  if (!boardName) return null;
+  if (!boardName) {
+    return null;
+  }
 
   if (boardName === 'woods') {
     return resolveWoodsRenderBoard({ climbLayoutId, compatibleSizeIds, tickBoard, ownerBoards });
   }
 
   // Spray has nothing to resolve — see `getDefaultRenderBoard`.
-  if (boardName === 'spray') return getDefaultRenderBoard(boardType, climbLayoutId);
+  if (boardName === 'spray') {
+    return getDefaultRenderBoard(boardType, climbLayoutId);
+  }
 
   // 1. The board it was actually climbed on. A layout mismatch means the tick's
   //    board association is stale or cross-layout, and drawing the climb on it
@@ -303,7 +329,9 @@ export function resolveRenderBoard(args: ResolveRenderBoardArgs): RenderBoardCon
   const fitting = sameLayoutBoards.filter((board) => climbFitsBoard(board, compatibleSizeIds, requiredSetIds));
   if (fitting.length > 0) {
     const best = fitting.reduce((smallest, board) => {
-      if (board.isOwned !== smallest.isOwned) return board.isOwned ? board : smallest;
+      if (board.isOwned !== smallest.isOwned) {
+        return board.isOwned ? board : smallest;
+      }
       return getSizeRank(boardName, board.sizeId) < getSizeRank(boardName, smallest.sizeId) ? board : smallest;
     });
     return { layoutId: best.layoutId, sizeId: best.sizeId, setIds: best.setIds };
@@ -331,11 +359,15 @@ export function resolveRenderBoard(args: ResolveRenderBoardArgs): RenderBoardCon
         const bestDelta = Math.abs(bestRank - biggestOwnedRank);
         // Equally close above and below their biggest — take the bigger size, so
         // the climb is never cropped by a wall it demonstrably doesn't fit.
-        if (delta !== bestDelta) return delta < bestDelta ? size : best;
+        if (delta !== bestDelta) {
+          return delta < bestDelta ? size : best;
+        }
         return rank > bestRank ? size : best;
       });
       const config = configForSize(boardName, climbLayoutId, closest.id);
-      if (config) return config;
+      if (config) {
+        return config;
+      }
     }
   }
 

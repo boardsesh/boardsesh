@@ -47,7 +47,9 @@ function makeChain() {
   let admissionProjection = false;
   let selectedTable: unknown;
   function selectedRows(): unknown[] {
-    if (selectedTable === authEmailProjection) return manifestRows;
+    if (selectedTable === authEmailProjection) {
+      return manifestRows;
+    }
     return admissionProjection ? [{ id: 'unit-subject', deletedAt: null }] : (mockDbSelectQueue.shift() ?? []);
   }
   const chain = {
@@ -181,10 +183,14 @@ function makeResponse(): MockRes {
     writeHead(status, headers) {
       this.statusCode = status;
       this.headersSent = true;
-      if (headers) Object.assign(this.headers, headers);
+      if (headers) {
+        Object.assign(this.headers, headers);
+      }
     },
     end(body) {
-      if (body !== undefined) this.body = body;
+      if (body !== undefined) {
+        this.body = body;
+      }
     },
     setHeader(name, value) {
       this.headers[name] = value;

@@ -22,7 +22,9 @@ export const effectiveChunkSizeForMtu = (mtu: number) =>
   Math.min(Math.max(mtu - 3, MAX_BLUETOOTH_MESSAGE_SIZE), MAX_ATT_CHUNK_SIZE);
 
 export function splitMessages(buffer: Uint8Array, chunkSize = MAX_BLUETOOTH_MESSAGE_SIZE): Uint8Array[] {
-  if (!Number.isSafeInteger(chunkSize) || chunkSize < 1) throw new BleError('invalid-input', 'Invalid ATT chunk size');
+  if (!Number.isSafeInteger(chunkSize) || chunkSize < 1) {
+    throw new BleError('invalid-input', 'Invalid ATT chunk size');
+  }
   return Array.from({ length: Math.ceil(buffer.length / chunkSize) }, (_, index) =>
     buffer.slice(index * chunkSize, (index + 1) * chunkSize),
   );
@@ -41,7 +43,9 @@ export async function findCharacteristic(
       return characteristic;
     } catch (error) {
       throwIfAborted(signal);
-      if (!(error instanceof BleError) || error.code !== 'service-missing') throw error;
+      if (!(error instanceof BleError) || error.code !== 'service-missing') {
+        throw error;
+      }
     }
   }
   throw new BleError('service-missing', 'No supported write characteristic found');
@@ -80,7 +84,9 @@ export async function writeChunkSeries(
   const scheduler = options.scheduler ?? defaultBleScheduler;
   const abortError = options.abortError ?? (() => new BleError('cancelled'));
   const checkAbort = () => {
-    if (signal?.aborted) throw abortError();
+    if (signal?.aborted) {
+      throw abortError();
+    }
   };
   for (let index = 0; index < chunks.length; index++) {
     checkAbort();
@@ -96,7 +102,9 @@ export async function writeChunkSeries(
           resolve();
         }, options.delayMs!);
         signal?.addEventListener('abort', abort, { once: true });
-        if (signal?.aborted) abort();
+        if (signal?.aborted) {
+          abort();
+        }
       });
     }
     checkAbort();
@@ -118,9 +126,11 @@ export async function writeChunks(
     chunks,
     async (chunk) => {
       const writing = characteristic.write(chunk, options.mode, operationSignal);
-      if (options.writeTimeoutMs !== undefined)
+      if (options.writeTimeoutMs !== undefined) {
         await bounded(writing, operationSignal, options.writeTimeoutMs, scheduler);
-      else await writing;
+      } else {
+        await writing;
+      }
     },
     {
       signal: operationSignal,
@@ -184,7 +194,9 @@ export function createWriteSession(
           configuration.rolePalette,
         );
         const packet = new Uint8Array(configuration.encode(snapshot));
-        if (packet.length === 0) throw new BleError('invalid-input', 'No LEDs encoded');
+        if (packet.length === 0) {
+          throw new BleError('invalid-input', 'No LEDs encoded');
+        }
         return write(packet, signal);
       } catch (error) {
         return Promise.reject(error);

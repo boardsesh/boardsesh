@@ -280,7 +280,9 @@ export function resolveCircuitClimbUuids(climbNames: string[], nameToUuid: Map<s
   const seen = new Set<string>();
   for (const name of climbNames) {
     const uuid = nameToUuid.get(name);
-    if (uuid == null || seen.has(uuid)) continue;
+    if (uuid == null || seen.has(uuid)) {
+      continue;
+    }
     seen.add(uuid);
     resolved.push(uuid);
   }
@@ -405,11 +407,15 @@ function buildQuestionPlaceholderRegExp(name: string): RegExp {
 }
 
 export function doesBoardClimbNameMatchAuroraQuestionPlaceholder(exportName: string, boardClimbName: string): boolean {
-  if (!boardClimbNameHasEmojiForAuroraExportResolution(boardClimbName)) return false;
+  if (!boardClimbNameHasEmojiForAuroraExportResolution(boardClimbName)) {
+    return false;
+  }
 
   const exportKey = normalizeAuroraExportClimbNameForResolution(exportName);
   const boardClimbKey = normalizeBoardClimbNameForAuroraExportResolution(boardClimbName);
-  if (exportKey !== boardClimbKey) return false;
+  if (exportKey !== boardClimbKey) {
+    return false;
+  }
 
   return buildQuestionPlaceholderRegExp(exportName.normalize('NFKC')).test(boardClimbName.normalize('NFKC'));
 }
@@ -422,7 +428,9 @@ function escapeLikePattern(value: string): string {
 
 function buildQuestionPlaceholderLikePattern(name: string): string | null {
   const normalizedKey = normalizeAuroraExportClimbNameForResolution(name);
-  if (normalizedKey.length < MIN_FALLBACK_NAME_KEY_LENGTH) return null;
+  if (normalizedKey.length < MIN_FALLBACK_NAME_KEY_LENGTH) {
+    return null;
+  }
 
   const pattern = escapeLikePattern(name).replace(/\?+/g, '%');
   return pattern.includes('%') ? pattern : null;
@@ -440,9 +448,15 @@ export function isClimbNameResolutionCandidateAllowed(
 
 function getClimbNameResolutionCandidateTier(candidate: ClimbNameResolutionCandidate, userId?: string): number {
   const isNonDraft = candidate.isDraft !== true;
-  if (isNonDraft && candidate.isListed === true) return 3;
-  if (userId != null && candidate.userId === userId) return 2;
-  if (isNonDraft && candidate.userId == null) return 1;
+  if (isNonDraft && candidate.isListed === true) {
+    return 3;
+  }
+  if (userId != null && candidate.userId === userId) {
+    return 2;
+  }
+  if (isNonDraft && candidate.userId == null) {
+    return 1;
+  }
   return 0;
 }
 
@@ -451,9 +465,15 @@ function isBetterClimbNameResolutionCandidate(
   candidateMatch: ClimbNameResolutionMatch,
   existingMatch?: ClimbNameResolutionMatch,
 ): boolean {
-  if (!existingMatch) return true;
-  if (candidateMatch.tier !== existingMatch.tier) return candidateMatch.tier > existingMatch.tier;
-  if (candidateMatch.count !== existingMatch.count) return candidateMatch.count > existingMatch.count;
+  if (!existingMatch) {
+    return true;
+  }
+  if (candidateMatch.tier !== existingMatch.tier) {
+    return candidateMatch.tier > existingMatch.tier;
+  }
+  if (candidateMatch.count !== existingMatch.count) {
+    return candidateMatch.count > existingMatch.count;
+  }
   return candidate.uuid < existingMatch.uuid;
 }
 
@@ -463,7 +483,9 @@ function addClimbNameResolutionCandidate(
   candidate: ClimbNameResolutionCandidate,
   userId?: string,
 ): void {
-  if (!candidate.name || !isClimbNameResolutionCandidateAllowed(candidate, userId)) return;
+  if (!candidate.name || !isClimbNameResolutionCandidateAllowed(candidate, userId)) {
+    return;
+  }
 
   const candidateMatch: ClimbNameResolutionMatch = {
     uuid: candidate.uuid,
@@ -483,12 +505,18 @@ export function resolveQuestionPlaceholderClimbNameForCandidates(
   userId?: string,
 ): string | null {
   const exportKey = normalizeAuroraExportClimbNameForResolution(exportName);
-  if (exportKey.length < MIN_FALLBACK_NAME_KEY_LENGTH) return null;
+  if (exportKey.length < MIN_FALLBACK_NAME_KEY_LENGTH) {
+    return null;
+  }
 
   const nameToMatch = new Map<string, ClimbNameResolutionMatch>();
   for (const candidate of candidates) {
-    if (!candidate.name) continue;
-    if (!doesBoardClimbNameMatchAuroraQuestionPlaceholder(exportName, candidate.name)) continue;
+    if (!candidate.name) {
+      continue;
+    }
+    if (!doesBoardClimbNameMatchAuroraQuestionPlaceholder(exportName, candidate.name)) {
+      continue;
+    }
     addClimbNameResolutionCandidate(nameToMatch, exportName, candidate, userId);
   }
 
@@ -512,9 +540,13 @@ const ROLE_TO_CODE: Partial<Record<AuroraBoardName, Record<string, number>>> = {
 /** Resolve a layout name (e.g. "Kilter Board Original") to a layout ID. */
 export function resolveLayoutName(boardType: BoardType, layoutName: string): number | null {
   const layouts = LAYOUTS[boardType as keyof typeof LAYOUTS];
-  if (!layouts) return null;
+  if (!layouts) {
+    return null;
+  }
   for (const layout of Object.values(layouts)) {
-    if (layout.name === layoutName) return layout.id;
+    if (layout.name === layoutName) {
+      return layout.id;
+    }
   }
   return null;
 }
@@ -528,7 +560,9 @@ const coordinateMapCache = new Map<string, Map<string, number>>();
 export function buildCoordinateMap(boardType: BoardType, layoutId: number): Map<string, number> {
   const cacheKey = `${boardType}:${layoutId}`;
   const cached = coordinateMapCache.get(cacheKey);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
 
   const coordMap = new Map<string, number>();
   const boardPlacements = HOLE_PLACEMENTS[boardType as keyof typeof HOLE_PLACEMENTS];
@@ -540,7 +574,9 @@ export function buildCoordinateMap(boardType: BoardType, layoutId: number): Map<
 
   for (const key of Object.keys(boardPlacements)) {
     // Keys are "layoutId-setId"
-    if (!key.startsWith(`${layoutId}-`)) continue;
+    if (!key.startsWith(`${layoutId}-`)) {
+      continue;
+    }
 
     for (const [placementId, , x, y] of boardPlacements[key]) {
       coordMap.set(`${x},${y}`, placementId);
@@ -558,15 +594,21 @@ export function convertHoldsToFrames(
   boardType: BoardType,
 ): string | null {
   const roleCodes = ROLE_TO_CODE[boardType];
-  if (!roleCodes) return null; // Board doesn't support climb draft import
+  if (!roleCodes) {
+    return null;
+  } // Board doesn't support climb draft import
   const parts: string[] = [];
 
   for (const hold of holds) {
     const placementId = coordMap.get(`${hold.x},${hold.y}`);
-    if (placementId == null) continue;
+    if (placementId == null) {
+      continue;
+    }
 
     const roleCode = roleCodes[hold.role];
-    if (roleCode == null) continue;
+    if (roleCode == null) {
+      continue;
+    }
 
     parts.push(`p${placementId}r${roleCode}`);
   }
@@ -581,16 +623,26 @@ export function computeEdgesFromHolds(holds: { x: number; y: number }[]): {
   edgeBottom: number;
   edgeTop: number;
 } | null {
-  if (holds.length === 0) return null;
+  if (holds.length === 0) {
+    return null;
+  }
   let minX = Infinity,
     maxX = -Infinity,
     minY = Infinity,
     maxY = -Infinity;
   for (const hold of holds) {
-    if (hold.x < minX) minX = hold.x;
-    if (hold.x > maxX) maxX = hold.x;
-    if (hold.y < minY) minY = hold.y;
-    if (hold.y > maxY) maxY = hold.y;
+    if (hold.x < minX) {
+      minX = hold.x;
+    }
+    if (hold.x > maxX) {
+      maxX = hold.x;
+    }
+    if (hold.y < minY) {
+      minY = hold.y;
+    }
+    if (hold.y > maxY) {
+      maxY = hold.y;
+    }
   }
   return { edgeLeft: minX, edgeRight: maxX, edgeBottom: minY, edgeTop: maxY };
 }
@@ -697,7 +749,9 @@ async function resolveClimbNames(
   climbNames: string[],
   userId?: string,
 ): Promise<Map<string, string>> {
-  if (climbNames.length === 0) return new Map();
+  if (climbNames.length === 0) {
+    return new Map();
+  }
 
   // Track best match across all chunks.
   const nameToMatch = new Map<string, ClimbNameResolutionMatch>();
@@ -747,7 +801,9 @@ async function resolveClimbNames(
       .where(whereClause);
 
     for (const row of results) {
-      if (!row.name) continue;
+      if (!row.name) {
+        continue;
+      }
       addClimbNameResolutionCandidate(nameToMatch, row.name, row, userId);
     }
   }
@@ -823,10 +879,14 @@ async function resolveQuestionPlaceholderClimbNames(
       .where(and(eq(boardClimbs.boardType, boardType), eligibilityFilter, or(...namePatternFilters)));
 
     for (const row of results) {
-      if (!row.name) continue;
+      if (!row.name) {
+        continue;
+      }
 
       for (const request of chunk) {
-        if (!doesBoardClimbNameMatchAuroraQuestionPlaceholder(request.name, row.name)) continue;
+        if (!doesBoardClimbNameMatchAuroraQuestionPlaceholder(request.name, row.name)) {
+          continue;
+        }
         addClimbNameResolutionCandidate(nameToMatch, request.name, row, userId);
       }
     }
@@ -1013,7 +1073,9 @@ async function healMislabeledJsonImportAttempts(
   keys: MislabeledAttemptKey[],
   now: string,
 ): Promise<number> {
-  if (keys.length === 0) return 0;
+  if (keys.length === 0) {
+    return 0;
+  }
 
   let healed = 0;
   for (let i = 0; i < keys.length; i += BATCH_SIZE) {
@@ -1105,7 +1167,9 @@ async function healJsonImportMirrorFlags(
   keys: MirroredTickKey[],
   now: string,
 ): Promise<number> {
-  if (keys.length === 0) return 0;
+  if (keys.length === 0) {
+    return 0;
+  }
 
   let healed = 0;
   for (let i = 0; i < keys.length; i += BATCH_SIZE) {
@@ -1418,14 +1482,20 @@ export async function importJsonExportData(
   const unresolvedAttemptSet = new Set<string>();
   const unresolvedCircuitSet = new Set<string>();
   for (const ascent of trueAscents) {
-    if (!nameToUuid.has(ascent.climb)) unresolvedAscentSet.add(ascent.climb);
+    if (!nameToUuid.has(ascent.climb)) {
+      unresolvedAscentSet.add(ascent.climb);
+    }
   }
   for (const attempt of allAttempts) {
-    if (!nameToUuid.has(attempt.climb)) unresolvedAttemptSet.add(attempt.climb);
+    if (!nameToUuid.has(attempt.climb)) {
+      unresolvedAttemptSet.add(attempt.climb);
+    }
   }
   for (const circuit of data.circuits) {
     for (const climbName of circuit.climbs) {
-      if (!nameToUuid.has(climbName)) unresolvedCircuitSet.add(climbName);
+      if (!nameToUuid.has(climbName)) {
+        unresolvedCircuitSet.add(climbName);
+      }
     }
   }
   result.unresolvedAscentClimbs = [...unresolvedAscentSet].sort();
@@ -1442,7 +1512,9 @@ export async function importJsonExportData(
   const reclassifiedAttemptKeys: MislabeledAttemptKey[] = [];
   for (const attempt of reclassifiedAttempts) {
     const climbUuid = nameToUuid.get(attempt.climb);
-    if (!climbUuid) continue;
+    if (!climbUuid) {
+      continue;
+    }
     reclassifiedAttemptKeys.push({
       climbUuid,
       angle: attempt.angle,
@@ -1456,9 +1528,13 @@ export async function importJsonExportData(
   // the export carries no mirror field, which makes the heal a no-op there.
   const mirroredTickKeys: MirroredTickKey[] = [];
   for (const record of [...trueAscents, ...allAttempts]) {
-    if (!readExportBool(record.is_mirror)) continue;
+    if (!readExportBool(record.is_mirror)) {
+      continue;
+    }
     const climbUuid = nameToUuid.get(record.climb);
-    if (!climbUuid) continue;
+    if (!climbUuid) {
+      continue;
+    }
     mirroredTickKeys.push({
       climbUuid,
       angle: record.angle,
@@ -1728,7 +1804,9 @@ export async function importJsonExportData(
         // Empty when the ON CONFLICT guard suppressed the DO UPDATE (a
         // concurrent claim won the race). Same outcome as the decision gate
         // above, so it lands in the same bucket.
-        if (!playlist) return 'refused';
+        if (!playlist) {
+          return 'refused';
+        }
 
         await tx
           .insert(playlistOwnership)

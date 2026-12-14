@@ -52,22 +52,32 @@ class LocalClientCounts {
   ) {}
 
   admit(clientKey: string, window: number): 'admitted' | 'refused' | 'full' {
-    if (window < this.window) return 'refused';
+    if (window < this.window) {
+      return 'refused';
+    }
     if (window !== this.window) {
       this.counts.clear();
       this.window = window;
     }
     const count = this.counts.get(clientKey);
-    if (count === undefined && this.counts.size >= this.maxClients) return 'full';
-    if ((count ?? 0) >= this.attempts) return 'refused';
+    if (count === undefined && this.counts.size >= this.maxClients) {
+      return 'full';
+    }
+    if ((count ?? 0) >= this.attempts) {
+      return 'refused';
+    }
     this.counts.set(clientKey, (count ?? 0) + 1);
     return 'admitted';
   }
 
   giveBack(clientKey: string, window: number): void {
-    if (window !== this.window) return;
+    if (window !== this.window) {
+      return;
+    }
     const count = this.counts.get(clientKey);
-    if (count) this.counts.set(clientKey, count - 1);
+    if (count) {
+      this.counts.set(clientKey, count - 1);
+    }
   }
 }
 
@@ -91,8 +101,9 @@ export function createClientCommandLimiter(options: {
 }): ClientCommandLimiter {
   let pendingRedisCommands = 0;
   async function redisCommand<Result>(start: () => Promise<Result>): Promise<Result> {
-    if (pendingRedisCommands >= (options.maxPendingRedisCommands ?? Number.POSITIVE_INFINITY))
+    if (pendingRedisCommands >= (options.maxPendingRedisCommands ?? Number.POSITIVE_INFINITY)) {
       throw new Error('Client limit Redis capacity unavailable');
+    }
     pendingRedisCommands += 1;
     let command: Promise<Result>;
     try {
@@ -119,7 +130,9 @@ export function createClientCommandLimiter(options: {
   /** Takes back the Redis field, if the admission ran there. Exact whether or not its reply arrived. */
   async function giveBackInRedis(windowKey: string, attemptId: string): Promise<void> {
     const redis = options.redis();
-    if (!redis) return;
+    if (!redis) {
+      return;
+    }
     try {
       await redisCommand(() => redis.hdel(windowKey, attemptId));
     } catch {
@@ -147,19 +160,27 @@ export function createClientCommandLimiter(options: {
           const reply = await redisCommand(() =>
             redis.eval(ADMIT_SCRIPT, 1, windowKey, attempts, attemptId, Math.max(1, (window + 1) * windowMs - now)),
           );
-          if (reply === 1) throw new RateLimitError(secondsLeft);
-          if (reply !== 0) throw new Error('Unexpected limit reply');
+          if (reply === 1) {
+            throw new RateLimitError(secondsLeft);
+          }
+          if (reply !== 0) {
+            throw new Error('Unexpected limit reply');
+          }
           let givenBack = false;
           return {
             source: 'client',
             async giveBack() {
-              if (givenBack) return;
+              if (givenBack) {
+                return;
+              }
               givenBack = true;
               await giveBackInRedis(windowKey, attemptId);
             },
           };
         } catch (error) {
-          if (error instanceof RateLimitError) throw error;
+          if (error instanceof RateLimitError) {
+            throw error;
+          }
           options.onRedisFallback?.();
         }
       }
@@ -191,7 +212,9 @@ export function createClientCommandLimiter(options: {
       return {
         source: 'client',
         async giveBack() {
-          if (givenBack) return;
+          if (givenBack) {
+            return;
+          }
           givenBack = true;
           local.giveBack(clientKey, localWindow);
           await takeBackFromRedis();

@@ -25,8 +25,9 @@ vi.mock('jose', async (importOriginal) => {
             !['https://appleid.apple.com/auth/keys', 'https://www.googleapis.com/oauth2/v3/certs'].includes(
               url.toString(),
             )
-          )
+          ) {
             throw new Error('Unrecorded provider network refused');
+          }
           return Response.json({ keys: providerJwks.keys });
         },
       }),
@@ -217,7 +218,9 @@ describe('released clients against mounted native handlers, primary Postgres and
         });
       }
       expect(fixture.requests.map((request) => request.path)).toEqual(['/auth/native/oauth', '/auth/native/oauth']);
-      for (const request of fixture.requests) expect(request.path).toBe(NATIVE_V1_PATHS.oauth);
+      for (const request of fixture.requests) {
+        expect(request.path).toBe(NATIVE_V1_PATHS.oauth);
+      }
       await expectDeviceTokens('/auth/native/oauth', ownerId, 2);
       expect(fixture.requests[0].body).toMatchObject({
         provider: 'apple',
@@ -319,7 +322,9 @@ describe('released clients against mounted native handlers, primary Postgres and
       const client = await createReleasedClient(release, {
         fetch: async (input, init) => {
           const path = new URL(input instanceof Request ? input.url : input).pathname;
-          if (path === '/protected') return Response.json({}, { status: 401 });
+          if (path === '/protected') {
+            return Response.json({}, { status: 401 });
+          }
           const response = await fixture.network(input, init);
           if (path === '/auth/native/refresh' && dropReply) {
             dropReply = false;
@@ -338,8 +343,11 @@ describe('released clients against mounted native handlers, primary Postgres and
         forcedSignOuts += 1;
       });
       const lost = await callRecorded(client.interceptor, 'deduplicatedRefresh');
-      if (typeof lost === 'boolean') expect(lost).toBe(false);
-      else expect(lost).toMatchObject({ status: 'unavailable' });
+      if (typeof lost === 'boolean') {
+        expect(lost).toBe(false);
+      } else {
+        expect(lost).toMatchObject({ status: 'unavailable' });
+      }
       // Assertions inside io.fetch are caught by the recorded client's transport
       // boundary. Inspect captured replies here so a failed setup cannot pass.
       expect(

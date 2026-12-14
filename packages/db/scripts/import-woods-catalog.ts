@@ -178,15 +178,21 @@ async function importWoodsCatalog() {
           continue;
         }
         mappedCount++;
-        if (mapped.difficultyClamped) clampedGrades++;
-        if (mapped.difficulty === null) unmappedGrades++;
+        if (mapped.difficultyClamped) {
+          clampedGrades++;
+        }
+        if (mapped.difficulty === null) {
+          unmappedGrades++;
+        }
 
         const statsKey = `${mapped.uuid}:${mapped.angle}`;
         // Two catalog problems that agree on name|author|holds AND angle are the
         // same climb listed twice — they collapse onto one row here (last wins).
         // Counted so the "problems in the files" vs "climbs in the database" gap
         // is visible in the summary instead of looking like dropped data.
-        if (statsByKey.has(statsKey)) duplicateProblems++;
+        if (statsByKey.has(statsKey)) {
+          duplicateProblems++;
+        }
 
         climbByUuid.set(mapped.uuid, {
           uuid: mapped.uuid,

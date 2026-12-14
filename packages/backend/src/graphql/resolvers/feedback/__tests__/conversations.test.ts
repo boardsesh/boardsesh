@@ -613,15 +613,24 @@ describe('support push delivery', () => {
         .select()
         .from(notificationDeliveries)
         .where(eq(notificationDeliveries.notificationUuid, notice.uuid));
+      const resolveInvalidConversationMembership = () => {
+        if (reason === 'revoked') {
+          return {
+            active: false,
+          };
+        }
+        if (reason === 'expired') {
+          return {
+            expiresAt: new Date(0),
+          };
+        }
+        return {
+          userId: outsider,
+        };
+      };
       await db
         .update(notificationDevices)
-        .set(
-          reason === 'revoked'
-            ? { active: false }
-            : reason === 'expired'
-              ? { expiresAt: new Date(0) }
-              : { userId: outsider },
-        )
+        .set(resolveInvalidConversationMembership())
         .where(eq(notificationDevices.installationId, installationId));
       const fetch = vi.fn();
       vi.stubGlobal('fetch', fetch);
@@ -699,7 +708,9 @@ describe('GitHub issue status', () => {
     });
     let issueReads = 0;
     githubRequestMock.mockImplementation(async (path: string) => {
-      if (path.includes('/comments?')) return [];
+      if (path.includes('/comments?')) {
+        return [];
+      }
       issueReads++;
       if (issueReads === 1) {
         started();
@@ -724,15 +735,27 @@ describe('GitHub issue status', () => {
     const historicalReply = githubComment(100, '#replytocustomer\nPlease try again.');
     let deleted = false;
     githubRequestMock.mockImplementation(async (path: string) => {
-      if (path.includes('/permission')) return { permission: 'write' };
-      if (path.includes('/comments?'))
-        return deleted
-          ? []
-          : path.endsWith('page=1')
-            ? Array.from({ length: 100 }, (_, index) => githubComment(1000 + index, 'Internal discussion'))
-            : [historicalReply];
+      if (path.includes('/permission')) {
+        return { permission: 'write' };
+      }
+      if (path.includes('/comments?')) {
+        if (deleted) {
+          return [];
+        } else {
+          if (path.endsWith('page=1')) {
+            return Array.from(
+              {
+                length: 100,
+              },
+              (_, index) => githubComment(1000 + index, 'Internal discussion'),
+            );
+          } else {
+            return [historicalReply];
+          }
+        }
+      }
       if (path.endsWith('/issues/comments/100')) {
-        if (deleted)
+        if (deleted) {
           throw new GithubRequestError('GET', path, {
             status: 404,
             body: 'Not Found',
@@ -740,6 +763,7 @@ describe('GitHub issue status', () => {
             rateLimitRemaining: null,
             rateLimitReset: null,
           });
+        }
         return historicalReply;
       }
       return { number: 4711, html_url: activeReport.githubIssueUrl, state: 'open', state_reason: null };

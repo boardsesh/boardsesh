@@ -200,8 +200,19 @@ function recordingSync(synced: string[], afterEach?: (userId: string) => void | 
 
 function stubAuroraLogin(response: () => Response) {
   const fetchMock = vi.fn(async (input: string | URL | Request) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-    if (url.endsWith('/sessions')) return response();
+    const resolveUrl = () => {
+      if (typeof input === 'string') {
+        return input;
+      }
+      if (input instanceof URL) {
+        return input.toString();
+      }
+      return input.url;
+    };
+    const url = resolveUrl();
+    if (url.endsWith('/sessions')) {
+      return response();
+    }
     throw new Error(`Unexpected request in test: ${url}`);
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -253,8 +264,9 @@ describe('provider-routine-cycle', () => {
     expect(after['routine-a'].lastSyncAttemptAt!.getTime()).toBeGreaterThan(
       before['routine-a'].lastSyncAttemptAt!.getTime(),
     );
-    for (const control of await controls())
+    for (const control of await controls()) {
       expect(control).toMatchObject({ activeRunId: null, activeLeaseUntil: null });
+    }
   });
 
   it('claims nothing more once ROUTINE_CYCLE_BUDGET_MS has passed', async () => {
@@ -375,7 +387,9 @@ describe('provider-routine-cycle', () => {
       expect(credential).toMatchObject({ syncStatus: 'error', consecutiveFailures: 1, credentialFailureCount: 1 });
       expect(credential.lastSyncError).toMatch(/Login failed/);
     }
-    for (const control of await controls()) expect(control.activeRunId).toBeNull();
+    for (const control of await controls()) {
+      expect(control.activeRunId).toBeNull();
+    }
   });
 
   it('ends the cycle on a 429 with Retry-After and parks that account for the delay', async () => {

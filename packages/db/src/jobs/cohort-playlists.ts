@@ -161,7 +161,9 @@ export const COHORTS: readonly Cohort[] = [
 export function cohortSetIds(cohort: Pick<Cohort, 'boardType' | 'layoutId' | 'sizeId'>): number[] {
   if (cohort.boardType === 'moonboard') {
     const layoutKey = getLayoutById(cohort.layoutId)?.[0];
-    if (!layoutKey) return [];
+    if (!layoutKey) {
+      return [];
+    }
     return MOONBOARD_SETS[layoutKey as MoonBoardLayoutKey].map((set) => set.id);
   }
   return getSetsForLayoutAndSize(cohort.boardType, cohort.layoutId, cohort.sizeId).map((set) => set.id);

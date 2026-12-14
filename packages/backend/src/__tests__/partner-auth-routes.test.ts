@@ -69,8 +69,9 @@ async function limiterCount(identity: string, operation: string): Promise<number
 /** Set this to get the measured overshoot: one JSON line per burst. */
 function recordOvershoot(values: Record<string, number>): void {
   const measurementsFile = process.env.PARTNER_MEASUREMENTS_FILE;
-  if (measurementsFile)
+  if (measurementsFile) {
     appendFileSync(measurementsFile, `${JSON.stringify({ scenario: 'connection-burst', ...values })}\n`);
+  }
 }
 
 const currentLimitWindow = () => Math.floor(Date.now() / MINUTE_MS);
@@ -89,10 +90,14 @@ async function inOneLimitWindow(body: () => Promise<void>): Promise<void> {
     try {
       await body();
     } catch (error) {
-      if (currentLimitWindow() === startedIn) throw error;
+      if (currentLimitWindow() === startedIn) {
+        throw error;
+      }
       continue;
     }
-    if (currentLimitWindow() === startedIn) return;
+    if (currentLimitWindow() === startedIn) {
+      return;
+    }
   }
   throw new Error('The rate-limit window rolled over during both runs.');
 }
@@ -125,9 +130,13 @@ async function startPartnerHost(options: PartnerAuthHandlerOptions) {
   const handler = createPartnerAuthHandler(options);
   const server = createServer((req, res) => {
     void (async () => {
-      if (await handler(req, res)) return;
+      if (await handler(req, res)) {
+        return;
+      }
       const pathname = new URL(req.url ?? '/', 'http://backend.internal').pathname;
-      if (rejectApiHostRequest(req, res, pathname)) return;
+      if (rejectApiHostRequest(req, res, pathname)) {
+        return;
+      }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ reachedDispatcher: true }));
     })();
@@ -212,7 +221,9 @@ async function startPartnerHost(options: PartnerAuthHandlerOptions) {
       });
     },
     async close() {
-      for (const socket of openSockets) socket.destroy();
+      for (const socket of openSockets) {
+        socket.destroy();
+      }
       await new Promise<void>((resolve) => server.close(() => resolve()));
     },
   };
@@ -319,7 +330,9 @@ describe('partner OAuth routes on the API host', () => {
         expect({ path, status: consentResponse.status }).toEqual({ path, status: 401 });
         expect(JSON.parse(consentResponse.body)).toMatchObject({ error: 'login_required' });
       }
-      for (const path of METADATA_PATHS) expect((await partnerHost.send('GET', path)).status).toBe(200);
+      for (const path of METADATA_PATHS) {
+        expect((await partnerHost.send('GET', path)).status).toBe(200);
+      }
       expect((await partnerHost.send('GET', `${ERROR_PATH}?error=invalid_client`)).status).toBe(400);
     });
 
@@ -361,7 +374,9 @@ describe('partner OAuth routes on the API host', () => {
     it.each(widenedRequests)('refuses %s', async (_label, method, path) => {
       const refused = await partnerHost.send(method, path);
       expect(refused.status).toBe(404);
-      if (method !== 'HEAD') expect(JSON.parse(refused.body)).toEqual({ error: 'Not found' });
+      if (method !== 'HEAD') {
+        expect(JSON.parse(refused.body)).toEqual({ error: 'Not found' });
+      }
     });
 
     interface StockEndpoint {
@@ -372,7 +387,9 @@ describe('partner OAuth routes on the API host', () => {
     function stockHttpRoutes(): Array<{ method: string; path: string }> {
       const routes: Array<{ method: string; path: string }> = [];
       for (const endpoint of Object.values(runtime.authority.api as Record<string, StockEndpoint>)) {
-        if (!endpoint.path || endpoint.options?.metadata?.SERVER_ONLY) continue;
+        if (!endpoint.path || endpoint.options?.metadata?.SERVER_ONLY) {
+          continue;
+        }
         const methods = endpoint.options?.method;
         for (const method of Array.isArray(methods) ? methods : [methods ?? 'GET']) {
           routes.push({ method, path: endpoint.path });
@@ -868,7 +885,9 @@ describe('partner OAuth routes on the API host', () => {
             Array.from({ length: PARTNER_POOL_MAX }, () => gymRuntime.admission.acquire('token')),
           );
           expect(permits.every((permit) => permit !== null)).toBe(true);
-          for (const permit of permits) permit?.release();
+          for (const permit of permits) {
+            permit?.release();
+          }
 
           // An unrelated refresh gets a permit and succeeds while they are still waiting.
           const refreshed = await gymHost.send('POST', TOKEN_PATH, {
@@ -882,11 +901,15 @@ describe('partner OAuth routes on the API host', () => {
           expect(pendingFetches).toHaveLength(PARTNER_POOL_MAX);
           expect(slowSettled).toBe(0);
 
-          for (const answer of pendingFetches) answer();
+          for (const answer of pendingFetches) {
+            answer();
+          }
           const slowResults = await Promise.all(slowTokens);
           expect(slowResults.map((result) => result.status)).toEqual(slowAddresses.map(() => 400));
         } finally {
-          for (const answer of pendingFetches) answer();
+          for (const answer of pendingFetches) {
+            answer();
+          }
           await gymHost.close();
         }
       },
@@ -1058,7 +1081,9 @@ describe('partner OAuth routes on the API host', () => {
               headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset="application/json"' },
             });
             statuses.push(answered.status);
-            if (answered.status === 200) current = JSON.parse(answered.body) as typeof current;
+            if (answered.status === 200) {
+              current = JSON.parse(answered.body) as typeof current;
+            }
           }
           expect(statuses.slice(0, 10)).toEqual(Array.from({ length: 10 }, () => 200));
           expect(statuses.slice(10)).toEqual([429, 429]);
@@ -1335,10 +1360,14 @@ describe('partner OAuth routes on the API host', () => {
         const statuses: number[] = [];
         // More than the 32 the Worker address may hold at once, so one slot that
         // is never given back refuses the 33rd.
-        for (let index = 0; index < 40; index += 1) statuses.push((await exchange(randomZone())).status);
+        for (let index = 0; index < 40; index += 1) {
+          statuses.push((await exchange(randomZone())).status);
+        }
         // More than one zone's 8.
         const oneZone = randomZone();
-        for (let index = 0; index < 10; index += 1) statuses.push((await exchange(oneZone)).status);
+        for (let index = 0; index < 10; index += 1) {
+          statuses.push((await exchange(oneZone)).status);
+        }
         expect(statuses).toEqual(Array.from({ length: 50 }, () => 400));
       },
       TEST_DEADLINE_MS,
@@ -1917,17 +1946,23 @@ describe('partner OAuth routes on the API host', () => {
       const gate = freshGate();
       const permits: Array<{ release(): void }> = [];
       const acquired = await Promise.all(Array.from({ length: PARTNER_POOL_MAX }, () => gate.acquire('token')));
-      for (const permit of acquired) permits.push(permit!);
+      for (const permit of acquired) {
+        permits.push(permit!);
+      }
       const queued = Array.from({ length: 16 }, () => gate.acquire('token'));
       try {
         const started = performance.now();
         expect(await gate.acquire('token')).toBeNull();
         expect(performance.now() - started).toBeLessThan(50);
       } finally {
-        for (const permit of permits) permit.release();
+        for (const permit of permits) {
+          permit.release();
+        }
       }
       const released = await Promise.all(queued);
-      for (const permit of released) permit?.release();
+      for (const permit of released) {
+        permit?.release();
+      }
     });
 
     it('answers 503 with Retry-After when the pool is saturated', async () => {
@@ -1942,9 +1977,13 @@ describe('partner OAuth routes on the API host', () => {
         expect(answered.headers['retry-after']).toBe('2');
         expect(JSON.parse(answered.body).error).toBe('temporarily_unavailable');
       } finally {
-        for (const permit of permits) permit?.release();
+        for (const permit of permits) {
+          permit?.release();
+        }
       }
-      for (const permit of await Promise.all(queued)) permit?.release();
+      for (const permit of await Promise.all(queued)) {
+        permit?.release();
+      }
     });
 
     it('refuses a queued request after exactly one second', async () => {
@@ -1964,7 +2003,9 @@ describe('partner OAuth routes on the API host', () => {
         await vi.advanceTimersByTimeAsync(1);
         await queued;
         expect(outcome).toBe('refused');
-        for (const permit of permits) permit?.release();
+        for (const permit of permits) {
+          permit?.release();
+        }
       } finally {
         vi.useRealTimers();
       }
@@ -2086,7 +2127,9 @@ describe('partner OAuth routes on the API host', () => {
               { grant_type: 'authorization_code', client_id: 'no-such-client' },
               { headers: { Origin: appOrigin }, clientIp },
             );
-            if (answered.status === 429) limited = answered;
+            if (answered.status === 429) {
+              limited = answered;
+            }
           }
           expect(limited?.status).toBe(429);
           expect(limited?.headers['access-control-allow-origin']).toBe(appOrigin);
@@ -2292,7 +2335,9 @@ describe('the deployed partner routes', () => {
       const server = await startServer();
       const { getPartnerAuthorityRuntime } = await import('../auth/partner/authority');
       try {
-        if (!server.httpServer.listening) await once(server.httpServer, 'listening');
+        if (!server.httpServer.listening) {
+          await once(server.httpServer, 'listening');
+        }
         const { port } = server.httpServer.address() as AddressInfo;
         const send = (method: string, path: string, host: string, body?: string, cookie?: string) =>
           new Promise<SentResponse>((resolve, reject) => {
@@ -2410,7 +2455,9 @@ describe('the deployed partner routes', () => {
       vi.stubEnv('PORT', '0');
       const server = await startServer();
       try {
-        if (!server.httpServer.listening) await onceEvent(server.httpServer, 'listening');
+        if (!server.httpServer.listening) {
+          await onceEvent(server.httpServer, 'listening');
+        }
         const { port } = server.httpServer.address() as AddressInfo;
         const answered = await new Promise<number>((resolve, reject) => {
           const outgoing = request(

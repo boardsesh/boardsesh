@@ -886,13 +886,19 @@ export type WorkerLogin = { login: string; role?: BackgroundWorkerRole };
 export function parseWorkerLogin(entry: string): WorkerLogin {
   const separator = entry.indexOf('=');
   if (separator < 0) {
-    if (!IDENTIFIER.test(entry)) throw new Error('Invalid job queue role');
+    if (!IDENTIFIER.test(entry)) {
+      throw new Error('Invalid job queue role');
+    }
     return { login: entry };
   }
   const role = entry.slice(0, separator);
   const login = entry.slice(separator + 1);
-  if (!(BACKGROUND_WORKER_ROLES as readonly string[]).includes(role)) throw new Error('Invalid worker role');
-  if (!IDENTIFIER.test(login)) throw new Error('Invalid job queue role');
+  if (!(BACKGROUND_WORKER_ROLES as readonly string[]).includes(role)) {
+    throw new Error('Invalid worker role');
+  }
+  if (!IDENTIFIER.test(login)) {
+    throw new Error('Invalid job queue role');
+  }
   return { login, role: role as BackgroundWorkerRole };
 }
 
@@ -901,7 +907,9 @@ export function parseWorkerLogin(entry: string): WorkerLogin {
  * already matched IDENTIFIER; this is the second guard, not the only one.
  */
 function sqlLiteral(value: string): string {
-  if (!IDENTIFIER.test(value)) throw new Error('Invalid grant identifier');
+  if (!IDENTIFIER.test(value)) {
+    throw new Error('Invalid grant identifier');
+  }
   return `'${value.replaceAll("'", "''")}'`;
 }
 
@@ -991,7 +999,9 @@ export async function initializeJobQueueSchema(
 ): Promise<void> {
   const workerLogins = workerRoles.map(parseWorkerLogin);
   for (const role of [runtimeRole, detectorRole]) {
-    if (role && !IDENTIFIER.test(role)) throw new Error('Invalid job queue role');
+    if (role && !IDENTIFIER.test(role)) {
+      throw new Error('Invalid job queue role');
+    }
   }
   // A worker login's grants are revoked and rebuilt below; pointed at the
   // runtime or detector login, that would strip the backend's own CRUD.
@@ -1142,7 +1152,9 @@ export async function initializeJobQueueSchema(
     const { policy: _reconcilePolicy, ...mutableReconcileOptions } = reconcileOptions;
     await boss.updateQueue(BACKGROUND_JOB_RECONCILE_QUEUE, mutableReconcileOptions);
     for (const role of [runtimeRole, detectorRole, ...workerLogins.map(({ login }) => login)]) {
-      if (!role) continue;
+      if (!role) {
+        continue;
+      }
       // Identifiers were validated above. No database/schema CREATE or ownership.
       await adapter.executeSql(`GRANT USAGE ON SCHEMA pgboss TO "${role}"`);
       await adapter.executeSql(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA pgboss TO "${role}"`);

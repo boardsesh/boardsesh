@@ -51,10 +51,18 @@ export async function mirrorSavedClimb(
       db,
       async (transaction) => {
         committed = false;
-        if (!canWrite()) return;
-        if (!(await isScopeDownloadComplete(transaction, offlineBoardKey(scope)))) return;
-        if ((await getLocalUserId(transaction)) !== result.viewerId) return;
-        if (!canWrite()) return;
+        if (!canWrite()) {
+          return;
+        }
+        if (!(await isScopeDownloadComplete(transaction, offlineBoardKey(scope)))) {
+          return;
+        }
+        if ((await getLocalUserId(transaction)) !== result.viewerId) {
+          return;
+        }
+        if (!canWrite()) {
+          return;
+        }
         for (const [tableName, documents] of [
           ['board_climbs', [climb]],
           ['board_climb_stats', stats],
@@ -72,14 +80,18 @@ export async function mirrorSavedClimb(
           );
           // A credential transition during a native bridge await must roll back
           // the earlier table too, rather than grafting a prior account's wall.
-          if (!canWrite()) throw new StaleMirrorError();
+          if (!canWrite()) {
+            throw new StaleMirrorError();
+          }
         }
         committed = true;
       },
       { site: 'saved-climb-mirror' },
     );
   } catch (error) {
-    if (!(error instanceof StaleMirrorError)) throw error;
+    if (!(error instanceof StaleMirrorError)) {
+      throw error;
+    }
   }
   return committed;
 }

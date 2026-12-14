@@ -225,8 +225,11 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  if (savedOverrides === undefined) delete process.env.FEATURE_FLAG_OVERRIDES;
-  else process.env.FEATURE_FLAG_OVERRIDES = savedOverrides;
+  if (savedOverrides === undefined) {
+    delete process.env.FEATURE_FLAG_OVERRIDES;
+  } else {
+    process.env.FEATURE_FLAG_OVERRIDES = savedOverrides;
+  }
   __resetDirectoryReportsFlagForTests();
 });
 
@@ -658,7 +661,9 @@ describe('closing a report with the action itself', () => {
     // When the events go out, the close is already visible outside the transaction.
     const statusWhenCounted: Array<Promise<string>> = [];
     vi.mocked(captureBackendEvent).mockImplementation((event) => {
-      if (event === 'Board Report Resolved') statusWhenCounted.push(reportRow(reportUuid).then((row) => row.status));
+      if (event === 'Board Report Resolved') {
+        statusWhenCounted.push(reportRow(reportUuid).then((row) => row.status));
+      }
       return true;
     });
     await detach(runGym.uuid, climberBoard.uuid, GYM_ADMIN);

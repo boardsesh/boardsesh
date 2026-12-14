@@ -62,7 +62,9 @@ describe.each([false, true])('currentChangedBy (now-slot %s)', (nowSlotMode) => 
         payload: { item: next, isServerEvent: true, currentChangedBy: null },
       },
     ];
-    for (const action of actions) expect(queueReducer(state(), action).currentChangedBy).toBeNull();
+    for (const action of actions) {
+      expect(queueReducer(state(), action).currentChangedBy).toBeNull();
+    }
   });
 
   it('clears attribution on local moves and current removal without naming the queue author', () => {
@@ -75,7 +77,9 @@ describe.each([false, true])('currentChangedBy (now-slot %s)', (nowSlotMode) => 
       { type: 'CLEAR_QUEUE' },
       { type: 'INITIAL_QUEUE_DATA', payload: { queue: [], currentClimbQueueItem: null } },
     ];
-    for (const action of actions) expect(queueReducer(state(), action).currentChangedBy).toBeNull();
+    for (const action of actions) {
+      expect(queueReducer(state(), action).currentChangedBy).toBeNull();
+    }
   });
 
   it('preserves attribution through unrelated queue edits, payload refreshes and mirror changes', () => {
@@ -90,7 +94,9 @@ describe.each([false, true])('currentChangedBy (now-slot %s)', (nowSlotMode) => 
         payload: { climbUuid: current.climb.uuid, patch: { name: 'Updated', frames: '' } },
       },
     ];
-    for (const action of actions) expect(queueReducer(state(), action).currentChangedBy).toBe('previous-mover');
+    for (const action of actions) {
+      expect(queueReducer(state(), action).currentChangedBy).toBe('previous-mover');
+    }
   });
 
   it('clears attribution explicitly when credentials change while the current climb stays', () => {

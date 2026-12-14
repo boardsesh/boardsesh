@@ -124,7 +124,9 @@ export async function joinSession(
     throw new Error('Client not registered');
   }
   const assertClientStillConnected = () => {
-    if (clients.get(connectionId) !== client || client.isClosing) throw new Error('Client disconnected while joining');
+    if (clients.get(connectionId) !== client || client.isClosing) {
+      throw new Error('Client disconnected while joining');
+    }
   };
 
   // Refuse to resurrect a server-ended session (#2696). The Postgres row is the
@@ -134,7 +136,9 @@ export async function joinSession(
   // state is mutated or the current session is left, so a failed join here
   // never disturbs a session the client is already in.
   const existingSession = await getSessionById(sessionId);
-  if (existingSession) await requireResourceAccess('session', sessionId, client.userId);
+  if (existingSession) {
+    await requireResourceAccess('session', sessionId, client.userId);
+  }
   if (existingSession && (existingSession.status === 'ended' || existingSession.endedAt !== null)) {
     const endedError = new GraphQLError('This session has ended', {
       extensions: { code: 'SESSION_ENDED' },
@@ -700,7 +704,9 @@ function detachConnectionFromLocalSession(
 
   if (wentLocallyEmpty) {
     const existingGraceTimer = sessionGraceTimers.get(sessionId);
-    if (existingGraceTimer) clearTimeout(existingGraceTimer);
+    if (existingGraceTimer) {
+      clearTimeout(existingGraceTimer);
+    }
 
     const timer = setTimeout(() => {
       const currentClients = sessionsMap.get(sessionId);
@@ -1058,7 +1064,9 @@ export async function removeClient(
 ): Promise<{ distributedStateCleanedUp: boolean }> {
   const { clients, sessions: sessionsMap, distributedState } = deps;
   const closingClient = clients.get(connectionId);
-  if (closingClient) closingClient.isClosing = true;
+  if (closingClient) {
+    closingClient.isClosing = true;
+  }
   let distributedStateCleanedUp = true;
 
   if (distributedState) {

@@ -43,11 +43,15 @@ const skippedBindings = new Map<number, { reason: string; loggedAt: number }>();
 /** Bounded diagnostics for bindings that need operator reconciliation, not every heartbeat. */
 function skipAuroraWall(boardId: number, reason: string, details: Record<string, unknown> = {}): null {
   const previous = skippedBindings.get(boardId);
-  if (previous?.reason === reason && Date.now() - previous.loggedAt < 300_000) return null;
+  if (previous?.reason === reason && Date.now() - previous.loggedAt < 300_000) {
+    return null;
+  }
   skippedBindings.delete(boardId);
   if (skippedBindings.size >= 1000) {
     const oldestBoardId = skippedBindings.keys().next().value;
-    if (oldestBoardId !== undefined) skippedBindings.delete(oldestBoardId);
+    if (oldestBoardId !== undefined) {
+      skippedBindings.delete(oldestBoardId);
+    }
   }
   skippedBindings.set(boardId, { reason, loggedAt: Date.now() });
   logger.warn('[AuroraLive] Wall binding skipped', { boardId, reason, ...details });
@@ -75,7 +79,9 @@ export async function matchAuroraWall(
       .from(userBoards)
       .where(inArray(userBoards.mergedIntoBoardUuid, frontier));
     frontier = ancestors.map((ancestor) => ancestor.uuid).filter((uuid) => !sourceUuids.has(uuid));
-    for (const uuid of frontier) sourceUuids.add(uuid);
+    for (const uuid of frontier) {
+      sourceUuids.add(uuid);
+    }
   }
   const mappings = await reader
     .select()
@@ -98,8 +104,9 @@ export async function matchAuroraWall(
     mapping.layoutId !== board.layoutId ||
     mapping.sizeId !== board.sizeId ||
     normalizedSets(mapping.setIds) !== normalizedSets(board.setIds)
-  )
+  ) {
     return skipAuroraWall(boardId, 'source_configuration_mismatch', { sourceKey: mapping.sourceKey });
+  }
   // Controller serials are not globally unique. Never merge separate upstream walls' streams.
   const serialSources = await reader
     .select({ gymUserId: auroraWallSources.gymUserId, wallUuid: auroraWallSources.wallUuid })
@@ -161,12 +168,16 @@ export async function importAuroraDisplays(
   displays: AuroraLiveDisplay[],
   isCurrent: (reader?: Pick<typeof db, 'select'>) => Promise<boolean>,
 ): Promise<number> {
-  if (!(await isCurrent())) return 0;
+  if (!(await isCurrent())) {
+    return 0;
+  }
   // Most polls repeat the same upstream page. Find known occurrences once,
   // before alias/catalog work or any per-occurrence row-locking transaction.
   const displaysByKey = new Map<string, AuroraLiveDisplay>();
   for (const display of displays) {
-    if (display.serialNumber !== wall.serialNumber) continue;
+    if (display.serialNumber !== wall.serialNumber) {
+      continue;
+    }
     const occurrenceKey = createHash('sha256')
       .update(
         JSON.stringify([
@@ -228,10 +239,14 @@ export async function importAuroraDisplays(
   const climbsByUuid = new Map(catalog.map((climb) => [climb.uuid, climb]));
   let insertedCount = 0;
   for (const [occurrenceKey, display] of unseenDisplays) {
-    if (!(await isCurrent())) break;
+    if (!(await isCurrent())) {
+      break;
+    }
     const climbUuid = canonicalByAlias.get(display.climbUuid) ?? display.climbUuid;
     const climb = climbsByUuid.get(climbUuid);
-    if (!climb) continue;
+    if (!climb) {
+      continue;
+    }
     const inserted = await db.transaction(async (transaction) => {
       const [board] = await transaction
         .select({ id: userBoards.id })
@@ -239,7 +254,9 @@ export async function importAuroraDisplays(
         .where(and(eq(userBoards.id, wall.boardId), eq(userBoards.isPublic, true), isNull(userBoards.deletedAt)))
         .for('update')
         .limit(1);
-      if (!board || !(await isCurrent(transaction))) return false;
+      if (!board || !(await isCurrent(transaction))) {
+        return false;
+      }
       if (!sameAuroraWall(wall, await matchAuroraWall(wall.boardId, transaction))) {
         logger.warn('[AuroraLive] Import validation failed', { boardId: wall.boardId, reason: 'wall_binding_changed' });
         return false;
@@ -259,13 +276,17 @@ export async function importAuroraDisplays(
         )
         .for('share')
         .limit(1);
-      if (!currentClimb) return false;
+      if (!currentClimb) {
+        return false;
+      }
       const [existing] = await transaction
         .select({ id: boardClimbEvents.id })
         .from(boardClimbEvents)
         .where(and(eq(boardClimbEvents.source, 'aurora'), eq(boardClimbEvents.externalOccurrenceKey, occurrenceKey)))
         .limit(1);
-      if (existing) return false;
+      if (existing) {
+        return false;
+      }
       const seq = await reserveBoardPresenceSeq(transaction, wall.boardId, 1);
       const rows = await transaction
         .insert(boardClimbEvents)
@@ -288,9 +309,13 @@ export async function importAuroraDisplays(
         .returning({ id: boardClimbEvents.id });
       return rows.length > 0;
     });
-    if (inserted) insertedCount++;
+    if (inserted) {
+      insertedCount++;
+    }
   }
-  if (!(await isCurrent())) return insertedCount;
+  if (!(await isCurrent())) {
+    return insertedCount;
+  }
   // Rebuild on empty/duplicate reads too, recovering a lost cache without changing event identity.
   const climbs = await readImportedRecentClimbs(wall.boardId, 'aurora');
   const serialized = JSON.stringify(climbs);

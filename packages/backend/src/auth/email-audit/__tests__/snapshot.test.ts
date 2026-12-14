@@ -53,16 +53,21 @@ async function invokeCli(arguments_: string[], environment: NodeJS.ProcessEnv) {
   let stopReason: StopReason | null = null;
   let escalation: ReturnType<typeof setTimeout> | undefined;
   const signalGroup = (signal: NodeJS.Signals) => {
-    if (group === undefined || !Number.isSafeInteger(group) || group <= 1 || group === process.pid) return;
+    if (group === undefined || !Number.isSafeInteger(group) || group <= 1 || group === process.pid) {
+      return;
+    }
     try {
       process.kill(-group, signal);
     } catch (error) {
-      if (!(typeof error === 'object' && error !== null && 'code' in error && error.code === 'ESRCH'))
+      if (!(typeof error === 'object' && error !== null && 'code' in error && error.code === 'ESRCH')) {
         stopReason ??= 'group-inspection';
+      }
     }
   };
   const liveGroup = () => {
-    if (group === undefined || !Number.isSafeInteger(group) || group <= 1) return false;
+    if (group === undefined || !Number.isSafeInteger(group) || group <= 1) {
+      return false;
+    }
     const processes = execFileSync('ps', ['-eo', 'pgid=,stat='], {
       env: { PATH: '/usr/bin:/bin', LANG: 'C', NODE_ENV: 'test' },
       encoding: 'utf8',
@@ -75,7 +80,9 @@ async function invokeCli(arguments_: string[], environment: NodeJS.ProcessEnv) {
     });
   };
   const stop = (reason: StopReason) => {
-    if (stopReason !== null) return;
+    if (stopReason !== null) {
+      return;
+    }
     stopReason = reason;
     signalGroup('SIGTERM');
     escalation = setTimeout(() => signalGroup('SIGKILL'), 2000);
@@ -86,8 +93,11 @@ async function invokeCli(arguments_: string[], environment: NodeJS.ProcessEnv) {
       stop('output-limit');
       return;
     }
-    if (stream === 'stdout') stdout += chunk.toString('utf8');
-    else stderr += chunk.toString('utf8');
+    if (stream === 'stdout') {
+      stdout += chunk.toString('utf8');
+    } else {
+      stderr += chunk.toString('utf8');
+    }
   };
   child.stdout.on('data', (chunk: Buffer) => capture(chunk, 'stdout'));
   child.stderr.on('data', (chunk: Buffer) => capture(chunk, 'stderr'));
@@ -112,23 +122,27 @@ async function invokeCli(arguments_: string[], environment: NodeJS.ProcessEnv) {
     if (liveGroup()) {
       stop('descendants-after-close');
       const drainDeadline = performance.now() + 4000;
-      while (liveGroup() && performance.now() < drainDeadline)
+      while (liveGroup() && performance.now() < drainDeadline) {
         await new Promise((resolveDelay) => setTimeout(resolveDelay, 50));
+      }
     }
     groupDrained = !liveGroup();
   } catch {
     stopReason ??= 'group-inspection';
   } finally {
-    if (!groupDrained) signalGroup('SIGKILL');
+    if (!groupDrained) {
+      signalGroup('SIGKILL');
+    }
     clearTimeout(escalation);
     process.removeListener('SIGINT', stopForParentSignal);
     process.removeListener('SIGTERM', stopForParentSignal);
     process.removeListener('exit', stopAtParentExit);
   }
-  if (stopReason !== null || !groupDrained || outcome.signal !== null)
+  if (stopReason !== null || !groupDrained || outcome.signal !== null) {
     throw new Error(
       `Owned email-audit CLI fixture did not close cleanly: ${JSON.stringify({ stopReason, groupDrained, signal: outcome.signal, exitCode: outcome.code })}`,
     );
+  }
   return { code: outcome.code, stdout, stderr, childCloseObserved: true, groupDrained };
 }
 
@@ -162,7 +176,9 @@ describe('actual read-only account email snapshot and CLI', { concurrent: false 
   });
   afterAll(async () => {
     const closed = await Promise.allSettled([reader?.end({ timeout: 5 }), writer?.end({ timeout: 5 })]);
-    if (closed.some((outcome) => outcome.status === 'rejected')) throw new Error('Audit fixture cleanup failed');
+    if (closed.some((outcome) => outcome.status === 'rejected')) {
+      throw new Error('Audit fixture cleanup failed');
+    }
   });
 
   it('reads a complete public snapshot without credential or provider secret columns', async () => {
@@ -201,7 +217,9 @@ describe('actual read-only account email snapshot and CLI', { concurrent: false 
     const report = await auditAccountEmailSnapshot(reader, {
       pageSize: 1,
       onPage: async () => {
-        if (committed) return;
+        if (committed) {
+          return;
+        }
         const database = drizzle(writer);
         await database.insert(users).values({ id: newId, email: `new-${fixtureSuffix}@example.test` });
         await database
@@ -259,8 +277,9 @@ describe('actual read-only account email snapshot and CLI', { concurrent: false 
       await locker.unsafe('LOCK TABLE "public"."users" IN ACCESS EXCLUSIVE MODE');
       const [owner] = await locker<{ pid: number }[]>`SELECT pg_catalog.pg_backend_pid() AS pid`;
       const lockerPid = owner?.pid;
-      if (typeof lockerPid !== 'number' || !Number.isSafeInteger(lockerPid))
+      if (typeof lockerPid !== 'number' || !Number.isSafeInteger(lockerPid)) {
         throw new Error('Expected the fixture lock owner.');
+      }
       const maximumMs = 750;
       const started = performance.now();
       let summary: unknown;
@@ -311,7 +330,9 @@ describe('actual read-only account email snapshot and CLI', { concurrent: false 
             FROM pg_catalog.pg_stat_activity WHERE datname = pg_catalog.current_database()
             AND application_name = 'boardsesh_account_email_audit'`;
           remaining = activity?.remaining ?? -1;
-          if (remaining === 0) break;
+          if (remaining === 0) {
+            break;
+          }
           await new Promise((resolveDelay) => setTimeout(resolveDelay, 25));
         }
         // The real server can outlive end()'s timeout. The blocker remains held
@@ -446,19 +467,26 @@ describe('audit configuration and private-file boundaries', () => {
         });
         const password: unknown = (client.options as unknown as Record<string, unknown>).pass;
         expect(typeof password).toBe('function');
-        if (typeof password !== 'function') throw new Error('Expected the explicit password callback.');
+        if (typeof password !== 'function') {
+          throw new Error('Expected the explicit password callback.');
+        }
         expect(await (password as () => string | Promise<string>)()).toBe('');
         const backoff: unknown = (client.options as unknown as Record<string, unknown>).backoff;
         expect(typeof backoff).toBe('function');
-        if (typeof backoff !== 'function') throw new Error('Expected the pinned backoff callback.');
+        if (typeof backoff !== 'function') {
+          throw new Error('Expected the pinned backoff callback.');
+        }
         expect((backoff as (retries: number) => number)(1)).toBe(0.1);
       } finally {
         await client.end({ timeout: 1 });
       }
     } finally {
       for (const [name, contents] of saved) {
-        if (contents === undefined) delete process.env[name];
-        else process.env[name] = contents;
+        if (contents === undefined) {
+          delete process.env[name];
+        } else {
+          process.env[name] = contents;
+        }
       }
     }
   });

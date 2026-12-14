@@ -225,8 +225,12 @@ export type PendingWrite = {
 export function isForeignKeyViolation(error: unknown): boolean {
   if (error && typeof error === 'object') {
     const pgError = error as { code?: string; message?: string };
-    if (pgError.code === '23503') return true;
-    if (pgError.message?.includes('foreign key constraint')) return true;
+    if (pgError.code === '23503') {
+      return true;
+    }
+    if (pgError.message?.includes('foreign key constraint')) {
+      return true;
+    }
   }
   return false;
 }

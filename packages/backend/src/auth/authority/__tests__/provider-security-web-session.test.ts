@@ -49,7 +49,9 @@ async function admit(credential: FirstPartyCredential) {
       readLockedWebSubjectState(transaction, userId),
     ),
   );
-  if (outcome.status !== 'admitted') throw new Error(`Session not admitted: ${outcome.status}`);
+  if (outcome.status !== 'admitted') {
+    throw new Error(`Session not admitted: ${outcome.status}`);
+  }
   return outcome.session;
 }
 async function sessionRow(sessionId: string) {
@@ -120,7 +122,9 @@ describe('provider security keyed by the first-party web session (#7596 B5c1)', 
     const owner = await environment.actor('better-auth', 'canonical-token');
     const prepared = await environment.prepareLink(owner);
     const roll = await rollWebSession(environment.database, owner.sid, new Date());
-    if (!roll.rolled) throw new Error('The session did not roll');
+    if (!roll.rolled) {
+      throw new Error('The session did not roll');
+    }
     expect(roll.expiresAt.getTime()).toBeGreaterThan(owner.sourceExpiresAt.getTime());
     expect(await finalizeProviderSecurityMutation(environment.database, environment.runtime, prepared)).toEqual({
       outcome: 'committed',
@@ -165,7 +169,7 @@ describe('provider security keyed by the first-party web session (#7596 B5c1)', 
     await expect(admit(owner.credential)).rejects.toThrow('Session not admitted: denied');
   });
 
-  for (const source of ['login', 'bridge', 'carried'] as const)
+  for (const source of ['login', 'bridge', 'carried'] as const) {
     it(`a ${source} session signed in seconds ago still needs a real reauthentication, then links`, async () => {
       const owner = await environment.actor('better-auth', 'canonical-token', { source, signedInSecondsAgo: 5 });
       const session = await admit(owner.credential);
@@ -193,7 +197,9 @@ describe('provider security keyed by the first-party web session (#7596 B5c1)', 
         flowHash,
         providerProof,
       });
-      if (prepared.outcome !== 'prepared') throw new Error('Preparation refused');
+      if (prepared.outcome !== 'prepared') {
+        throw new Error('Preparation refused');
+      }
       expect(
         await finalizeProviderSecurityMutation(environment.database, environment.runtime, {
           ...bound,
@@ -212,6 +218,7 @@ describe('provider security keyed by the first-party web session (#7596 B5c1)', 
         expect(lineage.revokedAt).toBeNull();
       }
     });
+  }
 
   it('a link never moves the sign-in time: an old sign-in stays old, so it is still not fresh', async () => {
     const owner = await environment.actor('better-auth', 'canonical-token');

@@ -44,7 +44,9 @@ const capabilitySchema = z
 export type WatchPairCapability = z.infer<typeof capabilitySchema>;
 
 export function parseWatchPairCapability(contents: string, now = Date.now()): WatchPairCapability | null {
-  if (Buffer.byteLength(contents, 'utf8') > 4096) return null;
+  if (Buffer.byteLength(contents, 'utf8') > 4096) {
+    return null;
+  }
   try {
     const parsed = capabilitySchema.safeParse(JSON.parse(contents) as unknown);
     return parsed.success && parsed.data.issuedAt <= now + 5_000 && parsed.data.expiresAt > now ? parsed.data : null;
@@ -64,8 +66,9 @@ export async function createWatchPairCapability(
   let source: WatchPairCapability['source'];
   if (admitted.credential.kind === 'web-session') {
     const proof = await verifyLegacyNextAuthJwe(credential, verificationSecret, new Date(now));
-    if (!proof || proof.userId !== admitted.userId || proof.generation !== (admitted.credential.generationClaim ?? 0))
+    if (!proof || proof.userId !== admitted.userId || proof.generation !== (admitted.credential.generationClaim ?? 0)) {
       return null;
+    }
     source = {
       kind: 'web',
       generation: proof.generation,
@@ -84,7 +87,9 @@ export async function createWatchPairCapability(
         clockTolerance: 60,
         currentDate: new Date(now),
       });
-      if (payload.legacy_no_sid !== undefined && payload.legacy_no_sid !== true) return null;
+      if (payload.legacy_no_sid !== undefined && payload.legacy_no_sid !== true) {
+        return null;
+      }
       const subjectGeneration = payload.gen ?? 0;
       const nativeGeneration = payload.ngen ?? 0;
       const parsedGeneration = generation.safeParse(subjectGeneration),
@@ -97,13 +102,15 @@ export async function createWatchPairCapability(
         nativeGeneration !== (admitted.credential.nativeGenerationClaim ?? 0) ||
         typeof payload.exp !== 'number' ||
         !Number.isSafeInteger(payload.exp)
-      )
+      ) {
         return null;
+      }
       if (
         payload.sid !== undefined &&
         (typeof payload.sid !== 'string' || nativeSessionRequiresAccountCutoff(payload.sid) === null)
-      )
+      ) {
         return null;
+      }
       const sessionId = typeof payload.sid === 'string' ? payload.sid : null;
       source = {
         kind: 'native',
@@ -120,10 +127,14 @@ export async function createWatchPairCapability(
     } catch {
       return null;
     }
-  } else return null;
+  } else {
+    return null;
+  }
   const issuedAt = Date.now();
   const ttlSeconds = Math.min(WATCH_PAIR_CAPABILITY_TTL_SECONDS, Math.floor((source.expiresAt - issuedAt) / 1000));
-  if (ttlSeconds < 1) return null;
+  if (ttlSeconds < 1) {
+    return null;
+  }
   const capability = capabilitySchema.parse({
     version: 2,
     nonce: randomUUID(),

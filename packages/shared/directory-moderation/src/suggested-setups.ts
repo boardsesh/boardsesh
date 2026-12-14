@@ -79,7 +79,9 @@ export function groupSuggestedSetups(notes: readonly SuggestedSetupNote[]): Sugg
   const groups = new Map<string, SuggestedSetupGroup & { latestAt: number; firstSeen: number }>();
   notes.forEach((note, index) => {
     const suggested = note.suggestedSetup;
-    if (!suggested) return;
+    if (!suggested) {
+      return;
+    }
     const key = setupKey(suggested);
     const parsedAt = note.createdAt ? Date.parse(note.createdAt) : Number.NaN;
     const suggestedAt = Number.isNaN(parsedAt) ? Number.NEGATIVE_INFINITY : parsedAt;

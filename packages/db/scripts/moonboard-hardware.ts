@@ -164,10 +164,18 @@ export function findMoonBoardHardwareDefinitionProblems(expected: MoonBoardHardw
   const placementIds = new Set<number>();
   const placementPairs = new Set<string>();
 
-  if (expected.products.length !== 1) problems.push(`products: expected 1 row, got ${expected.products.length}`);
-  if (expected.layouts.length !== 7) problems.push(`layouts: expected 7 rows, got ${expected.layouts.length}`);
-  if (expected.sets.length !== 31) problems.push(`sets: expected 31 rows, got ${expected.sets.length}`);
-  if (expected.holes.length !== 198) problems.push(`holes: expected 198 rows, got ${expected.holes.length}`);
+  if (expected.products.length !== 1) {
+    problems.push(`products: expected 1 row, got ${expected.products.length}`);
+  }
+  if (expected.layouts.length !== 7) {
+    problems.push(`layouts: expected 7 rows, got ${expected.layouts.length}`);
+  }
+  if (expected.sets.length !== 31) {
+    problems.push(`sets: expected 31 rows, got ${expected.sets.length}`);
+  }
+  if (expected.holes.length !== 198) {
+    problems.push(`holes: expected 198 rows, got ${expected.holes.length}`);
+  }
   if (expected.placements.length !== 1022) {
     problems.push(`placements: expected 1022 rows, got ${expected.placements.length}`);
   }
@@ -181,11 +189,21 @@ export function findMoonBoardHardwareDefinitionProblems(expected: MoonBoardHardw
 
   for (const placement of expected.placements) {
     const pair = `${placement.layoutId}:${placement.holeId}`;
-    if (placementIds.has(placement.id)) problems.push(`placements: duplicate id ${placement.id}`);
-    if (placementPairs.has(pair)) problems.push(`placements: duplicate layout/hole ${pair}`);
-    if (!layoutIds.has(placement.layoutId)) problems.push(`placements: unknown layout ${placement.layoutId}`);
-    if (!holeIds.has(placement.holeId)) problems.push(`placements: unknown hole ${placement.holeId}`);
-    if (!setIds.has(placement.setId)) problems.push(`placements: unknown set ${placement.setId}`);
+    if (placementIds.has(placement.id)) {
+      problems.push(`placements: duplicate id ${placement.id}`);
+    }
+    if (placementPairs.has(pair)) {
+      problems.push(`placements: duplicate layout/hole ${pair}`);
+    }
+    if (!layoutIds.has(placement.layoutId)) {
+      problems.push(`placements: unknown layout ${placement.layoutId}`);
+    }
+    if (!holeIds.has(placement.holeId)) {
+      problems.push(`placements: unknown hole ${placement.holeId}`);
+    }
+    if (!setIds.has(placement.setId)) {
+      problems.push(`placements: unknown set ${placement.setId}`);
+    }
     placementIds.add(placement.id);
     placementPairs.add(pair);
   }
@@ -220,7 +238,9 @@ function findTableProblems(
     actualById.set(id, actualRow);
 
     const expectedRow = expectedById.get(id);
-    if (!expectedRow) continue;
+    if (!expectedRow) {
+      continue;
+    }
     for (const [field, expectedValue] of Object.entries(expectedRow)) {
       if (!Object.is(actualRow[field], expectedValue)) {
         problems.push(
@@ -233,7 +253,9 @@ function findTableProblems(
   if (requireComplete) {
     for (const expectedRow of expectedRows) {
       const id = rowKey(expectedRow);
-      if (id !== null && !actualById.has(id)) problems.push(`${tableName}: missing row id ${id}`);
+      if (id !== null && !actualById.has(id)) {
+        problems.push(`${tableName}: missing row id ${id}`);
+      }
     }
   }
 

@@ -15,7 +15,9 @@ import {
 
 function extractAuthTokenFromHeader(req: IncomingMessage): string | null {
   const authHeader = req.headers.authorization;
-  if (!authHeader) return null;
+  if (!authHeader) {
+    return null;
+  }
 
   const match = authHeader.match(/^Bearer\s+(.+)$/i);
   return match ? match[1] : null;
@@ -29,7 +31,9 @@ async function authenticate(req: IncomingMessage, res: ServerResponse): Promise<
   }
 
   const admission = await validateHttpAuthToken(token, res);
-  if (!admission.available) return null;
+  if (!admission.available) {
+    return null;
+  }
   const authResult = admission.auth;
   if (!authResult) {
     sendJson(res, 401, { error: 'Invalid or expired token' });
@@ -39,7 +43,9 @@ async function authenticate(req: IncomingMessage, res: ServerResponse): Promise<
   try {
     await requireExportUser(authResult.userId);
   } catch (error) {
-    if (!(error instanceof GraphQLError)) throw error;
+    if (!(error instanceof GraphQLError)) {
+      throw error;
+    }
     sendJson(res, 401, { error: 'Invalid or expired token' });
     return null;
   }
@@ -67,13 +73,19 @@ function sendJson(res: ServerResponse, statusCode: number, body: unknown): void 
 }
 
 function statusCodeForExportStatus(status: UserDataExportStatus['status']): number {
-  if (status === 'generating') return 202;
-  if (status === 'unavailable') return 501;
+  if (status === 'generating') {
+    return 202;
+  }
+  if (status === 'unavailable') {
+    return 501;
+  }
   return 200;
 }
 
 export async function handleUserDataExport(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'GET' && req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed' });
@@ -81,10 +93,14 @@ export async function handleUserDataExport(req: IncomingMessage, res: ServerResp
   }
 
   const userId = await authenticate(req, res);
-  if (!userId) return;
+  if (!userId) {
+    return;
+  }
 
   const boardType = parseBoardType(url, res);
-  if (!boardType) return;
+  if (!boardType) {
+    return;
+  }
 
   const status =
     req.method === 'POST'
@@ -95,7 +111,9 @@ export async function handleUserDataExport(req: IncomingMessage, res: ServerResp
 }
 
 export async function handleUserDataExportDownload(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'GET') {
     sendJson(res, 405, { error: 'Method not allowed' });
@@ -103,14 +121,20 @@ export async function handleUserDataExportDownload(req: IncomingMessage, res: Se
   }
 
   const userId = await authenticate(req, res);
-  if (!userId) return;
+  if (!userId) {
+    return;
+  }
 
   const boardType = parseBoardType(url, res);
-  if (!boardType) return;
+  if (!boardType) {
+    return;
+  }
 
   const period = url.searchParams.get('period') ?? undefined;
   try {
-    if (period) exportPeriodStart(period);
+    if (period) {
+      exportPeriodStart(period);
+    }
   } catch {
     sendJson(res, 400, { error: 'Invalid export period' });
     return;

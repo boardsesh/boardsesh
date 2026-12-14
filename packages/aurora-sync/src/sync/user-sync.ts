@@ -116,14 +116,20 @@ export async function getCircuitPlaylistOwnershipConflictState(
       ownerIds = [];
       ownerIdsByCircuit.set(row.circuitUuid, ownerIds);
     }
-    if (typeof row.ownerUserId === 'string') ownerIds.push(row.ownerUserId);
+    if (typeof row.ownerUserId === 'string') {
+      ownerIds.push(row.ownerUserId);
+    }
   }
 
   let hasForeignOwner = false;
   for (const ownerIds of ownerIdsByCircuit.values()) {
     const decision = resolveUpstreamPlaylistWrite(ownerIds, nextAuthUserId);
-    if (decision === 'ambiguous') return 'ambiguous';
-    if (decision === 'foreign') hasForeignOwner = true;
+    if (decision === 'ambiguous') {
+      return 'ambiguous';
+    }
+    if (decision === 'foreign') {
+      hasForeignOwner = true;
+    }
   }
 
   return hasForeignOwner ? 'foreign' : 'none';
@@ -248,7 +254,9 @@ export async function upsertTableData(
   recompute: ClimbStatsRecompute = recomputeClimbStatsBulk,
   logError: (message: string) => void = console.error,
 ): Promise<UpsertResult> {
-  if (data.length === 0) return { synced: 0, skipped: 0 };
+  if (data.length === 0) {
+    return { synced: 0, skipped: 0 };
+  }
 
   log(`  Upserting ${data.length} rows for ${tableName} in batches of ${BATCH_SIZE}`);
 
@@ -454,7 +462,9 @@ export async function upsertTableData(
         // write: deletePlaylist takes it before recording a deleted circuit, so
         // the deleted-circuit read below sees every delete that committed, and
         // a delete that arrives mid-write waits for this transaction.
-        if (nextAuthUserId) await acquireUpstreamPlaylistLock(circuitsTransaction, nextAuthUserId);
+        if (nextAuthUserId) {
+          await acquireUpstreamPlaylistLock(circuitsTransaction, nextAuthUserId);
+        }
 
         await processBatches(circuitItems, BATCH_SIZE, async (batch) => {
           const values = batch.map((item) => ({
@@ -642,7 +652,9 @@ export async function upsertTableData(
                   const climbAngle = climb.angle ?? null;
                   const climbPosition = climb.position ?? i;
 
-                  if (typeof climbUuid !== 'string') continue;
+                  if (typeof climbUuid !== 'string') {
+                    continue;
+                  }
                   if (seenClimbUuids.has(climbUuid)) {
                     droppedDuplicateClimbs++;
                     continue;
@@ -688,9 +700,13 @@ export async function upsertTableData(
             invariant: rejectedCount,
           };
           for (const reason of refusalReasonsByCircuitUuid.values()) {
-            if (reason === 'foreign') circuitPlaylistRefusals.foreign += 1;
-            else if (reason === 'ambiguous') circuitPlaylistRefusals.ambiguous += 1;
-            else circuitPlaylistRefusals.invariant += 1;
+            if (reason === 'foreign') {
+              circuitPlaylistRefusals.foreign += 1;
+            } else if (reason === 'ambiguous') {
+              circuitPlaylistRefusals.ambiguous += 1;
+            } else {
+              circuitPlaylistRefusals.invariant += 1;
+            }
           }
           const hasOwnershipConflict = circuitPlaylistRefusals.foreign > 0 || circuitPlaylistRefusals.ambiguous > 0;
 
@@ -899,7 +915,9 @@ export async function syncUserData(
             deferredStats?.begin();
             // Always precede target-row locks with the user tick lock, matching
             // the worker fence and every other logbook writer's lock order.
-            if (nextAuthUserId) await acquireUserTickMutationLock(transaction, nextAuthUserId);
+            if (nextAuthUserId) {
+              await acquireUserTickMutationLock(transaction, nextAuthUserId);
+            }
             await callback(transaction as unknown as DrizzleDb);
           });
           deferredStats?.commit();
@@ -920,12 +938,16 @@ export async function syncUserData(
             totalResults[tableName] ??= { synced: 0 };
             log(`Syncing ${tableName} for user ${auroraUserId} (batch ${syncAttempts})`);
             const rows = syncResults[tableName];
-            if (!Array.isArray(rows)) continue;
+            if (!Array.isArray(rows)) {
+              continue;
+            }
             for (const batch of userSyncWriteBatches(tableName, rows as AuroraApiRow[])) {
               await writeBatch((transaction) => applyRows(transaction, tableName, batch));
             }
           }
-          if (deferredStats) await deferredStats.flush(runBatch);
+          if (deferredStats) {
+            await deferredStats.flush(runBatch);
+          }
           const checkpoints = syncResults.user_syncs;
           if (checkpoints) {
             await writeBatch((transaction) => updateUserSyncs(transaction, board, checkpoints));
@@ -939,11 +961,17 @@ export async function syncUserData(
               totalResults[tableName] ??= { synced: 0 };
               log(`Syncing ${tableName} for user ${auroraUserId} (batch ${syncAttempts})`);
               const rows = syncResults[tableName];
-              if (Array.isArray(rows)) await applyRows(transaction, tableName, rows as AuroraApiRow[]);
+              if (Array.isArray(rows)) {
+                await applyRows(transaction, tableName, rows as AuroraApiRow[]);
+              }
             }
-            if (syncResults.user_syncs) await updateUserSyncs(transaction, board, syncResults.user_syncs);
+            if (syncResults.user_syncs) {
+              await updateUserSyncs(transaction, board, syncResults.user_syncs);
+            }
           });
-          if (deferredStats) await deferredStats.flush(runBatch);
+          if (deferredStats) {
+            await deferredStats.flush(runBatch);
+          }
         }
         if (syncResults.user_syncs) {
           currentSyncParams = {
@@ -956,7 +984,9 @@ export async function syncUserData(
           };
         }
       } catch (error) {
-        if (signal?.aborted || isSyncFenceError(error)) throw error;
+        if (signal?.aborted || isSyncFenceError(error)) {
+          throw error;
+        }
         const formatted = formatDbError(error);
         log(formatted);
         throw new Error(formatted);
@@ -977,7 +1007,9 @@ export async function syncUserData(
 
     return totalResults;
   } catch (error) {
-    if (signal?.aborted || isSyncFenceError(error)) throw error;
+    if (signal?.aborted || isSyncFenceError(error)) {
+      throw error;
+    }
     const formatted = formatDbError(error);
     log(`Error syncing user data: ${formatted}`);
     throw error instanceof Error ? error : new Error(formatted);

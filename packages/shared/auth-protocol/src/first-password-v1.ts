@@ -100,19 +100,33 @@ export const firstPasswordReplySchema = z.union([
 ]);
 export type FirstPasswordReply = z.infer<typeof firstPasswordReplySchema>;
 export function firstPasswordReplyStatus(reply: FirstPasswordReply): 200 | 400 | 401 | 403 | 409 | 503 {
-  if (reply.outcome === 'unavailable') return 503;
+  if (reply.outcome === 'unavailable') {
+    return 503;
+  }
   // A legacy cookie must be bridged to a canonical session first (#7596 B5c2).
-  if (reply.outcome === 'canonical_session_required') return 403;
-  if (reply.outcome === 'unauthenticated') return 401;
-  if (reply.outcome === 'identity_changed') return 409;
-  if (reply.outcome === 'denied') return 400;
+  if (reply.outcome === 'canonical_session_required') {
+    return 403;
+  }
+  if (reply.outcome === 'unauthenticated') {
+    return 401;
+  }
+  if (reply.outcome === 'identity_changed') {
+    return 409;
+  }
+  if (reply.outcome === 'denied') {
+    return 400;
+  }
   return 200;
 }
 export function firstPasswordMode(
   environment: Readonly<Record<string, string | undefined>>,
 ): 'legacy' | 'backend-staging' {
   const mode = environment.CURRENT_STORE_FIRST_PASSWORD_MODE;
-  if (!mode || mode === 'legacy') return 'legacy';
-  if (mode === 'backend-staging') return mode;
+  if (!mode || mode === 'legacy') {
+    return 'legacy';
+  }
+  if (mode === 'backend-staging') {
+    return mode;
+  }
   throw new Error('Invalid CURRENT_STORE_FIRST_PASSWORD_MODE');
 }

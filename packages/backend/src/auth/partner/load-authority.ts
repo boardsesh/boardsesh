@@ -7,7 +7,9 @@ import { readPartnerOAuthMode } from './mode';
  * constructs nothing, opens no connections and starts no telemetry.
  */
 export async function loadPartnerAuthority(mode = readPartnerOAuthMode()): Promise<PartnerAuthorityRuntime | null> {
-  if (mode === 'off') return null;
+  if (mode === 'off') {
+    return null;
+  }
   const { getPartnerAuthorityRuntime } = await import('./authority');
   return getPartnerAuthorityRuntime();
 }

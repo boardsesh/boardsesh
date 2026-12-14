@@ -64,7 +64,9 @@ async function executeNext(signal = new AbortController().signal, afterTransacti
       ...handler,
       resolveFamily(name) {
         const family = handler.resolveFamily(name);
-        if (!family || !afterTransaction) return family;
+        if (!family || !afterTransaction) {
+          return family;
+        }
         return {
           ...family,
           async execute(context, payload) {
@@ -374,8 +376,9 @@ describe('aurora-user-sync', () => {
             headers: { 'content-type': 'application/json' },
           });
         }
-        if (url.endsWith('/sync'))
+        if (url.endsWith('/sync')) {
           return new Response('slow down', { status: 429, headers: { 'retry-after': '3600' } });
+        }
         throw new Error(`Unexpected request in test: ${url}`);
       }),
     );
@@ -463,7 +466,9 @@ describe('aurora-user-sync', () => {
     stubAuroraApi({
       pages: [fullSyncPage(CLIMB_UUID)],
       onRequest: async (kind) => {
-        if (kind !== 'login') return;
+        if (kind !== 'login') {
+          return;
+        }
         await database.transaction((transaction) =>
           rotateLinkGeneration(transaction, { userId: USER_ID, boardType: FIXTURE_BOARD, linked: true }),
         );
@@ -528,7 +533,9 @@ describe('aurora-user-sync', () => {
     const aurora = stubAuroraApi({
       pages: [firstPage, secondPage],
       onRequest: (kind, index) => {
-        if (kind === 'sync' && index === 1) shutdown.abort();
+        if (kind === 'sync' && index === 1) {
+          shutdown.abort();
+        }
       },
     });
     const runId = await enqueueSync(linkGeneration);

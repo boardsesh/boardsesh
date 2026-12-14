@@ -348,9 +348,12 @@ describe('batch families on the test database', () => {
         .where(eq(dbSchema.boardClimbGrades.confidence, 'moonboard_wide_angle_estimate'));
     const ladders = async () => {
       const byClimb = new Map<string, number[]>();
-      for (const row of await wideRows())
+      for (const row of await wideRows()) {
         byClimb.set(row.climbUuid, [...(byClimb.get(row.climbUuid) ?? []), row.angle]);
-      for (const angles of byClimb.values()) angles.sort((left, right) => left - right);
+      }
+      for (const angles of byClimb.values()) {
+        angles.sort((left, right) => left - right);
+      }
       return byClimb;
     };
     const targets = [MOONBOARD_CLIMB, MOONBOARD_DUAL_ANGLE_CLIMB];
@@ -420,7 +423,9 @@ describe('batch families on the test database', () => {
 
       const afterRetry = await ladders();
       expect([...afterRetry.keys()].sort()).toEqual([...targets].sort());
-      for (const climbUuid of targets) expect(afterRetry.get(climbUuid)).toEqual(fullLadder);
+      for (const climbUuid of targets) {
+        expect(afterRetry.get(climbUuid)).toEqual(fullLadder);
+      }
     });
 
     it('a second weekly run through the family changes nothing', async () => {
@@ -548,7 +553,9 @@ describe('refresh-climb-neighbors on the test database', () => {
     const { context: stopped } = contextFor(db, 'refresh-climb-neighbors', {
       signal: controller.signal,
       afterTransaction: async () => {
-        if ((await finishedLayouts()).includes(NEIGHBOR_SMALL_LAYOUT)) controller.abort();
+        if ((await finishedLayouts()).includes(NEIGHBOR_SMALL_LAYOUT)) {
+          controller.abort();
+        }
       },
     });
     const failure = await refreshClimbNeighborsFamily
@@ -582,7 +589,9 @@ describe('refresh-climb-neighbors on the test database', () => {
       signal: controller.signal,
       log: {
         info: (line) => {
-          if (line.includes(`layout ${NEIGHBOR_SMALL_LAYOUT}:`) && line.includes('processed')) controller.abort();
+          if (line.includes(`layout ${NEIGHBOR_SMALL_LAYOUT}:`) && line.includes('processed')) {
+            controller.abort();
+          }
         },
         warn: () => {},
       },

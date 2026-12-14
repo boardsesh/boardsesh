@@ -12,7 +12,9 @@ function originalPoint(id: string): TnutPoint | undefined {
 
 /** Previous versions could save the new holes before rebuilding the old LEDs. */
 export function hasStaleLedGrid(layout: TnutLayout): boolean {
-  if (layout.pattern === 'custom') return false;
+  if (layout.pattern === 'custom') {
+    return false;
+  }
   const holes = new Set(layout.holes.map(pointKey));
   return (layout.ledPositions ?? []).some(
     (led) =>
@@ -22,9 +24,13 @@ export function hasStaleLedGrid(layout: TnutLayout): boolean {
 }
 
 function mountingSlot(layout: TnutLayout, led: LedPosition, origin: TnutPoint): string {
-  if (!led.hole) return pointKey(origin);
+  if (!led.hole) {
+    return pointKey(origin);
+  }
   const key = pointKey(led.hole);
-  if (layout.ledPlacement !== 'sides') return key;
+  if (layout.ledPlacement !== 'sides') {
+    return key;
+  }
   const { topLeft, topRight } = layout.corners;
   // Compare the original positions along the wall's horizontal axis. A change
   // of spacing can move the nominal position while keeping the same left/right
@@ -53,7 +59,9 @@ export function expandLedGrid(
     draft.columns >= previous.columns &&
     (draft.rows > previous.rows || draft.columns > previous.columns);
   const stale = hasStaleLedGrid(previous);
-  if (!grew && !stale) return null;
+  if (!grew && !stale) {
+    return null;
+  }
 
   const previousTemplate = stale ? [] : generateLedPositions(previous);
   const previousSlots = new Map(previousTemplate.map((led) => [mountingSlot(previous, led, led), led]));
@@ -76,7 +84,9 @@ export function expandLedGrid(
       // first and keep the other physical position for manual review.
       const existing = installedBySlot.get(slot);
       if (!existing || nominal) {
-        if (existing) keep.add(existing.id);
+        if (existing) {
+          keep.add(existing.id);
+        }
         installedBySlot.set(slot, led);
       } else {
         keep.add(led.id);
@@ -91,12 +101,17 @@ export function expandLedGrid(
   const retained = new Set<string>();
   const additions: LedPosition[] = [];
   const nextTemplate = generateLedPositions(draft);
-  if ([...previousSlots.keys()].some((slot) => !installedBySlot.has(slot))) needsReview = true;
+  if ([...previousSlots.keys()].some((slot) => !installedBySlot.has(slot))) {
+    needsReview = true;
+  }
   for (const led of nextTemplate) {
     const slot = mountingSlot(draft, led, led);
     const existing = installedBySlot.get(slot);
-    if (existing) retained.add(existing.id);
-    else if (!previousSlots.has(slot)) additions.push(led);
+    if (existing) {
+      retained.add(existing.id);
+    } else if (!previousSlots.has(slot)) {
+      additions.push(led);
+    }
   }
 
   // Preserve wired or edited LEDs at their actual photographed positions even
@@ -111,7 +126,9 @@ export function expandLedGrid(
       // between an old pair even when both old nuts still exist. Re-infer from
       // the retained origin, which older clients also preserve, on next bind.
       const removedAboveHole = led.aboveHole !== undefined;
-      if (!removedHole && !removedAboveHole) return led;
+      if (!removedHole && !removedAboveHole) {
+        return led;
+      }
       // Keep physical dots and surviving primary references intact.
       const { hole, aboveHole: _aboveHole, ...independent } = led;
       return {
@@ -119,21 +136,29 @@ export function expandLedGrid(
         ...(!removedHole && hole ? { hole } : {}),
       };
     });
-  if (kept.some(({ id }) => !retained.has(id))) needsReview = true;
+  if (kept.some(({ id }) => !retained.has(id))) {
+    needsReview = true;
+  }
   const usedPoints = new Set(kept.map(pointKey));
   const usedIds = new Set(kept.map((led) => led.id));
   const newLeds: LedPosition[] = [];
   for (const led of additions) {
     const key = pointKey(led);
-    if (usedPoints.has(key)) continue;
+    if (usedPoints.has(key)) {
+      continue;
+    }
     let id = led.id;
-    for (let suffix = 1; usedIds.has(id); suffix++) id = `${led.id}-${suffix}`;
+    for (let suffix = 1; usedIds.has(id); suffix++) {
+      id = `${led.id}-${suffix}`;
+    }
     usedPoints.add(key);
     usedIds.add(id);
     newLeds.push(id === led.id ? led : { ...led, id, origin: { x: led.x, y: led.y } });
   }
   const ledPositions = [...kept, ...newLeds];
-  if (ledPositions.length > MAX_LED_POSITIONS) return 'capacity';
+  if (ledPositions.length > MAX_LED_POSITIONS) {
+    return 'capacity';
+  }
   const layout = { ...draft, ledPositions };
   if (draft.ledPlacement === 'sides' || draft.ledGroups !== undefined) {
     // Include inferred pairs from the earlier grid so LEDs kept off-grid are

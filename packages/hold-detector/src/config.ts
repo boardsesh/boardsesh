@@ -3,7 +3,9 @@ import { SPRAY_DETECTION_MODEL_VERSION, SPRAY_DETECTION_WEIGHTS_SHA256 } from '@
 export function detectorConfig(environment: Readonly<Record<string, string | undefined>> = process.env) {
   const required = (name: string) => {
     const setting = environment[name];
-    if (!setting) throw new Error(`Missing ${name}`);
+    if (!setting) {
+      throw new Error(`Missing ${name}`);
+    }
     return setting;
   };
   const databaseUrl = required('DATABASE_URL');
@@ -25,9 +27,13 @@ export function detectorConfig(environment: Readonly<Record<string, string | und
     throw new Error('DATABASE_URL must verify TLS for remote PostgreSQL');
   }
   const endpoint = required('PRIVATE_AWS_ENDPOINT_URL_S3');
-  if (new URL(endpoint).protocol !== 'https:') throw new Error('Private object storage requires HTTPS');
+  if (new URL(endpoint).protocol !== 'https:') {
+    throw new Error('Private object storage requires HTTPS');
+  }
   const healthPort = Number(environment.HEALTH_PORT ?? 9090);
-  if (!Number.isInteger(healthPort) || healthPort < 1 || healthPort > 65535) throw new Error('Invalid health port');
+  if (!Number.isInteger(healthPort) || healthPort < 1 || healthPort > 65535) {
+    throw new Error('Invalid health port');
+  }
   return {
     databaseUrl,
     endpoint,

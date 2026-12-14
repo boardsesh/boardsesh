@@ -12,7 +12,9 @@ function sequences(letters: readonly string[], minLength: number, maxLength: num
   const all: string[][] = [];
   let current: string[][] = [[]];
   for (let length = 0; length <= maxLength; length++) {
-    if (length >= minLength) all.push(...current);
+    if (length >= minLength) {
+      all.push(...current);
+    }
     current = current.flatMap((sequence) => letters.map((letter) => [...sequence, letter]));
   }
   return all;

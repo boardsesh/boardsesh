@@ -90,7 +90,9 @@ describe('canonical saved-climb mirror on real SQLite', () => {
         transaction.runAsync = async (query: string, ...params: (SqlValue | SqlValue[])[]) => {
           const bindParams = params.length === 1 && Array.isArray(params[0]) ? params[0] : (params as SqlValue[]);
           const result = await run(query, bindParams);
-          if (query.startsWith('INSERT INTO board_climbs')) generationCurrent = false;
+          if (query.startsWith('INSERT INTO board_climbs')) {
+            generationCurrent = false;
+          }
           return result;
         };
         await task(transaction);
@@ -111,7 +113,9 @@ describe('canonical saved-climb mirror on real SQLite', () => {
   });
 
   it.each([false, true])('keeps mirrored rows and indexes delayed rows during refresh=%s', async (refresh) => {
-    if (refresh) await db.runAsync('DELETE FROM sync_meta WHERE key = ?', [schemaRefreshKey('board_climbs', scopeKey)]);
+    if (refresh) {
+      await db.runAsync('DELETE FROM sync_meta WHERE key = ?', [schemaRefreshKey('board_climbs', scopeKey)]);
+    }
     let climbReads = 0;
     let releasePull!: () => void;
     const blocked = new Promise<void>((resolve) => {
@@ -124,11 +128,14 @@ describe('canonical saved-climb mirror on real SQLite', () => {
     const oldCursor = { updatedAt: '2026-01-01T00:00:10.000Z', syncSeq: '50' };
     const fetch = async <T>(query: string): Promise<T> => {
       const name = query.match(/\{\s*\n?\s*(sync[A-Za-z]+)\(/)?.[1];
-      if (!name) throw new Error('Unexpected sync query');
+      if (!name) {
+        throw new Error('Unexpected sync query');
+      }
       if (name === 'syncClimbs') {
         climbReads += 1;
-        if (refresh && climbReads === 1)
+        if (refresh && climbReads === 1) {
           return { syncClimbs: { documents: [], cursor: checkpoint, hasMore: false } } as T;
+        }
         climbPageStarted();
         await blocked;
       }

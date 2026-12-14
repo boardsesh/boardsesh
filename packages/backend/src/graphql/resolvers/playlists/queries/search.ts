@@ -150,9 +150,13 @@ function nameMatchRank(query: string): SQL<number> {
  * grouped by playlist and the summary has one row per playlist.
  */
 function preferenceOrder(preferBoardType?: string | null, preferLayoutId?: number | null): SQL[] {
-  if (!preferBoardType) return [];
+  if (!preferBoardType) {
+    return [];
+  }
   const onBoardType = sql`${dbSchema.playlists.boardType} = ${preferBoardType}`;
-  if (preferLayoutId == null) return [desc(sql`CASE WHEN ${onBoardType} THEN 1 ELSE 0 END`)];
+  if (preferLayoutId == null) {
+    return [desc(sql`CASE WHEN ${onBoardType} THEN 1 ELSE 0 END`)];
+  }
   const effectiveLayoutId = sql`COALESCE(${dbSchema.playlists.layoutId}, max(${dbSchema.playlistLayoutSummaries.layoutId}))`;
   return [
     desc(sql`CASE WHEN ${onBoardType} AND ${effectiveLayoutId} = ${preferLayoutId} THEN 2

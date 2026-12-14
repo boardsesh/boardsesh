@@ -58,7 +58,9 @@ export function existingShortcodeSet(existingLinks: { climbUuid: string; link: s
   const climbByShortcode = new Map<string, string>();
   for (const { climbUuid, link } of existingLinks) {
     const shortcode = getInstagramMediaId(link);
-    if (!shortcode) continue;
+    if (!shortcode) {
+      continue;
+    }
     shortcodes.add(shortcode);
     // First writer wins as the representative climb for an already-linked post.
     if (!climbByShortcode.has(shortcode)) {
@@ -73,7 +75,9 @@ export function existingShortcodeSet(existingLinks: { climbUuid: string; link: s
 // When several listed climbs share a name the post stays ambiguous and the user
 // picks one in the UI.
 function matchesForPost(post: ParsedScanPost, climbsByName: Map<string, ScanClimbRow[]>): ScanClimbRow[] {
-  if (post.parsedName === null) return [];
+  if (post.parsedName === null) {
+    return [];
+  }
   const all = climbsByName.get(climbNameKey(post.resolvedBoardType, post.parsedName)) ?? [];
   const listed = all.filter((climb) => climb.isListed === true && climb.isDraft !== true);
   return listed.length > 0 ? listed : all;

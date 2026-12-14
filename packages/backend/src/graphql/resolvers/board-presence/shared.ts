@@ -272,11 +272,17 @@ export async function findSelectedBoardForConnect(
     .from(dbSchema.userBoards)
     .where(and(eq(dbSchema.userBoards.uuid, boardUuid), isNull(dbSchema.userBoards.deletedAt)))
     .limit(1);
-  if (!board) return undefined;
+  if (!board) {
+    return undefined;
+  }
   // The client names the picked board by uuid, which is its link: an Unlisted
   // board a climber opened by its link stays their pick when they connect.
-  if (!(await canAccessResource('board', board.uuid, userId))) return undefined;
-  if (!(await sprayLayoutIsReadable(board.boardType, Number(board.layoutId), userId))) return undefined;
+  if (!(await canAccessResource('board', board.uuid, userId))) {
+    return undefined;
+  }
+  if (!(await sprayLayoutIsReadable(board.boardType, Number(board.layoutId), userId))) {
+    return undefined;
+  }
   if (
     board.boardType !== config.boardType ||
     Number(board.layoutId) !== config.layoutId ||
@@ -394,12 +400,15 @@ export async function findChosenBoardForSerial(
       connectedConfig &&
       chosen.board.serialNumber !== serial &&
       (await hasSyncedGymBoardForSerial(serial, connectedConfig, tx, advertisedBoardType))
-    )
+    ) {
       return undefined;
+    }
     return chosen;
   });
 
-  if (!lookup) return undefined;
+  if (!lookup) {
+    return undefined;
+  }
   if (lookup.stalePointer) {
     await healChosenBoardForSerial(userId, serial, lookup.stalePointer);
   }
@@ -446,25 +455,35 @@ async function findChosenBoardForSerialLocked(
     )
     .limit(1);
 
-  if (!row) return undefined;
+  if (!row) {
+    return undefined;
+  }
 
   // Defense in depth for legacy rows: `board_name` is what the client reported
   // at connect time and the pointer was written separately, so the two can
   // disagree on data written before the serial-per-board-type fix. The board's
   // own type is authoritative — never hand back a board of the wrong type.
-  if (advertisedBoardType && row.boardType !== advertisedBoardType) return undefined;
+  if (advertisedBoardType && row.boardType !== advertisedBoardType) {
+    return undefined;
+  }
 
   // Active pointer: use it directly (the common case).
-  if (!row.deletedAt) return { board: toActivePresenceBoard(row) };
+  if (!row.deletedAt) {
+    return { board: toActivePresenceBoard(row) };
+  }
 
   // The pointer landed on a merged-away loser: follow its tombstone to the
   // surviving canonical board. A plain soft-delete (no tombstone) is treated as
   // gone — return undefined so the caller falls through to the candidate list.
   const canonical = await followBoardMergeChain(row.mergedIntoBoardUuid, transactionDb);
-  if (!canonical) return undefined;
+  if (!canonical) {
+    return undefined;
+  }
   // The survivor is normally the same type as the loser, but a merge is human
   // data — re-check rather than trust the chain.
-  if (advertisedBoardType && canonical.boardType !== advertisedBoardType) return undefined;
+  if (advertisedBoardType && canonical.boardType !== advertisedBoardType) {
+    return undefined;
+  }
 
   return {
     board: toActivePresenceBoard(canonical),
@@ -497,7 +516,9 @@ async function healChosenBoardForSerial(
       .from(dbSchema.userBoards)
       .where(eq(dbSchema.userBoards.uuid, canonicalUuid))
       .limit(1);
-    if (!canonical || canonical.deletedAt) return;
+    if (!canonical || canonical.deletedAt) {
+      return;
+    }
 
     await tx
       .update(dbSchema.userBoardSerials)
@@ -551,7 +572,9 @@ export async function followBoardMergeChain(
       logger.warn(`[board-merge] tombstone chain from ${startUuid} dangles at missing board ${nextUuid}`);
       return undefined;
     }
-    if (!candidate.deletedAt) return candidate;
+    if (!candidate.deletedAt) {
+      return candidate;
+    }
     nextUuid = candidate.mergedIntoBoardUuid;
   }
   if (nextUuid) {
@@ -566,7 +589,9 @@ export async function followBoardMergeChain(
 /** Most-recent tick time per board, for the "which board did I last use" hint. */
 export async function lastSentAtByBoardIds(boardIds: number[]): Promise<Map<number, string>> {
   const result = new Map<number, string>();
-  if (boardIds.length === 0) return result;
+  if (boardIds.length === 0) {
+    return result;
+  }
   const rows = await db
     .select({
       boardId: dbSchema.boardseshTicks.boardId,
@@ -654,10 +679,14 @@ export async function findReachableActiveBoardByUuid(
     .from(dbSchema.userBoards)
     .where(eq(dbSchema.userBoards.uuid, boardUuid))
     .limit(1);
-  if (!requested) return undefined;
+  if (!requested) {
+    return undefined;
+  }
 
   const canonical = requested.deletedAt ? await followBoardMergeChain(requested.mergedIntoBoardUuid) : requested;
-  if (!canonical) return undefined;
+  if (!canonical) {
+    return undefined;
+  }
 
   // Reachability is deliberately evaluated on the canonical board, never the
   // stale loser: owning a private loser must not grant access to another
@@ -665,12 +694,15 @@ export async function findReachableActiveBoardByUuid(
   // opens an Unlisted board. Across a merge it stays a link only when one owner
   // holds both boards; otherwise the survivor gets the no-link reading.
   const presentedLink = !requested.deletedAt || requested.ownerId === canonical.ownerId ? canonical.uuid : null;
-  if (!(await canAccessBoard(canonical.uuid, userId, presentedLink))) return undefined;
+  if (!(await canAccessBoard(canonical.uuid, userId, presentedLink))) {
+    return undefined;
+  }
   if (
     canonical.boardType === 'spray' &&
     !(await sprayLayoutIsReadableWithCapability('spray', canonical.layoutId, userId, presentedLink, db))
-  )
+  ) {
     return undefined;
+  }
 
   return toActivePresenceBoard(canonical);
 }
@@ -705,8 +737,12 @@ export function boardConfigMatchesTick(
   board: Pick<ActivePresenceBoard, 'boardType' | 'layoutId' | 'sizeId' | 'setIds'> | null | undefined,
   target: TickBoardConfigTarget,
 ): boolean {
-  if (!board) return false;
-  if (target.layoutId == null || target.sizeId == null || !target.setIds) return false;
+  if (!board) {
+    return false;
+  }
+  if (target.layoutId == null || target.sizeId == null || !target.setIds) {
+    return false;
+  }
   return (
     board.boardType === target.boardType &&
     board.layoutId === target.layoutId &&
@@ -840,7 +876,9 @@ export async function requireReadablePresenceBoard(
   if (!row || row.deletedAt !== null || !(await canReadPresenceBoard(row, viewerUserId, presentedBoardUuid))) {
     throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });
   }
-  if (!row) return { anonReadableVerified: !viewerUserId, board: null };
+  if (!row) {
+    return { anonReadableVerified: !viewerUserId, board: null };
+  }
   // Fail closed: a spray row with no layout names no wall whose rule could admit
   // anybody. The column is NOT NULL today; this is what keeps the gate honest if
   // that ever relaxes, rather than skipping the spray check.
@@ -907,8 +945,9 @@ export async function assertAnonReadableBoard(
   viewerUserId: string | null | undefined,
   presentedBoardUuid?: string | null,
 ): Promise<void> {
-  if (!(await canReadPresenceBoard(board, viewerUserId, presentedBoardUuid)))
+  if (!(await canReadPresenceBoard(board, viewerUserId, presentedBoardUuid))) {
     throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });
+  }
 }
 
 /**
@@ -1019,7 +1058,9 @@ const SELF_NAMING_BOARD_TYPES: Record<string, string> = {
 
 export function defaultBoardName(boardType: string): string {
   const selfNaming = SELF_NAMING_BOARD_TYPES[boardType];
-  if (selfNaming) return selfNaming;
+  if (selfNaming) {
+    return selfNaming;
+  }
   return `${BOARD_TYPE_LABELS[boardType] ?? boardType} Board`;
 }
 
@@ -1072,7 +1113,9 @@ export function isSharedConfigFeedBoard(board: PresenceBoardIdentity): boolean {
  */
 export async function resolveBoardHolder(boardId: number): Promise<BoardConnectionHolder | null> {
   const emitterId = await pubsub.getBoardWriter(String(boardId));
-  if (emitterId === null) return null;
+  if (emitterId === null) {
+    return null;
+  }
   const userId = emitterId.startsWith('conn:') ? null : emitterId;
   const recent = await pubsub.getRecentBoardClimbs(String(boardId));
   const last = recent[0];

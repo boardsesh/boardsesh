@@ -107,7 +107,9 @@ async function authedFetch(path: string, accessToken: string, init: RequestInit)
 }
 
 async function ensureOk(path: string, response: Response): Promise<void> {
-  if (response.ok) return;
+  if (response.ok) {
+    return;
+  }
   const text = await response.text().catch(() => '');
   if (response.status === 401) {
     throw new KilterApiError('unauthorized', `${path} returned 401 — access token rejected`, 401);
@@ -216,7 +218,9 @@ async function catalogGetJson(path: string, accessToken: string, signal?: AbortS
         signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       });
     } catch (err) {
-      if (signal?.aborted) throw signal.reason;
+      if (signal?.aborted) {
+        throw signal.reason;
+      }
       if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
         throw new KilterApiError('timeout', `${path} timed out after ${CATALOG_TIMEOUT_MS}ms`);
       }
@@ -318,7 +322,9 @@ export function parseCuratedClimbStats(body: unknown): KilterCuratedStat[] {
   }
   return climbStats.flatMap((row: unknown): KilterCuratedStat[] => {
     const { climbUuid, angle, currentDifficultyId, officialKilterDifficulty } = (row ?? {}) as Record<string, unknown>;
-    if (typeof climbUuid !== 'string' || climbUuid === '' || !Number.isInteger(angle)) return [];
+    if (typeof climbUuid !== 'string' || climbUuid === '' || !Number.isInteger(angle)) {
+      return [];
+    }
     return [
       {
         climbUuid,

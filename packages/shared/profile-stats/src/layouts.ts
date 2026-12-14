@@ -95,12 +95,16 @@ export const getLayoutDisplayName = (boardType: string, layoutId: number | null 
   const key = getLayoutKey(boardType, layoutId);
 
   // Check display overrides first
-  if (LAYOUT_DISPLAY_OVERRIDES[key]) return LAYOUT_DISPLAY_OVERRIDES[key];
+  if (LAYOUT_DISPLAY_OVERRIDES[key]) {
+    return LAYOUT_DISPLAY_OVERRIDES[key];
+  }
 
   // MoonBoard layouts are defined separately from Aurora layouts
   if (boardType === 'moonboard') {
     const entry = Object.values(MOONBOARD_LAYOUTS).find((layout) => layout.id === layoutId);
-    if (entry) return entry.name;
+    if (entry) {
+      return entry.name;
+    }
   } else {
     // Aurora layouts from board-constants
     const layout = getLayout(boardType as BoardName, layoutId);
@@ -112,7 +116,9 @@ export const getLayoutDisplayName = (boardType: string, layoutId: number | null 
     // Orphaned Kilter layouts not in the main LAYOUTS config
     if (boardType === 'kilter') {
       const orphaned = ORPHANED_KILTER_LAYOUT_DEFAULTS[layoutId];
-      if (orphaned) return orphaned.name;
+      if (orphaned) {
+        return orphaned.name;
+      }
     }
   }
 
@@ -137,9 +143,15 @@ export const sortLayoutKeys = (layoutKeys: string[]): string[] => {
   return [...layoutKeys].sort((a, b) => {
     const indexA = LAYOUT_ORDER.indexOf(a);
     const indexB = LAYOUT_ORDER.indexOf(b);
-    if (indexA !== -1 && indexB !== -1) return indexA - indexB;
-    if (indexA !== -1) return -1;
-    if (indexB !== -1) return 1;
+    if (indexA !== -1 && indexB !== -1) {
+      return indexA - indexB;
+    }
+    if (indexA !== -1) {
+      return -1;
+    }
+    if (indexB !== -1) {
+      return 1;
+    }
     return a.localeCompare(b);
   });
 };

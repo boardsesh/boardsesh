@@ -42,7 +42,9 @@ export function utcDayOf(instant: Date): string {
  * never an input to authorisation, so a lie only miscounts its own row.
  */
 export function resolveActivityPlatform(rawPlatform: unknown): ActivityPlatform {
-  if (typeof rawPlatform !== 'string') return 'unknown';
+  if (typeof rawPlatform !== 'string') {
+    return 'unknown';
+  }
   const normalizedPlatform = rawPlatform.trim().toLowerCase();
   return isClientPlatform(normalizedPlatform) ? normalizedPlatform : 'unknown';
 }
@@ -81,8 +83,12 @@ export function recordUserActivity(userId: string, platform: ActivityPlatform, n
   }
 
   const activityKey = `${userId}:${day}:${platform}`;
-  if (rememberedActivityKeys.has(activityKey)) return Promise.resolve();
-  if (rememberedActivityKeys.size >= MAX_REMEMBERED_ACTIVITY_KEYS) rememberedActivityKeys.clear();
+  if (rememberedActivityKeys.has(activityKey)) {
+    return Promise.resolve();
+  }
+  if (rememberedActivityKeys.size >= MAX_REMEMBERED_ACTIVITY_KEYS) {
+    rememberedActivityKeys.clear();
+  }
   // Remembered before the insert, so concurrent requests from one climber
   // can't each fire their own.
   rememberedActivityKeys.add(activityKey);

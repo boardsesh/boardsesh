@@ -14,7 +14,9 @@ class GymMcpReceiptConflict extends Error {}
 /** Stable JSON ignores object-key order but preserves array order and actual values. */
 export function gymMcpInputHash(input: unknown): string {
   function normalized(candidate: unknown): unknown {
-    if (Array.isArray(candidate)) return candidate.map(normalized);
+    if (Array.isArray(candidate)) {
+      return candidate.map(normalized);
+    }
     if (candidate !== null && typeof candidate === 'object') {
       return Object.fromEntries(
         Object.entries(candidate)
@@ -117,14 +119,18 @@ export async function executeGymMcpWriteAction(
     } catch (error) {
       // This insert has only the receipt identity's unique constraint. A
       // concurrent commit may be invisible to a repeatable-read snapshot.
-      if (isUniqueViolation(error)) throw new GymMcpReceiptConflict('A concurrent retry committed this action.');
+      if (isUniqueViolation(error)) {
+        throw new GymMcpReceiptConflict('A concurrent retry committed this action.');
+      }
       throw error;
     }
     return result;
   };
   // PostgreSQL savepoints cannot change isolation. Select the grade collection
   // resolver's snapshot level before the outer OAuth and receipt reads begin.
-  if (operationName !== 'set_gym_grade_collection') return withGymMcpWrite(principal, requiredScope, executeWrite);
+  if (operationName !== 'set_gym_grade_collection') {
+    return withGymMcpWrite(principal, requiredScope, executeWrite);
+  }
   const executeSnapshotWrite = () =>
     withGymMcpWrite(principal, requiredScope, executeWrite, { isolationLevel: 'repeatable read' });
   try {
@@ -138,7 +144,9 @@ export async function executeGymMcpWriteAction(
       error instanceof GymMcpReceiptConflict ||
       getPostgresErrorCode(error) === '40001' ||
       (error instanceof GraphQLError && error.extensions.code === 'TEMPORARILY_UNAVAILABLE');
-    if (!retryable) throw error;
+    if (!retryable) {
+      throw error;
+    }
     return executeSnapshotWrite();
   }
 }
@@ -149,7 +157,9 @@ export async function executeGymMcpTool(
   arguments_: unknown,
 ): Promise<GymToolResult> {
   const tool = findGymMcpTool(name);
-  if (!tool) throw new GraphQLError('Unknown gym tool.', { extensions: { code: 'BAD_USER_INPUT' } });
+  if (!tool) {
+    throw new GraphQLError('Unknown gym tool.', { extensions: { code: 'BAD_USER_INPUT' } });
+  }
   if (!principal.scopes.includes(tool.scope)) {
     throw new GraphQLError(`Reconnect to Boardsesh and request ${tool.scope} to use ${tool.name}.`, {
       extensions: { code: 'FORBIDDEN', requiredScope: tool.scope },
@@ -159,7 +169,9 @@ export async function executeGymMcpTool(
   const context = createGymMcpContext(principal);
   let prepared: GymMcpAuthorizedAction | undefined;
   const work = () => {
-    if (!prepared) throw new Error('The gym action was not prepared in its transaction.');
+    if (!prepared) {
+      throw new Error('The gym action was not prepared in its transaction.');
+    }
     return prepared();
   };
   return tool.readOnly

@@ -106,7 +106,9 @@ function afterQuery<Builder extends object>(builder: Builder, after: () => Promi
   return new Proxy(builder, {
     get(target, property, receiver) {
       const member: unknown = Reflect.get(target, property, receiver);
-      if (typeof member !== 'function') return member;
+      if (typeof member !== 'function') {
+        return member;
+      }
       if (property === 'then') {
         return (resolve: (result: unknown) => unknown, reject: (reason: unknown) => unknown) => {
           const completed = Reflect.apply(member, target, []) as Promise<unknown>;
@@ -131,20 +133,25 @@ function databaseWithConcurrentClimb(insertConcurrentClimb: () => Promise<void>)
   let inserted = false;
   return new Proxy(db, {
     get(target, property, receiver) {
-      if (property !== 'transaction') return Reflect.get(target, property, receiver);
+      if (property !== 'transaction') {
+        return Reflect.get(target, property, receiver);
+      }
       return (run: (transaction: Transaction) => Promise<unknown>) =>
         target.transaction((transaction) =>
           run(
             new Proxy(transaction, {
               get(executor, method, executorReceiver) {
                 const member: unknown = Reflect.get(executor, method, executorReceiver);
-                if (method !== 'update' || typeof member !== 'function')
+                if (method !== 'update' || typeof member !== 'function') {
                   return typeof member === 'function' ? member.bind(executor) : member;
+                }
                 return (...args: unknown[]) => {
                   const query = Reflect.apply(member, executor, args) as object;
                   return args[0] === boardClimbs
                     ? afterQuery(query, async () => {
-                        if (inserted) return;
+                        if (inserted) {
+                          return;
+                        }
                         inserted = true;
                         await insertConcurrentClimb();
                       })

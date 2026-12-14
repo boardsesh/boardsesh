@@ -35,7 +35,9 @@ describe('admission read log', () => {
     const log = vi.fn();
     const record = createAdmissionReadDiagnostics(log);
 
-    for (let read = 0; read < 500; read += 1) record(sample({ waitMs: read, executeMs: read * 2 }));
+    for (let read = 0; read < 500; read += 1) {
+      record(sample({ waitMs: read, executeMs: read * 2 }));
+    }
     expect(log).toHaveBeenCalledTimes(1);
 
     vi.advanceTimersByTime(ADMISSION_READ_LOG_WINDOW_MS);

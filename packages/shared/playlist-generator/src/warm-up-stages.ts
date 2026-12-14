@@ -12,7 +12,9 @@ export const isRunnableMainStage = (stage: WorkoutStage | undefined): stage is W
 /** The position of the first runnable workout stage after `stagePosition`, skipping warm-ups, or -1. */
 const nextMainStagePosition = (stages: readonly WorkoutStage[], stagePosition: number): number => {
   for (let after = stagePosition + 1; after < stages.length; after++) {
-    if (isRunnableMainStage(stages[after])) return after;
+    if (isRunnableMainStage(stages[after])) {
+      return after;
+    }
   }
   return -1;
 };
@@ -29,10 +31,14 @@ const warmUpRampTarget = (
   stagePosition: number,
   slotsByStagePosition: readonly (readonly PlannedClimbSlot[])[],
 ): number | undefined => {
-  if (stage.targetGrade !== undefined) return stage.targetGrade;
+  if (stage.targetGrade !== undefined) {
+    return stage.targetGrade;
+  }
   const nextPosition = nextMainStagePosition(stages, stagePosition);
   const next = stages[nextPosition];
-  if (!isRunnableMainStage(next)) return undefined;
+  if (!isRunnableMainStage(next)) {
+    return undefined;
+  }
   return openingGrade(next.options, slotsByStagePosition[nextPosition] ?? []);
 };
 
@@ -47,9 +53,13 @@ export const coolDownSourcePosition = (
   stage: WarmUpStage,
   stagePosition: number,
 ): number => {
-  if (stage.targetGrade !== undefined || nextMainStagePosition(stages, stagePosition) !== -1) return -1;
+  if (stage.targetGrade !== undefined || nextMainStagePosition(stages, stagePosition) !== -1) {
+    return -1;
+  }
   for (let before = stagePosition - 1; before >= 0; before--) {
-    if (isRunnableMainStage(stages[before])) return before;
+    if (isRunnableMainStage(stages[before])) {
+      return before;
+    }
   }
   return -1;
 };
@@ -72,11 +82,15 @@ export const warmUpStageSlots = (
   grades: GeneratorGradeScale,
 ): PlannedClimbSlot[] => {
   const rampTarget = warmUpRampTarget(stages, stage, stagePosition, slotsByStagePosition);
-  if (rampTarget !== undefined) return generateWarmUp(rampTarget, stage.warmUpType, grades);
+  if (rampTarget !== undefined) {
+    return generateWarmUp(rampTarget, stage.warmUpType, grades);
+  }
 
   const sourcePosition = coolDownSourcePosition(stages, stage, stagePosition);
   const source = stages[sourcePosition];
-  if (!isRunnableMainStage(source)) return [];
+  if (!isRunnableMainStage(source)) {
+    return [];
+  }
   const sourceSlots = slotsByStagePosition[sourcePosition] ?? [];
   const lastSourceSlot = sourceSlots[sourceSlots.length - 1];
   const easeOffFrom = lastSourceSlot

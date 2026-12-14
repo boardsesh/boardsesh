@@ -61,9 +61,13 @@ export function mintPartnerSubject(): string {
   let characters = '';
   while (characters.length < SUBJECT_LENGTH) {
     for (const byte of randomBytes(SUBJECT_LENGTH * 2)) {
-      if (byte >= UNBIASED_BYTE_LIMIT) continue;
+      if (byte >= UNBIASED_BYTE_LIMIT) {
+        continue;
+      }
       characters += SUBJECT_ALPHABET[byte % SUBJECT_ALPHABET.length];
-      if (characters.length === SUBJECT_LENGTH) break;
+      if (characters.length === SUBJECT_LENGTH) {
+        break;
+      }
     }
   }
   return `usr_${characters}`;
@@ -89,14 +93,18 @@ export async function ensurePartnerSubject(
 ): Promise<string> {
   for (let attempt = 0; attempt < MINT_ATTEMPTS; attempt += 1) {
     const existing = await findSubject(transaction, userId, clientId);
-    if (existing) return existing;
+    if (existing) {
+      return existing;
+    }
     await transaction
       .insert(oauthSubjects)
       .values({ userId, clientId, subject: mintPartnerSubject() })
       .onConflictDoNothing();
   }
   const minted = await findSubject(transaction, userId, clientId);
-  if (!minted) throw new Error('Could not mint a partner subject.');
+  if (!minted) {
+    throw new Error('Could not mint a partner subject.');
+  }
   return minted;
 }
 
@@ -112,7 +120,9 @@ async function readProfile(transaction: PartnerDatabase, userId: string) {
     .from(users)
     .leftJoin(userProfiles, eq(userProfiles.userId, users.id))
     .where(eq(users.id, userId));
-  if (!row) return null;
+  if (!row) {
+    return null;
+  }
   return { displayName: row.displayName || row.name || null, avatarUrl: row.avatarUrl || row.image || null };
 }
 
@@ -136,7 +146,9 @@ export function createPartnerApiAccess({
           // Read even without profile:read, so a climber deleted since the token
           // check gets a 401 rather than a subject minted for nobody.
           const profile = await readProfile(transaction, principal.userId);
-          if (!profile) return null;
+          if (!profile) {
+            return null;
+          }
           const subject = await ensurePartnerSubject(transaction, principal.userId, principal.clientId);
           return principal.scopes.includes('profile:read') ? { subject, profile } : { subject };
         });
@@ -144,7 +156,9 @@ export function createPartnerApiAccess({
         // A deletion of the climber or the app that commits between the profile
         // read and the subject insert fails the insert's foreign key. The token
         // went with it, so this is the same answer as a token that is gone.
-        if (getPostgresErrorCode(error) === FOREIGN_KEY_VIOLATION) return null;
+        if (getPostgresErrorCode(error) === FOREIGN_KEY_VIOLATION) {
+          return null;
+        }
         throw error;
       }
     },
@@ -159,9 +173,15 @@ export function createPartnerApiAccess({
     disconnect(principal) {
       return runInPartnerTransaction(database, async (transaction) => {
         const connection = await lockPartnerConnection(transaction, principal.userId, principal.clientId);
-        if (!connection || connection.id !== principal.connectionId) return 'token_invalid';
-        if (connection.revokedAt) return 'already_disconnected';
-        if (connection.generation !== principal.connectionGeneration) return 'token_invalid';
+        if (!connection || connection.id !== principal.connectionId) {
+          return 'token_invalid';
+        }
+        if (connection.revokedAt) {
+          return 'already_disconnected';
+        }
+        if (connection.generation !== principal.connectionGeneration) {
+          return 'token_invalid';
+        }
         const [stillIssued] = await transaction
           .select({ id: oauthAccessToken.id })
           .from(oauthAccessToken)
@@ -172,14 +192,18 @@ export function createPartnerApiAccess({
               gt(oauthAccessToken.expiresAt, new Date()),
             ),
           );
-        if (!stillIssued) return 'token_invalid';
+        if (!stillIssued) {
+          return 'token_invalid';
+        }
         await endPartnerConnection(transaction, connection, 'app_disconnect');
         return 'disconnected';
       });
     },
 
     async recordUse(principal) {
-      if (!partnerLastUseIsStale(principal.connectionLastUsedAt, new Date())) return false;
+      if (!partnerLastUseIsStale(principal.connectionLastUsedAt, new Date())) {
+        return false;
+      }
       try {
         return await touchPartnerConnectionLastUsed(database, principal);
       } catch (error) {

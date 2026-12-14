@@ -25,7 +25,9 @@ const account = {
   encryptedPassword: 'cipher-password',
 };
 before(async () => {
-  if (!sql) return;
+  if (!sql) {
+    return;
+  }
   await sql.unsafe(`CREATE SCHEMA "${schema}"`);
   await sql.unsafe(`CREATE TABLE users(id text PRIMARY KEY);
     CREATE TABLE user_board_mappings(id bigserial PRIMARY KEY,user_id text REFERENCES users(id),board_type text,
@@ -41,13 +43,17 @@ before(async () => {
   await applyGeneratedMigration(sql, schema, '_moonboard_forget_login_after_import');
 });
 beforeEach(async () => {
-  if (!sql) return;
+  if (!sql) {
+    return;
+  }
   await sql.unsafe(`TRUNCATE moonboard_import_jobs,moonboard_logbook_entries,moonboard_list_receipts,
     moonboard_list_item_receipts,user_board_mappings,aurora_credentials,users CASCADE`);
   await sql`INSERT INTO users VALUES ('user'),('other')`;
 });
 after(async () => {
-  if (!sql) return;
+  if (!sql) {
+    return;
+  }
   await sql.unsafe(`DROP SCHEMA "${schema}" CASCADE`);
   await sql.end();
 });
@@ -233,7 +239,9 @@ async function waitForLockWait(): Promise<void> {
   for (let attempt = 0; attempt < 80; attempt++) {
     const waiting = await sql!`SELECT 1 FROM pg_stat_activity
       WHERE application_name=${schema} AND wait_event_type='Lock'`;
-    if (waiting.length) return;
+    if (waiting.length) {
+      return;
+    }
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
   throw new Error('No session of this test ever waited on a lock');
@@ -447,7 +455,9 @@ void test(
   options,
   async () => {
     const climbers = ['a', 'b', 'c', 'd'];
-    for (const id of climbers) await sql!`INSERT INTO users VALUES (${id})`;
+    for (const id of climbers) {
+      await sql!`INSERT INTO users VALUES (${id})`;
+    }
     for (const id of [...climbers, 'user', 'other']) {
       await linkMoonBoardMigrationAccount(sql!, id, {
         ...account,

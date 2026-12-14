@@ -187,7 +187,9 @@ function groupHoldsByClimb(holds: HoldRow[]): Map<string, { hand: number[]; foot
     const state = hold.hold_state;
     const isFoot = state === 'FOOT';
     const isHand = HAND_STATES.has(state);
-    if (!isFoot && !isHand) continue; // skip malformed states
+    if (!isFoot && !isHand) {
+      continue;
+    } // skip malformed states
     let entry = byClimb.get(hold.climb_uuid);
     if (!entry) {
       entry = { hand: [], foot: [] };
@@ -205,7 +207,9 @@ function buildObservations(
   const observations: ClimbHoldObservation[] = [];
   for (const stat of stats) {
     const holds = byClimb.get(stat.climb_uuid);
-    if (!holds || (holds.hand.length === 0 && holds.foot.length === 0)) continue;
+    if (!holds || (holds.hand.length === 0 && holds.foot.length === 0)) {
+      continue;
+    }
     observations.push({
       label: toNumber(stat.label),
       weight: Math.sqrt(Math.max(1, toNumber(stat.n))),
@@ -298,7 +302,9 @@ async function processLayout(
 ): Promise<{ features: number; classifications: number }> {
   const { board, dryRun, shadow } = options;
   const placements = await loadPlacements(db, signal, board, layout);
-  if (placements.length === 0) return { features: 0, classifications: 0 };
+  if (placements.length === 0) {
+    return { features: 0, classifications: 0 };
+  }
 
   const geomInput: PlacementGeom[] = placements
     .filter((placement) => placement.x !== null && placement.y !== null)
@@ -371,10 +377,14 @@ async function processLayout(
       for (const placement of placements) {
         const placementId = toNumber(placement.placement_id);
         const diff = difficulty.get(placementId);
-        if (!diff || (diff.hand === null && diff.foot === null)) continue;
+        if (!diff || (diff.hand === null && diff.foot === null)) {
+          continue;
+        }
         const geom = geometry.get(placementId);
         const holdId = placement.hole_id === null ? null : toNumber(placement.hole_id);
-        if (holdId === null) continue;
+        if (holdId === null) {
+          continue;
+        }
         classificationRows.push({
           userId: SYSTEM_USER_ID,
           boardType: board,
@@ -394,7 +404,9 @@ async function processLayout(
     // One batch per layout: a few hundred rows, and never half a layout.
     await transact(async (transaction) => {
       await upsertFeatures(transaction, featureRows);
-      if (classificationRows.length > 0) await shadowWriteClassifications(transaction, classificationRows);
+      if (classificationRows.length > 0) {
+        await shadowWriteClassifications(transaction, classificationRows);
+      }
     });
   }
 

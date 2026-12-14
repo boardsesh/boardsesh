@@ -66,13 +66,17 @@ export const dbRead = scopedDatabase(readDb);
 /** Queue an external effect only inside an active delegated transaction. */
 export function queueDatabaseEffect(effect: DatabaseEffect): boolean {
   const scope = databaseScope.getStore();
-  if (!scope?.active) return false;
+  if (!scope?.active) {
+    return false;
+  }
   scope.effects.push(effect);
   return true;
 }
 
 export async function deferDatabaseEffect(effect: DatabaseEffect): Promise<void> {
-  if (!queueDatabaseEffect(effect)) await effect();
+  if (!queueDatabaseEffect(effect)) {
+    await effect();
+  }
 }
 
 /**

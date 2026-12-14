@@ -75,7 +75,9 @@ beforeAll(async () => {
       ? handleCurrentStoreWebSession(request, response, environment.database)
       : handleCurrentStoreWebAuth(request, response, environment.database, guards);
     void handled.catch(() => {
-      if (!response.headersSent) response.writeHead(500);
+      if (!response.headersSent) {
+        response.writeHead(500);
+      }
       response.end();
     });
   });
@@ -85,7 +87,9 @@ beforeAll(async () => {
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Owned command server failed to bind');
+  if (!address || typeof address === 'string') {
+    throw new Error('Owned command server failed to bind');
+  }
   origin = `http://127.0.0.1:${address.port}`;
 });
 beforeEach(() => {
@@ -102,12 +106,15 @@ beforeEach(() => {
     EMAIL_VERIFICATION_ENABLED: 'false',
     NEXTAUTH_SECRET: nextAuthSecret,
     DEBUG_SQL: 'false',
-  }))
+  })) {
     vi.stubEnv(name, content);
+  }
 });
 afterAll(async () => {
   vi.unstubAllEnvs();
-  for (const socket of sockets) socket.destroy();
+  for (const socket of sockets) {
+    socket.destroy();
+  }
   await new Promise<void>((resolve) => (server ? server.close(() => resolve()) : resolve()));
   await environment?.close();
 });
@@ -145,7 +152,9 @@ async function login(email: string, extra: Record<string, unknown> = {}) {
   });
   expect(status).toBe(200);
   const reply = passwordReplySchema.parse(body);
-  if (reply.outcome !== 'authenticated' || !reply.webSession) throw new Error('No web session issued');
+  if (reply.outcome !== 'authenticated' || !reply.webSession) {
+    throw new Error('No web session issued');
+  }
   return reply;
 }
 
@@ -402,7 +411,9 @@ describe('login and sign-out', () => {
     const noSid = await legacyCookie(id);
     const session = (await read({ kind: 'legacy-jwe', credential: noSid })).body;
     const authSessionId = webSessionReadReplySchema.parse(session);
-    if (authSessionId.outcome !== 'active') throw new Error('No-SID cookie not admitted');
+    if (authSessionId.outcome !== 'active') {
+      throw new Error('No-SID cookie not admitted');
+    }
     const before = await rows(id);
     const { status } = await post(
       WEB_SESSION_COMMAND_PATHS.signout,

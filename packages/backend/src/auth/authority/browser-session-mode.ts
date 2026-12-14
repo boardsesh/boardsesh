@@ -66,13 +66,21 @@ const ISO_INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{
  */
 function exactInstant(raw: string): Date | undefined {
   const match = ISO_INSTANT.exec(raw);
-  if (!match) return undefined;
+  if (!match) {
+    return undefined;
+  }
   const [, , , , , , , sign, offsetHoursText, offsetMinutesText] = match;
   const [year, month, day, hour, minute, second] = match.slice(1, 7).map((field) => Number(field ?? '0'));
-  if (month < 1 || month > 12 || day < 1 || hour > 23 || minute > 59 || second > 59) return undefined;
+  if (month < 1 || month > 12 || day < 1 || hour > 23 || minute > 59 || second > 59) {
+    return undefined;
+  }
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  if (day > daysInMonth) return undefined;
-  if (sign && (Number(offsetHoursText) > 23 || Number(offsetMinutesText) > 59)) return undefined;
+  if (day > daysInMonth) {
+    return undefined;
+  }
+  if (sign && (Number(offsetHoursText) > 23 || Number(offsetMinutesText) > 59)) {
+    return undefined;
+  }
   const instant = new Date(raw);
   return Number.isNaN(instant.getTime()) ? undefined : instant;
 }
@@ -80,9 +88,13 @@ function exactInstant(raw: string): Date | undefined {
 /** The configured end of the bridge, undefined when unset. Throws on a value that is not an exact instant. */
 export function legacyBridgeUntil(environment: Environment = process.env): Date | undefined {
   const raw = environment[LEGACY_BRIDGE_UNTIL_ENV];
-  if (raw === undefined || raw === '') return undefined;
+  if (raw === undefined || raw === '') {
+    return undefined;
+  }
   const until = exactInstant(raw);
-  if (!until) throw new Error(`Invalid ${LEGACY_BRIDGE_UNTIL_ENV}`);
+  if (!until) {
+    throw new Error(`Invalid ${LEGACY_BRIDGE_UNTIL_ENV}`);
+  }
   return until;
 }
 
@@ -155,7 +167,9 @@ const OTHER_AUTH_SECRET_ENV = [
 ] as const;
 
 function refuseUnless(condition: boolean, code: BrowserSessionStartupErrorCode): void {
-  if (!condition) throw new BrowserSessionStartupError(code);
+  if (!condition) {
+    throw new BrowserSessionStartupError(code);
+  }
 }
 
 /** Runs a configuration reader that throws on a bad value, and names the refusal instead. */
@@ -194,7 +208,9 @@ function assertBetterAuthPreconditions(environment: Environment): void {
   refuseUnless(isValidAuthorityProjectionId(environment.CURRENT_STORE_AUTH_PROJECTION_ID), errors.projectionId);
   refuseUnless(isValidAuthorityWriterEpoch(environment.CURRENT_STORE_AUTH_WRITER_EPOCH), errors.writerEpoch);
   refuseIfThrows(() => currentStoreDeletedEmailKey(environment), errors.deletedEmailKey);
-  for (const [name, code] of BROWSER_SESSION_SECRETS) refuseUnless(isStrongSecret(environment[name]), code);
+  for (const [name, code] of BROWSER_SESSION_SECRETS) {
+    refuseUnless(isStrongSecret(environment[name]), code);
+  }
   const browserSecrets = BROWSER_SESSION_SECRETS.map(([name]) => environment[name]);
   const otherSecrets = OTHER_AUTH_SECRET_ENV.map((name) => environment[name]).filter(Boolean);
   refuseUnless(
@@ -235,7 +251,9 @@ export function bridgeTokenKeyFromEnvironment(environment: Environment = process
 export function browserAccessTokenKeyFromEnvironment(environment: Environment = process.env): BrowserAccessTokenKey {
   const secret = distinctSecret(environment, BROWSER_ACCESS_TOKEN_SECRET_ENV);
   // Every browser request needs the key; derive it once per secret value.
-  if (derivedAccessTokenKey?.secret !== secret) derivedAccessTokenKey = { secret, key: browserAccessTokenKey(secret) };
+  if (derivedAccessTokenKey?.secret !== secret) {
+    derivedAccessTokenKey = { secret, key: browserAccessTokenKey(secret) };
+  }
   return derivedAccessTokenKey.key;
 }
 
@@ -256,7 +274,9 @@ function distinctSecret(environment: Environment, name: string): string {
   const others = [...BROWSER_SESSION_SECRETS.map(([secretName]) => secretName), ...OTHER_AUTH_SECRET_ENV]
     .filter((secretName) => secretName !== name)
     .map((secretName) => environment[secretName]);
-  if (!isStrongSecret(secret) || secret === undefined || others.includes(secret)) throw new Error(`Invalid ${name}`);
+  if (!isStrongSecret(secret) || secret === undefined || others.includes(secret)) {
+    throw new Error(`Invalid ${name}`);
+  }
   return secret;
 }
 
@@ -300,9 +320,12 @@ function hostedDeployment(environment: Environment): boolean {
  */
 export function cutoverBlockersInEffect(blockers: readonly string[], environment: Environment): readonly string[] {
   const requested = environment[E2E_BROWSER_SESSION_CUTOVER_ENV];
-  if (requested === undefined || requested === '') return blockers;
-  if (hostedDeployment(environment))
+  if (requested === undefined || requested === '') {
+    return blockers;
+  }
+  if (hostedDeployment(environment)) {
     throw new BrowserSessionStartupError(BROWSER_SESSION_STARTUP_ERRORS.e2eCutoverOutsideTest);
+  }
   const onReservedTestDomain = (origin: string | undefined) => {
     try {
       const url = new URL(origin ?? '');
@@ -311,8 +334,9 @@ export function cutoverBlockersInEffect(blockers: readonly string[], environment
       return false;
     }
   };
-  if (![environment.BACKEND_PUBLIC_URL, environment.BOARDSESH_URL].every(onReservedTestDomain))
+  if (![environment.BACKEND_PUBLIC_URL, environment.BOARDSESH_URL].every(onReservedTestDomain)) {
     throw new BrowserSessionStartupError(BROWSER_SESSION_STARTUP_ERRORS.e2eCutoverOutsideTest);
+  }
   return requested === 'allow' ? [] : blockers;
 }
 
@@ -339,10 +363,13 @@ export function browserSessionModeChecker(cutoverBlockers: readonly string[]) {
       environment[FIRST_PASSWORD_MODE_ENV] !== 'backend-staging' || browserSessionMode === 'better-auth',
       BROWSER_SESSION_STARTUP_ERRORS.firstPasswordNeedsBrowserSession,
     );
-    if (browserSessionMode === 'legacy') return;
+    if (browserSessionMode === 'legacy') {
+      return;
+    }
     assertBetterAuthPreconditions(environment);
-    if (blockers.length > 0)
+    if (blockers.length > 0) {
       throw new BrowserSessionStartupError(BROWSER_SESSION_STARTUP_ERRORS.cutoverIncomplete, blockers.join(', '));
+    }
   };
 }
 

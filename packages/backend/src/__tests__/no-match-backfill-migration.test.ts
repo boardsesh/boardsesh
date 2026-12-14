@@ -51,7 +51,9 @@ describe('trailing no-match backfill (0221) — real DB replay', () => {
   });
 
   afterAll(async () => {
-    if (client) await client.end();
+    if (client) {
+      await client.end();
+    }
   });
 
   beforeEach(async () => {

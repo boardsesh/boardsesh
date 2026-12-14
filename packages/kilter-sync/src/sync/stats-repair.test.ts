@@ -215,7 +215,9 @@ describe('repairKilterCatalogStats', () => {
 
   it('reconciles an empty Grips angle to zero when its stats row already exists', async () => {
     mockFetchLayoutClimbStats.mockImplementation((_token: string, layoutUuid: string) => {
-      if (layoutUuid !== 'layout-a') return Promise.resolve([]);
+      if (layoutUuid !== 'layout-a') {
+        return Promise.resolve([]);
+      }
       return Promise.resolve([
         stat({
           climbUuid: 'canon',

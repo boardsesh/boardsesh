@@ -71,7 +71,9 @@ export const socialGymClaimRevertMutations = {
     // Global admins only: `requireAdmin` with no board type admits no scoped role.
     await requireAdmin(ctx);
     const performedBy = ctx.userId;
-    if (!performedBy) throw new Error('Authentication required to perform this operation');
+    if (!performedBy) {
+      throw new Error('Authentication required to perform this operation');
+    }
     await applyRateLimit(ctx, REVERT_MUTATION_LIMIT, 'revertGymClaim');
     const { claimId, reason } = validateInput(RevertGymClaimInputSchema, input, 'input');
 
@@ -83,7 +85,9 @@ export const socialGymClaimRevertMutations = {
       .from(dbSchema.gymClaims)
       .where(eq(dbSchema.gymClaims.id, claimId))
       .limit(1);
-    if (!located) throw notFound();
+    if (!located) {
+      throw notFound();
+    }
 
     const { result, claim } = await transactionWithAfterCommit(async (tx) => {
       // Gym row before claim row, the order applyGymClaim and claim filing use.
@@ -138,7 +142,9 @@ export const socialGymClaimRevertMutations = {
           'This gym changed hands after the claim. Use Move gym ownership to hand it on from its current owner.',
           { extensions: { code: GYM_CLAIM_REVERT_CODES.ownerChanged } },
         );
-      if (gym.ownerId !== lockedClaim.claimantUserId) throw ownerChanged();
+      if (gym.ownerId !== lockedClaim.claimantUserId) {
+        throw ownerChanged();
+      }
       const [laterReassignment] = await tx
         .select({ id: dbSchema.gymOwnerReassignments.id })
         .from(dbSchema.gymOwnerReassignments)
@@ -160,7 +166,9 @@ export const socialGymClaimRevertMutations = {
           ),
         )
         .limit(1);
-      if (laterReassignment || laterDecision) throw ownerChanged();
+      if (laterReassignment || laterDecision) {
+        throw ownerChanged();
+      }
 
       if (decision.previousOwnerId !== SYSTEM_BOARD_OWNER_ID) {
         throw new GraphQLError(
@@ -184,7 +192,9 @@ export const socialGymClaimRevertMutations = {
         })
         .where(and(eq(dbSchema.gyms.id, gym.id), eq(dbSchema.gyms.ownerId, lockedClaim.claimantUserId)))
         .returning({ syncFrozenAt: dbSchema.gyms.syncFrozenAt });
-      if (moved.length !== 1) throw ownerChanged();
+      if (moved.length !== 1) {
+        throw ownerChanged();
+      }
 
       // Staff from before the claim were there when it applied, so their rows
       // are older than the decision and stay.

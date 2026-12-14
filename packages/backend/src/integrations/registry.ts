@@ -31,7 +31,9 @@ export function isSupportedProvider(name: string): name is ProviderName {
 }
 
 export function getProvider(dbName: string): IntegrationProviderImpl | null {
-  if (!isSupportedProvider(dbName)) return null;
+  if (!isSupportedProvider(dbName)) {
+    return null;
+  }
   return PROVIDERS[dbName];
 }
 

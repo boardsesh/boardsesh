@@ -20,8 +20,9 @@ for (const [address, prefix] of [
   ['203.0.113.0', 24],
   ['224.0.0.0', 4],
   ['240.0.0.0', 4],
-] as const)
+] as const) {
   forbidden.addSubnet(address, prefix);
+}
 forbidden.addAddress('168.63.129.16'); // Azure's host-internal virtual service address.
 forbidden.addSubnet('2001::', 23, 'ipv6'); // Special-purpose and transition ranges.
 forbidden.addSubnet('2001:db8::', 32, 'ipv6');
@@ -38,7 +39,9 @@ export class UnsafeWebhookUrlError extends Error {
 
 export function isPublicWebhookAddress(address: string): boolean {
   const family = isIP(address);
-  if (family === 4) return !forbidden.check(address, 'ipv4');
+  if (family === 4) {
+    return !forbidden.check(address, 'ipv4');
+  }
   // Also rejects every IPv4-mapped address, including its hexadecimal forms.
   return family === 6 && globalIpv6.check(address, 'ipv6') && !forbidden.check(address, 'ipv6');
 }
@@ -46,7 +49,9 @@ export function isPublicWebhookAddress(address: string): boolean {
 export function parseWebhookUrl(rawUrl: string): URL {
   let parsed: URL;
   try {
-    if (rawUrl.length > 2048) throw new UnsafeWebhookUrlError();
+    if (rawUrl.length > 2048) {
+      throw new UnsafeWebhookUrlError();
+    }
     parsed = new URL(rawUrl);
   } catch {
     throw new UnsafeWebhookUrlError();
@@ -101,9 +106,13 @@ export type WebhookResponse = {
 /** Seconds from a `Retry-After` header: delta-seconds or an HTTP date. Anything else is null. */
 export function parseRetryAfter(value: string | string[] | undefined, now = Date.now()): number | null {
   const header = Array.isArray(value) ? value[0] : value;
-  if (!header) return null;
+  if (!header) {
+    return null;
+  }
   const trimmed = header.trim();
-  if (/^\d{1,10}$/.test(trimmed)) return Number(trimmed);
+  if (/^\d{1,10}$/.test(trimmed)) {
+    return Number(trimmed);
+  }
   const date = Date.parse(trimmed);
   return Number.isNaN(date) ? null : Math.max(0, Math.ceil((date - now) / 1000));
 }
@@ -124,7 +133,9 @@ export async function postWebhook(
         abort.signal.addEventListener('abort', () => reject(new Error('Webhook deadline exceeded')), { once: true });
       }),
     ]);
-    if (abort.signal.aborted) throw new Error('Webhook deadline exceeded');
+    if (abort.signal.aborted) {
+      throw new Error('Webhook deadline exceeded');
+    }
     const hostname = target.url.hostname.replace(/^\[|\]$/g, '');
     return await new Promise<WebhookResponse>((resolve, reject) => {
       const requestOptions: RequestOptions & { autoSelectFamily: boolean } = {
@@ -204,10 +215,17 @@ export async function getPublicHttps(
       const status = response.statusCode ?? 502;
       const responseHeaders = new Headers();
       for (const [name, value] of Object.entries(response.headers)) {
-        if (Array.isArray(value)) for (const item of value) responseHeaders.append(name, item);
-        else if (value !== undefined) responseHeaders.append(name, value);
+        if (Array.isArray(value)) {
+          for (const item of value) {
+            responseHeaders.append(name, item);
+          }
+        } else if (value !== undefined) {
+          responseHeaders.append(name, value);
+        }
       }
-      if (BODYLESS_STATUSES.has(status)) response.resume();
+      if (BODYLESS_STATUSES.has(status)) {
+        response.resume();
+      }
       const body = BODYLESS_STATUSES.has(status) ? null : (Readable.toWeb(response) as unknown as ReadableStream);
       try {
         resolveResponse(new Response(body, { status, headers: responseHeaders }));

@@ -36,7 +36,9 @@ describe('expanding a saved LED grid', () => {
     const small = grid(2, 'sides');
     const large = grid(3, 'sides');
     const result = expandLedGrid(small, { ...large, ledPositions: small.ledPositions, ledGroups: [] });
-    if (!result || result === 'capacity') throw new Error('Expected a larger grid');
+    if (!result || result === 'capacity') {
+      throw new Error('Expected a larger grid');
+    }
     const oldIds = new Set(small.ledPositions.map(({ id }) => id));
     expect(result.needsReview).toBe(false);
     expect(result.layout.ledPositions).toHaveLength(18);
@@ -51,7 +53,9 @@ describe('expanding a saved LED grid', () => {
     const ledPositions = [first, ...other];
     const holdLeds = [{ holdId: 5, ledIds: [first.id] }];
     const result = expandLedGrid(small, { ...grid(3), holdLeds, ledPositions });
-    if (!result || result === 'capacity') throw new Error('Expected a larger grid');
+    if (!result || result === 'capacity') {
+      throw new Error('Expected a larger grid');
+    }
     expect(result.needsReview).toBe(true);
     expect(result.layout.holdLeds).toEqual(holdLeds);
     expect(result.layout.ledPositions).toHaveLength(8);
@@ -62,7 +66,9 @@ describe('expanding a saved LED grid', () => {
     const small = grid(3, 'sides');
     const wiring = createWiring(small.ledPositions, 'horizontal', 'tl', small);
     const result = expandLedGrid(small, { ...grid(4, 'sides'), wiring, ledPositions: small.ledPositions });
-    if (!result || result === 'capacity') throw new Error('Expected a larger grid');
+    if (!result || result === 'capacity') {
+      throw new Error('Expected a larger grid');
+    }
     expect(ledPairs(result.layout)).toEqual(expect.arrayContaining(ledPairs(small)));
   });
 
@@ -71,7 +77,9 @@ describe('expanding a saved LED grid', () => {
     const large = grid(4);
     const wiring = createWiring(small.ledPositions, 'vertical', 'bl', small);
     const result = expandLedGrid(small, { ...large, wiring, ledPositions: small.ledPositions });
-    if (!result || result === 'capacity') throw new Error('Expected a larger grid');
+    if (!result || result === 'capacity') {
+      throw new Error('Expected a larger grid');
+    }
     expect(result.needsReview).toBe(true);
     expect(result.layout.wiring).toEqual(wiring);
     expect(result.layout.ledPositions).toHaveLength(21);
@@ -87,14 +95,20 @@ describe('expanding a saved LED grid', () => {
     const ledPositions = bindLedPositionsToHoles(small, { width: 1000, height: 600 });
     const wiring = createWiring(ledPositions, 'horizontal', 'tl', small);
     const result = expandLedGrid(small, { ...grid(4, 'below'), wiring, ledPositions });
-    if (!result || result === 'capacity') throw new Error('Expected a larger grid');
+    if (!result || result === 'capacity') {
+      throw new Error('Expected a larger grid');
+    }
     const currentHoles = new Set(result.layout.holes.map(({ x, y }) => `${x}:${y}`));
     expect(
       ledPositions.some((led) => led.aboveHole && !currentHoles.has(`${led.aboveHole.x}:${led.aboveHole.y}`)),
     ).toBe(true);
     for (const led of result.layout.ledPositions!) {
-      if (led.hole) expect(currentHoles.has(`${led.hole.x}:${led.hole.y}`)).toBe(true);
-      if (led.aboveHole) expect(currentHoles.has(`${led.aboveHole.x}:${led.aboveHole.y}`)).toBe(true);
+      if (led.hole) {
+        expect(currentHoles.has(`${led.hole.x}:${led.hole.y}`)).toBe(true);
+      }
+      if (led.aboveHole) {
+        expect(currentHoles.has(`${led.aboveHole.x}:${led.aboveHole.y}`)).toBe(true);
+      }
     }
     expect(result.layout.wiring).toEqual(wiring);
     expect(hasStaleLedGrid(result.layout)).toBe(false);
@@ -106,7 +120,9 @@ describe('expanding a saved LED grid', () => {
     small.ledPositions = bindLedPositionsToHoles(small, frame);
     const wiring = createWiring(small.ledPositions, 'horizontal', 'tl', small);
     const result = expandLedGrid(small, { ...grid(5, 'below'), wiring, ledPositions: small.ledPositions });
-    if (!result || result === 'capacity') throw new Error('Expected a larger grid');
+    if (!result || result === 'capacity') {
+      throw new Error('Expected a larger grid');
+    }
     result.layout.ledPositions = bindLedPositionsToHoles(result.layout, frame);
     const expected = buildSprayLedMapping(result.layout, frame, []);
     const olderSave = readTnutLayout({

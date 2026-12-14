@@ -21,7 +21,9 @@ export const feedbackConversationSubscriptions = {
       );
       for await (const event of source) {
         const reportId = AppBugReportIdSchema.safeParse(event.reportId);
-        if (!reportId.success) continue;
+        if (!reportId.success) {
+          continue;
+        }
         // A socket outlives account deletion and report reassignment. The topic
         // alone never authorizes a report ID supplied by another replica.
         const [owned] = await db
@@ -35,7 +37,9 @@ export const feedbackConversationSubscriptions = {
             ),
           )
           .limit(1);
-        if (!owned) continue;
+        if (!owned) {
+          continue;
+        }
         yield { appBugReportChanged: { reportId: String(owned.id) } };
       }
     }),

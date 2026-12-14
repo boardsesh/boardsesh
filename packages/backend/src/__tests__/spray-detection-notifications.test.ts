@@ -311,8 +311,11 @@ describe('spray import completion notifications', () => {
       await finishSprayDetection(db, target.detectionId, target.attemptToken, proposal);
       await notifySprayDetectionCompleted(boss, target.detectionId);
       const unavailableSend = vi.spyOn(boss, 'send');
-      if (mode === 'deduplicated') unavailableSend.mockResolvedValueOnce(null);
-      else unavailableSend.mockRejectedValueOnce(new Error('queue unavailable'));
+      if (mode === 'deduplicated') {
+        unavailableSend.mockResolvedValueOnce(null);
+      } else {
+        unavailableSend.mockRejectedValueOnce(new Error('queue unavailable'));
+      }
 
       expect(await notificationDeviceMutations.registerNotificationDevice({}, { input }, target.ctx)).toBe(true);
       expect(unavailableSend).toHaveBeenCalledTimes(1);

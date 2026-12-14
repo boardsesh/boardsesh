@@ -48,7 +48,9 @@ beforeEach(async () => {
 afterEach(() => {
   database.close();
   __resetDrainerStateForTests();
-  for (const directory of scratchDirectories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of scratchDirectories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 async function queueTick(delivery = context()): Promise<number> {
@@ -198,7 +200,9 @@ describe('durable offline write denominator', () => {
     database.close();
     database = createTestDatabase();
     for (const migration of MIGRATIONS.filter((entry) => entry.version <= 14)) {
-      for (const statement of migration.statements) await database.execAsync(statement);
+      for (const statement of migration.statements) {
+        await database.execAsync(statement);
+      }
       await migration.run?.(database);
     }
     await database.execAsync(`CREATE TABLE schema_version (id INTEGER PRIMARY KEY, version INTEGER NOT NULL);
@@ -270,14 +274,18 @@ describe('replay correlation', () => {
     const identities = new Set<string>();
     const fetch: GraphQLFetch = async (_query, variables, options) => {
       sends += 1;
-      if (!variables || typeof variables.input !== 'object') throw new Error('Missing tick input');
+      if (!variables || typeof variables.input !== 'object') {
+        throw new Error('Missing tick input');
+      }
       const uuid = (variables.input as { uuid: string }).uuid;
       if (!identities.has(uuid)) {
         identities.add(uuid);
         serverRows += 1;
       }
       expect(options?.offlineWriteDeliveryId).toBe('opaque-measurement-id');
-      if (sends === 1) throw new Error('Network request failed');
+      if (sends === 1) {
+        throw new Error('Network request failed');
+      }
       return { saveTick: { uuid } } as never;
     };
     await drainMutationQueue(database, { invalidateQueries: vi.fn() }, fetch, {

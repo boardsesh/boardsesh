@@ -377,9 +377,12 @@ describe('durable partner webhook lifecycle', () => {
     const deadline = Date.now() + 5000;
     for (;;) {
       const { horizon } = await db.transaction(readLogbookFeedState);
-      if (BigInt(horizon) > BigInt(secondChange.txid)) break;
-      if (Date.now() >= deadline)
+      if (BigInt(horizon) > BigInt(secondChange.txid)) {
+        break;
+      }
+      if (Date.now() >= deadline) {
         throw new Error(`Logbook horizon ${horizon} did not pass inserted change ${secondChange.txid}`);
+      }
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
     await produceLogbookWebhookEvents();
@@ -660,8 +663,9 @@ describe('partner webhook delivery fairness', () => {
       .update(oauthClientWebhooks)
       .set({ failingSince: new Date(clock - 3_600_000), lastFailureAt: new Date(clock - 3_600_000) })
       .where(eq(oauthClientWebhooks.clientId, state.clientId));
-    for (let attempt = 0; attempt < 5; attempt++)
+    for (let attempt = 0; attempt < 5; attempt++) {
       await deliverPartnerWebhook(await pendingDelivery(state), { boss: fakeBoss(), send: slowOk, now: () => clock });
+    }
     expect(slowOk).toHaveBeenCalledTimes(5);
     const paused = await readEndpointState(state.clientId);
     expect(paused).toMatchObject({ strikes: 5, pauseLevel: 0 });
@@ -762,7 +766,9 @@ describe('partner webhook delivery fairness', () => {
     const byCreation = await pendingDelivery(state, 'logbook.changed', 1, { createdAt: old });
     const byEvent = await pendingDelivery(state, 'workout.completed', 1, { eventOccurredAt: old });
     const revocation = await pendingDelivery(state, 'connection.revoked', 1, { createdAt: old, eventOccurredAt: old });
-    for (const id of [byCreation, byEvent, revocation]) await deliverPartnerWebhook(id, { boss: fakeBoss(), send });
+    for (const id of [byCreation, byEvent, revocation]) {
+      await deliverPartnerWebhook(id, { boss: fakeBoss(), send });
+    }
     expect(await readDelivery(byCreation)).toMatchObject({ status: 'failed', lastError: 'expired', attempts: 0 });
     expect(await readDelivery(byEvent)).toMatchObject({ status: 'failed', lastError: 'expired', attempts: 0 });
     expect(await readDelivery(revocation)).toMatchObject({ status: 'delivered' });
@@ -937,7 +943,7 @@ describe('partner webhook delivery fairness', () => {
   it('coalesces waiting logbook hints for one connection into the oldest, keeping its place', async () => {
     const state = await fixture();
     const times = [3, 2, 1].map((minutes) => new Date(Date.now() - minutes * 60_000));
-    for (const occurredAt of times)
+    for (const occurredAt of times) {
       await db.insert(partnerWebhookOutbox).values({
         clientId: state.clientId,
         connectionId: state.connectionId,
@@ -946,6 +952,7 @@ describe('partner webhook delivery fairness', () => {
         subject: 'usr_one',
         occurredAt,
       });
+    }
     const boss = fakeBoss();
     await relayPartnerWebhookEvents(boss as unknown as PgBoss);
     const deliveries = await db.select().from(webhookDeliveries).where(eq(webhookDeliveries.clientId, state.clientId));
@@ -1135,7 +1142,9 @@ describe('partner webhook verification and console checks', () => {
 
   it('limits console checks to ten an hour per app', async () => {
     const state = await fixture();
-    for (let index = 0; index < 10; index++) await enqueueOwnedWebhookTest(database, state.owner, state.clientId);
+    for (let index = 0; index < 10; index++) {
+      await enqueueOwnedWebhookTest(database, state.owner, state.clientId);
+    }
     await expect(enqueueOwnedWebhookTest(database, state.owner, state.clientId)).rejects.toThrow('in the last hour');
   });
 });

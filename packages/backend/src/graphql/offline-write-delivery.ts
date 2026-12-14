@@ -18,7 +18,9 @@ export function parseOfflineWriteDeliveryId(candidate: string | null): string | 
 }
 
 export function parseOfflineWriteRelease(candidate: string | null): OfflineWriteRelease | undefined {
-  if (candidate === null || candidate.length > 2048) return undefined;
+  if (candidate === null || candidate.length > 2048) {
+    return undefined;
+  }
   try {
     const parsed = OfflineWriteReleaseSchema.safeParse(JSON.parse(candidate) as unknown);
     return parsed.success ? parsed.data : undefined;
@@ -84,16 +86,22 @@ export function observeOfflineWriteResolver(
       }
       throw error;
     }
-    if (identity && result !== undefined && result !== null) await recordSafely({ ...identity, accepted: true });
+    if (identity && result !== undefined && result !== null) {
+      await recordSafely({ ...identity, accepted: true });
+    }
     return result;
   };
 }
 
 export function instrumentOfflineWriteDelivery(schema: GraphQLSchema): void {
   const fields = schema.getMutationType()?.getFields();
-  if (!fields) return;
+  if (!fields) {
+    return;
+  }
   for (const operation of Object.keys(OFFLINE_WRITE_OPERATIONS) as OfflineWriteOperation[]) {
     const field = fields[operation];
-    if (field?.resolve) field.resolve = observeOfflineWriteResolver(operation, field.resolve);
+    if (field?.resolve) {
+      field.resolve = observeOfflineWriteResolver(operation, field.resolve);
+    }
   }
 }

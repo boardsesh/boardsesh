@@ -23,7 +23,9 @@ const CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
 let cleanupHandle: ReturnType<typeof setInterval> | null = null;
 
 async function runCleanupTick(): Promise<void> {
-  if (!isApnsConfigured()) return;
+  if (!isApnsConfigured()) {
+    return;
+  }
   const cutoff = new Date(Date.now() - STALE_TOKEN_AGE_MS);
   try {
     const result = await db
@@ -43,7 +45,9 @@ async function runCleanupTick(): Promise<void> {
 
 /** Start the periodic stale-token cleanup loop. */
 export function startApnsStaleTokenCleanup(): void {
-  if (cleanupHandle !== null) return;
+  if (cleanupHandle !== null) {
+    return;
+  }
   logger.info(
     `[APNs Cleanup] Started (interval=${String(CLEANUP_INTERVAL_MS)}ms, ` +
       `staleAfter=${String(STALE_TOKEN_AGE_MS / (24 * 60 * 60 * 1000))}d)`,
@@ -57,7 +61,9 @@ export function startApnsStaleTokenCleanup(): void {
       logger.error('[APNs Cleanup] Initial tick failed:', error);
     });
   }, 60 * 1000);
-  if (typeof initialDelay.unref === 'function') initialDelay.unref();
+  if (typeof initialDelay.unref === 'function') {
+    initialDelay.unref();
+  }
 
   cleanupHandle = setInterval(() => {
     runCleanupTick().catch((error) => {
@@ -65,11 +71,15 @@ export function startApnsStaleTokenCleanup(): void {
     });
   }, CLEANUP_INTERVAL_MS);
 
-  if (typeof cleanupHandle.unref === 'function') cleanupHandle.unref();
+  if (typeof cleanupHandle.unref === 'function') {
+    cleanupHandle.unref();
+  }
 }
 
 export function stopApnsStaleTokenCleanup(): void {
-  if (cleanupHandle === null) return;
+  if (cleanupHandle === null) {
+    return;
+  }
   clearInterval(cleanupHandle);
   cleanupHandle = null;
   logger.info('[APNs Cleanup] Stopped');

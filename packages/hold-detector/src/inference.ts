@@ -15,7 +15,9 @@ export class InferenceRunner {
   }
 
   async start(timeoutMs = 120_000): Promise<void> {
-    if (this.worker) return;
+    if (this.worker) {
+      return;
+    }
     const worker = new Worker(new URL('./inference-bootstrap.mjs', import.meta.url), {
       workerData: this.options,
       execArgv: [],
@@ -24,7 +26,9 @@ export class InferenceRunner {
     // Keep listeners even between jobs: an idle native crash must not become
     // an unhandled EventEmitter error or leave a dead worker marked healthy.
     const clearWorker = () => {
-      if (this.worker === worker) this.worker = null;
+      if (this.worker === worker) {
+        this.worker = null;
+      }
     };
     worker.on('error', clearWorker);
     worker.once('exit', clearWorker);
@@ -41,7 +45,9 @@ export class InferenceRunner {
       };
       const fail = () => {
         cleanup();
-        if (this.worker === worker) this.worker = null;
+        if (this.worker === worker) {
+          this.worker = null;
+        }
         void worker.terminate();
         reject(new Error('INFERENCE_FAILED'));
       };
@@ -63,17 +69,23 @@ export class InferenceRunner {
   }
 
   async run(photo: Buffer): Promise<DetectResult> {
-    if (this.active) throw new Error('INFERENCE_BUSY');
+    if (this.active) {
+      throw new Error('INFERENCE_BUSY');
+    }
     this.active = true;
     const deadline = Date.now() + 90_000;
     try {
       await this.start(90_000);
       const worker = this.worker;
-      if (!worker) throw new Error('INFERENCE_NOT_READY');
+      if (!worker) {
+        throw new Error('INFERENCE_NOT_READY');
+      }
       const response = this.waitFor(worker, Math.max(1, deadline - Date.now()), 'result');
       worker.postMessage(photo);
       const result = await response;
-      if (!result) throw new Error('INFERENCE_EMPTY_RESULT');
+      if (!result) {
+        throw new Error('INFERENCE_EMPTY_RESULT');
+      }
       return result;
     } finally {
       this.active = false;
@@ -83,6 +95,8 @@ export class InferenceRunner {
   async stop(): Promise<void> {
     const worker = this.worker;
     this.worker = null;
-    if (worker) await worker.terminate();
+    if (worker) {
+      await worker.terminate();
+    }
   }
 }

@@ -46,10 +46,14 @@ export function decodeRfDetr(outputs: RfDetrOutputs, options: DecodeOptions): De
     let bestLogit = -Infinity;
     for (let klass = 0; klass < classes; klass += 1) {
       const logit = outputs.logits[query * classes + klass];
-      if (logit > bestLogit) bestLogit = logit;
+      if (logit > bestLogit) {
+        bestLogit = logit;
+      }
     }
     const score = 1 / (1 + Math.exp(-bestLogit));
-    if (!(score >= scoreThreshold)) continue;
+    if (!(score >= scoreThreshold)) {
+      continue;
+    }
 
     const centreX = outputs.boxes[query * 4];
     const centreY = outputs.boxes[query * 4 + 1];
@@ -86,19 +90,27 @@ export function decodeRfDetr(outputs: RfDetrOutputs, options: DecodeOptions): De
  */
 function planMasks(outputs: RfDetrOutputs): { width: number; height: number; cells: number } | null {
   const { masks, masksShape } = outputs;
-  if (!masks || !masksShape || masksShape.length < 3) return null;
+  if (!masks || !masksShape || masksShape.length < 3) {
+    return null;
+  }
   const width = masksShape[masksShape.length - 1];
   const height = masksShape[masksShape.length - 2];
-  if (!(width > 0) || !(height > 0)) return null;
+  if (!(width > 0) || !(height > 0)) {
+    return null;
+  }
   return { width, height, cells: width * height };
 }
 
 /** `subarray` when the runtime handed back a typed array, a copy when it did not. */
 function subarray(source: ArrayLike<number>, start: number, length: number): ArrayLike<number> {
   const typed = source as { subarray?: (from: number, to: number) => ArrayLike<number> };
-  if (typeof typed.subarray === 'function') return typed.subarray(start, start + length);
+  if (typeof typed.subarray === 'function') {
+    return typed.subarray(start, start + length);
+  }
   const copy = new Float32Array(length);
-  for (let index = 0; index < length; index += 1) copy[index] = source[start + index];
+  for (let index = 0; index < length; index += 1) {
+    copy[index] = source[start + index];
+  }
   return copy;
 }
 

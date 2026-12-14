@@ -4,8 +4,9 @@ import type { ConnectionContext } from '@boardsesh/shared-schema';
 
 vi.mock('../graphql/resolvers/shared/helpers', () => ({
   requireAuthenticated(context: ConnectionContext) {
-    if (!context.isAuthenticated || !context.userId)
+    if (!context.isAuthenticated || !context.userId) {
       throw new GraphQLError('Sign in', { extensions: { code: 'UNAUTHENTICATED' } });
+    }
   },
   applyRateLimit: vi.fn().mockResolvedValue(undefined),
   validateInput: (schema: { parse(input: unknown): unknown }, input: unknown) => schema.parse(input),

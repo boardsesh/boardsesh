@@ -205,18 +205,26 @@ const REPORT_DEDUP_WINDOW_MS = 10_000;
 const PLAUSIBLE_EPOCH_MS_FLOOR = 1_600_000_000_000;
 
 function parsePlausibleFirstSeenMs(raw: string | null): number | null {
-  if (raw === null) return null;
+  if (raw === null) {
+    return null;
+  }
   const firstSeen = Number(raw);
-  if (!Number.isFinite(firstSeen) || firstSeen < PLAUSIBLE_EPOCH_MS_FLOOR) return null;
+  if (!Number.isFinite(firstSeen) || firstSeen < PLAUSIBLE_EPOCH_MS_FLOOR) {
+    return null;
+  }
   return firstSeen;
 }
 
 /** Parse `board:{id}:cleared` (an HGETALL reply); null when absent or malformed. */
 function parseStoredBoardClear(raw: unknown): StoredBoardClear | null {
-  if (typeof raw !== 'object' || raw === null) return null;
+  if (typeof raw !== 'object' || raw === null) {
+    return null;
+  }
   const fields = raw as Record<string, unknown>;
   const seq = Number(fields.seq);
-  if (!Number.isSafeInteger(seq) || seq < 1 || typeof fields.clearedAt !== 'string') return null;
+  if (!Number.isSafeInteger(seq) || seq < 1 || typeof fields.clearedAt !== 'string') {
+    return null;
+  }
   const climbUuid = typeof fields.climbUuid === 'string' && fields.climbUuid !== '' ? fields.climbUuid : null;
   return { seq, clearedAt: fields.clearedAt, climbUuid };
 }
@@ -225,11 +233,15 @@ function parseStoredBoardClear(raw: unknown): StoredBoardClear | null {
 function newestStoredClimbSeq(entries: unknown[]): number {
   let newest = 0;
   for (const entry of entries) {
-    if (typeof entry !== 'string') continue;
+    if (typeof entry !== 'string') {
+      continue;
+    }
     try {
       const climb: unknown = JSON.parse(entry);
       const seq = typeof climb === 'object' && climb !== null ? (climb as { seq?: unknown }).seq : undefined;
-      if (typeof seq === 'number' && Number.isSafeInteger(seq)) newest = Math.max(newest, seq);
+      if (typeof seq === 'number' && Number.isSafeInteger(seq)) {
+        newest = Math.max(newest, seq);
+      }
     } catch {
       // A corrupt entry can't prove a climb superseded the clear; ignore it.
     }
@@ -254,7 +266,9 @@ function ageBoardLayersSnapshot(snapshot: BoardLayersSnapshot, nowMs = Date.now(
   });
   const stale =
     snapshot.stale || (Number.isFinite(observedAtMs) && elapsedSeconds >= BOARD_LAYERS_HEARTBEAT_GRACE_SECONDS);
-  if (layers.length === snapshot.layers.length && !stale && elapsedSeconds === 0) return snapshot;
+  if (layers.length === snapshot.layers.length && !stale && elapsedSeconds === 0) {
+    return snapshot;
+  }
   return { ...snapshot, layers, stale };
 }
 
@@ -386,7 +400,9 @@ export class BoardPresenceStore {
           throw new Error('nextBoardSeq pipeline returned null');
         }
         const [incrError, incrResult] = results[0];
-        if (incrError) throw incrError;
+        if (incrError) {
+          throw incrError;
+        }
         redisCandidate = incrResult as number;
       } catch (error) {
         if (this.deps.isRedisRequired()) {
@@ -450,7 +466,9 @@ export class BoardPresenceStore {
     if (candidateCameFromRedis && allocated > candidate) {
       try {
         const mirrored = await this.raiseBoardSeqToAtLeast(boardId, allocated);
-        if (mirrored === null) throw new Error('Redis became unavailable before the board sequence could be mirrored');
+        if (mirrored === null) {
+          throw new Error('Redis became unavailable before the board sequence could be mirrored');
+        }
       } catch (error) {
         // PostgreSQL has already reserved `allocated`, so this mirror is only
         // an acceleration hint: every later candidate is checked against the
@@ -555,7 +573,9 @@ export class BoardPresenceStore {
    * catches that. Public for direct unit testing.
    */
   async allocateBoardSeqAtLeast(boardId: string, floor: number): Promise<number | null> {
-    if (!this.deps.isRedisAvailable()) return null;
+    if (!this.deps.isRedisAvailable()) {
+      return null;
+    }
     const { publisher } = redisClientManager.getClients();
     const key = `board:${boardId}:seq`;
     const result = await publisher.eval(
@@ -574,7 +594,9 @@ export class BoardPresenceStore {
 
   /** Raise Redis to `floor` without consuming another sequence value. */
   private async raiseBoardSeqToAtLeast(boardId: string, floor: number): Promise<number | null> {
-    if (!this.deps.isRedisAvailable()) return null;
+    if (!this.deps.isRedisAvailable()) {
+      return null;
+    }
     const { publisher } = redisClientManager.getClients();
     const key = `board:${boardId}:seq`;
     const result = await publisher.eval(
@@ -639,7 +661,9 @@ export class BoardPresenceStore {
       const local = localSnapshot === null ? null : ageBoardLayersSnapshot(localSnapshot);
       return local !== null && (remote === null || local.seq > remote.seq) ? local : remote;
     } catch (error) {
-      if (this.deps.isRedisRequired()) throw error;
+      if (this.deps.isRedisRequired()) {
+        throw error;
+      }
       this.deps.logger.error('[PubSub] Failed to read board layers:', error);
       const local = this.readLocalBoardLayers(boardId);
       return local === null ? null : ageBoardLayersSnapshot(local);
@@ -657,7 +681,9 @@ export class BoardPresenceStore {
     claimToken: string,
   ): Promise<CommitBoardLayersResult> {
     if (!this.deps.isRedisAvailable()) {
-      if (this.deps.isRedisRequired()) throw new Error('Redis is required to commit board layers');
+      if (this.deps.isRedisRequired()) {
+        throw new Error('Redis is required to commit board layers');
+      }
       return this.commitLocalBoardLayers(boardId, snapshot, emitterId, claimToken);
     }
 
@@ -684,14 +710,18 @@ export class BoardPresenceStore {
         BOARD_MEMBERSHIP_TTL,
         boardLayersTtlSeconds(snapshot),
       );
-      if (typeof encodedResult !== 'string') throw new Error('Invalid board layer commit response');
+      if (typeof encodedResult !== 'string') {
+        throw new Error('Invalid board layer commit response');
+      }
       const result = CommitBoardLayersResultRedisSchema.parse(JSON.parse(encodedResult));
       const committedSnapshot = parseBoardLayersSnapshot(result.snapshot, boardId);
       this.localBoardLayers.delete(boardId);
       this.localBoardWriters.delete(boardId);
       return { ...result, snapshot: ageBoardLayersSnapshot(committedSnapshot) };
     } catch (error) {
-      if (this.deps.isRedisRequired()) throw error;
+      if (this.deps.isRedisRequired()) {
+        throw error;
+      }
       this.deps.logger.error('[PubSub] Failed to commit board layers, falling back to local:', error);
       return this.commitLocalBoardLayers(boardId, snapshot, emitterId, claimToken);
     }
@@ -745,7 +775,9 @@ export class BoardPresenceStore {
     }
     if (!this.deps.isRedisAvailable()) {
       const current = localBeforeRedis;
-      if (!current) return null;
+      if (!current) {
+        return null;
+      }
       if (current.ownerToken !== ownerToken || current.snapshot.stale || current.snapshot.seq >= staleSnapshot.seq) {
         return { snapshot: current.snapshot, changed: false };
       }
@@ -773,17 +805,22 @@ export class BoardPresenceStore {
         boardLayersTtlSeconds(staleSnapshot),
       );
       const result = String(encodedResult);
-      if (result === '') return null;
+      if (result === '') {
+        return null;
+      }
       return {
         changed: result[0] === '1',
         snapshot: parseBoardLayersSnapshot(result.slice(1), boardId),
       };
     } catch (error) {
-      if (this.deps.isRedisRequired()) throw error;
+      if (this.deps.isRedisRequired()) {
+        throw error;
+      }
       this.deps.logger.error('[PubSub] Failed to conditionally stale board layers:', error);
       const current = this.readLocalBoardLayersRecord(boardId);
-      if (!current || current.ownerToken !== ownerToken)
+      if (!current || current.ownerToken !== ownerToken) {
         return current ? { snapshot: current.snapshot, changed: false } : null;
+      }
       if (current.snapshot.stale || current.snapshot.seq >= staleSnapshot.seq) {
         return { snapshot: current.snapshot, changed: false };
       }
@@ -802,7 +839,9 @@ export class BoardPresenceStore {
 
   private readLocalBoardLayersRecord(boardId: string): LocalBoardLayersRecord | null {
     const local = this.localBoardLayers.get(boardId);
-    if (!local) return null;
+    if (!local) {
+      return null;
+    }
     if (local.expiresAtMs <= Date.now()) {
       this.localBoardLayers.delete(boardId);
       return null;
@@ -830,7 +869,9 @@ export class BoardPresenceStore {
    * Redis-only — returns false without Redis (the live event still goes out).
    */
   async commitBoardClear(boardId: string, clear: StoredBoardClear): Promise<boolean> {
-    if (!this.deps.isRedisAvailable()) return false;
+    if (!this.deps.isRedisAvailable()) {
+      return false;
+    }
     try {
       const { publisher } = redisClientManager.getClients();
       const stored = await publisher.eval(
@@ -851,7 +892,9 @@ export class BoardPresenceStore {
       );
       return stored === 1;
     } catch (error) {
-      if (this.deps.isRedisRequired()) throw error;
+      if (this.deps.isRedisRequired()) {
+        throw error;
+      }
       this.deps.logger.error('[PubSub] Failed to store board clear:', error);
       return false;
     }
@@ -870,7 +913,9 @@ export class BoardPresenceStore {
    * lit wall as dark for up to a week.
    */
   async getActiveBoardClear(boardId: string): Promise<StoredBoardClear | null> {
-    if (!this.deps.isRedisAvailable()) return null;
+    if (!this.deps.isRedisAvailable()) {
+      return null;
+    }
     try {
       const { publisher } = redisClientManager.getClients();
       const results = await publisher
@@ -879,12 +924,20 @@ export class BoardPresenceStore {
         .lrange(`board:${boardId}:history`, 0, BOARD_HISTORY_SIZE - 1)
         .get(`board:${boardId}:seq`)
         .exec();
-      if (!results) return null;
+      if (!results) {
+        return null;
+      }
       const [[clearError, clearRaw], [historyError, historyRaw], [seqError, seqRaw]] = results;
-      if (clearError || historyError || seqError) return null;
+      if (clearError || historyError || seqError) {
+        return null;
+      }
       const clear = parseStoredBoardClear(clearRaw);
-      if (!clear) return null;
-      if (!(Number(seqRaw) >= clear.seq)) return null;
+      if (!clear) {
+        return null;
+      }
+      if (!(Number(seqRaw) >= clear.seq)) {
+        return null;
+      }
       const newestHistorySeq = Array.isArray(historyRaw) ? newestStoredClimbSeq(historyRaw) : 0;
       return clear.seq > newestHistorySeq ? clear : null;
     } catch (error) {
@@ -901,7 +954,9 @@ export class BoardPresenceStore {
    * This read does not change the existing BLE/report write semantics.
    */
   async getBoardDiscoveryClimb(boardId: string): Promise<BoardDiscoveryClimb | null> {
-    if (!this.deps.isRedisAvailable()) return null;
+    if (!this.deps.isRedisAvailable()) {
+      return null;
+    }
     const invalidHistory = (reason: string): null => {
       this.deps.logger.warn('[PubSub] Invalid board discovery history; omitting lit preview', {
         event: 'board_discovery.invalid_history',
@@ -926,9 +981,13 @@ export class BoardPresenceStore {
         `board:${boardId}:cleared`,
         `board:${boardId}:seq`,
       );
-      if (!Array.isArray(snapshot) || snapshot.length !== 3) return null;
+      if (!Array.isArray(snapshot) || snapshot.length !== 3) {
+        return null;
+      }
       const [writer, entries, clearedSeqRaw] = snapshot;
-      if (typeof writer !== 'string' || writer.startsWith('conn:') || !Array.isArray(entries)) return null;
+      if (typeof writer !== 'string' || writer.startsWith('conn:') || !Array.isArray(entries)) {
+        return null;
+      }
 
       let newest: Record<string, unknown> | null = null;
       for (const entry of entries) {
@@ -936,7 +995,9 @@ export class BoardPresenceStore {
         // readable entry, so skipping could present an old climb as current.
         // Suppression lasts until the entry leaves this 50-item window or its
         // history TTL expires. Emit a structured, payload-free operator signal.
-        if (typeof entry !== 'string') return invalidHistory('non-string entry');
+        if (typeof entry !== 'string') {
+          return invalidHistory('non-string entry');
+        }
         let climb: unknown;
         try {
           climb = JSON.parse(entry);
@@ -950,7 +1011,9 @@ export class BoardPresenceStore {
         if (typeof candidate.seq !== 'number' || !Number.isSafeInteger(candidate.seq) || candidate.seq < 1) {
           return invalidHistory('invalid sequence');
         }
-        if (newest === null || candidate.seq > (newest.seq as number)) newest = candidate;
+        if (newest === null || candidate.seq > (newest.seq as number)) {
+          newest = candidate;
+        }
       }
       if (
         !newest ||
@@ -964,8 +1027,9 @@ export class BoardPresenceStore {
         !newest.frames ||
         typeof newest.angle !== 'number' ||
         !Number.isInteger(newest.angle)
-      )
+      ) {
         return null;
+      }
 
       return {
         uuid: newest.climbUuid,
@@ -1031,7 +1095,9 @@ export class BoardPresenceStore {
   private checkLocalBoardMembership(boardId: string, userId: string): boolean {
     const localKey = `${boardId}:${userId}`;
     const expiry = this.localBoardMembership.get(localKey);
-    if (expiry === undefined) return false;
+    if (expiry === undefined) {
+      return false;
+    }
     if (expiry <= Date.now()) {
       this.localBoardMembership.delete(localKey);
       return false;
@@ -1071,9 +1137,15 @@ export class BoardPresenceStore {
           throw new Error('getBoardReportGate pipeline returned null');
         }
         const [[membershipError, membershipRaw], [lastReportError, lastReportRaw], [writerError, writerRaw]] = results;
-        if (membershipError) throw membershipError;
-        if (lastReportError) throw lastReportError;
-        if (writerError) throw writerError;
+        if (membershipError) {
+          throw membershipError;
+        }
+        if (lastReportError) {
+          throw lastReportError;
+        }
+        if (writerError) {
+          throw writerError;
+        }
         const raw = membershipRaw as string | null;
         return {
           isMember: raw !== null,
@@ -1226,7 +1298,9 @@ export class BoardPresenceStore {
       }
 
       const [writerError, writerValue] = results[writerCommandIndex];
-      if (writerError) return { previousWriter: null, writerSlotOk: false, sessionBindingChanged, sessionBoardChanged };
+      if (writerError) {
+        return { previousWriter: null, writerSlotOk: false, sessionBindingChanged, sessionBoardChanged };
+      }
       return {
         previousWriter: (writerValue as string | null) ?? null,
         writerSlotOk: true,
@@ -1250,13 +1324,19 @@ export class BoardPresenceStore {
     const stillOwnsLocalWriter = () =>
       ownedLocalWriter !== null && this.readLocalBoardWriterRecord(boardId) === ownedLocalWriter;
     const clearLocal = async () => {
-      if (!stillOwnsLocalWriter()) return null;
+      if (!stillOwnsLocalWriter()) {
+        return null;
+      }
       const seq = await this.nextBoardSeq(boardId);
-      if (!stillOwnsLocalWriter()) return null;
+      if (!stillOwnsLocalWriter()) {
+        return null;
+      }
       this.localBoardWriters.delete(boardId);
       return seq;
     };
-    if (!this.deps.isRedisAvailable()) return clearLocal();
+    if (!this.deps.isRedisAvailable()) {
+      return clearLocal();
+    }
 
     const runScript = async (mode: 'reserve' | 'clear', reserved = 0): Promise<number> => {
       const { publisher } = redisClientManager.getClients();
@@ -1283,13 +1363,19 @@ export class BoardPresenceStore {
     try {
       candidate = await runScript(needsReservation ? 'reserve' : 'clear');
     } catch (error) {
-      if (this.deps.isRedisRequired()) throw error;
+      if (this.deps.isRedisRequired()) {
+        throw error;
+      }
       this.deps.logger.error('[PubSub] Failed to clear board writer:', error);
       return clearLocal();
     }
-    if (!candidate) return null;
+    if (!candidate) {
+      return null;
+    }
     if (!needsReservation) {
-      if (stillOwnsLocalWriter()) this.localBoardWriters.delete(boardId);
+      if (stillOwnsLocalWriter()) {
+        this.localBoardWriters.delete(boardId);
+      }
       return candidate;
     }
 
@@ -1301,10 +1387,14 @@ export class BoardPresenceStore {
       : await this.ensureBoardSeqClearOfDurableFloor(boardId, candidate);
     try {
       const cleared = await runScript('clear', seq);
-      if (cleared && stillOwnsLocalWriter()) this.localBoardWriters.delete(boardId);
+      if (cleared && stillOwnsLocalWriter()) {
+        this.localBoardWriters.delete(boardId);
+      }
       return cleared || null;
     } catch (error) {
-      if (this.deps.isRedisRequired()) throw error;
+      if (this.deps.isRedisRequired()) {
+        throw error;
+      }
       this.deps.logger.error('[PubSub] Failed to finalize board writer release:', error);
       return null;
     }
@@ -1312,12 +1402,16 @@ export class BoardPresenceStore {
 
   /** The board's current connection holder emitter id, or null when free. */
   async getBoardWriter(boardId: string): Promise<string | null> {
-    if (!this.deps.isRedisAvailable()) return this.readLocalBoardWriter(boardId);
+    if (!this.deps.isRedisAvailable()) {
+      return this.readLocalBoardWriter(boardId);
+    }
     try {
       const { publisher } = redisClientManager.getClients();
       return (await publisher.get(`board:${boardId}:writer`)) ?? this.readLocalBoardWriter(boardId);
     } catch (error) {
-      if (this.deps.isRedisRequired()) throw error;
+      if (this.deps.isRedisRequired()) {
+        throw error;
+      }
       this.deps.logger.error('[PubSub] Failed to get board writer:', error);
       return this.readLocalBoardWriter(boardId);
     }
@@ -1329,7 +1423,9 @@ export class BoardPresenceStore {
 
   private readLocalBoardWriterRecord(boardId: string): LocalBoardWriterRecord | null {
     const writer = this.localBoardWriters.get(boardId);
-    if (!writer) return null;
+    if (!writer) {
+      return null;
+    }
     if (writer.expiresAtMs <= Date.now()) {
       this.localBoardWriters.delete(boardId);
       return null;
@@ -1359,7 +1455,9 @@ export class BoardPresenceStore {
       const { publisher } = redisClientManager.getClients();
       return await publisher.get(`session:${sessionId}:board`);
     } catch (error) {
-      if (this.deps.isRedisRequired()) throw error;
+      if (this.deps.isRedisRequired()) {
+        throw error;
+      }
       this.deps.logger.error('[PubSub] Failed to get session board:', error);
       return null;
     }
@@ -1383,7 +1481,9 @@ export class BoardPresenceStore {
       const { publisher } = redisClientManager.getClients();
       return await publisher.get(`board:${boardId}:session`);
     } catch (error) {
-      if (this.deps.isRedisRequired()) throw error;
+      if (this.deps.isRedisRequired()) {
+        throw error;
+      }
       this.deps.logger.error('[PubSub] Failed to get board session:', error);
       return null;
     }
@@ -1395,7 +1495,9 @@ export class BoardPresenceStore {
    * this write (mirrors the Redis SET..GET path's `sessionBindingChanged`).
    */
   private rememberLocalSessionBoardBinding(sessionId: string | null, boardId: string): boolean {
-    if (!sessionId) return false;
+    if (!sessionId) {
+      return false;
+    }
     const previousBoundSession = this.readLocalBinding(this.localBoardSession, boardId);
     const expiresAtMs = Date.now() + BOARD_MEMBERSHIP_TTL * 1000;
     this.localSessionBoard.set(sessionId, { value: boardId, expiresAtMs });
@@ -1406,7 +1508,9 @@ export class BoardPresenceStore {
   /** Read + lazily evict an entry from a local binding map. */
   private readLocalBinding(map: Map<string, { value: string; expiresAtMs: number }>, key: string): string | null {
     const entry = map.get(key);
-    if (!entry) return null;
+    if (!entry) {
+      return null;
+    }
     if (entry.expiresAtMs <= Date.now()) {
       map.delete(key);
       return null;
@@ -1451,7 +1555,9 @@ export class BoardPresenceStore {
     for (const expiry of this.localBoardMembership.values()) {
       nextExpiry = nextExpiry === null ? expiry : Math.min(nextExpiry, expiry);
     }
-    if (nextExpiry === null) return;
+    if (nextExpiry === null) {
+      return;
+    }
 
     this.localBoardMembershipCleanupExpiry = nextExpiry;
     const cleanupDelay = Math.max(0, nextExpiry - Date.now());

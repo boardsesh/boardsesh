@@ -187,7 +187,9 @@ export const encodeAuroraEntries = (
     // [posLo, posHi, colour], so colour is the whole third byte. Both must be
     // re-read if either encoder's packing changes.
     const colourBits = isV2 ? encoded[1] & 0xfc : encoded[2];
-    if (colourBits !== 0) ledsWithColour++;
+    if (colourBits !== 0) {
+      ledsWithColour++;
+    }
   }
 
   // All LEDs overflowed the v2 10-bit limit — return empty packet so the caller
@@ -203,8 +205,9 @@ export const encodeAuroraEntries = (
   }
 
   resultArray.push(messageBody);
-  if (resultArray.length === 1) resultArray[0][0] = cmds.only;
-  else {
+  if (resultArray.length === 1) {
+    resultArray[0][0] = cmds.only;
+  } else {
     resultArray[0][0] = cmds.first;
     resultArray[resultArray.length - 1][0] = cmds.last;
   }

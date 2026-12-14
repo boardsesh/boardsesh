@@ -207,7 +207,9 @@ describe('cncCatalog', () => {
 
     expect(byKey.get('kickerMatClearanceMm')).toMatchObject({ kickerOnly: true });
     for (const [key, option] of byKey) {
-      if (key === 'kickerMatClearanceMm') continue;
+      if (key === 'kickerMatClearanceMm') {
+        continue;
+      }
       expect(option.kickerOnly).toBe(false);
     }
   });

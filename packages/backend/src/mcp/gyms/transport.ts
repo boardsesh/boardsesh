@@ -54,10 +54,13 @@ function toolName(body: unknown): string | undefined {
     !('method' in body) ||
     body.method !== 'tools/call' ||
     !('params' in body)
-  )
+  ) {
     return;
+  }
   const params = body.params;
-  if (typeof params !== 'object' || params === null || !('name' in params) || typeof params.name !== 'string') return;
+  if (typeof params !== 'object' || params === null || !('name' in params) || typeof params.name !== 'string') {
+    return;
+  }
   return /^[a-zA-Z0-9_-]{1,100}$/.test(params.name) ? params.name : undefined;
 }
 
@@ -76,14 +79,20 @@ export function createGymMcpHandler({
   const pendingAuthByAddress = new Map<string, number>();
 
   return async (req, res) => {
-    if (!isApiHost(req.headers.host)) return false;
+    if (!isApiHost(req.headers.host)) {
+      return false;
+    }
     const pathname = (req.url ?? '').split('?')[0];
     if (pathname === GYM_MCP_STATUS_PATH && (req.method === 'GET' || req.method === 'HEAD')) {
       reply(res, 200, req.method === 'HEAD' ? undefined : { enabled, invitationRequired: enabled && mode === 'pilot' });
       return true;
     }
-    if (pathname !== GYM_MCP_PATH && pathname !== GYM_MCP_METADATA_PATH) return false;
-    if (!enabled && !held) return false;
+    if (pathname !== GYM_MCP_PATH && pathname !== GYM_MCP_METADATA_PATH) {
+      return false;
+    }
+    if (!enabled && !held) {
+      return false;
+    }
     if (held) {
       reply(res, 503, { error: 'temporarily_unavailable' }, { 'Retry-After': '60' });
       return true;
@@ -148,7 +157,9 @@ export function createGymMcpHandler({
     // client leaves during that lookup, the cancellation is observed afterward.
     void cancelled.catch(() => undefined);
     function cancelRequest(): void {
-      if (requestAbort.signal.aborted) return;
+      if (requestAbort.signal.aborted) {
+        return;
+      }
       requestAbort.abort();
       rejectCancellation(requestAbort.signal.reason);
       // SDK 2.4's direct legacy HTTP transport does not forward Request.signal
@@ -156,19 +167,28 @@ export function createGymMcpHandler({
       void server?.close().catch(() => undefined);
     }
     function onResponseClose(): void {
-      if (!responseCompleted && !res.writableEnded) cancelRequest();
+      if (!responseCompleted && !res.writableEnded) {
+        cancelRequest();
+      }
     }
     req.once('aborted', cancelRequest);
     res.once?.('close', onResponseClose);
-    if (req.aborted || (res.destroyed && !res.writableEnded)) cancelRequest();
+    if (req.aborted || (res.destroyed && !res.writableEnded)) {
+      cancelRequest();
+    }
     const identity = getPartnerLimitIdentity(req);
     const authenticationAddress = identity.sharedEgress ?? identity.key;
     const ledger = new RateLimitLedger();
     function releaseAddress(): void {
-      if (reservedAddress === undefined) return;
+      if (reservedAddress === undefined) {
+        return;
+      }
       const remaining = (pendingAuthByAddress.get(reservedAddress) ?? 1) - 1;
-      if (remaining > 0) pendingAuthByAddress.set(reservedAddress, remaining);
-      else pendingAuthByAddress.delete(reservedAddress);
+      if (remaining > 0) {
+        pendingAuthByAddress.set(reservedAddress, remaining);
+      } else {
+        pendingAuthByAddress.delete(reservedAddress);
+      }
       reservedAddress = undefined;
     }
     try {
@@ -237,7 +257,9 @@ export function createGymMcpHandler({
       const headers = new Headers();
       for (const headerName of ['accept', 'content-type', 'mcp-protocol-version', 'mcp-session-id']) {
         const header = req.headers[headerName];
-        if (typeof header === 'string') headers.set(headerName, header);
+        if (typeof header === 'string') {
+          headers.set(headerName, header);
+        }
       }
       const transport = new WebStandardStreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
@@ -261,8 +283,12 @@ export function createGymMcpHandler({
         ),
         cancelled,
       ]);
-      for (const [headerName, header] of response.headers) res.setHeader(headerName, header);
-      for (const [headerName, header] of Object.entries(ledger.headers())) res.setHeader(headerName, header);
+      for (const [headerName, header] of response.headers) {
+        res.setHeader(headerName, header);
+      }
+      for (const [headerName, header] of Object.entries(ledger.headers())) {
+        res.setHeader(headerName, header);
+      }
       res.setHeader('Cache-Control', 'no-store');
       res.writeHead(response.status);
       res.end(Buffer.from(await response.arrayBuffer()));
@@ -277,23 +303,32 @@ export function createGymMcpHandler({
         reply(res, error.status, { error: 'invalid_request', message: error.message });
       } else {
         const busyReason = partnerBusyReason(getPostgresErrorCode(error));
-        if (busyReason) recordPartnerBusyRefusal('mcp', busyReason);
+        if (busyReason) {
+          recordPartnerBusyRefusal('mcp', busyReason);
+        }
         logger.error('Gym MCP request failed', {
           requestId,
           errorName: error instanceof Error ? error.name : 'unknown',
         });
-        if (!res.headersSent) reply(res, 503, { error: 'temporarily_unavailable' }, { 'Retry-After': '2' });
+        if (!res.headersSent) {
+          reply(res, 503, { error: 'temporarily_unavailable' }, { 'Retry-After': '2' });
+        }
       }
     } finally {
       req.off('aborted', cancelRequest);
       res.off?.('close', onResponseClose);
       await lifetime.finish();
       releaseAddress();
-      if (reservedRequest) activeRequests -= 1;
+      if (reservedRequest) {
+        activeRequests -= 1;
+      }
       if (reservedConnection) {
         const remaining = (activeByConnection.get(reservedConnection) ?? 1) - 1;
-        if (remaining > 0) activeByConnection.set(reservedConnection, remaining);
-        else activeByConnection.delete(reservedConnection);
+        if (remaining > 0) {
+          activeByConnection.set(reservedConnection, remaining);
+        } else {
+          activeByConnection.delete(reservedConnection);
+        }
       }
       await server?.close();
       recordPublicApiRequest(principal?.clientId, 'mcp', res.statusCode, performance.now() - startedAt);

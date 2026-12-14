@@ -13,7 +13,9 @@ function answer(enabled: boolean): Response {
 
 function requestBody(index = 0): unknown {
   const body = fetchMock.mock.calls[index][1]?.body;
-  if (typeof body !== 'string') throw new Error('Expected a JSON request body');
+  if (typeof body !== 'string') {
+    throw new Error('Expected a JSON request body');
+  }
   return JSON.parse(body) as unknown;
 }
 

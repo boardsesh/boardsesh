@@ -20,7 +20,9 @@ function* errorChain(error: unknown): Generator<ErrorRecord> {
 
 export function getPostgresErrorCode(error: unknown): string | undefined {
   for (const errorRecord of errorChain(error)) {
-    if (typeof errorRecord.code === 'string') return errorRecord.code;
+    if (typeof errorRecord.code === 'string') {
+      return errorRecord.code;
+    }
   }
   return undefined;
 }
@@ -28,13 +30,19 @@ export function getPostgresErrorCode(error: unknown): string | undefined {
 export function getPostgresConstraintName(error: unknown): string | undefined {
   for (const errorRecord of errorChain(error)) {
     const constraint = errorRecord.constraint ?? errorRecord.constraint_name;
-    if (typeof constraint === 'string') return constraint;
+    if (typeof constraint === 'string') {
+      return constraint;
+    }
   }
   return undefined;
 }
 
 export function isUniqueViolation(error: unknown, constraintName?: string): boolean {
-  if (getPostgresErrorCode(error) !== '23505') return false;
-  if (!constraintName) return true;
+  if (getPostgresErrorCode(error) !== '23505') {
+    return false;
+  }
+  if (!constraintName) {
+    return true;
+  }
   return getPostgresConstraintName(error) === constraintName;
 }

@@ -135,7 +135,9 @@ async function buildExistingIndex(
   let currentUuid: string | null = null;
   let currentHolds: { holdId: number; holdState: string }[] = [];
   const flush = () => {
-    if (currentUuid !== null) fingerprintByUuid.set(currentUuid, fingerprintFromHolds(currentHolds));
+    if (currentUuid !== null) {
+      fingerprintByUuid.set(currentUuid, fingerprintFromHolds(currentHolds));
+    }
   };
   const holdCursor = client<{ climb_uuid: string; hold_id: number; hold_state: string }[]>`
     SELECT climb_uuid, hold_id, hold_state
@@ -249,8 +251,11 @@ export function parseCatalogCliArgs(argv: string[]): CatalogCliArgs {
       continue;
     }
     if (BOOLEAN_FLAGS.has(arg)) {
-      if (arg === '--dry-run') dryRun = true;
-      else if (arg === '--help') help = true;
+      if (arg === '--dry-run') {
+        dryRun = true;
+      } else if (arg === '--help') {
+        help = true;
+      }
       continue;
     }
     if (VALUE_FLAGS.has(arg)) {
@@ -266,14 +271,18 @@ export function parseCatalogCliArgs(argv: string[]): CatalogCliArgs {
       }
       if (arg === '--holdsetup') {
         const parsed = Number(value);
-        if (!Number.isInteger(parsed)) throw new Error(`${arg} needs an integer, got "${value}"`);
+        if (!Number.isInteger(parsed)) {
+          throw new Error(`${arg} needs an integer, got "${value}"`);
+        }
         holdsetup = parsed;
       } else if (arg === '--report-json') {
         reportJsonPath = value;
       }
       continue;
     }
-    if (arg.startsWith('-')) throw new Error(`Unknown flag: ${arg}`);
+    if (arg.startsWith('-')) {
+      throw new Error(`Unknown flag: ${arg}`);
+    }
     positional.push(arg);
   }
 
@@ -332,7 +341,9 @@ async function importMoonBoardCatalog() {
         // A run a scheduler cannot verify is a failed run from its point of
         // view, even when the import itself succeeded.
         runError = runError ?? (writeError instanceof Error ? writeError.message : String(writeError));
-        if (exitCode === 0) exitCode = 1;
+        if (exitCode === 0) {
+          exitCode = 1;
+        }
       }
     }
     process.exitCode = exitCode;
@@ -642,11 +653,15 @@ async function importMoonBoardCatalog() {
                 unlistedThisFile += unlistedRows.length;
               }
 
-              if (dryRun) throw DRY_RUN_ROLLBACK;
+              if (dryRun) {
+                throw DRY_RUN_ROLLBACK;
+              }
             });
           } catch (error) {
             // A dry run always lands here. Anything else is a real failure.
-            if (error !== DRY_RUN_ROLLBACK) throw error;
+            if (error !== DRY_RUN_ROLLBACK) {
+              throw error;
+            }
           }
 
           console.info(
@@ -780,7 +795,9 @@ async function importMoonBoardCatalog() {
     // database being unreachable, `postgres()`/`drizzle()` throwing, etc.
     runError = runError ?? (error instanceof Error ? error.message : String(error));
     console.error('❌ Import failed:', error);
-    if (exitCode === 0) exitCode = 1;
+    if (exitCode === 0) {
+      exitCode = 1;
+    }
   } finally {
     if (client !== undefined) {
       try {

@@ -261,9 +261,13 @@ async function loadFrozenCoefficients(db: JobDatabase): Promise<GradeCoefficient
       LIMIT 1
     `,
   );
-  if (latest.length === 0) return null;
+  if (latest.length === 0) {
+    return null;
+  }
   const ageMs = Date.now() - new Date(latest[0].created_at).getTime();
-  if (ageMs > COEFF_MAX_AGE_DAYS * 24 * 3600 * 1000) return null;
+  if (ageMs > COEFF_MAX_AGE_DAYS * 24 * 3600 * 1000) {
+    return null;
+  }
 
   const rows = await readRows<CoefficientRow>(
     db,
@@ -412,14 +416,18 @@ async function loadContentPriorsFromFile(
   try {
     for await (const line of reader) {
       const trimmed = line.trim();
-      if (!trimmed) continue;
+      if (!trimmed) {
+        continue;
+      }
       total += 1;
       const parsed = parseContentPriorLine(trimmed, boardType);
       if (parsed.status === 'malformed') {
         malformed += 1;
         continue;
       }
-      if (parsed.status === 'skip') continue;
+      if (parsed.status === 'skip') {
+        continue;
+      }
       map.set(parsed.key, parsed.entry);
     }
   } finally {
@@ -482,7 +490,9 @@ function applyCappedStage2Evidence(
   coefficients: GradeCoefficients,
   evidence: Stage2Evidence | undefined,
 ): ClimbAngleObservation {
-  if (!finiteNumber(observation.difficultyAverage)) return observation;
+  if (!finiteNumber(observation.difficultyAverage)) {
+    return observation;
+  }
 
   const echoFraction = echoFractionFor(coefficients, observation.boardType);
   const rawEffectiveN = effectiveN(observation.ascensionistCount, echoFraction);
@@ -549,7 +559,9 @@ function pooledStage2Evidence(
   angle: number,
   stage2Evidence: Stage2EvidenceMap,
 ): Stage2Evidence | undefined {
-  if (!pooled) return undefined;
+  if (!pooled) {
+    return undefined;
+  }
   let raterWeighted = 0;
   let raterEffectiveN = 0;
   let behaviorWeighted = 0;
@@ -565,7 +577,9 @@ function pooledStage2Evidence(
       behaviorEffectiveN += evidence.behaviorEffectiveN;
     }
   }
-  if (raterEffectiveN === 0 && behaviorEffectiveN === 0) return undefined;
+  if (raterEffectiveN === 0 && behaviorEffectiveN === 0) {
+    return undefined;
+  }
   return {
     raterMean: raterEffectiveN > 0 ? raterWeighted / raterEffectiveN : null,
     raterEffectiveN,
@@ -721,7 +735,9 @@ async function computeBoard(
         LIMIT ${READ_PAGE_ROWS}
       `,
     );
-    if (rows.length === 0) break;
+    if (rows.length === 0) {
+      break;
+    }
     // Keep whole climb groups: drop the trailing (possibly split) climb unless
     // this is the final page.
     const isFinalPage = rows.length < READ_PAGE_ROWS;
@@ -732,7 +748,9 @@ async function computeBoard(
 
     let group: StatsRow[] = [];
     const flushGroup = () => {
-      if (group.length === 0) return;
+      if (group.length === 0) {
+        return;
+      }
       // Duplicated fingerprint → the whole group's pooled angle set stands in
       // for this climb's own rows (same physical problem, shared evidence).
       const fingerprintEvidence = group[0].hold_fingerprint
@@ -858,18 +876,24 @@ async function computeBoard(
           rawAverage: angleRows[i].observedMean,
           holdFingerprint: group[0].hold_fingerprint,
         });
-        if (angleRows[i].projectedAngle === true) projectedRows += 1;
+        if (angleRows[i].projectedAngle === true) {
+          projectedRows += 1;
+        }
       }
       group = [];
     };
     for (const row of effective) {
-      if (group.length > 0 && group[group.length - 1].climb_uuid !== row.climb_uuid) flushGroup();
+      if (group.length > 0 && group[group.length - 1].climb_uuid !== row.climb_uuid) {
+        flushGroup();
+      }
       group.push(row);
     }
     flushGroup();
 
     lastClimbUuid = effective[effective.length - 1].climb_uuid;
-    if (isFinalPage) break;
+    if (isFinalPage) {
+      break;
+    }
   }
   return { computed, isotonicStats, displayDeltaHygieneStats, projectedRows };
 }
@@ -879,12 +903,15 @@ function evaluateNoShock(computed: ComputedRow[]): GateResult {
   let violations = 0;
   let checked = 0;
   for (const row of computed) {
-    if (row.ascensionistCount < GATE_NO_SHOCK_MIN_ASCENTS || row.rawAverage === null || row.localGrade === null)
+    if (row.ascensionistCount < GATE_NO_SHOCK_MIN_ASCENTS || row.rawAverage === null || row.localGrade === null) {
       continue;
+    }
     checked += 1;
     // 1e-6 tolerance: the blend/isotonic clamps place grades exactly ON the
     // bound, and (x + 1.0) - x can exceed 1.0 by float noise.
-    if (Math.abs(row.localGrade - row.rawAverage) > GATE_NO_SHOCK_MAX_MOVE + 1e-6) violations += 1;
+    if (Math.abs(row.localGrade - row.rawAverage) > GATE_NO_SHOCK_MAX_MOVE + 1e-6) {
+      violations += 1;
+    }
   }
   return {
     gate: 'no_shock',
@@ -898,7 +925,9 @@ function evaluateNoShock(computed: ComputedRow[]): GateResult {
 function evaluateFingerprintConsistency(computed: ComputedRow[]): GateResult {
   const groups = new Map<string, { min: number; max: number; uuids: Set<string> }>();
   for (const row of computed) {
-    if (!row.holdFingerprint || row.localGrade === null) continue;
+    if (!row.holdFingerprint || row.localGrade === null) {
+      continue;
+    }
     const key = `${row.boardType}:${row.layoutId}:${row.holdFingerprint}:${row.angle}`;
     const group = groups.get(key) ?? { min: row.localGrade, max: row.localGrade, uuids: new Set<string>() };
     group.min = Math.min(group.min, row.localGrade);
@@ -909,9 +938,13 @@ function evaluateFingerprintConsistency(computed: ComputedRow[]): GateResult {
   let violations = 0;
   let multiGroups = 0;
   for (const group of groups.values()) {
-    if (group.uuids.size < 2) continue;
+    if (group.uuids.size < 2) {
+      continue;
+    }
     multiGroups += 1;
-    if (group.max - group.min > 1.0) violations += 1;
+    if (group.max - group.min > 1.0) {
+      violations += 1;
+    }
   }
   return evaluateFingerprintGate({ violations, groups: multiGroups });
 }
@@ -922,7 +955,9 @@ function computedRowKey(climbUuid: string, angle: number): string {
 
 function indexComputedRows(rows: ComputedRow[]): Map<string, ComputedRow> {
   const indexed = new Map<string, ComputedRow>();
-  for (const row of rows) indexed.set(computedRowKey(row.climbUuid, row.angle), row);
+  for (const row of rows) {
+    indexed.set(computedRowKey(row.climbUuid, row.angle), row);
+  }
   return indexed;
 }
 
@@ -957,7 +992,9 @@ function evaluateBehaviorEligibility(coefficients: GradeCoefficients): GateResul
   let modeledBoards = 0;
   for (const model of Object.values(coefficients.behaviorModel)) {
     modeledBoards += 1;
-    if (model.eligible) eligibleBoards += 1;
+    if (model.eligible) {
+      eligibleBoards += 1;
+    }
   }
   return {
     gate: 'behavior_eligibility',
@@ -998,7 +1035,9 @@ async function upsertGrades(
   let held = 0;
   let batch: (typeof boardClimbGrades.$inferInsert)[] = [];
   const flush = async () => {
-    if (batch.length === 0) return;
+    if (batch.length === 0) {
+      return;
+    }
     await db
       .insert(boardClimbGrades)
       .values(batch)
@@ -1028,7 +1067,9 @@ async function upsertGrades(
   // threshold, all of that climb's angles publish together.
   const publishClimb = new Map<string, boolean>();
   for (const row of computed) {
-    if (publishClimb.get(row.climbUuid)) continue;
+    if (publishClimb.get(row.climbUuid)) {
+      continue;
+    }
     const posteriorLike = {
       localGrade: row.localGrade,
       universalGrade: row.universalGrade,
@@ -1063,7 +1104,9 @@ async function upsertGrades(
       modelVersion: GRADE_MODEL_VERSION,
       coeffVersion: coefficients.coeffVersion,
     });
-    if (batch.length >= UPSERT_BATCH) await flush();
+    if (batch.length >= UPSERT_BATCH) {
+      await flush();
+    }
   }
   await flush();
   return { written, held };
@@ -1387,7 +1430,9 @@ async function validateOnly(
   }
   log.info('[grades] validate-only done (nothing written).');
   const blocking = blockingGates(gates);
-  if (blocking.length > 0) throw new GradeGatesFailedError(blocking);
+  if (blocking.length > 0) {
+    throw new GradeGatesFailedError(blocking);
+  }
   return gates;
 }
 
@@ -1580,7 +1625,9 @@ export async function runRefreshClimbGrades(options: RefreshClimbGradesOptions):
   const blocking = blockingGates(gates);
   if (dryRun) {
     log.info('[grades] dry run — no coefficients, gates, or grade rows written.');
-    if (blocking.length > 0) throw new GradeGatesFailedError(blocking);
+    if (blocking.length > 0) {
+      throw new GradeGatesFailedError(blocking);
+    }
     return { mode: 'dry-run', gates, published: [] };
   }
 

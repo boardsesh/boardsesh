@@ -66,25 +66,45 @@ export function serializeConsentCookieValue(record: ConsentRecord): string {
  * {@link needsPrompt} are where an old version stops counting.
  */
 export function parseConsentCookieValue(raw: string | null | undefined): ConsentRecord | null {
-  if (typeof raw !== 'string') return null;
+  if (typeof raw !== 'string') {
+    return null;
+  }
   const value = raw.trim();
-  if (value.length === 0 || value.length > MAX_COOKIE_VALUE_LENGTH) return null;
+  if (value.length === 0 || value.length > MAX_COOKIE_VALUE_LENGTH) {
+    return null;
+  }
 
   const parts = value.split('.');
-  if (parts.length !== 4 && parts.length !== 5) return null;
+  if (parts.length !== 4 && parts.length !== 5) {
+    return null;
+  }
   const [versionPart, choicePart, epochSecondsPart, sourcePart, basisPart] = parts;
-  if (basisPart !== undefined && basisPart !== CONSENT_COOKIE_REGION_DEFAULT_PART) return null;
+  if (basisPart !== undefined && basisPart !== CONSENT_COOKIE_REGION_DEFAULT_PART) {
+    return null;
+  }
 
   const versionMatch = VERSION_PART.exec(versionPart);
-  if (!versionMatch) return null;
-  if (!isAnalyticsConsentChoice(choicePart)) return null;
+  if (!versionMatch) {
+    return null;
+  }
+  if (!isAnalyticsConsentChoice(choicePart)) {
+    return null;
+  }
   // A region default is only ever "on"; any other combination was not written by us.
-  if (basisPart !== undefined && choicePart !== 'granted') return null;
-  if (!EPOCH_SECONDS_PART.test(epochSecondsPart)) return null;
-  if (!isConsentSource(sourcePart)) return null;
+  if (basisPart !== undefined && choicePart !== 'granted') {
+    return null;
+  }
+  if (!EPOCH_SECONDS_PART.test(epochSecondsPart)) {
+    return null;
+  }
+  if (!isConsentSource(sourcePart)) {
+    return null;
+  }
 
   const epochSeconds = Number(epochSecondsPart);
-  if (epochSeconds > MAX_EPOCH_SECONDS) return null;
+  if (epochSeconds > MAX_EPOCH_SECONDS) {
+    return null;
+  }
   const decidedAt = new Date(epochSeconds * 1000);
 
   const record: ConsentRecord = {

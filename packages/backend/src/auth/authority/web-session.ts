@@ -99,10 +99,13 @@ function captureIssue(input: WebSessionIssue) {
     !validDate(authenticatedAt) ||
     authenticatedAt.getTime() <= 0 ||
     authenticatedAt.getTime() > now.getTime()
-  )
+  ) {
     throw new CurrentStoreFoundationError('INVALID_COMMAND');
+  }
   const freshness = input.freshness ?? 'login';
-  if (freshness !== 'login' && freshness !== 'carried') throw new CurrentStoreFoundationError('INVALID_COMMAND');
+  if (freshness !== 'login' && freshness !== 'carried') {
+    throw new CurrentStoreFoundationError('INVALID_COMMAND');
+  }
   return {
     userId: input.userId,
     authenticatedAt,
@@ -143,8 +146,11 @@ export async function lockWebSessionAccounts(
   let presentedAccountExists = false;
   for (const { id } of accounts) {
     const account = transaction.select({ id: users.id }).from(users).where(eq(users.id, id));
-    if (id !== presentedUserId) await account.for(signingInStrength);
-    else presentedAccountExists = (await account.for('update')).length === 1;
+    if (id !== presentedUserId) {
+      await account.for(signingInStrength);
+    } else {
+      presentedAccountExists = (await account.for('update')).length === 1;
+    }
   }
   return { presentedAccountExists };
 }
@@ -163,15 +169,21 @@ export async function readPresentedWebSession(
   presented: PresentedWebSession | undefined,
   now: Date,
 ): Promise<FirstPartySession | undefined> {
-  if (!presented) return undefined;
+  if (!presented) {
+    return undefined;
+  }
   const credential = presentedWebCredential(presented);
   const outcome = await readFirstPartySession(transaction, credential, now, (userId) =>
     readLockedWebSubjectState(transaction, userId),
   );
-  if (outcome.status === 'unavailable') throw new Error('Web session authority unavailable');
+  if (outcome.status === 'unavailable') {
+    throw new Error('Web session authority unavailable');
+  }
   // A no-SID one is passed on too: `issueWebSession` ends only the row the
   // bridge made from it, never the account (B2a review).
-  if (outcome.status !== 'admitted') return undefined;
+  if (outcome.status !== 'admitted') {
+    return undefined;
+  }
   return outcome.session;
 }
 
@@ -218,9 +230,11 @@ export async function issueWebSession(
       expectedNormalizerVersion: request.authority.normalizerVersion,
       expectedWriterEpoch: request.authority.epoch,
     };
-    if (presented.requiresAccountCutoff)
+    if (presented.requiresAccountCutoff) {
       await endBridgedRowAlone(transaction, presented, request.now, expectedAuthority);
-    else await denyFirstPartySessionInTransaction(transaction, presented, request.now, expectedAuthority);
+    } else {
+      await denyFirstPartySessionInTransaction(transaction, presented, request.now, expectedAuthority);
+    }
   }
   const sessionId = randomUUID();
   const issued = newSessionToken();
@@ -269,7 +283,9 @@ export async function rollWebSession(
   now: Date,
 ): Promise<WebSessionRoll> {
   const rollAt = new Date(now.getTime());
-  if (!sessionId || !validDate(rollAt)) return { rolled: false };
+  if (!sessionId || !validDate(rollAt)) {
+    return { rolled: false };
+  }
   const accountGeneration = database
     .select({ generation: authSubjectCutoffs.generation })
     .from(authSubjectCutoffs)
@@ -333,8 +349,12 @@ export function presentedWebCredential(
   presented: PresentedWebSession,
   nextAuthSecret: string | undefined = process.env.NEXTAUTH_SECRET,
 ): FirstPartyCredential {
-  if (presented.kind === 'canonical-token') return { kind: 'canonical-token', token: presented.token };
-  if (!nextAuthSecret) throw new Error('Web session authority unavailable');
+  if (presented.kind === 'canonical-token') {
+    return { kind: 'canonical-token', token: presented.token };
+  }
+  if (!nextAuthSecret) {
+    throw new Error('Web session authority unavailable');
+  }
   return { kind: 'legacy-jwe', credential: presented.credential, secret: nextAuthSecret };
 }
 
@@ -372,11 +392,16 @@ export async function signOutWebSession(
   const request = { ...input, credential: { ...input.credential } };
   const expectedAuthority = captureExpectedAuthority(authority);
   const outcome = await readFirstPartySession(database, request.credential, now);
-  if (outcome.status === 'unavailable') throw new Error('Web session authority unavailable');
-  if (outcome.status === 'denied') return 'signed-out';
+  if (outcome.status === 'unavailable') {
+    throw new Error('Web session authority unavailable');
+  }
+  if (outcome.status === 'denied') {
+    return 'signed-out';
+  }
   const { session } = outcome;
-  if (session.userId !== request.expectedUserId || session.authSessionId !== request.expectedAuthSessionId)
+  if (session.userId !== request.expectedUserId || session.authSessionId !== request.expectedAuthSessionId) {
     return 'identity-changed';
+  }
   if (request.credential.kind === 'legacy-jwe' && session.requiresAccountCutoff) {
     await endBridgedRowOfLegacyCookie(database, session, now, expectedAuthority);
     return 'signed-out';
@@ -413,13 +438,17 @@ async function endBridgedRowAlone(
   expectedAuthority: ExpectedCurrentStoreAuthority,
 ): Promise<void> {
   const lineageId = session.lineageId;
-  if (!lineageId?.startsWith('credential:') || lineageId.startsWith('credential:native-refresh:')) return;
+  if (!lineageId?.startsWith('credential:') || lineageId.startsWith('credential:native-refresh:')) {
+    return;
+  }
   // A row under this id that the bridge did not make from this cookie is never touched.
   const [existing] = await transaction
     .select({ userId: authSession.userId, legacyLineageId: authSession.legacyLineageId })
     .from(authSession)
     .where(eq(authSession.id, session.authSessionId));
-  if (existing && (existing.userId !== session.userId || existing.legacyLineageId !== lineageId)) return;
+  if (existing && (existing.userId !== session.userId || existing.legacyLineageId !== lineageId)) {
+    return;
+  }
   await denyFirstPartySessionInTransaction(
     transaction,
     { ...session, requiresAccountCutoff: false },
@@ -537,15 +566,21 @@ export async function readWebSession(
   profileDisplay?: ProfileDisplayReader,
 ): Promise<WebSessionRead> {
   const outcome = await readFirstPartySession(database, credential, now);
-  if (outcome.status === 'unavailable') throw new Error('Web session authority unavailable');
-  if (outcome.status === 'denied') return { status: 'unauthenticated' };
+  if (outcome.status === 'unavailable') {
+    throw new Error('Web session authority unavailable');
+  }
+  if (outcome.status === 'denied') {
+    return { status: 'unauthenticated' };
+  }
   const { session } = outcome;
   const [account] = await database
     .select({ email: users.email, name: users.name, image: users.image })
     .from(users)
     .where(eq(users.id, session.userId));
   // The reader admitted it a moment ago; an account gone since is signed out.
-  if (!account) return { status: 'unauthenticated' };
+  if (!account) {
+    return { status: 'unauthenticated' };
+  }
   const profile = profileDisplay ? await profileDisplay(session.userId) : undefined;
   return {
     status: 'active',
@@ -603,8 +638,12 @@ export async function bridgeWebSession(
     now,
     authority,
   );
-  if (bridged.status === 'unavailable') throw new Error('Web session authority unavailable');
-  if (bridged.status !== 'bridged') return { status: 'denied' };
+  if (bridged.status === 'unavailable') {
+    throw new Error('Web session authority unavailable');
+  }
+  if (bridged.status !== 'bridged') {
+    return { status: 'denied' };
+  }
   return {
     status: 'bridged',
     userId: bridged.session.userId,
@@ -638,17 +677,29 @@ export async function accessWebSession(
   tokenKey: BrowserAccessTokenKey,
   now = new Date(),
 ): Promise<WebSessionAccess> {
-  if (presented.kind !== 'canonical-token') return { status: 'unauthenticated', reason: 'bridge_required' };
+  if (presented.kind !== 'canonical-token') {
+    return { status: 'unauthenticated', reason: 'bridge_required' };
+  }
   const credential = { kind: 'canonical-token', token: presented.token } as const;
   const before = await readFirstPartySession(database, credential, now);
-  if (before.status === 'unavailable') throw new Error('Web session authority unavailable');
-  if (before.status === 'denied') return { status: 'unauthenticated', reason: 'no_session' };
+  if (before.status === 'unavailable') {
+    throw new Error('Web session authority unavailable');
+  }
+  if (before.status === 'denied') {
+    return { status: 'unauthenticated', reason: 'no_session' };
+  }
   const roll = await rollWebSession(database, before.session.authSessionId, now);
   const after = await readFirstPartySession(database, credential, now);
-  if (after.status === 'unavailable') throw new Error('Web session authority unavailable');
-  if (after.status === 'denied') return { status: 'unauthenticated', reason: 'no_session' };
+  if (after.status === 'unavailable') {
+    throw new Error('Web session authority unavailable');
+  }
+  if (after.status === 'denied') {
+    return { status: 'unauthenticated', reason: 'no_session' };
+  }
   const issued = await issueBrowserAccessToken(tokenKey, after.session, now);
-  if (!issued) return { status: 'unauthenticated', reason: 'no_session' };
+  if (!issued) {
+    return { status: 'unauthenticated', reason: 'no_session' };
+  }
   return {
     status: 'active',
     session: after.session,

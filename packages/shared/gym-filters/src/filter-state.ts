@@ -94,7 +94,9 @@ export function setBoardTypesFilter<T extends GymBoardFilter>(filter: T, boardTy
   // the layout the climber just picked.
   const unchanged = deduped.length === current.length && deduped.every((type) => current.includes(type));
   const next = deduped.length > 0 ? deduped : undefined;
-  if (unchanged) return { ...filter, boardTypes: next };
+  if (unchanged) {
+    return { ...filter, boardTypes: next };
+  }
   // Any real change invalidates the tiers below, in BOTH directions. Widening
   // 1 -> 2 makes the ids ambiguous; narrowing 2 -> 1 or swapping one type for
   // another leaves ids that were never scoped to the survivor. Layout id 8 is a
@@ -111,7 +113,9 @@ export function toggleLayoutFilter<T extends GymBoardFilter>(filter: T, layoutId
   const current = filter.layoutIds ?? [];
   const next = current.includes(layoutId) ? current.filter((id) => id !== layoutId) : [...current, layoutId];
   const layoutIds = next.length > 0 ? next : undefined;
-  if (next.length === 1) return { ...filter, layoutIds };
+  if (next.length === 1) {
+    return { ...filter, layoutIds };
+  }
   return { ...filter, layoutIds, sizeIds: undefined };
 }
 

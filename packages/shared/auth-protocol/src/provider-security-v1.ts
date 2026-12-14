@@ -248,7 +248,11 @@ export function providerSecurityMode(
   environment: Readonly<Record<string, string | undefined>>,
 ): 'legacy' | 'backend-staging' {
   const mode = environment.CURRENT_STORE_PROVIDER_SECURITY_MODE;
-  if (!mode || mode === 'legacy') return 'legacy';
-  if (mode === 'backend-staging') return mode;
+  if (!mode || mode === 'legacy') {
+    return 'legacy';
+  }
+  if (mode === 'backend-staging') {
+    return mode;
+  }
   throw new Error('Invalid CURRENT_STORE_PROVIDER_SECURITY_MODE');
 }

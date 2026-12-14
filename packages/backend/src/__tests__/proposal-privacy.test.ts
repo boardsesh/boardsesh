@@ -62,10 +62,15 @@ beforeEach(() => {
       },
       then(resolve: (rows: unknown[]) => unknown) {
         let rows: unknown[] = [];
-        if (table === schema.users) rows = visibleProfiles;
-        if (table === schema.proposalVotes) rows = [{ proposalId: 1, value: 1, weight: 3 }];
-        if (table === schema.boardClimbs)
+        if (table === schema.users) {
+          rows = visibleProfiles;
+        }
+        if (table === schema.proposalVotes) {
+          rows = [{ proposalId: 1, value: 1, weight: 3 }];
+        }
+        if (table === schema.boardClimbs) {
           rows = [{ uuid: 'catalog-climb', boardType: 'kilter', name: 'Public climb', angle: null }];
+        }
         return Promise.resolve(rows).then(resolve);
       },
     };

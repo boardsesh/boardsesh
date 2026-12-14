@@ -102,9 +102,15 @@ export function recordPublicApiRequest(
 ): void {
   const bucket = bucketFor(clientId, surface);
   bucket.requests += 1;
-  if (status >= 400 && status < 500) bucket.clientErrors += 1;
-  if (status >= 500) bucket.serverErrors += 1;
-  if (status === 429) bucket.rateLimited += 1;
+  if (status >= 400 && status < 500) {
+    bucket.clientErrors += 1;
+  }
+  if (status >= 500) {
+    bucket.serverErrors += 1;
+  }
+  if (status === 429) {
+    bucket.rateLimited += 1;
+  }
   const boundary = LATENCY_BOUNDS_MS.findIndex((upperBound) => durationMs <= upperBound);
   bucket.latency[boundary === -1 ? LATENCY_BOUNDS_MS.length - 1 : boundary] += 1;
 }
@@ -125,20 +131,30 @@ function capAlertDue(appKey: string, now: number): boolean {
 
 /** Whether `key` may alert now; records it when so. The map never holds more than MAX_BUCKETS keys. */
 function alertDue(lastAlertAt: Map<string, number>, appKey: string, now: number, cooldownMs: number): boolean {
-  for (const [key, previous] of lastAlertAt) if (now - previous >= cooldownMs) lastAlertAt.delete(key);
+  for (const [key, previous] of lastAlertAt) {
+    if (now - previous >= cooldownMs) {
+      lastAlertAt.delete(key);
+    }
+  }
   const key = lastAlertAt.has(appKey) || lastAlertAt.size < MAX_BUCKETS ? appKey : OVERFLOW;
-  if (lastAlertAt.has(key)) return false;
+  if (lastAlertAt.has(key)) {
+    return false;
+  }
   lastAlertAt.set(key, now);
   return true;
 }
 
 /** Adds this minute to the app's hour, for apps authentication named. */
 function rememberMinute(bucket: UsageBucket, now: number): void {
-  if (bucket.requests === 0 || bucket.clientId === '(unauthenticated)' || bucket.clientId === OVERFLOW) return;
+  if (bucket.requests === 0 || bucket.clientId === '(unauthenticated)' || bucket.clientId === OVERFLOW) {
+    return;
+  }
   const appKey = `${bucket.surface}:${bucket.clientId}`;
   let window = appWindows.get(appKey);
   if (!window) {
-    if (appWindows.size >= MAX_BUCKETS) return;
+    if (appWindows.size >= MAX_BUCKETS) {
+      return;
+    }
     window = { clientId: bucket.clientId, surface: bucket.surface, minutes: [] };
     appWindows.set(appKey, window);
   }
@@ -180,13 +196,19 @@ function reportAppWindows(now: number): void {
       }),
       { requests: 0, clientErrors: 0, serverErrors: 0, rateLimited: 0 },
     );
-    if (totals.requests < minimumRequests) continue;
+    if (totals.requests < minimumRequests) {
+      continue;
+    }
     const overServerErrors = totals.serverErrors / totals.requests > serverErrorRatio;
     const overRateLimited =
       totals.rateLimited >= minimumRateLimited && totals.rateLimited / totals.requests > rateLimitedRatio;
     const overClientErrors = totals.clientErrors / totals.requests >= clientErrorRatio;
-    if (!overServerErrors && !overRateLimited && !overClientErrors) continue;
-    if (!alertDue(lastRatioAlertAt, appKey, now, ratioAlertCooldownMs)) continue;
+    if (!overServerErrors && !overRateLimited && !overClientErrors) {
+      continue;
+    }
+    if (!alertDue(lastRatioAlertAt, appKey, now, ratioAlertCooldownMs)) {
+      continue;
+    }
     logger.error('[public-api-usage] app needs attention', {
       client_id: window.clientId,
       surface: window.surface,
@@ -209,8 +231,11 @@ function reportBusyRefusals(now: number): void {
   const { busyRefusalsPerMinute, busyMinutesOutOfTen } = PARTNER_APP_ALERT_THRESHOLDS;
   for (const [family, minutes] of busyMinutes) {
     const recent = minutes.filter((at) => at > now - 10 * 60_000);
-    if (recent.length === 0) busyMinutes.delete(family);
-    else busyMinutes.set(family, recent);
+    if (recent.length === 0) {
+      busyMinutes.delete(family);
+    } else {
+      busyMinutes.set(family, recent);
+    }
   }
   for (const [family, counts] of takePartnerBusyRefusals()) {
     const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
@@ -219,7 +244,9 @@ function reportBusyRefusals(now: number): void {
     // minute. It is counted and logged, never paged on.
     const ours = total - counts.metadata_rate_limited - counts.app_share;
     const minutes = ours > 0 ? [...(busyMinutes.get(family) ?? []), now] : (busyMinutes.get(family) ?? []);
-    if (ours > 0) busyMinutes.set(family, minutes);
+    if (ours > 0) {
+      busyMinutes.set(family, minutes);
+    }
     const fields = { route_family: family, total, busy_minutes_of_last_10: minutes.length, ...counts };
     if (ours > 0 && (ours >= busyRefusalsPerMinute || minutes.length >= busyMinutesOutOfTen)) {
       logger.error('[public-api-usage] partner requests refused while busy', {
@@ -275,13 +302,17 @@ export function resetPublicApiUsageAlertsForTests(): void {
 }
 
 export function startPublicApiUsageReporter(): void {
-  if (reporter) return;
+  if (reporter) {
+    return;
+  }
   reporter = setInterval(flushPublicApiUsage, FLUSH_INTERVAL_MS);
   reporter.unref();
 }
 
 export function stopPublicApiUsageReporter(): void {
-  if (reporter) clearInterval(reporter);
+  if (reporter) {
+    clearInterval(reporter);
+  }
   reporter = undefined;
   flushPublicApiUsage();
 }

@@ -212,7 +212,9 @@ describe('hold, hole and physical LED mapping', () => {
       const below = configured.ledPositions.some((led) => led.y > bottom + 1e-6);
       if (!below) {
         for (const hole of mapping.holes) {
-          if (Math.abs(configured.holes[hole.holeIndex].y - bottom) > 1e-6) continue;
+          if (Math.abs(configured.holes[hole.holeIndex].y - bottom) > 1e-6) {
+            continue;
+          }
           expect(hole.ledIds.every((id) => byId.get(id)!.y >= bottom - 1e-6)).toBe(true);
         }
       }

@@ -148,7 +148,9 @@ describe('payload builders', () => {
     const decimalDegrees = /-?\d{1,3}\.\d{4,}/;
     for (const payload of EVERY_PAYLOAD) {
       for (const [key, value] of Object.entries(payload.properties)) {
-        if (typeof value !== 'string') continue;
+        if (typeof value !== 'string') {
+          continue;
+        }
         expect(coordinatePair.test(value), `${payload.name}.${key} = "${value}"`).toBe(false);
         expect(decimalDegrees.test(value), `${payload.name}.${key} = "${value}"`).toBe(false);
       }

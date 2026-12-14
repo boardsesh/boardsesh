@@ -20,8 +20,9 @@ describe('provider security proof boundaries', () => {
     expect(
       googleReauthenticationDeadline(authenticatedAt, seconds + 3600, new Date(now.getTime() + 1001), intentExpiry),
     ).toBeNull();
-    for (const unproved of [undefined, null, String(seconds), seconds + 1, seconds - 301, Number.NaN])
+    for (const unproved of [undefined, null, String(seconds), seconds + 1, seconds - 301, Number.NaN]) {
       expect(googleReauthenticationDeadline(unproved, seconds + 3600, now, intentExpiry)).toBeNull();
+    }
   });
 
   it('caps proof authority to the source token and operation deadlines', () => {

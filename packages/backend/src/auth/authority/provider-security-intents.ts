@@ -114,8 +114,9 @@ export async function createProviderSecurityIntent(
   const intentToken = randomBytes(32).toString('base64url');
   const recoveryToken = randomBytes(32).toString('base64url');
   const operationId = randomUUID();
-  if (action === 'link' && !runtime.methods.configuredProviders.includes(provider))
+  if (action === 'link' && !runtime.methods.configuredProviders.includes(provider)) {
     throw new ProviderSecurityRefusal('denied', 'provider_unavailable');
+  }
   return withProviderSecurityAuthority(database, runtime, async (transaction, authority) => {
     const { session } = await admitProviderActorInTransaction(transaction, authority, actor);
     requireCanonicalProviderActor(actor);
@@ -132,8 +133,9 @@ export async function createProviderSecurityIntent(
           gt(authProviderSecurityIntents.expiresAt, now),
         ),
       );
-    if ((live?.total ?? 0) >= PROVIDER_SECURITY_LIVE_INTENTS_PER_SESSION)
+    if ((live?.total ?? 0) >= PROVIDER_SECURITY_LIVE_INTENTS_PER_SESSION) {
       throw new ProviderSecurityRefusal('denied', 'too_many_pending');
+    }
     let providerSubject: string | null = null;
     if (action === 'unlink') {
       const methods = await bindIdentityAuthority(transaction, authority).listProviders(session.userId);
@@ -143,13 +145,19 @@ export async function createProviderSecurityIntent(
           providerMethodId(candidate) === methodId &&
           candidate.generation === session.generation,
       );
-      if (selected.length !== 1) throw new ProviderSecurityRefusal('denied', 'invalid_proof');
+      if (selected.length !== 1) {
+        throw new ProviderSecurityRefusal('denied', 'invalid_proof');
+      }
       providerSubject = selected[0].subject;
-    } else if (methodId !== null) throw new ProviderSecurityRefusal('denied', 'invalid_intent');
+    } else if (methodId !== null) {
+      throw new ProviderSecurityRefusal('denied', 'invalid_intent');
+    }
     const expiresAt = new Date(
       Math.min(now.getTime() + PROVIDER_SECURITY_INTENT_LIFETIME_MS, session.expiresAt.getTime()),
     );
-    if (expiresAt.getTime() <= now.getTime()) throw new ProviderSecurityRefusal('denied', 'expired');
+    if (expiresAt.getTime() <= now.getTime()) {
+      throw new ProviderSecurityRefusal('denied', 'expired');
+    }
     const intentHash = providerTokenHash(intentToken);
     await transaction.insert(authProviderSecurityIntents).values({
       intentHash,
@@ -197,15 +205,18 @@ export async function bindProviderSecurityFlow(
   const runtime = captureProviderSecurityRuntime(runtimeInput);
   const command = captureProviderBoundCommand(input, runtime.legacySecret);
   const { flowHash, nonceHash } = input;
-  if (nonceHash !== undefined && !runtime.methods.googleReauthenticationEnabled)
+  if (nonceHash !== undefined && !runtime.methods.googleReauthenticationEnabled) {
     throw new ProviderSecurityRefusal('reauthentication_unavailable', 'provider_unavailable');
+  }
   return withProviderSecurityAuthority(database, runtime, async (transaction, authority) => {
     const { intent } = await loadProviderIntentInTransaction(transaction, authority, command, ['pending']);
-    if (!/^[a-f0-9]{64}$/.test(flowHash) || (nonceHash !== undefined && !/^[a-f0-9]{64}$/.test(nonceHash)))
+    if (!/^[a-f0-9]{64}$/.test(flowHash) || (nonceHash !== undefined && !/^[a-f0-9]{64}$/.test(nonceHash))) {
       throw new ProviderSecurityRefusal('denied', 'invalid_proof');
+    }
     if (nonceHash === undefined) {
-      if (intent.operation !== 'link' || (intent.flowHash !== null && intent.flowHash !== flowHash))
+      if (intent.operation !== 'link' || (intent.flowHash !== null && intent.flowHash !== flowHash)) {
         throw new ProviderSecurityRefusal('denied', 'invalid_intent');
+      }
       await transaction
         .update(authProviderSecurityIntents)
         .set({ flowHash })
@@ -214,8 +225,9 @@ export async function bindProviderSecurityFlow(
       if (
         (intent.reauthenticationFlowHash !== null && intent.reauthenticationFlowHash !== flowHash) ||
         (intent.reauthenticationNonceHash !== null && intent.reauthenticationNonceHash !== nonceHash)
-      )
+      ) {
         throw new ProviderSecurityRefusal('denied', 'invalid_intent');
+      }
       await transaction
         .update(authProviderSecurityIntents)
         .set({ reauthenticationFlowHash: flowHash, reauthenticationNonceHash: nonceHash })

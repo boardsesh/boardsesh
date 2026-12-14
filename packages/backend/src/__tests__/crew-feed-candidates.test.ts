@@ -76,7 +76,9 @@ async function originalGroups(timeZone = 'UTC') {
     const existing = byGroup.get(groupId);
     if (existing) {
       existing.climbCount += 1;
-      if (climb.occurredAt > existing.occurredAt) existing.occurredAt = climb.occurredAt;
+      if (climb.occurredAt > existing.occurredAt) {
+        existing.occurredAt = climb.occurredAt;
+      }
     } else {
       byGroup.set(groupId, { groupId, occurredAt: climb.occurredAt, climbCount: 1 });
     }
@@ -212,7 +214,9 @@ describe('author-first Crew candidates', () => {
       const page = await candidatePage(2, before);
       expect(summarise(page)).toEqual(await originalGroups().then((all) => all.slice(seen.length, seen.length + 3)));
       seen.push(...summarise(page).slice(0, 2));
-      if (page.length <= 2) break;
+      if (page.length <= 2) {
+        break;
+      }
       const last = page[1];
       before = { occurredAt: last.occurredAt, id: last.groupId };
     }

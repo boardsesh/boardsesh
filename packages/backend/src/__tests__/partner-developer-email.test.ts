@@ -232,7 +232,9 @@ describe('proof email caps across accounts', () => {
       `${mailbox}+again@gmail.com`,
     ];
     const results = [];
-    for (const email of spellings) results.push(await ask(email));
+    for (const email of spellings) {
+      results.push(await ask(email));
+    }
     expect(results.map(({ outcome }) => outcome)).toEqual(['sent', 'sent', 'sent', 'email_inbox_limit']);
     expect(results.map(({ sent }) => sent)).toEqual([1, 1, 1, 0]);
     // The refused request wrote no challenge, so there is nothing it could confirm.
@@ -273,7 +275,9 @@ describe('proof email caps across accounts', () => {
 
   it('sends again a day later', async () => {
     const mailbox = `later${randomUUID().replaceAll('-', '')}`;
-    for (const tag of [1, 2, 3]) expect((await ask(`${mailbox}+${tag}@gmail.com`)).outcome).toBe('sent');
+    for (const tag of [1, 2, 3]) {
+      expect((await ask(`${mailbox}+${tag}@gmail.com`)).outcome).toBe('sent');
+    }
     expect((await ask(`${mailbox}+4@gmail.com`)).outcome).toBe('email_inbox_limit');
     await db
       .update(partnerDeveloperEmailSends)

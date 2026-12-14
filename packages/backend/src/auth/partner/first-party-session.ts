@@ -78,7 +78,9 @@ let unusableCookieSecretLogged = false;
 export function firstPartyCookieSecret(
   environment: Readonly<Record<string, string | undefined>> = process.env,
 ): string | undefined {
-  if (!readsFirstPartyCookies(environment)) return undefined;
+  if (!readsFirstPartyCookies(environment)) {
+    return undefined;
+  }
   try {
     return browserSessionCookieSecretFromEnvironment(environment);
   } catch {
@@ -175,13 +177,18 @@ export async function resolveFirstPartySession(
 ): Promise<FirstPartySessionOutcome> {
   if (browserSessionCookieSecret !== undefined) {
     const cookies = readBrowserSessionCookies(cookieHeader, browserSessionCookieSecret, true);
-    if (cookies.conflicted.includes('login') || (!cookies.login && cookies.conflicted.includes('bridged')))
+    if (cookies.conflicted.includes('login') || (!cookies.login && cookies.conflicted.includes('bridged'))) {
       return { status: 'signed-out' };
+    }
     const token = cookies.login ?? cookies.bridged;
     if (token !== undefined) {
       const read = await readFirstPartySession(transaction(), { kind: 'canonical-token', token }, now);
-      if (read.status === 'unavailable') throw new FirstPartySessionUnavailableError();
-      if (read.status === 'denied') return { status: 'signed-out' };
+      if (read.status === 'unavailable') {
+        throw new FirstPartySessionUnavailableError();
+      }
+      if (read.status === 'denied') {
+        return { status: 'signed-out' };
+      }
       const legacy = await verifyLegacyWebCookie(cookieHeader, nextAuthSecret, now);
       const newerLegacy =
         legacy !== null &&
@@ -202,8 +209,9 @@ export async function resolveFirstPartySession(
     }
   }
   const credential = await verifyLegacyWebCookie(cookieHeader, nextAuthSecret, now);
-  if (!credential || (browserSessionCookieSecret !== undefined && !writtenByThisDeployment(credential)))
+  if (!credential || (browserSessionCookieSecret !== undefined && !writtenByThisDeployment(credential))) {
     return { status: 'signed-out' };
+  }
   return consentFor(legacySignIn(credential), transaction, now);
 }
 
@@ -228,7 +236,9 @@ async function consentFor(
 
   const database = transaction();
   // A deleted account's cookie stays decryptable for 30 days. No row, no climber.
-  if (!(await lockClimber(database, signIn.userId))) return { status: 'signed-out' };
+  if (!(await lockClimber(database, signIn.userId))) {
+    return { status: 'signed-out' };
+  }
   // A revoke and a generation change both lock this user for update. Recheck
   // the selected login after our share lock, including legacy cookies during rollback.
   const [account] = await database
@@ -244,13 +254,17 @@ async function consentFor(
     .catch(() => {
       throw new FirstPartySessionUnavailableError();
     });
-  if (!account || (account.generation ?? 0) !== signIn.generation) return { status: 'signed-out' };
+  if (!account || (account.generation ?? 0) !== signIn.generation) {
+    return { status: 'signed-out' };
+  }
   const consentSignIn = {
     authTimeSeconds,
     linkGuarded: signIn.linkGuarded,
     passwordChangedAt: account.passwordChangedAt,
   };
-  if (!isSignInGoodForPartnerConsent(consentSignIn, now.getTime())) return { status: 'sign-in-required' };
+  if (!isSignInGoodForPartnerConsent(consentSignIn, now.getTime())) {
+    return { status: 'sign-in-required' };
+  }
 
   const sessionId = bridgedSessionId(signIn.userId, signIn.authSessionId, authTimeSeconds);
   await database
@@ -268,6 +282,8 @@ async function consentFor(
     .onConflictDoNothing({ target: oauthSession.id });
   const [session] = await database.select().from(oauthSession).where(eq(oauthSession.id, sessionId));
   const [user] = await database.select().from(users).where(eq(users.id, signIn.userId));
-  if (!session || !user) throw new Error('Bridged partner session could not be read back.');
+  if (!session || !user) {
+    throw new Error('Bridged partner session could not be read back.');
+  }
   return { status: 'signed-in', session, user };
 }

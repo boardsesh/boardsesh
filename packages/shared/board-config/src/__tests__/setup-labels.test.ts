@@ -11,9 +11,13 @@ import {
 // Real catalogue rows, found by name rather than by id, so a refresh that
 // renumbers nothing still reads the same words.
 const kilterOriginal = getBoardLayouts('kilter').find((layout) => layout.name === 'Kilter Board Original');
-if (!kilterOriginal) throw new Error('Expected the Kilter Board Original layout in the catalogue');
+if (!kilterOriginal) {
+  throw new Error('Expected the Kilter Board Original layout in the catalogue');
+}
 const kilterSize = getBoardSizesForLayoutId('kilter', kilterOriginal.id).find((size) => size.name === '12 x 14');
-if (!kilterSize) throw new Error('Expected a 12 x 14 Kilter Original size in the catalogue');
+if (!kilterSize) {
+  throw new Error('Expected a 12 x 14 Kilter Original size in the catalogue');
+}
 const kilterSets = getBoardSetsForLayoutAndSize('kilter', kilterOriginal.id, kilterSize.id);
 
 describe('setup option labels', () => {

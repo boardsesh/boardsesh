@@ -15,9 +15,12 @@ export interface EmailAuditSnapshotOptions {
 }
 
 function lowerLimit(candidate: number | undefined, maximum: number): number {
-  if (candidate === undefined) return maximum;
-  if (!Number.isSafeInteger(candidate) || candidate < 1 || candidate > maximum)
+  if (candidate === undefined) {
+    return maximum;
+  }
+  if (!Number.isSafeInteger(candidate) || candidate < 1 || candidate > maximum) {
     throw new EmailAuditError('CONFIGURATION');
+  }
   return candidate;
 }
 
@@ -31,7 +34,9 @@ export async function auditAccountEmailSnapshot(client: postgres.Sql, options: E
   const started = performance.now();
   const accumulator = new EmailAuditAccumulator({ maxUsers, maxTextBytes });
   const checkTime = () => {
-    if (performance.now() - started >= maximumMs) throw new EmailAuditError('TIME_LIMIT');
+    if (performance.now() - started >= maximumMs) {
+      throw new EmailAuditError('TIME_LIMIT');
+    }
   };
   try {
     const report = await drizzle(client).transaction(
@@ -67,14 +72,18 @@ export async function auditAccountEmailSnapshot(client: postgres.Sql, options: E
           observed.isolation !== 'repeatable read' ||
           observed.readOnly !== 'on' ||
           observed.inRecovery !== false
-        )
+        ) {
           throw new EmailAuditError('SNAPSHOT_UNAVAILABLE');
+        }
         // Qualify all three relations explicitly: search_path and temporary tables
         // cannot silently substitute a different users/credential/provider store.
         const [initial] = await transaction.select({ total: count() }).from(sql`"public".${users}`);
-        if (!initial || !Number.isSafeInteger(initial.total) || initial.total < 0)
+        if (!initial || !Number.isSafeInteger(initial.total) || initial.total < 0) {
           throw new EmailAuditError('INVALID_ROW');
-        if (initial.total > maxUsers) throw new EmailAuditError('INPUT_LIMIT');
+        }
+        if (initial.total > maxUsers) {
+          throw new EmailAuditError('INPUT_LIMIT');
+        }
         let afterId: string | undefined;
         let pages = 0;
         while (true) {
@@ -103,10 +112,14 @@ export async function auditAccountEmailSnapshot(client: postgres.Sql, options: E
             .limit(Math.min(pageSize, maxUsers - accumulator.userCount + 1));
           checkTime();
           const boundedIdentities = identities.map((identity) => {
-            if (identity.userId === null || identity.email === null) throw new EmailAuditError('INPUT_LIMIT');
+            if (identity.userId === null || identity.email === null) {
+              throw new EmailAuditError('INPUT_LIMIT');
+            }
             return { ...identity, userId: identity.userId, email: identity.email };
           });
-          if (identities.length === 0) break;
+          if (identities.length === 0) {
+            break;
+          }
           // accounts has no userId index. Group once per page rather than
           // running one complete provider-table scan per individual user.
           const pageIds = boundedIdentities.map((identity) => identity.userId);
@@ -117,24 +130,31 @@ export async function auditAccountEmailSnapshot(client: postgres.Sql, options: E
             .where(inArray(accounts.userId, pageIds))
             .groupBy(accounts.userId)
             .limit(pageIds.length + 1);
-          if (providerCounts.some((providerCount) => !pageIdSet.has(providerCount.userId)))
+          if (providerCounts.some((providerCount) => !pageIdSet.has(providerCount.userId))) {
             throw new EmailAuditError('INVALID_ROW');
+          }
           const providersByUserId = new Map(
             providerCounts.map((providerCount) => [providerCount.userId, providerCount.total]),
           );
           checkTime();
-          for (const identity of boundedIdentities)
+          for (const identity of boundedIdentities) {
             accumulator.add({ ...identity, linkedProviderCount: providersByUserId.get(identity.userId) ?? 0 });
+          }
           pages += 1;
           afterId = identities.at(-1)?.userId ?? undefined;
-          if (afterId === undefined) throw new EmailAuditError('INVALID_ROW');
-          if (onPage) await onPage();
+          if (afterId === undefined) {
+            throw new EmailAuditError('INVALID_ROW');
+          }
+          if (onPage) {
+            await onPage();
+          }
           checkTime();
         }
         const [final] = await transaction.select({ total: count() }).from(sql`"public".${users}`);
         checkTime();
-        if (final?.total !== initial.total || accumulator.userCount !== initial.total)
+        if (final?.total !== initial.total || accumulator.userCount !== initial.total) {
           throw new EmailAuditError('COUNT_MISMATCH');
+        }
         const report = accumulator.finish();
         const targetFingerprint = createHash('sha256')
           .update(
@@ -169,7 +189,9 @@ export async function auditAccountEmailSnapshot(client: postgres.Sql, options: E
     checkTime();
     return { ...report, snapshot: { ...report.snapshot, elapsedMs: Math.ceil(performance.now() - started) } };
   } catch (error) {
-    if (error instanceof EmailAuditError) throw error;
+    if (error instanceof EmailAuditError) {
+      throw error;
+    }
     // Database exceptions can contain row content, connection strings or SQL.
     throw new EmailAuditError('SNAPSHOT_UNAVAILABLE');
   }

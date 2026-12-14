@@ -51,7 +51,9 @@ vi.mock('../storage/s3', () => ({
   // key nothing uploaded answers null exactly like the real one does.
   copyObjectBetweenBuckets: vi.fn(
     async (_source: string, sourceKey: string, _destination: string, destinationKey: string) => {
-      if (!storedPhotoMetadata.has(sourceKey)) return null;
+      if (!storedPhotoMetadata.has(sourceKey)) {
+        return null;
+      }
       publicBucketObjects.set(destinationKey, sourceKey);
       return { key: destinationKey };
     },
@@ -476,8 +478,11 @@ describe('a wall’s first publish', () => {
       ctxFor(OWNER),
     );
 
-    if (endpoint === 'publish') await publishVersion(version.id);
-    else await commitVersion(clone, version.id);
+    if (endpoint === 'publish') {
+      await publishVersion(version.id);
+    } else {
+      await commitVersion(clone, version.id);
+    }
 
     expect((await readWall(clone)).currentVersion?.number).toBe(1);
     const [archived] = (await db.execute(

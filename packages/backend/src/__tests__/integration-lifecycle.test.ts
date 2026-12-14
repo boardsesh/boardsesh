@@ -68,8 +68,9 @@ beforeEach(async () => {
     NEXTAUTH_SECRET: 'test',
     STRAVA_INTEGRATION_ENABLED: 'true',
     STRAVA_ATHLETE_CAPACITY: '1',
-  }))
+  })) {
     vi.stubEnv(key, setting);
+  }
   await db
     .insert(users)
     .values(userIds.map((id) => ({ id, email: `${id}@example.test` })))
@@ -233,8 +234,9 @@ describe('revocation and reconnect boundaries', () => {
           dispatchedAt: status === 'uploading' ? new Date() : null,
         })),
       );
-      if (path === 'disconnect') await disconnect(userIds[0], 'strava');
-      else {
+      if (path === 'disconnect') {
+        await disconnect(userIds[0], 'strava');
+      } else {
         checkRevoked.mockResolvedValue(true);
         await stravaRevocationFamily.execute(context, {
           credentialId: String(linked.id),
@@ -253,8 +255,9 @@ describe('revocation and reconnect boundaries', () => {
         lastSyncAt: null,
       });
       const exports = await db.select().from(integrationExports).where(eq(integrationExports.userId, userIds[0]));
-      for (const exported of exports)
+      for (const exported of exports) {
         expect(exported).toMatchObject({ externalActivityId: null, externalAccountId: null, snapshot: null });
+      }
       const states = Object.fromEntries(exports.map((exported) => [exported.sessionId, exported.status]));
       expect(states).toEqual({
         'redaction-success': 'success',

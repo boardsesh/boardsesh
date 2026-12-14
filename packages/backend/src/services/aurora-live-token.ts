@@ -66,8 +66,9 @@ async function withLockedCredential<Result>(
     if (
       (control && !control.linked) ||
       (!initializedLegacyControl && (control?.linkGeneration ?? null) !== binding.linkGeneration)
-    )
+    ) {
       throw new AuroraLiveCredentialChangedError();
+    }
     const [credential] = await transaction
       .select()
       .from(auroraCredentials)
@@ -79,8 +80,9 @@ async function withLockedCredential<Result>(
       credential.id !== binding.credentialId ||
       credential.auroraUserId !== binding.upstreamUserId ||
       !['pending', 'active', 'error'].includes(credential.syncStatus)
-    )
+    ) {
       throw new AuroraLiveCredentialChangedError();
+    }
     signal.throwIfAborted();
     return operation(transaction, credential);
   });
@@ -96,7 +98,9 @@ export async function getAuroraLiveToken(
   signal: AbortSignal,
   rejectedToken?: string,
 ): Promise<string> {
-  if (!isAuroraLiveBoardName(boardType)) throw new AuroraLiveCredentialChangedError();
+  if (!isAuroraLiveBoardName(boardType)) {
+    throw new AuroraLiveCredentialChangedError();
+  }
   const snapshot = await withLockedCredential(
     userId,
     boardType,
@@ -105,8 +109,12 @@ export async function getAuroraLiveToken(
     async (_transaction, credential) => credential,
   );
   const storedToken = snapshot.auroraToken ? decrypt(snapshot.auroraToken) : null;
-  if (storedToken && storedToken !== rejectedToken) return storedToken;
-  if (!snapshot.encryptedUsername || !snapshot.encryptedPassword) throw new AuroraLiveCredentialChangedError();
+  if (storedToken && storedToken !== rejectedToken) {
+    return storedToken;
+  }
+  if (!snapshot.encryptedUsername || !snapshot.encryptedPassword) {
+    throw new AuroraLiveCredentialChangedError();
+  }
   // Coalesce concurrent walls on this process without holding pool connections or row locks.
   const key = JSON.stringify([
     userId,
@@ -130,7 +138,9 @@ export async function getAuroraLiveToken(
         signal,
       });
     } catch (error) {
-      if (signal.aborted || !isAuroraRequestError(error) || error.code !== 'invalid_credentials') throw error;
+      if (signal.aborted || !isAuroraRequestError(error) || error.code !== 'invalid_credentials') {
+        throw error;
+      }
       const winner = await withLockedCredential(
         userId,
         boardType,
@@ -138,19 +148,24 @@ export async function getAuroraLiveToken(
         signal,
         async (transaction, credential) => {
           if (credential.auroraToken !== snapshot.auroraToken) {
-            if (!credential.auroraToken) throw new AuroraLiveCredentialChangedError();
+            if (!credential.auroraToken) {
+              throw new AuroraLiveCredentialChangedError();
+            }
             return decrypt(credential.auroraToken);
           }
           if (
             credential.encryptedUsername !== snapshot.encryptedUsername ||
             credential.encryptedPassword !== snapshot.encryptedPassword
-          )
+          ) {
             throw new AuroraLiveCredentialChangedError();
+          }
           const credentialFailureCount = credential.credentialFailureCount + 1;
           const expired = credentialFailureCount >= MAX_CREDENTIAL_FAILURES;
           // Match routine sync's tolerance for one anomalous login refusal.
           // At the shared threshold, fence any already-running sync writer.
-          if (expired) await rotateLinkGeneration(transaction, { userId, boardType, linked: true });
+          if (expired) {
+            await rotateLinkGeneration(transaction, { userId, boardType, linked: true });
+          }
           await transaction
             .update(auroraCredentials)
             .set({
@@ -168,21 +183,28 @@ export async function getAuroraLiveToken(
         },
         true,
       );
-      if (winner) return winner;
+      if (winner) {
+        return winner;
+      }
       throw error;
     }
     signal.throwIfAborted();
-    if (!session.token || session.user_id !== binding.upstreamUserId) throw new AuroraLiveCredentialChangedError();
+    if (!session.token || session.user_id !== binding.upstreamUserId) {
+      throw new AuroraLiveCredentialChangedError();
+    }
     return withLockedCredential(userId, boardType, binding, signal, async (transaction, credential) => {
       if (credential.auroraToken !== snapshot.auroraToken) {
-        if (!credential.auroraToken) throw new AuroraLiveCredentialChangedError();
+        if (!credential.auroraToken) {
+          throw new AuroraLiveCredentialChangedError();
+        }
         return decrypt(credential.auroraToken);
       }
       if (
         credential.encryptedUsername !== snapshot.encryptedUsername ||
         credential.encryptedPassword !== snapshot.encryptedPassword
-      )
+      ) {
         throw new AuroraLiveCredentialChangedError();
+      }
       await transaction
         .update(auroraCredentials)
         .set({
@@ -200,6 +222,8 @@ export async function getAuroraLiveToken(
   try {
     return await operation;
   } finally {
-    if (pendingRefreshes.get(key) === operation) pendingRefreshes.delete(key);
+    if (pendingRefreshes.get(key) === operation) {
+      pendingRefreshes.delete(key);
+    }
   }
 }

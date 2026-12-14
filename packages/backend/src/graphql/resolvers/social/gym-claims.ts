@@ -162,7 +162,9 @@ async function ownershipMovedSinceClaim(
       and(eq(dbSchema.gymOwnerReassignments.gymUuid, gymUuid), gt(dbSchema.gymOwnerReassignments.createdAt, filedAt)),
     )
     .limit(1);
-  if (reassignment) return true;
+  if (reassignment) {
+    return true;
+  }
 
   const [approvedSince] = await tx
     .select({ id: dbSchema.gymClaims.id })
@@ -232,14 +234,18 @@ export async function applyGymClaim(
 ): Promise<ApplyGymClaimResult> {
   const { reviewerId, requireCurrentOwnerId, autoApprove = false } = opts;
   return db.transaction(async (tx) => {
-    if (autoApprove) await lockAutoApprovals(tx);
+    if (autoApprove) {
+      await lockAutoApprovals(tx);
+    }
     const [gym] = await tx
       .select()
       .from(dbSchema.gyms)
       .where(and(eq(dbSchema.gyms.id, claim.gymId), isNull(dbSchema.gyms.deletedAt)))
       .limit(1)
       .for('update');
-    if (!gym) return { outcome: 'not_applied' };
+    if (!gym) {
+      return { outcome: 'not_applied' };
+    }
     if (requireCurrentOwnerId !== undefined && gym.ownerId !== requireCurrentOwnerId) {
       return { outcome: 'not_applied' };
     }
@@ -266,7 +272,9 @@ export async function applyGymClaim(
 
     if (autoApprove) {
       const guard = await firstFailedAutoApproveGuard(tx, claim);
-      if (guard) return { outcome: 'not_eligible', guard };
+      if (guard) {
+        return { outcome: 'not_eligible', guard };
+      }
     }
 
     // Claim the pending row atomically; 0 rows means someone else already resolved it.
@@ -275,7 +283,9 @@ export async function applyGymClaim(
       .set({ status: 'approved', reviewedBy: reviewerId ?? null, updatedAt: sql`clock_timestamp()` })
       .where(and(eq(dbSchema.gymClaims.id, claim.id), eq(dbSchema.gymClaims.status, 'pending')))
       .returning({ id: dbSchema.gymClaims.id });
-    if (flipped.length === 0) return { outcome: 'not_applied' };
+    if (flipped.length === 0) {
+      return { outcome: 'not_applied' };
+    }
 
     const priorOwnerId = gym.ownerId;
     const claimantId = claim.claimantUserId;
@@ -413,7 +423,9 @@ async function notifyClaimApplied(result: ClaimApplied): Promise<void> {
  */
 async function notifyBoardCreatorsOfClaim(applied: ClaimApplied): Promise<void> {
   // Nothing changed hands, so nobody gained power over anyone's board.
-  if (!applied.didTransfer) return;
+  if (!applied.didTransfer) {
+    return;
+  }
   const boards = await db
     .select({ id: dbSchema.userBoards.id, ownerId: dbSchema.userBoards.ownerId })
     .from(dbSchema.userBoards)
@@ -430,7 +442,9 @@ async function notifyBoardCreatorsOfClaim(applied: ClaimApplied): Promise<void> 
     .orderBy(asc(dbSchema.userBoards.id));
   const oldestBoardByCreator = new Map<string, number>();
   for (const board of boards) {
-    if (!oldestBoardByCreator.has(board.ownerId)) oldestBoardByCreator.set(board.ownerId, board.id);
+    if (!oldestBoardByCreator.has(board.ownerId)) {
+      oldestBoardByCreator.set(board.ownerId, board.id);
+    }
   }
   const notices: PendingDirectoryNotice[] = [...oldestBoardByCreator].map(([recipientId, boardId]) => ({
     recipientId,
@@ -457,7 +471,9 @@ export async function sendClaimDeniedNotice(
     .from(dbSchema.gyms)
     .where(eq(dbSchema.gyms.id, claim.gymId))
     .limit(1);
-  if (!gym) return;
+  if (!gym) {
+    return;
+  }
   await sendDirectoryNotices(executor, [
     {
       recipientId: claim.claimantUserId,
@@ -494,7 +510,9 @@ export async function verifyGymClaimByToken(token: string): Promise<
       gymRef?: string | null;
     }
 > {
-  if (!token) return { ok: false, reason: 'invalid' };
+  if (!token) {
+    return { ok: false, reason: 'invalid' };
+  }
   const tokenHash = hashClaimToken(token);
 
   const [claim] = await db
@@ -503,8 +521,12 @@ export async function verifyGymClaimByToken(token: string): Promise<
     .where(and(eq(dbSchema.gymClaims.tokenHash, tokenHash), eq(dbSchema.gymClaims.method, 'domain')))
     .limit(1);
 
-  if (!claim) return { ok: false, reason: 'invalid' };
-  if (claim.status !== 'pending') return { ok: false, reason: 'used', gymRef: await loadGymRef(claim.gymId) };
+  if (!claim) {
+    return { ok: false, reason: 'invalid' };
+  }
+  if (claim.status !== 'pending') {
+    return { ok: false, reason: 'used', gymRef: await loadGymRef(claim.gymId) };
+  }
   if (claim.expiresAt && claim.expiresAt.getTime() < Date.now()) {
     await db
       .update(dbSchema.gymClaims)
@@ -520,7 +542,9 @@ export async function verifyGymClaimByToken(token: string): Promise<
     logger.warn(`[GymClaim] Domain claim ${claim.id} on gym ${claim.gymId} was superseded and expired`);
     return { ok: false, reason: 'superseded', gymRef: await loadGymRef(claim.gymId) };
   }
-  if (result.outcome !== 'applied') return { ok: false, reason: 'used', gymRef: await loadGymRef(claim.gymId) };
+  if (result.outcome !== 'applied') {
+    return { ok: false, reason: 'used', gymRef: await loadGymRef(claim.gymId) };
+  }
   const { applied } = result;
   await notifyClaimApplied(applied);
   return { ok: true, gymName: applied.gymName, gymSlug: applied.gymSlug, gymUuid: applied.gymUuid };
@@ -582,11 +606,16 @@ export async function tryAutoApproveAdminClaim(
     // Claim id and reason only: no account, gym or note in the log. The cap
     // is a warning, so a day that hits it shows up in the logs.
     const message = '[GymClaim] Claim left for review instead of approving itself';
-    if (stoppedBy === 'daily_cap_reached') logger.warn(message, { claimId: claim.id, stoppedBy });
-    else logger.info(message, { claimId: claim.id, stoppedBy });
+    if (stoppedBy === 'daily_cap_reached') {
+      logger.warn(message, { claimId: claim.id, stoppedBy });
+    } else {
+      logger.info(message, { claimId: claim.id, stoppedBy });
+    }
     return { applied: null, stoppedBy };
   };
-  if (!(await gymClaimAutoApproveEnabled())) return { applied: null, stoppedBy: 'disabled' };
+  if (!(await gymClaimAutoApproveEnabled())) {
+    return { applied: null, stoppedBy: 'disabled' };
+  }
 
   try {
     // Tighter than requestGymClaim's own limit: each pass here can hand over a
@@ -598,16 +627,26 @@ export async function tryAutoApproveAdminClaim(
   } catch {
     return stop('rate_limited');
   }
-  if (gym.ownerId !== SYSTEM_BOARD_OWNER_ID) return stop('not_unclaimed');
+  if (gym.ownerId !== SYSTEM_BOARD_OWNER_ID) {
+    return stop('not_unclaimed');
+  }
 
   try {
     const guard = await firstFailedAutoApproveGuard(db, claim);
-    if (guard) return stop(guard);
+    if (guard) {
+      return stop(guard);
+    }
 
     const result = await applyGymClaim(claim, { requireCurrentOwnerId: SYSTEM_BOARD_OWNER_ID, autoApprove: true });
-    if (result.outcome === 'superseded') return stop('superseded');
-    if (result.outcome === 'not_eligible') return stop(result.guard);
-    if (result.outcome !== 'applied') return stop('not_applied');
+    if (result.outcome === 'superseded') {
+      return stop('superseded');
+    }
+    if (result.outcome === 'not_eligible') {
+      return stop(result.guard);
+    }
+    if (result.outcome !== 'applied') {
+      return stop('not_applied');
+    }
     logger.info('[GymClaim] Claim approved itself (unclaimed listing)', { claimId: claim.id });
     return { applied: result.applied, stoppedBy: null };
   } catch (error) {
@@ -654,7 +693,9 @@ async function replacePendingClaim(
       .where(and(eq(dbSchema.gyms.id, values.gymId), isNull(dbSchema.gyms.deletedAt)))
       .limit(1)
       .for('update');
-    if (!gym) throw new Error('Gym not found.');
+    if (!gym) {
+      throw new Error('Gym not found.');
+    }
     await tx
       .delete(dbSchema.gymClaims)
       .where(
@@ -671,7 +712,9 @@ async function replacePendingClaim(
     // A successful INSERT ... RETURNING always yields a row, but the destructure
     // is typed as possibly-undefined and the caller feeds this straight into
     // applyGymClaim. Fail here rather than forward an undefined claim.
-    if (!inserted) throw new Error('Failed to create gym claim: insert returned no rows');
+    if (!inserted) {
+      throw new Error('Failed to create gym claim: insert returned no rows');
+    }
     return inserted;
   });
 }
@@ -770,7 +813,9 @@ async function notifyAdminOfQueuedClaim(details: {
  */
 export const gymClaimFieldResolvers = {
   myPendingClaim: async (gym: { uuid: string }, _args: unknown, ctx: ConnectionContext) => {
-    if (!ctx.isAuthenticated || !ctx.userId) return null;
+    if (!ctx.isAuthenticated || !ctx.userId) {
+      return null;
+    }
     const [claim] = await db
       .select({
         id: dbSchema.gymClaims.id,
@@ -782,7 +827,9 @@ export const gymClaimFieldResolvers = {
       .where(and(eq(dbSchema.gyms.uuid, gym.uuid), eq(dbSchema.gymClaims.claimantUserId, ctx.userId), claimIsLive()))
       .orderBy(desc(dbSchema.gymClaims.createdAt))
       .limit(1);
-    if (!claim) return null;
+    if (!claim) {
+      return null;
+    }
     return { id: String(claim.id), method: claim.method, createdAt: claim.createdAt.toISOString() };
   },
 };
@@ -798,7 +845,9 @@ async function loadClaimantHistory(
 ): Promise<{ tickCounts: Map<string, number>; gymsHeld: Map<string, Set<number>> }> {
   const tickCounts = new Map<string, number>();
   const gymsHeld = new Map<string, Set<number>>();
-  if (claimantIds.length === 0) return { tickCounts, gymsHeld };
+  if (claimantIds.length === 0) {
+    return { tickCounts, gymsHeld };
+  }
   const liveGym = and(isNull(dbSchema.gyms.deletedAt), isNull(dbSchema.gyms.mergedIntoGymId));
   const [ticks, owned, administered] = await Promise.all([
     db
@@ -818,7 +867,9 @@ async function loadClaimantHistory(
         and(inArray(dbSchema.gymMembers.userId, [...claimantIds]), eq(dbSchema.gymMembers.role, 'admin'), liveGym),
       ),
   ]);
-  for (const row of ticks) tickCounts.set(row.userId, row.count);
+  for (const row of ticks) {
+    tickCounts.set(row.userId, row.count);
+  }
   for (const row of [...owned, ...administered]) {
     const held = gymsHeld.get(row.userId) ?? new Set<number>();
     held.add(row.gymId);
@@ -861,12 +912,16 @@ export async function expireStaleAdminClaims(now: Date, failures: { count: numbe
           .set({ status: 'expired', updatedAt: now })
           .where(and(eq(dbSchema.gymClaims.id, id), eq(dbSchema.gymClaims.status, 'pending')))
           .returning();
-        if (!claim) return false;
+        if (!claim) {
+          return false;
+        }
         await sendClaimDeniedNotice(tx, claim);
         emailClaimantAfterCommit(tx, claim, sendGymClaimExpiredEmail);
         return true;
       });
-      if (didExpire) expired += 1;
+      if (didExpire) {
+        expired += 1;
+      }
     } catch (error) {
       failures.count += 1;
       logger.error('[GymClaim] Could not expire a claim', {
@@ -875,7 +930,9 @@ export async function expireStaleAdminClaims(now: Date, failures: { count: numbe
       });
     }
   }
-  if (expired > 0) logger.info('[GymClaim] Expired claims nobody reviewed', { count: expired });
+  if (expired > 0) {
+    logger.info('[GymClaim] Expired claims nobody reviewed', { count: expired });
+  }
   return expired;
 }
 
@@ -898,7 +955,9 @@ export function emailClaimantAfterCommit(
           .where(eq(dbSchema.gyms.id, claim.gymId))
           .limit(1);
         const email = claim.claimEmail ?? (await loadUserEmail(claim.claimantUserId));
-        if (gym && email) await send(email, gym.name);
+        if (gym && email) {
+          await send(email, gym.name);
+        }
       } catch (error) {
         logger.warn('[GymClaim] Could not email a claimant about their claim', {
           error: error instanceof Error ? error.message : String(error),

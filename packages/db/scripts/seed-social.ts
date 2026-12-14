@@ -237,9 +237,13 @@ async function seedSocialData() {
     const followSet = new Set<string>(); // Dedup "followerId:followingId"
 
     function addFollow(followerId: string, followingId: string) {
-      if (followerId === followingId) return; // Respect no_self_follow constraint
+      if (followerId === followingId) {
+        return;
+      } // Respect no_self_follow constraint
       const key = `${followerId}:${followingId}`;
-      if (followSet.has(key)) return;
+      if (followSet.has(key)) {
+        return;
+      }
       followSet.add(key);
       followRecords.push({ followerId, followingId });
     }
@@ -310,7 +314,9 @@ async function seedSocialData() {
       const configKey = `${owner}:${config.boardType}:${config.layoutId}:${config.sizeId}:${config.setIds}`;
 
       // Skip if this owner already has this config
-      if (usedOwnerConfigs.has(configKey)) continue;
+      if (usedOwnerConfigs.has(configKey)) {
+        continue;
+      }
       usedOwnerConfigs.add(configKey);
 
       const name = BOARD_NAMES[i % BOARD_NAMES.length];
@@ -371,7 +377,9 @@ async function seedSocialData() {
 
     function addBoardFollow(userId: string, boardUuid: string) {
       const key = `${userId}:${boardUuid}`;
-      if (boardFollowSet.has(key)) return;
+      if (boardFollowSet.has(key)) {
+        return;
+      }
       boardFollowSet.add(key);
       boardFollowRecords.push({ userId, boardUuid });
     }
@@ -389,7 +397,9 @@ async function seedSocialData() {
 
     // Dev users follow 3-8 random public boards
     for (const devUser of devUsers) {
-      if (publicBoards.length === 0) break;
+      if (publicBoards.length === 0) {
+        break;
+      }
       const followCount = faker.number.int({ min: 3, max: Math.min(8, publicBoards.length) });
       const shuffledBoards = faker.helpers.shuffle([...publicBoards]);
       for (let i = 0; i < followCount; i++) {
@@ -455,7 +465,9 @@ async function seedSocialData() {
     // Build a lookup from boardType to inserted board IDs for linking ticks
     const boardsByType: Record<string, { id: number; boardType: string }[]> = {};
     for (const board of insertedBoards) {
-      if (!boardsByType[board.boardType]) boardsByType[board.boardType] = [];
+      if (!boardsByType[board.boardType]) {
+        boardsByType[board.boardType] = [];
+      }
       boardsByType[board.boardType].push({ id: board.id, boardType: board.boardType });
     }
 
@@ -484,7 +496,9 @@ async function seedSocialData() {
 
       const byDifficulty = new Map<number, ClimbWithDifficulty[]>();
       for (const climb of climbsWithStats) {
-        if (climb.difficulty === null) continue;
+        if (climb.difficulty === null) {
+          continue;
+        }
         const diff = Math.round(climb.difficulty);
         if (!byDifficulty.has(diff)) {
           byDifficulty.set(diff, []);
@@ -531,7 +545,9 @@ async function seedSocialData() {
       for (let s = 0; s < sessionsThisWeek; s++) {
         const dayInWeek = faker.number.int({ min: 0, max: 6 });
         const daysAgo = weekStartDaysAgo - dayInWeek;
-        if (daysAgo < 0) continue;
+        if (daysAgo < 0) {
+          continue;
+        }
         sessionDates.push(new Date(now - daysAgo * 24 * 60 * 60 * 1000));
       }
     }
@@ -587,7 +603,9 @@ async function seedSocialData() {
         let targetCount = Math.round((weights[gi] / totalWeight) * TEST_TICKS_PER_BOARD);
 
         // Ensure at least 1 tick at each available difficulty
-        if (targetCount < 1 && climbs.length > 0) targetCount = 1;
+        if (targetCount < 1 && climbs.length > 0) {
+          targetCount = 1;
+        }
 
         const gradeRank = gi / (difficulties.length - 1);
 
@@ -764,7 +782,9 @@ async function seedSocialData() {
 
     // 2-5 ticks per dev user (skip test user — already generated above)
     for (const devUser of devUsers) {
-      if (devUser.id === TEST_USER_ID) continue;
+      if (devUser.id === TEST_USER_ID) {
+        continue;
+      }
       const tickCount = faker.number.int({ min: 2, max: 5 });
       generateTicks(devUser.id, tickCount);
     }
@@ -809,7 +829,9 @@ async function seedSocialData() {
 
         const bt = climbsByBoard[tick.boardType]?.length ? tick.boardType : availableBoardTypes[0];
         const climbs = climbsByBoard[bt];
-        if (!climbs || climbs.length === 0) continue;
+        if (!climbs || climbs.length === 0) {
+          continue;
+        }
 
         const climb = climbs[tick.globalIndex % climbs.length];
 
@@ -870,7 +892,9 @@ async function seedSocialData() {
       const climbs = climbsByBoard[sessionBoardType];
       const grades = gradesByBoard[sessionBoardType];
 
-      if (!climbs || climbs.length === 0 || !grades || grades.length === 0) continue;
+      if (!climbs || climbs.length === 0 || !grades || grades.length === 0) {
+        continue;
+      }
 
       // Pick 2-4 participants from fixture users
       const numParticipants = faker.number.int({ min: 2, max: 4 });
@@ -1068,7 +1092,9 @@ async function seedSocialData() {
     for (const tick of ticksForComments) {
       const tickStatus = (tick.status as TickStatus) ?? 'send';
       const otherUsers = allUsers.filter((id) => id !== tick.userId);
-      if (otherUsers.length === 0) continue;
+      if (otherUsers.length === 0) {
+        continue;
+      }
 
       const roll = faker.number.float({ min: 0, max: 1 });
 
@@ -1178,7 +1204,9 @@ async function seedSocialData() {
 
     for (const parent of threadParents) {
       const parentId = parentIdMap.get(parent.uuid);
-      if (!parentId) continue;
+      if (!parentId) {
+        continue;
+      }
 
       // Pick a thread template matching the tick status for reply bodies
       const thread = pickThread(parent._tickStatus);
@@ -1186,7 +1214,9 @@ async function seedSocialData() {
 
       const parentTime = (parent.createdAt as Date).getTime();
       const otherUsers = allUsers.filter((id) => id !== parent.userId);
-      if (otherUsers.length === 0) continue;
+      if (otherUsers.length === 0) {
+        continue;
+      }
 
       for (let r = 0; r < replyBodies.length; r++) {
         // ~30% chance one reply is from the tick owner
@@ -1344,7 +1374,9 @@ async function seedSocialData() {
       commentId: number | null,
       maxDaysAgo: number,
     ) {
-      if (recipientId === actorId) return; // No self-notifications
+      if (recipientId === actorId) {
+        return;
+      } // No self-notifications
 
       const daysAgo = faker.number.float({ min: 0, max: maxDaysAgo });
       const createdAt = new Date(now - daysAgo * 24 * 60 * 60 * 1000);
@@ -1405,7 +1437,9 @@ async function seedSocialData() {
       const voteCount = faker.number.int({ min: 1, max: 3 });
       for (let i = 0; i < voteCount; i++) {
         const otherUsersForVote = allUsers.filter((id) => id !== tick.userId);
-        if (otherUsersForVote.length === 0) continue;
+        if (otherUsersForVote.length === 0) {
+          continue;
+        }
 
         const voterId = faker.helpers.arrayElement(otherUsersForVote);
         createNotification(tick.userId, voterId, 'vote_on_tick', 'tick', tick.uuid, null, 14);
@@ -1417,7 +1451,9 @@ async function seedSocialData() {
     const commentsForVotes = allCommentRecords.filter(() => faker.datatype.boolean(0.2));
     for (const comment of commentsForVotes) {
       const otherUsersForVote = allUsers.filter((id) => id !== comment.userId);
-      if (otherUsersForVote.length === 0) continue;
+      if (otherUsersForVote.length === 0) {
+        continue;
+      }
 
       const voterId = faker.helpers.arrayElement(otherUsersForVote);
       createNotification(comment.userId, voterId, 'vote_on_comment', 'comment', comment.uuid, null, 14);
@@ -1432,7 +1468,9 @@ async function seedSocialData() {
     // 6. Fixture comment notifications
     for (const conv of FIXTURE_CONVERSATIONS) {
       const tick = fixtureTickMap.get(conv.tickUuid);
-      if (!tick) continue;
+      if (!tick) {
+        continue;
+      }
 
       for (const c of conv.comments) {
         const commentId = fixtureCommentIdMap.get(c.uuid) ?? null;

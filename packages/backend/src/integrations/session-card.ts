@@ -145,7 +145,9 @@ class TextMeasure {
   private readonly cache = new Map<string, number>();
 
   async width(runs: readonly Run[], size: number): Promise<number> {
-    if (runs.every((run) => run.text.trim() === '')) return 0;
+    if (runs.every((run) => run.text.trim() === '')) {
+      return 0;
+    }
     const markup = runs
       .filter((run) => run.text.length > 0)
       .map(
@@ -154,7 +156,9 @@ class TextMeasure {
       )
       .join('');
     const cached = this.cache.get(markup);
-    if (cached !== undefined) return cached;
+    if (cached !== undefined) {
+      return cached;
+    }
     const { info } = await sharp({ text: { text: markup, dpi: 72, rgba: true } })
       .png()
       .toBuffer({ resolveWithObject: true });
@@ -164,15 +168,20 @@ class TextMeasure {
 
   /** The longest prefix of `value` that fits `maxWidth` with a trailing "…"; the whole value when it fits. */
   async ellipsize(value: string, weight: number, size: number, maxWidth: number): Promise<string> {
-    if ((await this.width([{ text: value, weight, color: '' }], size)) <= maxWidth) return value;
+    if ((await this.width([{ text: value, weight, color: '' }], size)) <= maxWidth) {
+      return value;
+    }
     const characters = Array.from(value);
     let low = 0;
     let high = characters.length;
     while (low < high) {
       const middle = Math.ceil((low + high) / 2);
       const candidate = `${characters.slice(0, middle).join('').trimEnd()}…`;
-      if ((await this.width([{ text: candidate, weight, color: '' }], size)) <= maxWidth) low = middle;
-      else high = middle - 1;
+      if ((await this.width([{ text: candidate, weight, color: '' }], size)) <= maxWidth) {
+        low = middle;
+      } else {
+        high = middle - 1;
+      }
     }
     return `${characters.slice(0, low).join('').trimEnd()}…`;
   }
@@ -193,7 +202,9 @@ function displayGrade(label: string): string {
 
 /** The grade colour, read off the Font half of a "6b/V4" label. */
 function gradeColor(label: string | null): string {
-  if (!label) return COLOR.secondary;
+  if (!label) {
+    return COLOR.secondary;
+  }
   const font = label.split('/').find((part) => !/^V\d/i.test(part)) ?? label;
   return ogFamilyGradeColor(font);
 }
@@ -205,7 +216,9 @@ function vNumber(label: string | null): number | null {
 
 function cardDate(startDateLocal: string): string {
   const [year, month, day] = startDateLocal.slice(0, 10).split('-').map(Number);
-  if (!year || !month || !day) return plain(startDateLocal.slice(0, 10));
+  if (!year || !month || !day) {
+    return plain(startDateLocal.slice(0, 10));
+  }
   return new Intl.DateTimeFormat('en-US', {
     weekday: 'short',
     month: 'short',
@@ -246,9 +259,15 @@ function eyebrowText(featured: SessionCardFeatured, isWorkout: boolean): string 
     featured.reason === 'projectSent'
       ? `Project sent on try ${countLabel(featured.tries)}`
       : REASON_LABEL[featured.reason];
-  if (!isWorkout) return label;
-  if (featured.workoutPlace) return `${label} · ${featured.workoutPlace}`;
-  if (featured.reason === 'projectSent' || featured.reason === 'flash') return label;
+  if (!isWorkout) {
+    return label;
+  }
+  if (featured.workoutPlace) {
+    return `${label} · ${featured.workoutPlace}`;
+  }
+  if (featured.reason === 'projectSent' || featured.reason === 'flash') {
+    return label;
+  }
   return `${label} · ${countLabel(featured.tries)} ${featured.tries === 1 ? 'try' : 'tries'}`;
 }
 
@@ -259,8 +278,12 @@ function mainBlockIndex(blocks: readonly CardWorkoutBlock[]): number {
 }
 
 function climbOutcome(reps: readonly CardRepMark[]): CardRepMark {
-  if (reps.some((rep) => rep === 'send' || rep === 'flash')) return 'send';
-  if (reps.includes('attempt')) return 'attempt';
+  if (reps.some((rep) => rep === 'send' || rep === 'flash')) {
+    return 'send';
+  }
+  if (reps.includes('attempt')) {
+    return 'attempt';
+  }
   return 'unlogged';
 }
 
@@ -371,7 +394,9 @@ export async function sessionCardLayers(
   const artBottom = board.boardName ? Math.round(topLine.baseline - topLine.size * CAP_HEIGHT - 26) : 628;
   const artTop = ART_TOP + offsetY;
   const artBox = { left: LEFT, top: artTop, width: CONTENT_WIDTH, height: artBottom + shift - artTop };
-  for (const line of lines) parts.push(svgRuns(line.runs, LEFT, line.baseline + shift, line.size));
+  for (const line of lines) {
+    parts.push(svgRuns(line.runs, LEFT, line.baseline + shift, line.size));
+  }
 
   const featured = summary.featured ?? null;
   if (!featured?.art) {
@@ -515,7 +540,9 @@ async function workoutParts(
       }
       group.forEach((mark, index) => {
         const x = cursor + index * 42;
-        if (x + 36 > RIGHT) return;
+        if (x + 36 > RIGHT) {
+          return;
+        }
         parts.push(repMarkSvg(x, top, 36, 16, 5, mark));
       });
       cursor += groupWidth + 20;
@@ -526,13 +553,16 @@ async function workoutParts(
   // Everything else, as one muted line, then the free sends as grade dots.
   const extras: string[] = [];
   blocks.forEach((block, index) => {
-    if (index === mainIndex) return;
+    if (index === mainIndex) {
+      return;
+    }
     const blockCount = blockTally(block);
     extras.push(`${plain(block.title, 120)} ${countLabel(blockCount.done)}/${countLabel(blockCount.total)}`);
   });
   const freeSendCount = summary.freeSendCount ?? 0;
-  if (freeSendCount > 0)
+  if (freeSendCount > 0) {
     extras.push(`Then ${countLabel(freeSendCount)} more ${freeSendCount === 1 ? 'send' : 'sends'}`);
+  }
   // Past the margin whole items drop from the end, never part of one: an item
   // carries a grade ("4x4 at V4 3/4"), and a V-grade is never cut.
   const runsOf = (items: readonly string[]): Run[] =>
@@ -548,12 +578,16 @@ async function workoutParts(
     lineRuns = runsOf(extras.slice(0, kept));
     lineWidth = kept === 0 ? 0 : await measure.width(lineRuns, 24);
   }
-  if (kept === 0) return parts;
+  if (kept === 0) {
+    return parts;
+  }
   parts.push(svgRuns(lineRuns, LEFT, extrasBaseline, 24));
   const lineEnd = LEFT + lineWidth;
   (summary.freeSends ?? []).slice(0, 9).forEach((dot, index) => {
     const cx = lineEnd + 20 + index * 28;
-    if (cx + 10 > RIGHT) return;
+    if (cx + 10 > RIGHT) {
+      return;
+    }
     parts.push(dotSvg(cx, extrasBaseline - 8, dot));
   });
   return parts;
@@ -607,7 +641,9 @@ async function renderArt(
   box: SessionCardLayers['artBox'],
 ): Promise<SessionCardArtTile | null> {
   const art = featured.art;
-  if (!art) return null;
+  if (!art) {
+    return null;
+  }
   const abort = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<null>((resolve) => {
@@ -617,7 +653,9 @@ async function renderArt(
     }, SESSION_CARD_ART_DEADLINE_MS);
   });
   const work = (async () => {
-    if (!(await ensureBoardRendererAvailable()) || abort.signal.aborted) return null;
+    if (!(await ensureBoardRendererAvailable()) || abort.signal.aborted) {
+      return null;
+    }
     return renderSessionCardArt(
       {
         boardName: art.boardName,
@@ -643,7 +681,9 @@ async function renderArt(
     }
     return tile;
   } catch (error) {
-    if (error instanceof RenderQueueSaturatedError) throw new SessionCardBusyError();
+    if (error instanceof RenderQueueSaturatedError) {
+      throw new SessionCardBusyError();
+    }
     logger.warn('[session-card] board art failed; drawing the panel', {
       error: error instanceof Error ? error.message : String(error),
     });
@@ -672,7 +712,9 @@ export async function renderPersonalSessionCard(
     const square = sharp(Buffer.from(personalSessionCardSvg(snapshot)), {
       limitInputPixels: CARD_SIZE * CARD_SIZE,
     });
-    if (format === 'square') return encode(square);
+    if (format === 'square') {
+      return encode(square);
+    }
     const squarePng = await square.png().toBuffer();
     return encode(
       sharp({
@@ -697,7 +739,9 @@ export async function renderPersonalSessionCard(
       top: Math.round(layers.artBox.top + layers.artBox.height - height),
     });
   }
-  if (icon) overlays.push({ input: icon, left: layers.icon.left, top: layers.icon.top });
+  if (icon) {
+    overlays.push({ input: icon, left: layers.icon.left, top: layers.icon.top });
+  }
   const base = await sharp(Buffer.from(layers.svg), { limitInputPixels: CARD_SIZE * STORY_HEIGHT })
     .timeout({ seconds: SHARP_PASS_TIMEOUT_SECONDS })
     .png()

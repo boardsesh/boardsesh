@@ -33,7 +33,9 @@ export async function runAppWorkoutMaintenance(
       expireAppWorkoutBatch(tx as unknown as PartnerDatabase, new Date(), { retention }),
     );
     batches += 1;
-    if (!appWorkoutMaintenanceMayHaveMore(batch) || Date.now() >= deadline) return batches;
+    if (!appWorkoutMaintenanceMayHaveMore(batch) || Date.now() >= deadline) {
+      return batches;
+    }
   }
 }
 

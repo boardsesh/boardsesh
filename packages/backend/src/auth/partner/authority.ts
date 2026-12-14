@@ -176,7 +176,9 @@ export function publishedPartnerMetadata(stockMetadata: object): Record<string, 
   const published: Record<string, unknown> = {};
   for (const field of PUBLISHED_METADATA_FIELDS) {
     const value = (stockMetadata as Record<string, unknown>)[field];
-    if (value !== undefined) published[field] = value;
+    if (value !== undefined) {
+      published[field] = value;
+    }
   }
   published.token_endpoint_auth_methods_supported = PARTNER_CLIENT_AUTH_METHODS;
   published.revocation_endpoint_auth_methods_supported = PARTNER_CLIENT_AUTH_METHODS;
@@ -328,7 +330,9 @@ export async function createPartnerAuthorityRuntime(
       gymMcpClients ? gymMcpClients.prepareMetadata(request, requester) : NOT_A_METADATA_CLIENT,
     handleRequest: (request, { preparation, ...options } = {}) => {
       const serve = () => handlePartnerRequest(database, request, authority.handler, options);
-      if (!gymMcpClients) return preparation?.kind === 'refused' ? Promise.resolve(preparation.response) : serve();
+      if (!gymMcpClients) {
+        return preparation?.kind === 'refused' ? Promise.resolve(preparation.response) : serve();
+      }
       return preparation
         ? gymMcpClients.runPrepared(preparation, serve)
         : gymMcpClients.withPreparedMetadata(request, serve);

@@ -110,16 +110,22 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  if (savedFlagOverrides === undefined) delete process.env.FEATURE_FLAG_OVERRIDES;
-  else process.env.FEATURE_FLAG_OVERRIDES = savedFlagOverrides;
+  if (savedFlagOverrides === undefined) {
+    delete process.env.FEATURE_FLAG_OVERRIDES;
+  } else {
+    process.env.FEATURE_FLAG_OVERRIDES = savedFlagOverrides;
+  }
   __resetDirectoryReportsFlagForTests();
 });
 
 afterAll(async () => {
   await settleDirectoryNoticePublishes();
-  if (systemBoardUuids.length)
+  if (systemBoardUuids.length) {
     await db.delete(tables.userBoards).where(inArray(tables.userBoards.uuid, systemBoardUuids));
-  if (createdUsers.length) await db.delete(tables.users).where(inArray(tables.users.id, createdUsers));
+  }
+  if (createdUsers.length) {
+    await db.delete(tables.users).where(inArray(tables.users.id, createdUsers));
+  }
 });
 
 describe('explicit public board merge', () => {
@@ -255,11 +261,12 @@ describe('explicit public board merge', () => {
 
   it('refuses conflicting controller serials without changing either active board', async () => {
     const serialNumbers = boards.map(() => `merge-controller-${randomUUID()}`);
-    for (const [index, board] of boards.entries())
+    for (const [index, board] of boards.entries()) {
       await db
         .update(tables.userBoards)
         .set({ serialNumber: serialNumbers[index]! })
         .where(eq(tables.userBoards.id, board.id));
+    }
     await expect(mergeDuplicateBoards(await stateInput(), context)).rejects.toThrow('different controller serials');
     for (const [index, board] of boards.entries()) {
       const candidates = await findActiveBoardsBySerial(serialNumbers[index]!, db, 'moonboard');
@@ -474,12 +481,24 @@ describe('explicit public board merge', () => {
     'unknown-slot-setting',
   ] as const)('refuses affected invalid kiosk layouts without changing stored data: %s', async (kind) => {
     const raw: Record<string, unknown> = { ...emptyKioskLayout(), boards: [{ boardUuid: boards[1]!.uuid }] };
-    if (kind === 'duplicate-slots') raw.boards = [{ boardUuid: boards[1]!.uuid }, { boardUuid: boards[1]!.uuid }];
-    if (kind === 'broken-slot') raw.boards = [{ boardUuid: boards[1]!.uuid }, { boardUuid: 'broken' }];
-    if (kind === 'future-version') raw.version = 99;
-    if (kind === 'invalid-toggle') raw.showInstallQr = 'yes';
-    if (kind === 'unknown-setting') raw.futureSetting = 'keep this';
-    if (kind === 'unknown-slot-setting') raw.boards = [{ boardUuid: boards[1]!.uuid, futureSetting: 'keep this' }];
+    if (kind === 'duplicate-slots') {
+      raw.boards = [{ boardUuid: boards[1]!.uuid }, { boardUuid: boards[1]!.uuid }];
+    }
+    if (kind === 'broken-slot') {
+      raw.boards = [{ boardUuid: boards[1]!.uuid }, { boardUuid: 'broken' }];
+    }
+    if (kind === 'future-version') {
+      raw.version = 99;
+    }
+    if (kind === 'invalid-toggle') {
+      raw.showInstallQr = 'yes';
+    }
+    if (kind === 'unknown-setting') {
+      raw.futureSetting = 'keep this';
+    }
+    if (kind === 'unknown-slot-setting') {
+      raw.boards = [{ boardUuid: boards[1]!.uuid, futureSetting: 'keep this' }];
+    }
     const [kiosk] = await db
       .insert(tables.gymKiosks)
       .values({
@@ -652,7 +671,7 @@ describe('explicit public board merge', () => {
     'keeps hidden location restrictions consistent with a survivor policy: %s',
     async (hasSurvivorPolicy) => {
       await db.update(tables.userBoards).set({ hideLocation: true }).where(eq(tables.userBoards.id, boards[1]!.id));
-      if (hasSurvivorPolicy)
+      if (hasSurvivorPolicy) {
         await db.insert(tables.resourcePrivacy).values({
           kind: 'board',
           resourceId: boards[0]!.uuid,
@@ -661,6 +680,7 @@ describe('explicit public board merge', () => {
           locationAudience: 'public',
           revision: 4,
         });
+      }
       await mergeDuplicateBoards(await stateInput(), context);
       const [canonical] = await db.select().from(tables.userBoards).where(eq(tables.userBoards.id, boards[0]!.id));
       expect(canonical!.hideLocation).toBe(true);
@@ -668,9 +688,11 @@ describe('explicit public board merge', () => {
         .select()
         .from(tables.resourcePrivacy)
         .where(and(eq(tables.resourcePrivacy.kind, 'board'), eq(tables.resourcePrivacy.resourceId, boards[0]!.uuid)));
-      if (hasSurvivorPolicy)
+      if (hasSurvivorPolicy) {
         expect(policy).toMatchObject({ audience: 'public', locationAudience: 'only_me', revision: 5 });
-      else expect(policy).toBeUndefined();
+      } else {
+        expect(policy).toBeUndefined();
+      }
     },
   );
 
@@ -838,11 +860,13 @@ describe('explicit public board merge', () => {
     'refuses unsupported %s state before mutating',
     async (kind) => {
       const duplicate = boards[1]!;
-      if (kind === 'layout')
+      if (kind === 'layout') {
         await db.update(tables.userBoards).set({ layoutId: 2 }).where(eq(tables.userBoards.id, duplicate.id));
-      if (kind === 'private')
+      }
+      if (kind === 'private') {
         await db.update(tables.userBoards).set({ isPublic: false }).where(eq(tables.userBoards.id, duplicate.id));
-      if (kind === 'policy')
+      }
+      if (kind === 'policy') {
         await db.insert(tables.resourcePrivacy).values({
           kind: 'board',
           resourceId: duplicate.uuid,
@@ -850,18 +874,22 @@ describe('explicit public board merge', () => {
           audience: 'public',
           locationAudience: 'only_me',
         });
-      if (kind === 'grant')
+      }
+      if (kind === 'grant') {
         await db
           .insert(tables.resourceGrants)
           .values({ kind: 'board', resourceId: duplicate.uuid, userId: context.userId!, status: 'revoked' });
-      if (kind === 'share')
+      }
+      if (kind === 'share') {
         await db
           .insert(tables.boardShareLinks)
           .values({ token: randomUUID(), boardUuid: duplicate.uuid, createdBy: duplicate.ownerId });
-      if (kind === 'reporting')
+      }
+      if (kind === 'reporting') {
         await db
           .insert(tables.gymReportingBoardAliases)
           .values({ gymId: gym.id, boardId: duplicate.id, rootBoardId: boards[0]!.id, verifiedBy: context.userId! });
+      }
       await expect(mergeDuplicateBoards(await stateInput(), context)).rejects.toMatchObject({
         extensions: { code: 'CONFLICT' },
       });

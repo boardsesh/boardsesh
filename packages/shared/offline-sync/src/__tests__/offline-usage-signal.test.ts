@@ -42,7 +42,9 @@ describe('createOfflineUsageSignal', () => {
   it('suppresses every read between ladder rungs', () => {
     const { signal, emissions } = createHarness();
 
-    for (let read = 0; read < 9; read += 1) signal.recordRead(kilterSearch);
+    for (let read = 0; read < 9; read += 1) {
+      signal.recordRead(kilterSearch);
+    }
 
     expect(emissions).toHaveLength(1);
     expect(emissions[0]?.readCount).toBe(1);
@@ -51,7 +53,9 @@ describe('createOfflineUsageSignal', () => {
   it('emits again at the 10th and 100th read', () => {
     const { signal, emissions } = createHarness();
 
-    for (let read = 0; read < 100; read += 1) signal.recordRead(kilterSearch);
+    for (let read = 0; read < 100; read += 1) {
+      signal.recordRead(kilterSearch);
+    }
 
     expect(emissions.map((emission) => emission.readCount)).toEqual([1, 10, 100]);
   });

@@ -619,7 +619,9 @@ function summaryGraphSchema() {
   const graphSchema = buildSchema(typeDefs.join('\n'));
   const query = graphSchema.getQueryType();
   const participant = graphSchema.getType('SessionParticipant');
-  if (!query || !isObjectType(participant)) throw new Error('Session summary GraphQL types missing');
+  if (!query || !isObjectType(participant)) {
+    throw new Error('Session summary GraphQL types missing');
+  }
   query.getFields().sessionSummary.resolve = sessionQueries.sessionSummary;
   for (const [fieldName, resolver] of Object.entries(boardSessionPrivacyResolvers.SessionParticipant)) {
     participant.getFields()[fieldName].resolve = resolver;

@@ -97,7 +97,9 @@ export const SaveTickInputSchema = z
       // records how many tries that particular log represents (e.g. 1 when the
       // user is logging a single successful action, >1 when they're
       // back-filling a redpoint that took multiple tries). Both are valid.
-      if (data.status === 'flash' && data.attemptCount !== 1) return false;
+      if (data.status === 'flash' && data.attemptCount !== 1) {
+        return false;
+      }
       return true;
     },
     { message: 'Flash requires attemptCount of 1', path: ['attemptCount'] },
@@ -285,7 +287,9 @@ export const UpdateTickInputSchema = z
   })
   .refine(
     (data) => {
-      if (data.status === 'flash' && data.attemptCount !== undefined && data.attemptCount !== 1) return false;
+      if (data.status === 'flash' && data.attemptCount !== undefined && data.attemptCount !== 1) {
+        return false;
+      }
       return true;
     },
     { message: 'Flash requires attemptCount of 1', path: ['attemptCount'] },

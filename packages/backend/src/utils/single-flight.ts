@@ -43,7 +43,9 @@ export const REDISLESS_FALLBACK_TTL_MS = 10 * 60 * 1000;
 
 export function singleFlight<Result>(key: string, run: () => Promise<Result>): Promise<Result> {
   const joined = inFlightByKey.get(key) as Promise<Result> | undefined;
-  if (joined) return joined;
+  if (joined) {
+    return joined;
+  }
 
   // `run()` is invoked inside the async wrapper so a synchronous throw becomes
   // a rejected promise that still clears the map entry.

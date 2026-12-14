@@ -37,7 +37,9 @@ export async function generateSessionSummary(
     return null;
   }
 
-  if (!(await canAccessResource('session', sessionId, viewerUserId))) return null;
+  if (!(await canAccessResource('session', sessionId, viewerUserId))) {
+    return null;
+  }
   const session = sessionRows[0];
 
   // Run aggregation queries in parallel
@@ -288,8 +290,12 @@ export async function generateSessionHealthExport(
   viewerUserId: string,
 ): Promise<SessionHealthExport | null> {
   const exportRecord = await getSessionHealthExport(db, { sessionId, viewerUserId });
-  if (!exportRecord) return null;
-  if (exportRecord.createdByUserId !== viewerUserId && exportRecord.laps.length === 0) return null;
+  if (!exportRecord) {
+    return null;
+  }
+  if (exportRecord.createdByUserId !== viewerUserId && exportRecord.laps.length === 0) {
+    return null;
+  }
 
   return {
     sessionId: exportRecord.sessionId,

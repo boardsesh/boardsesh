@@ -59,7 +59,9 @@ void test('LED capability migration preserves existing rows on PostgreSQL', asyn
     scratchUrl.pathname = `/${databaseName}`;
     scratch = postgres(scratchUrl.toString(), { max: 1, onnotice: () => {} });
     const baselineStatements = await generateMigration(generateDrizzleJson({}), previousSnapshot);
-    for (const statement of baselineStatements) await scratch.unsafe(statement);
+    for (const statement of baselineStatements) {
+      await scratch.unsafe(statement);
+    }
 
     // Replay uses the historical schema, which cannot be represented by the
     // current ORM tables (user_boards does not yet have has_leds).
@@ -105,7 +107,9 @@ void test('LED capability migration preserves existing rows on PostgreSQL', asyn
     await assert.rejects(scratch`UPDATE user_boards SET has_leds = NULL WHERE uuid = 'leds-board'`, /not-null/);
   } finally {
     await scratch?.end();
-    if (created) await admin.unsafe(`DROP DATABASE "${databaseName}"`);
+    if (created) {
+      await admin.unsafe(`DROP DATABASE "${databaseName}"`);
+    }
     await admin.end();
   }
 });

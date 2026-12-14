@@ -32,10 +32,18 @@ export const MOCK_COMMAND = `# Prism requires Node 24.18 or newer.\nnpm exec --y
 export const EXAMPLE_COMMAND = 'node logbook-sync.ts connect --client-id YOUR_CLIENT_ID --file /private/boardsesh.json';
 
 export function guideCode(slug: GuideSlug, section: string): string | undefined {
-  if (slug === 'auth' && section === 'authorize') return `${AUTHORIZE_SAMPLE}\n\n${TOKEN_SAMPLE}`;
-  if (slug === 'sync' && section === 'snapshot') return SYNC_SAMPLE;
-  if (slug === 'sync' && section === 'recovery') return EXAMPLE_COMMAND;
-  if (slug === 'reference') return MOCK_COMMAND;
+  if (slug === 'auth' && section === 'authorize') {
+    return `${AUTHORIZE_SAMPLE}\n\n${TOKEN_SAMPLE}`;
+  }
+  if (slug === 'sync' && section === 'snapshot') {
+    return SYNC_SAMPLE;
+  }
+  if (slug === 'sync' && section === 'recovery') {
+    return EXAMPLE_COMMAND;
+  }
+  if (slug === 'reference') {
+    return MOCK_COMMAND;
+  }
   return undefined;
 }
 

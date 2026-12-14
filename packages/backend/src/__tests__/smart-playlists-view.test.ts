@@ -77,7 +77,9 @@ async function pageThrough(input: Omit<SmartInput, 'userId'> & { userId?: string
     const result = await fetchSmart({ ...input, page, pageSize }, ctx);
     totalCount = result.totalCount;
     collected.push(...result.climbs.map((climb) => climb.uuid));
-    if (!result.hasMore) break;
+    if (!result.hasMore) {
+      break;
+    }
   }
   return { collected, totalCount };
 }

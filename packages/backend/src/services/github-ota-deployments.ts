@@ -120,9 +120,13 @@ export function buildOtaBuildStates(nodes: readonly (DeploymentNode | null)[]): 
   const stateByPrNumber = new Map<number, QaOtaBuildState>();
   for (const node of nodes) {
     const matched = DEPLOYMENT_DESCRIPTION_RE.exec(node?.description ?? '');
-    if (!matched) continue;
+    if (!matched) {
+      continue;
+    }
     const prNumber = Number(matched[1]);
-    if (stateByPrNumber.has(prNumber)) continue;
+    if (stateByPrNumber.has(prNumber)) {
+      continue;
+    }
     stateByPrNumber.set(prNumber, toOtaBuildState(node?.latestStatus?.state));
   }
   return stateByPrNumber;
@@ -135,10 +139,14 @@ let inFlightStates: Promise<Map<number, QaOtaBuildState>> | null = null;
 async function fetchOtaBuildStates(): Promise<Map<number, QaOtaBuildState>> {
   const token = await resolveGithubToken();
   // No anonymous tier on GitHub GraphQL. Not an error — just no decoration.
-  if (!token) return new Map();
+  if (!token) {
+    return new Map();
+  }
 
   const [owner, name] = resolveGithubRepo().split('/');
-  if (!owner || !name) return new Map();
+  if (!owner || !name) {
+    return new Map();
+  }
 
   const response = await fetch(GITHUB_GRAPHQL, {
     method: 'POST',
@@ -172,8 +180,12 @@ async function fetchOtaBuildStates(): Promise<Map<number, QaOtaBuildState>> {
  */
 export async function readOtaBuildStates(now: number = Date.now()): Promise<ReadonlyMap<number, QaOtaBuildState>> {
   const ttl = stateCache?.isError ? ERROR_CACHE_TTL_MS : CACHE_TTL_MS;
-  if (stateCache && now - stateCache.at < ttl) return stateCache.states;
-  if (inFlightStates) return inFlightStates;
+  if (stateCache && now - stateCache.at < ttl) {
+    return stateCache.states;
+  }
+  if (inFlightStates) {
+    return inFlightStates;
+  }
 
   inFlightStates = (async () => {
     try {
@@ -195,7 +207,9 @@ export async function readOtaBuildStates(now: number = Date.now()): Promise<Read
 export function buildingPrNumbers(states: ReadonlyMap<number, QaOtaBuildState>): number[] {
   const building: number[] = [];
   for (const [prNumber, state] of states) {
-    if (state === 'building') building.push(prNumber);
+    if (state === 'building') {
+      building.push(prNumber);
+    }
   }
   return building;
 }

@@ -98,7 +98,9 @@ function reachCount(count: number, complete: boolean, observed: boolean): GymRea
 }
 
 function hasFullTemporalCoverage(window: ReportingWindow, startedAt: string | null) {
-  if (!startedAt) return false;
+  if (!startedAt) {
+    return false;
+  }
   // PostgreSQL stamps the floor in microseconds. Compare canonical UTC strings
   // at equal precision to avoid rounding the floor back across a cutoff.
   const normalized = (instant: string) => instant.replace(/\.(\d{3})Z$/, (_, frac: string) => `.${frac}000Z`);

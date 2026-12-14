@@ -225,7 +225,9 @@ async function takeBuildSlot(transaction: FeedTransaction): Promise<boolean> {
     const [{ taken }] = (await transaction.execute(
       sql`SELECT pg_try_advisory_xact_lock(${LOGBOOK_SNAPSHOT_BUILD_SLOT_LOCK_CLASS}::int, ${slot}::int) AS taken`,
     )) as unknown as Array<{ taken: boolean }>;
-    if (taken) return true;
+    if (taken) {
+      return true;
+    }
   }
   return false;
 }
@@ -323,7 +325,9 @@ async function createOrJoinSnapshot(
       return { status: 'started', cursor: { snapshotId: existing.id, position: 0 }, created: false };
     }
 
-    if (!createAllowed) return { status: 'unavailable', reason: 'creation_limited' };
+    if (!createAllowed) {
+      return { status: 'unavailable', reason: 'creation_limited' };
+    }
 
     if ((await storedTicksAcrossSnapshots(transaction)) >= maxStoredTicks) {
       return { status: 'unavailable', reason: 'capacity' };
@@ -392,7 +396,9 @@ async function buildNextChunk(
       // caller gets no row here and answers from the row's current status.
       .for('no key update', { skipLocked: true });
 
-    if (!snapshot) return { progress: await currentBuildProgress(transaction, binding, snapshotId), copied: false };
+    if (!snapshot) {
+      return { progress: await currentBuildProgress(transaction, binding, snapshotId), copied: false };
+    }
 
     // The storage cap holds during builds too, within one chunk per slot. A
     // build at the cap waits for the reclaim job rather than failing.
@@ -420,12 +426,13 @@ async function buildNextChunk(
           .where(eq(logbookSnapshots.id, snapshotId));
         return { progress: { status: 'too_large' }, copied: false };
       }
-      if (rows.length > 0)
+      if (rows.length > 0) {
         await transaction.insert(logbookSnapshotSessionChunks).values({
           snapshotId,
           chunkIndex: snapshot.sessionChunkCount,
           sessionExportIds: rows.map((row) => row.exportId),
         });
+      }
       const complete = rows.length < LOGBOOK_SNAPSHOT_CHUNK_TICKS;
       await transaction
         .update(logbookSnapshots)
@@ -514,7 +521,9 @@ async function currentBuildProgress(
     .select({ status: logbookSnapshots.status })
     .from(logbookSnapshots)
     .where(and(eq(logbookSnapshots.id, snapshotId), snapshotBelongsTo(binding), snapshotIsLive()));
-  if (!snapshot || snapshot.status === 'retired') return { status: 'expired' };
+  if (!snapshot || snapshot.status === 'retired') {
+    return { status: 'expired' };
+  }
   return { status: snapshot.status };
 }
 
@@ -547,7 +556,9 @@ async function recordChunkTimeout(
     )
     .returning({ status: logbookSnapshots.status, timeoutStreak: logbookSnapshots.chunkTimeoutStreak });
 
-  if (!updated) return database.transaction((transaction) => currentBuildProgress(transaction, binding, snapshotId));
+  if (!updated) {
+    return database.transaction((transaction) => currentBuildProgress(transaction, binding, snapshotId));
+  }
 
   logger.warn('[logbook-snapshot] chunk hit the statement timeout', {
     snapshotId,
@@ -594,11 +605,17 @@ export async function advanceLogbookSnapshotBuild(
       step = await buildNextChunk(database, binding, snapshotId, { maxTicks, maxStoredTicks });
     } catch (error) {
       const code = getPostgresErrorCode(error);
-      if (code === STATEMENT_TIMEOUT_ERROR_CODE) return recordChunkTimeout(database, binding, snapshotId);
-      if (code === LOCK_TIMEOUT_ERROR_CODE) return { status: 'building' };
+      if (code === STATEMENT_TIMEOUT_ERROR_CODE) {
+        return recordChunkTimeout(database, binding, snapshotId);
+      }
+      if (code === LOCK_TIMEOUT_ERROR_CODE) {
+        return { status: 'building' };
+      }
       throw error;
     }
-    if (!step.copied || step.progress.status !== 'building' || Date.now() >= deadline) return step.progress;
+    if (!step.copied || step.progress.status !== 'building' || Date.now() >= deadline) {
+      return step.progress;
+    }
   }
 }
 
@@ -654,7 +671,9 @@ export async function readLogbookSnapshotPage(
         .from(logbookSnapshots)
         .where(and(eq(logbookSnapshots.id, cursor.snapshotId), snapshotBelongsTo(binding), snapshotIsLive()));
 
-      if (!snapshot || snapshot.status === 'retired') return { status: 'expired', reason: 'snapshot_not_found' };
+      if (!snapshot || snapshot.status === 'retired') {
+        return { status: 'expired', reason: 'snapshot_not_found' };
+      }
       if (snapshot.status === 'too_large' || snapshot.status === 'stalled') {
         return { status: 'expired', reason: snapshot.status, retryAfterSeconds: snapshot.retryAfterSeconds };
       }
@@ -664,7 +683,9 @@ export async function readLogbookSnapshotPage(
       if (positionIsBefore({ txid: snapshot.horizonTxid, seq: '0' }, feedState.prunedThrough)) {
         return { status: 'expired', reason: 'below_watermark' };
       }
-      if (snapshot.status === 'building') return { status: 'building' };
+      if (snapshot.status === 'building') {
+        return { status: 'building' };
+      }
 
       const totalCount = snapshot.tickCount + snapshot.sessionCount;
       const start = Math.min(cursor.position, totalCount);
@@ -777,7 +798,9 @@ export async function reclaimExpiredLogbookSnapshots(
         .orderBy(asc(logbookSnapshots.expiresAt))
         .limit(snapshotsPerBatch)
         .for('update', { skipLocked: true });
-      if (expired.length === 0) return null;
+      if (expired.length === 0) {
+        return null;
+      }
       const expiredIds = expired.map((snapshot) => snapshot.id);
 
       const chunksToDelete = transaction
@@ -832,7 +855,9 @@ export async function reclaimExpiredLogbookSnapshots(
       return { chunks: deletedChunks.length + deletedSessionChunks.length, snapshots: finishedIds.length };
     });
 
-    if (!removed) return { snapshotsRemoved, chunksRemoved, capped: false };
+    if (!removed) {
+      return { snapshotsRemoved, chunksRemoved, capped: false };
+    }
     chunksRemoved += removed.chunks;
     snapshotsRemoved += removed.snapshots;
   }

@@ -15,7 +15,9 @@ export function selectSweepBatches<Batch>(
   batches: readonly Batch[],
   previousOffset: number,
 ): { roundBatches: Batch[]; nextOffset: number } {
-  if (batches.length === 0) return { roundBatches: [], nextOffset: 0 };
+  if (batches.length === 0) {
+    return { roundBatches: [], nextOffset: 0 };
+  }
   const startIndex = previousOffset % batches.length;
   const roundBatches = Array.from(
     { length: Math.min(MAX_SWEEP_BATCHES_PER_ROUND, batches.length) },

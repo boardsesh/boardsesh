@@ -68,7 +68,9 @@ const cardTextEnabled = process.env.OG_CARD_TEXT_DISABLED !== '1';
  * when possible. Returns an immutably cacheable JPEG (default), PNG, or WebP.
  */
 export async function handleOgClimb(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   const rawSetIds = url.searchParams.get('set_ids');
   if (rawSetIds !== null && rawSetIds.length > MAX_SET_IDS_LENGTH) {

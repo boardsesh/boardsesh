@@ -58,15 +58,24 @@ export function parseReportCliArgs(argv: string[]): ReportCliArgs {
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === '--') continue;
-    if (arg === '--previous' || arg === '--out') {
-      const value = argv[++i];
-      if (value === undefined) throw new Error(`${arg} needs a value`);
-      if (arg === '--previous') previous = value;
-      else out = value;
+    if (arg === '--') {
       continue;
     }
-    if (arg.startsWith('-')) throw new Error(`Unknown flag: ${arg}`);
+    if (arg === '--previous' || arg === '--out') {
+      const value = argv[++i];
+      if (value === undefined) {
+        throw new Error(`${arg} needs a value`);
+      }
+      if (arg === '--previous') {
+        previous = value;
+      } else {
+        out = value;
+      }
+      continue;
+    }
+    if (arg.startsWith('-')) {
+      throw new Error(`Unknown flag: ${arg}`);
+    }
     positional.push(arg);
   }
 
@@ -78,7 +87,9 @@ type CatalogProblemRow = { id: number; dateDeleted?: string | null; Active?: boo
 /** Read every problem across a catalog directory, keeping only what classification needs. */
 function readCatalogProblems(catalogDir: string): CatalogProblemRow[] {
   const files = fs.readdirSync(catalogDir).filter((name) => name.toLowerCase().endsWith('.json'));
-  if (files.length === 0) throw new Error(`No .json catalog files in ${catalogDir}`);
+  if (files.length === 0) {
+    throw new Error(`No .json catalog files in ${catalogDir}`);
+  }
 
   const problems: CatalogProblemRow[] = [];
   for (const file of files) {
@@ -146,7 +157,9 @@ async function reportMoonBoardWithdrawn() {
   const previousProblemIds = cli.previous
     ? readCatalogProblems(path.resolve(process.cwd(), cli.previous)).map((problem) => problem.id)
     : undefined;
-  if (previousProblemIds) console.info(`📂 Previous catalog: ${previousProblemIds.length} problems`);
+  if (previousProblemIds) {
+    console.info(`📂 Previous catalog: ${previousProblemIds.length} problems`);
+  }
 
   const { db, close } = createScriptDb();
   try {
@@ -199,7 +212,9 @@ async function reportMoonBoardWithdrawn() {
     console.info(`\n${withUsage.length} listed climbs the catalog does not back:\n`);
     for (const reason of ['withdrawn-upstream', 'vanished-from-capture', 'no-catalog-alias'] as WithdrawnReason[]) {
       const bucket = byReason.get(reason) ?? [];
-      if (bucket.length === 0) continue;
+      if (bucket.length === 0) {
+        continue;
+      }
       const ticked = bucket.filter((row) => row.ticks > 0).length;
       const withBeta = bucket.filter((row) => row.betaLinks > 0).length;
       console.info(`  ${reason} — ${bucket.length}`);
@@ -211,7 +226,9 @@ async function reportMoonBoardWithdrawn() {
             `— ${row.ascents} ascents, ${row.ticks} ticks, ${row.betaLinks} beta`,
         );
       }
-      if (bucket.length > SAMPLE_LIMIT) console.info(`      … and ${bucket.length - SAMPLE_LIMIT} more`);
+      if (bucket.length > SAMPLE_LIMIT) {
+        console.info(`      … and ${bucket.length - SAMPLE_LIMIT} more`);
+      }
       console.info('');
     }
 
@@ -237,7 +254,9 @@ async function attachUsage(
   db: ReturnType<typeof createScriptDb>['db'],
   climbs: WithdrawnClimb[],
 ): Promise<(WithdrawnClimb & { ticks: number; betaLinks: number; ascents: number })[]> {
-  if (climbs.length === 0) return [];
+  if (climbs.length === 0) {
+    return [];
+  }
   const uuids = climbs.map((climb) => climb.uuid);
   const usageByUuid = new Map<string, { ticks: number; betaLinks: number; ascents: number }>();
 

@@ -22,7 +22,9 @@ export async function getStoredSetterSitemapSummary(db: SerialPlanDb): Promise<S
     .from(sitemapShardRefreshes)
     .where(eq(sitemapShardRefreshes.shardId, SETTERS_SHARD_ID))
     .limit(1);
-  if (!summary) return null;
+  if (!summary) {
+    return null;
+  }
   if (
     !Number.isSafeInteger(summary.itemCount) ||
     summary.itemCount <= 0 ||

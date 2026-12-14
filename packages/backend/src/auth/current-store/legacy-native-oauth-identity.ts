@@ -29,7 +29,9 @@ export async function resolveLegacyNativeOAuthIdentity(
   identity: VerifiedNativeOAuthIdentity,
   forwardedName?: NativeOAuthForwardedName,
 ): Promise<LegacyNativeOAuthOwner> {
-  if (identityMirrorMode() === 'on') throw new Error('AUTH_IDENTITY_MIRROR refuses legacy native OAuth writes');
+  if (identityMirrorMode() === 'on') {
+    throw new Error('AUTH_IDENTITY_MIRROR refuses legacy native OAuth writes');
+  }
   const manifest = await lockLegacyIdentityWriterManifest(transaction);
   await lockProviderSubject(transaction, provider, identity.sub);
   const providerSubject = and(eq(accounts.provider, provider), eq(accounts.providerAccountId, identity.sub));
@@ -39,10 +41,14 @@ export async function resolveLegacyNativeOAuthIdentity(
     .innerJoin(users, eq(users.id, accounts.userId))
     .where(providerSubject)
     .limit(1);
-  if (linked) return { status: 'ok', ...linked, created: false };
+  if (linked) {
+    return { status: 'ok', ...linked, created: false };
+  }
 
   const email = identity.email && normalizeAccountEmail(identity.email);
-  if (!email) return { status: 'no_email' };
+  if (!email) {
+    return { status: 'no_email' };
+  }
 
   // Existing subject sign-ins need no identity mutation. New links and users
   // must move to the reserved writer once the projection is enforced.
@@ -52,7 +58,9 @@ export async function resolveLegacyNativeOAuthIdentity(
   const holders = await findAccountHoldersByEmail(transaction, email);
   if (holders.kind !== 'none') {
     const matched = identity.emailVerified && soleAccount(holders);
-    if (!matched || !(await lockAccountEmailSnapshot(transaction, matched))) return { status: 'conflict' };
+    if (!matched || !(await lockAccountEmailSnapshot(transaction, matched))) {
+      return { status: 'conflict' };
+    }
     await requireHumanSubjectForIssuance(transaction, matched.id);
     await transaction
       .insert(accounts)
@@ -64,7 +72,9 @@ export async function resolveLegacyNativeOAuthIdentity(
       .from(accounts)
       .where(providerSubject)
       .limit(1);
-    if (persisted?.userId !== matched.id) return { status: 'conflict' };
+    if (persisted?.userId !== matched.id) {
+      return { status: 'conflict' };
+    }
     if (!matched.emailVerified) {
       await transaction
         .update(users)
@@ -76,7 +86,9 @@ export async function resolveLegacyNativeOAuthIdentity(
 
   // Historical whitespace and Unicode can be missed by the indexed legacy
   // lookup. They occupy the key but cannot establish a new provider link.
-  if ((await registrationEmailHolders(transaction, email)).length) return { status: 'conflict' };
+  if ((await registrationEmailHolders(transaction, email)).length) {
+    return { status: 'conflict' };
+  }
   const userId = randomUUID();
   const createdAt = new Date();
   await transaction.insert(users).values({

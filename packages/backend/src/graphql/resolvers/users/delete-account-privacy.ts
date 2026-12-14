@@ -24,13 +24,17 @@ export async function retryAccountDeletion<Result>(
     } catch (error) {
       const code = getPostgresErrorCode(error);
       const busy = alsoRetry !== undefined && code === alsoRetry;
-      if (code !== '40P01' && !busy) throw error;
+      if (code !== '40P01' && !busy) {
+        throw error;
+      }
       if (attempt >= 2) {
         throw new GraphQLError('Your account is busy. Please try deleting it again.', {
           extensions: { code: 'ACCOUNT_DELETE_RETRY_REQUIRED' },
         });
       }
-      if (busy) await new Promise((resolve) => setTimeout(resolve, BUSY_BACKOFF_MS * (attempt + 1)));
+      if (busy) {
+        await new Promise((resolve) => setTimeout(resolve, BUSY_BACKOFF_MS * (attempt + 1)));
+      }
     }
   }
 }

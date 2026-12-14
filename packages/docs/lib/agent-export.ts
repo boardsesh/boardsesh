@@ -8,6 +8,8 @@ export async function pruneUnavailableGuideExports(
   output: string,
   publication: DeveloperDocsPublication = DEVELOPER_DOCS_PUBLICATION,
 ): Promise<void> {
-  if (isPagePublished(['developers'], publication)) return;
+  if (isPagePublished(['developers'], publication)) {
+    return;
+  }
   await Promise.all(GUIDE_SLUGS.map((slug) => rm(join(output, 'developers', `${slug}.md`), { force: true })));
 }

@@ -39,8 +39,9 @@ export async function abortProviderSecurityMutation(
     if (
       (preparationToken !== null && intent.preparationTokenHash !== providerTokenHash(preparationToken)) ||
       (flowHash !== null && intent.flowHash !== flowHash && intent.reauthenticationFlowHash !== flowHash)
-    )
+    ) {
       throw new ProviderSecurityRefusal('denied', 'invalid_intent');
+    }
     await transaction
       .update(authProviderSecurityIntents)
       .set({ phase: 'terminal', consumedAt: now, candidateCredentialHash: null, recoveryExpiresAt: null })
@@ -81,15 +82,17 @@ export async function acknowledgeProviderSecurityResult(
       observed.recoveryTokenHash !== providerTokenHash(recoveryToken) ||
       observed.reauthenticationReceiptHash !== providerTokenHash(reauthenticationToken) ||
       observed.candidateCredentialHash !== observed.actorCredentialHash
-    )
+    ) {
       throw new ProviderSecurityRefusal('denied', 'invalid_proof');
+    }
     if (
       observed.projectionId !== authority.projectionId ||
       observed.normalizerVersion !== authority.normalizerVersion ||
       observed.writerAuthority !== authority.authority ||
       observed.writerEpoch !== authority.epoch
-    )
+    ) {
       throw new ProviderSecurityRefusal('unavailable', 'authority_unavailable');
+    }
     const { session } = await admitProviderActorInTransaction(transaction, authority, command.actor);
     if (
       session.userId !== observed.userId ||
@@ -98,8 +101,9 @@ export async function acknowledgeProviderSecurityResult(
       session.authenticatedAt?.getTime() !== observed.actorAuthenticatedAt?.getTime() ||
       session.linkGuarded !== observed.actorLinkGuarded ||
       session.requiresAccountCutoff !== observed.actorRequiresAccountCutoff
-    )
+    ) {
       throw new ProviderSecurityRefusal('identity_changed', 'invalid_proof');
+    }
     const [intent] = await transaction
       .select()
       .from(authProviderSecurityIntents)
@@ -120,8 +124,9 @@ export async function acknowledgeProviderSecurityResult(
       !proof ||
       proof.intentHash !== intent.intentHash ||
       proof.consumedAt === null
-    )
+    ) {
       throw new ProviderSecurityRefusal('denied', 'expired');
+    }
     return { outcome: 'recovered' as const, generation: session.generation };
   });
 }

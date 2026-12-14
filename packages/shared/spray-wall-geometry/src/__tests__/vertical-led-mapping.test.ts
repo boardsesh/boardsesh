@@ -69,8 +69,12 @@ describe('one lower LED and one optional upper LED per mounting hole', () => {
         expect(byId.get(id)!.x).toBeCloseTo(hole.x);
         expect(hole.y - byId.get(id)!.y).toBeCloseTo(gap);
       }
-      if (hole.y === 1) expect(mapped.ledIds).toEqual([]);
-      if (hole.y === 0) expect(mapped.aboveLedIds).toEqual([]);
+      if (hole.y === 1) {
+        expect(mapped.ledIds).toEqual([]);
+      }
+      if (hole.y === 0) {
+        expect(mapped.aboveLedIds).toEqual([]);
+      }
     }
     const middle = original.holes.find((mapped) => configured.holes[mapped.holeIndex].y === 0.5)!;
     expect(middle.ledIds).toHaveLength(1);
@@ -162,7 +166,9 @@ describe('one lower LED and one optional upper LED per mounting hole', () => {
               (led) => led.hole?.x === previousHole.x && led.hole.y === previousHole.y,
             );
             expect(mapped.aboveLedIds).toEqual([expected!.id]);
-          } else expect(row - upperRow).toBeCloseTo(0.375);
+          } else {
+            expect(row - upperRow).toBeCloseTo(0.375);
+          }
         }
         const selected = interior[0];
         const above = selected.aboveLedIds[0];

@@ -36,11 +36,16 @@ describe('new default password proof actual Redis custody', () => {
       const initial = limiter.admit({ clientAddress: '8.8.8.8' });
       await vi.advanceTimersByTimeAsync(101);
       const admitted = await initial;
-      for (let index = 1; index <= 12; index++) await limiter.admit({ clientAddress: `8.8.4.${index}` });
+      for (let index = 1; index <= 12; index++) {
+        await limiter.admit({ clientAddress: `8.8.4.${index}` });
+      }
       expect(evalCall).toHaveBeenCalledTimes(1);
       expect(refundCall).not.toHaveBeenCalled();
-      if (settlement === 'resolve') finishEval(0);
-      else rejectEval(new Error('late eval failure'));
+      if (settlement === 'resolve') {
+        finishEval(0);
+      } else {
+        rejectEval(new Error('late eval failure'));
+      }
       await vi.advanceTimersByTimeAsync(0);
       const refund = admitted.giveBack();
       await vi.advanceTimersByTimeAsync(101);
@@ -48,8 +53,11 @@ describe('new default password proof actual Redis custody', () => {
       expect(refundCall).toHaveBeenCalledTimes(1);
       await limiter.admit({ clientAddress: '1.1.1.1' });
       expect(evalCall).toHaveBeenCalledTimes(1);
-      if (settlement === 'resolve') finishRefund(1);
-      else rejectRefund(new Error('late refund failure'));
+      if (settlement === 'resolve') {
+        finishRefund(1);
+      } else {
+        rejectRefund(new Error('late refund failure'));
+      }
       await vi.advanceTimersByTimeAsync(0);
       const next = limiter.admit({ clientAddress: '9.9.9.9' });
       expect(evalCall).toHaveBeenCalledTimes(2);

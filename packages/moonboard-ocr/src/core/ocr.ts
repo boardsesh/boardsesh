@@ -27,7 +27,9 @@ async function imageDataToBlob(imageData: ImageData): Promise<Blob> {
   if (typeof OffscreenCanvas !== 'undefined') {
     const canvas = new OffscreenCanvas(imageData.width, imageData.height);
     const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Could not get canvas context');
+    if (!ctx) {
+      throw new Error('Could not get canvas context');
+    }
     ctx.putImageData(imageData, 0, 0);
     return canvas.convertToBlob({ type: 'image/png' });
   }
@@ -38,13 +40,18 @@ async function imageDataToBlob(imageData: ImageData): Promise<Blob> {
     canvas.width = imageData.width;
     canvas.height = imageData.height;
     const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Could not get canvas context');
+    if (!ctx) {
+      throw new Error('Could not get canvas context');
+    }
     ctx.putImageData(imageData, 0, 0);
 
     return new Promise((resolve, reject) => {
       canvas.toBlob((blob) => {
-        if (blob) resolve(blob);
-        else reject(new Error('Failed to convert canvas to blob'));
+        if (blob) {
+          resolve(blob);
+        } else {
+          reject(new Error('Failed to convert canvas to blob'));
+        }
       }, 'image/png');
     });
   }
@@ -147,8 +154,12 @@ export function parseHeaderText(lines: string[]): OcrResult {
     nameCandidates.sort((a, b) => {
       const aAllCaps = a === a.toUpperCase();
       const bAllCaps = b === b.toUpperCase();
-      if (aAllCaps && !bAllCaps) return -1;
-      if (!aAllCaps && bAllCaps) return 1;
+      if (aAllCaps && !bAllCaps) {
+        return -1;
+      }
+      if (!aAllCaps && bAllCaps) {
+        return 1;
+      }
       return b.length - a.length; // Longer names first
     });
     name = nameCandidates[0];
@@ -186,7 +197,9 @@ export function parseHeaderText(lines: string[]): OcrResult {
     // Alternative: just look for grade patterns
     const simpleGradeMatch = line.match(/(\d[ABC]?\+?\/V\d+)/gi);
     if (simpleGradeMatch && simpleGradeMatch.length >= 1) {
-      if (!userGrade) userGrade = simpleGradeMatch[0];
+      if (!userGrade) {
+        userGrade = simpleGradeMatch[0];
+      }
       if (!setterGrade && simpleGradeMatch.length >= 2) {
         setterGrade = simpleGradeMatch[1];
       }
@@ -194,10 +207,18 @@ export function parseHeaderText(lines: string[]): OcrResult {
   }
 
   // Add warnings for missing data
-  if (!name) warnings.push('Could not extract climb name');
-  if (!setter) warnings.push('Could not extract setter name');
-  if (!userGrade) warnings.push('Could not extract user grade');
-  if (!setterGrade) warnings.push('Could not extract setter grade');
+  if (!name) {
+    warnings.push('Could not extract climb name');
+  }
+  if (!setter) {
+    warnings.push('Could not extract setter name');
+  }
+  if (!userGrade) {
+    warnings.push('Could not extract user grade');
+  }
+  if (!setterGrade) {
+    warnings.push('Could not extract setter grade');
+  }
 
   return {
     name: name || 'Unknown',

@@ -61,8 +61,12 @@ export function communityActorRole(
   roles: readonly CommunityRoleScope[],
   boardTypes: readonly string[],
 ): BoardModerationActorRole | null {
-  if (rolesGrantAdmin(roles, null)) return 'global_admin';
-  if (boardTypes.some((boardType) => rolesGrantAdmin(roles, boardType))) return 'community_admin';
+  if (rolesGrantAdmin(roles, null)) {
+    return 'global_admin';
+  }
+  if (boardTypes.some((boardType) => rolesGrantAdmin(roles, boardType))) {
+    return 'community_admin';
+  }
   if (
     rolesGrantAdminOrLeader(roles, null) ||
     boardTypes.some((boardType) => rolesGrantAdminOrLeader(roles, boardType))
@@ -87,7 +91,9 @@ export async function viewerGymManagerRole(
     .from(dbSchema.gyms)
     .where(and(eq(dbSchema.gyms.id, gymId), eq(dbSchema.gyms.ownerId, userId), isNull(dbSchema.gyms.deletedAt)))
     .limit(1);
-  if (ownedGym) return 'gym_owner';
+  if (ownedGym) {
+    return 'gym_owner';
+  }
 
   const [adminMembership] = await executor
     .select({ role: dbSchema.gymMembers.role })
@@ -116,14 +122,20 @@ export async function resolveGymEditActorRole(
   userId: string,
   executor: ModerationExecutor = db,
 ): Promise<BoardModerationActorRole | null> {
-  if (gym.ownerId === userId) return 'gym_owner';
+  if (gym.ownerId === userId) {
+    return 'gym_owner';
+  }
   const [membership] = await executor
     .select({ role: dbSchema.gymMembers.role })
     .from(dbSchema.gymMembers)
     .where(and(eq(dbSchema.gymMembers.gymId, gym.id), eq(dbSchema.gymMembers.userId, userId)))
     .limit(1);
-  if (membership?.role === 'admin') return 'gym_admin';
-  if (membership?.role === 'editor') return 'gym_editor';
+  if (membership?.role === 'admin') {
+    return 'gym_admin';
+  }
+  if (membership?.role === 'editor') {
+    return 'gym_editor';
+  }
 
   const [roles, boardTypeRows] = await Promise.all([
     getUserCommunityRoles(userId, executor),
@@ -150,13 +162,19 @@ export async function resolveBoardEditActorRole(
   board: { ownerId: string; gymId: number | null; boardType: string },
   executor: ModerationExecutor = db,
 ): Promise<BoardModerationActorRole> {
-  if (board.ownerId === userId) return 'board_owner';
+  if (board.ownerId === userId) {
+    return 'board_owner';
+  }
   if (board.gymId != null) {
     const gymRole = await viewerGymManagerRole(board.gymId, userId, executor);
-    if (gymRole) return gymRole;
+    if (gymRole) {
+      return gymRole;
+    }
   }
   const communityRole = communityActorRole(await getUserCommunityRoles(userId, executor), [board.boardType]);
-  if (communityRole) return communityRole;
+  if (communityRole) {
+    return communityRole;
+  }
   throw new Error('Not authorized to update this board');
 }
 
@@ -290,7 +308,9 @@ export async function isHeldBoardRelistable(
   executor: ModerationExecutor = db,
 ): Promise<boolean> {
   const removal = await latestHoldEvent(board.id, gymId, executor);
-  if (!removal || !isStaffRemoval(removal)) return false;
+  if (!removal || !isStaffRemoval(removal)) {
+    return false;
+  }
   const [creatorMovedSince] = await executor
     .select({ id: dbSchema.boardModerationEvents.id })
     .from(dbSchema.boardModerationEvents)
@@ -329,7 +349,9 @@ export async function recordOwnerGymLinkChange(
   },
 ): Promise<void> {
   const { boardId, actorUserId, fromGymId, toGymId, mutation } = input;
-  if (fromGymId === toGymId) return;
+  if (fromGymId === toGymId) {
+    return;
+  }
   if (fromGymId != null) {
     await recordBoardModerationEvent(executor, {
       boardId,

@@ -222,6 +222,8 @@
     "**/board-controller/**",
     "embedded/**",
     "packages/board-renderer/wasm/pkg/**",
+    "packages/mobile/public/wasm/board_renderer_wasm.js",
+    "packages/web/public/wasm/board_renderer_wasm.js",
     "packages/db/drizzle/**",
     "design/**",
     "**/generated/**"

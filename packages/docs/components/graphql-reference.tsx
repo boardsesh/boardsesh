@@ -8,6 +8,8 @@ import { GraphQLSchemaViewer } from './graphql-schema';
 const schema = typeDefs.join('\n');
 const sections = parseSchema(schema);
 export function GraphQLReference({ lang }: { lang: DocsLanguage }) {
-  if (asMarkdown()) return `\n\n\`\`\`graphql\n${schema}\n\`\`\`\n\n`;
+  if (asMarkdown()) {
+    return `\n\n\`\`\`graphql\n${schema}\n\`\`\`\n\n`;
+  }
   return <GraphQLSchemaViewer sections={sections} labels={GRAPHQL_LABELS[lang]} />;
 }

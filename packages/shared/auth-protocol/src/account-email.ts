@@ -45,13 +45,20 @@ export function resolveAccountEmail<Row extends { readonly email: string }>(
   typedEmail: string,
   rows: readonly Row[],
 ): AccountEmailResolution<Row> {
-  if (rows.length > ACCOUNT_EMAIL_CANDIDATE_LIMIT) return { kind: 'ambiguous', rows: [] };
+  if (rows.length > ACCOUNT_EMAIL_CANDIDATE_LIMIT) {
+    return { kind: 'ambiguous', rows: [] };
+  }
   const exact = rows.filter((row) => row.email === typedEmail);
-  if (exact.length > 0) return { kind: 'exact', rows: exact };
-  if (rows.length === 0) return { kind: 'none', rows: [] };
+  if (exact.length > 0) {
+    return { kind: 'exact', rows: exact };
+  }
+  if (rows.length === 0) {
+    return { kind: 'none', rows: [] };
+  }
   const [only] = rows;
-  if (rows.length === 1 && normalizeAccountEmail(only.email) === normalizeAccountEmail(typedEmail))
+  if (rows.length === 1 && normalizeAccountEmail(only.email) === normalizeAccountEmail(typedEmail)) {
     return { kind: 'normalized', rows: [only] };
+  }
   return { kind: 'ambiguous', rows: [] };
 }
 
@@ -61,7 +68,11 @@ export function resolveAccountEmail<Row extends { readonly email: string }>(
  * storing the same exact text are as ambiguous as several capitalisations.
  */
 export function soleAccount<Row>(resolution: AccountEmailResolution<Row>): Row | null {
-  if (resolution.kind === 'normalized') return resolution.rows[0];
-  if (resolution.kind === 'exact' && resolution.rows.length === 1) return resolution.rows[0];
+  if (resolution.kind === 'normalized') {
+    return resolution.rows[0];
+  }
+  if (resolution.kind === 'exact' && resolution.rows.length === 1) {
+    return resolution.rows[0];
+  }
   return null;
 }

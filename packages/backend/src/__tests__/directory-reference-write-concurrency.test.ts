@@ -39,7 +39,9 @@ async function waitForLock(pid: number): Promise<string> {
       SELECT wait_event_type AS "waitType", query FROM pg_stat_activity WHERE pid = ${pid}
     `);
     const activity = Array.from(rows)[0];
-    if (activity?.waitType === 'Lock') return activity.query;
+    if (activity?.waitType === 'Lock') {
+      return activity.query;
+    }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   throw new Error('The writer did not wait on the protected resource row.');

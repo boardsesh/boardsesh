@@ -237,7 +237,9 @@ describe('ordering and paging', () => {
 
   it('pages five logs two at a time with no repeat and no gap', async () => {
     const uuids: string[] = [];
-    for (let day = 1; day <= 5; day += 1) uuids.push(await insertTick({ climbedAt: onDay(day) }));
+    for (let day = 1; day <= 5; day += 1) {
+      uuids.push(await insertTick({ climbedAt: onDay(day) }));
+    }
 
     const pages = await askAllPages(null, { limit: 2 });
 
@@ -249,7 +251,9 @@ describe('ordering and paging', () => {
 
   it('pages through logs that share one timestamp without losing any', async () => {
     const uuids: string[] = [];
-    for (let index = 0; index < 5; index += 1) uuids.push(await insertTick({ climbedAt: onDay(1) }));
+    for (let index = 0; index < 5; index += 1) {
+      uuids.push(await insertTick({ climbedAt: onDay(1) }));
+    }
 
     const pages = await askAllPages(null, { limit: 2 });
 
@@ -515,7 +519,9 @@ describe("Aurora's own duplicate rows", () => {
   it('collapses a four-copy group to its smallest aurora id, among other climbers', async () => {
     await insertTick({ userId: CAL, climbedAt: onDay(3) });
     const kept = await insertTick({ ...twin, auroraId: 'cl-aur-1' });
-    for (const auroraId of ['cl-aur-2', 'cl-aur-3', 'cl-aur-4']) await insertTick({ ...twin, auroraId });
+    for (const auroraId of ['cl-aur-2', 'cl-aur-3', 'cl-aur-4']) {
+      await insertTick({ ...twin, auroraId });
+    }
 
     const answer = await ask(null);
 

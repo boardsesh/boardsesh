@@ -106,7 +106,9 @@ describe('OAuth API credentials', () => {
       let writes = 0;
       const write = vi.spyOn(credentialsModule, 'writeCredentials').mockImplementation(async (...argumentsList) => {
         writes++;
-        if (writes === 2) throw new Error('Credential replacement could not be persisted');
+        if (writes === 2) {
+          throw new Error('Credential replacement could not be persisted');
+        }
         return originalWrite(...argumentsList);
       });
       const persistProfile = vi.spyOn(store, 'setProfile').mockImplementation(() => {
@@ -169,7 +171,9 @@ describe('OAuth API credentials', () => {
         const options = { dataDir, store, guard };
         await seed(options, profile);
         const credentials = await readCredentials(dataDir);
-        if (!credentials) throw new Error('Missing fixture credentials');
+        if (!credentials) {
+          throw new Error('Missing fixture credentials');
+        }
         await writeCredentials(dataDir, { ...credentials, refreshPending: true, refreshOwnerPid }, guard);
       });
       await expect(assertCachedCredentials({ dataDir, store })).rejects.toMatchObject({ code: 'reconnect_required' });
@@ -206,8 +210,9 @@ describe('OAuth API credentials', () => {
           expect(body.get('client_secret')).toBeNull();
           return json({ token_type: 'Bearer', access_token: 'new-access', refresh_token: 'new-refresh' });
         }
-        if (new Headers(init?.headers).get('authorization') === 'Bearer old-access')
+        if (new Headers(init?.headers).get('authorization') === 'Bearer old-access') {
           return json({ error: 'invalid_token' }, 401);
+        }
         expect(await readCredentials(dataDir)).toMatchObject({
           accessToken: 'new-access',
           refreshToken: 'new-refresh',
@@ -228,11 +233,21 @@ describe('OAuth API credentials', () => {
       const { dataDir, store, profile } = await fixture();
       await withProfileLock(dataDir, async (guard) => {
         const fetcher = vi.fn<typeof fetch>().mockImplementation(async (input) => {
-          if (requestUrl(input).endsWith('/v1/me')) return json({ error: 'invalid_token' }, 401);
-          if (failure === 'lost-response') throw new Error('secret old-refresh must not leak');
-          if (failure === 'malformed-success') return json({ access_token: 'incomplete' });
-          if (failure === 'server-error') return json({ error: 'server_error' }, 503);
-          if (failure === 'gateway-error') return json({ error: 'bad_gateway' }, 502);
+          if (requestUrl(input).endsWith('/v1/me')) {
+            return json({ error: 'invalid_token' }, 401);
+          }
+          if (failure === 'lost-response') {
+            throw new Error('secret old-refresh must not leak');
+          }
+          if (failure === 'malformed-success') {
+            return json({ access_token: 'incomplete' });
+          }
+          if (failure === 'server-error') {
+            return json({ error: 'server_error' }, 503);
+          }
+          if (failure === 'gateway-error') {
+            return json({ error: 'bad_gateway' }, 502);
+          }
           return json({ error: 'invalid_grant' }, 400);
         });
         const options = { dataDir, store, guard, fetch: fetcher };
@@ -428,13 +443,14 @@ describe('browser login', () => {
     await withProfileLock(dataDir, async (guard) => {
       const fetcher = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
         const address = requestUrl(input);
-        if (address.includes('.well-known'))
+        if (address.includes('.well-known')) {
           return json({
             issuer: ISSUER,
             authorization_endpoint: `${ISSUER}/oauth2/authorize`,
             token_endpoint: `${ISSUER}/oauth2/token`,
             code_challenge_methods_supported: ['S256'],
           });
+        }
         if (address.endsWith('/oauth2/token')) {
           const body = init?.body as URLSearchParams;
           expect(body.get('client_secret')).toBeNull();
@@ -543,26 +559,34 @@ describe('browser login', () => {
         const revoked: URLSearchParams[] = [];
         const fetcher = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
           const address = requestUrl(input);
-          if (address.includes('.well-known'))
+          if (address.includes('.well-known')) {
             return json({
               issuer: ISSUER,
               authorization_endpoint: `${ISSUER}/oauth2/authorize`,
               token_endpoint: `${ISSUER}/oauth2/token`,
               code_challenge_methods_supported: ['S256'],
             });
-          if (address.endsWith('/oauth2/token'))
+          }
+          if (address.endsWith('/oauth2/token')) {
             return json({ token_type: 'Bearer', access_token: 'new-access', refresh_token: 'new-refresh' });
+          }
           if (address.endsWith('/oauth2/revoke')) {
             revoked.push(init?.body as URLSearchParams);
-            if (failure === 'revocation-offline') throw new Error('offline');
+            if (failure === 'revocation-offline') {
+              throw new Error('offline');
+            }
             return new Response(null, { status: 200 });
           }
           if (failure === 'profile-change') {
             store.setProfile({ ...profile, generation: randomUUID() });
             return json({ id: 'usr_new_climber' });
           }
-          if (failure === 'activation-failure') return json({ id: 'usr_new_climber' });
-          if (failure === 'identity-malformed') return json({ name: 'no ID' });
+          if (failure === 'activation-failure') {
+            return json({ id: 'usr_new_climber' });
+          }
+          if (failure === 'identity-malformed') {
+            return json({ name: 'no ID' });
+          }
           return json({ error: 'temporarily_unavailable' }, 503);
         });
         await expect(
@@ -748,7 +772,9 @@ describe('local credential files and locking', () => {
   });
 
   it('does not follow symlink data directories', async () => {
-    if (process.platform === 'win32') return;
+    if (process.platform === 'win32') {
+      return;
+    }
     const { dataDir } = await fixture();
     const alias = join(dataDir, 'alias');
     await symlink(dataDir, alias);
@@ -756,7 +782,9 @@ describe('local credential files and locking', () => {
   });
 
   it('allows canonical system-parent aliases without following a symlink leaf', async () => {
-    if (process.platform === 'win32') return;
+    if (process.platform === 'win32') {
+      return;
+    }
     const { dataDir } = await fixture();
     const parentAlias = join(dataDir, 'system-parent');
     await symlink(dataDir, parentAlias);

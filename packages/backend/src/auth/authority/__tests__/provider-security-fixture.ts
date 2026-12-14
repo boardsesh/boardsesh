@@ -29,10 +29,11 @@ export const encodeLegacyTestCredential = jwt.encode;
 export async function createProviderSecurityEnvironment() {
   const environment = await createEnvironment();
   try {
-    for (const filename of ['0312_browser_binding_selection.sql', '0313_provider_security_receipts.sql'])
+    for (const filename of ['0312_browser_binding_selection.sql', '0313_provider_security_receipts.sql']) {
       await environment.client.unsafe(
         readFileSync(new URL(`../../../../../db/drizzle/${filename}`, import.meta.url), 'utf8'),
       );
+    }
     const qualification = {
       expectedProjectionId: randomUUID(),
       expectedNormalizerVersion: CURRENT_EMAIL_NORMALIZER_VERSION,
@@ -73,7 +74,9 @@ export async function createProviderSecurityDriver(input: {
   const qualification = runtime.qualification;
   const secret = (() => {
     const configured = runtime.legacySecret;
-    if (!configured) throw new Error('Owned provider fixture issuer key required');
+    if (!configured) {
+      throw new Error('Owned provider fixture issuer key required');
+    }
     return configured;
   })();
   const suppliedPasswordHash = input.passwordHash;
@@ -81,13 +84,14 @@ export async function createProviderSecurityDriver(input: {
   async function selectAuthority(selected: IdentityAuthorityName) {
     await environment.database.transaction(async (transaction) => {
       const [manifest] = await transaction.select().from(authEmailProjection);
-      if (manifest.writerAuthority !== selected)
+      if (manifest.writerAuthority !== selected) {
         await switchIdentityAuthority(transaction, {
           projectionId: qualification.expectedProjectionId,
           epoch: manifest.writerEpoch,
           from: manifest.writerAuthority,
           to: selected,
         });
+      }
     });
   }
   async function actor(
@@ -115,12 +119,15 @@ export async function createProviderSecurityDriver(input: {
       .values({ id: userId, email: `provider-final-${userId}@example.test`, name: null });
     await environment.database.transaction(async (transaction) => {
       const identity = bindIdentityAuthority(transaction, await captureIdentityAuthority(transaction, qualification));
-      if (options.password !== false) await identity.insertPassword(userId, passwordHash, 0);
-      if (options.provider)
+      if (options.password !== false) {
+        await identity.insertPassword(userId, passwordHash, 0);
+      }
+      if (options.provider) {
         await identity.insertProvider(
           { userId, provider: options.provider, subject: options.subject ?? randomUUID() },
           0,
         );
+      }
     });
     const expiresAt = new Date(Math.floor(Date.now() / 1000) * 1000 + 3_600_000);
     const raw =
@@ -155,7 +162,7 @@ export async function createProviderSecurityDriver(input: {
         revocationGeneration: 0,
         legacyLineageId,
       });
-      if (options.source === 'bridge')
+      if (options.source === 'bridge') {
         await environment.database.insert(authCredentialLineage).values({
           id: `session:${sid}`,
           userId,
@@ -163,6 +170,7 @@ export async function createProviderSecurityDriver(input: {
           originalAuthenticatedAt: authenticatedAt,
           originalExpiresAt: expiresAt,
         });
+      }
     }
     const credential = kind === 'legacy-jwe' ? { kind, credential: raw, secret } : { kind, token: raw };
     // The raw cookie value and its kind.
@@ -216,7 +224,9 @@ export async function createProviderSecurityDriver(input: {
       flowHash,
       providerProof: { provider, subject, email: 'different-verified@example.test', emailVerified: true },
     });
-    if (prepared.outcome !== 'prepared') throw new Error('Owned provider preparation refused');
+    if (prepared.outcome !== 'prepared') {
+      throw new Error('Owned provider preparation refused');
+    }
     return { ...intent, ...bound, ...proof, ...prepared, subject };
   }
   return { runtime, qualification, secret, passwordHash, actor, secondSession, selectAuthority, prepareLink };

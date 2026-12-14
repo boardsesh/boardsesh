@@ -54,7 +54,9 @@ describe('unused LEDs before the cable start', () => {
     'rejects invalid initial skip %s',
     (initialSkip) => {
       expect(readTnutWiring({ ...empty, initialSkip }, [])).toBeNull();
-      if (typeof initialSkip === 'number') expect(setWiringInitialSkip(empty, initialSkip)).toBe(empty);
+      if (typeof initialSkip === 'number') {
+        expect(setWiringInitialSkip(empty, initialSkip)).toBe(empty);
+      }
     },
   );
 

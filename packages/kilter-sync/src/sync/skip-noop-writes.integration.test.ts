@@ -29,7 +29,9 @@ import { upsertKilterStats, type KilterStatsUpsertRow } from './stats-upsert';
 
 function localDatabaseUrl(): string | null {
   const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) return null;
+  if (!databaseUrl) {
+    return null;
+  }
   try {
     const hostname = new URL(databaseUrl).hostname.toLowerCase();
     return ['localhost', '127.0.0.1', 'postgres'].includes(hostname) ? databaseUrl : null;
@@ -55,7 +57,9 @@ async function inRolledBackTransaction(body: (tx: Tx) => Promise<void>): Promise
       throw rollback;
     });
   } catch (error) {
-    if (error !== rollback) throw error;
+    if (error !== rollback) {
+      throw error;
+    }
   } finally {
     await client.end();
   }
@@ -85,13 +89,17 @@ async function statsState(tx: Tx, climbUuid: string): Promise<StatsState> {
                ascensionist_count::text AS ascensionist_count, quality_average, tick_graded_at::text AS tick_graded_at
           FROM board_climb_stats WHERE board_type = 'kilter' AND climb_uuid = ${climbUuid} AND angle = 40`,
   );
-  if (!state) throw new Error(`no stats row for ${climbUuid}`);
+  if (!state) {
+    throw new Error(`no stats row for ${climbUuid}`);
+  }
   return state;
 }
 
 async function ctidOf(tx: Tx, query: ReturnType<typeof sql>): Promise<string> {
   const [row] = await queryRows<{ ctid: string }>(tx, query);
-  if (!row) throw new Error('row not found');
+  if (!row) {
+    throw new Error('row not found');
+  }
   return row.ctid;
 }
 
@@ -319,7 +327,9 @@ describeIntegration('kilter-sync skips no-op writes (real Postgres)', () => {
           tx,
           sql`SELECT ctid::text AS ctid, is_listed FROM kilter_wall_sources WHERE source_key = ${sourceKey}`,
         );
-        if (!row) throw new Error(`no wall source ${sourceKey}`);
+        if (!row) {
+          throw new Error(`no wall source ${sourceKey}`);
+        }
         return row;
       };
 

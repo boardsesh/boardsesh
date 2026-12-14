@@ -103,7 +103,9 @@ describe('frostLightWeight', () => {
   it('gives every light the same weight at the ends and at the floor, so a relabelled pair never jumps', () => {
     for (const weight of [0, 0.4, 1]) {
       const weights = [0, 0.3, 0.7, 1].map((key) => frostLightWeight(weight, key, false, look));
-      for (const each of weights) expect(each).toBeCloseTo(weight, 5);
+      for (const each of weights) {
+        expect(each).toBeCloseTo(weight, 5);
+      }
     }
   });
 

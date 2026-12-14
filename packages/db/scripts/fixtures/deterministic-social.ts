@@ -4459,7 +4459,9 @@ const TRAINING_PLANS: RawConversation[] = [
 
 function buildConversations(raws: RawConversation[][]): FixtureConversation[] {
   const themeShorts: Record<string, string> = {};
-  for (const cfg of THEME_CONFIGS) themeShorts[cfg.theme] = cfg.short;
+  for (const cfg of THEME_CONFIGS) {
+    themeShorts[cfg.theme] = cfg.short;
+  }
 
   return raws.flat().map((raw) => ({
     tickUuid: `fx-tick-${themeShorts[raw.theme]}-${String(raw.tickIndex + 1).padStart(2, '0')}`,
@@ -4534,7 +4536,9 @@ export function findFixtureUser(nameFragment: string): FixtureUser {
   const user = FIXTURE_USERS.find(
     (u) => u.name.toLowerCase().includes(lower) || u.displayName.toLowerCase().includes(lower),
   );
-  if (!user) throw new Error(`No fixture user matching "${nameFragment}"`);
+  if (!user) {
+    throw new Error(`No fixture user matching "${nameFragment}"`);
+  }
   return user;
 }
 
@@ -4548,9 +4552,13 @@ export function getConversationTick(theme: string, index: number): FixtureTick {
   const conv = FIXTURE_CONVERSATIONS.find(
     (c) => c.theme === theme && c.comments[0]?.uuid.includes(`-${String(index + 1).padStart(2, '0')}-`),
   );
-  if (!conv) throw new Error(`No fixture conversation for theme="${theme}" index=${index}`);
+  if (!conv) {
+    throw new Error(`No fixture conversation for theme="${theme}" index=${index}`);
+  }
   const tick = FIXTURE_TICKS.find((t) => t.uuid === conv.tickUuid);
-  if (!tick) throw new Error(`No fixture tick for uuid="${conv.tickUuid}"`);
+  if (!tick) {
+    throw new Error(`No fixture tick for uuid="${conv.tickUuid}"`);
+  }
   return tick;
 }
 

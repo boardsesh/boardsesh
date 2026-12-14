@@ -93,7 +93,9 @@ export function historicalSnapshotDays(firstActionDay: string, now: Date): strin
   const snapshots: string[] = [];
   while (true) {
     const lastDay = utcDay(new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, 0)));
-    if (lastDay >= today || lastDay >= FIRST_COMPLETE_REQUEST_WINDOW_DAY) break;
+    if (lastDay >= today || lastDay >= FIRST_COMPLETE_REQUEST_WINDOW_DAY) {
+      break;
+    }
     snapshots.push(lastDay);
     cursor.setUTCMonth(cursor.getUTCMonth() + 1);
   }
@@ -126,7 +128,9 @@ async function computeSnapshots(database: QueryDatabase, now: Date): Promise<His
   const [firstAction] = await database
     .select({ firstActionDay: sql<string>`min(${actions.actionAt})::date::text` })
     .from(actions);
-  if (!firstAction?.firstActionDay) return [];
+  if (!firstAction?.firstActionDay) {
+    return [];
+  }
 
   const snapshotDays = historicalSnapshotDays(firstAction.firstActionDay, now);
   const snapshots: HistoricalActiveUsersSnapshot[] = snapshotDays.map((snapshotDay) => {
@@ -141,7 +145,9 @@ async function computeSnapshots(database: QueryDatabase, now: Date): Promise<His
       countSource: mixed ? `${ACTION_SOURCES}+user_activity_days` : ACTION_SOURCES,
     };
   });
-  if (snapshots.length === 0) return [];
+  if (snapshots.length === 0) {
+    return [];
+  }
 
   const { userActivityDays, users } = dbSchema;
   const requestActivity = database
@@ -194,7 +200,9 @@ export async function computeHistoricalActiveUsersSnapshots({
   database = dbRead,
   now = new Date(),
 }: { database?: Database; now?: Date } = {}): Promise<HistoricalActiveUsersSnapshot[]> {
-  if (!Number.isFinite(now.getTime())) throw new Error('now must be a valid timestamp');
+  if (!Number.isFinite(now.getTime())) {
+    throw new Error('now must be a valid timestamp');
+  }
   // The coverage check and all counts see the same retained rows, even if the
   // retention sweep runs concurrently. No snapshot is published until it ends.
   return database.transaction((transaction) => computeSnapshots(transaction, now), {
@@ -215,7 +223,9 @@ export async function publishHistoricalActiveUsersSnapshots(
       ),
       properties: { ...snapshot },
     });
-    if (!captured) throw new Error(`Historical active-user snapshot ${snapshot.snapshotDay} was not queued`);
+    if (!captured) {
+      throw new Error(`Historical active-user snapshot ${snapshot.snapshotDay} was not queued`);
+    }
   }
   await flushBackendEvents();
 }

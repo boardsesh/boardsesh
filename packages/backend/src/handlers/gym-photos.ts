@@ -73,7 +73,9 @@ export function handleGymPhotoUpload(req: IncomingMessage, res: ServerResponse):
  * column is a no-op, so the console's belt-and-braces sequence still works.
  */
 export async function handleGymPhotoDelete(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   const token = extractAuthTokenFromHeader(req);
   if (!token) {
@@ -83,7 +85,9 @@ export async function handleGymPhotoDelete(req: IncomingMessage, res: ServerResp
   }
 
   const admission = await validateHttpAuthToken(token, res);
-  if (!admission.available) return;
+  if (!admission.available) {
+    return;
+  }
   const authResult = admission.auth;
   if (!authResult) {
     res.writeHead(401, { 'Content-Type': 'application/json' });
@@ -108,8 +112,12 @@ export async function handleGymPhotoDelete(req: IncomingMessage, res: ServerResp
         .where(and(eq(dbSchema.gyms.uuid, gymUuid), isNull(dbSchema.gyms.deletedAt)))
         .limit(1)
         .for('update');
-      if (!gym) return { outcome: 'not_found' as const };
-      if (!(await userCanEditGym(gym, authResult.userId, transaction))) return { outcome: 'forbidden' as const };
+      if (!gym) {
+        return { outcome: 'not_found' as const };
+      }
+      if (!(await userCanEditGym(gym, authResult.userId, transaction))) {
+        return { outcome: 'forbidden' as const };
+      }
       await transaction
         .update(dbSchema.gyms)
         .set({ imageUrl: null, updatedAt: new Date() })

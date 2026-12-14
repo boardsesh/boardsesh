@@ -308,7 +308,9 @@ describe('removeClimbFromLikedList', () => {
     const uuids = Array.from({ length: MAX_REMEMBERED_UNLIKED_CLIMBS + 1 }, (_, index) => `c${index}`);
     seed(client, likedKey, [uuids]);
 
-    for (const uuid of uuids) removeClimbFromLikedList(client, uuid);
+    for (const uuid of uuids) {
+      removeClimbFromLikedList(client, uuid);
+    }
     restoreClimbToLikedList(client, 'c0');
     restoreClimbToLikedList(client, 'c1');
 

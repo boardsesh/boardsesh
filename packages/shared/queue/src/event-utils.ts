@@ -85,8 +85,12 @@ export const PRIVATE_CLIMB_FIELDS = ['myDifficulty', 'localWritePending'] as con
  */
 export function stripPrivateClimbFields<TClimb extends object>(climb: TClimb): TClimb {
   const present = PRIVATE_CLIMB_FIELDS.filter((field) => field in climb);
-  if (present.length === 0) return climb;
+  if (present.length === 0) {
+    return climb;
+  }
   const stripped = { ...(climb as Record<string, unknown>) };
-  for (const field of present) delete stripped[field];
+  for (const field of present) {
+    delete stripped[field];
+  }
   return stripped as TClimb;
 }

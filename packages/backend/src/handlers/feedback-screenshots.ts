@@ -60,7 +60,9 @@ function consumeUploadBudget(userId: string): boolean {
 
   if (uploadWindows.size >= RATE_LIMIT_PRUNE_AT_ENTRIES) {
     for (const [countedUserId, expiredCandidate] of uploadWindows) {
-      if (now - expiredCandidate.windowStart >= RATE_LIMIT_WINDOW_MS) uploadWindows.delete(countedUserId);
+      if (now - expiredCandidate.windowStart >= RATE_LIMIT_WINDOW_MS) {
+        uploadWindows.delete(countedUserId);
+      }
     }
   }
 
@@ -69,7 +71,9 @@ function consumeUploadBudget(userId: string): boolean {
     uploadWindows.set(userId, { count: 1, windowStart: now });
     return true;
   }
-  if (userWindow.count >= RATE_LIMIT_MAX_UPLOADS) return false;
+  if (userWindow.count >= RATE_LIMIT_MAX_UPLOADS) {
+    return false;
+  }
   userWindow.count += 1;
   return true;
 }
@@ -84,7 +88,9 @@ let localDirInitialized = false;
  * file in the way) and belongs to the caller.
  */
 async function ensureLocalDir(): Promise<void> {
-  if (localDirInitialized) return;
+  if (localDirInitialized) {
+    return;
+  }
   await mkdir(FEEDBACK_SCREENSHOTS_DIR, { recursive: true });
   localDirInitialized = true;
 }
@@ -107,7 +113,9 @@ async function ensureLocalDir(): Promise<void> {
  * backend derives from the key at render time (`services/feedback-screenshot-urls.ts`).
  */
 export async function handleFeedbackScreenshotUpload(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   const token = extractAuthTokenFromHeader(req);
   if (!token) {
@@ -117,7 +125,9 @@ export async function handleFeedbackScreenshotUpload(req: IncomingMessage, res: 
   }
 
   const admission = await validateHttpAuthToken(token, res);
-  if (!admission.available) return;
+  if (!admission.available) {
+    return;
+  }
   const authResult = admission.auth;
   if (!authResult) {
     res.writeHead(401, { 'Content-Type': 'application/json' });

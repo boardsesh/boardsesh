@@ -503,7 +503,9 @@ async function upsertAttempts(db: DrizzleDb, board: AuroraBoardName, data: Attem
 // Postgres. display_difficulty falls back to a valid normalized average when
 // Aurora omits it or sends an invalid sentinel.
 export function normalizeDifficulty(difficulty: number | null): number | null {
-  if (difficulty == null) return null;
+  if (difficulty == null) {
+    return null;
+  }
   const numericDifficulty = Number(difficulty);
   return Number.isFinite(numericDifficulty) && numericDifficulty > 1 ? numericDifficulty : null;
 }
@@ -661,13 +663,17 @@ export async function upsertClimbStats(
             )`,
           ),
         );
-      for (const row of existingRows) existingKeys.add(climbStatKey(row.climbUuid, row.angle));
+      for (const row of existingRows) {
+        existingKeys.add(climbStatKey(row.climbUuid, row.angle));
+      }
     }
     const values = mappedValues.filter(
       (value) => !isEmptyUpstreamClimbStat(value) || existingKeys.has(climbStatKey(value.climbUuid, value.angle)),
     );
 
-    if (values.length === 0) return;
+    if (values.length === 0) {
+      return;
+    }
 
     // Stamp upstream_synced_at on the stats row (records that a manufacturer
     // sync just wrote it). upstream_quality_average carries the normalized
@@ -829,7 +835,9 @@ async function upsertClimbs(db: DrizzleDb, board: AuroraBoardName, data: Climb[]
   const climbsSchema = UNIFIED_TABLES.climbs;
   const climbHoldsSchema = UNIFIED_TABLES.climbHolds;
 
-  if (data.length === 0) return [];
+  if (data.length === 0) {
+    return [];
+  }
 
   const uuids = data.map((c) => c.uuid);
   const existingRows = await db
@@ -1002,7 +1010,9 @@ export async function healRequiredSetIds(db: DrizzleDb, board: AuroraBoardName, 
     // emerges, add a marker column (e.g. required_set_ids_unhealable_at) and
     // exclude marked rows here so healable stragglers aren't crowded out.
     .limit(REQUIRED_SET_ID_DRAIN_LIMIT);
-  if (stragglers.length === 0) return;
+  if (stragglers.length === 0) {
+    return;
+  }
   await populateDenormalizedColumns(
     db,
     board,
@@ -1071,7 +1081,9 @@ async function upsertSharedTableData(
 }
 
 async function updateSharedSyncs(tx: DrizzleDb, boardName: AuroraBoardName, sharedSyncs: SharedSync[]) {
-  if (sharedSyncs.length === 0) return;
+  if (sharedSyncs.length === 0) {
+    return;
+  }
   const sharedSyncsSchema = UNIFIED_TABLES.sharedSyncs;
   await tx
     .insert(sharedSyncsSchema)
@@ -1210,7 +1222,9 @@ export async function syncSharedData(
       batchSyncedByTable = new Map();
       for (const tableName of PROCESSING_ORDER) {
         const data = syncResults[tableName];
-        if (!Array.isArray(data)) continue;
+        if (!Array.isArray(data)) {
+          continue;
+        }
         log(`[SharedSync] ${tableName}: ${data.length} records`);
         const newClimbs = await upsertSharedTableData(
           tx,
@@ -1266,7 +1280,9 @@ export async function syncSharedData(
             createSetterSyncNotifications(savepoint, board, pageNewClimbs, log, { runKey }),
           );
         } catch (error) {
-          if (signal?.aborted) throw error;
+          if (signal?.aborted) {
+            throw error;
+          }
           log(
             `[SharedSync] Failed to create setter notifications: ${error instanceof Error ? error.message : String(error)}`,
           );
@@ -1337,7 +1353,9 @@ export async function syncSharedData(
     signal?.throwIfAborted();
     await runBatch((tx) => snapshotClimbStatsHistoryIfDue(tx, board, log));
   } catch (error) {
-    if (signal?.aborted) throw error;
+    if (signal?.aborted) {
+      throw error;
+    }
     log(
       `[SharedSync] climb_stats_history snapshot failed for ${board} (sync was OK): ${
         error instanceof Error ? error.message : String(error)
@@ -1353,7 +1371,9 @@ export async function syncSharedData(
       signal?.throwIfAborted();
       await runBatch((tx) => healRequiredSetIds(tx, board, log));
     } catch (error) {
-      if (signal?.aborted) throw error;
+      if (signal?.aborted) {
+        throw error;
+      }
       log(`[SharedSync] required_set_ids heal failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
@@ -1380,13 +1400,17 @@ export async function createSetterSyncNotifications(
 ): Promise<void> {
   const climbsBySetter = new Map<string, NewClimbInfo[]>();
   for (const climb of newClimbs) {
-    if (!climb.setterUsername) continue;
+    if (!climb.setterUsername) {
+      continue;
+    }
     const existing = climbsBySetter.get(climb.setterUsername) ?? [];
     existing.push(climb);
     climbsBySetter.set(climb.setterUsername, existing);
   }
 
-  if (climbsBySetter.size === 0) return;
+  if (climbsBySetter.size === 0) {
+    return;
+  }
 
   const setterUsernames = Array.from(climbsBySetter.keys());
 
@@ -1443,7 +1467,9 @@ export async function createSetterSyncNotifications(
       }
     }
 
-    if (recipientIds.size === 0) continue;
+    if (recipientIds.size === 0) {
+      continue;
+    }
 
     // The batch's HEAD climb identifies the notification, so the dedup below
     // only holds while two concurrent syncs derive the same head. They do

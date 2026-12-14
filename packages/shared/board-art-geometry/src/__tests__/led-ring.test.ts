@@ -70,7 +70,9 @@ function twoToneHold(options: { warmRim?: boolean; rimOnlyAtCentre?: boolean } =
   for (let y = 0; y < FRAME; y += 1) {
     for (let x = 0; x < FRAME; x += 1) {
       const distance = Math.hypot(x - CENTRE, y - CENTRE);
-      if (distance > SILHOUETTE_RADIUS) continue;
+      if (distance > SILHOUETTE_RADIUS) {
+        continue;
+      }
       const index = y * FRAME + x;
       silhouette[index] = 1;
       const shaded = y > CENTRE;
@@ -88,7 +90,9 @@ function twoToneHold(options: { warmRim?: boolean; rimOnlyAtCentre?: boolean } =
 
 function area(mask: Uint8Array): number {
   let total = 0;
-  for (const value of mask) total += value;
+  for (const value of mask) {
+    total += value;
+  }
   return total;
 }
 
@@ -128,8 +132,12 @@ describe('the shading failure an absolute R-B threshold has', () => {
 
     const absolute = new Uint8Array(silhouette.length);
     for (let index = 0; index < silhouette.length; index += 1) {
-      if (silhouette[index] !== 1) continue;
-      if (pixels[index * 4] - pixels[index * 4 + 2] >= ABSOLUTE_WARMTH_THRESHOLD) absolute[index] = 1;
+      if (silhouette[index] !== 1) {
+        continue;
+      }
+      if (pixels[index * 4] - pixels[index * 4 + 2] >= ABSOLUTE_WARMTH_THRESHOLD) {
+        absolute[index] = 1;
+      }
     }
 
     // The absolute measure finds the lit half of the ring and none of the
@@ -165,7 +173,11 @@ describe('the Gaussian blur', () => {
   it('leaves a large solid block alone and deletes a single pixel', () => {
     const width = 41;
     const solid = new Uint8Array(width * width);
-    for (let y = 10; y < 31; y += 1) for (let x = 10; x < 31; x += 1) solid[y * width + x] = 1;
+    for (let y = 10; y < 31; y += 1) {
+      for (let x = 10; x < 31; x += 1) {
+        solid[y * width + x] = 1;
+      }
+    }
     const blurred = blurAndThreshold(solid, width, width);
     expect(blurred[20 * width + 20]).toBe(1);
 
@@ -202,7 +214,11 @@ describe('morphology', () => {
 
   it('drops components under the speck floor and keeps the rest', () => {
     const mask = new Uint8Array(width * width);
-    for (let y = 2; y < 12; y += 1) for (let x = 2; x < 12; x += 1) mask[y * width + x] = 1;
+    for (let y = 2; y < 12; y += 1) {
+      for (let x = 2; x < 12; x += 1) {
+        mask[y * width + x] = 1;
+      }
+    }
     mask[18 * width + 18] = 1;
     expect(components(mask, width, width).length).toBe(2);
     const kept = dropSmallComponents(mask, width, width, MIN_WARM_COMPONENT_PX);
@@ -212,13 +228,23 @@ describe('morphology', () => {
 
   it('fills an enclosed hole and leaves an open bay alone', () => {
     const mask = new Uint8Array(width * width);
-    for (let y = 4; y < 17; y += 1) for (let x = 4; x < 17; x += 1) mask[y * width + x] = 1;
+    for (let y = 4; y < 17; y += 1) {
+      for (let x = 4; x < 17; x += 1) {
+        mask[y * width + x] = 1;
+      }
+    }
     mask[10 * width + 10] = 0;
     expect(fillHoles(mask, width, width)[10 * width + 10]).toBe(1);
 
     const bay = new Uint8Array(width * width);
-    for (let y = 4; y < 17; y += 1) for (let x = 4; x < 17; x += 1) bay[y * width + x] = 1;
-    for (let x = 8; x < 13; x += 1) bay[16 * width + x] = 0;
+    for (let y = 4; y < 17; y += 1) {
+      for (let x = 4; x < 17; x += 1) {
+        bay[y * width + x] = 1;
+      }
+    }
+    for (let x = 8; x < 13; x += 1) {
+      bay[16 * width + x] = 0;
+    }
     expect(area(fillHoles(bay, width, width))).toBe(area(bay));
   });
 });
@@ -230,10 +256,16 @@ describe('the neck trim', () => {
   function dumbbell(): Uint8Array {
     const mask = new Uint8Array(width * width);
     for (let y = 14; y < 27; y += 1) {
-      for (let x = 4; x < 17; x += 1) mask[y * width + x] = 1;
-      for (let x = 24; x < 37; x += 1) mask[y * width + x] = 1;
+      for (let x = 4; x < 17; x += 1) {
+        mask[y * width + x] = 1;
+      }
+      for (let x = 24; x < 37; x += 1) {
+        mask[y * width + x] = 1;
+      }
     }
-    for (let x = 17; x < 24; x += 1) mask[20 * width + x] = 1;
+    for (let x = 17; x < 24; x += 1) {
+      mask[20 * width + x] = 1;
+    }
     return mask;
   }
 
@@ -243,13 +275,17 @@ describe('the neck trim', () => {
     // The anchor's blob survives WHOLE, corners included — the open-disc
     // erosion against the closed-disc dilation is what guarantees that.
     for (let y = 14; y < 27; y += 1) {
-      for (let x = 4; x < 17; x += 1) expect([x, y, trimmed[y * width + x]]).toEqual([x, y, 1]);
+      for (let x = 4; x < 17; x += 1) {
+        expect([x, y, trimmed[y * width + x]]).toEqual([x, y, 1]);
+      }
     }
     // The far blob is gone entirely, and nothing beyond the first pixel or two
     // of isthmus comes back with it: the closed dilation reaches a little past
     // the core, which is the price of not shaving the corners.
     for (let y = 14; y < 27; y += 1) {
-      for (let x = 24; x < 37; x += 1) expect([x, y, trimmed[y * width + x]]).toEqual([x, y, 0]);
+      for (let x = 24; x < 37; x += 1) {
+        expect([x, y, trimmed[y * width + x]]).toEqual([x, y, 0]);
+      }
     }
     expect(trimmed[20 * width + 23]).toBe(0);
     expect(area(trimmed)).toBeLessThan(13 * 13 + 7);
@@ -257,7 +293,11 @@ describe('the neck trim', () => {
 
   it('leaves a hold with no neck exactly as it was', () => {
     const solid = new Uint8Array(width * width);
-    for (let y = 10; y < 31; y += 1) for (let x = 10; x < 31; x += 1) solid[y * width + x] = 1;
+    for (let y = 10; y < 31; y += 1) {
+      for (let x = 10; x < 31; x += 1) {
+        solid[y * width + x] = 1;
+      }
+    }
     expect([...trimNecks(solid, width, width, 20 * width + 20, 3)]).toEqual([...solid]);
   });
 
@@ -265,7 +305,11 @@ describe('the neck trim', () => {
     // The tracer's own fallback. A 4-pixel rail cores nothing at radius 3, and
     // an unguarded open would take the whole hold.
     const rail = new Uint8Array(width * width);
-    for (let y = 5; y < 36; y += 1) for (let x = 19; x < 23; x += 1) rail[y * width + x] = 1;
+    for (let y = 5; y < 36; y += 1) {
+      for (let x = 19; x < 23; x += 1) {
+        rail[y * width + x] = 1;
+      }
+    }
     expect(area(trimNecks(rail, width, width, 20 * width + 20, 3))).toBe(area(rail));
   });
 });
@@ -347,7 +391,11 @@ describe('contours', () => {
   it('walks a mask border and returns nothing for an empty mask', () => {
     const width = 21;
     const mask = new Uint8Array(width * width);
-    for (let y = 5; y < 16; y += 1) for (let x = 5; x < 16; x += 1) mask[y * width + x] = 1;
+    for (let y = 5; y < 16; y += 1) {
+      for (let x = 5; x < 16; x += 1) {
+        mask[y * width + x] = 1;
+      }
+    }
     const border = traceMaskBorder(mask, width, width);
     expect(border.length).toBeGreaterThan(30);
     expect(border[0]).toEqual([5, 5]);
@@ -368,7 +416,9 @@ describe('extractLedInner', () => {
     const { pixels, silhouette, width, height } = twoToneHold();
     const extraction = extractLedInner(pixels, silhouette, width, height, [CENTRE, CENTRE]);
     expect(extraction.accepted).toBe(true);
-    if (!extraction.accepted) return;
+    if (!extraction.accepted) {
+      return;
+    }
 
     // The interior is the body disc: (14/20)² of the silhouette, give or take
     // the blur's half-pixel and the ring's discretisation.
@@ -386,8 +436,11 @@ describe('extractLedInner', () => {
       const distance = Math.hypot(x - CENTRE, y - CENTRE);
       expect(distance).toBeLessThanOrEqual(SILHOUETTE_RADIUS);
       expect(distance).toBeGreaterThan(BODY_RADIUS - 4);
-      if (y < CENTRE) upper += 1;
-      else lower += 1;
+      if (y < CENTRE) {
+        upper += 1;
+      } else {
+        lower += 1;
+      }
     }
     expect(upper).toBeGreaterThan(2);
     expect(lower).toBeGreaterThan(2);
@@ -410,7 +463,9 @@ describe('extractLedInner', () => {
     const { pixels, silhouette, width, height } = twoToneHold();
     const extraction = extractLedInner(pixels, silhouette, width, height, [CENTRE, CENTRE]);
     expect(extraction.accepted).toBe(true);
-    if (!extraction.accepted) return;
+    if (!extraction.accepted) {
+      return;
+    }
     expect(isSimpleRing(extraction.contour)).toBe(true);
   });
 
@@ -418,7 +473,9 @@ describe('extractLedInner', () => {
     const { pixels, silhouette, width, height } = twoToneHold();
     const extraction = extractLedInner(pixels, silhouette, width, height, [CENTRE, CENTRE]);
     expect(extraction.accepted).toBe(true);
-    if (!extraction.accepted) return;
+    if (!extraction.accepted) {
+      return;
+    }
     for (const [x, y] of extraction.contour) {
       expect(silhouette[y * width + x]).toBe(1);
     }
@@ -447,7 +504,9 @@ describe('extractLedInner', () => {
     const silhouette = new Uint8Array(width * width);
     for (let y = 0; y < width; y += 1) {
       for (let x = 0; x < width; x += 1) {
-        if (Math.hypot(x - CENTRE, y - CENTRE) > SILHOUETTE_RADIUS) continue;
+        if (Math.hypot(x - CENTRE, y - CENTRE) > SILHOUETTE_RADIUS) {
+          continue;
+        }
         const index = y * width + x;
         silhouette[index] = 1;
         pixels[index * 4] = RIM_LIT[0];
@@ -458,7 +517,9 @@ describe('extractLedInner', () => {
     }
     const extraction = extractLedInner(pixels, silhouette, width, width, [CENTRE, CENTRE]);
     expect(extraction.accepted).toBe(false);
-    if (extraction.accepted) return;
+    if (extraction.accepted) {
+      return;
+    }
     // Which of the interior refusals fires is not the point and is not pinned:
     // the blur pulls the band a pixel back from the silhouette's own edge, so a
     // hold that is warm everywhere leaves a fragmented one-pixel rim rather than
@@ -475,7 +536,9 @@ describe('extractLedInner', () => {
     const silhouette = new Uint8Array(width * width);
     for (let y = 0; y < width; y += 1) {
       for (let x = 0; x < width; x += 1) {
-        if (Math.hypot(x - CENTRE, y - CENTRE) > SILHOUETTE_RADIUS) continue;
+        if (Math.hypot(x - CENTRE, y - CENTRE) > SILHOUETTE_RADIUS) {
+          continue;
+        }
         const index = y * width + x;
         silhouette[index] = 1;
         const stripe = Math.abs(y - CENTRE) <= 3;
@@ -488,7 +551,9 @@ describe('extractLedInner', () => {
     }
     const extraction = extractLedInner(pixels, silhouette, width, width, [CENTRE, CENTRE]);
     expect(extraction.accepted).toBe(false);
-    if (extraction.accepted) return;
+    if (extraction.accepted) {
+      return;
+    }
     expect(extraction.reason).toBe('interior-not-dominant');
   });
 });

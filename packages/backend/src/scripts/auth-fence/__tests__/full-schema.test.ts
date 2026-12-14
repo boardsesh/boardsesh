@@ -30,8 +30,9 @@ describe.skipIf(!schemaFile)('full migrated local schema authority fence', () =>
   const address = new URL(
     process.env.AUTH_FENCE_TEST_DATABASE_URL ?? 'postgres://postgres:password@127.0.0.1:5432/postgres',
   );
-  if (!['127.0.0.1', 'localhost'].includes(address.hostname) || address.pathname !== '/postgres' || address.search)
+  if (!['127.0.0.1', 'localhost'].includes(address.hostname) || address.pathname !== '/postgres' || address.search) {
     throw new Error('LOCAL_TEST_ADMIN_REQUIRED');
+  }
   const databaseName = `boardsesh_ba04_${randomUUID().replaceAll('-', '')}`;
   const admin = postgres(address.toString(), { max: 1, onnotice: () => {} });
   address.pathname = `/${databaseName}`;
@@ -58,8 +59,12 @@ describe.skipIf(!schemaFile)('full migrated local schema authority fence', () =>
     const [role] = await admin<{ present: boolean; writer: boolean }[]>`
       SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'boardsesh_web') AS present,
         EXISTS (SELECT 1 FROM pg_roles WHERE rolname = ${WRITER_ROLE}) AS writer`;
-    if (role.present) throw new Error('TEST_REQUIRES_ABSENT_WEB_ROLE');
-    if (role.writer) throw new Error('TEST_REQUIRES_ABSENT_WRITER_ROLE');
+    if (role.present) {
+      throw new Error('TEST_REQUIRES_ABSENT_WEB_ROLE');
+    }
+    if (role.writer) {
+      throw new Error('TEST_REQUIRES_ABSENT_WRITER_ROLE');
+    }
     await admin.unsafe(`CREATE DATABASE "${databaseName}"`);
     createdDatabase = true;
     const schema = readFileSync(schemaFile!, 'utf8')
@@ -125,7 +130,9 @@ ${triggers}`);
     }
     // A partial fixture is left intact so verifyFence rejects it.
     const plan = await runAuthFence(['plan', '--confirm-host', address.hostname], environment);
-    if (plan.mode !== 'plan') throw new Error('PLAN_EXPECTED');
+    if (plan.mode !== 'plan') {
+      throw new Error('PLAN_EXPECTED');
+    }
     expect(plan.sql).toContain('CREATE ROLE "boardsesh_web" LOGIN');
     createdRole = true;
     expect(
@@ -138,13 +145,19 @@ ${triggers}`);
     await writer.end({ timeout: 3 });
     await owner.end({ timeout: 3 });
     try {
-      if (createdDatabase) await admin.unsafe(`DROP DATABASE "${databaseName}"`);
+      if (createdDatabase) {
+        await admin.unsafe(`DROP DATABASE "${databaseName}"`);
+      }
     } finally {
       try {
-        if (createdRole) await admin.unsafe('DROP ROLE IF EXISTS boardsesh_web');
+        if (createdRole) {
+          await admin.unsafe('DROP ROLE IF EXISTS boardsesh_web');
+        }
       } finally {
         try {
-          if (createdWriterRole) await admin.unsafe(`DROP ROLE IF EXISTS ${quoteIdentifier(WRITER_ROLE)}`);
+          if (createdWriterRole) {
+            await admin.unsafe(`DROP ROLE IF EXISTS ${quoteIdentifier(WRITER_ROLE)}`);
+          }
         } finally {
           await admin.end({ timeout: 3 });
         }
@@ -181,7 +194,9 @@ ${triggers}`);
         throw new Error('ROLLBACK_FIXTURE');
       })
       .catch((error: unknown) => {
-        if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') throw error;
+        if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') {
+          throw error;
+        }
       });
     expect(await verifyFence(owner)).toMatchObject({ verified: true });
   });
@@ -212,7 +227,9 @@ ${triggers}`);
           throw new Error('ROLLBACK_FIXTURE');
         })
         .catch((error: unknown) => {
-          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') throw error;
+          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') {
+            throw error;
+          }
         });
     }
     expect(await verifyFence(owner)).toMatchObject({ verified: true });
@@ -231,7 +248,9 @@ ${triggers}`);
           throw new Error('ROLLBACK_FIXTURE');
         })
         .catch((error: unknown) => {
-          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') throw error;
+          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') {
+            throw error;
+          }
         });
     }
     expect(await verifyFence(owner)).toMatchObject({ verified: true });
@@ -250,7 +269,9 @@ ${triggers}`);
           throw new Error('ROLLBACK_FIXTURE');
         })
         .catch((error: unknown) => {
-          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') throw error;
+          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') {
+            throw error;
+          }
         });
     }
   });
@@ -295,7 +316,9 @@ ${triggers}`);
           throw new Error('ROLLBACK_FIXTURE');
         })
         .catch((error: unknown) => {
-          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') throw error;
+          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') {
+            throw error;
+          }
         });
     }
     await expect(verifyFence(owner)).resolves.toMatchObject({ verified: true });
@@ -319,7 +342,9 @@ ${triggers}`);
         throw new Error('ROLLBACK_FIXTURE');
       })
       .catch((error: unknown) => {
-        if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') throw error;
+        if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') {
+          throw error;
+        }
       });
     await expect(verifyFence(owner)).resolves.toMatchObject({ verified: true });
   });
@@ -399,7 +424,9 @@ ${triggers}`);
           throw new Error('ROLLBACK_FIXTURE');
         })
         .catch((error: unknown) => {
-          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') throw error;
+          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') {
+            throw error;
+          }
         });
     }
     await expect(verifyFence(owner)).resolves.toMatchObject({ verified: true });
@@ -435,7 +462,9 @@ ${triggers}`);
   });
   it('applies the same reviewed CLI plan with operator parser settings', async () => {
     const plan = await runAuthFence(['plan', '--confirm-host', address.hostname], environment);
-    if (plan.mode !== 'plan') throw new Error('PLAN_EXPECTED');
+    if (plan.mode !== 'plan') {
+      throw new Error('PLAN_EXPECTED');
+    }
     expect(plan.sql).toContain('REVOKE');
     await expect(
       runAuthFence(['apply', '--confirm-host', address.hostname, '--plan-sha256', 'wrong'], environment),
@@ -446,7 +475,9 @@ ${triggers}`);
   });
   it('apply waits for the fence lock a migration reconcile holds, then gives up at 2 seconds', async () => {
     const plan = await runAuthFence(['plan', '--confirm-host', address.hostname], environment);
-    if (plan.mode !== 'plan') throw new Error('PLAN_EXPECTED');
+    if (plan.mode !== 'plan') {
+      throw new Error('PLAN_EXPECTED');
+    }
     await owner.begin(async (transaction) => {
       await transaction.unsafe(WEB_FENCE_LOCK_SQL);
       await expect(
@@ -510,7 +541,9 @@ ${triggers}`);
           throw new Error('ROLLBACK_FIXTURE');
         })
         .catch((error: unknown) => {
-          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') throw error;
+          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') {
+            throw error;
+          }
         });
     }
   });
@@ -523,8 +556,9 @@ ${triggers}`);
       () => database.insert(users).values({ id: randomUUID(), email: 'denied@example.invalid' }),
       () => database.update(users).set({ name: 'denied' }).where(eq(users.id, identityId)),
       () => database.delete(users).where(eq(users.id, identityId)),
-    ])
+    ]) {
       await expect(operation()).rejects.toMatchObject({ cause: { code: '42501' } });
+    }
     const [before] = await owner<{ count: number }[]>`SELECT count(*)::int AS count FROM logbook_changes`;
     await database.insert(boardseshTicks).values({
       uuid: tickId,
@@ -586,7 +620,9 @@ ${triggers}`);
               ? 'ALLOWED'
               : ((error as { code?: string }).code ?? 'NO_SQLSTATE'),
         );
-        if (code !== '42501') allowed.push(`${statement}: ${code}`);
+        if (code !== '42501') {
+          allowed.push(`${statement}: ${code}`);
+        }
       }
     }
     expect(allowed).toEqual([]);
@@ -642,7 +678,9 @@ ${triggers}`);
         manifest: { phase: 'prepared' },
       });
     } finally {
-      for (const id of identityIds) await drizzle(owner).delete(users).where(eq(users.id, id));
+      for (const id of identityIds) {
+        await drizzle(owner).delete(users).where(eq(users.id, id));
+      }
     }
   });
   it('reconciles as a restricted DDL owner without impersonating a separate helper owner', async () => {
@@ -661,11 +699,15 @@ ${triggers}`);
           WHERE namespace.nspname !~ '^pg_' AND namespace.nspname <> 'information_schema' AND relation.relkind IN ('r','p','v','m','S')
             AND NOT EXISTS (SELECT 1 FROM pg_depend WHERE classid='pg_class'::regclass AND objid=relation.oid AND deptype='e')
           ORDER BY CASE WHEN relation.relkind='S' THEN 1 ELSE 0 END`;
-          for (const { statement } of transfers) await transaction.unsafe(statement);
+          for (const { statement } of transfers) {
+            await transaction.unsafe(statement);
+          }
           const schemas = await transaction<
             { statement: string }[]
           >`SELECT format('ALTER SCHEMA %I OWNER TO %I',nspname,${ddlOwner}::text) AS statement FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname <> 'information_schema'`;
-          for (const { statement } of schemas) await transaction.unsafe(statement);
+          for (const { statement } of schemas) {
+            await transaction.unsafe(statement);
+          }
           // Keep each reviewed routine under the same owner as its sink.
           for (const signature of [
             'public.spray_exposure_fence_key(text, text)',
@@ -695,7 +737,9 @@ ${triggers}`);
           throw new Error('ROLLBACK_FIXTURE');
         })
         .catch((error: unknown) => {
-          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') throw error;
+          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') {
+            throw error;
+          }
         });
     } finally {
       await admin.unsafe(`DROP ROLE ${quoteIdentifier(helperOwner)}; DROP ROLE ${quoteIdentifier(ddlOwner)}`);

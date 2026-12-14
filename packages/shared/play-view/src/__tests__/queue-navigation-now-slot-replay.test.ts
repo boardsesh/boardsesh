@@ -107,8 +107,12 @@ function storeTrackResume(
   walked: PlaylistSuggestionSource | null,
   trackResume: PlaylistTrackResume | null | undefined,
 ): void {
-  if (trackResume === undefined || !walked) return;
-  if (samePlaylistTrackResume(walked.resume, trackResume)) return;
+  if (trackResume === undefined || !walked) {
+    return;
+  }
+  if (samePlaylistTrackResume(walked.resume, trackResume)) {
+    return;
+  }
   if (session.held && playlistSuggestionSourceMatches(session.held, walked)) {
     session.held = withPlaylistTrackResume(session.held, trackResume);
   }
@@ -151,7 +155,9 @@ function tapListRow(session: Session, list: ClimbList, index: number): Step | nu
   const loaded = session.list?.id === list.id ? session.loaded : Math.min(PAGE_SIZE, list.climbs.length);
   const loadedClimbs = list.climbs.slice(0, loaded);
   const climb = loadedClimbs[index];
-  if (!climb) return null;
+  if (!climb) {
+    return null;
+  }
   session.list = list;
   session.loaded = loaded;
   session.held = createPlaylistSuggestionSource({
@@ -162,14 +168,18 @@ function tapListRow(session: Session, list: ClimbList, index: number): Step | nu
     ...(loaded < list.climbs.length ? { continuation: { loaderId: list.id, nextPage: 1 } } : {}),
   });
   // Re-tapping the climb on the wall only points the track at this list.
-  if (session.current?.climb.uuid === climb.uuid) return null;
+  if (session.current?.climb.uuid === climb.uuid) {
+    return null;
+  }
   return place(session, `tap ${list.id}[${index}]`, mint(session, climb, true), 'NOW', 'reuse');
 }
 
 /** The track pages in the next page of its list (`use-track-paging`). */
 function loadNextPage(session: Session): string | null {
   const { held, list } = session;
-  if (!held || !list || held.playlistUuid !== list.id || session.loaded >= list.climbs.length) return null;
+  if (!held || !list || held.playlistUuid !== list.id || session.loaded >= list.climbs.length) {
+    return null;
+  }
   const page = session.loaded / PAGE_SIZE;
   const climbs = list.climbs.slice(session.loaded, session.loaded + PAGE_SIZE);
   session.loaded += climbs.length;
@@ -195,7 +205,9 @@ function next(session: Session): Step | null {
     undefined,
     session.historyCount,
   );
-  if (!selection.item) return null;
+  if (!selection.item) {
+    return null;
+  }
   const item = isPlaylistPeekQueueItemUuid(selection.item.uuid)
     ? mint(session, selection.item.climb, true)
     : selection.item;
@@ -215,7 +227,9 @@ function previous(session: Session): Step | null {
     undefined,
     session.historyCount,
   );
-  if (!target) return null;
+  if (!target) {
+    return null;
+  }
   const item = isPlaylistPeekQueueItemUuid(target.uuid) ? mint(session, target.climb, true) : target;
   storeTrackResume(session, walked, trackResume);
   const onTrack =
@@ -242,7 +256,9 @@ function playNext(session: Session, climb: Climb): void {
 function listSuccessorUuid(session: Session, item: ClimbQueueItem): string | undefined {
   const walked = anchoredSuggestionSource(session.held, item);
   const listClimbUuid = resolveTrackListClimbUuid(resolveTrackPosition(session.queue, item, walked), walked);
-  if (!walked || !listClimbUuid) return undefined;
+  if (!walked || !listClimbUuid) {
+    return undefined;
+  }
   return walked.climbs[findPlaylistClimbIndex(walked, listClimbUuid) + 1]?.uuid;
 }
 
@@ -267,7 +283,9 @@ function checkedNext(session: Session, previousStep: Step | null): { step: Step 
   const upNextBefore = upNextClimbUuids(session);
   const successorBefore = session.current ? listSuccessorUuid(session, session.current) : undefined;
   const step = next(session);
-  if (!step) return { step, violation: null };
+  if (!step) {
+    return { step, violation: null };
+  }
   const landedClimbUuid = step.to?.climb.uuid;
   const inHistory = step.landedIndexBefore >= 0 && step.landedIndexBefore < step.lineBefore;
   const isListNeighbourBehind = step.landedIndexBefore === step.lineBefore - 1 && landedClimbUuid === successorBefore;
@@ -306,7 +324,9 @@ function doubleNext(session: Session, previousStep: Step | null): { step: Step |
     session.historyCount,
   );
   const first = checkedNext(session, previousStep);
-  if (!first.step || first.violation || !stale.item) return first;
+  if (!first.step || first.violation || !stale.item) {
+    return first;
+  }
   const item = isPlaylistPeekQueueItemUuid(stale.item.uuid) ? mint(session, stale.item.climb, true) : stale.item;
   storeTrackResume(session, walked, stale.trackResume);
   const second = place(session, 'next', item, 'NOW', 'fresh');
@@ -323,7 +343,9 @@ function copiesOf(session: Session, climbUuid: string | undefined): number {
 function expectConsistent(session: Session, trace: string[]): void {
   const uuids = session.queue.map(({ uuid }) => uuid);
   expect(new Set(uuids).size, trace.join('\n')).toBe(uuids.length);
-  if (session.current) expect(session.queue.indexOf(session.current), trace.join('\n')).toBe(session.historyCount);
+  if (session.current) {
+    expect(session.queue.indexOf(session.current), trace.join('\n')).toBe(session.historyCount);
+  }
 }
 
 /** mulberry32: a small seeded PRNG, so a red seed replays exactly. */
@@ -463,7 +485,9 @@ describe("now-slot Next and Previous over a tester's session (26 Oct)", () => {
           step = tapListRow(session, currentList, Math.floor(random() * loadedRows));
         } else if (roll < 0.86) {
           const paged = loadNextPage(session);
-          if (paged) trace.push(paged);
+          if (paged) {
+            trace.push(paged);
+          }
           continue;
         } else if (roll < 0.92) {
           const queued = POOL[Math.floor(random() * POOL.length)];
@@ -476,7 +500,9 @@ describe("now-slot Next and Previous over a tester's session (26 Oct)", () => {
           trace.push(`new list ${currentList.id} [${climbsOf(currentList)}]`);
           continue;
         }
-        if (!step) continue;
+        if (!step) {
+          continue;
+        }
         trace.push(
           `${step.action}: ${step.from?.climb.uuid ?? '-'}/${step.from?.uuid ?? '-'} to ${step.to?.climb.uuid}/${step.to?.uuid} (${step.rewrite})`,
         );

@@ -42,7 +42,9 @@ const database = (): ConnectedAppsDatabase => db as unknown as ConnectedAppsData
 
 function signedInClimber(ctx: ConnectionContext): string {
   requireAuthenticated(ctx);
-  if (!ctx.userId) throw new Error('Authentication required to perform this operation');
+  if (!ctx.userId) {
+    throw new Error('Authentication required to perform this operation');
+  }
   return ctx.userId;
 }
 

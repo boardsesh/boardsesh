@@ -69,7 +69,9 @@ export function pickWideAngleAnchor(
 ): MoonboardWideAngleAnchor | null {
   const real = anchors.filter((anchor) => anchor.isReal);
   const pool = real.length > 0 ? real : anchors;
-  if (pool.length === 0) return null;
+  if (pool.length === 0) {
+    return null;
+  }
   return pool.reduce((best, candidate) =>
     Math.abs(candidate.angle - targetAngle) < Math.abs(best.angle - targetAngle) ? candidate : best,
   );
@@ -89,8 +91,12 @@ export function estimateMoonboardGradeAtWideAngle(
 ): MoonboardWideAngleEstimate | null {
   const band = gradeBandForDifficulty(anchor.grade);
   for (const shapeBoard of MOONBOARD_WIDE_ANGLE_SHAPE_BOARDS) {
-    if (!hasAngleOffset(coefficients, shapeBoard, band, anchor.angle)) continue;
-    if (!hasAngleOffset(coefficients, shapeBoard, band, targetAngle)) continue;
+    if (!hasAngleOffset(coefficients, shapeBoard, band, anchor.angle)) {
+      continue;
+    }
+    if (!hasAngleOffset(coefficients, shapeBoard, band, targetAngle)) {
+      continue;
+    }
     const fromOffset = lookupAngleOffset(coefficients, shapeBoard, band, anchor.angle);
     const toOffset = lookupAngleOffset(coefficients, shapeBoard, band, targetAngle);
     const grade = anchor.grade + (toOffset - fromOffset);

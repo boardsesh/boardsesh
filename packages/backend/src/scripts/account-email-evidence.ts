@@ -73,7 +73,9 @@ export function parseAccountEmailEvidenceArguments(arguments_: readonly string[]
       throw new AccountEmailEvidenceError('CONFIGURATION');
     }
   }
-  if (out === undefined) throw new AccountEmailEvidenceError('CONFIGURATION');
+  if (out === undefined) {
+    throw new AccountEmailEvidenceError('CONFIGURATION');
+  }
   return { out, allowPrimary };
 }
 
@@ -100,7 +102,9 @@ function pathExists(path: string): boolean {
     lstatSync(path);
     return true;
   } catch (error) {
-    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT') return false;
+    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT') {
+      return false;
+    }
     throw new AccountEmailEvidenceError('OUTPUT_UNAVAILABLE');
   }
 }
@@ -120,14 +124,21 @@ export function resolveWorksheetPath(out: string): string {
     throw new AccountEmailEvidenceError('OUTPUT_UNAVAILABLE');
   }
   for (let ancestor = folder; ; ancestor = dirname(ancestor)) {
-    if (pathExists(join(ancestor, '.git'))) throw new AccountEmailEvidenceError('OUTPUT_INSIDE_REPOSITORY');
-    if (dirname(ancestor) === ancestor) break;
+    if (pathExists(join(ancestor, '.git'))) {
+      throw new AccountEmailEvidenceError('OUTPUT_INSIDE_REPOSITORY');
+    }
+    if (dirname(ancestor) === ancestor) {
+      break;
+    }
   }
   const metadata = statSync(folder);
-  if (!metadata.isDirectory() || metadata.uid !== process.getuid?.() || (metadata.mode & 0o777) !== 0o700)
+  if (!metadata.isDirectory() || metadata.uid !== process.getuid?.() || (metadata.mode & 0o777) !== 0o700) {
     throw new AccountEmailEvidenceError('OUTPUT_FOLDER_NOT_PRIVATE');
+  }
   const target = join(folder, basename(absolute));
-  if (pathExists(target)) throw new AccountEmailEvidenceError('OUTPUT_EXISTS');
+  if (pathExists(target)) {
+    throw new AccountEmailEvidenceError('OUTPUT_EXISTS');
+  }
   return target;
 }
 
@@ -142,9 +153,12 @@ export function writeEvidenceWorksheet(
       removeOnFailure: true,
     });
   } catch (error) {
-    if (error instanceof PrivateFileError && error.code === 'EXISTS')
+    if (error instanceof PrivateFileError && error.code === 'EXISTS') {
       throw new AccountEmailEvidenceError('OUTPUT_EXISTS');
-    if (error instanceof PrivateFileError && error.code === 'LIMIT') throw new AccountEmailEvidenceError('INPUT_LIMIT');
+    }
+    if (error instanceof PrivateFileError && error.code === 'LIMIT') {
+      throw new AccountEmailEvidenceError('INPUT_LIMIT');
+    }
     throw new AccountEmailEvidenceError('OUTPUT_UNAVAILABLE');
   }
 }
@@ -155,8 +169,9 @@ export async function runAccountEmailEvidence(
   options: { readonly maximumMs?: number } = {},
 ) {
   const maximumMs = options.maximumMs ?? ACCOUNT_EMAIL_EVIDENCE_LIMITS.maximumMs;
-  if (!Number.isSafeInteger(maximumMs) || maximumMs < 1 || maximumMs > ACCOUNT_EMAIL_EVIDENCE_LIMITS.maximumMs)
+  if (!Number.isSafeInteger(maximumMs) || maximumMs < 1 || maximumMs > ACCOUNT_EMAIL_EVIDENCE_LIMITS.maximumMs) {
     throw new AccountEmailEvidenceError('CONFIGURATION');
+  }
   const connectionOptions = accountEmailEvidenceConnectionOptions(
     environment[ACCOUNT_EMAIL_EVIDENCE_DATABASE_URL_VARIABLE],
     environment.DEBUG_SQL,
@@ -183,15 +198,26 @@ export async function runAccountEmailEvidence(
   }
   clearTimeout(deadline);
   try {
-    if (interruptedClose) await interruptedClose;
-    else await client.end({ timeout: 5 });
+    if (interruptedClose) {
+      await interruptedClose;
+    } else {
+      await client.end({ timeout: 5 });
+    }
   } catch {
     failure ??= new AccountEmailEvidenceError('SNAPSHOT_UNAVAILABLE');
   }
-  if (timedOut) failure = new AccountEmailEvidenceError('TIME_LIMIT');
-  if (interruptedCloseFailed) failure = new AccountEmailEvidenceError('SNAPSHOT_UNAVAILABLE');
-  if (failure) throw failure;
-  if (!collected) throw new AccountEmailEvidenceError('SNAPSHOT_UNAVAILABLE');
+  if (timedOut) {
+    failure = new AccountEmailEvidenceError('TIME_LIMIT');
+  }
+  if (interruptedCloseFailed) {
+    failure = new AccountEmailEvidenceError('SNAPSHOT_UNAVAILABLE');
+  }
+  if (failure) {
+    throw failure;
+  }
+  if (!collected) {
+    throw new AccountEmailEvidenceError('SNAPSHOT_UNAVAILABLE');
+  }
 
   // The connection is closed before any private byte is written.
   const { worksheet, summary } = buildAccountEmailEvidence(collected);
@@ -240,4 +266,6 @@ async function main() {
   });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) void main();
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  void main();
+}

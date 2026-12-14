@@ -207,7 +207,9 @@ export function createQuantumRosterTransport({
     void runtime.disconnect(error).catch(() => undefined);
   };
   const retireOnTimeout = (error: unknown) => {
-    if (error instanceof BleError && error.code === 'timeout') retire(error);
+    if (error instanceof BleError && error.code === 'timeout') {
+      retire(error);
+    }
   };
   return {
     maximumWriteBytes,
@@ -245,11 +247,16 @@ export function createQuantumRosterTransport({
         }
         onSubmitted?.();
         // Once submitted, a mutation may reach the wall even if the write fails.
-        if (!isRosterRequest) transaction?.mutationSubmitted();
+        if (!isRosterRequest) {
+          transaction?.mutationSubmitted();
+        }
         // Mark immediately before the request: a delayed notification from an
         // earlier command cannot cross this freshness floor.
-        if (isRosterRequest) inbox.markRosterRequest();
-        else inbox.markMutation();
+        if (isRosterRequest) {
+          inbox.markRosterRequest();
+        } else {
+          inbox.markMutation();
+        }
         try {
           await bounded(
             write.write(payload, writeMode, lifetime),
@@ -275,9 +282,13 @@ export function createQuantumRosterTransport({
       }
     },
     async waitForNotification(timeoutMs) {
-      if (lifetime.aborted) return undefined;
+      if (lifetime.aborted) {
+        return undefined;
+      }
       const frame = await inbox.waitForRoster(timeoutMs);
-      if (!frame && !lifetime.aborted) retire(new BleError('timeout', 'Quantum roster notification timed out'));
+      if (!frame && !lifetime.aborted) {
+        retire(new BleError('timeout', 'Quantum roster notification timed out'));
+      }
       return frame;
     },
   };
@@ -339,7 +350,9 @@ async function discoverQuantumCharacteristics(
       return { notify, write, state, metadata };
     } catch (error) {
       throwIfAborted(signal);
-      if (!(error instanceof BleError) || error.code !== 'service-missing') throw error;
+      if (!(error instanceof BleError) || error.code !== 'service-missing') {
+        throw error;
+      }
     }
   }
   throw new BleError(
@@ -379,7 +392,9 @@ async function openQuantumBleSession(
     void runtime.disconnect(new BleError('cancelled')).catch(() => undefined);
   };
   options.signal?.addEventListener('abort', abortOpen, { once: true });
-  if (options.signal?.aborted) abortOpen();
+  if (options.signal?.aborted) {
+    abortOpen();
+  }
   const fail = (error: unknown) => {
     void runtime.disconnect(error).catch(() => undefined);
   };
@@ -427,7 +442,9 @@ async function openQuantumBleSession(
     // Enable FFF1 notifications before the first roster command can be written.
     const subscribing = characteristics.notify.subscribe(
       (bytes) => {
-        if (!runtime.signal.aborted) inbox.push(bytes);
+        if (!runtime.signal.aborted) {
+          inbox.push(bytes);
+        }
       },
       fail,
       runtime.signal,
@@ -502,7 +519,9 @@ async function openQuantumBleSession(
           }
           throw error;
         } finally {
-          if (activeTransaction === transaction) activeTransaction = undefined;
+          if (activeTransaction === transaction) {
+            activeTransaction = undefined;
+          }
         }
       }, callerSignal);
 
@@ -568,7 +587,9 @@ async function openQuantumBleSession(
     };
   } catch (error) {
     await runtime.disconnect().catch(() => undefined);
-    if (options.signal?.aborted) throw new BleError('cancelled');
+    if (options.signal?.aborted) {
+      throw new BleError('cancelled');
+    }
     throw error;
   } finally {
     options.signal?.removeEventListener('abort', abortOpen);

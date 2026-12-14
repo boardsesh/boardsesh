@@ -151,12 +151,26 @@ describe('public related content cached IDs against current catalogue', () => {
     await seed();
     const { service, buildSnapshot } = await primed();
     expect((await service.read(INPUT)).similarClimbs.map((climb) => climb.uuid)).toEqual([CANDIDATE.uuid]);
-    if (change === 'deleted') await db.delete(boardClimbs).where(eq(boardClimbs.uuid, CANDIDATE.uuid));
-    else
-      await db
-        .update(boardClimbs)
-        .set(change === 'hidden' ? { isHidden: true } : change === 'unlisted' ? { isListed: false } : { isDraft: true })
-        .where(eq(boardClimbs.uuid, CANDIDATE.uuid));
+    if (change === 'deleted') {
+      await db.delete(boardClimbs).where(eq(boardClimbs.uuid, CANDIDATE.uuid));
+    } else {
+      const resolveClimbPrivacyChange = () => {
+        if (change === 'hidden') {
+          return {
+            isHidden: true,
+          };
+        }
+        if (change === 'unlisted') {
+          return {
+            isListed: false,
+          };
+        }
+        return {
+          isDraft: true,
+        };
+      };
+      await db.update(boardClimbs).set(resolveClimbPrivacyChange()).where(eq(boardClimbs.uuid, CANDIDATE.uuid));
+    }
     expect((await service.read(INPUT)).similarClimbs).toEqual([]);
     expect(buildSnapshot).not.toHaveBeenCalled();
   });
@@ -224,25 +238,39 @@ describe('public related content cached IDs against current catalogue', () => {
       ];
       const { service, buildNearby } = await primed(INPUT, { similar: [], nearby, nearbyGrade: null });
       expect((await service.read(INPUT)).nearbyClimbs.map((climb) => climb.uuid)).toEqual([CANDIDATE.uuid]);
-      if (change === 'deleted') await db.delete(boardClimbs).where(eq(boardClimbs.uuid, CANDIDATE.uuid));
-      else if (change === 'grade')
+      if (change === 'deleted') {
+        await db.delete(boardClimbs).where(eq(boardClimbs.uuid, CANDIDATE.uuid));
+      } else if (change === 'grade') {
         await db
           .update(boardClimbStats)
           .set({ displayDifficulty: 30 })
           .where(eq(boardClimbStats.climbUuid, CANDIDATE.uuid));
-      else
+      } else {
+        const resolveNeighborEligibilityChange = () => {
+          if (change === 'hidden') {
+            return {
+              isHidden: true,
+            };
+          }
+          if (change === 'unlisted') {
+            return {
+              isListed: false,
+            };
+          }
+          if (change === 'size') {
+            return {
+              compatibleSizeIds: [11],
+            };
+          }
+          return {
+            isDraft: true,
+          };
+        };
         await db
           .update(boardClimbs)
-          .set(
-            change === 'hidden'
-              ? { isHidden: true }
-              : change === 'unlisted'
-                ? { isListed: false }
-                : change === 'size'
-                  ? { compatibleSizeIds: [11] }
-                  : { isDraft: true },
-          )
+          .set(resolveNeighborEligibilityChange())
           .where(eq(boardClimbs.uuid, CANDIDATE.uuid));
+      }
       const response = await service.read(INPUT);
       expect(response.nearbyStatus).toBe('loaded');
       expect(response.nearbyClimbs).toEqual([]);
@@ -347,7 +375,9 @@ describe('atomic bounded Redis recommendation cache', () => {
       expect(buildNearby).toHaveBeenCalledTimes(2);
     } finally {
       await redis.del(...writtenKeys);
-      if (writtenKeys.size > 0) await redis.zrem(index, ...writtenKeys);
+      if (writtenKeys.size > 0) {
+        await redis.zrem(index, ...writtenKeys);
+      }
     }
   });
 
@@ -389,8 +419,9 @@ describe('public related content shared SSR quota', () => {
         transport: 'http' as const,
       };
       const input = { ...INPUT, climbUuid: '12345678-1234-1234-1234-123456789012' };
-      for (let count = 0; count < PUBLIC_RELATED_RATE_LIMIT; count++)
+      for (let count = 0; count < PUBLIC_RELATED_RATE_LIMIT; count++) {
         await publicClimbRelatedContent(undefined, { input }, context);
+      }
       expect(read).toHaveBeenCalledTimes(PUBLIC_RELATED_RATE_LIMIT);
       await expect(publicClimbRelatedContent(undefined, { input }, context)).rejects.toMatchObject({
         extensions: { code: 'RATE_LIMITED', operation: 'public-climb-related-content' },

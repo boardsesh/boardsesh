@@ -86,10 +86,13 @@ function resendCommand(email: string): ResendVerificationCommand {
 }
 async function registered(email?: string) {
   const reply = await registerWebPassword(writer, authority, registerCommand(email));
-  if (reply.outcome !== 'created' || !reply.requiresVerification)
+  if (reply.outcome !== 'created' || !reply.requiresVerification) {
     throw new Error('Owned registration did not issue its UID receipt');
+  }
   const [user] = await db.select().from(users).where(eq(users.id, reply.userId));
-  if (!user) throw new Error('Owned registration has no user');
+  if (!user) {
+    throw new Error('Owned registration has no user');
+  }
   return { user, mailPlan: reply.mailPlan };
 }
 async function admin(statement: SQL) {
@@ -114,7 +117,9 @@ async function receipt(token: string) {
     .select()
     .from(authEmailVerificationTokens)
     .where(eq(authEmailVerificationTokens.tokenHash, digest(token)));
-  if (!stored) throw new Error('Missing owned verification receipt');
+  if (!stored) {
+    throw new Error('Missing owned verification receipt');
+  }
   return stored;
 }
 async function state(userId: string) {
@@ -122,7 +127,9 @@ async function state(userId: string) {
     .select()
     .from(authEmailVerificationState)
     .where(eq(authEmailVerificationState.userId, userId));
-  if (!stored) throw new Error('Missing owned verification purpose state');
+  if (!stored) {
+    throw new Error('Missing owned verification purpose state');
+  }
   return stored;
 }
 async function verified(userId: string) {
@@ -153,14 +160,18 @@ async function bounded(signal: Promise<unknown>, active?: Promise<unknown>) {
         : []),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 async function poll(check: () => Promise<boolean>, active: Promise<unknown>) {
   let stopped = false;
   const pending = (async () => {
     while (!stopped) {
-      if (await check()) return;
+      if (await check()) {
+        return;
+      }
       await new Promise((resolve) => setTimeout(resolve, 15));
     }
   })();
@@ -212,7 +223,9 @@ describe('UID-bound email verification in the current PostgreSQL store', () => {
     writer = drizzle(writerPool);
     server = createServer((request, response) => {
       void handleCurrentStoreWebAuth(request, response, writer).catch(() => {
-        if (!response.headersSent) response.writeHead(500);
+        if (!response.headersSent) {
+          response.writeHead(500);
+        }
         response.end();
       });
     });
@@ -227,7 +240,9 @@ describe('UID-bound email verification in the current PostgreSQL store', () => {
       server!.listen(0, '127.0.0.1', resolve);
     });
     const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Owned verification HTTP failed to bind');
+    if (!address || typeof address === 'string') {
+      throw new Error('Owned verification HTTP failed to bind');
+    }
     origin = `http://127.0.0.1:${address.port}`;
   });
   beforeEach(async () => {
@@ -291,31 +306,41 @@ describe('UID-bound email verification in the current PostgreSQL store', () => {
   afterAll(async () => {
     const failures: Error[] = [];
     try {
-      if (server)
+      if (server) {
         await new Promise<void>((resolve, reject) => {
           const timer = setTimeout(() => {
-            for (const socket of sockets) socket.destroy();
+            for (const socket of sockets) {
+              socket.destroy();
+            }
             reject(new Error('Owned HTTP close deadline'));
           }, 3000);
           server!.close((error) => {
             clearTimeout(timer);
-            if (error) reject(error);
-            else resolve();
+            if (error) {
+              reject(error);
+            } else {
+              resolve();
+            }
           });
           server!.closeIdleConnections();
         });
+      }
     } catch {
       failures.push(new Error('Owned HTTP cleanup failed'));
     }
     try {
-      if (writerPool) await writerPool.end({ timeout: 3 });
+      if (writerPool) {
+        await writerPool.end({ timeout: 3 });
+      }
     } catch {
       failures.push(new Error('Owned writer cleanup failed'));
     }
     for (const role of trackedRoles) {
       try {
         const records = await admin(sql`SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = ${role}) AS present`);
-        if (records[0]?.present === false) continue;
+        if (records[0]?.present === false) {
+          continue;
+        }
       } catch {
         failures.push(new Error('Owned role lookup cleanup failed'));
       }
@@ -338,7 +363,9 @@ describe('UID-bound email verification in the current PostgreSQL store', () => {
         failures.push(new Error('Owned role cleanup failed'));
       }
     }
-    if (failures.length) throw new AggregateError(failures, 'Owned verification fixture cleanup failed');
+    if (failures.length) {
+      throw new AggregateError(failures, 'Owned verification fixture cleanup failed');
+    }
   });
 
   it('uses a real LOGIN role and private HTTP registration→UID verification→password verdict', async () => {
@@ -350,8 +377,9 @@ describe('UID-bound email verification in the current PostgreSQL store', () => {
     const registeredResponse = await rpc(command);
     expect(registeredResponse.status).toBe(201);
     const created = registerReplySchema.parse(await registeredResponse.json());
-    if (created.outcome !== 'created' || !created.requiresVerification)
+    if (created.outcome !== 'created' || !created.requiresVerification) {
       throw new Error('Missing owned UID registration');
+    }
     const before = await rpc({
       protocolVersion: 2,
       operation: 'password',
@@ -361,7 +389,9 @@ describe('UID-bound email verification in the current PostgreSQL store', () => {
     });
     const unverified = passwordReplySchema.parse(await before.json());
     expect(unverified.outcome).toBe('authenticated');
-    if (unverified.outcome !== 'authenticated') throw new Error('Owned password did not authenticate');
+    if (unverified.outcome !== 'authenticated') {
+      throw new Error('Owned password did not authenticate');
+    }
     expect(unverified.verification).toEqual({ userId: created.userId, required: true, verified: false });
     const stored = await receipt(created.mailPlan.token);
     expect(stored.userId).toBe(created.userId);
@@ -381,7 +411,9 @@ describe('UID-bound email verification in the current PostgreSQL store', () => {
       payload: { email: created.mailPlan.recipient, password },
     });
     const authenticated = passwordReplySchema.parse(await after.json());
-    if (authenticated.outcome !== 'authenticated') throw new Error('Owned verified password did not authenticate');
+    if (authenticated.outcome !== 'authenticated') {
+      throw new Error('Owned verified password did not authenticate');
+    }
     expect(authenticated.verification).toEqual({ userId: created.userId, required: true, verified: true });
     expect(verification.headers.has('Set-Cookie')).toBe(false);
     expect(await db.select().from(authSubjectCutoffs)).toEqual([]);
@@ -402,7 +434,9 @@ describe('UID-bound email verification in the current PostgreSQL store', () => {
   it('supersedes the old receipt when resend commits before verification', async () => {
     const issued = await registered();
     const resent = await resendEmailVerification(writer, authority, resendCommand(issued.user.email));
-    if (resent.outcome !== 'accepted' || !resent.mailPlan) throw new Error('Missing owned resend receipt');
+    if (resent.outcome !== 'accepted' || !resent.mailPlan) {
+      throw new Error('Missing owned resend receipt');
+    }
     expect((await receipt(issued.mailPlan.token)).supersededAt).not.toBeNull();
     expect((await consumeEmailVerification(writer, authority, verifyCommand(issued.mailPlan.token))).outcome).toBe(
       'invalid_token',
@@ -429,12 +463,16 @@ describe('UID-bound email verification in the current PostgreSQL store', () => {
       consumeEmailVerification(writer, authority, verifyCommand(issued.mailPlan.token)),
     ]);
     expect(resent.outcome).toBe('accepted');
-    if (resent.outcome !== 'accepted') throw new Error('Resend did not reach an authoritative outcome');
+    if (resent.outcome !== 'accepted') {
+      throw new Error('Resend did not reach an authoritative outcome');
+    }
     if (consumed.outcome === 'verified') {
       expect(resent).not.toHaveProperty('mailPlan');
     } else {
       expect(consumed.outcome).toBe('invalid_token');
-      if (!resent.mailPlan) throw new Error('Winning resend has no receipt');
+      if (!resent.mailPlan) {
+        throw new Error('Winning resend has no receipt');
+      }
       expect((await consumeEmailVerification(writer, authority, verifyCommand(resent.mailPlan.token))).outcome).toBe(
         'verified',
       );
@@ -473,8 +511,9 @@ describe('UID-bound email verification in the current PostgreSQL store', () => {
       .set({ issuedAt: new Date(now - 48 * 3600_000), expiresAt: new Date(now - 24 * 3600_000) })
       .where(eq(authEmailVerificationTokens.tokenHash, digest(issued.mailPlan.token)));
     const resent = await resendEmailVerification(writer, authority, resendCommand(issued.user.email));
-    if (resent.outcome !== 'accepted' || !resent.mailPlan)
+    if (resent.outcome !== 'accepted' || !resent.mailPlan) {
       throw new Error('Expired active receipt blocked its successor');
+    }
     expect((await receipt(issued.mailPlan.token)).supersededAt).not.toBeNull();
     expect((await receipt(resent.mailPlan.token)).supersededAt).toBeNull();
     expect((await consumeEmailVerification(writer, authority, verifyCommand(resent.mailPlan.token))).outcome).toBe(
@@ -516,19 +555,22 @@ describe('UID-bound email verification in the current PostgreSQL store', () => {
       const issued = await registered();
       const other = await registered();
       const key = normalizeAccountEmail(issued.user.email);
-      if (change === 'email-key')
+      if (change === 'email-key') {
         await db
           .update(users)
           .set({ email: `changed.${randomUUID()}@example.test` })
           .where(eq(users.id, issued.user.id));
-      if (change === 'reservation-owner')
+      }
+      if (change === 'reservation-owner') {
         await db
           .update(authEmailReservations)
           .set({ ownerUserId: other.user.id })
           .where(eq(authEmailReservations.normalizedEmail, key));
-      if (change === 'ambiguous-members')
+      }
+      if (change === 'ambiguous-members') {
         await db.insert(authEmailReservationMembers).values({ normalizedEmail: key, userId: other.user.id });
-      if (change === 'security-generation' || change === 'deleted')
+      }
+      if (change === 'security-generation' || change === 'deleted') {
         await db.transaction(async (transaction) => {
           await recordSecurityMutation(transaction, {
             ...authority,
@@ -538,8 +580,11 @@ describe('UID-bound email verification in the current PostgreSQL store', () => {
             kind: change === 'deleted' ? 'account-deletion' : 'password-reset',
             domains: ['first-party', 'partner'],
           });
-          if (change === 'deleted') await transaction.delete(users).where(eq(users.id, issued.user.id));
+          if (change === 'deleted') {
+            await transaction.delete(users).where(eq(users.id, issued.user.id));
+          }
         });
+      }
       const generation = (await state(issued.user.id)).generation;
       expect((await consumeEmailVerification(writer, authority, verifyCommand(issued.mailPlan.token))).outcome).toBe(
         'invalid_token',
@@ -548,11 +593,12 @@ describe('UID-bound email verification in the current PostgreSQL store', () => {
       expect(await verified(other.user.id)).toBeNull();
       expect((await receipt(issued.mailPlan.token)).consumedAt).toBeNull();
       expect((await state(issued.user.id)).generation).toBe(generation);
-      if (change === 'deleted')
+      if (change === 'deleted') {
         expect(
           (await db.select().from(authSubjectCutoffs).where(eq(authSubjectCutoffs.userId, issued.user.id)))[0]
             .deletedAt,
         ).not.toBeNull();
+      }
     },
   );
   it('preserves an existing verification timestamp without issuing security events', async () => {
@@ -805,13 +851,14 @@ describe('UID-bound email verification in the current PostgreSQL store', () => {
       const after = await db.select().from(verificationTokens);
       claimed += 1;
       expect(after).toHaveLength(before.length + claimed);
-      for (const protectedRecord of before)
+      for (const protectedRecord of before) {
         expect(
           after.find(
             (candidate) =>
               candidate.identifier === protectedRecord.identifier && candidate.token === protectedRecord.token,
           ),
         ).toEqual(protectedRecord);
+      }
     }
     expect((await receipt(issued.mailPlan.token)).consumedAt).toBeNull();
     expect((await state(issued.user.id)).generation).toBe(1);
@@ -929,8 +976,9 @@ describe('UID-bound email verification in the current PostgreSQL store', () => {
       // Registration stores the normalized address (BA-02), so "another case"
       // is the address as it was typed, or in capitals.
       expect(owner.email).toBe(owner.email.toLowerCase());
-      for (const email of [other.email, owner.email.replace(/^mixed\./, 'Mixed.'), owner.email.toUpperCase()])
+      for (const email of [other.email, owner.email.replace(/^mixed\./, 'Mixed.'), owner.email.toUpperCase()]) {
         expect(await legacyOutcome(link.token, email)).toBe('invalid_token');
+      }
       expect(await verified(owner.id)).toBeNull();
       expect(await verified(other.id)).toBeNull();
     });

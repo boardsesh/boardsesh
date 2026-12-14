@@ -105,8 +105,12 @@ function listen(server: Server): Promise<number> {
 }
 
 function decodeMessage(message: RawData): string {
-  if (Array.isArray(message)) return Buffer.concat(message).toString('utf8');
-  if (message instanceof ArrayBuffer) return Buffer.from(message).toString('utf8');
+  if (Array.isArray(message)) {
+    return Buffer.concat(message).toString('utf8');
+  }
+  if (message instanceof ArrayBuffer) {
+    return Buffer.from(message).toString('utf8');
+  }
   return message.toString('utf8');
 }
 
@@ -127,7 +131,9 @@ describe('WebSocket connection context client IP', () => {
 
   afterAll(async () => {
     clearInterval(pingInterval);
-    for (const client of webSocketServer.clients) client.terminate();
+    for (const client of webSocketServer.clients) {
+      client.terminate();
+    }
     await new Promise<void>((resolve, reject) => webSocketServer.close((error) => (error ? reject(error) : resolve())));
     await new Promise<void>((resolve, reject) => httpServer.close((error) => (error ? reject(error) : resolve())));
   });
@@ -166,7 +172,9 @@ describe('WebSocket connection context client IP', () => {
     });
 
     const context = createdContexts.at(-1);
-    if (!context) throw new Error('onConnect did not create a connection context');
+    if (!context) {
+      throw new Error('onConnect did not create a connection context');
+    }
     return context;
   }
 

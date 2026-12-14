@@ -19,7 +19,9 @@ export const offlineWriteDeliveryMutations = {
     const receipts: RecordOfflineWriteObservationsResult['receipts'] = [];
     for (const observation of observations) {
       const receipt = await recordOfflineWriteObservation(context.userId!, observation);
-      if (receipt) receipts.push(receipt);
+      if (receipt) {
+        receipts.push(receipt);
+      }
     }
     return { receipts };
   },

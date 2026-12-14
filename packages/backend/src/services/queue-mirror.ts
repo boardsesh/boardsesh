@@ -14,8 +14,12 @@ export class MirrorTargetChangedError extends Error {
 export async function mirrorSessionClimb(sessionId: string, mirrored: boolean, expectedQueueItemUuid?: string | null) {
   const result = await withQueueVersionRetry('mirrorCurrentClimb', sessionId, async (currentState) => {
     const currentItem = currentState.currentClimbQueueItem;
-    if (expectedQueueItemUuid && currentItem?.uuid !== expectedQueueItemUuid) throw new MirrorTargetChangedError();
-    if (!currentItem) return null;
+    if (expectedQueueItemUuid && currentItem?.uuid !== expectedQueueItemUuid) {
+      throw new MirrorTargetChangedError();
+    }
+    if (!currentItem) {
+      return null;
+    }
 
     const item = { ...currentItem, climb: { ...currentItem.climb, mirrored } };
     const changed = !!currentItem.climb.mirrored !== mirrored;
@@ -66,6 +70,8 @@ export async function mirrorSessionClimb(sessionId: string, mirrored: boolean, e
         : event;
     return { item, event, publishedEvent, changed };
   });
-  if (result?.changed) pubsub.publishQueueEvent(sessionId, result.publishedEvent);
+  if (result?.changed) {
+    pubsub.publishQueueEvent(sessionId, result.publishedEvent);
+  }
   return result;
 }

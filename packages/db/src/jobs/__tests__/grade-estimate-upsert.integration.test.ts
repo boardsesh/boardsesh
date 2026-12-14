@@ -87,7 +87,9 @@ void test('a second identical run writes zero rows and leaves the sync cursor al
     assert.equal(afterChange[0].coeff_version, 'run-3');
     assert.deepEqual(afterChange.slice(1), afterFirst.slice(1));
   } finally {
-    if (client) await client.end();
+    if (client) {
+      await client.end();
+    }
     await admin.unsafe(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
     await admin.end();
   }

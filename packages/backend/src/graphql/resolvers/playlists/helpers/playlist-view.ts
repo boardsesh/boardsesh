@@ -98,7 +98,9 @@ export type ActiveBoardFields = Omit<ValidatedActiveBoardFields, 'activeBoardNam
 /** The board a view's active-board filters read, from the request's active* fields; null without a known board type. */
 export function activeBoardFromFields(fields: ActiveBoardFields): PlaylistActiveBoard | null {
   const { activeBoardName } = fields;
-  if (activeBoardName == null || !isValidBoardName(activeBoardName)) return null;
+  if (activeBoardName == null || !isValidBoardName(activeBoardName)) {
+    return null;
+  }
   return {
     boardName: activeBoardName,
     layoutId: fields.activeLayoutId ?? null,
@@ -302,8 +304,12 @@ export function buildPlaylistViewQueries(
   // leave the row type as it was; the cast back only restores that.
   function withViewJoins<Query extends PgSelect>(query: Query, joins: typeof listJoins): Query {
     let joined: PgSelect = query;
-    if (joins.stats) joined = joined.leftJoinLateral(displayStatsRow, sql`true`);
-    if (joins.grades) joined = joined.leftJoinLateral(displayGradeRow, sql`true`);
+    if (joins.stats) {
+      joined = joined.leftJoinLateral(displayStatsRow, sql`true`);
+    }
+    if (joins.grades) {
+      joined = joined.leftJoinLateral(displayGradeRow, sql`true`);
+    }
     if (joins.personalGrade && personalGradeJoin) {
       joined = joined.leftJoin(personalGradeJoin.subquery, personalGradeJoin.on);
     }
@@ -379,7 +385,9 @@ async function runPlaylistViewQueries(
   const queries = buildPlaylistViewQueries(tx, source, view, page, pageSize, viewerUserId);
   const refRows = await queries.refQuery;
   let totalCount = refRows[0]?.matchCount ?? 0;
-  if (refRows.length === 0 && page > 0) totalCount = (await queries.countQuery)[0]?.count ?? 0;
+  if (refRows.length === 0 && page > 0) {
+    totalCount = (await queries.countQuery)[0]?.count ?? 0;
+  }
   const unfilteredRows = queries.unfilteredCountQuery ? await queries.unfilteredCountQuery : null;
   return {
     totalCount,
