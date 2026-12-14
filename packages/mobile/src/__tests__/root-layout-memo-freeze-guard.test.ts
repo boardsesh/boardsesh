@@ -41,9 +41,15 @@ const layoutSource = readFileSync(new URL('../application-root.tsx', import.meta
  */
 const STABLE_ROOT_LAYOUT_BINDINGS = ['onAuthReady'];
 
-/** Drop block and line comments so prose that NAMES the bug cannot trip the guard. */
+/**
+ * Drop block and line comments so prose that NAMES the bug cannot trip the guard.
+ * One left-to-right pass, so a `/*` inside a line comment (`@react-navigation/*`)
+ * never opens a block that swallows code up to the next `*\/`.
+ */
 function stripComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+  return source.replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/gm, (match, prefix: string | undefined) =>
+    match.startsWith('/*') ? '' : (prefix ?? ''),
+  );
 }
 
 /** RootLayout from its declaration up to its JSX `return (`. */
@@ -153,6 +159,12 @@ describe('app/_layout.tsx and the SQLiteProvider memo', () => {
       `${name} is no longer a useCallback declared in RootLayout; revisit STABLE_ROOT_LAYOUT_BINDINGS`,
     ).not.toBeNull();
     expect(match?.[1], `${name} gained dependencies, so its frozen first value can go stale`).toBe('[]');
+  });
+
+  it('ignores a block opener inside a line comment', () => {
+    expect(stripComments('// @react-navigation/* package\nfunction RootLayout() {}\n/* note */')).toBe(
+      '\nfunction RootLayout() {}\n',
+    );
   });
 
   it('catches a value derived from state one line up, not only the state itself', () => {
