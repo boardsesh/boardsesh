@@ -38,7 +38,6 @@ export function invalidateTickDependents(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: ['userAscentsFeed'] });
   void queryClient.invalidateQueries({ queryKey: ['userGroupedAscentsFeed'] });
   void queryClient.invalidateQueries({ queryKey: ['logbook'] });
-  void queryClient.invalidateQueries({ queryKey: ['localTicks'] });
   void queryClient.invalidateQueries({ queryKey: ['climb'] });
   // The mobile climb library reads ['infiniteSearchClimbs'] plus
   // ['searchClimbsCount']; ['searchClimbs'] is the paged web/other-surface
@@ -148,6 +147,7 @@ export function useUpdateTick() {
         'preserveBoard' in updatedTick && updatedTick.preserveBoard === true,
       );
       invalidateTickDependents(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ['localTicks'] });
     },
   });
 }
@@ -356,6 +356,7 @@ export function useDeleteTick() {
       await reconcileTickInLogbooks(queryClient, uuid, () => null);
       stripTickFromAscentFeeds(queryClient, uuid);
       invalidateTickDependents(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ['localTicks'] });
     },
   });
 }
