@@ -32,3 +32,21 @@ export const userLogbookImports = pgTable(
 );
 
 export type UserLogbookImport = typeof userLogbookImports.$inferSelect;
+
+/**
+ * The "Bring your logbook" offer, one row per climber once the app reports it
+ * (recordLogbookImportOffer). `shown_at` is set by the first SHOWN and never
+ * moves: the offer is never made again. `outcome` is the climber's last answer.
+ *
+ * Its own table, not columns on `user_profiles`: that table's shape is pinned
+ * by the credential writer's reviewed closure (credential-writer-acl.ts).
+ */
+export const userLogbookImportOffers = pgTable('user_logbook_import_offers', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  shownAt: timestamp('shown_at', { withTimezone: true }),
+  outcome: text('outcome').$type<'started' | 'declined'>(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});

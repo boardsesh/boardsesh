@@ -17,7 +17,7 @@ import {
   notifications,
   userBoardMappings,
   userLogbookImports,
-  userProfiles,
+  userLogbookImportOffers,
   users,
 } from '@boardsesh/db/schema';
 import { db } from '../db/client';
@@ -190,7 +190,7 @@ export async function removeLogbookFixtures(prefix: string): Promise<void> {
     await db.delete(auroraCredentials).where(inArray(auroraCredentials.userId, climbers));
     await db.delete(userBoardMappings).where(inArray(userBoardMappings.userId, climbers));
     await db.delete(userLogbookImports).where(inArray(userLogbookImports.userId, climbers));
-    await db.delete(userProfiles).where(inArray(userProfiles.userId, climbers));
+    await db.delete(userLogbookImportOffers).where(inArray(userLogbookImportOffers.userId, climbers));
     await db.delete(users).where(inArray(users.id, climbers));
   }
   await db.delete(boardClimbStats).where(like(boardClimbStats.climbUuid, pattern));

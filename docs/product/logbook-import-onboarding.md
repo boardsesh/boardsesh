@@ -17,7 +17,7 @@ The backend reads the flag in one place: the arrival push. It asks PostHog per c
 - is signed out or unknown;
 - holds any tick that is not `native` (anything imported or synced);
 - has any stored board login (`aurora_credentials`), any board account mapping (`user_board_mappings`, MoonBoard's included) or any MoonBoard import request, whatever its state;
-- was already shown the offer (`user_profiles.logbook_import_offer_shown_at`);
+- was already shown the offer (`user_logbook_import_offers.shown_at`);
 - climbs a board with no import path. The board is the one with the most ticks, else the `activeBoardType` the app sends; spray walls and Woods have none.
 
 Otherwise the first rule that matches picks the audience:
@@ -30,7 +30,7 @@ Otherwise the first rule that matches picks the audience:
 
 The guards are one row of primary-key and user-indexed lookups; the tick facts are one aggregate over the climber's ticks. The app calls it at launch, so keep it that cheap.
 
-`recordLogbookImportOffer(event)`: `SHOWN` stamps `logbook_import_offer_shown_at` once (the first write wins), so the offer shows once per account. `STARTED` and `DECLINED` store the answer in `logbook_import_offer_outcome`; the latest answer wins.
+`recordLogbookImportOffer(event)`: `SHOWN` stamps `user_logbook_import_offers.shown_at` once (the first write wins), so the offer shows once per account. `STARTED` and `DECLINED` store the answer in `outcome`; the latest answer wins.
 
 ## Import status per brand
 
@@ -75,4 +75,4 @@ The push reads "Your {Brand} logbook is in" / "{n} sends landed." in the device'
 
 ## Storage
 
-Migration `0369_logbook_import_onboarding` adds the `logbook_import_arrived` notification type, the two `user_profiles` columns above and `user_logbook_imports` (primary key user and board type; `arrival_notified_at`, `arrival_seen_at`).
+Migration `0369_logbook_import_onboarding` adds the `logbook_import_arrived` notification type, `user_logbook_import_offers` (one row per climber: `shown_at`, `outcome`) and `user_logbook_imports` (primary key user and board type; `arrival_notified_at`, `arrival_seen_at`). The offer is not stored on `user_profiles` because the credential writer pins that table's shape (`packages/db/src/credential-writer-acl.ts`).

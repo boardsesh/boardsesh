@@ -30,11 +30,6 @@ export const userProfiles = pgTable('user_profiles', {
   displayName: text('display_name'), // Custom display name (optional, falls back to users.name)
   avatarUrl: text('avatar_url'), // URL to avatar image (S3 or external)
   instagramUrl: text('instagram_url'), // Instagram profile URL (optional)
-  // The "Bring your logbook" offer (recordLogbookImportOffer). Shown is set
-  // once, by the first SHOWN, and never moves: the offer is never made again.
-  // The outcome is the climber's last answer to it.
-  logbookImportOfferShownAt: timestamp('logbook_import_offer_shown_at', { withTimezone: true }),
-  logbookImportOfferOutcome: text('logbook_import_offer_outcome').$type<'started' | 'declined'>(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });

@@ -9,8 +9,7 @@ import { iconMap } from '../../icon-map';
 import { actorSummary, notificationCopy, notificationIconName } from '../notification-copy';
 
 // Pure module: no jsdom, no mocks. The table below is the contract against web's
-// `notification-item.tsx` — if either side drifts, the two apps say different
-// things about the same notification.
+// `notification-item.tsx`: if either side drifts, the two apps say different things.
 
 const FALLBACKS = { primary: 'Someone', secondary: 'someone' };
 
@@ -58,6 +57,7 @@ describe('notificationCopy', () => {
     ['follow_request', 'items.followRequest'],
     ['board_access_requested', 'items.boardAccessRequested'],
     ['board_access_approved', 'items.boardAccessApproved'],
+    ['logbook_import_arrived', 'items.logbookImportArrived'],
     ['comment_reply', 'items.commentReply'],
     ['comment_on_tick', 'items.commentOnTick'],
     ['comment_on_climb', 'items.commentOnClimbGeneric'],

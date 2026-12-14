@@ -8377,7 +8377,6 @@ export type NotificationType =
   | 'gym_claimed_with_your_board'
   | 'gym_report_opened'
   | 'gym_report_resolved'
-  /** Push only: the feed never lists it (services/logbook-import/arrival-sweep.ts). */
   | 'logbook_import_arrived'
   | 'new_climb'
   | 'new_climb_global'

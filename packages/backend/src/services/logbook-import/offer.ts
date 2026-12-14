@@ -5,7 +5,7 @@ import {
   boardseshTicks,
   moonboardImportJobs,
   userBoardMappings,
-  userProfiles,
+  userLogbookImportOffers,
   users,
 } from '@boardsesh/db/schema';
 import { db } from '../../db/client';
@@ -82,7 +82,7 @@ async function readOfferGuards(userId: string) {
   const [guard] = await db
     .select({
       accountCreatedAt: users.createdAt,
-      shownAt: userProfiles.logbookImportOfferShownAt,
+      shownAt: userLogbookImportOffers.shownAt,
       hasCredential: exists(
         db
           .select({ one: sql`1` })
@@ -109,7 +109,7 @@ async function readOfferGuards(userId: string) {
       ),
     })
     .from(users)
-    .leftJoin(userProfiles, eq(userProfiles.userId, users.id))
+    .leftJoin(userLogbookImportOffers, eq(userLogbookImportOffers.userId, users.id))
     .where(eq(users.id, userId))
     .limit(1);
   return guard ?? null;
@@ -166,7 +166,7 @@ export async function getLogbookImportOffer(
 
 /**
  * SHOWN stamps the shown time once (the first write wins); STARTED and DECLINED
- * record the climber's answer. Creates the profile row when there is none.
+ * record the climber's answer. Creates the climber's offer row when there is none.
  */
 export async function recordLogbookImportOfferEvent(
   userId: string,
@@ -175,19 +175,20 @@ export async function recordLogbookImportOfferEvent(
 ): Promise<void> {
   if (event === 'SHOWN') {
     await db
-      .insert(userProfiles)
-      .values({ userId, logbookImportOfferShownAt: now })
+      .insert(userLogbookImportOffers)
+      .values({ userId, shownAt: now })
       .onConflictDoUpdate({
-        target: userProfiles.userId,
+        target: userLogbookImportOffers.userId,
         set: {
-          logbookImportOfferShownAt: sql`COALESCE(${userProfiles.logbookImportOfferShownAt}, ${now.toISOString()}::timestamptz)`,
+          shownAt: sql`COALESCE(${userLogbookImportOffers.shownAt}, ${now.toISOString()}::timestamptz)`,
+          updatedAt: sql`now()`,
         },
       });
     return;
   }
   const outcome = event === 'STARTED' ? 'started' : 'declined';
   await db
-    .insert(userProfiles)
-    .values({ userId, logbookImportOfferOutcome: outcome })
-    .onConflictDoUpdate({ target: userProfiles.userId, set: { logbookImportOfferOutcome: outcome } });
+    .insert(userLogbookImportOffers)
+    .values({ userId, outcome })
+    .onConflictDoUpdate({ target: userLogbookImportOffers.userId, set: { outcome, updatedAt: sql`now()` } });
 }

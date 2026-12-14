@@ -27,6 +27,7 @@
     "commentOnBoard": "{{actor}} 评论了你的训练板",
     "boardAccessRequested": "{{actor}} 想在你的训练板上攀爬",
     "boardAccessApproved": "{{actor}} 同意了：你现在可以在 TA 的训练板上攀爬",
+    "logbookImportArrived": "你的攀爬记录已导入",
     "commentOnSprayWallWithBody": "{{actor}} 评论了你的 Spraywall：“{{body}}”",
     "commentOnSprayWall": "{{actor}} 评论了你的 Spraywall",
     "commentOnGymWithBody": "{{actor}} 评论了你的岩馆：“{{body}}”",

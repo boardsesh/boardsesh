@@ -23,6 +23,6 @@ export const recentMigrationsSQL = `
   ${migration('0350_gym_repair_actor_retention')};
   DROP TABLE IF EXISTS board_benchmark_marks;
   ${migration('0367_new_benchmark_marks')};
-  DROP TABLE IF EXISTS user_logbook_imports;
+  DROP TABLE IF EXISTS user_logbook_imports, user_logbook_import_offers;
   ${withoutEnumChanges(migration('0369_logbook_import_onboarding'))};
 `;

@@ -1,5 +1,5 @@
 {
-  "id": "b7848df7-c7ab-49d0-a832-88d9a3404d7e",
+  "id": "7fb891ad-06c2-4398-93f0-99815a32dd28",
   "prevId": "9424176b-0588-4fa2-8b76-4c05685858ce",
   "version": "7",
   "dialect": "postgresql",
@@ -3728,18 +3728,6 @@
         },
         "instagram_url": {
           "name": "instagram_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "logbook_import_offer_shown_at": {
-          "name": "logbook_import_offer_shown_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "logbook_import_offer_outcome": {
-          "name": "logbook_import_offer_outcome",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -29155,6 +29143,65 @@
           "value": "\"board_benchmark_marks\".\"kind\" IN ('official', 'community', 'classic')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.user_logbook_import_offers": {
+      "name": "user_logbook_import_offers",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "shown_at": {
+          "name": "shown_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "user_logbook_import_offers_user_id_users_id_fk": {
+          "name": "user_logbook_import_offers_user_id_users_id_fk",
+          "tableFrom": "user_logbook_import_offers",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.user_logbook_imports": {

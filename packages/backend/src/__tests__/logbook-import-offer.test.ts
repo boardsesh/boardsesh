@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { eq } from 'drizzle-orm';
-import { userProfiles } from '@boardsesh/db/schema';
+import { userLogbookImportOffers } from '@boardsesh/db/schema';
 import { db } from '../db/client';
 import { getLogbookImportOffer, recordLogbookImportOfferEvent } from '../services/logbook-import/offer';
 import {
@@ -212,22 +212,22 @@ describe('recordLogbookImportOfferEvent', () => {
     await recordLogbookImportOfferEvent(userId, 'STARTED', NOW);
     const [profile] = await db
       .select({
-        shownAt: userProfiles.logbookImportOfferShownAt,
-        outcome: userProfiles.logbookImportOfferOutcome,
+        shownAt: userLogbookImportOffers.shownAt,
+        outcome: userLogbookImportOffers.outcome,
       })
-      .from(userProfiles)
-      .where(eq(userProfiles.userId, userId));
+      .from(userLogbookImportOffers)
+      .where(eq(userLogbookImportOffers.userId, userId));
     expect(profile.shownAt?.toISOString()).toBe(daysBefore(2).toISOString());
     expect(profile.outcome).toBe('started');
   });
 
-  it('creates the profile row for an answer without a SHOWN', async () => {
+  it('creates the offer row for an answer without a SHOWN', async () => {
     const userId = await createClimber('answer-only', { accountCreatedAt: daysBefore(2), tickCount: 0 });
     await recordLogbookImportOfferEvent(userId, 'DECLINED', NOW);
     const [profile] = await db
-      .select({ shownAt: userProfiles.logbookImportOfferShownAt, outcome: userProfiles.logbookImportOfferOutcome })
-      .from(userProfiles)
-      .where(eq(userProfiles.userId, userId));
+      .select({ shownAt: userLogbookImportOffers.shownAt, outcome: userLogbookImportOffers.outcome })
+      .from(userLogbookImportOffers)
+      .where(eq(userLogbookImportOffers.userId, userId));
     expect(profile).toEqual({ shownAt: null, outcome: 'declined' });
   });
 });

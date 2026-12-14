@@ -27,6 +27,7 @@
     "commentOnBoard": "{{actor}} comentó en tu plafón",
     "boardAccessRequested": "{{actor}} quiere escalar en tu plafón",
     "boardAccessApproved": "{{actor}} dijo que sí: ya puedes escalar en su plafón",
+    "logbookImportArrived": "Tu logbook ya está aquí",
     "commentOnSprayWallWithBody": "{{actor}} comentó en tu Spraywall: \"{{body}}\"",
     "commentOnSprayWall": "{{actor}} comentó en tu Spraywall",
     "commentOnGymWithBody": "{{actor}} comentó en tu rocódromo: \"{{body}}\"",
