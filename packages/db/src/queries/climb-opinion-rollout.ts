@@ -1,7 +1,6 @@
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { JobDatabase } from '../jobs/types';
 import { boardSharedSyncs } from '../schema/boards/unified';
-import { rowsOf } from './util/rows';
 
 export function climbOpinionWritesEnabled(mode = process.env.BOARDSESH_CLIMB_OPINIONS): boolean {
   return mode === 'write' || mode === 'read';
@@ -15,7 +14,7 @@ export function climbOpinionReadsEnabled(mode = process.env.BOARDSESH_CLIMB_OPIN
 // visible to both the CLI and batch worker, independent of their environments.
 const BASELINE = { boardType: 'boardsesh', tableName: '__local_climb_opinion_baseline__' };
 
-type Runner = Pick<JobDatabase, 'execute'>;
+type Runner = Pick<JobDatabase, 'execute' | 'select'>;
 
 async function lockGradePublication(tx: Runner): Promise<void> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(8719, 1)`);
@@ -40,11 +39,11 @@ export async function protectGradeBaseline(db: JobDatabase): Promise<void> {
 }
 
 export async function gradeBaselineProtected(db: Runner): Promise<boolean> {
-  const marker = await db.execute(sql`
-    SELECT 1 FROM ${boardSharedSyncs}
-     WHERE board_type = ${BASELINE.boardType} AND table_name = ${BASELINE.tableName}
-  `);
-  return rowsOf(marker).length > 0;
+  const markers = await db
+    .select({ tableName: boardSharedSyncs.tableName })
+    .from(boardSharedSyncs)
+    .where(and(eq(boardSharedSyncs.boardType, BASELINE.boardType), eq(boardSharedSyncs.tableName, BASELINE.tableName)));
+  return markers.length > 0;
 }
 
 /** Serialize the last check with the cutover, inside the publication fence. */
