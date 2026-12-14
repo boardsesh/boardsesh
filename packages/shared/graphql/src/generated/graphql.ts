@@ -6003,6 +6003,8 @@ export type Mutation = {
   createOAuthClient: OAuthClientCredentials;
   /** Create a new playlist. */
   createPlaylist: Playlist;
+  /** Mint a 24-hour link to the signed-in climber's own recap share image. */
+  createProfileRecapShareLink: ProfileRecapShareLink;
   /** Create a proposal for a climb grade/classic/benchmark change. */
   createProposal: Proposal;
   /** Create a new session with GPS coordinates for discovery. */
@@ -7016,6 +7018,11 @@ export type MutationCreateOAuthClientArgs = {
 /** Root mutation type for all write operations. */
 export type MutationCreatePlaylistArgs = {
   input: CreatePlaylistInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationCreateProfileRecapShareLinkArgs = {
+  input: ProfileRecapShareLinkInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -9131,6 +9138,29 @@ export type ProfileRecapSession = {
   startedAt: Scalars['String']['output'];
   ticks: Scalars['Int']['output'];
   tiles: Array<ProfileRecapTile>;
+};
+
+/**
+ * A link to the recap share image (GET /og/profile-recap) that opens even when
+ * the profile is private. Signed over the climber, month, zone and board, and
+ * good for 24 hours; anyone holding it sees the image, nothing else.
+ */
+export type ProfileRecapShareLink = {
+  __typename?: 'ProfileRecapShareLink';
+  /** ISO 8601. Ask for another one after this. */
+  expiresAt: Scalars['String']['output'];
+  /** The image URL. Treat it as a share target, not something to store. */
+  url: Scalars['String']['output'];
+};
+
+/** The month a recap share image shows: the signed-in climber's own, read like ProfileSummaryInput. */
+export type ProfileRecapShareLinkInput = {
+  /** One board type. Missing means every board. */
+  boardType?: InputMaybe<Scalars['String']['input']>;
+  /** YYYY-MM, from 2000-01 to the current month in timeZone. */
+  month: Scalars['String']['input'];
+  /** IANA zone the month is read in. Defaults to UTC when absent or unrecognised. */
+  timeZone?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** One send in a recap session. */
@@ -19386,6 +19416,15 @@ export type GetProfileSummaryQuery = {
       }>;
     } | null;
   };
+};
+
+export type CreateProfileRecapShareLinkMutationVariables = Exact<{
+  input: ProfileRecapShareLinkInput;
+}>;
+
+export type CreateProfileRecapShareLinkMutation = {
+  __typename?: 'Mutation';
+  createProfileRecapShareLink: { __typename?: 'ProfileRecapShareLink'; url: string; expiresAt: string };
 };
 
 export type GetClimbProposalsQueryVariables = Exact<{
@@ -30149,6 +30188,49 @@ export const GetProfileSummaryDocument = {
     },
   ],
 } as unknown as DocumentNode<GetProfileSummaryQuery, GetProfileSummaryQueryVariables>;
+export const CreateProfileRecapShareLinkDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'CreateProfileRecapShareLink' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'ProfileRecapShareLinkInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'createProfileRecapShareLink' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'url' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'expiresAt' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<CreateProfileRecapShareLinkMutation, CreateProfileRecapShareLinkMutationVariables>;
 export const GetClimbProposalsDocument = {
   kind: 'Document',
   definitions: [
