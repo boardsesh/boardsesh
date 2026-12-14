@@ -1,11 +1,12 @@
 import { DEFAULT_GRADE_COLOR, getGradeColor } from '@boardsesh/board-constants/grade-colors';
-import type { GradePyramidRow } from '@boardsesh/profile-stats';
+import { gradeDotStripOf, type GradePyramidRow } from '@boardsesh/profile-stats';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { Text } from '../Text';
+import { GradeDotPlot } from '../you/GradeDotStrip';
 import { barShare } from './bar-scale';
-import { mergeGradeRows, modalGrades } from './modal-grades';
+import { mergeGradeRows, modalGrades, type GradeBar } from './modal-grades';
 import { ProfileCard } from './ProfileCard';
 import { useProfileFormat } from './use-profile-format';
 
@@ -27,9 +28,10 @@ const GRADE_COLUMN_MIN = 40;
 const COUNT_COLUMN_MIN = 28;
 
 /**
- * Sends per grade for the scope, a centred bar per grade. The headline says where the volume sits
- * (the one or two grades with the most sends), not where the ceiling is; the hardest grade is in
- * the sub-line as a fact about the scope.
+ * Sends per grade for the scope, a centred bar per grade, or under 12 sends Progress's dot strip
+ * (one dot per send), which says more than a chart of mostly empty track. The headline says where
+ * the volume sits (the one or two grades with the most sends), not where the ceiling is; the
+ * hardest grade is in the sub-line as a fact about the scope.
  */
 export const GradePyramidCard = memo(function GradePyramidCard({
   rows,
@@ -40,8 +42,11 @@ export const GradePyramidCard = memo(function GradePyramidCard({
   const { t, grade } = useProfileFormat();
   const bars = useMemo(() => mergeGradeRows(rows, (row) => grade(row) ?? ''), [rows, grade]);
   const modal = useMemo(() => modalGrades(bars), [bars]);
-  const maxSends = useMemo(() => bars.reduce((max, bar) => Math.max(max, bar.sends), 0), [bars]);
-  const { columnWidth, onLabelLayout } = useSharedColumnWidth(bars);
+  // The bars run hardest first; the strip reads easiest first, as on Progress.
+  const strip = useMemo(
+    () => gradeDotStripOf([...bars].reverse().map((bar) => ({ grade: bar.label, count: bar.sends }))),
+    [bars],
+  );
   if (!modal) {
     return null;
   }
@@ -73,40 +78,63 @@ export const GradePyramidCard = memo(function GradePyramidCard({
       subline={subline}
       summaryAccessibilityLabel={`${headline}. ${subline}`}
     >
-      <View style={styles.chart}>
-        {bars.map((row) => {
-          const gradeLabel = row.label;
-          const fill = getGradeColor(gradeLabel) ?? DEFAULT_GRADE_COLOR;
-          return (
-            <View
-              key={row.label}
-              style={styles.row}
-              accessible
-              accessibilityLabel={t('mobile.profileSummary.grades.rowA11y', { grade: gradeLabel, count: row.sends })}
-            >
-              <View style={[styles.grade, { minWidth: columnWidth }]}>
-                <Text variant="subheadline" emphasized onLayout={(event) => onLabelLayout(gradeLabel, event)}>
-                  {gradeLabel}
-                </Text>
-              </View>
-              <View style={styles.track}>
-                <View
-                  style={[
-                    styles.bar,
-                    { width: `${barShare(row.sends, maxSends, BAR_MIN_SHARE) * 100}%`, backgroundColor: fill },
-                  ]}
-                />
-              </View>
-              <Text variant="subheadline" tone="secondary" numeric style={styles.count}>
-                {row.sends}
-              </Text>
-            </View>
-          );
-        })}
-      </View>
+      {strip ? (
+        <View
+          testID="profile-grade-dots"
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={strip.columns
+            .map((column) => t('mobile.profileSummary.grades.rowA11y', { grade: column.grade, count: column.count }))
+            .join(', ')}
+        >
+          <GradeDotPlot columns={strip.columns} />
+        </View>
+      ) : (
+        <GradeBars bars={bars} />
+      )}
     </ProfileCard>
   );
 });
+
+/** A centred bar per grade, hardest first, its count at the trailing edge. */
+function GradeBars({ bars }: { bars: readonly GradeBar[] }) {
+  const { t } = useProfileFormat();
+  const maxSends = bars.reduce((max, bar) => Math.max(max, bar.sends), 0);
+  const { columnWidth, onLabelLayout } = useSharedColumnWidth(bars);
+  return (
+    <View style={styles.chart}>
+      {bars.map((row) => {
+        const gradeLabel = row.label;
+        const fill = getGradeColor(gradeLabel) ?? DEFAULT_GRADE_COLOR;
+        return (
+          <View
+            key={row.label}
+            style={styles.row}
+            accessible
+            accessibilityLabel={t('mobile.profileSummary.grades.rowA11y', { grade: gradeLabel, count: row.sends })}
+          >
+            <View style={[styles.grade, { minWidth: columnWidth }]}>
+              <Text variant="subheadline" emphasized onLayout={(event) => onLabelLayout(gradeLabel, event)}>
+                {gradeLabel}
+              </Text>
+            </View>
+            <View style={styles.track}>
+              <View
+                style={[
+                  styles.bar,
+                  { width: `${barShare(row.sends, maxSends, BAR_MIN_SHARE) * 100}%`, backgroundColor: fill },
+                ]}
+              />
+            </View>
+            <Text variant="subheadline" tone="secondary" numeric style={styles.count}>
+              {row.sends}
+            </Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
 
 /**
  * One width for every row's grade label, the widest label's, so the bars share one centre line at

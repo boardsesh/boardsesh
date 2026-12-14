@@ -1,7 +1,9 @@
 // Under 12 sends the grade chart is a dot strip: one dot per send in its grade
-// colour, grouped by grade. The columns come from `buildGradeDotStrip`.
+// colour, grouped by grade. The columns come from `buildGradeDotStrip` on
+// Progress and `gradeDotStripOf` on the Profile's Grades card, which draws
+// `GradeDotPlot` under its own headline.
 
-import type { RawGradeDotStrip } from '@boardsesh/profile-stats';
+import type { RawGradeDotColumn, RawGradeDotStrip } from '@boardsesh/profile-stats';
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
@@ -40,26 +42,33 @@ export const GradeDotStrip = memo(function GradeDotStrip({
       <Text variant="footnote" color={systemColors.secondaryLabel}>
         {summary}
       </Text>
-      {/* Columns keep their natural width and wrap instead of shrinking, so a
-          grade label is never cut however many grades there are. */}
-      <View style={styles.plot}>
-        {strip.columns.map((column) => (
-          <View key={column.grade} style={styles.column}>
-            <View style={styles.stack}>
-              {Array.from({ length: column.count }, (_, index) => (
-                <View
-                  // oxlint-disable-next-line react/no-array-index-key -- dots are identical and never reorder
-                  key={index}
-                  style={[styles.dot, { backgroundColor: gradeBadgeColor(column.grade) }]}
-                />
-              ))}
-            </View>
-            <Text variant="subheadline" emphasized numeric>
-              {column.grade}
-            </Text>
+      <GradeDotPlot columns={strip.columns} />
+    </View>
+  );
+});
+
+/** The dots alone, one column per grade. Not an accessibility element: the caller labels it. */
+export const GradeDotPlot = memo(function GradeDotPlot({ columns }: { columns: readonly RawGradeDotColumn[] }) {
+  return (
+    // Columns keep their natural width and wrap instead of shrinking, so a
+    // grade label is never cut however many grades there are.
+    <View style={styles.plot}>
+      {columns.map((column) => (
+        <View key={column.grade} style={styles.column}>
+          <View style={styles.stack}>
+            {Array.from({ length: column.count }, (_, index) => (
+              <View
+                // oxlint-disable-next-line react/no-array-index-key -- dots are identical and never reorder
+                key={index}
+                style={[styles.dot, { backgroundColor: gradeBadgeColor(column.grade) }]}
+              />
+            ))}
           </View>
-        ))}
-      </View>
+          <Text variant="subheadline" emphasized numeric>
+            {column.grade}
+          </Text>
+        </View>
+      ))}
     </View>
   );
 });
