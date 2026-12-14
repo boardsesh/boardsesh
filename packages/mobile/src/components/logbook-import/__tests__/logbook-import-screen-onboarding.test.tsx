@@ -8,6 +8,8 @@ const routerMock = vi.hoisted(() => ({ back: vi.fn(), canGoBack: vi.fn(() => tru
 const paramsCtrl = vi.hoisted(() => ({ params: {} as Record<string, string>, flag: true }));
 const listProps = vi.hoisted(() => ({ current: null as Closers | null }));
 const otherProps = vi.hoisted(() => ({ current: null as { onBack: () => void } | null }));
+const forkProps = vi.hoisted(() => ({ current: null as { onUsername: () => void } | null }));
+const fileProps = vi.hoisted(() => ({ current: null as { onDone: () => void } | null }));
 const backHandler = vi.hoisted(() => ({ current: null as (() => boolean) | null }));
 const importsCtrl = vi.hoisted(() => ({ data: [] as { boardType: string; state: string; ticksAdded: number }[] }));
 
@@ -33,9 +35,17 @@ vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => 
 vi.mock('../../../lib/logbook-import/use-logbook-imports', () => ({
   useLogbookImports: () => ({ data: importsCtrl.data }),
 }));
-vi.mock('../KilterForkPage', () => ({ KilterForkPage: () => null }));
+vi.mock('../KilterForkPage', () => ({
+  KilterForkPage: (props: { onUsername: () => void }) => {
+    forkProps.current = props;
+    return null;
+  },
+}));
 vi.mock('../logbook-import-steps', () => ({
-  FileStep: () => null,
+  FileStep: (props: { onDone: () => void }) => {
+    fileProps.current = props;
+    return null;
+  },
   OnTheirWayStep: () => null,
   SignInStep: () => null,
 }));
@@ -57,6 +67,8 @@ beforeEach(() => {
   routerMock.canGoBack.mockReturnValue(true);
   listProps.current = null;
   otherProps.current = null;
+  fileProps.current = null;
+  forkProps.current = null;
   backHandler.current = null;
   importsCtrl.data = [];
   paramsCtrl.flag = true;
@@ -108,6 +120,50 @@ describe('LogbookImportScreen from the logbook step before the first pick', () =
     });
   });
 
+  // The replay walkthrough opens the import with `?board=`, straight on that brand's step.
+  it('a direct route to a brand already in goes on to the pick once', () => {
+    importsCtrl.data = [{ boardType: 'tension', state: 'DONE', ticksAdded: 12 }];
+    paramsCtrl.params = { onboarding: 'replay', board: 'tension' };
+    const { rerender } = render(<LogbookImportScreen />);
+    importsCtrl.data = [...importsCtrl.data];
+    rerender(<LogbookImportScreen />);
+    expect(routerMock.replace).toHaveBeenCalledExactlyOnceWith({
+      pathname: '/onboarding',
+      params: { step: 'board', brand: 'tension' },
+    });
+  });
+
+  it('goes on to the pick when that status arrives after the first paint', () => {
+    paramsCtrl.params = { onboarding: 'first-run', board: 'tension' };
+    const { rerender } = render(<LogbookImportScreen />);
+    expect(routerMock.replace).not.toHaveBeenCalled();
+    importsCtrl.data = [{ boardType: 'tension', state: 'DONE', ticksAdded: 12 }];
+    rerender(<LogbookImportScreen />);
+    expect(routerMock.replace).toHaveBeenCalledExactlyOnceWith({
+      pathname: '/boards',
+      params: { source: 'onboarding', firstBoard: '1' },
+    });
+  });
+
+  it('stays on the step for a brand still to import', () => {
+    importsCtrl.data = [{ boardType: 'tension', state: 'QUEUED', ticksAdded: 0 }];
+    paramsCtrl.params = { onboarding: 'replay', board: 'tension' };
+    render(<LogbookImportScreen />);
+    expect(routerMock.replace).not.toHaveBeenCalled();
+  });
+
+  // Kilter's username path is the file import.
+  it.each([
+    ['first-run', { pathname: '/boards', params: { source: 'onboarding', firstBoard: '1' } }],
+    ['replay', { pathname: '/onboarding', params: { step: 'board', brand: 'kilter' } }],
+  ])('Done after a %s file import goes on to the pick', (onboarding, href) => {
+    paramsCtrl.params = { onboarding, board: 'kilter' };
+    render(<LogbookImportScreen />);
+    act(() => forkProps.current?.onUsername());
+    act(() => fileProps.current?.onDone());
+    expect(routerMock.replace).toHaveBeenCalledExactlyOnceWith(href);
+  });
+
   it('ranks the brand opened last, not the one it arrived with', () => {
     paramsCtrl.params = { onboarding: 'replay', board: 'kilter' };
     render(<LogbookImportScreen />);
@@ -129,6 +185,16 @@ describe('LogbookImportScreen from the logbook step before the first pick', () =
       pathname: '/boards',
       params: { source: 'onboarding', firstBoard: '1' },
     });
+  });
+
+  it('Done after an ordinary file import goes back to the list', () => {
+    paramsCtrl.params = { board: 'kilter' };
+    render(<LogbookImportScreen />);
+    act(() => forkProps.current?.onUsername());
+    act(() => fileProps.current?.onDone());
+    expect(listProps.current).not.toBeNull();
+    expect(routerMock.replace).not.toHaveBeenCalled();
+    expect(routerMock.back).not.toHaveBeenCalled();
   });
 
   it('an ordinary visit closes back where it came from', () => {

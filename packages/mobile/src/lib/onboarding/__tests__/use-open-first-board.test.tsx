@@ -23,13 +23,15 @@ import {
   stashedLogbookOffer,
   wasLogbookOfferOpenedThisLaunch,
 } from '../../logbook-import/logbook-offer-session';
-import { useOpenFirstBoard } from '../use-open-first-board';
+import { openFirstRun, useResolveFirstBoard } from '../use-open-first-board';
 
 const PICKER = { pathname: '/boards', params: { source: 'onboarding', firstBoard: '1' } };
 const LOGBOOK = { pathname: '/onboarding', params: { step: 'logbook', source: 'first-board' } };
 
+/** Reads, then opens what the read answered: the gate's order, minus its re-checks. */
 function opener() {
-  return renderHook(() => useOpenFirstBoard()).result.current;
+  const resolve = renderHook(() => useResolveFirstBoard()).result.current;
+  return async () => openFirstRun(await resolve());
 }
 
 beforeEach(() => {
@@ -43,7 +45,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('useOpenFirstBoard', () => {
+describe('useResolveFirstBoard + openFirstRun', () => {
   it('asks the first-board read and opens the logbook step when there is an offer', async () => {
     await opener()();
 
@@ -99,10 +101,11 @@ describe('useOpenFirstBoard', () => {
     expect(hasStashedFirstBoardLogbookOffer()).toBe(false);
   });
 
-  // A deep link, a sign-out or an account switch during the read: the gate no
-  // longer wants the push, so nothing opens and nothing is kept.
-  it('opens nothing when the gate stops wanting it during the read', async () => {
-    await opener()(() => false);
+  // The gate re-checks between the halves: a run it drops after the read never
+  // opens, so the read alone keeps nothing and opens nothing.
+  it('keeps and opens nothing until the answer is opened', async () => {
+    const answer = await renderHook(() => useResolveFirstBoard()).result.current();
+    expect(answer).toEqual({ entry: 'logbook', offered: true });
     expect(pushMock).not.toHaveBeenCalled();
     expect(hasStashedFirstBoardLogbookOffer()).toBe(false);
     expect(wasLogbookOfferOpenedThisLaunch()).toBe(false);

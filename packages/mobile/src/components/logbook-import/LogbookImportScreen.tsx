@@ -9,6 +9,7 @@ import { scopedRouter as router } from '../../lib/routing/scoped-navigation';
 import {
   currentStep,
   initialFlow,
+  isLogbookImportBrand,
   logbookImportFlowReducer,
   orderListRows,
   rowKeyForBrand,
@@ -130,6 +131,21 @@ export function LogbookImportScreen() {
     },
     [follow, imports],
   );
+  // From onboarding, `?board=` naming a brand whose logbook is already in goes on
+  // to the pick, as its row would, once its status is known (cached or later).
+  // Only while the climber is still on the step the route opened, and only once.
+  const openedStep = useRef(step);
+  const leftForPick = useRef(false);
+  useEffect(() => {
+    if (onboarding === null || !isLogbookImportBrand(params.board) || step !== openedStep.current) {
+      return;
+    }
+    const tap = tapForBrand(params.board, statusForBrand(params.board, imports));
+    if (tap.kind === 'arrival' && !leftForPick.current) {
+      leftForPick.current = true;
+      follow(tap);
+    }
+  }, [onboarding, params.board, step, imports, follow]);
   const handleStarted = useCallback((brand: LogbookImportBrand) => dispatch({ type: 'started', brand }), []);
   const handleAddAnother = useCallback(() => dispatch({ type: 'add-another' }), []);
 
@@ -175,7 +191,15 @@ export function LogbookImportScreen() {
       );
     }
     case 'file':
-      return <FileStep key={step.brand} brand={step.brand} onBack={back} onDone={handleAddAnother} />;
+      // From onboarding, Done after a file import goes on to the pick, like "On their way".
+      return (
+        <FileStep
+          key={step.brand}
+          brand={step.brand}
+          onBack={back}
+          onDone={onboarding === null ? handleAddAnother : close}
+        />
+      );
     case 'on-their-way':
       return (
         <OnTheirWayStep

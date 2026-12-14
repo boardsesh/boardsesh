@@ -23,7 +23,7 @@ import {
   readFirstBoardPickerShowCount,
   recordFirstBoardPickerShown,
 } from '../../lib/onboarding/first-board-picker-store';
-import { useOpenFirstBoard } from '../../lib/onboarding/use-open-first-board';
+import { openFirstRun, useResolveFirstBoard } from '../../lib/onboarding/use-open-first-board';
 import { markBoardLookStepSeen } from '../../lib/board-render/board-look-step-seen';
 import { wasOpenedFromNotification } from '../../lib/onboarding/launch-notification';
 import { enrolInConnectStep } from '../../lib/onboarding/connect-step-enrolment';
@@ -171,7 +171,7 @@ export function OnboardingGate() {
   const uiVariant = useOptionalTheme()?.variant ?? null;
   const uiVariantRef = useRef(uiVariant);
   uiVariantRef.current = uiVariant;
-  const openFirstBoard = useOpenFirstBoard();
+  const resolveFirstBoard = useResolveFirstBoard();
   const segments = useSegments();
   // Latest top-level segment for the async check, without re-running the effect
   // on every navigation — the gate decides once per app launch.
@@ -322,6 +322,17 @@ export function OnboardingGate() {
         afterStall: stalledRef.current,
       });
     };
+    // The early stand-downs: nothing read yet but the board, and no picker verdict.
+    const standDown = (reason: GateDecision['reason']) =>
+      decide({
+        outcome: 'skipped',
+        reason,
+        step: null,
+        hadBoard: hasBoardRef.current,
+        seenFlag: null,
+        pickerVerdict: null,
+        pickerTimesShown: null,
+      });
 
     void (async () => {
       // `tourEvaluated` is published in a `finally` by every run that was not
@@ -336,15 +347,7 @@ export function OnboardingGate() {
       try {
         // Don't interrupt a deep-link / auth / share landing on a non-tab group.
         if (topSegmentRef.current && DEEP_LINK_SEGMENTS.has(topSegmentRef.current)) {
-          decide({
-            outcome: 'skipped',
-            reason: 'deep_link_segment',
-            step: null,
-            hadBoard: hasBoardRef.current,
-            seenFlag: null,
-            pickerVerdict: null,
-            pickerTimesShown: null,
-          });
+          standDown('deep_link_segment');
           return;
         }
 
@@ -366,15 +369,7 @@ export function OnboardingGate() {
         }
         if (initialUrl) {
           // The URL itself is never sent: only that there was one.
-          decide({
-            outcome: 'skipped',
-            reason: 'launched_by_url',
-            step: null,
-            hadBoard: hasBoardRef.current,
-            seenFlag: null,
-            pickerVerdict: null,
-            pickerTimesShown: null,
-          });
+          standDown('launched_by_url');
           return;
         }
 
@@ -382,15 +377,7 @@ export function OnboardingGate() {
         // but leaves no launch URL, so it needs its own check. Same intent,
         // same answer: don't cover where the notification sent them.
         if (wasOpenedFromNotification()) {
-          decide({
-            outcome: 'skipped',
-            reason: 'launched_by_notification',
-            step: null,
-            hadBoard: hasBoardRef.current,
-            seenFlag: null,
-            pickerVerdict: null,
-            pickerTimesShown: null,
-          });
+          standDown('launched_by_notification');
           return;
         }
 
@@ -405,15 +392,7 @@ export function OnboardingGate() {
           return;
         }
         if (replayedBoardLink) {
-          decide({
-            outcome: 'skipped',
-            reason: 'replayed_board_link',
-            step: null,
-            hadBoard: hasBoardRef.current,
-            seenFlag: null,
-            pickerVerdict: null,
-            pickerTimesShown: null,
-          });
+          standDown('replayed_board_link');
           return;
         }
 
@@ -485,14 +464,26 @@ export function OnboardingGate() {
           pickerVerdict = decideFirstBoardPicker({ ...pickerInput, timesShown: pickerTimesShown });
         }
 
-        // Re-check the route after the async reads — a deep link may have arrived
-        // in the meantime — so we never cover an intentional destination.
-        if (topSegmentRef.current && DEEP_LINK_SEGMENTS.has(topSegmentRef.current)) {
+        // The offer read ("Bring your logbook" may come first) runs before the
+        // re-check and the count, so a run that ends during it spends no showing.
+        const segmentBeforeOffer = topSegmentRef.current;
+        const opening = pickerVerdict === 'presented' ? await resolveFirstBoard() : null;
+        if (cancelled || !getConsentSnapshot().settled || userIdRef.current !== accountId) {
+          return;
+        }
+
+        // Re-check after the async reads, so we never cover an intentional
+        // destination: a deep link, a shared climb (`b`, `[board_name]` are not
+        // deep-link segments, so any move off the launch screen counts) or a
+        // board bound meanwhile ("Find my board").
+        const segmentNow = topSegmentRef.current;
+        const leftLaunch = segmentNow !== segmentBeforeOffer || DEEP_LINK_SEGMENTS.has(segmentNow ?? '');
+        if (leftLaunch || hasBoardRef.current) {
           decide({
             outcome: 'skipped',
-            reason: 'segment_after_reads',
+            reason: leftLaunch ? 'segment_after_reads' : 'has_board',
             step: null,
-            hadBoard: false,
+            hadBoard: hasBoardRef.current,
             seenFlag: seen,
             pickerVerdict: null,
             pickerTimesShown,
@@ -516,7 +507,7 @@ export function OnboardingGate() {
         }
 
         if (pickerVerdict === 'presented') {
-          // Decided before the push (it stops the watchdog); rechecked after the opener's offer read.
+          // Decided before the push: the decision is what stops the watchdog.
           decide({
             outcome: 'presented',
             reason: 'new_account',
@@ -526,9 +517,7 @@ export function OnboardingGate() {
             pickerVerdict,
             pickerTimesShown,
           });
-          void openFirstBoard(
-            () => !cancelled && userIdRef.current === accountId && !DEEP_LINK_SEGMENTS.has(topSegmentRef.current ?? ''),
-          );
+          openFirstRun(opening ?? { entry: 'picker', offered: false });
           return;
         }
 
@@ -570,7 +559,7 @@ export function OnboardingGate() {
     };
     // `userId` is here so the effect re-runs after an account switch resets
     // `decidedRef` above — the new account gets its own first-run evaluation.
-  }, [ready, boardResolved, profileReady, flagsResolved, userId, openFirstBoard]);
+  }, [ready, boardResolved, profileReady, flagsResolved, userId, resolveFirstBoard]);
 
   // The board-look step is evaluated and logged too, never presented (#5654).
   return (

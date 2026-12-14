@@ -82,10 +82,12 @@ vi.mock('expo-router', () => ({
   router: { push: pushMock },
   useSegments: () => segmentsCtrl.segments,
 }));
-// The opener (and the logbook step it may open first) has its own suite; here it
-// is the picker push. Stable, like the real one, so the decision runs once.
-const openPicker = vi.hoisted(() => ({ open: async () => undefined as unknown }));
-vi.mock('../../../lib/onboarding/use-open-first-board', () => ({ useOpenFirstBoard: () => openPicker.open }));
+// The opener has its own suite; here it answers the picker at once. Stable, like the real one.
+const resolveFirstBoard = vi.hoisted(() => async () => ({ entry: 'picker' as const, offered: false }));
+vi.mock('../../../lib/onboarding/use-open-first-board', () => ({
+  useResolveFirstBoard: () => resolveFirstBoard,
+  openFirstRun: pushMock,
+}));
 vi.mock('expo-linking', () => ({
   getInitialURL: getInitialURLMock,
 }));
@@ -168,7 +170,6 @@ describe('OnboardingGate', () => {
   beforeEach(() => {
     resetOnboardingGateProcessForTests();
     pushMock.mockClear();
-    openPicker.open = async () => pushMock({ pathname: '/boards', params: { source: 'onboarding', firstBoard: '1' } });
     trackGateMock.mockClear();
     hasSeenMock.mockReset();
     markSeenMock.mockReset();
@@ -830,7 +831,7 @@ describe('OnboardingGate', () => {
   // #5654, Marco's call: a brand-new account with no board gets the board picker
   // in first-board mode, at most twice. Everyone else keeps the log-only answer.
   describe('the first-board picker for new accounts', () => {
-    const FIRST_BOARD_HREF = { pathname: '/boards', params: { source: 'onboarding', firstBoard: '1' } };
+    const PICKER_OPENING = { entry: 'picker', offered: false };
 
     beforeEach(() => {
       hasSeenMock.mockResolvedValue(false);
@@ -851,7 +852,7 @@ describe('OnboardingGate', () => {
         pickerTimesShown: 0,
       });
       expect(pushMock).toHaveBeenCalledTimes(1);
-      expect(pushMock).toHaveBeenCalledWith(FIRST_BOARD_HREF);
+      expect(pushMock).toHaveBeenCalledWith(PICKER_OPENING);
     });
 
     it('counts the showing before it opens, so a crash in the picker still spends one', async () => {
@@ -872,15 +873,14 @@ describe('OnboardingGate', () => {
         render(<OnboardingGate />);
 
         await waitFor(() => expect(pushMock).toHaveBeenCalledTimes(1));
-        expect(pushMock).toHaveBeenCalledWith(FIRST_BOARD_HREF);
+        expect(pushMock).toHaveBeenCalledWith(PICKER_OPENING);
         expect(decisions()[0]).toMatchObject({ outcome: 'presented', reason: 'new_account', topSegment: '(tabs)' });
       } finally {
         setSetting('startupScreen', 'climbs');
       }
     });
 
-    // The decision is what stops the watchdog, so it goes out before the push
-    // (a push that throws is the opener's to report: use-open-first-board.test.ts).
+    // The decision stops the watchdog, so it goes out before the push (a throw is the opener's).
     it('reports the decision before it opens the picker', async () => {
       render(<OnboardingGate />);
 
@@ -1001,7 +1001,7 @@ describe('OnboardingGate', () => {
 
       await waitFor(() => expect(decisions()).toHaveLength(1));
       expect(decisions()[0]).toMatchObject({ outcome: 'presented', reason: 'new_account' });
-      expect(pushMock).toHaveBeenCalledWith(FIRST_BOARD_HREF);
+      expect(pushMock).toHaveBeenCalledWith(PICKER_OPENING);
     });
 
     it('opens as usual when reading the stash failed', async () => {
