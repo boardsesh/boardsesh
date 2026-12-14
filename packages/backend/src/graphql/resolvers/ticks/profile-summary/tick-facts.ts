@@ -100,6 +100,13 @@ export async function selectProfileTickFacts(
  * an empty December says nothing about a logbook brought over last year. One
  * indexed probe on the user's ticks that stops at the first match, and it does
  * not go through the 20,000-tick cap the facts read has.
+ *
+ * Not `recordFirstImportedTick` (@boardsesh/db, #8711), although both call a
+ * non-native tick imported. That one is per brand and writes: it stamps
+ * `user_logbook_imports.first_imported_at` once, from inside a writer's tick
+ * transaction or the arrival sweep, for the arrival card. A logbook that came
+ * over before the stamp existed has no row until a writer touches it again, so
+ * the stamp cannot answer "anything imported, ever"; this read-only probe does.
  */
 export async function hasImportedTicks(userId: string): Promise<boolean> {
   const [match] = await db
