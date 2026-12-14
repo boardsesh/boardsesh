@@ -1,4 +1,4 @@
-import { terminalCanonicalUuid } from './identity.js';
+import { HOLDSETUP_TO_LAYOUT, terminalCanonicalUuid } from './identity.js';
 import type { ResolvedLogRow, WaitingLogRow } from './logbook-catalogue.js';
 
 /** A tick the climber already logged, with no logbook receipt yet. */
@@ -26,12 +26,16 @@ export type TickMatch =
   | { action: 'link'; tick: ExistingTick }
   | { action: 'insert'; tick?: undefined; reason: 'none' | 'repeat' | 'other_kind' };
 
+type Entry = { row: ResolvedLogRow['row'] };
+const bySourceId = (left: Entry, right: Entry) => Number(left.row.entryId) - Number(right.row.entryId);
 const groupKey = (canonical: string, angle: number, date: string) => JSON.stringify([canonical, angle, date]);
-const agrees = (tick: ExistingTick, { row }: ResolvedLogRow) =>
-  tick.status === row.status && tick.attempt_count === row.attemptCount;
-const sameStatus = (tick: ExistingTick, { row }: ResolvedLogRow) => tick.status === row.status;
-const sameKind = (tick: ExistingTick, { row }: ResolvedLogRow) =>
-  (tick.status === 'attempt') === (row.status === 'attempt');
+type Fits = (tick: ExistingTick, entry: Entry) => boolean;
+const agrees: Fits = (tick, { row }) => tick.status === row.status && tick.attempt_count === row.attemptCount;
+const sameStatus: Fits = (tick, { row }) => tick.status === row.status;
+const sameKind: Fits = (tick, { row }) => (tick.status === 'attempt') === (row.status === 'attempt');
+
+/** A waiting entry; `receipted` when it already has its tick from an earlier run. */
+export type WaitingEntry = WaitingLogRow & { receipted?: boolean };
 
 /**
  * Pair source entries with existing ticks on the same canonical climb, angle and
@@ -47,18 +51,21 @@ const sameKind = (tick: ExistingTick, { row }: ResolvedLogRow) =>
  * those already receipted in an earlier run. It decides whether a day has a
  * single entry, so a retry after a catalogue gap closes decides the same as a
  * run that had every entry at once. `waiting` is every entry the catalogue
- * cannot place yet. One may join a day later, so a day it could join is never
- * treated as a single entry: with a known canonical climb, only its own day;
- * without one, every day on that date and angle. Only `resolved` (the pending
- * entries) are matched and written. Returns one match per resolved entry, in
- * the same order.
+ * cannot place yet. One may join a day later, on its own layout only: with a
+ * known canonical climb, only its own day; without one, every day on that
+ * layout, date and angle. A day it could join is never treated as a single
+ * entry, and before a pending entry links to a tick that disagrees on attempts,
+ * each unreceipted waiting entry that could join takes, as a placeholder, the
+ * tick it would take in a run with every entry, so the retry finds it free.
+ * Only `resolved` (the pending entries) are matched and written. Returns one
+ * match per resolved entry, in the same order.
  */
 export function matchExistingTicks(
   resolved: readonly ResolvedLogRow[],
   ticks: readonly ExistingTick[],
   byAlias: ReadonlyMap<string, string>,
   known: readonly ResolvedLogRow[] = resolved,
-  waiting: readonly WaitingLogRow[] = [],
+  waiting: readonly WaitingEntry[] = [],
 ): TickMatch[] {
   const ticksByGroup = new Map<string, ExistingTick[]>();
   for (const tick of [...ticks].sort((left, right) => (left.uuid < right.uuid ? -1 : 1))) {
@@ -70,15 +77,19 @@ export function matchExistingTicks(
     ticksByGroup.set(key, [...(ticksByGroup.get(key) ?? []), tick]);
   }
   const entryKey = ({ row, canonical }: ResolvedLogRow) => groupKey(canonical, row.angle, row.climbedAt.slice(0, 10));
-  const dayKey = (angle: number, date: string) => JSON.stringify([angle, date]);
-  const waitingGroups = new Set<string>();
-  const waitingDays = new Set<string>();
-  for (const { row, canonical } of waiting) {
-    if (canonical) {
-      waitingGroups.add(entryKey({ row, canonical }));
-    } else {
-      waitingDays.add(dayKey(row.angle, row.climbedAt.slice(0, 10)));
-    }
+  // A canonical climb sits on one layout, so an entry joins a group only on
+  // the layout of its own hold setup.
+  const layoutGroupKey = (entry: ResolvedLogRow) =>
+    JSON.stringify([entryKey(entry), HOLDSETUP_TO_LAYOUT[entry.row.setup]]);
+  const dayKey = ({ row }: Entry) =>
+    JSON.stringify([HOLDSETUP_TO_LAYOUT[row.setup], row.angle, row.climbedAt.slice(0, 10)]);
+  const waitingByGroup = new Map<string, WaitingEntry[]>();
+  const waitingByDay = new Map<string, WaitingEntry[]>();
+  for (const entry of waiting) {
+    const [byKey, key] = entry.canonical
+      ? [waitingByGroup, layoutGroupKey({ row: entry.row, canonical: entry.canonical })]
+      : [waitingByDay, dayKey(entry)];
+    byKey.set(key, [...(byKey.get(key) ?? []), entry]);
   }
   const entriesByGroup = new Map<string, number[]>();
   resolved.forEach((entry, index) => {
@@ -96,44 +107,52 @@ export function matchExistingTicks(
     if (!groupTicks.length) {
       continue;
     }
-    const sourceOrder = [...entryIndexes].sort(
-      (left, right) => Number(resolved[left].row.entryId) - Number(resolved[right].row.entryId),
-    );
+    const first = resolved[entryIndexes[0]];
+    const mayJoin = [...(waitingByGroup.get(layoutGroupKey(first)) ?? []), ...(waitingByDay.get(dayKey(first)) ?? [])];
+    const placeholders = mayJoin.filter(({ receipted }) => !receipted);
+    // Pending entries are indexes into `resolved`; placeholders stand for
+    // waiting entries and only hold the tick they would take.
+    const pending = entryIndexes.map((index) => ({ row: resolved[index].row, index }));
     const taken = new Set<string>();
+    const take = (entries: readonly (Entry & { index?: number })[], fits: Fits, action: 'claim' | 'link') => {
+      const left: (Entry & { index?: number })[] = [];
+      for (const entry of [...entries].sort(bySourceId)) {
+        const tick = groupTicks.find((candidate) => !taken.has(candidate.uuid) && fits(candidate, entry));
+        if (!tick) {
+          left.push(entry);
+          continue;
+        }
+        taken.add(tick.uuid);
+        if (entry.index !== undefined) {
+          matches[entry.index] = { action, tick };
+        }
+      }
+      return left;
+    };
     // Each pass runs over the whole group before the next, so a looser pair
-    // never takes a tick a stricter pair elsewhere in the group needed.
-    const passes: [(tick: ExistingTick, entry: ResolvedLogRow) => boolean, 'claim' | 'link'][] = [
-      [agrees, 'claim'],
-      [sameStatus, 'link'],
-    ];
+    // never takes a tick a stricter pair elsewhere in the group needed. Every
+    // agreeing tick counts the same, so pending entries claim first and a
+    // placeholder holds an agreeing tick only if one is left. From the
+    // same-status pass on, placeholders take part in source-id order, as their
+    // entries would in a run with every entry, so a retry adds the same counts.
+    const pendingLeft = take(pending, agrees, 'claim');
+    const placeholdersLeft = take(placeholders, agrees, 'claim');
+    let unmatched = take([...pendingLeft, ...placeholdersLeft], sameStatus, 'link');
     // A flash and a send stand for each other only when the day has a single
     // entry, counting receipted ones and any waiting entry that may join it; in
     // a repeat group that would lose the flash or a send, in whichever run.
     // If the waiting entry later lands on another climb, the entry here keeps
     // its own tick and a tick it could have linked to stays native: a stray
     // tick, never a lost flash.
-    const { row: first } = resolved[entryIndexes[0]];
-    const mayGrow = waitingGroups.has(key) || waitingDays.has(dayKey(first.angle, first.climbedAt.slice(0, 10)));
-    if (knownIds.get(key)?.size === 1 && !mayGrow) {
-      passes.push([sameKind, 'link']);
+    if (knownIds.get(key)?.size === 1 && !mayJoin.length) {
+      unmatched = take(unmatched, sameKind, 'link');
     }
-    let unmatched = sourceOrder;
-    for (const [fits, action] of passes) {
-      const stillUnmatched: number[] = [];
-      for (const index of unmatched) {
-        const tick = groupTicks.find((candidate) => !taken.has(candidate.uuid) && fits(candidate, resolved[index]));
-        if (tick) {
-          taken.add(tick.uuid);
-          matches[index] = { action, tick };
-        } else {
-          stillUnmatched.push(index);
-        }
+    for (const { index, row } of unmatched) {
+      if (index === undefined) {
+        continue;
       }
-      unmatched = stillUnmatched;
-    }
-    for (const index of unmatched) {
       const free = groupTicks.filter((candidate) => !taken.has(candidate.uuid));
-      const otherKindOnly = free.length > 0 && !free.some((candidate) => sameKind(candidate, resolved[index]));
+      const otherKindOnly = free.length > 0 && !free.some((candidate) => sameKind(candidate, { row }));
       matches[index] = { action: 'insert', reason: otherKindOnly ? 'other_kind' : 'repeat' };
     }
   }

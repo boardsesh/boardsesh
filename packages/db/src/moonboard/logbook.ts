@@ -270,7 +270,7 @@ export async function applyMoonBoardLogbook(
         candidates,
         byAlias,
         [...receipted.resolved, ...resolved],
-        [...receipted.waiting, ...resolution.waiting],
+        [...receipted.waiting.map((entry) => ({ ...entry, receipted: true })), ...resolution.waiting],
       );
       const usedTicks = new Set<string>();
       const plan = resolved.map((entry, index) => {

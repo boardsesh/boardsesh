@@ -225,6 +225,80 @@ dbTest('a waiting entry on another climb leaves the Boardsesh send unclaimed: th
   assert.equal((await importRecording(entries)).result.inserted, 0);
 });
 
+const attemptTotals = async () =>
+  (await tickRows())
+    .filter(({ status }) => status === 'attempt')
+    .map(({ attempt_count }) => attempt_count)
+    .sort((left, right) => left - right);
+
+for (const aliasFirst of [true, false]) {
+  dbTest(`a waiting exact match keeps its tick for the retry, alias first: ${aliasFirst}`, async () => {
+    await native('native', { status: 'attempt', attempts: 1 });
+    // Problem 999 is not catalogued yet; it is later found to be problem 42.
+    const entries = [
+      sourceRow(1, { tries: 'Project', attempts: 5, userRating: 0 }),
+      sourceRow(2, { itemId: 999, tries: 'Project', attempts: 1, userRating: 0 }),
+    ];
+    const alias = () =>
+      sql!`INSERT INTO board_climb_aliases VALUES ('moonboard',${catalogClimbUuid({ id: 999 })},${canonical})`;
+    if (aliasFirst) {
+      await alias();
+    } else {
+      const first = await importRecording(entries);
+      // The ×5 does not take the native ×1 that the waiting ×1 matches exactly.
+      assert.deepEqual([first.result.inserted, first.result.claimed], [1, 0]);
+      await alias();
+    }
+    await importRecording(entries);
+    // Both runs record the same six attempts.
+    assert.deepEqual(await attemptTotals(), [1, 5]);
+    assert.deepEqual(
+      (await links()).find(([entry]) => entry === '2'),
+      ['2', 'native'],
+    );
+    assert.equal((await importRecording(entries)).result.inserted, 0);
+  });
+
+  dbTest(`a gap on another layout never splits a send from its flash, catalogued first: ${aliasFirst}`, async () => {
+    await native('native', { status: 'flash', attempts: 1 });
+    // Setup 15 is layout 4, so the Project can never share problem 42's day.
+    const entries = [
+      sourceRow(1, { tries: '2nd try' }),
+      sourceRow(2, { itemId: 999, setup: 15, tries: 'Project', attempts: 2, userRating: 0 }),
+    ];
+    const placeOn4 = async () => {
+      const uuid = catalogClimbUuid({ id: 999 });
+      await sql!`INSERT INTO board_climbs(board_type,uuid,layout_id) VALUES ('moonboard',${uuid},4)`;
+      await sql!`INSERT INTO board_climb_stats(board_type,climb_uuid,angle) VALUES ('moonboard',${uuid},40)`;
+      await sql!`INSERT INTO board_climb_aliases VALUES ('moonboard',${uuid},${uuid})`;
+    };
+    if (aliasFirst) {
+      await placeOn4();
+    } else {
+      const first = await importRecording(entries);
+      assert.deepEqual([first.result.inserted, first.result.claimed, first.result.unresolvedProblemIds], [0, 1, [999]]);
+      await placeOn4();
+    }
+    await importRecording(entries);
+    // The send links to the flash in both runs: one flash and the Project.
+    assert.deepEqual(
+      (await links()).find(([entry]) => entry === '1'),
+      ['1', 'native'],
+    );
+    assert.equal((await tickRows()).length, 2);
+  });
+}
+
+dbTest('a waiting entry aliased to a climb on another layout leaves the single entry free to link', async () => {
+  await native('native', { status: 'flash', attempts: 1 });
+  // 999 points at problem 42 (layout 2) but was logged on setup 15 (layout 4).
+  await sql!`INSERT INTO board_climb_aliases VALUES ('moonboard',${catalogClimbUuid({ id: 999 })},${canonical})`;
+  const entries = [sourceRow(1, { tries: '2nd try' }), sourceRow(2, { itemId: 999, setup: 15, tries: 'Project' })];
+  const { result } = await importRecording(entries);
+  assert.deepEqual([result.inserted, result.claimed, result.unresolvedProblemIds], [0, 1, [999]]);
+  assert.deepEqual(await links(), [['1', 'native']]);
+});
+
 dbTest('several disagreeing ticks: the entry links to the lowest uuid and the rest stay', async () => {
   await native('b-native', { status: 'send', attempts: 2 });
   await native('a-native', { status: 'send', attempts: 3 });
