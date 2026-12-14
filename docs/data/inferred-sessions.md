@@ -169,8 +169,9 @@ tick, board or climb row lock:
 
 - the three resolvers above, through `lockTicksForLiveMutation`
   (`packages/backend/src/graphql/resolvers/ticks/tick-mutation-concurrency.ts`);
-  `saveTick` only while `INFERRED_SESSIONS_ENABLED` is `true`, because a fresh-UUID
-  insert that groups nothing needs no serialising;
+  `saveTick` takes this lock when `INFERRED_SESSIONS_ENABLED` is `true` or
+  `BOARDSESH_CLIMB_OPINIONS` is `write` or `read`. Current opinions must
+  serialize with imports and withdrawals even when grouping is off.
 - the Kilter and Aurora pull appliers and the MoonBoard account import;
 - the Aurora JSON export, in its tick write transaction, which also takes the
   first-import stamp there;

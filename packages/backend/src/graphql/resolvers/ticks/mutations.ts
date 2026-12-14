@@ -51,12 +51,15 @@ import {
   retryTickMutationOnChangedSurface,
 } from './tick-mutation-concurrency';
 import {
+  climbOpinionReadsEnabled,
   isDirectAuroraTwin,
   isRealAuroraPullRow,
   lockBoardSerialWrite,
   notAuroraTwinDuplicate,
   resolveCanonicalClimbUuid,
 } from '@boardsesh/db/queries';
+
+import { clearVacatedOpinions, saveTickOpinion } from './climb-opinion-writes';
 
 type TickBoardLockDb = Pick<typeof db, 'execute'>;
 
@@ -1033,6 +1036,7 @@ export const tickMutations = {
 
       // The trigger writes one offline tombstone per UUID.
       await tx.delete(dbSchema.boardseshTicks).where(inArray(dbSchema.boardseshTicks.uuid, affectedUuids));
+      await clearVacatedOpinions(tx, affectedTicks);
 
       const sessionIds = distinctTickSessions(affectedTicks);
       if (sessionIds.length > 0) {
@@ -1058,6 +1062,9 @@ export const tickMutations = {
     );
 
     for (const key of distinctTickStatsKeys(deletedTicks)) {
+      if (climbOpinionReadsEnabled()) {
+        await recomputeClimbStatsNow(key.boardType, key.climbUuid, key.angle);
+      }
       queueClimbStatsRecompute(key.boardType, key.climbUuid, key.angle);
     }
     if (detachedBetaLinks) {
@@ -1112,30 +1119,8 @@ export const tickMutations = {
       }
     }
 
-    // Observation only — never rejects, never throws. See the function's docs.
-    //
-    // Started here but settled after the insert below, so its lookup overlaps
-    // the board/session resolution and the transaction instead of adding a
-    // serial round-trip to the hot path. Deliberately not fire-and-forget:
-    // settling it keeps the counter deterministic, so a test can assert the
-    // event fired — or, more to the point, that it did NOT fire for a
-    // deduped-away alias UUID. It self-catches, so awaiting it cannot fail the
-    // tick.
-    //
-    // The event fires from inside the helper the moment the probe resolves —
-    // it is NOT conditional on the tick going on to commit. That is the
-    // intended reading: what's being counted is "a client sent a climb_uuid the
-    // catalog has never heard of", which is equally true whether the tick then
-    // succeeded or failed on something unrelated (a beta-link rejection, a
-    // constraint violation). A UUID we can't resolve is worth knowing about
-    // either way, so #3942 should read a hit as "this client sent an unknown
-    // UUID", not "an unknown-UUID tick was saved".
-    //
-    // Consequently, if something between here and the await throws, the promise
-    // is simply no longer awaited — it still runs to completion on its own, and
-    // the event may already have fired. Nothing leaks: the helper never
-    // rejects, so an un-awaited promise cannot surface as an unhandled
-    // rejection.
+    // Probe the submitted UUID before alias resolution. This non-blocking
+    // observation runs alongside the write even if the tick later fails.
     const catalogPresenceReport = reportTickClimbCatalogPresence(
       userId,
       validatedInput.boardType,
@@ -1572,6 +1557,7 @@ export const tickMutations = {
         if (!createdTick) {
           return [];
         }
+        await saveTickOpinion(tx, createdTick, validatedInput);
         if (validatedInput.privacy) {
           await setContentPrivacy(
             tx,
@@ -1977,6 +1963,8 @@ export const tickMutations = {
           .where(inArray(dbSchema.boardseshTicks.uuid, affectedUuids))
           .returning();
         const updatedTarget = updatedTicks.find((tick) => tick.uuid === uuid)!;
+        await clearVacatedOpinions(tx, existingTicks, updatedTarget);
+        await saveTickOpinion(tx, updatedTarget, validatedInput, targetTick);
         if (validatedInput.privacy) {
           for (const affectedUuid of affectedUuids) {
             await setContentPrivacy(
