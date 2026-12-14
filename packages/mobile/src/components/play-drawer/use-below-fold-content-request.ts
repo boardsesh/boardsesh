@@ -14,14 +14,18 @@ export function useBelowFoldContentRequest(): {
   const requestedRef = useRef(false);
 
   const request = useCallback(() => {
-    if (requestedRef.current) return;
+    if (requestedRef.current) {
+      return;
+    }
     requestedRef.current = true;
     setRequested(true);
   }, []);
 
   const requestFromScrollOffset = useCallback(
     (offsetY: number) => {
-      if (offsetY > 0) request();
+      if (offsetY > 0) {
+        request();
+      }
     },
     [request],
   );

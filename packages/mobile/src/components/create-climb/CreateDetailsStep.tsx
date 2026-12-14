@@ -99,7 +99,9 @@ export const CreateDetailsStep = memo(function CreateDetailsStep({
   const keyboardPad = useKeyboardHeight(Platform.OS === 'android');
 
   useEffect(() => {
-    if (focusNameSignal > 0) nameRef.current?.focus();
+    if (focusNameSignal > 0) {
+      nameRef.current?.focus();
+    }
   }, [focusNameSignal]);
 
   const inputStyle = useMemo<TextStyle>(

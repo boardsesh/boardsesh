@@ -5,7 +5,9 @@
  * also updates form controls, scrollbars, and any background around the app.
  */
 export function syncDocumentAppearance(colorScheme: 'light' | 'dark', backgroundColor: string): void {
-  if (typeof document === 'undefined') return;
+  if (typeof document === 'undefined') {
+    return;
+  }
 
   document.documentElement.style.colorScheme = colorScheme;
   document.documentElement.style.backgroundColor = backgroundColor;

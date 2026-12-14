@@ -168,27 +168,35 @@ export function LogbookFilterSheet({
   const nameDraftRef = useRef(nameDraft);
   nameDraftRef.current = nameDraft;
   useEffect(() => {
-    if (!visibleSearchTextNeedsSync(nameDraftRef.current, name)) return;
+    if (!visibleSearchTextNeedsSync(nameDraftRef.current, name)) {
+      return;
+    }
     setNameDraft(name);
   }, [name]);
 
   const handleNameChange = useCallback(
     (text: string) => {
-      if (!isCurrentPresentation() || closingRef.current) return;
+      if (!isCurrentPresentation() || closingRef.current) {
+        return;
+      }
       setNameDraft(text);
       onNameChange(text);
     },
     [isCurrentPresentation, onNameChange],
   );
   const handleClearName = useCallback(() => {
-    if (!isCurrentPresentation() || closingRef.current) return;
+    if (!isCurrentPresentation() || closingRef.current) {
+      return;
+    }
     setNameDraft('');
     onClearName();
   }, [isCurrentPresentation, onClearName]);
 
   const patchFilters = useCallback(
     (patch: Partial<LogbookFilterState>) => {
-      if (!isCurrentPresentation() || closingRef.current) return;
+      if (!isCurrentPresentation() || closingRef.current) {
+        return;
+      }
       filtersRef.current = { ...filtersRef.current, ...patch };
       onChangeFilters(patch);
     },
@@ -196,7 +204,9 @@ export function LogbookFilterSheet({
   );
   const commitSort = useCallback(
     (nextSort: LogbookSortState) => {
-      if (!isCurrentPresentation() || closingRef.current) return;
+      if (!isCurrentPresentation() || closingRef.current) {
+        return;
+      }
       sortRef.current = nextSort;
       onChangeSort(nextSort);
     },
@@ -206,13 +216,17 @@ export function LogbookFilterSheet({
   // Every selection is committed already: closing only waits for the native
   // animation before releasing the parent.
   const handleClose = useCallback(() => {
-    if (!isCurrentPresentation() || closingRef.current || isAwaitingReturn()) return;
+    if (!isCurrentPresentation() || closingRef.current || isAwaitingReturn()) {
+      return;
+    }
     closingRef.current = true;
     sheetRef.current?.dismiss();
   }, [isCurrentPresentation, isAwaitingReturn]);
 
   const handleSheetDismiss = useCallback(() => {
-    if (!isCurrentPresentation() || isAwaitingReturn() || suspended) return;
+    if (!isCurrentPresentation() || isAwaitingReturn() || suspended) {
+      return;
+    }
     dismissedRef.current = true;
     closingRef.current = true;
     onDismissRef.current();
@@ -223,14 +237,18 @@ export function LogbookFilterSheet({
   const managed = useManagedSheet({ open: !suspended, sheetRef, onClose: handleSheetDismiss });
 
   const handleReset = useCallback(() => {
-    if (!isCurrentPresentation() || closingRef.current) return;
+    if (!isCurrentPresentation() || closingRef.current) {
+      return;
+    }
     hapticSelection();
     setNameDraft('');
     onReset();
   }, [isCurrentPresentation, onReset]);
 
   const handleOpenSetters = useCallback(() => {
-    if (!isCurrentPresentation() || isAwaitingReturn() || closingRef.current) return;
+    if (!isCurrentPresentation() || isAwaitingReturn() || closingRef.current) {
+      return;
+    }
     onOpenSetters(suspend);
   }, [isCurrentPresentation, isAwaitingReturn, suspend, onOpenSetters]);
 
@@ -243,7 +261,9 @@ export function LogbookFilterSheet({
   const scrollToWhenWhenMeasured = useCallback(() => {
     const sectionY = ascentsSectionYRef.current;
     const blockY = whenBlockYRef.current;
-    if (!pendingWhenScrollRef.current || sectionY == null || blockY == null) return;
+    if (!pendingWhenScrollRef.current || sectionY == null || blockY == null) {
+      return;
+    }
     pendingWhenScrollRef.current = false;
     scrollRef.current?.scrollTo({ y: Math.max(0, sectionY + blockY - spacing[3]), animated: false });
   }, [scrollRef]);
@@ -266,7 +286,9 @@ export function LogbookFilterSheet({
   const { isPinned, togglePin } = useLogbookPinnedChips();
   const pinToggles = useMemo(() => {
     const toggles = {} as Record<LogbookPinnableChipKind, () => void>;
-    for (const kind of LOGBOOK_PINNABLE_CHIP_KINDS) toggles[kind] = () => togglePin(kind);
+    for (const kind of LOGBOOK_PINNABLE_CHIP_KINDS) {
+      toggles[kind] = () => togglePin(kind);
+    }
     return toggles;
   }, [togglePin]);
   const pinProps = (kind: LogbookPinnableChipKind) => ({ pinned: isPinned(kind), onTogglePin: pinToggles[kind] });

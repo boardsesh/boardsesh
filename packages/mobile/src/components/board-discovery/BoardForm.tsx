@@ -218,7 +218,9 @@ export function BoardForm({
     [configError, builder.setIds],
   );
   const removeRefusedSets = useCallback(() => {
-    for (const setId of refusedSelectedSetIds) toggleSet(setId);
+    for (const setId of refusedSelectedSetIds) {
+      toggleSet(setId);
+    }
   }, [refusedSelectedSetIds, toggleSet]);
   const [timerPairingOpen, setTimerPairingOpen] = useState(false);
   // The gym row pushes the gym picker in this stack (never a sheet on the
@@ -232,7 +234,9 @@ export function BoardForm({
       }
       setSelectedGym(null);
       // "My gym isn't listed": say where the board is instead.
-      if (pick.kind === 'not_listed') setAdvancedOpen(true);
+      if (pick.kind === 'not_listed') {
+        setAdvancedOpen(true);
+      }
     },
     [setSelectedGym],
   );
@@ -276,7 +280,9 @@ export function BoardForm({
         options: boardOptions,
         onSelectIndex: (index: number) => {
           const option = boardOptions[index];
-          if (option) selectBoard(option.value);
+          if (option) {
+            selectBoard(option.value);
+          }
         },
         testID: 'setup-row-board',
       },
@@ -285,7 +291,9 @@ export function BoardForm({
         options: layoutOptions,
         onSelectIndex: (index: number) => {
           const option = layoutOptions[index];
-          if (option) selectLayout(option.value);
+          if (option) {
+            selectLayout(option.value);
+          }
         },
         listField: 'layout',
         testID: 'setup-row-layout',
@@ -295,7 +303,9 @@ export function BoardForm({
         options: sizeOptions,
         onSelectIndex: (index: number) => {
           const option = sizeOptions[index];
-          if (option) selectSize(option.value);
+          if (option) {
+            selectSize(option.value);
+          }
         },
         listField: 'size',
         testID: 'setup-row-size',
@@ -312,8 +322,11 @@ export function BoardForm({
   useEffect(
     () =>
       subscribeToSetupOptionPicks(setupHandoffId, (pick) => {
-        if (pick.field === 'layout') selectLayoutRef.current(pick.value);
-        else selectSizeRef.current(pick.value);
+        if (pick.field === 'layout') {
+          selectLayoutRef.current(pick.value);
+        } else {
+          selectSizeRef.current(pick.value);
+        }
       }),
     [setupHandoffId],
   );
@@ -347,8 +360,12 @@ export function BoardForm({
     (field: SetupOptionField) => {
       const selected = field === 'layout' ? currentLayoutId : currentSizeId;
       const params: Record<string, string> = { field, boardType: currentBoardName, handoffId: setupHandoffId };
-      if (currentLayoutId != null) params.layoutId = String(currentLayoutId);
-      if (selected != null) params.selected = String(selected);
+      if (currentLayoutId != null) {
+        params.layoutId = String(currentLayoutId);
+      }
+      if (selected != null) {
+        params.selected = String(selected);
+      }
       router.push({ pathname: '/boards/add/setup-option', params });
     },
     [router, currentBoardName, currentLayoutId, currentSizeId, setupHandoffId],
@@ -386,7 +403,9 @@ export function BoardForm({
   const headerInsetRef = useRef(headerInset);
   headerInsetRef.current = headerInset;
   useEffect(() => {
-    if (!errorMessage || submitting) return;
+    if (!errorMessage || submitting) {
+      return;
+    }
     scrollRef.current?.scrollTo({ y: -headerInsetRef.current, animated: true });
     AccessibilityInfo.announceForAccessibility(errorMessage);
   }, [errorMessage, submitting, submitAttempt]);
@@ -424,7 +443,9 @@ export function BoardForm({
             variant="text"
             onPress={() => {
               errorAction.onPress();
-              if (errorAction.opensGymPicker) openGymPicker();
+              if (errorAction.opensGymPicker) {
+                openGymPicker();
+              }
             }}
           />
         ) : null}
@@ -889,7 +910,9 @@ function BoardConfigPreview({
   const config = useMemo(() => ({ boardName, layoutId, sizeId, setIds }), [boardName, layoutId, sizeId, setIds]);
   const renderData = useBoardRenderData(config);
   const dimensions = renderData ?? getBoardRenderDimensions(config);
-  if (!dimensions) return null;
+  if (!dimensions) {
+    return null;
+  }
   const { boardWidth, boardHeight } = dimensions;
   const aspect = boardWidth / boardHeight;
   let height = maxHeight;

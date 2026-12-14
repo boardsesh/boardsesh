@@ -53,8 +53,12 @@ export function useBarClimb(boardConfig: BoardConfig | null, retainDuringRehydra
   // keeps its identity through a queue change that leaves the pick standing.
   const shownCurrent = pick ? null : currentClimbQueueItem;
   const bar = useMemo(() => {
-    if (pick && pickClimb) return { item: pick.item, climb: pickClimb, pick };
-    if (!shownCurrent) return NO_CLIMB;
+    if (pick && pickClimb) {
+      return { item: pick.item, climb: pickClimb, pick };
+    }
+    if (!shownCurrent) {
+      return NO_CLIMB;
+    }
     return { item: shownCurrent, climb: shownCurrent.climb, pick: null };
   }, [pick, pickClimb, shownCurrent]);
 
@@ -65,12 +69,18 @@ export function useBarClimb(boardConfig: BoardConfig | null, retainDuringRehydra
     retained.current = { generation, bar: NO_CLIMB, withdrawn: bar.item };
   }
   const canAdoptBar = bar.item !== null && (!retainDuringRehydrate || bar.item !== retained.current.withdrawn);
-  if (retainDuringRehydrate && canAdoptBar) retained.current.bar = bar;
+  if (retainDuringRehydrate && canAdoptBar) {
+    retained.current.bar = bar;
+  }
   const candidate = canAdoptBar ? bar : retained.current.bar;
   const candidateBoard = candidate.pick?.boardConfig ?? boardConfig;
   const targetAvailable = useClimbTargetAvailable(candidate.climb, candidateBoard);
-  if (!targetAvailable) return NO_CLIMB;
-  if (canAdoptBar || !candidate.item) return candidate;
+  if (!targetAvailable) {
+    return NO_CLIMB;
+  }
+  if (canAdoptBar || !candidate.item) {
+    return candidate;
+  }
   return { item: candidate.item, climb: candidate.item.climb, pick: null };
 }
 

@@ -110,7 +110,9 @@ vi.mock('react-native', () => {
       accessible?: boolean;
       accessibilityRole?: string;
     } & AccessibilityCapture) => {
-      if (accessible && accessibilityRole === 'button' && testID !== 'tick-button') a11y.row = rest;
+      if (accessible && accessibilityRole === 'button' && testID !== 'tick-button') {
+        a11y.row = rest;
+      }
       if (testID === 'tick-button') {
         a11y.tick = {
           onAccessibilityTap: rest.onAccessibilityTap,
@@ -124,7 +126,9 @@ vi.mock('react-native', () => {
     // overwrite the wrong slot. (The tick button is now an RNGH gesture, not a
     // Pressable — its callback is captured in the Gesture.Tap mock below.)
     Pressable: ({ children, onPress, testID }: { children?: ReactNode; onPress?: () => void; testID?: string }) => {
-      if (testID === 'delete-button' && onPress) captured.deletePress = onPress;
+      if (testID === 'delete-button' && onPress) {
+        captured.deletePress = onPress;
+      }
       return createElement('button', null, children);
     },
     StyleSheet: {
@@ -185,10 +189,14 @@ vi.mock('react-native-gesture-handler', () => {
     const builder: Record<string, (...args: unknown[]) => unknown> = {};
     const proxy: typeof builder = new Proxy(builder, {
       get: (_target, prop: string) => {
-        if (prop === 'capturedOnStart') return onStart;
+        if (prop === 'capturedOnStart') {
+          return onStart;
+        }
         return (...args: unknown[]) => {
           log.push({ method: prop, args });
-          if (prop === 'onStart') onStart = args[0];
+          if (prop === 'onStart') {
+            onStart = args[0];
+          }
           return proxy;
         };
       },
@@ -199,8 +207,9 @@ vi.mock('react-native-gesture-handler', () => {
   return {
     GestureDetector: ({ children, gesture }: { children?: ReactNode; gesture: { capturedOnStart?: () => void } }) => {
       if (isValidElement<{ testID?: string; accessible?: boolean; accessibilityRole?: string }>(children)) {
-        if (children.props.testID === 'tick-button') captured.tickPress = gesture.capturedOnStart ?? null;
-        else if (children.props.accessible && children.props.accessibilityRole === 'button') {
+        if (children.props.testID === 'tick-button') {
+          captured.tickPress = gesture.capturedOnStart ?? null;
+        } else if (children.props.accessible && children.props.accessibilityRole === 'button') {
           captured.rowPress = gesture.capturedOnStart ?? null;
         }
       }

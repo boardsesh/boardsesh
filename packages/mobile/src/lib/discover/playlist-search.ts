@@ -67,15 +67,21 @@ export type SearchResultBoard = Pick<DiscoverablePlaylist, 'boardType' | 'layout
  * spread over several layouts names its brand.
  */
 export function searchResultBoardLabel(playlist: SearchResultBoard): string {
-  if (playlist.boardType === 'spray') return formatBoardDisplayName('spray');
+  if (playlist.boardType === 'spray') {
+    return formatBoardDisplayName('spray');
+  }
   const layoutId = playlist.primaryLayoutId ?? playlist.layoutId ?? null;
-  if (layoutId === null) return discoverBrandLabel(playlist.boardType);
+  if (layoutId === null) {
+    return discoverBrandLabel(playlist.boardType);
+  }
   return getLayoutDisplayName(playlist.boardType, layoutId);
 }
 
 /** Whether a result is for the climber's own layout. */
 export function isOnClimbersLayout(playlist: SearchResultBoard, board: DiscoverScopeBoard | null | undefined): boolean {
-  if (!board || playlist.boardType !== board.boardType) return false;
+  if (!board || playlist.boardType !== board.boardType) {
+    return false;
+  }
   return (playlist.primaryLayoutId ?? playlist.layoutId ?? null) === board.layoutId;
 }
 
@@ -95,12 +101,18 @@ function foldForMatch(text: string): string {
 
 /** One layout of the brand to draw: the climber's own when they are on it, else the first that has sets. */
 function brandPreviewBoard(boardType: BoardName, activeBoard: BrowseBoard | null | undefined): BrowseBoard | null {
-  if (activeBoard && activeBoard.boardType === boardType) return activeBoard;
+  if (activeBoard && activeBoard.boardType === boardType) {
+    return activeBoard;
+  }
   for (const layout of getBoardLayouts(boardType)) {
     const sizeId = getDefaultBoardSizeForLayout(boardType, layout.id);
-    if (sizeId === null) continue;
+    if (sizeId === null) {
+      continue;
+    }
     const sets = getBoardSetsForLayoutAndSize(boardType, layout.id, sizeId);
-    if (sets.length === 0) continue;
+    if (sets.length === 0) {
+      continue;
+    }
     return { boardType, layoutId: layout.id, sizeId, setIds: sets.map((set) => set.id).join(',') };
   }
   return null;
@@ -117,13 +129,21 @@ export function matchBoardBrand(
   activeBoard: BrowseBoard | null | undefined,
 ): BoardBrandMatch | null {
   const folded = foldForMatch(query);
-  if (folded.length < BOARD_MATCH_MIN_LENGTH) return null;
+  if (folded.length < BOARD_MATCH_MIN_LENGTH) {
+    return null;
+  }
   for (const boardType of boardTypes) {
-    if (boardType === 'spray') continue;
+    if (boardType === 'spray') {
+      continue;
+    }
     const label = boardTypeLabel(boardType);
-    if (!foldForMatch(label).startsWith(folded)) continue;
+    if (!foldForMatch(label).startsWith(folded)) {
+      continue;
+    }
     const layoutCount = getBoardLayouts(boardType).length;
-    if (layoutCount === 0) continue;
+    if (layoutCount === 0) {
+      continue;
+    }
     return { boardType, label, layoutCount, preview: brandPreviewBoard(boardType, activeBoard) };
   }
   return null;
@@ -144,7 +164,9 @@ export function searchMixKind(playlist: SearchMix): GeneratedMixKind | null {
  * 12 @ 40°"), shown under the kind; null when the name has no kind to strip.
  */
 export function searchMixDetail(playlist: SearchMix): string | null {
-  if (searchMixKind(playlist) === null) return null;
+  if (searchMixKind(playlist) === null) {
+    return null;
+  }
   const separator = playlist.name.indexOf(' · ');
   return separator >= 0 ? playlist.name.slice(separator + 3).trim() || null : null;
 }
@@ -200,7 +222,9 @@ export type PlaylistSearchRow =
 
 /** Browse tiles, two to a row. */
 export function buildBrowseRows(tiles: readonly BrowseTile[]): PlaylistSearchRow[] {
-  if (tiles.length === 0) return [];
+  if (tiles.length === 0) {
+    return [];
+  }
   const rows: PlaylistSearchRow[] = [{ kind: 'header', key: 'header:browse', header: { type: 'browse' } }];
   for (let start = 0; start < tiles.length; start += 2) {
     const pair = tiles.slice(start, start + 2);
@@ -223,7 +247,9 @@ export function recentKey(recent: StoredPlaylistSearchRecent): string {
 
 /** With the field focused: the recents under their own header, or nothing. */
 export function buildRecentRows(recents: readonly StoredPlaylistSearchRecent[]): PlaylistSearchRow[] {
-  if (recents.length === 0) return [];
+  if (recents.length === 0) {
+    return [];
+  }
   return [
     { kind: 'header', key: 'header:recent', header: { type: 'recent' } },
     ...recents.map((recent): PlaylistSearchRow => ({ kind: 'recent', key: `recent:${recentKey(recent)}`, recent })),
@@ -245,10 +271,18 @@ export type PlaylistSearchResults = {
 /** The chips that have something under them: "All" plus each kind with results. Empty without results. */
 export function availableSearchFilters(results: PlaylistSearchResults): SearchFilter[] {
   const filters: SearchFilter[] = [];
-  if (results.playlists.length > 0) filters.push('playlists');
-  if (results.creators.length > 0) filters.push('climbers');
-  if (results.mixCount > 0 && results.mixes.length > 0) filters.push('mixes');
-  if (filters.length === 0) return [];
+  if (results.playlists.length > 0) {
+    filters.push('playlists');
+  }
+  if (results.creators.length > 0) {
+    filters.push('climbers');
+  }
+  if (results.mixCount > 0 && results.mixes.length > 0) {
+    filters.push('mixes');
+  }
+  if (filters.length === 0) {
+    return [];
+  }
   return ['all', ...filters];
 }
 
@@ -267,15 +301,25 @@ export type TopResult =
  * best climber; then Boardsesh's best list.
  */
 export function pickTopResult(query: string, results: PlaylistSearchResults): TopResult {
-  if (results.boardMatch) return { type: 'board', match: results.boardMatch };
+  if (results.boardMatch) {
+    return { type: 'board', match: results.boardMatch };
+  }
   const folded = query.trim().toLocaleLowerCase();
   const [firstPlaylist] = results.playlists;
   const exactClimber = results.creators.find((creator) => creator.displayName.trim().toLocaleLowerCase() === folded);
   const exactPlaylist = firstPlaylist?.name.trim().toLocaleLowerCase() === folded;
-  if (exactClimber && !exactPlaylist) return { type: 'climber', creator: exactClimber };
-  if (firstPlaylist) return { type: 'playlist', playlist: firstPlaylist };
-  if (results.creators[0]) return { type: 'climber', creator: results.creators[0] };
-  if (results.mixes[0]) return { type: 'mix', playlist: results.mixes[0] };
+  if (exactClimber && !exactPlaylist) {
+    return { type: 'climber', creator: exactClimber };
+  }
+  if (firstPlaylist) {
+    return { type: 'playlist', playlist: firstPlaylist };
+  }
+  if (results.creators[0]) {
+    return { type: 'climber', creator: results.creators[0] };
+  }
+  if (results.mixes[0]) {
+    return { type: 'mix', playlist: results.mixes[0] };
+  }
   return { type: 'none' };
 }
 
@@ -341,17 +385,24 @@ function buildAllRows(
   const rows: PlaylistSearchRow[] = [];
   const top = pickTopResult(query, results);
   const topResultRow = topRow(top);
-  if (topResultRow) rows.push({ kind: 'header', key: 'header:top', header: { type: 'top' } }, topResultRow);
+  if (topResultRow) {
+    rows.push({ kind: 'header', key: 'header:top', header: { type: 'top' } }, topResultRow);
+  }
 
   const topPlaylistUuid = top.type === 'playlist' ? top.playlist.uuid : null;
   const topClimberId = top.type === 'climber' ? top.creator.userId : null;
   const onLayout: PlaylistSearchRow[] = [];
   const elsewhere: PlaylistSearchRow[] = [];
   results.playlists.forEach((playlist, index) => {
-    if (playlist.uuid === topPlaylistUuid) return;
+    if (playlist.uuid === topPlaylistUuid) {
+      return;
+    }
     const row = playlistRow(playlist, index, board);
-    if (row.boardLabel === null) onLayout.push(row);
-    else elsewhere.push(row);
+    if (row.boardLabel === null) {
+      onLayout.push(row);
+    } else {
+      elsewhere.push(row);
+    }
   });
 
   if (onLayout.length > 0 && board) {
@@ -406,14 +457,19 @@ function buildMixRows(mixes: readonly DiscoverablePlaylist[]): PlaylistSearchRow
   for (const mix of mixes) {
     const label = searchResultBoardLabel(mix);
     const group = groups.get(label);
-    if (group) group.push(mix);
-    else groups.set(label, [mix]);
+    if (group) {
+      group.push(mix);
+    } else {
+      groups.set(label, [mix]);
+    }
   }
   const rows: PlaylistSearchRow[] = [];
   let index = 0;
   for (const [label, group] of groups) {
     rows.push({ kind: 'header', key: `header:board:${label}`, header: { type: 'board', label } });
-    for (const mix of group) rows.push(mixRow(mix, index++));
+    for (const mix of group) {
+      rows.push(mixRow(mix, index++));
+    }
   }
   return rows;
 }
@@ -451,14 +507,20 @@ function optionalString(value: unknown): string | null {
 
 /** One stored entry, or null when it is malformed. A bare string is a query from the first preview builds. */
 function normaliseRecent(entry: unknown): StoredPlaylistSearchRecent | null {
-  if (nonEmptyString(entry)) return { kind: 'query', query: entry.trim() };
-  if (typeof entry !== 'object' || entry === null) return null;
+  if (nonEmptyString(entry)) {
+    return { kind: 'query', query: entry.trim() };
+  }
+  if (typeof entry !== 'object' || entry === null) {
+    return null;
+  }
   const record = entry as Record<string, unknown>;
   switch (record.kind) {
     case 'query':
       return nonEmptyString(record.query) ? { kind: 'query', query: record.query.trim() } : null;
     case 'playlist':
-      if (!nonEmptyString(record.uuid) || !nonEmptyString(record.name)) return null;
+      if (!nonEmptyString(record.uuid) || !nonEmptyString(record.name)) {
+        return null;
+      }
       return {
         kind: 'playlist',
         uuid: record.uuid,
@@ -468,7 +530,9 @@ function normaliseRecent(entry: unknown): StoredPlaylistSearchRecent | null {
         icon: optionalString(record.icon),
       };
     case 'climber':
-      if (!nonEmptyString(record.userId) || !nonEmptyString(record.displayName)) return null;
+      if (!nonEmptyString(record.userId) || !nonEmptyString(record.displayName)) {
+        return null;
+      }
       return {
         kind: 'climber',
         userId: record.userId,
@@ -482,17 +546,25 @@ function normaliseRecent(entry: unknown): StoredPlaylistSearchRecent | null {
 
 /** Keeps the valid entries, newest first, one per key, up to the cap. Anything malformed reads as none. */
 function normaliseRecents(stored: unknown): readonly StoredPlaylistSearchRecent[] {
-  if (!Array.isArray(stored)) return EMPTY_RECENTS;
+  if (!Array.isArray(stored)) {
+    return EMPTY_RECENTS;
+  }
   const seen = new Set<string>();
   const recents: StoredPlaylistSearchRecent[] = [];
   for (const entry of stored) {
     const recent = normaliseRecent(entry);
-    if (!recent) continue;
+    if (!recent) {
+      continue;
+    }
     const key = recentKey(recent);
-    if (seen.has(key)) continue;
+    if (seen.has(key)) {
+      continue;
+    }
     seen.add(key);
     recents.push(recent);
-    if (recents.length === MAX_RECENT_PLAYLIST_SEARCHES) break;
+    if (recents.length === MAX_RECENT_PLAYLIST_SEARCHES) {
+      break;
+    }
   }
   return recents.length > 0 ? recents : EMPTY_RECENTS;
 }
@@ -512,7 +584,9 @@ export function rememberPlaylistSearchRecent(recent: StoredPlaylistSearchRecent)
 /** Remembers a searched query. Text too short to search is not kept. */
 export function rememberPlaylistSearch(query: string): void {
   const trimmed = query.trim().slice(0, PLAYLIST_SEARCH_MAX_LENGTH);
-  if (trimmed.length < SEARCH_QUERY_MIN_LENGTH) return;
+  if (trimmed.length < SEARCH_QUERY_MIN_LENGTH) {
+    return;
+  }
   rememberPlaylistSearchRecent({ kind: 'query', query: trimmed });
 }
 

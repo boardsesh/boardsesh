@@ -210,8 +210,12 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
       if (!controlAvailable || pending || !quantumCanConnect) {
         return 'noop';
       }
-      if (!localConnected) return 'connect';
-      if (quantumState?.selectedSlot != null) return 'disconnect';
+      if (!localConnected) {
+        return 'connect';
+      }
+      if (quantumState?.selectedSlot != null) {
+        return 'disconnect';
+      }
       return 'openControls';
     }
     return derivePlayDrawerLightbulbPressAction({
@@ -247,13 +251,17 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
   // The connect after a move to another board at this gym (#7001, #7076).
   const connectAfterMove = useCallback(
     (board: UserBoard, surfaceOverride?: ConnectSurface): Promise<boolean> => {
-      if (!bluetooth) return Promise.resolve(false);
+      if (!bluetooth) {
+        return Promise.resolve(false);
+      }
       // A wall with no light kit, or one a wall device lights from the board
       // feed, has no radio to scan for. Stop at the move: on the new board the
       // bulb re-derives to taking the wall, the same tap a ledless board offers
       // everywhere else. Taking it here would bind the wall still in these
       // props, the board just left.
-      if (drivesWithoutBluetooth(board)) return Promise.resolve(false);
+      if (drivesWithoutBluetooth(board)) {
+        return Promise.resolve(false);
+      }
       trackBoardConnectTapped({
         surface: surfaceOverride ?? surface,
         placement,
@@ -275,16 +283,24 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
           return false;
         }
         const connected = await quantumActions.connect();
-        if (connected) onOpenControls?.({ surface, placement });
+        if (connected) {
+          onOpenControls?.({ surface, placement });
+        }
         return connected;
       }
-      if (!bluetooth || pressAction !== 'connect') return false;
+      if (!bluetooth || pressAction !== 'connect') {
+        return false;
+      }
       // The climb decides which board to connect to, not the board that happens
       // to be selected. Connecting to the selected board would scan for the
       // wrong family: a Kilter scan never lists the MoonBoard the climb needs.
       const move = climbBoardConnect ? await climbBoardConnect.moveToClimbBoard(climb) : null;
-      if (move?.kind === 'failed') return false;
-      if (move?.kind === 'switched') return connectAfterMove(move.board, surfaceOverride);
+      if (move?.kind === 'failed') {
+        return false;
+      }
+      if (move?.kind === 'switched') {
+        return connectAfterMove(move.board, surfaceOverride);
+      }
       const reconnectSerial = bluetooth.reconnectSerialForCurrentBoard ?? undefined;
       const reconnectDeviceId = bluetooth.reconnectDeviceIdForCurrentBoard ?? undefined;
       trackBoardConnectTapped({
@@ -319,9 +335,13 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
     async (surfaceOverride?: ConnectSurface, climb?: ClimbBoardModel | null): Promise<boolean> => {
       // Unlike `connect`, a live link doesn't stop this: the move tears it down.
       // A connect already in flight does, so two can't race for the radio.
-      if (!bluetooth || !climbBoardConnect || bluetooth.loading) return false;
+      if (!bluetooth || !climbBoardConnect || bluetooth.loading) {
+        return false;
+      }
       const move = await climbBoardConnect.moveToClimbBoard(climb);
-      if (move.kind !== 'switched') return false;
+      if (move.kind !== 'switched') {
+        return false;
+      }
       return connectAfterMove(move.board, surfaceOverride);
     },
     [bluetooth, climbBoardConnect, connectAfterMove],
@@ -333,26 +353,39 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
         showToast(t('lightControl.quantum.sessionDriver'));
         return;
       }
-      if (!quantumActions || !quantumCanConnect || pending || !controlAvailable) return;
+      if (!quantumActions || !quantumCanConnect || pending || !controlAvailable) {
+        return;
+      }
       // A driving tap stops this layer; a later tap disconnects. A connected
       // idle link asks for its free color before any drive can start.
       if (localConnected) {
-        if (quantumDriving) void quantumActions.stopDriving().catch(() => {});
-        else if (quantumState?.selectedSlot != null) void quantumActions.disconnect();
-        else onOpenControls?.({ surface, placement });
+        if (quantumDriving) {
+          void quantumActions.stopDriving().catch(() => {});
+        } else if (quantumState?.selectedSlot != null) {
+          void quantumActions.disconnect();
+        } else {
+          onOpenControls?.({ surface, placement });
+        }
       } else {
         void quantumActions
           .connect()
           .then((connected) => {
-            if (!connected) showToast(t('bluetooth.connectFailed'), 'error');
-            else onOpenControls?.({ surface, placement });
+            if (!connected) {
+              showToast(t('bluetooth.connectFailed'), 'error');
+            } else {
+              onOpenControls?.({ surface, placement });
+            }
           })
           .catch(() => showToast(t('bluetooth.connectFailed'), 'error'));
       }
       return;
     }
-    if (!bluetooth) return;
-    if (pressAction === 'noop') return;
+    if (!bluetooth) {
+      return;
+    }
+    if (pressAction === 'noop') {
+      return;
+    }
 
     if (pressAction === 'disconnect') {
       void bluetooth.disconnect();
@@ -414,13 +447,18 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
     // Long-press is a power-user shortcut into the controls sheet; only meaningful
     // while THIS device holds the link (the sheet self-guards too). Disconnected,
     // long-press does nothing — short press connects.
-    if (!localConnected && !(bluetooth?.boardName === 'spray' && bluetooth.canDriveWall)) return;
+    if (!localConnected && !(bluetooth?.boardName === 'spray' && bluetooth.canDriveWall)) {
+      return;
+    }
     onOpenControls?.({ surface, placement });
   }, [localConnected, bluetooth, onOpenControls, surface, placement]);
 
   let accessibilityLabel = labels.accessibilityLabel;
-  if (quantumPeer) accessibilityLabel = t('lightControl.quantum.sessionDriver');
-  else if (quantumDriving) accessibilityLabel = t('settings:ble.barControl.stopDrivingLabel');
+  if (quantumPeer) {
+    accessibilityLabel = t('lightControl.quantum.sessionDriver');
+  } else if (quantumDriving) {
+    accessibilityLabel = t('settings:ble.barControl.stopDrivingLabel');
+  }
 
   return {
     bluetooth,

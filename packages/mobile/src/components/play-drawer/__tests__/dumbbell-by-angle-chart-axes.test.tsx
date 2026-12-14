@@ -121,7 +121,9 @@ describe('DumbbellByAngleChart axes (#4164)', () => {
   it('turns the angle labels diagonal once fifteen angles crowd the axis', () => {
     const props = renderChart(15);
     expect(props).not.toBeNull();
-    if (!props) return;
+    if (!props) {
+      return;
+    }
 
     expect(props.rotateLabel).toBe(true);
     // gifted's LineChart sizes the rotated label box off labelsExtraHeight, so
@@ -133,7 +135,9 @@ describe('DumbbellByAngleChart axes (#4164)', () => {
   it('leaves the labels horizontal when a climb has only a few angles', () => {
     const props = renderChart(3);
     expect(props).not.toBeNull();
-    if (!props) return;
+    if (!props) {
+      return;
+    }
 
     expect(props.rotateLabel).toBe(false);
     expect(props.labelsExtraHeight).toBeUndefined();
@@ -142,7 +146,9 @@ describe('DumbbellByAngleChart axes (#4164)', () => {
   it('never hands gifted an empty y label, which would render as a "0" tick', () => {
     const props = renderChart(5);
     expect(props).not.toBeNull();
-    if (!props) return;
+    if (!props) {
+      return;
+    }
 
     expect(props.yAxisLabelTexts).not.toContain('');
     expect(props.yAxisLabelTexts).toHaveLength((props.noOfSections ?? 0) + 1);

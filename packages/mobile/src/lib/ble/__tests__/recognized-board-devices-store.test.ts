@@ -36,7 +36,9 @@ beforeEach(async () => {
   mockPreferences.stored = new Map();
   mockPreferences.failReads = false;
   mockPreferences.getPreference.mockReset().mockImplementation(async (key: string) => {
-    if (mockPreferences.failReads) throw new Error('storage locked before first unlock');
+    if (mockPreferences.failReads) {
+      throw new Error('storage locked before first unlock');
+    }
     return mockPreferences.stored.get(key) ?? null;
   });
   mockPreferences.setPreference.mockReset().mockImplementation(async (key: string, value: unknown) => {
@@ -82,7 +84,9 @@ describe('recognised device list rules', () => {
     const devices = [entry('A', 'board-1'), entry('B', 'board-2')];
     const next = store.withoutRecognizedBoardDevice(devices, deviceId, boardUuid);
     expect(next.map((device) => device.deviceId)).toEqual(left);
-    if (left.length === devices.length) expect(next).toBe(devices);
+    if (left.length === devices.length) {
+      expect(next).toBe(devices);
+    }
   });
 
   it('reads back only well-formed entries, once per id, upper-cased', () => {

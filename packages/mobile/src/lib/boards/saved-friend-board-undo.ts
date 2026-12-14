@@ -17,7 +17,9 @@ let nextNonce = 0;
 const listeners = new Set<() => void>();
 
 function emit(): void {
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 /** A friend's board just landed in Your boards: offer to take it back out. */
@@ -29,7 +31,9 @@ export function announceSavedFriendBoard(board: { uuid: string; name: string }):
 
 /** The snackbar timed out, was undone, or the account changed. */
 export function clearSavedFriendBoard(): void {
-  if (current === null) return;
+  if (current === null) {
+    return;
+  }
   current = null;
   emit();
 }

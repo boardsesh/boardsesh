@@ -4,8 +4,12 @@ import type { UploadImage } from './upload-image.types';
 /** Append a replayable file for both RN fetch (release) and Expo fetch (development). */
 export async function appendUploadImage(formData: FormData, fieldName: string, image: UploadImage): Promise<void> {
   const localFile = new File(image.uri);
-  if (!localFile.exists) throw new Error('Selected image is unavailable');
-  if (localFile.size === 0) throw new Error('Selected image is empty');
+  if (!localFile.exists) {
+    throw new Error('Selected image is unavailable');
+  }
+  if (localFile.size === 0) {
+    throw new Error('Selected image is empty');
+  }
 
   const imagePart = { uri: localFile.uri, name: image.name, type: image.type };
   // RN's getParts() spreads this descriptor before handing it to native code.

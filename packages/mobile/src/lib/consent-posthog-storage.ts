@@ -19,30 +19,40 @@ export function createConsentPosthogStorage(
   const keys = ['.posthog-rn.json', '.posthog-rn-logs.json'];
   const storage: PostHogCustomStorage = {
     getItem: async (key) => {
-      if (!persistent) return memory.get(key) ?? null;
+      if (!persistent) {
+        return memory.get(key) ?? null;
+      }
       const epoch = generation;
       const payload = await backend.getItem(key);
       return persistent && generation === epoch ? payload : null;
     },
     setItem: (key, payload) => {
       memory.set(key, payload);
-      if (!persistent) return Promise.resolve();
+      if (!persistent) {
+        return Promise.resolve();
+      }
       const epoch = generation;
       writes = writes
         .catch(() => {})
         .then(async () => {
-          if (persistent && epoch === generation) await backend.setItem(key, payload);
+          if (persistent && epoch === generation) {
+            await backend.setItem(key, payload);
+          }
         });
       return writes;
     },
   };
   function suspend(): void {
-    if (!persistent) return;
+    if (!persistent) {
+      return;
+    }
     persistent = false;
     generation++;
   }
   async function setGranted(granted: boolean): Promise<void> {
-    if (granted && persistent) return writes;
+    if (granted && persistent) {
+      return writes;
+    }
     persistent = granted;
     generation++;
     if (!granted) {
@@ -50,15 +60,21 @@ export function createConsentPosthogStorage(
       writes = writes
         .catch(() => {})
         .then(async () => {
-          for (const key of keys) await backend.removeItem(key);
+          for (const key of keys) {
+            await backend.removeItem(key);
+          }
         });
     } else {
       const epoch = generation;
       writes = writes
         .catch(() => {})
         .then(async () => {
-          if (!persistent || generation !== epoch) return;
-          for (const [key, payload] of memory) await backend.setItem(key, payload);
+          if (!persistent || generation !== epoch) {
+            return;
+          }
+          for (const [key, payload] of memory) {
+            await backend.setItem(key, payload);
+          }
         });
     }
     await writes;

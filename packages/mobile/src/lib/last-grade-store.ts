@@ -12,7 +12,9 @@ export const LAST_GRADE_KEY = 'boardsesh_last_used_grade';
 export async function getLastUsedGradeId(): Promise<number | undefined> {
   try {
     const value = await readSecureValue(LAST_GRADE_KEY);
-    if (!value) return undefined;
+    if (!value) {
+      return undefined;
+    }
     const parsed = Number.parseInt(value, 10);
     return Number.isFinite(parsed) ? parsed : undefined;
   } catch {

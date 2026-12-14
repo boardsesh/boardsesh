@@ -58,26 +58,37 @@ export const ClimbProgressView = memo(function ClimbProgressView({
   const { systemColors } = useTheme();
   const { fontScale } = useWindowDimensions();
   const wording = useMemo(() => {
-    if (!progress) return null;
-    const outcome =
-      progress.outcome.kind === 'attempt'
-        ? t('mobile.climbRow.progress.tries', { count: progress.outcome.tries })
-        : progress.outcome.sendCount > 1
-          ? t('mobile.climbRow.progress.sentTimes', { count: progress.outcome.sendCount })
-          : progress.outcome.kind === 'flash'
-            ? t('mobile.climbRow.progress.flashed')
-            : t('mobile.climbRow.progress.sent');
+    if (!progress) {
+      return null;
+    }
+    const describeOutcome = () => {
+      if (progress.outcome.kind === 'attempt') {
+        return t('mobile.climbRow.progress.tries', { count: progress.outcome.tries });
+      }
+      if (progress.outcome.sendCount > 1) {
+        return t('mobile.climbRow.progress.sentTimes', { count: progress.outcome.sendCount });
+      }
+      if (progress.outcome.kind === 'flash') {
+        return t('mobile.climbRow.progress.flashed');
+      }
+      return t('mobile.climbRow.progress.sent');
+    };
+    const outcome = describeOutcome();
     const showsDirections = supportsMirroring && showDirectionStatuses;
     let recency: string | null = null;
     if (progress.latestClimbedAtMs !== null) {
       // Read only when progress/locale/text size changes: no timer per row.
       const bucket = describeClimbProgressRecency(progress.latestClimbedAtMs, nowMs());
-      recency =
-        bucket.kind === 'today'
-          ? t('mobile.climbRow.progress.today')
-          : bucket.kind === 'days'
-            ? t('mobile.climbRow.progress.daysAgo', { count: bucket.count })
-            : new Date(bucket.ms).toLocaleDateString(i18n.language, { month: 'short', day: 'numeric' });
+      const describeRecency = () => {
+        if (bucket.kind === 'today') {
+          return t('mobile.climbRow.progress.today');
+        }
+        if (bucket.kind === 'days') {
+          return t('mobile.climbRow.progress.daysAgo', { count: bucket.count });
+        }
+        return new Date(bucket.ms).toLocaleDateString(i18n.language, { month: 'short', day: 'numeric' });
+      };
+      recency = describeRecency();
     }
     const directionsLabel = showsDirections
       ? formatDirectionPairLabel(t, tSession, progress.originalStatus, progress.mirrorStatus)
@@ -91,12 +102,13 @@ export const ClimbProgressView = memo(function ClimbProgressView({
     };
   }, [progress, supportsMirroring, showDirectionStatuses, t, tSession, fontScale, i18n.language]);
 
-  if (!progress || !wording)
+  if (!progress || !wording) {
     return reserveLine ? (
       <View testID="climb-row-personal-line">
         <ClimbRowReservedLine variant="footnote" maxFontSizeMultiplier={PROGRESS_MAX_FONT_SCALE} />
       </View>
     ) : null;
+  }
   return (
     <View
       testID="climb-row-personal-line"

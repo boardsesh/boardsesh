@@ -105,13 +105,17 @@ export function useLogbookSearch({ persist = true }: UseLogbookSearchOptions = {
   // Hydrate persisted filter/sort once on mount. The feed waits on `hydrated`
   // (see LogbookTab) so it fetches once with the restored prefs, not twice.
   useEffect(() => {
-    if (!persistOnMount) return;
+    if (!persistOnMount) {
+      return;
+    }
     let cancelled = false;
     // Always complete hydration — even if loading throws (storage unavailable) —
     // so the feed, which is gated on `hydrated`, never stays stuck disabled.
     void loadLogbookPrefs()
       .then((prefs) => {
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
         dispatch({
           type: 'hydrate',
           filters: prefs?.filters ?? DEFAULT_LOGBOOK_FILTERS,
@@ -119,7 +123,9 @@ export function useLogbookSearch({ persist = true }: UseLogbookSearchOptions = {
         });
       })
       .catch(() => {
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
         dispatch({ type: 'hydrate', filters: DEFAULT_LOGBOOK_FILTERS, sort: DEFAULT_LOGBOOK_SORT });
       });
     return () => {
@@ -129,7 +135,9 @@ export function useLogbookSearch({ persist = true }: UseLogbookSearchOptions = {
 
   // Persist filter/sort across restarts once hydrated (the name stays transient).
   useEffect(() => {
-    if (!persistOnMount || !state.hydrated) return;
+    if (!persistOnMount || !state.hydrated) {
+      return;
+    }
     void saveLogbookPrefs({ filters: state.filters, sort: state.sort });
   }, [persistOnMount, state.hydrated, state.filters, state.sort]);
 

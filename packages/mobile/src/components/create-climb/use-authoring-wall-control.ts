@@ -77,11 +77,15 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
   const ensureCanSetActive = useCallback(
     (quiet = false) => {
       if (board.boardName === 'quantum' && (!savedRouteReady || saveInFlightRef.current)) {
-        if (!quiet) showToast(tCommon('lightControl.quantum.saveFirst'), 'info');
+        if (!quiet) {
+          showToast(tCommon('lightControl.quantum.saveFirst'), 'info');
+        }
         return false;
       }
       if (board.boardName === 'spray' && !savedClimb) {
-        if (!quiet) showToast(t('mobile.create.save.beforeLogging'), 'info');
+        if (!quiet) {
+          showToast(t('mobile.create.save.beforeLogging'), 'info');
+        }
         return false;
       }
       return true;
@@ -92,9 +96,13 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
   const reassertWall = bluetooth?.reassertWall;
   const setActive = useCallback(
     ({ quiet = false }: { quiet?: boolean } = {}) => {
-      if (!ensureCanSetActive(quiet)) return;
+      if (!ensureCanSetActive(quiet)) {
+        return;
+      }
       const climb = prepareClimb();
-      if (!climb) return;
+      if (!climb) {
+        return;
+      }
       commitClimb(climb);
       // The live preview wrote the wall OUTSIDE the auto-sender (one frame, a
       // mid-edit paint, a playback step). A press whose climb matches the last
@@ -102,7 +110,9 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
       // the auto-sender's byte-identical dedup and leave the preview up under
       // Disconnect board. Force the write; layered controllers light through
       // their own sheet instead.
-      if (connected && !explicitSlots) reassertWall?.();
+      if (connected && !explicitSlots) {
+        reassertWall?.();
+      }
     },
     [ensureCanSetActive, prepareClimb, commitClimb, connected, explicitSlots, reassertWall],
   );
@@ -124,16 +134,24 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
    * up behind it.
    */
   const onPress = useCallback((): boolean => {
-    if (!available || pending) return false;
+    if (!available || pending) {
+      return false;
+    }
     if (explicitSlots) {
-      if (!quantumActions) return false;
+      if (!quantumActions) {
+        return false;
+      }
       if (!connected) {
         void quantumActions.connect();
         return false;
       }
-      if (!ensureCanSetActive()) return false;
+      if (!ensureCanSetActive()) {
+        return false;
+      }
       const climb = prepareClimb();
-      if (!climb) return false;
+      if (!climb) {
+        return false;
+      }
       commitClimb(climb);
       // The queue ignores same-UUID Set Active. Hold the exact saved editor
       // snapshot beside the sheet so an existing queue entry cannot retarget it.
@@ -141,7 +159,9 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
       setControlsVisible(true);
       return false;
     }
-    if (!bluetooth) return false;
+    if (!bluetooth) {
+      return false;
+    }
     if (!wallMatchesEditor || editSizeMismatch) {
       showToast(t('mobile.create.wallSizeMismatch'), 'info');
       return false;
@@ -151,8 +171,11 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
       return false;
     }
     if (board.boardName === 'spray') {
-      if (bluetooth.virtualWallHeld) bluetooth.releaseVirtualWall();
-      else bluetooth.takeVirtualWall();
+      if (bluetooth.virtualWallHeld) {
+        bluetooth.releaseVirtualWall();
+      } else {
+        bluetooth.takeVirtualWall();
+      }
       return false;
     }
     trackBoardConnectTapped({ surface: 'create_climb', boardName: bluetooth.boardName, reconnect: false });
@@ -200,7 +223,9 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
   const invalidateWallStateRef = useRef(invalidateWallState);
   invalidateWallStateRef.current = invalidateWallState;
   useEffect(() => {
-    if (!previewsFrames || playback.isPlaying) return;
+    if (!previewsFrames || playback.isPlaying) {
+      return;
+    }
     const handle = setTimeout(() => {
       invalidateWallStateRef.current?.();
       void sendFramesRef.current?.(currentFrameBleString());
@@ -222,12 +247,16 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
       return false;
     }
     if (handedOff) {
-      if (!reassertWall) return false;
+      if (!reassertWall) {
+        return false;
+      }
       armUndoWallChangeToast?.();
       reassertWall();
       return true;
     }
-    if (!previewsFrames) return false;
+    if (!previewsFrames) {
+      return false;
+    }
     invalidateWallStateRef.current?.();
     void sendFramesRef.current?.((playback.isPlaying ? playback.currentFrameString : null) ?? currentFrameBleString());
     return true;

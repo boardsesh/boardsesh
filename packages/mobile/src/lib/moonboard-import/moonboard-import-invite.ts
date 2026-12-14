@@ -50,29 +50,55 @@ export type MoonBoardImportInviteDecision = 'wait' | 'none' | 'already-acted' | 
 
 export function decideMoonBoardImportInvite(input: MoonBoardImportInviteInput): MoonBoardImportInviteDecision {
   // Linking needs a Boardsesh account, so a signed-out climber is never asked.
-  if (!input.enabled || !input.signedIn) return 'wait';
-  if (!input.ready || input.userId === undefined) return 'wait';
-  if (input.seen) return 'none';
+  if (!input.enabled || !input.signedIn) {
+    return 'wait';
+  }
+  if (!input.ready || input.userId === undefined) {
+    return 'wait';
+  }
+  if (input.seen) {
+    return 'none';
+  }
   // The climber can switch to a MoonBoard later in this launch.
-  if (!input.activeBoardIsMoonboard) return 'wait';
+  if (!input.activeBoardIsMoonboard) {
+    return 'wait';
+  }
   // Another prompt, the board picker or a deep link is on top: try again once
   // the climber is back on the tabs.
-  if (!input.onTabs) return 'wait';
-  if (input.launchedByDeepLink) return 'none';
+  if (!input.onTabs) {
+    return 'wait';
+  }
+  if (input.launchedByDeepLink) {
+    return 'none';
+  }
   // The walkthrough and the first-board picker win a first launch; the invite
   // waits for the next one.
-  if (input.firstBoardPickerShown) return 'none';
-  if (input.onboardingSeen === undefined) return 'wait';
-  if (!input.onboardingSeen) return 'none';
-  if (input.status === undefined) return 'wait';
+  if (input.firstBoardPickerShown) {
+    return 'none';
+  }
+  if (input.onboardingSeen === undefined) {
+    return 'wait';
+  }
+  if (!input.onboardingSeen) {
+    return 'none';
+  }
+  if (input.status === undefined) {
+    return 'wait';
+  }
   // Fails closed: a status we cannot read (an older server, no signal) is not
   // proof the climber has nothing linked. Try again next launch.
-  if (input.status === null) return 'none';
+  if (input.status === null) {
+    return 'none';
+  }
   // The app's flag can be on ahead of the backend's (a tester override, a
   // cohort, a partial rollout). Nothing is recorded, so the invite is still
   // owed once the backend opens.
-  if (input.status.importOpen !== true) return 'none';
-  if (input.status.linked || input.status.import !== null) return 'already-acted';
+  if (input.status.importOpen !== true) {
+    return 'none';
+  }
+  if (input.status.linked || input.status.import !== null) {
+    return 'already-acted';
+  }
   return 'show';
 }
 

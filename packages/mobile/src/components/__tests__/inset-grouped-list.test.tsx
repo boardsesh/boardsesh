@@ -105,7 +105,9 @@ vi.mock('../PressableSurface', async () => {
       style?: unknown;
       testID?: string;
     }) => {
-      if (testID && onAccessibilityAction) ctrl.actionHandlers.set(testID, onAccessibilityAction);
+      if (testID && onAccessibilityAction) {
+        ctrl.actionHandlers.set(testID, onAccessibilityAction);
+      }
       return createElement(
         'button',
         {

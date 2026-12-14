@@ -72,19 +72,29 @@ function RevealedDetails({ children }: { children: ReactNode }) {
   const keyboardCameUpRef = useRef(false);
 
   const handleLayout = useCallback(() => {
-    if (keyboardCameUpRef.current) return;
-    if (pendingFrameRef.current != null) cancelAnimationFrame(pendingFrameRef.current);
+    if (keyboardCameUpRef.current) {
+      return;
+    }
+    if (pendingFrameRef.current != null) {
+      cancelAnimationFrame(pendingFrameRef.current);
+    }
     pendingFrameRef.current = requestAnimationFrame(() => {
       pendingFrameRef.current = null;
-      if (rowsRef.current) scrollIntoView?.follow(rowsRef.current);
+      if (rowsRef.current) {
+        scrollIntoView?.follow(rowsRef.current);
+      }
     });
   }, [scrollIntoView]);
 
   useEffect(() => {
     const rows = rowsRef.current;
     const stopTracking = () => {
-      if (pendingFrameRef.current != null) cancelAnimationFrame(pendingFrameRef.current);
-      if (rows) scrollIntoView?.release(rows);
+      if (pendingFrameRef.current != null) {
+        cancelAnimationFrame(pendingFrameRef.current);
+      }
+      if (rows) {
+        scrollIntoView?.release(rows);
+      }
     };
     const keyboardSubscription = Keyboard.addListener('keyboardDidShow', () => {
       keyboardCameUpRef.current = true;

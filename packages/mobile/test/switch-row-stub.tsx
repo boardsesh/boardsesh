@@ -17,7 +17,9 @@ import type { SwitchRowProps } from '../src/components/SwitchRow.types';
 
 export function SwitchRow({ label, description, value, onValueChange, disabled = false }: SwitchRowProps) {
   const handleToggle = (next: boolean) => {
-    if (disabled) return;
+    if (disabled) {
+      return;
+    }
     onValueChange(next);
   };
 

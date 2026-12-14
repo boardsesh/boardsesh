@@ -25,14 +25,18 @@ export function borrowedGradeLabels(
   gradeFormat: GradeDisplayFormat,
   boardName?: string | null,
 ): BorrowedGradeLabels | null {
-  if (borrowedGrade === null || plannedGrade === null) return null;
+  if (borrowedGrade === null || plannedGrade === null) {
+    return null;
+  }
   const labelsIn = (format: GradeDisplayFormat): BorrowedGradeLabels | null => {
     const borrowedLabel = formatGradeByDifficultyId(borrowedGrade, format, boardName);
     const plannedLabel = formatGradeByDifficultyId(plannedGrade, format, boardName);
     return borrowedLabel && plannedLabel ? { grade: borrowedLabel, plannedGrade: plannedLabel } : null;
   };
   const preferred = labelsIn(gradeFormat);
-  if (!preferred || preferred.grade !== preferred.plannedGrade) return preferred;
+  if (!preferred || preferred.grade !== preferred.plannedGrade) {
+    return preferred;
+  }
   const named = labelsIn('both');
   return named && named.grade !== named.plannedGrade ? named : null;
 }

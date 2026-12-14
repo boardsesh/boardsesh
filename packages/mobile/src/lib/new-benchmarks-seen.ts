@@ -43,15 +43,21 @@ export function readNewBenchmarksSeenAt(viewerId: string, fitKey: string): strin
 /** Record that the climber opened these shelves' list now. */
 export function markNewBenchmarksSeen(viewerId: string, fitKeys: readonly string[], seenAt: Date = new Date()): void {
   const store = getStorage();
-  if (!store || fitKeys.length === 0) return;
+  if (!store || fitKeys.length === 0) {
+    return;
+  }
   const value = seenAt.toISOString();
   try {
-    for (const fitKey of fitKeys) store.set(newBenchmarksSeenKey(viewerId, fitKey), value);
+    for (const fitKey of fitKeys) {
+      store.set(newBenchmarksSeenKey(viewerId, fitKey), value);
+    }
   } catch {
     return;
   }
   version += 1;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 function subscribe(listener: () => void): () => void {

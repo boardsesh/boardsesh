@@ -24,13 +24,17 @@ export function viewerMarkerCookieName(secure: boolean): string {
 /** The marker for a login, through WebCrypto; undefined without it or when the digest fails. */
 export async function computeViewerMarker(authSessionId: string): Promise<string | undefined> {
   const subtle = globalThis.crypto?.subtle;
-  if (!authSessionId || !subtle) return undefined;
+  if (!authSessionId || !subtle) {
+    return undefined;
+  }
   try {
     const digest = new Uint8Array(
       await subtle.digest('SHA-256', new TextEncoder().encode(`${VIEWER_MARKER_DIGEST_PREFIX}${authSessionId}`)),
     );
     let binary = '';
-    for (const byte of digest) binary += String.fromCharCode(byte);
+    for (const byte of digest) {
+      binary += String.fromCharCode(byte);
+    }
     return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '').slice(0, VIEWER_MARKER_VALUE_LENGTH);
   } catch {
     return undefined;
@@ -48,11 +52,17 @@ export function readViewerMarker(documentCookie: string, secure: boolean): Viewe
   const values = new Set<string>();
   for (const pair of documentCookie.split(';')) {
     const separator = pair.indexOf('=');
-    if (separator === -1 || pair.slice(0, separator).trim() !== name) continue;
+    if (separator === -1 || pair.slice(0, separator).trim() !== name) {
+      continue;
+    }
     values.add(pair.slice(separator + 1).trim());
   }
-  if (values.size === 0) return { kind: 'missing' };
-  if (values.size > 1) return { kind: 'conflicted' };
+  if (values.size === 0) {
+    return { kind: 'missing' };
+  }
+  if (values.size > 1) {
+    return { kind: 'conflicted' };
+  }
   const [value] = values;
   return value === undefined ? { kind: 'missing' } : { kind: 'present', value };
 }

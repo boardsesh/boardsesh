@@ -255,7 +255,9 @@ export function useMiniPlayerMirrorToggle({
       setLastPickMirrored(!pick.mirrored);
       return;
     }
-    if (!queueItemUuid || headItem?.uuid !== queueItemUuid || headItem.climb.uuid !== climb.uuid) return;
+    if (!queueItemUuid || headItem?.uuid !== queueItemUuid || headItem.climb.uuid !== climb.uuid) {
+      return;
+    }
     const mirrored = !(headItem.climb.mirrored === true);
     hapticSelection();
     track(SHARED_EVENTS.MirrorClimb, {

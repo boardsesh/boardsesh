@@ -26,7 +26,9 @@ describe('buildEarlyAccessModel', () => {
       previews: previews({ prNumber: 4792, onOpenTestPlan }),
     });
     const row = model.sections[0].rows[0];
-    if (row.kind !== 'nav') throw new Error('not a nav row');
+    if (row.kind !== 'nav') {
+      throw new Error('not a nav row');
+    }
     expect(row.key).toBe('qaBrief');
     expect(row.label).toBe('mobile.settings.previews.testPlanTitle:{"prNumber":4792}');
     row.onPress();
@@ -41,7 +43,9 @@ describe('buildEarlyAccessModel', () => {
     });
     expect(model.sections[0].rows.map((row) => row.key)).toEqual(['qaPick', 'qaPromptOnLaunch']);
     const toggle = model.sections[0].rows[1];
-    if (toggle.kind !== 'toggle') throw new Error('not a toggle');
+    if (toggle.kind !== 'toggle') {
+      throw new Error('not a toggle');
+    }
     toggle.onValueChange(false);
     expect(onChange).toHaveBeenCalledWith(false);
   });

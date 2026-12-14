@@ -31,9 +31,13 @@ function getPaneTaken(): boolean {
 }
 
 function publishPaneTaken(taken: boolean): void {
-  if (taken === paneTaken) return;
+  if (taken === paneTaken) {
+    return;
+  }
   paneTaken = taken;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 /** True while a screen's content, not the player, fills the split's pane. */
@@ -58,7 +62,9 @@ export function usePhoneSplitPaneContent(content: ReactNode | null): void {
     setPaneContent?.(content);
   }, [setPaneContent, content]);
   useEffect(() => {
-    if (!setPaneContent) return undefined;
+    if (!setPaneContent) {
+      return undefined;
+    }
     publishPaneTaken(hasContent);
     return () => publishPaneTaken(false);
   }, [setPaneContent, hasContent]);

@@ -213,7 +213,9 @@ vi.mock('react-native', () => ({
     const firstScreenStyle = Array.isArray(style)
       ? style.find((entry) => entry && 'height' in entry && 'paddingTop' in entry)
       : undefined;
-    if (firstScreenStyle) recorded.firstScreen.push(firstScreenStyle);
+    if (firstScreenStyle) {
+      recorded.firstScreen.push(firstScreenStyle);
+    }
     // Identify the measured board viewport by its content: its resting gutter
     // now belongs inside the full-width carousel, not on this container.
     // PlayStageView receives the board and its overlays through a fragment.
@@ -224,13 +226,17 @@ vi.mock('react-native', () => ({
           isValidElement<{ children?: ReactNode }>(child) &&
           (child.type === DeferredBoard || (child.type === Fragment && containsBoard(child.props.children))),
       );
-    if (onLayout && containsBoard(children)) recorded.boardLayout = onLayout;
+    if (onLayout && containsBoard(children)) {
+      recorded.boardLayout = onLayout;
+    }
     // Geometry telemetry has a ref-bearing wrapper without a style, too. The
     // title header remains the unreffed measurement this suite drives.
     else if (onLayout && !style && ref == null && testID !== 'play-drawer-controls-region') {
       recorded.headerLayout = onLayout;
     }
-    if (testID === 'play-drawer-tabletop-controls') return createElement('div', { 'data-testid': testID }, children);
+    if (testID === 'play-drawer-tabletop-controls') {
+      return createElement('div', { 'data-testid': testID }, children);
+    }
     if (testID === 'play-drawer-controls-region') {
       const flattened = Object.assign({}, ...[style].flat(10).filter(Boolean)) as Props;
       return createElement(
@@ -674,7 +680,9 @@ const TWELVE_CLIMB = climbOn('kilter', 1, 40, 'TWELVE0000000000000000000000BBBB'
 // case hands it one of the climber's boards.
 const switchHarness = vi.hoisted(() => ({ owned: null as { board: UserBoard; name: string } | null }));
 const resolveSwitchBoard = vi.fn((boardConfig?: BoardConfig): SwitchBoardTarget | null => {
-  if (switchHarness.owned) return { via: 'owned', ...switchHarness.owned };
+  if (switchHarness.owned) {
+    return { via: 'owned', ...switchHarness.owned };
+  }
   return { via: 'picker', name: boardConfig ? formatRenderBoardLabel(boardConfig) : 'Kilter' };
 });
 
@@ -697,7 +705,9 @@ function renderDrawer(onSwitchBoard?: (boardConfig?: unknown) => void) {
 /** Runs one of the action bar's handlers, as a tap on it would. */
 function pressBar(prop: string) {
   const handler = recorded.actionBar.at(-1)?.[prop];
-  if (typeof handler !== 'function') throw new Error(`${prop} has no handler`);
+  if (typeof handler !== 'function') {
+    throw new Error(`${prop} has no handler`);
+  }
   act(() => {
     handler();
   });
@@ -705,7 +715,9 @@ function pressBar(prop: string) {
 
 function lastBoardProps(): Props {
   const props = recorded.board.at(-1);
-  if (!props) throw new Error('DeferredBoard never rendered');
+  if (!props) {
+    throw new Error('DeferredBoard never rendered');
+  }
   return props;
 }
 
@@ -859,8 +871,11 @@ describe('PlayDrawer relay board compatibility', () => {
     const control = recorded.lightbulb.at(-1);
     expect(control?.canRelay).toBe(canRelay);
     act(() => control?.onRelayToHolder?.());
-    if (canRelay) expect(setCurrentClimb).toHaveBeenCalledWith(previewQueueItem, expect.anything());
-    else expect(setCurrentClimb).not.toHaveBeenCalled();
+    if (canRelay) {
+      expect(setCurrentClimb).toHaveBeenCalledWith(previewQueueItem, expect.anything());
+    } else {
+      expect(setCurrentClimb).not.toHaveBeenCalled();
+    }
   });
 });
 
@@ -938,7 +953,9 @@ describe('PlayDrawer opening layout', () => {
     const viewportLayout = recorded.scroll.at(-1)?.onLayout as (event: LayoutChangeEvent) => void;
     const headerLayout = recorded.headerLayout;
     const logbookLayout = recorded.deferredSections.at(-1)?.onFirstSectionHeaderLayout as (height: number) => void;
-    if (!headerLayout) throw new Error('Title header is not measured');
+    if (!headerLayout) {
+      throw new Error('Title header is not measured');
+    }
     const event = (height: number) =>
       ({ nativeEvent: { layout: { x: 0, y: 0, width: 390, height } } }) as LayoutChangeEvent;
     const firstMeasurement =
@@ -966,7 +983,9 @@ describe('PlayDrawer opening layout', () => {
     queueState.currentClimbQueueItem = queueItem(TWELVE_CLIMB, 'queue-twelve');
     const first = renderDrawer();
     const boardLayout = recorded.boardLayout;
-    if (!boardLayout) throw new Error('Board viewport measurement callback is missing');
+    if (!boardLayout) {
+      throw new Error('Board viewport measurement callback is missing');
+    }
     const layout = (width: number, height: number) =>
       ({ nativeEvent: { layout: { x: 0, y: 0, width, height } } }) as LayoutChangeEvent;
     act(() => {
@@ -1005,7 +1024,9 @@ describe('PlayDrawer opening layout', () => {
 describe('PlayDrawer uses the crew gym board only while a member holds it (#7181)', () => {
   function tapWallControl() {
     const handler = recorded.actionBar.at(-1)?.onWallControl;
-    if (typeof handler !== 'function') throw new Error('Wall control has no handler');
+    if (typeof handler !== 'function') {
+      throw new Error('Wall control has no handler');
+    }
     act(() => {
       handler();
     });
@@ -1693,7 +1714,9 @@ describe('PlayDrawer configurable sections', () => {
     expect(recorded.sectionsSheet.at(-1)?.visible).toBe(true);
     const viewportLayout = recorded.scroll.at(-1)?.onLayout as (event: LayoutChangeEvent) => void;
     const headerLayout = recorded.headerLayout;
-    if (!headerLayout) throw new Error('Title header is not measured');
+    if (!headerLayout) {
+      throw new Error('Title header is not measured');
+    }
     act(() => {
       viewportLayout(layoutEvent(568));
       headerLayout(layoutEvent(70));
@@ -1721,7 +1744,9 @@ describe('PlayDrawer configurable sections', () => {
     const logbookHeaderLayout = recorded.deferredSections.at(-1)?.onFirstSectionHeaderLayout as (
       height: number,
     ) => void;
-    if (!headerLayout) throw new Error('Title header is not measured');
+    if (!headerLayout) {
+      throw new Error('Title header is not measured');
+    }
     act(() => {
       viewportLayout(layoutEvent(844));
       headerLayout(layoutEvent(70));
@@ -1839,7 +1864,9 @@ describe('PlayDrawer active holds section', () => {
   }
   function lastSectionsClimb(): unknown {
     const props = recorded.deferredSections.at(-1);
-    if (!props) throw new Error('DeferredSections never rendered');
+    if (!props) {
+      throw new Error('DeferredSections never rendered');
+    }
     return props.climb;
   }
   function rerenderDrawer(rendered: ReturnType<typeof renderDrawer>) {
@@ -2049,7 +2076,9 @@ describe('PlayDrawer ⋯ menu', () => {
     );
     expect(recorded.actionBar.at(-1)?.playNextDisabled).toBe(false);
     const onPlayNext = recorded.actionBar.at(-1)?.onPlayNext;
-    if (typeof onPlayNext !== 'function') throw new Error('Play next handler missing');
+    if (typeof onPlayNext !== 'function') {
+      throw new Error('Play next handler missing');
+    }
     act(() => onPlayNext());
     expect(playNext).toHaveBeenCalledWith({
       item: expect.objectContaining({ climb: TWELVE_CLIMB }),
@@ -2063,7 +2092,9 @@ describe('PlayDrawer ⋯ menu', () => {
     renderDrawer();
     expect(recorded.actionBar.at(-1)?.playNextDisabled).toBe(true);
     const onPlayNext = recorded.actionBar.at(-1)?.onPlayNext;
-    if (typeof onPlayNext !== 'function') throw new Error('Play next handler missing');
+    if (typeof onPlayNext !== 'function') {
+      throw new Error('Play next handler missing');
+    }
     act(() => onPlayNext());
     expect(playNext).not.toHaveBeenCalled();
   });
@@ -2166,7 +2197,9 @@ describe('PlayDrawer stale-climb hold', () => {
     expect(screen.queryByTestId('play-drawer-last-on-wall')).toBeNull();
 
     const onWallControl = actionBar?.onWallControl;
-    if (typeof onWallControl !== 'function') throw new Error('The wall button has no handler');
+    if (typeof onWallControl !== 'function') {
+      throw new Error('The wall button has no handler');
+    }
     act(() => {
       onWallControl();
     });
@@ -2298,7 +2331,9 @@ describe('PlayDrawer queue analytics', () => {
   const solo = { surface: 'player', inSharedSession: false, boardType: 'kilter', layoutId: 1 };
   function press(props: Props | undefined, handler: string) {
     const onPress = props?.[handler];
-    if (typeof onPress !== 'function') throw new Error(`${handler} was not handed over`);
+    if (typeof onPress !== 'function') {
+      throw new Error(`${handler} was not handed over`);
+    }
     act(() => {
       onPress();
     });
@@ -2500,7 +2535,9 @@ describe('PlayDrawer wall button taps', () => {
   }
   function tap(prop: 'onLightbulb' | 'onWallControl' | 'onCommit') {
     const handler = recorded.actionBar.at(-1)?.[prop];
-    if (typeof handler !== 'function') throw new Error(`${prop} has no handler`);
+    if (typeof handler !== 'function') {
+      throw new Error(`${prop} has no handler`);
+    }
     act(() => {
       handler();
     });
@@ -2820,7 +2857,9 @@ describe('PlayDrawer wall button taps', () => {
     renderDrawer();
 
     const hold = recorded.actionBar.at(-1)?.onWallControlLongPress;
-    if (typeof hold !== 'function') throw new Error('no hold');
+    if (typeof hold !== 'function') {
+      throw new Error('no hold');
+    }
     act(() => {
       hold();
     });
@@ -2829,7 +2868,9 @@ describe('PlayDrawer wall button taps', () => {
     expect(disconnectAllBluetooth).not.toHaveBeenCalled();
 
     const menuRow = recorded.actionsMenu.at(-1)?.onOpenBoardControls;
-    if (typeof menuRow !== 'function') throw new Error('no ⋯ › Board controls');
+    if (typeof menuRow !== 'function') {
+      throw new Error('no ⋯ › Board controls');
+    }
     act(() => {
       menuRow();
     });
@@ -2882,7 +2923,9 @@ describe('PlayDrawer wall button taps', () => {
       putOnBoardWithNoLink();
       renderDrawer();
       const menuRow = recorded.actionsMenu.at(-1)?.onOpenBoardControls;
-      if (typeof menuRow !== 'function') throw new Error('no ⋯ › Board controls');
+      if (typeof menuRow !== 'function') {
+        throw new Error('no ⋯ › Board controls');
+      }
       act(() => {
         menuRow();
       });
@@ -3054,7 +3097,9 @@ describe('PlayDrawer wall button taps', () => {
       const bluetooth = noLink();
       renderDrawer();
       const drive = recorded.actionBar.at(-1)?.onWallControlDrive;
-      if (typeof drive !== 'function') throw new Error('no drive action');
+      if (typeof drive !== 'function') {
+        throw new Error('no drive action');
+      }
 
       act(() => {
         drive('button');

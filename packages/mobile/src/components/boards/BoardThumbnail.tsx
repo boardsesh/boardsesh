@@ -71,7 +71,9 @@ export const BoardThumbnailView = memo(function BoardThumbnailView({
   // Fit the board inside the slot at its own aspect ratio: a MoonBoard stays a
   // tall strip and a wide board a short one, with nothing painted around it.
   const artBoxStyle = useMemo(() => {
-    if (aspectRatio === null || !(aspectRatio > 0)) return null;
+    if (aspectRatio === null || !(aspectRatio > 0)) {
+      return null;
+    }
     // Each side clamped on its own, so the side that fills the slot is exact.
     const width = Math.min(slotWidth, slotHeight * aspectRatio);
     const height = Math.min(slotHeight, slotWidth / aspectRatio);

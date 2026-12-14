@@ -70,23 +70,33 @@ export function SetupSuggestionFields({ selection, onAction, disabled = false }:
 
   const pickLayout = useCallback((index: number) => {
     const layout = latest.current.options.layouts[index];
-    if (layout) latest.current.onAction({ type: 'selectLayout', layoutId: layout.id });
+    if (layout) {
+      latest.current.onAction({ type: 'selectLayout', layoutId: layout.id });
+    }
   }, []);
   const pickSize = useCallback((index: number) => {
     const size = latest.current.options.sizes[index];
-    if (size) latest.current.onAction({ type: 'selectSize', sizeId: size.id });
+    if (size) {
+      latest.current.onAction({ type: 'selectSize', sizeId: size.id });
+    }
   }, []);
   const toggleSet = useCallback((index: number) => {
     const { options: current, selectedSetIds: selected } = latest.current;
     const set = current.sets[index];
-    if (!set) return;
+    if (!set) {
+      return;
+    }
     // A board always has holds: the last one picked stays.
-    if (selected.has(set.id) && pickedSetCount(current, selected) <= 1) return;
+    if (selected.has(set.id) && pickedSetCount(current, selected) <= 1) {
+      return;
+    }
     latest.current.onAction({ type: 'toggleSet', setId: set.id });
   }, []);
   const pickAngle = useCallback((index: number) => {
     const next = latest.current.options.angles[index];
-    if (next !== undefined) latest.current.onAction({ type: 'selectAngle', angle: next });
+    if (next !== undefined) {
+      latest.current.onAction({ type: 'selectAngle', angle: next });
+    }
   }, []);
 
   const layoutRow = useMemo(() => {
@@ -184,7 +194,11 @@ export function SetupSuggestionFields({ selection, onAction, disabled = false }:
 /** How many of this size's sets are picked; ids from another size don't count. */
 function pickedSetCount(options: SetupSelectionOptions, selected: Set<number>): number {
   let count = 0;
-  for (const set of options.sets) if (selected.has(set.id)) count += 1;
+  for (const set of options.sets) {
+    if (selected.has(set.id)) {
+      count += 1;
+    }
+  }
   return count;
 }
 

@@ -98,7 +98,9 @@ const MAX_RETRY_AFTER_SECONDS = 24 * 60 * 60;
 /** `Retry-After` in whole seconds, clamped to 1 s – 1 day; 60 s when missing or not a number. */
 export function parseRetryAfterSeconds(header: string | null): number {
   const trimmed = header?.trim() ?? '';
-  if (!/^\d+$/.test(trimmed)) return DEFAULT_RETRY_AFTER_SECONDS;
+  if (!/^\d+$/.test(trimmed)) {
+    return DEFAULT_RETRY_AFTER_SECONDS;
+  }
   return Math.min(MAX_RETRY_AFTER_SECONDS, Math.max(1, Number(trimmed)));
 }
 
@@ -110,15 +112,29 @@ export function failureForResponse(
   payload: ErrorPayload,
   retryAfterHeader: string | null,
 ): MoonBoardImportFailure {
-  if (status === 401) return { kind: 'signed-out' };
+  if (status === 401) {
+    return { kind: 'signed-out' };
+  }
   // A backend without these routes answers 404: the import is not there yet.
-  if (status === 404) return { kind: 'not-open' };
-  if (status === 409) return { kind: 'not-linked' };
-  if (status === 422) return { kind: 'wrong-login' };
-  if (status === 429) return { kind: 'rate-limited', retryAfterSeconds: parseRetryAfterSeconds(retryAfterHeader) };
+  if (status === 404) {
+    return { kind: 'not-open' };
+  }
+  if (status === 409) {
+    return { kind: 'not-linked' };
+  }
+  if (status === 422) {
+    return { kind: 'wrong-login' };
+  }
+  if (status === 429) {
+    return { kind: 'rate-limited', retryAfterSeconds: parseRetryAfterSeconds(retryAfterHeader) };
+  }
   if (status === 503) {
-    if (payload.code === MOONBOARD_IMPORT_CLOSED_CODE) return { kind: 'not-open' };
-    if (payload.error === MOONBOARD_LINKING_NOT_AVAILABLE_ERROR) return { kind: 'not-open' };
+    if (payload.code === MOONBOARD_IMPORT_CLOSED_CODE) {
+      return { kind: 'not-open' };
+    }
+    if (payload.error === MOONBOARD_LINKING_NOT_AVAILABLE_ERROR) {
+      return { kind: 'not-open' };
+    }
     if (payload.error === MOONBOARD_VERIFICATION_UNAVAILABLE_ERROR) {
       return { kind: 'moonboard-unavailable', retryAfterSeconds: parseRetryAfterSeconds(retryAfterHeader) };
     }
@@ -128,14 +144,22 @@ export function failureForResponse(
 
 /** Accepts only the documented status shape; anything else is a failed read. */
 export function parseMoonBoardImportStatus(value: unknown): MoonBoardImportStatus {
-  if (typeof value !== 'object' || value === null) throw new MoonBoardImportError({ kind: 'failed' });
+  if (typeof value !== 'object' || value === null) {
+    throw new MoonBoardImportError({ kind: 'failed' });
+  }
   const record = value as Record<string, unknown>;
-  if (typeof record.linked !== 'boolean') throw new MoonBoardImportError({ kind: 'failed' });
+  if (typeof record.linked !== 'boolean') {
+    throw new MoonBoardImportError({ kind: 'failed' });
+  }
   // Fails closed: only a boolean true opens the import.
   const importOpen = record.importOpen === true;
   const importRecord = record.import;
-  if (importRecord === null || importRecord === undefined) return { linked: record.linked, importOpen, import: null };
-  if (typeof importRecord !== 'object') throw new MoonBoardImportError({ kind: 'failed' });
+  if (importRecord === null || importRecord === undefined) {
+    return { linked: record.linked, importOpen, import: null };
+  }
+  if (typeof importRecord !== 'object') {
+    throw new MoonBoardImportError({ kind: 'failed' });
+  }
   const job = importRecord as Record<string, unknown>;
   if (
     typeof job.requestId !== 'string' ||

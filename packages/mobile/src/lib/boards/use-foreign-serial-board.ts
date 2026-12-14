@@ -40,9 +40,13 @@ export function useForeignSerialBoard(
   const { data } = useBoardsBySerialNumbers(debouncedSerial ? [debouncedSerial] : []);
 
   return useMemo(() => {
-    if (!data || data.length === 0) return null;
+    if (!data || data.length === 0) {
+      return null;
+    }
     const candidates = selectForeignSerialBoards(data, config ?? null, currentBoardUuid);
-    if (!config) return candidates[0] ?? null;
+    if (!config) {
+      return candidates[0] ?? null;
+    }
     return candidates.find((board) => boardConfigMatches(board, config)) ?? null;
   }, [data, currentBoardUuid, config]);
 }

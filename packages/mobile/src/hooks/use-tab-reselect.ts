@@ -35,12 +35,18 @@ export function useTabReselect(onReselect: () => void): void {
 
   useEffect(() => {
     const tabNavigation = navigation.getParent<TabNavigation | undefined>();
-    if (tabNavigation == null) return;
+    if (tabNavigation == null) {
+      return;
+    }
 
     let frame: number | null = null;
     const unsubscribe = tabNavigation.addListener('tabPress', (event) => {
-      if (event.data?.isPrevented || !navigation.isFocused()) return;
-      if (frame !== null) cancelAnimationFrame(frame);
+      if (event.data?.isPrevented || !navigation.isFocused()) {
+        return;
+      }
+      if (frame !== null) {
+        cancelAnimationFrame(frame);
+      }
       frame = requestAnimationFrame(() => {
         frame = null;
         handleReselect();
@@ -49,7 +55,9 @@ export function useTabReselect(onReselect: () => void): void {
 
     return () => {
       unsubscribe();
-      if (frame !== null) cancelAnimationFrame(frame);
+      if (frame !== null) {
+        cancelAnimationFrame(frame);
+      }
     };
   }, [navigation]);
 }

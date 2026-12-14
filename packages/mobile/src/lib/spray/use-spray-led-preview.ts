@@ -54,7 +54,9 @@ export function useSprayLedPreviewForSettings(
     allLitNow.current = false;
     allLitIndices.current = undefined;
     setChaseIndex(null);
-    if (!enabled || !url) return;
+    if (!enabled || !url) {
+      return;
+    }
     const credentialGeneration = getCredentialGeneration();
     let cancelled = false;
     let dispose: (() => void) | undefined;
@@ -67,7 +69,9 @@ export function useSprayLedPreviewForSettings(
       runtime.current = current;
       setAvailable(true);
       const subscription = AppState.addEventListener('change', (next) => {
-        if (next === 'active') return;
+        if (next === 'active') {
+          return;
+        }
         const generation = ++current.generation;
         setAllLit(false);
         allLitNow.current = false;
@@ -79,7 +83,9 @@ export function useSprayLedPreviewForSettings(
         void session
           .stop()
           .then(() => {
-            if (current.active && current.generation === generation) setState('idle');
+            if (current.active && current.generation === generation) {
+              setState('idle');
+            }
           })
           .catch((failure: unknown) => {
             if (current.active && current.generation === generation) {
@@ -91,7 +97,9 @@ export function useSprayLedPreviewForSettings(
       const credentials = subscribeToCredentialChanges(() => {
         current.active = false;
         current.generation++;
-        if (runtime.current === current) runtime.current = null;
+        if (runtime.current === current) {
+          runtime.current = null;
+        }
         setAvailable(false);
         void session.detach().catch(() => undefined);
       });
@@ -100,7 +108,9 @@ export function useSprayLedPreviewForSettings(
         const wasActive = current.active;
         current.active = false;
         current.generation++;
-        if (runtime.current === current) runtime.current = null;
+        if (runtime.current === current) {
+          runtime.current = null;
+        }
         subscription.remove();
         void (wasActive ? session.close() : session.detach()).catch(() => undefined);
       };
@@ -108,8 +118,9 @@ export function useSprayLedPreviewForSettings(
     if (controllerType === 'wled-ble') {
       void loadSprayLedDriver(controllerType)
         .then((driver) => {
-          if (!cancelled && credentialGeneration === getCredentialGeneration())
+          if (!cancelled && credentialGeneration === getCredentialGeneration()) {
             attach(createLedPreviewSession(driver, url, lighting.current));
+          }
         })
         .catch(() => undefined);
     } else {
@@ -132,7 +143,9 @@ export function useSprayLedPreviewForSettings(
       finishedState: SprayLedPreviewState,
     ) => {
       const current = runtime.current;
-      if (!current?.active) return false;
+      if (!current?.active) {
+        return false;
+      }
       const generation = ++current.generation;
       setError(null);
       setState(nextState);
@@ -141,7 +154,9 @@ export function useSprayLedPreviewForSettings(
       setChaseIndex(null);
       try {
         const completed = await operation(current, generation);
-        if (!current.active || current.generation !== generation) return false;
+        if (!current.active || current.generation !== generation) {
+          return false;
+        }
         setState(completed ? finishedState : 'idle');
         // A finished or interrupted row test no longer lights one LED.
         setChaseIndex(null);
@@ -171,8 +186,9 @@ export function useSprayLedPreviewForSettings(
         !Number.isInteger(count) ||
         count < 1 ||
         count > MAX_LED_POSITIONS
-      )
+      ) {
         return 'unavailable';
+      }
       let restoredSingle = false;
       const completed = await run(
         'sending',
@@ -180,8 +196,12 @@ export function useSprayLedPreviewForSettings(
           try {
             return await current.session.show(Array.from({ length: count }, (_, offset) => firstIndex + offset));
           } catch (failure) {
-            if (!(failure instanceof LedControllerError) || failure.code !== 'invalid-indices') throw failure;
-            if (!current.active || current.generation !== generation || !current.session.isOwner()) return false;
+            if (!(failure instanceof LedControllerError) || failure.code !== 'invalid-indices') {
+              throw failure;
+            }
+            if (!current.active || current.generation !== generation || !current.session.isOwner()) {
+              return false;
+            }
             restoredSingle = await current.session.show([firstIndex]);
             return restoredSingle;
           }
@@ -203,7 +223,9 @@ export function useSprayLedPreviewForSettings(
   /** Without indices, test the entire controller strip. The editor supplies its wired photo LEDs. */
   const lightAll = useCallback(
     (indices?: readonly number[]) => {
-      if (indices?.length === 0) return Promise.resolve(false);
+      if (indices?.length === 0) {
+        return Promise.resolve(false);
+      }
       const requestedIndices = indices === undefined ? undefined : [...indices];
       return run(
         'sending',
@@ -214,8 +236,9 @@ export function useSprayLedPreviewForSettings(
             const completed = await (requestedIndices
               ? current.session.show(requestedIndices)
               : current.session.lightAll());
-            if (!completed || !current.active || current.generation !== generation || !current.session.isOwner())
+            if (!completed || !current.active || current.generation !== generation || !current.session.isOwner()) {
               return false;
+            }
             // A slider or timer change can land while the controller is replying.
             // Repeat the same selection with the session's latest options.
           } while (appliedRevision !== lightingRevision.current);
@@ -233,10 +256,14 @@ export function useSprayLedPreviewForSettings(
   // shows it straight away, anything else from its next lighting.
   useEffect(() => {
     const current = runtime.current;
-    if (!current?.active) return;
+    if (!current?.active) {
+      return;
+    }
     current.session.setLighting({ brightness, autoOffMinutes });
     lightingRevision.current++;
-    if (allLitNow.current && current.session.isOwner()) void lightAll(allLitIndices.current);
+    if (allLitNow.current && current.session.isOwner()) {
+      void lightAll(allLitIndices.current);
+    }
   }, [brightness, autoOffMinutes, lightAll]);
   const clear = useCallback(() => run('stopping', (current) => current.session.clear(), 'idle'), [run]);
   const stop = useCallback(() => run('stopping', (current) => current.session.stop(), 'idle'), [run]);
@@ -247,15 +274,27 @@ export function useSprayLedPreviewForSettings(
         'chasing',
         async (current, generation) => {
           for (const [position, index] of ordered.entries()) {
-            if (!current.active || current.generation !== generation) return false;
-            if (position > 0 && !current.session.isOwner()) return false;
+            if (!current.active || current.generation !== generation) {
+              return false;
+            }
+            if (position > 0 && !current.session.isOwner()) {
+              return false;
+            }
             const started = Date.now();
-            if (!(await current.session.show([index]))) return false;
-            if (current.active && current.generation === generation) setChaseIndex(index);
+            if (!(await current.session.show([index]))) {
+              return false;
+            }
+            if (current.active && current.generation === generation) {
+              setChaseIndex(index);
+            }
             const delay = Math.max(0, 100 - (Date.now() - started));
-            if (delay) await new Promise<void>((resolve) => setTimeout(resolve, delay));
+            if (delay) {
+              await new Promise<void>((resolve) => setTimeout(resolve, delay));
+            }
           }
-          if (!current.active || current.generation !== generation) return false;
+          if (!current.active || current.generation !== generation) {
+            return false;
+          }
           return current.session.stop();
         },
         'idle',

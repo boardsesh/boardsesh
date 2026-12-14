@@ -51,7 +51,9 @@ export function findLostHoldIds(sourceFrames: readonly LitUpHoldsMap[], liveHold
   for (const frame of sourceFrames) {
     for (const [holdKey, hold] of Object.entries(frame)) {
       const holdId = Number(holdKey);
-      if (hold.state !== 'OFF' && !liveHoldIds.has(holdId)) lost.add(holdId);
+      if (hold.state !== 'OFF' && !liveHoldIds.has(holdId)) {
+        lost.add(holdId);
+      }
     }
   }
   return [...lost].sort((left, right) => left - right);
@@ -80,7 +82,9 @@ export function useLostHoldGhosts({
   const isSpray = board.boardName === SPRAY_BOARD_NAME;
 
   const lostHoldIds = useMemo(() => {
-    if (!isSpray || !parentClimbUuid || !sourceFrames || !availableHoldIds) return [];
+    if (!isSpray || !parentClimbUuid || !sourceFrames || !availableHoldIds) {
+      return [];
+    }
     return findLostHoldIds(buildInitialFrames(sourceFrames, board.boardName as BoardName), availableHoldIds);
   }, [isSpray, parentClimbUuid, sourceFrames, availableHoldIds, board.boardName]);
 
@@ -111,7 +115,9 @@ export function useLostHoldGhosts({
   );
 
   const allGhosts = useMemo(() => {
-    if (lostHoldsQuery.status !== 'ready' || !wall || lostHoldIds.length === 0) return NO_GHOSTS;
+    if (lostHoldsQuery.status !== 'ready' || !wall || lostHoldIds.length === 0) {
+      return NO_GHOSTS;
+    }
     const lost = new Set(lostHoldIds);
     // Onto the picture the live holds are drawn on: the photo through the
     // inverse homography, or a generated look by its scale.
@@ -127,7 +133,9 @@ export function useLostHoldGhosts({
           outline: lostHold.outline,
         })),
     );
-    if (!photoHolds || photoHolds.length === 0) return NO_GHOSTS;
+    if (!photoHolds || photoHolds.length === 0) {
+      return NO_GHOSTS;
+    }
     return photoHolds.map(({ id, cx, cy, r, outline }) => ({ id, cx, cy, r, outline }));
   }, [lostHoldsQuery, wall, lostHoldIds]);
 

@@ -14,7 +14,9 @@ describe('local startup collector', () => {
     let timestamp = 1;
     const collector = createStartupCollector(true, () => timestamp++);
     expect(collector.mark('home.useful.commit', 'offline')).toBe(true);
-    for (let render = 0; render < 200; render++) collector.mark('home.useful.commit', 'content');
+    for (let render = 0; render < 200; render++) {
+      collector.mark('home.useful.commit', 'content');
+    }
     collector.snapshot()[0].timestampMs = 999;
     expect(collector.snapshot()).toEqual([{ name: 'home.useful.commit', timestampMs: 1, outcome: 'offline' }]);
   });

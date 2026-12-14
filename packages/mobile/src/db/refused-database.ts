@@ -34,15 +34,21 @@ const refusedByConnection = new WeakMap<SQLiteDatabase, SQLiteDatabase>();
 
 export function refuseDatabase(connection: SQLiteDatabase, downgrade: SchemaDowngrade): SQLiteDatabase {
   const existing = refusedByConnection.get(connection);
-  if (existing !== undefined) return existing;
+  if (existing !== undefined) {
+    return existing;
+  }
 
   const refused = new Proxy(connection, {
     get(target, property) {
       const member: unknown = Reflect.get(target, property, target);
-      if (typeof property === 'symbol' || typeof member !== 'function') return member;
+      if (typeof property === 'symbol' || typeof member !== 'function') {
+        return member;
+      }
       return () => {
         const error = new SchemaNewerThanAppError(downgrade.storedVersion, downgrade.supportedVersion);
-        if (property.endsWith('Async')) return Promise.reject(error);
+        if (property.endsWith('Async')) {
+          return Promise.reject(error);
+        }
         throw error;
       };
     },

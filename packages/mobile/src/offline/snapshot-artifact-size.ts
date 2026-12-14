@@ -51,6 +51,8 @@ export function requiredArtifactFreeBytes(artifacts: readonly ArtifactSize[], re
  * its exact size like a layout file.
  */
 export function expectedDecodedBytesFor(entry: ArtifactSize): number | undefined {
-  if (typeof entry.uncompressedBytes === 'number' && entry.uncompressedBytes > 0) return entry.uncompressedBytes;
+  if (typeof entry.uncompressedBytes === 'number' && entry.uncompressedBytes > 0) {
+    return entry.uncompressedBytes;
+  }
   return entry.contentEncoding === 'identity' ? entry.bytes : undefined;
 }

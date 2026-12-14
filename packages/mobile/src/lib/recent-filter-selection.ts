@@ -28,5 +28,7 @@ export function applyRecentFilterById(
   onApplyRecent: ApplyRecentFilter,
 ): void {
   const recent = recents.find((entry) => entry.id === id);
-  if (recent) onApplyRecent(recent.filters, recent.searchText);
+  if (recent) {
+    onApplyRecent(recent.filters, recent.searchText);
+  }
 }

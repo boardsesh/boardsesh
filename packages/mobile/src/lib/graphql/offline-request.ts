@@ -233,7 +233,9 @@ async function searchUnavailableReason(
   db: SQLiteDatabase,
   { input }: SearchClimbsQueryVariables,
 ): Promise<OfflineUnavailableReason> {
-  if (isOfflineSearchSupported(input)) return 'board_not_downloaded';
+  if (isOfflineSearchSupported(input)) {
+    return 'board_not_downloaded';
+  }
   return (await isBoardDownloadedLocally(db, scopeOf(input))) ? 'filter_unsupported' : 'board_not_downloaded';
 }
 
@@ -251,7 +253,9 @@ async function fillSearchRevisionNumbers(
   response: SearchClimbsQueryResponse,
 ): Promise<SearchClimbsQueryResponse> {
   const climbs = await fillClimbRevisionNumbersLocal(db, input.boardName, response.searchClimbs.climbs);
-  if (climbs === response.searchClimbs.climbs) return response;
+  if (climbs === response.searchClimbs.climbs) {
+    return response;
+  }
   return { ...response, searchClimbs: { ...response.searchClimbs, climbs: [...climbs] } };
 }
 
@@ -260,7 +264,9 @@ async function fillDetailRevisionNumbers(
   variables: GetClimbQueryVariables,
   response: GetClimbQueryResponse,
 ): Promise<GetClimbQueryResponse> {
-  if (!response.climb) return response;
+  if (!response.climb) {
+    return response;
+  }
   const [climb] = await fillClimbRevisionNumbersLocal(db, variables.boardName, [response.climb]);
   return climb === response.climb ? response : { ...response, climb };
 }
@@ -284,7 +290,9 @@ export function withLostHoldRule(variables: SearchClimbsQueryVariables): SearchC
   if (wanted) {
     return input.holdIntegrity === wanted ? variables : { ...variables, input: { ...input, holdIntegrity: wanted } };
   }
-  if (input.holdIntegrity == null) return variables;
+  if (input.holdIntegrity == null) {
+    return variables;
+  }
   const { holdIntegrity: _retiredHoldIntegrity, ...inputWithoutHoldIntegrity } = input;
   return { ...variables, input: inputWithoutHoldIntegrity };
 }
@@ -314,7 +322,7 @@ registerOfflineOperation<SearchClimbsQueryVariables, SearchClimbsCountQueryRespo
 
 type LocalClimbDetailResponse = GetClimbQueryResponse & { locallyWithdrawn?: true };
 
-for (const document of [GET_CLIMB, GET_SPRAY_CLIMB])
+for (const document of [GET_CLIMB, GET_SPRAY_CLIMB]) {
   registerOfflineOperation<GetClimbQueryVariables, LocalClimbDetailResponse>({
     document,
     surface: 'climb_detail',
@@ -340,6 +348,7 @@ for (const document of [GET_CLIMB, GET_SPRAY_CLIMB])
     isLocalMiss: (response) => response.climb === null && !response.locallyWithdrawn,
     enrichNetworkResponse: fillDetailRevisionNumbers,
   });
+}
 
 // Setter stats: who set on this board configuration (#5407). No filter-support
 // gate like search has — every predicate SetterStatsInput carries is expressible
@@ -495,7 +504,9 @@ registerOfflineOperation<SimilarClimbsVariables, SimilarClimbsResponse>({
       { boardType: input.boardType, layoutId: input.layoutId, sizeId },
       { parseHoldRows },
     );
-    if (build.status === 'aborted') throw new Error('Similar climbs: holds index build was interrupted');
+    if (build.status === 'aborted') {
+      throw new Error('Similar climbs: holds index build was interrupted');
+    }
     return { similarClimbs: await getSimilarClimbsLocal(db, { ...input, sizeId }, parseHoldRows) };
   },
   offlineFallback: () => ({ similarClimbs: [] }),
@@ -512,8 +523,12 @@ registerOfflineOperation<SimilarClimbsVariables, SimilarClimbsResponse>({
  */
 function offlineReadLane(): OfflineReadLane {
   const reason = getConnectivitySnapshot().reason;
-  if (reason === 'backend_unreachable') return 'backend_unreachable_local';
-  if (reason === 'offline_mode') return 'offline_mode_local';
+  if (reason === 'backend_unreachable') {
+    return 'backend_unreachable_local';
+  }
+  if (reason === 'offline_mode') {
+    return 'offline_mode_local';
+  }
   return 'offline_local';
 }
 
@@ -560,7 +575,9 @@ export async function offlineAwareRequest<TResponse>(
   const credentialGeneration = getCredentialGeneration();
   const localAllowed = () => getCredentialGeneration() === credentialGeneration;
   const assertNotCancelled = () => {
-    if (signal?.aborted) throw createAbortError('Request cancelled');
+    if (signal?.aborted) {
+      throw createAbortError('Request cancelled');
+    }
   };
   assertNotCancelled();
   if (operation?.networkPolicy === 'local-only') {
@@ -572,7 +589,9 @@ export async function offlineAwareRequest<TResponse>(
   function finishLocal(response: TResponse, lane: OfflineReadLane, localMiss: boolean): TResponse {
     assertNotCancelled();
     if (!localAllowed()) {
-      if (operation?.offlineFallback) return operation.offlineFallback() as TResponse;
+      if (operation?.offlineFallback) {
+        return operation.offlineFallback() as TResponse;
+      }
       throw createAbortError('Privacy changed during climb request');
     }
     if (operation && variables !== undefined && !localMiss) {
@@ -608,10 +627,14 @@ export async function offlineAwareRequest<TResponse>(
         }
       }
       assertNotCancelled();
-      if (!localAllowed() && !operation.offlineFallback) throw createAbortError('Privacy changed during climb request');
+      if (!localAllowed() && !operation.offlineFallback) {
+        throw createAbortError('Privacy changed during climb request');
+      }
       if (!isOnline && !localServiceable) {
         const input = (variables as { input?: { onlyFollowedAuthors?: boolean } } | undefined)?.input;
-        if (operation.offlineFallback && input?.onlyFollowedAuthors) throw new FollowedAuthorsUnavailableError();
+        if (operation.offlineFallback && input?.onlyFollowedAuthors) {
+          throw new FollowedAuthorsUnavailableError();
+        }
         if (variables !== undefined) {
           recordOfflineReadUnavailable({
             reason: localDb
@@ -622,7 +645,9 @@ export async function offlineAwareRequest<TResponse>(
             connectivityReason: getConnectivitySnapshot().reason,
           });
         }
-        if (operation.offlineFallback) return operation.offlineFallback() as TResponse;
+        if (operation.offlineFallback) {
+          return operation.offlineFallback() as TResponse;
+        }
       }
     }
   }
@@ -637,12 +662,16 @@ export async function offlineAwareRequest<TResponse>(
       ? await getHttpClient().request<TResponse>({ document, variables: sentVariables, signal })
       : await getHttpClient().request<TResponse>(document, sentVariables);
     assertNotCancelled();
-    if (operation && !localAllowed()) throw createAbortError('Privacy changed during climb request');
+    if (operation && !localAllowed()) {
+      throw createAbortError('Privacy changed during climb request');
+    }
     const response = localAllowed()
       ? await enrichNetworkResponse(operation, localDb, variables, networkResponse)
       : networkResponse;
     assertNotCancelled();
-    if (operation && !localAllowed()) throw createAbortError('Privacy changed during climb request');
+    if (operation && !localAllowed()) {
+      throw createAbortError('Privacy changed during climb request');
+    }
     return response;
   } catch (networkError) {
     assertNotCancelled();
@@ -651,8 +680,9 @@ export async function offlineAwareRequest<TResponse>(
       networkError instanceof Error &&
       networkError.name === 'AbortError' &&
       !isGraphqlRequestTimeoutError(networkError)
-    )
+    ) {
       throw networkError;
+    }
     // Preserve catalogue rescue behavior. User reads rescue only genuine
     // unavailability, never a server's authorization/validation rejection.
     const canRescue =
@@ -706,10 +736,16 @@ async function enrichNetworkResponse<TResponse>(
   variables: Variables | undefined,
   networkResponse: TResponse,
 ): Promise<TResponse> {
-  if (!operation?.enrichNetworkResponse || variables === undefined) return networkResponse;
-  if (!isOfflineEngineEnabled()) return networkResponse;
+  if (!operation?.enrichNetworkResponse || variables === undefined) {
+    return networkResponse;
+  }
+  if (!isOfflineEngineEnabled()) {
+    return networkResponse;
+  }
   const db = resolvedDb ?? getDatabaseHandle();
-  if (!db) return networkResponse;
+  if (!db) {
+    return networkResponse;
+  }
 
   let budgetTimer: ReturnType<typeof setTimeout> | undefined;
   const budget = new Promise<TResponse>((resolve) => {
@@ -783,6 +819,8 @@ async function localOnlyRequest<TResponse>(
       connectivityReason: getConnectivitySnapshot().reason,
     });
   }
-  if (operation.offlineFallback) return operation.offlineFallback() as TResponse;
+  if (operation.offlineFallback) {
+    return operation.offlineFallback() as TResponse;
+  }
   throw new Error('Local-only operation has no serviceable local source');
 }

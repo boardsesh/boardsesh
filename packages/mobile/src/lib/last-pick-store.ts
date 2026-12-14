@@ -61,11 +61,15 @@ let pick: LastPick | null = null;
 const listeners = new Set<() => void>();
 
 function emit(): void {
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 function sameBoard(left: BoardConfig | null | undefined, right: BoardConfig | null | undefined): boolean {
-  if (!left || !right) return !left && !right;
+  if (!left || !right) {
+    return !left && !right;
+  }
   return (
     left.boardName === right.boardName &&
     left.layoutId === right.layoutId &&
@@ -76,8 +80,12 @@ function sameBoard(left: BoardConfig | null | undefined, right: BoardConfig | nu
 }
 
 function samePick(left: LastPick | null, right: LastPick | null): boolean {
-  if (left === right) return true;
-  if (!left || !right) return false;
+  if (left === right) {
+    return true;
+  }
+  if (!left || !right) {
+    return false;
+  }
   return (
     left.item === right.item &&
     left.suggestionSource === right.suggestionSource &&
@@ -94,14 +102,18 @@ function samePick(left: LastPick | null, right: LastPick | null): boolean {
 /** Record the climber's latest pick. The same pick again changes nothing, so the bar doesn't re-render. */
 export function setLastPick(input: LastPickInput): void {
   const next: LastPick = { ...input, generation: getCredentialGeneration() };
-  if (samePick(pick, next)) return;
+  if (samePick(pick, next)) {
+    return;
+  }
   pick = next;
   emit();
 }
 
 /** The bar's Mirror on a pick: the flip the player shows when it reopens. */
 export function setLastPickMirrored(mirrored: boolean): void {
-  if (!pick || pick.mirrored === mirrored) return;
+  if (!pick || pick.mirrored === mirrored) {
+    return;
+  }
   pick = { ...pick, mirrored };
   emit();
 }
@@ -114,14 +126,18 @@ export function setLastPickMirrored(mirrored: boolean): void {
  * A pick made under any other current is left as it is.
  */
 export function carryLastPickOverRestore(currentBefore: string | null, restoredCurrent: string | null): void {
-  if (!pick || currentBefore === restoredCurrent || pick.currentAtPick !== currentBefore) return;
+  if (!pick || currentBefore === restoredCurrent || pick.currentAtPick !== currentBefore) {
+    return;
+  }
   pick = { ...pick, currentAtPick: restoredCurrent };
   emit();
 }
 
 /** The pick is over: the bar shows the queue's current climb. */
 export function clearLastPick(): void {
-  if (!pick) return;
+  if (!pick) {
+    return;
+  }
   pick = null;
   emit();
 }
@@ -172,9 +188,15 @@ export function resolveBarPick(
   currentItemUuid: string | null,
   generation: number = getCredentialGeneration(),
 ): LastPick | null {
-  if (!stored || stored.generation !== generation) return null;
-  if (stored.currentAtPick !== currentItemUuid) return null;
-  if (stored.item.uuid === currentItemUuid) return null;
+  if (!stored || stored.generation !== generation) {
+    return null;
+  }
+  if (stored.currentAtPick !== currentItemUuid) {
+    return null;
+  }
+  if (stored.item.uuid === currentItemUuid) {
+    return null;
+  }
   return stored;
 }
 

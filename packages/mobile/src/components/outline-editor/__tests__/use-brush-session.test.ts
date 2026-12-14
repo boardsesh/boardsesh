@@ -35,7 +35,9 @@ describe('brush session undo', () => {
     const fresh = renderHook(useBrushSession);
     const first = edited.result.current.applyStroke(STROKE);
     expect(first.ok).toBe(true);
-    if (!first.ok) return;
+    if (!first.ok) {
+      return;
+    }
     const beforeResize = edited.result.current.snapshot();
     expect(beforeResize).not.toBeNull();
     edited.result.current.applyStroke({
@@ -63,7 +65,9 @@ it('does not resurrect a neck-trimmed lobe when the next stroke widens its forme
     strokeBoardPx: [90, 80, 90, 76],
   });
   expect(first.ok).toBe(true);
-  if (!first.ok) return;
+  if (!first.ok) {
+    return;
+  }
   expect(pointInRing(first.outlineBoardPx, 147, 100)).toBe(false);
   const second = edited.result.current.applyStroke({
     ...STROKE,
@@ -71,7 +75,9 @@ it('does not resurrect a neck-trimmed lobe when the next stroke widens its forme
     strokeBoardPx: [118, 100, 136, 100],
   });
   expect(second.ok).toBe(true);
-  if (!second.ok) return;
+  if (!second.ok) {
+    return;
+  }
   expect(pointInRing(second.outlineBoardPx, 134, 100)).toBe(true);
   expect(pointInRing(second.outlineBoardPx, 147, 100)).toBe(false);
 });

@@ -68,25 +68,41 @@ export function buildQuickGridTiles<Playlist extends QuickGridPlaylist>({
   const tiles: QuickGridTile<Playlist>[] = [];
   const seen = new Set<string>();
   for (const playlist of saved) {
-    if (tiles.length >= limit) return tiles;
-    if (seen.has(playlist.uuid)) continue;
+    if (tiles.length >= limit) {
+      return tiles;
+    }
+    if (seen.has(playlist.uuid)) {
+      continue;
+    }
     seen.add(playlist.uuid);
     tiles.push({ kind: 'saved', playlist });
   }
   for (const playlist of own) {
-    if (tiles.length >= limit) return tiles;
-    if (seen.has(playlist.uuid) || playlist.climbCount === 0) continue;
+    if (tiles.length >= limit) {
+      return tiles;
+    }
+    if (seen.has(playlist.uuid) || playlist.climbCount === 0) {
+      continue;
+    }
     seen.add(playlist.uuid);
     tiles.push({ kind: 'own', playlist });
   }
   for (const smartList of smart) {
-    if (tiles.length >= limit) return tiles;
-    if (smartList.count > 0) tiles.push({ kind: 'smart', smart: smartList });
+    if (tiles.length >= limit) {
+      return tiles;
+    }
+    if (smartList.count > 0) {
+      tiles.push({ kind: 'smart', smart: smartList });
+    }
   }
   const emptyFill = Math.min(limit, QUICK_GRID_EMPTY_FILL);
   for (const smartList of smart) {
-    if (tiles.length >= emptyFill) break;
-    if (smartList.count <= 0) tiles.push({ kind: 'smart', smart: smartList });
+    if (tiles.length >= emptyFill) {
+      break;
+    }
+    if (smartList.count <= 0) {
+      tiles.push({ kind: 'smart', smart: smartList });
+    }
   }
   return tiles;
 }
@@ -148,7 +164,9 @@ export function withoutRepeatedLists<Playlist extends RepeatablePlaylist>(
   return playlists.filter((playlist) => {
     const board = boardOf?.(playlist) ?? '';
     const key = `${playlist.creatorId}\u0000${playlist.name.trim().toLocaleLowerCase()}\u0000${board}`;
-    if (seen.has(key)) return false;
+    if (seen.has(key)) {
+      return false;
+    }
     seen.add(key);
     return true;
   });
@@ -177,7 +195,9 @@ function mixBoardWords(name: string): string {
  */
 export function mixSizeName(mix: MixNameAndBoard): string | null {
   const boardName = toBoardName(mix.boardType);
-  if (!boardName || mix.layoutId == null) return null;
+  if (!boardName || mix.layoutId == null) {
+    return null;
+  }
   return generatedPlaylistNamedSize(boardName, mix.layoutId, mixBoardWords(mix.name));
 }
 
@@ -240,7 +260,9 @@ export function mixesForBoard<Mix extends AngledMix>(
     const key = groupOf(mix);
     const fit = mixFit(mix, preference);
     const current = chosen.get(key);
-    if (!current || fit > current.fit) chosen.set(key, { mix, fit });
+    if (!current || fit > current.fit) {
+      chosen.set(key, { mix, fit });
+    }
   }
   const kept = new Set(Array.from(chosen.values(), (entry) => entry.mix));
   return mixes.filter((mix) => kept.has(mix));
@@ -262,8 +284,14 @@ export function mixesNeedingSize<Mix extends AngledMix & { uuid: string }>(
   }
   const needing = new Set<string>();
   for (const group of byLook.values()) {
-    if (group.length < 2) continue;
-    for (const mix of group) if (mixSizeName(mix)) needing.add(mix.uuid);
+    if (group.length < 2) {
+      continue;
+    }
+    for (const mix of group) {
+      if (mixSizeName(mix)) {
+        needing.add(mix.uuid);
+      }
+    }
   }
   return needing;
 }
@@ -285,7 +313,9 @@ export function pickDiscoverHero<Candidate extends HeroCandidate>(
   preference: MixPreference,
 ): Candidate | null {
   const first = candidates[0];
-  if (!first) return null;
+  if (!first) {
+    return null;
+  }
   const hasCrowdFavorites = candidates.some(isCrowdFavorites);
   const firstKind = generatedPlaylistDisplay(first.name).title;
   let best: { candidate: Candidate; fit: number } | null = null;
@@ -293,9 +323,13 @@ export function pickDiscoverHero<Candidate extends HeroCandidate>(
     const inKind = hasCrowdFavorites
       ? isCrowdFavorites(candidate)
       : generatedPlaylistDisplay(candidate.name).title === firstKind;
-    if (!inKind) continue;
+    if (!inKind) {
+      continue;
+    }
     const fit = mixFit(candidate, preference);
-    if (!best || fit > best.fit) best = { candidate, fit };
+    if (!best || fit > best.fit) {
+      best = { candidate, fit };
+    }
   }
   return best?.candidate ?? first;
 }

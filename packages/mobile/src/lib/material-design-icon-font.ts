@@ -13,9 +13,13 @@ export function isMaterialDesignIconFontReady(): boolean {
 }
 
 function markFontRegistered(): void {
-  if (fontRegistered) return;
+  if (fontRegistered) {
+    return;
+  }
   fontRegistered = true;
-  for (const listener of registrationListeners) listener();
+  for (const listener of registrationListeners) {
+    listener();
+  }
 }
 
 export function subscribeToMaterialDesignIconFont(listener: () => void): () => void {
@@ -33,7 +37,9 @@ export function loadMaterialDesignIconFont(): Promise<void> {
     markFontRegistered();
     return Promise.resolve();
   }
-  if (registrationPromise) return registrationPromise;
+  if (registrationPromise) {
+    return registrationPromise;
+  }
 
   registrationPromise = Promise.resolve()
     .then(() => loadAsync(materialDesignIconFonts))

@@ -179,11 +179,15 @@ export function useActivateBoard({
 
   return useCallback(
     async (board: UserBoard, pick?: ActivateBoardPick) => {
-      if (haptic) hapticSelection();
+      if (haptic) {
+        hapticSelection();
+      }
       try {
         // Persists to AsyncStorage + the ['activeBoard'] cache.
         const activated = await setActiveBoard(board);
-        if (activated === false) return;
+        if (activated === false) {
+          return;
+        }
 
         if (source === 'onboarding') {
           // The real activation metric — board history turns on the moment a
@@ -204,7 +208,9 @@ export function useActivateBoard({
           });
         }
       } catch (error: unknown) {
-        if (writeFailure === 'rethrow') throw error;
+        if (writeFailure === 'rethrow') {
+          throw error;
+        }
         showToast(t('mobile.boardSwitchError'), 'error');
         return;
       }
@@ -212,7 +218,9 @@ export function useActivateBoard({
       // A box the picker's In range slot heard but could not name, which the
       // climber set off to find: a bound board of its type is that box, here or
       // on whichever route got them here. Never rejects.
-      if (recognizesHeldBox) void consumePendingBoardRecognition(board);
+      if (recognizesHeldBox) {
+        void consumePendingBoardRecognition(board);
+      }
 
       if (onBound) {
         try {
@@ -245,8 +253,11 @@ export function useActivateBoard({
       try {
         if (source === 'onboarding' && shouldShowLink(board.boardType)) {
           router.replace({ pathname: '/onboarding', params: { step: 'link', boardType: board.boardType } });
-        } else if (navigate) navigate();
-        else router.dismissTo(returnTo);
+        } else if (navigate) {
+          navigate();
+        } else {
+          router.dismissTo(returnTo);
+        }
       } catch (error: unknown) {
         reportError(error);
       }
@@ -256,7 +267,9 @@ export function useActivateBoard({
       // download. Re-selecting a board already in My Boards is a no-op for follow.
       // Fire-and-forget: its own errors are handled inside and intentionally
       // don't reach the catch above, which only guards the bind.
-      if (adopt && !isLocalOnly) void adoptFoundBoard(board);
+      if (adopt && !isLocalOnly) {
+        void adoptFoundBoard(board);
+      }
     },
     [
       setActiveBoard,

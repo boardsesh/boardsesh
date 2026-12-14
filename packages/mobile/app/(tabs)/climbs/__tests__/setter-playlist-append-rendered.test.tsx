@@ -77,9 +77,15 @@ vi.mock('react-native', () => ({
     accessibilityLabel?: string;
   }) => {
     const attrs: Record<string, unknown> = {};
-    if (pointerEvents) attrs['data-pointer-events'] = pointerEvents;
-    if (onLayout) attrs['data-has-layout'] = 'true';
-    if (accessibilityLabel) attrs['aria-label'] = accessibilityLabel;
+    if (pointerEvents) {
+      attrs['data-pointer-events'] = pointerEvents;
+    }
+    if (onLayout) {
+      attrs['data-has-layout'] = 'true';
+    }
+    if (accessibilityLabel) {
+      attrs['aria-label'] = accessibilityLabel;
+    }
     return createElement('div', attrs, children);
   },
   Pressable: ({

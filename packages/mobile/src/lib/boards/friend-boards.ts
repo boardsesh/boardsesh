@@ -56,7 +56,9 @@ export function friendBoardToItem(
 ): DiscoveryBoardItem | null {
   const { preview, viewerAccess } = friendBoard;
   const boardName = toBoardName(preview.boardType);
-  if (boardName === null) return null;
+  if (boardName === null) {
+    return null;
+  }
   return {
     key: preview.uuid,
     boardName,
@@ -84,10 +86,14 @@ export function friendsShelfBoards(
   const shelf: FriendBoard[] = [];
   for (const friendBoard of friendBoards) {
     const uuid = friendBoard.preview.uuid;
-    if (yourBoardUuids.has(uuid) || seen.has(uuid)) continue;
+    if (yourBoardUuids.has(uuid) || seen.has(uuid)) {
+      continue;
+    }
     seen.add(uuid);
     shelf.push(friendBoard);
-    if (shelf.length >= max) break;
+    if (shelf.length >= max) {
+      break;
+    }
   }
   return shelf;
 }
@@ -104,8 +110,12 @@ export type FriendBoardListCell =
     };
 
 function cellPosition(index: number, count: number): GroupedCellPosition {
-  if (count <= 1) return 'only';
-  if (index === 0) return 'first';
+  if (count <= 1) {
+    return 'only';
+  }
+  if (index === 0) {
+    return 'first';
+  }
   return index === count - 1 ? 'last' : 'middle';
 }
 
@@ -126,10 +136,14 @@ export function friendBoardListCells(
   const seen = new Set<string>();
   for (const friendBoard of friendBoards) {
     const uuid = friendBoard.preview.uuid;
-    if (seen.has(uuid)) continue;
+    if (seen.has(uuid)) {
+      continue;
+    }
     seen.add(uuid);
     const item = friendBoardToItem(friendBoard, { includeOwner: false, copy, activeUuid });
-    if (item === null) continue;
+    if (item === null) {
+      continue;
+    }
     const ownerId = friendBoard.owner.userId;
     let group = groups.get(ownerId);
     if (!group) {
@@ -178,8 +192,14 @@ export function friendBoardsEmptyKind({
   query: string;
   boardCount: number;
 }): FriendBoardsEmptyKind | null {
-  if (boardCount > 0) return null;
-  if (offline) return 'offline';
-  if (query.length > 0) return 'no_match';
+  if (boardCount > 0) {
+    return null;
+  }
+  if (offline) {
+    return 'offline';
+  }
+  if (query.length > 0) {
+    return 'no_match';
+  }
   return 'no_boards';
 }

@@ -42,8 +42,12 @@ export type AddBoardRouteContext = {
 
 export function addBoardRoute(kind: BoardPickerAddKind, context: AddBoardRouteContext): AddBoardRoute {
   const params: Record<string, string> = {};
-  if (context.returnTo !== undefined) params.returnTo = context.returnTo;
-  if (context.source !== undefined) params.source = context.source;
+  if (context.returnTo !== undefined) {
+    params.returnTo = context.returnTo;
+  }
+  if (context.source !== undefined) {
+    params.source = context.source;
+  }
   switch (kind) {
     case 'board':
       if (context.wizardEntry !== undefined) {
@@ -54,12 +58,16 @@ export function addBoardRoute(kind: BoardPickerAddKind, context: AddBoardRouteCo
         });
         return { pathname: '/boards/add', params: where.params };
       }
-      if (context.preset !== undefined) params.preset = context.preset;
+      if (context.preset !== undefined) {
+        params.preset = context.preset;
+      }
       return { pathname: '/boards/create', params };
     case 'spraywall':
       return { pathname: '/boards/spray/new', params };
     case 'gym_map': {
-      if (context.fromPicker) params.from = 'picker';
+      if (context.fromPicker) {
+        params.from = 'picker';
+      }
       // Every caller stands in the picker's stack, so the map is the picker's
       // own copy: the root `/gyms` pushed from in there would stack a second
       // sheet on the picker (gym-page-route.ts).

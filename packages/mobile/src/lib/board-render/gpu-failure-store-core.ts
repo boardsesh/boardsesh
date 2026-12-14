@@ -25,15 +25,23 @@ function isConfigHash(candidate: unknown): candidate is string {
 }
 
 function persistedHashes(candidate: unknown, binaryIdentity: string): string[] {
-  if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) return [];
+  if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) {
+    return [];
+  }
   const record = candidate as Record<string, unknown>;
-  if (record.version !== 1 || record.binaryIdentity !== binaryIdentity) return [];
+  if (record.version !== 1 || record.binaryIdentity !== binaryIdentity) {
+    return [];
+  }
   const hashes = record.configHashes;
   // Check the collection bound before reading any potentially corrupt entry.
-  if (!Array.isArray(hashes) || hashes.length > MAX_PERSISTED_ENTRIES) return [];
+  if (!Array.isArray(hashes) || hashes.length > MAX_PERSISTED_ENTRIES) {
+    return [];
+  }
   const checked: string[] = [];
   for (const hash of hashes) {
-    if (!isConfigHash(hash)) return [];
+    if (!isConfigHash(hash)) {
+      return [];
+    }
     checked.push(hash);
   }
   return checked;
@@ -59,19 +67,25 @@ export function createGpuFailureStore({
 
   const notify = (hydrated = snapshot.hydrated, unavailable = snapshot.unavailable) => {
     snapshot = { hydrated, unavailable, keys };
-    for (const listener of listeners) listener();
+    for (const listener of listeners) {
+      listener();
+    }
   };
 
   const trim = (hashes: Set<string>) => {
     while (hashes.size > maxEntries) {
       const oldest = hashes.values().next().value;
-      if (oldest !== undefined) hashes.delete(oldest);
+      if (oldest !== undefined) {
+        hashes.delete(oldest);
+      }
     }
     return hashes;
   };
 
   const persist = () => {
-    if (!snapshot.hydrated || snapshot.unavailable || !dirty || writer) return;
+    if (!snapshot.hydrated || snapshot.unavailable || !dirty || writer) {
+      return;
+    }
     // At most one active write and one dirty latest state: rapid failures do
     // not retain an unbounded queue of obsolete persistence snapshots.
     writer = Promise.resolve()
@@ -89,12 +103,16 @@ export function createGpuFailureStore({
       })
       .finally(() => {
         writer = null;
-        if (dirty) persist();
+        if (dirty) {
+          persist();
+        }
       });
   };
 
   const hydrate = (): Promise<void> => {
-    if (hydration) return hydration;
+    if (hydration) {
+      return hydration;
+    }
     // Defer read until hydration is assigned, including reentrant I/O adapters.
     hydration = Promise.resolve().then(async () => {
       let stored: string[];
@@ -128,17 +146,24 @@ export function createGpuFailureStore({
     },
     hydrate,
     record(configSha256: string): void {
-      if (!isConfigHash(configSha256) || keys.has(configSha256)) return;
+      if (!isConfigHash(configSha256) || keys.has(configSha256)) {
+        return;
+      }
       keys = trim(new Set([...keys, configSha256]));
       dirty = true;
       notify();
-      if (snapshot.hydrated) persist();
-      else void hydrate();
+      if (snapshot.hydrated) {
+        persist();
+      } else {
+        void hydrate();
+      }
     },
     async flush(): Promise<void> {
       await hydrate();
       persist();
-      while (writer) await writer;
+      while (writer) {
+        await writer;
+      }
     },
   };
 }

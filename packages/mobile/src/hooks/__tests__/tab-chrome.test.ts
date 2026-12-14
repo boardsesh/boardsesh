@@ -78,13 +78,20 @@ describe('resolveTabChrome', () => {
 
   it('never reports an accessory without the Liquid Glass bar, or that bar without the native bar', () => {
     const bools = [true, false];
-    for (const platformOS of ['ios', 'android'] as const)
-      for (const variant of ['liquidGlass', 'material'] as const)
-        for (const glassCapable of bools)
+    for (const platformOS of ['ios', 'android'] as const) {
+      for (const variant of ['liquidGlass', 'material'] as const) {
+        for (const glassCapable of bools) {
           for (const accessoryAvailable of bools) {
             const chrome = resolveTabChrome({ platformOS, variant, glassCapable, accessoryAvailable });
-            if (chrome.nativeAccessory) expect(chrome.liquidGlassTabBar).toBe(true);
-            if (chrome.liquidGlassTabBar) expect(chrome.nativeTabBar).toBe(true);
+            if (chrome.nativeAccessory) {
+              expect(chrome.liquidGlassTabBar).toBe(true);
+            }
+            if (chrome.liquidGlassTabBar) {
+              expect(chrome.nativeTabBar).toBe(true);
+            }
           }
+        }
+      }
+    }
   });
 });

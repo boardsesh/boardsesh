@@ -38,7 +38,9 @@ vi.mock('../../lib/analytics', () => ({ track: analytics.track }));
 
 vi.mock('react-native', () => ({
   View: ({ children, ref, onLayout }: { children?: ReactNode; ref?: unknown; onLayout?: () => void }) => {
-    if (onLayout) captured.layouts.push(onLayout);
+    if (onLayout) {
+      captured.layouts.push(onLayout);
+    }
     return createElement('div', { ref }, children);
   },
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
@@ -88,7 +90,9 @@ vi.mock('../Text', () => ({
 vi.mock('../Icon', () => ({ Icon: () => null }));
 vi.mock('../Button', () => ({
   Button: ({ title, onPress }: { title?: string; onPress?: () => Promise<void> }) => {
-    if (title) captured.buttons[title] = onPress;
+    if (title) {
+      captured.buttons[title] = onPress;
+    }
     return createElement('button', null, title);
   },
 }));

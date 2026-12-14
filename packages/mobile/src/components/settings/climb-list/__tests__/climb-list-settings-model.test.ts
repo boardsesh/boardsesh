@@ -39,7 +39,9 @@ describe('Climb list settings model', () => {
     });
     const setter = model.sections.flatMap((section) => section.rows).find((row) => row.key === 'setter');
     expect(setter?.kind).toBe('toggle');
-    if (setter?.kind !== 'toggle') throw new Error('Missing setter switch');
+    if (setter?.kind !== 'toggle') {
+      throw new Error('Missing setter switch');
+    }
     expect(setter.value).toBe(false);
     setter.onValueChange(true);
     expect(setField).toHaveBeenCalledWith('setter', true);
@@ -66,7 +68,9 @@ describe('Climb list settings model', () => {
     expect(layoutSection?.title).toBe('mobile.settings.climbList.layout.title');
     expect(layoutSection?.footer).toBe('mobile.settings.climbList.layout.footer');
     const row = layoutSection?.rows[0];
-    if (row?.kind !== 'segmented') throw new Error('Missing layout control');
+    if (row?.kind !== 'segmented') {
+      throw new Error('Missing layout control');
+    }
     expect(row.options.map((option) => option.key)).toEqual(['one', 'two']);
     expect(row.selectedKey).toBe('two');
     row.onSelect('one');
@@ -116,7 +120,9 @@ describe('Climb list settings model', () => {
       footer: 'mobile.settings.tabBarSearch.footer',
     });
     const row = section?.rows[0];
-    if (row?.kind !== 'toggle') throw new Error('Missing tab bar switch');
+    if (row?.kind !== 'toggle') {
+      throw new Error('Missing tab bar switch');
+    }
     expect(row).toMatchObject({ key: 'climbsTabBarSearch', label: 'mobile.settings.tabBarSearch.title', value: true });
     row.onValueChange(false);
     expect(onChange).toHaveBeenCalledWith(false);

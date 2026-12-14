@@ -19,7 +19,9 @@ type ClimbArtRow = {
 
 /** `compatible_size_ids` is stored as a JSON array; anything else reads as no sizes. */
 function parseSizeIds(raw: string | null): number[] {
-  if (!raw) return [];
+  if (!raw) {
+    return [];
+  }
   try {
     const parsed: unknown = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed.filter((id): id is number => typeof id === 'number') : [];
@@ -39,7 +41,9 @@ export async function readClimbArtLocal(
   refs: ReadonlyArray<{ boardType: string; climbUuid: string }>,
   viewerId: string | null,
 ): Promise<LocalClimbArt[]> {
-  if (refs.length === 0) return [];
+  if (refs.length === 0) {
+    return [];
+  }
   const pairs = refs.map(() => '(c.board_type = ? AND c.uuid = ?)').join(' OR ');
   const rows = await db.getAllAsync<ClimbArtRow>(
     `SELECT c.board_type, c.uuid, c.frames, c.layout_id, c.compatible_size_ids
@@ -49,7 +53,9 @@ export async function readClimbArtLocal(
   );
   const art: LocalClimbArt[] = [];
   for (const row of rows) {
-    if (!row.frames || row.layout_id === null) continue;
+    if (!row.frames || row.layout_id === null) {
+      continue;
+    }
     art.push({
       boardType: row.board_type,
       climbUuid: row.uuid,

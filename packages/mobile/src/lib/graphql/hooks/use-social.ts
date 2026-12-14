@@ -43,7 +43,9 @@ export function usePublicProfile(userId: string | undefined, enabled = true) {
   return useQuery({
     queryKey: ['publicProfile', userId],
     queryFn: async () => {
-      if (!userId) throw new Error('Cannot load a public profile without a user id.');
+      if (!userId) {
+        throw new Error('Cannot load a public profile without a user id.');
+      }
       const variables: GetPublicProfileQueryVariables = { userId };
       const response = await getHttpClient().request<GetPublicProfileQueryResponse, GetPublicProfileQueryVariables>(
         GET_PUBLIC_PROFILE,
@@ -61,7 +63,9 @@ export function useFollowers(userId: string | undefined, enabled = true) {
     queryKey: ['followers', userId],
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
-      if (!userId) throw new Error('Cannot load followers without a user id.');
+      if (!userId) {
+        throw new Error('Cannot load followers without a user id.');
+      }
       const variables: GetFollowersQueryVariables = {
         input: { userId, limit: SOCIAL_PAGE_SIZE, offset: Number(pageParam) },
       };
@@ -83,7 +87,9 @@ export function useFollowing(userId: string | undefined, enabled = true) {
     queryKey: ['following', userId],
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
-      if (!userId) throw new Error('Cannot load following without a user id.');
+      if (!userId) {
+        throw new Error('Cannot load following without a user id.');
+      }
       const variables: GetFollowingQueryVariables = {
         input: { userId, limit: SOCIAL_PAGE_SIZE, offset: Number(pageParam) },
       };
@@ -107,7 +113,9 @@ export function useSearchUsers(query: string, enabled = true) {
     queryKey: ['searchUsers', trimmedQuery],
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
-      if (trimmedQuery.length < 2) throw new Error('Cannot search users with fewer than 2 characters.');
+      if (trimmedQuery.length < 2) {
+        throw new Error('Cannot search users with fewer than 2 characters.');
+      }
       const variables: SearchUsersQueryVariables = {
         input: { query: trimmedQuery, limit: SOCIAL_PAGE_SIZE, offset: Number(pageParam) },
       };
@@ -144,12 +152,18 @@ export function useToggleUserFollow(currentUserId: string | undefined) {
     },
     onSuccess: async ({ queued, viewerId, approved }, variables) => {
       const { readLocalUserId } = await import('../../local-user-id');
-      if (!viewerId || (await readLocalUserId()) !== viewerId) return;
+      if (!viewerId || (await readLocalUserId()) !== viewerId) {
+        return;
+      }
       updateUserFollowCaches(queryClient, variables.userId, approved, viewerId);
       void queryClient.invalidateQueries({ queryKey: ['privacyRelationship'] });
-      if (queued) return;
+      if (queued) {
+        return;
+      }
       void queryClient.invalidateQueries({ queryKey: ['publicProfile', variables.userId] });
-      if (currentUserId) void queryClient.invalidateQueries({ queryKey: ['publicProfile', currentUserId] });
+      if (currentUserId) {
+        void queryClient.invalidateQueries({ queryKey: ['publicProfile', currentUserId] });
+      }
       void queryClient.invalidateQueries({ queryKey: ['followers'] });
       void queryClient.invalidateQueries({ queryKey: ['following'] });
       void queryClient.invalidateQueries({ queryKey: ['searchUsers'] });
@@ -170,7 +184,9 @@ export function useUserClimbs(userId: string | undefined, enabled = true) {
     queryKey: ['userClimbs', userId],
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
-      if (!userId) throw new Error('Cannot load user climbs without a user id.');
+      if (!userId) {
+        throw new Error('Cannot load user climbs without a user id.');
+      }
       const variables: GetUserClimbsQueryVariables = {
         input: { userId, limit: SOCIAL_PAGE_SIZE, offset: Number(pageParam) },
       };
@@ -212,7 +228,9 @@ export function useMyDraftClimbs(userId: string | undefined, enabled = true) {
     queryKey: [...MY_DRAFT_CLIMBS_QUERY_KEY, userId],
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }) => {
-      if (!userId) throw new Error('Cannot load drafts without a user id.');
+      if (!userId) {
+        throw new Error('Cannot load drafts without a user id.');
+      }
       return fetchMyDraftClimbsPage(userId, Number(pageParam), SOCIAL_PAGE_SIZE, signal);
     },
     getNextPageParam: (lastPage, allPages) =>

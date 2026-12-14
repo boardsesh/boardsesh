@@ -68,14 +68,19 @@ export function buildWorkoutClimbRows(
           repsPerSet: stage.repsPerSet,
           tick: firstTick,
         });
-        if (firstTick) orderedTicks.push(firstTick);
+        if (firstTick) {
+          orderedTicks.push(firstTick);
+        }
       });
       return;
     }
     stage.climbs.forEach((climb, climbIndex) => {
       const slotTicks = climbTicks[climbIndex] ?? [];
-      if (slotTicks.length > 0) slotTicks.forEach(pushTick);
-      else rows.push({ type: 'climb', key: `climb-${stage.id}-${climb.queueItemUuid}`, climb });
+      if (slotTicks.length > 0) {
+        slotTicks.forEach(pushTick);
+      } else {
+        rows.push({ type: 'climb', key: `climb-${stage.id}-${climb.queueItemUuid}`, climb });
+      }
     });
   });
 

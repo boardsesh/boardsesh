@@ -72,9 +72,15 @@ export const PlayDrawerHeaderAccessibility = memo(function PlayDrawerHeaderAcces
   const handleAccessibilityAction = useCallback(
     (event: AccessibilityActionEvent) => {
       const { actionName } = event.nativeEvent;
-      if (actionName === COPY_NAME) onLongPressName?.();
-      if (actionName === OPEN_SETTER && canOpenSetter) onPressSetter?.();
-      if (actionName === WALL_PILL && pillActionLabel) onPillPress?.();
+      if (actionName === COPY_NAME) {
+        onLongPressName?.();
+      }
+      if (actionName === OPEN_SETTER && canOpenSetter) {
+        onPressSetter?.();
+      }
+      if (actionName === WALL_PILL && pillActionLabel) {
+        onPillPress?.();
+      }
     },
     [onLongPressName, canOpenSetter, onPressSetter, pillActionLabel, onPillPress],
   );

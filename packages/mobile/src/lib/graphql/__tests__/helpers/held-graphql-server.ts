@@ -69,7 +69,9 @@ export function createHeldGraphQLServer() {
       },
     };
     response.on('close', () => {
-      if (!response.writableFinished) held.aborted = true;
+      if (!response.writableFinished) {
+        held.aborted = true;
+      }
     });
     received.push(held);
   }
@@ -92,13 +94,19 @@ export function createHeldGraphQLServer() {
 
     /** Answer whatever a case left open, so no socket outlives it. */
     releaseAll(): void {
-      for (const held of received.splice(0)) if (!held.aborted && !held.answered) held.answer(null);
+      for (const held of received.splice(0)) {
+        if (!held.aborted && !held.answered) {
+          held.answer(null);
+        }
+      }
     },
 
     async stop(): Promise<void> {
       const listening = server;
       server = null;
-      if (listening) await new Promise<void>((resolve) => listening.close(() => resolve()));
+      if (listening) {
+        await new Promise<void>((resolve) => listening.close(() => resolve()));
+      }
     },
 
     async nextHeldRequest(operationName: string): Promise<HeldRequest> {

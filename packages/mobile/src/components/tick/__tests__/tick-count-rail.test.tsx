@@ -68,7 +68,9 @@ vi.mock('../TickChip', () => ({
     onLayout?: (event: LayoutEvent) => void;
   }) => {
     const count = Number(label);
-    if (onLayout && Number.isFinite(count)) rail.chipLayout.set(count, onLayout);
+    if (onLayout && Number.isFinite(count)) {
+      rail.chipLayout.set(count, onLayout);
+    }
     return createElement(
       'button',
       {
@@ -188,7 +190,9 @@ describe('TickCountRail', () => {
   it('blocks every press while disabled', () => {
     const { chips, onSelect, container } = renderRail({ value: 2, disabled: true });
 
-    for (const chip of chips()) fireEvent.click(chip);
+    for (const chip of chips()) {
+      fireEvent.click(chip);
+    }
 
     expect(onSelect).not.toHaveBeenCalled();
     expect(haptics.selection).not.toHaveBeenCalled();

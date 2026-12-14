@@ -207,7 +207,9 @@ function boardseshSettingsMatchPreset(current: BoardseshRenderSettings, preset: 
  */
 export async function applyBoardRenderPreset(id: BoardRenderPresetId): Promise<void> {
   const preset = BOARD_RENDER_PRESETS.find((entry) => entry.id === id);
-  if (!preset) return;
+  if (!preset) {
+    return;
+  }
   // Hydrates on first call and returns the live singleton after — the same read
   // `setBoardRenderModePreference` already does before a partial write.
   const current = await loadBoardRenderSettings();

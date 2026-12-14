@@ -54,12 +54,18 @@ export function useLivePulseDriver(active: boolean): void {
   const reduceMotion = useReducedMotion();
   const running = active && !reduceMotion;
   useEffect(() => {
-    if (!running) return;
+    if (!running) {
+      return;
+    }
     activeDrivers += 1;
-    if (activeDrivers === 1) startPulse();
+    if (activeDrivers === 1) {
+      startPulse();
+    }
     return () => {
       activeDrivers = Math.max(0, activeDrivers - 1);
-      if (activeDrivers === 0) stopPulse();
+      if (activeDrivers === 0) {
+        stopPulse();
+      }
     };
   }, [running]);
 }

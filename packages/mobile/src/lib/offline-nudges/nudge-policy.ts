@@ -134,19 +134,31 @@ export type NudgeDecisionInput = {
  */
 
 export function shouldShowNudge(input: NudgeDecisionInput): boolean {
-  if (!input.offlineEngineEnabled) return false;
+  if (!input.offlineEngineEnabled) {
+    return false;
+  }
   // The board is already downloaded, downloading, or armed — there is nothing
   // to suggest.
-  if (input.offlineState !== 'off') return false;
+  if (input.offlineState !== 'off') {
+    return false;
+  }
   // This user opted into downloading every board they own; suggesting one is noise.
-  if (input.autoOfflineBoards) return false;
+  if (input.autoOfflineBoards) {
+    return false;
+  }
 
   const surfaceState = input.state.surfaces[input.surface] ?? emptySurfaceState();
-  if (surfaceState.dismissedForever) return false;
+  if (surfaceState.dismissedForever) {
+    return false;
+  }
 
-  if (!CAPPED_SURFACES.has(input.surface)) return true;
+  if (!CAPPED_SURFACES.has(input.surface)) {
+    return true;
+  }
 
-  if (input.storeReviewWillPrompt) return false;
+  if (input.storeReviewWillPrompt) {
+    return false;
+  }
   return passesPromptCaps(input.state, input.surface, input.nowMs);
 }
 
@@ -157,8 +169,12 @@ export function shouldShowNudge(input: NudgeDecisionInput): boolean {
  */
 export function passesPromptCaps(state: OfflineNudgeState, surface: NudgeSurface, nowMs: number): boolean {
   const surfaceState = state.surfaces[surface] ?? emptySurfaceState();
-  if (surfaceState.dismissedForever) return false;
-  if (surfaceState.shownCount >= POST_SESSION_MAX_SHOWS) return false;
+  if (surfaceState.dismissedForever) {
+    return false;
+  }
+  if (surfaceState.shownCount >= POST_SESSION_MAX_SHOWS) {
+    return false;
+  }
   if (surfaceState.lastShownAtMs !== null && nowMs - surfaceState.lastShownAtMs < POST_SESSION_COOLDOWN_MS) {
     return false;
   }

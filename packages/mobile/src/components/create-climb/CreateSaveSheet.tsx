@@ -70,7 +70,9 @@ const SaveSheetRowView = memo(function SaveSheetRowView({
   const { t } = useTranslation('climbs');
   const copy = saveSheetRowCopy(row, context, t);
   const handlePress = useCallback(() => {
-    if (row.id === 'feedback') return;
+    if (row.id === 'feedback') {
+      return;
+    }
     onPick(row.id);
   }, [onPick, row.id]);
   const trailing = row.soon ? (
@@ -122,7 +124,9 @@ export function CreateSaveSheet({ visible, model, sprayWall, sprayWallPublic, on
   const handleFullyDismissed = useCallback(() => {
     const picked = pickedRef.current;
     pickedRef.current = null;
-    if (picked) onPick(picked);
+    if (picked) {
+      onPick(picked);
+    }
   }, [onPick]);
   const subtitle =
     model.editHoursLeft !== null

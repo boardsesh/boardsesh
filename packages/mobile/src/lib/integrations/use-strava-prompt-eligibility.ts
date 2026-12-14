@@ -39,18 +39,34 @@ export type StravaPromptEligibilityInput = {
 
 /** The whole decision as a pure function, so every gate is unit-testable. */
 export function resolveStravaPromptEligibility(input: StravaPromptEligibilityInput): StravaPromptEligibility {
-  if (input.platform === 'web') return false;
-  if (!input.reviewCandidate || !input.summary || !input.isAuthenticated) return false;
+  if (input.platform === 'web') {
+    return false;
+  }
+  if (!input.reviewCandidate || !input.summary || !input.isAuthenticated) {
+    return false;
+  }
   // A session with nothing in it has nothing to put on Strava.
-  if (input.summary.totalAttempts < 1 && input.summary.totalSends < 1) return false;
-  if (input.offline) return false;
-  if (input.statuses.isError) return false;
-  if (input.statuses.isPending) return 'pending';
+  if (input.summary.totalAttempts < 1 && input.summary.totalSends < 1) {
+    return false;
+  }
+  if (input.offline) {
+    return false;
+  }
+  if (input.statuses.isError) {
+    return false;
+  }
+  if (input.statuses.isPending) {
+    return 'pending';
+  }
   const strava = input.statuses.strava;
   // `status` is set for anyone who ever connected: someone who disconnected
   // chose to, and is never courted again.
-  if (!strava || !strava.available || strava.connected || strava.status != null) return false;
-  if (input.nudgeState === null) return 'pending';
+  if (!strava || !strava.available || strava.connected || strava.status != null) {
+    return false;
+  }
+  if (input.nudgeState === null) {
+    return 'pending';
+  }
   return shouldShowStravaPrompt({ state: input.nudgeState, nowMs: input.nowMs, eligible: true });
 }
 
@@ -70,7 +86,9 @@ export function useStravaPromptEligibility(
     let cancelled = false;
     loadNudgeState()
       .then((loaded) => {
-        if (!cancelled) setNudgeState(loaded);
+        if (!cancelled) {
+          setNudgeState(loaded);
+        }
       })
       .catch(() => undefined);
     return () => {

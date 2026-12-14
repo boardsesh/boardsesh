@@ -29,7 +29,9 @@ beforeEach(() => vi.clearAllMocks());
 
 function latestSnapshot(onSnapshot: ReturnType<typeof vi.fn<(snapshot: PlayCoreEnhancementSnapshot | null) => void>>) {
   const snapshot = onSnapshot.mock.calls.at(-1)?.[0];
-  if (!snapshot) throw new Error('Expected a committed enhancement snapshot');
+  if (!snapshot) {
+    throw new Error('Expected a committed enhancement snapshot');
+  }
   return snapshot;
 }
 

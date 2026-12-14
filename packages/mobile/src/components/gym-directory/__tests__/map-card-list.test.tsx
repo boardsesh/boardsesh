@@ -27,8 +27,12 @@ type ViewProps = {
 };
 
 function flatten(style: StyleValue): Record<string, unknown> {
-  if (!style) return {};
-  if (Array.isArray(style)) return Object.assign({}, ...style.map(flatten));
+  if (!style) {
+    return {};
+  }
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map(flatten));
+  }
   return style;
 }
 

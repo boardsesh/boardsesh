@@ -139,7 +139,9 @@ describe('ProfileClimbsTab list under the floating profile header', () => {
     const scrollEdge = createScrollEdgeBackdrop();
     render(<ProfileClimbsTab userId="user-1" scrollEdge={scrollEdge} />);
 
-    for (const listener of SCROLL_LISTENERS) expect(list.props?.[listener]).toBe(scrollEdge.listProps[listener]);
+    for (const listener of SCROLL_LISTENERS) {
+      expect(list.props?.[listener]).toBe(scrollEdge.listProps[listener]);
+    }
   });
 
   // Under an opaque header the screen passes no store.
@@ -147,7 +149,9 @@ describe('ProfileClimbsTab list under the floating profile header', () => {
     render(<ProfileClimbsTab userId="user-1" />);
 
     expect(list.props).toBeDefined();
-    for (const listener of SCROLL_LISTENERS) expect(list.props?.[listener]).toBeUndefined();
+    for (const listener of SCROLL_LISTENERS) {
+      expect(list.props?.[listener]).toBeUndefined();
+    }
   });
 
   // The spinner replaces the list. What the list had scrolled under the header
@@ -281,7 +285,9 @@ describe('ProfileClimbsTab track paging', () => {
     expect(playlistActivation.options?.hasMoreRows).toBe(true);
     // The track walks the list by position, from the first climb past the loaded rows.
     const trackLoader = playlistActivation.options?.snapshotListLoader?.();
-    if (!trackLoader) throw new Error('expected a track loader');
+    if (!trackLoader) {
+      throw new Error('expected a track loader');
+    }
     const load = await trackLoader({ offset: 1, count: 100, signal: new AbortController().signal });
 
     expect(feed.fetchNextPage).toHaveBeenCalledWith({ cancelRefetch: false });

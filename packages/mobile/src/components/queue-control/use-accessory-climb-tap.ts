@@ -35,7 +35,9 @@ export function useAccessoryClimbTap(): AccessoryClimbTap {
   const accessoryClimb = item?.climb ?? null;
 
   const handleOpenPlay = useCallback(() => {
-    if (!accessoryClimb) return;
+    if (!accessoryClimb) {
+      return;
+    }
     hapticLight();
     openPlayDrawer(accessoryClimb, barOpenOptions(pick));
   }, [openPlayDrawer, accessoryClimb, pick]);

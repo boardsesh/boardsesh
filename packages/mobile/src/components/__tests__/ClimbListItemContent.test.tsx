@@ -100,9 +100,15 @@ vi.mock('react-i18next', () => ({
       key: string,
       options?: { direction?: string; status?: string; grade?: string; original?: string; mirror?: string },
     ) => {
-      if (key === 'mobile.climbRow.directionStatus' && options) return `${options.direction}: ${options.status}`;
-      if (key === 'mobile.climbRow.directionStatusPair' && options) return `${options.original}. ${options.mirror}.`;
-      if (key === 'mobile.climbRow.communityGradeAria' && options) return `Community grade ${options.grade}`;
+      if (key === 'mobile.climbRow.directionStatus' && options) {
+        return `${options.direction}: ${options.status}`;
+      }
+      if (key === 'mobile.climbRow.directionStatusPair' && options) {
+        return `${options.original}. ${options.mirror}.`;
+      }
+      if (key === 'mobile.climbRow.communityGradeAria' && options) {
+        return `Community grade ${options.grade}`;
+      }
       return key;
     },
   }),

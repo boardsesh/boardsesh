@@ -97,19 +97,25 @@ beforeEach(() => {
     vi.fn(async (input: string | URL | Request) => {
       const requestUrl = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       const pathname = new URL(requestUrl, location.origin).pathname;
-      if (pathname === '/api/auth/session')
+      if (pathname === '/api/auth/session') {
         return new Response(
           JSON.stringify({ user: { id: cookieIdentity.userId }, authSessionId: cookieIdentity.authSessionId }),
         );
-      if (pathname === '/api/internal/ws-auth')
+      }
+      if (pathname === '/api/internal/ws-auth') {
         return new Response(JSON.stringify({ authenticated: true, token: browserJwe, ...cookieIdentity }));
+      }
       throw new Error(`Unexpected authentication URL: ${pathname}`);
     }),
   );
   fixtures.request.mockReset();
   fixtures.request.mockImplementation(async ({ variables }) => {
-    if (offline) throw new Error('offline');
-    if (!variables) return { myAnalyticsConsent: accountRecord };
+    if (offline) {
+      throw new Error('offline');
+    }
+    if (!variables) {
+      return { myAnalyticsConsent: accountRecord };
+    }
     accountRecord = { ...variables.input, decidedAt: new Date().toISOString() };
     return { setAnalyticsConsent: accountRecord };
   });

@@ -40,8 +40,11 @@ export function buildGradeRailStops(
   for (const grade of ascendingGrades) {
     const label = formatGrade(grade.name, gradeFormat, boardName) ?? grade.name;
     const previousGroup = groups.at(-1);
-    if (previousGroup?.label === label) previousGroup.grades.push(grade);
-    else groups.push({ label, grades: [grade] });
+    if (previousGroup?.label === label) {
+      previousGroup.grades.push(grade);
+    } else {
+      groups.push({ label, grades: [grade] });
+    }
   }
   return groups.map(({ label, grades: groupGrades }) => {
     const [easiestGrade] = groupGrades;

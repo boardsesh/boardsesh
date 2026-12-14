@@ -51,6 +51,8 @@ export function gymBoardsToItems(boards: UserBoard[], options: GymBoardItemsOpti
     offlineState: undefined,
     gymName: item.gymName ?? gymName,
   }));
-  if (!reportedFirst || !items.some(hasWaitingReport)) return items;
+  if (!reportedFirst || !items.some(hasWaitingReport)) {
+    return items;
+  }
   return [...items.filter(hasWaitingReport), ...items.filter((item) => !hasWaitingReport(item))];
 }

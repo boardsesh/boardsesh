@@ -14,8 +14,12 @@ type SwapLookProbeBreadcrumb = Parameters<typeof addErrorBreadcrumb>[0];
  * only: no GPU strings, nothing about the climber.
  */
 export function swapLookProbeBreadcrumb(probe: ClimbOverlaySwapLookProbe | null): SwapLookProbeBreadcrumb | null {
-  if (probe === null) return null;
-  if (probe.result !== 'failed' && probe.result !== 'timeout' && probe.result !== 'cached-failed') return null;
+  if (probe === null) {
+    return null;
+  }
+  if (probe.result !== 'failed' && probe.result !== 'timeout' && probe.result !== 'cached-failed') {
+    return null;
+  }
   return {
     category: 'board-render',
     message: `Swap look off: probe ${probe.result}`,
@@ -29,8 +33,12 @@ let noted = false;
 
 /** Leaves the breadcrumb once per process. Called when a GPU board mounts, after Sentry has started. */
 export function noteSwapLookProbe(probe: ClimbOverlaySwapLookProbe | null): void {
-  if (noted) return;
+  if (noted) {
+    return;
+  }
   noted = true;
   const breadcrumb = swapLookProbeBreadcrumb(probe);
-  if (breadcrumb) addErrorBreadcrumb(breadcrumb);
+  if (breadcrumb) {
+    addErrorBreadcrumb(breadcrumb);
+  }
 }

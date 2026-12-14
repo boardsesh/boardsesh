@@ -24,6 +24,8 @@ export function mapCanonicalHoldsForDrawnWall(
   holds: readonly CanonicalSprayHold[],
 ): SprayPhotoHold[] | null {
   const art = activeSprayArt(wall);
-  if (art) return scaleCanonicalHoldsToArt(holds, art.scale);
+  if (art) {
+    return scaleCanonicalHoldsToArt(holds, art.scale);
+  }
   return wall.homography ? mapCanonicalHoldsToPhoto(wall.homography, holds) : null;
 }

@@ -75,7 +75,9 @@ import { SwitchRow } from '../SwitchRow.ios';
 
 function lastProps(component: keyof typeof nativeCalls): NativeProps {
   const props = nativeCalls[component].at(-1);
-  if (!props) throw new Error(`SwiftUI ${component} was never rendered`);
+  if (!props) {
+    throw new Error(`SwiftUI ${component} was never rendered`);
+  }
   return props;
 }
 
@@ -84,7 +86,9 @@ function findModifier(props: NativeProps, kind: string): Modifier | undefined {
 }
 
 beforeEach(() => {
-  for (const calls of Object.values(nativeCalls)) calls.length = 0;
+  for (const calls of Object.values(nativeCalls)) {
+    calls.length = 0;
+  }
   hapticSelectionMock.mockReset();
   useThemeMock.mockReturnValue({ colorScheme: 'light', brandColors: { primary: '#6D28D9' } });
 });

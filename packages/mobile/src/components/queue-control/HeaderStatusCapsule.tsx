@@ -201,12 +201,13 @@ export function HeaderStatusCapsule({
     );
   }
 
-  if (showsGlass)
+  if (showsGlass) {
     return (
       <View style={styles.glassWrapper} onLayout={onLayout}>
         {surface}
       </View>
     );
+  }
 
   return (
     <Animated.View

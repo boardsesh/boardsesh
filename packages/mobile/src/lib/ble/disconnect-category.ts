@@ -53,8 +53,12 @@ const APP_RECOVERY_CONTEXTS = new Set([
 ]);
 
 export function classifyBleDisconnect(info: BleDisconnectInfo | null | undefined): BleDisconnectCategory {
-  if (!info) return 'unknown';
-  if (isAndroidGattFailure(info)) return 'unknown';
+  if (!info) {
+    return 'unknown';
+  }
+  if (isAndroidGattFailure(info)) {
+    return 'unknown';
+  }
 
   // The number 5 is also an ATT operation status. Require ble-plx's connection
   // error domain (201), including when a failed write reports the drop first.
@@ -65,8 +69,12 @@ export function classifyBleDisconnect(info: BleDisconnectInfo | null | undefined
   }
 
   if (info.context) {
-    if (APP_RECOVERY_CONTEXTS.has(info.context)) return 'app_recovery';
-    if (info.context === 'bluetooth_unavailable') return 'bluetooth_off';
+    if (APP_RECOVERY_CONTEXTS.has(info.context)) {
+      return 'app_recovery';
+    }
+    if (info.context === 'bluetooth_unavailable') {
+      return 'bluetooth_off';
+    }
     return 'unknown';
   }
 
@@ -77,14 +85,24 @@ export function classifyBleDisconnect(info: BleDisconnectInfo | null | undefined
   const iosCodeIsCbError =
     info.errorDomain === 'CBErrorDomain' || (info.errorDomain === undefined && info.source === 'ble-plx');
   if (info.iosErrorCode !== undefined && iosCodeIsCbError) {
-    if (info.iosErrorCode === CB_ERROR_PERIPHERAL_DISCONNECTED) return 'peer_terminated';
-    if (info.iosErrorCode === CB_ERROR_CONNECTION_TIMEOUT) return 'link_timeout';
+    if (info.iosErrorCode === CB_ERROR_PERIPHERAL_DISCONNECTED) {
+      return 'peer_terminated';
+    }
+    if (info.iosErrorCode === CB_ERROR_CONNECTION_TIMEOUT) {
+      return 'link_timeout';
+    }
   }
 
   if (info.androidErrorCode !== undefined) {
-    if (info.source === 'ble-plx' && connectionAuthenticationFailed) return 'authentication_failed';
-    if (info.androidErrorCode === GATT_REMOTE_USER_TERMINATED) return 'peer_terminated';
-    if (info.androidErrorCode === GATT_CONN_TIMEOUT) return 'link_timeout';
+    if (info.source === 'ble-plx' && connectionAuthenticationFailed) {
+      return 'authentication_failed';
+    }
+    if (info.androidErrorCode === GATT_REMOTE_USER_TERMINATED) {
+      return 'peer_terminated';
+    }
+    if (info.androidErrorCode === GATT_CONN_TIMEOUT) {
+      return 'link_timeout';
+    }
   }
 
   return 'unknown';
@@ -120,9 +138,13 @@ const CB_MANAGER_STATE_RESETTING = 1;
  * was read.
  */
 export function isBluetoothSwitchedOff(info: BleDisconnectInfo | null | undefined): boolean {
-  if (classifyBleDisconnect(info) !== 'bluetooth_off') return false;
+  if (classifyBleDisconnect(info) !== 'bluetooth_off') {
+    return false;
+  }
   const stateMatch = CENTRAL_STATE_PATTERN.exec(info?.description ?? '');
-  if (!stateMatch) return true;
+  if (!stateMatch) {
+    return true;
+  }
   const centralState = Number(stateMatch[1]);
   return centralState !== CB_MANAGER_STATE_UNKNOWN && centralState !== CB_MANAGER_STATE_RESETTING;
 }

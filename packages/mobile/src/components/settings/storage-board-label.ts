@@ -40,7 +40,9 @@ export function storageBoardLabel(
   unknownScopeLabel: (parts: { layoutId: number; sizeId: number }) => string,
 ): StorageBoardLabel | null {
   const scope = parseOfflineBoardKey(scopeKey);
-  if (!scope) return null;
+  if (!scope) {
+    return null;
+  }
 
   const boardDisplayName = formatBoardDisplayName(scope.boardType);
   const boardName = toBoardName(scope.boardType);

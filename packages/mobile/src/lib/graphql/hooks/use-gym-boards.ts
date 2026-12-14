@@ -49,7 +49,9 @@ function boardsAtGymFromRoster(
   roster: GetMyBoardsQueryResponse | undefined,
   gymUuid: string | null,
 ): GetGymBoardsForSwitcherQueryResponse | undefined {
-  if (!roster || gymUuid == null) return undefined;
+  if (!roster || gymUuid == null) {
+    return undefined;
+  }
   const boardsAtGym = roster.myBoards.boards.filter((board) => board.gymUuid === gymUuid);
   return boardsAtGym.length > 0 ? { gymBoards: boardsAtGym } : undefined;
 }
@@ -69,7 +71,9 @@ async function requestGymBoards(gymUuid: string | null): Promise<GetGymBoardsFor
       gymUuid,
     });
   } catch (error) {
-    if (extractGraphqlCode(error) === 'NOT_FOUND') return { gymBoards: [] };
+    if (extractGraphqlCode(error) === 'NOT_FOUND') {
+      return { gymBoards: [] };
+    }
     throw error;
   }
 }

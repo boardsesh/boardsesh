@@ -242,7 +242,9 @@ describe('final lighting test', () => {
     render(<SprayLedLightingStep {...props} />);
     const overlayProps = () => {
       const renderOverlay = canvas.current?.renderOverlay;
-      if (!renderOverlay) throw new Error('No overlay');
+      if (!renderOverlay) {
+        throw new Error('No overlay');
+      }
       const overlay = renderOverlay(
         500,
         700,
@@ -269,7 +271,9 @@ describe('final lighting test', () => {
         }}
       />,
     );
-    if (kind === 'holds') fireEvent.click(screen.getByText('sprayLedSetup.selectHolds'));
+    if (kind === 'holds') {
+      fireEvent.click(screen.getByText('sprayLedSetup.selectHolds'));
+    }
     tap(0.2, 0.3);
     expect(preview.show).toHaveBeenLastCalledWith([2, 5]);
     tap(0.8, 0.3);

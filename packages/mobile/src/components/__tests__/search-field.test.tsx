@@ -35,7 +35,9 @@ vi.mock('react-native', () => ({
       'aria-label': accessibilityLabel,
       onChange: (event: ChangeEvent<HTMLInputElement>) => onChangeText?.(event.currentTarget.value),
       onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
-        if (event.key === 'Enter') onSubmitEditing?.();
+        if (event.key === 'Enter') {
+          onSubmitEditing?.();
+        }
       },
     });
   }),

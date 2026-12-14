@@ -21,7 +21,9 @@ export async function hasOfflineWriteLocalProof(
       uuid,
       ownerUserId,
     ]);
-    if (operation !== 'delete') return present;
+    if (operation !== 'delete') {
+      return present;
+    }
     return !(await exists('SELECT 1 AS found FROM boardsesh_ticks WHERE uuid = ?', [uuid]));
   }
   if (tableName === 'board_climbs' && uuid && stringField('boardType')) {
@@ -33,7 +35,9 @@ export async function hasOfflineWriteLocalProof(
   if (tableName === 'user_favorites') {
     const boardName = stringField('boardName');
     const climbUuid = stringField('climbUuid');
-    if (!boardName || !climbUuid || typeof target.angle !== 'number') return false;
+    if (!boardName || !climbUuid || typeof target.angle !== 'number') {
+      return false;
+    }
     const present = await exists(
       'SELECT 1 AS found FROM user_favorites WHERE board_name = ? AND climb_uuid = ? AND angle = ? AND user_id = ?',
       [boardName, climbUuid, target.angle, ownerUserId],
@@ -48,7 +52,9 @@ export async function hasOfflineWriteLocalProof(
   if (tableName in follow) {
     const [column, field] = follow[tableName as keyof typeof follow];
     const identifier = stringField(field);
-    if (!identifier) return false;
+    if (!identifier) {
+      return false;
+    }
     const present = await exists(`SELECT 1 AS found FROM ${tableName} WHERE ${column} = ? AND follower_id = ?`, [
       identifier,
       ownerUserId,
@@ -57,24 +63,31 @@ export async function hasOfflineWriteLocalProof(
   }
   if (tableName === 'session_workouts') {
     const sessionId = stringField('sessionId');
-    if (!sessionId || typeof target.revision !== 'number') return false;
+    if (!sessionId || typeof target.revision !== 'number') {
+      return false;
+    }
     // Run storage is asynchronous. Reading persisted preferences, rather than
     // its in-memory store, avoids claiming reconciliation before persistence.
     for (const key of ['boardsesh_workout_run_v1', 'boardsesh_workout_run_v2', 'boardsesh_ended_workouts_v1']) {
       const stored = await getPreference<unknown>(key);
-      if (!stored || typeof stored !== 'object') continue;
+      if (!stored || typeof stored !== 'object') {
+        continue;
+      }
       const object = stored as Record<string, unknown>;
       const records = Array.isArray(object.records) ? object.records : [object];
       for (const record of records) {
-        if (!record || typeof record !== 'object') continue;
+        if (!record || typeof record !== 'object') {
+          continue;
+        }
         const workout = record as Record<string, unknown>;
         if (
           workout.sessionId === sessionId &&
           typeof workout.revision === 'number' &&
           workout.revision >= target.revision &&
           (!Array.isArray(object.records) || workout.userId === ownerUserId)
-        )
+        ) {
           return true;
+        }
       }
     }
   }

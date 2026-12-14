@@ -35,15 +35,23 @@ export function resolveQueueRowAttribution(
   addedByUser: QueueItemUser | null | undefined,
   { showAddedBy, viewerUserId }: QueueRowAttributionOptions,
 ): QueueRowAttribution | null {
-  if (!showAddedBy) return null;
-  if (!addedByUser) return null;
+  if (!showAddedBy) {
+    return null;
+  }
+  if (!addedByUser) {
+    return null;
+  }
   // Self-exclusion: the queue provider stamps SOLO adds with this device's own
   // identity too, so without this a one-person session would put the viewer's
   // own face on every row they queued.
-  if (viewerUserId != null && addedByUser.id === viewerUserId) return null;
+  if (viewerUserId != null && addedByUser.id === viewerUserId) {
+    return null;
+  }
   // Defensive `typeof`, not a bare `.trim()`: the type says `string`, but the
   // value arrives straight off an unvalidated subscription payload.
   const name = typeof addedByUser.username === 'string' ? addedByUser.username.trim() : '';
-  if (name === '') return null;
+  if (name === '') {
+    return null;
+  }
   return { name, avatarUrl: addedByUser.avatarUrl ?? null };
 }

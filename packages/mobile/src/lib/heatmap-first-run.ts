@@ -14,12 +14,16 @@ export const HEATMAP_CAPTION_VIEWS = 3;
 export function useHeatmapFirstRunCaption(active: boolean): boolean {
   const [show, setShow] = useState(false);
   useEffect(() => {
-    if (!active) return;
+    if (!active) {
+      return;
+    }
     let cancelled = false;
     getPreference<number>(STORAGE_KEY)
       .then((stored) => {
         const seen = typeof stored === 'number' && Number.isFinite(stored) ? stored : 0;
-        if (cancelled || seen >= HEATMAP_CAPTION_VIEWS) return;
+        if (cancelled || seen >= HEATMAP_CAPTION_VIEWS) {
+          return;
+        }
         setShow(true);
         setPreference(STORAGE_KEY, seen + 1).catch(() => {});
       })

@@ -30,24 +30,32 @@ const listeners = new Set<() => void>();
 const SERVER_SNAPSHOT: ExpandedSnapshot = { map: {}, loaded: false };
 
 function isExpandedMap(value: unknown): value is ExpandedMap {
-  if (value == null || typeof value !== 'object') return false;
+  if (value == null || typeof value !== 'object') {
+    return false;
+  }
   return Object.values(value as Record<string, unknown>).every((entry) => typeof entry === 'boolean');
 }
 
 function notify(): void {
   snapshot = { map: current, loaded: hasLoaded };
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 export async function loadSectionExpandState(): Promise<ExpandedMap> {
-  if (hasLoaded) return current;
+  if (hasLoaded) {
+    return current;
+  }
   // Guard the read like the write in `setSectionExpanded`: a rejected
   // AsyncStorage.getItem would otherwise leave `loadPromise` permanently
   // rejected with no retry, silently pinning every section to its default.
   const stored = await getPreference<ExpandedMap>(STORAGE_KEY).catch(() => null);
   // A `setSectionExpanded` may have raced in while we awaited storage; honour
   // the user's choice rather than clobbering it with the (now stale) value.
-  if (hasLoaded) return current;
+  if (hasLoaded) {
+    return current;
+  }
   current = isExpandedMap(stored) ? stored : {};
   hasLoaded = true;
   notify();
@@ -62,8 +70,12 @@ function ensureSectionExpandLoaded(): Promise<ExpandedMap> {
   // Already established by an earlier read or a `setSectionExpanded` — skip the
   // read entirely so the "load once" intent holds even when a write beats the
   // first section's mount.
-  if (hasLoaded) return Promise.resolve(current);
-  if (!loadPromise) loadPromise = loadSectionExpandState();
+  if (hasLoaded) {
+    return Promise.resolve(current);
+  }
+  if (!loadPromise) {
+    loadPromise = loadSectionExpandState();
+  }
   return loadPromise;
 }
 
@@ -119,7 +131,9 @@ export function useSectionExpanded(key: string | undefined): { expanded: boolean
 
   // Kick the one-time AsyncStorage load from an effect (not render/subscribe).
   useEffect(() => {
-    if (key) void ensureSectionExpandLoaded();
+    if (key) {
+      void ensureSectionExpandLoaded();
+    }
   }, [key]);
 
   return { expanded: key ? map[key] : undefined, loaded };

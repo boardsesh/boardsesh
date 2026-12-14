@@ -33,7 +33,9 @@ export function pencilPaletteCentre({
 
 /** A value kept `reach` in from both ends of a span; the middle when the span is too short. */
 function clampToSpan(value: number, reach: number, span: number): number {
-  if (span <= reach * 2) return span / 2;
+  if (span <= reach * 2) {
+    return span / 2;
+  }
   return Math.min(span - reach, Math.max(reach, value));
 }
 

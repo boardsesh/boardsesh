@@ -18,7 +18,9 @@ vi.mock('expo-file-system', () => {
 
     info(): FakeMetadata {
       filesystem.inspected.push(this.uri);
-      if (filesystem.failures.has(this.uri)) throw new Error('EACCES');
+      if (filesystem.failures.has(this.uri)) {
+        throw new Error('EACCES');
+      }
       return filesystem.metadata.get(this.uri) ?? { exists: false };
     }
 

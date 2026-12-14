@@ -52,7 +52,9 @@ export function playlistStampProps(
   const own = Boolean(viewerId) && creatorId === viewerId;
   const countable = isPublic !== false && saveCount != null && saveCount > 0;
   const face = !madeByBoardsesh && !own && showFace && Boolean(creatorName);
-  if (!face && !countable) return NO_STAMP;
+  if (!face && !countable) {
+    return NO_STAMP;
+  }
   return {
     ...(face && creatorName ? { stampCreatorName: creatorName, stampCreatorAvatarUrl: creatorAvatarUrl ?? null } : {}),
     ...(countable && saveCount != null ? { stampSaveCount: saveCount } : {}),
@@ -75,7 +77,9 @@ const COMPACT_UNITS = [
  */
 export function compactSaveCount(count: number, decimalSeparator = '.'): string {
   const whole = Math.max(0, Math.floor(count));
-  if (whole < 1000) return String(whole);
+  if (whole < 1000) {
+    return String(whole);
+  }
   for (const { size, suffix } of COMPACT_UNITS) {
     const value = whole / size;
     const tenths = Math.round(value * 10) / 10;
@@ -84,7 +88,9 @@ export function compactSaveCount(count: number, decimalSeparator = '.'): string 
       return `${text}${suffix}`;
     }
     const rounded = Math.round(value);
-    if (rounded < 1000) return `${rounded}${suffix}`;
+    if (rounded < 1000) {
+      return `${rounded}${suffix}`;
+    }
   }
   return `${Math.round(whole / 1e12)}T`;
 }
@@ -111,8 +117,14 @@ export function playlistStampLabel(
   locale: string | undefined,
 ): string | null {
   const saves = stampSaveCount != null ? stampSaveCount.toLocaleString(locale) : null;
-  if (stampCreatorName && saves) return t('save.stampSavedMadeBy', { saves, name: stampCreatorName });
-  if (saves) return t('save.stampSaved', { saves });
-  if (stampCreatorName) return t('save.stampMadeBy', { name: stampCreatorName });
+  if (stampCreatorName && saves) {
+    return t('save.stampSavedMadeBy', { saves, name: stampCreatorName });
+  }
+  if (saves) {
+    return t('save.stampSaved', { saves });
+  }
+  if (stampCreatorName) {
+    return t('save.stampMadeBy', { name: stampCreatorName });
+  }
   return null;
 }

@@ -15,7 +15,9 @@ export function startOfflineWriteDeliveryPublisher(db: OfflineDatabase): () => v
   let foreground = AppState.currentState == null || AppState.currentState === 'active';
   let scheduled: ReturnType<typeof setTimeout> | undefined;
   const publish = async () => {
-    if (stopped || !foreground || getConnectivitySnapshot().effectiveOffline) return;
+    if (stopped || !foreground || getConnectivitySnapshot().effectiveOffline) {
+      return;
+    }
     const generation = captureAuthCredentialGeneration();
     const current = () =>
       !stopped &&
@@ -23,7 +25,9 @@ export function startOfflineWriteDeliveryPublisher(db: OfflineDatabase): () => v
       isAuthCredentialGenerationCurrent(generation) &&
       !getConnectivitySnapshot().effectiveOffline;
     const account = await readSignedInAccount();
-    if (account.status !== 'signed-in' || !current()) return;
+    if (account.status !== 'signed-in' || !current()) {
+      return;
+    }
     await publishOfflineWriteDelivery(db, offlineWriteFetch, {
       ownerUserId: account.userId,
       isCurrent: current,
@@ -32,11 +36,15 @@ export function startOfflineWriteDeliveryPublisher(db: OfflineDatabase): () => v
     });
   };
   const schedule = () => {
-    if (stopped || scheduled !== undefined) return;
+    if (stopped || scheduled !== undefined) {
+      return;
+    }
     scheduled = setTimeout(() => {
       scheduled = undefined;
       void publish().catch((error: unknown) => {
-        if (__DEV__) console.warn('[OfflineWriteDelivery] publication deferred', error);
+        if (__DEV__) {
+          console.warn('[OfflineWriteDelivery] publication deferred', error);
+        }
       });
     }, 500);
   };
@@ -44,7 +52,9 @@ export function startOfflineWriteDeliveryPublisher(db: OfflineDatabase): () => v
   const outbox = subscribeOutbox(schedule);
   const state = AppState.addEventListener('change', (nextState) => {
     foreground = nextState === 'active';
-    if (foreground) schedule();
+    if (foreground) {
+      schedule();
+    }
   });
   const heartbeat = setInterval(schedule, 60_000);
   schedule();

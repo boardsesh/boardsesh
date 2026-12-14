@@ -26,9 +26,15 @@ export function LedPlacementThumbnail({
   firstRowOffset?: boolean;
 }) {
   const { systemColors, brandColors } = useTheme();
-  if (placement === 'alternating') return <AlternatingThumbnail firstRowOffset={firstRowOffset} />;
-  if (placement === 'sides') return <BehindHoldThumbnail />;
-  if (placement === 'stripe') return <StripeThumbnail />;
+  if (placement === 'alternating') {
+    return <AlternatingThumbnail firstRowOffset={firstRowOffset} />;
+  }
+  if (placement === 'sides') {
+    return <BehindHoldThumbnail />;
+  }
+  if (placement === 'stripe') {
+    return <StripeThumbnail />;
+  }
   const lights = placement === 'below' ? [[50, 82]] : [[50, 50]];
   return (
     <Svg width="100%" height="100%" viewBox="0 0 100 100" accessible={false}>

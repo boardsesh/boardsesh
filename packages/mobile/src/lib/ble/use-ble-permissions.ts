@@ -43,7 +43,9 @@ export const ANDROID_NO_DIALOG_ANSWER_MAX_MS = 500;
  * stacking a second system dialog in front of the scan (#5654).
  */
 export async function requestOptionalNotificationPermission(): Promise<void> {
-  if (Platform.OS !== 'android' || androidApiLevel() < 33) return;
+  if (Platform.OS !== 'android' || androidApiLevel() < 33) {
+    return;
+  }
 
   try {
     await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
@@ -77,7 +79,9 @@ function androidBleScanPermissions(): AndroidPermission[] {
  * an installed transport, or if the check throws.
  */
 export async function hasAndroidBleScanPermissions(): Promise<boolean | null> {
-  if (bluetoothTransport() || Platform.OS !== 'android') return null;
+  if (bluetoothTransport() || Platform.OS !== 'android') {
+    return null;
+  }
   try {
     const grants = await Promise.all(
       androidBleScanPermissions().map((permission) => PermissionsAndroid.check(permission)),
@@ -96,7 +100,9 @@ export async function requestBleRuntimePermissionStatus({
   requestNotificationPermission = false,
 }: BleRuntimePermissionOptions = {}): Promise<BleRuntimePermissionStatus> {
   const transport = bluetoothTransport();
-  if (transport) return transport.requestPermissions();
+  if (transport) {
+    return transport.requestPermissions();
+  }
   if (Platform.OS === 'ios') {
     // iOS has no runtime permission API for Bluetooth: the system alert appears
     // when the first Bluetooth manager is created, which waitForBlePoweredOn and
@@ -125,7 +131,9 @@ export async function requestBleRuntimePermissionStatus({
       await requestOptionalNotificationPermission();
     }
 
-    if (missingPermissions.length === 0) return 'granted';
+    if (missingPermissions.length === 0) {
+      return 'granted';
+    }
     // Once Android stops showing the dialog, re-asking from the app is a dead
     // tap; only the Settings app can grant it now. A `never_ask_again` that took
     // long enough for a dialog to have been on screen is a closed dialog (or the

@@ -101,7 +101,9 @@ function LoginForm({
     <View style={styles.form}>
       <AuthFieldset
         onSubmit={() => {
-          if (canConnect) onConnect();
+          if (canConnect) {
+            onConnect();
+          }
         }}
         fields={[
           // No textContentType or autofill hints: these are MoonBoard fields,

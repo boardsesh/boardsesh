@@ -13,7 +13,9 @@ function lookup(key: string, params?: Record<string, string>): string {
       (node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
       boardsCatalog,
     );
-  if (typeof value !== 'string') throw new Error(`no catalog entry for ${key}`);
+  if (typeof value !== 'string') {
+    throw new Error(`no catalog entry for ${key}`);
+  }
   return value.replace(/\{\{(\w+)\}\}/g, (placeholder, name: string) => params?.[name] ?? placeholder);
 }
 const t = lookup as unknown as TFunction<'boards'>;

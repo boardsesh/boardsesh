@@ -17,13 +17,19 @@ export async function removeDeletedClimbFromDevice(
   authGeneration: number,
 ): Promise<void> {
   const canWrite = () => isAuthCredentialGenerationCurrent(authGeneration) && !isSigningOut();
-  if (!isOfflineEngineEnabled() || !canWrite()) return;
+  if (!isOfflineEngineEnabled() || !canWrite()) {
+    return;
+  }
   const db = getDatabaseHandle();
-  if (!db) return;
+  if (!db) {
+    return;
+  }
   try {
     await removeDeletedClimbLocally(db, climb, canWrite);
   } catch (error) {
-    if (!canWrite()) return;
+    if (!canWrite()) {
+      return;
+    }
     reportHandledError(error, { tags: { source: 'offline-sync', kind: 'deleted-climb-local' } });
   }
 }

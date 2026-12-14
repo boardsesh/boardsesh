@@ -40,7 +40,9 @@ const PendingContext = createContext<ReadonlySet<string>>(new Set());
 
 export function useLogbookDeleteActions() {
   const actions = useContext(ActionsContext);
-  if (!actions) throw new Error('useLogbookDeleteActions must be used within LogbookDeleteProvider');
+  if (!actions) {
+    throw new Error('useLogbookDeleteActions must be used within LogbookDeleteProvider');
+  }
   return actions;
 }
 export function usePendingLogbookDeletes() {
@@ -68,7 +70,9 @@ export function LogbookDeleteProvider({ children }: { children: ReactNode }) {
   const publish = useCallback(() => setHiddenUuids(new Set(pending.current.keys())), []);
   const retire = useCallback(
     (task: PendingDelete) => {
-      if (pending.current.get(task.uuid) !== task) return;
+      if (pending.current.get(task.uuid) !== task) {
+        return;
+      }
       clearTimeout(task.timer);
       pending.current.delete(task.uuid);
       setOffer((current) => (current?.tasks.includes(task) ? null : current));
@@ -85,7 +89,9 @@ export function LogbookDeleteProvider({ children }: { children: ReactNode }) {
       }
       const { uuids, ...shared } = request;
       const freshUuids = uuids.filter((uuid) => !pending.current.has(uuid));
-      if (freshUuids.length === 0) return false;
+      if (freshUuids.length === 0) {
+        return false;
+      }
       const tasks = freshUuids.map((uuid) => {
         const task: PendingDelete = {
           ...shared,
@@ -121,7 +127,9 @@ export function LogbookDeleteProvider({ children }: { children: ReactNode }) {
                   }
                 },
                 () => {
-                  if (task.scope === scopeRef.current) showToast(t('mobile.logbook.deleteError'), 'error');
+                  if (task.scope === scopeRef.current) {
+                    showToast(t('mobile.logbook.deleteError'), 'error');
+                  }
                 },
               )
               .finally(() => retire(task))
@@ -138,9 +146,13 @@ export function LogbookDeleteProvider({ children }: { children: ReactNode }) {
     [publish, retire, showToast, t, tCommon],
   );
   const undo = useCallback(() => {
-    if (!offer) return;
+    if (!offer) {
+      return;
+    }
     for (const task of offer.tasks) {
-      if (pending.current.get(task.uuid) === task && !task.executing && task.scope === scopeRef.current) retire(task);
+      if (pending.current.get(task.uuid) === task && !task.executing && task.scope === scopeRef.current) {
+        retire(task);
+      }
     }
   }, [offer, retire]);
   // Dismissing the visual offer does not shorten the promised Undo period or
@@ -154,11 +166,15 @@ export function LogbookDeleteProvider({ children }: { children: ReactNode }) {
         cancelled = true;
       }
     }
-    if (cancelled) showToast(tCommon('undoDelete.cancelled'), 'info');
+    if (cancelled) {
+      showToast(tCommon('undoDelete.cancelled'), 'info');
+    }
   }, [undoScope, retire, showToast, tCommon]);
   useEffect(
     () => () => {
-      for (const task of pending.current.values()) clearTimeout(task.timer);
+      for (const task of pending.current.values()) {
+        clearTimeout(task.timer);
+      }
       pending.current.clear();
     },
     [],

@@ -122,7 +122,9 @@ let resolvedStorefrontCountry: string | null = null;
  * this file exists to answer with null.
  */
 function readStorefrontCountry(): Promise<string | null> {
-  if (!storefrontNative) return Promise.resolve(null);
+  if (!storefrontNative) {
+    return Promise.resolve(null);
+  }
   storefrontCountryPromise ??= (async () => {
     try {
       return await storefrontNative.getCountryCode();
@@ -155,10 +157,14 @@ export function useDonationLinksAllowed(): boolean {
   const [storefrontCountry, setStorefrontCountry] = useState<string | null>(resolvedStorefrontCountry);
 
   useEffect(() => {
-    if (!flagEnabled || Platform.OS !== 'ios') return;
+    if (!flagEnabled || Platform.OS !== 'ios') {
+      return;
+    }
     let mounted = true;
     void readStorefrontCountry().then((country) => {
-      if (mounted) setStorefrontCountry(country);
+      if (mounted) {
+        setStorefrontCountry(country);
+      }
     });
     return () => {
       mounted = false;
@@ -167,11 +173,19 @@ export function useDonationLinksAllowed(): boolean {
 
   // The Expo browser app: no store, so no store rule, and its own kill switch
   // (see the header).
-  if (Platform.OS === 'web') return !webKilled;
-  if (!flagEnabled) return false;
+  if (Platform.OS === 'web') {
+    return !webKilled;
+  }
+  if (!flagEnabled) {
+    return false;
+  }
   // QA: the maintainer's admin account, on a phone, whatever the region.
-  if (isAdmin && (Platform.OS === 'ios' || Platform.OS === 'android')) return true;
-  if (Platform.OS === 'ios') return storefrontCountry === US_STOREFRONT_COUNTRY;
+  if (isAdmin && (Platform.OS === 'ios' || Platform.OS === 'android')) {
+    return true;
+  }
+  if (Platform.OS === 'ios') {
+    return storefrontCountry === US_STOREFRONT_COUNTRY;
+  }
   // Android: never, whatever the flag says (see the header). Anything else: no
   // way to know the reader's region. Stay on the unlinked copy.
   return false;

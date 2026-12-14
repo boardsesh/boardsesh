@@ -27,10 +27,16 @@ const LOGGED_KEY = 'boardLookStepEvaluationLogged';
 export async function reportBoardLookStepEvaluationOnce(reason: BoardLookStepReason): Promise<void> {
   // Off in the Expo browser build, where every launch reads as a deep link and
   // only `look_chosen` could ever settle. The marker stays unspent there.
-  if (!REPORTS_LAUNCH_GATE_EVALUATIONS) return;
-  if (!isSettledBoardLookReason(reason)) return;
+  if (!REPORTS_LAUNCH_GATE_EVALUATIONS) {
+    return;
+  }
+  if (!isSettledBoardLookReason(reason)) {
+    return;
+  }
   try {
-    if ((await getPreference<boolean>(LOGGED_KEY)) === true) return;
+    if ((await getPreference<boolean>(LOGGED_KEY)) === true) {
+      return;
+    }
     await setPreference(LOGGED_KEY, true);
   } catch {
     return;

@@ -10,7 +10,9 @@ import { clearSprayWallRegistry, registerSprayWall, setSprayWallLoader } from '.
 
 function knownBoard(boardType: string, layoutId: number, angle = 40): BoardConfig {
   const config = getBoardConfigForPlaylist(boardType, layoutId);
-  if (!config) throw new Error(`Missing board config for ${boardType}:${layoutId}`);
+  if (!config) {
+    throw new Error(`Missing board config for ${boardType}:${layoutId}`);
+  }
   return {
     boardName: config.boardName,
     layoutId: config.layoutId,

@@ -19,7 +19,9 @@ export const WorkoutSyncingNote = memo(function WorkoutSyncingNote({
 }) {
   const { t } = useTranslation('session');
   const { systemColors } = useTheme();
-  if (pendingTicks <= 0) return null;
+  if (pendingTicks <= 0) {
+    return null;
+  }
   const message = offline
     ? t('mobile.workoutSummary.stillSavingOffline', { count: pendingTicks })
     : t('mobile.workoutSummary.stillSaving', { count: pendingTicks });

@@ -623,7 +623,9 @@ describe('BoardSheet', () => {
       }),
     );
 
-    if (!ref.current) throw new Error('board sheet handle did not mount');
+    if (!ref.current) {
+      throw new Error('board sheet handle did not mount');
+    }
     await expect(ref.current.dismissAndWait()).resolves.toEqual({ status: 'dismissed' });
     expect(managedSheet.dismissAndWait).toHaveBeenCalledTimes(1);
   });
@@ -1299,8 +1301,11 @@ describe('BoardSheet', () => {
       expect(target).toBeTruthy();
     });
     const pendingClimb = target?.resolveClimb?.();
-    if (cancel === 'dismiss') act(() => ref.current?.dismiss());
-    else view.rerender(element({ ...boardConfig, sizeId: boardConfig.sizeId + 1 }));
+    if (cancel === 'dismiss') {
+      act(() => ref.current?.dismiss());
+    } else {
+      view.rerender(element({ ...boardConfig, sizeId: boardConfig.sizeId + 1 }));
+    }
     expect(await pendingClimb).toBeNull();
   });
 

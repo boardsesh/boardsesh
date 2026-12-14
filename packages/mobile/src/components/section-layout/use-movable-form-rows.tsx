@@ -56,7 +56,9 @@ export function useMovableFormRows<Id extends string>({
   const nativeRows = Platform.OS === 'android';
   const onNativeMove = useCallback(
     (row: PlacedSectionLayoutRow<Id>, direction: SectionMoveDirection) => {
-      if (disabled || !onMove(row.id, direction)) return;
+      if (disabled || !onMove(row.id, direction)) {
+        return;
+      }
       hapticSelection();
       announceSectionMoved(t, row, direction);
     },

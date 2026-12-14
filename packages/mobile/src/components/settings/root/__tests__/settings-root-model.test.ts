@@ -26,7 +26,9 @@ function navRow(input: SettingsRootModelInput, key: string): MoreNavRow {
   const row = buildSettingsRootModel(input)
     .sections.flatMap((section) => section.rows)
     .find((candidate) => candidate.key === key);
-  if (!row || row.kind !== 'nav') throw new Error(`no nav row ${key}`);
+  if (!row || row.kind !== 'nav') {
+    throw new Error(`no nav row ${key}`);
+  }
   return row;
 }
 
@@ -58,7 +60,9 @@ describe('buildSettingsRootModel — order', () => {
     const [syncIssues] = model.sections;
     expect(syncIssues.footer).toBe('mobile.settings.syncIssues.description:{"count":3}');
     const retry = syncIssues.rows[0];
-    if (retry.kind !== 'button') throw new Error('retry is not a button');
+    if (retry.kind !== 'button') {
+      throw new Error('retry is not a button');
+    }
     retry.onPress();
     expect(onRetry).toHaveBeenCalledOnce();
   });
@@ -99,7 +103,9 @@ describe('buildSettingsRootModel — rows', () => {
       (section) => section.rows,
     );
     for (const row of rows) {
-      if (row.kind !== 'nav') throw new Error(`${row.key} is not a nav row`);
+      if (row.kind !== 'nav') {
+        throw new Error(`${row.key} is not a nav row`);
+      }
       expect(row.icon).toBeDefined();
       expect(row.subtitle).toBeUndefined();
     }

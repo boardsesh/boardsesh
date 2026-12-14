@@ -101,7 +101,9 @@ export function useBoardLookSettings(): BoardLookSettings {
   const reportFieldChange = useCallback(
     (field: BoardRenderSettingField, value: string | number | boolean, next: BoardRenderSettings) => {
       const context = analyticsContextRef.current;
-      if (!context) return;
+      if (!context) {
+        return;
+      }
       trackBoardRenderSettingChanged(
         field,
         value,
@@ -144,7 +146,9 @@ export function useBoardLookSettings(): BoardLookSettings {
   const applyPreset = useCallback(
     (id: BoardLookOptionId) => {
       void applyBoardLookOption(id);
-      if (!analyticsContext) return;
+      if (!analyticsContext) {
+        return;
+      }
       // Report the settings the choice PRODUCES: the write above is async and
       // the store has not caught up, so resolve them here rather than re-reading.
       // No `custom` case: both surfaces route that id elsewhere before it gets
@@ -177,7 +181,9 @@ export function useBoardLookSettings(): BoardLookSettings {
     // The settings reported are the ones that result either way.
     const report = (applied: BoardRenderSettings) => {
       const context = analyticsContextRef.current;
-      if (!context) return;
+      if (!context) {
+        return;
+      }
       trackBoardLookApplied(
         'custom',
         resolveEffectiveRenderSettings(applied, rendererAvailableRef.current === true),

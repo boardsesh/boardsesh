@@ -72,7 +72,9 @@ vi.mock('@shopify/flash-list', () => ({
     list.onEndReached = props.onEndReached ?? null;
     // React 19 passes `ref` as a plain prop to function components, so the
     // screen's `scrollToIndex` lands on this stub.
-    if (props.ref) props.ref.current = { scrollToIndex };
+    if (props.ref) {
+      props.ref.current = { scrollToIndex };
+    }
     const rows = props.data ?? [];
     return createElement(
       'div',

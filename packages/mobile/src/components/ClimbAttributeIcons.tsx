@@ -41,7 +41,9 @@ export const ClimbAttributeIcons = memo(function ClimbAttributeIcons({
     t,
   );
 
-  if (!isBenchmark && !isNoMatchClimb && !method && extraLabels.length === 0) return null;
+  if (!isBenchmark && !isNoMatchClimb && !method && extraLabels.length === 0) {
+    return null;
+  }
 
   return (
     <>

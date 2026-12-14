@@ -18,7 +18,9 @@ let reader: HeldQueueItemReader | null = null;
 export function registerHeldQueueItemReader(next: HeldQueueItemReader): () => void {
   reader = next;
   return () => {
-    if (reader === next) reader = null;
+    if (reader === next) {
+      reader = null;
+    }
   };
 }
 

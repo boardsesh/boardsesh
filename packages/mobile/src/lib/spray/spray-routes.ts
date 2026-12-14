@@ -69,7 +69,9 @@ type BoardsRouteLike = {
  */
 export function opensIntoSprayFlow(route: BoardsRouteLike): boolean {
   const { screen } = (route.params ?? {}) as { screen?: unknown };
-  if (typeof screen === 'string') return SPRAY_FLOW_SCREENS.has(screen);
+  if (typeof screen === 'string') {
+    return SPRAY_FLOW_SCREENS.has(screen);
+  }
   const entryName = route.state?.routes[0]?.name;
   return entryName != null && SPRAY_FLOW_SCREENS.has(entryName);
 }

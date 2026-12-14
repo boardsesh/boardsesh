@@ -145,7 +145,9 @@ describe('waitForSessionTicksToSync', () => {
 
 describe('refreshSessionWhenQueuedTicksLand', () => {
   function deliver(tableName: string) {
-    for (const listener of mocks.deliveryListeners) listener({ tableName });
+    for (const listener of mocks.deliveryListeners) {
+      listener({ tableName });
+    }
   }
 
   it('refreshes the summary and detail once, when the last queued tick lands', async () => {

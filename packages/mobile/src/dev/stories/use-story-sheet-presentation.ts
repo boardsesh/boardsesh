@@ -25,14 +25,18 @@ export function useStorySheetPresentation(sheetRef: RefObject<BottomSheetMethods
   useEffect(() => {
     let active = true;
     void waitForPresentation().then((result) => {
-      if (active && result.status === 'presented') setSettled(true);
+      if (active && result.status === 'presented') {
+        setSettled(true);
+      }
     });
     return () => {
       active = false;
     };
   }, [waitForPresentation]);
   const onLayout = useCallback((event: LayoutChangeEvent) => {
-    if (event.nativeEvent.layout.width > 0 && event.nativeEvent.layout.height > 0) setLaidOut(true);
+    if (event.nativeEvent.layout.width > 0 && event.nativeEvent.layout.height > 0) {
+      setLaidOut(true);
+    }
   }, []);
   return { ...managed, onChange, onLayout, presented: settled && laidOut && expanded };
 }

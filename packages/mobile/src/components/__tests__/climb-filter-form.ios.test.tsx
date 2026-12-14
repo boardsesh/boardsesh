@@ -128,7 +128,9 @@ function findModifier(props: NativeProps, kind: string): Modifier | undefined {
 
 function lastProps(component: keyof typeof nativeCalls): NativeProps {
   const props = nativeCalls[component].at(-1);
-  if (!props) throw new Error(`SwiftUI ${component} was never rendered`);
+  if (!props) {
+    throw new Error(`SwiftUI ${component} was never rendered`);
+  }
   return props;
 }
 
@@ -155,7 +157,9 @@ function modelWith(value: string, extraRows: ClimbFilterFormRow[] = []): ClimbFi
 }
 
 beforeEach(() => {
-  for (const calls of Object.values(nativeCalls)) calls.length = 0;
+  for (const calls of Object.values(nativeCalls)) {
+    calls.length = 0;
+  }
   nativeStates.created.length = 0;
   Object.values(handlers).forEach((handler) => handler.mockReset());
 });

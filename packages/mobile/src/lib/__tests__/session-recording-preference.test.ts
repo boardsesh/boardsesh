@@ -35,8 +35,11 @@ describe('session-recording-preference', () => {
   });
 
   afterEach(() => {
-    if (originalFlag === undefined) delete process.env[LEGACY_DEFAULT_ON_FLAG];
-    else process.env[LEGACY_DEFAULT_ON_FLAG] = originalFlag;
+    if (originalFlag === undefined) {
+      delete process.env[LEGACY_DEFAULT_ON_FLAG];
+    } else {
+      process.env[LEGACY_DEFAULT_ON_FLAG] = originalFlag;
+    }
   });
 
   it('defaults OFF when nothing is stored', async () => {

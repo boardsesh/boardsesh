@@ -42,7 +42,9 @@ export function claimQuantumPhysicalOwnership(
       // bridge before it connects. A late completion cannot close its new link.
       const cleanup = owner.cleanupTail
         .then(async () => {
-          if (owners.get(resource)?.token === owner.token) await operation();
+          if (owners.get(resource)?.token === owner.token) {
+            await operation();
+          }
         })
         .catch(() => {});
       owner.cleanupTail = cleanup;

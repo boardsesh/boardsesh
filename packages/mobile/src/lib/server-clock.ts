@@ -42,7 +42,9 @@ function prune<T extends { receivedAtMs: number }>(samples: T[], newestMs: numbe
 
 function recompute(): void {
   const lowerBounds = [...eventSamples, ...roundTripSamples].map((sample) => sample.lowerBoundMs);
-  if (lowerBounds.length === 0) return;
+  if (lowerBounds.length === 0) {
+    return;
+  }
   const lowerMs = Math.max(...lowerBounds);
   if (roundTripSamples.length === 0) {
     estimateMs = lowerMs;
@@ -67,7 +69,9 @@ export function noteServerTimeFromEvent({
   serverNowMs: number;
   receivedAtMs: number;
 }): void {
-  if (!Number.isFinite(serverNowMs) || !Number.isFinite(receivedAtMs)) return;
+  if (!Number.isFinite(serverNowMs) || !Number.isFinite(receivedAtMs)) {
+    return;
+  }
   eventSamples = prune([...eventSamples, { lowerBoundMs: serverNowMs - receivedAtMs, receivedAtMs }], receivedAtMs);
   roundTripSamples = prune(roundTripSamples, receivedAtMs);
   recompute();
@@ -83,7 +87,9 @@ export function noteServerTimeFromMutation({
   sentAtMs: number;
   receivedAtMs: number;
 }): void {
-  if (![serverNowMs, sentAtMs, receivedAtMs].every(Number.isFinite) || receivedAtMs < sentAtMs) return;
+  if (![serverNowMs, sentAtMs, receivedAtMs].every(Number.isFinite) || receivedAtMs < sentAtMs) {
+    return;
+  }
   const sample: RoundTripSample = {
     lowerBoundMs: serverNowMs - receivedAtMs,
     upperBoundMs: serverNowMs - sentAtMs,

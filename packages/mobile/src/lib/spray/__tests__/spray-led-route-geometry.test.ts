@@ -149,8 +149,12 @@ describe('spray route geometry without internet', () => {
       fixture.offline = false;
       fixture.registered = { wallUuid: WALL_UUID, version: 2, versionId: '21' };
       fixture.graphql.mockImplementation(async (operation) => {
-        if (operation === operations.GET_SPRAY_WALL_BY_LAYOUT) return { sprayWallByLayout: { uuid: WALL_UUID } };
-        if (operation === operations.GET_SPRAY_WALL_RENDER_DATA) return renderRead;
+        if (operation === operations.GET_SPRAY_WALL_BY_LAYOUT) {
+          return { sprayWallByLayout: { uuid: WALL_UUID } };
+        }
+        if (operation === operations.GET_SPRAY_WALL_RENDER_DATA) {
+          return renderRead;
+        }
         return { sprayWall: null };
       });
       fixture.settleMiss.mockImplementation(() => {
@@ -174,7 +178,9 @@ describe('spray route geometry without internet', () => {
       }
       returnMiss({ sprayWallRenderData: null });
       await viewing;
-      if (lighting) expect(await lighting).toBeNull();
+      if (lighting) {
+        expect(await lighting).toBeNull();
+      }
       expect(fixture.settleMiss).toHaveBeenCalledOnce();
       expect(
         fixture.graphql.mock.calls.filter(([operation]) => operation === operations.GET_SPRAY_WALL_RENDER_DATA),
@@ -293,7 +299,9 @@ describe('spray route geometry without internet', () => {
   it.each([false, true])(
     'persists a denied published wall through a cold offline restart (registered=%s)',
     async (registered) => {
-      if (registered) fixture.registered = { wallUuid: WALL_UUID, version: 2, versionId: '21' };
+      if (registered) {
+        fixture.registered = { wallUuid: WALL_UUID, version: 2, versionId: '21' };
+      }
       fixture.offline = false;
       fixture.fetch.mockResolvedValue(null);
       expect(await loadSprayLedRouteGeometry(queryClient, WALL_UUID, LAYOUT_ID)).toBeNull();
@@ -381,8 +389,11 @@ describe('spray route geometry without internet', () => {
       expect(queryClient.getQueryState(queryKey)?.fetchStatus).toBe('fetching');
       expect([...fixture.preferences.values()]).toEqual([true]);
       finishStale();
-      if (outcome === 'success') expect(await stale).toEqual(stalePayload);
-      else expect(await stale).toBeInstanceOf(TypeError);
+      if (outcome === 'success') {
+        expect(await stale).toEqual(stalePayload);
+      } else {
+        expect(await stale).toBeInstanceOf(TypeError);
+      }
       expect(fixture.settleMiss).toHaveBeenCalledTimes(1);
       fixture.offline = true;
       expect(await loadSprayLedRouteGeometry(queryClient, WALL_UUID, LAYOUT_ID)).toBeNull();
@@ -606,11 +617,21 @@ describe('spray route geometry without internet', () => {
       );
       const loading = loadSprayLedRouteGeometry(queryClient, WALL_UUID, LAYOUT_ID);
       await vi.waitFor(() => expect(finishRead).toBeTypeOf('function'));
-      if (change === 'viewer') fixture.viewerGeneration++;
-      if (change === 'removal') fixture.removalGeneration++;
-      if (change === 'privacy') fixture.privacyGeneration = 'withdrawn';
-      if (change === 'owner') fixture.userId = 'another-viewer';
-      if (change === 'registered version') fixture.registered = { wallUuid: WALL_UUID, version: 3, versionId: 22 };
+      if (change === 'viewer') {
+        fixture.viewerGeneration++;
+      }
+      if (change === 'removal') {
+        fixture.removalGeneration++;
+      }
+      if (change === 'privacy') {
+        fixture.privacyGeneration = 'withdrawn';
+      }
+      if (change === 'owner') {
+        fixture.userId = 'another-viewer';
+      }
+      if (change === 'registered version') {
+        fixture.registered = { wallUuid: WALL_UUID, version: 3, versionId: 22 };
+      }
       finishRead(localWall());
       expect(await loading).toBeNull();
     },

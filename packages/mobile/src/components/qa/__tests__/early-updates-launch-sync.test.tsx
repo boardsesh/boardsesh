@@ -46,7 +46,9 @@ import { EarlyUpdatesLaunchSync } from '../EarlyUpdatesLaunchSync';
 function runInteractions() {
   const tasks = interactions.pending.filter((task) => !task.cancelled);
   interactions.pending = [];
-  for (const task of tasks) task.run();
+  for (const task of tasks) {
+    task.run();
+  }
 }
 
 beforeEach(() => {

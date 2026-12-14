@@ -68,14 +68,22 @@ vi.mock('../backend-reachability', () => ({
 // persistence reaches the connectivity store inside the same tap.
 vi.mock('../../../settings/hooks', () => ({
   getSetting: (key: string) => {
-    if (key !== 'offlineMode') throw new Error(`unexpected settings read: ${key}`);
+    if (key !== 'offlineMode') {
+      throw new Error(`unexpected settings read: ${key}`);
+    }
     return settingsStore.offlineMode;
   },
   setSetting: (key: string, value: unknown) => {
-    if (settingsStore.failWrites) throw new Error('mmkv write failed');
+    if (settingsStore.failWrites) {
+      throw new Error('mmkv write failed');
+    }
     settingsStore.writes.push({ key, value });
-    if (key === 'offlineMode') settingsStore.offlineMode = value === true;
-    for (const listener of settingsStore.listeners) listener();
+    if (key === 'offlineMode') {
+      settingsStore.offlineMode = value === true;
+    }
+    for (const listener of settingsStore.listeners) {
+      listener();
+    }
   },
   subscribeSettings: (listener: () => void) => {
     settingsStore.listeners.push(listener);
@@ -92,7 +100,9 @@ import { startConnectivityStore, __resetStartConnectivityForTests } from '../sta
 /** The `setSetting` an unrelated screen would do — drives the subscription. */
 function writeSettingFromElsewhere(offlineMode: boolean): void {
   settingsStore.offlineMode = offlineMode;
-  for (const listener of settingsStore.listeners) listener();
+  for (const listener of settingsStore.listeners) {
+    listener();
+  }
 }
 
 function toggleEvents(): Array<Record<string, unknown>> {

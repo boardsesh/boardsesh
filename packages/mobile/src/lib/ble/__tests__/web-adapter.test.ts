@@ -43,7 +43,9 @@ function makeDevice(servicesByUuid: Record<string, FakeCharacteristic>) {
     }),
     getPrimaryService: vi.fn((uuid: string) => {
       const characteristic = servicesByUuid[uuid];
-      if (!characteristic) return Promise.reject(new Error(`no service ${uuid}`));
+      if (!characteristic) {
+        return Promise.reject(new Error(`no service ${uuid}`));
+      }
       return Promise.resolve({
         getCharacteristic: vi.fn(() => Promise.resolve(characteristic)),
       });

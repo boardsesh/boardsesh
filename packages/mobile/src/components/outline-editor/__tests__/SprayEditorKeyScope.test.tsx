@@ -13,7 +13,9 @@ type MockViewProps = {
 
 const { mocks, absoluteFill, flattenStyle } = vi.hoisted(() => {
   function flatten(style: unknown): Record<string, unknown> {
-    if (Array.isArray(style)) return Object.assign({}, ...style.map(flatten));
+    if (Array.isArray(style)) {
+      return Object.assign({}, ...style.map(flatten));
+    }
     return style && typeof style === 'object' ? (style as Record<string, unknown>) : {};
   }
   return {
@@ -45,7 +47,9 @@ vi.mock('react-native', () => ({
 
 vi.mock('../../../../modules/spray-editor-input/src/index', () => ({
   get NativeSprayEditorKeyScope() {
-    if (!mocks.nativeAvailable.current) return null;
+    if (!mocks.nativeAvailable.current) {
+      return null;
+    }
     return ({ children, style }: MockViewProps) => {
       mocks.nativeChildCounts.push(Children.count(children));
       return createElement(

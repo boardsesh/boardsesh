@@ -19,7 +19,9 @@ export function AngleToolbarAction({ onPickerOpenChange }: { onPickerOpenChange?
   const { systemColors } = useTheme();
   const { t } = useTranslation('session');
   const { data: activeBoard } = useActiveBoard();
-  if (!canAdjustBoardAngle(activeBoard)) return null;
+  if (!canAdjustBoardAngle(activeBoard)) {
+    return null;
+  }
   const spokenLabel = t('mobile.angleSelector.buttonAria', { angle: activeBoard.angle });
 
   return (

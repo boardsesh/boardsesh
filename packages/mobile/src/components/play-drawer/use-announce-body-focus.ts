@@ -17,9 +17,13 @@ import { AccessibilityInfo, findNodeHandle, type ViewInstance } from 'react-nati
  */
 export function useAnnounceBodyFocus(bodyRef: RefObject<ViewInstance | null>, enabled: boolean): void {
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      return;
+    }
     const nodeHandle = findNodeHandle(bodyRef.current);
-    if (nodeHandle == null) return;
+    if (nodeHandle == null) {
+      return;
+    }
     AccessibilityInfo.setAccessibilityFocus(nodeHandle);
   }, [bodyRef, enabled]);
 }

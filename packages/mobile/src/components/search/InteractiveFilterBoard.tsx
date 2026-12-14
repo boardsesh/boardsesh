@@ -346,14 +346,20 @@ export const InteractiveFilterBoard = React.memo(function InteractiveFilterBoard
 
   const holdById = useMemo(() => {
     const map = new Map<number, BoardHoldTarget>();
-    for (const hold of holdTargets) map.set(hold.id, hold);
+    for (const hold of holdTargets) {
+      map.set(hold.id, hold);
+    }
     return map;
   }, [holdTargets]);
 
   const activeHighlight = useMemo(() => {
-    if (activeHoldId == null || renderWidth <= 0) return null;
+    if (activeHoldId == null || renderWidth <= 0) {
+      return null;
+    }
     const hold = holdById.get(activeHoldId);
-    if (!hold) return null;
+    if (!hold) {
+      return null;
+    }
     const geometry = holdGeometry(hold, boardWidth, boardHeight, renderWidth, mirrored);
     const diameter = geometry.ringDiameter * 1.5;
     const radius = diameter / 2;

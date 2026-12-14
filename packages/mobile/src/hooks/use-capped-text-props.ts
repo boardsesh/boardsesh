@@ -33,7 +33,9 @@ export function cappedTextProps({
   typeStyle: TypeStyle;
   cap: number;
 }): CappedTextProps {
-  if (platform !== 'android') return { maxFontSizeMultiplier: cap };
+  if (platform !== 'android') {
+    return { maxFontSizeMultiplier: cap };
+  }
   const scale = Math.min(fontScale, cap);
   return {
     allowFontScaling: false,

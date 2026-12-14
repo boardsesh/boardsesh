@@ -63,7 +63,9 @@ describe('createQueryClient default retry', () => {
   // everything else keeps the previous retry-up-to-2-times behavior.
   it('never retries a RATE_LIMITED GraphQL rejection', () => {
     const retry = createQueryClient().getDefaultOptions().queries?.retry;
-    if (typeof retry !== 'function') throw new Error('expected retry to be a function');
+    if (typeof retry !== 'function') {
+      throw new Error('expected retry to be a function');
+    }
     const rateLimited = Object.assign(new Error('Rate limit exceeded. Try again in 7 seconds.'), {
       response: {
         status: 200,
@@ -75,7 +77,9 @@ describe('createQueryClient default retry', () => {
 
   it('never retries a GRAPHQL_VALIDATION_FAILED rejection (schema mismatch, #5370)', () => {
     const retry = createQueryClient().getDefaultOptions().queries?.retry;
-    if (typeof retry !== 'function') throw new Error('expected retry to be a function');
+    if (typeof retry !== 'function') {
+      throw new Error('expected retry to be a function');
+    }
     const validationFailed = Object.assign(new Error('Cannot query field "layoutId" on type "Board".'), {
       response: {
         status: 400,
@@ -92,7 +96,9 @@ describe('createQueryClient default retry', () => {
 
   it('retries an ordinary error up to 2 times, matching the previous retry: 2 behavior', () => {
     const retry = createQueryClient().getDefaultOptions().queries?.retry;
-    if (typeof retry !== 'function') throw new Error('expected retry to be a function');
+    if (typeof retry !== 'function') {
+      throw new Error('expected retry to be a function');
+    }
     const plainError = new Error('boom');
     expect(retry(0, plainError)).toBe(true);
     expect(retry(1, plainError)).toBe(true);

@@ -75,7 +75,9 @@ const retainedDownloadTasks = new Map<object, ReturnType<typeof setTimeout> | nu
  * teardown window.
  */
 export function retainDownloadTask(task: object): void {
-  if (retainedDownloadTasks.has(task)) return;
+  if (retainedDownloadTasks.has(task)) {
+    return;
+  }
   retainedDownloadTasks.set(task, null);
 }
 
@@ -91,8 +93,12 @@ export function retainDownloadTask(task: object): void {
  * cancel.
  */
 export function releaseDownloadTaskAfterNativeCompletion(task: object): void {
-  if (!retainedDownloadTasks.has(task)) return;
-  if (retainedDownloadTasks.get(task) !== null) return;
+  if (!retainedDownloadTasks.has(task)) {
+    return;
+  }
+  if (retainedDownloadTasks.get(task) !== null) {
+    return;
+  }
   retainedDownloadTasks.set(
     task,
     setTimeout(() => {
@@ -121,7 +127,9 @@ export function isDownloadTaskRetained(task: object): boolean {
  */
 export function clearRetainedDownloadTasks(): void {
   for (const timer of retainedDownloadTasks.values()) {
-    if (timer !== null) clearTimeout(timer);
+    if (timer !== null) {
+      clearTimeout(timer);
+    }
   }
   retainedDownloadTasks.clear();
 }

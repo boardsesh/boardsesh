@@ -34,7 +34,9 @@ export function BleControlSheetProvider({ children }: { children: ReactNode }) {
   const open = useCallback(
     (source: BoardControlsSource) => {
       // Nothing to control unless this device holds the link.
-      if (!isConnected) return;
+      if (!isConnected) {
+        return;
+      }
       trackBoardControlsOpened(source);
       setVisible(true);
     },

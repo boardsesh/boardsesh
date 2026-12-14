@@ -54,8 +54,12 @@ function heard(target: UserBoard): InRangeBoardRow {
 
 function lead(view: PickerTopView<PickerTopBoard>): string {
   const { content } = view;
-  if (content.kind === 'hero') return `hero:${content.board.key}${content.strongestSignal ? '' : '~nearby'}`;
-  if (content.kind === 'at_gym') return `at_gym:${content.gymName}[${content.rows.map((row) => row.key).join(',')}]`;
+  if (content.kind === 'hero') {
+    return `hero:${content.board.key}${content.strongestSignal ? '' : '~nearby'}`;
+  }
+  if (content.kind === 'at_gym') {
+    return `at_gym:${content.gymName}[${content.rows.map((row) => row.key).join(',')}]`;
+  }
   return content.kind;
 }
 

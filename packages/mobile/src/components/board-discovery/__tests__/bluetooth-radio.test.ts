@@ -42,7 +42,9 @@ const { bluetoothOffFix, isBluetoothPoweredOn, turnOnBluetooth, watchBluetoothPo
   await import('../bluetooth-radio');
 
 function emit(radioState: string) {
-  for (const listener of radio.listeners.slice()) listener(radioState);
+  for (const listener of radio.listeners.slice()) {
+    listener(radioState);
+  }
 }
 
 async function settle() {

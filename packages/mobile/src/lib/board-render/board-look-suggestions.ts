@@ -93,8 +93,12 @@ export const BOARD_LOOK_SUGGESTION_DISMISS_ACCESSIBILITY_I18N_KEY = `${KEY_ROOT}
  * creepy — "Increase Contrast is on" is something the climber can go and check.
  */
 function increaseContrastTitleKey(platform: BoardLookSuggestionInputs['platform']): string | null {
-  if (platform === 'ios') return `${KEY_ROOT}.increaseContrast.titleIos`;
-  if (platform === 'android') return `${KEY_ROOT}.increaseContrast.titleAndroid`;
+  if (platform === 'ios') {
+    return `${KEY_ROOT}.increaseContrast.titleIos`;
+  }
+  if (platform === 'android') {
+    return `${KEY_ROOT}.increaseContrast.titleAndroid`;
+  }
   return null;
 }
 
@@ -112,15 +116,23 @@ function increaseContrastTitleKey(platform: BoardLookSuggestionInputs['platform'
 export function pickBoardLookSuggestion(inputs: BoardLookSuggestionInputs): BoardLookSuggestion | null {
   const { signals, settings, boardseshRendererAvailable, dismissed, dismissalsLoaded } = inputs;
 
-  if (!signals.ready) return null;
-  if (!dismissalsLoaded) return null;
+  if (!signals.ready) {
+    return null;
+  }
+  if (!dismissalsLoaded) {
+    return null;
+  }
   // A card the installed renderer cannot draw is a lie: a library predating the
   // Aura drawing accepts its config, ignores every field and hands back a
   // classic render. `null` is "not probed yet", which is not a yes.
-  if (boardseshRendererAvailable !== true) return null;
+  if (boardseshRendererAvailable !== true) {
+    return null;
+  }
   // Never offer to flip a climber who explicitly chose Classic. They answered
   // this question already.
-  if (requestedBoardRenderMode(settings) !== 'aura') return null;
+  if (requestedBoardRenderMode(settings) !== 'aura') {
+    return null;
+  }
 
   // R3 before R2: both offer role glyphs, and this one names the exact setting
   // that asked for a cue other than colour. The body and button are R2's, which

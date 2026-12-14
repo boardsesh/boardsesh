@@ -49,7 +49,7 @@ export function SegmentedControl<K extends string = string>({
   // from the tint, so no separate on-fill text colour is needed here.
   const selectedFill = tintColor ?? brandAccentColor(brandColors);
 
-  if (fontScale > 1.3)
+  if (fontScale > 1.3) {
     return (
       <ScrollableTabs
         options={options}
@@ -58,6 +58,7 @@ export function SegmentedControl<K extends string = string>({
         accessibilityLabel={accessibilityLabel}
       />
     );
+  }
 
   return (
     // Explicit height, NOT matchContents: the native iOS Host under-reported the
@@ -79,7 +80,9 @@ export function SegmentedControl<K extends string = string>({
           // @expo/ui types the selection as the untyped Picker tag; our tags are
           // always the string option keys, so guard rather than blind-cast (a
           // non-string would otherwise slip through).
-          if (typeof value !== 'string') return;
+          if (typeof value !== 'string') {
+            return;
+          }
           handleSelect(value as K);
         }}
         modifiers={[

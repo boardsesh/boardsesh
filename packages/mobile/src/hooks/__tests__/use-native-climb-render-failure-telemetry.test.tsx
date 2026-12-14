@@ -1011,7 +1011,9 @@ describe('the per-lifetime event caps', () => {
     vi.useFakeTimers();
     const configCap = _CONFIG_FAILURE_EVENT_CAP_FOR_TESTS;
     // Distinct off-board climbs, the way a FlashList recycles through a list.
-    for (let index = 0; index < configCap + 10; index += 1) renderRow({ frames: `p${4000 + index}r12` });
+    for (let index = 0; index < configCap + 10; index += 1) {
+      renderRow({ frames: `p${4000 + index}r12` });
+    }
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
@@ -1029,7 +1031,9 @@ describe('the per-lifetime event caps', () => {
     vi.useFakeTimers();
     const cap = _RENDER_FAILURE_EVENT_CAP_FOR_TESTS;
     // One row per distinct climb, the way a FlashList recycles through a list.
-    for (let index = 0; index < cap + 8; index += 1) renderRow({ frames: `p${2000 + index}r12` });
+    for (let index = 0; index < cap + 8; index += 1) {
+      renderRow({ frames: `p${2000 + index}r12` });
+    }
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
@@ -1058,7 +1062,9 @@ describe('the render stall watchdog', () => {
 
   function takeStalledRender(cacheKey: string) {
     const pending = stalledRenders.get(cacheKey)?.shift();
-    if (!pending) throw new Error(`No pending render for ${cacheKey}`);
+    if (!pending) {
+      throw new Error(`No pending render for ${cacheKey}`);
+    }
     return pending;
   }
 
@@ -1276,7 +1282,9 @@ describe('the render stall watchdog', () => {
     // One play row per distinct climb — a long session of swipes on a phone
     // whose renders are all late.
     const stalledFrames = Array.from({ length: stallCap + 1 }, (_, index) => `p${2000 + index}r12`);
-    for (const frames of stalledFrames) renderRow({ playSurface: true, frames });
+    for (const frames of stalledFrames) {
+      renderRow({ playSurface: true, frames });
+    }
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(6000);

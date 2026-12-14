@@ -54,7 +54,9 @@ const TappedBoardRender = React.memo(function TappedBoardRender({
   // Decode what the drawer is about to show, so its images come out of memory
   // on the frame they mount.
   useEffect(() => {
-    if (overlayUri) warmBoardArtMemory([overlayUri], overlayLoadKey?.split(':')[0]);
+    if (overlayUri) {
+      warmBoardArtMemory([overlayUri], overlayLoadKey?.split(':')[0]);
+    }
   }, [overlayUri, overlayLoadKey]);
   useEffect(() => {
     warmBoardArtMemory(backgroundPaths.map(backgroundImageUri));

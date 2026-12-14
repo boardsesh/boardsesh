@@ -108,7 +108,9 @@ export function DiscoverQuickGrid({ tiles, footer }: DiscoverQuickGridProps) {
   const columns = quickGridColumns(fontScale);
   const titleWidth = quickTileTitleWidth(measuredWidth ?? windowWidth, columns);
   const rows: DiscoverQuickGridTile[][] = [];
-  for (let start = 0; start < tiles.length; start += columns) rows.push(tiles.slice(start, start + columns));
+  for (let start = 0; start < tiles.length; start += columns) {
+    rows.push(tiles.slice(start, start + columns));
+  }
   return (
     <View style={styles.section} testID="discover-quick-grid" onLayout={handleLayout}>
       <QuickTileTitleWidth.Provider value={titleWidth}>

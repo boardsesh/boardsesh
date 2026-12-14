@@ -159,7 +159,9 @@ function nowMs(): number {
  * cannot turn the scheduler back into "everything at once".
  */
 export function setRenderConcurrency(concurrency: number): void {
-  if (!Number.isFinite(concurrency)) return;
+  if (!Number.isFinite(concurrency)) {
+    return;
+  }
   maxDispatched = Math.min(MAX_DISPATCHED_CEILING, Math.max(1, Math.floor(concurrency)));
   pump();
 }
@@ -173,7 +175,9 @@ const PRIORITY_BY_RANK: RenderPriority[] = ['play', 'full', 'thumbnail', 'prefet
 /** The best priority still held by at least one consumer. */
 function effectivePriority(consumersByRank: number[]): RenderPriority {
   for (let rank = 0; rank < PRIORITY_BY_RANK.length; rank += 1) {
-    if (consumersByRank[rank] > 0) return PRIORITY_BY_RANK[rank];
+    if (consumersByRank[rank] > 0) {
+      return PRIORITY_BY_RANK[rank];
+    }
   }
   return 'prefetch';
 }
@@ -201,9 +205,13 @@ function nextQueuedIndex(): number {
  * render somebody is waiting on.
  */
 function takeNextQueued(): RenderRequest<unknown> | undefined {
-  if (queued.length === 0) return undefined;
+  if (queued.length === 0) {
+    return undefined;
+  }
   const bestIndex = nextQueuedIndex();
-  if (queued[bestIndex].priority === 'prefetch' && dispatched.size > 0) return undefined;
+  if (queued[bestIndex].priority === 'prefetch' && dispatched.size > 0) {
+    return undefined;
+  }
   return queued.splice(bestIndex, 1)[0];
 }
 
@@ -211,8 +219,12 @@ function settle(request: RenderRequest<unknown>): void {
   // Guarded exactly like `getOrStartInflightRender`: a settle that arrives
   // after a test reset (or after the key was re-requested fresh) must not
   // remove the newer request or free a slot it does not own.
-  if (dispatched.get(request.key) === request) dispatched.delete(request.key);
-  if (requests.get(request.key) === request) requests.delete(request.key);
+  if (dispatched.get(request.key) === request) {
+    dispatched.delete(request.key);
+  }
+  if (requests.get(request.key) === request) {
+    requests.delete(request.key);
+  }
   pump();
 }
 
@@ -226,7 +238,9 @@ function dispatch(request: RenderRequest<unknown>): void {
   // returns a non-thenable resolves instead of throwing on `.then`. Either
   // would otherwise leave this slot taken for the rest of the JS lifetime.
   const started = new Promise<unknown>((resolveStarted) => {
-    if (!start) throw new Error('render request has no start');
+    if (!start) {
+      throw new Error('render request has no start');
+    }
     resolveStarted(start());
   });
   started.then(
@@ -245,7 +259,9 @@ function dispatch(request: RenderRequest<unknown>): void {
 function pump(): void {
   while (dispatched.size < maxDispatched) {
     const next = takeNextQueued();
-    if (!next) return;
+    if (!next) {
+      return;
+    }
     dispatch(next);
   }
 }
@@ -316,13 +332,17 @@ export function requestRender<T>(
     // PREFETCH may have been holding back from a free slot (its idle rule), and
     // as a real request it is entitled to that slot now, so pump.
     joined.priority = priority;
-    if (joined.start !== null) pump();
+    if (joined.start !== null) {
+      pump();
+    }
   }
   let released = false;
   return {
     promise: typedRequest.promise,
     release: () => {
-      if (released) return;
+      if (released) {
+        return;
+      }
       released = true;
       joined.consumers -= 1;
       joined.consumersByRank[joinedRank] -= 1;
@@ -336,10 +356,16 @@ export function requestRender<T>(
       }
       // Only an undispatched request can be withdrawn. `start` still being
       // set is exactly "not dispatched": dispatch nulls it first thing.
-      if (joined.start === null) return;
+      if (joined.start === null) {
+        return;
+      }
       const queueIndex = queued.indexOf(joined);
-      if (queueIndex !== -1) queued.splice(queueIndex, 1);
-      if (requests.get(key) === joined) requests.delete(key);
+      if (queueIndex !== -1) {
+        queued.splice(queueIndex, 1);
+      }
+      if (requests.get(key) === joined) {
+        requests.delete(key);
+      }
       joined.start = null;
       joined.reject(new RenderCancelledError(key));
     },

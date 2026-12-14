@@ -29,7 +29,9 @@ import { getEffectiveRestPacing, useEffectiveRestPacing } from '../use-effective
 function writeSetting(key: string, value: unknown) {
   act(() => {
     settingsStore.values[key] = value;
-    for (const listener of settingsStore.listeners) listener();
+    for (const listener of settingsStore.listeners) {
+      listener();
+    }
   });
 }
 

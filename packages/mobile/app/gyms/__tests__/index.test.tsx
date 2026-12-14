@@ -141,7 +141,9 @@ vi.mock('react-native', () => ({
       onBlur,
       onChange: (event: { target: { value: string } }) => onChangeText(event.target.value),
       onKeyDown: (event: { key: string }) => {
-        if (event.key === 'Enter') onSubmitEditing();
+        if (event.key === 'Enter') {
+          onSubmitEditing();
+        }
       },
     }),
   useWindowDimensions: () => ({ width: 393, height: 852 }),
@@ -995,7 +997,9 @@ describe('the two copies of the gym map', () => {
     const { container } = renderPickerCopy();
     expect(captured.cardList?.mapHidden).toBe(false);
     const field = container.querySelector('input');
-    if (!field) throw new Error('no search field');
+    if (!field) {
+      throw new Error('no search field');
+    }
     act(() => {
       fireEvent.focus(field);
     });
@@ -1024,7 +1028,9 @@ describe('the two copies of the gym map', () => {
     act(() => captured.onSelectPlace?.(lyon));
     expect(captured.cardList?.mapHidden).toBe(false);
     const field = container.querySelector('input');
-    if (!field) throw new Error('no search field');
+    if (!field) {
+      throw new Error('no search field');
+    }
     act(() => {
       fireEvent.focus(field);
     });

@@ -17,7 +17,9 @@ vi.mock('../../launch-gate-reporting', () => ({
 }));
 vi.mock('../../preference-store', () => ({
   getPreference: async (key: string) => {
-    if (storage.failReads) throw new Error('storage unavailable before first unlock');
+    if (storage.failReads) {
+      throw new Error('storage unavailable before first unlock');
+    }
     return storage.values.get(key) ?? null;
   },
   setPreference: async (key: string, value: unknown) => {

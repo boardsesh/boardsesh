@@ -20,7 +20,9 @@ type ViewMockProps = {
 
 /** Flattens a style that may be an object, an array of layers, or null. */
 function flatten(style: unknown): Record<string, unknown> {
-  if (Array.isArray(style)) return Object.assign({}, ...style.map(flatten));
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map(flatten));
+  }
   return style != null && typeof style === 'object' ? (style as Record<string, unknown>) : {};
 }
 
@@ -29,7 +31,9 @@ vi.mock('react-native', () => ({
   DynamicColorIOS: (appearances: { light: string }) => appearances.light,
   PlatformColor: (name: string) => name,
   View: ({ children, style, testID, onLayout }: ViewMockProps) => {
-    if (testID && onLayout) layoutHandlers.set(testID, onLayout);
+    if (testID && onLayout) {
+      layoutHandlers.set(testID, onLayout);
+    }
     return createElement('div', { 'data-testid': testID, 'data-style': JSON.stringify(flatten(style)) }, children);
   },
   StyleSheet: {

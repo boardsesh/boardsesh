@@ -14,7 +14,11 @@ export function canEditSessionDetail(
   session: Pick<SessionDetail, 'sessionType' | 'ownerUserId'> | null | undefined,
   viewerUserId: string | null | undefined,
 ): boolean {
-  if (!session || session.sessionType !== 'party') return false;
-  if (!session.ownerUserId || !viewerUserId) return false;
+  if (!session || session.sessionType !== 'party') {
+    return false;
+  }
+  if (!session.ownerUserId || !viewerUserId) {
+    return false;
+  }
   return session.ownerUserId === viewerUserId;
 }

@@ -28,24 +28,32 @@ const listeners = new Set<() => void>();
 const requestClearedWaiters = new Set<() => void>();
 
 function notify(): void {
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 /** Called by the launch update gate only. */
 export function setLaunchReloadPossible(possible: boolean): void {
-  if (gateOpen === possible) return;
+  if (gateOpen === possible) {
+    return;
+  }
   gateOpen = possible;
   notify();
 }
 
 /** Called by the launch update gate only. */
 export function setLaunchReloadRequested(requested: boolean): void {
-  if (reloadRequested === requested) return;
+  if (reloadRequested === requested) {
+    return;
+  }
   reloadRequested = requested;
   if (!requested) {
     const waiters = [...requestClearedWaiters];
     requestClearedWaiters.clear();
-    for (const resolve of waiters) resolve();
+    for (const resolve of waiters) {
+      resolve();
+    }
   }
   notify();
 }
@@ -66,7 +74,9 @@ export function isLaunchReloadRequested(): boolean {
 
 /** Resolves once no reload is requested. Never resolves if the reload happens. */
 export function waitForLaunchReloadRequestToClear(): Promise<void> {
-  if (!reloadRequested) return Promise.resolve();
+  if (!reloadRequested) {
+    return Promise.resolve();
+  }
   return new Promise((resolve) => {
     requestClearedWaiters.add(resolve);
   });

@@ -28,7 +28,9 @@ function makeClimb(overrides: Partial<Climb> = {}): Climb {
 
 function getKnownBoard(boardType: string, layoutId: number, angle = 40): PlaylistRenderBoard {
   const config = getBoardConfigForPlaylist(boardType, layoutId);
-  if (!config) throw new Error(`Missing board config for ${boardType}:${layoutId}`);
+  if (!config) {
+    throw new Error(`Missing board config for ${boardType}:${layoutId}`);
+  }
   return {
     boardName: config.boardName,
     layoutId: config.layoutId,
@@ -173,7 +175,9 @@ describe('MoonBoard hold-set fit', () => {
   // backend fetch had already emptied (#3891).
   function moonBoard2024(setIds: number[]): PlaylistRenderBoard {
     const config = getBoardConfigForPlaylist('moonboard', 3);
-    if (!config) throw new Error('Missing MoonBoard 2024 board config');
+    if (!config) {
+      throw new Error('Missing MoonBoard 2024 board config');
+    }
     return {
       boardName: config.boardName,
       layoutId: config.layoutId,

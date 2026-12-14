@@ -29,7 +29,9 @@ describe('heatRamp', () => {
   it('has five hex stops per scheme', () => {
     for (const scheme of ['light', 'dark'] as const) {
       expect(resolveHeatRamp(scheme)).toHaveLength(5);
-      for (const stop of resolveHeatRamp(scheme)) expect(stop).toMatch(/^#[0-9A-F]{6}$/i);
+      for (const stop of resolveHeatRamp(scheme)) {
+        expect(stop).toMatch(/^#[0-9A-F]{6}$/i);
+      }
     }
   });
 

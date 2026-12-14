@@ -14,7 +14,9 @@ type PartnerAppsSectionViewProps = {
 
 export function PartnerAppsSectionView({ section, onOpen }: PartnerAppsSectionViewProps) {
   const { systemColors } = useTheme();
-  if (section.kind === 'hidden') return null;
+  if (section.kind === 'hidden') {
+    return null;
+  }
   const cardBackground = { backgroundColor: systemColors.secondaryGroupedBackground };
 
   return (

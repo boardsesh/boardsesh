@@ -12,9 +12,13 @@ function selectedClimbFieldNames(): Set<string> {
   const fields = new Set<string>();
   visit(parse(`{ climb { ${SUBSCRIPTION_CLIMB_FIELDS} } }`), {
     Field(node) {
-      if (node.name.value !== 'climb' || !node.selectionSet) return;
+      if (node.name.value !== 'climb' || !node.selectionSet) {
+        return;
+      }
       for (const selection of node.selectionSet.selections) {
-        if (selection.kind === 'Field') fields.add(selection.alias?.value ?? selection.name.value);
+        if (selection.kind === 'Field') {
+          fields.add(selection.alias?.value ?? selection.name.value);
+        }
       }
     },
   });
@@ -26,9 +30,13 @@ function selectedQueueItemFieldNames(): Set<string> {
   const fields = new Set<string>();
   visit(parse(`{ item { ${SUBSCRIPTION_QUEUE_ITEM_FIELDS} } }`), {
     Field(node) {
-      if (node.name.value !== 'item' || !node.selectionSet) return;
+      if (node.name.value !== 'item' || !node.selectionSet) {
+        return;
+      }
       for (const selection of node.selectionSet.selections) {
-        if (selection.kind === 'Field') fields.add(selection.alias?.value ?? selection.name.value);
+        if (selection.kind === 'Field') {
+          fields.add(selection.alias?.value ?? selection.name.value);
+        }
       }
     },
   });

@@ -220,15 +220,23 @@ export const SprayHoldInspector = React.memo(function SprayHoldInspector({
 
 /** The role as the card's title. Literal keys, so the catalogue checks can see them. */
 function inspectorRoleLabel(role: SprayHoldRole, t: Translate): string {
-  if (role === 'on') return t('sprayEditor.inspector.role.on');
-  if (role === 'maybe') return t('sprayEditor.inspector.role.maybe');
+  if (role === 'on') {
+    return t('sprayEditor.inspector.role.on');
+  }
+  if (role === 'maybe') {
+    return t('sprayEditor.inspector.role.maybe');
+  }
   return t('sprayEditor.inspector.role.off');
 }
 
 /** "Found by scan · 82%" or "Added by you". */
 export function sourceLabel(source: SprayEditorHoldSource, confidence: number | null, t: Translate): string {
-  if (source === 'MANUAL') return t('sprayEditor.inspector.source.manual');
-  if (confidence == null) return t('sprayEditor.inspector.source.scan');
+  if (source === 'MANUAL') {
+    return t('sprayEditor.inspector.source.manual');
+  }
+  if (confidence == null) {
+    return t('sprayEditor.inspector.source.scan');
+  }
   return t('sprayEditor.inspector.source.scanConfidence', { percent: Math.round(confidence * 100) });
 }
 

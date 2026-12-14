@@ -52,9 +52,15 @@ vi.mock('react-native', () => ({
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: { time?: string }) => {
-      if (key === 'devicePicker.lastConnectedAt') return `Last connected ${options?.time ?? ''}`;
-      if (key === 'devicePicker.lastConnected') return 'Last connected board';
-      if (key === 'devicePicker.unknownDevice') return 'Unknown device';
+      if (key === 'devicePicker.lastConnectedAt') {
+        return `Last connected ${options?.time ?? ''}`;
+      }
+      if (key === 'devicePicker.lastConnected') {
+        return 'Last connected board';
+      }
+      if (key === 'devicePicker.unknownDevice') {
+        return 'Unknown device';
+      }
       return key;
     },
   }),

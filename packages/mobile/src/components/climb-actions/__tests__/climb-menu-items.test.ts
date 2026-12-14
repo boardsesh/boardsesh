@@ -86,7 +86,9 @@ describe('buildClimbMenuItems', () => {
   it('dispatches the id of the row that was chosen', () => {
     const dispatch = vi.fn();
     const items = menu({ isAuthenticated: true }, {}, dispatch);
-    for (const item of items) item.run();
+    for (const item of items) {
+      item.run();
+    }
     expect(dispatch.mock.calls.map(([id]) => id)).toEqual(items.map((item) => item.id));
   });
 

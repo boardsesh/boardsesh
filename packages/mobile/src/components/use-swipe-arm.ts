@@ -27,13 +27,17 @@ export function useSwipeArm(resetKey: string) {
   const armedRef = useRef(false);
 
   const arm = useCallback(() => {
-    if (armedRef.current) return;
+    if (armedRef.current) {
+      return;
+    }
     armedRef.current = true;
     setArmed(true);
   }, []);
 
   const disarm = useCallback(() => {
-    if (!armedRef.current) return;
+    if (!armedRef.current) {
+      return;
+    }
     armedRef.current = false;
     setArmed(false);
   }, []);

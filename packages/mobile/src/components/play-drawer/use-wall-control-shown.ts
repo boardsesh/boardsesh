@@ -35,12 +35,18 @@ export function useWallControlShown({
   const previewReasonRef = useRef(previewReason);
   previewReasonRef.current = previewReason;
   useEffect(() => {
-    if (!playerOpen) sentRef.current.clear();
+    if (!playerOpen) {
+      sentRef.current.clear();
+    }
   }, [playerOpen]);
   useEffect(() => {
-    if (!playerOpen || !visible || climbUuid === null || !isActionableWallControlState(state)) return;
+    if (!playerOpen || !visible || climbUuid === null || !isActionableWallControlState(state)) {
+      return;
+    }
     const key = state === 'connect' ? state : `${climbUuid}|${state}`;
-    if (sentRef.current.has(key)) return;
+    if (sentRef.current.has(key)) {
+      return;
+    }
     sentRef.current.add(key);
     const reason = previewReasonRef.current;
     trackWallControlShown({ state, climbUuid, ...(reason ? { previewReason: reason } : {}) });

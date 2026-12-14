@@ -502,7 +502,9 @@ describe('sprayEditorReducer', () => {
       for (let step = 1; step <= HISTORY_LIMIT + 5; step += 1) {
         state = sprayEditorReducer(state, { type: 'MOVE_HOLD', id: 1, cx: step, cy: step });
       }
-      for (let step = 0; step < HISTORY_LIMIT + 5; step += 1) state = sprayEditorReducer(state, { type: 'UNDO' });
+      for (let step = 0; step < HISTORY_LIMIT + 5; step += 1) {
+        state = sprayEditorReducer(state, { type: 'UNDO' });
+      }
       expect(state.future.length).toBeLessThanOrEqual(HISTORY_LIMIT);
     });
   });

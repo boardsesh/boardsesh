@@ -49,9 +49,13 @@ function stripComments(source: string): string {
 /** RootLayout from its declaration up to its JSX `return (`. */
 function rootLayoutSetup(source: string): string {
   const start = source.indexOf('function RootLayout()');
-  if (start === -1) throw new Error('RootLayout is no longer declared as `function RootLayout()`; update this guard');
+  if (start === -1) {
+    throw new Error('RootLayout is no longer declared as `function RootLayout()`; update this guard');
+  }
   const jsxReturn = source.indexOf('\n  return (', start);
-  if (jsxReturn === -1) throw new Error('RootLayout no longer ends in `return (`; update this guard');
+  if (jsxReturn === -1) {
+    throw new Error('RootLayout no longer ends in `return (`; update this guard');
+  }
   return source.slice(start, jsxReturn);
 }
 
@@ -59,8 +63,9 @@ function databaseProviderSubtree(source: string): string {
   const start = source.indexOf('function RootLayout()');
   const open = source.indexOf('<DatabaseProvider>', start);
   const close = source.indexOf('</DatabaseProvider>', open);
-  if (open === -1 || close === -1)
+  if (open === -1 || close === -1) {
     throw new Error('RootLayout no longer renders <DatabaseProvider>; update this guard');
+  }
   return source.slice(open, close);
 }
 
@@ -72,14 +77,18 @@ function databaseProviderSubtree(source: string): string {
  */
 function rootLayoutBindings(setup: string): string[] {
   const names = new Set<string>();
-  for (const match of setup.matchAll(/^ {2}(?:const|let|var)\s+(\w+)\s*[=:]/gm)) names.add(match[1]);
+  for (const match of setup.matchAll(/^ {2}(?:const|let|var)\s+(\w+)\s*[=:]/gm)) {
+    names.add(match[1]);
+  }
   for (const match of setup.matchAll(/^ {2}(?:const|let|var)\s+\[([^\]]*)\]\s*=/gm)) {
     for (const element of match[1].split(',')) {
       const bound = element
         .split('=')[0]
         .trim()
         .replace(/^\.\.\./, '');
-      if (bound) names.add(bound);
+      if (bound) {
+        names.add(bound);
+      }
     }
   }
   for (const match of setup.matchAll(/^ {2}(?:const|let|var)\s+\{([^}]*)\}\s*=/gm)) {
@@ -91,10 +100,14 @@ function rootLayoutBindings(setup: string): string[] {
         ?.split('=')[0]
         .trim()
         .replace(/^\.\.\./, '');
-      if (bound) names.add(bound);
+      if (bound) {
+        names.add(bound);
+      }
     }
   }
-  for (const match of setup.matchAll(/^ {2}function\s+(\w+)/gm)) names.add(match[1]);
+  for (const match of setup.matchAll(/^ {2}function\s+(\w+)/gm)) {
+    names.add(match[1]);
+  }
   return [...names];
 }
 

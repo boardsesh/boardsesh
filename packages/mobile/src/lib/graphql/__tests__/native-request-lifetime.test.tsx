@@ -48,7 +48,9 @@ import {
 const transport = vi.hoisted(() => ({ client: null as GraphQLClient | null }));
 vi.mock('../client', () => ({
   getHttpClient: () => {
-    if (!transport.client) throw new Error('The local GraphQL server has not started');
+    if (!transport.client) {
+      throw new Error('The local GraphQL server has not started');
+    }
     return transport.client;
   },
 }));

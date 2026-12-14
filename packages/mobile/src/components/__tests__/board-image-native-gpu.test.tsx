@@ -75,7 +75,9 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('expo-image', () => ({
   Image: ({ source, onDisplay }: { source: { uri: string }; onDisplay?: () => void }) => {
-    if (onDisplay) controls.imageDisplays.push(onDisplay);
+    if (onDisplay) {
+      controls.imageDisplays.push(onDisplay);
+    }
     return <img alt="board" src={source.uri} />;
   },
 }));

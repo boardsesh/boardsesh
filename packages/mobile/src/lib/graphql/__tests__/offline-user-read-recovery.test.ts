@@ -55,7 +55,9 @@ describe('offline user read recovery', () => {
     onlineManager.setOnline(true);
     expect(getUserReadRefreshEpoch('playlists')).toBe(playlistEpoch + 1);
     expect(getUserReadRefreshEpoch('favorites')).toBe(favoriteEpoch + 1);
-    for (const query of client.getQueryCache().getAll()) expect(query.state.isInvalidated).toBe(true);
+    for (const query of client.getQueryCache().getAll()) {
+      expect(query.state.isInvalidated).toBe(true);
+    }
     onlineManager.setOnline(false);
     onlineManager.setOnline(true);
     expect(getUserReadRefreshEpoch('playlists')).toBe(playlistEpoch + 1);

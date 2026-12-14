@@ -30,7 +30,9 @@ export function createBoardSuggestionCompatibilityCache() {
         let firstClimbCompatible = false;
         const filteredClimbs = source.climbs.filter((climb, index) => {
           const compatible = canAddClimbToBoard(climb, target).ok;
-          if (index === 0) firstClimbCompatible = compatible;
+          if (index === 0) {
+            firstClimbCompatible = compatible;
+          }
           return compatible;
         });
         const compatibleClimbs = filteredClimbs.length === source.climbs.length ? source.climbs : filteredClimbs;
@@ -52,9 +54,12 @@ export function createBoardSuggestionCompatibilityCache() {
       const keepFirstAnchor =
         source.playlistUuid === BOARD_FEED_SUGGESTION_SOURCE_ID && source.climbs[0]?.uuid === source.activatedClimbUuid;
       const climbs = keepFirstAnchor ? cached.climbsWithFirstAnchor : cached.compatibleClimbs;
-      if (climbs === source.climbs) return source;
-      if (cached.previousSource === source && cached.previousNormalized?.climbs === climbs)
+      if (climbs === source.climbs) {
+        return source;
+      }
+      if (cached.previousSource === source && cached.previousNormalized?.climbs === climbs) {
         return cached.previousNormalized;
+      }
       // Dropping a climb moves every position after it, so the count goes too.
       const normalized = withPlaylistTrackClimbs(source, climbs);
       cached.previousSource = source;

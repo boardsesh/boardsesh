@@ -105,7 +105,9 @@ async function withinCrewFireTimeout<T>(request: Promise<T>): Promise<T> {
   try {
     return await Promise.race([request, timedOut]);
   } finally {
-    if (timer !== null) clearTimeout(timer);
+    if (timer !== null) {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -166,7 +168,9 @@ export function RestTimerAutoAdvanceScheduler() {
   // at the other board in this gym.
   const reachableBoardKeys = useReachableBoardKeys(activeBoard);
   const isReachable = useMemo(() => {
-    if (reachableBoardKeys.size === 0) return undefined;
+    if (reachableBoardKeys.size === 0) {
+      return undefined;
+    }
     return (climb: { boardType?: string | null; layoutId?: number | null }) =>
       isClimbOnReachableBoard(climb, reachableBoardKeys);
   }, [reachableBoardKeys]);
@@ -246,7 +250,9 @@ export function RestTimerAutoAdvanceScheduler() {
     const crewTimers = crewTimersRef.current;
     return () => {
       mountedRef.current = false;
-      for (const timer of crewTimers) clearTimeout(timer);
+      for (const timer of crewTimers) {
+        clearTimeout(timer);
+      }
       crewTimers.clear();
     };
   }, []);
@@ -273,7 +279,9 @@ export function RestTimerAutoAdvanceScheduler() {
       // Under a tick or send rule the claim also clears the anchor and the tick,
       // so the next climb rests only once it is logged.
       const anchorAfter = anchorAfterFire({ mode, advanceOn });
-      if (!noteRestTimerAutoAdvanceFired(expectedCycleId, mode, nowMs(), scheduledDeadlineMs, anchorAfter)) return;
+      if (!noteRestTimerAutoAdvanceFired(expectedCycleId, mode, nowMs(), scheduledDeadlineMs, anchorAfter)) {
+        return;
+      }
 
       // The tick that earned this move is spent: should the wall come back to
       // this climb without a new one, it never moves on again from it.
@@ -311,9 +319,12 @@ export function RestTimerAutoAdvanceScheduler() {
             currentCrew?.sessionId !== crew.sessionId ||
             getQueueSnapshot().sessionId !== crew.sessionId ||
             !pacesTheCrew()
-          )
+          ) {
             return;
-          if (!crewBeatStillDue(currentCrew, localDeadlineMs, beatServerMs)) return;
+          }
+          if (!crewBeatStillDue(currentCrew, localDeadlineMs, beatServerMs)) {
+            return;
+          }
           reanchorRestTimerAfterBackground(nowMs(), localDeadlineMs);
         },
         serverToLocalMs(beatServerMs + CREW_FIRE_LATE_TOLERANCE_MS) + CREW_REPAIR_MARGIN_MS - nowMs(),
@@ -334,10 +345,16 @@ export function RestTimerAutoAdvanceScheduler() {
     }) => {
       const before = getRestTimerState();
       const crew = before.crew;
-      if (crew === null || crew.config === null || before.cycleId !== expectedCycleId) return;
-      if (crewFireInFlightRef.current) return;
+      if (crew === null || crew.config === null || before.cycleId !== expectedCycleId) {
+        return;
+      }
+      if (crewFireInFlightRef.current) {
+        return;
+      }
       const beatServerMs = crewBeatServerMs(crew, localDeadlineMs);
-      if (beatServerMs === null) return;
+      if (beatServerMs === null) {
+        return;
+      }
       const foregroundGeneration = restTimerForegroundGeneration();
       const controlGeneration = restTimerControlGeneration();
       const wallQueueItemUuid = advanceInputsRef.current.currentClimbQueueItem?.uuid ?? null;
@@ -354,7 +371,9 @@ export function RestTimerAutoAdvanceScheduler() {
         getRestTimerState().crew?.isRunning === true &&
         pacesTheCrew() &&
         (getQueueSnapshot().currentClimbQueueItem?.uuid ?? null) === wallQueueItemUuid;
-      if (!canFinishFire()) return;
+      if (!canFinishFire()) {
+        return;
+      }
       // Too close to the last beat the server took for it ever to take this one
       // (its spacing fence, #6754): a FIRE, or a retry, would only be refused.
       // The beat goes as one refused would.
@@ -369,12 +388,17 @@ export function RestTimerAutoAdvanceScheduler() {
 
       // No answer: an error, the 2 s timeout, or no session to send it on.
       const beatGotNoAnswer = () => {
-        if (!canFinishFire()) return;
+        if (!canFinishFire()) {
+          return;
+        }
         if (alone && roleRef.current === 'solo') {
           // Nobody else to claim it: the wall moves from here, as long as the
           // beat is still one the climber is watching.
-          if (!isAutoAdvanceDeadlineStale(localDeadlineMs, nowMs())) advanceLocally(expectedCycleId, localDeadlineMs);
-          else letCrewBeatGo(crew, localDeadlineMs, beatServerMs);
+          if (!isAutoAdvanceDeadlineStale(localDeadlineMs, nowMs())) {
+            advanceLocally(expectedCycleId, localDeadlineMs);
+          } else {
+            letCrewBeatGo(crew, localDeadlineMs, beatServerMs);
+          }
           return;
         }
         // The beat is skipped; the server may not have taken it either.
@@ -399,11 +423,15 @@ export function RestTimerAutoAdvanceScheduler() {
       } catch (error) {
         crewFireInFlightRef.current = false;
         reportHandledError(error, { tags: { source: 'crew-rest-clock', op: 'fire' } });
-        if (mountedRef.current) beatGotNoAnswer();
+        if (mountedRef.current) {
+          beatGotNoAnswer();
+        }
         return;
       }
       crewFireInFlightRef.current = false;
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) {
+        return;
+      }
       if (payload === null) {
         beatGotNoAnswer();
         return;
@@ -412,7 +440,9 @@ export function RestTimerAutoAdvanceScheduler() {
       // A reply may consume the server beat after this phone backgrounded or
       // handed over the wall. Keep its authoritative clock only in the same
       // session; navigation and retries still belong to the original context.
-      if (!sameSession() || !sameRestTimerControlGeneration(controlGeneration)) return;
+      if (!sameSession() || !sameRestTimerControlGeneration(controlGeneration)) {
+        return;
+      }
 
       handleCrewCadenceChange(payload.change, {
         sessionId: crew.sessionId,
@@ -422,11 +452,15 @@ export function RestTimerAutoAdvanceScheduler() {
         receivedAtMs: nowMs(),
         sentAtMs,
       });
-      if (!canFinishFire()) return;
+      if (!canFinishFire()) {
+        return;
+      }
       const outcome = planCrewFireOutcome({ applied: payload.applied, change: payload.change, beatServerMs, attempt });
       switch (outcome.kind) {
         case 'advance':
-          if ((advanceInputsRef.current.currentClimbQueueItem?.uuid ?? null) !== wallQueueItemUuid) return;
+          if ((advanceInputsRef.current.currentClimbQueueItem?.uuid ?? null) !== wallQueueItemUuid) {
+            return;
+          }
           noteRestTimerAdvancedFrom(wallQueueItemUuid);
           playRestTimerCue({ kind: 'advance' });
           nextClimb('rest_timer');
@@ -436,7 +470,9 @@ export function RestTimerAutoAdvanceScheduler() {
           const retryDeadlineMs = serverToLocalMs(beatServerMs);
           scheduleCrewTimer(
             () => {
-              if (canFinishFire()) fireAdvanceRef.current?.(retryCycleId, retryDeadlineMs, false, attempt + 1);
+              if (canFinishFire()) {
+                fireAdvanceRef.current?.(retryCycleId, retryDeadlineMs, false, attempt + 1);
+              }
             },
             serverToLocalMs(outcome.atServerMs) - nowMs(),
           );
@@ -470,7 +506,9 @@ export function RestTimerAutoAdvanceScheduler() {
 
   const fireAdvance = useCallback(
     (expectedCycleId: number, scheduledDeadlineMs: number, afterPage = false, crewAttempt = 0) => {
-      if (AppState.currentState != null && AppState.currentState !== 'active') return;
+      if (AppState.currentState != null && AppState.currentState !== 'active') {
+        return;
+      }
       // A beat that waited for a page came due while the climber watched, so
       // its deadline is late on purpose, not stale.
       //
@@ -547,7 +585,9 @@ export function RestTimerAutoAdvanceScheduler() {
       if (crew !== null) {
         // The server claims the beat (see fireCrewBeat). A clock this app
         // cannot run, or a phone that no longer paces it, moves nothing.
-        if (crew.config === null || !pacesTheCrew()) return;
+        if (crew.config === null || !pacesTheCrew()) {
+          return;
+        }
         void fireCrewBeat({ expectedCycleId, deadlineMs: scheduledDeadlineMs, attempt: crewAttempt });
         return;
       }
@@ -615,7 +655,9 @@ export function RestTimerAutoAdvanceScheduler() {
       })
     : null;
   useLayoutEffect(() => {
-    if (restFloorMs === null) return;
+    if (restFloorMs === null) {
+      return;
+    }
     floorRestTimerAnchorAtLastAdvance(timerState.cycleId, mode, targetSeconds, nowMs());
   }, [mode, restFloorMs, targetSeconds, timerState.cycleId]);
 
@@ -638,14 +680,18 @@ export function RestTimerAutoAdvanceScheduler() {
 
   const { cycleId } = timerState;
   useEffect(() => {
-    if (deadlineMs === null) return undefined;
+    if (deadlineMs === null) {
+      return undefined;
+    }
 
     const scheduledAtMs = nowMs();
     const remainingMs = deadlineMs - scheduledAtMs;
     // Due within the grace window but already past — schedule nothing rather
     // than firing on the spot. Anything further past than the grace never gets
     // here: `deadlineStale` above already read it as not-scheduled.
-    if (remainingMs <= 0 && timerState.qualifyingTickAcceptedAtMs == null) return undefined;
+    if (remainingMs <= 0 && timerState.qualifyingTickAcceptedAtMs == null) {
+      return undefined;
+    }
 
     const timeouts = scheduleLeadCues(deadlineMs, leadSeconds, scheduledAtMs, chooseCountdown);
     timeouts.push(setTimeout(() => fireAdvance(cycleId, deadlineMs), Math.max(0, remainingMs)));
@@ -667,10 +713,16 @@ export function RestTimerAutoAdvanceScheduler() {
       ? candidateDeadlineMs
       : null;
   useEffect(() => {
-    if (missedCrewDeadlineMs === null) return undefined;
+    if (missedCrewDeadlineMs === null) {
+      return undefined;
+    }
     const restartCrewRest = () => {
-      if (crewFireInFlightRef.current || crewTimersRef.current.size > 0) return;
-      if (getRestTimerState().cycleId !== cycleId) return;
+      if (crewFireInFlightRef.current || crewTimersRef.current.size > 0) {
+        return;
+      }
+      if (getRestTimerState().cycleId !== cycleId) {
+        return;
+      }
       reanchorRestTimerAfterBackground(nowMs(), missedCrewDeadlineMs);
     };
     const untilUnclaimableMs = missedCrewDeadlineMs + AUTO_ADVANCE_OVERDUE_GRACE_MS + CREW_REPAIR_MARGIN_MS - nowMs();
@@ -721,14 +773,18 @@ export function RestTimerAutoAdvanceScheduler() {
       ? getRestTimerReachedAtMs({ mode, anchorMs, targetSeconds, nowMs: renderedAtMs, handledThroughMs })
       : null;
   useEffect(() => {
-    if (reachedAtMs === null) return undefined;
+    if (reachedAtMs === null) {
+      return undefined;
+    }
 
     // The terminal cue keeps the advance's grace, not the countdown's 750 ms:
     // a rest end that lands a second late still gets `advance`, so it still
     // gets `reached` too.
     const cueReached = () => {
       setReachedLatch({ anchorMs, handledThroughMs: reachedAtMs });
-      if (!isRestTimerReachedCueLate(reachedAtMs, nowMs())) playRestTimerCue({ kind: 'reached' });
+      if (!isRestTimerReachedCueLate(reachedAtMs, nowMs())) {
+        playRestTimerCue({ kind: 'reached' });
+      }
     };
     const scheduledAtMs = nowMs();
     const remainingMs = reachedAtMs - scheduledAtMs;
@@ -740,7 +796,9 @@ export function RestTimerAutoAdvanceScheduler() {
     }
     // At a dead end the counting stops with the cue above; the beats after it
     // have nothing to count down to.
-    if (atDeadEnd) return undefined;
+    if (atDeadEnd) {
+      return undefined;
+    }
 
     const timeouts = scheduleLeadCues(reachedAtMs, leadSeconds, scheduledAtMs, chooseCountdown);
     timeouts.push(setTimeout(cueReached, remainingMs));
@@ -766,9 +824,13 @@ export function RestTimerAutoAdvanceScheduler() {
   // can't move a shared queue from a passenger's phone.
   useEffect(() => {
     const awaiting = awaitingPageRef.current;
-    if (!awaiting) return;
+    if (!awaiting) {
+      return;
+    }
     awaitingPageRef.current = null;
-    if (!wantsAdvance || cycleId !== awaiting.cycleId) return;
+    if (!wantsAdvance || cycleId !== awaiting.cycleId) {
+      return;
+    }
     fireAdvance(awaiting.cycleId, awaiting.deadlineMs, true);
   }, [playlistSuggestionSource, wantsAdvance, cycleId, fireAdvance]);
 
@@ -777,7 +839,9 @@ export function RestTimerAutoAdvanceScheduler() {
   // runs while latched, so the O(queue) walk is rare and bounded.
   const { queueEnded } = timerState;
   useEffect(() => {
-    if (!armed || !queueEnded) return;
+    if (!armed || !queueEnded) {
+      return;
+    }
     const inputs = advanceInputsRef.current;
     const activeConfig = inputs.activeBoard
       ? (() => {
@@ -794,7 +858,9 @@ export function RestTimerAutoAdvanceScheduler() {
       undefined,
       inputs.historyCount,
     );
-    if (canNext) clearRestTimerQueueEnded(nowMs(), mode, anchorAfterFire({ mode, advanceOn }));
+    if (canNext) {
+      clearRestTimerQueueEnded(nowMs(), mode, anchorAfterFire({ mode, advanceOn }));
+    }
   }, [
     armed,
     mode,
@@ -823,7 +889,9 @@ export function RestTimerAutoAdvanceScheduler() {
         invalidateRestTimerAcceptedTick();
         return;
       }
-      if (getRestTimerState().crew !== null && !pacesTheCrew()) return;
+      if (getRestTimerState().crew !== null && !pacesTheCrew()) {
+        return;
+      }
       reanchorRestTimerAfterBackground(nowMs(), deadlineMs);
     });
     return () => subscription.remove();
@@ -842,7 +910,9 @@ type ReachedLatch = { anchorMs: number | null; handledThroughMs: number };
 
 /** Plays a countdown cue unless it landed late: a timeout flushed on resume says nothing. */
 function playCueUnlessLate(cue: Parameters<typeof playRestTimerCue>[0], dueAtMs: number): void {
-  if (isRestTimerCueLate(dueAtMs, nowMs())) return;
+  if (isRestTimerCueLate(dueAtMs, nowMs())) {
+    return;
+  }
   playRestTimerCue(cue);
 }
 
@@ -863,12 +933,17 @@ function scheduleLeadCues(
     .filter(({ atMs }) => atMs > fromMs)
     .map(({ atMs, secondsLeft }) =>
       setTimeout(() => {
-        if (chooseCountdown(targetAtMs)) playCueUnlessLate({ kind: 'countdownTick', secondsLeft }, atMs);
-        else if (secondsLeft === leadSeconds) playCueUnlessLate({ kind: 'warning' }, atMs);
+        if (chooseCountdown(targetAtMs)) {
+          playCueUnlessLate({ kind: 'countdownTick', secondsLeft }, atMs);
+        } else if (secondsLeft === leadSeconds) {
+          playCueUnlessLate({ kind: 'warning' }, atMs);
+        }
       }, atMs - fromMs),
     );
 }
 
 function clearCueTimeouts(timeouts: CueTimeout[]): void {
-  for (const timeout of timeouts) clearTimeout(timeout);
+  for (const timeout of timeouts) {
+    clearTimeout(timeout);
+  }
 }

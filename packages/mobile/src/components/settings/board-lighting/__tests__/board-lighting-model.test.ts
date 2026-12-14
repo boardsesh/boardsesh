@@ -25,7 +25,9 @@ function findRow(input: BoardLightingModelInput, key: string): MoreRow {
   const row = buildBoardLightingSections(input)
     .flatMap((section) => section.rows)
     .find((candidate) => candidate.key === key);
-  if (!row) throw new Error(`no row ${key}`);
+  if (!row) {
+    throw new Error(`no row ${key}`);
+  }
   return row;
 }
 
@@ -47,7 +49,9 @@ describe('buildBoardLightingSections', () => {
     const [lighting, , , more] = buildBoardLightingSections(makeInput());
     expect(lighting.rows).toHaveLength(1);
     const [always] = lighting.rows;
-    if (always.kind !== 'toggle') throw new Error('not a toggle');
+    if (always.kind !== 'toggle') {
+      throw new Error('not a toggle');
+    }
     expect(always).toMatchObject({
       key: 'alwaysDrive',
       label: 'settings:ble.lighting.alwaysDriveLabel',
@@ -98,7 +102,9 @@ describe('buildBoardLightingSections', () => {
     const [, , drivingEnds] = buildBoardLightingSections(makeInput({ onOpenDrivingHelp }));
     expect(drivingEnds.rows.map((row) => row.key)).toEqual(['disconnectWhenDrivingEnds', 'drivingHelp']);
     const row = drivingEnds.rows[1];
-    if (row.kind !== 'nav') throw new Error('not a nav row');
+    if (row.kind !== 'nav') {
+      throw new Error('not a nav row');
+    }
     expect(row).toMatchObject({ label: 'settings:ble.lighting.drivingHelp', external: true });
     row.onPress();
     expect(onOpenDrivingHelp).toHaveBeenCalledOnce();
@@ -108,7 +114,9 @@ describe('buildBoardLightingSections', () => {
   it('offers Disconnect Bluetooth when driving ends under Stop driving after, off unless the climber chose it', () => {
     const input = makeInput();
     const row = findRow(input, 'disconnectWhenDrivingEnds');
-    if (row.kind !== 'toggle') throw new Error('not a toggle');
+    if (row.kind !== 'toggle') {
+      throw new Error('not a toggle');
+    }
     expect(row).toMatchObject({
       label: 'settings:ble.lighting.drivingEnds.label',
       subtitle: 'settings:ble.lighting.drivingEnds.description',
@@ -121,7 +129,9 @@ describe('buildBoardLightingSections', () => {
       makeInput({ disconnectWhenDrivingEnds: { enabled: true, onChange: vi.fn() } }),
       'disconnectWhenDrivingEnds',
     );
-    if (on.kind !== 'toggle') throw new Error('not a toggle');
+    if (on.kind !== 'toggle') {
+      throw new Error('not a toggle');
+    }
     expect(on.value).toBe(true);
     const sectionKeys = buildBoardLightingSections(input).flatMap((section) => section.rows.map((r) => r.key));
     expect(sectionKeys).not.toContain('autoDisconnectBle');
@@ -142,7 +152,9 @@ describe('buildBoardLightingSections', () => {
       makeInput({ moonboardLightAdjacentHolds: { enabled: true, onChange } }),
       'moonboardLightAdjacentHolds',
     );
-    if (row.kind !== 'toggle') throw new Error('not a toggle');
+    if (row.kind !== 'toggle') {
+      throw new Error('not a toggle');
+    }
     expect(row.value).toBe(true);
     row.onValueChange(false);
     expect(onChange).toHaveBeenCalledWith(false);
@@ -151,7 +163,9 @@ describe('buildBoardLightingSections', () => {
   it('offers the playlist-tap switch after the lighting pair, off unless the climber chose it', () => {
     const input = makeInput();
     const row = findRow(input, 'playlistTapLoadsQueue');
-    if (row.kind !== 'toggle') throw new Error('not a toggle');
+    if (row.kind !== 'toggle') {
+      throw new Error('not a toggle');
+    }
     expect(row.label).toBe('settings:ble.lighting.playlistTapLoadsQueueLabel');
     expect(row.subtitle).toBe('settings:ble.lighting.playlistTapLoadsQueueDescription');
     expect(row.value).toBe(false);
@@ -168,7 +182,9 @@ describe('buildBoardLightingSections', () => {
       'spraywallLightAdjacentHolds',
     ]);
     const row = findRow(input, 'spraywallLightAdjacentHolds');
-    if (row.kind !== 'toggle') throw new Error('not a toggle');
+    if (row.kind !== 'toggle') {
+      throw new Error('not a toggle');
+    }
     expect(row).toMatchObject({
       label: 'lightControl.lightAdjacentHolds',
       subtitle: 'lightControl.spraywallLightAdjacentHoldsHelp',
@@ -183,7 +199,9 @@ describe('buildBoardLightingSections', () => {
   it('hands the Always drive the wall flip to its own handler', () => {
     const input = makeInput();
     const always = findRow(input, 'alwaysDrive');
-    if (always.kind !== 'toggle') throw new Error('not a toggle');
+    if (always.kind !== 'toggle') {
+      throw new Error('not a toggle');
+    }
     always.onValueChange(true);
     expect(input.alwaysDrive.onChange).toHaveBeenCalledExactlyOnceWith(true);
     expect(input.playlistTapLoadsQueue.onChange).not.toHaveBeenCalled();
@@ -200,7 +218,9 @@ describe('buildBoardLightingSections: Always drive the wall on', () => {
   it('greys Stop driving after, says why on the row, and drops the footer about Put on board', () => {
     const sections = buildBoardLightingSections(makeInput(ON));
     const row = findRow(makeInput(ON), 'putOnBoardKeepsLighting');
-    if (row.kind !== 'select') throw new Error('not a select');
+    if (row.kind !== 'select') {
+      throw new Error('not a select');
+    }
     expect(row.disabled).toBe(true);
     // Where a screen reader lands on it.
     expect(row.subtitle).toBe('settings:ble.lighting.keep.alwaysDriveReason');
@@ -215,7 +235,9 @@ describe('buildBoardLightingSections: Always drive the wall on', () => {
       makeInput({ ...ON, keepLighting: { choice: 'off', onChange: vi.fn() } }),
       'putOnBoardDrivesInSession',
     );
-    if (row.kind !== 'toggle') throw new Error('not a toggle');
+    if (row.kind !== 'toggle') {
+      throw new Error('not a toggle');
+    }
     expect(row.disabled).toBe(false);
     expect(toggleRowSubtitle(row)).toEqual({
       text: 'settings:ble.lighting.keep.inSessionDescription',
@@ -225,7 +247,9 @@ describe('buildBoardLightingSections: Always drive the wall on', () => {
 
   it('leaves Stop driving after live with it off, with no caption', () => {
     const row = findRow(makeInput(), 'putOnBoardKeepsLighting');
-    if (row.kind !== 'select') throw new Error('not a select');
+    if (row.kind !== 'select') {
+      throw new Error('not a select');
+    }
     expect(row.disabled).toBeFalsy();
     expect(row.subtitle).toBeUndefined();
   });
@@ -235,7 +259,9 @@ describe('buildBoardLightingSections: Always drive the wall on', () => {
 describe('buildBoardLightingSections: Stop driving after', () => {
   it('offers Right away, 30 s, 45 s, 1, 2 and 5 minutes, and Until I stop', () => {
     const row = findRow(makeInput(), 'putOnBoardKeepsLighting');
-    if (row.kind !== 'select') throw new Error('not a select');
+    if (row.kind !== 'select') {
+      throw new Error('not a select');
+    }
     expect(row.label).toBe('settings:ble.lighting.keep.label');
     expect(row.selectedKey).toBe('45');
     expect(row.options).toEqual([
@@ -252,7 +278,9 @@ describe('buildBoardLightingSections: Stop driving after', () => {
   it('hands a known choice to its handler and ignores anything else', () => {
     const input = makeInput();
     const row = findRow(input, 'putOnBoardKeepsLighting');
-    if (row.kind !== 'select') throw new Error('not a select');
+    if (row.kind !== 'select') {
+      throw new Error('not a select');
+    }
     row.onSelect('until_stopped');
     row.onSelect('300');
     row.onSelect('90');
@@ -270,7 +298,9 @@ describe('buildBoardLightingSections: Stop driving after', () => {
 
   it('greys In a session too with its reason while Stop driving after is Right away', () => {
     const on = findRow(makeInput(), 'putOnBoardDrivesInSession');
-    if (on.kind !== 'toggle') throw new Error('not a toggle');
+    if (on.kind !== 'toggle') {
+      throw new Error('not a toggle');
+    }
     expect(on).toMatchObject({
       label: 'settings:ble.lighting.keep.inSessionLabel',
       accessibilityLabel: 'settings:ble.lighting.keep.inSessionAccessibilityLabel',
@@ -280,7 +310,9 @@ describe('buildBoardLightingSections: Stop driving after', () => {
     });
     expect(toggleRowSubtitle(on)).toEqual({ text: 'settings:ble.lighting.keep.inSessionDescription', isReason: false });
     const off = findRow(makeInput({ keepLighting: { choice: 'off', onChange: vi.fn() } }), 'putOnBoardDrivesInSession');
-    if (off.kind !== 'toggle') throw new Error('not a toggle');
+    if (off.kind !== 'toggle') {
+      throw new Error('not a toggle');
+    }
     expect(off).toMatchObject({ disabledReason: 'settings:ble.lighting.keep.inSessionOffReason', disabled: true });
     // The reason replaces the description while greyed out.
     expect(toggleRowSubtitle(off)).toEqual({ text: 'settings:ble.lighting.keep.inSessionOffReason', isReason: true });
@@ -289,7 +321,9 @@ describe('buildBoardLightingSections: Stop driving after', () => {
   it('hands the session switch its own handler', () => {
     const input = makeInput();
     const row = findRow(input, 'putOnBoardDrivesInSession');
-    if (row.kind !== 'toggle') throw new Error('not a toggle');
+    if (row.kind !== 'toggle') {
+      throw new Error('not a toggle');
+    }
     row.onValueChange(false);
     expect(input.drivesInSession.onChange).toHaveBeenCalledWith(false);
   });

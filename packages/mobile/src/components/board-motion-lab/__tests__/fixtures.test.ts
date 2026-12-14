@@ -32,7 +32,9 @@ describe('lab fixtures', () => {
     const first = buildSyntheticClimbs(board, 'half');
     expect(buildSyntheticClimbs(board, 'half')).toEqual(first);
     expect(first).toHaveLength(6);
-    for (const climb of first) expect(placements(climb.frames).size).toBeGreaterThanOrEqual(8);
+    for (const climb of first) {
+      expect(placements(climb.frames).size).toBeGreaterThanOrEqual(8);
+    }
   });
   it('offers five sets on every board, real first with at least 4 climbs', () => {
     for (const board of LAB_BOARDS) {

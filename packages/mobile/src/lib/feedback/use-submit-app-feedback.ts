@@ -33,7 +33,9 @@ export function getMobilePlatform(): SubmitAppFeedbackInput['platform'] {
 export function getNativeAppVersion(): string | null {
   const nativeVersion = Application.nativeApplicationVersion;
   const nativeBuild = Application.nativeBuildVersion;
-  if (nativeVersion && nativeBuild) return `${nativeVersion} (${nativeBuild})`;
+  if (nativeVersion && nativeBuild) {
+    return `${nativeVersion} (${nativeBuild})`;
+  }
   return nativeVersion ?? nativeBuild ?? null;
 }
 
@@ -53,7 +55,9 @@ export function useSubmitMobileAppFeedback(readerRef: RefObject<FeedbackMetadata
   return useMutation({
     mutationFn: (payload: MobileSubmitAppFeedbackPayload): Promise<boolean> => {
       const readMetadata = readerRef.current;
-      if (!readMetadata) return Promise.reject(new Error('Feedback metadata is not ready'));
+      if (!readMetadata) {
+        return Promise.reject(new Error('Feedback metadata is not ready'));
+      }
       // Read at mutation time, after screenshot upload. The bridge stays mounted
       // throughout submission, even if the reporter dismisses the native sheet.
       const enrichment = buildMobileFeedbackEnrichment(readMetadata());

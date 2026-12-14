@@ -104,7 +104,9 @@ async function switchChannelOwned(
     if (committed) {
       return { status: 'pending-restart' };
     }
-    if (headersApplied) await restoreChannel(previousOverride, deps, lease);
+    if (headersApplied) {
+      await restoreChannel(previousOverride, deps, lease);
+    }
     return { status: 'reverted', error };
   }
 }
@@ -162,7 +164,9 @@ async function resetChannelOwned(
     if (committed) {
       return { status: 'pending-restart' };
     }
-    if (headersApplied) await restoreChannel(previousOverride, deps, lease);
+    if (headersApplied) {
+      await restoreChannel(previousOverride, deps, lease);
+    }
     return { status: 'failed', error };
   }
 }

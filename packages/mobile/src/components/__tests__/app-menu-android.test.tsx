@@ -47,7 +47,9 @@ vi.mock('@expo/ui/jetpack-compose', () => {
     modifiers?: { kind?: string; selected?: boolean; handler?: () => void }[];
   }) => {
     const selectable = modifiers?.find((modifier) => modifier.kind === 'selectable');
-    if (selectable?.handler) selectableHandlers.push({ select: selectable.handler, click: onClick });
+    if (selectable?.handler) {
+      selectableHandlers.push({ select: selectable.handler, click: onClick });
+    }
     return createElement('div', { 'data-item': true, 'data-selected': selectable?.selected, onClick }, children);
   };
   DropdownMenuItem.LeadingIcon = ({ children }: { children?: ReactNode }) => createElement('div', null, children);

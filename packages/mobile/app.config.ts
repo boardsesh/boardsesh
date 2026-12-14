@@ -78,7 +78,9 @@ type WebPlatformResolution = {
 
 /** Keep web opt-in without adding any native fingerprint source files. */
 export function resolveWebPlatforms(envValue: string | undefined): WebPlatformResolution {
-  if (envValue !== '1') return { platforms: ['ios', 'android'] };
+  if (envValue !== '1') {
+    return { platforms: ['ios', 'android'] };
+  }
 
   // Serve the SPA under /app by default (the Next dev proxy + the legacy
   // prod-static path). Set BOARDSESH_WEB_BASE_URL=/ to build the standalone
@@ -119,7 +121,9 @@ export function resolveWebHeadOrigin(
   webFlag: string | undefined,
   publicWebUrl: string | undefined,
 ): string | undefined {
-  if (webFlag !== '1' || !publicWebUrl) return undefined;
+  if (webFlag !== '1' || !publicWebUrl) {
+    return undefined;
+  }
 
   const parsedUrl = new URL(publicWebUrl);
   if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
@@ -305,9 +309,13 @@ function isDevBuildProfile(): boolean {
 // stays valid without Google credentials — the real EAS build supplies them.
 function resolveGoogleIosUrlScheme(): string | null {
   const explicit = process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME;
-  if (explicit && explicit.length > 0) return explicit;
+  if (explicit && explicit.length > 0) {
+    return explicit;
+  }
   const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
-  if (!iosClientId) return null;
+  if (!iosClientId) {
+    return null;
+  }
   // 1234-abc.apps.googleusercontent.com → com.googleusercontent.apps.1234-abc
   const match = iosClientId.match(/^(.+)\.apps\.googleusercontent\.com$/);
   return match ? `com.googleusercontent.apps.${match[1]}` : null;

@@ -86,7 +86,9 @@ vi.mock('../../Icon', () => ({ Icon: () => createElement('span', { 'data-icon': 
 type ButtonMockProps = { title: string; onPress?: () => void; disabled?: boolean };
 vi.mock('../../Button', () => ({
   Button: ({ title, onPress, disabled }: ButtonMockProps) => {
-    if (title === 'Leave preview without feedback') actions.leave = onPress ?? null;
+    if (title === 'Leave preview without feedback') {
+      actions.leave = onPress ?? null;
+    }
     return createElement('button', { onClick: onPress, disabled, 'data-button': title });
   },
 }));
@@ -287,11 +289,15 @@ beforeEach(() => {
   sheet.fullyDismissed = () => {
     sheet.isOpen = false;
     const waiters = sheet.dismissWaiters.splice(0);
-    for (const resolve of waiters) resolve({ status: 'dismissed' });
+    for (const resolve of waiters) {
+      resolve({ status: 'dismissed' });
+    }
     sheet.onFullyDismissed?.();
   };
   sheet.dismissAndWait.mockReset().mockImplementation(() => {
-    if (!sheet.isOpen) return Promise.resolve({ status: 'dismissed' });
+    if (!sheet.isOpen) {
+      return Promise.resolve({ status: 'dismissed' });
+    }
     sheet.dismiss();
     return new Promise((resolve) => sheet.dismissWaiters.push(resolve));
   });
@@ -410,7 +416,9 @@ function deferred<Result>() {
 
 function retainedAction(actionName: 'leave' | 'submit'): () => void {
   const action = actions[actionName];
-  if (action === null) throw new Error(`Missing ${actionName} action`);
+  if (action === null) {
+    throw new Error(`Missing ${actionName} action`);
+  }
   return action;
 }
 
@@ -658,10 +666,14 @@ describe('QaVerdictSheet managed dismissal lifecycle', () => {
     async (pendingPhase) => {
       const upload = deferred<string[]>();
       const verdict = deferred<{ id: string }>();
-      if (pendingPhase === 'upload') uploadFeedbackScreenshots.mockReturnValueOnce(upload.promise);
+      if (pendingPhase === 'upload') {
+        uploadFeedbackScreenshots.mockReturnValueOnce(upload.promise);
+      }
       previews.mutateAsync.mockReturnValueOnce(verdict.promise);
       const { container } = renderManagedSheet();
-      if (pendingPhase === 'upload') fireEvent.click(pickerButton(container));
+      if (pendingPhase === 'upload') {
+        fireEvent.click(pickerButton(container));
+      }
       fireEvent.click(submitButton(container));
 
       // A real user pan/backdrop close settles before the async verdict. The
@@ -671,7 +683,9 @@ describe('QaVerdictSheet managed dismissal lifecycle', () => {
         sheet.nativeFullyDismissed?.();
       });
       expect(qa.surfToProduction).not.toHaveBeenCalled();
-      if (pendingPhase === 'upload') await act(async () => upload.resolve(['feedback-screenshots/one.jpg']));
+      if (pendingPhase === 'upload') {
+        await act(async () => upload.resolve(['feedback-screenshots/one.jpg']));
+      }
       await act(async () => verdict.resolve({ id: 'verdict-1' }));
 
       expect(qa.surfToProduction).toHaveBeenCalledOnce();

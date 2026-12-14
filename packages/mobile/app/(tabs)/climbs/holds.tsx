@@ -91,7 +91,9 @@ export default function HoldFilterScreen() {
   // query settled left a permanently empty picker.
   const sprayToken = useSprayWallToken(boardName, layoutId);
   const boardHolds = useMemo(() => {
-    if (!boardName) return null;
+    if (!boardName) {
+      return null;
+    }
     return getCreateBoardHolds({
       boardName,
       layoutId,
@@ -151,7 +153,9 @@ export default function HoldFilterScreen() {
   }, []);
   const chromeBudget = CHROME_BUDGET + heatmapPanelHeight;
   const boardRender = useMemo(() => {
-    if (!boardHolds) return { width: 0, height: 0 };
+    if (!boardHolds) {
+      return { width: 0, height: 0 };
+    }
     const boardAspect = boardHolds.boardWidth / boardHolds.boardHeight;
     const availWidth = windowWidth - spacing[4] * 2;
     // Clamp to a 200px floor so a short window (small device in landscape, or an

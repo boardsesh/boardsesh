@@ -36,10 +36,14 @@ export function SendRecoveryScreen() {
   // opened without its param (a stale deep link, a dev reload), and closing is
   // honester than rendering a sentence about zero sends.
   useEffect(() => {
-    if (recoveredCount === null) router.back();
+    if (recoveredCount === null) {
+      router.back();
+    }
   }, [recoveredCount]);
 
-  if (recoveredCount === null) return null;
+  if (recoveredCount === null) {
+    return null;
+  }
 
   return (
     <View style={[styles.root, { backgroundColor: systemColors.groupedBackground, paddingTop: insets.top }]}>

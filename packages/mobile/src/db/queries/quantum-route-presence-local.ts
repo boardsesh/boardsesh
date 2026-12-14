@@ -32,7 +32,9 @@ export async function getQuantumRoutePresenceClimbsLocal(
   const canonicalRouteUuids = [...new Set(routeUuids.map((routeUuid) => routeUuid.toLowerCase()))].filter((routeUuid) =>
     CANONICAL_QUANTUM_UUID.test(routeUuid),
   );
-  if (canonicalRouteUuids.length === 0) return [];
+  if (canonicalRouteUuids.length === 0) {
+    return [];
+  }
   // One route per layer the Quantum row says the controller keeps lit.
   const maxRosterRoutes = getBoardCapabilities('quantum').maxActiveWallClimbs;
   if (canonicalRouteUuids.length > maxRosterRoutes) {

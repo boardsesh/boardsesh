@@ -7,12 +7,16 @@ const storage = vi.hoisted(() => ({
 }));
 vi.mock('../preference-store', () => ({
   getPreference: async (key: string) => {
-    if (storage.failReads) throw new Error('storage locked before first unlock');
+    if (storage.failReads) {
+      throw new Error('storage locked before first unlock');
+    }
     const raw = storage.values.get(key);
     return raw === undefined ? null : JSON.parse(raw);
   },
   setPreference: async (key: string, value: unknown) => {
-    if (storage.failWrites) throw new Error('storage write unavailable');
+    if (storage.failWrites) {
+      throw new Error('storage write unavailable');
+    }
     storage.values.set(key, JSON.stringify(value));
   },
 }));
@@ -21,7 +25,9 @@ const expoCrypto = vi.hoisted(() => ({ available: true, calls: 0 }));
 vi.mock('expo-crypto', () => ({
   getRandomBytes: (byteCount: number) => {
     expoCrypto.calls += 1;
-    if (!expoCrypto.available) throw new Error("Cannot find native module 'ExpoCrypto'");
+    if (!expoCrypto.available) {
+      throw new Error("Cannot find native module 'ExpoCrypto'");
+    }
     return Uint8Array.from({ length: byteCount }, (_, index) => (index * 37 + 11) % 256);
   },
 }));
@@ -29,7 +35,9 @@ vi.mock('expo-crypto', () => ({
 const application = vi.hoisted(() => ({ installedAt: Date.UTC(2026, 9, 1, 8, 30) as number | null, fails: false }));
 vi.mock('expo-application', () => ({
   getInstallationTimeAsync: async () => {
-    if (application.fails) throw new Error("Cannot find native module 'ExpoApplication'");
+    if (application.fails) {
+      throw new Error("Cannot find native module 'ExpoApplication'");
+    }
     // Like expo-application: the web module returns null, which becomes the epoch.
     return new Date(application.installedAt ?? 0);
   },

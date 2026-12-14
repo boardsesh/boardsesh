@@ -42,7 +42,7 @@ export function SprayPhotoStage({
       closeSprayPhotoSession(session.current);
       return;
     }
-    if (session.current && viewerId)
+    if (session.current && viewerId) {
       updateSprayPhotoSession(session.current, {
         viewerId,
         canvas,
@@ -52,10 +52,13 @@ export function SprayPhotoStage({
         accessoryTools,
         fullScreenDialog,
       });
+    }
   }, [viewerId, canvas, tools, fullScreenRail, overlayTools, accessoryTools, fullScreenDialog, photoKey]);
   useEffect(
     () => () => {
-      if (session.current) closeSprayPhotoSession(session.current);
+      if (session.current) {
+        closeSprayPhotoSession(session.current);
+      }
     },
     [],
   );
@@ -72,7 +75,9 @@ export function SprayPhotoStage({
           accessibilityLabel={t('sprayLedSetup.fullScreen')}
           style={[styles.expand, { backgroundColor: systemColors.secondaryGroupedBackground }]}
           onPress={() => {
-            if (!viewerId || session.current) return;
+            if (!viewerId || session.current) {
+              return;
+            }
             const photoSessionId = createSprayPhotoSession(
               {
                 viewerId,

@@ -81,7 +81,9 @@ vi.mock('@shopify/flash-list', () => ({
     renderItem: (info: { item: ListItem }) => ReactNode;
     ref?: { current: unknown };
   }) => {
-    if (props.ref) props.ref.current = { scrollToIndex };
+    if (props.ref) {
+      props.ref.current = { scrollToIndex };
+    }
     return createElement(
       'div',
       { 'data-testid': 'list' },

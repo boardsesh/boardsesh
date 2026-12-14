@@ -68,7 +68,9 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  for (const client of clients) client.clear();
+  for (const client of clients) {
+    client.clear();
+  }
   clients.length = 0;
   vi.useRealTimers();
   onlineManager.setOnline(true);
@@ -86,8 +88,11 @@ describe('user data export metadata', () => {
   it.each(['focused', 'backgrounded', 'offline'] as const)(
     'makes no request while visibility gate %s blocks it',
     async (gate) => {
-      if (gate === 'focused') mocks.focused = false;
-      else mocks[gate] = true;
+      if (gate === 'focused') {
+        mocks.focused = false;
+      } else {
+        mocks[gate] = true;
+      }
       const { wrapper } = makeWrapper();
       const { result } = renderHook(() => useUserDataExport('climber-a', 'tension'), { wrapper });
       await act(async () => {

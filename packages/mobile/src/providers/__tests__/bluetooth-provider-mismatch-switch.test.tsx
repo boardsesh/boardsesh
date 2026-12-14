@@ -464,9 +464,15 @@ describe('BluetoothProvider mismatch switch', () => {
       resolvedBoards.resolve.mockReturnValue(pending.promise);
       const { rerender } = renderProvider(KILTER_PROPS);
       pickerSheet.props?.onSelect('device-2');
-      if (change === 'dismissed') bluetooth.state.pickerState = null;
-      if (change === 'reopened') bluetooth.state.pickerState = { ...makeMismatchingPickerState(), sessionId: 2 };
-      if (change === 'credentials_changed') invalidateCredentialSnapshots();
+      if (change === 'dismissed') {
+        bluetooth.state.pickerState = null;
+      }
+      if (change === 'reopened') {
+        bluetooth.state.pickerState = { ...makeMismatchingPickerState(), sessionId: 2 };
+      }
+      if (change === 'credentials_changed') {
+        invalidateCredentialSnapshots();
+      }
       rerender(
         createElement(BluetoothProvider, {
           ...(change === 'board_changed' ? TENSION_PROPS : KILTER_PROPS),
@@ -531,7 +537,9 @@ describe('BluetoothProvider mismatch switch', () => {
     resolvedBoards.value = new Map([
       ['SN-2', { kind: 'recorded', config: makeSerialConfig({ boardUuid: 'recorded-wall' }) }],
     ]);
-    if (outcome === 'rejected') resolvedBoards.resolve.mockRejectedValue(new Error('offline'));
+    if (outcome === 'rejected') {
+      resolvedBoards.resolve.mockRejectedValue(new Error('offline'));
+    }
     renderProvider(KILTER_PROPS);
     await act(async () => pickerSheet.props?.onSelect('device-2'));
     expect(pickerState.handleSelect).not.toHaveBeenCalled();
@@ -717,8 +725,11 @@ describe('BluetoothProvider mismatch switch', () => {
       expect(pickerState.handleSelect).not.toHaveBeenCalled();
       expect(lastAlertButtons()).toHaveLength(3);
       lastAlertButtons()[action === 'cancel' ? 0 : 1]?.onPress?.();
-      if (action === 'cancel') expect(pickerState.handleSelect).not.toHaveBeenCalled();
-      else expect(pickerState.handleSelect).toHaveBeenCalledWith('device-2');
+      if (action === 'cancel') {
+        expect(pickerState.handleSelect).not.toHaveBeenCalled();
+      } else {
+        expect(pickerState.handleSelect).toHaveBeenCalledWith('device-2');
+      }
       expect(activeBoard.setActiveBoard).not.toHaveBeenCalled();
     },
   );

@@ -104,7 +104,9 @@ export const BoardseshMoreShelf = memo(function BoardseshMoreShelf({ title, play
   const pickedForYou = t('library.moreFromBoardsesh.forYou');
   const cardText = useCallback(
     (card: BoardseshCard): PlaylistCardTextSource => {
-      if (card.kind === 'smart') return { title: t(card.preset.titleI18nKey), detail: pickedForYou };
+      if (card.kind === 'smart') {
+        return { title: t(card.preset.titleI18nKey), detail: pickedForYou };
+      }
       const display = generatedPlaylistDisplay(card.playlist.name);
       return {
         title: display.title,
@@ -148,7 +150,9 @@ export const BoardseshMoreShelf = memo(function BoardseshMoreShelf({ title, play
   );
   const noMore = useCallback(() => {}, []);
 
-  if (cards.length === 0) return null;
+  if (cards.length === 0) {
+    return null;
+  }
   return (
     <PlaylistShelf
       title={title}

@@ -280,8 +280,11 @@ describe('a wall that stops being renderable', () => {
     // a cached photo indefinitely.
     let renderable = true;
     setSprayWallLoader(async (layoutId: number) => {
-      if (renderable) registerSprayWall(layoutId, wallPayload(1));
-      else unregisterSprayWall(layoutId);
+      if (renderable) {
+        registerSprayWall(layoutId, wallPayload(1));
+      } else {
+        unregisterSprayWall(layoutId);
+      }
     });
 
     ensureSprayWallLoaded(ACTIVE_WALL);

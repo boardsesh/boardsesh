@@ -100,7 +100,9 @@ function createHarness(options?: { random?: number }) {
     },
     async answerProbe(verdict: ProbeVerdict): Promise<void> {
       const deferred = pendingProbes.shift();
-      if (!deferred) throw new Error('answerProbe called with no probe in flight');
+      if (!deferred) {
+        throw new Error('answerProbe called with no probe in flight');
+      }
       deferred.resolve(verdict);
       await flush();
       await flush();

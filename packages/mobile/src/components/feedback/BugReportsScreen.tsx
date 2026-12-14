@@ -71,7 +71,9 @@ export default function BugReportsScreen() {
     void refetch({ cancelRefetch: false });
   }, [refetch]);
   const handleLoadMore = useCallback(() => {
-    if (focused && hasNextPage && !isFetching) void fetchNextPage({ cancelRefetch: false });
+    if (focused && hasNextPage && !isFetching) {
+      void fetchNextPage({ cancelRefetch: false });
+    }
   }, [focused, hasNextPage, isFetching, fetchNextPage]);
   const openReport = useCallback(
     (report: AppBugReport) => {
@@ -87,7 +89,9 @@ export default function BugReportsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      if (isAuthenticated && userId) void refetch({ cancelRefetch: false });
+      if (isAuthenticated && userId) {
+        void refetch({ cancelRefetch: false });
+      }
     }, [isAuthenticated, userId, refetch]),
   );
 

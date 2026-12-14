@@ -43,9 +43,15 @@ vi.mock('react-i18next', () => ({
         'you:mobile.logbook.row.a11yMirrored': 'mirrored',
         'you:mobile.logbook.row.a11yHasBetaVideo': 'has beta video',
       };
-      if (key === 'you:mobile.logbook.tries') return `${options?.count ?? 0} tries`;
-      if (key === 'you:mobile.logbook.row.a11yCommunityGrade') return `community grade ${options?.grade ?? ''}`;
-      if (key === 'session:mobile.betaVideos.shareAscentLabel') return `Attach your beta to ${options?.details ?? ''}`;
+      if (key === 'you:mobile.logbook.tries') {
+        return `${options?.count ?? 0} tries`;
+      }
+      if (key === 'you:mobile.logbook.row.a11yCommunityGrade') {
+        return `community grade ${options?.grade ?? ''}`;
+      }
+      if (key === 'session:mobile.betaVideos.shareAscentLabel') {
+        return `Attach your beta to ${options?.details ?? ''}`;
+      }
       return labels[key] ?? key;
     },
   }),

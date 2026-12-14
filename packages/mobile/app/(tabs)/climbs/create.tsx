@@ -20,10 +20,15 @@ export default function CreateClimbRedirect() {
   const forwardedRef = useRef(false);
 
   useEffect(() => {
-    if (forwardedRef.current) return;
+    if (forwardedRef.current) {
+      return;
+    }
     forwardedRef.current = true;
-    if ((navigation.getState()?.index ?? 0) > 0) navigation.goBack();
-    else router.replace('/(tabs)/climbs');
+    if ((navigation.getState()?.index ?? 0) > 0) {
+      navigation.goBack();
+    } else {
+      router.replace('/(tabs)/climbs');
+    }
     router.push({ pathname: '/create-climb', params });
   }, [navigation, router, params]);
 

@@ -49,7 +49,9 @@ import { createQueryClient } from '../query-provider';
 
 function retryPolicy(): (failureCount: number, error: unknown) => boolean {
   const retry = createQueryClient().getDefaultOptions().queries?.retry;
-  if (typeof retry !== 'function') throw new Error('expected a retry predicate on the default query options');
+  if (typeof retry !== 'function') {
+    throw new Error('expected a retry predicate on the default query options');
+  }
   return retry as (failureCount: number, error: unknown) => boolean;
 }
 
@@ -78,10 +80,14 @@ describe('query-provider connectivity wiring', () => {
   it('bridges AppState foreground/background into focusManager', () => {
     expect(captured.appStateHandlers.length).toBeGreaterThan(0);
 
-    for (const handler of captured.appStateHandlers) handler('background');
+    for (const handler of captured.appStateHandlers) {
+      handler('background');
+    }
     expect(focusManager.isFocused()).toBe(false);
 
-    for (const handler of captured.appStateHandlers) handler('active');
+    for (const handler of captured.appStateHandlers) {
+      handler('active');
+    }
     expect(focusManager.isFocused()).toBe(true);
   });
 });

@@ -51,7 +51,9 @@ export function spatialPlacementOrder(
   holds: readonly BoardHoldTarget[],
   rowToleranceRadii: number = ROW_TOLERANCE_RADII,
 ): number[] {
-  if (holds.length === 0) return [];
+  if (holds.length === 0) {
+    return [];
+  }
 
   // Ties broken by cx so the row-bucketing walk is deterministic for holds that
   // share a cy exactly — which on a grid-laid-out board is most of them.
@@ -67,11 +69,15 @@ export function spatialPlacementOrder(
       currentRow.push(hold);
       continue;
     }
-    if (currentRow.length > 0) rows.push(currentRow);
+    if (currentRow.length > 0) {
+      rows.push(currentRow);
+    }
     currentRow = [hold];
     anchor = hold;
   }
-  if (currentRow.length > 0) rows.push(currentRow);
+  if (currentRow.length > 0) {
+    rows.push(currentRow);
+  }
 
   const ordered: number[] = [];
   for (const row of rows) {
@@ -98,7 +104,9 @@ export function spatialPlacementOrder(
  * both buttons are a valid way in.
  */
 export function stepPlacement(order: readonly number[], currentIndex: number | null, delta: 1 | -1): number | null {
-  if (order.length === 0) return null;
+  if (order.length === 0) {
+    return null;
+  }
   if (currentIndex == null || currentIndex < 0 || currentIndex >= order.length) {
     return delta === 1 ? order[0] : order[order.length - 1];
   }

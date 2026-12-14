@@ -46,13 +46,19 @@ export function isPublishNudgePlaylist(playlist: PublishNudgePlaylist, isOwner: 
 
 /** Whether the account's record still lets the card show on this playlist. */
 export function canOfferPublishNudge(account: PlaylistPublishNudgeAccount | null, playlistUuid: string): boolean {
-  if (!account) return true;
-  if (account.notNowCount >= PUBLISH_NUDGE_MAX_NOT_NOW) return false;
+  if (!account) {
+    return true;
+  }
+  if (account.notNowCount >= PUBLISH_NUDGE_MAX_NOT_NOW) {
+    return false;
+  }
   return !account.shownPlaylistUuids.includes(playlistUuid);
 }
 
 function isAccountRecord(value: unknown): value is PlaylistPublishNudgeAccount {
-  if (typeof value !== 'object' || value === null) return false;
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
   const entry = value as Record<string, unknown>;
   return (
     typeof entry.userId === 'string' &&
@@ -66,7 +72,9 @@ function isAccountRecord(value: unknown): value is PlaylistPublishNudgeAccount {
 /** Every account record that still has the right shape. Anything else is dropped. */
 function readAccounts(): PlaylistPublishNudgeAccount[] {
   const stored: unknown = getSetting('playlistPublishNudgeV1');
-  if (typeof stored !== 'object' || stored === null) return [];
+  if (typeof stored !== 'object' || stored === null) {
+    return [];
+  }
   const accounts = (stored as { accounts?: unknown }).accounts;
   return Array.isArray(accounts) ? accounts.filter(isAccountRecord) : [];
 }

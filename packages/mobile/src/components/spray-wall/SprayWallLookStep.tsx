@@ -244,15 +244,21 @@ export function SprayWallLookStep({
 
   // Rounded through whole steps: a native slider hands back 0.15000000000000002.
   const commitDim = useCallback((value: number) => {
-    if (savingRef.current) return;
+    if (savingRef.current) {
+      return;
+    }
     setLiveDim(null);
     setDim(roundDim(value));
   }, []);
   const cancelDim = useCallback(() => {
-    if (!savingRef.current) setLiveDim(null);
+    if (!savingRef.current) {
+      setLiveDim(null);
+    }
   }, []);
   const previewDim = useCallback((value: number) => {
-    if (!savingRef.current) setLiveDim(roundDim(value));
+    if (!savingRef.current) {
+      setLiveDim(roundDim(value));
+    }
   }, []);
   const formatDim = useCallback(
     (value: number) =>
@@ -308,7 +314,9 @@ export function SprayWallLookStep({
 
   const previewAspect = preview ? preview.boardWidth / preview.boardHeight : null;
   const heroThumb = useMemo(() => {
-    if (formHeight <= 0 || previewAspect == null) return null;
+    if (formHeight <= 0 || previewAspect == null) {
+      return null;
+    }
     return fitSprayLookHero({
       aspect: previewAspect,
       windowWidth: railWidth,
@@ -332,10 +340,14 @@ export function SprayWallLookStep({
   const [backgroundTouched, setBackgroundTouched] = useState(initialChoice?.backgroundTouched ?? false);
   // "Wall only" is the suggestion once the photo passes, until the creator picks.
   useEffect(() => {
-    if (!backgroundTouched) setBackground(suggestedBackground(backgroundGate));
+    if (!backgroundTouched) {
+      setBackground(suggestedBackground(backgroundGate));
+    }
   }, [backgroundGate, backgroundTouched]);
   const pickBackground = useCallback((next: SprayWallBackground) => {
-    if (savingRef.current) return;
+    if (savingRef.current) {
+      return;
+    }
     setBackgroundTouched(true);
     setBackground(next);
   }, []);
@@ -346,9 +358,13 @@ export function SprayWallLookStep({
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const handleContinue = useCallback(async () => {
-    if (savingRef.current || saving || phase !== 'look' || !selectedOption) return;
+    if (savingRef.current || saving || phase !== 'look' || !selectedOption) {
+      return;
+    }
     const look = boardLookOptionWallDefault(selectedOption.id, previewOptions);
-    if (!look) return;
+    if (!look) {
+      return;
+    }
     // `background` only to a backend that answered `sprayWallArt` (an older one
     // refuses the key), and only for a generated look or a photo the creator
     // picked by hand: an omitted key keeps whatever an earlier save stored.
@@ -414,9 +430,13 @@ export function SprayWallLookStep({
   );
   const selectFallbackLook = useCallback(
     (id: string) => {
-      if (savingRef.current || saving) return;
+      if (savingRef.current || saving) {
+        return;
+      }
       const option = options.find((candidate) => candidate.id === id);
-      if (option) setSelectedId(option.id);
+      if (option) {
+        setSelectedId(option.id);
+      }
     },
     [saving, options],
   );
@@ -450,9 +470,12 @@ export function SprayWallLookStep({
 
   const lookNotes = useMemo(() => {
     const notes: string[] = [];
-    if (displayedBackground !== 'photo')
+    if (displayedBackground !== 'photo') {
       notes.push(t('sprayWizard.look.previewPhoto', { background: backgroundLabel }));
-    if (notice) notes.push(notice);
+    }
+    if (notice) {
+      notes.push(notice);
+    }
     return notes;
   }, [displayedBackground, backgroundLabel, notice, t]);
 

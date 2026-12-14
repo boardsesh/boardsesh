@@ -131,10 +131,16 @@ export function searchTierRules(
   filters: WorkoutStageFilters | undefined,
   isAuthenticated: boolean,
 ): readonly SearchTierRule[] {
-  if (!isAuthenticated || !filters) return [EVERY_CLIMB];
+  if (!isAuthenticated || !filters) {
+    return [EVERY_CLIMB];
+  }
   const tiers = SEARCH_TIERS_BY_BIAS[filters.climbBias];
-  if (filters.skipTried && tiers.untried) return tiers.untried;
-  if (filters.skipSent && tiers.unsent) return tiers.unsent;
+  if (filters.skipTried && tiers.untried) {
+    return tiers.untried;
+  }
+  if (filters.skipSent && tiers.unsent) {
+    return tiers.unsent;
+  }
   return tiers.all;
 }
 

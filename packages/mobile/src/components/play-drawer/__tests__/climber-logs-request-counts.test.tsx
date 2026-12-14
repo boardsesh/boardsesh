@@ -199,7 +199,9 @@ beforeEach(() => {
   server.request.mockReset();
   server.request.mockImplementation(async (document: unknown) => {
     if (document === GET_FOLLOWING_CLIMB_ASCENTS) {
-      if (server.followedClimbers instanceof Error) throw server.followedClimbers;
+      if (server.followedClimbers instanceof Error) {
+        throw server.followedClimbers;
+      }
       const items = Array.from({ length: server.followedClimbers }, (_, index) => logBy(`friend-${index}`));
       return {
         followingClimbAscents: {

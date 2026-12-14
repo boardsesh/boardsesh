@@ -22,7 +22,9 @@ export type CrewPutUpNotice = {
  * and nothing on the event says who moved the wall yet.
  */
 export function resolveCrewPutUp(item: ClimbQueueItem | null): CrewPutUpNotice | null {
-  if (!item?.climb) return null;
+  if (!item?.climb) {
+    return null;
+  }
   return { climbName: item.climb.name, queueItemUuid: item.uuid };
 }
 
@@ -35,12 +37,16 @@ let clearTimer: ReturnType<typeof setTimeout> | null = null;
 const listeners = new Set<() => void>();
 
 function emit(): void {
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 /** Show the line for `CREW_PUT_UP_NOTICE_MS`; a newer one replaces it and restarts the clock. */
 export function showCrewPutUp(next: CrewPutUpNotice): void {
-  if (clearTimer) clearTimeout(clearTimer);
+  if (clearTimer) {
+    clearTimeout(clearTimer);
+  }
   notice = next;
   emit();
   clearTimer = setTimeout(() => {
@@ -52,9 +58,13 @@ export function showCrewPutUp(next: CrewPutUpNotice): void {
 
 /** Drop the line now: the drive ended. */
 export function clearCrewPutUp(): void {
-  if (clearTimer) clearTimeout(clearTimer);
+  if (clearTimer) {
+    clearTimeout(clearTimer);
+  }
   clearTimer = null;
-  if (!notice) return;
+  if (!notice) {
+    return;
+  }
   notice = null;
   emit();
 }

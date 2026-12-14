@@ -40,10 +40,14 @@ export function SessionRecapCard({ sessionId, notes, editable = false, onEditorF
   // Seed the editor from a locally-saved draft when there's no server recap yet,
   // so a recap typed on the end sheet that failed to persist isn't lost.
   useEffect(() => {
-    if (!editable || hasNotes) return undefined;
+    if (!editable || hasNotes) {
+      return undefined;
+    }
     let active = true;
     void getDraftComment(sessionId).then((stored) => {
-      if (active && stored) setDraft(stored);
+      if (active && stored) {
+        setDraft(stored);
+      }
     });
     return () => {
       active = false;

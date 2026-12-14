@@ -31,8 +31,12 @@ export function isConnectStepProductionBuild(input: {
   /** xprem's running branch, or null on the production branch. */
   otaBranch: string | null;
 }): boolean {
-  if (input.devBuild || input.previewBuild) return false;
-  if (input.appEnvironment !== 'production') return false;
+  if (input.devBuild || input.previewBuild) {
+    return false;
+  }
+  if (input.appEnvironment !== 'production') {
+    return false;
+  }
   // Classified, not prefix-matched: the early-updates branch is named `pr-beta`
   // and is not a preview.
   const branchKind = otaBranchKind(input.otaBranch);

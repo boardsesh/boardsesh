@@ -81,7 +81,9 @@ function LiveSessionCardComponent({
   );
   const handleAccessibilityAction = useCallback(
     (event: AccessibilityActionEvent) => {
-      if (event.nativeEvent.actionName === INVITE_ACTION) handleInvite();
+      if (event.nativeEvent.actionName === INVITE_ACTION) {
+        handleInvite();
+      }
     },
     [handleInvite],
   );

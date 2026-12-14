@@ -34,8 +34,9 @@ export function useAuthToken() {
         // A cold page, or one between two reads of its login: read the session
         // instead of caching "signed out" for a page that may have a login.
         const read = await synchronizeWebSession();
-        if (read.status !== 'authenticated' && read.status !== 'anonymous')
+        if (read.status !== 'authenticated' && read.status !== 'anonymous') {
           throw new Error('The browser session could not be read');
+        }
         token = await getAuthToken();
       }
       return token && captureConfirmedWebAuthIdentity() ? readBrowserSession() : null;

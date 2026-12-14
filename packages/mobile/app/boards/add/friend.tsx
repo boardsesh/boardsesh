@@ -81,7 +81,9 @@ export default function AddBoardFriend() {
   });
   // "See all" from the picker is browsing, not a board flow to abandon.
   useEffect(() => {
-    if (fromShelf) markHandedOff();
+    if (fromShelf) {
+      markHandedOff();
+    }
   }, [fromShelf, markHandedOff]);
 
   const { isAuthenticated } = useAuth();
@@ -143,7 +145,11 @@ export default function AddBoardFriend() {
   const positions = useMemo(() => {
     const byKey = new Map<string, number>();
     let index = 0;
-    for (const cell of cells) if (cell.kind === 'board') byKey.set(cell.item.key, index++);
+    for (const cell of cells) {
+      if (cell.kind === 'board') {
+        byKey.set(cell.item.key, index++);
+      }
+    }
     return byKey;
   }, [cells]);
   const friendBoardsByKey = useMemo(
@@ -153,17 +159,24 @@ export default function AddBoardFriend() {
   const onSelect = useCallback(
     (item: DiscoveryBoardItem) => {
       const friendBoard = friendBoardsByKey.get(item.key);
-      if (friendBoard) onPress(friendBoard, positions.get(item.key) ?? 0);
+      if (friendBoard) {
+        onPress(friendBoard, positions.get(item.key) ?? 0);
+      }
     },
     [friendBoardsByKey, onPress, positions],
   );
 
   const onEndReached = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage && fetchStatus === 'idle') void fetchNextPage({ cancelRefetch: false });
+    if (hasNextPage && !isFetchingNextPage && fetchStatus === 'idle') {
+      void fetchNextPage({ cancelRefetch: false });
+    }
   }, [hasNextPage, isFetchingNextPage, fetchStatus, fetchNextPage]);
   const retry = useCallback(() => {
-    if (viewerUnknown) void refetchProfile();
-    else void refetch();
+    if (viewerUnknown) {
+      void refetchProfile();
+    } else {
+      void refetch();
+    }
   }, [viewerUnknown, refetchProfile, refetch]);
   // Pull to refresh: the spinner follows the pull, not background refetches.
   const [pullRefreshing, setPullRefreshing] = useState(false);

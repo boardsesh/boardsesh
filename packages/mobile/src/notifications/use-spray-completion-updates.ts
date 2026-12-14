@@ -23,7 +23,9 @@ export function useSprayCompletionUpdates(authenticated: boolean, accountId: str
     }
   }, [queryClient]);
   useEffect(() => {
-    if (!authenticated) return;
+    if (!authenticated) {
+      return;
+    }
     // Offline mode disposes the client this stream runs on, and graphql-ws
     // never reconnects a disposed client. So the stream parks while Offline
     // mode is on and binds whatever client `getWsClient()` hands out when it
@@ -50,24 +52,34 @@ export function useSprayCompletionUpdates(authenticated: boolean, accountId: str
     };
 
     const start = () => {
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
       if (getConnectivitySnapshot().offlineMode) {
         deferredForOfflineMode = true;
         return;
       }
       const client = getWsClient();
       boundClient = client;
-      if (accountId) reportRefresh.current = createBugReportRefresh(queryClient, accountId);
+      if (accountId) {
+        reportRefresh.current = createBugReportRefresh(queryClient, accountId);
+      }
       releaseStream = client.subscribe<{
         notificationReceived: { notification: { type: string; entityId?: string | null } };
       }>(
         { query: NOTIFICATION_RECEIVED_SUBSCRIPTION },
         {
           next: ({ data }) => {
-            if (cancelled || boundClient !== client) return;
+            if (cancelled || boundClient !== client) {
+              return;
+            }
             const type = data?.notificationReceived.notification.type;
-            if (type === 'spray_wall_detection_completed') refreshCompletion();
-            if (type === 'follow_request' || type === 'board_access_requested') refreshRequests();
+            if (type === 'spray_wall_detection_completed') {
+              refreshCompletion();
+            }
+            if (type === 'follow_request' || type === 'board_access_requested') {
+              refreshRequests();
+            }
             // Friends' boards are the boards of people the climber and the
             // owner follow both ways, so a new follower can add some, and a yes
             // opens one.
@@ -84,7 +96,9 @@ export function useSprayCompletionUpdates(authenticated: boolean, accountId: str
       );
       if (accountId) {
         const catchUpReports = () => {
-          if (cancelled || boundClient !== client) return;
+          if (cancelled || boundClient !== client) {
+            return;
+          }
           refreshReports();
         };
         // The notification stream deliberately requires a visible persisted row.
@@ -93,8 +107,12 @@ export function useSprayCompletionUpdates(authenticated: boolean, accountId: str
           { query: APP_BUG_REPORT_CHANGED },
           {
             next: ({ data }) => {
-              if (cancelled || boundClient !== client) return;
-              if (data?.appBugReportChanged) refreshReports(data.appBugReportChanged.reportId);
+              if (cancelled || boundClient !== client) {
+                return;
+              }
+              if (data?.appBugReportChanged) {
+                refreshReports(data.appBugReportChanged.reportId);
+              }
             },
             error: () => {},
             complete: () => {},
@@ -108,9 +126,13 @@ export function useSprayCompletionUpdates(authenticated: boolean, accountId: str
     // Any other dispose (sign-out, a browser credential change) leaves the
     // stream released until this effect re-runs, as it did before.
     const unsubscribeClientDisposed = subscribeWsClientDisposed((disposedClient) => {
-      if (cancelled || disposedClient !== boundClient) return;
+      if (cancelled || disposedClient !== boundClient) {
+        return;
+      }
       release();
-      if (getConnectivitySnapshot().offlineMode) deferredForOfflineMode = true;
+      if (getConnectivitySnapshot().offlineMode) {
+        deferredForOfflineMode = true;
+      }
     });
 
     const unsubscribeConnectivity = subscribeConnectivity(() => {
@@ -120,7 +142,9 @@ export function useSprayCompletionUpdates(authenticated: boolean, accountId: str
       }
     });
     const unsubscribeFocus = focusManager.subscribe((focused) => {
-      if (focused && !cancelled && boundClient) refreshReports();
+      if (focused && !cancelled && boundClient) {
+        refreshReports();
+      }
     });
 
     start();

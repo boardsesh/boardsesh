@@ -32,7 +32,9 @@ export function detectDeviceLocale(): Locale {
       const traditional = deviceLocale.languageScriptCode === 'Hant' || tag.includes('-hant');
       const simplified = deviceLocale.languageScriptCode === 'Hans' || tag.includes('-hans');
       const traditionalRegion = /^zh-(tw|hk|mo)(-|$)/.test(tag);
-      if (traditional || (traditionalRegion && !simplified)) continue;
+      if (traditional || (traditionalRegion && !simplified)) {
+        continue;
+      }
       return 'zh-CN';
     }
 

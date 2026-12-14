@@ -18,7 +18,9 @@ vi.mock('../SwipeBoardCarousel', () => ({
   SwipeBoardCarousel: (props: Record<string, unknown>) => {
     forwardedCarouselProps.current = props;
     const currentFrames = props.currentFrames;
-    if (typeof currentFrames !== 'string') throw new Error('SwipeBoardCarousel needs climb frames');
+    if (typeof currentFrames !== 'string') {
+      throw new Error('SwipeBoardCarousel needs climb frames');
+    }
     return createElement('div', {
       'data-testid': 'swipe-board',
       'data-frames': currentFrames,

@@ -49,7 +49,9 @@ function BoardSheetStatusLineComponent({ status }: { status: BoardSheetStatus })
       line = t('playView.wallControl.sheetStatusDriving');
       break;
   }
-  if (!line) return null;
+  if (!line) {
+    return null;
+  }
   return (
     <Text
       variant="subheadline"

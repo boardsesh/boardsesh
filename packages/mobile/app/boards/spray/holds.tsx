@@ -9,7 +9,9 @@ export default function EditSprayWallHolds() {
     entry?: string | string[];
   }>();
   const wallUuid = readSprayWallUuid(params);
-  if (!wallUuid) return <Redirect href="/boards" />;
+  if (!wallUuid) {
+    return <Redirect href="/boards" />;
+  }
   return (
     <SprayWallHoldsScreen wallUuid={wallUuid} entry={params.entry === 'climb-editor' ? 'climb-editor' : undefined} />
   );

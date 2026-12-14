@@ -27,7 +27,9 @@ export async function getTicksLocal(
     input.climbUuids?.length ? input.climbUuids : undefined,
     viewerId,
   );
-  if (rows === null) return null;
+  if (rows === null) {
+    return null;
+  }
   rows.sort((left, right) => Date.parse(right.climbed_at) - Date.parse(left.climbed_at));
   return {
     ticks: rows.map((row) => ({

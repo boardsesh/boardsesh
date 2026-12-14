@@ -48,11 +48,15 @@ export function useRailRest({ scrollRef, focusId, leadIn, snapToChipStart }: Use
   }, [layoutVersion, leadIn]);
 
   const maybeRest = useCallback(() => {
-    if (userInteractedRef.current) return;
+    if (userInteractedRef.current) {
+      return;
+    }
     const railWidth = railWidthRef.current;
     const contentWidth = contentWidthRef.current;
     const geometry = `${focusId ?? ''}|${railWidth}|${contentWidth}`;
-    if (restedGeometryRef.current === geometry) return;
+    if (restedGeometryRef.current === geometry) {
+      return;
+    }
     const offset = railRestOffset({
       layouts: chipLayoutsRef.current,
       focusId,
@@ -61,7 +65,9 @@ export function useRailRest({ scrollRef, focusId, leadIn, snapToChipStart }: Use
       leadIn,
       snapToChipStart,
     });
-    if (offset == null) return;
+    if (offset == null) {
+      return;
+    }
     restedGeometryRef.current = geometry;
     scrollRef.current?.scrollTo({ x: offset, animated: false });
   }, [scrollRef, focusId, leadIn, snapToChipStart]);

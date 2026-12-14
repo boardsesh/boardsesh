@@ -237,7 +237,9 @@ describe('useNativeClimbRender marker-capability fallback', () => {
     const refusedKey = cacheKeyFor(FULL_SIGNATURE);
     const fallbackKey = cacheKeyFor(COLOR_ONLY_SIGNATURE);
     nativeModule.renderHoldsOverlay.mockImplementation(async (_configJson: string, cacheKey: string) => {
-      if (cacheKey === refusedKey) throw new Error(_MARKER_RENDERER_UNAVAILABLE_MESSAGE_FOR_TESTS);
+      if (cacheKey === refusedKey) {
+        throw new Error(_MARKER_RENDERER_UNAVAILABLE_MESSAGE_FOR_TESTS);
+      }
       return 'file:///overlay-colors-only.png';
     });
 
@@ -256,7 +258,9 @@ describe('useNativeClimbRender marker-capability fallback', () => {
   it('sends the degraded config, not the full one, under the fallback cache key', async () => {
     const refusedKey = cacheKeyFor(FULL_SIGNATURE);
     nativeModule.renderHoldsOverlay.mockImplementation(async (_configJson: string, cacheKey: string) => {
-      if (cacheKey === refusedKey) throw new Error(_MARKER_RENDERER_UNAVAILABLE_MESSAGE_FOR_TESTS);
+      if (cacheKey === refusedKey) {
+        throw new Error(_MARKER_RENDERER_UNAVAILABLE_MESSAGE_FOR_TESTS);
+      }
       return 'file:///overlay-colors-only.png';
     });
 

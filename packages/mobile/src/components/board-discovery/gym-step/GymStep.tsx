@@ -123,7 +123,9 @@ function movedEnough(first: Coords, second: Coords): boolean {
 }
 
 function lookupErrorReason(error: unknown, offline: boolean): 'offline' | 'rate_limited' | 'exception' {
-  if (offline) return 'offline';
+  if (offline) {
+    return 'offline';
+  }
   return isGraphqlRateLimitedError(error) ? 'rate_limited' : 'exception';
 }
 
@@ -201,8 +203,12 @@ export function GymStep({ onPickGym, onAddGym, initialBoardType = null, stepLabe
     }
     // Zoomed out past a region (the world view, or back out to it) the centre
     // is no place to search around: the list stays where it was.
-    if (!zoomedInToSearch(cameraZoomRef.current, current !== null)) return current;
-    if (current !== null && !movedEnough(next, current)) return current;
+    if (!zoomedInToSearch(cameraZoomRef.current, current !== null)) {
+      return current;
+    }
+    if (current !== null && !movedEnough(next, current)) {
+      return current;
+    }
     programmaticTargetRef.current = null;
     setViewCenter(next);
     return next;
@@ -227,8 +233,12 @@ export function GymStep({ onPickGym, onAddGym, initialBoardType = null, stepLabe
   const searchStartedRef = useRef(new Set<SearchMethod>());
   const reportSearchStarted = useCallback(
     (method: SearchMethod, queryLength: number) => {
-      if (!countsInWizardFunnel) return;
-      if (searchStartedRef.current.has(method)) return;
+      if (!countsInWizardFunnel) {
+        return;
+      }
+      if (searchStartedRef.current.has(method)) {
+        return;
+      }
       searchStartedRef.current.add(method);
       track(SHARED_EVENTS.BoardWallSearchStarted, { method, boardType: boardTypeRef.current, queryLength });
     },
@@ -239,7 +249,9 @@ export function GymStep({ onPickGym, onAddGym, initialBoardType = null, stepLabe
   const searchUsedRef = useRef(new Set<GymFinderSearchKind>());
   const reportSearchUsed = useCallback(
     (kind: GymFinderSearchKind) => {
-      if (searchUsedRef.current.has(kind)) return;
+      if (searchUsedRef.current.has(kind)) {
+        return;
+      }
       searchUsedRef.current.add(kind);
       const event = gymFinderSearchUsed({ surface: finderSurface, kind });
       track(event.name, event.properties);
@@ -247,10 +259,14 @@ export function GymStep({ onPickGym, onAddGym, initialBoardType = null, stepLabe
     [finderSurface],
   );
   useEffect(() => {
-    if (deviceCoords) reportSearchStarted('location', 0);
+    if (deviceCoords) {
+      reportSearchStarted('location', 0);
+    }
   }, [deviceCoords, reportSearchStarted]);
   useEffect(() => {
-    if (searchedName.length > 0) reportSearchStarted('text', searchedName.length);
+    if (searchedName.length > 0) {
+      reportSearchStarted('text', searchedName.length);
+    }
   }, [searchedName, reportSearchStarted]);
   // Gym Finder Search Used, kind name: the climber looked a gym up by name and
   // acted on it (picked a gym, or let go of the field), not every pause while
@@ -346,7 +362,9 @@ export function GymStep({ onPickGym, onAddGym, initialBoardType = null, stepLabe
         return;
       }
       reportNameSearchIfActive();
-      if (inputTextRef.current.trim().length === 0) setMapFolded(false);
+      if (inputTextRef.current.trim().length === 0) {
+        setMapFolded(false);
+      }
     },
     [reportNameSearchIfActive],
   );
@@ -369,7 +387,9 @@ export function GymStep({ onPickGym, onAddGym, initialBoardType = null, stepLabe
   // Settings can turn location on), and the fix, when it comes, does the same.
   const locateRequestedRef = useRef(false);
   const goToClimber = useCallback(() => {
-    if (pickedPlaceRef.current !== null) clearSearchText();
+    if (pickedPlaceRef.current !== null) {
+      clearSearchText();
+    }
     setMapFolded(false);
     leaveTown();
   }, [clearSearchText, leaveTown]);
@@ -385,7 +405,9 @@ export function GymStep({ onPickGym, onAddGym, initialBoardType = null, stepLabe
       return;
     }
     if (permissionRef.current === 'blocked') {
-      if (canOpenAppSettings()) void openAppSettings();
+      if (canOpenAppSettings()) {
+        void openAppSettings();
+      }
       return;
     }
     locateRequestedRef.current = true;
@@ -395,18 +417,24 @@ export function GymStep({ onPickGym, onAddGym, initialBoardType = null, stepLabe
   // A fix that arrives after the map opened on the world flies there, unless a
   // town was picked meanwhile; after a locate tap it flies there regardless.
   useEffect(() => {
-    if (!deviceCoords) return;
+    if (!deviceCoords) {
+      return;
+    }
     if (locateRequestedRef.current) {
       locateRequestedRef.current = false;
       goToClimberRef.current();
       return;
     }
-    if (viewCenterRef.current === null) moveCameraTo(deviceCoords);
+    if (viewCenterRef.current === null) {
+      moveCameraTo(deviceCoords);
+    }
   }, [deviceCoords, moveCameraTo]);
   // A locate request that ended without a fix (refused, no GPS) is over: a fix
   // that turns up later, from Settings say, must not throw a picked town away.
   useEffect(() => {
-    if (location.status === 'denied' || location.status === 'unavailable') locateRequestedRef.current = false;
+    if (location.status === 'denied' || location.status === 'unavailable') {
+      locateRequestedRef.current = false;
+    }
   }, [location.status]);
 
   // --- the board type: one capsule menu, not a wall of chips ---

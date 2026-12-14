@@ -78,13 +78,17 @@ const PlaceholderTint = memo(function PlaceholderTint({ active, color }: { activ
   isDelayElapsedRef.current = isDelayElapsed;
   useEffect(() => {
     if (!active) {
-      if (isDelayElapsedRef.current) setIsDelayElapsed(false);
+      if (isDelayElapsedRef.current) {
+        setIsDelayElapsed(false);
+      }
       return;
     }
     const handle = setTimeout(() => setIsDelayElapsed(true), PLACEHOLDER_TINT_DELAY_MS);
     return () => clearTimeout(handle);
   }, [active]);
-  if (!active || !isDelayElapsed) return null;
+  if (!active || !isDelayElapsed) {
+    return null;
+  }
   return (
     <View
       testID="climb-list-placeholder-tint"

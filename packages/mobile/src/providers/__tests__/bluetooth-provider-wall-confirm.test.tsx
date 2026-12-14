@@ -386,7 +386,9 @@ function rerenderProvider(rerender: (ui: ReturnType<typeof createElement>) => vo
 
 function setCurrentOrientation(mirrored: boolean): void {
   const current = queue.currentClimbQueueItem;
-  if (!current) throw new Error('Expected a current queue occurrence.');
+  if (!current) {
+    throw new Error('Expected a current queue occurrence.');
+  }
   const updatedCurrent = { ...current, climb: { ...current.climb, mirrored } };
   queue.currentClimbQueueItem = updatedCurrent;
   queue.items = queue.items.map((occurrence) => (occurrence.uuid === current.uuid ? updatedCurrent : occurrence));
@@ -2040,7 +2042,9 @@ describe('BluetoothProvider wall-confirm integration', () => {
         presence.enabled = true;
         queue.currentClimbQueueItem = null;
         const boardUuid = '803099ab-30ae-45e4-82e3-6bb2744af255';
-        if (failure === 'rejected') presence.resolveAndBindBoardByUuid.mockRejectedValue(new Error('not allowed'));
+        if (failure === 'rejected') {
+          presence.resolveAndBindBoardByUuid.mockRejectedValue(new Error('not allowed'));
+        }
         const setAnalyticsBoardId = vi.fn(() => true);
         const connection = makeConnectionHandle(2, '1,20', setAnalyticsBoardId, boardUuid);
         render(createElement(BluetoothProvider, { ...connection.config, children: null }));
@@ -2204,7 +2208,9 @@ describe('BluetoothProvider wall-confirm integration', () => {
         const writesAfterClear = bluetooth.state.sendFramesToBoard.mock.calls.length;
         // A crew FullSync hands the same occurrence back as a new object.
         const current = queue.currentClimbQueueItem;
-        if (!current) throw new Error('Expected a current queue occurrence.');
+        if (!current) {
+          throw new Error('Expected a current queue occurrence.');
+        }
         queue.currentClimbQueueItem = { ...current, climb: { ...current.climb } };
         rerenderProvider(rerender);
         await settleReports();
@@ -2498,7 +2504,9 @@ describe('BluetoothProvider wall-confirm integration', () => {
 
       it('lights and reports the previous climb again when the crew goes back to it', async () => {
         const previous = queue.currentClimbQueueItem;
-        if (!previous) throw new Error('Expected a current queue occurrence.');
+        if (!previous) {
+          throw new Error('Expected a current queue occurrence.');
+        }
         presence.currentClimb = makePresenceClimb({
           climbUuid: 'climb-1',
           queueItemUuid: 'queue-climb-1',
@@ -3237,7 +3245,9 @@ describe('BluetoothProvider wall-confirm integration', () => {
       });
       presence.currentClimb = imported;
       queue.currentClimbQueueItem = makeQueueItem('different-climb', 'p1r12', !targetQueued);
-      if (targetQueued) queue.items = [makeQueueItem(imported.climbUuid, 'previous-frames', true)];
+      if (targetQueued) {
+        queue.items = [makeQueueItem(imported.climbUuid, 'previous-frames', true)];
+      }
       renderProvider(createElement(BluetoothProbe), angle);
       await waitFor(() => expect(presence.reportClimbForBoard).toHaveBeenCalledTimes(1));
       for (const sendSource of ['undo', 'wall-relight'] as const) {

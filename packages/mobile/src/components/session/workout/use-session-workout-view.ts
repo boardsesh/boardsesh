@@ -76,9 +76,13 @@ function usePendingSessionWrites(sessionId: string | null): PendingSessionWrites
     staleTime: 0,
   });
   useEffect(() => {
-    if (sessionId === null) return undefined;
+    if (sessionId === null) {
+      return undefined;
+    }
     return subscribeMutationDelivery((event) => {
-      if (event.tableName !== 'boardsesh_ticks' && event.tableName !== 'session_workouts') return;
+      if (event.tableName !== 'boardsesh_ticks' && event.tableName !== 'session_workouts') {
+        return;
+      }
       void queryClient.invalidateQueries({ queryKey: pendingSessionWritesQueryKey(sessionId) });
       // The server copy just changed: read it now, not when the drain ends.
       if (event.tableName === 'session_workouts' && event.status === 'acknowledged') {
@@ -201,7 +205,9 @@ export function useSessionWorkoutHeadlines(
   const previousRef = useRef<ReadonlyMap<string, WorkoutHeadlineView>>(NO_HEADLINES);
 
   // A grade-format change draws every line again.
-  if (cacheRef.current.format !== formatGrade) cacheRef.current = { format: formatGrade, views: new WeakMap() };
+  if (cacheRef.current.format !== formatGrade) {
+    cacheRef.current = { format: formatGrade, views: new WeakMap() };
+  }
   const { views } = cacheRef.current;
   const next = new Map<string, WorkoutHeadlineView>();
   for (const answer of answers) {
@@ -215,7 +221,9 @@ export function useSessionWorkoutHeadlines(
     }
   }
   const previous = previousRef.current;
-  if (previous.size === next.size && [...next].every(([key, view]) => previous.get(key) === view)) return previous;
+  if (previous.size === next.size && [...next].every(([key, view]) => previous.get(key) === view)) {
+    return previous;
+  }
   const result = next.size === 0 ? NO_HEADLINES : next;
   previousRef.current = result;
   return result;

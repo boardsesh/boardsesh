@@ -8,7 +8,9 @@ export function useRetainedQueryData<Result>(query: {
 }): Result | undefined {
   const successfulResultRef = useRef<Result | undefined>(undefined);
   useEffect(() => {
-    if (query.isSuccess && !query.isPlaceholderData) successfulResultRef.current = query.data;
+    if (query.isSuccess && !query.isPlaceholderData) {
+      successfulResultRef.current = query.data;
+    }
   }, [query.data, query.isSuccess, query.isPlaceholderData]);
   return query.data ?? successfulResultRef.current;
 }

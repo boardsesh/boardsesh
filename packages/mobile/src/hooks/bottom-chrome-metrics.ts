@@ -352,8 +352,12 @@ export function trackExpandedTabContentInset(
   measured: number | null,
   publishCount: number,
 ): ExpandedTabContentInset {
-  if (!previous || previous.key !== key) return { key, sincePublish: publishCount, bottom: null };
-  if (measured === null || publishCount <= previous.sincePublish) return previous;
+  if (!previous || previous.key !== key) {
+    return { key, sincePublish: publishCount, bottom: null };
+  }
+  if (measured === null || publishCount <= previous.sincePublish) {
+    return previous;
+  }
   const bottom = previous.bottom === null ? measured : Math.max(previous.bottom, measured);
   return bottom === previous.bottom ? previous : { ...previous, bottom };
 }

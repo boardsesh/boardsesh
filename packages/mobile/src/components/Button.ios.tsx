@@ -165,7 +165,9 @@ export function Button({
       // native borderless style draw its disabled label, as Settings does.
       modifiers.push(tint(contentColor));
     } else {
-      if (fillTint) modifiers.push(tint(fillTint));
+      if (fillTint) {
+        modifiers.push(tint(fillTint));
+      }
       modifiers.push(foregroundStyle(contentColor));
     }
   }

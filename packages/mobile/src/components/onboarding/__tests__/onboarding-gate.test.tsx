@@ -61,7 +61,9 @@ const appStateCtrl = vi.hoisted(() => ({
   listeners: new Set<(state: string) => void>(),
   change(state: string) {
     appStateCtrl.currentState = state;
-    for (const listener of appStateCtrl.listeners) listener(state);
+    for (const listener of appStateCtrl.listeners) {
+      listener(state);
+    }
   },
 }));
 

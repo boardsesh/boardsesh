@@ -29,7 +29,9 @@ export function AngleSlider({ angles, value, onChange, accessibilityLabel }: Ang
   const count = angles.length;
   // An empty angle set (unknown-board `[]` fallback) has nothing to pick — render
   // nothing rather than a degenerate Slider. Mirrors the iOS impl.
-  if (count === 0) return null;
+  if (count === 0) {
+    return null;
+  }
   const valueIndex = sliderIndexForAngle(angles, value);
   const handleValueChange = makeAngleSliderHandler(angles, valueIndex, onChange);
 

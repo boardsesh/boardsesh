@@ -22,7 +22,9 @@ const settingsFile = vi.hoisted(() => ({
   get: (key: string) => settings.values.get(key) ?? null,
   set: (key: string, value: unknown) => {
     settings.values.set(key, value);
-    for (const listener of settings.listeners) listener({ kind: 'setting', key: key as never });
+    for (const listener of settings.listeners) {
+      listener({ kind: 'setting', key: key as never });
+    }
   },
 }));
 
@@ -69,12 +71,16 @@ function rows() {
 }
 function toggle(key: string): MoreToggleRow {
   const row = rows().find((candidate) => candidate.key === key);
-  if (row?.kind !== 'toggle') throw new Error(`no toggle row ${key}`);
+  if (row?.kind !== 'toggle') {
+    throw new Error(`no toggle row ${key}`);
+  }
   return row;
 }
 function restoreButton(): MoreButtonRow {
   const row = rows().find((candidate) => candidate.key === 'restoreDefaults');
-  if (row?.kind !== 'button') throw new Error('no Restore default');
+  if (row?.kind !== 'button') {
+    throw new Error('no Restore default');
+  }
   return row;
 }
 

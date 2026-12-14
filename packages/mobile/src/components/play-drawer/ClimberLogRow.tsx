@@ -83,7 +83,9 @@ function useLogWords(boardAngle: number, boardName?: string | null) {
   );
   const graded = useCallback(
     (disagreeingGradeId: number | null | undefined): string | null => {
-      if (disagreeingGradeId == null) return null;
+      if (disagreeingGradeId == null) {
+        return null;
+      }
       const grade =
         formatGradeByDifficultyId(disagreeingGradeId, boardName) || getGradeLabel(disagreeingGradeId, boardName);
       return grade ? t('mobile.climberLogs.gradedIt', { grade }) : null;
@@ -290,7 +292,9 @@ export const ClimberLogBareRow = memo(function ClimberLogBareRow({
   const [first] = groups;
   const firstUserId = first?.userId;
   const handlePressEarlier = useCallback(() => {
-    if (firstUserId) onPressEarlier?.(firstUserId);
+    if (firstUserId) {
+      onPressEarlier?.(firstUserId);
+    }
   }, [onPressEarlier, firstUserId]);
 
   return (

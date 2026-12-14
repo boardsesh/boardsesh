@@ -119,7 +119,9 @@ export function isIdentityEdit(edit: WallPhotoEdit | null | undefined): boolean 
 export function editsEqual(first: WallPhotoEdit | null | undefined, second: WallPhotoEdit | null | undefined): boolean {
   const one = first ?? IDENTITY_EDIT;
   const other = second ?? IDENTITY_EDIT;
-  if (isIdentityEdit(one) && isIdentityEdit(other)) return true;
+  if (isIdentityEdit(one) && isIdentityEdit(other)) {
+    return true;
+  }
   return (
     one.quarterTurns === other.quarterTurns &&
     Math.abs(one.crop.left - other.crop.left) <= EDGE_EPSILON &&
@@ -201,17 +203,23 @@ export function cropToPixels(rect: NormalizedRect, size: PixelSize): PixelCrop {
  * from the base instead.
  */
 export function orientedOriginalSize(base: PixelSize, originalLongSide: number): PixelSize | null {
-  if (!(base.width > 0) || !(base.height > 0) || !(originalLongSide > 0)) return null;
+  if (!(base.width > 0) || !(base.height > 0) || !(originalLongSide > 0)) {
+    return null;
+  }
   if (!Number.isFinite(base.width) || !Number.isFinite(base.height) || !Number.isFinite(originalLongSide)) {
     return null;
   }
   const baseLong = Math.max(base.width, base.height);
   // An "original" smaller than its own compressed copy is not the original.
-  if (originalLongSide < baseLong) return null;
+  if (originalLongSide < baseLong) {
+    return null;
+  }
   const longSide = Math.floor(originalLongSide);
   const scale = originalLongSide / baseLong;
   // The compressor left a photo this small alone, so the base IS the original's size.
-  if (longSide === baseLong) return { width: base.width, height: base.height };
+  if (longSide === baseLong) {
+    return { width: base.width, height: base.height };
+  }
   const shortSide = Math.max(1, Math.floor(Math.min(base.width, base.height) * scale - scale / 2));
   return base.width >= base.height ? { width: longSide, height: shortSide } : { width: shortSide, height: longSide };
 }
@@ -242,7 +250,9 @@ export const ORIGINAL_RENDER_MAX_PIXELS = 25_000_000;
  */
 export function renderableOriginalSize(base: PixelSize, originalLongSide: number): PixelSize | null {
   const original = orientedOriginalSize(base, originalLongSide);
-  if (!original || original.width * original.height > ORIGINAL_RENDER_MAX_PIXELS) return null;
+  if (!original || original.width * original.height > ORIGINAL_RENDER_MAX_PIXELS) {
+    return null;
+  }
   return original;
 }
 
@@ -331,7 +341,9 @@ export function minimumCropFractions(baseSize: PixelSize, turns: QuarterTurns): 
 export function enforceMinimumCrop(rect: NormalizedRect, min: { width: number; height: number }): NormalizedRect {
   const grow = (start: number, end: number, minimum: number): [number, number] => {
     const size = end - start;
-    if (size >= minimum) return [clamp(start, 0, 1), clamp(end, 0, 1)];
+    if (size >= minimum) {
+      return [clamp(start, 0, 1), clamp(end, 0, 1)];
+    }
     const centre = (start + end) / 2;
     const half = minimum / 2;
     const low = clamp(centre - half, 0, 1 - minimum);

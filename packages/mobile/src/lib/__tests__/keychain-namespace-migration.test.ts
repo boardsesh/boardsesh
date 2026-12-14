@@ -30,7 +30,9 @@ vi.mock('expo-secure-store', () => {
   return {
     AFTER_FIRST_UNLOCK,
     getItemAsync: vi.fn(async (key: string, options?: { keychainService?: string }) => {
-      if (lockedServices.has(serviceOf(options))) throw new Error('User interaction is not allowed.');
+      if (lockedServices.has(serviceOf(options))) {
+        throw new Error('User interaction is not allowed.');
+      }
       const storedValue = items.get(itemKey(key, options))?.value ?? null;
       if (serviceOf(options) === 'app') {
         const hook = legacyReadHooks.get(key);
@@ -43,15 +45,21 @@ vi.mock('expo-secure-store', () => {
     }),
     setItemAsync: vi.fn(
       async (key: string, value: string, options?: { keychainService?: string; keychainAccessible?: string }) => {
-        if (writeFailureKeys.has(itemKey(key, options))) throw new Error('write failed');
-        if (lockedServices.has(serviceOf(options))) throw new Error('User interaction is not allowed.');
+        if (writeFailureKeys.has(itemKey(key, options))) {
+          throw new Error('write failed');
+        }
+        if (lockedServices.has(serviceOf(options))) {
+          throw new Error('User interaction is not allowed.');
+        }
         const existing = items.get(itemKey(key, options));
         // The bug being fixed: an existing item keeps its original accessibility
         // because expo-secure-store's update() sends kSecValueData only.
         // A write that reports success but leaves nothing behind — the case the
         // read-back exists to catch, and the only shape it can physically take
         // (SecItemAdd either stores the bytes it was handed or returns an error).
-        if (droppedWriteKeys.has(itemKey(key, options))) return;
+        if (droppedWriteKeys.has(itemKey(key, options))) {
+          return;
+        }
         items.set(itemKey(key, options), {
           value,
           accessible: existing ? existing.accessible : options?.keychainAccessible,

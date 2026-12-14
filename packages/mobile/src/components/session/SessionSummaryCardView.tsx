@@ -13,7 +13,9 @@ import { Text } from '../Text';
 import { gradeChartColor } from '../you/profile-chart-colors';
 
 function formatDuration(minutes: number): string {
-  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 60) {
+    return `${minutes}m`;
+  }
   const hours = Math.floor(minutes / 60);
   const mins = minutes % 60;
   return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
@@ -159,7 +161,9 @@ export function SessionNotesCard({ session }: { session: Pick<SessionDetail, 'go
   const { systemColors } = useTheme();
   const { t } = useTranslation('session');
   const notes = session.notes?.trim();
-  if (!session.goal && !notes) return null;
+  if (!session.goal && !notes) {
+    return null;
+  }
   return (
     <Card style={styles.card}>
       {session.goal ? (

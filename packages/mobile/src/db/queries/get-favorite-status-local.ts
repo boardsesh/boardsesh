@@ -11,7 +11,9 @@ export async function getPendingFavoriteOverridesLocal(
   viewerId: string,
 ): Promise<Map<string, boolean>> {
   const overrides = new Map<string, boolean>();
-  if (!viewerId || (await getLocalUserId(db)) !== viewerId) return overrides;
+  if (!viewerId || (await getLocalUserId(db)) !== viewerId) {
+    return overrides;
+  }
   const uniqueClimbUuids = [...new Set(climbUuids)];
   for (let start = 0; start < uniqueClimbUuids.length; start += UUIDS_PER_STATEMENT) {
     const chunk = uniqueClimbUuids.slice(start, start + UUIDS_PER_STATEMENT);
@@ -43,9 +45,13 @@ export async function getFavoriteStatusLocal(
   climbUuids: readonly string[],
   viewerId: string,
 ): Promise<FavoritesQueryResponse | null> {
-  if (!(await canServeLocalUserData(db, viewerId))) return null;
+  if (!(await canServeLocalUserData(db, viewerId))) {
+    return null;
+  }
   const ownerUserId = await getLocalUserId(db);
-  if (ownerUserId !== viewerId) return null;
+  if (ownerUserId !== viewerId) {
+    return null;
+  }
   const uniqueClimbUuids = [...new Set(climbUuids)];
   const favoriteUuids = new Set<string>();
   for (let start = 0; start < uniqueClimbUuids.length; start += UUIDS_PER_STATEMENT) {
@@ -56,8 +62,12 @@ export async function getFavoriteStatusLocal(
          AND (user_id = ? OR user_id IS NULL)`,
       [...chunk, ownerUserId],
     );
-    for (const row of rows) favoriteUuids.add(row.climb_uuid);
+    for (const row of rows) {
+      favoriteUuids.add(row.climb_uuid);
+    }
   }
-  if (!(await canServeLocalUserData(db, viewerId))) return null;
+  if (!(await canServeLocalUserData(db, viewerId))) {
+    return null;
+  }
   return { favorites: uniqueClimbUuids.filter((climbUuid) => favoriteUuids.has(climbUuid)) };
 }

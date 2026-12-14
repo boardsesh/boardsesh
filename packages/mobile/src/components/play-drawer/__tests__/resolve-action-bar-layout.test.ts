@@ -134,7 +134,9 @@ describe('resolveActionBarLayout: four actions around Log', () => {
 /** The default switches, with the listed buttons switched off. */
 function off(...buttonIds: PlayerButtonId[]): PlayerButtonsLayout {
   const visible = { ...LEGACY_BUTTONS.visible };
-  for (const buttonId of buttonIds) visible[buttonId] = false;
+  for (const buttonId of buttonIds) {
+    visible[buttonId] = false;
+  }
   return { order: LEGACY_BUTTONS.order, visible };
 }
 
@@ -226,7 +228,9 @@ const PLAYER_ORDER = ['mirror', 'favorite', 'queue', 'share', 'angle'] as const;
 /** A layout in the given order, with the listed buttons switched on and the rest off. */
 function layout(order: readonly PlayerButtonId[], on: readonly PlayerButtonId[]): PlayerButtonsLayout {
   const visible = { playNext: false, mirror: false, favorite: false, queue: false, share: false, angle: false };
-  for (const buttonId of on) visible[buttonId] = true;
+  for (const buttonId of on) {
+    visible[buttonId] = true;
+  }
   return { order, visible };
 }
 
@@ -288,7 +292,9 @@ describe('resolveActionBarLayout: the climber’s buttons', () => {
         const taken = resolveActionBarLayout({ ...board, buttons, ...overlay });
         expect(taken.leadingSlot).toBe(lead);
         expect(taken.trailingSlot).toBe('lightbulb');
-        if (trail !== null) expect(taken.hidden[trail]).toBe(true);
+        if (trail !== null) {
+          expect(taken.hidden[trail]).toBe(true);
+        }
       }
 
       // Fell / Sent with the wall button: ⏮ [wall button] ⏭, everything else in ⋯.
@@ -296,7 +302,9 @@ describe('resolveActionBarLayout: the climber’s buttons', () => {
       expect(block.primaryCenter).toBe('wallControl');
       expect([block.leadingSlot, block.trailingSlot]).toEqual([null, null]);
       expect(block.hidden.tick).toBe(true);
-      for (const buttonId of ['favorite', 'queue'] as const) expect(block.hidden[buttonId]).toBe(true);
+      for (const buttonId of ['favorite', 'queue'] as const) {
+        expect(block.hidden[buttonId]).toBe(true);
+      }
 
       // The busy-wall question with the wall button (#7017): the first row is
       // untouched, ends and all; the pair replaces the wall button below it.
@@ -389,7 +397,9 @@ describe('resolveActionBarLayout: the board control choice', () => {
       // The bulb or the wall button replaces the climber's last button; Mirror
       // leads where the board mirrors, the heart where it doesn't.
       expect(layout.trailingSlot).toBe(trailing);
-      if (center === 'tick') expect(layout.leadingSlot).toBe(board.supportsMirroring ? 'mirror' : 'favorite');
+      if (center === 'tick') {
+        expect(layout.leadingSlot).toBe(board.supportsMirroring ? 'mirror' : 'favorite');
+      }
     }
   });
 

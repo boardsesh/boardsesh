@@ -49,7 +49,9 @@ export function SessionPresenceRow({ sessionId, users }: SessionPresenceRowProps
     [ordered],
   );
 
-  if (dedupedUsers.length === 0) return null;
+  if (dedupedUsers.length === 0) {
+    return null;
+  }
 
   const allReconnecting = dedupedUsers.every((user) => user.connectionState !== 'CONNECTED');
 

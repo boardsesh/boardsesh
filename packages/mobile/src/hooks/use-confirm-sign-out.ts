@@ -64,10 +64,14 @@ import { showSignOutFailure } from '../lib/sign-out-failure-alert';
  * data the wipe was still about to delete.
  */
 async function probeOrNull<Result>(read: () => Promise<Result>, signal?: AbortSignal): Promise<Result | null> {
-  if (signal?.aborted) return null;
+  if (signal?.aborted) {
+    return null;
+  }
   let onAbort: (() => void) | undefined;
   try {
-    if (!signal) return await read();
+    if (!signal) {
+      return await read();
+    }
     const aborted = new Promise<null>((resolve) => {
       onAbort = () => resolve(null);
       signal.addEventListener('abort', onAbort, { once: true });
@@ -78,7 +82,9 @@ async function probeOrNull<Result>(read: () => Promise<Result>, signal?: AbortSi
   } catch {
     return null;
   } finally {
-    if (signal && onAbort) signal.removeEventListener('abort', onAbort);
+    if (signal && onAbort) {
+      signal.removeEventListener('abort', onAbort);
+    }
   }
 }
 
@@ -93,7 +99,9 @@ export function useConfirmSignOut(): (signal?: AbortSignal) => Promise<void> {
 
   return useCallback(
     async (signal?: AbortSignal) => {
-      if (signal?.aborted || inFlightRef.current) return;
+      if (signal?.aborted || inFlightRef.current) {
+        return;
+      }
       inFlightRef.current = true;
       try {
         if (getSchemaDowngrade() !== null) {
@@ -104,7 +112,9 @@ export function useConfirmSignOut(): (signal?: AbortSignal) => Promise<void> {
             cancelLabel: t('mobile.settings.signOut.downgradeCancel'),
             destructive: true,
           });
-          if (!leaving) return;
+          if (!leaving) {
+            return;
+          }
           await signOut('manual');
           return;
         }
@@ -116,7 +126,9 @@ export function useConfirmSignOut(): (signal?: AbortSignal) => Promise<void> {
         // One grouped read for both counts — the same gauge the sign-out drain gate
         // and the outbox telemetry use, so the dialog can't disagree with them.
         const outbox = localDb ? await probeOrNull(() => getOutboxSummary(localDb), signal) : null;
-        if (signal?.aborted) return;
+        if (signal?.aborted) {
+          return;
+        }
         // The honest signal for the boards sentence is whether a catalog is on disk
         // (what the wipe deletes), NOT the syncEnabledBoards toggle list: a
         // feature-flag rollback clears the list while the rows remain, and those
@@ -124,7 +136,9 @@ export function useConfirmSignOut(): (signal?: AbortSignal) => Promise<void> {
         const hasDownloads = localDb
           ? ((await probeOrNull(() => hasDownloadedBoardData(localDb), signal)) ?? false)
           : false;
-        if (signal?.aborted) return;
+        if (signal?.aborted) {
+          return;
+        }
         const pendingCount = outbox?.pendingCount ?? 0;
         const deadLetterCount = outbox?.deadLetterCount ?? 0;
 
@@ -136,7 +150,9 @@ export function useConfirmSignOut(): (signal?: AbortSignal) => Promise<void> {
 
         // Closing Account cancels only preparation. Once the climber confirms,
         // sign-out and its failure handling must finish even if the route closes.
-        if (signal?.aborted) return;
+        if (signal?.aborted) {
+          return;
+        }
         const confirmed = await confirm({
           title: t('mobile.settings.signOut.title'),
           message,
@@ -144,7 +160,9 @@ export function useConfirmSignOut(): (signal?: AbortSignal) => Promise<void> {
           cancelLabel: t('mobile.settings.signOut.cancel'),
           destructive: true,
         });
-        if (!confirmed) return;
+        if (!confirmed) {
+          return;
+        }
 
         await signOut('manual');
       } catch (error) {

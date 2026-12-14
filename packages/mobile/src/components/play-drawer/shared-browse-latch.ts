@@ -28,10 +28,14 @@ export function useSharedBrowseLatch(
 ): [boolean, Dispatch<SetStateAction<boolean>>] {
   const [latched, setLatched] = useState(false);
   useEffect(() => {
-    if (isSharedSession && browsing) setLatched(true);
+    if (isSharedSession && browsing) {
+      setLatched(true);
+    }
   }, [isSharedSession, browsing]);
   useEffect(() => {
-    if (isSharedSession) return;
+    if (isSharedSession) {
+      return;
+    }
     const timer = setTimeout(() => {
       setLatched(false);
     }, SHARED_BROWSE_LATCH_RELEASE_MS);

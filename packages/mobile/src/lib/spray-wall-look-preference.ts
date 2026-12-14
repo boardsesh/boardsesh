@@ -20,15 +20,21 @@ let loadPromise: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
 function notify(): void {
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 function ensureLoaded(): void {
-  if (loadPromise) return;
+  if (loadPromise) {
+    return;
+  }
   loadPromise = getPreference<boolean>(STORAGE_KEY)
     .then((stored) => {
       // A set that raced in while storage answered already wrote the newer value.
-      if (writtenBeforeLoad) return;
+      if (writtenBeforeLoad) {
+        return;
+      }
       if (stored === true && !current) {
         current = true;
         notify();

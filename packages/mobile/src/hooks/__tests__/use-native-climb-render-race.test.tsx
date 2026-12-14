@@ -139,7 +139,9 @@ function cacheKeyFor(frames: string): string {
 
 function resolveNextRender(cacheKey: string, uri: string): void {
   const pending = pendingRenders.get(cacheKey)?.shift();
-  if (!pending) throw new Error(`No pending render for ${cacheKey}`);
+  if (!pending) {
+    throw new Error(`No pending render for ${cacheKey}`);
+  }
   pending.resolve(uri);
 }
 

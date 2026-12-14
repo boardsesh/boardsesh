@@ -38,7 +38,9 @@ export function useObserveRuntimeConfig(): void {
     });
     // Keep configuration before the first flush in the same effect. Flag updates
     // reconfigure the SDK without replacing the listener or flushing again.
-    if (!flagsResolved || appStateSubscription.current) return;
+    if (!flagsResolved || appStateSubscription.current) {
+      return;
+    }
 
     let previousAppState = AppState.currentState;
     appStateSubscription.current = AppState.addEventListener('change', (nextAppState) => {
@@ -46,9 +48,13 @@ export function useObserveRuntimeConfig(): void {
       previousAppState = nextAppState;
       // Rapid transitions may overlap best-effort native queue flushes; the app
       // lifecycle does not wait for telemetry dispatch or its network requests.
-      if (enteredForeground) void dispatchObserveEvents();
+      if (enteredForeground) {
+        void dispatchObserveEvents();
+      }
     });
-    if (previousAppState === 'active') void dispatchObserveEvents();
+    if (previousAppState === 'active') {
+      void dispatchObserveEvents();
+    }
   }, [dispatchFlag, flagsResolved, sampleRateFlag]);
 
   useEffect(

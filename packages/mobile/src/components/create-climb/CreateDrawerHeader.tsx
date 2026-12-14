@@ -66,7 +66,9 @@ export const CreateDrawerHeader = memo(function CreateDrawerHeader({
   const handleSelectOverflowIndex = useCallback(
     (index: number) => {
       const row = overflowRows[index];
-      if (!row || row.disabled) return;
+      if (!row || row.disabled) {
+        return;
+      }
       onSelectOverflowAction(row.action);
     },
     [overflowRows, onSelectOverflowAction],

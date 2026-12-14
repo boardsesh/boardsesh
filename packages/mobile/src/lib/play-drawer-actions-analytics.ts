@@ -20,8 +20,12 @@ type DrawerAction = string | null;
 
 /** Unlike Wall Control Shown's connect-only bulb gate, this describes the rendered UI. */
 export function isPlayDrawerWallControlRendered(layout: ActionBarLayout, state: WallControlState): boolean {
-  if (layout.trailingSlot === 'lightbulb') return true;
-  if (state === null) return false;
+  if (layout.trailingSlot === 'lightbulb') {
+    return true;
+  }
+  if (state === null) {
+    return false;
+  }
   return (
     layout.primaryCenter === 'wallControl' ||
     layout.primaryCenter === 'wallControlFull' ||
@@ -69,8 +73,12 @@ export function buildPlayDrawerActionsContext({
       break;
   }
   const offered = (action: DrawerAction): DrawerAction => {
-    if (action === 'share' && !hasShare) return null;
-    if ((action === 'wallControl' || action === 'lightbulb') && !wallControlVisible) return null;
+    if (action === 'share' && !hasShare) {
+      return null;
+    }
+    if ((action === 'wallControl' || action === 'lightbulb') && !wallControlVisible) {
+      return null;
+    }
     return action;
   };
   primary = primary.map(offered);

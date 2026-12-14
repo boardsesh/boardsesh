@@ -27,7 +27,9 @@ export function useWebSheetViewport(): WebSheetViewport {
   useEffect(() => {
     const update = () => setViewport(readViewport());
     update();
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined') {
+      return;
+    }
     const visualViewport = window.visualViewport;
     visualViewport?.addEventListener('resize', update);
     visualViewport?.addEventListener('scroll', update);
@@ -51,7 +53,9 @@ export function useWebSheetPresentation(surfaceSize: SheetSurfaceSize = 'form') 
   const activeRef = useRef(false);
   const preparedInputRef = useRef<OpeningInput | undefined>(undefined);
   const preparePresentation = useCallback((input: OpeningInput) => {
-    if (!activeRef.current) preparedInputRef.current = input;
+    if (!activeRef.current) {
+      preparedInputRef.current = input;
+    }
   }, []);
   const capturePresentation = useCallback(() => {
     if (!activeRef.current) {

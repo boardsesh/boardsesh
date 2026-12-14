@@ -74,9 +74,15 @@ describe('Metro browser/native resolution boundary', () => {
           },
         };
       }
-      if (moduleName === './metro-watchman.cjs') return { configureWatchman: () => {} };
-      if (moduleName === './expo-web-response-headers.cjs') return { applyExpoWebResponseHeaders: () => {} };
-      if (moduleName === './metro-web-runtime-resolution.cjs') return { resolveWebRuntimeModulePath };
+      if (moduleName === './metro-watchman.cjs') {
+        return { configureWatchman: () => {} };
+      }
+      if (moduleName === './expo-web-response-headers.cjs') {
+        return { applyExpoWebResponseHeaders: () => {} };
+      }
+      if (moduleName === './metro-web-runtime-resolution.cjs') {
+        return { resolveWebRuntimeModulePath };
+      }
       return require(moduleName.startsWith('.') ? join(mobileRoot, moduleName) : moduleName);
     };
     mockRequire.resolve = (moduleName: string) =>

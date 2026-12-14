@@ -63,7 +63,9 @@ export const WorkoutRunnerOverlay = memo(function WorkoutRunnerOverlay({
   run,
   ...props
 }: WorkoutRunnerOverlayProps) {
-  if (sessionId === null || run === null) return null;
+  if (sessionId === null || run === null) {
+    return null;
+  }
   return <WorkoutRunnerOverlayContent sessionId={sessionId} run={run} {...props} />;
 });
 
@@ -94,7 +96,9 @@ function WorkoutRunnerOverlayContent({
   const [hiddenRestKey, setHiddenRestKey] = useState<string | null>(null);
   const wallQueueItemUuid = currentItem?.uuid ?? null;
   const restCard = useMemo(() => {
-    if (!readout) return null;
+    if (!readout) {
+      return null;
+    }
     const skipAllowed =
       readout.current !== null &&
       restSkipAllowed(
@@ -107,7 +111,9 @@ function WorkoutRunnerOverlayContent({
   const restCardKey = restCard?.key ?? null;
 
   const handleSkipRest = useCallback(() => {
-    if (restCardQueueItemUuid === null) return;
+    if (restCardQueueItemUuid === null) {
+      return;
+    }
     skipRestOnWall({
       queueItemUuid: restCardQueueItemUuid,
       wallQueueItemUuid: getQueueSnapshot().currentClimbQueueItem?.uuid ?? null,
@@ -128,12 +134,16 @@ function WorkoutRunnerOverlayContent({
   const visible = readout !== null && onTheWall && !suppressed;
   const showDoneCard = visible && doneCardOpen && phase === 'done';
   const showRestCard = visible && !showDoneCard && restCard !== null && restCard.key !== hiddenRestKey;
-  if (readout === null || !visible) return null;
+  if (readout === null || !visible) {
+    return null;
+  }
 
   if (showDoneCard) {
     return <WorkoutDoneCard totals={readout.totals} onSeeWorkout={handleSeeWorkout} onDismiss={closeWorkoutDoneCard} />;
   }
-  if (!showRestCard || restCard === null) return null;
+  if (!showRestCard || restCard === null) {
+    return null;
+  }
   return (
     <WorkoutRestCard
       model={restCard}
@@ -164,7 +174,9 @@ function useWorkoutDoneCard(run: WorkoutRun, phase: WorkoutRunnerPhase | null): 
     previousPhaseRef.current = phase;
     // A readout that appeared already done (null before: no staged climb was
     // queued) is not the workout finishing.
-    if (phase !== 'done' || previousPhase === 'done' || previousPhase === null) return;
+    if (phase !== 'done' || previousPhase === 'done' || previousPhase === null) {
+      return;
+    }
     announceWorkoutDone(run);
   }, [run, phase]);
 

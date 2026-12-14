@@ -20,8 +20,11 @@ beforeEach(() => {
   spies.loadNudgeState.mockResolvedValue(emptyNudgeState());
 });
 afterEach(() => {
-  if (originalScreenshotMode === undefined) delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
-  else process.env.EXPO_PUBLIC_SCREENSHOT_MODE = originalScreenshotMode;
+  if (originalScreenshotMode === undefined) {
+    delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
+  } else {
+    process.env.EXPO_PUBLIC_SCREENSHOT_MODE = originalScreenshotMode;
+  }
 });
 
 describe('hasUnseenOfflineSpotlight', () => {

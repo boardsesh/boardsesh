@@ -173,7 +173,9 @@ function EditBoardForm({ board }: { board: UserBoard }) {
   const canResetWall = viewerOwnsWall && !wallArchived;
   const resetPendingRef = useRef(false);
   const openRetake = useCallback(() => {
-    if (resetPendingRef.current) return;
+    if (resetPendingRef.current) {
+      return;
+    }
     resetPendingRef.current = true;
     void (async () => {
       try {
@@ -183,7 +185,9 @@ function EditBoardForm({ board }: { board: UserBoard }) {
           start: t('sprayResetConfirm.start'),
           cancel: t('sprayResetConfirm.cancel'),
         });
-        if (!confirmed) return;
+        if (!confirmed) {
+          return;
+        }
         trackSprayEvent(sprayWallResetStarted('board_edit'));
         router.push(sprayResetWizardHref(board.uuid));
       } finally {
@@ -248,13 +252,17 @@ function EditBoardForm({ board }: { board: UserBoard }) {
 
   const handleUpdate = useCallback(
     async (options?: { allowDuplicateConfig?: boolean }) => {
-      if (submitting) return;
+      if (submitting) {
+        return;
+      }
       const input = builder.buildUpdateInput(board.uuid, {
         lockedConfig,
         fallbackName: defaultName,
         currentConfig: { layoutId: board.layoutId, sizeId: board.sizeId, setIds: board.setIds },
       });
-      if (!input) return;
+      if (!input) {
+        return;
+      }
       // Visibility on a wall does NOT ride `updateBoard`: the server refuses a
       // visibility change on a spray board there (SPRAY_WALL_VISIBILITY_ELSEWHERE)
       // because it is not a board-row edit — it publishes the wall's photo and
@@ -269,7 +277,9 @@ function EditBoardForm({ board }: { board: UserBoard }) {
         !privacySettings?.enabled &&
         isSprayWall &&
         (nextIsPublic !== board.isPublic || nextIsUnlisted !== board.isUnlisted);
-      if (privacySettings?.enabled) delete input.hideLocation;
+      if (privacySettings?.enabled) {
+        delete input.hideLocation;
+      }
       if (isSprayWall || privacySettings?.enabled) {
         delete input.isPublic;
         delete input.isUnlisted;
@@ -307,14 +317,19 @@ function EditBoardForm({ board }: { board: UserBoard }) {
         // beside that one rather than swallowed by it.
         if (isSprayWall && backgroundChanged) {
           const saved = await saveBackground();
-          const backgroundError =
-            saved.outcome === 'refused'
-              ? t(`sprayBackground.${sprayArtRefusalMessageKey(saved.reason)}`)
-              : saved.outcome === 'failed'
-                ? t('sprayBackground.saveFailed')
-                : null;
-          if (backgroundError)
+          const resolveBackgroundError = () => {
+            if (saved.outcome === 'refused') {
+              return t(`sprayBackground.${sprayArtRefusalMessageKey(saved.reason)}`);
+            }
+            if (saved.outcome === 'failed') {
+              return t('sprayBackground.saveFailed');
+            }
+            return null;
+          };
+          const backgroundError = resolveBackgroundError();
+          if (backgroundError) {
             visibilityError = visibilityError ? `${visibilityError} ${backgroundError}` : backgroundError;
+          }
         }
 
         // `UpdateBoardInput` carries no gym, so a changed gym is its own mutation.
@@ -392,24 +407,27 @@ function EditBoardForm({ board }: { board: UserBoard }) {
             hasLocation: !!input.locationName,
           });
           setSubmitting(false);
-          Alert.alert(
-            t('mobile.edit.duplicate.title'),
-            duplicate?.boardName
-              ? duplicate.locationName
-                ? t('mobile.edit.duplicate.bodyWithLocation', {
-                    name: duplicate.boardName,
-                    location: duplicate.locationName,
-                  })
-                : t('mobile.edit.duplicate.body', { name: duplicate.boardName })
-              : t('mobile.edit.duplicate.bodyGeneric'),
-            [
-              { text: t('mobile.edit.duplicate.keepEditing'), style: 'cancel' },
-              {
-                text: t('mobile.edit.duplicate.saveAnyway'),
-                onPress: () => void handleUpdateRef.current?.({ allowDuplicateConfig: true }),
-              },
-            ],
-          );
+          const resolveHandleUpdate = () => {
+            if (duplicate?.boardName) {
+              if (duplicate.locationName) {
+                return t('mobile.edit.duplicate.bodyWithLocation', {
+                  name: duplicate.boardName,
+                  location: duplicate.locationName,
+                });
+              }
+              return t('mobile.edit.duplicate.body', {
+                name: duplicate.boardName,
+              });
+            }
+            return t('mobile.edit.duplicate.bodyGeneric');
+          };
+          Alert.alert(t('mobile.edit.duplicate.title'), resolveHandleUpdate(), [
+            { text: t('mobile.edit.duplicate.keepEditing'), style: 'cancel' },
+            {
+              text: t('mobile.edit.duplicate.saveAnyway'),
+              onPress: () => void handleUpdateRef.current?.({ allowDuplicateConfig: true }),
+            },
+          ]);
           return;
         }
         // Restoring a soft-deleted board while the owner is already at the

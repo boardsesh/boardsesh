@@ -147,7 +147,9 @@ export function usePreviewFirstTip({
     state.status === 'unknown' && shouldShowPreviewFirstTip({ ...gate, state: UNSEEN, claimedThisOpen: false });
 
   useEffect(() => {
-    if (!visible || openClaim !== 'idle') return;
+    if (!visible || openClaim !== 'idle') {
+      return;
+    }
     setClaim({ openKey, status: claimPreviewFirstTipOpen() ? 'claimed' : 'refused' });
   }, [visible, openClaim, openKey]);
 

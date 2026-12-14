@@ -46,7 +46,9 @@ export function useStoryArtReadiness(expectedKeys: readonly string[], onReady: (
   return useCallback(
     (key: string) => {
       displayed.current.add(key);
-      if (reportedReady.current || !expectedKeys.every((expected) => displayed.current.has(expected))) return;
+      if (reportedReady.current || !expectedKeys.every((expected) => displayed.current.has(expected))) {
+        return;
+      }
       reportedReady.current = true;
       onReady();
     },

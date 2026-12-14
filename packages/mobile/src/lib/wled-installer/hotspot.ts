@@ -65,7 +65,9 @@ const FINAL_JOIN_ERRORS: InstallerError[] = [
 export function createHotspotLink(credentials: HotspotCredentials, deps: HotspotLinkDeps): HotspotLink {
   let joining = false;
   async function joinOnce(timeoutMs: number, signal: AbortSignal) {
-    if (signal.aborted) throw new WledInstallerError('cancelled');
+    if (signal.aborted) {
+      throw new WledInstallerError('cancelled');
+    }
     // The permission prompt is an OS dialog too, so it counts as joining for backgrounding.
     joining = true;
     let allowed: boolean;
@@ -74,8 +76,12 @@ export function createHotspotLink(credentials: HotspotCredentials, deps: Hotspot
     } finally {
       joining = false;
     }
-    if (!allowed) throw new WledInstallerError('hotspotPermission');
-    if (signal.aborted) throw new WledInstallerError('cancelled');
+    if (!allowed) {
+      throw new WledInstallerError('hotspotPermission');
+    }
+    if (signal.aborted) {
+      throw new WledInstallerError('cancelled');
+    }
     joining = true;
     // Cancelling withdraws the OS request, which settles the pending join.
     const withdraw = () => void deps.wifi.release();
@@ -91,7 +97,9 @@ export function createHotspotLink(credentials: HotspotCredentials, deps: Hotspot
         await deps.wifi.release();
         throw new WledInstallerError('cancelled');
       }
-      if (!result.joined) throw new WledInstallerError(JOIN_ERRORS[result.error]);
+      if (!result.joined) {
+        throw new WledInstallerError(JOIN_ERRORS[result.error]);
+      }
     } finally {
       joining = false;
       signal.removeEventListener('abort', withdraw);
@@ -107,17 +115,23 @@ export function createHotspotLink(credentials: HotspotCredentials, deps: Hotspot
   return {
     join: (signal) => joinOnce(JOIN_TIMEOUT_MS, signal),
     async ensure(signal) {
-      if (deps.wifi.isJoined()) return;
+      if (deps.wifi.isJoined()) {
+        return;
+      }
       for (let waited = 0; waited < AUTO_REJOIN_WAIT_MS; waited += 1000) {
         await deps.wait(1000, signal);
-        if (deps.wifi.isJoined()) return;
+        if (deps.wifi.isJoined()) {
+          return;
+        }
       }
       for (let attempt = 0; attempt < REJOIN_ATTEMPTS; attempt++) {
         try {
           await joinOnce(REJOIN_TIMEOUT_MS, signal);
           return;
         } catch (error) {
-          if (!(error instanceof WledInstallerError) || FINAL_JOIN_ERRORS.includes(error.code)) throw error;
+          if (!(error instanceof WledInstallerError) || FINAL_JOIN_ERRORS.includes(error.code)) {
+            throw error;
+          }
         }
       }
       throw new WledInstallerError('hotspotLost');
@@ -140,7 +154,9 @@ function isHotspotUrl(url: string): boolean {
  */
 export function hotspotInstallerIO(io: InstallerIO, isJoined: () => boolean): InstallerIO {
   const guard = (url: string) => {
-    if (isHotspotUrl(url) && !isJoined()) throw new WledInstallerError('unavailable');
+    if (isHotspotUrl(url) && !isJoined()) {
+      throw new WledInstallerError('unavailable');
+    }
   };
   return {
     ...io,

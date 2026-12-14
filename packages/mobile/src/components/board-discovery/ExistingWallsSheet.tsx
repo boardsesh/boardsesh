@@ -64,7 +64,9 @@ export function existingWallsSheetCells(shelves: readonly ExistingWallsSheetShel
   const first = shelves[0];
   const showTitles = shelves.length > 1 || (first !== undefined && first.key !== 'same_setup');
   return shelves.flatMap((shelf): ExistingWallsSheetCell[] => {
-    if (shelf.items.length === 0) return [];
+    if (shelf.items.length === 0) {
+      return [];
+    }
     const walls = shelf.items.map((item, index): ExistingWallsSheetCell => ({
       kind: 'wall',
       key: `${shelf.key}:${item.key}`,
@@ -149,9 +151,14 @@ export const ExistingWallsSheet = memo(function ExistingWallsSheet({
 
   const pick = useCallback<ExistingWallPick>(
     (item, position, shelf) => {
-      if (busy) return;
-      if (shelf === 'same_setup') onUse(item, position, shelf);
-      else setChoice({ item, position, shelf });
+      if (busy) {
+        return;
+      }
+      if (shelf === 'same_setup') {
+        onUse(item, position, shelf);
+      } else {
+        setChoice({ item, position, shelf });
+      }
     },
     [busy, onUse],
   );
@@ -166,7 +173,9 @@ export const ExistingWallsSheet = memo(function ExistingWallsSheet({
   const firstShelf = shelves[0];
   const firstSameSetup = firstShelf?.key === 'same_setup' ? firstShelf.items[0] : undefined;
   const handleUseFirst = useCallback(() => {
-    if (firstSameSetup) onUse(firstSameSetup, 0, 'same_setup');
+    if (firstSameSetup) {
+      onUse(firstSameSetup, 0, 'same_setup');
+    }
   }, [firstSameSetup, onUse]);
 
   // The rows are the sheet's own virtualized list, so any number of walls

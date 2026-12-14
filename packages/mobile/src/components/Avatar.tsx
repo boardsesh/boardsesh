@@ -51,7 +51,9 @@ const monogramFillStyles: readonly ViewStyle[] = MONOGRAM_PALETTE.map(({ fillTop
  * through — the backend can only resize what it stores.
  */
 export function sizedAvatarUri(uri: string, displaySize: number): string {
-  if (!uri.includes('/static/avatars/')) return uri;
+  if (!uri.includes('/static/avatars/')) {
+    return uri;
+  }
   const bucket = snapToAllowedImageSize(Math.ceil(displaySize * PixelRatio.get()));
   const separator = uri.includes('?') ? '&' : '?';
   return `${uri}${separator}size=${bucket}`;

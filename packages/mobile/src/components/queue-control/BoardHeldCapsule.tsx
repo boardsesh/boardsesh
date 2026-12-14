@@ -107,24 +107,35 @@ function BoardHeldCapsuleImpl({ ledless: ledlessBoard, dismiss }: BoardHeldCapsu
   // take the wall: it only ever lets go (or stops a drive).
   // A swipe that sprang back must not end as the tap that lets go.
   const onPress = useCallback(() => {
-    if (consumePanned()) return;
-    if (takeTap()) return;
-    if (pressAction !== 'disconnect' && pressAction !== 'releaseWall') return;
+    if (consumePanned()) {
+      return;
+    }
+    if (takeTap()) {
+      return;
+    }
+    if (pressAction !== 'disconnect' && pressAction !== 'releaseWall') {
+      return;
+    }
     lightbulbPress();
   }, [consumePanned, takeTap, pressAction, lightbulbPress]);
 
   const toneColor = ledless ? brandColors.primary : brandColors.warning;
 
   const handleLongPress = useCallback(() => {
-    if (!localConnected || consumePanned()) return;
+    if (!localConnected || consumePanned()) {
+      return;
+    }
     hapticMedium();
     openControlsIfLocal();
   }, [localConnected, consumePanned, openControlsIfLocal]);
   const handleDismiss = dismiss ? swipe.dismiss : undefined;
   const handleAccessibilityAction = useCallback(
     (event: AccessibilityActionEvent) => {
-      if (event.nativeEvent.actionName === 'longpress') handleLongPress();
-      else if (event.nativeEvent.actionName === DISMISS_ACTION) handleDismiss?.();
+      if (event.nativeEvent.actionName === 'longpress') {
+        handleLongPress();
+      } else if (event.nativeEvent.actionName === DISMISS_ACTION) {
+        handleDismiss?.();
+      }
     },
     [handleLongPress, handleDismiss],
   );

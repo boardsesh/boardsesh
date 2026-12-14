@@ -172,7 +172,9 @@ export const MiniPlayerButtonsPreview = memo(function MiniPlayerButtonsPreview({
   const bar = (caption: string, shape: string, controls: MiniPlayerControls, wideLayout: boolean, testID: string) => {
     const buttonGlyphs = controls.leading.map((buttonId) => {
       const transportIcon = wideLayout ? WIDE_TRANSPORT_ICONS[buttonId] : undefined;
-      if (transportIcon) return glyph(buttonId, transportIcon, systemColors.label);
+      if (transportIcon) {
+        return glyph(buttonId, transportIcon, systemColors.label);
+      }
       return glyph(buttonId, BUTTON_ICONS[buttonId], wideLayout ? systemColors.secondaryLabel : systemColors.label);
     });
     const trailingGlyphs = [

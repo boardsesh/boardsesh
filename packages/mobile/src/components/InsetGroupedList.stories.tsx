@@ -199,8 +199,12 @@ function StoryBoardRow({
   );
   const onArtReadinessChange = useCallback(
     (readiness: BoardArtReadiness) => {
-      if (readiness === 'ready') onDisplayed(row.key);
-      if (readiness === 'failed') onError(new Error(`Board art failed for ${row.fixture}`));
+      if (readiness === 'ready') {
+        onDisplayed(row.key);
+      }
+      if (readiness === 'failed') {
+        onError(new Error(`Board art failed for ${row.fixture}`));
+      }
     },
     [onDisplayed, onError, row.key, row.fixture],
   );

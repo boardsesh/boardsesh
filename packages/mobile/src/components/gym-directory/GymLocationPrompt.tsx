@@ -90,8 +90,11 @@ export function GymLocationPrompt({
 
   const settingsOnly = permission === 'blocked';
   const onUseMyLocation = () => {
-    if (settingsOnly) void openAppSettings();
-    else void onRequest();
+    if (settingsOnly) {
+      void openAppSettings();
+    } else {
+      void onRequest();
+    }
   };
 
   return (

@@ -214,7 +214,9 @@ function QueueItemRowComponent({
 
   const handleSwipeDelete = useCallback(
     (originUuid: string) => {
-      if (originUuid === itemRef.current.uuid) handleDeletePress();
+      if (originUuid === itemRef.current.uuid) {
+        handleDeletePress();
+      }
     },
     [handleDeletePress],
   );
@@ -348,16 +350,22 @@ function QueueItemRowComponent({
   // every action into a row press.
   const handleRowAccessibilityAction = useCallback(
     (event: AccessibilityActionEvent) => {
-      if (event.nativeEvent.actionName === 'activate') handlePress();
-      else if (event.nativeEvent.actionName === LOG_ASCENT_ACTION_NAME) handleTickPress();
-      else menu.onAccessibilityAction(event);
+      if (event.nativeEvent.actionName === 'activate') {
+        handlePress();
+      } else if (event.nativeEvent.actionName === LOG_ASCENT_ACTION_NAME) {
+        handleTickPress();
+      } else {
+        menu.onAccessibilityAction(event);
+      }
     },
     [handlePress, handleTickPress, menu.onAccessibilityAction],
   );
 
   const handleTickAccessibilityAction = useCallback(
     (event: AccessibilityActionEvent) => {
-      if (event.nativeEvent.actionName === 'activate') handleTickPress();
+      if (event.nativeEvent.actionName === 'activate') {
+        handleTickPress();
+      }
     },
     [handleTickPress],
   );
@@ -378,14 +386,18 @@ function QueueItemRowComponent({
 
   // The drag handle sits outside the native context-menu trigger.
   const dragHandleGesture = useMemo(() => {
-    if (!isDraggable || !drag || rowIndex == null || queueIndex == null) return null;
+    if (!isDraggable || !drag || rowIndex == null || queueIndex == null) {
+      return null;
+    }
     return drag.makeHandleGesture(rowIndex, item.uuid, queueIndex);
   }, [isDraggable, drag, rowIndex, queueIndex, item.uuid]);
 
   // A history tick is also a sibling of the climb body: it opens Log Ascent
   // without selecting the queue row or opening its context menu.
   const tickGesture = useMemo(() => {
-    if (!isHistoryItem || isEditMode || !onTickHistory) return null;
+    if (!isHistoryItem || isEditMode || !onTickHistory) {
+      return null;
+    }
     return Gesture.Tap()
       .maxDuration(300)
       .maxDistance(15)
@@ -400,7 +412,9 @@ function QueueItemRowComponent({
   // render, defeating the row's memoization on the wrapping `Animated.View`.
   const handleRowLayout = useCallback(
     (event: LayoutChangeEvent) => {
-      if (isDraggable) drag?.onRowHeight(event.nativeEvent.layout.height);
+      if (isDraggable) {
+        drag?.onRowHeight(event.nativeEvent.layout.height);
+      }
     },
     [isDraggable, drag],
   );

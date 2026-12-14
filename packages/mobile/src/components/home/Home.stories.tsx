@@ -82,7 +82,9 @@ function HomeStory({
     { label: t('mobile.home.scope.findGym'), systemIcon: 'mappin.and.ellipse' },
   ];
   const onSelectScopeIndex = (index: number) => {
-    if (index < 2) setMode(index === 0 ? 'crew' : 'gym');
+    if (index < 2) {
+      setMode(index === 0 ? 'crew' : 'gym');
+    }
   };
   const notifications = (
     <NotificationsToolbarActionView

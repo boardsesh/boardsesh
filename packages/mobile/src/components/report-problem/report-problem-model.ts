@@ -48,7 +48,9 @@ export type ReportableBoard = {
  * viewers get the fix actions instead of "Report a problem".
  */
 export function viewerCanFixBoard(board: ReportableBoard, viewerUserId: string | null): boolean {
-  if (viewerUserId !== null && board.ownerId === viewerUserId) return true;
+  if (viewerUserId !== null && board.ownerId === viewerUserId) {
+    return true;
+  }
   return board.canEdit === true || board.canDelete === true || board.canRemoveFromGym === true;
 }
 
@@ -127,7 +129,9 @@ export type ReportDoneCopy = { kind: 'sent' } | { kind: 'joined'; count: number 
 export function reportDoneCopy(
   result: Pick<DirectoryReportSubmitResult, 'status' | 'otherReporterCount'>,
 ): ReportDoneCopy {
-  if (result.status === 'already_reported') return { kind: 'already_reported' };
+  if (result.status === 'already_reported') {
+    return { kind: 'already_reported' };
+  }
   if (result.status === 'added' && result.otherReporterCount > 0) {
     return { kind: 'joined', count: result.otherReporterCount };
   }
@@ -141,8 +145,12 @@ export function reportDoneCopy(
  * minimum, {@link OTHER_REASON_NOTE_MIN_LENGTH}). A note is never too long.
  */
 export function canSendSetupReport({ setupChanged, note }: { setupChanged: boolean; note: string }): boolean {
-  if (reportNoteProblem(SETUP_SUGGESTION_REPORT_REASON, note) !== null) return false;
-  if (setupChanged) return true;
+  if (reportNoteProblem(SETUP_SUGGESTION_REPORT_REASON, note) !== null) {
+    return false;
+  }
+  if (setupChanged) {
+    return true;
+  }
   return (normalizeReportNote(note)?.length ?? 0) >= OTHER_REASON_NOTE_MIN_LENGTH;
 }
 
@@ -161,7 +169,9 @@ export function setupSuggestionLine({
   boardGymUuid: string | null;
   gymListingState: GymListingState | null;
 }): SetupSuggestionPreview | null {
-  if (boardGymUuid && gymListingState === null) return null;
+  if (boardGymUuid && gymListingState === null) {
+    return null;
+  }
   return setupSuggestionPreview({ hasGym: !!boardGymUuid, gymListingState });
 }
 
@@ -180,7 +190,9 @@ export type SetupDoneCopy = { kind: 'applied' } | { kind: 'review'; reason: Boar
 export function setupDoneCopy(
   result: Pick<DirectoryReportSubmitResult, 'setupOutcome' | 'setupReviewReason'>,
 ): SetupDoneCopy | null {
-  if (result.setupOutcome === 'APPLIED') return { kind: 'applied' };
+  if (result.setupOutcome === 'APPLIED') {
+    return { kind: 'applied' };
+  }
   if (result.setupOutcome === 'SENT_FOR_REVIEW' && result.setupReviewReason) {
     return { kind: 'review', reason: result.setupReviewReason };
   }

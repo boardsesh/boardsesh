@@ -60,7 +60,9 @@ vi.mock('@expo/ui/community/bottom-sheet', () => ({
 vi.mock('../../../providers/sheet-presentation-provider', () => ({
   useManagedSheet: ({ onClose }: { onClose?: () => void }) => ({
     onChange: (index: number) => {
-      if (index === -1) onClose?.();
+      if (index === -1) {
+        onClose?.();
+      }
     },
     onFullyDismissed: () => {},
     handle: {

@@ -8,8 +8,12 @@ import type { PlaylistCoverRender } from '../../../lib/playlists/playlist-cover-
 type Style = Record<string, unknown>;
 type StyleInput = Style | false | null | undefined | StyleInput[];
 function flatten(style: StyleInput): Style {
-  if (!style) return {};
-  if (Array.isArray(style)) return Object.assign({}, ...style.map(flatten));
+  if (!style) {
+    return {};
+  }
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map(flatten));
+  }
   return style;
 }
 

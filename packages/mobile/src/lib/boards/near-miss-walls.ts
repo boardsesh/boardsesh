@@ -64,7 +64,9 @@ function shelfForMatch(matchKind: WallMatchKind | null): ExistingWallShelfKey | 
 /** Set names for ids on one layout and size, in catalogue order; ids it doesn't list are left out. */
 function setNames(boardType: string, layoutId: number, sizeId: number, setIds: readonly number[]): string[] {
   const boardName = toBoardName(boardType);
-  if (boardName === null || setIds.length === 0) return [];
+  if (boardName === null || setIds.length === 0) {
+    return [];
+  }
   const wanted = new Set(setIds);
   return getBoardSetsForLayoutAndSize(boardName, layoutId, sizeId)
     .filter((set) => wanted.has(set.id))
@@ -80,7 +82,9 @@ function setNames(boardType: string, layoutId: number, sizeId: number, setIds: r
  */
 export function describeWallDifference(draft: WallSetup, wall: WallSetup): WallDifference | null {
   const matchKind = classifyWallMatch(draft, wall);
-  if (matchKind === null || matchKind === 'EXACT') return null;
+  if (matchKind === null || matchKind === 'EXACT') {
+    return null;
+  }
   if (matchKind === 'SETS_DIFFER') {
     const { missingSetIds, extraSetIds } = diffWallSetIds(draft, wall);
     const missing = setNames(draft.boardType, draft.layoutId, draft.sizeId, missingSetIds);
@@ -119,10 +123,14 @@ export function arrangeExistingWalls(
   const byShelf = new Map<ExistingWallShelfKey, ExistingWall[]>();
   const seen = new Set<string>();
   const place = (board: UserBoard, fallback: WallMatchKind | null, unplaced: ExistingWallShelfKey | null) => {
-    if (seen.has(board.uuid)) return;
+    if (seen.has(board.uuid)) {
+      return;
+    }
     const wallSetup = wallSetupOf(board);
     const shelf = shelfForMatch(classifyWallMatch(draft, wallSetup) ?? fallback) ?? unplaced;
-    if (shelf === null) return;
+    if (shelf === null) {
+      return;
+    }
     seen.add(board.uuid);
     const wall: ExistingWall = {
       board,
@@ -130,12 +138,19 @@ export function arrangeExistingWalls(
       difference: shelf === 'same_setup' ? null : describeWallDifference(draft, wallSetup),
     };
     const walls = byShelf.get(shelf);
-    if (walls) walls.push(wall);
-    else byShelf.set(shelf, [wall]);
+    if (walls) {
+      walls.push(wall);
+    } else {
+      byShelf.set(shelf, [wall]);
+    }
   };
-  for (const { board, matchKind } of named) place(board, matchKind, 'set_up_differently');
+  for (const { board, matchKind } of named) {
+    place(board, matchKind, 'set_up_differently');
+  }
   // Another board type is never the same wall, so the query's leave it out.
-  for (const board of mismatch) place(board, null, null);
+  for (const board of mismatch) {
+    place(board, null, null);
+  }
   return EXISTING_WALL_SHELF_ORDER.flatMap((key) => {
     const walls = byShelf.get(key);
     return walls ? [{ key, walls }] : [];

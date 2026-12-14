@@ -29,7 +29,9 @@ vi.mock('react-i18next', () => ({
           (node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
           boardsCatalog,
         );
-      if (typeof value !== 'string') return key;
+      if (typeof value !== 'string') {
+        return key;
+      }
       return value.replace(/\{\{(\w+)\}\}/g, (placeholder, name: string) => params?.[name] ?? placeholder);
     },
   }),
@@ -84,7 +86,9 @@ function renderChoice(gymState: FirstBoardGymState = 'idle') {
 describe('FirstBoardChoice', () => {
   beforeEach(() => {
     settingsCtrl.canOpen = true;
-    for (const callback of Object.values(callbacks)) callback.mockClear();
+    for (const callback of Object.values(callbacks)) {
+      callback.mockClear();
+    }
   });
 
   afterEach(() => {

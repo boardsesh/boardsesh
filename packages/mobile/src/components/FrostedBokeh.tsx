@@ -82,7 +82,9 @@ function gpuBokehBlobs(layer: FrostedBokehLayer, withIdentity: boolean): GpuBoke
   const scale = layer.opacityScale ?? 1;
   return layer.blobs.map((blob) => {
     const gpuBlob: GpuBokehBlob = { x: blob.x, y: blob.y, r: blob.r, peak: blob.peak * scale, color: blob.color };
-    if (!withIdentity) return gpuBlob;
+    if (!withIdentity) {
+      return gpuBlob;
+    }
     return { ...gpuBlob, ...(blob.id !== undefined ? { id: blob.id } : {}), seed: bokehSeed(blob) };
   });
 }
@@ -205,7 +207,9 @@ function FrostedBokehComponent({
     fadeIn.setValue(0);
     const animation = Animated.timing(fadeIn, { toValue: 1, duration: CROSS_FADE_MS, useNativeDriver: true });
     animation.start(({ finished }) => {
-      if (finished) setPrevious(null);
+      if (finished) {
+        setPrevious(null);
+      }
     });
     return () => animation.stop();
   }, [layer, reduceMotion, fadeIn, GpuView]);

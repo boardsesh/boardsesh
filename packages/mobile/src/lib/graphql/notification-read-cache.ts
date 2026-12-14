@@ -39,7 +39,9 @@ export function findCachedNotification(client: QueryClient, notificationUuid: st
   })) {
     for (const page of data?.pages ?? []) {
       const found = page.groups.find((group) => group.uuid === notificationUuid);
-      if (found) return found;
+      if (found) {
+        return found;
+      }
     }
   }
   return null;

@@ -42,7 +42,7 @@ function PickerStory({
   const fixture = useStoryBoardFixture();
   const STORY_BOARD = fixture.board;
   const geometry = useMemo<CreateBoardHolds>(() => {
-    if (fixture.spray)
+    if (fixture.spray) {
       return {
         boardWidth: fixture.spray.width,
         boardHeight: fixture.spray.height,
@@ -53,8 +53,11 @@ function PickerStory({
         holdTargets: fixture.spray.holds,
         family: 'spray',
       };
+    }
     const resolved = getCreateBoardHolds({ ...STORY_BOARD, setIds: STORY_BOARD.setIds.split(',').map(Number) });
-    if (!resolved) throw new Error('Story board geometry missing');
+    if (!resolved) {
+      throw new Error('Story board geometry missing');
+    }
     return resolved;
   }, [fixture, STORY_BOARD]);
   const dims = useMemo(
@@ -71,11 +74,15 @@ function PickerStory({
   const targets = geometry.holdTargets;
   const [photo, setPhoto] = useState<string>();
   useEffect(() => {
-    if (!fixture.spray) return;
+    if (!fixture.spray) {
+      return;
+    }
     let cancelled = false;
     const asset = sprayStoryPhoto(fixture.spray.photoId);
     void asset.downloadAsync().then(() => {
-      if (!cancelled) setPhoto(asset.localUri ?? asset.uri);
+      if (!cancelled) {
+        setPhoto(asset.localUri ?? asset.uri);
+      }
     }, onError);
     return () => {
       cancelled = true;
@@ -98,8 +105,11 @@ function PickerStory({
       setHolds((previous) => {
         const next = { ...previous };
         const entry = toggleHoldFilterType(previous[id] ?? {}, selectedType, applyMode);
-        if (Object.keys(entry).length) next[id] = entry;
-        else delete next[id];
+        if (Object.keys(entry).length) {
+          next[id] = entry;
+        } else {
+          delete next[id];
+        }
         return next;
       }),
     [selectedType, applyMode],
@@ -132,8 +142,11 @@ function PickerStory({
   );
   const onArtReadinessChange = useCallback(
     (state: string) => {
-      if (state === 'ready') onReady();
-      else if (state === 'failed') onError(new Error('Filter board art failed'));
+      if (state === 'ready') {
+        onReady();
+      } else if (state === 'failed') {
+        onError(new Error('Filter board art failed'));
+      }
     },
     [onReady, onError],
   );

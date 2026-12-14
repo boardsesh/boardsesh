@@ -42,7 +42,9 @@ export function buildDeveloperModel(input: DeveloperModelInput): MoreFormModel {
   const { t, devTools, onNavigate } = input;
   const sections: MoreSection[] = [];
 
-  if (input.devMetadataSection) sections.push(input.devMetadataSection);
+  if (input.devMetadataSection) {
+    sections.push(input.devMetadataSection);
+  }
 
   if (devTools) {
     const rows: MoreRow[] = [];

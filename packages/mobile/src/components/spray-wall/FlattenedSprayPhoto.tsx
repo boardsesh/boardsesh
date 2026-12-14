@@ -62,7 +62,9 @@ const TRIANGLE_BLEED = 0.6;
  * order, same centre origin).
  */
 function viewTransform(matrix: number[]): ViewStyle['transform'] {
-  if (Platform.OS === 'web') return [{ matrix3d: matrix } as unknown as { matrix: number[] }];
+  if (Platform.OS === 'web') {
+    return [{ matrix3d: matrix } as unknown as { matrix: number[] }];
+  }
   return [{ matrix }];
 }
 
@@ -122,8 +124,12 @@ function MeshFlattenedPhoto({ source, photoUri, tile }: FlattenedSprayPhotoProps
   }, [source, tile]);
   // Local files only: see the header. A remote URL here would land in
   // react-native-svg's disk cache.
-  if (!isLocalFileUri(photoUri)) return null;
-  if (triangles.length === 0) return null;
+  if (!isLocalFileUri(photoUri)) {
+    return null;
+  }
+  if (triangles.length === 0) {
+    return null;
+  }
   return (
     <Svg width={tile.width} height={tile.height} style={StyleSheet.absoluteFill}>
       <Defs>

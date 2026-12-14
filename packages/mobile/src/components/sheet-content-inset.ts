@@ -31,7 +31,9 @@ export function withSheetBottomInset(
   contentContainerStyle: StyleProp<ViewStyle>,
   insetBottom: number,
 ): StyleProp<ViewStyle> {
-  if (insetBottom <= 0) return contentContainerStyle;
+  if (insetBottom <= 0) {
+    return contentContainerStyle;
+  }
   const flattened = StyleSheet.flatten(contentContainerStyle) as ViewStyle | undefined;
   // The consumer's effective bottom padding: paddingBottom wins over
   // paddingVertical over the padding shorthand.

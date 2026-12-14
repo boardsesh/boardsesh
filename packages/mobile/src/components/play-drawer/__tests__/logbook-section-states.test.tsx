@@ -379,7 +379,9 @@ describe('LogbookSection: fetched with no logs', () => {
     const text = container.textContent ?? '';
 
     expect(text).toBe('mobile.logbook.noEntries');
-    for (const key of STAT_LINE_KEYS) expect(text).not.toContain(`mobile.logbook.${key}`);
+    for (const key of STAT_LINE_KEYS) {
+      expect(text).not.toContain(`mobile.logbook.${key}`);
+    }
   });
 
   it('shows the count summary when the climb payload has counts', () => {

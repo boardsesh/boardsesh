@@ -38,7 +38,9 @@ function peekFramesOnBoard(
   activeBoardConfig: BoardConfig,
   renderBoardConfig: BoardConfig,
 ): string | null {
-  if (!peek) return null;
+  if (!peek) {
+    return null;
+  }
   const resolved = resolveClimbRenderBoard(peek, activeBoardConfig);
   return sameRenderBoard(resolved?.boardConfig ?? activeBoardConfig, renderBoardConfig) ? peek.frames : null;
 }
@@ -137,7 +139,9 @@ export function usePlayNavigationModel({
   // Whatever the drawer is DRAWING, the skip question is always "can the board
   // the climber is standing at light this?".
   const navigationBoardConfig = useMemo(() => {
-    if (!activeBoardForNavigation) return undefined;
+    if (!activeBoardForNavigation) {
+      return undefined;
+    }
     const resolvedBoardName = toBoardName(activeBoardForNavigation.boardType);
     return resolvedBoardName
       ? { boardName: resolvedBoardName, layoutId: activeBoardForNavigation.layoutId }
@@ -330,7 +334,9 @@ export function usePlayNavigationModel({
   // A preview goes back to Now only when there is one to go back to.
   const previewOverNow = drawerPreviewItem != null && currentClimbQueueItem != null;
   const trackEndCard = useMemo(() => {
-    if (!atTrackEnd) return null;
+    if (!atTrackEnd) {
+      return null;
+    }
     // From Now, or from the top of the queue without one. A Now that is not
     // in the queue walks nothing, and the card falls back to the first climb.
     const queueSuccessor = selectNextQueueItemWithSuggestions(
@@ -395,7 +401,9 @@ export function usePlayNavigationModel({
   // the same holds.
   const displayedClimbFrames = displayedClimb?.frames;
   const upcomingPrefetchFramesKey = useMemo(() => {
-    if (!enhancementsReady) return '';
+    if (!enhancementsReady) {
+      return '';
+    }
     const upcomingItems = findUpcomingQueueItemsWithSuggestions(
       queue,
       displayedQueueItem,
@@ -409,12 +417,16 @@ export function usePlayNavigationModel({
     const framesToWarm = new Set<string>();
     for (const item of upcomingItems) {
       const frames = peekFramesOnBoard(item.climb, boardConfig, renderBoardConfig);
-      if (!frames || frames === displayedClimbFrames || framesToWarm.has(frames)) continue;
+      if (!frames || frames === displayedClimbFrames || framesToWarm.has(frames)) {
+        continue;
+      }
       // A multi-frame route plays back frame by frame once it is current
       // (`playback.currentFrameString`), and its first accumulated frame is a
       // different cache key from the flattened union the catalog string would
       // warm. Nothing worth warming there; boulders are the 99.9% case anyway.
-      if (frames.includes(',')) continue;
+      if (frames.includes(',')) {
+        continue;
+      }
       framesToWarm.add(frames);
     }
     return [...framesToWarm].join(PREFETCH_FRAMES_SEPARATOR);

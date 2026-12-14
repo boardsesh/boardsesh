@@ -40,11 +40,15 @@ function computeRollup(sessions: SessionFeedItem[], now: number): WeeklyRollup {
   const weekIndexes = new Set<number>();
   for (const session of sessions) {
     const ageMs = now - parseTickTime(session.lastTickAt).valueOf();
-    if (ageMs < 0) continue;
+    if (ageMs < 0) {
+      continue;
+    }
     weekIndexes.add(Math.floor(ageMs / WEEK_MS));
   }
   let streakWeeks = 0;
-  while (weekIndexes.has(streakWeeks)) streakWeeks += 1;
+  while (weekIndexes.has(streakWeeks)) {
+    streakWeeks += 1;
+  }
 
   return { sessions: weeklySessions, sends: weeklySends, flashes: weeklyFlashes, streakWeeks };
 }
@@ -57,7 +61,9 @@ export function SessionsFeedHeader({ sessions, now }: { sessions: SessionFeedIte
 
   // Nothing logged in the trailing week → skip the rollup entirely so the feed
   // doesn't lead with a wall of zeros.
-  if (rollup.sessions === 0) return null;
+  if (rollup.sessions === 0) {
+    return null;
+  }
 
   return (
     <Card style={styles.card}>

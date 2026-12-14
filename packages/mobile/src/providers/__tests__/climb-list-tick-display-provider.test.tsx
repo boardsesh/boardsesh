@@ -265,7 +265,9 @@ describe('climb-list tick display', () => {
     expect(controls.readTicks).not.toHaveBeenCalled();
     act(() => {
       controls.database = {};
-      for (const listener of controls.databaseListeners) listener();
+      for (const listener of controls.databaseListeners) {
+        listener();
+      }
     });
     await waitFor(() => expect(hasIcon(container, 'tick.outline')).toBe(true));
   });
@@ -280,7 +282,9 @@ describe('climb-list tick display', () => {
     await waitFor(() => expect(controls.readTicks).toHaveBeenCalledTimes(1));
     act(() => {
       controls.database = {};
-      for (const listener of controls.databaseListeners) listener();
+      for (const listener of controls.databaseListeners) {
+        listener();
+      }
     });
     await waitFor(() => expect(hasIcon(container, 'ascent.attempt')).toBe(true));
     await act(async () => {
@@ -302,7 +306,9 @@ describe('climb-list tick display', () => {
       controls.viewerId = 'user-b';
       controls.authEpoch += 1;
       controls.credentialScope += 1;
-      for (const listener of controls.credentialListeners) listener();
+      for (const listener of controls.credentialListeners) {
+        listener();
+      }
     });
     rerenderList();
     await waitFor(() =>
@@ -357,7 +363,9 @@ describe('climb-list tick display', () => {
     async (fetched) => {
       const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
       queryClient.setQueryData(accumulatedLogbookQueryKey('kilter'), [tick()]);
-      if (fetched) queryClient.setQueryData(fetchedLogbookClimbUuidsQueryKey('kilter'), new Set(climbUuids));
+      if (fetched) {
+        queryClient.setQueryData(fetchedLogbookClimbUuidsQueryKey('kilter'), new Set(climbUuids));
+      }
       controls.readTicks.mockResolvedValue([tick({ climbRevision: 1 })]);
       const { container } = renderList(queryClient, { ...baseClimb, holdsRevisionNumber: 2 });
       expect(hasIcon(container, 'tick.outline')).toBe(true);

@@ -12,7 +12,9 @@ export function createClimbProgressCacheScope(queryClient: QueryClient, generati
   let currentGeneration = generation;
   const claimExisting = () => {
     for (const query of queryClient.getQueryCache().findAll({ queryKey: ['logbook'] })) {
-      if (!owners.has(query)) owners.set(query, currentGeneration);
+      if (!owners.has(query)) {
+        owners.set(query, currentGeneration);
+      }
     }
   };
   const hasAccountRead = (boardName: unknown) =>
@@ -21,16 +23,24 @@ export function createClimbProgressCacheScope(queryClient: QueryClient, generati
       .findAll({ queryKey: ['logbook', boardName] })
       .some((query) => {
         const kind = query.queryKey[2];
-        if (kind === 'accumulated') return !Array.isArray(query.state.data) || query.state.data.length > 0;
-        if (kind === 'fetched-climb-uuids') return query.state.data instanceof Set && query.state.data.size > 0;
+        if (kind === 'accumulated') {
+          return !Array.isArray(query.state.data) || query.state.data.length > 0;
+        }
+        if (kind === 'fetched-climb-uuids') {
+          return query.state.data instanceof Set && query.state.data.size > 0;
+        }
         // A nonempty fetch key is evidence of an authenticated read, including
         // one whose account-A answer has not reached the empty accumulator yet.
-        if (kind === 'fetch') return query.queryKey[3] !== '';
+        if (kind === 'fetch') {
+          return query.queryKey[3] !== '';
+        }
         return true;
       });
   claimExisting();
   const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
-    if (event.query.queryKey[0] === 'logbook' && event.type === 'added') owners.set(event.query, currentGeneration);
+    if (event.query.queryKey[0] === 'logbook' && event.type === 'added') {
+      owners.set(event.query, currentGeneration);
+    }
   });
   return {
     unsubscribe,

@@ -34,7 +34,9 @@ function exportDirectory(): Directory {
 }
 
 function cancelCleanupTimer(operation: ExportOperation): void {
-  if (operation.cleanupTimer !== null) clearTimeout(operation.cleanupTimer);
+  if (operation.cleanupTimer !== null) {
+    clearTimeout(operation.cleanupTimer);
+  }
   operation.cleanupTimer = null;
 }
 
@@ -42,10 +44,14 @@ function removeOperation(operation: ExportOperation): boolean {
   operation.removeRequested = true;
   cancelCleanupTimer(operation);
   try {
-    if (operation.directory.exists) operation.directory.delete();
+    if (operation.directory.exists) {
+      operation.directory.delete();
+    }
     // An aborted native download can still finish its last disk write. Keep its
     // directory registered until the promise settles and remove it again then.
-    if (!operation.downloading && !operation.sharing) operations.delete(operation);
+    if (!operation.downloading && !operation.sharing) {
+      operations.delete(operation);
+    }
     return true;
   } catch {
     return false;
@@ -68,19 +74,27 @@ function scheduleAndroidCleanup(operation: ExportOperation): void {
     if (AppState.currentState !== 'active') {
       return;
     }
-    if (!removeOperation(operation)) reportCleanupFailure();
+    if (!removeOperation(operation)) {
+      reportCleanupFailure();
+    }
   }, remaining);
 }
 
 function subscribeLifecycle(): void {
-  if (lifecycleSubscribed) return;
+  if (lifecycleSubscribed) {
+    return;
+  }
   lifecycleSubscribed = true;
   // Both subscriptions intentionally live for this module's lifetime.
   subscribeAuthCredentialGenerationChanges((generation) => {
     for (const operation of operations) {
-      if (operation.credentialGeneration >= generation) continue;
+      if (operation.credentialGeneration >= generation) {
+        continue;
+      }
       operation.controller.abort();
-      if (!removeOperation(operation)) reportCleanupFailure();
+      if (!removeOperation(operation)) {
+        reportCleanupFailure();
+      }
     }
   });
   AppState.addEventListener('change', (state) => {
@@ -95,7 +109,9 @@ function subscribeLifecycle(): void {
         }
         operation.activeCleanupStartedAt = null;
       } else if (operation.removeRequested) {
-        if (!removeOperation(operation)) reportCleanupFailure();
+        if (!removeOperation(operation)) {
+          reportCleanupFailure();
+        }
       } else if (!operation.downloading && !operation.sharing) {
         scheduleAndroidCleanup(operation);
       }
@@ -112,7 +128,9 @@ export function initializeUserDataExportDownloads(): Promise<void> {
   initialization ??= Promise.resolve().then(() => {
     try {
       const directory = exportDirectory();
-      if (directory.exists) directory.delete();
+      if (directory.exists) {
+        directory.delete();
+      }
       directory.create({ intermediates: true });
     } catch {
       initialization = null;
@@ -129,7 +147,9 @@ export async function clearUserDataExportDownloads(departingGeneration: number):
   );
   for (const operation of previousOperations) {
     operation.controller.abort();
-    if (!removeOperation(operation)) reportCleanupFailure();
+    if (!removeOperation(operation)) {
+      reportCleanupFailure();
+    }
   }
   // Reuse startup initialization; resweeping here could remove a newer account's
   // active files. Failed deletions remain registered for foreground retry.
@@ -153,11 +173,15 @@ export async function openUserDataExportDownload(request: UserDataExportDownload
     // Account changes take precedence over unavailable native modules. Recheck
     // after either await so cancellation remains silent in the caller.
     requireCurrentExport(request);
-    if (error instanceof UserDataExportActionError) throw error;
+    if (error instanceof UserDataExportActionError) {
+      throw error;
+    }
     throw new UserDataExportActionError('sharing_unavailable');
   }
   requireCurrentExport(request);
-  if (!sharingAvailable) throw new UserDataExportActionError('sharing_unavailable');
+  if (!sharingAvailable) {
+    throw new UserDataExportActionError('sharing_unavailable');
+  }
 
   let operation: ExportOperation;
   try {
@@ -178,7 +202,9 @@ export async function openUserDataExportDownload(request: UserDataExportDownload
   operations.add(operation);
   const cancel = () => {
     operation.controller.abort();
-    if (!removeOperation(operation)) reportCleanupFailure();
+    if (!removeOperation(operation)) {
+      reportCleanupFailure();
+    }
   };
   request.signal.addEventListener('abort', cancel, { once: true });
   let shared = false;
@@ -196,19 +222,25 @@ export async function openUserDataExportDownload(request: UserDataExportDownload
     retainDownloadTask(task);
     try {
       const downloaded = await task.downloadAsync();
-      if (!downloaded?.exists || downloaded.size === 0) throw new UserDataExportActionError('download_failed');
+      if (!downloaded?.exists || downloaded.size === 0) {
+        throw new UserDataExportActionError('download_failed');
+      }
     } finally {
       operation.downloading = false;
       releaseDownloadTaskAfterNativeCompletion(task);
     }
     requireCurrentExport(request);
-    if (operation.controller.signal.aborted) throw new UserDataExportActionError('session_changed');
+    if (operation.controller.signal.aborted) {
+      throw new UserDataExportActionError('session_changed');
+    }
     phase = 'share';
     operation.sharing = true;
     try {
       await sharing.shareAsync(destination.uri, { mimeType: 'application/json', UTI: 'public.json' });
       requireCurrentExport(request);
-      if (operation.controller.signal.aborted) throw new UserDataExportActionError('session_changed');
+      if (operation.controller.signal.aborted) {
+        throw new UserDataExportActionError('session_changed');
+      }
       // Expo resolves on dismissal, including cancellation. It does not report
       // whether another app saved the file, so do not show a success claim.
       shared = true;
@@ -231,9 +263,14 @@ export async function openUserDataExportDownload(request: UserDataExportDownload
     } else if (!removeOperation(operation)) {
       // Preserve the original action failure while reporting the cleanup failure
       // separately. The owned directory stays registered for foreground retry.
-      if (failure === null) failure = new UserDataExportActionError('cleanup_failed');
-      else reportCleanupFailure();
+      if (failure === null) {
+        failure = new UserDataExportActionError('cleanup_failed');
+      } else {
+        reportCleanupFailure();
+      }
     }
   }
-  if (failure) throw failure;
+  if (failure) {
+    throw failure;
+  }
 }

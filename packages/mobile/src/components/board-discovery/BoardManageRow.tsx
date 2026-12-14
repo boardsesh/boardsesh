@@ -116,7 +116,9 @@ function BoardManageRowComponent({
   // Board art isn't square; fit it inside the square thumb at its native aspect
   // (passing height:'100%' would override BoardImageNative's aspectRatio and stretch it).
   const thumbFit = useMemo(() => {
-    if (!renderData) return null;
+    if (!renderData) {
+      return null;
+    }
     const aspect = renderData.boardWidth / renderData.boardHeight;
     return aspect >= 1
       ? { width: THUMB_SIZE, height: THUMB_SIZE / aspect }

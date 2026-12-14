@@ -44,7 +44,9 @@ export function MaterialAppBarTitle({
   const { onLayout: anchorOnLayout } = useShowcaseAnchor('board-history-button', showcaseAnchor);
 
   const handlePress = useCallback(() => {
-    if (!onPress) return;
+    if (!onPress) {
+      return;
+    }
     hapticLight();
     onPress();
   }, [onPress]);

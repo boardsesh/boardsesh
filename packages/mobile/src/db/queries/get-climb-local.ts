@@ -114,7 +114,9 @@ export async function getClimbLocal(db: OfflineDatabase, input: GetClimbLocalInp
     viewerId,
   ];
   const row = await db.getFirstAsync<LocalClimbRow>(query, binds);
-  if (!row) return null;
+  if (!row) {
+    return null;
+  }
 
   const climb = mapRowToClimb(row, boardName, layoutId, angle);
   // `description` now comes straight out of mapRowToClimb (the search read

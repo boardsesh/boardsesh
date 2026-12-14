@@ -26,6 +26,8 @@ export function useBoardArtTabs(): BoardArtTabs {
   const segments = useSegments();
   const [previousTab, setPreviousTab] = useState<string | null>(() => tabsActiveSegment(segments));
   const rememberedTab = rememberBoardArtTab(segments, previousTab);
-  if (rememberedTab !== previousTab) setPreviousTab(rememberedTab);
+  if (rememberedTab !== previousTab) {
+    setPreviousTab(rememberedTab);
+  }
   return { focusedTab: boardArtFocusedTab(segments, rememberedTab), rememberedTab };
 }

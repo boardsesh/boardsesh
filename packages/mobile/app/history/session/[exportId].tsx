@@ -45,11 +45,15 @@ export default function PartnerSessionHistoryRoute() {
   });
 
   useEffect(() => {
-    if (isAuthenticated || !isSessionExportId(exportId)) return;
+    if (isAuthenticated || !isSessionExportId(exportId)) {
+      return;
+    }
     let cancelled = false;
     void AsyncStorage.setItem(PENDING_SESSION_HISTORY_KEY, serializePendingSessionHistory(exportId))
       .then(() => {
-        if (!cancelled && generation === getCredentialGeneration()) router.replace('/auth/login');
+        if (!cancelled && generation === getCredentialGeneration()) {
+          router.replace('/auth/login');
+        }
       })
       .catch((error: unknown) => {
         reportHandledError(error, { tags: { source: 'partner-session-history', op: 'stash-link' } });
@@ -67,8 +71,9 @@ export default function PartnerSessionHistoryRoute() {
       !isAuthenticated ||
       !consentSettled ||
       generation !== getCredentialGeneration()
-    )
+    ) {
       return;
+    }
     router.replace({ pathname: '/(tabs)/home/session/[sessionId]', params: { sessionId: query.data } });
   }, [query.data, query.isFetching, query.isError, isAuthenticated, consentSettled, generation, router]);
 

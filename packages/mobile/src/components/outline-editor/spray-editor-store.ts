@@ -54,8 +54,12 @@ export function createSprayEditorStore(initial = initialSprayEditorState()) {
     const next = sprayEditorReducer(current, action);
     if (next !== current) {
       current = next;
-      if (action.type === 'LOAD' || action.type === 'RESTORE' || action.type === 'START_OVER') generation += 1;
-      for (const listener of listeners) listener();
+      if (action.type === 'LOAD' || action.type === 'RESTORE' || action.type === 'START_OVER') {
+        generation += 1;
+      }
+      for (const listener of listeners) {
+        listener();
+      }
     }
     return current;
   };

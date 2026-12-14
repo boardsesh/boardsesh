@@ -13,7 +13,9 @@ import { usePlayNavigationModel } from '../use-play-navigation-model';
 
 function knownBoard(boardType: string, layoutId: number): BoardConfig {
   const config = getBoardConfigForPlaylist(boardType, layoutId);
-  if (!config) throw new Error(`Unknown board ${boardType}:${layoutId}`);
+  if (!config) {
+    throw new Error(`Unknown board ${boardType}:${layoutId}`);
+  }
   return { ...config, setIds: config.setIds.join(','), angle: 40 };
 }
 const kilterBoard = knownBoard('kilter', 1);
@@ -550,7 +552,9 @@ describe('usePlayNavigationModel', () => {
       const count = values.count;
       const template =
         typeof count === 'number' ? (lookup(`${key}_${count === 1 ? 'one' : 'other'}`) ?? lookup(key)) : lookup(key);
-      if (typeof template !== 'string') return key;
+      if (typeof template !== 'string') {
+        return key;
+      }
       return template.replace(/\{\{(\w+)\}\}/g, (_, field: string) => `${values[field] ?? ''}`);
     }) as unknown as TFunction<'session'>;
 
@@ -577,7 +581,9 @@ describe('usePlayNavigationModel', () => {
       const secondPass = results.slice(4, 10).map((_, index) => walked(`second-${index}`, index + 4));
       const before = [...older, ...firstPass, ...secondPass, debaser];
       const plan = planPlayNext(before, debaser, { climbUuid: 'r5' }, historyCountOf(before));
-      if (plan.kind !== 'move') throw new Error(`Play next planned ${plan.kind}`);
+      if (plan.kind !== 'move') {
+        throw new Error(`Play next planned ${plan.kind}`);
+      }
       // A move is one reorder, a splice out and back in, and the queue provider
       // drops the list walk's flag by uuid when the plan says so.
       const after = [...before];

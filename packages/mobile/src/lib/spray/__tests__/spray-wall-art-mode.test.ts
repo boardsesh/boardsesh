@@ -81,12 +81,19 @@ function artAnswer(status: string, overrides: Record<string, unknown> = {}) {
 /** Answers every operation the loader sends; `art` is the sprayWallArt answer, or a function that throws. */
 function answer({ background, art }: { background?: string; art: unknown }) {
   requestMock.mockImplementation(async (operation: unknown) => {
-    if (operation === sprayOperations.GET_SPRAY_WALL_BY_LAYOUT) return { sprayWallByLayout: { uuid: WALL_UUID } };
-    if (operation === sprayOperations.GET_SPRAY_WALL_RENDER_DATA) return { sprayWallRenderData: renderData() };
-    if (operation === sprayOperations.GET_SPRAY_WALL_LOOK)
+    if (operation === sprayOperations.GET_SPRAY_WALL_BY_LAYOUT) {
+      return { sprayWallByLayout: { uuid: WALL_UUID } };
+    }
+    if (operation === sprayOperations.GET_SPRAY_WALL_RENDER_DATA) {
+      return { sprayWallRenderData: renderData() };
+    }
+    if (operation === sprayOperations.GET_SPRAY_WALL_LOOK) {
       return { sprayWall: { uuid: WALL_UUID, renderSettings: background ? { ...LOOK, background } : LOOK } };
+    }
     if (operation === sprayOperations.GET_SPRAY_WALL_ART) {
-      if (typeof art === 'function') return (art as () => unknown)();
+      if (typeof art === 'function') {
+        return (art as () => unknown)();
+      }
       return { sprayWallArt: art };
     }
     throw new Error('unexpected operation');

@@ -100,7 +100,9 @@ export function OnboardingBoardStep({
   const handleSelect = useCallback(
     (item: DiscoveryBoardItem) => {
       const board = findBoard(item.key);
-      if (board) onSelect(board);
+      if (board) {
+        onSelect(board);
+      }
     },
     [findBoard, onSelect],
   );

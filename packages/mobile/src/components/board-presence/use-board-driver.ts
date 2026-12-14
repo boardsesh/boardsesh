@@ -47,12 +47,16 @@ export function useBoardDriver(): BoardDriver | null {
 
   const present = holder !== null || currentClimb !== null;
   useEffect(() => {
-    if (!present) return;
+    if (!present) {
+      return;
+    }
     const interval = setInterval(() => setNow(nowMs()), IDLE_RECHECK_MS);
     return () => clearInterval(interval);
   }, [present]);
 
-  if (!present) return null;
+  if (!present) {
+    return null;
+  }
 
   const lastSentAtIso = currentClimb?.sentAt ?? holder?.lastSentAt ?? null;
   const lastSentAtMs = lastSentAtIso ? Date.parse(lastSentAtIso) : NaN;

@@ -117,7 +117,9 @@ export function gymPickSubtitle(gym: Gym, origin: Coords | null): string | null 
 }
 
 function placeRows(places: GymPickPlaces | undefined): GymPickRow[] {
-  if (!places || places.suggestions.length === 0) return [];
+  if (!places || places.suggestions.length === 0) {
+    return [];
+  }
   const { suggestions } = places;
   const rows: GymPickRow[] = [
     { kind: 'sectionHeader', key: 'sh:places', label: places.label },
@@ -129,8 +131,9 @@ function placeRows(places: GymPickPlaces | undefined): GymPickRow[] {
       position: groupedCellPosition(index, suggestions.length),
     })),
   ];
-  if (places.attribution)
+  if (places.attribution) {
     rows.push({ kind: 'placesAttribution', key: 'places-attribution', label: places.attribution });
+  }
   return rows;
 }
 
@@ -148,7 +151,9 @@ export function buildGymPickRows({
     rows.push({ kind: 'locationPrompt', key: 'location-prompt' });
     return rows;
   }
-  if (lookup === 'idle') return rows;
+  if (lookup === 'idle') {
+    return rows;
+  }
   rows.push({ kind: 'sectionHeader', key: 'sh:gyms', label: labels.section });
 
   switch (lookup) {

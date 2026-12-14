@@ -22,7 +22,9 @@ function worker() {
     },
     isCurrent: () => current,
     assertReady: async () => {
-      if (!ready) throw new Error('Unsaved changes');
+      if (!ready) {
+        throw new Error('Unsaved changes');
+      }
     },
     prepareWorkout,
     finalize,
@@ -165,7 +167,9 @@ describe('durable integration finalization', () => {
   it('keeps at most the newest intents, dropping the oldest first', async () => {
     ready = false; // Every intent stays blocked, as a dead-letter tick would.
     const instance = worker();
-    for (let index = 0; index < MAX_STORED_INTENTS + 3; index++) await instance.remember(`session-${index}`, null);
+    for (let index = 0; index < MAX_STORED_INTENTS + 3; index++) {
+      await instance.remember(`session-${index}`, null);
+    }
     expect(stored).toHaveLength(MAX_STORED_INTENTS);
     expect(stored[0].sessionId).toBe('session-3');
     expect(stored.at(-1)?.sessionId).toBe(`session-${MAX_STORED_INTENTS + 2}`);

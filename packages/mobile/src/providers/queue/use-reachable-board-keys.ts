@@ -66,10 +66,14 @@ export function useGymWallKeys(activeBoard: UserBoard | null | undefined): GymWa
 
   const keys = useMemo(() => {
     const reachableKeys = new Set<string>();
-    if (!gymBoards || !activeBoard) return reachableKeys;
+    if (!gymBoards || !activeBoard) {
+      return reachableKeys;
+    }
 
     for (const board of gymBoards) {
-      if (board.uuid === activeBoard.uuid) continue;
+      if (board.uuid === activeBoard.uuid) {
+        continue;
+      }
       // Two boards of the same model are one key. That is the right grain here:
       // the question is "can the climber walk to something that draws this
       // climb", and either board answers it.

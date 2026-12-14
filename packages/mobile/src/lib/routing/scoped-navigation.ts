@@ -28,11 +28,15 @@ export function publishNavigationScope(segments: readonly string[]): void {
 /** Public deep-link URLs stay valid; in-app drilling uses the originating stack. */
 export function resolveScopedDestination(href: Href, scope: string | null = currentScope): Href {
   const pathname = typeof href === 'string' ? href : href.pathname;
-  if (!scope || !pathname) return href;
+  if (!scope || !pathname) {
+    return href;
+  }
   const isSettings = pathname === '/settings' || pathname.startsWith('/settings/');
   const isUsers = pathname.startsWith('/users/');
   const ownsUsers = scope.startsWith('/(tabs)/') || scope === `/${WALL_DISPLAY_SEGMENT}`;
-  if (!isSettings && !(isUsers && ownsUsers)) return href;
+  if (!isSettings && !(isUsers && ownsUsers)) {
+    return href;
+  }
   const scopedPath = `${scope}${pathname}`;
   return typeof href === 'string' ? (scopedPath as Href) : ({ ...href, pathname: scopedPath } as Href);
 }
@@ -40,7 +44,9 @@ export function resolveScopedDestination(href: Href, scope: string | null = curr
 const wrappers = new WeakMap<ImperativeRouter, ImperativeRouter>();
 function wrapRouter(navigation: ImperativeRouter): ImperativeRouter {
   const existing = wrappers.get(navigation);
-  if (existing) return existing;
+  if (existing) {
+    return existing;
+  }
   const wrapped: ImperativeRouter = {
     ...navigation,
     push: (href, ...options) => navigation.push(resolveScopedDestination(href), ...options),

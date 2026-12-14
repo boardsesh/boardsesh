@@ -24,7 +24,9 @@ export function findGymBoardForClimb(
   activeBoardUuid: string | null | undefined,
   gymBoards: ReadonlyArray<UserBoard> | null | undefined,
 ): UserBoard | null {
-  if (!gymBoards) return null;
+  if (!gymBoards) {
+    return null;
+  }
   return (
     gymBoards.find(
       (board) =>
@@ -48,7 +50,9 @@ export function findGymBoardToConnectForClimb(
   activeBoard: Pick<UserBoard, 'uuid' | 'boardType' | 'layoutId'> | null | undefined,
   gymBoards: ReadonlyArray<UserBoard> | null | undefined,
 ): UserBoard | null {
-  if (!climb?.boardType || !activeBoard) return null;
+  if (!climb?.boardType || !activeBoard) {
+    return null;
+  }
   const climbBoard = { boardName: climb.boardType, layoutId: climb.layoutId };
   if (boardLooselyMatches({ boardName: activeBoard.boardType, layoutId: activeBoard.layoutId }, climbBoard)) {
     return null;
@@ -69,8 +73,12 @@ export function gymBoardButtonName(
   sprayKindLabel?: string,
 ): string {
   const sameBrand = gymBoards?.filter((gymBoard) => gymBoard.boardType === board.boardType).length ?? 0;
-  if (sameBrand > 1) return board.name;
-  if (sprayKindLabel && board.boardType === 'spray') return sprayKindLabel;
+  if (sameBrand > 1) {
+    return board.name;
+  }
+  if (sprayKindLabel && board.boardType === 'spray') {
+    return sprayKindLabel;
+  }
   return formatBoardDisplayName(board.boardType);
 }
 
@@ -83,9 +91,13 @@ export function sessionBoardPathNamesBoard(
   boardPath: string,
   board: Pick<UserBoard, 'slug' | 'boardType' | 'layoutId' | 'sizeId' | 'setIds'>,
 ): boolean {
-  if (!boardPath) return false;
+  if (!boardPath) {
+    return false;
+  }
   const named = parseNamedBoardPath(boardPath);
-  if (named) return board.slug === named.slug;
+  if (named) {
+    return board.slug === named.slug;
+  }
   const parsed = parseBoardPath(boardPath);
   return (
     parsed !== null &&

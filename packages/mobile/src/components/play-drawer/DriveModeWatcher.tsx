@@ -175,7 +175,9 @@ export function DriveModeWatcher(): null {
   useDriveCrewPutUp(drive?.phase ?? null, adoptFromLockScreen);
   useEffect(() => {
     const appState = AppState.addEventListener('change', (state) => {
-      if (state === 'active') adoptFromLockScreen();
+      if (state === 'active') {
+        adoptFromLockScreen();
+      }
     });
     const removeNavigateListener = addWidgetQueueNavigateListener((event) => {
       adoptFromLockScreen();
@@ -189,7 +191,9 @@ export function DriveModeWatcher(): null {
       }
       // The bridge drops a press whose index the queue doesn't hold; nothing lights then.
       const { queue } = getQueueSnapshot();
-      if (event.currentIndex < 0 || event.currentIndex >= queue.length) return;
+      if (event.currentIndex < 0 || event.currentIndex >= queue.length) {
+        return;
+      }
       armNotificationPressDrive(adoptionInputRef.current);
     });
     // iOS: the Lock Screen bulb stopped the drive while this JS runs. A stop
@@ -213,7 +217,9 @@ export function DriveModeWatcher(): null {
     const current: DriveWatchSnapshot = { linked, pending, sessionId, boardId, signedIn: isAuthenticated };
     const previous = previousRef.current ?? current;
     previousRef.current = current;
-    if ((previous.linked && !current.linked) || (previous.signedIn && !current.signedIn)) clearDrivingStopped();
+    if ((previous.linked && !current.linked) || (previous.signedIn && !current.signedIn)) {
+      clearDrivingStopped();
+    }
     if (!drive) {
       // The timed drive may have ended while this phone still held the link.
       // A later confirmed takeover deserves the same brief button notice.
@@ -228,7 +234,9 @@ export function DriveModeWatcher(): null {
       }
       return;
     }
-    if (drive.phase === 'arming' && current.pending) connectSeenForRef.current = drive.startedAt;
+    if (drive.phase === 'arming' && current.pending) {
+      connectSeenForRef.current = drive.startedAt;
+    }
     const reason = resolveDriveModeExit({
       drive,
       previous,
@@ -236,8 +244,11 @@ export function DriveModeWatcher(): null {
       connectSeen: connectSeenForRef.current === drive.startedAt,
     });
     if (reason) {
-      if (reason === 'link_dropped') endDriveForLinkDrop();
-      else exitDriveMode(reason);
+      if (reason === 'link_dropped') {
+        endDriveForLinkDrop();
+      } else {
+        exitDriveMode(reason);
+      }
       return;
     }
     // The player starts a drive without knowing the bound board: learn it once
@@ -268,7 +279,9 @@ export function DriveModeWatcher(): null {
   // Flipping the switch is a fresh choice: a stop made before it no longer holds.
   const alwaysDriveRef = useRef(alwaysDrive);
   useEffect(() => {
-    if (alwaysDriveRef.current === alwaysDrive) return;
+    if (alwaysDriveRef.current === alwaysDrive) {
+      return;
+    }
     alwaysDriveRef.current = alwaysDrive;
     clearDrivingStopped();
   }, [alwaysDrive]);
@@ -277,14 +290,18 @@ export function DriveModeWatcher(): null {
     if (!alwaysApplies) {
       // Its own drive, or a timed drive it opened up: the climber's window is
       // gone, so it ends rather than running on with no end.
-      if (isAlwaysDriveOwned(latest)) exitDriveMode('always_off', { keepLink: true });
+      if (isAlwaysDriveOwned(latest)) {
+        exitDriveMode('always_off', { keepLink: true });
+      }
       return;
     }
     if (latest?.windowMs != null) {
       makeDriveOpenEnded({ byAlways: true });
       return;
     }
-    if (!shouldStartAlwaysDrive({ applies: true, ownLink, drive: latest, stopped: isDrivingStoppedForLink() })) return;
+    if (!shouldStartAlwaysDrive({ applies: true, ownLink, drive: latest, stopped: isDrivingStoppedForLink() })) {
+      return;
+    }
     startAlwaysDrive({ sessionId, boardId, boardType });
   }, [alwaysApplies, ownLink, driveActive, windowed, drivingStopped, sessionId, boardId, boardType]);
 
@@ -305,7 +322,9 @@ export function DriveModeWatcher(): null {
   useEffect(() => {
     const previousKeepLighting = previousKeepLightingRef.current;
     previousKeepLightingRef.current = keepLighting;
-    if (!windowed) return;
+    if (!windowed) {
+      return;
+    }
     const latest = getDriveMode();
     if (
       shouldEndWindowForSettings({
@@ -318,10 +337,15 @@ export function DriveModeWatcher(): null {
       exitDriveMode('window_ended', { keepLink: true });
       return;
     }
-    if (keepLighting === previousKeepLighting) return;
+    if (keepLighting === previousKeepLighting) {
+      return;
+    }
     const windowMs = keepLightingWindowMs(keepLighting);
-    if (windowMs === null) makeDriveOpenEnded();
-    else if (windowMs !== undefined) retimeDriveWindow(windowMs);
+    if (windowMs === null) {
+      makeDriveOpenEnded();
+    } else if (windowMs !== undefined) {
+      retimeDriveWindow(windowMs);
+    }
   }, [windowed, keepLighting, drivesInSession, isCrewSession]);
 
   // The timed drive's end, modelled on the arming timeout below: one timeout, keyed
@@ -331,18 +355,26 @@ export function DriveModeWatcher(): null {
   // looks again shortly, until the press settles or its stamp runs out.
   const windowEndsAt = drive?.phase === 'live' ? drive.expiresAt : null;
   useEffect(() => {
-    if (windowEndsAt === null) return undefined;
+    if (windowEndsAt === null) {
+      return undefined;
+    }
     let timer: ReturnType<typeof setTimeout> | null = null;
     const endIfDue = () => {
       // A lock-screen press may have renewed it while JS was suspended.
       adoptFromLockScreen();
       const latest = getDriveMode();
-      if (latest?.expiresAt !== windowEndsAt) return;
-      if (timer !== null) clearTimeout(timer);
+      if (latest?.expiresAt !== windowEndsAt) {
+        return;
+      }
+      if (timer !== null) {
+        clearTimeout(timer);
+      }
       timer = null;
       if (isDriveWindowDue(latest)) {
         const recheckInMs = endTimedDriveAtClock();
-        if (recheckInMs !== null) timer = setTimeout(endIfDue, recheckInMs);
+        if (recheckInMs !== null) {
+          timer = setTimeout(endIfDue, recheckInMs);
+        }
         return;
       }
       timer = setTimeout(endIfDue, Math.max(0, windowEndsAt - Date.now()));
@@ -350,10 +382,14 @@ export function DriveModeWatcher(): null {
     timer = setTimeout(endIfDue, Math.max(0, windowEndsAt - Date.now()));
     // A suspended app runs no timers: catch up the moment it is back.
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') endIfDue();
+      if (state === 'active') {
+        endIfDue();
+      }
     });
     return () => {
-      if (timer !== null) clearTimeout(timer);
+      if (timer !== null) {
+        clearTimeout(timer);
+      }
       subscription.remove();
     };
   }, [windowEndsAt, adoptFromLockScreen]);
@@ -364,10 +400,14 @@ export function DriveModeWatcher(): null {
   // one that settled with no link is `connect_failed` above.
   const armingSince = drive?.phase === 'arming' ? drive.startedAt : null;
   useEffect(() => {
-    if (armingSince === null || pending) return undefined;
+    if (armingSince === null || pending) {
+      return undefined;
+    }
     const timer = setTimeout(() => {
       const latest = getDriveMode();
-      if (latest?.phase === 'arming' && latest.startedAt === armingSince) exitDriveMode('arming_timed_out');
+      if (latest?.phase === 'arming' && latest.startedAt === armingSince) {
+        exitDriveMode('arming_timed_out');
+      }
     }, DRIVE_ARMING_TIMEOUT_MS);
     return () => clearTimeout(timer);
   }, [armingSince, pending]);

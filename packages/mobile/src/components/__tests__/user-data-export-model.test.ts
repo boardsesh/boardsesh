@@ -74,7 +74,9 @@ function rowKeys(input: UserDataExportModelInput): string[] {
 
 function buttonRow(input: UserDataExportModelInput, key: string): MoreButtonRow {
   const row = rows(input).find((candidate) => candidate.key === key);
-  if (!row || row.kind !== 'button') throw new Error(`no button ${key}`);
+  if (!row || row.kind !== 'button') {
+    throw new Error(`no button ${key}`);
+  }
   return row;
 }
 

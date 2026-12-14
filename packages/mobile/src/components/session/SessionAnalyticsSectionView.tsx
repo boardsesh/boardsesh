@@ -42,7 +42,9 @@ export function SessionAnalyticsSectionView({
 
   // `buildSessionGradeBars` returns null for an empty or all-zero distribution,
   // so this covers both the no-distribution and no-ascent cases.
-  if (!gradeBars) return null;
+  if (!gradeBars) {
+    return null;
+  }
 
   return (
     <View>

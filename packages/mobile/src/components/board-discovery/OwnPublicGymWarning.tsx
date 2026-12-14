@@ -24,7 +24,9 @@ export function OwnPublicGymWarning({ gymUuid }: { gymUuid: string | null | unde
   const { data: profile } = useProfile();
   const { data: gym } = useGym(gymUuid ?? null);
   const stack = useGymRouteStack();
-  if (!gym || !profile?.id || !gym.isPublic || gym.ownerId !== profile.id) return null;
+  if (!gym || !profile?.id || !gym.isPublic || gym.ownerId !== profile.id) {
+    return null;
+  }
   return (
     <View style={{ gap: spacing[2] }} accessibilityRole="alert">
       <Text>{t('mobile.publicGymWarning.message', { name: gym.name })}</Text>

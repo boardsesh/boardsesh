@@ -80,7 +80,9 @@ describe('readClimbTicksLocal', () => {
 
   it('deduplicates requested UUIDs and reads 950 climbs in three bounded statements', async () => {
     const climbUuids = Array.from({ length: 950 }, (_, index) => `climb-${index}`);
-    for (const climbUuid of climbUuids) await insertTick({ uuid: `tick-${climbUuid}`, climbUuid });
+    for (const climbUuid of climbUuids) {
+      await insertTick({ uuid: `tick-${climbUuid}`, climbUuid });
+    }
     const reads = vi.spyOn(db, 'getAllAsync');
 
     const entries = await readTicks([...climbUuids, ...climbUuids]);
@@ -103,9 +105,15 @@ describe('readClimbTicksLocal', () => {
 
   it.each(['other-owner', 'no-stamp', 'incomplete'])('declines when the gate reports %s', async (gateState) => {
     await insertTick({ uuid: 'mine' });
-    if (gateState === 'other-owner') await stampLocalUserId(db, 'user-b');
-    if (gateState === 'no-stamp') await db.runAsync("DELETE FROM sync_meta WHERE key = 'local_user_id'", []);
-    if (gateState === 'incomplete') await db.runAsync('DELETE FROM sync_meta WHERE key = ?', [USER_DATA_COMPLETE_KEY]);
+    if (gateState === 'other-owner') {
+      await stampLocalUserId(db, 'user-b');
+    }
+    if (gateState === 'no-stamp') {
+      await db.runAsync("DELETE FROM sync_meta WHERE key = 'local_user_id'", []);
+    }
+    if (gateState === 'incomplete') {
+      await db.runAsync('DELETE FROM sync_meta WHERE key = ?', [USER_DATA_COMPLETE_KEY]);
+    }
     const reads = vi.spyOn(db, 'getAllAsync');
 
     expect(await readTicks()).toBeNull();

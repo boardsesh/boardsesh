@@ -14,7 +14,9 @@ export async function performChangelogUpdate<Receipt, FetchResult>(
         lease.assertActive();
         options?.onPhase?.('checking');
         const check = await lease.native(deps.checkForUpdate);
-        if (!check.isAvailable) return null;
+        if (!check.isAvailable) {
+          return null;
+        }
         lease.assertActive();
         options?.onPhase?.('downloading');
         const fetched = await lease.native(deps.fetchUpdate);
@@ -30,12 +32,18 @@ export async function performChangelogUpdate<Receipt, FetchResult>(
       { timeoutMs: options?.timeoutMs ?? 30_000 },
     );
     options?.onPhase?.('idle');
-    if (receipt === null) return { result: 'up-to-date' };
-    if (!(await deps.confirm())) return { result: 'cancelled' };
+    if (receipt === null) {
+      return { result: 'up-to-date' };
+    }
+    if (!(await deps.confirm())) {
+      return { result: 'cancelled' };
+    }
     const result = await deps.runOperation(
       async (lease): Promise<'stale' | 'reloaded'> => {
         lease.assertActive();
-        if (!deps.isReloadReceiptCurrent(receipt)) return 'stale';
+        if (!deps.isReloadReceiptCurrent(receipt)) {
+          return 'stale';
+        }
         await lease.reload(deps.reload);
         return 'reloaded';
       },

@@ -96,16 +96,22 @@ vi.mock('@expo/ui/jetpack-compose', () => {
     },
     Box: ({ children, modifiers }: { children?: ReactNode; modifiers: Modifier[] }) => {
       const sizeHandler = modifiers.find((modifier) => modifier.kind === 'onSizeChanged')?.arguments[0];
-      if (typeof sizeHandler === 'function') native.railContainer = { modifiers };
+      if (typeof sizeHandler === 'function') {
+        native.railContainer = { modifiers };
+      }
       useEffect(() => {
-        if (native.autoLayout && typeof sizeHandler === 'function') sizeHandler({ width: 320, height: 72 });
+        if (native.autoLayout && typeof sizeHandler === 'function') {
+          sizeHandler({ width: 320, height: 72 });
+        }
       }, [sizeHandler]);
       const gesture = modifiers.find((modifier) => modifier.kind === 'combinedClickable')?.arguments[0] as {
         onClick: () => void;
         onLongClick?: () => void;
       };
       const state = modifiers.find((modifier) => modifier.kind === 'semantics')?.arguments[0] as { selected: boolean };
-      if (!gesture) return createElement('div', null, children);
+      if (!gesture) {
+        return createElement('div', null, children);
+      }
       return createElement(
         'button',
         { onClick: gesture.onClick, onContextMenu: gesture.onLongClick, 'aria-pressed': state.selected },
@@ -183,7 +189,9 @@ afterEach(cleanup);
 function reportRailSize(width: number, height: number) {
   const modifiers = native.railContainer?.modifiers ?? [];
   const handler = modifiers.find((modifier) => modifier.kind === 'onSizeChanged')?.arguments[0];
-  if (typeof handler !== 'function') throw new Error('Expected native rail size callback');
+  if (typeof handler !== 'function') {
+    throw new Error('Expected native rail size callback');
+  }
   handler({ width, height });
 }
 describe('Android native filter form', () => {
@@ -244,7 +252,9 @@ describe('Android native filter form', () => {
     render(<ClimbFilterForm model={model({})} onNameFocus={focus} />);
     expect(native.name?.autoFocus).not.toBe(true);
     const onFocusChanged = native.name?.onFocusChanged;
-    if (typeof onFocusChanged !== 'function') throw new Error('Expected native name focus handler');
+    if (typeof onFocusChanged !== 'function') {
+      throw new Error('Expected native name focus handler');
+    }
     act(() => onFocusChanged(true));
     expect(focus).toHaveBeenCalledOnce();
   });

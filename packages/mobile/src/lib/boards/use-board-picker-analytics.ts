@@ -51,8 +51,12 @@ export function pickerNearbyResultCount({
   outcome: FirstBoardGymState;
   resultCount: number;
 }): number | null {
-  if (outcome === 'found') return resultCount;
-  if (outcome === 'none_nearby') return 0;
+  if (outcome === 'found') {
+    return resultCount;
+  }
+  if (outcome === 'none_nearby') {
+    return 0;
+  }
   return null;
 }
 
@@ -114,7 +118,9 @@ export function useBoardPickerAnalytics({
   const analyticsReturnTo = boardReturnToRoute(returnTo);
 
   useEffect(() => {
-    if (!trackOpened || opened.current || locationPending || (activeBoard === undefined && !restoreFailed)) return;
+    if (!trackOpened || opened.current || locationPending || (activeBoard === undefined && !restoreFailed)) {
+      return;
+    }
     opened.current = true;
     track(SHARED_EVENTS.BoardPickerOpened, {
       source,

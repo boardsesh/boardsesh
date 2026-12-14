@@ -50,19 +50,25 @@ export function buildNewBenchmarksShelf(
   shelves: readonly NewBenchmarkShelf[] | undefined,
   seenAtByFit: (fitKey: string) => string | null,
 ): NewBenchmarksShelfModel | null {
-  if (!shelves) return null;
+  if (!shelves) {
+    return null;
+  }
   const shown = shelves.filter(
     (shelf) =>
       shelf.climbs.length > 0 && shelf.boards.length > 0 && isUnseen(shelf.newestMarkedAt, seenAtByFit(shelf.fitKey)),
   );
-  if (shown.length === 0) return null;
+  if (shown.length === 0) {
+    return null;
+  }
 
   const rows: NewBenchmarkRow[] = [];
   for (let depth = 0; rows.length < NEW_BENCHMARKS_SHELF_ROWS; depth += 1) {
     let added = false;
     for (const shelf of shown) {
       const entry = shelf.climbs[depth];
-      if (!entry || rows.length >= NEW_BENCHMARKS_SHELF_ROWS) continue;
+      if (!entry || rows.length >= NEW_BENCHMARKS_SHELF_ROWS) {
+        continue;
+      }
       rows.push({
         key: `${shelf.fitKey}\u0000${entry.climb.uuid}\u0000${entry.angle}`,
         entry,
@@ -71,7 +77,9 @@ export function buildNewBenchmarksShelf(
       });
       added = true;
     }
-    if (!added) break;
+    if (!added) {
+      break;
+    }
   }
 
   const terms = new Set(shown.map(termOf));
@@ -104,8 +112,12 @@ export type NewBenchmarksListItem =
   | { kind: 'row'; key: string; row: NewBenchmarkRow; position: NewBenchmarkCardPosition };
 
 function cardPosition(index: number, count: number): NewBenchmarkCardPosition {
-  if (count === 1) return 'only';
-  if (index === 0) return 'first';
+  if (count === 1) {
+    return 'only';
+  }
+  if (index === 0) {
+    return 'first';
+  }
   return index === count - 1 ? 'last' : 'middle';
 }
 
@@ -117,7 +129,9 @@ function cardPosition(index: number, count: number): NewBenchmarkCardPosition {
 export function buildNewBenchmarksListItems(shelves: readonly NewBenchmarkShelf[]): NewBenchmarksListItem[] {
   const items: NewBenchmarksListItem[] = [];
   for (const shelf of shelves) {
-    if (shelf.climbs.length === 0 || shelf.boards.length === 0) continue;
+    if (shelf.climbs.length === 0 || shelf.boards.length === 0) {
+      continue;
+    }
     const benchmarkTerm = termOf(shelf);
     items.push({
       kind: 'header',

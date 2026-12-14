@@ -31,7 +31,9 @@ function slotBorrowsStep(slot: PreviewSlot, step: number): boolean {
  */
 export function borrowedGrade(grades: GeneratorGradeScale, grade: number, step: number): number | null {
   const position = grades.findIndex((entry) => entry.difficulty_id === grade);
-  if (position === -1) return null;
+  if (position === -1) {
+    return null;
+  }
   return grades[position + step]?.difficulty_id ?? null;
 }
 
@@ -41,7 +43,9 @@ export function borrowScaleFor(grades: GeneratorGradeScale): GeneratorGradeScale
 
 /** The other grades in `slot`'s band (`PreviewSlot.band`), nearest first. Empty without a band. */
 export function bandMates(slot: PreviewSlot): number[] {
-  if (!slot.band) return [];
+  if (!slot.band) {
+    return [];
+  }
   return slot.band
     .filter((grade) => grade !== slot.grade)
     .sort((left, right) => Math.abs(left - slot.grade) - Math.abs(right - slot.grade) || left - right);
@@ -61,14 +65,18 @@ export function borrowSources(
   const sources: PreviewSlot[] = mates.map((grade) => ({ ...slot, grade }));
   for (const step of steps) {
     const source = borrowSlotAt(slot, grades, step);
-    if (source && !mates.includes(source.grade)) sources.push(source);
+    if (source && !mates.includes(source.grade)) {
+      sources.push(source);
+    }
   }
   return sources;
 }
 
 /** `slot` moved `step` places along `grades`, or null when it may not borrow there or the scale ends. */
 export function borrowSlotAt(slot: PreviewSlot, grades: GeneratorGradeScale, step: number): PreviewSlot | null {
-  if (!slotBorrowsStep(slot, step)) return null;
+  if (!slotBorrowsStep(slot, step)) {
+    return null;
+  }
   const grade = borrowedGrade(grades, slot.grade, step);
   return grade === null ? null : { ...slot, grade };
 }

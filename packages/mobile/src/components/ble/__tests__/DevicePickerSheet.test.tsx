@@ -75,8 +75,12 @@ vi.mock('@expo/ui/community/bottom-sheet', () => ({
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, opts?: { count?: number; board?: string }) => {
-      if (opts?.count != null) return `${key}:${opts.count}`;
-      if (opts?.board != null) return `${key}:${opts.board}`;
+      if (opts?.count != null) {
+        return `${key}:${opts.count}`;
+      }
+      if (opts?.board != null) {
+        return `${key}:${opts.board}`;
+      }
       return key;
     },
   }),

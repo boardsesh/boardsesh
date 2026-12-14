@@ -99,7 +99,9 @@ export const CLIMB_ROW_PRESETS = {
 export function matchClimbRowPreset(display: ClimbRowDisplay): ClimbRowPresetId | 'custom' {
   for (const presetId of CLIMB_ROW_PRESET_IDS) {
     const preset: ClimbRowPresetFields = CLIMB_ROW_PRESETS[presetId];
-    if (CLIMB_ROW_PRESET_FIELD_IDS.every((fieldId) => preset[fieldId] === display[fieldId])) return presetId;
+    if (CLIMB_ROW_PRESET_FIELD_IDS.every((fieldId) => preset[fieldId] === display[fieldId])) {
+      return presetId;
+    }
   }
   return 'custom';
 }
@@ -176,7 +178,9 @@ export function resolveClimbRowDisplay(overrides: ClimbRowOverrides): ClimbRowDi
   const display = { ...DEFAULT_CLIMB_ROW_DISPLAY };
   for (const fieldId of CLIMB_ROW_FIELD_IDS) {
     const override = overrides[fieldId];
-    if (typeof override === 'boolean') display[fieldId] = override;
+    if (typeof override === 'boolean') {
+      display[fieldId] = override;
+    }
   }
   return Object.freeze(display);
 }
@@ -184,7 +188,9 @@ export function resolveClimbRowDisplay(overrides: ClimbRowOverrides): ClimbRowDi
 /** The row minus `quickActions`: the part a preset, or a remembered mix, describes. */
 function contentFieldsOf(display: ClimbRowDisplay): Record<ClimbRowPresetFieldId, boolean> {
   const contentFields: Record<ClimbRowPresetFieldId, boolean> = { ...CLIMB_ROW_PRESETS.default };
-  for (const fieldId of CLIMB_ROW_PRESET_FIELD_IDS) contentFields[fieldId] = display[fieldId];
+  for (const fieldId of CLIMB_ROW_PRESET_FIELD_IDS) {
+    contentFields[fieldId] = display[fieldId];
+  }
   return contentFields;
 }
 
@@ -197,8 +203,12 @@ function buildStored(parts: {
 }): StoredClimbRowDisplay {
   const { lastCustom, legacy, legacyPending } = parts;
   const stored: StoredClimbRowDisplay = { version: 1, overrides: parts.overrides };
-  if (lastCustom) stored.lastCustom = lastCustom;
-  if (legacy && CLIMB_ROW_LEGACY_FIELD_IDS.some((fieldId) => legacy[fieldId] !== undefined)) stored.legacy = legacy;
+  if (lastCustom) {
+    stored.lastCustom = lastCustom;
+  }
+  if (legacy && CLIMB_ROW_LEGACY_FIELD_IDS.some((fieldId) => legacy[fieldId] !== undefined)) {
+    stored.legacy = legacy;
+  }
   if (legacyPending && CLIMB_ROW_LEGACY_FIELD_IDS.some((fieldId) => legacyPending[fieldId] !== undefined)) {
     stored.legacyPending = legacyPending;
   }
@@ -220,7 +230,9 @@ function pendingAfterDeciding(
   display: ClimbRowDisplay,
 ): ClimbRowLegacyPending {
   const owed: ClimbRowLegacyPending = { ...pending };
-  for (const fieldId of decidedFieldIds) owed[fieldId] = display[fieldId];
+  for (const fieldId of decidedFieldIds) {
+    owed[fieldId] = display[fieldId];
+  }
   return owed;
 }
 
@@ -231,10 +243,14 @@ function overridesOutsidePresets(overrides: ClimbRowOverrides): ClimbRowOverride
 
 function sanitiseOverrides(candidate: unknown): ClimbRowOverrides {
   const overrides: ClimbRowOverrides = {};
-  if (!isRecord(candidate)) return overrides;
+  if (!isRecord(candidate)) {
+    return overrides;
+  }
   for (const fieldId of CLIMB_ROW_FIELD_IDS) {
     const storedValue = candidate[fieldId];
-    if (typeof storedValue === 'boolean') overrides[fieldId] = storedValue;
+    if (typeof storedValue === 'boolean') {
+      overrides[fieldId] = storedValue;
+    }
   }
   return overrides;
 }
@@ -245,28 +261,40 @@ function sanitiseOverrides(candidate: unknown): ClimbRowOverrides {
  * after it was saved) takes the shipped default.
  */
 function sanitiseLastCustom(candidate: unknown): StoredClimbRowDisplay['lastCustom'] {
-  if (!isRecord(candidate)) return undefined;
-  if (!CLIMB_ROW_PRESET_FIELD_IDS.some((fieldId) => typeof candidate[fieldId] === 'boolean')) return undefined;
+  if (!isRecord(candidate)) {
+    return undefined;
+  }
+  if (!CLIMB_ROW_PRESET_FIELD_IDS.some((fieldId) => typeof candidate[fieldId] === 'boolean')) {
+    return undefined;
+  }
   const remembered = resolveClimbRowDisplay(sanitiseOverrides(candidate));
   return matchClimbRowPreset(remembered) === 'custom' ? contentFieldsOf(remembered) : undefined;
 }
 
 function sanitiseLegacy(candidate: unknown): StoredClimbRowDisplay['legacy'] {
-  if (!isRecord(candidate)) return undefined;
+  if (!isRecord(candidate)) {
+    return undefined;
+  }
   const legacy: ClimbRowLegacyBaselines = {};
   for (const fieldId of CLIMB_ROW_LEGACY_FIELD_IDS) {
     const baseline = candidate[fieldId];
-    if (typeof baseline === 'boolean' || baseline === null) legacy[fieldId] = baseline;
+    if (typeof baseline === 'boolean' || baseline === null) {
+      legacy[fieldId] = baseline;
+    }
   }
   return legacy;
 }
 
 function sanitiseLegacyPending(candidate: unknown): StoredClimbRowDisplay['legacyPending'] {
-  if (!isRecord(candidate)) return undefined;
+  if (!isRecord(candidate)) {
+    return undefined;
+  }
   const pending: ClimbRowLegacyPending = {};
   for (const fieldId of CLIMB_ROW_LEGACY_FIELD_IDS) {
     const owed = candidate[fieldId];
-    if (typeof owed === 'boolean') pending[fieldId] = owed;
+    if (typeof owed === 'boolean') {
+      pending[fieldId] = owed;
+    }
   }
   return pending;
 }
@@ -278,7 +306,9 @@ function sanitiseLegacyPending(candidate: unknown): StoredClimbRowDisplay['legac
  * must still draw.
  */
 export function sanitiseStoredClimbRowDisplay(stored: unknown): StoredClimbRowDisplay {
-  if (!isRecord(stored) || stored.version !== 1) return { version: 1, overrides: {} };
+  if (!isRecord(stored) || stored.version !== 1) {
+    return { version: 1, overrides: {} };
+  }
   const overrides = sanitiseOverrides(stored.overrides);
   // A remembered mix only means something while a preset is showing.
   const showsPreset = matchClimbRowPreset(resolveClimbRowDisplay(overrides)) !== 'custom';
@@ -293,13 +323,21 @@ export function sanitiseStoredClimbRowDisplay(stored: unknown): StoredClimbRowDi
 export function sameStoredClimbRowDisplay(first: StoredClimbRowDisplay, second: StoredClimbRowDisplay): boolean {
   for (const fieldId of CLIMB_ROW_LEGACY_FIELD_IDS) {
     // `undefined` (never read) and `null` (read, nothing there) are different baselines.
-    if (first.legacy?.[fieldId] !== second.legacy?.[fieldId]) return false;
-    if (first.legacyPending?.[fieldId] !== second.legacyPending?.[fieldId]) return false;
+    if (first.legacy?.[fieldId] !== second.legacy?.[fieldId]) {
+      return false;
+    }
+    if (first.legacyPending?.[fieldId] !== second.legacyPending?.[fieldId]) {
+      return false;
+    }
   }
-  if (!CLIMB_ROW_FIELD_IDS.every((fieldId) => first.overrides[fieldId] === second.overrides[fieldId])) return false;
+  if (!CLIMB_ROW_FIELD_IDS.every((fieldId) => first.overrides[fieldId] === second.overrides[fieldId])) {
+    return false;
+  }
   const firstCustom = first.lastCustom;
   const secondCustom = second.lastCustom;
-  if (!firstCustom || !secondCustom) return firstCustom === secondCustom;
+  if (!firstCustom || !secondCustom) {
+    return firstCustom === secondCustom;
+  }
   return CLIMB_ROW_PRESET_FIELD_IDS.every((fieldId) => firstCustom[fieldId] === secondCustom[fieldId]);
 }
 
@@ -337,7 +375,9 @@ export function withClimbRowPreset(stored: StoredClimbRowDisplay, presetId: Clim
   const lastCustom =
     matchClimbRowPreset(currentDisplay) === 'custom' ? contentFieldsOf(currentDisplay) : stored.lastCustom;
   const overrides = overridesOutsidePresets(stored.overrides);
-  if (presetId !== 'default') Object.assign(overrides, CLIMB_ROW_PRESETS[presetId]);
+  if (presetId !== 'default') {
+    Object.assign(overrides, CLIMB_ROW_PRESETS[presetId]);
+  }
   return buildStored({
     overrides,
     lastCustom,
@@ -352,7 +392,9 @@ export function withClimbRowPreset(stored: StoredClimbRowDisplay, presetId: Clim
 
 /** The remembered hand-made mix, back on screen. No remembered mix: no change. */
 export function withClimbRowLastCustomRestored(stored: StoredClimbRowDisplay): StoredClimbRowDisplay {
-  if (!stored.lastCustom) return stored;
+  if (!stored.lastCustom) {
+    return stored;
+  }
   const overrides = { ...overridesOutsidePresets(stored.overrides), ...stored.lastCustom };
   return buildStored({
     overrides,
@@ -395,7 +437,9 @@ export function withClimbRowLegacyRead(
     const read = typeof legacyValue === 'boolean' ? legacyValue : null;
     const owed = stored.legacyPending?.[fieldId];
     if (owed !== undefined) {
-      if (read !== owed) legacyPending[fieldId] = owed;
+      if (read !== owed) {
+        legacyPending[fieldId] = owed;
+      }
     } else if (read !== null && legacy[fieldId] !== read) {
       overrides[fieldId] = read;
     }
@@ -404,7 +448,9 @@ export function withClimbRowLegacyRead(
   const display = resolveClimbRowDisplay(overrides);
   for (const fieldId of CLIMB_ROW_LEGACY_FIELD_IDS) {
     const shownByOlderBuild = legacy[fieldId] ?? CLIMB_ROW_LEGACY_KEY_DEFAULTS[fieldId];
-    if (shownByOlderBuild !== display[fieldId]) legacyPending[fieldId] = display[fieldId];
+    if (shownByOlderBuild !== display[fieldId]) {
+      legacyPending[fieldId] = display[fieldId];
+    }
   }
   const showsPreset = matchClimbRowPreset(display) !== 'custom';
   return buildStored({ overrides, lastCustom: showsPreset ? stored.lastCustom : undefined, legacy, legacyPending });
@@ -421,11 +467,15 @@ export function withClimbRowLegacyMirrored(
   fieldId: ClimbRowLegacyFieldId,
   value: boolean,
 ): StoredClimbRowDisplay {
-  if (stored.legacyPending?.[fieldId] !== value) return stored;
+  if (stored.legacyPending?.[fieldId] !== value) {
+    return stored;
+  }
   const legacyPending: ClimbRowLegacyPending = {};
   for (const otherFieldId of CLIMB_ROW_LEGACY_FIELD_IDS) {
     const owed = stored.legacyPending[otherFieldId];
-    if (otherFieldId !== fieldId && owed !== undefined) legacyPending[otherFieldId] = owed;
+    if (otherFieldId !== fieldId && owed !== undefined) {
+      legacyPending[otherFieldId] = owed;
+    }
   }
   return buildStored({
     overrides: stored.overrides,

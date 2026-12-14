@@ -21,6 +21,8 @@ export function useHasBeenFocused(): boolean {
   const [hasBeenFocused, setHasBeenFocused] = useState(isFocused);
   // Render-phase update of this component's own state: React re-runs the render
   // with the latched value before committing, so no extra commit is spent.
-  if (isFocused && !hasBeenFocused) setHasBeenFocused(true);
+  if (isFocused && !hasBeenFocused) {
+    setHasBeenFocused(true);
+  }
   return hasBeenFocused || isFocused;
 }

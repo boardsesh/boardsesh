@@ -23,7 +23,9 @@ import {
  */
 export function NativeTabContentInsetProbe() {
   const nativeTabBar = useNativeTabBar();
-  if (!nativeTabBar) return null;
+  if (!nativeTabBar) {
+    return null;
+  }
   return <NativeTabContentInsetPublisher />;
 }
 
@@ -43,12 +45,16 @@ function NativeTabContentInsetPublisher() {
   );
 
   useEffect(() => {
-    if (!isFocused) return;
+    if (!isFocused) {
+      return;
+    }
     publishNativeTabContentInsetBottom(insets.bottom);
   }, [isFocused, insets.bottom]);
 
   useEffect(() => {
-    if (!isFocused) return;
+    if (!isFocused) {
+      return;
+    }
     publishNativeTabContentInsetSides(insets.left, insets.right);
   }, [isFocused, insets.left, insets.right]);
 

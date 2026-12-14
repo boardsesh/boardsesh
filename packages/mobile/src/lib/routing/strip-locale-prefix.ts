@@ -26,14 +26,20 @@ const localeSegments: ReadonlySet<string> = new Set<string>(SUPPORTED_LOCALES);
  * `null` rather than handing back `/`.
  */
 export function stripLocalePrefix(path: string | null | undefined): string | null {
-  if (!path) return null;
+  if (!path) {
+    return null;
+  }
   const segments = path.split('/');
   // A leading slash leaves an empty first element; tolerate a path without one.
   const localeIndex = segments[0] === '' ? 1 : 0;
   const firstSegment = segments[localeIndex];
-  if (firstSegment === undefined || !localeSegments.has(firstSegment)) return null;
+  if (firstSegment === undefined || !localeSegments.has(firstSegment)) {
+    return null;
+  }
   // `/es` and `/es/` carry no destination of their own.
   const rest = segments.slice(localeIndex + 1).join('/');
-  if (rest === '') return null;
+  if (rest === '') {
+    return null;
+  }
   return `/${rest}`;
 }

@@ -9,10 +9,14 @@
 import { File } from 'expo-file-system';
 
 export function discardLocalPhoto(uri: string | null | undefined): void {
-  if (!uri || !uri.startsWith('file:')) return;
+  if (!uri || !uri.startsWith('file:')) {
+    return;
+  }
   try {
     const file = new File(uri);
-    if (file.exists) file.delete();
+    if (file.exists) {
+      file.delete();
+    }
   } catch {
     // Already gone, or never ours to delete. Either way there is nothing to do.
   }

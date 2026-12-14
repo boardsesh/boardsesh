@@ -19,7 +19,9 @@ import type { PlaylistCreateAudience } from './use-playlist-create-audience';
  * for a layout the bundled tables do not know.
  */
 export function playlistAudienceBoardLabel(boardName: string, layoutId: number): string | null {
-  if (boardName === 'spray') return null;
+  if (boardName === 'spray') {
+    return null;
+  }
   const label = getLayoutDisplayName(boardName, layoutId);
   return label === `${formatBoardDisplayName(boardName)} (Layout ${layoutId})` ? null : label;
 }
@@ -31,9 +33,15 @@ export function playlistAudienceCaption(
   audience: PrivacyAudience,
   board: PlaylistAudienceBoard | null | undefined,
 ): string {
-  if (audience === 'followers') return t('create.audience.followers');
-  if (audience === 'only_me') return t('create.audience.onlyMe');
-  if (board?.boardType === 'spray') return t('create.audience.publicSpraywall');
+  if (audience === 'followers') {
+    return t('create.audience.followers');
+  }
+  if (audience === 'only_me') {
+    return t('create.audience.onlyMe');
+  }
+  if (board?.boardType === 'spray') {
+    return t('create.audience.publicSpraywall');
+  }
   const boardLabel = board ? playlistAudienceBoardLabel(board.boardType, board.layoutId) : null;
   return boardLabel ? t('create.audience.public', { board: boardLabel }) : t('create.audience.publicThisBoard');
 }
@@ -57,7 +65,9 @@ export function PlaylistAudienceCaption({
   const { t: tSettings } = useTranslation('settings');
   const { systemColors } = useTheme();
   const [pickerOpen, setPickerOpen] = useState(false);
-  if (audience.loading) return null;
+  if (audience.loading) {
+    return null;
+  }
   return (
     <View style={styles.container}>
       {audience.revisionChanged ? (
@@ -75,7 +85,9 @@ export function PlaylistAudienceCaption({
           disabled={disabled}
           defaultExpanded
           onExpandedChange={(expanded) => {
-            if (!expanded) setPickerOpen(false);
+            if (!expanded) {
+              setPickerOpen(false);
+            }
           }}
         />
       ) : (

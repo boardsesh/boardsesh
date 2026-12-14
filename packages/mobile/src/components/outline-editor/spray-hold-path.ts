@@ -16,7 +16,9 @@ const cachedPaths = new WeakMap<HoldGeometry, string>();
 
 export function cachedHoldPathData(hold: HoldGeometry): string {
   const cached = cachedPaths.get(hold);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) {
+    return cached;
+  }
   const path = holdPathData(hold);
   cachedPaths.set(hold, path);
   return path;

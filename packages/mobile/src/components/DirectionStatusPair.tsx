@@ -55,7 +55,9 @@ export const DirectionStatusPair = memo(function DirectionStatusPair({
   maxFontSizeMultiplier,
 }: DirectionStatusPairProps) {
   const { systemColors } = useTheme();
-  if (!originalStatus && !mirrorStatus) return null;
+  if (!originalStatus && !mirrorStatus) {
+    return null;
+  }
   const color = systemColors.secondaryLabel;
   const capProps = maxFontSizeMultiplier === undefined ? null : { maxFontSizeMultiplier };
   return (

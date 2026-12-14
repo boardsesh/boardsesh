@@ -52,8 +52,12 @@ const MODE_EMPTY_KEYS: Record<ConnectionsMode, (t: Translate) => string> = {
 type ConnectionsMode = 'followers' | 'following' | 'newFollowers';
 
 function toConnectionsMode(mode: string | undefined): ConnectionsMode {
-  if (mode === 'following') return 'following';
-  if (mode === 'newFollowers') return 'newFollowers';
+  if (mode === 'following') {
+    return 'following';
+  }
+  if (mode === 'newFollowers') {
+    return 'newFollowers';
+  }
   return 'followers';
 }
 
@@ -99,14 +103,18 @@ export default function ConnectionsScreen() {
 
   const handleToggleFollow = useCallback(
     (person: PublicUserProfile) => {
-      if (person.id === currentUserId) return;
+      if (person.id === currentUserId) {
+        return;
+      }
       toggleFollow.mutate({ userId: person.id, isFollowedByMe: person.isFollowedByMe });
     },
     [currentUserId, toggleFollow],
   );
 
   const handleEndReached = useCallback(() => {
-    if (activeQuery.hasNextPage && !activeQuery.isFetchingNextPage) void activeQuery.fetchNextPage();
+    if (activeQuery.hasNextPage && !activeQuery.isFetchingNextPage) {
+      void activeQuery.fetchNextPage();
+    }
   }, [activeQuery]);
 
   const renderItem = useCallback(

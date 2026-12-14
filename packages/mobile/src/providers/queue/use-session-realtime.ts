@@ -53,7 +53,9 @@ const JOIN_SESSION_RETRY_BACKOFF_MS = [1_000, 2_500, 5_000] as const;
 // while JOIN_SESSION rebinds the fresh connection context in parallel.
 
 function getCloseEventCode(closeEvent: unknown): number | null {
-  if (typeof closeEvent !== 'object' || closeEvent === null || !('code' in closeEvent)) return null;
+  if (typeof closeEvent !== 'object' || closeEvent === null || !('code' in closeEvent)) {
+    return null;
+  }
   return typeof closeEvent.code === 'number' ? closeEvent.code : null;
 }
 
@@ -110,7 +112,9 @@ function toSyncQueueEvent(event: QueueUpdateEvent): QueueSyncGateEvent {
  * own FullSync. Every other action passes through untouched.
  */
 function tagSnapshotWithSession(action: QueueAction, sessionId: string, live: boolean): QueueAction {
-  if (action.type !== 'INITIAL_QUEUE_DATA') return action;
+  if (action.type !== 'INITIAL_QUEUE_DATA') {
+    return action;
+  }
   return { ...action, payload: { ...action.payload, sessionId, live } };
 }
 
@@ -314,9 +318,13 @@ export function useSessionRealtime({
     // FullSync triggered it, so counting it would overcount by one per local
     // queue edit that lands mid-push.
     const reSeedQueueAfterFailedSeed = (triggeredByFullSync = false) => {
-      if (reSeedInFlight) return;
+      if (reSeedInFlight) {
+        return;
+      }
       const { queue, currentClimbQueueItem, historyCount } = stateRef.current;
-      if (queue.length === 0 && currentClimbQueueItem == null) return;
+      if (queue.length === 0 && currentClimbQueueItem == null) {
+        return;
+      }
       if (triggeredByFullSync) {
         track(SHARED_EVENTS.QueueSeedFullSyncGuarded, {
           boardName: activeBoardRef.current?.boardType,
@@ -334,7 +342,9 @@ export function useSessionRealtime({
         .current(reSeedPayload.queue, currentClimbQueueItem ?? undefined, reSeedPayload.historyCount)
         .then(() => {
           reSeedInFlight = false;
-          if (!isCurrent() || sessionIdRef.current !== sessionId) return;
+          if (!isCurrent() || sessionIdRef.current !== sessionId) {
+            return;
+          }
           const { queue: latestQueue, currentClimbQueueItem: latestCurrent } = stateRef.current;
           const latestHash = computeQueueStateHashOrdered(latestQueue, latestCurrent?.uuid ?? null);
           if (latestHash !== pushedHash) {
@@ -350,7 +360,9 @@ export function useSessionRealtime({
         })
         .catch((reSeedError) => {
           reSeedInFlight = false;
-          if (__DEV__) console.warn('[queue] session queue re-seed failed', reSeedError);
+          if (__DEV__) {
+            console.warn('[queue] session queue re-seed failed', reSeedError);
+          }
           reportHandledError(reSeedError, { tags: { source: 'startSessionSeed', op: 'reseed' } });
           // Flag stays set: the next reconnect's empty FullSync retries.
         });
@@ -373,7 +385,9 @@ export function useSessionRealtime({
     let joinDeferredForConnectivity = false;
 
     const clearJoinRetryTimer = () => {
-      if (!joinRetryTimer) return;
+      if (!joinRetryTimer) {
+        return;
+      }
       clearTimeout(joinRetryTimer);
       joinRetryTimer = null;
     };
@@ -391,7 +405,9 @@ export function useSessionRealtime({
     };
 
     const logJoinFailure = (err: unknown) => {
-      if (__DEV__) console.warn('[queue] joinSession failed', err);
+      if (__DEV__) {
+        console.warn('[queue] joinSession failed', err);
+      }
     };
 
     // Follow a session boardPath's angle onto our own active board. Shared by the
@@ -407,28 +423,46 @@ export function useSessionRealtime({
       // — the angle table differs per board, so never cross boards.
       const named = parseNamedBoardPath(boardPath);
       if (named) {
-        if (named.angle == null) return;
+        if (named.angle == null) {
+          return;
+        }
         const nextNamedAngle = named.angle;
         void (async () => {
           const stored = await getStoredActiveBoard();
-          if (!isCurrent() || sessionIdRef.current !== sessionId) return;
-          if (!stored || stored.angle === nextNamedAngle) return;
-          if (stored.isAngleAdjustable === false) return;
-          if (!stored.slug || stored.slug !== named.slug) return;
+          if (!isCurrent() || sessionIdRef.current !== sessionId) {
+            return;
+          }
+          if (!stored || stored.angle === nextNamedAngle) {
+            return;
+          }
+          if (stored.isAngleAdjustable === false) {
+            return;
+          }
+          if (!stored.slug || stored.slug !== named.slug) {
+            return;
+          }
           await setActiveBoardRef.current({ ...stored, angle: nextNamedAngle });
         })();
         return;
       }
       const parsed = parseBoardPath(boardPath);
-      if (!parsed || parsed.angle == null) return;
+      if (!parsed || parsed.angle == null) {
+        return;
+      }
       const nextAngle = parsed.angle;
       void (async () => {
         const stored = await getStoredActiveBoard();
-        if (!isCurrent() || sessionIdRef.current !== sessionId) return;
-        if (!stored || stored.angle === nextAngle) return;
+        if (!isCurrent() || sessionIdRef.current !== sessionId) {
+          return;
+        }
+        if (!stored || stored.angle === nextAngle) {
+          return;
+        }
         // Never override a fixed-angle board (mirrors handleAngleChange's local
         // guard) — a peer can't change an angle the board can't be set to.
-        if (stored.isAngleAdjustable === false) return;
+        if (stored.isAngleAdjustable === false) {
+          return;
+        }
         // Follow ONLY the angle, and only when the peer is on the SAME board. A
         // mixed-board session must not push a foreign angle (board angle tables
         // differ, e.g. MoonBoard only allows 25°/40°).
@@ -452,7 +486,9 @@ export function useSessionRealtime({
       joinRetryCount++;
       joinRetryTimer = setTimeout(() => {
         joinRetryTimer = null;
-        if (!isCurrent() || failedStartToken !== subscriptionStartToken || sessionIdRef.current !== sessionId) return;
+        if (!isCurrent() || failedStartToken !== subscriptionStartToken || sessionIdRef.current !== sessionId) {
+          return;
+        }
         void startJoinedSubscriptions(preserveExistingSubscriptions);
       }, retryDelayMs);
     };
@@ -526,8 +562,12 @@ export function useSessionRealtime({
     // disposal notice below (defensive), so its join cannot be trusted either.
     const bindCurrentClient = (): Client => {
       const client = getWsClient();
-      if (client === boundClient) return client;
-      if (boundClient !== null) releaseBoundClient();
+      if (client === boundClient) {
+        return client;
+      }
+      if (boundClient !== null) {
+        releaseBoundClient();
+      }
       boundClient = client;
       const unsubscribeClosed = client.on('closed', handleClientClosed);
       const unsubscribeConnected = client.on('connected', handleClientConnected);
@@ -539,7 +579,9 @@ export function useSessionRealtime({
     };
 
     const startJoinedSubscriptions = async (preserveExistingSubscriptions = false) => {
-      if (!isCurrent()) return;
+      if (!isCurrent()) {
+        return;
+      }
       // While backgrounded the socket is suspended: defer the join instead of
       // firing one that can only time out (#3605). Supersede any in-flight join
       // (bump the token), tear down subscriptions, and let the AppState listener
@@ -593,7 +635,9 @@ export function useSessionRealtime({
       try {
         await ensureJoined(sessionId);
       } catch (joinError) {
-        if (!isCurrent() || currentStartToken !== subscriptionStartToken || sessionIdRef.current !== sessionId) return;
+        if (!isCurrent() || currentStartToken !== subscriptionStartToken || sessionIdRef.current !== sessionId) {
+          return;
+        }
         // A join in flight when the app backgrounds can't complete over the
         // suspended socket and hits the 30s timeout (#3605). That's expected,
         // not a defect: skip the toast + error report and defer — the AppState
@@ -618,7 +662,9 @@ export function useSessionRealtime({
         if (joinError instanceof GraphQLOperationError && joinError.extensions?.code === 'SESSION_ENDED') {
           void rememberIntegrationSessionEnd(sessionId)
             .then(() => {
-              if (isCurrent() && sessionIdRef.current === sessionId) return clearSessionRef.current();
+              if (isCurrent() && sessionIdRef.current === sessionId) {
+                return clearSessionRef.current();
+              }
             })
             .catch((error: unknown) => {
               reportHandledError(error, { tags: { source: 'integration', op: 'capture-session-end' } });
@@ -650,7 +696,9 @@ export function useSessionRealtime({
         return;
       }
 
-      if (!isCurrent() || currentStartToken !== subscriptionStartToken || sessionIdRef.current !== sessionId) return;
+      if (!isCurrent() || currentStartToken !== subscriptionStartToken || sessionIdRef.current !== sessionId) {
+        return;
+      }
       joinRetryCount = 0;
       joinedOnBoundConnection = true;
 
@@ -668,8 +716,12 @@ export function useSessionRealtime({
         },
         {
           next: (data) => {
-            if (!isCurrent() || sessionIdRef.current !== sessionId) return;
-            if (!data?.queueUpdates) return;
+            if (!isCurrent() || sessionIdRef.current !== sessionId) {
+              return;
+            }
+            if (!data?.queueUpdates) {
+              return;
+            }
             const event = data.queueUpdates;
             // PlaybackStateChanged is a first-class wire variant but carries no
             // queue state. Forward it to route-playback listeners, then stop
@@ -679,7 +731,9 @@ export function useSessionRealtime({
                 try {
                   listener(event);
                 } catch (listenerError) {
-                  if (__DEV__) console.warn('[queue] playback-event listener threw', listenerError);
+                  if (__DEV__) {
+                    console.warn('[queue] playback-event listener threw', listenerError);
+                  }
                 }
               }
               return;
@@ -706,7 +760,9 @@ export function useSessionRealtime({
               const { queue: localQueue, currentClimbQueueItem: localCurrent } = stateRef.current;
               const hasLocalQueue = localQueue.length > 0 || localCurrent != null;
               if (isEmptyRoom && hasLocalQueue) {
-                if (__DEV__) console.warn('[queue] guarding empty FullSync after failed seed; re-seeding');
+                if (__DEV__) {
+                  console.warn('[queue] guarding empty FullSync after failed seed; re-seeding');
+                }
                 reSeedQueueAfterFailedSeed(true);
                 return;
               }
@@ -725,7 +781,9 @@ export function useSessionRealtime({
             const gateEvent = toSyncQueueEvent(event);
             const decision = gate.evaluateIncoming(gateEvent);
             if (decision === 'ignore-stale') {
-              if (__DEV__) console.info('[queue] ignoring stale queue event', event.__typename, gateEvent.sequence);
+              if (__DEV__) {
+                console.info('[queue] ignoring stale queue event', event.__typename, gateEvent.sequence);
+              }
               track(SHARED_EVENTS.QueueSyncStaleEventIgnored, {
                 eventType: event.__typename,
                 sequence: gateEvent.sequence ?? null,
@@ -735,8 +793,9 @@ export function useSessionRealtime({
               return;
             }
             if (decision === 'resync-gap') {
-              if (__DEV__)
+              if (__DEV__) {
                 console.warn('[queue] sequence gap on queue event; resyncing', event.__typename, gateEvent.sequence);
+              }
               track(SHARED_EVENTS.QueueSyncGapResync, {
                 eventType: event.__typename,
                 sequence: gateEvent.sequence ?? null,
@@ -758,7 +817,9 @@ export function useSessionRealtime({
             // a QueueItemAdded with a null item payload still consumes its
             // sequence slot).
             gate.noteApplied(gateEvent);
-            if (result.kind !== 'dispatch') return;
+            if (result.kind !== 'dispatch') {
+              return;
+            }
             const action = {
               ...tagSnapshotWithSession(result.action, sessionId, joinedOnBoundConnection),
               serverSequence: gateEvent.sequence ?? undefined,
@@ -805,7 +866,9 @@ export function useSessionRealtime({
             dispatch(action);
             // A FullSync on a joined connection is applied: from here every
             // change in the session reaches this phone as an event.
-            if (event.__typename === 'FullSync' && joinedOnBoundConnection) queueStreamLiveRef.current = true;
+            if (event.__typename === 'FullSync' && joinedOnBoundConnection) {
+              queueStreamLiveRef.current = true;
+            }
             switch (result.eventType) {
               case 'QueueItemAdded': {
                 // The server echoes our own adds back to us. A locally
@@ -892,7 +955,9 @@ export function useSessionRealtime({
             }
           },
           error: (subscriptionError) => {
-            if (!isCurrent()) return;
+            if (!isCurrent()) {
+              return;
+            }
             if (
               currentStartToken === subscriptionStartToken &&
               attributionServerRef.current &&
@@ -939,17 +1004,25 @@ export function useSessionRealtime({
         },
         {
           next: (data) => {
-            if (!isCurrent()) return;
+            if (!isCurrent()) {
+              return;
+            }
             const event = data?.sessionUpdates;
-            if (!event) return;
-            if (!isCurrent() || sessionIdRef.current !== sessionId) return;
+            if (!event) {
+              return;
+            }
+            if (!isCurrent() || sessionIdRef.current !== sessionId) {
+              return;
+            }
 
             // The crew's shared rest clock (#5382), its subscribe seed included.
             // Not roster state, so it never reaches the runtime mapper: the
             // rest-timer store takes it, through the revision floor and the
             // adoption rule in lib/crew-rest-cadence.ts.
             if (event.__typename === 'SessionRestCadenceChanged') {
-              if (typeof event.revision !== 'number' || typeof event.serverNow !== 'string') return;
+              if (typeof event.revision !== 'number' || typeof event.serverNow !== 'string') {
+                return;
+              }
               handleCrewCadenceChange(
                 {
                   restCadence: event.restCadence ?? null,
@@ -990,7 +1063,9 @@ export function useSessionRealtime({
               }
               void rememberIntegrationSessionEnd(sessionId)
                 .then(() => {
-                  if (isCurrent() && sessionIdRef.current === sessionId) return clearSessionRef.current();
+                  if (isCurrent() && sessionIdRef.current === sessionId) {
+                    return clearSessionRef.current();
+                  }
                 })
                 .catch((error: unknown) => {
                   reportHandledError(error, { tags: { source: 'integration', op: 'capture-session-end' } });
@@ -1006,7 +1081,9 @@ export function useSessionRealtime({
               // this phone's own echo, so it never takes this phone's arming
               // drive live or counts toward its drive (`useDriveWallConfirms`).
               setIsSessionWallLit(true);
-              if (event.climbUuid) emitWallConfirm(event.climbUuid, 'relay');
+              if (event.climbUuid) {
+                emitWallConfirm(event.climbUuid, 'relay');
+              }
               return;
             }
 
@@ -1081,12 +1158,16 @@ export function useSessionRealtime({
               // Echo of our own change — we already applied it locally before
               // broadcasting. A null local participant id (peer event before our
               // JOIN_SESSION resolved) can't be the originator, so we apply it.
-              if (event.changedByParticipantId && event.changedByParticipantId === participantIdRef.current) return;
+              if (event.changedByParticipantId && event.changedByParticipantId === participantIdRef.current) {
+                return;
+              }
               followSessionBoardPath(event.boardPath);
             }
           },
           error: (sessionSubscriptionError) => {
-            if (!isCurrent()) return;
+            if (!isCurrent()) {
+              return;
+            }
             // Session-update stream errors were swallowed. Surface them for
             // triage (the retained subscription still drives its own reconnect).
             reportHandledError(sessionSubscriptionError, { tags: { source: 'queue-sync', op: 'sessionUpdates' } });
@@ -1121,11 +1202,15 @@ export function useSessionRealtime({
     // effect binds the doomed client and lets go of it here. Re-joining a
     // session the account just left is not this code's call.
     const unsubscribeClientDisposed = subscribeWsClientDisposed((disposedClient) => {
-      if (disposedClient !== boundClient) return;
+      if (disposedClient !== boundClient) {
+        return;
+      }
       subscriptionStartToken++;
       joinRetryCount = 0;
       releaseBoundClient();
-      if (getConnectivitySnapshot().effectiveOffline) joinDeferredForConnectivity = true;
+      if (getConnectivitySnapshot().effectiveOffline) {
+        joinDeferredForConnectivity = true;
+      }
     });
 
     // Re-run a join deferred while backgrounded once the app returns to the
@@ -1202,10 +1287,14 @@ export function useSessionRealtime({
   // so the closure never goes stale between renders — `sessionId` is the only
   // dependency, matching this file's existing ref-driven interval pattern.
   useEffect(() => {
-    if (!sessionId) return undefined;
+    if (!sessionId) {
+      return undefined;
+    }
     const verifyIntervalId = setInterval(() => {
       const gate = queueSyncGateRef.current;
-      if (!gate) return;
+      if (!gate) {
+        return;
+      }
       const { queue, currentClimbQueueItem } = stateRef.current;
       // Compute both hashes; the gate prefers the ordered (v2) comparison when
       // the server sent an ordered hash, else falls back to v1. `localHash` (v1)
@@ -1213,7 +1302,9 @@ export function useSessionRealtime({
       const localHash = computeQueueStateHash(queue, currentClimbQueueItem?.uuid ?? null);
       const localHashOrdered = computeQueueStateHashOrdered(queue, currentClimbQueueItem?.uuid ?? null);
       const result = gate.verifyLocalHash({ stateHash: localHash, stateHashOrdered: localHashOrdered });
-      if (result.verdict === 'ok') return;
+      if (result.verdict === 'ok') {
+        return;
+      }
 
       if (result.verdict === 'resync-drift') {
         if (__DEV__) {

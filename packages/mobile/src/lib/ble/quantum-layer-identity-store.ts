@@ -25,7 +25,9 @@ let sessionWriteTail: Promise<void> = Promise.resolve();
 // The v1 array could migrate through iOS backups. Leave that storage intact
 // and only arm credentials created with the device-only accessibility class.
 export function getOrCreateQuantumSoloPlayer(generateUuid: () => string = randomUUID): Promise<QuantumLocalPlayer> {
-  if (soloLoad) return soloLoad;
+  if (soloLoad) {
+    return soloLoad;
+  }
   soloLoad = (async () => {
     const stored = await SecureStore.getItemAsync(SOLO_PLAYER_KEY);
     const controllerUserUuid = stored && PLAYER_UUID.test(stored) ? stored : generateUuid();
@@ -41,7 +43,9 @@ export function getOrCreateQuantumSoloPlayer(generateUuid: () => string = random
 
 export async function getQuantumSessionPlayer(scope: QuantumSessionPlayerScope): Promise<QuantumLocalPlayer | null> {
   const raw = await SecureStore.getItemAsync(SESSION_PLAYER_KEY);
-  if (!raw) return null;
+  if (!raw) {
+    return null;
+  }
   try {
     const stored = JSON.parse(raw) as Partial<StoredSessionPlayer>;
     const uuid = stored.controllerUserUuid;
@@ -66,7 +70,9 @@ export function rememberStartedQuantumSessionPlayer(
   generateUuid: () => string = randomUUID,
 ): Promise<void> {
   const write = sessionWriteTail.then(async () => {
-    if (!isCurrent() || (await getQuantumSessionPlayer(scope)) || !isCurrent()) return;
+    if (!isCurrent() || (await getQuantumSessionPlayer(scope)) || !isCurrent()) {
+      return;
+    }
     const stored: StoredSessionPlayer = { ...scope, controllerUserUuid: generateUuid() };
     await SecureStore.setItemAsync(SESSION_PLAYER_KEY, JSON.stringify(stored), DEVICE_ONLY_OPTIONS);
   });

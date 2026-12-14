@@ -31,8 +31,11 @@ import {
 import { MoonBoardImportView, type MoonBoardImportSource } from './MoonBoardImportView';
 
 function closeScreen(): void {
-  if (router.canGoBack()) router.back();
-  else router.replace('/');
+  if (router.canGoBack()) {
+    router.back();
+  } else {
+    router.replace('/');
+  }
 }
 
 /**
@@ -76,7 +79,9 @@ export function MoonBoardImportScreen() {
 
   // Lift Connect again once the wait is over (a rate limit, MoonBoard unreachable, or a wrong login's minute).
   useEffect(() => {
-    if (state.retryAt === null) return;
+    if (state.retryAt === null) {
+      return;
+    }
     const timer = setTimeout(() => dispatch({ type: 'retry-elapsed' }), Math.max(0, state.retryAt - Date.now()));
     return () => clearTimeout(timer);
   }, [state.retryAt]);
@@ -92,10 +97,14 @@ export function MoonBoardImportScreen() {
       call: () => Promise<MoonBoardImportStatus>,
       generation: number,
     ): Promise<boolean> => {
-      if (busyRef.current !== null) return false;
+      if (busyRef.current !== null) {
+        return false;
+      }
       // Checked in the same tick as the call starts, so `authenticatedFetch`
       // sends it with this generation's credentials or not at all.
-      if (!isAuthCredentialGenerationCurrent(generation)) return false;
+      if (!isAuthCredentialGenerationCurrent(generation)) {
+        return false;
+      }
       busyRef.current = action;
       dispatch({ type: 'started', action });
       try {
@@ -116,7 +125,9 @@ export function MoonBoardImportScreen() {
         dispatch({ type: 'failed', action, failure, now: Date.now() });
         // The server knows better than this screen what is linked, and whether
         // the import is open (a closed one turns the screen to "not switched on yet").
-        if (failure.kind === 'not-linked' || failure.kind === 'not-open') void refetchStatus();
+        if (failure.kind === 'not-linked' || failure.kind === 'not-open') {
+          void refetchStatus();
+        }
         return false;
       } finally {
         busyRef.current = null;
@@ -136,7 +147,9 @@ export function MoonBoardImportScreen() {
   const step = blockedFailure ? 'load-failed' : moonBoardImportStepFor(status, statusQuery.isError);
 
   const handleConnect = useCallback(() => {
-    if (!canConnectMoonBoard(state, { username, password }, Date.now())) return;
+    if (!canConnectMoonBoard(state, { username, password }, Date.now())) {
+      return;
+    }
     const submittedPassword = password;
     // Cleared now, whatever the answer: a wrong password is typed again.
     setPassword('');
@@ -148,7 +161,9 @@ export function MoonBoardImportScreen() {
     const generation = captureAuthCredentialGeneration();
     void (async () => {
       const linked = await run('link', () => linkMoonBoardAccount(username, submittedPassword), generation);
-      if (linked && requestAfterLink) await run('request', requestMoonBoardImport, generation);
+      if (linked && requestAfterLink) {
+        await run('request', requestMoonBoardImport, generation);
+      }
     })();
   }, [password, run, state, step, username]);
 
@@ -167,7 +182,9 @@ export function MoonBoardImportScreen() {
         cancelLabel: t('aurora.moonboard.logbookImport.unlinkConfirm.cancel'),
         destructive: true,
       });
-      if (!confirmed) return;
+      if (!confirmed) {
+        return;
+      }
       if (await run('unlink', unlinkMoonBoardAccount, generation)) {
         showToast(t('aurora.moonboard.logbookImport.unlinked'), 'success');
       }

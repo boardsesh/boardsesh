@@ -24,7 +24,9 @@ const { renderView, zoomState, recorded, zoomHookOptions } = vi.hoisted(() => {
     renderView: ({ children, testID, onLayout }: ViewProps) => {
       // The carousel bails out to a bare measuring container until onLayout has
       // reported a box, so a test has to hand it one before anything else mounts.
-      if (testID === 'play-drawer-board-container') recorded.onLayout = onLayout;
+      if (testID === 'play-drawer-board-container') {
+        recorded.onLayout = onLayout;
+      }
       return createElement('div', { 'data-testid': testID }, children);
     },
     zoomState: { isZoomed: false },
@@ -51,7 +53,9 @@ vi.mock('react-native-reanimated', async () => {
     runOnUI: (worklet: (...args: unknown[]) => unknown) => worklet,
     useSharedValue: (initial: unknown) => {
       const ref = useRef<{ value: unknown } | null>(null);
-      if (ref.current === null) ref.current = { value: initial };
+      if (ref.current === null) {
+        ref.current = { value: initial };
+      }
       return ref.current;
     },
     useAnimatedStyle: (factory: () => unknown) => factory(),
@@ -153,7 +157,9 @@ const baseProps = {
 /** Report a measured board box, the way RN would once the flex box has laid out. */
 function measure(): void {
   const onLayout = recorded.onLayout;
-  if (!onLayout) throw new Error('Carousel measurement container is missing');
+  if (!onLayout) {
+    throw new Error('Carousel measurement container is missing');
+  }
   act(() => onLayout({ nativeEvent: { layout: { width: 390, height: 600 } } }));
 }
 

@@ -54,8 +54,12 @@ async function readForcedArm(): Promise<ConnectStepArm | null> {
 
 async function enrol(request: ConnectStepEnrolmentRequest): Promise<ConnectStepEnrolmentVerdict> {
   const { userId } = request;
-  if (Platform.OS === 'web') return 'unsupported_platform';
-  if (!userId) return 'profile_unavailable';
+  if (Platform.OS === 'web') {
+    return 'unsupported_platform';
+  }
+  if (!userId) {
+    return 'profile_unavailable';
+  }
 
   let phoneHasConnected: boolean;
   let existing: Awaited<ReturnType<typeof readConnectStepEnrolment>>;
@@ -102,7 +106,9 @@ async function enrol(request: ConnectStepEnrolmentRequest): Promise<ConnectStepE
   try {
     // A forced arm starts the phone from a clean slate, so a tester whose phone
     // has connected before still sees the card.
-    if (enrolment.forced) await resetFirstConnectDeviceForQa();
+    if (enrolment.forced) {
+      await resetFirstConnectDeviceForQa();
+    }
     // Written BEFORE the event: an enrolment that cannot be stored cannot hold
     // an arm either, and a climber who was never enrolled must not be counted.
     await writeConnectStepEnrolment(enrolment);

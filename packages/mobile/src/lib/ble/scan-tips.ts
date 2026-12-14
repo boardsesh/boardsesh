@@ -35,7 +35,9 @@ const MOONBOARD_ORDER: readonly ScanTip[] = ['power', 'moonboard_other_phone', '
  *   board); undefined where the scan is for any board.
  */
 export function orderScanTips(boardName: string | undefined): readonly ScanTip[] {
-  if (boardName === 'quantum') return BASIC_TIPS;
+  if (boardName === 'quantum') {
+    return BASIC_TIPS;
+  }
   return boardName === 'moonboard' ? MOONBOARD_ORDER : DEFAULT_ORDER;
 }
 

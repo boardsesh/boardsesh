@@ -17,9 +17,13 @@ export type BuildMobileFeedbackEnrichmentArgs = {
 };
 
 export function clipFeedbackString(value: string | null | undefined, maxLength: number): string | undefined {
-  if (!value) return undefined;
+  if (!value) {
+    return undefined;
+  }
   const trimmedValue = value.trim();
-  if (trimmedValue.length === 0) return undefined;
+  if (trimmedValue.length === 0) {
+    return undefined;
+  }
   return trimmedValue.length > maxLength ? trimmedValue.slice(0, maxLength) : trimmedValue;
 }
 
@@ -34,7 +38,9 @@ function compactFeedbackContext(input: FeedbackContextInput): FeedbackContextInp
 }
 
 function parseBoardSetIds(setIds: string | null | undefined): number[] | null {
-  if (!setIds) return null;
+  if (!setIds) {
+    return null;
+  }
   const parsedSetIds = setIds
     .split(',')
     .map((rawSetId) => Number.parseInt(rawSetId, 10))

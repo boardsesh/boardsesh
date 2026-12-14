@@ -68,15 +68,20 @@ export async function readTickRowsLocal(
   climbUuids: readonly string[] | undefined,
   viewerId: string,
 ): Promise<LocalTickRow[] | null> {
-  if (!(await canServeLocalUserData(db, viewerId))) return null;
+  if (!(await canServeLocalUserData(db, viewerId))) {
+    return null;
+  }
   const ownerUserId = await getLocalUserId(db);
   // Recheck the stamp after the asynchronous completeness gate. A sign-out
   // between those reads must not let the next owner's rows answer this query.
-  if (ownerUserId !== viewerId) return null;
+  if (ownerUserId !== viewerId) {
+    return null;
+  }
   const uniqueClimbUuids = climbUuids === undefined ? undefined : [...new Set(climbUuids)];
   const chunks: (string[] | undefined)[] = [];
-  if (uniqueClimbUuids === undefined) chunks.push(undefined);
-  else {
+  if (uniqueClimbUuids === undefined) {
+    chunks.push(undefined);
+  } else {
     for (let start = 0; start < uniqueClimbUuids.length; start += UUIDS_PER_STATEMENT) {
       chunks.push(uniqueClimbUuids.slice(start, start + UUIDS_PER_STATEMENT));
     }
@@ -98,7 +103,9 @@ export async function readTickRowsLocal(
          t.quality, t.difficulty, t.is_benchmark, t.comment`,
       [boardName, ...(chunk ?? []), ownerUserId],
     );
-    for (const row of rows) tickRows.push(row);
+    for (const row of rows) {
+      tickRows.push(row);
+    }
   }
   // Do not publish a partially read batch after a wipe or re-stamp while the
   // SQLite statements yielded. The caller also fences credential changes.

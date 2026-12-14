@@ -65,9 +65,13 @@ export async function isBluetoothPoweredOn(): Promise<boolean> {
  * button handler can call it bare.
  */
 export async function turnOnBluetooth(): Promise<'already_on' | 'asked'> {
-  if (Platform.OS !== 'android') return 'asked';
+  if (Platform.OS !== 'android') {
+    return 'asked';
+  }
   // Unreadable reads as off: ask anyway, the dialog says nothing harmful when it is on.
-  if (await isBluetoothPoweredOn()) return 'already_on';
+  if (await isBluetoothPoweredOn()) {
+    return 'already_on';
+  }
   for (const action of [REQUEST_ENABLE_ACTION, BLUETOOTH_SETTINGS_ACTION]) {
     try {
       await Linking.sendIntent(action);
@@ -92,19 +96,27 @@ export function watchBluetoothPoweredOn(onPoweredOn: () => void): () => void {
   let subscription: RadioStateSubscription | null = null;
   void loadBleManager()
     .then((bleManager) => {
-      if (done) return;
+      if (done) {
+        return;
+      }
       const fire = () => {
-        if (done) return;
+        if (done) {
+          return;
+        }
         done = true;
         subscription?.remove();
         subscription = null;
         onPoweredOn();
       };
       subscription = bleManager.onStateChange((radioState: string) => {
-        if (radioState === 'PoweredOn') fire();
+        if (radioState === 'PoweredOn') {
+          fire();
+        }
       }, false);
       return bleManager.state().then((radioState: string) => {
-        if (radioState === 'PoweredOn') fire();
+        if (radioState === 'PoweredOn') {
+          fire();
+        }
       });
     })
     .catch(() => {

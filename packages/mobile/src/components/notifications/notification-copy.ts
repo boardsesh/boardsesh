@@ -62,10 +62,14 @@ type ActorSource = Pick<GroupedNotification, 'actors' | 'actorCount'>;
  */
 export function actorSummary(notification: ActorSource, fallbacks: ActorFallbacks): ActorSummary {
   const { actors, actorCount } = notification;
-  if (actors.length === 0) return { kind: 'literal', text: fallbacks.primary };
+  if (actors.length === 0) {
+    return { kind: 'literal', text: fallbacks.primary };
+  }
 
   const first = actors[0].displayName || fallbacks.primary;
-  if (actorCount === 1) return { kind: 'literal', text: first };
+  if (actorCount === 1) {
+    return { kind: 'literal', text: first };
+  }
 
   if (actorCount === 2 && actors.length >= 2) {
     const second = actors[1].displayName || fallbacks.secondary;
@@ -73,7 +77,9 @@ export function actorSummary(notification: ActorSource, fallbacks: ActorFallback
   }
 
   const othersCount = actorCount - 1;
-  if (othersCount === 1) return { kind: 'key', textI18nKey: 'actorSummary.manyOne', params: { first } };
+  if (othersCount === 1) {
+    return { kind: 'key', textI18nKey: 'actorSummary.manyOne', params: { first } };
+  }
   return { kind: 'key', textI18nKey: 'actorSummary.many', params: { first, count: othersCount } };
 }
 
@@ -130,7 +136,9 @@ export function notificationCopy(notification: GroupedNotification, actor: strin
     // lines, so it says only what was commented on; without one, the climb or
     // gym is named when the group carries its name.
     case 'comment_on_climb':
-      if (commentBody) return { textI18nKey: 'items.commentOnClimbWithBody', params: { actor, body: commentBody } };
+      if (commentBody) {
+        return { textI18nKey: 'items.commentOnClimbWithBody', params: { actor, body: commentBody } };
+      }
       return climb
         ? { textI18nKey: 'items.commentOnClimb', params: { actor, climb } }
         : { textI18nKey: 'items.commentOnClimbGeneric', params: { actor } };
@@ -154,7 +162,9 @@ export function notificationCopy(notification: GroupedNotification, actor: strin
         ? { textI18nKey: 'items.commentOnBoardWithBody', params: { actor, body: commentBody } }
         : { textI18nKey: 'items.commentOnBoard', params: { actor } };
     case 'comment_on_gym':
-      if (commentBody) return { textI18nKey: 'items.commentOnGymWithBody', params: { actor, body: commentBody } };
+      if (commentBody) {
+        return { textI18nKey: 'items.commentOnGymWithBody', params: { actor, body: commentBody } };
+      }
       return gymName
         ? { textI18nKey: 'items.commentOnGym', params: { actor, gym: gymName } }
         : { textI18nKey: 'items.commentOnGymGeneric', params: { actor } };
@@ -179,9 +189,15 @@ export function notificationCopy(notification: GroupedNotification, actor: strin
         ? { textI18nKey: 'items.proposalVoteHide', params: { actor, climb } }
         : { textI18nKey: 'items.proposalVote', params: { actor } };
     case 'proposal_on_your_climb':
-      if (!climb) return { textI18nKey: 'items.proposalOnYourClimbGeneric', params: { actor } };
-      if (isHide) return { textI18nKey: 'items.proposalOnYourClimbHide', params: { actor, climb } };
-      if (proposalType === 'grade') return { textI18nKey: 'items.proposalOnYourClimbGrade', params: { actor, climb } };
+      if (!climb) {
+        return { textI18nKey: 'items.proposalOnYourClimbGeneric', params: { actor } };
+      }
+      if (isHide) {
+        return { textI18nKey: 'items.proposalOnYourClimbHide', params: { actor, climb } };
+      }
+      if (proposalType === 'grade') {
+        return { textI18nKey: 'items.proposalOnYourClimbGrade', params: { actor, climb } };
+      }
       // classic / benchmark / a type this client predates: still name the climb,
       // just don't claim to know which kind of change was proposed.
       return { textI18nKey: 'items.proposalOnYourClimb', params: { actor, climb } };
@@ -280,17 +296,23 @@ export function directoryNoticeCopy(
   fallbackGymName: string | null,
 ): CopyDescriptor {
   const generic = genericDirectoryCopy(type);
-  if (!notice) return generic;
+  if (!notice) {
+    return generic;
+  }
   const board = notice.boardName ?? null;
   const gym = notice.gymName ?? fallbackGymName;
   const byModerator = notice.actorRole === 'moderator';
   switch (type) {
     case 'board_report_opened': {
-      if (!board) return generic;
+      if (!board) {
+        return generic;
+      }
       if (notice.reason === 'relist_request') {
         return gym ? { textI18nKey: 'items.boardRelistRequested', params: { board, gym } } : generic;
       }
-      if (notice.isReminder) return { textI18nKey: 'items.boardReportReminder', params: { board } };
+      if (notice.isReminder) {
+        return { textI18nKey: 'items.boardReportReminder', params: { board } };
+      }
       // Staff hear about a climber's board at their gym; only its creator reads
       // "your board".
       if (!notice.recipientIsCreator) {
@@ -310,13 +332,21 @@ export function directoryNoticeCopy(
       }
     }
     case 'board_report_resolved': {
-      if (!board) return generic;
+      if (!board) {
+        return generic;
+      }
       // A relist request's reporter is the board's creator, hearing whether
       // the gym put it back.
       if (notice.reason === 'relist_request') {
-        if (!gym) return generic;
-        if (notice.outcome === 'fixed') return { textI18nKey: 'items.boardRelisted', params: { board, gym } };
-        if (notice.outcome === 'kept') return { textI18nKey: 'items.boardRelistDeclined', params: { board, gym } };
+        if (!gym) {
+          return generic;
+        }
+        if (notice.outcome === 'fixed') {
+          return { textI18nKey: 'items.boardRelisted', params: { board, gym } };
+        }
+        if (notice.outcome === 'kept') {
+          return { textI18nKey: 'items.boardRelistDeclined', params: { board, gym } };
+        }
         return generic;
       }
       switch (notice.outcome) {
@@ -341,25 +371,39 @@ export function directoryNoticeCopy(
       }
     }
     case 'board_removed_from_gym':
-      if (!board || !gym) return generic;
+      if (!board || !gym) {
+        return generic;
+      }
       return byModerator
         ? { textI18nKey: 'items.boardRemovedByModerator', params: { board, gym } }
         : { textI18nKey: 'items.boardRemovedByStaff', params: { board, gym } };
     case 'board_deleted_by_staff':
-      if (!board) return generic;
-      if (byModerator) return { textI18nKey: 'items.boardDeletedByModerator', params: { board } };
+      if (!board) {
+        return generic;
+      }
+      if (byModerator) {
+        return { textI18nKey: 'items.boardDeletedByModerator', params: { board } };
+      }
       return gym ? { textI18nKey: 'items.boardDeletedByStaff', params: { board, gym } } : generic;
     case 'board_edited_by_staff':
-      if (!board) return generic;
-      if (byModerator) return { textI18nKey: 'items.boardEditedByModerator', params: { board } };
+      if (!board) {
+        return generic;
+      }
+      if (byModerator) {
+        return { textI18nKey: 'items.boardEditedByModerator', params: { board } };
+      }
       return gym ? { textI18nKey: 'items.boardEditedByStaff', params: { board, gym } } : generic;
     case 'gym_report_opened':
-      if (!gym) return generic;
+      if (!gym) {
+        return generic;
+      }
       return notice.isReminder
         ? { textI18nKey: 'items.gymReportReminder', params: { gym } }
         : { textI18nKey: 'items.gymReportedWrongDetails', params: { gym } };
     case 'gym_report_resolved':
-      if (!gym) return generic;
+      if (!gym) {
+        return generic;
+      }
       switch (notice.outcome) {
         case 'fixed':
           return { textI18nKey: 'items.gymReportFixed', params: { gym } };

@@ -30,7 +30,9 @@ const ws = vi.hoisted(() => {
         };
       }),
       subscribe: vi.fn((request: { query: string }, sink: { next: (payload: unknown) => void }) => {
-        if (request.query.includes('queueUpdates')) queueUpdatesSink = sink as QueueUpdatesSink;
+        if (request.query.includes('queueUpdates')) {
+          queueUpdatesSink = sink as QueueUpdatesSink;
+        }
         return vi.fn();
       }),
     },
@@ -302,7 +304,9 @@ async function renderSolo(items: ClimbQueueItem[], current: ClimbQueueItem | nul
   });
   return () => {
     const latest = snapshots.at(-1);
-    if (!latest) throw new Error('provider never rendered');
+    if (!latest) {
+      throw new Error('provider never rendered');
+    }
     return latest;
   };
 }
@@ -327,7 +331,9 @@ async function renderBeforeFlagResolves(items: ClimbQueueItem[], historyCount: n
   await waitFor(() => expect(uuidsOf(snapshots.at(-1))).toEqual(items.map(({ uuid }) => uuid)));
   const latest = () => {
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('provider never rendered');
+    if (!snapshot) {
+      throw new Error('provider never rendered');
+    }
     return snapshot;
   };
   const flipFlag = async () => {
@@ -347,7 +353,9 @@ async function renderSession(items: ClimbQueueItem[], current: ClimbQueueItem) {
     expect(snapshots.at(-1)?.sessionId).toBe('session-1');
   });
   const sink = ws.getQueueUpdatesSink();
-  if (!sink) throw new Error('queue updates sink was not captured');
+  if (!sink) {
+    throw new Error('queue updates sink was not captured');
+  }
   act(() => {
     sink.next({
       data: {
@@ -368,7 +376,9 @@ async function renderSession(items: ClimbQueueItem[], current: ClimbQueueItem) {
   await waitFor(() => expect(uuidsOf(snapshots.at(-1))).toEqual(items.map(({ uuid }) => uuid)));
   return () => {
     const latest = snapshots.at(-1);
-    if (!latest) throw new Error('provider never rendered');
+    if (!latest) {
+      throw new Error('provider never rendered');
+    }
     return latest;
   };
 }
@@ -430,7 +440,9 @@ describe('QueueProvider now-slot mode (F3)', () => {
     });
     http.request.mockReset();
     http.request.mockImplementation(async (operation: string) => {
-      if (operation.includes('SessionStatus')) return statusResponse();
+      if (operation.includes('SessionStatus')) {
+        return statusResponse();
+      }
       return {};
     });
   });
@@ -859,10 +871,13 @@ describe('QueueProvider now-slot mode (F3)', () => {
       const latest = await renderSession([A, B, C], B);
       const snapshots: string[] = [];
       http.request.mockImplementation(async (query: string) => {
-        if (query.includes('SessionStatus')) return statusResponse();
+        if (query.includes('SessionStatus')) {
+          return statusResponse();
+        }
         snapshots.push(query);
-        if (query.includes('currentChangedBy'))
+        if (query.includes('currentChangedBy')) {
           throw new Error('Cannot query field "currentChangedBy" on type "QueueState".');
+        }
         return {
           session: {
             queueState: { sequence: 2, stateHash: 'hash-2', queue: [B, C], currentClimbQueueItem: B, historyCount: 0 },
@@ -937,7 +952,9 @@ describe('QueueProvider now-slot mode (F3)', () => {
     describe('relay receipt', () => {
       function sendCurrentClimbChanged(item: ClimbQueueItem, clientId: string, correlationId: string) {
         const sink = ws.getQueueUpdatesSink();
-        if (!sink) throw new Error('queue updates sink was not captured');
+        if (!sink) {
+          throw new Error('queue updates sink was not captured');
+        }
         act(() => {
           sink.next({
             data: {
@@ -982,7 +999,9 @@ describe('QueueProvider now-slot mode (F3)', () => {
         const latest = await renderSession([A, B, C], B);
         clearRelayReceipt();
         const sink = ws.getQueueUpdatesSink();
-        if (!sink) throw new Error('queue updates sink was not captured');
+        if (!sink) {
+          throw new Error('queue updates sink was not captured');
+        }
 
         act(() => {
           sink.next({
@@ -1033,7 +1052,9 @@ describe('QueueProvider now-slot mode (F3)', () => {
         act(() => latest().setCurrentClimb(A));
         act(() => latest().setCurrentClimb(C));
         const sink = ws.getQueueUpdatesSink();
-        if (!sink) throw new Error('queue updates sink was not captured');
+        if (!sink) {
+          throw new Error('queue updates sink was not captured');
+        }
 
         act(() => {
           sink.next({

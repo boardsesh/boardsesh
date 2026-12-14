@@ -30,7 +30,9 @@ export function sprayUploadNotice(reason: ConnectivityReason | null): SprayUploa
 
 /** `BackendUnavailableError`, matched by name so it is recognised across module instances. */
 function backendUnavailableReason(error: unknown): ConnectivityReason | null {
-  if (!(error instanceof Error) || error.name !== BACKEND_UNAVAILABLE_ERROR_NAME) return null;
+  if (!(error instanceof Error) || error.name !== BACKEND_UNAVAILABLE_ERROR_NAME) {
+    return null;
+  }
   const { reason } = error as Error & { reason?: ConnectivityReason };
   return reason ?? null;
 }
@@ -52,9 +54,17 @@ export function classifySprayUploadFailure(
   // The app refused the request itself (Offline mode, or a backend it already
   // knows is down) and says why.
   const refusedLocally = backendUnavailableReason(error);
-  if (refusedLocally) return sprayUploadNotice(refusedLocally);
-  if (extractGraphqlCode(error) !== null) return null;
-  if (isServerUnavailableError(error)) return 'serverUnreachable';
-  if (!isNetworkError(error)) return null;
+  if (refusedLocally) {
+    return sprayUploadNotice(refusedLocally);
+  }
+  if (extractGraphqlCode(error) !== null) {
+    return null;
+  }
+  if (isServerUnavailableError(error)) {
+    return 'serverUnreachable';
+  }
+  if (!isNetworkError(error)) {
+    return null;
+  }
   return sprayUploadNotice(reasonAtFailure) ?? 'noSignal';
 }

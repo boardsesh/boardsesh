@@ -266,8 +266,12 @@ function queueStepSource(
   converted: boolean,
   trackResume: PlaylistTrackResume | null | undefined,
 ): QueueStepSource {
-  if (converted) return 'peek';
-  if (!walkedSource) return 'queue';
+  if (converted) {
+    return 'peek';
+  }
+  if (!walkedSource) {
+    return 'queue';
+  }
   // A step onto the list clears the resume (null); a step into or along Up
   // next sets it or leaves it as it was.
   return trackResume === null ? 'list' : 'up_next';
@@ -568,7 +572,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   const resentMoveCorrelationIdRef = useRef<string | null>(null);
   useEffect(
     () => () => {
-      if (moveResendFallbackTimerRef.current) clearTimeout(moveResendFallbackTimerRef.current);
+      if (moveResendFallbackTimerRef.current) {
+        clearTimeout(moveResendFallbackTimerRef.current);
+      }
     },
     [],
   );
@@ -605,7 +611,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   // while its lane removal waits. Peers' changes are not seen, as with every
   // send.
   const isOnServer = useCallback((queueItemUuid: string, liveUuids: ReadonlySet<string>) => {
-    if (laneFailedAddUuidsRef.current.has(queueItemUuid)) return false;
+    if (laneFailedAddUuidsRef.current.has(queueItemUuid)) {
+      return false;
+    }
     return liveUuids.has(queueItemUuid) || laneUnsentRemovalUuidsRef.current.has(queueItemUuid);
   }, []);
   // Where `uuid` sits on the SERVER, read off `order`, an order this phone had
@@ -617,8 +625,12 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       const liveUuids = new Set(stateRef.current.queue.map((queueItem) => queueItem.uuid));
       let index = 0;
       for (const queueItem of order) {
-        if (queueItem.uuid === uuid) return index;
-        if (isOnServer(queueItem.uuid, liveUuids)) index += 1;
+        if (queueItem.uuid === uuid) {
+          return index;
+        }
+        if (isOnServer(queueItem.uuid, liveUuids)) {
+          index += 1;
+        }
       }
       return -1;
     },
@@ -701,9 +713,15 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   const suggestionCredentialEpoch = getCredentialGeneration();
   const playlistSuggestionSource = useMemo(() => {
     const anchored = anchoredSourceForBoard;
-    if (!anchored || !activeBoard || activeBoardKey == null) return anchored;
-    if (anchored.boardKey !== activeBoardKey) return null;
-    if (!suggestionCompatibilityTarget) return anchored;
+    if (!anchored || !activeBoard || activeBoardKey == null) {
+      return anchored;
+    }
+    if (anchored.boardKey !== activeBoardKey) {
+      return null;
+    }
+    if (!suggestionCompatibilityTarget) {
+      return anchored;
+    }
     const normalized = boardSuggestionCompatibilityCache.normalize(
       anchored,
       suggestionCompatibilityTarget,
@@ -757,7 +775,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       dormantForSourceRef.current = null;
       return;
     }
-    if (dormantForSourceRef.current === rawPlaylistSuggestionSource) return;
+    if (dormantForSourceRef.current === rawPlaylistSuggestionSource) {
+      return;
+    }
     dormantForSourceRef.current = rawPlaylistSuggestionSource;
     // Three ways the mask nulls a held source, kept apart rather than pooled:
     // pooling distinct causes into one bucket is what made BOARDSESH-AK
@@ -906,12 +926,18 @@ export function QueueProvider({ children }: { children: ReactNode }) {
    */
   const attributeNewItem = useCallback((item: ClimbQueueItem, existingUuids?: Set<string>): ClimbQueueItem => {
     const self = selfAttributionRef.current;
-    if (!self) return item;
-    if (item.addedBy || item.addedByUser) return item;
+    if (!self) {
+      return item;
+    }
+    if (item.addedBy || item.addedByUser) {
+      return item;
+    }
     const alreadyQueued = existingUuids
       ? existingUuids.has(item.uuid)
       : stateRef.current.queue.some((queueItem) => queueItem.uuid === item.uuid);
-    if (alreadyQueued) return item;
+    if (alreadyQueued) {
+      return item;
+    }
     return { ...item, ...self };
   }, []);
 
@@ -1008,7 +1034,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
             return confirmation.isOperationCurrent() ? confirmation.boardPath : null;
           }
           const activeBoard = await getStoredActiveBoard();
-          if (!activeBoard || !boardVisibilityRef.current(activeBoard)) return null;
+          if (!activeBoard || !boardVisibilityRef.current(activeBoard)) {
+            return null;
+          }
           return buildSessionBoardPath(activeBoard);
         },
         execute: async ({ sessionId: sid, boardPath }) => {
@@ -1103,7 +1131,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
               },
               { rateLimitRetries: 0 },
             );
-            if (!result?.joinSession?.participantId) throw new Error('The session join was not acknowledged');
+            if (!result?.joinSession?.participantId) {
+              throw new Error('The session join was not acknowledged');
+            }
             if (isJoinCurrent() && getWsClient() === client) {
               acknowledgedJoinRef.current = {
                 sessionId: sid,
@@ -1122,11 +1152,15 @@ export function QueueProvider({ children }: { children: ReactNode }) {
           // before an await can be disposed by the time the send goes out.
           const capabilities = await probeQueueServerCapabilities(getWsClient);
           assertJoinAvailable();
-          if (!boardVisibilityRef.current(sessionBoard)) throw new Error('Session board unavailable');
+          if (!boardVisibilityRef.current(sessionBoard)) {
+            throw new Error('Session board unavailable');
+          }
           attributionServerRef.current = capabilities.attribution;
           const nowSlotServer = nowSlotFlagRef.current ? capabilities.nowSlot : null;
           nowSlotServerRef.current = nowSlotServer;
-          if (nowSlotServer !== null) reportQueueServerProbe(nowSlotServer, 'probe');
+          if (nowSlotServer !== null) {
+            reportQueueServerProbe(nowSlotServer, 'probe');
+          }
           setNowSlotMode(nowSlotFlagRef.current && nowSlotServer === true);
           let result: JoinSessionResponse;
           if (acknowledgment && acknowledgedJoinRef.current !== acknowledgment) {
@@ -1141,7 +1175,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
             } catch (joinError) {
               // The narrow fallback (section 2): a backend that answered the
               // probe but rejects the document marks this connection legacy.
-              if (!isNowSlotValidationError(joinError)) throw joinError;
+              if (!isNowSlotValidationError(joinError)) {
+                throw joinError;
+              }
               nowSlotServerRef.current = false;
               reportQueueServerProbe(false, 'validation-error');
               setNowSlotMode(false);
@@ -1157,7 +1193,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
             // The guarded JOIN may already have bound this connection to
             // the room. Retire it before any queued mutation or stream can
             // use that membership, without touching a replacement socket.
-            if (dispatchedClient) disposeWsClient();
+            if (dispatchedClient) {
+              disposeWsClient();
+            }
             throw new Error('Session board unavailable');
           }
           // Remember what we announced so the re-announce effect only fires if
@@ -1223,16 +1261,22 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   // ref only advances on success — so a transient failure is retried the next
   // time identity changes instead of being silently swallowed.
   useEffect(() => {
-    if (!participantId || !partyUsername) return;
+    if (!participantId || !partyUsername) {
+      return;
+    }
     const announced = announcedIdentityRef.current;
-    if (announced && announced.username === partyUsername && announced.avatarUrl === partyAvatarUrl) return;
+    if (announced && announced.username === partyUsername && announced.avatarUrl === partyAvatarUrl) {
+      return;
+    }
     const pending = { username: partyUsername, avatarUrl: partyAvatarUrl };
     void execute(getWsClient, { query: UPDATE_USERNAME, variables: pending })
       .then(() => {
         announcedIdentityRef.current = pending;
       })
       .catch((error) => {
-        if (__DEV__) console.warn('[queue] failed to re-announce identity', error);
+        if (__DEV__) {
+          console.warn('[queue] failed to re-announce identity', error);
+        }
       });
   }, [participantId, partyUsername, partyAvatarUrl]);
 
@@ -1254,7 +1298,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   useEffect(() => () => coordinator.dispose(), [coordinator]);
 
   useEffect(() => {
-    if (sessionIdRef.current !== sessionId) resetQueueMutationLane();
+    if (sessionIdRef.current !== sessionId) {
+      resetQueueMutationLane();
+    }
     sessionIdRef.current = sessionId;
     // Backstop clear on any session change — start, join, leave, or a direct A→B
     // switch (#3868). The primary guard is the re-broadcast effect's synchronous
@@ -1267,7 +1313,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   // Solo, now-slot mode is the flag alone. In a session the join decides it
   // (above), after its probe, so this leaves a live session's mode alone.
   useEffect(() => {
-    if (sessionId) return;
+    if (sessionId) {
+      return;
+    }
     nowSlotServerRef.current = null;
     attributionServerRef.current = false;
     setNowSlotMode(nowSlotFlagEnabled);
@@ -1326,7 +1374,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     // seconds after the activation. Same read `recoverThrottledQueueAdd` uses.
     getQueuePosition: (uuid) => stateRef.current.queue.findIndex((queueItem) => queueItem.uuid === uuid),
     ensureReady: async (capturedSessionId) => {
-      if (!capturedSessionId) return null;
+      if (!capturedSessionId) {
+        return null;
+      }
       await ensureJoined(capturedSessionId);
       return capturedSessionId;
     },
@@ -1360,7 +1410,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     // It only fires on an angle change or a board switch, so the Sentry volume
     // stays tiny next to the per-swipe actions above.
     onBestEffortError: (action, error) => {
-      if (__DEV__) console.warn(`[queue] best-effort ${action} failed`, error);
+      if (__DEV__) {
+        console.warn(`[queue] best-effort ${action} failed`, error);
+      }
       if (action === 'setSessionBoardPath') {
         reportHandledError(error, { tags: { source: 'queue-sync', op: 'set-board-path' } });
       }
@@ -1369,9 +1421,13 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     // loop. Its caller never hears of it, so this is the only way to learn the
     // climber's latest move missed the session (a reconnect, #6783 QA).
     onSetCurrentClimbDrainError: (error, { item, shouldAddToQueue, correlationId }) => {
-      if (!item || !correlationId) return false;
+      if (!item || !correlationId) {
+        return false;
+      }
       const send = moveSendsRef.current.get(correlationId);
-      if (!send) return false;
+      if (!send) {
+        return false;
+      }
       return handleSetCurrentClimbFailureRef.current(error, {
         item,
         shouldAddToQueue: shouldAddToQueue === true,
@@ -1403,7 +1459,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   const setSessionBoardPath = useCallback(
     async (boardPath: string) => {
       const board = parseBoardPath(boardPath);
-      if (board && !boardVisibilityRef.current(board)) return;
+      if (board && !boardVisibilityRef.current(board)) {
+        return;
+      }
       const token = ++boardPathBroadcastTokenRef.current;
       pendingLocalBoardPathRef.current = boardPath;
       try {
@@ -1411,7 +1469,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       } finally {
         // Clear only if a newer broadcast hasn't superseded us (token match) —
         // robust against two overlapping calls with the same boardPath.
-        if (boardPathBroadcastTokenRef.current === token) pendingLocalBoardPathRef.current = null;
+        if (boardPathBroadcastTokenRef.current === token) {
+          pendingLocalBoardPathRef.current = null;
+        }
       }
     },
     [mutations],
@@ -1480,7 +1540,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
 
   const joinConfirmedSession = useCallback(
     async (request: ConfirmedSessionJoin, commit: () => Promise<boolean>) => {
-      if (confirmedSessionJoinRef.current || !request.isOperationCurrent()) return false;
+      if (confirmedSessionJoinRef.current || !request.isOperationCurrent()) {
+        return false;
+      }
       const previousSessionId = sessionIdRef.current;
       const credentialGeneration = getCredentialGeneration();
       const permission = beginSessionLeave();
@@ -1529,7 +1591,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
                 restartPreviousRoom = true;
               }
             }
-            if (restartPreviousRoom && previousSessionId) restartJoinedSubscriptionsRef.current?.();
+            if (restartPreviousRoom && previousSessionId) {
+              restartJoinedSubscriptionsRef.current?.();
+            }
           }
         } finally {
           permission();
@@ -1579,7 +1643,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     async (requestedOrigin: QueueMutationOrigin = captureQueueMutationOrigin()): Promise<boolean> => {
       const origin = requestedOrigin;
       const activeSessionId = origin.sessionId;
-      if (!activeSessionId || !isQueueMutationOriginCurrent(origin)) return false;
+      if (!activeSessionId || !isQueueMutationOriginCurrent(origin)) {
+        return false;
+      }
       const originKey = queueMutationOriginKey(origin);
       const existingFlight = resyncFlightsByOriginRef.current.get(originKey);
       if (existingFlight) {
@@ -1607,7 +1673,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       // chaining into another doomed fetch (the FullSync supersedes whatever
       // that rerun could return anyway).
       const fallbackToSubscriptionRestart = () => {
-        if (!mayApplyResult()) return;
+        if (!mayApplyResult()) {
+          return;
+        }
         flight.pending = false;
         restartJoinedSubscriptionsRef.current?.();
       };
@@ -1629,7 +1697,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
               { sessionId: activeSessionId },
             );
           } catch (snapshotError) {
-            if (!mayApplyResult() || !isAttributionValidationError(snapshotError)) throw snapshotError;
+            if (!mayApplyResult() || !isAttributionValidationError(snapshotError)) {
+              throw snapshotError;
+            }
             // HTTP can land on an older replica than the WebSocket probe.
             // Disable only attribution, preserving the independent now-slot mode.
             attributionServerRef.current = false;
@@ -1643,7 +1713,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
           try {
             response = await requestSnapshot(true);
           } catch (snapshotError) {
-            if (!isNowSlotValidationError(snapshotError)) throw snapshotError;
+            if (!isNowSlotValidationError(snapshotError)) {
+              throw snapshotError;
+            }
             // Same bookkeeping as a rejected mutation: this connection is legacy
             // until the next probe, so the snapshot below (no line) lands in a
             // legacy reducer instead of reading as "History is empty".
@@ -1657,7 +1729,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
         }
         // Account, room or queue intent can change while the HTTP request waits.
         // Check the captured origin before any state, sync-gate or fallback effect.
-        if (!mayApplyResult()) return false;
+        if (!mayApplyResult()) {
+          return false;
+        }
         const queueState = response.session?.queueState;
         if (!queueState) {
           fallbackToSubscriptionRestart();
@@ -1683,7 +1757,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
         // The authoritative snapshot resets the current climb — drop any deferred
         // re-broadcast (#3868) so a late hydrate can't re-assert a climb the server
         // no longer has as current.
-        if (!mayApplyResult()) return false;
+        if (!mayApplyResult()) {
+          return false;
+        }
         pendingUnsyncedCurrentRef.current = null;
         // The server's own queue replaces ours, so a failed add it is missing
         // is missing here too, and one it did take is no longer a gap.
@@ -1723,8 +1799,12 @@ export function QueueProvider({ children }: { children: ReactNode }) {
         });
         return true;
       } catch (error) {
-        if (!mayApplyResult()) return false;
-        if (__DEV__) console.warn('[queue] resyncQueueFromServer failed', error);
+        if (!mayApplyResult()) {
+          return false;
+        }
+        if (__DEV__) {
+          console.warn('[queue] resyncQueueFromServer failed', error);
+        }
         reportHandledError(error, { tags: { source: 'queue-sync', op: 'resync' } });
         // Same membership rationale as the null-queueState branch — an errored
         // query can't reconcile anything, but a resubscribe's FullSync can.
@@ -1736,7 +1816,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
         if (ownsFlight()) {
           const shouldRerun = flight.pending && isQueueMutationOriginCurrent(origin);
           resyncFlightsByOriginRef.current.delete(originKey);
-          if (shouldRerun) void resyncQueueFromServerRef.current(origin);
+          if (shouldRerun) {
+            void resyncQueueFromServerRef.current(origin);
+          }
         }
       }
     },
@@ -1802,7 +1884,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   // only when the queue changed while its move waited on the lane.
   const resyncQueueAfterMutationFailure = useCallback(
     async (origin: QueueMutationOrigin) => {
-      if (!origin.sessionId || !isQueueMutationOriginCurrent(origin)) return;
+      if (!origin.sessionId || !isQueueMutationOriginCurrent(origin)) {
+        return;
+      }
       const refreshed = await resyncQueueFromServerRef.current(origin);
       if (refreshed && isQueueMutationOriginCurrent(origin)) {
         showToast(t('mobile.queue.outOfSyncRefreshed'), 'error');
@@ -1819,8 +1903,12 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   // non-throttle error, and these syncs must stay silent when offline (#2763).
   const reconcileFailedContentMutation = useCallback(
     (error: unknown, origin: QueueMutationOrigin) => {
-      if (!isQueueMutationOriginCurrent(origin)) return;
-      if (origin.sessionId && isRateLimitedError(error)) showToast(t('mobile.queue.rateLimited'), 'error');
+      if (!isQueueMutationOriginCurrent(origin)) {
+        return;
+      }
+      if (origin.sessionId && isRateLimitedError(error)) {
+        showToast(t('mobile.queue.rateLimited'), 'error');
+      }
       void resyncQueueAfterMutationFailure(origin);
     },
     [isQueueMutationOriginCurrent, resyncQueueAfterMutationFailure, showToast, t],
@@ -1874,7 +1962,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   // flag and refetch the authoritative snapshot. No toast — this is silent
   // corruption recovery, not a user-action failure.
   useEffect(() => {
-    if (!state.needsResync || !sessionIdRef.current) return;
+    if (!state.needsResync || !sessionIdRef.current) {
+      return;
+    }
     dispatch({ type: 'CLEAR_RESYNC_FLAG' });
     void resyncQueueFromServerRef.current();
   }, [state.needsResync]);
@@ -1928,8 +2018,12 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       // setCurrentClimb (next/previousClimb can land on an unhydrated peer item)
       // and setQueue (whole-queue replace) — see #2527.
       const reconcileFailedAdd = (error: unknown) => {
-        if (!isQueueMutationOriginCurrent(origin)) return;
-        if (__DEV__) console.warn('[queue] addQueueItem sync failed', error);
+        if (!isQueueMutationOriginCurrent(origin)) {
+          return;
+        }
+        if (__DEV__) {
+          console.warn('[queue] addQueueItem sync failed', error);
+        }
         // In a party session the add never reached peers — reconcile against the
         // server so this client doesn't silently diverge. Solo is a true no-op.
         reconcileFailedContentMutation(error, origin);
@@ -1947,14 +2041,20 @@ export function QueueProvider({ children }: { children: ReactNode }) {
         // climber removed while it waited is already gone from the server.
         const queueWithAdd = [...queueBeforeAdd.slice(0, position), item, ...queueBeforeAdd.slice(position)];
         void enqueueQueueMutation(async () => {
-          if (!isQueueMutationOriginCurrent(origin)) return;
+          if (!isQueueMutationOriginCurrent(origin)) {
+            return;
+          }
           // Removed while it waited: sending now would bring it back for the crew.
-          if (mutations.wasUuidExplicitlyRemoved(item.uuid)) return;
+          if (mutations.wasUuidExplicitlyRemoved(item.uuid)) {
+            return;
+          }
           try {
             await mutations.addQueueItem(item, serverIndexIn(queueWithAdd, item.uuid));
             laneFailedAddUuidsRef.current.delete(item.uuid);
           } catch (error) {
-            if (isQueueMutationOriginCurrent(origin)) laneFailedAddUuidsRef.current.add(item.uuid);
+            if (isQueueMutationOriginCurrent(origin)) {
+              laneFailedAddUuidsRef.current.add(item.uuid);
+            }
             reconcileFailedAdd(error);
           }
         });
@@ -1985,7 +2085,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
    */
   const addToQueue = useCallback(
     async (rawItem: ClimbQueueItem, options?: { placement?: QueueAddPlacement }): Promise<'added' | 'cancelled'> => {
-      if (credentialGeneration !== getCredentialGeneration()) return 'cancelled';
+      if (credentialGeneration !== getCredentialGeneration()) {
+        return 'cancelled';
+      }
       const activeBoard = activeBoardRef.current;
       const activeConfig = toActiveBoardCompatibilityConfig(activeBoard);
       // `stateRef.current` is reassigned during render, so between a dispatch
@@ -2012,7 +2114,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
           climbLayoutId: decision.climbLayoutId,
           activeBoardName: activeBoard?.boardType,
         });
-        if (credentialGeneration !== getCredentialGeneration() || result.outcome === 'cancel') return 'cancelled';
+        if (credentialGeneration !== getCredentialGeneration() || result.outcome === 'cancel') {
+          return 'cancelled';
+        }
         if (result.outcome === 'switch') {
           // The queue followed them onto the new board, so peers must too — a
           // local-only switch would leave the session's board path (and every
@@ -2024,7 +2128,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
           // the switch leaves no trace at all.
           // Gym and ledless walls keep their identity when the queue switches.
           void setSessionBoardPath(buildSessionBoardPath(result.board)).catch((error) => {
-            if (__DEV__) console.warn('[queue] setSessionBoardPath after board switch failed', error);
+            if (__DEV__) {
+              console.warn('[queue] setSessionBoardPath after board switch failed', error);
+            }
             reportHandledError(error, { tags: { source: 'queue-sync', op: 'set-board-path-switch' } });
           });
         }
@@ -2057,8 +2163,12 @@ export function QueueProvider({ children }: { children: ReactNode }) {
         removedBy: 'self',
       });
       mutations.removeQueueItem(uuid).catch((error) => {
-        if (!isQueueMutationOriginCurrent(origin)) return;
-        if (__DEV__) console.warn('[queue] removeQueueItem sync failed', error);
+        if (!isQueueMutationOriginCurrent(origin)) {
+          return;
+        }
+        if (__DEV__) {
+          console.warn('[queue] removeQueueItem sync failed', error);
+        }
         // The remove never reached peers in a party session — reconcile so the
         // dropped item doesn't linger on peers (or come back here). Solo no-ops.
         reconcileFailedContentMutation(error, origin);
@@ -2116,18 +2226,28 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       // lane and reads both indexes at send time (`serverIndexIn`), when every
       // earlier send from this phone has landed.
       void enqueueQueueMutation(async () => {
-        if (!isQueueMutationOriginCurrent(origin)) return;
+        if (!isQueueMutationOriginCurrent(origin)) {
+          return;
+        }
         // Gone, or never reached the server: there is nothing there to move.
         const liveUuids = new Set(stateRef.current.queue.map((queueItem) => queueItem.uuid));
-        if (!isOnServer(uuid, liveUuids)) return;
+        if (!isOnServer(uuid, liveUuids)) {
+          return;
+        }
         const wireOldIndex = serverIndexIn(previousQueue, uuid);
         const wireNewIndex = serverIndexIn(reorderedQueue, uuid);
-        if (wireOldIndex === wireNewIndex) return;
+        if (wireOldIndex === wireNewIndex) {
+          return;
+        }
         try {
           await mutations.reorderQueueItem(uuid, wireOldIndex, wireNewIndex);
         } catch (error) {
-          if (!isQueueMutationOriginCurrent(origin)) return;
-          if (__DEV__) console.warn('[queue] reorderQueueItem sync failed; rolling back', error);
+          if (!isQueueMutationOriginCurrent(origin)) {
+            return;
+          }
+          if (__DEV__) {
+            console.warn('[queue] reorderQueueItem sync failed; rolling back', error);
+          }
           // Unlike add/remove (idempotent, converge on next sync), a failed reorder
           // would leave this client's order silently diverged from peers. Roll back
           // to the pre-reorder order — that matches the server, which never applied
@@ -2210,16 +2330,26 @@ export function QueueProvider({ children }: { children: ReactNode }) {
         ? null
         : commitSnapshot({ queue, currentClimbQueueItem: currentClimbQueueItem ?? null });
       void enqueueQueueMutation(async () => {
-        if (!isQueueMutationOriginCurrent(origin)) return;
+        if (!isQueueMutationOriginCurrent(origin)) {
+          return;
+        }
         const snapshot = deferredSnapshot?.();
-        if (deferredSnapshot && !snapshot) return;
+        if (deferredSnapshot && !snapshot) {
+          return;
+        }
         const prepared = snapshot ? commitSnapshot(snapshot) : optimistic;
-        if (!prepared) return;
+        if (!prepared) {
+          return;
+        }
         try {
           await mutations.setQueue(prepared.queue, prepared.current, prepared.historyCount);
         } catch (error) {
-          if (!isQueueMutationOriginCurrent(origin)) return;
-          if (__DEV__) console.warn('[queue] setQueue sync failed', error);
+          if (!isQueueMutationOriginCurrent(origin)) {
+            return;
+          }
+          if (__DEV__) {
+            console.warn('[queue] setQueue sync failed', error);
+          }
           reconcileFailedContentMutation(error, origin);
         }
       });
@@ -2240,22 +2370,32 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     (uuid: string) => {
       const origin = captureQueueMutationOrigin();
       const flagged = stateRef.current.queue.find((queueItem) => queueItem.uuid === uuid);
-      if (!flagged || flagged.suggested !== true) return;
+      if (!flagged || flagged.suggested !== true) {
+        return;
+      }
       dispatch({ type: 'DELTA_REPLACE_QUEUE_ITEM', payload: { uuid, item: withoutListWalkFlag(flagged) } });
       void enqueueQueueMutation(async () => {
-        if (!isQueueMutationOriginCurrent(origin)) return;
+        if (!isQueueMutationOriginCurrent(origin)) {
+          return;
+        }
         // The slot as this phone holds it at send time (hydrated, regraded or
         // mirrored since), so the swap carries nothing older. Gone, never on
         // the server, or still a placeholder: nothing to swap, and a
         // placeholder must never reach the crew (#2527).
         const live = stateRef.current.queue.find((queueItem) => queueItem.uuid === uuid);
         const liveUuids = new Set(stateRef.current.queue.map((queueItem) => queueItem.uuid));
-        if (!live || !isOnServer(uuid, liveUuids) || !isClimbResolved(live.climb)) return;
+        if (!live || !isOnServer(uuid, liveUuids) || !isClimbResolved(live.climb)) {
+          return;
+        }
         try {
           await mutations.replaceQueueItem(uuid, withoutListWalkFlag(live));
         } catch (error) {
-          if (!isQueueMutationOriginCurrent(origin)) return;
-          if (__DEV__) console.warn('[queue] replaceQueueItem sync failed', error);
+          if (!isQueueMutationOriginCurrent(origin)) {
+            return;
+          }
+          if (__DEV__) {
+            console.warn('[queue] replaceQueueItem sync failed', error);
+          }
           // The crew still has the flag. Reconcile against the server rather
           // than leave this phone walking a queue nobody else has. Solo no-ops.
           reconcileFailedContentMutation(error, origin);
@@ -2310,7 +2450,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
 
       if (plan.kind === 'move') {
         reorderQueue(plan.uuid, plan.oldIndex, plan.newIndex, { source: 'play-next' });
-        if (plan.dropListWalkFlag) dropListWalkFlag(plan.uuid);
+        if (plan.dropListWalkFlag) {
+          dropListWalkFlag(plan.uuid);
+        }
         showQueueAddedSnackbar({ kind: 'playNext' });
         return 'moved';
       }
@@ -2383,23 +2525,35 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       // Still on the server until each remove goes, which a move or Play next
       // queued ahead of them must count (`serverIndexIn`).
       const unsentRemovals = laneUnsentRemovalUuidsRef.current;
-      for (const item of itemsToRemove) unsentRemovals.add(item.uuid);
+      for (const item of itemsToRemove) {
+        unsentRemovals.add(item.uuid);
+      }
       void enqueueQueueMutation(async () => {
         const failures: unknown[] = [];
         for (const item of itemsToRemove) {
-          if (!isQueueMutationOriginCurrent(origin)) return;
+          if (!isQueueMutationOriginCurrent(origin)) {
+            return;
+          }
           try {
             await mutations.removeQueueItem(item.uuid);
           } catch (error) {
-            if (!isQueueMutationOriginCurrent(origin)) return;
-            if (__DEV__) console.warn('[queue] removeQueueItem sync failed', error);
+            if (!isQueueMutationOriginCurrent(origin)) {
+              return;
+            }
+            if (__DEV__) {
+              console.warn('[queue] removeQueueItem sync failed', error);
+            }
             failures.push(error);
           } finally {
             unsentRemovals.delete(item.uuid);
           }
         }
-        if (!isQueueMutationOriginCurrent(origin)) return;
-        if (failures.length === 0) return;
+        if (!isQueueMutationOriginCurrent(origin)) {
+          return;
+        }
+        if (failures.length === 0) {
+          return;
+        }
         // The limiter typically rejects only the tail, so prefer a throttled
         // reason over the first one — otherwise an unrelated early failure
         // would swallow the pacing hint.
@@ -2449,7 +2603,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     (uuids: readonly string[]) => {
       const targets = new Set(uuids);
       const itemsToRemove = stateRef.current.queue.filter((queueItem) => targets.has(queueItem.uuid));
-      if (itemsToRemove.length === 0) return;
+      if (itemsToRemove.length === 0) {
+        return;
+      }
       const origin = captureQueueMutationOrigin();
       const partyMode = countDistinctSessionUsers(sessionRuntimeStateRef.current?.users) > 1;
       for (const removedItem of itemsToRemove) {
@@ -2482,7 +2638,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   // re-seed push the live queue themselves and clamp it the same way.
   const setQueue = useCallback(
     (queue: ClimbQueueItem[], currentClimbQueueItem?: ClimbQueueItem | null, historyCount = 0) => {
-      if (credentialGeneration !== getCredentialGeneration()) return;
+      if (credentialGeneration !== getCredentialGeneration()) {
+        return;
+      }
       // A replace's payload is all Up next when nothing is current (line 0)
       // unless the caller keeps History (a playlist loaded into Up next); the
       // clamp follows the server probe (now-slot mode keeps the climb on the
@@ -2503,10 +2661,14 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   const restoreQueueItems = useCallback(
     (before: QueueContentSnapshot, removedUuids: ReadonlySet<string>, scope: string) => {
       const isCurrent = () => scope === undoScopeRef.current && credentialGeneration === getCredentialGeneration();
-      if (!isCurrent()) return;
+      if (!isCurrent()) {
+        return;
+      }
       const origin = captureQueueMutationOrigin();
       applyQueueSnapshot(before.queue, before.currentClimbQueueItem, origin, () => {
-        if (!isCurrent()) return null;
+        if (!isCurrent()) {
+          return null;
+        }
         // A removal failure may have a pre-Undo HTTP snapshot still in flight.
         // Retire its ownership when this queued restore applies, so neither it
         // nor a coalesced trailing read can overwrite Undo. Keep the mutation
@@ -2559,9 +2721,13 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   // can confirm an honest count.
   const appendQueueItems = useCallback(
     (items: ClimbQueueItem[], options?: { activateFirstWhenIdle?: boolean; placement?: QueueAddPlacement }): number => {
-      if (credentialGeneration !== getCredentialGeneration()) return 0;
+      if (credentialGeneration !== getCredentialGeneration()) {
+        return 0;
+      }
       // Nothing to append: don't broadcast a SET_QUEUE that changes nothing.
-      if (items.length === 0) return 0;
+      if (items.length === 0) {
+        return 0;
+      }
       const { queue, currentClimbQueueItem } = stateRef.current;
       // `Mutation.setQueue` THROWS on a payload longer than MAX_SYNCED_QUEUE_ITEMS
       // rather than truncating it, and an append is the one write that can cross
@@ -2570,7 +2736,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       // concurrent-add merge re-appended peer climbs on top of a full payload
       // (see the follow-up filed with this change).
       const remainingCapacity = MAX_SYNCED_QUEUE_ITEMS - queue.length;
-      if (remainingCapacity <= 0) return 0;
+      if (remainingCapacity <= 0) {
+        return 0;
+      }
       const appended = items.length > remainingCapacity ? items.slice(0, remainingCapacity) : items;
 
       const nextCurrent = currentClimbQueueItem ?? (options?.activateFirstWhenIdle ? appended[0] : null);
@@ -2635,10 +2803,14 @@ export function QueueProvider({ children }: { children: ReactNode }) {
         // else from this phone lands among these slots while it runs.
         let sentCount = 0;
         for (const item of attributedItems) {
-          if (!isQueueMutationOriginCurrent(origin)) return;
+          if (!isQueueMutationOriginCurrent(origin)) {
+            return;
+          }
           // A later per-item removal is an explicit user choice even if it
           // landed while this item was waiting behind an earlier append.
-          if (mutations.wasUuidExplicitlyRemoved(item.uuid)) continue;
+          if (mutations.wasUuidExplicitlyRemoved(item.uuid)) {
+            continue;
+          }
           try {
             await mutations.addQueueItem(item, positionAt(sentCount));
             // Only a climb the server took moves the next one along. A failed
@@ -2646,16 +2818,24 @@ export function QueueProvider({ children }: { children: ReactNode }) {
             sentCount += 1;
             laneFailedAddUuidsRef.current.delete(item.uuid);
           } catch (error) {
-            if (!isQueueMutationOriginCurrent(origin)) return;
+            if (!isQueueMutationOriginCurrent(origin)) {
+              return;
+            }
             // Still in this phone's queue but not the server's: a move queued
             // behind this drain must not count it (`serverIndexIn`).
             laneFailedAddUuidsRef.current.add(item.uuid);
-            if (__DEV__) console.warn('[queue] appendQueueItems addQueueItem sync failed', error);
+            if (__DEV__) {
+              console.warn('[queue] appendQueueItems addQueueItem sync failed', error);
+            }
             failures.push(error);
           }
         }
-        if (!isQueueMutationOriginCurrent(origin)) return;
-        if (failures.length === 0) return;
+        if (!isQueueMutationOriginCurrent(origin)) {
+          return;
+        }
+        if (failures.length === 0) {
+          return;
+        }
         // ONE reconcile for the batch, not one per item: each call can toast and
         // kick a resync, so 30 failed adds would be 30 toasts. Prefer a throttled
         // reason over the first — a burst typically only trips the limiter at the
@@ -2702,7 +2882,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       // off) — a remove aimed at that session is aimed at the wrong crew's queue.
       // Same discipline the coalescer applies to its own deferred sends.
       const recoverySessionId = origin.sessionId;
-      if (!recoverySessionId || !isQueueMutationOriginCurrent(origin)) return;
+      if (!recoverySessionId || !isQueueMutationOriginCurrent(origin)) {
+        return;
+      }
       // `origin` was captured when the activation started. The live session ref
       // can point to a different room after this mutation's rate-limit backoff.
       // Keep every recovery and compensation step behind that same origin fence.
@@ -2722,16 +2904,22 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       //     the bug: the climb reaches nobody. Send it WITHOUT a position — the
       //     server appends, no worse than the pre-#3934 behaviour, and the crew
       //     at least gets the climb.
-      if (position === -1 && mutations.wasUuidExplicitlyRemoved(item.uuid)) return;
+      if (position === -1 && mutations.wasUuidExplicitlyRemoved(item.uuid)) {
+        return;
+      }
       try {
         await mutations.addQueueItem(item, position === -1 ? undefined : position);
       } catch (error) {
-        if (__DEV__) console.warn('[queue] throttled setCurrentClimb queue-add recovery failed', error);
+        if (__DEV__) {
+          console.warn('[queue] throttled setCurrentClimb queue-add recovery failed', error);
+        }
         // The slot never reached the server even with its own retry budget, so
         // this client really has diverged. Fall back to the same reconciliation
         // every other content mutation uses — a refreshed queue beats one
         // that's permanently local-only.
-        if (isQueueMutationOriginCurrent(origin)) void resyncQueueAfterMutationFailure(origin);
+        if (isQueueMutationOriginCurrent(origin)) {
+          void resyncQueueAfterMutationFailure(origin);
+        }
         return;
       }
       // The add can sit in `execute`'s rate-limit back-off for seconds. If the
@@ -2741,18 +2929,28 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       // leave a climb nobody asked for. Only while we're still in the session
       // the add went to: after a session swap the local queue describes the new
       // room, and its lack of this item says nothing about the old one.
-      if (!isQueueMutationOriginCurrent(origin)) return;
-      if (stateRef.current.queue.some((queueItem) => queueItem.uuid === item.uuid)) return;
+      if (!isQueueMutationOriginCurrent(origin)) {
+        return;
+      }
+      if (stateRef.current.queue.some((queueItem) => queueItem.uuid === item.uuid)) {
+        return;
+      }
       // Absence alone is not intent (#4009). A wholesale sync wipes the slot
       // locally while the add lands server-side, and undoing on that reading
       // both deletes a climb the picker did choose and writes its uuid into the
       // shared removal ledger, which then suppresses any later legitimate
       // deferred add for it. Only a ledger hit — a real remove / clear /
       // wholesale replace by this climber — is a reason to compensate.
-      if (!mutations.wasUuidExplicitlyRemoved(item.uuid)) return;
+      if (!mutations.wasUuidExplicitlyRemoved(item.uuid)) {
+        return;
+      }
       mutations.removeQueueItem(item.uuid).catch((error) => {
-        if (__DEV__) console.warn('[queue] undoing a resurrected queue-add failed', error);
-        if (isQueueMutationOriginCurrent(origin)) void resyncQueueAfterMutationFailure(origin);
+        if (__DEV__) {
+          console.warn('[queue] undoing a resurrected queue-add failed', error);
+        }
+        if (isQueueMutationOriginCurrent(origin)) {
+          void resyncQueueAfterMutationFailure(origin);
+        }
       });
     },
     [isQueueMutationOriginCurrent, mutations, resyncQueueAfterMutationFailure],
@@ -2773,9 +2971,13 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   // after the re-send goes out.
   const releasePendingResend = useCallback(() => {
     const pending = moveResendRef.current;
-    if (!pending) return;
+    if (!pending) {
+      return;
+    }
     forgetPendingResend();
-    for (const queueAdd of pending.queueAdds) void recoverThrottledQueueAdd(queueAdd, pending.origin);
+    for (const queueAdd of pending.queueAdds) {
+      void recoverThrottledQueueAdd(queueAdd, pending.origin);
+    }
   }, [forgetPendingResend, recoverThrottledQueueAdd]);
 
   // Re-send a slot a lost send added, unless a move's re-send is still pending:
@@ -2823,7 +3025,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
         reshapedLocally,
       }: SetCurrentClimbFailure,
     ): boolean => {
-      if (!isQueueMutationOriginCurrent(origin)) return false;
+      if (!isQueueMutationOriginCurrent(origin)) {
+        return false;
+      }
       const { unconfirmedMove, currentClimbQueueItem, serverSequence } = stateRef.current;
       const isLatestSend = unconfirmedMove?.correlationId === correlationId;
       const missedTheSession = origin.sessionId !== null && moveMissedTheSession(error);
@@ -2863,7 +3067,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
               serverViewIsLive: queueStreamLiveRef.current,
             },
           });
-          if (moveResendFallbackTimerRef.current) clearTimeout(moveResendFallbackTimerRef.current);
+          if (moveResendFallbackTimerRef.current) {
+            clearTimeout(moveResendFallbackTimerRef.current);
+          }
           // Only a move that can wait gets here: the branch above leaves out a
           // truncated chain (movedOffTruncated). Every snapshot wins against
           // one, so it would be retired before this fires, and this fallback,
@@ -2873,8 +3079,12 @@ export function QueueProvider({ children }: { children: ReactNode }) {
           moveResendFallbackTimerRef.current = setTimeout(() => {
             moveResendFallbackTimerRef.current = null;
             const waiting = stateRef.current.unconfirmedMove;
-            if (waiting?.correlationId !== correlationId || waiting.resend !== 'awaiting-snapshot') return;
-            if (!isQueueMutationOriginCurrent(origin)) return;
+            if (waiting?.correlationId !== correlationId || waiting.resend !== 'awaiting-snapshot') {
+              return;
+            }
+            if (!isQueueMutationOriginCurrent(origin)) {
+              return;
+            }
             // The session never came back for it: the old reconciliation, late.
             dispatch({ type: 'UNCONFIRMED_MOVE_DROPPED', payload: { correlationId } });
             void resyncQueueAfterMutationFailure(origin);
@@ -2890,7 +3100,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
         if (supersededByNewerSend || wallMovedOff) {
           // A slot it added still has to reach the crew, held back while a
           // re-send is pending. A drained one's too, instead of the coalescer.
-          if (shouldAddToQueue) queueOrRecoverMoveAdd(item, origin);
+          if (shouldAddToQueue) {
+            queueOrRecoverMoveAdd(item, origin);
+          }
           // A snapshot or a crewmate's move retired the record before this
           // failure arrived: the wall went back without a tap, so say so, as
           // the resync this replaced did. A server change is the one way the
@@ -2903,12 +3115,18 @@ export function QueueProvider({ children }: { children: ReactNode }) {
         }
       }
       // This move is not coming. Stop protecting it so the next snapshot wins.
-      if (isLatestSend) dispatch({ type: 'UNCONFIRMED_MOVE_DROPPED', payload: { correlationId } });
+      if (isLatestSend) {
+        dispatch({ type: 'UNCONFIRMED_MOVE_DROPPED', payload: { correlationId } });
+      }
       // A drained send has always been best-effort: the coalescer re-sends its
       // queue-add, and the hash watchdog reconciles the pointer.
-      if (drained) return false;
+      if (drained) {
+        return false;
+      }
       // A slot a lost send added would otherwise vanish in the resync below.
-      if (missedTheSession && shouldAddToQueue) void recoverThrottledQueueAdd(item, origin);
+      if (missedTheSession && shouldAddToQueue) {
+        void recoverThrottledQueueAdd(item, origin);
+      }
       // A throttled POINTER move is not a divergence: the rate-limit gate
       // throws before the resolver runs, so the server still holds the climb
       // it held a moment ago and the next activation (or any peer's
@@ -2980,7 +3198,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       sends.set(correlationId, { origin, sentAtSequence, reshapedLocally });
       if (sends.size > MAX_TRACKED_MOVE_SENDS) {
         const oldest = sends.keys().next().value;
-        if (oldest !== undefined) sends.delete(oldest);
+        if (oldest !== undefined) {
+          sends.delete(oldest);
+        }
       }
       const sent = placement
         ? mutations.setCurrentClimb(item, false, correlationId, placement)
@@ -2993,8 +3213,12 @@ export function QueueProvider({ children }: { children: ReactNode }) {
           // carries our own correlation id, so nothing else would undo the
           // reshape here before the 60 s watchdog. Converge now, silently: the
           // climber did nothing wrong.
-          if (!reshapedLocally || !sessionIdRef.current || !isQueueMutationOriginCurrent(origin)) return;
-          if (nowSlotModeRef.current && nowSlotServerRef.current === true) return;
+          if (!reshapedLocally || !sessionIdRef.current || !isQueueMutationOriginCurrent(origin)) {
+            return;
+          }
+          if (nowSlotModeRef.current && nowSlotServerRef.current === true) {
+            return;
+          }
           void resyncQueueFromServerRef.current(origin);
         },
         (error: unknown) => {
@@ -3028,7 +3252,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       historyCopy: HistoryCopyRule = 'reuse',
       keepQueue = false,
     ): NowSlotOpen | null => {
-      if (credentialGeneration !== getCredentialGeneration()) return null;
+      if (credentialGeneration !== getCredentialGeneration()) {
+        return null;
+      }
       // Activating a climb that isn't in the queue yet (shouldAddToQueue, or the
       // playlist peek minted in nextClimb) introduces it — stamp it before the
       // dispatch so state and broadcast agree. Navigating onto an item already in
@@ -3091,7 +3317,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       // AND the session it belongs to so the re-broadcast effect fires once it
       // hydrates while still current, but only back into the same room (#3868).
       if (!broadcasts) {
-        if (__DEV__) console.warn('[queue] skipping setCurrentClimb sync for an unresolved climb. See #2527.');
+        if (__DEV__) {
+          console.warn('[queue] skipping setCurrentClimb sync for an unresolved climb. See #2527.');
+        }
         pendingUnsyncedCurrentRef.current = { queueItemUuid: item.uuid, sessionId: sessionIdRef.current };
         return nowSlotOpen;
       }
@@ -3135,14 +3363,20 @@ export function QueueProvider({ children }: { children: ReactNode }) {
         serverSequence !== pending.parkedAtSequence &&
         isQueueMutationOriginCurrent(pending.origin);
       releasePendingResend();
-      if (undoneBySession) showToast(t('mobile.queue.outOfSyncRefreshed'), 'error');
+      if (undoneBySession) {
+        showToast(t('mobile.queue.outOfSyncRefreshed'), 'error');
+      }
       return;
     }
-    if (moveAwaitingResend?.resend !== 'ready') return;
+    if (moveAwaitingResend?.resend !== 'ready') {
+      return;
+    }
     const { correlationId } = moveAwaitingResend;
     // Already on its way: this run only saw a commit that predates the
     // reducer's `resent`. Never a second send.
-    if (resentMoveCorrelationIdRef.current === correlationId) return;
+    if (resentMoveCorrelationIdRef.current === correlationId) {
+      return;
+    }
     // The wall's own copy of the climb: anything done to it locally since the
     // first send (a mirror, a hydrate) goes with it. The record only lives
     // while that climb is current, so this is always the move's climb.
@@ -3199,7 +3433,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     const pending = pendingUnsyncedCurrent;
     // An older passive effect must not retire a newer activation that has not
     // committed yet (for example during cold-start persistence completion).
-    if (!pending || pending !== pendingUnsyncedCurrentRef.current) return;
+    if (!pending || pending !== pendingUnsyncedCurrentRef.current) {
+      return;
+    }
     // Room changed since we deferred (a session join/switch/leave). Read
     // sessionIdRef, not `sessionId` state: joinSession / createSessionWithConfig
     // write the ref synchronously before setSessionId, so this pending effect can
@@ -3220,7 +3456,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     }
     // Still thin — wait for hydration. isClimbResolved mirrors dispatchSetCurrent's
     // skip guard exactly (a still-unresolved item can't form a valid ClimbInput).
-    if (!isClimbResolved(current.climb)) return;
+    if (!isClimbResolved(current.climb)) {
+      return;
+    }
 
     // Hydrated while still current: re-broadcast through the normal local path.
     // dispatchSetCurrent dispatches a LOCAL DELTA_UPDATE_CURRENT_CLIMB with a
@@ -3258,9 +3496,15 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       trackResume: PlaylistTrackResume | null | undefined,
       steppedOffQueueItemUuid?: string,
     ) => {
-      if (trackResume === undefined || !walkedSource) return;
-      if (samePlaylistTrackResume(walkedSource.resume, trackResume)) return;
-      if (credentialGeneration !== getCredentialGeneration()) return;
+      if (trackResume === undefined || !walkedSource) {
+        return;
+      }
+      if (samePlaylistTrackResume(walkedSource.resume, trackResume)) {
+        return;
+      }
+      if (credentialGeneration !== getCredentialGeneration()) {
+        return;
+      }
       setPlaylistSuggestionSourceState((held) =>
         held && playlistSuggestionSourceMatches(held, walkedSource)
           ? withPlaylistTrackResume(held, trackResume, steppedOffQueueItemUuid)
@@ -3286,7 +3530,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     ) => {
       // `dispatchSetCurrent` bails on a stale credential generation (sign-out,
       // account switch); a step that moved nothing must not be reported.
-      if (credentialGeneration !== getCredentialGeneration()) return;
+      if (credentialGeneration !== getCredentialGeneration()) {
+        return;
+      }
       // A spray wall's layout id is minted per wall, so `layoutId` cannot say
       // "spray". The board type can, and it is one of nine values. It is the
       // CLIMB's board, the same thing `Tick Logged` reports: a spray climb
@@ -3327,7 +3573,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
 
   const setCurrentClimb = useCallback(
     (item: ClimbQueueItem, options?: SetCurrentClimbOptions) => {
-      if (credentialGeneration !== getCredentialGeneration()) return;
+      if (credentialGeneration !== getCredentialGeneration()) {
+        return;
+      }
       invalidateRestTimerControlIntent();
       // Source is client-only provider state (see note above) — set it whenever
       // the caller passes options. Activation passes a source; a fresh
@@ -3351,8 +3599,11 @@ export function QueueProvider({ children }: { children: ReactNode }) {
         const trackResume = resolveUpNextCommitResume(queue, currentClimbQueueItem, heldTrack, item, {
           walkedPeek: options.walkedPeek === true,
         });
-        if (trackResume === undefined) setPlaylistSuggestionSourceState(null);
-        else storeTrackResume(heldTrack, trackResume);
+        if (trackResume === undefined) {
+          setPlaylistSuggestionSourceState(null);
+        } else {
+          storeTrackResume(heldTrack, trackResume);
+        }
       }
       // Activating a climb slots it right after the current climb (issue #2217),
       // pushing the current climb into history — matching the local "set climb
@@ -3406,14 +3657,18 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   // REFRESH_AUTHORED_CLIMB for why this is not folded into setCurrentClimb.
   const refreshAuthoredClimb = useCallback(
     (climbUuid: string, patch: ClimbAuthoredPatch) => {
-      if (credentialGeneration !== getCredentialGeneration()) return;
+      if (credentialGeneration !== getCredentialGeneration()) {
+        return;
+      }
       dispatch({ type: 'REFRESH_AUTHORED_CLIMB', payload: { climbUuid, patch } });
     },
     [credentialGeneration],
   );
   const refreshDeliveredClimb = useCallback(
     (climbUuid: string, patch: ClimbAuthoredPatch) => {
-      if (credentialGeneration !== getCredentialGeneration()) return;
+      if (credentialGeneration !== getCredentialGeneration()) {
+        return;
+      }
       refreshAuthoredClimb(climbUuid, patch);
       const current = stateRef.current.currentClimbQueueItem;
       if (current?.climb.uuid === climbUuid) {
@@ -3451,7 +3706,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   const skipRunLatchRef = useRef<{ skippedKey: string; landedQueueItemUuid: string | null } | null>(null);
   useEffect(() => {
     const latch = skipRunLatchRef.current;
-    if (latch && latch.landedQueueItemUuid !== null && latch.landedQueueItemUuid === currentQueueItemUuid) return;
+    if (latch && latch.landedQueueItemUuid !== null && latch.landedQueueItemUuid === currentQueueItemUuid) {
+      return;
+    }
     skipRunLatchRef.current = null;
   }, [currentQueueItemUuid]);
 
@@ -3482,13 +3739,17 @@ export function QueueProvider({ children }: { children: ReactNode }) {
    */
   const reportClimbsSkippedOnBoardSwitch = useCallback(
     (skippedItems: ClimbQueueItem[], landedOn: ClimbQueueItem | null, landedQueueItemUuid: string | null) => {
-      if (skippedItems.length === 0) return;
+      if (skippedItems.length === 0) {
+        return;
+      }
       const skippedKey = skippedItemsKey(skippedItems);
       const reportedBefore = skipRunLatchRef.current?.skippedKey === skippedKey;
       // Re-pointed at the new landing either way, so the commit it causes keeps
       // the latch on.
       skipRunLatchRef.current = { skippedKey, landedQueueItemUuid };
-      if (reportedBefore) return;
+      if (reportedBefore) {
+        return;
+      }
       trackClimbsSkippedOnBoard(skippedItems, landedOn, 'swipe');
       showToast(
         tSettings('boardConfigMismatch.skippedOnBoardSwitchToast', {
@@ -3541,7 +3802,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       deadEndReportedBoardKeyRef.current = null;
       return;
     }
-    if (deadEndReportedBoardKeyRef.current === activeBoardKey) return;
+    if (deadEndReportedBoardKeyRef.current === activeBoardKey) {
+      return;
+    }
     deadEndReportedBoardKeyRef.current = activeBoardKey;
     // A swipe from here can add nothing to this; don't let it repeat the news.
     skipRunLatchRef.current = { skippedKey: skippedItemsKey(skippedItems), landedQueueItemUuid: null };
@@ -3587,8 +3850,12 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       // is normally disabled in that state — see the dead-end effect above — but
       // the Next button and the widget path can still land here.)
       reportClimbsSkippedOnBoardSwitch(skippedItems, nextItem, committable?.item.uuid ?? null);
-      if (!committable) return;
-      if (caller !== 'rest_timer') invalidateRestTimerControlIntent();
+      if (!committable) {
+        return;
+      }
+      if (caller !== 'rest_timer') {
+        invalidateRestTimerControlIntent();
+      }
       const { item, converted } = committable;
       storeTrackResume(walkedSource, trackResume, currentClimbQueueItem?.uuid);
       // New suggestions must match the server's insertion immediately after current.
@@ -3628,7 +3895,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       isReachableClimbRef.current,
       historyCount,
     );
-    if (!prevItem) return;
+    if (!prevItem) {
+      return;
+    }
     invalidateRestTimerControlIntent();
     const { item, converted } = resolveCommittableQueueItem(prevItem);
     // No stepped-off climb: Previous clears a resume only when it lands on the
@@ -3684,8 +3953,11 @@ export function QueueProvider({ children }: { children: ReactNode }) {
                 isReachableClimbRef.current,
               );
         const steppedOff = currentClimbQueueItem.uuid;
-        if (forward.item?.uuid === item.uuid) storeTrackResume(walkedSource, forward.trackResume, steppedOff);
-        else if (backward?.item?.uuid === item.uuid) storeTrackResume(walkedSource, backward.trackResume, steppedOff);
+        if (forward.item?.uuid === item.uuid) {
+          storeTrackResume(walkedSource, forward.trackResume, steppedOff);
+        } else if (backward?.item?.uuid === item.uuid) {
+          storeTrackResume(walkedSource, backward.trackResume, steppedOff);
+        }
       }
       // The native step itself is a STEP in now-slot mode: a pointer move onto
       // History's last entry or Up next[0], exactly what the server does with
@@ -3711,7 +3983,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
    */
   const mirrorCurrentClimb = useCallback(
     async (mirrored: boolean, queueItemUuid: string) => {
-      if (stateRef.current.currentClimbQueueItem?.uuid !== queueItemUuid || mirrorRequestRef.current) return false;
+      if (stateRef.current.currentClimbQueueItem?.uuid !== queueItemUuid || mirrorRequestRef.current) {
+        return false;
+      }
       if (sessionIdRef.current === null) {
         const action: QueueAction = {
           type: 'DELTA_MIRROR_CURRENT_CLIMB',
@@ -3739,20 +4013,30 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   );
 
   const dispatchWidgetMirror = useCallback(async (event: Extract<WidgetMirrorEvent, { kind: 'confirmed' }>) => {
-    if (event.sessionId !== sessionIdRef.current) return false;
+    if (event.sessionId !== sessionIdRef.current) {
+      return false;
+    }
     const gate = queueSyncGateRef.current;
-    if (!gate) return false;
+    if (!gate) {
+      return false;
+    }
     const reconcileReceipt = async () => {
       const reconciled = await resyncQueueFromServerRef.current();
       return reconciled && event.sessionId === sessionIdRef.current && (gate.getLastSequence() ?? -1) >= event.sequence;
     };
     // A receipt is a delta, not a full queue snapshot. On resume the gate can
     // be empty while native navigation is several events ahead of JS.
-    if (gate.getLastSequence() === null) return reconcileReceipt();
+    if (gate.getLastSequence() === null) {
+      return reconcileReceipt();
+    }
     const envelope = { ...event, __typename: 'ClimbMirrored' as const };
     const decision = gate.evaluateIncoming(envelope);
-    if (decision === 'ignore-stale') return true;
-    if (decision === 'resync-gap') return reconcileReceipt();
+    if (decision === 'ignore-stale') {
+      return true;
+    }
+    if (decision === 'resync-gap') {
+      return reconcileReceipt();
+    }
     gate.noteApplied(envelope);
     dispatch({
       type: 'DELTA_MIRROR_CURRENT_CLIMB',
@@ -3767,7 +4051,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   const suggestionSourceSelectedAtRef = useRef<number | null>(null);
   const setPlaylistSuggestionSource = useCallback(
     (source: PlaylistSuggestionSource | null) => {
-      if (credentialGeneration !== getCredentialGeneration()) return;
+      if (credentialGeneration !== getCredentialGeneration()) {
+        return;
+      }
       suggestionSourceSelectedAtRef.current = source ? Date.now() : null;
       setPlaylistSuggestionSourceState(source);
     },
@@ -3826,9 +4112,13 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   // STEP would mean `move-history`, the same as the plain tap, and in legacy
   // mode the plain tap already does the pointer move.
   const findReplayFromHereItem = useCallback((queueItemUuid: string): ClimbQueueItem | null => {
-    if (!nowSlotModeRef.current) return null;
+    if (!nowSlotModeRef.current) {
+      return null;
+    }
     const { queue, currentClimbQueueItem } = stateRef.current;
-    if (!currentClimbQueueItem) return null;
+    if (!currentClimbQueueItem) {
+      return null;
+    }
     const currentIndex = queue.findIndex((queueItem) => queueItem.uuid === currentClimbQueueItem.uuid);
     const rowIndex = queue.findIndex((queueItem) => queueItem.uuid === queueItemUuid);
     return rowIndex >= 0 && rowIndex < currentIndex ? queue[rowIndex] : null;
@@ -4045,7 +4335,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     // Live peer: start (or restart) the arming dwell. Reconnecting-only: neither
     // arm nor release — whatever the gate was, it stays, until the peer is back
     // (this effect re-runs with a live peer) or evicted (`crewHoldingNow` drops).
-    if (!crewPresentNow) return;
+    if (!crewPresentNow) {
+      return;
+    }
     const timer = setTimeout(() => setCrewDwellElapsed(true), SHARED_SESSION_DWELL_MS);
     return () => clearTimeout(timer);
   }, [crewPresentNow, crewHoldingNow]);
@@ -4076,7 +4368,9 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     const next = new Set(sessionUsers.map((user) => user.userId).filter((userId): userId is string => userId != null));
     const prev = sessionMemberUserIdsRef.current;
     const unchanged = prev.size === next.size && [...next].every((userId) => prev.has(userId));
-    if (unchanged) return prev;
+    if (unchanged) {
+      return prev;
+    }
     sessionMemberUserIdsRef.current = next;
     return next;
   }, [sessionUsers]);

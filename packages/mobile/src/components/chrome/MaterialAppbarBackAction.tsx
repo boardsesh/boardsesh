@@ -21,7 +21,9 @@ function backIcon({ size, color }: { size: number; color: string }) {
 /** Paper's Android back icon must use the same registration gate as other glyphs. */
 export function MaterialAppbarBackAction({ accessibilityLabel = 'Back', ...props }: MaterialAppbarBackActionProps) {
   // Paper's iOS back chevron is a bundled image, so keep its native sizing and appearance.
-  if (Platform.OS === 'ios') return <Appbar.BackAction {...props} accessibilityLabel={accessibilityLabel} />;
+  if (Platform.OS === 'ios') {
+    return <Appbar.BackAction {...props} accessibilityLabel={accessibilityLabel} />;
+  }
   return <Appbar.Action {...props} accessibilityLabel={accessibilityLabel} icon={backIcon} isLeading />;
 }
 

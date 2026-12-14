@@ -65,7 +65,9 @@ export default function MyGymsScreen() {
   const offline = useOfflineQueryState(myGymsQuery);
 
   const gyms = useMemo(() => {
-    if (!currentUserId || !connection) return [];
+    if (!currentUserId || !connection) {
+      return [];
+    }
     return [...new Map(connection.pages.flatMap((page) => page.gyms.map((gym) => [gym.uuid, gym] as const))).values()];
   }, [connection, currentUserId]);
 
@@ -114,12 +116,16 @@ export default function MyGymsScreen() {
       }
       // First hand-off teaches that kiosk setup is a big-screen job; dismiss the
       // hint the moment they act on it.
-      if (!kioskHintSeen) setKioskHintSeen(true);
+      if (!kioskHintSeen) {
+        setKioskHintSeen(true);
+      }
       hapticSelection();
       // openURL (never canOpenURL — false for https on Android 11+ package
       // visibility); a genuine failure rejects and we toast.
       const opened = await openValidatedUrl(buildGymManageUrl(slugOrUuid), (url) => url.startsWith(WEB_BASE_URL));
-      if (!opened) showToast(t('mobile.myGyms.manageError'), 'error');
+      if (!opened) {
+        showToast(t('mobile.myGyms.manageError'), 'error');
+      }
     },
     [kioskHintSeen, setKioskHintSeen, showToast, t],
   );

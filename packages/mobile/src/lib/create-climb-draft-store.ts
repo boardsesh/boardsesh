@@ -140,7 +140,9 @@ export function createClimbEditDraftKey(boardType: string, uuid: string): string
 export function createClimbForkDraftKey(boardKey: string): string {
   const forkKey = `fork:${boardKey}`;
   const legacyKey = legacyDraftKeys.get(boardKey);
-  if (legacyKey) legacyDraftKeys.set(forkKey, `fork:${legacyKey}`);
+  if (legacyKey) {
+    legacyDraftKeys.set(forkKey, `fork:${legacyKey}`);
+  }
   return forkKey;
 }
 
@@ -162,7 +164,9 @@ function storageKey(boardKey: string): string {
 // draft already sitting on a device keeps validating and restoring. Every field
 // added since is optional — do not tighten this without a migration.
 function isCreateClimbDraft(value: unknown): value is CreateClimbDraft {
-  if (value == null || typeof value !== 'object') return false;
+  if (value == null || typeof value !== 'object') {
+    return false;
+  }
   const candidate = value as Partial<CreateClimbDraft>;
   return (
     typeof candidate.holdsJson === 'string' &&
@@ -176,10 +180,16 @@ function isCreateClimbDraft(value: unknown): value is CreateClimbDraft {
 export async function loadDraft(boardKey: string, _owner?: UserStorageOwner | null): Promise<CreateClimbDraft | null> {
   const legacyKey = legacyDraftKeys.get(boardKey);
   const stored = await getPreference<unknown>(storageKey(boardKey));
-  if (isCreateClimbDraft(stored)) return stored;
-  if (!legacyKey) return null;
+  if (isCreateClimbDraft(stored)) {
+    return stored;
+  }
+  if (!legacyKey) {
+    return null;
+  }
   const legacyDraft = await getPreference<unknown>(storageKey(legacyKey));
-  if (!isCreateClimbDraft(legacyDraft)) return null;
+  if (!isCreateClimbDraft(legacyDraft)) {
+    return null;
+  }
   try {
     await setPreference(storageKey(boardKey), legacyDraft);
   } catch {
@@ -202,7 +212,9 @@ export async function saveDraft(
 export async function clearDraft(boardKey: string, _owner?: UserStorageOwner | null): Promise<void> {
   const legacyKey = legacyDraftKeys.get(boardKey);
   await removePreference(storageKey(boardKey));
-  if (legacyKey) await removePreference(storageKey(legacyKey));
+  if (legacyKey) {
+    await removePreference(storageKey(legacyKey));
+  }
 }
 
 /** Kept for older callers; maintenance must never erase recoverable work. */
@@ -241,10 +253,14 @@ export type PhoneOnlyDraft = {
  */
 export function parseCreateClimbDraftKey(boardKey: string): PhoneDraftBoard | null {
   const parts = boardKey.split(':');
-  if (parts.length !== 5) return null;
+  if (parts.length !== 5) {
+    return null;
+  }
   const [boardName, layoutText, sizeText, setIds, angleText] = parts;
   const sizeMatch = /^\d+/.exec(sizeText);
-  if (!boardName || !setIds || !sizeMatch || !/^\d+$/.test(layoutText) || !/^-?\d+$/.test(angleText)) return null;
+  if (!boardName || !setIds || !sizeMatch || !/^\d+$/.test(layoutText) || !/^-?\d+$/.test(angleText)) {
+    return null;
+  }
   const board: PhoneDraftBoard = {
     boardName,
     layoutId: Number(layoutText),
@@ -253,7 +269,9 @@ export function parseCreateClimbDraftKey(boardKey: string): PhoneDraftBoard | nu
     angle: Number(angleText),
   };
   // `-sw0` is the token of a spray wall this phone has not loaded: no wall to open it on.
-  if (sizeText.endsWith('-sw0')) return null;
+  if (sizeText.endsWith('-sw0')) {
+    return null;
+  }
   return createClimbDraftKey(board) === boardKey ? board : null;
 }
 
@@ -262,7 +280,9 @@ export function draftHasHolds(draft: CreateClimbDraft): boolean {
   const frames = draft.framesJson ?? `[${draft.holdsJson}]`;
   try {
     const parsed: unknown = JSON.parse(frames);
-    if (!Array.isArray(parsed)) return false;
+    if (!Array.isArray(parsed)) {
+      return false;
+    }
     return parsed.some((frame) => frame != null && typeof frame === 'object' && Object.keys(frame).length > 0);
   } catch {
     return false;
@@ -275,8 +295,12 @@ export function draftHasHolds(draft: CreateClimbDraft): boolean {
  * can list, because My climbs reads the server.
  */
 export function isPhoneOnlyDraft(draft: CreateClimbDraft): boolean {
-  if (!draftHasHolds(draft)) return false;
-  if (!draft.savedClimbJson) return true;
+  if (!draftHasHolds(draft)) {
+    return false;
+  }
+  if (!draft.savedClimbJson) {
+    return true;
+  }
   try {
     const saved = JSON.parse(draft.savedClimbJson) as { delivery?: unknown } | null;
     return saved?.delivery === 'queued';
@@ -296,9 +320,13 @@ export async function listPhoneOnlyDrafts(): Promise<PhoneOnlyDraft[]> {
   for (const key of keys) {
     const boardKey = key.slice(KEY_PREFIX.length);
     const board = parseCreateClimbDraftKey(boardKey);
-    if (!board) continue;
+    if (!board) {
+      continue;
+    }
     const stored = await getPreference<unknown>(key);
-    if (!isCreateClimbDraft(stored) || !isPhoneOnlyDraft(stored)) continue;
+    if (!isCreateClimbDraft(stored) || !isPhoneOnlyDraft(stored)) {
+      continue;
+    }
     found.push({ boardKey, board, draft: stored });
   }
   return found.sort((first, second) => (second.draft.updatedAtMs ?? 0) - (first.draft.updatedAtMs ?? 0));

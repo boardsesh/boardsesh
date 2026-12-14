@@ -42,7 +42,9 @@ export function GymRemovalSection({ gym }: { gym: Gym }) {
   const language = i18n.resolvedLanguage ?? i18n.language;
 
   const handleDelete = useCallback(async () => {
-    if (deleting) return;
+    if (deleting) {
+      return;
+    }
     const confirmed = await confirm({
       title: t('gymDelete.confirmTitle', { gym: gym.name }),
       message: t('gymDelete.confirmBody'),
@@ -50,7 +52,9 @@ export function GymRemovalSection({ gym }: { gym: Gym }) {
       cancelLabel: t('gymDelete.cancel'),
       destructive: true,
     });
-    if (!confirmed) return;
+    if (!confirmed) {
+      return;
+    }
     setDeleting(true);
     try {
       await deleteGym.mutateAsync(gym.uuid);
@@ -58,8 +62,11 @@ export function GymRemovalSection({ gym }: { gym: Gym }) {
       // The gym page under this screen is gone too. In the board picker's stack,
       // land on the picker; anywhere else, close the stack back to the tabs
       // rather than open a picker the climber never asked for.
-      if (stack === 'boards') router.dismissTo('/boards');
-      else router.dismissAll();
+      if (stack === 'boards') {
+        router.dismissTo('/boards');
+      } else {
+        router.dismissAll();
+      }
     } catch {
       // Someone linked a board or claimed the gym since the screen loaded: the
       // server refuses, and the fresh answer swaps the row for Ask us to remove it.
@@ -73,7 +80,9 @@ export function GymRemovalSection({ gym }: { gym: Gym }) {
     void openExternalUrl(buildDocsUrl(GYM_DELETE_HELP_PATH, language), 'gym-edit-delete-help');
   }, [language]);
 
-  if (!offer || (offer.kind === 'ask' && !reportsEnabled)) return null;
+  if (!offer || (offer.kind === 'ask' && !reportsEnabled)) {
+    return null;
+  }
 
   return (
     <View style={styles.section}>

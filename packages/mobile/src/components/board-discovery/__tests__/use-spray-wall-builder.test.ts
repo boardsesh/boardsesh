@@ -19,7 +19,9 @@ describe('the angles a wall may be built at', () => {
   });
 
   it('accepts every angle on that list', () => {
-    for (const angle of SPRAY_ANGLE_OPTIONS) expect(isValidSprayAngle(angle)).toBe(true);
+    for (const angle of SPRAY_ANGLE_OPTIONS) {
+      expect(isValidSprayAngle(angle)).toBe(true);
+    }
   });
 
   it('refuses a plausible angle that is not on it', () => {

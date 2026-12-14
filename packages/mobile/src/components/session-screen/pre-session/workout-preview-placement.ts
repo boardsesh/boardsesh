@@ -25,6 +25,8 @@ export function resolveWorkoutPreviewPlacement({
   /** The Session screen is the one on screen, not covered by another. */
   isFocused: boolean;
 }): WorkoutPreviewPlacement {
-  if (!hasWorkoutBlocks) return 'none';
+  if (!hasWorkoutBlocks) {
+    return 'none';
+  }
   return phoneSplit && hasPaneSlot && isFocused ? 'pane' : 'inline';
 }

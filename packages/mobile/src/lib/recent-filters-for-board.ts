@@ -22,16 +22,22 @@ export function recentFiltersForBoard(
 ): readonly RecentFilter[] {
   const fromOtherBoard = (entry: RecentFilter) =>
     entry.boardKey !== undefined && entry.boardKey !== boardKey && (entry.searchText ?? '').trim() !== '';
-  if (!recents.some(fromOtherBoard)) return recents;
+  if (!recents.some(fromOtherBoard)) {
+    return recents;
+  }
   const seen = new Set<string>();
   const result: RecentFilter[] = [];
   for (const entry of recents) {
     const applied = fromOtherBoard(entry)
       ? { ...entry, searchText: '', label: labelWithoutName(entry.filters) }
       : entry;
-    if ((applied.searchText ?? '').trim() === '' && !hasActiveClimbFilters(applied.filters)) continue;
+    if ((applied.searchText ?? '').trim() === '' && !hasActiveClimbFilters(applied.filters)) {
+      continue;
+    }
     const key = getFilterKey(applied.filters, applied.searchText);
-    if (seen.has(key)) continue;
+    if (seen.has(key)) {
+      continue;
+    }
     seen.add(key);
     result.push(applied);
   }

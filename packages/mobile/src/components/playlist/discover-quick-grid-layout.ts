@@ -37,8 +37,12 @@ export function quickTileTitleWidth(gridWidth: number, columns: 1 | 2): number {
  * breaks there as it always did.
  */
 export function quickTileTitleMaxScale(title: string, titleWidth: number, baseFontSize: number): number {
-  if (titleWidth <= 0 || baseFontSize <= 0) return 0;
+  if (titleWidth <= 0 || baseFontSize <= 0) {
+    return 0;
+  }
   const largest = largestUnbrokenFontSize(title, titleWidth);
-  if (!Number.isFinite(largest)) return 0;
+  if (!Number.isFinite(largest)) {
+    return 0;
+  }
   return Math.max(1, largest / baseFontSize);
 }

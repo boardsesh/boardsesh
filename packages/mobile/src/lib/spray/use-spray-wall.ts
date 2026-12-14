@@ -58,7 +58,9 @@ export function useSprayWallLoader(): void {
 export function useSprayWallViewerCanEdit(boardName: string | null | undefined, layoutId: number | null): boolean {
   const sprayLayoutId = boardName === 'spray' ? layoutId : null;
   useEffect(() => {
-    if (sprayLayoutId != null) ensureSprayWallLoaded(sprayLayoutId);
+    if (sprayLayoutId != null) {
+      ensureSprayWallLoaded(sprayLayoutId);
+    }
   }, [sprayLayoutId]);
   return useSyncExternalStore(
     subscribeToSprayWalls,
@@ -97,7 +99,9 @@ export function useSprayWall(layoutId: number | null): UseSprayWallResult {
   );
 
   useEffect(() => {
-    if (layoutId == null) return;
+    if (layoutId == null) {
+      return;
+    }
     ensureSprayWallLoaded(layoutId);
     // Deliberately NOT unregistered on unmount. The registry is session state,
     // not screen state: a queue thumbnail, a play drawer and a list row all draw

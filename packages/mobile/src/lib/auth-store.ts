@@ -32,7 +32,9 @@ export function subscribeAuthCredentialGenerationChanges(listener: (generation: 
 function advanceCredentialGeneration(): number {
   credentialGeneration += 1;
   invalidateCredentialSnapshots();
-  for (const listener of credentialGenerationListeners) listener(credentialGeneration);
+  for (const listener of credentialGenerationListeners) {
+    listener(credentialGeneration);
+  }
   return credentialGeneration;
 }
 
@@ -93,7 +95,9 @@ const ensureAuthCredentialsMigrated = createOnceRunner(() =>
  */
 export function retryDeferredCredentialReconcile(): Promise<void> {
   const deferredKeys = deferredReconcileKeys('auth');
-  if (deferredKeys.length === 0) return Promise.resolve();
+  if (deferredKeys.length === 0) {
+    return Promise.resolve();
+  }
   return serializeCredentialMutation(async () => {
     await migrateSecureKeysToV2(deferredKeys, 'auth');
   });
@@ -108,7 +112,9 @@ async function getStoredCredential(key: string): Promise<string | null> {
   // A boundary notification can trigger a new request before SecureStore writes
   // settle. Never read the preceding account's JWT under the new generation.
   await credentialMutationQueue;
-  if (generation !== credentialGeneration) return null;
+  if (generation !== credentialGeneration) {
+    return null;
+  }
   // readSecureValue already maps SECURE_STORE_TOMBSTONE to null, in whichever
   // namespace it lands, so there is nothing left to translate here.
   const credential = await readSecureValue(key);
@@ -162,7 +168,9 @@ async function clearStoredCredential(key: string): Promise<void> {
       // re-writing an identical tombstone — on a device not unlocked since boot
       // that write rejects, turning an already-correct state into an
       // AuthCredentialCleanupError.
-      if (await isStoredCredentialCleared(key)) return;
+      if (await isStoredCredentialCleared(key)) {
+        return;
+      }
     } catch (error) {
       failures.push(error);
     }
@@ -190,7 +198,9 @@ async function clearStoredCredential(key: string): Promise<void> {
     // item that refuses both deletion and overwrite. Failing loudly is the
     // remedy, and it hands the caller the same AuthCredentialCleanupError it
     // already handles for a doubly-rejected tombstone.
-    if (await isStoredCredentialCleared(key)) return;
+    if (await isStoredCredentialCleared(key)) {
+      return;
+    }
     failures.push(new Error(`Stored auth credential outlived its cleanup tombstone: ${key}`));
   } catch (error) {
     failures.push(error);
@@ -208,7 +218,9 @@ function serializeCredentialMutation<Result>(mutation: () => Promise<Result>): P
 }
 
 async function writeCredentialForGeneration(generation: number, key: string, credential: string): Promise<boolean> {
-  if (generation !== credentialGeneration) return false;
+  if (generation !== credentialGeneration) {
+    return false;
+  }
   await writeSecureValue(key, credential);
   return generation === credentialGeneration;
 }
@@ -245,8 +257,12 @@ export function storeTokensForGeneration(
     // "authenticated" off the JWT, so a partial write (or a generation change
     // mid-sequence) can only leave the JWT absent — a clean unauthenticated
     // state that re-syncs — never a JWT stranded without its refresh token.
-    if (!(await writeCredentialForGeneration(generation, REFRESH_TOKEN_KEY, refreshToken))) return false;
-    if (!(await writeCredentialForGeneration(generation, EXPIRES_AT_KEY, expiresAt))) return false;
+    if (!(await writeCredentialForGeneration(generation, REFRESH_TOKEN_KEY, refreshToken))) {
+      return false;
+    }
+    if (!(await writeCredentialForGeneration(generation, EXPIRES_AT_KEY, expiresAt))) {
+      return false;
+    }
     return writeCredentialForGeneration(generation, JWT_KEY, jwt);
   });
 }
@@ -259,7 +275,9 @@ export async function storeTokens(jwt: string, refreshToken: string, expiresAt: 
 }
 
 export function clearTokensForGeneration(generation: number): Promise<boolean> {
-  if (!isAuthCredentialGenerationCurrent(generation)) return Promise.resolve(false);
+  if (!isAuthCredentialGenerationCurrent(generation)) {
+    return Promise.resolve(false);
+  }
   // Invalidate in-flight token writes synchronously, before deletion waits for
   // the serialized SecureStore mutation boundary.
   const clearedGeneration = advanceCredentialGeneration();
@@ -275,7 +293,9 @@ export function clearTokensForGeneration(generation: number): Promise<boolean> {
       // generation ownership immediately. Its credentials will replace any
       // failed deletion/tombstone once this mutation settles, so the old
       // sign-out must neither report ownership nor surface its stale failure.
-      if (!isAuthCredentialGenerationCurrent(clearedGeneration)) return false;
+      if (!isAuthCredentialGenerationCurrent(clearedGeneration)) {
+        return false;
+      }
       throw new AuthCredentialCleanupError('Failed to clear one or more stored auth credentials', failures);
     }
     return isAuthCredentialGenerationCurrent(clearedGeneration);
@@ -290,7 +310,9 @@ export function clearTokensForGeneration(generation: number): Promise<boolean> {
  * sign-out already owns the credential.
  */
 export function retireRejectedCredential(generation: number): number | null {
-  if (!isAuthCredentialGenerationCurrent(generation)) return null;
+  if (!isAuthCredentialGenerationCurrent(generation)) {
+    return null;
+  }
   return advanceCredentialGeneration();
 }
 
@@ -300,7 +322,9 @@ export async function clearTokens(): Promise<void> {
 
 export async function isTokenExpiringSoon(): Promise<boolean> {
   const expiresAt = await getTokenExpiresAt();
-  if (!expiresAt) return true;
+  if (!expiresAt) {
+    return true;
+  }
   const oneDayMs = 24 * 60 * 60 * 1000;
   return expiresAt.getTime() - Date.now() < oneDayMs;
 }

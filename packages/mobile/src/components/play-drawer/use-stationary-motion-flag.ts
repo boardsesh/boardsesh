@@ -10,7 +10,9 @@ import type { SwipePager } from './use-swipe-pager';
 export function useStationaryMotionFlag(pager: SwipePager, active: boolean): void {
   const stationaryMotion = pager.stationaryMotion;
   useLayoutEffect(() => {
-    if (!active || !stationaryMotion) return;
+    if (!active || !stationaryMotion) {
+      return;
+    }
     stationaryMotion.value = true;
     return () => {
       stationaryMotion.value = false;

@@ -25,8 +25,12 @@ export function ContentAudienceControl({
   const { data: saved } = useContentAudience(entityType, entityId);
   const update = useSetContentAudience();
   const { effectiveOffline } = useConnectivity();
-  if (!settings?.enabled || !saved) return null;
-  if (!saved.canEdit) return null;
+  if (!settings?.enabled || !saved) {
+    return null;
+  }
+  if (!saved.canEdit) {
+    return null;
+  }
   return (
     <View>
       <AudiencePicker

@@ -91,7 +91,9 @@ export function GymForm({ seed, submitting, onSubmit, submitLabel, extraSections
   const handleSubmit = useCallback(() => {
     const lat = parseCoordinate(latitudeText, LATITUDE_RANGE.min, LATITUDE_RANGE.max);
     const lon = parseCoordinate(longitudeText, LONGITUDE_RANGE.min, LONGITUDE_RANGE.max);
-    if (trimmedName.length === 0 || submitting || lat.error || lon.error) return;
+    if (trimmedName.length === 0 || submitting || lat.error || lon.error) {
+      return;
+    }
     onSubmit({
       name: trimmedName,
       description: description.trim() || null,

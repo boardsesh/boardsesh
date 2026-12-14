@@ -35,9 +35,15 @@ describe('SPRAY_MODES', () => {
 describe('planModeSwitch', () => {
   /** The whole table: what each mode does on the way to each other mode, for each picked hold. */
   function expected(from: SprayEditorMode, to: SprayEditorMode, role: SprayHoldRole | null): SprayModeSwitchPlan {
-    if (from === to) return 'refuse';
-    if (to === 'select') return 'exit';
-    if (to === 'add') return 'enter';
+    if (from === to) {
+      return 'refuse';
+    }
+    if (to === 'select') {
+      return 'exit';
+    }
+    if (to === 'add') {
+      return 'enter';
+    }
     return role === 'on' ? 'enter' : 'pick';
   }
 

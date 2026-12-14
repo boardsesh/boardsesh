@@ -41,7 +41,9 @@ type GymRegisterClient = Pick<PostHog, 'register' | 'unregister'>;
 let lastRegisteredGym: ActiveGym | null | undefined;
 
 function warnOnFailure(error: unknown): void {
-  if (__DEV__) console.warn('[analytics] failed to register the active gym', error);
+  if (__DEV__) {
+    console.warn('[analytics] failed to register the active gym', error);
+  }
 }
 
 // The SDK's register/unregister are declared async but can also throw
@@ -52,7 +54,9 @@ function settle(result: unknown): void {
 
 function apply(gym: ActiveGym | null, client?: GymRegisterClient | null): void {
   const target = client ?? getPostHogClient();
-  if (!target) return;
+  if (!target) {
+    return;
+  }
   try {
     if (gym) {
       settle(target.register({ [GYM_UUID_SUPER_PROPERTY]: gym.uuid, [GYM_NAME_SUPER_PROPERTY]: gym.name }));
@@ -85,7 +89,9 @@ export function registerActiveGym(gym: ActiveGym | null): void {
  * effect's own registration is still coming.
  */
 export function reregisterActiveGym(client?: GymRegisterClient | null): void {
-  if (lastRegisteredGym === undefined) return;
+  if (lastRegisteredGym === undefined) {
+    return;
+  }
   apply(lastRegisteredGym, client);
 }
 

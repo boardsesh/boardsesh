@@ -44,11 +44,15 @@ vi.mock('expo-secure-store', () => {
   return {
     AFTER_FIRST_UNLOCK,
     getItemAsync: vi.fn(async (key: string, options?: { keychainService?: string }) => {
-      if (lockedServices.has(serviceOf(options))) throw new Error('User interaction is not allowed.');
+      if (lockedServices.has(serviceOf(options))) {
+        throw new Error('User interaction is not allowed.');
+      }
       return items.get(itemKey(key, options)) ?? null;
     }),
     setItemAsync: vi.fn(async (key: string, value: string, options?: { keychainService?: string }) => {
-      if (lockedServices.has(serviceOf(options))) throw new Error('User interaction is not allowed.');
+      if (lockedServices.has(serviceOf(options))) {
+        throw new Error('User interaction is not allowed.');
+      }
       items.set(itemKey(key, options), value);
     }),
     deleteItemAsync: vi.fn(async (key: string, options?: { keychainService?: string }) => {

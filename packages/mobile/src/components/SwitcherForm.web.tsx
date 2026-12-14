@@ -39,8 +39,12 @@ type RowColors = {
 
 function TargetTrailing({ row, colors }: { row: SwitcherTargetRow; colors: RowColors }) {
   const styles = useTypographyStyles(createStyles);
-  if (row.state === 'switching') return <ActivityIndicator size={18} />;
-  if (row.state === 'active') return <Text style={[styles.glyph, { color: colors.secondaryLabel }]}>{CHECK}</Text>;
+  if (row.state === 'switching') {
+    return <ActivityIndicator size={18} />;
+  }
+  if (row.state === 'active') {
+    return <Text style={[styles.glyph, { color: colors.secondaryLabel }]}>{CHECK}</Text>;
+  }
   if ((row.state === 'pressable' || row.state === 'disabled') && row.showChevronWhenPressable) {
     return <Text style={[styles.glyph, { color: colors.secondaryLabel }]}>{CHEVRON}</Text>;
   }

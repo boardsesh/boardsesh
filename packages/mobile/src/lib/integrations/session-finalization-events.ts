@@ -14,7 +14,9 @@ export function subscribeIntegrationFinalizationChanges(listener: () => void): (
 }
 
 export function notifyIntegrationFinalizationChanges(): void {
-  for (const listener of changeListeners) listener();
+  for (const listener of changeListeners) {
+    listener();
+  }
 }
 
 const waiting = new Set<{
@@ -35,12 +37,16 @@ export function registerIntegrationSessionEndCapture(handler: CaptureSessionEnd)
     }
   }
   return () => {
-    if (capture === handler) capture = null;
+    if (capture === handler) {
+      capture = null;
+    }
   };
 }
 
 export function rememberIntegrationSessionEnd(sessionId: string): Promise<void> {
-  if (capture) return capture(sessionId);
+  if (capture) {
+    return capture(sessionId);
+  }
   return new Promise((resolve, reject) => {
     waiting.add({ sessionId, generation: getCredentialGeneration(), resolve, reject });
   });

@@ -39,10 +39,14 @@ export function AccessoryOnboardingTip() {
   // a flaky store never nags. Re-checks whenever presence flips true so a climb
   // appearing later in the session still triggers it once.
   useEffect(() => {
-    if (!hasCurrentClimb || dismissedRef.current) return;
+    if (!hasCurrentClimb || dismissedRef.current) {
+      return;
+    }
     let cancelled = false;
     void hasSeenTip(ONBOARDING_TIP_ACCESSORY_KEY).then((seen) => {
-      if (!cancelled && !dismissedRef.current && !seen) setTipVisible(true);
+      if (!cancelled && !dismissedRef.current && !seen) {
+        setTipVisible(true);
+      }
     });
     return () => {
       cancelled = true;
@@ -63,7 +67,9 @@ export function AccessoryOnboardingTip() {
   // false and the tip hides; it stays armed (tipVisible) and re-shows when a bar
   // returns, until dismissed.
   const barVisible = bottomChrome.nativeAccessoryVisible || bottomChrome.jsQueueToolbarVisible;
-  if (!tipVisible || !hasCurrentClimb || !barVisible) return null;
+  if (!tipVisible || !hasCurrentClimb || !barVisible) {
+    return null;
+  }
 
   return (
     <TabBarHideFollower zIndex={100}>

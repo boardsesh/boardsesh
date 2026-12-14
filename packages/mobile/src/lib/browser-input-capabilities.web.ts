@@ -4,7 +4,9 @@ const MOUSE_QUERY = '(any-hover: hover) and (any-pointer: fine)';
 let mediaQuery: MediaQueryList | null = null;
 
 function browserMouseQuery(): MediaQueryList | null {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return null;
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return null;
+  }
   mediaQuery ??= window.matchMedia(MOUSE_QUERY);
   return mediaQuery;
 }

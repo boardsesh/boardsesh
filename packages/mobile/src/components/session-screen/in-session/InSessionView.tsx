@@ -347,8 +347,12 @@ export function InSessionView({
   const liveTickCount = live?.tickCount ?? null;
   const liveHardestGrade = live?.hardestGrade ?? null;
   useEffect(() => {
-    if (!sessionId) return undefined;
-    if (liveTickCount == null && !liveHardestGrade) return undefined;
+    if (!sessionId) {
+      return undefined;
+    }
+    if (liveTickCount == null && !liveHardestGrade) {
+      return undefined;
+    }
     const handle = setTimeout(() => {
       void queryClient.invalidateQueries({ queryKey: ['sessionDetail', sessionId] });
     }, SESSION_DETAIL_REFETCH_DEBOUNCE_MS);
@@ -371,7 +375,9 @@ export function InSessionView({
   const hardestSends = useMemo<HardestSend[]>(() => {
     const sendTicks = (detail?.ticks ?? []).filter((tick) => tick.status !== 'attempt');
     if (!isMultiUser) {
-      if (!hardestGrade) return [];
+      if (!hardestGrade) {
+        return [];
+      }
       let bestName: string | null = null;
       let bestDifficultyId: number | null = null;
       let bestBoardType: string | null = null;
@@ -482,7 +488,9 @@ export function InSessionView({
   // bare glass glyph can't carry a label. Drops once a friend joins.
   const soloInvite = countDistinctSessionUsers(sessionUsers) <= 1;
   const dismissGesture = useMemo(() => {
-    if (translateY === undefined || screenHeight === undefined) return null;
+    if (translateY === undefined || screenHeight === undefined) {
+      return null;
+    }
     return Gesture.Pan()
       .activeOffsetY(12)
       .onStart(() => {
@@ -494,7 +502,9 @@ export function InSessionView({
         }
       })
       .onEnd(() => {
-        if (!startedAtTop.value) return;
+        if (!startedAtTop.value) {
+          return;
+        }
         translateY.value = withSpring(0, springs.gentle);
       });
   }, [translateY, screenHeight, scrollOffset, startedAtTop]);
@@ -548,7 +558,9 @@ export function InSessionView({
       if (summary) {
         // The recap landed with the session — drop the local draft and clear the
         // field so a re-open starts empty.
-        if (endingSessionId) void clearDraftComment(endingSessionId);
+        if (endingSessionId) {
+          void clearDraftComment(endingSessionId);
+        }
         setEndNotes('');
         // Fire the device-local integration exports (Apple Health) before we
         // navigate. Fire-and-forget — the export is async + best-effort and must
@@ -560,7 +572,9 @@ export function InSessionView({
         // summary is short of them for now: refresh it when they land, and
         // hold back the store-review prompt.
         const ticksStillQueued = tickSync.result === 'timedOut' || tickSync.result === 'offline';
-        if (ticksStillQueued) refreshSessionWhenQueuedTicksLand(summary.sessionId, queryClient);
+        if (ticksStillQueued) {
+          refreshSessionWhenQueuedTicksLand(summary.sessionId, queryClient);
+        }
         const summaryParams =
           isSessionStoreReviewEligible(summary) && !ticksStillQueued
             ? { sessionId: summary.sessionId, reviewCandidate: SESSION_STORE_REVIEW_CANDIDATE_PARAM }

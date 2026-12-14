@@ -29,8 +29,12 @@ vi.mock('../board-device-filter', () => ({
     serviceUuids?: string[];
     scanFamily: string;
   }) => {
-    if (scanFamily === 'aurora') return serviceUuids?.includes('aurora-uuid') || /kilter|tension/i.test(name ?? '');
-    if (scanFamily === 'moonboard') return /moonboard/i.test(name ?? '');
+    if (scanFamily === 'aurora') {
+      return serviceUuids?.includes('aurora-uuid') || /kilter|tension/i.test(name ?? '');
+    }
+    if (scanFamily === 'moonboard') {
+      return /moonboard/i.test(name ?? '');
+    }
     return false;
   },
 }));
@@ -56,7 +60,9 @@ function scanCallback() {
 // The recon awaits permissions + powered-on (already-resolved mocks) before it
 // registers the scan callback; flush microtasks so those settle.
 async function flushMicrotasks() {
-  for (let i = 0; i < 5; i++) await Promise.resolve();
+  for (let i = 0; i < 5; i++) {
+    await Promise.resolve();
+  }
 }
 
 describe('runBleAdvertisementRecon', () => {

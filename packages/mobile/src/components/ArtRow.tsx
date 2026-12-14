@@ -158,8 +158,11 @@ export const ArtRow = memo(function ArtRow({
   }, [hasLongPress, longPressAccessibilityLabel, extraAccessibilityActions]);
   const handleAccessibilityAction = useCallback(
     (event: AccessibilityActionEvent) => {
-      if (event.nativeEvent.actionName === 'longpress') onLongPress?.();
-      else onAccessibilityAction?.(event);
+      if (event.nativeEvent.actionName === 'longpress') {
+        onLongPress?.();
+      } else {
+        onAccessibilityAction?.(event);
+      }
     },
     [onLongPress, onAccessibilityAction],
   );
@@ -244,7 +247,9 @@ export const ArtRow = memo(function ArtRow({
     );
 
   const wrappedTarget = wrapTarget ? wrapTarget(target) : target;
-  if (!elementAccessory) return wrappedTarget;
+  if (!elementAccessory) {
+    return wrappedTarget;
+  }
   // The same box as a plain row: the target keeps the leading gutter and the
   // vertical padding, the control takes the gap before it and the trailing
   // gutter after it, and the selection wash spans both.

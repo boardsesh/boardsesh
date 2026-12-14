@@ -64,7 +64,9 @@ const listeners = new Set<() => void>();
 
 function setState(next: PreviewFirstTipState): void {
   state = next;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 function subscribe(listener: () => void): () => void {
@@ -87,8 +89,12 @@ export function usePreviewFirstTipState(): PreviewFirstTipState {
  * reports "seen" (`hasSeenTip`), so a flaky store never nags.
  */
 export function loadPreviewFirstTip(): Promise<void> {
-  if (state.status !== 'unknown') return Promise.resolve();
-  if (loading) return loading;
+  if (state.status !== 'unknown') {
+    return Promise.resolve();
+  }
+  if (loading) {
+    return loading;
+  }
   loading = onboardingStorage()
     .then(({ hasSeenTip }) => hasSeenTip(ONBOARDING_TIP_PREVIEW_FIRST_KEY))
     // Can't read it at all: treat it as seen, like a read error.
@@ -96,7 +102,9 @@ export function loadPreviewFirstTip(): Promise<void> {
     .then((seen) => {
       loading = null;
       // A claim or a retire can't land before the read, but a reset in tests can.
-      if (state.status !== 'unknown') return;
+      if (state.status !== 'unknown') {
+        return;
+      }
       setState({ ...state, status: seen ? 'retired' : 'unseen' });
     });
   return loading;
@@ -121,7 +129,9 @@ export function claimPreviewFirstTipOpen(): boolean {
 
 /** Got it, close, Lighting settings, or a drive started: the card never shows again. */
 export function retirePreviewFirstTip(): void {
-  if (state.status === 'retired') return;
+  if (state.status === 'retired') {
+    return;
+  }
   persistSeen();
   // A line not yet spoken goes with the card: the climber already moved on.
   setState({ ...state, status: 'retired', announcePending: false });
@@ -129,7 +139,9 @@ export function retirePreviewFirstTip(): void {
 
 /** The screen-reader line was spoken, or another sentence already covered the moment. */
 export function consumePreviewFirstAnnouncement(): void {
-  if (!state.announcePending) return;
+  if (!state.announcePending) {
+    return;
+  }
   setState({ ...state, announcePending: false });
 }
 
@@ -196,12 +208,22 @@ export type PreviewFirstTipGateInput = {
  * tips and anything in the player that is asking the climber something.
  */
 export function shouldShowPreviewFirstTip(input: PreviewFirstTipGateInput): boolean {
-  if (!input.signedIn || !input.boardHasLights) return false;
-  if (input.connectCardVisible || input.connectConfirmationShowing) return false;
-  if (input.listTipShowing || input.playerBusy || !input.slotInView) return false;
+  if (!input.signedIn || !input.boardHasLights) {
+    return false;
+  }
+  if (input.connectCardVisible || input.connectConfirmationShowing) {
+    return false;
+  }
+  if (input.listTipShowing || input.playerBusy || !input.slotInView) {
+    return false;
+  }
   const { status, opens } = input.state;
-  if (input.claimedThisOpen) return status === 'showing';
-  if (!input.previewShowing) return false;
+  if (input.claimedThisOpen) {
+    return status === 'showing';
+  }
+  if (!input.previewShowing) {
+    return false;
+  }
   return status === 'unseen' || (status === 'showing' && opens < PREVIEW_FIRST_TIP_MAX_OPENS);
 }
 
@@ -212,7 +234,9 @@ export function shouldShowPreviewFirstTip(input: PreviewFirstTipGateInput): bool
  * can stand down for it.
  */
 export function previewFirstAnnouncementDue(state: PreviewFirstTipState, visible: boolean): boolean {
-  if (!visible) return false;
+  if (!visible) {
+    return false;
+  }
   return state.status === 'unseen' || state.announcePending;
 }
 
@@ -246,8 +270,12 @@ export function previewFirstTipRetiredByDrive({
   previous: PreviewFirstTipDrive | null;
   shownAt: number;
 }): boolean {
-  if (drive === null || !drive.openEnded) return false;
-  if (drive.startedAt >= shownAt) return true;
+  if (drive === null || !drive.openEnded) {
+    return false;
+  }
+  if (drive.startedAt >= shownAt) {
+    return true;
+  }
   return previous !== null && previous.startedAt === drive.startedAt && !previous.openEnded;
 }
 
@@ -289,7 +317,9 @@ export function resolvePreviewFirstWindowLine({
       return { key: 'untilStop' };
     case 'window': {
       const length = driveLengthWords(reach.seconds);
-      if (length.unit === 'seconds') return { key: 'windowSeconds', seconds: length.count };
+      if (length.unit === 'seconds') {
+        return { key: 'windowSeconds', seconds: length.count };
+      }
       return length.count === 1 ? { key: 'windowMinute' } : { key: 'windowMinutes', minutes: length.count };
     }
   }

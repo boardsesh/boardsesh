@@ -115,7 +115,9 @@ export function SprayCornerMarker(props: SprayCornerMarkerProps) {
   // scale, and `useSharedValue` reads its seed exactly once — mounting them
   // against a zero-sized box would seed all eight from a division by zero.
   // (A photo with no size never gets here: `SprayCornerStep` says so instead.)
-  if (!fit) return null;
+  if (!fit) {
+    return null;
+  }
   if (props.enableZoom && props.tnutGrid) {
     return <ZoomableTnutMarker {...props} renderWidth={fit.width} renderHeight={fit.height} />;
   }
@@ -248,9 +250,15 @@ function FittedCornerMarker({
   // the screen still does not re-render per frame.
   const outlineProps = useAnimatedProps(() => {
     'worklet';
-    if (tnutGrid?.rows === 1 && tnutGrid.columns === 1) return { d: '' };
-    if (tnutGrid?.rows === 1) return { d: `M${x0.value} ${y0.value}L${x1.value} ${y1.value}` };
-    if (tnutGrid?.columns === 1) return { d: `M${x0.value} ${y0.value}L${x3.value} ${y3.value}` };
+    if (tnutGrid?.rows === 1 && tnutGrid.columns === 1) {
+      return { d: '' };
+    }
+    if (tnutGrid?.rows === 1) {
+      return { d: `M${x0.value} ${y0.value}L${x1.value} ${y1.value}` };
+    }
+    if (tnutGrid?.columns === 1) {
+      return { d: `M${x0.value} ${y0.value}L${x3.value} ${y3.value}` };
+    }
     return {
       d: `M${x0.value} ${y0.value}L${x1.value} ${y1.value}L${x2.value} ${y2.value}L${x3.value} ${y3.value}Z`,
     };

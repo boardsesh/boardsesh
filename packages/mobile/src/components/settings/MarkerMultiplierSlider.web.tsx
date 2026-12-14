@@ -72,7 +72,9 @@ export function MarkerMultiplierSlider({
 
   const valueFromPageX = useCallback(
     (pageX: number, trackLayout: { pageLeft: number; width: number }): number | null => {
-      if (trackLayout.width <= 0) return null;
+      if (trackLayout.width <= 0) {
+        return null;
+      }
       const nextRatio = Math.max(0, Math.min(1, (pageX - trackLayout.pageLeft) / trackLayout.width));
       return normalizeToStep(min + nextRatio * (max - min), min, max, step);
     },
@@ -82,7 +84,9 @@ export function MarkerMultiplierSlider({
   const applyPageX = useCallback(
     (pageX: number, trackLayout: { pageLeft: number; width: number }) => {
       const nextValue = valueFromPageX(pageX, trackLayout);
-      if (nextValue === null) return;
+      if (nextValue === null) {
+        return;
+      }
       lastAppliedValueRef.current = nextValue;
       onChange(nextValue);
     },
@@ -92,7 +96,9 @@ export function MarkerMultiplierSlider({
   const measureTrackAndSetFromPageX = useCallback(
     (pageX: number) => {
       trackRef.current?.measure((_x, _y, width, _height, pageLeft) => {
-        if (width <= 0) return;
+        if (width <= 0) {
+          return;
+        }
         const trackLayout = { pageLeft, width };
         trackLayoutRef.current = trackLayout;
         applyPageX(pageX, trackLayout);
@@ -114,9 +120,13 @@ export function MarkerMultiplierSlider({
   );
 
   const commitLastAppliedValue = useCallback(() => {
-    if (!onChangeEnd) return;
+    if (!onChangeEnd) {
+      return;
+    }
     const finalValue = lastAppliedValueRef.current;
-    if (finalValue !== null) onChangeEnd(finalValue);
+    if (finalValue !== null) {
+      onChangeEnd(finalValue);
+    }
   }, [onChangeEnd]);
 
   const panResponder = useMemo(

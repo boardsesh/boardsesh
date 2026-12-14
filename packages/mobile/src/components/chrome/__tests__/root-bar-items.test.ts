@@ -107,8 +107,12 @@ describe('menuBarItem', () => {
     });
     expect(item.menu.items.map((row) => row.label)).toEqual(['View options', 'Switch board']);
     const [first, second] = item.menu.items;
-    if (first?.type === 'action') first.onPress();
-    if (second?.type === 'action') second.onPress();
+    if (first?.type === 'action') {
+      first.onPress();
+    }
+    if (second?.type === 'action') {
+      second.onPress();
+    }
     expect(openViewOptions).toHaveBeenCalledTimes(1);
     expect(openBoards).toHaveBeenCalledTimes(1);
   });

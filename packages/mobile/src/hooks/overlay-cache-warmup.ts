@@ -26,7 +26,9 @@ export type OverlayCacheEntry = {
  */
 export function listOverlayCacheEntries(cacheDirName: string): OverlayCacheEntry[] | null {
   const cacheDir = new Directory(Paths.cache, cacheDirName);
-  if (!cacheDir.exists) return null;
+  if (!cacheDir.exists) {
+    return null;
+  }
   return cacheDir.list() as OverlayCacheEntry[];
 }
 
@@ -49,7 +51,9 @@ export function rendererOverlayUri(listedUri: string): string {
 export function deleteOverlayCacheEntry(uri: string): void {
   try {
     const file = new File(uri);
-    if (file.exists) file.delete();
+    if (file.exists) {
+      file.delete();
+    }
   } catch {
     /* A stale completion cannot fail sign-out. */
   }

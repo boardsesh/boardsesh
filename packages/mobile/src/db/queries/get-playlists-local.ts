@@ -66,7 +66,9 @@ async function withOwner<Response>(
   viewerId: string,
   read: () => Promise<Response | null>,
 ): Promise<Response | null> {
-  if (!(await canServeLocalUserData(db, viewerId)) || (await getLocalUserId(db)) !== viewerId) return null;
+  if (!(await canServeLocalUserData(db, viewerId)) || (await getLocalUserId(db)) !== viewerId) {
+    return null;
+  }
   const response = await read();
   return (await canServeLocalUserData(db, viewerId)) && (await getLocalUserId(db)) === viewerId ? response : null;
 }
@@ -127,7 +129,9 @@ export async function getAllUserPlaylistsLocal(
   // Only owned playlists sync, so a saved list (SAVED, or ALL with the saved
   // ones in it) cannot be answered here: decline rather than pass the owned
   // ones off as the climber's saved library.
-  if (input.source && input.source !== 'OWNED') return null;
+  if (input.source && input.source !== 'OWNED') {
+    return null;
+  }
   return withOwner(db, viewerId, async () => {
     const scope = playlistScope(input);
     const page = input.page ?? 0;
@@ -194,7 +198,9 @@ async function readCoverClimbsLocal(
 ): Promise<Map<string, PlaylistCoverClimb[]>> {
   const covers = new Map<string, PlaylistCoverClimb[]>();
   const uuids = [...new Set(playlistUuids)];
-  if (uuids.length === 0) return covers;
+  if (uuids.length === 0) {
+    return covers;
+  }
   const coverLimit = Math.min(LOCAL_COVER_CLIMBS_MAX_LIMIT, Math.max(1, Math.trunc(limit)));
   for (let start = 0; start < uuids.length; start += 400) {
     const chunk = uuids.slice(start, start + 400);
@@ -230,8 +236,11 @@ async function readCoverClimbsLocal(
         compatibleSizeIds: parseCompatibleSizeIds(row.compatible_size_ids),
       };
       const existing = covers.get(row.playlist_uuid);
-      if (existing) existing.push(cover);
-      else covers.set(row.playlist_uuid, [cover]);
+      if (existing) {
+        existing.push(cover);
+      } else {
+        covers.set(row.playlist_uuid, [cover]);
+      }
     }
   }
   return covers;
@@ -249,10 +258,14 @@ export async function getAllUserPlaylistsWithCoversLocal(
   viewerId: string,
   coverLimit: number,
 ): Promise<GetAllUserPlaylistsQueryResponse | null> {
-  if (input.source && input.source !== 'OWNED') return null;
+  if (input.source && input.source !== 'OWNED') {
+    return null;
+  }
   return withOwner(db, viewerId, async () => {
     const library = await getAllUserPlaylistsLocal(db, input, viewerId);
-    if (!library) return null;
+    if (!library) {
+      return null;
+    }
     const { playlists } = library.allUserPlaylists;
     const covers = await readCoverClimbsLocal(
       db,
@@ -314,8 +327,11 @@ export async function getPlaylistsForClimbsLocal(
       );
       for (const row of rows) {
         const existing = memberships.get(row.climb_uuid);
-        if (existing) existing.push(row.playlist_uuid);
-        else memberships.set(row.climb_uuid, [row.playlist_uuid]);
+        if (existing) {
+          existing.push(row.playlist_uuid);
+        } else {
+          memberships.set(row.climb_uuid, [row.playlist_uuid]);
+        }
       }
     }
     return { playlistsForClimbs: [...memberships].map(([climbUuid, playlistUuids]) => ({ climbUuid, playlistUuids })) };
@@ -333,7 +349,9 @@ export async function getPlaylistsForClimbLocal(
 
 function activeBoardOf(input: GetPlaylistClimbsInput): ActiveBoard | null {
   const boardName = input.boardName ?? input.activeBoardName;
-  if (!boardName) return null;
+  if (!boardName) {
+    return null;
+  }
   return input.boardName
     ? { boardName, layoutId: input.layoutId, sizeId: input.sizeId, setIds: input.setIds, angle: input.angle }
     : {
@@ -447,15 +465,21 @@ async function completePlaylistCoverage(db: OfflineDatabase, playlistId: string,
          OR (c.board_type = 'spray' AND EXISTS (SELECT 1 FROM spray_walls wall WHERE wall.layout_id = c.layout_id)))`,
     [playlistId, viewerId],
   );
-  if (!rows.length) return true;
-  if (rows.some((row) => !row.uuid || !row.board_type || row.layout_id == null)) return false;
+  if (!rows.length) {
+    return true;
+  }
+  if (rows.some((row) => !row.uuid || !row.board_type || row.layout_id == null)) {
+    return false;
+  }
   // Read settings once and probe each downloaded scope once, rather than one
   // asynchronous scope probe per climb in a long playlist.
   const { getSetting } = await import('../../settings/hooks');
   const scopes: OfflineBoardScope[] = [];
   for (const scopeKey of getSetting('syncEnabledBoards')) {
     const scope = parseOfflineBoardKey(scopeKey);
-    if (scope && (await isScopeDownloadComplete(db, scopeKey))) scopes.push(scope);
+    if (scope && (await isScopeDownloadComplete(db, scopeKey))) {
+      scopes.push(scope);
+    }
   }
   return rows.every((row) =>
     scopes.some(
@@ -473,13 +497,19 @@ export async function getPlaylistReadUnavailableReason(
   input: GetPlaylistClimbsInput,
   viewerId: string,
 ): Promise<PlaylistLocalUnavailableReason | null> {
-  if (!(await canServeLocalUserData(db, viewerId))) return 'user_data_unavailable';
-  if (!(await db.getFirstAsync('SELECT uuid FROM playlists WHERE uuid = ?', [input.playlistId])))
+  if (!(await canServeLocalUserData(db, viewerId))) {
     return 'user_data_unavailable';
+  }
+  if (!(await db.getFirstAsync('SELECT uuid FROM playlists WHERE uuid = ?', [input.playlistId]))) {
+    return 'user_data_unavailable';
+  }
   const filters = filterInputs(input);
-  if (filters.board && !isOfflineSearchSupported(filters.activeInput)) return 'filter_unsupported';
-  if (filters.board && filters.activeInput.onlyFollowedAuthors && !(await canReadFollowedAuthors(db)))
+  if (filters.board && !isOfflineSearchSupported(filters.activeInput)) {
+    return 'filter_unsupported';
+  }
+  if (filters.board && filters.activeInput.onlyFollowedAuthors && !(await canReadFollowedAuthors(db))) {
     return 'user_data_unavailable';
+  }
   return (await completePlaylistCoverage(db, input.playlistId, viewerId)) ? null : 'board_not_downloaded';
 }
 
@@ -541,7 +571,9 @@ export async function getPlaylistClimbsLocal(
   viewerId: string,
 ): Promise<GetPlaylistClimbsQueryResponse | null> {
   return withOwner(db, viewerId, async () => {
-    if (!(await canServePlaylistClimbsLocal(db, input, viewerId))) return null;
+    if (!(await canServePlaylistClimbsLocal(db, input, viewerId))) {
+      return null;
+    }
     const filters = filterInputs(input);
     const allRows = buildJoinAndWhere(filters.globalInput, viewerId, undefined, 'playlist');
     const followed =
@@ -549,10 +581,13 @@ export async function getPlaylistClimbsLocal(
     const active = buildJoinAndWhere(filters.activeInput, viewerId, followed, 'playlist');
     const conditions: string[] = [];
     const filterBinds: SqlValue[] = [...allRows.whereBinds];
-    if (allRows.whereSql) conditions.push(allRows.whereSql);
+    if (allRows.whereSql) {
+      conditions.push(allRows.whereSql);
+    }
     if (filters.needsActiveBoard) {
-      if (!filters.board) conditions.push('0 = 1');
-      else {
+      if (!filters.board) {
+        conditions.push('0 = 1');
+      } else {
         const scope = boardScope(filters.board);
         conditions.push(scope.sql);
         filterBinds.push(...scope.binds);
@@ -599,14 +634,17 @@ export async function getPlaylistClimbsLocal(
     const ownOrder = (order: string) => `c.position ${order}, c.playlist_added_at ${order}, c.uuid ${order}`;
     let orderSql: string;
     const orderBinds: SqlValue[] = [];
-    if (sortBy === 'position') orderSql = ownOrder(direction);
-    else if (sortBy === 'added') orderSql = `c.playlist_added_at ${direction}, c.uuid ${direction}`;
-    else if (sortBy === 'random') {
+    if (sortBy === 'position') {
+      orderSql = ownOrder(direction);
+    } else if (sortBy === 'added') {
+      orderSql = `c.playlist_added_at ${direction}, c.uuid ${direction}`;
+    } else if (sortBy === 'random') {
       const seed = Number(input.view?.sortSeed);
       orderSql = `${RANDOM_ORDER_EXPR} ASC, c.uuid ASC`;
       orderBinds.push(input.view?.sortSeed && Number.isFinite(seed) ? Math.trunc(seed) : 1);
-    } else
+    } else {
       orderSql = `${sortColumnSql(sortBy, false, filters.globalInput.gradeSource, filters.personalGrades)} ${direction}, ${ownOrder('ASC')}`;
+    }
     const gradeBinds: SqlValue[] = filters.personalGrades
       ? [filters.globalInput.boardName, filters.globalInput.angle, viewerId]
       : [];
@@ -644,7 +682,9 @@ export async function getPlaylistSettersLocal(
   viewerId: string,
 ): Promise<GetPlaylistSettersQueryResponse | null> {
   return withOwner(db, viewerId, async () => {
-    if (!input.playlistId || !(await canServePlaylistSettersLocal(db, input, viewerId))) return null;
+    if (!input.playlistId || !(await canServePlaylistSettersLocal(db, input, viewerId))) {
+      return null;
+    }
     const base = playlistBase({ ...input, playlistId: input.playlistId }, viewerId);
     const search = input.search ? ` AND c.setter_username LIKE ? ESCAPE '\\'` : '';
     const rows = await db.getAllAsync<{ username: string; climbCount: number }>(

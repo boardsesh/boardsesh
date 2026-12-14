@@ -9,8 +9,14 @@ type LooseBoard = { boardName: string; layoutId?: number | null } | null | undef
  * inline predicate in `usePlaylistRenderBoard`.
  */
 export function boardLooselyMatches(left: LooseBoard, right: LooseBoard): boolean {
-  if (!left || !right) return false;
-  if (left.boardName !== right.boardName) return false;
-  if (left.layoutId == null || right.layoutId == null) return true;
+  if (!left || !right) {
+    return false;
+  }
+  if (left.boardName !== right.boardName) {
+    return false;
+  }
+  if (left.layoutId == null || right.layoutId == null) {
+    return true;
+  }
   return left.layoutId === right.layoutId;
 }

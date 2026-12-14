@@ -63,7 +63,7 @@ function LogbookStory({ state = 'ready' }: { state?: 'ready' | 'loading' | 'empt
   );
   const renderItem = useCallback(
     ({ item }: { item: LogbookListRow<LogbookGroupUnit> }) => {
-      if (item.type === 'divider')
+      if (item.type === 'divider') {
         return (
           <LogbookDayDividerView
             dayStartMs={item.dayStartMs}
@@ -73,7 +73,10 @@ function LogbookStory({ state = 'ready' }: { state?: 'ready' | 'loading' | 'empt
             formatGrade={formatStoryGrade}
           />
         );
-      if (item.type === 'subdivider') return <LogbookWallSubDivider wallLabel={item.wallLabel} />;
+      }
+      if (item.type === 'subdivider') {
+        return <LogbookWallSubDivider wallLabel={item.wallLabel} />;
+      }
       return (
         <LogbookRowView
           ascent={item.item}

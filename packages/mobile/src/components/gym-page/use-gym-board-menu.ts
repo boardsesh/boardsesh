@@ -138,7 +138,9 @@ export function useGymBoardMenu({
   const onPressBoard = useCallback(
     (item: DiscoveryBoardItem) => {
       const board = boardsByUuid.get(item.key);
-      if (!board || inFlight.current.has(item.key)) return;
+      if (!board || inFlight.current.has(item.key)) {
+        return;
+      }
       void activateBoard(board);
     },
     [boardsByUuid, activateBoard],
@@ -160,14 +162,19 @@ export function useGymBoardMenu({
         confirmLabel: t('gymBoards.removeConfirm'),
         cancelLabel: t('mobile.manage.cancel'),
       });
-      if (!confirmed) return;
+      if (!confirmed) {
+        return;
+      }
       const wasActive = activeUuid === board.uuid;
       const generation = getActiveBoardWriteGeneration();
       try {
         // The creator unlinks their own board; anyone else is staff, whose
         // removal also keeps the creator from linking it straight back.
-        if (origin === 'own') await linkBoardToGymAsync({ boardUuid: board.uuid, gymUuid: null });
-        else await detachBoardFromGymAsync({ boardUuid: board.uuid, gymUuid });
+        if (origin === 'own') {
+          await linkBoardToGymAsync({ boardUuid: board.uuid, gymUuid: null });
+        } else {
+          await detachBoardFromGymAsync({ boardUuid: board.uuid, gymUuid });
+        }
         showToast(t('gymBoards.removed', { gym: gymName }), 'success');
       } catch (error) {
         showToast(
@@ -226,7 +233,9 @@ export function useGymBoardMenu({
         cancelLabel: t('mobile.manage.cancel'),
         destructive: true,
       });
-      if (!confirmed) return;
+      if (!confirmed) {
+        return;
+      }
       const wasActive = activeUuid === board.uuid;
       const generation = getActiveBoardWriteGeneration();
       try {
@@ -272,7 +281,9 @@ export function useGymBoardMenu({
           confirmLabel: t('mobile.manage.unfollowConfirm'),
           cancelLabel: t('mobile.manage.cancel'),
         });
-        if (!confirmed) return;
+        if (!confirmed) {
+          return;
+        }
       }
       const generation = getActiveBoardWriteGeneration();
       try {
@@ -294,7 +305,9 @@ export function useGymBoardMenu({
   /** Runs a managing row on a board the caller already checked the row against. */
   const runOnBoard = useCallback(
     async (board: UserBoard, action: BoardCardManageAction) => {
-      if (inFlight.current.has(board.uuid)) return;
+      if (inFlight.current.has(board.uuid)) {
+        return;
+      }
       if (action === 'edit') {
         hapticSelection();
         router.push({ pathname: '/boards/edit', params: { boardUuid: board.uuid } });
@@ -302,9 +315,13 @@ export function useGymBoardMenu({
       }
       inFlight.current.add(board.uuid);
       try {
-        if (action === 'remove_from_gym') await removeFromGym(board);
-        else if (action === 'delete') await deleteBoard(board);
-        else await unfollow(board);
+        if (action === 'remove_from_gym') {
+          await removeFromGym(board);
+        } else if (action === 'delete') {
+          await deleteBoard(board);
+        } else {
+          await unfollow(board);
+        }
       } finally {
         inFlight.current.delete(board.uuid);
       }
@@ -315,7 +332,9 @@ export function useGymBoardMenu({
   const runManageAction = useCallback(
     async (item: DiscoveryBoardItem, action: BoardCardManageAction) => {
       const board = boardsByUuid.get(item.key);
-      if (!board || !itemAllows(item, action)) return;
+      if (!board || !itemAllows(item, action)) {
+        return;
+      }
       await runOnBoard(board, action);
     },
     [boardsByUuid, runOnBoard],
@@ -331,9 +350,13 @@ export function useGymBoardMenu({
         router.push({ pathname: '/boards/edit', params: { boardUuid: board.uuid, fromReport: '1' } });
         return;
       }
-      if (!canManage) return;
+      if (!canManage) {
+        return;
+      }
       const manageAction = action === 'remove' ? 'remove_from_gym' : 'delete';
-      if (!boardCardMenuAllows(boardMenuState(board, viewerId, gymName), manageAction)) return;
+      if (!boardCardMenuAllows(boardMenuState(board, viewerId, gymName), manageAction)) {
+        return;
+      }
       void runOnBoard(board, manageAction);
     },
     [router, canManage, viewerId, gymName, runOnBoard],
@@ -353,18 +376,27 @@ export function useGymBoardMenu({
         case 'remove_from_gym':
         case 'delete':
         case 'unfollow':
-          if (!canManage) return;
+          if (!canManage) {
+            return;
+          }
           void runManageAction(item, action);
           return;
         case 'report':
         case 'review_reports': {
-          if (!canReport) return;
+          if (!canReport) {
+            return;
+          }
           const board = boardsByUuid.get(item.key);
           // Only the row the board offers now: a menu drawn before the report
           // went in, or before the viewer became staff, runs nothing.
-          if (!board || boardCardReportAction(itemMenuState(item)) !== action) return;
-          if (action === 'report') openReport(board);
-          else openReview(board);
+          if (!board || boardCardReportAction(itemMenuState(item)) !== action) {
+            return;
+          }
+          if (action === 'report') {
+            openReport(board);
+          } else {
+            openReview(board);
+          }
           return;
         }
         case 'reported':

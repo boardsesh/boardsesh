@@ -132,7 +132,9 @@ function advance(ms: number) {
 
 async function settle() {
   await act(async () => {
-    for (let round = 0; round < 10; round++) await Promise.resolve();
+    for (let round = 0; round < 10; round++) {
+      await Promise.resolve();
+    }
   });
 }
 
@@ -475,8 +477,11 @@ describe('the wall moved while the claim was in flight', () => {
     expect(fireCalls()).toHaveLength(1);
     advance(100);
     act(() => {
-      if (control === 'pause') pauseRestTimer(currentNowMs);
-      else resetRestTimer(currentNowMs);
+      if (control === 'pause') {
+        pauseRestTimer(currentNowMs);
+      } else {
+        resetRestTimer(currentNowMs);
+      }
     });
     const intended = getRestTimerState();
     answer(

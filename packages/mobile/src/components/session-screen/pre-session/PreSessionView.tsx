@@ -125,15 +125,21 @@ export function PreSessionView({
   // following visit. Only on the tab (showChrome), not the overlay host.
   const [activeTip, setActiveTip] = useState<'workout' | 'crew' | null>(null);
   useEffect(() => {
-    if (!showChrome || !activeBoard) return;
+    if (!showChrome || !activeBoard) {
+      return;
+    }
     let cancelled = false;
     void (async () => {
       if (!(await hasSeenTip(ONBOARDING_TIP_WORKOUT_KEY))) {
-        if (!cancelled) setActiveTip('workout');
+        if (!cancelled) {
+          setActiveTip('workout');
+        }
         return;
       }
       if (!(await hasSeenTip(ONBOARDING_TIP_CREW_KEY))) {
-        if (!cancelled) setActiveTip('crew');
+        if (!cancelled) {
+          setActiveTip('crew');
+        }
       }
     })();
     return () => {
@@ -142,8 +148,11 @@ export function PreSessionView({
   }, [showChrome, activeBoard]);
   const dismissTip = useCallback(() => {
     setActiveTip((current) => {
-      if (current === 'workout') void markTipSeen(ONBOARDING_TIP_WORKOUT_KEY);
-      else if (current === 'crew') void markTipSeen(ONBOARDING_TIP_CREW_KEY);
+      if (current === 'workout') {
+        void markTipSeen(ONBOARDING_TIP_WORKOUT_KEY);
+      } else if (current === 'crew') {
+        void markTipSeen(ONBOARDING_TIP_CREW_KEY);
+      }
       return null;
     });
   }, []);
@@ -179,7 +188,9 @@ export function PreSessionView({
   const handleVisibilityChange = useCallback(
     (next: boolean) => {
       // Start has already read the choice; a flip now would change nothing.
-      if (isStartPending) return;
+      if (isStartPending) {
+        return;
+      }
       setIsPublic(next);
       track(SHARED_EVENTS.SessionVisibilityChanged, { isPublic: next, phase: 'pre_session' });
     },
@@ -237,7 +248,9 @@ export function PreSessionView({
 
   // Board context for the preview rows (thumbnails + grade colours).
   const previewBoard = useMemo<QueueItemRowBoard | null>(() => {
-    if (!activeBoard) return null;
+    if (!activeBoard) {
+      return null;
+    }
     return {
       boardName: activeBoard.boardType as BoardName,
       layoutId: activeBoard.layoutId,
@@ -272,7 +285,9 @@ export function PreSessionView({
   );
 
   const handleStart = useCallback(async () => {
-    if (!activeBoard || isStartPending || pendingPartnerWorkout) return;
+    if (!activeBoard || isStartPending || pendingPartnerWorkout) {
+      return;
+    }
     const hasWorkout = hasWorkoutBlocks(selection);
     const { items: generatedItems, run: generatedRun } = hasWorkout ? toStagedQueueItems() : { items: [], run: null };
     if (hasWorkout && (status !== 'ready' || refreshingUuids.size > 0 || generatedItems.length === 0)) {
@@ -324,8 +339,11 @@ export function PreSessionView({
           substitutedCount: planSummary.substituted,
         });
       }
-      if (onStarted) onStarted(hasWorkout);
-      else if (!hasWorkout) browseClimbs();
+      if (onStarted) {
+        onStarted(hasWorkout);
+      } else if (!hasWorkout) {
+        browseClimbs();
+      }
     } catch (error) {
       reportError(error, { tags: { source: 'preSessionStart' } });
       showToast(t('mobile.session.preStartError'), 'error');
@@ -418,16 +436,22 @@ export function PreSessionView({
   revealInsetsRef.current = { top: listPaddingTop, bottom: footerHeight + footerBottom + spacing[4] };
   const revealBlock = useCallback((cardView: ViewInstance) => {
     const screen = screenRef.current;
-    if (!screen) return;
+    if (!screen) {
+      return;
+    }
     screen.measureInWindow((_screenX, screenY, _screenWidth, screenHeight) => {
       cardView.measureInWindow((_cardX, cardY, _cardWidth, cardHeight) => {
         const list = listRef.current;
-        if (!list) return;
+        if (!list) {
+          return;
+        }
         const { top, bottom } = revealInsetsRef.current;
         const hiddenBelow = cardY + cardHeight - (screenY + screenHeight - bottom);
         const roomAbove = cardY - (screenY + top);
         const scrollBy = Math.min(hiddenBelow, roomAbove);
-        if (scrollBy <= 0) return;
+        if (scrollBy <= 0) {
+          return;
+        }
         list.scrollToOffset({ offset: list.getAbsoluteLastScrollOffset() + scrollBy, animated: true });
       });
     });

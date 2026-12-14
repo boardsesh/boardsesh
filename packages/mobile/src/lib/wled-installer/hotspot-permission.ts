@@ -13,15 +13,21 @@ import { androidApiLevel } from '../ble/android-location-permission';
  * unsupported) need nothing.
  */
 export async function ensureHotspotPermission(): Promise<boolean> {
-  if (Platform.OS !== 'android') return true;
+  if (Platform.OS !== 'android') {
+    return true;
+  }
   const apiLevel = androidApiLevel();
-  if (apiLevel < 29) return true;
+  if (apiLevel < 29) {
+    return true;
+  }
   const { ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION, NEARBY_WIFI_DEVICES } = PermissionsAndroid.PERMISSIONS;
   // The one permission the join needs, and what is asked together with it.
   const needed = apiLevel >= 33 ? NEARBY_WIFI_DEVICES : ACCESS_FINE_LOCATION;
   const asked = apiLevel >= 33 ? [NEARBY_WIFI_DEVICES] : [ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION];
   try {
-    if (await PermissionsAndroid.check(needed)) return true;
+    if (await PermissionsAndroid.check(needed)) {
+      return true;
+    }
     const results = await PermissionsAndroid.requestMultiple(asked);
     return results[needed] === PermissionsAndroid.RESULTS.GRANTED;
   } catch {

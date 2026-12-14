@@ -29,12 +29,19 @@ export function readLatestExternalConsent(): DeviceConsentRecord | null {
 
 /** The fields every stored answer needs, or null. */
 function parseStoredAnswer(candidate: unknown): (DeviceConsentRecord & Record<string, unknown>) | null {
-  if (!candidate || typeof candidate !== 'object') return null;
-  const record = candidate as Record<string, unknown>;
-  if (!isAnalyticsConsentChoice(record.analytics) || !isConsentSource(record.source)) return null;
-  if (typeof record.version !== 'number' || !Number.isInteger(record.version) || record.version < CONSENT_VERSION)
+  if (!candidate || typeof candidate !== 'object') {
     return null;
-  if (typeof record.decidedAt !== 'string' || !Number.isFinite(Date.parse(record.decidedAt))) return null;
+  }
+  const record = candidate as Record<string, unknown>;
+  if (!isAnalyticsConsentChoice(record.analytics) || !isConsentSource(record.source)) {
+    return null;
+  }
+  if (typeof record.version !== 'number' || !Number.isInteger(record.version) || record.version < CONSENT_VERSION) {
+    return null;
+  }
+  if (typeof record.decidedAt !== 'string' || !Number.isFinite(Date.parse(record.decidedAt))) {
+    return null;
+  }
   return record as DeviceConsentRecord & Record<string, unknown>;
 }
 
@@ -49,7 +56,9 @@ export async function readLocalConsent(): Promise<DeviceConsentRecord | null> {
   // Anything else under the answer key (an early preview of this change wrote
   // the region default there) reads as no answer. The gate then looks the
   // region up again, and the next write moves a default to its own key.
-  if (answer && (answer.basis === undefined || answer.basis === 'explicit')) return toDeviceAnswer(answer);
+  if (answer && (answer.basis === undefined || answer.basis === 'explicit')) {
+    return toDeviceAnswer(answer);
+  }
   return readRegionDefault();
 }
 
@@ -64,15 +73,21 @@ function toDeviceAnswer(record: DeviceConsentRecord & Record<string, unknown>): 
   };
   // Only a signed-in decision the account has not confirmed carries its token.
   const token = record.basedOnDecidedAt;
-  if (ownerAccountId !== null && (token === null || (typeof token === 'string' && Number.isFinite(Date.parse(token)))))
+  if (
+    ownerAccountId !== null &&
+    (token === null || (typeof token === 'string' && Number.isFinite(Date.parse(token))))
+  ) {
     device.basedOnDecidedAt = token;
+  }
   return device;
 }
 
 /** A region default carries no owner and no token: it is nobody's answer. */
 async function readRegionDefault(): Promise<DeviceConsentRecord | null> {
   const record = parseStoredAnswer(await getPreference<unknown>(REGION_DEFAULT_CONSENT_KEY));
-  if (!record || record.basis !== 'region_default' || record.analytics !== 'granted') return null;
+  if (!record || record.basis !== 'region_default' || record.analytics !== 'granted') {
+    return null;
+  }
   return {
     analytics: 'granted',
     version: record.version,
@@ -117,6 +132,9 @@ export function readPendingConsent(accountId: string): Promise<PendingConsentDec
 
 export async function persistPendingConsent(accountId: string, pending: PendingConsentDecision | null): Promise<void> {
   const key = `analyticsConsentPending:${accountId}`;
-  if (pending) await setPreference(key, pending);
-  else await removePreference(key);
+  if (pending) {
+    await setPreference(key, pending);
+  } else {
+    await removePreference(key);
+  }
 }

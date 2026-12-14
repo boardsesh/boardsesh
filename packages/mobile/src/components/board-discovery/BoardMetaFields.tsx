@@ -317,7 +317,9 @@ export function SprayTrainingConsentField({
   // toast provider's rule). Keyed on the message, which the caller clears when
   // the next flip starts, so a second refusal in the same words is said again.
   useEffect(() => {
-    if (errorMessage && Platform.OS === 'ios') announceQueued(errorMessage);
+    if (errorMessage && Platform.OS === 'ios') {
+      announceQueued(errorMessage);
+    }
   }, [errorMessage]);
   return (
     <>
@@ -349,7 +351,9 @@ export function SprayTrainingConsentField({
  * used to leave the button looking exactly as it did before (#5960).
  */
 export function locationRequestFeedback(status: LocationStatus): 'denied' | 'unavailable' | null {
-  if (status === 'denied' || status === 'unavailable') return status;
+  if (status === 'denied' || status === 'unavailable') {
+    return status;
+  }
   return null;
 }
 
@@ -388,7 +392,9 @@ export function BoardVisibilityFields({
   const onOpenSettings = useCallback(() => void openAppSettings(), []);
 
   useEffect(() => {
-    if (location.coords) setCoords(location.coords);
+    if (location.coords) {
+      setCoords(location.coords);
+    }
   }, [location.coords, setCoords]);
 
   return (

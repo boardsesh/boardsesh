@@ -26,7 +26,9 @@ function uniqueAscentsByUuid(ascents: AscentFeedItem[]): AscentFeedItem[] {
   const seenUuids = new Set<string>();
   const uniqueAscents: AscentFeedItem[] = [];
   for (const ascent of ascents) {
-    if (seenUuids.has(ascent.uuid)) continue;
+    if (seenUuids.has(ascent.uuid)) {
+      continue;
+    }
     seenUuids.add(ascent.uuid);
     uniqueAscents.push(ascent);
   }

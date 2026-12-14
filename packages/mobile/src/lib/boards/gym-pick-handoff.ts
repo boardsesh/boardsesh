@@ -75,7 +75,9 @@ export type GymPickerContext = {
 /** The gym picker, opened by a builder's gym row. */
 export function gymPickerHref({ handoffId, currentGymUuid, boardCoords, showsOnMap }: GymPickerContext): GymPickerHref {
   const params: Record<string, string> = { handoffId, showsOnMap: showsOnMap ? '1' : '0' };
-  if (currentGymUuid) params.gymUuid = currentGymUuid;
+  if (currentGymUuid) {
+    params.gymUuid = currentGymUuid;
+  }
   if (boardCoords) {
     params.latitude = String(boardCoords.latitude);
     params.longitude = String(boardCoords.longitude);
@@ -84,7 +86,9 @@ export function gymPickerHref({ handoffId, currentGymUuid, boardCoords, showsOnM
 }
 
 function readCoordinate(value: string | undefined, limit: number): number | null {
-  if (value === undefined || value.trim() === '') return null;
+  if (value === undefined || value.trim() === '') {
+    return null;
+  }
   const parsed = Number(value);
   return Number.isFinite(parsed) && Math.abs(parsed) <= limit ? parsed : null;
 }

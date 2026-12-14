@@ -57,7 +57,9 @@ const T0 = harness.nowMs;
 
 async function flush() {
   await act(async () => {
-    for (let round = 0; round < 10; round++) await Promise.resolve();
+    for (let round = 0; round < 10; round++) {
+      await Promise.resolve();
+    }
   });
 }
 

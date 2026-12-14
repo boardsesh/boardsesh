@@ -117,7 +117,9 @@ export function useMobilePlayback({
     }
     setExternalPlayback(null);
     const unsubscribe = subscribeToPlaybackEvents((event) => {
-      if (event.climbUuid !== climbUuid) return;
+      if (event.climbUuid !== climbUuid) {
+        return;
+      }
       setExternalPlayback({
         frameIndex: event.frameIndex,
         // Null from peers that predate the field — the engine falls back to its
@@ -141,9 +143,13 @@ export function useMobilePlayback({
 
   const handleLocalStateChange = useCallback(
     (next: LocalPlaybackState) => {
-      if (!climbUuid) return;
+      if (!climbUuid) {
+        return;
+      }
       // Browsing broadcasts nothing (see `viewOnly`).
-      if (viewOnlyRef.current) return;
+      if (viewOnlyRef.current) {
+        return;
+      }
       void publishPlaybackState({
         climbUuid,
         frameIndex: next.frameIndex,
@@ -201,7 +207,9 @@ export function useMobilePlayback({
   const play = useCallback(() => {
     // Fire the analytics seam only on a deliberate user play of a route — peer
     // convergence sets isPlaying inside the engine and never calls play().
-    if (playback.isAnimatable) onRoutePlayed?.();
+    if (playback.isAnimatable) {
+      onRoutePlayed?.();
+    }
     playback.play();
   }, [playback, onRoutePlayed]);
 

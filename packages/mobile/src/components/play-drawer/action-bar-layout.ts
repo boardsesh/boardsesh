@@ -179,10 +179,15 @@ export function resolveActionBarLayout({
     // the second with the bulb chosen (there is no first row then).
     const confirmUp = commitButton === 'confirm' && !bulbChosen;
     let secondaryRow: ActionBarSecondaryRow;
-    if (commitButton === 'confirm') secondaryRow = confirmUp ? [] : 'confirm';
-    else if (workoutOutcome && commitButton === null) secondaryRow = 'workoutOutcome';
-    else if (bulbChosen && wallButtonAsks) secondaryRow = ['wallControl'];
-    else secondaryRow = [];
+    if (commitButton === 'confirm') {
+      secondaryRow = confirmUp ? [] : 'confirm';
+    } else if (workoutOutcome && commitButton === null) {
+      secondaryRow = 'workoutOutcome';
+    } else if (bulbChosen && wallButtonAsks) {
+      secondaryRow = ['wallControl'];
+    } else {
+      secondaryRow = [];
+    }
     const wallButtonUp = !bulbChosen && ((showLightbulb && hasWall) || wallButtonAsks);
     return {
       primaryCenter: confirmUp ? 'confirm' : wallButtonUp ? 'wallControlFull' : 'none',
@@ -207,8 +212,12 @@ export function resolveActionBarLayout({
 
   // Whether a button takes part on this board at all.
   const applies = (buttonId: PlayerButtonId): boolean => {
-    if (buttonId === 'mirror') return supportsMirroring;
-    if (buttonId === 'angle') return angleAvailable;
+    if (buttonId === 'mirror') {
+      return supportsMirroring;
+    }
+    if (buttonId === 'angle') {
+      return angleAvailable;
+    }
     return true;
   };
   const placed = visibleSectionIds(buttons, applies);
@@ -233,7 +242,9 @@ export function resolveActionBarLayout({
   // button chosen, the switch full width in the second row, so one action has
   // one control (#8510).
   const bulbRow = bulbMode && controlShown && !boardSwitch;
-  if (bulbRow) trailingSlot = 'lightbulb';
+  if (bulbRow) {
+    trailingSlot = 'lightbulb';
+  }
   const sideButtons = bulbRow
     ? placed.filter(
         (buttonId) => buttonId !== leadingSlot && buttonId !== innerLeadingSlot && buttonId !== innerTrailingSlot,

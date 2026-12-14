@@ -105,7 +105,9 @@ describe('layoutGradeCover', () => {
             const label = `${surface} ${aspect} ${range.line}`;
             const plate = layout.plate;
             expect(plate, label).not.toBeNull();
-            if (!plate) continue;
+            if (!plate) {
+              continue;
+            }
             // No angle at all: the frame is a plain box.
             expect(Object.keys(plate).sort(), label).toEqual(['height', 'left', 'top', 'width']);
             // It reaches the bottom edge, so no ground shows under it.
@@ -139,7 +141,9 @@ describe('layoutGradeCover', () => {
           const label = `${aspect} ${range.line}`;
           const plate = layout.plate;
           expect(plate, label).not.toBeNull();
-          if (!plate) continue;
+          if (!plate) {
+            continue;
+          }
           // It touches or crosses the bottom edge: no ground shows under it.
           expect(plate.top + plate.height, label).toBeGreaterThanOrEqual(height);
           // Its top stays inside the cover.
@@ -204,7 +208,9 @@ describe('layoutGradeCover', () => {
   /** How far the worst lit hold pokes past the cover's edge, in points; ≤ 0 is in view. */
   function worstCut(layout: GradeCoverLayout, lights: readonly CoverLight[], width: number, height: number) {
     const plate = layout.plate;
-    if (!plate) throw new Error('no plate');
+    if (!plate) {
+      throw new Error('no plate');
+    }
     let worst = -Infinity;
     for (const light of lights) {
       const x = plate.left + light.u * plate.width;
@@ -336,8 +342,12 @@ describe('grade covers on every board shape', () => {
             // The range fits inside the cover's margins at the size picked.
             expect(boxes[1].x + boxes[1].w, label).toBeLessThanOrEqual(width - spec.margin + 0.01);
             const plate = layout.plate;
-            if (!plate) continue;
-            for (const box of boxes) expect(boxesOverlap(plateBox(plate), box), label).toBe(false);
+            if (!plate) {
+              continue;
+            }
+            for (const box of boxes) {
+              expect(boxesOverlap(plateBox(plate), box), label).toBe(false);
+            }
             if (mark && markKept) {
               expect(boxesOverlap(plateBox(plate), growBox(mark, GRADE_COVER_MARK_CLEARANCE)), label).toBe(false);
             }
@@ -395,7 +405,9 @@ describe('layoutGradeCoverWithMark (the stamp)', () => {
               mark,
             );
             const label = `${surface} ${JSON.stringify(content)} ${aspect} ${range.line}`;
-            if (!mark || !markKept) continue;
+            if (!mark || !markKept) {
+              continue;
+            }
             if (layout.plate) {
               expect(boxesOverlap(plateBox(layout.plate), growBox(mark, GRADE_COVER_MARK_CLEARANCE)), label).toBe(
                 false,
@@ -441,7 +453,9 @@ describe('layoutGradeCoverWithMark (the stamp)', () => {
     }
     // The common case keeps it: a Homewall with a short range.
     const range = gradeCoverRange('V4', 'V8');
-    if (!range) throw new Error('no range');
+    if (!range) {
+      throw new Error('no range');
+    }
     expect(
       layoutGradeCoverWithMark(
         {
@@ -460,7 +474,9 @@ describe('layoutGradeCoverWithMark (the stamp)', () => {
 
   it('keeps the stamp on the 160 card and the hero for a common Homewall range', () => {
     const range = gradeCoverRange('V4', 'V8');
-    if (!range) throw new Error('no range');
+    if (!range) {
+      throw new Error('no range');
+    }
     for (const surface of ['card160', 'hero'] as const) {
       const { width, height } = SIZES[surface];
       const mark = coverStampGeometry(surface, { face: true, countText: '1.2k' }, height)?.box ?? null;
@@ -483,7 +499,9 @@ describe('layoutGradeCoverWithMark (the stamp)', () => {
 
   it('lays the cover out as before without a stamp', () => {
     const range = gradeCoverRange('V3', 'V10');
-    if (!range) throw new Error('no range');
+    if (!range) {
+      throw new Error('no range');
+    }
     const input = {
       ...SIZES.card160,
       spec: GRADE_COVER_SPECS.card160,

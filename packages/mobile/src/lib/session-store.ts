@@ -20,7 +20,9 @@ export async function getStoredSessionId(
   try {
     return await readSecureValue(SESSION_ID_KEY);
   } catch (error) {
-    if (options?.requireReadable) throw error;
+    if (options?.requireReadable) {
+      throw error;
+    }
     return null;
   }
 }

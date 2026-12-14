@@ -82,7 +82,9 @@ export function useWorkoutOutcomeHold({
 
   // The grace runs out, or something else took the row first.
   useEffect(() => {
-    if (hold === null) return undefined;
+    if (hold === null) {
+      return undefined;
+    }
     if (held !== hold) {
       setHold(null);
       return undefined;
@@ -97,8 +99,12 @@ export function useWorkoutOutcomeHold({
   const available = useClimbTargetAvailable(candidate?.climb ?? null, candidate);
 
   return useMemo<WorkoutOutcomeShown | null>(() => {
-    if (!available) return null;
-    if (live !== null) return { target: live, wallLeftAtMs: null };
+    if (!available) {
+      return null;
+    }
+    if (live !== null) {
+      return { target: live, wallLeftAtMs: null };
+    }
     return held !== null ? { target: held.target, wallLeftAtMs: held.wallLeftAtMs } : null;
   }, [live, held, available]);
 }

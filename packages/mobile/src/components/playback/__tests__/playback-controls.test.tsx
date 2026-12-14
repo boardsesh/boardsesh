@@ -118,10 +118,14 @@ vi.mock('react-i18next', () => ({
     // labels are distinguishable — they all share one key. The pace label is the
     // one key that interpolates something else, so it gets its own shape.
     t: (key: string, options?: { index?: number; total?: number; count?: number }) => {
-      if (!options) return key;
+      if (!options) {
+        return key;
+      }
       // `count` drives i18next pluralisation, so the real `t` resolves a
       // `_one`/`_other` sibling; the shape below is enough to assert the value.
-      if (options.count !== undefined) return `${key}:${options.count}`;
+      if (options.count !== undefined) {
+        return `${key}:${options.count}`;
+      }
       return `${key}:${options.index}/${options.total}`;
     },
   }),

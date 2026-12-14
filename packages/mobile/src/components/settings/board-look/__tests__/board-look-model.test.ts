@@ -42,7 +42,9 @@ function navRow(input: BoardLookModelInput, key: string): MoreNavRow {
   const row = buildBoardLookModel(input)
     .sections.flatMap((section) => section.rows)
     .find((candidate) => candidate.key === key);
-  if (!row || row.kind !== 'nav') throw new Error(`no nav row ${key}`);
+  if (!row || row.kind !== 'nav') {
+    throw new Error(`no nav row ${key}`);
+  }
   return row;
 }
 
@@ -74,7 +76,9 @@ describe('buildBoardLookModel — what the screen leads with', () => {
   it('hosts the rail full-bleed at the height it was given', () => {
     const row = buildBoardLookModel(makeInput()).sections[0].rows[0];
     expect(row.kind).toBe('custom');
-    if (row.kind !== 'custom') return;
+    if (row.kind !== 'custom') {
+      return;
+    }
     expect(row.height).toBe(240);
     expect(row.fullBleed).toBe(true);
   });
@@ -137,7 +141,9 @@ describe('buildBoardLookModel — spray walls', () => {
     const section = buildBoardLookModel(input).sections.find((candidate) => candidate.key === 'sprayWalls');
     expect(section?.footer).toBe('mobile.settings.boardLook.sprayWalls.footer');
     const row = section?.rows[0];
-    if (row?.kind !== 'toggle') throw new Error('no spray walls toggle');
+    if (row?.kind !== 'toggle') {
+      throw new Error('no spray walls toggle');
+    }
     expect(row.value).toBe(false);
     row.onValueChange(true);
     expect(onUseOwnLookChange).toHaveBeenCalledWith(true);
@@ -161,7 +167,9 @@ describe('buildBoardLookModel — MoonBoard grid letters and numbers', () => {
     expect(section?.title).toBe('mobile.settings.boardLook.moonboard.title');
     expect(section?.footer).toBe('mobile.settings.boardLook.moonboard.footer');
     const row = section?.rows[0];
-    if (row?.kind !== 'toggle') throw new Error('no MoonBoard grid labels toggle');
+    if (row?.kind !== 'toggle') {
+      throw new Error('no MoonBoard grid labels toggle');
+    }
     expect(row.key).toBe('moonboardGridLabels');
     expect(row.label).toBe('mobile.settings.boardLook.moonboard.gridLabels');
     expect(row.value).toBe(true);
@@ -191,7 +199,9 @@ describe('buildBoardLookModel — GPU acceleration', () => {
     ]);
 
     const row = buildBoardLookModel(input).sections.find((candidate) => candidate.key === 'gpuAcceleration')?.rows[0];
-    if (row?.kind !== 'toggle') throw new Error('no GPU acceleration toggle');
+    if (row?.kind !== 'toggle') {
+      throw new Error('no GPU acceleration toggle');
+    }
     expect(row.label).toBe('mobile.settings.boardLook.gpuAcceleration.title');
     expect(row.subtitle).toBe('mobile.settings.boardLook.gpuAcceleration.description');
     expect(row.value).toBe(true);
@@ -234,7 +244,9 @@ describe('buildBoardLookModel — a suggestion from the phone', () => {
 
     const apply = rows.find((row) => row.key === 'suggestionApply');
     const dismiss = rows.find((row) => row.key === 'suggestionDismiss');
-    if (apply?.kind !== 'button' || dismiss?.kind !== 'button') throw new Error('missing buttons');
+    if (apply?.kind !== 'button' || dismiss?.kind !== 'button') {
+      throw new Error('missing buttons');
+    }
 
     apply.onPress();
     expect(onApplySuggestion).toHaveBeenCalledTimes(1);
@@ -244,7 +256,9 @@ describe('buildBoardLookModel — a suggestion from the phone', () => {
 
   it('names the setting it noticed, so the offer reads as informed rather than random', () => {
     const info = buildBoardLookModel(makeInput({ suggestion: GRAYSCALE })).sections[0].rows[0];
-    if (info.kind !== 'info') throw new Error('expected an info row');
+    if (info.kind !== 'info') {
+      throw new Error('expected an info row');
+    }
     expect(info.label).toBe('suggestion.grayscale.title');
     expect(info.body).toBe('suggestion.grayscale.body');
   });

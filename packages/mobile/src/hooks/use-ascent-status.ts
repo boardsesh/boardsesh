@@ -41,13 +41,17 @@ export function useAscentStatus(
     ? display.entriesByClimbAngle.get(key)
     : (scopedEntries ?? logbook?.logbookByClimbAngle.get(key));
   return useMemo<AscentStatusValue | null>(() => {
-    if (!entries || entries.length === 0) return null;
+    if (!entries || entries.length === 0) {
+      return null;
+    }
     const matching = entries.filter(
       (entry) =>
         (isMirror === undefined || entry.is_mirror === isMirror) &&
         isTickOnCurrentHolds(entry.climb_revision, holdsRevisionNumber),
     );
-    if (matching.length === 0) return null;
+    if (matching.length === 0) {
+      return null;
+    }
     return pickHighestAscentStatus(
       matching.map((entry) =>
         normalizeAscentStatus({ status: entry.status, isAscent: entry.is_ascent, tries: entry.tries }),

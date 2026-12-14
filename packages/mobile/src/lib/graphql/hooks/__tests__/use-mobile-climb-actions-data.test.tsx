@@ -583,8 +583,12 @@ describe('useMobileClimbActionsData', () => {
     it('cancels an in-flight playlist fetch before optimistically prepending the created playlist', async () => {
       const created = mkPlaylist('p-new', 'Project');
       requestMock.mockImplementation((document) => {
-        if (document === GET_ALL_USER_PLAYLISTS) return new Promise(() => undefined);
-        if (document === CREATE_PLAYLIST) return Promise.resolve({ createPlaylist: created });
+        if (document === GET_ALL_USER_PLAYLISTS) {
+          return new Promise(() => undefined);
+        }
+        if (document === CREATE_PLAYLIST) {
+          return Promise.resolve({ createPlaylist: created });
+        }
         return Promise.reject(new Error('Unexpected request'));
       });
 
@@ -603,8 +607,12 @@ describe('useMobileClimbActionsData', () => {
 
     it('does not cancel the playlist fetch when playlist creation fails', async () => {
       requestMock.mockImplementation((document) => {
-        if (document === GET_ALL_USER_PLAYLISTS) return new Promise(() => undefined);
-        if (document === CREATE_PLAYLIST) return Promise.reject(new Error('create failed'));
+        if (document === GET_ALL_USER_PLAYLISTS) {
+          return new Promise(() => undefined);
+        }
+        if (document === CREATE_PLAYLIST) {
+          return Promise.reject(new Error('create failed'));
+        }
         return Promise.reject(new Error('Unexpected request'));
       });
 

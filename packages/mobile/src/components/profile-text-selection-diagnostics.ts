@@ -2,8 +2,12 @@ import { addErrorBreadcrumb } from '../lib/error-reporting';
 import type { ProfileDiagnosticField } from './AuthTextInput.types';
 
 function describeTextChange(previous: string, next: string) {
-  if (next === '') return 'cleared';
-  if (next.length < previous.length) return 'shortened';
+  if (next === '') {
+    return 'cleared';
+  }
+  if (next.length < previous.length) {
+    return 'shortened';
+  }
   return next.length === previous.length ? 'same-length' : 'lengthened';
 }
 
@@ -32,7 +36,9 @@ export function createProfileTextSelectionDiagnostics(field: ProfileDiagnosticFi
   }
 
   function recordRange() {
-    if (focus !== 'focused' || selection !== 'range' || sawRange) return;
+    if (focus !== 'focused' || selection !== 'range' || sawRange) {
+      return;
+    }
     sawRange = true;
     record('range observed');
   }
@@ -40,7 +46,9 @@ export function createProfileTextSelectionDiagnostics(field: ProfileDiagnosticFi
   return {
     focusChanged: (focused: boolean) => {
       const nextFocus = focused ? 'focused' : 'blurred';
-      if (focus === nextFocus) return;
+      if (focus === nextFocus) {
+        return;
+      }
       focus = nextFocus;
       if (!focused) {
         selection = 'unknown';
@@ -57,14 +65,18 @@ export function createProfileTextSelectionDiagnostics(field: ProfileDiagnosticFi
     },
     nativeTextChanged(previous: string, next: string) {
       // One edit after a range per focus keeps native typing off the breadcrumb trail.
-      if (!sawRange || reportedNativeEdit || next === previous) return;
+      if (!sawRange || reportedNativeEdit || next === previous) {
+        return;
+      }
       reportedNativeEdit = true;
       record('native edit after range', describeTextChange(previous, next));
     },
     externalWrite(previous: string, next: string) {
       const transition = describeTextChange(previous, next);
       const signature = `${focus}:${selection}:${transition}`;
-      if (externalTransitions.has(signature)) return;
+      if (externalTransitions.has(signature)) {
+        return;
+      }
       externalTransitions.add(signature);
       record('external write', transition);
     },

@@ -89,7 +89,9 @@ vi.mock('../../SwitchRow', () => ({
         'data-value': String(!!value),
         'data-disabled': String(!!disabled),
         onClick: () => {
-          if (!disabled) onValueChange?.(!value);
+          if (!disabled) {
+            onValueChange?.(!value);
+          }
         },
       }),
     ]),

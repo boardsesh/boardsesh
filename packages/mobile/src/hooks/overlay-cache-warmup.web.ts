@@ -38,7 +38,9 @@ const hydratedHandlers = new Set<() => void>();
  */
 export function onOverlayCacheHydrated(handler: () => void): void {
   hydratedHandlers.add(handler);
-  if (hydrationSettled) handler();
+  if (hydrationSettled) {
+    handler();
+  }
 }
 
 let hydrationSettled = false;
@@ -50,7 +52,9 @@ let hydrationSettled = false;
 // cleanup no longer depends on the hook's warm-up winning the startup race.
 void hydrateOverlayCache(currentOverlayVersionPrefix()).finally(() => {
   hydrationSettled = true;
-  for (const handler of hydratedHandlers) handler();
+  for (const handler of hydratedHandlers) {
+    handler();
+  }
 });
 
 export function listOverlayCacheEntries(_cacheDirName: string): OverlayCacheEntry[] | null {

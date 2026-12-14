@@ -49,7 +49,9 @@ export function OutlineEditorPickerScreen() {
   );
 
   const layoutRows = useMemo<PickerRow[]>(() => {
-    if (!boardName) return [];
+    if (!boardName) {
+      return [];
+    }
     return outlineEditorLayouts(boardName).map((layout) => ({
       key: `${boardName}-${layout.id}`,
       id: layout.id,
@@ -59,7 +61,9 @@ export function OutlineEditorPickerScreen() {
   }, [boardName]);
 
   const sizeRows = useMemo<PickerRow[]>(() => {
-    if (!boardName || layoutId == null) return [];
+    if (!boardName || layoutId == null) {
+      return [];
+    }
     return outlineEditorSizes(boardName, layoutId).map((size) => ({
       key: `${boardName}-${layoutId}-${size.id}`,
       id: size.id,
@@ -87,7 +91,9 @@ export function OutlineEditorPickerScreen() {
   }, []);
 
   const handleOpen = useCallback(() => {
-    if (!boardName || layoutId == null || sizeId == null) return;
+    if (!boardName || layoutId == null || sizeId == null) {
+      return;
+    }
     // Every set of the layout and size, which is how a geometry shard is traced
     // — the board art an override is drawn against has all of them mounted.
     const setIds = outlineEditorSetIds(boardName, layoutId, sizeId);

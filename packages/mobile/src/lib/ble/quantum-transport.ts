@@ -108,14 +108,20 @@ export class QuantumNotificationInbox {
     // Each characteristic event carries one value. UUIDs and trailers can
     // contain protocol markers, so never scan a payload for a second packet.
     const broadcast = parseQuantumBroadcast(value);
-    if (!broadcast) return;
+    if (!broadcast) {
+      return;
+    }
     this.sequence += 1;
     const record: QuantumNotificationRecord = { sequence: this.sequence, frame: value.slice(), broadcast };
     this.records.push(record);
-    if (this.records.length > MAX_BUFFERED_NOTIFICATIONS) this.records.shift();
+    if (this.records.length > MAX_BUFFERED_NOTIFICATIONS) {
+      this.records.shift();
+    }
     this.listeners.forEach((listener) => listener(broadcast));
     for (const waiter of this.waiters) {
-      if (record.sequence <= waiter.floor || !this.isRosterResponse(record)) continue;
+      if (record.sequence <= waiter.floor || !this.isRosterResponse(record)) {
+        continue;
+      }
       clearTimeout(waiter.timeoutId);
       this.waiters.delete(waiter);
       waiter.resolve(record.frame.slice());
@@ -124,7 +130,9 @@ export class QuantumNotificationInbox {
 
   waitForRoster(timeoutMs: number): Promise<Uint8Array | undefined> {
     const buffered = this.records.find((record) => record.sequence > this.rosterFloor && this.isRosterResponse(record));
-    if (buffered) return Promise.resolve(buffered.frame.slice());
+    if (buffered) {
+      return Promise.resolve(buffered.frame.slice());
+    }
 
     return new Promise((resolve) => {
       const waiter: QuantumNotificationWaiter = {
@@ -191,9 +199,12 @@ export class QuantumBoardController {
     this.time = options.time ?? SYSTEM_TIME;
     this.transactionMachine = new QuantumRosterTransactionMachine(transport, this.time);
     this.removeBroadcastListener = transport.onBroadcast((broadcast) => {
-      if (broadcast.type === 'roster' && broadcast.players.length <= QUANTUM_MAX_PLAYERS)
+      if (broadcast.type === 'roster' && broadcast.players.length <= QUANTUM_MAX_PLAYERS) {
         this.publish(broadcast.players, this.time.now());
-      if (broadcast.type === 'wall-cleared') this.publish([], this.time.now());
+      }
+      if (broadcast.type === 'wall-cleared') {
+        this.publish([], this.time.now());
+      }
     });
   }
 
@@ -203,7 +214,9 @@ export class QuantumBoardController {
 
   subscribe(listener: (snapshot: QuantumRosterSnapshot) => void): () => void {
     this.listeners.add(listener);
-    if (this.latestSnapshot) listener(this.latestSnapshot);
+    if (this.latestSnapshot) {
+      listener(this.latestSnapshot);
+    }
     return () => this.listeners.delete(listener);
   }
 

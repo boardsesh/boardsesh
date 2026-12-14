@@ -53,7 +53,9 @@ function draftDescription(row: SaveSheetRow, context: SaveSheetCopyContext, t: T
     }
     return t('mobile.create.wizard.saveSheet.draftWallDescription');
   }
-  if (context.partnerAppsEnabled) return t('mobile.create.settings.draftDescriptionApps');
+  if (context.partnerAppsEnabled) {
+    return t('mobile.create.settings.draftDescriptionApps');
+  }
   return row.copy === 'hide'
     ? t('mobile.create.wizard.saveSheet.hideDescription')
     : t('mobile.create.wizard.saveSheet.draftDescription');

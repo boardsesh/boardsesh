@@ -64,7 +64,9 @@ function LongPressMenuAnchor({
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const consumedHoldRef = useRef(false);
   const cancelLongPress = useCallback(() => {
-    if (timerRef.current !== null) clearTimeout(timerRef.current);
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+    }
     timerRef.current = null;
     pointerStartRef.current = null;
   }, []);
@@ -73,7 +75,9 @@ function LongPressMenuAnchor({
   const startLongPress = (event: PointerEvent) => {
     cancelLongPress();
     consumedHoldRef.current = false;
-    if (!enabled || event.nativeEvent.button !== 0) return;
+    if (!enabled || event.nativeEvent.button !== 0) {
+      return;
+    }
     const pointer = { x: event.nativeEvent.clientX, y: event.nativeEvent.clientY };
     pointerStartRef.current = pointer;
     timerRef.current = setTimeout(() => {
@@ -93,7 +97,9 @@ function LongPressMenuAnchor({
   // intentionally omits the browser-only contextmenu event.
   const browserHandlers = {
     onContextMenu: (event: { preventDefault: () => void; clientX: number; clientY: number }) => {
-      if (!enabled) return;
+      if (!enabled) {
+        return;
+      }
       event.preventDefault();
       cancelLongPress();
       consumedHoldRef.current = true;
@@ -102,7 +108,9 @@ function LongPressMenuAnchor({
       onOpen(event.clientX === 0 && event.clientY === 0 ? undefined : { x: event.clientX, y: event.clientY });
     },
     onClickCapture: (event: { preventDefault: () => void; stopPropagation: () => void }) => {
-      if (!consumedHoldRef.current) return;
+      if (!consumedHoldRef.current) {
+        return;
+      }
       consumedHoldRef.current = false;
       event.preventDefault();
       event.stopPropagation();
@@ -145,7 +153,9 @@ export function AppMenu(props: AppMenuProps) {
   const openedMenuRef = useRef<{ key: string | undefined; anchor: WindowAnchorPoint } | null>(null);
   const openMenu = useCallback(
     (point?: WindowAnchorPoint) => {
-      if (!hasRows) return;
+      if (!hasRows) {
+        return;
+      }
       const request = ++openRequestRef.current;
       const menuKey = currentMenuRef.current.key;
       const focusedElement = typeof document === 'undefined' ? null : document.activeElement;
@@ -154,16 +164,18 @@ export function AppMenu(props: AppMenuProps) {
           request !== openRequestRef.current ||
           menuKey !== currentMenuRef.current.key ||
           !currentMenuRef.current.hasRows
-        )
+        ) {
           return;
+        }
         const openedMenu = openedMenuRef.current;
         if (
           openedMenu &&
           openedMenu.key === menuKey &&
           openedMenu.anchor.x === anchor.x &&
           openedMenu.anchor.y === anchor.y
-        )
+        ) {
           return;
+        }
         openedMenuRef.current = { key: menuKey, anchor };
         openingFocusRef.current = focusedElement instanceof HTMLElement ? focusedElement : null;
         // Only the detached popup resets. Paper otherwise retains its scale
@@ -173,8 +185,11 @@ export function AppMenu(props: AppMenuProps) {
         setMenuAnchor(anchor);
         setVisible(true);
       };
-      if (point) showMenu(point);
-      else anchorRef.current?.measureInWindow((left, top, _width, height) => showMenu({ x: left, y: top + height }));
+      if (point) {
+        showMenu(point);
+      } else {
+        anchorRef.current?.measureInWindow((left, top, _width, height) => showMenu({ x: left, y: top + height }));
+      }
     },
     [hasRows],
   );
@@ -182,12 +197,16 @@ export function AppMenu(props: AppMenuProps) {
     openRequestRef.current++;
     openedMenuRef.current = null;
     setVisible(false);
-    if (openingFocusRef.current?.isConnected) openingFocusRef.current.focus({ preventScroll: true });
+    if (openingFocusRef.current?.isConnected) {
+      openingFocusRef.current.focus({ preventScroll: true });
+    }
     openingFocusRef.current = null;
   }, []);
   const onMenuLayout = useCallback(
     (event: LayoutChangeEvent) => {
-      if (props.trigger === 'longPress') setMenuWidth(event.nativeEvent.layout.width);
+      if (props.trigger === 'longPress') {
+        setMenuWidth(event.nativeEvent.layout.width);
+      }
       props.onPresented?.();
     },
     [props.trigger, props.onPresented],
@@ -221,6 +240,51 @@ export function AppMenu(props: AppMenuProps) {
   const disabledColor = systemColors.tertiaryLabel as string;
   const headline = props.iconName == null ? props.headline : undefined;
 
+  const resolveAnchor = () => {
+    if (headline != null) {
+      return (
+        // The Material title-menu: the app bar's title over the active scope.
+        <>
+          <Text numberOfLines={1} variant="title2" color={labelColor}>
+            {headline}
+          </Text>
+          <Text numberOfLines={1} variant="subheadline" color={caretColor}>
+            {props.label}
+            {props.showCaret !== false ? ` ${CARET}` : ''}
+          </Text>
+        </>
+      );
+    }
+    if (props.iconName != null) {
+      return (
+        <Text
+          emphasized
+          style={[
+            styles.anchorLabel,
+            {
+              color: labelColor,
+            },
+          ]}
+        >
+          {anchorGlyphForIcon(props.iconName)}
+        </Text>
+      );
+    }
+    return (
+      <Text
+        emphasized
+        numberOfLines={1}
+        style={[
+          styles.anchorLabel,
+          {
+            color: labelColor,
+          },
+        ]}
+      >
+        {props.label}
+      </Text>
+    );
+  };
   const anchor =
     props.trigger === 'longPress' ? (
       <LongPressMenuAnchor enabled={hasRows} onOpen={openMenu} anchorRef={anchorRef}>
@@ -248,26 +312,7 @@ export function AppMenu(props: AppMenuProps) {
           style,
         ]}
       >
-        {headline != null ? (
-          // The Material title-menu: the app bar's title over the active scope.
-          <>
-            <Text numberOfLines={1} variant="title2" color={labelColor}>
-              {headline}
-            </Text>
-            <Text numberOfLines={1} variant="subheadline" color={caretColor}>
-              {props.label}
-              {props.showCaret !== false ? ` ${CARET}` : ''}
-            </Text>
-          </>
-        ) : props.iconName != null ? (
-          <Text emphasized style={[styles.anchorLabel, { color: labelColor }]}>
-            {anchorGlyphForIcon(props.iconName)}
-          </Text>
-        ) : (
-          <Text emphasized numberOfLines={1} style={[styles.anchorLabel, { color: labelColor }]}>
-            {props.label}
-          </Text>
-        )}
+        {resolveAnchor()}
         {props.iconName == null && headline == null && props.showCaret !== false ? (
           <Text emphasized style={[styles.caret, { color: caretColor }]}>{` ${CARET}`}</Text>
         ) : null}
@@ -301,27 +346,40 @@ export function AppMenu(props: AppMenuProps) {
       style={menuLeft === undefined ? undefined : { left: menuLeft }}
     >
       <View onLayout={visible ? onMenuLayout : undefined} {...menuBrowserProps}>
-        {resolved.map((action, index) => (
-          // Composite key: scope entries can share a display name (two gyms named
-          // the same), so the label alone isn't unique — pair it with the position.
-          <Fragment key={`${index}-${action.label}`}>
-            {/* A menu group divider. Not an item, so it takes no index. */}
-            {action.dividerBefore ? <Divider /> : null}
-            <Menu.Item
-              title={action.label}
-              leadingIcon={action.showCheck ? 'check' : undefined}
-              disabled={action.isDisabled}
-              titleStyle={{
-                color: action.isDisabled ? disabledColor : action.isDestructive ? (m3.error as string) : labelColor,
-              }}
-              onPress={() => {
-                if (!isMenuActionSelectable(resolved, index)) return;
-                closeMenu();
-                onSelectIndex(index);
-              }}
-            />
-          </Fragment>
-        ))}
+        {resolved.map((action, index) => {
+          const resolveColor = () => {
+            if (action.isDisabled) {
+              return disabledColor;
+            }
+            if (action.isDestructive) {
+              return m3.error as string;
+            }
+            return labelColor;
+          };
+          return (
+            // Composite key: scope entries can share a display name (two gyms named
+            // the same), so the label alone isn't unique — pair it with the position.
+            <Fragment key={`${index}-${action.label}`}>
+              {/* A menu group divider. Not an item, so it takes no index. */}
+              {action.dividerBefore ? <Divider /> : null}
+              <Menu.Item
+                title={action.label}
+                leadingIcon={action.showCheck ? 'check' : undefined}
+                disabled={action.isDisabled}
+                titleStyle={{
+                  color: resolveColor(),
+                }}
+                onPress={() => {
+                  if (!isMenuActionSelectable(resolved, index)) {
+                    return;
+                  }
+                  closeMenu();
+                  onSelectIndex(index);
+                }}
+              />
+            </Fragment>
+          );
+        })}
       </View>
     </Menu>
   );

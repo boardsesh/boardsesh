@@ -99,24 +99,34 @@ export function useRestHoldTapGesture({
   // rebuild mid-session.
   const handleTap = useCallback((boardX: number, boardY: number) => {
     const current = callbacksRef.current;
-    if (!current.onTap) return;
+    if (!current.onTap) {
+      return;
+    }
     const holdId = resolveHoldAtPoint(boardX, boardY, current.hitTargets);
-    if (holdId != null) current.onTap(holdId);
+    if (holdId != null) {
+      current.onTap(holdId);
+    }
   }, []);
   const handleLongPress = useCallback((boardX: number, boardY: number, windowX?: number, windowY?: number) => {
     const current = callbacksRef.current;
     const handler = current.onLongPress ?? current.onTap;
-    if (!handler) return;
+    if (!handler) {
+      return;
+    }
     const holdId = resolveHoldAtPoint(boardX, boardY, current.hitTargets);
     if (holdId != null) {
-      if (windowX != null && windowY != null && Number.isFinite(windowX) && Number.isFinite(windowY))
+      if (windowX != null && windowY != null && Number.isFinite(windowX) && Number.isFinite(windowY)) {
         handler(holdId, { x: windowX, y: windowY });
-      else handler(holdId);
+      } else {
+        handler(holdId);
+      }
     }
   }, []);
 
   return useMemo(() => {
-    if (!hasTap) return null;
+    if (!hasTap) {
+      return null;
+    }
 
     // The overlay sits inside the board's zoom transform and is only mounted
     // while un-zoomed (scale 1, no translation), so the gesture's local x/y are
@@ -126,7 +136,9 @@ export function useRestHoldTapGesture({
       .maxDistance(REST_TAP_MAX_DISTANCE_PX)
       .onStart((event) => {
         'worklet';
-        if (isPinchingSV?.value) return;
+        if (isPinchingSV?.value) {
+          return;
+        }
         runOnJS(handleTap)(event.x, event.y);
       });
 
@@ -135,7 +147,9 @@ export function useRestHoldTapGesture({
       .maxDistance(REST_LONG_PRESS_MAX_DISTANCE_PX)
       .onStart((event) => {
         'worklet';
-        if (isPinchingSV?.value) return;
+        if (isPinchingSV?.value) {
+          return;
+        }
         runOnJS(handleLongPress)(event.x, event.y, event.absoluteX, event.absoluteY);
       });
 

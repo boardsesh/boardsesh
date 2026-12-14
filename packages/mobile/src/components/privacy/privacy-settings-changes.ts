@@ -40,9 +40,15 @@ export function audienceConfirmation({
   resource?: boolean;
   t: PrivacyTranslate;
 }): PrivacyConfirmCopy | null {
-  if (!confirmPublic) return null;
-  if (next !== 'public' && next !== 'unlisted') return null;
-  if (next === current && !reconfirmPublic) return null;
+  if (!confirmPublic) {
+    return null;
+  }
+  if (next !== 'public' && next !== 'unlisted') {
+    return null;
+  }
+  if (next === current && !reconfirmPublic) {
+    return null;
+  }
   if (next === 'unlisted') {
     return {
       title: t('settings:privacy.publishLinkTitle'),
@@ -95,7 +101,9 @@ export function accountSwitchConfirmation(
   currentSessionAudience: PrivacyResourceAudience,
   t: PrivacyTranslate,
 ): PrivacyConfirmCopy | null {
-  if (nextIsPrivate) return null;
+  if (nextIsPrivate) {
+    return null;
+  }
   const message = t('settings:privacy.makeAccountPublicMessage');
   return {
     title: t('settings:privacy.makeAccountPublicTitle'),
@@ -134,7 +142,9 @@ export function accountSwitchPayload(
 ): UpdatePrivacySettingsInput {
   let nextSessionAudience = currentSessionAudience;
   if (nextIsPrivate) {
-    if (currentSessionAudience === 'public' || currentSessionAudience === 'unlisted') nextSessionAudience = 'followers';
+    if (currentSessionAudience === 'public' || currentSessionAudience === 'unlisted') {
+      nextSessionAudience = 'followers';
+    }
   } else if (reopenSessions && accountSwitchReopensSessions(nextIsPrivate, currentSessionAudience)) {
     nextSessionAudience = 'public';
   }

@@ -254,7 +254,9 @@ vi.mock('../../SectionHeader', () => ({
 }));
 vi.mock('../../SegmentedControl', () => ({
   SegmentedControl: (props: SegmentedControlMockProps) => {
-    if (props.accessibilityLabel) segmentedControlCalls.byLabel.set(props.accessibilityLabel, props);
+    if (props.accessibilityLabel) {
+      segmentedControlCalls.byLabel.set(props.accessibilityLabel, props);
+    }
     return createElement(
       'div',
       { role: 'group', 'aria-label': props.accessibilityLabel },

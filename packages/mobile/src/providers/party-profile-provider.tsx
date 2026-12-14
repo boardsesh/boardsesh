@@ -59,13 +59,19 @@ export function PartyProfileProvider({ children }: { children: ReactNode }) {
     // so the shared default generator throws. Mirrors web, which injects uuid v4.
     ensureProfile(partyProfileStorage, randomUUID)
       .then((loaded) => {
-        if (mounted) setProfile(loaded);
+        if (mounted) {
+          setProfile(loaded);
+        }
       })
       .catch((err) => {
-        if (__DEV__) console.warn('[party-profile] load failed', err);
+        if (__DEV__) {
+          console.warn('[party-profile] load failed', err);
+        }
       })
       .finally(() => {
-        if (mounted) setIsLoading(false);
+        if (mounted) {
+          setIsLoading(false);
+        }
       });
     return () => {
       mounted = false;
@@ -105,7 +111,9 @@ export function PartyProfileProvider({ children }: { children: ReactNode }) {
     // hasn't been fetched yet, we pass the *raw* isAuthenticated so
     // reconcileAnalyticsIdentity holds; the identify(user) switch then fires
     // once authUserId lands.
-    if (isAuthLoading || !analyticsGranted) return;
+    if (isAuthLoading || !analyticsGranted) {
+      return;
+    }
     // The routine reads who the SDK thinks it is, and the SDK only knows after
     // it has loaded its storage. A signed-out auth check can finish first, so
     // wait rather than reconcile against empty ids. Once the SDK is loaded the
@@ -134,10 +142,14 @@ export function PartyProfileProvider({ children }: { children: ReactNode }) {
   // effect already did) and then sends only if the SDK is on this user. That
   // holds whichever effect runs first and whether or not the SDK was loaded.
   useEffect(() => {
-    if (isAuthLoading || !analyticsGranted || !isAuthenticated || !hasUserProfile || !authUserId) return;
+    if (isAuthLoading || !analyticsGranted || !isAuthenticated || !hasUserProfile || !authUserId) {
+      return;
+    }
     return onAnalyticsReady(() => {
       reconcileIdentity();
-      if (getAnalyticsIdentity()?.distinctId !== authUserId) return;
+      if (getAnalyticsIdentity()?.distinctId !== authUserId) {
+        return;
+      }
       const { set, setOnce } = buildCohortPersonProperties({
         isTester,
         createdAt,
@@ -168,7 +180,9 @@ export function PartyProfileProvider({ children }: { children: ReactNode }) {
       const loaded = await ensureProfile(partyProfileStorage, randomUUID);
       setProfile(loaded);
     } catch (err) {
-      if (__DEV__) console.warn('[party-profile] refresh failed', err);
+      if (__DEV__) {
+        console.warn('[party-profile] refresh failed', err);
+      }
     }
   }, []);
 
@@ -201,6 +215,8 @@ export function PartyProfileProvider({ children }: { children: ReactNode }) {
 
 export function usePartyProfile(): PartyProfileContextValue {
   const ctx = useContext(PartyProfileContext);
-  if (!ctx) throw new Error('usePartyProfile must be used within a PartyProfileProvider');
+  if (!ctx) {
+    throw new Error('usePartyProfile must be used within a PartyProfileProvider');
+  }
   return ctx;
 }

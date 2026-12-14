@@ -56,7 +56,9 @@ export function useClimbListPlaylistMemberships({
   // Reset before any fetch when the context changes. Runs in the same render
   // pass via the effect ordering below (this effect is declared first).
   useEffect(() => {
-    if (contextKeyRef.current === contextKey) return;
+    if (contextKeyRef.current === contextKey) {
+      return;
+    }
     contextKeyRef.current = contextKey;
     fetchedRef.current = new Set();
     playlistMembershipStore.reset();
@@ -67,21 +69,29 @@ export function useClimbListPlaylistMemberships({
   }, [refreshEpoch]);
 
   useEffect(() => {
-    if (!enabled || !isAuthenticated || isUserIdLoading || !userId || layoutId <= 0 || climbUuids.length === 0) return;
+    if (!enabled || !isAuthenticated || isUserIdLoading || !userId || layoutId <= 0 || climbUuids.length === 0) {
+      return;
+    }
     const toFetch = climbUuids.filter((uuid) => !fetchedRef.current.has(uuid));
-    if (toFetch.length === 0) return;
+    if (toFetch.length === 0) {
+      return;
+    }
 
     let cancelled = false;
     const fetchedForContext = fetchedRef.current;
     const credentialGeneration = getCredentialGeneration();
     let mergedCount = 0;
     const releaseUnmerged = () => {
-      for (const uuid of toFetch.slice(mergedCount)) fetchedForContext.delete(uuid);
+      for (const uuid of toFetch.slice(mergedCount)) {
+        fetchedForContext.delete(uuid);
+      }
     };
     const handle = scheduleIdleTask(async () => {
       // Mark up-front so an overlapping effect run doesn't double-request the
       // same uuids while this batch is in flight.
-      for (const uuid of toFetch) fetchedForContext.add(uuid);
+      for (const uuid of toFetch) {
+        fetchedForContext.add(uuid);
+      }
       try {
         for (let offset = 0; offset < toFetch.length; offset += CHUNK_SIZE) {
           const chunk = toFetch.slice(offset, offset + CHUNK_SIZE);
@@ -94,7 +104,9 @@ export function useClimbListPlaylistMemberships({
           const response = await offlineAwareRequest<GetPlaylistsForClimbsQueryResponse>(GET_PLAYLISTS_FOR_CLIMBS, {
             input: { boardType: boardName, layoutId, climbUuids: chunk },
           });
-          if (cancelled || getCredentialGeneration() !== credentialGeneration) return;
+          if (cancelled || getCredentialGeneration() !== credentialGeneration) {
+            return;
+          }
           const memberships = new Map(
             response.playlistsForClimbs.map((entry) => [entry.climbUuid, entry.playlistUuids]),
           );

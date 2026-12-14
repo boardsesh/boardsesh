@@ -68,25 +68,32 @@ export function usePlayOpeningLayout({
   } | null>(null);
   const handleBoardContainerLayout = useCallback(
     (event: LayoutChangeEvent) => {
-      if (currentOpeningLayoutKey.current !== openingLayoutKey) return;
+      if (currentOpeningLayoutKey.current !== openingLayoutKey) {
+        return;
+      }
       const { width, height } = event.nativeEvent.layout;
-      if (width <= 0 || height <= 0) return;
-      setBoardContainerMeasurement((previous) =>
-        previous !== null &&
-        previous.layoutKey === openingLayoutKey &&
-        previous.viewportWidth === windowWidth &&
-        previous.viewportHeight === windowHeight &&
-        previous.width === width &&
-        previous.height === height
-          ? previous
-          : {
-              layoutKey: openingLayoutKey,
-              viewportWidth: windowWidth,
-              viewportHeight: windowHeight,
-              width,
-              height,
-            },
-      );
+      if (width <= 0 || height <= 0) {
+        return;
+      }
+      setBoardContainerMeasurement((previous) => {
+        if (
+          previous !== null &&
+          previous.layoutKey === openingLayoutKey &&
+          previous.viewportWidth === windowWidth &&
+          previous.viewportHeight === windowHeight &&
+          previous.width === width &&
+          previous.height === height
+        ) {
+          return previous;
+        }
+        return {
+          layoutKey: openingLayoutKey,
+          viewportWidth: windowWidth,
+          viewportHeight: windowHeight,
+          width,
+          height,
+        };
+      });
     },
     [openingLayoutKey, windowWidth, windowHeight],
   );
@@ -106,7 +113,9 @@ export function usePlayOpeningLayout({
   const layoutMeasurementKeys = useRef<{ viewport?: string; header?: string; section?: string }>({});
   const onViewportMeasured = useCallback(
     (event: LayoutChangeEvent) => {
-      if (currentOpeningLayoutKey.current !== openingLayoutKey) return;
+      if (currentOpeningLayoutKey.current !== openingLayoutKey) {
+        return;
+      }
       layoutMeasurementKeys.current.viewport = openingLayoutKey;
       handleViewportLayout(event);
     },
@@ -114,7 +123,9 @@ export function usePlayOpeningLayout({
   );
   const onHeaderMeasured = useCallback(
     (event: LayoutChangeEvent) => {
-      if (currentOpeningLayoutKey.current !== openingLayoutKey) return;
+      if (currentOpeningLayoutKey.current !== openingLayoutKey) {
+        return;
+      }
       layoutMeasurementKeys.current.header = openingLayoutKey;
       handleHeaderLayout(event);
     },
@@ -122,7 +133,9 @@ export function usePlayOpeningLayout({
   );
   const onSectionHeaderMeasured = useCallback(
     (height: number) => {
-      if (currentOpeningLayoutKey.current !== openingLayoutKey) return;
+      if (currentOpeningLayoutKey.current !== openingLayoutKey) {
+        return;
+      }
       layoutMeasurementKeys.current.section = openingLayoutKey;
       handleFirstSectionHeaderLayout(height);
     },
@@ -136,8 +149,9 @@ export function usePlayOpeningLayout({
       layoutMeasurementKeys.current.viewport !== openingLayoutKey ||
       layoutMeasurementKeys.current.header !== openingLayoutKey ||
       (hasVisibleSections && layoutMeasurementKeys.current.section !== openingLayoutKey)
-    )
+    ) {
       return;
+    }
     rememberOpeningLayout(openingLayoutKey, {
       viewportHeight: sheetViewportHeight,
       headerBottomY,

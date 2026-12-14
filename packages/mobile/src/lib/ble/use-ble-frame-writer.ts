@@ -70,7 +70,9 @@ export function useBleFrameWriter({ frame, send, mirrored, resetKey, onWrite }: 
       pendingFrameRef.current = null;
       return;
     }
-    if (frame === lastSentFrameRef.current) return;
+    if (frame === lastSentFrameRef.current) {
+      return;
+    }
     if (isWritingFrameRef.current) {
       pendingFrameRef.current = frame;
       return;
@@ -100,7 +102,9 @@ export function useBleFrameWriter({ frame, send, mirrored, resetKey, onWrite }: 
             // Best-effort: a dropped frame self-heals on the next tick. Dev-log
             // only (mobile has no analytics transport for a 'BLE Frame Send
             // Failed' event yet).
-            if (__DEV__) console.warn('[ble-frame-writer] BLE frame send failed', error);
+            if (__DEV__) {
+              console.warn('[ble-frame-writer] BLE frame send failed', error);
+            }
           }
           toSend = pendingFrameRef.current;
           pendingFrameRef.current = null;

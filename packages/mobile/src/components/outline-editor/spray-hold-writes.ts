@@ -112,7 +112,9 @@ export function buildSprayHoldWritePlan(state: SprayEditorState, homography: rea
   for (const hold of allHolds(state)) {
     // A find awaiting a verdict is not work in progress — it is a proposal.
     // Saving must not turn it into a hold on somebody's wall.
-    if (hold.review === 'pending') continue;
+    if (hold.review === 'pending') {
+      continue;
+    }
     if (hold.review === 'rejected') {
       // Switched off. A stored one comes off the draft — the toggle already
       // queued it, and this makes sure no path can leave one both OFF on screen
@@ -130,12 +132,16 @@ export function buildSprayHoldWritePlan(state: SprayEditorState, homography: rea
     // addition plus one off-wall addition would be reported over the cap,
     // although the mutation would land exactly ON it.
     const alreadyOnTheWall = hold.id > 0;
-    if (alreadyOnTheWall) aliveAfterSave += 1;
+    if (alreadyOnTheWall) {
+      aliveAfterSave += 1;
+    }
 
     if (!hold.dirty) {
       // A clean local hold is one a previous save wrote and the refetch has not
       // renamed yet. Its row exists.
-      if (!alreadyOnTheWall) aliveAfterSave += 1;
+      if (!alreadyOnTheWall) {
+        aliveAfterSave += 1;
+      }
       continue;
     }
 
@@ -144,10 +150,14 @@ export function buildSprayHoldWritePlan(state: SprayEditorState, homography: rea
       unmappableIds.push(hold.id);
       continue;
     }
-    if (!alreadyOnTheWall) aliveAfterSave += 1;
+    if (!alreadyOnTheWall) {
+      aliveAfterSave += 1;
+    }
 
     const outline = ringForTheWire(canonical.outline);
-    if (canonical.outline != null && outline == null) outlinesDropped += 1;
+    if (canonical.outline != null && outline == null) {
+      outlinesDropped += 1;
+    }
 
     writtenIds.push(hold.id);
     upsert.push({
@@ -222,7 +232,9 @@ export async function confirmPlanRemovals<Planned extends { plan: SprayHoldWrite
   let planned = planNow();
   while (planned) {
     const unasked = holdIdsLeavingTheWall(planned.plan).filter((id) => !confirmed.has(id));
-    if (unasked.length === 0) return planned;
+    if (unasked.length === 0) {
+      return planned;
+    }
     onAsking?.(true);
     let goAhead = false;
     try {
@@ -230,8 +242,12 @@ export async function confirmPlanRemovals<Planned extends { plan: SprayHoldWrite
     } finally {
       onAsking?.(false);
     }
-    if (!stillHere() || !goAhead) return null;
-    for (const id of unasked) confirmed.add(id);
+    if (!stillHere() || !goAhead) {
+      return null;
+    }
+    for (const id of unasked) {
+      confirmed.add(id);
+    }
     planned = planNow();
   }
   return null;

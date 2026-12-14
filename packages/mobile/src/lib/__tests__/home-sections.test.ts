@@ -16,7 +16,9 @@ vi.mock('../../settings/hooks', () => ({
   setSetting: (key: string, value: unknown) => {
     settings.writes.push(value);
     settings.values.set(key, value);
-    for (const listener of settings.listeners) listener({ kind: 'setting', key: key as never });
+    for (const listener of settings.listeners) {
+      listener({ kind: 'setting', key: key as never });
+    }
   },
 }));
 

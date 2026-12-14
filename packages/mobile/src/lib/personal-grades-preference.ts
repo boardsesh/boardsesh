@@ -37,15 +37,21 @@ const SERVER_SNAPSHOT: PersonalGradesSnapshot = { choice: null, loaded: false };
 
 function notify(): void {
   snapshot = { choice: current, loaded: hasLoaded };
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 export async function loadPersonalGradesPreference(): Promise<boolean | null> {
-  if (hasLoaded) return current;
+  if (hasLoaded) {
+    return current;
+  }
   const stored = await getPreference<boolean>(STORAGE_KEY);
   // A `setPersonalGradesPreference` may have raced in while we awaited storage;
   // honour the climber's choice over the (now stale) persisted value.
-  if (hasLoaded) return current;
+  if (hasLoaded) {
+    return current;
+  }
   // Anything that is not an explicit boolean reads as "never chosen", so the
   // flag default applies.
   current = typeof stored === 'boolean' ? stored : null;

@@ -16,9 +16,13 @@ export const partyProfileStorage: PartyProfileStorage = {
   async get(): Promise<PartyProfile | null> {
     try {
       const raw = await SecureStore.getItemAsync(PARTY_PROFILE_KEY);
-      if (!raw) return null;
+      if (!raw) {
+        return null;
+      }
       const parsed = JSON.parse(raw) as { id?: unknown };
-      if (typeof parsed.id !== 'string' || parsed.id.length === 0) return null;
+      if (typeof parsed.id !== 'string' || parsed.id.length === 0) {
+        return null;
+      }
       return { id: parsed.id };
     } catch {
       return null;

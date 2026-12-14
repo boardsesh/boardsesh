@@ -35,7 +35,9 @@ export function OfflineCatalogCta({ board, style }: OfflineCatalogCtaProps) {
   const nudge = useOfflineNudge({ surface: 'no_catalog', board });
 
   const handleArm = useCallback(() => {
-    if (!board) return;
+    if (!board) {
+      return;
+    }
     // 'armed', unconditionally, because that is all this button ever does.
     // Deriving it from connectivity would file an arm as a started download on
     // captive-portal wifi, where `useIsOffline()` reads online and nothing
@@ -48,7 +50,9 @@ export function OfflineCatalogCta({ board, style }: OfflineCatalogCtaProps) {
     showToast(t('mobile.offline.nudge.noCatalog.armedToast', { name: board.name }), 'success');
   }, [board, nudge, armWithoutConfirm, showToast, t]);
 
-  if (!nudge.visible || !board) return null;
+  if (!nudge.visible || !board) {
+    return null;
+  }
 
   // A spray wall has climbs, not a catalog to search (#5960).
   const isSprayWall = board.boardType === 'spray';

@@ -52,7 +52,9 @@ export const ClimbFramesBadge = memo(function ClimbFramesBadge({
   const { systemColors } = useTheme();
   const ink = placement === 'inline' ? systemColors.secondaryLabel : BADGE_INK;
 
-  if (!isMultiFrameClimb(framesCount)) return null;
+  if (!isMultiFrameClimb(framesCount)) {
+    return null;
+  }
 
   return (
     <View

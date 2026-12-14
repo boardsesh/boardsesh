@@ -10,10 +10,14 @@ const ICON_IDENTIFIER_PATTERN = /^[A-Za-z0-9_.-]+$/;
 
 export function resolvePlaylistEmojiIcon(icon?: string | null): string | null {
   const trimmedIcon = icon?.trim();
-  if (!trimmedIcon) return null;
+  if (!trimmedIcon) {
+    return null;
+  }
 
   const mapped = PLAYLIST_ICON_EMOJI[trimmedIcon];
-  if (mapped) return mapped;
+  if (mapped) {
+    return mapped;
+  }
 
   return ICON_IDENTIFIER_PATTERN.test(trimmedIcon) ? null : trimmedIcon;
 }

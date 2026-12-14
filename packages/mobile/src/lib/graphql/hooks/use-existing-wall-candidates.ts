@@ -48,7 +48,9 @@ export function useExistingWallCandidates(input: ExistingWallCandidatesInput | n
   return useQuery({
     queryKey: existingWallCandidatesQueryKey(input),
     queryFn: () => {
-      if (!input) throw new Error('existingWallCandidates needs a gym and a board type');
+      if (!input) {
+        throw new Error('existingWallCandidates needs a gym and a board type');
+      }
       return fetchExistingWallCandidates(input);
     },
     enabled: (options?.enabled ?? true) && input != null,

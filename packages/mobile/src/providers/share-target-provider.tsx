@@ -26,16 +26,22 @@ const PENDING_SHARE_KEY = 'boardsesh_pending_share_link';
  * first URL token inside the text. Exported for unit testing.
  */
 export function extractSharedLink(shareIntent: Pick<ShareIntent, 'webUrl' | 'text'> | null): string | null {
-  if (!shareIntent) return null;
+  if (!shareIntent) {
+    return null;
+  }
   const webUrl = shareIntent.webUrl?.trim();
-  if (webUrl) return webUrl;
+  if (webUrl) {
+    return webUrl;
+  }
   // Stop the URL before whitespace and closing wrappers ("(url)", "<url>",
   // "url"), then strip trailing sentence punctuation / emoji glued to the URL
   // ("...reel/abc🔥", "...reel/abc."). Without this, those trailing chars fail
   // the anchored isBetaVideoUrl check and a valid link gets rejected. A trailing
   // "/" (canonical IG/TikTok form) and query/fragment chars are preserved.
   const match = shareIntent.text?.match(/https?:\/\/[^\s)\]}>"'«»]+/u);
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   const trimmed = match[0].replace(/[\s\p{S}.,;:!?…]+$/u, '');
   return trimmed.length > 0 ? trimmed : null;
 }
@@ -74,7 +80,9 @@ export function ShareTargetProvider({ children }: { children: ReactNode }) {
 
   const navigateToShare = useCallback(
     (link: string) => {
-      if (deferConsentDestination(`/share-beta?link=${encodeURIComponent(link)}`)) return;
+      if (deferConsentDestination(`/share-beta?link=${encodeURIComponent(link)}`)) {
+        return;
+      }
       // If the share modal is already open (rapid successive shares, or the
       // post-login replay landing on it), swap the link in place instead of
       // pushing a second modal. Each shared reel carries a different `link`, so
@@ -101,7 +109,9 @@ export function ShareTargetProvider({ children }: { children: ReactNode }) {
       try {
         await AsyncStorage.setItem(PENDING_SHARE_KEY, link);
       } catch (error) {
-        if (__DEV__) console.warn('[share-target] failed to stash pending share', error);
+        if (__DEV__) {
+          console.warn('[share-target] failed to stash pending share', error);
+        }
         reportHandledError(error, { tags: { source: 'share-target', op: 'stash-pending-share' } });
       }
     },
@@ -112,10 +122,14 @@ export function ShareTargetProvider({ children }: { children: ReactNode }) {
   // so the same share isn't re-processed; resetting also flips hasShareIntent
   // false, so this effect short-circuits on the next run rather than looping.
   useEffect(() => {
-    if (!hasShareIntent) return;
+    if (!hasShareIntent) {
+      return;
+    }
     const link = extractSharedLink(shareIntent);
     resetShareIntent();
-    if (!link) return;
+    if (!link) {
+      return;
+    }
     if (!isBetaVideoUrl(link)) {
       showToast(t('mobile.betaVideos.urlInvalid'), 'error');
       return;
@@ -126,16 +140,24 @@ export function ShareTargetProvider({ children }: { children: ReactNode }) {
   // Replay a pending share once authenticated (post-login, or a link received
   // while signed out). Clears the stash on consume so it fires exactly once.
   useEffect(() => {
-    if (!isAuthenticated || !consentSettled) return;
+    if (!isAuthenticated || !consentSettled) {
+      return;
+    }
     let cancelled = false;
     void (async () => {
       try {
         const pendingLink = await AsyncStorage.getItem(PENDING_SHARE_KEY);
-        if (cancelled || !pendingLink) return;
+        if (cancelled || !pendingLink) {
+          return;
+        }
         await AsyncStorage.removeItem(PENDING_SHARE_KEY);
-        if (isBetaVideoUrl(pendingLink)) navigateToShare(pendingLink);
+        if (isBetaVideoUrl(pendingLink)) {
+          navigateToShare(pendingLink);
+        }
       } catch (error) {
-        if (__DEV__) console.warn('[share-target] failed to consume pending share', error);
+        if (__DEV__) {
+          console.warn('[share-target] failed to consume pending share', error);
+        }
         reportHandledError(error, { tags: { source: 'share-target', op: 'consume-pending-share' } });
       }
     })();

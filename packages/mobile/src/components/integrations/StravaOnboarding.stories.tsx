@@ -53,7 +53,9 @@ function useAllReady(count: number, onReady: () => void) {
   return useCallback(
     (part: string) => {
       seen.current.add(part);
-      if (seen.current.size === count) onReady();
+      if (seen.current.size === count) {
+        onReady();
+      }
     },
     [count, onReady],
   );

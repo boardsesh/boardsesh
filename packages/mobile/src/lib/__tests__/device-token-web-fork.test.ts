@@ -17,7 +17,9 @@ function sourceFiles(directory: string): string[] {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) {
-      if (!SKIPPED_DIRECTORIES.has(entry.name)) files.push(...sourceFiles(path));
+      if (!SKIPPED_DIRECTORIES.has(entry.name)) {
+        files.push(...sourceFiles(path));
+      }
     } else if (/\.(?:ts|tsx|js|jsx)$/.test(entry.name) && !/\.test\.(?:ts|tsx)$/.test(entry.name)) {
       files.push(path);
     }

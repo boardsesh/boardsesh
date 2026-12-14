@@ -50,8 +50,12 @@ export const CreateWallButton = memo(function CreateWallButton({ input, onTap, o
   const { tapAction } = model;
   const handlePress = useCallback(() => {
     // A stop buzzes light on its own; a dropped tap (just after a stop) does nothing.
-    if (takeTap()) return;
-    if (tapAction === 'noop') return;
+    if (takeTap()) {
+      return;
+    }
+    if (tapAction === 'noop') {
+      return;
+    }
     hapticMedium();
     onTap(tapAction);
   }, [takeTap, tapAction, onTap]);

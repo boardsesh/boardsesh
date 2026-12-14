@@ -16,7 +16,9 @@ vi.mock('react-native-reanimated', async () => {
   return {
     useSharedValue: (initial: unknown) => {
       const ref = useRef<{ value: unknown } | null>(null);
-      if (ref.current === null) ref.current = { value: initial };
+      if (ref.current === null) {
+        ref.current = { value: initial };
+      }
       return ref.current;
     },
     runOnJS:

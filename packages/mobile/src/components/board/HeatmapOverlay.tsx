@@ -69,7 +69,9 @@ export type HeatmapOverlayProps = {
  */
 export const HeatmapOverlay = memo(function HeatmapOverlay(props: HeatmapOverlayProps) {
   // Nothing to draw → no render request at all.
-  if (props.layer.cells.length === 0) return null;
+  if (props.layer.cells.length === 0) {
+    return null;
+  }
   return <RenderedHeatmap {...props} />;
 });
 
@@ -104,7 +106,9 @@ function RenderedHeatmap({
       extraHoldStates: layer.codeColors,
       markStyleOverride: 'fill',
     });
-  if (boardseshRendererAvailable !== fillSupported) setFillSupported(boardseshRendererAvailable);
+  if (boardseshRendererAvailable !== fillSupported) {
+    setFillSupported(boardseshRendererAvailable);
+  }
 
   // The last image that finished loading, kept on screen while the next one
   // renders: painting a hold on the create board, or switching mode, changes
@@ -112,7 +116,9 @@ function RenderedHeatmap({
   // to arrive. Without this the whole layer blinked off on every tap.
   const [shownUri, setShownUri] = useState<string | null>(null);
   const handleLoad = useCallback(() => {
-    if (overlayUri) setShownUri(overlayUri);
+    if (overlayUri) {
+      setShownUri(overlayUri);
+    }
     onOverlayLoad(overlayLoadKey);
   }, [overlayUri, onOverlayLoad, overlayLoadKey]);
   const handleError = useCallback(
@@ -131,7 +137,9 @@ function RenderedHeatmap({
       />
     );
   }
-  if (boardseshRendererAvailable !== true) return null;
+  if (boardseshRendererAvailable !== true) {
+    return null;
+  }
   const retained = shownUri !== null && shownUri !== overlayUri ? shownUri : null;
   return (
     <>
@@ -188,11 +196,15 @@ export function buildHeatmapDots({
   measuredWidth,
   mirrored,
 }: HeatmapDotsProps & { measuredWidth: number }) {
-  if (measuredWidth <= 0 || boardWidth <= 0 || boardHeight <= 0) return [];
+  if (measuredWidth <= 0 || boardWidth <= 0 || boardHeight <= 0) {
+    return [];
+  }
   const targetById = new Map(holdTargets.map((target) => [target.id, target]));
   return cells.flatMap((cell) => {
     const target = targetById.get(cell.holdId);
-    if (!target) return [];
+    if (!target) {
+      return [];
+    }
     const geometry = holdGeometry(
       target,
       boardWidth,

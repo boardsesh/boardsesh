@@ -60,11 +60,15 @@ async function walkDirectory(
 ): Promise<number> {
   // `list()` throws when the directory is absent, so the existence check is not
   // an optimisation — it is the contract (see `listOverlayCacheEntries`).
-  if (!directory.exists) return 0;
+  if (!directory.exists) {
+    return 0;
+  }
   let totalBytes = 0;
   for (const item of directory.list()) {
     if (item instanceof Directory) {
-      if (recursive) totalBytes += await walkDirectory(item, chunkSize, recursive, collected, counter);
+      if (recursive) {
+        totalBytes += await walkDirectory(item, chunkSize, recursive, collected, counter);
+      }
       continue;
     }
     // `size` is 0 and `lastModified` null for anything unreadable, which is the
@@ -74,7 +78,9 @@ async function walkDirectory(
     collected.push({ name: item.name, sizeBytes, modifiedAtMs: item.lastModified });
     totalBytes += sizeBytes;
     counter.seen += 1;
-    if (counter.seen % chunkSize === 0) await yieldToEventLoop();
+    if (counter.seen % chunkSize === 0) {
+      await yieldToEventLoop();
+    }
   }
   return totalBytes;
 }
@@ -92,7 +98,9 @@ export async function walkCacheDir(
   options?: { chunkSize?: number; recursive?: boolean },
 ): Promise<CacheDirWalk | null> {
   const directory = new Directory(Paths.cache, dirName);
-  if (!directory.exists) return null;
+  if (!directory.exists) {
+    return null;
+  }
   const entries: CacheDirEntry[] = [];
   const totalBytes = await walkDirectory(
     directory,
@@ -124,7 +132,9 @@ export function deleteCacheDirEntries(dirName: string, names: readonly string[])
   for (const name of names) {
     try {
       const file = new File(directory, name);
-      if (!file.exists) continue;
+      if (!file.exists) {
+        continue;
+      }
       file.delete();
       deleted.push(name);
     } catch {
@@ -155,7 +165,9 @@ export function measureFreeCacheSpaceBytes(): number | null {
 export function resolveImageCacheDirName(): string | null {
   for (const candidate of IMAGE_CACHE_DIR_CANDIDATES) {
     try {
-      if (new Directory(Paths.cache, candidate).exists) return candidate;
+      if (new Directory(Paths.cache, candidate).exists) {
+        return candidate;
+      }
     } catch {
       // A candidate we can't even stat is not the one.
     }

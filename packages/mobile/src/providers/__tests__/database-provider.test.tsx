@@ -76,7 +76,9 @@ vi.mock('expo-sqlite', async () => {
         const database = databaseRef.current;
         databaseRef.current = null;
         setOpened(false);
-        if (database === null) return;
+        if (database === null) {
+          return;
+        }
         // Verbatim shape of `SQLiteProviderNonSuspense`'s cleanup: `teardown(db)` is
         // called SYNCHRONOUSLY and `await db?.closeAsync()` is its first statement, so
         // the close is entered here, not a microtask later. Record the handle at that
@@ -87,7 +89,9 @@ vi.mock('expo-sqlite', async () => {
       };
     }, [onInit]);
 
-    if (databaseRef.current === null) return null;
+    if (databaseRef.current === null) {
+      return null;
+    }
     return createElement(SQLiteContext.Provider, { value: databaseRef.current }, children as never);
   }
 

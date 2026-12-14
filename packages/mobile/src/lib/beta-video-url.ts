@@ -26,7 +26,9 @@ export type { BetaLink, BetaLinksGqlRow };
  * `mapBetaLinks` which thread it into the shared mapper.
  */
 export function absolutizeThumbnail(thumbnail: string | null): string | null {
-  if (!thumbnail || !thumbnail.startsWith('/')) return thumbnail;
+  if (!thumbnail || !thumbnail.startsWith('/')) {
+    return thumbnail;
+  }
   const origin = thumbnail.startsWith('/api/internal/') ? WEB_BASE_URL : BACKEND_URL;
   const absolute = `${origin.replace(/\/+$/, '')}${thumbnail}`;
   const separator = absolute.includes('?') ? '&' : '?';

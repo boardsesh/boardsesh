@@ -128,7 +128,9 @@ vi.mock('../../../hooks/use-header-actions', () => ({
     trailing?: { label: string; onPress: () => void } | null;
     trailingAccessory?: unknown;
   }) => {
-    if (trailing || trailingAccessory != null) mocks.headerTrailing.current = trailing ?? null;
+    if (trailing || trailingAccessory != null) {
+      mocks.headerTrailing.current = trailing ?? null;
+    }
   },
 }));
 vi.mock('../../../hooks/use-window-bottom-inset', () => ({ useWindowBottomInset: () => 0 }));

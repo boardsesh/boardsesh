@@ -64,7 +64,9 @@ function MenuCapsuleChip({ capsule }: { capsule: MenuCapsule }) {
 }
 
 function CapsuleRowChip({ capsule }: { capsule: Capsule }) {
-  if (capsule.kind === 'menu') return <MenuCapsuleChip capsule={capsule} />;
+  if (capsule.kind === 'menu') {
+    return <MenuCapsuleChip capsule={capsule} />;
+  }
   return (
     <CapsuleChip
       label={capsule.label}

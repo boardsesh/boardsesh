@@ -68,8 +68,14 @@ export function reanchorPreviewAtAngle(
   angle: number,
   climbAtAngle: Climb | null | undefined,
 ): ClimbQueueItem | null {
-  if (!item || !climbAtAngle) return item;
-  if (item.climb?.uuid !== climbAtAngle.uuid) return item;
-  if (!previewNeedsAngleReanchor(item, angle)) return item;
+  if (!item || !climbAtAngle) {
+    return item;
+  }
+  if (item.climb?.uuid !== climbAtAngle.uuid) {
+    return item;
+  }
+  if (!previewNeedsAngleReanchor(item, angle)) {
+    return item;
+  }
   return { ...item, climb: { ...item.climb, ...toRegradePatch(climbAtAngle, angle) } };
 }

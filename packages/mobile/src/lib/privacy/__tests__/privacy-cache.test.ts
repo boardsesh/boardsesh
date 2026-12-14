@@ -60,7 +60,9 @@ describe("refreshing after the viewer's own privacy write", () => {
       ['infiniteSearchClimbs', { boardName: 'kilter', layoutId: 1 }],
       ['someFutureQuery', 'id'],
     ];
-    for (const key of offScreenKeys) queryClient.setQueryData(key, { shown: true });
+    for (const key of offScreenKeys) {
+      queryClient.setQueryData(key, { shown: true });
+    }
     await refreshAfterOwnPrivacyChange(queryClient);
     for (const key of offScreenKeys) {
       const state = queryClient.getQueryState(key);
@@ -87,7 +89,9 @@ describe("refreshing after the viewer's own privacy write", () => {
       ['offlineReclaimableBytes'],
       ['deadLetters', 'count', true],
     ];
-    for (const key of unaffectedKeys) queryClient.setQueryData(key, { kept: true });
+    for (const key of unaffectedKeys) {
+      queryClient.setQueryData(key, { kept: true });
+    }
     await refreshAfterOwnPrivacyChange(queryClient);
     for (const key of unaffectedKeys) {
       const state = queryClient.getQueryState(key);

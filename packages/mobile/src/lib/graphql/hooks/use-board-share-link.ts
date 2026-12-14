@@ -46,7 +46,9 @@ export function useResetBoardShareLink(boardUuid: string) {
   return useMutation({
     networkMode: 'always',
     mutationFn: async () => {
-      if (getConnectivitySnapshot().effectiveOffline) throw new Error('Resetting a link requires a connection.');
+      if (getConnectivitySnapshot().effectiveOffline) {
+        throw new Error('Resetting a link requires a connection.');
+      }
       return (
         await getHttpClient().request<{ resetBoardShareLink: BoardShareLink | null }>(RESET_BOARD_SHARE_LINK, {
           boardUuid,

@@ -28,8 +28,12 @@ export function stravaPromptReducer(phase: StravaPromptPhase, event: StravaPromp
     case 'connect':
       return phase === 'offer' || phase === 'error' ? 'connecting' : phase;
     case 'result':
-      if (phase !== 'connecting') return phase;
-      if (event.result === 'cancelled') return 'offer';
+      if (phase !== 'connecting') {
+        return phase;
+      }
+      if (event.result === 'cancelled') {
+        return 'offer';
+      }
       return event.result;
     case 'dismiss':
       return phase === 'offer' || phase === 'error' ? 'hidden' : phase;
@@ -85,8 +89,14 @@ export function sessionUploadStatus({
     default:
       break;
   }
-  if (sending) return 'uploading';
-  if (exportFailed || requestFailed) return 'failed';
-  if (skipped) return 'off';
+  if (sending) {
+    return 'uploading';
+  }
+  if (exportFailed || requestFailed) {
+    return 'failed';
+  }
+  if (skipped) {
+    return 'off';
+  }
   return 'waiting';
 }

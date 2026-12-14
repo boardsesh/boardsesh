@@ -15,7 +15,9 @@ export function InstallReferrerTracker(): null {
   const granted = useAnalyticsConsent();
   const regionDefault = useAnalyticsRegionDefault();
   useEffect(() => {
-    if (Platform.OS !== 'android') return;
+    if (Platform.OS !== 'android') {
+      return;
+    }
     void maybeFetchAndAttachInstallReferrer();
   }, [granted, regionDefault]);
 

@@ -100,7 +100,9 @@ function ActionButton({ action }: { action: CapsuleMenuAction }) {
 }
 
 function MenuActions({ actions }: { actions: readonly CapsuleMenuAction[] | undefined }) {
-  if (!actions || actions.length === 0) return null;
+  if (!actions || actions.length === 0) {
+    return null;
+  }
   return (
     <>
       <Divider />
@@ -145,7 +147,9 @@ function MenuControl({ capsule, look }: { capsule: MenuCapsule; look: CapsuleSty
             // The Picker hands back its selection as an untyped tag; ours are
             // always strings, so guard rather than blind-cast. The caller narrows
             // the string to its own value type.
-            if (typeof value !== 'string') return;
+            if (typeof value !== 'string') {
+              return;
+            }
             onSelect(value);
           }}
         >
@@ -184,14 +188,18 @@ function RailControl({ capsule, look }: { capsule: RailCapsule; look: CapsuleSty
       </HStack>
     </Button>
   );
-  if (!popover) return chip;
+  if (!popover) {
+    return chip;
+  }
   return (
     <Popover
       isPresented={capsule.expanded}
       attachmentAnchor="bottom"
       arrowEdge="top"
       onIsPresentedChange={(presented) => {
-        if (!presented) popover.onDismiss();
+        if (!presented) {
+          popover.onDismiss();
+        }
       }}
     >
       <Popover.Trigger>{chip}</Popover.Trigger>

@@ -31,7 +31,9 @@ export default function ForgotPasswordScreen() {
   const canSubmit = !submitting && trimmedEmail.length > 0;
 
   async function onSubmit() {
-    if (!canSubmit) return;
+    if (!canSubmit) {
+      return;
+    }
 
     if (!EMAIL_REGEX.test(trimmedEmail)) {
       setEmailError(t('forgotPassword.validation.emailInvalid'));
@@ -97,7 +99,9 @@ export default function ForgotPasswordScreen() {
                   value={email}
                   onChangeText={(text) => {
                     setEmail(text);
-                    if (emailError) setEmailError(null);
+                    if (emailError) {
+                      setEmailError(null);
+                    }
                   }}
                   placeholder={t('login.placeholders.email')}
                   keyboardType="email-address"

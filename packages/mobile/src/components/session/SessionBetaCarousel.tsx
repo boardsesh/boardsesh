@@ -38,9 +38,13 @@ export function SessionBetaCarousel({ ticks, participantById, isMultiUser }: Ses
       const uploader = participantById.get(tick.userId);
       for (const raw of tick.betaLinks ?? []) {
         const mapped = mapBetaLink(raw);
-        if (!isBetaVideoUrl(mapped.link)) continue;
+        if (!isBetaVideoUrl(mapped.link)) {
+          continue;
+        }
         const identity = betaLinkIdentity(mapped.link);
-        if (seen.has(identity)) continue;
+        if (seen.has(identity)) {
+          continue;
+        }
         seen.add(identity);
         result.push({
           betaLink: mapped,
@@ -52,7 +56,9 @@ export function SessionBetaCarousel({ ticks, participantById, isMultiUser }: Ses
     return result;
   }, [ticks, participantById, isMultiUser]);
 
-  if (items.length === 0) return null;
+  if (items.length === 0) {
+    return null;
+  }
 
   return (
     <View>

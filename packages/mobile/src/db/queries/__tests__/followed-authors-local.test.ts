@@ -119,7 +119,9 @@ describe('offline followed authors', () => {
     await expect(countClimbsLocal(db, { ...board, onlyFollowedAuthors: true })).rejects.toThrow('online sync');
   });
   it('filters before the top-50 setter limit', async () => {
-    for (let index = 0; index < 55; index++) await insertClimb(`other-${index}`, `aaa-${index}`);
+    for (let index = 0; index < 55; index++) {
+      await insertClimb(`other-${index}`, `aaa-${index}`);
+    }
     await insertClimb('wanted', 'unclaimed');
     expect(await getSetterStatsLocal(db, { ...board, onlyFollowedAuthors: true })).toEqual([
       { setterUsername: 'unclaimed', climbCount: 1 },

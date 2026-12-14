@@ -108,7 +108,9 @@ export function PrivacySettingsScreen() {
   const saveFailedMessage = t('privacy.saveFailed');
 
   useEffect(() => {
-    if (saveFailed) AccessibilityInfo.announceForAccessibility(saveFailedMessage);
+    if (saveFailed) {
+      AccessibilityInfo.announceForAccessibility(saveFailedMessage);
+    }
   }, [saveFailed, saveFailedMessage]);
 
   /**
@@ -160,7 +162,9 @@ export function PrivacySettingsScreen() {
   // success, which the write hook already refuses for a replaced account.
   const changePrivateAccount = async (nextIsPrivate: boolean) => {
     const saved = settings.data;
-    if (!saved || writeLocked || nextIsPrivate === saved.isPrivate) return;
+    if (!saved || writeLocked || nextIsPrivate === saved.isPrivate) {
+      return;
+    }
     hapticSelection();
     setConfirmingIsPrivate(nextIsPrivate);
     const scope = captureViewer();
@@ -199,8 +203,12 @@ export function PrivacySettingsScreen() {
 
   const selectSessionAudience = async (audienceKey: string) => {
     const saved = settings.data;
-    if (!saved || writeLocked || !isDefaultSessionAudience(audienceKey)) return;
-    if (audienceKey === saved.defaultSessionAudience) return;
+    if (!saved || writeLocked || !isDefaultSessionAudience(audienceKey)) {
+      return;
+    }
+    if (audienceKey === saved.defaultSessionAudience) {
+      return;
+    }
     hapticSelection();
     // Held BEFORE awaiting the confirm, so a cancel is a real change back.
     setConfirmingAudience(audienceKey);
@@ -248,13 +256,19 @@ export function PrivacySettingsScreen() {
       sessionRecording,
       onRetry: () => {
         // A recovered profile starts the settings read on its own.
-        if (profileQuery.isError || !viewerId) void profileQuery.refetch();
-        if (viewerId) void settings.refetch();
+        if (profileQuery.isError || !viewerId) {
+          void profileQuery.refetch();
+        }
+        if (viewerId) {
+          void settings.refetch();
+        }
       },
       onPrivateAccountChange: (next) => void changePrivateAccount(next),
       onSessionAudienceSelect: (audienceKey) => void selectSessionAudience(audienceKey),
       onAnonymousOnForeignBoardsChange: (next) => {
-        if (writeLocked) return;
+        if (writeLocked) {
+          return;
+        }
         hapticSelection();
         setHeldAnonymous(next);
         startWrite();

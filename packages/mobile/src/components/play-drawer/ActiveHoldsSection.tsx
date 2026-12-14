@@ -72,7 +72,9 @@ export function markerGlyph(
   shape: HoldMarkerShape,
   look: { mode: BoardRenderMode; roleGlyphs: boolean },
 ): string {
-  if (look.mode === 'classic') return SHAPE_GLYPHS[shape];
+  if (look.mode === 'classic') {
+    return SHAPE_GLYPHS[shape];
+  }
   return look.roleGlyphs ? ROLE_GLYPHS[role] : SHAPE_GLYPHS.circle;
 }
 
@@ -104,7 +106,9 @@ function roleMarker(
   shapeOverrides: HoldShapeOverrides,
 ): ActiveHoldMarker | null {
   const stateInfo = roleStateInfo(boardName, role);
-  if (!stateInfo) return null;
+  if (!stateInfo) {
+    return null;
+  }
   const { color, shape } = resolveHoldStateMarker(stateInfo, look.mode, colorOverrides, shapeOverrides);
   return { color, glyph: markerGlyph(role, shape, look), chipColor: markerChipColor(color) };
 }
@@ -250,13 +254,17 @@ export const ActiveHoldsLine = memo(function ActiveHoldsLine({
     setAvailable((previous) => (previous !== null && Math.abs(previous - width) < 0.5 ? previous : width));
   }, []);
   const measure = useCallback((widthKey: string, width: number) => {
-    if (rememberLineWidth(widthKey, width)) setMeasurements((count) => count + 1);
+    if (rememberLineWidth(widthKey, width)) {
+      setMeasurements((count) => count + 1);
+    }
   }, []);
   const widths: Partial<Record<ActiveHoldsLineKey, number>> = {};
   for (const key of keys) {
     const widthKey = widthKeys[key];
     const width = widthKey === undefined ? undefined : rememberedLineWidth(widthKey);
-    if (width !== undefined) widths[key] = width;
+    if (width !== undefined) {
+      widths[key] = width;
+    }
   }
   const measured = available !== null && keys.every((key) => widths[key] !== undefined);
   const choice = chooseActiveHoldsLine({ widths, available, lastChoice: rememberedLineChoice() });
@@ -264,7 +272,9 @@ export const ActiveHoldsLine = memo(function ActiveHoldsLine({
   const choiceShrinks = choice?.handShrinks ?? false;
   // Only a measured reading is remembered, to stand in while the next climb measures.
   useEffect(() => {
-    if (!measured) return;
+    if (!measured) {
+      return;
+    }
     rememberLineChoice(choiceKey === null ? null : { key: choiceKey, handShrinks: choiceShrinks });
   }, [measured, choiceKey, choiceShrinks]);
   return (

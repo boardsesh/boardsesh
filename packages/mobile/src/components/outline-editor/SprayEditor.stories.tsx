@@ -59,7 +59,9 @@ function SprayEditorStory({ onReady, onError }: StoryRenderControls) {
     let cancelled = false;
     const asset = sprayStoryPhoto(geometry.photoId);
     void asset.downloadAsync().then(() => {
-      if (!cancelled) setPhoto(asset.localUri ?? asset.uri);
+      if (!cancelled) {
+        setPhoto(asset.localUri ?? asset.uri);
+      }
     }, onError);
     return () => {
       cancelled = true;
@@ -114,8 +116,12 @@ function SprayEditorStory({ onReady, onError }: StoryRenderControls) {
   );
   const onArtReadinessChange = useCallback(
     (status: 'ready' | 'loading' | 'failed') => {
-      if (status === 'ready') onReady();
-      if (status === 'failed') onError(new Error('Spray editor photo failed to display'));
+      if (status === 'ready') {
+        onReady();
+      }
+      if (status === 'failed') {
+        onError(new Error('Spray editor photo failed to display'));
+      }
     },
     [onReady, onError],
   );

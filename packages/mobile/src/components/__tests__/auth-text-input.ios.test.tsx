@@ -55,7 +55,9 @@ import { AuthTextInput } from '../AuthTextInput.ios';
 
 function nativeField(): NativeFieldProps {
   const props = mocks.nativeField.mock.lastCall?.[0];
-  if (!props) throw new Error('SwiftUI text field was never rendered');
+  if (!props) {
+    throw new Error('SwiftUI text field was never rendered');
+  }
   return props;
 }
 

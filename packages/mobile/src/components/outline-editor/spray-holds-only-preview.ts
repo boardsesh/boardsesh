@@ -15,9 +15,13 @@ function previewRing(ring: readonly number[]): number[] {
     const next = (index + 2) % ring.length;
     twiceArea += ring[index] * ring[next + 1] - ring[next] * ring[index + 1];
   }
-  if (twiceArea <= 0) return [...ring];
+  if (twiceArea <= 0) {
+    return [...ring];
+  }
   const reversed: number[] = [];
-  for (let index = ring.length - 2; index >= 0; index -= 2) reversed.push(ring[index], ring[index + 1]);
+  for (let index = ring.length - 2; index >= 0; index -= 2) {
+    reversed.push(ring[index], ring[index + 1]);
+  }
   return reversed;
 }
 
@@ -25,7 +29,9 @@ function previewRing(ring: readonly number[]): number[] {
 export function holdsOnlyPreviewPath(holds: readonly SprayEditorHold[], refined?: RefinedHoldPreview | null): string {
   const paths: string[] = [];
   for (const hold of holds) {
-    if (holdRole(hold) !== 'on') continue;
+    if (holdRole(hold) !== 'on') {
+      continue;
+    }
     if (refined?.holdId === hold.id) {
       paths.push(ringToPathData(previewRing(refined.outlineBoardPx)));
     } else {

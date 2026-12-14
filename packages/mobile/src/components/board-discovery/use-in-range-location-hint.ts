@@ -16,8 +16,12 @@ export function inRangeLocationHintKind({
   shouldOfferLocationGrant: boolean;
   shouldOfferLocationServicesEnable: boolean;
 }): InRangeLocationHint['kind'] | null {
-  if (shouldOfferLocationGrant) return 'grant_location';
-  if (shouldOfferLocationServicesEnable) return 'enable_location_services';
+  if (shouldOfferLocationGrant) {
+    return 'grant_location';
+  }
+  if (shouldOfferLocationServicesEnable) {
+    return 'enable_location_services';
+  }
   return null;
 }
 
@@ -37,12 +41,16 @@ export function useInRangeLocationHint(active: boolean, rescan: () => void): InR
   } = hint;
   const grantLocation = useCallback(() => {
     void requestLocationPermission().then((granted) => {
-      if (granted) rescan();
+      if (granted) {
+        rescan();
+      }
     });
   }, [requestLocationPermission, rescan]);
   const enableLocationServices = useCallback(() => {
     void promptEnableLocationServices().then((enabled) => {
-      if (enabled) rescan();
+      if (enabled) {
+        rescan();
+      }
     });
   }, [promptEnableLocationServices, rescan]);
   const kind = inRangeLocationHintKind({ shouldOfferLocationGrant, shouldOfferLocationServicesEnable });

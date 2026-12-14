@@ -516,7 +516,9 @@ describe('native export save/share', () => {
     render(<UserDataExportScreen />);
     fireEvent.click(screen.getByRole('button', { name: 'export.saveOrShare' }));
     const handlers = modelInput.latest;
-    if (!handlers) throw new Error('the screen built no model');
+    if (!handlers) {
+      throw new Error('the screen built no model');
+    }
     expect(handlers.busy).toBe(false);
 
     act(() => {

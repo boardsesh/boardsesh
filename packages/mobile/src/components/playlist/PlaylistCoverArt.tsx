@@ -157,8 +157,12 @@ export const PlaylistCoverArt = memo(function PlaylistCoverArt({
   const [failedClimbUuid, setFailedClimbUuid] = useState<string | null>(null);
   const handleArtError = useCallback(() => {
     if (onRenderError) {
-      if (coverClimbUuid) onRenderError(coverClimbUuid);
-    } else setFailedClimbUuid(coverClimbUuid ?? null);
+      if (coverClimbUuid) {
+        onRenderError(coverClimbUuid);
+      }
+    } else {
+      setFailedClimbUuid(coverClimbUuid ?? null);
+    }
   }, [coverClimbUuid, onRenderError]);
 
   const width = surface === 'hero' ? heroWidth : SURFACE_SIZE[surface];
@@ -176,7 +180,9 @@ export const PlaylistCoverArt = memo(function PlaylistCoverArt({
     [stampCreatorName, stampCreatorAvatarUrl],
   );
 
-  if (width <= 0) return null;
+  if (width <= 0) {
+    return null;
+  }
 
   const accessibility =
     announceGrades && grade
@@ -207,7 +213,9 @@ export const PlaylistCoverArt = memo(function PlaylistCoverArt({
         cornerRadius={cornerRadius}
       />
     );
-    if (!stamp) return colourCover;
+    if (!stamp) {
+      return colourCover;
+    }
     return (
       <View style={frame} {...accessibility}>
         {colourCover}
@@ -309,7 +317,9 @@ function placeGradeCover(
   const markKey = mark ? [mark.x, mark.y, mark.w, mark.h].join(',') : '';
   const key = [surface, width, height, grade.kicker, grade.range.line, hasEmoji ? 1 : 0, climbKey, markKey].join('#');
   const cached = LAYOUT_CACHE.get(key);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
   const placed = layoutGradeCoverWithMark(
     {
       width,
@@ -325,7 +335,9 @@ function placeGradeCover(
   );
   if (LAYOUT_CACHE.size >= LAYOUT_CACHE_LIMIT) {
     const oldest = LAYOUT_CACHE.keys().next();
-    if (!oldest.done) LAYOUT_CACHE.delete(oldest.value);
+    if (!oldest.done) {
+      LAYOUT_CACHE.delete(oldest.value);
+    }
   }
   LAYOUT_CACHE.set(key, placed);
   return placed;
@@ -403,7 +415,9 @@ export const CoverPlate = memo(function CoverPlate({ render, plate, onArtError }
     () => ({ left: plate.left, top: plate.top, width: plate.width, height: plate.height }),
     [plate.left, plate.top, plate.width, plate.height],
   );
-  if (!box) return null;
+  if (!box) {
+    return null;
+  }
   return (
     <View style={[styles.plate, frame]}>
       <ClimbListThumbnail
@@ -483,7 +497,9 @@ function GradeLockup({ kicker, layout, spec, width, hasEmoji }: GradeLockupProps
 /** The quick tile: the range on one line, or the low grade top-left and the high grade bottom-right. */
 function GradeTileType({ grade }: { grade: PlaylistCoverGrade }) {
   const tile = layoutGradeTile(grade.range);
-  if (tile.kind === 'none') return null;
+  if (tile.kind === 'none') {
+    return null;
+  }
   if (tile.kind === 'corners') {
     const corner = { fontSize: tile.fontSize, lineHeight: Math.round(tile.fontSize * 1.18) };
     return (

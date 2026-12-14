@@ -111,7 +111,9 @@ export function NativeRootHeader({
   const controlsHeight = useRef(0);
   const hasControls = children != null;
   useLayoutEffect(() => {
-    if (!hasControls) controlsHeight.current = 0;
+    if (!hasControls) {
+      controlsHeight.current = 0;
+    }
     onHeightChange(controlsHeight.current);
   }, [onHeightChange, hasControls]);
   const measureControls = useCallback(

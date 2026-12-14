@@ -17,7 +17,9 @@ import type { ReachableClimbPredicate } from '@boardsesh/play-view';
 export function toActiveBoardCompatibilityConfig(
   activeBoard: { boardType: string; layoutId: number } | null | undefined,
 ): ActiveBoardForCompatibility | undefined {
-  if (!activeBoard) return undefined;
+  if (!activeBoard) {
+    return undefined;
+  }
   const activeBoardName = toBoardName(activeBoard.boardType);
   return activeBoardName ? { boardName: activeBoardName, layoutId: activeBoard.layoutId } : undefined;
 }
@@ -30,6 +32,8 @@ export function toActiveBoardCompatibilityConfig(
  * the forward-selection memos.
  */
 export function reachableClimbPredicate(reachableBoardKeys: ReadonlySet<string>): ReachableClimbPredicate | undefined {
-  if (reachableBoardKeys.size === 0) return undefined;
+  if (reachableBoardKeys.size === 0) {
+    return undefined;
+  }
   return (climb) => isClimbOnReachableBoard(climb, reachableBoardKeys);
 }

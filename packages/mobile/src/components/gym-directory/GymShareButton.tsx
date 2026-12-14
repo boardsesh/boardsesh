@@ -8,7 +8,9 @@ import { ShareIconButton } from '../ShareIconButton';
 /** The expanded public gym's heading shares its browser page. */
 export const GymShareButton = memo(function GymShareButton({ gym }: { gym: Pick<Gym, 'name' | 'slug' | 'isPublic'> }) {
   const { t } = useTranslation('boards');
-  if (!gym.isPublic || !gym.slug) return null;
+  if (!gym.isPublic || !gym.slug) {
+    return null;
+  }
   return (
     <ShareIconButton
       appearance="nativeHeader"

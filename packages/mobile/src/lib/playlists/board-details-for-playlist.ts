@@ -40,7 +40,9 @@ export function getBoardConfigForPlaylist(
 ): PlaylistBoardConfig | null {
   const cacheKey = `${boardType}-${layoutId ?? ''}`;
   const cached = boardConfigCache.get(cacheKey);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) {
+    return cached;
+  }
 
   // `boardType` is a free-form string off the playlist/tick record; a resolved
   // config means the shared helper's own `toBoardName` guard accepted it.
@@ -50,7 +52,9 @@ export function getBoardConfigForPlaylist(
 
   if (boardConfigCache.size >= BOARD_CONFIG_CACHE_LIMIT) {
     const oldestKey = boardConfigCache.keys().next().value;
-    if (oldestKey !== undefined) boardConfigCache.delete(oldestKey);
+    if (oldestKey !== undefined) {
+      boardConfigCache.delete(oldestKey);
+    }
   }
   boardConfigCache.set(cacheKey, result);
   return result;
@@ -77,7 +81,9 @@ export function getBoardConfigForClimb(
   compatibleSizeIds: readonly number[] | null | undefined,
 ): PlaylistBoardConfig | null {
   const boardName = toBoardName(boardType);
-  if (!boardName) return null;
+  if (!boardName) {
+    return null;
+  }
   // Cheap to compute (no per-hold work) and called once per resolve rather than
   // once per row, so this deliberately skips the memo above: keying a cache on a
   // size LIST is more bookkeeping than the reduce it would save.
@@ -110,6 +116,8 @@ export function renderBoardToPlaylistConfig(
       setIds: renderBoard.setIds,
     };
   }
-  if (boardName === 'woods') return null;
+  if (boardName === 'woods') {
+    return null;
+  }
   return getBoardConfigForPlaylist(boardType, layoutId);
 }

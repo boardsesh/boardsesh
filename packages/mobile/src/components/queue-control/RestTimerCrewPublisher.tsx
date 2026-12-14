@@ -30,7 +30,9 @@ import { resetServerClock } from '../../lib/server-clock';
 
 export function RestTimerCrewPublisher() {
   const { sessionId } = useQueueSessionId();
-  if (sessionId === null) return null;
+  if (sessionId === null) {
+    return null;
+  }
   // One publisher per session: a new session starts with an empty queue, a
   // fresh revision floor and no clock samples from the last one.
   return <SessionCrewPublisher key={sessionId} sessionId={sessionId} />;
@@ -86,7 +88,9 @@ function SessionCrewPublisher({ sessionId }: { sessionId: string }) {
       // outlive the session. A clock this phone follows is armed, and
       // RestTimerSessionSync turns it off with the session.
       const { crew } = getRestTimerState();
-      if (crew !== null && crew.sessionId === sessionId && crew.config === null) clearCrewCadence();
+      if (crew !== null && crew.sessionId === sessionId && crew.config === null) {
+        clearCrewCadence();
+      }
     };
   }, [sessionId]);
 
@@ -102,7 +106,9 @@ function SessionCrewPublisher({ sessionId }: { sessionId: string }) {
       mountedSettingsRef.current = true;
       return;
     }
-    if (isCrewSessionRef.current) return;
+    if (isCrewSessionRef.current) {
+      return;
+    }
     publisherRef.current?.noteSettingsEdited();
   }, [targetSeconds, mode, autoAdvance]);
 

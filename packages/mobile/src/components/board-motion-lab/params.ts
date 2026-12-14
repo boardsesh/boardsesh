@@ -26,7 +26,9 @@ function first(raw: string | string[] | undefined): string | null {
 }
 
 function parseSpeed(text: string | null): SpeedChoice | null {
-  if (text === null) return null;
+  if (text === null) {
+    return null;
+  }
   const number = Number(text.replace(/[x×]$/i, ''));
   return SPEED_CHOICES.find((choice) => choice === number) ?? null;
 }

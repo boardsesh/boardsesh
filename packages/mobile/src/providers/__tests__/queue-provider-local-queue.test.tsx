@@ -454,7 +454,9 @@ describe('QueueProvider local solo queue', () => {
     );
     expect(queueMutations.mirrorCurrentClimb).not.toHaveBeenCalled();
     const saved = queueSnapshotStore.setStoredQueueSnapshot.mock.calls.at(-1)?.[0];
-    if (!saved) throw new Error('Solo queue was not persisted');
+    if (!saved) {
+      throw new Error('Solo queue was not persisted');
+    }
     rendered.unmount();
     queueSnapshotStore.getStoredQueueSnapshot.mockResolvedValue({ ...saved, savedAt: new Date().toISOString() });
     const restored: Snapshot[] = [];
@@ -533,7 +535,9 @@ describe('QueueProvider local solo queue', () => {
     });
 
     const deps = capturedMutationDeps.current;
-    if (!deps?.ensureReady) throw new Error('mutation deps were not captured');
+    if (!deps?.ensureReady) {
+      throw new Error('mutation deps were not captured');
+    }
 
     // No session: the seam resolves null (silent local-only no-op) without
     // touching the network.
@@ -628,7 +632,9 @@ describe('QueueProvider local solo queue', () => {
       expect(snapshots.at(-1)?.state.queue.map((entry) => entry.uuid)).toEqual(['item-a', 'item-b', 'item-c']);
     });
     const deps = capturedMutationDeps.current;
-    if (!deps) throw new Error('mutation deps were not captured');
+    if (!deps) {
+      throw new Error('mutation deps were not captured');
+    }
 
     expect(deps.getQueuePosition('item-a')).toBe(0);
     expect(deps.getQueuePosition('item-c')).toBe(2);
@@ -977,7 +983,9 @@ describe('QueueProvider local solo queue', () => {
     let sawOverlap = false;
     const releases: Array<() => void> = [];
     queueMutations.addQueueItem.mockImplementation(async () => {
-      if (inFlight > 0) sawOverlap = true;
+      if (inFlight > 0) {
+        sawOverlap = true;
+      }
       inFlight += 1;
       await new Promise<void>((resolve) => releases.push(resolve));
       inFlight -= 1;
@@ -1024,7 +1032,9 @@ describe('QueueProvider local solo queue', () => {
     ]);
     queueMutations.addQueueItem.mockImplementation(async (item) => {
       const gate = gates.get(item.uuid);
-      if (gate) await gate.promise;
+      if (gate) {
+        await gate.promise;
+      }
     });
 
     act(() => snapshots.at(-1)?.appendQueueItems([makeQueueItem('batch-a-1'), makeQueueItem('batch-a-2')]));
@@ -1057,7 +1067,9 @@ describe('QueueProvider local solo queue', () => {
       explicitlyRemoved.add(uuid);
     });
     queueMutations.addQueueItem.mockImplementation(async (item) => {
-      if (item.uuid === 'keep-sending') await firstSend.promise;
+      if (item.uuid === 'keep-sending') {
+        await firstSend.promise;
+      }
     });
 
     act(() => snapshots.at(-1)?.appendQueueItems([makeQueueItem('keep-sending'), makeQueueItem('remove-before-send')]));
@@ -1074,7 +1086,9 @@ describe('QueueProvider local solo queue', () => {
     await renderRestoredSession(snapshots);
     const firstSend = deferred<void>();
     queueMutations.addQueueItem.mockImplementation(async (item) => {
-      if (item.uuid === 'snapshot-first') await firstSend.promise;
+      if (item.uuid === 'snapshot-first') {
+        await firstSend.promise;
+      }
     });
 
     act(() => snapshots.at(-1)?.appendQueueItems([makeQueueItem('snapshot-first'), makeQueueItem('snapshot-second')]));
@@ -1140,7 +1154,9 @@ describe('QueueProvider local solo queue', () => {
           : Promise.resolve({ sessionStatus: 'active', sessionRestoreBoardPath: 'kilter/1/10/1/40' }),
       );
       queueMutations.removeQueueItem.mockImplementation(async (uuid) => {
-        if (uuid === second.uuid || uuid === removedProbe.uuid) throw new Error('partial removal failed');
+        if (uuid === second.uuid || uuid === removedProbe.uuid) {
+          throw new Error('partial removal failed');
+        }
       });
       if (removal !== 'clear' && removal !== 'bulk') {
         act(() => snapshots.at(-1)?.removeFromQueue(removedProbe.uuid));
@@ -1162,8 +1178,11 @@ describe('QueueProvider local solo queue', () => {
       }
       act(() => {
         const current = snapshots.at(-1)!;
-        if (removal === 'clear') current.clearQueue();
-        else current.removeQueueItems([first.uuid, second.uuid]);
+        if (removal === 'clear') {
+          current.clearQueue();
+        } else {
+          current.removeQueueItems([first.uuid, second.uuid]);
+        }
       });
       await waitFor(() =>
         expect(http.request.mock.calls.some(([operation]) => String(operation).includes('GetSessionQueueState'))).toBe(
@@ -1209,7 +1228,9 @@ describe('QueueProvider local solo queue', () => {
     const events: string[] = [];
     queueMutations.addQueueItem.mockImplementation(async (item) => {
       events.push(`add:${item.uuid}`);
-      if (item.uuid === 'clear-first') await firstSend.promise;
+      if (item.uuid === 'clear-first') {
+        await firstSend.promise;
+      }
     });
     queueMutations.removeQueueItem.mockImplementation(async (uuid) => {
       events.push(`remove:${uuid}`);
@@ -1257,7 +1278,9 @@ describe('QueueProvider local solo queue', () => {
     const events: string[] = [];
     queueMutations.addQueueItem.mockImplementation(async (item) => {
       events.push(`add:${item.uuid}`);
-      if (item.uuid === 'replace-first') await firstSend.promise;
+      if (item.uuid === 'replace-first') {
+        await firstSend.promise;
+      }
     });
     queueMutations.setQueue.mockImplementation(async (queue) => {
       events.push(`set:${queue.map((item) => item.uuid).join(',')}`);
@@ -1282,7 +1305,9 @@ describe('QueueProvider local solo queue', () => {
     const calls: string[] = [];
     queueMutations.addQueueItem.mockImplementation(async (item) => {
       calls.push(item.uuid);
-      if (item.uuid === 'old-room-first') await oldSend.promise;
+      if (item.uuid === 'old-room-first') {
+        await oldSend.promise;
+      }
     });
 
     act(() => snapshots.at(-1)?.appendQueueItems([makeQueueItem('old-room-first'), makeQueueItem('old-room-tail')]));
@@ -1322,7 +1347,9 @@ describe('QueueProvider local solo queue', () => {
     const calls: Array<{ uuid: string; token: string }> = [];
     queueMutations.addQueueItem.mockImplementation(async (item) => {
       calls.push({ uuid: item.uuid, token: partyProfileState.current.transportToken });
-      if (item.uuid === 'refresh-first') await firstSend.promise;
+      if (item.uuid === 'refresh-first') {
+        await firstSend.promise;
+      }
     });
 
     act(() => snapshots.at(-1)?.appendQueueItems([makeQueueItem('refresh-first'), makeQueueItem('refresh-tail')]));
@@ -1373,7 +1400,9 @@ describe('QueueProvider local solo queue', () => {
     const calls: string[] = [];
     queueMutations.addQueueItem.mockImplementation(async (item) => {
       calls.push(`${partyProfileState.current.authenticatedUserId}:${item.uuid}`);
-      if (item.uuid === 'account-a-first') await oldSend.promise;
+      if (item.uuid === 'account-a-first') {
+        await oldSend.promise;
+      }
     });
 
     act(() => snapshots.at(-1)?.appendQueueItems([makeQueueItem('account-a-first'), makeQueueItem('account-a-tail')]));
@@ -1613,7 +1642,9 @@ describe('QueueProvider local solo queue', () => {
     const queueReads = [accountARead, accountBRead, accountBTrailingRead];
     let queueReadIndex = 0;
     http.request.mockImplementation((operation: string) => {
-      if (operation.includes('GetSessionQueueState')) return queueReads[queueReadIndex++].promise;
+      if (operation.includes('GetSessionQueueState')) {
+        return queueReads[queueReadIndex++].promise;
+      }
       return Promise.resolve({ sessionStatus: 'active', sessionRestoreBoardPath: 'kilter/1/10/1/40' });
     });
     queueMutations.addQueueItem
@@ -1883,7 +1914,9 @@ describe('QueueProvider local solo queue', () => {
     it('gives a climb whose send failed no slot, so the next climb takes it', async () => {
       const snapshots = await renderInSessionWithNothingCurrent();
       queueMutations.addQueueItem.mockImplementation(async (item: ClimbQueueItem) => {
-        if (item.uuid === 'list-1') throw new Error('network down');
+        if (item.uuid === 'list-1') {
+          throw new Error('network down');
+        }
       });
 
       act(() => {
@@ -1975,7 +2008,9 @@ describe('QueueProvider local solo queue', () => {
         queueMutations.reorderQueueItem.mockImplementation(
           async (uuid: string, _oldIndex: number, newIndex: number) => {
             const movedFromIndex = server.queue.findIndex((entry) => entry.uuid === uuid);
-            if (movedFromIndex < 0) throw new Error(`Queue item ${uuid} is not in the queue`);
+            if (movedFromIndex < 0) {
+              throw new Error(`Queue item ${uuid} is not in the queue`);
+            }
             const [moved] = server.queue.splice(movedFromIndex, 1);
             server.queue.splice(Math.min(newIndex, server.queue.length), 0, moved);
           },
@@ -2085,7 +2120,9 @@ describe('QueueProvider local solo queue', () => {
         const server = installServerModel([itemX, itemY]);
         const modelAdd = queueMutations.addQueueItem.getMockImplementation();
         queueMutations.addQueueItem.mockImplementation(async (item: ClimbQueueItem, position?: number) => {
-          if (item.uuid === 'list-2') throw new Error('network down');
+          if (item.uuid === 'list-2') {
+            throw new Error('network down');
+          }
           await modelAdd?.(item, position);
         });
 

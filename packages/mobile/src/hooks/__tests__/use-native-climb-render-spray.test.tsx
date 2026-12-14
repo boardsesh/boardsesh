@@ -89,7 +89,9 @@ function registerWall(version: number) {
  */
 function renderDataFromRegistry(): MockBoardRenderData | null {
   const wall = getSprayWall(LAYOUT_ID);
-  if (!wall) return null;
+  if (!wall) {
+    return null;
+  }
   return {
     boardWidth: wall.photoWidth,
     boardHeight: wall.photoHeight,

@@ -38,7 +38,9 @@ vi.mock('react-native', () => ({
 vi.mock('../../ModalSheet', () => ({
   ModalSheet: (props: ModalMockProps) => {
     captures.modal = props;
-    if (!props.visible) return null;
+    if (!props.visible) {
+      return null;
+    }
     return createElement(
       'div',
       null,

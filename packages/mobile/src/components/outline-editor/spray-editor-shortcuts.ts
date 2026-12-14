@@ -137,13 +137,23 @@ export function resolveSprayShortcut(id: SprayShortcutId, context: SprayShortcut
   if (id === 'escape') {
     // Backing out of a popover never changes the wall, so it is allowed even
     // while the wall itself is locked.
-    if (context.popoverOpen) return 'closePopover';
-    if (!canEdit) return 'none';
-    if (tool === 'add') return 'leaveAdd';
-    if (tool === 'trace' || tool === 'join' || tool === 'refine') return 'cancelTool';
+    if (context.popoverOpen) {
+      return 'closePopover';
+    }
+    if (!canEdit) {
+      return 'none';
+    }
+    if (tool === 'add') {
+      return 'leaveAdd';
+    }
+    if (tool === 'trace' || tool === 'join' || tool === 'refine') {
+      return 'cancelTool';
+    }
     return selectedRole != null ? 'deselect' : 'none';
   }
-  if (!canEdit) return 'none';
+  if (!canEdit) {
+    return 'none';
+  }
   switch (id) {
     case 'undo':
       return context.canUndo ? 'undo' : 'none';
@@ -152,7 +162,9 @@ export function resolveSprayShortcut(id: SprayShortcutId, context: SprayShortcut
     case 'delete':
       // Two presses to remove an ON ring, the same two steps the chips take:
       // the first leaves a ghost, the second deletes it.
-      if (tool !== 'edit' || selectedRole == null) return 'none';
+      if (tool !== 'edit' || selectedRole == null) {
+        return 'none';
+      }
       return selectedRole === 'off' ? 'delete' : 'switchOff';
     case 'add':
       return 'toggleAdd';
@@ -196,11 +208,15 @@ export function resolvePencilGesture(
   preferredAction: PencilPreferredAction,
   context: { tablet: boolean; canEdit: boolean; tool: SprayEditorTool },
 ): PencilGestureAction {
-  if (!context.tablet || !context.canEdit) return 'none';
+  if (!context.tablet || !context.canEdit) {
+    return 'none';
+  }
   switch (preferredAction) {
     case 'switchEraser':
     case 'switchPrevious':
-      if (context.tool === 'refine') return 'refineSwitchMode';
+      if (context.tool === 'refine') {
+        return 'refineSwitchMode';
+      }
       return context.tool === 'edit' ? 'add' : 'mark';
     case 'showColorPalette':
     case 'showInkAttributes':

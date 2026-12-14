@@ -593,7 +593,9 @@ describe('AddWorkoutBlockSheet', () => {
 
     act(() => {
       queue.sessionId = null;
-      for (const listener of sessionListeners) listener();
+      for (const listener of sessionListeners) {
+        listener();
+      }
     });
 
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -667,7 +669,9 @@ describe('AddWorkoutBlockSheet', () => {
     });
     await act(async () => {
       queue.sessionId = 'session-2';
-      for (const listener of sessionListeners) listener();
+      for (const listener of sessionListeners) {
+        listener();
+      }
       finishRead(null);
     });
 

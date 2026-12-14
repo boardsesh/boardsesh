@@ -100,14 +100,20 @@ export function useHeaderActions({
   navigationRef.current = navigation;
   useLayoutEffect(
     () => () => {
-      if (!clearOnUnmountRef.current) return;
+      if (!clearOnUnmountRef.current) {
+        return;
+      }
       const cleared: HeaderSlots = {};
-      if (wroteLeadingRef.current) cleared.headerLeft = undefined;
+      if (wroteLeadingRef.current) {
+        cleared.headerLeft = undefined;
+      }
       if (wroteTrailingRef.current) {
         cleared.headerRight = undefined;
         cleared.unstable_headerRightItems = undefined;
       }
-      if (Object.keys(cleared).length > 0) navigationRef.current.setOptions(cleared);
+      if (Object.keys(cleared).length > 0) {
+        navigationRef.current.setOptions(cleared);
+      }
     },
     [],
   );
@@ -124,7 +130,9 @@ export function useHeaderActions({
   const leadingLabel = leading?.accessibilityLabel;
   const leadingDisabled = leading?.disabled ?? false;
   useLayoutEffect(() => {
-    if (!leadingKind) return;
+    if (!leadingKind) {
+      return;
+    }
     const options: Pick<NativeStackNavigationOptions, 'headerLeft'> = {
       headerLeft: () =>
         createElement(HeaderLeadingButton, {
@@ -155,7 +163,9 @@ export function useHeaderActions({
   const usesBarItems = glassCapable && variant === 'liquidGlass';
   const accent = trailingDestructive ? brandColors.error : brandColors.primary;
   useLayoutEffect(() => {
-    if (trailingLabel == null && !hasAccessory) return;
+    if (trailingLabel == null && !hasAccessory) {
+      return;
+    }
     const action: HeaderTrailingAction | undefined =
       trailingLabel == null
         ? undefined

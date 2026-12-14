@@ -51,7 +51,9 @@ export function runLocalWrite(
       assertCurrent();
       if (__DEV__ && !outboxOnly) {
         const injectedFault = takeInjectedWriteFault('before-task');
-        if (injectedFault) throw injectedFault;
+        if (injectedFault) {
+          throw injectedFault;
+        }
       }
       const timeoutMs = outboxOnly
         ? OFFLINE_DB_FALLBACK_BUSY_TIMEOUT_MS
@@ -72,7 +74,9 @@ export function runLocalWrite(
       );
       if (__DEV__ && !outboxOnly) {
         const injectedFault = takeInjectedWriteFault('after-commit');
-        if (injectedFault) throw injectedFault;
+        if (injectedFault) {
+          throw injectedFault;
+        }
       }
     },
     {
@@ -125,7 +129,9 @@ export async function runOrderedToggle(
       const timer = setTimeout(
         () => {
           const index = queue.indexOf(grant);
-          if (index < 0) return;
+          if (index < 0) {
+            return;
+          }
           queue.splice(index, 1);
           resolve(false);
         },
@@ -133,15 +139,22 @@ export async function runOrderedToggle(
       );
       queue.push(grant);
     });
-    if (!admitted) throw reportExpiry();
+    if (!admitted) {
+      throw reportExpiry();
+    }
   }
   try {
     // Timers may be late after resuming the app.
-    if (Date.now() >= writeWindow.deadlineMs) throw reportExpiry();
+    if (Date.now() >= writeWindow.deadlineMs) {
+      throw reportExpiry();
+    }
     await runLocalWrite(db, table, operation, task, { writeWindow });
   } finally {
     const next = queue.shift();
-    if (next) next();
-    else active.delete(key);
+    if (next) {
+      next();
+    } else {
+      active.delete(key);
+    }
   }
 }

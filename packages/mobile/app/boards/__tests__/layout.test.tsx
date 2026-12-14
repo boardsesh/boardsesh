@@ -91,9 +91,13 @@ const { default: BoardsLayout } = await import('../_layout');
 function renderIndexHeaderLeft(params: object | undefined) {
   render(createElement(BoardsLayout));
   const indexScreen = screens.byName.get('index');
-  if (!indexScreen || typeof indexScreen.options !== 'function') throw new Error('index options not captured');
+  if (!indexScreen || typeof indexScreen.options !== 'function') {
+    throw new Error('index options not captured');
+  }
   const headerLeft = indexScreen.options({ route: { params } }).headerLeft;
-  if (!headerLeft) throw new Error('index has no headerLeft');
+  if (!headerLeft) {
+    throw new Error('index has no headerLeft');
+  }
   cleanup();
   render(createElement('div', null, headerLeft({ tintColor: '#000' })));
 }
@@ -173,7 +177,9 @@ describe('boards stack header on the spray wizard opened as a reset', () => {
   it('gives the reset a close button that leaves through navigation', () => {
     vi.clearAllMocks();
     const { headerLeft } = optionsFor('spray/new', { resetOf: 'wall-uuid' });
-    if (!headerLeft) throw new Error('spray/new has no headerLeft');
+    if (!headerLeft) {
+      throw new Error('spray/new has no headerLeft');
+    }
     render(createElement('div', null, headerLeft({ tintColor: '#000' })));
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
@@ -192,7 +198,9 @@ function optionsFor(name: string, params: object = {}): ScreenOptions {
   render(createElement(BoardsLayout));
   const declared = screens.byName.get(name)?.options;
   cleanup();
-  if (!declared) throw new Error(`${name} options not captured`);
+  if (!declared) {
+    throw new Error(`${name} options not captured`);
+  }
   return typeof declared === 'function' ? declared({ route: { params } }) : declared;
 }
 
@@ -218,7 +226,9 @@ describe('the spray screens on iPad', () => {
   it('keeps the reset close button, which leaves through navigation', () => {
     platformMock.isPad = true;
     const { headerLeft } = optionsFor('spray/new', { resetOf: 'wall-uuid' });
-    if (!headerLeft) throw new Error('spray/new has no headerLeft');
+    if (!headerLeft) {
+      throw new Error('spray/new has no headerLeft');
+    }
     render(createElement('div', null, headerLeft({ tintColor: '#000' })));
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(routerMock.back).toHaveBeenCalledTimes(1);
@@ -268,7 +278,9 @@ describe('the add-a-board wizard chrome', () => {
   it('gives step 1 a close button and its title', () => {
     const { title, headerLeft } = optionsFor('add/index');
     expect(title).toBe('Add a board');
-    if (!headerLeft) throw new Error('add/index has no headerLeft');
+    if (!headerLeft) {
+      throw new Error('add/index has no headerLeft');
+    }
     render(createElement('div', null, headerLeft({ tintColor: '#000' })));
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(routerMock.back).toHaveBeenCalledTimes(1);

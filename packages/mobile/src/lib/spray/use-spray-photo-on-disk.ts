@@ -38,11 +38,15 @@ export function useSprayPhotoOnDisk(renderData: { backgroundImageKeys: readonly 
   );
 
   useEffect(() => {
-    if (identity === null || downloadKey === null || onDisk) return;
+    if (identity === null || downloadKey === null || onDisk) {
+      return;
+    }
     let cancelled = false;
     ensureSprayPhotoCached(identity).then(
       (path) => {
-        if (!cancelled && path) setDownloadedKey(downloadKey);
+        if (!cancelled && path) {
+          setDownloadedKey(downloadKey);
+        }
       },
       () => {
         // A failed download keeps the placeholder; the wall's own screen reports it.

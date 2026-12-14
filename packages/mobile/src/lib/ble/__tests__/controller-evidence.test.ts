@@ -16,8 +16,9 @@ describe('controller evidence', () => {
       manufacturerData: '000001',
       rawScanRecord: '00020304',
     });
-    for (let index = 0; index < 30; index += 1)
+    for (let index = 0; index < 30; index += 1) {
       collector.observe({ deviceId: `other-${index}`, localName: 'MoonBoard' });
+    }
     expect(collector.snapshot().devices.some((device) => device.deviceId === 'first-board')).toBe(false);
     collector.select('first-board', selected);
     const snapshot = collector.snapshot('first-board', true);
@@ -104,11 +105,14 @@ describe('controller evidence', () => {
   it('preserves board observations through unrelated-device churn and bounds both cohorts', () => {
     const collector = new BleEvidenceCollector('test', 'ios');
     collector.observe({ deviceId: 'board', localName: 'Tension Board' });
-    for (let index = 0; index < 200; index += 1) collector.observe({ deviceId: `other-${index}` });
+    for (let index = 0; index < 200; index += 1) {
+      collector.observe({ deviceId: `other-${index}` });
+    }
     expect(collector.snapshot().devices.map((device) => device.deviceId)).toEqual(['board']);
     expect(collector.snapshot().droppedCount).toBe(72);
-    for (let index = 0; index < 40; index += 1)
+    for (let index = 0; index < 40; index += 1) {
       collector.observe({ deviceId: `board-${index}`, localName: 'Kilter Board' });
+    }
     expect(collector.snapshot().devices).toHaveLength(30);
   });
 
@@ -147,8 +151,9 @@ describe('controller evidence', () => {
     const collector = new BleEvidenceCollector('test', 'android');
     collector.observe({ deviceId: 'first', localName: 'Woods Board', rawScanRecord: '00' });
     const before = collector.snapshot();
-    for (let index = 1; index <= 8; index += 1)
+    for (let index = 1; index <= 8; index += 1) {
       collector.observe({ deviceId: 'first', rawScanRecord: index.toString(16).padStart(2, '0') });
+    }
     expect(before.devices[0].rawScanRecords).toEqual(['00']);
     expect(collector.snapshot().devices[0].rawScanRecords).toEqual(['00', '01', '02', '03']);
     expect(collector.snapshot().devices[0].truncated).toBe(true);
@@ -156,7 +161,7 @@ describe('controller evidence', () => {
 
   it('never exceeds the event byte budget, including Unicode and GATT metadata', () => {
     const collector = new BleEvidenceCollector('test', 'android');
-    for (let index = 0; index < 30; index += 1)
+    for (let index = 0; index < 30; index += 1) {
       collector.observe({
         deviceId: `board-${index}`,
         localName: `MoonBoard ${'😀'.repeat(300)}\ud800`,
@@ -168,6 +173,7 @@ describe('controller evidence', () => {
           ]),
         ),
       });
+    }
     const evidence: BleConnectionEvidence = {
       scan: collector.snapshot('board-0'),
       selectedDeviceId: 'board-0',

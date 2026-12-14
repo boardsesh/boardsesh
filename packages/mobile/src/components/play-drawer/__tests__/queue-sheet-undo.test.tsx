@@ -259,7 +259,9 @@ beforeEach(() => {
   live.sessionId = 'session-1';
   live.boardAccountScope = 'kilter:account-1';
   live.playlistSource = null;
-  for (const mock of Object.values(actions)) mock.mockReset();
+  for (const mock of Object.values(actions)) {
+    mock.mockReset();
+  }
   actions.getQueueSnapshot.mockImplementation(() => live.current);
   actions.restoreQueueItems.mockImplementation((before: Snapshot, removedUuids: ReadonlySet<string>) => {
     const restored = restoreRemovedQueueItems(before, removedUuids, live.current);
@@ -365,7 +367,9 @@ describe('QueueSheet undo', () => {
     const callsFor = (control: 'clear' | 'menu-clear') => {
       const queue = ['a', 'b', 'c'].map(item);
       live.current = { queue, currentClimbQueueItem: queue[1] };
-      for (const mock of Object.values(actions)) mock.mockClear();
+      for (const mock of Object.values(actions)) {
+        mock.mockClear();
+      }
       const view = renderSheet();
       fireEvent.click(view.getByTestId(control));
       live.current = { queue: [item('peer')], currentClimbQueueItem: null };
@@ -407,7 +411,9 @@ describe('QueueSheet undo', () => {
     fireEvent.click(getByTestId('select-a'));
     fireEvent.click(getByTestId('select-c'));
     const removeButton = container.querySelector('[data-label="queueDrawer.removeItems:2"]');
-    if (!removeButton) throw new Error('bulk remove button missing');
+    if (!removeButton) {
+      throw new Error('bulk remove button missing');
+    }
     fireEvent.click(removeButton);
 
     // One batched action (it rides the serialized queue lane), not N removes.
@@ -495,7 +501,9 @@ describe('QueueSheet undo with a screen reader', () => {
         fireEvent.click(view.getByTestId('edit'));
         fireEvent.click(view.getByTestId('select-a'));
         const removeButton = view.container.querySelector('[data-label="queueDrawer.removeItems:1"]');
-        if (!removeButton) throw new Error('bulk remove button missing');
+        if (!removeButton) {
+          throw new Error('bulk remove button missing');
+        }
         fireEvent.click(removeButton);
       },
     ],
@@ -517,7 +525,9 @@ describe('QueueSheet undo with a screen reader', () => {
 
   function setScreenReader(enabled: boolean) {
     act(() => {
-      for (const listener of screenReader.listeners) listener(enabled);
+      for (const listener of screenReader.listeners) {
+        listener(enabled);
+      }
     });
   }
 

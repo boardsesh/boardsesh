@@ -27,10 +27,14 @@ export function beginPlaylistMembershipWrite(queryClient: QueryClient, queryKey:
   const activeWrite = write;
   let released = false;
   return () => {
-    if (released) return;
+    if (released) {
+      return;
+    }
     released = true;
     activeWrite.pending -= 1;
-    if (activeWrite.pending > 0 || writes.get(queryHash) !== activeWrite) return;
+    if (activeWrite.pending > 0 || writes.get(queryHash) !== activeWrite) {
+      return;
+    }
     writes.delete(queryHash);
     if (activeWrite.refreshRequested && activeWrite.credentialGeneration === getCredentialGeneration()) {
       void queryClient.invalidateQueries({ queryKey, exact: true });
@@ -47,7 +51,9 @@ function refreshPlaylistMemberships(queryClient: QueryClient): void {
   const writes = membershipWrites.get(queryClient);
   const credentialGeneration = getCredentialGeneration();
   for (const write of writes?.values() ?? []) {
-    if (write.credentialGeneration === credentialGeneration) write.refreshRequested = true;
+    if (write.credentialGeneration === credentialGeneration) {
+      write.refreshRequested = true;
+    }
   }
   // Leave pending optimistic keys fresh, including across picker remounts.
   // Their final release invalidates them; other inactive keys stay stale.
@@ -87,39 +93,55 @@ export function bindOfflineUserReadRecovery(queryClient: QueryClient): () => voi
   let wasOnline = onlineManager.isOnline();
   let credentialGeneration = getCredentialGeneration();
   const unsubscribeCredentials = subscribeToCredentialChanges(() => {
-    if (getCredentialGeneration() === credentialGeneration) return;
+    if (getCredentialGeneration() === credentialGeneration) {
+      return;
+    }
     credentialGeneration = getCredentialGeneration();
     servedLocally.clear();
   });
   const refresh = () => {
-    if (!onlineManager.isOnline() || servedLocally.size === 0) return;
+    if (!onlineManager.isOnline() || servedLocally.size === 0) {
+      return;
+    }
     const pending = new Map(servedLocally);
     servedLocally.clear();
     for (const [family, boards] of pending) {
       if (family === 'logbook') {
         // Removal resets both useLogbook's fetched refs and its Infinity batches.
-        for (const boardName of boards) queryClient.removeQueries({ queryKey: ['logbook', boardName] });
+        for (const boardName of boards) {
+          queryClient.removeQueries({ queryKey: ['logbook', boardName] });
+        }
       } else {
         const roots =
           family === 'favorites'
             ? ['favoriteStatus']
             : ['userPlaylists', 'playlist', 'playlistClimbs', 'playlistSetters'];
-        for (const root of roots) void queryClient.invalidateQueries({ queryKey: [root] });
-        if (family === 'playlists') refreshPlaylistMemberships(queryClient);
+        for (const root of roots) {
+          void queryClient.invalidateQueries({ queryKey: [root] });
+        }
+        if (family === 'playlists') {
+          refreshPlaylistMemberships(queryClient);
+        }
       }
       refreshEpochs[family] += 1;
     }
-    for (const listener of listeners) listener();
+    for (const listener of listeners) {
+      listener();
+    }
   };
   const unsubscribeOnline = onlineManager.subscribe((isOnline) => {
     const reconnected = !wasOnline && isOnline;
     wasOnline = isOnline;
-    if (reconnected) refresh();
+    if (reconnected) {
+      refresh();
+    }
   });
   // A cold-start/captive-portal rescue may happen before connectivity has
   // declared an outage. The next online focus is another bounded refresh.
   const unsubscribeFocus = focusManager.subscribe((focused) => {
-    if (focused) refresh();
+    if (focused) {
+      refresh();
+    }
   });
   return () => {
     unsubscribeOnline();

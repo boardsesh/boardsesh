@@ -25,7 +25,9 @@ export function distinctGradeChipLabels(
     label: formatGrade(grade.name, gradeFormat, boardName) ?? grade.name,
   }));
   const counts = new Map<string, number>();
-  for (const { label } of preferred) counts.set(label, (counts.get(label) ?? 0) + 1);
+  for (const { label } of preferred) {
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
 
   const labels = new Map<number, string>();
   for (const { grade, label } of preferred) {

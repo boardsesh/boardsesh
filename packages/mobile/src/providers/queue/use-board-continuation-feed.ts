@@ -74,7 +74,9 @@ export function useBoardContinuationFeed(board: BoardSearchConfig | null, enable
   const setIds = board?.setIds;
   const angle = board?.angle;
   const searchInput = useMemo(() => {
-    if (boardName == null || layoutId == null || sizeId == null || setIds == null || angle == null) return null;
+    if (boardName == null || layoutId == null || sizeId == null || setIds == null || angle == null) {
+      return null;
+    }
     return toClimbSearchInput(
       DEFAULT_CLIMB_FILTER_STATE,
       { boardName, layoutId, sizeId, setIds, angle },

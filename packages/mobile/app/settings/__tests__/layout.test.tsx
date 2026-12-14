@@ -132,7 +132,9 @@ function resolvedOptions(routeName: string, stack: string[]): ScreenOptions {
   expect(factory).toBeTypeOf('function');
   const routes = stack.map((name) => ({ key: `${name}-key`, name }));
   const route = routes.find((candidate) => candidate.name === routeName);
-  if (!route) throw new Error(`${routeName} is not in the stack`);
+  if (!route) {
+    throw new Error(`${routeName} is not in the stack`);
+  }
   const fromStack = factory({ navigation: { getState: () => ({ index: routes.length - 1, routes }) }, route });
   return { ...fromStack, ...(screens.options.get(routeName) as ScreenOptions | undefined) };
 }

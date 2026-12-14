@@ -24,13 +24,19 @@ export function useEffectiveSurfaceMode(): SurfaceMode {
   const glassCapable = useGlassCapability();
 
   // a11y wins regardless of variant.
-  if (reduceTransparency) return 'solid';
+  if (reduceTransparency) {
+    return 'solid';
+  }
   switch (variant) {
     case 'material':
       return 'material';
     case 'liquidGlass':
-      if (glassCapable) return 'glass';
-      if (Platform.OS === 'ios') return 'blur';
+      if (glassCapable) {
+        return 'glass';
+      }
+      if (Platform.OS === 'ios') {
+        return 'blur';
+      }
       return 'solid';
     // A new UiVariant must declare its surface mode.
     default:

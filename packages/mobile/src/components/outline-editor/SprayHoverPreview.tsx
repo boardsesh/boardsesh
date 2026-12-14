@@ -44,13 +44,17 @@ export const SprayHoverPreview = React.memo(function SprayHoverPreview({
 
   const ringStyle = useAnimatedStyle(() => {
     const hover = hoverSV.value;
-    if (hover.length < 4 || hover[0] === 0 || boardScale <= 0) return { opacity: 0 };
+    if (hover.length < 4 || hover[0] === 0 || boardScale <= 0) {
+      return { opacity: 0 };
+    }
     return circleStyle(hover, boardScale, RING_HIGHLIGHT_SCALE, RING_WIDTH_PT / Math.max(1, scaleSV.value));
   }, [boardScale]);
 
   const ghostStyle = useAnimatedStyle(() => {
     const hover = hoverSV.value;
-    if (hover.length < 4 || hover[0] !== 0 || boardScale <= 0) return { opacity: 0 };
+    if (hover.length < 4 || hover[0] !== 0 || boardScale <= 0) {
+      return { opacity: 0 };
+    }
     return circleStyle(hover, boardScale, 1, GHOST_WIDTH_PT / Math.max(1, scaleSV.value));
   }, [boardScale]);
 

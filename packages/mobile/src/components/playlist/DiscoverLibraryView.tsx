@@ -85,7 +85,9 @@ export function DiscoverLibraryView({
   const scrolledTo = useRef(false);
   const handleContentSize = useCallback(
     (_width: number, height: number) => {
-      if (!initialScrollY || scrolledTo.current || height < initialScrollY) return;
+      if (!initialScrollY || scrolledTo.current || height < initialScrollY) {
+        return;
+      }
       scrolledTo.current = true;
       scrollRef.current?.scrollTo({ y: initialScrollY, animated: false });
     },

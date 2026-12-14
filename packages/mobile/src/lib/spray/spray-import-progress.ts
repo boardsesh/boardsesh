@@ -8,7 +8,9 @@ export function sprayImportCopy(progress: SprayWallImportProgress, stale = false
     case 'draft':
       return { textI18nKey: 'sprayImport.draft', params: {} };
     case 'queued':
-      if (progress.retryAt) return { textI18nKey: 'sprayImport.retrying', params: {} };
+      if (progress.retryAt) {
+        return { textI18nKey: 'sprayImport.retrying', params: {} };
+      }
       return progress.queuePosition == null
         ? { textI18nKey: 'sprayImport.queued', params: {} }
         : { textI18nKey: 'sprayImport.queuePosition', params: { position: progress.queuePosition } };
@@ -54,7 +56,9 @@ export function unfinishedSprayWallRoute(
   board: { uuid: string; sprayImport?: SprayWallImportProgress | null },
   unfinishedWallUuids: ReadonlySet<string>,
 ): { pathname: '/boards/spray/new'; params: Record<string, string> } | null {
-  if (board.sprayImport) return sprayImportRoute(board.sprayImport);
+  if (board.sprayImport) {
+    return sprayImportRoute(board.sprayImport);
+  }
   if (unfinishedWallUuids.has(board.uuid)) {
     return { pathname: '/boards/spray/new', params: { wallUuid: board.uuid } };
   }

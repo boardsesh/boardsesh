@@ -112,7 +112,9 @@ function shared<T>(initial: T): SharedValue<T> {
     addListener() {},
     removeListener() {},
     modify(modifier) {
-      if (modifier) this.value = modifier(this.value);
+      if (modifier) {
+        this.value = modifier(this.value);
+      }
     },
   };
 }
@@ -141,12 +143,14 @@ function mount(acceptStationaryTaps = true, fingerDraw = true, optIns: OptIns = 
   const points = shared<number[]>([]);
   const start = vi.fn();
   const end = vi.fn((_points: number[], session?: DrawStrokeSession) => {
-    if (optIns.clearCompleted && optIns.strokeBinding && session)
+    if (optIns.clearCompleted && optIns.strokeBinding && session) {
       clearOwnedStroke(points, optIns.strokeBinding.previewIdSV, session.id);
+    }
   });
   const cancel = vi.fn((session?: DrawStrokeSession) => {
-    if (optIns.clearCompleted && optIns.strokeBinding && session)
+    if (optIns.clearCompleted && optIns.strokeBinding && session) {
       clearOwnedStroke(points, optIns.strokeBinding.previewIdSV, session.id);
+    }
   });
   const zoom = shared(2);
   const selection = optIns.declineOnSelection ? shared<number[]>(optIns.declineOnSelection) : undefined;
@@ -321,7 +325,9 @@ describe('closing the loop', () => {
   it('commits an Add stroke the moment it comes back to its start, without the crossing sample', () => {
     const stroke = mount();
     stroke.send('down');
-    for (const corner of square) stroke.send('move', event([corner]));
+    for (const corner of square) {
+      stroke.send('move', event([corner]));
+    }
     expect(stroke.end).not.toHaveBeenCalled();
     stroke.send('move', event([backAtStart]));
     expect(stroke.end).toHaveBeenCalledExactlyOnceWith(squareBoard);
@@ -338,7 +344,9 @@ describe('closing the loop', () => {
     const stroke = mount(false);
     stroke.send('down');
     stroke.send('start', { x: 40, y: 60 });
-    for (const corner of square) stroke.send('update', { x: corner.x, y: corner.y });
+    for (const corner of square) {
+      stroke.send('update', { x: corner.x, y: corner.y });
+    }
     stroke.send('update', { x: backAtStart.x, y: backAtStart.y });
     stroke.send('update', { x: 60, y: 70 });
     expect(stroke.manager.end).not.toHaveBeenCalled();
@@ -354,7 +362,9 @@ describe('closing the loop', () => {
     const stroke = mount(false);
     stroke.send('down');
     stroke.send('start', { x: 40, y: 60 });
-    for (const corner of square) stroke.send('update', { x: corner.x, y: corner.y });
+    for (const corner of square) {
+      stroke.send('update', { x: corner.x, y: corner.y });
+    }
     stroke.send('update', { x: backAtStart.x, y: backAtStart.y });
     stroke.send('down', event([touch(8, 90, 90)], [touch(), touch(8, 90, 90)]));
     expect(stroke.manager.end).toHaveBeenCalledTimes(1);
@@ -368,7 +378,9 @@ describe('closing the loop', () => {
   it('keeps drawing to the lift when the caller opts out', () => {
     const stroke = mount(true, true, { closeOnReturn: false });
     stroke.send('down');
-    for (const corner of square) stroke.send('move', event([corner]));
+    for (const corner of square) {
+      stroke.send('move', event([corner]));
+    }
     stroke.send('move', event([backAtStart]));
     expect(stroke.end).not.toHaveBeenCalled();
     stroke.send('up', upEvent([touch(7, 60, 70)], []));
@@ -604,7 +616,9 @@ function strokeBinding(): DrawStrokeBinding {
   };
 }
 function drainJS() {
-  while (installed.queued.length > 0) installed.queued.shift()?.();
+  while (installed.queued.length > 0) {
+    installed.queued.shift()?.();
+  }
 }
 describe('delayed drawing completion', () => {
   it('keeps B intact when A finishes on JS after B starts at exactly the same point', () => {

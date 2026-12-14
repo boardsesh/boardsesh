@@ -92,7 +92,9 @@ const SESSION = 'session-1';
 function setSetting(key: string, value: unknown) {
   act(() => {
     settingsStore.values[key] = value;
-    for (const listener of settingsStore.listeners) listener();
+    for (const listener of settingsStore.listeners) {
+      listener();
+    }
   });
 }
 

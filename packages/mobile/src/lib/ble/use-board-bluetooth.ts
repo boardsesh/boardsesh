@@ -105,9 +105,12 @@ import { boardUuidOrNull } from '../boards/board-identity';
 //  - 'error' → a genuine fault worth surfacing ('unavailable' / 'service_missing'
 //    / 'unknown').
 export function bleConnectReportLevel(category: BleFailureCategory): 'warning' | 'error' | null {
-  if (category === 'user_cancelled') return null;
-  if (category === 'board_not_found' || category === 'connect_failed' || category === 'permission_denied')
+  if (category === 'user_cancelled') {
+    return null;
+  }
+  if (category === 'board_not_found' || category === 'connect_failed' || category === 'permission_denied') {
     return 'warning';
+  }
   return 'error';
 }
 
@@ -121,7 +124,9 @@ function connectRetryProperties(adapter: BluetoothAdapter | null): {
   firstAttemptCode?: number | null;
 } {
   const attempts = adapter?.getLastConnectAttemptCount?.();
-  if (attempts === undefined) return {};
+  if (attempts === undefined) {
+    return {};
+  }
   return {
     retried: attempts === 2,
     firstAttemptCode: adapter?.getLastConnectFirstAttemptCode?.(),
@@ -136,7 +141,9 @@ function connectRetryProperties(adapter: BluetoothAdapter | null): {
 export function bleWriteDiagnosticsProperties(
   diagnostics: BleWriteDiagnostics | null | undefined,
 ): Record<string, string | number | boolean> {
-  if (!diagnostics) return {};
+  if (!diagnostics) {
+    return {};
+  }
   const mappedProperties = {
     bleWriteOrigin: diagnostics.origin,
     bleWriteType: diagnostics.finalWriteType ?? diagnostics.writeType,
@@ -236,7 +243,9 @@ export async function dispatchWoodsPacket(
   signal?: AbortSignal,
 ): Promise<WoodsDispatchResult> {
   const size = woodsSizeIdToDimension(sizeId);
-  if (!size) return { kind: 'unknown_size' };
+  if (!size) {
+    return { kind: 'unknown_size' };
+  }
 
   // Woods encodes "clear" as an empty hold list (a bare `,!`), so empty frames
   // flow through the same path. Reject only the encoder's explicit multi-frame
@@ -245,7 +254,9 @@ export async function dispatchWoodsPacket(
   try {
     woodsPacketResult = getWoodsBluetoothPacket(frames, size);
   } catch (error) {
-    if (error instanceof WoodsMultiFrameError) return { kind: 'incompatible' };
+    if (error instanceof WoodsMultiFrameError) {
+      return { kind: 'incompatible' };
+    }
     throw error;
   }
   const { packet, skippedRoleCount, skippedPositionCount, totalPlacements } = woodsPacketResult;
@@ -419,13 +430,17 @@ function recordBoardSerial(input: {
   ]
     .sort((first, second) => Number(first) - Number(second))
     .join(',');
-  if (!setIds) return;
+  if (!setIds) {
+    return;
+  }
   // The mutation requires auth, so firing it while signed out is a guaranteed
   // 401 round-trip on every anonymous connect. Skip when there's no stored
   // token. (Web threads a token through and fires regardless, but on mobile the
   // token lives in SecureStore, so a cheap async check here avoids the noise.)
   void getAuthToken().then((token) => {
-    if (!token) return;
+    if (!token) {
+      return;
+    }
     return getHttpClient()
       .request(RECORD_BOARD_SERIAL, { input: { ...input, setIds } })
       .catch(() => {});
@@ -771,7 +786,9 @@ export function useBoardBluetooth({
   // A sign-out forgot every board: the read on mount must not bring any back.
   const knownBoardDevicesSignedOutRef = useRef(false);
   const writeKnownBoardDevices = useCallback((devices: KnownBoardDevices) => {
-    if (devices === knownBoardDevicesRef.current) return;
+    if (devices === knownBoardDevicesRef.current) {
+      return;
+    }
     knownBoardDevicesIntentGenerationRef.current += 1;
     knownBoardDevicesRef.current = devices;
     setKnownBoardDevices(devices);
@@ -908,11 +925,15 @@ export function useBoardBluetooth({
   // adopted after it, and a bulb reconnect is no longer a kept board coming back.
   // Returns whether it asked native to forget.
   const forgetNativeBoardWhileIdle = useCallback((): boolean => {
-    if (adapterRef.current || connectInFlightRef.current) return false;
+    if (adapterRef.current || connectInFlightRef.current) {
+      return false;
+    }
     keptBoardReleaseSettledRef.current = false;
     nativeReconciliationGenerationRef.current += 1;
     void forgetNativeKeptBoard().then((forgot) => {
-      if (forgot) setNativeBoardForgets((count) => count + 1);
+      if (forgot) {
+        setNativeBoardForgets((count) => count + 1);
+      }
     });
     return true;
   }, []);
@@ -931,16 +952,22 @@ export function useBoardBluetooth({
   // nothing like that connected, native forgets the pairing as before.
   const forgetNativeBoardUnlessTakenBack = useCallback(
     (expired: StoredLastConnectedBoard) => {
-      if (adapterRef.current || connectInFlightRef.current) return;
+      if (adapterRef.current || connectInFlightRef.current) {
+        return;
+      }
       expiringKeptBoardRef.current = expired;
       const generation = nativeReconciliationGenerationRef.current;
       const settle = (device: Awaited<ReturnType<typeof getNativeBleConnectedDevice>>) => {
         // A remember since (the adoption path took the board back, or a
         // connect or hang-up) supersedes this expiry.
-        if (expiringKeptBoardRef.current !== expired) return;
+        if (expiringKeptBoardRef.current !== expired) {
+          return;
+        }
         expiringKeptBoardRef.current = null;
         // A connect, teardown or native forget since decides the native side.
-        if (generation !== nativeReconciliationGenerationRef.current) return;
+        if (generation !== nativeReconciliationGenerationRef.current) {
+          return;
+        }
         if (device && isLockScreenTakeBack(device.connectOrigin, device.configKey, expired)) {
           rememberConnectedBoard({ ...expired, forgetAfter: Date.now() + HANG_UP_REMEMBER_MS });
           // Native holds the very link adoptsBulbReconnect describes, so let the
@@ -972,14 +999,19 @@ export function useBoardBluetooth({
       if (last && isRememberedBoardExpired(last, nowMs)) {
         expired.push(last);
         forgetConnectedBoard();
-        if (askNative) forgetNativeBoardUnlessTakenBack(last);
-        else forgetNativeBoardWhileIdle();
+        if (askNative) {
+          forgetNativeBoardUnlessTakenBack(last);
+        } else {
+          forgetNativeBoardWhileIdle();
+        }
       }
       const known = knownBoardDevicesRef.current;
       const live = known.filter((device) => !isRememberedBoardExpired(device, nowMs));
       if (live.length !== known.length) {
         for (const device of known) {
-          if (live.includes(device)) continue;
+          if (live.includes(device)) {
+            continue;
+          }
           expired.push(device);
           knownBoardDevicesTouchedRef.current.add(device.configKey);
         }
@@ -1133,7 +1165,9 @@ export function useBoardBluetooth({
   // ledColorOverrides narrowed to string values, shared by the connect and
   // adoption configureBoard calls so both push identical overrides natively.
   const sanitizedColorOverrides = useMemo(() => {
-    if (!ledColorOverrides) return undefined;
+    if (!ledColorOverrides) {
+      return undefined;
+    }
     return Object.fromEntries(
       Object.entries(ledColorOverrides).filter(([, value]) => typeof value === 'string') as [string, string][],
     );
@@ -1210,13 +1244,17 @@ export function useBoardBluetooth({
         };
 
         const rejectPicker = (error: Error) => {
-          if (settled) return;
+          if (settled) {
+            return;
+          }
           settled = true;
           reject(error);
         };
         pickerRejectRef.current = { sessionId, reject: rejectPicker };
         const releaseRejectRef = () => {
-          if (pickerRejectRef.current?.reject === rejectPicker) pickerRejectRef.current = null;
+          if (pickerRejectRef.current?.reject === rejectPicker) {
+            pickerRejectRef.current = null;
+          }
         };
 
         const cleanup = () => {
@@ -1225,7 +1263,9 @@ export function useBoardBluetooth({
         };
 
         const handleSelect = (deviceId: string) => {
-          if (settled) return;
+          if (settled) {
+            return;
+          }
           settled = true;
           selectedDeviceId = deviceId;
           releaseRejectRef();
@@ -1237,7 +1277,9 @@ export function useBoardBluetooth({
         };
 
         const handleCancel = () => {
-          if (settled) return;
+          if (settled) {
+            return;
+          }
           cleanup();
           rejectPicker(new Error('Device selection cancelled'));
         };
@@ -1257,7 +1299,9 @@ export function useBoardBluetooth({
         const handleClosed = () => updateSession(() => null);
 
         const handleSearchAnyBoard = () => {
-          if (settled) return;
+          if (settled) {
+            return;
+          }
           updateSession((current) => ({ ...current, showAllBoards: true }));
           targetSearch?.searchAnyBoard();
         };
@@ -1282,7 +1326,9 @@ export function useBoardBluetooth({
         subscribe(
           (devices) => {
             latestDevices = devices;
-            if (mode !== 'list') return;
+            if (mode !== 'list') {
+              return;
+            }
             updateSession((current) => ({ ...current, devices }));
           },
           () => {
@@ -1296,7 +1342,9 @@ export function useBoardBluetooth({
             // was ever shown, not on where the app is now: a sheet the climber saw
             // and then left in the background still waits for them.
             if (!presentedAtOpen) {
-              if (settled) return;
+              if (settled) {
+                return;
+              }
               cleanup();
               rejectPicker(new Error('No boards found'));
               return;
@@ -1308,7 +1356,9 @@ export function useBoardBluetooth({
           targetSearch
             ? {
                 onTargetSearchEnded: () => {
-                  if (settled || mode !== 'searching') return;
+                  if (settled || mode !== 'searching') {
+                    return;
+                  }
                   mode = 'list';
                   updateSession((current) => ({
                     ...current,
@@ -1321,7 +1371,9 @@ export function useBoardBluetooth({
                   }));
                 },
                 onTargetFound: () => {
-                  if (settled) return;
+                  if (settled) {
+                    return;
+                  }
                   // The adapter settled its own selection first, so this reject only
                   // retires the picker promise.
                   releaseRejectRef();
@@ -1342,7 +1394,9 @@ export function useBoardBluetooth({
   const clearConnectionAfterDrop = useCallback(
     (expectedAdapter: BluetoothAdapter) => {
       // A callback from a replaced adapter must not tear down the new link.
-      if (adapterRef.current !== expectedAdapter) return;
+      if (adapterRef.current !== expectedAdapter) {
+        return;
+      }
       unsubDisconnectRef.current?.();
       unsubDisconnectRef.current = null;
       adapterRef.current = null;
@@ -1480,7 +1534,9 @@ export function useBoardBluetooth({
           // routine cancel path (unmount / generation swap) and stays silent; an
           // adapter that vanished WITHOUT an abort is the surprising "dropped
           // mid-queue" variant worth recording so it isn't a silent dead tap.
-          if (combinedSignal.aborted) return;
+          if (combinedSignal.aborted) {
+            return;
+          }
           if (!adapterRef.current) {
             track(SHARED_EVENTS.ClimbSentToBoardSkipped, {
               ...boardAnalyticsProperties,
@@ -1983,8 +2039,11 @@ export function useBoardBluetooth({
         if (permissionStatus === 'unsupported') {
           // Expo web in a browser with no Web Bluetooth. Not a denial: there is
           // nothing to allow, so no permission copy and no Permission Denied event.
-          if (showBrowserBluetoothGuidance) await showBrowserBluetoothGuidance(boardName);
-          else await alertBluetoothUnavailable({ reason: 'unsupported', boardName, t, tCommon });
+          if (showBrowserBluetoothGuidance) {
+            await showBrowserBluetoothGuidance(boardName);
+          } else {
+            await alertBluetoothUnavailable({ reason: 'unsupported', boardName, t, tCommon });
+          }
           return false;
         }
         if (permissionStatus !== 'granted') {
@@ -2539,11 +2598,15 @@ export function useBoardBluetooth({
             t,
             onRetry: () => {
               const retryConnect = connectRef.current;
-              if (!retryConnect || activeConfigIdentityRef.current !== deniedConfigIdentity) return;
+              if (!retryConnect || activeConfigIdentityRef.current !== deniedConfigIdentity) {
+                return;
+              }
               // A link came up behind the alert (another connect, or a grant in
               // Settings followed by native adoption). Connecting again would
               // drop it and re-scan.
-              if (adapterRef.current) return;
+              if (adapterRef.current) {
+                return;
+              }
               nextPermissionAttemptRef.current = permissionAttempt + 1;
               void retryConnect(initialFrames, mirrored, targetSerial, targetDeviceId, { afterBoardSwitch });
             },
@@ -2681,9 +2744,13 @@ export function useBoardBluetooth({
   // fine but still streams to the wrong wall, so it tears down here too.
   useEffect(() => {
     const connectedIdentity = connectedConfigIdentityRef.current;
-    if (!adapterRef.current || !connectedIdentity) return;
+    if (!adapterRef.current || !connectedIdentity) {
+      return;
+    }
     const activeIdentity = connectionConfigIdentity(boardName, layoutId, sizeId, setIds, boardUuid);
-    if (activeIdentity === connectedIdentity) return;
+    if (activeIdentity === connectedIdentity) {
+      return;
+    }
     // teardownConnection sets adoptionSuppressedRef on purpose: named adoption
     // checks type and known serials, but cannot identify native's current layout.
     // A same-controller layout switch (kilter/8/17 -> kilter/8/25) could still
@@ -2714,8 +2781,12 @@ export function useBoardBluetooth({
     // isNativeIosBleAdapter below. Two gates: the static product capability,
     // and the running binary's actual encoder support (an OTA'd JS can be
     // newer than the installed Swift — see nativeBleSupportsBoard).
-    if (!getBoardCapabilities(boardName).nativeBoardControl || !nativeBleSupportsBoard(boardName)) return;
-    if (!lastConnectedBoardHydrated) return;
+    if (!getBoardCapabilities(boardName).nativeBoardControl || !nativeBleSupportsBoard(boardName)) {
+      return;
+    }
+    if (!lastConnectedBoardHydrated) {
+      return;
+    }
     let cancelled = false;
     const supportsPreparedConnections = nativeBleSupportsPreparedConnections();
     // A native connect the Live Activity bulb made after a settled release that
@@ -2730,17 +2801,23 @@ export function useBoardBluetooth({
       connectOrigin?: string,
       nativeRecord?: NativeBleConnectedDevice,
     ) => {
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
       // The bridge sends '' for a missing name — normalise so name parsing
       // (board type, serial, API level) sees undefined instead.
       const deviceName = rawDeviceName || undefined;
       // JS already has (or is establishing) its own adapter — nothing to adopt.
-      if (adapterRef.current || connectInFlightRef.current) return;
+      if (adapterRef.current || connectInFlightRef.current) {
+        return;
+      }
       // The user explicitly disconnected; don't re-adopt the connection the
       // (possibly still in-flight) native disconnect is tearing down. After a
       // settled release that kept the board, the Live Activity bulb's own
       // reconnect is the climber taking the board back, so that one is adopted.
-      if (adoptionSuppressedRef.current && !adoptsBulbReconnect(connectOrigin)) return;
+      if (adoptionSuppressedRef.current && !adoptsBulbReconnect(connectOrigin)) {
+        return;
+      }
       // A hang-up's 10 minutes ran out while JS slept. Native has no clock for
       // them, so the Lock Screen went on offering "Tap to reconnect". The
       // bulb's reconnect of that board is the climber taking it back (owner's
@@ -2754,13 +2831,18 @@ export function useBoardBluetooth({
       const expiredBoard = lastExpired ? lastRemembered : expiringKeptBoardRef.current;
       if (expiredBoard) {
         if (!isLockScreenTakeBack(connectOrigin, nativeConfigKey, expiredBoard)) {
-          if (lastExpired) expireRememberedBoards(Date.now(), { askNative: false });
-          else forgetNativeBoardWhileIdle();
+          if (lastExpired) {
+            expireRememberedBoards(Date.now(), { askNative: false });
+          } else {
+            forgetNativeBoardWhileIdle();
+          }
           return;
         }
         rememberConnectedBoard({ ...expiredBoard, forgetAfter: Date.now() + HANG_UP_REMEMBER_MS });
       }
-      if (!boardName || layoutId === undefined || sizeId === undefined) return;
+      if (!boardName || layoutId === undefined || sizeId === undefined) {
+        return;
+      }
       // Only adopt a device positively identified as the active config's board
       // type, or a nameless native reconnect for the exact config we most
       // recently paired. The latter covers CoreBluetooth retrieval/state
@@ -2770,7 +2852,9 @@ export function useBoardBluetooth({
       const currentConfigKey = boardConfigKey(boardName, layoutId, sizeId, boardUuid);
       // The native pairing is authoritative on newer binaries, including when
       // both boards share a brand and neither has a known advertised serial.
-      if (supportsPreparedConnections && nativeConfigKey !== currentConfigKey) return;
+      if (supportsPreparedConnections && nativeConfigKey !== currentConfigKey) {
+        return;
+      }
       const currentConnectionConfig = { boardName, layoutId, sizeId, setIds, boardUuid };
       const currentConnectionIdentity = connectionConfigIdentity(boardName, layoutId, sizeId, setIds, boardUuid);
       const rememberedBoard = lastConnectedBoardRef.current;
@@ -2803,7 +2887,9 @@ export function useBoardBluetooth({
         scanFamilyForBoard(boardName),
         adapterOptionsForBoard(boardName),
       );
-      if (!isNativeIosBleAdapter(adapter) || typeof adapter.configureBoard !== 'function') return;
+      if (!isNativeIosBleAdapter(adapter) || typeof adapter.configureBoard !== 'function') {
+        return;
+      }
       // Arm the JS re-light gate before anything can flip `isConnected`: an
       // adopt that happens while the app is off screen is a wake nobody asked
       // for until native's verdict says otherwise (#4499).
@@ -2876,7 +2962,9 @@ export function useBoardBluetooth({
       void getNativeBleConnectedDevice()
         .then((device) => {
           setBleDiagnosticsTags(device);
-          if (!adoptedOffScreen) return;
+          if (!adoptedOffScreen) {
+            return;
+          }
           // Native authorised this connection's implicit re-light (lightbulb
           // reconnect, write-stall recovery), so the auto-sender may drive the
           // wall even though we adopted off screen. `undefined` is an older
@@ -2907,33 +2995,52 @@ export function useBoardBluetooth({
     const checkNativeConnection = () => {
       // A query begun during permission/availability awaits could capture the
       // old pairing before preparation, then resolve after this attempt fails.
-      if (cancelled || connectInFlightRef.current) return;
-      if (adoptionSuppressedRef.current && !keptBoardReleaseSettledRef.current) return;
+      if (cancelled || connectInFlightRef.current) {
+        return;
+      }
+      if (adoptionSuppressedRef.current && !keptBoardReleaseSettledRef.current) {
+        return;
+      }
       const reconciliationGeneration = nativeReconciliationGenerationRef.current;
       void getNativeBleConnectedDevice().then((device) => {
-        if (cancelled || reconciliationGeneration !== nativeReconciliationGenerationRef.current) return;
-        if (device) adopt(device.deviceId, device.name, device.configKey, device.connectOrigin, device);
+        if (cancelled || reconciliationGeneration !== nativeReconciliationGenerationRef.current) {
+          return;
+        }
+        if (device) {
+          adopt(device.deviceId, device.name, device.configKey, device.connectOrigin, device);
+        }
       });
     };
     const connectedSubscription = subscribeNativeBleConnected((payload) => {
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
       // Expo buffers events across JS suspension. The event can describe a
       // pairing invalidated since it fired, so reconcile current native state.
-      if (supportsPreparedConnections) checkNativeConnection();
-      else adopt(payload.deviceId, payload.deviceName);
+      if (supportsPreparedConnections) {
+        checkNativeConnection();
+      } else {
+        adopt(payload.deviceId, payload.deviceName);
+      }
     });
     // null = platform/binary without the adoption surface — nothing to do.
-    if (!connectedSubscription) return;
+    if (!connectedSubscription) {
+      return;
+    }
 
     checkNativeConnection();
     recheckNativeConnectionRef.current = checkNativeConnection;
     const appStateSubscription = AppState.addEventListener('change', (appState) => {
-      if (appState === 'active') checkNativeConnection();
+      if (appState === 'active') {
+        checkNativeConnection();
+      }
     });
 
     return () => {
       cancelled = true;
-      if (recheckNativeConnectionRef.current === checkNativeConnection) recheckNativeConnectionRef.current = null;
+      if (recheckNativeConnectionRef.current === checkNativeConnection) {
+        recheckNativeConnectionRef.current = null;
+      }
       connectedSubscription.remove();
       appStateSubscription.remove();
     };
@@ -2963,7 +3070,9 @@ export function useBoardBluetooth({
     if (!adapter || !isNativeIosBleAdapter(adapter) || typeof adapter.configureBoard !== 'function' || !isConnected) {
       return;
     }
-    if (!boardName || layoutId === undefined || sizeId === undefined) return;
+    if (!boardName || layoutId === undefined || sizeId === undefined) {
+      return;
+    }
     void adapter
       .configureBoard({
         boardName,
@@ -3025,9 +3134,15 @@ export function useBoardBluetooth({
   // (Bluetooth off, permission denied) leaves the old pairing in place.
   useEffect(() => {
     const kept = lastConnectedBoard;
-    if (kept?.forgetAfter === undefined || !currentConfigKey || kept.configKey === currentConfigKey) return;
-    if (nativeForgotForStampRef.current === kept.forgetAfter) return;
-    if (forgetNativeBoardWhileIdle()) nativeForgotForStampRef.current = kept.forgetAfter;
+    if (kept?.forgetAfter === undefined || !currentConfigKey || kept.configKey === currentConfigKey) {
+      return;
+    }
+    if (nativeForgotForStampRef.current === kept.forgetAfter) {
+      return;
+    }
+    if (forgetNativeBoardWhileIdle()) {
+      nativeForgotForStampRef.current = kept.forgetAfter;
+    }
   }, [currentConfigKey, lastConnectedBoard, loading, isConnected, forgetNativeBoardWhileIdle]);
 
   // Rehydrate the remembered board from storage on mount so a one-tap silent
@@ -3041,7 +3156,9 @@ export function useBoardBluetooth({
     let cancelled = false;
     const intentGeneration = rememberedBoardIntentGenerationRef.current;
     const settleHydration = (stored: StoredLastConnectedBoard | null) => {
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
       const readWins = rememberedBoardIntentGenerationRef.current === intentGeneration;
       // A hang-up whose 10 minutes ran out while the app was closed: the board
       // is forgotten before anything (adoption included) can read it, and
@@ -3072,7 +3189,9 @@ export function useBoardBluetooth({
     const intentGeneration = knownBoardDevicesIntentGenerationRef.current;
     void getStoredKnownBoardDevices().then(
       (storedDevices) => {
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
         // A sign-out during the read forgot every board, stored ones included,
         // and a hang-up's handle whose 10 minutes ran out is forgotten too.
         const nowMs = Date.now();
@@ -3114,20 +3233,27 @@ export function useBoardBluetooth({
   // connect() and the native adoption path. A timer that fires early re-arms.
   useEffect(() => {
     const soonest = soonestForgetAfter([lastConnectedBoard, ...knownBoardDevices]);
-    if (soonest === null) return;
+    if (soonest === null) {
+      return;
+    }
     let timer: ReturnType<typeof setTimeout> | undefined;
     const arm = () => {
       timer = setTimeout(
         () => {
-          if (Date.now() < soonest) arm();
-          else expireRememberedBoards(Date.now());
+          if (Date.now() < soonest) {
+            arm();
+          } else {
+            expireRememberedBoards(Date.now());
+          }
         },
         Math.max(0, soonest - Date.now()),
       );
     };
     arm();
     const appStateSubscription = AppState.addEventListener('change', (appState) => {
-      if (appState === 'active') expireRememberedBoards(Date.now());
+      if (appState === 'active') {
+        expireRememberedBoards(Date.now());
+      }
     });
     return () => {
       clearTimeout(timer);
@@ -3144,7 +3270,9 @@ export function useBoardBluetooth({
       subscribeRememberedBoardsSignOut(() => {
         forgetConnectedBoard();
         knownBoardDevicesSignedOutRef.current = true;
-        for (const device of knownBoardDevicesRef.current) knownBoardDevicesTouchedRef.current.add(device.configKey);
+        for (const device of knownBoardDevicesRef.current) {
+          knownBoardDevicesTouchedRef.current.add(device.configKey);
+        }
         writeKnownBoardDevices([]);
         hangUpKeepsBoardRef.current = null;
         forgetNativeBoardWhileIdle();
@@ -3189,7 +3317,9 @@ export function useBoardBluetooth({
   // hydrate long after the adopt: the user may already be back on screen by the
   // time a write is first on the table, and then they should get their wall.
   const consumeBackgroundAdoptSendGate = useCallback(() => {
-    if (!backgroundAdoptSendGateRef.current) return false;
+    if (!backgroundAdoptSendGateRef.current) {
+      return false;
+    }
     if (isAppActive()) {
       backgroundAdoptSendGateRef.current = false;
       return false;

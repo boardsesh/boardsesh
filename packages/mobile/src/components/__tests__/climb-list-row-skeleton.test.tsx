@@ -98,13 +98,17 @@ function drawn(node: Element): Drawn {
 
 function skeletonOf(container: HTMLElement) {
   const root = container.querySelector('[data-testid="climb-list-row-skeleton"]');
-  if (!root) throw new Error('No skeleton row was drawn');
+  if (!root) {
+    throw new Error('No skeleton row was drawn');
+  }
   const [contentRow, separator] = [...root.children].map(drawn);
   return { root, contentRow, separator };
 }
 
 function store(display: ClimbRowDisplay) {
-  for (const fieldId of CLIMB_ROW_FIELD_IDS) setClimbRowField(fieldId, display[fieldId]);
+  for (const fieldId of CLIMB_ROW_FIELD_IDS) {
+    setClimbRowField(fieldId, display[fieldId]);
+  }
 }
 
 const bar = (width: string, height: number, opacity: number): Drawn => ({

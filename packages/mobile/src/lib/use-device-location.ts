@@ -36,8 +36,12 @@ export function locationPermissionFrom(
   answer: { status: string; canAskAgain?: boolean },
   platform: string = Platform.OS,
 ): LocationPermission {
-  if (answer.status === 'granted') return 'granted';
-  if (answer.status !== 'denied') return 'ask';
+  if (answer.status === 'granted') {
+    return 'granted';
+  }
+  if (answer.status !== 'denied') {
+    return 'ask';
+  }
   return platform === 'web' || answer.canAskAgain === false ? 'blocked' : 'ask';
 }
 
@@ -154,17 +158,24 @@ export function useDeviceLocation({
         setStatus('loading');
       }
       if (onAnswer) {
-        if (inFlightRef.current && answerKnownRef.current) onAnswer(permissionRef.current);
-        else answerCallbacksRef.current.push(onAnswer);
+        if (inFlightRef.current && answerKnownRef.current) {
+          onAnswer(permissionRef.current);
+        } else {
+          answerCallbacksRef.current.push(onAnswer);
+        }
       }
-      if (inFlightRef.current) return requestPromiseRef.current ?? Promise.resolve(permissionRef.current);
+      if (inFlightRef.current) {
+        return requestPromiseRef.current ?? Promise.resolve(permissionRef.current);
+      }
       inFlightRef.current = true;
       answerKnownRef.current = false;
       const answerPendingCallbacks = () => {
         answerKnownRef.current = true;
         const callbacks = answerCallbacksRef.current;
         answerCallbacksRef.current = [];
-        for (const callback of callbacks) callback(permissionRef.current);
+        for (const callback of callbacks) {
+          callback(permissionRef.current);
+        }
       };
 
       requestPromiseRef.current = (async (): Promise<LocationPermission> => {
@@ -219,16 +230,22 @@ export function useDeviceLocation({
   const requestIfAllowed = useCallback(() => locate(false), [locate]);
 
   useEffect(() => {
-    if (!rereadWhenActive) return undefined;
+    if (!rereadWhenActive) {
+      return undefined;
+    }
     const subscription = AppState.addEventListener('change', (next) => {
-      if (next === 'active') void requestIfAllowed();
+      if (next === 'active') {
+        void requestIfAllowed();
+      }
     });
     return () => subscription.remove();
   }, [rereadWhenActive, requestIfAllowed]);
 
   const refresh = useCallback(async () => {
     // `loading` covers both a first request and another refresh in flight.
-    if (statusRef.current !== 'granted' || inFlightRef.current) return false;
+    if (statusRef.current !== 'granted' || inFlightRef.current) {
+      return false;
+    }
     inFlightRef.current = true;
     statusRef.current = 'loading';
     setStatus('loading');
@@ -249,7 +266,9 @@ export function useDeviceLocation({
       const { latitude, longitude } = position.coords;
       const previous = coordsRef.current;
       const moved = previous?.latitude !== latitude || previous?.longitude !== longitude;
-      if (moved) setCoords({ latitude, longitude });
+      if (moved) {
+        setCoords({ latitude, longitude });
+      }
       statusRef.current = 'granted';
       setStatus('granted');
       return moved;

@@ -236,7 +236,9 @@ function renderApp() {
 }
 
 function currentQueue(queueRef: RefObject<QueueHandle | null>): QueueHandle {
-  if (!queueRef.current) throw new Error('queue context not mounted');
+  if (!queueRef.current) {
+    throw new Error('queue context not mounted');
+  }
   return queueRef.current;
 }
 
@@ -256,7 +258,9 @@ async function waitForLiveSession() {
     expect(server.liveSessionSocket()).not.toBeNull();
   });
   const socket = server.liveSessionSocket();
-  if (!socket) throw new Error('no live session socket');
+  if (!socket) {
+    throw new Error('no live session socket');
+  }
   return socket;
 }
 
@@ -288,9 +292,12 @@ describe('QueueProvider — crew session after Offline mode on → off', () => {
     http.request.mockReset();
     // Cold-start restore verifies the stored session over HTTP before joining.
     http.request.mockImplementation(async (operation: string) => {
-      if (operation.includes('SessionStatus'))
+      if (operation.includes('SessionStatus')) {
         return { sessionStatus: 'active', sessionRestoreBoardPath: 'kilter/1/10/1/40' };
-      if (operation.includes('GetSessionQueueState')) return { session: { queueState: null } };
+      }
+      if (operation.includes('GetSessionQueueState')) {
+        return { session: { queueState: null } };
+      }
       return {};
     });
   });
@@ -469,7 +476,9 @@ describe('QueueProvider — crew session after Offline mode on → off', () => {
         await vi.advanceTimersByTimeAsync(100);
       });
       const [oldSocket] = server.openSockets();
-      if (!oldSocket) throw new Error('Old room JOIN did not open a socket');
+      if (!oldSocket) {
+        throw new Error('Old room JOIN did not open a socket');
+      }
       if (oldJoin !== 'rate-limit retry') {
         expect(oldJoinHeld).toBe(true);
       } else {
@@ -496,7 +505,9 @@ describe('QueueProvider — crew session after Offline mode on → off', () => {
         expect(await joining).toBe(true);
       });
       const [targetSocket] = server.openSockets();
-      if (!targetSocket) throw new Error('Confirmed JOIN did not open the target socket');
+      if (!targetSocket) {
+        throw new Error('Confirmed JOIN did not open the target socket');
+      }
       expect(targetSocket.joinedSessionId).toBe('session-2');
       expect(targetSocket.connectionId).not.toBe(oldSocket.connectionId);
 
@@ -693,9 +704,12 @@ describe('QueueProvider — a wall move in flight across a socket drop', () => {
     sessionStore.getStoredSessionId.mockResolvedValue('session-1');
     http.request.mockReset();
     http.request.mockImplementation(async (operation: string) => {
-      if (operation.includes('SessionStatus'))
+      if (operation.includes('SessionStatus')) {
         return { sessionStatus: 'active', sessionRestoreBoardPath: 'kilter/1/10/1/40' };
-      if (operation.includes('GetSessionQueueState')) return { session: { queueState: null } };
+      }
+      if (operation.includes('GetSessionQueueState')) {
+        return { session: { queueState: null } };
+      }
       return {};
     });
     server.queueFeed.enabled = true;
@@ -740,7 +754,9 @@ describe('QueueProvider — a wall move in flight across a socket drop', () => {
     server.queueFeed.holdNextSetCurrentClimb = hold;
     server.queueFeed.joinLatencyMs = 400;
     const lukewarmItem = currentQueue(queueRef).state.queue.find((item) => item.uuid === 'lukewarm');
-    if (!lukewarmItem) throw new Error('lukewarm is not queued');
+    if (!lukewarmItem) {
+      throw new Error('lukewarm is not queued');
+    }
     act(() => {
       currentQueue(queueRef).setCurrentClimb(lukewarmItem);
     });

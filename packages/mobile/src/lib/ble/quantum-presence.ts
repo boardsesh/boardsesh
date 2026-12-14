@@ -13,12 +13,18 @@ export function isQuantumRoutePresenceOwnerCurrent(
   resolvedRoute: ResolvedQuantumRoutePresence,
 ): boolean {
   const ownerUuid = resolvedRoute.controllerUserUuid?.toLowerCase();
-  if (!ownerUuid) return true;
+  if (!ownerUuid) {
+    return true;
+  }
   const canonicalRouteUuid = routeUuid.toLowerCase();
   let foundOwner = false;
   for (const player of snapshot.players) {
-    if (player.routeId.toLowerCase() !== canonicalRouteUuid) continue;
-    if (player.userId.toLowerCase() !== ownerUuid) return false;
+    if (player.routeId.toLowerCase() !== canonicalRouteUuid) {
+      continue;
+    }
+    if (player.userId.toLowerCase() !== ownerUuid) {
+      return false;
+    }
     foundOwner = true;
   }
   return foundOwner;

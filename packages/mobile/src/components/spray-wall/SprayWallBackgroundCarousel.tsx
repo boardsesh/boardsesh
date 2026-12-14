@@ -108,14 +108,18 @@ export const SprayWallBackgroundCarousel = memo(function SprayWallBackgroundCaro
   const cardWidth = Math.max(RAIL_MIN_WIDTH, Math.min(railWidth * 0.72, imageHeight * aspect));
   const select = useCallback(
     (background: SprayWallBackground) => {
-      if (!disabled && background !== value && canPickBackground(gate, background)) onChange(background);
+      if (!disabled && background !== value && canPickBackground(gate, background)) {
+        onChange(background);
+      }
     },
     [disabled, value, gate, onChange],
   );
   const handleSnap = useCallback(
     (index: number) => {
       const option = options[index];
-      if (option) select(option.key);
+      if (option) {
+        select(option.key);
+      }
     },
     [options, select],
   );

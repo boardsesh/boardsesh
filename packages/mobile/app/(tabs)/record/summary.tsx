@@ -39,9 +39,15 @@ export default function SessionSummaryScreen() {
   const postSessionPrompt = usePostSessionPrompt(summary, reviewCandidateParam, stravaEligible);
 
   useEffect(() => {
-    if (!summary) return undefined;
-    if (postSessionPrompt !== 'review') return undefined;
-    if (promptedSessionIdRef.current === summary.sessionId) return undefined;
+    if (!summary) {
+      return undefined;
+    }
+    if (postSessionPrompt !== 'review') {
+      return undefined;
+    }
+    if (promptedSessionIdRef.current === summary.sessionId) {
+      return undefined;
+    }
 
     const timer = setTimeout(() => {
       promptedSessionIdRef.current = summary.sessionId;

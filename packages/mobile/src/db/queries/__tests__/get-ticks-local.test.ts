@@ -204,10 +204,15 @@ describe('getTicksLocal', () => {
     'declines instead of inventing an empty answer for %s',
     async (gateState) => {
       await insertTick({ uuid: 'mine' });
-      if (gateState === 'other-owner') await stampLocalUserId(db, 'user-b');
-      if (gateState === 'no-stamp') await db.runAsync("DELETE FROM sync_meta WHERE key = 'local_user_id'", []);
-      if (gateState === 'incomplete')
+      if (gateState === 'other-owner') {
+        await stampLocalUserId(db, 'user-b');
+      }
+      if (gateState === 'no-stamp') {
+        await db.runAsync("DELETE FROM sync_meta WHERE key = 'local_user_id'", []);
+      }
+      if (gateState === 'incomplete') {
         await db.runAsync('DELETE FROM sync_meta WHERE key = ?', [USER_DATA_COMPLETE_KEY]);
+      }
       const reads = vi.spyOn(db, 'getAllAsync');
 
       expect(await getTicksLocal(db, { boardType: 'kilter' }, gateState === 'signed-out' ? '' : 'user-a')).toBeNull();

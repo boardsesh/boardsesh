@@ -40,17 +40,23 @@ function notify(): void {
   current = chosen ?? localeDefault;
   // Rebuild the cached snapshot once per actual change, then wake every consumer.
   snapshot = { gradeFormat: current, loaded: hasLoaded };
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 export async function loadGradeDisplayFormat(): Promise<GradeDisplayFormat> {
   // Already established (a prior load or an explicit set) — don't re-read.
-  if (hasLoaded) return current;
+  if (hasLoaded) {
+    return current;
+  }
   const stored = await getPreference<GradeDisplayFormat>(STORAGE_KEY);
   // A `setGradeDisplayFormatPreference` may have raced in while we awaited
   // storage; honour the user's choice rather than clobbering it with the
   // (now stale) persisted value.
-  if (hasLoaded) return current;
+  if (hasLoaded) {
+    return current;
+  }
   chosen = isGradeDisplayFormat(stored) ? stored : null;
   hasLoaded = true;
   notify();
@@ -63,11 +69,15 @@ export async function loadGradeDisplayFormat(): Promise<GradeDisplayFormat> {
  */
 export function setGradeFormatLocale(language: string | null | undefined): void {
   const next = defaultGradeDisplayFormatForLocale(language);
-  if (next === localeDefault) return;
+  if (next === localeDefault) {
+    return;
+  }
   localeDefault = next;
   // Before the stored pick loads, keep the snapshot as is: `loaded: false`
   // consumers render a placeholder, and the load's notify() picks this up.
-  if (hasLoaded) notify();
+  if (hasLoaded) {
+    notify();
+  }
 }
 
 export async function setGradeDisplayFormatPreference(format: GradeDisplayFormat): Promise<void> {
@@ -132,7 +142,9 @@ export function useGradeDisplayFormatPreference(enabled = true): {
   useEffect(() => {
     // Swallow load failures here — ensureGradeFormatLoaded already clears its
     // cached promise so a later mount retries; nothing to do at this call site.
-    if (enabled) ensureGradeFormatLoaded().catch(() => {});
+    if (enabled) {
+      ensureGradeFormatLoaded().catch(() => {});
+    }
   }, [enabled]);
 
   const setGradeFormat = useCallback((next: GradeDisplayFormat) => {

@@ -163,7 +163,9 @@ const labels = (container: HTMLElement) => [...container.querySelectorAll('butto
 
 function tap(container: HTMLElement, label: string) {
   const row = [...container.querySelectorAll('button')].find((button) => button.textContent === label);
-  if (!row) throw new Error(`no row labelled ${label}`);
+  if (!row) {
+    throw new Error(`no row labelled ${label}`);
+  }
   fireEvent.click(row);
 }
 

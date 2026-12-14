@@ -61,16 +61,22 @@ export function updateConsentState(update: Partial<MobileConsentSnapshot>): void
       update.killed === true ||
       update.settled === false ||
       ('accountId' in update && update.accountId !== snapshot.accountId))
-  )
+  ) {
     update = { ...update, sdkReady: false };
-  if ('record' in update && needsPrompt(update.record ?? null) && !(update.killed ?? snapshot.killed))
+  }
+  if ('record' in update && needsPrompt(update.record ?? null) && !(update.killed ?? snapshot.killed)) {
     update = { ...update, settled: false };
-  if (snapshot.killed && update.killed === false && needsPrompt(snapshot.record))
+  }
+  if (snapshot.killed && update.killed === false && needsPrompt(snapshot.record)) {
     update = { ...update, settled: false };
-  if (Object.entries(update).every(([key, entry]) => Object.is(snapshot[key as keyof MobileConsentSnapshot], entry)))
+  }
+  if (Object.entries(update).every(([key, entry]) => Object.is(snapshot[key as keyof MobileConsentSnapshot], entry))) {
     return;
+  }
   snapshot = { ...snapshot, ...update };
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 export function setBrowserConsentReader(reader: () => ConsentRecord | null): void {
@@ -92,7 +98,9 @@ export function isConsentAuthorityGranted(): boolean {
   // Reading the shared cookie can synchronously invalidate account authority.
   // Evaluate the updated snapshot after that observation, including pending denial.
   readBrowserConsent?.();
-  if (snapshot.killed) return false;
+  if (snapshot.killed) {
+    return false;
+  }
   return (
     snapshot.loaded &&
     snapshot.settled &&

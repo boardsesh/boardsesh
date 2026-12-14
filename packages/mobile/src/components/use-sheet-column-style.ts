@@ -105,8 +105,12 @@ function detentColumnHeight(
     return Math.round(snapPoint) - SHEET_TOP_CHROME_PT;
   }
   const trimmed = snapPoint.trim();
-  if (!trimmed.endsWith('%')) return null;
+  if (!trimmed.endsWith('%')) {
+    return null;
+  }
   const fraction = parseFloat(trimmed) / 100;
-  if (!Number.isFinite(fraction)) return null;
+  if (!Number.isFinite(fraction)) {
+    return null;
+  }
   return Math.round((windowHeight - topInset - topGapPt) * fraction) - SHEET_TOP_CHROME_PT;
 }

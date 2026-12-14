@@ -76,6 +76,8 @@ export function miniPlayerMoveSteps(
   const listed = listedMiniPlayerButtons(buttons.order, tablet);
   const listedIndex = listed.indexOf(buttonId);
   const neighbour = listedIndex < 0 ? undefined : listed[listedIndex + direction];
-  if (neighbour === undefined) return 0;
+  if (neighbour === undefined) {
+    return 0;
+  }
   return Math.abs(buttons.order.indexOf(neighbour) - buttons.order.indexOf(buttonId));
 }

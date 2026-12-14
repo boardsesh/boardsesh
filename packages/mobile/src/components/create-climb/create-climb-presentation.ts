@@ -29,14 +29,18 @@ export type CreateClimbPresentationInput = {
 
 /** Pure, so every branch is table-tested without react-native. */
 export function resolveCreateClimbPresentation(input: CreateClimbPresentationInput): CreateClimbPresentation {
-  if (input.platformOS === 'android') return 'androidDialog';
+  if (input.platformOS === 'android') {
+    return 'androidDialog';
+  }
   const isTablet = resolveIsTablet({
     platformOS: input.platformOS,
     isPad: input.isPad,
     screenShortSide: input.screenShortSide,
   });
   const { widthClass } = resolveDeviceLayout({ width: input.width, isTablet });
-  if (widthClass === 'regular') return 'card';
+  if (widthClass === 'regular') {
+    return 'card';
+  }
   if (
     resolveFoldableInnerDisplay({ platformOS: input.platformOS, isTablet, width: input.width, height: input.height })
   ) {

@@ -537,8 +537,9 @@ describe('Woods preview wall size', () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1000);
       });
-      if (sizeId === 2) expect(sendFramesToBoard).toHaveBeenCalled();
-      else {
+      if (sizeId === 2) {
+        expect(sendFramesToBoard).toHaveBeenCalled();
+      } else {
         expect(sendFramesToBoard).not.toHaveBeenCalled();
         // Re-light writes nothing to a wall of another size, and says it didn't.
         let relit = true;

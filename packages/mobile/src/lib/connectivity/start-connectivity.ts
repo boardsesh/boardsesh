@@ -53,12 +53,20 @@ export function readDeviceFromNetInfoState(
   const { isConnected, isInternetReachable } = state;
 
   let device: DeviceState = 'unknown';
-  if (isConnected === true) device = 'online';
-  if (isConnected === false) device = 'offline';
+  if (isConnected === true) {
+    device = 'online';
+  }
+  if (isConnected === false) {
+    device = 'offline';
+  }
 
   let deviceReachability: DeviceReachability = 'unknown';
-  if (isInternetReachable === true) deviceReachability = 'reachable';
-  if (isInternetReachable === false) deviceReachability = 'unreachable';
+  if (isInternetReachable === true) {
+    deviceReachability = 'reachable';
+  }
+  if (isInternetReachable === false) {
+    deviceReachability = 'unreachable';
+  }
 
   return { device, deviceReachability };
 }
@@ -142,7 +150,9 @@ function persistAndReportOfflineMode(change: OfflineModeChange): void {
 }
 
 export function startConnectivityStore(): void {
-  if (started) return;
+  if (started) {
+    return;
+  }
   started = true;
 
   // Expo web has no offline-mode surface (and no native storage to persist one),

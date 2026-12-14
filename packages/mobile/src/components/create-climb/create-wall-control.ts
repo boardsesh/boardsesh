@@ -94,10 +94,13 @@ export function resolveCreateWallControl(input: CreateWallControlInput): WallCon
   if (!hasClimb && !explicitSlots) {
     // With no wall in reach an empty board has nothing to make current. The
     // layered controller keeps its tap, which says why ("save first") itself.
-    if (editorModel.tapAction === 'put_on_wall') return { ...editorModel, tapAction: 'noop', a11yHintKey: null };
+    if (editorModel.tapAction === 'put_on_wall') {
+      return { ...editorModel, tapAction: 'noop', a11yHintKey: null };
+    }
     // Linked with nothing painted: the board is this phone's, but no climb is lit.
-    if (editorModel.state === 'lit' && !driving)
+    if (editorModel.state === 'lit' && !driving) {
       return { ...editorModel, selected: false, a11yValueKey: 'youHaveBoard' };
+    }
   }
   return editorModel;
 }

@@ -12,7 +12,9 @@ function storedDevice(devices: Map<string, DiscoveredDevice>, deviceId: string):
 // The bars the picker would draw for that row.
 function storedBars(devices: Map<string, DiscoveredDevice>, deviceId: string): string {
   const device = storedDevice(devices, deviceId);
-  if (!device) throw new Error(`no stored device ${deviceId}`);
+  if (!device) {
+    throw new Error(`no stored device ${deviceId}`);
+  }
   return signalStrengthOf(device);
 }
 

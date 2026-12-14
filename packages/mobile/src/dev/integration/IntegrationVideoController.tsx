@@ -25,9 +25,13 @@ const first = (parameter: string | string[] | undefined) => (Array.isArray(param
 
 async function reportCommand(id: string, state: 'ready' | 'error'): Promise<void> {
   const readyUrl = process.env.EXPO_PUBLIC_SCREENSHOT_READY_URL;
-  if (!readyUrl) throw new Error('Recording signal server is missing');
+  if (!readyUrl) {
+    throw new Error('Recording signal server is missing');
+  }
   const response = await fetch(new URL(`/set/integration-${state}-${id}`, readyUrl));
-  if (!response.ok) throw new Error('Recording signal delivery failed');
+  if (!response.ok) {
+    throw new Error('Recording signal delivery failed');
+  }
 }
 
 /** Real owned-board selection and list activation, kept entirely at the dev composition boundary. */
@@ -59,8 +63,9 @@ export function IntegrationVideoController() {
       consumed.current === commandId ||
       !roster.data ||
       !activeBoard
-    )
+    ) {
       return;
+    }
     consumed.current = commandId;
     if (!/^[a-z0-9-]{1,40}$/.test(commandId)) {
       fail(commandId, new Error('Invalid recording command'));
@@ -79,8 +84,12 @@ export function IntegrationVideoController() {
     }
     const selected = board;
     void (async () => {
-      if (selected.uuid !== activeBoard.uuid) await activateBoard(selected);
-      if (consumed.current !== commandId) return;
+      if (selected.uuid !== activeBoard.uuid) {
+        await activateBoard(selected);
+      }
+      if (consumed.current !== commandId) {
+        return;
+      }
       setLoaded(null);
       setPending({
         id: commandId,
@@ -93,44 +102,56 @@ export function IntegrationVideoController() {
   }, [pathname, commandId, boardIndex, openFirst, roster.data, activeBoard, activateBoard, fail]);
 
   useEffect(() => {
-    if (!pending) return;
+    if (!pending) {
+      return;
+    }
     const timeout = setTimeout(() => fail(pending.id, new Error('Recording board/list did not become ready')), 60000);
     return () => clearTimeout(timeout);
   }, [pending, fail]);
   useEffect(() => {
-    if (!pending || pathname !== '/climbs' || activeBoard?.uuid !== pending.board.uuid) return;
+    if (!pending || pathname !== '/climbs' || activeBoard?.uuid !== pending.board.uuid) {
+      return;
+    }
     const board = pending.board;
     const slot = pending.slot;
-    if (slot !== null)
+    if (slot !== null) {
       console.log(
         `[screenshot] board[${slot}] "${boardSelectors[slot]}" -> ${board.name} (${board.layoutName ?? board.boardType} L${board.layoutId} S${board.sizeId} @${board.angle}°, ${board.boardType})`,
       );
+    }
     const cache = queryClient.getQueryCache();
     const inspect = () => {
       const candidates = cache
         .findAll({ queryKey: INFINITE_SEARCH_CLIMBS_QUERY_KEY, type: 'active' })
         .flatMap((query) => {
-          if (query.state.status !== 'success' || query.state.fetchStatus !== 'idle') return [];
+          if (query.state.status !== 'success' || query.state.fetchStatus !== 'idle') {
+            return [];
+          }
           const result = query.state.data as InfiniteData<SearchClimbsQueryResponse> | undefined;
           return result
             ? [{ input: query.queryKey[1], pages: result.pages, updatedAt: query.state.dataUpdatedAt }]
             : [];
         });
       const match = candidates.find((candidate) => selectSmokeClimb([candidate], board));
-      if (!match) return;
-      if (pending.openFirst)
+      if (!match) {
+        return;
+      }
+      if (pending.openFirst) {
         setLoaded({ input: match.input as SearchClimbsQueryVariables['input'], pages: match.pages });
-      else
+      } else {
         void reportCommand(pending.id, 'ready')
           .then(() => setPending(null))
           .catch((error: unknown) => fail(pending.id, error));
+      }
     };
     const unsubscribe = cache.subscribe(inspect);
     inspect();
     return unsubscribe;
   }, [pending, pathname, activeBoard, queryClient, boardIndex, fail]);
   const complete = useCallback(() => {
-    if (!pending) return;
+    if (!pending) {
+      return;
+    }
     void reportCommand(pending.id, 'ready')
       .then(() => {
         setPending(null);
@@ -178,7 +199,9 @@ function ActivateLoadedVideoClimb({
   });
   const started = useRef(false);
   useEffect(() => {
-    if (started.current || !climbs[0]) return;
+    if (started.current || !climbs[0]) {
+      return;
+    }
     started.current = true;
     void activation.activate(climbs[0]).then(onComplete).catch(onError);
   }, [activation, climbs, onComplete, onError]);

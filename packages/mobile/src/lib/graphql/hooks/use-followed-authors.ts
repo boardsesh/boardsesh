@@ -48,7 +48,9 @@ export const AUTHOR_QUERY_KEYS = [
 // exercise overlapping requests explicitly; independent test cases run serially.
 let latestSnapshotRequest = 0;
 export function invalidateAuthorQueries(queryClient: QueryClient) {
-  for (const key of AUTHOR_QUERY_KEYS) void queryClient.invalidateQueries({ queryKey: [key] });
+  for (const key of AUTHOR_QUERY_KEYS) {
+    void queryClient.invalidateQueries({ queryKey: [key] });
+  }
 }
 
 export async function loadFollowedAuthors(userId: string): Promise<FollowedAuthors> {
@@ -61,25 +63,35 @@ export async function loadFollowedAuthors(userId: string): Promise<FollowedAutho
   // process if the reload landed inside it (#6689). Serve what is stored and
   // write nothing: the offline sync bridge loads again once the launch settles.
   const launchReloadPossible = isLaunchReloadPossible();
-  if (cached && launchReloadPossible) return cached.authors;
+  if (cached && launchReloadPossible) {
+    return cached.authors;
+  }
   if (!onlineManager.isOnline()) {
-    if (!cached) throw new Error('Followed authors need an online sync');
+    if (!cached) {
+      throw new Error('Followed authors need an online sync');
+    }
     return cached.authors;
   }
   const response = await getHttpClient()
     .request<{ followedAuthors: FollowedAuthors }>(GET_FOLLOWED_AUTHORS)
     .catch((error: unknown) => {
-      if (cached) return { followedAuthors: cached.authors, offlineFallback: true };
+      if (cached) {
+        return { followedAuthors: cached.authors, offlineFallback: true };
+      }
       throw error;
     });
-  if ('offlineFallback' in response) return response.followedAuthors;
+  if ('offlineFallback' in response) {
+    return response.followedAuthors;
+  }
   if (db && !launchReloadPossible) {
     // Check again after the request: sign-out or a local toggle may have raced it.
     const result: { saved: AuthorSnapshot | null } = { saved: null };
     await runLocalWriteWithRetry(() =>
       db.withExclusiveTransactionAsync(async (txn) => {
         await beginImmediateWrite(txn, OFFLINE_DB_FOREGROUND_WRITE_TIMEOUT_MS);
-        if ((await assertLocalUserDataOwner(txn, userId)) !== 'ok') return;
+        if ((await assertLocalUserDataOwner(txn, userId)) !== 'ok') {
+          return;
+        }
         const pending = await txn.getFirstAsync<{ count: number }>(
           "SELECT COUNT(*) AS count FROM pending_mutations WHERE table_name IN ('setter_follows', 'user_follows') AND status = 'pending'",
         );
@@ -97,7 +109,9 @@ export async function loadFollowedAuthors(userId: string): Promise<FollowedAutho
         result.saved = snapshot;
       }),
     );
-    if (result.saved) return result.saved.authors;
+    if (result.saved) {
+      return result.saved.authors;
+    }
   }
   return response.followedAuthors;
 }
@@ -119,9 +133,13 @@ export function useFollowedAuthors() {
     previousAuthorsRef.current = query.data;
     // Mounting another follow button with cached authors must not refetch feeds.
     // A first completed sync still retries searches gated on missing local authors.
-    if (!query.data || previousAuthors === query.data) return;
+    if (!query.data || previousAuthors === query.data) {
+      return;
+    }
     invalidateFollowingCatalogueQueries(queryClient);
-    for (const key of AUTHOR_FEED_QUERY_KEYS) void queryClient.invalidateQueries({ queryKey: [key] });
+    for (const key of AUTHOR_FEED_QUERY_KEYS) {
+      void queryClient.invalidateQueries({ queryKey: [key] });
+    }
   }, [query.data, queryClient]);
   const userIds = useMemo(() => new Set(query.data?.users.map((user) => user.userId)), [query.data]);
   return { ...query, setterNames, userIds };
@@ -169,14 +187,18 @@ export function useToggleAuthorFollow() {
       identifier: string;
       follow: boolean;
     }) => {
-      if (!userId) throw new Error('Sign in to follow setters');
+      if (!userId) {
+        throw new Error('Sign in to follow setters');
+      }
       const { getDatabaseHandle } = await import('../../../db');
       const db = isOfflineEngineEnabled() ? getDatabaseHandle() : null;
       if (db && (await assertLocalUserDataOwner(db, userId)) === 'ok') {
         const { writeAuthorFollowLocal } = await import('../../../hooks/use-offline-mutations');
         const removedUserIds = await writeAuthorFollowLocal(db, userId, kind, identifier, follow);
         const snapshot = await readAuthorSnapshot(db, userId);
-        if (snapshot) queryClient.setQueryData(['followedAuthors', userId], snapshot.authors);
+        if (snapshot) {
+          queryClient.setQueryData(['followedAuthors', userId], snapshot.authors);
+        }
         const graphqlFetch: GraphQLFetch = offlineWriteFetch;
         const { drainMutationQueue } = await import('../../../offline/offline-sync-adapter');
         void drainMutationQueue(db, queryClient, graphqlFetch).catch(() => undefined);
@@ -193,13 +215,20 @@ export function useToggleAuthorFollow() {
     onSuccess: async ({ queued, viewerId, removedUserIds }, { kind }) => {
       if (removedUserIds.length > 0) {
         const { readLocalUserId } = await import('../../local-user-id');
-        if ((await readLocalUserId()) !== viewerId) return;
-        for (const removedUserId of removedUserIds) updateUserFollowCaches(queryClient, removedUserId, false, viewerId);
+        if ((await readLocalUserId()) !== viewerId) {
+          return;
+        }
+        for (const removedUserId of removedUserIds) {
+          updateUserFollowCaches(queryClient, removedUserId, false, viewerId);
+        }
       }
       invalidateAuthorQueries(queryClient);
-      if (queued || kind === 'user') return; // User screens own their invalidation; queued writes wait for delivery.
-      for (const key of ['publicProfile', 'followers', 'following', 'searchUsers'])
+      if (queued || kind === 'user') {
+        return;
+      } // User screens own their invalidation; queued writes wait for delivery.
+      for (const key of ['publicProfile', 'followers', 'following', 'searchUsers']) {
         void queryClient.invalidateQueries({ queryKey: [key] });
+      }
     },
   });
 }

@@ -21,9 +21,13 @@ vi.mock('expo-crypto', () => ({ randomUUID: () => `random-${++fixture.uuid}` }))
 vi.mock('../../settings/hooks', () => ({
   getSetting: (key: string) => fixture.settings.get(key),
   setSetting: (key: string, setting: unknown) => {
-    if (fixture.writeFails) throw new Error('storage unavailable');
+    if (fixture.writeFails) {
+      throw new Error('storage unavailable');
+    }
     fixture.settings.set(key, setting);
-    for (const listener of fixture.listeners) listener({ kind: 'setting', key } as SettingsChange);
+    for (const listener of fixture.listeners) {
+      listener({ kind: 'setting', key } as SettingsChange);
+    }
   },
   subscribeSettings: (listener: (change: SettingsChange) => void) => {
     fixture.listeners.add(listener);
@@ -67,7 +71,9 @@ function request(scopes: string[] = [scopeKey]) {
   setSetting('syncEnabledBoards', scopes);
   recordDownloadRequests(scopes, options);
   const context = getDownloadRequestContext(scopes[0]);
-  if (!context) throw new Error('request context missing');
+  if (!context) {
+    throw new Error('request context missing');
+  }
   return context;
 }
 
@@ -152,7 +158,9 @@ describe('download request attribution', () => {
     setSetting('syncEnabledBoards', [scopeKey]);
     recordDownloadRequests([scopeKey], { ...options, replaceDisabled: true });
     const current = getDownloadRequestContext(scopeKey);
-    if (!current) throw new Error('re-enabled request missing');
+    if (!current) {
+      throw new Error('re-enabled request missing');
+    }
     observeDownloadScope({ scopeKey, complete: false, downloadRequest: current });
     observeDownloadScope({ scopeKey, complete: false, downloadRequest: current });
     recordDownloadStarted(scopeKey, current);

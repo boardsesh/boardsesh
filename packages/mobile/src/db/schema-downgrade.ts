@@ -47,7 +47,9 @@ export function setSchemaDowngrade(downgrade: SchemaDowngrade): void {
     return;
   }
   schemaDowngrade = downgrade;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 /** The downgrade this launch found, or null when the database is one this bundle can open. */
@@ -65,7 +67,11 @@ export function subscribeSchemaDowngrade(listener: () => void): () => void {
 
 /** Test-only: forget the downgrade between cases. */
 export function resetSchemaDowngradeForTests(): void {
-  if (schemaDowngrade === null) return;
+  if (schemaDowngrade === null) {
+    return;
+  }
   schemaDowngrade = null;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }

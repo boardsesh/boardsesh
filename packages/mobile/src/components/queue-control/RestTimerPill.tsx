@@ -35,7 +35,9 @@ export function useRestTimerNow(active: boolean, anchorMs: number | null): numbe
   const [now, setNow] = useState<number>(() => nowMs());
 
   useEffect(() => {
-    if (!active) return undefined;
+    if (!active) {
+      return undefined;
+    }
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
     // Sampled straight away: the pill may have been mounted (or resumed) part
     // way through a second.
@@ -46,7 +48,9 @@ export function useRestTimerNow(active: boolean, anchorMs: number | null): numbe
     };
     sample();
     return () => {
-      if (timeoutId !== null) clearTimeout(timeoutId);
+      if (timeoutId !== null) {
+        clearTimeout(timeoutId);
+      }
     };
   }, [active, anchorMs]);
 
@@ -127,8 +131,11 @@ export function RestTimerPill(props: RestTimerPillProps) {
   const display = useRestTimerDisplay();
   const togglePause = useCallback(() => {
     hapticMedium();
-    if (display.isRunning) pauseRestTimer(nowMs());
-    else resumeRestTimer(nowMs());
+    if (display.isRunning) {
+      pauseRestTimer(nowMs());
+    } else {
+      resumeRestTimer(nowMs());
+    }
   }, [display.isRunning]);
   const reset = useCallback(() => resetRestTimer(nowMs()), []);
   return (

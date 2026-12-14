@@ -80,7 +80,9 @@ const pickerThatNeverPicks: DevicePickerFn = () => new Promise<string>(() => {})
 beforeEach(() => {
   vi.useFakeTimers();
   Object.values(nativeMock).forEach((fn) => {
-    if ('mockClear' in fn) fn.mockClear();
+    if ('mockClear' in fn) {
+      fn.mockClear();
+    }
   });
   scanListeners.length = 0;
   disconnectListeners.length = 0;
@@ -1013,7 +1015,9 @@ describe('NativeIosBleAdapter.isAvailable on binaries that ask at the first scan
   let answer = 'allowedAlways';
   const getBluetoothAuthorization = vi.fn(() => authorization);
   const requestBluetoothAuthorization = vi.fn(async () => {
-    if (authorization === 'notDetermined') authorization = answer;
+    if (authorization === 'notDetermined') {
+      authorization = answer;
+    }
     return authorization;
   });
 

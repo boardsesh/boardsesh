@@ -44,7 +44,9 @@ const connectivity = vi.hoisted(() => {
     },
     emit: (next: boolean) => {
       effectiveOffline = next;
-      for (const listener of listeners) listener();
+      for (const listener of listeners) {
+        listener();
+      }
     },
     subscribe: vi.fn((listener: () => void) => {
       listeners.add(listener);
@@ -196,7 +198,9 @@ beforeEach(() => {
 export function renderBoardAdapter({ downloadsEnabled = false } = {}): BoardAdapter {
   offlineEnabled = downloadsEnabled;
   render(<BoardAdapterWrapper>{null}</BoardAdapterWrapper>);
-  if (!capturedAdapter) throw new Error('BoardAdapterWrapper did not provide an adapter');
+  if (!capturedAdapter) {
+    throw new Error('BoardAdapterWrapper did not provide an adapter');
+  }
   return capturedAdapter;
 }
 

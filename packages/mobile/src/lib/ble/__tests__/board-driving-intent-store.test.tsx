@@ -27,7 +27,9 @@ function project(read: () => BoardDrivingPickWindow | false, owner: object = {})
   return release;
 }
 afterEach(() => {
-  for (const release of releases.splice(0)) release();
+  for (const release of releases.splice(0)) {
+    release();
+  }
   resetDriveModeForTests();
   vi.restoreAllMocks();
 });

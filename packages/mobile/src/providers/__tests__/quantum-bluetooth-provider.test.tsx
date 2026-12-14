@@ -369,7 +369,9 @@ function installPendingPickerAttempt(): AbortController {
   const abortController = new AbortController();
   transport.requestAndConnect.mockImplementationOnce(async () => {
     const devicePicker = transport.devicePicker;
-    if (!devicePicker) throw new Error('Quantum device picker was not registered');
+    if (!devicePicker) {
+      throw new Error('Quantum device picker was not registered');
+    }
     await devicePicker((onUpdate) => onUpdate([]), undefined, abortController.signal);
     throw new Error('Pending picker unexpectedly selected a device');
   });
@@ -597,8 +599,9 @@ describe('QuantumBluetoothProvider', () => {
       });
       const oldActions = latestActions;
       controller.refresh.mockClear();
-      if (pending === 'board persistence') boardReady = false;
-      else {
+      if (pending === 'board persistence') {
+        boardReady = false;
+      } else {
         leavePending = true;
         sessionRevision += 1;
       }
@@ -696,7 +699,9 @@ describe('QuantumBluetoothProvider', () => {
         finishLegacyBinding = resolve;
       });
       const legacyBinding = pendingBinding.then((binding) => {
-        if (!cancelled) boundBoardId = binding.boardId;
+        if (!cancelled) {
+          boundBoardId = binding.boardId;
+        }
       });
       presence.resetPresence.mockImplementation(() => {
         cancelled = true;
@@ -777,12 +782,15 @@ describe('QuantumBluetoothProvider', () => {
         connectResult = latestActions!.connect();
       });
       await waitFor(() => expect(permissions.request).toHaveBeenCalledOnce());
-      if (cancellation === 'disconnect')
+      if (cancellation === 'disconnect') {
         await act(async () => {
           await latestActions!.disconnect();
         });
-      else if (cancellation === 'selection') view.rerender(provider('xl', 'board-B'));
-      else view.unmount();
+      } else if (cancellation === 'selection') {
+        view.rerender(provider('xl', 'board-B'));
+      } else {
+        view.unmount();
+      }
 
       await act(async () => {
         grantPermission(true);
@@ -1961,7 +1969,9 @@ describe('QuantumBluetoothProvider', () => {
       const snapshot = () => ({ players: physicalPlayers, revision: revision++, observedAtMs: Date.now() });
       controller.refresh.mockReset().mockImplementation(async () => snapshot());
       controller.activate.mockReset().mockImplementation(async (input: QuantumActivateTransaction) => {
-        if (input.isEligible?.() === false) throw new Error('cancelled');
+        if (input.isEligible?.() === false) {
+          throw new Error('cancelled');
+        }
         input.onMutationSubmitted?.();
         input.onActivationSubmitted?.();
         physicalPlayers = [{ userId: input.userId, routeId: input.routeId, color: input.color!, remainingSeconds: 90 }];
@@ -2462,7 +2472,9 @@ describe('QuantumBluetoothProvider', () => {
         let finishWrite!: () => void;
         controller.activate.mockImplementationOnce(async (input: QuantumActivateTransaction) => {
           input.onMutationSubmitted?.();
-          if (stage === 'activation') input.onActivationSubmitted?.();
+          if (stage === 'activation') {
+            input.onActivationSubmitted?.();
+          }
           harness.setPlayers(
             stage === 'activation'
               ? [{ userId: input.userId, routeId: input.routeId, color: input.color!, remainingSeconds: 90 }]
@@ -2471,7 +2483,9 @@ describe('QuantumBluetoothProvider', () => {
           await new Promise<void>((resolve) => {
             finishWrite = resolve;
           });
-          if (stage === 'release') throw new Error('cancelled after release');
+          if (stage === 'release') {
+            throw new Error('cancelled after release');
+          }
           return harness.snapshot();
         });
         harness.changeClimb(ACTIVE_ROUTE_UUID);
@@ -2511,7 +2525,9 @@ describe('QuantumBluetoothProvider', () => {
               finishPreflight = resolve;
             });
           }
-          if (input.isEligible?.() === false) throw new Error('superseded before GATT submission');
+          if (input.isEligible?.() === false) {
+            throw new Error('superseded before GATT submission');
+          }
           const snapshot = await activate(input);
           submittedRoutes.push(input.routeId);
           return snapshot;
@@ -2616,7 +2632,9 @@ describe('QuantumBluetoothProvider', () => {
         await new Promise<void>((resolve) => {
           finishPreflight = resolve;
         });
-        if (input.isEligible?.() === false) throw new Error('cancelled geometry');
+        if (input.isEligible?.() === false) {
+          throw new Error('cancelled geometry');
+        }
         input.onMutationSubmitted?.();
         input.onActivationSubmitted?.();
         throw new Error('stale geometry was allowed');

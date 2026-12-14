@@ -62,7 +62,9 @@ export function useBrowserBluetoothGuidance(): BrowserBluetoothGuidance {
         ],
         cancelValue: 'close',
       });
-      if (action === 'setup') await openExternalUrl(WEBBT_SETUP_URL, 'browser-bluetooth-guidance');
+      if (action === 'setup') {
+        await openExternalUrl(WEBBT_SETUP_URL, 'browser-bluetooth-guidance');
+      }
     },
     [choose, t],
   );

@@ -202,11 +202,15 @@ describe('notification transport review targets', () => {
     let selectedFields: string[] = [];
     visit(parse(document), {
       Field(field) {
-        if (field.name.value !== responseField || !field.selectionSet) return;
+        if (field.name.value !== responseField || !field.selectionSet) {
+          return;
+        }
         const names = field.selectionSet.selections.flatMap((selection) =>
           selection.kind === 'Field' ? [selection.name.value] : [],
         );
-        if (names.includes('uuid')) selectedFields = names;
+        if (names.includes('uuid')) {
+          selectedFields = names;
+        }
       },
     });
     expect(selectedFields).toEqual(

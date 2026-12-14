@@ -21,7 +21,9 @@ const lightsCache = new Map<string, readonly CoverLight[] | null>();
 export function coverClimbLights(render: PlaylistCoverRender): readonly CoverLight[] | null {
   const key = `${render.climbUuid}|${render.boardName}|${render.layoutId}|${render.sizeId}|${render.setIds}|${render.frames}`;
   const cached = lightsCache.get(key);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) {
+    return cached;
+  }
   const data = getBoardRenderData({
     boardName: render.boardName,
     layoutId: render.layoutId,
@@ -36,7 +38,9 @@ export function coverClimbLights(render: PlaylistCoverRender): readonly CoverLig
     for (const frame of Object.values(convertLitUpHoldsStringToMap(render.frames, render.boardName))) {
       for (const holdId of Object.keys(frame)) {
         const hold = holdsById.get(Number(holdId));
-        if (!hold || seen.has(hold.id)) continue;
+        if (!hold || seen.has(hold.id)) {
+          continue;
+        }
         seen.add(hold.id);
         found.push({ u: hold.cx / data.boardWidth, v: hold.cy / data.boardHeight, r: hold.r / data.boardWidth });
       }
@@ -45,10 +49,14 @@ export function coverClimbLights(render: PlaylistCoverRender): readonly CoverLig
   }
   // A board whose holds are not here yet isn't remembered: once its wall lands,
   // the next cover to ask reads the holds.
-  if (!data) return null;
+  if (!data) {
+    return null;
+  }
   if (lightsCache.size >= CACHE_LIMIT) {
     const oldest = lightsCache.keys().next().value;
-    if (oldest !== undefined) lightsCache.delete(oldest);
+    if (oldest !== undefined) {
+      lightsCache.delete(oldest);
+    }
   }
   lightsCache.set(key, lights);
   return lights;

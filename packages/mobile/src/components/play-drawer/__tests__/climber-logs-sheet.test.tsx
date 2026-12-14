@@ -328,7 +328,9 @@ function renderSheet(overrides: { visible?: boolean; climb?: Climb | null } = {}
 
 function chip(view: { getByText: (text: string) => HTMLElement }, key: string): HTMLElement {
   const button = view.getByText(key).closest('button');
-  if (!button) throw new Error(`no chip for ${key}`);
+  if (!button) {
+    throw new Error(`no chip for ${key}`);
+  }
   return button;
 }
 
@@ -379,7 +381,9 @@ describe('ClimberLogsSheet', () => {
     expect(close?.getAttribute('data-leading-kind')).toBe('close');
     expect(view.getByTestId('sheet-top-bar-center').textContent).toContain('mobile.climberLogs.title');
     expect(view.getByTestId('sheet-top-bar-center').textContent).toContain('mobile.climberLogs.sheetSubtitle');
-    if (!close) throw new Error('Climber log sheet has no close button');
+    if (!close) {
+      throw new Error('Climber log sheet has no close button');
+    }
     fireEvent.click(close);
     expect(view.onClose).toHaveBeenCalledOnce();
   });
@@ -789,8 +793,12 @@ describe('ClimberLogsSheet, everyone else', () => {
         ],
       ]);
       const view = renderSheet();
-      if (angleOff) fireEvent.click(chip(view, ANGLE_CHIP));
-      for (const key of chips) fireEvent.click(chip(view, key));
+      if (angleOff) {
+        fireEvent.click(chip(view, ANGLE_CHIP));
+      }
+      for (const key of chips) {
+        fireEvent.click(chip(view, key));
+      }
 
       const nodes = [...view.getByTestId('sheet-flat-list').querySelectorAll('[data-kind]')];
       const everyoneAt = nodes.findIndex((node) => (node.textContent ?? '').includes('mobile.climberLogs.everyone.'));

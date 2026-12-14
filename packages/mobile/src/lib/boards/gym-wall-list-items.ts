@@ -42,7 +42,9 @@ export function gymWallListItems(
 ): GymWallListItem[] {
   const cells: GymWallListItem[] = [];
   for (const shelf of shelves) {
-    if (shelf.items.length === 0) continue;
+    if (shelf.items.length === 0) {
+      continue;
+    }
     cells.push({
       kind: 'header',
       key: `header:${shelf.key}`,
@@ -50,7 +52,9 @@ export function gymWallListItems(
       title: shelf.title,
       toggle: shelf.toggle ?? null,
     });
-    if (shelf.toggle && !shelf.toggle.open) continue;
+    if (shelf.toggle && !shelf.toggle.open) {
+      continue;
+    }
     const shown = expanded.has(shelf.key) ? shelf.items : collapsedRows(shelf.items, () => false, collapsedCount);
     const hasShowAll = shown.length < shelf.items.length;
     const cardRows = shown.length + (hasShowAll ? 1 : 0);

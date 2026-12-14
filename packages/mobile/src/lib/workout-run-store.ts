@@ -139,9 +139,13 @@ const listeners = new Set<() => void>();
 
 function setState(next: WorkoutRunRecord | null): void {
   writeGeneration += 1;
-  if (next === state) return;
+  if (next === state) {
+    return;
+  }
   state = next;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 // Best-effort: losing the stored copy only costs the readout after a relaunch.
@@ -171,7 +175,9 @@ async function clearStoredWorkoutRun(): Promise<void> {
 }
 
 function isStageFilters(candidate: unknown): candidate is WorkoutStageFilters {
-  if (typeof candidate !== 'object' || candidate === null) return false;
+  if (typeof candidate !== 'object' || candidate === null) {
+    return false;
+  }
   const filters = candidate as Partial<Record<keyof WorkoutStageFilters, unknown>>;
   return (
     CLIMB_BIAS_OPTIONS.some((climbBias) => climbBias === filters.climbBias) &&
@@ -188,7 +194,9 @@ function isStageFilters(candidate: unknown): candidate is WorkoutStageFilters {
 
 /** A stored stage whose kind this bundle does not know, most likely written by a newer bundle. */
 function hasUnknownKind(candidate: unknown): boolean {
-  if (typeof candidate !== 'object' || candidate === null) return false;
+  if (typeof candidate !== 'object' || candidate === null) {
+    return false;
+  }
   return !isWorkoutStageKind((candidate as { kind?: unknown }).kind);
 }
 
@@ -209,7 +217,9 @@ type LegacyRoundFields = { rounds?: unknown; roundByUuid?: unknown };
  * round fields with it, so its climbs read as an ordinary block.
  */
 function readStage(candidate: unknown): WorkoutRunStage | null {
-  if (typeof candidate !== 'object' || candidate === null) return null;
+  if (typeof candidate !== 'object' || candidate === null) {
+    return null;
+  }
   const stage = candidate as Partial<Record<keyof WorkoutRunStage, unknown>>;
   if (
     typeof stage.id !== 'string' ||
@@ -224,43 +234,67 @@ function readStage(candidate: unknown): WorkoutRunStage | null {
   const readable: WorkoutRunStage & LegacyRoundFields = { ...(candidate as WorkoutRunStage) };
   delete readable.rounds;
   delete readable.roundByUuid;
-  if (stage.filters !== undefined && !isStageFilters(stage.filters)) delete readable.filters;
-  if (stage.pacing !== undefined && !isWorkoutStagePacing(stage.pacing)) delete readable.pacing;
+  if (stage.filters !== undefined && !isStageFilters(stage.filters)) {
+    delete readable.filters;
+  }
+  if (stage.pacing !== undefined && !isWorkoutStagePacing(stage.pacing)) {
+    delete readable.pacing;
+  }
   return readable;
 }
 
 function readTickLogEntry(candidate: unknown): WorkoutTickLogEntry | null {
-  if (typeof candidate !== 'object' || candidate === null) return null;
+  if (typeof candidate !== 'object' || candidate === null) {
+    return null;
+  }
   const entry = candidate as Partial<Record<keyof WorkoutTickLogEntry, unknown>>;
   const status = WORKOUT_TICK_STATUSES.find((knownStatus) => knownStatus === entry.status);
-  if (typeof entry.queueItemUuid !== 'string' || !status || typeof entry.climbedAt !== 'string') return null;
+  if (typeof entry.queueItemUuid !== 'string' || !status || typeof entry.climbedAt !== 'string') {
+    return null;
+  }
   const readable: WorkoutTickLogEntry = { queueItemUuid: entry.queueItemUuid, status, climbedAt: entry.climbedAt };
-  if (typeof entry.tickUuid === 'string') readable.tickUuid = entry.tickUuid;
+  if (typeof entry.tickUuid === 'string') {
+    readable.tickUuid = entry.tickUuid;
+  }
   return readable;
 }
 
 function readRunClimb(candidate: unknown): WorkoutRunClimb | null {
-  if (typeof candidate !== 'object' || candidate === null) return null;
+  if (typeof candidate !== 'object' || candidate === null) {
+    return null;
+  }
   const climb = candidate as Partial<Record<keyof WorkoutRunClimb, unknown>>;
   if (typeof climb.climbUuid !== 'string' || typeof climb.angle !== 'number' || !Number.isFinite(climb.angle)) {
     return null;
   }
   const readable: WorkoutRunClimb = { climbUuid: climb.climbUuid, angle: climb.angle };
-  if (typeof climb.isMirror === 'boolean') readable.isMirror = climb.isMirror;
-  if (typeof climb.name === 'string') readable.name = climb.name;
-  if (typeof climb.difficulty === 'string') readable.difficulty = climb.difficulty;
-  if (typeof climb.boardType === 'string') readable.boardType = climb.boardType;
+  if (typeof climb.isMirror === 'boolean') {
+    readable.isMirror = climb.isMirror;
+  }
+  if (typeof climb.name === 'string') {
+    readable.name = climb.name;
+  }
+  if (typeof climb.difficulty === 'string') {
+    readable.difficulty = climb.difficulty;
+  }
+  if (typeof climb.boardType === 'string') {
+    readable.boardType = climb.boardType;
+  }
   return readable;
 }
 
 /** The captured climbs, one by one: an unreadable entry costs only that item its server copy. */
 function readRunClimbs(candidate: unknown): Record<string, WorkoutRunClimb> | undefined {
-  if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) return undefined;
+  if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) {
+    return undefined;
+  }
   const climbs: Record<string, WorkoutRunClimb> = {};
   let count = 0;
   for (const [queueItemUuid, entry] of Object.entries(candidate)) {
     const climb = readRunClimb(entry);
-    if (!climb) continue;
+    if (!climb) {
+      continue;
+    }
     climbs[queueItemUuid] = climb;
     count += 1;
   }
@@ -277,28 +311,48 @@ const isRevision = (candidate: unknown): candidate is number =>
  * record. Unreadable log entries are left out one by one.
  */
 export function readWorkoutRunRecord(candidate: unknown): WorkoutRunRecord | null {
-  if (typeof candidate !== 'object' || candidate === null) return null;
+  if (typeof candidate !== 'object' || candidate === null) {
+    return null;
+  }
   const record = candidate as Partial<Record<keyof WorkoutRunRecord, unknown>>;
-  if (typeof record.sessionId !== 'string' || typeof record.run !== 'object' || record.run === null) return null;
+  if (typeof record.sessionId !== 'string' || typeof record.run !== 'object' || record.run === null) {
+    return null;
+  }
   const storedStages = (record.run as { stages?: unknown }).stages;
-  if (!Array.isArray(storedStages)) return null;
+  if (!Array.isArray(storedStages)) {
+    return null;
+  }
   const stages: WorkoutRunStage[] = [];
   for (const storedStage of storedStages) {
-    if (hasUnknownKind(storedStage)) continue;
+    if (hasUnknownKind(storedStage)) {
+      continue;
+    }
     const stage = readStage(storedStage);
-    if (!stage) return null;
+    if (!stage) {
+      return null;
+    }
     stages.push(stage);
   }
   const readable: WorkoutRunRecord = { sessionId: record.sessionId, run: { stages } };
-  if (record.pendingStart === true) readable.pendingStart = true;
+  if (record.pendingStart === true) {
+    readable.pendingStart = true;
+  }
   if (Array.isArray(record.log)) {
     const log = record.log.map(readTickLogEntry).filter((entry): entry is WorkoutTickLogEntry => entry !== null);
-    if (log.length > 0) readable.log = log;
+    if (log.length > 0) {
+      readable.log = log;
+    }
   }
   const climbs = readRunClimbs(record.climbs);
-  if (climbs) readable.climbs = climbs;
-  if (isRevision(record.revision)) readable.revision = record.revision;
-  if (typeof record.sentDigest === 'string') readable.sentDigest = record.sentDigest;
+  if (climbs) {
+    readable.climbs = climbs;
+  }
+  if (isRevision(record.revision)) {
+    readable.revision = record.revision;
+  }
+  if (typeof record.sentDigest === 'string') {
+    readable.sentDigest = record.sentDigest;
+  }
   return readable;
 }
 
@@ -322,8 +376,12 @@ function joinTickLogs(
   earlier: WorkoutTickLogEntry[] | undefined,
   later: WorkoutTickLogEntry[] | undefined,
 ): WorkoutTickLogEntry[] | undefined {
-  if (!later || later.length === 0) return earlier;
-  if (!earlier || earlier.length === 0) return later;
+  if (!later || later.length === 0) {
+    return earlier;
+  }
+  if (!earlier || earlier.length === 0) {
+    return later;
+  }
   const earlierKeys = new Set(earlier.map(tickLogEntryKey));
   const joined = [...earlier, ...later.filter((entry) => !earlierKeys.has(tickLogEntryKey(entry)))];
   return joined.length > MAX_WORKOUT_TICK_LOG ? joined.slice(joined.length - MAX_WORKOUT_TICK_LOG) : joined;
@@ -334,8 +392,12 @@ export function joinRunClimbs(
   earlier: Record<string, WorkoutRunClimb> | undefined,
   later: Record<string, WorkoutRunClimb> | undefined,
 ): Record<string, WorkoutRunClimb> | undefined {
-  if (!later) return earlier;
-  if (!earlier) return later;
+  if (!later) {
+    return earlier;
+  }
+  if (!earlier) {
+    return later;
+  }
   return { ...later, ...earlier };
 }
 
@@ -357,17 +419,27 @@ function mergeSlotsForSession(newerKinds: WorkoutRunRecord, originalKinds: Worko
   let run = newerKinds.run;
   for (const stage of originalKinds.run.stages) {
     const stageWithSameId = run.stages.find((runStage) => runStage.id === stage.id);
-    if (stageWithSameId && stageWithSameId.kind !== stage.kind) continue;
+    if (stageWithSameId && stageWithSameId.kind !== stage.kind) {
+      continue;
+    }
     run = appendStageToRun(run, stage, stage.itemUuids);
   }
   const merged: WorkoutRunRecord = { sessionId: newerKinds.sessionId, run };
-  if (newerKinds.pendingStart || originalKinds.pendingStart) merged.pendingStart = true;
+  if (newerKinds.pendingStart || originalKinds.pendingStart) {
+    merged.pendingStart = true;
+  }
   const log = joinTickLogs(newerKinds.log, originalKinds.log);
-  if (log) merged.log = log;
+  if (log) {
+    merged.log = log;
+  }
   const climbs = joinRunClimbs(newerKinds.climbs, originalKinds.climbs);
-  if (climbs) merged.climbs = climbs;
+  if (climbs) {
+    merged.climbs = climbs;
+  }
   const revision = Math.max(newerKinds.revision ?? -1, originalKinds.revision ?? -1);
-  if (revision >= 0) merged.revision = revision;
+  if (revision >= 0) {
+    merged.revision = revision;
+  }
   // No `sentDigest`: neither slot's copy holds the merged run, so the next
   // write has to go out.
   return merged;
@@ -402,7 +474,9 @@ export function prepareWorkoutRun(sessionId: string, run: WorkoutRun, climbs?: R
   let next: WorkoutRunRecord | null = null;
   if (run.stages.length > 0) {
     next = { sessionId, run, pendingStart: true };
-    if (climbs && Object.keys(climbs).length > 0) next.climbs = { ...climbs };
+    if (climbs && Object.keys(climbs).length > 0) {
+      next.climbs = { ...climbs };
+    }
   }
   setState(next);
   persist(next);
@@ -410,7 +484,9 @@ export function prepareWorkoutRun(sessionId: string, run: WorkoutRun, climbs?: R
 
 /** Consume the launch once, even when multiple pill/card callbacks still hold the old render. */
 export function markWorkoutRunStarted(sessionId: string): boolean {
-  if (!isWorkoutRunPendingStart(sessionId) || state === null) return false;
+  if (!isWorkoutRunPendingStart(sessionId) || state === null) {
+    return false;
+  }
   const next = { ...state };
   delete next.pendingStart;
   setState(next);
@@ -429,12 +505,22 @@ export function setWorkoutRun(sessionId: string, run: WorkoutRun, climbs?: Recor
   if (run.stages.length > 0) {
     next = { sessionId, run };
     const kept = state?.sessionId === sessionId ? state : null;
-    if (kept?.log) next.log = kept.log;
+    if (kept?.log) {
+      next.log = kept.log;
+    }
     const mergedClimbs = { ...kept?.climbs, ...climbs };
-    if (Object.keys(mergedClimbs).length > 0) next.climbs = mergedClimbs;
-    if (kept?.revision !== undefined) next.revision = kept.revision;
-    if (kept?.sentDigest !== undefined) next.sentDigest = kept.sentDigest;
-    if (isWorkoutRunPendingStart(sessionId)) next.pendingStart = true;
+    if (Object.keys(mergedClimbs).length > 0) {
+      next.climbs = mergedClimbs;
+    }
+    if (kept?.revision !== undefined) {
+      next.revision = kept.revision;
+    }
+    if (kept?.sentDigest !== undefined) {
+      next.sentDigest = kept.sentDigest;
+    }
+    if (isWorkoutRunPendingStart(sessionId)) {
+      next.pendingStart = true;
+    }
   }
   setState(next);
   persist(next);
@@ -453,7 +539,9 @@ const CLIMB_DISPLAY_FIELDS = ['name', 'difficulty', 'boardType'] as const;
  * touched.
  */
 export function addWorkoutRunClimbs(sessionId: string, climbs: Record<string, WorkoutRunClimb>): void {
-  if (state?.sessionId !== sessionId) return;
+  if (state?.sessionId !== sessionId) {
+    return;
+  }
   const current = state.climbs ?? {};
   const updates: Array<[string, WorkoutRunClimb]> = [];
   for (const [queueItemUuid, climb] of Object.entries(climbs)) {
@@ -475,9 +563,13 @@ export function addWorkoutRunClimbs(sessionId: string, climbs: Record<string, Wo
         changed = true;
       }
     }
-    if (changed) updates.push([queueItemUuid, updated]);
+    if (changed) {
+      updates.push([queueItemUuid, updated]);
+    }
   }
-  if (updates.length === 0) return;
+  if (updates.length === 0) {
+    return;
+  }
   const next: WorkoutRunRecord = { ...state, climbs: { ...current, ...Object.fromEntries(updates) } };
   setState(next);
   persist(next);
@@ -502,7 +594,9 @@ export function revisionAfter(revision: number | undefined, nowMs: number): numb
  * run or none.
  */
 export function nextWorkoutRunRevision(sessionId: string, nowMs: number): number | null {
-  if (state?.sessionId !== sessionId) return null;
+  if (state?.sessionId !== sessionId) {
+    return null;
+  }
   const revision = revisionAfter(state.revision, nowMs);
   const next: WorkoutRunRecord = { ...state, revision };
   setState(next);
@@ -516,7 +610,9 @@ export function nextWorkoutRunRevision(sessionId: string, nowMs: number): number
  * taken meanwhile.
  */
 export function noteWorkoutRunSent(sessionId: string, revision: number, sentDigest: string): void {
-  if (state?.sessionId !== sessionId || state.revision !== revision || state.sentDigest === sentDigest) return;
+  if (state?.sessionId !== sessionId || state.revision !== revision || state.sentDigest === sentDigest) {
+    return;
+  }
   const next: WorkoutRunRecord = { ...state, sentDigest };
   setState(next);
   persist(next);
@@ -527,7 +623,9 @@ export function noteWorkoutRunSent(sessionId: string, revision: number, sentDige
  * phone's own tallies and its "still saving" count stop counting it.
  */
 export function forgetWorkoutRunTick(tickUuid: string): void {
-  if (!state?.log?.some((entry) => entry.tickUuid === tickUuid)) return;
+  if (!state?.log?.some((entry) => entry.tickUuid === tickUuid)) {
+    return;
+  }
   const next: WorkoutRunRecord = { ...state, log: state.log.filter((entry) => entry.tickUuid !== tickUuid) };
   setState(next);
   persist(next);
@@ -549,9 +647,13 @@ export function forgetWorkoutRunTick(tickUuid: string): void {
  * have no queue to fill it from (#6903).
  */
 export function noteWorkoutRunTick(sessionId: string, entry: WorkoutTickLogEntry, climb?: WorkoutRunClimb): void {
-  if (state?.sessionId !== sessionId) return;
+  if (state?.sessionId !== sessionId) {
+    return;
+  }
   const inRun = state.run.stages.some((stage) => stage.itemUuids.includes(entry.queueItemUuid));
-  if (!inRun) return;
+  if (!inRun) {
+    return;
+  }
   const log = [...(state.log ?? EMPTY_LOG), { ...entry }];
   const next: WorkoutRunRecord = {
     ...state,
@@ -566,15 +668,23 @@ export function noteWorkoutRunTick(sessionId: string, entry: WorkoutTickLogEntry
 
 /** The ticks logged on `sessionId`'s run, oldest first. The same array until a tick is added. */
 export function getWorkoutRunLog(sessionId: string | null): readonly WorkoutTickLogEntry[] {
-  if (sessionId === null || state?.sessionId !== sessionId) return EMPTY_LOG;
+  if (sessionId === null || state?.sessionId !== sessionId) {
+    return EMPTY_LOG;
+  }
   return state.log ?? EMPTY_LOG;
 }
 
 /** The ticks a log holds for one queue item, falls and sends alike: a 4x4 set's reps so far. */
 export function countWorkoutRunTicks(log: readonly WorkoutTickLogEntry[], queueItemUuid: string | null): number {
-  if (queueItemUuid === null) return 0;
+  if (queueItemUuid === null) {
+    return 0;
+  }
   let count = 0;
-  for (const entry of log) if (entry.queueItemUuid === queueItemUuid) count += 1;
+  for (const entry of log) {
+    if (entry.queueItemUuid === queueItemUuid) {
+      count += 1;
+    }
+  }
   return count;
 }
 
@@ -600,7 +710,9 @@ function hydrateResultForHeldRun(sessionId: string): WorkoutRunHydrateResult {
  * reports `'failed'`, unless the store holds the session's run anyway.
  */
 export async function hydrateWorkoutRun(sessionId: string): Promise<WorkoutRunHydrateResult> {
-  if (state?.sessionId === sessionId) return 'clean';
+  if (state?.sessionId === sessionId) {
+    return 'clean';
+  }
   const generationAtRead = writeGeneration;
   let hydrated: WorkoutRunRecord | null = null;
   for (const key of STORAGE_KEYS_IN_READ_ORDER) {
@@ -622,15 +734,21 @@ export async function hydrateWorkoutRun(sessionId: string): Promise<WorkoutRunHy
     }
     // A write landed mid-read. It is newer, so this read stops; whatever slot it
     // did not reach yet is unread.
-    if (generationAtRead !== writeGeneration) return hydrateResultForHeldRun(sessionId);
-    if (record?.sessionId !== sessionId) continue;
+    if (generationAtRead !== writeGeneration) {
+      return hydrateResultForHeldRun(sessionId);
+    }
+    if (record?.sessionId !== sessionId) {
+      continue;
+    }
     hydrated = hydrated ? mergeSlotsForSession(hydrated, record) : record;
   }
   // Nothing to show: no slot named this session, or the slot that did held only
   // stages of a kind this bundle does not know. A _v1 slot naming the same session
   // is merged in above, before this check, so the second case reaches here only
   // when there is no _v1 fallback.
-  if (!hydrated || hydrated.run.stages.length === 0) return 'clean';
+  if (!hydrated || hydrated.run.stages.length === 0) {
+    return 'clean';
+  }
   setState(hydrated);
   return 'clean';
 }
@@ -670,7 +788,9 @@ export async function clearWorkoutRunForSession(
     try {
       const stored = await readStoredRecord(key);
       // A run written while this read was in flight is newer and stays.
-      if (generationAtRead !== writeGeneration) return;
+      if (generationAtRead !== writeGeneration) {
+        return;
+      }
       if (stored?.sessionId === sessionId) {
         if (!reported) {
           reported = true;

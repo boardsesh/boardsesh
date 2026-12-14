@@ -20,7 +20,9 @@ const controls = new Map<symbol, PaneWallControl>();
 const listeners = new Set<() => void>();
 
 function emit() {
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 function subscribe(listener: () => void): () => void {
@@ -31,9 +33,13 @@ function subscribe(listener: () => void): () => void {
 /** The pane player's board control; `null` withdraws it. */
 export function registerPaneWallControl(owner: symbol, control: PaneWallControl | null): void {
   if (control === null) {
-    if (!controls.delete(owner)) return;
+    if (!controls.delete(owner)) {
+      return;
+    }
   } else {
-    if (controls.get(owner) === control) return;
+    if (controls.get(owner) === control) {
+      return;
+    }
     controls.set(owner, control);
   }
   emit();
@@ -41,7 +47,9 @@ export function registerPaneWallControl(owner: symbol, control: PaneWallControl 
 
 function getControl(): PaneWallControl | null {
   let latest: PaneWallControl | null = null;
-  for (const control of controls.values()) latest = control;
+  for (const control of controls.values()) {
+    latest = control;
+  }
   return latest;
 }
 

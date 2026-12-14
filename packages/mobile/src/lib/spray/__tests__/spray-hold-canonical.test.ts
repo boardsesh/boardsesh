@@ -87,7 +87,9 @@ describe('the read and write paths are inverses', () => {
     const photoHold = { cx: 640, cy: 300, r: 24, outline: null };
     const canonical = mapPhotoHoldToCanonical(SKEWED, photoHold);
     expect(canonical).not.toBeNull();
-    if (!canonical) return;
+    if (!canonical) {
+      return;
+    }
 
     const [back] = mapCanonicalHoldsToPhoto(SKEWED, [{ id: 1, ...canonical }]) ?? [];
     expect(back).toBeDefined();
@@ -102,7 +104,9 @@ describe('the read and write paths are inverses', () => {
     const ring = [1, 0, 0.7, 0.7, 0, 1, -0.7, 0.7, -1, 0, 0, -1];
     const canonical = mapPhotoHoldToCanonical(SKEWED, { cx: 300, cy: 500, r: 30, outline: ring });
     expect(canonical?.outline).not.toBeNull();
-    if (!canonical) return;
+    if (!canonical) {
+      return;
+    }
 
     const [back] = mapCanonicalHoldsToPhoto(SKEWED, [{ id: 1, ...canonical }]) ?? [];
     expect(back?.outline).toBeDefined();
@@ -121,7 +125,9 @@ describe('the read and write paths are inverses', () => {
     for (const photoHold of photoHolds) {
       const canonical = mapPhotoHoldToCanonical(SKEWED, photoHold);
       expect(canonical).not.toBeNull();
-      if (!canonical) continue;
+      if (!canonical) {
+        continue;
+      }
       const [back] = mapCanonicalHoldsToPhoto(SKEWED, [{ id: 1, ...canonical }]) ?? [];
       expect(Math.hypot(back.cx - photoHold.cx, back.cy - photoHold.cy)).toBeLessThan(1.5);
     }

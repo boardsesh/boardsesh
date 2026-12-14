@@ -119,7 +119,9 @@ vi.mock('../preference-store', () => ({
 vi.mock('../connectivity/connectivity-store', () => ({
   refreshDeviceState: connectivity.refreshDeviceState,
   getConnectivitySnapshot: () => {
-    if (connectivity.throwOnRead) throw new Error('connectivity store not bound');
+    if (connectivity.throwOnRead) {
+      throw new Error('connectivity store not bound');
+    }
     return connectivity.snapshot;
   },
 }));
@@ -130,18 +132,20 @@ vi.mock('../qa/qa-surf', async () => {
   const { readOtaHeaderRevision } = await import('../ota-operation-owner');
   const capture = () => {
     const { downloadedManifest, rollback } = updates.latestContext;
-    if (downloadedManifest)
+    if (downloadedManifest) {
       return {
         headerRevision: readOtaHeaderRevision(),
         pin: null,
         target: { kind: 'update' as const, id: downloadedManifest.id },
       };
-    if (rollback)
+    }
+    if (rollback) {
       return {
         headerRevision: readOtaHeaderRevision(),
         pin: null,
         target: { kind: 'rollback' as const, commitTime: rollback.commitTime },
       };
+    }
     return null;
   };
   return {
@@ -225,7 +229,9 @@ function emit(next: Partial<NativeContext>) {
     ...next,
     sequenceNumber: updates.latestContext.sequenceNumber + 1,
   };
-  for (const listener of updates.listeners) listener({ context: updates.latestContext });
+  for (const listener of updates.listeners) {
+    listener({ context: updates.latestContext });
+  }
 }
 
 /** The native state moved on and no listener heard about it. */
@@ -244,7 +250,9 @@ async function advance(milliseconds: number) {
 /** Start a gated launch with auth already resolved and the reads settled. */
 async function startGate({ authReady = true }: { authReady?: boolean } = {}) {
   startLaunchUpdateGate(PRODUCTION);
-  if (authReady) notifyLaunchUpdateAuthReady();
+  if (authReady) {
+    notifyLaunchUpdateAuthReady();
+  }
   await advance(0);
 }
 
@@ -807,7 +815,9 @@ describe('state changes the listener never hears', () => {
     await startGate({ authReady: false });
 
     // A stale, out-of-order event claiming the download is still running.
-    for (const listener of updates.listeners) listener({ context: { ...DOWNLOADING, sequenceNumber: 3 } });
+    for (const listener of updates.listeners) {
+      listener({ context: { ...DOWNLOADING, sequenceNumber: 3 } });
+    }
     notifyLaunchUpdateAuthReady();
     await advance(0);
 
@@ -1217,7 +1227,9 @@ describe('paths that must not hang', () => {
         throw new Error('native context unreadable');
       },
     });
-    for (const listener of updates.listeners) listener({ context: { ...PENDING, sequenceNumber: 99 } });
+    for (const listener of updates.listeners) {
+      listener({ context: { ...PENDING, sequenceNumber: 99 } });
+    }
     Object.defineProperty(updates, 'latestContext', { configurable: true, writable: true, value: PENDING });
     expect(getLaunchUpdateGateFlags().resolved).toBe(true);
   });

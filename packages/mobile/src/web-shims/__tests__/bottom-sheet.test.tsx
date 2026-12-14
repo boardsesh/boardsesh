@@ -185,8 +185,12 @@ beforeEach(() => {
   presentation.modalProps = null;
   gorhom.state.bottomSheetProps = null;
   gorhom.state.modalProps = null;
-  for (const method of Object.values(gorhom.state.bottomSheetMethods)) method.mockReset();
-  for (const method of Object.values(gorhom.state.modalMethods)) method.mockReset();
+  for (const method of Object.values(gorhom.state.bottomSheetMethods)) {
+    method.mockReset();
+  }
+  for (const method of Object.values(gorhom.state.modalMethods)) {
+    method.mockReset();
+  }
 });
 
 afterEach(() => {

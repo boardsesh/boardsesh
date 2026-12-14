@@ -108,7 +108,9 @@ function QueueAddedSnackbarGlass({
   const bottomChrome = useBottomChromeMetrics();
 
   useEffect(() => {
-    if (!visible) return undefined;
+    if (!visible) {
+      return undefined;
+    }
     const timer = setTimeout(onDismiss, duration);
     return () => clearTimeout(timer);
   }, [visible, nonce, duration, onDismiss]);

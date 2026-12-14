@@ -145,7 +145,9 @@ describe('pickBoardLookSuggestion', () => {
 
     it('says nothing when the climber is already on Max contrast', () => {
       const maxContrast = BOARD_RENDER_PRESETS.find((preset) => preset.id === 'max-contrast');
-      if (!maxContrast) throw new Error('missing max-contrast preset');
+      if (!maxContrast) {
+        throw new Error('missing max-contrast preset');
+      }
       const settings = maxContrast.values;
       expect(matchingBoardLookOptionId(settings)).toBe('max-contrast');
       expect(

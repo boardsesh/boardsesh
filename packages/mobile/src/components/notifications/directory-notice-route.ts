@@ -54,10 +54,14 @@ export function directoryNoticeRoute(
       return boardUuid ? { kind: 'review', boardUuid } : null;
     case 'board_report_resolved':
       // A deleted board has nothing left to open.
-      if (notice?.outcome === 'deleted') return null;
+      if (notice?.outcome === 'deleted') {
+        return null;
+      }
       return boardUuid ? { kind: 'board', boardUuid, relistGym: null } : null;
     case 'board_removed_from_gym':
-      if (!boardUuid) return null;
+      if (!boardUuid) {
+        return null;
+      }
       // A relist request goes to the staff of the gym that removed the board,
       // so it is offered only when that gym's staff did it. A moderator's
       // removal is not theirs to undo, and a notice without its gym has no

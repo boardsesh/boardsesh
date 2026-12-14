@@ -27,11 +27,15 @@ function WallDisplayEntryComponent({ onBeforeNavigate }: WallDisplayEntryProps) 
 
   const handleOpen = useCallback(() => {
     void onBeforeNavigate().then((sheetClosed) => {
-      if (sheetClosed) router.push(WALL_DISPLAY_HREF);
+      if (sheetClosed) {
+        router.push(WALL_DISPLAY_HREF);
+      }
     });
   }, [onBeforeNavigate]);
 
-  if (!isTablet) return null;
+  if (!isTablet) {
+    return null;
+  }
 
   return (
     <View testID="board-sheet-wall-display" style={styles.root}>

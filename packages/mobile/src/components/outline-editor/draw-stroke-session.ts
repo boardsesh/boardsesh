@@ -32,7 +32,9 @@ export function clearOwnedStroke(
   strokeId: number,
 ): void {
   'worklet';
-  if (previewIdSV.value !== strokeId) return;
+  if (previewIdSV.value !== strokeId) {
+    return;
+  }
   pointsSV.value = [];
   previewIdSV.value = 0;
 }
@@ -60,7 +62,11 @@ export function releaseOwnedStroke(
   strokeId: number,
 ): void {
   'worklet';
-  if (previewIdSV.value !== strokeId) return;
-  if (activeIdSV.value === strokeId) activeIdSV.value = 0;
+  if (previewIdSV.value !== strokeId) {
+    return;
+  }
+  if (activeIdSV.value === strokeId) {
+    activeIdSV.value = 0;
+  }
   clearOwnedStroke(pointsSV, previewIdSV, strokeId);
 }

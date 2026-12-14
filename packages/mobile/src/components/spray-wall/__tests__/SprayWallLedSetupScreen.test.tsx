@@ -320,7 +320,9 @@ function advanceToWiring() {
   next(); // LED positions
   next(); // holds and LEDs
   next(); // cable pattern
-  if (screen.queryByText('sprayLedSetup.holdLedsAboveTitle')) next();
+  if (screen.queryByText('sprayLedSetup.holdLedsAboveTitle')) {
+    next();
+  }
   next(); // cable start
   next(); // initial skip
   next(); // cable editor
@@ -337,7 +339,9 @@ function back() {
 let resolveConfirm: ((confirmed: boolean) => void) | undefined;
 async function respondToConfirm(confirmed: boolean) {
   const resolve = resolveConfirm;
-  if (!resolve) throw new Error('No confirmation to answer');
+  if (!resolve) {
+    throw new Error('No confirmation to answer');
+  }
   resolveConfirm = undefined;
   await act(async () => resolve(confirmed));
 }
@@ -759,7 +763,9 @@ describe('SprayWallLedSetupScreen', () => {
     await act(async () => {});
     tap(holes[1]);
     await act(async () => {});
-    if (undo) fireEvent.click(button('undo'));
+    if (undo) {
+      fireEvent.click(button('undo'));
+    }
     back();
     expect(field('initialSkipLabel').value).toBe('3');
     const beforeNext = assignLedIndices(lastSaved().wiring!);
@@ -1224,14 +1230,18 @@ describe('SprayWallLedSetupScreen', () => {
       const grid = { ...savedLayout(), pattern: 'grid' as const, rows: 2, columns: 2 };
       grid.holes = generateTnutGrid(grid);
       const generated = createLedStripes(grid, orientation, 3);
-      if (generated === 'capacity') throw new Error('fixture capacity');
+      if (generated === 'capacity') {
+        throw new Error('fixture capacity');
+      }
       const [first, second] = generated.ledStripes!.stripes;
       const moved = moveLedStripeEndpoint(generated, first.id, 'start', {
         x: first.start.x + 0.03,
         y: first.start.y + 0.04,
       });
       const resized = setLedStripeCount(moved, second.id, 5);
-      if (resized === 'capacity') throw new Error('fixture capacity');
+      if (resized === 'capacity') {
+        throw new Error('fixture capacity');
+      }
       const firstOrder = [...resized.ledStripes!.stripes[0].ledIds].reverse();
       const secondOrder = resized.ledStripes!.stripes[1].ledIds;
       const edited: TnutLayout = {
@@ -1278,12 +1288,16 @@ describe('SprayWallLedSetupScreen', () => {
         const grid = { ...savedLayout(), pattern: 'grid' as const, rows: 2, columns: 2 };
         grid.holes = generateTnutGrid(grid);
         const striped = createLedStripes(grid, orientation, 3);
-        if (striped === 'capacity') throw new Error('fixture capacity');
+        if (striped === 'capacity') {
+          throw new Error('fixture capacity');
+        }
         await growStripGrid(striped);
         next();
         expect(screen.getByText('sprayLedSetup.stripeConfigTitle')).toBeTruthy();
         next();
-        if (controls.confirm.mock.calls.length) await respondToConfirm(true);
+        if (controls.confirm.mock.calls.length) {
+          await respondToConfirm(true);
+        }
         expect(screen.getByText('sprayLedSetup.stripeEditorTitle')).toBeTruthy();
         const rebuilt = lastSaved();
         expect(rebuilt.rows).toBe(3);
@@ -1490,7 +1504,9 @@ describe('SprayWallLedSetupScreen', () => {
 
     it('preserves custom cable order, skips and strip edits through Next, save and reopen', async () => {
       const striped = createLedStripes({ ...savedLayout(), rows: 2, columns: 2 }, 'vertical', 3);
-      if (striped === 'capacity') throw new Error('fixture capacity');
+      if (striped === 'capacity') {
+        throw new Error('fixture capacity');
+      }
       const [first, second] = striped.ledStripes!.stripes;
       const firstOrder = [...first.ledIds].reverse();
       const wiring = {
@@ -1531,7 +1547,9 @@ describe('SprayWallLedSetupScreen', () => {
 
     it('keeps per-strip counts when revisiting unchanged global configuration', async () => {
       const striped = createLedStripes({ ...savedLayout(), rows: 2, columns: 2 }, 'horizontal', 3);
-      if (striped === 'capacity') throw new Error('fixture capacity');
+      if (striped === 'capacity') {
+        throw new Error('fixture capacity');
+      }
       storage.load.mockResolvedValue(striped);
       await openOnLedStep();
       next();
@@ -1550,7 +1568,9 @@ describe('SprayWallLedSetupScreen', () => {
 
     it('asks before restarting strips and preserves the saved cable on cancel', async () => {
       const striped = createLedStripes({ ...savedLayout(), rows: 2, columns: 2 }, 'vertical', 3);
-      if (striped === 'capacity') throw new Error('fixture capacity');
+      if (striped === 'capacity') {
+        throw new Error('fixture capacity');
+      }
       const wiring = {
         direction: 'custom' as const,
         startCorner: 'tl' as const,
@@ -1579,8 +1599,12 @@ describe('SprayWallLedSetupScreen', () => {
       storage.load.mockResolvedValue({ ...savedLayout(), pattern, ledPlacement: 'sides' });
       await open();
       next();
-      if (pattern === 'offset') next();
-      if (pattern !== 'custom') next();
+      if (pattern === 'offset') {
+        next();
+      }
+      if (pattern !== 'custom') {
+        next();
+      }
       next();
       await screen.findByText('sprayLedSetup.ledHint');
       expect(radio('ledCenter')).toBeTruthy();
@@ -1658,7 +1682,9 @@ describe('SprayWallLedSetupScreen', () => {
       storage.load.mockResolvedValue({ ...savedLayout(), pattern });
       await open();
       next();
-      if (pattern === 'offset') next();
+      if (pattern === 'offset') {
+        next();
+      }
       next();
       next();
       await screen.findByText('sprayLedSetup.ledHint');
@@ -1666,7 +1692,9 @@ describe('SprayWallLedSetupScreen', () => {
       back();
       back();
       back();
-      if (pattern === 'offset') back();
+      if (pattern === 'offset') {
+        back();
+      }
       fireEvent.click(radio('custom'));
       next();
       fireEvent.click(button('add'));
@@ -1685,7 +1713,9 @@ describe('SprayWallLedSetupScreen', () => {
     'keeps an older custom strip setup until a replacement is confirmed (wired=%s)',
     async (wired) => {
       const generated = createLedStripes({ ...savedLayout(), rows: 2, columns: 2 }, 'vertical', 3);
-      if (generated === 'capacity') throw new Error('fixture capacity');
+      if (generated === 'capacity') {
+        throw new Error('fixture capacity');
+      }
       const moved = moveLedStripeEndpoint(generated, generated.ledStripes!.stripes[0].id, 'start', {
         x: 0.18,
         y: 0.04,
@@ -1751,8 +1781,9 @@ describe('SprayWallLedSetupScreen', () => {
       back();
       fireEvent.click(radio(pattern));
       next();
-      if (pattern === 'grid') next();
-      else {
+      if (pattern === 'grid') {
+        next();
+      } else {
         fireEvent.click(button('add'));
         tap({ x: 0.5, y: 0.5 });
       }
@@ -1830,9 +1861,15 @@ describe('SprayWallLedSetupScreen', () => {
 
   it.each(['frame', 'transform'] as const)('ignores saved positions when the photo %s changes', async (changed) => {
     storage.load.mockResolvedValue(savedLayout());
-    if (!backend.source) throw new Error('Missing fixture');
-    if (changed === 'frame') backend.source.frame.width++;
-    if (changed === 'transform') backend.source.homography[2] = 12;
+    if (!backend.source) {
+      throw new Error('Missing fixture');
+    }
+    if (changed === 'frame') {
+      backend.source.frame.width++;
+    }
+    if (changed === 'transform') {
+      backend.source.homography[2] = 12;
+    }
     await open();
     expect(screen.getByText('sprayLedSetup.photoChanged')).toBeTruthy();
     next();
@@ -1843,7 +1880,9 @@ describe('SprayWallLedSetupScreen', () => {
 
   it('keeps the saved setup when a hold edit only publishes a new wall version', async () => {
     storage.load.mockResolvedValue(savedLayout());
-    if (!backend.source) throw new Error('Missing fixture');
+    if (!backend.source) {
+      throw new Error('Missing fixture');
+    }
     backend.source.versionId++;
     await open();
     expect(screen.queryByText('sprayLedSetup.photoChanged')).toBeNull();
@@ -1928,7 +1967,9 @@ describe('SprayWallLedSetupScreen', () => {
       next();
       await screen.findByText('sprayLedSetup.ledHint');
       next();
-      if (resolveConfirm) await respondToConfirm(true);
+      if (resolveConfirm) {
+        await respondToConfirm(true);
+      }
       expect(lastSaved().tnutLeds).toEqual([]);
     });
 
@@ -2007,12 +2048,16 @@ describe('SprayWallLedSetupScreen', () => {
       const original = controls.editor!.holes[0];
       fireEvent.click(button('movePoint'));
       act(() => controls.canvas?.onMove?.(original, { x: original.x + 0.01, y: original.y + 0.01 }, 500, 700));
-      if (undo) fireEvent.click(button('undo'));
+      if (undo) {
+        fireEvent.click(button('undo'));
+      }
       next();
       await screen.findByText('sprayLedSetup.ledHint');
       expect(storage.save).not.toHaveBeenCalled();
       next();
-      if (resolveConfirm) await respondToConfirm(true);
+      if (resolveConfirm) {
+        await respondToConfirm(true);
+      }
       expect(lastSaved().ledPositions!.length).toBeGreaterThanOrEqual(9);
       expect(lastSaved().wiring).toEqual(saved.wiring);
     });
@@ -2066,7 +2111,9 @@ describe('SprayWallLedSetupScreen', () => {
         storage.load.mockResolvedValue({ ...saved, ledPositions: generateLedPositions(saved) });
         await open();
         next();
-        if (placement === 'alternating') next();
+        if (placement === 'alternating') {
+          next();
+        }
         next();
         next();
         await screen.findByText('sprayLedSetup.ledHint');
@@ -2111,7 +2158,9 @@ describe('SprayWallLedSetupScreen', () => {
       saved.wiring = { ...createWiring(saved.ledPositions, 'horizontal', 'tl', saved), initialSkip: 2 };
       await growGrid(saved, 5);
       next();
-      if (controls.confirm.mock.calls.length) await respondToConfirm(true);
+      if (controls.confirm.mock.calls.length) {
+        await respondToConfirm(true);
+      }
       await waitFor(() => expect(storage.save).toHaveBeenCalled());
       const expanded = lastSaved();
       expect(expanded.ledPositions?.some((led) => led.aboveHole)).toBe(true);

@@ -84,7 +84,9 @@ export function toRingPoints(flat: readonly number[]): RingPoint[] {
 
 /** Signed shoelace area and centroid of a polygon. Zero area falls back to the vertex mean. */
 export function polygonCentroidAndArea(points: RingPoint[]): { cx: number; cy: number; area: number } {
-  if (points.length === 0) return { cx: 0, cy: 0, area: 0 };
+  if (points.length === 0) {
+    return { cx: 0, cy: 0, area: 0 };
+  }
   let twiceArea = 0;
   let centroidX = 0;
   let centroidY = 0;
@@ -142,14 +144,18 @@ export function radiusForRing(points: RingPoint[], cx: number, cy: number, area:
  * the same ring a board would.
  */
 export function holdFromStroke(points: RingPoint[]): HoldFromStrokeResult {
-  if (points.length < 3) return { ok: false, reason: 'too-few-points' };
+  if (points.length < 3) {
+    return { ok: false, reason: 'too-few-points' };
+  }
   const { cx, cy, area } = polygonCentroidAndArea(points);
   const r = radiusForRing(points, cx, cy, area);
   if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(r)) {
     return { ok: false, reason: 'out-of-bounds' };
   }
   const result = buildOutlineRing(points, { id: 0, cx, cy, r });
-  if (!result.ok) return result;
+  if (!result.ok) {
+    return result;
+  }
   return { ok: true, hold: { cx, cy, r, outline: result.outline } };
 }
 
@@ -215,10 +221,18 @@ function segmentsIntersect(firstStart: RingPoint, firstEnd: RingPoint, secondSta
   ) {
     return true;
   }
-  if (turnA === 0 && onSegment(firstStart, firstEnd, secondStart)) return true;
-  if (turnB === 0 && onSegment(firstStart, firstEnd, secondEnd)) return true;
-  if (turnC === 0 && onSegment(secondStart, secondEnd, firstStart)) return true;
-  if (turnD === 0 && onSegment(secondStart, secondEnd, firstEnd)) return true;
+  if (turnA === 0 && onSegment(firstStart, firstEnd, secondStart)) {
+    return true;
+  }
+  if (turnB === 0 && onSegment(firstStart, firstEnd, secondEnd)) {
+    return true;
+  }
+  if (turnC === 0 && onSegment(secondStart, secondEnd, firstStart)) {
+    return true;
+  }
+  if (turnD === 0 && onSegment(secondStart, secondEnd, firstEnd)) {
+    return true;
+  }
   return false;
 }
 
@@ -238,9 +252,13 @@ function cornersAreCollinear(points: RingPoint[]): boolean {
       farthest = point;
     }
   }
-  if (farthestDistance === 0) return true;
+  if (farthestDistance === 0) {
+    return true;
+  }
   for (const point of points) {
-    if (Math.abs(turn(origin, farthest, point)) / farthestDistance > POLYGON_DUPLICATE_BOARD_PX) return false;
+    if (Math.abs(turn(origin, farthest, point)) / farthestDistance > POLYGON_DUPLICATE_BOARD_PX) {
+      return false;
+    }
   }
   return true;
 }
@@ -256,7 +274,9 @@ function cornersAreCollinear(points: RingPoint[]): boolean {
  */
 export function polygonSelfOverlaps(points: RingPoint[]): boolean {
   const count = points.length;
-  if (count < 3) return false;
+  if (count < 3) {
+    return false;
+  }
   for (let first = 0; first < count; first += 1) {
     const firstStart = points[first];
     const firstEnd = points[(first + 1) % count];
@@ -264,11 +284,17 @@ export function polygonSelfOverlaps(points: RingPoint[]): boolean {
     // Adjacent pair (first, first + 1): only a fold-back can overlap them.
     const foldX = (firstEnd[0] - firstStart[0]) * (following[0] - firstEnd[0]);
     const foldY = (firstEnd[1] - firstStart[1]) * (following[1] - firstEnd[1]);
-    if (turn(firstStart, firstEnd, following) === 0 && foldX + foldY < 0) return true;
+    if (turn(firstStart, firstEnd, following) === 0 && foldX + foldY < 0) {
+      return true;
+    }
     for (let second = first + 2; second < count; second += 1) {
       // The closing edge (count - 1) shares corner 0 with edge 0.
-      if (first === 0 && second === count - 1) continue;
-      if (segmentsIntersect(firstStart, firstEnd, points[second], points[(second + 1) % count])) return true;
+      if (first === 0 && second === count - 1) {
+        continue;
+      }
+      if (segmentsIntersect(firstStart, firstEnd, points[second], points[(second + 1) % count])) {
+        return true;
+      }
     }
   }
   return false;
@@ -302,23 +328,35 @@ export function holdFromPolygon(vertices: RingPoint[]): HoldFromStrokeResult {
   const corners: RingPoint[] = [];
   for (const vertex of vertices) {
     const previous = corners[corners.length - 1];
-    if (previous && isDuplicate(previous, vertex)) continue;
+    if (previous && isDuplicate(previous, vertex)) {
+      continue;
+    }
     corners.push(vertex);
   }
   // A trailing corner on top of the first is the ring closing itself — stored
   // rings are implicitly closed, so it would only add a zero-length edge.
-  while (corners.length > 1 && isDuplicate(corners[corners.length - 1], corners[0])) corners.pop();
+  while (corners.length > 1 && isDuplicate(corners[corners.length - 1], corners[0])) {
+    corners.pop();
+  }
 
   // Corners on one line are too few for a hold however many there are — checked
   // before the overlap test, which would otherwise read the line doubling back
   // on itself as a fold.
-  if (corners.length < 3 || cornersAreCollinear(corners)) return { ok: false, reason: 'too-few-points' };
-  if (corners.length > POLYGON_MAX_VERTICES) return { ok: false, reason: 'too-complex' };
+  if (corners.length < 3 || cornersAreCollinear(corners)) {
+    return { ok: false, reason: 'too-few-points' };
+  }
+  if (corners.length > POLYGON_MAX_VERTICES) {
+    return { ok: false, reason: 'too-complex' };
+  }
   // Before the area test: a symmetric bow-tie's two lobes cancel to zero signed
   // area, and "too few corners" would send the climber the wrong way.
-  if (polygonSelfOverlaps(corners)) return { ok: false, reason: 'self-overlap' };
+  if (polygonSelfOverlaps(corners)) {
+    return { ok: false, reason: 'self-overlap' };
+  }
   const { cx, cy, area } = polygonCentroidAndArea(corners);
-  if (!(area >= POLYGON_MIN_AREA_BOARD_PX2)) return { ok: false, reason: 'too-few-points' };
+  if (!(area >= POLYGON_MIN_AREA_BOARD_PX2)) {
+    return { ok: false, reason: 'too-few-points' };
+  }
 
   const r = radiusForRing(corners, cx, cy, area);
   if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(r)) {
@@ -329,9 +367,15 @@ export function holdFromPolygon(vertices: RingPoint[]): HoldFromStrokeResult {
   const radiusRing = closeRing(
     roundRing(boardRingToRadiusUnits(flattenRing(corners), { id: 0, cx, cy, r }), OUTLINE_DECIMALS),
   );
-  if (radiusRing.length < MIN_RING_NUMBERS) return { ok: false, reason: 'too-few-points' };
-  if (!isValidOutlineRing(radiusRing)) return { ok: false, reason: 'out-of-bounds' };
-  if (!ringCoversCentre(radiusRing)) return { ok: false, reason: 'centre-outside' };
+  if (radiusRing.length < MIN_RING_NUMBERS) {
+    return { ok: false, reason: 'too-few-points' };
+  }
+  if (!isValidOutlineRing(radiusRing)) {
+    return { ok: false, reason: 'out-of-bounds' };
+  }
+  if (!ringCoversCentre(radiusRing)) {
+    return { ok: false, reason: 'centre-outside' };
+  }
 
   return { ok: true, hold: { cx, cy, r, outline: radiusRing } };
 }
@@ -361,7 +405,9 @@ export function clampPointToPhoto(
 /** The wall's own hold size, for a hold placed where there is nothing to measure. */
 export function defaultHoldRadius(holds: readonly HoldGeometry[], boardWidth: number): number {
   const radii = holds.map((hold) => hold.r).filter((radius) => radius > 0);
-  if (radii.length === 0) return Math.max(MIN_HOLD_RADIUS_BOARD_PX, boardWidth * DEFAULT_RADIUS_FRACTION_OF_WIDTH);
+  if (radii.length === 0) {
+    return Math.max(MIN_HOLD_RADIUS_BOARD_PX, boardWidth * DEFAULT_RADIUS_FRACTION_OF_WIDTH);
+  }
   radii.sort((left, right) => left - right);
   const middle = Math.floor(radii.length / 2);
   return radii.length % 2 === 0 ? (radii[middle - 1] + radii[middle]) / 2 : radii[middle];
@@ -400,7 +446,9 @@ export function holdBoundaryPoints(hold: HoldGeometry, circleSamples = 24): Ring
  * neighbours to everything that reads `r`.
  */
 export function convexHull(points: RingPoint[]): RingPoint[] {
-  if (points.length < 3) return [...points];
+  if (points.length < 3) {
+    return [...points];
+  }
   const sorted = [...points].sort((left, right) => left[0] - right[0] || left[1] - right[1]);
 
   const cross = (origin: RingPoint, from: RingPoint, to: RingPoint): number =>
@@ -409,7 +457,9 @@ export function convexHull(points: RingPoint[]): RingPoint[] {
   const build = (ordered: RingPoint[]): RingPoint[] => {
     const chain: RingPoint[] = [];
     for (const point of ordered) {
-      while (chain.length >= 2 && cross(chain[chain.length - 2], chain[chain.length - 1], point) <= 0) chain.pop();
+      while (chain.length >= 2 && cross(chain[chain.length - 2], chain[chain.length - 1], point) <= 0) {
+        chain.pop();
+      }
       chain.push(point);
     }
     chain.pop();
@@ -429,10 +479,14 @@ export function convexHull(points: RingPoint[]): RingPoint[] {
  */
 export function mergeHoldGeometry(first: HoldGeometry, second: HoldGeometry): HoldGeometry | null {
   const hull = convexHull([...holdBoundaryPoints(first), ...holdBoundaryPoints(second)]);
-  if (hull.length < 3) return null;
+  if (hull.length < 3) {
+    return null;
+  }
   const { cx, cy, area } = polygonCentroidAndArea(hull);
   const r = radiusForRing(hull, cx, cy, area);
-  if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(r)) return null;
+  if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(r)) {
+    return null;
+  }
   const result = buildOutlineRing(hull, { id: 0, cx, cy, r });
   // A hull too detailed to store is not a reason to refuse the merge: the two
   // holds still become one, drawn as the circle that covers them both.
@@ -465,11 +519,17 @@ export function holdAtPoint<T extends HoldGeometry & { id: number }>(
   for (const hold of holds) {
     const distance = Math.hypot(x - hold.cx, y - hold.cy);
     if (distance <= hold.r) {
-      if (!smallestContaining || hold.r < smallestContaining.r) smallestContaining = hold;
+      if (!smallestContaining || hold.r < smallestContaining.r) {
+        smallestContaining = hold;
+      }
       continue;
     }
-    if (smallestContaining) continue;
-    if (distance > Math.max(hold.r * HIT_RADIUS_MULTIPLE, fallbackRadius)) continue;
+    if (smallestContaining) {
+      continue;
+    }
+    if (distance > Math.max(hold.r * HIT_RADIUS_MULTIPLE, fallbackRadius)) {
+      continue;
+    }
     if (distance < nearestDistance) {
       nearestDistance = distance;
       nearest = hold;
@@ -547,9 +607,13 @@ export function holdRadiusBounds(median: number, photoWidth: number, photoHeight
   const min = Math.max(MIN_HOLD_RADIUS_BOARD_PX, safeMedian * RESIZE_MIN_MEDIAN_FRACTION);
   let max = safeMedian > 0 ? safeMedian * RESIZE_MAX_MEDIAN_MULTIPLE : Infinity;
   const shorterSide = Math.min(photoWidth, photoHeight);
-  if (shorterSide > 0) max = Math.min(max, shorterSide * RESIZE_MAX_PHOTO_FRACTION);
+  if (shorterSide > 0) {
+    max = Math.min(max, shorterSide * RESIZE_MAX_PHOTO_FRACTION);
+  }
   // Nothing to measure against at all is no room to resize, not unlimited room.
-  if (!(max >= min) || !Number.isFinite(max)) max = min;
+  if (!(max >= min) || !Number.isFinite(max)) {
+    max = min;
+  }
   return { min, max };
 }
 
@@ -567,7 +631,9 @@ function gridRadius(stepIndex: number, median: number): number {
 /** The nearest grid size to a radius: `median × 1.05ⁿ`. A radius or median of nothing comes back unchanged. */
 export function snapRadiusToGrid(radius: number, median: number): number {
   'worklet';
-  if (!(median > 0) || !(radius > 0)) return radius;
+  if (!(median > 0) || !(radius > 0)) {
+    return radius;
+  }
   return gridRadius(Math.round(gridPosition(radius, median)), median);
 }
 
@@ -587,7 +653,9 @@ export function stepHoldRadius(
   direction: 1 | -1,
   bounds: HoldRadiusBounds,
 ): number | null {
-  if (!(median > 0) || !(radius > 0)) return null;
+  if (!(median > 0) || !(radius > 0)) {
+    return null;
+  }
   const position = gridPosition(radius, median);
   const lowestStep = Math.ceil(gridPosition(bounds.min, median) - GRID_EPSILON);
   const highestStep = Math.floor(gridPosition(bounds.max, median) + GRID_EPSILON);
@@ -615,7 +683,9 @@ export function stepHoldRadiusBy(
   let current = radius;
   for (let step = 0; step < steps; step += 1) {
     const next = stepHoldRadius(current, median, direction, bounds);
-    if (next == null) break;
+    if (next == null) {
+      break;
+    }
     result = next;
     current = next;
   }
@@ -663,7 +733,9 @@ export function resizeFromDrag(
     magnet = 'median';
   }
   const radius = gridRadius(stepIndex, median);
-  if (radius >= bounds.min && radius <= bounds.max) return { r: radius, stepIndex, magnet, atBound: false };
+  if (radius >= bounds.min && radius <= bounds.max) {
+    return { r: radius, stepIndex, magnet, atBound: false };
+  }
   const clamped = radius < bounds.min ? bounds.min : bounds.max;
   // A hold that started outside the bounds would be clamped AGAINST the drag
   // (dragging a wide merge out would shrink it to the max): it stays the size
@@ -676,7 +748,9 @@ export function resizeFromDrag(
 
 /** The widest side of a flat point list's bounding box, in board px. Zero with no points. */
 export function strokeExtent(flatPoints: readonly number[]): number {
-  if (flatPoints.length < 2) return 0;
+  if (flatPoints.length < 2) {
+    return 0;
+  }
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;

@@ -210,7 +210,9 @@ export const BoardDiscoveryCardView = memo(function BoardDiscoveryCardView({
         return;
       }
       const index = rows.findIndex((row) => row.action === actionName && row.action !== 'climb_here' && !row.disabled);
-      if (index >= 0) runMenuRow(index, 'accessibility');
+      if (index >= 0) {
+        runMenuRow(index, 'accessibility');
+      }
     },
     [rows, handlePress, runMenuRow],
   );
@@ -298,7 +300,9 @@ export const BoardDiscoveryCardView = memo(function BoardDiscoveryCardView({
   );
 
   // No menu on this surface: a plain card, with no anchor to pay for.
-  if (menu === undefined) return <View style={styles.container}>{card}</View>;
+  if (menu === undefined) {
+    return <View style={styles.container}>{card}</View>;
+  }
 
   // The hold anchor stays mounted even when this board has no rows, so a
   // recycled cell moving between a board with a menu and one without keeps its

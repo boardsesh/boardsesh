@@ -103,7 +103,9 @@ function watchInvalidations(queryClient: QueryClient) {
   let browseAtFirstInvalidation: Proposal | undefined;
   vi.spyOn(queryClient, 'invalidateQueries').mockImplementation(async (filters) => {
     keys.push(filters?.queryKey);
-    if (keys.length === 1) browseAtFirstInvalidation = readBrowse(queryClient, 'p1');
+    if (keys.length === 1) {
+      browseAtFirstInvalidation = readBrowse(queryClient, 'p1');
+    }
   });
   return {
     keys,

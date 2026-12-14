@@ -88,7 +88,9 @@ export function QaPickScreen({ presentation = 'prompt' }: { presentation?: 'prom
 
   const refusedPrNumber = useMemo(() => (qaSurfingAvailable() ? readRefusedPrNumber() : null), []);
   const rows = useMemo(() => {
-    if (branches === null) return NO_ROWS;
+    if (branches === null) {
+      return NO_ROWS;
+    }
     return buildQaPickRows({ branches, previews: previewsQuery.data ?? [], refusedPrNumber });
   }, [branches, previewsQuery.data, refusedPrNumber]);
 
@@ -118,11 +120,15 @@ export function QaPickScreen({ presentation = 'prompt' }: { presentation?: 'prom
   const launchPromptShown = isLaunchPrompt && Boolean(profile?.isTester);
   const skipArmedRef = useRef(false);
   useEffect(() => {
-    if (launchPromptShown) skipArmedRef.current = true;
+    if (launchPromptShown) {
+      skipArmedRef.current = true;
+    }
   }, [launchPromptShown]);
   useEffect(
     () => () => {
-      if (skipArmedRef.current && !pickedRef.current) track(QA_PREVIEW_SKIPPED_EVENT, {});
+      if (skipArmedRef.current && !pickedRef.current) {
+        track(QA_PREVIEW_SKIPPED_EVENT, {});
+      }
     },
     [],
   );
@@ -136,7 +142,9 @@ export function QaPickScreen({ presentation = 'prompt' }: { presentation?: 'prom
       // boots is whichever won, and the verdict would be filed against the PR
       // the tester did NOT choose. The disabled rows below are the visible half
       // of the same guard; this is the half that cannot be out-raced.
-      if (!surfingAvailable || surfInFlightRef.current) return;
+      if (!surfingAvailable || surfInFlightRef.current) {
+        return;
+      }
       // A building row has no branch yet. It is rendered unpressable, but say
       // why rather than swallow a tap that reached here anyway.
       if (!row.loadable) {
@@ -180,7 +188,9 @@ export function QaPickScreen({ presentation = 'prompt' }: { presentation?: 'prom
   // each other into two header overrides and two reloads.
   const handleTrySurf = useCallback(
     (prNumber: number) => {
-      if (!surfingAvailable || surfInFlightRef.current) return;
+      if (!surfingAvailable || surfInFlightRef.current) {
+        return;
+      }
       surfInFlightRef.current = true;
       setSurfingPrNumber(prNumber);
       pickedRef.current = true;
@@ -565,8 +575,12 @@ function Chip({ label, tone }: ChipProps) {
 }
 
 function riskColorFor(tone: QaRiskTone, brandColors: { success: string; warning: string; error: string }): string {
-  if (tone === 'low') return brandColors.success;
-  if (tone === 'medium') return brandColors.warning;
+  if (tone === 'low') {
+    return brandColors.success;
+  }
+  if (tone === 'medium') {
+    return brandColors.warning;
+  }
   return brandColors.error;
 }
 

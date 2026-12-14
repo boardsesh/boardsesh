@@ -54,16 +54,21 @@ export function StoryScreen({
   useStoryAppearance(firstParam(params.theme), firstParam(params.variant));
 
   const entry = loadStory(id);
-  if (inTab && entry?.story.tab && entry.story.tab !== tab) return null;
-  if (!entry) return <MissingStory id={id} shot={shot} />;
+  if (inTab && entry?.story.tab && entry.story.tab !== tab) {
+    return null;
+  }
+  if (!entry) {
+    return <MissingStory id={id} shot={shot} />;
+  }
   const captureOrientation = firstParam(params.captureOrientation);
   // Navigation confirms the iOS system prompt in portrait. Do not mount content
   // or collect its asset/layout readiness until the requested capture dimensions.
   if (
     captureOrientation &&
     !((captureOrientation === 'portrait' && height > width) || (captureOrientation === 'landscape' && width > height))
-  )
+  ) {
     return <View style={styles.fill} />;
+  }
   if (entry.story.tab && !inTab) {
     return (
       <Redirect
@@ -113,14 +118,18 @@ function ComponentStoryCanvas({
   const onLayout = useCallback(() => setLaidOut(true), []);
 
   useEffect(() => {
-    if (!focused || !laidOut || !contentReady || !rendererReady || failed) return;
+    if (!focused || !laidOut || !contentReady || !rendererReady || failed) {
+      return;
+    }
     let finalFrame: number | undefined;
     const frame = requestAnimationFrame(() => {
       finalFrame = requestAnimationFrame(() => logReady(entry.id));
     });
     return () => {
       cancelAnimationFrame(frame);
-      if (finalFrame !== undefined) cancelAnimationFrame(finalFrame);
+      if (finalFrame !== undefined) {
+        cancelAnimationFrame(finalFrame);
+      }
     };
   }, [entry.id, shot, focused, laidOut, contentReady, rendererReady, failed]);
 

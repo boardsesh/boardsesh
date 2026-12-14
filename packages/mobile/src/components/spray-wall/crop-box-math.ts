@@ -78,10 +78,18 @@ export function dragCropEdges(
   const movesTop = handle === 'top' || handle === 'topLeft' || handle === 'topRight';
   const movesBottom = handle === 'bottom' || handle === 'bottomLeft' || handle === 'bottomRight';
 
-  if (movesLeft) left = Math.min(start.right - minWidth, Math.max(0, start.left + dx));
-  if (movesRight) right = Math.max(start.left + minWidth, Math.min(bounds.width, start.right + dx));
-  if (movesTop) top = Math.min(start.bottom - minHeight, Math.max(0, start.top + dy));
-  if (movesBottom) bottom = Math.max(start.top + minHeight, Math.min(bounds.height, start.bottom + dy));
+  if (movesLeft) {
+    left = Math.min(start.right - minWidth, Math.max(0, start.left + dx));
+  }
+  if (movesRight) {
+    right = Math.max(start.left + minWidth, Math.min(bounds.width, start.right + dx));
+  }
+  if (movesTop) {
+    top = Math.min(start.bottom - minHeight, Math.max(0, start.top + dy));
+  }
+  if (movesBottom) {
+    bottom = Math.max(start.top + minHeight, Math.min(bounds.height, start.bottom + dy));
+  }
 
   return { left, top, right, bottom };
 }

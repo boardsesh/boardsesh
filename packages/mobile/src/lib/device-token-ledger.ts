@@ -53,7 +53,9 @@ function isUsableUserId(candidate: unknown): candidate is string {
 }
 
 export function usableDeviceTokenEmail(candidate: unknown): string | null {
-  if (typeof candidate !== 'string') return null;
+  if (typeof candidate !== 'string') {
+    return null;
+  }
   const normalised = normaliseAccountEmail(candidate);
   return normalised.length > 0 && normalised.length <= MAX_EMAIL_LENGTH ? normalised : null;
 }
@@ -70,11 +72,17 @@ export function readDeviceTokenFromReply(
   reply: unknown,
   fallbackUserId?: () => string | null | undefined,
 ): { userId: string; token: string } | null {
-  if (!reply || typeof reply !== 'object' || Array.isArray(reply)) return null;
+  if (!reply || typeof reply !== 'object' || Array.isArray(reply)) {
+    return null;
+  }
   const fields = reply as Record<string, unknown>;
-  if (!isUsableDeviceToken(fields.deviceToken)) return null;
+  if (!isUsableDeviceToken(fields.deviceToken)) {
+    return null;
+  }
   const userId = isUsableUserId(fields.userId) ? fields.userId : fallbackUserId?.();
-  if (!isUsableUserId(userId)) return null;
+  if (!isUsableUserId(userId)) {
+    return null;
+  }
   return { userId, token: fields.deviceToken };
 }
 
@@ -84,27 +92,41 @@ export function readDeviceTokenFromReply(
  * and a malformed entry inside a good ledger is skipped on its own.
  */
 export function parseDeviceTokenLedger(stored: string | null): DeviceTokenLedger {
-  if (stored === null) return [];
+  if (stored === null) {
+    return [];
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(stored);
   } catch {
     return [];
   }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return [];
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return [];
+  }
   const envelope = parsed as Record<string, unknown>;
-  if (envelope.v !== LEDGER_FORMAT_VERSION || !Array.isArray(envelope.accounts)) return [];
+  if (envelope.v !== LEDGER_FORMAT_VERSION || !Array.isArray(envelope.accounts)) {
+    return [];
+  }
 
   const accounts: DeviceTokenAccount[] = [];
   const seenUserIds = new Set<string>();
   for (const candidate of envelope.accounts as unknown[]) {
-    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) continue;
+    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+      continue;
+    }
     const entry = candidate as Record<string, unknown>;
-    if (!isUsableUserId(entry.userId) || !isUsableDeviceToken(entry.token)) continue;
-    if (seenUserIds.has(entry.userId)) continue;
+    if (!isUsableUserId(entry.userId) || !isUsableDeviceToken(entry.token)) {
+      continue;
+    }
+    if (seenUserIds.has(entry.userId)) {
+      continue;
+    }
     seenUserIds.add(entry.userId);
     accounts.push({ userId: entry.userId, email: usableDeviceTokenEmail(entry.email), token: entry.token });
-    if (accounts.length === MAX_DEVICE_TOKEN_ACCOUNTS) break;
+    if (accounts.length === MAX_DEVICE_TOKEN_ACCOUNTS) {
+      break;
+    }
   }
   return accounts;
 }
@@ -151,13 +173,21 @@ export function setDeviceTokenAccountEmail(
   email: string,
 ): DeviceTokenLedger {
   const normalised = usableDeviceTokenEmail(email);
-  if (normalised === null) return ledger;
+  if (normalised === null) {
+    return ledger;
+  }
   const account = ledger.find((entry) => entry.userId === userId);
-  if (!account) return ledger;
+  if (!account) {
+    return ledger;
+  }
   const claimedElsewhere = ledger.some((entry) => entry.userId !== userId && entry.email === normalised);
-  if (account.email === normalised && !claimedElsewhere) return ledger;
+  if (account.email === normalised && !claimedElsewhere) {
+    return ledger;
+  }
   return ledger.map((entry) => {
-    if (entry.userId === userId) return { ...entry, email: normalised };
+    if (entry.userId === userId) {
+      return { ...entry, email: normalised };
+    }
     return entry.email === normalised ? { ...entry, email: null } : entry;
   });
 }
@@ -170,6 +200,8 @@ export function forgetDeviceTokenAccount(ledger: DeviceTokenLedger, userId: stri
 /** The token stored for the account signed in to with `email`, or null when none matches. */
 export function chooseDeviceTokenForEmail(ledger: DeviceTokenLedger, email: string): string | null {
   const normalised = usableDeviceTokenEmail(email);
-  if (normalised === null) return null;
+  if (normalised === null) {
+    return null;
+  }
   return ledger.find((account) => account.email === normalised)?.token ?? null;
 }

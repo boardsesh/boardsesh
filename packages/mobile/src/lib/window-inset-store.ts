@@ -43,7 +43,9 @@ function getSnapshot(): number | null {
 }
 
 export function publishWindowInsetBottom(value: number): void {
-  if (windowInsetBottom !== null && Math.abs(windowInsetBottom - value) < PUBLISH_EPSILON) return;
+  if (windowInsetBottom !== null && Math.abs(windowInsetBottom - value) < PUBLISH_EPSILON) {
+    return;
+  }
   windowInsetBottom = value;
   notify();
 }

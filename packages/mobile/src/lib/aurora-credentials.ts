@@ -105,11 +105,21 @@ async function readErrorPayload(response: Response): Promise<{ error?: string; c
 }
 
 function errorCodeForResponse(response: Response, payload: { error?: string; code?: string }): BoardAccountErrorCode {
-  if (payload.code === 'account_already_linked') return 'account_already_linked';
-  if (response.status === 401 && payload.error === 'Invalid Aurora credentials') return 'invalid_credentials';
-  if (response.status === 401) return 'unauthorized';
-  if (response.status === 403) return 'not_allowed';
-  if (response.status === 429) return 'rate_limited';
+  if (payload.code === 'account_already_linked') {
+    return 'account_already_linked';
+  }
+  if (response.status === 401 && payload.error === 'Invalid Aurora credentials') {
+    return 'invalid_credentials';
+  }
+  if (response.status === 401) {
+    return 'unauthorized';
+  }
+  if (response.status === 403) {
+    return 'not_allowed';
+  }
+  if (response.status === 429) {
+    return 'rate_limited';
+  }
   return 'request_failed';
 }
 
@@ -196,7 +206,9 @@ export async function connectKilterAccount(): Promise<KilterConnectResult> {
   try {
     startUrl = await createKilterHandoffStartUrl();
   } catch (error) {
-    if (error instanceof BoardAccountError && error.code === 'not_allowed') return 'not_allowed';
+    if (error instanceof BoardAccountError && error.code === 'not_allowed') {
+      return 'not_allowed';
+    }
     return 'error';
   }
 
@@ -207,13 +219,17 @@ export async function connectKilterAccount(): Promise<KilterConnectResult> {
     return 'error';
   }
 
-  if (result.type !== 'success') return 'cancelled';
+  if (result.type !== 'success') {
+    return 'cancelled';
+  }
 
   const params = parseDeepLinkQueryParams(result.url);
   const status = params.get('status');
   if (status === 'connected') {
     const completion = params.get('completion');
-    if (!completion) return 'error';
+    if (!completion) {
+      return 'error';
+    }
     try {
       await finalizeKilterCredential(completion);
       return 'connected';
@@ -221,9 +237,12 @@ export async function connectKilterAccount(): Promise<KilterConnectResult> {
       // Surface the two codes the caller has dedicated copy for; a duplicate
       // account link comes back as a 409 with `account_already_linked` and must
       // not collapse to the generic 'error'.
-      if (error instanceof BoardAccountError && error.code === 'not_allowed') return 'not_allowed';
-      if (error instanceof BoardAccountError && error.code === 'account_already_linked')
+      if (error instanceof BoardAccountError && error.code === 'not_allowed') {
+        return 'not_allowed';
+      }
+      if (error instanceof BoardAccountError && error.code === 'account_already_linked') {
         return 'account_already_linked';
+      }
       return 'error';
     }
   }
@@ -328,19 +347,29 @@ async function readStreamingImportResponse(
 
   while (true) {
     const { done, value } = await reader.read();
-    if (done) break;
+    if (done) {
+      break;
+    }
 
     buffer += decoder.decode(value, { stream: true });
     const lines = buffer.split('\n');
     buffer = lines.pop() ?? '';
 
     for (const line of lines) {
-      if (!line.trim()) continue;
+      if (!line.trim()) {
+        continue;
+      }
       const event = parseImportEvent(line);
-      if (!event) continue;
+      if (!event) {
+        continue;
+      }
       const eventResult = await handleImportEvent(event, onEvent);
-      if (eventResult.type === 'complete') result = eventResult.result;
-      if (eventResult.type === 'error') throw new Error(eventResult.error);
+      if (eventResult.type === 'complete') {
+        result = eventResult.result;
+      }
+      if (eventResult.type === 'error') {
+        throw new Error(eventResult.error);
+      }
     }
   }
 
@@ -348,12 +377,18 @@ async function readStreamingImportResponse(
     const event = parseImportEvent(buffer);
     if (event) {
       const eventResult = await handleImportEvent(event, onEvent);
-      if (eventResult.type === 'complete') result = eventResult.result;
-      if (eventResult.type === 'error') throw new Error(eventResult.error);
+      if (eventResult.type === 'complete') {
+        result = eventResult.result;
+      }
+      if (eventResult.type === 'error') {
+        throw new Error(eventResult.error);
+      }
     }
   }
 
-  if (!result) throw new Error('import_interrupted');
+  if (!result) {
+    throw new Error('import_interrupted');
+  }
   return result;
 }
 
@@ -365,15 +400,25 @@ async function readTextImportResponse(
   let result: ImportResult | null = null;
 
   for (const line of text.split('\n')) {
-    if (!line.trim()) continue;
+    if (!line.trim()) {
+      continue;
+    }
     const event = parseImportEvent(line);
-    if (!event) continue;
+    if (!event) {
+      continue;
+    }
     const eventResult = await handleImportEvent(event, onEvent);
-    if (eventResult.type === 'complete') result = eventResult.result;
-    if (eventResult.type === 'error') throw new Error(eventResult.error);
+    if (eventResult.type === 'complete') {
+      result = eventResult.result;
+    }
+    if (eventResult.type === 'error') {
+      throw new Error(eventResult.error);
+    }
   }
 
-  if (!result) throw new Error('import_interrupted');
+  if (!result) {
+    throw new Error('import_interrupted');
+  }
   return result;
 }
 
@@ -514,19 +559,29 @@ async function readStreamingMoonBoardImportResponse(
 
   while (true) {
     const { done, value } = await reader.read();
-    if (done) break;
+    if (done) {
+      break;
+    }
 
     buffer += decoder.decode(value, { stream: true });
     const lines = buffer.split('\n');
     buffer = lines.pop() ?? '';
 
     for (const line of lines) {
-      if (!line.trim()) continue;
+      if (!line.trim()) {
+        continue;
+      }
       const event = parseMoonBoardImportEvent(line);
-      if (!event) continue;
+      if (!event) {
+        continue;
+      }
       const eventResult = await handleMoonBoardImportEvent(event, onEvent);
-      if (eventResult.type === 'complete') result = eventResult.result;
-      if (eventResult.type === 'error') throw new Error(normalizeMoonBoardImportErrorCode(eventResult.error));
+      if (eventResult.type === 'complete') {
+        result = eventResult.result;
+      }
+      if (eventResult.type === 'error') {
+        throw new Error(normalizeMoonBoardImportErrorCode(eventResult.error));
+      }
     }
   }
 
@@ -534,12 +589,18 @@ async function readStreamingMoonBoardImportResponse(
     const event = parseMoonBoardImportEvent(buffer);
     if (event) {
       const eventResult = await handleMoonBoardImportEvent(event, onEvent);
-      if (eventResult.type === 'complete') result = eventResult.result;
-      if (eventResult.type === 'error') throw new Error(normalizeMoonBoardImportErrorCode(eventResult.error));
+      if (eventResult.type === 'complete') {
+        result = eventResult.result;
+      }
+      if (eventResult.type === 'error') {
+        throw new Error(normalizeMoonBoardImportErrorCode(eventResult.error));
+      }
     }
   }
 
-  if (!result) throw new Error('moonboard_import_interrupted');
+  if (!result) {
+    throw new Error('moonboard_import_interrupted');
+  }
   return result;
 }
 
@@ -551,15 +612,25 @@ async function readTextMoonBoardImportResponse(
   let result: MoonBoardImportResult | null = null;
 
   for (const line of text.split('\n')) {
-    if (!line.trim()) continue;
+    if (!line.trim()) {
+      continue;
+    }
     const event = parseMoonBoardImportEvent(line);
-    if (!event) continue;
+    if (!event) {
+      continue;
+    }
     const eventResult = await handleMoonBoardImportEvent(event, onEvent);
-    if (eventResult.type === 'complete') result = eventResult.result;
-    if (eventResult.type === 'error') throw new Error(normalizeMoonBoardImportErrorCode(eventResult.error));
+    if (eventResult.type === 'complete') {
+      result = eventResult.result;
+    }
+    if (eventResult.type === 'error') {
+      throw new Error(normalizeMoonBoardImportErrorCode(eventResult.error));
+    }
   }
 
-  if (!result) throw new Error('moonboard_import_interrupted');
+  if (!result) {
+    throw new Error('moonboard_import_interrupted');
+  }
   return result;
 }
 

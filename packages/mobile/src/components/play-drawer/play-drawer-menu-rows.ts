@@ -107,7 +107,9 @@ export function buildPlayDrawerMenuRows(
     let opensGroup = rows.length > 0;
     for (const id of group) {
       const item = itemsById.get(id);
-      if (!item || !isOffered(id, options)) continue;
+      if (!item || !isOffered(id, options)) {
+        continue;
+      }
       rows.push({
         id,
         run: item.run,
@@ -133,6 +135,8 @@ export function resolveQueuedSlotUuid(
   queue: readonly { uuid: string }[],
   displayedQueueItemUuid: string | undefined,
 ): string | undefined {
-  if (displayedQueueItemUuid === undefined) return undefined;
+  if (displayedQueueItemUuid === undefined) {
+    return undefined;
+  }
   return queue.some((queueItem) => queueItem.uuid === displayedQueueItemUuid) ? displayedQueueItemUuid : undefined;
 }

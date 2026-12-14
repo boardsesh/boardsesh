@@ -52,7 +52,9 @@ function frames(from: number, to: number, config: object): { ms: number; value: 
     const ms = frame * FRAME_MS;
     const done = animation.onFrame(animation, ms);
     drawn.push({ ms, value: animation.current });
-    if (done) return drawn;
+    if (done) {
+      return drawn;
+    }
   }
   throw new Error('the spring never finished');
 }
@@ -120,7 +122,9 @@ describe('pagingSpring on Reanimated’s own spring', () => {
   it.each([...FLICKS, ...SLOW, [60, 9000] as [number, number], [300, 0] as [number, number]])(
     'never passes the middle from %s pt at %s pt/s, either way',
     (from, velocity) => {
-      for (const { value } of release(from, velocity).drawn) expect(value).toBeLessThanOrEqual(BOARD + 1e-9);
+      for (const { value } of release(from, velocity).drawn) {
+        expect(value).toBeLessThanOrEqual(BOARD + 1e-9);
+      }
       for (const { value } of frames(-from, -BOARD, pagingSpring(-from, -BOARD, -velocity))) {
         expect(value).toBeGreaterThanOrEqual(-BOARD - 1e-9);
       }
@@ -169,7 +173,9 @@ describe('pagingSpring on Reanimated’s own spring', () => {
       [80, -3000],
     ]) {
       const drawn = frames(from, 0, pagingSpring(from, 0, velocity));
-      for (const { value } of drawn) expect(Math.sign(value) * Math.sign(from)).toBeGreaterThanOrEqual(0);
+      for (const { value } of drawn) {
+        expect(Math.sign(value) * Math.sign(from)).toBeGreaterThanOrEqual(0);
+      }
       expect(drawn[drawn.length - 1].ms).toBeLessThanOrEqual(200 + 1e-6);
     }
   });

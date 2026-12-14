@@ -179,7 +179,9 @@ export function useQuickTickForm({
   const [climbedAtEdited, setClimbedAtEdited] = useState(false);
   const markClimbedAtEdited = useCallback((edited: boolean) => {
     hasEditedClimbedAtRef.current = edited;
-    if (!edited) hasPickedTimeRef.current = false;
+    if (!edited) {
+      hasPickedTimeRef.current = false;
+    }
     setClimbedAtEdited(edited);
   }, []);
   // Rendered in the action bar's reserved error slot when the last save attempt
@@ -197,7 +199,9 @@ export function useQuickTickForm({
     // consensus yet, and the climber's grade should be their own. None at another
     // angle either: the consensus is per angle, and outlining 40°'s grade on a
     // 45° tick would steer the climber to the wrong one.
-    if (firstAscent || !atOpeningAngle || !consensusGradeName || !grades) return undefined;
+    if (firstAscent || !atOpeningAngle || !consensusGradeName || !grades) {
+      return undefined;
+    }
     // Fall back to the id behind the name: a label from another source can
     // spell the same grade differently (MoonBoard's 16 was "6a/V3" before it
     // became "6a/V2").
@@ -209,7 +213,9 @@ export function useQuickTickForm({
   // Inverse of consensusDifficultyId: resolve the picked numeric difficulty
   // id back to its human-readable grade name (e.g. "V5") for analytics.
   const resolvedGradeName = useMemo(() => {
-    if (tickState.difficulty == null || !grades) return undefined;
+    if (tickState.difficulty == null || !grades) {
+      return undefined;
+    }
     return grades.find((grade) => grade.difficultyId === tickState.difficulty)?.name;
   }, [tickState.difficulty, grades]);
 
@@ -221,7 +227,9 @@ export function useQuickTickForm({
   // field-completeness at close time — its close-button/pan-down paths never
   // call back into the form, so they can't read tickState directly.
   useEffect(() => {
-    if (!fieldSnapshotRef) return;
+    if (!fieldSnapshotRef) {
+      return;
+    }
     fieldSnapshotRef.current = {
       hasQuality: tickState.quality != null && tickState.quality > 0,
       hasDifficulty: tickState.difficulty != null,
@@ -249,7 +257,9 @@ export function useQuickTickForm({
   useEffect(() => {
     const intervalId = setInterval(() => {
       setMaximumClimbedAtDate(new Date());
-      if (!hasEditedClimbedAtRef.current) setClimbedAt(new Date());
+      if (!hasEditedClimbedAtRef.current) {
+        setClimbedAt(new Date());
+      }
     }, MAXIMUM_CLIMBED_AT_REFRESH_MS);
     return () => clearInterval(intervalId);
   }, []);
@@ -265,7 +275,9 @@ export function useQuickTickForm({
 
   const handleClimbedAtChange = useCallback(
     (next: Date, editedPart: 'date' | 'time' = 'date') => {
-      if (editedPart === 'time') hasPickedTimeRef.current = true;
+      if (editedPart === 'time') {
+        hasPickedTimeRef.current = true;
+      }
       markClimbedAtEdited(true);
       setClimbedAt(next);
     },
@@ -290,7 +302,9 @@ export function useQuickTickForm({
     (status: TickStatus) => {
       // A first-ascent flash or send sets the climb's grade, so it needs one. An
       // attempt sets nothing and goes through.
-      if (status !== 'attempt' && saveBlockedByGrade) return;
+      if (status !== 'attempt' && saveBlockedByGrade) {
+        return;
+      }
       setLastError(null);
 
       // Hoisted out of the fields so the rest timer anchors on the exact instant
@@ -341,7 +355,9 @@ export function useQuickTickForm({
             showToast(tClimbs('mobile.logAscent.savedToast'), 'success');
             // Tell LogAscentSheet this close is a completed save, not an
             // abandon, so its wrapped onClose doesn't fire QuickTickDismissed.
-            if (savedRef) savedRef.current = true;
+            if (savedRef) {
+              savedRef.current = true;
+            }
             onDismiss();
           },
           onFailed: setLastError,

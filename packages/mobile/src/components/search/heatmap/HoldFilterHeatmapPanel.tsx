@@ -43,7 +43,9 @@ export const HoldFilterHeatmapPanel = memo(function HoldFilterHeatmapPanel({
   boardName,
   nudgeBoard,
 }: HoldFilterHeatmapPanelProps) {
-  if (!heatmap.enabled) return null;
+  if (!heatmap.enabled) {
+    return null;
+  }
   if (heatmap.source === 'download') {
     return heatmap.isResolving ? null : (
       <View style={styles.panel}>
@@ -161,8 +163,12 @@ function HeatmapScopeChip({
     // them, so a region-only search still says what it is filtering on. Hold
     // picks never reach here: the hook drops them.
     const boardParts: string[] = [];
-    if (search.boardFilters.onlyBenchmarks) boardParts.push(benchmarkFilterLabel(boardName, t));
-    if (search.boardFilters.zoneBox != null) boardParts.push(t('mobile.zoneFilter.title'));
+    if (search.boardFilters.onlyBenchmarks) {
+      boardParts.push(benchmarkFilterLabel(boardName, t));
+    }
+    if (search.boardFilters.zoneBox != null) {
+      boardParts.push(t('mobile.zoneFilter.title'));
+    }
     const listFiltered =
       hasActiveClimbFilters({
         ...search.filters,

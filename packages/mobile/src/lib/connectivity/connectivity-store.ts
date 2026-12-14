@@ -177,8 +177,12 @@ type MutableState = {
  * fetch of every launch behind a native module.
  */
 function deriveEffectiveOffline(state: MutableState): boolean {
-  if (state.offlineMode) return true;
-  if (state.device === 'offline') return true;
+  if (state.offlineMode) {
+    return true;
+  }
+  if (state.device === 'offline') {
+    return true;
+  }
   const backendCounts = state.detectionEnabled || state.devForcedUnreachable;
   return backendCounts && state.backend === 'unreachable';
 }
@@ -190,12 +194,22 @@ function deriveEffectiveOffline(state: MutableState): boolean {
  * all on an uplink NetInfo already calls dead is the uplink's fault.
  */
 function deriveReason(state: MutableState): ConnectivityReason | null {
-  if (state.offlineMode) return 'offline_mode';
-  if (state.device === 'offline') return 'device_offline';
+  if (state.offlineMode) {
+    return 'offline_mode';
+  }
+  if (state.device === 'offline') {
+    return 'device_offline';
+  }
   const backendCounts = state.detectionEnabled || state.devForcedUnreachable;
-  if (!backendCounts || state.backend !== 'unreachable') return null;
-  if (state.backendVerdict === 'captive_portal') return 'device_offline';
-  if (state.backendVerdict === 'transport' && state.deviceReachability !== 'reachable') return 'device_offline';
+  if (!backendCounts || state.backend !== 'unreachable') {
+    return null;
+  }
+  if (state.backendVerdict === 'captive_portal') {
+    return 'device_offline';
+  }
+  if (state.backendVerdict === 'transport' && state.deviceReachability !== 'reachable') {
+    return 'device_offline';
+  }
   return 'backend_unreachable';
 }
 
@@ -266,7 +280,9 @@ export function createConnectivityStore(deps: ConnectivityStoreDeps): Connectivi
 
   function publish(): void {
     const next = deriveSnapshot(state);
-    if (snapshotsEqual(next, currentSnapshot)) return;
+    if (snapshotsEqual(next, currentSnapshot)) {
+      return;
+    }
     const onlineChanged = next.effectiveOffline !== currentSnapshot.effectiveOffline;
     currentSnapshot = next;
     // React Query first: a component re-rendered by the listeners below may read
@@ -276,7 +292,9 @@ export function createConnectivityStore(deps: ConnectivityStoreDeps): Connectivi
       try {
         deps.onOnlineChange(!next.effectiveOffline);
       } catch (error) {
-        if (__DEV__) console.warn('[connectivity] online sink threw', error);
+        if (__DEV__) {
+          console.warn('[connectivity] online sink threw', error);
+        }
       }
     }
     for (const listener of listeners) {
@@ -284,7 +302,9 @@ export function createConnectivityStore(deps: ConnectivityStoreDeps): Connectivi
         listener();
       } catch (error) {
         // One bad subscriber must not wedge connectivity for every other one.
-        if (__DEV__) console.warn('[connectivity] subscriber threw', error);
+        if (__DEV__) {
+          console.warn('[connectivity] subscriber threw', error);
+        }
       }
     }
   }
@@ -307,27 +327,39 @@ export function createConnectivityStore(deps: ConnectivityStoreDeps): Connectivi
         snapshot: currentSnapshot,
       });
     } catch (error) {
-      if (__DEV__) console.warn('[connectivity] transition sink threw', error);
+      if (__DEV__) {
+        console.warn('[connectivity] transition sink threw', error);
+      }
     }
   }
 
   function cancelProbeTimer(): void {
-    if (!cancelProbeTimerCallback) return;
+    if (!cancelProbeTimerCallback) {
+      return;
+    }
     cancelProbeTimerCallback();
     cancelProbeTimerCallback = null;
   }
 
   function scheduleNextProbe(): void {
     cancelProbeTimer();
-    if (disposed) return;
+    if (disposed) {
+      return;
+    }
     // Pinned by the dev override: a probe cannot change the answer, so running
     // one forever would be pure noise on the wire.
-    if (state.devForcedUnreachable) return;
-    if (state.backend !== 'unreachable') return;
+    if (state.devForcedUnreachable) {
+      return;
+    }
+    if (state.backend !== 'unreachable') {
+      return;
+    }
     // A backgrounded app, a phone with no network, an explicit offline mode, or
     // the kill switch: nothing to poll for, and polling would burn battery in a
     // pocket.
-    if (!appActive || state.device === 'offline' || state.offlineMode || !state.detectionEnabled) return;
+    if (!appActive || state.device === 'offline' || state.offlineMode || !state.detectionEnabled) {
+      return;
+    }
 
     try {
       const delayMs = nextProbeDelayMs(probeAttempt, deps.random);
@@ -342,7 +374,9 @@ export function createConnectivityStore(deps: ConnectivityStoreDeps): Connectivi
       // for it. We lose this rung; the next request failure, foreground or
       // reconnect re-arms the ladder.
       cancelProbeTimerCallback = null;
-      if (__DEV__) console.warn('[connectivity] probe scheduler threw', error);
+      if (__DEV__) {
+        console.warn('[connectivity] probe scheduler threw', error);
+      }
     }
   }
 
@@ -357,7 +391,9 @@ export function createConnectivityStore(deps: ConnectivityStoreDeps): Connectivi
     state.unreachableSince = null;
     probeAttempt = 0;
     cancelProbeTimer();
-    if (previousBackend === 'unreachable') state.lastRecoveredAt = deps.now();
+    if (previousBackend === 'unreachable') {
+      state.lastRecoveredAt = deps.now();
+    }
 
     publish();
     // Only a real RECOVERY is an edge worth reporting. `unknown → reachable` is
@@ -372,7 +408,9 @@ export function createConnectivityStore(deps: ConnectivityStoreDeps): Connectivi
 
   function markBackendUnreachable(verdict: ProbeVerdict, trigger: ConnectivityTransitionTrigger): void {
     const previousBackend = state.backend;
-    if (previousBackend !== 'unreachable') state.unreachableSince = deps.now();
+    if (previousBackend !== 'unreachable') {
+      state.unreachableSince = deps.now();
+    }
     state.backend = 'unreachable';
     state.backendVerdict = verdict;
 
@@ -388,7 +426,9 @@ export function createConnectivityStore(deps: ConnectivityStoreDeps): Connectivi
     // early return would strand a "checking…" spinner for the rest of the launch.
     const abandonProbe = (): void => {
       state.probing = false;
-      if (!disposed) publish();
+      if (!disposed) {
+        publish();
+      }
     };
 
     // Pinned by the dev override, or the kill switch flipped while this probe
@@ -437,8 +477,12 @@ export function createConnectivityStore(deps: ConnectivityStoreDeps): Connectivi
 
   function runProbe(trigger: ConnectivityTransitionTrigger): Promise<BackendState> {
     const existing = inFlightProbe;
-    if (existing) return existing;
-    if (disposed) return Promise.resolve(state.backend);
+    if (existing) {
+      return existing;
+    }
+    if (disposed) {
+      return Promise.resolve(state.backend);
+    }
 
     cancelProbeTimer();
     state.probing = true;
@@ -462,7 +506,9 @@ export function createConnectivityStore(deps: ConnectivityStoreDeps): Connectivi
           // Superseded by a request that succeeded while this probe was in
           // flight: the server answered more recently than this verdict.
           state.probing = false;
-          if (!disposed) publish();
+          if (!disposed) {
+            publish();
+          }
         }
       } finally {
         // Only one probe is ever in flight (this function returns the existing
@@ -481,7 +527,9 @@ export function createConnectivityStore(deps: ConnectivityStoreDeps): Connectivi
     deviceReachability: DeviceReachability,
     trigger: ConnectivityTransitionTrigger,
   ): void {
-    if (disposed) return;
+    if (disposed) {
+      return;
+    }
     const previousDevice = state.device;
     const previousReachability = state.deviceReachability;
     state.device = device;
@@ -521,9 +569,13 @@ export function createConnectivityStore(deps: ConnectivityStoreDeps): Connectivi
   }
 
   function reportBackendOutcome(outcome: BackendOutcome): void {
-    if (disposed) return;
+    if (disposed) {
+      return;
+    }
     // Pinned by the dev override: real traffic must not lift the simulation.
-    if (state.devForcedUnreachable) return;
+    if (state.devForcedUnreachable) {
+      return;
+    }
 
     if (outcome.kind === 'success') {
       // A request the server actually answered is the cheapest recovery signal
@@ -538,11 +590,15 @@ export function createConnectivityStore(deps: ConnectivityStoreDeps): Connectivi
     state.consecutiveTransportFailures += 1;
     publish();
 
-    if (state.offlineMode || state.device === 'offline' || !state.detectionEnabled) return;
+    if (state.offlineMode || state.device === 'offline' || !state.detectionEnabled) {
+      return;
+    }
     // A known outage already owns the next probe through its backoff ladder.
     // Letting each failing request start its own would replace the ladder with a
     // stampede, exactly when the server can least afford one.
-    if (state.backend === 'unreachable') return;
+    if (state.backend === 'unreachable') {
+      return;
+    }
 
     const now = deps.now();
     if (
@@ -557,7 +613,9 @@ export function createConnectivityStore(deps: ConnectivityStoreDeps): Connectivi
   }
 
   function retryNow(): Promise<BackendState> {
-    if (disposed || state.devForcedUnreachable) return Promise.resolve(state.backend);
+    if (disposed || state.devForcedUnreachable) {
+      return Promise.resolve(state.backend);
+    }
     // A deliberate tap resets the ladder: the climber is telling us to stop
     // waiting, and the next automatic attempt should be the short rung again.
     probeAttempt = 0;
@@ -569,7 +627,9 @@ export function createConnectivityStore(deps: ConnectivityStoreDeps): Connectivi
     // awaited probe — TypeScript would otherwise narrow `state.backend` on the
     // early-return guard below and hold that narrowing across the await.
     const backendUsable = (): boolean => state.backend !== 'unreachable';
-    if (disposed || state.devForcedUnreachable) return backendUsable();
+    if (disposed || state.devForcedUnreachable) {
+      return backendUsable();
+    }
 
     const existing = inFlightProbe;
     if (existing) {
@@ -588,7 +648,9 @@ export function createConnectivityStore(deps: ConnectivityStoreDeps): Connectivi
   }
 
   function setAppActive(active: boolean): void {
-    if (disposed || appActive === active) return;
+    if (disposed || appActive === active) {
+      return;
+    }
     appActive = active;
     if (!active) {
       cancelProbeTimer();
@@ -605,7 +667,9 @@ export function createConnectivityStore(deps: ConnectivityStoreDeps): Connectivi
 
   /** The state machine half of the toggle. Answers whether anything moved. */
   function applyOfflineMode(enabled: boolean): boolean {
-    if (disposed || state.offlineMode === enabled) return false;
+    if (disposed || state.offlineMode === enabled) {
+      return false;
+    }
     state.offlineMode = enabled;
     if (!enabled) {
       // Leaving offline mode: nothing we believed about the server while nobody
@@ -624,7 +688,9 @@ export function createConnectivityStore(deps: ConnectivityStoreDeps): Connectivi
     }
     // Guarded like the ladder itself: with no uplink, or with detection killed,
     // there is nothing a probe could tell us.
-    if (state.device !== 'offline' && state.detectionEnabled) void runProbe('offline_mode_off');
+    if (state.device !== 'offline' && state.detectionEnabled) {
+      void runProbe('offline_mode_off');
+    }
     return true;
   }
 
@@ -636,18 +702,24 @@ export function createConnectivityStore(deps: ConnectivityStoreDeps): Connectivi
     // switch goes on, so read after the fact it would say the same thing on
     // every event and could never distinguish the outage escape hatch.
     const reasonBefore = currentSnapshot.reason;
-    if (!applyOfflineMode(enabled)) return;
+    if (!applyOfflineMode(enabled)) {
+      return;
+    }
     try {
       deps.onOfflineModeChange?.({ enabled, source, reasonBefore });
     } catch (error) {
       // The state already moved and the UI already re-rendered. A binding that
       // failed to persist or to file the event must not undo that.
-      if (__DEV__) console.warn('[connectivity] offline-mode sink threw', error);
+      if (__DEV__) {
+        console.warn('[connectivity] offline-mode sink threw', error);
+      }
     }
   }
 
   function setDetectionEnabled(enabled: boolean): void {
-    if (disposed || state.detectionEnabled === enabled) return;
+    if (disposed || state.detectionEnabled === enabled) {
+      return;
+    }
     state.detectionEnabled = enabled;
     // Reset on BOTH edges. Off is the kill switch: everything the probes
     // concluded goes with it, so the app behaves exactly as it did before this
@@ -665,12 +737,16 @@ export function createConnectivityStore(deps: ConnectivityStoreDeps): Connectivi
   }
 
   function setDevForcedUnreachable(forced: boolean): void {
-    if (disposed || state.devForcedUnreachable === forced) return;
+    if (disposed || state.devForcedUnreachable === forced) {
+      return;
+    }
     state.devForcedUnreachable = forced;
 
     if (forced) {
       const previousBackend = state.backend;
-      if (previousBackend !== 'unreachable') state.unreachableSince = deps.now();
+      if (previousBackend !== 'unreachable') {
+        state.unreachableSince = deps.now();
+      }
       state.backend = 'unreachable';
       state.backendVerdict = 'db_down';
       cancelProbeTimer();
@@ -770,7 +846,9 @@ const lateBoundDeps: ConnectivityStoreDeps = {
 };
 
 function store(): ConnectivityStoreHandle {
-  if (!singleton) singleton = createConnectivityStore(lateBoundDeps);
+  if (!singleton) {
+    singleton = createConnectivityStore(lateBoundDeps);
+  }
   return singleton;
 }
 
@@ -833,7 +911,9 @@ export function setDevForcedUnreachable(forced: boolean): void {
  * which has no toggle and no native store behind one.
  */
 export function setOfflineMode(enabled: boolean, source: OfflineModeSource): void {
-  if (bindings.offlineModeSupported === false) return;
+  if (bindings.offlineModeSupported === false) {
+    return;
+  }
   store().setOfflineMode(enabled, source);
 }
 

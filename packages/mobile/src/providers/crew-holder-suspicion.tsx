@@ -55,7 +55,9 @@ export function useCrewHolderSuspicion(): string | null {
   refreshRef.current = refresh;
 
   useEffect(() => {
-    if (key === null || key === releasedKey) return undefined;
+    if (key === null || key === releasedKey) {
+      return undefined;
+    }
     const timers = CREW_HOLDER_RETRY_DELAYS_MS.map((delay) =>
       setTimeout(() => refreshRef.current?.('crew-holder-unconfirmed'), delay),
     );

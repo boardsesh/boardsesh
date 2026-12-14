@@ -36,7 +36,9 @@ describe('nextHoldDelay', () => {
 
   it('floors at HOLD_MIN_DELAY_MS no matter how long the hold runs', () => {
     let delay = HOLD_INITIAL_DELAY_MS;
-    for (let i = 0; i < 50; i += 1) delay = nextHoldDelay(delay);
+    for (let i = 0; i < 50; i += 1) {
+      delay = nextHoldDelay(delay);
+    }
     expect(delay).toBe(HOLD_MIN_DELAY_MS);
   });
 

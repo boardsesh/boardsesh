@@ -45,7 +45,9 @@ export function sanitiseSectionOrder<Id extends string>(spec: SectionLayoutSpec<
   const seen = new Set<Id>();
   if (Array.isArray(stored)) {
     for (const candidate of stored) {
-      if (!isKnownSection(spec, candidate) || seen.has(candidate)) continue;
+      if (!isKnownSection(spec, candidate) || seen.has(candidate)) {
+        continue;
+      }
       seen.add(candidate);
       order.push(candidate);
     }
@@ -53,7 +55,9 @@ export function sanitiseSectionOrder<Id extends string>(spec: SectionLayoutSpec<
   const listedDefaults = spec.defaults.order.filter((sectionId) => isKnownSection(spec, sectionId));
   const defaultOrder = [...listedDefaults, ...spec.ids.filter((sectionId) => !listedDefaults.includes(sectionId))];
   defaultOrder.forEach((sectionId, defaultIndex) => {
-    if (seen.has(sectionId)) return;
+    if (seen.has(sectionId)) {
+      return;
+    }
     seen.add(sectionId);
     // Walking the defaults in order, the section before this one is always placed by now.
     const insertAt = defaultIndex === 0 ? 0 : order.indexOf(defaultOrder[defaultIndex - 1]) + 1;
@@ -61,7 +65,9 @@ export function sanitiseSectionOrder<Id extends string>(spec: SectionLayoutSpec<
   });
   // A locked id the spec does not list is ignored rather than allowed to push a real section out.
   const lockedIndex = spec.lockedLast === undefined ? -1 : order.indexOf(spec.lockedLast);
-  if (lockedIndex >= 0) order.push(...order.splice(lockedIndex, 1));
+  if (lockedIndex >= 0) {
+    order.push(...order.splice(lockedIndex, 1));
+  }
   return order;
 }
 
@@ -77,9 +83,13 @@ export function withUnknownSectionsKept<Id extends string>(
   storedOrder: unknown,
 ): string[] {
   const kept: string[] = [...order];
-  if (!Array.isArray(storedOrder)) return kept;
+  if (!Array.isArray(storedOrder)) {
+    return kept;
+  }
   storedOrder.forEach((candidate: unknown, storedIndex) => {
-    if (typeof candidate !== 'string' || isKnownSection(spec, candidate) || kept.includes(candidate)) return;
+    if (typeof candidate !== 'string' || isKnownSection(spec, candidate) || kept.includes(candidate)) {
+      return;
+    }
     let insertAt = 0;
     for (let earlier = storedIndex - 1; earlier >= 0; earlier -= 1) {
       const placedAt = kept.indexOf(storedOrder[earlier]);
@@ -99,9 +109,13 @@ export function unknownSectionVisibility<Id extends string>(
   storedVisible: unknown,
 ): Record<string, boolean> {
   const unknown: Record<string, boolean> = {};
-  if (typeof storedVisible !== 'object' || storedVisible === null) return unknown;
+  if (typeof storedVisible !== 'object' || storedVisible === null) {
+    return unknown;
+  }
   for (const [sectionId, visible] of Object.entries(storedVisible)) {
-    if (!isKnownSection(spec, sectionId) && typeof visible === 'boolean') unknown[sectionId] = visible;
+    if (!isKnownSection(spec, sectionId) && typeof visible === 'boolean') {
+      unknown[sectionId] = visible;
+    }
   }
   return unknown;
 }
@@ -132,7 +146,9 @@ export function canMoveSection<Id extends string>(
 ): boolean {
   const from = layout.order.indexOf(sectionId);
   const to = from + direction;
-  if (from < 0 || to < 0 || to >= layout.order.length) return false;
+  if (from < 0 || to < 0 || to >= layout.order.length) {
+    return false;
+  }
   return sectionId !== spec.lockedLast && layout.order[to] !== spec.lockedLast;
 }
 
@@ -143,7 +159,9 @@ export function withSectionMoved<Id extends string>(
   sectionId: Id,
   direction: SectionMoveDirection,
 ): SectionLayout<Id> {
-  if (!canMoveSection(spec, layout, sectionId, direction)) return layout;
+  if (!canMoveSection(spec, layout, sectionId, direction)) {
+    return layout;
+  }
   const from = layout.order.indexOf(sectionId);
   const order = [...layout.order];
   order.splice(from, 1);
@@ -156,7 +174,9 @@ export function withSectionVisible<Id extends string>(
   sectionId: Id,
   visible: boolean,
 ): SectionLayout<Id> {
-  if (layout.visible[sectionId] === visible) return layout;
+  if (layout.visible[sectionId] === visible) {
+    return layout;
+  }
   return { ...layout, visible: { ...layout.visible, [sectionId]: visible } };
 }
 
@@ -165,9 +185,13 @@ export function withAllSectionsVisible<Id extends string>(
   layout: SectionLayout<Id>,
   visible: boolean,
 ): SectionLayout<Id> {
-  if (layout.order.every((sectionId) => layout.visible[sectionId] === visible)) return layout;
+  if (layout.order.every((sectionId) => layout.visible[sectionId] === visible)) {
+    return layout;
+  }
   const nextVisible: Record<Id, boolean> = { ...layout.visible };
-  for (const sectionId of layout.order) nextVisible[sectionId] = visible;
+  for (const sectionId of layout.order) {
+    nextVisible[sectionId] = visible;
+  }
   return { ...layout, visible: nextVisible };
 }
 

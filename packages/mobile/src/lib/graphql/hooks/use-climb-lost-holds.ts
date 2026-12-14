@@ -48,9 +48,15 @@ export function useClimbLostHolds(variables: GetClimbLostHoldsQueryVariables | n
   // One object per answer, so a consumer's memo keyed on it only re-runs when
   // the answer changes.
   return useMemo<ClimbLostHoldsState>(() => {
-    if (disabled) return IDLE;
-    if (lostHolds) return { status: 'ready', lostHolds };
-    if (isError) return UNAVAILABLE;
+    if (disabled) {
+      return IDLE;
+    }
+    if (lostHolds) {
+      return { status: 'ready', lostHolds };
+    }
+    if (isError) {
+      return UNAVAILABLE;
+    }
     return LOADING;
   }, [disabled, lostHolds, isError]);
 }

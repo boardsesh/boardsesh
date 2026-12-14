@@ -77,7 +77,9 @@ export function fallbackRadiusAt(boardScale: number, scale: number): number {
 /** Holds → the flat `[id, cx, cy, r, ...]` list a worklet can scan without allocating. */
 export function flattenHitHolds(holds: readonly (HoldGeometry & { id: number })[]): number[] {
   const flat: number[] = [];
-  for (const hold of holds) flat.push(hold.id, hold.cx, hold.cy, hold.r);
+  for (const hold of holds) {
+    flat.push(hold.id, hold.cx, hold.cy, hold.r);
+  }
   return flat;
 }
 
@@ -111,7 +113,9 @@ export function holdIdAtPoint(
     const source = index < 0 && live !== undefined ? live : flat;
     const offset = index < 0 ? 0 : index;
     const id = source[offset];
-    if (source === flat && id === liveId) continue;
+    if (source === flat && id === liveId) {
+      continue;
+    }
     const radius = source[offset + 3];
     const distance = Math.hypot(x - source[offset + 1], y - source[offset + 2]);
     if (distance <= radius) {
@@ -121,8 +125,12 @@ export function holdIdAtPoint(
       }
       continue;
     }
-    if (containingId !== 0) continue;
-    if (distance > Math.max(radius * HIT_RADIUS_MULTIPLE, fallbackRadius)) continue;
+    if (containingId !== 0) {
+      continue;
+    }
+    if (distance > Math.max(radius * HIT_RADIUS_MULTIPLE, fallbackRadius)) {
+      continue;
+    }
     if (distance < nearestDistance) {
       nearestDistance = distance;
       nearestId = id;
@@ -150,8 +158,12 @@ export function selectedDragIdAt(
   fallbackRadius: number,
 ): number {
   'worklet';
-  if (selected.length < HIT_STRIDE) return 0;
-  if (Math.hypot(x - selected[1], y - selected[2]) > Math.max(selected[3], fallbackRadius)) return 0;
+  if (selected.length < HIT_STRIDE) {
+    return 0;
+  }
+  if (Math.hypot(x - selected[1], y - selected[2]) > Math.max(selected[3], fallbackRadius)) {
+    return 0;
+  }
   return holdIdAtPoint(flat, x, y, fallbackRadius, selected) === selected[0] ? selected[0] : 0;
 }
 
@@ -187,12 +199,16 @@ export function strokeReturnsToHead(
   closeTarget: number,
 ): boolean {
   'worklet';
-  if (!(closeTarget > 0) || farthest <= closeTarget) return false;
+  if (!(closeTarget > 0) || farthest <= closeTarget) {
+    return false;
+  }
   const radius = Math.min(closeTarget, CORNERS_CLOSE_EXTENT_FRACTION * farthest);
   const radiusSquared = radius * radius;
   const fromHeadX = headX - fromX;
   const fromHeadY = headY - fromY;
-  if (fromHeadX * fromHeadX + fromHeadY * fromHeadY <= radiusSquared) return false;
+  if (fromHeadX * fromHeadX + fromHeadY * fromHeadY <= radiusSquared) {
+    return false;
+  }
   const segmentX = toX - fromX;
   const segmentY = toY - fromY;
   const lengthSquared = segmentX * segmentX + segmentY * segmentY;
@@ -334,13 +350,21 @@ export function resizeHandleAnchor(
     let covered = false;
     let dotCovered = false;
     for (let rectIndex = 0; rectIndex < avoidRects.length; rectIndex += 1) {
-      if (boxOverlaps(x, y, half, avoidRects[rectIndex])) covered = true;
-      if (boxOverlaps(x, y, 0, avoidRects[rectIndex])) dotCovered = true;
+      if (boxOverlaps(x, y, half, avoidRects[rectIndex])) {
+        covered = true;
+      }
+      if (boxOverlaps(x, y, 0, avoidRects[rectIndex])) {
+        dotCovered = true;
+      }
     }
     const boxInside = x - half >= 0 && y - half >= 0 && x + half <= viewport.width && y + half <= viewport.height;
-    if (boxInside && !covered) return { x, y, ux, uy };
+    if (boxInside && !covered) {
+      return { x, y, ux, uy };
+    }
     const dotInside = x >= 0 && y >= 0 && x <= viewport.width && y <= viewport.height;
-    if (fallbackIndex < 0 && dotInside && !dotCovered) fallbackIndex = index;
+    if (fallbackIndex < 0 && dotInside && !dotCovered) {
+      fallbackIndex = index;
+    }
   }
   const [ux, uy] = HANDLE_DIRECTIONS[fallbackIndex < 0 ? 0 : fallbackIndex];
   return { x: centre.x + ux * distance, y: centre.y + uy * distance, ux, uy };
@@ -433,11 +457,17 @@ export function loupePlacement(
   const leftFits = leftX - half >= 0;
   const rightFits = rightX + half <= width;
   let side: LoupeSide;
-  if (prevSide === 'right' && rightFits) side = 'right';
-  else if (leftFits) side = 'left';
-  else if (rightFits) side = 'right';
+  if (prevSide === 'right' && rightFits) {
+    side = 'right';
+  } else if (leftFits) {
+    side = 'left';
+  } else if (rightFits) {
+    side = 'right';
+  }
   // Neither fits (a host under twice the offset plus the loupe): stay put.
-  else side = prevSide === 'right' ? 'right' : 'left';
+  else {
+    side = prevSide === 'right' ? 'right' : 'left';
+  }
   return {
     x: clampCentre(side === 'left' ? leftX : rightX, minX, maxX),
     y: clampCentre(touchY, minY, maxY),
@@ -558,7 +588,9 @@ export function stepLoupe(
       delayMs: shown ? 0 : LOUPE_DELAY_MS - elapsed,
     };
   }
-  if (track.shown) return { placement, track: { ...track, side: placement.side }, fade: 'keep', delayMs: 0 };
+  if (track.shown) {
+    return { placement, track: { ...track, side: placement.side }, fade: 'keep', delayMs: 0 };
+  }
   const moved = Math.hypot(sample.x - track.startX, sample.y - track.startY);
   const shown = loupeGateOpen(0, moved);
   return {

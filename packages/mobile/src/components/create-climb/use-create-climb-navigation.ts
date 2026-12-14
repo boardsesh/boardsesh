@@ -53,7 +53,9 @@ export function useCreateClimbNavigation({
 
   const navigateToCreate = useCallback(
     (params: Record<string, string>, onActionAccepted?: () => void) => {
-      if (actionInFlightRef.current) return;
+      if (actionInFlightRef.current) {
+        return;
+      }
       actionInFlightRef.current = true;
       onActionAccepted?.();
 

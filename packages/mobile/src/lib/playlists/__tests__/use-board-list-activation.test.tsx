@@ -46,13 +46,17 @@ const describeRow = (row: Row): BoardListRow => ({
 });
 
 function options(): UsePlaylistActivationOptions {
-  if (!mocks.options) throw new Error('usePlaylistActivation was not called');
+  if (!mocks.options) {
+    throw new Error('usePlaylistActivation was not called');
+  }
   return mocks.options;
 }
 
 function viewOnlyBoardFor(climb: Climb) {
   const resolver = options().viewOnlyBoard;
-  if (typeof resolver !== 'function') throw new Error('expected a per-climb resolver');
+  if (typeof resolver !== 'function') {
+    throw new Error('expected a per-climb resolver');
+  }
   return resolver(climb);
 }
 
@@ -188,7 +192,9 @@ describe('useBoardListActivation', () => {
 
     // A track walks the list by position, from the first climb past the rows.
     const trackLoader = options().snapshotListLoader?.();
-    if (!trackLoader) throw new Error('expected a track loader');
+    if (!trackLoader) {
+      throw new Error('expected a track loader');
+    }
     const load = await trackLoader({ offset: 1, count: 100, signal: new AbortController().signal });
 
     expect(loadMore).toHaveBeenCalledTimes(1);
@@ -210,7 +216,9 @@ describe('useBoardListActivation', () => {
       }),
     );
     const trackLoader = options().snapshotListLoader?.();
-    if (!trackLoader) throw new Error('expected a track loader');
+    if (!trackLoader) {
+      throw new Error('expected a track loader');
+    }
 
     listKey = 'filters-b';
     rerender();

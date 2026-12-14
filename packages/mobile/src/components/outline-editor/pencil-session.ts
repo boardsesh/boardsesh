@@ -36,16 +36,22 @@ export function pencilSeenThisSession(): boolean {
 
 /** A Pencil touched or hovered over the wall. True only the first time, so the caller can react once. */
 export function markPencilSeen(): boolean {
-  if (pencilSeen) return false;
+  if (pencilSeen) {
+    return false;
+  }
   pencilSeen = true;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
   return true;
 }
 
 /** Tests only: forget the Pencil, as a fresh launch would. */
 export function resetPencilSessionForTests(): void {
   pencilSeen = false;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 /** A stored override read back: the climber's own choice, or null for "never chose". */
@@ -67,7 +73,9 @@ export function resolvePencilOnly({
   pencilSeen: boolean;
   override: boolean | null;
 }): boolean {
-  if (!tablet) return false;
+  if (!tablet) {
+    return false;
+  }
   return override ?? seen;
 }
 

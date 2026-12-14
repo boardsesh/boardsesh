@@ -21,7 +21,9 @@ export const DiscoverMutedLineText = memo(function DiscoverMutedLineText({
 }) {
   const { grade } = line;
   const detail = showDetail ? line.detail : null;
-  if (!grade && !detail) return null;
+  if (!grade && !detail) {
+    return null;
+  }
   if (grade && !detail) {
     return (
       <Text variant={variant} tone="secondary" accessible={false} importantForAccessibility="no">

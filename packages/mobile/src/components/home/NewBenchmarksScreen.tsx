@@ -70,7 +70,9 @@ export default function NewBenchmarksScreen() {
   // The shelves on screen are seen; a shelf this list did not show keeps its mark.
   const shownFitKeys = useMemo(() => (shelves ? listedFitKeys(shelves) : []), [shelves]);
   useEffect(() => {
-    if (viewerId && shownFitKeys.length > 0) markNewBenchmarksSeen(viewerId, shownFitKeys);
+    if (viewerId && shownFitKeys.length > 0) {
+      markNewBenchmarksSeen(viewerId, shownFitKeys);
+    }
   }, [viewerId, shownFitKeys]);
 
   const openClimb = useOpenNewBenchmark('list');

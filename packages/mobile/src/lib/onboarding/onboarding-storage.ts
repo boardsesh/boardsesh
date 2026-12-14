@@ -31,9 +31,13 @@ export function resumeLinkEmptyDismissalWrites(): void {
 }
 
 export function dismissLinkEmptyPrompt(): Promise<void> {
-  if (!linkEmptyDismissalWritesEnabled) return Promise.resolve();
+  if (!linkEmptyDismissalWritesEnabled) {
+    return Promise.resolve();
+  }
   return enqueueLinkEmptyDismissalOperation(async () => {
-    if (!linkEmptyDismissalWritesEnabled) return;
+    if (!linkEmptyDismissalWritesEnabled) {
+      return;
+    }
     await secureStorePreferences.set(ONBOARDING_LINK_EMPTY_DISMISSED_KEY, true);
   });
 }

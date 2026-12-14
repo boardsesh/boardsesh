@@ -17,9 +17,13 @@ export function createAddressedHandoff<Payload>(): AddressedHandoff<Payload> {
   const subscriptions = new Set<{ handoffId: string; listener: (payload: Payload) => void }>();
   return {
     emit(handoffId, payload) {
-      if (!handoffId) return;
+      if (!handoffId) {
+        return;
+      }
       for (const subscription of subscriptions) {
-        if (subscription.handoffId === handoffId) subscription.listener(payload);
+        if (subscription.handoffId === handoffId) {
+          subscription.listener(payload);
+        }
       }
     },
     subscribe(handoffId, listener) {

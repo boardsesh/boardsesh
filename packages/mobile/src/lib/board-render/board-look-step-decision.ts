@@ -94,38 +94,58 @@ export function isSettledBoardLookReason(reason: BoardLookStepReason): boolean {
  * for real — and trust the first pass to rule itself out.
  */
 export function explainBoardLookStep(input: BoardLookStepInput): BoardLookStepVerdict {
-  if (!input.ready) return { decision: 'wait', reason: 'not_ready' };
+  if (!input.ready) {
+    return { decision: 'wait', reason: 'not_ready' };
+  }
   // Store captures must reach the app, not our onboarding.
 
-  if (!input.settingsLoaded) return { decision: 'wait', reason: 'settings_loading' };
+  if (!input.settingsLoaded) {
+    return { decision: 'wait', reason: 'settings_loading' };
+  }
   // They have already answered this question, in Settings or in a past step.
-  if (input.storedMode !== 'default') return { decision: 'none', reason: 'look_chosen' };
+  if (input.storedMode !== 'default') {
+    return { decision: 'none', reason: 'look_chosen' };
+  }
 
   if (input.topSegment !== undefined && BOARD_LOOK_STEP_BLOCKED_TOP_SEGMENTS.has(input.topSegment)) {
     return { decision: 'none', reason: 'blocked_segment' };
   }
 
-  if (input.stepSeen === undefined) return { decision: 'wait', reason: 'seen_pending' };
-  if (input.stepSeen) return { decision: 'none', reason: 'step_seen' };
+  if (input.stepSeen === undefined) {
+    return { decision: 'wait', reason: 'seen_pending' };
+  }
+  if (input.stepSeen) {
+    return { decision: 'none', reason: 'step_seen' };
+  }
 
   // A custom-scheme link that resolves INTO a tab lands with segments[0] ===
   // '(tabs)', so the segment check above misses it; the cold-start launch URL is
   // the reliable signal that the climber has intent somewhere else.
-  if (input.launchedByDeepLink) return { decision: 'none', reason: 'launched_by_url' };
+  if (input.launchedByDeepLink) {
+    return { decision: 'none', reason: 'launched_by_url' };
+  }
 
   // Nothing of the climber's own to draw. `loading` is "ask me again" — a fresh
   // install sits here until they pick a board — while `unavailable` is a board
   // that will not resolve this launch, and five identical unlit walls would
   // teach nothing about five drawings.
-  if (input.previewStatus === 'loading') return { decision: 'wait', reason: 'preview_loading' };
-  if (input.previewStatus === 'unavailable') return { decision: 'none', reason: 'preview_unavailable' };
+  if (input.previewStatus === 'loading') {
+    return { decision: 'wait', reason: 'preview_loading' };
+  }
+  if (input.previewStatus === 'unavailable') {
+    return { decision: 'none', reason: 'preview_unavailable' };
+  }
 
-  if (input.boardseshRendererAvailable === null) return { decision: 'wait', reason: 'renderer_pending' };
+  if (input.boardseshRendererAvailable === null) {
+    return { decision: 'wait', reason: 'renderer_pending' };
+  }
   // This build cannot draw the thing being offered, so every Aura card
   // would be a classic render under someone else's name. The caller must NOT
   // mark the step seen in this case — the question is still worth asking once
   // they update.
-  if (!input.boardseshRendererAvailable) return { decision: 'none', reason: 'renderer_unavailable' };
+  if (!input.boardseshRendererAvailable) {
+    return { decision: 'none', reason: 'renderer_unavailable' };
+  }
 
   return { decision: 'show', reason: 'never_asked' };
 }

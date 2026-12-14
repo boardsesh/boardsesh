@@ -44,13 +44,17 @@ export function captureSessionStamp(): SessionStamp {
  * login retires the page (or, from signed out, changes the stamp) first.
  */
 export function isSessionStampCurrent(stamp: SessionStamp): boolean {
-  if (isBrowserPageRetired()) return false;
+  if (isBrowserPageRetired()) {
+    return false;
+  }
   const identity = captureConfirmedWebAuthIdentity();
   return (identity?.userId ?? null) === stamp.userId && (identity?.authSessionId ?? null) === stamp.authSessionId;
 }
 
 export function assertBrowserPageLive(): void {
-  if (isBrowserPageRetired()) throw new SessionSupersededError('This page belongs to an account that left');
+  if (isBrowserPageRetired()) {
+    throw new SessionSupersededError('This page belongs to an account that left');
+  }
 }
 
 async function discardBody(response: Response): Promise<void> {
@@ -102,9 +106,13 @@ function markerStateFor(authSessionId: string): typeof markerState {
 
 /** The false marker value the browser holds for a reply sent under `stamp`, or undefined when nothing is wrong or known. */
 function falseMarkerFor(stamp: SessionStamp): string | undefined {
-  if (markerState.off || stamp.authSessionId === null || typeof document === 'undefined') return undefined;
+  if (markerState.off || stamp.authSessionId === null || typeof document === 'undefined') {
+    return undefined;
+  }
   const expected = captureExpectedViewerMarker();
-  if (expected === undefined) return undefined;
+  if (expected === undefined) {
+    return undefined;
+  }
   const state = markerStateFor(stamp.authSessionId);
   const secure = typeof location !== 'undefined' && location.protocol === 'https:';
   const reading = readViewerMarker(document.cookie, secure);
@@ -112,25 +120,39 @@ function falseMarkerFor(stamp: SessionStamp): string | undefined {
     state.seen = true;
     return undefined;
   }
-  if (!state.seen && viewerMarkerSeenAtConfirmation()) state.seen = true;
+  if (!state.seen && viewerMarkerSeenAtConfirmation()) {
+    state.seen = true;
+  }
   // Not armed: this document never saw its own marker. Ignore any value.
-  if (!state.seen) return undefined;
+  if (!state.seen) {
+    return undefined;
+  }
   // Armed: two differing copies are one false value; a missing marker is a sign-out on another host.
-  if (reading.kind === 'conflicted') return CONFLICTED_MARKER;
-  if (reading.kind === 'missing') return ABSENT_MARKER;
+  if (reading.kind === 'conflicted') {
+    return CONFLICTED_MARKER;
+  }
+  if (reading.kind === 'missing') {
+    return ABSENT_MARKER;
+  }
   return reading.value;
 }
 
 /** One shared session read for a false value: another login, the same login confirmed, or nothing proven. */
 function checkFalseMarker(value: string, stamp: SessionStamp): Promise<FalseMarkerOutcome | 'other'> {
   const running = markerState.running.get(value);
-  if (running) return running;
+  if (running) {
+    return running;
+  }
   markerState.checks += 1;
   const check = synchronizeWebSession()
     .catch(() => undefined)
     .then((result): FalseMarkerOutcome | 'other' => {
-      if (markerState.running.get(value) === check) markerState.running.delete(value);
-      if (!isSessionStampCurrent(stamp)) return 'other';
+      if (markerState.running.get(value) === check) {
+        markerState.running.delete(value);
+      }
+      if (!isSessionStampCurrent(stamp)) {
+        return 'other';
+      }
       const outcome: FalseMarkerOutcome =
         result?.status === 'authenticated' &&
         result.userId === stamp.userId &&
@@ -157,9 +179,13 @@ function checkFalseMarker(value: string, stamp: SessionStamp): Promise<FalseMark
  */
 async function viewerMarkerAdmits(stamp: SessionStamp): Promise<boolean> {
   const value = falseMarkerFor(stamp);
-  if (value === undefined) return true;
+  if (value === undefined) {
+    return true;
+  }
   const checked = markerState.outcomes.get(value);
-  if (checked && (checked.outcome === 'same-login' || Date.now() < checked.retryAt)) return true;
+  if (checked && (checked.outcome === 'same-login' || Date.now() < checked.retryAt)) {
+    return true;
+  }
   if (!markerState.running.has(value) && markerState.checks >= MARKER_FALSE_VALUE_LIMIT) {
     markerState.off = true;
     return true;
@@ -182,11 +208,15 @@ export async function admitSessionResponse(response: Response, stamp: SessionSta
   return admitBrowserResponse(
     response,
     () => {
-      if (!isSessionStampCurrent(stamp)) throw new SessionSupersededError();
+      if (!isSessionStampCurrent(stamp)) {
+        throw new SessionSupersededError();
+      }
     },
     async () => {
       // The browser may have switched accounts after fetch received the headers.
-      if (!(await viewerMarkerAdmits(stamp))) throw new SessionSupersededError();
+      if (!(await viewerMarkerAdmits(stamp))) {
+        throw new SessionSupersededError();
+      }
     },
   );
 }

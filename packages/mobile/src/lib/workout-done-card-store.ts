@@ -30,7 +30,9 @@ let holders = 0;
 const listeners = new Set<() => void>();
 
 function emit(): void {
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 export function subscribeWorkoutDoneCard(listener: () => void): () => void {
@@ -42,7 +44,9 @@ export function subscribeWorkoutDoneCard(listener: () => void): () => void {
 
 /** The workout `run` just finished in front of a player: open the card, once per run. */
 export function announceWorkoutDone(run: WorkoutRun): void {
-  if (announcedRun === run) return;
+  if (announcedRun === run) {
+    return;
+  }
   announcedRun = run;
   openRun = run;
   emit();
@@ -50,7 +54,9 @@ export function announceWorkoutDone(run: WorkoutRun): void {
 
 /** Done, the scrim, Android back, or See your workout: closed on every player. */
 export function closeWorkoutDoneCard(): void {
-  if (openRun === null) return;
+  if (openRun === null) {
+    return;
+  }
   openRun = null;
   emit();
 }
@@ -63,10 +69,14 @@ export function holdWorkoutDoneCard(): () => void {
   holders += 1;
   let released = false;
   return () => {
-    if (released) return;
+    if (released) {
+      return;
+    }
     released = true;
     holders = Math.max(0, holders - 1);
-    if (holders === 0) closeWorkoutDoneCard();
+    if (holders === 0) {
+      closeWorkoutDoneCard();
+    }
   };
 }
 

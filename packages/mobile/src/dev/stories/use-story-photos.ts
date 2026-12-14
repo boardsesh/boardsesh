@@ -26,10 +26,14 @@ export function useStoryPhotos(onError?: (error: unknown) => void): readonly str
       }),
     ).then(
       (loaded) => {
-        if (!cancelled) setPhotos(loaded);
+        if (!cancelled) {
+          setPhotos(loaded);
+        }
       },
       (error: unknown) => {
-        if (!cancelled) onError?.(error);
+        if (!cancelled) {
+          onError?.(error);
+        }
       },
     );
     return () => {

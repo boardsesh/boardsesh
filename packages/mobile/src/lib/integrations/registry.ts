@@ -43,7 +43,9 @@ export function runSessionEndExports(summary: SessionSummary, ctx: SessionExport
   });
   for (const integration of getSupportedIntegrations()) {
     const exportHook = integration.autoExportOnSessionEnd;
-    if (!exportHook) continue;
+    if (!exportHook) {
+      continue;
+    }
     void exportHook(summary, ctx).catch((error: unknown) => {
       console.warn(`[integrations] ${integration.id} session-end export failed:`, error);
     });

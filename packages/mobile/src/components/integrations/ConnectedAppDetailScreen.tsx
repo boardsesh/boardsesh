@@ -51,12 +51,16 @@ export function ConnectedAppDetailScreen() {
   // app while the page slides away instead of flashing "not connected".
   const shown = useRef<ConnectedAppDetailView | null>(null);
   const [leaving, setLeaving] = useState(false);
-  if (detail.kind === 'app') shown.current = detail;
+  if (detail.kind === 'app') {
+    shown.current = detail;
+  }
   const visible = leaving && shown.current ? shown.current : detail;
 
   const leave = useCallback(() => {
     setLeaving(true);
-    if (router.canGoBack()) router.back();
+    if (router.canGoBack()) {
+      router.back();
+    }
   }, [router]);
   const { disconnect, disconnecting } = usePartnerAppDisconnect(leave);
 
@@ -78,7 +82,9 @@ export function usePartnerAppDisconnect(onDisconnected: () => void) {
     async (row: ConnectedAppRowView) => {
       const prompt = connectedAppDisconnectPrompt({ name: row.name }, translate);
       const confirmed = await confirm({ ...prompt, destructive: true });
-      if (!confirmed) return;
+      if (!confirmed) {
+        return;
+      }
       setDisconnecting(true);
       mutate(
         { connectionId: row.connectionId },

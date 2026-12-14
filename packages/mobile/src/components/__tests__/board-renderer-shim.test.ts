@@ -37,7 +37,9 @@ vi.mock('expo-file-system', () => ({
     }
     base64(): Promise<string> {
       const contents = probeFiles.get(this.uri);
-      if (contents === undefined) return Promise.reject(new Error(`no such file: ${this.uri}`));
+      if (contents === undefined) {
+        return Promise.reject(new Error(`no such file: ${this.uri}`));
+      }
       return Promise.resolve(contents);
     }
     delete(): void {
@@ -340,7 +342,9 @@ describe('probeBoardseshRendererSupport', () => {
     const usedCacheKeys = renderHolds.mock.calls.map(([, cacheKey]) => cacheKey);
     expect(new Set(usedCacheKeys).size).toBe(2);
     // Not the `v<RENDERER_VERSION>_` prefix the hook's warm-up scan adopts.
-    for (const cacheKey of usedCacheKeys) expect(cacheKey).toMatch(/^boardsesh-probe-/);
+    for (const cacheKey of usedCacheKeys) {
+      expect(cacheKey).toMatch(/^boardsesh-probe-/);
+    }
     expect(deletedProbeFiles).toHaveLength(2);
     expect(probeFiles.size).toBe(0);
   });
@@ -349,7 +353,9 @@ describe('probeBoardseshRendererSupport', () => {
     let renderCount = 0;
     const renderHolds = vi.fn((configJson: string, cacheKey: string) => {
       renderCount += 1;
-      if (renderCount === 2) return Promise.reject(new Error('Out of memory while rasterizing overlay'));
+      if (renderCount === 2) {
+        return Promise.reject(new Error('Out of memory while rasterizing overlay'));
+      }
       const uri = `file:///cache/board-thumbnails/${cacheKey}.png`;
       probeFiles.set(uri, 'transparent-8x8');
       return Promise.resolve(uri);

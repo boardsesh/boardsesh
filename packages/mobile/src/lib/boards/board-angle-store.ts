@@ -78,6 +78,8 @@ export async function resolveBoardAngle(board: {
   angle: number;
   isAngleAdjustable?: boolean | null;
 }): Promise<number> {
-  if (board.isAngleAdjustable === false) return board.angle;
+  if (board.isAngleAdjustable === false) {
+    return board.angle;
+  }
   return (await getStoredBoardAngle(board.uuid)) ?? board.angle;
 }

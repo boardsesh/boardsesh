@@ -29,13 +29,21 @@ export function quantumLightSubject(
 
 /** The row subtitle for a color that cannot light the current climb, and the failed pick's reason. */
 export function targetErrorLabel(reason: QuantumClimbLightTargetError | null, t: TFunction<'common'>): string {
-  if (reason === 'missing-route') return t('lightControl.quantum.routeMissing');
+  if (reason === 'missing-route') {
+    return t('lightControl.quantum.routeMissing');
+  }
   if (reason === 'missing-geometry' || reason === 'missing-led-position') {
     return t('lightControl.quantum.geometryMissing');
   }
-  if (reason === 'multi-frame-unsupported') return t('lightControl.quantum.multiFrameUnsupported');
-  if (reason === 'invalid-frames') return t('lightControl.quantum.invalidFrames');
-  if (reason === 'too-many-diodes') return t('lightControl.quantum.tooManyHolds');
+  if (reason === 'multi-frame-unsupported') {
+    return t('lightControl.quantum.multiFrameUnsupported');
+  }
+  if (reason === 'invalid-frames') {
+    return t('lightControl.quantum.invalidFrames');
+  }
+  if (reason === 'too-many-diodes') {
+    return t('lightControl.quantum.tooManyHolds');
+  }
   return t('lightControl.quantum.noClimb');
 }
 
@@ -59,9 +67,17 @@ export function quantumSheetErrorMessage(
   subject: QuantumLightSubject,
   t: TFunction<'common'>,
 ): string | null {
-  if (!failure) return null;
-  if (failure.action !== 'pick') return t('lightControl.quantum.actionFailed');
-  if (failure.lightSubjectKey !== subject.key) return null;
-  if (!subject.lightable) return targetErrorLabel(subject.targetError, t);
+  if (!failure) {
+    return null;
+  }
+  if (failure.action !== 'pick') {
+    return t('lightControl.quantum.actionFailed');
+  }
+  if (failure.lightSubjectKey !== subject.key) {
+    return null;
+  }
+  if (!subject.lightable) {
+    return targetErrorLabel(subject.targetError, t);
+  }
   return t('lightControl.quantum.actionFailed');
 }

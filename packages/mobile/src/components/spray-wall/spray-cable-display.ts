@@ -38,10 +38,14 @@ export function sprayCableDisplayGeometry(
     for (let index = 1; index < path.length; index++) {
       const fromId = path[index - 1];
       const toId = path[index];
-      if (partnerById.get(fromId) !== toId || skips.get(edgeKey(fromId, toId))) continue;
+      if (partnerById.get(fromId) !== toId || skips.get(edgeKey(fromId, toId))) {
+        continue;
+      }
       const from = byId.get(fromId);
       const to = byId.get(toId);
-      if (!from || !to) continue;
+      if (!from || !to) {
+        continue;
+      }
       const midpoint = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
       byId.set(fromId, midpoint);
       byId.set(toId, midpoint);
@@ -61,11 +65,15 @@ export function sprayCableDisplayGeometry(
     let first = path[0] === endpoints.start;
     for (let index = 1; index < path.length; index++) {
       const fromId = path[index - 1];
-      if (collapsed.has(fromId)) continue;
+      if (collapsed.has(fromId)) {
+        continue;
+      }
       const toId = path[index];
       const from = byId.get(fromId);
       const to = byId.get(toId);
-      if (!from || !to) continue;
+      if (!from || !to) {
+        continue;
+      }
       edges.push({ fromId, toId, from, to, skip: skips.get(edgeKey(fromId, toId)) ?? 0, first });
       first = false;
     }

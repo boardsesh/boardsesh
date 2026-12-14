@@ -58,12 +58,18 @@ export function isLikelyBoardDevice({
     // the device, so trust it. RNBleAdapter always passes an array (possibly
     // empty), so this never loosens Android / new-binary filtering. `null` is
     // NOT vouched and falls through to the name checks below.
-    if (serviceUuids === undefined) return true;
+    if (serviceUuids === undefined) {
+      return true;
+    }
     if (serviceUuids?.some((serviceUuid) => serviceUuid.toLowerCase() === AURORA_SERVICE_UUID)) {
       return true;
     }
-    if (!name) return false;
-    if (parseBoardTypeFromDeviceName(name) !== undefined) return true;
+    if (!name) {
+      return false;
+    }
+    if (parseBoardTypeFromDeviceName(name) !== undefined) {
+      return true;
+    }
     return STRICT_AURORA_SERIAL_SUFFIX.test(name.trim()) && parseSerialNumber(name) !== undefined;
   }
 
@@ -71,6 +77,8 @@ export function isLikelyBoardDevice({
     return true;
   }
 
-  if (!name) return false;
+  if (!name) {
+    return false;
+  }
   return isMoonboardDeviceName(name) || isWoodsDeviceName(name);
 }

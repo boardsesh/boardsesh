@@ -19,7 +19,9 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
       const gate = storage.nextWriteGates.get(key);
       storage.nextWriteGates.delete(key);
       storage.startedWrites(key);
-      if (gate) await gate;
+      if (gate) {
+        await gate;
+      }
       storage.entries.set(key, serializedPreference);
     }),
     removeItem: vi.fn(async (key: string) => {
@@ -91,8 +93,11 @@ async function expectBoardEverywhere(queryClient: QueryClient, expectedBoard: Us
   await expect(getStoredActiveBoard()).resolves.toEqual(expectedBoard);
   const serializedBoard = storage.entries.get(ACTIVE_BOARD_STORAGE_KEY);
   const persistedSnapshot: unknown = serializedBoard ? JSON.parse(serializedBoard) : null;
-  if (expectedBoard) expect(persistedSnapshot).toMatchObject(expectedBoard);
-  else expect(persistedSnapshot).toBeNull();
+  if (expectedBoard) {
+    expect(persistedSnapshot).toMatchObject(expectedBoard);
+  } else {
+    expect(persistedSnapshot).toBeNull();
+  }
 }
 
 describe('angle writes preserve active-board intent order', () => {

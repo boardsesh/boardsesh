@@ -172,7 +172,9 @@ export function BleControlSheetHost({
   // showing Re-light / Disconnect actions that no-op on a dead link. A sheet
   // offering Light every climb stays: that row connects first.
   useEffect(() => {
-    if (!isConnected && visible && !onDrive) onClose();
+    if (!isConnected && visible && !onDrive) {
+      onClose();
+    }
   }, [isConnected, visible, onClose, onDrive]);
 
   // Read without the throwing hook: the root host can mount outside a queue.
@@ -192,7 +194,9 @@ export function BleControlSheetHost({
 
   const lightClimb = targetOnly ? controlClimbTarget : (controlClimbTarget ?? currentClimbQueueItem?.climb);
   const quantumTargetResult = useMemo(() => {
-    if (!quantumActive || !lightClimb || !activeBoard || activeBoard.boardType !== 'quantum') return null;
+    if (!quantumActive || !lightClimb || !activeBoard || activeBoard.boardType !== 'quantum') {
+      return null;
+    }
     return buildQuantumClimbLightTarget(
       lightClimb,
       quantumGeometry,
@@ -225,7 +229,9 @@ export function BleControlSheetHost({
   const noRouteToLight = targetOnly && !lightClimb;
   const quantumRows = useMemo<QuantumLayerControlRow[]>(() => {
     // No route to light (an unsaved editor route): no layer rows at all.
-    if (!quantumPlayer || !quantumPlayers || noRouteToLight) return [];
+    if (!quantumPlayer || !quantumPlayers || noRouteToLight) {
+      return [];
+    }
     return BOARD_LAYER_COLORS.map((color, slot) => {
       const action = deriveQuantumLayerAction(quantumPlayer.controllerUserUuid, color, quantumPlayers, quantumTarget);
       return {
@@ -238,9 +244,13 @@ export function BleControlSheetHost({
     });
   }, [quantumPlayer, quantumPlayers, quantumTarget, noRouteToLight]);
   const quantumRemovals = useMemo<QuantumLayerRemovalRow[]>(() => {
-    if (!quantumPlayer || !quantumPlayers) return [];
+    if (!quantumPlayer || !quantumPlayers) {
+      return [];
+    }
     return quantumPlayers.flatMap((player) => {
-      if (!quantumUuidsEqual(quantumPlayer.controllerUserUuid, player.userId)) return [];
+      if (!quantumUuidsEqual(quantumPlayer.controllerUserUuid, player.userId)) {
+        return [];
+      }
       const color = BOARD_LAYER_COLORS.find((candidate) => quantumLayerColorNumber(candidate) === player.color);
       return [
         {
@@ -254,7 +264,9 @@ export function BleControlSheetHost({
   }, [quantumPlayer, quantumPlayers]);
 
   useEffect(() => {
-    if (!visible || !quantumActive || !quantumActions || !isConnected) return;
+    if (!visible || !quantumActive || !quantumActions || !isConnected) {
+      return;
+    }
     let current = true;
     setBusyAction('refresh');
     setFailure(null);
@@ -262,10 +274,14 @@ export function BleControlSheetHost({
       .refresh()
       // No haptic: a sheet presenting does not buzz, so neither does its refresh.
       .catch(() => {
-        if (current) setFailure({ action: 'refresh' });
+        if (current) {
+          setFailure({ action: 'refresh' });
+        }
       })
       .finally(() => {
-        if (current) setBusyAction(null);
+        if (current) {
+          setBusyAction(null);
+        }
       });
     return () => {
       current = false;
@@ -274,7 +290,9 @@ export function BleControlSheetHost({
 
   const handleQuantumLayerPress = useCallback(
     (row: QuantumLayerControlRow) => {
-      if (!quantumActions || busyAction !== null || !quantumTarget || !row.canPick) return;
+      if (!quantumActions || busyAction !== null || !quantumTarget || !row.canPick) {
+        return;
+      }
       setBusyAction(row.slot);
       setFailure(null);
       const opening = sheetOpeningRef.current;
@@ -288,17 +306,23 @@ export function BleControlSheetHost({
           expectedOwnedRouteUuid: row.action.kind === 'replace' ? row.action.activeRouteUuid : undefined,
         })
         .then(() => {
-          if (!sameOpening()) return;
+          if (!sameOpening()) {
+            return;
+          }
           hapticSuccess();
           onClose();
         })
         .catch(() => {
-          if (!sameOpening()) return;
+          if (!sameOpening()) {
+            return;
+          }
           hapticError();
           setFailure({ action: 'pick', lightSubjectKey: lightSubjectKeyRef.current });
         })
         .finally(() => {
-          if (sameOpening()) setBusyAction(null);
+          if (sameOpening()) {
+            setBusyAction(null);
+          }
         });
     },
     [busyAction, onClose, quantumActions, quantumTarget],
@@ -306,7 +330,9 @@ export function BleControlSheetHost({
 
   const handleQuantumRemove = useCallback(
     (row: QuantumLayerRemovalRow) => {
-      if (!quantumActions || busyAction !== null) return;
+      if (!quantumActions || busyAction !== null) {
+        return;
+      }
       setBusyAction(row.controllerUserUuid);
       setFailure(null);
       const opening = sheetOpeningRef.current;
@@ -314,12 +340,16 @@ export function BleControlSheetHost({
       void quantumActions
         .removeLayer(row)
         .catch(() => {
-          if (!sameOpening()) return;
+          if (!sameOpening()) {
+            return;
+          }
           hapticError();
           setFailure({ action: 'remove' });
         })
         .finally(() => {
-          if (sameOpening()) setBusyAction(null);
+          if (sameOpening()) {
+            setBusyAction(null);
+          }
         });
     },
     [busyAction, quantumActions],
@@ -331,7 +361,9 @@ export function BleControlSheetHost({
 
   const handleReassert = useCallback(() => {
     if (onRelight) {
-      if (onRelight()) resetWallCleared();
+      if (onRelight()) {
+        resetWallCleared();
+      }
       return;
     }
     resetWallCleared();
@@ -361,14 +393,19 @@ export function BleControlSheetHost({
     if (bluetooth?.boardName === 'spray' && !bluetooth.isConnected) {
       void bluetooth.turnOffAllLights().then((lightsAreOff) => {
         lightsOff();
-        if (lightsAreOff && currentWall.current === wallIdentity) markWallCleared(targetClimbUuid);
+        if (lightsAreOff && currentWall.current === wallIdentity) {
+          markWallCleared(targetClimbUuid);
+        }
       }, lightsOff);
       return;
     }
     markWallCleared(targetClimbUuid);
     const write = bluetooth?.turnOffAllLights();
-    if (write) void write.then(lightsOff, lightsOff);
-    else lightsOff();
+    if (write) {
+      void write.then(lightsOff, lightsOff);
+    } else {
+      lightsOff();
+    }
   }, [bluetooth, activeClimbUuid, clearedClimbUuid, t, wallIdentity]);
 
   const handleToggleLightAdjacentHolds = useCallback(
@@ -386,8 +423,11 @@ export function BleControlSheetHost({
     [bluetooth, showSpraywallLightAdjacentHolds, setSpraywallLightAdjacentHolds],
   );
   const handleDisconnect = useCallback(() => {
-    if (bluetooth?.boardName === 'spray' && !bluetooth.isConnected) bluetooth.releaseVirtualWall();
-    else disconnectAllBluetooth();
+    if (bluetooth?.boardName === 'spray' && !bluetooth.isConnected) {
+      bluetooth.releaseVirtualWall();
+    } else {
+      disconnectAllBluetooth();
+    }
   }, [bluetooth]);
 
   // The same `Setting Changed` the Board page's rows send, so a switch flipped
@@ -423,7 +463,9 @@ export function BleControlSheetHost({
     );
   }
 
-  if (!bluetooth) return null;
+  if (!bluetooth) {
+    return null;
+  }
 
   return (
     <BleControlSheet

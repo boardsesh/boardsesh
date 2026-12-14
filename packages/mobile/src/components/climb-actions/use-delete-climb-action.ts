@@ -38,7 +38,9 @@ export function useDeleteClimbAction(): RequestDeleteClimb {
 
   return useCallback(
     async (climb, boardName, onDeleted) => {
-      if (inFlight.current.has(climb.uuid)) return;
+      if (inFlight.current.has(climb.uuid)) {
+        return;
+      }
       const isDraft = climb.is_draft === true;
       // Never queued: a delete waiting in the outbox could land after somebody
       // ticked the climb. Say so instead of sending a request that cannot land.
@@ -65,7 +67,9 @@ export function useDeleteClimbAction(): RequestDeleteClimb {
             cancelLabel: t('mobile.climbActions.deleteDraft.cancel'),
             destructive: true,
           });
-          if (!confirmedDraft) return;
+          if (!confirmedDraft) {
+            return;
+          }
           try {
             await deleteDraft({ uuid: climb.uuid, boardType: boardName });
           } catch (error) {
@@ -83,7 +87,9 @@ export function useDeleteClimbAction(): RequestDeleteClimb {
           cancelLabel: t('mobile.climbActions.deleteClimb.cancel'),
           destructive: true,
         });
-        if (!confirmed) return;
+        if (!confirmed) {
+          return;
+        }
         try {
           await mutateAsync({ uuid: climb.uuid, boardType: boardName });
         } catch (error) {

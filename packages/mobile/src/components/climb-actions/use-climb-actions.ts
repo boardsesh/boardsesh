@@ -295,7 +295,9 @@ export function useClimbActions({
   const after = useCallback(() => onAfterAction?.(), [onAfterAction]);
 
   return useMemo<ClimbActionItem[]>(() => {
-    if (!climb || !boardConfig) return [];
+    if (!climb || !boardConfig) {
+      return [];
+    }
 
     const { boardName, layoutId, sizeId, setIds, angle } = boardConfig;
     // Replay from here (F3, decision 8): a History row's long-press, while a
@@ -360,7 +362,9 @@ export function useClimbActions({
                 }
                 // Another heart can move while the outbox read is in flight.
                 const cached = queryClient.getQueryData<FavoritesQueryResponse>(queryKey);
-                if (cached) return cached;
+                if (cached) {
+                  return cached;
+                }
                 // This also preserves cold-start/dead-letter intent, even if the
                 // drainer acknowledges its row before a server response arrives.
                 if (pendingFavorite !== undefined) {
@@ -383,7 +387,9 @@ export function useClimbActions({
           // the next continuation must read it again rather than restore
           // their shared lookup's older answer.
           const latestFavoriteResponse = queryClient.getQueryData<FavoritesQueryResponse>(queryKey);
-          if (latestFavoriteResponse === undefined) queryClient.setQueryData(queryKey, response);
+          if (latestFavoriteResponse === undefined) {
+            queryClient.setQueryData(queryKey, response);
+          }
           assertCurrentCredentials();
           toggleKnownFavorite((latestFavoriteResponse ?? response).favorites.includes(climb.uuid));
         })
@@ -423,7 +429,9 @@ export function useClimbActions({
         onOpenQueue?.();
       },
       replayFromHere: () => {
-        if (!replayItem) return;
+        if (!replayItem) {
+          return;
+        }
         // Walking the queue again, like the row tap: drop any list source.
         // Preview-first: unless automatic lighting is opted in (or this phone
         // drives), open the History slot as a preview that carries the replay
@@ -466,9 +474,13 @@ export function useClimbActions({
       // The presenter belongs to this surface, above any player route.
       playlist: () => onSelectPlaylist(),
       favorite: () => {
-        if (favoriteControl) favoriteControl.onToggle();
-        else if (resolveFavoriteOnAction) toggleResolvedFavorite();
-        else toggleKnownFavorite(isFavorited);
+        if (favoriteControl) {
+          favoriteControl.onToggle();
+        } else if (resolveFavoriteOnAction) {
+          toggleResolvedFavorite();
+        } else {
+          toggleKnownFavorite(isFavorited);
+        }
         after();
       },
       tick: () => {
@@ -516,8 +528,11 @@ export function useClimbActions({
         // In-tree override (play drawer) stacks the sheet above the `/play` modal;
         // the root sheet can't. Both take the climb/board snapshot so a live queue
         // change can't retarget it. See #3505.
-        if (onAddBetaVideo) onAddBetaVideo(climb, boardConfig);
-        else openAddBetaVideo(climb, boardConfig);
+        if (onAddBetaVideo) {
+          onAddBetaVideo(climb, boardConfig);
+        } else {
+          openAddBetaVideo(climb, boardConfig);
+        }
         after();
       },
       // `openEdit` claims the action before dismissing this menu, then owns
@@ -547,7 +562,9 @@ export function useClimbActions({
       },
       openInApp: () => {
         const auroraAppUrl = climbAuroraAppUrl(boardName, climb);
-        if (!auroraAppUrl) return;
+        if (!auroraAppUrl) {
+          return;
+        }
         // Close the menu first so it doesn't linger behind the in-app browser
         // (openBrowserAsync only resolves when the browser is closed).
         after();
@@ -559,8 +576,11 @@ export function useClimbActions({
         // In-tree override (play drawer) stacks the sheet above the `/play`
         // modal; the root sheet can't. Both take the climb/board snapshot so a
         // live queue change can't retarget it. See #3505.
-        if (onReportClimb) onReportClimb(climb, boardConfig);
-        else openReportClimb(climb, boardConfig);
+        if (onReportClimb) {
+          onReportClimb(climb, boardConfig);
+        } else {
+          openReportClimb(climb, boardConfig);
+        }
         after();
       },
       delete: () => {
@@ -571,7 +591,9 @@ export function useClimbActions({
         // Opened from `/play`, the climb on screen is the one being deleted, so
         // the player closes behind it. Everywhere else the list refetches.
         void requestDeleteClimb(climb, boardName, () => {
-          if (dismissPlayerAndWait) void dismissPlayerAndWait();
+          if (dismissPlayerAndWait) {
+            void dismissPlayerAndWait();
+          }
         });
       },
     };

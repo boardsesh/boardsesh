@@ -135,7 +135,9 @@ export function gradeCoverRange(
     const only = low || high;
     return only ? { line: only, stacked: null } : null;
   }
-  if (low === high) return { line: low, stacked: null };
+  if (low === high) {
+    return { line: low, stacked: null };
+  }
   const dash = low.endsWith('+') || high.endsWith('+') ? SPACED_RANGE_DASH : RANGE_DASH;
   return { line: `${low}${dash}${high}`, stacked: [low, high] };
 }
@@ -266,9 +268,15 @@ export function layoutGradeCover({
   // The type alone fits the cover: inside the margins, above the bottom edge, and clear of the emoji and the marks.
   const fitsAlone = (candidate: TextCandidate) => {
     const box = textBox(candidate);
-    if (box.x + box.w > width - margin) return false;
-    if (box.y + box.h > height - margin / 2) return false;
-    if (marks.some((mark) => boxesOverlap(box, mark))) return false;
+    if (box.x + box.w > width - margin) {
+      return false;
+    }
+    if (box.y + box.h > height - margin / 2) {
+      return false;
+    }
+    if (marks.some((mark) => boxesOverlap(box, mark))) {
+      return false;
+    }
     return !emojiBox || !boxesOverlap(box, emojiBox);
   };
   const fittingOneLine = oneLine.filter(fitsAlone);
@@ -281,7 +289,9 @@ export function layoutGradeCover({
   );
   const alone = largest ?? smallest;
 
-  if (aspect === null || !(aspect > 0)) return { ...alone, plate: null };
+  if (aspect === null || !(aspect > 0)) {
+    return { ...alone, plate: null };
+  }
 
   const fixed = [kickerBox, ...(emojiBox ? [emojiBox] : [])];
   const markObstacles = marks.map((mark) => growBox(mark, GRADE_COVER_MARK_CLEARANCE));
@@ -313,12 +323,20 @@ export function layoutGradeCover({
               height: plateHeight,
             };
             const frame = plateBox(plate);
-            if (obstacles.some((box) => boxesOverlap(frame, box))) continue;
+            if (obstacles.some((box) => boxesOverlap(frame, box))) {
+              continue;
+            }
             const layout: GradeCoverLayout = { ...candidate, plate };
-            if (!lights?.length) return layout;
+            if (!lights?.length) {
+              return layout;
+            }
             const overflow = lightsOverflow(lights, plate, width, height);
-            if (overflow <= 0) return layout;
-            if (!best || overflow < best.overflow - LIGHT_GAIN) best = { layout, overflow };
+            if (overflow <= 0) {
+              return layout;
+            }
+            if (!best || overflow < best.overflow - LIGHT_GAIN) {
+              best = { layout, overflow };
+            }
           }
         }
       }
@@ -338,11 +356,15 @@ export function layoutGradeCoverWithMark(
   mark: Box | null,
 ): { layout: GradeCoverLayout; markKept: boolean } {
   const without = layoutGradeCover(input);
-  if (!mark) return { layout: without, markKept: false };
+  if (!mark) {
+    return { layout: without, markKept: false };
+  }
   const withMark = layoutGradeCover({ ...input, marks: [mark] });
   const floor = Math.min(without.fontSize, input.spec.ladder[1] ?? without.fontSize);
   const plateLost = Boolean(without.plate) && !withMark.plate;
-  if (withMark.fontSize >= floor && !plateLost) return { layout: withMark, markKept: true };
+  if (withMark.fontSize >= floor && !plateLost) {
+    return { layout: withMark, markKept: true };
+  }
   return { layout: without, markKept: false };
 }
 
@@ -367,7 +389,9 @@ export const GRADE_TILE_LETTER_SPACING = -0.5;
  * bottom-right at 17pt, a line apart, so they never touch.
  */
 export function layoutGradeTile(range: GradeCoverRange | null, textWidth = GRADE_TILE_TEXT_WIDTH): GradeTileLayout {
-  if (!range) return { kind: 'none' };
+  if (!range) {
+    return { kind: 'none' };
+  }
   for (const fontSize of GRADE_TILE_LINE_SIZES) {
     if (heavyTextWidth(range.line, fontSize, GRADE_TILE_LETTER_SPACING) <= textWidth) {
       return { kind: 'line', text: range.line, fontSize };

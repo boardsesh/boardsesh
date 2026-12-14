@@ -27,7 +27,9 @@ export function useMirrorBadgeStatus(target: MirrorBadgeTarget | null): AscentSt
   // tick saver do for theirs, so a hidden Logbook section or a Log-less bar
   // never leaves a sent mirror reading as untried.
   useEffect(() => {
-    if (boardActions && climbUuid) void boardActions.getLogbook([climbUuid]);
+    if (boardActions && climbUuid) {
+      void boardActions.getLogbook([climbUuid]);
+    }
   }, [boardActions, climbUuid]);
   const status = useAscentStatus(
     target?.climbUuid ?? NO_CLIMB,

@@ -29,7 +29,9 @@ export function OutlineEditorGate({ children }: { children: ReactNode }) {
   const { systemColors } = useTheme();
   const { isAdmin, isLoading } = useIsAdmin({ enabled: !__DEV__ });
 
-  if (__DEV__) return <>{children}</>;
+  if (__DEV__) {
+    return <>{children}</>;
+  }
 
   if (isLoading) {
     return (

@@ -81,7 +81,9 @@ async function targetHoldIdsFor(
 ): Promise<number[]> {
   if (input.climbUuid) {
     const indexed = await getHoldSet(db, input.climbUuid);
-    if (indexed && indexed.length > 0) return indexed.map(({ holdId }) => holdId);
+    if (indexed && indexed.length > 0) {
+      return indexed.map(({ holdId }) => holdId);
+    }
     // Not in the index: a climb viewed from another size of the layout, one the
     // index does not hold (hidden, unlisted), or a build still running. Its
     // frames still say which holds it uses — the server has the same fallback.
@@ -108,7 +110,9 @@ async function fetchCandidateRows(
   for (let start = 0; start < uuids.length; start += IN_LIST_BATCH) {
     const batch = uuids.slice(start, start + IN_LIST_BATCH);
     const params: (string | number | null)[] = [input.angle ?? null, ...batch, input.boardType, input.layoutId];
-    if (sizeId !== null) params.push(sizeId);
+    if (sizeId !== null) {
+      params.push(sizeId);
+    }
     const rows = await db.getAllAsync<CandidateRow>(
       `SELECT c.uuid, c.name, c.setter_username, c.angle, c.layout_id, c.frames,
               c.compatible_size_ids, c.characteristics,
@@ -123,7 +127,9 @@ async function fetchCandidateRows(
          ${sizeClause}`,
       params,
     );
-    for (const row of rows) rowsByUuid.set(row.uuid, row);
+    for (const row of rows) {
+      rowsByUuid.set(row.uuid, row);
+    }
   }
   return rowsByUuid;
 }
@@ -156,10 +162,14 @@ export async function getSimilarClimbsLocal(
   const sizeId = isSizeScopedSimilarityBoard(input.boardType) ? (input.sizeId ?? null) : null;
   // Fail closed on Woods without a size, like the server: its two walls number
   // holds from 0, so an unscoped comparison reports unrelated climbs as twins.
-  if (isSizeScopedSimilarityBoard(input.boardType) && sizeId === null) return [];
+  if (isSizeScopedSimilarityBoard(input.boardType) && sizeId === null) {
+    return [];
+  }
 
   const targetHoldIds = [...new Set(await targetHoldIdsFor(db, input, parseHoldRows))];
-  if (targetHoldIds.length === 0) return [];
+  if (targetHoldIds.length === 0) {
+    return [];
+  }
 
   const candidates = await findSimilarClimbCandidates(db, {
     boardType: input.boardType,
@@ -169,7 +179,9 @@ export async function getSimilarClimbsLocal(
     excludeUuid: input.climbUuid ?? input.excludeClimbUuid ?? null,
     limit: Math.max(limit, MIN_CANDIDATE_REQUEST),
   });
-  if (candidates.length === 0) return [];
+  if (candidates.length === 0) {
+    return [];
+  }
 
   const rowsByUuid = await fetchCandidateRows(
     db,
@@ -182,7 +194,9 @@ export async function getSimilarClimbsLocal(
   const ranked: { candidate: SimilarClimbCandidate; row: CandidateRow }[] = [];
   for (const candidate of candidates) {
     const row = rowsByUuid.get(candidate.uuid);
-    if (!row || excluded.has(candidate.uuid) || candidate.jaccard < threshold) continue;
+    if (!row || excluded.has(candidate.uuid) || candidate.jaccard < threshold) {
+      continue;
+    }
     ranked.push({ candidate, row });
   }
   ranked.sort(compareRanked);

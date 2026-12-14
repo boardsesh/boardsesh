@@ -38,8 +38,11 @@ const saveMock = vi.hoisted(() => {
       return {
         // oxlint-disable-next-line unicorn/no-thenable -- a save double that settles before it returns
         then: (onSaved: (result: unknown) => void, onFailed: (error: unknown) => void) => {
-          if (state.failure) onFailed(state.failure);
-          else onSaved(state.result);
+          if (state.failure) {
+            onFailed(state.failure);
+          } else {
+            onSaved(state.result);
+          }
         },
       };
     }),
@@ -527,7 +530,9 @@ describe('useTickSaver session', () => {
     },
     { board: 'a spray wall not loaded yet', climb: SPRAY_SAVER_INPUT.climb, wall: null, sessionId: 'session-1' },
   ])('a tick on $board carries session $sessionId', ({ climb, wall, sessionId }) => {
-    if (wall) registerTestSprayWall(wall);
+    if (wall) {
+      registerTestSprayWall(wall);
+    }
     const { result } = renderSaver({ climb });
 
     result.current.save(fields());
@@ -686,8 +691,11 @@ describe('useTickSaver after a save', () => {
     armRestTimer('afterTick', NOW_MS, 'session-1');
     const onSaved = vi.fn();
     saveMock.state.whileSaving = () => {
-      if (control === 'pause') pauseRestTimer(NOW_MS);
-      else resetRestTimer(NOW_MS);
+      if (control === 'pause') {
+        pauseRestTimer(NOW_MS);
+      } else {
+        resetRestTimer(NOW_MS);
+      }
     };
     const { result } = renderSaver();
     result.current.save(fields(), { onSaved });

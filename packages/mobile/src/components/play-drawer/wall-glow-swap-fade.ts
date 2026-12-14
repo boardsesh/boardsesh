@@ -18,9 +18,15 @@ export type SwapLabelFades = {
 
 function fadeOnPage(page: number, fades: SwapLabelFades): number {
   'worklet';
-  if (page === fades.centerPage) return fades.current;
-  if (page === fades.centerPage - 1) return fades.previous ?? 0;
-  if (page === fades.centerPage + 1) return fades.next ?? 0;
+  if (page === fades.centerPage) {
+    return fades.current;
+  }
+  if (page === fades.centerPage - 1) {
+    return fades.previous ?? 0;
+  }
+  if (page === fades.centerPage + 1) {
+    return fades.next ?? 0;
+  }
   // A page the app has not caught up with: the strongest it knows.
   return Math.max(fades.current, fades.previous ?? 0, fades.next ?? 0);
 }
@@ -28,7 +34,9 @@ function fadeOnPage(page: number, fades: SwapLabelFades): number {
 /** The fade a frame needs: no frame, the climb on show's. */
 export function swapLabelFade(frame: BoardSwapFrame | null, fades: SwapLabelFades): number {
   'worklet';
-  if (frame === null) return fades.current;
+  if (frame === null) {
+    return fades.current;
+  }
   const from = Math.round(frame[0]);
   const lean = frame[0] - from;
   const direction = lean > 0.01 ? 1 : lean < -0.01 ? -1 : 0;

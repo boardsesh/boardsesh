@@ -40,7 +40,9 @@ export function OfflineSpotlightCard({ style }: OfflineSpotlightCardProps) {
     router.push('/boards/manage');
   }, [nudge, router]);
 
-  if (!nudge.visible) return null;
+  if (!nudge.visible) {
+    return null;
+  }
 
   return (
     <OfflineNudgeCard

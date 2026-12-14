@@ -16,8 +16,12 @@ export const LONGITUDE_RANGE = { min: -180, max: 180 } as const;
  */
 export function parseCoordinate(text: string, min: number, max: number): { value: number | null; error: boolean } {
   const trimmed = text.trim();
-  if (trimmed.length === 0) return { value: null, error: false };
+  if (trimmed.length === 0) {
+    return { value: null, error: false };
+  }
   const parsed = Number(trimmed.replace(',', '.'));
-  if (!Number.isFinite(parsed) || parsed < min || parsed > max) return { value: null, error: true };
+  if (!Number.isFinite(parsed) || parsed < min || parsed > max) {
+    return { value: null, error: true };
+  }
   return { value: parsed, error: false };
 }

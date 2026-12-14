@@ -35,7 +35,9 @@ const noop = () => {};
 function buildFixture(model: Model): StoryBoardFixture {
   const board = { boardName: 'quantum' as const, ...configurations[model], setIds: '1', angle: 40 };
   const geometry = getBoardRenderData({ ...board, setIds: [1] });
-  if (!geometry?.holdsData.length) throw new Error('Quantum evidence requires bundled geometry');
+  if (!geometry?.holdsData.length) {
+    throw new Error('Quantum evidence requires bundled geometry');
+  }
   const roleCode = (name: string) =>
     Number(Object.entries(HOLD_STATE_MAP.quantum).find(([, role]) => role.name === name)?.[0]);
   const climbs: Climb[] = Array.from({ length: 11 }, (_, climbIndex) => {
@@ -59,7 +61,16 @@ function buildFixture(model: Model): StoryBoardFixture {
             : closest,
         );
         selected.add(nearest.id);
-        return `p${nearest.id}r${roleCode(targetIndex < 2 ? 'STARTING' : targetIndex === 5 ? 'FINISH' : 'HAND')}`;
+        const resolveFrames = () => {
+          if (targetIndex < 2) {
+            return 'STARTING' as const;
+          }
+          if (targetIndex === 5) {
+            return 'FINISH' as const;
+          }
+          return 'HAND' as const;
+        };
+        return `p${nearest.id}r${roleCode(resolveFrames())}`;
       })
       .join('');
     return {
@@ -99,8 +110,12 @@ function Editor({ model, onReady, onError }: StoryRenderControls & { model: Mode
   const insets = useSafeAreaInsets();
   const readiness = useCallback(
     (state: BoardArtReadiness) => {
-      if (state === 'ready') onReady();
-      if (state === 'failed') onError(new Error('Quantum editor artwork failed'));
+      if (state === 'ready') {
+        onReady();
+      }
+      if (state === 'failed') {
+        onError(new Error('Quantum editor artwork failed'));
+      }
     },
     [onReady, onError],
   );
@@ -109,7 +124,9 @@ function Editor({ model, onReady, onError }: StoryRenderControls & { model: Mode
     console.log(`[quantum-evidence] editor tapped hold=${holdId}`);
     setFrames((previous) => `${previous}p${holdId}r13`);
   }, []);
-  if (!geometry) throw new Error('Quantum editor geometry missing');
+  if (!geometry) {
+    throw new Error('Quantum editor geometry missing');
+  }
   const width = Math.min(
     window.width - 32,
     ((window.height - insets.top - insets.bottom - 100) * geometry.boardWidth) / geometry.boardHeight,
@@ -169,24 +186,30 @@ function Evidence({
     },
     [onReady, model, settings.boardsesh.holdShape, settings.boardsesh.softDisc, settings.boardsesh.glowReach],
   );
-  if (!loaded) return null;
+  if (!loaded) {
+    return null;
+  }
   if (
     requestedBoardRenderMode(settings) !== 'aura' ||
     settings.boardsesh.holdShape !== 'silhouette' ||
     settings.boardsesh.softDisc
-  )
+  ) {
     throw new Error(`Quantum evidence requires Aura silhouettes; simulator settings: ${JSON.stringify(settings)}`);
+  }
+  const renderEvidenceSurface = () => {
+    if (surface === 'player') {
+      return <PlayerScene fixture={fixture} swipeBoard onReady={onReady} onError={onError} />;
+    }
+    if (surface === 'list') {
+      return <ClimbsStory scene="populated" onReady={onReady} onError={onError} />;
+    }
+    return <Editor model={model} onReady={onReady} onError={onError} />;
+  };
   return (
     <FeatureFlagsProvider flags={flags}>
       <StoryBoardFixtureContext.Provider value={presentation}>
         <ContentRenderObserverProvider onContentRendered={displayed}>
-          {surface === 'player' ? (
-            <PlayerScene fixture={fixture} swipeBoard onReady={onReady} onError={onError} />
-          ) : surface === 'list' ? (
-            <ClimbsStory scene="populated" onReady={onReady} onError={onError} />
-          ) : (
-            <Editor model={model} onReady={onReady} onError={onError} />
-          )}
+          {renderEvidenceSurface()}
         </ContentRenderObserverProvider>
       </StoryBoardFixtureContext.Provider>
     </FeatureFlagsProvider>

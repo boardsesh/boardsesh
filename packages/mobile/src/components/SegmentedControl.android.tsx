@@ -59,7 +59,9 @@ export function SegmentedControl<K extends string = string>({
     />
   );
 
-  if (!accessibilityLabel) return control;
+  if (!accessibilityLabel) {
+    return control;
+  }
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
       {control}

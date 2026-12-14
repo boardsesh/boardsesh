@@ -35,7 +35,9 @@ export const PlaylistMoreByShelf = memo(function PlaylistMoreByShelf({
     () => ({ uuid: playlistUuid, name: playlistName, boardType, layoutId }),
     [playlistUuid, playlistName, boardType, layoutId],
   );
-  if (creatorId === BOARDSESH_RECOMMENDATIONS_USER_ID) return <BoardseshMoreShelf title={title} playlist={onScreen} />;
+  if (creatorId === BOARDSESH_RECOMMENDATIONS_USER_ID) {
+    return <BoardseshMoreShelf title={title} playlist={onScreen} />;
+  }
   return <CreatorPlaylistsShelf creatorId={creatorId} title={title} playlistUuid={playlistUuid} />;
 });
 
@@ -56,9 +58,13 @@ const CreatorPlaylistsShelf = memo(function CreatorPlaylistsShelf({
   const { query, playlists } = useUserPublicPlaylists(creatorId, { excludeUuid: playlistUuid });
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
   const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+    if (hasNextPage && !isFetchingNextPage) {
+      void fetchNextPage();
+    }
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-  if (playlists.length === 0) return null;
+  if (playlists.length === 0) {
+    return null;
+  }
   return (
     <PublicPlaylistsShelf
       title={title}

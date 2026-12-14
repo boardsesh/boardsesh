@@ -54,7 +54,9 @@ function IndeterminateBar() {
   const reduceMotion = useReduceMotion();
 
   useEffect(() => {
-    if (reduceMotion) return undefined;
+    if (reduceMotion) {
+      return undefined;
+    }
     const loop = Animated.loop(
       Animated.timing(sweep, {
         toValue: 1,
@@ -105,7 +107,9 @@ export function LaunchUpdatePlaceholder({
   onPainted,
 }: LaunchUpdatePlaceholderProps) {
   const { t } = useTranslation('common');
-  if (!visible) return null;
+  if (!visible) {
+    return null;
+  }
 
   const message = stage === 'installing' ? t('mobile.launchUpdate.installing') : t('mobile.launchUpdate.checking');
   const hint = firstLaunch ? t('mobile.launchUpdate.firstLaunchHint') : undefined;
