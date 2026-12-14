@@ -9189,6 +9189,123 @@ export type ProfileAngleCount = {
   ticks: Scalars['Int']['output'];
 };
 
+/** A benchmark first sent in the period, with what a board thumbnail needs to draw it. */
+export type ProfileBenchmarkClimb = {
+  __typename?: 'ProfileBenchmarkClimb';
+  angle: Scalars['Int']['output'];
+  boardType: Scalars['String']['output'];
+  climbName?: Maybe<Scalars['String']['output']>;
+  climbUuid: Scalars['String']['output'];
+  /** ISO 8601 instant of the first send. */
+  climbedAt: Scalars['String']['output'];
+  /** Local date of the first send, YYYY-MM-DD. */
+  date: Scalars['String']['output'];
+  /** The list's grade. */
+  difficulty: Scalars['Int']['output'];
+  frames?: Maybe<Scalars['String']['output']>;
+  layoutId: Scalars['Int']['output'];
+  /** The board to draw it on: the wall it was logged on, else the climber's own board it fits. */
+  renderBoard?: Maybe<RenderBoardConfig>;
+  /** How the first send went: flash or send. */
+  status: TickStatus;
+};
+
+/**
+ * One grade of a setup's list. difficulty is the list's own grade, never the
+ * crowd's; label it on the setup's board, which may read ids its own way.
+ */
+export type ProfileBenchmarkGrade = {
+  __typename?: 'ProfileBenchmarkGrade';
+  /** Local date (YYYY-MM-DD) the last benchmark of the grade was first sent, when every one is. Null while one is to do. */
+  completedOn?: Maybe<Scalars['String']['output']>;
+  difficulty: Scalars['Int']['output'];
+  done: Scalars['Int']['output'];
+  total: Scalars['Int']['output'];
+};
+
+/** What happened to the setup's list in the requested month or year: the recap's numbers. */
+export type ProfileBenchmarkPeriod = {
+  __typename?: 'ProfileBenchmarkPeriod';
+  /** Difficulty ids of the grades whose last benchmark was first sent in the period, easiest first. */
+  completedGrades: Array<Scalars['Int']['output']>;
+  /** Up to three of them, hardest first, then the latest first send. */
+  examples: Array<ProfileBenchmarkClimb>;
+  /** Benchmarks first sent in the period. */
+  firstSends: Scalars['Int']['output'];
+  month?: Maybe<Scalars['String']['output']>;
+  year?: Maybe<Scalars['Int']['output']>;
+};
+
+/** A setup with its counts. done and total are cumulative: every send ever, whatever the Profile's period. */
+export type ProfileBenchmarkSetup = {
+  __typename?: 'ProfileBenchmarkSetup';
+  angle: Scalars['Int']['output'];
+  /** The board's own word for its list: 'verified' on Kilter, 'benchmark' elsewhere. A label, never a maker's endorsement. */
+  benchmarkTerm: Scalars['String']['output'];
+  boardType: Scalars['String']['output'];
+  /** Benchmarks of this setup sent (flash or send) at its angle. */
+  done: Scalars['Int']['output'];
+  /** Benchmarks of this setup first sent in the requested month or year. 0 without one. */
+  firstSendsInPeriod: Scalars['Int']['output'];
+  layoutId: Scalars['Int']['output'];
+  /** The hold sets counted for, from the same wall. Null when no wall is known. */
+  setIds?: Maybe<Array<Scalars['Int']['output']>>;
+  /** The size counted for: the wall the climber logged most of these benchmark sends on. Null when no wall is known, and then every size counts. */
+  sizeId?: Maybe<Scalars['Int']['output']>;
+  /** Benchmarks on the list that fit the wall, plus any of them sent elsewhere. */
+  total: Scalars['Int']['output'];
+};
+
+/** One board, layout and angle: the unit a benchmark list is counted per. */
+export type ProfileBenchmarkSetupInput = {
+  angle: Scalars['Int']['input'];
+  boardType: Scalars['String']['input'];
+  layoutId: Scalars['Int']['input'];
+};
+
+export type ProfileBenchmarkTotals = {
+  __typename?: 'ProfileBenchmarkTotals';
+  done: Scalars['Int']['output'];
+  total: Scalars['Int']['output'];
+};
+
+export type ProfileBenchmarks = {
+  __typename?: 'ProfileBenchmarks';
+  /**
+   * The started, unfinished grade with the highest share done (ties: fewer left,
+   * then the easier grade), on the difficulty-id scale. A client that merges ids
+   * reading alike (6b and 6b+ are both V4) recomputes it from the merged rows
+   * with closestBenchmarkGrade.
+   */
+  closest?: Maybe<ProfileBenchmarkGrade>;
+  /** The setup's grades, easiest first, only grades with a benchmark. */
+  grades: Array<ProfileBenchmarkGrade>;
+  overall: ProfileBenchmarkTotals;
+  /** Null without month or year. */
+  period?: Maybe<ProfileBenchmarkPeriod>;
+  /** The setup the grades describe. Null when the scope has no benchmark send, or the setup asked for has no list. */
+  setup?: Maybe<ProfileBenchmarkSetup>;
+  /** Every setup in scope with a benchmark send, most sends first: the setup picker's rows. */
+  setups: Array<ProfileBenchmarkSetup>;
+  /** The zone the dates were read in: the requested one, or UTC. */
+  timeZone: Scalars['String']['output'];
+};
+
+export type ProfileBenchmarksInput = {
+  /** The Profile scope's board. Lists only its setups and picks the default among them. Missing means every board. */
+  boardType?: InputMaybe<Scalars['String']['input']>;
+  /** One layout of boardType. Ignored without boardType. */
+  layoutId?: InputMaybe<Scalars['Int']['input']>;
+  /** YYYY-MM: the recap's month, for period. Wins over year. */
+  month?: InputMaybe<Scalars['String']['input']>;
+  /** One setup by name. Missing means the setup with the most benchmark sends in scope. */
+  setup?: InputMaybe<ProfileBenchmarkSetupInput>;
+  /** IANA zone a send's local date is read in, as ProfileSummaryInput.timeZone. Defaults to UTC. */
+  timeZone?: InputMaybe<Scalars['String']['input']>;
+  /** The recap's year, for period, when month is missing. */
+  year?: InputMaybe<Scalars['Int']['input']>;
+};
+
 /** One row of the scope menu's board list: sends and ticks per board type and layout in the resolved period. */
 export type ProfileBoardCount = {
   __typename?: 'ProfileBoardCount';
@@ -10363,6 +10480,11 @@ export type Query = {
    */
   profile?: Maybe<UserProfile>;
   /**
+   * A climber's benchmark completion, from the ticks the viewer may see (the
+   * userTicks rules). Readable without signing in.
+   */
+  profileBenchmarks: ProfileBenchmarks;
+  /**
    * A climber's Profile summary for one scope, computed from the ticks the
    * viewer may see (the userTicks rules). Readable without signing in.
    */
@@ -11467,6 +11589,12 @@ export type QueryPopularBoardConfigsArgs = {
 
 /** Root query type for all read operations. */
 export type QueryPrivacyRelationshipArgs = {
+  userId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryProfileBenchmarksArgs = {
+  input: ProfileBenchmarksInput;
   userId: Scalars['ID']['input'];
 };
 
@@ -16798,6 +16926,14 @@ export type ResolversTypes = ResolversObject<{
   PrivacyResourceKind: PrivacyResourceKind;
   PrivacySettings: ResolverTypeWrapper<PrivacySettings>;
   ProfileAngleCount: ResolverTypeWrapper<ProfileAngleCount>;
+  ProfileBenchmarkClimb: ResolverTypeWrapper<ProfileBenchmarkClimb>;
+  ProfileBenchmarkGrade: ResolverTypeWrapper<ProfileBenchmarkGrade>;
+  ProfileBenchmarkPeriod: ResolverTypeWrapper<ProfileBenchmarkPeriod>;
+  ProfileBenchmarkSetup: ResolverTypeWrapper<ProfileBenchmarkSetup>;
+  ProfileBenchmarkSetupInput: ProfileBenchmarkSetupInput;
+  ProfileBenchmarkTotals: ResolverTypeWrapper<ProfileBenchmarkTotals>;
+  ProfileBenchmarks: ResolverTypeWrapper<ProfileBenchmarks>;
+  ProfileBenchmarksInput: ProfileBenchmarksInput;
   ProfileBoardCount: ResolverTypeWrapper<ProfileBoardCount>;
   ProfileConsistency: ResolverTypeWrapper<ProfileConsistency>;
   ProfileGradePyramidRow: ResolverTypeWrapper<ProfileGradePyramidRow>;
@@ -17508,6 +17644,14 @@ export type ResolversParentTypes = ResolversObject<{
   PrivacyResourceGrant: PrivacyResourceGrant;
   PrivacySettings: PrivacySettings;
   ProfileAngleCount: ProfileAngleCount;
+  ProfileBenchmarkClimb: ProfileBenchmarkClimb;
+  ProfileBenchmarkGrade: ProfileBenchmarkGrade;
+  ProfileBenchmarkPeriod: ProfileBenchmarkPeriod;
+  ProfileBenchmarkSetup: ProfileBenchmarkSetup;
+  ProfileBenchmarkSetupInput: ProfileBenchmarkSetupInput;
+  ProfileBenchmarkTotals: ProfileBenchmarkTotals;
+  ProfileBenchmarks: ProfileBenchmarks;
+  ProfileBenchmarksInput: ProfileBenchmarksInput;
   ProfileBoardCount: ProfileBoardCount;
   ProfileConsistency: ProfileConsistency;
   ProfileGradePyramidRow: ProfileGradePyramidRow;
@@ -22854,6 +22998,86 @@ export type ProfileAngleCountResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type ProfileBenchmarkClimbResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileBenchmarkClimb'] = ResolversParentTypes['ProfileBenchmarkClimb'],
+> = ResolversObject<{
+  angle?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  climbName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  climbUuid?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  climbedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  date?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  difficulty?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  frames?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  layoutId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  renderBoard?: Resolver<Maybe<ResolversTypes['RenderBoardConfig']>, ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['TickStatus'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileBenchmarkGradeResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileBenchmarkGrade'] = ResolversParentTypes['ProfileBenchmarkGrade'],
+> = ResolversObject<{
+  completedOn?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  difficulty?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  done?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  total?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileBenchmarkPeriodResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileBenchmarkPeriod'] = ResolversParentTypes['ProfileBenchmarkPeriod'],
+> = ResolversObject<{
+  completedGrades?: Resolver<Array<ResolversTypes['Int']>, ParentType, ContextType>;
+  examples?: Resolver<Array<ResolversTypes['ProfileBenchmarkClimb']>, ParentType, ContextType>;
+  firstSends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  month?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  year?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileBenchmarkSetupResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileBenchmarkSetup'] = ResolversParentTypes['ProfileBenchmarkSetup'],
+> = ResolversObject<{
+  angle?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  benchmarkTerm?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  done?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  firstSendsInPeriod?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  layoutId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  setIds?: Resolver<Maybe<Array<ResolversTypes['Int']>>, ParentType, ContextType>;
+  sizeId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  total?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileBenchmarkTotalsResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileBenchmarkTotals'] = ResolversParentTypes['ProfileBenchmarkTotals'],
+> = ResolversObject<{
+  done?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  total?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileBenchmarksResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileBenchmarks'] = ResolversParentTypes['ProfileBenchmarks'],
+> = ResolversObject<{
+  closest?: Resolver<Maybe<ResolversTypes['ProfileBenchmarkGrade']>, ParentType, ContextType>;
+  grades?: Resolver<Array<ResolversTypes['ProfileBenchmarkGrade']>, ParentType, ContextType>;
+  overall?: Resolver<ResolversTypes['ProfileBenchmarkTotals'], ParentType, ContextType>;
+  period?: Resolver<Maybe<ResolversTypes['ProfileBenchmarkPeriod']>, ParentType, ContextType>;
+  setup?: Resolver<Maybe<ResolversTypes['ProfileBenchmarkSetup']>, ParentType, ContextType>;
+  setups?: Resolver<Array<ResolversTypes['ProfileBenchmarkSetup']>, ParentType, ContextType>;
+  timeZone?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type ProfileBoardCountResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['ProfileBoardCount'] = ResolversParentTypes['ProfileBoardCount'],
@@ -23958,6 +24182,12 @@ export type QueryResolvers<
   >;
   privacySettings?: Resolver<ResolversTypes['PrivacySettings'], ParentType, ContextType>;
   profile?: Resolver<Maybe<ResolversTypes['UserProfile']>, ParentType, ContextType>;
+  profileBenchmarks?: Resolver<
+    ResolversTypes['ProfileBenchmarks'],
+    ParentType,
+    ContextType,
+    RequireFields<QueryProfileBenchmarksArgs, 'input' | 'userId'>
+  >;
   profileSummary?: Resolver<
     ResolversTypes['ProfileSummary'],
     ParentType,
@@ -26615,6 +26845,12 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   PrivacyResourceGrant?: PrivacyResourceGrantResolvers<ContextType>;
   PrivacySettings?: PrivacySettingsResolvers<ContextType>;
   ProfileAngleCount?: ProfileAngleCountResolvers<ContextType>;
+  ProfileBenchmarkClimb?: ProfileBenchmarkClimbResolvers<ContextType>;
+  ProfileBenchmarkGrade?: ProfileBenchmarkGradeResolvers<ContextType>;
+  ProfileBenchmarkPeriod?: ProfileBenchmarkPeriodResolvers<ContextType>;
+  ProfileBenchmarkSetup?: ProfileBenchmarkSetupResolvers<ContextType>;
+  ProfileBenchmarkTotals?: ProfileBenchmarkTotalsResolvers<ContextType>;
+  ProfileBenchmarks?: ProfileBenchmarksResolvers<ContextType>;
   ProfileBoardCount?: ProfileBoardCountResolvers<ContextType>;
   ProfileConsistency?: ProfileConsistencyResolvers<ContextType>;
   ProfileGradePyramidRow?: ProfileGradePyramidRowResolvers<ContextType>;

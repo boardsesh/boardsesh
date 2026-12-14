@@ -24,6 +24,7 @@ import { sprayWallModerationMutations, sprayWallModerationQueries } from './boar
 import { sprayTrainingMutations, sprayTrainingQueries } from './board/spray-training';
 import { tickQueries } from './ticks/queries';
 import { profileSummaryQueries } from './ticks/profile-summary/queries';
+import { profileBenchmarksQueries } from './ticks/profile-benchmarks/queries';
 import { profileRecapShareMutations } from './ticks/profile-summary/share-link';
 import { tickBoardQueries } from './ticks/board-options';
 import { tickMutations } from './ticks/mutations';
@@ -157,6 +158,7 @@ export const resolvers = {
     ...climbQueries,
     ...tickQueries,
     ...profileSummaryQueries,
+    ...profileBenchmarksQueries,
     ...tickBoardQueries,
     ...userQueries,
     ...userDataExportQueries,

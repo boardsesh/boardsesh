@@ -5,6 +5,8 @@ climbers. A benchmark here is a `board_climb_stats` row whose
 `benchmark_difficulty` is a real number above zero (`realBenchmarkCondition`).
 Kilter calls these "Verified" climbs; every other board calls them benchmarks
 (`benchmarkTerm` in `packages/shared/board-config/src/board-capabilities.ts`).
+How the Profile counts a climber's progress through these lists is in
+[Benchmark completion](benchmark-completion.md).
 
 **NaN is not a benchmark.** `board_climb_stats` and `board_climb_stats_history`
 both hold `NaN` in `benchmark_difficulty`, and Postgres sorts NaN above every

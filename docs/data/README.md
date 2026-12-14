@@ -23,6 +23,7 @@ a production rollout or a physical-device result.
 | [Ascents and Attempts](ascents-and-attempts.md) | `ascents-and-attempts.md` |
 | [Aurora gym location sync](aurora-location-sync.md) | `aurora-location-sync.md` |
 | [Aurora Sync](aurora-sync.md) | `aurora-sync.md` |
+| [Benchmark completion](benchmark-completion.md) | `benchmark-completion.md` |
 | [Board snapshots as a downloadable dataset](board-snapshots-dataset.md) | `board-snapshots-dataset.md` |
 | [Board Snapshots](board-snapshots.md) | `board-snapshots.md` |
 | [Boardsesh grade](boardsesh-grade.md) | `boardsesh-grade.md` |
