@@ -483,9 +483,9 @@ export const SHARED_EVENTS = {
   // `Board Route Handoff`, so folding it in would drag down the climb
   // hand-off's completion rate with clicks that can never complete.
   PlaylistHandoffClicked: 'Playlist Handoff Clicked',
-  // Logbook search / filter usage — privacy-safe (counts, field names, and the
-  // sort choice only; never the raw query text, grade, date or setter values).
-  // Props, `own` and the builders: logbook-events.ts.
+  // Logbook screen opens, search and filter usage — privacy-safe (never the typed text, a
+  // grade, date, setter or user id). Props, `own`, `source` and the builders: logbook-events.ts.
+  LogbookOpened: 'Logbook Opened',
   LogbookSearched: 'Logbook Searched',
   LogbookFilterChanged: 'Logbook Filter Changed',
   LogbookSortChanged: 'Logbook Sort Changed',

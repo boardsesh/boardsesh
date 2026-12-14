@@ -785,13 +785,15 @@ PostHog dashboards or person properties.
 
 ## Logbook search and filters (mobile, #6363)
 
-Three events from `packages/mobile/src/components/you/use-logbook-filters.ts`, built by
-`packages/shared/analytics/src/logbook-events.ts`. None carries the typed text, a grade, a date or a
-setter name.
+Three events from `packages/mobile/src/components/you/use-logbook-filters.ts` and one from
+`packages/mobile/src/components/you/LogbookScreen.tsx`, all built by
+`packages/shared/analytics/src/logbook-events.ts`. None carries the typed text, a grade, a date, a
+setter name or a user id.
 
 | Event | Properties | When |
 | --- | --- | --- |
-| `Logbook Searched` | `length`, `own` | 300 ms after the last keystroke in the filter sheet's Climb name field, when the term isn't empty |
+| `Logbook Opened` | `source` (`profile_card` / `profile_bar` / `deep_link` / `other`), `own` | Once per mount of the Logbook screen (#8682), whatever filters it opened on; `other` when the route names no valid source |
+| `Logbook Searched` | `length`, `own` | 300 ms after the last keystroke in the filter sheet's Climb name field (the Logbook screen: its header search bar), when the term isn't empty |
 | `Logbook Filter Changed` | `fields` (sorted, comma-joined field names; `reset` from the sheet's Reset, `all` from the empty state's Clear filters), `surface` (`capsule` / `rail` / `sheet` / `token` / `setter_picker` / `empty_state`), `own` | Every committed filter change |
 | `Logbook Sort Changed` | `preset` (`recent` / `hardest` / `easiest` / `custom`), `sortKey`, `direction`, `surface` (`capsule` / `sheet` / `token`), `own` | Every committed sort change |
 
