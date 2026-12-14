@@ -19,6 +19,8 @@ import {
   addBlock,
   canAddBlock,
   changeBlockType,
+  FIXED_ANGLE_BLOCK_TYPES,
+  WORKOUT_BLOCK_TYPES,
   coolDownSource,
   moveBlock,
   removeBlock,
@@ -38,6 +40,11 @@ const makeBlockId = () => randomUUID();
 
 export type WorkoutBlockListProps = {
   boardName: BoardName | null;
+  /**
+   * The board's angle when the climber can change it, else null: a new Set
+   * angle block starts there, and a board without one offers no Set angle chip.
+   */
+  adjustableAngle?: number | null;
   /** Which size filters the board offers. Keep its identity stable: the cards are memoised. */
   sizeFilters: SizeFilterAvailability;
   selection: GeneratorSelection;
@@ -59,6 +66,7 @@ export function WorkoutBlockList(props: WorkoutBlockListProps) {
 export function WorkoutBlockListView({
   presentation,
   boardName,
+  adjustableAngle = null,
   sizeFilters,
   selection,
   onChange,
@@ -85,6 +93,9 @@ export function WorkoutBlockListView({
   expandedBlockIdRef.current = expandedBlockId;
   const fallbackGradeRef = useRef(getDefaultTargetGrade(boardName));
   fallbackGradeRef.current = getDefaultTargetGrade(boardName);
+  const adjustableAngleRef = useRef(adjustableAngle);
+  adjustableAngleRef.current = adjustableAngle;
+  const blockTypes = adjustableAngle === null ? FIXED_ANGLE_BLOCK_TYPES : WORKOUT_BLOCK_TYPES;
   const onRevealBlockRef = useRef(onRevealBlock);
   onRevealBlockRef.current = onRevealBlock;
 
@@ -95,7 +106,9 @@ export function WorkoutBlockListView({
   }, []);
   const handleTypeChange = useCallback(
     (blockId: string, type: WorkoutBlockType) =>
-      onChange(changeBlockType(selectionRef.current, blockId, type, fallbackGradeRef.current)),
+      onChange(
+        changeBlockType(selectionRef.current, blockId, type, fallbackGradeRef.current, adjustableAngleRef.current),
+      ),
     [onChange],
   );
   const handleBlockChange = useCallback(
@@ -165,6 +178,7 @@ export function WorkoutBlockListView({
               coolDownFromBlockNumber={coolDownFrom?.blockNumber ?? null}
               boardName={boardName}
               railGrades={railGrades}
+              blockTypes={blockTypes}
               sizeFilters={sizeFilters}
               onToggle={handleToggle}
               onTypeChange={handleTypeChange}

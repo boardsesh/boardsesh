@@ -38,6 +38,8 @@ const sync = vi.hoisted(() => ({
   enqueueEndedSessionWorkout: vi.fn(async () => 'queued'),
 }));
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
+// The Set angle prompt has its own coverage (workout-angle-sync.test.tsx).
+vi.mock('../WorkoutAngleSync', () => ({ WorkoutAngleSync: () => null }));
 vi.mock('../../../offline/session-workout-outbox', () => ({
   enqueueEndedSessionWorkout: sync.enqueueEndedSessionWorkout,
 }));

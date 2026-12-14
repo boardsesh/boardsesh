@@ -6,11 +6,10 @@ import {
   planFromBlocks,
   type GeneratorGradeScale,
   type StagedSlot,
-  type WorkoutBlockSpec,
   type WorkoutPlan,
   type WorkoutStage,
 } from '@boardsesh/playlist-generator';
-import { MAX_SYNCED_QUEUE_ITEMS, type ClimbQueueItem } from '@boardsesh/queue';
+import { MAX_SYNCED_QUEUE_ITEMS } from '@boardsesh/queue';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '../../../providers/toast-provider';
@@ -18,8 +17,6 @@ import { useSearchGradeSourceActive } from '../../../lib/graphql/hooks/search-gr
 import { fetchGradePool } from './select-climbs-for-plan';
 import {
   buildPreview,
-  fetchFilters,
-  filtersSignature,
   linkedRowUuids,
   refreshSlotInState,
   reshufflePools,
@@ -28,10 +25,19 @@ import {
   type FetchGradePool,
   type PreviewFetchContext,
   type PreviewItem,
-  type PreviewSlot,
   type WorkoutPreviewData,
 } from './workout-preview-pool';
-import { hasWorkoutBlocks, type GeneratorSelection, type WorkoutBlock } from './workout-blocks';
+import { hasWorkoutBlocks, type GeneratorSelection } from './workout-blocks';
+import {
+  getBoardGenerationKey,
+  getPreviewGenerationKey,
+  getSelectionGenerationKey,
+  gradeSourceKeySuffix,
+  keptRowsFor,
+  rowKeysByStageId,
+  withStageFilters,
+  type FilteredStagedSlot,
+} from './workout-preview-keys';
 import {
   EMPTY_STAGED_QUEUE_ITEMS,
   EMPTY_START_QUEUE_SUMMARY,
@@ -78,71 +84,6 @@ export type { StagedQueueItems } from './workout-start-queue';
 /** Stage ids are uuids so a stage added mid-session can never collide with one already in the run. */
 const makeStageId = () => randomUUID();
 
-/** A planned slot, with the filters its stage's climbs are fetched with. */
-type FilteredStagedSlot = StagedSlot & Pick<PreviewSlot, 'filters'>;
-
-/**
- * Stamps every slot with the filters its stage's climbs can be fetched with, so
- * the pools can key and fetch by them. The run keeps the stage's own filters.
- */
-function withStageFilters(
-  slots: readonly StagedSlot[],
-  workoutPlan: WorkoutPlan,
-  isAuthenticated: boolean,
-): FilteredStagedSlot[] {
-  const filtersByStageId = new Map(
-    workoutPlan.stages.map((stage) => [stage.id, fetchFilters(stage.filters, isAuthenticated)]),
-  );
-  return slots.map((slot) => ({ ...slot, filters: filtersByStageId.get(slot.stageId) }));
-}
-
-/** Each slot's place within its own stage, by slot index: 0 for the stage's first slot. */
-function positionsInStage(slots: readonly StagedSlot[]): Map<number, number> {
-  const countByStageId = new Map<string, number>();
-  const positionBySlotIndex = new Map<number, number>();
-  for (const slot of slots) {
-    const position = countByStageId.get(slot.stageId) ?? 0;
-    countByStageId.set(slot.stageId, position + 1);
-    positionBySlotIndex.set(slot.index, position);
-  }
-  return positionBySlotIndex;
-}
-
-/**
- * Names a block with the settings that shape its slots, and its filters: equal
- * names plan the same climbs, so a rebuild keeps their rows. A 4x4's reps per
- * set or a rest length are not in it, so changing one keeps the climbs.
- */
-function blockRowKey(block: WorkoutBlock): string {
-  return `${block.id}|${getBlockSlotKey(block)}`;
-}
-
-/**
- * The rows a rebuild can keep: for each new slot, the row the same slot of the
- * same unchanged block showed before (`selectItemsFromPools` checks it still fits).
- */
-function keptRowsFor(
-  plan: readonly StagedSlot[],
-  rowKeyByStageId: ReadonlyMap<string, string>,
-  previousPlan: readonly StagedSlot[],
-  previousRowKeyByStageId: ReadonlyMap<string, string>,
-  previousItems: readonly PreviewItem[],
-): Array<ClimbQueueItem | undefined> {
-  const previousPositions = positionsInStage(previousPlan);
-  const previousByRowSlot = new Map<string, ClimbQueueItem>();
-  for (const { slot, item } of previousItems) {
-    const rowKey = slot.stageId === undefined ? undefined : previousRowKeyByStageId.get(slot.stageId);
-    const position = previousPositions.get(slot.index);
-    if (rowKey !== undefined && position !== undefined) previousByRowSlot.set(`${rowKey}#${position}`, item);
-  }
-  const positions = positionsInStage(plan);
-  return plan.map((slot) => {
-    const rowKey = rowKeyByStageId.get(slot.stageId);
-    const position = positions.get(slot.index);
-    return rowKey === undefined || position === undefined ? undefined : previousByRowSlot.get(`${rowKey}#${position}`);
-  });
-}
-
 type UseWorkoutPreviewDeps = {
   /** Injectable fetcher (tests pass a fake; production defaults to the GraphQL one). */
   fetchPool?: FetchGradePool;
@@ -163,90 +104,6 @@ export type UseWorkoutPreviewOptions = {
 const EMPTY_DATA = (): WorkoutPreviewData => ({ items: [], pools: new Map(), usedUuids: new Set() });
 const NO_GRADES: GeneratorGradeScale = [];
 const EMPTY_STAGES: readonly WorkoutStage[] = [];
-
-// The settings that change a block's slots: equal keys plan the same grades.
-// The filter copies inside a workout block's options are left out: the block's
-// own `filters` are the ones its climbs are fetched with.
-function getBlockSlotSettingsKey(block: WorkoutBlockSpec): string {
-  if (block.kind === 'warmUp') return `warmUp:${block.warmUpType}`;
-  const { options } = block;
-  const commonKey = `${options.type}:${options.targetGrade}`;
-
-  switch (options.type) {
-    case 'volume':
-      return `${commonKey}:${options.mainSetClimbs}:${options.mainSetVariability}`;
-    case 'pyramid':
-      // ':same' only when the way down repeats the way up, so every existing key stays as it was.
-      return `${commonKey}:${options.numberOfSteps}:${options.climbsPerStep}${options.repeatOnWayDown === true ? ':same' : ''}`;
-    case 'ladder':
-      // ':down' only when hardest first, so every existing key stays as it was.
-      return `${commonKey}:${options.numberOfSteps}:${options.climbsPerStep}${options.descending === true ? ':down' : ''}`;
-    case 'gradeFocus':
-    case 'onTheMinute':
-    case 'limitBouldering':
-      return `${commonKey}:${options.numberOfClimbs}`;
-    case 'fourByFour':
-      return `${commonKey}:${options.sets}`;
-  }
-}
-
-// Every setting of a block. Past the slot settings, a timed block's reps and
-// rests shape the run Start hands over, so they rebuild the preview too;
-// `blockRowKey` leaves them out, so its rows survive the rebuild.
-function getBlockSettingsKey(block: WorkoutBlockSpec): string {
-  const slotKey = getBlockSlotSettingsKey(block);
-  if (block.kind === 'warmUp') return slotKey;
-  const { options } = block;
-
-  switch (options.type) {
-    case 'volume':
-    case 'pyramid':
-    case 'ladder':
-    case 'gradeFocus':
-      return slotKey;
-    case 'onTheMinute':
-      return `${slotKey}:${options.intervalSeconds}`;
-    case 'fourByFour':
-      return `${slotKey}:${options.repsPerSet}:${options.restBetweenRepsSeconds}:${options.restBetweenSetsSeconds}`;
-    case 'limitBouldering':
-      return `${slotKey}:${options.restSeconds}`;
-  }
-}
-
-function getBlockGenerationKey(block: WorkoutBlock): string {
-  return `${getBlockSettingsKey(block)}/${filtersSignature(block.filters)}`;
-}
-
-/** A block's slot settings and filters: what its rows' climbs depend on. */
-export function getBlockSlotKey(block: WorkoutBlock): string {
-  return `${getBlockSlotSettingsKey(block)}/${filtersSignature(block.filters)}`;
-}
-
-function getSelectionGenerationKey(selection: GeneratorSelection): string {
-  if (!hasWorkoutBlocks(selection)) return 'off';
-  // Every block in run order: adding, removing or moving one, or changing its
-  // filters, rebuilds the preview.
-  return selection.blocks.map(getBlockGenerationKey).join('+');
-}
-
-function getBoardGenerationKey(board: UserBoard | null): string {
-  return board ? `${board.boardType}:${board.layoutId}:${board.sizeId}:${board.setIds}:${board.angle}` : 'none';
-}
-
-/** Empty with the preference off, so the keys are what they were before the grade source existed. */
-function gradeSourceKeySuffix(boardseshGrades: boolean): string {
-  return boardseshGrades ? '|boardsesh-grades' : '';
-}
-
-function getPreviewGenerationKey(
-  selection: GeneratorSelection,
-  board: UserBoard | null,
-  isAuthenticated: boolean,
-  boardseshGrades: boolean,
-): string {
-  const authKey = isAuthenticated ? 'authenticated' : 'anonymous';
-  return `${getSelectionGenerationKey(selection)}|${getBoardGenerationKey(board)}|${authKey}${gradeSourceKeySuffix(boardseshGrades)}`;
-}
 
 /**
  * Owns the live workout preview: a debounced rebuild whenever the workout type /
@@ -399,10 +256,7 @@ export function useWorkoutPreview(
           workoutPlan,
           isAuthRef.current,
         );
-        // planFromBlocks makes one stage per block, in block order.
-        const rowKeyByStageId = new Map(
-          workoutPlan.stages.map((stage, position) => [stage.id, blockRowKey(currentSelection.blocks[position])]),
-        );
+        const rowKeyByStageId = rowKeysByStageId(workoutPlan, currentSelection.blocks);
         const ctx = buildCtx();
         if (!ctx || token !== genTokenRef.current) return; // selection/board changed underneath
         if (plan.length === 0) {

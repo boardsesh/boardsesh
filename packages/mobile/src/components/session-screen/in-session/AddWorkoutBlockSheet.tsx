@@ -178,8 +178,9 @@ export const AddWorkoutBlockSheet = memo(function AddWorkoutBlockSheet({
   );
 
   const handleTypeChange = useCallback((type: WorkoutBlockType) => {
-    // Never offered here; a warm-up has nothing to ramp to after the live queue.
-    if (type === 'warmUp') return;
+    // Never offered here: a warm-up has nothing to ramp to after the live queue,
+    // and mid-session the angle is changed from the board.
+    if (type === 'warmUp' || type === 'setAngle') return;
     setError(null);
     setOptions((current) =>
       current && current.type !== type

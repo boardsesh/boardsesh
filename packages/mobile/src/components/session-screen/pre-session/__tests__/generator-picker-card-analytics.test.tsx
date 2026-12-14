@@ -17,6 +17,7 @@ const blockList = vi.hoisted(() => ({
 const tallWide = vi.hoisted(() => ({ hasShorter: false, hasNarrower: false }));
 
 vi.mock('../../../../lib/analytics', () => ({ track: analytics.track }));
+vi.mock('../../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: null }) }));
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
