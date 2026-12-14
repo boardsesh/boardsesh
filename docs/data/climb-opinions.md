@@ -25,3 +25,12 @@ After interruption, append `--resume` to the apply command on the same machine a
 - Native, Aurora and JSON ticks use the original UTC climb date. Later note edits and ingestion times do not change the order.
 - Existing active Kilter ratings use the upstream `created_at` stored in UTC. The old writer parsed source dates through JavaScript to millisecond precision. Missing dates defaulted to the database insertion time. Reject equal insertion and update timestamps, sub-millisecond database defaults, detached records and unmapped raw grade IDs. The old schema cannot distinguish a default that landed exactly on a millisecond and was subsequently updated. A grade copied from the provider rating to a synchronized send does not create a later vote.
 - MoonBoard has calendar-day precision, so comparisons use midnight UTC. CSV grades identify catalogue problems. Connected imports can claim CSV rows, so a personal grade requires a matching receipt and the deterministic connected logbook tick UUID. Stars remain eligible.
+
+## Public stats and rollback
+
+1. On a writable rehearsal copy run `BOARDSESH_CLIMB_OPINIONS=read vp exec tsx scripts/rebuild-opinion-stats.ts` from `packages/db`. The preview runs the actual recompute and rolls back every batch. PostgreSQL sequences can advance. Keep the aggregate report private.
+2. Check grade shifts, missing grades and stars by board and angle. Investigate any changed send totals or manufacturer grades. The apply path rejects a batch with either change.
+3. With writers quiescent for cutover, use the same command with `--apply` on the approved target. Each transaction covers up to 500 keys. Restart from the beginning after interruption. Enable `read` across the backend and workers together, resume writers and confirm both personal and public reads.
+4. To roll back, switch to `write` and rerun the rebuild with `BOARDSESH_CLIMB_OPINIONS=write`. Keep the model publication hold. Existing votes and withdrawal timestamps stay available to resume the rollout.
+
+The inline refresh reads current votes immediately. Pending keys travel with the tick transaction so the hourly repair can recover missed updates, including withdrawals. A manufacturer aggregate already includes imported stars. Only native ratings enter its local component. Boardsesh-owned climbs use one vote per climber across all sources. Only successful ticks affect send counts and first ascents.

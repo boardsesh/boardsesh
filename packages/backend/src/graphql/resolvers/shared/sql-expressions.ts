@@ -1,3 +1,4 @@
+import { climbOpinionReadsEnabled } from '@boardsesh/db/queries';
 import { sql, eq, and, or, gte, exists, isNull, type SQL } from 'drizzle-orm';
 import { aliasedTable } from 'drizzle-orm/alias';
 import { QueryBuilder } from 'drizzle-orm/pg-core';
@@ -194,19 +195,17 @@ export const boardseshConfidenceExpr = dbSchema.boardClimbGrades.confidence;
 // on the ascent forever. A REMOVE-then-PUT redelivery re-adopts the row and
 // clears the marker, so a live rating is unaffected.
 //
-// The marker is Kilter-specific but this predicate is not: a marked row is
-// hidden whatever its rating's origin. That is correct today because
-// kilter-sync is the only writer that sets the marker or a kilter_id; the
-// MoonBoard import's rows carry neither. The day an Aurora writer
-// lands, revisit it — an Aurora-origin row that adopted a kilter_id and then
-// took a Kilter REMOVE would be hidden even though its Aurora rating is live.
+// A provider detach only hides that provider's field.
 function tickRatingMatch(ratings: typeof dbSchema.boardClimbRatings): SQL {
   return and(
     eq(dbSchema.boardseshTicks.boardType, ratings.boardType),
     eq(dbSchema.boardseshTicks.climbUuid, ratings.climbUuid),
     eq(dbSchema.boardseshTicks.angle, ratings.angle),
     eq(dbSchema.boardseshTicks.userId, ratings.userId),
-    isNull(ratings.kilterDetachedAt),
+    climbOpinionReadsEnabled()
+      ? sql`${ratings.ratingUpdatedAt} IS NOT NULL AND
+      (${ratings.kilterDetachedAt} IS NULL OR ${ratings.ratingOrigin} <> 'kilter_pull')`
+      : isNull(ratings.kilterDetachedAt),
   )!;
 }
 
