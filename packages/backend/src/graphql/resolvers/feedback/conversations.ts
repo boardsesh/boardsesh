@@ -39,18 +39,23 @@ const messageColumns = {
 };
 
 function mapReport(report: typeof appFeedback.$inferSelect): AppBugReport {
+  const resolveStatus = () => {
+    if (report.githubIssueState === 'open') {
+      return 'new' as const;
+    }
+    if (report.githubIssueState === 'closed') {
+      if (['not_planned', 'duplicate'].includes(report.githubIssueStateReason ?? '')) {
+        return 'wont_fix' as const;
+      }
+      return 'resolved' as const;
+    }
+    return report.status;
+  };
   return {
     id: String(report.id),
     comment: report.comment,
     createdAt: report.createdAt,
-    status:
-      report.githubIssueState === 'open'
-        ? 'new'
-        : report.githubIssueState === 'closed'
-          ? ['not_planned', 'duplicate'].includes(report.githubIssueStateReason ?? '')
-            ? 'wont_fix'
-            : 'resolved'
-          : report.status,
+    status: resolveStatus(),
     screenshotUrls: screenshotPublicUrls(report.screenshotKeys),
     githubIssueNumber: report.githubIssueNumber,
     githubIssueUrl: report.githubIssueUrl,

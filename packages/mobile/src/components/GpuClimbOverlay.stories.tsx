@@ -332,9 +332,55 @@ function Comparison() {
       transition={0}
     />
   ));
-  const milliseconds = (duration: number | null | undefined) =>
-    duration === undefined ? 'pending' : duration === null ? 'unavailable' : `${duration.toFixed(1)} ms`;
+  const milliseconds = (duration: number | null | undefined) => {
+    if (duration === undefined) {
+      return 'pending';
+    } else {
+      if (duration === null) {
+        return 'unavailable';
+      } else {
+        return `${duration.toFixed(1)} ms`;
+      }
+    }
+  };
 
+  const renderAvailableGpuOverlay = () => {
+    if (NativeFrameClimbOverlayGPU) {
+      return (
+        <NativeFrameClimbOverlayGPU
+          style={StyleSheet.absoluteFill}
+          configJson={staticConfigJson}
+          frames={sample.frames}
+          requestId={requestId}
+          active={focused && !comparingPixels}
+          onRenderReady={handleGpuReady}
+          onRenderError={handleGpuError}
+        />
+      );
+    }
+    if (NativeClimbOverlayGPU) {
+      return (
+        <NativeClimbOverlayGPU
+          style={StyleSheet.absoluteFill}
+          configJson={configJson}
+          requestId={requestId}
+          active={focused && !comparingPixels}
+          onRenderReady={handleGpuReady}
+          onRenderError={handleGpuError}
+        />
+      );
+    }
+    return null;
+  };
+  const resolveAtlasPreparationLabel = () => {
+    if (latest?.gpu) {
+      if (latest.gpu.atlasCacheHit) {
+        return 'reused' as const;
+      }
+      return 'prepared' as const;
+    }
+    return 'pending' as const;
+  };
   return (
     <View style={styles.stack}>
       <Text variant="headline">Kilter Homewall · {sample.name}</Text>
@@ -388,26 +434,7 @@ function Comparison() {
           <StoryVariant label="GPU shader">
             <View style={[boardStyle, { backgroundColor: boardFieldColorForScheme(scheme) }]}>
               {backgroundLayers}
-              {NativeFrameClimbOverlayGPU ? (
-                <NativeFrameClimbOverlayGPU
-                  style={StyleSheet.absoluteFill}
-                  configJson={staticConfigJson}
-                  frames={sample.frames}
-                  requestId={requestId}
-                  active={focused && !comparingPixels}
-                  onRenderReady={handleGpuReady}
-                  onRenderError={handleGpuError}
-                />
-              ) : NativeClimbOverlayGPU ? (
-                <NativeClimbOverlayGPU
-                  style={StyleSheet.absoluteFill}
-                  configJson={configJson}
-                  requestId={requestId}
-                  active={focused && !comparingPixels}
-                  onRenderReady={handleGpuReady}
-                  onRenderError={handleGpuError}
-                />
-              ) : null}
+              {renderAvailableGpuOverlay()}
             </View>
           </StoryVariant>
         ) : null}
@@ -429,7 +456,7 @@ function Comparison() {
         Atlas prepare: {milliseconds(latest?.gpu?.prepareMs)} · upload: {milliseconds(latest?.gpu?.uploadMs)}
       </Text>
       <Text variant="footnote">
-        Atlas {latest?.gpu ? (latest.gpu.atlasCacheHit ? 'reused' : 'prepared') : 'pending'} ·{' '}
+        Atlas {resolveAtlasPreparationLabel()} ·{' '}
         {latest?.gpu ? `${(latest.gpu.atlasBytes / 1048576).toFixed(1)} MiB` : '—'} · {sampleCount} samples
       </Text>
       <Text variant="footnote">

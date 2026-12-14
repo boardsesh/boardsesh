@@ -55,13 +55,17 @@ function savedBoard(uuid: string, serialNumber: string): UserBoard {
 }
 
 const kinds = (rows: ReturnType<typeof buildQuickstartRows>) =>
-  rows.map((row) =>
-    row.kind === 'board'
-      ? `board:${row.board.uuid}`
-      : row.kind === 'lookup_failed'
-        ? row.kind
-        : `${row.kind}:${row.boardType}`,
-  );
+  rows.map((row) => {
+    if (row.kind === 'board') {
+      return `board:${row.board.uuid}`;
+    } else {
+      if (row.kind === 'lookup_failed') {
+        return row.kind;
+      } else {
+        return `${row.kind}:${row.boardType}`;
+      }
+    }
+  });
 
 describe('buildQuickstartRows', () => {
   it('lists saved boards for resolved serials, and the rest by type', () => {

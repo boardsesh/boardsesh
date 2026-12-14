@@ -62,10 +62,13 @@ function isRecoverable(error: unknown): boolean {
 }
 
 function toStorageError(error: unknown): Error {
-  const browserMessage =
-    typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string'
-      ? error.message
-      : String(error);
+  const resolveBrowserMessage = () => {
+    if (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') {
+      return error.message;
+    }
+    return String(error);
+  };
+  const browserMessage = resolveBrowserMessage();
   return new Error(`IndexedDB storage error: ${browserMessage}`, { cause: error });
 }
 

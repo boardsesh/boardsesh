@@ -1354,7 +1354,16 @@ async function withFetch<T>(
   const calls: { url: string; init?: RequestInit }[] = [];
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     // String() on a Request would give '[object Object]'; read the URL off it.
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const resolveUrl = () => {
+      if (typeof input === 'string') {
+        return input;
+      }
+      if (input instanceof URL) {
+        return input.href;
+      }
+      return input.url;
+    };
+    const url = resolveUrl();
     calls.push({ url, init });
     return stub(input as RequestInfo, init);
   }) as typeof globalThis.fetch;
@@ -1680,7 +1689,16 @@ describe('probeService', () => {
     const captured = captureConsole();
     const seen: string[] = [];
     const stub = (async (input: RequestInfo | URL) => {
-      seen.push(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+      const resolveStub = () => {
+        if (typeof input === 'string') {
+          return input;
+        }
+        if (input instanceof URL) {
+          return input.href;
+        }
+        return input.url;
+      };
+      seen.push(resolveStub());
       return new Response('ok', { status: 200 });
     }) as typeof globalThis.fetch;
     try {
@@ -2250,7 +2268,16 @@ function railwayStub(options: StubOptions = {}): {
   );
 
   const fetchStub = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const resolveUrl2 = () => {
+      if (typeof input === 'string') {
+        return input;
+      }
+      if (input instanceof URL) {
+        return input.href;
+      }
+      return input.url;
+    };
+    const url = resolveUrl2();
     // Anything that is not the GraphQL endpoint is a post-deploy probe of the OTA server.
     if (!url.startsWith(RAILWAY_API)) {
       const probeStatuses = options.probeStatuses ?? [200];

@@ -146,13 +146,16 @@ export function PlaylistFormSheet({
     }
     const result = buildPlaylistFormValues(mode, { name, description, color, icon, isPublic });
     if (!result.ok) {
-      setError(
-        result.error === 'name-required'
-          ? t('edit.validation.nameRequired')
-          : result.error === 'name-too-long'
-            ? t('edit.validation.nameTooLong')
-            : t('edit.validation.descriptionTooLong'),
-      );
+      const resolveHandleSubmit = () => {
+        if (result.error === 'name-required') {
+          return t('edit.validation.nameRequired');
+        }
+        if (result.error === 'name-too-long') {
+          return t('edit.validation.nameTooLong');
+        }
+        return t('edit.validation.descriptionTooLong');
+      };
+      setError(resolveHandleSubmit());
       return;
     }
     setError(null);

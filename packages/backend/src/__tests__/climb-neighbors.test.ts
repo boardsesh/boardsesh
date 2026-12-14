@@ -204,11 +204,18 @@ describe('ClimbNeighborIndex', () => {
         };
       })
       .filter(({ sharedHoldCount, jaccard }) => sharedHoldCount >= 1 && jaccard >= threshold)
-      .sort(
-        (left, right) =>
-          right.jaccard - left.jaccard ||
-          (left.neighborUuid < right.neighborUuid ? -1 : left.neighborUuid > right.neighborUuid ? 1 : 0),
-      );
+      .sort((left, right) => {
+        const resolveNeighborUuidOrder = () => {
+          if (left.neighborUuid < right.neighborUuid) {
+            return -1;
+          }
+          if (left.neighborUuid > right.neighborUuid) {
+            return 1 as const;
+          }
+          return 0 as const;
+        };
+        return right.jaccard - left.jaccard || resolveNeighborUuidOrder();
+      });
   }
 
   const THRESHOLDS = [0, 0.3, 0.5, 0.7, 1];

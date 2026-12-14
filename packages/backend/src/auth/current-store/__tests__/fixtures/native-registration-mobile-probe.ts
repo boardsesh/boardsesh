@@ -308,14 +308,19 @@ process.once('message', (message: unknown) => {
       0,
     );
   })().catch((error: unknown) => {
-    const code =
-      error &&
-      typeof error === 'object' &&
-      'code' in error &&
-      typeof error.code === 'string' &&
-      /^ERR_[A-Z_]+$/.test(error.code)
-        ? error.code
-        : 'probe_failure';
+    const resolveCode = () => {
+      if (
+        error &&
+        typeof error === 'object' &&
+        'code' in error &&
+        typeof error.code === 'string' &&
+        /^ERR_[A-Z_]+$/.test(error.code)
+      ) {
+        return error.code;
+      }
+      return 'probe_failure' as const;
+    };
+    const code = resolveCode();
     complete({ ok: false, phase, code }, 1);
   });
 });

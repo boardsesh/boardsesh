@@ -20,10 +20,18 @@ function storedPhotoDimensions(path: string): Promise<{ width: number; height: n
   return new Promise((resolve) => {
     Image.getSize(
       `file://${path}`,
-      (width, height) =>
-        resolve(
-          Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0 ? { width, height } : null,
-        ),
+      (width, height) => {
+        const resolveValidPhotoDimensions = () => {
+          if (Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0) {
+            return {
+              width,
+              height,
+            };
+          }
+          return null;
+        };
+        return resolve(resolveValidPhotoDimensions());
+      },
       () => resolve(null),
     );
   });

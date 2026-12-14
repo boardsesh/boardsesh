@@ -880,12 +880,16 @@ describe.each(UNLISTED_SHAPES)('an Unlisted spray wall (%s)', (_shape, makeUnlis
             : { __typename: kind, climbs: [display], seq: display.seq },
         );
         const event = (await pending).value?.boardNowPlaying;
-        const returned =
-          event?.__typename === 'BoardClimbSet'
-            ? event.climb
-            : event?.__typename === 'BoardHistoryUpdated'
-              ? event.climbs[0]
-              : null;
+        const resolveReturned = () => {
+          if (event?.__typename === 'BoardClimbSet') {
+            return event.climb;
+          }
+          if (event?.__typename === 'BoardHistoryUpdated') {
+            return event.climbs[0];
+          }
+          return null;
+        };
+        const returned = resolveReturned();
         expect(returned).toMatchObject({ name: display.name, frames: display.frames });
       } finally {
         await iterator.return(undefined);

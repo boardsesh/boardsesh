@@ -136,16 +136,19 @@ ${
   const isAnonymous = viewer === 'anonymous';
 ${CORE_FRAMES}
 `;
-    source['src/lib/playlists/use-playlist-activation.ts'] = `import { useCallback } from 'react';
-${
-  variant === 'candidate'
-    ? `      if (!loadedSnapshotCurrent || privacyGeneration !== getPrivacyRevocationGeneration()) return Promise.resolve();
+    const resolvePrivacyGuardSource = () => {
+      if (variant === 'candidate') {
+        return `      if (!loadedSnapshotCurrent || privacyGeneration !== getPrivacyRevocationGeneration()) return Promise.resolve();
       if (capturedGeneration !== undefined && capturedGeneration !== privacyGeneration) return Promise.resolve();
-      if (!loadedClimb && initialPrivacyGeneration.current !== privacyGeneration) return Promise.resolve();`
-    : variant === 'current-privacy'
-      ? ACTIVATION_PRIVACY
-      : ACTIVATION_CREDENTIAL
-}
+      if (!loadedClimb && initialPrivacyGeneration.current !== privacyGeneration) return Promise.resolve();`;
+      }
+      if (variant === 'current-privacy') {
+        return ACTIVATION_PRIVACY;
+      }
+      return ACTIVATION_CREDENTIAL;
+    };
+    source['src/lib/playlists/use-playlist-activation.ts'] = `import { useCallback } from 'react';
+${resolvePrivacyGuardSource()}
 `;
   }
   return source;

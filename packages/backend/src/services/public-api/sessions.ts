@@ -85,16 +85,21 @@ function sessionBoardContext(boardPath: string | null, boardType: string | null,
   const namedPath = parseNamedBoardPath(boardPath ?? '');
   const tuplePath = namedPath ? null : parseBoardPath(boardPath ?? '');
   const pathAngle = namedPath?.angle ?? tuplePath?.angle;
-  return {
-    type: BoardTypeSchema.safeParse(tuplePath?.boardName).data ?? BoardTypeSchema.safeParse(boardType).data ?? null,
-    angle:
+  const resolveAngle = () => {
+    if (
       pathAngle !== null &&
       pathAngle !== undefined &&
       Number.isInteger(pathAngle) &&
       pathAngle >= -90 &&
       pathAngle <= 90
-        ? pathAngle
-        : boardAngle,
+    ) {
+      return pathAngle;
+    }
+    return boardAngle;
+  };
+  return {
+    type: BoardTypeSchema.safeParse(tuplePath?.boardName).data ?? BoardTypeSchema.safeParse(boardType).data ?? null,
+    angle: resolveAngle(),
   };
 }
 

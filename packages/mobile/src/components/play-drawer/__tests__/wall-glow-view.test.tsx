@@ -45,8 +45,17 @@ vi.mock('../../../../modules/frosted-bokeh-gpu/src/index', () => ({
 }));
 
 type Style = Record<string, unknown> | null | undefined | false | Style[];
-const flatten = (style: Style): Record<string, unknown> =>
-  Array.isArray(style) ? Object.assign({}, ...style.map(flatten)) : style ? style : {};
+const flatten = (style: Style): Record<string, unknown> => {
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map(flatten));
+  } else {
+    if (style) {
+      return style;
+    } else {
+      return {};
+    }
+  }
+};
 
 vi.mock('react-native', () => {
   class Value {

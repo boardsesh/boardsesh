@@ -213,7 +213,20 @@ describe('useActivateBoard', () => {
         linkState.enabled = reason !== 'disabled';
         linkState.offline = reason === 'offline';
         linkState.answered = reason === 'answered';
-        linkState.credentials = reason === 'unknown' ? undefined : reason === 'linked' ? [{ boardType: 'kilter' }] : [];
+        const resolveCredentialFixture = () => {
+          if (reason === 'unknown') {
+            return undefined;
+          }
+          if (reason === 'linked') {
+            return [
+              {
+                boardType: 'kilter',
+              },
+            ];
+          }
+          return [];
+        };
+        linkState.credentials = resolveCredentialFixture();
         const result = activate({ source: reason === 'ordinary' ? undefined : 'onboarding' });
         await act(async () => {});
         await result.current(reason === 'unsupported' ? { ...BOARD, boardType: 'moonboard' } : BOARD);

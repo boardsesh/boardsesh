@@ -43,28 +43,52 @@ vi.mock('react-i18next', () => ({
     t: (key: string, params?: Record<string, unknown>) => (params ? `${key}:${JSON.stringify(params)}` : key),
   }),
 }));
-vi.mock('@boardsesh/playlists-react', () => ({
-  usePlaylistSearch: (options: UsePlaylistSearchOptions) => {
-    search.calls.push(options);
-    const active = options.enabled !== false && options.input.query.length > 0;
-    const mixes = options.input.generatedRecommendation === true;
-    return {
-      playlists: active ? (mixes ? search.mixes : search.playlists) : [],
-      creators: active ? search.creators : [],
-      totalCount: active ? (mixes ? search.mixCount : search.totalCount) : 0,
-      isSettled: active,
-      isLoading: false,
-      isLoadingMore: false,
-      hasMore: search.hasMore,
-      hasError: false,
-      hasLoadMoreError: false,
-      loadMore: mixes ? search.loadMoreMixes : search.loadMore,
-      retryLoadMore: vi.fn(),
-      refetch: vi.fn(),
-      query: { status: 'success', fetchStatus: 'idle', data: {} },
-    };
-  },
-}));
+vi.mock('@boardsesh/playlists-react', () => {
+  return {
+    usePlaylistSearch: (options: UsePlaylistSearchOptions) => {
+      search.calls.push(options);
+      const active = options.enabled !== false && options.input.query.length > 0;
+      const mixes = options.input.generatedRecommendation === true;
+      const resolvePlaylists = () => {
+        if (active) {
+          if (mixes) {
+            return search.mixes;
+          }
+          return search.playlists;
+        }
+        return [];
+      };
+      const resolveTotalCount = () => {
+        if (active) {
+          if (mixes) {
+            return search.mixCount;
+          }
+          return search.totalCount;
+        }
+        return 0 as const;
+      };
+      return {
+        playlists: resolvePlaylists(),
+        creators: active ? search.creators : [],
+        totalCount: resolveTotalCount(),
+        isSettled: active,
+        isLoading: false,
+        isLoadingMore: false,
+        hasMore: search.hasMore,
+        hasError: false,
+        hasLoadMoreError: false,
+        loadMore: mixes ? search.loadMoreMixes : search.loadMore,
+        retryLoadMore: vi.fn(),
+        refetch: vi.fn(),
+        query: {
+          status: 'success',
+          fetchStatus: 'idle',
+          data: {},
+        },
+      };
+    },
+  };
+});
 vi.mock('../../../lib/graphql/use-active-board', () => ({
   useActiveBoard: () => ({ data: { boardType: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', name: 'Home wall' } }),
 }));

@@ -36,12 +36,15 @@ export function rankSprayDetectionQueue(jobs: SprayQueueSnapshotJob[], now: Date
     .sort((left, right) => right.priority - left.priority || left.createdOn.getTime() - right.createdOn.getTime());
   const positions = new Map<string, SprayQueuePosition>();
   jobs.forEach((job) => {
+    const resolveRetryAt = () => {
+      if (!job.blocked && (job.state === 'created' || job.state === 'retry') && job.startAfter > now) {
+        return job.startAfter.toISOString();
+      }
+      return null;
+    };
     positions.set(job.id, {
       queuePosition: null,
-      retryAt:
-        !job.blocked && (job.state === 'created' || job.state === 'retry') && job.startAfter > now
-          ? job.startAfter.toISOString()
-          : null,
+      retryAt: resolveRetryAt(),
     });
   });
   waiting.forEach((job, index) => {
@@ -145,16 +148,22 @@ export async function readSprayWallImportProgress(
   return walls.flatMap((wall): SprayWallImportProgress[] => {
     const draft = draftByWall.get(wall.wallId);
     const detection = draft ? detectionByVersion.get(draft.id) : undefined;
-    const stage =
-      !detection || detection.status === 'cancelled'
-        ? 'draft'
-        : detection.status === 'done'
-          ? 'ready'
-          : detection.status === 'failed'
-            ? 'failed'
-            : detection.status === 'running'
-              ? 'running'
-              : 'queued';
+    const resolveStage = () => {
+      if (!detection || detection.status === 'cancelled') {
+        return 'draft' as const;
+      }
+      if (detection.status === 'done') {
+        return 'ready' as const;
+      }
+      if (detection.status === 'failed') {
+        return 'failed' as const;
+      }
+      if (detection.status === 'running') {
+        return 'running' as const;
+      }
+      return 'queued' as const;
+    };
+    const stage = resolveStage();
     const queue = detection && stage === 'queued' ? queuePositions.get(detection.jobId) : undefined;
     return [
       {

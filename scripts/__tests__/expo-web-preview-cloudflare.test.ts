@@ -35,7 +35,16 @@ type ApiHandler = (request: ApiRequest) => ApiResult | Promise<ApiResult>;
 function apiMock(handler: ApiHandler) {
   const calls: ApiRequest[] = [];
   const fetchImpl: typeof fetch = async (input, init) => {
-    const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+    const resolveUrl = () => {
+      if (typeof input === 'string') {
+        return input;
+      }
+      if (input instanceof URL) {
+        return input.href;
+      }
+      return input.url;
+    };
+    const url = new URL(resolveUrl());
     const call = {
       method: init?.method ?? 'GET',
       url,
@@ -464,13 +473,31 @@ describe('Cloudflare web preview cleanup and retention discovery', () => {
   });
 
   it('does not delete anything after a later listing page fails', async () => {
-    const mock = apiMock((request) =>
-      request.url.pathname.endsWith('/deployments')
-        ? request.url.searchParams.get('page') === '1'
-          ? { result: [deployment(42, SHA, '2026-11-21T00:00:00Z')], resultInfo: { page: 1, total_pages: 2 } }
-          : { status: 503, errors: [{ code: 1, message: 'temporary outage' }] }
-        : normalApi(request),
-    );
+    const mock = apiMock((request) => {
+      if (request.url.pathname.endsWith('/deployments')) {
+        if (request.url.searchParams.get('page') === '1') {
+          return {
+            result: [deployment(42, SHA, '2026-11-21T00:00:00Z')],
+            resultInfo: {
+              page: 1,
+              total_pages: 2,
+            },
+          };
+        } else {
+          return {
+            status: 503,
+            errors: [
+              {
+                code: 1,
+                message: 'temporary outage',
+              },
+            ],
+          };
+        }
+      } else {
+        return normalApi(request);
+      }
+    });
     await expect(client(mock.fetchImpl).removePreview(42)).rejects.toThrow('HTTP 503');
     expect(mock.mutations()).toHaveLength(0);
   });
@@ -486,13 +513,21 @@ describe('Cloudflare web preview cleanup and retention discovery', () => {
   });
 
   it('cleans an orphan marked DNS record after the preview project was removed', async () => {
-    const mock = apiMock((request) =>
-      request.url.pathname.endsWith(PREVIEW_PROJECT)
-        ? { status: 404 }
-        : request.method === 'DELETE'
-          ? { status: 404 }
-          : normalApi(request),
-    );
+    const mock = apiMock((request) => {
+      if (request.url.pathname.endsWith(PREVIEW_PROJECT)) {
+        return {
+          status: 404,
+        };
+      } else {
+        if (request.method === 'DELETE') {
+          return {
+            status: 404,
+          };
+        } else {
+          return normalApi(request);
+        }
+      }
+    });
     await client(mock.fetchImpl).removePreview(42);
     expect(mock.mutations().map((call) => call.url.pathname)).toEqual(['/client/v4/zones/zone/dns_records/record42']);
   });
@@ -777,7 +812,16 @@ function javascriptResponse(source: string) {
 
 function previewSite(override?: (path: string) => Response | undefined): typeof fetch {
   return async (input, init) => {
-    const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+    const resolveUrl2 = () => {
+      if (typeof input === 'string') {
+        return input;
+      }
+      if (input instanceof URL) {
+        return input.href;
+      }
+      return input.url;
+    };
+    const url = new URL(resolveUrl2());
     expect(url.origin).toBe('https://pr-42.boardsesh.com');
     expect(init?.headers).toBeUndefined();
     expect(init?.redirect).toBe('error');

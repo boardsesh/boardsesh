@@ -80,17 +80,25 @@ function buildGeneralOfflineSections(t: SettingsTranslate, input: GeneralOffline
       value: input.autoOfflineBoards,
       onValueChange: input.onAutoOfflineBoardsChange,
     });
+    const resolveFooter = () => {
+      if (input.pendingCount === 0) {
+        return undefined;
+      }
+      if (input.effectiveOffline) {
+        return t('mobile.settings.offline.pendingFooter', {
+          count: input.pendingCount,
+        });
+      }
+      return t('mobile.settings.offline.syncingFooter', {
+        count: input.pendingCount,
+      });
+    };
     sections.push({
       key: 'offline',
       // The two things a climber who just logged a send with no signal wants to
       // know: that it is not lost, and that it goes out by itself. Online with
       // work still queued, the same line becomes a live "sending it now".
-      footer:
-        input.pendingCount === 0
-          ? undefined
-          : input.effectiveOffline
-            ? t('mobile.settings.offline.pendingFooter', { count: input.pendingCount })
-            : t('mobile.settings.offline.syncingFooter', { count: input.pendingCount }),
+      footer: resolveFooter(),
       rows,
     });
   }

@@ -79,14 +79,19 @@ describe('backend-first registration commands without future web adapters', () =
     await admin.unsafe(`CREATE DATABASE "${copyName}" TEMPLATE "${template}"`);
     environment = await createCredentialWriterEnvironment('private-registration-v1', { copyDatabase: copyName });
     server = createServer((request, response) => {
-      const pending =
-        request.url === '/auth/native/register'
-          ? handleNativeAuthRegister(request, response, environment.ownerDatabase)
-          : Object.values(PRE_ENFORCEMENT_WEB_OAUTH_PATHS).some((path) => path === request.url)
-            ? handleCurrentStoreWebOAuth(request, response)
-            : request.url?.includes('/registration/v1/')
-              ? handleCurrentStoreRegistration(request, response, undefined, guards)
-              : handleCurrentStoreWebAuth(request, response);
+      const dispatchRequest = () => {
+        if (request.url === '/auth/native/register') {
+          return handleNativeAuthRegister(request, response, environment.ownerDatabase);
+        }
+        if (Object.values(PRE_ENFORCEMENT_WEB_OAUTH_PATHS).some((path) => path === request.url)) {
+          return handleCurrentStoreWebOAuth(request, response);
+        }
+        if (request.url?.includes('/registration/v1/')) {
+          return handleCurrentStoreRegistration(request, response, undefined, guards);
+        }
+        return handleCurrentStoreWebAuth(request, response);
+      };
+      const pending = dispatchRequest();
       void pending.catch(() => {
         if (!response.headersSent) {
           response.writeHead(500);

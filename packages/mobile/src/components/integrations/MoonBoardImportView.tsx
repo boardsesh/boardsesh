@@ -196,22 +196,29 @@ export function MoonBoardImportView({
       onConnect={onConnect}
     />
   );
-  const unlinkButton =
-    step === 'ready' ||
-    step === 'in-progress' ||
-    step === 'done' ||
-    (linked && (step === 'closed' || step === 'relink')) ? (
-      <Button
-        testID="moonboard-import-unlink"
-        title={t('aurora.moonboard.logbookImport.unlink')}
-        variant="text"
-        role="destructive"
-        size="medium"
-        disabled={busy !== null}
-        loading={busy === 'unlink'}
-        onPress={onUnlink}
-      />
-    ) : null;
+  const resolveUnlinkButton = () => {
+    if (
+      step === 'ready' ||
+      step === 'in-progress' ||
+      step === 'done' ||
+      (linked && (step === 'closed' || step === 'relink'))
+    ) {
+      return (
+        <Button
+          testID="moonboard-import-unlink"
+          title={t('aurora.moonboard.logbookImport.unlink')}
+          variant="text"
+          role="destructive"
+          size="medium"
+          disabled={busy !== null}
+          loading={busy === 'unlink'}
+          onPress={onUnlink}
+        />
+      );
+    }
+    return null;
+  };
+  const unlinkButton = resolveUnlinkButton();
 
   return (
     <View

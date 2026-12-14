@@ -148,7 +148,16 @@ describe('first-cause observer abort', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL, options?: RequestInit) => {
-        const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+        const resolveUrl = () => {
+          if (typeof input === 'string') {
+            return input;
+          }
+          if (input instanceof URL) {
+            return input.href;
+          }
+          return input.url;
+        };
+        const url = new URL(resolveUrl());
         const route = `${options?.method ?? 'GET'} ${url.pathname}`;
         requests.push(route);
         if (url.pathname === '/status') {

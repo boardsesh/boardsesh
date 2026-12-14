@@ -14,11 +14,16 @@ export function RootNavigationStack({ children }: { children: ReactNode }) {
   // Root-level pushed screens inherit the same blur gate as every glass stack.
   const headerBlurEffect = useHeaderBlurEffect();
   const isSprayFullscreen = pathname === '/spray-led-fullscreen';
-  const orientation = isSprayFullscreen
-    ? 'all'
-    : Platform.OS !== 'web' && !isTablet && !foldableInnerDisplay
-      ? 'portrait'
-      : undefined;
+  const resolveOrientation = () => {
+    if (isSprayFullscreen) {
+      return 'all' as const;
+    }
+    if (Platform.OS !== 'web' && !isTablet && !foldableInnerDisplay) {
+      return 'portrait' as const;
+    }
+    return undefined;
+  };
+  const orientation = resolveOrientation();
   return (
     <Stack
       screenOptions={{

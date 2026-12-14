@@ -2589,8 +2589,16 @@ describe('the apply loop, driven end to end against a stubbed Cloudflare API', (
 
   function refusedPhaseResponse(status: number): Response {
     // The production 403 on http_config_settings had a message and no numeric error code.
-    const message =
-      status === 400 ? 'invalid expression' : status === 500 ? 'internal error' : 'request is not authorized';
+    const resolveMessage = () => {
+      if (status === 400) {
+        return 'invalid expression' as const;
+      }
+      if (status === 500) {
+        return 'internal error' as const;
+      }
+      return 'request is not authorized' as const;
+    };
+    const message = resolveMessage();
     return Response.json({ success: false, errors: [{ message }] }, { status });
   }
 

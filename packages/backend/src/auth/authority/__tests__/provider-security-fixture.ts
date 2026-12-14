@@ -145,12 +145,16 @@ export async function createProviderSecurityDriver(input: {
             },
           })
         : randomBytes(32).toString('base64url');
-    const legacyLineageId =
-      options.source === 'bridge'
-        ? `session:${sid}`
-        : options.source === 'carried'
-          ? `${CARRIED_WEB_SESSION_LINEAGE_PREFIX}${sid}`
-          : null;
+    const resolveLegacyLineageId = () => {
+      if (options.source === 'bridge') {
+        return `session:${sid}`;
+      }
+      if (options.source === 'carried') {
+        return `${CARRIED_WEB_SESSION_LINEAGE_PREFIX}${sid}`;
+      }
+      return null;
+    };
+    const legacyLineageId = resolveLegacyLineageId();
     if (kind === 'canonical-token') {
       await environment.database.insert(authSession).values({
         id: sid,

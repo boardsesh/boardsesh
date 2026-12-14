@@ -580,7 +580,17 @@ export function createXpremAdminClient(options: XpremAdminClientOptions) {
         // ISO 8601 timestamps in one zone sort as plain strings. localeCompare
         // would apply the runner's collation, which is not the order wanted here.
         const newest = points
-          .sort((left, right) => (left.timestamp < right.timestamp ? -1 : left.timestamp > right.timestamp ? 1 : 0))
+          .sort((left, right) => {
+            if (left.timestamp < right.timestamp) {
+              return -1;
+            } else {
+              if (left.timestamp > right.timestamp) {
+                return 1;
+              } else {
+                return 0;
+              }
+            }
+          })
           .at(-1);
         if (newest) {
           latest[updateUUID] = newest;

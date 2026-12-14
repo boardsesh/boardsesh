@@ -29,10 +29,22 @@ export const mirrorWrittenClimb: NonNullable<BoardAdapter['afterClimbWrite']> = 
     }
     const activeSprayBoard = write.boardType === 'spray' ? await getStoredActiveBoard() : null;
     const { layoutId, sizeId } = write;
-    const scope =
-      write.boardType === 'quantum' && layoutId != null && sizeId != null && isReleasedQuantumConfig(layoutId, sizeId)
-        ? { boardType: 'quantum', layoutId, sizeId }
-        : activeSprayBoard;
+    const resolveScope = () => {
+      if (
+        write.boardType === 'quantum' &&
+        layoutId != null &&
+        sizeId != null &&
+        isReleasedQuantumConfig(layoutId, sizeId)
+      ) {
+        return {
+          boardType: 'quantum',
+          layoutId,
+          sizeId,
+        };
+      }
+      return activeSprayBoard;
+    };
+    const scope = resolveScope();
     if (
       !canWrite() ||
       !scope ||

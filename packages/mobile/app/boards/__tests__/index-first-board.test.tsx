@@ -186,12 +186,21 @@ vi.mock('@boardsesh/offline-sync', () => ({
 }));
 
 function nearbyBoardsResult() {
+  const resolveFetchStatus = () => {
+    if (state.nearbyPaused) {
+      return 'paused' as const;
+    }
+    if (state.nearbyLoading) {
+      return 'fetching' as const;
+    }
+    return 'idle' as const;
+  };
   return {
     data: { boards: state.nearbyBoards },
     isLoading: state.nearbyLoading,
     isFetching: state.nearbyLoading,
     isPlaceholderData: state.nearbyPlaceholder,
-    fetchStatus: state.nearbyPaused ? 'paused' : state.nearbyLoading ? 'fetching' : 'idle',
+    fetchStatus: resolveFetchStatus(),
     isError: state.nearbyError,
     refetch: refetchNearbyMock,
   };
@@ -243,22 +252,37 @@ vi.mock('../../../src/lib/board-discovery/use-adopt-found-board', () => ({
   useAdoptFoundBoard: () => vi.fn().mockResolvedValue(undefined),
   useWillFollowFoundBoard: () => () => false,
 }));
-vi.mock('../../../src/lib/use-device-location', () => ({
-  useDeviceLocation: (options?: { retryAfterDenial?: boolean }) => {
-    locationOptions.last = options;
-    return {
-      status: state.locationStatus,
-      permission:
-        state.locationPermission ??
-        (state.locationStatus === 'granted' ? 'granted' : state.locationStatus === 'denied' ? 'blocked' : 'ask'),
-      permissionChecked: state.locationPermission !== 'unknown',
-      coords: state.locationStatus === 'granted' ? { latitude: 1, longitude: 2 } : null,
-      request: requestLocationMock,
-      requestIfAllowed: requestLocationIfAllowedMock,
-      refresh: refreshLocationMock,
-    };
-  },
-}));
+vi.mock('../../../src/lib/use-device-location', () => {
+  return {
+    useDeviceLocation: (options?: { retryAfterDenial?: boolean }) => {
+      locationOptions.last = options;
+      const resolvePermission = () => {
+        if (state.locationStatus === 'granted') {
+          return 'granted' as const;
+        }
+        if (state.locationStatus === 'denied') {
+          return 'blocked' as const;
+        }
+        return 'ask' as const;
+      };
+      return {
+        status: state.locationStatus,
+        permission: state.locationPermission ?? resolvePermission(),
+        permissionChecked: state.locationPermission !== 'unknown',
+        coords:
+          state.locationStatus === 'granted'
+            ? {
+                latitude: 1,
+                longitude: 2,
+              }
+            : null,
+        request: requestLocationMock,
+        requestIfAllowed: requestLocationIfAllowedMock,
+        refresh: refreshLocationMock,
+      };
+    },
+  };
+});
 vi.mock('../../../src/providers/auth-provider', () => ({
   useAuth: () => ({ isAuthenticated: true, refreshAuthState: vi.fn() }),
 }));

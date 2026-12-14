@@ -205,11 +205,16 @@ export class ProfileControl {
       this.client = socket;
       socket.on('message', (bytes) => {
         try {
-          const payload = Array.isArray(bytes)
-            ? Buffer.concat(bytes)
-            : Buffer.isBuffer(bytes)
-              ? bytes
-              : Buffer.from(new Uint8Array(bytes));
+          const resolvePayload = () => {
+            if (Array.isArray(bytes)) {
+              return Buffer.concat(bytes);
+            }
+            if (Buffer.isBuffer(bytes)) {
+              return bytes;
+            }
+            return Buffer.from(new Uint8Array(bytes));
+          };
+          const payload = resolvePayload();
           const message: unknown = JSON.parse(payload.toString('utf8'));
           if (!this.hello) {
             this.observedHello = message;

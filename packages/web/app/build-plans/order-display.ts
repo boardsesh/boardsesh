@@ -46,14 +46,19 @@ export function tb2ConfigurationLabel(
   ) {
     return translate('configurator.tb2.savedConfigurationUnavailable');
   }
-  const engraving =
-    mode === 'none'
-      ? translate('configurator.options.tb2Engraving.values.none')
-      : mode === 'mirror'
-        ? translate('configurator.options.tb2Engraving.values.mirror')
-        : mode === 'spray'
-          ? translate('configurator.options.tb2Engraving.values.spray')
-          : translate('configurator.options.tb2Engraving.values.both');
+  const resolveEngraving = () => {
+    if (mode === 'none') {
+      return translate('configurator.options.tb2Engraving.values.none');
+    }
+    if (mode === 'mirror') {
+      return translate('configurator.options.tb2Engraving.values.mirror');
+    }
+    if (mode === 'spray') {
+      return translate('configurator.options.tb2Engraving.values.spray');
+    }
+    return translate('configurator.options.tb2Engraving.values.both');
+  };
+  const engraving = resolveEngraving();
   const dimensions =
     standard === 'imperial'
       ? translate('configurator.options.tb2DimensionStandard.values.imperial')

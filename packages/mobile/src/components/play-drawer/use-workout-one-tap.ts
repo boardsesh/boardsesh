@@ -285,12 +285,22 @@ function useOneTapLogger(
             settleOneTapSave(queueItemUuid);
             // Named, because a tap just after the wall moved logs the climb it
             // left, which is no longer the one on screen.
-            const message =
-              status === 'attempt'
-                ? t('playView.workoutOutcome.attemptLogged', { name: climb.name })
-                : status === 'flash'
-                  ? t('playView.workoutOutcome.flashLogged', { name: climb.name })
-                  : t('playView.workoutOutcome.sendLogged', { name: climb.name });
+            const resolveOnSaved = () => {
+              if (status === 'attempt') {
+                return t('playView.workoutOutcome.attemptLogged', {
+                  name: climb.name,
+                });
+              }
+              if (status === 'flash') {
+                return t('playView.workoutOutcome.flashLogged', {
+                  name: climb.name,
+                });
+              }
+              return t('playView.workoutOutcome.sendLogged', {
+                name: climb.name,
+              });
+            };
+            const message = resolveOnSaved();
             report({ kind: 'saved', status, queueItemUuid, message });
           },
           onFailed: (message) => {

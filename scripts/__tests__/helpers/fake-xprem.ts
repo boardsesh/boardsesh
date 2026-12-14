@@ -55,7 +55,16 @@ export function fakeXprem(routes: Record<string, FakeRoute>): {
 } {
   const requests: RecordedRequest[] = [];
   const fetchImpl = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
-    const url = new URL(input instanceof URL ? input.href : typeof input === 'string' ? input : input.url);
+    const resolveUrl = () => {
+      if (input instanceof URL) {
+        return input.href;
+      }
+      if (typeof input === 'string') {
+        return input;
+      }
+      return input.url;
+    };
+    const url = new URL(resolveUrl());
     const request: RecordedRequest = {
       method: init.method ?? 'GET',
       path: `${url.pathname}${url.search}`,

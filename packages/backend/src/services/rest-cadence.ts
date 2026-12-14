@@ -519,14 +519,19 @@ export function applyRestCadenceAction(
         return NOT_APPLICABLE;
       }
       const anchor = input.anchor ?? 'KEEP';
-      const reanchored =
-        anchor === 'NOW'
-          ? { anchorMs: nowMs - clampMs(input.elapsedMs, MAX_REST_CADENCE_ELAPSED_MS), pausedElapsedSeconds: 0 }
-          : anchor === 'CLEAR'
-            ? { anchorMs: null }
-            : anchor === 'KEEP' && previous.mode === 'onTheMinute' && input.config.mode === 'afterTick'
-              ? restFromLastAdvance(previous)
-              : {};
+      let reanchored: Partial<RestCadenceState>;
+      if (anchor === 'NOW') {
+        reanchored = {
+          anchorMs: nowMs - clampMs(input.elapsedMs, MAX_REST_CADENCE_ELAPSED_MS),
+          pausedElapsedSeconds: 0,
+        };
+      } else if (anchor === 'CLEAR') {
+        reanchored = { anchorMs: null };
+      } else if (anchor === 'KEEP' && previous.mode === 'onTheMinute' && input.config.mode === 'afterTick') {
+        reanchored = restFromLastAdvance(previous);
+      } else {
+        reanchored = {};
+      }
       // The whole config comes from the input, autoAdvanceOnce too: a CONFIGURE without it clears a stored one.
       return {
         applicable: true,

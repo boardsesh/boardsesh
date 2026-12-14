@@ -258,12 +258,16 @@ export function getActiveFilterTokens({
   // that default.
   if (isClimbTypeFilterActive(filters, defaults)) {
     const climbType = getClimbTypeFilter(filters, defaults);
-    const label =
-      climbType === 'routes'
-        ? t('search.summary.routesOnly')
-        : climbType === 'boulders'
-          ? t('search.summary.bouldersOnly')
-          : t('search.summary.bouldersAndRoutes');
+    const resolveLabel = () => {
+      if (climbType === 'routes') {
+        return t('search.summary.routesOnly');
+      }
+      if (climbType === 'boulders') {
+        return t('search.summary.bouldersOnly');
+      }
+      return t('search.summary.bouldersAndRoutes');
+    };
+    const label = resolveLabel();
     tokens.push({
       key: 'climbType',
       label,

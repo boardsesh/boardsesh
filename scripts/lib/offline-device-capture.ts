@@ -153,11 +153,12 @@ function summarizeCapture(
       peakBytes = Math.max(peakBytes ?? 0, sample.totalBytes);
     }
   }
+  let cellularBytes: number | null = null;
+  if (validCounter && first && last && first.counter !== null && last.counter !== null) {
+    cellularBytes = last.counter - first.counter;
+  }
   return {
-    cellularBytes:
-      validCounter && first && last && first.counter !== null && last.counter !== null
-        ? last.counter - first.counter
-        : null,
+    cellularBytes,
     retainedBytes: last?.at === settledAt && !conflict ? last.totalBytes : null,
     peakBytes,
     peakSampleIntervalMs,

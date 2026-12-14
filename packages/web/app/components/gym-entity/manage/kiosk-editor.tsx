@@ -202,6 +202,66 @@ export default function KioskEditor({
     }
   };
 
+  const renderKioskSlots = () => {
+    if (gymBoardsLoadFailed) {
+      return <Alert severity="error">{t('manage.editor.boardsLoadError')}</Alert>;
+    }
+    if (gymBoards === null) {
+      return (
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'center',
+            py: 3,
+          }}
+        >
+          <CircularProgress size={24} />
+        </Box>
+      );
+    }
+    return (
+      <KioskBoardSlots
+        slotBoards={slotBoards}
+        gymBoards={gymBoards}
+        slotErrors={slotErrors}
+        onSetSlot={(index, boardUuid) => applyStateChange(setSlotBoard(editorState, index, boardUuid))}
+        onMoveSlot={(index, direction) => applyStateChange(moveBoardSlot(editorState, index, direction))}
+        onRemoveSlot={(index) => applyStateChange(removeBoardSlot(editorState, index))}
+        onAddBoard={(boardUuid) => applyStateChange(addBoardSlot(editorState, boardUuid))}
+        onEmbedBoard={(board) =>
+          setEmbedDialog({
+            title: t('embed.boardDialogTitle', {
+              name: board.name,
+            }),
+            snippet: buildBoardEmbedSnippet({
+              boardUuid: board.uuid,
+              boardName: board.name,
+            }),
+            showPeriodNote: false,
+          })
+        }
+      />
+    );
+  };
+  const renderKioskPreview = () => {
+    if (gymBoardsLoadFailed) {
+      return <Alert severity="error">{t('manage.editor.boardsLoadError')}</Alert>;
+    }
+    if (gymBoards === null) {
+      return (
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'center',
+            py: 6,
+          }}
+        >
+          <CircularProgress size={24} />
+        </Box>
+      );
+    }
+    return <KioskPreview gym={gym} kioskName={kiosk.name} state={editorState} gymBoards={gymBoards} />;
+  };
   return (
     <Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2, flexWrap: 'wrap' }}>
@@ -251,30 +311,7 @@ export default function KioskEditor({
             <Typography variant="subtitle1" sx={{ fontWeight: themeTokens.typography.fontWeight.semibold, mb: 1 }}>
               {t('manage.editor.boardsHeading')}
             </Typography>
-            {gymBoardsLoadFailed ? (
-              <Alert severity="error">{t('manage.editor.boardsLoadError')}</Alert>
-            ) : gymBoards === null ? (
-              <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
-                <CircularProgress size={24} />
-              </Box>
-            ) : (
-              <KioskBoardSlots
-                slotBoards={slotBoards}
-                gymBoards={gymBoards}
-                slotErrors={slotErrors}
-                onSetSlot={(index, boardUuid) => applyStateChange(setSlotBoard(editorState, index, boardUuid))}
-                onMoveSlot={(index, direction) => applyStateChange(moveBoardSlot(editorState, index, direction))}
-                onRemoveSlot={(index) => applyStateChange(removeBoardSlot(editorState, index))}
-                onAddBoard={(boardUuid) => applyStateChange(addBoardSlot(editorState, boardUuid))}
-                onEmbedBoard={(board) =>
-                  setEmbedDialog({
-                    title: t('embed.boardDialogTitle', { name: board.name }),
-                    snippet: buildBoardEmbedSnippet({ boardUuid: board.uuid, boardName: board.name }),
-                    showPeriodNote: false,
-                  })
-                }
-              />
-            )}
+            {renderKioskSlots()}
           </Box>
 
           <KioskLayoutBadge boardCount={editorState.boardUuids.length} hasRail={editorState.leaderboard !== null} />
@@ -320,15 +357,7 @@ export default function KioskEditor({
           <Typography variant="subtitle1" sx={{ fontWeight: themeTokens.typography.fontWeight.semibold, mb: 1 }}>
             {t('manage.editor.previewHeading')}
           </Typography>
-          {gymBoardsLoadFailed ? (
-            <Alert severity="error">{t('manage.editor.boardsLoadError')}</Alert>
-          ) : gymBoards === null ? (
-            <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
-              <CircularProgress size={24} />
-            </Box>
-          ) : (
-            <KioskPreview gym={gym} kioskName={kiosk.name} state={editorState} gymBoards={gymBoards} />
-          )}
+          {renderKioskPreview()}
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
             {t('manage.editor.previewHint')}
           </Typography>

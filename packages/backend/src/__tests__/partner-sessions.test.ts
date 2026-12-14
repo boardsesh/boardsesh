@@ -636,9 +636,22 @@ describe('large workout metadata pages', () => {
       return query;
     }
     const transaction = {
-      select: () => ({
-        from: (table: unknown) => queryFor(table === boardSessions ? sessions : table === appWorkouts ? workouts : []),
-      }),
+      select: () => {
+        return {
+          from: (table: unknown) => {
+            const resolveFrom = () => {
+              if (table === boardSessions) {
+                return sessions;
+              }
+              if (table === appWorkouts) {
+                return workouts;
+              }
+              return [];
+            };
+            return queryFor(resolveFrom());
+          },
+        };
+      },
     } as unknown as FeedTransaction;
     // 200 sessions * 12 valid blocks * 40 climbs = 96,000 distinct ids.
     const exported = await readPartnerSessions(

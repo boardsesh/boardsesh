@@ -66,9 +66,27 @@ export function buildFeatureFlagRows(
 
     const overrideBool = typeof honouredOverride === 'boolean' ? honouredOverride : undefined;
     const baseBool = typeof base === 'boolean' ? base : undefined;
-    const choice = overrideBool === undefined ? 'default' : overrideBool ? 'on' : 'off';
+    const resolveChoice = () => {
+      if (overrideBool === undefined) {
+        return 'default' as const;
+      }
+      if (overrideBool) {
+        return 'on' as const;
+      }
+      return 'off' as const;
+    };
+    const choice = resolveChoice();
     // i18n-ignore-next-line — tester-only screen
-    const baseLabel = baseBool === undefined ? 'not set' : baseBool ? 'on' : 'off';
+    const resolveBaseLabel = () => {
+      if (baseBool === undefined) {
+        return 'not set' as const;
+      }
+      if (baseBool) {
+        return 'on' as const;
+      }
+      return 'off' as const;
+    };
+    const baseLabel = resolveBaseLabel();
     const configuredValue: boolean | undefined = overrideBool ?? baseBool;
     const effective = (configuredValue ?? definition.defaultEnabled) === true;
     return {

@@ -117,15 +117,19 @@ export function WorksWithPill({ children }: { children: string }) {
  * may claim about lighting comes from the page's registry entry (`runsOn`).
  */
 export function RunsOnStrip({ t, runsOn }: { t: T; runsOn: RunsOn }) {
+  const resolveBrowser = () => {
+    if (runsOn.browser === 'lights') {
+      return t('appGuides:common.runsOn.browser.body');
+    }
+    if (runsOn.browser === 'lightsFamilies') {
+      return t('appGuides:common.runsOn.browser.bodyFamilies');
+    }
+    return t('appGuides:common.runsOn.browser.bodyNoLighting');
+  };
   const body = {
     ios: runsOn.ios === 'wled' ? t('appGuides:common.runsOn.ios.bodyWled') : t('appGuides:common.runsOn.ios.body'),
     android: t('appGuides:common.runsOn.android.body'),
-    browser:
-      runsOn.browser === 'lights'
-        ? t('appGuides:common.runsOn.browser.body')
-        : runsOn.browser === 'lightsFamilies'
-          ? t('appGuides:common.runsOn.browser.bodyFamilies')
-          : t('appGuides:common.runsOn.browser.bodyNoLighting'),
+    browser: resolveBrowser(),
   };
   const items = [
     { id: 'ios', Icon: PhoneIphoneOutlined },

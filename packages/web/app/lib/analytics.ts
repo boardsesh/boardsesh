@@ -665,11 +665,16 @@ export function readPosthogFeatureFlags(keys: readonly string[]): Record<string,
     } else if (typeof featureFlagClient.isFeatureEnabled === 'function' && !isBoardLaunchFlag(key)) {
       rawFlagValue = featureFlagClient.isFeatureEnabled(key, READ_WITHOUT_EXPOSURE_EVENT);
     }
-    const flagValue = isBoardLaunchFlag(key)
-      ? typeof rawFlagValue === 'boolean'
-        ? rawFlagValue
-        : undefined
-      : coerceFeatureFlagBoolean(rawFlagValue);
+    const resolveFlagValue = () => {
+      if (isBoardLaunchFlag(key)) {
+        if (typeof rawFlagValue === 'boolean') {
+          return rawFlagValue;
+        }
+        return undefined;
+      }
+      return coerceFeatureFlagBoolean(rawFlagValue);
+    };
+    const flagValue = resolveFlagValue();
     if (flagValue !== undefined) {
       flags[key] = flagValue;
     }

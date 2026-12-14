@@ -702,16 +702,24 @@ export function useSessionRealtime({
       joinRetryCount = 0;
       joinedOnBoundConnection = true;
 
+      const resolveQuery = () => {
+        if (attributionServerRef.current) {
+          return buildQueueUpdatesSubscription({
+            nowSlot: nowSlotModeRef.current,
+            attribution: true,
+          });
+        }
+        if (nowSlotModeRef.current) {
+          return QUEUE_UPDATES_SUBSCRIPTION_NOW_SLOT;
+        }
+        return QUEUE_UPDATES_SUBSCRIPTION;
+      };
       queueUpdatesCleanup = subscribe<{ queueUpdates: QueueUpdateEvent }>(
         client,
         {
           // F3: the join above ran the server probe, so the mode is settled for
           // this connection. Now-slot mode selects the line in FullSync.state.
-          query: attributionServerRef.current
-            ? buildQueueUpdatesSubscription({ nowSlot: nowSlotModeRef.current, attribution: true })
-            : nowSlotModeRef.current
-              ? QUEUE_UPDATES_SUBSCRIPTION_NOW_SLOT
-              : QUEUE_UPDATES_SUBSCRIPTION,
+          query: resolveQuery(),
           variables: { sessionId },
         },
         {

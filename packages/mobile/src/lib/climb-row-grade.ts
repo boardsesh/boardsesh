@@ -139,7 +139,16 @@ export function deriveClimbRowGrade({
     };
   }
 
-  const source: ClimbRowGradeSource = personal !== null ? 'personal' : boardsesh !== null ? 'boardsesh' : 'community';
+  const resolveSource = (): ClimbRowGradeSource => {
+    if (personal !== null) {
+      return 'personal' as const;
+    }
+    if (boardsesh !== null) {
+      return 'boardsesh' as const;
+    }
+    return 'community' as const;
+  };
+  const source: ClimbRowGradeSource = resolveSource();
 
   return {
     source,

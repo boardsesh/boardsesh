@@ -1295,6 +1295,10 @@ describe('the opener', () => {
     expect(getByTestId('spray-photo-preview')).toBeTruthy();
     expect(getByText('sprayWizard.photo.adjust')).toBeTruthy();
     expect(getByText('sprayWizard.photo.change')).toBeTruthy();
+    const photoTile = getByTestId('spray-photo-tile');
+    for (const action of [getByText('sprayWizard.photo.adjust'), getByText('sprayWizard.photo.change')]) {
+      expect(photoTile.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    }
     expect(queryByText('sprayWizard.photo.retake')).toBeNull();
     expect(queryByText('sprayWizard.photo.tip')).toBeNull();
     expect(queryByTestId('spray-photo-guide')).toBeNull();

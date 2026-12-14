@@ -448,14 +448,17 @@ export async function consumePasswordRecovery(
       })
     : undefined;
   const legacyAddress = legacyEmail?.success ? legacyEmail.data.email : undefined;
-  const legacyPreview =
-    !supported && !versioned && body && legacyAddress
-      ? await previewLegacyResetOwner(database, legacyAddress, body.token, authorityReceipt)
-      : undefined;
-  const passwordHash =
-    body && ((initial && initialCredential && !initial.consumedAt && !initial.supersededAt) || legacyPreview)
-      ? await bcrypt.hash(body.password, PASSWORD_HASH_COST)
-      : undefined;
+  let legacyPreview: LegacyResetPreview | undefined;
+  if (!supported && !versioned && body && legacyAddress) {
+    legacyPreview = await previewLegacyResetOwner(database, legacyAddress, body.token, authorityReceipt);
+  }
+  let passwordHash: string | undefined;
+  if (body) {
+    const initialRecoveryIsActive = initial && initialCredential && !initial.consumedAt && !initial.supersededAt;
+    if (initialRecoveryIsActive || legacyPreview) {
+      passwordHash = await bcrypt.hash(body.password, PASSWORD_HASH_COST);
+    }
+  }
   // The address a completed reset proved, so its guess counter can be cleared after commit.
   let resetEmail: string | undefined;
   let resetUserId: string | undefined;

@@ -2015,7 +2015,16 @@ describe('ClimbList empty-search recovery', () => {
       mocks.searchError = state === 'error' ? new Error('Invalid search input') : null;
       mocks.isOffline = state.startsWith('catalog') || state === 'offline-filter';
       mocks.offlineSearchSupported = state !== 'offline-filter';
-      mocks.offlineCatalog = state === 'catalog-missing' ? 'missing' : state === 'catalog-queued' ? 'queued' : null;
+      const resolveOfflineCatalogStatus = () => {
+        if (state === 'catalog-missing') {
+          return 'missing' as const;
+        }
+        if (state === 'catalog-queued') {
+          return 'queued' as const;
+        }
+        return null;
+      };
+      mocks.offlineCatalog = resolveOfflineCatalogStatus();
       mocks.getLastSearch.mockResolvedValue({
         filters: state === 'offline-filter' ? { ...DEFAULT_FILTERS, onlyWithBetaVideos: true } : DEFAULT_FILTERS,
         boardFilters: {},

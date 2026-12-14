@@ -15,10 +15,19 @@ import type { WallDriverRole } from '../../lib/session-timer/driver-rule';
 import type { RestTimerStagePacing } from '../../lib/rest-timer-pacing';
 
 export function timerDisplay(secondsLeft = 80, targetSeconds = 120): RestTimerDisplay {
+  const resolvePhase = () => {
+    if (secondsLeft < 0) {
+      return 'exceeded' as const;
+    }
+    if (secondsLeft <= 3) {
+      return 'final' as const;
+    }
+    return 'running' as const;
+  };
   return {
     armed: true,
     isRunning: true,
-    phase: secondsLeft < 0 ? 'exceeded' : secondsLeft <= 3 ? 'final' : 'running',
+    phase: resolvePhase(),
     elapsedSeconds: targetSeconds - secondsLeft,
     targetSeconds,
     remainingSeconds: secondsLeft,

@@ -597,11 +597,18 @@ async function runFullPipeline(options: ShotsOptions): Promise<number> {
   applyCleanAndroidStatusBar(serial);
 
   const storyMode = Boolean(options.story || options.to?.startsWith('dev/stories/'));
-  const metroEnv = storyMode
-    ? buildStoryEnv(process.env)
-    : options.screenshotMode
-      ? buildScreenshotEnv(screenshotEnvOptions(options), process.env, null)
-      : { ...process.env };
+  const resolveMetroEnv = () => {
+    if (storyMode) {
+      return buildStoryEnv(process.env);
+    }
+    if (options.screenshotMode) {
+      return buildScreenshotEnv(screenshotEnvOptions(options), process.env, null);
+    }
+    return {
+      ...process.env,
+    };
+  };
+  const metroEnv = resolveMetroEnv();
   const watch = shotsMetroWatch(options);
   // Same log as mobile-ios-shots: this port's own file, so `screenshot` reads this
   // Metro's lines and not another session's 8081 Metro sharing TMPDIR.

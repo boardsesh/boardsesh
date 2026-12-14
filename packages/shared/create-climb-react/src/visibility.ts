@@ -104,12 +104,13 @@ export function deriveSaveSheet({
     },
   ];
   if (!published || editHoursLeft !== null) {
+    const draftCopy = sprayWall ? 'wall' : 'default';
     rows.push({
       id: 'draft',
       checked: false,
       disabled: false,
       soon: false,
-      copy: published ? 'hide' : sprayWall ? 'wall' : 'default',
+      copy: published ? 'hide' : draftCopy,
     });
   }
   return { rows, editHoursLeft: published ? editHoursLeft : null };

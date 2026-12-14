@@ -149,13 +149,15 @@ export function useDebouncedClimbFilterSelection<S extends ClimbFilterSelection>
     return () => clearTimeout(timeout);
   }, [selection, editing, scopeKey, sessionId]);
 
-  return useMemo(
-    () =>
-      !editing
-        ? selection
-        : settled.scopeKey === scopeKey && settled.sessionId === sessionId
-          ? settled.selection
-          : sessionStartRef.current.selection,
-    [selection, editing, scopeKey, sessionId, settled],
-  );
+  return useMemo(() => {
+    if (!editing) {
+      return selection;
+    } else {
+      if (settled.scopeKey === scopeKey && settled.sessionId === sessionId) {
+        return settled.selection;
+      } else {
+        return sessionStartRef.current.selection;
+      }
+    }
+  }, [selection, editing, scopeKey, sessionId, settled]);
 }

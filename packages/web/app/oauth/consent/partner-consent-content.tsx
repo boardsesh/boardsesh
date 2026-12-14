@@ -187,6 +187,39 @@ function ConsentForm({ view, details, sending, focusTitle, onAnswer }: ConsentFo
   const gymAccess = details.scopes.some(({ scope }) => scope.startsWith('gyms:'));
   const headingId = useId();
 
+  const renderRedirectDestination = () => {
+    if (details.client.redirectScheme) {
+      return (
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{
+            overflowWrap: 'anywhere',
+          }}
+        >
+          {t('consent.redirectApp', {
+            scheme: details.client.redirectScheme,
+          })}
+        </Typography>
+      );
+    }
+    if (details.client.redirectHost) {
+      return (
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{
+            overflowWrap: 'anywhere',
+          }}
+        >
+          {t('consent.redirect', {
+            host: details.client.redirectHost,
+          })}
+        </Typography>
+      );
+    }
+    return null;
+  };
   return (
     <Stack spacing={3}>
       <Stack spacing={1.5}>
@@ -257,15 +290,7 @@ function ConsentForm({ view, details, sending, focusTitle, onAnswer }: ConsentFo
           </Typography>
         )}
         <AppLinks details={details} appName={appName} />
-        {details.client.redirectScheme ? (
-          <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-            {t('consent.redirectApp', { scheme: details.client.redirectScheme })}
-          </Typography>
-        ) : details.client.redirectHost ? (
-          <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-            {t('consent.redirect', { host: details.client.redirectHost })}
-          </Typography>
-        ) : null}
+        {renderRedirectDestination()}
       </Stack>
 
       <Stack spacing={1.5} aria-busy={sending !== null}>
@@ -522,12 +547,16 @@ function PartnerConsentFlow({ view }: { view: ConsentFormView }) {
     return () => void answer(action.details, action.accept);
   };
 
-  const status =
-    phase.kind === 'loading'
-      ? t('consent.loading')
-      : phase.kind === 'ready' && phase.sending !== null
-        ? t('consent.sending')
-        : '';
+  const resolveStatus = () => {
+    if (phase.kind === 'loading') {
+      return t('consent.loading');
+    }
+    if (phase.kind === 'ready' && phase.sending !== null) {
+      return t('consent.sending');
+    }
+    return '' as const;
+  };
+  const status = resolveStatus();
 
   return (
     <>

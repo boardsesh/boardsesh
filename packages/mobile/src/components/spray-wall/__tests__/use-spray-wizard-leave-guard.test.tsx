@@ -292,13 +292,8 @@ describe('native wizard exit protection', () => {
     const editorView = readFileSync(resolve(mobileRoot, 'src/components/outline-editor/SprayEditorView.tsx'), 'utf8');
     expect(/backgroundColor:\s*systemColors.background,\s*marginTop:\s*headerInset/.test(editorView)).toBe(true);
     const wizard = readFileSync(resolve(mobileRoot, 'src/components/spray-wall/SprayWallWizardScreen.tsx'), 'utf8');
-    const photo = wizard.slice(
-      wizard.indexOf("{state.step === 'photo' ?"),
-      wizard.indexOf("{state.step === 'upload' ?"),
-    );
-    // The actions sit under the photo, which is capped at 55% of the window's
-    // height so a portrait photo cannot push them below the fold.
-    expect(photo.indexOf('styles.photoActions')).toBeGreaterThan(photo.indexOf('spray-photo-tile'));
+    // Mounted wizard tests verify the actions follow the photo. Capping the
+    // preview at 55% keeps them visible even for a portrait photo.
     expect(wizard.includes('const MAX_PREVIEW_HEIGHT_SHARE = 0.55;')).toBe(true);
     expect(wizard.includes('windowHeight * MAX_PREVIEW_HEIGHT_SHARE')).toBe(true);
     const layout = readFileSync(resolve(mobileRoot, 'app/boards/_layout.tsx'), 'utf8');

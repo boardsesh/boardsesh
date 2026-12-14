@@ -35,7 +35,15 @@ export const FINGER_START: FingerPlayhead = { next: 0, fromMs: 0, fromX: 0, down
 
 function clampUnit(value: number): number {
   'worklet';
-  return value > 0 ? (value < 1 ? value : 1) : 0;
+  if (value > 0) {
+    if (value < 1) {
+      return value;
+    } else {
+      return 1;
+    }
+  } else {
+    return 0;
+  }
 }
 
 /**

@@ -49,21 +49,58 @@ export function FormActions({
   const { t } = useTranslation('common');
   const resolvedCancelLabel = cancelLabel ?? t('actions.cancel');
 
-  const containerSx: SxProps<Theme> =
-    layout === 'stacked'
-      ? { display: 'flex', flexDirection: 'column', gap: 1.5 }
-      : layout === 'row'
-        ? { display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 1.5 }
-        : {
-            display: 'flex',
-            flexDirection: { xs: 'column-reverse', sm: 'row' },
-            alignItems: { xs: 'stretch', sm: 'center' },
-            justifyContent: { sm: 'flex-end' },
-            gap: 1.5,
-          };
+  const resolveContainerSx = (): SxProps<Theme> => {
+    if (layout === 'stacked') {
+      return {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 1.5,
+      };
+    }
+    if (layout === 'row') {
+      return {
+        display: 'flex',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'flex-end',
+        gap: 1.5,
+      };
+    }
+    return {
+      display: 'flex',
+      flexDirection: {
+        xs: 'column-reverse',
+        sm: 'row',
+      },
+      alignItems: {
+        xs: 'stretch',
+        sm: 'center',
+      },
+      justifyContent: {
+        sm: 'flex-end',
+      },
+      gap: 1.5,
+    };
+  };
+  const containerSx: SxProps<Theme> = resolveContainerSx();
 
-  const buttonWidthSx: SxProps<Theme> =
-    layout === 'stacked' ? { width: '100%' } : layout === 'inline' ? { width: { xs: '100%', sm: 'auto' } } : {};
+  const resolveButtonWidthSx = (): SxProps<Theme> => {
+    if (layout === 'stacked') {
+      return {
+        width: '100%',
+      };
+    }
+    if (layout === 'inline') {
+      return {
+        width: {
+          xs: '100%',
+          sm: 'auto',
+        },
+      };
+    }
+    return {};
+  };
+  const buttonWidthSx: SxProps<Theme> = resolveButtonWidthSx();
 
   const secondaryWrapperSx: SxProps<Theme> =
     layout === 'stacked' ? { width: '100%' } : { mr: { sm: 'auto' }, display: 'flex' };

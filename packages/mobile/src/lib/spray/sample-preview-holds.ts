@@ -64,7 +64,16 @@ export function previewRolesBottomToTop(count: number): HoldState[] {
     return ['HAND'];
   }
 
-  const feet = count >= 8 ? 2 : count >= 4 ? 1 : 0;
+  const resolveFeet = () => {
+    if (count >= 8) {
+      return 2 as const;
+    }
+    if (count >= 4) {
+      return 1 as const;
+    }
+    return 0 as const;
+  };
+  const feet = resolveFeet();
   const starts = count >= 6 ? 2 : 1;
   const hands = count - feet - starts - 1;
 

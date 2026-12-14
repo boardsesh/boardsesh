@@ -405,6 +405,23 @@ function useAdoptedBoard(
           }
         }
 
+        const resolveFetchBoardBySlug = (): typeof resolveBoardSlugLocalFirst => {
+          if (wallUuid && capabilityModules) {
+            return (slug) => capabilityModules[0].fetchSprayWallBoardFromLink(queryClient, wallUuid, slug);
+          }
+          if (inviteToken && shareLinkModule) {
+            return (slug) =>
+              shareLinkModule.fetchBoardFromShareLink(
+                inviteToken,
+                slug,
+                resolveBoardSlugLocalFirst,
+                queriesRef.current.confirmBoardJoin,
+                () => !cancelled,
+                boardConfigIsVisible,
+              );
+          }
+          return resolveBoardSlugLocalFirst;
+        };
         const resolved =
           localBoard ??
           (await resolveBoardForSession(boardPath, {
@@ -431,20 +448,7 @@ function useAdoptedBoard(
             // Local first here too, so a named board already on the device opens
             // offline. The named-path angle rule (URL angle, else the board's
             // own) stays inside `resolveBoardForSession` for both branches.
-            fetchBoardBySlug:
-              wallUuid && capabilityModules
-                ? (slug) => capabilityModules[0].fetchSprayWallBoardFromLink(queryClient, wallUuid, slug)
-                : inviteToken && shareLinkModule
-                  ? (slug) =>
-                      shareLinkModule.fetchBoardFromShareLink(
-                        inviteToken,
-                        slug,
-                        resolveBoardSlugLocalFirst,
-                        queriesRef.current.confirmBoardJoin,
-                        () => !cancelled,
-                        boardConfigIsVisible,
-                      )
-                  : resolveBoardSlugLocalFirst,
+            fetchBoardBySlug: resolveFetchBoardBySlug(),
           }));
         if (cancelled) {
           return;
@@ -742,9 +746,16 @@ export function useBoardRouteTarget(
   // `!authRequired` is what makes the short-circuit below true to its word: the
   // tuple form carries its whole config in the URL, so without this the climb
   // query would fire for a visitor we have already decided to send to login.
-  const climbQuery = useClimb(
-    !rolloutBlocked && !authRequired && boardConfig && climbUuid ? { ...boardConfig, climbUuid } : null,
-  );
+  const resolveClimbQuery = () => {
+    if (!rolloutBlocked && !authRequired && boardConfig && climbUuid) {
+      return {
+        ...boardConfig,
+        climbUuid,
+      };
+    }
+    return null;
+  };
+  const climbQuery = useClimb(resolveClimbQuery());
   const climb = climbQuery.data;
 
   // Hand off exactly once per target. The ref guards a re-render firing the open

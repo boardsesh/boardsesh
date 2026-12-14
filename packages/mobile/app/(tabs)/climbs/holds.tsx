@@ -113,19 +113,28 @@ export default function HoldFilterScreen() {
   const [heatmapDraft] = useState(() => parseHeatmapSearch(params.heatmapSearch));
   const heatmap = useHoldFilterHeatmap({ boardName, layoutId, sizeId, setIds, angle, holds: boardHolds }, heatmapDraft);
   const { data: activeBoard } = useActiveBoard();
-  const heatmapNudgeBoard =
-    activeBoard &&
-    activeBoard.boardType === boardName &&
-    activeBoard.layoutId === layoutId &&
-    activeBoard.sizeId === sizeId
-      ? activeBoard
-      : null;
-  const heatmapModeLabel =
-    heatmap.mode === 'grade'
-      ? t('mobile.heatmap.modes.grade')
-      : heatmap.mode === 'startsFinishes'
-        ? t('mobile.heatmap.modes.startsFinishes')
-        : t('mobile.heatmap.modes.climbs');
+  const resolveHeatmapNudgeBoard = () => {
+    if (
+      activeBoard &&
+      activeBoard.boardType === boardName &&
+      activeBoard.layoutId === layoutId &&
+      activeBoard.sizeId === sizeId
+    ) {
+      return activeBoard;
+    }
+    return null;
+  };
+  const heatmapNudgeBoard = resolveHeatmapNudgeBoard();
+  const resolveHeatmapModeLabel = () => {
+    if (heatmap.mode === 'grade') {
+      return t('mobile.heatmap.modes.grade');
+    }
+    if (heatmap.mode === 'startsFinishes') {
+      return t('mobile.heatmap.modes.startsFinishes');
+    }
+    return t('mobile.heatmap.modes.climbs');
+  };
+  const heatmapModeLabel = resolveHeatmapModeLabel();
   const { toggle: toggleHeatmap } = heatmap;
   const handleToggleHeatmap = useCallback(() => {
     hapticMedium();

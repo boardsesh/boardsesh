@@ -309,14 +309,13 @@ function DirectoryReportsQueue({ highlightReportUuid }: { highlightReportUuid: s
       showMessage(successMessage(action), 'success');
     } catch (error) {
       console.error('[BoardReportsPanel] Action failed:', error);
-      showMessage(
-        isSystemBoardDeleteInsteadError(error)
-          ? tBoards('gymBoards.removeSyncedError')
-          : gymHidden
-            ? t('boardReports.snackbar.hiddenStillOpen')
-            : t('boardReports.snackbar.failed'),
-        'error',
-      );
+      const actionErrorMessage = () => {
+        if (isSystemBoardDeleteInsteadError(error)) {
+          return tBoards('gymBoards.removeSyncedError');
+        }
+        return gymHidden ? t('boardReports.snackbar.hiddenStillOpen') : t('boardReports.snackbar.failed');
+      };
+      showMessage(actionErrorMessage(), 'error');
     } finally {
       setBusyReportUuid(null);
     }
@@ -420,6 +419,163 @@ function DirectoryReportsQueue({ highlightReportUuid }: { highlightReportUuid: s
     setKeepNote('');
   };
 
+  const renderReports = () => {
+    if (loading && reports.length === 0) {
+      return (
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+          <CircularProgress />
+        </Box>
+      );
+    }
+    if (ordered.length === 0 && !loadFailed) {
+      return (
+        <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
+          {t('boardReports.empty')}
+        </Typography>
+      );
+    }
+    return (
+      <Stack spacing={1.5}>
+        {ordered.map((report) => {
+          const highlighted = report.uuid === highlightReportUuid;
+          const actions = adminActionsFor(report);
+          const ageDays = reportAgeDays(report.createdAt, now);
+          const reportTargetLabel = () => {
+            if (report.targetKind !== 'board') {
+              return report.gymName ?? '';
+            }
+            if (report.gymName) {
+              return tBoards('report.boardAtGym', { board: report.boardName ?? '', gym: report.gymName });
+            }
+            return report.boardName ?? '';
+          };
+          return (
+            <Paper
+              key={report.uuid}
+              variant="outlined"
+              ref={highlighted ? highlightedRef : undefined}
+              sx={{
+                p: 2,
+                borderColor: highlighted ? themeTokens.colors.primary : undefined,
+                borderWidth: highlighted ? 2 : 1,
+              }}
+            >
+              <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center', mb: 0.5 }}>
+                <Chip
+                  size="small"
+                  variant="outlined"
+                  label={report.targetKind === 'gym' ? t('boardReports.kind.gym') : t('boardReports.kind.board')}
+                />
+                <Chip
+                  size="small"
+                  color="warning"
+                  label={reportReasonLabel(report.reason, report.targetKind, tBoards)}
+                />
+                {report.status === 'escalated' && (
+                  <Chip
+                    size="small"
+                    variant="outlined"
+                    label={
+                      report.routedTo.includes('admin')
+                        ? t('boardReports.chips.sentToTeam')
+                        : t('boardReports.chips.waited')
+                    }
+                  />
+                )}
+              </Box>
+
+              <Typography sx={{ fontWeight: themeTokens.typography.fontWeight.semibold, overflowWrap: 'anywhere' }}>
+                {reportTargetLabel()}
+              </Typography>
+
+              <Typography variant="body2" color="text.secondary">
+                {t('boardReports.meta', {
+                  count: report.reporterCount,
+                  age: ageDays === 0 ? t('boardReports.ageToday') : t('boardReports.ageDays', { count: ageDays }),
+                })}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                {t('boardReports.routedToLine', {
+                  recipients: report.routedTo.map(recipientLabel).join(', '),
+                })}
+              </Typography>
+
+              {(report.duplicateOfBoardName || report.duplicateOfGymName) && (
+                <Typography variant="body2" sx={{ mt: 0.5 }}>
+                  {t('boardReports.duplicateOf', {
+                    name: report.duplicateOfBoardName ?? report.duplicateOfGymName ?? '',
+                  })}
+                </Typography>
+              )}
+
+              {report.notes.length > 0 && (
+                <Box component="ul" sx={{ m: 0, mt: 1, pl: 2.5 }}>
+                  {report.notes.map((note) => (
+                    <Typography
+                      component="li"
+                      variant="body2"
+                      key={`${note.createdAt}:${note.reporter?.userId ?? 'gone'}`}
+                      sx={{ overflowWrap: 'anywhere' }}
+                    >
+                      {t('boardReports.note', {
+                        name: note.reporter?.displayName || t('boardReports.reporterUnknown'),
+                        note: note.note,
+                      })}
+                    </Typography>
+                  ))}
+                </Box>
+              )}
+
+              {report.resolvedAt && (
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                  {t('boardReports.closedOn', {
+                    date: formatDate(report.resolvedAt),
+                    outcome: statusLabel(report.status),
+                  })}
+                  {report.resolutionNote ? ` · ${report.resolutionNote}` : ''}
+                </Typography>
+              )}
+
+              <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center', mt: 1.5 }}>
+                {actions.map((action) => (
+                  <Button
+                    key={action}
+                    size="small"
+                    variant={action === 'keep' ? 'text' : 'outlined'}
+                    color={action === 'delete_board' || action === 'delete_gym' ? 'error' : 'primary'}
+                    disabled={busyReportUuid !== null}
+                    onClick={() => setConfirm({ report, action })}
+                    sx={{ textTransform: 'none' }}
+                  >
+                    {actionLabel(action)}
+                  </Button>
+                ))}
+                {report.targetKind === 'gym' && report.reason === 'duplicate' && (
+                  <MuiLink
+                    component={LocaleLink}
+                    href="/admin/gym-duplicates"
+                    sx={{ minHeight: 44, display: 'inline-flex', alignItems: 'center' }}
+                  >
+                    {t('boardReports.actions.mergeGyms')}
+                  </MuiLink>
+                )}
+                {report.gymUuid && (
+                  <MuiLink
+                    component={LocaleLink}
+                    href={`/gym/${report.gymUuid}/manage?tab=boards`}
+                    sx={{ minHeight: 44, display: 'inline-flex', alignItems: 'center' }}
+                  >
+                    {t('boardReports.actions.openGym')}
+                  </MuiLink>
+                )}
+              </Box>
+            </Paper>
+          );
+        })}
+      </Stack>
+    );
+  };
+
   return (
     <Box>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2, maxWidth: '68ch' }}>
@@ -469,149 +625,7 @@ function DirectoryReportsQueue({ highlightReportUuid }: { highlightReportUuid: s
         </Alert>
       )}
 
-      {loading && reports.length === 0 ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-          <CircularProgress />
-        </Box>
-      ) : ordered.length === 0 && !loadFailed ? (
-        <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
-          {t('boardReports.empty')}
-        </Typography>
-      ) : (
-        <Stack spacing={1.5}>
-          {ordered.map((report) => {
-            const highlighted = report.uuid === highlightReportUuid;
-            const actions = adminActionsFor(report);
-            const ageDays = reportAgeDays(report.createdAt, now);
-            return (
-              <Paper
-                key={report.uuid}
-                variant="outlined"
-                ref={highlighted ? highlightedRef : undefined}
-                sx={{
-                  p: 2,
-                  borderColor: highlighted ? themeTokens.colors.primary : undefined,
-                  borderWidth: highlighted ? 2 : 1,
-                }}
-              >
-                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center', mb: 0.5 }}>
-                  <Chip
-                    size="small"
-                    variant="outlined"
-                    label={report.targetKind === 'gym' ? t('boardReports.kind.gym') : t('boardReports.kind.board')}
-                  />
-                  <Chip
-                    size="small"
-                    color="warning"
-                    label={reportReasonLabel(report.reason, report.targetKind, tBoards)}
-                  />
-                  {report.status === 'escalated' && (
-                    <Chip
-                      size="small"
-                      variant="outlined"
-                      label={
-                        report.routedTo.includes('admin')
-                          ? t('boardReports.chips.sentToTeam')
-                          : t('boardReports.chips.waited')
-                      }
-                    />
-                  )}
-                </Box>
-
-                <Typography sx={{ fontWeight: themeTokens.typography.fontWeight.semibold, overflowWrap: 'anywhere' }}>
-                  {report.targetKind === 'board'
-                    ? report.gymName
-                      ? tBoards('report.boardAtGym', { board: report.boardName ?? '', gym: report.gymName })
-                      : (report.boardName ?? '')
-                    : (report.gymName ?? '')}
-                </Typography>
-
-                <Typography variant="body2" color="text.secondary">
-                  {t('boardReports.meta', {
-                    count: report.reporterCount,
-                    age: ageDays === 0 ? t('boardReports.ageToday') : t('boardReports.ageDays', { count: ageDays }),
-                  })}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {t('boardReports.routedToLine', {
-                    recipients: report.routedTo.map(recipientLabel).join(', '),
-                  })}
-                </Typography>
-
-                {(report.duplicateOfBoardName || report.duplicateOfGymName) && (
-                  <Typography variant="body2" sx={{ mt: 0.5 }}>
-                    {t('boardReports.duplicateOf', {
-                      name: report.duplicateOfBoardName ?? report.duplicateOfGymName ?? '',
-                    })}
-                  </Typography>
-                )}
-
-                {report.notes.length > 0 && (
-                  <Box component="ul" sx={{ m: 0, mt: 1, pl: 2.5 }}>
-                    {report.notes.map((note) => (
-                      <Typography
-                        component="li"
-                        variant="body2"
-                        key={`${note.createdAt}:${note.reporter?.userId ?? 'gone'}`}
-                        sx={{ overflowWrap: 'anywhere' }}
-                      >
-                        {t('boardReports.note', {
-                          name: note.reporter?.displayName || t('boardReports.reporterUnknown'),
-                          note: note.note,
-                        })}
-                      </Typography>
-                    ))}
-                  </Box>
-                )}
-
-                {report.resolvedAt && (
-                  <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                    {t('boardReports.closedOn', {
-                      date: formatDate(report.resolvedAt),
-                      outcome: statusLabel(report.status),
-                    })}
-                    {report.resolutionNote ? ` · ${report.resolutionNote}` : ''}
-                  </Typography>
-                )}
-
-                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center', mt: 1.5 }}>
-                  {actions.map((action) => (
-                    <Button
-                      key={action}
-                      size="small"
-                      variant={action === 'keep' ? 'text' : 'outlined'}
-                      color={action === 'delete_board' || action === 'delete_gym' ? 'error' : 'primary'}
-                      disabled={busyReportUuid !== null}
-                      onClick={() => setConfirm({ report, action })}
-                      sx={{ textTransform: 'none' }}
-                    >
-                      {actionLabel(action)}
-                    </Button>
-                  ))}
-                  {report.targetKind === 'gym' && report.reason === 'duplicate' && (
-                    <MuiLink
-                      component={LocaleLink}
-                      href="/admin/gym-duplicates"
-                      sx={{ minHeight: 44, display: 'inline-flex', alignItems: 'center' }}
-                    >
-                      {t('boardReports.actions.mergeGyms')}
-                    </MuiLink>
-                  )}
-                  {report.gymUuid && (
-                    <MuiLink
-                      component={LocaleLink}
-                      href={`/gym/${report.gymUuid}/manage?tab=boards`}
-                      sx={{ minHeight: 44, display: 'inline-flex', alignItems: 'center' }}
-                    >
-                      {t('boardReports.actions.openGym')}
-                    </MuiLink>
-                  )}
-                </Box>
-              </Paper>
-            );
-          })}
-        </Stack>
-      )}
+      {renderReports()}
 
       {nextCursor && (
         <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2 }}>

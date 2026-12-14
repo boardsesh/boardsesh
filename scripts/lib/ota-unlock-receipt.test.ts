@@ -9,8 +9,17 @@ import {
 } from './ota-unlock-receipt';
 import { restoredIds, unlockExpected, unlockProof, unlockReceipt } from '../__tests__/helpers/ota-unlock-fixtures';
 
-const requestHref = (request: RequestInfo | URL): string =>
-  request instanceof URL ? request.href : typeof request === 'string' ? request : request.url;
+const requestHref = (request: RequestInfo | URL): string => {
+  if (request instanceof URL) {
+    return request.href;
+  } else {
+    if (typeof request === 'string') {
+      return request;
+    } else {
+      return request.url;
+    }
+  }
+};
 
 function archive(input: unknown, name = 'receipt.json'): Uint8Array {
   const result = spawnSync(

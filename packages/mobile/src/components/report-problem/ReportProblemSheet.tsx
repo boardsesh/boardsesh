@@ -123,6 +123,53 @@ export function ReportProblemSheet<R extends string>({
     />
   );
 
+  const renderReportProgress = () => {
+    if (unavailableMessage) {
+      return <Text>{unavailableMessage}</Text>;
+    }
+    if (doneMessage) {
+      return (
+        <>
+          {doneTitle ? (
+            <Text variant="headline" accessibilityRole="header" testID={testID ? `${testID}-done-title` : undefined}>
+              {doneTitle}
+            </Text>
+          ) : null}
+          <Text accessibilityLiveRegion="polite" testID={testID ? `${testID}-done` : undefined}>
+            {doneMessage}
+          </Text>
+          {doneAction}
+        </>
+      );
+    }
+    return (
+      <>
+        {question ? (
+          <Text variant="headline" accessibilityRole="header">
+            {question}
+          </Text>
+        ) : null}
+        {/* The app's native RadioGroup (SwiftUI inline Picker / Compose RadioButtons)
+              instead of a hand-drawn list: brand-tinted checkmark, platform picker a11y.
+              Locked while the report is in flight. The iOS inline Picker ignores a
+              per-option `disabled`, so the whole group stops taking touches and the
+              caller refuses a change too. */}
+        <View
+          pointerEvents={pending ? 'none' : 'auto'}
+          accessibilityState={{
+            disabled: pending,
+          }}
+          style={pending ? styles.locked : undefined}
+        >
+          <RadioGroup options={reasons} value={reason} onChange={onReasonChange} />
+        </View>
+        {detail}
+        {footer}
+        {offlineMessage ? <Text color={systemColors.secondaryLabel}>{offlineMessage}</Text> : null}
+        {errorMessage ? <Text accessibilityLiveRegion="polite">{errorMessage}</Text> : null}
+      </>
+    );
+  };
   return (
     <ModalSheet
       ref={sheetRef}
@@ -142,45 +189,7 @@ export function ReportProblemSheet<R extends string>({
           {subject}
         </Text>
       ) : null}
-      {unavailableMessage ? (
-        <Text>{unavailableMessage}</Text>
-      ) : doneMessage ? (
-        <>
-          {doneTitle ? (
-            <Text variant="headline" accessibilityRole="header" testID={testID ? `${testID}-done-title` : undefined}>
-              {doneTitle}
-            </Text>
-          ) : null}
-          <Text accessibilityLiveRegion="polite" testID={testID ? `${testID}-done` : undefined}>
-            {doneMessage}
-          </Text>
-          {doneAction}
-        </>
-      ) : (
-        <>
-          {question ? (
-            <Text variant="headline" accessibilityRole="header">
-              {question}
-            </Text>
-          ) : null}
-          {/* The app's native RadioGroup (SwiftUI inline Picker / Compose RadioButtons)
-              instead of a hand-drawn list: brand-tinted checkmark, platform picker a11y.
-              Locked while the report is in flight. The iOS inline Picker ignores a
-              per-option `disabled`, so the whole group stops taking touches and the
-              caller refuses a change too. */}
-          <View
-            pointerEvents={pending ? 'none' : 'auto'}
-            accessibilityState={{ disabled: pending }}
-            style={pending ? styles.locked : undefined}
-          >
-            <RadioGroup options={reasons} value={reason} onChange={onReasonChange} />
-          </View>
-          {detail}
-          {footer}
-          {offlineMessage ? <Text color={systemColors.secondaryLabel}>{offlineMessage}</Text> : null}
-          {errorMessage ? <Text accessibilityLiveRegion="polite">{errorMessage}</Text> : null}
-        </>
-      )}
+      {renderReportProgress()}
     </ModalSheet>
   );
 }

@@ -1521,7 +1521,17 @@ describe('partner app registration', () => {
         .select({ id: oauthConnections.id, userId: oauthConnections.userId })
         .from(oauthConnections)
         .where(eq(oauthConnections.clientId, clientId));
-      rows.sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
+      rows.sort((left, right) => {
+        if (left.id < right.id) {
+          return -1;
+        } else {
+          if (left.id > right.id) {
+            return 1;
+          } else {
+            return 0;
+          }
+        }
+      });
       // The delete locks connections in id order, so it parks on the first.
       const [held, target] = rows;
       await db.insert(oauthConsentInteractions).values({

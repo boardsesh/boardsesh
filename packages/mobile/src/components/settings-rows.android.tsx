@@ -445,6 +445,24 @@ export function renderSettingsRow(row: MoreRow, colors: RowColors): ReactNode {
     case 'select':
       return <SelectRow key={row.key} row={row} colors={colors} />;
     case 'info':
+      const renderRowDetail = () => {
+        if (row.detail) {
+          if (row.selectable) {
+            return <SelectableInfoText text={row.detail} detail />;
+          }
+          return (
+            <Text
+              style={{
+                typography: 'labelSmall',
+              }}
+              modifiers={[alpha(0.6)]}
+            >
+              {row.detail}
+            </Text>
+          );
+        }
+        return null;
+      };
       return (
         <Column key={row.key} modifiers={[fillMaxWidth(), ROW_PADDING]} verticalArrangement={{ spacedBy: spacing[1] }}>
           <Text style={{ typography: 'bodySmall' }} modifiers={[alpha(0.6)]}>
@@ -455,15 +473,7 @@ export function renderSettingsRow(row: MoreRow, colors: RowColors): ReactNode {
           ) : (
             <Text style={{ typography: 'bodyMedium' }}>{row.body}</Text>
           )}
-          {row.detail ? (
-            row.selectable ? (
-              <SelectableInfoText text={row.detail} detail />
-            ) : (
-              <Text style={{ typography: 'labelSmall' }} modifiers={[alpha(0.6)]}>
-                {row.detail}
-              </Text>
-            )
-          ) : null}
+          {renderRowDetail()}
         </Column>
       );
     case 'value':

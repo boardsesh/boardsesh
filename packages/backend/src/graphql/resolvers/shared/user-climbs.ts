@@ -196,11 +196,16 @@ export async function fetchUserClimbs(
 
   // A draft has no stats, so popularity cannot order it: the draft edited
   // last comes first, which is the one a setter most likely wants back.
-  const orderSql = draftsOnly
-    ? sql`owned_climbs.updated_at DESC`
-    : sortBy === 'popular'
-      ? sql`COALESCE(best.ascensionist_count, 0) DESC`
-      : sql`owned_climbs.created_at DESC NULLS LAST`;
+  const climbOrder = () => {
+    if (draftsOnly) {
+      return sql`owned_climbs.updated_at DESC`;
+    }
+    if (sortBy === 'popular') {
+      return sql`COALESCE(best.ascensionist_count, 0) DESC`;
+    }
+    return sql`owned_climbs.created_at DESC NULLS LAST`;
+  };
+  const orderSql = climbOrder();
 
   type RawRow = {
     uuid: string;

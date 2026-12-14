@@ -15,13 +15,27 @@ export function parseLabels(raw: string | undefined): string[] {
       const parsed = JSON.parse(trimmed) as unknown;
       if (Array.isArray(parsed)) {
         return parsed
-          .map((label) =>
-            typeof label === 'string'
-              ? label
-              : typeof (label as { name?: unknown }).name === 'string'
-                ? (label as { name: string }).name
-                : '',
-          )
+          .map((label) => {
+            if (typeof label === 'string') {
+              return label;
+            } else {
+              if (
+                typeof (
+                  label as {
+                    name?: unknown;
+                  }
+                ).name === 'string'
+              ) {
+                return (
+                  label as {
+                    name: string;
+                  }
+                ).name;
+              } else {
+                return '';
+              }
+            }
+          })
           .filter(Boolean);
       }
     } catch {

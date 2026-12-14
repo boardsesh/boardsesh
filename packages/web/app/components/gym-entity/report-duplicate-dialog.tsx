@@ -155,6 +155,120 @@ export default function ReportDuplicateDialog({
       </Box>
     );
   } else {
+    const renderDuplicateCandidates = () => {
+      if (isFetching && candidates.length === 0) {
+        return (
+          <Box
+            sx={{
+              textAlign: 'center',
+              py: 1,
+            }}
+          >
+            <CircularProgress size={20} />
+          </Box>
+        );
+      }
+      if (candidates.length === 0) {
+        return (
+          <Typography variant="body2" color="text.secondary">
+            {t('reportDuplicate.noResults')}
+          </Typography>
+        );
+      }
+      return (
+        <Stack spacing={1}>
+          {candidates.map((candidate) => {
+            const isSelected = selected?.uuid === candidate.uuid;
+            const distanceLabel = formatDistance(candidate.distanceMeters);
+            return (
+              <Card
+                key={candidate.uuid}
+                variant="outlined"
+                sx={{
+                  borderRadius: `${themeTokens.borderRadius.md}px`,
+                  borderColor: isSelected ? themeTokens.colors.primary : undefined,
+                  borderWidth: isSelected ? 2 : 1,
+                }}
+              >
+                <CardActionArea
+                  onClick={() => setSelected(candidate)}
+                  sx={{
+                    p: 1.5,
+                  }}
+                >
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 1,
+                    }}
+                  >
+                    <Typography
+                      variant="subtitle2"
+                      sx={{
+                        fontWeight: themeTokens.typography.fontWeight.semibold,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {candidate.name}
+                    </Typography>
+                    {isSelected && (
+                      <CheckCircleOutlined
+                        color="primary"
+                        sx={{
+                          fontSize: 20,
+                          flexShrink: 0,
+                        }}
+                      />
+                    )}
+                  </Box>
+                  {candidate.address && (
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 0.5,
+                        mt: 0.25,
+                      }}
+                    >
+                      <LocationOnOutlined
+                        sx={{
+                          fontSize: 14,
+                          color: themeTokens.neutral[400],
+                        }}
+                      />
+                      <Typography
+                        variant="body2"
+                        color="text.secondary"
+                        sx={{
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {candidate.address}
+                      </Typography>
+                    </Box>
+                  )}
+                  {distanceLabel && (
+                    <Box
+                      sx={{
+                        mt: 0.75,
+                      }}
+                    >
+                      <Chip size="small" variant="outlined" label={distanceLabel} />
+                    </Box>
+                  )}
+                </CardActionArea>
+              </Card>
+            );
+          })}
+        </Stack>
+      );
+    };
     body = (
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <DialogContentText>{t('reportDuplicate.description', { gym: gymName })}</DialogContentText>
@@ -172,67 +286,7 @@ export default function ReportDuplicateDialog({
           autoFocus
         />
 
-        {isFetching && candidates.length === 0 ? (
-          <Box sx={{ textAlign: 'center', py: 1 }}>
-            <CircularProgress size={20} />
-          </Box>
-        ) : candidates.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">
-            {t('reportDuplicate.noResults')}
-          </Typography>
-        ) : (
-          <Stack spacing={1}>
-            {candidates.map((candidate) => {
-              const isSelected = selected?.uuid === candidate.uuid;
-              const distanceLabel = formatDistance(candidate.distanceMeters);
-              return (
-                <Card
-                  key={candidate.uuid}
-                  variant="outlined"
-                  sx={{
-                    borderRadius: `${themeTokens.borderRadius.md}px`,
-                    borderColor: isSelected ? themeTokens.colors.primary : undefined,
-                    borderWidth: isSelected ? 2 : 1,
-                  }}
-                >
-                  <CardActionArea onClick={() => setSelected(candidate)} sx={{ p: 1.5 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
-                      <Typography
-                        variant="subtitle2"
-                        sx={{
-                          fontWeight: themeTokens.typography.fontWeight.semibold,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {candidate.name}
-                      </Typography>
-                      {isSelected && <CheckCircleOutlined color="primary" sx={{ fontSize: 20, flexShrink: 0 }} />}
-                    </Box>
-                    {candidate.address && (
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25 }}>
-                        <LocationOnOutlined sx={{ fontSize: 14, color: themeTokens.neutral[400] }} />
-                        <Typography
-                          variant="body2"
-                          color="text.secondary"
-                          sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                        >
-                          {candidate.address}
-                        </Typography>
-                      </Box>
-                    )}
-                    {distanceLabel && (
-                      <Box sx={{ mt: 0.75 }}>
-                        <Chip size="small" variant="outlined" label={distanceLabel} />
-                      </Box>
-                    )}
-                  </CardActionArea>
-                </Card>
-              );
-            })}
-          </Stack>
-        )}
+        {renderDuplicateCandidates()}
 
         <TextField
           label={t('reportDuplicate.noteLabel')}

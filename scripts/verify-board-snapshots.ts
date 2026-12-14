@@ -314,11 +314,16 @@ export function verifySqlite(
       integrity.length === 1 && integrity[0].quick_check === 'ok',
       `${artifact.key}: SQLite quick_check failed`,
     );
-    const allowedTables = catalog
-      ? CATALOG_SNAPSHOT_TABLES.map(({ name }) => name)
-      : artifact.key.endsWith('-grades.db')
-        ? ['board_climb_grades']
-        : ['board_climbs', 'board_climb_stats'];
+    const resolveAllowedTables = () => {
+      if (catalog) {
+        return CATALOG_SNAPSHOT_TABLES.map(({ name }) => name);
+      }
+      if (artifact.key.endsWith('-grades.db')) {
+        return ['board_climb_grades'];
+      }
+      return ['board_climbs', 'board_climb_stats'];
+    };
+    const allowedTables = resolveAllowedTables();
     const tableNames = database
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
       .all()

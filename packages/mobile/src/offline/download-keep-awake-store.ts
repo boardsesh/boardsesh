@@ -367,12 +367,20 @@ export function noteDownloadProgress(progress: SyncProgress): DownloadProgressSu
     waitingScopeKeys.delete(subject.scopeKey);
   }
   const queuedRequestedScope = [...waitingScopeKeys].find((scopeKey) => userStarted().has(scopeKey));
-  const holdSubject =
-    subject.kind !== 'idle' &&
-    queuedRequestedScope &&
-    (subject.kind !== 'scope' || !userStarted().has(subject.scopeKey))
-      ? { kind: 'scope' as const, scopeKey: queuedRequestedScope }
-      : subject;
+  const resolveHoldSubject = () => {
+    if (
+      subject.kind !== 'idle' &&
+      queuedRequestedScope &&
+      (subject.kind !== 'scope' || !userStarted().has(subject.scopeKey))
+    ) {
+      return {
+        kind: 'scope' as const,
+        scopeKey: queuedRequestedScope,
+      };
+    }
+    return subject;
+  };
+  const holdSubject = resolveHoldSubject();
   tracking = trackDownloadProgress(tracking, holdSubject, (scopeKey) => userStarted().has(scopeKey), now);
   evaluate(now);
   return subject.kind;

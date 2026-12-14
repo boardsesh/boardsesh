@@ -46,14 +46,21 @@ const keyExtractor = (group: GroupedNotification) => group.uuid;
  * slot mid-scroll. Separate types keep a recycling pool per shape — the same
  * thing GymListPanel and LogbookTab do. Hoisted so the prop identity is stable.
  */
-const getItemType = (group: GroupedNotification) =>
-  group.type === 'follow_request' || isAnswerableBoardAccessRequest(group)
-    ? 'followRequest'
-    : group.type === 'board_setup_changed_by_climber'
-      ? 'setupChange'
-      : notificationClimbRender(group)
-        ? 'climb'
-        : 'plain';
+const getItemType = (group: GroupedNotification) => {
+  if (group.type === 'follow_request' || isAnswerableBoardAccessRequest(group)) {
+    return 'followRequest';
+  } else {
+    if (group.type === 'board_setup_changed_by_climber') {
+      return 'setupChange';
+    } else {
+      if (notificationClimbRender(group)) {
+        return 'climb';
+      } else {
+        return 'plain';
+      }
+    }
+  }
+};
 
 /** The thread a tapped comment/vote row opens; null while the sheet is closed. */
 type CommentThread = { entityType: SocialEntityType; entityId: string };
@@ -123,15 +130,17 @@ export default function NotificationsScreen() {
   const handlePress = useNotificationNavigation(openCommentThread);
 
   const requestNotification = requestQuery.data;
-  const groups = useMemo(
-    () =>
-      showingRequest
-        ? requestNotification
-          ? [requestNotification]
-          : EMPTY_GROUPS
-        : (data?.pages.flatMap((page) => page.groups) ?? EMPTY_GROUPS),
-    [showingRequest, requestNotification, data],
-  );
+  const groups = useMemo(() => {
+    if (showingRequest) {
+      if (requestNotification) {
+        return [requestNotification];
+      } else {
+        return EMPTY_GROUPS;
+      }
+    } else {
+      return data?.pages.flatMap((page) => page.groups) ?? EMPTY_GROUPS;
+    }
+  }, [showingRequest, requestNotification, data]);
   const status = showingRequest ? requestQuery.status : listStatus;
   const fetchStatus = showingRequest ? requestQuery.fetchStatus : listFetchStatus;
   const isPending = showingRequest ? requestQuery.isPending : listPending;
@@ -193,6 +202,39 @@ export default function NotificationsScreen() {
     [handlePress, answerFollowRequest, answerBoardAccessRequest, onUndoSetupChange],
   );
 
+  const resolveListEmptyComponent = () => {
+    if (showOffline && offline.reason) {
+      return <OfflineState reason={offline.reason} onRetry={handleRefresh} />;
+    }
+    if (showSpinner) {
+      return (
+        <View style={styles.stateBlock}>
+          <ActivityIndicator size="large" />
+        </View>
+      );
+    }
+    if (showError) {
+      return (
+        <View style={styles.stateBlock}>
+          <Icon name="error" size={32} color={systemColors.error} />
+          <Text tone="secondary" variant="headline" style={styles.stateTitle}>
+            {t('errors.load')}
+          </Text>
+          <View style={styles.stateCta}>
+            <Button title={tCommon('actions.retry')} onPress={handleRefresh} />
+          </View>
+        </View>
+      );
+    }
+    return (
+      <View style={styles.stateBlock}>
+        <Icon name="notification" size={48} color={systemColors.tertiaryLabel} />
+        <Text tone="secondary" variant="headline" style={styles.stateTitle}>
+          {t('empty')}
+        </Text>
+      </View>
+    );
+  };
   return (
     <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
       <FlashList
@@ -207,32 +249,7 @@ export default function NotificationsScreen() {
         contentContainerStyle={{ paddingBottom: bottomChrome.scrollBottomPadding + spacing[4] }}
         onEndReached={handleEndReached}
         onEndReachedThreshold={0.5}
-        ListEmptyComponent={
-          showOffline && offline.reason ? (
-            <OfflineState reason={offline.reason} onRetry={handleRefresh} />
-          ) : showSpinner ? (
-            <View style={styles.stateBlock}>
-              <ActivityIndicator size="large" />
-            </View>
-          ) : showError ? (
-            <View style={styles.stateBlock}>
-              <Icon name="error" size={32} color={systemColors.error} />
-              <Text tone="secondary" variant="headline" style={styles.stateTitle}>
-                {t('errors.load')}
-              </Text>
-              <View style={styles.stateCta}>
-                <Button title={tCommon('actions.retry')} onPress={handleRefresh} />
-              </View>
-            </View>
-          ) : (
-            <View style={styles.stateBlock}>
-              <Icon name="notification" size={48} color={systemColors.tertiaryLabel} />
-              <Text tone="secondary" variant="headline" style={styles.stateTitle}>
-                {t('empty')}
-              </Text>
-            </View>
-          )
-        }
+        ListEmptyComponent={resolveListEmptyComponent()}
         ListFooterComponent={
           !showingRequest && isFetchingNextPage ? (
             <View style={styles.footer}>

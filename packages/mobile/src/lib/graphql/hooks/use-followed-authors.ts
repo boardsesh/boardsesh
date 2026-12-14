@@ -204,8 +204,19 @@ export function useToggleAuthorFollow() {
         void drainMutationQueue(db, queryClient, graphqlFetch).catch(() => undefined);
         return { queued: true, viewerId: userId, removedUserIds };
       } else {
-        const document =
-          kind === 'setter' ? (follow ? FOLLOW_SETTER : UNFOLLOW_SETTER) : follow ? FOLLOW_USER : UNFOLLOW_USER;
+        const resolveMutationFn = () => {
+          if (kind === 'setter') {
+            if (follow) {
+              return FOLLOW_SETTER;
+            }
+            return UNFOLLOW_SETTER;
+          }
+          if (follow) {
+            return FOLLOW_USER;
+          }
+          return UNFOLLOW_USER;
+        };
+        const document = resolveMutationFn();
         await getHttpClient().request(document, {
           input: kind === 'setter' ? { setterUsername: identifier } : { userId: identifier },
         });

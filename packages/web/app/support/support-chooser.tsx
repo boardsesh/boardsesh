@@ -49,8 +49,19 @@ export default function SupportChooser({ options, src }: SupportChooserProps) {
   const canOnce = !!onceUrl;
   const [preferredCadence, setPreferredCadence] = useState<Cadence>('monthly');
   // A currency switch can land on a currency without the chosen cadence.
-  const cadence: Cadence =
-    preferredCadence === 'monthly' ? (canMonthly ? 'monthly' : 'once') : canOnce ? 'once' : 'monthly';
+  const resolveCadence = (): Cadence => {
+    if (preferredCadence === 'monthly') {
+      if (canMonthly) {
+        return 'monthly' as const;
+      }
+      return 'once' as const;
+    }
+    if (canOnce) {
+      return 'once' as const;
+    }
+    return 'monthly' as const;
+  };
+  const cadence: Cadence = resolveCadence();
   const currencyLabels: Record<SupportCurrency, string> = {
     aud: t('support.chooser.aud'),
     usd: t('support.chooser.usd'),

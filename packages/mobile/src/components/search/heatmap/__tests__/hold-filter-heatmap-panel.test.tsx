@@ -39,12 +39,17 @@ const offer = vi.hoisted(() => ({
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, values?: Record<string, string | number>) =>
-      values?.summary !== undefined
-        ? `${key}:${values.summary}`
-        : values?.formattedCount !== undefined
-          ? `${key}:${values.formattedCount}`
-          : key,
+    t: (key: string, values?: Record<string, string | number>) => {
+      if (values?.summary !== undefined) {
+        return `${key}:${values.summary}`;
+      } else {
+        if (values?.formattedCount !== undefined) {
+          return `${key}:${values.formattedCount}`;
+        } else {
+          return key;
+        }
+      }
+    },
   }),
 }));
 vi.mock('../../../Text', () => ({

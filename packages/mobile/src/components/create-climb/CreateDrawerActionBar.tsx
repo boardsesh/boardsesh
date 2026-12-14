@@ -177,6 +177,24 @@ export const CreateDrawerActionBar = memo(function CreateDrawerActionBar({
     onSelectBrush(role);
   };
 
+  const statusLineTestId = () => {
+    if (saveBlockedLine) {
+      return 'create-save-blocked-line';
+    }
+    if (heatmapLine) {
+      return 'create-heatmap-line';
+    }
+    return line ? 'create-editor-line' : 'create-draft-status-row';
+  };
+  const resolveAccessibilityValueText = () => {
+    if (heatmapActive) {
+      if (selectedBrush === 'OFF') {
+        return t('mobile.create.brush.erase');
+      }
+      return roleLabels[selectedBrush];
+    }
+    return undefined;
+  };
   return (
     <View style={[drawerActionBarStyles.container, { borderTopColor: systemColors.separator }]}>
       <View style={styles.brushRow}>
@@ -279,31 +297,14 @@ export const CreateDrawerActionBar = memo(function CreateDrawerActionBar({
             checked={heatmapActive}
             accessibilityLabel={t('mobile.heatmap.toggle')}
             // The heat follows the brush, so the brush is what it is showing.
-            accessibilityValueText={
-              heatmapActive
-                ? selectedBrush === 'OFF'
-                  ? t('mobile.create.brush.erase')
-                  : roleLabels[selectedBrush]
-                : undefined
-            }
+            accessibilityValueText={resolveAccessibilityValueText()}
           />
         ) : null}
       </View>
 
       {/* Always rendered, even with nothing to say: the line box keeps its
           height so the board above never resizes as lines come and go. */}
-      <View
-        style={statusRowStyles.row}
-        testID={
-          saveBlockedLine
-            ? 'create-save-blocked-line'
-            : heatmapLine
-              ? 'create-heatmap-line'
-              : line
-                ? 'create-editor-line'
-                : 'create-draft-status-row'
-        }
-      >
+      <View style={statusRowStyles.row} testID={statusLineTestId()}>
         {saveBlockedLine ?? heatmapLine ?? line}
       </View>
     </View>

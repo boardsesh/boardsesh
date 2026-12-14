@@ -476,6 +476,47 @@ function QueueItemRowComponent({
     ? `${baseRowAccessibilityLabel}, ${t('mobile.climbRow.frameCount', { ns: 'climbs', count: item.climb.framesCount })}`
     : baseRowAccessibilityLabel;
 
+  const resolveRowContent = () => {
+    if (showTick && tickGesture) {
+      return (
+        <GestureDetector gesture={tickGesture} touchAction="pan-y">
+          <View
+            testID="tick-button"
+            accessible
+            accessibilityRole="button"
+            accessibilityLabel={t('mobile.queue.logAscent')}
+            onAccessibilityTap={handleTickPress}
+            accessibilityActions={ACTIVATE_ACCESSIBILITY_ACTIONS}
+            onAccessibilityAction={handleTickAccessibilityAction}
+            style={trailingButtonStyle}
+          >
+            <Icon name="tick.fill" size={26} color={tickColor} />
+          </View>
+        </GestureDetector>
+      );
+    }
+    if (showDragHandle && dragHandleGesture) {
+      return (
+        // Deliberately NOT given an `activate` action: reordering with a screen
+        // reader needs worded move-up/move-down custom actions, not a plain
+        // activate (an activate here has nothing meaningful to do). That's a UX
+        // decision, tracked as a follow-up rather than guessed at here.
+        <GestureDetector gesture={dragHandleGesture}>
+          <View
+            testID="queue-row-drag-handle"
+            style={trailingButtonStyle}
+            accessibilityRole="button"
+            accessibilityLabel={t('mobile.queue.dragHandleAria', {
+              name: climbName,
+            })}
+          >
+            <Icon name="drag.handle" size={22} color={systemColors.secondaryLabel} />
+          </View>
+        </GestureDetector>
+      );
+    }
+    return null;
+  };
   const rowContent = (
     // touchAction="pan-y" (web only): RNGH otherwise defaults the row's DOM node
     // to `touch-action: none`, which blocks native touch-scrolling for any drag
@@ -561,37 +602,7 @@ function QueueItemRowComponent({
       </ClimbMenu>
 
       {/* Trailing action: tick (history) or drag handle (upcoming) */}
-      {showTick && tickGesture ? (
-        <GestureDetector gesture={tickGesture} touchAction="pan-y">
-          <View
-            testID="tick-button"
-            accessible
-            accessibilityRole="button"
-            accessibilityLabel={t('mobile.queue.logAscent')}
-            onAccessibilityTap={handleTickPress}
-            accessibilityActions={ACTIVATE_ACCESSIBILITY_ACTIONS}
-            onAccessibilityAction={handleTickAccessibilityAction}
-            style={trailingButtonStyle}
-          >
-            <Icon name="tick.fill" size={26} color={tickColor} />
-          </View>
-        </GestureDetector>
-      ) : showDragHandle && dragHandleGesture ? (
-        // Deliberately NOT given an `activate` action: reordering with a screen
-        // reader needs worded move-up/move-down custom actions, not a plain
-        // activate (an activate here has nothing meaningful to do). That's a UX
-        // decision, tracked as a follow-up rather than guessed at here.
-        <GestureDetector gesture={dragHandleGesture}>
-          <View
-            testID="queue-row-drag-handle"
-            style={trailingButtonStyle}
-            accessibilityRole="button"
-            accessibilityLabel={t('mobile.queue.dragHandleAria', { name: climbName })}
-          >
-            <Icon name="drag.handle" size={22} color={systemColors.secondaryLabel} />
-          </View>
-        </GestureDetector>
-      ) : null}
+      {resolveRowContent()}
     </Animated.View>
   );
 

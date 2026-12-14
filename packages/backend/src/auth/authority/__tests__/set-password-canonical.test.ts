@@ -118,6 +118,15 @@ async function providerClimber() {
 async function sessionFor(userId: string, shape: { lineage?: 'bridge' | 'carried'; signedInAgoMs?: number } = {}) {
   const token = randomBytes(32).toString('base64url');
   const sessionId = randomUUID();
+  const resolveLegacyLineageId = () => {
+    if (shape.lineage === 'bridge') {
+      return `session:${randomBytes(32).toString('hex')}`;
+    }
+    if (shape.lineage === 'carried') {
+      return `${CARRIED_WEB_SESSION_LINEAGE_PREFIX}${sessionId}`;
+    }
+    return null;
+  };
   await harnessDatabase()
     .insert(authSession)
     .values({
@@ -127,12 +136,7 @@ async function sessionFor(userId: string, shape: { lineage?: 'bridge' | 'carried
       expiresAt: new Date(Date.now() + 30 * 86_400_000),
       updatedAt: new Date(),
       originalAuthenticatedAt: new Date(Date.now() - (shape.signedInAgoMs ?? 20_000)),
-      legacyLineageId:
-        shape.lineage === 'bridge'
-          ? `session:${randomBytes(32).toString('hex')}`
-          : shape.lineage === 'carried'
-            ? `${CARRIED_WEB_SESSION_LINEAGE_PREFIX}${sessionId}`
-            : null,
+      legacyLineageId: resolveLegacyLineageId(),
       revocationGeneration: 0,
     });
   return { sessionId, token };

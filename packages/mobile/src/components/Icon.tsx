@@ -49,13 +49,19 @@ export function Icon({
   const textScale = textFontScale(textVariant, fontScale, Platform.OS);
   const size = baseSize * Math.min(textScale, maxFontSizeMultiplier <= 0 ? textScale : maxFontSizeMultiplier);
   const mapping: IconMapping = iconMap[name];
-  const resolvedWeight = boldText
-    ? weight === 'regular'
-      ? 'semibold'
-      : weight === 'medium' || weight === 'semibold'
-        ? 'bold'
-        : weight
-    : weight;
+  const resolveAccessibleSymbolWeight = () => {
+    if (boldText) {
+      if (weight === 'regular') {
+        return 'semibold' as const;
+      }
+      if (weight === 'medium' || weight === 'semibold') {
+        return 'bold' as const;
+      }
+      return weight;
+    }
+    return weight;
+  };
+  const resolvedWeight = resolveAccessibleSymbolWeight();
 
   if (Platform.OS === 'ios') {
     // Some SF Symbols centre their bounding box, not their ink; icon-map records
@@ -78,19 +84,17 @@ export function Icon({
     );
   }
 
-  return (
-    <MaterialDesignIcon
-      name={
-        I18nManager.isRTL && (name === 'back' || name === 'chevron.left')
-          ? name === 'back'
-            ? 'arrow-right'
-            : 'chevron-right'
-          : I18nManager.isRTL && name === 'chevron.right'
-            ? 'chevron-left'
-            : mapping.android
+  const resolveName = () => {
+    if (I18nManager.isRTL && (name === 'back' || name === 'chevron.left')) {
+      if (name === 'back') {
+        return 'arrow-right' as const;
       }
-      size={size}
-      color={color}
-    />
-  );
+      return 'chevron-right' as const;
+    }
+    if (I18nManager.isRTL && name === 'chevron.right') {
+      return 'chevron-left' as const;
+    }
+    return mapping.android;
+  };
+  return <MaterialDesignIcon name={resolveName()} size={size} color={color} />;
 }

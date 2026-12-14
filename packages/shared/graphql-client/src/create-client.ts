@@ -123,11 +123,18 @@ export function createGraphQLClient(options: CreateGraphQLClientOptions): Extend
         )
       : webSocketImpl;
 
-  const resolvedConnectionParams = connectionParamsProvider
-    ? connectionParamsProvider
-    : authToken
-      ? { authToken }
-      : undefined;
+  const selectConnectionParams = () => {
+    if (connectionParamsProvider) {
+      return connectionParamsProvider;
+    }
+    if (authToken) {
+      return {
+        authToken,
+      };
+    }
+    return undefined;
+  };
+  const resolvedConnectionParams = selectConnectionParams();
 
   const client = createClient({
     url,

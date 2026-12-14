@@ -242,24 +242,42 @@ const chapters: readonly TutorialChapter[] = [
   },
 ];
 
-const takes: readonly TutorialTake[] = chapters.map((chapter) => ({
-  id: chapter.id,
-  chapterId: chapter.id,
-  route: chapter.id === 'progress' ? 'profile' : 'boards',
-  flow: `packages/mobile/.maestro/tutorial/${chapter.id}.yaml`,
-  requiredMarks: chapter.beats.map((beat) => beat.fromMark),
-  // Capture requirements stay stable when an edit replaces an anchor with a measured crop.
-  requiredAnchors:
-    chapter.id === 'crew'
-      ? ['invite-qr', 'queue-row-avatar', 'play-next']
-      : chapter.id === 'spray'
-        ? ['board-surface']
-        : [],
-  minSeconds: 28,
-  ...(chapter.id === 'crew' ? { session: 'crew' as const } : {}),
-  ...(chapter.id === 'workouts' ? { session: 'workout' as const } : {}),
-  ...(chapter.id === 'search' ? { requiresDownload: true } : {}),
-}));
+const takes: readonly TutorialTake[] = chapters.map((chapter) => {
+  const resolveRequiredAnchors = () => {
+    if (chapter.id === 'crew') {
+      return ['invite-qr', 'queue-row-avatar', 'play-next'];
+    }
+    if (chapter.id === 'spray') {
+      return ['board-surface'];
+    }
+    return [];
+  };
+  return {
+    id: chapter.id,
+    chapterId: chapter.id,
+    route: chapter.id === 'progress' ? 'profile' : 'boards',
+    flow: `packages/mobile/.maestro/tutorial/${chapter.id}.yaml`,
+    requiredMarks: chapter.beats.map((beat) => beat.fromMark),
+    // Capture requirements stay stable when an edit replaces an anchor with a measured crop.
+    requiredAnchors: resolveRequiredAnchors(),
+    minSeconds: 28,
+    ...(chapter.id === 'crew'
+      ? {
+          session: 'crew' as const,
+        }
+      : {}),
+    ...(chapter.id === 'workouts'
+      ? {
+          session: 'workout' as const,
+        }
+      : {}),
+    ...(chapter.id === 'search'
+      ? {
+          requiresDownload: true,
+        }
+      : {}),
+  };
+});
 
 export const EVERGREEN_EPISODE: TutorialEpisode = {
   id: 'evergreen',

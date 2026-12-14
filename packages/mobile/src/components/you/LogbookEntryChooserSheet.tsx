@@ -74,12 +74,16 @@ export function LogbookEntryChooserSheet({
 
   const renderEntry = useCallback(
     ({ item: entry }: { item: AscentFeedItem }) => {
-      const statusColor =
-        entry.status === 'flash'
-          ? brandColors.warning
-          : entry.status === 'send'
-            ? brandColors.success
-            : iosSystemColors.systemOrange;
+      const resolveStatusColor = () => {
+        if (entry.status === 'flash') {
+          return brandColors.warning;
+        }
+        if (entry.status === 'send') {
+          return brandColors.success;
+        }
+        return iosSystemColors.systemOrange;
+      };
+      const statusColor = resolveStatusColor();
       // Effective quality so a Kilter-pulled tick shows the climber's own synced rating.
       const quality = normalizeLogbookQuality(entry.effectiveQuality ?? entry.quality);
       const timeLabel = parseTickTime(entry.climbedAt)

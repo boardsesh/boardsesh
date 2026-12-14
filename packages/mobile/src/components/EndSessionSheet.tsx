@@ -94,6 +94,33 @@ export function EndSessionSheet({
     }
   }, [busy, onDismiss]);
 
+  const renderAlternateSessionAction = () => {
+    if (isEndMode) {
+      return (
+        <Button
+          title={t('mobile.queue.leaveInsteadAction')}
+          variant="text"
+          size="small"
+          onPress={() => setMode('leave')}
+          disabled={busy}
+        />
+      );
+    }
+    if (canEnd) {
+      return (
+        <Button
+          title={t('mobile.queue.endForEveryone')}
+          variant="text"
+          size="small"
+          role="destructive"
+          tintColor={brandColors.error}
+          onPress={() => setMode('end')}
+          disabled={busy}
+        />
+      );
+    }
+    return null;
+  };
   return (
     <ModalSheet
       visible={visible}
@@ -173,25 +200,7 @@ export function EndSessionSheet({
 
         {/* The other exit, always one tap away when it's legal. Low emphasis:
               a row in the body, not a second confirm in the bar. */}
-        {isEndMode ? (
-          <Button
-            title={t('mobile.queue.leaveInsteadAction')}
-            variant="text"
-            size="small"
-            onPress={() => setMode('leave')}
-            disabled={busy}
-          />
-        ) : canEnd ? (
-          <Button
-            title={t('mobile.queue.endForEveryone')}
-            variant="text"
-            size="small"
-            role="destructive"
-            tintColor={brandColors.error}
-            onPress={() => setMode('end')}
-            disabled={busy}
-          />
-        ) : null}
+        {renderAlternateSessionAction()}
       </View>
     </ModalSheet>
   );

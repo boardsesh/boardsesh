@@ -433,7 +433,16 @@ export function sprayEditorReducer(state: SprayEditorState, action: SprayEditorA
       // The survivor is whichever of the two the wall already knows about, so the
       // merge is a CORRECTION of a stored hold rather than a delete-plus-add that
       // would orphan every climb set on it.
-      const survivorId = firstId > 0 ? firstId : secondId > 0 ? secondId : firstId;
+      const resolveSurvivorId = () => {
+        if (firstId > 0) {
+          return firstId;
+        }
+        if (secondId > 0) {
+          return secondId;
+        }
+        return firstId;
+      };
+      const survivorId = resolveSurvivorId();
       const victimId = survivorId === firstId ? secondId : firstId;
       const holds = { ...state.holds };
       delete holds[victimId];

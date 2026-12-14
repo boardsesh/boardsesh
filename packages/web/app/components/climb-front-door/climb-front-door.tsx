@@ -359,6 +359,32 @@ async function StreamedBeta({
 }: Pick<ClimbFrontDoorProps, 'relatedContent' | 'handoffPath'>) {
   const { betaLinks } = await relatedContent;
   const { t } = await getServerTranslation('climbs');
+  const renderBetaLinks = () => {
+    if (betaLinks.status === 'unavailable') {
+      return (
+        <Typography variant="body2" component="p" sx={emptySectionSx}>
+          {t('frontDoor.beta.unavailable')}
+        </Typography>
+      );
+    }
+    if (betaLinks.items.length > 0) {
+      return (
+        <>
+          <PublicClimbBetaList links={betaLinks.items} />
+          {betaLinks.hasMore ? (
+            <MuiLink href={buildAppHandoffUrl(handoffPath)} sx={boardListLinkSx}>
+              {t('frontDoor.cta.openInBrowser')}
+            </MuiLink>
+          ) : null}
+        </>
+      );
+    }
+    return (
+      <Typography variant="body2" component="p" sx={emptySectionSx}>
+        {t('frontDoor.beta.empty')}
+      </Typography>
+    );
+  };
   return (
     <Box component="section" data-climb-section="beta" aria-busy={false}>
       <Typography variant="h5" component="h2" sx={frontDoorSectionHeadingSx}>
@@ -371,24 +397,7 @@ async function StreamedBeta({
               rendered when the backend actually answered. This section has no
               client-side query to recover it, so the degraded copy asks for the
               one thing that does. */}
-      {betaLinks.status === 'unavailable' ? (
-        <Typography variant="body2" component="p" sx={emptySectionSx}>
-          {t('frontDoor.beta.unavailable')}
-        </Typography>
-      ) : betaLinks.items.length > 0 ? (
-        <>
-          <PublicClimbBetaList links={betaLinks.items} />
-          {betaLinks.hasMore ? (
-            <MuiLink href={buildAppHandoffUrl(handoffPath)} sx={boardListLinkSx}>
-              {t('frontDoor.cta.openInBrowser')}
-            </MuiLink>
-          ) : null}
-        </>
-      ) : (
-        <Typography variant="body2" component="p" sx={emptySectionSx}>
-          {t('frontDoor.beta.empty')}
-        </Typography>
-      )}
+      {renderBetaLinks()}
     </Box>
   );
 }
@@ -416,6 +425,35 @@ async function StreamedSimilarClimbs({
   const layoutName = boardDetails.layout_name ?? '';
   const nearbyClimbs = similarClimbs.status === 'loaded' && similarClimbs.items.length === 0 && similarClimbs.nearby;
   const showNearbyClimbs = nearbyClimbs && (nearbyClimbs.status === 'unavailable' || nearbyClimbs.items.length > 0);
+  const renderNearbyClimbs = () => {
+    if (showNearbyClimbs && nearbyClimbs.status === 'loaded') {
+      return (
+        <ClimbPreviewRows
+          climbs={nearbyClimbs.items}
+          boardType={boardDetails.board_name as BoardName}
+          boardSlug={boardSlug}
+          viewerBoardDetails={toBoardImageDetails(boardDetails)}
+        />
+      );
+    }
+    if (showNearbyClimbs) {
+      return (
+        <Typography variant="body2" component="p" sx={emptySectionSx}>
+          {t('frontDoor.similar.nearbyUnavailable')}
+        </Typography>
+      );
+    }
+    return (
+      <SimilarClimbsList
+        boardType={boardDetails.board_name as BoardName}
+        boardSlug={boardSlug}
+        viewerBoardDetails={toBoardImageDetails(boardDetails)}
+        climbs={similarClimbs.status === 'loaded' ? similarClimbs.items : undefined}
+        pendingMessage={similarClimbs.status === 'unavailable' ? t('frontDoor.similar.unavailable') : undefined}
+        emptyMessage={t('similarClimbs.emptyOnLayout')}
+      />
+    );
+  };
   return (
     <Box
       component="section"
@@ -438,27 +476,7 @@ async function StreamedSimilarClimbs({
           {t('frontDoor.similar.allAtAngle', { board: boardDisplayName, angle })}
         </MuiLink>
       </Box>
-      {showNearbyClimbs && nearbyClimbs.status === 'loaded' ? (
-        <ClimbPreviewRows
-          climbs={nearbyClimbs.items}
-          boardType={boardDetails.board_name as BoardName}
-          boardSlug={boardSlug}
-          viewerBoardDetails={toBoardImageDetails(boardDetails)}
-        />
-      ) : showNearbyClimbs ? (
-        <Typography variant="body2" component="p" sx={emptySectionSx}>
-          {t('frontDoor.similar.nearbyUnavailable')}
-        </Typography>
-      ) : (
-        <SimilarClimbsList
-          boardType={boardDetails.board_name as BoardName}
-          boardSlug={boardSlug}
-          viewerBoardDetails={toBoardImageDetails(boardDetails)}
-          climbs={similarClimbs.status === 'loaded' ? similarClimbs.items : undefined}
-          pendingMessage={similarClimbs.status === 'unavailable' ? t('frontDoor.similar.unavailable') : undefined}
-          emptyMessage={t('similarClimbs.emptyOnLayout')}
-        />
-      )}
+      {renderNearbyClimbs()}
     </Box>
   );
 }

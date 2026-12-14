@@ -211,6 +211,18 @@ export function BoardCredentialCard({
     );
   }
 
+  const resolveSyncWarning = () => {
+    if (syncWarningKind === 'foreign') {
+      return t('aurora.status.foreignAccountCircuits');
+    }
+    if (syncWarningKind === 'ambiguous') {
+      return t('aurora.status.ambiguousAccountCircuits');
+    }
+    if (syncWarningKind === 'legacy') {
+      return t('aurora.status.duplicateAccountCircuits');
+    }
+    return credential.syncError;
+  };
   return (
     <Card className={styles.credentialCard}>
       <CardContent>
@@ -240,13 +252,7 @@ export function BoardCredentialCard({
           {credential.syncError && (
             <div className={styles.errorRow}>
               <Typography variant="body2" component="span" color={syncWarningKind ? 'warning.main' : 'error'}>
-                {syncWarningKind === 'foreign'
-                  ? t('aurora.status.foreignAccountCircuits')
-                  : syncWarningKind === 'ambiguous'
-                    ? t('aurora.status.ambiguousAccountCircuits')
-                    : syncWarningKind === 'legacy'
-                      ? t('aurora.status.duplicateAccountCircuits')
-                      : credential.syncError}
+                {resolveSyncWarning()}
               </Typography>
             </div>
           )}

@@ -42,10 +42,15 @@ export const LEGACY_DOCS_REDIRECTS = [
   { source: '/spraywalls', destination: '/help/spray-walls#how-it-works', soak: true },
 ];
 export function buildDocsUrl(path = '', locale = 'en-US') {
-  const segment = Object.hasOwn(DOCS_LOCALE_SEGMENTS, locale)
-    ? DOCS_LOCALE_SEGMENTS[locale]
-    : DOCS_LANGUAGES.includes(locale)
-      ? locale
-      : 'en';
+  const resolveSegment = () => {
+    if (Object.hasOwn(DOCS_LOCALE_SEGMENTS, locale)) {
+      return DOCS_LOCALE_SEGMENTS[locale];
+    }
+    if (DOCS_LANGUAGES.includes(locale)) {
+      return locale;
+    }
+    return 'en';
+  };
+  const segment = resolveSegment();
   return `${DOCS_ORIGIN}/${segment}${path ? '/' + path.replace(/^\/+/, '') : ''}`;
 }

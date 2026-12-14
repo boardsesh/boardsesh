@@ -143,7 +143,16 @@ const NO_ART_KEYS: readonly string[] = [];
 function SearchStory({ state, onReady, onError }: { state: StoryState } & StoryRenderControls) {
   const { t } = useTranslation('playlists');
   const bottomInset = useStoryBottomInset();
-  const query = state === 'moon' || state === 'mixes' ? 'moon' : state === 'crimp' ? 'crimp' : '';
+  const resolveQuery = () => {
+    if (state === 'moon' || state === 'mixes') {
+      return 'moon' as const;
+    }
+    if (state === 'crimp') {
+      return 'crimp' as const;
+    }
+    return '' as const;
+  };
+  const query = resolveQuery();
   const [filter, setFilter] = useState<SearchFilter>(state === 'mixes' ? 'mixes' : 'all');
   const results = useMemo(() => storyResults(state), [state]);
   const labels = useMemo(
@@ -164,9 +173,32 @@ function SearchStory({ state, onReady, onError }: { state: StoryState } & StoryR
     }
     return buildResultRows(filter, query, results, { boardType: 'kilter', layoutId: 1 });
   }, [state, labels, filter, query, results]);
-  const listState: PlaylistSearchListState =
-    state === 'browse' ? { kind: 'browse' } : state === 'recents' ? { kind: 'recents' } : { kind: 'results' };
-  const artKeys = state === 'browse' ? BROWSE_ART_KEYS : state === 'moon' ? MOON_ART_KEYS : NO_ART_KEYS;
+  const resolveListState = (): PlaylistSearchListState => {
+    if (state === 'browse') {
+      return {
+        kind: 'browse',
+      };
+    }
+    if (state === 'recents') {
+      return {
+        kind: 'recents',
+      };
+    }
+    return {
+      kind: 'results',
+    };
+  };
+  const listState: PlaylistSearchListState = resolveListState();
+  const resolveArtKeys = () => {
+    if (state === 'browse') {
+      return BROWSE_ART_KEYS;
+    }
+    if (state === 'moon') {
+      return MOON_ART_KEYS;
+    }
+    return NO_ART_KEYS;
+  };
+  const artKeys = resolveArtKeys();
   const onDisplayed = useStoryArtReadiness(artKeys, onReady);
   const onArtReadiness = useCallback(
     (key: string, readiness: BoardArtReadiness) => {

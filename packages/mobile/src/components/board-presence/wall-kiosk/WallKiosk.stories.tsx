@@ -76,7 +76,16 @@ function WallScene({
     confirmOverride: noop,
     cancelOverride: noop,
   };
-  const mode = idle ? 'idle' : position > 0 ? 'history' : 'live';
+  const resolveMode = () => {
+    if (idle) {
+      return 'idle' as const;
+    }
+    if (position > 0) {
+      return 'history' as const;
+    }
+    return 'live' as const;
+  };
+  const mode = resolveMode();
   return (
     <WallKioskView
       renderData={renderData}

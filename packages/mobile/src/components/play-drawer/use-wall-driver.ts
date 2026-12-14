@@ -36,16 +36,30 @@ export function useWallDriver(): WallDriver {
   let litAgo: string | null = null;
   if (isStale && driver?.lastSentAtMs != null) {
     const { unit, count } = compactAgoParts(driver.lastSentAtMs, nowMs());
-    litAgo =
-      unit === 'now'
-        ? t('mobile.boardPresence.litAgoNow')
-        : unit === 'minutes'
-          ? t('mobile.boardPresence.litAgoMinutes', { count })
-          : unit === 'hours'
-            ? t('mobile.boardPresence.litAgoHours', { count })
-            : unit === 'days'
-              ? t('mobile.boardPresence.litAgoDays', { count })
-              : t('mobile.boardPresence.litAgoWeeks', { count });
+    const resolveLastLitTimeLabel = () => {
+      if (unit === 'now') {
+        return t('mobile.boardPresence.litAgoNow');
+      }
+      if (unit === 'minutes') {
+        return t('mobile.boardPresence.litAgoMinutes', {
+          count,
+        });
+      }
+      if (unit === 'hours') {
+        return t('mobile.boardPresence.litAgoHours', {
+          count,
+        });
+      }
+      if (unit === 'days') {
+        return t('mobile.boardPresence.litAgoDays', {
+          count,
+        });
+      }
+      return t('mobile.boardPresence.litAgoWeeks', {
+        count,
+      });
+    };
+    litAgo = resolveLastLitTimeLabel();
   }
 
   return { driver, name, litAgo };

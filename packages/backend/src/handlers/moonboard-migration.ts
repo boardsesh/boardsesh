@@ -95,14 +95,16 @@ export async function handleMoonBoardMigration(req: IncomingMessage, res: Server
       sendJson(res, 400, { error: 'Invalid request body' });
       return;
     }
-    const result =
-      operation === 'account'
-        ? await moonBoardMigrationService.disconnect(userId)
-        : operation === 'request'
-          ? await moonBoardMigrationService.request(userId)
-          : operation === 'cancel'
-            ? await moonBoardMigrationService.cancel(userId)
-            : await moonBoardMigrationService.status(userId);
+    let result: Awaited<ReturnType<(typeof moonBoardMigrationService)['disconnect' | 'request' | 'cancel' | 'status']>>;
+    if (operation === 'account') {
+      result = await moonBoardMigrationService.disconnect(userId);
+    } else if (operation === 'request') {
+      result = await moonBoardMigrationService.request(userId);
+    } else if (operation === 'cancel') {
+      result = await moonBoardMigrationService.cancel(userId);
+    } else {
+      result = await moonBoardMigrationService.status(userId);
+    }
     sendJson(res, 200, result);
   } catch (error) {
     if (error instanceof RateLimitError) {

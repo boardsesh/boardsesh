@@ -907,7 +907,17 @@ async function listStoredExports(): Promise<Array<{ exportId: string; keys: stri
   }
   return [...byExport.entries()]
     .map(([exportId, keys]) => ({ exportId, keys }))
-    .sort((first, second) => (first.exportId < second.exportId ? 1 : first.exportId > second.exportId ? -1 : 0));
+    .sort((first, second) => {
+      if (first.exportId < second.exportId) {
+        return 1;
+      } else {
+        if (first.exportId > second.exportId) {
+          return -1;
+        } else {
+          return 0;
+        }
+      }
+    });
 }
 
 type ExportSprayTrainingDatasetOptions = {

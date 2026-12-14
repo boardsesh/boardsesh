@@ -272,11 +272,16 @@ const rateOf = (part: number, whole: number): number => (whole > 0 ? part / whol
 /** Human-readable verdict lines (also reused as the Discord summary body). */
 export function summarizeVerdict(metrics: HealthMetrics, verdict: HealthVerdict, args: HealthCheckArgs): string[] {
   const unit = verdict.gate === 'installs' ? 'installs' : 'launches';
-  const status = verdict.unhealthy
-    ? '🚨 UNHEALTHY'
-    : verdict.sufficientSample
-      ? '✅ healthy'
-      : `➖ inconclusive (too few ${unit})`;
+  const resolveStatus = () => {
+    if (verdict.unhealthy) {
+      return '🚨 UNHEALTHY' as const;
+    }
+    if (verdict.sufficientSample) {
+      return '✅ healthy' as const;
+    }
+    return `➖ inconclusive (too few ${unit})`;
+  };
+  const status = resolveStatus();
   const launchLine = `• launches: ${metrics.launches}, emergency launches: ${metrics.emergencyLaunches} → ${formatPercent(rateOf(metrics.emergencyLaunches, metrics.launches))}`;
   const installLine = `• installs: ${metrics.installs}, with an emergency launch: ${metrics.emergencyInstalls} → ${formatPercent(rateOf(metrics.emergencyInstalls, metrics.installs))}`;
   const gateLine = `• gate: ${unit}, rate ${formatPercent(verdict.emergencyRate)} (threshold ${formatPercent(args.threshold)}, min ${args.minSamples} ${unit})`;

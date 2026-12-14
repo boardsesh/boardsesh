@@ -156,13 +156,16 @@ export default function RegisterScreen() {
           }
           const verificationEmailNeedsResend =
             Platform.OS === 'web' && result.requiresVerification && 'emailSent' in result && result.emailSent === false;
-          setRegistrationNextStep(
-            result.requiresVerification
-              ? verificationEmailNeedsResend
-                ? 'verify_email_resend'
-                : 'verify_email_sent'
-              : 'sign_in',
-          );
+          const resolveRegistrationNextStep = () => {
+            if (result.requiresVerification) {
+              if (verificationEmailNeedsResend) {
+                return 'verify_email_resend' as const;
+              }
+              return 'verify_email_sent' as const;
+            }
+            return 'sign_in' as const;
+          };
+          setRegistrationNextStep(resolveRegistrationNextStep());
           return;
         }
 
@@ -262,6 +265,15 @@ export default function RegisterScreen() {
   const showSocialSignIn =
     oauthProviders.loading || oauthProviders.error || oauthProviders.apple || oauthProviders.google;
 
+  const resolveRegistrationSuccessMessage = () => {
+    if (registrationNextStep === 'verify_email_sent') {
+      return t('login.toasts.checkEmail');
+    }
+    if (registrationNextStep === 'verify_email_resend') {
+      return t('login.signUp.verificationEmailNotSent');
+    }
+    return t('login.toasts.loginAfterCreate');
+  };
   return (
     <>
       <Stack.Screen options={{ headerShown: true, title: t('login.tabs.signUp') }} />
@@ -281,11 +293,7 @@ export default function RegisterScreen() {
           {registrationNextStep ? (
             <View style={styles.successContainer} accessibilityLiveRegion="polite">
               <Text style={[styles.successText, { color: theme.systemColors.label }]}>
-                {registrationNextStep === 'verify_email_sent'
-                  ? t('login.toasts.checkEmail')
-                  : registrationNextStep === 'verify_email_resend'
-                    ? t('login.signUp.verificationEmailNotSent')
-                    : t('login.toasts.loginAfterCreate')}
+                {resolveRegistrationSuccessMessage()}
               </Text>
               {registrationNextStep === 'verify_email_resend' ? (
                 <>

@@ -80,16 +80,27 @@ function useSheetChrome({
   const { sheet, systemColors } = useTheme();
   const scrimOpacity = sheet.scrimOpacity ?? material.sheet.scrimOpacity;
   const defaultBackdrop = useCallback(
-    (backdropProps: BottomSheetBackdropProps) => (
-      <BottomSheetBackdrop
-        {...backdropProps}
-        appearsOnIndex={0}
-        disappearsOnIndex={-1}
-        opacity={scrimOpacity}
-        pressBehavior={onRequestClose ? 'none' : enablePanDownToClose ? 'close' : 'none'}
-        onPress={onRequestClose}
-      />
-    ),
+    (backdropProps: BottomSheetBackdropProps) => {
+      const resolvePressBehavior = () => {
+        if (onRequestClose) {
+          return 'none' as const;
+        }
+        if (enablePanDownToClose) {
+          return 'close' as const;
+        }
+        return 'none' as const;
+      };
+      return (
+        <BottomSheetBackdrop
+          {...backdropProps}
+          appearsOnIndex={0}
+          disappearsOnIndex={-1}
+          opacity={scrimOpacity}
+          pressBehavior={resolvePressBehavior()}
+          onPress={onRequestClose}
+        />
+      );
+    },
     [enablePanDownToClose, onRequestClose, scrimOpacity],
   );
   const corners = sheet.corners ?? {

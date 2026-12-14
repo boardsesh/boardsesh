@@ -181,7 +181,16 @@ export function stubAuroraApi(options: {
   let syncIndex = 0;
   const requests: Array<'login' | 'sync'> = [];
   const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    const resolveUrl = () => {
+      if (typeof input === 'string') {
+        return input;
+      }
+      if (input instanceof URL) {
+        return input.toString();
+      }
+      return input.url;
+    };
+    const url = resolveUrl();
     // Like the real fetch, an aborted signal rejects before any response.
     const rejectIfAborted = () => {
       if (init?.signal?.aborted) {
@@ -314,7 +323,16 @@ export function kilterUserSyncBody(climbUuid: string): string {
 export function stubKilterPowerSync(climbUuid: string) {
   const body = kilterUserSyncBody(climbUuid);
   const fetchMock = vi.fn(async (input: string | URL | Request) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    const resolveUrl2 = () => {
+      if (typeof input === 'string') {
+        return input;
+      }
+      if (input instanceof URL) {
+        return input.toString();
+      }
+      return input.url;
+    };
+    const url = resolveUrl2();
     if (url.endsWith('/sync/stream')) {
       return new Response(body, { status: 200, headers: { 'content-type': 'application/x-ndjson' } });
     }

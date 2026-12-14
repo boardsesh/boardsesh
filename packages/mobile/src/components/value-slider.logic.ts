@@ -17,7 +17,15 @@
 /** Hold a track ratio inside [0, 1]. */
 export function clamp01(ratio: number): number {
   'worklet';
-  return ratio < 0 ? 0 : ratio > 1 ? 1 : ratio;
+  if (ratio < 0) {
+    return 0;
+  } else {
+    if (ratio > 1) {
+      return 1;
+    } else {
+      return ratio;
+    }
+  }
 }
 
 /** Hold a value inside its slider's range. */

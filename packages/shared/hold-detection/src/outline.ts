@@ -397,7 +397,15 @@ function perpendicularDistance(point: [number, number], start: [number, number],
 }
 
 function clamp(value: number, low: number, high: number): number {
-  return value < low ? low : value > high ? high : value;
+  if (value < low) {
+    return low;
+  } else {
+    if (value > high) {
+      return high;
+    } else {
+      return value;
+    }
+  }
 }
 
 function round4(value: number): number {

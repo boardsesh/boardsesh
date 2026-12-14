@@ -148,6 +148,18 @@ export default function AppFormDialog({ app, onClose, onSubmit }: AppFormDialogP
     helperText: missing.has(field) ? t('form.required') : help,
   });
 
+  const resolveSaveActionLabel = () => {
+    if (saving) {
+      if (editing) {
+        return t('form.saving');
+      }
+      return t('form.creating');
+    }
+    if (editing) {
+      return t('form.save');
+    }
+    return t('form.create');
+  };
   return (
     <Dialog
       open
@@ -309,7 +321,7 @@ export default function AppFormDialog({ app, onClose, onSubmit }: AppFormDialogP
             disabled={saving}
             startIcon={saving ? <CircularProgress size={18} color="inherit" aria-hidden /> : undefined}
           >
-            {saving ? (editing ? t('form.saving') : t('form.creating')) : editing ? t('form.save') : t('form.create')}
+            {resolveSaveActionLabel()}
           </Button>
         </DialogActions>
       </Box>

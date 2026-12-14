@@ -206,7 +206,12 @@ describe('the session guard with a browser access token', () => {
     const sent: { authorization: string | null; body: string | null }[] = [];
     const send: typeof fetch = async (input, init) => {
       const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
-      const body = typeof init?.body === 'string' ? init.body : input instanceof Request ? await input.text() : null;
+      let body: string | null = null;
+      if (typeof init?.body === 'string') {
+        body = init.body;
+      } else if (input instanceof Request) {
+        body = await input.text();
+      }
       sent.push({ authorization: headers.get('authorization'), body });
       return new Response('{}', { status: statuses[sent.length - 1] ?? 200 });
     };

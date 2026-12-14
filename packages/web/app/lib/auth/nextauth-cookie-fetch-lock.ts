@@ -51,7 +51,16 @@ function getLockManager(): LockManager | null {
 
 function getRequestUrl(input: RequestInfo | URL): URL | null {
   try {
-    const requestTarget = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const resolveRequestTarget = () => {
+      if (typeof input === 'string') {
+        return input;
+      }
+      if (input instanceof URL) {
+        return input.href;
+      }
+      return input.url;
+    };
+    const requestTarget = resolveRequestTarget();
     return new URL(requestTarget, window.location.href);
   } catch {
     return null;

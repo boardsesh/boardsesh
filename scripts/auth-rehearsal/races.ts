@@ -20,7 +20,16 @@ async function socket(port: number, credential: string) {
     closedCode = code;
   });
   connection.on('message', (frame) => {
-    const buffer = Array.isArray(frame) ? Buffer.concat(frame) : Buffer.isBuffer(frame) ? frame : Buffer.from(frame);
+    const resolveBuffer = () => {
+      if (Array.isArray(frame)) {
+        return Buffer.concat(frame);
+      }
+      if (Buffer.isBuffer(frame)) {
+        return frame;
+      }
+      return Buffer.from(frame);
+    };
+    const buffer = resolveBuffer();
     const message: unknown = JSON.parse(buffer.toString('utf8'));
     if (message && typeof message === 'object' && 'type' in message && message.type === 'connection_ack') {
       acknowledged = true;

@@ -379,7 +379,16 @@ describe('native release workflow contracts', () => {
         const baseSha = git('rev-parse', 'HEAD');
         git('remote', 'add', 'origin', '.');
         git('switch', 'feature');
-        const featureFile = change === 'conflict' ? baseNativeFile : change === 'native' ? prNativeFile : 'app.js';
+        const resolveFeatureFile = () => {
+          if (change === 'conflict') {
+            return baseNativeFile;
+          }
+          if (change === 'native') {
+            return prNativeFile;
+          }
+          return 'app.js' as const;
+        };
+        const featureFile = resolveFeatureFile();
         writeFileSync(join(sandbox, featureFile), 'feature change\n');
         git('add', featureFile);
         git('commit', '-m', 'Add feature');

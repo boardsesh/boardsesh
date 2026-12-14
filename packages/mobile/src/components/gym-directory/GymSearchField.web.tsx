@@ -85,14 +85,19 @@ export function GymSearchField({
     minHeight: 44,
     padding: `${spacing[2]}px ${spacing[3]}px`,
   };
-  const status =
-    canSearch && !currentLookup
-      ? t('mobile.gyms.placesLoading')
-      : currentLookup?.status === 'error'
-        ? t('mobile.gyms.placesError')
-        : currentLookup && suggestions.length === 0
-          ? t('mobile.gyms.placesEmpty')
-          : t('mobile.gyms.placesHint');
+  const resolveStatus = () => {
+    if (canSearch && !currentLookup) {
+      return t('mobile.gyms.placesLoading');
+    }
+    if (currentLookup?.status === 'error') {
+      return t('mobile.gyms.placesError');
+    }
+    if (currentLookup && suggestions.length === 0) {
+      return t('mobile.gyms.placesEmpty');
+    }
+    return t('mobile.gyms.placesHint');
+  };
+  const status = resolveStatus();
 
   return (
     <form

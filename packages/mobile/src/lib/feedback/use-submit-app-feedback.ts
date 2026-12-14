@@ -26,7 +26,15 @@ export type MobileSubmitAppFeedbackPayload = Omit<
  * so `web` can't creep in on one path and not the other.
  */
 export function getMobilePlatform(): SubmitAppFeedbackInput['platform'] {
-  return Platform.OS === 'android' ? 'android' : Platform.OS === 'ios' ? 'ios' : 'web';
+  if (Platform.OS === 'android') {
+    return 'android';
+  } else {
+    if (Platform.OS === 'ios') {
+      return 'ios';
+    } else {
+      return 'web';
+    }
+  }
 }
 
 /** `1.2.3 (45)` — the marketing version plus the build, as the backend shows it. */

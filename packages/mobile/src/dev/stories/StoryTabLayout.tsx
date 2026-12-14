@@ -55,6 +55,15 @@ export function StoryTabLayout() {
   const onNavigate = useCallback((segment: string) => router.navigate(`/dev/story-tabs/${segment}` as Href), []);
   const showDetailPane =
     resolveDetailPaneSurface({ width, widthClass: deviceLayout.widthClass, sidebarWidth: SIDEBAR_WIDTH }) === 'pane';
+  const resolveTabBarMinimizeBehavior = () => {
+    if (liquidGlassTabBar) {
+      if (verticalTabBar) {
+        return 'never' as const;
+      }
+      return 'onScrollDown' as const;
+    }
+    return undefined;
+  };
   return (
     <StoryTabRootContext value={tabRoot}>
       <TabLayoutView
@@ -62,7 +71,7 @@ export function StoryTabLayout() {
         deviceLayout={deviceLayout}
         showRecordBadge={false}
         hasLiveSession={false}
-        tabBarMinimizeBehavior={liquidGlassTabBar ? (verticalTabBar ? 'never' : 'onScrollDown') : undefined}
+        tabBarMinimizeBehavior={resolveTabBarMinimizeBehavior()}
         accessoryNativeProps={undefined}
         prominentClimbsTab={liquidGlassTabBar && !deviceLayout.isPad && parseInt(String(Platform.Version), 10) >= 27}
         // The story screens set no search field, so a search tab would open an empty one.
@@ -93,16 +102,30 @@ export function StoryTabStack() {
   const segments = useSegments();
   const tab = segments[segments.indexOf('story-tabs') + 1];
   const { t } = useTranslation(['common', 'session', 'playlists']);
-  const title =
-    tab === 'home'
-      ? t('mobile.nav.home', { ns: 'common' })
-      : tab === 'profile'
-        ? t('mobile.nav.profile', { ns: 'common' })
-        : tab === 'discover'
-          ? t('bottomTabBar.discover', { ns: 'playlists' })
-          : tab === 'record'
-            ? t('mobile.session.headerStart', { ns: 'session' })
-            : '';
+  const resolveTitle = () => {
+    if (tab === 'home') {
+      return t('mobile.nav.home', {
+        ns: 'common',
+      });
+    }
+    if (tab === 'profile') {
+      return t('mobile.nav.profile', {
+        ns: 'common',
+      });
+    }
+    if (tab === 'discover') {
+      return t('bottomTabBar.discover', {
+        ns: 'playlists',
+      });
+    }
+    if (tab === 'record') {
+      return t('mobile.session.headerStart', {
+        ns: 'session',
+      });
+    }
+    return '' as const;
+  };
+  const title = resolveTitle();
   const stack = <Stack screenOptions={{ headerShown: false, title }} />;
   if (Platform.OS !== 'ios' || Platform.isPad || variant !== 'liquidGlass') {
     return stack;

@@ -65,7 +65,8 @@ export function resolveBoardReturnTo(value: string | undefined): BoardReturnTo {
       return setterReturn;
     }
   }
-  return value === '/(tabs)/discover' || value === '/(tabs)/record' || value === '/(tabs)/home' || value === '/play'
-    ? value
-    : '/(tabs)/climbs';
+  if (value === '/(tabs)/discover' || value === '/(tabs)/record' || value === '/(tabs)/home' || value === '/play') {
+    return value;
+  }
+  return '/(tabs)/climbs';
 }

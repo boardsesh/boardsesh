@@ -151,14 +151,16 @@ export const FeedbackSheet = memo(function FeedbackSheet({
           screenshotKeys: screenshotKeys.length > 0 ? screenshotKeys : null,
         });
         onClose();
-        showToast(
-          isBugReport
-            ? isAuthenticated
-              ? t('feedbackDialog.successBugSignedIn')
-              : t('feedbackDialog.successBug')
-            : t('feedbackDialog.successRating'),
-          'success',
-        );
+        const resolveHandleSubmit = () => {
+          if (isBugReport) {
+            if (isAuthenticated) {
+              return t('feedbackDialog.successBugSignedIn');
+            }
+            return t('feedbackDialog.successBug');
+          }
+          return t('feedbackDialog.successRating');
+        };
+        showToast(resolveHandleSubmit(), 'success');
         setSelectedRating(null);
         setComment('');
         setContactConsent(true);

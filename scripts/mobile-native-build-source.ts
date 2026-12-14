@@ -41,14 +41,20 @@ export function resolveNativeBuildSource(
     throw new Error('A native source requires a positive run ID.');
   }
   const run = fields(runtime.readRun(runId));
-  const workflowPlatform =
-    run.path === '.github/workflows/ios-testflight-rn.yml'
-      ? 'ios'
-      : ['.github/workflows/android-apk-rn.yml', '.github/workflows/android-recover-candidate.yml'].includes(
-            String(run.path),
-          )
-        ? 'android'
-        : null;
+  const resolveWorkflowPlatform = () => {
+    if (run.path === '.github/workflows/ios-testflight-rn.yml') {
+      return 'ios' as const;
+    }
+    if (
+      ['.github/workflows/android-apk-rn.yml', '.github/workflows/android-recover-candidate.yml'].includes(
+        String(run.path),
+      )
+    ) {
+      return 'android' as const;
+    }
+    return null;
+  };
+  const workflowPlatform = resolveWorkflowPlatform();
   if (
     !workflowPlatform ||
     run.head_branch !== 'main' ||

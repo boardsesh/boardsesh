@@ -203,12 +203,16 @@ export function appendStaleLegacySessionCookieClears(response: Response, request
 // written, so we never delete a pre-migration user's ONLY cookie on a bare read.
 export function responseSetsSessionCookie(response: Response): boolean {
   const name = sessionCookieName();
-  const setCookies =
-    typeof response.headers.getSetCookie === 'function'
-      ? response.headers.getSetCookie()
-      : response.headers.get('set-cookie')
-        ? [response.headers.get('set-cookie') as string]
-        : [];
+  const resolveSetCookies = () => {
+    if (typeof response.headers.getSetCookie === 'function') {
+      return response.headers.getSetCookie();
+    }
+    if (response.headers.get('set-cookie')) {
+      return [response.headers.get('set-cookie') as string];
+    }
+    return [];
+  };
+  const setCookies = resolveSetCookies();
   return setCookies.some((setCookie) => {
     const nameValuePair = setCookie.split(';', 1)[0] ?? '';
     const separatorIndex = nameValuePair.indexOf('=');

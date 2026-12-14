@@ -77,15 +77,20 @@ export function sheetKeyboardInset({
   columnBottomInHost,
   hostHeight,
 }: SheetKeyboardGeometry): SheetKeyboardInset {
-  const hostOverflow =
-    platform === 'ios' &&
-    columnBottomInHost != null &&
-    hostHeight != null &&
-    Number.isFinite(columnBottomInHost) &&
-    Number.isFinite(hostHeight) &&
-    hostHeight > 0
-      ? Math.max(0, Math.round(columnBottomInHost - hostHeight))
-      : 0;
+  const resolveHostOverflow = () => {
+    if (
+      platform === 'ios' &&
+      columnBottomInHost != null &&
+      hostHeight != null &&
+      Number.isFinite(columnBottomInHost) &&
+      Number.isFinite(hostHeight) &&
+      hostHeight > 0
+    ) {
+      return Math.max(0, Math.round(columnBottomInHost - hostHeight));
+    }
+    return 0 as const;
+  };
+  const hostOverflow = resolveHostOverflow();
   // iPad fraction detents use the floating form's maximum, while the fixed
   // column estimate uses the window. Keep its footer reachable at rest too.
   const resting = { keyboardOverlap: isPad ? hostOverflow : 0, bottomInset: windowInsetBottom };
@@ -250,26 +255,31 @@ export function useSheetKeyboardInset({ enabled, onKeyboardShow }: SheetKeyboard
     };
 
     const isPad = Platform.OS === 'ios' && Platform.isPad;
-    const subscriptions = isPad
-      ? [
+    const resolveSubscriptions = () => {
+      if (isPad) {
+        return [
           // iPad: did-events only. At the will-event UIKit has not yet lifted a
           // centred sheet, so the full keyboard height would animate in and
           // then snap back to 0 at the did-event. The did-event also reports a
           // hide (the frame below the window).
           Keyboard.addListener('keyboardDidChangeFrame', (event) => apply(event, false, false)),
-        ]
-      : Platform.OS === 'ios'
-        ? [
-            // iPhone: will-events animate with the keyboard; the did-event
-            // re-measures once the keyboard has landed.
-            Keyboard.addListener('keyboardWillChangeFrame', (event) => apply(event, false, true)),
-            Keyboard.addListener('keyboardWillHide', (event) => apply(event, true, true)),
-            Keyboard.addListener('keyboardDidChangeFrame', (event) => apply(event, false, false)),
-          ]
-        : [
-            Keyboard.addListener('keyboardDidShow', (event) => apply(event, false, false)),
-            Keyboard.addListener('keyboardDidHide', (event) => apply(event, true, false)),
-          ];
+        ];
+      }
+      if (Platform.OS === 'ios') {
+        return [
+          // iPhone: will-events animate with the keyboard; the did-event
+          // re-measures once the keyboard has landed.
+          Keyboard.addListener('keyboardWillChangeFrame', (event) => apply(event, false, true)),
+          Keyboard.addListener('keyboardWillHide', (event) => apply(event, true, true)),
+          Keyboard.addListener('keyboardDidChangeFrame', (event) => apply(event, false, false)),
+        ];
+      }
+      return [
+        Keyboard.addListener('keyboardDidShow', (event) => apply(event, false, false)),
+        Keyboard.addListener('keyboardDidHide', (event) => apply(event, true, false)),
+      ];
+    };
+    const subscriptions = resolveSubscriptions();
     return () => {
       for (const subscription of subscriptions) {
         subscription.remove();

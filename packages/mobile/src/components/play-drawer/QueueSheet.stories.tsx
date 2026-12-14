@@ -17,8 +17,17 @@ import { QueueSheetView } from './QueueSheetView';
 
 import { useVisibleArtReadiness } from '../../dev/stories/use-visible-art-readiness';
 
-const assetId = (row: QueueListRow) =>
-  row.type === 'off-queue' ? row.climb.uuid : 'item' in row ? (row.item.climb?.uuid ?? null) : null;
+const assetId = (row: QueueListRow) => {
+  if (row.type === 'off-queue') {
+    return row.climb.uuid;
+  } else {
+    if ('item' in row) {
+      return row.item.climb?.uuid ?? null;
+    } else {
+      return null;
+    }
+  }
+};
 const noop = () => {};
 const menu = {
   rows: [],

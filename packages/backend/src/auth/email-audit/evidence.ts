@@ -335,7 +335,17 @@ export function groupUsersByNormalizedEmail(users: readonly EvidenceUserRow[]): 
   }
   return [...byAddress]
     .filter(([, members]) => members.length > 1)
-    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+    .sort(([left], [right]) => {
+      if (left < right) {
+        return -1;
+      } else {
+        if (left > right) {
+          return 1;
+        } else {
+          return 0;
+        }
+      }
+    })
     .map(([address, members]) => ({ address, users: members }));
 }
 
@@ -509,7 +519,15 @@ function memberLabel(index: number): string {
 }
 
 function compareText(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0;
+  if (left < right) {
+    return -1;
+  } else {
+    if (left > right) {
+      return 1;
+    } else {
+      return 0;
+    }
+  }
 }
 
 function emptyDataSummary(): { -readonly [Key in keyof DataSummary]: number } {
@@ -633,13 +651,19 @@ export function buildAccountEmailEvidence(
       const hasLiveProvider = providers.some((provider) => provider !== 'facebook');
       const hasLoginMethod = facts.hasPassword || hasLiveProvider;
       // Verify stamps every row with the same string, so a shared string's stamp proves nothing.
-      const mailboxProof: MailboxProof | null = hasGoogleOrApple
-        ? 'google-or-apple'
-        : facts.stagedVerificationCompleted
-          ? 'staged-verification'
-          : facts.stampedLaterWhileVerificationRequired && !exactDuplicateString
-            ? 'verified-while-required'
-            : null;
+      const resolveMailboxProof = (): MailboxProof | null => {
+        if (hasGoogleOrApple) {
+          return 'google-or-apple' as const;
+        }
+        if (facts.stagedVerificationCompleted) {
+          return 'staged-verification' as const;
+        }
+        if (facts.stampedLaterWhileVerificationRequired && !exactDuplicateString) {
+          return 'verified-while-required' as const;
+        }
+        return null;
+      };
+      const mailboxProof: MailboxProof | null = resolveMailboxProof();
       const label = memberLabel(memberIndex);
       const member: WorksheetMember = {
         member: label,

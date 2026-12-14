@@ -125,7 +125,16 @@ describe('genuine scoped CPP WS recording', () => {
       peers.add(socket);
       socket.on('close', () => peers.delete(socket));
       socket.on('message', (bytes) => {
-        const text = Array.isArray(bytes) ? Buffer.concat(bytes) : Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
+        const resolveText = () => {
+          if (Array.isArray(bytes)) {
+            return Buffer.concat(bytes);
+          }
+          if (Buffer.isBuffer(bytes)) {
+            return bytes;
+          }
+          return Buffer.from(bytes);
+        };
+        const text = resolveText();
         const frame = JSON.parse(text.toString('utf8')) as {
           id?: string;
           type: string;
@@ -190,21 +199,35 @@ describe('genuine scoped CPP WS recording', () => {
           chunks.push(Buffer.from(chunk));
         }
         const operation = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { query: string };
-        const data =
-          operation.query === CPP_RECORDING_OWNER_QUERY
-            ? owner
-            : operation.query === GET_PROFILE
-              ? { profile: { ...owner.profile, email: 'shots@example.test' } }
-              : {
-                  session: peers.size
-                    ? {
-                        id: SESSION,
-                        boardPath: PATH,
-                        isPublic: false,
-                        users: [{ id: ACCOUNT, username: owner.profile.displayName }],
-                      }
-                    : null,
-                };
+        const resolveData = () => {
+          if (operation.query === CPP_RECORDING_OWNER_QUERY) {
+            return owner;
+          }
+          if (operation.query === GET_PROFILE) {
+            return {
+              profile: {
+                ...owner.profile,
+                email: 'shots@example.test',
+              },
+            };
+          }
+          return {
+            session: peers.size
+              ? {
+                  id: SESSION,
+                  boardPath: PATH,
+                  isPublic: false,
+                  users: [
+                    {
+                      id: ACCOUNT,
+                      username: owner.profile.displayName,
+                    },
+                  ],
+                }
+              : null,
+          };
+        };
+        const data = resolveData();
         outgoing.writeHead(200, { 'content-type': 'application/json' });
         outgoing.end(JSON.stringify({ data }));
       })();
@@ -708,7 +731,16 @@ describe('genuine scoped CPP WS recording', () => {
     await once(native, 'open');
     const frames: Array<{ id?: string; type: string }> = [];
     native.on('message', (raw) => {
-      const bytes = Array.isArray(raw) ? Buffer.concat(raw) : Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
+      const resolveBytes = () => {
+        if (Array.isArray(raw)) {
+          return Buffer.concat(raw);
+        }
+        if (Buffer.isBuffer(raw)) {
+          return raw;
+        }
+        return Buffer.from(raw);
+      };
+      const bytes = resolveBytes();
       frames.push(JSON.parse(bytes.toString('utf8')));
     });
     native.send(JSON.stringify({ type: 'connection_init', payload: { authToken: jwt } }));

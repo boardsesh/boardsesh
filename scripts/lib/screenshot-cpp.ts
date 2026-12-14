@@ -283,6 +283,15 @@ export function cppCaptureNames(page: CppPage, device: string): string[] {
     );
   // Capture all genuine native scenes even when a presentation recipe omits
   // one. Changing a layout must never reduce the recorded source contract.
+  const resolveEntryScreenshotName = () => {
+    if (spray) {
+      return '08-holds.png' as const;
+    }
+    if (device.startsWith('ipad-')) {
+      return '08-kiosk.png' as const;
+    }
+    return '08-island.png' as const;
+  };
   return [
     'hero-1.png',
     'hero-2.png',
@@ -296,9 +305,7 @@ export function cppCaptureNames(page: CppPage, device: string): string[] {
     '05-queue.png',
     '06-workout.png',
     spray ? '07-playlist.png' : '07-status.png',
-    ...(nativeCardFixture
-      ? []
-      : [spray ? '08-holds.png' : device.startsWith('ipad-') ? '08-kiosk.png' : '08-island.png']),
+    ...(nativeCardFixture ? [] : [resolveEntryScreenshotName()]),
   ].sort();
 }
 export function resolveCppRecipes(
@@ -524,6 +531,15 @@ export function cppNavigationCommands(
     throw new Error('CPP primary board must occur in the hero trio');
   }
   const boardId = identityFor(primary).uuid;
+  const resolveIsland = () => {
+    if (coverage.target === 'spray') {
+      return `/boards/spray/holds?wallUuid=${encodeURIComponent(boardId ?? '')}`;
+    }
+    if (ipad) {
+      return '/wall-display' as const;
+    }
+    return `/climbs?screenshotOpenFirst=1&screenshotBoardIndex=${index}`;
+  };
   const routes: Record<string, string> = {
     ...(coverage.accessoryClimb
       ? {
@@ -548,12 +564,7 @@ export function cppNavigationCommands(
       coverage.target === 'spray'
         ? '/discover/smart/PROJECTS'
         : `/climbs?screenshotBoardIndex=${index}${ipad && coverage.heroClimbs ? `&screenshotClimbId=${encodeURIComponent(coverage.scenes.status.climbId ?? '')}` : ''}`,
-    island:
-      coverage.target === 'spray'
-        ? `/boards/spray/holds?wallUuid=${encodeURIComponent(boardId ?? '')}`
-        : ipad
-          ? '/wall-display'
-          : `/climbs?screenshotOpenFirst=1&screenshotBoardIndex=${index}`,
+    island: resolveIsland(),
   };
   for (const [scene, route] of Object.entries(routes)) {
     commands[scene] = {

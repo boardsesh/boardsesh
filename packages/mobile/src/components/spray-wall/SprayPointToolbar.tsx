@@ -24,6 +24,17 @@ export function SprayPhotoToolButton({
 }) {
   const { systemColors, selection } = useTheme();
   const color = selection.text;
+  const renderToolGlyph = () => {
+    if (
+      icon === 'next-unmapped-hold' ||
+      icon === 'next-free-led' ||
+      icon === 'select-two-leds' ||
+      icon === 'insert-skipped-leds'
+    ) {
+      return <SprayLedToolIcon name={icon} color={color} />;
+    }
+    return <Icon name={icon} size={20} color={color} />;
+  };
   return (
     <PressableSurface
       accessibilityRole="button"
@@ -45,14 +56,7 @@ export function SprayPhotoToolButton({
       {selected ? (
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: selection.fill }]} />
       ) : null}
-      {icon === 'next-unmapped-hold' ||
-      icon === 'next-free-led' ||
-      icon === 'select-two-leds' ||
-      icon === 'insert-skipped-leds' ? (
-        <SprayLedToolIcon name={icon} color={color} />
-      ) : (
-        <Icon name={icon} size={20} color={color} />
-      )}
+      {renderToolGlyph()}
     </PressableSurface>
   );
 }

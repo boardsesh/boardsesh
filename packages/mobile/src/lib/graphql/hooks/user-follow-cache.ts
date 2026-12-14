@@ -21,7 +21,16 @@ export function updateUserFollowCaches(
     (ownFollowing
       ? ownFollowing.pages.some((page) => page.users.some((person) => person.id === targetUserId))
       : !follow);
-  const countDelta = wasFollowed === follow ? 0 : follow ? 1 : -1;
+  const resolveCountDelta = () => {
+    if (wasFollowed === follow) {
+      return 0 as const;
+    }
+    if (follow) {
+      return 1 as const;
+    }
+    return -1;
+  };
+  const countDelta = resolveCountDelta();
   const updatePerson = (person: PublicUserProfile): PublicUserProfile => {
     if (person.id === viewerId) {
       return { ...person, followingCount: Math.max(0, person.followingCount + countDelta) };
@@ -53,15 +62,22 @@ export function updateUserFollowCaches(
     const alreadyListed = connections.pages.some((page) => page.users.some((person) => person.id === targetUserId));
     return {
       ...connections,
-      pages: connections.pages.map((page, index) => ({
-        ...page,
-        totalCount: Math.max(0, page.totalCount + countDelta),
-        users: follow
-          ? index === 0 && !alreadyListed && cachedTarget
-            ? [updatePerson(cachedTarget), ...page.users]
-            : page.users
-          : page.users.filter((person) => person.id !== targetUserId),
-      })),
+      pages: connections.pages.map((page, index) => {
+        const resolveUsers = () => {
+          if (follow) {
+            if (index === 0 && !alreadyListed && cachedTarget) {
+              return [updatePerson(cachedTarget), ...page.users];
+            }
+            return page.users;
+          }
+          return page.users.filter((person) => person.id !== targetUserId);
+        };
+        return {
+          ...page,
+          totalCount: Math.max(0, page.totalCount + countDelta),
+          users: resolveUsers(),
+        };
+      }),
     };
   });
   queryClient.setQueriesData<InfiniteData<UserSearchConnection>>({ queryKey: ['searchUsers'] }, (search) =>

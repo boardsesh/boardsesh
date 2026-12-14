@@ -133,7 +133,16 @@ export function estimateWorkoutMinutes(run: WorkoutRun): number | null {
         }
         const finalVisit = ordinal === rounds.climbCount * rounds.roundCount - 1;
         const closesRound = (ordinal + 1) % rounds.climbCount === 0;
-        const restAfter = finalVisit ? 0 : closesRound ? rounds.restBetweenRoundsSeconds : restSeconds;
+        const resolveRestAfter = () => {
+          if (finalVisit) {
+            return 0 as const;
+          }
+          if (closesRound) {
+            return rounds.restBetweenRoundsSeconds;
+          }
+          return restSeconds;
+        };
+        const restAfter = resolveRestAfter();
         totalSeconds += ESTIMATE_SECONDS_PER_TRY + restAfter;
         lastRestSeconds = restAfter;
       }

@@ -166,11 +166,16 @@ describe('mobile-e2e-gate.yml jobs', () => {
     for (const checkout of checkouts) {
       // The verdict falls back to the triggering commit only when `resolve`
       // failed, and then fails on the missing SHA.
-      const expected = checkout.tooling
-        ? '${{ github.workflow_sha }}'
-        : checkout.name === 'verdict'
-          ? '${{ needs.resolve.outputs.sha || github.sha }}'
-          : TESTED_SHA;
+      const resolveExpected = () => {
+        if (checkout.tooling) {
+          return '${{ github.workflow_sha }}' as const;
+        }
+        if (checkout.name === 'verdict') {
+          return '${{ needs.resolve.outputs.sha || github.sha }}' as const;
+        }
+        return TESTED_SHA;
+      };
+      const expected = resolveExpected();
       expect(checkout.ref, `${checkout.name} checkout`).toBe(expected);
     }
   });

@@ -66,9 +66,17 @@ describe('Android root reconnect handshake', () => {
   });
 
   it('fails closed after three unrooted reconnects even if every root command exits successfully', () => {
-    const adb = vi.fn<(args: readonly string[], timeoutMs: number) => string>((args) =>
-      args[0] === 'shell' ? '2000\n' : args[0] === 'root' ? 'restarting adbd as root' : '',
-    );
+    const adb = vi.fn<(args: readonly string[], timeoutMs: number) => string>((args) => {
+      if (args[0] === 'shell') {
+        return '2000\n';
+      } else {
+        if (args[0] === 'root') {
+          return 'restarting adbd as root';
+        } else {
+          return '';
+        }
+      }
+    });
     expect(() => ensureAndroidRoot(adb)).toThrow('requires UID0');
     expect(adb).toHaveBeenCalledTimes(9);
   });

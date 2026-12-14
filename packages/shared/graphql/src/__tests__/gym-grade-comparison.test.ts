@@ -19,9 +19,12 @@ const source: GymGradeComparison = {
 
 describe('paired grade comparison view', () => {
   it('merges labels across scales, preserves unknown, and uses distinct shares with unrounded bar widths', () => {
-    const rows = buildGymGradeComparisonRows(source, 'en-US', (id, type) =>
-      (id === 18 && type === 'kilter') || (id === 19 && type === 'moonboard') ? 'V4' : null,
-    );
+    const rows = buildGymGradeComparisonRows(source, 'en-US', (id, type) => {
+      if ((id === 18 && type === 'kilter') || (id === 19 && type === 'moonboard')) {
+        return 'V4';
+      }
+      return null;
+    });
     expect(rows).toEqual([
       {
         label: 'V4',

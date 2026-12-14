@@ -59,13 +59,16 @@ export function resolveCreateWallControl(input: CreateWallControlInput): WallCon
   // size): not this editor's link, so the tap is a connect, which says why
   // it can't (`wallSizeMismatch`) instead of the button vanishing.
   const linkAction = !connected && input.pressAction === 'disconnect' ? ('connect' as const) : input.pressAction;
-  const pressAction: PlayDrawerLightbulbPressAction = !lights
-    ? 'connect'
-    : explicitSlots
-      ? connected
-        ? 'openControls'
-        : 'connect'
-      : linkAction;
+  const resolvePressAction = (): PlayDrawerLightbulbPressAction => {
+    if (!lights) {
+      return 'connect';
+    }
+    if (explicitSlots) {
+      return connected ? 'openControls' : 'connect';
+    }
+    return linkAction;
+  };
+  const pressAction = resolvePressAction();
   const virtualWallHeld = pressAction === 'releaseWall';
   const model = resolveWallControl({
     commitButton: putsUp ? 'putOnWall' : null,

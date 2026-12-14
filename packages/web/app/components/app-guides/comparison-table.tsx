@@ -202,6 +202,15 @@ export default function ComparisonTable({ guide, t }: { guide: ComparisonGuide; 
                   {columns.map((column) => {
                     const pendingCell = row.pendingCells.includes(column.id);
                     const hidden = row.claimHidden && column.id !== 'boardsesh';
+                    const resolveComparisonClaim = () => {
+                      if (hidden) {
+                        return t('appGuides:common.comparison.claimHidden');
+                      }
+                      if (pendingCell) {
+                        return null;
+                      }
+                      return t(`appGuides:pages.${guide.id}.comparison.rows.${row.id}.${column.id}`);
+                    };
                     return (
                       <TableCell
                         key={column.id}
@@ -215,11 +224,7 @@ export default function ComparisonTable({ guide, t }: { guide: ComparisonGuide; 
                           {column.id === 'boardsesh' ? <Image src={mark.src} alt="" width={18} height={18} /> : null}
                           {column.name}
                         </Box>
-                        {hidden
-                          ? t('appGuides:common.comparison.claimHidden')
-                          : pendingCell
-                            ? null
-                            : t(`appGuides:pages.${guide.id}.comparison.rows.${row.id}.${column.id}`)}
+                        {resolveComparisonClaim()}
                         {pendingCell && !hidden ? <SourcePending t={t} /> : null}
                       </TableCell>
                     );

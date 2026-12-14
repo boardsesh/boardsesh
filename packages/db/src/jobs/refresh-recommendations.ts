@@ -243,12 +243,23 @@ async function refreshSendStats(
  */
 export function describeBandFailure(error: unknown): string {
   const cause: unknown = error instanceof Error && error.cause !== undefined ? error.cause : error;
-  const name =
-    cause instanceof Error ? cause.constructor.name : error instanceof Error ? error.constructor.name : 'unknown error';
-  const code =
-    typeof cause === 'object' && cause !== null && 'code' in cause && typeof cause.code === 'string'
-      ? cause.code
-      : 'none';
+  const resolveName = () => {
+    if (cause instanceof Error) {
+      return cause.constructor.name;
+    }
+    if (error instanceof Error) {
+      return error.constructor.name;
+    }
+    return 'unknown error' as const;
+  };
+  const name = resolveName();
+  const resolveCode = () => {
+    if (typeof cause === 'object' && cause !== null && 'code' in cause && typeof cause.code === 'string') {
+      return cause.code;
+    }
+    return 'none' as const;
+  };
+  const code = resolveCode();
   return `${name}, SQLSTATE ${code}`;
 }
 

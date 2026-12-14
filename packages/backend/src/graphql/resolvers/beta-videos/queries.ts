@@ -304,11 +304,15 @@ async function withVisibleBetaBoards<T extends { boardId: number | null }>(
     items.map((item) => item.boardId),
     viewerId,
   );
-  return items.map((item) =>
-    item.boardId == null || visible.has(item.boardId) || (!!viewerId && authorOf(item) === viewerId)
-      ? item
-      : { ...item, boardId: null },
-  );
+  return items.map((item) => {
+    if (item.boardId == null || visible.has(item.boardId) || (!!viewerId && authorOf(item) === viewerId)) {
+      return item;
+    }
+    return {
+      ...item,
+      boardId: null,
+    };
+  });
 }
 
 async function enrichRowSafe(row: Row): Promise<BetaLinkResult | null> {

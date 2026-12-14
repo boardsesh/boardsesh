@@ -187,12 +187,18 @@ describe('findSimilarClimbCandidates', () => {
         return { uuid: climb.uuid, shared, candidateSize: climb.holds.length, jaccard };
       })
       .filter((candidate) => candidate.shared > 0 && candidate.jaccard >= threshold)
-      .sort(
-        (left, right) =>
-          right.jaccard - left.jaccard ||
-          right.shared - left.shared ||
-          (left.uuid < right.uuid ? -1 : left.uuid > right.uuid ? 1 : 0),
-      );
+      .sort((left, right) => {
+        const resolveUuidOrder = () => {
+          if (left.uuid < right.uuid) {
+            return -1;
+          }
+          if (left.uuid > right.uuid) {
+            return 1 as const;
+          }
+          return 0 as const;
+        };
+        return right.jaccard - left.jaccard || right.shared - left.shared || resolveUuidOrder();
+      });
   }
 
   beforeEach(async () => {

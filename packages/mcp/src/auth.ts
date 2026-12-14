@@ -363,12 +363,16 @@ export class ApiClient implements PartnerClient {
   ): Promise<unknown> {
     const method = options.method ?? 'GET';
     const url = new URL(path, API_ORIGIN);
-    const validRoute =
-      method === 'GET'
-        ? /^\/v1\/(?:me|logbook\/changes|logbook\/ticks\/[^/]+|workouts(?:\/[^/]+)?)$/.test(url.pathname)
-        : method === 'POST'
-          ? url.pathname === '/v1/workouts'
-          : method === 'DELETE' && /^\/v1\/workouts\/[^/]+$/.test(url.pathname);
+    const resolveValidRoute = () => {
+      if (method === 'GET') {
+        return /^\/v1\/(?:me|logbook\/changes|logbook\/ticks\/[^/]+|workouts(?:\/[^/]+)?)$/.test(url.pathname);
+      }
+      if (method === 'POST') {
+        return url.pathname === '/v1/workouts';
+      }
+      return method === 'DELETE' && /^\/v1\/workouts\/[^/]+$/.test(url.pathname);
+    };
+    const validRoute = resolveValidRoute();
     if (
       !path.startsWith('/v1/') ||
       url.origin !== API_ORIGIN ||

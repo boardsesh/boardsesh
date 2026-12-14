@@ -34,15 +34,22 @@ export default function GymAiAssistantsCard({ invitationRequired = false }: { in
     throwOnError: false,
   });
   const gymConnections = connections.data?.apps.filter((app) => app.scopes.some((scope) => scope.startsWith('gyms:')));
-  const connectionStatus = connections.isError
-    ? t('manage.aiAssistants.statusUnavailable')
-    : gymConnections === undefined
-      ? t('manage.aiAssistants.checking')
-      : gymConnections.some((app) => !app.suspended)
-        ? t('manage.aiAssistants.connected')
-        : gymConnections.length > 0
-          ? t('manage.aiAssistants.paused')
-          : t('manage.aiAssistants.notConnected');
+  const resolveConnectionStatus = () => {
+    if (connections.isError) {
+      return t('manage.aiAssistants.statusUnavailable');
+    }
+    if (gymConnections === undefined) {
+      return t('manage.aiAssistants.checking');
+    }
+    if (gymConnections.some((app) => !app.suspended)) {
+      return t('manage.aiAssistants.connected');
+    }
+    if (gymConnections.length > 0) {
+      return t('manage.aiAssistants.paused');
+    }
+    return t('manage.aiAssistants.notConnected');
+  };
+  const connectionStatus = resolveConnectionStatus();
 
   return (
     <Card variant="outlined" component="section" aria-labelledby="gym-ai-assistants-title">

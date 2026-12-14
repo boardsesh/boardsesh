@@ -156,7 +156,17 @@ function canonicalJson(value: unknown): string {
   }
   const entries = Object.entries(value as Record<string, unknown>)
     .filter(([, entryValue]) => entryValue !== undefined)
-    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
+    .sort(([left], [right]) => {
+      if (left < right) {
+        return -1;
+      } else {
+        if (left > right) {
+          return 1;
+        } else {
+          return 0;
+        }
+      }
+    });
   return `{${entries.map(([key, entryValue]) => `${JSON.stringify(key)}:${canonicalJson(entryValue)}`).join(',')}}`;
 }
 
@@ -463,12 +473,16 @@ type WorkerValidationBody = {
 function toValidationError(status: number, body: unknown): CncWorkerValidationError {
   const parsed = (typeof body === 'object' && body !== null ? body : {}) as WorkerValidationBody;
   const code = typeof parsed.code === 'string' ? parsed.code : 'CNC_INVALID_CONFIG';
-  const message =
-    typeof parsed.message === 'string'
-      ? parsed.message
-      : typeof parsed.detail === 'string'
-        ? parsed.detail
-        : `The pack generator rejected this configuration (HTTP ${status}).`;
+  const resolveMessage = () => {
+    if (typeof parsed.message === 'string') {
+      return parsed.message;
+    }
+    if (typeof parsed.detail === 'string') {
+      return parsed.detail;
+    }
+    return `The pack generator rejected this configuration (HTTP ${status}).`;
+  };
+  const message = resolveMessage();
   return new CncWorkerValidationError(code, message, parsed.details ?? parsed.detail ?? null);
 }
 

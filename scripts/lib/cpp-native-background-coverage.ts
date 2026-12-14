@@ -530,7 +530,16 @@ async function recordMinimalJoin(
     socket.on('open', () => socket.send(JSON.stringify({ type: 'connection_init', payload: { authToken: jwt } })));
     socket.on('message', (raw) => {
       try {
-        const contents = Array.isArray(raw) ? Buffer.concat(raw) : Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
+        const resolveContents = () => {
+          if (Array.isArray(raw)) {
+            return Buffer.concat(raw);
+          }
+          if (Buffer.isBuffer(raw)) {
+            return raw;
+          }
+          return Buffer.from(raw);
+        };
+        const contents = resolveContents();
         const message: unknown = JSON.parse(contents.toString('utf8'));
         if (!object(message)) {
           return fail();

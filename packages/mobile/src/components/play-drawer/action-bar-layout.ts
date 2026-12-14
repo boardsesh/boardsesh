@@ -189,8 +189,17 @@ export function resolveActionBarLayout({
       secondaryRow = [];
     }
     const wallButtonUp = !bulbChosen && ((showLightbulb && hasWall) || wallButtonAsks);
+    const resolvePrimaryCenter = () => {
+      if (confirmUp) {
+        return 'confirm' as const;
+      }
+      if (wallButtonUp) {
+        return 'wallControlFull' as const;
+      }
+      return 'none' as const;
+    };
     return {
-      primaryCenter: confirmUp ? 'confirm' : wallButtonUp ? 'wallControlFull' : 'none',
+      primaryCenter: resolvePrimaryCenter(),
       leadingSlot: null,
       innerLeadingSlot: null,
       innerTrailingSlot: null,

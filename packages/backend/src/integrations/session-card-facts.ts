@@ -98,49 +98,56 @@ export async function loadCardTickFacts(tickUuids: readonly string[]): Promise<M
     .where(inArray(boardseshTicks.uuid, [...tickUuids]));
 
   return new Map(
-    rows.map((row) => [
-      row.tickUuid,
-      {
-        tickUuid: row.tickUuid,
-        canonicalClimbUuid: row.canonicalClimbUuid,
-        boardId: row.boardId,
-        isMirror: row.isMirror === true,
-        featurable: row.featurable === true,
-        frames: row.frames,
-        climbLayoutId: row.climbLayoutId,
-        compatibleSizeIds: row.compatibleSizeIds,
-        requiredSetIds: row.requiredSetIds,
-        board:
+    rows.map((row) => {
+      const resolveBoard = () => {
+        if (
           row.boardType !== null &&
           row.boardName !== null &&
           row.boardOwnerId !== null &&
           row.boardLayoutId !== null &&
           row.boardSizeId !== null
-            ? {
-                boardType: row.boardType,
-                layoutId: Number(row.boardLayoutId),
-                sizeId: Number(row.boardSizeId),
-                setIds: row.boardSetIds ?? '',
-                name: row.boardName,
-                ownerId: row.boardOwnerId,
-                isPublic: row.boardIsPublic === true,
-                isUnlisted: row.boardIsUnlisted === true,
-                hideLocation: row.boardHideLocation === true,
-                deletedAt: row.boardDeletedAt,
-                sprayWallHidden: row.boardSprayWallHidden === true,
-                gym:
-                  row.gymName !== null
-                    ? {
-                        name: row.gymName,
-                        isPublic: row.gymIsPublic === true,
-                        isListed: row.gymIsListed === true,
-                        deletedAt: row.gymDeletedAt,
-                      }
-                    : null,
-              }
-            : null,
-      },
-    ]),
+        ) {
+          return {
+            boardType: row.boardType,
+            layoutId: Number(row.boardLayoutId),
+            sizeId: Number(row.boardSizeId),
+            setIds: row.boardSetIds ?? '',
+            name: row.boardName,
+            ownerId: row.boardOwnerId,
+            isPublic: row.boardIsPublic === true,
+            isUnlisted: row.boardIsUnlisted === true,
+            hideLocation: row.boardHideLocation === true,
+            deletedAt: row.boardDeletedAt,
+            sprayWallHidden: row.boardSprayWallHidden === true,
+            gym:
+              row.gymName !== null
+                ? {
+                    name: row.gymName,
+                    isPublic: row.gymIsPublic === true,
+                    isListed: row.gymIsListed === true,
+                    deletedAt: row.gymDeletedAt,
+                  }
+                : null,
+          };
+        }
+        return null;
+      };
+      return [
+        row.tickUuid,
+        {
+          tickUuid: row.tickUuid,
+          canonicalClimbUuid: row.canonicalClimbUuid,
+          boardId: row.boardId,
+          isMirror: row.isMirror === true,
+          featurable: row.featurable === true,
+          frames: row.frames,
+          climbLayoutId: row.climbLayoutId,
+          compatibleSizeIds: row.compatibleSizeIds,
+          requiredSetIds: row.requiredSetIds,
+          board: resolveBoard(),
+        },
+      ];
+    }),
   );
 }
 

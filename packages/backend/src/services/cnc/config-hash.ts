@@ -56,7 +56,17 @@ function canonicalise(value: unknown): unknown {
     // was explicitly set to undefined from sorting differently to one that was
     // never set at all.
     .filter(([, entryValue]) => entryValue !== undefined)
-    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
+    .sort(([left], [right]) => {
+      if (left < right) {
+        return -1;
+      } else {
+        if (left > right) {
+          return 1;
+        } else {
+          return 0;
+        }
+      }
+    });
   return Object.fromEntries(entries.map(([key, entryValue]) => [key, canonicalise(entryValue)]));
 }
 

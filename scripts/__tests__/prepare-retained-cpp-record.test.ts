@@ -367,8 +367,17 @@ function retriedMetadata() {
   const partial = { ...source.artifacts[5], id: 99 };
   source.artifacts[5].created_at = source.artifacts[6].created_at = '2026-10-12T02:05:00Z';
   source.artifacts.push(partial);
-  source.client.pages = (path, field) =>
-    field === 'artifacts' ? source.artifacts : path.includes('/attempts/1/') ? prior : source.jobs;
+  source.client.pages = (path, field) => {
+    if (field === 'artifacts') {
+      return source.artifacts;
+    } else {
+      if (path.includes('/attempts/1/')) {
+        return prior;
+      } else {
+        return source.jobs;
+      }
+    }
+  };
   return { ...source, prior, partial };
 }
 
@@ -725,13 +734,17 @@ describe('retained record failed-job retries', () => {
   });
   it.each(['duplicate-output', 'contradictory-env', 'only-shell-source'])('rejects %s setup evidence', (kind) => {
     const source = metadata();
-    source.setSetupLog((log) =>
-      kind === 'duplicate-output'
-        ? `${log}\n${log.split('\n').at(-1)}`
-        : kind === 'contradictory-env'
-          ? `${log}\n2026-10-12T01:00:00Z   PUBLISH_BASELINE: true`
-          : log.replaceAll('Z   ', 'Z echo '),
-    );
+    source.setSetupLog((log) => {
+      if (kind === 'duplicate-output') {
+        return `${log}\n${log.split('\n').at(-1)}`;
+      } else {
+        if (kind === 'contradictory-env') {
+          return `${log}\n2026-10-12T01:00:00Z   PUBLISH_BASELINE: true`;
+        } else {
+          return log.replaceAll('Z   ', 'Z echo ');
+        }
+      }
+    });
     expect(() => verifyRetainedCppProducer(source.options, source.client)).toThrow();
   });
   it('preserves the legacy receipt producer shape for unchanged first attempts', () => {
@@ -1415,7 +1428,16 @@ describe('retained original source and native bytes', () => {
       const source = metadata();
       const example = recordingArtifacts(source);
       const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network forbidden'));
-      const artifact = source.artifacts[kind === 'bootstrap-scenario' ? 0 : kind === 'different-account' ? 3 : 8];
+      const resolveArtifact = () => {
+        if (kind === 'bootstrap-scenario') {
+          return 0 as const;
+        }
+        if (kind === 'different-account') {
+          return 3 as const;
+        }
+        return 8 as const;
+      };
+      const artifact = source.artifacts[resolveArtifact()];
       const root = join(source.root, String(artifact.id));
       if (kind === 'bootstrap-scenario') {
         writeFileSync(

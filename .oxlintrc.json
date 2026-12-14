@@ -1,6 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/main/npm/oxlint/configuration_schema.json",
   "plugins": ["typescript", "react", "nextjs", "import"],
+  "jsPlugins": ["./scripts/lint/readable-ternaries.ts"],
   "options": {
     "typeAware": true,
     "typeCheck": true
@@ -19,7 +20,8 @@
         "allow": ["warn", "error", "info"]
       }
     ],
-    "no-nested-ternary": "error",
+    "eslint/no-nested-ternary": "error",
+    "boardsesh/readable-ternary": "error",
     "no-restricted-globals": [
       "error",
       {

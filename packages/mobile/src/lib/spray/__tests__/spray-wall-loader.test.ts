@@ -697,13 +697,23 @@ describe('loadSprayWall', () => {
       },
       invalidateQueries: invalidateQueriesMock,
     } as unknown as Parameters<typeof loadSprayWall>[0];
-    requestMock.mockImplementation(async (operation: unknown) =>
-      operation === sprayOperations.GET_SPRAY_WALL_BY_LAYOUT
-        ? { sprayWallByLayout: { uuid: WALL_UUID } }
-        : operation === sprayOperations.GET_SPRAY_WALL_RENDER_DATA
-          ? renderDataPayload()
-          : { sprayWall: null },
-    );
+    requestMock.mockImplementation(async (operation: unknown) => {
+      if (operation === sprayOperations.GET_SPRAY_WALL_BY_LAYOUT) {
+        return {
+          sprayWallByLayout: {
+            uuid: WALL_UUID,
+          },
+        };
+      } else {
+        if (operation === sprayOperations.GET_SPRAY_WALL_RENDER_DATA) {
+          return renderDataPayload();
+        } else {
+          return {
+            sprayWall: null,
+          };
+        }
+      }
+    });
 
     await loadSprayWall(queryClient, LAYOUT_ID);
     resetSprayWallViewerAccess();
@@ -750,13 +760,23 @@ describe('loadSprayWall', () => {
       },
       invalidateQueries: invalidateQueriesMock,
     } as unknown as Parameters<typeof loadSprayWall>[0];
-    requestMock.mockImplementation(async (operation: unknown) =>
-      operation === sprayOperations.GET_SPRAY_WALL_BY_LAYOUT
-        ? { sprayWallByLayout: { uuid: WALL_UUID } }
-        : operation === sprayOperations.GET_SPRAY_WALL_RENDER_DATA
-          ? renderDataPayload()
-          : { sprayWall: null },
-    );
+    requestMock.mockImplementation(async (operation: unknown) => {
+      if (operation === sprayOperations.GET_SPRAY_WALL_BY_LAYOUT) {
+        return {
+          sprayWallByLayout: {
+            uuid: WALL_UUID,
+          },
+        };
+      } else {
+        if (operation === sprayOperations.GET_SPRAY_WALL_RENDER_DATA) {
+          return renderDataPayload();
+        } else {
+          return {
+            sprayWall: null,
+          };
+        }
+      }
+    });
     const { sprayWallPublishedRenderDataQueryKey } = await import('../spray-wall-loader');
     resetSprayWallViewerAccess();
 

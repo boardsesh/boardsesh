@@ -79,12 +79,17 @@ export async function enqueue(
   // otherwise treated as a deleted climb and silently acknowledged by the drain.
   // Resolve inside the INSERT/UPDATE so even callers without an enclosing
   // transaction cannot miss a climb write committed before this reference.
-  const referenceEntityKey =
-    operation === 'create' &&
-    (tableName === 'user_favorites' || tableName === 'playlist_climbs') &&
-    typeof payload.climbUuid === 'string'
-      ? climbMutationEntityKey('spray', payload.climbUuid)
-      : null;
+  const resolveReferenceEntityKey = () => {
+    if (
+      operation === 'create' &&
+      (tableName === 'user_favorites' || tableName === 'playlist_climbs') &&
+      typeof payload.climbUuid === 'string'
+    ) {
+      return climbMutationEntityKey('spray', payload.climbUuid);
+    }
+    return null;
+  };
+  const referenceEntityKey = resolveReferenceEntityKey();
   const dependencySql = referenceEntityKey
     ? `COALESCE(?, (SELECT idempotency_key FROM pending_mutations
          WHERE table_name = 'board_climbs' AND entity_key = ? ORDER BY id DESC LIMIT 1))`

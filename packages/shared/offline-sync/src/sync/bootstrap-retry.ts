@@ -615,6 +615,17 @@ export function parseBootstrapRetryState(raw: string): BootstrapRetryState | nul
     return null;
   }
   const lastFailureKind = parsed.lastFailureKind;
+  const resolveLastFailureKind = () => {
+    if (
+      lastFailureKind === 'transport' ||
+      lastFailureKind === 'database-locked' ||
+      lastFailureKind === 'structural-artifact' ||
+      lastFailureKind === 'structural-device'
+    ) {
+      return lastFailureKind;
+    }
+    return null;
+  };
   return {
     transportFailures: readNumber(parsed.transportFailures, 0),
     // Absent on every row written before #4390, and on any row an older bundle
@@ -627,13 +638,7 @@ export function parseBootstrapRetryState(raw: string): BootstrapRetryState | nul
     lockFailures: readNumber(parsed.lockFailures, 0),
     structuralFailures: readNumber(parsed.structuralFailures, 0),
     structuralRearms: readNumber(parsed.structuralRearms, 0),
-    lastFailureKind:
-      lastFailureKind === 'transport' ||
-      lastFailureKind === 'database-locked' ||
-      lastFailureKind === 'structural-artifact' ||
-      lastFailureKind === 'structural-device'
-        ? lastFailureKind
-        : null,
+    lastFailureKind: resolveLastFailureKind(),
     failedBuiltAt: typeof parsed.failedBuiltAt === 'string' ? parsed.failedBuiltAt : null,
     retryAfter: typeof parsed.retryAfter === 'number' && Number.isFinite(parsed.retryAfter) ? parsed.retryAfter : null,
     hasPriorSnapshotFailure: parsed.hasPriorSnapshotFailure === true,

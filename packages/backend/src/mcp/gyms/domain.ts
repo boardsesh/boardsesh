@@ -104,8 +104,16 @@ export async function resolveGymForTool(
   }
   const accessOptions = { lock };
   if (management) {
-    const canManage =
-      authority === 'grant' ? userCanGrantGymAccess : authority === 'admin' ? userCanAdminGym : userCanEditGym;
+    const resolveCanManage = () => {
+      if (authority === 'grant') {
+        return userCanGrantGymAccess;
+      }
+      if (authority === 'admin') {
+        return userCanAdminGym;
+      }
+      return userCanEditGym;
+    };
+    const canManage = resolveCanManage();
     if (!(await canManage(gym, userId, db, accessOptions))) {
       if (!(await viewerCanSeeGym(gym, userId, db, accessOptions))) {
         throw notFound();

@@ -64,8 +64,17 @@ export function gymReachCards(stats: GymStats, overview: GymReachOverview, local
   const { current, previous } = overview;
   const baselineStart = formatGymReportingTime(overview.baselineStartAt, stats.timeZone, locale);
   const baselineEnd = formatGymReportingTime(stats.previous.startAt, stats.timeZone, locale);
-  const countNote = (coverage: GymReachCoverage) =>
-    coverage === 'partial' ? t('gymReach.partial') : coverage === 'unavailable' ? t('gymReach.missing') : '';
+  const countNote = (coverage: GymReachCoverage) => {
+    if (coverage === 'partial') {
+      return t('gymReach.partial');
+    } else {
+      if (coverage === 'unavailable') {
+        return t('gymReach.missing');
+      } else {
+        return '';
+      }
+    }
+  };
 
   return [
     {
@@ -132,18 +141,30 @@ export function gymReachTrend(
   const bars = weeks.map((week) => {
     const entry = week[metric];
     const progress = week.inProgress ? t('gymReach.inProgress') : null;
-    const coverage =
-      entry.coverage === 'unavailable'
-        ? t('gymReach.missing')
-        : entry.coverage === 'partial'
-          ? t('gymReach.partial')
-          : null;
-    const value =
-      entry.coverage === 'unavailable'
-        ? t('gymReach.missing')
-        : metric === 'climbers'
-          ? t('gymReach.weekClimbers', { countText: number.format(entry.count) })
-          : t('gymReach.weekSends', { countText: number.format(entry.count) });
+    const resolveCoverage = () => {
+      if (entry.coverage === 'unavailable') {
+        return t('gymReach.missing');
+      }
+      if (entry.coverage === 'partial') {
+        return t('gymReach.partial');
+      }
+      return null;
+    };
+    const coverage = resolveCoverage();
+    const resolveValue = () => {
+      if (entry.coverage === 'unavailable') {
+        return t('gymReach.missing');
+      }
+      if (metric === 'climbers') {
+        return t('gymReach.weekClimbers', {
+          countText: number.format(entry.count),
+        });
+      }
+      return t('gymReach.weekSends', {
+        countText: number.format(entry.count),
+      });
+    };
+    const value = resolveValue();
     const detail = t('gymReach.weekDetail', {
       start: date.format(calendarDate(week.startDate)),
       end: date.format(calendarDate(week.endDate)),

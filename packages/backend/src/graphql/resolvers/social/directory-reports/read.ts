@@ -435,17 +435,22 @@ export async function adminReportsPage(
 ): Promise<{ reports: DirectoryReport[]; nextCursor: string | null }> {
   const ascending = isOpenDirectoryReportStatus(options.status);
   const cursor = options.after ? decodeCursor(options.after) : null;
-  const after = cursor
-    ? ascending
-      ? or(
+  const resolveAfter = () => {
+    if (cursor) {
+      if (ascending) {
+        return or(
           gt(dbSchema.directoryReports.createdAt, cursor.createdAt),
           and(eq(dbSchema.directoryReports.createdAt, cursor.createdAt), gt(dbSchema.directoryReports.id, cursor.id)),
-        )
-      : or(
-          lt(dbSchema.directoryReports.createdAt, cursor.createdAt),
-          and(eq(dbSchema.directoryReports.createdAt, cursor.createdAt), lt(dbSchema.directoryReports.id, cursor.id)),
-        )
-    : undefined;
+        );
+      }
+      return or(
+        lt(dbSchema.directoryReports.createdAt, cursor.createdAt),
+        and(eq(dbSchema.directoryReports.createdAt, cursor.createdAt), lt(dbSchema.directoryReports.id, cursor.id)),
+      );
+    }
+    return undefined;
+  };
+  const after = resolveAfter();
   const rows = await db
     .select()
     .from(dbSchema.directoryReports)

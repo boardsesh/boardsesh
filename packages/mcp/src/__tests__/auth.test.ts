@@ -87,7 +87,15 @@ function json(payload: unknown, status = 200, headers?: HeadersInit) {
 }
 
 function requestUrl(input: Parameters<typeof fetch>[0]): string {
-  return typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  if (typeof input === 'string') {
+    return input;
+  } else {
+    if (input instanceof URL) {
+      return input.href;
+    } else {
+      return input.url;
+    }
+  }
 }
 
 describe('OAuth API credentials', () => {
@@ -589,6 +597,18 @@ describe('browser login', () => {
           }
           return json({ error: 'temporarily_unavailable' }, 503);
         });
+        const resolveCode = () => {
+          if (failure === 'profile-change') {
+            return 'profile_changed' as const;
+          }
+          if (failure === 'identity-malformed') {
+            return 'invalid_response' as const;
+          }
+          if (failure === 'activation-failure') {
+            return 'storage_unavailable' as const;
+          }
+          return 'temporarily_unavailable' as const;
+        };
         await expect(
           login({
             dataDir,
@@ -608,14 +628,7 @@ describe('browser login', () => {
             },
           }),
         ).rejects.toMatchObject({
-          code:
-            failure === 'profile-change'
-              ? 'profile_changed'
-              : failure === 'identity-malformed'
-                ? 'invalid_response'
-                : failure === 'activation-failure'
-                  ? 'storage_unavailable'
-                  : 'temporarily_unavailable',
+          code: resolveCode(),
         });
         expect(revoked.map((body) => Object.fromEntries(body))).toEqual([
           { token: 'new-refresh', token_type_hint: 'refresh_token', client_id: 'new-client' },

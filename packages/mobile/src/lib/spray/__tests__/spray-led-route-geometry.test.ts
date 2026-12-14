@@ -214,13 +214,25 @@ describe('spray route geometry without internet', () => {
       const operations = await import('@boardsesh/graphql/operations/spray-walls');
       fixture.offline = false;
       fixture.registered = { wallUuid, version: 1, versionId: '21', draft: true, viewerCanEdit };
-      fixture.graphql.mockImplementation(async (operation) =>
-        operation === operations.GET_SPRAY_WALL_BY_LAYOUT
-          ? { sprayWallByLayout: { uuid: WALL_UUID } }
-          : operation === operations.GET_SPRAY_WALL_RENDER_DATA
-            ? { sprayWallRenderData: null }
-            : { sprayWall: null },
-      );
+      fixture.graphql.mockImplementation(async (operation) => {
+        if (operation === operations.GET_SPRAY_WALL_BY_LAYOUT) {
+          return {
+            sprayWallByLayout: {
+              uuid: WALL_UUID,
+            },
+          };
+        } else {
+          if (operation === operations.GET_SPRAY_WALL_RENDER_DATA) {
+            return {
+              sprayWallRenderData: null,
+            };
+          } else {
+            return {
+              sprayWall: null,
+            };
+          }
+        }
+      });
       await wallLoader.loadSprayWall(queryClient, LAYOUT_ID);
       expect(fixture.settleMiss).toHaveBeenCalledOnce();
       expect([...fixture.preferences.values()]).toEqual(denied ? [true] : []);

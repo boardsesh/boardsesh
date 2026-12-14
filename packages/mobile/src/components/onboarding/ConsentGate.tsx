@@ -40,7 +40,15 @@ export function resetRegionDefaultGuard(): void {
 }
 
 function consentSource(): ConsentSource {
-  return Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
+  if (Platform.OS === 'ios') {
+    return 'ios';
+  } else {
+    if (Platform.OS === 'android') {
+      return 'android';
+    } else {
+      return 'web';
+    }
+  }
 }
 
 export function ConsentGate(): null {

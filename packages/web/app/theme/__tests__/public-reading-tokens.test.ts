@@ -15,7 +15,15 @@ function sourceFiles(directory: string): string[] {
       return [];
     }
     const filename = join(directory, entry.name);
-    return entry.isDirectory() ? sourceFiles(filename) : /\.tsx?$/.test(entry.name) ? [filename] : [];
+    if (entry.isDirectory()) {
+      return sourceFiles(filename);
+    } else {
+      if (/\.tsx?$/.test(entry.name)) {
+        return [filename];
+      } else {
+        return [];
+      }
+    }
   });
 }
 

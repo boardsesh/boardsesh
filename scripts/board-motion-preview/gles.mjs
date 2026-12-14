@@ -87,7 +87,16 @@ mkdirSync(build, { recursive: true });
  */
 function patchedUniforms(description, lower, upper, swap, transitioning) {
   const same = lower === upper;
-  const base = same ? `still-${lower}` : lower === 0 ? 'base-0-2' : 'base-1-0';
+  const resolveBase = () => {
+    if (same) {
+      return `still-${lower}`;
+    }
+    if (lower === 0) {
+      return 'base-0-2';
+    }
+    return 'base-1-0';
+  };
+  const base = resolveBase();
   const bytes = Buffer.from(readFileSync(join(work, description.dir, `uniforms-${base}.bin`)));
   const float = Math.fround;
   const [weightLower, weightUpper, shared] = swap.map(float);
@@ -110,10 +119,16 @@ function patchedUniforms(description, lower, upper, swap, transitioning) {
   const layers = description.scenes.map((scene) => scene.stampLayers);
   const inside = progress > 0 && progress < 1;
   bytes.writeFloatLE(inside ? shared : 0, 15 * 4);
-  bytes.writeUInt32LE(
-    (progress <= 0 ? layers[lower] : progress >= 1 ? layers[upper] : layers[lower] | layers[upper]) >>> 0,
-    17 * 4,
-  );
+  const resolveActiveLayerMask = () => {
+    if (progress <= 0) {
+      return layers[lower];
+    }
+    if (progress >= 1) {
+      return layers[upper];
+    }
+    return layers[lower] | layers[upper];
+  };
+  bytes.writeUInt32LE(resolveActiveLayerMask() >>> 0, 17 * 4);
   bytes.writeFloatLE(weightLower, 22 * 4);
   bytes.writeFloatLE(weightUpper, 23 * 4);
   bytes.writeFloatLE(progress, 24 * 4);

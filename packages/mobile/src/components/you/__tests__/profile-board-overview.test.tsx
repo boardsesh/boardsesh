@@ -70,12 +70,26 @@ vi.mock('@shopify/flash-list', () => ({
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     i18n: { language: 'en-US' },
-    t: (key: string, options?: { count?: number; board?: string; period?: string; name?: string; grade?: string }) =>
-      options?.count != null
-        ? `${key}:${options.count}`
-        : options?.board
-          ? `${options.board} · ${options.period ?? ''}`
-          : key,
+    t: (
+      key: string,
+      options?: {
+        count?: number;
+        board?: string;
+        period?: string;
+        name?: string;
+        grade?: string;
+      },
+    ) => {
+      if (options?.count != null) {
+        return `${key}:${options.count}`;
+      } else {
+        if (options?.board) {
+          return `${options.board} · ${options.period ?? ''}`;
+        } else {
+          return key;
+        }
+      }
+    },
   }),
 }));
 vi.mock('../../../providers/theme-provider', () => ({

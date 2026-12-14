@@ -95,10 +95,13 @@ export function formatCppUpstreamDiagnostic(input: CppUpstreamDiagnosticInput): 
     Number.isFinite(input.elapsedMs) && input.elapsedMs >= 0 && Number.isSafeInteger(Math.round(input.elapsedMs))
       ? String(Math.round(input.elapsedMs))
       : 'UNKNOWN';
-  const status =
-    input.status !== undefined && Number.isInteger(input.status) && input.status >= 100 && input.status <= 599
-      ? String(input.status)
-      : 'UNKNOWN';
+  const resolveStatus = () => {
+    if (input.status !== undefined && Number.isInteger(input.status) && input.status >= 100 && input.status <= 599) {
+      return String(input.status);
+    }
+    return 'UNKNOWN' as const;
+  };
+  const status = resolveStatus();
   return [
     '[screenshot-backend] CPP-UPSTREAM',
     'operation=' + operation,

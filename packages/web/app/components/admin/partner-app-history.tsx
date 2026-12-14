@@ -100,6 +100,51 @@ export default function PartnerAppHistory({
     };
   }, [expanded, load, version]);
 
+  const renderHistoryResult = () => {
+    if (error) {
+      return (
+        <Alert severity="error" action={<Button onClick={() => void load()}>{t('partnerApps.retry')}</Button>}>
+          {t('partnerApps.history.loadError')}
+        </Alert>
+      );
+    }
+    if (entries === null) {
+      return <CircularProgress size={24} aria-label={t('partnerApps.history.loading')} />;
+    }
+    if (entries.length === 0) {
+      return (
+        <Typography variant="body2" color="text.secondary">
+          {t('partnerApps.history.empty')}
+        </Typography>
+      );
+    }
+    return (
+      <List dense disablePadding>
+        {entries.map((entry) => (
+          <ListItem key={entry.id} disableGutters>
+            <ListItemText
+              primary={label(entry)}
+              secondary={
+                entry.reason
+                  ? t('partnerApps.history.whenWithReason', {
+                      date: new Date(entry.createdAt).toLocaleString(),
+                      reason: entry.reason,
+                    })
+                  : new Date(entry.createdAt).toLocaleString()
+              }
+              slotProps={{
+                secondary: {
+                  sx: {
+                    overflowWrap: 'anywhere',
+                  },
+                },
+              }}
+            />
+          </ListItem>
+        ))}
+      </List>
+    );
+  };
   return (
     <Accordion
       expanded={expanded}
@@ -116,38 +161,7 @@ export default function PartnerAppHistory({
       >
         <Typography variant="body2">{t('partnerApps.history.title')}</Typography>
       </AccordionSummary>
-      <AccordionDetails sx={{ px: 0 }}>
-        {error ? (
-          <Alert severity="error" action={<Button onClick={() => void load()}>{t('partnerApps.retry')}</Button>}>
-            {t('partnerApps.history.loadError')}
-          </Alert>
-        ) : entries === null ? (
-          <CircularProgress size={24} aria-label={t('partnerApps.history.loading')} />
-        ) : entries.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">
-            {t('partnerApps.history.empty')}
-          </Typography>
-        ) : (
-          <List dense disablePadding>
-            {entries.map((entry) => (
-              <ListItem key={entry.id} disableGutters>
-                <ListItemText
-                  primary={label(entry)}
-                  secondary={
-                    entry.reason
-                      ? t('partnerApps.history.whenWithReason', {
-                          date: new Date(entry.createdAt).toLocaleString(),
-                          reason: entry.reason,
-                        })
-                      : new Date(entry.createdAt).toLocaleString()
-                  }
-                  slotProps={{ secondary: { sx: { overflowWrap: 'anywhere' } } }}
-                />
-              </ListItem>
-            ))}
-          </List>
-        )}
-      </AccordionDetails>
+      <AccordionDetails sx={{ px: 0 }}>{renderHistoryResult()}</AccordionDetails>
     </Accordion>
   );
 }

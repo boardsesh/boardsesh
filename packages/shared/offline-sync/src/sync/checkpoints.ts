@@ -132,7 +132,15 @@ export function compareCheckpoints(a: SyncCheckpoint, b: SyncCheckpoint): number
   }
   const aSeq = toSeqBigInt(a.syncSeq);
   const bSeq = toSeqBigInt(b.syncSeq);
-  return aSeq < bSeq ? -1 : aSeq > bSeq ? 1 : 0;
+  if (aSeq < bSeq) {
+    return -1;
+  } else {
+    if (aSeq > bSeq) {
+      return 1;
+    } else {
+      return 0;
+    }
+  }
 }
 
 function toSeqBigInt(rawSeq: string): bigint {

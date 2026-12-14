@@ -54,6 +54,32 @@ function ReportingResults({ stats, trend }: { stats: GymStats; trend: GymTrendSe
   const observations = formatGymReportingObservationWindow(stats, locale);
   const unknownTimes = stats.coverage.boundaryUncertainCount + stats.coverage.unknownTimeCount;
 
+  const renderGymActivitySummary = () => {
+    if (stats.reachOverview) {
+      return <GymReachReport stats={stats} overview={stats.reachOverview} selection={trend} />;
+    }
+    if (gymReportingHasActivity(stats)) {
+      return (
+        <View style={styles.details}>
+          <Text variant="headline">
+            {t('gymReporting.climbers', {
+              countText: number.format(stats.current.uniqueClimbers),
+            })}
+          </Text>
+          <Text variant="headline">
+            {t('gymReporting.sends', {
+              countText: number.format(stats.current.ascentCount),
+            })}
+          </Text>
+        </View>
+      );
+    }
+    return (
+      <Text variant="subheadline">
+        {gymReportingHasExactObservations(stats) ? t('gymReporting.empty') : t('gymReporting.noHistory')}
+      </Text>
+    );
+  };
   return (
     <View style={styles.section}>
       <View style={styles.details}>
@@ -107,22 +133,7 @@ function ReportingResults({ stats, trend }: { stats: GymStats; trend: GymTrendSe
           </Text>
         </View>
       </View>
-      {stats.reachOverview ? (
-        <GymReachReport stats={stats} overview={stats.reachOverview} selection={trend} />
-      ) : gymReportingHasActivity(stats) ? (
-        <View style={styles.details}>
-          <Text variant="headline">
-            {t('gymReporting.climbers', { countText: number.format(stats.current.uniqueClimbers) })}
-          </Text>
-          <Text variant="headline">
-            {t('gymReporting.sends', { countText: number.format(stats.current.ascentCount) })}
-          </Text>
-        </View>
-      ) : (
-        <Text variant="subheadline">
-          {gymReportingHasExactObservations(stats) ? t('gymReporting.empty') : t('gymReporting.noHistory')}
-        </Text>
-      )}
+      {renderGymActivitySummary()}
     </View>
   );
 }
@@ -354,20 +365,27 @@ export default function GymAnalyticsScreen() {
   const { systemColors } = useTheme();
   const options = useStackScreenOptions();
 
-  return (
-    <View style={[styles.screen, { backgroundColor: systemColors.background }]}>
-      <Stack.Screen options={{ ...options, title: t('gymReporting.title'), headerShown: true }} />
-      {isLoading || isLoadingViewer ? (
+  const renderGymAnalyticsAccessState = () => {
+    if (isLoading || isLoadingViewer) {
+      return (
         <View style={styles.content}>
           <ActivityIndicator size="large" />
         </View>
-      ) : isAuthenticated && userId && typeof gymUuid === 'string' && gymUuid ? (
-        <GymAnalyticsViewer key={`${userId}:${gymUuid}`} viewerId={userId} gymUuid={gymUuid} />
-      ) : (
-        <View style={styles.content}>
-          <Text accessibilityRole="alert">{t('gymReporting.denied')}</Text>
-        </View>
-      )}
+      );
+    }
+    if (isAuthenticated && userId && typeof gymUuid === 'string' && gymUuid) {
+      return <GymAnalyticsViewer key={`${userId}:${gymUuid}`} viewerId={userId} gymUuid={gymUuid} />;
+    }
+    return (
+      <View style={styles.content}>
+        <Text accessibilityRole="alert">{t('gymReporting.denied')}</Text>
+      </View>
+    );
+  };
+  return (
+    <View style={[styles.screen, { backgroundColor: systemColors.background }]}>
+      <Stack.Screen options={{ ...options, title: t('gymReporting.title'), headerShown: true }} />
+      {renderGymAnalyticsAccessState()}
     </View>
   );
 }

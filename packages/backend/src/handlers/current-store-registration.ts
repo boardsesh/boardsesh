@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { DbInstance } from '@boardsesh/db/client';
 import {
   AUTH_PROTOCOL_VERSION,
+  type AuthCommandReply,
   REGISTRATION_COMMAND_PATHS,
   authCommandReplySchema,
   authCommandReplyStatus,
@@ -61,24 +62,33 @@ export async function handleCurrentStoreRegistration(
     return;
   }
   const path = new URL(request.url ?? '/', 'http://private.invalid').pathname;
-  const operation =
-    path === REGISTRATION_COMMAND_PATHS.register
-      ? 'register'
-      : path === REGISTRATION_COMMAND_PATHS['verify-email']
-        ? 'verify-email'
-        : path === REGISTRATION_COMMAND_PATHS['resend-verification']
-          ? 'resend-verification'
-          : undefined;
+  const resolveOperation = () => {
+    if (path === REGISTRATION_COMMAND_PATHS.register) {
+      return 'register' as const;
+    }
+    if (path === REGISTRATION_COMMAND_PATHS['verify-email']) {
+      return 'verify-email' as const;
+    }
+    if (path === REGISTRATION_COMMAND_PATHS['resend-verification']) {
+      return 'resend-verification' as const;
+    }
+    return undefined;
+  };
+  const operation = resolveOperation();
   if (!operation) {
     sendJson(response, 404, { error: 'disabled' });
     return;
   }
-  const schema =
-    operation === 'register'
-      ? registrationFamilyRegisterCommandSchema
-      : operation === 'verify-email'
-        ? registrationFamilyVerifyCommandSchema
-        : registrationFamilyResendCommandSchema;
+  const resolveSchema = () => {
+    if (operation === 'register') {
+      return registrationFamilyRegisterCommandSchema;
+    }
+    if (operation === 'verify-email') {
+      return registrationFamilyVerifyCommandSchema;
+    }
+    return registrationFamilyResendCommandSchema;
+  };
+  const schema = resolveSchema();
   let parsed;
   try {
     parsed = schema.safeParse(await readPrivateAuthCommand(request));
@@ -117,13 +127,15 @@ export async function handleCurrentStoreRegistration(
     const reply = await work.run(async () => {
       const credentialDatabase = database ?? (await getCredentialDatabase('private-registration-v1'));
       const policy = { emailVerificationEnabled: process.env.EMAIL_VERIFICATION_ENABLED === 'true' };
-      return authCommandReplySchema.parse(
-        command.operation === 'register'
-          ? await registerBeforeEnforcement(credentialDatabase, policy, command)
-          : command.operation === 'resend-verification'
-            ? await resendBeforeEnforcement(credentialDatabase, command)
-            : await verifyBeforeEnforcement(credentialDatabase, command),
-      );
+      let operationReply: AuthCommandReply;
+      if (command.operation === 'register') {
+        operationReply = await registerBeforeEnforcement(credentialDatabase, policy, command);
+      } else if (command.operation === 'resend-verification') {
+        operationReply = await resendBeforeEnforcement(credentialDatabase, command);
+      } else {
+        operationReply = await verifyBeforeEnforcement(credentialDatabase, command);
+      }
+      return authCommandReplySchema.parse(operationReply);
     }, callerGone.signal);
     sendJson(response, authCommandReplyStatus(reply), reply);
   } catch (error) {

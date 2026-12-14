@@ -117,15 +117,19 @@ export function buildUserDataExportModel(input: UserDataExportModelInput): MoreF
       statusRows.push({ kind: 'value', key: 'unavailable', label: t('export.unavailable') });
       break;
     case 'failed':
+      const resolveLabel = () => {
+        if (exportStatus.errorCode === 'EXPORT_ARCHIVE_INVALID') {
+          return t('export.archiveInvalid');
+        }
+        if (exportStatus.errorCode === 'EXPORT_TOO_LARGE') {
+          return t('export.tooLarge');
+        }
+        return t('export.failed');
+      };
       statusRows.push({
         kind: 'value',
         key: 'failed',
-        label:
-          exportStatus.errorCode === 'EXPORT_ARCHIVE_INVALID'
-            ? t('export.archiveInvalid')
-            : exportStatus.errorCode === 'EXPORT_TOO_LARGE'
-              ? t('export.tooLarge')
-              : t('export.failed'),
+        label: resolveLabel(),
         // Archive-invalid and too-large won't fix themselves next week, so no date.
         subtitle:
           !terminalFailure && retryWaiting && exportStatus.retryAt
@@ -141,15 +145,19 @@ export function buildUserDataExportModel(input: UserDataExportModelInput): MoreF
   // generating or has failed, so this keys on the FILE as well as the status.
   const showFile = !!selectedFile || exportStatus?.status === 'ready';
   if (showFile) {
+    const resolveLabel2 = () => {
+      if (exportStatus?.status === 'ready') {
+        return t('export.ready');
+      }
+      if (format === 'boardsesh') {
+        return t('export.boardseshFormat');
+      }
+      return t('export.auroraFormat');
+    };
     statusRows.push({
       kind: 'value',
       key: 'file',
-      label:
-        exportStatus?.status === 'ready'
-          ? t('export.ready')
-          : format === 'boardsesh'
-            ? t('export.boardseshFormat')
-            : t('export.auroraFormat'),
+      label: resolveLabel2(),
     });
     if (selectedFile) {
       statusRows.push(

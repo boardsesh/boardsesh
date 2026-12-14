@@ -197,24 +197,35 @@ export function BoardControlIndicator({
 
   // While driving the label says what a tap does, as the Live Activity's bulb
   // does; "Driving the wall" stays the value.
-  const accessibilityLabel = driveCue
-    ? drivingAccessibilityLabel
-    : pressAction === 'openControls'
-      ? actionLabel
-      : getBoardConnectionLabel(t, {
-          boardConnection: inAppBoardConnection,
-          ledless,
-          localConnected,
-          holderDisplayName,
-        });
+  const resolveAccessibilityLabel = () => {
+    if (driveCue) {
+      return drivingAccessibilityLabel;
+    }
+    if (pressAction === 'openControls') {
+      return actionLabel;
+    }
+    return getBoardConnectionLabel(t, {
+      boardConnection: inAppBoardConnection,
+      ledless,
+      localConnected,
+      holderDisplayName,
+    });
+  };
+  const accessibilityLabel = resolveAccessibilityLabel();
 
-  const accessibilityHint = driveCue
-    ? t('ble.barControl.stopDrivingHint')
-    : heldByMe
-      ? t(wallHoldLook ? 'ble.barControl.wallHeldHint' : 'ble.barControl.connectedHint')
-      : inAppBoardConnection === 'heldByPeer'
-        ? t('ble.barControl.peerHint')
-        : t(wallHoldLook ? 'ble.barControl.wallOpenHint' : 'ble.barControl.disconnectedHint');
+  const resolveAccessibilityHint = () => {
+    if (driveCue) {
+      return t('ble.barControl.stopDrivingHint');
+    }
+    if (heldByMe) {
+      return t(wallHoldLook ? 'ble.barControl.wallHeldHint' : 'ble.barControl.connectedHint');
+    }
+    if (inAppBoardConnection === 'heldByPeer') {
+      return t('ble.barControl.peerHint');
+    }
+    return t(wallHoldLook ? 'ble.barControl.wallOpenHint' : 'ble.barControl.disconnectedHint');
+  };
+  const accessibilityHint = resolveAccessibilityHint();
 
   // Surface the long-press shortcut to assistive tech without overriding the
   // default activate (so a VoiceOver/TalkBack double-tap still fires the tap).

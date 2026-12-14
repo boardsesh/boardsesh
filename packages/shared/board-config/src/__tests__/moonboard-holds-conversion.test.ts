@@ -51,7 +51,16 @@ describe('convertLitUpHoldsMapToMoonBoardHolds', () => {
     const holdsMap: LitUpHoldsMap = {};
     for (const match of frames.matchAll(/p(\d+)r(\d+)/g)) {
       const roleCode = Number(match[2]);
-      holdsMap[Number(match[1])] = roleCode === 42 ? START : roleCode === 43 ? HAND : FINISH;
+      const resolveFixtureHoldRole = () => {
+        if (roleCode === 42) {
+          return START;
+        }
+        if (roleCode === 43) {
+          return HAND;
+        }
+        return FINISH;
+      };
+      holdsMap[Number(match[1])] = resolveFixtureHoldRole();
     }
     expect(convertLitUpHoldsMapToMoonBoardHolds(holdsMap)).toEqual(holds);
   });

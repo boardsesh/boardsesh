@@ -184,7 +184,16 @@ export const SelectedHoldOverlay = React.memo(function SelectedHoldOverlay({
     return null;
   }
 
-  const pattern = role === 'off' ? RING.offDash : role === 'maybe' ? RING.maybeDash : null;
+  const resolvePattern = () => {
+    if (role === 'off') {
+      return RING.offDash;
+    }
+    if (role === 'maybe') {
+      return RING.maybeDash;
+    }
+    return null;
+  };
+  const pattern = resolvePattern();
   const dashAtZoom = pattern ? pattern.map((dash) => dash / zoomStep) : undefined;
 
   return (

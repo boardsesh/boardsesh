@@ -25,7 +25,10 @@ export type ParsedSessionBoardPath = {
 };
 
 function toAngle(angle: number | null): number | null {
-  return angle !== null && Number.isInteger(angle) && angle >= -90 && angle <= 90 ? angle : null;
+  if (angle !== null && Number.isInteger(angle) && angle >= -90 && angle <= 90) {
+    return angle;
+  }
+  return null;
 }
 
 /**

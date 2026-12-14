@@ -248,12 +248,16 @@ export async function openUserDataExportDownload(request: UserDataExportDownload
       operation.sharing = false;
     }
   } catch (error) {
-    failure =
-      request.signal.aborted || operation.controller.signal.aborted || !request.isCurrent()
-        ? new UserDataExportActionError('session_changed')
-        : error instanceof UserDataExportActionError
-          ? error
-          : new UserDataExportActionError(phase === 'share' ? 'share_failed' : 'download_failed');
+    const resolveExportActionFailure = () => {
+      if (request.signal.aborted || operation.controller.signal.aborted || !request.isCurrent()) {
+        return new UserDataExportActionError('session_changed');
+      }
+      if (error instanceof UserDataExportActionError) {
+        return error;
+      }
+      return new UserDataExportActionError(phase === 'share' ? 'share_failed' : 'download_failed');
+    };
+    failure = resolveExportActionFailure();
   } finally {
     request.signal.removeEventListener('abort', cancel);
     if (shared && !operation.removeRequested && request.isCurrent() && Platform.OS === 'android') {

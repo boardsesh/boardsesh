@@ -25,7 +25,16 @@ const chunk = (name: string) => `/_expo/static/js/web/${name}.js`;
 
 /** The pathname a fetch call asked for, whatever form its input took. */
 function requestedPath(input: string | URL | Request): string {
-  const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  const resolveHref = () => {
+    if (typeof input === 'string') {
+      return input;
+    }
+    if (input instanceof URL) {
+      return input.href;
+    }
+    return input.url;
+  };
+  const href = resolveHref();
   return new URL(href).pathname;
 }
 

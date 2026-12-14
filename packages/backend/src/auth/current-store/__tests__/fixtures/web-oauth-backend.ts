@@ -31,11 +31,16 @@ export async function startWebOAuthBackend(database: DbInstance) {
       return;
     }
     response.once('finish', () => {
-      const operation = request.url?.endsWith('/intent')
-        ? 'intent'
-        : request.url?.endsWith('/resolve')
-          ? 'resolve'
-          : 'unknown';
+      const resolveOperation = () => {
+        if (request.url?.endsWith('/intent')) {
+          return 'intent' as const;
+        }
+        if (request.url?.endsWith('/resolve')) {
+          return 'resolve' as const;
+        }
+        return 'unknown' as const;
+      };
+      const operation = resolveOperation();
       requests.push({ operation, status: response.statusCode });
     });
     const pending = handleCurrentStoreWebOAuth(request, response, database).catch(() => {

@@ -268,6 +268,18 @@ function LedPositionsEditor({ layout, onChange, source, photoUri, width, onInter
       {pairButton}
     </View>
   );
+  const resolveMode = () => {
+    if (pairing) {
+      return 'tap' as const;
+    }
+    if (mode === 'move') {
+      return 'move' as const;
+    }
+    if (mode) {
+      return 'tap' as const;
+    }
+    return 'pan' as const;
+  };
   return (
     <>
       <Text>
@@ -294,7 +306,7 @@ function LedPositionsEditor({ layout, onChange, source, photoUri, width, onInter
           source,
           photoUri,
           onInteractionChange,
-          mode: pairing ? 'tap' : mode === 'move' ? 'move' : mode ? 'tap' : 'pan',
+          mode: resolveMode(),
           onTap: tap,
           ignoreTapsOutsidePhoto: !pairing && mode === 'add',
           onMove: move,
@@ -506,15 +518,20 @@ function CableEditor({
       ? planCableUnitEdits(wiring, selectedUnits[0], selectedUnits[1])
       : { cut: wiring, joined: wiring };
   const edge = Boolean(cut && cut !== wiring);
-  const lightError = preview.error
-    ? t(preview.error === 'invalid-indices' ? 'sprayLedSetup.lightAndTapEnd' : 'sprayLed.lightFailed')
-    : pairPreviewFailed
-      ? t(
-          layout.ledPlacement === 'stripe'
-            ? 'sprayLedSetup.lightAndTapUnitFailed'
-            : 'sprayLedSetup.lightAndTapPairFailed',
-        )
-      : null;
+  const resolveLightError = () => {
+    if (preview.error) {
+      return t(preview.error === 'invalid-indices' ? 'sprayLedSetup.lightAndTapEnd' : 'sprayLed.lightFailed');
+    }
+    if (pairPreviewFailed) {
+      return t(
+        layout.ledPlacement === 'stripe'
+          ? 'sprayLedSetup.lightAndTapUnitFailed'
+          : 'sprayLedSetup.lightAndTapPairFailed',
+      );
+    }
+    return null;
+  };
+  const lightError = resolveLightError();
 
   function extend(ids: string[], startAtHit = true) {
     setPreviewPlan(null);
@@ -752,6 +769,15 @@ function CableEditor({
       ) : null}
     </>
   );
+  const resolveMode2 = () => {
+    if (mode === 'draw') {
+      return 'draw' as const;
+    }
+    if (mode === 'select' || mode === 'light') {
+      return 'tap' as const;
+    }
+    return 'pan' as const;
+  };
   return (
     <>
       <Text>{t(cableComplete ? 'sprayLedSetup.cableComplete' : 'sprayLedSetup.cableEditorHint')}</Text>
@@ -783,28 +809,39 @@ function CableEditor({
             }
             onInteractionChange(active);
           },
-          mode: mode === 'draw' ? 'draw' : mode === 'select' || mode === 'light' ? 'tap' : 'pan',
+          mode: resolveMode2(),
           onTap: tap,
           onTrace: (points, tolerance) => extend(traceLedPath(leds, points, tolerance)),
           onTraceProgress: previewTrace,
           dragPoints: leds,
           draftColor: SPRAY_CABLE_COLOR,
-          renderOverlay: (renderWidth, renderHeight, zoom, panX, panY) => (
-            <SpraySetupOverlay
-              holes={layout.holes}
-              leds={leds}
-              wiring={displayedWiring}
-              showSkips={chosenMode === 'light'}
-              distinguishSkips
-              ledPairs={pairs}
-              selected={mode === 'select' ? selectedUnits.flat() : mode === 'draw' ? drawSelection : undefined}
-              width={renderWidth}
-              height={renderHeight}
-              zoom={zoom}
-              panX={panX}
-              panY={panY}
-            />
-          ),
+          renderOverlay: (renderWidth, renderHeight, zoom, panX, panY) => {
+            const resolveSelected = () => {
+              if (mode === 'select') {
+                return selectedUnits.flat();
+              }
+              if (mode === 'draw') {
+                return drawSelection;
+              }
+              return undefined;
+            };
+            return (
+              <SpraySetupOverlay
+                holes={layout.holes}
+                leds={leds}
+                wiring={displayedWiring}
+                showSkips={chosenMode === 'light'}
+                distinguishSkips
+                ledPairs={pairs}
+                selected={resolveSelected()}
+                width={renderWidth}
+                height={renderHeight}
+                zoom={zoom}
+                panX={panX}
+                panY={panY}
+              />
+            );
+          },
         }}
       />
       {accessoryTools}

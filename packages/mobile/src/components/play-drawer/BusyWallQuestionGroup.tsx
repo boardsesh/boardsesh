@@ -96,6 +96,30 @@ function BusyWallQuestionGroupComponent({ model, onKeep, onPut }: BusyWallQuesti
     const label = isPut ? text.putLabel : keepLabel;
     const onPress = isPut ? onPut : onKeep;
     const face = isPut ? null : model.holderFace;
+    const resolveSegment = () => {
+      if (isPut) {
+        return (
+          <Icon
+            name={model.putBulbFilled ? 'lightbulb.fill' : 'lightbulb'}
+            size={ICON_SIZE}
+            color={model.putBulbFilled ? brandColors.live : look.foreground}
+            maxFontSizeMultiplier={1}
+          />
+        );
+      }
+      if (face) {
+        return (
+          <BoardDriverAvatar
+            size={BUSY_WALL_SEGMENT_EDGE}
+            userId={null}
+            uri={face.avatarUrl}
+            name={face.name}
+            status="none"
+          />
+        );
+      }
+      return null;
+    };
     return (
       <PressableSurface
         key={segmentId}
@@ -116,22 +140,7 @@ function BusyWallQuestionGroupComponent({ model, onKeep, onPut }: BusyWallQuesti
         ]}
       >
         <View style={styles.edge} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {isPut ? (
-            <Icon
-              name={model.putBulbFilled ? 'lightbulb.fill' : 'lightbulb'}
-              size={ICON_SIZE}
-              color={model.putBulbFilled ? brandColors.live : look.foreground}
-              maxFontSizeMultiplier={1}
-            />
-          ) : face ? (
-            <BoardDriverAvatar
-              size={BUSY_WALL_SEGMENT_EDGE}
-              userId={null}
-              uri={face.avatarUrl}
-              name={face.name}
-              status="none"
-            />
-          ) : null}
+          {resolveSegment()}
         </View>
         <LargeContentViewer title={label} onActivate={onPress} style={styles.labelViewer}>
           <Text

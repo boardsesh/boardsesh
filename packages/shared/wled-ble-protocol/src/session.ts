@@ -265,8 +265,18 @@ async function initializeWledBleSession(
     }
     function lighting(signal: AbortSignal) {
       return createWledCommandDriver(
-        async (_target, path, _requestSignal, command) =>
-          exchange(prepare(command ? 'setState' : path === 'info' ? 'getInfo' : 'getState', command), signal),
+        async (_target, path, _requestSignal, command) => {
+          const resolveRequestType = () => {
+            if (command) {
+              return 'setState' as const;
+            }
+            if (path === 'info') {
+              return 'getInfo' as const;
+            }
+            return 'getState' as const;
+          };
+          return exchange(prepare(resolveRequestType(), command), signal);
+        },
         { autoOff: false },
       );
     }

@@ -90,12 +90,16 @@ export default function CompactLanguageMenuFallback({
         event.preventDefault();
         const choices = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
         const activeIndex = choices.indexOf(document.activeElement as HTMLElement);
-        const nextIndex =
-          event.key === 'Home'
-            ? 0
-            : event.key === 'End'
-              ? choices.length - 1
-              : (activeIndex + (event.key === 'ArrowDown' ? 1 : -1) + choices.length) % choices.length;
+        const resolveOnKeyDown = () => {
+          if (event.key === 'Home') {
+            return 0 as const;
+          }
+          if (event.key === 'End') {
+            return choices.length - 1;
+          }
+          return (activeIndex + (event.key === 'ArrowDown' ? 1 : -1) + choices.length) % choices.length;
+        };
+        const nextIndex = resolveOnKeyDown();
         choices[nextIndex]?.focus();
       }}
     >

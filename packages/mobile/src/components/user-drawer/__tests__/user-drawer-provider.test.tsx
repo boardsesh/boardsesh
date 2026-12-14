@@ -549,12 +549,49 @@ function playlistNavigationState(initialTab: 'profile' | 'discover', queueMenu =
     }
   });
   const dispatch = (type: 'PUSH' | 'NAVIGATE' | 'POP_TO', href: string) => {
-    const targetRoutes =
-      href === '/(tabs)/discover/all'
-        ? [{ name: '(tabs)', state: { routes: [{ name: 'discover', state: { routes: [{ name: 'all' }] } }] } }]
-        : href.startsWith('/account')
-          ? [{ name: 'account', state: { routes: [{ name: href === '/account/settings' ? 'settings' : 'index' }] } }]
-          : [{ name: href.slice(1) }];
+    const resolveTargetRoutes = () => {
+      if (href === '/(tabs)/discover/all') {
+        return [
+          {
+            name: '(tabs)',
+            state: {
+              routes: [
+                {
+                  name: 'discover',
+                  state: {
+                    routes: [
+                      {
+                        name: 'all',
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ];
+      }
+      if (href.startsWith('/account')) {
+        return [
+          {
+            name: 'account',
+            state: {
+              routes: [
+                {
+                  name: href === '/account/settings' ? 'settings' : 'index',
+                },
+              ],
+            },
+          },
+        ];
+      }
+      return [
+        {
+          name: href.slice(1),
+        },
+      ];
+    };
+    const targetRoutes = resolveTargetRoutes();
     const action = resolveNavigationDestination({
       targetState: { routes: targetRoutes },
       navigationState: rootState,

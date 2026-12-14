@@ -93,18 +93,30 @@ export const ShareBetaAscentRowView = memo(function ShareBetaAscentRowView({
   // agree — no new visible strings, no new translations to drift.
   const attemptsKind = logbookAttemptsKind(ascent.status);
   const tries = displayedAttemptCount(ascent.attemptCount);
-  const resultLabel =
-    attemptsKind === 'flash'
-      ? t('you:mobile.logbook.status.flash')
-      : attemptsKind === 'send'
-        ? t('you:mobile.logbook.tries', { count: tries })
-        : `${t('you:mobile.logbook.row.project')} · ${t('you:mobile.logbook.tries', { count: tries })}`;
-  const statusColor =
-    ascent.status === 'flash'
-      ? brandColors.warning
-      : ascent.status === 'send'
-        ? brandColors.success
-        : systemColors.secondaryLabel;
+  const resolveResultLabel = () => {
+    if (attemptsKind === 'flash') {
+      return t('you:mobile.logbook.status.flash');
+    }
+    if (attemptsKind === 'send') {
+      return t('you:mobile.logbook.tries', {
+        count: tries,
+      });
+    }
+    return `${t('you:mobile.logbook.row.project')} · ${t('you:mobile.logbook.tries', {
+      count: tries,
+    })}`;
+  };
+  const resultLabel = resolveResultLabel();
+  const resolveStatusColor = () => {
+    if (ascent.status === 'flash') {
+      return brandColors.warning;
+    }
+    if (ascent.status === 'send') {
+      return brandColors.success;
+    }
+    return systemColors.secondaryLabel;
+  };
+  const statusColor = resolveStatusColor();
 
   const wallLabel = ascent.boardDisplayName ?? getLayoutDisplayName(ascent.boardType, ascent.layoutId);
   const wallAngleLabel = `${wallLabel} ${ascent.angle}°`;
@@ -112,14 +124,21 @@ export const ShareBetaAscentRowView = memo(function ShareBetaAscentRowView({
 
   // One a11y element per row: the thumbnail subtree is hidden below, so VoiceOver
   // reads this composed sentence and nothing else.
+  const resolveAccessibilityDetails = () => {
+    if (gradeLabel) {
+      if (gradeIsConsensus) {
+        return t('you:mobile.logbook.row.a11yCommunityGrade', {
+          grade: gradeLabel,
+        });
+      }
+      return gradeLabel;
+    }
+    return null;
+  };
   const accessibilityDetails = [
     ascent.climbName,
     ascent.isMirror ? t('you:mobile.logbook.row.a11yMirrored') : null,
-    gradeLabel
-      ? gradeIsConsensus
-        ? t('you:mobile.logbook.row.a11yCommunityGrade', { grade: gradeLabel })
-        : gradeLabel
-      : null,
+    resolveAccessibilityDetails(),
     resultLabel,
     hasBetaVideo ? t('you:mobile.logbook.row.a11yHasBetaVideo') : null,
     wallAngleLabel,

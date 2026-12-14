@@ -42,7 +42,16 @@ it.each([true, false])(
     vi.stubGlobal(
       'fetch',
       vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
-        const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+        const resolveUrl = () => {
+          if (typeof input === 'string') {
+            return input;
+          }
+          if (input instanceof URL) {
+            return input.href;
+          }
+          return input.url;
+        };
+        const url = new URL(resolveUrl());
         if (url.pathname.endsWith('/elements')) {
           if (typeof init?.body !== 'string') {
             throw new Error('Expected selector JSON');

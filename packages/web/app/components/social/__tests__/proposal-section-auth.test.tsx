@@ -27,15 +27,32 @@ vi.mock('../freeze-climb-dialog', () => ({ default: () => <div role="dialog">Fre
 const props = { climbUuid: 'climb', boardType: 'kilter', angle: 40 };
 beforeEach(() => {
   auth.token = 'account-a';
-  request
-    .mockReset()
-    .mockImplementation(async (_token: string, query: string) =>
-      query === 'status'
-        ? { climbCommunityStatus: { isFrozen: false } }
-        : query === 'proposals'
-          ? { climbProposals: { proposals: [] } }
-          : { myRoles: [{ role: 'admin', boardType: null }] },
-    );
+  request.mockReset().mockImplementation(async (_token: string, query: string) => {
+    if (query === 'status') {
+      return {
+        climbCommunityStatus: {
+          isFrozen: false,
+        },
+      };
+    } else {
+      if (query === 'proposals') {
+        return {
+          climbProposals: {
+            proposals: [],
+          },
+        };
+      } else {
+        return {
+          myRoles: [
+            {
+              role: 'admin',
+              boardType: null,
+            },
+          ],
+        };
+      }
+    }
+  });
 });
 afterEach(cleanup);
 

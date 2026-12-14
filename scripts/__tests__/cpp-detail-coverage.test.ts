@@ -876,16 +876,31 @@ describe('CPP genuine beta thumbnail completion', () => {
       const image = await imageBytes();
       const api = await upstream({
         response: (operationName, variables) => ({ body: { data: withThumbnails(operationName, variables) } }),
-        staticResponse: () => ({
-          status: failure === '404' ? 404 : 200,
-          body:
-            failure === 'html'
-              ? Buffer.from('<html>upstream-private-response</html>')
-              : failure === 'truncated'
-                ? image.subarray(0, 20)
-                : image,
-          contentType: failure === 'html' ? 'text/html' : failure === 'mime mismatch' ? 'image/jpeg' : 'image/png',
-        }),
+        staticResponse: () => {
+          const resolveBody = () => {
+            if (failure === 'html') {
+              return Buffer.from('<html>upstream-private-response</html>');
+            }
+            if (failure === 'truncated') {
+              return image.subarray(0, 20);
+            }
+            return image;
+          };
+          const resolveContentType = () => {
+            if (failure === 'html') {
+              return 'text/html' as const;
+            }
+            if (failure === 'mime mismatch') {
+              return 'image/jpeg' as const;
+            }
+            return 'image/png' as const;
+          };
+          return {
+            status: failure === '404' ? 404 : 200,
+            body: resolveBody(),
+            contentType: resolveContentType(),
+          };
+        },
       });
       const source = sample();
       const { input, output } = save(source, api.origin);
@@ -1471,7 +1486,16 @@ describe('CPP genuine detail recording and candidate preparation', () => {
     const { input, output } = save(sample(), api.origin);
     const networkFetch = globalThis.fetch;
     vi.spyOn(globalThis, 'fetch').mockImplementation((request, init) => {
-      const address = typeof request === 'string' ? request : request instanceof URL ? request.href : request.url;
+      const resolveAddress = () => {
+        if (typeof request === 'string') {
+          return request;
+        }
+        if (request instanceof URL) {
+          return request.href;
+        }
+        return request.url;
+      };
+      const address = resolveAddress();
       // Shorten only the transport's existing deadline on its loopback request.
       if (
         address !== `${api.origin}/graphql` &&

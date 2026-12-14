@@ -139,22 +139,38 @@ describe('canonical saved-climb mirror on real SQLite', () => {
         climbPageStarted();
         await blocked;
       }
-      const documents =
-        name === 'syncClimbs'
-          ? [
-              {
-                ...fresh.climb,
-                uuid: 'delayed-climb',
-                name: 'Delayed climb',
-                frames: '22',
-                updated_at: oldCursor.updatedAt,
-                sync_seq: '40',
-              },
-              { ...fresh.climb, name: 'Old climb', updated_at: oldCursor.updatedAt, sync_seq: '50' },
-            ]
-          : name === 'syncClimbStats'
-            ? [{ ...fresh.stats[0], display_difficulty: 1, updated_at: oldCursor.updatedAt, sync_seq: '51' }]
-            : [];
+      const resolveDocuments = () => {
+        if (name === 'syncClimbs') {
+          return [
+            {
+              ...fresh.climb,
+              uuid: 'delayed-climb',
+              name: 'Delayed climb',
+              frames: '22',
+              updated_at: oldCursor.updatedAt,
+              sync_seq: '40',
+            },
+            {
+              ...fresh.climb,
+              name: 'Old climb',
+              updated_at: oldCursor.updatedAt,
+              sync_seq: '50',
+            },
+          ];
+        }
+        if (name === 'syncClimbStats') {
+          return [
+            {
+              ...fresh.stats[0],
+              display_difficulty: 1,
+              updated_at: oldCursor.updatedAt,
+              sync_seq: '51',
+            },
+          ];
+        }
+        return [];
+      };
+      const documents = resolveDocuments();
       const cursor = name === 'syncClimbStats' ? { ...oldCursor, syncSeq: '51' } : oldCursor;
       return {
         [name]:

@@ -322,6 +322,65 @@ export default function GymDirectoryNearMe({
     </Button>
   );
 
+  const renderClearLocationAction = () => {
+    if (selectedArea) {
+      return (
+        <Button
+          variant="outlined"
+          component={LocaleLink}
+          href={buildDirectoryHref(
+            selectedArea.facet,
+            {
+              ...selectedArea.query,
+              query: '',
+              place: undefined,
+              latitude: null,
+              longitude: null,
+              radiusKm: null,
+            },
+            1,
+          )}
+          sx={{
+            textTransform: 'none',
+            minHeight: 44,
+            fontSize: 16,
+          }}
+        >
+          {t('places.clear')}
+        </Button>
+      );
+    }
+    if (showingNearMeResults) {
+      return (
+        <Button
+          variant="outlined"
+          onClick={handleShowAll}
+          sx={{
+            textTransform: 'none',
+            minHeight: 44,
+            fontSize: 16,
+          }}
+        >
+          {t('nearMe.showAll')}
+        </Button>
+      );
+    }
+    return (
+      <Button
+        variant="outlined"
+        startIcon={<MyLocationOutlined />}
+        onClick={handleUseMyLocation}
+        disabled={loading || fallbackReason === 'unsupported'}
+        sx={{
+          textTransform: 'none',
+          minHeight: 44,
+          fontSize: 16,
+        }}
+      >
+        {loading ? t('nearMe.locating') : t('nearMe.cta')}
+      </Button>
+    );
+  };
   return (
     <>
       {searchForm && (
@@ -341,38 +400,7 @@ export default function GymDirectoryNearMe({
           {/* Keyed on the RESULTS being on screen, not on "the button was
               pressed": after a denial the control has to offer the retry again,
               not a "show all" for a near-me list that never rendered. */}
-          {selectedArea ? (
-            <Button
-              variant="outlined"
-              component={LocaleLink}
-              href={buildDirectoryHref(
-                selectedArea.facet,
-                { ...selectedArea.query, query: '', place: undefined, latitude: null, longitude: null, radiusKm: null },
-                1,
-              )}
-              sx={{ textTransform: 'none', minHeight: 44, fontSize: 16 }}
-            >
-              {t('places.clear')}
-            </Button>
-          ) : showingNearMeResults ? (
-            <Button
-              variant="outlined"
-              onClick={handleShowAll}
-              sx={{ textTransform: 'none', minHeight: 44, fontSize: 16 }}
-            >
-              {t('nearMe.showAll')}
-            </Button>
-          ) : (
-            <Button
-              variant="outlined"
-              startIcon={<MyLocationOutlined />}
-              onClick={handleUseMyLocation}
-              disabled={loading || fallbackReason === 'unsupported'}
-              sx={{ textTransform: 'none', minHeight: 44, fontSize: 16 }}
-            >
-              {loading ? t('nearMe.locating') : t('nearMe.cta')}
-            </Button>
-          )}
+          {renderClearLocationAction()}
 
           {/* Wraps, so the label can sit above the group when a translated
               label and the selected button's check do not fit one row. */}

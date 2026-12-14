@@ -18,12 +18,17 @@ const fixtureState = vi.hoisted(() => ({
 vi.mock('node:fs', () => ({
   existsSync: () => fixtureState.container,
   readlinkSync: () => fixtureState.namespace,
-  readFileSync: (path: string) =>
-    path === '/proc/net/route'
-      ? fixtureState.routes
-      : path === '/proc/net/ipv6_route'
-        ? fixtureState.ipv6
-        : fixtureState.resolver,
+  readFileSync: (path: string) => {
+    if (path === '/proc/net/route') {
+      return fixtureState.routes;
+    } else {
+      if (path === '/proc/net/ipv6_route') {
+        return fixtureState.ipv6;
+      } else {
+        return fixtureState.resolver;
+      }
+    }
+  },
 }));
 vi.mock('postgres', () => ({ default: vi.fn() }));
 vi.mock('node:net', () => ({

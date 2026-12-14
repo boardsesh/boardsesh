@@ -34,18 +34,33 @@ vi.mock('@/app/hooks/use-ws-auth-token', () => ({
 vi.mock('next-auth/react', () => ({
   useSession: () => ({ data: { user: { id: mocks.viewer } }, status: mocks.status }),
 }));
-vi.mock('@/app/lib/graphql/client', () => ({
-  createGraphQLHttpClient: () => ({
-    request: (request: { document?: string } | string, variables?: unknown) => {
-      const document = typeof request === 'string' ? request : request.document;
-      return /(?:GymGradeComparison|GymGradeCollectionOptions|SetGymGradeCollection)/.test(document ?? '')
-        ? mocks.gradeRequest(request)
-        : variables === undefined
-          ? mocks.request(request)
-          : mocks.request(request, variables);
+vi.mock('@/app/lib/graphql/client', () => {
+  return {
+    createGraphQLHttpClient: () => {
+      return {
+        request: (
+          request:
+            | {
+                document?: string;
+              }
+            | string,
+          variables?: unknown,
+        ) => {
+          const document = typeof request === 'string' ? request : request.document;
+          if (/(?:GymGradeComparison|GymGradeCollectionOptions|SetGymGradeCollection)/.test(document ?? '')) {
+            return mocks.gradeRequest(request);
+          } else {
+            if (variables === undefined) {
+              return mocks.request(request);
+            } else {
+              return mocks.request(request, variables);
+            }
+          }
+        },
+      };
     },
-  }),
-}));
+  };
+});
 const gym = { uuid: 'gym-one' } as Gym;
 const activeWindow = {
   startAt: '2026-10-31T20:00:00Z',

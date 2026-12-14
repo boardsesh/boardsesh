@@ -33,16 +33,22 @@ export function RestTimerWorkoutPacingRow({ stage, inset = true }: RestTimerWork
   const stageName = workoutStageName(stage.kind, t, stage.isCoolDown === true);
   const summary = pacingSummary(stage, stageName, t);
 
-  const advance =
-    driverBlockedReason !== null
-      ? t('mobile.restTimer.autoAdvanceBlocked')
-      : stage.reps !== undefined
-        ? t('mobile.restTimer.workoutPacingAdvanceSet')
-        : stage.advanceOn === 'send'
-          ? t('mobile.restTimer.workoutPacingAdvanceSend')
-          : stage.advanceOn === 'tick'
-            ? t('mobile.restTimer.workoutPacingAdvanceTick')
-            : t('mobile.restTimer.workoutPacingAdvanceBeat');
+  const resolveAdvance = () => {
+    if (driverBlockedReason !== null) {
+      return t('mobile.restTimer.autoAdvanceBlocked');
+    }
+    if (stage.reps !== undefined) {
+      return t('mobile.restTimer.workoutPacingAdvanceSet');
+    }
+    if (stage.advanceOn === 'send') {
+      return t('mobile.restTimer.workoutPacingAdvanceSend');
+    }
+    if (stage.advanceOn === 'tick') {
+      return t('mobile.restTimer.workoutPacingAdvanceTick');
+    }
+    return t('mobile.restTimer.workoutPacingAdvanceBeat');
+  };
+  const advance = resolveAdvance();
 
   return (
     <View style={inset ? null : styles.cardBleed}>

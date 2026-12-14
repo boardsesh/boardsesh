@@ -3165,7 +3165,16 @@ export function useBoardBluetooth({
       // native forgets the pairing it kept for the Live Activity bulb, unless
       // that bulb already reconnected it (forgetNativeBoardUnlessTakenBack).
       const storedExpired = readWins && stored !== null && isRememberedBoardExpired(stored, Date.now());
-      const board = readWins ? (storedExpired ? null : stored) : lastConnectedBoardRef.current;
+      const resolveBoard = () => {
+        if (readWins) {
+          if (storedExpired) {
+            return null;
+          }
+          return stored;
+        }
+        return lastConnectedBoardRef.current;
+      };
+      const board = resolveBoard();
       lastConnectedBoardRef.current = board;
       setRememberedBoardState({ board, hydrated: true });
       if (storedExpired) {

@@ -98,6 +98,15 @@ export function SprayWallTrainingConsentRow({ wallUuid, isOwner }: { wallUuid: s
     return null;
   }
 
+  const resolveErrorMessage = () => {
+    if (hasAnswer) {
+      return error;
+    }
+    if (consent.isError) {
+      return t('mobile.sprayTraining.loadError');
+    }
+    return null;
+  };
   return (
     <SprayTrainingConsentField
       // Off while there is no answer: a dimmed, disabled, off switch reads as
@@ -105,7 +114,7 @@ export function SprayWallTrainingConsentRow({ wallUuid, isOwner }: { wallUuid: s
       value={storedConsent === true}
       onValueChange={hasAnswer ? onValueChange : ignorePressOnHeldRow}
       disabled={!hasAnswer || isSaving}
-      errorMessage={hasAnswer ? error : consent.isError ? t('mobile.sprayTraining.loadError') : null}
+      errorMessage={resolveErrorMessage()}
     />
   );
 }

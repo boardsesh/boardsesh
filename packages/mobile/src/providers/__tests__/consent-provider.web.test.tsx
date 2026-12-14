@@ -95,7 +95,16 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string | URL | Request) => {
-      const requestUrl = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const resolveRequestUrl = () => {
+        if (typeof input === 'string') {
+          return input;
+        }
+        if (input instanceof URL) {
+          return input.href;
+        }
+        return input.url;
+      };
+      const requestUrl = resolveRequestUrl();
       const pathname = new URL(requestUrl, location.origin).pathname;
       if (pathname === '/api/auth/session') {
         return new Response(

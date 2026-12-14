@@ -23,15 +23,22 @@ export function intersectInferredPrivacy(policies: readonly InferredPrivacy[]): 
   const acceptsFollowers = (policy: InferredPrivacy) =>
     policy.audience !== 'only_me' &&
     (policy.audience === 'public' || policy.audience === 'followers' || policy.inheritFollowers);
-  const audience: PrivacyResourceAudience = policies.some((policy) => policy.audience === 'only_me')
-    ? 'only_me'
-    : policies.every((policy) => policy.audience === 'public')
-      ? 'public'
-      : policies.every((policy) => policy.audience === 'public' || policy.audience === 'unlisted')
-        ? 'unlisted'
-        : policies.every(acceptsFollowers)
-          ? 'followers'
-          : 'invite_only';
+  const resolveAudience = (): PrivacyResourceAudience => {
+    if (policies.some((policy) => policy.audience === 'only_me')) {
+      return 'only_me' as const;
+    }
+    if (policies.every((policy) => policy.audience === 'public')) {
+      return 'public' as const;
+    }
+    if (policies.every((policy) => policy.audience === 'public' || policy.audience === 'unlisted')) {
+      return 'unlisted' as const;
+    }
+    if (policies.every(acceptsFollowers)) {
+      return 'followers' as const;
+    }
+    return 'invite_only' as const;
+  };
+  const audience: PrivacyResourceAudience = resolveAudience();
   const candidates = new Set(policies.flatMap((policy) => [...policy.grants.keys()]));
   const grants = new Map<string, GrantStatus>();
   for (const userId of candidates) {

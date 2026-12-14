@@ -86,11 +86,14 @@ export async function resolveNotificationActor(
   // climb names its setter's account to every recipient. Any other row about
   // a climb is activity and keeps its actor's account privacy, the author's
   // own included.
-  const canSeeActor = commentUuid
-    ? await canReadSocialEntity('comment', commentUuid, recipientId, 'listed')
-    : entityType
-      ? await canSeeActorOnEntity(entityType, entityId, actorId, recipientId, type)
-      : await canViewUserActivity(recipientId, actorId);
+  let canSeeActor: boolean;
+  if (commentUuid) {
+    canSeeActor = await canReadSocialEntity('comment', commentUuid, recipientId, 'listed');
+  } else if (entityType) {
+    canSeeActor = await canSeeActorOnEntity(entityType, entityId, actorId, recipientId, type);
+  } else {
+    canSeeActor = await canViewUserActivity(recipientId, actorId);
+  }
   // An inbox is a list: nothing about an unlisted climb reaches anyone but
   // its owner, the same test notificationPrivacyCondition reads with.
   if (entityType && !(await canReadSocialEntity(entityType, entityId, recipientId, 'listed'))) {

@@ -82,9 +82,74 @@ export const SprayHoldInspector = React.memo(function SprayHoldInspector({
 }: SprayHoldInspectorProps) {
   const { t } = useTranslation('boards');
   const { systemColors, brandColors } = useTheme();
-  const roleColor =
-    role === 'on' ? brandColors.primary : role === 'maybe' ? brandColors.accent : systemColors.secondaryLabel;
+  const resolveRoleColor = () => {
+    if (role === 'on') {
+      return brandColors.primary;
+    }
+    if (role === 'maybe') {
+      return brandColors.accent;
+    }
+    return systemColors.secondaryLabel;
+  };
+  const roleColor = resolveRoleColor();
 
+  const resolveSprayHoldInspector = () => {
+    if (role === 'on') {
+      return (
+        <>
+          <Button
+            title={t('sprayEditor.chips.switchOff')}
+            variant="tonal"
+            size="small"
+            over="glass"
+            onPress={onSwitchOff}
+          />
+          <Button
+            title={t('sprayEditor.inspector.redraw')}
+            variant="tonal"
+            size="small"
+            over="glass"
+            onPress={onTrace}
+          />
+          <Button title={t('sprayEditor.chips.refine')} variant="tonal" size="small" over="glass" onPress={onRefine} />
+          <Button title={t('sprayEditor.chips.join')} variant="tonal" size="small" over="glass" onPress={onJoin} />
+        </>
+      );
+    }
+    if (role === 'off') {
+      return (
+        <>
+          <Button
+            title={t('sprayEditor.chips.switchOn')}
+            variant="tonal"
+            size="small"
+            over="glass"
+            onPress={onSwitchOn}
+          />
+          <Button
+            title={t('sprayEditor.chips.delete')}
+            variant="tonal"
+            size="small"
+            role="destructive"
+            over="glass"
+            onPress={onDelete}
+          />
+        </>
+      );
+    }
+    return (
+      <>
+        <Button title={t('sprayEditor.chips.keep')} variant="tonal" size="small" over="glass" onPress={onSwitchOn} />
+        <Button
+          title={t('sprayEditor.chips.switchOff')}
+          variant="tonal"
+          size="small"
+          over="glass"
+          onPress={onSwitchOff}
+        />
+      </>
+    );
+  };
   return (
     <View style={[styles.card, style]}>
       <GlassSurface glassEffectStyle="regular" borderRadius={borderRadius.xl} style={StyleSheet.absoluteFill} />
@@ -134,69 +199,7 @@ export const SprayHoldInspector = React.memo(function SprayHoldInspector({
         </View>
       ) : null}
 
-      <View style={styles.actions}>
-        {role === 'on' ? (
-          <>
-            <Button
-              title={t('sprayEditor.chips.switchOff')}
-              variant="tonal"
-              size="small"
-              over="glass"
-              onPress={onSwitchOff}
-            />
-            <Button
-              title={t('sprayEditor.inspector.redraw')}
-              variant="tonal"
-              size="small"
-              over="glass"
-              onPress={onTrace}
-            />
-            <Button
-              title={t('sprayEditor.chips.refine')}
-              variant="tonal"
-              size="small"
-              over="glass"
-              onPress={onRefine}
-            />
-            <Button title={t('sprayEditor.chips.join')} variant="tonal" size="small" over="glass" onPress={onJoin} />
-          </>
-        ) : role === 'off' ? (
-          <>
-            <Button
-              title={t('sprayEditor.chips.switchOn')}
-              variant="tonal"
-              size="small"
-              over="glass"
-              onPress={onSwitchOn}
-            />
-            <Button
-              title={t('sprayEditor.chips.delete')}
-              variant="tonal"
-              size="small"
-              role="destructive"
-              over="glass"
-              onPress={onDelete}
-            />
-          </>
-        ) : (
-          <>
-            <Button
-              title={t('sprayEditor.chips.keep')}
-              variant="tonal"
-              size="small"
-              over="glass"
-              onPress={onSwitchOn}
-            />
-            <Button
-              title={t('sprayEditor.chips.switchOff')}
-              variant="tonal"
-              size="small"
-              over="glass"
-              onPress={onSwitchOff}
-            />
-          </>
-        )}
-      </View>
+      <View style={styles.actions}>{resolveSprayHoldInspector()}</View>
 
       {canStep ? (
         <View style={[styles.stepRow, { borderTopColor: systemColors.separator }]}>

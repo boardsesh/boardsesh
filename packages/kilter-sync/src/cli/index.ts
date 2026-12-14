@@ -65,14 +65,19 @@ program
       console.log(`${rows.length} kilter credential(s):`);
       for (const row of rows) {
         const lastSync = row.lastSyncAt ? row.lastSyncAt.toISOString() : 'never';
-        const statusMark =
-          row.syncStatus === 'active'
-            ? '✓'
-            : row.syncStatus === 'expired'
-              ? '↻'
-              : row.syncStatus === 'error'
-                ? '✗'
-                : '○';
+        const resolveStatusMark = () => {
+          if (row.syncStatus === 'active') {
+            return '✓' as const;
+          }
+          if (row.syncStatus === 'expired') {
+            return '↻' as const;
+          }
+          if (row.syncStatus === 'error') {
+            return '✗' as const;
+          }
+          return '○' as const;
+        };
+        const statusMark = resolveStatusMark();
         const err = row.syncError ? ` — ${row.syncError}` : '';
         console.log(`  ${statusMark} ${row.userId.padEnd(36)} ${(row.syncStatus ?? '').padEnd(8)} ${lastSync}${err}`);
       }

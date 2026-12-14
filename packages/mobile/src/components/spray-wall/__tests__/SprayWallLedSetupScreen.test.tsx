@@ -121,8 +121,23 @@ vi.mock('../../../lib/spray/spray-wall-tnut-store', () => ({
 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { count?: number; label?: string }) =>
-      options?.count !== undefined ? `${key}:${options.count}` : options?.label ? `${key}:${options.label}` : key,
+    t: (
+      key: string,
+      options?: {
+        count?: number;
+        label?: string;
+      },
+    ) => {
+      if (options?.count !== undefined) {
+        return `${key}:${options.count}`;
+      } else {
+        if (options?.label) {
+          return `${key}:${options.label}`;
+        } else {
+          return key;
+        }
+      }
+    },
   }),
 }));
 vi.mock('react-native', () => ({

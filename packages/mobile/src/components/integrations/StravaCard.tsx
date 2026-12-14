@@ -117,6 +117,15 @@ export function StravaCard() {
   }
 
   if (!strava?.connected) {
+    const unavailableMessage = () => {
+      if (isError) {
+        return t('integrations.strava.loadFailed');
+      }
+      if (strava?.unavailableReason === 'full') {
+        return t('integrations.strava.full');
+      }
+      return t('integrations.strava.unavailable');
+    };
     return (
       <>
         <View style={[styles.card, styles.paddedCard, cardBackground]}>
@@ -139,13 +148,7 @@ export function StravaCard() {
               {connecting ? <ActivityIndicator color={STRAVA_ORANGE} /> : null}
             </View>
           ) : (
-            <Text variant="body">
-              {isError
-                ? t('integrations.strava.loadFailed')
-                : strava?.unavailableReason === 'full'
-                  ? t('integrations.strava.full')
-                  : t('integrations.strava.unavailable')}
-            </Text>
+            <Text variant="body">{unavailableMessage()}</Text>
           )}
           {isError ? <Button title={tCommon('actions.retry')} variant="text" onPress={() => void refetch()} /> : null}
         </View>

@@ -75,11 +75,13 @@ const SaveSheetRowView = memo(function SaveSheetRowView({
     }
     onPick(row.id);
   }, [onPick, row.id]);
-  const trailing = row.soon ? (
-    <StatusPill label={soonLabel} />
-  ) : row.checked ? (
-    <Icon name="confirm" size={18} color={checkColor} />
-  ) : undefined;
+  const renderTrailing = () => {
+    if (row.soon) {
+      return <StatusPill label={soonLabel} />;
+    }
+    return row.checked ? <Icon name="confirm" size={18} color={checkColor} /> : undefined;
+  };
+  const trailing = renderTrailing();
   return (
     <ListRow
       testID={`create-save-sheet-${row.id}`}

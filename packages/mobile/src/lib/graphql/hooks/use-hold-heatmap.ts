@@ -36,10 +36,19 @@ export function useHoldHeatmap(
   enabled: boolean,
   { withStats = false }: { withStats?: boolean } = {},
 ) {
+  const resolveQueryKey = () => {
+    if (source === 'local') {
+      if (withStats) {
+        return 'stats' as const;
+      }
+      return 'holds' as const;
+    }
+    return 'all' as const;
+  };
   const query = useQuery({
     // The server always answers with everything, so only the phone's answer
     // splits by mode; an admin switching mode reuses the one network entry.
-    queryKey: ['holdHeatmap', source, input, source === 'local' ? (withStats ? 'stats' : 'holds') : 'all'],
+    queryKey: ['holdHeatmap', source, input, resolveQueryKey()],
     queryFn: () => {
       if (source === 'local') {
         // Always explicit: the local resolver reads the grade column when told nothing.

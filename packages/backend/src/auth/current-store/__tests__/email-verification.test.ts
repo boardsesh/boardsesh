@@ -894,12 +894,24 @@ describe('UID-bound email verification in the current PostgreSQL store', () => {
   it.each(['register', 'password', 'verify-email', 'resend-verification'] as const)(
     'rejects missing/v1 JSON versions and mismatched paths for %s before all command writes',
     async (operation) => {
-      const payload =
-        operation === 'password'
-          ? { email: 'candidate@example.test', password }
-          : operation === 'verify-email'
-            ? { token: `ev1_${'A'.repeat(43)}` }
-            : { email: 'candidate@example.test', password };
+      const resolvePayload = () => {
+        if (operation === 'password') {
+          return {
+            email: 'candidate@example.test',
+            password,
+          };
+        }
+        if (operation === 'verify-email') {
+          return {
+            token: `ev1_${'A'.repeat(43)}`,
+          };
+        }
+        return {
+          email: 'candidate@example.test',
+          password,
+        };
+      };
+      const payload = resolvePayload();
       for (const protocolVersion of [undefined, 1]) {
         const command = {
           operation,

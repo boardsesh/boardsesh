@@ -37,11 +37,16 @@ function WallEmptyStateComponent() {
   const sprayLedsEnabled = useSprayWallLedsEnabled(activeBoard?.boardType, activeBoard?.layoutId);
   // A wall device or this phone's LED setup lights the wall, so "this wall has
   // no lights" would be wrong.
-  const body = !ledless
-    ? t('mobile.boardPresence.wallEmptyBody')
-    : boardHasLights(activeBoard) || sprayLedsEnabled
-      ? t('mobile.boardPresence.wallEmptyBodyWallDevice')
-      : t('mobile.boardPresence.wallEmptyBodyNoLeds');
+  const resolveBody = () => {
+    if (!ledless) {
+      return t('mobile.boardPresence.wallEmptyBody');
+    }
+    if (boardHasLights(activeBoard) || sprayLedsEnabled) {
+      return t('mobile.boardPresence.wallEmptyBodyWallDevice');
+    }
+    return t('mobile.boardPresence.wallEmptyBodyNoLeds');
+  };
+  const body = resolveBody();
   const takeVirtualWall = bluetooth?.takeVirtualWall;
 
   const handleConnect = useCallback(() => {
@@ -64,25 +69,33 @@ function WallEmptyStateComponent() {
   // the COPY is right even before the provider mounts. The button still needs
   // something to call, though: rendering one that silently does nothing is worse
   // than rendering none.
-  const action =
-    ledless && takeVirtualWall ? (
-      <Button
-        title={t('mobile.boardPresence.wallEmptyCtaNoLeds')}
-        variant="filled"
-        icon="pin"
-        onPress={handleTakeWall}
-        // The handler stays silent so `takeVirtualWall`'s own hapticLight is
-        // the single buzz for this tap.
-        haptic={false}
-      />
-    ) : !ledless && bluetooth ? (
-      <Button
-        title={t('mobile.boardPresence.wallEmptyCta')}
-        variant="filled"
-        icon="lightbulb"
-        onPress={handleConnect}
-      />
-    ) : undefined;
+  const resolveAction = () => {
+    if (ledless && takeVirtualWall) {
+      return (
+        <Button
+          title={t('mobile.boardPresence.wallEmptyCtaNoLeds')}
+          variant="filled"
+          icon="pin"
+          onPress={handleTakeWall}
+          // The handler stays silent so `takeVirtualWall`'s own hapticLight is
+          // the single buzz for this tap.
+          haptic={false}
+        />
+      );
+    }
+    if (!ledless && bluetooth) {
+      return (
+        <Button
+          title={t('mobile.boardPresence.wallEmptyCta')}
+          variant="filled"
+          icon="lightbulb"
+          onPress={handleConnect}
+        />
+      );
+    }
+    return undefined;
+  };
+  const action = resolveAction();
 
   return (
     <EmptyState

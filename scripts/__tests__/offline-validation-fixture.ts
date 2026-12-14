@@ -1,5 +1,9 @@
 import type { BulkValidationInput, BulkValidationRequest } from '../offline-bulk-validation';
 
+function automaticTrigger(index: number) {
+  return index % 2 === 0 ? ('auto-download-all' as const) : ('adopt-auto' as const);
+}
+
 export function fixture(): BulkValidationInput {
   const releases = (['ios', 'android'] as const).map((platform) => ({
     id: `${platform}-candidate`,
@@ -19,12 +23,7 @@ export function fixture(): BulkValidationInput {
         requestedScopeCount: 1,
         scopeKey: index === 0 ? 'kilter:1:5' : 'tension:1:1',
         boardType: index === 0 ? 'kilter' : 'tension',
-        trigger:
-          cohort === 'deliberate'
-            ? ('download-all' as const)
-            : index % 2 === 0
-              ? ('auto-download-all' as const)
-              : ('adopt-auto' as const),
+        trigger: cohort === 'deliberate' ? ('download-all' as const) : automaticTrigger(index),
         requestedAt: '2027-01-02T00:00:00Z',
         startedAt: '2027-01-02T00:01:00Z',
         startedReleaseId: release.id,

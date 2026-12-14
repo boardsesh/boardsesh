@@ -100,6 +100,118 @@ export function GymWriteAccessSection({ gymUuid }: { gymUuid: string }) {
 
   const isSearching = canUseSearchQuery && (searchResults.isLoading || searchResults.isFetching);
 
+  const renderGrantCandidates = () => {
+    if (isSearching && candidates.length === 0) {
+      return (
+        <View style={styles.searchState}>
+          <ActivityIndicator />
+        </View>
+      );
+    }
+    if (candidates.length === 0) {
+      return (
+        <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.emptyResults}>
+          {t('mobile.gymGrant.noResults')}
+        </Text>
+      );
+    }
+    return candidates.map((person, index) => (
+      <View
+        key={person.id}
+        style={[
+          styles.personRow,
+          index > 0 && {
+            borderTopWidth: StyleSheet.hairlineWidth,
+            borderTopColor: systemColors.separator,
+          },
+        ]}
+      >
+        <Avatar uri={person.avatarUrl} name={person.displayName} size={36} />
+        <View style={styles.personText}>
+          <Text variant="body" numberOfLines={1}>
+            {person.displayName || t('mobile.gymGrant.unknownUser')}
+          </Text>
+        </View>
+        <Button
+          title={t('mobile.gymGrant.grant')}
+          size="small"
+          variant="filled"
+          disabled={mutationPending}
+          loading={grant.isPending}
+          onPress={() => void handleGrant(person.id)}
+          accessibilityLabel={t('mobile.gymGrant.grantFor', {
+            name: person.displayName || t('mobile.gymGrant.unknownUser'),
+          })}
+          style={styles.actionButton}
+        />
+      </View>
+    ));
+  };
+  const renderGrantedMembers = () => {
+    if (membersQuery.isLoading) {
+      return (
+        <View style={styles.searchState}>
+          <ActivityIndicator />
+        </View>
+      );
+    }
+    if (members && members.length > 0) {
+      return (
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: systemColors.secondaryBackground,
+            },
+          ]}
+        >
+          {members.map((member, index) => (
+            <View
+              key={member.userId}
+              style={[
+                styles.personRow,
+                index > 0 && {
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                  borderTopColor: systemColors.separator,
+                },
+              ]}
+            >
+              <Avatar uri={member.avatarUrl} name={member.displayName} size={36} />
+              <View style={styles.personText}>
+                <Text variant="body" numberOfLines={1}>
+                  {member.displayName || t('mobile.gymGrant.unknownUser')}
+                </Text>
+                <Text variant="footnote" color={systemColors.secondaryLabel}>
+                  {roleLabel(member.role, t)}
+                </Text>
+              </View>
+              {member.role === 'editor' ? (
+                <Button
+                  title={t('mobile.gymGrant.revoke')}
+                  size="small"
+                  variant="outlined"
+                  role="destructive"
+                  tintColor={brandColors.error}
+                  disabled={mutationPending}
+                  loading={revoke.isPending}
+                  onPress={() => void handleRevoke(member.userId)}
+                  accessibilityLabel={t('mobile.gymGrant.revokeFor', {
+                    name: member.displayName || t('mobile.gymGrant.unknownUser'),
+                  })}
+                  style={styles.actionButton}
+                />
+              ) : null}
+            </View>
+          ))}
+        </View>
+      );
+    }
+    return (
+      <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.emptyResults}>
+        {t('mobile.gymGrant.membersEmpty')}
+      </Text>
+    );
+  };
   return (
     <View style={styles.section}>
       <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.sectionLabel}>
@@ -138,97 +250,14 @@ export function GymWriteAccessSection({ gymUuid }: { gymUuid: string }) {
 
       {canUseSearchQuery ? (
         <View style={[styles.card, { backgroundColor: systemColors.secondaryBackground }]}>
-          {isSearching && candidates.length === 0 ? (
-            <View style={styles.searchState}>
-              <ActivityIndicator />
-            </View>
-          ) : candidates.length === 0 ? (
-            <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.emptyResults}>
-              {t('mobile.gymGrant.noResults')}
-            </Text>
-          ) : (
-            candidates.map((person, index) => (
-              <View
-                key={person.id}
-                style={[
-                  styles.personRow,
-                  index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: systemColors.separator },
-                ]}
-              >
-                <Avatar uri={person.avatarUrl} name={person.displayName} size={36} />
-                <View style={styles.personText}>
-                  <Text variant="body" numberOfLines={1}>
-                    {person.displayName || t('mobile.gymGrant.unknownUser')}
-                  </Text>
-                </View>
-                <Button
-                  title={t('mobile.gymGrant.grant')}
-                  size="small"
-                  variant="filled"
-                  disabled={mutationPending}
-                  loading={grant.isPending}
-                  onPress={() => void handleGrant(person.id)}
-                  accessibilityLabel={t('mobile.gymGrant.grantFor', {
-                    name: person.displayName || t('mobile.gymGrant.unknownUser'),
-                  })}
-                  style={styles.actionButton}
-                />
-              </View>
-            ))
-          )}
+          {renderGrantCandidates()}
         </View>
       ) : null}
 
       <Text variant="footnote" color={systemColors.secondaryLabel} style={[styles.sectionLabel, styles.rosterLabel]}>
         {t('mobile.gymGrant.membersTitle')}
       </Text>
-      {membersQuery.isLoading ? (
-        <View style={styles.searchState}>
-          <ActivityIndicator />
-        </View>
-      ) : members && members.length > 0 ? (
-        <View style={[styles.card, { backgroundColor: systemColors.secondaryBackground }]}>
-          {members.map((member, index) => (
-            <View
-              key={member.userId}
-              style={[
-                styles.personRow,
-                index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: systemColors.separator },
-              ]}
-            >
-              <Avatar uri={member.avatarUrl} name={member.displayName} size={36} />
-              <View style={styles.personText}>
-                <Text variant="body" numberOfLines={1}>
-                  {member.displayName || t('mobile.gymGrant.unknownUser')}
-                </Text>
-                <Text variant="footnote" color={systemColors.secondaryLabel}>
-                  {roleLabel(member.role, t)}
-                </Text>
-              </View>
-              {member.role === 'editor' ? (
-                <Button
-                  title={t('mobile.gymGrant.revoke')}
-                  size="small"
-                  variant="outlined"
-                  role="destructive"
-                  tintColor={brandColors.error}
-                  disabled={mutationPending}
-                  loading={revoke.isPending}
-                  onPress={() => void handleRevoke(member.userId)}
-                  accessibilityLabel={t('mobile.gymGrant.revokeFor', {
-                    name: member.displayName || t('mobile.gymGrant.unknownUser'),
-                  })}
-                  style={styles.actionButton}
-                />
-              ) : null}
-            </View>
-          ))}
-        </View>
-      ) : (
-        <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.emptyResults}>
-          {t('mobile.gymGrant.membersEmpty')}
-        </Text>
-      )}
+      {renderGrantedMembers()}
     </View>
   );
 }

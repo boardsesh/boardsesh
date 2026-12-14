@@ -190,6 +190,44 @@ export default function AllPlaylistsScreen() {
   const showInitialSpinner = isLoading && playlists.length === 0;
   const showDrainingFooter = isLoadingMore;
 
+  const resolveListEmptyComponent = () => {
+    if (playlists.length > 0) {
+      return t('library.allPlaylists.noResults', {
+        query: query.trim(),
+      });
+    }
+    if (source === 'SAVED') {
+      return t('save.library.savedEmptyTitle');
+    }
+    return t('library.empty.title');
+  };
+  const resolveListFooterComponent = () => {
+    if (hasLoadMoreError) {
+      return (
+        <PressableSurface
+          style={styles.footer}
+          onPress={retryLoadMore}
+          accessibilityRole="button"
+          accessibilityLabel={`${t('library.allPlaylists.loadMoreError')} ${t('library.errors.tryAgain')}`}
+        >
+          <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.footerError}>
+            {t('library.allPlaylists.loadMoreError')}
+          </Text>
+          <Text emphasized variant="subheadline" color={systemColors.accent} style={styles.footerRetry}>
+            {t('library.errors.tryAgain')}
+          </Text>
+        </PressableSurface>
+      );
+    }
+    if (showDrainingFooter) {
+      return (
+        <View style={styles.footer}>
+          <ActivityIndicator size="small" />
+        </View>
+      );
+    }
+    return undefined;
+  };
   return (
     <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
       <ReadableColumn style={styles.readableViewport}>
@@ -250,11 +288,7 @@ export default function AllPlaylistsScreen() {
               <View style={[styles.centered, styles.emptyBlock]}>
                 <Icon name="playlist" size={48} color={systemColors.tertiaryLabel} />
                 <Text variant="headline" style={styles.stateTitle}>
-                  {playlists.length > 0
-                    ? t('library.allPlaylists.noResults', { query: query.trim() })
-                    : source === 'SAVED'
-                      ? t('save.library.savedEmptyTitle')
-                      : t('library.empty.title')}
+                  {resolveListEmptyComponent()}
                 </Text>
                 {playlists.length === 0 ? (
                   <Text variant="subheadline" style={styles.stateSubtitle}>
@@ -263,27 +297,7 @@ export default function AllPlaylistsScreen() {
                 ) : null}
               </View>
             }
-            ListFooterComponent={
-              hasLoadMoreError ? (
-                <PressableSurface
-                  style={styles.footer}
-                  onPress={retryLoadMore}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${t('library.allPlaylists.loadMoreError')} ${t('library.errors.tryAgain')}`}
-                >
-                  <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.footerError}>
-                    {t('library.allPlaylists.loadMoreError')}
-                  </Text>
-                  <Text emphasized variant="subheadline" color={systemColors.accent} style={styles.footerRetry}>
-                    {t('library.errors.tryAgain')}
-                  </Text>
-                </PressableSurface>
-              ) : showDrainingFooter ? (
-                <View style={styles.footer}>
-                  <ActivityIndicator size="small" />
-                </View>
-              ) : undefined
-            }
+            ListFooterComponent={resolveListFooterComponent()}
           />
         )}
       </ReadableColumn>

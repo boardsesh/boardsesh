@@ -1529,12 +1529,16 @@ export function buildCacheKey(
   // but a Boardsesh render with no frames still paints the veil and the field
   // wash, so THAT half must survive rather than being thrown away with it.
   const boardHalf = boardRenderSignatureHalf(renderSignature);
-  const effectiveRenderSignature =
-    frames.length === 0
-      ? boardHalf
-        ? `${DEFAULT_HOLD_COLOR_SIGNATURE}.${boardHalf}`
-        : DEFAULT_HOLD_COLOR_SIGNATURE
-      : renderSignature;
+  const resolveEffectiveRenderSignature = () => {
+    if (frames.length === 0) {
+      if (boardHalf) {
+        return `${DEFAULT_HOLD_COLOR_SIGNATURE}.${boardHalf}`;
+      }
+      return DEFAULT_HOLD_COLOR_SIGNATURE;
+    }
+    return renderSignature;
+  };
+  const effectiveRenderSignature = resolveEffectiveRenderSignature();
   const framesHash =
     effectiveRenderSignature === DEFAULT_HOLD_COLOR_SIGNATURE
       ? fnv1aHex(frames)
@@ -2411,14 +2415,21 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
 
   // A stationary carousel must wait for geometry/capability discovery rather
   // than permanently latching its PNG fallback during the first render.
-  const gpuStatus: 'loading' | 'unavailable' | 'ready' = gpuConfigJson
-    ? 'ready'
-    : gpuSurface &&
-        (!!flatFrames || gpuAllowEmpty) &&
-        requestedBoardRenderMode(boardRenderSettings, boardRenderDefault) === 'aura' &&
-        (boardArtChunkPending || getBoardseshRendererSupport() === null || gpuFailureStatus === 'loading')
-      ? 'loading'
-      : 'unavailable';
+  const resolveGpuStatus = (): 'loading' | 'unavailable' | 'ready' => {
+    if (gpuConfigJson) {
+      return 'ready' as const;
+    }
+    if (
+      gpuSurface &&
+      (!!flatFrames || gpuAllowEmpty) &&
+      requestedBoardRenderMode(boardRenderSettings, boardRenderDefault) === 'aura' &&
+      (boardArtChunkPending || getBoardseshRendererSupport() === null || gpuFailureStatus === 'loading')
+    ) {
+      return 'loading' as const;
+    }
+    return 'unavailable' as const;
+  };
+  const gpuStatus: 'loading' | 'unavailable' | 'ready' = resolveGpuStatus();
 
   // Names the live GPU drawing (everything `gpuStaticConfig` is built from) in
   // a short string, for the process-warm registry: O(1) to look up, unlike the
@@ -2567,15 +2578,29 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
   // exactly its inputs so both failure paths report the same board, and so the
   // overlay-error callback's identity only moves when the board really changes.
   const failureTelemetryContext = useMemo<RenderFailureTelemetryContext>(
-    () => ({
-      boardName,
-      layoutId,
-      sizeId,
-      effective: effectiveRenderSettings,
-      surface: playSurface ? 'play' : prefetch ? 'prefetch' : filledStyle ? 'thumbnail' : 'full',
-      renderWidth: renderWidth ?? null,
-      framesLength: frames.length,
-    }),
+    () => {
+      const resolveSurface = () => {
+        if (playSurface) {
+          return 'play' as const;
+        }
+        if (prefetch) {
+          return 'prefetch' as const;
+        }
+        if (filledStyle) {
+          return 'thumbnail' as const;
+        }
+        return 'full' as const;
+      };
+      return {
+        boardName,
+        layoutId,
+        sizeId,
+        effective: effectiveRenderSettings,
+        surface: resolveSurface(),
+        renderWidth: renderWidth ?? null,
+        framesLength: frames.length,
+      };
+    },
     // `frames`, not `frames.length`: the memo only captures the length, but the
     // effect below already depends on the whole string, so keying on the length
     // would save nothing and would put a `.length` dep in a hot hook — the one
@@ -2965,13 +2990,19 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
     // thumbnails, and a request this surface abandons (the cleanup below) before
     // its turn is never asked for at all. The config JSON is built inside
     // `start`, so an abandoned request never pays for it either.
-    const renderPriority: RenderPriority = playSurface
-      ? 'play'
-      : prefetch
-        ? 'prefetch'
-        : filledStyle
-          ? 'thumbnail'
-          : 'full';
+    const resolveRenderPriority = (): RenderPriority => {
+      if (playSurface) {
+        return 'play' as const;
+      }
+      if (prefetch) {
+        return 'prefetch' as const;
+      }
+      if (filledStyle) {
+        return 'thumbnail' as const;
+      }
+      return 'full' as const;
+    };
+    const renderPriority: RenderPriority = resolveRenderPriority();
     const renderRequest = requestRender(currentCacheKey, renderPriority, () =>
       getOrStartInflightRender(currentCacheKey, () => {
         const configJson = JSON.stringify({

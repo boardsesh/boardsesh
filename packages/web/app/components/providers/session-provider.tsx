@@ -443,15 +443,29 @@ export default function SessionProviderWrapper({
     void getSession().catch(() => {});
   }, [enableExpoAuthBridge, session, settled]);
 
-  const context = useMemo<SessionContextValue>(
-    () =>
-      retired
-        ? { data: null, status: 'loading', update }
-        : session
-          ? { data: session, status: 'authenticated', update }
-          : { data: null, status: settled ? 'unauthenticated' : 'loading', update },
-    [retired, session, settled, update],
-  );
+  const context = useMemo<SessionContextValue>(() => {
+    if (retired) {
+      return {
+        data: null,
+        status: 'loading',
+        update,
+      };
+    } else {
+      if (session) {
+        return {
+          data: session,
+          status: 'authenticated',
+          update,
+        };
+      } else {
+        return {
+          data: null,
+          status: settled ? 'unauthenticated' : 'loading',
+          update,
+        };
+      }
+    }
+  }, [retired, session, settled, update]);
 
   return <SessionContext.Provider value={context}>{children}</SessionContext.Provider>;
 }

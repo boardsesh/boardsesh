@@ -407,6 +407,18 @@ export function buildLogbookCapsules(input: LogbookCapsuleInput, t: YouT): Capsu
       case 'grade':
       case 'angle': {
         const expanded = openRail === kind;
+        const resolveAccessibilityHint = () => {
+          if (kind === 'grade') {
+            if (expanded) {
+              return t('mobile.logbook.capsules.gradeCloseHint');
+            }
+            return t('mobile.logbook.capsules.gradeOpenHint');
+          }
+          if (expanded) {
+            return t('mobile.logbook.capsules.angleCloseHint');
+          }
+          return t('mobile.logbook.capsules.angleOpenHint');
+        };
         capsules.push({
           kind: 'rail',
           key: kind,
@@ -414,14 +426,7 @@ export function buildLogbookCapsules(input: LogbookCapsuleInput, t: YouT): Capsu
           active,
           expanded,
           onPress: () => onToggleRail(kind),
-          accessibilityHint:
-            kind === 'grade'
-              ? expanded
-                ? t('mobile.logbook.capsules.gradeCloseHint')
-                : t('mobile.logbook.capsules.gradeOpenHint')
-              : expanded
-                ? t('mobile.logbook.capsules.angleCloseHint')
-                : t('mobile.logbook.capsules.angleOpenHint'),
+          accessibilityHint: resolveAccessibilityHint(),
         });
         break;
       }

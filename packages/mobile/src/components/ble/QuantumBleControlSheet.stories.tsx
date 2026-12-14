@@ -124,12 +124,12 @@ function QuantumSheetScene({ state, onReady, onError }: StoryRenderControls & { 
   );
   const subject = quantumLightSubject(state.climbUuid, state.target !== null, state.targetError);
   // The host reads the subject key when the pick rejects, after the queue move that caused it.
-  const failure: QuantumSheetFailure | null =
-    state.failed === 'pick'
-      ? { action: 'pick', lightSubjectKey: subject.key }
-      : state.failed
-        ? { action: state.failed }
-        : null;
+  let failure: QuantumSheetFailure | null = null;
+  if (state.failed === 'pick') {
+    failure = { action: 'pick', lightSubjectKey: subject.key };
+  } else if (state.failed) {
+    failure = { action: state.failed };
+  }
   return (
     <FeatureFlagsProvider flags={QUANTUM_FLAGS}>
       <PlayerScene fixture={QUANTUM_FIXTURE} onReady={handleBackdropReady} onError={onError} />

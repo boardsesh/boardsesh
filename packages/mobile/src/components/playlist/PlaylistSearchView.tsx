@@ -280,43 +280,65 @@ export function PlaylistSearchView({
     ],
   );
 
-  const listEmpty =
-    listState.kind === 'offline' ? (
-      <OfflineState reason={listState.reason} onRetry={onRetry} />
-    ) : listState.kind === 'loading' ? (
-      <View style={styles.loading}>
-        <ActivityIndicator size="large" />
-      </View>
-    ) : listState.kind === 'error' ? (
-      <EmptyState
-        size="section"
-        title={t('library.search.errorTitle')}
-        body={t('library.community.errors.loadDescription')}
-        actions={<Button title={t('library.errors.tryAgain')} variant="outlined" size="small" onPress={onRetry} />}
-      />
-    ) : listState.kind === 'empty' ? (
-      <EmptyState
-        size="section"
-        icon="search"
-        title={t('library.search.noPlaylistsTitle', { query })}
-        body={t('library.search.noPlaylistsBody')}
-      />
-    ) : null;
-
-  const listFooter =
-    footer === 'loadMoreError' ? (
-      <View style={styles.footer}>
-        <TextAction
-          label={t('library.errors.tryAgain')}
-          accessibilityLabel={`${t('library.community.loadMoreError')} ${t('library.errors.tryAgain')}`}
-          onPress={onRetryLoadMore}
+  const resolveListEmpty = () => {
+    if (listState.kind === 'offline') {
+      return <OfflineState reason={listState.reason} onRetry={onRetry} />;
+    }
+    if (listState.kind === 'loading') {
+      return (
+        <View style={styles.loading}>
+          <ActivityIndicator size="large" />
+        </View>
+      );
+    }
+    if (listState.kind === 'error') {
+      return (
+        <EmptyState
+          size="section"
+          title={t('library.search.errorTitle')}
+          body={t('library.community.errors.loadDescription')}
+          actions={<Button title={t('library.errors.tryAgain')} variant="outlined" size="small" onPress={onRetry} />}
         />
-      </View>
-    ) : footer === 'loadingMore' ? (
-      <View style={styles.footer}>
-        <ActivityIndicator size="small" />
-      </View>
-    ) : null;
+      );
+    }
+    if (listState.kind === 'empty') {
+      return (
+        <EmptyState
+          size="section"
+          icon="search"
+          title={t('library.search.noPlaylistsTitle', {
+            query,
+          })}
+          body={t('library.search.noPlaylistsBody')}
+        />
+      );
+    }
+    return null;
+  };
+  const listEmpty = resolveListEmpty();
+
+  const resolveListFooter = () => {
+    if (footer === 'loadMoreError') {
+      return (
+        <View style={styles.footer}>
+          <TextAction
+            label={t('library.errors.tryAgain')}
+            accessibilityLabel={`${t('library.community.loadMoreError')} ${t('library.errors.tryAgain')}`}
+            onPress={onRetryLoadMore}
+          />
+        </View>
+      );
+    }
+    if (footer === 'loadingMore') {
+      return (
+        <View style={styles.footer}>
+          <ActivityIndicator size="small" />
+        </View>
+      );
+    }
+    return null;
+  };
+  const listFooter = resolveListFooter();
 
   return (
     <View style={[styles.flex, { backgroundColor: systemColors.background }]}>

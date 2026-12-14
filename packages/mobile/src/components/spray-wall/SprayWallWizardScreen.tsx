@@ -1580,11 +1580,25 @@ export function SprayWallWizardScreen({
   // The X stays live through the machine's own requests: there, leaving is the
   // guard's question to ask. A training switch flip holds the X as well, since
   // it is over in seconds and its answer shows on this step.
-  const headerLeading: HeaderLeadingAction | null = childOwnsHeader
-    ? null
-    : backStaysInFlow
-      ? { kind: 'back', onPress: goBack, disabled: busy, accessibilityLabel: t('sprayWizard.back') }
-      : { kind: 'close', onPress: exitFlow, disabled: consentSaving };
+  const resolveHeaderLeading = (): HeaderLeadingAction | null => {
+    if (childOwnsHeader) {
+      return null;
+    }
+    if (backStaysInFlow) {
+      return {
+        kind: 'back',
+        onPress: goBack,
+        disabled: busy,
+        accessibilityLabel: t('sprayWizard.back'),
+      };
+    }
+    return {
+      kind: 'close',
+      onPress: exitFlow,
+      disabled: consentSaving,
+    };
+  };
+  const headerLeading: HeaderLeadingAction | null = resolveHeaderLeading();
 
   const publishRunning = state.publish.running;
   const detailsSaving = state.details.saving;
@@ -1663,7 +1677,16 @@ export function SprayWallWizardScreen({
   const showsTitle = state.step === 'resuming' || state.step === countedSteps[0];
   const screenTitle = resetOfWallUuid != null ? t('sprayWizard.reset.screenTitle') : t('sprayWizard.screenTitle');
   const detailsTitle = t('sprayWizard.details.title');
-  const barTitle = state.step === 'details' ? detailsTitle : showsTitle ? screenTitle : '';
+  const resolveBarTitle = () => {
+    if (state.step === 'details') {
+      return detailsTitle;
+    }
+    if (showsTitle) {
+      return screenTitle;
+    }
+    return '' as const;
+  };
+  const barTitle = resolveBarTitle();
   useLayoutEffect(() => {
     navigation.setOptions({ title: barTitle });
   }, [navigation, barTitle]);
@@ -1854,15 +1877,22 @@ export function SprayWallWizardScreen({
 
   const isResetRun = resetOfWallUuid != null;
   const photo = state.photo;
-  const tileTitle = photo
-    ? t('sprayWizard.photo.tileLabel')
-    : isResetRun
-      ? cameraAvailable
-        ? t('sprayWizard.reset.heroTitle')
-        : t('sprayWizard.reset.heroTitleLibrary')
-      : cameraAvailable
-        ? t('sprayWizard.photo.heroTitle')
-        : t('sprayWizard.photo.heroTitleLibrary');
+  const resolveTileTitle = () => {
+    if (photo) {
+      return t('sprayWizard.photo.tileLabel');
+    }
+    if (isResetRun) {
+      if (cameraAvailable) {
+        return t('sprayWizard.reset.heroTitle');
+      }
+      return t('sprayWizard.reset.heroTitleLibrary');
+    }
+    if (cameraAvailable) {
+      return t('sprayWizard.photo.heroTitle');
+    }
+    return t('sprayWizard.photo.heroTitleLibrary');
+  };
+  const tileTitle = resolveTileTitle();
   const tileBody = cameraAvailable ? t('sprayWizard.photo.heroBody') : t('sprayWizard.photo.heroBodyLibrary');
   // 4:3 while empty; the photo's own shape once picked, never past 55% of
   // the window, so the actions under it stay on screen.
@@ -1877,6 +1907,63 @@ export function SprayWallWizardScreen({
     }),
   };
 
+  const renderPhotoReplacementActions = () => {
+    if (photo) {
+      return (
+        // Crop happens before the upload, so the server only ever sees
+        // the cropped file.
+        <View style={styles.photoActions}>
+          <Button
+            title={t('sprayWizard.photo.adjust')}
+            icon="crop.free"
+            variant="tonal"
+            size="small"
+            onPress={openAdjust}
+            disabled={photoControlsBusy}
+            testID="spray-photo-adjust"
+          />
+          {/* The way the photo came in: Retake opens the camera, so it is
+                  offered only for a camera shot (and only on a binary whose
+                  Info.plist declares the camera: on an older one iOS does not
+                  deny the request, it terminates). A library pick changes it
+                  from the library. */}
+          {cameraAvailable && photo.source === 'camera' ? (
+            <Button
+              title={t('sprayWizard.photo.retake')}
+              icon="camera"
+              variant="tonal"
+              size="small"
+              onPress={() => void pickPhoto('camera')}
+              disabled={photoControlsBusy}
+              testID="spray-photo-retake"
+            />
+          ) : (
+            <Button
+              title={t('sprayWizard.photo.change')}
+              icon="photo"
+              variant="tonal"
+              size="small"
+              onPress={() => void pickPhoto('library')}
+              disabled={photoControlsBusy}
+              testID="spray-photo-change"
+            />
+          )}
+        </View>
+      );
+    }
+    if (cameraAvailable) {
+      return (
+        <Button
+          title={t('sprayWizard.photo.fromLibrary')}
+          variant="text"
+          onPress={() => void pickPhoto('library')}
+          disabled={photoControlsBusy}
+          testID="spray-photo-library"
+        />
+      );
+    }
+    return null;
+  };
   return (
     <ScrollView
       style={styles.flex}
@@ -1954,55 +2041,7 @@ export function SprayWallWizardScreen({
             )}
           </PressableSurface>
 
-          {photo ? (
-            // Crop happens before the upload, so the server only ever sees
-            // the cropped file.
-            <View style={styles.photoActions}>
-              <Button
-                title={t('sprayWizard.photo.adjust')}
-                icon="crop.free"
-                variant="tonal"
-                size="small"
-                onPress={openAdjust}
-                disabled={photoControlsBusy}
-                testID="spray-photo-adjust"
-              />
-              {/* The way the photo came in: Retake opens the camera, so it is
-                  offered only for a camera shot (and only on a binary whose
-                  Info.plist declares the camera: on an older one iOS does not
-                  deny the request, it terminates). A library pick changes it
-                  from the library. */}
-              {cameraAvailable && photo.source === 'camera' ? (
-                <Button
-                  title={t('sprayWizard.photo.retake')}
-                  icon="camera"
-                  variant="tonal"
-                  size="small"
-                  onPress={() => void pickPhoto('camera')}
-                  disabled={photoControlsBusy}
-                  testID="spray-photo-retake"
-                />
-              ) : (
-                <Button
-                  title={t('sprayWizard.photo.change')}
-                  icon="photo"
-                  variant="tonal"
-                  size="small"
-                  onPress={() => void pickPhoto('library')}
-                  disabled={photoControlsBusy}
-                  testID="spray-photo-change"
-                />
-              )}
-            </View>
-          ) : cameraAvailable ? (
-            <Button
-              title={t('sprayWizard.photo.fromLibrary')}
-              variant="text"
-              onPress={() => void pickPhoto('library')}
-              disabled={photoControlsBusy}
-              testID="spray-photo-library"
-            />
-          ) : null}
+          {renderPhotoReplacementActions()}
 
           {isResetRun ? (
             <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.centered}>

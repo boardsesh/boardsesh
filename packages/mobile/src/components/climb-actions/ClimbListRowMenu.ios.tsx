@@ -237,6 +237,17 @@ const LiftedMenuAction = React.memo(function LiftedMenuAction({
 }) {
   const { systemColors } = useTheme();
   const color = row.destructive ? systemColors.error : systemColors.label;
+  const resolveLiftedMenuAction = () => {
+    if (row.selected) {
+      return <SymbolView name="checkmark" size={19} tintColor={color} />;
+    }
+    if (row.systemIcon) {
+      return (
+        <SymbolView name={row.systemIcon as ComponentProps<typeof SymbolView>['name']} size={21} tintColor={color} />
+      );
+    }
+    return null;
+  };
   return (
     <View>
       {row.dividerBefore ? <View style={[styles.groupDivider, { backgroundColor: systemColors.separator }]} /> : null}
@@ -254,11 +265,7 @@ const LiftedMenuAction = React.memo(function LiftedMenuAction({
         <Text color={color} style={styles.actionLabel}>
           {row.label}
         </Text>
-        {row.selected ? (
-          <SymbolView name="checkmark" size={19} tintColor={color} />
-        ) : row.systemIcon ? (
-          <SymbolView name={row.systemIcon as ComponentProps<typeof SymbolView>['name']} size={21} tintColor={color} />
-        ) : null}
+        {resolveLiftedMenuAction()}
       </StaticPressableSurface>
     </View>
   );
