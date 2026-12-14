@@ -6,8 +6,11 @@
 // Grades are NOT layed out here: they repeat across neighbouring bars and read
 // better thinned out than rotated (#4164), which is `grade-bar-labels.ts`.
 import { describe, expect, it } from 'vitest';
-import { computeBarTopLabelLayout, longestBarValue } from '../bar-top-label';
-import { estimateLabelWidth } from '../label-metrics';
+import { computeBarTopLabelLayout, longestBarValue, valueRangeWithLabelRoom } from '../bar-top-label';
+import { CHART_LABEL_LINE_HEIGHT, estimateLabelWidth } from '../label-metrics';
+
+/** A one-line label: its line plus the 2px gap to the bar. */
+const FLAT_LABEL_EXTENT = CHART_LABEL_LINE_HEIGHT + 2;
 
 describe('longestBarValue', () => {
   it('picks the value with the most digits, not the largest', () => {
@@ -43,7 +46,7 @@ describe('computeBarTopLabelLayout', () => {
     expect(layout.rotated).toBe(false);
     expect(layout.width).toBe(13);
     expect(layout.left).toBe(0);
-    expect(layout.headroom).toBe(0);
+    expect(layout.extent).toBe(FLAT_LABEL_EXTENT);
   });
 
   it('borrows the gap beside the bar when that is enough room', () => {
@@ -65,17 +68,40 @@ describe('computeBarTopLabelLayout', () => {
     expect(layout.left).toBeLessThan(0);
     // Rotation pivots on the centre, so the label is lifted clear of the bar.
     expect(layout.marginBottom).toBeGreaterThan(2);
-    expect(layout.headroom).toBeGreaterThan(0);
+    // Stood on end, it reaches as high above the bar as the text is wide.
+    expect(layout.extent).toBe(estimateLabelWidth('128') + 2);
   });
 
   it('does not rotate the same count once the chart is zoomed and bars are wide', () => {
     const layout = computeBarTopLabelLayout('128', 40, 46);
     expect(layout.rotated).toBe(false);
-    expect(layout.headroom).toBe(0);
+    expect(layout.extent).toBe(FLAT_LABEL_EXTENT);
   });
 
   it('rotates at a bar width that was fine, once accessibility text scales up', () => {
     expect(computeBarTopLabelLayout('128', 24, 30, 1).rotated).toBe(false);
     expect(computeBarTopLabelLayout('128', 24, 30, 1.5).rotated).toBe(true);
+  });
+});
+
+describe('valueRangeWithLabelRoom', () => {
+  it('stretches the range just enough to keep the label inside the plot', () => {
+    // 122px plot, 18px label: the tallest bar gets 104px, so 3 maps to 3 * 122 / 104.
+    const range = valueRangeWithLabelRoom(3, 122, 18);
+    expect(range).toBeCloseTo((3 * 122) / 104);
+    expect((122 * 3) / range).toBeCloseTo(104);
+  });
+
+  it('scales the same way for a big logbook, so 300 sends fill the plot like 3', () => {
+    expect(valueRangeWithLabelRoom(300, 122, 18) / 300).toBeCloseTo(valueRangeWithLabelRoom(3, 122, 18) / 3);
+  });
+
+  it('never gives the label more than half the plot', () => {
+    expect(valueRangeWithLabelRoom(10, 40, 35)).toBe(20);
+  });
+
+  it('falls back to the raw maximum when there is no plot or no data', () => {
+    expect(valueRangeWithLabelRoom(5, 0, 18)).toBe(5);
+    expect(valueRangeWithLabelRoom(0, 122, 18)).toBe(1);
   });
 });

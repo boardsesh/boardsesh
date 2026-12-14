@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, ne, sql } from 'drizzle-orm';
 import * as dbSchema from '@boardsesh/db/schema';
 import { withSerialPlan } from '@boardsesh/db/queries';
 import type { ProfileTickFact } from '@boardsesh/profile-stats';
@@ -74,6 +74,23 @@ function finiteOrNull(value: number | string | null): number | null {
 export async function selectProfileTickFacts(userId: string, viewerUserId: string | null): Promise<ProfileFactRow[]> {
   const rows = await withSerialPlan(db, (tx) => profileTickFactsQuery(tx, userId, viewerUserId));
   return rows.map(toFactRow);
+}
+
+/**
+ * Whether the climber has ANY tick that came from somewhere else (an Aurora or
+ * Kilter pull, an export or a MoonBoard import), on any board and any date. The
+ * Profile's import hint asks this of the account, never of the scope on screen:
+ * an empty December says nothing about a logbook brought over last year. One
+ * indexed probe on the user's ticks that stops at the first match, and it does
+ * not go through the 20,000-tick cap the facts read has.
+ */
+export async function hasImportedTicks(userId: string): Promise<boolean> {
+  const [match] = await db
+    .select({ uuid: ticks.uuid })
+    .from(ticks)
+    .where(and(eq(ticks.userId, userId), ne(ticks.origin, 'native')))
+    .limit(1);
+  return match !== undefined;
 }
 
 /** The select alone, on any executor: the resolver's transaction, or a plan check. */

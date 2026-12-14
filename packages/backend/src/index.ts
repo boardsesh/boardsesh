@@ -23,6 +23,7 @@ import { db } from './db/client';
 import { startPopularBoardConfigsRefresh } from './services/popular-board-configs';
 import { startClimbPopularityRefresh } from './services/climb-popularity-refresh';
 import { startDirectoryReportSweep } from './services/directory-report-sweep';
+import { startLogbookArrivalSweep } from './services/logbook-import/arrival-sweep';
 import { startDirectoryReportsFlagRefresh } from './services/directory-reports-flag';
 import { logPartnerRegistrationStateAtBoot } from './services/partner-registration-flag';
 import { startPlaylistGradeSummaryRefresh } from './services/playlist-grade-summary-refresh';
@@ -106,6 +107,11 @@ async function main() {
   // registers it: no reminders, no hand-off to the admin queue, no digest.
   await startDirectoryReportSweep(jobQueue).catch((error: unknown) => {
     logger.error('[DirectoryReports] Could not register the sweep job', { error });
+  });
+  // Not fatal: without the sweep, finished logbook imports send no "logbook is in"
+  // push until a replica registers it. The imports themselves are unaffected.
+  await startLogbookArrivalSweep(jobQueue).catch((error: unknown) => {
+    logger.error('[LogbookArrival] Could not register the sweep job', { error });
   });
   // Not fatal: without the job, summaries still follow every climb added or
   // removed through the app; only upstream grade drift and synced circuits wait.

@@ -2,6 +2,30 @@
 
 import { parseBuildTag, parseReleaseTag } from './release-tags.ts';
 
+export const ENVIRONMENT_KEYS = [
+  'EXPO_PUBLIC_BACKEND_URL',
+  'EXPO_PUBLIC_WS_URL',
+  'EXPO_PUBLIC_WEB_URL',
+  'EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID',
+  'EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID',
+  'EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID',
+  'EXPO_PUBLIC_SENTRY_DSN',
+  'EXPO_PUBLIC_POSTHOG_KEY',
+  'EXPO_PUBLIC_SNAPSHOT_BASE_URL',
+  'EXPO_PUBLIC_USE_RN_FETCH',
+] as const;
+
+// #8515 changed only braces in the fingerprint config and two plugins. Keep the expired
+// upload reserved, but coordinate against the exact accepted pair on 2.8.3.
+// The coordinator still resolves and compares both full fingerprints.
+export const EXPIRED_NATIVE_STAMP = 'c9b7614e1c80c909c959632f5374876a6667b3f7';
+export function activeNativeStampSha(candidate: string, marketingVersion: () => string): string {
+  if (candidate === EXPIRED_NATIVE_STAMP && marketingVersion() === '2.8.3') {
+    return 'c83ff447f3e385053f91ad93a5698907e098f1db';
+  }
+  return candidate;
+}
+
 export const NATIVE_BASELINE_TAG = 'release/native-baseline';
 export const NATIVE_STAMP_MARKER = 'Native-Release: version-bump';
 export const NATIVE_ADOPTION_MARKER = 'Native-Release: version-adoption';

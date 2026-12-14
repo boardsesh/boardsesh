@@ -9,19 +9,34 @@ const settings = vi.hoisted(() => ({
   values: new Map<string, unknown>(),
 }));
 const analytics = vi.hoisted(() => ({ trackSettingChanged: vi.fn() }));
+const flags = vi.hoisted(() => ({ logbookImport: false }));
 vi.mock('../../../hooks/use-window-bottom-inset', () => ({ useWindowBottomInset: () => 0 }));
-vi.mock('../../../settings/hooks', () => ({
-  subscribeSettings: (listener: (change: SettingsChange) => void) => {
+vi.mock('../../../settings/hooks', async () => {
+  const { useCallback, useSyncExternalStore } = await import('react');
+  const subscribeSettings = (listener: (change: SettingsChange) => void) => {
     settings.listeners.add(listener);
     return () => settings.listeners.delete(listener);
-  },
-  getSetting: (key: string) => settings.values.get(key) ?? null,
-  setSetting: (key: string, value: unknown) => {
+  };
+  const setSetting = (key: string, value: unknown) => {
     settings.values.set(key, value);
     for (const listener of settings.listeners) {
       listener({ kind: 'setting', key: key as never });
     }
-  },
+  };
+  return {
+    subscribeSettings,
+    getSetting: (key: string) => settings.values.get(key) ?? null,
+    setSetting,
+    // Boolean switches only here; an unset one reads as on, like its default.
+    useSetting: (key: string) => {
+      const value = useSyncExternalStore(subscribeSettings, () => settings.values.get(key) ?? true);
+      const setValue = useCallback((next: unknown) => setSetting(key, next), [key]);
+      return [value, setValue];
+    },
+  };
+});
+vi.mock('../../../lib/logbook-import/logbook-import-flag', () => ({
+  useLogbookImportOnboardingEnabled: () => flags.logbookImport,
 }));
 vi.mock('../../../lib/settings-analytics', () => ({ trackSettingChanged: analytics.trackSettingChanged }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn() }));
@@ -139,6 +154,7 @@ function switchLabels(): string[] {
 }
 
 beforeEach(() => {
+  flags.logbookImport = false;
   settings.values.clear();
   homeSectionsStore.restoreDefaults();
   analytics.trackSettingChanged.mockClear();
@@ -247,5 +263,18 @@ describe('HomeCustomizeSheet', () => {
       'board',
       'feed',
     ]);
+  });
+
+  it('offers the logbook card first, fixed in place, only while the import flag is on', () => {
+    flags.logbookImport = true;
+    const { result } = renderHook(() => useHomeSectionControls());
+    expect(result.current.rows[0]).toMatchObject({ id: 'logbookImport', visible: true });
+    expect(result.current.onMove('logbookImport', 1)).toBe(false);
+    act(() => result.current.onVisibleChange('logbookImport', false));
+    expect(settings.values.get('homeLogbookImportCardShown')).toBe(false);
+    expect(homeSectionsStore.getLayout().visible.feed).toBe(true);
+    expect(result.current.canRestoreDefaults).toBe(true);
+    act(() => result.current.restoreDefaults());
+    expect(settings.values.get('homeLogbookImportCardShown')).toBe(true);
   });
 });

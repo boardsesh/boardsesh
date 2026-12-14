@@ -270,9 +270,63 @@
       "moonboardCta": "Importa il mio diario MoonBoard",
       "dismiss": "Non ora"
     },
+    "logbookImport": {
+      "title": "Hai chiuso blocchi su {{boardName}} prima di Boardsesh?",
+      "body": "Porta qui il tuo diario e questi grafici si riempiono dalla tua prima ripetizione.",
+      "dismiss": "Nascondi"
+    },
     "loadError": {
       "sessions": "Impossibile caricare le tue session",
       "progress": "Impossibile caricare i tuoi progressi"
+    },
+    "logbookArrival": {
+      "card": {
+        "copyingTitle": "Stiamo copiando il tuo diario {{brand}}",
+        "copyingStarted": "Iniziato {{ago}}. Continua a scalare, si riempie da solo.",
+        "copyingNoTime": "Continua a scalare, si riempie da solo.",
+        "stillQueued": "Ancora in coda. Non devi fare niente.",
+        "progressLabel": "Copia del diario in corso",
+        "landedSends_one": "{{count}} ripetizione arrivata",
+        "landedSends_other": "{{count}} ripetizioni arrivate",
+        "landedTicks_one": "{{count}} salita arrivata",
+        "landedTicks_other": "{{count}} salite arrivate",
+        "landedSince": "{{brand}} · dal {{date}}",
+        "openHint": "Ripercorre il diario che hai portato qui"
+      },
+      "replay": {
+        "pageOf": "Pagina {{current}} di {{total}}",
+        "next": "Avanti",
+        "done": "Fine",
+        "retry": "Riprova",
+        "loadFailed": "Non siamo riusciti a caricare il tuo diario. Controlla la connessione e riprova.",
+        "nothingYet": "Da {{brand}} non è ancora arrivato niente. Ti avvisiamo appena arriva.",
+        "countSends_one": "ripetizione appena arrivata",
+        "countSends_other": "ripetizioni appena arrivate",
+        "countTicks_one": "salita appena arrivata",
+        "countTicks_other": "salite appena arrivate",
+        "sinceSends": "Ogni ripetizione su {{brand}} dal {{date}}.",
+        "sinceTicks": "Ogni salita su {{brand}} dal {{date}}.",
+        "allSends": "Ogni ripetizione che hai registrato su {{brand}}.",
+        "allTicks": "Ogni salita del tuo diario {{brand}}.",
+        "years_one": "{{count}} anno sul pannello.",
+        "years_other": "{{count}} anni sul pannello.",
+        "hardestTitle": "Il blocco più duro che hai chiuso",
+        "climbCaption": "{{date}} · {{angle}}°",
+        "pyramidTitle": "La tua piramide",
+        "pyramidSubtitle_one": "{{count}} ripetizione per grado",
+        "pyramidSubtitle_other": "{{count}} ripetizioni per grado",
+        "peakOne": "La maggior parte delle tue ripetizioni è sul {{grade}}.",
+        "peakTwo": "La maggior parte delle tue ripetizioni è tra {{easier}} e {{harder}}.",
+        "goToTitle": "Il tuo blocco preferito",
+        "goToSent_one": "Chiuso {{count}} volta",
+        "goToSent_other": "Chiuso {{count}} volte",
+        "lastSent": "Ultima ripetizione il {{date}} · {{angle}}°",
+        "flashesTitle": "I tuoi flash",
+        "flashes_one": "flash",
+        "flashes_other": "flash",
+        "flashesBody_one": "Chiusi in flash, su {{count}} ripetizione.",
+        "flashesBody_other": "Chiusi in flash, su {{count}} ripetizioni."
+      }
     },
     "profileSummary": {
       "seeAll": "Vedi tutto",

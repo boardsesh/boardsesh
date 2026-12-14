@@ -7,6 +7,7 @@ import { BoardAccountsSection } from '../../src/components/integrations/BoardAcc
 import { AppleHealthCard } from '../../src/components/integrations/AppleHealthCard';
 import { StravaCard } from '../../src/components/integrations/StravaCard';
 import { PartnerAppsSection } from '../../src/components/integrations/PartnerAppsSection';
+import { ImportLogbookRow } from '../../src/components/logbook-import/ImportLogbookRow';
 import { getSupportedIntegrations, type IntegrationId } from '../../src/lib/integrations';
 import { scopedRouter as router } from '../../src/lib/routing/scoped-navigation';
 import { useFeatureFlag } from '../../src/providers/feature-flags-provider';
@@ -48,6 +49,8 @@ export default function IntegrationsScreen() {
       style={{ backgroundColor: systemColors.groupedBackground }}
       contentContainerStyle={[styles.container, { paddingBottom: scrollBottomPadding + spacing[4] }]}
     >
+      {/* "Bring your logbook" leads while its flag is on; off, the screen is as it was. */}
+      <ImportLogbookRow style={styles.section} />
       <BoardAccountsSection />
       {integrations.map((integration) => {
         const Card = INTEGRATION_CARDS[integration.id];

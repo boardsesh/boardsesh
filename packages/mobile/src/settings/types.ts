@@ -376,6 +376,11 @@ export type AppSettings = {
   /** Accounts that closed the Profile import hint here, newest last, capped (`lib/profile-summary/import-hint.ts`). */
   profileImportHintDismissedBy: string[];
   /**
+   * Customize Home's "Your logbook import" switch: the card while an import
+   * copies and once it lands. Only offered with `logbook-import-onboarding` on.
+   */
+  homeLogbookImportCardShown: boolean;
+  /**
    * Which Discover shelves show, and in what order (#6726). `null` means the
    * defaults. In this store for the same reason as Home's: a hidden shelf never
    * mounts, so its queries never start. Read and written ONLY by
@@ -459,6 +464,8 @@ export type AppSettings = {
    * `lib/playlists/playlist-publish-nudge.ts`. Kept through sign-out.
    */
   playlistPublishNudgeV1: { accounts: PlaylistPublishNudgeAccount[] } | null;
+  /** No logbook offer read for this account before `until` (epoch ms); see logbook-offer-snooze.ts. */
+  logbookOfferNoneUntilV1: { userId: string; until: number } | null;
 };
 
 export type SettingsKey = keyof AppSettings;

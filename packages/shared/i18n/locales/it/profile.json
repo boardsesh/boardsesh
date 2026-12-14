@@ -103,6 +103,14 @@
     "moreSentThan": "Più blocchi chiusi del {{value}}% dei climber",
     "activity": "Attività",
     "gradeDistribution": "Distribuzione dei gradi",
+    "gradeDots": {
+      "summary_one": "{{count}} ripetizione finora · più duro {{grade}}",
+      "summary_other": "{{count}} ripetizioni finora · più duro {{grade}}",
+      "summaryFiltered_one": "{{count}} ripetizione · più duro {{grade}}",
+      "summaryFiltered_other": "{{count}} ripetizioni · più duro {{grade}}",
+      "column_one": "{{grade}}: {{count}} ripetizione",
+      "column_other": "{{grade}}: {{count}} ripetizioni"
+    },
     "flashVsRedpoint": "Flash vs Redpoint",
     "vPoints": "V-Points",
     "vPointsTotal": "{{value}} in totale",

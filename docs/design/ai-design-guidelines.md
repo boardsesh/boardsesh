@@ -379,7 +379,8 @@ In `packages/mobile/src/components/`, each with a story (`dev/stories/<id>`). Re
 - **`ShelfHeader` / `ShelfSection`**: the heading of a shelf of content; title 2 emphasized (22/700, 22/500 on Material), a VoiceOver heading; 8pt to content, 28pt between shelves.
 - **`Avatar`**: a person's photo, else their initials in a secondary-label grey (`avatarFallbackInk`, 4.5:1 or better) on a quiet opaque grey, never the brand violet; `fallback="monogram"` gives a setter one or two letters on one of eight muted hues.
 - **`TextAction`**: a borderless accent text button that adds no height to its row; 44pt (Liquid Glass) / 48dp (Material) target.
-- **`InsetGroupedList`**: the inset-grouped `Card`; rows own the 16pt gutter.
+- **Sheet and modal actions live in the top bar** (`SheetTopBar` or `useHeaderActions`): way out leading, one primary trailing. Never put Done, Cancel or a primary button after the body text. The only other place is `BottomActionBar`, for a decision screen (equal answers, nothing to edit) or a quick repeated commit like logging an ascent, and only in allowlisted files. See [mobile-sheets-vs-routes.md](../mobile/mobile-sheets-vs-routes.md), "Where actions go".
+- **`InsetGroupedList`**: the inset-grouped `Card`; rows own the 16pt gutter. A secondary or destructive action at the end of a sheet's content is an `InsetGroupedActionRow` in one.
 - **`ArtRow`**: a row leading with art (board, playlist, icon); `selected` takes `theme.selection`; presses dip in opacity, never scale.
 - **`StatusPill`**: something you can't tap; never shrinks or truncates.
 - **`EmptyState`**: `screen`, `section` or `quiet` (one footnote line plus a `TextAction`).
