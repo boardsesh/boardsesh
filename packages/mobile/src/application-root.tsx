@@ -59,8 +59,7 @@ import { PartyProfileProvider } from './providers/party-profile-provider';
 import { DatabaseProvider } from './providers/database-provider';
 import { LaunchReadyProvider } from './providers/launch-ready-context';
 import { ConnectionSettingsProvider } from './providers/connection-settings-provider';
-import { FavoritesProvider } from './providers/favorites-provider';
-import { PlaylistsProvider } from './providers/playlists-provider';
+import { ClimbActionsDataWrapper } from './providers/climb-actions-data-provider';
 import { BoardAdapterWrapper } from './providers/board-adapter';
 import { PlaylistsAdapterWrapper } from './providers/playlists-adapter';
 import { BoardProvider } from '@boardsesh/board-react';
@@ -72,7 +71,6 @@ import { OfflineSyncBridge, OfflineEngineFlagSync } from './components/offline-s
 import { OfflineDownloadKeepAwake } from './components/offline-download-keep-awake';
 import { OwnedSprayWallsOfflinePin } from './components/owned-spray-walls-offline-pin';
 import { ConnectivityBridge } from './components/connectivity-bridge';
-import { useMobileClimbActionsData } from './lib/graphql/hooks';
 import { useActiveBoard } from './lib/graphql/use-active-board';
 import { useActiveBoardSelfHeal } from './lib/boards/use-active-board-self-heal';
 import { useActiveBoardFollowHeal } from './lib/boards/use-active-board-follow-heal';
@@ -185,18 +183,6 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
       {SmokeError ? <SmokeError error={error} /> : null}
       <CrashScreen error={error} retry={retry} />
     </>
-  );
-}
-
-// Wires real React Query data into FavoritesProvider and PlaylistsProvider.
-// Has to live below AuthProvider (uses auth state) and QueryProvider (uses
-// useQuery), and above the two providers it feeds.
-function ClimbActionsDataWrapper({ children }: { children: ReactNode }) {
-  const { favoritesProviderProps, playlistsProviderProps } = useMobileClimbActionsData();
-  return (
-    <FavoritesProvider {...favoritesProviderProps}>
-      <PlaylistsProvider {...playlistsProviderProps}>{children}</PlaylistsProvider>
-    </FavoritesProvider>
   );
 }
 
