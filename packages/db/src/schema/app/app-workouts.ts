@@ -54,6 +54,10 @@ export const appWorkouts = pgTable(
       .where(
         sql`${table.scrubbedAt} IS NULL AND ${table.sessionId} IS NULL AND ${table.startedAt} IS NULL AND ${table.status} IN ('cancelled', 'expired', 'revoked')`,
       ),
+    // Finished workouts by climber, for re-sending workout.completed when results change.
+    index('app_workouts_finished_user_idx')
+      .on(table.userId, table.completedAt)
+      .where(sql`${table.status} IN ('completed', 'auto_closed')`),
   ],
 );
 

@@ -1,6 +1,13 @@
 {
   "entries": [
     {
+      "date": "2026-12-11",
+      "documentSha256": "ad4f0acb700f954bd74772c8403a0e2632ce34dc993552638f5d5e598410fff2",
+      "changes": [
+        "workout.completed is sent again when a finished workout's results change (a late, edited or deleted tick) within seven days of the end, at most once a minute per workout. Each repeat has a new event id and the same workoutId; re-read the workout and treat the latest results as authoritative."
+      ]
+    },
+    {
       "date": "2026-12-07",
       "documentSha256": "1d05b3108d8b7b54bad5ce9f98fe47b2a69dcf97b985ba9c99088d2b92f702c4",
       "changes": [

@@ -6,8 +6,9 @@ import { db, type Database } from '../../db/client';
 import { readLogbookFeedState } from '../logbook-feed';
 import { enqueuePartnerWebhookEvent } from './events';
 import { liveWebhookScopeCondition } from './authorization';
+import { enqueueChangedWorkoutResults, markChangedWorkoutResults } from './workout-results-changed';
 
-/** Durable cursor and pending bit preserve the trailing change inside a debounce window. */
+/** Durable cursor and pending bits preserve the trailing change inside a debounce window. */
 async function produceLogbookWebhookPage(database: Database): Promise<boolean> {
   return database.transaction(
     async (transaction) => {
@@ -33,13 +34,19 @@ async function produceLogbookWebhookPage(database: Database): Promise<boolean> {
       // On initialization, restore or pruning, notify every subscriber once and
       // resume at the horizon rather than spending days replaying retained history.
       const position = stale ? { txid: feed.horizon, seq: '0' } : { txid: cursor.txid, seq: cursor.seq };
-      const changes = await transaction.execute<{ userId: string; txid: string; seq: string }>(sql`
-        SELECT changes.user_id AS "userId", changes.txid::text AS txid, changes.seq::text AS seq
+      // Session changes carry no tick; only tick changes can re-send workout.completed.
+      const changes = await transaction.execute<{
+        userId: string;
+        tickUuid: string | null;
+        txid: string;
+        seq: string;
+      }>(sql`
+        SELECT changes.user_id AS "userId", changes.tick_uuid AS "tickUuid", changes.txid::text AS txid, changes.seq::text AS seq
         FROM (
-          SELECT user_id, txid, seq FROM public.logbook_changes
+          SELECT user_id, tick_uuid, txid, seq FROM public.logbook_changes
           WHERE txid < ${feed.horizon}::xid8 AND (txid,seq) > (${position.txid}::xid8,${position.seq}::bigint)
           UNION ALL
-          SELECT user_id, txid, seq FROM public.logbook_session_changes
+          SELECT user_id, NULL::text AS tick_uuid, txid, seq FROM public.logbook_session_changes
           WHERE txid < ${feed.horizon}::xid8 AND (txid,seq) > (${position.txid}::xid8,${position.seq}::bigint)
         ) changes ORDER BY changes.txid, changes.seq LIMIT 1000`);
       const changedUsers = [...new Set(changes.map((change) => change.userId))];
@@ -117,6 +124,15 @@ async function produceLogbookWebhookPage(database: Database): Promise<boolean> {
             ),
           );
       }
+      // The same page also re-sends workout.completed to apps whose finished
+      // workout's results it changed (docs/integrations/partner-api.md, section 5).
+      await markChangedWorkoutResults(
+        transaction,
+        changes.flatMap((change) =>
+          change.tickUuid === null ? [] : [{ userId: change.userId, tickUuid: change.tickUuid }],
+        ),
+      );
+      const readyWorkouts = await enqueueChangedWorkoutResults(transaction);
       const last = changes.at(-1);
       await transaction
         .update(partnerWebhookFeedState)
@@ -126,7 +142,7 @@ async function produceLogbookWebhookPage(database: Database): Promise<boolean> {
           seq: changes.length === 1000 && last ? last.seq : '0',
         })
         .where(eq(partnerWebhookFeedState.id, 1));
-      return changes.length === 1000 || ready.length === 100;
+      return changes.length === 1000 || ready.length === 100 || readyWorkouts === 100;
     },
     { isolationLevel: 'repeatable read' },
   );
