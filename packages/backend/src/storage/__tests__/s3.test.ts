@@ -85,7 +85,9 @@ const R2_PRIVATE_ENV = {
 function setEnv(...overlays: Record<string, string>[]): void {
   const cleanEnv = { ...ORIGINAL_ENV };
   for (const name of Object.keys(cleanEnv)) {
-    if (/^(MEDIA|PRIVATE|SNAPSHOTS)_/.test(name)) delete cleanEnv[name];
+    if (/^(MEDIA|PRIVATE|SNAPSHOTS)_/.test(name)) {
+      delete cleanEnv[name];
+    }
   }
   process.env = Object.assign(cleanEnv, ...overlays);
 }

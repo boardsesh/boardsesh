@@ -12,7 +12,9 @@ describe('named storage endpoint isolation', () => {
   beforeEach(() => {
     resetStorageClients();
     for (const name of Object.keys(process.env)) {
-      if (/^(MEDIA|PRIVATE|SNAPSHOTS)_/.test(name)) vi.stubEnv(name, undefined);
+      if (/^(MEDIA|PRIVATE|SNAPSHOTS)_/.test(name)) {
+        vi.stubEnv(name, undefined);
+      }
     }
     vi.stubEnv('AWS_ENDPOINT_URL', undefined);
     vi.stubEnv('AWS_ENDPOINT_URL_S3', undefined);
