@@ -153,6 +153,8 @@
     "seal-native-test-account.test.ts",
     "__tests__/native-test-account-workflow.test.ts",
     "verify-board-snapshots.ts",
+    "lib/verify-snapshot-artifact.ts",
+    "__tests__/fixtures/board-snapshots.ts",
     "__tests__/verify-board-snapshots.test.ts",
     "__tests__/static-asset-remote-checksum.test.ts",
     "generate-static-assets.ts",
