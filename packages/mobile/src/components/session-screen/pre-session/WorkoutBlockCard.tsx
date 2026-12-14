@@ -153,8 +153,10 @@ export type WorkoutBlockCardProps = {
   canMoveUp: boolean;
   canMoveDown: boolean;
   expanded: boolean;
-  /** For a warm-up: the grade of the workout block it ramps to, null when none follows. */
+  /** For a warm-up: the grade it ramps to (its picked grade, else `warmUpAutomaticGrade`), null when no workout block follows. */
   warmUpTargetGrade: number | null;
+  /** For a warm-up: the grade the workout block it ramps to starts on, its Automatic choice. */
+  warmUpAutomaticGrade: number | null;
   /** For a warm-up: that block's 1-based number. */
   warmUpTargetBlockNumber: number | null;
   /** For a warm-up after the last workout block: the grade of the block before it, which it eases off from. */
@@ -189,6 +191,7 @@ export const WorkoutBlockCardView = memo(function WorkoutBlockCardView({
   canMoveDown,
   expanded,
   warmUpTargetGrade,
+  warmUpAutomaticGrade,
   warmUpTargetBlockNumber,
   coolDownFromGrade,
   coolDownFromBlockNumber,
@@ -379,6 +382,7 @@ export const WorkoutBlockCardView = memo(function WorkoutBlockCardView({
               blockTypes={blockTypes}
               groupLabel={title}
               warmUpTargetGrade={warmUpTargetGrade}
+              warmUpAutomaticGrade={warmUpAutomaticGrade}
               warmUpTargetBlockNumber={warmUpTargetBlockNumber}
               coolDownFromGrade={coolDownFromGrade}
               coolDownFromBlockNumber={coolDownFromBlockNumber}

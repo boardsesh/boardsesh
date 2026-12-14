@@ -27,6 +27,13 @@ const menus = vi.hoisted(() => ({
   byLabel: new Map<string, { labels: string[]; onSelectIndex: (index: number) => void }>(),
 }));
 const segments = vi.hoisted(() => ({ byLabel: new Map<string, (key: string) => void>() }));
+// Every grade rail drawn, in render order: what it marks and how to pick on it.
+type RailProps = {
+  selectedDifficultyId: number | null;
+  consensusDifficultyId?: number | null;
+  onSelect: (id?: number) => void;
+};
+const rails = vi.hoisted(() => ({ drawn: [] as RailProps[] }));
 
 vi.mock('expo-crypto', () => ({ randomUUID: () => uuids.next() }));
 vi.mock('react-i18next', () => ({
@@ -127,7 +134,12 @@ vi.mock('../../../StarRating', () => ({ StarRating: () => null }));
 vi.mock('../../../SwitchRow', () => ({ SwitchRow: () => null }));
 vi.mock('../../../SectionDisclosureChevron', () => ({ SectionDisclosureChevron: () => null }));
 vi.mock('../../../Icon', () => ({ Icon: () => null }));
-vi.mock('../../../grade', () => ({ GradeSingleSelectRail: () => null }));
+vi.mock('../../../grade', () => ({
+  GradeSingleSelectRail: (props: RailProps) => {
+    rails.drawn.push(props);
+    return null;
+  },
+}));
 // The shared chip and steppers have their own coverage through the filters.
 vi.mock('../generator-controls', () => ({
   Chip: ({ onPress, accessibilityLabel }: { onPress: () => void; accessibilityLabel?: string }) =>
@@ -162,7 +174,7 @@ const workout = (id: string, options: GeneratorOptions, filters = DEFAULT_WORKOU
   options,
   filters,
 });
-const warmUp = (id: string, filters = DEFAULT_WORKOUT_FILTERS): WorkoutBlock => ({
+const warmUp = (id: string, filters = DEFAULT_WORKOUT_FILTERS): Extract<WorkoutBlock, { kind: 'warmUp' }> => ({
   id,
   kind: 'warmUp',
   warmUpType: 'standard',
@@ -224,6 +236,7 @@ beforeEach(() => {
   layouts.byTestId.clear();
   menus.byLabel.clear();
   segments.byLabel.clear();
+  rails.drawn = [];
 });
 
 describe('WorkoutBlockList', () => {
@@ -303,6 +316,39 @@ describe('WorkoutBlockList', () => {
 
     act(() => segments.byLabel.get('mobile.session.preGeneratorWarmUp')?.('extended'));
     expect(lastSelection().blocks[1]).toEqual({ ...warmUp('warm'), warmUpType: 'extended' });
+  });
+
+  it('lets a warm-up ramp to a picked grade, then back to Automatic', () => {
+    // The first card starts open.
+    const screen = renderList([warmUp('warm'), pyramid('main', 20)]);
+    expect(rails.drawn.at(-1)).toMatchObject({ selectedDifficultyId: null, consensusDifficultyId: 20 });
+
+    act(() => rails.drawn.at(-1)?.onSelect(16));
+    expect(lastSelection().blocks[0]).toEqual({ ...warmUp('warm'), targetGrade: 16 });
+    expect(screen.getByText('mobile.session.preGeneratorWarmUpPickedTarget(V16)')).toBeTruthy();
+    // A new length keeps the picked grade.
+    act(() => segments.byLabel.get('mobile.session.preGeneratorWarmUp')?.('extended'));
+    expect(lastSelection().blocks[0]).toEqual({ ...warmUp('warm'), warmUpType: 'extended', targetGrade: 16 });
+
+    fireEvent.click(screen.getByLabelText('mobile.session.preGeneratorWarmUpAutomatic'));
+    expect(lastSelection().blocks[0]).toEqual({ ...warmUp('warm'), warmUpType: 'extended' });
+    expect(screen.getByText('mobile.session.preGeneratorWarmUpTarget(V20,2)')).toBeTruthy();
+  });
+
+  it("names a picked grade on a closed warm-up card's summary", () => {
+    const screen = renderList([pyramid('main', 20), { ...warmUp('warm'), targetGrade: 16 }, pyramid('last', 18)]);
+
+    expect(headers(screen.container)[1].getAttribute('aria-label')).toContain(
+      'mobile.session.preGeneratorWarmUpSummaryRamps(V16)',
+    );
+  });
+
+  it('offers no grade to pick on a trailing warm-up, which eases off instead', () => {
+    const screen = renderList([pyramid('first', 12), { ...warmUp('warm'), targetGrade: 18 }]);
+    fireEvent.click(headers(screen.container)[1]);
+
+    expect(rails.drawn.some((rail) => rail.consensusDifficultyId !== undefined)).toBe(false);
+    expect(screen.getByText('mobile.session.preGeneratorCoolDownFrom(V12,1)')).toBeTruthy();
   });
 
   it('turns a trailing warm-up back into a ramp once a block is added after it', () => {

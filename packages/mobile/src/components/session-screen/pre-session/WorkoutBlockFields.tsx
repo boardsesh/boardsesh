@@ -57,8 +57,10 @@ export type WorkoutBlockFieldsProps = {
   groupLabel: string;
   /** The type chips, in order. Every type on offer by default (`WORKOUT_BLOCK_TYPES`), warm-up first. */
   blockTypes?: readonly WorkoutBlockType[];
-  /** For a warm-up: the grade it ramps to, null when no workout block follows it. */
+  /** For a warm-up: the grade it ramps to (its picked grade, else the automatic one), null when no workout block follows it. */
   warmUpTargetGrade?: number | null;
+  /** For a warm-up: the grade the block it ramps to starts on, what Automatic ramps to. */
+  warmUpAutomaticGrade?: number | null;
   /** For a warm-up: the 1-based number of the block it ramps to. */
   warmUpTargetBlockNumber?: number | null;
   /** For a warm-up after the last workout block: the grade it eases off from, the block before it's. */
@@ -86,6 +88,7 @@ export function WorkoutBlockFieldsView({
   groupLabel,
   blockTypes: blockTypesProp,
   warmUpTargetGrade = null,
+  warmUpAutomaticGrade = null,
   warmUpTargetBlockNumber = null,
   coolDownFromGrade = null,
   coolDownFromBlockNumber = null,
@@ -128,9 +131,11 @@ export function WorkoutBlockFieldsView({
       ) : block.kind === 'warmUp' ? (
         <WarmUpFields
           formatGradeByDifficultyId={presentation.formatGradeByDifficultyId}
-          warmUpType={block.warmUpType}
+          block={block}
           boardName={boardName}
+          railGrades={railGrades}
           targetGrade={warmUpTargetGrade}
+          automaticGrade={warmUpAutomaticGrade}
           targetBlockNumber={warmUpTargetBlockNumber}
           coolDownFromGrade={coolDownFromGrade}
           coolDownFromBlockNumber={coolDownFromBlockNumber}
@@ -209,9 +214,11 @@ function WorkoutFields({ options, boardName, railGrades, onBlockChange }: Workou
 
 type WarmUpFieldsProps = {
   formatGradeByDifficultyId: WorkoutPresentation['formatGradeByDifficultyId'];
-  warmUpType: WarmUpStageType;
+  block: Extract<WorkoutBlockSpec, { kind: 'warmUp' }>;
   boardName: BoardName | null;
+  railGrades: readonly Grade[];
   targetGrade: number | null;
+  automaticGrade: number | null;
   targetBlockNumber: number | null;
   coolDownFromGrade: number | null;
   coolDownFromBlockNumber: number | null;
@@ -220,9 +227,11 @@ type WarmUpFieldsProps = {
 
 function WarmUpFields({
   formatGradeByDifficultyId,
-  warmUpType,
+  block,
   boardName,
+  railGrades,
   targetGrade,
+  automaticGrade,
   targetBlockNumber,
   coolDownFromGrade,
   coolDownFromBlockNumber,
@@ -235,13 +244,24 @@ function WarmUpFields({
     [t],
   );
   const handleLengthSelect = useCallback(
-    (nextWarmUpType: WarmUpStageType) => onBlockChange({ kind: 'warmUp', warmUpType: nextWarmUpType }),
-    [onBlockChange],
+    (nextWarmUpType: WarmUpStageType) => onBlockChange({ ...block, warmUpType: nextWarmUpType }),
+    [block, onBlockChange],
   );
+  // No grade, from the Automatic chip or by tapping the picked chip again, means Automatic.
+  const handleTargetSelect = useCallback(
+    (difficultyId: number | undefined) => {
+      const { targetGrade: _previous, ...automatic } = block;
+      onBlockChange(difficultyId === undefined ? automatic : { ...block, targetGrade: difficultyId });
+    },
+    [block, onBlockChange],
+  );
+  const pickedGrade = block.targetGrade;
   const formatGrade = (difficultyId: number) =>
     formatGradeByDifficultyId(difficultyId, boardName) ?? String(difficultyId);
   let targetNote: string;
-  if (targetGrade != null && targetBlockNumber != null) {
+  if (targetGrade != null && targetBlockNumber != null && pickedGrade !== undefined) {
+    targetNote = t('mobile.session.preGeneratorWarmUpPickedTarget', { grade: formatGrade(targetGrade) });
+  } else if (targetGrade != null && targetBlockNumber != null) {
     targetNote = t('mobile.session.preGeneratorWarmUpTarget', {
       grade: formatGrade(targetGrade),
       position: targetBlockNumber,
@@ -259,10 +279,35 @@ function WarmUpFields({
     <>
       <SegmentedControl
         options={lengthOptions}
-        selectedKey={warmUpType}
+        selectedKey={block.warmUpType}
         onSelect={handleLengthSelect}
         accessibilityLabel={t('mobile.session.preGeneratorWarmUp')}
       />
+      {boardName != null && targetBlockNumber != null ? (
+        <View>
+          <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.subsectionLabel}>
+            {t('mobile.session.preGeneratorTargetGrade')}
+          </Text>
+          <View style={generatorControlStyles.chipRow}>
+            <Chip
+              label={t('mobile.session.preGeneratorWarmUpAutomatic')}
+              selected={pickedGrade === undefined}
+              onPress={() => handleTargetSelect(undefined)}
+              hitSlop={CHIP_HIT_SLOP}
+              accessibilityLabel={t('mobile.session.preGeneratorWarmUpAutomatic')}
+            />
+          </View>
+          <View style={[styles.railBleed, styles.warmUpRail]}>
+            <GradeSingleSelectRail
+              grades={railGrades}
+              selectedDifficultyId={pickedGrade ?? null}
+              consensusDifficultyId={automaticGrade}
+              boardName={boardName}
+              onSelect={handleTargetSelect}
+            />
+          </View>
+        </View>
+      ) : null}
       <Text variant="footnote" color={systemColors.secondaryLabel}>
         {targetNote}
       </Text>
@@ -316,5 +361,8 @@ const styles = StyleSheet.create({
   // it scroll edge to edge while its first chip lines up with the content.
   railBleed: {
     marginHorizontal: -spacing[4],
+  },
+  warmUpRail: {
+    marginTop: spacing[2],
   },
 });

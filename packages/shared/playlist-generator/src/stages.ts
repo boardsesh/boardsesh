@@ -129,17 +129,35 @@ const toMainStage = (options: GeneratorOptions, id: string): WorkoutMainStage =>
 
 /**
  * One block of a workout as the climber builds it: a warm-up, or a workout of
- * one type. A warm-up ramps to where the next workout block after it starts;
- * after the last one it eases off from the block before it. `filters`, when
- * set, are the block's own climb filters and pass to its stage. A Set angle
- * block plans no climbs and becomes no stage: every stage after it is picked
- * at its `angle`, until the next one.
+ * one type. A warm-up ramps to where the next workout block after it starts,
+ * or to its own `targetGrade` when the climber picked one; after the last
+ * workout block it eases off from the block before it, and a picked grade is
+ * ignored there. `filters`, when set, are the block's own climb filters and
+ * pass to its stage. A Set angle block plans no climbs and becomes no stage:
+ * every stage after it is picked at its `angle`, until the next one.
  */
 export type WorkoutBlockSpec = (
   | { kind: 'setAngle'; angle: number }
-  | { kind: 'warmUp'; warmUpType: WarmUpStageType }
+  | { kind: 'warmUp'; warmUpType: WarmUpStageType; targetGrade?: number }
   | { kind: 'workout'; options: GeneratorOptions }
 ) & { filters?: WorkoutStageFilters };
+
+/**
+ * A warm-up block's stage. Its picked `targetGrade` passes on only while a
+ * workout block follows it: after the last one the warm-up is a cool-down,
+ * which a target would turn back into a ramp.
+ */
+const warmUpStageOf = (
+  block: Extract<WorkoutBlockSpec, { kind: 'warmUp' }>,
+  id: string,
+  blocks: readonly WorkoutBlockSpec[],
+  position: number,
+): WarmUpStage => {
+  const stage: WarmUpStage = { id, kind: 'warmUp', warmUpType: block.warmUpType };
+  const rampsUp = blocks.slice(position + 1).some((later) => later.kind === 'workout');
+  if (block.targetGrade !== undefined && rampsUp) stage.targetGrade = block.targetGrade;
+  return stage;
+};
 
 /**
  * Turns an ordered list of blocks into a plan with one stage per block, in the
@@ -152,14 +170,14 @@ export const planFromBlocks = (blocks: readonly WorkoutBlockSpec[], makeId: Stag
   const stages: WorkoutStage[] = [];
   // The angle the last Set angle block set; undefined until one comes.
   let angle: number | undefined;
-  for (const block of blocks) {
+  for (const [position, block] of blocks.entries()) {
     if (block.kind === 'setAngle') {
       angle = block.angle;
       continue;
     }
     const id = makeId(stages.length);
     const stage: WorkoutStage =
-      block.kind === 'warmUp' ? { id, kind: 'warmUp', warmUpType: block.warmUpType } : toMainStage(block.options, id);
+      block.kind === 'warmUp' ? warmUpStageOf(block, id, blocks, position) : toMainStage(block.options, id);
     // Left off rather than set to undefined, so a plan without them reads the same as before.
     if (block.filters) stage.filters = { ...block.filters };
     if (angle !== undefined) stage.angle = angle;

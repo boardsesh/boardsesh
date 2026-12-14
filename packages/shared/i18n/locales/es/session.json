@@ -886,6 +886,8 @@
       "preGeneratorMoveBlockDown": "Bajar",
       "preGeneratorRemoveBlock": "Quitar",
       "preGeneratorWarmUpTarget": "Sube hasta {{grade}}, donde empieza la fase {{position}}",
+      "preGeneratorWarmUpAutomatic": "Automático",
+      "preGeneratorWarmUpPickedTarget": "Sube hasta {{grade}}, el grado que elegiste",
       "preGeneratorSetAngle": "Cambiar ángulo",
       "preGeneratorSetAngleOption": "{{angle}}°",
       "preGeneratorSetAngleSummary": "Plafón a {{angle}}°",

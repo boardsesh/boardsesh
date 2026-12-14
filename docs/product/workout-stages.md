@@ -28,8 +28,10 @@ wide only). Each block but Set angle becomes one **stage**. The code lives in
   its stage id. A warm-up ramps up to the grade the first workout stage after it
   opens on (`openingGrade`: a ladder's first step, a pyramid's base, a descending
   ladder's top, Volume's target), skipping any warm-ups in between, so every warm-up
-  climb sits below where that stage starts. A partner warm-up carries its own
-  `targetGrade` and ramps there instead. With no workout stage after it, it is a **cool-down**: the climbs
+  climb sits below where that stage starts. A stage with its own `targetGrade` ramps
+  there instead: a partner warm-up's range, or the grade the climber picked on a
+  warm-up card (`planFromBlocks` passes a picked grade on only while a workout block
+  follows). With no workout stage after it, it is a **cool-down**: the climbs
   the same warm-up would plan up to the grade the nearest workout stage before it ends
   on, hardest first, in the `coolDown` section. That stage ends on its last planned
   climb, capped at its target grade (a volume spread can end above it), so the first

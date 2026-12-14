@@ -886,6 +886,8 @@
       "preGeneratorMoveBlockDown": "Move down",
       "preGeneratorRemoveBlock": "Remove",
       "preGeneratorWarmUpTarget": "Ramps up to {{grade}}, where block {{position}} starts",
+      "preGeneratorWarmUpAutomatic": "Automatic",
+      "preGeneratorWarmUpPickedTarget": "Ramps up to {{grade}}, the grade you picked",
       "preGeneratorSetAngle": "Set angle",
       "preGeneratorSetAngleOption": "{{angle}}°",
       "preGeneratorSetAngleSummary": "Board at {{angle}}°",
