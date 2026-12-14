@@ -15,6 +15,7 @@ import {
   type ExistingCatalogClimb,
   type MappedCatalogClimb,
   type MoonBoardCatalogProblem,
+  type MoonBoardCatalogHold,
 } from './catalog-helpers.js';
 import { recordUnmappedMoonBoardGrade } from './moonboard-helpers.js';
 
@@ -112,6 +113,8 @@ export type StageCatalogBatchArgs = {
   /** Stamped on every stats row this batch writes. */
   upstreamSyncedAt?: string;
   onWarning?: (message: string) => void;
+  /** Normalize holds before matching a daily capture against stored rows. */
+  parseHolds?: (problem: MoonBoardCatalogProblem) => MoonBoardCatalogHold[] | null;
   /** A daily run needs every owner, including the losers of same-holds folds. */
   onResolved?: (problem: MoonBoardCatalogProblem, uuid: string, mapped: MappedCatalogClimb) => void;
   onWithdrawn?: (problem: MoonBoardCatalogProblem, owned: string[]) => void;
@@ -193,7 +196,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
       continue;
     }
 
-    const mapped = catalogProblemToClimbs(problem, layoutId);
+    const mapped = catalogProblemToClimbs(problem, layoutId, args.parseHolds);
     if (!mapped) {
       counters.skippedProblems++;
       continue;

@@ -499,22 +499,15 @@ export function withdrawnCanonicalUuids(args: {
 
 /** A configuration is importable if it isn't soft-deleted and the setter graded it. */
 export function isImportableConfig(config: MoonBoardCatalogConfiguration): boolean {
-  if (config.dateDeleted) {
-    return false;
-  }
-  if (!config.grade || config.grade.trim().length === 0) {
-    return false;
-  }
-  return true;
+  return !config.dateDeleted && !!config.grade?.trim();
 }
 
 /** Map the angle-agnostic structural fields of a problem (holds, name, setter, …). */
 export function mapCatalogProblemStructural(
   problem: MoonBoardCatalogProblem,
   layoutId: number,
+  holds = parseMovesString(problem.moves ?? ''),
 ): Omit<MappedCatalogClimb, 'stats'> {
-  const holds = parseMovesString(problem.moves ?? '');
-  const frames = holdsToFrames(holds);
   const method = problem.climbMethod ?? undefined;
   const characteristic = moonBoardMethodToCharacteristic(method);
   return {
@@ -522,7 +515,7 @@ export function mapCatalogProblemStructural(
     layoutId,
     name: problem.name,
     setterUsername: problem.setter ?? null,
-    frames,
+    frames: holdsToFrames(holds),
     holdFingerprint: fingerprintFromHolds(holds),
     createdAt: problem.dateInserted ?? null,
     holds,
@@ -555,7 +548,11 @@ export function mapCatalogConfigStats(config: MoonBoardCatalogConfiguration, ang
  * stats entry per graded, non-deleted configuration. Returns null for a
  * problem we skip entirely (unimportable, or every configuration ungraded).
  */
-export function catalogProblemToClimbs(problem: MoonBoardCatalogProblem, layoutId: number): MappedCatalogClimb | null {
+export function catalogProblemToClimbs(
+  problem: MoonBoardCatalogProblem,
+  layoutId: number,
+  parseHolds?: (problem: MoonBoardCatalogProblem) => MoonBoardCatalogHold[] | null,
+): MappedCatalogClimb | null {
   if (!isImportableProblem(problem)) {
     return null;
   }
@@ -573,7 +570,8 @@ export function catalogProblemToClimbs(problem: MoonBoardCatalogProblem, layoutI
   if (stats.length === 0) {
     return null;
   }
-  return { ...mapCatalogProblemStructural(problem, layoutId), stats };
+  const holds = parseHolds?.(problem);
+  return holds === null ? null : { ...mapCatalogProblemStructural(problem, layoutId, holds), stats };
 }
 
 /**

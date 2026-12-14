@@ -4,8 +4,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import postgres from 'postgres';
+import { fingerprintFromHolds } from '../moonboard-2024-helpers.js';
 import { BOARD_FILE, withScratchDatabase } from './catalog-fixture.js';
-import { catalogClimbUuid, legacyCatalogClimbUuid, type MoonBoardCatalogProblem } from '../catalog-helpers.js';
+import {
+  catalogClimbUuid,
+  holdsToFrames,
+  legacyCatalogClimbUuid,
+  parseMovesString,
+  type MoonBoardCatalogProblem,
+} from '../catalog-helpers.js';
 import { MOONBOARD_CATALOG_DAILY_VERSION, runMoonBoardCatalogImport } from '../index.js';
 
 const skip = !process.env.MIGRATION_REPLAY_DB_URL;
@@ -308,5 +315,43 @@ void test('protect an unmappable or missing owner with only a canonical UUID', {
     assert.equal(absent.outcome, 'completed', absent.report.error);
     assert.equal(absent.daily!.unresolvedWithdrawals, 1);
     assert.deepEqual(absent.daily!.written, none);
+  });
+});
+
+void test('identical moves match stored holds and insert once per hold in frame order', { skip }, async () => {
+  const repeated = { ...example, moves: Array(4).fill(example.moves).join('|') };
+  const edited = { ...repeated, configurations: [{ ...angle, repeats: 45 }] };
+  const added = { ...second, moves: 's~J2~|r~D9~|r~D9~|e~H17~|s~J2~' };
+  await exercise([repeated], [repeated], [edited, added], async ({ db, run }) => {
+    const dry = await run();
+    assert.equal(dry.outcome, 'completed', dry.report.error);
+    assert.deepEqual(dry.daily!.written, { climbs: 1, stats: 2, holds: 3, aliases: 2, unlisted: 0 });
+    const live = await run(dry.daily!.digest);
+    assert.equal(live.outcome, 'completed', live.report.error);
+    const original =
+      await db`SELECT upstream_ascensionist_count AS c FROM board_climb_stats WHERE climb_uuid = ${catalogClimbUuid(example)}`;
+    assert.equal(Number(original[0].c), 45);
+    const [inserted] =
+      await db`SELECT frames,hold_fingerprint FROM board_climbs WHERE uuid = ${catalogClimbUuid(added)}`;
+    const unique = parseMovesString(second.moves);
+    assert.equal(inserted.frames, holdsToFrames(unique));
+    assert.equal(inserted.hold_fingerprint, fingerprintFromHolds(unique));
+    const replay = await run();
+    assert.equal(replay.outcome, 'completed', replay.report.error);
+    assert.deepEqual(replay.daily!.written, none);
+  });
+});
+
+void test('a new conflicting hold role cannot replace an existing role or create a climb', { skip }, async () => {
+  const mixed = { ...example, moves: 's~K1~|r~K1~|r~E10~|e~I18~' };
+  await exercise([example], [example], [mixed, second], async ({ db, files, run }) => {
+    const refused = await run();
+    assert.equal(refused.outcome, 'failed');
+    assert.match(refused.report.error!, /Conflicting hold roles.*910001/);
+    files.save(files.catalogDir, [example, { ...mixed, id: second.id }]);
+    const newProblem = await run();
+    assert.equal(newProblem.outcome, 'failed');
+    assert.match(newProblem.report.error!, /Conflicting hold roles.*120/);
+    assert.equal((await db`SELECT uuid FROM board_climbs`).length, 1);
   });
 });

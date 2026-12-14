@@ -330,7 +330,9 @@ const result = await runMoonBoardCatalogImport({
   the baseline. The importer rejects partial captures, duplicate IDs and a
   decreasing version.
 - **Matching.** Resolve owners and the winning stats against the whole current
-  setup. Only new or changed problems and their shared climbs qualify for
+  setup. Repeated identical hold states count once, matching the stored holds.
+  A changed problem with conflicting roles on one hold requires review.
+  Only new or changed problems and their shared climbs qualify for
   writes. Missing problems stay listed. A missing co-owner blocks publication
   when another problem sharing that climb is withdrawn.
 - **Rehearsal.** The live transaction checks the captured input, destinations,

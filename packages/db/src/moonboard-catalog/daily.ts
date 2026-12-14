@@ -6,10 +6,12 @@ import {
   catalogAliasRows,
   catalogClimbUuid,
   ownedClimbAngles,
+  parseMovesString,
   problemSkipReason,
   statsBatchKey,
   terminalCanonicalUuid,
   type MoonBoardCatalogFile,
+  type MoonBoardCatalogHold,
   type MoonBoardCatalogProblem,
 } from './catalog-helpers.js';
 
@@ -160,6 +162,22 @@ export function dailySelection(
   const unresolved = new Set(current.problems);
   const targets: DailyCatalogTarget[] = [];
   const observe: Partial<StageCatalogBatchArgs> = {
+    parseHolds(problem) {
+      // Moon can repeat identical moves. A single-frame climb stores one
+      // state per hold, so fingerprint and encode exactly that representation.
+      const holds = new Map<number, MoonBoardCatalogHold>();
+      for (const hold of parseMovesString(problem.moves ?? '')) {
+        const previousHold = holds.get(hold.holdId);
+        if (previousHold && previousHold.holdState !== hold.holdState) {
+          if (changed.has(problem.id)) {
+            throw new Error(`Conflicting hold roles in daily capture for problem ${problem.id}`);
+          }
+          return null;
+        }
+        holds.set(hold.holdId, hold);
+      }
+      return [...holds.values()];
+    },
     onResolved(problem, uuid, mapped) {
       unresolved.delete(problem);
       if (changed.has(problem.id)) {
