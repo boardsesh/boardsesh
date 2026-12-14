@@ -4136,9 +4136,7 @@ describe('artifact release and reuse', () => {
     expect(onSnapshotBootstrapError).toHaveBeenCalledWith(
       expect.objectContaining({ stage: 'download', aborted: false, attempt: 1, reason: 'unknown', transferCompleted }),
     );
-    if (transferCompleted) {
-      expect(cause.cause).toBe(diskFull);
-    }
+    expect(cause.cause).toBe(transferCompleted ? diskFull : undefined);
     const { state } = await readBootstrapRetryState(db, 'kilter:1:5', { now: BASE_NOW, random: () => 0 }, false);
     expect(state.structuralFailures).toBe(1);
     expect(state.backgroundPauses).toBe(0);
