@@ -385,7 +385,7 @@
         "connect": "Verbinden",
         "notNow": "Jetzt nicht",
         "close": "Schließen",
-        "disclaimer": "Funktioniert mit MoonBoard. Weder von Moon Climbing gemacht noch unterstützt.",
+        "disclaimer": "Funktioniert mit MoonBoard. Boardsesh ist weder von Moon Climbing gemacht noch unterstützt.",
         "loading": "Deine MoonBoard-Verbindung wird geprüft",
         "loadFailed": "Wir konnten deine MoonBoard-Verbindung nicht prüfen.",
         "retry": "Nochmal versuchen",

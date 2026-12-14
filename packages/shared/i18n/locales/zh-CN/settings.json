@@ -385,7 +385,7 @@
         "connect": "关联",
         "notNow": "以后再说",
         "close": "关闭",
-        "disclaimer": "兼容 MoonBoard。并非由 Moon Climbing 制作或认可。",
+        "disclaimer": "兼容 MoonBoard。Boardsesh 并非由 Moon Climbing 制作或认可。",
         "loading": "正在检查你的 MoonBoard 关联",
         "loadFailed": "无法检查你的 MoonBoard 关联。",
         "retry": "重试",

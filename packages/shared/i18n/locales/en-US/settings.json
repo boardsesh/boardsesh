@@ -385,7 +385,7 @@
         "connect": "Connect",
         "notNow": "Not now",
         "close": "Close",
-        "disclaimer": "Works with MoonBoard. Not made or endorsed by Moon Climbing.",
+        "disclaimer": "Works with MoonBoard. Boardsesh isn't made or endorsed by Moon Climbing.",
         "loading": "Checking your MoonBoard link",
         "loadFailed": "We couldn't check your MoonBoard link.",
         "retry": "Try again",
