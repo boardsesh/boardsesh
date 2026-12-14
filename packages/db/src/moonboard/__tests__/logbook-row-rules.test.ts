@@ -150,5 +150,6 @@ dbTest('a dry run reports gaps to beforeCommit and writes nothing', async () => 
   assert.deepEqual(result.unresolvedProblemIds, [999]);
   assert.deepEqual(outcomes, [[999]]);
   assert.equal((await receipts()).length, 0);
+  assert.equal((await tickRows()).length, 0);
   assert.equal((await sql!`SELECT * FROM completion`).length, 0);
 });

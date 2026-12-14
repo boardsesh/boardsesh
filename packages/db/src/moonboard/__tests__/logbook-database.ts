@@ -126,7 +126,7 @@ export function useLogbookDatabase() {
     return { result, outcomes };
   }
   const tickRows = async () => [
-    ...(await sql!`SELECT uuid,user_id,status,attempt_count,quality,origin,comment FROM boardsesh_ticks ORDER BY uuid`),
+    ...(await sql!`SELECT uuid,user_id,climb_uuid,status,attempt_count,difficulty,quality,origin,comment,updated_at FROM boardsesh_ticks ORDER BY uuid`),
   ];
   const receipts = async () => [
     ...(await sql!`SELECT user_id,entry_id,tick_uuid FROM moonboard_logbook_entries ORDER BY user_id,entry_id`),

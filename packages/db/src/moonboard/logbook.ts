@@ -231,8 +231,9 @@ export async function applyMoonBoardLogbook(
       const { resolved } = resolution;
       unresolvedProblemIds = resolution.unresolvedProblemIds;
       notes.catalogue_gap = pending.length - resolved.length;
-      for (const { entryId } of pending) {
-        for (const note of rowNotes.get(entryId) ?? []) {
+      // Adjustments count once, in the run that writes the entry.
+      for (const { row } of resolved) {
+        for (const note of rowNotes.get(row.entryId) ?? []) {
           notes[note]++;
         }
       }
@@ -264,14 +265,12 @@ export async function applyMoonBoardLogbook(
       });
       const changes: { boardType: 'moonboard'; climbUuid: string; angle: number }[] = [];
       for (const { row, canonical, match, tickUuid } of plan) {
-        if (match.action === 'link') {
-          // The climber's own tick disagrees on status or attempts. It stays
-          // exactly as they logged it; the receipt records that it stands for
-          // this entry, so nothing is duplicated or overwritten.
-          claimed++;
-          notes.existing_tick_disagrees++;
-        } else if (match.action === 'claim') {
+        if (match.action === 'claim' || match.action === 'link') {
           // Preserve all user-authored fields while recording upstream provenance.
+          // A linked tick disagrees on status or attempts and keeps the
+          // climber's version too; only its provenance moves, because the
+          // ascent is now in MoonBoard's upstream count and a native label
+          // would count it a second time in Boardsesh's.
           // The user filter repeats the candidate read's, so a claim can only ever
           // touch this climber's own tick, whatever the uuid turns out to be.
           const claim = await connection`UPDATE boardsesh_ticks SET climb_uuid = ${canonical},
@@ -281,6 +280,9 @@ export async function applyMoonBoardLogbook(
             throw new MoonBoardLogbookNeedsAttention('A matched tick is not this climber’s');
           }
           claimed++;
+          if (match.action === 'link') {
+            notes.existing_tick_disagrees++;
+          }
           if (match.tick.climb_uuid !== canonical) {
             changes.push({ boardType: 'moonboard', climbUuid: match.tick.climb_uuid, angle: row.angle });
           }
@@ -302,8 +304,10 @@ export async function applyMoonBoardLogbook(
             climbedAt: row.climbedAt,
           });
           inserted++;
-          if (match.repeated) {
+          if (match.reason === 'repeat') {
             notes.repeated_entry_new_tick++;
+          } else if (match.reason === 'other_kind') {
+            notes.existing_tick_other_kind++;
           }
           changes.push({ boardType: 'moonboard', climbUuid: canonical, angle: row.angle });
         }
@@ -325,7 +329,7 @@ export async function applyMoonBoardLogbook(
       await stampTicksForOfflineSync(
         db,
         userId,
-        plan.filter(({ match }) => match.action !== 'link').map(({ tickUuid }) => tickUuid),
+        plan.map(({ tickUuid }) => tickUuid),
       );
       if (changes.length) {
         await recomputeClimbStatsBulk(db, changes);

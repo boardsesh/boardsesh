@@ -2,16 +2,21 @@ import assert from 'node:assert/strict';
 import { notesWith, sourceRow, useLogbookDatabase } from './logbook-database.js';
 
 // Entries meeting ticks the climber already logged on the same climb, angle and
-// day. Their own ticks are never changed beyond a claim's provenance label, no
-// tick stands for two entries, and a real repeat becomes a tick of its own.
+// day. A matched tick keeps every field the climber wrote and only moves its
+// provenance; no tick stands for two entries, and a real repeat, or a send next
+// to an attempt, becomes a tick of its own.
 
 const { sql, dbTest, native, importRecording, tickRows, receipts } = useLogbookDatabase();
 const links = async () => (await receipts()).map(({ entry_id, tick_uuid }) => [entry_id, tick_uuid]);
-const sendIn = (attempts: number) => (attempts === 2 ? '2nd try' : '3rd try');
+/** What the climber wrote on a tick: everything but provenance and the sync stamp. */
+const climberFields = async () =>
+  (await tickRows()).map(({ origin: _origin, updated_at: _updatedAt, ...fields }) => fields);
+const boardseshCount = async () =>
+  (await sql!`SELECT boardsesh_ascensionist_count FROM board_climb_stats`)[0].boardsesh_ascensionist_count;
 
-dbTest('a send meeting one existing flash links to it, and the flash stays a flash', async () => {
+dbTest('a send meeting one existing flash links to it; the flash stays a flash, counted once', async () => {
   await native('native');
-  const before = await tickRows();
+  const before = await climberFields();
   const { result, outcomes } = await importRecording([sourceRow(1, { tries: '2nd try' })]);
   assert.deepEqual(result, {
     count: 1,
@@ -21,20 +26,45 @@ dbTest('a send meeting one existing flash links to it, and the flash stays a fla
     notes: notesWith({ existing_tick_disagrees: 1 }),
   });
   assert.deepEqual(outcomes, [[]]);
-  assert.deepEqual(await tickRows(), before);
+  assert.deepEqual(await climberFields(), before);
+  assert.deepEqual(
+    (await tickRows()).map(({ origin }) => origin),
+    ['moonboard_import'],
+  );
   assert.deepEqual(await links(), [['1', 'native']]);
+  // MoonBoard's own count already holds this ascent, so Boardsesh's does not add it.
+  assert.equal(await boardseshCount(), 0);
   // A replay finds the receipt and leaves the tick alone.
-  assert.deepEqual((await importRecording([sourceRow(1, { tries: '2nd try' })])).result.claimed, 0);
-  assert.deepEqual(await tickRows(), before);
+  const stamped = await tickRows();
+  assert.equal((await importRecording([sourceRow(1, { tries: '2nd try' })])).result.claimed, 0);
+  assert.deepEqual(await tickRows(), stamped);
 });
 
 dbTest('a send with different attempts keeps the existing send as logged', async () => {
   await native('native', { status: 'send', attempts: 3 });
-  const before = await tickRows();
-  await importRecording([sourceRow(1, { tries: sendIn(2) })]);
-  assert.deepEqual(await tickRows(), before);
+  const before = await climberFields();
+  await importRecording([sourceRow(1, { tries: '2nd try' })]);
+  assert.deepEqual(await climberFields(), before);
   assert.deepEqual(await links(), [['1', 'native']]);
 });
+
+for (const [entryTries, tickStatus] of [
+  ['2nd try', 'attempt'],
+  ['Project', 'flash'],
+] as const) {
+  dbTest(`a ${entryTries} entry never links to a ${tickStatus} tick: it gets its own`, async () => {
+    await native('native', { status: tickStatus, attempts: 1 });
+    const before = await tickRows();
+    const { result } = await importRecording([sourceRow(1, { tries: entryTries, userRating: 0 })]);
+    assert.deepEqual([result.inserted, result.claimed], [1, 0]);
+    assert.deepEqual(result.notes, notesWith({ existing_tick_other_kind: 1 }));
+    assert.deepEqual(
+      (await tickRows()).filter(({ uuid }) => uuid === 'native'),
+      before,
+    );
+    assert.notEqual((await links())[0][1], 'native');
+  });
+}
 
 for (const order of [
   [1, 2, 3],
@@ -64,6 +94,16 @@ for (const order of [
     assert.equal((await importRecording(order.map((id) => rows[id as 1 | 2 | 3]))).result.inserted, 0);
     assert.equal((await tickRows()).length, 3);
   });
+
+  dbTest(`two disagreeing entries on one disagreeing tick decide the same in order ${order.join(',')}`, async () => {
+    await native('native', { status: 'send', attempts: 4 });
+    const rows = { 1: sourceRow(1, { tries: '2nd try' }), 2: sourceRow(2, { tries: '3rd try' }), 3: sourceRow(3) };
+    const { result } = await importRecording(order.map((id) => rows[id as 1 | 2 | 3]));
+    // The lowest source id links; the other two are repeats with ticks of their own.
+    assert.deepEqual(result.notes, notesWith({ existing_tick_disagrees: 1, repeated_entry_new_tick: 2 }));
+    assert.deepEqual((await links())[0], ['1', 'native']);
+    assert.equal(new Set((await links()).map(([, tick]) => tick)).size, 3);
+  });
 }
 
 dbTest('several disagreeing ticks: the entry links to the lowest uuid and the rest stay', async () => {
@@ -71,8 +111,11 @@ dbTest('several disagreeing ticks: the entry links to the lowest uuid and the re
   await native('a-native', { status: 'send', attempts: 3 });
   const before = await tickRows();
   await importRecording([sourceRow(1)]);
-  assert.deepEqual(await tickRows(), before);
   assert.deepEqual(await links(), [['1', 'a-native']]);
+  assert.deepEqual(
+    (await tickRows()).filter(({ uuid }) => uuid === 'b-native'),
+    before.filter(({ uuid }) => uuid === 'b-native'),
+  );
 });
 
 dbTest('a tick that agrees is preferred over a lower-uuid one that does not', async () => {

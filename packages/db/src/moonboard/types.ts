@@ -21,7 +21,8 @@ export type MoonLogRow = {
  * - `attempt_rating_dropped`: an attempt's personal rating was not kept.
  * - `attempt_count_from_label`: an explicit count contradicted its label; the label's count was used.
  * - `catalogue_gap`: no catalogue climb on that setup and angle yet; left without a receipt.
- * - `existing_tick_disagrees`: linked to the climber's own tick, which disagrees and was kept as it was.
+ * - `existing_tick_disagrees`: linked to the climber's own tick of the same kind, whose status and attempts were kept.
+ * - `existing_tick_other_kind`: only the other kind (send vs attempt) was free that day; given its own tick.
  * - `repeated_entry_new_tick`: every matching tick was taken by another entry; given its own tick.
  */
 export const MOONBOARD_LOGBOOK_IMPORT_NOTES = [
@@ -29,6 +30,7 @@ export const MOONBOARD_LOGBOOK_IMPORT_NOTES = [
   'attempt_count_from_label',
   'catalogue_gap',
   'existing_tick_disagrees',
+  'existing_tick_other_kind',
   'repeated_entry_new_tick',
 ] as const;
 export type MoonBoardLogbookImportNote = (typeof MOONBOARD_LOGBOOK_IMPORT_NOTES)[number];
@@ -86,9 +88,8 @@ export type MoonBoardLogbookImportResult = {
   inserted: number;
   /**
    * Entries matched to a tick the climber already logged on that climb, angle
-   * and day. A tick that agrees on status and attempts is relabelled as
-   * imported; one that disagrees stays exactly as it was and only gets the
-   * receipt (`notes.existing_tick_disagrees`).
+   * and day, relabelled as imported. One that disagrees on status or attempts
+   * keeps the climber's values (`notes.existing_tick_disagrees`).
    */
   claimed: number;
   /**
