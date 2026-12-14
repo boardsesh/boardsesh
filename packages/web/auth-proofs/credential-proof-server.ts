@@ -3,7 +3,10 @@ import type { createEnvironment } from '../../backend/src/auth/authority/__tests
 import { handleCurrentStoreWebSignOut } from '../../backend/src/handlers/current-store-web-signout';
 import { handleCurrentStoreWebAuth } from '../../backend/src/handlers/current-store-web-auth';
 import { handleCurrentStoreNativeTransfer } from '../../backend/src/handlers/current-store-native-transfer';
-import { NATIVE_TRANSFER_COMMAND_PATH } from '@boardsesh/auth-protocol/native-oauth-transfer';
+import {
+  NATIVE_TRANSFER_COMMAND_PATH,
+  PRE_ENFORCEMENT_NATIVE_TRANSFER_PATH,
+} from '@boardsesh/auth-protocol/native-oauth-transfer';
 import { handleCurrentStoreWebOAuth } from '../../backend/src/handlers/current-store-web-oauth';
 
 export type TransferControls = {
@@ -17,7 +20,7 @@ export async function startCredentialProofServer(
   holder: TransferControls,
 ) {
   const server = createServer((request, response) => {
-    if (request.url === NATIVE_TRANSFER_COMMAND_PATH) {
+    if (request.url === NATIVE_TRANSFER_COMMAND_PATH || request.url === PRE_ENFORCEMENT_NATIVE_TRANSFER_PATH) {
       holder.nativeTransferRequests += 1;
       let database = ownedDatabase;
       if (holder.nativeTransferUnavailable) {
