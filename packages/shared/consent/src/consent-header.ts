@@ -28,9 +28,13 @@ export function isAnalyticsCaptureUrl(url: string, host: string): boolean {
   try {
     const request = new URL(url);
     const base = new URL(host);
-    if (request.origin !== base.origin) return false;
+    if (request.origin !== base.origin) {
+      return false;
+    }
     const basePath = base.pathname.replace(/\/+$/, '');
-    if (!request.pathname.startsWith(`${basePath}/`)) return false;
+    if (!request.pathname.startsWith(`${basePath}/`)) {
+      return false;
+    }
     return ANALYTICS_CAPTURE_PATH.test(request.pathname.slice(basePath.length));
   } catch {
     return false;

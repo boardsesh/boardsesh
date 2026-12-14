@@ -98,7 +98,9 @@ function matchesWorkerSecret(presented: string, expected: string): boolean {
  * "this order has no live lease" is the same 409 the caller gets either way.
  */
 function matchesClaimToken(presented: string, stored: string | null): boolean {
-  if (stored === null) return false;
+  if (stored === null) {
+    return false;
+  }
   return matchesSecretValue(presented, stored);
 }
 
@@ -212,7 +214,9 @@ async function loadLeasedOrder(res: ServerResponse, orderId: number, claimToken:
 
 /** True when the private bucket is wired up; answers 503 and returns false when it is not. */
 function requirePrivateBucket(res: ServerResponse): boolean {
-  if (isS3Configured('private')) return true;
+  if (isS3Configured('private')) {
+    return true;
+  }
   logger.error('[cnc-worker] the private bucket is not configured; jobs cannot be handed out or verified');
   sendJson(res, 503, { error: 'Object storage is not configured' });
   return false;
@@ -244,7 +248,9 @@ async function abandonUnbuildableOrder(order: CncOrder, reason: string): Promise
     },
     { claimToken: order.claimToken ?? undefined },
   );
-  if (failed) await announceFailure(failed);
+  if (failed) {
+    await announceFailure(failed);
+  }
 }
 
 /**
@@ -269,8 +275,12 @@ async function announceFailure(order: CncOrder): Promise<void> {
  */
 async function handleClaim(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const body = await readBody(req, res, ClaimBodySchema);
-  if (!body) return;
-  if (!requirePrivateBucket(res)) return;
+  if (!body) {
+    return;
+  }
+  if (!requirePrivateBucket(res)) {
+    return;
+  }
 
   // Reap before claiming, and here rather than inside `claimNextJob`, because
   // an order whose worker died on its final attempt is the one failure nobody
@@ -321,7 +331,9 @@ async function handleClaim(req: IncomingMessage, res: ServerResponse): Promise<v
  */
 async function handleHeartbeat(req: IncomingMessage, res: ServerResponse, orderId: number): Promise<void> {
   const body = await readBody(req, res, LeaseBodySchema);
-  if (!body) return;
+  if (!body) {
+    return;
+  }
 
   const alive = await recordWorkerHeartbeat(orderId, body.claimToken);
   if (!alive) {
@@ -416,10 +428,14 @@ async function completePreview(
   body: z.infer<typeof CompleteBodySchema>,
 ): Promise<void> {
   const expectedKey = cncPreviewOutputKey(order);
-  if (!(await verifyUploadedObject(res, order.id, expectedKey, body.zipKey, body.sizeBytes))) return;
+  if (!(await verifyUploadedObject(res, order.id, expectedKey, body.zipKey, body.sizeBytes))) {
+    return;
+  }
 
   const previewKeys = validatePreviewKeys(res, order.id, cncPreviewPrefix(order), body.previewKeys);
-  if (!previewKeys) return;
+  if (!previewKeys) {
+    return;
+  }
 
   // The manifest column is not the fingerprint trail on a preview — there is no
   // fingerprint to record. What is worth keeping is the generator's own
@@ -484,8 +500,12 @@ async function completePreview(
  */
 async function handleComplete(req: IncomingMessage, res: ServerResponse, orderId: number): Promise<void> {
   const body = await readBody(req, res, CompleteBodySchema);
-  if (!body) return;
-  if (!requirePrivateBucket(res)) return;
+  if (!body) {
+    return;
+  }
+  if (!requirePrivateBucket(res)) {
+    return;
+  }
 
   // Idempotency, before the lease check: a completion whose 200 was lost to a
   // dropped connection is retried by the worker, and the second delivery must
@@ -505,7 +525,9 @@ async function handleComplete(req: IncomingMessage, res: ServerResponse, orderId
   }
 
   const order = await loadLeasedOrder(res, orderId, body.claimToken);
-  if (!order) return;
+  if (!order) {
+    return;
+  }
 
   if (deliverableForStatus(order.status) === 'preview') {
     await completePreview(res, order, body);
@@ -513,7 +535,9 @@ async function handleComplete(req: IncomingMessage, res: ServerResponse, orderId
   }
 
   const expectedKey = cncPackOutputKey(order);
-  if (!(await verifyUploadedObject(res, orderId, expectedKey, body.zipKey, body.sizeBytes))) return;
+  if (!(await verifyUploadedObject(res, orderId, expectedKey, body.zipKey, body.sizeBytes))) {
+    return;
+  }
 
   const patch: CncOrderPatch = {
     generatedAt: new Date(),
@@ -559,10 +583,14 @@ async function handleComplete(req: IncomingMessage, res: ServerResponse, orderId
  */
 async function handleFail(req: IncomingMessage, res: ServerResponse, orderId: number): Promise<void> {
   const body = await readBody(req, res, FailBodySchema);
-  if (!body) return;
+  if (!body) {
+    return;
+  }
 
   const order = await loadLeasedOrder(res, orderId, body.claimToken);
-  if (!order) return;
+  if (!order) {
+    return;
+  }
 
   const deliverable: CncDeliverable = deliverableForStatus(order.status);
   const terminalStatus: CncOrderStatus = deliverable === 'preview' ? 'preview_failed' : 'failed';
@@ -636,7 +664,9 @@ const ASSET_CONTENT_TYPE_EXTENSIONS: Record<string, string> = {
  * private bucket it would otherwise address also holds user data exports.
  */
 async function handleAsset(res: ServerResponse, url: URL, assetId: string): Promise<void> {
-  if (!requirePrivateBucket(res)) return;
+  if (!requirePrivateBucket(res)) {
+    return;
+  }
 
   const orderIdParam = url.searchParams.get('orderId');
   const claimToken = url.searchParams.get('claimToken');
@@ -656,11 +686,15 @@ async function handleAsset(res: ServerResponse, url: URL, assetId: string): Prom
     }
 
     const order = await loadLeasedOrder(res, orderId, claimToken);
-    if (!order) return;
+    if (!order) {
+      return;
+    }
 
     const artwork = Array.isArray(order.artwork) ? order.artwork : [];
     const item = artwork.find((entry): entry is StoredArtworkEntry => {
-      if (typeof entry !== 'object' || entry === null) return false;
+      if (typeof entry !== 'object' || entry === null) {
+        return false;
+      }
       return (entry as StoredArtworkEntry).assetId === assetId;
     });
     if (!item) {
@@ -738,7 +772,9 @@ const ASSET_PATH_PATTERN = /^\/api\/cnc\/worker\/assets\/([A-Za-z0-9._-]{1,128})
  * the server's route table only does exact matches.
  */
 export async function handleCncWorkerApi(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  if (!authoriseWorker(req, res)) return;
+  if (!authoriseWorker(req, res)) {
+    return;
+  }
 
   const { pathname } = url;
 
@@ -766,8 +802,12 @@ export async function handleCncWorkerApi(req: IncomingMessage, res: ServerRespon
       sendJson(res, 400, { error: 'Invalid order id' });
       return;
     }
-    if (jobMatch[2] === 'heartbeat') return handleHeartbeat(req, res, orderId);
-    if (jobMatch[2] === 'complete') return handleComplete(req, res, orderId);
+    if (jobMatch[2] === 'heartbeat') {
+      return handleHeartbeat(req, res, orderId);
+    }
+    if (jobMatch[2] === 'complete') {
+      return handleComplete(req, res, orderId);
+    }
     return handleFail(req, res, orderId);
   }
 

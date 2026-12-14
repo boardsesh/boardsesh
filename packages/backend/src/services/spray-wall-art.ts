@@ -69,11 +69,17 @@ export async function requestSprayWallArtOn(
           .where(eq(dbSchema.sprayWallVersions.id, version.id));
         return 'refused';
       }
-      if (artIsCurrent(version.art) && version.art.status === 'ready') return 'current';
-      if (!version.photoKey) return 'unavailable';
+      if (artIsCurrent(version.art) && version.art.status === 'ready') {
+        return 'current';
+      }
+      if (!version.photoKey) {
+        return 'unavailable';
+      }
 
       const boss = sprayWallArtProducer();
-      if (!boss) return 'unavailable';
+      if (!boss) {
+        return 'unavailable';
+      }
 
       const jobPayload = { versionId: version.id, recipe: ART_RECIPE };
       await enqueueBackgroundJobOn(savepoint, boss, {
@@ -150,12 +156,18 @@ export async function requestSprayWallArtFromRead(
   wall: WallFrame,
   nowMs: number = Date.now(),
 ): Promise<SprayWallArtRequestOutcome> {
-  if (!sprayWallArtProducer()) return 'unavailable';
+  if (!sprayWallArtProducer()) {
+    return 'unavailable';
+  }
   const last = lastReadRequeueAt.get(version.id);
-  if (last !== undefined && nowMs - last < SPRAY_WALL_ART_READ_REQUEUE_THROTTLE_MS) return 'unavailable';
+  if (last !== undefined && nowMs - last < SPRAY_WALL_ART_READ_REQUEUE_THROTTLE_MS) {
+    return 'unavailable';
+  }
   if (lastReadRequeueAt.size >= READ_REQUEUE_MAX_ENTRIES) {
     const oldest = lastReadRequeueAt.keys().next();
-    if (!oldest.done) lastReadRequeueAt.delete(oldest.value);
+    if (!oldest.done) {
+      lastReadRequeueAt.delete(oldest.value);
+    }
   }
   lastReadRequeueAt.delete(version.id);
   lastReadRequeueAt.set(version.id, nowMs);
@@ -173,7 +185,9 @@ export async function requestSprayWallArtFromRead(
  * `pending` row whose job is still queued is deduplicated by the singleton key.
  */
 export function sprayWallArtNeedsRequest(art: SprayWallVersionArt | null | undefined): boolean {
-  if (!artIsCurrent(art)) return true;
+  if (!artIsCurrent(art)) {
+    return true;
+  }
   // `refused` too: the caller has just checked the live gate and it passed, so
   // the stored refusal is from an older gate or an older version of the pins.
   return art.status !== 'ready';
@@ -245,8 +259,12 @@ export async function sprayWallArtView(
     cutout: null,
   };
   const art = version.art;
-  if (state.status !== 'READY' || !art) return { ...base, status: state.status };
-  if (!art.cropKey || !art.cutoutKey || !isS3Configured('private')) return { ...base, status: 'PENDING' };
+  if (state.status !== 'READY' || !art) {
+    return { ...base, status: state.status };
+  }
+  if (!art.cropKey || !art.cutoutKey || !isS3Configured('private')) {
+    return { ...base, status: 'PENDING' };
+  }
 
   try {
     const [crop, cutout] = await Promise.all([

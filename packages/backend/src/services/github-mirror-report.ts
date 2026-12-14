@@ -157,7 +157,9 @@ export function reportGithubMirrorDrop(drop: GithubMirrorDrop): void {
       scope.setTag('github_mirror.operation', drop.operation);
       scope.setTag('github_mirror.reason', reason);
       scope.setTag('github_mirror.record_table', recordTable);
-      if (detail) scope.setTag('github_mirror.status', String(detail.status));
+      if (detail) {
+        scope.setTag('github_mirror.status', String(detail.status));
+      }
       scope.setContext('github_mirror', {
         operation: drop.operation,
         reason,

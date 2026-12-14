@@ -23,10 +23,14 @@ export async function signOutLegacyWebSession(
   resolveAuthority?: () => ExpectedCurrentStoreAuthority,
 ): Promise<WebSignOutResult> {
   const proof = await verifyLegacyNextAuthJwe(credential, secret, now);
-  if (!proof) return { status: 'denied' };
+  if (!proof) {
+    return { status: 'denied' };
+  }
   const authority =
     proof.requiresAccountCutoff && resolveAuthority ? captureExpectedAuthority(resolveAuthority()) : undefined;
-  if (proof.requiresAccountCutoff && !authority) return { status: 'unavailable' };
+  if (proof.requiresAccountCutoff && !authority) {
+    return { status: 'unavailable' };
+  }
   const authSessionId = proof.authSessionId ?? proof.lineageId;
   try {
     return await database.transaction(async (transaction) => {
@@ -34,22 +38,30 @@ export async function signOutLegacyWebSession(
       await transaction.execute(sql`SELECT pg_advisory_xact_lock_shared(6975, 2)`);
       // Unknown ancestry needs a generation write. Lock its selected authority
       // before the user, in the same order as every other security writer.
-      if (proof.requiresAccountCutoff) await lockEnforcedProjection(transaction, authority!);
+      if (proof.requiresAccountCutoff) {
+        await lockEnforcedProjection(transaction, authority!);
+      }
       const [subject] = await transaction
         .select({ id: users.id })
         .from(users)
         .where(eq(users.id, proof.userId))
         .for('update');
-      if (!subject) return { status: 'denied' as const };
+      if (!subject) {
+        return { status: 'denied' as const };
+      }
       const state = await requireHumanSubjectForIssuance(transaction, proof.userId);
       // This old generation is already revoked. A delayed sibling logout must
       // neither advance the cutoff again nor end a genuinely later login.
-      if (proof.requiresAccountCutoff && proof.generation < state.generation) return { status: 'signed-out' as const };
+      if (proof.requiresAccountCutoff && proof.generation < state.generation) {
+        return { status: 'signed-out' as const };
+      }
       const [denial] = await transaction
         .select()
         .from(authSessionDenials)
         .where(eq(authSessionDenials.sessionId, authSessionId));
-      if (denial) return { status: denial.userId === proof.userId ? ('signed-out' as const) : ('denied' as const) };
+      if (denial) {
+        return { status: denial.userId === proof.userId ? ('signed-out' as const) : ('denied' as const) };
+      }
       if (
         decideCredential(
           {
@@ -61,8 +73,9 @@ export async function signOutLegacyWebSession(
           state,
           now.getTime(),
         ).denial !== null
-      )
+      ) {
         return { status: 'denied' as const };
+      }
       await denyFirstPartySessionInTransaction(
         transaction,
         {

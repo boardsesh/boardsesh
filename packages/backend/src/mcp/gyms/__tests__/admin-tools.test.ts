@@ -93,7 +93,9 @@ const writeArguments: Record<string, Record<string, unknown>> = {
 
 function tool(name: string) {
   const found = gymMcpAdminTools.find((candidate) => candidate.name === name);
-  if (!found) throw new Error(`Missing admin tool ${name}`);
+  if (!found) {
+    throw new Error(`Missing admin tool ${name}`);
+  }
   return found;
 }
 
@@ -115,8 +117,9 @@ beforeEach(() => {
     domain.repairGymCanonicalSlug,
     domain.inspectSprayWallGymLinks,
     domain.attachUnlinkedSprayWallToGym,
-  ])
+  ]) {
     handler.mockResolvedValue({ saved: true });
+  }
 });
 
 describe('gym MCP administrative repair tools', () => {
@@ -137,8 +140,9 @@ describe('gym MCP administrative repair tools', () => {
       readOnly: true,
       destructive: false,
     });
-    for (const entry of gymMcpAdminTools.filter((entry) => !entry.readOnly))
+    for (const entry of gymMcpAdminTools.filter((entry) => !entry.readOnly)) {
       expect(entry).toMatchObject({ scope: 'gyms:admin:write', category: 'admin', destructive: true });
+    }
   });
 
   it('publishes JSON-serializable strict schemas without arbitrary queries or actor selection', () => {
@@ -157,8 +161,9 @@ describe('gym MCP administrative repair tools', () => {
         { actorUserId: 'another-admin' },
         { query: 'mutation { arbitrary }' },
         { document: 'deleteAll' },
-      ])
+      ]) {
         expect(entry.inputSchema.safeParse({ ...valid, ...unexpected }).success).toBe(false);
+      }
     }
   });
 
@@ -174,8 +179,9 @@ describe('gym MCP administrative repair tools', () => {
 
   it('bounds explicit spray-wall inspection and requires both inspected states to attach', async () => {
     const inspect = tool('inspect_spray_wall_gym_links');
-    for (const boardUuids of [[], [boardUuid, boardUuid], Array(11).fill(boardUuid)])
+    for (const boardUuids of [[], [boardUuid, boardUuid], Array(11).fill(boardUuid)]) {
       expect(inspect.inputSchema.safeParse({ gymUuid, boardUuids }).success).toBe(false);
+    }
     await inspect.run({ gymUuid, boardUuids: [boardUuid] }, context);
     expect(domain.inspectSprayWallGymLinks).toHaveBeenCalledWith({ gymUuid, boardUuids: [boardUuid] }, context);
     const attach = tool('attach_unlinked_spray_wall_to_gym');
@@ -185,8 +191,9 @@ describe('gym MCP administrative repair tools', () => {
     expect(domain.attachUnlinkedSprayWallToGym).toHaveBeenCalledWith(arguments_, context);
     await attach.authorize(arguments_, context, true);
     expect(domain.authorizeSprayWallGymLinkReplay).toHaveBeenCalledWith(arguments_, context);
-    for (const extra of [{ ownerId: 'new-owner' }, { isPublic: true }, { allowSourceGymMerge: true }])
+    for (const extra of [{ ownerId: 'new-owner' }, { isPublic: true }, { allowSourceGymMerge: true }]) {
       expect(attach.inputSchema.safeParse({ ...arguments_, ...extra }).success).toBe(false);
+    }
   });
 
   it('defaults legacy member access to false and binds explicit approval to the retry receipt', async () => {
@@ -251,8 +258,9 @@ describe('gym MCP administrative repair tools', () => {
         { reason: 'short' },
         { reason: 'x'.repeat(1001) },
         { idempotencyKey: 'not-a-uuid' },
-      ])
+      ]) {
         expect(schema.safeParse({ ...writeArguments[name], ...invalid }).success).toBe(false);
+      }
     },
   );
 
@@ -264,8 +272,9 @@ describe('gym MCP administrative repair tools', () => {
       { ownerId: 'new-owner' },
       { isPublic: true },
       { serialNumber: '1234' },
-    ])
+    ]) {
       expect(setup.inputSchema.safeParse({ ...identity, changes: forbidden }).success).toBe(false);
+    }
     await setup.run(writeArguments.correct_gym_board_setup, context);
     expect(domain.correctBoardSetup).toHaveBeenCalledWith(writeArguments.correct_gym_board_setup, context);
     expect(domain.correctBoardLocationVisibility).not.toHaveBeenCalled();
@@ -273,8 +282,9 @@ describe('gym MCP administrative repair tools', () => {
 
   it('accepts explicitly making a location public without changing any other privacy field', async () => {
     const visibility = tool('correct_gym_board_location_visibility');
-    for (const hideLocation of [false, true])
+    for (const hideLocation of [false, true]) {
       expect(visibility.inputSchema.safeParse({ ...identity, hideLocation }).success).toBe(true);
+    }
     expect(visibility.inputSchema.safeParse({ ...identity, hideLocation: false, isPublic: true }).success).toBe(false);
     expect(
       visibility.inputSchema.safeParse({ ...identity, hideLocation: false, expectedStateHash: 'stale' }).success,
@@ -295,8 +305,9 @@ describe('gym MCP administrative repair tools', () => {
       { slug: 'INVALID URL' },
       { ownerId: 'another-owner' },
       { isPublic: false },
-    ])
+    ]) {
       expect(repair.inputSchema.safeParse({ ...arguments_, ...invalid }).success).toBe(false);
+    }
     await repair.run(arguments_, context);
     expect(domain.repairGymCanonicalSlug).toHaveBeenCalledWith(arguments_, context);
   });
@@ -378,15 +389,17 @@ describe('gym MCP administrative repair tools', () => {
             { [stateKey]: duplicate, stateHash: 'wrong' },
           ],
         },
-      ])
+      ]) {
         expect(schema.safeParse({ ...arguments_, ...invalid }).success).toBe(false);
+      }
     },
   );
 
   it('accepts a serial-less explicit board merge only with physical-wall confirmation', async () => {
     const merge = tool('merge_duplicate_gym_boards');
-    for (const samePhysicalWall of [undefined, false])
+    for (const samePhysicalWall of [undefined, false]) {
       expect(merge.inputSchema.safeParse({ ...boardMerge, samePhysicalWall }).success).toBe(false);
+    }
     await merge.run(boardMerge, context);
     expect(domain.mergeDuplicateBoards).toHaveBeenCalledWith(
       {

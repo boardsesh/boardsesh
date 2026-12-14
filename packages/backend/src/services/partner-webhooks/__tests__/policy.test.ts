@@ -64,7 +64,9 @@ describe('partner webhook delivery policy', () => {
   it('pauses after five strikes net of fast successes, doubling only while probes fail', () => {
     const now = 1_000_000;
     let state = closed;
-    for (let attempt = 0; attempt < PAUSE_STRIKES - 1; attempt++) state = nextPauseState(state, response(503), now);
+    for (let attempt = 0; attempt < PAUSE_STRIKES - 1; attempt++) {
+      state = nextPauseState(state, response(503), now);
+    }
     expect(state.pausedUntil).toBeNull();
     // A fast success takes one of the four strikes off.
     state = nextPauseState(state, response(204), now);
@@ -73,14 +75,18 @@ describe('partner webhook delivery policy', () => {
     expect(state).toMatchObject({ strikes: 5, pauseLevel: 1, pausedUntil: new Date(now + MINUTE) });
     state = nextPauseState(state, response(503), now + 61_000);
     expect(state).toMatchObject({ strikes: 5, pauseLevel: 2, pausedUntil: new Date(now + 61_000 + 2 * MINUTE) });
-    for (let attempt = 0; attempt < 5; attempt++) state = nextPauseState(state, response(204), now + 200_000);
+    for (let attempt = 0; attempt < 5; attempt++) {
+      state = nextPauseState(state, response(204), now + 200_000);
+    }
     expect(state).toMatchObject({ strikes: 0, pauseLevel: 0 });
   });
 
   it('never escalates a pause on a slow 2xx, so a cold-starting receiver keeps a one-minute pause', () => {
     const now = 1_000_000;
     let state = closed;
-    for (let attempt = 0; attempt < PAUSE_STRIKES; attempt++) state = nextPauseState(state, response(200, 4_800), now);
+    for (let attempt = 0; attempt < PAUSE_STRIKES; attempt++) {
+      state = nextPauseState(state, response(200, 4_800), now);
+    }
     expect(state).toMatchObject({ strikes: 5, pauseLevel: 0, pausedUntil: new Date(now + MINUTE) });
     state = nextPauseState(state, response(200, 4_800), now + 61_000);
     expect(state).toMatchObject({ pauseLevel: 0, pausedUntil: new Date(now + 61_000 + MINUTE) });
@@ -100,7 +106,9 @@ describe('partner webhook delivery policy', () => {
     const struck: PauseState = { strikes: 5, pauseLevel: 1, pausedUntil: null, strikesCountedAt: new Date(0) };
     let state = struck;
     // Five fast 403s at the ten-minute mark: a failure, but neither a strike nor a success.
-    for (let attempt = 0; attempt < 5; attempt++) state = nextPauseState(state, response(403), 10 * MINUTE);
+    for (let attempt = 0; attempt < 5; attempt++) {
+      state = nextPauseState(state, response(403), 10 * MINUTE);
+    }
     expect(state).toMatchObject({ strikes: 4, pauseLevel: 1 });
     expect(currentStrikes(state, 10 * MINUTE)).toBe(4);
     // The next quiet 10 minutes forgive exactly one more.
@@ -109,8 +117,9 @@ describe('partner webhook delivery policy', () => {
 
   it('never pauses an endpoint that is only occasionally slow', () => {
     let state = closed;
-    for (let attempt = 0; attempt < 100; attempt++)
+    for (let attempt = 0; attempt < 100; attempt++) {
       state = nextPauseState(state, attempt % 3 === 0 ? response(200, 4_500) : response(204), 0);
+    }
     expect(state.pausedUntil).toBeNull();
   });
 

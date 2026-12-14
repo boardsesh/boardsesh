@@ -521,18 +521,24 @@ describe('reading an artifact in either shape', () => {
         `INSERT INTO board_climbs (uuid, board_type, layout_id, name, frames, is_listed, compatible_size_ids, is_hidden)
          VALUES (?, 'kilter', 1, ?, ?, ?, ?, 0)`,
       );
-      for (const climb of climbs) insertClimb.run(climb.uuid, climb.name, climb.frames, climb.listed, climb.sizes);
+      for (const climb of climbs) {
+        insertClimb.run(climb.uuid, climb.name, climb.frames, climb.listed, climb.sizes);
+      }
       const insertStat = artifact.prepare(
         `INSERT INTO board_climb_stats (board_type, climb_uuid, angle, ascensionist_count, quality_average)
          VALUES ('kilter', ?, ?, ?, ?)`,
       );
-      for (const stat of stats) insertStat.run(stat.climbUuid, stat.angle, stat.ascents, stat.quality);
+      for (const stat of stats) {
+        insertStat.run(stat.climbUuid, stat.angle, stat.ascents, stat.quality);
+      }
       const insertMeta = artifact.prepare('INSERT INTO snapshot_meta (table_name, row_count) VALUES (?, ?)');
       insertMeta.run('board_climbs', recordedClimbCount);
       insertMeta.run('board_climb_stats', stats.length);
       // Metadata only: names no table, and the loader must not go looking for one.
       insertMeta.run('sync_deletions', 0);
-      if (shape === 2) artifact.exec('VACUUM');
+      if (shape === 2) {
+        artifact.exec('VACUUM');
+      }
     } finally {
       artifact.close();
     }

@@ -58,7 +58,9 @@ const USER_BUCKET_TTL_MS = 5 * 60 * 1000;
 let pruneIntervalHandle: ReturnType<typeof setInterval> | null = null;
 
 export function ensureSessionUserRateLimitPruner(): void {
-  if (pruneIntervalHandle !== null) return;
+  if (pruneIntervalHandle !== null) {
+    return;
+  }
   pruneIntervalHandle = setInterval(() => {
     const cutoff = Date.now() - USER_BUCKET_TTL_MS;
     for (const [userId, bucket] of userBuckets) {
@@ -67,7 +69,9 @@ export function ensureSessionUserRateLimitPruner(): void {
       }
     }
   }, USER_BUCKET_PRUNE_INTERVAL_MS);
-  if (typeof pruneIntervalHandle.unref === 'function') pruneIntervalHandle.unref();
+  if (typeof pruneIntervalHandle.unref === 'function') {
+    pruneIntervalHandle.unref();
+  }
 }
 
 /** Reset all buckets and stop the pruner. Test-only. */

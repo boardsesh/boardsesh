@@ -14,7 +14,9 @@ import { isProductionSentryEnvironment } from '@boardsesh/db/client/config';
 // SENTRY_ENVIRONMENT opt-out is checked first so the seam can't override it.
 function isSentryLoggingEnabled(nodeEnvOverride?: string): boolean {
   const sentryEnvironment = process.env.SENTRY_ENVIRONMENT;
-  if (sentryEnvironment && sentryEnvironment !== 'production') return false;
+  if (sentryEnvironment && sentryEnvironment !== 'production') {
+    return false;
+  }
   if (nodeEnvOverride !== undefined) {
     return nodeEnvOverride !== 'development' && nodeEnvOverride !== 'test';
   }
@@ -47,7 +49,9 @@ type LogInfo = {
 function extractError(info: LogInfo): Error | null {
   // Primary path: appendSplatFormat in logger.ts stashes the live Error here.
   const preserved = (info as Record<symbol, unknown>)[ERROR_INSTANCE];
-  if (preserved instanceof Error) return preserved;
+  if (preserved instanceof Error) {
+    return preserved;
+  }
 
   // Fallback paths for callers that construct a transport outside the
   // default createBackendLogger pipeline (e.g. unit tests, or a future
@@ -55,10 +59,14 @@ function extractError(info: LogInfo): Error | null {
   const splatValue = (info as Record<symbol, unknown>)[SPLAT];
   if (Array.isArray(splatValue)) {
     for (const arg of splatValue) {
-      if (arg instanceof Error) return arg;
+      if (arg instanceof Error) {
+        return arg;
+      }
     }
   }
-  if (info.error instanceof Error) return info.error;
+  if (info.error instanceof Error) {
+    return info.error;
+  }
   return null;
 }
 

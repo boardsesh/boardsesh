@@ -23,7 +23,9 @@ function isBoardName(boardType: string): boardType is BoardName {
  * playlist row must not reveal.
  */
 export function playlistLayoutName(boardType: string, layoutId: number | null | undefined): string | null {
-  if (layoutId == null || boardType === 'spray' || !isBoardName(boardType)) return null;
+  if (layoutId == null || boardType === 'spray' || !isBoardName(boardType)) {
+    return null;
+  }
   const catalogueLayout = getBoardLayouts(boardType).find((layout) => layout.id === layoutId);
   return catalogueLayout?.name || getLayoutName(boardType, layoutId) || null;
 }
@@ -31,7 +33,9 @@ export function playlistLayoutName(boardType: string, layoutId: number | null | 
 const pendingSummaryLayouts: PendingLookups<ReadonlyMap<string, number>> = new Map();
 
 async function getSummaryLayouts(playlistIds: string[]): Promise<ReadonlyMap<string, number>> {
-  if (playlistIds.length === 0) return new Map();
+  if (playlistIds.length === 0) {
+    return new Map();
+  }
   const rows = await db
     .select({
       playlistId: dbSchema.playlistLayoutSummaries.playlistId,
@@ -51,7 +55,9 @@ export async function loadPlaylistPrimaryLayoutId(parent: {
   id: string;
   layoutId: number | null;
 }): Promise<number | null> {
-  if (parent.layoutId != null) return parent.layoutId;
+  if (parent.layoutId != null) {
+    return parent.layoutId;
+  }
   const layouts = await batchedLookup(pendingSummaryLayouts, 'summaryLayout', [parent.id], getSummaryLayouts);
   return layouts.get(parent.id) ?? null;
 }

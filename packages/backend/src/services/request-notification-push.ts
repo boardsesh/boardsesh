@@ -33,7 +33,9 @@ export async function enqueueRequestPush(
   recipientId: string,
 ): Promise<void> {
   const boss = getJobQueue();
-  if (!boss) return;
+  if (!boss) {
+    return;
+  }
   const devices = await transaction
     .select()
     .from(notificationDevices)
@@ -44,7 +46,9 @@ export async function enqueueRequestPush(
         gt(notificationDevices.expiresAt, new Date()),
       ),
     );
-  if (devices.length === 0) return;
+  if (devices.length === 0) {
+    return;
+  }
   // Atomic upsert serializes competing request types across replicas. Keep one
   // row per recipient, independent of inbox/deletion and device churn.
   const day = new Date().toISOString().slice(0, 10);
@@ -60,7 +64,9 @@ export async function enqueueRequestPush(
       setWhere: sql`${budget.day} < ${day}::date OR (${budget.day} = ${day}::date AND ${budget.count} < ${REQUEST_PUSHES_PER_DAY})`,
     })
     .returning({ recipientId: budget.recipientId });
-  if (claimed.length === 0) return;
+  if (claimed.length === 0) {
+    return;
+  }
   for (const device of devices) {
     const deliveryId = randomUUID();
     await transaction.insert(notificationDeliveries).values({
@@ -79,7 +85,9 @@ export async function enqueueRequestPush(
         db: enqueueOn(transaction),
       },
     );
-    if (!jobId) throw new Error('PUSH_ENQUEUE_FAILED');
+    if (!jobId) {
+      throw new Error('PUSH_ENQUEUE_FAILED');
+    }
   }
 }
 
@@ -121,7 +129,9 @@ export async function requestPushTarget(
       ),
     )
     .limit(1);
-  if (!notice) return null;
+  if (!notice) {
+    return null;
+  }
   const [target] = await executor
     .select({
       uuid: notifications.uuid,
@@ -174,7 +184,9 @@ export async function requestPushTarget(
       ),
     )
     .limit(1);
-  if (!target || (target.type !== 'follow_request' && target.type !== 'board_access_requested')) return null;
+  if (!target || (target.type !== 'follow_request' && target.type !== 'board_access_requested')) {
+    return null;
+  }
   return { ...target, type: target.type };
 }
 
@@ -183,7 +195,9 @@ export async function readRequestNotification(
   recipientId: string,
 ): Promise<GroupedNotification | null> {
   const target = await requestPushTarget(notificationUuid, db, false);
-  if (!target || target.recipientId !== recipientId) return null;
+  if (!target || target.recipientId !== recipientId) {
+    return null;
+  }
   return {
     uuid: target.uuid,
     type: target.type,

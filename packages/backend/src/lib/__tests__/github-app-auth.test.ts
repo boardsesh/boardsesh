@@ -43,11 +43,15 @@ function stubGitHub(options: { token?: string; expiresAt?: string; failOn?: 'ins
     calls.push({ url, init });
 
     if (url.endsWith('/installation')) {
-      if (options.failOn === 'installation') return new Response('nope', { status: 404 });
+      if (options.failOn === 'installation') {
+        return new Response('nope', { status: 404 });
+      }
       return Response.json({ id: 987654 });
     }
     if (url.includes('/access_tokens')) {
-      if (options.failOn === 'token') return new Response('nope', { status: 401 });
+      if (options.failOn === 'token') {
+        return new Response('nope', { status: 401 });
+      }
       return Response.json({
         token: options.token ?? 'ghs_installation_token',
         expires_at: options.expiresAt ?? new Date(NOW + 60 * 60 * 1000).toISOString(),

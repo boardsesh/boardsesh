@@ -44,7 +44,9 @@ async function bounded<Result>(pending: Promise<Result>, milliseconds = 8_000): 
       }),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -112,13 +114,16 @@ export class BatchSystemUserProof {
       (!saltedName.test(name) && !(ci && isolatedCiName.test(name))) ||
       name !== getWorkerDatabaseName() ||
       address.href !== new URL(getWorkerDatabaseUrl()).href
-    )
+    ) {
       throw new Error('Batch proof requires its exact owned local worker database');
+    }
     return address;
   }
 
   async start(): Promise<void> {
-    if (this.started) throw new Error('Owned batch fixture cannot be started twice');
+    if (this.started) {
+      throw new Error('Owned batch fixture cannot be started twice');
+    }
     const address = this.ownedDatabaseUrl();
     this.started = true;
     const poolOptions = {
@@ -136,9 +141,13 @@ export class BatchSystemUserProof {
       [this.backendRole, backendPassword],
       [this.workerRole, workerPassword],
     ]) {
-      if (!/^ba03_batch_(?:backend|worker)_[a-f0-9]{32}$/.test(role)) throw new Error('Unsafe owned batch role name');
+      if (!/^ba03_batch_(?:backend|worker)_[a-f0-9]{32}$/.test(role)) {
+        throw new Error('Unsafe owned batch role name');
+      }
       const [existing] = await this.ownerPool`SELECT 1 AS present FROM pg_roles WHERE rolname = ${role}`;
-      if (existing) throw new Error('Owned batch role name was already present');
+      if (existing) {
+        throw new Error('Owned batch role name was already present');
+      }
       // Track before CREATE acknowledgement, including uncertain partial startup.
       this.ownedRoles.push(role);
       await this.db.execute(
@@ -246,7 +255,9 @@ export class BatchSystemUserProof {
       }),
     );
     const bound = this.server.address();
-    if (!bound || typeof bound === 'string') throw new Error('Owned batch HTTP did not bind');
+    if (!bound || typeof bound === 'string') {
+      throw new Error('Owned batch HTTP did not bind');
+    }
     this.origin = `http://127.0.0.1:${bound.port}`;
     this.environment.CURRENT_STORE_BATCH_SYSTEM_USERS_ORIGIN = this.origin;
   }
@@ -265,7 +276,9 @@ export class BatchSystemUserProof {
     await this.db.delete(authEmailProjection);
     await this.db.delete(users);
     this.requestCount = 0;
-    for (const name of Object.keys(this.environment)) delete this.environment[name];
+    for (const name of Object.keys(this.environment)) {
+      delete this.environment[name];
+    }
     Object.assign(this.environment, this.initialEnvironment, { CURRENT_STORE_BATCH_SYSTEM_USERS_ORIGIN: this.origin });
   }
 
@@ -308,9 +321,13 @@ export class BatchSystemUserProof {
       includeMetadata: true,
       batchSize: 1,
     });
-    if (!job || job.id !== enqueued.runId) throw new Error('Owned batch fetch did not return its enqueued job');
+    if (!job || job.id !== enqueued.runId) {
+      throw new Error('Owned batch fetch did not return its enqueued job');
+    }
     const token = claim ? await claimBackgroundJobRun(this.workerDatabase, job.id, job.name, job.retryCount) : null;
-    if (claim && !token) throw new Error('Owned batch attempt did not become active');
+    if (claim && !token) {
+      throw new Error('Owned batch attempt did not become active');
+    }
     return { job, token };
   }
 
@@ -329,7 +346,9 @@ export class BatchSystemUserProof {
     options: { secret?: string; headers?: Record<string, string>; method?: string; path?: string } = {},
   ): Promise<{ response: Response; body: unknown }> {
     const address = new URL(options.path ?? BATCH_SYSTEM_USER_COMMAND_PATH, this.origin);
-    if (address.origin !== this.origin) throw new Error('Owned batch request escaped its listener');
+    if (address.origin !== this.origin) {
+      throw new Error('Owned batch request escaped its listener');
+    }
     const method = options.method ?? 'POST';
     const response = await fetch(address, {
       method,
@@ -349,7 +368,9 @@ export class BatchSystemUserProof {
 
   releaseDroppedReplies(): void {
     this.dropReplies = false;
-    for (const response of this.droppedReplies) response.destroy();
+    for (const response of this.droppedReplies) {
+      response.destroy();
+    }
     this.droppedReplies.clear();
   }
 
@@ -361,7 +382,9 @@ export class BatchSystemUserProof {
         this.ownerPool`SELECT count(*)::integer AS count FROM pg_stat_activity WHERE usename = ${this.backendRole} AND wait_event_type = 'Lock'`,
         Math.max(1, deadline - performance.now()),
       );
-      if (waiting.count > 0) return;
+      if (waiting.count > 0) {
+        return;
+      }
       await new Promise<void>((resolve) => setTimeout(resolve, 20));
     }
     throw new Error('Owned backend lock wait was not observed');
@@ -387,33 +410,46 @@ export class BatchSystemUserProof {
       await cleanup(async () => {
         const closed = new Promise<void>((resolve) => server.close(() => resolve()));
         server.closeAllConnections();
-        for (const socket of this.sockets) socket.destroy();
+        for (const socket of this.sockets) {
+          socket.destroy();
+        }
         await closed;
       }, 'HTTP listener');
     }
     await cleanup(() => Promise.all(this.activeRequests), 'HTTP handlers');
     for (const boss of [this.workerBoss, this.boss]) {
-      if (boss) await cleanup(() => boss.stop({ graceful: false, close: true }), 'queue client');
+      if (boss) {
+        await cleanup(() => boss.stop({ graceful: false, close: true }), 'queue client');
+      }
     }
     for (const pool of [this.workerPool, this.backendPool]) {
-      if (pool) await cleanup(() => pool.end({ timeout: 3 }), 'LOGIN pool');
+      if (pool) {
+        await cleanup(() => pool.end({ timeout: 3 }), 'LOGIN pool');
+      }
     }
     if (this.ownerPool) {
       for (const role of this.ownedRoles) {
         await cleanup(async () => {
-          if (!/^ba03_batch_(?:backend|worker)_[a-f0-9]{32}$/.test(role))
+          if (!/^ba03_batch_(?:backend|worker)_[a-f0-9]{32}$/.test(role)) {
             throw new Error('Unsafe owned batch cleanup role');
+          }
           const [existing] = await this.ownerPool`SELECT oid FROM pg_roles WHERE rolname = ${role}`;
-          if (!existing) return;
+          if (!existing) {
+            return;
+          }
           const [owned] =
             await this.ownerPool`SELECT count(*)::integer AS count FROM pg_shdepend WHERE refclassid = 'pg_authid'::regclass AND refobjid = ${existing.oid} AND deptype = 'o'`;
-          if (owned.count !== 0) throw new Error('Owned fixture role unexpectedly owns objects');
+          if (owned.count !== 0) {
+            throw new Error('Owned fixture role unexpectedly owns objects');
+          }
           await this.ownerPool.unsafe(`DROP OWNED BY "${role}"`);
           await this.ownerPool.unsafe(`DROP ROLE "${role}"`);
         }, 'role grants');
       }
       await cleanup(() => this.ownerPool.end({ timeout: 3 }), 'owner pool');
     }
-    if (failures.length) throw new AggregateError(failures, 'Owned batch fixture cleanup incomplete');
+    if (failures.length) {
+      throw new AggregateError(failures, 'Owned batch fixture cleanup incomplete');
+    }
   }
 }

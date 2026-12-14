@@ -68,7 +68,9 @@ export async function runSnapshotTransaction(
           try {
             // A purge latches before its DELETE takes the lock. Check inside
             // every transaction so a purge that won cannot be undone by us.
-            if (isSigningOut() || hasPurgeLanded(startToken, purgeKey)) throw new SnapshotWipedError();
+            if (isSigningOut() || hasPurgeLanded(startToken, purgeKey)) {
+              throw new SnapshotWipedError();
+            }
             await write();
             await txn.execAsync('COMMIT');
           } catch (error) {

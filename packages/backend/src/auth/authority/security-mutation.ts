@@ -13,7 +13,9 @@ export async function recordIdentitySecurityMutation(
   receipt: IdentityAuthorityReceipt,
 ) {
   await revalidateIdentityAuthority(transaction, receipt);
-  if (receipt.authority === 'current-store') return recordSecurityMutation(transaction, options);
+  if (receipt.authority === 'current-store') {
+    return recordSecurityMutation(transaction, options);
+  }
   const result = await recordCheckedSecurityMutation(transaction, options);
   await advanceCanonicalIdentityGeneration(transaction, options.userId, result.identityGenerationReceipt);
   await mirrorAuthorityToCurrentStore(transaction, options.userId);

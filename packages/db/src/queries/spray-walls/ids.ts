@@ -51,7 +51,9 @@ export async function allocateHoldIds(db: DrizzleDb, count: number): Promise<num
   if (!Number.isInteger(count) || count < 0) {
     throw new Error(`allocateHoldIds needs a non-negative integer count, got ${count}`);
   }
-  if (count === 0) return [];
+  if (count === 0) {
+    return [];
+  }
   const rows = rowsOf<{ id: string | number }>(
     await db.execute(sql`SELECT nextval('spray_hold_catalog_id_seq') AS id FROM generate_series(1, ${count})`),
   );

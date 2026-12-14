@@ -166,7 +166,9 @@ async function readTickMutationBoardSurface(
   boardIds: number[],
   lockRows: boolean,
 ): Promise<TickMutationBoardSurfaceRow[]> {
-  if (boardIds.length === 0) return [];
+  if (boardIds.length === 0) {
+    return [];
+  }
   return rowsFromResult<TickMutationBoardSurfaceRow>(
     await transactionDb.execute(buildTickMutationBoardSurfaceQuery(boardIds, lockRows)),
   );
@@ -209,8 +211,12 @@ function resolveLockedTickBoardId(
   operation: 'saveTick' | 'updateTick',
 ): number | null {
   const requestedBoard = lockedBoards.find((board) => Number(board.id) === requestedBoardId);
-  if (!requestedBoard) return null;
-  if (requestedBoard.deletedAt === null) return Number(requestedBoard.id);
+  if (!requestedBoard) {
+    return null;
+  }
+  if (requestedBoard.deletedAt === null) {
+    return Number(requestedBoard.id);
+  }
 
   const boardsByUuid = new Map(lockedBoards.map((board) => [board.uuid, board]));
   let nextBoardUuid = requestedBoard.mergedIntoBoardUuid;
@@ -222,7 +228,9 @@ function resolveLockedTickBoardId(
       );
       return null;
     }
-    if (candidate.deletedAt === null) return Number(candidate.id);
+    if (candidate.deletedAt === null) {
+      return Number(candidate.id);
+    }
     nextBoardUuid = candidate.mergedIntoBoardUuid;
   }
 
@@ -243,7 +251,9 @@ async function presentedUuidLinksCanonicalBoard(
   requestedBoard: { id: number; ownerId: string },
   canonicalBoardId: number,
 ): Promise<boolean> {
-  if (canonicalBoardId === Number(requestedBoard.id)) return true;
+  if (canonicalBoardId === Number(requestedBoard.id)) {
+    return true;
+  }
   const [canonical] = await readDb
     .select({ ownerId: dbSchema.userBoards.ownerId })
     .from(dbSchema.userBoards)
@@ -286,7 +296,9 @@ export async function lockCanonicalTickBoardId(
 // status (e.g. 'project') forces a recompile here — otherwise a new value
 // would silently drop video URLs for it.
 export function videoUrlForTickStatus(status: TickStatus, videoUrl: string | null | undefined): string | null {
-  if (!videoUrl) return null;
+  if (!videoUrl) {
+    return null;
+  }
   switch (status) {
     case 'flash':
     case 'send':
@@ -329,7 +341,9 @@ async function reportTickClimbCatalogPresence(
 ): Promise<void> {
   try {
     const presence = await resolveClimbCatalogPresence(boardType, climbUuid);
-    if (presence !== 'unknown') return;
+    if (presence !== 'unknown') {
+      return;
+    }
 
     logger.warn(
       `[saveTick] climb not in catalog — saving anyway (#3528): ${boardType}/${climbUuid} angle=${angle} user=${userId}`,
@@ -420,7 +434,9 @@ export async function findBetaLinkIdentityConflict(
     }
     return { kind: 'cross-climb', climbName: entry.climbName ?? 'another climb', existingBoardType: entry.boardType };
   }
-  if (sawSameClimb) return { kind: 'same-climb' };
+  if (sawSameClimb) {
+    return { kind: 'same-climb' };
+  }
   return { kind: 'none' };
 }
 
@@ -688,7 +704,9 @@ async function retryTickMutationOnChangedSurface<T>(operation: () => Promise<T>)
     try {
       return await operation();
     } catch (error) {
-      if (!(error instanceof TickMutationSurfaceChangedError)) throw error;
+      if (!(error instanceof TickMutationSurfaceChangedError)) {
+        throw error;
+      }
       if (attempt === maxAttempts) {
         throw new GraphQLError('The tick or board changed while saving. Please try again.', {
           extensions: { code: 'TICK_CHANGED_RETRY' },
@@ -768,7 +786,9 @@ async function selectTickMutationGroupForUpdate(
     throw new GraphQLError(message, { extensions: { code: 'FORBIDDEN' } });
   }
 
-  if (!targetResult.isVisible || !targetResult.isRealAuroraPull) return [targetResult.tick];
+  if (!targetResult.isVisible || !targetResult.isRealAuroraPull) {
+    return [targetResult.tick];
+  }
 
   // Directional and pairwise on purpose: the addressed target must itself be
   // the smaller witness for every member. Never walk through a middle row.
@@ -807,7 +827,9 @@ async function selectTickMutationGroupSnapshot(
   if (targetResult.tick.userId !== userId) {
     throw new GraphQLError('Not authorized to update this tick', { extensions: { code: 'FORBIDDEN' } });
   }
-  if (!targetResult.isVisible || !targetResult.isRealAuroraPull) return [targetResult.tick];
+  if (!targetResult.isVisible || !targetResult.isRealAuroraPull) {
+    return [targetResult.tick];
+  }
 
   const directTwins = await tx
     .select({ tick: auroraMutationTwin })
@@ -832,7 +854,9 @@ function tickMutationGroup(
   // `isDirectAuroraTwin` intentionally permits one NULL Kilter link. That is
   // safe pairwise, but a NULL target can individually witness two different
   // real links. Do not turn that V shape into one mutable logical ascent.
-  if (kilterIds.size > 1) return [targetTick];
+  if (kilterIds.size > 1) {
+    return [targetTick];
+  }
 
   return mutationGroup;
 }
@@ -856,7 +880,9 @@ async function lockUpdateTickMutationSurface(
       .from(dbSchema.boardseshTicks)
       .where(and(eq(dbSchema.boardseshTicks.uuid, uuid), eq(dbSchema.boardseshTicks.userId, userId)))
       .limit(1);
-    if (!ownedTick) throw new GraphQLError('Tick not found', { extensions: { code: 'TICK_NOT_FOUND' } });
+    if (!ownedTick) {
+      throw new GraphQLError('Tick not found', { extensions: { code: 'TICK_NOT_FOUND' } });
+    }
   }
 
   const snapshotTicks = await selectTickMutationGroupSnapshot(tx, uuid, userId);
@@ -881,7 +907,9 @@ async function lockUpdateTickMutationSurface(
         .sort((first, second) => first.localeCompare(second)),
     ),
   ];
-  for (const serialNumber of serialNumbers) await lockBoardSerialWrite(tx, serialNumber);
+  for (const serialNumber of serialNumbers) {
+    await lockBoardSerialWrite(tx, serialNumber);
+  }
 
   // A merge or serial edit can commit while the row-lock query waits. Re-read
   // the same union after serial locks and restart before touching tick rows if
@@ -908,7 +936,9 @@ async function lockUpdateTickMutationSurface(
     throw new TickMutationSurfaceChangedError();
   }
 
-  if (boardUuid == null) return { snapshotTicks, selectedBoard: null, selectedByLink: false };
+  if (boardUuid == null) {
+    return { snapshotTicks, selectedBoard: null, selectedByLink: false };
+  }
   if (!requestedBoard) {
     throw new GraphQLError('Board is no longer available', { extensions: { code: 'TICK_BOARD_UNAVAILABLE' } });
   }
@@ -959,7 +989,9 @@ function distinctTickSessions(ticks: dbSchema.BoardseshTick[]): string[] {
 function distinctTickBoards(ticks: dbSchema.BoardseshTick[]): Array<{ boardId: number; boardType: string }> {
   const boards = new Map<number, string>();
   for (const tick of ticks) {
-    if (tick.boardId != null) boards.set(tick.boardId, tick.boardType);
+    if (tick.boardId != null) {
+      boards.set(tick.boardId, tick.boardType);
+    }
   }
   return [...boards].map(([boardId, boardType]) => ({ boardId, boardType }));
 }
@@ -1370,7 +1402,9 @@ export const tickMutations = {
         validatedInput.sizeId,
         validatedInput.setIds,
       );
-      if (boardId !== null) boardAssociationSource = 'config';
+      if (boardId !== null) {
+        boardAssociationSource = 'config';
+      }
     }
 
     // Rung 5: the per-config shared feed rung 2 set aside. Reached when the
@@ -1447,8 +1481,12 @@ export const tickMutations = {
         const lockedBoardId = lockedBoard?.id ?? null;
         let reportingAttribution: dbSchema.BoardseshTick['reportingAttribution'] = null;
         if (lockedBoard && !isSharedConfigFeedBoard(lockedBoard)) {
-          if (boardAssociationSource === 'boardUuid') reportingAttribution = 'uuid';
-          if (boardAssociationSource === 'explicitBoardId') reportingAttribution = 'presence';
+          if (boardAssociationSource === 'boardUuid') {
+            reportingAttribution = 'uuid';
+          }
+          if (boardAssociationSource === 'explicitBoardId') {
+            reportingAttribution = 'presence';
+          }
           if (boardAssociationSource === null && resolvedSessionId && sessionBoardId === boardId) {
             // A supplied session id alone does not prove this climber recorded
             // activity there. Recheck a bound wall and persisted participation.
@@ -1469,7 +1507,9 @@ export const tickMutations = {
                 ),
               )
               .limit(1);
-            if (session) reportingAttribution = 'session';
+            if (session) {
+              reportingAttribution = 'session';
+            }
           }
         }
         const boardAssociationBecameUnavailable = boardId !== null && lockedBoardId === null;
@@ -1545,7 +1585,9 @@ export const tickMutations = {
           })
           .returning();
 
-        if (!createdTick) return [];
+        if (!createdTick) {
+          return [];
+        }
         if (validatedInput.privacy) {
           await setContentPrivacy(
             tx,
@@ -1633,7 +1675,9 @@ export const tickMutations = {
         .from(dbSchema.boardseshTicks)
         .where(eq(dbSchema.boardseshTicks.uuid, uuid))
         .limit(1);
-      if (existingTick?.userId === userId) return tickResult(existingTick);
+      if (existingTick?.userId === userId) {
+        return tickResult(existingTick);
+      }
       throw new GraphQLError('Tick UUID is already in use', {
         extensions: { code: 'TICK_UUID_CONFLICT' },
       });
@@ -1771,7 +1815,9 @@ export const tickMutations = {
                 .where(eq(dbSchema.userBoards.id, tickContext.boardId))
                 .for('share')
                 .limit(1);
-              if (!board || board.mergedIntoBoardUuid) throw new TickMutationSurfaceChangedError();
+              if (!board || board.mergedIntoBoardUuid) {
+                throw new TickMutationSurfaceChangedError();
+              }
             }
             const [lockedTick] = await tx
               .select({ boardId: dbSchema.boardseshTicks.boardId })
@@ -1779,7 +1825,9 @@ export const tickMutations = {
               .where(eq(dbSchema.boardseshTicks.uuid, tickContext.tickUuid))
               .for('share')
               .limit(1);
-            if (!lockedTick || lockedTick.boardId !== tickContext.boardId) throw new TickMutationSurfaceChangedError();
+            if (!lockedTick || lockedTick.boardId !== tickContext.boardId) {
+              throw new TickMutationSurfaceChangedError();
+            }
             tickContext = await resolveBetaLinkTickContext({ ...validated, link: normalizedLink }, userId, tx);
           }
           const [inserted] = await tx
@@ -1814,7 +1862,9 @@ export const tickMutations = {
         }),
       );
     } catch (err) {
-      if (err instanceof GraphQLError) throw err;
+      if (err instanceof GraphQLError) {
+        throw err;
+      }
       logger.error('[attachBetaLink] insert failed after validation passed:', err);
       throw new GraphQLError("Couldn't save the beta link. Please try again.", {
         extensions: { code: 'BETA_LINK_INSERT_FAILED' },
@@ -1892,12 +1942,24 @@ export const tickMutations = {
             updates.reportingGymId = physicalBoard?.gymId ?? null;
           }
         }
-        if (validatedInput.status !== undefined) updates.status = validatedInput.status;
-        if (validatedInput.attemptCount !== undefined) updates.attemptCount = validatedInput.attemptCount;
-        if (validatedInput.quality !== undefined) updates.quality = validatedInput.quality;
-        if (validatedInput.difficulty !== undefined) updates.difficulty = validatedInput.difficulty;
-        if (validatedInput.isBenchmark !== undefined) updates.isBenchmark = validatedInput.isBenchmark;
-        if (validatedInput.comment !== undefined) updates.comment = validatedInput.comment;
+        if (validatedInput.status !== undefined) {
+          updates.status = validatedInput.status;
+        }
+        if (validatedInput.attemptCount !== undefined) {
+          updates.attemptCount = validatedInput.attemptCount;
+        }
+        if (validatedInput.quality !== undefined) {
+          updates.quality = validatedInput.quality;
+        }
+        if (validatedInput.difficulty !== undefined) {
+          updates.difficulty = validatedInput.difficulty;
+        }
+        if (validatedInput.isBenchmark !== undefined) {
+          updates.isBenchmark = validatedInput.isBenchmark;
+        }
+        if (validatedInput.comment !== undefined) {
+          updates.comment = validatedInput.comment;
+        }
         if (canonicalClimbedAt !== undefined) {
           updates.climbedAt = canonicalClimbedAt;
           if (targetTick.origin === 'native' && reportingTime) {
@@ -1906,7 +1968,9 @@ export const tickMutations = {
             });
           }
         }
-        if (validatedInput.angle !== undefined) updates.angle = validatedInput.angle;
+        if (validatedInput.angle !== undefined) {
+          updates.angle = validatedInput.angle;
+        }
 
         const finalStatus = validatedInput.status ?? targetTick.status;
         const finalAttemptCount = validatedInput.attemptCount ?? targetTick.attemptCount;
@@ -2122,7 +2186,9 @@ async function publishAscentEvent(
       //
       // Silently skipped rather than failed: the tick itself is saved and correct,
       // and there is nothing for the climber to do about the feed.
-      if (tick.boardType === 'spray' && !(await sprayWallMayAnnounceByLayout(climbData?.layoutId))) return;
+      if (tick.boardType === 'spray' && !(await sprayWallMayAnnounceByLayout(climbData?.layoutId))) {
+        return;
+      }
 
       const [userProfile] = await db
         .select({

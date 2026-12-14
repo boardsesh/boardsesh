@@ -175,7 +175,9 @@ describe('UID-bound first-password buffered finalization', () => {
           unknownAge: true,
         });
         const original = await admit(owner.credential);
-        if (original.status !== 'admitted') throw new Error('Owned source did not admit');
+        if (original.status !== 'admitted') {
+          throw new Error('Owned source did not admit');
+        }
         const [originalRow] = await environment.database
           .select()
           .from(authSession)
@@ -207,8 +209,9 @@ describe('UID-bound first-password buffered finalization', () => {
           issued.challengeToken,
           issued.mailPlan.token,
           issued.recoveryToken,
-        ])
+        ]) {
           expect(encodedPending).not.toContain(secret);
+        }
 
         const prepared = await prepareFirstPasswordChallenge(environment.database, runtime(), {
           ...issued,
@@ -264,7 +267,9 @@ describe('UID-bound first-password buffered finalization', () => {
         expect(afterUser.emailVerified).toEqual(prepared.user.emailVerified);
         // The same token continues: same id, sign-in time and expiry, new generation.
         const continuation = await admit(owner.credential);
-        if (continuation.status !== 'admitted') throw new Error('The requesting session did not survive');
+        if (continuation.status !== 'admitted') {
+          throw new Error('The requesting session did not survive');
+        }
         expect(continuation.session).toEqual({ ...original.session, generation: 1 });
         const [afterRow] = await environment.database.select().from(authSession).where(eq(authSession.id, owner.sid));
         expect(afterRow).toEqual({ ...originalRow, revocationGeneration: 1, updatedAt: afterRow.updatedAt });
@@ -520,10 +525,14 @@ describe('UID-bound first-password buffered finalization', () => {
             { waiting: boolean }[]
           >`SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%update%auth_first_password_challenges%') AS waiting`;
           observedWait = state.waiting;
-          if (!observedWait) await new Promise((resolve) => setTimeout(resolve, 10));
+          if (!observedWait) {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
         }
         expect(observedWait).toBe(true);
-        while ((await databaseMilliseconds()) <= expiresAt) await new Promise((resolve) => setTimeout(resolve, 10));
+        while ((await databaseMilliseconds()) <= expiresAt) {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
         release();
         await holding;
         expect(await pending).toMatchObject({ error: { outcome: 'denied', code: 'expired' } });
@@ -552,8 +561,9 @@ describe('UID-bound first-password buffered finalization', () => {
       expect(await acknowledgeFirstPasswordResult(environment.database, runtime(), command)).toMatchObject({
         outcome: 'recovered',
       });
-      while ((await databaseMilliseconds()) <= committed.expiresAt.getTime())
+      while ((await databaseMilliseconds()) <= committed.expiresAt.getTime()) {
         await new Promise((resolve) => setTimeout(resolve, 10));
+      }
       await expect(acknowledgeFirstPasswordResult(environment.database, runtime(), command)).rejects.toMatchObject({
         outcome: 'denied',
         code: 'expired',

@@ -137,10 +137,12 @@ describe('social writes serialize with explicit board and gym merges', () => {
         }, options),
       );
       vi.spyOn(activityPrivacy, 'canReadSocialEntity').mockImplementation(async (...arguments_) => {
-        if (insideTransaction) throw new Error('A global visibility read acquired a second connection.');
+        if (insideTransaction) {
+          throw new Error('A global visibility read acquired a second connection.');
+        }
         return canRead(...arguments_);
       });
-      if (kind === 'comment')
+      if (kind === 'comment') {
         await expect(
           socialCommentMutations.addComment(
             {},
@@ -154,10 +156,11 @@ describe('social writes serialize with explicit board and gym merges', () => {
             actor,
           ),
         ).resolves.toMatchObject({ entityId: boards[1]!.uuid });
-      else
+      } else {
         await expect(
           socialVoteMutations.vote({}, { input: { entityType: 'board', entityId: boards[1]!.uuid, value: 1 } }, actor),
         ).resolves.toMatchObject({ userVote: 1 });
+      }
     },
   );
 

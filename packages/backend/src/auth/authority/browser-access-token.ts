@@ -47,8 +47,9 @@ export interface BrowserAccessTokenKey {
  * At least 32 bytes, no surrounding spaces.
  */
 export function browserAccessTokenKey(secret: string): BrowserAccessTokenKey {
-  if (!secret || secret !== secret.trim() || Buffer.byteLength(secret, 'utf8') < 32)
+  if (!secret || secret !== secret.trim() || Buffer.byteLength(secret, 'utf8') < 32) {
     throw new Error('Invalid browser access token secret');
+  }
   const material = Buffer.from(hkdfSync('sha256', secret, Buffer.alloc(0), BROWSER_ACCESS_TOKEN_KEY_LABEL, 32));
   return Object.freeze({ kind: 'browser-access-token-key', key: createSecretKey(material) });
 }
@@ -72,7 +73,9 @@ export async function issueBrowserAccessToken(
   const issuedAt = Math.floor(now.getTime() / 1000);
   const sessionExpiresAt = Math.floor(session.expiresAt.getTime() / 1000);
   const expiresAt = Math.min(issuedAt + BROWSER_ACCESS_TOKEN_LIFETIME_SECONDS, sessionExpiresAt);
-  if (expiresAt <= issuedAt) return undefined;
+  if (expiresAt <= issuedAt) {
+    return undefined;
+  }
   const signedInAt = session.source === 'login' ? session.authenticatedAt : null;
   const token = await new SignJWT({
     sid: session.authSessionId,
@@ -105,7 +108,9 @@ export interface VerifiedBrowserAccessToken {
  */
 export function claimsBrowserAudience(token: string): boolean {
   // The verifier refuses longer tokens anyway; never decode one.
-  if (token.length > 4096) return false;
+  if (token.length > 4096) {
+    return false;
+  }
   try {
     const { aud } = decodeJwt(token);
     return aud === BROWSER_ACCESS_TOKEN_AUDIENCE || (Array.isArray(aud) && aud.includes(BROWSER_ACCESS_TOKEN_AUDIENCE));
@@ -129,7 +134,9 @@ export async function verifyBrowserAccessToken(
   token: string,
   now = new Date(),
 ): Promise<VerifiedBrowserAccessToken | null> {
-  if (!token || token.length > 4096) return null;
+  if (!token || token.length > 4096) {
+    return null;
+  }
   try {
     const { payload } = await jwtVerify(token, tokenKey.key, {
       algorithms: ['HS256'],
@@ -153,8 +160,9 @@ export async function verifyBrowserAccessToken(
       exp <= iat ||
       exp - iat > BROWSER_ACCESS_TOKEN_LIFETIME_SECONDS ||
       iat * 1000 > now.getTime() + BROWSER_ACCESS_TOKEN_CLOCK_TOLERANCE_SECONDS * 1000
-    )
+    ) {
       return null;
+    }
     return { userId: sub, sessionId: sid, generation: gen, expiresAt: new Date(exp * 1000) };
   } catch {
     return null;
@@ -177,7 +185,9 @@ export async function selectLiveSessions(
 ): Promise<ReadonlyMap<string, FirstPartySession>> {
   const requested = [...new Set(sessionIds)];
   const live = new Map<string, FirstPartySession>();
-  if (!requested.length) return live;
+  if (!requested.length) {
+    return live;
+  }
   const rows = await database
     .select({
       session: authSession,
@@ -196,7 +206,9 @@ export async function selectLiveSessions(
     .where(inArray(authSession.id, requested));
   for (const row of rows) {
     const session = canonicalFirstPartySession(row.session, row.lineage ?? undefined, now);
-    if (!session) continue;
+    if (!session) {
+      continue;
+    }
     // The same state `readHumanSubjectStates` builds; only this id's denial matters.
     const subject: SubjectCutoffState | undefined =
       row.accountId === null || row.deletedAt !== null
@@ -206,7 +218,9 @@ export async function selectLiveSessions(
             nativeGeneration: row.nativeGeneration ?? 0,
             deniedSessionKeys: new Set(row.deniedSessionId ? [row.deniedSessionId] : []),
           };
-    if (admitsFirstPartySession(session, subject, now)) live.set(session.authSessionId, session);
+    if (admitsFirstPartySession(session, subject, now)) {
+      live.set(session.authSessionId, session);
+    }
   }
   return live;
 }
@@ -216,8 +230,12 @@ export async function readLiveSessions(
   sessionIds: readonly string[],
   now = new Date(),
 ): Promise<ReadonlyMap<string, FirstPartySession>> {
-  if (sessionIds.length > AUTH_ADMISSION_BATCH_SIZE) throw new AuthAdmissionUnavailableError();
-  if (!sessionIds.length) return new Map();
+  if (sessionIds.length > AUTH_ADMISSION_BATCH_SIZE) {
+    throw new AuthAdmissionUnavailableError();
+  }
+  if (!sessionIds.length) {
+    return new Map();
+  }
   return runAuthAdmissionRead((markExecuting) =>
     readOnAdmissionConnection(markExecuting, (admissionDatabase) =>
       selectLiveSessions(admissionDatabase, sessionIds, now),
@@ -247,6 +265,8 @@ export async function readBrowserAccessSession(
   verified: VerifiedBrowserAccessToken,
 ): Promise<FirstPartySession | undefined> {
   const session = await readCoalescedLiveSession(verified.sessionId);
-  if (!session || session.userId !== verified.userId || session.generation !== verified.generation) return undefined;
+  if (!session || session.userId !== verified.userId || session.generation !== verified.generation) {
+    return undefined;
+  }
   return session;
 }

@@ -139,13 +139,17 @@ const CONSUMED_TOKEN_REDIS_PREFIX = 'boardsesh:native-auth:consumed:';
 function evictStaleConsumedTokens(): void {
   const cutoff = Date.now() - CONSUMED_TOKEN_TTL_MS;
   for (const [signature, timestamp] of consumedTransferTokens) {
-    if (timestamp < cutoff) consumedTransferTokens.delete(signature);
+    if (timestamp < cutoff) {
+      consumedTransferTokens.delete(signature);
+    }
   }
 }
 
 // Periodically evict stale consumed-token entries so the map doesn't grow unbounded.
 const consumedTokenEvictionHandle = setInterval(evictStaleConsumedTokens, CONSUMED_TOKEN_CLEANUP_INTERVAL_MS);
-if (typeof consumedTokenEvictionHandle.unref === 'function') consumedTokenEvictionHandle.unref();
+if (typeof consumedTokenEvictionHandle.unref === 'function') {
+  consumedTokenEvictionHandle.unref();
+}
 
 /**
  * Attempt to mark a transfer token signature as consumed.
@@ -168,7 +172,9 @@ async function markTokenConsumed(tokenSignature: string): Promise<'consumed' | '
     }
   }
 
-  if (legacyBridgeMode(process.env) === 'on') return 'overloaded';
+  if (legacyBridgeMode(process.env) === 'on') {
+    return 'overloaded';
+  }
   // In-memory fallback (single-instance only)
   if (consumedTransferTokens.has(tokenSignature)) {
     return 'replay';
@@ -244,7 +250,9 @@ const INVALID_REFRESH_CAPACITY_RECHECK_MS = 1000;
 function evictExpiredRateLimitEntries(entries: Map<string, AuthRateLimitEntry>): void {
   const now = Date.now();
   for (const [bucketKey, entry] of entries) {
-    if (now >= entry.resetAt) entries.delete(bucketKey);
+    if (now >= entry.resetAt) {
+      entries.delete(bucketKey);
+    }
   }
 }
 
@@ -254,7 +262,9 @@ const rateLimitEvictionHandle = setInterval(() => {
   evictExpiredRateLimitEntries(refreshRateLimitMap);
   evictExpiredRateLimitEntries(invalidRefreshRateLimitMap);
 }, AUTH_RATE_LIMIT_WINDOW_MS);
-if (typeof rateLimitEvictionHandle.unref === 'function') rateLimitEvictionHandle.unref();
+if (typeof rateLimitEvictionHandle.unref === 'function') {
+  rateLimitEvictionHandle.unref();
+}
 
 /**
  * Check one per-instance IP or SHA-256 refresh-digest quota bucket.
@@ -268,7 +278,9 @@ function checkAuthRateLimit(bucketKey: string, entries = authRateLimitMap): numb
 
   if (!entry || now >= entry.resetAt) {
     if (!entry && entries.size >= MAX_RATE_LIMIT_ENTRIES) {
-      if (entries === invalidRefreshRateLimitMap && now < invalidRefreshCapacityRetryAt) return -1;
+      if (entries === invalidRefreshRateLimitMap && now < invalidRefreshCapacityRetryAt) {
+        return -1;
+      }
       evictExpiredRateLimitEntries(entries);
       if (entries === invalidRefreshRateLimitMap) {
         invalidRefreshCapacityRetryAt = now + INVALID_REFRESH_CAPACITY_RECHECK_MS;
@@ -291,7 +303,9 @@ function checkAuthRateLimit(bucketKey: string, entries = authRateLimitMap): numb
 }
 
 function respondRefreshRateLimit(res: ServerResponse, retryAfter: number | null): boolean {
-  if (retryAfter === null) return false;
+  if (retryAfter === null) {
+    return false;
+  }
   if (retryAfter === -1) {
     sendJson(res, 503, { error: 'Service temporarily overloaded' });
     return true;
@@ -348,7 +362,9 @@ function readBody(req: IncomingMessage): Promise<string> {
 
 function getSigningSecret(): Uint8Array | null {
   const secret = process.env.NEXTAUTH_SECRET;
-  if (!secret) return null;
+  if (!secret) {
+    return null;
+  }
   return new TextEncoder().encode(secret);
 }
 
@@ -383,12 +399,18 @@ const TRANSFER_TOKEN_SEGMENT = /^[A-Za-z0-9_-]+$/;
  */
 function authenticateTransferToken(token: string): { encodedPayload: string; replayKey: string } | null {
   const parts = token.split('.');
-  if (parts.length !== 2) return null;
+  if (parts.length !== 2) {
+    return null;
+  }
   const [encodedPayload, signature] = parts;
-  if (!TRANSFER_TOKEN_SEGMENT.test(encodedPayload) || !TRANSFER_TOKEN_SEGMENT.test(signature)) return null;
+  if (!TRANSFER_TOKEN_SEGMENT.test(encodedPayload) || !TRANSFER_TOKEN_SEGMENT.test(signature)) {
+    return null;
+  }
 
   const secret = process.env.NEXTAUTH_SECRET;
-  if (!secret) throw new AuthAdmissionUnavailableError();
+  if (!secret) {
+    throw new AuthAdmissionUnavailableError();
+  }
 
   const expectedSignature = crypto.createHmac('sha256', secret).update(encodedPayload).digest('base64url');
 
@@ -452,16 +474,23 @@ function verifyTransferClaims(encodedPayload: string): {
       ? receipt
       : undefined;
   const generation = payload.gen ?? 0;
-  if (typeof generation !== 'number' || !Number.isSafeInteger(generation) || generation < 0) return null;
+  if (typeof generation !== 'number' || !Number.isSafeInteger(generation) || generation < 0) {
+    return null;
+  }
   if (
     payload.authSessionId !== undefined &&
     (typeof payload.authSessionId !== 'string' || !payload.authSessionId.trim() || payload.authSessionId.length > 256)
-  )
+  ) {
     return null;
-  if (payload.legacy_no_sid !== undefined && payload.legacy_no_sid !== true) return null;
+  }
+  if (payload.legacy_no_sid !== undefined && payload.legacy_no_sid !== true) {
+    return null;
+  }
   const sourceSessionId = typeof payload.authSessionId === 'string' ? payload.authSessionId : null;
   const inheritedAncestry = sourceSessionId === null ? true : nativeSessionRequiresAccountCutoff(sourceSessionId);
-  if (inheritedAncestry === null) return null;
+  if (inheritedAncestry === null) {
+    return null;
+  }
   const authenticationTime = readAuthTimeClaim(payload.auth_time, Date.now());
   const authenticatedAt =
     payload.link_guarded === true && authenticationTime !== null && authenticationTime <= payload.iat
@@ -486,7 +515,9 @@ function accountCreationReceipt(
   provider: AccountCreationReceipt['provider'],
   createdAt: Date,
 ): AccountCreationReceipt | undefined {
-  if (!(createdAt instanceof Date) || !Number.isFinite(createdAt.getTime())) return undefined;
+  if (!(createdAt instanceof Date) || !Number.isFinite(createdAt.getTime())) {
+    return undefined;
+  }
   return { userId, accountCreated, provider, createdAt: createdAt.toISOString() };
 }
 
@@ -549,9 +580,13 @@ async function preflightLegacyPairing(userId: string): Promise<void> {
   await db.transaction(async (transaction) => {
     await transactionSettings(transaction);
     const manifest = await lockIdentityManifest(transaction);
-    if (manifest?.phase === 'enforced') throw new AuthAdmissionUnavailableError();
+    if (manifest?.phase === 'enforced') {
+      throw new AuthAdmissionUnavailableError();
+    }
     const subject = await requireHumanSubjectForIssuance(transaction, userId);
-    if (!legacyPairingStateAllowed(subject)) throw new AuthAdmissionUnavailableError();
+    if (!legacyPairingStateAllowed(subject)) {
+      throw new AuthAdmissionUnavailableError();
+    }
   });
 }
 
@@ -564,13 +599,14 @@ function credentialStamps(origin: NativeCredentialOrigin, generations: SubjectCu
       sessionId: crypto.randomUUID(),
     };
   }
-  if (origin.kind === 'transfer')
+  if (origin.kind === 'transfer') {
     return {
       subjectGeneration: origin.generation,
       nativeGeneration: generations.nativeGeneration,
       authenticatedAt: origin.authenticatedAt,
       sessionId: `${origin.requiresAccountCutoff ? UNKNOWN_WEB_NATIVE_SESSION_PREFIX : ''}${crypto.randomUUID()}`,
     };
+  }
   // Copy, never re-read: a child is never newer than its parent. A row from
   // before the stamps stands for generation 0, so its child is stamped 0, and
   // an unknown sign-in time stays unknown.
@@ -603,8 +639,9 @@ async function generateTokenPair(
       origin.kind === 'transfer' &&
       origin.capabilityExpiresAt !== undefined &&
       Date.now() >= origin.capabilityExpiresAt
-    )
+    ) {
       throw new AuthSubjectDeniedError();
+    }
   };
   assertOriginActive();
   let generations = lockedState;
@@ -619,24 +656,31 @@ async function generateTokenPair(
     }
     if (origin.kind === 'legacy-pairing') {
       const manifest = await lockIdentityManifest(transaction);
-      if (manifest?.phase === 'enforced') throw new AuthSubjectDeniedError();
+      if (manifest?.phase === 'enforced') {
+        throw new AuthSubjectDeniedError();
+      }
     }
     generations = await requireHumanSubjectForIssuance(transaction, userId, passwordProof);
   }
-  if (origin.kind === 'legacy-pairing' && !legacyPairingStateAllowed(generations)) throw new AuthSubjectDeniedError();
+  if (origin.kind === 'legacy-pairing' && !legacyPairingStateAllowed(generations)) {
+    throw new AuthSubjectDeniedError();
+  }
   if (origin.kind === 'transfer') {
     assertOriginActive();
     if (
       origin.generation !== generations.generation ||
       (origin.nativeGeneration !== undefined && origin.nativeGeneration !== generations.nativeGeneration)
-    )
+    ) {
       throw new AuthSubjectDeniedError();
+    }
     if (origin.authSessionId) {
       const [denial] = await transaction
         .select()
         .from(authSessionDenials)
         .where(eq(authSessionDenials.sessionId, origin.authSessionId));
-      if (denial) throw new AuthSubjectDeniedError();
+      if (denial) {
+        throw new AuthSubjectDeniedError();
+      }
     }
   }
   if (origin.kind === 'refresh') {
@@ -656,12 +700,18 @@ async function generateTokenPair(
       generations,
       Date.now(),
     );
-    if (!admitsCredential(decision, 'refresh')) throw new AuthSubjectDeniedError();
+    if (!admitsCredential(decision, 'refresh')) {
+      throw new AuthSubjectDeniedError();
+    }
   }
   const signingSecret = getSigningSecret();
-  if (!signingSecret) throw new AuthAdmissionUnavailableError();
+  if (!signingSecret) {
+    throw new AuthAdmissionUnavailableError();
+  }
   const stamps = credentialStamps(origin, generations);
-  if (nativeSessionRequiresAccountCutoff(stamps.sessionId) === null) throw new AuthSubjectDeniedError();
+  if (nativeSessionRequiresAccountCutoff(stamps.sessionId) === null) {
+    throw new AuthSubjectDeniedError();
+  }
   if (origin.kind === 'refresh') {
     // The parent stays readable through rollback; the canonical binding is additive.
     const parentExpiresAt = origin.parent.expiresAt;
@@ -729,7 +779,9 @@ function respondNativeAdmissionFailure(response: ServerResponse, error: unknown)
 
 /** Keep the reserved writers' existing infrastructure messages and safe logs. */
 function respondReservedNativeAdmissionFailure(response: ServerResponse, error: unknown): boolean {
-  if (!(error instanceof AuthSubjectDeniedError) && !isAuthAdmissionUnavailable(error)) return false;
+  if (!(error instanceof AuthSubjectDeniedError) && !isAuthAdmissionUnavailable(error)) {
+    return false;
+  }
   return respondNativeAdmissionFailure(response, error);
 }
 
@@ -738,7 +790,9 @@ function respondReservedNativeAdmissionFailure(response: ServerResponse, error: 
 // ---------------------------------------------------------------------------
 
 export async function handleNativeAuthExchange(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed' });
@@ -785,7 +839,9 @@ export async function handleNativeAuthExchange(req: IncomingMessage, res: Server
   try {
     authenticated = authenticateTransferToken(transferToken);
   } catch (error) {
-    if (respondNativeAdmissionFailure(res, error)) return;
+    if (respondNativeAdmissionFailure(res, error)) {
+      return;
+    }
     throw error;
   }
   if (!authenticated) {
@@ -805,7 +861,9 @@ export async function handleNativeAuthExchange(req: IncomingMessage, res: Server
   try {
     verified = verifyTransferClaims(authenticated.encodedPayload);
   } catch (error) {
-    if (respondNativeAdmissionFailure(res, error)) return;
+    if (respondNativeAdmissionFailure(res, error)) {
+      return;
+    }
     throw error;
   }
   if (!verified) {
@@ -822,7 +880,9 @@ export async function handleNativeAuthExchange(req: IncomingMessage, res: Server
       return;
     }
   } catch (error) {
-    if (!respondNativeAdmissionFailure(res, error)) sendJson(res, 500, { error: 'Internal server error' });
+    if (!respondNativeAdmissionFailure(res, error)) {
+      sendJson(res, 500, { error: 'Internal server error' });
+    }
     return;
   }
 
@@ -859,7 +919,9 @@ export async function handleNativeAuthExchange(req: IncomingMessage, res: Server
       }),
     );
   } catch (error) {
-    if (respondNativeAdmissionFailure(res, error)) return;
+    if (respondNativeAdmissionFailure(res, error)) {
+      return;
+    }
     logger.error('[NativeAuth] Token generation failed', { code: 'TOKEN_ISSUANCE_FAILED' });
     sendJson(res, 500, { error: 'Internal server error' });
   }
@@ -870,7 +932,9 @@ export async function handleNativeAuthExchange(req: IncomingMessage, res: Server
 // ---------------------------------------------------------------------------
 
 export async function handleNativeAuthCredentials(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed' });
@@ -962,7 +1026,9 @@ export async function handleNativeAuthCredentials(req: IncomingMessage, res: Ser
       sendJson(res, 401, { error: INVALID_CREDENTIALS_ERROR });
       return;
     }
-    if (respondNativeAdmissionFailure(res, error)) return;
+    if (respondNativeAdmissionFailure(res, error)) {
+      return;
+    }
     logger.error('[NativeAuth] Credentials sign-in failed', { code: 'PASSWORD_SIGNIN_FAILED' });
     sendJson(res, 500, { error: 'Internal server error' });
   } finally {
@@ -995,7 +1061,9 @@ export async function handleNativeAuthRegister(
   res: ServerResponse,
   database: DbInstance = db,
 ): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed' });
@@ -1071,11 +1139,15 @@ export async function handleNativeAuthRegister(
         prepared,
         emailVerificationEnabled,
       );
-      if (inserted.outcome === 'exists') return inserted;
+      if (inserted.outcome === 'exists') {
+        return inserted;
+      }
       const { identity } = inserted;
       if (emailVerificationEnabled) {
         const receipt = await issuePreEnforcementVerification(tx, context, identity.userId);
-        if (!receipt) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+        if (!receipt) {
+          throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+        }
         // Native's public contract carries no mailbox capability. Resend delivers
         // a successor; the initial receipt still commits with identity/refresh.
       }
@@ -1105,7 +1177,9 @@ export async function handleNativeAuthRegister(
       sendJson(res, 409, { error: 'An account with this email already exists' });
       return;
     }
-    if (respondNativeAdmissionFailure(res, error)) return;
+    if (respondNativeAdmissionFailure(res, error)) {
+      return;
+    }
     logger.error('[NativeAuth] Registration failed', { code: 'REGISTRATION_FAILED' });
     sendJson(res, 500, { error: 'Internal server error' });
   }
@@ -1165,7 +1239,9 @@ async function handleReservedNativeRegistration(
         },
         receipt,
       );
-      if (inserted.outcome === 'exists') return inserted;
+      if (inserted.outcome === 'exists') {
+        return inserted;
+      }
       const { identity } = inserted;
       // This remains the installed native issuer, bound to the identity's tx.
       const tokenPair = await generateTokenPair(identity.userId, transaction, origin);
@@ -1189,7 +1265,9 @@ async function handleReservedNativeRegistration(
       await withNativeDeviceToken({ ...result.tokenPair, accountCreation: result.accountCreation }),
     );
   } catch (error) {
-    if (respondReservedNativeAdmissionFailure(response, error)) return;
+    if (respondReservedNativeAdmissionFailure(response, error)) {
+      return;
+    }
     const unavailable = isNativeAuthInfrastructureFailure(error);
     // Never pass the original query/error/cause/parameters into logs or Sentry.
     // This branch returns before the unchanged legacy raw-error handler.
@@ -1284,8 +1362,12 @@ function getGoogleAudiences(): string[] {
  * (and is unenforced when omitted, e.g. Google's native SDK sends none).
  */
 function verifyNonce(rawNonce: string | undefined, payloadNonce: unknown): boolean {
-  if (!rawNonce) return true;
-  if (typeof payloadNonce !== 'string' || payloadNonce.length === 0) return false;
+  if (!rawNonce) {
+    return true;
+  }
+  if (typeof payloadNonce !== 'string' || payloadNonce.length === 0) {
+    return false;
+  }
   const hashedNonce = crypto.createHash('sha256').update(rawNonce).digest('hex');
   return payloadNonce === hashedNonce || payloadNonce === rawNonce;
 }
@@ -1317,8 +1399,9 @@ async function verifyProviderIdentityToken(
         clockTolerance: 60,
         ...(staged ? { requiredClaims: ['exp'] } : {}),
       });
-      if (!payload.sub || (staged && !validStagedNativeSubject(payload.sub)) || !verifyNonce(nonce, payload.nonce))
+      if (!payload.sub || (staged && !validStagedNativeSubject(payload.sub)) || !verifyNonce(nonce, payload.nonce)) {
         return { status: 'invalid' };
+      }
       return {
         status: 'verified',
         identity: {
@@ -1334,8 +1417,11 @@ async function verifyProviderIdentityToken(
 
     const audiences = getGoogleAudiences();
     if (audiences.length === 0) {
-      if (staged) logger.warn('[NativeAuth] OAuth verification unavailable', { category: 'provider-configuration' });
-      else logger.error('[NativeAuth] No Google client IDs configured — cannot verify Google token');
+      if (staged) {
+        logger.warn('[NativeAuth] OAuth verification unavailable', { category: 'provider-configuration' });
+      } else {
+        logger.error('[NativeAuth] No Google client IDs configured — cannot verify Google token');
+      }
       return { status: staged ? 'unavailable' : 'invalid' };
     }
     const { payload } = await jwtVerify(identityToken, googleJwks, {
@@ -1345,8 +1431,9 @@ async function verifyProviderIdentityToken(
       clockTolerance: 60,
       ...(staged ? { requiredClaims: ['exp'] } : {}),
     });
-    if (!payload.sub || (staged && !validStagedNativeSubject(payload.sub)) || !verifyNonce(nonce, payload.nonce))
+    if (!payload.sub || (staged && !validStagedNativeSubject(payload.sub)) || !verifyNonce(nonce, payload.nonce)) {
       return { status: 'invalid' };
+    }
     return {
       status: 'verified',
       identity: {
@@ -1372,11 +1459,17 @@ async function verifyProviderIdentityToken(
 
 /** Narrow an unknown `name` field from the request body to ForwardedName. */
 function parseForwardedName(value: unknown): ForwardedName | undefined {
-  if (typeof value !== 'object' || value === null) return undefined;
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
   const { firstName, lastName } = value as Record<string, unknown>;
   const forwarded: ForwardedName = {};
-  if (typeof firstName === 'string') forwarded.firstName = firstName;
-  if (typeof lastName === 'string') forwarded.lastName = lastName;
+  if (typeof firstName === 'string') {
+    forwarded.firstName = firstName;
+  }
+  if (typeof lastName === 'string') {
+    forwarded.lastName = lastName;
+  }
   return forwarded.firstName !== undefined || forwarded.lastName !== undefined ? forwarded : undefined;
 }
 
@@ -1386,7 +1479,9 @@ function parseForwardedName(value: unknown): ForwardedName | undefined {
  * The explicit staged selector separately supports the selected authority. */
 async function captureNativeOAuthWriter(database: DbInstance) {
   const configuration = currentStoreNativeOAuthConfiguration();
-  if (configuration.mode === 'legacy' && !process.env.CURRENT_STORE_AUTH_PROJECTION_ID) return null;
+  if (configuration.mode === 'legacy' && !process.env.CURRENT_STORE_AUTH_PROJECTION_ID) {
+    return null;
+  }
   return database.transaction(async (transaction) => {
     await transactionSettings(transaction);
     if (configuration.mode === 'reserved-staging') {
@@ -1396,11 +1491,17 @@ async function captureNativeOAuthWriter(database: DbInstance) {
       };
     }
     const manifest = await lockIdentityManifest(transaction);
-    if (manifest?.phase !== 'enforced') return null;
-    if (manifest.writerAuthority !== 'current-store') throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+    if (manifest?.phase !== 'enforced') {
+      return null;
+    }
+    if (manifest.writerAuthority !== 'current-store') {
+      throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+    }
     const authority = currentStoreAuthorityConfiguration(process.env);
     const receipt = await captureIdentityAuthority(transaction, authority);
-    if (receipt.epoch !== authority.expectedWriterEpoch) throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+    if (receipt.epoch !== authority.expectedWriterEpoch) {
+      throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+    }
     return { authority, receipt };
   });
 }
@@ -1410,7 +1511,9 @@ export async function handleNativeAuthOAuth(
   res: ServerResponse,
   database: DbInstance = db,
 ): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed' });
@@ -1496,7 +1599,9 @@ export async function handleNativeAuthOAuth(
     const result = await database.transaction(async (transaction) => {
       await transactionSettings(transaction);
       const owner = await resolveLegacyNativeOAuthIdentity(transaction, provider, identity, parseForwardedName(name));
-      if (owner.status !== 'ok') return owner;
+      if (owner.status !== 'ok') {
+        return owner;
+      }
       const tokenPair = await generateTokenPair(owner.userId, transaction, origin);
       const accountCreation = accountCreationReceipt(owner.userId, owner.created, provider, owner.createdAt);
       return { status: 'ok' as const, tokenPair, accountCreation };
@@ -1523,7 +1628,9 @@ export async function handleNativeAuthOAuth(
       }),
     );
   } catch (error) {
-    if (respondNativeAdmissionFailure(res, error)) return;
+    if (respondNativeAdmissionFailure(res, error)) {
+      return;
+    }
     if (
       (error instanceof CurrentStoreFoundationError && error.code === 'STALE_AUTHORITY') ||
       getPostgresErrorCode(error) === '55P03'
@@ -1537,7 +1644,9 @@ export async function handleNativeAuthOAuth(
 }
 
 function reportReservedNativeOAuthFailure(response: ServerResponse, error: unknown) {
-  if (respondReservedNativeAdmissionFailure(response, error)) return;
+  if (respondReservedNativeAdmissionFailure(response, error)) {
+    return;
+  }
   if (isNativeAuthInfrastructureFailure(error)) {
     logger.warn('[NativeAuth] Reserved OAuth unavailable', { category: 'authority-or-database' });
     sendJson(response, 503, { error: 'Service temporarily unavailable' });
@@ -1572,7 +1681,9 @@ async function handleReservedNativeOAuth(
         receipt,
       );
       await revalidateIdentityAuthority(transaction, receipt);
-      if (resolved.outcome !== 'linked' && resolved.outcome !== 'created') return resolved;
+      if (resolved.outcome !== 'linked' && resolved.outcome !== 'created') {
+        return resolved;
+      }
       const tokenPair = await generateTokenPair(resolved.userId, transaction, origin);
       await revalidateIdentityAuthority(transaction, receipt);
       return {
@@ -1614,7 +1725,9 @@ async function handleReservedNativeOAuth(
 // ---------------------------------------------------------------------------
 
 export async function handleNativeAuthRefresh(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed' });
@@ -1749,7 +1862,9 @@ export async function handleNativeAuthRefresh(req: IncomingMessage, res: ServerR
 // ---------------------------------------------------------------------------
 
 export async function handleNativeAuthRevoke(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed' });
@@ -1854,7 +1969,9 @@ function generatePairingCode(): string {
  * UI, so it accepts either token family via validateToken.
  */
 export async function handleWatchPairCode(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed' });
@@ -1889,7 +2006,9 @@ export async function handleWatchPairCode(req: IncomingMessage, res: ServerRespo
     return;
   }
   const admission = token ? await validateHttpAuthToken(token, res) : { available: true as const, auth: null };
-  if (!admission.available) return;
+  if (!admission.available) {
+    return;
+  }
   const auth = admission.auth;
   if (!auth) {
     sendJson(res, 401, { error: 'Unauthorized' });
@@ -1906,7 +2025,9 @@ export async function handleWatchPairCode(req: IncomingMessage, res: ServerRespo
 
   try {
     const { publisher } = redisClientManager.getClients();
-    if (mode === 'legacy') await preflightLegacyPairing(auth.userId);
+    if (mode === 'legacy') {
+      await preflightLegacyPairing(auth.userId);
+    }
     const bound =
       mode === 'source-bound-staging'
         ? await createWatchPairCapability(auth, token, pairingEnvironment.NEXTAUTH_SECRET ?? '')
@@ -1954,7 +2075,9 @@ export async function handleWatchPairCode(req: IncomingMessage, res: ServerRespo
     logger.info('[WatchPair] Issued pairing code');
     sendJson(res, 200, { code, expiresAt });
   } catch (error) {
-    if (respondNativeAdmissionFailure(res, error)) return;
+    if (respondNativeAdmissionFailure(res, error)) {
+      return;
+    }
     logger.error('[WatchPair] Failed to issue pairing code', { code: 'WATCH_CODE_ISSUANCE_FAILED' });
     sendJson(res, 500, { error: 'Internal server error' });
   }
@@ -1968,7 +2091,9 @@ export async function handleWatchPairCode(req: IncomingMessage, res: ServerRespo
  * user the code was minted for. Unauthenticated — the code is the credential.
  */
 export async function handleWatchPair(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed' });
@@ -2084,7 +2209,9 @@ export async function handleWatchPair(req: IncomingMessage, res: ServerResponse)
     logger.info('[WatchPair] Pairing successful');
     sendJson(res, 200, tokenPair);
   } catch (error) {
-    if (respondNativeAdmissionFailure(res, error)) return;
+    if (respondNativeAdmissionFailure(res, error)) {
+      return;
+    }
     logger.error('[WatchPair] Pairing failed', { code: 'WATCH_PAIRING_FAILED' });
     sendJson(res, 500, { error: 'Internal server error' });
   }
@@ -2115,7 +2242,9 @@ async function runRefreshTokenCleanup(): Promise<void> {
 
 /** Start the periodic refresh token cleanup loop. */
 export function startRefreshTokenCleanup(): void {
-  if (refreshTokenCleanupHandle !== null) return;
+  if (refreshTokenCleanupHandle !== null) {
+    return;
+  }
   logger.info(
     `[NativeAuth Cleanup] Started (interval=${String(REFRESH_TOKEN_CLEANUP_INTERVAL_MS)}ms, ` +
       `revokedRetention=${String(REVOKED_TOKEN_RETENTION_MS / (24 * 60 * 60 * 1000))}d)`,
@@ -2127,7 +2256,9 @@ export function startRefreshTokenCleanup(): void {
       logger.error('[NativeAuth Cleanup] Initial tick failed', { code: 'REFRESH_CLEANUP_INITIAL_FAILED' });
     });
   }, 60 * 1000);
-  if (typeof initialDelay.unref === 'function') initialDelay.unref();
+  if (typeof initialDelay.unref === 'function') {
+    initialDelay.unref();
+  }
 
   refreshTokenCleanupHandle = setInterval(() => {
     runRefreshTokenCleanup().catch(() => {
@@ -2135,11 +2266,15 @@ export function startRefreshTokenCleanup(): void {
     });
   }, REFRESH_TOKEN_CLEANUP_INTERVAL_MS);
 
-  if (typeof refreshTokenCleanupHandle.unref === 'function') refreshTokenCleanupHandle.unref();
+  if (typeof refreshTokenCleanupHandle.unref === 'function') {
+    refreshTokenCleanupHandle.unref();
+  }
 }
 
 export function stopRefreshTokenCleanup(): void {
-  if (refreshTokenCleanupHandle === null) return;
+  if (refreshTokenCleanupHandle === null) {
+    return;
+  }
   clearInterval(refreshTokenCleanupHandle);
   refreshTokenCleanupHandle = null;
   logger.info('[NativeAuth Cleanup] Stopped');

@@ -31,7 +31,9 @@ function response() {
     },
     writeHead(status: number, headers: Record<string, string> = {}) {
       this.statusCode = status;
-      for (const [key, value] of Object.entries(headers)) this.headers[key.toLowerCase()] = value;
+      for (const [key, value] of Object.entries(headers)) {
+        this.headers[key.toLowerCase()] = value;
+      }
     },
     end(body = '') {
       this.body += body;
@@ -46,7 +48,9 @@ async function run(operation: string, method: string, body = '', authenticated =
 beforeEach(() => {
   vi.clearAllMocks();
   validate.mockResolvedValue({ available: true, auth: { userId: 'principal' } });
-  for (const fn of Object.values(service)) fn.mockResolvedValue({ linked: true, import: null });
+  for (const fn of Object.values(service)) {
+    fn.mockResolvedValue({ linked: true, import: null });
+  }
 });
 describe('explicit MoonBoard migration admission', () => {
   it('authenticates every operation and never calls services for missing credentials', async () => {
@@ -59,7 +63,9 @@ describe('explicit MoonBoard migration admission', () => {
     ]) {
       expect((await run(operation!, method!, '', false)).statusCode).toBe(401);
     }
-    for (const fn of Object.values(service)) expect(fn).not.toHaveBeenCalled();
+    for (const fn of Object.values(service)) {
+      expect(fn).not.toHaveBeenCalled();
+    }
   });
   it('preserves unavailable admission and rejects invalid sessions', async () => {
     validate.mockImplementation(async (_token, res) => {
@@ -105,7 +111,9 @@ describe('explicit MoonBoard migration admission', () => {
     expect((await run('account', 'POST', '{')).statusCode).toBe(400);
     expect((await run('request?userId=other', 'POST', '{}')).statusCode).toBe(400);
     expect((await run('request', 'GET')).statusCode).toBe(405);
-    for (const fn of Object.values(service)) expect(fn).not.toHaveBeenCalled();
+    for (const fn of Object.values(service)) {
+      expect(fn).not.toHaveBeenCalled();
+    }
   });
   it('sanitizes all provider and SQL errors and provides safe retry responses', async () => {
     const failures = [
@@ -120,7 +128,9 @@ describe('explicit MoonBoard migration admission', () => {
       expect(res.statusCode).toBe(status);
       expect(res.body).not.toMatch(/private|secret|source-private/);
       expect(res.headers['cache-control']).toBe('no-store');
-      if (status === 429 || status === 503) expect(res.headers['retry-after']).toBe('60');
+      if (status === 429 || status === 503) {
+        expect(res.headers['retry-after']).toBe('60');
+      }
     }
   });
   it('reports a missing MoonBoard key as unavailable without detail', async () => {

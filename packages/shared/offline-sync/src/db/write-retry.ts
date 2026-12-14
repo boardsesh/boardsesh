@@ -166,8 +166,12 @@ export async function runLocalWriteWithRetry<T>(
 
   const settle = (recovered: boolean) => {
     // Only when the ladder actually ran — a clean first attempt reports nothing.
-    if (attempt <= 1 && recovered) return;
-    if (!onSettled) return;
+    if (attempt <= 1 && recovered) {
+      return;
+    }
+    if (!onSettled) {
+      return;
+    }
     try {
       onSettled({ attempts: attempt, error: lastError, recovered, elapsedMs: now() - startedAt });
     } catch {

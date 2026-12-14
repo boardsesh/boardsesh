@@ -249,7 +249,9 @@ export const cncPackQueries = {
     ctx: ConnectionContext,
   ): Promise<unknown> => {
     const wantsHoles = includeHoles ?? false;
-    if (wantsHoles) requireAuthenticated(ctx);
+    if (wantsHoles) {
+      requireAuthenticated(ctx);
+    }
     await requireCncCreationAccess(ctx.isAuthenticated ? (ctx.userId ?? null) : null);
     if (wantsHoles) {
       await applyRateLimit(ctx, RATE_LIMIT_CNC_LAYOUT_HOLES, RATE_LIMIT_CNC_LAYOUT_HOLES_OP);
@@ -291,7 +293,9 @@ export const cncPackQueries = {
     const validLicenceId = validateInput(CncLicenceIdSchema, licenceId, 'licenceId');
 
     const order = await getOrderByLicenceId(validLicenceId);
-    if (!order || order.userId !== userId) return null;
+    if (!order || order.userId !== userId) {
+      return null;
+    }
     return toGraphQLOrder(order);
   },
 

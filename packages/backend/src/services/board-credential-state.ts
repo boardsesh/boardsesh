@@ -44,8 +44,12 @@ let cachedSigningKey: { secret: string; key: Buffer } | null = null;
 
 function getSigningKey(): Buffer | null {
   const secret = process.env.NEXTAUTH_SECRET;
-  if (!secret) return null;
-  if (cachedSigningKey && cachedSigningKey.secret === secret) return cachedSigningKey.key;
+  if (!secret) {
+    return null;
+  }
+  if (cachedSigningKey && cachedSigningKey.secret === secret) {
+    return cachedSigningKey.key;
+  }
 
   const derived = Buffer.from(crypto.hkdfSync('sha256', secret, '', HKDF_INFO, 32));
   cachedSigningKey = { secret, key: derived };
@@ -100,7 +104,9 @@ function verifyPayload(token: string, expectedPurpose: TokenPurpose, lifetimeSec
   }
 
   const parts = token.split('.');
-  if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+  if (parts.length !== 2 || !parts[0] || !parts[1]) {
+    return null;
+  }
   const [encodedPayload, signature] = parts;
 
   const expectedSignature = crypto.createHmac('sha256', signingKey).update(encodedPayload).digest('base64url');
@@ -123,7 +129,9 @@ function verifyPayload(token: string, expectedPurpose: TokenPurpose, lifetimeSec
     return null;
   }
 
-  if (payload.purpose !== expectedPurpose) return null;
+  if (payload.purpose !== expectedPurpose) {
+    return null;
+  }
 
   const now = Math.floor(Date.now() / 1000);
   if (

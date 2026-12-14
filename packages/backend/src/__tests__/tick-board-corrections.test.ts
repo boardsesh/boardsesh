@@ -119,8 +119,12 @@ describe('tick board corrections', () => {
 
   it.each(['boardUuid', 'boardId', 'config', 'session'] as const)('blocks wrong layout through %s', async (source) => {
     let overrides: Record<string, unknown> = {};
-    if (source === 'boardUuid') overrides = { boardUuid: original.uuid };
-    if (source === 'boardId') overrides = { boardId: original.id };
+    if (source === 'boardUuid') {
+      overrides = { boardUuid: original.uuid };
+    }
+    if (source === 'boardId') {
+      overrides = { boardId: original.id };
+    }
     if (source === 'session') {
       const sessionId = uuidv4();
       await db
@@ -460,7 +464,7 @@ describe('tick board corrections', () => {
         .insert(schema.resourcePrivacy)
         .values({ kind: 'board', resourceId: board.uuid, ownerId: otherUser, audience: 'unlisted' });
       const sessionId = source === 'session' ? uuidv4() : null;
-      if (sessionId)
+      if (sessionId) {
         await db.insert(schema.boardSessions).values({
           id: sessionId,
           createdByUserId: otherUser,
@@ -468,6 +472,7 @@ describe('tick board corrections', () => {
           boardPath: '/kilter/8/25/26,27/35',
           isPublic: true,
         });
+      }
       try {
         const overrides = sessionId ? { sessionId } : { boardId: board.id };
         const uuid = await save(board, overrides);
@@ -485,7 +490,9 @@ describe('tick board corrections', () => {
         expect((await readTick(uuid)).boardId).toBe(board.id);
       } finally {
         await db.delete(schema.boardseshTicks).where(eq(schema.boardseshTicks.boardId, board.id));
-        if (sessionId) await db.delete(schema.boardSessions).where(eq(schema.boardSessions.id, sessionId));
+        if (sessionId) {
+          await db.delete(schema.boardSessions).where(eq(schema.boardSessions.id, sessionId));
+        }
         await db.delete(schema.resourcePrivacy).where(eq(schema.resourcePrivacy.resourceId, board.uuid));
         await db.delete(schema.userBoards).where(eq(schema.userBoards.uuid, board.uuid));
       }
@@ -511,10 +518,11 @@ describe('tick board corrections', () => {
           deletedAt: kind === 'deleted' ? new Date() : null,
         })
         .returning();
-      if (kind === 'hidden_spray')
+      if (kind === 'hidden_spray') {
         await db
           .insert(schema.sprayWalls)
           .values({ boardUuid: board.uuid, layoutId: sprayLayout, hiddenAt: new Date() });
+      }
       try {
         const uuid = await save(homewall, { boardUuid: homewall.uuid });
         await db.update(schema.boardseshTicks).set({ boardId: board.id }).where(eq(schema.boardseshTicks.uuid, uuid));

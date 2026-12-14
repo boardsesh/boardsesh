@@ -34,7 +34,9 @@ const dryRun = process.argv.includes('--dry-run');
 function getLegacyPrefix(): string | null {
   const endpoint = process.env.AWS_ENDPOINT_URL;
   const bucket = process.env.AWS_S3_BUCKET_NAME;
-  if (!endpoint || !bucket) return null;
+  if (!endpoint || !bucket) {
+    return null;
+  }
   return `${endpoint.replace(/\/$/, '')}/${bucket}/`;
 }
 

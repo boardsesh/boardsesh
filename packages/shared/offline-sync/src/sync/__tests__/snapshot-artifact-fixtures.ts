@@ -60,7 +60,11 @@ export function buildArtifact(spec: ArtifactSpec): void {
       db.exec(spec.climbsDdl ?? '');
       db.exec(spec.statsDdl ?? '');
     } else {
-      for (const migration of MIGRATIONS) for (const statement of migration.statements) db.exec(statement);
+      for (const migration of MIGRATIONS) {
+        for (const statement of migration.statements) {
+          db.exec(statement);
+        }
+      }
     }
     db.exec(SNAPSHOT_META_DDL);
 
@@ -151,7 +155,9 @@ export function buildGradesArtifact(spec: {
     // SCHEMA_STATEMENTS — the same source the export's DDL builder reads.
     for (const migration of [...MIGRATIONS].sort((left, right) => left.version - right.version)) {
       for (const statement of migration.statements) {
-        if (statement.includes('board_climb_grades')) artifactDb.exec(statement);
+        if (statement.includes('board_climb_grades')) {
+          artifactDb.exec(statement);
+        }
       }
     }
     artifactDb.exec(SNAPSHOT_META_DDL);

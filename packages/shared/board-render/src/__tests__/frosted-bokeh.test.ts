@@ -106,7 +106,9 @@ describe('renderFrostedBokehBuffer', () => {
           break;
         }
       }
-      if (!foreground) throw new Error('Text layer has no opaque glyph pixels');
+      if (!foreground) {
+        throw new Error('Text layer has no opaque glyph pixels');
+      }
       for (let column = 0; column <= 4; column += 1) {
         for (let row = 0; row <= 2; row += 1) {
           const x = layer.left + Math.round(((dimensions.width - 1) * column) / 4);

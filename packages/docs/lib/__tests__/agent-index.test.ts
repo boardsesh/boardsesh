@@ -16,8 +16,9 @@ describe('agent index publication', () => {
       'PKCE',
       'first sync',
       '## Files',
-    ])
+    ]) {
       expect(index).not.toContain(detail);
+    }
   });
   it.each(['invitation', 'open'] as const)('keeps published partner instructions in %s', (publication) => {
     const index = buildAgentIndex(pages, publication);

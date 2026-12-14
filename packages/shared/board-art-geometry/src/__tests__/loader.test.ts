@@ -61,7 +61,9 @@ describe('loadBoardArtGeometry', () => {
   it('loads a real shard with the three contract tables', () => {
     const geometry = loadBoardArtGeometry(KILTER_ORIGINAL_12X12);
     expect(geometry).not.toBeNull();
-    if (geometry === null) return;
+    if (geometry === null) {
+      return;
+    }
     expect(Object.keys(geometry.outlines).length).toBe(476);
     expect(Object.keys(geometry.silhouetteLightness).length).toBeGreaterThan(0);
     // Kilter draws a dark bolt hole rather than a bright LED, so this table is
@@ -72,7 +74,9 @@ describe('loadBoardArtGeometry', () => {
   it('has a painted-LED table on the board whose art paints them', () => {
     const geometry = loadBoardArtGeometry({ boardName: 'grasshopper', layoutId: 1, sizeId: 5 });
     expect(geometry).not.toBeNull();
-    if (geometry === null) return;
+    if (geometry === null) {
+      return;
+    }
     expect(Object.keys(geometry.ledBright).length).toBe(234);
   });
 });
@@ -96,9 +100,15 @@ describe('shard contract', () => {
         continue;
       }
       for (const [holdId, flat] of Object.entries(geometry.outlines)) {
-        if (flat.length % 2 !== 0) offenders.push(`${key}#${holdId}: odd length ${flat.length}`);
-        if (flat.length < 6) offenders.push(`${key}#${holdId}: only ${flat.length / 2} points`);
-        if (flat.some((value) => !Number.isFinite(value))) offenders.push(`${key}#${holdId}: non-finite coordinate`);
+        if (flat.length % 2 !== 0) {
+          offenders.push(`${key}#${holdId}: odd length ${flat.length}`);
+        }
+        if (flat.length < 6) {
+          offenders.push(`${key}#${holdId}: only ${flat.length / 2} points`);
+        }
+        if (flat.some((value) => !Number.isFinite(value))) {
+          offenders.push(`${key}#${holdId}: non-finite coordinate`);
+        }
       }
     }
     expect(offenders).toEqual([]);
@@ -111,12 +121,18 @@ describe('shard contract', () => {
       const [layoutId, sizeId] = layoutAndSize.split('-').map(Number);
       const query = { boardName: boardName as BoardName, layoutId, sizeId };
       const geometry = loadBoardArtGeometry(query);
-      if (geometry === null) continue;
+      if (geometry === null) {
+        continue;
+      }
       for (const [holdId, value] of Object.entries(geometry.silhouetteLightness)) {
-        if (!Number.isFinite(value) || value < 0 || value > 1) offenders.push(`${key}#${holdId}: ${value}`);
+        if (!Number.isFinite(value) || value < 0 || value > 1) {
+          offenders.push(`${key}#${holdId}: ${value}`);
+        }
         // Every lightness reading belongs to a traced outline. The spike shipped
         // a `-1` "no art" sentinel here and a `?? target` read straight past it.
-        if (geometry.outlines[Number(holdId)] === undefined) offenders.push(`${key}#${holdId}: no outline`);
+        if (geometry.outlines[Number(holdId)] === undefined) {
+          offenders.push(`${key}#${holdId}: no outline`);
+        }
       }
     }
     expect(offenders).toEqual([]);
@@ -129,15 +145,22 @@ describe('shard contract', () => {
       const [layoutId, sizeId] = layoutAndSize.split('-').map(Number);
       const query = { boardName: boardName as BoardName, layoutId, sizeId };
       const geometry = loadBoardArtGeometry(query);
-      if (geometry === null) continue;
+      if (geometry === null) {
+        continue;
+      }
       for (const [holdId, offset] of Object.entries(geometry.ledBright)) {
         // The tuple type is what the contract PROMISES; the shard is generated
         // text, so the count is read back as a plain array rather than trusted.
         const components = offset as number[];
-        if (components.length !== 2) offenders.push(`${key}#${holdId}: ${components.length} components`);
-        if (geometry.outlines[Number(holdId)] === undefined)
+        if (components.length !== 2) {
+          offenders.push(`${key}#${holdId}: ${components.length} components`);
+        }
+        if (geometry.outlines[Number(holdId)] === undefined) {
           offenders.push(`${key}#${holdId}: LED on an untraced placement`);
-        if (components.some((value) => !Number.isFinite(value))) offenders.push(`${key}#${holdId}: non-finite offset`);
+        }
+        if (components.some((value) => !Number.isFinite(value))) {
+          offenders.push(`${key}#${holdId}: non-finite offset`);
+        }
       }
     }
     expect(offenders).toEqual([]);
@@ -152,7 +175,9 @@ describe('getWallLightness', () => {
       const query = { boardName: boardName as BoardName, layoutId, sizeId };
       const wall = getWallLightness(query);
       expect([key, wall !== null]).toEqual([key, true]);
-      if (wall === null) continue;
+      if (wall === null) {
+        continue;
+      }
       expect([key, wall.mean >= 0 && wall.mean <= 1]).toEqual([key, true]);
       expect([key, wall.coverage >= 0 && wall.coverage <= 1]).toEqual([key, true]);
     }

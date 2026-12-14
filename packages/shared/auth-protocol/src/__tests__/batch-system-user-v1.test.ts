@@ -56,8 +56,9 @@ describe('private batch system-user v1 wire contract', () => {
   it('returns no credential, identity or provider fields', () => {
     const reply = { protocolVersion: 1, operation: 'ensure', requestId: command.requestId, outcome: 'ensured' };
     expect(batchSystemUserReplyStatus(batchSystemUserReplySchema.parse(reply))).toBe(200);
-    for (const field of ['userId', 'email', 'jwt', 'refreshToken', 'sessionId', 'password', 'provider'])
+    for (const field of ['userId', 'email', 'jwt', 'refreshToken', 'sessionId', 'password', 'provider']) {
       expect(batchSystemUserReplySchema.safeParse({ ...reply, [field]: 'untrusted' }).success).toBe(false);
+    }
     expect(batchSystemUserReplySchema.safeParse({ ...reply, outcome: 'created' }).success).toBe(false);
   });
   it.each([
@@ -79,17 +80,19 @@ describe('private batch system-user v1 wire contract', () => {
     expect(batchSystemUserReplySchema.safeParse({ ...reply, cause: 'private provider response' }).success).toBe(false);
   });
   it('defaults independently and rejects ambiguous configuration', () => {
-    for (const mode of [undefined, '', 'legacy'])
+    for (const mode of [undefined, '', 'legacy']) {
       expect(
         currentStoreBatchSystemUsersMode({
           CURRENT_STORE_BATCH_SYSTEM_USERS_MODE: mode,
           CURRENT_STORE_WEB_AUTH_MODE: 'backend-staging',
         }),
       ).toBe('legacy');
+    }
     expect(currentStoreBatchSystemUsersMode({ CURRENT_STORE_BATCH_SYSTEM_USERS_MODE: 'backend-staging' })).toBe(
       'backend-staging',
     );
-    for (const mode of ['reserved-staging', ' backend-staging', 'BACKEND-STAGING'])
+    for (const mode of ['reserved-staging', ' backend-staging', 'BACKEND-STAGING']) {
       expect(() => currentStoreBatchSystemUsersMode({ CURRENT_STORE_BATCH_SYSTEM_USERS_MODE: mode })).toThrow();
+    }
   });
 });

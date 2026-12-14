@@ -41,14 +41,18 @@ function getOptional(endpoint) {
   try {
     return JSON.parse(github(['api', endpoint]));
   } catch (error) {
-    if (/\(HTTP 404\)/.test(String(error.stderr ?? ''))) return undefined;
+    if (/\(HTTP 404\)/.test(String(error.stderr ?? ''))) {
+      return undefined;
+    }
     throw error;
   }
 }
 
 function findRelease() {
   const published = getOptional(`repos/${repository}/releases/tags/${tag}`);
-  if (published) return published;
+  if (published) {
+    return published;
+  }
   // GitHub's by-tag endpoint may omit drafts. Look for a partially completed
   // upload under this tag before attempting to create a release.
   const draft = github([
@@ -76,7 +80,9 @@ function missingAssets(release) {
 const existing = findRelease();
 const tagPath = `repos/${repository}/git/ref/tags/${tag}`;
 const ref = getOptional(tagPath);
-if (ref && (!existing || ref.object.sha !== commit)) throw new Error('Conflicting MCP release tag.');
+if (ref && (!existing || ref.object.sha !== commit)) {
+  throw new Error('Conflicting MCP release tag.');
+}
 if (!existing || existing.draft) {
   const missing = existing ? missingAssets(existing) : assets;
   if (!existing) {
@@ -110,9 +116,13 @@ if (!existing || existing.draft) {
   }
   // Only fill missing assets. A mismatching partial upload needs operator
   // attention, even for a retry on the same commit.
-  if (missing.length > 0) github(['release', 'upload', tag, '--repo', repository, ...missing]);
+  if (missing.length > 0) {
+    github(['release', 'upload', tag, '--repo', repository, ...missing]);
+  }
   const draft = findRelease();
-  if (!draft?.draft || missingAssets(draft).length > 0) throw new Error('MCP release draft is incomplete.');
+  if (!draft?.draft || missingAssets(draft).length > 0) {
+    throw new Error('MCP release draft is incomplete.');
+  }
   github(['release', 'edit', tag, '--repo', repository, '--draft=false', '--prerelease', '--latest=false']);
 }
 const published = existing && !existing.draft ? existing : findRelease();

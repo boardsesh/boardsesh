@@ -52,6 +52,8 @@ describe('parseFramesToHoldRows', () => {
   it('reads MoonBoard role codes through the same table', () => {
     const rows = parseFramesToHoldRows('moonboard', 'p1r42p2r43p3r44');
     expect(rows.map((row) => row.holdId)).toEqual([1, 2, 3]);
-    for (const row of rows) expect(row.holdState).not.toContain('=');
+    for (const row of rows) {
+      expect(row.holdState).not.toContain('=');
+    }
   });
 });

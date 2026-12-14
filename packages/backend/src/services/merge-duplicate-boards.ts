@@ -55,7 +55,9 @@ export function mergeKioskBoardReferences(
   const seen = new Set<string>();
   const boards = layout.boards.flatMap((slot) => {
     const boardUuid = duplicateUuids.has(slot.boardUuid) ? canonicalUuid : slot.boardUuid;
-    if (seen.has(boardUuid)) return [];
+    if (seen.has(boardUuid)) {
+      return [];
+    }
     seen.add(boardUuid);
     return [{ ...slot, boardUuid }];
   });
@@ -78,7 +80,9 @@ const StrictStoredKioskLayoutSchema = KioskLayoutSchema.safeExtend({
 }).strict();
 
 function kioskReferencesDuplicates(stored: unknown, duplicateUuids: ReadonlySet<string>): boolean {
-  if (typeof stored !== 'object' || stored === null) return false;
+  if (typeof stored !== 'object' || stored === null) {
+    return false;
+  }
   const layout = stored as Record<string, unknown>;
   const slots = Array.isArray(layout.boards) ? layout.boards : [];
   const hasDuplicate = (slot: unknown) =>
@@ -109,7 +113,9 @@ export async function mergeDuplicateBoards(input: MergeDuplicateBoardsInput, con
   await applyRateLimit(context, 20, 'mergeDuplicateBoards');
   const validated = MergeDuplicateBoardsSchema.parse(input);
   const duplicateUuids = [...new Set(validated.duplicateBoardUuids)];
-  if (duplicateUuids.includes(validated.canonicalBoardUuid)) conflict('The survivor cannot also be a duplicate.');
+  if (duplicateUuids.includes(validated.canonicalBoardUuid)) {
+    conflict('The survivor cannot also be a duplicate.');
+  }
   const allUuids = [validated.canonicalBoardUuid, ...duplicateUuids];
   const duplicateSet = new Set(duplicateUuids);
   const orderMode = captureFixedSystemOwnerOrderMode();
@@ -134,8 +140,9 @@ export async function mergeDuplicateBoards(input: MergeDuplicateBoardsInput, con
           .where(inArray(tables.users.id, referencedUserIds))
           .orderBy(asc(tables.users.id))
           .for('key share', { noWait: true });
-        if (referencedUsers.length !== referencedUserIds.length)
+        if (referencedUsers.length !== referencedUserIds.length) {
           conflict('A board owner is changing. Inspect the boards again.');
+        }
         // A live qualifying global role stays pinned through commit, including standalone callers.
         const [role] = await transaction
           .select({ id: tables.communityRoles.id })
@@ -148,7 +155,9 @@ export async function mergeDuplicateBoards(input: MergeDuplicateBoardsInput, con
             ),
           )
           .for('share');
-        if (!role) throw new GraphQLError('Global admin role required.', { extensions: { code: 'FORBIDDEN' } });
+        if (!role) {
+          throw new GraphQLError('Global admin role required.', { extensions: { code: 'FORBIDDEN' } });
+        }
         // First-party writers use board -> serial. NOWAIT avoids an inverted gym/board wait
         // when this operation is called inside an outer MCP authorization transaction.
         const locked = await transaction
@@ -166,17 +175,19 @@ export async function mergeDuplicateBoards(input: MergeDuplicateBoardsInput, con
         ) {
           conflict('Every selected board must still be active and unmerged. Inspect the boards again.');
         }
-        if (boards.some((board) => ownerByBoardUuid.get(board.uuid) !== board.ownerId))
+        if (boards.some((board) => ownerByBoardUuid.get(board.uuid) !== board.ownerId)) {
           conflict('A selected board changed owners during the merge. Inspect the boards again.');
+        }
         const canonical = boards.find((board) => board.uuid === validated.canonicalBoardUuid)!;
         const changesOwnership = boards.some(
           (board) =>
             duplicateSet.has(board.uuid) && board.ownerId !== SYSTEM_USER_ID && board.ownerId !== canonical.ownerId,
         );
-        if (changesOwnership && !validated.allowOwnershipChange)
+        if (changesOwnership && !validated.allowOwnershipChange) {
           conflict(
             'The survivor keeps its current owner. Other creators lose editing ownership and follow the survivor. Inspect the owners and set allowOwnershipChange=true to acknowledge this change.',
           );
+        }
         const serialNumbers = [
           ...new Set(boards.flatMap((board) => (board.serialNumber?.trim() ? [board.serialNumber] : []))),
         ].sort();
@@ -194,8 +205,9 @@ export async function mergeDuplicateBoards(input: MergeDuplicateBoardsInput, con
             ),
           )
           .for('share', { noWait: true });
-        if (!gym || boards.some((board) => board.gymId !== gym.id))
+        if (!gym || boards.some((board) => board.gymId !== gym.id)) {
           conflict('Merge the gyms first, then select boards attached to the same canonical gym.');
+        }
         const canonicalConfig = `${canonical.boardType}|${canonical.layoutId}|${canonical.sizeId}|${normaliseSetIds(canonical.setIds)}`;
         if (
           boards.some(
@@ -209,8 +221,9 @@ export async function mergeDuplicateBoards(input: MergeDuplicateBoardsInput, con
             'Selected boards need identical catalogue layouts, sizes and hold sets. Correct stale setups separately.',
           );
         }
-        if (boards.some((board) => !board.isPublic || board.isUnlisted))
+        if (boards.some((board) => !board.isPublic || board.isUnlisted)) {
           conflict('This repair supports public, listed catalogue boards only.');
+        }
         // Different non-null controller identities are evidence this is not a confirmed wall.
         if (serialNumbers.length > 1) {
           conflict('The selected boards have different controller serials. Resolve that evidence before merging.');
@@ -232,10 +245,11 @@ export async function mergeDuplicateBoards(input: MergeDuplicateBoardsInput, con
                 isNull(tables.userBoards.deletedAt),
               ),
             );
-          if (ownedSerialConflict && !boards.some((board) => board.id === ownedSerialConflict.id))
+          if (ownedSerialConflict && !boards.some((board) => board.id === ownedSerialConflict.id)) {
             conflict(
               'The survivor owner already has another active board with this controller serial. Resolve that board before merging.',
             );
+          }
         }
         const policies = await transaction
           .select()
@@ -245,13 +259,15 @@ export async function mergeDuplicateBoards(input: MergeDuplicateBoardsInput, con
         if (
           validated.expectedStates.length !== allUuids.length ||
           new Set(validated.expectedStates.map((expected) => expected.boardUuid)).size !== allUuids.length
-        )
+        ) {
           conflict('Expected board states must identify every selected board exactly once.');
+        }
         for (const board of boards) {
           const expected = validated.expectedStates.find((entry) => entry.boardUuid === board.uuid);
           const policy = policies.find((entry) => entry.resourceId === board.uuid);
-          if (!expected || expected.stateHash !== boardRepairStateHash(board, policy))
+          if (!expected || expected.stateHash !== boardRepairStateHash(board, policy)) {
             conflict('A selected board changed after inspection. Inspect the boards again before merging.');
+          }
         }
         if (
           policies.some(
@@ -272,10 +288,11 @@ export async function mergeDuplicateBoards(input: MergeDuplicateBoardsInput, con
           .from(tables.boardShareLinks)
           .where(and(inArray(tables.boardShareLinks.boardUuid, allUuids), isNull(tables.boardShareLinks.revokedAt)))
           .limit(1);
-        if (grant || shareLink)
+        if (grant || shareLink) {
           conflict(
             'A selected board has explicit access grants or an active share link. Review that access before merging.',
           );
+        }
         const boardIds = boards.map((board) => board.id);
         const [alias] = await transaction
           .select({ id: tables.gymReportingBoardAliases.id })
@@ -290,8 +307,9 @@ export async function mergeDuplicateBoards(input: MergeDuplicateBoardsInput, con
             ),
           )
           .limit(1);
-        if (alias)
+        if (alias) {
           conflict('Remove the existing physical-board reporting grouping before merging these board identities.');
+        }
         const collections = await transaction
           .select()
           .from(tables.gymBoardGradeCollections)
@@ -300,8 +318,9 @@ export async function mergeDuplicateBoards(input: MergeDuplicateBoardsInput, con
         const selections = [
           ...new Set(collections.flatMap((selection) => (selection.playlistId === null ? [] : [selection.playlistId]))),
         ];
-        if (selections.length > 1)
+        if (selections.length > 1) {
           conflict('These boards use different grade comparison collections. Choose one collection before merging.');
+        }
         const kiosks = await transaction
           .select()
           .from(tables.gymKiosks)
@@ -309,12 +328,15 @@ export async function mergeDuplicateBoards(input: MergeDuplicateBoardsInput, con
           .orderBy(asc(tables.gymKiosks.id))
           .for('update', { noWait: true });
         const kioskUpdates = kiosks.flatMap((kiosk) => {
-          if (!kioskReferencesDuplicates(kiosk.layout, duplicateSet)) return [];
+          if (!kioskReferencesDuplicates(kiosk.layout, duplicateSet)) {
+            return [];
+          }
           const parsed = StrictStoredKioskLayoutSchema.safeParse(kiosk.layout);
-          if (!parsed.success)
+          if (!parsed.success) {
             conflict(
               `Kiosk ${kiosk.uuid} has an invalid stored layout. Correct that layout before merging these boards.`,
             );
+          }
           return [{ kiosk, layout: mergeKioskBoardReferences(parsed.data, duplicateSet, canonical.uuid) }];
         });
         const flattenedIds = locked
@@ -439,7 +461,9 @@ export async function mergeDuplicateBoards(input: MergeDuplicateBoardsInput, con
         // when several of that owner's rows described the same physical wall.
         const notifiedOwnerIds = new Set([canonical.ownerId, context.userId!, SYSTEM_USER_ID]);
         for (const duplicate of boards.filter((board) => duplicateSet.has(board.uuid))) {
-          if (notifiedOwnerIds.has(duplicate.ownerId)) continue;
+          if (notifiedOwnerIds.has(duplicate.ownerId)) {
+            continue;
+          }
           notifiedOwnerIds.add(duplicate.ownerId);
           await recordBoardModerationEvent(transaction, {
             boardId: duplicate.id,
@@ -483,8 +507,9 @@ export async function mergeDuplicateBoards(input: MergeDuplicateBoardsInput, con
       { isolationLevel: 'read committed' },
     );
   } catch (error) {
-    if (getPostgresErrorCode(error) === '55P03')
+    if (getPostgresErrorCode(error) === '55P03') {
       conflict('These boards are changing. Retry the same merge after inspecting their current state.');
+    }
     throw error;
   }
 }

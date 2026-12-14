@@ -210,7 +210,9 @@ export const SPRAY_ROLLOUT_GATES = {
    * right direction, which is what a rollout gate needs.
    */
   detectionCorrectionRate(detected: number, saved: number): number {
-    if (detected <= 0) return 0;
+    if (detected <= 0) {
+      return 0;
+    }
     return Math.abs(saved - detected) / detected;
   },
 } as const;

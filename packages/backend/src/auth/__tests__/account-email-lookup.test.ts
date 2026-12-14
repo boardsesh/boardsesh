@@ -17,7 +17,9 @@ const seeded: string[] = [];
 async function seed(email: string, passwordHash: string | null = '$2b$12$synthetic-hash-not-a-real-one') {
   const id = randomUUID();
   await db.insert(users).values({ id, email, name: 'Synthetic lookup climber' });
-  if (passwordHash) await db.insert(userCredentials).values({ userId: id, passwordHash });
+  if (passwordHash) {
+    await db.insert(userCredentials).values({ userId: id, passwordHash });
+  }
   seeded.push(id);
   return id;
 }
@@ -27,7 +29,9 @@ function domain() {
 }
 
 afterEach(async () => {
-  if (seeded.length) await db.delete(users).where(inArray(users.id, seeded.splice(0)));
+  if (seeded.length) {
+    await db.delete(users).where(inArray(users.id, seeded.splice(0)));
+  }
 });
 
 describe('findAccountsByEmail against PostgreSQL', () => {
@@ -92,7 +96,9 @@ describe('findAccountsByEmail against PostgreSQL', () => {
 
   it('refuses an address held by more rows than the candidate limit', async () => {
     const host = domain();
-    for (let index = 0; index <= ACCOUNT_EMAIL_CANDIDATE_LIMIT; index += 1) await seed(`Crowd@${host}`, null);
+    for (let index = 0; index <= ACCOUNT_EMAIL_CANDIDATE_LIMIT; index += 1) {
+      await seed(`Crowd@${host}`, null);
+    }
 
     expect((await findAccountsByEmail(db, `Crowd@${host}`)).kind).toBe('ambiguous');
   });

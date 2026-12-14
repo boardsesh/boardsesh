@@ -34,7 +34,9 @@ function identity(): ConfiguredIdentity {
   return { subject, email: `${subject}@example.test`, name: 'Owned Browser Climber', emailVerified: true };
 }
 function browser() {
-  if (!harness) throw new Error('Missing owned App Router');
+  if (!harness) {
+    throw new Error('Missing owned App Router');
+  }
   return new RouteExportBrowser(harness);
 }
 
@@ -89,7 +91,9 @@ describe('actual App Router and configured providers: stock characterization', (
         failures.push(new Error('Owned role cleanup failed'));
       }
     }
-    if (failures.length) throw new AggregateError(failures, 'Owned stock proof cleanup failed');
+    if (failures.length) {
+      throw new AggregateError(failures, 'Owned stock proof cleanup failed');
+    }
   });
 
   it.each<ConfiguredProvider>(['google', 'apple'])(
@@ -249,7 +253,11 @@ describe('actual App Router and configured providers: stock characterization', (
     const other = browser();
     const nextAuthorization = await other.start('apple');
     const nextCallback = await harness!.authorize(nextAuthorization, identity());
-    for (const name of other.cookies.keys()) if (name.includes('pkce')) other.cookies.delete(name);
+    for (const name of other.cookies.keys()) {
+      if (name.includes('pkce')) {
+        other.cookies.delete(name);
+      }
+    }
     const noVerifier = await other.request(nextCallback.url, { method: 'POST', form: nextCallback.form });
     expect(new URL(noVerifier.location!).searchParams.get('error')).toBe('OAuthCallback');
     expect(await db.select().from(users)).toEqual([]);

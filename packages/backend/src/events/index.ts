@@ -32,7 +32,9 @@ export const eventBroker = new EventBroker();
  * publishes to Redis Streams. Otherwise falls back to inline notification creation.
  */
 export async function publishSocialEvent(event: SocialEvent): Promise<void> {
-  if (queueDatabaseEffect(() => publishSocialEvent(event))) return;
+  if (queueDatabaseEffect(() => publishSocialEvent(event))) {
+    return;
+  }
   if (eventBroker.isInitialized()) {
     await eventBroker.publish(event);
   } else {
@@ -55,7 +57,9 @@ async function createInlineNotification(event: SocialEvent): Promise<void> {
     switch (event.type) {
       case 'follow.created': {
         // The owner approved this follow themselves; they need no notification of it.
-        if (event.metadata.fromFollowRequestApproval === 'true') return;
+        if (event.metadata.fromFollowRequestApproval === 'true') {
+          return;
+        }
         recipientId = event.metadata.followedUserId;
         notificationType = 'new_follower';
         break;
@@ -64,9 +68,13 @@ async function createInlineNotification(event: SocialEvent): Promise<void> {
         // Same locked, deduplicated write as the worker, so local-only mode
         // behaves like production.
         const followRequestRecipient = event.metadata.recipientUserId;
-        if (!followRequestRecipient) return;
+        if (!followRequestRecipient) {
+          return;
+        }
         const uuid = await writeFollowRequestNotification(event.actorId, followRequestRecipient);
-        if (!uuid) return;
+        if (!uuid) {
+          return;
+        }
         const [requester] = await db
           .select({
             name: dbSchema.users.name,
@@ -101,7 +109,9 @@ async function createInlineNotification(event: SocialEvent): Promise<void> {
         // writeInlineNotification). An owner always may (#6356), so a private
         // commenter still reaches them.
         const commentUuid = event.metadata.commentUuid;
-        if (!commentUuid) return;
+        if (!commentUuid) {
+          return;
+        }
         const commentRecipients = await resolveCommentRecipients(
           event.entityType,
           event.entityId,
@@ -181,7 +191,9 @@ async function createInlineNotification(event: SocialEvent): Promise<void> {
       case 'climb.created': {
         const boardType = event.metadata.boardType;
         const layoutId = parseInt(event.metadata.layoutId || '0', 10);
-        if (!boardType || !layoutId) return;
+        if (!boardType || !layoutId) {
+          return;
+        }
 
         const [climb] = await db
           .select({
@@ -213,7 +225,9 @@ async function createInlineNotification(event: SocialEvent): Promise<void> {
           .where(and(eq(dbSchema.boardClimbs.uuid, event.entityId), eq(dbSchema.boardClimbs.boardType, boardType)))
           .limit(1);
 
-        if (!climb || climb.isDraft === true || climb.isListed === false) return;
+        if (!climb || climb.isDraft === true || climb.isListed === false) {
+          return;
+        }
 
         const followerRecipients = await resolveClimbCreatedFollowerRecipients(event.actorId);
         const subscriberRecipients = await resolveClimbCreatedSubscriptionRecipients(
@@ -304,7 +318,9 @@ async function createInlineNotification(event: SocialEvent): Promise<void> {
       }
     }
 
-    if (!recipientId || !notificationType) return;
+    if (!recipientId || !notificationType) {
+      return;
+    }
     await writeInlineNotification(event, recipientId, notificationType);
   } catch (error) {
     logger.error('[Events] Inline notification failed:', error);
@@ -346,7 +362,9 @@ async function writeInlineNotification(
     event.entityId,
     commentUuid,
   );
-  if (!actorDecision.send) return;
+  if (!actorDecision.send) {
+    return;
+  }
   const { storedActorId } = actorDecision;
 
   let commentId: number | undefined;
@@ -375,7 +393,9 @@ async function writeInlineNotification(
         ),
       )
       .limit(1);
-    if (existing) return;
+    if (existing) {
+      return;
+    }
   }
 
   const uuid = crypto.randomUUID();
@@ -428,7 +448,9 @@ async function fanoutInlineActivity(event: SocialEvent): Promise<void> {
 
     if (event.type === 'proposal.approved') {
       // Same rule as the worker: an approved `hide` never reaches a feed.
-      if (await isHideProposalEvent(event)) return;
+      if (await isHideProposalEvent(event)) {
+        return;
+      }
       await fanoutProposalApprovedFeedItems(event);
     }
   } catch (error) {

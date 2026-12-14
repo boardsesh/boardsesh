@@ -14,20 +14,30 @@ export interface NativeOAuthAttemptCrypto {
 
 export function createNativeOAuthAttemptCodec(crypto: NativeOAuthAttemptCrypto) {
   function signNativeOAuthAttempt(attempt: Omit<NativeOAuthAttempt, 'startedAt'>, secret: string, now: number): string {
-    if (!secret) throw new Error('Native OAuth marker key unavailable');
+    if (!secret) {
+      throw new Error('Native OAuth marker key unavailable');
+    }
     const payload = crypto.encode(JSON.stringify({ ...attempt, startedAt: now, kind: 'native-oauth-attempt' }));
     return `${payload}.${crypto.hmac(payload, secret)}`;
   }
 
   function readNativeOAuthAttempt(token: string | undefined, secret: string, now: number): NativeOAuthAttempt | null {
-    if (!token || token.length > 2048 || !secret || !Number.isSafeInteger(now)) return null;
+    if (!token || token.length > 2048 || !secret || !Number.isSafeInteger(now)) {
+      return null;
+    }
     try {
       const segments = token.split('.');
-      if (segments.length !== 2 || !segments[0] || !segments[1]) return null;
+      if (segments.length !== 2 || !segments[0] || !segments[1]) {
+        return null;
+      }
       const expected = crypto.hmac(segments[0], secret);
-      if (!crypto.equal(segments[1], expected)) return null;
+      if (!crypto.equal(segments[1], expected)) {
+        return null;
+      }
       const decoded: unknown = JSON.parse(crypto.decode(segments[0]));
-      if (!decoded || typeof decoded !== 'object' || Array.isArray(decoded)) return null;
+      if (!decoded || typeof decoded !== 'object' || Array.isArray(decoded)) {
+        return null;
+      }
       const attempt = decoded as Record<string, unknown>;
       if (
         attempt.kind !== 'native-oauth-attempt' ||
@@ -38,8 +48,9 @@ export function createNativeOAuthAttemptCodec(crypto: NativeOAuthAttemptCrypto) 
         !Number.isSafeInteger(attempt.startedAt) ||
         attempt.startedAt > now ||
         now - attempt.startedAt > NATIVE_OAUTH_ATTEMPT_LIFETIME_MS
-      )
+      ) {
         return null;
+      }
       return { attemptId: attempt.attemptId, provider: attempt.provider, startedAt: attempt.startedAt };
     } catch {
       return null;
@@ -57,7 +68,9 @@ export function createNativeOAuthAttemptCodec(crypto: NativeOAuthAttemptCrypto) 
     now: number,
   ): string | null {
     const attempt = readNativeOAuthAttempt(token, secret, now);
-    if (!attempt || attempt.provider !== provider) return null;
+    if (!attempt || attempt.provider !== provider) {
+      return null;
+    }
     try {
       const callback = new URL(returnUrl);
       if (
@@ -71,8 +84,9 @@ export function createNativeOAuthAttemptCodec(crypto: NativeOAuthAttemptCrypto) 
         callback.searchParams.get('attemptId') !== attempt.attemptId ||
         callback.searchParams.getAll('provider').length !== 1 ||
         callback.searchParams.get('provider') !== provider
-      )
+      ) {
         return null;
+      }
       return crypto.hash(JSON.stringify(['native-oauth-original-attempt-v1', token, callback.href]));
     } catch {
       return null;

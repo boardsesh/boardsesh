@@ -27,12 +27,16 @@ export class KilterLiveSync extends LiveHistoryPoller<LiveHistoryAccount> {
     for (const member of members) {
       try {
         const parsed: unknown = JSON.parse(member);
-        if (Array.isArray(parsed) && typeof parsed[0] === 'string') userIds.add(parsed[0]);
+        if (Array.isArray(parsed) && typeof parsed[0] === 'string') {
+          userIds.add(parsed[0]);
+        }
       } catch {
         /* ignore expired/invalid bookkeeping */
       }
     }
-    if (!userIds.size) return [];
+    if (!userIds.size) {
+      return [];
+    }
     const credentials = await reader
       .select({
         userId: auroraCredentials.userId,
@@ -71,21 +75,29 @@ export class KilterLiveSync extends LiveHistoryPoller<LiveHistoryAccount> {
       // No credentials or upstream history are requested until a wall matches.
       return 300_000;
     }
-    if (!(await isCurrent())) return;
+    if (!(await isCurrent())) {
+      return;
+    }
     const client = {
       clientId: process.env.KILTER_OAUTH_CLIENT_ID ?? 'kilter',
       clientSecret: process.env.KILTER_OAUTH_CLIENT_SECRET,
     };
     let token = await getStoredKilterAccessToken(db, account.userId, client);
-    if (!(await isCurrent())) return;
+    if (!(await isCurrent())) {
+      return;
+    }
     const fetchHistory = () => fetchKilterLiveHistory(token, wall, signal);
     const displays = await fetchHistory().catch(async (error: unknown) => {
-      if (!(error instanceof KilterLiveError) || error.httpStatus !== 401 || !(await isCurrent())) throw error;
+      if (!(error instanceof KilterLiveError) || error.httpStatus !== 401 || !(await isCurrent())) {
+        throw error;
+      }
       token = await getStoredKilterAccessToken(db, account.userId, client, true);
       return fetchHistory();
     });
     const currentWall = await matchKilterWall(boardId);
-    if (!currentWall || currentWall.sourceKey !== wall.sourceKey || !(await isCurrent())) return;
+    if (!currentWall || currentWall.sourceKey !== wall.sourceKey || !(await isCurrent())) {
+      return;
+    }
     const imported = await importKilterDisplays(wall, displays, isCurrent);
     logger.debug('[KilterLive] Poll completed', { boardId, received: displays.length, imported });
   }

@@ -23,7 +23,9 @@ let enabled: string[];
 
 async function fetchTail<Result>(query: string): Promise<Result> {
   const field = query.match(/\{\s*(sync[A-Za-z]+)\(/)?.[1];
-  if (!field) throw new Error('Unexpected sync query');
+  if (!field) {
+    throw new Error('Unexpected sync query');
+  }
   const cursor = { updatedAt: '1970-01-01T00:00:00.000Z', syncSeq: '0' };
   const rows = field === 'syncDeletions' ? { deletions: [] } : { documents: [] };
   return { [field]: { ...rows, cursor, hasMore: false } } as Result;
@@ -183,15 +185,25 @@ describe('interrupted catalogue recovery', () => {
     'drops a pending wake after %s',
     async (change) => {
       await start();
-      if (change === 'background') setBackgrounded(true);
-      if (change === 'offline') online = false;
-      if (change === 'disabled') enabled = [];
-      if (change === 'account reset') beginGlobalPurge();
+      if (change === 'background') {
+        setBackgrounded(true);
+      }
+      if (change === 'offline') {
+        online = false;
+      }
+      if (change === 'disabled') {
+        enabled = [];
+      }
+      if (change === 'account reset') {
+        beginGlobalPurge();
+      }
       if (change === 'sign-out') {
         setSigningOut(true);
         setSigningOut(false);
       }
-      if (change === 'stopped') stop();
+      if (change === 'stopped') {
+        stop();
+      }
       await vi.advanceTimersByTimeAsync(60_000);
       expect(drain).toHaveBeenCalledTimes(1);
     },

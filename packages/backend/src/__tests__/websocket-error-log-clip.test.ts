@@ -28,8 +28,12 @@ import { logger } from '../utils/logger';
 const FIELD_NAME_LENGTH = 100_000;
 
 function decodeMessage(message: RawData): string {
-  if (Array.isArray(message)) return Buffer.concat(message).toString('utf8');
-  if (message instanceof ArrayBuffer) return Buffer.from(message).toString('utf8');
+  if (Array.isArray(message)) {
+    return Buffer.concat(message).toString('utf8');
+  }
+  if (message instanceof ArrayBuffer) {
+    return Buffer.from(message).toString('utf8');
+  }
   return message.toString('utf8');
 }
 
@@ -47,13 +51,17 @@ describe('websocket subscription error logging', () => {
     pingInterval = setup.pingInterval;
     await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', () => resolve()));
     const address = httpServer.address();
-    if (!address || typeof address === 'string') throw new Error('Test server did not expose a TCP port');
+    if (!address || typeof address === 'string') {
+      throw new Error('Test server did not expose a TCP port');
+    }
     port = address.port;
   });
 
   afterAll(async () => {
     clearInterval(pingInterval);
-    for (const client of webSocketServer.clients) client.terminate();
+    for (const client of webSocketServer.clients) {
+      client.terminate();
+    }
     await new Promise<void>((resolve) => webSocketServer.close(() => resolve()));
     await new Promise<void>((resolve) => httpServer.close(() => resolve()));
     resetAnonConnectionCapRegistry();

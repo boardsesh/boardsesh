@@ -27,13 +27,19 @@ export async function isWeeklyCursorDue(
     .select({ lastSynchronizedAt: boardSharedSyncs.lastSynchronizedAt })
     .from(boardSharedSyncs)
     .where(and(eq(boardSharedSyncs.boardType, boardType), eq(boardSharedSyncs.tableName, cursorTableName)));
-  if (rows.length === 0) return true;
+  if (rows.length === 0) {
+    return true;
+  }
 
   const raw = rows[0].lastSynchronizedAt;
-  if (raw === null) return true;
+  if (raw === null) {
+    return true;
+  }
   // last_synchronized_at is a Postgres timestamp string (no zone); treat as UTC.
   const lastMs = Date.parse(`${raw}Z`);
-  if (Number.isNaN(lastMs)) return true;
+  if (Number.isNaN(lastMs)) {
+    return true;
+  }
   return Date.now() - lastMs >= intervalMs;
 }
 

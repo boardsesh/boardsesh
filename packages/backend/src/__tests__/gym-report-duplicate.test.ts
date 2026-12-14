@@ -293,7 +293,9 @@ describe('reportGymDuplicate — de-duplication', () => {
     expect(mockRedisReadyHandlers).toHaveLength(1);
     let distributedOwnerToken: string | null = null;
     mockRedisSet.mockImplementation(async (_key: string, ownerToken: string) => {
-      if (distributedOwnerToken !== null) return null;
+      if (distributedOwnerToken !== null) {
+        return null;
+      }
       distributedOwnerToken = ownerToken;
       return 'OK';
     });
@@ -328,7 +330,9 @@ describe('reportGymDuplicate — de-duplication', () => {
     mockRedisIsConnected.mockReturnValue(true);
     let storedOwnerToken: string | null = null;
     mockRedisSet.mockImplementation(async (_key: string, ownerToken: string) => {
-      if (storedOwnerToken !== null) return null;
+      if (storedOwnerToken !== null) {
+        return null;
+      }
       storedOwnerToken = ownerToken;
       return 'OK';
     });
@@ -382,13 +386,17 @@ describe('reportGymDuplicate — de-duplication', () => {
         throw new Error('connection closed after write');
       })
       .mockImplementationOnce(async (_key: string, ownerToken: string) => {
-        if (storedOwnerToken !== null) return null;
+        if (storedOwnerToken !== null) {
+          return null;
+        }
         storedOwnerToken = ownerToken;
         return 'OK';
       });
     mockRedisEval.mockImplementation(
       async (_script: string, _numberOfKeys: number, claimKey: string, ownerToken: string) => {
-        if (!claimKey.startsWith('gymDuplicateReport:')) return 1;
+        if (!claimKey.startsWith('gymDuplicateReport:')) {
+          return 1;
+        }
         if (storedOwnerToken === ownerToken) {
           storedOwnerToken = null;
           return 1;
@@ -414,7 +422,9 @@ describe('reportGymDuplicate — de-duplication', () => {
   it('sanitizes email-provider errors, logs privacy-safe cleanup warnings, and preserves the failure', async () => {
     mockRedisIsConnected.mockReturnValue(true);
     mockRedisEval.mockImplementation(async (_script: string, _numberOfKeys: number, claimKey: string) => {
-      if (!claimKey.startsWith('gymDuplicateReport:')) return 1;
+      if (!claimKey.startsWith('gymDuplicateReport:')) {
+        return 1;
+      }
       throw new Error('release failed');
     });
     const gym = await insertGym({ name: 'Bahnhof Bloc' });
@@ -445,7 +455,9 @@ describe('reportGymDuplicate — de-duplication', () => {
     const errorCalls = errorSpy.mock.calls as unknown as ReadonlyArray<readonly unknown[]>;
     const loggedError = errorCalls[0]?.[1];
     expect(loggedError).toBeInstanceOf(Error);
-    if (!(loggedError instanceof Error)) throw new Error('Expected a sanitized Error log argument');
+    if (!(loggedError instanceof Error)) {
+      throw new Error('Expected a sanitized Error log argument');
+    }
     const errorOutput = `${loggedError.name}: ${loggedError.message}`;
     expect(warningOutput).not.toContain(gym.uuid);
     expect(warningOutput).not.toContain(dup.uuid);
@@ -478,7 +490,9 @@ describe('reportGymDuplicate — rate limit', () => {
         await reportGymDuplicate({ gymUuid: gym.uuid, duplicateGymUuid: dup.uuid }, ctx);
       } catch (error) {
         code = (error as { extensions?: { code?: string } }).extensions?.code;
-        if (code === 'RATE_LIMITED') break;
+        if (code === 'RATE_LIMITED') {
+          break;
+        }
       }
     }
     expect(code).toBe('RATE_LIMITED');

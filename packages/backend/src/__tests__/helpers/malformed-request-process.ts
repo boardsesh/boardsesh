@@ -32,12 +32,18 @@ const [{ startServer }, { logger }, { once }] = await Promise.all([
 logger.silent = true;
 
 const { httpServer } = await startServer();
-if (!httpServer.listening) await once(httpServer, 'listening');
+if (!httpServer.listening) {
+  await once(httpServer, 'listening');
+}
 const address = httpServer.address();
-if (!address || typeof address === 'string') throw new Error('Expected a TCP test server address');
+if (!address || typeof address === 'string') {
+  throw new Error('Expected a TCP test server address');
+}
 
 process.on('message', (message) => {
-  if (message !== 'flush') return;
+  if (message !== 'flush') {
+    return;
+  }
   void Sentry.flush(5000).then(() => process.send?.({ type: 'flushed' }));
 });
 process.once('disconnect', () => process.exit(0));

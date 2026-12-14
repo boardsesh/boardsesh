@@ -39,7 +39,9 @@ export async function lockPartnerConnection(
   userId: string,
   clientId: string,
 ): Promise<OAuthConnection | null> {
-  if (!(await lockClimber(database, userId))) return null;
+  if (!(await lockClimber(database, userId))) {
+    return null;
+  }
   return (await selectConnectionForUpdate(database, userId, clientId)) ?? null;
 }
 
@@ -48,7 +50,9 @@ export async function lockOrCreatePartnerConnection(
   userId: string,
   clientId: string,
 ): Promise<OAuthConnection | null> {
-  if (!(await lockClimber(database, userId))) return null;
+  if (!(await lockClimber(database, userId))) {
+    return null;
+  }
   await database.insert(oauthConnections).values({ id: randomUUID(), userId, clientId }).onConflictDoNothing();
   return (await selectConnectionForUpdate(database, userId, clientId)) ?? null;
 }
@@ -56,7 +60,9 @@ export async function lockOrCreatePartnerConnection(
 /** Locks the connection and reports whether this authorization code's grant is still current. A missing grant is not. */
 export async function lockCurrentGrant(database: PartnerDatabase, owner: FamilyOwner): Promise<boolean> {
   const connection = await lockPartnerConnection(database, owner.userId, owner.clientId);
-  if (!connection || connection.revokedAt) return false;
+  if (!connection || connection.revokedAt) {
+    return false;
+  }
   const [grant] = await database
     .select()
     .from(oauthGrants)
@@ -140,7 +146,9 @@ export async function lockOwnedAppsForDeletion(database: PartnerDatabase, ownerU
     try {
       await lockAppForDeletion(database, clientId);
     } catch (error) {
-      if (getPostgresErrorCode(error) !== '55P03') throw error;
+      if (getPostgresErrorCode(error) !== '55P03') {
+        throw error;
+      }
       throw Object.assign(new Error("A consent answer holds one of the account's partner apps.", { cause: error }), {
         code: PARTNER_APP_LOCK_BUSY,
       });

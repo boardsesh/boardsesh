@@ -61,8 +61,9 @@ describe('Community monthly events', () => {
     for (const list of ['gyms', 'climbers'] as const) {
       expect(rankRows(list).map((row) => row.properties.rank)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     }
-    for (const monthEvent of monthEvents)
+    for (const monthEvent of monthEvents) {
       expect(monthEvent.timestamp).toEqual(communityMonthlyEventTimestamp('2026-09'));
+    }
     expect(COMMUNITY_MONTHLY_DISTINCT_ID).toBe('system:community-monthly');
   });
 
@@ -131,7 +132,9 @@ describe('Community monthly events', () => {
     }).map((monthEvent) => monthEvent.uuid);
     expect(reemit).toEqual(first);
     expect(new Set(first).size).toBe(21);
-    for (const uuid of first) expect(uuid).toMatch(UUID_V5);
+    for (const uuid of first) {
+      expect(uuid).toMatch(UUID_V5);
+    }
     expect(buildCommunityMonthlyEvents({ ...SEPTEMBER, month: '2026-10' })[0].uuid).not.toBe(first[0]);
     // Pinned: changing a name would stop every later run collapsing into the rows already sent.
     expect(communityMonthlyEventUuid('2026-09')).toBe('7f67dbec-c2c2-5eda-87e6-260609b4b5bd');
@@ -143,7 +146,9 @@ describe('Community monthly events', () => {
       (monthEvent) => monthEvent.properties.list === 'climbers',
     );
     expect(climberRows).toHaveLength(10);
-    for (const monthEvent of climberRows) expect(monthEvent.properties.climberName).toBeNull();
+    for (const monthEvent of climberRows) {
+      expect(monthEvent.properties.climberName).toBeNull();
+    }
     expect(climberRows.slice(0, 2).map((monthEvent) => monthEvent.properties)).toEqual([
       expect.objectContaining({ rank: 1, empty: false, named: false, sends: 140 }),
       expect.objectContaining({ rank: 2, empty: false, named: false, sends: 120 }),
@@ -179,7 +184,9 @@ describe('Community monthly events', () => {
       ...buildCommunityEmptyMonthEvents({ month: '2026-10', complete: false }),
     ]) {
       for (const [key, value] of Object.entries(monthEvent.properties)) {
-        for (const fragment of forbidden) expect(key.toLowerCase().includes(fragment), key).toBe(false);
+        for (const fragment of forbidden) {
+          expect(key.toLowerCase().includes(fragment), key).toBe(false);
+        }
         expect(key.toLowerCase()).not.toBe('id');
         expect(value === null || ['string', 'number', 'boolean'].includes(typeof value), key).toBe(true);
       }

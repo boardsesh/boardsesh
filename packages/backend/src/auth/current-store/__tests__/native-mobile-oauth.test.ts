@@ -115,8 +115,9 @@ async function mobileProbe(
       report = message;
     });
     child.once('exit', (code) => {
-      if (code === 0) resolve();
-      else {
+      if (code === 0) {
+        resolve();
+      } else {
         const record = report && typeof report === 'object' ? (report as Record<string, unknown>) : {};
         const phase = ['input', 'load-store', 'load-auth', 'seed', 'register', 'readback', 'verify'].includes(
           String(record.phase),
@@ -144,12 +145,17 @@ async function mobileProbe(
         timer = setTimeout(() => reject(new Error('Owned mobile probe deadline')), 18000);
       }),
     ]);
-    if (!report || typeof report !== 'object' || !('ok' in report) || report.ok !== true)
+    if (!report || typeof report !== 'object' || !('ok' in report) || report.ok !== true) {
       throw new Error('Invalid owned mobile probe report');
+    }
     return report as MobileProbe;
   } finally {
-    if (timer) clearTimeout(timer);
-    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    if (timer) {
+      clearTimeout(timer);
+    }
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill('SIGKILL');
+    }
     await Promise.allSettled([completion]);
   }
 }
@@ -214,8 +220,9 @@ describe('actual mobile OAuth client and auth-store through owned provider verif
     if (
       !['localhost', '127.0.0.1', '[::1]'].includes(ownedUrl.hostname) ||
       !ownedUrl.pathname.startsWith('/boardsesh_backend_test_w')
-    )
+    ) {
       throw new Error('Mobile fixture requires owned local worker database');
+    }
     await db.transaction(async (transaction) => {
       await transaction.execute(sql`SET LOCAL statement_timeout = '5000ms'`);
       await transaction.execute(
@@ -247,7 +254,9 @@ describe('actual mobile OAuth client and auth-store through owned provider verif
         return;
       }
       const handler = oauthHandler(request, response, writer).catch(() => {
-        if (!response.headersSent) response.writeHead(500);
+        if (!response.headersSent) {
+          response.writeHead(500);
+        }
         response.end();
       });
       activeHandlers.add(handler);
@@ -267,7 +276,9 @@ describe('actual mobile OAuth client and auth-store through owned provider verif
       server!.listen(0, '127.0.0.1', resolve);
     });
     const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Owned native server failed to bind');
+    if (!address || typeof address === 'string') {
+      throw new Error('Owned native server failed to bind');
+    }
     origin = `http://127.0.0.1:${address.port}`;
     providers = await createNativeOAuthProviderFixture({ googleAudience, appleAudience });
     restoreProviderFetch = providers.installFetch([origin]);
@@ -341,24 +352,32 @@ describe('actual mobile OAuth client and auth-store through owned provider verif
     acceptingRequests = false;
     const failures: Error[] = [];
     try {
-      if (server)
+      if (server) {
         await new Promise<void>((resolve, reject) => {
           const timer = setTimeout(() => {
-            for (const socket of sockets) socket.destroy();
+            for (const socket of sockets) {
+              socket.destroy();
+            }
             reject(new Error('Owned native HTTP close deadline'));
           }, 3000);
           server!.close((error) => {
             clearTimeout(timer);
-            if (error) reject(error);
-            else resolve();
+            if (error) {
+              reject(error);
+            } else {
+              resolve();
+            }
           });
           server!.closeIdleConnections();
         });
+      }
     } catch {
       failures.push(new Error('Owned native HTTP cleanup failed'));
     }
     try {
-      if (writerPool) await writerPool.end({ timeout: 3 });
+      if (writerPool) {
+        await writerPool.end({ timeout: 3 });
+      }
     } catch {
       failures.push(new Error('Owned native writer cleanup failed'));
     }
@@ -372,16 +391,22 @@ describe('actual mobile OAuth client and auth-store through owned provider verif
         }),
       ]);
       handlersStopped = activeHandlers.size === 0;
-      if (!handlersStopped) throw new Error('Owned native handlers remain active');
+      if (!handlersStopped) {
+        throw new Error('Owned native handlers remain active');
+      }
     } catch {
       failures.push(new Error('Owned native handler cleanup failed'));
     } finally {
-      if (drainTimer) clearTimeout(drainTimer);
+      if (drainTimer) {
+        clearTimeout(drainTimer);
+      }
     }
     for (const role of trackedRoles) {
       try {
         const present = await admin(sql`SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = ${role}) AS present`);
-        if (present[0]?.present === false) continue;
+        if (present[0]?.present === false) {
+          continue;
+        }
       } catch {
         failures.push(new Error('Owned native role lookup cleanup failed'));
       }
@@ -410,7 +435,9 @@ describe('actual mobile OAuth client and auth-store through owned provider verif
       restoreProviderFetch?.();
       vi.unstubAllEnvs();
     }
-    if (failures.length) throw new AggregateError(failures, 'Owned mobile client fixture cleanup failed');
+    if (failures.length) {
+      throw new AggregateError(failures, 'Owned mobile client fixture cleanup failed');
+    }
   });
 
   it.each(['google', 'apple'] as const)(
@@ -437,8 +464,9 @@ describe('actual mobile OAuth client and auth-store through owned provider verif
         report.storedPairMatches,
         report.writeOrder,
         report.newGeneration,
-      ])
+      ]) {
         expect(proof).toBe(true);
+      }
       const [user] = await db.select().from(users);
       expect(Boolean(user)).toBe(true);
       expect(user.email).toBe(issued.email!.toLowerCase());

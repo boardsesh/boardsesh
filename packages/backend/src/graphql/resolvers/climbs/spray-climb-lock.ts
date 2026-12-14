@@ -51,6 +51,10 @@ export async function lockReferencedClimb(tx: DrizzleTx, climbUuid: string): Pro
     .from(dbSchema.boardClimbs)
     .where(eq(dbSchema.boardClimbs.uuid, climbUuid))
     .limit(1);
-  if (!climb) throw new GraphQLError('Climb not found', { extensions: { code: 'CLIMB_NOT_FOUND' } });
-  if (climb.boardType === 'spray') await lockSprayClimbAgainstDelete(tx, climbUuid);
+  if (!climb) {
+    throw new GraphQLError('Climb not found', { extensions: { code: 'CLIMB_NOT_FOUND' } });
+  }
+  if (climb.boardType === 'spray') {
+    await lockSprayClimbAgainstDelete(tx, climbUuid);
+  }
 }

@@ -48,7 +48,9 @@ export function assertExpectedDirectEndpoint(connectionString: string, expectedE
   let normalizedExpectedEndpoint: string;
   try {
     const expectedUrl = new URL(`postgresql://${expectedEndpoint}`);
-    if (expectedUrl.username || expectedUrl.password || expectedUrl.search || expectedUrl.hash) throw new Error();
+    if (expectedUrl.username || expectedUrl.password || expectedUrl.search || expectedUrl.hash) {
+      throw new Error();
+    }
     normalizedExpectedEndpoint = databaseEndpointIdentity(expectedUrl.href);
   } catch {
     // One message for every parse failure on purpose: the inner error can echo
@@ -77,6 +79,8 @@ export async function verifyDirectConnectivity(
   } catch {
     throw new Error('MIGRATOR_DATABASE_URL failed TLS connectivity or SELECT 1 verification');
   } finally {
-    if (timeoutHandle) clearTimeout(timeoutHandle);
+    if (timeoutHandle) {
+      clearTimeout(timeoutHandle);
+    }
   }
 }

@@ -86,8 +86,9 @@ describe('integration jobs under the maintenance-delivery login', () => {
       STRAVA_INTEGRATION_ENABLED: 'true',
       STRAVA_EXPORTS_ENABLED: 'true',
       BATCH_FAMILIES_DISABLED: '',
-    }))
+    })) {
       vi.stubEnv(key, setting);
+    }
 
     const runNext = async (expectedRunId: string) => {
       const [job] = await workerBoss.fetch<BackgroundJobPayload>(queue, { includeMetadata: true, batchSize: 1 });
@@ -346,8 +347,9 @@ describe('integration jobs under the maintenance-delivery login', () => {
       await workerBoss.stop({ graceful: true, close: true });
       await ownerBoss.stop({ graceful: true, close: true });
       await restricted.end();
-      if (runIds.length)
+      if (runIds.length) {
         await ownerDatabase.delete(schema.backgroundJobRuns).where(inArray(schema.backgroundJobRuns.id, runIds));
+      }
       if (sessionIds.length) {
         await ownerDatabase
           .delete(schema.resourcePrivacy)

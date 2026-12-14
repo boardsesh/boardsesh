@@ -23,9 +23,13 @@ function denied(code: 'UNAUTHENTICATED' | 'FORBIDDEN'): never {
 
 /** Checked against primary storage on every HTTP request; no first-party session token is accepted. */
 export async function authenticateGymMcpBearer(accessToken: string): Promise<PartnerBearerResult> {
-  if (!gymMcpIsServing()) return { refusal: 'client_disabled' };
+  if (!gymMcpIsServing()) {
+    return { refusal: 'client_disabled' };
+  }
   const runtime = await loadPartnerAuthority();
-  if (!runtime?.gymMcpApi) return { refusal: 'client_disabled' };
+  if (!runtime?.gymMcpApi) {
+    return { refusal: 'client_disabled' };
+  }
   const result = await runtime.gymMcpApi.authenticate(accessToken);
   if (!result.principal || !gymMcpAllowsUser(runtime.configuration.gymMcp, result.principal.userId)) {
     return result.principal ? { refusal: 'client_disabled' } : result;
@@ -41,9 +45,13 @@ export async function withGymMcpWrite<Result>(
   work: () => Promise<Result>,
   transactionOptions?: DatabaseTransactionOptions,
 ): Promise<Result> {
-  if (!gymMcpIsServing()) denied('UNAUTHENTICATED');
+  if (!gymMcpIsServing()) {
+    denied('UNAUTHENTICATED');
+  }
   const runtime = await loadPartnerAuthority();
-  if (!runtime?.gymMcpApi || !gymMcpAllowsUser(runtime.configuration.gymMcp, principal.userId)) denied('FORBIDDEN');
+  if (!runtime?.gymMcpApi || !gymMcpAllowsUser(runtime.configuration.gymMcp, principal.userId)) {
+    denied('FORBIDDEN');
+  }
   return runWithDatabaseTransaction(async (executor) => {
     await executor.execute(
       sql`select set_config('lock_timeout', '2s', true), set_config('statement_timeout', '10s', true)`,
@@ -55,8 +63,9 @@ export async function withGymMcpWrite<Result>(
       connection.id !== principal.connectionId ||
       connection.revokedAt ||
       connection.generation !== principal.connectionGeneration
-    )
+    ) {
       denied('UNAUTHENTICATED');
+    }
     const current = await findPartnerApiPrincipal(transaction, {
       accessTokenHash: principal.accessTokenHash,
       resource: GYM_MCP_RESOURCE,
@@ -66,9 +75,12 @@ export async function withGymMcpWrite<Result>(
       current.principal.userId !== principal.userId ||
       current.principal.clientId !== principal.clientId ||
       current.principal.connectionGeneration !== principal.connectionGeneration
-    )
+    ) {
       denied('UNAUTHENTICATED');
-    if (!current.principal.scopes.includes(requiredScope)) denied('FORBIDDEN');
+    }
+    if (!current.principal.scopes.includes(requiredScope)) {
+      denied('FORBIDDEN');
+    }
     return work();
   }, transactionOptions);
 }

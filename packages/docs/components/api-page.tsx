@@ -22,13 +22,14 @@ export async function APIPage({ document, operations }: { document: ApiDocumentI
 export async function ApiOperationIndex({ document, lang }: { document: ApiDocumentId; lang: DocsLanguage }) {
   const { bundled } = await openapi.getSchema(document);
   const operations = apiOperations(bundled);
-  if (asMarkdown())
+  if (asMarkdown()) {
     return operations
       .map(
         ({ method, path, operation }) =>
           `- [${method.toUpperCase()} ${path}](https://docs.boardsesh.com/${lang}/api/${document}/operations/${operationSlug(method, path)}): ${operation.summary ?? ''}`,
       )
       .join('\n');
+  }
   return (
     <ul>
       {operations.map(({ method, path, operation }) => (

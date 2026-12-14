@@ -27,7 +27,9 @@ export async function deleteClimbDependentRows(
   boardType: string,
   climbUuids: readonly string[],
 ): Promise<void> {
-  if (climbUuids.length === 0) return;
+  if (climbUuids.length === 0) {
+    return;
+  }
 
   await tx
     .delete(dbSchema.boardClimbStats)
@@ -124,7 +126,9 @@ export async function deleteClimbReferenceRows(tx: DrizzleTx, boardType: string,
   const entityIds = [climbUuid, ...proposalUuids, ...commentUuids];
 
   const notificationConditions = [inArray(dbSchema.notifications.entityId, entityIds)];
-  if (commentIds.length > 0) notificationConditions.push(inArray(dbSchema.notifications.commentId, commentIds));
+  if (commentIds.length > 0) {
+    notificationConditions.push(inArray(dbSchema.notifications.commentId, commentIds));
+  }
   await tx.delete(dbSchema.notifications).where(or(...notificationConditions));
   await tx.delete(dbSchema.feedItems).where(inArray(dbSchema.feedItems.entityId, entityIds));
 

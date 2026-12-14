@@ -27,13 +27,17 @@ export async function validatedReportingTimeZone(
   timeZone: string,
   executor: ReportingTimeZoneExecutor = db,
 ): Promise<string | null> {
-  if (!namedTimeZone.test(timeZone)) return null;
+  if (!namedTimeZone.test(timeZone)) {
+    return null;
+  }
   try {
     const canonical = new Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone;
     const names = await getPostgresTimeZones(executor);
     return names.get(canonical.toLowerCase()) ?? names.get(timeZone.toLowerCase()) ?? null;
   } catch (error) {
-    if (error instanceof RangeError) return null;
+    if (error instanceof RangeError) {
+      return null;
+    }
     throw error;
   }
 }
@@ -61,7 +65,9 @@ export async function tickReportingTime(
     return unknownReportingTime;
   }
   const zone = await validatedReportingTimeZone(input.timeZone);
-  if (!zone) return unknownReportingTime;
+  if (!zone) {
+    return unknownReportingTime;
+  }
   const parts = new Intl.DateTimeFormat('en', {
     timeZone: zone,
     year: 'numeric',
@@ -70,6 +76,8 @@ export async function tickReportingTime(
   }).formatToParts(new Date(climbedAt));
   const getPart = (part: 'year' | 'month' | 'day') => parts.find(({ type }) => type === part)?.value;
   const originalCalendarDate = `${getPart('year')}-${getPart('month')}-${getPart('day')}`;
-  if (input.date !== originalCalendarDate) return unknownReportingTime;
+  if (input.date !== originalCalendarDate) {
+    return unknownReportingTime;
+  }
   return { reportingTimePrecision: 'day', reportingDate: input.date, reportingDateTimeZone: zone };
 }

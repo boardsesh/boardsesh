@@ -46,7 +46,9 @@ export const BOULDER_SCALE_MAX_ID = BOULDER_GRADES[BOULDER_GRADES.length - 1].di
 export function clampToBoulderScale(difficultyId: number): number;
 export function clampToBoulderScale(difficultyId: number | null | undefined): number | null;
 export function clampToBoulderScale(difficultyId: number | null | undefined): number | null {
-  if (difficultyId == null) return null;
+  if (difficultyId == null) {
+    return null;
+  }
   return Math.min(Math.max(difficultyId, BOULDER_SCALE_MIN_ID), BOULDER_SCALE_MAX_ID);
 }
 
@@ -88,9 +90,13 @@ function compareByRecencyDesc(left: GradedTickLike, right: GradedTickLike): numb
     return rightTime - leftTime;
   }
   if (Number.isNaN(leftTime) || Number.isNaN(rightTime)) {
-    if (left.climbed_at !== right.climbed_at) return left.climbed_at < right.climbed_at ? 1 : -1;
+    if (left.climbed_at !== right.climbed_at) {
+      return left.climbed_at < right.climbed_at ? 1 : -1;
+    }
   }
-  if (left.uuid === right.uuid) return 0;
+  if (left.uuid === right.uuid) {
+    return 0;
+  }
   return left.uuid < right.uuid ? 1 : -1;
 }
 
@@ -114,11 +120,17 @@ function compareByRecencyDesc(left: GradedTickLike, right: GradedTickLike): numb
 export function pickLatestGradedTick<TickShape extends GradedTickLike>(
   entries: readonly TickShape[] | undefined,
 ): TickShape | null {
-  if (!entries?.length) return null;
+  if (!entries?.length) {
+    return null;
+  }
   let latest: TickShape | null = null;
   for (const entry of entries) {
-    if (entry.difficulty == null) continue;
-    if (latest === null || compareByRecencyDesc(entry, latest) < 0) latest = entry;
+    if (entry.difficulty == null) {
+      continue;
+    }
+    if (latest === null || compareByRecencyDesc(entry, latest) < 0) {
+      latest = entry;
+    }
   }
   return latest;
 }

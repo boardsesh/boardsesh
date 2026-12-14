@@ -98,7 +98,9 @@ export function encodeLogbookCursor(
   now = Date.now(),
 ): string {
   const [secret] = secrets;
-  if (!secret) throw new Error('No secret to encode a logbook cursor with.');
+  if (!secret) {
+    throw new Error('No secret to encode a logbook cursor with.');
+  }
   const issuedAt = Math.floor(now / 1000);
   const payload =
     cursor.kind === 'snapshot'
@@ -130,18 +132,28 @@ export function encodeLogbookCursor(
 }
 
 export function decodeLogbookCursor(raw: string, secrets: readonly LogbookCursorSecret[]): DecodedLogbookCursor {
-  if (raw === TEST_EXPIRED_CURSOR) return { status: 'expired' };
-  if (raw.length > MAX_CURSOR_LENGTH) return { status: 'invalid' };
+  if (raw === TEST_EXPIRED_CURSOR) {
+    return { status: 'expired' };
+  }
+  if (raw.length > MAX_CURSOR_LENGTH) {
+    return { status: 'invalid' };
+  }
   const match = CURSOR_FORMAT.exec(raw);
-  if (!match) return { status: 'invalid' };
+  if (!match) {
+    return { status: 'invalid' };
+  }
   const version = Number(match[1]);
   const secret = secrets.find((candidate) => candidate.version === version);
   // Issued under a secret that has since been retired, as far as anyone can
   // tell: the app restarts its sync rather than being told it sent junk.
-  if (!secret) return { status: 'expired' };
+  if (!secret) {
+    return { status: 'expired' };
+  }
 
   const sealed = Buffer.from(match[2], 'base64url');
-  if (sealed.length <= IV_BYTES + TAG_BYTES) return { status: 'invalid' };
+  if (sealed.length <= IV_BYTES + TAG_BYTES) {
+    return { status: 'invalid' };
+  }
   try {
     const decipher = createDecipheriv('aes-256-gcm', cursorKey(secret), sealed.subarray(0, IV_BYTES));
     decipher.setAAD(associatedData(version));
@@ -151,7 +163,9 @@ export function decodeLogbookCursor(raw: string, secrets: readonly LogbookCursor
       decipher.final(),
     ]).toString('utf8');
     const payload = PayloadSchema.safeParse(JSON.parse(plaintext));
-    if (!payload.success) return { status: 'invalid' };
+    if (!payload.success) {
+      return { status: 'invalid' };
+    }
     const { data } = payload;
     return data.k === 's'
       ? {

@@ -81,7 +81,9 @@ beforeAll(async () => {
       ? handleCurrentStoreWebSession(request, response, environment.database)
       : handleCurrentStoreWebAuth(request, response, environment.database, guards);
     void handled.catch(() => {
-      if (!response.headersSent) response.writeHead(500);
+      if (!response.headersSent) {
+        response.writeHead(500);
+      }
       response.end();
     });
   });
@@ -91,7 +93,9 @@ beforeAll(async () => {
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Owned command server failed to bind');
+  if (!address || typeof address === 'string') {
+    throw new Error('Owned command server failed to bind');
+  }
   origin = `http://127.0.0.1:${address.port}`;
 });
 beforeEach(() => {
@@ -109,12 +113,15 @@ beforeEach(() => {
     EMAIL_VERIFICATION_ENABLED: 'false',
     NEXTAUTH_SECRET: nextAuthSecret,
     DEBUG_SQL: 'false',
-  }))
+  })) {
     vi.stubEnv(name, content);
+  }
 });
 afterAll(async () => {
   vi.unstubAllEnvs();
-  for (const socket of sockets) socket.destroy();
+  for (const socket of sockets) {
+    socket.destroy();
+  }
   await new Promise<void>((resolve) => (server ? server.close(() => resolve()) : resolve()));
   await environment?.close();
 });
@@ -152,7 +159,9 @@ async function login(email: string, presented?: PresentedWebSession) {
   const { status, body } = await post(AUTH_COMMAND_PATHS.password, loginCommand(email, { presented }));
   expect(status).toBe(200);
   const reply = passwordReplySchema.parse(body);
-  if (reply.outcome !== 'authenticated' || !reply.webSession) throw new Error('No web session issued');
+  if (reply.outcome !== 'authenticated' || !reply.webSession) {
+    throw new Error('No web session issued');
+  }
   return reply;
 }
 
@@ -372,7 +381,9 @@ describe('login details', () => {
     });
     expect(status).toBe(200);
     const reply = passwordReplySchema.parse(body);
-    if (reply.outcome !== 'authenticated') throw new Error('Not signed in');
+    if (reply.outcome !== 'authenticated') {
+      throw new Error('Not signed in');
+    }
     expect(reply.webSession?.generation).toBe(3);
     expect(reply.credentialProof?.generation).toBe(reply.webSession?.generation);
   });

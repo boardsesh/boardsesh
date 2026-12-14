@@ -258,14 +258,18 @@ describe.skipIf(!redisAvailable)('crew rest clock storage on Redis', () => {
     expect(onFirstBeat.filter((commit) => commit.applied)).toHaveLength(1);
     const afterFirst = await instanceTwo.getSessionRestCadence(sessionId);
     expect(afterFirst.cadence?.lastFiredBeatMs).toBe(NOW);
-    for (const commit of onFirstBeat) expect(commit.stored).toEqual(afterFirst);
+    for (const commit of onFirstBeat) {
+      expect(commit.stored).toEqual(afterFirst);
+    }
 
     const onNextBeat = await burst(NOW + 60_000 - REST_CADENCE_FIRE_EARLY_TOLERANCE_MS);
     expect(onNextBeat.filter((commit) => commit.applied)).toHaveLength(1);
     const afterNext = await instanceOne.getSessionRestCadence(sessionId);
     expect(afterNext.cadence?.lastFiredBeatMs).toBe(NOW + 60_000);
     expect(afterNext.revision).toBeGreaterThan(afterFirst.revision);
-    for (const commit of onNextBeat) expect(commit.stored).toEqual(afterNext);
+    for (const commit of onNextBeat) {
+      expect(commit.stored).toEqual(afterNext);
+    }
   });
 
   it('fences FIREs the same way on Redis and on the in-memory fallback', async () => {

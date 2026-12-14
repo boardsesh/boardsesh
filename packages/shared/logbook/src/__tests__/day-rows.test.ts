@@ -97,7 +97,9 @@ describe('buildLogbookListRows', () => {
   it('completes the last day when the feed is exhausted', () => {
     const rows = buildLogbookListRows([tick({ uuid: 'a', climbedAt: `2026-06-30${NOON}` })], { hasMore: false });
     const [divider] = rows;
-    if (divider.type !== 'divider') throw new Error('expected divider first');
+    if (divider.type !== 'divider') {
+      throw new Error('expected divider first');
+    }
     expect(divider.stats).toEqual({ climbCount: 1, sendCount: 1, topDifficulty: 10, topDifficultyName: 'V4' });
   });
 
@@ -112,7 +114,9 @@ describe('buildLogbookListRows', () => {
       { hasMore: false },
     );
     const [divider] = rows;
-    if (divider.type !== 'divider') throw new Error('expected divider first');
+    if (divider.type !== 'divider') {
+      throw new Error('expected divider first');
+    }
     expect(divider.stats).toEqual({ climbCount: 3, sendCount: 2, topDifficulty: 18, topDifficultyName: 'V8' });
   });
 
@@ -131,7 +135,9 @@ describe('buildLogbookListRows', () => {
       { hasMore: false },
     );
     const [divider] = rows;
-    if (divider.type !== 'divider') throw new Error('expected divider first');
+    if (divider.type !== 'divider') {
+      throw new Error('expected divider first');
+    }
     expect(divider.stats?.topDifficultyName).toBe('V6');
   });
 
@@ -175,7 +181,9 @@ describe('buildLogbookListRows — wall context', () => {
   it("puts a uniform COMPLETE day's wall on the divider and covers its rows", () => {
     const rows = buildLogbookListRows([at('a', 'Kilter 40°'), at('b', 'Kilter 40°')], { hasMore: false });
     const [divider, ...entries] = rows;
-    if (divider.type !== 'divider') throw new Error('expected divider');
+    if (divider.type !== 'divider') {
+      throw new Error('expected divider');
+    }
     expect(divider.wallLabel).toBe('Kilter 40°');
     expect(entries.every((row) => row.type === 'entry' && row.wallCovered)).toBe(true);
   });
@@ -183,7 +191,9 @@ describe('buildLogbookListRows — wall context', () => {
   it('withholds the wall from an incomplete uniform day and leaves rows uncovered', () => {
     const rows = buildLogbookListRows([at('a', 'Kilter 40°')], { hasMore: true });
     const [divider, entry] = rows;
-    if (divider.type !== 'divider' || entry.type !== 'entry') throw new Error('unexpected shape');
+    if (divider.type !== 'divider' || entry.type !== 'entry') {
+      throw new Error('unexpected shape');
+    }
     expect(divider.wallLabel).toBeNull();
     expect(entry.wallCovered).toBe(false);
   });
@@ -194,7 +204,9 @@ describe('buildLogbookListRows — wall context', () => {
     });
     expect(rows.map((row) => row.type)).toEqual(['divider', 'subdivider', 'entry', 'entry', 'subdivider', 'entry']);
     const divider = rows[0];
-    if (divider.type !== 'divider') throw new Error('expected divider');
+    if (divider.type !== 'divider') {
+      throw new Error('expected divider');
+    }
     expect(divider.wallLabel).toBeNull();
     const subLabels = rows.filter((row) => row.type === 'subdivider').map((row) => row.wallLabel);
     expect(subLabels).toEqual(['Kilter 40°', 'Tension 45°']);
@@ -204,7 +216,9 @@ describe('buildLogbookListRows — wall context', () => {
     const rows = buildLogbookListRows([at('a', 'Kilter 40°'), at('b')], { hasMore: false });
     expect(rows.map((row) => row.type)).toEqual(['divider', 'subdivider', 'entry', 'entry']);
     const uncovered = rows.find((row) => row.type === 'entry' && row.item.uuid === 'b');
-    if (uncovered?.type !== 'entry') throw new Error('expected entry');
+    if (uncovered?.type !== 'entry') {
+      throw new Error('expected entry');
+    }
     expect(uncovered.wallCovered).toBe(false);
   });
 
@@ -212,7 +226,9 @@ describe('buildLogbookListRows — wall context', () => {
     const rows = buildLogbookListRows([at('a'), at('b')], { hasMore: false });
     expect(rows.map((row) => row.type)).toEqual(['divider', 'entry', 'entry']);
     const [divider] = rows;
-    if (divider.type !== 'divider') throw new Error('expected divider');
+    if (divider.type !== 'divider') {
+      throw new Error('expected divider');
+    }
     expect(divider.wallLabel).toBeNull();
   });
 });

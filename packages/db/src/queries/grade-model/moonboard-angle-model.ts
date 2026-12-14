@@ -162,18 +162,24 @@ export function buildMoonboardDualAngleSampleSql(): SQL {
 }
 
 function median(values: readonly number[]): number | null {
-  if (values.length === 0) return null;
+  if (values.length === 0) {
+    return null;
+  }
   const sorted = [...values].sort((left, right) => left - right);
   const midpoint = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 0 ? (sorted[midpoint - 1] + sorted[midpoint]) / 2 : sorted[midpoint];
 }
 
 function looMaxDeltaOf(values: readonly number[], estimate: number): number {
-  if (values.length <= 1) return 0;
+  if (values.length <= 1) {
+    return 0;
+  }
   let worst = 0;
   for (let index = 0; index < values.length; index++) {
     const leaveOneOut = median(values.slice(0, index).concat(values.slice(index + 1)));
-    if (leaveOneOut !== null) worst = Math.max(worst, Math.abs(leaveOneOut - estimate));
+    if (leaveOneOut !== null) {
+      worst = Math.max(worst, Math.abs(leaveOneOut - estimate));
+    }
   }
   return worst;
 }
@@ -197,7 +203,9 @@ function robustSpread(values: readonly number[], centre: number): number {
 
 function buildCell(values: readonly number[]): MoonboardAngleDeltaCell | null {
   const centre = median(values);
-  if (centre === null) return null;
+  if (centre === null) {
+    return null;
+  }
   return {
     delta: centre,
     n: values.length,
@@ -230,7 +238,9 @@ function fitDirection(
 ): DirectionFit {
   const pooled = buildCell(pooledValues);
   const table: MoonboardAngleDeltaTable = {};
-  if (pooled) table.all = pooled;
+  if (pooled) {
+    table.all = pooled;
+  }
 
   const sign = expectedSign(knownAngle);
   const bands: MoonboardAngleBandReport[] = [];
@@ -245,7 +255,9 @@ function fitDirection(
     } else if (cell.looMaxDelta > MOONBOARD_ANGLE_MAX_LOO_DELTA) {
       rejectedBecause = 'loo_unstable';
     }
-    if (cell !== null && rejectedBecause === null) table[key] = cell;
+    if (cell !== null && rejectedBecause === null) {
+      table[key] = cell;
+    }
     bands.push({
       direction: knownAngle,
       band: key,
@@ -289,9 +301,13 @@ export function estimateMoonboardAngleDeltas(
   for (const sample of samples) {
     const shallow = Number(sample.grade_25);
     const steep = Number(sample.grade_40);
-    if (!Number.isFinite(shallow) || !Number.isFinite(steep)) continue;
+    if (!Number.isFinite(shallow) || !Number.isFinite(steep)) {
+      continue;
+    }
     const up = steep - shallow;
-    if (up <= 0) nonMonotonic += 1;
+    if (up <= 0) {
+      nonMonotonic += 1;
+    }
 
     pushBanded(from25ByBand, gradeBandForDifficulty(shallow), up);
     pushBanded(from40ByBand, gradeBandForDifficulty(steep), -up);
@@ -352,14 +368,20 @@ export function estimateMoonboardGradeAtOtherAngle(
   knownAngle: number,
   coefficients: MoonboardAngleCoefficients,
 ): MoonboardAngleEstimate | null {
-  if (!Number.isFinite(displayGrade)) return null;
-  if (knownAngle !== MOONBOARD_SHALLOW_ANGLE && knownAngle !== MOONBOARD_STEEP_ANGLE) return null;
+  if (!Number.isFinite(displayGrade)) {
+    return null;
+  }
+  if (knownAngle !== MOONBOARD_SHALLOW_ANGLE && knownAngle !== MOONBOARD_STEEP_ANGLE) {
+    return null;
+  }
 
   const table = knownAngle === MOONBOARD_SHALLOW_ANGLE ? coefficients.from25 : coefficients.from40;
   const band = gradeBandForDifficulty(displayGrade);
   const cellKey: MoonboardAngleCellKey = table[band] !== undefined ? band : 'all';
   const cell = table[cellKey];
-  if (!cell) return null;
+  if (!cell) {
+    return null;
+  }
 
   const shifted = Math.round(displayGrade + cell.delta);
   return {
@@ -372,8 +394,12 @@ export function estimateMoonboardGradeAtOtherAngle(
 
 /** The other of MoonBoard's two angles, or null when given neither. */
 export function otherMoonboardAngle(angle: number): MoonboardKnownAngle | null {
-  if (angle === MOONBOARD_SHALLOW_ANGLE) return MOONBOARD_STEEP_ANGLE;
-  if (angle === MOONBOARD_STEEP_ANGLE) return MOONBOARD_SHALLOW_ANGLE;
+  if (angle === MOONBOARD_SHALLOW_ANGLE) {
+    return MOONBOARD_STEEP_ANGLE;
+  }
+  if (angle === MOONBOARD_STEEP_ANGLE) {
+    return MOONBOARD_SHALLOW_ANGLE;
+  }
   return null;
 }
 
@@ -387,7 +413,9 @@ export function buildMoonboardAngleCoefficientRows(
     ['from40', coefficients.from40],
   ] as const) {
     for (const [cellKey, cell] of Object.entries(table)) {
-      if (!cell) continue;
+      if (!cell) {
+        continue;
+      }
       rows.push({ kind: MOONBOARD_ANGLE_COEFFICIENT_KIND, key: `${prefix}:${cellKey}`, payload: cell });
     }
   }

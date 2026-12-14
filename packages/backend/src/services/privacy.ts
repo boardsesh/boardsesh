@@ -33,8 +33,9 @@ import { db } from '../db/client';
 type ViewerId = string | null | undefined;
 export const privacyControlsEnabled = (): boolean => process.env.BOARDSESH_PRIVACY_ENABLED === '1';
 export function requirePrivacyControls(): void {
-  if (!privacyControlsEnabled())
+  if (!privacyControlsEnabled()) {
     throw new GraphQLError('Privacy controls are not available yet', { extensions: { code: 'PRIVACY_UNAVAILABLE' } });
+  }
 }
 /**
  * A board's audience as the access gates read it: its policy row first, then
@@ -59,9 +60,15 @@ export function legacyResourceAudience(
   requested: PrivacyResourceAudience,
   kind: PrivacyResourceKind = 'board',
 ): PrivacyResourceAudience {
-  if (!current || current === 'public' || requested === 'only_me') return requested;
-  if (current === 'unlisted' && (requested !== 'public' || kind === 'session')) return requested;
-  if (current === 'followers' && requested === 'invite_only') return requested;
+  if (!current || current === 'public' || requested === 'only_me') {
+    return requested;
+  }
+  if (current === 'unlisted' && (requested !== 'public' || kind === 'session')) {
+    return requested;
+  }
+  if (current === 'followers' && requested === 'invite_only') {
+    return requested;
+  }
   return current;
 }
 
@@ -94,7 +101,9 @@ export async function isApprovedFollower(
   subjectId: string,
   executor: Pick<typeof db, 'select'> = db,
 ): Promise<boolean> {
-  if (!viewerId) return false;
+  if (!viewerId) {
+    return false;
+  }
   const [follow] = await executor
     .select({ id: schema.userFollows.id })
     .from(schema.userFollows)
@@ -103,7 +112,9 @@ export async function isApprovedFollower(
   return !!follow;
 }
 export async function canViewUserActivity(viewerId: ViewerId, subjectId: string): Promise<boolean> {
-  if (viewerId === subjectId) return true;
+  if (viewerId === subjectId) {
+    return true;
+  }
   const [subject] = await db
     .select({ id: schema.users.id })
     .from(schema.users)
@@ -136,7 +147,9 @@ export async function visibleActivityUserIds(
   onBoard?: BoardFacingScope,
 ): Promise<Set<string>> {
   const candidates = distinctUserIds(subjectUserIds);
-  if (candidates.length === 0) return new Set();
+  if (candidates.length === 0) {
+    return new Set();
+  }
   const rows = await db
     .select({ id: schema.users.id })
     .from(schema.users)
@@ -182,13 +195,17 @@ async function userIdsByBoard(
         sql`(${rowIndex}::int, ${userId}::text, ${boardFacingBoardId(row.onBoard)}, ${row.onBoard.sessionId ?? null}::text)`,
     ),
   );
-  if (triples.length === 0) return found;
+  if (triples.length === 0) {
+    return found;
+  }
   const matches = await db
     .select({ rowIndex: sql<number>`anon_row.row_index`, userId: schema.users.id })
     .from(sql`(VALUES ${sql.join(triples, sql`, `)}) AS anon_row(row_index, user_id, board_id, session_id)`)
     .innerJoin(schema.users, eq(schema.users.id, sql`anon_row.user_id`))
     .where(keep(sql`anon_row.board_id`, sql`anon_row.session_id`));
-  for (const { rowIndex, userId } of matches) found[Number(rowIndex)]?.add(userId);
+  for (const { rowIndex, userId } of matches) {
+    found[Number(rowIndex)]?.add(userId);
+  }
   return found;
 }
 
@@ -223,7 +240,9 @@ export async function canViewContent(
   entityId: string,
   ownerId: string | null,
 ): Promise<boolean> {
-  if (ownerId && viewerId === ownerId) return true;
+  if (ownerId && viewerId === ownerId) {
+    return true;
+  }
   const [content] = await db
     .select()
     .from(schema.contentPrivacy)
@@ -234,13 +253,17 @@ export async function canViewContent(
       ),
     )
     .limit(1);
-  if (!ownerId) return !content;
+  if (!ownerId) {
+    return !content;
+  }
   const [owner] = await db
     .select({ id: schema.users.id })
     .from(schema.users)
     .where(eq(schema.users.id, ownerId))
     .limit(1);
-  if (!owner) return false;
+  if (!owner) {
+    return false;
+  }
   const [settings, approved] = await Promise.all([getPrivacySettings(ownerId), isApprovedFollower(viewerId, ownerId)]);
   return canReadContent(settings, content?.ownerId === ownerId ? content : null, {
     isOwner: false,
@@ -272,7 +295,9 @@ export async function getResourcePrivacy(
       .from(schema.userBoards)
       .where(and(eq(schema.userBoards.uuid, resourceId), sql`${schema.userBoards.deletedAt} IS NULL`))
       .limit(1);
-    if (!board) return null;
+    if (!board) {
+      return null;
+    }
     legacy = {
       ownerId: board.ownerId,
       audience:
@@ -285,7 +310,9 @@ export async function getResourcePrivacy(
       .from(schema.boardSessions)
       .where(eq(schema.boardSessions.id, resourceId))
       .limit(1);
-    if (!session) return null;
+    if (!session) {
+      return null;
+    }
     legacy = {
       ownerId: session.createdByUserId,
       audience: session.isPublic ? 'public' : 'unlisted',
@@ -375,7 +402,9 @@ export async function resourceAccess(
   executor: Pick<typeof db, 'select'> = db,
 ): Promise<{ withLink: boolean; withoutLink: boolean }> {
   const resource = await getResourcePrivacy(kind, resourceId, executor);
-  if (!resource) return { withLink: false, withoutLink: false };
+  if (!resource) {
+    return { withLink: false, withoutLink: false };
+  }
   const viewer = await resourceViewer(resource, viewerId, executor);
   return {
     withLink: canReadResource(resource.audience, viewer),
@@ -418,7 +447,9 @@ export async function canAccessBoard(
   presentedBoardUuid: string | null | undefined,
 ): Promise<boolean> {
   const access = await resourceAccess('board', boardUuid, viewerId);
-  if (presentedBoardUuid === boardUuid ? access.withLink : access.withoutLink) return true;
+  if (presentedBoardUuid === boardUuid ? access.withLink : access.withoutLink) {
+    return true;
+  }
   return isLiveSessionMemberOnHomeWall(boardUuid, viewerId);
 }
 
@@ -460,7 +491,9 @@ export async function isLiveSessionMemberOnHomeWall(
   viewerId: ViewerId,
   inSessionId?: string,
 ): Promise<boolean> {
-  if (!viewerId) return false;
+  if (!viewerId) {
+    return false;
+  }
   const rows = await db
     .select({ sessionId: schema.boardSessions.id })
     .from(schema.boardSessionParticipants)
@@ -495,12 +528,16 @@ export async function isLiveSessionMemberOnHomeWall(
     // Newest first, so a long-lived row cannot crowd the live session out of the cap.
     .orderBy(desc(schema.boardSessions.lastActivity))
     .limit(5);
-  if (rows.length === 0) return false;
+  if (rows.length === 0) {
+    return false;
+  }
   // Lazy: the room manager imports this module.
   const { roomManager } = await import('./room-manager');
   for (const { sessionId } of rows) {
     const roster = await roomManager.getSessionUsers(sessionId);
-    if (roster.some((member) => member.userId === viewerId)) return true;
+    if (roster.some((member) => member.userId === viewerId)) {
+      return true;
+    }
   }
   return false;
 }
@@ -509,12 +546,15 @@ export async function requireResourceAccess(
   resourceId: string,
   viewerId: ViewerId,
 ): Promise<void> {
-  if (!(await canAccessResource(kind, resourceId, viewerId)))
+  if (!(await canAccessResource(kind, resourceId, viewerId))) {
     throw new GraphQLError('Not found', { extensions: { code: 'NOT_FOUND' } });
+  }
 }
 export async function canViewResourceLocation(boardUuid: string, viewerId: ViewerId): Promise<boolean> {
   const resource = await getResourcePrivacy('board', boardUuid);
-  if (!resource) return false;
+  if (!resource) {
+    return false;
+  }
   const viewer = await resourceViewer(resource, viewerId);
   return canReadLocation(resource.locationAudience, {
     ...viewer,
@@ -532,7 +572,9 @@ export async function canViewActivityIdentity(
   viewerId: ViewerId,
   item?: { entityType: string; entityId: string },
 ): Promise<boolean> {
-  if (subjectUserId === viewerId) return true;
+  if (subjectUserId === viewerId) {
+    return true;
+  }
   return item
     ? canViewContent(viewerId, item.entityType, item.entityId, subjectUserId)
     : canViewUserActivity(viewerId, subjectUserId);
@@ -549,7 +591,9 @@ export async function visibleBoardIdentityUuids(
   viewerId: ViewerId,
 ): Promise<Set<string>> {
   const candidates = [...new Set(boardUuids.filter((boardUuid): boardUuid is string => !!boardUuid))];
-  if (candidates.length === 0) return new Set();
+  if (candidates.length === 0) {
+    return new Set();
+  }
   const rows = await db
     .select({ uuid: schema.userBoards.uuid })
     .from(schema.userBoards)
@@ -564,7 +608,9 @@ export async function visibleBoardIdentityIds(
   viewerId: ViewerId,
 ): Promise<Set<number>> {
   const candidates = [...new Set(boardIds.filter((boardId): boardId is number => boardId != null))];
-  if (candidates.length === 0) return new Set();
+  if (candidates.length === 0) {
+    return new Set();
+  }
   const rows = await db
     .select({ id: schema.userBoards.id })
     .from(schema.userBoards)
@@ -587,7 +633,9 @@ export async function anonymousOnBoardUserIds(
   viewerId: ViewerId,
 ): Promise<Set<string>> {
   const candidates = distinctUserIds(subjectUserIds).filter((userId) => userId !== viewerId);
-  if (candidates.length === 0) return new Set();
+  if (candidates.length === 0) {
+    return new Set();
+  }
   const rows = await db
     .select({ id: schema.users.id })
     .from(schema.users)

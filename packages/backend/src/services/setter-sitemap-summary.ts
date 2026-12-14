@@ -49,7 +49,9 @@ export async function refreshSetterSitemapSummary({ force = false }: { force?: b
       sql`SELECT pg_try_advisory_xact_lock(${SETTER_SITEMAP_REFRESH_LOCK_KEY}) AS locked`,
     );
     const previous = await getStoredSetterSitemapSummary(transactionDb);
-    if (!locks[0]?.locked) return refreshResult(previous, 'locked');
+    if (!locks[0]?.locked) {
+      return refreshResult(previous, 'locked');
+    }
 
     if (!force && previous && Date.now() - previous.computedAt.getTime() < SETTER_SUMMARY_MAX_AGE_MS) {
       return refreshResult(previous, 'fresh');
@@ -71,11 +73,15 @@ export async function refreshSetterSitemapSummary({ force = false }: { force?: b
 
     let lastModified: Date | null = null;
     for (const item of items) {
-      if (item.lastModified === null) continue;
+      if (item.lastModified === null) {
+        continue;
+      }
       if (!Number.isFinite(item.lastModified.getTime())) {
         throw new Error('Refusing to persist an invalid setters sitemap timestamp');
       }
-      if (lastModified === null || item.lastModified > lastModified) lastModified = item.lastModified;
+      if (lastModified === null || item.lastModified > lastModified) {
+        lastModified = item.lastModified;
+      }
     }
 
     const summary = { itemCount: items.length, lastModified, computedAt: new Date() };

@@ -26,9 +26,12 @@ export async function lockActiveBoardForWrite(
     return board ?? null;
   };
   try {
-    if (options.noWait || options.lockTimeoutMs === undefined) return await lockBoard(transaction);
-    if (!Number.isSafeInteger(options.lockTimeoutMs) || options.lockTimeoutMs <= 0)
+    if (options.noWait || options.lockTimeoutMs === undefined) {
+      return await lockBoard(transaction);
+    }
+    if (!Number.isSafeInteger(options.lockTimeoutMs) || options.lockTimeoutMs <= 0) {
       throw new RangeError('A board lock timeout must be a positive integer number of milliseconds.');
+    }
     // A savepoint restores the caller's GUC and keeps its transaction usable
     // when the bounded wait times out. Successful row locks survive its release.
     return await transaction.transaction(async (boundedTransaction) => {
@@ -48,8 +51,9 @@ export async function lockActiveBoardForWrite(
       return board;
     });
   } catch (error) {
-    if (getPostgresErrorCode(error) === '55P03' || getPostgresErrorCode(error) === '40P01')
+    if (getPostgresErrorCode(error) === '55P03' || getPostgresErrorCode(error) === '40P01') {
       throw new GraphQLError('This board is changing. Retry the same action.', { extensions: { code: 'CONFLICT' } });
+    }
     throw error;
   }
 }

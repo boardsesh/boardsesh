@@ -131,7 +131,9 @@ export function getBoardDetailsForBoard(params: {
   if (params.board_name === 'quantum') {
     const metadata = getBoardImageDetailsForBoard(params);
     const geometry = getQuantumBundledGeometry(params.layout_id, params.size_id);
-    if (!geometry) throw new Error('Quantum geometry is unavailable for this board configuration');
+    if (!geometry) {
+      throw new Error('Quantum geometry is unavailable for this board configuration');
+    }
     const details = getQuantumBoardDetails({
       ...geometry,
       placements: geometry.placements.map((placement) => ({
@@ -140,7 +142,9 @@ export function getBoardDetailsForBoard(params: {
         y: placement.y,
       })),
     });
-    if (!details) throw new Error('Quantum geometry is invalid for this board configuration');
+    if (!details) {
+      throw new Error('Quantum geometry is invalid for this board configuration');
+    }
     return {
       ...projectQuantumBoardArtwork(details),
       ...metadata,

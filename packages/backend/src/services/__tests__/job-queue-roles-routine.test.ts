@@ -361,10 +361,14 @@ function stubProviders(options: { gyms: boolean }) {
   const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
     const { pathname, searchParams } = new URL(url);
-    if (pathname === '/api/v1/users/current-user') return json({ id: QUANTUM_ACCOUNT });
+    if (pathname === '/api/v1/users/current-user') {
+      return json({ id: QUANTUM_ACCOUNT });
+    }
     if (pathname === '/api/v1/board/routes-delta') {
       const timestamp = `catalogue checkpoint ${searchParams.get('forcedType')}`;
-      if (searchParams.has('lastFetch')) return json({ timestamp, routes: { changed: [], deleted: [] } });
+      if (searchParams.has('lastFetch')) {
+        return json({ timestamp, routes: { changed: [], deleted: [] } });
+      }
 
       const diodes = getQuantumSourceDiodeBindings(9101, 9201)!.slice(0, 2);
       const routes =
@@ -425,8 +429,12 @@ function stubProviders(options: { gyms: boolean }) {
       return new Response(ndjson, { status: 200, headers: { 'content-type': 'application/x-ndjson' } });
     }
     // Kilter REST catalog
-    if (pathname === '/api/climbs/delteduuids') return json([]);
-    if (pathname === `/api/climbs/all/${KILTER_PLU}`) return json([kilterCatalogClimb()]);
+    if (pathname === '/api/climbs/delteduuids') {
+      return json([]);
+    }
+    if (pathname === `/api/climbs/all/${KILTER_PLU}`) {
+      return json([kilterCatalogClimb()]);
+    }
     if (pathname === `/api/climb-stat/all/${KILTER_PLU}`) {
       return json([
         {
@@ -445,8 +453,12 @@ function stubProviders(options: { gyms: boolean }) {
     if (pathname.toLowerCase() === '/account/login' && (init?.method ?? 'GET') === 'GET') {
       return new Response(moonboardLoginForm, { status: 200 });
     }
-    if (pathname === '/Account/login') return new Response(null, { status: 302, headers: { location: '/account' } });
-    if (pathname === '/account') return new Response('<main>Account</main>', { status: 200 });
+    if (pathname === '/Account/login') {
+      return new Response(null, { status: 302, headers: { location: '/account' } });
+    }
+    if (pathname === '/account') {
+      return new Response('<main>Account</main>', { status: 200 });
+    }
     if (pathname === '/MoonBoard/GetMapMarkers') {
       return json([{ Name: MOONBOARD_GYM, Latitude: -33.87, Longitude: 151.21, LatLng: [-33.87, 151.21] }]);
     }
@@ -906,8 +918,12 @@ async function proveRoutineGrants({ full, ownerUrl }: Proof) {
       const [snapshot] = (await database.execute(
         sql`SELECT pg_snapshot_xmin(pg_current_snapshot())::text AS horizon`,
       )) as unknown as Array<{ horizon: string }>;
-      if (BigInt(snapshot.horizon) > BigInt(fence.txid)) break;
-      if (Date.now() > deadline) throw new Error('the transaction horizon never passed the fence');
+      if (BigInt(snapshot.horizon) > BigInt(fence.txid)) {
+        break;
+      }
+      if (Date.now() > deadline) {
+        throw new Error('the transaction horizon never passed the fence');
+      }
       await new Promise((resolve) => setTimeout(resolve, 25));
     }
     try {

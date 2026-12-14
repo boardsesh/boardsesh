@@ -8,7 +8,9 @@ export function isAddressLookupDocument(document: string): boolean {
 /** Coercion errors can echo an address before the authenticated resolver runs. */
 export function sanitizeAddressLookupError(error: GraphQLError, document?: string): GraphQLError {
   const sources = [document, error.source?.body, ...(error.nodes ?? []).map((node) => node.loc?.source.body)];
-  if (!sources.some((source) => source !== undefined && isAddressLookupDocument(source))) return error;
+  if (!sources.some((source) => source !== undefined && isAddressLookupDocument(source))) {
+    return error;
+  }
   const { code, retryAfterSeconds, http } = error.extensions;
   const status = typeof http === 'object' && http !== null ? (http as { status?: unknown }).status : undefined;
   return new GraphQLError('Address lookup could not be processed', {
@@ -25,13 +27,19 @@ export function sanitizeAddressLookupError(error: GraphQLError, document?: strin
 }
 
 export function sanitizeAddressLookupLogArgument(argument: unknown): unknown {
-  if (argument instanceof GraphQLError) return sanitizeAddressLookupError(argument);
-  if (Array.isArray(argument)) return argument.map(sanitizeAddressLookupLogArgument);
+  if (argument instanceof GraphQLError) {
+    return sanitizeAddressLookupError(argument);
+  }
+  if (Array.isArray(argument)) {
+    return argument.map(sanitizeAddressLookupLogArgument);
+  }
   return argument;
 }
 
 export function sanitizeAddressLookupResult(result: ExecutionResult, document?: string): ExecutionResult {
-  if (!result.errors) return result;
+  if (!result.errors) {
+    return result;
+  }
   return { ...result, errors: result.errors.map((error) => sanitizeAddressLookupError(error, document)) };
 }
 
@@ -39,7 +47,9 @@ export function addressLookupPrivacyPlugin(): Plugin {
   return {
     onResultProcess: (payload) => {
       const { result } = payload;
-      if (Symbol.asyncIterator in result) return;
+      if (Symbol.asyncIterator in result) {
+        return;
+      }
       payload.setResult(
         Array.isArray(result)
           ? result.map((entry) => sanitizeAddressLookupResult(entry))

@@ -26,8 +26,9 @@ export const PARTNER_OAUTH_SWEEP_CRON = '34 * * * *';
 export async function runPartnerOAuthSweep(): Promise<void> {
   const result = await sweepPartnerOAuth(db);
   const clearedGymPayloads = await sweepGymMcpReceiptPayloads(db);
-  if (clearedGymPayloads > 0)
+  if (clearedGymPayloads > 0) {
     logger.info('[GymMcpSweep] Cleared expired retry payloads', { count: clearedGymPayloads });
+  }
   // Off until the owner switches it on: it deletes rows (better-auth-rollout.md, section 1).
   if (unconnectedGymMcpClientSweepEnabled()) {
     const unconnectedClients = await sweepUnconnectedGymMcpClients(db);

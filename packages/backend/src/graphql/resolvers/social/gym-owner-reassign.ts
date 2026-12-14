@@ -53,7 +53,9 @@ function escapeLikePattern(value: string): string {
 /** Display label for an account: profile display name, then account name, then email. */
 async function loadUserLabels(userIds: string[]): Promise<Map<string, { label: string; email: string | null }>> {
   const labels = new Map<string, { label: string; email: string | null }>();
-  if (userIds.length === 0) return labels;
+  if (userIds.length === 0) {
+    return labels;
+  }
   const rows = await db
     .select({
       id: dbSchema.users.id,
@@ -116,7 +118,9 @@ async function lookupGym(gymQuery: string): Promise<GymOwnershipSummary | null> 
         // the same listing rather than whatever Postgres returns first.
         .orderBy(dbSchema.gyms.name, dbSchema.gyms.id)
         .limit(1);
-  if (!gym) return null;
+  if (!gym) {
+    return null;
+  }
 
   const labels = await loadUserLabels([gym.ownerId]);
   return {
@@ -151,7 +155,9 @@ async function lookupUser(newOwnerQuery: string): Promise<GymOwnershipUserSummar
     // planner choose which account a handover targets.
     .orderBy(dbSchema.users.id)
     .limit(1);
-  if (!row) return null;
+  if (!row) {
+    return null;
+  }
   return { userId: row.id, label: row.displayName || row.name || row.email, email: row.email };
 }
 

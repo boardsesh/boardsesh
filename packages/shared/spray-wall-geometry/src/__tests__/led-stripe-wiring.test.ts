@@ -16,7 +16,9 @@ function fixture(orientation: 'vertical' | 'horizontal'): TnutLayout {
   };
   basis.holes = generateTnutGrid({ ...basis, pattern: 'grid' });
   const result = createLedStripes(basis, orientation, 4);
-  if (result === 'capacity') throw new Error('Fixture exceeds capacity');
+  if (result === 'capacity') {
+    throw new Error('Fixture exceeds capacity');
+  }
   return result;
 }
 
@@ -39,8 +41,11 @@ describe('complete strip routing', () => {
       expect(isValidStripeWiring(layout.ledStripes!, wiring)).toBe(true);
       expect(readTnutLayout({ ...layout, wiring })).not.toBeNull();
       const first = leds.find((led) => led.id === path[0])!;
-      if (orientation === 'vertical') expect(first.y).toBe(corner[0] === 'b' ? 1 : 0);
-      else expect(first.x).toBe(corner[1] === 'r' ? 1 : 0);
+      if (orientation === 'vertical') {
+        expect(first.y).toBe(corner[0] === 'b' ? 1 : 0);
+      } else {
+        expect(first.x).toBe(corner[1] === 'r' ? 1 : 0);
+      }
     },
   );
 });

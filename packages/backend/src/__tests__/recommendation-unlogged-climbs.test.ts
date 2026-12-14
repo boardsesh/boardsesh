@@ -19,7 +19,9 @@ import {
 const { cachedCounts } = vi.hoisted(() => ({ cachedCounts: new Map<string, number>() }));
 vi.mock('../utils/redis-read-through', () => ({
   readThroughRedis: async ({ key, load }: { key: string; load: () => Promise<number> }) => {
-    if (!cachedCounts.has(key)) cachedCounts.set(key, await load());
+    if (!cachedCounts.has(key)) {
+      cachedCounts.set(key, await load());
+    }
     return cachedCounts.get(key);
   },
 }));

@@ -33,9 +33,12 @@ detected on the next online request. Tokens are never accepted in chat.
 `;
 
 export function defaultDataDir(environment: NodeJS.ProcessEnv = process.env): string {
-  if (process.platform === 'win32')
+  if (process.platform === 'win32') {
     return join(environment.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), 'Boardsesh', 'mcp');
-  if (process.platform === 'darwin') return join(homedir(), 'Library', 'Application Support', 'Boardsesh', 'mcp');
+  }
+  if (process.platform === 'darwin') {
+    return join(homedir(), 'Library', 'Application Support', 'Boardsesh', 'mcp');
+  }
   return join(environment.XDG_DATA_HOME ?? join(homedir(), '.local', 'share'), 'boardsesh', 'mcp');
 }
 
@@ -64,7 +67,9 @@ export function selectClient(
   bundled = releaseClientId,
 ): { clientId: string; clientIdSource: 'bundled' | 'override' } {
   const override = explicit ?? environment;
-  if (override !== undefined) return { clientId: override, clientIdSource: 'override' };
+  if (override !== undefined) {
+    return { clientId: override, clientIdSource: 'override' };
+  }
   // The first release stored no provenance. Preserve its custom registrations,
   // while treating its known official ID as the bundled default.
   if (
@@ -119,15 +124,18 @@ export async function main(argumentsList = process.argv.slice(2)): Promise<void>
       try {
         const result = await runtime.withStore(async (store, client) => {
           const profile = store.getProfile();
-          if (profile?.authStatus !== 'connected' || !profile.scopes.includes('logbook:read')) return undefined;
+          if (profile?.authStatus !== 'connected' || !profile.scopes.includes('logbook:read')) {
+            return undefined;
+          }
           const state = store.getSyncStatus(profile);
           if (
             !state.syncing &&
             !state.fullSyncRequired &&
             state.lastSyncedAt &&
             Date.now() - Date.parse(state.lastSyncedAt) < 15 * 60_000
-          )
+          ) {
             return undefined;
+          }
           const { syncLogbook } = await import('./sync');
           return syncLogbook(store, client, profile);
         });
@@ -156,17 +164,20 @@ export async function main(argumentsList = process.argv.slice(2)): Promise<void>
     const result = await withProfileLock(dataDir, async (guard) => {
       const store = new LocalStore(dataDir, () => guard.assertHeld());
       try {
-        if (command === 'logout') return await logout({ dataDir, store, guard });
+        if (command === 'logout') {
+          return await logout({ dataDir, store, guard });
+        }
         const { clientId, clientIdSource } = selectClient(
           values['client-id'],
           process.env.BOARDSESH_MCP_CLIENT_ID,
           store.getProfile(),
         );
-        if (!clientId)
+        if (!clientId) {
           throw new McpError(
             'client_not_configured',
             'The public client ID cannot be empty. Omit --client-id to use the registered MCP app; no client secret is needed.',
           );
+        }
         const profile = await login({
           dataDir,
           store,
@@ -175,7 +186,9 @@ export async function main(argumentsList = process.argv.slice(2)): Promise<void>
           clientIdSource,
           onAuthorizationUrl: (url) => {
             process.stderr.write(`Open this URL in your system browser:\n${url}\n`);
-            if (!values['no-browser']) openBrowser(url);
+            if (!values['no-browser']) {
+              openBrowser(url);
+            }
           },
         });
         return {

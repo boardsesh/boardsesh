@@ -92,7 +92,9 @@ async function rowByKey(key: string): Promise<{ status: string; retry_count: num
     'SELECT status, retry_count, last_error FROM pending_mutations WHERE idempotency_key = ?',
     [key],
   );
-  if (row === null) throw new Error(`no row for ${key}`);
+  if (row === null) {
+    throw new Error(`no row for ${key}`);
+  }
   return row;
 }
 
@@ -315,7 +317,9 @@ describe('the recovery migration (version 6)', () => {
     const killAfterFirstRequeue: PatchedRunAsync = async (source, params) => {
       if (source.includes("SET status = 'pending'")) {
         requeueWrites += 1;
-        if (requeueWrites > 1) throw new Error('app killed mid-migration');
+        if (requeueWrites > 1) {
+          throw new Error('app killed mid-migration');
+        }
       }
       return originalRunAsync(source, params);
     };

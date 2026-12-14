@@ -288,7 +288,9 @@ describe('gymStats access guard', () => {
           SELECT wait_event_type AS "waitType" FROM pg_stat_activity WHERE pid = ${adminPid}
         `);
         waitsForLock = Array.from(activity)[0]?.waitType === 'Lock';
-        if (!waitsForLock && !adminAuthorized) await new Promise<void>((resolve) => setTimeout(resolve, 10));
+        if (!waitsForLock && !adminAuthorized) {
+          await new Promise<void>((resolve) => setTimeout(resolve, 10));
+        }
       }
       expect(waitsForLock).toBe(true);
       expect(adminAuthorized).toBe(false);
@@ -684,7 +686,9 @@ describe('qualified reporting scope and sources', () => {
               AND query LIKE '%from "user_boards"%' AND query LIKE '%for no key update%') AS waiting
         `);
         waiting = locks.waiting;
-        if (!waiting) await new Promise((resolve) => setTimeout(resolve, 20));
+        if (!waiting) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
       }
       expect(waiting).toBe(true);
     } finally {

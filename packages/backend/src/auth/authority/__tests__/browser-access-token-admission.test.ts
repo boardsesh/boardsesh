@@ -85,7 +85,9 @@ async function access(presented: PresentedWebSession) {
 
 async function accessToken(cookieToken: string) {
   const reply = await access(canonical(cookieToken));
-  if (reply.outcome !== 'active') throw new Error(`Access answered ${reply.outcome}`);
+  if (reply.outcome !== 'active') {
+    throw new Error(`Access answered ${reply.outcome}`);
+  }
   return reply.accessToken;
 }
 
@@ -93,10 +95,14 @@ async function accessToken(cookieToken: string) {
 async function admit(token: string): Promise<AuthResult | 'refused'> {
   try {
     const result = await validateToken(token, { throwOnRefusal: true });
-    if (!result) throw new Error('A browser token must never read as anonymous');
+    if (!result) {
+      throw new Error('A browser token must never read as anonymous');
+    }
     return result;
   } catch (error) {
-    if (error instanceof AuthCredentialRefusedError) return 'refused';
+    if (error instanceof AuthCredentialRefusedError) {
+      return 'refused';
+    }
     throw error;
   }
 }
@@ -106,7 +112,9 @@ describe('the access command', () => {
     const { email } = await climber();
     const session = await login(email);
     const fresh = await access(canonical(session.token));
-    if (fresh.outcome !== 'active') throw new Error('Fresh session refused');
+    if (fresh.outcome !== 'active') {
+      throw new Error('Fresh session refused');
+    }
     expect(fresh).toMatchObject({ rolled: false, authSessionId: session.sessionId, expiresAt: session.expiresAt });
     const tokenLifetime = Date.parse(fresh.accessTokenExpiresAt) - Date.now();
     expect(tokenLifetime).toBeGreaterThan((BROWSER_ACCESS_TOKEN_LIFETIME_SECONDS - 5) * 1000);
@@ -116,7 +124,9 @@ describe('the access command', () => {
       .set({ expiresAt: new Date(Date.now() + 2 * DAY_MS) })
       .where(eq(authSession.id, session.sessionId));
     const due = await access(canonical(session.token));
-    if (due.outcome !== 'active') throw new Error('Due session refused');
+    if (due.outcome !== 'active') {
+      throw new Error('Due session refused');
+    }
     expect(due.rolled).toBe(true);
     expect(Date.parse(due.expiresAt)).toBeGreaterThan(Date.now() + 29 * DAY_MS);
     const again = await access(canonical(session.token));
@@ -159,7 +169,9 @@ describe('a browser access token on a request', () => {
     const { id, email } = await climber();
     const session = await login(email);
     const result = await admit(await accessToken(session.token));
-    if (result === 'refused') throw new Error('Live session refused');
+    if (result === 'refused') {
+      throw new Error('Live session refused');
+    }
     expect(result).toMatchObject({
       userId: id,
       credentialExpiresAt: Date.parse(session.expiresAt),
@@ -191,7 +203,9 @@ describe('a browser access token on a request', () => {
           credential: await legacyCookie(id),
           secret: nextAuthSecret,
         });
-        if (noSid.status !== 'admitted') throw new Error('No-SID cookie refused');
+        if (noSid.status !== 'admitted') {
+          throw new Error('No-SID cookie refused');
+        }
         await denyFirstPartySession(harnessDatabase(), noSid.session, new Date(), {
           expectedProjectionId: projectionId,
           expectedNormalizerVersion: CURRENT_EMAIL_NORMALIZER_VERSION,
@@ -219,7 +233,9 @@ describe('a browser access token on a request', () => {
   it('is refused once its bridged session loses its lineage', async () => {
     const { id } = await climber();
     const reply = await bridge(await legacyCookie(id, { claims: { authSessionId: randomUUID() } }));
-    if (reply.outcome !== 'bridged') throw new Error('Synthetic bridge refused');
+    if (reply.outcome !== 'bridged') {
+      throw new Error('Synthetic bridge refused');
+    }
     const token = await accessToken(reply.token);
     expect(await admit(token)).not.toBe('refused');
     await harnessDatabase()
@@ -234,14 +250,18 @@ describe('a browser access token on a request', () => {
     const session = await login(email);
     const token = await accessToken(session.token);
     const actor = await readFirstPartySession(harnessDatabase(), { kind: 'canonical-token', token: session.token });
-    if (actor.status !== 'admitted') throw new Error('Session refused');
+    if (actor.status !== 'admitted') {
+      throw new Error('Session refused');
+    }
     const rotated = await harnessDatabase().transaction(async (transaction) => {
       await transaction
         .insert(authSubjectCutoffs)
         .values({ userId: id, generation: 1, revokedThrough: new Date(), lastOperationId: randomUUID() });
       return replaceCanonicalAfterSecurityMutation(transaction, actor.session, 1);
     });
-    if (!rotated) throw new Error('Session not rotated');
+    if (!rotated) {
+      throw new Error('Session not rotated');
+    }
     expect(await admit(token)).toBe('refused');
     const next = await admit(await accessToken(rotated.token));
     expect(next !== 'refused' && next.browserSession).toEqual({ sessionId: session.sessionId, generation: 1 });
@@ -272,7 +292,9 @@ describe('a browser access token on a request', () => {
     const bridged = await bridge(
       await legacyCookie(id, { claims: { authSessionId: randomUUID(), auth_time: signedInAt, link_guarded: true } }),
     );
-    if (bridged.outcome !== 'bridged') throw new Error('Synthetic bridge refused');
+    if (bridged.outcome !== 'bridged') {
+      throw new Error('Synthetic bridge refused');
+    }
     const bridgedResult = await admit(await accessToken(bridged.token));
     expect(bridgedResult !== 'refused' && bridgedResult.webSignIn).toEqual({
       authenticatedAtMs: null,
@@ -301,8 +323,9 @@ describe('a browser access token on a request', () => {
       ).toString('base64url')}.${token.split('.')[2]}`,
       'the raw secret instead of the derived key': forged,
       'alg none': unsigned,
-    }))
+    })) {
       expect(await admit(candidate), label).toBe('refused');
+    }
   });
 
   it('stays dark while the web session mode is off, and leaves the app token alone', async () => {

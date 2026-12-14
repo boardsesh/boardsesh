@@ -123,8 +123,9 @@ export function useBoardHistoryPagination(
       appliedScope.boardId !== activeBoardId ||
       appliedScope.boardUuid !== activeBoardUuid ||
       appliedScope.client !== activeClient
-    )
+    ) {
       return;
+    }
     if (
       activeBoardId === null ||
       activeClient === null ||
@@ -186,7 +187,9 @@ export function useBoardHistoryPagination(
           filterRecentBoardHistory(deduped, nowMs),
         );
         nextCursorRef.current = nextCursor ?? undefined;
-        if (!activeClient.fetchHistoryPage && page.length) legacyCursorRef.current = boardHistoryCursor(page.at(-1)!);
+        if (!activeClient.fetchHistoryPage && page.length) {
+          legacyCursorRef.current = boardHistoryCursor(page.at(-1)!);
+        }
         olderHistoryRef.current = nextOlderHistory;
         setOlderHistory(nextOlderHistory);
         const nextHasMore = nextCursor !== null;
@@ -223,7 +226,9 @@ export function useBoardHistoryPagination(
 
   useEffect(() => {
     // One initial page per mounted panel/board, never an automatic page drain.
-    if (client?.fetchHistoryPage && boardId !== null) loadOlder();
+    if (client?.fetchHistoryPage && boardId !== null) {
+      loadOlder();
+    }
     return client?.onReconnect?.(() => refreshHistory());
   }, [boardId, boardUuid, client, loadOlder, refreshHistory]);
 

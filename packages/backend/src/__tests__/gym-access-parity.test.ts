@@ -93,7 +93,9 @@ beforeEach(async () => {
 
 afterEach(async () => {
   // Unique fixture owners cascade only this test's gyms, boards, and role rows.
-  if (fixtureUserIds.length > 0) await db.delete(users).where(inArray(users.id, fixtureUserIds));
+  if (fixtureUserIds.length > 0) {
+    await db.delete(users).where(inArray(users.id, fixtureUserIds));
+  }
   fixtureUserIds = [];
 });
 
@@ -117,7 +119,9 @@ async function accessVerdict(gym: GymRow, userId: string, lock = false): Promise
   return db.transaction(async (transaction) => {
     // Locking helpers require their caller to hold the canonical gym row first.
     const [lockedGym] = await transaction.select().from(gyms).where(eq(gyms.id, gym.id)).for('no key update');
-    if (!lockedGym) throw new Error('Fixture gym disappeared');
+    if (!lockedGym) {
+      throw new Error('Fixture gym disappeared');
+    }
     return {
       edit: await userCanEditGym(lockedGym, userId, transaction, { lock: true }),
       grant: await userCanGrantGymAccess(lockedGym, userId, transaction, { lock: true }),
@@ -153,7 +157,9 @@ describe('canonical gym access SQL and permission parity', () => {
       const expectedIds = [gymA, gymB].filter((gym) => expectedAccess(kind, gym).edit).map((gym) => gym.id);
       const allowedIds: number[] = [];
       for (const gym of [gymA, gymB]) {
-        if (await userCanEditGym(gym, actors[kind])) allowedIds.push(gym.id);
+        if (await userCanEditGym(gym, actors[kind])) {
+          allowedIds.push(gym.id);
+        }
       }
       expect(await listedGymIds(actors[kind]), kind).toEqual(expectedIds);
       expect(allowedIds, kind).toEqual(expectedIds);

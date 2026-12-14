@@ -99,8 +99,12 @@ const CONTENT_TYPES: Readonly<Record<ClimbImageFormat, 'image/webp' | 'image/png
  * `null` requirement: until the owner approves the text, no app passes.
  */
 export function acceptedTermsCoverImages(accepted: string | null, required: string | null): boolean {
-  if (required === null || accepted === null) return false;
-  if (!ISO_DAY.test(accepted) || !ISO_DAY.test(required)) return false;
+  if (required === null || accepted === null) {
+    return false;
+  }
+  if (!ISO_DAY.test(accepted) || !ISO_DAY.test(required)) {
+    return false;
+  }
   return accepted >= required;
 }
 
@@ -158,7 +162,9 @@ function imageOrigin(runtime: PartnerRuntime): string {
 function parseTickIds(raw: string): { tickIds: string[] } | { problem: string } {
   const listMessage = `tickIds must be 1 to ${CLIMB_IMAGE_MAX_TICKS} comma-separated tick ids.`;
   const asked = raw.split(',');
-  if (asked.some((tickId) => tickId.length === 0)) return { problem: listMessage };
+  if (asked.some((tickId) => tickId.length === 0)) {
+    return { problem: listMessage };
+  }
   if (asked.some((tickId) => tickId.length > CLIMB_IMAGE_TICK_ID_MAX_LENGTH)) {
     return { problem: `A tick id is at most ${CLIMB_IMAGE_TICK_ID_MAX_LENGTH} characters.` };
   }
@@ -178,7 +184,9 @@ export interface ClimbImagesRouteContext {
 /** `GET /v1/logbook/images`. The router has checked the token, charged the limits and holds the app's turn. */
 export async function serveClimbImages(context: ClimbImagesRouteContext, requestTarget: string): Promise<ApiOutcome> {
   const { runtime, principal, requestId, requiredTermsVersion, now } = context;
-  if (!principal.scopes.includes(LOGBOOK_READ_SCOPE)) return insufficientScope(requestId);
+  if (!principal.scopes.includes(LOGBOOK_READ_SCOPE)) {
+    return insufficientScope(requestId);
+  }
 
   const searchParams = new URL(requestTarget, 'https://api.boardsesh.invalid').searchParams;
   const query = ClimbImagesQuerySchema.safeParse({
@@ -202,10 +210,14 @@ export async function serveClimbImages(context: ClimbImagesRouteContext, request
   }
   const { preset, format, theme } = query.data;
   const parsedIds = parseTickIds(query.data.tickIds);
-  if ('problem' in parsedIds) return invalidImagesRequest(requestId, 'tickIds', parsedIds.problem);
+  if ('problem' in parsedIds) {
+    return invalidImagesRequest(requestId, 'tickIds', parsedIds.problem);
+  }
 
   const app = await readImageApp(runtime.logbook.feed, principal.clientId);
-  if (!acceptedTermsCoverImages(app?.termsVersion ?? null, requiredTermsVersion)) return termsRequired(requestId);
+  if (!acceptedTermsCoverImages(app?.termsVersion ?? null, requiredTermsVersion)) {
+    return termsRequired(requestId);
+  }
 
   const resolutions = await resolveTickImages(principal.userId, parsedIds.tickIds, preset, {
     database: runtime.logbook.feed,
@@ -465,7 +477,9 @@ export async function serveClimbImageRequest(
     try {
       renderRequest = await recheck(runtime, claims);
     } catch (error) {
-      if (!runtime.api.isDatabaseBusy(error)) throw error;
+      if (!runtime.api.isDatabaseBusy(error)) {
+        throw error;
+      }
       recordPartnerBusyRefusal('api', partnerBusyReason(getPostgresErrorCode(error)) ?? 'lock_timeout');
       refusal = 'database_busy';
       return imageError(503, 'server_error', 'The server is busy. Try again shortly.', {
@@ -498,7 +512,9 @@ export async function serveClimbImageRequest(
       const { image, cache } = await renderPartnerImage(renderRequest);
       return { kind: 'image', bytes: image.bytes, contentType: image.contentType, maxAgeSeconds, cache };
     } catch (error) {
-      if (!(error instanceof PartnerRenderQueueSaturatedError)) throw error;
+      if (!(error instanceof PartnerRenderQueueSaturatedError)) {
+        throw error;
+      }
       refusal = 'render_queue';
       return imageError(503, 'server_error', 'Images are busy. Try again after Retry-After.', {
         'retry-after': String(PARTNER_RENDER_RETRY_AFTER_SECONDS),
@@ -522,13 +538,17 @@ export async function serveClimbImageRequest(
    */
   async function recheck(runtime: PartnerRuntime, claims: ClimbImageClaims): Promise<PartnerRenderRequest | null> {
     const database = runtime.logbook.feed;
-    if (!mayServeImages(await readImageApp(database, claims.clientId), options.requiredTermsVersion)) return null;
+    if (!mayServeImages(await readImageApp(database, claims.clientId), options.requiredTermsVersion)) {
+      return null;
+    }
     const climb = await loadRenderableClimb(claims.climbUuid, {
       boardType: claims.boardName,
       ...(claims.angle === null ? {} : { angle: claims.angle }),
       database,
     });
-    if (!climb || climb.layoutId !== claims.layoutId) return null;
+    if (!climb || climb.layoutId !== claims.layoutId) {
+      return null;
+    }
     return buildPartnerRenderRequest(
       {
         climb: {

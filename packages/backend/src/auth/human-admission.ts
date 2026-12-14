@@ -73,7 +73,9 @@ const readCoalescedSubjectState = createAdmissionCoalescer(readHumanSubjectState
  * Concurrent callers share reads and briefly wait for a free one when all are busy.
  */
 export async function readHumanSubjectState(userId: string): Promise<SubjectCutoffState | undefined> {
-  if (!userId) return undefined;
+  if (!userId) {
+    return undefined;
+  }
   return readCoalescedSubjectState(userId);
 }
 
@@ -90,8 +92,12 @@ export async function readHumanSubjectStates(
   userIds: readonly string[],
 ): Promise<ReadonlyMap<string, SubjectCutoffState>> {
   const requestedIds = [...new Set(userIds)];
-  if (!requestedIds.length) return new Map();
-  if (requestedIds.length > AUTH_ADMISSION_BATCH_SIZE) throw new AuthAdmissionUnavailableError();
+  if (!requestedIds.length) {
+    return new Map();
+  }
+  if (requestedIds.length > AUTH_ADMISSION_BATCH_SIZE) {
+    throw new AuthAdmissionUnavailableError();
+  }
   return runAuthAdmissionRead((markExecuting) =>
     readOnAdmissionConnection(markExecuting, async (admissionDatabase) => {
       const subjects = await admissionDatabase
@@ -112,7 +118,9 @@ export async function readHumanSubjectStates(
       for (const subject of subjects) {
         const deniedSessionKeys = denialsBySubject.get(subject.id) ?? new Set<string>();
         denialsBySubject.set(subject.id, deniedSessionKeys);
-        if (subject.deniedSessionKey) deniedSessionKeys.add(subject.deniedSessionKey);
+        if (subject.deniedSessionKey) {
+          deniedSessionKeys.add(subject.deniedSessionKey);
+        }
         states.set(subject.id, cutoffState(subject.generation, subject.nativeGeneration, deniedSessionKeys));
       }
       return states;
@@ -144,12 +152,13 @@ function recordCutoffDenial(reader: CredentialReader, reason: CredentialDenialRe
   setTimeout(() => {
     const suppressedDenials = openCutoffLogWindows.get(windowKey) ?? 0;
     openCutoffLogWindows.delete(windowKey);
-    if (suppressedDenials > 0)
+    if (suppressedDenials > 0) {
       logger.warn('[auth-cutoff] more credentials refused like the last one', {
         ...fields,
         suppressedDenials,
         windowMs: CUTOFF_LOG_WINDOW_MS,
       });
+    }
   }, CUTOFF_LOG_WINDOW_MS).unref();
 }
 
@@ -199,9 +208,13 @@ export async function lockPasswordProofAuthority(
       return;
     }
     const manifest = await lockIdentityManifest(transaction);
-    if (manifest?.writerAuthority === 'better-auth') throw new PasswordProofStaleError();
+    if (manifest?.writerAuthority === 'better-auth') {
+      throw new PasswordProofStaleError();
+    }
   } catch (error) {
-    if (error instanceof PasswordProofStaleError) throw error;
+    if (error instanceof PasswordProofStaleError) {
+      throw error;
+    }
     throw new AuthAdmissionUnavailableError();
   }
 }
@@ -231,7 +244,9 @@ export async function requireHumanSubjectForIssuance(
 ): Promise<SubjectCutoffState> {
   try {
     await requireReadCommitted(transaction);
-    if (passwordProof) await lockPasswordProofAuthority(transaction, passwordProof);
+    if (passwordProof) {
+      await lockPasswordProofAuthority(transaction, passwordProof);
+    }
     const [subject] = await transaction
       .select({ id: users.id, deletedAt: authSubjectCutoffs.deletedAt })
       .from(users)
@@ -239,7 +254,9 @@ export async function requireHumanSubjectForIssuance(
       .where(eq(users.id, userId))
       .limit(1)
       .for('key share', { of: users });
-    if (!subject || subject.deletedAt !== null) throw new AuthSubjectDeniedError();
+    if (!subject || subject.deletedAt !== null) {
+      throw new AuthSubjectDeniedError();
+    }
     if (passwordProof?.authorityReceipt?.authority === 'better-auth') {
       const current = await bindIdentityAuthority(transaction, passwordProof.authorityReceipt).readPassword(userId);
       const [cutoff] = await transaction
@@ -247,14 +264,17 @@ export async function requireHumanSubjectForIssuance(
         .from(authSubjectCutoffs)
         .where(eq(authSubjectCutoffs.userId, userId))
         .limit(1);
-      if (cutoff?.deletedAt) throw new AuthSubjectDeniedError();
+      if (cutoff?.deletedAt) {
+        throw new AuthSubjectDeniedError();
+      }
       if (
         !current ||
         current.passwordHash !== passwordProof.passwordHash ||
         current.generation !== passwordProof.generation ||
         (cutoff?.generation ?? 0) !== passwordProof.generation
-      )
+      ) {
         throw new PasswordProofStaleError();
+      }
       return cutoffState(cutoff?.generation ?? null, cutoff?.nativeGeneration ?? null);
     }
     if (passwordProof) {
@@ -270,9 +290,15 @@ export async function requireHumanSubjectForIssuance(
         .leftJoin(userCredentials, eq(userCredentials.userId, users.id))
         .where(eq(users.id, userId))
         .limit(1);
-      if (!current || current.deletedAt) throw new AuthSubjectDeniedError();
-      if (current.passwordHash !== passwordProof.passwordHash || (current.generation ?? 0) !== passwordProof.generation)
+      if (!current || current.deletedAt) {
+        throw new AuthSubjectDeniedError();
+      }
+      if (
+        current.passwordHash !== passwordProof.passwordHash ||
+        (current.generation ?? 0) !== passwordProof.generation
+      ) {
         throw new PasswordProofStaleError();
+      }
       return cutoffState(current.generation, current.nativeGeneration);
     }
     const [cutoff] = await transaction
@@ -284,10 +310,14 @@ export async function requireHumanSubjectForIssuance(
       .from(authSubjectCutoffs)
       .where(eq(authSubjectCutoffs.userId, userId))
       .limit(1);
-    if (cutoff?.deletedAt) throw new AuthSubjectDeniedError();
+    if (cutoff?.deletedAt) {
+      throw new AuthSubjectDeniedError();
+    }
     return cutoffState(cutoff?.generation ?? null, cutoff?.nativeGeneration ?? null);
   } catch (error) {
-    if (error instanceof AuthSubjectDeniedError || error instanceof PasswordProofStaleError) throw error;
+    if (error instanceof AuthSubjectDeniedError || error instanceof PasswordProofStaleError) {
+      throw error;
+    }
     throw new AuthAdmissionUnavailableError();
   }
 }

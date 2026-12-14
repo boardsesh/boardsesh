@@ -40,7 +40,9 @@ describe('board_climb_stats quality range CHECK constraints (real DB)', () => {
   });
 
   afterAll(async () => {
-    if (client) await client.end();
+    if (client) {
+      await client.end();
+    }
   });
 
   beforeEach(async () => {

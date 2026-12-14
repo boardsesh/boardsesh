@@ -14,9 +14,13 @@ const directories: string[] = [];
 const stores: LocalStore[] = [];
 afterEach(() => {
   for (const store of stores.splice(0)) {
-    if (store.database.open) store.close();
+    if (store.database.open) {
+      store.close();
+    }
   }
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 function profile(overrides: Partial<Profile> = {}): Profile {
@@ -33,7 +37,9 @@ function profile(overrides: Partial<Profile> = {}): Profile {
 }
 
 function openStore(directory = mkdtempSync(join(tmpdir(), 'boardsesh-mcp-history-')), assertHeld?: () => void) {
-  if (!directories.includes(directory)) directories.push(directory);
+  if (!directories.includes(directory)) {
+    directories.push(directory);
+  }
   const store = new LocalStore(directory, assertHeld);
   stores.push(store);
   return store;
@@ -80,9 +86,15 @@ function fixtureClient(responses: unknown[]) {
     async request(_profile, path) {
       paths.push(path);
       const response = responses.shift();
-      if (response instanceof Error) throw response;
-      if (typeof response === 'function') return response();
-      if (!response) throw new Error('Unexpected extra backend request');
+      if (response instanceof Error) {
+        throw response;
+      }
+      if (typeof response === 'function') {
+        return response();
+      }
+      if (!response) {
+        throw new Error('Unexpected extra backend request');
+      }
       return response;
     },
   };
@@ -389,7 +401,9 @@ describe('local SQLite logbook', () => {
     await expect(syncLogbook(store, narrowed.client, account)).rejects.toThrow('logbook:read');
     let compromised = false;
     const guarded = openStore(undefined, () => {
-      if (compromised) throw new McpError('lock_lost', 'Lock lost');
+      if (compromised) {
+        throw new McpError('lock_lost', 'Lock lost');
+      }
     });
     guarded.setProfile(account);
     const lost = fixtureClient([

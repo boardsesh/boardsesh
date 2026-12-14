@@ -150,8 +150,12 @@ async function waitForWritesToSettle(): Promise<string> {
     const [snapshot] = (await db.execute(
       sql`SELECT pg_snapshot_xmin(pg_current_snapshot())::text AS horizon`,
     )) as unknown as Array<{ horizon: string }>;
-    if (BigInt(snapshot.horizon) > BigInt(fence.txid)) return fence.txid;
-    if (Date.now() > deadline) throw new Error(`Horizon stuck at ${snapshot.horizon}, waiting for ${fence.txid}`);
+    if (BigInt(snapshot.horizon) > BigInt(fence.txid)) {
+      return fence.txid;
+    }
+    if (Date.now() > deadline) {
+      throw new Error(`Horizon stuck at ${snapshot.horizon}, waiting for ${fence.txid}`);
+    }
     await delay(25);
   }
 }
@@ -174,7 +178,9 @@ beforeEach(async () => {
 describe('pruning the logbook change log', { timeout: 90_000 }, () => {
   it('deletes rows older than 90 days and moves the watermark to the last one it deleted', async () => {
     const ticks: string[] = [];
-    for (let index = 0; index < 5; index += 1) ticks.push(await insertTick());
+    for (let index = 0; index < 5; index += 1) {
+      ticks.push(await insertTick());
+    }
     const rows = await changeRows();
     await ageRows(rows.slice(0, 3));
     await waitForWritesToSettle();
@@ -193,7 +199,9 @@ describe('pruning the logbook change log', { timeout: 90_000 }, () => {
   });
 
   it('keeps a row younger than 90 days, and stops at it even when older rows follow', async () => {
-    for (let index = 0; index < 4; index += 1) await insertTick();
+    for (let index = 0; index < 4; index += 1) {
+      await insertTick();
+    }
     const rows = await changeRows();
     await ageRows([rows[0], rows[2], rows[3]]);
     await ageRows([rows[1]], 89);
@@ -209,7 +217,9 @@ describe('pruning the logbook change log', { timeout: 90_000 }, () => {
 
   it('answers 410 exactly below a non-zero watermark, and serves a cursor at it in full', async () => {
     const ticks: string[] = [];
-    for (let index = 0; index < 5; index += 1) ticks.push(await insertTick());
+    for (let index = 0; index < 5; index += 1) {
+      ticks.push(await insertTick());
+    }
     const rows = await changeRows();
     await ageRows(rows.slice(0, 3));
     await waitForWritesToSettle();
@@ -234,11 +244,15 @@ describe('pruning the logbook change log', { timeout: 90_000 }, () => {
 
   it('answers 410 to a reader holding an old cursor, never a page with a gap', async () => {
     const ticks: string[] = [];
-    for (let index = 0; index < 4; index += 1) ticks.push(await insertTick());
+    for (let index = 0; index < 4; index += 1) {
+      ticks.push(await insertTick());
+    }
     await waitForWritesToSettle();
     // The reader stopped after the first change.
     const first = await pageAt(LOGBOOK_FEED_ORIGIN, 1);
-    if (first.status !== 'ok') throw new Error('expired');
+    if (first.status !== 'ok') {
+      throw new Error('expired');
+    }
     expect(tickIdsOf(first)).toEqual([ticks[0]]);
 
     // The second change ages out while the reader is away.
@@ -251,7 +265,9 @@ describe('pruning the logbook change log', { timeout: 90_000 }, () => {
 
   it('keeps a page read across a prune consistent, and its cursor then reads on in full or answers 410', async () => {
     const ticks: string[] = [];
-    for (let index = 0; index < 6; index += 1) ticks.push(await insertTick());
+    for (let index = 0; index < 6; index += 1) {
+      ticks.push(await insertTick());
+    }
     const rows = await changeRows();
     await ageRows(rows.slice(0, 4));
     await waitForWritesToSettle();
@@ -283,7 +299,9 @@ describe('pruning the logbook change log', { timeout: 90_000 }, () => {
 
     // The page was read from the snapshot before the deletion, watermark included.
     const short = await pageAcrossPrune(2);
-    if (short.status !== 'ok') throw new Error('expired');
+    if (short.status !== 'ok') {
+      throw new Error('expired');
+    }
     expect(tickIdsOf(short)).toEqual(ticks.slice(0, 2));
     // Its next position is below the new watermark: changes 3 and 4 are gone.
     expect(await pageAt(short.next)).toEqual(EXPIRED);
@@ -298,7 +316,9 @@ describe('pruning the logbook change log', { timeout: 90_000 }, () => {
     await ageRows(again.slice(0, 4));
     await waitForWritesToSettle();
     const full = await pageAcrossPrune(4);
-    if (full.status !== 'ok') throw new Error('expired');
+    if (full.status !== 'ok') {
+      throw new Error('expired');
+    }
     expect(full.next).toEqual(positionOf(again[3]));
     expect(await watermark()).toEqual(full.next);
     const rest = await pageAt(full.next);
@@ -336,7 +356,9 @@ describe('pruning the logbook change log', { timeout: 90_000 }, () => {
 
       // A reader that has read everything below the horizon.
       const current = await pageAt(LOGBOOK_FEED_ORIGIN);
-      if (current.status !== 'ok') throw new Error('expired');
+      if (current.status !== 'ok') {
+        throw new Error('expired');
+      }
       expect(tickIdsOf(current)).toEqual(early);
 
       const result = await prune();
@@ -400,7 +422,9 @@ describe('pruning the logbook change log', { timeout: 90_000 }, () => {
   });
 
   it('skips a row another transaction holds, without waiting for it', async () => {
-    for (let index = 0; index < 3; index += 1) await insertTick();
+    for (let index = 0; index < 3; index += 1) {
+      await insertTick();
+    }
     const rows = await changeRows();
     await ageRows(rows);
     await waitForWritesToSettle();
@@ -436,7 +460,9 @@ describe('pruning the logbook change log', { timeout: 90_000 }, () => {
   });
 
   it('runs two at once without deleting a row twice or losing the watermark', async () => {
-    for (let index = 0; index < 12; index += 1) await insertTick(index % 2 === 0 ? CLIMBER_A : CLIMBER_B);
+    for (let index = 0; index < 12; index += 1) {
+      await insertTick(index % 2 === 0 ? CLIMBER_A : CLIMBER_B);
+    }
     const rows = await changeRows();
     await ageRows(rows);
     await waitForWritesToSettle();
@@ -446,17 +472,23 @@ describe('pruning the logbook change log', { timeout: 90_000 }, () => {
     // On a loaded machine that can run out: the batch fails whole (55P03, the
     // next test proves it) and the next run takes its rows. Nothing else may fail.
     for (const run of runs) {
-      if (run.status === 'rejected') expect(getPostgresErrorCode(run.reason)).toBe('55P03');
+      if (run.status === 'rejected') {
+        expect(getPostgresErrorCode(run.reason)).toBe('55P03');
+      }
     }
     const deletedByBoth = runs.map((run) => (run.status === 'fulfilled' ? run.value.rowsDeleted : null));
-    if (!deletedByBoth.includes(null)) expect((deletedByBoth[0] ?? 0) + (deletedByBoth[1] ?? 0)).toBe(12);
+    if (!deletedByBoth.includes(null)) {
+      expect((deletedByBoth[0] ?? 0) + (deletedByBoth[1] ?? 0)).toBe(12);
+    }
     await prune();
     expect(await changeRows()).toEqual([]);
     expect(await watermark()).toEqual(positionOf(rows[11]));
   });
 
   it('fails a batch whole when the watermark row stays held past its 1 s lock timeout', async () => {
-    for (let index = 0; index < 3; index += 1) await insertTick();
+    for (let index = 0; index < 3; index += 1) {
+      await insertTick();
+    }
     const rows = await changeRows();
     await ageRows(rows);
     await waitForWritesToSettle();
@@ -494,11 +526,15 @@ describe('pruning the logbook change log', { timeout: 90_000 }, () => {
 
   it('leaves no moment between its transactions when a held cursor reads past a deleted change', async () => {
     const ticks: string[] = [];
-    for (let index = 0; index < 6; index += 1) ticks.push(await insertTick());
+    for (let index = 0; index < 6; index += 1) {
+      ticks.push(await insertTick());
+    }
     await waitForWritesToSettle();
     // A reader that has read the first change and stopped.
     const first = await pageAt(LOGBOOK_FEED_ORIGIN, 1);
-    if (first.status !== 'ok') throw new Error('expired');
+    if (first.status !== 'ok') {
+      throw new Error('expired');
+    }
     const rows = await changeRows();
     await ageRows(rows.slice(0, 4));
     await waitForWritesToSettle();
@@ -515,7 +551,9 @@ describe('pruning the logbook change log', { timeout: 90_000 }, () => {
           const page = await pageAt(first.next);
           if (page.status === 'ok') {
             const missing = ticks.slice(1).filter((tickUuid) => !tickIdsOf(page).includes(tickUuid));
-            if (missing.length > 0) pagesWithAGap.push(missing);
+            if (missing.length > 0) {
+              pagesWithAGap.push(missing);
+            }
           }
           return result;
         },
@@ -560,7 +598,9 @@ describe('pruning the logbook change log', { timeout: 90_000 }, () => {
 
     // A reader that has read lowTxid, the first change in feed order, and stopped.
     const reader = await pageAt(LOGBOOK_FEED_ORIGIN, 1);
-    if (reader.status !== 'ok') throw new Error('expired');
+    if (reader.status !== 'ok') {
+      throw new Error('expired');
+    }
     expect(tickIdsOf(reader)).toEqual([lowTxid]);
 
     await ageRows(rows.slice(0, 2));
@@ -597,7 +637,9 @@ describe('pruning the logbook change log', { timeout: 90_000 }, () => {
   });
 
   it('stops at its batch and time budgets and leaves the rest for the next run', async () => {
-    for (let index = 0; index < 10; index += 1) await insertTick();
+    for (let index = 0; index < 10; index += 1) {
+      await insertTick();
+    }
     const rows = await changeRows();
     await ageRows(rows);
     await waitForWritesToSettle();
@@ -713,19 +755,26 @@ describe('a reader, writers and the prune at once', () => {
         return true;
       }
       for (const entry of page.entries) {
-        if (entry.type === 'tick') reader.copy.set(entry.tick.uuid, entry.tick);
-        else reader.copy.delete(entry.id);
+        if (entry.type === 'tick') {
+          reader.copy.set(entry.tick.uuid, entry.tick);
+        } else {
+          reader.copy.delete(entry.id);
+        }
       }
       reader.cursor = { generation: page.generation, ...page.next };
 
       const seen = captured.truth;
-      if (!seen) throw new Error('the page was read without its snapshot');
+      if (!seen) {
+        throw new Error('the page was read without its snapshot');
+      }
       const readThrough: LogbookFeedPosition = page.hasMore ? page.next : { txid: page.horizon, seq: '0' };
       const pending = new Set(
         seen.changedTicks.filter((_tickUuid, index) => positionIsBefore(readThrough, seen.changes[index])),
       );
       for (const tickUuid of new Set([...seen.ticks.keys(), ...reader.copy.keys()])) {
-        if (pending.has(tickUuid)) continue;
+        if (pending.has(tickUuid)) {
+          continue;
+        }
         expect(reader.copy.get(tickUuid), `seed ${seed}: ${tickUuid} after a page that read through it`).toEqual(
           seen.ticks.get(tickUuid),
         );
@@ -741,7 +790,9 @@ describe('a reader, writers and the prune at once', () => {
         // path runs mid-run and the pages after the fresh start are checked too.
         if (iteration % 3 === 0) {
           for (const deadline = Date.now() + 1000; writing && Date.now() < deadline; await delay(5)) {
-            if (positionIsBefore(reader.cursor, await watermark())) break;
+            if (positionIsBefore(reader.cursor, await watermark())) {
+              break;
+            }
           }
         }
         await readOnePage();
@@ -761,7 +812,9 @@ describe('a reader, writers and the prune at once', () => {
     const workers = writers.map(async (writer) => {
       for (;;) {
         const roll = operations.shift();
-        if (roll === undefined) return;
+        if (roll === undefined) {
+          return;
+        }
         const userId = roll < 0.1 ? CLIMBER_B : CLIMBER_A;
         if (roll < 0.5 || live.length === 0) {
           const uuid = uniqueId('random');
@@ -790,7 +843,7 @@ describe('a reader, writers and the prune at once', () => {
     // whatever the timing above was: other test files' open transactions on
     // this Postgres can hold the horizon back for the whole concurrent phase.
     await waitForWritesToSettle();
-    while (await readOnePage());
+    while (await readOnePage()) {}
     const overtaken = await insertTick();
     await waitForWritesToSettle();
     await ageChanges(sql`true`);
@@ -808,7 +861,7 @@ describe('a reader, writers and the prune at once', () => {
     await db.update(boardseshTicks).set({ comment: 'after the fresh start' }).where(eq(boardseshTicks.uuid, overtaken));
     await insertTick();
     await waitForWritesToSettle();
-    while (await readOnePage());
+    while (await readOnePage()) {}
     expect(checkedPages).toBeGreaterThan(checkedBeforeFinalReads);
 
     const expected = [...(await publicView(CLIMBER_A)).values()].sort((left, right) =>

@@ -89,7 +89,9 @@ async function captureLimitReached(promise: Promise<unknown>): Promise<Record<st
     return null;
   } catch (error) {
     const extensions = (error as { extensions?: Record<string, unknown> }).extensions;
-    if (extensions?.code !== 'BOARD_LIMIT_REACHED') throw error;
+    if (extensions?.code !== 'BOARD_LIMIT_REACHED') {
+      throw error;
+    }
     return extensions;
   }
 }

@@ -171,8 +171,12 @@ describe('room manager WallDisconnected crash backstop', () => {
       });
     vi.spyOn(pubsub, 'markBoardLayersStaleIfOwned').mockImplementation(
       async (_boardKey, expectedOwner, staleSnapshot) => {
-        if (currentLayers === null) return null;
-        if (currentLayerOwner !== expectedOwner) return { snapshot: currentLayers, changed: false };
+        if (currentLayers === null) {
+          return null;
+        }
+        if (currentLayerOwner !== expectedOwner) {
+          return { snapshot: currentLayers, changed: false };
+        }
         currentLayers = staleSnapshot;
         return { snapshot: staleSnapshot, changed: true };
       },
@@ -271,8 +275,12 @@ describe('room manager WallDisconnected crash backstop', () => {
     const staleSpy = vi
       .spyOn(pubsub, 'markBoardLayersStaleIfOwned')
       .mockImplementation(async (_boardKey, expectedOwner, staleSnapshot) => {
-        if (currentLayers === null) return null;
-        if (currentLayerOwner !== expectedOwner) return { snapshot: currentLayers, changed: false };
+        if (currentLayers === null) {
+          return null;
+        }
+        if (currentLayerOwner !== expectedOwner) {
+          return { snapshot: currentLayers, changed: false };
+        }
         currentLayers = staleSnapshot;
         return { snapshot: staleSnapshot, changed: true };
       });

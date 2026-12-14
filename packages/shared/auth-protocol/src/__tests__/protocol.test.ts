@@ -40,7 +40,9 @@ describe('web credential ancestry proof', () => {
 
 describe('versioned four-command private contract', () => {
   it('keeps disabled mode configuration-free and rejects unknown activation modes', () => {
-    for (const mode of [undefined, '', 'legacy']) expect(parseWebAuthMode(mode)).toBe('legacy');
+    for (const mode of [undefined, '', 'legacy']) {
+      expect(parseWebAuthMode(mode)).toBe('legacy');
+    }
     expect(parseWebAuthMode('backend-staging')).toBe('backend-staging');
     expect(() => parseWebAuthMode('true')).toThrow('Invalid current-store web auth mode');
   });

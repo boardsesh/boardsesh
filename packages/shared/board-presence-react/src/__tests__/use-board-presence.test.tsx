@@ -1581,8 +1581,11 @@ it.each(['complete', 'error'] as const)(
     act(() => snapshot.page?.loadOlder());
     expect(fetchHistory).toHaveBeenCalledTimes(2);
     act(() => {
-      if (terminal === 'complete') harness.emitComplete();
-      else harness.emitError(NOT_FOUND_ERROR);
+      if (terminal === 'complete') {
+        harness.emitComplete();
+      } else {
+        harness.emitError(NOT_FOUND_ERROR);
+      }
     });
     expect(snapshot.current?.currentClimb).toBeNull();
     expect(snapshot.feed?.history).toEqual([]);
@@ -1642,8 +1645,11 @@ it.each([
 
   act(() => {
     for (const step of steps) {
-      if (step === 'complete') harness.emitComplete();
-      else harness.emitError(step);
+      if (step === 'complete') {
+        harness.emitComplete();
+      } else {
+        harness.emitError(step);
+      }
     }
   });
   expect(snapshot.current?.isLive).toBe(false);
@@ -1756,8 +1762,11 @@ describe('terminal subscription recovery (#2713)', () => {
     const { result, unmount } = renderHook(() => useBoardPresence(1, harness.client));
     act(() => harness.emitError(new Error('offline')));
     act(() => {
-      if (reason === 'reconnect') harness.triggerReconnect();
-      else result.current.refresh(reason);
+      if (reason === 'reconnect') {
+        harness.triggerReconnect();
+      } else {
+        result.current.refresh(reason);
+      }
     });
     expect(harness.subscribeNowPlaying).toHaveBeenCalledTimes(2);
     act(() => {

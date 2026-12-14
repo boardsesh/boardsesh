@@ -135,7 +135,9 @@ describe('Aurora live credential fencing', () => {
         .update(auroraCredentials)
         .set({ auroraToken: encrypt('winner-session') })
         .where(eq(auroraCredentials.id, binding.credentialId));
-      if (refusedLogin) throw rejection;
+      if (refusedLogin) {
+        throw rejection;
+      }
       return { token: 'losing-session', user_id: 42 };
     });
     expect(await getAuroraLiveToken(userId, 'tension', binding, signal(), 'stored-session')).toBe('winner-session');

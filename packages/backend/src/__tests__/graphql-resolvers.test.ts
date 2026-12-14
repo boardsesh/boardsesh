@@ -62,9 +62,13 @@ describe('GraphQL Resolver Input Validation', () => {
     // Set the test port via environment variable
     process.env.PORT = '0';
     server = await startServer();
-    if (!server.httpServer.listening) await once(server.httpServer, 'listening');
+    if (!server.httpServer.listening) {
+      await once(server.httpServer, 'listening');
+    }
     const address = server.httpServer.address();
-    if (!address || typeof address === 'string') throw new Error('Expected a TCP test server address');
+    if (!address || typeof address === 'string') {
+      throw new Error('Expected a TCP test server address');
+    }
     testPort = address.port;
     client = createClient({
       url: `ws://localhost:${testPort}/graphql`,

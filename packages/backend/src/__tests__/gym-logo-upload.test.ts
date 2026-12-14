@@ -33,7 +33,9 @@ vi.mock('../storage/s3', async (importOriginal) => {
     ...actual,
     isS3Configured: () => s3Control.forceS3 || actual.isS3Configured(),
     uploadToS3: async (...args: Parameters<typeof actual.uploadToS3>) => {
-      if (s3Control.uploadError) throw s3Control.uploadError;
+      if (s3Control.uploadError) {
+        throw s3Control.uploadError;
+      }
       if (s3Control.forceS3) {
         s3Control.uploads.push({ key: args[2], body: args[1] });
         return { url: `stub://${args[2]}`, key: args[2] }; // never touch real S3 from tests
@@ -42,7 +44,9 @@ vi.mock('../storage/s3', async (importOriginal) => {
     },
     deleteGymLogosFromS3: async (targetGymUuid: string, keepExt?: string) => {
       s3Control.deleteCalls.push({ gymUuid: targetGymUuid, keepExt });
-      if (s3Control.forceS3) return; // never touch real S3 from tests
+      if (s3Control.forceS3) {
+        return;
+      } // never touch real S3 from tests
       return actual.deleteGymLogosFromS3(targetGymUuid, keepExt);
     },
     deleteFromS3: async (...args: Parameters<typeof actual.deleteFromS3>) => {
@@ -141,14 +145,18 @@ async function logoFilesForGym(): Promise<string[]> {
     // Every test has a fresh gym UUID. Leave all other fixture files alone.
     return (await readdir(getGymLogosDir())).filter((fileName) => fileName.startsWith(`${gymUuid}.`));
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return [];
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      return [];
+    }
     throw error;
   }
 }
 
 function logoStorageKey(logoUrl: string): string {
   const pathname = new URL(logoUrl, 'https://uploads.boardsesh.test').pathname;
-  if (!pathname.startsWith(`/static/gym-logos/${gymUuid}.`)) throw new Error('Unexpected uploaded logo path');
+  if (!pathname.startsWith(`/static/gym-logos/${gymUuid}.`)) {
+    throw new Error('Unexpected uploaded logo path');
+  }
   return pathname.slice('/static/'.length);
 }
 
@@ -161,7 +169,9 @@ async function uploadLogo(
   opts: { token?: string; gymUuid?: string; blob?: Blob; fileName?: string; omitFile?: boolean },
 ): Promise<Response> {
   const formData = new FormData();
-  if (opts.gymUuid !== undefined) formData.set('gymUuid', opts.gymUuid);
+  if (opts.gymUuid !== undefined) {
+    formData.set('gymUuid', opts.gymUuid);
+  }
   if (!opts.omitFile) {
     formData.set('logo', opts.blob ?? new Blob([JPEG_BYTES], { type: 'image/jpeg' }), opts.fileName ?? 'logo.jpg');
   }

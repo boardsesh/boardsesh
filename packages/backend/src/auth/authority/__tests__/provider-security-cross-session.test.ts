@@ -101,7 +101,9 @@ async function preparedLink(actor: ProviderSecurityActor) {
     flowHash,
     providerProof,
   });
-  if (prepared.outcome !== 'prepared') throw new Error('Preparation refused');
+  if (prepared.outcome !== 'prepared') {
+    throw new Error('Preparation refused');
+  }
   return { ...created, flowHash, providerProof, ...proof, preparationToken: prepared.preparationToken };
 }
 
@@ -135,7 +137,9 @@ async function driveWithOtherSession(owner: Owner, other: ProviderSecurityActor,
     flowHash,
     providerProof,
   });
-  if (prepared.outcome !== 'prepared') throw new Error('Preparation refused');
+  if (prepared.outcome !== 'prepared') {
+    throw new Error('Preparation refused');
+  }
   before = await snapshot(pending.intentToken, users);
   await expect(
     prepareProviderSecurityMutation(environment.database, environment.runtime, {
@@ -316,8 +320,9 @@ describe('provider security across sessions, callbacks and replays (#7596 B5c1)'
   it('one session holds at most five live intents; ending one frees a slot', async () => {
     const owner = await environment.actor('better-auth', 'canonical-token');
     const live = [];
-    for (let index = 0; index < PROVIDER_SECURITY_LIVE_INTENTS_PER_SESSION; index++)
+    for (let index = 0; index < PROVIDER_SECURITY_LIVE_INTENTS_PER_SESSION; index++) {
       live.push(await intent(owner.webActor));
+    }
     await expect(intent(owner.webActor)).rejects.toMatchObject({ outcome: 'denied', code: 'too_many_pending' });
     // Another session of the same account has its own slots.
     const other = await environment.secondSession(owner);

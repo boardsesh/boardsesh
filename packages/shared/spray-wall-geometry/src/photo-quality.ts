@@ -76,7 +76,9 @@ function isQuad(source: Homography | Quad): source is Quad {
 function jacobianDeterminant(homography: Homography, x: number, y: number): number {
   const [h00, h01, h02, h10, h11, h12, h20, h21, h22] = homography;
   const w = h20 * x + h21 * y + h22;
-  if (!Number.isFinite(w) || w === 0) return Number.NaN;
+  if (!Number.isFinite(w) || w === 0) {
+    return Number.NaN;
+  }
   const u = (h00 * x + h01 * y + h02) / w;
   const v = (h10 * x + h11 * y + h12) / w;
   const dudx = (h00 - u * h20) / w;
@@ -101,9 +103,13 @@ export function measureStretch(canonicalToPhoto: Homography, frame: ReferenceSiz
     for (let row = 0; row < ART_STRETCH_GRID; row++) {
       const y = (ART_STRETCH_GRID_MARGIN + (span * row) / (ART_STRETCH_GRID - 1)) * frame.height;
       const determinant = jacobianDeterminant(canonicalToPhoto, x, y);
-      if (!Number.isFinite(determinant) || determinant === 0) return null;
+      if (!Number.isFinite(determinant) || determinant === 0) {
+        return null;
+      }
       const here = Math.sign(determinant);
-      if (sign !== 0 && here !== sign) return null;
+      if (sign !== 0 && here !== sign) {
+        return null;
+      }
       sign = here;
       const magnitude = Math.abs(determinant);
       minimum = Math.min(minimum, magnitude);
@@ -136,8 +142,12 @@ export function photoQuality(source: Homography | Quad | null | undefined, frame
     reason,
   });
 
-  if (!Number.isFinite(frameShortEdge) || frameShortEdge <= 0) return fail('small-frame');
-  if (!source) return fail('no-pins');
+  if (!Number.isFinite(frameShortEdge) || frameShortEdge <= 0) {
+    return fail('small-frame');
+  }
+  if (!source) {
+    return fail('no-pins');
+  }
 
   // Pins tapped exactly on the photo's corners solve to the identity too, and
   // that is a front-on photo, not a missing one. So the identity only means "no
@@ -148,7 +158,9 @@ export function photoQuality(source: Homography | Quad | null | undefined, frame
   if (photoToCanonical.length !== 9 || photoToCanonical.some((value) => !Number.isFinite(value))) {
     return fail('singular');
   }
-  if (!fromPins && isIdentity(photoToCanonical)) return fail('no-pins');
+  if (!fromPins && isIdentity(photoToCanonical)) {
+    return fail('no-pins');
+  }
 
   let canonicalToPhoto: Homography;
   try {
@@ -158,8 +170,14 @@ export function photoQuality(source: Homography | Quad | null | undefined, frame
   }
 
   const stretch = measureStretch(canonicalToPhoto, frame);
-  if (stretch === null) return fail('singular');
-  if (stretch > ART_STRETCH_SOFT_MAX) return fail('keystone', stretch);
-  if (frameShortEdge < ART_MIN_FRAME_SHORT_EDGE) return fail('small-frame', stretch);
+  if (stretch === null) {
+    return fail('singular');
+  }
+  if (stretch > ART_STRETCH_SOFT_MAX) {
+    return fail('keystone', stretch);
+  }
+  if (frameShortEdge < ART_MIN_FRAME_SHORT_EDGE) {
+    return fail('small-frame', stretch);
+  }
   return { stretch, frameShortEdge, verdict: stretch <= ART_STRETCH_GOOD_MAX ? 'good' : 'soft', reason: 'ok' };
 }

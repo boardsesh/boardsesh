@@ -66,7 +66,9 @@ export type MyClimbsShelf<AccountDraft, PhoneDraft> = {
 export function deriveMyClimbsShelf<AccountDraft extends { uuid: string }, PhoneDraft extends { boardKey: string }>(
   input: MyClimbsShelfInput<AccountDraft, PhoneDraft>,
 ): MyClimbsShelf<AccountDraft, PhoneDraft> {
-  if (!input.signedIn) return { visible: false, draftCount: null, entries: [], body: { kind: 'empty' } };
+  if (!input.signedIn) {
+    return { visible: false, draftCount: null, entries: [], body: { kind: 'empty' } };
+  }
 
   const current = new Set(input.currentClimbUuids.filter((uuid): uuid is string => typeof uuid === 'string'));
   const accountDrafts = input.accountDrafts ?? [];
@@ -88,7 +90,9 @@ export function deriveMyClimbsShelf<AccountDraft extends { uuid: string }, Phone
   let body: MyClimbsShelfBody;
   if (input.accountDrafts === undefined) {
     body = input.blockedReason ? { kind: 'blocked', reason: input.blockedReason } : { kind: 'loading' };
-  } else body = entries.length > 0 ? { kind: 'rows' } : { kind: 'empty' };
+  } else {
+    body = entries.length > 0 ? { kind: 'rows' } : { kind: 'empty' };
+  }
 
   return { visible: true, draftCount, entries, body };
 }

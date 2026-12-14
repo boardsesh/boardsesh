@@ -16,7 +16,9 @@ export function useRecentBoardHistory(entries: BoardPresenceClimb[], refreshVers
     let expiresAt: number | null = null;
     for (const entry of history) {
       const entryExpiry = boardHistoryExpiresAt(entry.sentAt);
-      if (entryExpiry !== null && (expiresAt === null || entryExpiry < expiresAt)) expiresAt = entryExpiry;
+      if (entryExpiry !== null && (expiresAt === null || entryExpiry < expiresAt)) {
+        expiresAt = entryExpiry;
+      }
     }
     return { history, expiresAt };
     // Clock revisions deliberately re-evaluate the same retained entries.
@@ -25,7 +27,9 @@ export function useRecentBoardHistory(entries: BoardPresenceClimb[], refreshVers
 
   const recheckHistory = useCallback(() => recheck(), []);
   useEffect(() => {
-    if (projection.expiresAt === null) return;
+    if (projection.expiresAt === null) {
+      return;
+    }
     // One timer for the next expiry, bounded even for a future-dated live event.
     const delay = Math.max(1, Math.min(BOARD_HISTORY_WINDOW_MS, projection.expiresAt - Date.now()));
     const timer = setTimeout(recheckHistory, delay);

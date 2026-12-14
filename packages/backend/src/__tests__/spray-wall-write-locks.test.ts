@@ -112,30 +112,42 @@ function functionBody(source: string, name: string): string {
     String.raw`(?:^|\n)\s*(?:export\s+)?(?:async\s+function\s+${name}\b|${name}:\s*async)`,
   );
   const match = declaration.exec(source);
-  if (!match) throw new Error(`could not find ${name} — did it get renamed?`);
+  if (!match) {
+    throw new Error(`could not find ${name} — did it get renamed?`);
+  }
 
   // Skip the PARAMETER list before looking for the body: these signatures
   // destructure (`{ input }: { input: unknown }`), so the first `{` after the name
   // is a parameter, not the body. Balance the parens first, then take the next `{`.
   let cursor = source.indexOf('(', match.index + match[0].length);
-  if (cursor === -1) throw new Error(`could not find the parameters of ${name}`);
+  if (cursor === -1) {
+    throw new Error(`could not find the parameters of ${name}`);
+  }
   let parens = 0;
   for (; cursor < source.length; cursor++) {
-    if (source[cursor] === '(') parens++;
-    else if (source[cursor] === ')') {
+    if (source[cursor] === '(') {
+      parens++;
+    } else if (source[cursor] === ')') {
       parens--;
-      if (parens === 0) break;
+      if (parens === 0) {
+        break;
+      }
     }
   }
   const open = source.indexOf('{', cursor);
-  if (open === -1) throw new Error(`could not find the body of ${name}`);
+  if (open === -1) {
+    throw new Error(`could not find the body of ${name}`);
+  }
 
   let depth = 0;
   for (let index = open; index < source.length; index++) {
-    if (source[index] === '{') depth++;
-    else if (source[index] === '}') {
+    if (source[index] === '{') {
+      depth++;
+    } else if (source[index] === '}') {
       depth--;
-      if (depth === 0) return source.slice(open, index + 1);
+      if (depth === 0) {
+        return source.slice(open, index + 1);
+      }
     }
   }
   throw new Error(`unbalanced braces reading ${name}`);
@@ -145,8 +157,12 @@ function functionBody(source: string, name: string): string {
 function firstWriteOffset(body: string): number {
   const drizzle = body.search(WRITE_PATTERN);
   const raw = body.search(RAW_WRITE_PATTERN);
-  if (drizzle === -1) return raw;
-  if (raw === -1) return drizzle;
+  if (drizzle === -1) {
+    return raw;
+  }
+  if (raw === -1) {
+    return drizzle;
+  }
   return Math.min(drizzle, raw);
 }
 
@@ -401,7 +417,7 @@ describe('publishDraftUnderLock refuses a wall that has been deleted', () => {
     );
 
     // …and the absent row is an error, before either `currentVersionId` guard.
-    const throwAt = body.indexOf('if (!wallNow) throw notFoundError();');
+    const throwAt = body.search(/if \(!wallNow\)\s*\{\s*throw notFoundError\(\);\s*\}/);
     expect(throwAt, 'an absent wall row is not treated as an error').toBeGreaterThan(readAt);
     // The code, not the comment above it that names the same expression.
     expect(throwAt).toBeLessThan(body.indexOf('if (wallNow.currentVersionId != null)'));
@@ -508,7 +524,9 @@ describe('an archived wall refuses writes, decided under the wall lock', () => {
     const guardAt = body.indexOf('assertSprayWallNotArchivedUnderLock(');
     expect(guardAt, `${name} never refuses an archived wall`).toBeGreaterThan(lockAt);
     const writeAt = firstWriteOffset(body);
-    if (writeAt !== -1) expect(guardAt).toBeLessThan(writeAt);
+    if (writeAt !== -1) {
+      expect(guardAt).toBeLessThan(writeAt);
+    }
   });
 
   it.each([

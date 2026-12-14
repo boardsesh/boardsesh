@@ -47,12 +47,16 @@ export async function handleCurrentStoreWebSignOut(
   const base = { protocolVersion: AUTH_PROTOCOL_VERSION, operation: 'signout' as const, requestId };
   try {
     const sessionSecret = process.env.NEXTAUTH_SECRET;
-    if (!sessionSecret) throw new Error('Session authority unavailable');
+    if (!sessionSecret) {
+      throw new Error('Session authority unavailable');
+    }
     const commandDatabase = database ?? (await getCredentialDatabase());
     const result = await signOutLegacyWebSession(commandDatabase, payload.credential, sessionSecret, new Date(), () =>
       currentStoreAuthorityConfiguration(process.env),
     );
-    if (result.status !== 'signed-out') throw new Error('Session authority unavailable or lineage unproven');
+    if (result.status !== 'signed-out') {
+      throw new Error('Session authority unavailable or lineage unproven');
+    }
     // The service acknowledges already-ended login ancestry idempotently.
     sendJson(response, 200, { ...base, outcome: 'signed_out' });
   } catch {

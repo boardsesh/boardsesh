@@ -32,11 +32,15 @@ export async function readNotificationPushHealth(
     .where(inArray(notificationDeliveries.status, ['pending', 'receipt']))
     .groupBy(notificationDeliveries.status);
   const updatedLast24h = { pending: 0, receipt: 0, done: 0, skipped: 0 };
-  for (const row of recent) updatedLast24h[row.status] = row.count;
+  for (const row of recent) {
+    updatedLast24h[row.status] = row.count;
+  }
   const outstanding = { pending: 0, receipt: 0 };
   let oldestOutstandingUpdateAgeSeconds = 0;
   for (const row of outstandingRows) {
-    if (row.status !== 'pending' && row.status !== 'receipt') continue;
+    if (row.status !== 'pending' && row.status !== 'receipt') {
+      continue;
+    }
     outstanding[row.status] = row.count;
     if (row.oldestUpdate) {
       oldestOutstandingUpdateAgeSeconds = Math.max(
@@ -56,7 +60,9 @@ export function createNotificationPushHealthReporter(
   let nextReportAt = 0;
   return async () => {
     const now = clock();
-    if (now < nextReportAt) return;
+    if (now < nextReportAt) {
+      return;
+    }
     // Throttle failed reads too, without changing detection reconciliation.
     nextReportAt = now + HOUR_MS;
     try {

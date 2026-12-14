@@ -37,7 +37,9 @@ import { db } from '../../../db/client';
  * writes to buy nothing.
  */
 export async function sprayWallMayAnnounceByLayout(layoutId: number | null | undefined): Promise<boolean> {
-  if (layoutId == null || !Number.isFinite(layoutId)) return false;
+  if (layoutId == null || !Number.isFinite(layoutId)) {
+    return false;
+  }
   const [row] = await db
     .select({ isPublic: dbSchema.userBoards.isPublic, hiddenAt: dbSchema.sprayWalls.hiddenAt })
     .from(dbSchema.sprayWalls)

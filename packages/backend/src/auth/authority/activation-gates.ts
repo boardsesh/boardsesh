@@ -34,5 +34,7 @@ export const AUTHORITY_ACTIVATION_BLOCKERS: readonly string[] = Object.freeze([
   HISTORICAL_WEB_ISSUER_RETIREMENT,
 ]);
 export function assertAuthorityActivationGates(): void {
-  if (AUTHORITY_ACTIVATION_BLOCKERS.length) throw new Error('ACTIVATION_CODE_GATES_OPEN');
+  if (AUTHORITY_ACTIVATION_BLOCKERS.length) {
+    throw new Error('ACTIVATION_CODE_GATES_OPEN');
+  }
 }

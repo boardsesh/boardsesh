@@ -9,9 +9,17 @@ import { PrivateFileError, writePrivateFileExclusively } from '../auth/email-aud
 import { EmailAuditError, EMAIL_AUDIT_LIMITS, type EmailAuditGroup } from '../auth/email-audit/report';
 
 export function parseEmailAuditArguments(arguments_: readonly string[]) {
-  if (arguments_.length === 0) return {};
-  if (arguments_.length === 2 && arguments_[0] === '--details-file' && arguments_[1] && !arguments_[1].startsWith('-'))
+  if (arguments_.length === 0) {
+    return {};
+  }
+  if (
+    arguments_.length === 2 &&
+    arguments_[0] === '--details-file' &&
+    arguments_[1] &&
+    !arguments_[1].startsWith('-')
+  ) {
     return { detailsFile: arguments_[1] };
+  }
   throw new EmailAuditError('CONFIGURATION');
 }
 
@@ -39,8 +47,9 @@ function* emailAuditDetailChunks(auditId: string, groups: readonly EmailAuditGro
   yield `{"formatVersion":1,"status":"detail-only","auditId":${JSON.stringify(auditId)},"groups":[`;
   for (const [groupIndex, group] of groups.entries()) {
     yield `${groupIndex ? ',' : ''}{"normalizedEmail":${JSON.stringify(group.normalizedEmail)},"members":[`;
-    for (const [memberIndex, member] of group.members.entries())
+    for (const [memberIndex, member] of group.members.entries()) {
       yield `${memberIndex ? ',' : ''}${JSON.stringify(member)}`;
+    }
     yield ']}';
   }
   yield ']}\n';
@@ -56,7 +65,9 @@ export function writeEmailAuditDetails(filename: string, auditId: string, groups
       EMAIL_AUDIT_LIMITS.maxDetailBytes,
     );
   } catch (error) {
-    if (error instanceof PrivateFileError && error.code === 'LIMIT') throw new EmailAuditError('INPUT_LIMIT');
+    if (error instanceof PrivateFileError && error.code === 'LIMIT') {
+      throw new EmailAuditError('INPUT_LIMIT');
+    }
     throw new EmailAuditError('OUTPUT_UNAVAILABLE');
   }
 }
@@ -66,8 +77,9 @@ export async function runEmailAudit(
   environment: Readonly<Record<string, string | undefined>> = process.env,
 ) {
   const maximumMs = options.maximumMs ?? EMAIL_AUDIT_LIMITS.maximumMs;
-  if (!Number.isSafeInteger(maximumMs) || maximumMs < 1 || maximumMs > EMAIL_AUDIT_LIMITS.maximumMs)
+  if (!Number.isSafeInteger(maximumMs) || maximumMs < 1 || maximumMs > EMAIL_AUDIT_LIMITS.maximumMs) {
     throw new EmailAuditError('CONFIGURATION');
+  }
   const connectionOptions = emailAuditConnectionOptions(
     environment.ACCOUNT_EMAIL_AUDIT_DATABASE_URL,
     environment.DEBUG_SQL,
@@ -94,15 +106,26 @@ export async function runEmailAudit(
   }
   clearTimeout(deadline);
   try {
-    if (interruptedClose) await interruptedClose;
-    else await client.end({ timeout: 5 });
+    if (interruptedClose) {
+      await interruptedClose;
+    } else {
+      await client.end({ timeout: 5 });
+    }
   } catch {
     failure ??= new EmailAuditError('SNAPSHOT_UNAVAILABLE');
   }
-  if (timedOut) failure = new EmailAuditError('TIME_LIMIT');
-  if (interruptedCloseFailed) failure = new EmailAuditError('SNAPSHOT_UNAVAILABLE');
-  if (failure) throw failure;
-  if (!report) throw new EmailAuditError('SNAPSHOT_UNAVAILABLE');
+  if (timedOut) {
+    failure = new EmailAuditError('TIME_LIMIT');
+  }
+  if (interruptedCloseFailed) {
+    failure = new EmailAuditError('SNAPSHOT_UNAVAILABLE');
+  }
+  if (failure) {
+    throw failure;
+  }
+  if (!report) {
+    throw new EmailAuditError('SNAPSHOT_UNAVAILABLE');
+  }
   const auditId = randomUUID();
   const detail = options.detailsFile ? writeEmailAuditDetails(options.detailsFile, auditId, report.groups) : undefined;
   return {
@@ -136,4 +159,6 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) void main();
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  void main();
+}

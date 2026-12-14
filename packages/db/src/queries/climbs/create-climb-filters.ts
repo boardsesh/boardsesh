@@ -216,9 +216,15 @@ export function gradeInRangeSql(
   minGrade: number | undefined,
   maxGrade: number | undefined,
 ): SQL | null {
-  if (minGrade && maxGrade) return sql`${gradeExpr} BETWEEN ${minGrade} AND ${maxGrade}`;
-  if (minGrade) return sql`${gradeExpr} >= ${minGrade}`;
-  if (maxGrade) return sql`${gradeExpr} <= ${maxGrade}`;
+  if (minGrade && maxGrade) {
+    return sql`${gradeExpr} BETWEEN ${minGrade} AND ${maxGrade}`;
+  }
+  if (minGrade) {
+    return sql`${gradeExpr} >= ${minGrade}`;
+  }
+  if (maxGrade) {
+    return sql`${gradeExpr} <= ${maxGrade}`;
+  }
   return null;
 }
 
@@ -338,9 +344,15 @@ export function holdIntegrityCondition(searchParams: ClimbSearchParams): SQL[] {
  * packages/mobile/src/db/queries/search-climbs-local.ts and must say the same.
  */
 export function retiredByResetCondition(boardName: string, searchParams: ClimbSearchParams): SQL[] {
-  if (boardName !== 'spray') return [];
-  if (searchParams.holdIntegrity != null) return [];
-  if (hasNameQuery(searchParams)) return [];
+  if (boardName !== 'spray') {
+    return [];
+  }
+  if (searchParams.holdIntegrity != null) {
+    return [];
+  }
+  if (hasNameQuery(searchParams)) {
+    return [];
+  }
   return [sql`COALESCE(${boardClimbs.retiredByReset}, false) = false`];
 }
 
@@ -364,8 +376,12 @@ export function retiredByResetCondition(boardName: string, searchParams: ClimbSe
 export function climbTypeConditions(searchParams: Pick<ClimbSearchParams, 'boulders' | 'routes'>): SQL[] {
   const wantsBoulders = !!searchParams.boulders;
   const wantsRoutes = !!searchParams.routes;
-  if (wantsBoulders && !wantsRoutes) return [or(eq(boardClimbs.framesCount, 1), isNull(boardClimbs.framesCount))!];
-  if (wantsRoutes && !wantsBoulders) return [gt(boardClimbs.framesCount, 1)];
+  if (wantsBoulders && !wantsRoutes) {
+    return [or(eq(boardClimbs.framesCount, 1), isNull(boardClimbs.framesCount))!];
+  }
+  if (wantsRoutes && !wantsBoulders) {
+    return [gt(boardClimbs.framesCount, 1)];
+  }
   return [];
 }
 
@@ -402,7 +418,9 @@ function moonBoardZoneCoordinates(layoutId: number, placementHoleId: SQL): { x: 
 export function gradeValueSql(displayDifficulty: SQL, gradeSource: ClimbSearchParams['gradeSource']): SQL {
   const upstreamGrade = sql`ROUND(${displayDifficulty}::numeric, 0)`;
   const boardseshGrade = sql`ROUND(COALESCE(${boardClimbGrades.universalGrade}, ${boardClimbGrades.localGrade})::numeric, 0)`;
-  if (gradeSource !== 'boardsesh') return sql`COALESCE(${upstreamGrade}, ${boardseshGrade})`;
+  if (gradeSource !== 'boardsesh') {
+    return sql`COALESCE(${upstreamGrade}, ${boardseshGrade})`;
+  }
   // A `setter_only` grade is never shown on a row (the label falls back to the
   // upstream grade — `resolveBoardseshDifficulty` in the mobile app), so it must
   // not be filtered or sorted on either. The upstream branch above keeps its
@@ -479,7 +497,9 @@ function statsRowGradeRangeSql(
     minGrade,
     maxGrade,
   );
-  if (!upstreamInRange || !boardseshInRange) return null;
+  if (!upstreamInRange || !boardseshInRange) {
+    return null;
+  }
   return sql`(${upstreamInRange} OR (ROUND(${boardClimbStats.displayDifficulty}::numeric, 0) IS NULL AND EXISTS (
     SELECT 1 FROM ${boardClimbGrades} AS ${sql.identifier(GRADE_FALLBACK_ALIAS)}
     WHERE ${gradeFallback.boardType} = ${boardType}
@@ -542,12 +562,19 @@ export const createClimbFilters = (
     // (`hiddenClimbCondition`), which that same file mirrors.
     const holdKey = keyRaw.replace('hold_', '');
     const holdId = Number(holdKey);
-    if (!/^\d+$/.test(holdKey) || !Number.isSafeInteger(holdId) || !entry || typeof entry !== 'object') continue;
+    if (!/^\d+$/.test(holdKey) || !Number.isSafeInteger(holdId) || !entry || typeof entry !== 'object') {
+      continue;
+    }
     for (const [type, mode] of Object.entries(entry as Record<string, unknown>)) {
-      if (mode !== 'include' && mode !== 'exclude') continue;
+      if (mode !== 'include' && mode !== 'exclude') {
+        continue;
+      }
       if (type === 'ANY') {
-        if (mode === 'include') anyHolds.push(holdId);
-        else notHolds.push(holdId);
+        if (mode === 'include') {
+          anyHolds.push(holdId);
+        } else {
+          notHolds.push(holdId);
+        }
       } else if (type === 'STARTING' || type === 'HAND' || type === 'FOOT' || type === 'FINISH') {
         holdStateFilters.push({ holdId, state: type, mode });
       }
@@ -692,7 +719,9 @@ export const createClimbFilters = (
   const gradeRangeValue = gradeValueSql(statsCol('displayDifficulty'), searchParams.gradeSource);
   if (personalGradeScope) {
     const rangeCondition = personalGradeRangeCondition(gradeRangeValue, searchParams.minGrade, searchParams.maxGrade);
-    if (rangeCondition) gradeRangeConditions.push(rangeCondition);
+    if (rangeCondition) {
+      gradeRangeConditions.push(rangeCondition);
+    }
   } else if (searchParams.minGrade && searchParams.maxGrade) {
     gradeRangeConditions.push(sql`${gradeRangeValue} BETWEEN ${searchParams.minGrade} AND ${searchParams.maxGrade}`);
   } else if (searchParams.minGrade) {
@@ -711,9 +740,15 @@ export const createClimbFilters = (
   // reads the effective-stats join, which the stats-driven FROM does not carry.
   // An empty list means there is no grade filter at all.
   const statsRowGradeRangeConditions: SQL[] | null = (() => {
-    if (crossAngle) return null;
-    if (gradeRangeConditions.length === 0) return [];
-    if (personalGradeScope || searchParams.gradeSource === 'boardsesh') return null;
+    if (crossAngle) {
+      return null;
+    }
+    if (gradeRangeConditions.length === 0) {
+      return [];
+    }
+    if (personalGradeScope || searchParams.gradeSource === 'boardsesh') {
+      return null;
+    }
     const condition = statsRowGradeRangeSql(
       params.board_name,
       params.angle,
@@ -1380,7 +1415,9 @@ export function playlistBoardScopeConditions(board: {
   setIds: readonly number[];
 }): SQL[] {
   const conditions: SQL[] = [];
-  if (board.layoutId != null) conditions.push(eq(boardClimbs.layoutId, board.layoutId));
+  if (board.layoutId != null) {
+    conditions.push(eq(boardClimbs.layoutId, board.layoutId));
+  }
   if (board.sizeId != null && isSizeScopedBoard(board.boardName)) {
     conditions.push(sql`${boardClimbs.compatibleSizeIds} @> ARRAY[${board.sizeId}]::int[]`);
   }
@@ -1486,8 +1523,12 @@ const UNSUPPORTED_PARAM_KEYS = paramKeysWithScope('unsupported');
 
 /** Whether a param value would switch its filter on, by the builder's own truthiness rules. */
 function isFilterParamSet(value: unknown): boolean {
-  if (Array.isArray(value)) return value.length > 0;
-  if (value !== null && typeof value === 'object') return Object.keys(value).length > 0;
+  if (Array.isArray(value)) {
+    return value.length > 0;
+  }
+  if (value !== null && typeof value === 'object') {
+    return Object.keys(value).length > 0;
+  }
   return Boolean(value);
 }
 
@@ -1560,21 +1601,27 @@ export function createPlaylistClimbFilters(
   const { onlyActiveBoard, ...climbSearchParams } = searchParams;
   const buildParams: ClimbSearchParams = { ...climbSearchParams };
   for (const key of UNSUPPORTED_PARAM_KEYS) {
-    if (key !== 'onlyActiveBoard') delete buildParams[key];
+    if (key !== 'onlyActiveBoard') {
+      delete buildParams[key];
+    }
   }
   // Signed out, the filters that read one climber's ticks, hearts, ratings or
   // follows have nobody to read, so they are dropped rather than matching
   // nothing: the playlist reads as unfiltered, the same with or without an
   // active board. The app hides those controls when signed out anyway.
   if (!userId) {
-    for (const key of USER_SPECIFIC_SEARCH_PARAMS) delete buildParams[key];
+    for (const key of USER_SPECIFIC_SEARCH_PARAMS) {
+      delete buildParams[key];
+    }
   }
   const requestsActiveBoardFilter =
     !!onlyActiveBoard ||
     ACTIVE_BOARD_ONLY_PARAM_KEYS.some((key) => key !== 'onlyActiveBoard' && isFilterParamSet(buildParams[key]));
   if (!activeBoardParams) {
     for (const key of ACTIVE_BOARD_ONLY_PARAM_KEYS) {
-      if (key !== 'onlyActiveBoard') delete buildParams[key];
+      if (key !== 'onlyActiveBoard') {
+        delete buildParams[key];
+      }
     }
     delete buildParams.useMyGrades;
   }

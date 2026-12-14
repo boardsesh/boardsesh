@@ -463,12 +463,20 @@ export function parseQrLanding(searchParams: GymQrSearchParams): GymQrLanding | 
   // reachable today, but the function gates an acquisition event and callers
   // will hand it whatever object they have; a `medium` inherited from a
   // prototype must never count as a scan.
-  if (!Object.hasOwn(searchParams, GYM_QR_SRC_PARAM)) return null;
-  if (!Object.hasOwn(searchParams, GYM_QR_MEDIUM_PARAM)) return null;
+  if (!Object.hasOwn(searchParams, GYM_QR_SRC_PARAM)) {
+    return null;
+  }
+  if (!Object.hasOwn(searchParams, GYM_QR_MEDIUM_PARAM)) {
+    return null;
+  }
   const source = searchParams[GYM_QR_SRC_PARAM];
   const medium = searchParams[GYM_QR_MEDIUM_PARAM];
-  if (typeof source !== 'string' || source !== GYM_QR_SRC_VALUE) return null;
-  if (typeof medium !== 'string' || !isGymQrMedium(medium)) return null;
+  if (typeof source !== 'string' || source !== GYM_QR_SRC_VALUE) {
+    return null;
+  }
+  if (typeof medium !== 'string' || !isGymQrMedium(medium)) {
+    return null;
+  }
   return { medium };
 }
 
@@ -479,7 +487,9 @@ export function parseQrLanding(searchParams: GymQrSearchParams): GymQrLanding | 
  */
 export function parseGymQrLanding(searchParams: GymQrSearchParams): GymPageQrLanding | null {
   const landing = parseQrLanding(searchParams);
-  if (!landing || !isGymPageQrMedium(landing.medium)) return null;
+  if (!landing || !isGymPageQrMedium(landing.medium)) {
+    return null;
+  }
   return { medium: landing.medium };
 }
 
@@ -541,10 +551,14 @@ function decodeParamName(rawName: string): string {
  */
 export function stripGymQrParams(search: string): string {
   const query = search.startsWith('?') ? search.slice(1) : search;
-  if (query === '') return '';
+  if (query === '') {
+    return '';
+  }
 
   const keptPairs = query.split('&').filter((pair) => {
-    if (pair === '') return false;
+    if (pair === '') {
+      return false;
+    }
     const rawName = pair.split('=')[0] ?? pair;
     const name = decodeParamName(rawName);
     return name !== GYM_QR_SRC_PARAM && name !== GYM_QR_MEDIUM_PARAM;

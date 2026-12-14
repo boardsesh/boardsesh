@@ -79,7 +79,9 @@ describe('first-password actual selected-authority eligibility', () => {
           readLockedWebSubjectState(transaction, userId),
         ),
       );
-      if (source.status !== 'admitted') throw new Error('Owned original credential did not admit');
+      if (source.status !== 'admitted') {
+        throw new Error('Owned original credential did not admit');
+      }
       const result = await admit(owner);
       expect(result.session).toMatchObject({
         userId: owner.userId,
@@ -177,9 +179,11 @@ describe('first-password actual selected-authority eligibility', () => {
         release = resolve;
       });
       const holding = observer.begin(async (transaction) => {
-        if (selected === 'better-auth')
+        if (selected === 'better-auth') {
           await transaction`SELECT id FROM auth_account WHERE user_id=${owner.userId} FOR UPDATE`;
-        else await transaction`SELECT provider FROM accounts WHERE "userId"=${owner.userId} FOR UPDATE`;
+        } else {
+          await transaction`SELECT provider FROM accounts WHERE "userId"=${owner.userId} FOR UPDATE`;
+        }
         ready();
         await released;
       });
@@ -200,7 +204,9 @@ describe('first-password actual selected-authority eligibility', () => {
               AND (query ILIKE '%auth_account%' OR query ILIKE '%accounts%')
           ) AS waiting`;
           observedWait = state.waiting;
-          if (!observedWait) await new Promise((resolve) => setTimeout(resolve, 10));
+          if (!observedWait) {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
         }
         expect(observedWait).toBe(true);
         expect(completed).toBe(false);
@@ -240,10 +246,11 @@ describe('first-password actual selected-authority eligibility', () => {
         release = resolve;
       });
       const holding = observer.begin(async (transaction) => {
-        if (selected === 'better-auth')
+        if (selected === 'better-auth') {
           await transaction`UPDATE auth_account SET provider_id='facebook' WHERE user_id=${owner.userId} AND provider_id='apple'`;
-        else
+        } else {
           await transaction`UPDATE accounts SET provider='facebook' WHERE "userId"=${owner.userId} AND provider='apple'`;
+        }
         ready();
         await released;
       });
@@ -267,7 +274,9 @@ describe('first-password actual selected-authority eligibility', () => {
               AND (query ILIKE '%auth_account%' OR query ILIKE '%accounts%')
           ) AS waiting`;
           observedWait = state.waiting;
-          if (!observedWait) await new Promise((resolve) => setTimeout(resolve, 10));
+          if (!observedWait) {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
         }
         expect(observedWait).toBe(true);
         expect(completed).toBe(false);

@@ -78,7 +78,9 @@ export async function updateSessionBoardPathIfChanged(
       .select({ boardPath: sessions.boardPath, boardId: sessions.boardId })
       .from(sessions)
       .where(eq(sessions.id, sessionId));
-    if (!snapshot) throw new Error(`updateSessionBoardPathIfChanged: session ${sessionId} not found`);
+    if (!snapshot) {
+      throw new Error(`updateSessionBoardPathIfChanged: session ${sessionId} not found`);
+    }
     const boardId = await resolveSessionBoardId(boardPath, viewerId, sessionId);
     const previousPathBoardId =
       snapshot.boardId ?? (await resolveSessionBoardId(snapshot.boardPath ?? '', viewerId, sessionId));
@@ -88,8 +90,9 @@ export async function updateSessionBoardPathIfChanged(
       ...new Set([snapshot.boardId, previousPathBoardId, boardId].filter((id): id is number => id !== null)),
     ];
     for (const parentId of [...parents].sort((first, second) => first - second)) {
-      if (!(await lockActiveBoardForWrite(tx, { id: parentId }, { lockTimeoutMs: SESSION_BOARD_LOCK_TIMEOUT_MS })))
+      if (!(await lockActiveBoardForWrite(tx, { id: parentId }, { lockTimeoutMs: SESSION_BOARD_LOCK_TIMEOUT_MS }))) {
         throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });
+      }
     }
     // Board-before-session matches tick writers. Recheck the snapshot after
     // taking the session lock so a concurrent wall move cannot supply access.
@@ -98,24 +101,31 @@ export async function updateSessionBoardPathIfChanged(
       .from(sessions)
       .where(eq(sessions.id, sessionId))
       .for('update');
-    if (!existing || existing.boardPath !== snapshot.boardPath || existing.boardId !== snapshot.boardId)
+    if (!existing || existing.boardPath !== snapshot.boardPath || existing.boardId !== snapshot.boardId) {
       throw new GraphQLError('This session changed. Retry the session action.', { extensions: { code: 'CONFLICT' } });
-    if ((await resolveSessionBoardId(boardPath, viewerId, sessionId)) !== boardId)
+    }
+    if ((await resolveSessionBoardId(boardPath, viewerId, sessionId)) !== boardId) {
       throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });
+    }
     await requireResourceAccess('session', sessionId, viewerId);
-    if (existing.boardPath === boardPath && existing.boardId === boardId) return null;
-    if (parents.length)
+    if (existing.boardPath === boardPath && existing.boardId === boardId) {
+      return null;
+    }
+    if (parents.length) {
       await tx
         .insert(sessionBoards)
         .values(parents.map((parentId) => ({ sessionId, boardId: parentId })))
         .onConflictDoNothing();
+    }
     await tx.update(sessions).set({ boardPath, boardId, lastActivity: new Date() }).where(eq(sessions.id, sessionId));
     return {
       previous: existing.boardPath,
       parentChanged: existing.boardId !== boardId || previousPathBoardId !== boardId,
     };
   });
-  if (!transition) return null;
+  if (!transition) {
+    return null;
+  }
   // Viewers who lost the session through the new wall are refused on their
   // next read, and their live streams end at their next event. A move to
   // another wall changes identity projections for opted-in climbers, even when
@@ -202,7 +212,9 @@ export async function createDiscoverableSession(
       })
       .returning();
 
-    if (!result[0]) throw new GraphQLError('Session not found', { extensions: { code: 'NOT_FOUND' } });
+    if (!result[0]) {
+      throw new GraphQLError('Session not found', { extensions: { code: 'NOT_FOUND' } });
+    }
     return result[0];
   });
 }
@@ -428,7 +440,9 @@ export async function endStaleInactiveSessions(thresholdMs: number): Promise<str
     // Take every session fence before any user/connection lock. Otherwise a
     // later session could wait for an End holding its fence and awaiting a
     // connection that an earlier session in this batch already holds.
-    for (const candidate of candidates) await lockAppWorkoutSession(tx as unknown as PartnerDatabase, candidate.id);
+    for (const candidate of candidates) {
+      await lockAppWorkoutSession(tx as unknown as PartnerDatabase, candidate.id);
+    }
     await lockSessionAppWorkoutUsers(
       tx as unknown as PartnerDatabase,
       candidates.map((candidate) => candidate.id),

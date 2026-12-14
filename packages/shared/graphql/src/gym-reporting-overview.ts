@@ -25,8 +25,12 @@ export function gymReachCards(stats: GymStats, overview: GymReachOverview, local
     entry.coverage === 'unavailable' ? t('gymReach.noValue') : number.format(entry.count);
 
   function countComparison(current: GymReachCount, previous: GymReachCount) {
-    if (current.coverage !== 'complete' || previous.coverage !== 'complete') return t('gymReach.compareHistory');
-    if (previous.count === 0) return t('gymReach.compareZero');
+    if (current.coverage !== 'complete' || previous.coverage !== 'complete') {
+      return t('gymReach.compareHistory');
+    }
+    if (previous.count === 0) {
+      return t('gymReach.compareZero');
+    }
     const difference = current.count - previous.count;
     return t('gymReach.countComparison', {
       change: sign(difference, number.format(difference)),
@@ -47,7 +51,9 @@ export function gymReachCards(stats: GymStats, overview: GymReachOverview, local
         ? t('gymReach.noEarlierCohort')
         : t('gymReach.compareHistory');
     }
-    if (previousRate === 0) return t('gymReach.compareZero');
+    if (previousRate === 0) {
+      return t('gymReach.compareZero');
+    }
     const difference = currentRate - previousRate;
     return t('gymReach.rateComparison', {
       points: sign(difference, decimals.format(100 * difference)),

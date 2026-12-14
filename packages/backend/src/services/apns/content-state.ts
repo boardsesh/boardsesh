@@ -14,13 +14,17 @@ import type { LiveActivityContentState } from './index';
 
 export function buildContentStateFromQueueState(queueState: QueueState): LiveActivityContentState | null {
   const currentItem = queueState.currentClimbQueueItem;
-  if (!currentItem) return null;
+  if (!currentItem) {
+    return null;
+  }
 
   const currentIndex = queueState.queue.findIndex((item) => item.uuid === currentItem.uuid);
   // currentIndex === -1 means the current item is not in the queue array
   // (transient drift between Postgres and Redis state). Bail rather than
   // emit a `hasNext: true` push the widget would render incorrectly.
-  if (currentIndex < 0) return null;
+  if (currentIndex < 0) {
+    return null;
+  }
 
   return {
     climbName: currentItem.climb.name,

@@ -1,7 +1,11 @@
 import { defineConfig } from 'vite-plus';
 
 const shellQuote = (filePath: string) => `'${filePath.replaceAll("'", "'\\''")}'`;
-const isGeneratedFile = (filePath: string) => filePath.includes('/generated/');
+const isGeneratedFile = (filePath: string) =>
+  filePath.includes('/generated/') ||
+  filePath.includes('packages/board-renderer/wasm/pkg/') ||
+  filePath.endsWith('packages/mobile/public/wasm/board_renderer_wasm.js') ||
+  filePath.endsWith('packages/web/public/wasm/board_renderer_wasm.js');
 // Shipped SQLite definitions preserve their recorded bytes. Validate this file
 // without letting the staged formatter rewrite historical migration content.
 const isHistoricalMigrationSource = (filePath: string) =>
@@ -50,6 +54,9 @@ export default defineConfig({
     ignore: [
       'design/**',
       '**/generated/**',
+      'packages/board-renderer/wasm/pkg/**',
+      'packages/mobile/public/wasm/board_renderer_wasm.js',
+      'packages/web/public/wasm/board_renderer_wasm.js',
       'docs/quantum-board-geometry/catalogue-snapshot.json',
       '**/board-controller/**',
       'CHANGELOG.md',
@@ -76,6 +83,9 @@ export default defineConfig({
       'embedded/**',
       'design/**',
       '**/generated/**',
+      'packages/board-renderer/wasm/pkg/**',
+      'packages/mobile/public/wasm/board_renderer_wasm.js',
+      'packages/web/public/wasm/board_renderer_wasm.js',
       'packages/db/drizzle/**',
     ],
     options: {

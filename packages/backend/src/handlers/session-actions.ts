@@ -28,9 +28,13 @@ interface SessionNavigateBody {
 }
 
 function isValidNavigateBody(body: unknown): body is SessionNavigateBody {
-  if (typeof body !== 'object' || body === null) return false;
+  if (typeof body !== 'object' || body === null) {
+    return false;
+  }
   const candidate = body as Record<string, unknown>;
-  if (typeof candidate.sessionId !== 'string' || candidate.sessionId.length === 0) return false;
+  if (typeof candidate.sessionId !== 'string' || candidate.sessionId.length === 0) {
+    return false;
+  }
   return candidate.action === 'next' || candidate.action === 'previous';
 }
 
@@ -39,7 +43,9 @@ interface SessionTakeControlBody {
 }
 
 function isValidTakeControlBody(body: unknown): body is SessionTakeControlBody {
-  if (typeof body !== 'object' || body === null) return false;
+  if (typeof body !== 'object' || body === null) {
+    return false;
+  }
   const candidate = body as Record<string, unknown>;
   return typeof candidate.sessionId === 'string' && candidate.sessionId.length > 0;
 }
@@ -58,7 +64,9 @@ export async function handleSessionNavigate(req: IncomingMessage, res: ServerRes
   ensureWidgetRateLimitPruner();
   ensureSessionUserRateLimitPruner();
 
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'POST') {
     sendJson(res, 405, { success: false, error: 'Method not allowed' });
@@ -154,7 +162,9 @@ export async function handleSessionTakeControl(req: IncomingMessage, res: Server
   ensureWidgetRateLimitPruner();
   ensureSessionUserRateLimitPruner();
 
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'POST') {
     sendJson(res, 405, { success: false, error: 'Method not allowed' });

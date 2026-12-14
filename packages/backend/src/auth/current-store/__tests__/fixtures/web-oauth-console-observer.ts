@@ -38,7 +38,10 @@ export function installWebOAuthConsoleObserver() {
     snapshot: (): WebOAuthConsoleObservation => ({ ...counts }),
     restore(): void {
       // oxlint-disable-next-line no-console -- Restore only this test observer's own boundary.
-      if (console.warn === observedWarn) console.warn = originalWarn;
+      if (console.warn === observedWarn) {
+        // oxlint-disable-next-line no-console -- Restore only this test observer's own boundary.
+        console.warn = originalWarn;
+      }
     },
   };
 }

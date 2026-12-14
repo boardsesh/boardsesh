@@ -42,8 +42,9 @@ export async function handleCurrentStorePasswordLogin(
 ): Promise<void> {
   let secret: string;
   try {
-    if (process.env.DEBUG_SQL === 'true' || parseCutoffEnforcement(process.env.AUTH_CUTOFF_ENFORCEMENT) !== 'enforce')
+    if (process.env.DEBUG_SQL === 'true' || parseCutoffEnforcement(process.env.AUTH_CUTOFF_ENFORCEMENT) !== 'enforce') {
       throw new Error('Password authentication unavailable');
+    }
     secret = currentStoreRpcSecret(process.env);
   } catch {
     sendJson(response, 503, { error: 'disabled' });
@@ -71,17 +72,22 @@ export async function handleCurrentStorePasswordLogin(
     command = parsed.data;
     assertFresh(command.issuedAt);
   } catch (error) {
-    if (!response.destroyed)
+    if (!response.destroyed) {
       sendJson(response, 400, {
         error: error instanceof WebPasswordCommandError ? 'expired_request' : 'invalid_request',
       });
+    }
     return;
   }
   const callerGone = new AbortController();
   response.once('close', () => {
-    if (!response.writableFinished) callerGone.abort();
+    if (!response.writableFinished) {
+      callerGone.abort();
+    }
   });
-  if (response.destroyed) callerGone.abort();
+  if (response.destroyed) {
+    callerGone.abort();
+  }
   const base = {
     protocolVersion: AUTH_PROTOCOL_VERSION,
     operation: 'password',
@@ -94,7 +100,9 @@ export async function handleCurrentStorePasswordLogin(
     let attempt: PasswordLoginAttempt | undefined;
     let guess: Extract<PasswordGuessAdmission, { outcome: 'proceed' }> | undefined;
     try {
-      if (guards.gate.isFull()) throw new PasswordComparesSaturatedError();
+      if (guards.gate.isFull()) {
+        throw new PasswordComparesSaturatedError();
+      }
       attempt = await guards.limits.admit({ clientAddress: command.clientAddress });
       // Bound the whole command, including pool acquisition and snapshots. A
       // disconnected active caller retains its slot until the real work settles.
@@ -108,7 +116,9 @@ export async function handleCurrentStorePasswordLogin(
         } catch {
           admission = { outcome: 'proceed', settle: async () => {} };
         }
-        if (admission.outcome === 'refused') throw new RateLimitError(admission.retryAfterSeconds);
+        if (admission.outcome === 'refused') {
+          throw new RateLimitError(admission.retryAfterSeconds);
+        }
         guess = admission;
         requirePasswordLoginBudget(deadline);
         const credentials = database ?? (await getCredentialDatabase('private-registration-v1'));
@@ -117,7 +127,9 @@ export async function handleCurrentStorePasswordLogin(
           await authenticatePasswordBeforeEnforcement(credentials, policy, command, deadline),
         );
       }, callerGone.signal);
-      if (reply.outcome !== 'invalid_credentials') await attempt.giveBack();
+      if (reply.outcome !== 'invalid_credentials') {
+        await attempt.giveBack();
+      }
       const settling = guess;
       guess = undefined;
       await settling?.settle(
@@ -144,7 +156,9 @@ export async function handleCurrentStorePasswordLogin(
     ]);
     sendJson(response, authCommandReplyStatus(reply), reply);
   } catch (error) {
-    if (error instanceof PasswordCompareAbortedError) return;
+    if (error instanceof PasswordCompareAbortedError) {
+      return;
+    }
     if (error instanceof WebPasswordCommandError) {
       sendJson(response, 400, { error: 'expired_request' });
       return;
@@ -171,6 +185,8 @@ export async function handleCurrentStorePasswordLogin(
     logger.warn('[PasswordAuth] Command unavailable', { category: 'credential-service' });
     sendJson(response, 503, { ...base, code: 'unavailable' });
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }

@@ -33,7 +33,9 @@ function contrastRatio(first: string, second: string): number {
 /** OKLCH through the package's own maths, so the test and the palette share one copy. */
 function toOklch(hex: string): Oklch {
   const color = hexToOklch(hex);
-  if (!color) throw new Error(`not a hex colour: ${hex}`);
+  if (!color) {
+    throw new Error(`not a hex colour: ${hex}`);
+  }
   return color;
 }
 
@@ -141,7 +143,9 @@ describe('brand palette anchors', () => {
   it('keeps every opaque Material surface and label a pure grey', () => {
     for (const scheme of ['light', 'dark'] as const) {
       for (const [role, color] of Object.entries(materialSurfaces[scheme])) {
-        if (role === 'accent' || !color.startsWith('#')) continue;
+        if (role === 'accent' || !color.startsWith('#')) {
+          continue;
+        }
         const red = color.slice(1, 3);
         expect({ role, green: color.slice(3, 5), blue: color.slice(5, 7) }).toEqual({ role, green: red, blue: red });
       }

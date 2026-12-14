@@ -49,9 +49,15 @@ export type AssignedWorkoutTicks<Tick> = {
 };
 
 const sameClimb = (climb: AssignableWorkoutClimb, tick: AssignableWorkoutTick): boolean => {
-  if (climb.climbUuid !== tick.climbUuid || climb.angle !== tick.angle) return false;
-  if (climb.isMirror === undefined || climb.isMirror === null) return true;
-  if (tick.isMirror === undefined || tick.isMirror === null) return true;
+  if (climb.climbUuid !== tick.climbUuid || climb.angle !== tick.angle) {
+    return false;
+  }
+  if (climb.isMirror === undefined || climb.isMirror === null) {
+    return true;
+  }
+  if (tick.isMirror === undefined || tick.isMirror === null) {
+    return true;
+  }
   return climb.isMirror === tick.isMirror;
 };
 
@@ -80,14 +86,23 @@ export function assignWorkoutTicks<Tick extends AssignableWorkoutTick>(
     !!workout.offPlanTickUuids || workout.stages.some((stage) => stage.climbs.some((climb) => !!climb.tickUuids));
   if (hasTickMap) {
     const slotByTick = new Map<string, Tick[]>();
-    for (const slot of slots) for (const uuid of slot.climb.tickUuids ?? []) slotByTick.set(uuid, slot.ticks);
+    for (const slot of slots) {
+      for (const uuid of slot.climb.tickUuids ?? []) {
+        slotByTick.set(uuid, slot.ticks);
+      }
+    }
     const offPlanUuids = new Set(workout.offPlanTickUuids ?? []);
     for (const tick of sorted) {
       const slotTicks = slotByTick.get(tick.uuid);
-      if (slotTicks) slotTicks.push(tick);
+      if (slotTicks) {
+        slotTicks.push(tick);
+      }
       // An owner tick the answer doesn't name (logged after it was read) is off plan, not the crew's.
-      else if (offPlanUuids.has(tick.uuid) || tick.userId === workout.userId) offPlan.push(tick);
-      else crew.push(tick);
+      else if (offPlanUuids.has(tick.uuid) || tick.userId === workout.userId) {
+        offPlan.push(tick);
+      } else {
+        crew.push(tick);
+      }
     }
     return { byClimb, offPlan, crew };
   }
@@ -106,13 +121,19 @@ export function assignWorkoutTicks<Tick extends AssignableWorkoutTick>(
     const isOpen = (slot: Slot) => slot.ticks.length < slot.climb.reps.length && sameClimb(slot.climb, tick);
     const hasRoom = (slot: Slot) => isOpen(slot) && slot.ticks.length < slot.capacity;
     let openPosition = slots.findIndex((slot, position) => position >= lastSlotPosition && hasRoom(slot));
-    if (openPosition < 0) openPosition = slots.findIndex(hasRoom);
+    if (openPosition < 0) {
+      openPosition = slots.findIndex(hasRoom);
+    }
     if (openPosition < 0) {
       let lastMatching = -1;
       slots.forEach((slot, position) => {
-        if (sameClimb(slot.climb, tick)) lastMatching = position;
+        if (sameClimb(slot.climb, tick)) {
+          lastMatching = position;
+        }
       });
-      if (lastMatching >= 0 && isOpen(slots[lastMatching])) openPosition = lastMatching;
+      if (lastMatching >= 0 && isOpen(slots[lastMatching])) {
+        openPosition = lastMatching;
+      }
     }
     if (openPosition < 0) {
       offPlan.push(tick);

@@ -69,14 +69,20 @@ export function createLogbookSnapshotAdmission(limits: LogbookSnapshotAdmissionL
 
   function startRunning(build: boolean): PartnerAdmissionPermit {
     running += 1;
-    if (build) runningBuilds += 1;
+    if (build) {
+      runningBuilds += 1;
+    }
     let released = false;
     return {
       release() {
-        if (released) return;
+        if (released) {
+          return;
+        }
         released = true;
         running -= 1;
-        if (build) runningBuilds -= 1;
+        if (build) {
+          runningBuilds -= 1;
+        }
         while (waiting.length > 0 && running < limits.permits) {
           const next = waiting.shift() as (typeof waiting)[number];
           clearTimeout(next.deadline);
@@ -88,12 +94,18 @@ export function createLogbookSnapshotAdmission(limits: LogbookSnapshotAdmissionL
 
   return {
     tryBuild() {
-      if (running >= limits.permits || runningBuilds >= limits.buildPermits) return null;
+      if (running >= limits.permits || runningBuilds >= limits.buildPermits) {
+        return null;
+      }
       return startRunning(true);
     },
     acquireRead() {
-      if (running < limits.permits && waiting.length === 0) return Promise.resolve(startRunning(false));
-      if (waiting.length >= limits.queueLimit) return Promise.resolve(null);
+      if (running < limits.permits && waiting.length === 0) {
+        return Promise.resolve(startRunning(false));
+      }
+      if (waiting.length >= limits.queueLimit) {
+        return Promise.resolve(null);
+      }
       return new Promise((resolve) => {
         const waiter = {
           grant: resolve,
@@ -140,7 +152,9 @@ export function logbookPageReader(
           isNull(oauthConnections.revokedAt),
         ),
       );
-    if (!current) throw new PartnerConnectionEnded();
+    if (!current) {
+      throw new PartnerConnectionEnded();
+    }
     onMetadata(
       await readLogbookClimbMetadata(transaction, principal.userId, ticks, {
         includeSessions: principal.scopes.includes('sessions:read'),

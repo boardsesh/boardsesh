@@ -82,7 +82,9 @@ async function createCallbackAsyncIterator<T>(
 
   // Subscribe and await Redis channel setup before returning the iterator.
   const unsubscribe = await subscribe((value: T) => {
-    if (done) return;
+    if (done) {
+      return;
+    }
     if (pending.length > 0) {
       pending.shift()!({ value, done: false });
     } else {
@@ -101,11 +103,15 @@ async function createCallbackAsyncIterator<T>(
 
   const completedResult = (): IteratorResult<T> => ({ value: undefined as unknown as T, done: true });
   const close = (): void => {
-    if (done) return;
+    if (done) {
+      return;
+    }
     done = true;
     queue.length = 0;
     const result = completedResult();
-    for (const resolvePending of pending.splice(0)) resolvePending(result);
+    for (const resolvePending of pending.splice(0)) {
+      resolvePending(result);
+    }
     unsubscribe();
   };
 
@@ -114,7 +120,9 @@ async function createCallbackAsyncIterator<T>(
       if (queue.length > 0) {
         return { value: queue.shift()!, done: false };
       }
-      if (done) return completedResult();
+      if (done) {
+        return completedResult();
+      }
       return new Promise((resolve) => pending.push(resolve));
     },
     async return(_value?: unknown): Promise<IteratorResult<T>> {

@@ -16,15 +16,22 @@ export async function ensureJobSystemUser(
   kind: JobSystemUserKind,
   authority: JobSystemUserAuthority = { mode: 'legacy' },
 ): Promise<void> {
-  if (kind !== 'recommendations' && kind !== 'hold-classifier')
+  if (kind !== 'recommendations' && kind !== 'hold-classifier') {
     throw new Error('Batch system user authority unavailable');
-  if (!authority || typeof authority !== 'object') throw new Error('Batch system user authority unavailable');
+  }
+  if (!authority || typeof authority !== 'object') {
+    throw new Error('Batch system user authority unavailable');
+  }
   if (authority.mode === 'backend-staging') {
-    if (typeof authority.ensure !== 'function') throw new Error('Batch system user authority unavailable');
+    if (typeof authority.ensure !== 'function') {
+      throw new Error('Batch system user authority unavailable');
+    }
     await authority.ensure(kind);
     return;
   }
-  if (authority.mode !== 'legacy') throw new Error('Batch system user authority unavailable');
+  if (authority.mode !== 'legacy') {
+    throw new Error('Batch system user authority unavailable');
+  }
   const user = BATCH_SYSTEM_USERS[kind];
   await transact(async (transaction) => {
     await transaction.execute(sql`

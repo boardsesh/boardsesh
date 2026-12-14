@@ -236,7 +236,9 @@ describe('hosted gym OAuth boundaries', () => {
   it('requires explicit global-admin consent and refuses board-scoped admins', async () => {
     for (const boardType of [undefined, 'moonboard']) {
       const owner = await environment.createClimber();
-      if (boardType) await db.insert(communityRoles).values({ userId: owner.userId, role: 'admin', boardType });
+      if (boardType) {
+        await db.insert(communityRoles).values({ userId: owner.userId, role: 'admin', boardType });
+      }
       const client: TestClient = { clientId: CLIENT_ID, redirectUri: REDIRECT_URI, owner, answersConsentScreen: true };
       const authorization = await environment.authorize(
         client,
@@ -283,7 +285,9 @@ describe('hosted gym OAuth boundaries', () => {
       code_challenge: createHash('sha256').update(verifier).digest('base64url'),
       code_challenge_method: 'S256',
     });
-    if (scope !== undefined) query.set('scope', scope);
+    if (scope !== undefined) {
+      query.set('scope', scope);
+    }
     const response = await target.handler(
       new Request(`${TEST_CONFIGURATION.issuer}/oauth2/authorize?${query}`, {
         headers: { [TEST_SESSION_HEADER]: owner.sessionToken },
@@ -582,7 +586,9 @@ describe('hosted gym OAuth boundaries', () => {
     const lockMock = vi.spyOn(connectionLocks, 'lockPartnerConnection').mockImplementation(async (...arguments_) => {
       lockAttempts += 1;
       // The initial set_config SELECT has already established this snapshot.
-      if (lockAttempts === 2) noteSecondSnapshot();
+      if (lockAttempts === 2) {
+        noteSecondSnapshot();
+      }
       return originalLock(...arguments_);
     });
     const committedEffect = vi.fn();

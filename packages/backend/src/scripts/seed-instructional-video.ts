@@ -66,8 +66,9 @@ async function main(): Promise<void> {
     throw new Error('Tutorial hold geometry requires at least 28 normalized manual circles');
   }
   const dimensions = await sharp(photo).metadata();
-  if (dimensions.width !== photoWidth || dimensions.height !== photoHeight)
+  if (dimensions.width !== photoWidth || dimensions.height !== photoHeight) {
     throw new Error('Tutorial photo dimensions changed; review hold geometry');
+  }
   const photoHash = createHash('sha256').update(photo).digest('hex');
   const fixtureFingerprint = createHash('sha256')
     .update(photo)
@@ -181,7 +182,9 @@ async function main(): Promise<void> {
           ]
             .sort((left, right) => left - right)
             .join(',');
-    if (!sizeId || !setIds) throw new Error(`Dev image lacks tutorial ${configuration.type} catalogue`);
+    if (!sizeId || !setIds) {
+      throw new Error(`Dev image lacks tutorial ${configuration.type} catalogue`);
+    }
     const board = {
       uuid: `${namespace}${String(10 + index).padStart(12, '0')}`,
       name: `Tutorial ${configuration.name}`,
@@ -221,9 +224,13 @@ async function main(): Promise<void> {
           .from(schema.boardProductSizes)
           .where(and(eq(schema.boardProductSizes.boardType, 'spray'), eq(schema.boardProductSizes.id, wallIds.sizeId)))
           .limit(1);
-        if (!existingLayout && !existingSize) break;
+        if (!existingLayout && !existingSize) {
+          break;
+        }
         wallIds = await allocateWallIds(tx);
-        if (attempt === 999) throw new Error('Dev image spray catalogue sequence overlaps more than 1000 layouts');
+        if (attempt === 999) {
+          throw new Error('Dev image spray catalogue sequence overlaps more than 1000 layouts');
+        }
       }
       const { layoutId, sizeId } = wallIds;
       await createSprayWallCatalogueRows(tx, {
@@ -288,9 +295,13 @@ async function main(): Promise<void> {
           .from(schema.boardPlacements)
           .where(and(eq(schema.boardPlacements.boardType, 'spray'), inArray(schema.boardPlacements.id, holdIds)))
           .limit(1);
-        if (!existingHole && !existingPlacement) break;
+        if (!existingHole && !existingPlacement) {
+          break;
+        }
         holdIds = await allocateHoldIds(tx, holdDocument.holds.length);
-        if (attempt === 999) throw new Error('Dev image spray hold sequence overlaps more than 1000 allocation blocks');
+        if (attempt === 999) {
+          throw new Error('Dev image spray hold sequence overlaps more than 1000 allocation blocks');
+        }
       }
       for (const [index, hold] of holdDocument.holds.entries()) {
         const holdId = holdIds[index];
@@ -330,8 +341,9 @@ async function main(): Promise<void> {
     .from(schema.sprayWallVersions)
     .where(and(eq(schema.sprayWallVersions.wallId, wall.id), eq(schema.sprayWallVersions.versionNumber, 1)))
     .limit(1);
-  if (existingVersion?.photoKey !== photoKey || wall.holdCount !== holdDocument.holds.length)
+  if (existingVersion?.photoKey !== photoKey || wall.holdCount !== holdDocument.holds.length) {
     throw new Error('Tutorial media changed; add a reviewed fixture revision instead of overwriting the existing wall');
+  }
   const holds = await db
     .select()
     .from(schema.sprayWallHolds)
@@ -348,10 +360,11 @@ async function main(): Promise<void> {
         hold.source !== 'manual'
       );
     })
-  )
+  ) {
     throw new Error(
       'Tutorial manual hold geometry changed; add a reviewed fixture revision instead of replacing recorded holds',
     );
+  }
   const roleStates = [
     'STARTING',
     'STARTING',
@@ -461,7 +474,9 @@ async function main(): Promise<void> {
       )
       .orderBy(asc(schema.boardClimbs.uuid))
       .limit(16);
-    if (climbs.length === 0) throw new Error(`No published tutorial climbs for ${board.boardType}`);
+    if (climbs.length === 0) {
+      throw new Error(`No published tutorial climbs for ${board.boardType}`);
+    }
     climbSelections[board.boardType] = climbs;
     const [boardRow] = await db
       .select({ id: schema.userBoards.id })

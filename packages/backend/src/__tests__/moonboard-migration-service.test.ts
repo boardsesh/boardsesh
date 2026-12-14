@@ -86,8 +86,11 @@ it.each([
   ['empty', ''],
   ['equal to the shared key', SHARED_KEY],
 ])('fails closed before any login when the MoonBoard key is %s', async (_label, value) => {
-  if (value === undefined) delete process.env.MOONBOARD_CREDENTIALS_SECRET;
-  else vi.stubEnv('MOONBOARD_CREDENTIALS_SECRET', value);
+  if (value === undefined) {
+    delete process.env.MOONBOARD_CREDENTIALS_SECRET;
+  } else {
+    vi.stubEnv('MOONBOARD_CREDENTIALS_SECRET', value);
+  }
   const verify = vi.fn();
   const admit = vi.fn();
   const service = createMoonBoardMigrationService({

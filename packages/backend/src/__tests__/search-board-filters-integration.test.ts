@@ -173,14 +173,18 @@ beforeAll(async () => {
 
     dbReady = true;
   } catch (error) {
-    if (process.env.SKIP_TEST_INFRA === '1') return;
+    if (process.env.SKIP_TEST_INFRA === '1') {
+      return;
+    }
     throw error;
   }
 });
 
 describe('searchGyms multiBoardTypeOnly', () => {
   it('returns only gyms with two or more distinct board types', async () => {
-    if (!dbReady) return;
+    if (!dbReady) {
+      return;
+    }
     const uuids = gymUuids(await searchGyms({ multiBoardTypeOnly: true }));
     expect(uuids).toContain(GYM_A);
     expect(uuids).not.toContain(GYM_B);
@@ -188,7 +192,9 @@ describe('searchGyms multiBoardTypeOnly', () => {
   });
 
   it('returns all seeded gyms when unfiltered', async () => {
-    if (!dbReady) return;
+    if (!dbReady) {
+      return;
+    }
     const uuids = gymUuids(await searchGyms({}));
     expect(uuids).toEqual(expect.arrayContaining([GYM_A, GYM_B, GYM_C]));
   });
@@ -196,7 +202,9 @@ describe('searchGyms multiBoardTypeOnly', () => {
 
 describe('searchGyms board type + layout + size (single EXISTS)', () => {
   it('matches gyms owning one board that satisfies type AND layout AND size', async () => {
-    if (!dbReady) return;
+    if (!dbReady) {
+      return;
+    }
     const uuids = gymUuids(await searchGyms({ boardTypes: ['kilter'], layoutIds: [1], sizeIds: [11] }));
     // A and B both have a kilter / layout 1 / size 11 board; C is size 12.
     expect(uuids).toEqual(expect.arrayContaining([GYM_A, GYM_B]));
@@ -204,7 +212,9 @@ describe('searchGyms board type + layout + size (single EXISTS)', () => {
   });
 
   it('requires the size to match the SAME board as the type, not any board', async () => {
-    if (!dbReady) return;
+    if (!dbReady) {
+      return;
+    }
     const uuids = gymUuids(await searchGyms({ boardTypes: ['kilter'], sizeIds: [12] }));
     // Only C has a kilter / size 12 board. A's only size-12-less Kilter excludes it.
     expect(uuids).toContain(GYM_C);
@@ -215,14 +225,18 @@ describe('searchGyms board type + layout + size (single EXISTS)', () => {
 
 describe('searchBoards layout/size filters', () => {
   it('narrows standalone boards by sizeIds', async () => {
-    if (!dbReady) return;
+    if (!dbReady) {
+      return;
+    }
     const uuids = boardUuids(await searchBoards({ boardTypes: ['kilter'], sizeIds: [12] }));
     expect(uuids).toContain(BOARD_S2);
     expect(uuids).not.toContain(BOARD_S1);
   });
 
   it('narrows standalone boards by layoutIds', async () => {
-    if (!dbReady) return;
+    if (!dbReady) {
+      return;
+    }
     const uuids = boardUuids(await searchBoards({ boardTypes: ['kilter'], layoutIds: [2] }));
     expect(uuids).toContain(BOARD_S3);
     expect(uuids).not.toContain(BOARD_S1);

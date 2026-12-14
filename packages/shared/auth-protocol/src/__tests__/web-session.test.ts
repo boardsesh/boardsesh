@@ -31,11 +31,13 @@ describe('web session protocol', () => {
   });
 
   it('reads the mode as off unless it is exactly backend-staging', () => {
-    for (const mode of [undefined, '', 'legacy'])
+    for (const mode of [undefined, '', 'legacy']) {
       expect(webSessionMode({ CURRENT_STORE_WEB_SESSION_MODE: mode })).toBe('legacy');
+    }
     expect(webSessionMode({ CURRENT_STORE_WEB_SESSION_MODE: 'backend-staging' })).toBe('backend-staging');
-    for (const mode of ['on', 'Backend-Staging', ' backend-staging'])
+    for (const mode of ['on', 'Backend-Staging', ' backend-staging']) {
       expect(() => webSessionMode({ CURRENT_STORE_WEB_SESSION_MODE: mode })).toThrow();
+    }
   });
 
   it('lets a login ask for a session but never name its account', () => {
@@ -57,8 +59,9 @@ describe('web session protocol', () => {
       { userId: 'someone-else' },
       { presented: { kind: 'canonical-token', token: 'opaque', userId: 'someone-else' } },
       { presented: { kind: 'session-id', id: 'x' } },
-    ])
+    ]) {
       expect(passwordCommandSchema.safeParse({ ...login, webSession }).success).toBe(false);
+    }
   });
 
   it('returns the issued session only inside an authenticated reply', () => {

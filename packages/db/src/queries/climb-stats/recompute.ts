@@ -479,7 +479,9 @@ function dedupeKeys(keys: ClimbStatsKey[]): ClimbStatsKey[] {
  */
 export async function recomputeClimbStatsBulk(db: DrizzleDb, keys: ClimbStatsKey[]): Promise<void> {
   const distinct = dedupeKeys(keys);
-  if (distinct.length === 0) return;
+  if (distinct.length === 0) {
+    return;
+  }
 
   // Same non-owned quality blend as the single-key path; s.upstream_* are the
   // current stored values (this UPDATE never changes them).

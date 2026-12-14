@@ -83,7 +83,9 @@ export function foldCuratedStats(
   const rowsByKey = new Map<string, CuratedRow>();
   for (const stat of stats) {
     const lowerUuid = stat.climbUuid.toLowerCase();
-    if (deletedLowerUuids?.has(lowerUuid)) continue;
+    if (deletedLowerUuids?.has(lowerUuid)) {
+      continue;
+    }
     const key = `${lowerUuid}@${stat.angle}`;
     const officialDifficulty = guardDifficulty(stat.officialKilterDifficulty);
     const upstreamDifficulty = guardDifficulty(stat.currentDifficultyId);
@@ -159,8 +161,9 @@ async function loadCanonicalByLowerUuid(db: DrizzleDb, rows: readonly CuratedRow
           inArray(boardClimbAliases.aliasUuid, keys.slice(start, start + BATCH)),
         ),
       );
-    for (const { aliasUuid, canonicalUuid } of aliases)
+    for (const { aliasUuid, canonicalUuid } of aliases) {
       canonicalByLowerUuid.set(aliasUuid.toLowerCase(), canonicalUuid);
+    }
   }
   return canonicalByLowerUuid;
 }

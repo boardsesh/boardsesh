@@ -152,8 +152,11 @@ export async function sendCncPackReadyEmail(
       ),
       text: `${licenseeName}, the build plans for your ${boardLabel} are ready — DXFs for every panel, printable PDFs, a bill of materials and the build notes.\n\nDownload: ${orderUrl}\n\nLicence: ${licenceId}`,
     };
-    if (options.bounded) await sendBoundedCncNotification(mail);
-    else await getTransporter().sendMail(mail);
+    if (options.bounded) {
+      await sendBoundedCncNotification(mail);
+    } else {
+      await getTransporter().sendMail(mail);
+    }
     return true;
   } catch (error) {
     logger.warn('[cnc-email] Failed to send the pack-ready email:', error instanceof Error ? error.message : error);
@@ -212,8 +215,11 @@ export async function sendCncPackFailedAdminEmail(
       ),
       text: `${licenceId} (order ${String(orderId)}) failed after ${String(attempts)} attempts.\n\nWall: ${boardLabel}\nBuyer: ${licenseeEmail}\n\nLast error: ${lastError ?? 'no error recorded'}\n\n${orderUrl}`,
     };
-    if (options.bounded) await sendBoundedCncNotification(mail);
-    else await getTransporter().sendMail(mail);
+    if (options.bounded) {
+      await sendBoundedCncNotification(mail);
+    } else {
+      await getTransporter().sendMail(mail);
+    }
     return true;
   } catch (error) {
     logger.warn(

@@ -180,7 +180,9 @@ async function electLeaderFallback(
 
 /** Best-effort lookup of a connection's stable participantId. Null if there's no connection, or it has none. */
 async function lookupParticipantId(redis: Redis, connectionId: string | null): Promise<string | null> {
-  if (!connectionId) return null;
+  if (!connectionId) {
+    return null;
+  }
   try {
     const data = await redis.hgetall(KEYS.connection(connectionId));
     return data?.participantId || null;

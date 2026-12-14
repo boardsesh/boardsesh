@@ -77,7 +77,9 @@ async function firstUnknownAuroraField(
     .from(associations)
     .where(and(eq(associations.boardType, boardType), eq(associations.layoutId, layoutId)))
     .limit(1);
-  if (!layoutRow) return 'layoutId';
+  if (!layoutRow) {
+    return 'layoutId';
+  }
   const [sizeRow] = await executor
     .select({ layoutId: associations.layoutId })
     .from(associations)
@@ -158,8 +160,12 @@ export async function assertKnownBoardConfig(
   }
 
   if (boardType === 'quantum') {
-    if (!QUANTUM_RELEASED_LAYOUT_IDS.includes(layoutId)) throwUnknownBoardConfig('layoutId');
-    if (!isReleasedQuantumConfig(layoutId, productSizeId)) throwUnknownBoardConfig('sizeId');
+    if (!QUANTUM_RELEASED_LAYOUT_IDS.includes(layoutId)) {
+      throwUnknownBoardConfig('layoutId');
+    }
+    if (!isReleasedQuantumConfig(layoutId, productSizeId)) {
+      throwUnknownBoardConfig('sizeId');
+    }
     if (uniqueSetIds.length !== 1 || uniqueSetIds[0] !== QUANTUM_SET_ID) {
       throwUnknownBoardConfig(
         'setIds',

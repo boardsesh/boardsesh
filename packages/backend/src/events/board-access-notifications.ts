@@ -98,8 +98,12 @@ async function writeBoardAccessNotification(input: {
   requiredStatus: 'pending' | 'approved';
 }): Promise<string | null> {
   const { type, recipientId, actorId, boardUuid } = input;
-  if (recipientId === actorId) return null;
-  if ((await grantStatus(boardUuid, input.grantUserId)) !== input.requiredStatus) return null;
+  if (recipientId === actorId) {
+    return null;
+  }
+  if ((await grantStatus(boardUuid, input.grantUserId)) !== input.requiredStatus) {
+    return null;
+  }
   const uuid = crypto.randomUUID();
   const written = await db.transaction(async (transaction) => {
     // Only notification writers take this lock; never hold the board lock
@@ -118,7 +122,9 @@ async function writeBoardAccessNotification(input: {
         ),
       )
       .limit(1);
-    if (currentGrant?.status !== input.requiredStatus) return false;
+    if (currentGrant?.status !== input.requiredStatus) {
+      return false;
+    }
     if (type === 'board_access_requested') {
       const [existing] = await transaction
         .select({ uuid: dbSchema.notifications.uuid, createdAt: dbSchema.notifications.createdAt })
@@ -132,7 +138,9 @@ async function writeBoardAccessNotification(input: {
           ),
         )
         .limit(1);
-      if (existing && existing.createdAt >= currentGrant.createdAt) return false;
+      if (existing && existing.createdAt >= currentGrant.createdAt) {
+        return false;
+      }
     }
     await transaction
       .delete(dbSchema.notifications)
@@ -165,7 +173,9 @@ async function writeBoardAccessNotification(input: {
     }
     return true;
   });
-  if (!written) return null;
+  if (!written) {
+    return null;
+  }
   pubsub.publishNotificationEvent(recipientId, {
     notification: {
       uuid,

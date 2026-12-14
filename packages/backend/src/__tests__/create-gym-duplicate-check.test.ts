@@ -88,7 +88,9 @@ async function captureSimilarGyms(promise: Promise<unknown>): Promise<SimilarGym
     return null;
   } catch (error) {
     const extensions = (error as { extensions?: Record<string, unknown> }).extensions;
-    if (extensions?.code === 'GYM_SIMILAR_EXISTS') return extensions as SimilarGymsRefusal;
+    if (extensions?.code === 'GYM_SIMILAR_EXISTS') {
+      return extensions as SimilarGymsRefusal;
+    }
     throw error;
   }
 }
@@ -148,14 +150,18 @@ async function waitUntilQueued(operation: Promise<unknown>, lockType: 'advisory'
   );
   const deadline = Date.now() + 8_000;
   while (Date.now() < deadline) {
-    if (settled) throw new Error('The create finished before it queued behind the held lock');
+    if (settled) {
+      throw new Error('The create finished before it queued behind the held lock');
+    }
     const result = await db.execute(sql`
       SELECT count(*)::int AS waiting FROM pg_locks
       WHERE locktype = ${lockType} AND NOT granted
         AND pid IN (SELECT pid FROM pg_stat_activity WHERE datname = current_database())
     `);
     const [{ waiting }] = Array.from(result as Iterable<{ waiting: number }>);
-    if (waiting >= waiters) return;
+    if (waiting >= waiters) {
+      return;
+    }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   throw new Error('The create never queued behind the held lock');
@@ -179,7 +185,9 @@ let addedSlugIndex = false;
 
 beforeAll(async () => {
   const existing = await db.execute(sql`SELECT 1 FROM pg_indexes WHERE indexname = 'gyms_unique_slug'`);
-  if (Array.from(existing as Iterable<unknown>).length > 0) return;
+  if (Array.from(existing as Iterable<unknown>).length > 0) {
+    return;
+  }
   // Earlier files may have left gyms behind, duplicate slugs included.
   await db.execute(sql`TRUNCATE TABLE "gyms" RESTART IDENTITY CASCADE`);
   await db.execute(
@@ -189,7 +197,9 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  if (addedSlugIndex) await db.execute(sql`DROP INDEX IF EXISTS "gyms_unique_slug"`);
+  if (addedSlugIndex) {
+    await db.execute(sql`DROP INDEX IF EXISTS "gyms_unique_slug"`);
+  }
 });
 
 beforeEach(async () => {

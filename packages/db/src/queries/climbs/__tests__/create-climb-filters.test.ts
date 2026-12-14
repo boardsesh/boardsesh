@@ -49,7 +49,9 @@ function sqlToString<T>(fragment: SQL<T>): string {
       }
       if (chunk && typeof chunk === 'object' && 'value' in chunk) {
         const value = (chunk as { value: unknown }).value;
-        if (Array.isArray(value)) return value.join('');
+        if (Array.isArray(value)) {
+          return value.join('');
+        }
         return String(value);
       }
       if (chunk && typeof chunk === 'object' && 'name' in chunk) {

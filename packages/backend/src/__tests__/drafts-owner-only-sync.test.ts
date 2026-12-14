@@ -134,7 +134,9 @@ beforeEach(async () => {
     await db.execute(sql`INSERT INTO users (id, name, email)
       VALUES (${userId}, ${userId}, ${`${userId}@example.test`}) ON CONFLICT DO NOTHING`);
   }
-  for (const climb of CLIMBS) await insertClimb(climb);
+  for (const climb of CLIMBS) {
+    await insertClimb(climb);
+  }
 });
 
 afterEach(() => {
@@ -185,7 +187,9 @@ async function seedPrivateSetter(): Promise<void> {
     VALUES (${PRIVATE_SETTER_ID}, ${PRIVATE_SETTER_ID}, ${`${PRIVATE_SETTER_ID}@example.test`}) ON CONFLICT DO NOTHING`);
   await db.execute(sql`INSERT INTO user_profiles (user_id, is_private) VALUES (${PRIVATE_SETTER_ID}, true)
     ON CONFLICT (user_id) DO UPDATE SET is_private = true`);
-  for (const climb of PRIVATE_CLIMBS) await insertClimb(climb);
+  for (const climb of PRIVATE_CLIMBS) {
+    await insertClimb(climb);
+  }
 }
 
 describe("board sync for offline downloads: a private account's published climbs go to everyone", () => {

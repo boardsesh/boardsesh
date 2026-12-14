@@ -46,7 +46,9 @@ describe(`moonboard angle dedup migration replay (${MOONBOARD_DEDUP_REPLAY_MIGRA
   });
 
   afterAll(async () => {
-    if (db) await db.end().catch(() => {});
+    if (db) {
+      await db.end().catch(() => {});
+    }
     if (admin) {
       await admin.unsafe(`DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE)`).catch(() => {});
       await admin.end().catch(() => {});

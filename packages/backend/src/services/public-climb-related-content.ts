@@ -85,15 +85,21 @@ export function publicRelatedNearbyCacheKey(input: PublicRelatedNearbyInput): st
 }
 
 function nearbyBand(input: PublicClimbRelatedContentInput, target: PublicRelatedTarget) {
-  if (input.includeNearby === false || target.difficulty == null) return null;
+  if (input.includeNearby === false || target.difficulty == null) {
+    return null;
+  }
   const grades = getBoulderGradesForBoard(input.boardType as BoardName);
   const targetGrade = grades.find((grade) => grade.difficulty_id === target.difficulty);
-  if (!targetGrade) return null;
+  if (!targetGrade) {
+    return null;
+  }
   const targetVGrade = Number(targetGrade.v_grade.slice(1));
   const band = grades.filter((grade) => Math.abs(Number(grade.v_grade.slice(1)) - targetVGrade) <= 1);
   const minGrade = band[0]?.difficulty_id;
   const maxGrade = band.at(-1)?.difficulty_id;
-  if (minGrade == null || maxGrade == null) return null;
+  if (minGrade == null || maxGrade == null) {
+    return null;
+  }
   return {
     grade: targetGrade.difficulty_name,
     input: {
@@ -176,9 +182,13 @@ export class PublicClimbRelatedContentService {
   }
 
   private async readAdmitted(input: PublicClimbRelatedContentInput): Promise<PublicClimbRelatedContent> {
-    if (input.boardType === 'spray') return emptyPublicRelatedContent();
+    if (input.boardType === 'spray') {
+      return emptyPublicRelatedContent();
+    }
     const target = await this.dependencies.readTarget(input);
-    if (!target) return emptyPublicRelatedContent();
+    if (!target) {
+      return emptyPublicRelatedContent();
+    }
     const response = emptyPublicRelatedContent();
     await Promise.all([
       (async () => {
@@ -223,7 +233,9 @@ export class PublicClimbRelatedContentService {
           }
         } catch {
           response.similarStatus = 'unavailable';
-          if (response.nearbyStatus !== null) response.nearbyStatus = 'unavailable';
+          if (response.nearbyStatus !== null) {
+            response.nearbyStatus = 'unavailable';
+          }
           this.failures++;
           this.dependencies.reportFailure();
         }
@@ -253,7 +265,9 @@ export class PublicClimbRelatedContentService {
       return cached;
     }
     const joined = this.misses.get(key);
-    if (joined) return joined;
+    if (joined) {
+      return joined;
+    }
     if (this.misses.size >= PUBLIC_RELATED_MAX_MISSES) {
       this.rejected++;
       throw new Error('Public recommendation refresh capacity reached');
@@ -261,7 +275,9 @@ export class PublicClimbRelatedContentService {
     this.cacheMisses++;
     const started = build()
       .then(async (snapshot) => {
-        if (snapshot.nearbyUnavailable) throw new Error('Incomplete nearby recommendation snapshot');
+        if (snapshot.nearbyUnavailable) {
+          throw new Error('Incomplete nearby recommendation snapshot');
+        }
         try {
           await this.dependencies.writeCache(key, snapshot);
         } catch {

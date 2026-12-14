@@ -57,7 +57,9 @@ export function normalizeMoonBoardLogbook(snapshot: unknown): MoonLogRow[] {
   }
   const ids = new Set<string>();
   return value.response.logbook.map((row, index) => {
-    if (!row || typeof row !== 'object') throw new MoonBoardLogbookNeedsAttention('Invalid logbook record');
+    if (!row || typeof row !== 'object') {
+      throw new MoonBoardLogbookNeedsAttention('Invalid logbook record');
+    }
     const id = String(row.apiId);
     const angle = /^([0-9]+)°$/.exec(String(row.climbedAngle));
     const date = /^(\d{4}-\d{2}-\d{2})T00:00:00(?:\.0+)?$/.exec(String(row.dateClimbed));
@@ -291,7 +293,9 @@ export async function applyMoonBoardLogbook(
       const resolved = pending.map((row) => {
         const alias = catalogClimbUuid({ id: row.problemId });
         const canonical = byAlias.has(alias) ? terminalCanonicalUuid(alias, byAlias) : undefined;
-        if (!canonical) throw new MoonBoardLogbookNeedsAttention('An upstream problem has no canonical climb');
+        if (!canonical) {
+          throw new MoonBoardLogbookNeedsAttention('An upstream problem has no canonical climb');
+        }
         return { row, canonical };
       });
       // Validate the entire catalogue mapping before touching ticks or receipts.
@@ -309,7 +313,9 @@ export async function applyMoonBoardLogbook(
             ON s.board_type = c.board_type AND s.climb_uuid = c.uuid
             WHERE c.board_type = 'moonboard' AND c.uuid = k.uuid
             AND c.layout_id = k.layout_id AND s.angle = k.angle) <> 1`;
-        if (invalid.length) throw new MoonBoardLogbookNeedsAttention('Climb setup or angle does not resolve');
+        if (invalid.length) {
+          throw new MoonBoardLogbookNeedsAttention('Climb setup or angle does not resolve');
+        }
       }
       const dates = pending.map((row) => row.climbedAt.slice(0, 10)).sort();
       // Freeze candidates before any claim/insert. Otherwise one source receipt
@@ -326,7 +332,9 @@ export async function applyMoonBoardLogbook(
       const indexed = new Map<string, Candidate[]>();
       for (const candidate of candidates) {
         const canonical = terminalCanonicalUuid(candidate.climb_uuid, byAlias);
-        if (!canonical) continue;
+        if (!canonical) {
+          continue;
+        }
         const candidateKey = key(canonical, candidate.angle, candidate.climbed_date);
         const group = indexed.get(candidateKey) ?? [];
         group.push(candidate);
@@ -344,7 +352,9 @@ export async function applyMoonBoardLogbook(
         const candidate = matches[0];
         const tickUuid =
           candidate?.uuid ?? uuidv5(JSON.stringify(['moonboard-logbook', userId, accountId, row.entryId]), uuidv5.URL);
-        if (usedTicks.has(tickUuid)) throw new MoonBoardLogbookNeedsAttention('Two source entries resolve to one tick');
+        if (usedTicks.has(tickUuid)) {
+          throw new MoonBoardLogbookNeedsAttention('Two source entries resolve to one tick');
+        }
         usedTicks.add(tickUuid);
         return { row, canonical, candidate, tickUuid };
       });
@@ -357,7 +367,9 @@ export async function applyMoonBoardLogbook(
           const claim = await connection`UPDATE boardsesh_ticks SET climb_uuid = ${canonical},
             origin = CASE WHEN origin = 'native' THEN 'moonboard_import'::tick_origin ELSE origin END
             WHERE uuid = ${tickUuid} AND user_id = ${userId}`;
-          if (claim.count !== 1) throw new MoonBoardLogbookNeedsAttention('A matched tick is not this climber’s');
+          if (claim.count !== 1) {
+            throw new MoonBoardLogbookNeedsAttention('A matched tick is not this climber’s');
+          }
           claimed++;
           if (candidate.climb_uuid !== canonical) {
             changes.push({ boardType: 'moonboard', climbUuid: candidate.climb_uuid, angle: row.angle });
@@ -387,8 +399,12 @@ export async function applyMoonBoardLogbook(
       // Acquire the statistics row locks before writing list timestamps. Reuse
       // the recompute's guarded seed for missing alias rows and the worker's
       // existing grants. This extra pass is needed only when importing lists.
-      if (lists && changes.length) await recomputeClimbStatsBulk(db, changes);
-      if (lists) listResult = await applyMoonBoardLists(db, userId, accountId, lists, byAlias);
+      if (lists && changes.length) {
+        await recomputeClimbStatsBulk(db, changes);
+      }
+      if (lists) {
+        listResult = await applyMoonBoardLists(db, userId, accountId, lists, byAlias);
+      }
       // List writes can wait too. Stamp ticks afterwards, then recompute from a
       // fresh snapshot: merely re-dating the earlier aggregate could hide a
       // concurrent send whose own recompute was lost from the hourly self-heal.
@@ -402,10 +418,14 @@ export async function applyMoonBoardLogbook(
         await stampStatsForOfflineSync(db, changes);
       }
       await options.beforeCommit?.(connection);
-      if (options.dryRun) throw rollback;
+      if (options.dryRun) {
+        throw rollback;
+      }
     });
   } catch (error) {
-    if (error !== rollback) throw error;
+    if (error !== rollback) {
+      throw error;
+    }
   }
   return listResult
     ? { count: rows.length, inserted, claimed, lists: listResult }

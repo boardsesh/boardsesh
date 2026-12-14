@@ -60,8 +60,12 @@ vi.mock('../storage/s3', () => ({
   // bucket copies, exactly like the real one.
   copyObjectBetweenBuckets: vi.fn(
     async (source: string, sourceKey: string, destination: string, destinationKey: string) => {
-      if (!storedObjects.get(source)?.has(sourceKey)) return null;
-      if (!storedObjects.has(destination)) storedObjects.set(destination, new Set());
+      if (!storedObjects.get(source)?.has(sourceKey)) {
+        return null;
+      }
+      if (!storedObjects.has(destination)) {
+        storedObjects.set(destination, new Set());
+      }
       storedObjects.get(destination)!.add(destinationKey);
       return { key: destinationKey };
     },
@@ -144,7 +148,9 @@ function registerUploadedPhoto(wallUuid: string): string {
   const key = sprayWallPhotoKey(wallUuid, photoId);
   storedPhotoMetadata.set(key, { width: '1200', height: '900' });
   for (const bucket of ['private', 'media']) {
-    if (!storedObjects.has(bucket)) storedObjects.set(bucket, new Set());
+    if (!storedObjects.has(bucket)) {
+      storedObjects.set(bucket, new Set());
+    }
   }
   storedObjects.get('private')!.add(key);
   // The thumbnail variant the photo handler writes alongside the base object.
@@ -174,7 +180,9 @@ async function insertLeftoverResetDraft(wall: CreatedWall, photoId: string): Pro
 /** A wall with no photo and no version — the state an abandoned wizard leaves. */
 async function createWallOnly(): Promise<CreatedWall> {
   for (const bucket of ['private', 'media']) {
-    if (!storedObjects.has(bucket)) storedObjects.set(bucket, new Set());
+    if (!storedObjects.has(bucket)) {
+      storedObjects.set(bucket, new Set());
+    }
   }
   return (await sprayWallMutations.createSprayWall(
     {},

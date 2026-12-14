@@ -80,8 +80,12 @@ export function isBoardReadDenied(error: unknown): boolean {
     typeof candidate === 'object' &&
     candidate !== null &&
     (candidate as { extensions?: { code?: unknown } | null }).extensions?.code === 'NOT_FOUND';
-  if (Array.isArray(error)) return error.some(isNotFound);
-  if (typeof error !== 'object' || error === null) return false;
+  if (Array.isArray(error)) {
+    return error.some(isNotFound);
+  }
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
   const graphqlErrors = (error as { graphqlErrors?: unknown }).graphqlErrors;
   return isNotFound(error) || (Array.isArray(graphqlErrors) && graphqlErrors.some(isNotFound));
 }
@@ -318,7 +322,9 @@ export function useBoardPresence(
     let streamFailed = false;
     let unsubscribe: (() => void) | null = null;
     const cancelRetry = () => {
-      if (retryTimer !== null) clearTimeout(retryTimer);
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+      }
       retryTimer = null;
     };
     const disposeStream = () => {
@@ -328,7 +334,9 @@ export function useBoardPresence(
       release?.();
     };
     const retireReader = () => {
-      if (!isCurrent()) return;
+      if (!isCurrent()) {
+        return;
+      }
       isActive = false;
       cancelRetry();
       disposeStream();
@@ -448,14 +456,18 @@ export function useBoardPresence(
         });
     };
     const attachStream = () => {
-      if (!isCurrent()) return;
+      if (!isCurrent()) {
+        return;
+      }
       cancelRetry();
       disposeStream();
       streamFailed = false;
       const generation = streamGeneration;
       const isCurrentStream = () => isCurrent() && generation === streamGeneration;
       const onStreamError = (error: unknown) => {
-        if (!isCurrentStream()) return;
+        if (!isCurrentStream()) {
+          return;
+        }
         if (isBoardReadDenied(error)) {
           retireReader();
           return;
@@ -478,24 +490,32 @@ export function useBoardPresence(
         const release = client.subscribeNowPlaying(
           boardId,
           (event) => {
-            if (!isCurrentStream()) return;
+            if (!isCurrentStream()) {
+              return;
+            }
             retryAttempt = 0;
             const eventSeq = boardPresenceEventSeq(event);
             if (eventSeq !== null) {
               const previousObservedSeq = observedSeqRef.current;
               observedSeqRef.current = Math.max(previousObservedSeq, eventSeq);
-              if (hasSequenceBaseline && eventSeq > previousObservedSeq + 1) runCatchUp('gap');
+              if (hasSequenceBaseline && eventSeq > previousObservedSeq + 1) {
+                runCatchUp('gap');
+              }
               hasSequenceBaseline = true;
             }
             if (event.__typename === 'BoardLayersChanged') {
               observedLayersSeqRef.current = Math.max(observedLayersSeqRef.current, event.snapshot.seq);
             }
             const action = mapBoardPresenceEnvelopeToAction(event);
-            if (action) dispatch(action);
+            if (action) {
+              dispatch(action);
+            }
           },
           onStreamError,
           () => {
-            if (isCurrentStream()) retireReader();
+            if (isCurrentStream()) {
+              retireReader();
+            }
           },
           ...capabilityArgs,
         );
@@ -511,22 +531,27 @@ export function useBoardPresence(
       }
     };
     const refreshReader = (reason: BoardPresenceCatchUpReason) => {
-      if (!isCurrent()) return;
+      if (!isCurrent()) {
+        return;
+      }
       // Recheck retained historical display immediately, even if the network
       // catch-up stalls. Current climb, holder and sequence state stay intact.
       onRefreshRef.current?.();
-      if (streamFailed) attachStream();
+      if (streamFailed) {
+        attachStream();
+      }
       runCatchUp(reason);
     };
     catchUpRef.current = refreshReader;
 
     // Subscribe before fetching so a stale backfill cannot replace a live set.
     attachStream();
-    if (!isCurrent())
+    if (!isCurrent()) {
       return () => {
         cancelRetry();
         disposeStream();
       };
+    }
     const unsubscribeReconnect = client.onReconnect?.(() => refreshReader('reconnect'));
 
     void client
@@ -617,7 +642,9 @@ export function useBoardPresence(
 
   useEffect(() => {
     const layers = state.layers;
-    if (layers === null || layers.stale) return;
+    if (layers === null || layers.stale) {
+      return;
+    }
 
     const timer = boardPresenceTimerHost.setTimeout(() => {
       dispatch({ type: 'MARK_LAYERS_STALE', payload: { boardId: layers.boardId, seq: layers.seq } });
@@ -692,7 +719,9 @@ export function useBoardPresence(
   const reportLayers = useCallback(async (layers: readonly ReportBoardLayer[]): Promise<BoardLayersSnapshot | null> => {
     const activeBoardId = boardIdRef.current;
     const activeClient = clientRef.current;
-    if (activeBoardId === null || activeClient?.reportLayers == null) return null;
+    if (activeBoardId === null || activeClient?.reportLayers == null) {
+      return null;
+    }
     return activeClient.reportLayers(activeBoardId, layers);
   }, []);
 

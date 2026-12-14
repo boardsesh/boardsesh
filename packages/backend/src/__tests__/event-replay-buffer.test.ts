@@ -81,18 +81,24 @@ describe('event replay buffer excludes PlaybackStateChanged', () => {
   });
 
   afterAll(async () => {
-    if (redisOn) await redisClientManager.disconnect().catch(() => {});
+    if (redisOn) {
+      await redisClientManager.disconnect().catch(() => {});
+    }
   });
 
   afterEach(async () => {
-    if (!redisOn) return;
+    if (!redisOn) {
+      return;
+    }
     const { publisher } = redisClientManager.getClients();
     await publisher.del(`session:event-replay-flood:events`);
     await publisher.del(`session:event-replay-preseed:events`);
   });
 
   it('a flood of PlaybackStateChanged events does not evict a real queue event from the buffer', async () => {
-    if (!redisOn) return;
+    if (!redisOn) {
+      return;
+    }
     const sessionId = 'event-replay-flood';
 
     // A real queue mutation lands first...
@@ -112,7 +118,9 @@ describe('event replay buffer excludes PlaybackStateChanged', () => {
     const deadline = Date.now() + 5000;
     do {
       events = await pubsub.getEventsSince(sessionId, 0);
-      if (events.some((event) => event.__typename === 'QueueItemAdded')) break;
+      if (events.some((event) => event.__typename === 'QueueItemAdded')) {
+        break;
+      }
       await new Promise((resolve) => setTimeout(resolve, 25));
     } while (Date.now() < deadline);
 
@@ -127,7 +135,9 @@ describe('event replay buffer excludes PlaybackStateChanged', () => {
   });
 
   it('filters a pre-seeded PlaybackStateChanged buffer entry on read (mixed-version rollout defense)', async () => {
-    if (!redisOn) return;
+    if (!redisOn) {
+      return;
+    }
     const sessionId = 'event-replay-preseed';
     const { publisher } = redisClientManager.getClients();
     const bufferKey = `session:${sessionId}:events`;

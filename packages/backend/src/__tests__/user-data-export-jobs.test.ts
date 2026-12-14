@@ -52,7 +52,9 @@ vi.mock('../storage/s3', () => ({
     _contentType: string,
     options: { metadata?: Record<string, string> },
   ) => {
-    if (objects.has(key)) throw Object.assign(new Error('Exists'), { $metadata: { httpStatusCode: 412 } });
+    if (objects.has(key)) {
+      throw Object.assign(new Error('Exists'), { $metadata: { httpStatusCode: 412 } });
+    }
     objects.set(key, { body, metadata: options.metadata, lastModified: new Date() });
     return { key };
   },
@@ -209,7 +211,9 @@ describe('durable export producers and restricted workers', () => {
     expect((await requestUserDataExport(userId, 'kilter')).status).toBe('generating');
     const runs = await allRuns();
     expect(runs).toHaveLength(2);
-    for (const run of runs) await failRun(run.id);
+    for (const run of runs) {
+      await failRun(run.id);
+    }
     const declined = await requestUserDataExport(userId, 'kilter');
     expect(declined.status).toBe('failed');
     expect(declined.retryAt).toBe(declined.refreshAt);

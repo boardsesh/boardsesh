@@ -106,7 +106,9 @@ async function writeThrough(options: {
 }
 
 beforeEach(() => {
-  for (const mock of Object.values(jobs)) mock.mockReset();
+  for (const mock of Object.values(jobs)) {
+    mock.mockReset();
+  }
   vi.unstubAllEnvs();
 });
 
@@ -182,9 +184,13 @@ describe('batch family registration', () => {
       expect(family.options.retryBackoff).toBe(true);
     }
     // A nightly run must give up before the next night's run is due.
-    for (const family of nightly) expect(family.options.deadlineSeconds).toBeLessThan(24 * 60 * 60);
+    for (const family of nightly) {
+      expect(family.options.deadlineSeconds).toBeLessThan(24 * 60 * 60);
+    }
     // A weekly run gets six days, so it still ends before the next Monday.
-    for (const family of weekly) expect(family.options.deadlineSeconds).toBeLessThanOrEqual(6 * 24 * 60 * 60);
+    for (const family of weekly) {
+      expect(family.options.deadlineSeconds).toBeLessThanOrEqual(6 * 24 * 60 * 60);
+    }
     expect(refreshRecommendationsFamily.options).toMatchObject({
       expireInSeconds: 1200,
       retryLimit: 2,
@@ -796,7 +802,9 @@ describe('execute', () => {
         .map(([, options]) => options.properties ?? {})
         .filter((properties) => properties.month === '2025-09' && properties.list === 'climbers');
       expect(retiredClimbers).toHaveLength(10);
-      for (const properties of retiredClimbers) expect(properties.climberName).toBeNull();
+      for (const properties of retiredClimbers) {
+        expect(properties.climberName).toBeNull();
+      }
       expect(retiredClimbers[0]).toMatchObject({ rank: 1, empty: false, named: false, sends: 7 });
     });
   });

@@ -105,9 +105,13 @@ function defineTool<Shape extends z.ZodRawShape>(options: {
   ): Promise<GymMcpAuthorizedAction> => {
     const parsed = options.schema.parse(arguments_);
     const prepared = await options.authorize?.(parsed, context, replay);
-    if (prepared) return prepared;
+    if (prepared) {
+      return prepared;
+    }
     const run = options.run;
-    if (!run) throw new Error('Gym tool execution was not prepared.');
+    if (!run) {
+      throw new Error('Gym tool execution was not prepared.');
+    }
     return (execute = executeGymDocument) => run(parsed, context, execute);
   };
   return {
@@ -144,7 +148,9 @@ function documentTool<Shape extends z.ZodRawShape>(options: {
     replay: boolean,
   ) {
     const gymUuid: unknown = (arguments_ as GymOperationArguments).gymUuid;
-    if (typeof gymUuid !== 'string' || !context.userId) throw new Error('Authenticated gym identity required.');
+    if (typeof gymUuid !== 'string' || !context.userId) {
+      throw new Error('Authenticated gym identity required.');
+    }
     const gym = options.authority
       ? await resolveGymForTool(
           gymUuid,
@@ -157,15 +163,22 @@ function documentTool<Shape extends z.ZodRawShape>(options: {
     const normalized = { ...arguments_, gymUuid: gym.uuid };
     for (const child of options.children ?? []) {
       const childUuid: unknown = (normalized as GymOperationArguments)[child];
-      if (typeof childUuid !== 'string') continue;
-      if (child === 'boardUuid' || child === 'rootBoardUuid')
+      if (typeof childUuid !== 'string') {
+        continue;
+      }
+      if (child === 'boardUuid' || child === 'rootBoardUuid') {
         await assertBoardInGym(childUuid, gym.id, context.userId, replay && options.name === 'delete_gym_board');
-      else if (child === 'kioskUuid')
+      } else if (child === 'kioskUuid') {
         await assertKioskInGym(childUuid, gym.id, replay && options.name === 'delete_gym_kiosk');
-      else if (child === 'reportUuid') await assertReportInGym(childUuid, gym.id, context.userId);
-      else await assertCommentInGym(childUuid, gym.uuid, replay && options.name === 'delete_gym_comment');
+      } else if (child === 'reportUuid') {
+        await assertReportInGym(childUuid, gym.id, context.userId);
+      } else {
+        await assertCommentInGym(childUuid, gym.uuid, replay && options.name === 'delete_gym_comment');
+      }
     }
-    if (replay) await assertGymReplayPermission(options.name, normalized, gym, context);
+    if (replay) {
+      await assertGymReplayPermission(options.name, normalized, gym, context);
+    }
     return normalized;
   }
   const tool = defineTool({

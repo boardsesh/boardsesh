@@ -18,7 +18,9 @@ const holeKey = (point: { x: number; y: number }) => `${point.x}:${point.y}`;
  * stale pairs behind, and those are pruned here rather than failing the layout.
  */
 export function readLedPairs(candidate: unknown, ledPositions: readonly LedPosition[]): SprayLedPair[] | null {
-  if (!Array.isArray(candidate) || candidate.length > MAX_LED_POSITIONS) return null;
+  if (!Array.isArray(candidate) || candidate.length > MAX_LED_POSITIONS) {
+    return null;
+  }
   const known = new Set(ledPositions.map((led) => led.id));
   const used = new Set<string>();
   const pairs: SprayLedPair[] = [];
@@ -29,10 +31,13 @@ export function readLedPairs(candidate: unknown, ledPositions: readonly LedPosit
       typeof entry[0] !== 'string' ||
       typeof entry[1] !== 'string' ||
       entry[0] === entry[1]
-    )
+    ) {
       return null;
+    }
     const [first, second] = entry as [string, string];
-    if (!known.has(first) || !known.has(second) || used.has(first) || used.has(second)) continue;
+    if (!known.has(first) || !known.has(second) || used.has(first) || used.has(second)) {
+      continue;
+    }
     used.add(first);
     used.add(second);
     pairs.push([first, second]);
@@ -43,13 +48,19 @@ export function readLedPairs(candidate: unknown, ledPositions: readonly LedPosit
 /** The pairs a layout has now: its saved list, or a "sides" placement's default pairs. */
 export function ledPairs(layout: TnutLayout): SprayLedPair[] {
   const leds = layout.ledPositions ?? [];
-  if (layout.ledGroups) return readLedPairs(layout.ledGroups, leds) ?? [];
-  if (layout.ledPlacement !== 'sides') return [];
+  if (layout.ledGroups) {
+    return readLedPairs(layout.ledGroups, leds) ?? [];
+  }
+  if (layout.ledPlacement !== 'sides') {
+    return [];
+  }
   const generatedHoles = new Map(generateLedPositions(layout).map((led) => [led.id, led.hole]));
   const byHole = new Map<string, string[]>();
   for (const led of leds) {
     const hole = led.hole ?? generatedHoles.get(led.id);
-    if (!hole) continue;
+    if (!hole) {
+      continue;
+    }
     const key = holeKey(hole);
     byHole.set(key, [...(byHole.get(key) ?? []), led.id]);
   }
@@ -59,8 +70,12 @@ export function ledPairs(layout: TnutLayout): SprayLedPair[] {
 /** The other LED of `id`'s pair, if it has one. */
 export function ledPartner(pairs: readonly SprayLedPair[], id: string): string | null {
   for (const [first, second] of pairs) {
-    if (first === id) return second;
-    if (second === id) return first;
+    if (first === id) {
+      return second;
+    }
+    if (second === id) {
+      return first;
+    }
   }
   return null;
 }
@@ -72,7 +87,9 @@ export function separateLedPair(layout: TnutLayout, id: string): TnutLayout {
 
 /** Make two LEDs one unit, taking each out of any pair it was in. */
 export function groupLedPair(layout: TnutLayout, first: string, second: string): TnutLayout {
-  if (first === second) return layout;
+  if (first === second) {
+    return layout;
+  }
   const others = ledPairs(layout).filter(
     ([pairFirst, pairSecond]) => ![first, second].includes(pairFirst) && ![first, second].includes(pairSecond),
   );
@@ -83,9 +100,13 @@ export function groupLedPair(layout: TnutLayout, first: string, second: string):
 export function withLedPartners(ids: readonly string[], pairs: readonly SprayLedPair[], wired: ReadonlySet<string>) {
   const result: string[] = [];
   for (const id of ids) {
-    if (!result.includes(id)) result.push(id);
+    if (!result.includes(id)) {
+      result.push(id);
+    }
     const partner = ledPartner(pairs, id);
-    if (partner && !result.includes(partner) && !wired.has(partner)) result.push(partner);
+    if (partner && !result.includes(partner) && !wired.has(partner)) {
+      result.push(partner);
+    }
   }
   return result;
 }
@@ -106,8 +127,12 @@ export function keepLedPairsFromOlderApp(
   incomingHadPairs: boolean,
   stored: TnutLayout | null,
 ): TnutLayout {
-  if (incomingHadPairs || stored?.ledGroups === undefined) return incoming;
-  if (olderAppRebuiltLeds(incoming, stored)) return incoming;
+  if (incomingHadPairs || stored?.ledGroups === undefined) {
+    return incoming;
+  }
+  if (olderAppRebuiltLeds(incoming, stored)) {
+    return incoming;
+  }
   return { ...incoming, ledGroups: readLedPairs(stored.ledGroups, incoming.ledPositions ?? []) ?? [] };
 }
 

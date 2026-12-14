@@ -28,10 +28,14 @@ describe('session event sampling', () => {
     const sampler = createSessionEventSampler(() => excludedSessionId);
 
     for (let render = 0; render < 100; render += 1) {
-      for (const name of impressionNames) expect(sampler(name).included).toBe(false);
+      for (const name of impressionNames) {
+        expect(sampler(name).included).toBe(false);
+      }
     }
     const relaunchedSampler = createSessionEventSampler(() => excludedSessionId);
-    for (const name of impressionNames) expect(relaunchedSampler(name).included).toBe(false);
+    for (const name of impressionNames) {
+      expect(relaunchedSampler(name).included).toBe(false);
+    }
   });
 
   it('uses the current SDK session without remembering an earlier decision', () => {
@@ -54,7 +58,9 @@ describe('session event sampling', () => {
 
     for (let index = 0; index < 10_000; index += 1) {
       sessionId = `session-${index}`;
-      if (sampler(SHARED_EVENTS.PlayDrawerActionsShown).included) includedSessions += 1;
+      if (sampler(SHARED_EVENTS.PlayDrawerActionsShown).included) {
+        includedSessions += 1;
+      }
     }
 
     expect(includedSessions).toBeGreaterThan(800);

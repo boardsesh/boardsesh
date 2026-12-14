@@ -212,11 +212,15 @@ class RoomManager {
    */
   async shutdown(): Promise<void> {
     await this.flushPendingWrites();
-    for (const timer of this.sessionGraceTimers.values()) clearTimeout(timer);
+    for (const timer of this.sessionGraceTimers.values()) {
+      clearTimeout(timer);
+    }
     this.sessionGraceTimers.clear();
     for (const participants of this.sessionParticipants.values()) {
       for (const participant of participants.values()) {
-        if (participant.reconnectTimer) clearTimeout(participant.reconnectTimer);
+        if (participant.reconnectTimer) {
+          clearTimeout(participant.reconnectTimer);
+        }
       }
     }
     await shutdownDistributedState();
@@ -252,7 +256,9 @@ class RoomManager {
    */
   noteBoardWriter(connectionId: string, boardId: number, emitterId: string, layerClaimToken?: string): boolean {
     const client = this.clients.get(connectionId);
-    if (!client || client.boardWriterCleanupStarted) return false;
+    if (!client || client.boardWriterCleanupStarted) {
+      return false;
+    }
     client.boardWriterEmitter = { boardId, emitterId, layerClaimToken };
     return true;
   }
@@ -280,9 +286,13 @@ class RoomManager {
     // roster commit can be accepted while this cleanup is between awaits (or
     // before removeClient deletes the record); its post-commit note then fails
     // and compensates the exact connection claim itself.
-    if (client) client.boardWriterCleanupStarted = true;
+    if (client) {
+      client.boardWriterCleanupStarted = true;
+    }
     const note = client?.boardWriterEmitter;
-    if (!note) return;
+    if (!note) {
+      return;
+    }
     const sessionId = client?.sessionId ?? null;
     try {
       const seq = await pubsub.clearBoardWriterIf(String(note.boardId), note.emitterId, note.layerClaimToken);
@@ -376,7 +386,9 @@ class RoomManager {
 
   markClientClosing(connectionId: string): boolean {
     const client = this.clients.get(connectionId);
-    if (!client) return false;
+    if (!client) {
+      return false;
+    }
     client.isClosing = true;
     return client.sessionId !== null;
   }
@@ -431,7 +443,9 @@ class RoomManager {
     }
 
     const sessionClientIds = this.sessions.get(sessionId);
-    if (!sessionClientIds) return [];
+    if (!sessionClientIds) {
+      return [];
+    }
     const users: SessionUser[] = [];
     for (const clientId of sessionClientIds) {
       const client = this.clients.get(clientId);
@@ -468,10 +482,14 @@ class RoomManager {
       return this.distributedState.getSessionLeader(sessionId);
     }
     const clients = this.sessions.get(sessionId);
-    if (!clients) return null;
+    if (!clients) {
+      return null;
+    }
     for (const clientId of clients) {
       const client = this.clients.get(clientId);
-      if (client?.isLeader) return clientId;
+      if (client?.isLeader) {
+        return clientId;
+      }
     }
     return null;
   }
@@ -549,7 +567,9 @@ class RoomManager {
       },
       compareAndSet: async (expectedRevision, nextDoc, minimumRevision) => {
         const stored = local.get(sessionId) ?? { revision: 0, doc: '' };
-        if (stored.revision !== expectedRevision) return { ok: false, ...stored };
+        if (stored.revision !== expectedRevision) {
+          return { ok: false, ...stored };
+        }
         const committed = { revision: Math.max(stored.revision + 1, minimumRevision), doc: nextDoc };
         local.set(sessionId, committed);
         return { ok: true, ...committed };
@@ -566,7 +586,9 @@ class RoomManager {
    * No-op for empty climbUuids (e.g. wall cleared with item: null).
    */
   async pushRecentClimb(sessionId: string, climbUuid: string): Promise<void> {
-    if (!climbUuid) return;
+    if (!climbUuid) {
+      return;
+    }
     if (this.distributedState) {
       await this.distributedState.pushRecentClimb(sessionId, climbUuid);
       return;
@@ -581,7 +603,9 @@ class RoomManager {
    * Used by `confirmClimbOnWall`'s correlation check.
    */
   async isRecentClimb(sessionId: string, climbUuid: string): Promise<boolean> {
-    if (!climbUuid) return false;
+    if (!climbUuid) {
+      return false;
+    }
     if (this.distributedState) {
       return this.distributedState.isRecentClimb(sessionId, climbUuid);
     }
@@ -789,9 +813,13 @@ class RoomManager {
     let emptySessions = 0;
     let participants = 0;
     for (const connections of this.sessions.values()) {
-      if (connections.size === 0) emptySessions += 1;
+      if (connections.size === 0) {
+        emptySessions += 1;
+      }
     }
-    for (const sessionParticipants of this.sessionParticipants.values()) participants += sessionParticipants.size;
+    for (const sessionParticipants of this.sessionParticipants.values()) {
+      participants += sessionParticipants.size;
+    }
     return {
       clients: this.clients.size,
       sessions: this.sessions.size,
@@ -804,12 +832,16 @@ class RoomManager {
 
   async refreshActiveSessionTTLs(): Promise<void> {
     const store = this.redisStore;
-    if (!store) return;
+    if (!store) {
+      return;
+    }
 
     const activeSessions = Array.from(this.sessions)
       .filter(([, connections]) => connections.size > 0)
       .map(([sessionId]) => sessionId);
-    if (activeSessions.length === 0) return;
+    if (activeSessions.length === 0) {
+      return;
+    }
 
     logger.info(`[RoomManager] Refreshing TTL for ${activeSessions.length} active sessions`);
 

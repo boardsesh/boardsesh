@@ -276,9 +276,13 @@ export function convertLitUpHoldsMapToMoonBoardHolds(litUpHoldsMap: LitUpHoldsMa
   const sortedEntries = Object.entries(litUpHoldsMap).sort(([leftId], [rightId]) => Number(leftId) - Number(rightId));
   for (const [holdId, hold] of sortedEntries) {
     const coordinate = holdIdToCoordinate(Number(holdId));
-    if (hold.state === 'STARTING') holds.start.push(coordinate);
-    else if (hold.state === 'HAND') holds.hand.push(coordinate);
-    else if (hold.state === 'FINISH') holds.finish.push(coordinate);
+    if (hold.state === 'STARTING') {
+      holds.start.push(coordinate);
+    } else if (hold.state === 'HAND') {
+      holds.hand.push(coordinate);
+    } else if (hold.state === 'FINISH') {
+      holds.finish.push(coordinate);
+    }
   }
   return holds;
 }

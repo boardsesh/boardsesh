@@ -132,17 +132,23 @@ async function graphqlFetch<T>(query: string, variables?: Record<string, unknown
   // 'syncClimbs' (capital S after 'syncClimb'), so ordering is unambiguous.
   if (query.includes('syncClimbStats')) {
     const result = await syncQueries.syncClimbStats(undefined, resolverArgs, ctx());
-    for (const document of result.documents) assertDocumentColumns(document, STATS_COLUMNS);
+    for (const document of result.documents) {
+      assertDocumentColumns(document, STATS_COLUMNS);
+    }
     return { syncClimbStats: result } as T;
   }
   if (query.includes('syncClimbGrades')) {
     const result = await syncQueries.syncClimbGrades(undefined, resolverArgs, ctx());
-    for (const document of result.documents) assertDocumentColumns(document, GRADES_COLUMNS);
+    for (const document of result.documents) {
+      assertDocumentColumns(document, GRADES_COLUMNS);
+    }
     return { syncClimbGrades: result } as T;
   }
   if (query.includes('syncClimbs')) {
     const result = await syncQueries.syncClimbs(undefined, resolverArgs, ctx());
-    for (const document of result.documents) assertDocumentColumns(document, CLIMB_COLUMNS);
+    for (const document of result.documents) {
+      assertDocumentColumns(document, CLIMB_COLUMNS);
+    }
     return { syncClimbs: result } as T;
   }
   const fieldMatch = query.match(/\{\s*\n?\s*(sync[A-Za-z]+)\(/);
@@ -329,7 +335,9 @@ function leafPagesOutOfKeyOrder(filePath: string, table: string): { backwardStep
     ).map((row) => row.pageno);
     let backwardSteps = 0;
     for (let index = 1; index < leafPageNumbers.length; index += 1) {
-      if (leafPageNumbers[index] < leafPageNumbers[index - 1]) backwardSteps += 1;
+      if (leafPageNumbers[index] < leafPageNumbers[index - 1]) {
+        backwardSteps += 1;
+      }
     }
     return { backwardSteps, leafPages: leafPageNumbers.length };
   } finally {
@@ -1361,7 +1369,9 @@ describe('board_climb_grades snapshot artifact', () => {
     const primaryPool = createPool();
     const singleConnectionObserverView = new Proxy(primaryPool, {
       get(target, property) {
-        if (property === 'options') return { ...target.options, max: 1 };
+        if (property === 'options') {
+          return { ...target.options, max: 1 };
+        }
         return Reflect.get(target, property, target);
       },
     });
@@ -1707,8 +1717,11 @@ describe('artifact shapes', () => {
   describe('SNAPSHOT_ARTIFACT_SHAPE', () => {
     const originalValue = process.env.SNAPSHOT_ARTIFACT_SHAPE;
     afterEach(() => {
-      if (originalValue === undefined) delete process.env.SNAPSHOT_ARTIFACT_SHAPE;
-      else process.env.SNAPSHOT_ARTIFACT_SHAPE = originalValue;
+      if (originalValue === undefined) {
+        delete process.env.SNAPSHOT_ARTIFACT_SHAPE;
+      } else {
+        process.env.SNAPSHOT_ARTIFACT_SHAPE = originalValue;
+      }
     });
 
     async function exportWithConfiguredShape(fileName: string): Promise<string> {
@@ -1735,7 +1748,9 @@ describe('artifact shapes', () => {
       process.env.SNAPSHOT_ARTIFACT_SHAPE = '1';
       const rolledBackStorage = readArtifactStorage(await exportWithConfiguredShape('rolled-back.db'));
       expect(rolledBackStorage.withoutRowid.board_climbs).toBe(false);
-      for (const indexName of SECONDARY_INDEXES) expect(rolledBackStorage.indexes).toContain(indexName);
+      for (const indexName of SECONDARY_INDEXES) {
+        expect(rolledBackStorage.indexes).toContain(indexName);
+      }
     });
 
     it('refuses an unknown value before it creates a file', async () => {

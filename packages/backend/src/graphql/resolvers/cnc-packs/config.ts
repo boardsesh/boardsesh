@@ -207,7 +207,9 @@ export async function resolveArtworkAssets(
   // build. Refused here rather than in the configurator, because the
   // configurator only hides the option.
   for (const item of artwork) {
-    if (!item.assetId) continue;
+    if (!item.assetId) {
+      continue;
+    }
     const asset = owned.get(item.assetId);
     const kind = asset ? artworkKindForMime(asset.mime) : null;
     if (kind === null || !isAllowedArtworkKind(kind)) {

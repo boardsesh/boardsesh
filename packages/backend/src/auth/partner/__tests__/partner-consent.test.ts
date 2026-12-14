@@ -172,7 +172,9 @@ async function connectionOf(climber: { userId: string }, client: TestClient) {
 
 async function grantsOf(climber: { userId: string }, client: TestClient) {
   const connection = await connectionOf(climber, client);
-  if (!connection) return [];
+  if (!connection) {
+    return [];
+  }
   return db.select().from(oauthGrants).where(eq(oauthGrants.connectionId, connection.id));
 }
 
@@ -489,7 +491,9 @@ describe('partner consent', () => {
                   matcher: (context) => context.path === '/oauth2/consent',
                   handler: createAuthMiddleware(async () => {
                     arrived += 1;
-                    if (arrived === 2) releaseBoth();
+                    if (arrived === 2) {
+                      releaseBoth();
+                    }
                     await bothArrived;
                   }),
                 },
@@ -689,8 +693,12 @@ describe('partner consent', () => {
       const client = await consentClient({ policy: { maxActiveConnections: 1, maxNewConnectionsPerDay: 1 } });
       const throwaways = await Promise.all([webClimber(), webClimber(), webClimber()]);
       const pending = [];
-      for (const throwaway of throwaways) pending.push(await approve(throwaway, client));
-      for (const throwaway of throwaways) expect((await connectionOf(throwaway, client)).connectedAt).toBeNull();
+      for (const throwaway of throwaways) {
+        pending.push(await approve(throwaway, client));
+      }
+      for (const throwaway of throwaways) {
+        expect((await connectionOf(throwaway, client)).connectedAt).toBeNull();
+      }
 
       // A real climber still gets the one place.
       const real = await webClimber();
@@ -767,7 +775,9 @@ describe('partner consent', () => {
                 matcher: (context: { path?: string }) => context.path === '/oauth2/token',
                 handler: createAuthMiddleware(async () => {
                   arrived += 1;
-                  if (arrived === 2) releaseBoth();
+                  if (arrived === 2) {
+                    releaseBoth();
+                  }
                   await bothArrived;
                 }),
               },
@@ -809,7 +819,9 @@ describe('partner consent', () => {
   describe('remembered consent', () => {
     /** Where authorize sent the browser: the consent screen, or the app with a code or an error. */
     function outcomeOf(location: string) {
-      if (location.startsWith(`${TEST_OAUTH_OPTIONS.consentPage}?`)) return 'consent screen';
+      if (location.startsWith(`${TEST_OAUTH_OPTIONS.consentPage}?`)) {
+        return 'consent screen';
+      }
       const answer = new URL(location).searchParams;
       return answer.get('code') ? 'code' : answer.get('error');
     }
@@ -1102,7 +1114,9 @@ describe('partner consent', () => {
         const blocked = await db.execute(
           sql`select pid from pg_stat_activity where wait_event_type = 'Lock' and application_name = ${READ_ONLY_PROOF_APPLICATION_NAME}`,
         );
-        if (blocked.length > 0) return;
+        if (blocked.length > 0) {
+          return;
+        }
         await new Promise((resolve) => setTimeout(resolve, 25));
       }
       throw new Error('Expected a blocked partner request.');

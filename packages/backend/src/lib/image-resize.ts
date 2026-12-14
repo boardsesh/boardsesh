@@ -22,7 +22,9 @@ export const MUTABLE_IMAGE_CACHE_CONTROL = 'public, max-age=86400';
  * caller serves the original image (back-compat).
  */
 export function parseSizeParam(raw: string | null | undefined): AllowedImageSize | null {
-  if (!raw) return null;
+  if (!raw) {
+    return null;
+  }
   const parsed = Number(raw);
   return (ALLOWED_IMAGE_SIZES as readonly number[]).includes(parsed) ? (parsed as AllowedImageSize) : null;
 }
@@ -118,18 +120,27 @@ const STORED_FORMAT_BY_MIME_TYPE: Record<string, 'jpeg' | 'png' | 'webp' | 'gif'
  */
 export async function reencodeUploadedImage(input: Buffer, mimeType: string): Promise<Buffer> {
   const format = STORED_FORMAT_BY_MIME_TYPE[mimeType];
-  if (!format) throw new UndecodableImageError(new Error(`Unsupported image type ${mimeType}`));
+  if (!format) {
+    throw new UndecodableImageError(new Error(`Unsupported image type ${mimeType}`));
+  }
   try {
     // The metadata read applies the cap to the first frame's header; the
     // pipeline applies it again to every frame of an animated image.
     const { pages = 1 } = await sharp(input, { limitInputPixels: UPLOAD_MAX_INPUT_PIXELS }).metadata();
     const animated = pages > 1;
     let pipeline = sharp(input, { animated, limitInputPixels: UPLOAD_MAX_INPUT_PIXELS });
-    if (!animated) pipeline = pipeline.autoOrient();
-    if (format === 'jpeg') pipeline = pipeline.jpeg({ quality: 90 });
-    else if (format === 'webp') pipeline = pipeline.webp({ quality: 90 });
-    else if (format === 'png') pipeline = pipeline.png();
-    else pipeline = pipeline.gif();
+    if (!animated) {
+      pipeline = pipeline.autoOrient();
+    }
+    if (format === 'jpeg') {
+      pipeline = pipeline.jpeg({ quality: 90 });
+    } else if (format === 'webp') {
+      pipeline = pipeline.webp({ quality: 90 });
+    } else if (format === 'png') {
+      pipeline = pipeline.png();
+    } else {
+      pipeline = pipeline.gif();
+    }
     return await pipeline.toBuffer();
   } catch (decodeError) {
     throw new UndecodableImageError(decodeError);
@@ -176,7 +187,9 @@ export async function writeImageVariants(
           contentType: 'image/jpeg',
         };
       } catch (decodeError) {
-        if (rejectUndecodable) throw new UndecodableImageError(decodeError);
+        if (rejectUndecodable) {
+          throw new UndecodableImageError(decodeError);
+        }
         // A source sharp cannot decode still has to produce an OBJECT at every
         // variant key, because direct-from-bucket serving has no fallback: a
         // missing key is a 404, not a slightly-too-large image. Storing the

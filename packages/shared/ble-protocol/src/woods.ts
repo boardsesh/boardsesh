@@ -33,7 +33,9 @@ export class WoodsMultiFrameError extends Error {
 
 /** Compatibility adapter for Boardsesh's p{baseHoldLocation}r{roleCode} frames. */
 export function getWoodsBluetoothPacket(frames: string, size: WoodsBoardSize): WoodsPacketResult {
-  if (frames.includes(',')) throw new WoodsMultiFrameError();
+  if (frames.includes(',')) {
+    throw new WoodsMultiFrameError();
+  }
   const ledMap = WOODS_LED_MAPS[size];
   const lights: BoardLight[] = [];
   let skippedRoleCount = 0;

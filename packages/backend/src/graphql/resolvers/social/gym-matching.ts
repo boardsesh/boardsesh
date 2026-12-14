@@ -100,7 +100,9 @@ function withinBoundingBox(latitude: number, longitude: number, radiusMeters: nu
 /** Whether the candidate's normalized name is a substring of the query or vice-versa. */
 function nameSimilarInJs(candidateName: string, normalizedQuery: string): boolean {
   const candidate = normalizeGymName(candidateName);
-  if (candidate.length === 0 || normalizedQuery.length === 0) return false;
+  if (candidate.length === 0 || normalizedQuery.length === 0) {
+    return false;
+  }
   return candidate.includes(normalizedQuery) || (candidate.length >= 3 && normalizedQuery.includes(candidate));
 }
 
@@ -166,8 +168,12 @@ export function decideAutoGymAttachment(
   nearestMatch: Pick<GymNameMatch, 'id' | 'ownerId' | 'name'> | undefined,
   requestingUserId: string,
 ): AutoGymDecision {
-  if (!nearestMatch) return { action: 'mint' };
-  if (isGenericGymName(nearestMatch.name)) return { action: 'mint' };
+  if (!nearestMatch) {
+    return { action: 'mint' };
+  }
+  if (isGenericGymName(nearestMatch.name)) {
+    return { action: 'mint' };
+  }
   if (nearestMatch.ownerId === SYSTEM_BOARD_OWNER_ID || nearestMatch.ownerId === requestingUserId) {
     return { action: 'attach', gymId: nearestMatch.id };
   }
@@ -195,7 +201,9 @@ async function findOwnGymsByExactName(opts: {
 }): Promise<GymNameMatch[]> {
   const { userId, name, latitude, longitude, radiusMeters } = opts;
   const normalized = normalizeGymName(name);
-  if (normalized.length === 0) return [];
+  if (normalized.length === 0) {
+    return [];
+  }
 
   const hasCoords = latitude != null && longitude != null;
   // No bounding box in SQL: it requires non-null lat/lng, which would drop the
@@ -228,7 +236,9 @@ async function findOwnGymsByExactName(opts: {
     .map((row) => ({ ...row, distanceMeters: haversineTo({ latitude, longitude }, row) }))
     .filter((row) => row.distanceMeters <= radiusMeters)
     .sort((first, second) => first.distanceMeters - second.distanceMeters);
-  if (placed.length > 0) return placed;
+  if (placed.length > 0) {
+    return placed;
+  }
 
   // Fall back to the caller's same-named gyms that carry no coordinates at all.
   // Their name is the only evidence available, and it's their own gym, so reusing
@@ -303,7 +313,9 @@ export async function resolveAutoGymForBoard(opts: {
   // a gym named after the BOARD ("Marco's Kilter Original 12×12") with null
   // coordinates — a row that can never surface in proximity search. The board
   // still gets its own standalone map pin.
-  if (locationName == null && !hasCoords) return { action: 'none' };
+  if (locationName == null && !hasCoords) {
+    return { action: 'none' };
+  }
 
   // Coordinates but no name: we can't mint (no name to give it), but we can
   // attach when the answer is unambiguous — exactly one nearby gym that is safe
@@ -331,7 +343,9 @@ export async function resolveAutoGymForBoard(opts: {
     longitude,
     radiusMeters: EXACT_NAME_MATCH_RADIUS_METERS,
   });
-  if (ownMatches.length > 0) return { action: 'attach', gymId: ownMatches[0].id };
+  if (ownMatches.length > 0) {
+    return { action: 'attach', gymId: ownMatches[0].id };
+  }
 
   // Then the existing cross-owner physical tier: a SYSTEM-synced gym (or one of
   // the caller's, already handled above) at these exact coordinates and name.
@@ -344,7 +358,9 @@ export async function resolveAutoGymForBoard(opts: {
     });
     const nearest = physicalMatches[0];
     const decision = decideAutoGymAttachment(nearest, userId);
-    if (decision.action === 'attach') return { action: 'attach', gymId: decision.gymId };
+    if (decision.action === 'attach') {
+      return { action: 'attach', gymId: decision.gymId };
+    }
     if (nearest) {
       logger.warn('createBoard auto-gym: nearby name match not auto-attached; minting a separate gym', {
         userId,
@@ -475,7 +491,9 @@ export async function findSimilarGymCandidates(opts: {
       .sort((first, second) => {
         const firstExact = normalizeGymName(first.name) === normalized ? 0 : 1;
         const secondExact = normalizeGymName(second.name) === normalized ? 0 : 1;
-        if (firstExact !== secondExact) return firstExact - secondExact;
+        if (firstExact !== secondExact) {
+          return firstExact - secondExact;
+        }
         return first.name.localeCompare(second.name);
       })
       .slice(0, limit)
@@ -490,7 +508,9 @@ export async function findSimilarGymCandidates(opts: {
  */
 async function providerOriginsByGymId(gymIds: number[]): Promise<Map<number, string[]>> {
   const result = new Map<number, string[]>();
-  if (gymIds.length === 0) return result;
+  if (gymIds.length === 0) {
+    return result;
+  }
 
   const rows = await db
     .select({ gymId: dbSchema.locationSyncGymSources.gymId, sourceKey: dbSchema.locationSyncGymSources.sourceKey })
@@ -500,7 +520,9 @@ async function providerOriginsByGymId(gymIds: number[]): Promise<Map<number, str
   const originsByGym = new Map<number, Set<string>>();
   for (const row of rows) {
     const prefix = row.sourceKey.split(':')[0]?.trim();
-    if (!prefix) continue;
+    if (!prefix) {
+      continue;
+    }
     const origins = originsByGym.get(row.gymId) ?? new Set<string>();
     origins.add(prefix);
     originsByGym.set(row.gymId, origins);
@@ -524,14 +546,18 @@ async function computeClaimableFlags(
   viewerUserId: string,
 ): Promise<Map<number, boolean>> {
   const result = new Map<number, boolean>();
-  if (candidates.length === 0) return result;
+  if (candidates.length === 0) {
+    return result;
+  }
 
   const gymIds = candidates.map((candidate) => candidate.id);
   const communityRoles = await getUserCommunityRoles(viewerUserId);
 
   // A global community admin/leader can edit every gym → nothing is claimable.
   if (rolesGrantAdminOrLeader(communityRoles, null)) {
-    for (const candidate of candidates) result.set(candidate.id, false);
+    for (const candidate of candidates) {
+      result.set(candidate.id, false);
+    }
     return result;
   }
 
@@ -548,11 +574,15 @@ async function computeClaimableFlags(
   ]);
 
   const roleByGym = new Map<number, string>();
-  for (const row of memberRows) roleByGym.set(row.gymId, row.role);
+  for (const row of memberRows) {
+    roleByGym.set(row.gymId, row.role);
+  }
 
   const boardTypesByGym = new Map<number, string[]>();
   for (const row of boardTypeRows) {
-    if (row.gymId == null) continue;
+    if (row.gymId == null) {
+      continue;
+    }
     const list = boardTypesByGym.get(row.gymId) ?? [];
     list.push(row.boardType);
     boardTypesByGym.set(row.gymId, list);
@@ -601,7 +631,9 @@ export async function toSimilarGymResults(
   candidates: readonly GymNameMatch[],
   viewerUserId: string,
 ): Promise<SimilarGymResult[]> {
-  if (candidates.length === 0) return [];
+  if (candidates.length === 0) {
+    return [];
+  }
 
   const [originsByGym, claimableByGym] = await Promise.all([
     providerOriginsByGymId(candidates.map((candidate) => candidate.id)),

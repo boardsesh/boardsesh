@@ -2,7 +2,9 @@
 import type { DbInstance } from '@boardsesh/db/client';
 
 function send(message: object): void {
-  if (process.connected) process.send?.(message);
+  if (process.connected) {
+    process.send?.(message);
+  }
 }
 
 function requireOwnedWorker(): void {
@@ -37,13 +39,22 @@ let abort: (() => void) | undefined;
 let runStarted = false;
 let holding = false;
 process.on('message', (message: unknown) => {
-  if (typeof message !== 'object' || message === null || !('type' in message)) return;
-  if (message.type === 'release' && holding) release?.();
-  if (message.type === 'abort') abort?.();
+  if (typeof message !== 'object' || message === null || !('type' in message)) {
+    return;
+  }
+  if (message.type === 'release' && holding) {
+    release?.();
+  }
+  if (message.type === 'abort') {
+    abort?.();
+  }
 });
 process.once('disconnect', () => {
-  if (abort) abort();
-  else process.exit(1);
+  if (abort) {
+    abort();
+  } else {
+    process.exit(1);
+  }
 });
 
 try {
@@ -73,9 +84,13 @@ try {
     .strict();
 
   process.on('message', (message: unknown) => {
-    if (runStarted) return;
+    if (runStarted) {
+      return;
+    }
     const parsed = requestSchema.safeParse(message);
-    if (!parsed.success) return;
+    if (!parsed.success) {
+      return;
+    }
     runStarted = true;
     void (async () => {
       let closedConnections = 0;
@@ -127,11 +142,15 @@ try {
         );
         outcome = 'ensured';
       } catch (error) {
-        if (error instanceof lockModule.FixedSystemOwnerOrderError && error.code === 'busy') outcome = 'busy';
+        if (error instanceof lockModule.FixedSystemOwnerOrderError && error.code === 'busy') {
+          outcome = 'busy';
+        }
         const visited = new Set<unknown>();
         let current: unknown = error;
         for (let depth = 0; depth < 8 && typeof current === 'object' && current !== null; depth += 1) {
-          if (visited.has(current)) break;
+          if (visited.has(current)) {
+            break;
+          }
           visited.add(current);
           if ('code' in current && typeof current.code === 'string' && /^[A-Z0-9]{5}$/.test(current.code)) {
             postgresCode = current.code;

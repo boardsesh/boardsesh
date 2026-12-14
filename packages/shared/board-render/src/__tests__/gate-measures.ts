@@ -180,18 +180,26 @@ export type OverrideFile = {
  */
 export function overridesForKey(key: string): OverrideFile | null {
   const filePath = path.join(OVERRIDES_DIR, `${key}.json`);
-  if (!existsSync(filePath)) return null;
+  if (!existsSync(filePath)) {
+    return null;
+  }
   return JSON.parse(readFileSync(filePath, 'utf8')) as OverrideFile;
 }
 
 /** Every shard key with a committed override file. */
 export function overriddenShardKeys(): string[] {
-  if (!existsSync(OVERRIDES_DIR)) return [];
+  if (!existsSync(OVERRIDES_DIR)) {
+    return [];
+  }
   const keys: string[] = [];
   for (const boardEntry of readdirSync(OVERRIDES_DIR, { withFileTypes: true })) {
-    if (!boardEntry.isDirectory()) continue;
+    if (!boardEntry.isDirectory()) {
+      continue;
+    }
     for (const fileEntry of readdirSync(path.join(OVERRIDES_DIR, boardEntry.name), { withFileTypes: true })) {
-      if (!fileEntry.isFile() || !fileEntry.name.endsWith('.json')) continue;
+      if (!fileEntry.isFile() || !fileEntry.name.endsWith('.json')) {
+        continue;
+      }
       keys.push(`${boardEntry.name}/${fileEntry.name.slice(0, -'.json'.length)}`);
     }
   }
@@ -238,11 +246,15 @@ export function overriddenPlacementIds(key: string): Set<number> {
 
   const [boardName, layoutAndSize] = key.split('/');
   const layoutId = Number(layoutAndSize.split('-')[0]);
-  if (!SAME_IMAGE_OVERRIDE_LAYOUTS.has(`${boardName}/${layoutId}`)) return ids;
+  if (!SAME_IMAGE_OVERRIDE_LAYOUTS.has(`${boardName}/${layoutId}`)) {
+    return ids;
+  }
   const siblingKeys = overriddenShardKeys().filter(
     (candidate) => candidate !== key && candidate.startsWith(`${boardName}/${layoutId}-`),
   );
-  if (siblingKeys.length === 0) return ids;
+  if (siblingKeys.length === 0) {
+    return ids;
+  }
 
   const imageFor = (board: ShardBoard, placementId: number): string | undefined => {
     const layer = board.layerOfPlacement.get(placementId) ?? -1;
@@ -251,11 +263,15 @@ export function overriddenPlacementIds(key: string): Set<number> {
   const own = shardBoardForKey(key);
   for (const siblingKey of siblingKeys) {
     const rows = Object.keys(overridesForKey(siblingKey)?.outlines ?? {}).map(Number);
-    if (rows.length === 0) continue;
+    if (rows.length === 0) {
+      continue;
+    }
     const sibling = shardBoardForKey(siblingKey);
     for (const placementId of rows) {
       const ownImage = imageFor(own, placementId);
-      if (ownImage !== undefined && ownImage === imageFor(sibling, placementId)) ids.add(placementId);
+      if (ownImage !== undefined && ownImage === imageFor(sibling, placementId)) {
+        ids.add(placementId);
+      }
     }
   }
   return ids;
@@ -337,7 +353,9 @@ export function shardBoardForKey(key: string): ShardBoard {
       .sort((left, right) => left - right);
   } else if (boardName === 'woods') {
     setIds = WOODS_SETS.map((set) => set.id).sort((left, right) => left - right);
-    if (layoutId !== WOODS_LAYOUTS.woods.id) throw new Error(`${key}: unexpected Woods layout`);
+    if (layoutId !== WOODS_LAYOUTS.woods.id) {
+      throw new Error(`${key}: unexpected Woods layout`);
+    }
   } else {
     setIds = getSetsForLayoutAndSize(boardName as BoardName, layoutId, sizeId)
       .map((set) => set.id)
@@ -373,7 +391,9 @@ export function shardBoardForKey(key: string): ShardBoard {
   const placements: Placement[] = [];
   const placementById = new Map<number, Placement>();
   for (const hold of details.holdsData) {
-    if (placementById.has(hold.id)) continue;
+    if (placementById.has(hold.id)) {
+      continue;
+    }
     const placement: Placement = { id: hold.id, cx: hold.cx, cy: hold.cy, r: hold.r };
     placements.push(placement);
     placementById.set(hold.id, placement);
@@ -385,13 +405,17 @@ export function shardBoardForKey(key: string): ShardBoard {
   const layerOfPlacement = new Map<number, number>();
   if (boardName === 'woods') {
     const occupied = new Set(WOODS_OCCUPIED_HOLD_IDS[sizeId === 1 ? '8x10' : '12x12']);
-    for (const placement of placements) layerOfPlacement.set(placement.id, occupied.has(placement.id) ? 0 : -1);
+    for (const placement of placements) {
+      layerOfPlacement.set(placement.id, occupied.has(placement.id) ? 0 : -1);
+    }
   } else if (boardName === 'moonboard') {
     const layoutKey = Object.entries(MOONBOARD_LAYOUTS).find(([, layout]) => layout.id === layoutId)?.[0];
     const layerOfSet = new Map<number, number>();
     for (const set of MOONBOARD_SETS[layoutKey as keyof typeof MOONBOARD_SETS] ?? []) {
       const index = imageKeys.indexOf(`${details.layoutFolder}/${set.imageFile}`);
-      if (index >= 0) layerOfSet.set(set.id, index);
+      if (index >= 0) {
+        layerOfSet.set(set.id, index);
+      }
     }
     const cells = MOONBOARD_CELL_SETS[layoutId] ?? {};
     for (const placement of placements) {
@@ -400,15 +424,21 @@ export function shardBoardForKey(key: string): ShardBoard {
     }
   } else {
     for (const [index, imageKey] of imageKeys.entries()) {
-      for (const [holdId] of details.images_to_holds[imageKey]) layerOfPlacement.set(holdId, index);
+      for (const [holdId] of details.images_to_holds[imageKey]) {
+        layerOfPlacement.set(holdId, index);
+      }
     }
     // Restate the generator's fallback for an unrouted, single-image board.
     // Woods has its own occupancy routing above.
     if (layerOfPlacement.size === 0 && imageKeys.length === 1) {
-      for (const placement of placements) layerOfPlacement.set(placement.id, 0);
+      for (const placement of placements) {
+        layerOfPlacement.set(placement.id, 0);
+      }
     } else {
       for (const placement of placements) {
-        if (!layerOfPlacement.has(placement.id)) layerOfPlacement.set(placement.id, -1);
+        if (!layerOfPlacement.has(placement.id)) {
+          layerOfPlacement.set(placement.id, -1);
+        }
       }
     }
   }
@@ -426,8 +456,12 @@ export function shardBoardForKey(key: string): ShardBoard {
   const placementsByLayer: Placement[][] = imageKeys.map(() => []);
   for (const placement of placements) {
     const index = layerOfPlacement.get(placement.id) ?? -1;
-    if (index < 0) continue;
-    if (photographic && canonicalPlacement.get(placement.id) !== placement) continue;
+    if (index < 0) {
+      continue;
+    }
+    if (photographic && canonicalPlacement.get(placement.id) !== placement) {
+      continue;
+    }
     placementsByLayer[index].push(placement);
   }
 
@@ -511,9 +545,13 @@ export function containsPoint(flat: number[], pointX: number, pointY: number): b
     const currentY = flat[index * 2 + 1];
     const previousX = flat[previous * 2];
     const previousY = flat[previous * 2 + 1];
-    if (currentY > pointY === previousY > pointY) continue;
+    if (currentY > pointY === previousY > pointY) {
+      continue;
+    }
     const crossingX = ((previousX - currentX) * (pointY - currentY)) / (previousY - currentY) + currentX;
-    if (pointX < crossingX) inside = !inside;
+    if (pointX < crossingX) {
+      inside = !inside;
+    }
   }
   return inside;
 }
@@ -542,7 +580,9 @@ export function boxEdgeShare(flatBoardPx: number[], box: number): number {
     const onHorizontal =
       Math.abs(Math.abs(flatBoardPx[index * 2 + 1]) - box) <= BOX_EDGE_TOLERANCE_PX &&
       Math.abs(Math.abs(flatBoardPx[next * 2 + 1]) - box) <= BOX_EDGE_TOLERANCE_PX;
-    if (onVertical || onHorizontal) onEdge += length;
+    if (onVertical || onHorizontal) {
+      onEdge += length;
+    }
   }
   return perimeter === 0 ? 1 : onEdge / perimeter;
 }
@@ -558,7 +598,9 @@ export function boxEdgeShare(flatBoardPx: number[], box: number): number {
  * anything far outside is a trace that landed on the wrong hold.
  */
 export function distanceOutsidePolygon(flat: number[], pointX: number, pointY: number): number {
-  if (containsPoint(flat, pointX, pointY)) return 0;
+  if (containsPoint(flat, pointX, pointY)) {
+    return 0;
+  }
   let best = Infinity;
   const count = flat.length / 2;
   for (let index = 0; index < count; index += 1) {
@@ -617,17 +659,26 @@ export function axisAlignedRuns(flat: number[]): { runs: number; share: number }
     const length = Math.hypot(deltaX, deltaY);
     lengths[index] = length;
     perimeter += length;
-    if (length === 0) continue;
-    if (Math.abs(deltaY) <= AXIS_TOLERANCE * Math.abs(deltaX)) directions[index] = deltaX > 0 ? 0 : 1;
-    else if (Math.abs(deltaX) <= AXIS_TOLERANCE * Math.abs(deltaY)) directions[index] = deltaY > 0 ? 2 : 3;
+    if (length === 0) {
+      continue;
+    }
+    if (Math.abs(deltaY) <= AXIS_TOLERANCE * Math.abs(deltaX)) {
+      directions[index] = deltaX > 0 ? 0 : 1;
+    } else if (Math.abs(deltaX) <= AXIS_TOLERANCE * Math.abs(deltaY)) {
+      directions[index] = deltaY > 0 ? 2 : 3;
+    }
   }
 
   let runs = 0;
   let axisLength = 0;
   for (let index = 0; index < count; index += 1) {
-    if (directions[index] === -1) continue;
+    if (directions[index] === -1) {
+      continue;
+    }
     axisLength += lengths[index];
-    if (directions[(index - 1 + count) % count] !== directions[index]) runs += 1;
+    if (directions[(index - 1 + count) % count] !== directions[index]) {
+      runs += 1;
+    }
   }
   return { runs, share: perimeter === 0 ? 0 : axisLength / perimeter };
 }
@@ -659,7 +710,9 @@ export function rasterise(flatBoardPx: number[]): Raster {
     for (let index = 0, previous = count - 1; index < count; previous = index, index += 1) {
       const currentY = flatBoardPx[index * 2 + 1];
       const previousY = flatBoardPx[previous * 2 + 1];
-      if (currentY > scanY === previousY > scanY) continue;
+      if (currentY > scanY === previousY > scanY) {
+        continue;
+      }
       const currentX = flatBoardPx[index * 2];
       const previousX = flatBoardPx[previous * 2];
       crossings.push(((previousX - currentX) * (scanY - currentY)) / (previousY - currentY) + currentX);
@@ -668,7 +721,9 @@ export function rasterise(flatBoardPx: number[]): Raster {
     for (let pair = 0; pair + 1 < crossings.length; pair += 2) {
       const from = Math.max(0, Math.ceil(crossings[pair] - left));
       const to = Math.min(width - 1, Math.floor(crossings[pair + 1] - left));
-      for (let x = from; x <= to; x += 1) filled[y * width + x] = 1;
+      for (let x = from; x <= to; x += 1) {
+        filled[y * width + x] = 1;
+      }
     }
   }
 
@@ -685,12 +740,16 @@ export function rasterise(flatBoardPx: number[]): Raster {
     for (let step = 0; step <= steps; step += 1) {
       const x = Math.round(fromX + ((toX - fromX) * step) / steps);
       const y = Math.round(fromY + ((toY - fromY) * step) / steps);
-      if (x >= 0 && y >= 0 && x < width && y < height) filled[y * width + x] = 1;
+      if (x >= 0 && y >= 0 && x < width && y < height) {
+        filled[y * width + x] = 1;
+      }
     }
   }
 
   let area = 0;
-  for (let index = 0; index < filled.length; index += 1) area += filled[index];
+  for (let index = 0; index < filled.length; index += 1) {
+    area += filled[index];
+  }
   return { filled, width, height, area };
 }
 
@@ -700,8 +759,12 @@ function discOffsets(radius: number): { erosion: Array<[number, number]>; dilati
   for (let dy = -radius; dy <= radius; dy += 1) {
     for (let dx = -radius; dx <= radius; dx += 1) {
       const squared = dx * dx + dy * dy;
-      if (squared < radius * radius) erosion.push([dx, dy]);
-      if (squared <= radius * radius) dilation.push([dx, dy]);
+      if (squared < radius * radius) {
+        erosion.push([dx, dy]);
+      }
+      if (squared <= radius * radius) {
+        dilation.push([dx, dy]);
+      }
     }
   }
   return { erosion, dilation };
@@ -721,7 +784,9 @@ export function openedArea(flatBoardPx: number[], radius: number): number {
 
   const core = new Uint8Array(filled.length);
   for (let index = 0; index < filled.length; index += 1) {
-    if (filled[index] !== 1) continue;
+    if (filled[index] !== 1) {
+      continue;
+    }
     const x = index % width;
     const y = (index - x) / width;
     let clear = true;
@@ -733,23 +798,33 @@ export function openedArea(flatBoardPx: number[], radius: number): number {
         break;
       }
     }
-    if (clear) core[index] = 1;
+    if (clear) {
+      core[index] = 1;
+    }
   }
 
   const opened = new Uint8Array(filled.length);
   for (let index = 0; index < core.length; index += 1) {
-    if (core[index] !== 1) continue;
+    if (core[index] !== 1) {
+      continue;
+    }
     const x = index % width;
     const y = (index - x) / width;
     for (const [stepX, stepY] of dilation) {
       const nextX = x + stepX;
       const nextY = y + stepY;
-      if (nextX < 0 || nextY < 0 || nextX >= width || nextY >= height) continue;
-      if (filled[nextY * width + nextX] === 1) opened[nextY * width + nextX] = 1;
+      if (nextX < 0 || nextY < 0 || nextX >= width || nextY >= height) {
+        continue;
+      }
+      if (filled[nextY * width + nextX] === 1) {
+        opened[nextY * width + nextX] = 1;
+      }
     }
   }
   let survived = 0;
-  for (let index = 0; index < opened.length; index += 1) survived += opened[index];
+  for (let index = 0; index < opened.length; index += 1) {
+    survived += opened[index];
+  }
   return survived;
 }
 
@@ -766,7 +841,9 @@ export function openedArea(flatBoardPx: number[], radius: number): number {
  */
 export function spurArea(flatBoardPx: number[], radius: number): number {
   const survived = openedArea(flatBoardPx, radius);
-  if (survived === 0) return 0;
+  if (survived === 0) {
+    return 0;
+  }
   return rasterise(flatBoardPx).area - survived;
 }
 
@@ -812,7 +889,9 @@ export async function loadBoardArt(width: number, height: number, relativePaths:
             .raw()
             .toBuffer();
   }
-  if (composite === null) throw new Error('no layers');
+  if (composite === null) {
+    throw new Error('no layers');
+  }
   const opaque = new Uint8Array(width * height);
   for (let pixel = 0; pixel < width * height; pixel += 1) {
     opaque[pixel] = composite[pixel * 4 + 3] >= ALPHA_FLOOR ? 1 : 0;
@@ -849,7 +928,9 @@ export async function loadBoardArtLayers(board: ShardBoard): Promise<BoardArt[]>
         board.placementsByLayer[layerIndex] = board.placementsByLayer[layerIndex].filter(
           (placement) => !withoutOwnBody.has(placement.id),
         );
-        for (const placementId of withoutOwnBody) board.layerOfPlacement.set(placementId, -1);
+        for (const placementId of withoutOwnBody) {
+          board.layerOfPlacement.set(placementId, -1);
+        }
       }
       layers.push(layer);
       continue;
@@ -911,7 +992,9 @@ async function keyedLayer(relativePath: string, width: number, height: number): 
 async function assertPhotographicRouting(board: ShardBoard): Promise<void> {
   const composite = await loadBoardArt(board.boardWidth, board.boardHeight, board.backgroundRelPaths);
   let opaqueCount = 0;
-  for (let index = 0; index < composite.opaque.length; index += 1) opaqueCount += composite.opaque[index];
+  for (let index = 0; index < composite.opaque.length; index += 1) {
+    opaqueCount += composite.opaque[index];
+  }
   const opaqueShare = opaqueCount / composite.opaque.length;
   if (board.photographic !== opaqueShare >= OPAQUE_ART_CEILING) {
     throw new Error(
@@ -983,22 +1066,30 @@ export function areaRecovery(
   const bottom = Math.min(layerArt.height - 1, centreY + box);
   const localWidth = right - left + 1;
   const localHeight = bottom - top + 1;
-  if (localWidth <= 0 || localHeight <= 0) return 0;
+  if (localWidth <= 0 || localHeight <= 0) {
+    return 0;
+  }
 
   const cell = new Uint8Array(localWidth * localHeight);
   for (let y = 0; y < localHeight; y += 1) {
     for (let x = 0; x < localWidth; x += 1) {
-      if (layerArt.opaque[(top + y) * layerArt.width + (left + x)] !== 1) continue;
+      if (layerArt.opaque[(top + y) * layerArt.width + (left + x)] !== 1) {
+        continue;
+      }
       const own = (placement.cx - (left + x)) ** 2 + (placement.cy - (top + y)) ** 2;
       let beaten = false;
       for (const candidate of sameLayerCandidates) {
-        if (candidate.id === placement.id) continue;
+        if (candidate.id === placement.id) {
+          continue;
+        }
         if ((candidate.cx - (left + x)) ** 2 + (candidate.cy - (top + y)) ** 2 < own) {
           beaten = true;
           break;
         }
       }
-      if (!beaten) cell[y * localWidth + x] = 1;
+      if (!beaten) {
+        cell[y * localWidth + x] = 1;
+      }
     }
   }
 
@@ -1020,14 +1111,20 @@ export function areaRecovery(
   const visited = new Uint8Array(cell.length);
   const stack: number[] = [];
   for (let index = 0; index < raster.filled.length; index += 1) {
-    if (raster.filled[index] !== 1) continue;
+    if (raster.filled[index] !== 1) {
+      continue;
+    }
     const rasterX = index % raster.width;
     const rasterY = (index - rasterX) / raster.width;
     const localX = rasterOriginX + rasterX;
     const localY = rasterOriginY + rasterY;
-    if (localX < 0 || localY < 0 || localX >= localWidth || localY >= localHeight) continue;
+    if (localX < 0 || localY < 0 || localX >= localWidth || localY >= localHeight) {
+      continue;
+    }
     const cellIndex = localY * localWidth + localX;
-    if (cell[cellIndex] !== 1 || visited[cellIndex] === 1) continue;
+    if (cell[cellIndex] !== 1 || visited[cellIndex] === 1) {
+      continue;
+    }
     visited[cellIndex] = 1;
     stack.push(cellIndex);
   }
@@ -1046,9 +1143,13 @@ export function areaRecovery(
     ] as const) {
       const nextX = x + stepX;
       const nextY = y + stepY;
-      if (nextX < 0 || nextY < 0 || nextX >= localWidth || nextY >= localHeight) continue;
+      if (nextX < 0 || nextY < 0 || nextX >= localWidth || nextY >= localHeight) {
+        continue;
+      }
       const neighbour = nextY * localWidth + nextX;
-      if (cell[neighbour] !== 1 || visited[neighbour] === 1) continue;
+      if (cell[neighbour] !== 1 || visited[neighbour] === 1) {
+        continue;
+      }
       visited[neighbour] = 1;
       stack.push(neighbour);
     }
@@ -1113,7 +1214,9 @@ export function cutShares(
     const toX = flatBoardPx[next * 2];
     const toY = flatBoardPx[next * 2 + 1];
     const edgeLength = Math.hypot(toX - fromX, toY - fromY);
-    if (edgeLength === 0) continue;
+    if (edgeLength === 0) {
+      continue;
+    }
     let normalX = -(toY - fromY) / edgeLength;
     let normalY = (toX - fromX) / edgeLength;
     // Either winding gives a consistent side; containment decides which is out.
@@ -1128,12 +1231,20 @@ export function cutShares(
       const alongY = fromY + ((toY - fromY) * step) / steps;
       const probeX = Math.round(centreX + alongX + normalX * probeDistance);
       const probeY = Math.round(centreY + alongY + normalY * probeDistance);
-      if (probeX < 0 || probeY < 0 || probeX >= art.width || probeY >= art.height) continue;
-      if (art.opaque[probeY * art.width + probeX] !== 1) continue;
+      if (probeX < 0 || probeY < 0 || probeX >= art.width || probeY >= art.height) {
+        continue;
+      }
+      if (art.opaque[probeY * art.width + probeX] !== 1) {
+        continue;
+      }
       opaqueOutside += 1;
-      if (nearestPlacementId(candidates, probeX, probeY) !== placement.id) neighbourOutside += 1;
+      if (nearestPlacementId(candidates, probeX, probeY) !== placement.id) {
+        neighbourOutside += 1;
+      }
     }
   }
-  if (samples === 0) return { opaque: 0, neighbour: 0 };
+  if (samples === 0) {
+    return { opaque: 0, neighbour: 0 };
+  }
   return { opaque: opaqueOutside / samples, neighbour: neighbourOutside / samples };
 }

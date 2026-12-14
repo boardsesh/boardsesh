@@ -31,7 +31,9 @@ export class CanvasImageProcessor implements ImageProcessor {
     this.canvas.height = imageBitmap.height;
 
     this.ctx = this.canvas.getContext('2d', { willReadFrequently: true });
-    if (!this.ctx) throw new Error('Could not get canvas context');
+    if (!this.ctx) {
+      throw new Error('Could not get canvas context');
+    }
 
     this.ctx.drawImage(imageBitmap, 0, 0);
 
@@ -42,12 +44,16 @@ export class CanvasImageProcessor implements ImageProcessor {
   }
 
   getMetadata(): ImageMetadata {
-    if (!this.canvas) throw new Error('Image not loaded');
+    if (!this.canvas) {
+      throw new Error('Image not loaded');
+    }
     return { width: this.canvas.width, height: this.canvas.height };
   }
 
   async extractRegion(region: ImageRegion): Promise<RawPixelData> {
-    if (!this.ctx) throw new Error('Image not loaded');
+    if (!this.ctx) {
+      throw new Error('Image not loaded');
+    }
 
     const imageData = this.ctx.getImageData(region.x, region.y, region.width, region.height);
 
@@ -60,7 +66,9 @@ export class CanvasImageProcessor implements ImageProcessor {
   }
 
   async extractFullImage(): Promise<RawPixelData> {
-    if (!this.ctx || !this.canvas) throw new Error('Image not loaded');
+    if (!this.ctx || !this.canvas) {
+      throw new Error('Image not loaded');
+    }
 
     const imageData = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
 
@@ -73,7 +81,9 @@ export class CanvasImageProcessor implements ImageProcessor {
   }
 
   async extractForOCR(region: ImageRegion): Promise<ImageData> {
-    if (!this.ctx) throw new Error('Image not loaded');
+    if (!this.ctx) {
+      throw new Error('Image not loaded');
+    }
 
     const imageData = this.ctx.getImageData(region.x, region.y, region.width, region.height);
 
@@ -89,8 +99,12 @@ export class CanvasImageProcessor implements ImageProcessor {
       data[i] = gray;
       data[i + 1] = gray;
       data[i + 2] = gray;
-      if (gray < min) min = gray;
-      if (gray > max) max = gray;
+      if (gray < min) {
+        min = gray;
+      }
+      if (gray > max) {
+        max = gray;
+      }
     }
 
     // Second pass: normalize to full 0-255 range

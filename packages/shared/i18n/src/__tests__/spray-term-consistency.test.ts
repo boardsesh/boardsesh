@@ -31,7 +31,9 @@ function collectStrings(node: unknown, prefix: string, file: string, into: Catal
     into.push({ file, keyPath: prefix, value: node });
     return;
   }
-  if (node === null || typeof node !== 'object') return;
+  if (node === null || typeof node !== 'object') {
+    return;
+  }
   for (const [key, child] of Object.entries(node)) {
     collectStrings(child, prefix ? `${prefix}.${key}` : key, file, into);
   }
@@ -72,7 +74,9 @@ const TB2_SPRAY_LAYOUT_KEYS = new Set([
 
 function isSprayString(entry: CatalogEntry): boolean {
   const key = `${entry.file}:${entry.keyPath}`;
-  if (TB2_SPRAY_LAYOUT_KEYS.has(key)) return false;
+  if (TB2_SPRAY_LAYOUT_KEYS.has(key)) {
+    return false;
+  }
   return /spray/i.test(entry.keyPath) || /spray/i.test(entry.value) || EXTRA_SPRAY_KEYS.has(key);
 }
 
@@ -103,7 +107,9 @@ function loadStoreTexts(locale: Locale): CatalogEntry[] {
     const directories = [join(METADATA_DIR, folder), join(METADATA_DIR, folder, 'changelogs')];
     for (const directory of directories.filter((candidate) => existsSync(candidate))) {
       for (const file of readdirSync(directory, { withFileTypes: true })) {
-        if (!file.isFile() || !file.name.endsWith('.txt') || file.name === 'keywords.txt') continue;
+        if (!file.isFile() || !file.name.endsWith('.txt') || file.name === 'keywords.txt') {
+          continue;
+        }
         const value = readFileSync(join(directory, file.name), 'utf8');
         entries.push({ file: `fastlane/metadata/${folder}`, keyPath: file.name, value });
       }
@@ -118,11 +124,21 @@ const ENGLISH_LITERAL_UI_KEYS = new Set(['help.spray.add.step1']);
 function isEnglishWebsiteCopy(entry: CatalogEntry, locale: string): boolean {
   // Only English guide URLs are published. Other catalogs are identical copies
   // for key parity, not localized product prose (asserted below).
-  if (entry.file === 'appGuides.json') return true;
-  if (locale !== 'en-US') return false;
-  if (entry.file === 'website.json') return true;
-  if (entry.file === 'marketing.json') return !ENGLISH_LITERAL_UI_KEYS.has(entry.keyPath);
-  if (entry.file === 'common.json') return ['header.nav.spray', 'footer.journeys.setupSpray'].includes(entry.keyPath);
+  if (entry.file === 'appGuides.json') {
+    return true;
+  }
+  if (locale !== 'en-US') {
+    return false;
+  }
+  if (entry.file === 'website.json') {
+    return true;
+  }
+  if (entry.file === 'marketing.json') {
+    return !ENGLISH_LITERAL_UI_KEYS.has(entry.keyPath);
+  }
+  if (entry.file === 'common.json') {
+    return ['header.nav.spray', 'footer.journeys.setupSpray'].includes(entry.keyPath);
+  }
   // Audited web front-door subtree; native reads climbs.mobile.*, not these keys.
   return entry.file === 'climbs.json' && entry.keyPath.startsWith('spray.');
 }

@@ -28,7 +28,9 @@ async function session(owner: Owner): Promise<FirstPartySession> {
       readLockedWebSubjectState(transaction, userId),
     ),
   );
-  if (read.status !== 'admitted') throw new Error('Owned session did not admit');
+  if (read.status !== 'admitted') {
+    throw new Error('Owned session did not admit');
+  }
   return read.session;
 }
 async function state(owner: Owner) {
@@ -74,7 +76,9 @@ async function withReceipt(
       throw rollback;
     });
   } catch (error) {
-    if (error !== rollback) throw error;
+    if (error !== rollback) {
+      throw error;
+    }
   }
 }
 

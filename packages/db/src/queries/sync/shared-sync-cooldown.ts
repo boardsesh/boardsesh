@@ -182,7 +182,9 @@ export async function readSharedSyncCursor(
     .where(and(eq(boardSharedSyncs.boardType, options.boardType), eq(boardSharedSyncs.tableName, options.cursorName)));
 
   const raw = rows[0]?.lastSynchronizedAt;
-  if (!raw) return null;
+  if (!raw) {
+    return null;
+  }
   // Stored as `YYYY-MM-DD HH:MM:SS.ffffff` (space-separated, no zone, UTC),
   // optionally followed by the synthetic marker's unique identity suffix.
   // Restore the 'T' before appending 'Z' so this is real ISO 8601 rather than

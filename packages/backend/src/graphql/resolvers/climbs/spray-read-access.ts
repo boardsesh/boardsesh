@@ -59,7 +59,9 @@ async function currentControllerOwner(
   ctx: Pick<ConnectionContext, 'controllerId' | 'controllerApiKey' | 'controllerOwnerUserId'>,
 ): Promise<string | undefined> {
   const { controllerId, controllerApiKey, controllerOwnerUserId } = ctx;
-  if (!controllerId || !controllerApiKey || !controllerOwnerUserId) return undefined;
+  if (!controllerId || !controllerApiKey || !controllerOwnerUserId) {
+    return undefined;
+  }
   const now = Date.now();
   const cached = controllerOwnerChecks.get(controllerId);
   let ownerId: string | null;
@@ -75,7 +77,9 @@ async function currentControllerOwner(
     ownerId = registration?.userId ?? null;
     if (controllerOwnerChecks.size >= CONTROLLER_CHECK_CACHE_MAX) {
       const oldest = controllerOwnerChecks.keys().next().value;
-      if (oldest !== undefined) controllerOwnerChecks.delete(oldest);
+      if (oldest !== undefined) {
+        controllerOwnerChecks.delete(oldest);
+      }
     }
     controllerOwnerChecks.delete(controllerId);
     controllerOwnerChecks.set(controllerId, { ownerId, checkedAt: now });
@@ -111,8 +115,12 @@ export async function readViewerIdForBoard(
   ctx: Pick<ConnectionContext, 'userId' | 'controllerId' | 'controllerApiKey' | 'controllerOwnerUserId'>,
   board: { ownerId: string } | null | undefined,
 ): Promise<string | undefined> {
-  if (ctx.userId) return ctx.userId;
-  if (!board || !ctx.controllerOwnerUserId || board.ownerId !== ctx.controllerOwnerUserId) return undefined;
+  if (ctx.userId) {
+    return ctx.userId;
+  }
+  if (!board || !ctx.controllerOwnerUserId || board.ownerId !== ctx.controllerOwnerUserId) {
+    return undefined;
+  }
   return currentControllerOwner(ctx);
 }
 
@@ -145,10 +153,14 @@ export async function sprayLayoutIsReadable(
   layoutId: number | null | undefined,
   userId: string | null | undefined,
 ): Promise<boolean> {
-  if (!isSprayBoardType(boardType)) return true;
+  if (!isSprayBoardType(boardType)) {
+    return true;
+  }
   // A spray read with no layout id cannot be scoped to a wall, so there is no wall
   // whose visibility could permit it.
-  if (layoutId == null || !Number.isFinite(layoutId)) return false;
+  if (layoutId == null || !Number.isFinite(layoutId)) {
+    return false;
+  }
 
   const rows = rowsFromResult<{ visible: boolean }>(
     await dbRead.execute(sprayLayoutVisibilitySql(Number(layoutId), userId ?? null)),
@@ -176,11 +188,14 @@ export async function assertSprayBoardIsReadable(
   wallUuid?: string | null,
   executor: Pick<typeof dbRead, 'execute'> = dbRead,
 ): Promise<void> {
-  if (!isSprayBoardType(board.boardType)) return;
+  if (!isSprayBoardType(board.boardType)) {
+    return;
+  }
   if (
     await sprayLayoutIsReadableWithCapability(board.boardType, Number(board.layoutId), viewerUserId, wallUuid, executor)
-  )
+  ) {
     return;
+  }
   throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });
 }
 
@@ -209,8 +224,12 @@ export async function sprayLayoutIsReadableWithCapability(
   wallUuid: string | null | undefined,
   executor: Pick<typeof dbRead, 'execute'> = dbRead,
 ): Promise<boolean> {
-  if (!isSprayBoardType(boardType)) return true;
-  if (layoutId == null || !Number.isFinite(layoutId)) return false;
+  if (!isSprayBoardType(boardType)) {
+    return true;
+  }
+  if (layoutId == null || !Number.isFinite(layoutId)) {
+    return false;
+  }
 
   // One current-policy query binds a presented UUID to this layout and still
   // checks hidden/deleted walls, revoked grants, and modern Unlisted settings.
@@ -248,7 +267,9 @@ export function sprayStreamGate(
   wallUuid?: string | null,
   executor: Pick<typeof dbRead, 'execute'> = dbRead,
 ): (() => Promise<boolean>) | null {
-  if (!isSprayBoardType(boardType)) return null;
+  if (!isSprayBoardType(boardType)) {
+    return null;
+  }
   return () => sprayLayoutIsReadableWithCapability(boardType, layoutId, userId, wallUuid, executor);
 }
 

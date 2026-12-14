@@ -25,7 +25,9 @@ export function validateEwallsScopes(scopes: readonly EwallsScope[]): void {
     }
     releasedEwallsModel(scope.forcedType);
     const key = JSON.stringify([scope.board, scope.forcedType]);
-    if (keys.has(key)) throw new Error('Duplicate eWalls catalogue scopes');
+    if (keys.has(key)) {
+      throw new Error('Duplicate eWalls catalogue scopes');
+    }
     keys.add(key);
   }
 }

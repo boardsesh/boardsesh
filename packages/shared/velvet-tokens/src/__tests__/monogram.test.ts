@@ -70,7 +70,9 @@ describe('monogram hues', () => {
   it('spreads short usernames across all eight hues', () => {
     const names = Array.from({ length: 200 }, (_, index) => `setter${index}`);
     const counts = Array.from({ length: MONOGRAM_HUES.length }, () => 0);
-    for (const name of names) counts[monogramHueIndex(name)] += 1;
+    for (const name of names) {
+      counts[monogramHueIndex(name)] += 1;
+    }
     // An even spread is 25 a hue; no hue may be empty or take more than twice its share.
     for (const count of counts) {
       expect(count).toBeGreaterThan(0);
@@ -131,7 +133,9 @@ describe('neighbour de-dupe', () => {
     const indexes = monogramHueIndexes(names);
     expect(indexes).toHaveLength(names.length);
     indexes.forEach((hueIndex, position) => {
-      if (position > 0) expect(hueIndex, names[position]).not.toBe(indexes[position - 1]);
+      if (position > 0) {
+        expect(hueIndex, names[position]).not.toBe(indexes[position - 1]);
+      }
     });
   });
 

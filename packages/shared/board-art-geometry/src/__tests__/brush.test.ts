@@ -27,7 +27,9 @@ function circle(cx: number, cy: number, radius: number, steps = 48): number[] {
 /** Flat `[x0, y0, …]` as `[x, y]` pairs. */
 function ringPairs(ring: number[]): [number, number][] {
   const pairs: [number, number][] = [];
-  for (let index = 0; index + 1 < ring.length; index += 2) pairs.push([ring[index], ring[index + 1]]);
+  for (let index = 0; index + 1 < ring.length; index += 2) {
+    pairs.push([ring[index], ring[index + 1]]);
+  }
   return pairs;
 }
 
@@ -121,7 +123,9 @@ describe('brushEditOutline', () => {
     });
 
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     expect(result.droppedPieces).toBe(0);
     expect(ringArea(result.outlineBoardPx)).toBeGreaterThan(ringArea(before));
     // The bulge reaches past the old edge.
@@ -141,7 +145,9 @@ describe('brushEditOutline', () => {
     });
 
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     expect(ringArea(result.outlineBoardPx)).toBeLessThan(ringArea(before));
     // The bite is gone, the far side is untouched.
     expect(pointInRing(result.outlineBoardPx, CENTRE + HOLD_RADIUS - 2, CENTRE)).toBe(false);
@@ -172,7 +178,9 @@ describe('brushEditOutline', () => {
     });
 
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     expect(result.droppedPieces).toBe(1);
     expect(pointInRing(result.outlineBoardPx, CENTRE, CENTRE - 20)).toBe(true);
     // The offcut below the cut is not in the kept ring.
@@ -193,7 +201,9 @@ describe('brushEditOutline', () => {
     });
 
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     expect(result.droppedPieces).toBe(1);
     expect(pointInRing(result.outlineBoardPx, CENTRE + HOLD_RADIUS + 35, CENTRE)).toBe(false);
   });
@@ -242,7 +252,9 @@ describe('brushEditOutline', () => {
     });
 
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     expect(pointInRing(result.outlineBoardPx, CENTRE, CENTRE)).toBe(true);
 
     // Compared against the SAME ring taken through the pipeline with no stroke at
@@ -258,7 +270,9 @@ describe('brushEditOutline', () => {
     });
     const baseline = maskToRing(baselineMask.cells, baselineMask);
     expect(baseline.ok).toBe(true);
-    if (!baseline.ok) return;
+    if (!baseline.ok) {
+      return;
+    }
     expect(Math.abs(ringArea(result.outlineBoardPx) - ringArea(baseline.outlineBoardPx))).toBeLessThan(1);
   });
 
@@ -282,7 +296,9 @@ describe('brushEditOutline', () => {
     });
 
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     expect(result.outlineBoardPx.length).toBeLessThanOrEqual(MAX_RING_NUMBERS);
   });
 
@@ -295,7 +311,9 @@ describe('brushEditOutline', () => {
     for (let pass = 0; pass < 10; pass += 1) {
       const mask = outlineToMask({ outlineBoardPx: ring, anchorX: CENTRE, anchorY: CENTRE, holdRadius: HOLD_RADIUS });
       const traced = maskToRing(mask.cells, mask);
-      if (!traced.ok) throw new Error(`pass ${pass}: ${traced.reason}`);
+      if (!traced.ok) {
+        throw new Error(`pass ${pass}: ${traced.reason}`);
+      }
       ring = traced.outlineBoardPx;
     }
 
@@ -313,13 +331,17 @@ describe('brushEditOutline', () => {
     const roundTrip = (input: number[]): number[] => {
       const mask = outlineToMask({ outlineBoardPx: input, anchorX: CENTRE, anchorY: CENTRE, holdRadius: HOLD_RADIUS });
       const traced = maskToRing(mask.cells, mask);
-      if (!traced.ok) throw new Error(traced.reason);
+      if (!traced.ok) {
+        throw new Error(traced.reason);
+      }
       return traced.outlineBoardPx;
     };
 
     ring = roundTrip(ring);
     const afterFirst = ringArea(ring);
-    for (let pass = 0; pass < 10; pass += 1) ring = roundTrip(ring);
+    for (let pass = 0; pass < 10; pass += 1) {
+      ring = roundTrip(ring);
+    }
 
     expect(Math.abs(ringArea(ring) - afterFirst) / afterFirst).toBeLessThan(0.01);
   });
@@ -339,7 +361,9 @@ describe('brushEditOutline', () => {
       holdRadius: HOLD_RADIUS,
     });
     expect(first.ok).toBe(true);
-    if (!first.ok) return;
+    if (!first.ok) {
+      return;
+    }
 
     const second = brushEditOutline({
       outlineBoardPx: first.outlineBoardPx,
@@ -365,7 +389,9 @@ describe('keepAnchoredComponent', () => {
     const kept = keepAnchoredComponent(mask);
 
     expect(kept.ok).toBe(true);
-    if (!kept.ok) return;
+    if (!kept.ok) {
+      return;
+    }
     expect(kept.droppedPieces).toBe(0);
     // Equal, not identical: hole filling always hands back a fresh array.
     expect(kept.cells).toStrictEqual(mask.cells);
@@ -405,20 +431,28 @@ describe('keepAnchoredComponent', () => {
       mask.cells[y * mask.width + x] = 1;
     };
     for (let dx = -6; dx <= 0; dx += 0.5) {
-      for (let dy = -6; dy <= 0; dy += 0.5) put(CENTRE + dx, CENTRE + dy);
+      for (let dy = -6; dy <= 0; dy += 0.5) {
+        put(CENTRE + dx, CENTRE + dy);
+      }
     }
     for (let dx = 0.5; dx <= 6; dx += 0.5) {
-      for (let dy = 0.5; dy <= 6; dy += 0.5) put(CENTRE + dx, CENTRE + dy);
+      for (let dy = 0.5; dy <= 6; dy += 0.5) {
+        put(CENTRE + dx, CENTRE + dy);
+      }
     }
 
     const kept = keepAnchoredComponent(mask);
     expect(kept.ok).toBe(true);
-    if (!kept.ok) return;
+    if (!kept.ok) {
+      return;
+    }
     expect(kept.droppedPieces).toBe(1);
 
     const traced = maskToRing(kept.cells, mask);
     expect(traced.ok).toBe(true);
-    if (!traced.ok) return;
+    if (!traced.ok) {
+      return;
+    }
     expect(isSimpleRing(ringPairs(traced.outlineBoardPx))).toBe(true);
     // The anchor sits in the upper-left block, so that is the one kept.
     expect(pointInRing(traced.outlineBoardPx, CENTRE - 3, CENTRE - 3)).toBe(true);
@@ -495,7 +529,9 @@ describe('frame sizing for the stroke about to be painted', () => {
     });
 
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     expect(pointInRing(result.outlineBoardPx, CENTRE + HOLD_RADIUS + 25, CENTRE)).toBe(true);
   });
 });
@@ -542,7 +578,9 @@ describe('failure modes', () => {
         anchorY: CENTRE,
         holdRadius: HOLD_RADIUS,
       });
-      if (!result.ok) continue;
+      if (!result.ok) {
+        continue;
+      }
       commits += 1;
       expect(isSimpleRing(ringPairs(result.outlineBoardPx))).toBe(true);
     }
@@ -561,7 +599,9 @@ describe('failure modes', () => {
     });
 
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     const seen = new Set<string>();
     for (const [x, y] of ringPairs(result.outlineBoardPx)) {
       const key = `${x},${y}`;
@@ -583,7 +623,9 @@ describe('failure modes', () => {
     });
 
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     for (let index = 0; index + 1 < result.outlineBoardPx.length; index += 2) {
       expect(Math.abs(result.outlineBoardPx[index] - CENTRE)).toBeLessThanOrEqual(MAX_RING_COORDINATE * HOLD_RADIUS);
     }
@@ -595,8 +637,12 @@ describe('near-centre brush anchoring', () => {
     const geometry = loadBoardArtGeometry({ boardName: 'kilter', layoutId: 1, sizeId: 28 });
     const outline = geometry?.outlines[placementId];
     expect(outline).toBeDefined();
-    if (!outline) return;
-    if (placementId === 4810) expect(pointInRing(outline, 0, 0)).toBe(false);
+    if (!outline) {
+      return;
+    }
+    if (placementId === 4810) {
+      expect(pointInRing(outline, 0, 0)).toBe(false);
+    }
     expect(distanceToRing(outline, 0, 0)).toBeLessThanOrEqual(CENTRE_TOLERANCE_RADII);
     const mask = outlineToMask({
       outlineBoardPx: outline.map((coordinate) => coordinate * HOLD_RADIUS + CENTRE),
@@ -619,7 +665,9 @@ describe('near-centre brush anchoring', () => {
       holdRadius: HOLD_RADIUS,
     });
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     expect(distanceToRing(result.outlineBoardPx, CENTRE, CENTRE)).toBeLessThanOrEqual(
       HOLD_RADIUS * CENTRE_TOLERANCE_RADII,
     );

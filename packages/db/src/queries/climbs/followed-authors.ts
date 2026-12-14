@@ -15,7 +15,9 @@ const queryBuilder = new QueryBuilder();
  * instead, which is the same rule bound as value lists.
  */
 export function followedAuthorCondition(followerId: string | undefined): SQL {
-  if (!followerId) return sql`false`;
+  if (!followerId) {
+    return sql`false`;
+  }
   return or(
     exists(
       queryBuilder
@@ -95,7 +97,9 @@ export async function resolveFollowedAuthorLists(
 
   const setterUsernames = new Set(setterRows.map((row) => row.setterUsername));
   for (const row of mappedRows) {
-    if (row.boardUsername) setterUsernames.add(row.boardUsername);
+    if (row.boardUsername) {
+      setterUsernames.add(row.boardUsername);
+    }
   }
   return { setterUsernames: [...setterUsernames], userIds };
 }
@@ -116,8 +120,14 @@ export function followedAuthorListsAreEmpty(lists: FollowedAuthorLists): boolean
  */
 export function followedAuthorListCondition(lists: FollowedAuthorLists): SQL {
   const arms: SQL[] = [];
-  if (lists.setterUsernames.length > 0) arms.push(inArray(boardClimbs.setterUsername, lists.setterUsernames));
-  if (lists.userIds.length > 0) arms.push(inArray(boardClimbs.userId, lists.userIds));
-  if (arms.length === 0) return sql`false`;
+  if (lists.setterUsernames.length > 0) {
+    arms.push(inArray(boardClimbs.setterUsername, lists.setterUsernames));
+  }
+  if (lists.userIds.length > 0) {
+    arms.push(inArray(boardClimbs.userId, lists.userIds));
+  }
+  if (arms.length === 0) {
+    return sql`false`;
+  }
   return or(...arms)!;
 }

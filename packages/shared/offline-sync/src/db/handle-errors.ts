@@ -80,10 +80,16 @@ export type SqliteHandleFailure = 'dead-native-handle' | 'closed' | null;
  */
 export function classifySqliteHandleError(error: unknown): SqliteHandleFailure {
   const message = chainMessage(error);
-  if (message === '') return null;
+  if (message === '') {
+    return null;
+  }
 
-  if (CLOSED_MARKER.test(message)) return 'closed';
-  if (EXPO_SQLITE_FRAME.test(message) && NULL_POINTER.test(message)) return 'dead-native-handle';
+  if (CLOSED_MARKER.test(message)) {
+    return 'closed';
+  }
+  if (EXPO_SQLITE_FRAME.test(message) && NULL_POINTER.test(message)) {
+    return 'dead-native-handle';
+  }
 
   return null;
 }

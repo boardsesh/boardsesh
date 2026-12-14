@@ -73,7 +73,9 @@ export const feedbackMutations = {
     // a 3h23m window. Guard on row existence — a missing returned row means a
     // DB-layer problem, not our contract, so skip the side effect.
     if (row) {
-      if (isBugReport && userId) pubsub.publishAppBugReportChanged(userId, { reportId: String(row.id) });
+      if (isBugReport && userId) {
+        pubsub.publishAppBugReportChanged(userId, { reportId: String(row.id) });
+      }
       void (async () => {
         try {
           const outcome = await createFeedbackGithubIssue({
@@ -106,7 +108,9 @@ export const feedbackMutations = {
               .update(dbSchema.appFeedback)
               .set({ githubIssueNumber: issue.number, githubIssueUrl: issue.htmlUrl, githubIssueState: 'open' })
               .where(eq(dbSchema.appFeedback.id, row.id));
-            if (userId) pubsub.publishAppBugReportChanged(userId, { reportId: String(row.id) });
+            if (userId) {
+              pubsub.publishAppBugReportChanged(userId, { reportId: String(row.id) });
+            }
 
             if (contactConsent && userId) {
               const [reporter] = await db
@@ -182,7 +186,9 @@ export const feedbackMutations = {
 // stored shape uses `string | undefined` (no nulls) — narrower than the
 // nullable input type — so we return `FeedbackContext` to match the column.
 function normalizeContext(input: FeedbackContextInput | null | undefined): FeedbackContext | null {
-  if (!input) return null;
+  if (!input) {
+    return null;
+  }
   const out: FeedbackContext = {};
   for (const [k, v] of Object.entries(input) as Array<[keyof FeedbackContext, unknown]>) {
     if (k !== 'releaseContext' && typeof v === 'string' && v.length > 0) {

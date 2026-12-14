@@ -37,20 +37,23 @@ function assertFresh(issuedAt: number, deadlineAt: number) {
     now - issuedAt > LOCATION_SYNC_COMMAND_MAX_AGE_MS ||
     !Number.isFinite(deadlineAt) ||
     performance.now() >= deadlineAt
-  )
+  ) {
     throw new LocationSyncCommandError('request_expired');
+  }
 }
 
 function boardForRun(run: typeof backgroundJobRuns.$inferSelect): string {
-  if (run.role !== 'routine-provider' || run.queue !== BACKGROUND_JOB_QUEUES['routine-provider'])
+  if (run.role !== 'routine-provider' || run.queue !== BACKGROUND_JOB_QUEUES['routine-provider']) {
     throw new LocationSyncCommandError('unavailable');
+  }
   if (
     run.family === 'moonboard-locations-sync' &&
     typeof run.payload === 'object' &&
     run.payload !== null &&
     Object.keys(run.payload).length === 0
-  )
+  ) {
     return 'moonboard';
+  }
   if (
     run.family === 'aurora-shared-sync' &&
     typeof run.payload === 'object' &&
@@ -59,8 +62,9 @@ function boardForRun(run: typeof backgroundJobRuns.$inferSelect): string {
     'board' in run.payload &&
     run.payload.board !== 'moonboard' &&
     locationSyncProviderSchema.safeParse(run.payload.board).success
-  )
+  ) {
     return String(run.payload.board);
+  }
   throw new LocationSyncCommandError('unavailable');
 }
 
@@ -72,7 +76,9 @@ export async function executeLocationSyncCommand(
   deadlineAt: number,
 ): Promise<LocationSyncSummary> {
   const parsed = locationSyncCommandSchema.safeParse(commandInput);
-  if (!parsed.success) throw new LocationSyncCommandError('unavailable');
+  if (!parsed.success) {
+    throw new LocationSyncCommandError('unavailable');
+  }
   const qualification = { ...qualificationInput };
   const {
     requestId,
@@ -93,7 +99,9 @@ export async function executeLocationSyncCommand(
           const assertActive = () => assertFresh(issuedAt, deadlineAt);
           assertActive();
           const [run] = await fencedTransaction.select().from(backgroundJobRuns).where(eq(backgroundJobRuns.id, runId));
-          if (!run) throw new LocationSyncCommandError('attempt_lost');
+          if (!run) {
+            throw new LocationSyncCommandError('attempt_lost');
+          }
           const board = boardForRun(run);
           if (
             records.some(
@@ -102,8 +110,9 @@ export async function executeLocationSyncCommand(
                 !record.sourceKey.startsWith(`${board}:`) ||
                 !record.gymSourceKey.startsWith(`${board}:`),
             )
-          )
+          ) {
             throw new LocationSyncCommandError('unavailable');
+          }
           const claimed = await fencedTransaction
             .insert(verificationTokens)
             .values({
@@ -120,7 +129,9 @@ export async function executeLocationSyncCommand(
             .onConflictDoNothing()
             .returning({ token: verificationTokens.token });
           assertActive();
-          if (claimed.length !== 1) throw new LocationSyncCommandError('replayed_request');
+          if (claimed.length !== 1) {
+            throw new LocationSyncCommandError('replayed_request');
+          }
           receipt = await captureIdentityAuthority(fencedTransaction, qualification);
           await ensureReservedSystemIdentity(
             fencedTransaction,
@@ -148,7 +159,9 @@ export async function executeLocationSyncCommand(
         },
       );
       const selectedReceipt = receipt;
-      if (!selectedReceipt) throw new LocationSyncCommandError('unavailable');
+      if (!selectedReceipt) {
+        throw new LocationSyncCommandError('unavailable');
+      }
       // Receipt revalidation follows the data fence check; this second fence
       // keeps lease/deadline validation last after that asynchronous read.
       await withBackgroundJobAttemptTransaction(transaction, runId, attemptToken, async (fencedTransaction) => {
@@ -159,7 +172,9 @@ export async function executeLocationSyncCommand(
       return summary;
     });
   } catch (error) {
-    if (error instanceof BackgroundJobAttemptLostError) throw new LocationSyncCommandError('attempt_lost');
+    if (error instanceof BackgroundJobAttemptLostError) {
+      throw new LocationSyncCommandError('attempt_lost');
+    }
     throw error;
   }
 }

@@ -44,9 +44,13 @@ describe('async-iterators overflow', () => {
         'priority',
         { isPriority: (event) => event === 0 },
       );
-      for (let event = 0; event <= 1005; event++) push(event);
+      for (let event = 0; event <= 1005; event++) {
+        push(event);
+      }
       const retained: number[] = [];
-      for (let index = 0; index < 1000; index++) retained.push((await iterator.next()).value);
+      for (let index = 0; index < 1000; index++) {
+        retained.push((await iterator.next()).value);
+      }
       expect(retained).toEqual([0, ...Array.from({ length: 999 }, (_, index) => index + 7)]);
       const drained = iterator.next();
       await iterator.return();
@@ -64,10 +68,16 @@ describe('async-iterators overflow', () => {
       'priority-flood',
       { isPriority: (event) => event > 0 },
     );
-    for (let event = 1; event <= 1001; event++) push(event);
-    for (let event = -1; event >= -1005; event--) push(event);
+    for (let event = 1; event <= 1001; event++) {
+      push(event);
+    }
+    for (let event = -1; event >= -1005; event--) {
+      push(event);
+    }
     const retained: number[] = [];
-    for (let index = 0; index < 1000; index++) retained.push((await iterator.next()).value);
+    for (let index = 0; index < 1000; index++) {
+      retained.push((await iterator.next()).value);
+    }
     expect(retained).toEqual([...Array.from({ length: 999 }, (_, index) => index + 3), -1005]);
     const drained = iterator.next();
     await iterator.return();

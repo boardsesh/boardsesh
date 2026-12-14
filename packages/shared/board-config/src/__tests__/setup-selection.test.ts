@@ -28,7 +28,9 @@ function kilterLayoutWithSizes(minimumSizes: number) {
   const layout = getBoardLayouts('kilter').find(
     (candidate) => getBoardSizesForLayoutId('kilter', candidate.id).length >= minimumSizes,
   );
-  if (!layout) throw new Error(`No Kilter layout with ${minimumSizes} sizes in the catalogue`);
+  if (!layout) {
+    throw new Error(`No Kilter layout with ${minimumSizes} sizes in the catalogue`);
+  }
   return layout;
 }
 
@@ -38,7 +40,9 @@ const firstSizeSetIds = getBoardSetsForLayoutAndSize('kilter', multiSizeLayout.i
 const otherLayout = getBoardLayouts('kilter').find(
   (candidate) => candidate.id !== multiSizeLayout.id && getDefaultBoardSizeForLayout('kilter', candidate.id) != null,
 );
-if (!otherLayout) throw new Error('Need a second Kilter layout with a default size');
+if (!otherLayout) {
+  throw new Error('Need a second Kilter layout with a default size');
+}
 
 const kilterBoard = (overrides: Partial<SetupSelectionBoard> = {}): SetupSelectionBoard => ({
   boardType: 'kilter',
@@ -52,7 +56,9 @@ const kilterBoard = (overrides: Partial<SetupSelectionBoard> = {}): SetupSelecti
 
 function initial(overrides: Partial<SetupSelectionBoard> = {}): SetupSelection {
   const selection = initialSetupSelection(kilterBoard(overrides));
-  if (!selection) throw new Error('Expected a selection');
+  if (!selection) {
+    throw new Error('Expected a selection');
+  }
   return selection;
 }
 

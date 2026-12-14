@@ -13,13 +13,17 @@ function createHarness(): {
   const mockPublisher = { publish: vi.fn().mockResolvedValue(1) } as unknown as Redis;
   const mockSubscriber = {
     on: vi.fn((eventName: string, handler: RedisMessageHandler) => {
-      if (eventName === 'message') messageHandler = handler;
+      if (eventName === 'message') {
+        messageHandler = handler;
+      }
     }),
     subscribe: vi.fn().mockResolvedValue(undefined),
     unsubscribe: vi.fn().mockResolvedValue(undefined),
   } as unknown as Redis;
   const adapter = createRedisPubSubAdapter(mockPublisher, mockSubscriber);
-  if (messageHandler === undefined) throw new Error('Redis message handler was not registered');
+  if (messageHandler === undefined) {
+    throw new Error('Redis message handler was not registered');
+  }
   return { adapter, dispatch: messageHandler };
 }
 

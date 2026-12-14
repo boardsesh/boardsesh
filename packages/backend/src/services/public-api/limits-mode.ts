@@ -76,7 +76,9 @@ export function observePartnerLimit(
   lastObservation.set(key, { loggedAt: now, suppressed: 0 });
   // Bounded: an entry older than the interval is never needed again.
   for (const [oldKey, entry] of lastObservation) {
-    if (now - entry.loggedAt < OBSERVATION_INTERVAL_MS) break;
+    if (now - entry.loggedAt < OBSERVATION_INTERVAL_MS) {
+      break;
+    }
     lastObservation.delete(oldKey);
   }
   logger.info('Partner API limit would refuse', {

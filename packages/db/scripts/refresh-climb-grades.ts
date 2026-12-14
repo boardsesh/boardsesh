@@ -44,8 +44,11 @@ async function main(argv: string[]): Promise<void> {
 main(process.argv.slice(2)).then(
   () => process.exit(0),
   (error: unknown) => {
-    if (error instanceof GradeGatesFailedError) console.error(`[grades] ${error.message} — nothing written.`);
-    else console.error('[grades] failed:', error);
+    if (error instanceof GradeGatesFailedError) {
+      console.error(`[grades] ${error.message} — nothing written.`);
+    } else {
+      console.error('[grades] failed:', error);
+    }
     process.exit(1);
   },
 );

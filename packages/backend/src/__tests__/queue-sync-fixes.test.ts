@@ -547,8 +547,11 @@ describe('reorderQueueItem - moves the climb named by uuid when the index is sta
 
   afterEach(() => {
     vi.restoreAllMocks();
-    if (previousPercent === undefined) delete process.env.QUEUE_NOW_SLOT_PERCENT;
-    else process.env.QUEUE_NOW_SLOT_PERCENT = previousPercent;
+    if (previousPercent === undefined) {
+      delete process.env.QUEUE_NOW_SLOT_PERCENT;
+    } else {
+      process.env.QUEUE_NOW_SLOT_PERCENT = previousPercent;
+    }
   });
 
   const ctxFor = (sessionId: string) => ({
@@ -1249,8 +1252,11 @@ describe('F3: setQueue, joinSession and addQueueItem around the History / Up nex
 
   afterEach(() => {
     vi.restoreAllMocks();
-    if (previousPercent === undefined) delete process.env.QUEUE_NOW_SLOT_PERCENT;
-    else process.env.QUEUE_NOW_SLOT_PERCENT = previousPercent;
+    if (previousPercent === undefined) {
+      delete process.env.QUEUE_NOW_SLOT_PERCENT;
+    } else {
+      process.env.QUEUE_NOW_SLOT_PERCENT = previousPercent;
+    }
   });
 
   const ctxFor = (sessionId: string, connectionId = 'client-1') => ({

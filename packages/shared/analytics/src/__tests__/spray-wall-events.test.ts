@@ -144,7 +144,9 @@ describe('spray wall event builders', () => {
         // be a string nobody bounded, which is exactly what must not reach an
         // analytics pipeline from a photograph of somebody's home.
         expect(['number', 'boolean', 'string'], `${payload.name}.${key}`).toContain(typeof value);
-        if (typeof value === 'string') expect(value.length, `${payload.name}.${key}`).toBeLessThan(24);
+        if (typeof value === 'string') {
+          expect(value.length, `${payload.name}.${key}`).toBeLessThan(24);
+        }
       }
     }
   });
@@ -159,7 +161,9 @@ describe('spray wall event builders', () => {
       Object.entries(payload.properties).filter(([, value]) => typeof value === 'number'),
     );
     expect(countFields.length).toBeGreaterThan(0);
-    for (const [key, value] of countFields) expect(value, key).toBeGreaterThanOrEqual(0);
+    for (const [key, value] of countFields) {
+      expect(value, key).toBeGreaterThanOrEqual(0);
+    }
   });
 });
 

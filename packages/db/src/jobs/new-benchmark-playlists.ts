@@ -111,7 +111,9 @@ async function readExistingPlaylists(db: JobDatabase): Promise<ExistingNewBenchm
     .where(
       sql`split_part(${playlists.generatedRecommendation}, ':', ${sql.raw(String(GENERATED_RECOMMENDATION_KIND_PART))}) = ${NEW_BENCHMARKS_KIND}`,
     );
-  if (rows.length === 0) return [];
+  if (rows.length === 0) {
+    return [];
+  }
   const climbs = await db
     .select({ playlistId: playlistClimbs.playlistId, climbUuid: playlistClimbs.climbUuid })
     .from(playlistClimbs)

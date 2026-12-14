@@ -17,7 +17,9 @@ describe('Quantum photo body ownership', () => {
     const unsupported = placementsWithoutOwnPhotoBody(art.opaque, art.width, art.height, board.placements);
     expect([...unsupported].sort((left, right) => left - right)).toEqual(expected);
     const geometry = loadBoardArtGeometry(board)!;
-    for (const placementId of unsupported) expect(geometry.outlines[placementId]).toBeUndefined();
+    for (const placementId of unsupported) {
+      expect(geometry.outlines[placementId]).toBeUndefined();
+    }
   });
 
   it.each(['quantum/9101-9201', 'quantum/9101-9202', 'quantum/9101-9203'])(

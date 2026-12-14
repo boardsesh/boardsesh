@@ -24,13 +24,19 @@ export function nms(boxes: Box[], scores: number[], iouThreshold: number): numbe
   const keep: number[] = [];
 
   for (const candidate of order) {
-    if (suppressed[candidate] === 1) continue;
+    if (suppressed[candidate] === 1) {
+      continue;
+    }
     keep.push(candidate);
     for (const other of order) {
-      if (other === candidate || suppressed[other] === 1) continue;
+      if (other === candidate || suppressed[other] === 1) {
+        continue;
+      }
       // `<=` keeps a box exactly AT the threshold, matching common.py's
       // `ious <= iou_threshold` survivor filter.
-      if (boxIou(boxes[candidate], boxes[other]) > iouThreshold) suppressed[other] = 1;
+      if (boxIou(boxes[candidate], boxes[other]) > iouThreshold) {
+        suppressed[other] = 1;
+      }
     }
   }
   return keep;
@@ -58,7 +64,9 @@ export interface MergeOptions {
 export function mergeTiles(perTile: readonly Detection[][], options: MergeOptions = {}): Detection[] {
   const { iouThreshold = 0.5 } = options;
   const all = perTile.flat();
-  if (all.length <= 1) return [...all];
+  if (all.length <= 1) {
+    return [...all];
+  }
   return nms(
     all.map((detection) => detection.box),
     all.map((detection) => detection.score),

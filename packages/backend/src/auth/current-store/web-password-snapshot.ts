@@ -51,7 +51,9 @@ export async function currentStoreWebPasswordSnapshot(
 }
 
 export function sameCredentialMembers(before: readonly WebPasswordCandidate[], after: readonly WebPasswordCandidate[]) {
-  if (before.length !== after.length || before.length > MAX_CURRENT_STORE_PASSWORD_CANDIDATES) return false;
+  if (before.length !== after.length || before.length > MAX_CURRENT_STORE_PASSWORD_CANDIDATES) {
+    return false;
+  }
   const previousById = new Map(before.map((candidate) => [candidate.userId, candidate]));
   return after.every((candidate) => {
     const previous = previousById.get(candidate.userId);

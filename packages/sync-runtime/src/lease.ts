@@ -104,7 +104,9 @@ export class DaemonLease {
   /** Release on shutdown so a rolling deploy hands over immediately, not after a TTL. */
   async stop(): Promise<void> {
     this.stopHeartbeat();
-    if (!this.held) return;
+    if (!this.held) {
+      return;
+    }
     this.held = false;
     try {
       await this.io.release();
@@ -116,7 +118,9 @@ export class DaemonLease {
   }
 
   private startHeartbeat(): void {
-    if (this.heartbeat) return;
+    if (this.heartbeat) {
+      return;
+    }
     this.heartbeat = this.startTimer(() => {
       void this.beat();
     }, this.heartbeatMs);
@@ -125,14 +129,18 @@ export class DaemonLease {
   }
 
   private stopHeartbeat(): void {
-    if (!this.heartbeat) return;
+    if (!this.heartbeat) {
+      return;
+    }
     this.stopTimer(this.heartbeat);
     this.heartbeat = null;
   }
 
   private async beat(): Promise<void> {
     // stop() may have run between this tick being scheduled and firing.
-    if (!this.held) return;
+    if (!this.held) {
+      return;
+    }
 
     try {
       const stillOurs = await this.io.acquireOrRenew();

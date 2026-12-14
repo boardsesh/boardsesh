@@ -461,8 +461,11 @@ describe('Controller Mutations', () => {
         const typenames = publishSpy.mock.calls.map((call) => (call[1] as { __typename: string }).__typename);
         expect(typenames).toEqual(['FullSync', 'CurrentClimbChanged']);
       } finally {
-        if (previousPercent === undefined) delete process.env.QUEUE_NOW_SLOT_PERCENT;
-        else process.env.QUEUE_NOW_SLOT_PERCENT = previousPercent;
+        if (previousPercent === undefined) {
+          delete process.env.QUEUE_NOW_SLOT_PERCENT;
+        } else {
+          process.env.QUEUE_NOW_SLOT_PERCENT = previousPercent;
+        }
       }
     });
   });
@@ -560,8 +563,11 @@ describe('Controller Mutations', () => {
           if (ledUpdate.__typename === 'LedUpdate') {
             expect(ledUpdate.frames).toBe(eventKind === 'clear' ? '' : 'p1r12');
             expect(ledUpdate.clientId).toBe(eventKind === 'full' ? null : 'controller-peer');
-            if (eventKind === 'clear') expect(ledUpdate.commands).toEqual([]);
-            else expect(ledUpdate.climbUuid).toBe('protected-climb');
+            if (eventKind === 'clear') {
+              expect(ledUpdate.commands).toEqual([]);
+            } else {
+              expect(ledUpdate.climbUuid).toBe('protected-climb');
+            }
           }
         } finally {
           finishLookup.release(queueState);

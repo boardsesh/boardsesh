@@ -34,8 +34,9 @@ it('provider security accepts the web-session command and refuses it with any bi
   expect(providerSecurity('intent', { ...intent, actor: { ...actor, ...bindingActorFields } })).toBe(false);
   expect(providerSecurity('bind', { ...bind, browserIntentToken: token })).toBe(false);
   // The binding sign-in operations are gone even with a well-formed web-session payload.
-  for (const operation of ['signin-intent', 'signin-prepare', 'signin-finalize', 'signin-abort'])
+  for (const operation of ['signin-intent', 'signin-prepare', 'signin-finalize', 'signin-abort']) {
     expect(providerSecurity(operation, intent)).toBe(false);
+  }
 });
 
 it('first password accepts the web-session command and refuses it with any binding field', () => {

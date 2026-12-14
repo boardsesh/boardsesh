@@ -35,10 +35,15 @@ const largeIdBase = BigInt(Date.now()) * 100000n;
 
 describe('weekly archive fidelity for every supported board', () => {
   afterAll(async () => {
-    if (fixturePlaylistIds.length) await db.delete(playlists).where(inArray(playlists.id, fixturePlaylistIds));
-    if (fixtureClimbUuids.length) await db.delete(boardClimbs).where(inArray(boardClimbs.uuid, fixtureClimbUuids));
-    if (fixtureSprayBoardUuids.length)
+    if (fixturePlaylistIds.length) {
+      await db.delete(playlists).where(inArray(playlists.id, fixturePlaylistIds));
+    }
+    if (fixtureClimbUuids.length) {
+      await db.delete(boardClimbs).where(inArray(boardClimbs.uuid, fixtureClimbUuids));
+    }
+    if (fixtureSprayBoardUuids.length) {
       await db.delete(sprayWalls).where(inArray(sprayWalls.boardUuid, fixtureSprayBoardUuids));
+    }
     await db.delete(users).where(inArray(users.id, [fixtureUserId, foreignUserId, oversizedUserId, manyRowsUserId]));
   });
 

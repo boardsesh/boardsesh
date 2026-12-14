@@ -23,14 +23,18 @@ const GRADE_SCALE_BY_TABLE = new Map<readonly BoulderGrade[], GradeScale>();
 function getGradeScale(boardName: string | null | undefined): GradeScale {
   const grades = getBoulderGradesForBoard(boardName);
   const cached = GRADE_SCALE_BY_TABLE.get(grades);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
   const countByVGrade = new Map<string, number>();
   for (const grade of grades) {
     countByVGrade.set(grade.v_grade, (countByVGrade.get(grade.v_grade) ?? 0) + 1);
   }
   const vGradesWithMultipleFontGrades = new Set<string>();
   for (const [vGrade, count] of countByVGrade) {
-    if (count > 1) vGradesWithMultipleFontGrades.add(vGrade);
+    if (count > 1) {
+      vGradesWithMultipleFontGrades.add(vGrade);
+    }
   }
   const scale: GradeScale = {
     vGradesWithMultipleFontGrades,
@@ -41,13 +45,17 @@ function getGradeScale(boardName: string | null | undefined): GradeScale {
 }
 
 function extractVGrade(difficulty: string | null | undefined): string | null {
-  if (!difficulty) return null;
+  if (!difficulty) {
+    return null;
+  }
   const vGradeMatch = difficulty.match(/V\d+\+?/i);
   return vGradeMatch ? vGradeMatch[0].toUpperCase() : null;
 }
 
 function extractFontGrade(difficulty: string | null | undefined): string | null {
-  if (!difficulty) return null;
+  if (!difficulty) {
+    return null;
+  }
   const slashIndex = difficulty.indexOf('/');
   if (slashIndex > 0) {
     return difficulty.substring(0, slashIndex).toUpperCase();
@@ -65,9 +73,13 @@ function extractFontGrade(difficulty: string | null | undefined): string | null 
  * own rule: MoonBoard's 6A is V2, so its "6a+/V3" is the only V3 and reads "V3".
  */
 export function formatVGrade(difficulty: string | null | undefined, boardName?: string | null): string | null {
-  if (!difficulty) return null;
+  if (!difficulty) {
+    return null;
+  }
   const vGrade = extractVGrade(difficulty);
-  if (!vGrade) return null;
+  if (!vGrade) {
+    return null;
+  }
   const slashIndex = difficulty.indexOf('/');
   if (slashIndex > 0) {
     const fontPart = difficulty.substring(0, slashIndex);
@@ -97,7 +109,9 @@ const FONT_FIRST_LANGUAGES: ReadonlySet<string> = new Set(['es', 'fr', 'de', 'it
  * locale tag (`fr-CA`, `es_MX`, `de-AT`) and matches on the language subtag.
  */
 export function defaultGradeDisplayFormatForLocale(locale: string | null | undefined): GradeDisplayFormat {
-  if (!locale) return DEFAULT_GRADE_DISPLAY_FORMAT;
+  if (!locale) {
+    return DEFAULT_GRADE_DISPLAY_FORMAT;
+  }
   const language = locale.split(/[-_]/)[0].toLowerCase();
   return FONT_FIRST_LANGUAGES.has(language) ? 'font' : DEFAULT_GRADE_DISPLAY_FORMAT;
 }
@@ -116,11 +130,15 @@ export function formatGrade(
   format: GradeDisplayFormat,
   boardName?: string | null,
 ): string | null {
-  if (format === 'font') return formatFontGrade(difficulty);
+  if (format === 'font') {
+    return formatFontGrade(difficulty);
+  }
   if (format === 'both') {
     const vGrade = formatVGrade(difficulty, boardName);
     const fontGrade = formatFontGrade(difficulty);
-    if (vGrade && fontGrade) return `${vGrade}${BOTH_FORMAT_SEPARATOR}${fontGrade}`;
+    if (vGrade && fontGrade) {
+      return `${vGrade}${BOTH_FORMAT_SEPARATOR}${fontGrade}`;
+    }
     return vGrade ?? fontGrade;
   }
   return formatVGrade(difficulty, boardName);
@@ -134,7 +152,9 @@ export function formatGrade(
  * every caller hardcoding the separator.
  */
 export function splitGradeLabel(label: string | null | undefined): string[] {
-  if (!label) return [];
+  if (!label) {
+    return [];
+  }
   return label.split(BOTH_FORMAT_SEPARATOR);
 }
 
@@ -149,9 +169,13 @@ export function formatGradeByDifficultyId(
   format: GradeDisplayFormat,
   boardName?: string | null,
 ): string | null {
-  if (difficultyId == null) return null;
+  if (difficultyId == null) {
+    return null;
+  }
   const grade = getGradeScale(boardName).gradeByDifficultyId.get(difficultyId);
-  if (!grade) return null;
+  if (!grade) {
+    return null;
+  }
   return formatGrade(grade.difficulty_name, format, boardName);
 }
 
@@ -183,8 +207,12 @@ export function formatGradeBand(
   const bandFormat: GradeDisplayFormat = format === 'both' ? 'v-grade' : format;
   const low = formatGradeByDifficultyId(lowDifficultyId, bandFormat, boardName);
   const high = formatGradeByDifficultyId(highDifficultyId, bandFormat, boardName);
-  if (!low || !high) return low ?? high;
-  if (low === high) return low;
+  if (!low || !high) {
+    return low ?? high;
+  }
+  if (low === high) {
+    return low;
+  }
   const separator = low.endsWith('+') || high.endsWith('+') ? SPACED_GRADE_BAND_SEPARATOR : GRADE_BAND_SEPARATOR;
   return `${low}${separator}${high}`;
 }
@@ -203,15 +231,21 @@ export function hexToHSL(hex: string): { h: number; s: number; l: number } {
   const min = Math.min(r, g, b);
   const l = (max + min) / 2;
 
-  if (max === min) return { h: 0, s: 0, l };
+  if (max === min) {
+    return { h: 0, s: 0, l };
+  }
 
   const d = max - min;
   const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
 
   let h: number;
-  if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
-  else if (max === g) h = ((b - r) / d + 2) / 6;
-  else h = ((r - g) / d + 4) / 6;
+  if (max === r) {
+    h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+  } else if (max === g) {
+    h = ((b - r) / d + 2) / 6;
+  } else {
+    h = ((r - g) / d + 4) / 6;
+  }
 
   return { h: h * 360, s, l };
 }
@@ -230,7 +264,9 @@ function hexToHue(hex: string): number {
  * @returns RGBA color string
  */
 export function getGradeColorWithOpacity(color: string | undefined, opacity: number = 0.7): string {
-  if (!color) return 'rgba(200, 200, 200, 0.7)';
+  if (!color) {
+    return 'rgba(200, 200, 200, 0.7)';
+  }
 
   // Convert hex to RGB
   const hex = color.replace('#', '');
@@ -263,7 +299,9 @@ export function isLightColor(hexColor: string): boolean {
  * @returns 'black' or 'white' hex string, or 'inherit' for undefined input
  */
 export function getGradeTextColor(gradeColor: string | undefined): string {
-  if (!gradeColor) return 'inherit';
+  if (!gradeColor) {
+    return 'inherit';
+  }
   return isLightColor(gradeColor) ? '#000000' : '#FFFFFF';
 }
 
@@ -280,7 +318,9 @@ export function getGradeTintColor(
   darkMode?: boolean,
 ): string | undefined {
   const color = getGradeColor(difficulty);
-  if (!color) return undefined;
+  if (!color) {
+    return undefined;
+  }
 
   const hue = Math.round(hexToHue(color));
 
@@ -320,7 +360,9 @@ export function softenColor(hex: string, darkMode?: boolean): string {
  */
 export function getSoftVGradeColor(vGrade: string | null | undefined, darkMode?: boolean): string | undefined {
   const color = getVGradeColor(vGrade);
-  if (!color) return undefined;
+  if (!color) {
+    return undefined;
+  }
   return softenColor(color, darkMode);
 }
 
@@ -329,7 +371,9 @@ export function getSoftVGradeColor(vGrade: string | null | undefined, darkMode?:
  */
 export function getSoftFontGradeColor(fontGrade: string | null | undefined, darkMode?: boolean): string | undefined {
   const color = getFontGradeColor(fontGrade);
-  if (!color) return undefined;
+  if (!color) {
+    return undefined;
+  }
   return softenColor(color, darkMode);
 }
 
@@ -339,7 +383,9 @@ export function getSoftFontGradeColor(fontGrade: string | null | undefined, dark
  */
 export function getSoftGradeColor(difficulty: string | null | undefined, darkMode?: boolean): string | undefined {
   const color = getGradeColor(difficulty);
-  if (!color) return undefined;
+  if (!color) {
+    return undefined;
+  }
   return softenColor(color, darkMode);
 }
 
@@ -388,7 +434,9 @@ export function isProjectClimb({
    */
   statsKnown?: boolean;
 }): boolean {
-  if (isDraft === true || !statsKnown) return false;
+  if (isDraft === true || !statsKnown) {
+    return false;
+  }
   return (gradeLabel ?? '').trim() === '';
 }
 

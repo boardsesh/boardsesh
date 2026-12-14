@@ -35,9 +35,13 @@ const TIMESTAMP_PATTERN = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(\
  */
 function isRealTimestamp(value: string): boolean {
   const match = TIMESTAMP_PATTERN.exec(value);
-  if (!match) return false;
+  if (!match) {
+    return false;
+  }
   const [year, month, day, hour, minute, second] = match.slice(1, 7).map(Number);
-  if (year < 1 || hour > 23 || minute > 59 || second > 59) return false;
+  if (year < 1 || hour > 23 || minute > 59 || second > 59) {
+    return false;
+  }
   const date = new Date(Date.UTC(year, month - 1, day));
   date.setUTCFullYear(year);
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
@@ -58,14 +62,24 @@ export function decodeClimbLogsCursor(cursor: string): ClimbLogsCursor | null {
   } catch {
     return null;
   }
-  if (typeof payload !== 'object' || payload === null) return null;
+  if (typeof payload !== 'object' || payload === null) {
+    return null;
+  }
 
   const { v: version, t: climbedAt, i: id } = payload as Record<string, unknown>;
-  if (version !== 1) return null;
-  if (typeof climbedAt !== 'string' || !isRealTimestamp(climbedAt)) return null;
-  if (typeof id !== 'string' || !ID_PATTERN.test(id)) return null;
+  if (version !== 1) {
+    return null;
+  }
+  if (typeof climbedAt !== 'string' || !isRealTimestamp(climbedAt)) {
+    return null;
+  }
+  if (typeof id !== 'string' || !ID_PATTERN.test(id)) {
+    return null;
+  }
 
   const parsedId = BigInt(id);
-  if (parsedId > MAX_BIGINT_ID) return null;
+  if (parsedId > MAX_BIGINT_ID) {
+    return null;
+  }
   return { climbedAt, id: parsedId };
 }

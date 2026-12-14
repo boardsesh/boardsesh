@@ -30,8 +30,9 @@ export function explicitReadOnlyConnectionOptions(
   profile: ExplicitConnectionProfile,
 ) {
   try {
-    if (!databaseUrl || debugSql === 'true' || databaseUrl !== databaseUrl.trim() || /\p{Cc}/u.test(databaseUrl))
+    if (!databaseUrl || debugSql === 'true' || databaseUrl !== databaseUrl.trim() || /\p{Cc}/u.test(databaseUrl)) {
       throw new ExplicitConnectionConfigurationError();
+    }
     const address = new URL(databaseUrl);
     if (
       !['postgres:', 'postgresql:'].includes(address.protocol) ||
@@ -40,8 +41,9 @@ export function explicitReadOnlyConnectionOptions(
       !address.username ||
       !address.pathname.startsWith('/') ||
       address.pathname.length < 2
-    )
+    ) {
       throw new ExplicitConnectionConfigurationError();
+    }
     const entries = [...address.searchParams.entries()];
     const isLoopback = address.hostname === 'localhost' || address.hostname === '127.0.0.1';
     if (
@@ -49,15 +51,19 @@ export function explicitReadOnlyConnectionOptions(
       entries.some(
         ([key, mode]) => key !== 'sslmode' || (mode !== 'verify-full' && !(isLoopback && mode === 'disable')),
       )
-    )
+    ) {
       throw new ExplicitConnectionConfigurationError();
+    }
     const username = decodeURIComponent(address.username);
     const password = decodeURIComponent(address.password);
     const database = decodeURIComponent(address.pathname.slice(1));
     const port = address.port ? Number(address.port) : 5432;
-    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new ExplicitConnectionConfigurationError();
-    if ([username, database].some((part) => !part || /\p{Cc}/u.test(part)) || password.includes('\0'))
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
       throw new ExplicitConnectionConfigurationError();
+    }
+    if ([username, database].some((part) => !part || /\p{Cc}/u.test(part)) || password.includes('\0')) {
+      throw new ExplicitConnectionConfigurationError();
+    }
     return {
       host: address.hostname,
       port,

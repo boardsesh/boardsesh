@@ -130,14 +130,18 @@ beforeAll(async () => {
 
     dbReady = true;
   } catch (error) {
-    if (process.env.SKIP_TEST_INFRA === '1') return;
+    if (process.env.SKIP_TEST_INFRA === '1') {
+      return;
+    }
     throw error;
   }
 });
 
 describe('myBoards ordering (#4884)', () => {
   it('puts pinned boards first, oldest pin leading', async () => {
-    if (!dbReady) return;
+    if (!dbReady) {
+      return;
+    }
     const result = await myBoards({ limit: 50 });
     const order = orderOf(result, [PINNED_OLD, PINNED_NEW, USED_RECENT, USED_OLD]);
 
@@ -148,14 +152,18 @@ describe('myBoards ordering (#4884)', () => {
   });
 
   it('orders the rest by last opened, most recent first', async () => {
-    if (!dbReady) return;
+    if (!dbReady) {
+      return;
+    }
     const result = await myBoards({ limit: 50 });
     const order = orderOf(result, [USED_RECENT, USED_OLD]);
     expect(order).toEqual([USED_RECENT, USED_OLD]);
   });
 
   it('sorts boards that were never opened last', async () => {
-    if (!dbReady) return;
+    if (!dbReady) {
+      return;
+    }
     const result = await myBoards({ limit: 50 });
     const order = orderOf(result, [USED_OLD, NEVER_NEWEST, NEVER_OLDEST, FOLLOWED_NEVER]);
     // NULLS LAST is what this proves: without it, Postgres DESC would float the
@@ -164,7 +172,9 @@ describe('myBoards ordering (#4884)', () => {
   });
 
   it('orders never-opened boards by when the user added them, following the follow date', async () => {
-    if (!dbReady) return;
+    if (!dbReady) {
+      return;
+    }
     const result = await myBoards({ limit: 50 });
     const order = orderOf(result, [NEVER_NEWEST, NEVER_OLDEST, FOLLOWED_NEVER]);
     // FOLLOWED_NEVER's board row is the oldest of the three (2019) but its
@@ -174,7 +184,9 @@ describe('myBoards ordering (#4884)', () => {
   });
 
   it('reports the pin on the board it returns', async () => {
-    if (!dbReady) return;
+    if (!dbReady) {
+      return;
+    }
     const result = await myBoards({ limit: 50 });
     const byUuid = new Map(result.boards.map((board) => [board.uuid, board]));
     expect(byUuid.get(PINNED_OLD)?.isPinnedByMe).toBe(true);
@@ -182,7 +194,9 @@ describe('myBoards ordering (#4884)', () => {
   });
 
   it('does not duplicate a board that is both followed and pinned, and leaves totalCount alone', async () => {
-    if (!dbReady) return;
+    if (!dbReady) {
+      return;
+    }
     // The ordering joins board_follows and user_board_activity; both are unique
     // per (user, board), but a fan-out would show up as a repeated uuid and a
     // page shorter than totalCount claims.
@@ -194,7 +208,9 @@ describe('myBoards ordering (#4884)', () => {
   });
 
   it('pages without dropping or repeating a row', async () => {
-    if (!dbReady) return;
+    if (!dbReady) {
+      return;
+    }
     // last_used_at is a mutable sort key, so the ORDER BY needs a deterministic
     // tiebreak or offset pagination can skip a board — which is how
     // findOwnedBoardForConfig ends up minting a duplicate wall.
@@ -251,7 +267,9 @@ describe('myBoards unfinished spray import visibility', () => {
   }
 
   it('keeps an owned import on the first page ahead of twenty-one opened/pinned boards when asked, without leaking it to followers', async () => {
-    if (!dbReady) return;
+    if (!dbReady) {
+      return;
+    }
     const { otherViewer, ownerContext, oldBoards, unfinished } = await seedImportingOwner();
     const firstPage = (await socialBoardQueries.myBoards({}, WITH_IMPORTS, ownerContext)) as ImportPage;
     expect(firstPage.boards).toHaveLength(20);
@@ -296,7 +314,9 @@ describe('myBoards unfinished spray import visibility', () => {
   });
 
   it('keeps unfinished walls out of the default list, the board picker (#6040)', async () => {
-    if (!dbReady) return;
+    if (!dbReady) {
+      return;
+    }
     const { ownerContext, unfinished } = await seedImportingOwner();
     for (const input of [undefined, {}, { includeUnfinishedSprayWalls: false }]) {
       const pages = (await Promise.all([
@@ -313,7 +333,9 @@ describe('myBoards unfinished spray import visibility', () => {
   });
 
   it('never lists an archived wall, even its owner with the flag', async () => {
-    if (!dbReady) return;
+    if (!dbReady) {
+      return;
+    }
     const { ownerContext, unfinished } = await seedImportingOwner();
     await db.update(sprayWalls).set({ archivedAt: new Date() }).where(eq(sprayWalls.boardUuid, unfinished.uuid));
     const page = (await socialBoardQueries.myBoards(
@@ -328,7 +350,9 @@ describe('myBoards unfinished spray import visibility', () => {
 
 describe('transaction-scoped board edit authorization', () => {
   it('reads community and gym edit grants from the supplied transaction', async () => {
-    if (!dbReady) return;
+    if (!dbReady) {
+      return;
+    }
     const editorId = randomUUID();
     await insertUser(editorId);
     const editorContext = { connectionId: editorId, userId: editorId, isAuthenticated: true } as ConnectionContext;
@@ -384,7 +408,9 @@ describe('spray import progress permission revocation', () => {
   it.each(['gym admin', 'scoped community leader'] as const)(
     'omits import progress after revoking %s access in the same session',
     async (grantKind) => {
-      if (!dbReady) return;
+      if (!dbReady) {
+        return;
+      }
       const editorId = randomUUID();
       await insertUser(editorId);
       const editorContext: ConnectionContext = {

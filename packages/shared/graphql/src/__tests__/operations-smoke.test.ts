@@ -38,7 +38,9 @@ const operationModules: Array<{ name: string; load: () => Promise<Record<string,
 ];
 
 function looksLikeOperationString(value: unknown): value is string {
-  if (typeof value !== 'string') return false;
+  if (typeof value !== 'string') {
+    return false;
+  }
   return /\b(query|mutation|subscription)\b/.test(value);
 }
 

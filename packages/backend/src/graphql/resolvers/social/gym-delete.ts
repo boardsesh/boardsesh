@@ -61,9 +61,15 @@ async function readGymDeleteBlocker(
     .from(dbSchema.gyms)
     .where(gymCondition)
     .limit(1);
-  if (!gym) return undefined;
-  if (gym.holdsClaimOrHandover === true) return 'CLAIMED';
-  if (gym.otherOwnersBoardLinked === true) return 'OTHER_BOARDS';
+  if (!gym) {
+    return undefined;
+  }
+  if (gym.holdsClaimOrHandover === true) {
+    return 'CLAIMED';
+  }
+  if (gym.otherOwnersBoardLinked === true) {
+    return 'OTHER_BOARDS';
+  }
   return null;
 }
 
@@ -95,7 +101,9 @@ export async function lockLiveGymForBoardLink(gymId: number, tx: ModerationExecu
     .where(and(eq(dbSchema.gyms.id, gymId), isNull(dbSchema.gyms.deletedAt)))
     .limit(1)
     .for('key share');
-  if (!gym) throw new Error('Gym not found');
+  if (!gym) {
+    throw new Error('Gym not found');
+  }
 }
 
 // ============================================
@@ -114,11 +122,15 @@ const NOT_THE_OWNER: OwnerDeleteVerdict = { canDelete: false, blocker: null };
 /** What the viewer may do as the gym's owner. Anyone who is not the owner gets no and costs no query. */
 function ownerDeleteVerdict(gym: GymParent, ctx: ConnectionContext): Promise<OwnerDeleteVerdict> {
   const viewerId = ctx.isAuthenticated ? ctx.userId : undefined;
-  if (!viewerId || viewerId !== gym.ownerId) return Promise.resolve(NOT_THE_OWNER);
+  if (!viewerId || viewerId !== gym.ownerId) {
+    return Promise.resolve(NOT_THE_OWNER);
+  }
   const pending = pendingVerdicts.get(gym) ?? new Map<string, Promise<OwnerDeleteVerdict>>();
   pendingVerdicts.set(gym, pending);
   const existing = pending.get(viewerId);
-  if (existing) return existing;
+  if (existing) {
+    return existing;
+  }
   const decided = readGymDeleteBlocker(
     and(eq(dbSchema.gyms.uuid, gym.uuid), isNull(dbSchema.gyms.deletedAt))!,
     viewerId,

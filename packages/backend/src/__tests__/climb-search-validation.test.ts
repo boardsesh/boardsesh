@@ -39,13 +39,17 @@ describe('ClimbSearchInputSchema page bound', () => {
 describe('ClimbSearchInputSchema holdsFilter cap', () => {
   it('accepts a realistic number of hold filters', () => {
     const holdsFilter: Record<string, { ANY: 'include' }> = {};
-    for (let holdId = 1; holdId <= 50; holdId++) holdsFilter[`hold_${holdId}`] = { ANY: 'include' };
+    for (let holdId = 1; holdId <= 50; holdId++) {
+      holdsFilter[`hold_${holdId}`] = { ANY: 'include' };
+    }
     expect(ClimbSearchInputSchema.safeParse({ ...base, holdsFilter }).success).toBe(true);
   });
 
   it('rejects an oversized holdsFilter record', () => {
     const holdsFilter: Record<string, { ANY: 'include' }> = {};
-    for (let holdId = 1; holdId <= 400; holdId++) holdsFilter[`hold_${holdId}`] = { ANY: 'include' };
+    for (let holdId = 1; holdId <= 400; holdId++) {
+      holdsFilter[`hold_${holdId}`] = { ANY: 'include' };
+    }
     const result = ClimbSearchInputSchema.safeParse({ ...base, holdsFilter });
     expect(result.success).toBe(false);
     if (!result.success) {

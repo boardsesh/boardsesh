@@ -58,7 +58,9 @@ async function publishedVersionNumber(db: DrizzleDb, wallId: number): Promise<nu
  */
 export async function aliveHolds(db: DrizzleDb, wallId: number, versionNumber?: number): Promise<SprayWallHold[]> {
   const targetVersion = versionNumber ?? (await publishedVersionNumber(db, wallId));
-  if (targetVersion === undefined) return [];
+  if (targetVersion === undefined) {
+    return [];
+  }
 
   const installedVersion = alias(sprayWallVersions, 'installed_version');
   const removedVersion = alias(sprayWallVersions, 'removed_version');
@@ -117,7 +119,9 @@ export async function aliveHoldsAtVersions(
 ): Promise<Map<number, SprayWallHold[]>> {
   const byVersion = new Map<number, SprayWallHold[]>();
   const unique = [...new Set(versionIds)];
-  for (const versionId of unique) byVersion.set(versionId, []);
+  for (const versionId of unique) {
+    byVersion.set(versionId, []);
+  }
 
   const targetVersion = alias(sprayWallVersions, 'target_version');
   const installedVersion = alias(sprayWallVersions, 'installed_version');
@@ -132,7 +136,9 @@ export async function aliveHoldsAtVersions(
       .leftJoin(removedVersion, eq(removedVersion.id, sprayWallHolds.removedVersionId))
       .where(aliveAtVersion(installedVersion, removedVersion, targetVersion.versionNumber))
       .orderBy(asc(targetVersion.id), asc(sprayWallHolds.holdId));
-    for (const row of rows) byVersion.get(Number(row.targetVersionId))?.push(row.hold);
+    for (const row of rows) {
+      byVersion.get(Number(row.targetVersionId))?.push(row.hold);
+    }
   }
   return byVersion;
 }

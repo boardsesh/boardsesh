@@ -33,8 +33,12 @@ export async function insertPreEnforcementPasswordIdentity(
   const key = normalizeAccountEmail(email);
   await lockEmailKeyForCreation(transaction, key);
   const holders = await registrationEmailHolders(transaction, key);
-  if (holders.length > 0) return { outcome: 'exists' as const };
-  if (!prepared || prepared.email !== email) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  if (holders.length > 0) {
+    return { outcome: 'exists' as const };
+  }
+  if (!prepared || prepared.email !== email) {
+    throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  }
   const identity = await insertCurrentStorePasswordIdentity(transaction, prepared, emailVerificationEnabled);
   await revalidateRegistrationContext(transaction, context);
   return { outcome: 'created' as const, identity };

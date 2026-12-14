@@ -39,7 +39,9 @@ describe('WLED BLE framing', () => {
     const message = { id: 'first', result: capabilities };
     const assembler = new WledBleFrameAssembler();
     const fragments = fragmentFrame(encodeFrame(message), payloadBytes);
-    for (const fragment of fragments.slice(0, -1)) expect(assembler.push(fragment, 100)).toBeNull();
+    for (const fragment of fragments.slice(0, -1)) {
+      expect(assembler.push(fragment, 100)).toBeNull();
+    }
     expect(assembler.push(fragments.at(-1)!, 101)).toEqual(message);
   });
   it('uses byte lengths and little-endian headers', () => {

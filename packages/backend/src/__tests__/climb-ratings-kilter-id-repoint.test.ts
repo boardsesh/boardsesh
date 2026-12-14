@@ -130,7 +130,9 @@ type RatingClaims = Map<string, { kilterId: string; createdAtMs: number }>;
  */
 async function applyFlush(batch: PowerSyncOp[], claims: RatingClaims, log: (msg: string) => void = () => {}) {
   const committed = await applyClimbRatings(applyTx, USER_ID, batch, aliasCacheFor([CLIMB]), log, claims);
-  for (const [key, claim] of committed) claims.set(key, claim);
+  for (const [key, claim] of committed) {
+    claims.set(key, claim);
+  }
   return committed;
 }
 

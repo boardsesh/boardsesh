@@ -147,11 +147,21 @@ CREATE TABLE IF NOT EXISTS snapshot_meta (
 `;
 
 function toSqliteValue(value: unknown): string | number | null {
-  if (value === null || value === undefined) return null;
-  if (typeof value === 'boolean') return value ? 1 : 0;
-  if (value instanceof Date) return value.toISOString();
-  if (typeof value === 'object') return JSON.stringify(value);
-  if (typeof value === 'bigint') return value.toString();
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (typeof value === 'boolean') {
+    return value ? 1 : 0;
+  }
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+  if (typeof value === 'object') {
+    return JSON.stringify(value);
+  }
+  if (typeof value === 'bigint') {
+    return value.toString();
+  }
   return value as string | number;
 }
 
@@ -291,7 +301,9 @@ export function parseArgs(argv: string[]): CatalogExportOptions {
   const options: CatalogExportOptions = { dryRun: false, keyPrefix: DEFAULT_CATALOG_KEY_PREFIX };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
-    if (arg === '--') continue;
+    if (arg === '--') {
+      continue;
+    }
     if (arg === '--dry-run') {
       options.dryRun = true;
     } else if (arg === '--no-prune') {
@@ -327,8 +339,12 @@ async function pruneStaleArtifacts(
     const objects = await listS3Objects('snapshots', `${keyPrefix}/`);
     let prunedCount = 0;
     for (const object of objects) {
-      if (referencedKeys.has(object.key)) continue;
-      if (!object.lastModified || object.lastModified.getTime() >= cutoffMs) continue;
+      if (referencedKeys.has(object.key)) {
+        continue;
+      }
+      if (!object.lastModified || object.lastModified.getTime() >= cutoffMs) {
+        continue;
+      }
       try {
         await deleteFromS3('snapshots', object.key);
         prunedCount += 1;
@@ -436,9 +452,13 @@ export async function runCatalogExportWithOptions(
       durationMs: Date.now() - startedAt,
     });
 
-    if (!options.skipPrune) await pruneStaleArtifacts(manifest, Date.now(), options.keyPrefix, log);
+    if (!options.skipPrune) {
+      await pruneStaleArtifacts(manifest, Date.now(), options.keyPrefix, log);
+    }
   } finally {
-    if (!options.dryRun) rmSync(workDir, { recursive: true, force: true });
+    if (!options.dryRun) {
+      rmSync(workDir, { recursive: true, force: true });
+    }
   }
 }
 

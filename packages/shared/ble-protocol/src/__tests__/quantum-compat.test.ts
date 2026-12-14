@@ -53,6 +53,8 @@ describe('Quantum compatibility surface', () => {
   });
 
   it('re-exports the portable bindings themselves, so instanceof and identity checks still hold', () => {
-    for (const name of PRE_EXTRACTION_RUNTIME_EXPORTS) expect(compatibility[name]).toBe(portable[name]);
+    for (const name of PRE_EXTRACTION_RUNTIME_EXPORTS) {
+      expect(compatibility[name]).toBe(portable[name]);
+    }
   });
 });

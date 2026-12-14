@@ -64,8 +64,12 @@ export type TickBoardContextOptions = {
  * else may be reading a place its owner hid (`projectBoardLocation`).
  */
 function knownGymOf(record: BoardPlaceRecord, viewerUserId: string | null | undefined): string | null | undefined {
-  if (typeof record.gymUuid === 'string') return record.gymUuid;
-  if (record.gymUuid === null && isOwnBoard(record, viewerUserId)) return null;
+  if (typeof record.gymUuid === 'string') {
+    return record.gymUuid;
+  }
+  if (record.gymUuid === null && isOwnBoard(record, viewerUserId)) {
+    return null;
+  }
   return undefined;
 }
 
@@ -75,7 +79,9 @@ function isOwnBoard(record: BoardPlaceRecord, viewerUserId: string | null | unde
 
 /** Two boards outside any gym may share a garage, so that pair proves nothing. */
 function comparePlaces(boardGym: string | null, activeBoardGym: string | null): TickSessionPlace {
-  if (boardGym === null && activeBoardGym === null) return 'unknown';
+  if (boardGym === null && activeBoardGym === null) {
+    return 'unknown';
+  }
   return boardGym === activeBoardGym ? 'here' : 'elsewhere';
 }
 
@@ -99,22 +105,38 @@ function tickSessionPlace(
   { reachableConfigKeys, listingKnown = false, boardRecordsFor, viewerUserId }: TickBoardContextOptions,
 ): TickSessionPlace {
   const { boardName, layoutId } = tickBoard;
-  if (!activeBoard || layoutId == null) return 'unknown';
-  if (configKey({ boardName, layoutId }) === configKey(activeBoard)) return 'here';
-  if (isClimbOnReachableBoard({ boardType: boardName, layoutId }, reachableConfigKeys)) return 'here';
+  if (!activeBoard || layoutId == null) {
+    return 'unknown';
+  }
+  if (configKey({ boardName, layoutId }) === configKey(activeBoard)) {
+    return 'here';
+  }
+  if (isClimbOnReachableBoard({ boardType: boardName, layoutId }, reachableConfigKeys)) {
+    return 'here';
+  }
   const activeBoardGym = knownGymOf(activeBoard, viewerUserId);
-  if (activeBoardGym === undefined) return 'unknown';
+  if (activeBoardGym === undefined) {
+    return 'unknown';
+  }
   const isOneWall = boardName === 'spray';
   const verdicts = (boardRecordsFor?.(boardName, layoutId) ?? []).flatMap((record) => {
     const boardGym = knownGymOf(record, viewerUserId);
-    if (boardGym === undefined) return [];
+    if (boardGym === undefined) {
+      return [];
+    }
     const verdict = comparePlaces(boardGym, activeBoardGym);
     const placesTheClimb = isOneWall || (listingKnown && isOwnBoard(record, viewerUserId));
-    if (verdict === 'elsewhere' && !placesTheClimb) return [];
+    if (verdict === 'elsewhere' && !placesTheClimb) {
+      return [];
+    }
     return [verdict];
   });
-  if (verdicts.includes('here')) return 'here';
-  if (verdicts.length === 0 || verdicts.includes('unknown')) return 'unknown';
+  if (verdicts.includes('here')) {
+    return 'here';
+  }
+  if (verdicts.length === 0 || verdicts.includes('unknown')) {
+    return 'unknown';
+  }
   return 'elsewhere';
 }
 

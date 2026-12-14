@@ -44,7 +44,9 @@ async function request(
     writeHead(status: number, responseHeaders?: Record<string, string>) {
       this.statusCode = status;
       this.headersSent = true;
-      for (const [name, header] of Object.entries(responseHeaders ?? {})) headers.set(name.toLowerCase(), header);
+      for (const [name, header] of Object.entries(responseHeaders ?? {})) {
+        headers.set(name.toLowerCase(), header);
+      }
     },
     end(content?: Buffer | string) {
       responseBody = content?.toString() ?? '';

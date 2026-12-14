@@ -75,7 +75,9 @@ export async function fetchAuroraGymUser(
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30000)]) : AbortSignal.timeout(30000),
     });
 
-    if (response.status === 404) return undefined;
+    if (response.status === 404) {
+      return undefined;
+    }
 
     await assertAuroraResponseOk(response, url);
     const parsed = (await response.json()) as unknown;
@@ -90,7 +92,9 @@ export async function fetchAuroraGymUser(
     // Aurora answers a single-id lookup with a one-element array. An empty array
     // is the same fact as a 404 (no such user), not a malformed response.
     const user = (parsed as AuroraUsersResponse).users[0];
-    if (user === undefined) return undefined;
+    if (user === undefined) {
+      return undefined;
+    }
 
     // Validate the nested shape HERE rather than trusting the cast. A malformed
     // `walls` (an object, a string, an array of junk) would otherwise sail past
@@ -109,7 +113,9 @@ export async function fetchAuroraGymUser(
     return user;
   } catch (error) {
     // The caller stopped: that is not a timeout, and must not be retried as one.
-    if (signal?.aborted) throw signal.reason;
+    if (signal?.aborted) {
+      throw signal.reason;
+    }
     if (isAuroraRequestError(error)) {
       throw error;
     }

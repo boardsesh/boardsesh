@@ -68,12 +68,20 @@ const INTEGER_PATTERN = /^-?\d+$/;
  * of failing the page.
  */
 export function parseGeneratedRecommendationKey(key: string | null | undefined): GeneratedRecommendationKey | null {
-  if (!key) return null;
+  if (!key) {
+    return null;
+  }
   const parts = key.split(':');
-  if (parts.length !== 5) return null;
+  if (parts.length !== 5) {
+    return null;
+  }
   const [boardType, layoutPart, sizePart, anglePart, kind] = parts;
-  if (!boardType || !kind) return null;
-  if (![layoutPart, sizePart, anglePart].every((part) => INTEGER_PATTERN.test(part))) return null;
+  if (!boardType || !kind) {
+    return null;
+  }
+  if (![layoutPart, sizePart, anglePart].every((part) => INTEGER_PATTERN.test(part))) {
+    return null;
+  }
   return {
     boardType,
     layoutId: Number(layoutPart),

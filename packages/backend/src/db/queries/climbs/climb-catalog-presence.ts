@@ -49,7 +49,9 @@ export async function resolveClimbCatalogPresence(boardType: string, climbUuid: 
     .where(and(eq(boardClimbs.uuid, climbUuid), eq(boardClimbs.boardType, boardType)))
     .limit(1);
 
-  if (climb) return 'catalog';
+  if (climb) {
+    return 'catalog';
+  }
 
   const [alias] = await db
     .select({ canonicalUuid: boardClimbAliases.canonicalUuid })

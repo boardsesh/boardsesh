@@ -18,11 +18,15 @@ export function DeveloperAccess({
   action?: string;
 }) {
   const markdown = asMarkdown();
-  if (DEVELOPER_DOCS_PUBLICATION === 'unavailable') return null;
+  if (DEVELOPER_DOCS_PUBLICATION === 'unavailable') {
+    return null;
+  }
   const invitationOnly = DEVELOPER_DOCS_PUBLICATION === 'invitation';
   const title = invitationOnly ? invitationTitle : openTitle;
   const body = invitationOnly ? invitation : open;
-  if (!body) return null;
+  if (!body) {
+    return null;
+  }
   if (markdown) {
     return `\n\n${title ? `## ${title}\n\n` : ''}${body}${!invitationOnly && action ? `\n\n[${action}](https://www.boardsesh.com/developers/apps)` : ''}\n\n`;
   }
@@ -44,7 +48,9 @@ export function PublishedDeveloperLink({
   children: ReactNode;
 }) {
   asMarkdown();
-  if (!isPagePublished(['developers'])) return null;
+  if (!isPagePublished(['developers'])) {
+    return null;
+  }
   return (
     <>
       {introduction ? <p>{introduction}</p> : null}

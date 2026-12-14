@@ -18,7 +18,9 @@ const allowedDependencies = portablePackages.map((name) => `@boardsesh/${name}`)
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    if (entry.name === '__tests__') return [];
+    if (entry.name === '__tests__') {
+      return [];
+    }
     const path = join(directory, entry.name);
     return entry.isDirectory() ? sourceFiles(path) : entry.name.endsWith('.ts') ? [path] : [];
   });
@@ -30,8 +32,9 @@ describe('portable BLE dependency boundary', () => {
     const manifest = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')) as {
       dependencies?: Record<string, string>;
     };
-    for (const dependency of Object.keys(manifest.dependencies ?? {}))
+    for (const dependency of Object.keys(manifest.dependencies ?? {})) {
       expect(allowedDependencies).toContain(dependency);
+    }
     for (const path of sourceFiles(join(directory, 'src'))) {
       const source = readFileSync(path, 'utf8');
       for (const match of source.matchAll(/(?:from\s+|import\s*\()['"]([^'"]+)['"]/g)) {

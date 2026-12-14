@@ -148,7 +148,9 @@ export function planNewBenchmarkPlaylists(
     });
   }
   for (const playlist of existing) {
-    if (!groups.has(playlist.key) && playlist.isPublic) plan.unpublish.push({ id: playlist.id, key: playlist.key });
+    if (!groups.has(playlist.key) && playlist.isPublic) {
+      plan.unpublish.push({ id: playlist.id, key: playlist.key });
+    }
   }
   return plan;
 }

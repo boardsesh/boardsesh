@@ -67,7 +67,9 @@ describe('default render boards', () => {
   it('resolves a default config for every board in the catalogue', () => {
     for (const board of SUPPORTED_BOARDS) {
       // A spray wall has no default: its identity IS its layout.
-      if (board === 'spray') continue;
+      if (board === 'spray') {
+        continue;
+      }
       const config = getDefaultRenderBoard(board, null);
       expect(config, board).not.toBeNull();
       expect(config?.setIds.length, board).toBeGreaterThan(0);

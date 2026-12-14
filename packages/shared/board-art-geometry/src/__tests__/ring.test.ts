@@ -31,14 +31,18 @@ import { listBoardArtGeometryKeys, loadBoardArtGeometry } from '../loader';
  * (an off-by-one on the scan bounds, a `<` for `<=`) shows up as disagreement.
  */
 function referenceSimplify(points: RingPoint[], epsilon: number): RingPoint[] {
-  if (points.length < 3) return points;
+  if (points.length < 3) {
+    return points;
+  }
   const keep = new Array<boolean>(points.length).fill(false);
   keep[0] = true;
   keep[points.length - 1] = true;
   const pending: Array<[number, number]> = [[0, points.length - 1]];
   while (pending.length > 0) {
     const [first, last] = pending.pop()!;
-    if (last - first < 2) continue;
+    if (last - first < 2) {
+      continue;
+    }
     const [startX, startY] = points[first];
     const [endX, endY] = points[last];
     const deltaX = endX - startX;
@@ -57,7 +61,9 @@ function referenceSimplify(points: RingPoint[], epsilon: number): RingPoint[] {
         worstIndex = index;
       }
     }
-    if (worstDistance <= epsilon) continue;
+    if (worstDistance <= epsilon) {
+      continue;
+    }
     keep[worstIndex] = true;
     pending.push([first, worstIndex], [worstIndex, last]);
   }
@@ -341,8 +347,12 @@ describe('the centre gate the write path applies', () => {
 
       for (const [placementId, outline] of Object.entries(geometry!.outlines)) {
         outlinesChecked += 1;
-        if (boardName === 'quantum') quantumOutlinesChecked += 1;
-        if (!covers(outline)) failing.push(`${shardKey}#${placementId}`);
+        if (boardName === 'quantum') {
+          quantumOutlinesChecked += 1;
+        }
+        if (!covers(outline)) {
+          failing.push(`${shardKey}#${placementId}`);
+        }
         if (!pointInRing(outline, 0, 0)) {
           const missing = boardName === 'quantum' ? quantumMissingTheirCentre : missingTheirCentre;
           missing.push(`${shardKey}#${placementId}`);

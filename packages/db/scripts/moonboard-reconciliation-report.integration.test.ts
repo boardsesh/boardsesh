@@ -54,7 +54,9 @@ void test(
         assert.ok(redirects.every((alias) => alias.canonical_uuid === group.canonicalUuid));
       }
     } finally {
-      if (db) await db.end();
+      if (db) {
+        await db.end();
+      }
       await admin.unsafe(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
       await admin.end();
     }

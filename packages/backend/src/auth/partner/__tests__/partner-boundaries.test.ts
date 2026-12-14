@@ -103,7 +103,9 @@ describe('importing partner modules', () => {
     const imports = await Promise.allSettled(PARTNER_MODULES.map((modulePath) => import(modulePath)));
     // Never reset the module cache while a rejected import's siblings still run.
     for (const imported of imports) {
-      if (imported.status === 'rejected') throw imported.reason;
+      if (imported.status === 'rejected') {
+        throw imported.reason;
+      }
     }
     expect(callCounts.betterAuth).toBe(0);
     expect(callCounts.createDedicatedPool).toBe(0);
@@ -311,7 +313,9 @@ describe('the F12 entry point', () => {
           context,
         ),
       ];
-      for (const call of calls) await expect(call).rejects.toMatchObject({ extensions: { code: 'NOT_FOUND' } });
+      for (const call of calls) {
+        await expect(call).rejects.toMatchObject({ extensions: { code: 'NOT_FOUND' } });
+      }
     }
     expect(authorityLoaded).toBe(false);
     expect(callCounts.betterAuth).toBe(0);
@@ -391,8 +395,11 @@ describe('BETTER_AUTH_TELEMETRY', () => {
     // The library is the oracle: the flag beats `telemetry: { enabled: false }`.
     const libraryPublishes = (await eventsPublishedWith({ telemetry: { enabled: false } })).includes('probe');
     expect(libraryPublishes).toBe(publishes);
-    if (publishes) expect(() => assertPartnerTelemetryOff()).toThrow(/BETTER_AUTH_TELEMETRY/);
-    else expect(() => assertPartnerTelemetryOff()).not.toThrow();
+    if (publishes) {
+      expect(() => assertPartnerTelemetryOff()).toThrow(/BETTER_AUTH_TELEMETRY/);
+    } else {
+      expect(() => assertPartnerTelemetryOff()).not.toThrow();
+    }
   });
 
   it('refuses to build an authority when the flag is on, before Better Auth starts', async () => {

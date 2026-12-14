@@ -84,7 +84,9 @@ async function switchToBetterAuth() {
 async function resetInTransaction(transaction: AuthorityTransaction, userId: string) {
   const primary = bindIdentityAuthority(transaction, await captureIdentityAuthority(transaction, qualification));
   const snapshot = await primary.readPassword(userId);
-  if (!snapshot || !(await primary.replacePassword(snapshot, nextHash))) throw new Error('Expected primary CAS');
+  if (!snapshot || !(await primary.replacePassword(snapshot, nextHash))) {
+    throw new Error('Expected primary CAS');
+  }
   const mutation = await recordSecurityMutation(transaction, {
     ...authority,
     expectedWriterEpoch: primary.receipt.epoch,
@@ -162,7 +164,9 @@ describe('actual manifest-selected password proof and native issuance', () => {
       generation: 1,
       authorityReceipt: { authority: 'better-auth', epoch: 2 },
     });
-    if (!canonical) throw new Error('Expected canonical proof');
+    if (!canonical) {
+      throw new Error('Expected canonical proof');
+    }
     await environment.database.transaction((transaction) =>
       requireHumanSubjectForIssuance(transaction, owner.userId, canonical),
     );
@@ -200,7 +204,9 @@ describe('actual manifest-selected password proof and native issuance', () => {
     const owner = await fixture();
     await switchToBetterAuth();
     const proved = await authenticateIdentityPassword(environment.database, owner.email, password);
-    if (!proved) throw new Error('Expected proof');
+    if (!proved) {
+      throw new Error('Expected proof');
+    }
     await reset(owner.userId);
     await expect(
       environment.database.transaction((transaction) =>
@@ -208,7 +214,9 @@ describe('actual manifest-selected password proof and native issuance', () => {
       ),
     ).rejects.toBeInstanceOf(PasswordProofStaleError);
     const fresh = await authenticateIdentityPassword(environment.database, owner.email, ' next-password ');
-    if (!fresh) throw new Error('Expected current proof');
+    if (!fresh) {
+      throw new Error('Expected current proof');
+    }
     await environment.database.transaction((transaction) =>
       switchIdentityAuthority(transaction, { projectionId, epoch: 2, from: 'better-auth', to: 'current-store' }),
     );
@@ -242,7 +250,9 @@ describe('actual manifest-selected password proof and native issuance', () => {
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     try {
       const address = server.address();
-      if (!address || typeof address === 'string') throw new Error('Expected owned listener');
+      if (!address || typeof address === 'string') {
+        throw new Error('Expected owned listener');
+      }
       const send = () =>
         fetch(`http://127.0.0.1:${address.port}/auth/native/credentials`, {
           method: 'POST',
@@ -292,7 +302,9 @@ describe('actual manifest-selected password proof and native issuance', () => {
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Expected owned listener');
+    if (!address || typeof address === 'string') {
+      throw new Error('Expected owned listener');
+    }
     let markHeld = () => {};
     let releaseWriter = () => {};
     const held = new Promise<void>((resolve) => {
@@ -318,7 +330,9 @@ describe('actual manifest-selected password proof and native issuance', () => {
       let waited = false;
       for (let attempt = 0; attempt < 200 && !waited; attempt++) {
         waited = await environment.hasWaitingUserKeyShare();
-        if (!waited) await new Promise((resolve) => setTimeout(resolve, 5));
+        if (!waited) {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+        }
       }
       expect(waited).toBe(true);
       releaseWriter();
@@ -356,9 +370,13 @@ describe('actual manifest-selected password proof and native issuance', () => {
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     try {
       const address = server.address();
-      if (!address || typeof address === 'string') throw new Error('Expected owned listener');
+      if (!address || typeof address === 'string') {
+        throw new Error('Expected owned listener');
+      }
       for (const engine of ['current-store', 'better-auth'] as const) {
-        if (engine === 'better-auth') await switchToBetterAuth();
+        if (engine === 'better-auth') {
+          await switchToBetterAuth();
+        }
         const response = await fetch(`http://127.0.0.1:${address.port}/auth/native/credentials`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -366,7 +384,9 @@ describe('actual manifest-selected password proof and native issuance', () => {
         });
         expect(response.status).toBe(200);
         const reply: unknown = await response.json();
-        if (!reply || typeof reply !== 'object') throw new Error('Expected native reply');
+        if (!reply || typeof reply !== 'object') {
+          throw new Error('Expected native reply');
+        }
         expect(Object.keys(reply).sort()).toEqual(['accountCreation', 'expiresAt', 'jwt', 'refreshToken', 'userId']);
         expect(reply).toMatchObject({
           userId: owner.userId,
@@ -379,7 +399,9 @@ describe('actual manifest-selected password proof and native issuance', () => {
         });
         expect(reply).not.toHaveProperty('authorityReceipt');
         expect(reply).not.toHaveProperty('identityGenerationReceipt');
-        if (!('jwt' in reply) || typeof reply.jwt !== 'string') throw new Error('Expected native JWT');
+        if (!('jwt' in reply) || typeof reply.jwt !== 'string') {
+          throw new Error('Expected native JWT');
+        }
         expect(Object.keys(decodeJwt(reply.jwt)).sort()).toEqual([
           'aud',
           'auth_time',
@@ -402,7 +424,9 @@ describe('actual manifest-selected password proof and native issuance', () => {
       const owner = await fixture();
       await switchToBetterAuth();
       const proved = await authenticateIdentityPassword(environment.database, owner.email, password);
-      if (!proved) throw new Error('Expected initial proof');
+      if (!proved) {
+        throw new Error('Expected initial proof');
+      }
       await environment.database
         .update(authAccount)
         .set(kind === 'hash' ? { password: nextHash } : { sourceGeneration: 1 })
@@ -422,7 +446,9 @@ describe('actual manifest-selected password proof and native issuance', () => {
       .set({ sourceGeneration: 1 })
       .where(eq(authAccount.userId, owner.userId));
     const proved = await authenticateIdentityPassword(environment.database, owner.email, password);
-    if (!proved) throw new Error('Expected canonical snapshot');
+    if (!proved) {
+      throw new Error('Expected canonical snapshot');
+    }
     expect(proved.generation).toBe(1);
     await expect(
       environment.database.transaction((transaction) =>
@@ -442,7 +468,9 @@ describe('actual manifest-selected password proof and native issuance', () => {
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Expected owned listener');
+    if (!address || typeof address === 'string') {
+      throw new Error('Expected owned listener');
+    }
     let markHeld!: () => void;
     let release!: () => void;
     const held = new Promise<void>((resolve) => {
@@ -484,7 +512,9 @@ describe('actual manifest-selected password proof and native issuance', () => {
     const owner = await fixture();
     await environment.database.update(authEmailProjection).set({ phase: 'prepared' });
     const proved = await authenticateIdentityPassword(environment.database, owner.email, password);
-    if (!proved) throw new Error('Expected legacy proof');
+    if (!proved) {
+      throw new Error('Expected legacy proof');
+    }
     expect(proved.authorityReceipt).toBeUndefined();
     await environment.database.update(authEmailProjection).set({ phase: 'enforced' });
     await switchToBetterAuth();
@@ -508,18 +538,19 @@ describe('actual manifest-selected password proof and native issuance', () => {
         await environment.database.transaction(async (transaction) => {
           await captureIdentityAuthority(transaction, qualification);
           await transaction.select().from(users).where(eq(users.id, owner.userId)).for('update');
-          if (kind === 'hash')
+          if (kind === 'hash') {
             await transaction
               .update(authAccount)
               .set({ password: nextHash })
               .where(eq(authAccount.userId, owner.userId));
-          else
+          } else {
             await transaction.insert(authSubjectCutoffs).values({
               userId: owner.userId,
               generation: 1,
               revokedThrough: new Date(),
               lastOperationId: randomUUID(),
             });
+          }
         });
         return matched;
       });
@@ -531,7 +562,9 @@ describe('actual manifest-selected password proof and native issuance', () => {
       });
       await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
       const address = server.address();
-      if (!address || typeof address === 'string') throw new Error('Expected owned listener');
+      if (!address || typeof address === 'string') {
+        throw new Error('Expected owned listener');
+      }
       const send = (submitted: string) =>
         fetch(`http://127.0.0.1:${address.port}/auth/native/credentials`, {
           method: 'POST',
@@ -549,11 +582,12 @@ describe('actual manifest-selected password proof and native issuance', () => {
             .where(eq(mobileRefreshTokens.userId, owner.userId)),
         ).toHaveLength(0);
         observer.mockRestore();
-        if (kind === 'cutoff')
+        if (kind === 'cutoff') {
           await environment.database
             .update(authAccount)
             .set({ sourceGeneration: 1 })
             .where(eq(authAccount.userId, owner.userId));
+        }
         const admitted = await send(kind === 'hash' ? ' next-password ' : password);
         expect(admitted.status).toBe(200);
         await admitted.arrayBuffer();

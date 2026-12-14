@@ -19,7 +19,9 @@ export async function myBoardsMembershipCondition(userId: string): Promise<SQL> 
   const followedUuids = followed.map((follow) => follow.boardUuid);
 
   const ownerCondition = eq(dbSchema.userBoards.ownerId, userId);
-  if (followedUuids.length === 0) return ownerCondition;
+  if (followedUuids.length === 0) {
+    return ownerCondition;
+  }
   return or(
     ownerCondition,
     and(

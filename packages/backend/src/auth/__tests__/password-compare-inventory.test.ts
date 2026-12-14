@@ -51,7 +51,9 @@ const GUARD = 'passwordGuessLimiter().admit(';
 function productionSources(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name);
-    if (entry.isDirectory()) return entry.name === '__tests__' ? [] : productionSources(path);
+    if (entry.isDirectory()) {
+      return entry.name === '__tests__' ? [] : productionSources(path);
+    }
     return entry.name.endsWith('.ts') && !/\.(test|proof)\.ts$/.test(entry.name) ? [path] : [];
   });
 }
@@ -80,8 +82,9 @@ describe('password compare inventory (#7656)', () => {
       "import hashing from 'bcryptjs'; await hashing.compare(a, b);",
       "import { compare as check } from 'bcrypt';",
       "const hashing = require('bcryptjs'); hashing.compare(a, b);",
-    ])
+    ]) {
       expect(importsBcrypt.test(form) && /\bcompare(?:Sync)?\b/.test(form), form).toBe(true);
+    }
   });
 
   it('lists every caller of a compare helper', () => {

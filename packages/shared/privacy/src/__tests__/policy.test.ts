@@ -72,8 +72,9 @@ describe('resource invitations and location', () => {
       hasApprovedGrant: true,
       hasRevokedGrant: true,
     };
-    for (const audience of ['public', 'unlisted', 'followers', 'invite_only'] as const)
+    for (const audience of ['public', 'unlisted', 'followers', 'invite_only'] as const) {
       expect(canReadResource(audience, revoked)).toBe(false);
+    }
     expect(canReadResource('only_me', { ...revoked, isOwner: true })).toBe(true);
   });
   it('invited members do not gain access to an only-me resource', () => {

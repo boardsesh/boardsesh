@@ -40,22 +40,32 @@ function safeExtensions(extensions: GraphQLError['extensions']) {
  * and its 503.
  */
 export function sanitizeBoardShareGraphqlError(error: GraphQLError, document?: string): GraphQLError {
-  if (error.path !== undefined) return error;
+  if (error.path !== undefined) {
+    return error;
+  }
   const sourceBodies = [document, error.source?.body, ...(error.nodes ?? []).map((node) => node.loc?.source.body)];
-  if (!sourceBodies.some((source) => source !== undefined && isBoardShareTokenDocument(source))) return error;
+  if (!sourceBodies.some((source) => source !== undefined && isBoardShareTokenDocument(source))) {
+    return error;
+  }
   return new GraphQLError('Board share link request could not be processed', {
     extensions: safeExtensions(error.extensions),
   });
 }
 
 export function sanitizeBoardShareLogArgument(argument: unknown): unknown {
-  if (argument instanceof GraphQLError) return sanitizeBoardShareGraphqlError(argument);
-  if (Array.isArray(argument)) return argument.map(sanitizeBoardShareLogArgument);
+  if (argument instanceof GraphQLError) {
+    return sanitizeBoardShareGraphqlError(argument);
+  }
+  if (Array.isArray(argument)) {
+    return argument.map(sanitizeBoardShareLogArgument);
+  }
   return argument;
 }
 
 export function sanitizeBoardShareResult(result: ExecutionResult, document?: string): ExecutionResult {
-  if (!result.errors) return result;
+  if (!result.errors) {
+    return result;
+  }
   return { ...result, errors: result.errors.map((error) => sanitizeBoardShareGraphqlError(error, document)) };
 }
 
@@ -64,7 +74,9 @@ export function boardShareTokenPrivacyPlugin(): Plugin {
   return {
     onResultProcess: (payload) => {
       const { result } = payload;
-      if (Symbol.asyncIterator in result) return;
+      if (Symbol.asyncIterator in result) {
+        return;
+      }
       payload.setResult(
         Array.isArray(result)
           ? result.map((entry) => sanitizeBoardShareResult(entry))

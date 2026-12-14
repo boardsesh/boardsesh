@@ -140,7 +140,9 @@ async function waitForLockWaiters(minimum: number, timeoutMs = 3000): Promise<bo
         WHERE datname = current_database() AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()
       `),
     );
-    if ((row?.waiting ?? 0) >= minimum) return true;
+    if ((row?.waiting ?? 0) >= minimum) {
+      return true;
+    }
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
   return false;
@@ -250,8 +252,11 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  if (savedOverrides === undefined) delete process.env.FEATURE_FLAG_OVERRIDES;
-  else process.env.FEATURE_FLAG_OVERRIDES = savedOverrides;
+  if (savedOverrides === undefined) {
+    delete process.env.FEATURE_FLAG_OVERRIDES;
+  } else {
+    process.env.FEATURE_FLAG_OVERRIDES = savedOverrides;
+  }
   __resetDirectoryReportsFlagForTests();
 });
 

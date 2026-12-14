@@ -29,7 +29,9 @@ export const SessionRestCadenceConfigSchema = z
     source: z.enum(REST_CADENCE_SOURCES),
   })
   .superRefine((config, issues) => {
-    if (config.targetSeconds == null) return;
+    if (config.targetSeconds == null) {
+      return;
+    }
     if (
       config.targetSeconds === 0 &&
       !(config.mode === 'afterTick' && config.source === 'stage' && config.advanceOn !== 'deadline')

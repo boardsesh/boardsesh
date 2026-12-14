@@ -86,7 +86,9 @@ describe('generated recommendation key', () => {
   });
 
   it('knows only the kinds the job publishes', () => {
-    for (const kind of GENERATED_RECOMMENDATION_KINDS) assert.equal(isGeneratedRecommendationKind(kind), true);
+    for (const kind of GENERATED_RECOMMENDATION_KINDS) {
+      assert.equal(isGeneratedRecommendationKind(kind), true);
+    }
     for (const other of ['', 'Crowd Favorites', 'crowd', '%', null, 3]) {
       assert.equal(isGeneratedRecommendationKind(other), false);
     }

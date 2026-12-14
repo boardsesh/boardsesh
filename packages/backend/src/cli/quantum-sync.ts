@@ -13,14 +13,18 @@ export async function runQuantumSyncCli(
 ): Promise<void> {
   parseCommand(argv);
   const log = runtime.log ?? writeStdout;
-  if (!(await quantumCatalogSyncFlag.isEnabled())) return;
+  if (!(await quantumCatalogSyncFlag.isEnabled())) {
+    return;
+  }
   const { syncQuantumCatalogOnce } = await import('../services/ewalls-catalog-sync');
   await syncQuantumCatalogOnce({ signal: runtime.signal, log });
 }
 
 function parseCommand(argv: readonly string[]): void {
   const command = argv[0];
-  if (command === 'once' && argv.length === 1) return;
+  if (command === 'once' && argv.length === 1) {
+    return;
+  }
   throw new Error('Usage: quantum-sync once. Scheduled sync runs through the quantum-catalog-sync background job.');
 }
 

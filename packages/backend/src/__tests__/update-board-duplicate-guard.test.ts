@@ -83,7 +83,9 @@ async function captureDuplicate(promise: Promise<unknown>): Promise<Record<strin
     return null;
   } catch (error) {
     const extensions = (error as { extensions?: Record<string, unknown> }).extensions;
-    if (extensions?.code !== 'BOARD_DUPLICATE_CONFIG') throw error;
+    if (extensions?.code !== 'BOARD_DUPLICATE_CONFIG') {
+      throw error;
+    }
     return extensions;
   }
 }

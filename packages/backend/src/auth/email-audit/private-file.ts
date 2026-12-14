@@ -31,21 +31,25 @@ export function writePrivateFileExclusively(
     try {
       ownedDescriptor = openSync(filename, 'wx', 0o600);
     } catch (error) {
-      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'EEXIST')
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'EEXIST') {
         throw new PrivateFileError('EXISTS');
+      }
       throw error;
     }
     descriptor = ownedDescriptor;
     created = true;
     fchmodSync(ownedDescriptor, 0o600);
     const metadata = fstatSync(ownedDescriptor);
-    if (!metadata.isFile() || metadata.uid !== process.getuid?.() || (metadata.mode & 0o777) !== 0o600)
+    if (!metadata.isFile() || metadata.uid !== process.getuid?.() || (metadata.mode & 0o777) !== 0o600) {
       throw new PrivateFileError('UNAVAILABLE');
+    }
     const hash = createHash('sha256');
     let totalBytes = 0;
     for (const chunk of chunks) {
       const bytes = Buffer.from(chunk);
-      if (totalBytes + bytes.length > maxBytes) throw new PrivateFileError('LIMIT');
+      if (totalBytes + bytes.length > maxBytes) {
+        throw new PrivateFileError('LIMIT');
+      }
       writeFileSync(ownedDescriptor, bytes);
       hash.update(bytes);
       totalBytes += bytes.length;
@@ -71,7 +75,9 @@ export function writePrivateFileExclusively(
         throw new PrivateFileError('UNAVAILABLE');
       }
     }
-    if (error instanceof PrivateFileError) throw error;
+    if (error instanceof PrivateFileError) {
+      throw error;
+    }
     throw new PrivateFileError('UNAVAILABLE');
   }
 }

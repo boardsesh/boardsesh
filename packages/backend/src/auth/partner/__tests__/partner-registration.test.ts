@@ -95,8 +95,9 @@ async function refusal(promise: Promise<unknown>): Promise<PartnerRegistrationEr
     () => undefined,
     (rejected: unknown) => rejected,
   );
-  if (!(error instanceof PartnerRegistrationError))
+  if (!(error instanceof PartnerRegistrationError)) {
     throw new Error(`Expected a registration refusal, got ${String(error)}`);
+  }
   return error;
 }
 
@@ -167,8 +168,12 @@ describe('partner app registration', () => {
   /** The token endpoint authenticates the client before it looks at the token. */
   async function clientAuthenticates(client: TestClient): Promise<boolean> {
     const { body } = await environment.refresh(client, `unknown-${randomUUID()}`, environment.instance);
-    if (body.error === 'invalid_grant') return true;
-    if (body.error === 'invalid_client') return false;
+    if (body.error === 'invalid_grant') {
+      return true;
+    }
+    if (body.error === 'invalid_client') {
+      return false;
+    }
     throw new Error(`Unexpected token response ${JSON.stringify(body)}`);
   }
 
@@ -248,10 +253,11 @@ describe('partner app registration', () => {
     it('ignores forged privilege fields and board-scoped admin or community-leader roles', async () => {
       for (const role of [null, 'admin', 'community_leader'] as const) {
         const developerId = await createDeveloper();
-        if (role)
+        if (role) {
           await db
             .insert(communityRoles)
             .values({ userId: developerId, role, boardType: role === 'admin' ? 'kilter' : null });
+        }
         const privilege = {
           isAdmin: true,
           allowBoardseshBranding: true,
@@ -869,8 +875,12 @@ describe('partner app registration', () => {
           const [row] = await raw<Array<{ waiting: number }>>`
             SELECT count(*)::int AS waiting FROM pg_stat_activity
             WHERE datname = current_database() AND wait_event_type = 'Lock' AND wait_event = 'advisory'`;
-          if (row.waiting >= 1) break;
-          if (Date.now() > deadline) throw new Error('The registration never waited on the developer lock');
+          if (row.waiting >= 1) {
+            break;
+          }
+          if (Date.now() > deadline) {
+            throw new Error('The registration never waited on the developer lock');
+          }
           await new Promise((resolve) => setTimeout(resolve, 10));
         }
         commitBan();
@@ -1324,8 +1334,12 @@ describe('partner app registration', () => {
         for (;;) {
           const [row] = await raw<Array<{ waiting: number }>>`
             SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE ${pid}::int = ANY(pg_blocking_pids(pid))`;
-          if (row.waiting >= 1) break;
-          if (Date.now() > deadline) throw new Error('The acceptance never waited on the suspension');
+          if (row.waiting >= 1) {
+            break;
+          }
+          if (Date.now() > deadline) {
+            throw new Error('The acceptance never waited on the suspension');
+          }
           await new Promise((resolve) => setTimeout(resolve, 10));
         }
         await suspension`COMMIT`;
@@ -1459,7 +1473,9 @@ describe('partner app registration', () => {
         const [row] = await raw<Array<{ waiting: number }>>`
           SELECT count(*)::int AS waiting FROM pg_stat_activity
           WHERE datname = current_database() AND wait_event_type = 'Lock'`;
-        if (row.waiting >= minimum) return;
+        if (row.waiting >= minimum) {
+          return;
+        }
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
       throw new Error(`Fewer than ${minimum} sessions ever waited on a lock`);

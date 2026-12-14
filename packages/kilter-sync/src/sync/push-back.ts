@@ -77,7 +77,9 @@ export async function pushKilterUserData({ db, userId, accessToken, log }: PushB
  * regardless of batch size.
  */
 async function buildKilterPushUuidMap(db: DrizzleDb, canonicalUuids: string[]): Promise<Map<string, string>> {
-  if (canonicalUuids.length === 0) return new Map();
+  if (canonicalUuids.length === 0) {
+    return new Map();
+  }
   const unique = Array.from(new Set(canonicalUuids));
   const rows = await db
     .select({
@@ -98,7 +100,9 @@ async function buildKilterPushUuidMap(db: DrizzleDb, canonicalUuids: string[]): 
     // dedup pipeline collapsed several duplicate UUIDs onto one row;
     // keep the first one — they're all valid Kilter UUIDs and the
     // ordering is stable across calls (insertion order on the table).
-    if (!map.has(r.canonicalUuid)) map.set(r.canonicalUuid, r.aliasUuid);
+    if (!map.has(r.canonicalUuid)) {
+      map.set(r.canonicalUuid, r.aliasUuid);
+    }
   }
   return map;
 }
@@ -165,7 +169,9 @@ async function pushPendingTicks(db: DrizzleDb, userId: string, _accessToken: str
     )
     .orderBy(boardseshTicks.climbedAt);
 
-  if (pending.length === 0) return;
+  if (pending.length === 0) {
+    return;
+  }
 
   // Single round trip to the alias table for every canonical we're about
   // to push — replaces the previous SELECT-per-tick N+1.
@@ -186,10 +192,14 @@ async function pushPendingTicks(db: DrizzleDb, userId: string, _accessToken: str
   // below documents the structure the real implementation should
   // return; everything past `pushNotWired` is unreachable today and
   // exists as scaffolding for the eventual wire-up.
-  if (items.length > 0) pushNotWired('log write (candidate /api/v2/logs/bulk)');
+  if (items.length > 0) {
+    pushNotWired('log write (candidate /api/v2/logs/bulk)');
+  }
   const results: LogPushResult[] = [];
 
-  if (results.length === 0) return;
+  if (results.length === 0) {
+    return;
+  }
 
   // Build the back-fill payload in JS: resolve logs/attempts per row from
   // the source tick's status, so the SQL side just consumes a typed
@@ -197,7 +207,9 @@ async function pushPendingTicks(db: DrizzleDb, userId: string, _accessToken: str
   const backfillRows = results
     .map((result) => {
       const tick = ticksByUuid.get(result.clientReference);
-      if (!tick) return null;
+      if (!tick) {
+        return null;
+      }
       const kilterType: 'logs' | 'attempts' = tick.status === 'flash' || tick.status === 'send' ? 'logs' : 'attempts';
       return {
         client_reference: result.clientReference,
@@ -209,7 +221,9 @@ async function pushPendingTicks(db: DrizzleDb, userId: string, _accessToken: str
       (row): row is { client_reference: string; log_uuid: string; kilter_type: 'logs' | 'attempts' } => row !== null,
     );
 
-  if (backfillRows.length === 0) return;
+  if (backfillRows.length === 0) {
+    return;
+  }
 
   // Wrap the back-fill in a transaction so a mid-loop abort can't leave
   // half the rows marked as synced — partial back-fill would re-push the
@@ -251,7 +265,9 @@ async function pushPendingRatings(db: DrizzleDb, userId: string, _accessToken: s
       ),
     );
 
-  if (pending.length === 0) return;
+  if (pending.length === 0) {
+    return;
+  }
 
   // Single round trip for all alias lookups (was per-rating SELECT).
   const pushUuidMap = await buildKilterPushUuidMap(
@@ -277,7 +293,9 @@ async function pushPendingRatings(db: DrizzleDb, userId: string, _accessToken: s
   // is gated on without a wire implementation, then the typed scaffold
   // documents what the real `await Promise.allSettled(...)` should
   // populate.
-  if (items.length > 0) pushNotWired('rating write (candidate /api/v2/climb-rating/)');
+  if (items.length > 0) {
+    pushNotWired('rating write (candidate /api/v2/climb-rating/)');
+  }
   const settled: Array<PromiseSettledResult<RatingPushResult>> = [];
 
   // Stringify the bigint id so JSON.stringify doesn't throw
@@ -340,7 +358,9 @@ async function pushPendingCircuits(db: DrizzleDb, userId: string, _accessToken: 
       ),
     );
 
-  if (owned.length === 0) return;
+  if (owned.length === 0) {
+    return;
+  }
 
   // Pre-fetch all playlist_climbs for every owned playlist in one query,
   // then group in memory — replaces a per-playlist SELECT inside the loop.
@@ -392,7 +412,9 @@ async function pushPendingCircuits(db: DrizzleDb, userId: string, _accessToken: 
   // is gated on without a wire implementation, then the typed scaffold
   // documents what the real `await Promise.allSettled(...)` should
   // populate.
-  if (items.length > 0) pushNotWired('POST /api/circuits');
+  if (items.length > 0) {
+    pushNotWired('POST /api/circuits');
+  }
   const settled: Array<PromiseSettledResult<CircuitPushResult>> = [];
 
   const successful: Array<{ id: string; circuit_uuid: string }> = [];

@@ -44,10 +44,14 @@ function makeResponse(): MockResponse {
     headers: {},
     writeHead(status, headers) {
       this.statusCode = status;
-      if (headers) Object.assign(this.headers, headers);
+      if (headers) {
+        Object.assign(this.headers, headers);
+      }
     },
     end(body) {
-      if (body !== undefined) this.body = body;
+      if (body !== undefined) {
+        this.body = body;
+      }
     },
     setHeader(name, value) {
       this.headers[name] = value;
@@ -65,7 +69,9 @@ const validParams = {
 
 function makeRequest(params: Record<string, string>, method = 'GET'): { req: IncomingMessage; url: URL } {
   const url = new URL('http://localhost:8080/render/board');
-  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  for (const [key, value] of Object.entries(params)) {
+    url.searchParams.set(key, value);
+  }
   return {
     req: { method, headers: {}, socket: { remoteAddress: '127.0.0.1' } } as unknown as IncomingMessage,
     url,

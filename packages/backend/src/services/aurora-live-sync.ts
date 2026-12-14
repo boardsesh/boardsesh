@@ -43,7 +43,9 @@ export class AuroraLiveSync extends LiveHistoryPoller<AuroraViewer> {
       .from(userBoards)
       .where(eq(userBoards.id, boardId))
       .limit(1);
-    if (!board || !isAuroraLiveEnabled(board.boardType)) return [];
+    if (!board || !isAuroraLiveEnabled(board.boardType)) {
+      return [];
+    }
     const boardType = board.boardType;
     const members = await readLiveCoordination(
       redisClientManager.getClients().publisher.zrangebyscore(`aurora-live:${boardId}:viewers`, Date.now(), '+inf'),
@@ -52,12 +54,16 @@ export class AuroraLiveSync extends LiveHistoryPoller<AuroraViewer> {
     for (const member of members) {
       try {
         const parsed: unknown = JSON.parse(member);
-        if (Array.isArray(parsed) && typeof parsed[0] === 'string') userIds.add(parsed[0]);
+        if (Array.isArray(parsed) && typeof parsed[0] === 'string') {
+          userIds.add(parsed[0]);
+        }
       } catch {
         /* Invalid leases cannot authorize upstream access. */
       }
     }
-    if (!userIds.size) return [];
+    if (!userIds.size) {
+      return [];
+    }
     const credentials = await reader
       .select({
         userId: auroraCredentials.userId,
@@ -105,20 +111,32 @@ export class AuroraLiveSync extends LiveHistoryPoller<AuroraViewer> {
     isCurrent: (reader?: Pick<typeof db, 'select'>) => Promise<boolean>,
   ): Promise<number | void> {
     const wall = await matchAuroraWall(boardId);
-    if (!wall || wall.boardType !== account.boardType || !isAuroraLiveEnabled(wall.boardType)) return 300_000;
-    if (!(await isCurrent())) return;
+    if (!wall || wall.boardType !== account.boardType || !isAuroraLiveEnabled(wall.boardType)) {
+      return 300_000;
+    }
+    if (!(await isCurrent())) {
+      return;
+    }
     let token = await getAuroraLiveToken(account.userId, wall.boardType, account, signal);
     let refreshed = false;
     const fetchPage = async (before?: string) => {
       signal.throwIfAborted();
-      if (!(await isCurrent())) throw new AuroraLiveReadStaleError();
+      if (!(await isCurrent())) {
+        throw new AuroraLiveReadStaleError();
+      }
       const request = () => fetchAuroraLiveHistory(wall.boardType, wall.serialNumber, token, { before, signal });
       return request().catch(async (error: unknown) => {
-        if (refreshed || !isAuroraRequestError(error) || error.status !== 401) throw error;
-        if (!(await isCurrent())) throw new AuroraLiveReadStaleError();
+        if (refreshed || !isAuroraRequestError(error) || error.status !== 401) {
+          throw error;
+        }
+        if (!(await isCurrent())) {
+          throw new AuroraLiveReadStaleError();
+        }
         refreshed = true;
         token = await getAuroraLiveToken(account.userId, wall.boardType, account, signal, token);
-        if (!(await isCurrent())) throw new AuroraLiveReadStaleError();
+        if (!(await isCurrent())) {
+          throw new AuroraLiveReadStaleError();
+        }
         return request();
       });
     };
@@ -142,7 +160,9 @@ export class AuroraLiveSync extends LiveHistoryPoller<AuroraViewer> {
       },
       onGap: () => logger.warn('[AuroraLive] Catch-up remains incomplete', { boardId, boardType: wall.boardType }),
     }).catch((error: unknown) => {
-      if (error instanceof AuroraLiveReadStaleError) return null;
+      if (error instanceof AuroraLiveReadStaleError) {
+        return null;
+      }
       throw error;
     });
     if (next && (await isCurrent()) && sameAuroraWall(wall, await matchAuroraWall(boardId))) {

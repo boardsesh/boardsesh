@@ -42,8 +42,9 @@ export async function continueProviderSessionInPlace(
     mutationReceipt,
     expected,
   );
-  if (generations.previousGeneration !== source.generation || generations.generation !== source.generation + 1)
+  if (generations.previousGeneration !== source.generation || generations.generation !== source.generation + 1) {
     throw new Error('PROVIDER_CONTINUATION_GENERATION_INVALID');
+  }
   await keepCanonicalAfterSecurityMutation(transaction, source, token, generations.generation, now);
   await revokeOtherFirstPartyCredentials(transaction, source, now);
   return { generation: generations.generation };

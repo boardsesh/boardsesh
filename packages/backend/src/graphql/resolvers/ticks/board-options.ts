@@ -24,7 +24,9 @@ export async function findTickClimb(database: TickBoardDb, boardType: string, cl
     .from(schema.boardClimbs)
     .where(and(eq(schema.boardClimbs.uuid, canonicalUuid), eq(schema.boardClimbs.boardType, boardType)))
     .limit(1);
-  if (!climb) return null;
+  if (!climb) {
+    return null;
+  }
   return {
     ...climb,
     requiredSetIds: [
@@ -81,7 +83,9 @@ export const tickBoardQueries = {
       .from(schema.boardseshTicks)
       .where(and(eq(schema.boardseshTicks.uuid, tickUuid), eq(schema.boardseshTicks.userId, userId)))
       .limit(1);
-    if (!tick) throw new GraphQLError('Tick not found', { extensions: { code: 'TICK_NOT_FOUND' } });
+    if (!tick) {
+      throw new GraphQLError('Tick not found', { extensions: { code: 'TICK_NOT_FOUND' } });
+    }
 
     // A stored numeric attribution does not prove the climber presented a link:
     // older saves also accepted numeric IDs and another participant's session wall.
@@ -102,7 +106,9 @@ export const tickBoardQueries = {
             )
             .limit(1);
     const climb = await findTickClimb(db, tick.boardType, tick.climbUuid);
-    if (!climb) return { currentBoard: currentBoard ?? null, boards: [], totalCount: 0, hasMore: false };
+    if (!climb) {
+      return { currentBoard: currentBoard ?? null, boards: [], totalCount: 0, hasMore: false };
+    }
 
     // Array containment cannot be expressed by Drizzle's scalar predicates.
     const requiredSets = climb.requiredSetIds ?? [];

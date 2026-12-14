@@ -7,7 +7,9 @@ import { fileURLToPath } from 'node:url';
 const artifacts = fileURLToPath(new URL('.', import.meta.url));
 const consumer = path.resolve(process.argv[2]);
 const archives = (await readdir(artifacts)).filter((filename) => /^boardsesh-mcp-\d+\.\d+\.\d+\.tgz$/.test(filename));
-if (archives.length !== 1) throw new Error('Expected exactly one MCP package archive.');
+if (archives.length !== 1) {
+  throw new Error('Expected exactly one MCP package archive.');
+}
 const [archive] = archives;
 await mkdir(consumer, { recursive: true });
 for (const filename of [archive, 'smoke.mjs']) {

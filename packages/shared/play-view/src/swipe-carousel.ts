@@ -50,7 +50,9 @@ export function clampTranslation(
   containerWidth: number,
   containerHeight: number,
 ): { x: number; y: number } {
-  if (currentScale <= 1) return { x: 0, y: 0 };
+  if (currentScale <= 1) {
+    return { x: 0, y: 0 };
+  }
 
   const maxX = (containerWidth * (currentScale - 1)) / 2;
   const maxY = (containerHeight * (currentScale - 1)) / 2;
@@ -93,7 +95,9 @@ export function decideSwipeDirection(
 ): 'horizontal' | 'vertical' | null {
   const absX = Math.abs(deltaX);
   const absY = Math.abs(deltaY);
-  if (absX <= threshold && absY <= threshold) return null;
+  if (absX <= threshold && absY <= threshold) {
+    return null;
+  }
   // Lock vertical only when absY is at least `verticalBiasRatio`× the horizontal
   // travel. Ratio 1 is the original symmetric rule (ties → vertical); a higher
   // ratio biases toward horizontal (see VERTICAL_LOCK_RATIO).
@@ -112,8 +116,12 @@ export function evaluateSwipeOutcome({
   canPrev: boolean;
 }): SwipeOutcome {
   const t = threshold ?? SWIPE_THRESHOLD;
-  if (deltaX <= -t && canNext) return 'next';
-  if (deltaX >= t && canPrev) return 'previous';
+  if (deltaX <= -t && canNext) {
+    return 'next';
+  }
+  if (deltaX >= t && canPrev) {
+    return 'previous';
+  }
   return 'cancel';
 }
 
@@ -124,8 +132,12 @@ export function selectPeekDirection({
   animationDirection: AnimationDirection;
   swipeOffset: number;
 }): PeekDirection {
-  if (animationDirection === 'left') return 'next';
-  if (animationDirection === 'right') return 'prev';
+  if (animationDirection === 'left') {
+    return 'next';
+  }
+  if (animationDirection === 'right') {
+    return 'prev';
+  }
   return swipeOffset < 0 ? 'next' : 'prev';
 }
 

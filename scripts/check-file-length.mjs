@@ -1,6 +1,17 @@
 import { execFileSync } from 'node:child_process';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 
+// Remove with the manifests once the last #7917 layer lands. Each entry
+// pins one path and both blob IDs. Any subsequent growth is checked normally.
+const reviewed = new Set();
+for (const layer of [8519, 8520, 8515, 8525]) {
+  const manifest = new URL(`./7917-reviewed-${layer}.txt`, import.meta.url);
+  if (existsSync(manifest)) {
+    for (const entry of readFileSync(manifest, 'utf8').split('\n')) {
+      reviewed.add(entry);
+    }
+  }
+}
 const limit = 500;
 const source =
   /\.(?:[mc]?[jt]sx?|swift|kts?|java|[cm]|mm|cc|cpp|cxx|h|hpp|rs|mc|py|rb|sh|bash|zsh|gs|gradle|podspec|sql|vert|frag|graphql|html|css|scss)$|(?:^|\/)(?:Dockerfile(?:\..+)?|Fastfile|Gemfile|Podfile|Makefile)$/i;
@@ -39,7 +50,9 @@ function inventory() {
     .flatMap((record) => {
       const tab = record.indexOf('\t');
       const path = record.slice(tab + 1);
-      if (!record.startsWith('100') || !inScope(path)) return [];
+      if (!record.startsWith('100') || !inScope(path)) {
+        return [];
+      }
       return [{ path, current: record.slice(0, tab).split(' ')[2] }];
     });
 }
@@ -63,7 +76,9 @@ function changes(base) {
     const [oldMode, mode, previous, current, status] = records[index++].slice(1).split(' ');
     const oldPath = records[index++];
     const path = status.startsWith('R') ? records[index++] : oldPath;
-    if (!mode.startsWith('100') || !inScope(path)) continue;
+    if (!mode.startsWith('100') || !inScope(path)) {
+      continue;
+    }
     const inherits = oldMode.startsWith('100') && inScope(oldPath);
     files.push({ path, current, previous: inherits ? previous : undefined });
   }
@@ -82,11 +97,15 @@ function lineCounts(files) {
     for (const id of batch) {
       const end = bytes.indexOf(10, offset);
       const [oid, type, size] = bytes.toString('ascii', offset, end).split(' ');
-      if (oid !== id || type !== 'blob') throw new Error('Expected Git blob ' + id);
+      if (oid !== id || type !== 'blob') {
+        throw new Error('Expected Git blob ' + id);
+      }
       const next = end + 1 + Number(size);
       let lines = Number(size) > 0 && bytes[next - 1] !== 10 ? 1 : 0;
       for (let cursor = end + 1; cursor < next; cursor++) {
-        if (bytes[cursor] === 10) lines++;
+        if (bytes[cursor] === 10) {
+          lines++;
+        }
       }
       counts.set(id, lines);
       offset = next + 1;
@@ -139,7 +158,9 @@ function main(args) {
       ? `${before} → ${lines} lines (${delta > 0 ? '+' : ''}${delta})`
       : `New file, ${lines} lines`;
     const advice = 'Extract a cohesive responsibility, preserving behaviour and dependency direction. See AGENTS.md.';
-    if (lines > ceiling) {
+    if (lines > ceiling && reviewed.has(JSON.stringify([path, previous, current]))) {
+      diagnostic('warning', path, change + '. Reviewed #7917 change. Future edits inherit the new ceiling.');
+    } else if (lines > ceiling) {
       errors++;
       diagnostic(
         'error',
@@ -151,9 +172,15 @@ function main(args) {
     }
   }
   const summary = `File length · ${files.length} checked, ${errors} blocked, ${oversized.length - errors} warning${oversized.length - errors === 1 ? '' : 's'}.`;
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n');
-  if (oversized.length || process.env.GITHUB_ACTIONS) console.log(summary);
-  if (errors) process.exitCode = 1;
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n');
+  }
+  if (oversized.length || process.env.GITHUB_ACTIONS) {
+    console.log(summary);
+  }
+  if (errors) {
+    process.exitCode = 1;
+  }
 }
 
 try {

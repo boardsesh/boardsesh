@@ -111,7 +111,9 @@ export function execute<TData = unknown, TVariables = Record<string, unknown>>(
       }, options.timeoutMs);
 
       function settle(fn: () => void) {
-        if (hasResolved) return;
+        if (hasResolved) {
+          return;
+        }
         hasResolved = true;
         clearTimeout(timer);
         unsubscribe?.();
@@ -168,7 +170,9 @@ export function execute<TData = unknown, TVariables = Record<string, unknown>>(
         },
       );
       // The sink can settle before subscribe hands back its cleanup function.
-      if (hasResolved) unsubscribe();
+      if (hasResolved) {
+        unsubscribe();
+      }
     });
   }
 

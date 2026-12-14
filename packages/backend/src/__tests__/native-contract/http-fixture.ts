@@ -12,7 +12,9 @@ type NativeHandler = (request: IncomingMessage, response: ServerResponse) => Pro
 export async function createNativeHttpFixture() {
   const rawAdminUrl = process.env.NATIVE_CONTRACT_DATABASE_URL;
   const rawRedisUrl = process.env.NATIVE_CONTRACT_REDIS_URL;
-  if (!rawAdminUrl || !rawRedisUrl) throw new Error('Explicit isolated native-contract fixture URLs required');
+  if (!rawAdminUrl || !rawRedisUrl) {
+    throw new Error('Explicit isolated native-contract fixture URLs required');
+  }
   const adminUrl = new URL(rawAdminUrl);
   const redisUrl = new URL(rawRedisUrl);
   if (
@@ -31,7 +33,9 @@ export async function createNativeHttpFixture() {
   const pending = new Set<Promise<void>>();
   let closed = false;
   async function close() {
-    if (closed) return;
+    if (closed) {
+      return;
+    }
     closed = true;
     await Promise.allSettled(pending);
     const errors: unknown[] = [];
@@ -42,7 +46,9 @@ export async function createNativeHttpFixture() {
         errors.push(error);
       }
     }
-    if (errors.length) throw new AggregateError(errors, 'Owned native-contract fixture cleanup failed');
+    if (errors.length) {
+      throw new AggregateError(errors, 'Owned native-contract fixture cleanup failed');
+    }
   }
   try {
     await admin.unsafe(`CREATE DATABASE "${databaseName}"`);
@@ -98,13 +104,16 @@ export async function createNativeHttpFixture() {
       pending.add(operation);
       void operation
         .catch(() => {
-          if (!response.headersSent) response.writeHead(500).end();
+          if (!response.headersSent) {
+            response.writeHead(500).end();
+          }
         })
         .finally(() => pending.delete(operation));
     });
     cleanups.push(async () => {
-      if (server.listening)
+      if (server.listening) {
         await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+      }
     });
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject);
@@ -114,7 +123,9 @@ export async function createNativeHttpFixture() {
       });
     });
     const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Native-contract HTTP listener unavailable');
+    if (!address || typeof address === 'string') {
+      throw new Error('Native-contract HTTP listener unavailable');
+    }
     const origin = `http://127.0.0.1:${address.port}`;
     const requests: { path: string; method: string; body: unknown; authorization: string | null }[] = [];
     const responses: { path: string; status: number; body: unknown }[] = [];
@@ -151,7 +162,9 @@ export async function createNativeHttpFixture() {
       network,
       ownership: { databaseName, postgresHost: adminUrl.host, createdFreshByThisInvocation: true as const },
       mount(path: string, handler: NativeHandler) {
-        if (!path.startsWith('/') || handlers[path]) throw new Error('Owned fixture route already mounted');
+        if (!path.startsWith('/') || handlers[path]) {
+          throw new Error('Owned fixture route already mounted');
+        }
         handlers[path] = handler;
       },
       async post(path: string, body: unknown, bearer?: string) {

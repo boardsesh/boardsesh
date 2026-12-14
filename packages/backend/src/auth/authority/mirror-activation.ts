@@ -55,8 +55,9 @@ function mirrorConfiguration(environment: Environment): IdentityCopyAuthority {
   if (
     environment.CURRENT_STORE_NATIVE_REGISTRATION_MODE !== 'reserved-staging' ||
     environment.CURRENT_STORE_NATIVE_OAUTH_MODE !== 'reserved-staging'
-  )
+  ) {
     throw new IdentityCopyPreconditionError('NATIVE_WRITERS_NOT_STAGED');
+  }
   try {
     const authority = currentStoreAuthorityConfiguration(environment);
     return { projectionId: authority.expectedProjectionId, epoch: authority.expectedWriterEpoch };
@@ -97,7 +98,9 @@ export async function qualifyIdentityMirrorAtStartup(
   } catch {
     throw new IdentityCopyPreconditionError('MIRROR_SELECTOR_INVALID');
   }
-  if (mode === 'off') return undefined;
+  if (mode === 'off') {
+    return undefined;
+  }
   const expected = mirrorConfiguration(environment);
   let configuration: ReturnType<typeof credentialDatabaseConfiguration>;
   try {
@@ -112,8 +115,9 @@ export async function qualifyIdentityMirrorAtStartup(
       throw writerQualificationRefusal(error);
     });
     const snapshot = await readIdentityCopySnapshot(pool);
-    if (snapshot.projectionId !== expected.projectionId || snapshot.epoch < expected.epoch)
+    if (snapshot.projectionId !== expected.projectionId || snapshot.epoch < expected.epoch) {
       throw new IdentityCopyPreconditionError('AUTHORITY_STALE');
+    }
     if (snapshot.epoch > expected.epoch) {
       recorded = Object.freeze({
         state: 'inert' as const,
@@ -124,7 +128,9 @@ export async function qualifyIdentityMirrorAtStartup(
       });
       return recorded;
     }
-    if (snapshot.authority !== 'current-store') throw new IdentityCopyPreconditionError('AUTHORITY_NOT_CURRENT_STORE');
+    if (snapshot.authority !== 'current-store') {
+      throw new IdentityCopyPreconditionError('AUTHORITY_NOT_CURRENT_STORE');
+    }
     assertIdentityCopyGates();
     // `enforced` can be set by hand; activate's own gates must have closed too.
     assertAuthorityActivationGates();

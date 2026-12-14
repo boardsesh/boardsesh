@@ -137,6 +137,8 @@ export function consentPromptRequired(countryCode: string | null | undefined, re
   const country = normalizeConsentCountry(countryCode);
   // Quebec asks. A missing or unknown Canadian province cannot rule it out.
   // The backend supplies this code only after trusting the Cloudflare edge.
-  if (country === 'CA') return regionCode === 'QC' || !CANADIAN_REGIONS.has(regionCode ?? '');
+  if (country === 'CA') {
+    return regionCode === 'QC' || !CANADIAN_REGIONS.has(regionCode ?? '');
+  }
   return country === null || PROMPT_COUNTRY_SET.has(country);
 }

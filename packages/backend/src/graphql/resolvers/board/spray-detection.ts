@@ -44,7 +44,9 @@ async function findEditableDetection(ctx: ConnectionContext, id: string) {
     .innerJoin(sprayWalls, eq(sprayWalls.id, sprayWallDetections.wallId))
     .where(eq(sprayWallDetections.id, checkedId))
     .limit(1);
-  if (!record) return null;
+  if (!record) {
+    return null;
+  }
   await loadEditableWall(ctx, record.wallUuid);
   return record;
 }
@@ -54,7 +56,9 @@ async function requestDetection(ctx: ConnectionContext, input: unknown, retryId?
   const { wallUuid, versionId } = validateInput(requestSchema, input, 'input');
   const { wall } = await loadEditableWall(ctx, wallUuid);
   const userId = ctx.userId;
-  if (!userId) throw new GraphQLError('Authentication required');
+  if (!userId) {
+    throw new GraphQLError('Authentication required');
+  }
   const boss = requireJobQueue();
   return db.transaction(async (transaction) => {
     const requested = await requestSprayDetection(transaction, boss, {
@@ -83,7 +87,9 @@ export const sprayDetectionQueries = {
     requireAuthenticated(ctx);
     await applyRateLimit(ctx, 90, 'sprayWallImportProgress');
     const checkedUuids = validateInput(z.array(z.string().uuid()).max(50), wallUuids, 'wallUuids');
-    if (checkedUuids.length === 0) return [];
+    if (checkedUuids.length === 0) {
+      return [];
+    }
     const wallBoards = await db
       .select({ board: userBoards })
       .from(userBoards)
@@ -101,7 +107,9 @@ export const sprayDetectionQueries = {
   sprayWallDetection: async (_: unknown, { id }: { id: string }, ctx: ConnectionContext) => {
     await applyRateLimit(ctx, 90, 'sprayWallDetection');
     const record = await findEditableDetection(ctx, id);
-    if (!record) return null;
+    if (!record) {
+      return null;
+    }
     const queue = record.detection.status === 'pending' ? await readSprayDetectionQueuePositions(db) : undefined;
     return toView(record.detection, record.wallUuid, queue?.get(record.detection.jobId));
   },
@@ -120,7 +128,9 @@ export const sprayDetectionQueries = {
       .where(and(eq(sprayWallDetections.wallId, wall.id), eq(sprayWallDetections.versionId, versionId)))
       .orderBy(desc(sprayWallDetections.createdAt), desc(sprayWallDetections.id))
       .limit(1);
-    if (!record) return null;
+    if (!record) {
+      return null;
+    }
     const queue = record.status === 'pending' ? await readSprayDetectionQueuePositions(db) : undefined;
     return toView(record, wallUuid, queue?.get(record.jobId));
   },
@@ -130,7 +140,9 @@ export const sprayDetectionMutations = {
     requestDetection(ctx, input),
   retrySprayWallDetection: async (_: unknown, { id }: { id: string }, ctx: ConnectionContext) => {
     const record = await findEditableDetection(ctx, id);
-    if (!record) throw new GraphQLError('Recognition request not found');
+    if (!record) {
+      throw new GraphQLError('Recognition request not found');
+    }
     return requestDetection(ctx, { wallUuid: record.wallUuid, versionId: record.detection.versionId }, id);
   },
 };

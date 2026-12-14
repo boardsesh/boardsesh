@@ -43,11 +43,15 @@ export function rankSessionClimbers(
 
   for (const climb of history) {
     const sentAtMs = new Date(climb.sentAt).getTime();
-    if (!Number.isFinite(sentAtMs) || sentAtMs < windowStartMs) continue;
+    if (!Number.isFinite(sentAtMs) || sentAtMs < windowStartMs) {
+      continue;
+    }
 
     const userId = climb.sentByUserId || null;
     const displayName = climb.sentByDisplayName || null;
-    if (!userId && !displayName) continue;
+    if (!userId && !displayName) {
+      continue;
+    }
 
     const key = userId ? `user:${userId}` : `name:${displayName}`;
     const existing = climbersByKey.get(key);
@@ -66,7 +70,9 @@ export function rankSessionClimbers(
       continue;
     }
 
-    if (hasClimbUuid) existing.distinctClimbUuids.add(climb.climbUuid);
+    if (hasClimbUuid) {
+      existing.distinctClimbUuids.add(climb.climbUuid);
+    }
     if (sentAtMs > existing.lastSentAtMs) {
       existing.lastSentAtMs = sentAtMs;
       existing.lastSentAt = climb.sentAt;
@@ -80,7 +86,9 @@ export function rankSessionClimbers(
     .sort((first, second) => {
       const firstSendCount = first.distinctClimbUuids.size;
       const secondSendCount = second.distinctClimbUuids.size;
-      if (secondSendCount !== firstSendCount) return secondSendCount - firstSendCount;
+      if (secondSendCount !== firstSendCount) {
+        return secondSendCount - firstSendCount;
+      }
       return second.lastSentAtMs - first.lastSentAtMs;
     })
     .map((climber) => ({

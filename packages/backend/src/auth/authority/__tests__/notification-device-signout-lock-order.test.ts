@@ -126,7 +126,9 @@ function holdLocks(
     await lock(transaction);
     locked.resolve();
     await release.promise;
-    if (finish) await finish(transaction);
+    if (finish) {
+      await finish(transaction);
+    }
   });
   return { locked: locked.promise, release: release.resolve, done };
 }
@@ -416,10 +418,12 @@ describe('push-device registration shares the users-first lock order with sign-o
     const previousInactive = [installation(), installation()];
     const formerInactive = [installation(), installation(), installation()];
     await installed(previousOwner.userId, liveInstall, token);
-    for (const installationId of previousInactive)
+    for (const installationId of previousInactive) {
       await installed(previousOwner.userId, installationId, token, { active: false, updatedAt: retiredAt });
-    for (const installationId of formerInactive)
+    }
+    for (const installationId of formerInactive) {
       await installed(formerOwner.userId, installationId, token, { active: false, updatedAt: retiredAt });
+    }
     const parked = parkBeforeCommit(registerDatabase, () => true);
     const registration = saveNotificationDevice(
       registerDatabase,
@@ -651,7 +655,9 @@ async function movingToken() {
   const nextOwner = await climber();
   const token = pushToken();
   const previousInstalls = [installation(), installation()];
-  for (const installationId of previousInstalls) await installed(previousOwner.userId, installationId, token);
+  for (const installationId of previousInstalls) {
+    await installed(previousOwner.userId, installationId, token);
+  }
   return { previousOwner, nextOwner, token, previousInstalls, nextInstall: installation() };
 }
 
@@ -695,8 +701,9 @@ async function swap() {
       SELECT installation_id FROM notification_devices
       WHERE installation_id IN (${lowInstall}, ${highInstall})
       ORDER BY ctid`;
-    if (stored[0]?.installation_id === highInstall)
+    if (stored[0]?.installation_id === highInstall) {
       return { first, second, firstToken, secondToken, lowInstall, highInstall };
+    }
     await environment.database
       .delete(notificationDevices)
       .where(inArray(notificationDevices.installationId, [lowInstall, highInstall]));

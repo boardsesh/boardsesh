@@ -46,7 +46,9 @@ export function ewallsCatalogStateKey(scope: EwallsScope, upstreamAccountId: str
 export function readEwallsCatalogState(metadata: unknown): EwallsCatalogState {
   const parsed = stateSchema.parse(metadata);
   const state = { ...parsed, routeIds: parsed.routeIds.map(normalizeEwallsRouteId) };
-  if (new Set(state.routeIds).size !== state.routeIds.length) throw new Error('Duplicate eWalls catalogue membership');
+  if (new Set(state.routeIds).size !== state.routeIds.length) {
+    throw new Error('Duplicate eWalls catalogue membership');
+  }
   return state;
 }
 
@@ -64,7 +66,9 @@ export async function loadEwallsCatalogState(
         eq(boardSharedSyncs.tableName, ewallsCatalogStateKey(scope, upstreamAccountId)),
       ),
     );
-  if (!row) return null;
+  if (!row) {
+    return null;
+  }
   const state = readEwallsCatalogState(row.metadata);
   if (
     state.upstreamAccountId !== upstreamAccountId ||

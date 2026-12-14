@@ -81,12 +81,16 @@ describe('gym address location', () => {
     const cache = new Map<string, string>([[budgetKey, 'another-address']]);
     mocks.get.mockImplementation(async (key: string) => cache.get(key) ?? null);
     mocks.set.mockImplementation(async (key: string, contents: string, ...options: (string | number)[]) => {
-      if (options.includes('NX') && cache.has(key)) return null;
+      if (options.includes('NX') && cache.has(key)) {
+        return null;
+      }
       cache.set(key, contents);
       return 'OK';
     });
     mocks.eval.mockImplementation(async (_script: string, _keys: number, key: string, owner: string) => {
-      if (cache.get(key) !== owner) return 0;
+      if (cache.get(key) !== owner) {
+        return 0;
+      }
       cache.delete(key);
       return 1;
     });

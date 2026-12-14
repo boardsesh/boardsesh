@@ -221,7 +221,9 @@ export function nextStatusAfterFailure(
   deliverable: CncDeliverable = 'full',
 ): CncOrderStatus {
   const spent = attempts >= maxAttempts;
-  if (deliverable === 'preview') return spent ? 'preview_failed' : 'preview_queued';
+  if (deliverable === 'preview') {
+    return spent ? 'preview_failed' : 'preview_queued';
+  }
   return spent ? 'failed' : 'queued';
 }
 
@@ -251,7 +253,9 @@ export const CNC_LEASE_MS = 10 * 60 * 1000;
  * leaving it unreclaimable would strand a paid order forever.
  */
 export function isLeaseStale(heartbeatAt: Date | null, now: Date, leaseMs = CNC_LEASE_MS): boolean {
-  if (!heartbeatAt) return true;
+  if (!heartbeatAt) {
+    return true;
+  }
   return now.getTime() - heartbeatAt.getTime() > leaseMs;
 }
 
@@ -287,7 +291,11 @@ export function isDownloadable(
   order: { status: CncOrderStatus; refundedAt: Date | null },
   kind: CncDeliverable = 'full',
 ): boolean {
-  if (order.refundedAt !== null) return false;
-  if (kind === 'preview') return PREVIEW_DOWNLOADABLE_STATUSES.includes(order.status);
+  if (order.refundedAt !== null) {
+    return false;
+  }
+  if (kind === 'preview') {
+    return PREVIEW_DOWNLOADABLE_STATUSES.includes(order.status);
+  }
   return order.status === 'ready';
 }

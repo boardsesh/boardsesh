@@ -66,8 +66,12 @@ export function _setKioskHeartbeatRedisForTests(client: Redis | null): void {
  * operation a graceful no-op: writes drop, reads return "unknown".
  */
 function resolveClient(): Redis | null {
-  if (clientOverrideForTests) return clientOverrideForTests;
-  if (!redisClientManager.isRedisConnected()) return null;
+  if (clientOverrideForTests) {
+    return clientOverrideForTests;
+  }
+  if (!redisClientManager.isRedisConnected()) {
+    return null;
+  }
   return redisClientManager.getClients().publisher;
 }
 
@@ -78,10 +82,14 @@ export async function recordKioskHeartbeat(params: {
   viewport?: string | null;
 }): Promise<void> {
   const client = resolveClient();
-  if (!client) return;
+  if (!client) {
+    return;
+  }
 
   const value: HeartbeatValue = { lastSeenAt: Date.now() };
-  if (params.viewport) value.viewport = params.viewport;
+  if (params.viewport) {
+    value.viewport = params.viewport;
+  }
 
   try {
     await client.set(
@@ -101,7 +109,9 @@ export async function recordKioskHeartbeat(params: {
 /** True when a prior positive existence check is still cached. */
 export async function isKioskExistenceCached(gymUuid: string, kioskUuid: string): Promise<boolean> {
   const client = resolveClient();
-  if (!client) return false;
+  if (!client) {
+    return false;
+  }
   try {
     return (await client.exists(existsCacheKey(gymUuid, kioskUuid))) === 1;
   } catch {
@@ -112,7 +122,9 @@ export async function isKioskExistenceCached(gymUuid: string, kioskUuid: string)
 /** Cache a positive kiosk-existence result so repeat heartbeats skip the DB. */
 export async function cacheKioskExistence(gymUuid: string, kioskUuid: string): Promise<void> {
   const client = resolveClient();
-  if (!client) return;
+  if (!client) {
+    return;
+  }
   try {
     await client.set(existsCacheKey(gymUuid, kioskUuid), '1', 'EX', EXISTS_CACHE_TTL_SECONDS);
   } catch {
@@ -128,18 +140,26 @@ export async function cacheKioskExistence(gymUuid: string, kioskUuid: string): P
  */
 export async function readKioskLastSeen(gymUuid: string, kioskUuids: string[]): Promise<Map<string, string | null>> {
   const lastSeenByUuid = new Map<string, string | null>();
-  for (const uuid of kioskUuids) lastSeenByUuid.set(uuid, null);
-  if (kioskUuids.length === 0) return lastSeenByUuid;
+  for (const uuid of kioskUuids) {
+    lastSeenByUuid.set(uuid, null);
+  }
+  if (kioskUuids.length === 0) {
+    return lastSeenByUuid;
+  }
 
   const client = resolveClient();
-  if (!client) return lastSeenByUuid;
+  if (!client) {
+    return lastSeenByUuid;
+  }
 
   try {
     const keys = kioskUuids.map((uuid) => heartbeatKey(gymUuid, uuid));
     const rawValues = await client.mget(...keys);
     kioskUuids.forEach((uuid, index) => {
       const raw = rawValues[index];
-      if (!raw) return;
+      if (!raw) {
+        return;
+      }
       try {
         const parsed = JSON.parse(raw) as HeartbeatValue;
         if (typeof parsed.lastSeenAt === 'number' && Number.isFinite(parsed.lastSeenAt)) {

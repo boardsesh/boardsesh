@@ -41,7 +41,9 @@ export async function nowMilliseconds(transaction: CurrentStoreTransaction) {
     sql`SELECT floor(extract(epoch from clock_timestamp()) * 1000) AS milliseconds`,
   );
   const milliseconds = Number(row?.milliseconds);
-  if (!Number.isSafeInteger(milliseconds)) throw new Error('Web OAuth clock unavailable');
+  if (!Number.isSafeInteger(milliseconds)) {
+    throw new Error('Web OAuth clock unavailable');
+  }
   return milliseconds;
 }
 export async function claim(
@@ -70,7 +72,9 @@ export async function captureActor(cookie: string | null, secret: string) {
   }
 }
 export async function actorGeneration(transaction: CurrentStoreTransaction, actor: NegativeWebOAuthActor | null) {
-  if (!actor) return { valid: true, generation: null };
+  if (!actor) {
+    return { valid: true, generation: null };
+  }
   const user = await lockSubjectRow(transaction, actor.userId);
   const [cutoff] = await transaction
     .select()
@@ -116,7 +120,9 @@ export async function insertWebOAuthIntent(
     })
     .onConflictDoNothing()
     .returning({ intentHash: authWebOAuthIntents.intentHash });
-  if (inserted.length !== 1) return denied('intent', requestId, 'replayed');
+  if (inserted.length !== 1) {
+    return denied('intent', requestId, 'replayed');
+  }
   return webOAuthIntentReplySchema.parse({
     webOAuthProtocolVersion: WEB_OAUTH_PROTOCOL_VERSION,
     operation: 'intent',

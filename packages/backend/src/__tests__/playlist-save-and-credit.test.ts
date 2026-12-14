@@ -40,7 +40,9 @@ async function run<TData>(
   userId: string | null,
 ): Promise<TData> {
   const reply = await graphql({ schema: executableSchema, source, variableValues, contextValue: viewer(userId) });
-  if (reply.errors?.length) throw new Error(reply.errors.map((error) => error.message).join('; '));
+  if (reply.errors?.length) {
+    throw new Error(reply.errors.map((error) => error.message).join('; '));
+  }
   return reply.data as TData;
 }
 

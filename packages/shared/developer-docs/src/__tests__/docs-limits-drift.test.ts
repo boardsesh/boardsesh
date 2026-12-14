@@ -14,7 +14,9 @@ function source(relativePath: string): string {
 
 function constant(text: string, name: string): number {
   const match = new RegExp(`\\b${name}\\s*[=:]\\s*(\\d+)\\s*[;,]`).exec(text);
-  if (!match) throw new Error(`${name} not found in the backend source`);
+  if (!match) {
+    throw new Error(`${name} not found in the backend source`);
+  }
   return Number(match[1]);
 }
 

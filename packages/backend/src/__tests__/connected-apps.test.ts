@@ -90,8 +90,11 @@ async function appsOf(userId: string) {
 }
 
 async function setMode(mode: string | undefined): Promise<void> {
-  if (mode === undefined) vi.stubEnv('PARTNER_OAUTH_MODE', '');
-  else vi.stubEnv('PARTNER_OAUTH_MODE', mode);
+  if (mode === undefined) {
+    vi.stubEnv('PARTNER_OAUTH_MODE', '');
+  } else {
+    vi.stubEnv('PARTNER_OAUTH_MODE', mode);
+  }
   __resetConnectedAppsModeForTests();
 }
 

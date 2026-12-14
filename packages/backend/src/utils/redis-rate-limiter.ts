@@ -55,7 +55,9 @@ export async function checkRateLimitRedis(
   if (!redisClientManager.isRedisConnected()) {
     // Some callers already applied their own in-memory tier. They disable this
     // fallback so one request is not counted twice against the same bucket.
-    if (fallbackToMemory) checkMemory();
+    if (fallbackToMemory) {
+      checkMemory();
+    }
     return;
   }
 
@@ -84,7 +86,9 @@ export async function checkRateLimitRedis(
         : '[RateLimit] Redis unavailable; caller in-memory tier remains active:',
       (err as Error).message,
     );
-    if (fallbackToMemory) checkMemory();
+    if (fallbackToMemory) {
+      checkMemory();
+    }
   }
 }
 
@@ -134,7 +138,9 @@ export async function consumeRateLimitRedis(
     return usageFrom(maxRequests, entry.count, Math.ceil((entry.resetAt - Date.now()) / 1000));
   };
 
-  if (!redisClientManager.isRedisConnected()) return usingMemory();
+  if (!redisClientManager.isRedisConnected()) {
+    return usingMemory();
+  }
 
   try {
     const { publisher } = redisClientManager.getClients();
@@ -144,10 +150,14 @@ export async function consumeRateLimitRedis(
       publisher.eval(RATE_LIMIT_SCRIPT, 1, key, expireSeconds.toString()),
     )) as number;
     const resetSeconds = secondsUntilWindowEnds(windowMs);
-    if (count > maxRequests) throw new RateLimitError(resetSeconds);
+    if (count > maxRequests) {
+      throw new RateLimitError(resetSeconds);
+    }
     return usageFrom(maxRequests, count, resetSeconds);
   } catch (err) {
-    if (err instanceof RateLimitError) throw err;
+    if (err instanceof RateLimitError) {
+      throw err;
+    }
     logger.warn('[RateLimit] Redis unavailable, falling back to in-memory:', (err as Error).message);
     return usingMemory();
   }
@@ -167,21 +177,29 @@ export async function peekRateLimitRedis(
     const entry = peekRateLimit(`${identity}:${operation}`);
     const count = entry?.count ?? 0;
     const resetSeconds = entry ? Math.ceil((entry.resetAt - Date.now()) / 1000) : secondsUntilWindowEnds(windowMs);
-    if (count >= maxRequests) throw new RateLimitError(resetSeconds);
+    if (count >= maxRequests) {
+      throw new RateLimitError(resetSeconds);
+    }
     return usageFrom(maxRequests, count, resetSeconds);
   };
 
-  if (!redisClientManager.isRedisConnected()) return usingMemory();
+  if (!redisClientManager.isRedisConnected()) {
+    return usingMemory();
+  }
 
   try {
     const { publisher } = redisClientManager.getClients();
     const stored = await withRedisDeadline(publisher.get(rateLimitKey(identity, operation, windowMs)));
     const count = Number(stored ?? 0);
     const resetSeconds = secondsUntilWindowEnds(windowMs);
-    if (count >= maxRequests) throw new RateLimitError(resetSeconds);
+    if (count >= maxRequests) {
+      throw new RateLimitError(resetSeconds);
+    }
     return usageFrom(maxRequests, count, resetSeconds);
   } catch (err) {
-    if (err instanceof RateLimitError) throw err;
+    if (err instanceof RateLimitError) {
+      throw err;
+    }
     logger.warn('[RateLimit] Redis unavailable, falling back to in-memory:', (err as Error).message);
     return usingMemory();
   }

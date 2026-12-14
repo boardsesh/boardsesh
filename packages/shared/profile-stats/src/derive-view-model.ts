@@ -154,7 +154,9 @@ function computeHardest(
     // Prefer the server-coalesced consensus value; fall back to the raw
     // override when absent (test fixtures, transient optimistic writes).
     const grade = tick.effectiveDifficulty ?? tick.difficulty;
-    if (grade == null) continue;
+    if (grade == null) {
+      continue;
+    }
     if (tick.status === 'send' || tick.status === 'flash') {
       if (grade > maxSendDifficulty) {
         maxSendDifficulty = grade;

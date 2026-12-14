@@ -159,7 +159,9 @@ async function accessToken(cookieToken: string) {
   const reply = webSessionAccessReplySchema.parse(
     (await post(WEB_SESSION_COMMAND_PATHS.access, command('access', { presented: canonical(cookieToken) }))).body,
   );
-  if (reply.outcome !== 'active') throw new Error(`Access answered ${reply.outcome}`);
+  if (reply.outcome !== 'active') {
+    throw new Error(`Access answered ${reply.outcome}`);
+  }
   return reply.accessToken;
 }
 
@@ -167,7 +169,9 @@ async function admitted(token: string): Promise<boolean> {
   try {
     return (await validateToken(token, { throwOnRefusal: true })) !== null;
   } catch (error) {
-    if (error instanceof AuthCredentialRefusedError) return false;
+    if (error instanceof AuthCredentialRefusedError) {
+      return false;
+    }
     throw error;
   }
 }
@@ -239,7 +243,9 @@ describe('set-password on a canonical session', () => {
 
     const { status, reply } = await setPassword(userId, session.sessionId, canonical(session.token));
     expect(status).toBe(200);
-    if (reply.outcome !== 'set') throw new Error(`Set-password answered ${reply.outcome}`);
+    if (reply.outcome !== 'set') {
+      throw new Error(`Set-password answered ${reply.outcome}`);
+    }
     // The proof only names the new generation: never fresh, and www writes no cookie from it.
     expect(reply.credentialProof).toMatchObject({
       userId,

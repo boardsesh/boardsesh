@@ -251,14 +251,18 @@ if (!EXPLAIN_DB_URL) {
     it('plans the library cards’ counts by index, never a scan, serially (#6808)', async () => {
       const cardSql = smartPlaylistCountsSql(logbookUserId);
       const { nodes, executionMs } = await explain({ toSQL: () => new PgDialect().sqlToQuery(cardSql) });
-      if (RUN_ANALYZE) console.info(`[playlist-view-explain] library cards: ${executionMs?.toFixed(1)} ms`);
+      if (RUN_ANALYZE) {
+        console.info(`[playlist-view-explain] library cards: ${executionMs?.toFixed(1)} ms`);
+      }
       // The plan must reach every one of them, or the loop below proves nothing.
       expect(
         new Set(nodes.flatMap((node) => (node.rel && CARD_INDEXED_TABLES.has(node.rel) ? [node.rel] : []))),
       ).toEqual(CARD_INDEXED_TABLES);
       for (const node of nodes) {
         expect(node.type, 'serial-plan guard').not.toMatch(/^Gather/);
-        if (!node.rel || !CARD_INDEXED_TABLES.has(node.rel)) continue;
+        if (!node.rel || !CARD_INDEXED_TABLES.has(node.rel)) {
+          continue;
+        }
         expect(node.type, `${node.rel} must be reached by index`).not.toBe('Seq Scan');
       }
     });
@@ -289,10 +293,14 @@ if (!EXPLAIN_DB_URL) {
         // The page carries its own match count.
         expect(nodes.map((node) => node.type)).toContain('WindowAgg');
       }
-      if (RUN_ANALYZE) console.info(`[playlist-view-explain] ${label}: ${executionMs?.toFixed(1)} ms`);
+      if (RUN_ANALYZE) {
+        console.info(`[playlist-view-explain] ${label}: ${executionMs?.toFixed(1)} ms`);
+      }
       for (const node of nodes) {
         expect(node.type, 'serial-plan guard').not.toMatch(/^Gather/);
-        if (!node.rel || !PROBED_TABLES.has(node.rel)) continue;
+        if (!node.rel || !PROBED_TABLES.has(node.rel)) {
+          continue;
+        }
         expect(['Index Scan', 'Index Only Scan'], `${node.rel} must be probed, not scanned`).toContain(node.type);
         // Primary key: `_pk` from drizzle migrations, `_pkey` from a plain CREATE TABLE.
         expect(node.index, `${node.rel} probe index`).toMatch(/_pk(ey)?$/);

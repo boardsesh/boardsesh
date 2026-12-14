@@ -62,7 +62,9 @@ function receiptDatabase(rows: Receipt[]) {
         set: (patch: unknown) => ({
           where: async () => {
             patches.push(patch);
-            if (control.failTransaction === transactionNumber) throw new Error('Database write failed');
+            if (control.failTransaction === transactionNumber) {
+              throw new Error('Database write failed');
+            }
             updateRequested = true;
           },
         }),
@@ -71,7 +73,11 @@ function receiptDatabase(rows: Receipt[]) {
     const cleared = await work(executor);
     // Commit this batch only after its callback succeeds. Failed later batches
     // leave earlier commits intact, just as separate PostgreSQL transactions do.
-    if (updateRequested) for (const selectedReceipt of selected) selectedReceipt.result = null;
+    if (updateRequested) {
+      for (const selectedReceipt of selected) {
+        selectedReceipt.result = null;
+      }
+    }
     return cleared;
   });
   return {

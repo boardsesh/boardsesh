@@ -236,7 +236,9 @@ export class SyncRunner {
   constructor(config: SyncRunnerConfig = {}) {
     this.config = config;
     this.ownsPool = !config.db;
-    if (config.db) this.db = config.db;
+    if (config.db) {
+      this.db = config.db;
+    }
   }
 
   private getSharedSyncCooldownMs(): number {
@@ -250,7 +252,9 @@ export class SyncRunner {
    */
   private getClient(): { client: RunnerClient | null; db: RunnerDb } {
     if (!this.ownsPool) {
-      if (!this.db) throw new Error('Injected database is missing');
+      if (!this.db) {
+        throw new Error('Injected database is missing');
+      }
       return { client: null, db: this.db };
     }
     if (!this.client || !this.db) {
@@ -363,7 +367,9 @@ export class SyncRunner {
    * board-wide shared sync to its own schedule.
    */
   async syncCredential(cred: CredentialRecord, options: SyncCredentialOptions = {}): Promise<SyncOutcome> {
-    if (this.syncing) throw new Error('SyncRunner is already syncing a credential');
+    if (this.syncing) {
+      throw new Error('SyncRunner is already syncing a credential');
+    }
     this.syncing = true;
     this.callOptions = options;
     try {
@@ -371,7 +377,9 @@ export class SyncRunner {
       this.log(`[SyncRunner] ✓ Successfully synced user ${cred.userId} for ${cred.boardType}`);
       return { status: 'active' };
     } catch (error) {
-      if (this.currentSignal()?.aborted || isSyncFenceError(error)) throw error;
+      if (this.currentSignal()?.aborted || isSyncFenceError(error)) {
+        throw error;
+      }
       const errorMsg = error instanceof Error ? error.message : 'Unknown error';
       await this.recordSyncFailure(cred, errorMsg);
       this.handleError(error instanceof Error ? error : new Error(errorMsg), this.buildErrorContext(cred, error));
@@ -468,7 +476,9 @@ export class SyncRunner {
         // command — without this it would advance neither the attempt clock nor
         // consecutive_failures, so an operator run would leave the backoff /
         // attempt-clock invisible for every credential it touched.
-        if (!isSyncFenceError(error)) await this.recordSyncFailure(cred, errorMsg);
+        if (!isSyncFenceError(error)) {
+          await this.recordSyncFailure(cred, errorMsg);
+        }
         results.errors.push({
           userId: cred.userId,
           boardType: cred.boardType,
@@ -682,7 +692,9 @@ export class SyncRunner {
       token = loginResponse.token;
     } catch (loginError) {
       // A stopped job is not a login failure; leave the credential untouched.
-      if (this.currentSignal()?.aborted) throw loginError;
+      if (this.currentSignal()?.aborted) {
+        throw loginError;
+      }
       if (isTransientAuroraError(loginError)) {
         this.log(
           `[SyncRunner] Transient Aurora login error for user ${cred.userId} (${boardType}); will retry later: ${(loginError as Error).message}`,
@@ -789,7 +801,9 @@ export class SyncRunner {
     // pre-existing climbs). Failures here must not poison the user's
     // credential status, since the user-half already succeeded. A background
     // job skips it: the shared sync runs on its own schedule there.
-    if (this.callOptions?.skipSharedSync) return;
+    if (this.callOptions?.skipSharedSync) {
+      return;
+    }
     await this.maybeRunSharedSync(boardType, token, cred.userId);
   }
 
@@ -979,15 +993,21 @@ export class SyncRunner {
    * Failures are thrown for the job to record.
    */
   async runSharedSyncJob(board: AuroraBoardName, options: SharedSyncJobOptions = {}): Promise<SharedSyncJobResult> {
-    if (board === KILTER_BOARD_TYPE) throw new Error('Kilter has its own catalog sync');
-    if (this.isLocationBoard(board)) assertLocationBatchWriter(options.locationBatchWriter);
+    if (board === KILTER_BOARD_TYPE) {
+      throw new Error('Kilter has its own catalog sync');
+    }
+    if (this.isLocationBoard(board)) {
+      assertLocationBatchWriter(options.locationBatchWriter);
+    }
     const { db } = this.getClient();
     const { signal } = options;
     const donor = await findSharedSyncDonorCredential(db, {
       boardType: board,
       candidateFilter: syncableAuroraCredentialsFilter(),
     });
-    if (!donor) return { status: 'no_donor' };
+    if (!donor) {
+      return { status: 'no_donor' };
+    }
     options.locationBatchWriter?.prepare?.();
 
     const cooldownMs = Math.max(0, options.cooldownMs ?? this.getSharedSyncCooldownMs());
@@ -997,7 +1017,9 @@ export class SyncRunner {
     const claimToken = options.transaction
       ? await options.transaction((tx) => claimSharedSyncSlot(tx, { ...cursor, cooldownMs, ownerRunId: options.runId }))
       : await claimSharedSyncSlot(db, { ...cursor, cooldownMs, ownerRunId: options.runId });
-    if (claimToken === null) return { status: 'cooldown', lastRunAt: await readSharedSyncCursor(db, cursor) };
+    if (claimToken === null) {
+      return { status: 'cooldown', lastRunAt: await readSharedSyncCursor(db, cursor) };
+    }
 
     // The slot's marker is stamped when the run ends; backdating it by the
     // run's length measures the cooldown from the claim instead, so a run
@@ -1030,7 +1052,9 @@ export class SyncRunner {
         const rejected =
           isAuroraRequestError(error) &&
           (error.status === 401 || error.status === 403 || error.code === 'invalid_credentials');
-        if (tokenSource !== 'stored' || !rejected || signal?.aborted) throw error;
+        if (tokenSource !== 'stored' || !rejected || signal?.aborted) {
+          throw error;
+        }
         this.log(`[SyncRunner] Stored token for ${board} was rejected; logging in once`);
         tokenSource = 'login';
         token = await this.signInDonor(donor, board, signal);
@@ -1095,8 +1119,11 @@ export class SyncRunner {
           delayMs: holdMs,
           ...(onlyLink ? { onlyLink } : {}),
         });
-      if (transaction) await transaction(hold);
-      else await hold(this.getClient().db);
+      if (transaction) {
+        await transaction(hold);
+      } else {
+        await hold(this.getClient().db);
+      }
     } catch (holdError) {
       this.log(`[SyncRunner] Could not hold the donor credential: ${this.formatErrorMessage(holdError)}`);
     }
@@ -1104,7 +1131,9 @@ export class SyncRunner {
 
   /** The donor's stored Aurora token, or null when there is none or it does not decrypt. */
   private storedDonorToken(donor: CredentialRecord): string | null {
-    if (!donor.auroraToken) return null;
+    if (!donor.auroraToken) {
+      return null;
+    }
     try {
       return decrypt(donor.auroraToken);
     } catch {
@@ -1114,10 +1143,14 @@ export class SyncRunner {
 
   /** Log in as the donor. The credential row is never touched: this is a borrowed login. */
   private async signInDonor(donor: CredentialRecord, board: AuroraBoardName, signal?: AbortSignal): Promise<string> {
-    if (!donor.encryptedUsername || !donor.encryptedPassword) throw new Error('Donor credential has no password');
+    if (!donor.encryptedUsername || !donor.encryptedPassword) {
+      throw new Error('Donor credential has no password');
+    }
     const client = new AuroraClimbingClient({ boardName: board });
     const login = await client.signIn(decrypt(donor.encryptedUsername), decrypt(donor.encryptedPassword), { signal });
-    if (!login.token) throw new Error('Login succeeded but no token returned');
+    if (!login.token) {
+      throw new Error('Login succeeded but no token returned');
+    }
     return login.token;
   }
 
@@ -1162,7 +1195,9 @@ export class SyncRunner {
     const { db } = this.getClient();
     try {
       const dueSourceKeys = await findGymsDueForWallCrawl(db, { provider: board, limit: GYM_WALL_CRAWL_SLICE });
-      if (dueSourceKeys.length === 0) return;
+      if (dueSourceKeys.length === 0) {
+        return;
+      }
 
       this.log(`[SyncRunner] Reading walls for ${dueSourceKeys.length} ${board} gym(s)...`);
       const fetchGymUser = createAuroraGymUserFetcherForToken({ board, token, log: this.log.bind(this) });
@@ -1179,9 +1214,13 @@ export class SyncRunner {
       this.log(`[SyncRunner] Wall crawl for ${board}: ${crawled}/${dueSourceKeys.length} gym(s) read`);
     } catch (error) {
       // A stopped job or a lost fence is not a crawl failure: the job must stop.
-      if (options.signal?.aborted || isSyncFenceError(error)) throw error;
+      if (options.signal?.aborted || isSyncFenceError(error)) {
+        throw error;
+      }
       // A rate limit escapes too — see the contract above.
-      if (isAuroraRequestError(error) && error.code === 'rate_limited') throw error;
+      if (isAuroraRequestError(error) && error.code === 'rate_limited') {
+        throw error;
+      }
       // Everything else is logged, never rethrown — see the contract above.
       this.log(
         `[SyncRunner] Wall crawl for ${board} failed (shared sync unaffected): ${this.formatErrorMessage(error)}`,
@@ -1372,8 +1411,9 @@ export class SyncRunner {
         current.auroraToken !== cred.auroraToken ||
         current.encryptedUsername !== cred.encryptedUsername ||
         current.encryptedPassword !== cred.encryptedPassword
-      )
+      ) {
         throw new StaleLinkGenerationError();
+      }
 
       const credentialFailureCount = current.credentialFailureCount + 1;
       const quarantined = credentialFailureCount >= MAX_CREDENTIAL_FAILURES;

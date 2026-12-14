@@ -67,7 +67,9 @@ const MOONBOARD_V_GRADE_OVERRIDES: ReadonlyMap<number, string> = new Map([[16, '
 /** Every shared difficulty id, labelled the way the MoonBoard app labels it. */
 export const MOONBOARD_BOULDER_GRADES: readonly BoulderGrade[] = BOULDER_GRADES.map((grade) => {
   const vGrade = MOONBOARD_V_GRADE_OVERRIDES.get(grade.difficulty_id);
-  if (!vGrade) return grade;
+  if (!vGrade) {
+    return grade;
+  }
   return { ...grade, v_grade: vGrade, difficulty_name: `${grade.font_grade}/${vGrade}` };
 });
 

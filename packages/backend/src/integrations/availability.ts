@@ -50,8 +50,9 @@ export function getIntegrationWorkerAvailability(provider: ProviderName): Integr
     !process.env.STRAVA_CLIENT_ID ||
     !process.env.STRAVA_CLIENT_SECRET ||
     !hasStravaCredentialsSecret()
-  )
+  ) {
     return { available: false, unavailableReason: 'not_configured' };
+  }
   if (process.env.STRAVA_INTEGRATION_ENABLED !== 'true') {
     return { available: false, unavailableReason: 'not_enabled' };
   }
@@ -66,7 +67,9 @@ export function getIntegrationWorkerAvailability(provider: ProviderName): Integr
  */
 export function getIntegrationAvailability(provider: ProviderName): IntegrationAvailability {
   const worker = getIntegrationWorkerAvailability(provider);
-  if (worker.unavailableReason === 'not_configured') return worker;
+  if (worker.unavailableReason === 'not_configured') {
+    return worker;
+  }
   if (!process.env.BACKEND_PUBLIC_URL || !process.env.NEXTAUTH_SECRET) {
     return { available: false, unavailableReason: 'not_configured' };
   }
@@ -74,11 +77,15 @@ export function getIntegrationAvailability(provider: ProviderName): IntegrationA
 }
 
 export function assertIntegrationAvailable(provider: ProviderName): void {
-  if (!getIntegrationAvailability(provider).available) throw new Error('Integration is not available');
+  if (!getIntegrationAvailability(provider).available) {
+    throw new Error('Integration is not available');
+  }
 }
 
 export function assertIntegrationWorkerAvailable(provider: ProviderName): void {
-  if (!getIntegrationWorkerAvailability(provider).available) throw new Error('Integration is not available');
+  if (!getIntegrationWorkerAvailability(provider).available) {
+    throw new Error('Integration is not available');
+  }
 }
 
 /** Independent stop switch; disconnect and webhook processing always remain available. */
@@ -89,7 +96,9 @@ export function isIntegrationExportEnabled(provider: ProviderName): boolean {
 /** Set this to the actual dashboard allowance, never the desired future tier. */
 export function integrationAthleteCapacity(): number {
   const raw = process.env.STRAVA_ATHLETE_CAPACITY;
-  if (!raw) return DEFAULT_STRAVA_ATHLETE_CAPACITY;
+  if (!raw) {
+    return DEFAULT_STRAVA_ATHLETE_CAPACITY;
+  }
   const configured = Number(raw);
   // A typo must never read as unlimited; fall back to the smallest safe value.
   return Number.isSafeInteger(configured) && configured > 0 ? configured : 1;
@@ -107,7 +116,9 @@ export async function getIntegrationAdmission(
   database: Pick<typeof db, 'select'> = db,
 ): Promise<IntegrationAdmission> {
   const configured = getIntegrationAvailability(provider);
-  if (!configured.available) return { ...configured, remainingSlots: null };
+  if (!configured.available) {
+    return { ...configured, remainingSlots: null };
+  }
   const holdsSlot = and(eq(integrationCredentials.provider, provider), ne(integrationCredentials.status, 'revoked'));
   const [[usage], own] = await Promise.all([
     database.select({ total: count() }).from(integrationCredentials).where(holdsSlot),

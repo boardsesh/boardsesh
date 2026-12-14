@@ -254,7 +254,9 @@ describe('first password keyed by the first-party web session (#7596 B5c2)', () 
     const owner = await eligible();
     const command = await prepared(owner);
     const roll = await rollWebSession(environment.database, owner.sid, new Date());
-    if (!roll.rolled) throw new Error('The session did not roll');
+    if (!roll.rolled) {
+      throw new Error('The session did not roll');
+    }
     expect(await finalizeFirstPasswordChallenge(environment.database, runtime(), command)).toEqual({
       outcome: 'committed',
       generation: 1,
@@ -385,7 +387,7 @@ describe('first password keyed by the first-party web session (#7596 B5c2)', () 
     ).rejects.toMatchObject({ outcome: 'identity_changed' });
   });
 
-  for (const source of ['bridge', 'carried'] as const)
+  for (const source of ['bridge', 'carried'] as const) {
     it(`a ${source} session sets the first password and keeps its source, token and lineage`, async () => {
       const owner = await eligible(source);
       const before = await admit(owner);
@@ -410,6 +412,7 @@ describe('first password keyed by the first-party web session (#7596 B5c2)', () 
         expect(lineage.revokedAt).toBeNull();
       }
     });
+  }
 
   it('an account holds one live challenge: a second request ends the first', async () => {
     const owner = await eligible();

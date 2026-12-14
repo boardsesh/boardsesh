@@ -16,7 +16,9 @@ const EM_DASH = '—';
 type Catalog = { [key: string]: string | Catalog };
 
 function strings(node: string | Catalog, path: string): [string, string][] {
-  if (typeof node === 'string') return [[path, node]];
+  if (typeof node === 'string') {
+    return [[path, node]];
+  }
   return Object.entries(node).flatMap(([key, child]) => strings(child, `${path}.${key}`));
 }
 

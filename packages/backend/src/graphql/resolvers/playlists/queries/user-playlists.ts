@@ -143,7 +143,9 @@ export const allUserPlaylists = async (
 
   const userId = ctx.userId!;
   const source = input.source ?? 'OWNED';
-  if (source !== 'OWNED') return savedLibraryPage(userId, source, input);
+  if (source !== 'OWNED') {
+    return savedLibraryPage(userId, source, input);
+  }
 
   const page = input.page ?? 0;
   const pageSize = input.pageSize ?? 20;

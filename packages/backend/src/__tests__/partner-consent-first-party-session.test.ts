@@ -91,7 +91,9 @@ beforeAll(async () => {
 }, DEADLINE_MS);
 
 beforeEach(() => {
-  for (const [name, value] of Object.entries(MODE_ON)) vi.stubEnv(name, value);
+  for (const [name, value] of Object.entries(MODE_ON)) {
+    vi.stubEnv(name, value);
+  }
 });
 
 afterAll(async () => {
@@ -212,7 +214,9 @@ describe('consent with the web session mode on', () => {
         BRIDGE_KEY,
         'on',
       );
-      if (bridged.status !== 'bridged') throw new Error(`Bridge answered ${bridged.status}`);
+      if (bridged.status !== 'bridged') {
+        throw new Error(`Bridge answered ${bridged.status}`);
+      }
       const bridgedCookie = `${BRIDGED_NAME}=${signBrowserSessionCookie('bridged', bridged.token, COOKIE_SECRET)}`;
       // The link the legacy cookie opened is answered by the bridged cookie, as the same login.
       expect((await approve(before.location, [bridgedCookie])).status).toBe(200);
@@ -233,7 +237,9 @@ describe('consent with the web session mode on', () => {
       expect((await authorize([olderLegacy])).landing).toBe('consent');
       const login = await loginSession(userId);
       const live = (await selectLiveSessions(db, [login.sessionId], new Date())).get(login.sessionId);
-      if (!live) throw new Error('Synthetic session not live');
+      if (!live) {
+        throw new Error('Synthetic session not live');
+      }
       await denyFirstPartySession(db, live);
       expect((await authorize([login.cookie, olderLegacy])).landing).toBe('sign-in');
     },
@@ -287,7 +293,9 @@ describe('consent with the web session mode on', () => {
         BRIDGE_KEY,
         'on',
       );
-      if (bridged.status !== 'bridged') throw new Error('Bridge refused');
+      if (bridged.status !== 'bridged') {
+        throw new Error('Bridge refused');
+      }
       const bridgedCookie = `${BRIDGED_NAME}=${signBrowserSessionCookie('bridged', bridged.token, COOKIE_SECRET)}`;
       expect((await authorize([bridgedCookie])).landing).toBe('consent');
       expect((await authorize([first.cookie, second.cookie, bridgedCookie, legacy])).landing).toBe('sign-in');
@@ -334,7 +342,9 @@ describe('consent with the web session mode on, cookie by cookie', () => {
       BRIDGE_KEY,
       'on',
     );
-    if (bridged.status !== 'bridged') throw new Error(`Bridge answered ${bridged.status}`);
+    if (bridged.status !== 'bridged') {
+      throw new Error(`Bridge answered ${bridged.status}`);
+    }
     return {
       legacy,
       bridged,
@@ -371,7 +381,9 @@ describe('consent with the web session mode on, cookie by cookie', () => {
       const opened = await authorize([legacy]);
       expect(opened.landing).toBe('consent');
       const live = (await selectLiveSessions(db, [bridged.session.id], new Date())).get(bridged.session.id);
-      if (!live) throw new Error('Synthetic bridged session is missing');
+      if (!live) {
+        throw new Error('Synthetic bridged session is missing');
+      }
       await denyFirstPartySession(db, live);
 
       expect((await authorize([legacy])).landing).toBe('sign-in');
@@ -455,7 +467,9 @@ describe('consent with the web session mode on, cookie by cookie', () => {
         BRIDGE_KEY,
         'on',
       );
-      if (bridged.status !== 'bridged') throw new Error('Bridge refused');
+      if (bridged.status !== 'bridged') {
+        throw new Error('Bridge refused');
+      }
       expect(bridged.session.id).toMatch(/^credential:/);
       const cookie = `${BRIDGED_NAME}=${signBrowserSessionCookie('bridged', bridged.token, COOKIE_SECRET)}`;
       expect((await authorize([cookie])).landing).toBe('sign-in');
@@ -472,7 +486,9 @@ describe('consent with the web session mode on, cookie by cookie', () => {
       const opened = await authorize([login.cookie]);
       expect(opened.landing).toBe('consent');
       const live = (await selectLiveSessions(db, [login.sessionId], new Date())).get(login.sessionId);
-      if (!live) throw new Error('Synthetic session not live');
+      if (!live) {
+        throw new Error('Synthetic session not live');
+      }
       await denyFirstPartySession(db, live);
       const refused = await approve(opened.location, [login.cookie]);
       expect(refused.status).toBe(401);

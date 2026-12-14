@@ -27,7 +27,9 @@ export async function removeDeletedClimbLocally(
     db,
     async (transaction) => {
       removed = false;
-      if (!canWrite()) return;
+      if (!canWrite()) {
+        return;
+      }
       const row = await transaction.getFirstAsync<{ layout_id: number | null }>(
         'SELECT layout_id FROM board_climbs WHERE uuid = ? AND board_type = ?',
         [climb.uuid, climb.boardType],

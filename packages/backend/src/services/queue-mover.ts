@@ -10,10 +10,16 @@ export async function resolveQueueMoverParticipantId(
   sessionId: string,
 ): Promise<string | null> {
   const liveContext = getContext(ctx.connectionId);
-  if (liveContext?.sessionId === sessionId && liveContext.participantId) return liveContext.participantId;
+  if (liveContext?.sessionId === sessionId && liveContext.participantId) {
+    return liveContext.participantId;
+  }
   const client = roomManager.getClient(ctx.connectionId);
-  if (client?.sessionId === sessionId && client.participantId) return client.participantId;
-  if (ctx.sessionId === sessionId && ctx.participantId) return ctx.participantId;
+  if (client?.sessionId === sessionId && client.participantId) {
+    return client.participantId;
+  }
+  if (ctx.sessionId === sessionId && ctx.participantId) {
+    return ctx.participantId;
+  }
 
   // A recovered mutation can still hold its pre-JOIN context snapshot. The
   // binding was verified by requireSessionWithReconnectGrace; use its live
@@ -22,11 +28,15 @@ export async function resolveQueueMoverParticipantId(
   if (distributed) {
     try {
       const connection = await distributed.getConnection(ctx.connectionId);
-      if (connection?.sessionId === sessionId && connection.participantId) return connection.participantId;
+      if (connection?.sessionId === sessionId && connection.participantId) {
+        return connection.participantId;
+      }
     } catch {
       // Attribution is optional; a Redis read failure must not reject a move.
     }
   }
-  if (ctx.userId) return sessionParticipantId(sessionId, ctx.userId);
+  if (ctx.userId) {
+    return sessionParticipantId(sessionId, ctx.userId);
+  }
   return ctx.sessionId === sessionId ? ctx.connectionId : null;
 }

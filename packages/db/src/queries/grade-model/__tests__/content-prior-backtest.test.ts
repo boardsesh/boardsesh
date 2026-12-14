@@ -178,7 +178,9 @@ void describe('parseContentPriorLine (candidate file loader)', () => {
   void test('parses a well-formed record and defaults a missing contentSd to null', () => {
     const result = parseContentPriorLine('{"climbUuid":"abc","angle":40,"contentPrior":21.5}', 'kilter');
     assert.equal(result.status, 'ok');
-    if (result.status !== 'ok') return;
+    if (result.status !== 'ok') {
+      return;
+    }
     assert.equal(result.key, contentPriorKey('abc', 40));
     assert.equal(result.entry.contentPrior, 21.5);
     assert.equal(result.entry.contentSd, null);
@@ -190,7 +192,9 @@ void describe('parseContentPriorLine (candidate file loader)', () => {
       'kilter',
     );
     assert.equal(result.status, 'ok');
-    if (result.status !== 'ok') return;
+    if (result.status !== 'ok') {
+      return;
+    }
     assert.equal(result.entry.contentSd, 0.7);
   });
 

@@ -339,7 +339,9 @@ function clampAlpha(alpha: number): number {
 
 function parseHex(color: string): [number, number, number] | null {
   const full = expandHex(color);
-  if (!full) return null;
+  if (!full) {
+    return null;
+  }
   return [parseInt(full.slice(0, 2), 16), parseInt(full.slice(2, 4), 16), parseInt(full.slice(4, 6), 16)];
 }
 

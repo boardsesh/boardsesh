@@ -158,7 +158,9 @@ async function serializeDelivery(sessionId: string, deliver: () => Promise<void>
   try {
     await delivery;
   } finally {
-    if (deliveryChains.get(sessionId) === settled) deliveryChains.delete(sessionId);
+    if (deliveryChains.get(sessionId) === settled) {
+      deliveryChains.delete(sessionId);
+    }
   }
 }
 
@@ -320,10 +322,14 @@ function getDeliveryCountsForRegistration(
   deliveryCountsByUserId: Map<string, DeliveryCounts>,
   unattributedDeliveryCounts: DeliveryCounts,
 ): DeliveryCounts {
-  if (!registration.userId) return unattributedDeliveryCounts;
+  if (!registration.userId) {
+    return unattributedDeliveryCounts;
+  }
 
   const existingCounts = deliveryCountsByUserId.get(registration.userId);
-  if (existingCounts) return existingCounts;
+  if (existingCounts) {
+    return existingCounts;
+  }
 
   const createdCounts = createDeliveryCounts();
   deliveryCountsByUserId.set(registration.userId, createdCounts);
@@ -350,13 +356,17 @@ function trackPushDeliveryForRegistrations({
 
   for (const sentDevice of sentDevices) {
     const registration = registrationByToken.get(sentDevice);
-    if (!registration) continue;
+    if (!registration) {
+      continue;
+    }
     getDeliveryCountsForRegistration(registration, deliveryCountsByUserId, unattributedDeliveryCounts).sentCount++;
   }
 
   for (const failedDevice of failedDevices) {
     const registration = registrationByToken.get(failedDevice);
-    if (!registration) continue;
+    if (!registration) {
+      continue;
+    }
     const deliveryCounts = getDeliveryCountsForRegistration(
       registration,
       deliveryCountsByUserId,
@@ -405,7 +415,9 @@ async function sendNotification(
   contentState?: LiveActivityContentState,
   options: SendOptions = {},
 ): Promise<{ sent: number; failed: number; stale: number }> {
-  if (!provider || registrations.length === 0) return { sent: 0, failed: 0, stale: 0 };
+  if (!provider || registrations.length === 0) {
+    return { sent: 0, failed: 0, stale: 0 };
+  }
 
   const tokens = registrations.map((registration) => registration.token);
   metrics.sendsAttempted += tokens.length;
@@ -521,7 +533,9 @@ async function projectAndSendNotification(
   baseContentState: LiveActivityContentState,
   options: SendOptions,
 ): Promise<void> {
-  if (registrations.length === 0) return;
+  if (registrations.length === 0) {
+    return;
+  }
 
   let holder: BoardHolder | null = null;
   if (sessionHolderResolver) {
@@ -611,7 +625,9 @@ function trackSessionEndedForRegistrations(sessionId: string, registrations: Liv
  */
 async function executeDebouncedSend(sessionId: string): Promise<void> {
   const entry = pendingSends.get(sessionId);
-  if (!entry) return;
+  if (!entry) {
+    return;
+  }
 
   let registrations: LiveActivityTokenRegistration[];
   try {
@@ -682,7 +698,9 @@ export function sendLiveActivityUpdate(
   contentState: LiveActivityContentState,
   options: { source?: SendSource } = {},
 ): void {
-  if (!configured) return;
+  if (!configured) {
+    return;
+  }
 
   const source = options.source ?? 'event';
   const existing = pendingSends.get(sessionId);
@@ -718,8 +736,12 @@ export async function sendLiveActivityUpdateToTokens(
   contentState: LiveActivityContentState,
   options: { source?: 'registration' | 'heartbeat' } = {},
 ): Promise<void> {
-  if (!configured) return;
-  if (registrations.length === 0) return;
+  if (!configured) {
+    return;
+  }
+  if (registrations.length === 0) {
+    return;
+  }
   await sendGroupedNotification(sessionId, registrations, contentState, {
     source: options.source ?? 'registration',
   });
@@ -731,7 +753,9 @@ export async function sendLiveActivityUpdateToTokens(
  * cleans up tokens from the database.
  */
 export async function endLiveActivity(sessionId: string): Promise<void> {
-  if (!configured) return;
+  if (!configured) {
+    return;
+  }
 
   const pending = pendingSends.get(sessionId);
   if (pending) {
@@ -804,6 +828,10 @@ export function __resetApnsForTests(): void {
  * deadlocks under faked timers). Reset by `__resetApnsForTests`.
  */
 export function __setApnsTimingForTests(opts: { debounceMs?: number; dbRetryDelaysMs?: readonly number[] }): void {
-  if (opts.debounceMs !== undefined) DEBOUNCE_MS = opts.debounceMs;
-  if (opts.dbRetryDelaysMs !== undefined) DB_RETRY_DELAYS_MS = opts.dbRetryDelaysMs;
+  if (opts.debounceMs !== undefined) {
+    DEBOUNCE_MS = opts.debounceMs;
+  }
+  if (opts.dbRetryDelaysMs !== undefined) {
+    DB_RETRY_DELAYS_MS = opts.dbRetryDelaysMs;
+  }
 }

@@ -76,8 +76,9 @@ async function reservationOwner(transaction: CurrentStoreTransaction, authority:
     reservation.basisProjectionId !== authority.expectedProjectionId ||
     reservation.state !== 'owned' ||
     !reservation.ownerUserId
-  )
+  ) {
     return null;
+  }
   const members = await transaction
     .select()
     .from(authEmailReservationMembers)
@@ -111,9 +112,13 @@ async function issueCapturedEmailVerification(
   await lockEnforcedProjection(transaction, authority);
   // The climber's row before their reservation, the order account deletion uses too.
   const user = await lockSubjectRow(transaction, userId);
-  if (!user || user.emailVerified) return null;
+  if (!user || user.emailVerified) {
+    return null;
+  }
   const key = normalizeAccountEmail(user.email);
-  if ((await reservationOwner(transaction, authority, key)) !== userId) return null;
+  if ((await reservationOwner(transaction, authority, key)) !== userId) {
+    return null;
+  }
   const [cutoff] = await transaction
     .select()
     .from(authSubjectCutoffs)
@@ -141,19 +146,26 @@ export async function resendEmailVerification(
     const execute = async (): Promise<ResendVerificationReply> => {
       const claimed = await claimCommand(transaction, { operation: 'resend-verification', requestId, issuedAt });
       assertFresh(issuedAt);
-      if (!claimed) return { ...base, outcome: 'error', code: 'replayed' };
-      if (!email || message)
+      if (!claimed) {
+        return { ...base, outcome: 'error', code: 'replayed' };
+      }
+      if (!email || message) {
         return {
           ...base,
           outcome: 'error',
           code: 'validation_error',
           message: message as Extract<ResendVerificationReply, { code: 'validation_error' }>['message'],
         };
-      if (!authority.emailVerificationEnabled) return { ...base, outcome: 'accepted' };
+      }
+      if (!authority.emailVerificationEnabled) {
+        return { ...base, outcome: 'accepted' };
+      }
       // issueEmailVerification locks this climber, then re-reads the owner locked.
       // Unauthenticated like forgot-password: 250 ms on a held row, then unavailable.
       const owner = await reservationOwnerHint(transaction, normalizeAccountEmail(email));
-      if (owner) await boundSignInLockWaits(transaction);
+      if (owner) {
+        await boundSignInLockWaits(transaction);
+      }
       const mailPlan = owner ? await issueEmailVerification(transaction, authority, owner) : null;
       assertFresh(issuedAt);
       return { ...base, outcome: 'accepted', ...(mailPlan ? { mailPlan } : {}) };
@@ -173,8 +185,11 @@ async function verifySelectedIdentityEmail(
   verifiedAt: Date,
 ): Promise<void> {
   await bindIdentityAuthority(transaction, receipt).verifyEmail(user.id, user.email, generation, verifiedAt);
-  if (receipt.authority === 'better-auth') await mirrorAuthorityToCurrentStore(transaction, user.id);
-  else await mirrorIdentityIfEnabled(transaction, user.id);
+  if (receipt.authority === 'better-auth') {
+    await mirrorAuthorityToCurrentStore(transaction, user.id);
+  } else {
+    await mirrorIdentityIfEnabled(transaction, user.id);
+  }
   await revalidateIdentityAuthority(transaction, receipt);
 }
 
@@ -192,38 +207,52 @@ async function consumeBoundLegacyVerification(
   receipt: IdentityAuthorityReceipt,
   link: { readonly email: string; readonly token: string; readonly deadline: Date; readonly now: number },
 ): Promise<'verified' | 'invalid_token' | 'expired' | 'legacy_unbound'> {
-  if (!(await isEmailUniquenessEnforced(transaction))) return 'legacy_unbound';
+  if (!(await isEmailUniquenessEnforced(transaction))) {
+    return 'legacy_unbound';
+  }
   // The old issuer gave every link 24 hours. A longer deadline is not one it made.
-  if (link.deadline.getTime() > link.now + lifetimeMs + AUTH_COMMAND_FUTURE_SKEW_MS) return 'invalid_token';
+  if (link.deadline.getTime() > link.now + lifetimeMs + AUTH_COMMAND_FUTURE_SKEW_MS) {
+    return 'invalid_token';
+  }
   const key = normalizeAccountEmail(link.email);
   const hinted = await reservationOwnerHint(transaction, key);
   const user = hinted ? await lockSubjectRow(transaction, hinted) : undefined;
   const owner = await reservationOwner(transaction, authority, key);
-  if (!owner)
+  if (!owner) {
     return (await lockKeyReservation(transaction, key))?.state === 'blocked_deleted'
       ? 'invalid_token'
       : 'legacy_unbound';
+  }
   // An owner that appeared after the unlocked read is an account newer than the link.
-  if (owner !== hinted) return 'invalid_token';
-  const holders = await accountsHoldingAddress(transaction, key);
-  if (!user || normalizeAccountEmail(user.email) !== key || holders.length !== 1 || holders[0].id !== owner)
+  if (owner !== hinted) {
     return 'invalid_token';
+  }
+  const holders = await accountsHoldingAddress(transaction, key);
+  if (!user || normalizeAccountEmail(user.email) !== key || holders.length !== 1 || holders[0].id !== owner) {
+    return 'invalid_token';
+  }
   const [cutoff] = await transaction
     .select()
     .from(authSubjectCutoffs)
     .where(eq(authSubjectCutoffs.userId, owner))
     .for('update');
-  if (cutoff?.deletedAt || issuedBeforeRevocation(link.deadline, lifetimeMs, cutoff)) return 'invalid_token';
+  if (cutoff?.deletedAt || issuedBeforeRevocation(link.deadline, lifetimeMs, cutoff)) {
+    return 'invalid_token';
+  }
   // Read after every lock wait: the deadline is checked at the moment of use.
   const verifiedAt = new Date(await clock(transaction));
-  if (link.deadline.getTime() <= verifiedAt.getTime()) return 'expired';
+  if (link.deadline.getTime() <= verifiedAt.getTime()) {
+    return 'expired';
+  }
   const claimed = await claimLegacyLink(transaction, {
     purpose,
     identifier: link.email,
     storedToken: link.token,
     expires: link.deadline,
   });
-  if (!claimed) return 'invalid_token';
+  if (!claimed) {
+    return 'invalid_token';
+  }
   await verifySelectedIdentityEmail(transaction, receipt, user, cutoff?.generation ?? 0, verifiedAt);
   return 'verified';
 }
@@ -251,16 +280,23 @@ export async function consumeEmailVerification(
     const execute = async (): Promise<VerifyEmailReply> => {
       const claimed = await claimCommand(transaction, { operation: 'verify-email', requestId, issuedAt });
       assertFresh(issuedAt);
-      if (!claimed) return { ...base, outcome: 'error', code: 'replayed' };
+      if (!claimed) {
+        return { ...base, outcome: 'error', code: 'replayed' };
+      }
       // Even a negative authoritative outcome consumes its command ID. This
       // guard still precedes every lookup of the submitted legacy record.
-      if (reservedIdentifier) return { ...base, outcome: 'invalid_token' };
+      if (reservedIdentifier) {
+        return { ...base, outcome: 'invalid_token' };
+      }
       if (!supported) {
-        if (versioned)
+        if (versioned) {
           return /^ev1_/i.test(token)
             ? { ...base, outcome: 'invalid_token' }
             : { ...base, outcome: 'error', code: 'unavailable' };
-        if (!email) return { ...base, outcome: 'invalid_token' };
+        }
+        if (!email) {
+          return { ...base, outcome: 'invalid_token' };
+        }
         // The old row is never changed, removed or given a later deadline. Until
         // BA-02 makes addresses unique, its original owner cannot be inferred
         // from today's users, and a live link stays unbound.
@@ -270,8 +306,12 @@ export async function consumeEmailVerification(
           .where(and(eq(verificationTokens.identifier, email), eq(verificationTokens.token, token)));
         const now = await clock(transaction);
         assertFresh(issuedAt);
-        if (!legacy) return { ...base, outcome: 'invalid_token' };
-        if (legacy.expires.getTime() <= now) return { ...base, outcome: 'expired' };
+        if (!legacy) {
+          return { ...base, outcome: 'invalid_token' };
+        }
+        if (legacy.expires.getTime() <= now) {
+          return { ...base, outcome: 'expired' };
+        }
         const outcome = await consumeBoundLegacyVerification(transaction, authority, identityReceipt, {
           email,
           token,
@@ -281,7 +321,9 @@ export async function consumeEmailVerification(
         assertFresh(issuedAt);
         return { ...base, outcome };
       }
-      if (!initial || initial.purpose !== purpose) return { ...base, outcome: 'invalid_token' };
+      if (!initial || initial.purpose !== purpose) {
+        return { ...base, outcome: 'invalid_token' };
+      }
       const user = await lockSubjectRow(transaction, initial.userId);
       const owner = await reservationOwner(transaction, authority, initial.normalizedEmail);
       const [cutoff] = await transaction
@@ -289,7 +331,9 @@ export async function consumeEmailVerification(
         .from(authSubjectCutoffs)
         .where(eq(authSubjectCutoffs.userId, initial.userId))
         .for('update');
-      if (!user || owner !== initial.userId) return { ...base, outcome: 'invalid_token' };
+      if (!user || owner !== initial.userId) {
+        return { ...base, outcome: 'invalid_token' };
+      }
       const outcome = await consumeUidEmailVerification(transaction, initial, user, cutoff, issuedAt, (verifiedAt) =>
         verifySelectedIdentityEmail(transaction, identityReceipt, user, initial.subjectGeneration, verifiedAt),
       );

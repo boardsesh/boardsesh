@@ -209,7 +209,9 @@ async function createOrder(
     attempts: 0,
     claimToken: null,
   });
-  if (!finalised) throw new Error('failed to finalise fixture order');
+  if (!finalised) {
+    throw new Error('failed to finalise fixture order');
+  }
   return finalised;
 }
 
@@ -228,18 +230,24 @@ async function createAsset(userId = BUYER_ID): Promise<CncArtAsset> {
 
 async function readAsset(assetId: string): Promise<CncArtAsset> {
   const [asset] = await db.select().from(cncArtAssets).where(eq(cncArtAssets.id, assetId)).limit(1);
-  if (!asset) throw new Error(`asset ${assetId} vanished`);
+  if (!asset) {
+    throw new Error(`asset ${assetId} vanished`);
+  }
   return asset;
 }
 
 async function readOrder(orderId: number): Promise<CncOrder> {
   const [order] = await db.select().from(cncOrders).where(eq(cncOrders.id, orderId)).limit(1);
-  if (!order) throw new Error(`order ${String(orderId)} vanished`);
+  if (!order) {
+    throw new Error(`order ${String(orderId)} vanished`);
+  }
   return order;
 }
 
 beforeAll(async () => {
-  for (const key of ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'] as const) savedEnv.set(key, process.env[key]);
+  for (const key of ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'] as const) {
+    savedEnv.set(key, process.env[key]);
+  }
   // A syntactically valid test key. Nothing here reaches Stripe's API — only
   // the local signature verification, which needs a constructed client.
   process.env.STRIPE_SECRET_KEY = 'sk_test_cnc_webhook';
@@ -252,8 +260,11 @@ beforeAll(async () => {
 afterAll(async () => {
   await clearFixtures();
   for (const [key, value] of savedEnv) {
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
+    if (value === undefined) {
+      delete process.env[key];
+    } else {
+      process.env[key] = value;
+    }
   }
   resetStripeClientForTests();
 });

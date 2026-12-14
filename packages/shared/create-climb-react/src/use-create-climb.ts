@@ -153,7 +153,9 @@ export function framesReducer(state: FramesHistory, action: FramesAction): Frame
     case 'APPLY': {
       const activeFrame = state.present[state.currentFrameIndex];
       const next = action.updater(activeFrame);
-      if (next === activeFrame) return state;
+      if (next === activeFrame) {
+        return state;
+      }
       const present = state.present.map((frame, index) => (index === state.currentFrameIndex ? next : frame));
       return {
         past: capPast([...state.past, snapshotOf(state)]),
@@ -163,7 +165,9 @@ export function framesReducer(state: FramesHistory, action: FramesAction): Frame
       };
     }
     case 'LOAD_FRAMES': {
-      if (action.frames === state.present) return state;
+      if (action.frames === state.present) {
+        return state;
+      }
       return { past: [], present: action.frames, future: [], currentFrameIndex: 0 };
     }
     case 'REMOVE_MISSING_HOLDS': {
@@ -178,7 +182,9 @@ export function framesReducer(state: FramesHistory, action: FramesAction): Frame
       };
     }
     case 'RESET': {
-      if (state.present.length === 1 && isEmptyFrame(state.present[0])) return state;
+      if (state.present.length === 1 && isEmptyFrame(state.present[0])) {
+        return state;
+      }
       return { past: capPast([...state.past, snapshotOf(state)]), present: [{}], future: [], currentFrameIndex: 0 };
     }
     case 'DUPLICATE_FRAME': {
@@ -196,7 +202,9 @@ export function framesReducer(state: FramesHistory, action: FramesAction): Frame
       };
     }
     case 'DELETE_FRAME': {
-      if (state.present.length <= 1) return state;
+      if (state.present.length <= 1) {
+        return state;
+      }
       const present = state.present.filter((_, index) => index !== state.currentFrameIndex);
       return {
         past: capPast([...state.past, snapshotOf(state)]),
@@ -207,11 +215,15 @@ export function framesReducer(state: FramesHistory, action: FramesAction): Frame
     }
     case 'SET_FRAME_INDEX': {
       const index = clampIndex(action.index, state.present.length);
-      if (index === state.currentFrameIndex) return state;
+      if (index === state.currentFrameIndex) {
+        return state;
+      }
       return { ...state, currentFrameIndex: index };
     }
     case 'UNDO': {
-      if (state.past.length === 0) return state;
+      if (state.past.length === 0) {
+        return state;
+      }
       const previous = state.past[state.past.length - 1];
       return {
         past: state.past.slice(0, -1),
@@ -221,7 +233,9 @@ export function framesReducer(state: FramesHistory, action: FramesAction): Frame
       };
     }
     case 'REDO': {
-      if (state.future.length === 0) return state;
+      if (state.future.length === 0) {
+        return state;
+      }
       const next = state.future[0];
       return {
         past: capPast([...state.past, snapshotOf(state)]),
@@ -313,14 +327,22 @@ export function useCreateClimb(boardName: BoardName, options?: UseCreateClimbOpt
   const missingHoldCount = missingHoldIds.length;
   const canSave = totalHolds > 0 && missingHoldCount === 0;
   const canPublish = useMemo(() => {
-    if (missingHoldCount > 0) return false;
+    if (missingHoldCount > 0) {
+      return false;
+    }
     let hasStartingHold = false;
     let hasFinishHold = false;
     for (const frame of history.present) {
       for (const hold of Object.values(frame)) {
-        if (hold.state === 'STARTING') hasStartingHold = true;
-        if (hold.state === 'FINISH') hasFinishHold = true;
-        if (hasStartingHold && hasFinishHold) return true;
+        if (hold.state === 'STARTING') {
+          hasStartingHold = true;
+        }
+        if (hold.state === 'FINISH') {
+          hasFinishHold = true;
+        }
+        if (hasStartingHold && hasFinishHold) {
+          return true;
+        }
       }
     }
     return false;
@@ -387,7 +409,9 @@ export function useCreateClimb(boardName: BoardName, options?: UseCreateClimbOpt
 
   const removeMissingHolds = useCallback(() => {
     const available = availableHoldIdsRef.current;
-    if (available) dispatch({ type: 'REMOVE_MISSING_HOLDS', available });
+    if (available) {
+      dispatch({ type: 'REMOVE_MISSING_HOLDS', available });
+    }
   }, []);
 
   const undo = useCallback(() => dispatch({ type: 'UNDO' }), []);

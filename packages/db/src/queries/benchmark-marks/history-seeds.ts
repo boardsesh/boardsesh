@@ -41,14 +41,18 @@ export const FIRST_SNAPSHOT_TOLERANCE_MS = 24 * 60 * 60 * 1000;
 export function benchmarkSeedsFromHistory(
   summaries: readonly BenchmarkHistorySummary[],
 ): Map<string, BenchmarkMarkSeed> | undefined {
-  if (summaries.length === 0) return undefined;
+  if (summaries.length === 0) {
+    return undefined;
+  }
   let boardFirstSnapshotMs = Number.POSITIVE_INFINITY;
   for (const summary of summaries) {
     boardFirstSnapshotMs = Math.min(boardFirstSnapshotMs, summary.firstSeenAt.getTime());
   }
   const seeds = new Map<string, BenchmarkMarkSeed>();
   for (const summary of summaries) {
-    if (summary.firstRealAt === null) continue;
+    if (summary.firstRealAt === null) {
+      continue;
+    }
     const inFirstSnapshot = summary.firstRealAt.getTime() < boardFirstSnapshotMs + FIRST_SNAPSHOT_TOLERANCE_MS;
     seeds.set(benchmarkMarkKey(summary), {
       kind: inFirstSnapshot ? 'first-snapshot' : 'dated',

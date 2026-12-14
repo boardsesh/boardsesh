@@ -120,7 +120,9 @@ export async function readInventoryBoards(
   tx: GymReportingTransaction,
   scope: GymReportingScope,
 ): Promise<InventoryBoard[]> {
-  if (scope.boardIds.length === 0) return [];
+  if (scope.boardIds.length === 0) {
+    return [];
+  }
   const rows = rowsFromResult<InventoryBoardRow>(
     await tx.execute(sql`
     SELECT user_boards.id::double precision AS id, user_boards.uuid, user_boards.board_type AS "boardType",
@@ -147,19 +149,24 @@ export async function readInventoryBoards(
   const byId = new Map(rows.map((row) => [row.id, row]));
   return scope.activityBoards.flatMap(({ id, name, physicalBoardUuid }) => {
     const board = byId.get(id);
-    if (!board) return [];
-    const readySprayBinding =
-      board.boardType === 'spray' && board.wallId !== null && board.versionId !== null && !board.onlyMe
-        ? {
-            boardId: board.id,
-            boardUuid: board.uuid,
-            gymId: scope.gym.id,
-            wallId: board.wallId,
-            versionId: board.versionId,
-            layoutId: board.layoutId,
-            angle: board.angle,
-          }
-        : null;
+    if (!board) {
+      return [];
+    }
+    const resolveReadySprayBinding = () => {
+      if (board.boardType === 'spray' && board.wallId !== null && board.versionId !== null && !board.onlyMe) {
+        return {
+          boardId: board.id,
+          boardUuid: board.uuid,
+          gymId: scope.gym.id,
+          wallId: board.wallId,
+          versionId: board.versionId,
+          layoutId: board.layoutId,
+          angle: board.angle,
+        };
+      }
+      return null;
+    };
+    const readySprayBinding = resolveReadySprayBinding();
     return [
       {
         ...board,
@@ -258,7 +265,9 @@ export async function assertInventoryWorkBounded(tx: GymReportingTransaction, bo
   for (const board of boards) {
     const binding = board.readySprayBinding;
     const collection = board.compatibleCollection;
-    if (!binding && !collection) continue;
+    if (!binding && !collection) {
+      continue;
+    }
     const key = binding ? `spray:${binding.layoutId}` : `playlist:${collection?.id}`;
     const prior = probes.get(key);
     if (prior) {
@@ -270,7 +279,9 @@ export async function assertInventoryWorkBounded(tx: GymReportingTransaction, bo
       : sql`SELECT 1 FROM playlist_climbs WHERE playlist_id = ${collection?.id}::bigint`;
     probes.set(key, { source, configurations: 1 });
   }
-  if (probes.size === 0) return;
+  if (probes.size === 0) {
+    return;
+  }
   const checks = [...probes.values()].map(
     ({ source, configurations }) => sql`
     SELECT count(*)::int AS count, ${configurations}::int AS configurations
@@ -283,7 +294,9 @@ export async function assertInventoryWorkBounded(tx: GymReportingTransaction, bo
     FROM (${sql.join(checks, sql` UNION ALL `)}) counts
   `),
   );
-  if (result.max > GYM_INVENTORY_MAX_REFS || result.total > MAX_OFFERING_ROWS) throw inventoryScopeTooLarge();
+  if (result.max > GYM_INVENTORY_MAX_REFS || result.total > MAX_OFFERING_ROWS) {
+    throw inventoryScopeTooLarge();
+  }
 }
 
 export async function countRawInventoryRows(tx: GymReportingTransaction, source: SQL): Promise<number> {
@@ -297,9 +310,12 @@ export async function countRawInventoryRows(tx: GymReportingTransaction, source:
 
 export function currentInventoryVariantsSql(boards: InventoryBoard[]): SQL {
   const sourceQueries = boards.flatMap((board) => {
-    if (board.readySprayBinding) return [sprayInventoryVariantsSql(board, board.readySprayBinding)];
-    if (board.compatibleCollection)
+    if (board.readySprayBinding) {
+      return [sprayInventoryVariantsSql(board, board.readySprayBinding)];
+    }
+    if (board.compatibleCollection) {
       return [ledInventoryVariantsSql(board, board.compatibleCollection, board.physicalBoardUuid)];
+    }
     return [];
   });
   if (sourceQueries.length === 0) {
@@ -311,19 +327,28 @@ export function currentInventoryVariantsSql(boards: InventoryBoard[]): SQL {
 
 export function inventoryBoardSummary(board: InventoryBoard, count: number): GymGradeInventoryBoard {
   const spray = board.boardType === 'spray';
-  const status = spray
-    ? board.onlyMe
-      ? 'OWNER_ONLY'
-      : board.readySprayBinding
-        ? 'READY'
-        : 'WALL_UNAVAILABLE'
-    : !board.selected
-      ? 'CHOOSE_COLLECTION'
-      : !board.compatibleCollection
-        ? 'COLLECTION_UNAVAILABLE'
-        : count === 0
-          ? 'COLLECTION_EMPTY'
-          : 'READY';
+  const resolveStatus = () => {
+    if (spray) {
+      if (board.onlyMe) {
+        return 'OWNER_ONLY' as const;
+      }
+      if (board.readySprayBinding) {
+        return 'READY' as const;
+      }
+      return 'WALL_UNAVAILABLE' as const;
+    }
+    if (!board.selected) {
+      return 'CHOOSE_COLLECTION' as const;
+    }
+    if (!board.compatibleCollection) {
+      return 'COLLECTION_UNAVAILABLE' as const;
+    }
+    if (count === 0) {
+      return 'COLLECTION_EMPTY' as const;
+    }
+    return 'READY' as const;
+  };
+  const status = resolveStatus();
   return {
     boardUuid: board.uuid,
     physicalBoardUuid: board.physicalBoardUuid,

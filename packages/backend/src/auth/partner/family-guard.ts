@@ -68,7 +68,9 @@ function isRecord(candidate: unknown): candidate is Record<string, unknown> {
 }
 
 async function rememberAncestor(store: RefreshFamilyStore, refreshToken: RefreshTokenRecord): Promise<void> {
-  if (!refreshToken.authorizationCodeId) throw new Error('Refresh token is missing its grant lineage.');
+  if (!refreshToken.authorizationCodeId) {
+    throw new Error('Refresh token is missing its grant lineage.');
+  }
   await store.insertAncestorIfAbsent({
     tokenHash: refreshToken.token,
     clientId: refreshToken.clientId,
@@ -87,7 +89,9 @@ async function rememberAncestor(store: RefreshFamilyStore, refreshToken: Refresh
   ) {
     throw new Error('Conflicting immutable refresh lineage.');
   }
-  if (refreshToken.revoked) await store.markAncestorConsumed(refreshToken.token, refreshToken.revoked);
+  if (refreshToken.revoked) {
+    await store.markAncestorConsumed(refreshToken.token, refreshToken.revoked);
+  }
 }
 
 /**
@@ -114,10 +118,14 @@ export function createRefreshFamilyHooks({
         handler: createAuthMiddleware(async (context) => {
           const isRefresh = context.path === '/oauth2/token';
           const bodyToken: unknown = isRefresh ? context.body?.refresh_token : context.body?.token;
-          if (typeof bodyToken !== 'string') return;
+          if (typeof bodyToken !== 'string') {
+            return;
+          }
           // Match the stock endpoint's normalization before any guarded lookup.
           const presentedToken = isRefresh ? bodyToken : stripAccessTokenAuthorizationScheme(bodyToken);
-          if (!presentedToken) return;
+          if (!presentedToken) {
+            return;
+          }
 
           const provider = getOAuthProviderApi(context, oauthOptions, isRefresh ? 'refresh_token' : undefined);
           const client = await provider.authenticateClient({ requireCredentials: false });
@@ -139,8 +147,12 @@ export function createRefreshFamilyHooks({
               const accessLookup = await provider.hashToken(presentedToken, 'access_token');
               const accessToken = await store.findAccessTokenOwner(accessLookup);
               if (accessToken) {
-                if (accessToken.clientId === client.clientId) await lockAccessTokenOwner(accessToken);
-                if (context.body?.token_type_hint === 'refresh_token') context.body.token_type_hint = 'access_token';
+                if (accessToken.clientId === client.clientId) {
+                  await lockAccessTokenOwner(accessToken);
+                }
+                if (context.body?.token_type_hint === 'refresh_token') {
+                  context.body.token_type_hint = 'access_token';
+                }
                 return;
               }
               // RFC 7009 section 2.2: an unknown token is a success, and stock
@@ -178,7 +190,9 @@ export function createRefreshFamilyHooks({
             userId: owner.userId,
             authorizationCodeId: owner.authorizationCodeId,
           };
-          if ((await acquireFamilyFence(lineage)) === 'fenced') return refused();
+          if ((await acquireFamilyFence(lineage)) === 'fenced') {
+            return refused();
+          }
 
           // Read the consumption state again now the lock is held: a racing
           // rotation may have consumed this token while the guard waited.
@@ -204,7 +218,9 @@ export function createRefreshFamilyHooks({
           }
 
           await store.closeFamily(lineage);
-          if (!isRefresh) return context.json(null, { status: 200, headers: { 'cache-control': 'no-store' } });
+          if (!isRefresh) {
+            return context.json(null, { status: 200, headers: { 'cache-control': 'no-store' } });
+          }
           return context.json(
             { error: 'invalid_grant', error_description: 'The refresh token has already been used.' },
             { status: 400, headers: { 'cache-control': 'no-store' } },
@@ -218,15 +234,21 @@ export function createRefreshFamilyHooks({
         handler: createAuthMiddleware(async (context) => {
           const returned: unknown = context.context.returned;
           const tokenResponse: unknown = returned instanceof Response ? await returned.clone().json() : returned;
-          if (!isRecord(tokenResponse) || typeof tokenResponse.refresh_token !== 'string') return;
+          if (!isRecord(tokenResponse) || typeof tokenResponse.refresh_token !== 'string') {
+            return;
+          }
           // The provider has already authenticated the client and issued this
           // response. Record only hashes from its transaction-bound rows.
           const provider = getOAuthProviderApi(context, oauthOptions);
           const issuedHash = await provider.hashToken(tokenResponse.refresh_token, 'refresh_token');
           const issued = await store.findRefreshToken(issuedHash);
-          if (!issued) throw new Error('Issued refresh token is missing.');
+          if (!issued) {
+            throw new Error('Issued refresh token is missing.');
+          }
           if (issued.scopes.includes('offline_access')) {
-            if (typeof tokenResponse.access_token !== 'string') throw new Error('Issued access token is missing.');
+            if (typeof tokenResponse.access_token !== 'string') {
+              throw new Error('Issued access token is missing.');
+            }
             const accessTokenHash = await provider.hashToken(tokenResponse.access_token, 'access_token');
             await store.detachOfflineGrant(issued, accessTokenHash);
           }
@@ -235,7 +257,9 @@ export function createRefreshFamilyHooks({
           if (context.body?.grant_type === 'refresh_token' && typeof context.body.refresh_token === 'string') {
             const consumedHash = await provider.hashToken(context.body.refresh_token, 'refresh_token');
             const consumed = await store.findRefreshToken(consumedHash);
-            if (!consumed || !consumed.revoked) throw new Error('Consumed refresh token is missing.');
+            if (!consumed || !consumed.revoked) {
+              throw new Error('Consumed refresh token is missing.');
+            }
             await rememberAncestor(store, consumed);
           }
         }),

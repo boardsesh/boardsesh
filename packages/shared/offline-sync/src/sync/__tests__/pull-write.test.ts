@@ -20,7 +20,9 @@ function scriptedDatabase(lockedAttempts: number, openDelayMs = 0) {
   let remainingLocks = lockedAttempts;
   const db = {
     withExclusiveTransactionAsync: vi.fn(async (task: (txn: SqlExecutor) => Promise<void>) => {
-      if (openDelayMs > 0) await new Promise<void>((resolve) => setTimeout(resolve, openDelayMs));
+      if (openDelayMs > 0) {
+        await new Promise<void>((resolve) => setTimeout(resolve, openDelayMs));
+      }
       const statements: string[] = [];
       transactions.push(statements);
       const txn = {

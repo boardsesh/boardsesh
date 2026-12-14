@@ -36,7 +36,9 @@ async function insertFeedRows(
     }
 
     const batch = [...batchByIdentity.values()];
-    if (batch.length === 0) continue;
+    if (batch.length === 0) {
+      continue;
+    }
 
     const existingRows = await database
       .select({
@@ -61,7 +63,9 @@ async function insertFeedRows(
 
     const existingKeys = new Set(existingRows.map(feedRowIdentityKey));
     const insertRows = batch.filter((row) => !existingKeys.has(feedRowIdentityKey(row)));
-    if (insertRows.length > 0) await database.insert(dbSchema.feedItems).values(insertRows);
+    if (insertRows.length > 0) {
+      await database.insert(dbSchema.feedItems).values(insertRows);
+    }
   }
 }
 
@@ -76,7 +80,9 @@ async function getUserFollowerIds(userId: string): Promise<string[]> {
 
 async function getSetterFollowerIds(setterUsername: string | null | undefined): Promise<string[]> {
   const normalizedSetterUsername = setterUsername?.trim();
-  if (!normalizedSetterUsername) return [];
+  if (!normalizedSetterUsername) {
+    return [];
+  }
 
   const followers = await db
     .select({ followerId: dbSchema.setterFollows.followerId })
@@ -91,7 +97,9 @@ function uniqueRecipientIds(recipientIds: string[], actorId: string): string[] {
   const dedupedRecipientIds: string[] = [];
 
   for (const recipientId of recipientIds) {
-    if (recipientId === actorId || seenRecipientIds.has(recipientId)) continue;
+    if (recipientId === actorId || seenRecipientIds.has(recipientId)) {
+      continue;
+    }
     seenRecipientIds.add(recipientId);
     dedupedRecipientIds.push(recipientId);
   }
@@ -156,7 +164,9 @@ async function buildNewClimbMetadata(event: SocialEvent): Promise<Record<string,
     .where(and(...climbConditions))
     .limit(1);
 
-  if (!climb || climb.isDraft === true || climb.isListed === false) return null;
+  if (!climb || climb.isDraft === true || climb.isListed === false) {
+    return null;
+  }
 
   const actorMetadata = await getActorMetadata(event.actorId);
   const setterUsername = (metadata.setterUsername as string | undefined) || climb.setterUsername || null;
@@ -229,8 +239,12 @@ async function getCommentContextMetadata(
       .where(eq(dbSchema.boardseshTicks.uuid, entityId))
       .limit(1);
 
-    if (!tickContext) return {};
-    if (tickContext.climbIsDraft === true || tickContext.climbIsListed === false) return null;
+    if (!tickContext) {
+      return {};
+    }
+    if (tickContext.climbIsDraft === true || tickContext.climbIsListed === false) {
+      return null;
+    }
 
     // #6032: the tick's own board type is authoritative even when the climb row
     // is gone, and a spray tick whose climb was hard-deleted answers false
@@ -284,8 +298,12 @@ async function getCommentContextMetadata(
       .where(eq(dbSchema.boardClimbs.uuid, entityId))
       .limit(1);
 
-    if (!climbContext) return {};
-    if (climbContext.isDraft === true || climbContext.isListed === false) return null;
+    if (!climbContext) {
+      return {};
+    }
+    if (climbContext.isDraft === true || climbContext.isListed === false) {
+      return null;
+    }
 
     // #6032, same rule as the tick branch: the wall can flip private between the
     // comment being written (which did check visibility) and this fan-out.
@@ -314,7 +332,9 @@ async function getCommentContextMetadata(
 
 async function buildCommentMetadata(event: SocialEvent): Promise<Record<string, unknown> | null> {
   const commentUuid = event.metadata.commentUuid;
-  if (!commentUuid) return null;
+  if (!commentUuid) {
+    return null;
+  }
 
   const [comment] = await db
     .select({
@@ -326,13 +346,17 @@ async function buildCommentMetadata(event: SocialEvent): Promise<Record<string, 
     .where(eq(dbSchema.comments.uuid, commentUuid))
     .limit(1);
 
-  if (!comment) return null;
+  if (!comment) {
+    return null;
+  }
 
   const [actorMetadata, contextMetadata] = await Promise.all([
     getActorMetadata(event.actorId),
     getCommentContextMetadata(comment.entityType, comment.entityId),
   ]);
-  if (contextMetadata === null) return null;
+  if (contextMetadata === null) {
+    return null;
+  }
 
   return {
     ...buildFeedItemMetadata(event),
@@ -372,7 +396,9 @@ async function getProposalContextMetadata(proposalUuid: string): Promise<Record<
     .where(eq(dbSchema.climbProposals.uuid, proposalUuid))
     .limit(1);
 
-  if (!proposalContext) return {};
+  if (!proposalContext) {
+    return {};
+  }
 
   // #6032: a proposal on a draft, or on the climb of a wall that may not
   // announce, must not fan its climb name / frames / layout id into the feed
@@ -413,7 +439,9 @@ async function buildProposalApprovedMetadata(event: SocialEvent): Promise<Record
   ]);
   // #6032: the proposal's climb may not be fanned out (draft, or a spray wall
   // that may not announce). Null from the metadata builder means "write nothing".
-  if (proposalMetadata === null) return null;
+  if (proposalMetadata === null) {
+    return null;
+  }
 
   return {
     ...buildFeedItemMetadata(event),
@@ -429,7 +457,9 @@ async function buildProposalApprovedMetadata(event: SocialEvent): Promise<Record
 export async function fanoutFeedItems(event: SocialEvent): Promise<void> {
   const followerIds = await getUserFollowerIds(event.actorId);
 
-  if (followerIds.length === 0) return;
+  if (followerIds.length === 0) {
+    return;
+  }
 
   const metadata = {
     ...buildFeedItemMetadata(event),
@@ -447,7 +477,9 @@ export async function fanoutFeedItems(event: SocialEvent): Promise<void> {
       .leftJoin(dbSchema.userBoards, eq(dbSchema.userBoards.id, dbSchema.boardseshTicks.boardId))
       .where(and(eq(dbSchema.boardseshTicks.uuid, event.entityId), eq(dbSchema.boardseshTicks.userId, event.actorId)))
       .limit(1);
-    if (!tick) return;
+    if (!tick) {
+      return;
+    }
     const allRows = uniqueRecipientIds(followerIds, event.actorId).map((recipientId) => ({
       recipientId,
       actorId: event.actorId,
@@ -470,7 +502,9 @@ export async function fanoutFeedItems(event: SocialEvent): Promise<void> {
  */
 export async function fanoutNewClimbFeedItems(event: SocialEvent): Promise<void> {
   const metadata = await buildNewClimbMetadata(event);
-  if (!metadata) return;
+  if (!metadata) {
+    return;
+  }
 
   const setterUsername = metadata.setterUsername as string | null | undefined;
   const [userFollowerIds, setterFollowerIds] = await Promise.all([
@@ -479,7 +513,9 @@ export async function fanoutNewClimbFeedItems(event: SocialEvent): Promise<void>
   ]);
   const recipientIds = uniqueRecipientIds([...userFollowerIds, ...setterFollowerIds], event.actorId);
 
-  if (recipientIds.length === 0) return;
+  if (recipientIds.length === 0) {
+    return;
+  }
 
   const rows = recipientIds.map((recipientId) => ({
     recipientId,
@@ -496,14 +532,20 @@ export async function fanoutNewClimbFeedItems(event: SocialEvent): Promise<void>
 
 export async function fanoutCommentFeedItems(event: SocialEvent): Promise<void> {
   const commentUuid = event.metadata.commentUuid;
-  if (!commentUuid) return;
+  if (!commentUuid) {
+    return;
+  }
 
   const followerIds = await getUserFollowerIds(event.actorId);
   const recipientIds = uniqueRecipientIds(followerIds, event.actorId);
-  if (recipientIds.length === 0) return;
+  if (recipientIds.length === 0) {
+    return;
+  }
 
   const metadata = await buildCommentMetadata(event);
-  if (!metadata) return;
+  if (!metadata) {
+    return;
+  }
   const boardUuid = (metadata.boardUuid as string | null | undefined) || event.metadata.boardUuid || null;
 
   const rows = recipientIds.map((recipientId) => ({
@@ -522,10 +564,14 @@ export async function fanoutCommentFeedItems(event: SocialEvent): Promise<void> 
 export async function fanoutProposalApprovedFeedItems(event: SocialEvent): Promise<void> {
   const followerIds = await getUserFollowerIds(event.actorId);
   const recipientIds = uniqueRecipientIds(followerIds, event.actorId);
-  if (recipientIds.length === 0) return;
+  if (recipientIds.length === 0) {
+    return;
+  }
 
   const metadata = await buildProposalApprovedMetadata(event);
-  if (!metadata) return;
+  if (!metadata) {
+    return;
+  }
 
   const rows = recipientIds.map((recipientId) => ({
     recipientId,

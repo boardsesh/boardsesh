@@ -161,7 +161,9 @@ function candidateClimbUuids(problemId: number, angle: number): string[] {
 
 function parseMoonBoardDate(date: string): string | null {
   const match = date.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/);
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
 
   const day = Number(match[1]);
   const month = Number(match[2]);
@@ -189,7 +191,9 @@ function importTickUuid(userId: string, row: ResolvedMoonBoardLogRow): string {
     row.status,
     row.attemptCount,
   ];
-  if (row.angle !== DEFAULT_MOONBOARD_IMPORT_ANGLE) keyParts.push(row.angle);
+  if (row.angle !== DEFAULT_MOONBOARD_IMPORT_ANGLE) {
+    keyParts.push(row.angle);
+  }
   return deterministicUuid(keyParts.join(':'));
 }
 
@@ -217,7 +221,9 @@ function resultCounts(): MoonBoardImportResult {
 }
 
 function pushUnique(items: string[], item: string): void {
-  if (!items.includes(item)) items.push(item);
+  if (!items.includes(item)) {
+    items.push(item);
+  }
 }
 
 function climbedOn(row: Pick<ResolvedMoonBoardLogRow, 'climbedAt'>): string {
@@ -269,10 +275,16 @@ async function resolveClimbUuidById(
   `);
 
   for (const candidate of rowsOf<MoonBoardResolutionRow>(resolutionResult)) {
-    if (!candidate.canonicalUuid) continue;
+    if (!candidate.canonicalUuid) {
+      continue;
+    }
     const climbAngle = candidate.climbAngle == null ? null : Number(candidate.climbAngle);
-    if (climbAngle != null && climbAngle !== angle) continue;
-    if (Number(candidate.displayDifficulty) !== difficultyId) continue;
+    if (climbAngle != null && climbAngle !== angle) {
+      continue;
+    }
+    if (Number(candidate.displayDifficulty) !== difficultyId) {
+      continue;
+    }
     return candidate.canonicalUuid;
   }
 
@@ -296,7 +308,9 @@ const LOST_CHARACTER_PATTERN = `(\\?|[^\u0001-\u007F\u00A0-\u00FF${WINDOWS_1252_
  * none. Every other character must match literally.
  */
 export function lossyNamePattern(normalizedName: string): string | null {
-  if (!normalizedName.includes('?')) return null;
+  if (!normalizedName.includes('?')) {
+    return null;
+  }
   const slots = [...normalizedName].map((character) =>
     character === '?' ? LOST_CHARACTER_PATTERN : character.replace(/[.^$*+?()[\]{}|\\]/g, '\\$&'),
   );
@@ -308,7 +322,9 @@ async function queryNameCandidates(
   lookups: MoonBoardNameLookup[],
   mode: 'exact' | 'pattern',
 ): Promise<MoonBoardNameMatchRow[]> {
-  if (lookups.length === 0) return [];
+  if (lookups.length === 0) {
+    return [];
+  }
 
   const lookupSql = sql.join(
     lookups.map((lookup) => {
@@ -401,7 +417,9 @@ const NAME_MATCH_STRATEGIES: readonly NameMatchStrategy[] = [
   {
     method: 'nameSetterGrade',
     accepts: ({ setter, difficultyId }) => {
-      if (!setter) return null;
+      if (!setter) {
+        return null;
+      }
       const normalizedSetter = normalizeSetterName(setter);
       return (candidate) =>
         candidate.difficultyId === difficultyId &&
@@ -429,9 +447,13 @@ export function pickClimbByName(
 ): MoonBoardClimbMatch | null {
   for (const strategy of NAME_MATCH_STRATEGIES) {
     const accepts = strategy.accepts(row);
-    if (!accepts) continue;
+    if (!accepts) {
+      continue;
+    }
     const climbUuids = new Set(candidates.filter(accepts).map((candidate) => candidate.climbUuid));
-    if (climbUuids.size === 1) return { climbUuid: [...climbUuids][0], method: strategy.method };
+    if (climbUuids.size === 1) {
+      return { climbUuid: [...climbUuids][0], method: strategy.method };
+    }
   }
   return null;
 }
@@ -441,7 +463,9 @@ async function findExistingTickKeys(
   userId: string,
   rows: ResolvedMoonBoardLogRow[],
 ): Promise<Set<string>> {
-  if (rows.length === 0) return new Set();
+  if (rows.length === 0) {
+    return new Set();
+  }
 
   const climbUuids = [...new Set(rows.map((row) => row.climbUuid))];
   const climbedOnValues = [...new Set(rows.map((row) => climbedOn(row)))];
@@ -575,7 +599,9 @@ export async function importMoonBoardExportData(
     let match: MoonBoardClimbMatch | null = null;
     if (row.problemId != null) {
       const climbUuid = await resolveClimbUuidById(db, row.problemId, angle, difficulty);
-      if (climbUuid) match = { climbUuid, method: 'id' };
+      if (climbUuid) {
+        match = { climbUuid, method: 'id' };
+      }
     }
     if (!match && lookupKey) {
       match = pickClimbByName(nameCandidates.get(lookupKey) ?? [], { setter: row.setter, difficultyId: difficulty });
@@ -585,7 +611,9 @@ export async function importMoonBoardExportData(
       continue;
     }
     const { climbUuid } = match;
-    if (result.matchedBy) result.matchedBy[match.method] += 1;
+    if (result.matchedBy) {
+      result.matchedBy[match.method] += 1;
+    }
 
     resolvedRows.push({
       row,
@@ -647,7 +675,9 @@ export async function importMoonBoardExportData(
       });
     }
 
-    if (rowsToInsert.length === 0) continue;
+    if (rowsToInsert.length === 0) {
+      continue;
+    }
 
     const insertedRows = await db
       .insert(boardseshTicks)

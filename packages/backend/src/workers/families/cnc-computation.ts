@@ -26,11 +26,15 @@ export const cncComputationFamily: BackgroundJobFamilyModule<z.infer<typeof payl
       .from(cncComputations)
       .where(eq(cncComputations.id, requestId))
       .limit(1);
-    if (!request || request.runId !== context.runId || request.expiresAt.getTime() <= Date.now())
+    if (!request || request.runId !== context.runId || request.expiresAt.getTime() <= Date.now()) {
       throw new BackgroundJobError('CNC_REQUEST_EXPIRED', { retryable: false });
-    if (request.status === 'ready' || request.status === 'failed') return;
-    if (request.generatorSha !== process.env.CNC_GENERATOR_SHA)
+    }
+    if (request.status === 'ready' || request.status === 'failed') {
+      return;
+    }
+    if (request.generatorSha !== process.env.CNC_GENERATOR_SHA) {
       throw new BackgroundJobError('GENERATOR_RELEASE_MISMATCH', { retryable: false });
+    }
     await context.transaction(async (transaction) => {
       await transaction
         .update(cncComputations)

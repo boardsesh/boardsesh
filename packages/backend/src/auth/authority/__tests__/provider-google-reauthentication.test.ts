@@ -38,7 +38,9 @@ async function useRealProviderVerifier() {
   const publicKey = { ...(await exportJWK(pair.publicKey)), kid: keyId, alg: 'RS256', use: 'sig' };
   vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
     const address = input instanceof Request ? input.url : String(input);
-    if (address !== 'https://www.googleapis.com/oauth2/v3/certs') throw new Error('Unexpected provider fixture URL');
+    if (address !== 'https://www.googleapis.com/oauth2/v3/certs') {
+      throw new Error('Unexpected provider fixture URL');
+    }
     return Response.json({ keys: [publicKey] });
   });
 }

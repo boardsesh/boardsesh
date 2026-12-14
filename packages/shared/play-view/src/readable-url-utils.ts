@@ -34,11 +34,17 @@ function toBoardName(boardName: string): BoardName | null {
 
 function parseSetIds(setIds: string): number[] | null {
   const setIdSegments = setIds.split(',').map((setId) => setId.trim());
-  if (setIdSegments.length === 0) return null;
+  if (setIdSegments.length === 0) {
+    return null;
+  }
 
   const setIdValues = setIdSegments.map((setId) => Number(setId));
-  if (setIdSegments.some((setId) => setId.length === 0)) return null;
-  if (setIdValues.some((setId) => !Number.isInteger(setId) || setId <= 0)) return null;
+  if (setIdSegments.some((setId) => setId.length === 0)) {
+    return null;
+  }
+  if (setIdValues.some((setId) => !Number.isInteger(setId) || setId <= 0)) {
+    return null;
+  }
 
   return setIdValues;
 }
@@ -126,14 +132,18 @@ function sizeSlugsForLayout(boardName: BoardName, layoutId: number): { id: numbe
   const firstIdByBaseSlug = new Map<string, number>();
   const bases = sizesOnLayout.map((size) => {
     const base = generateSizeSlug(size.name, size.description);
-    if (!firstIdByBaseSlug.has(base)) firstIdByBaseSlug.set(base, size.id);
+    if (!firstIdByBaseSlug.has(base)) {
+      firstIdByBaseSlug.set(base, size.id);
+    }
     return { size, base };
   });
 
   return bases.map(({ size, base }) => {
     // The first match keeps the bare slug — that is what every existing link
     // already resolves to.
-    if (firstIdByBaseSlug.get(base) === size.id) return { id: size.id, slug: base, base };
+    if (firstIdByBaseSlug.get(base) === size.id) {
+      return { id: size.id, slug: base, base };
+    }
     const qualifier = sizeNameQualifierSlug(size.name);
     return { id: size.id, slug: qualifier ? `${base}-${qualifier}` : `${base}-size-${size.id}`, base };
   });
@@ -212,10 +222,14 @@ export const PERMANENT_SIZE_SLUG_ALIASES: Partial<Record<BoardName, Readonly<Rec
  */
 export function resolvePermanentSizeSlugAlias(boardName: BoardName, sizeSlug: string): number | null {
   const aliasesForBoard = PERMANENT_SIZE_SLUG_ALIASES[boardName];
-  if (!aliasesForBoard) return null;
+  if (!aliasesForBoard) {
+    return null;
+  }
 
   for (const [sizeId, aliases] of Object.entries(aliasesForBoard)) {
-    if (aliases.includes(sizeSlug)) return Number(sizeId);
+    if (aliases.includes(sizeSlug)) {
+      return Number(sizeId);
+    }
   }
   return null;
 }
@@ -231,7 +245,9 @@ export function resolveSizeSlugToId(boardName: BoardName, layoutId: number, size
   const entries = sizeSlugsForLayout(boardName, layoutId);
   const generatedMatch =
     entries.find((entry) => entry.slug === sizeSlug) ?? entries.find((entry) => entry.base === sizeSlug);
-  if (generatedMatch) return generatedMatch.id;
+  if (generatedMatch) {
+    return generatedMatch.id;
+  }
 
   const pinnedSizeId = resolvePermanentSizeSlugAlias(boardName, sizeSlug);
   // A pinned slug still only means this board config if that size is actually on
@@ -320,10 +336,14 @@ function resolveReadableBoardSegments({
   setSlug: string;
 } | null {
   const boardType = toBoardName(boardName);
-  if (!boardType) return null;
+  if (!boardType) {
+    return null;
+  }
 
   const setIdValues = parseSetIds(setIds);
-  if (!setIdValues) return null;
+  if (!setIdValues) {
+    return null;
+  }
 
   if (boardType === 'moonboard') {
     try {
@@ -333,7 +353,9 @@ function resolveReadableBoardSegments({
         size_id: sizeId,
         set_ids: setIdValues,
       });
-      if (moonBoardDetails.size_id !== sizeId || moonBoardDetails.set_names?.length !== setIdValues.length) return null;
+      if (moonBoardDetails.size_id !== sizeId || moonBoardDetails.set_names?.length !== setIdValues.length) {
+        return null;
+      }
 
       return {
         boardName: boardType,
@@ -363,7 +385,9 @@ function resolveReadableBoardSegments({
         size_id: sizeId,
         set_ids: setIdValues,
       });
-      if (woodsDetails.layout_id !== layoutId) return null;
+      if (woodsDetails.layout_id !== layoutId) {
+        return null;
+      }
       // Woods ships one synthetic hold set, so anything but exactly that set
       // names holds the board doesn't have — emit the numeric form instead of a
       // readable URL that would resolve back to a different config.
@@ -395,7 +419,9 @@ function resolveReadableBoardSegments({
   // Layout-aware, so a size that shares its slug with another on the same layout
   // still gets an addressable URL (see resolveSizeSlug).
   const sizeSlug = resolveSizeSlug(boardType, layoutId, sizeId);
-  if (!sizeSlug) return null;
+  if (!sizeSlug) {
+    return null;
+  }
 
   return {
     boardName: boardType,
@@ -521,7 +547,9 @@ function decodeSegment(value: string): string {
  * `/^[a-z]{2}$/` test can't swallow a real segment.
  */
 function toRouteSegments(path: string): string[] {
-  if (!path) return [];
+  if (!path) {
+    return [];
+  }
   // Hash and query come off *before* the scheme sniff. A relative path can carry
   // an absolute URL inside its query (`/kilter/…/view/<uuid>?next=https://x/y`);
   // sniffing for `://` first read that as the origin, cut everything up to the
@@ -607,10 +635,14 @@ function resolveMoonBoardSegmentsToIds({
   // Matching that costs nothing — there is no other size to resolve to, so a
   // stale spelling can't point at the wrong board — but demanding the canonical
   // string turned those same links into not-founds in the Expo app.
-  if (!sizeSlug) return null;
+  if (!sizeSlug) {
+    return null;
+  }
 
   for (const { layoutKey, layoutId, exactForms, hyphenlessKey } of moonBoardLayoutSlugForms) {
-    if (!exactForms.has(layoutSlug) && hyphenlessKey !== toHyphenlessSlug(layoutSlug)) continue;
+    if (!exactForms.has(layoutSlug) && hyphenlessKey !== toHyphenlessSlug(layoutSlug)) {
+      continue;
+    }
 
     // Sets stay exact, deliberately unlike web. `getMoonBoardSetsBySlug` splits
     // the slug on `-` (canonical set slugs join on `_`), substring-matches the
@@ -621,8 +653,12 @@ function resolveMoonBoardSegmentsToIds({
     const sets = MOONBOARD_SETS[layoutKey] ?? [];
     const setSlugParts = new Set(setSlug.split('_'));
     const selectedSets = sets.filter((set) => setSlugParts.has(generateSetNameSlug(set.name)));
-    if (selectedSets.length === 0) continue;
-    if (generateSetSlug(selectedSets.map((set) => set.name)) !== setSlug) continue;
+    if (selectedSets.length === 0) {
+      continue;
+    }
+    if (generateSetSlug(selectedSets.map((set) => set.name)) !== setSlug) {
+      continue;
+    }
 
     return {
       boardName: 'moonboard',
@@ -666,7 +702,9 @@ function resolveWoodsSegmentsToIds({
   const setSegment = setSlug.toLowerCase();
 
   const woodsLayout = WOODS_LAYOUTS.woods;
-  if (layoutSegment !== generateLayoutSlug(woodsLayout.name) && layoutSegment !== String(woodsLayout.id)) return null;
+  if (layoutSegment !== generateLayoutSlug(woodsLayout.name) && layoutSegment !== String(woodsLayout.id)) {
+    return null;
+  }
 
   // Size: the numeric id ('1' / '2'), the dimension slug ('8x10' / '12x12'), or
   // its dashed variant ('8-10' / '12-12').
@@ -678,7 +716,9 @@ function resolveWoodsSegmentsToIds({
       sizeSegment === dimensionSlug.replace('x', '-')
     );
   });
-  if (!size) return null;
+  if (!size) {
+    return null;
+  }
 
   const woodsSetIds = WOODS_SETS.map((woodsSet) => woodsSet.id);
   const canonicalSetSlug = generateSetSlug(WOODS_SETS.map((woodsSet) => woodsSet.name));
@@ -686,7 +726,9 @@ function resolveWoodsSegmentsToIds({
   // EMPTY set segment. www needs it because a board path can be built with no
   // sets; here an empty segment can only come from a hand-edited slug URL, and
   // resolving it would mean inventing a set list the URL never named.
-  if (setSegment !== canonicalSetSlug && setSegment !== woodsSetIds.join(',')) return null;
+  if (setSegment !== canonicalSetSlug && setSegment !== woodsSetIds.join(',')) {
+    return null;
+  }
 
   return {
     boardName: 'woods',
@@ -716,7 +758,9 @@ export function resolveBoardSegmentsToIds({
   setSlug: string;
 }): Omit<ParsedBoardConfigPath, 'angle'> | null {
   const boardType = toBoardName(boardName);
-  if (!boardType) return null;
+  if (!boardType) {
+    return null;
+  }
 
   if (boardType === 'moonboard') {
     return resolveMoonBoardSegmentsToIds({ layoutSlug, sizeSlug, setSlug });
@@ -729,24 +773,34 @@ export function resolveBoardSegmentsToIds({
   // Spray emits only numeric paths (see `resolveReadableBoardSegments`), which
   // `parseBoardRoutePath` resolves without coming through here. A slug-shaped
   // `/spray/...` path is therefore not a URL we ever built.
-  if (boardType === 'spray') return null;
+  if (boardType === 'spray') {
+    return null;
+  }
 
   const layout = getAllLayouts(boardType).find((candidate) => generateLayoutSlug(candidate.name) === layoutSlug);
-  if (!layout) return null;
+  if (!layout) {
+    return null;
+  }
 
   // Accepts the qualified slug and the bare legacy one — see resolveSizeSlug.
   const sizeId = resolveSizeSlugToId(boardType, layout.id, sizeSlug);
-  if (sizeId == null) return null;
+  if (sizeId == null) {
+    return null;
+  }
 
   const setSlugParts = new Set(setSlug.split('_'));
   const selectedSets = getSetsForLayoutAndSize(boardType, layout.id, sizeId).filter((set) =>
     setSlugParts.has(generateSetNameSlug(set.name)),
   );
-  if (selectedSets.length === 0) return null;
+  if (selectedSets.length === 0) {
+    return null;
+  }
   // Reject anything that doesn't rebuild to the exact slug we were given: two
   // sets can share a slug, and a partial match would silently light the wrong
   // holds.
-  if (generateSetSlug(selectedSets.map((set) => set.name)) !== setSlug) return null;
+  if (generateSetSlug(selectedSets.map((set) => set.name)) !== setSlug) {
+    return null;
+  }
 
   return {
     boardName: boardType,
@@ -770,10 +824,14 @@ export function resolveBoardSegmentsToIds({
  */
 export function parseBoardRoutePath(path: string): { board: ParsedBoardConfigPath; rest: string[] } | null {
   const segments = toRouteSegments(path);
-  if (segments.length < 5) return null;
+  if (segments.length < 5) {
+    return null;
+  }
 
   const [boardName, layoutSegment, sizeSegment, setSegment, angleSegment] = segments.map(decodeSegment);
-  if (!isNumericSegment(angleSegment) && !/^-\d+$/.test(angleSegment)) return null;
+  if (!isNumericSegment(angleSegment) && !/^-\d+$/.test(angleSegment)) {
+    return null;
+  }
   const angle = Number(angleSegment);
   const rest = segments.slice(5);
 
@@ -784,7 +842,9 @@ export function parseBoardRoutePath(path: string): { board: ParsedBoardConfigPat
 
   if (allNumeric) {
     const boardType = toBoardName(boardName);
-    if (!boardType) return null;
+    if (!boardType) {
+      return null;
+    }
     return {
       board: {
         boardName: boardType,
@@ -806,7 +866,9 @@ export function parseBoardRoutePath(path: string): { board: ParsedBoardConfigPat
     sizeSlug: sizeSegment,
     setSlug: setSegment,
   });
-  if (!resolved) return null;
+  if (!resolved) {
+    return null;
+  }
 
   return { board: { ...resolved, angle }, rest };
 }
@@ -814,20 +876,28 @@ export function parseBoardRoutePath(path: string): { board: ParsedBoardConfigPat
 /** `/{board}/{layout}/{size}/{sets}/{angle}/list` → board config. */
 export function parseBoardListPath(path: string): ParsedBoardConfigPath | null {
   const parsed = parseBoardRoutePath(path);
-  if (!parsed || parsed.rest.length !== 1 || parsed.rest[0] !== 'list') return null;
+  if (!parsed || parsed.rest.length !== 1 || parsed.rest[0] !== 'list') {
+    return null;
+  }
   return parsed.board;
 }
 
 /** `/{board}/…/{angle}/view|play/{climbSlug-uuid}` → board config + climb uuid. */
 export function parseClimbRoutePath(path: string): ParsedClimbRoutePath | null {
   const parsed = parseBoardRoutePath(path);
-  if (!parsed || parsed.rest.length !== 2) return null;
+  if (!parsed || parsed.rest.length !== 2) {
+    return null;
+  }
 
   const [surface, climbSegment] = parsed.rest;
-  if (surface !== 'view' && surface !== 'play') return null;
+  if (surface !== 'view' && surface !== 'play') {
+    return null;
+  }
 
   const climbUuid = extractUuidFromClimbSegment(climbSegment);
-  if (!climbUuid) return null;
+  if (!climbUuid) {
+    return null;
+  }
 
   return { ...parsed.board, climbUuid, surface };
 }

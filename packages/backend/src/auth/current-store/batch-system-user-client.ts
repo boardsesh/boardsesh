@@ -22,7 +22,9 @@ export function createBatchSystemUserClient(
 ): BatchSystemUserClient {
   try {
     const environment = { ...(options.environment ?? process.env) };
-    if (currentStoreBatchSystemUsersMode(environment) !== 'backend-staging') throw new AuthBackendUnavailableError();
+    if (currentStoreBatchSystemUsersMode(environment) !== 'backend-staging') {
+      throw new AuthBackendUnavailableError();
+    }
     const transport = createPrivateAuthCommandTransport({
       environment,
       fetch: options.fetch ?? fetch,
@@ -45,8 +47,9 @@ export function createBatchSystemUserClient(
             reply.operation !== command.operation ||
             batchSystemUserReplyStatus(reply) !== response.status ||
             reply.outcome !== 'ensured'
-          )
+          ) {
             throw new AuthBackendUnavailableError();
+          }
         } catch {
           throw new AuthBackendUnavailableError();
         }

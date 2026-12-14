@@ -89,7 +89,9 @@ function hardestOf<T extends WeekActivityEntry>(entries: readonly Parsed<T>[], k
   let hardest: T | null = null;
   let hardestMs = 0;
   for (const { entry, climbedMs } of entries) {
-    if (entry.difficulty === null || !keep(entry)) continue;
+    if (entry.difficulty === null || !keep(entry)) {
+      continue;
+    }
     if (
       hardest === null ||
       entry.difficulty > (hardest.difficulty ?? -Infinity) ||
@@ -112,9 +114,15 @@ function isNewTop<T extends WeekActivityEntry>(
   firstCounts: boolean,
   gradeLabel: (difficulty: number, boardType: string) => string | null,
 ): candidate is T {
-  if (candidate === null || candidate.difficulty === null) return false;
-  if (previousTop === null || previousTop.difficulty === null) return firstCounts;
-  if (candidate.difficulty <= previousTop.difficulty) return false;
+  if (candidate === null || candidate.difficulty === null) {
+    return false;
+  }
+  if (previousTop === null || previousTop.difficulty === null) {
+    return firstCounts;
+  }
+  if (candidate.difficulty <= previousTop.difficulty) {
+    return false;
+  }
   const candidateLabel = gradeLabel(candidate.difficulty, candidate.boardType);
   return candidateLabel !== null && candidateLabel !== gradeLabel(previousTop.difficulty, previousTop.boardType);
 }
@@ -141,10 +149,15 @@ export function buildWeekSummary<T extends WeekActivityEntry>(
     const parsedDay = climbedAt.format('YYYY-MM-DD');
     const day = parsedDay > todayKey ? todayKey : parsedDay;
     activeDays.add(day);
-    if (latestDay === null || day > latestDay) latestDay = day;
+    if (latestDay === null || day > latestDay) {
+      latestDay = day;
+    }
     const parsed = { entry, climbedMs: climbedAt.valueOf() };
-    if (day >= weekStartKey) thisWeek.push(parsed);
-    else before.push(parsed);
+    if (day >= weekStartKey) {
+      thisWeek.push(parsed);
+    } else {
+      before.push(parsed);
+    }
   }
 
   const days: WeekDay[] = [];
@@ -155,7 +168,9 @@ export function buildWeekSummary<T extends WeekActivityEntry>(
 
   // Weeks with a session, by their Monday.
   const activeWeeks = new Set<string>();
-  for (const day of activeDays) activeWeeks.add(dayjs(day).startOf('isoWeek').format('YYYY-MM-DD'));
+  for (const day of activeDays) {
+    activeWeeks.add(dayjs(day).startOf('isoWeek').format('YYYY-MM-DD'));
+  }
   let weeksRunning = 0;
   let cursor = activeWeeks.has(weekStartKey) ? weekStart : weekStart.subtract(1, 'week');
   while (activeWeeks.has(cursor.format('YYYY-MM-DD'))) {

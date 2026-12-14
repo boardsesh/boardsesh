@@ -19,12 +19,16 @@ type RosterIdentity = Pick<RuntimeSessionUser, 'id' | 'userId'>;
  * participant by connection/participant `id`, since dedupe drops later entries.
  */
 export function dedupeSessionUsers<TUser extends RosterIdentity>(users: readonly TUser[] | null | undefined): TUser[] {
-  if (!users) return [];
+  if (!users) {
+    return [];
+  }
   const seen = new Set<string>();
   const deduped: TUser[] = [];
   for (const user of users) {
     const key = user.userId ?? user.id;
-    if (seen.has(key)) continue;
+    if (seen.has(key)) {
+      continue;
+    }
     seen.add(key);
     deduped.push(user);
   }
@@ -33,7 +37,9 @@ export function dedupeSessionUsers<TUser extends RosterIdentity>(users: readonly
 
 /** Count distinct humans in a session roster (see {@link dedupeSessionUsers}). */
 export function countDistinctSessionUsers(users: readonly RosterIdentity[] | null | undefined): number {
-  if (!users) return 0;
+  if (!users) {
+    return 0;
+  }
   const seen = new Set<string>();
   for (const user of users) {
     seen.add(user.userId ?? user.id);
@@ -103,18 +109,29 @@ export function countSessionPeers(
   users: readonly ConnectedRosterIdentity[] | null | undefined,
   self: SessionSelfIdentity,
 ): SessionPeerCounts {
-  if (!users) return { connected: 0, reconnecting: 0 };
+  if (!users) {
+    return { connected: 0, reconnecting: 0 };
+  }
   const connected = new Set<string>();
   const reconnecting = new Set<string>();
   for (const user of users) {
-    if (self.participantId != null && user.id === self.participantId) continue;
-    if (self.userId != null && user.userId === self.userId) continue;
+    if (self.participantId != null && user.id === self.participantId) {
+      continue;
+    }
+    if (self.userId != null && user.userId === self.userId) {
+      continue;
+    }
     const identity = user.userId ?? user.id;
-    if (user.connectionState == null || user.connectionState === 'CONNECTED') connected.add(identity);
-    else reconnecting.add(identity);
+    if (user.connectionState == null || user.connectionState === 'CONNECTED') {
+      connected.add(identity);
+    } else {
+      reconnecting.add(identity);
+    }
   }
   // One human with a live socket and a dying one is connected, not both.
-  for (const identity of connected) reconnecting.delete(identity);
+  for (const identity of connected) {
+    reconnecting.delete(identity);
+  }
   return { connected: connected.size, reconnecting: reconnecting.size };
 }
 

@@ -75,7 +75,9 @@ export function workoutKindName(kind: string, t: WorkoutTranslate, isCoolDown = 
 
 function nameWithGrade(kind: string, grade: string | null | undefined, t: WorkoutTranslate, isCoolDown = false) {
   const name = workoutKindName(kind, t, isCoolDown);
-  if (!grade || kind === 'warmUp') return name;
+  if (!grade || kind === 'warmUp') {
+    return name;
+  }
   return t('workout.blockNameAtGrade', { name, grade });
 }
 
@@ -113,13 +115,19 @@ export function workoutGradeSpan(stage: Pick<WorkoutStageLike, 'isCoolDown' | 'c
   );
   const first = graded.at(0);
   const last = graded.at(-1);
-  if (!first || !last) return null;
+  if (!first || !last) {
+    return null;
+  }
   let low = first;
   let high = last;
   if (graded.every((climb) => typeof climb.difficulty === 'number')) {
     for (const climb of graded) {
-      if ((climb.difficulty ?? 0) < (low.difficulty ?? 0)) low = climb;
-      if ((climb.difficulty ?? 0) > (high.difficulty ?? 0)) high = climb;
+      if ((climb.difficulty ?? 0) < (low.difficulty ?? 0)) {
+        low = climb;
+      }
+      if ((climb.difficulty ?? 0) > (high.difficulty ?? 0)) {
+        high = climb;
+      }
     }
     [low, high] = stage.isCoolDown ? [high, low] : [low, high];
   }
@@ -139,16 +147,24 @@ export function workoutBlockDetail(stage: WorkoutStageLike, t: WorkoutTranslate)
     return t('workout.detailOnTheMinute', { count, interval: formatWorkoutSeconds(stage.intervalSeconds) });
   }
   const span = workoutGradeSpan(stage);
-  if (!span) return t('mobile.session.workoutStageClimbs', { count });
+  if (!span) {
+    return t('mobile.session.workoutStageClimbs', { count });
+  }
   return t('workout.detailSpanClimbs', { span, count });
 }
 
 /** "9 sent", "7 attempts", "1 skipped", leaving out what is zero. */
 export function workoutTallyParts(tally: DerivedWorkoutTally, t: WorkoutTranslate): string[] {
   const parts: string[] = [];
-  if (tally.sent > 0) parts.push(t('mobile.workoutRunner.tallySent', { count: tally.sent }));
-  if (tally.attempts > 0) parts.push(t('workout.tallyAttempts', { count: tally.attempts }));
-  if (tally.skipped > 0) parts.push(t('mobile.workoutRunner.tallySkipped', { count: tally.skipped }));
+  if (tally.sent > 0) {
+    parts.push(t('mobile.workoutRunner.tallySent', { count: tally.sent }));
+  }
+  if (tally.attempts > 0) {
+    parts.push(t('workout.tallyAttempts', { count: tally.attempts }));
+  }
+  if (tally.skipped > 0) {
+    parts.push(t('mobile.workoutRunner.tallySkipped', { count: tally.skipped }));
+  }
   return parts;
 }
 
@@ -174,7 +190,9 @@ export function plannedReps(climb: Pick<WorkoutClimbLike, 'reps'>, repsPerSet: n
  * Null for any other block.
  */
 export function workoutRepBar(stage: WorkoutStageLike): { sent: number; total: number } | null {
-  if (!isFourByFourStage(stage)) return null;
+  if (!isFourByFourStage(stage)) {
+    return null;
+  }
   let total = 0;
   let sent = 0;
   for (const climb of stage.climbs) {
@@ -189,9 +207,15 @@ export type WorkoutClimbOutcome = 'flash' | 'send' | 'attempt' | 'skipped';
 
 /** What a climb outside a 4x4 came to: its best go, or skipped. */
 export function workoutClimbOutcome(climb: Pick<WorkoutClimbLike, 'reps' | 'skipped'>): WorkoutClimbOutcome {
-  if (climb.skipped || climb.reps.length === 0) return 'skipped';
-  if (climb.reps.includes('flash')) return 'flash';
-  if (climb.reps.includes('send')) return 'send';
+  if (climb.skipped || climb.reps.length === 0) {
+    return 'skipped';
+  }
+  if (climb.reps.includes('flash')) {
+    return 'flash';
+  }
+  if (climb.reps.includes('send')) {
+    return 'send';
+  }
   return 'attempt';
 }
 
@@ -232,9 +256,13 @@ export function workoutHeadlineOfStages(
 
 /** "4x4 at V4", "4x4 at V4 + Pyramid", "4x4 at V4 + 2 more". Null with no main block. */
 export function workoutMainBlocksText(headline: WorkoutHeadlineLike, t: WorkoutTranslate): string | null {
-  if (!headline.mainKind) return null;
+  if (!headline.mainKind) {
+    return null;
+  }
   const first = nameWithGrade(headline.mainKind, headline.mainTargetGrade, t);
-  if (headline.extraMainBlocks <= 0) return first;
+  if (headline.extraMainBlocks <= 0) {
+    return first;
+  }
   if (headline.extraMainBlocks === 1 && headline.secondMainKind) {
     return t('workout.headlineTwoBlocks', { first, second: workoutKindName(headline.secondMainKind, t) });
   }
@@ -250,7 +278,9 @@ export function workoutMainBlocksText(headline: WorkoutHeadlineLike, t: WorkoutT
 export function workoutHeadlineText(headline: WorkoutHeadlineLike, t: WorkoutTranslate): string {
   const parts = [t('mobile.session.preGeneratorLabel')];
   const main = workoutMainBlocksText(headline, t);
-  if (main) parts.push(main);
+  if (main) {
+    parts.push(main);
+  }
   const singleMain = main !== null && headline.extraMainBlocks <= 0;
   if (main === null || (singleMain && headline.blockCount > 1)) {
     parts.push(t('workout.blockCount', { count: headline.blockCount }));

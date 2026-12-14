@@ -28,7 +28,9 @@ describe('MoonBoard OCR Parser (Canvas Implementation)', () => {
     scheduler = createScheduler();
     const workerCount = 4;
     const workers = await Promise.all(Array.from({ length: workerCount }, () => createWorker('eng')));
-    for (const w of workers) scheduler.addWorker(w);
+    for (const w of workers) {
+      scheduler.addWorker(w);
+    }
   }, 60_000);
 
   afterAll(async () => {

@@ -32,7 +32,9 @@ export const docsLlms = llms(source, {
 
 export async function guideMarkdownResponse(slug: GuideSlug): Promise<Response> {
   const page = source.getPage(['developers', slug], 'en');
-  if (!page || !isPagePublished(page.slugs)) return new Response(null, { status: 404, headers: agentHeaders(slug) });
+  if (!page || !isPagePublished(page.slugs)) {
+    return new Response(null, { status: 404, headers: agentHeaders(slug) });
+  }
   return new Response(await docsLlms.page(page), { headers: agentHeaders(slug) });
 }
 

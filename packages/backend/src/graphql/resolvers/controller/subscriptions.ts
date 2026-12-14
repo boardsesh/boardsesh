@@ -117,8 +117,12 @@ function climbToLedCommands(
  * multi-frame climb shows a fragment.
  */
 export function toThumbnailFrames(frames: string | null | undefined, boardName: BoardName): string {
-  if (!frames) return '';
-  if (!frames.includes(',') && !frames.includes('x')) return frames;
+  if (!frames) {
+    return '';
+  }
+  if (!frames.includes(',') && !frames.includes('x')) {
+    return frames;
+  }
 
   const union = flattenFramesToUnion(accumulateFramesToMaps(frames, boardName));
   return accumulatedMapsToFrameStrings([union], boardName)[0] ?? '';
@@ -232,8 +236,9 @@ export const controllerSubscriptions = {
                 event.__typename === 'QueueReordered' ||
                 event.__typename === 'CurrentClimbChanged' ||
                 event.__typename === 'FullSync'
-              )
+              ) {
                 push(event);
+              }
             }),
           `controllerEvents:${sessionId}`,
           {
@@ -293,7 +298,9 @@ export const controllerSubscriptions = {
           logger.error('[Controller] Error building controller event:', error);
           continue;
         }
-        if (lifetime.closed) return;
+        if (lifetime.closed) {
+          return;
+        }
         // Update lastSeenAt periodically (fire-and-forget, non-blocking)
         const now = Date.now();
         if (now - lastSeenUpdate > LAST_SEEN_INTERVAL_MS) {

@@ -162,7 +162,9 @@ export type PreparedQuantumCatalog = Readonly<{
  */
 export function mapQuantumGrade(rawGrade: string): number | null {
   const gradeIds = parseGradeIds(rawGrade);
-  if (!gradeIds) return null;
+  if (!gradeIds) {
+    return null;
+  }
 
   const exactRangeGrades: Readonly<Record<string, number>> = {
     '[6]': 10,
@@ -184,7 +186,9 @@ export function mapQuantumGrade(rawGrade: string): number | null {
     '[22,23]': 25,
   };
   const exactGrade = exactRangeGrades[JSON.stringify(gradeIds)];
-  if (exactGrade !== undefined) return exactGrade;
+  if (exactGrade !== undefined) {
+    return exactGrade;
+  }
 
   if (gradeIds.length === 1) {
     const sourceGrade = gradeIds[0];
@@ -273,13 +277,16 @@ function record(input: unknown): EwallsRecord | null {
 }
 
 function uuid(input: unknown, label: string): string {
-  if (typeof input !== 'string') return invalid(`${label} must be a binary route/diode UUID`);
+  if (typeof input !== 'string') {
+    return invalid(`${label} must be a binary route/diode UUID`);
+  }
   const compact = input.replaceAll('-', '');
   if (
     !/^[a-f0-9]{32}$/i.test(compact) ||
     !/^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.test(input)
-  )
+  ) {
     return invalid(`${label} must be a binary route/diode UUID`);
+  }
   const hex = compact.toLowerCase();
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
@@ -291,14 +298,19 @@ export function normalizeEwallsRouteId(raw: string): string {
 }
 
 function boardType(input: unknown): EwallsBoardType {
-  if (typeof input !== 'string' || !Object.hasOwn(QUANTUM_MODEL_BY_EWALLS_TYPE, input))
+  if (typeof input !== 'string' || !Object.hasOwn(QUANTUM_MODEL_BY_EWALLS_TYPE, input)) {
     return invalid('unknown board type');
+  }
   return input as EwallsBoardType;
 }
 
 function numeric(input: unknown): number | null {
-  if (typeof input === 'number') return Number.isFinite(input) ? input : null;
-  if (typeof input !== 'string' || input.length > 32 || !/^-?\d+(?:\.\d+)?$/.test(input)) return null;
+  if (typeof input === 'number') {
+    return Number.isFinite(input) ? input : null;
+  }
+  if (typeof input !== 'string' || input.length > 32 || !/^-?\d+(?:\.\d+)?$/.test(input)) {
+    return null;
+  }
   const parsed = Number(input);
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -314,14 +326,20 @@ function count(input: unknown): number | null {
 }
 
 export function normalizeEwallsTimestamp(input: unknown): string | null {
-  if (typeof input !== 'string' || !ISO_TIMESTAMP.safeParse(input).success) return null;
+  if (typeof input !== 'string' || !ISO_TIMESTAMP.safeParse(input).success) {
+    return null;
+  }
   const parsed = new Date(input);
   return Number.isFinite(parsed.getTime()) ? parsed.toISOString() : null;
 }
 
 function flag(input: unknown): boolean | null {
-  if (input === true || input === 1) return true;
-  if (input === false || input === 0) return false;
+  if (input === true || input === 1) {
+    return true;
+  }
+  if (input === false || input === 0) {
+    return false;
+  }
   return null;
 }
 
@@ -336,7 +354,9 @@ function familyBindings(model: Model): readonly QuantumSourceDiodeBinding[] {
 
 function physicalPositions(model: Model): ReadonlyMap<number, QuantumGeometryPlacement> {
   const cached = physicalPositionsBySize.get(model.sizeId);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
   const geometry = getQuantumBundledGeometry(model.layoutId, model.sizeId) ?? invalid('missing fixed geometry');
   const positions = new Map(geometry.placements.map((placement) => [placement.placementId, placement]));
   physicalPositionsBySize.set(model.sizeId, positions);
@@ -352,14 +372,26 @@ function verifyDiodes(
   for (const row of rows) {
     const id = uuid(row.id, 'diode.id');
     const binding = known.get(id);
-    if (!binding) return invalid('diode UUID does not belong to the fixed physical family');
-    if (accepted.has(id)) return invalid('duplicate diode UUID');
-    if (numeric(row.autocadId) !== binding.autocadId) return invalid('diode UUID/wire address remap');
-    for (const key of ['x', 'y', 'z'] as const) {
-      if (row[key] !== undefined && numeric(row[key]) !== binding[key]) return invalid(`diode ${key} changed`);
+    if (!binding) {
+      return invalid('diode UUID does not belong to the fixed physical family');
     }
-    if (row.idLedNode !== undefined && row.idLedNode !== binding.idLedNode) return invalid('diode LED node changed');
-    if (row.type !== undefined && row.type !== binding.type) return invalid('diode type changed');
+    if (accepted.has(id)) {
+      return invalid('duplicate diode UUID');
+    }
+    if (numeric(row.autocadId) !== binding.autocadId) {
+      return invalid('diode UUID/wire address remap');
+    }
+    for (const key of ['x', 'y', 'z'] as const) {
+      if (row[key] !== undefined && numeric(row[key]) !== binding[key]) {
+        return invalid(`diode ${key} changed`);
+      }
+    }
+    if (row.idLedNode !== undefined && row.idLedNode !== binding.idLedNode) {
+      return invalid('diode LED node changed');
+    }
+    if (row.type !== undefined && row.type !== binding.type) {
+      return invalid('diode type changed');
+    }
     accepted.set(id, binding);
   }
   return accepted;
@@ -375,10 +407,16 @@ function bindLights(
     const id = uuid(record(light.diode)?.id ?? light.diodeId ?? light.id, 'light diode identity');
     const diode = diodes.get(id) ?? invalid('light diode has no verified source binding');
     const { step } = light;
-    if (step !== 1 && step !== 2 && step !== 3) return invalid('unknown or missing light step');
+    if (step !== 1 && step !== 2 && step !== 3) {
+      return invalid('unknown or missing light step');
+    }
     const previous = bound.get(id);
-    if (previous && previous.step !== step) return invalid('conflicting roles for a route diode');
-    if (!previous) bound.set(id, { diode, step });
+    if (previous && previous.step !== step) {
+      return invalid('conflicting roles for a route diode');
+    }
+    if (!previous) {
+      bound.set(id, { diode, step });
+    }
   }
   return [...bound.values()];
 }
@@ -397,14 +435,20 @@ function characteristics(route: EwallsRecord): readonly string[] {
 // Native routes use a JSON array string for grade IDs. Keep unknown primitive
 // representations, and accept arrays only when each entry is a grade ID.
 function sourceGrade(input: unknown): RawGrade | undefined {
-  if (typeof input === 'number') return Number.isSafeInteger(input) ? input : undefined;
+  if (typeof input === 'number') {
+    return Number.isSafeInteger(input) ? input : undefined;
+  }
   if (Array.isArray(input)) {
     return input.length <= 8 && input.every((id: unknown) => typeof id === 'number' && Number.isSafeInteger(id))
       ? Object.freeze([...input] as number[])
       : undefined;
   }
-  if (typeof input !== 'string' || input.length > 64) return undefined;
-  if (/^\[\s*(?:-?\d+(?:\s*,\s*-?\d+)*)?\s*\]$/.test(input)) return input;
+  if (typeof input !== 'string' || input.length > 64) {
+    return undefined;
+  }
+  if (/^\[\s*(?:-?\d+(?:\s*,\s*-?\d+)*)?\s*\]$/.test(input)) {
+    return input;
+  }
   return /^[\p{L}\d+? /.-]+$/u.test(input) ? input : undefined;
 }
 
@@ -447,7 +491,9 @@ function sourceMetadata(route: EwallsRecord, routeId: string): EwallsSourceMetad
 }
 
 function referenceCatalog(): NonNullable<typeof fixedCatalog> {
-  if (fixedCatalog) return fixedCatalog;
+  if (fixedCatalog) {
+    return fixedCatalog;
+  }
   const holes = new Map<number, PreparedQuantumCatalog['holes'][number]>();
   const placements = new Map<number, PreparedQuantumCatalog['placements'][number]>();
   const leds: PreparedQuantumCatalog['leds'][number][] = [];
@@ -575,17 +621,25 @@ export function prepareEwallsCatalog(
   const syncedAt = now.toISOString();
   for (const route of batch.routes.upsert) {
     const routeId = normalizeEwallsRouteId(route.id);
-    if (seenRoutes.has(routeId)) return invalid('duplicate route UUID');
+    if (seenRoutes.has(routeId)) {
+      return invalid('duplicate route UUID');
+    }
     seenRoutes.add(routeId);
     if (flag(route.disabled) !== false) {
       withdrawals.push({ routeId, updatedAt: normalizeEwallsTimestamp(route.updatedAt) });
       continue;
     }
-    if (route.type === 'belay') return invalid('unsupported Belay route');
+    if (route.type === 'belay') {
+      return invalid('unsupported Belay route');
+    }
     const fit = boardType(route.minVariant || route.type);
     const routeModel = QUANTUM_MODELS[releasedEwallsModel(fit)];
-    if (routeModel.layoutId !== selectedModel.layoutId) return invalid('route belongs to another physical family');
-    if (!Array.isArray(route.lights)) return invalid('route lights must be an array');
+    if (routeModel.layoutId !== selectedModel.layoutId) {
+      return invalid('route belongs to another physical family');
+    }
+    if (!Array.isArray(route.lights)) {
+      return invalid('route lights must be an array');
+    }
     if (route.lights.length === 0) {
       withdrawals.push({ routeId, updatedAt: normalizeEwallsTimestamp(route.updatedAt) });
       continue;
@@ -593,12 +647,16 @@ export function prepareEwallsCatalog(
     upstreamRouteIds.push(routeId);
     const boundLights = bindLights(route.lights, verifiedDiodes);
     const compatibleSizeIds = RELEASED_EWALLS_BOARD_TYPES.flatMap((type) => {
-      if (!FITS[type as EwallsBoardType].includes(fit)) return [];
+      if (!FITS[type as EwallsBoardType].includes(fit)) {
+        return [];
+      }
       const model = QUANTUM_MODELS[releasedEwallsModel(type)];
       const members = physicalPositions(model);
       return boundLights.every((light) => members.has(light.diode.placementId)) ? [model.sizeId] : [];
     }).sort((first, second) => first - second);
-    if (compatibleSizeIds.length === 0) return invalid('route does not fit any supported physical size');
+    if (compatibleSizeIds.length === 0) {
+      return invalid('route does not fit any supported physical size');
+    }
     const climbUuid = quantumCanonicalClimbUuid(routeModel.layoutId, routeId);
     const preparedHolds = boundLights
       .map(({ diode, step }): PreparedQuantumHold => ({
@@ -654,8 +712,9 @@ export function prepareEwallsCatalog(
     holds.push(...preparedHolds);
     for (const aliasUuid of [climbUuid, routeId]) {
       const existingCanonical = aliases.get(aliasUuid);
-      if (existingCanonical !== undefined && existingCanonical !== climbUuid)
+      if (existingCanonical !== undefined && existingCanonical !== climbUuid) {
         return invalid('route alias names multiple canonical climbs');
+      }
       aliases.set(aliasUuid, climbUuid);
     }
     if (routeAngle !== null) {

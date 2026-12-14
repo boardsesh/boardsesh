@@ -72,8 +72,9 @@ export async function handleFirstPassword(
     const reply = firstPasswordReplySchema.parse(
       await executeFirstPasswordCommand(commandDatabase, configuration.runtime, command),
     );
-    if (Buffer.byteLength(JSON.stringify(reply), 'utf8') > FIRST_PASSWORD_RESPONSE_BYTES)
+    if (Buffer.byteLength(JSON.stringify(reply), 'utf8') > FIRST_PASSWORD_RESPONSE_BYTES) {
       throw new Error('First-password private reply exceeds budget');
+    }
     sendJson(response, firstPasswordReplyStatus(reply), reply);
   } catch (error) {
     // The SQLSTATE only: the error itself can quote a token, an email or a password hash.

@@ -30,13 +30,18 @@ describe('static Markdown compatibility rollback', () => {
     const output = await mkdtemp(join(tmpdir(), 'boardsesh-agent-export-'));
     try {
       await mkdir(join(output, 'developers'));
-      for (const slug of GUIDE_SLUGS) await writeFile(join(output, 'developers', `${slug}.md`), slug);
+      for (const slug of GUIDE_SLUGS) {
+        await writeFile(join(output, 'developers', `${slug}.md`), slug);
+      }
       await writeFile(join(output, 'llms.txt'), 'Help remains public');
       await pruneUnavailableGuideExports(output, publication);
       for (const slug of GUIDE_SLUGS) {
         const file = readFile(join(output, 'developers', `${slug}.md`), 'utf8');
-        if (publication === 'unavailable') await expect(file).rejects.toMatchObject({ code: 'ENOENT' });
-        else expect(await file).toBe(slug);
+        if (publication === 'unavailable') {
+          await expect(file).rejects.toMatchObject({ code: 'ENOENT' });
+        } else {
+          expect(await file).toBe(slug);
+        }
       }
       expect(await readFile(join(output, 'llms.txt'), 'utf8')).toBe('Help remains public');
       await pruneUnavailableGuideExports(output, publication);

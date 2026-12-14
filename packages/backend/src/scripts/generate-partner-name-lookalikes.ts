@@ -38,8 +38,12 @@ function withoutMarks(text: string): string {
 /** The prototype a character is grouped under, or null when it is not one the rules can use. */
 export function latinPrototype(target: string): string | null {
   const bare = withoutMarks(target);
-  if (/^[A-Za-z0-9]{1,3}$/.test(bare)) return bare.toLowerCase();
-  if (/^\p{Script=Latin}$/u.test(bare)) return bare;
+  if (/^[A-Za-z0-9]{1,3}$/.test(bare)) {
+    return bare.toLowerCase();
+  }
+  if (/^\p{Script=Latin}$/u.test(bare)) {
+    return bare;
+  }
   return null;
 }
 
@@ -48,14 +52,20 @@ export function lookalikesByPrototype(confusables: string): Map<string, number[]
   const grouped = new Map<string, number[]>();
   for (const line of confusables.split('\n')) {
     const fields = /^([0-9A-F]+)\s*;\s*([0-9A-F ]+?)\s*;\s*MA\b/.exec(line);
-    if (!fields) continue;
+    if (!fields) {
+      continue;
+    }
     const sourceCodePoint = Number.parseInt(fields[1], 16);
     const source = String.fromCodePoint(sourceCodePoint);
-    if (sourceCodePoint < 0x80 || /^\p{M}$/u.test(source)) continue;
+    if (sourceCodePoint < 0x80 || /^\p{M}$/u.test(source)) {
+      continue;
+    }
     const target = String.fromCodePoint(...fields[2].split(/\s+/).map((hex) => Number.parseInt(hex, 16)));
     const prototype = latinPrototype(target);
     // A character that already folds to its prototype (an accented letter) needs no entry.
-    if (!prototype || withoutMarks(source).toLowerCase() === prototype.toLowerCase()) continue;
+    if (!prototype || withoutMarks(source).toLowerCase() === prototype.toLowerCase()) {
+      continue;
+    }
     const sources = grouped.get(prototype) ?? [];
     sources.push(sourceCodePoint);
     grouped.set(prototype, sources);
@@ -112,7 +122,9 @@ export const UTS39_LATIN_LOOKALIKES_SHA256 = '${digest}';
 
 async function main(): Promise<void> {
   const response = await fetch(SOURCE_URL);
-  if (!response.ok) throw new Error(`Could not download ${SOURCE_URL}: ${response.status}`);
+  if (!response.ok) {
+    throw new Error(`Could not download ${SOURCE_URL}: ${response.status}`);
+  }
   const confusables = await response.text();
   const downloaded = createHash('sha256').update(confusables).digest('hex');
   if (downloaded !== UNICODE_CONFUSABLES_SHA256) {

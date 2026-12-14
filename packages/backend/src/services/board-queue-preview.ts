@@ -129,7 +129,9 @@ export async function resolvePublicPreviewSessionForBoard(
   boardId: number,
   options: { anonReadableVerified?: boolean } = {},
 ): Promise<string | null> {
-  if (!options.anonReadableVerified && !(await isBoardAnonReadable(boardId))) return null;
+  if (!options.anonReadableVerified && !(await isBoardAnonReadable(boardId))) {
+    return null;
+  }
 
   const boundSessionId = await pubsub.getBoardSession(String(boardId));
   if (boundSessionId) {
@@ -146,7 +148,9 @@ export async function resolvePublicPreviewSessionForBoard(
   const inheritedIds: string[] = [];
   for (const source of await readAttestedMergedPreviewSources(boardId)) {
     const sessionId = await pubsub.getBoardSession(String(source.id));
-    if (sessionId && (await pubsub.getSessionBoard(sessionId)) === String(source.id)) inheritedIds.push(sessionId);
+    if (sessionId && (await pubsub.getSessionBoard(sessionId)) === String(source.id)) {
+      inheritedIds.push(sessionId);
+    }
   }
   if (inheritedIds.length) {
     const sessions = await db
@@ -156,13 +160,21 @@ export async function resolvePublicPreviewSessionForBoard(
       .orderBy(desc(dbSchema.boardSessions.lastActivity), desc(dbSchema.boardSessions.id));
     let publicSessionId: string | null = null;
     for (const session of sessions) {
-      if (session.boardId !== null && session.boardId !== boardId) continue;
+      if (session.boardId !== null && session.boardId !== boardId) {
+        continue;
+      }
       const gate = await readBoardSessionPreviewGate(session.id);
-      if (!gate || gate.status !== 'active') continue;
-      if (!gate.isPublic) return null;
+      if (!gate || gate.status !== 'active') {
+        continue;
+      }
+      if (!gate.isPublic) {
+        return null;
+      }
       publicSessionId ??= session.id;
     }
-    if (publicSessionId) return publicSessionId;
+    if (publicSessionId) {
+      return publicSessionId;
+    }
   }
 
   // Durable fallback: newest active public session linked to this board.
@@ -195,7 +207,9 @@ export async function getBoardQueuePreviewSnapshot(
   options: { anonReadableVerified?: boolean; boardUuid?: string | null } = {},
 ): Promise<BoardQueuePreview | null> {
   const sessionId = await resolvePublicPreviewSessionForBoard(boardId, options);
-  if (!sessionId) return null;
+  if (!sessionId) {
+    return null;
+  }
   const queueState = await roomManager.getQueueState(sessionId);
   const preview = buildBoardQueuePreview(boardId, queueState);
   const redact = async (item: BoardQueuePreviewItem): Promise<BoardQueuePreviewItem> =>
@@ -231,7 +245,9 @@ export async function getBoardQueuePreviewSnapshot(
  * readable, not even a tombstone.
  */
 export async function republishBoardQueuePreviewForBoard(boardId: number): Promise<void> {
-  if (!(await isBoardAnonReadable(boardId))) return;
+  if (!(await isBoardAnonReadable(boardId))) {
+    return;
+  }
   const snapshot = await getBoardQueuePreviewSnapshot(boardId, { anonReadableVerified: true });
   pubsub.publishBoardQueuePreview(String(boardId), snapshot ?? buildEmptyBoardQueuePreview(boardId));
 }
@@ -249,7 +265,9 @@ export async function republishBoardQueuePreviewsForSession(
 ): Promise<void> {
   const boardIds = new Set<number>();
   for (const candidate of [Number(await pubsub.getSessionBoard(sessionId)), durableBoardId]) {
-    if (candidate != null && Number.isSafeInteger(candidate) && candidate > 0) boardIds.add(candidate);
+    if (candidate != null && Number.isSafeInteger(candidate) && candidate > 0) {
+      boardIds.add(candidate);
+    }
   }
   await Promise.all([...boardIds].map((boardId) => republishBoardQueuePreviewForBoard(boardId)));
 }
@@ -267,25 +285,37 @@ export async function republishBoardQueuePreviewsForSession(
  */
 export async function publishBoardQueuePreviewForSession(sessionId: string): Promise<void> {
   const boardId = await pubsub.getSessionBoard(sessionId);
-  if (!boardId) return;
+  if (!boardId) {
+    return;
+  }
 
   const boundSessionId = await pubsub.getBoardSession(boardId);
-  if (boundSessionId !== sessionId) return;
+  if (boundSessionId !== sessionId) {
+    return;
+  }
 
   if (!(await isBoardAnonReadable(Number(boardId)))) {
     const canonicalBoardId = await resolveMergedSessionPreviewBoardId(sessionId, Number(boardId));
-    if (canonicalBoardId === null || !(await isPublicActiveSession(sessionId))) return;
+    if (canonicalBoardId === null || !(await isPublicActiveSession(sessionId))) {
+      return;
+    }
     // A merge cannot take the wall from an existing public or private incumbent.
-    if ((await resolvePublicPreviewSessionForBoard(canonicalBoardId)) !== sessionId) return;
+    if ((await resolvePublicPreviewSessionForBoard(canonicalBoardId)) !== sessionId) {
+      return;
+    }
     await republishBoardQueuePreviewForBoard(canonicalBoardId);
     return;
   }
-  if (!(await isPublicActiveSession(sessionId))) return;
+  if (!(await isPublicActiveSession(sessionId))) {
+    return;
+  }
 
   // Queue copies can outlive an item's audience. Use the same current climb
   // authorization as the initial query instead of publishing copied metadata.
   const snapshot = await getBoardQueuePreviewSnapshot(Number(boardId));
-  if (snapshot) pubsub.publishBoardQueuePreview(boardId, snapshot);
+  if (snapshot) {
+    pubsub.publishBoardQueuePreview(boardId, snapshot);
+  }
 }
 
 /**
@@ -317,10 +347,14 @@ export function registerBoardQueuePreviewHook(
   const pendingBySession = new Map<string, ReturnType<typeof setTimeout>>();
 
   const hook: QueueEventHook = (sessionId, event) => {
-    if (event.__typename === 'PlaybackStateChanged') return;
+    if (event.__typename === 'PlaybackStateChanged') {
+      return;
+    }
 
     const existingTimer = pendingBySession.get(sessionId);
-    if (existingTimer) clearTimeout(existingTimer);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+    }
 
     const timer = setTimeout(() => {
       pendingBySession.delete(sessionId);
@@ -332,7 +366,9 @@ export function registerBoardQueuePreviewHook(
       });
     }, debounceMs);
     // Don't hold the process open for a pending preview publish.
-    if (typeof timer === 'object') timer.unref?.();
+    if (typeof timer === 'object') {
+      timer.unref?.();
+    }
     pendingBySession.set(sessionId, timer);
   };
 

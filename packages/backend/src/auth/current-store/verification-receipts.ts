@@ -28,7 +28,9 @@ export async function verificationClock(transaction: CurrentStoreTransaction): P
     sql`SELECT floor(extract(epoch from clock_timestamp()) * 1000) AS milliseconds`,
   );
   const milliseconds = Number(instant?.milliseconds);
-  if (!Number.isSafeInteger(milliseconds)) throw new Error('Verification clock unavailable');
+  if (!Number.isSafeInteger(milliseconds)) {
+    throw new Error('Verification clock unavailable');
+  }
   return milliseconds;
 }
 
@@ -38,9 +40,13 @@ export async function issueUidEmailVerification(
   user: VerificationUser,
   cutoff: VerificationCutoff,
 ): Promise<RegistrationMailPlan | null> {
-  if (user.emailVerified || cutoff?.deletedAt) return null;
+  if (user.emailVerified || cutoff?.deletedAt) {
+    return null;
+  }
   const recipient = user.email.trim();
-  if (!z.email().safeParse(recipient).success) return null;
+  if (!z.email().safeParse(recipient).success) {
+    return null;
+  }
   const key = normalizeAccountEmail(user.email);
   await transaction
     .insert(authEmailVerificationState)
@@ -51,7 +57,9 @@ export async function issueUidEmailVerification(
     .from(authEmailVerificationState)
     .where(and(eq(authEmailVerificationState.userId, user.id), eq(authEmailVerificationState.purpose, purpose)))
     .for('update');
-  if (!state) throw new Error('Verification state unavailable');
+  if (!state) {
+    throw new Error('Verification state unavailable');
+  }
   const issuedAt = new Date(await verificationClock(transaction));
   const expiresAt = new Date(issuedAt.getTime() + lifetimeMs);
   const [next] = await transaction
@@ -59,7 +67,9 @@ export async function issueUidEmailVerification(
     .set({ generation: sql`${authEmailVerificationState.generation} + 1`, updatedAt: issuedAt })
     .where(and(eq(authEmailVerificationState.userId, user.id), eq(authEmailVerificationState.purpose, purpose)))
     .returning();
-  if (!next) throw new Error('Verification generation unavailable');
+  if (!next) {
+    throw new Error('Verification generation unavailable');
+  }
   await transaction
     .update(authEmailVerificationTokens)
     .set({ supersededAt: issuedAt })
@@ -150,9 +160,12 @@ export async function consumeUidEmailVerification(
     (cutoff?.generation ?? 0) !== receipt.subjectGeneration ||
     normalizeAccountEmail(receipt.deliveredEmail) !== receipt.normalizedEmail ||
     normalizeAccountEmail(user.email) !== receipt.normalizedEmail
-  )
+  ) {
     return 'invalid_token';
-  if (receipt.expiresAt.getTime() <= now) return 'expired';
+  }
+  if (receipt.expiresAt.getTime() <= now) {
+    return 'expired';
+  }
   const [consumed] = await transaction
     .update(authEmailVerificationTokens)
     .set({ consumedAt: sql`clock_timestamp()` })
@@ -165,7 +178,9 @@ export async function consumeUidEmailVerification(
       ),
     )
     .returning({ consumedAt: authEmailVerificationTokens.consumedAt });
-  if (!consumed?.consumedAt) return 'expired';
+  if (!consumed?.consumedAt) {
+    return 'expired';
+  }
   await transaction
     .update(authEmailVerificationState)
     .set({ generation: sql`${authEmailVerificationState.generation} + 1`, updatedAt: consumed.consumedAt })

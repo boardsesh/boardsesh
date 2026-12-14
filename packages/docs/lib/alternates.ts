@@ -11,6 +11,8 @@ export function pageLanguageAlternates(slugs: string[], lookup: PageLookup): Rec
       `${DOCS_ORIGIN}/${language}${suffix}`,
     ]),
   );
-  if (languages.en) languages['x-default'] = languages.en;
+  if (languages.en) {
+    languages['x-default'] = languages.en;
+  }
   return languages;
 }

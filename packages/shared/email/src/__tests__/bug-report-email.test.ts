@@ -44,12 +44,21 @@ describe('sendBugReportIssueEmail', () => {
   });
 
   afterEach(() => {
-    if (original.user === undefined) delete process.env.SMTP_USER;
-    else process.env.SMTP_USER = original.user;
-    if (original.pass === undefined) delete process.env.SMTP_PASSWORD;
-    else process.env.SMTP_PASSWORD = original.pass;
-    if (original.from === undefined) delete process.env.EMAIL_FROM;
-    else process.env.EMAIL_FROM = original.from;
+    if (original.user === undefined) {
+      delete process.env.SMTP_USER;
+    } else {
+      process.env.SMTP_USER = original.user;
+    }
+    if (original.pass === undefined) {
+      delete process.env.SMTP_PASSWORD;
+    } else {
+      process.env.SMTP_PASSWORD = original.pass;
+    }
+    if (original.from === undefined) {
+      delete process.env.EMAIL_FROM;
+    } else {
+      process.env.EMAIL_FROM = original.from;
+    }
   });
 
   it('no-ops (does not send) when SMTP credentials are unset', async () => {

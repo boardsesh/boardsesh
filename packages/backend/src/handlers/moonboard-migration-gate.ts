@@ -33,7 +33,9 @@ function credentialKeyConfigured(): boolean {
  * without the key every link fails, so the app must not offer one. Fails closed.
  */
 export async function isMoonBoardImportOpen(): Promise<boolean> {
-  if (!credentialKeyConfigured()) return false;
+  if (!credentialKeyConfigured()) {
+    return false;
+  }
   return isMoonBoardLogbookImportOpen();
 }
 
@@ -90,7 +92,9 @@ export async function handleGatedMoonBoardMigration(
   const importOpen = await dependencies.isOpen();
   if (OPENING_CALLS.has(`${req.method ?? ''} ${pathname}`) && !importOpen) {
     res.setHeader('Cache-Control', 'no-store');
-    if (!applyCorsHeaders(req, res)) return;
+    if (!applyCorsHeaders(req, res)) {
+      return;
+    }
     sendJson(res, 503, { error: 'MoonBoard logbook import is not open yet', code: MOONBOARD_IMPORT_CLOSED_CODE });
     return;
   }

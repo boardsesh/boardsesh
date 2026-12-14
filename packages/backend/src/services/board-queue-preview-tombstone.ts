@@ -70,7 +70,9 @@ export async function readAttestedMergedPreviewSources(canonicalBoardId: number)
     .from(dbSchema.userBoards)
     .where(eq(dbSchema.userBoards.id, canonicalBoardId))
     .limit(1);
-  if (!canonical) return [];
+  if (!canonical) {
+    return [];
+  }
   const events = await db
     .select({ details: dbSchema.boardModerationEvents.details })
     .from(dbSchema.boardModerationEvents)
@@ -91,7 +93,9 @@ export async function readAttestedMergedPreviewSources(canonicalBoardId: number)
       ),
     ),
   ];
-  if (!sourceUuids.length || sourceUuids.length > 100) return [];
+  if (!sourceUuids.length || sourceUuids.length > 100) {
+    return [];
+  }
   const sources = await db
     .select({
       id: dbSchema.userBoards.id,
@@ -137,15 +141,21 @@ export async function resolveMergedSessionPreviewBoardId(
     .from(dbSchema.userBoards)
     .where(eq(dbSchema.userBoards.id, originalBoardId))
     .limit(1);
-  if (!original?.deletedAt || !original.mergedIntoBoardUuid) return null;
+  if (!original?.deletedAt || !original.mergedIntoBoardUuid) {
+    return null;
+  }
   const canonical = await followBoardMergeChain(original.mergedIntoBoardUuid);
-  if (!canonical || canonical.id === originalBoardId) return null;
+  if (!canonical || canonical.id === originalBoardId) {
+    return null;
+  }
   const [session] = await db
     .select({ boardId: dbSchema.boardSessions.boardId })
     .from(dbSchema.boardSessions)
     .where(eq(dbSchema.boardSessions.id, sessionId))
     .limit(1);
-  if (!session || (session.boardId !== null && session.boardId !== canonical.id)) return null;
+  if (!session || (session.boardId !== null && session.boardId !== canonical.id)) {
+    return null;
+  }
   const sources = await readAttestedMergedPreviewSources(canonical.id);
   return sources.some((source) => source.id === originalBoardId) ? canonical.id : null;
 }
@@ -185,20 +195,28 @@ export async function resolveMergedSessionPreviewBoardId(
  */
 export async function publishBoardQueuePreviewTombstoneForSession(sessionId: string): Promise<void> {
   const boardId = await pubsub.getSessionBoard(sessionId);
-  if (!boardId) return;
+  if (!boardId) {
+    return;
+  }
 
   const boundSessionId = await pubsub.getBoardSession(boardId);
-  if (boundSessionId !== sessionId) return;
+  if (boundSessionId !== sessionId) {
+    return;
+  }
 
   if (!(await isBoardAnonReadable(Number(boardId)))) {
     const canonicalBoardId = await resolveMergedSessionPreviewBoardId(sessionId, Number(boardId));
-    if (canonicalBoardId === null || (await isPublicActiveSession(sessionId))) return;
+    if (canonicalBoardId === null || (await isPublicActiveSession(sessionId))) {
+      return;
+    }
     // Loaded only after a merge, keeping the RoomManager/tombstone import graph acyclic.
     const { republishBoardQueuePreviewForBoard } = await import('./board-queue-preview');
     await republishBoardQueuePreviewForBoard(canonicalBoardId);
     return;
   }
-  if (await isPublicActiveSession(sessionId)) return;
+  if (await isPublicActiveSession(sessionId)) {
+    return;
+  }
 
   pubsub.publishBoardQueuePreview(boardId, buildEmptyBoardQueuePreview(Number(boardId)));
 }

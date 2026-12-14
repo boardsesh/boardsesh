@@ -75,7 +75,9 @@ const tokenMutationBuckets = new Map<string, TokenMutationBucket>();
 let prunerHandle: ReturnType<typeof setInterval> | null = null;
 
 function ensurePrunerRunning(): void {
-  if (prunerHandle !== null) return;
+  if (prunerHandle !== null) {
+    return;
+  }
   prunerHandle = setInterval(() => {
     const cutoff = Date.now() - TOKEN_MUTATION_BUCKET_TTL_MS;
     for (const [key, bucket] of tokenMutationBuckets) {
@@ -84,7 +86,9 @@ function ensurePrunerRunning(): void {
       }
     }
   }, TOKEN_MUTATION_PRUNE_INTERVAL_MS);
-  if (typeof prunerHandle.unref === 'function') prunerHandle.unref();
+  if (typeof prunerHandle.unref === 'function') {
+    prunerHandle.unref();
+  }
 }
 
 function checkTokenMutationRateLimit(userId: string, sessionId: string): boolean {
@@ -315,7 +319,9 @@ export const pushTokenMutations = {
     if (isApnsConfigured()) {
       void (async () => {
         const state = await buildContentStateForSession(sessionId);
-        if (!state) return;
+        if (!state) {
+          return;
+        }
         try {
           await sendLiveActivityUpdateToTokens(sessionId, [{ token, userId: ctx.userId ?? null }], state, {
             source: 'registration',

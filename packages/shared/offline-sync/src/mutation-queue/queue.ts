@@ -71,7 +71,9 @@ export async function enqueue(
   idempotencyKey: string,
   options: EnqueueOptions = {},
 ): Promise<EnqueueResult> {
-  if (options.dependsOnKey === idempotencyKey) throw new Error('A queued write cannot depend on itself');
+  if (options.dependsOnKey === idempotencyKey) {
+    throw new Error('A queued write cannot depend on itself');
+  }
   const serializedPayload = JSON.stringify(payload);
   // Reference writes must wait for an offline climb too: CLIMB_NOT_FOUND is
   // otherwise treated as a deleted climb and silently acknowledged by the drain.
@@ -117,7 +119,9 @@ export async function enqueue(
   // Anything other than an explicit `changes: 0` counts as inserted. A driver
   // (or test double) that doesn't report `changes` degrades to losing the
   // suppression signal rather than inventing a data-loss report for every write.
-  if (result?.changes !== 0) return { inserted: true, revived: false, existingStatus: null };
+  if (result?.changes !== 0) {
+    return { inserted: true, revived: false, existingStatus: null };
+  }
 
   // Only the suppressed path pays for the extra lookup: a single indexed hit on
   // the UNIQUE column, inside the transaction the caller already opened.
@@ -184,7 +188,9 @@ export async function getLatestClimbMutationKey(
 
 /** User-requested cache removal must never remove the only editable copy of a queued climb. */
 export async function hasPendingClimbWritesForScope(db: SqlExecutor, scope: OfflineBoardScope): Promise<boolean> {
-  if (scope.boardType !== 'spray') return false;
+  if (scope.boardType !== 'spray') {
+    return false;
+  }
   const mutation = await db.getFirstAsync<{ found: number }>(
     `SELECT 1 AS found FROM board_climbs climb JOIN pending_mutations mutation
        ON mutation.entity_key = 'climb:' || climb.board_type || ':' || climb.uuid
@@ -463,7 +469,9 @@ export async function discardDeadLetter(db: SqlExecutor, id: number): Promise<vo
        WHERE parent.id = ? AND parent.status = 'dead_letter' LIMIT 1`,
       [id],
     );
-    if (dependency) throw new Error('Retry or repair this climb before discarding the writes that depend on it');
+    if (dependency) {
+      throw new Error('Retry or repair this climb before discarding the writes that depend on it');
+    }
   }
 }
 

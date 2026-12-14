@@ -167,7 +167,9 @@ export async function readGymBusyTimes(
   observationStartAt: string | null,
   knownUnboundedTime?: boolean,
 ): Promise<GymBusyTimes> {
-  if (!scope.timeZoneConfigured) return unavailableBusyTimes('zoneRequired', { startDate: null, endDate: null });
+  if (!scope.timeZoneConfigured) {
+    return unavailableBusyTimes('zoneRequired', { startDate: null, endDate: null });
+  }
   const [dates] = rowsFromResult<{ startDate: string; endDate: string }>(
     await tx.execute(sql`
       SELECT to_char(today - ${OBSERVATION_DAYS}::int, 'YYYY-MM-DD') AS "startDate",
@@ -175,7 +177,9 @@ export async function readGymBusyTimes(
       FROM (SELECT (${scope.asOf}::timestamptz AT TIME ZONE ${scope.timeZone})::date AS today) clock
     `),
   );
-  if (!observationStartAt || scope.boardIds.length === 0) return unavailableBusyTimes('historyUnavailable', dates);
+  if (!observationStartAt || scope.boardIds.length === 0) {
+    return unavailableBusyTimes('historyUnavailable', dates);
+  }
 
   const [{ calendarHourCount, ...summary }] = rowsFromResult<BusySummary>(
     await tx.execute(busySummarySql(scope, dates.startDate, dates.endDate, observationStartAt, knownUnboundedTime)),

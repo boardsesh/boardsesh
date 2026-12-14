@@ -173,7 +173,9 @@ async function moderate<Report>(work: () => Promise<Report>): Promise<Report> {
 }
 
 function adminId(ctx: ConnectionContext): string {
-  if (!ctx.userId) throw new GraphQLError('Sign in first.', { extensions: { code: 'UNAUTHENTICATED' } });
+  if (!ctx.userId) {
+    throw new GraphQLError('Sign in first.', { extensions: { code: 'UNAUTHENTICATED' } });
+  }
   return ctx.userId;
 }
 
@@ -195,7 +197,9 @@ async function verifiedDeveloperAddress(developerUserId: string): Promise<string
       and(eq(partnerDeveloperEmails.userId, users.id), eq(partnerDeveloperEmails.email, users.email)),
     )
     .where(eq(users.id, developerUserId));
-  if (!developer) return null;
+  if (!developer) {
+    return null;
+  }
   return developer.emailVerified !== null || developer.provenAt !== null ? developer.email : null;
 }
 
@@ -218,7 +222,9 @@ async function withinEmailCap(developerUserId: string): Promise<boolean> {
     );
     return true;
   } catch (error) {
-    if (error instanceof RateLimitError) return false;
+    if (error instanceof RateLimitError) {
+      return false;
+    }
     throw error;
   }
 }
@@ -229,7 +235,9 @@ async function withinEmailCap(developerUserId: string): Promise<boolean> {
  * happened. Logs name the action, never an address.
  */
 async function notifyDeveloper(developerUserId: string | null, notice: NoticeBody): Promise<void> {
-  if (!developerUserId) return;
+  if (!developerUserId) {
+    return;
+  }
   try {
     const developerEmail = await verifiedDeveloperAddress(developerUserId);
     if (!developerEmail) {
@@ -276,7 +284,9 @@ async function currentAddress(userId: string): Promise<string | null> {
 
 /** The bans an unban lifted, with the names of the admins who made them. */
 async function presentLiftedBans(liftedBans: readonly PartnerLiftedBan[]): Promise<AdminPartnerDeveloperBan[]> {
-  if (liftedBans.length === 0) return [];
+  if (liftedBans.length === 0) {
+    return [];
+  }
   const adminIds = [...new Set(liftedBans.map((ban) => ban.bannedBy))];
   const admins = await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, adminIds));
   const names = new Map(admins.map((admin) => [admin.id, admin.name]));
@@ -315,7 +325,9 @@ async function appOwner(clientId: string): Promise<string | null> {
     .from(oauthClient)
     .leftJoin(oauthAppPolicy, eq(oauthAppPolicy.clientId, oauthClient.clientId))
     .where(eq(oauthClient.clientId, clientId));
-  if (found) return found.policyOwner ?? found.registrant ?? null;
+  if (found) {
+    return found.policyOwner ?? found.registrant ?? null;
+  }
   // A deleted app keeps its audit rows; its owner is on them.
   const [audited] = await db
     .select({ ownerUserId: partnerAppSuspensionAudit.ownerUserId })

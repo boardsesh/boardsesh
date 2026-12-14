@@ -29,11 +29,15 @@ import { sendJson } from './http-utils';
 type Environment = Readonly<Record<string, string | undefined>>;
 export function currentStoreWebOAuthConfiguration(environment: Environment = process.env) {
   const mode = parseWebAuthMode(environment.CURRENT_STORE_WEB_OAUTH_MODE);
-  if (mode === 'legacy') return { mode } as const;
+  if (mode === 'legacy') {
+    return { mode } as const;
+  }
   const authority = currentStoreAuthorityConfiguration(environment);
   const rpcSecret = currentStoreRpcSecret(environment);
   const nextAuthSecret = environment.NEXTAUTH_SECRET;
-  if (!nextAuthSecret) throw new Error('Missing web OAuth actor key');
+  if (!nextAuthSecret) {
+    throw new Error('Missing web OAuth actor key');
+  }
   return { mode, authority, rpcSecret, nextAuthSecret } as const;
 }
 
@@ -49,8 +53,9 @@ function configurationForPath(requestUrl: string | undefined) {
       process.env.DEBUG_SQL === 'true' ||
       identityMirrorMode() !== 'off' ||
       parseCutoffEnforcement(process.env.AUTH_CUTOFF_ENFORCEMENT) !== 'enforce'
-    )
+    ) {
       throw new Error('Pre-enforcement OAuth unavailable');
+    }
     return { mode: 'pre-enforcement', rpcSecret: currentStoreRpcSecret(process.env), nextAuthSecret } as const;
   }
   return currentStoreWebOAuthConfiguration();
@@ -112,9 +117,13 @@ export async function handleCurrentStoreWebOAuth(
   let requestCommand: ReturnType<typeof parseCommand>;
   try {
     requestCommand = parseCommand(await readPrivateAuthCommand(request), configuration);
-    if (requestCommand.command.operation !== operation) throw new Error('Invalid OAuth operation');
+    if (requestCommand.command.operation !== operation) {
+      throw new Error('Invalid OAuth operation');
+    }
   } catch {
-    if (!response.destroyed) sendJson(response, 400, { error: 'invalid_request' });
+    if (!response.destroyed) {
+      sendJson(response, 400, { error: 'invalid_request' });
+    }
     return;
   }
   const { command, run } = requestCommand;

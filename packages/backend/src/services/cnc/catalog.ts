@@ -291,8 +291,12 @@ export const CNC_ALLOWED_ARTWORK_KINDS: readonly CncArtworkKind[] = ['text', 'sv
  * mime has to be added in both places or the two disagree about the same file.
  */
 export function artworkKindForMime(mime: string): CncArtworkKind | null {
-  if (mime === 'image/svg+xml') return 'svg';
-  if (mime === 'image/png') return 'png';
+  if (mime === 'image/svg+xml') {
+    return 'svg';
+  }
+  if (mime === 'image/png') {
+    return 'png';
+  }
   return null;
 }
 
@@ -431,7 +435,9 @@ export function validateCatalogOptions(entry: CncCatalogEntry, options: unknown)
       });
     }
   }
-  if (errors.length > 0) return { ok: false, errors };
+  if (errors.length > 0) {
+    return { ok: false, errors };
+  }
   return { ok: true, options: normalisedOptions };
 }
 
@@ -447,9 +453,13 @@ export function parseSetIds(setIds: string): number[] | null {
   const parsed: number[] = [];
   for (const segment of segments) {
     const trimmed = segment.trim();
-    if (!/^\d+$/.test(trimmed)) return null;
+    if (!/^\d+$/.test(trimmed)) {
+      return null;
+    }
     const setId = Number.parseInt(trimmed, 10);
-    if (parsed.includes(setId)) return null;
+    if (parsed.includes(setId)) {
+      return null;
+    }
     parsed.push(setId);
   }
   return parsed.length > 0 ? parsed : null;
@@ -499,9 +509,13 @@ export function validateSetIds(
   }
 
   for (const setId of allowedSetIds) {
-    if (submitted.has(setId)) continue;
+    if (submitted.has(setId)) {
+      continue;
+    }
     const isOptionalKicker = KICKER_SET_IDS.includes(setId) && entry.kickerOptional;
-    if (!isOptionalKicker) errors.push(`Set ${setId} is required for this size.`);
+    if (!isOptionalKicker) {
+      errors.push(`Set ${setId} is required for this size.`);
+    }
   }
 
   // A kicker is both panels or neither: one kicker set on its own would leave
@@ -514,7 +528,9 @@ export function validateSetIds(
     errors.push('A kicker needs both of its sets, or neither.');
   }
 
-  if (errors.length > 0) return { ok: false, errors };
+  if (errors.length > 0) {
+    return { ok: false, errors };
+  }
   return { ok: true, setIds: [...submitted].sort((left, right) => left - right) };
 }
 
@@ -530,8 +546,14 @@ export const CNC_KICKER_SET_IDS: readonly number[] = KICKER_SET_IDS;
  */
 export function describeBoard({ boardName, layoutId, sizeId }: CncBoardTuple): string {
   const entry = findCatalogEntry({ boardName, layoutId, sizeId });
-  if (!entry) return `${boardName} ${String(sizeId)}`;
-  if (boardName === 'kilter' && layoutId === KILTER_ORIGINAL_LAYOUT_ID) return `Kilter Original ${entry.label}`;
-  if (boardName === 'kilter' && layoutId === KILTER_HOMEWALL_LAYOUT_ID) return `Kilter Homewall ${entry.label}`;
+  if (!entry) {
+    return `${boardName} ${String(sizeId)}`;
+  }
+  if (boardName === 'kilter' && layoutId === KILTER_ORIGINAL_LAYOUT_ID) {
+    return `Kilter Original ${entry.label}`;
+  }
+  if (boardName === 'kilter' && layoutId === KILTER_HOMEWALL_LAYOUT_ID) {
+    return `Kilter Homewall ${entry.label}`;
+  }
   return `${boardName} ${entry.label}`;
 }

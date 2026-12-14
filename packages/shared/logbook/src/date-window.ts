@@ -31,13 +31,17 @@ const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
  */
 export function parseLocalIsoDate(value: string, dayOffset = 0): Date | null {
   const match = ISO_DATE_PATTERN.exec(value);
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   const year = Number(match[1]);
   const monthIndex = Number(match[2]) - 1;
   const day = Number(match[3]);
   const date = new Date(year, monthIndex, day);
   // The Date constructor rolls Feb 30 over to Mar 2; a real date round-trips.
-  if (date.getFullYear() !== year || date.getMonth() !== monthIndex || date.getDate() !== day) return null;
+  if (date.getFullYear() !== year || date.getMonth() !== monthIndex || date.getDate() !== day) {
+    return null;
+  }
   return dayOffset === 0 ? date : new Date(year, monthIndex, day + dayOffset);
 }
 
@@ -89,7 +93,9 @@ export function resolveLogbookDateRange(
     return { fromDate: filters.fromDate, toDate: filters.toDate };
   }
   const start = windowStart(filters.dateWindow, now);
-  if (!start) return { fromDate: '', toDate: '' };
+  if (!start) {
+    return { fromDate: '', toDate: '' };
+  }
   return { fromDate: localIsoDate(start), toDate: localIsoDate(now) };
 }
 
@@ -100,6 +106,8 @@ export function resolveLogbookDateRange(
 export function isLogbookDateFilterActive(
   filters: Pick<LogbookFilterState, 'dateWindow' | 'fromDate' | 'toDate'>,
 ): boolean {
-  if (filters.dateWindow === 'custom') return Boolean(filters.fromDate || filters.toDate);
+  if (filters.dateWindow === 'custom') {
+    return Boolean(filters.fromDate || filters.toDate);
+  }
   return filters.dateWindow !== 'any';
 }

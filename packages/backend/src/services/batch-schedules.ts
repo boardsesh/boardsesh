@@ -32,7 +32,9 @@ export function enabledBatchFamilies(
     .split(',')
     .map((name) => name.trim())
     .filter(Boolean);
-  if (names.includes('all')) return [];
+  if (names.includes('all')) {
+    return [];
+  }
   const unknown = names.filter((name) => !isBackgroundJobFamily(name));
   if (unknown.length) {
     throw new Error(
@@ -58,7 +60,9 @@ export function enabledBatchFamiliesOrNone(
   environment: Readonly<Record<string, string | undefined>> = process.env,
 ): ReadonlySet<BackgroundJobFamily> {
   const raw = environment.BATCH_FAMILIES_DISABLED;
-  if (requestPathFamilies && requestPathFamilies.raw === raw) return requestPathFamilies.families;
+  if (requestPathFamilies && requestPathFamilies.raw === raw) {
+    return requestPathFamilies.families;
+  }
   let families: ReadonlySet<BackgroundJobFamily>;
   try {
     families = new Set(enabledBatchFamilies(environment));
@@ -113,8 +117,11 @@ export async function runScheduleTick(
         singletonKey: request.singletonKey,
         role: request.role ?? schedule.role,
       });
-      if (accepted.alreadyQueued) summary.alreadyQueued++;
-      else summary.enqueued++;
+      if (accepted.alreadyQueued) {
+        summary.alreadyQueued++;
+      } else {
+        summary.enqueued++;
+      }
     } catch (error) {
       // One bad request must not starve the rest, and retrying the tick would
       // duplicate every job that did enqueue under a run-ID key. Log only a
@@ -129,7 +136,9 @@ export async function runScheduleTick(
   }
   logger.info('[batch-schedules] tick fanned out', { family: family.name, key, ...summary });
   // Nothing enqueued, so a pg-boss retry of the tick cannot duplicate work.
-  if (requests.length && summary.failed === requests.length) throw new Error('SCHEDULE_TICK_FAILED');
+  if (requests.length && summary.failed === requests.length) {
+    throw new Error('SCHEDULE_TICK_FAILED');
+  }
   return summary;
 }
 
@@ -162,7 +171,9 @@ async function sweepSchedules(boss: PgBoss, keepKeys: ReadonlySet<string>): Prom
   );
   const existingKeys = (await boss.getSchedules(BACKGROUND_SCHEDULE_QUEUE)).map((existing) => existing.key);
   for (const key of new Set([...registeredKeys, ...existingKeys])) {
-    if (!keepKeys.has(key)) await boss.unschedule(BACKGROUND_SCHEDULE_QUEUE, key);
+    if (!keepKeys.has(key)) {
+      await boss.unschedule(BACKGROUND_SCHEDULE_QUEUE, key);
+    }
   }
 }
 
@@ -171,14 +182,19 @@ export async function startBatchSchedules(
   database: DbInstance,
   environment: Readonly<Record<string, string | undefined>> = process.env,
 ): Promise<void> {
-  if (environment.BATCH_FAMILIES_ENABLED !== undefined)
+  if (environment.BATCH_FAMILIES_ENABLED !== undefined) {
     logger.warn(
       '[batch-schedules] BATCH_FAMILIES_ENABLED is retired and ignored; every family runs unless BATCH_FAMILIES_DISABLED names it',
     );
+  }
   let enabledFamilies: Set<string>;
   try {
     enabledFamilies = new Set<string>(enabledBatchFamilies(environment));
-    for (const family of allFamilies()) if (enabledFamilies.has(family.name)) assertScheduleRoles(family);
+    for (const family of allFamilies()) {
+      if (enabledFamilies.has(family.name)) {
+        assertScheduleRoles(family);
+      }
+    }
   } catch (error) {
     // A typo must not leave last boot's schedules firing into a queue nobody
     // consumes: remove them all, then let the caller log the error.
@@ -199,9 +215,13 @@ export async function startBatchSchedules(
     );
   }
   // With nothing enabled there is nothing to fan out: no poller, no behaviour change.
-  if (!enabledFamilies.size) return;
+  if (!enabledFamilies.size) {
+    return;
+  }
   await boss.work(BACKGROUND_SCHEDULE_QUEUE, { localConcurrency: 1, batchSize: 1 }, async ([job]) => {
-    if (job) await runScheduleTick(boss, database, enabledFamilies, job.data);
+    if (job) {
+      await runScheduleTick(boss, database, enabledFamilies, job.data);
+    }
   });
   logger.info('[batch-schedules] started', { families: [...enabledFamilies], schedules: enabledKeys.size });
 }

@@ -76,7 +76,9 @@ function signOutRequest(payload: WebSessionSignOutCommand['payload']): WebSessio
  */
 function bridgeKeys() {
   const nextAuthSecret = process.env.NEXTAUTH_SECRET;
-  if (!nextAuthSecret) throw new Error('Web session authority unavailable');
+  if (!nextAuthSecret) {
+    throw new Error('Web session authority unavailable');
+  }
   return { nextAuthSecret, tokenKey: bridgeTokenKeyFromEnvironment(process.env) };
 }
 
@@ -136,7 +138,9 @@ export async function handleCurrentStoreWebSession(
   const body = await readPrivateAuthCommand(request).catch(() => undefined);
   const parsed = COMMAND_SCHEMAS[operation].safeParse(body);
   if (!parsed.success || !isWebPasswordCommandFresh(parsed.data.issuedAt)) {
-    if (!response.destroyed) sendJson(response, 400, { error: 'invalid_request' });
+    if (!response.destroyed) {
+      sendJson(response, 400, { error: 'invalid_request' });
+    }
     return;
   }
   const command = parsed.data;
@@ -202,7 +206,9 @@ export async function handleCurrentStoreWebSession(
       // After AUTH_LEGACY_BRIDGE_UNTIL the bridge is over: denied, nothing read or written.
       // Unset or not a time throws here and answers 503, never a denial: no open-ended bridge.
       const until = legacyBridgeUntil(process.env);
-      if (until === undefined) throw new Error('Web bridge has no end date');
+      if (until === undefined) {
+        throw new Error('Web bridge has no end date');
+      }
       const bridged =
         Date.now() >= until.getTime()
           ? ({ status: 'denied' } as const)

@@ -105,7 +105,9 @@ export function reportJobQueueError(error: unknown, options: { owner: 'backend' 
   const diagnostics = { ...jobQueueErrorDiagnostics(error), owner: options.owner, poolSize: options.poolSize };
   // Message-only logging bypasses the Winston Sentry transport; the scoped capture below is the only event.
   logger.error('[job-queue] connection or execution failed', diagnostics);
-  if (!isProductionSentryEnvironment()) return;
+  if (!isProductionSentryEnvironment()) {
+    return;
+  }
   try {
     Sentry.withScope((scope) => {
       scope.setTag('source', 'job-queue');

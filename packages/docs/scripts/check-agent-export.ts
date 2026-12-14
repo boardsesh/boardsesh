@@ -33,8 +33,9 @@ export async function checkAgentExport(output: string): Promise<void> {
         'Never ask for Boardsesh passwords.',
         'The first sync is a staged full replacement.',
         'A 401 gets one refresh;',
-      ])
+      ]) {
         assert.ok(!markdown.includes(detail), `Unavailable partner instruction was exported: ${detail}`);
+      }
     }
   }
   for (const slug of GUIDE_SLUGS) {
@@ -68,13 +69,15 @@ export async function checkAgentExport(output: string): Promise<void> {
         'session.deleted',
         'replace the stored token pair',
         'primary view must visibly credit Boardsesh',
-      ])
+      ]) {
         assert.ok(markdown.includes(instruction), `Missing sync safety instruction: ${instruction}`);
+      }
     }
   }
   if (isPagePublished(['developers'])) {
-    for (const sample of [AUTHORIZE_SAMPLE, TOKEN_SAMPLE, TOKEN_RESPONSE_SAMPLE, SYNC_SAMPLE])
+    for (const sample of [AUTHORIZE_SAMPLE, TOKEN_SAMPLE, TOKEN_RESPONSE_SAMPLE, SYNC_SAMPLE]) {
       assert.ok(full.includes(sample), 'Full agent document lost a shared code sample');
+    }
   }
   if (isPagePublished(['api', 'partner'])) {
     const marker = 'Source: https://docs.boardsesh.com/en/api/partner/operations/post-v1-workouts';
@@ -94,7 +97,9 @@ export async function checkAgentExport(output: string): Promise<void> {
     assert.equal(object(object(fields.blocks).items).$ref, '#/components/schemas/WorkoutBlock');
     assert.ok(object(schemas.WorkoutBlock).oneOf, 'Nested workout block schema is missing');
   }
-  if (DEVELOPER_DOCS_PUBLICATION === 'invitation') assert.match(index, /Registration is invite-only/);
+  if (DEVELOPER_DOCS_PUBLICATION === 'invitation') {
+    assert.match(index, /Registration is invite-only/);
+  }
   if (DEVELOPER_DOCS_PUBLICATION === 'open') {
     assert.match(index, /Registration is open/);
     assert.match(index, /confirm your email in the developer console/);

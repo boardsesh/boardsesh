@@ -21,7 +21,9 @@ export function operatorConnectionOptions(
     idleInTransactionTimeoutMs: 10000,
     maxLifetimeSeconds: 120,
   });
-  if (!confirmHost || options.host !== confirmHost) throw new Error('HOST_CONFIRMATION_REQUIRED');
+  if (!confirmHost || options.host !== confirmHost) {
+    throw new Error('HOST_CONFIRMATION_REQUIRED');
+  }
   return {
     ...options,
     // The LOGIN's qualification compares name[] arrays, which postgres.js parses
@@ -55,8 +57,12 @@ export function parseOperatorArguments(
   const arguments_ = argumentsWithBoundary[0] === '--' ? argumentsWithBoundary.slice(1) : argumentsWithBoundary;
   const named = !!arguments_[0] && !arguments_[0].startsWith('--');
   const command = named ? arguments_[0] : commands[0];
-  if (!commands.includes(command)) throw new Error('INVALID_ARGUMENTS');
-  if (!named && writeCommands.includes(command)) throw new Error('WRITE_COMMAND_REQUIRED');
+  if (!commands.includes(command)) {
+    throw new Error('INVALID_ARGUMENTS');
+  }
+  if (!named && writeCommands.includes(command)) {
+    throw new Error('WRITE_COMMAND_REQUIRED');
+  }
   const options = new Map<string, string>();
   const start = named ? 1 : 0;
   for (let index = start; index < arguments_.length; index += 2) {
@@ -67,12 +73,15 @@ export function parseOperatorArguments(
       !argument ||
       argument.startsWith('--') ||
       options.has(flag)
-    )
+    ) {
       throw new Error('INVALID_ARGUMENTS');
+    }
     options.set(flag, argument);
   }
   const confirmHost = options.get('--confirm-host');
-  if (!confirmHost) throw new Error('HOST_CONFIRMATION_REQUIRED');
+  if (!confirmHost) {
+    throw new Error('HOST_CONFIRMATION_REQUIRED');
+  }
   return {
     command,
     options,

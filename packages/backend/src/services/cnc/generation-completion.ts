@@ -46,7 +46,9 @@ export async function verifyCncGenerationOutput(
   signal.throwIfAborted();
   const preview = order.status === 'preview_generating';
   const expectedKey = preview ? cncPreviewOutputKey(order) : cncPackOutputKey(order);
-  if (completion.zipKey !== expectedKey) throw new CncGenerationOutputError('CNC_OUTPUT_KEY_MISMATCH');
+  if (completion.zipKey !== expectedKey) {
+    throw new CncGenerationOutputError('CNC_OUTPUT_KEY_MISMATCH');
+  }
   const metadata = await getS3ObjectMetadataStrict('private', expectedKey, { signal });
   if (!metadata || metadata.contentLength !== completion.sizeBytes) {
     throw new CncGenerationOutputError('CNC_OUTPUT_UPLOAD_INCOMPLETE');
@@ -64,9 +66,13 @@ export async function verifyCncGenerationOutput(
     signal.throwIfAborted();
     for await (const chunk of object.stream) {
       signal.throwIfAborted();
-      if (!(chunk instanceof Uint8Array)) throw new CncGenerationOutputError('CNC_OUTPUT_INVALID_BYTES');
+      if (!(chunk instanceof Uint8Array)) {
+        throw new CncGenerationOutputError('CNC_OUTPUT_INVALID_BYTES');
+      }
       bytes += chunk.byteLength;
-      if (bytes > completion.sizeBytes) throw new CncGenerationOutputError('CNC_OUTPUT_SIZE_MISMATCH');
+      if (bytes > completion.sizeBytes) {
+        throw new CncGenerationOutputError('CNC_OUTPUT_SIZE_MISMATCH');
+      }
       hash.update(chunk);
     }
   } finally {
@@ -77,7 +83,9 @@ export async function verifyCncGenerationOutput(
     throw new CncGenerationOutputError('CNC_OUTPUT_SHA256_MISMATCH');
   }
   const previewKeys = completion.previewKeys ?? [];
-  if (!preview && previewKeys.length) throw new CncGenerationOutputError('CNC_FULL_HAS_PREVIEW_OBJECTS');
+  if (!preview && previewKeys.length) {
+    throw new CncGenerationOutputError('CNC_FULL_HAS_PREVIEW_OBJECTS');
+  }
   if (preview) {
     if (!previewKeys.length || completion.fingerprintManifest != null) {
       throw new CncGenerationOutputError('CNC_PREVIEW_INVALID_MANIFEST');
@@ -216,7 +224,9 @@ export async function announceCncGenerationComplete(
       const delivered = options.bounded
         ? await sendCncPackReadyEmail(input, { bounded: true })
         : await sendCncPackReadyEmail(input);
-      if (delivered === false) sent = false;
+      if (delivered === false) {
+        sent = false;
+      }
     } catch {
       sent = false;
       logger.warn('[cnc-worker] pack-ready email failed', { orderId: order.id });

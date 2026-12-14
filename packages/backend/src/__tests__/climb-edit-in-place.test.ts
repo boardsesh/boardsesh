@@ -41,7 +41,9 @@ vi.mock('../storage/s3', () => ({
   uploadToS3: vi.fn(async (_bucket: string, _body: Buffer, key: string) => ({ key })),
   copyObjectBetweenBuckets: vi.fn(
     async (_source: string, sourceKey: string, _destination: string, destinationKey: string) => {
-      if (!storedPhotoMetadata.has(sourceKey)) return null;
+      if (!storedPhotoMetadata.has(sourceKey)) {
+        return null;
+      }
       publicBucketObjects.set(destinationKey, sourceKey);
       return { key: destinationKey };
     },
@@ -293,7 +295,9 @@ async function statsOf(boardType: string, climbUuid: string, angle = 40): Promis
     FROM board_climb_stats
     WHERE board_type = ${boardType} AND climb_uuid = ${climbUuid} AND angle = ${angle}
   `)) as unknown as Array<Record<keyof StatsRow, string | number | Date | null>>;
-  if (!row) return undefined;
+  if (!row) {
+    return undefined;
+  }
   return {
     ascensionist_count: Number(row.ascensionist_count),
     boardsesh_ascensionist_count: Number(row.boardsesh_ascensionist_count),

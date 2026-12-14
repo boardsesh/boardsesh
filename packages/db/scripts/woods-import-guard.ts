@@ -28,7 +28,9 @@ export function resolveWoodsImportDecision(
   databaseUrl: string,
   allowRemoteEnvValue: string | undefined,
 ): WoodsImportDecision {
-  if (isLocalDatabaseUrl(databaseUrl)) return 'local';
+  if (isLocalDatabaseUrl(databaseUrl)) {
+    return 'local';
+  }
   return allowRemoteEnvValue === '1' ? 'remote-allowed' : 'remote-refused';
 }
 
@@ -45,7 +47,9 @@ export function resolveWoodsImportDecision(
 export function assertWoodsImportAllowed(databaseUrl: string, scriptLabel: string): void {
   const decision = resolveWoodsImportDecision(databaseUrl, process.env[WOODS_IMPORT_ALLOW_REMOTE_ENV_VAR]);
 
-  if (decision === 'local') return;
+  if (decision === 'local') {
+    return;
+  }
 
   if (decision === 'remote-allowed') {
     console.warn(

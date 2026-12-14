@@ -43,7 +43,9 @@ async function followRequest(recipientId: string, requester?: string) {
   const requesterId = requester ?? (await user());
   await db.insert(schema.userFollowRequests).values({ requesterId, recipientId }).onConflictDoNothing();
   const notificationUuid = await writeFollowRequestNotification(requesterId, recipientId);
-  if (!notificationUuid) throw new Error('Expected a new follow request notice');
+  if (!notificationUuid) {
+    throw new Error('Expected a new follow request notice');
+  }
   return { recipientId, requesterId, notificationUuid };
 }
 
@@ -75,7 +77,9 @@ async function boardRequest(recipientId: string, requestedBoard?: string, reques
   const requesterId = requester ?? (await user());
   await db.insert(schema.resourceGrants).values({ kind: 'board', resourceId: boardUuid, userId: requesterId });
   const notificationUuid = await notifyBoardAccessRequested(requesterId, recipientId, boardUuid);
-  if (!notificationUuid) throw new Error('Expected a new board request notice');
+  if (!notificationUuid) {
+    throw new Error('Expected a new board request notice');
+  }
   return { recipientId, requesterId, boardUuid, notificationUuid };
 }
 

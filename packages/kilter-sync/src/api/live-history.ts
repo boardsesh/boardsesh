@@ -26,27 +26,43 @@ export class KilterLiveError extends KilterApiError {
 
 /** UTC with six fractional digits: stable identity and chronological sorting. */
 export function normalizeKilterDisplayTime(timestamp: unknown): string | null {
-  if (typeof timestamp !== 'string') return null;
+  if (typeof timestamp !== 'string') {
+    return null;
+  }
   const match = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}(?::?\d{2})?)$/.exec(timestamp);
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   const fraction = (match[3] ?? '').padEnd(6, '0');
   const zone = match[4].length === 3 ? `${match[4]}:00` : match[4];
   const instant = new Date(`${match[1]}T${match[2]}.${fraction.slice(0, 3)}${zone}`);
-  if (!Number.isFinite(instant.getTime())) return null;
+  if (!Number.isFinite(instant.getTime())) {
+    return null;
+  }
   return instant.toISOString().replace(/\.(\d{3})Z$/, `.$1${fraction.slice(3)}Z`);
 }
 
 export function parseKilterLiveHistory(response: unknown, selection: KilterWallSelection): KilterLiveDisplay[] {
-  if (!Array.isArray(response)) throw new KilterApiError('unknown', 'Kilter live history is not an array');
+  if (!Array.isArray(response)) {
+    throw new KilterApiError('unknown', 'Kilter live history is not an array');
+  }
   const displays = new Map<string, KilterLiveDisplay>();
   for (const entry of response as unknown[]) {
-    if (!entry || typeof entry !== 'object') continue;
+    if (!entry || typeof entry !== 'object') {
+      continue;
+    }
     const fields = entry as Record<string, unknown>;
-    if (fields.isDeleted === true || fields.recentlyDisplayedReported === true) continue;
-    if (typeof fields.climbUuid !== 'string' || !fields.climbUuid.trim()) continue;
+    if (fields.isDeleted === true || fields.recentlyDisplayedReported === true) {
+      continue;
+    }
+    if (typeof fields.climbUuid !== 'string' || !fields.climbUuid.trim()) {
+      continue;
+    }
     const displayedAt = normalizeKilterDisplayTime(fields.recentlyDisplayedAt);
     const angle = fields.derivativeAngle ?? fields.angle;
-    if (!displayedAt || typeof angle !== 'number' || !Number.isInteger(angle) || angle < 0 || angle > 90) continue;
+    if (!displayedAt || typeof angle !== 'number' || !Number.isInteger(angle) || angle < 0 || angle > 90) {
+      continue;
+    }
     const upstreamId = fields.recentlyDisplayedClimbId;
     const identity =
       typeof upstreamId === 'number' && Number.isSafeInteger(upstreamId) && upstreamId >= 0

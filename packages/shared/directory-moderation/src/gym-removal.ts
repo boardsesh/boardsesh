@@ -27,8 +27,12 @@ export type GymDeleteState = {
 export type GymRemovalOffer = { kind: 'delete' } | { kind: 'ask'; blocker: GymDeleteBlockerValue } | null;
 
 export function gymRemovalOffer(state: GymDeleteState | null | undefined): GymRemovalOffer {
-  if (!state) return null;
-  if (state.canDelete) return { kind: 'delete' };
+  if (!state) {
+    return null;
+  }
+  if (state.canDelete) {
+    return { kind: 'delete' };
+  }
   if (state.deleteBlocker && (GYM_DELETE_BLOCKERS as readonly string[]).includes(state.deleteBlocker)) {
     return { kind: 'ask', blocker: state.deleteBlocker };
   }

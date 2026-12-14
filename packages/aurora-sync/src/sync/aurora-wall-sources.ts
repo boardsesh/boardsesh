@@ -26,7 +26,9 @@ export function buildAuroraWallSourceMappings(
   const recordsByKey = new Map(records.map((record) => [record.sourceKey, record]));
   const mappings = new Map<string, AuroraWallSourceMapping>();
   for (const { pin, user } of pins) {
-    if (!user || user.id !== pin.id) continue;
+    if (!user || user.id !== pin.id) {
+      continue;
+    }
     const walls = [...(user.walls ?? [])].sort(
       (first, second) =>
         (first.created_at ?? '').localeCompare(second.created_at ?? '') || first.uuid.localeCompare(second.uuid),
@@ -95,7 +97,9 @@ export function buildAuroraSerialWitnesses(
   const databaseId = (input: unknown): input is number =>
     typeof input === 'number' && Number.isInteger(input) && input > 0 && input <= 2_147_483_647;
   for (const { pin, user } of pins) {
-    if (!user || user.id !== pin.id || !databaseId(pin.id)) continue;
+    if (!user || user.id !== pin.id || !databaseId(pin.id)) {
+      continue;
+    }
     for (const wall of user.walls ?? []) {
       if (
         !identifier(wall.uuid) ||
@@ -104,8 +108,9 @@ export function buildAuroraSerialWitnesses(
         !databaseId(wall.product_size_id) ||
         !Array.isArray(wall.set_ids) ||
         !wall.set_ids.every(databaseId)
-      )
+      ) {
         continue;
+      }
       const sourceKey = `aurora-observation:${board}:${pin.id}:${wall.uuid}:${wall.serial_number}`;
       witnesses.set(sourceKey, {
         sourceKey,
@@ -138,7 +143,9 @@ export async function syncAuroraWallSources(
       ...missingGymIds,
     ]),
   ];
-  if (!fetchedGymIds.length) return;
+  if (!fetchedGymIds.length) {
+    return;
+  }
   const candidates = buildAuroraWallSourceMappings(board, pins, records);
   const candidateUuids = candidates.map((mapping) => mapping.sourceBoardUuid);
   await db.transaction(async (transaction) => {

@@ -49,7 +49,9 @@ export type HoldDisplayColorInput = Pick<HoldStateInfo, 'color' | 'displayColor'
  * last resort here only because Kilter's entries carry no `displayColor`.
  */
 export function getHoldDisplayColor(info: HoldDisplayColorInput, mode: BoardRenderMode): string {
-  if (mode === 'aura' && info.boardseshDisplayColor) return info.boardseshDisplayColor;
+  if (mode === 'aura' && info.boardseshDisplayColor) {
+    return info.boardseshDisplayColor;
+  }
   return info.displayColor ?? info.color;
 }
 
@@ -325,7 +327,9 @@ export type FrameSegment = {
  * segment is the hold frame described above and is kept.
  */
 export function parseFramesSegments(frames: string): FrameSegment[] {
-  if (!frames) return [];
+  if (!frames) {
+    return [];
+  }
   return frames
     .split(',')
     .map((segment, index) =>
@@ -378,7 +382,9 @@ export function accumulateFramesToMaps(frames: string, board: BoardName): LitUpH
   let accumulator: LitUpHoldsMap = {};
   for (const [index, segment] of segments.entries()) {
     // An absolute frame restates the whole lit set, so nothing carries over.
-    if (segment.absolute && index > 0) accumulator = {};
+    if (segment.absolute && index > 0) {
+      accumulator = {};
+    }
     for (const token of tokeniseFrameDelta(segment.body)) {
       if (token.kind === 'off') {
         delete accumulator[token.holdId];
@@ -422,7 +428,9 @@ export function accumulatedMapsToFrameStrings(maps: LitUpHoldsMap[], board: Boar
     let out = '';
     for (const [holdIdKey, hold] of Object.entries(map)) {
       const code = stateToCode?.[hold.state];
-      if (code === undefined) continue;
+      if (code === undefined) {
+        continue;
+      }
       out += `p${holdIdKey}r${code}`;
     }
     return out;
@@ -458,7 +466,9 @@ export function encodeMapsToFramesString(maps: LitUpHoldsMap[], board: BoardName
       })
       .join('');
 
-  if (maps.length === 0) return '';
+  if (maps.length === 0) {
+    return '';
+  }
 
   const segments = [encodeAbsolute(maps[0])];
   for (let index = 1; index < maps.length; index += 1) {
@@ -467,14 +477,22 @@ export function encodeMapsToFramesString(maps: LitUpHoldsMap[], board: BoardName
     const tokens: string[] = [];
 
     for (const holdId of Object.keys(previous)) {
-      if (!(Number(holdId) in current)) tokens.push(`x${holdId}`);
+      if (!(Number(holdId) in current)) {
+        tokens.push(`x${holdId}`);
+      }
     }
     for (const [holdId, hold] of Object.entries(current)) {
-      if (hold.state === 'OFF') continue;
+      if (hold.state === 'OFF') {
+        continue;
+      }
       const previousHold = previous[Number(holdId)];
-      if (previousHold?.state === hold.state) continue;
+      if (previousHold?.state === hold.state) {
+        continue;
+      }
       const code = stateToCode?.[hold.state];
-      if (code === undefined) continue;
+      if (code === undefined) {
+        continue;
+      }
       tokens.push(`p${holdId}r${code}`);
     }
 
@@ -517,14 +535,20 @@ export type ClimbHoldRow = { holdId: number; holdState: HoldState };
  * climb would score differently on the phone and on the web.
  */
 export function parseFramesToHoldRows(board: BoardName, frames: string | null | undefined): ClimbHoldRow[] {
-  if (!frames) return [];
+  if (!frames) {
+    return [];
+  }
   const rows: ClimbHoldRow[] = [];
   const seen = new Set<number>();
   for (const frameMap of accumulateFramesToMaps(frames, board)) {
     for (const [holdIdKey, hold] of Object.entries(frameMap)) {
-      if (isSentinelHoldState(hold.state)) continue;
+      if (isSentinelHoldState(hold.state)) {
+        continue;
+      }
       const holdId = Number(holdIdKey);
-      if (!Number.isFinite(holdId) || seen.has(holdId)) continue;
+      if (!Number.isFinite(holdId) || seen.has(holdId)) {
+        continue;
+      }
       seen.add(holdId);
       rows.push({ holdId, holdState: hold.state });
     }
@@ -559,12 +583,19 @@ function unionRoleCodes(frames: string): Map<number, HoldCode> {
   let litCodes = new Map<number, HoldCode>();
   for (const [index, segment] of parseFramesSegments(frames).entries()) {
     // An absolute frame restates the whole lit set, so nothing carries over.
-    if (segment.absolute && index > 0) litCodes = new Map();
-    for (const token of tokeniseFrameDelta(segment.body)) {
-      if (token.kind === 'off') litCodes.delete(token.holdId);
-      else litCodes.set(token.holdId, token.roleCode);
+    if (segment.absolute && index > 0) {
+      litCodes = new Map();
     }
-    for (const [holdId, roleCode] of litCodes) union.set(holdId, roleCode);
+    for (const token of tokeniseFrameDelta(segment.body)) {
+      if (token.kind === 'off') {
+        litCodes.delete(token.holdId);
+      } else {
+        litCodes.set(token.holdId, token.roleCode);
+      }
+    }
+    for (const [holdId, roleCode] of litCodes) {
+      union.set(holdId, roleCode);
+    }
   }
   return union;
 }
@@ -587,16 +618,23 @@ function unionRoleCodes(frames: string): Map<number, HoldCode> {
  * Unknown codes and roles outside the legend (AUX) are not counted.
  */
 export function summarizeHoldRoles(board: BoardName, frames: string | null | undefined): HoldRoleSummary[] {
-  if (!frames) return [];
+  if (!frames) {
+    return [];
+  }
   const entries = new Map<string, HoldRoleSummary>();
   for (const roleCode of unionRoleCodes(frames).values()) {
     const stateInfo = HOLD_STATE_MAP[board]?.[roleCode];
-    if (!stateInfo || !isHoldLegendRole(stateInfo.name)) continue;
+    if (!stateInfo || !isHoldLegendRole(stateInfo.name)) {
+      continue;
+    }
     const color = getHoldDisplayColor(stateInfo, 'aura');
     const key = `${stateInfo.name}:${color}`;
     const entry = entries.get(key);
-    if (entry) entry.count += 1;
-    else entries.set(key, { role: stateInfo.name, count: 1, color });
+    if (entry) {
+      entry.count += 1;
+    } else {
+      entries.set(key, { role: stateInfo.name, count: 1, color });
+    }
   }
   const summaries = [...entries.values()];
   return HOLD_LEGEND_ROLES.flatMap((role) => summaries.filter((summary) => summary.role === role));
@@ -642,14 +680,20 @@ export function convertLitUpHoldsStringToMap(litUpHolds: string, board: BoardNam
  */
 export function flattenFramesToUnion(maps: LitUpHoldsMap[]): LitUpHoldsMap {
   const union: LitUpHoldsMap = {};
-  for (const map of maps) Object.assign(union, map);
+  for (const map of maps) {
+    Object.assign(union, map);
+  }
   return union;
 }
 
 /** Collapse a possibly multi-frame frames string to one static snapshot. */
 export function toFlatFrames(frames: string | null | undefined, board: BoardName): string {
-  if (!frames) return '';
-  if (!frames.includes(',') && !frames.includes('x')) return frames;
+  if (!frames) {
+    return '';
+  }
+  if (!frames.includes(',') && !frames.includes('x')) {
+    return frames;
+  }
   const union = flattenFramesToUnion(accumulateFramesToMaps(frames, board));
   return accumulatedMapsToFrameStrings([union], board)[0] ?? '';
 }

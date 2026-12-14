@@ -24,11 +24,14 @@ export function parsePlacesSource(
         return [fields[0], fields[1]];
       }),
   );
-  if (!countryNames.get('AU') || !regionNames.get('AU.02'))
+  if (!countryNames.get('AU') || !regionNames.get('AU.02')) {
     throw new Error('Incomplete GeoNames country or region source');
+  }
   const rows = new Map<number, typeof places.$inferInsert>();
   for (const line of cities.split('\n')) {
-    if (!line.trim()) continue;
+    if (!line.trim()) {
+      continue;
+    }
     const fields = line.split('\t');
     const [rawId, name, asciiName, aliases, rawLatitude, rawLongitude] = fields;
     const id = Number(rawId);
@@ -68,6 +71,8 @@ export function parsePlacesSource(
       searchText: normalizePlaceSearch([name, asciiName, aliases, region, country, countryCode].join(' ')),
     });
   }
-  if (rows.size === 0) throw new Error('Empty GeoNames city source');
+  if (rows.size === 0) {
+    throw new Error('Empty GeoNames city source');
+  }
   return [...rows.values()];
 }

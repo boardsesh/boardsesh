@@ -88,7 +88,9 @@ export function describeSkip(skip: ClimbIngestSkip): string {
  */
 export function summarizeSkipReasons(skips: ClimbIngestSkip[]): Array<{ reason: KilterSkipReason; count: number }> {
   const counts = new Map<KilterSkipReason, number>();
-  for (const skip of skips) counts.set(skip.reason, (counts.get(skip.reason) ?? 0) + 1);
+  for (const skip of skips) {
+    counts.set(skip.reason, (counts.get(skip.reason) ?? 0) + 1);
+  }
   return [...counts.entries()]
     .map(([reason, count]) => ({ reason, count }))
     .sort((left, right) => right.count - left.count || left.reason.localeCompare(right.reason));
@@ -184,9 +186,15 @@ export type BacklogQuery = {
 /** Read the backlog for the `kilter-sync backlog` report. */
 export async function loadBacklog(db: DrizzleDb, query: BacklogQuery) {
   const filters = [eq(boardClimbIngestSkips.boardType, query.boardType)];
-  if (!query.includeResolved) filters.push(isNull(boardClimbIngestSkips.resolvedAt));
-  if (!query.includeRejected) filters.push(isNull(boardClimbIngestSkips.rejectedAt));
-  if (query.reason) filters.push(eq(boardClimbIngestSkips.reason, query.reason));
+  if (!query.includeResolved) {
+    filters.push(isNull(boardClimbIngestSkips.resolvedAt));
+  }
+  if (!query.includeRejected) {
+    filters.push(isNull(boardClimbIngestSkips.rejectedAt));
+  }
+  if (query.reason) {
+    filters.push(eq(boardClimbIngestSkips.reason, query.reason));
+  }
 
   return db
     .select({
@@ -255,7 +263,9 @@ async function updateRejection(
         ),
       )
       .returning({ climbUuid: boardClimbIngestSkips.climbUuid });
-    for (const row of rows) matchedUuids.push(row.climbUuid);
+    for (const row of rows) {
+      matchedUuids.push(row.climbUuid);
+    }
   });
   return matchedUuids;
 }
@@ -271,7 +281,9 @@ export function findUnmatchedClimbUuids(requestedUuids: string[], matchedUuids: 
   const seenLower = new Set<string>();
   for (const uuid of requestedUuids) {
     const lowerUuid = uuid.toLowerCase();
-    if (matchedLower.has(lowerUuid) || seenLower.has(lowerUuid)) continue;
+    if (matchedLower.has(lowerUuid) || seenLower.has(lowerUuid)) {
+      continue;
+    }
     seenLower.add(lowerUuid);
     unmatchedUuids.push(uuid);
   }
@@ -291,7 +303,9 @@ export type BacklogStatusRow = {
  */
 export function describeBacklogStatus(row: BacklogStatusRow): string {
   const parts: string[] = [];
-  if (row.resolvedAt) parts.push(`resolved ${row.resolvedAt.toISOString()}`);
+  if (row.resolvedAt) {
+    parts.push(`resolved ${row.resolvedAt.toISOString()}`);
+  }
   if (row.rejectedAt) {
     parts.push(`rejected ${row.rejectedAt.toISOString()}${row.rejectedReason ? `: ${row.rejectedReason}` : ''}`);
   }

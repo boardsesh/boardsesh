@@ -16,7 +16,9 @@ for (const [id, document] of Object.entries(documents)) {
   await mkdir(directory, { recursive: true });
   // This directory contains generated output only; remove stale operation pages.
   for (const filename of await readdir(directory)) {
-    if (filename.endsWith('.mdx') || filename.startsWith('meta.')) await rm(join(directory, filename));
+    if (filename.endsWith('.mdx') || filename.startsWith('meta.')) {
+      await rm(join(directory, filename));
+    }
   }
   const input = createOpenAPI({ input: { [id]: `./public/openapi-${id}.json` } });
   await generateFiles({
@@ -25,7 +27,9 @@ for (const [id, document] of Object.entries(documents)) {
     per: 'operation',
     groupBy: 'none',
     name: (entry) => {
-      if (entry.type !== 'operation') throw new Error('Only REST operations belong in this reference.');
+      if (entry.type !== 'operation') {
+        throw new Error('Only REST operations belong in this reference.');
+      }
       return operationSlug(entry.item.method, entry.item.path);
     },
     frontmatter: (title, description) => ({ title, description: description ?? title }),
@@ -35,16 +39,26 @@ for (const [id, document] of Object.entries(documents)) {
       const slugs = new Set<string>();
       for (const file of files) {
         const props = /<OpenAPIPage document="([^"]+)" operations=\{(\[[^\n]+\])\}/.exec(file.content);
-        if (!props) throw new Error(`Fumadocs did not emit an operation for ${file.path}`);
+        if (!props) {
+          throw new Error(`Fumadocs did not emit an operation for ${file.path}`);
+        }
         const operations = JSON.parse(props[2]) as { method: string; path: string }[];
-        if (operations.length !== 1) throw new Error(`Expected one operation in ${file.path}`);
-        if (slugs.has(file.path)) throw new Error(`Duplicate API operation path: ${file.path}`);
+        if (operations.length !== 1) {
+          throw new Error(`Expected one operation in ${file.path}`);
+        }
+        if (slugs.has(file.path)) {
+          throw new Error(`Duplicate API operation path: ${file.path}`);
+        }
         slugs.add(file.path);
         const operation = operations[0];
         let banner = /^---\n[\s\S]*?\n---/.exec(file.content)?.[0];
-        if (!banner) throw new Error(`Missing API metadata for ${file.path}`);
+        if (!banner) {
+          throw new Error(`Missing API metadata for ${file.path}`);
+        }
         const entry = this.generatedEntries[id].find((entry) => entry.path === file.path);
-        if (!entry) throw new Error(`Missing generated operation entry for ${file.path}`);
+        if (!entry) {
+          throw new Error(`Missing generated operation entry for ${file.path}`);
+        }
         banner = banner.replace(
           /^title:.*$/m,
           `title: ${JSON.stringify(`${entry.info.title} (${operation.method.toUpperCase()} ${operation.path})`)}`,

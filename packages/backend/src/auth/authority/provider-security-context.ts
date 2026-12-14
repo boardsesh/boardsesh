@@ -83,8 +83,9 @@ export function providerWebSessionIntentHash(intentHash: string): string {
  * first; this refusal tells it to, apart from a missing reauthentication.
  */
 export function requireCanonicalProviderActor(actor: CapturedProviderActor): { readonly token: string } {
-  if (actor.credential.kind !== 'canonical-token')
+  if (actor.credential.kind !== 'canonical-token') {
     throw new ProviderSecurityRefusal('canonical_session_required', 'canonical_session_required');
+  }
   return { token: actor.credential.token };
 }
 /** A web session has no browser version; the NOT NULL column holds this. */
@@ -101,8 +102,9 @@ export function captureProviderActor(
     expectedUserId: actor.expectedUserId,
     expectedAuthSessionId: actor.expectedAuthSessionId,
   });
-  if (presented.kind === 'legacy-jwe' && !legacySecret)
+  if (presented.kind === 'legacy-jwe' && !legacySecret) {
     throw new ProviderSecurityRefusal('unavailable', 'authority_unavailable');
+  }
   const credential: FirstPartyCredential =
     presented.kind === 'legacy-jwe'
       ? Object.freeze({ kind: 'legacy-jwe', credential: presented.credential, secret: legacySecret! })
@@ -123,8 +125,9 @@ export function captureProviderBoundCommand(
 export async function providerDatabaseNow(transaction: AuthorityTransaction): Promise<Date> {
   const row = await executeFirstRow<{ now: string | Date }>(transaction, sql`SELECT clock_timestamp() AS now`);
   const now = row ? new Date(row.now) : null;
-  if (!now || !Number.isFinite(now.getTime()))
+  if (!now || !Number.isFinite(now.getTime())) {
     throw new ProviderSecurityRefusal('unavailable', 'authority_unavailable');
+  }
   return now;
 }
 
@@ -147,20 +150,26 @@ export async function admitProviderActorInTransaction(
       readLockedWebSubjectState(transaction, userId),
     );
   const requireExpected = (outcome: Awaited<ReturnType<typeof readSession>>): FirstPartySession => {
-    if (outcome.status === 'unavailable') throw new ProviderSecurityRefusal('unavailable', 'authority_unavailable');
-    if (outcome.status !== 'admitted') throw new ProviderSecurityRefusal('unauthenticated', 'invalid_proof');
+    if (outcome.status === 'unavailable') {
+      throw new ProviderSecurityRefusal('unavailable', 'authority_unavailable');
+    }
+    if (outcome.status !== 'admitted') {
+      throw new ProviderSecurityRefusal('unauthenticated', 'invalid_proof');
+    }
     if (
       outcome.session.userId !== actor.input.expectedUserId ||
       outcome.session.authSessionId !== actor.input.expectedAuthSessionId
-    )
+    ) {
       throw new ProviderSecurityRefusal('identity_changed', 'invalid_proof');
+    }
     return outcome.session;
   };
   const observed = requireExpected(await readSession());
   await lockSubjectRow(transaction, observed.userId);
   const session = requireExpected(await readSession());
-  if (session.generation !== observed.generation)
+  if (session.generation !== observed.generation) {
     throw new ProviderSecurityRefusal('identity_changed', 'invalid_proof');
+  }
   await revalidateIdentityAuthority(transaction, authority);
   return { session };
 }
@@ -203,7 +212,9 @@ export async function loadProviderIntentInTransaction(
     .from(authProviderSecurityIntents)
     .where(eq(authProviderSecurityIntents.intentHash, providerTokenHash(command.intentToken)))
     .for('update');
-  if (!intent) throw new ProviderSecurityRefusal('denied', 'invalid_intent');
+  if (!intent) {
+    throw new ProviderSecurityRefusal('denied', 'invalid_intent');
+  }
   if (
     intent.actorCredentialKind !== command.actor.input.presented.kind ||
     intent.actorCredentialHash !== command.actor.credentialHash ||
@@ -211,19 +222,24 @@ export async function loadProviderIntentInTransaction(
     intent.browserVersion !== PROVIDER_WEB_SESSION_BROWSER_VERSION ||
     intent.browserIntentHash !== providerWebSessionIntentHash(intent.intentHash) ||
     !sameSession(intent, session)
-  )
+  ) {
     throw new ProviderSecurityRefusal('identity_changed', 'invalid_proof');
+  }
   if (
     intent.projectionId !== authority.projectionId ||
     intent.normalizerVersion !== authority.normalizerVersion ||
     intent.writerAuthority !== authority.authority ||
     intent.writerEpoch !== authority.epoch
-  )
+  ) {
     throw new ProviderSecurityRefusal('unavailable', 'authority_unavailable');
+  }
   const now = await providerDatabaseNow(transaction);
-  if (intent.expiresAt.getTime() <= now.getTime() || intent.actorExpiresAt.getTime() <= now.getTime())
+  if (intent.expiresAt.getTime() <= now.getTime() || intent.actorExpiresAt.getTime() <= now.getTime()) {
     throw new ProviderSecurityRefusal('denied', 'expired');
-  if (!phases.includes(intent.phase)) throw new ProviderSecurityRefusal('denied', 'replayed');
+  }
+  if (!phases.includes(intent.phase)) {
+    throw new ProviderSecurityRefusal('denied', 'replayed');
+  }
   return { intent, session, now };
 }
 

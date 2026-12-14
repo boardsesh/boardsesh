@@ -70,10 +70,16 @@ async function sign(args: {
   notBefore?: string | number;
 }): Promise<string> {
   let jwt = new SignJWT(args.payload).setProtectedHeader({ alg: 'RS256', kid: args.kid }).setIssuedAt();
-  if (args.issuer !== null) jwt = jwt.setIssuer(args.issuer ?? DEFAULT_ISSUER);
-  if (args.audience) jwt = jwt.setAudience(args.audience);
+  if (args.issuer !== null) {
+    jwt = jwt.setIssuer(args.issuer ?? DEFAULT_ISSUER);
+  }
+  if (args.audience) {
+    jwt = jwt.setAudience(args.audience);
+  }
   jwt = jwt.setExpirationTime(args.expiresIn ?? '5m');
-  if (args.notBefore !== undefined) jwt = jwt.setNotBefore(args.notBefore);
+  if (args.notBefore !== undefined) {
+    jwt = jwt.setNotBefore(args.notBefore);
+  }
   return jwt.sign(args.pair.privateKey);
 }
 

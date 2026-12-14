@@ -33,7 +33,9 @@ function whiteContrast(hex: string): number {
 
 function oklchOf(hex: string) {
   const color = hexToOklch(hex);
-  if (!color) throw new Error(`Not a hex colour: ${hex}`);
+  if (!color) {
+    throw new Error(`Not a hex colour: ${hex}`);
+  }
   return color;
 }
 
@@ -89,7 +91,9 @@ describe('white on a spine', () => {
     for (const kind of PLAYLIST_MIX_KINDS) {
       expect(whiteContrast(PLAYLIST_MIX_IDENTITIES[kind].color)).toBeGreaterThanOrEqual(6);
     }
-    for (const color of COVER_FALLBACK_PALETTE) expect(whiteContrast(color)).toBeGreaterThanOrEqual(6);
+    for (const color of COVER_FALLBACK_PALETTE) {
+      expect(whiteContrast(color)).toBeGreaterThanOrEqual(6);
+    }
   });
 
   it('clears 3:1, the bar for a glyph, on a climber colour tamed anywhere in the window', () => {
@@ -199,7 +203,9 @@ describe('grade covers', () => {
       expect(whiteContrast(tamed)).toBeGreaterThanOrEqual(GRADE_COVER_WHITE_CONTRAST);
       const source = hexToOklch(color);
       const out = hexToOklch(tamed);
-      if (!source || !out) throw new Error(`unreadable ${color}`);
+      if (!source || !out) {
+        throw new Error(`unreadable ${color}`);
+      }
       const hueShift = Math.abs(((out.hue - source.hue + 540) % 360) - 180);
       expect(hueShift).toBeLessThan(6);
     }
@@ -213,7 +219,9 @@ describe('grade covers', () => {
     for (let low = 0; low < GRADE_COLORS.length; low += 1) {
       for (let high = low; high < GRADE_COLORS.length; high += 1) {
         const stops = gradeCoverStops(GRADE_COLORS[low], GRADE_COLORS[high]);
-        for (const stop of stops) expect(whiteContrast(stop)).toBeGreaterThanOrEqual(GRADE_COVER_WHITE_CONTRAST);
+        for (const stop of stops) {
+          expect(whiteContrast(stop)).toBeGreaterThanOrEqual(GRADE_COVER_WHITE_CONTRAST);
+        }
         for (let step = 0; step <= 20; step += 1) {
           expect(whiteContrast(mixHex(stops[0], stops[1], step / 20))).toBeGreaterThanOrEqual(4.5);
         }
@@ -226,7 +234,9 @@ describe('grade covers', () => {
     expect(light).toBe(tameForWhite('#FF5026'));
     const lightOklch = hexToOklch(light);
     const darkOklch = hexToOklch(dark);
-    if (!lightOklch || !darkOklch) throw new Error('unreadable stops');
+    if (!lightOklch || !darkOklch) {
+      throw new Error('unreadable stops');
+    }
     expect(lightOklch.lightness - darkOklch.lightness).toBeCloseTo(GRADE_COVER_SINGLE_STEP, 2);
     expect(gradeCoverStops('#FF5026', null)).toEqual([light, dark]);
   });

@@ -50,7 +50,9 @@ export function useSaveClimb(boardName: BoardName | null) {
       const variables: SaveClimbMutationVariables = { input: toSaveClimbInput(editorBoardName, options) };
       const authEpoch = captureAuthEpoch?.();
       const queued = await saveClimbOffline?.(variables.input, { queryClient });
-      if (queued) return queued;
+      if (queued) {
+        return queued;
+      }
       const result = await executeWs<SaveClimbMutationResponse, SaveClimbMutationVariables>({
         query: SAVE_CLIMB_MUTATION,
         variables,
@@ -105,7 +107,9 @@ export function useSaveClimb(boardName: BoardName | null) {
     onError: (err) => {
       // Duplicate-publish rejections render a richer inline UX at the form
       // level, so suppress the generic toast and let the caller handle it.
-      if (isDuplicateClimbError(err)) return;
+      if (isDuplicateClimbError(err)) {
+        return;
+      }
       showError?.('saveClimbFailed');
     },
   });
@@ -152,7 +156,9 @@ export function useUpdateClimb() {
       // the socket, retry it there so the server can acknowledge its receipt.
       if (!onlineAttempt?.retry) {
         const queued = await updateClimbOffline?.(scopedInput, { queryClient });
-        if (queued) return queued;
+        if (queued) {
+          return queued;
+        }
       }
       if (authEpoch !== undefined && isAuthEpochCurrent?.(authEpoch) === false) {
         throw new Error('Account changed while saving climb');

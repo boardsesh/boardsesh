@@ -86,7 +86,9 @@ function toNumber(value: unknown): number {
 
 /** Coerce a possibly-null / string-typed numeric column to a finite number or null. */
 function toNumberOrNull(value: unknown): number | null {
-  if (value === null || value === undefined) return null;
+  if (value === null || value === undefined) {
+    return null;
+  }
   const parsed = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -109,7 +111,9 @@ export function buildTrainingRow(
   for (const hold of holds) {
     const isFoot = hold.hold_state === 'FOOT';
     const isHand = HAND_STATES.has(hold.hold_state);
-    if (!isFoot && !isHand) continue; // skip malformed states
+    if (!isFoot && !isHand) {
+      continue;
+    } // skip malformed states
     const feature = featureByPlacement.get(toNumber(hold.placement_id));
     trainingHolds.push({
       pid: toNumber(hold.placement_id),

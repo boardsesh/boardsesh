@@ -79,11 +79,17 @@ async function truncateWal(db: OfflineDatabase, options: VacuumOptions | undefin
       // The pragma returns (busy, log, checkpointed). A non-WAL database returns
       // no row at all; nothing was blocked, so that is a success.
       const checkpoint = await db.getFirstAsync<{ busy: number }>('PRAGMA wal_checkpoint(TRUNCATE)');
-      if ((checkpoint?.busy ?? 0) === 0) return true;
+      if ((checkpoint?.busy ?? 0) === 0) {
+        return true;
+      }
     } catch (error) {
-      if (!classifySqliteLockError(error).locked) throw error;
+      if (!classifySqliteLockError(error).locked) {
+        throw error;
+      }
     }
-    if (attempt >= attempts) return false;
+    if (attempt >= attempts) {
+      return false;
+    }
     await sleep(CHECKPOINT_RETRY_DELAY_MS * attempt);
   }
 }

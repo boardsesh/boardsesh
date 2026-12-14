@@ -19,7 +19,9 @@ function channelToLinear(channel: number): number {
 
 export function relativeLuminance(hexColor: string): number | null {
   const normalized = normalizeHexColor(hexColor);
-  if (!normalized) return null;
+  if (!normalized) {
+    return null;
+  }
   const red = parseInt(normalized.slice(0, 2), 16);
   const green = parseInt(normalized.slice(2, 4), 16);
   const blue = parseInt(normalized.slice(4, 6), 16);
@@ -29,7 +31,9 @@ export function relativeLuminance(hexColor: string): number | null {
 export function contrastRatio(firstHexColor: string, secondHexColor: string): number | null {
   const firstLuminance = relativeLuminance(firstHexColor);
   const secondLuminance = relativeLuminance(secondHexColor);
-  if (firstLuminance == null || secondLuminance == null) return null;
+  if (firstLuminance == null || secondLuminance == null) {
+    return null;
+  }
   const lighter = Math.max(firstLuminance, secondLuminance);
   const darker = Math.min(firstLuminance, secondLuminance);
   return (lighter + 0.05) / (darker + 0.05);
@@ -38,6 +42,8 @@ export function contrastRatio(firstHexColor: string, secondHexColor: string): nu
 export function readableTextColor(backgroundColor: string): string {
   const lightContrast = contrastRatio(backgroundColor, readableLightText);
   const darkContrast = contrastRatio(backgroundColor, readableDarkText);
-  if (lightContrast == null || darkContrast == null) return readableLightText;
+  if (lightContrast == null || darkContrast == null) {
+    return readableLightText;
+  }
   return darkContrast >= lightContrast ? readableDarkText : readableLightText;
 }

@@ -87,16 +87,26 @@ export type LocationSyncCommand = z.infer<typeof locationSyncCommandSchema>;
 export type LocationSyncReply = z.infer<typeof locationSyncReplySchema>;
 export type LocationSyncWireRecord = z.infer<typeof locationSyncRecordSchema>;
 export function locationSyncReplyStatus(reply: LocationSyncReply): number {
-  if (reply.outcome === 'applied') return 200;
-  if (reply.code === 'request_expired') return 400;
-  if (reply.code === 'attempt_lost' || reply.code === 'replayed_request') return 409;
+  if (reply.outcome === 'applied') {
+    return 200;
+  }
+  if (reply.code === 'request_expired') {
+    return 400;
+  }
+  if (reply.code === 'attempt_lost' || reply.code === 'replayed_request') {
+    return 409;
+  }
   return 503;
 }
 export function currentStoreLocationSyncMode(
   environment: Readonly<Record<string, string | undefined>>,
 ): 'legacy' | 'backend-staging' {
   const mode = environment[LOCATION_SYNC_COMMAND_ENV.mode];
-  if (mode === undefined || mode === '' || mode === 'legacy') return 'legacy';
-  if (mode !== 'backend-staging') throw new Error('Invalid location-sync authority mode');
+  if (mode === undefined || mode === '' || mode === 'legacy') {
+    return 'legacy';
+  }
+  if (mode !== 'backend-staging') {
+    throw new Error('Invalid location-sync authority mode');
+  }
   return mode;
 }

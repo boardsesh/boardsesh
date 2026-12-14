@@ -31,7 +31,9 @@ export function decodeCursor(cursor: string): { createdAt: string; id: number } 
   try {
     const json = Buffer.from(cursor, 'base64url').toString('utf-8');
     const data: KeysetCursorData = JSON.parse(json);
-    if (!data.t || typeof data.i !== 'number') return null;
+    if (!data.t || typeof data.i !== 'number') {
+      return null;
+    }
     return { createdAt: data.t, id: data.i };
   } catch {
     return null;
@@ -47,7 +49,9 @@ export function decodeOffsetCursor(cursor: string): number | null {
   try {
     const json = Buffer.from(cursor, 'base64url').toString('utf-8');
     const data: OffsetCursorData = JSON.parse(json);
-    if (typeof data.o !== 'number' || data.o < 0) return null;
+    if (typeof data.o !== 'number' || data.o < 0) {
+      return null;
+    }
     return data.o;
   } catch {
     return null;

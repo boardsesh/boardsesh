@@ -28,13 +28,16 @@ export const CreateWorkoutSchema = z
       .superRefine((blocks, context) => {
         const references = new Set<string>();
         for (const [index, block] of blocks.entries()) {
-          if (block.externalRef === undefined) continue;
-          if (references.has(block.externalRef))
+          if (block.externalRef === undefined) {
+            continue;
+          }
+          if (references.has(block.externalRef)) {
             context.addIssue({
               code: 'custom',
               path: [index, 'externalRef'],
               message: 'Each supplied block externalRef must be unique within the workout',
             });
+          }
           references.add(block.externalRef);
         }
       }),

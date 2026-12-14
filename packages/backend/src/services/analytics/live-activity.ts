@@ -164,7 +164,9 @@ export function trackLiveActivityWidgetNavigationAttributionGap(
 // The failure/stale rate is the question this event exists to answer, so the
 // denominator lives in the APNs logs rather than in PostHog's event budget.
 export function trackLiveActivityPushDelivery(event: LiveActivityPushDeliveryEvent): void {
-  if (event.failedCount === 0 && event.staleCount === 0) return;
+  if (event.failedCount === 0 && event.staleCount === 0) {
+    return;
+  }
 
   captureBackendEvent('Live Activity Push Delivery', {
     properties: {

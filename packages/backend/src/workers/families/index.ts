@@ -74,7 +74,9 @@ export function findFamily(name: string): BackgroundJobFamilyModule | undefined 
 
 export function requireFamily(name: string): BackgroundJobFamilyModule {
   const family = registry.get(name);
-  if (!family) throw new Error('UNKNOWN_FAMILY');
+  if (!family) {
+    throw new Error('UNKNOWN_FAMILY');
+  }
   return family;
 }
 

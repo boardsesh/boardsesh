@@ -69,15 +69,21 @@ const DETAIL_WORDS: Readonly<Record<PartnerAppDetail, string>> = {
 /** "name", "name and publisher", "name, publisher and homepage link". */
 function detailList(details: readonly PartnerAppDetail[]): string {
   const words = details.map((detail) => DETAIL_WORDS[detail]);
-  if (words.length <= 1) return words.join('');
+  if (words.length <= 1) {
+    return words.join('');
+  }
   return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
 }
 
 function addedAndRemoved(added: number, removed: number): string {
   const addedText = `${added} redirect URI${added === 1 ? '' : 's'} added`;
   const removedText = `${removed} removed`;
-  if (added > 0 && removed > 0) return `${addedText} and ${removedText}`;
-  if (added > 0) return addedText;
+  if (added > 0 && removed > 0) {
+    return `${addedText} and ${removedText}`;
+  }
+  if (added > 0) {
+    return addedText;
+  }
   return `${removed} redirect URI${removed === 1 ? '' : 's'} removed`;
 }
 

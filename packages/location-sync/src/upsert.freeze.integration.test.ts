@@ -186,15 +186,19 @@ describe.skipIf(integrationConfig.databaseUrl === null)('location sync freeze gu
             deletedAt: new Date(),
             mergedIntoGymId: Number(survivor.id),
           });
-          if (existingSourceGym)
+          if (existingSourceGym) {
             await tx
               .insert(gyms)
               .values({ uuid: identifiers.uuid, name: 'Existing slugless source', ownerId: SYSTEM_USER_ID });
+          }
           const result = await upsertPublicBoardLocations(tx, [incoming]);
           expect(result.gymsUpserted).toBe(0);
           const [sourceGym] = await tx.select().from(gyms).where(eq(gyms.uuid, identifiers.uuid));
-          if (existingSourceGym) expect(sourceGym).toMatchObject({ slug: null, name: 'Existing slugless source' });
-          else expect(sourceGym).toBeUndefined();
+          if (existingSourceGym) {
+            expect(sourceGym).toMatchObject({ slug: null, name: 'Existing slugless source' });
+          } else {
+            expect(sourceGym).toBeUndefined();
+          }
           expect(
             await tx
               .select()
@@ -212,7 +216,9 @@ describe.skipIf(integrationConfig.databaseUrl === null)('location sync freeze gu
           throw rollback;
         })
         .catch((error: unknown) => {
-          if (error !== rollback) throw error;
+          if (error !== rollback) {
+            throw error;
+          }
         });
     },
   );
@@ -269,7 +275,9 @@ describe.skipIf(integrationConfig.databaseUrl === null)('location sync freeze gu
           throw rollback;
         })
         .catch((error: unknown) => {
-          if (error !== rollback) throw error;
+          if (error !== rollback) {
+            throw error;
+          }
         });
     },
   );
@@ -301,8 +309,9 @@ describe.skipIf(integrationConfig.databaseUrl === null)('location sync freeze gu
             .update(userBoards)
             .set({ gymId: null })
             .where(eq(userBoards.uuid, boardUuidForSource(original.sourceKey)));
-          if (!hasSourceAlias)
+          if (!hasSourceAlias) {
             await tx.delete(locationSyncGymSources).where(eq(locationSyncGymSources.sourceKey, original.gymSourceKey));
+          }
           const [survivor] = await tx
             .insert(gyms)
             .values({
@@ -335,12 +344,17 @@ describe.skipIf(integrationConfig.databaseUrl === null)('location sync freeze gu
             .select()
             .from(locationSyncGymSources)
             .where(eq(locationSyncGymSources.sourceKey, original.gymSourceKey));
-          if (hasSourceAlias) expect(sourceAlias!.gymId).toBe(deletedGym!.id);
-          else expect(sourceAlias).toBeUndefined();
+          if (hasSourceAlias) {
+            expect(sourceAlias!.gymId).toBe(deletedGym!.id);
+          } else {
+            expect(sourceAlias).toBeUndefined();
+          }
           throw rollback;
         })
         .catch((error: unknown) => {
-          if (error !== rollback) throw error;
+          if (error !== rollback) {
+            throw error;
+          }
         });
     },
   );
@@ -753,7 +767,9 @@ describe.skipIf(integrationConfig.databaseUrl === null)('location sync freeze gu
         throw rollback;
       })
       .catch((error: unknown) => {
-        if (error !== rollback) throw error;
+        if (error !== rollback) {
+          throw error;
+        }
       });
   });
 
@@ -786,7 +802,9 @@ describe.skipIf(integrationConfig.databaseUrl === null)('location sync freeze gu
         throw rollback;
       })
       .catch((error: unknown) => {
-        if (error !== rollback) throw error;
+        if (error !== rollback) {
+          throw error;
+        }
       });
   });
 
@@ -838,7 +856,9 @@ describe.skipIf(integrationConfig.databaseUrl === null)('location sync freeze gu
         throw rollback;
       })
       .catch((error: unknown) => {
-        if (error !== rollback) throw error;
+        if (error !== rollback) {
+          throw error;
+        }
       });
   });
 });

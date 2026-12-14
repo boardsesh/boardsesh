@@ -63,7 +63,9 @@ export function fencedBatchRunner(context: BackgroundJobContext, fence: Provider
     context.transaction(async (transaction) => {
       await enterFence(transaction, fence);
       const leased = await acquireCredentialSyncLease(transaction, { ...fence, ttlMs: CREDENTIAL_LEASE_TTL_MS });
-      if (!leased) throw new CredentialLeaseLostError();
+      if (!leased) {
+        throw new CredentialLeaseLostError();
+      }
       return callback(transaction);
     });
 }
@@ -181,7 +183,9 @@ async function takeLease(
 ): Promise<'leased' | 'busy'> {
   return context.transaction(async (transaction) => {
     await enterFence(transaction, fence);
-    if (await acquireCredentialSyncLease(transaction, { ...fence, ttlMs: CREDENTIAL_LEASE_TTL_MS })) return 'leased';
+    if (await acquireCredentialSyncLease(transaction, { ...fence, ttlMs: CREDENTIAL_LEASE_TTL_MS })) {
+      return 'leased';
+    }
     await onBusy?.(transaction);
     return 'busy';
   });
@@ -212,7 +216,9 @@ function fenceFailure(error: unknown): unknown {
   if (error instanceof StaleLinkGenerationError) {
     return new BackgroundJobError('STALE_LINK_GENERATION', { retryable: false });
   }
-  if (error instanceof CredentialLeaseLostError) return new BackgroundJobError('CREDENTIAL_BUSY');
+  if (error instanceof CredentialLeaseLostError) {
+    return new BackgroundJobError('CREDENTIAL_BUSY');
+  }
   return error;
 }
 
@@ -253,13 +259,17 @@ export async function runProviderSync(
     started = await takeLease(context, fence, async (transaction) => {
       // Nothing reads this flag yet: its consumer is #5618, which tells the
       // climber when the run holding the lease finishes.
-      if (request.requestedBy === 'manual') await markProviderSyncRequesterWaiting(transaction, key);
+      if (request.requestedBy === 'manual') {
+        await markProviderSyncRequesterWaiting(transaction, key);
+      }
     });
   } catch (error) {
     throw fenceFailure(error);
   }
   // Thrown outside the transaction so the requester flag commits.
-  if (started === 'busy') throw new BackgroundJobError('CREDENTIAL_BUSY');
+  if (started === 'busy') {
+    throw new BackgroundJobError('CREDENTIAL_BUSY');
+  }
 
   // Retrying attempts keep `pending_run_id` so a "Sync now" meanwhile joins this run.
   let retryComing = true;
@@ -273,11 +283,15 @@ export async function runProviderSync(
       const credential = await fenced((transaction) =>
         claimCredentialForRun(transaction, { ...key, candidateFilter: provider.candidateFilter }),
       );
-      if (!credential) throw new BackgroundJobError('CREDENTIAL_UNAVAILABLE', { retryable: false });
+      if (!credential) {
+        throw new BackgroundJobError('CREDENTIAL_UNAVAILABLE', { retryable: false });
+      }
       outcome = await provider.sync(credential, fenced);
     } catch (error) {
       const translated = fenceFailure(error);
-      if (translated instanceof BackgroundJobError && !translated.retryable) retryComing = false;
+      if (translated instanceof BackgroundJobError && !translated.retryable) {
+        retryComing = false;
+      }
       throw translated;
     }
     if (outcome.status === 'active') {
@@ -317,7 +331,9 @@ export async function runProviderSync(
         });
       } catch (error) {
         const translated = fenceFailure(error);
-        if (translated instanceof BackgroundJobError && !translated.retryable) retryComing = false;
+        if (translated instanceof BackgroundJobError && !translated.retryable) {
+          retryComing = false;
+        }
         throw translated;
       }
       retryComing = false;
@@ -333,14 +349,18 @@ export async function runProviderSync(
     // The failure is already recorded on the credential. A transient one is
     // worth this run's retries; a permanent one (bad password, revoked token)
     // is not, and the card now says so.
-    if (outcome.transient) throw new BackgroundJobError('PROVIDER_UNAVAILABLE');
+    if (outcome.transient) {
+      throw new BackgroundJobError('PROVIDER_UNAVAILABLE');
+    }
     retryComing = false;
     throw new BackgroundJobError(outcome.status === 'expired' ? 'CREDENTIAL_EXPIRED' : 'PROVIDER_SYNC_FAILED', {
       retryable: false,
     });
   } finally {
     await releaseLease(context, fence, async (transaction) => {
-      if (!retryComing) await clearPendingProviderSyncRun(transaction, { ...key, runId: context.runId });
+      if (!retryComing) {
+        await clearPendingProviderSyncRun(transaction, { ...key, runId: context.runId });
+      }
     });
   }
 }
@@ -488,29 +508,43 @@ export async function runRoutineCredentialSync(
     await context.transaction((transaction) => ensureProviderSyncControl(transaction, key));
     control = await readProviderSyncControl(context.database, key);
   }
-  if (!control?.linked) return { result: 'skipped', reason: 'NOT_LINKED' };
+  if (!control?.linked) {
+    return { result: 'skipped', reason: 'NOT_LINKED' };
+  }
   const fence: ProviderSyncFence = { ...key, linkGeneration: control.linkGeneration, runId: context.runId };
 
   if (claimed.lastSyncAt === null) {
     try {
       return await queueFirstSync(context, fence, claimed, adapter);
     } catch (error) {
-      if (error instanceof StaleLinkGenerationError) return { result: 'skipped', reason: 'STALE_LINK_GENERATION' };
-      if (error instanceof CredentialLeaseLostError) return { result: 'skipped', reason: 'CREDENTIAL_BUSY' };
+      if (error instanceof StaleLinkGenerationError) {
+        return { result: 'skipped', reason: 'STALE_LINK_GENERATION' };
+      }
+      if (error instanceof CredentialLeaseLostError) {
+        return { result: 'skipped', reason: 'CREDENTIAL_BUSY' };
+      }
       // A row the interactive family's payload refuses (a board type written
       // before #5453) syncs inline instead, where the runner quarantines it.
-      if (!(error instanceof InvalidJobPayloadError)) throw error;
+      if (!(error instanceof InvalidJobPayloadError)) {
+        throw error;
+      }
     }
   }
 
   let credential: ClaimedCredential;
   try {
     const lease = await takeRoutineLease(context, fence, claimed);
-    if (lease.status === 'busy') return { result: 'skipped', reason: 'CREDENTIAL_BUSY' };
-    if (lease.status === 'relinked') return { result: 'skipped', reason: 'CREDENTIAL_RELINKED' };
+    if (lease.status === 'busy') {
+      return { result: 'skipped', reason: 'CREDENTIAL_BUSY' };
+    }
+    if (lease.status === 'relinked') {
+      return { result: 'skipped', reason: 'CREDENTIAL_RELINKED' };
+    }
     credential = lease.credential;
   } catch (error) {
-    if (error instanceof StaleLinkGenerationError) return { result: 'skipped', reason: 'STALE_LINK_GENERATION' };
+    if (error instanceof StaleLinkGenerationError) {
+      return { result: 'skipped', reason: 'STALE_LINK_GENERATION' };
+    }
     throw error;
   }
 
@@ -530,12 +564,16 @@ export async function runRoutineCredentialSync(
       outcome = await adapter.sync(credential, fenced, AbortSignal.any([context.signal, deadline]));
     } catch (error) {
       // A stale credential must still be skipped if its deadline elapsed while waiting for a lock.
-      if (isSyncFenceError(error) || !deadline.aborted || context.signal.aborted) throw error;
+      if (isSyncFenceError(error) || !deadline.aborted || context.signal.aborted) {
+        throw error;
+      }
       await fenced((transaction) => adapter.recordTransientFailure(credential, transaction, 'CYCLE_DEADLINE'));
       return { result: 'failed', reason: 'CYCLE_DEADLINE' };
     }
     const result = outcome.status === 'active' ? 'synced' : 'failed';
-    if (outcome.retryAfterMs === undefined) return { result };
+    if (outcome.retryAfterMs === undefined) {
+      return { result };
+    }
     const delayMs = outcome.retryAfterMs;
     try {
       // The runner counted the 429 as a failure; the Retry-After park replaces
@@ -544,12 +582,18 @@ export async function runRoutineCredentialSync(
     } catch (error) {
       // Relinked or taken over since: that run owns the clock now. The
       // throttle still ends this cycle.
-      if (!(error instanceof StaleLinkGenerationError || error instanceof CredentialLeaseLostError)) throw error;
+      if (!(error instanceof StaleLinkGenerationError || error instanceof CredentialLeaseLostError)) {
+        throw error;
+      }
     }
     return { result, retryAfterMs: delayMs };
   } catch (error) {
-    if (error instanceof StaleLinkGenerationError) return { result: 'skipped', reason: 'STALE_LINK_GENERATION' };
-    if (error instanceof CredentialLeaseLostError) return { result: 'skipped', reason: 'CREDENTIAL_BUSY' };
+    if (error instanceof StaleLinkGenerationError) {
+      return { result: 'skipped', reason: 'STALE_LINK_GENERATION' };
+    }
+    if (error instanceof CredentialLeaseLostError) {
+      return { result: 'skipped', reason: 'CREDENTIAL_BUSY' };
+    }
     throw error;
   } finally {
     await releaseLease(context, fence);

@@ -49,10 +49,18 @@ export function parseBatchSystemUserReply(reply: unknown): BatchSystemUserReply 
 }
 
 export function batchSystemUserReplyStatus(reply: BatchSystemUserReply): number {
-  if (reply.outcome === 'ensured') return 200;
-  if (reply.code === 'unauthorized') return 401;
-  if (reply.code === 'invalid_request' || reply.code === 'request_expired') return 400;
-  if (reply.code === 'attempt_lost' || reply.code === 'replayed_request') return 409;
+  if (reply.outcome === 'ensured') {
+    return 200;
+  }
+  if (reply.code === 'unauthorized') {
+    return 401;
+  }
+  if (reply.code === 'invalid_request' || reply.code === 'request_expired') {
+    return 400;
+  }
+  if (reply.code === 'attempt_lost' || reply.code === 'replayed_request') {
+    return 409;
+  }
   return 503;
 }
 
@@ -61,7 +69,11 @@ export function currentStoreBatchSystemUsersMode(
   environment: Readonly<Record<string, string | undefined>>,
 ): 'legacy' | 'backend-staging' {
   const mode = environment[BATCH_SYSTEM_USER_COMMAND_ENV.mode];
-  if (mode === undefined || mode === '' || mode === 'legacy') return 'legacy';
-  if (mode !== 'backend-staging') throw new Error('Invalid batch system-user authority mode');
+  if (mode === undefined || mode === '' || mode === 'legacy') {
+    return 'legacy';
+  }
+  if (mode !== 'backend-staging') {
+    throw new Error('Invalid batch system-user authority mode');
+  }
   return mode;
 }

@@ -137,7 +137,9 @@ export function createSetCurrentClimbCoalescer<TContext = void, TItem = ClimbQue
         // captured context — not the current one — so a session swap
         // between enqueue and supersede doesn't fire the queue-add against
         // the new session.
-        if (state.pending !== null) fireDeferredQueueAdd(state.pending);
+        if (state.pending !== null) {
+          fireDeferredQueueAdd(state.pending);
+        }
         state.pending = { args, context };
         return;
       }
@@ -166,7 +168,9 @@ export function createSetCurrentClimbCoalescer<TContext = void, TItem = ClimbQue
             } catch (sinkError) {
               console.error('setCurrentClimb drain-error sink threw:', sinkError);
             }
-            if (!sinkClaimedQueueAdd) fireDeferredQueueAdd(next);
+            if (!sinkClaimedQueueAdd) {
+              fireDeferredQueueAdd(next);
+            }
           }
         }
         state.inFlight = false;

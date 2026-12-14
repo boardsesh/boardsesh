@@ -15,7 +15,9 @@ if (process.argv[2]) {
   assert.ok(!manifest.private);
   assert.ok(!manifest.devDependencies);
   assert.ok(!JSON.stringify(manifest).includes('workspace:'));
-  if (process.env.MCP_RELEASE_VERSION) assert.equal(manifest.version, process.env.MCP_RELEASE_VERSION);
+  if (process.env.MCP_RELEASE_VERSION) {
+    assert.equal(manifest.version, process.env.MCP_RELEASE_VERSION);
+  }
 }
 const temporaryRoot = await mkdtemp(path.join(tmpdir(), 'boardsesh-mcp-smoke-'));
 const profile = path.join(temporaryRoot, 'profile');

@@ -32,10 +32,16 @@ export function computeUserMaxVGrade(
 ): number | null {
   let maxV: number | null = null;
   for (const row of rows) {
-    if (row.max_difficulty == null) continue;
+    if (row.max_difficulty == null) {
+      continue;
+    }
     const v = effectiveSendVNumber(row.board_type, Number(row.max_difficulty));
-    if (v === null) continue;
-    if (maxV === null || v > maxV) maxV = v;
+    if (v === null) {
+      continue;
+    }
+    if (maxV === null || v > maxV) {
+      maxV = v;
+    }
   }
   return maxV;
 }

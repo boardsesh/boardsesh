@@ -61,8 +61,9 @@ export function requireFirstPartyContinuationMutationReceipt(
     binding.operationId !== expected.operationId ||
     binding.kind !== expected.kind ||
     !['password-set', 'password-change', 'provider-link', 'provider-unlink'].includes(binding.kind)
-  )
+  ) {
     throw new Error('AUTH_IDENTITY_CONTINUATION_RECEIPT_INVALID');
+  }
   return generations;
 }
 
@@ -73,8 +74,9 @@ export function requireIdentityGenerationMutationReceipt(
   receipt: IdentityGenerationMutationReceipt,
 ): Readonly<{ previousGeneration: number; generation: number }> {
   const binding = typeof receipt === 'object' && receipt !== null ? generationReceipts.get(receipt) : undefined;
-  if (!binding || binding.transaction !== transaction || binding.userId !== userId)
+  if (!binding || binding.transaction !== transaction || binding.userId !== userId) {
     throw new Error('AUTH_IDENTITY_MUTATION_RECEIPT_INVALID');
+  }
   return Object.freeze({ previousGeneration: binding.previousGeneration, generation: binding.generation });
 }
 
@@ -128,8 +130,9 @@ export async function recordCheckedSecurityMutation(
     domains.length !== (kind === 'legacy-signout' ? 1 : 2) ||
     !domains.includes('first-party') ||
     (kind !== 'legacy-signout' && !domains.includes('partner'))
-  )
+  ) {
     throw new CurrentStoreFoundationError('INVALID_COMMAND');
+  }
   const manifest = await lockEnforcedProjection(transaction, expected);
   // Every generation writer holds the climber's users row FOR UPDATE before the
   // cutoff row (section 4). Native issuance and refresh hold KEY SHARE on it and
@@ -144,7 +147,9 @@ export async function recordCheckedSecurityMutation(
     .where(eq(authSecurityMutationEvents.operationId, operationId));
   // Never acknowledge a duplicate after a caller might have written a new
   // password. Even a matching operation ID aborts the whole caller transaction.
-  if (previousOperation) throw new CurrentStoreFoundationError('DUPLICATE_OPERATION');
+  if (previousOperation) {
+    throw new CurrentStoreFoundationError('DUPLICATE_OPERATION');
+  }
   await transaction
     .insert(authSubjectCutoffs)
     .values({ userId, generation: 0, revokedThrough: sql`clock_timestamp()`, lastOperationId: operationId })
@@ -154,9 +159,12 @@ export async function recordCheckedSecurityMutation(
     .from(authSubjectCutoffs)
     .where(eq(authSubjectCutoffs.userId, userId))
     .for('update');
-  if (!previous || previous.generation !== expectedGeneration)
+  if (!previous || previous.generation !== expectedGeneration) {
     throw new CurrentStoreFoundationError('STALE_GENERATION');
-  if (previous.deletedAt) throw new CurrentStoreFoundationError('SUBJECT_DELETED');
+  }
+  if (previous.deletedAt) {
+    throw new CurrentStoreFoundationError('SUBJECT_DELETED');
+  }
   const [cutoff] = await transaction
     .update(authSubjectCutoffs)
     .set({
@@ -167,7 +175,9 @@ export async function recordCheckedSecurityMutation(
     })
     .where(and(eq(authSubjectCutoffs.userId, userId), eq(authSubjectCutoffs.generation, expectedGeneration)))
     .returning();
-  if (!cutoff) throw new CurrentStoreFoundationError('STALE_GENERATION');
+  if (!cutoff) {
+    throw new CurrentStoreFoundationError('STALE_GENERATION');
+  }
   const [event] = await transaction
     .insert(authSecurityMutationEvents)
     .values({
@@ -183,7 +193,9 @@ export async function recordCheckedSecurityMutation(
       payloadVersion: 1,
     })
     .returning();
-  if (!event) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  if (!event) {
+    throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  }
   // Keep only a keyed digest of the deleted address (decision 1, epic #6975). A
   // group the account shared stays blocked and never elects a surviving owner.
   if (kind === 'admin-revocation' || kind === 'provider-link' || kind === 'provider-unlink') {
@@ -191,7 +203,9 @@ export async function recordCheckedSecurityMutation(
     // Reuse the same transaction-safe primitive the credential trigger calls.
     await transaction.execute(sql`SELECT public.partner_revoke_user(${userId})`);
   }
-  if (kind === 'account-deletion') await retireDeletedSubjectEmails(transaction, userId);
+  if (kind === 'account-deletion') {
+    await retireDeletedSubjectEmails(transaction, userId);
+  }
   const result = { cutoff, event };
   Object.defineProperty(result, 'identityGenerationReceipt', {
     value: mintGenerationReceipt(transaction, userId, expectedGeneration, cutoff.generation, operationId, kind),

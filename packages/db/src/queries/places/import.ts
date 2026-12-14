@@ -20,7 +20,9 @@ export async function importPlaceRows(
         .from(placeImports)
         .where(eq(placeImports.dataset, PLACE_DATASET))
         .limit(1);
-      if (completedImport) return;
+      if (completedImport) {
+        return;
+      }
     }
     for (let offset = 0; offset < rows.length; offset += 1000) {
       await transaction

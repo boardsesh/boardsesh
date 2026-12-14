@@ -29,6 +29,10 @@ export function batchedLookup<Found = ReadonlySet<string>>(
     batch = { ids: batchIds, found };
     pending.set(key, batch);
   }
-  for (const id of ids) if (id) batch.ids.add(id);
+  for (const id of ids) {
+    if (id) {
+      batch.ids.add(id);
+    }
+  }
   return batch.found;
 }

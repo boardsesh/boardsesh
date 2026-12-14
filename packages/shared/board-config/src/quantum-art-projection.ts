@@ -19,7 +19,9 @@ const CROPS = {
 /** Artwork metadata without loading hold geometry, shared by SSR and native. */
 export function getQuantumArtworkMetadata(layoutId: number, sizeId: number, scaleCanvas = true) {
   const resolved = getQuantumModelForConfig(layoutId, sizeId);
-  if (!resolved || resolved.key === 'belay') return null;
+  if (!resolved || resolved.key === 'belay') {
+    return null;
+  }
   const model = resolved.key;
   const [left, top, right, bottom] = CROPS[model];
   const width = right - left;
@@ -41,7 +43,9 @@ export function projectQuantumBoardArtwork(
   { scaleCanvas = true }: { scaleCanvas?: boolean } = {},
 ): QuantumBoardDetails {
   const model = details.neutralGrid.model;
-  if (model === 'belay') return details;
+  if (model === 'belay') {
+    return details;
+  }
 
   const { xScale, yScale, xOrigin, yOrigin } = model === 's' ? FITNESS : STANDARD;
   const [left, top, right, bottom] = CROPS[model];
@@ -101,7 +105,9 @@ export function getQuantumArtworkContactSeams(
   sizeId: number,
 ): ReadonlyArray<ReadonlyArray<readonly [number, number]>> {
   const resolved = getQuantumModelForConfig(layoutId, sizeId);
-  if (!resolved || resolved.key === 'belay' || resolved.key === 's') return [];
+  if (!resolved || resolved.key === 'belay' || resolved.key === 's') {
+    return [];
+  }
   const [left, top] = CROPS[resolved.key];
   return SOURCE_CONTACT_SEAMS.map((seam) => seam.map(([x, y]) => [x - left, y - top] as const));
 }

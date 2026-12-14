@@ -41,7 +41,9 @@ import {
 
 /** A code constant as an SQL string literal. Refuses anything that could need escaping. */
 function constantLiteral(value: string): SQL {
-  if (!/^[A-Za-z0-9_.":-]+$/.test(value)) throw new Error('Unsafe evidence SQL constant.');
+  if (!/^[A-Za-z0-9_.":-]+$/.test(value)) {
+    throw new Error('Unsafe evidence SQL constant.');
+  }
   return sql.raw(`'${value}'`);
 }
 
@@ -82,14 +84,17 @@ export interface AccountEmailEvidenceSnapshotOptions {
 }
 
 function sqlErrorCode(error: unknown): string | undefined {
-  if (typeof error !== 'object' || error === null || !('code' in error)) return undefined;
+  if (typeof error !== 'object' || error === null || !('code' in error)) {
+    return undefined;
+  }
   return typeof error.code === 'string' ? error.code : undefined;
 }
 
 function requireSafeCount(total: unknown): number {
   const parsed = typeof total === 'string' ? Number(total) : total;
-  if (typeof parsed !== 'number' || !Number.isSafeInteger(parsed) || parsed < 0)
+  if (typeof parsed !== 'number' || !Number.isSafeInteger(parsed) || parsed < 0) {
     throw new AccountEmailEvidenceError('INVALID_ROW');
+  }
   return parsed;
 }
 
@@ -100,11 +105,14 @@ export async function collectAccountEmailEvidence(
 ): Promise<CollectedEvidence> {
   const limits = ACCOUNT_EMAIL_EVIDENCE_LIMITS;
   const maximumMs = options.maximumMs ?? limits.maximumMs;
-  if (!Number.isSafeInteger(maximumMs) || maximumMs < 1 || maximumMs > limits.maximumMs)
+  if (!Number.isSafeInteger(maximumMs) || maximumMs < 1 || maximumMs > limits.maximumMs) {
     throw new AccountEmailEvidenceError('CONFIGURATION');
+  }
   const started = performance.now();
   const checkTime = () => {
-    if (performance.now() - started >= maximumMs) throw new AccountEmailEvidenceError('TIME_LIMIT');
+    if (performance.now() - started >= maximumMs) {
+      throw new AccountEmailEvidenceError('TIME_LIMIT');
+    }
   };
   try {
     return await drizzle(client).transaction(
@@ -136,7 +144,9 @@ export async function collectAccountEmailEvidence(
         pg_catalog.pg_is_in_recovery() AS "inRecovery",
         CASE WHEN pg_catalog.pg_is_in_recovery()
           THEN EXTRACT(EPOCH FROM pg_catalog.now() - pg_catalog.pg_last_xact_replay_timestamp())::float8 END AS "replayAgeSeconds"`);
-        if (!observed) throw new AccountEmailEvidenceError('SNAPSHOT_UNAVAILABLE');
+        if (!observed) {
+          throw new AccountEmailEvidenceError('SNAPSHOT_UNAVAILABLE');
+        }
         // Refuse before any user row is read.
         assertEvidenceSession(observed, options.allowPrimary);
         checkTime();
@@ -144,7 +154,9 @@ export async function collectAccountEmailEvidence(
         const [presence] = await transaction.execute<{ missing: number }>(sql`SELECT
           pg_catalog.count(*) FILTER (WHERE pg_catalog.to_regclass(required.name) IS NULL)::integer AS missing
           FROM pg_catalog.unnest(${NAMED_TABLE_ARRAY}) AS required(name)`);
-        if (presence?.missing !== 0) throw new AccountEmailEvidenceError('CATALOG_MISMATCH');
+        if (presence?.missing !== 0) {
+          throw new AccountEmailEvidenceError('CATALOG_MISMATCH');
+        }
 
         // Every foreign key to users(id), read from the live catalog so a new
         // table counts without a code change. Partition clones are skipped;
@@ -161,7 +173,9 @@ export async function collectAccountEmailEvidence(
               JOIN pg_catalog.pg_attribute AS referenced_column
                 ON referenced_column.attrelid = constraint_row.confrelid AND referenced_column.attnum = referenced.attnum
               WHERE referenced_column.attname = 'id')`);
-        if (unsupported?.total !== 0) throw new AccountEmailEvidenceError('CATALOG_MISMATCH');
+        if (unsupported?.total !== 0) {
+          throw new AccountEmailEvidenceError('CATALOG_MISMATCH');
+        }
         const catalogRows = await transaction.execute<{
           schema: string;
           table: string;
@@ -187,8 +201,9 @@ export async function collectAccountEmailEvidence(
           GROUP BY relation.oid, referencing_column.attnum, namespace.nspname, relation.relname, referencing_column.attname
           ORDER BY 1, 2, 3
           LIMIT ${limits.maxReferencingColumns + 1}`);
-        if (catalogRows.length === 0 || catalogRows.length > limits.maxReferencingColumns)
+        if (catalogRows.length === 0 || catalogRows.length > limits.maxReferencingColumns) {
           throw new AccountEmailEvidenceError('CATALOG_MISMATCH');
+        }
         const referencingColumns: ReferencingColumn[] = catalogRows.map((row) => ({
           schema: row.schema,
           table: row.table,
@@ -199,7 +214,9 @@ export async function collectAccountEmailEvidence(
 
         const [initial] = await transaction.select({ total: count() }).from(sql`"public".${users}`);
         const totalUsers = requireSafeCount(initial?.total);
-        if (totalUsers > limits.maxUsers) throw new AccountEmailEvidenceError('INPUT_LIMIT');
+        if (totalUsers > limits.maxUsers) {
+          throw new AccountEmailEvidenceError('INPUT_LIMIT');
+        }
         // TEXT has no length limit. CASE caps a field before the driver allocates it.
         const capped = (value: SQL) =>
           sql<
@@ -216,14 +233,18 @@ export async function collectAccountEmailEvidence(
           })
           .from(sql`"public".${users}`)
           .limit(limits.maxUsers + 1);
-        if (userRows.length !== totalUsers) throw new AccountEmailEvidenceError('COUNT_MISMATCH');
+        if (userRows.length !== totalUsers) {
+          throw new AccountEmailEvidenceError('COUNT_MISMATCH');
+        }
         const evidenceUsers: EvidenceUserRow[] = userRows.map((row) => {
-          if (row.userId === null || row.email === null || row.sqlLower === null || row.sqlLowerTwice === null)
+          if (row.userId === null || row.email === null || row.sqlLower === null || row.sqlLowerTwice === null) {
             throw new AccountEmailEvidenceError('INPUT_LIMIT');
+          }
           return { userId: row.userId, email: row.email, sqlLower: row.sqlLower, sqlLowerTwice: row.sqlLowerTwice };
         });
-        if (new Set(evidenceUsers.map((user) => user.userId)).size !== evidenceUsers.length)
+        if (new Set(evidenceUsers.map((user) => user.userId)).size !== evidenceUsers.length) {
           throw new AccountEmailEvidenceError('INVALID_ROW');
+        }
         checkTime();
 
         const [loginless] = await transaction
@@ -255,10 +276,14 @@ export async function collectAccountEmailEvidence(
         const memberIds = groupUsersByNormalizedEmail(evidenceUsers).flatMap((group) =>
           group.users.map((user) => user.userId),
         );
-        if (memberIds.length > limits.maxMembers) throw new AccountEmailEvidenceError('INPUT_LIMIT');
+        if (memberIds.length > limits.maxMembers) {
+          throw new AccountEmailEvidenceError('INPUT_LIMIT');
+        }
         const memberSet = new Set(memberIds);
         const requireMember = (userId: string) => {
-          if (!memberSet.has(userId)) throw new AccountEmailEvidenceError('GROUPING_MISMATCH');
+          if (!memberSet.has(userId)) {
+            throw new AccountEmailEvidenceError('GROUPING_MISMATCH');
+          }
           return userId;
         };
         const isMember = (column: SQLWrapper) => sql`${column} IN ${MEMBER_IDS}`;
@@ -397,8 +422,12 @@ export async function collectAccountEmailEvidence(
             const rows = rowsByMember.get(requireMember(row.userId)) ?? {};
             const own = requireSafeCount(row.total);
             const others = requireSafeCount(row.split);
-            if (own > 0) rows[key] = own;
-            if (split && others > 0) rows[`${key}:${split.label}`] = others;
+            if (own > 0) {
+              rows[key] = own;
+            }
+            if (split && others > 0) {
+              rows[`${key}:${split.label}`] = others;
+            }
             rowsByMember.set(row.userId, rows);
           }
           checkTime();
@@ -406,7 +435,9 @@ export async function collectAccountEmailEvidence(
 
         const byMember = <Row extends { userId: string }>(rows: readonly Row[]) => {
           const grouped = new Map<string, Row[]>();
-          for (const row of rows) grouped.set(requireMember(row.userId), [...(grouped.get(row.userId) ?? []), row]);
+          for (const row of rows) {
+            grouped.set(requireMember(row.userId), [...(grouped.get(row.userId) ?? []), row]);
+          }
           return grouped;
         };
         const profileByMember = byMember(profiles);
@@ -430,8 +461,9 @@ export async function collectAccountEmailEvidence(
         const members = new Map<string, EvidenceMemberFacts>();
         for (const basic of basics) {
           const userId = requireMember(basic.userId);
-          if (members.has(userId) || !['none', 'at_signup', 'later'].includes(basic.verifiedStamp))
+          if (members.has(userId) || !['none', 'at_signup', 'later'].includes(basic.verifiedStamp)) {
             throw new AccountEmailEvidenceError('INVALID_ROW');
+          }
           const pendingLinks: PendingLinks = {
             legacyReset: sum(legacyByMember, userId, (row) => row.reset),
             legacyVerify: sum(legacyByMember, userId, (row) => row.verify),
@@ -459,10 +491,14 @@ export async function collectAccountEmailEvidence(
             rowsByColumn: rowsByMember.get(userId) ?? {},
           });
         }
-        if (members.size !== memberSet.size) throw new AccountEmailEvidenceError('GROUPING_MISMATCH');
+        if (members.size !== memberSet.size) {
+          throw new AccountEmailEvidenceError('GROUPING_MISMATCH');
+        }
 
         const [final] = await transaction.select({ total: count() }).from(sql`"public".${users}`);
-        if (requireSafeCount(final?.total) !== totalUsers) throw new AccountEmailEvidenceError('COUNT_MISMATCH');
+        if (requireSafeCount(final?.total) !== totalUsers) {
+          throw new AccountEmailEvidenceError('COUNT_MISMATCH');
+        }
         checkTime();
         return {
           snapshot: {
@@ -493,13 +529,21 @@ export async function collectAccountEmailEvidence(
       { isolationLevel: 'repeatable read', accessMode: 'read only' },
     );
   } catch (error) {
-    if (error instanceof AccountEmailEvidenceError) throw error;
+    if (error instanceof AccountEmailEvidenceError) {
+      throw error;
+    }
     // 57014: a statement hit its 60 s timeout. 40001 on a standby: replay cancelled the snapshot; rerun.
     const code = sqlErrorCode(error);
-    if (code === '57014') throw new AccountEmailEvidenceError('TIME_LIMIT');
+    if (code === '57014') {
+      throw new AccountEmailEvidenceError('TIME_LIMIT');
+    }
     // 55P03: another session held a lock for 5 s (a deploy's ALTER, or replay on a standby).
-    if (code === '55P03') throw new AccountEmailEvidenceError('LOCK_TIMEOUT');
-    if (code === '40001') throw new AccountEmailEvidenceError('STANDBY_CONFLICT');
+    if (code === '55P03') {
+      throw new AccountEmailEvidenceError('LOCK_TIMEOUT');
+    }
+    if (code === '40001') {
+      throw new AccountEmailEvidenceError('STANDBY_CONFLICT');
+    }
     // Database exceptions can contain row content, connection strings or SQL.
     throw new AccountEmailEvidenceError('SNAPSHOT_UNAVAILABLE');
   }

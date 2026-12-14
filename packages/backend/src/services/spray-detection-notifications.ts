@@ -70,10 +70,13 @@ export async function completionNotification(
     // A draft on a published wall is a retired in-place reset: it can never be
     // published, so there is nothing to send the owner back to.
     source.wall.currentVersionId !== null
-  )
+  ) {
     return null;
+  }
   const [board] = await executor.select().from(userBoards).where(eq(userBoards.uuid, source.wall.boardUuid)).limit(1);
-  if (!board) return null;
+  if (!board) {
+    return null;
+  }
   try {
     await requireBoardEditAccess(
       { connectionId: 'spray-completion', userId: source.detection.requestedBy, isAuthenticated: true },
@@ -91,7 +94,9 @@ export async function completionNotification(
     .innerJoin(sprayWalls, eq(sprayWalls.id, sprayWallVersions.wallId))
     .leftJoin(resetSource, and(eq(resetSource.id, sprayWalls.resetFromWallId), isNull(resetSource.deletedAt)))
     .where(eq(sprayWallVersions.id, source.version.id));
-  if (!versionNow) return null;
+  if (!versionNow) {
+    return null;
+  }
   return {
     recipientId: source.detection.requestedBy,
     notification: {
@@ -111,14 +116,20 @@ export async function completionNotification(
 
 export async function notifySprayDetectionCompleted(boss: PgBoss, detectionId: string): Promise<void> {
   // Cheap pre-check outside any lock; the send decision uses the locked re-read.
-  if (!(await completionNotification(detectionId))) return;
+  if (!(await completionNotification(detectionId))) {
+    return;
+  }
   // The source and permissions rechecked under the wall lock decide what is sent.
   const event = await db.transaction(async (transaction) => {
     const source = await readSprayDetection(transaction, detectionId);
-    if (!source) return null;
+    if (!source) {
+      return null;
+    }
     await transaction.execute(sql`SELECT pg_advisory_xact_lock(${SPRAY_WALL_WRITE_LOCK_NAMESPACE}, ${source.wall.id})`);
     const current = await completionNotification(detectionId, transaction);
-    if (!current) return null;
+    if (!current) {
+      return null;
+    }
     const feedRow = await transaction
       .insert(notifications)
       .values({
@@ -155,20 +166,26 @@ export async function notifySprayDetectionCompleted(boss: PgBoss, detectionId: s
         })
         .onConflictDoNothing()
         .returning({ id: notificationDeliveries.id });
-      if (!inserted.length) continue;
+      if (!inserted.length) {
+        continue;
+      }
       const jobId = await boss.send(
         NOTIFICATION_PUSH_QUEUE,
         { deliveryId },
         { ...RETRIES, db: enqueueOn(transaction) },
       );
       // Roll back the feed entry and every delivery together; the completion job retries the atomic enqueue.
-      if (!jobId) throw new Error('PUSH_ENQUEUE_FAILED');
+      if (!jobId) {
+        throw new Error('PUSH_ENQUEUE_FAILED');
+      }
     }
     // A replay (registration catch-up, pg-boss retry) only adds deliveries for
     // new devices; the feed already holds this entry, so it is not republished.
     return feedRow.length > 0 ? current : null;
   });
-  if (event) pubsub.publishNotificationEvent(event.recipientId, { notification: event.notification });
+  if (event) {
+    pubsub.publishNotificationEvent(event.recipientId, { notification: event.notification });
+  }
 }
 
 async function expoPost(path: 'send' | 'getReceipts', payload: unknown): Promise<unknown> {
@@ -204,7 +221,9 @@ export async function deliverSprayNotification(boss: PgBoss, deliveryId: string)
       .from(notificationDeliveries)
       .where(eq(notificationDeliveries.id, deliveryId))
       .limit(1);
-    if (!delivery || delivery.status === 'done' || delivery.status === 'skipped') return;
+    if (!delivery || delivery.status === 'done' || delivery.status === 'skipped') {
+      return;
+    }
     // Shared delivery driver for spray completion, private support replies,
     // directory report notices and climbers' setup changes.
     // Recheck the target in its own short transaction. The wall lock orders this
@@ -289,12 +308,15 @@ export async function deliverSprayNotification(boss: PgBoss, deliveryId: string)
             }
           : null;
       }
-      if (notice?.type !== 'spray_wall_detection_completed') return null;
+      if (notice?.type !== 'spray_wall_detection_completed') {
+        return null;
+      }
       const source = await readSprayDetection(validation, delivery.notificationUuid);
-      if (source)
+      if (source) {
         await validation.execute(
           sql`SELECT pg_advisory_xact_lock(${SPRAY_WALL_WRITE_LOCK_NAMESPACE}, ${source.wall.id})`,
         );
+      }
       const current = await completionNotification(delivery.notificationUuid, validation);
       return current?.recipientId === delivery.recipientId
         ? {
@@ -319,8 +341,9 @@ export async function deliverSprayNotification(boss: PgBoss, deliveryId: string)
       diagnostic = { stage: 'validation', status: 'skipped', reason: skipReason };
       return;
     }
-    if (delivery.ticketId && Date.now() - delivery.updatedAt.getTime() < 15 * 60_000)
+    if (delivery.ticketId && Date.now() - delivery.updatedAt.getTime() < 15 * 60_000) {
       throw new Error('PUSH_RECEIPT_NOT_READY');
+    }
     const payload = delivery.ticketId
       ? await expoPost('getReceipts', { ids: [delivery.ticketId] })
       : await expoPost('send', {
@@ -371,7 +394,9 @@ export async function deliverSprayNotification(boss: PgBoss, deliveryId: string)
       diagnostic = { stage: 'receipt', status: 'done' };
       return;
     }
-    if (!ticket.id) throw new Error('EXPO_PUSH_INVALID_TICKET');
+    if (!ticket.id) {
+      throw new Error('EXPO_PUSH_INVALID_TICKET');
+    }
     // Ticket persistence and receipt job insertion commit together.
     {
       await transaction
@@ -383,18 +408,25 @@ export async function deliverSprayNotification(boss: PgBoss, deliveryId: string)
         { deliveryId },
         { ...RETRIES, startAfter: 15 * 60, db: enqueueOn(transaction) },
       );
-      if (!queued) throw new Error('RECEIPT_ENQUEUE_FAILED');
+      if (!queued) {
+        throw new Error('RECEIPT_ENQUEUE_FAILED');
+      }
       diagnostic = { stage: 'ticket', status: 'receipt' };
     }
   });
   // Emit committed transitions only. No delivery/account ids, tokens, or notification copy.
   if (diagnostic) {
     const fields = { event: 'notification.push.delivery', ...diagnostic };
-    if (diagnostic.errorCode) logger.warn('Expo push delivery result', fields);
-    else logger.info('Expo push delivery result', fields);
+    if (diagnostic.errorCode) {
+      logger.warn('Expo push delivery result', fields);
+    } else {
+      logger.info('Expo push delivery result', fields);
+    }
   }
   // Commit the cleared ticket before pg-boss retries; throwing inside would restore the stale ticket.
-  if (retry) throw new Error('EXPO_PUSH_RETRY');
+  if (retry) {
+    throw new Error('EXPO_PUSH_RETRY');
+  }
 }
 
 export async function startSprayDetectionNotifications(boss: PgBoss): Promise<void> {
@@ -402,14 +434,18 @@ export async function startSprayDetectionNotifications(boss: PgBoss): Promise<vo
     SPRAY_DETECTION_COMPLETION_QUEUE,
     { localConcurrency: 1, batchSize: 1 },
     async (jobs) => {
-      for (const job of jobs) await notifySprayDetectionCompleted(boss, job.data.detectionId);
+      for (const job of jobs) {
+        await notifySprayDetectionCompleted(boss, job.data.detectionId);
+      }
     },
   );
   await boss.work<{ deliveryId: string }>(
     NOTIFICATION_PUSH_QUEUE,
     { localConcurrency: 1, batchSize: 1 },
     async (jobs) => {
-      for (const job of jobs) await deliverSprayNotification(boss, job.data.deliveryId);
+      for (const job of jobs) {
+        await deliverSprayNotification(boss, job.data.deliveryId);
+      }
     },
   );
 }

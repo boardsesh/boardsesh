@@ -17,12 +17,21 @@ beforeAll(async () => {
 });
 
 afterAll(() => {
-  if (previousConcurrency === undefined) delete process.env.BOARD_RENDER_CONCURRENCY;
-  else process.env.BOARD_RENDER_CONCURRENCY = previousConcurrency;
-  if (previousQueueLimit === undefined) delete process.env.BOARD_RENDER_MAX_QUEUE;
-  else process.env.BOARD_RENDER_MAX_QUEUE = previousQueueLimit;
-  if (previousImagesRoot === undefined) delete process.env.BOARD_IMAGES_ROOT;
-  else process.env.BOARD_IMAGES_ROOT = previousImagesRoot;
+  if (previousConcurrency === undefined) {
+    delete process.env.BOARD_RENDER_CONCURRENCY;
+  } else {
+    process.env.BOARD_RENDER_CONCURRENCY = previousConcurrency;
+  }
+  if (previousQueueLimit === undefined) {
+    delete process.env.BOARD_RENDER_MAX_QUEUE;
+  } else {
+    process.env.BOARD_RENDER_MAX_QUEUE = previousQueueLimit;
+  }
+  if (previousImagesRoot === undefined) {
+    delete process.env.BOARD_IMAGES_ROOT;
+  } else {
+    process.env.BOARD_IMAGES_ROOT = previousImagesRoot;
+  }
 });
 
 const standardParams = {
@@ -126,7 +135,9 @@ describe('prepareRender — what an Aura request actually sends', () => {
     expect(config.render_mode).toBeUndefined();
     expect(config.glow).toBeUndefined();
     expect(config.veil).toBeUndefined();
-    for (const hold of config.holds) expect(hold.outline).toBeUndefined();
+    for (const hold of config.holds) {
+      expect(hold.outline).toBeUndefined();
+    }
   });
 });
 
@@ -349,7 +360,9 @@ describe('the partner render lane', () => {
     expect(during.partnerPending).toBe(2);
     expect(during.partnerWaitingForSharedSlot).toBe(false);
 
-    for (const gate of gates) gate.resolve();
+    for (const gate of gates) {
+      gate.resolve();
+    }
     await Promise.all(jobs);
     expect(started).toEqual([0, 1, 2]);
     const settled = service.getBoardRenderRuntimeStats();
@@ -398,7 +411,9 @@ describe('the partner render lane', () => {
     expect(order).toEqual(['public-holder', 'public-queued', 'partner-0']);
     expect(service.getBoardRenderRuntimeStats().partnerWaitingForSharedSlot).toBe(false);
 
-    for (const gate of partnerGates) gate.resolve();
+    for (const gate of partnerGates) {
+      gate.resolve();
+    }
     await Promise.all(partnerJobs);
     expect(order).toEqual(['public-holder', 'public-queued', 'partner-0', 'partner-1']);
     const settled = service.getBoardRenderRuntimeStats();
@@ -473,8 +488,12 @@ describe('the partner render lane', () => {
       ),
     );
 
-    for (const key of partnerKeys) expect(key.startsWith('partner:')).toBe(true);
-    for (const key of publicKeys) expect(key.startsWith('partner:')).toBe(false);
+    for (const key of partnerKeys) {
+      expect(key.startsWith('partner:')).toBe(true);
+    }
+    for (const key of publicKeys) {
+      expect(key.startsWith('partner:')).toBe(false);
+    }
     expect(new Set([...publicKeys, ...partnerKeys]).size).toBe(publicKeys.length + new Set(partnerKeys).size);
 
     const publicBytesBefore = service.getBoardRenderRuntimeStats().byteCacheBytes;

@@ -115,7 +115,9 @@ export async function suggestionMayChangeBoard(
   flagOn: boolean,
   executor: DirectoryExecutor = db,
 ): Promise<boolean> {
-  if (!flagOn || board.gymId == null) return false;
+  if (!flagOn || board.gymId == null) {
+    return false;
+  }
   return gymAllowsClimberChange((await loadGymFacts([board.gymId], executor)).get(board.gymId));
 }
 
@@ -125,12 +127,16 @@ async function readBoardSetup(boardId: number, executor: DirectoryExecutor): Pro
     .from(dbSchema.userBoards)
     .where(eq(dbSchema.userBoards.id, boardId))
     .limit(1);
-  if (!setup) throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });
+  if (!setup) {
+    throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });
+  }
   return setup;
 }
 
 function assertDiffers(board: BoardSetupColumns, suggestion: BoardSetupSnapshot): void {
-  if (boardHasSetup(board, suggestion)) throw setupUnchanged();
+  if (boardHasSetup(board, suggestion)) {
+    throw setupUnchanged();
+  }
 }
 
 /**
@@ -162,7 +168,9 @@ export async function checkedSuggestedSetup(
     }
     throw error;
   }
-  if (!isBoardAngleSupported(board.boardType, suggestion.angle)) throw badInput(BOARD_ANGLE_VALIDATION_MESSAGE);
+  if (!isBoardAngleSupported(board.boardType, suggestion.angle)) {
+    throw badInput(BOARD_ANGLE_VALIDATION_MESSAGE);
+  }
   const current = await readBoardSetup(board.id, db);
   if (
     suggestion.angle != null &&
@@ -258,7 +266,9 @@ async function setupClashes(
       },
       executor,
     );
-    if (duplicate) return true;
+    if (duplicate) {
+      return true;
+    }
   }
   if (board.serialNumber) {
     try {
@@ -276,7 +286,9 @@ async function setupClashes(
         actorId,
       );
     } catch (error) {
-      if (error instanceof GraphQLError && error.extensions.code === 'BOARD_SERIAL_EXISTS') return true;
+      if (error instanceof GraphQLError && error.extensions.code === 'BOARD_SERIAL_EXISTS') {
+        return true;
+      }
       throw error;
     }
   }
@@ -297,9 +309,14 @@ async function setupChangeRecipients(
   actorId: string,
 ): Promise<string[]> {
   const recipients = new Set<string>();
-  if (!isSystemOwner(board.ownerId)) recipients.add(board.ownerId);
-  if (board.gymId != null)
-    for (const managerId of await gymManagerIds(board.gymId, executor)) recipients.add(managerId);
+  if (!isSystemOwner(board.ownerId)) {
+    recipients.add(board.ownerId);
+  }
+  if (board.gymId != null) {
+    for (const managerId of await gymManagerIds(board.gymId, executor)) {
+      recipients.add(managerId);
+    }
+  }
   recipients.delete(actorId);
   return [...recipients];
 }
@@ -413,7 +430,9 @@ export async function settleSetupSuggestion(
   const gym = board.gymId != null ? (await loadGymFacts([board.gymId], executor)).get(board.gymId) : undefined;
   const liveGym = gym && gym.deletedAt === null ? gym : null;
   const gymState: SuggestionGymState = liveGym?.listingState ?? 'NO_GYM';
-  if (!input.mayApply) return { outcome: 'SENT_FOR_REVIEW', reviewReason: null, gymState };
+  if (!input.mayApply) {
+    return { outcome: 'SENT_FOR_REVIEW', reviewReason: null, gymState };
+  }
 
   const now = new Date();
   const [current, lastClimberChange, lastUndo, climberChangesInWindow] = await Promise.all([
@@ -427,7 +446,9 @@ export async function settleSetupSuggestion(
     latestEvent(executor, board.id, 'setup_change_undone'),
     climberChangesSince(executor, actorId, setupSuggestionWindowStarts(now).climberChangesSince),
   ]);
-  if (!current) throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });
+  if (!current) {
+    throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });
+  }
   const overridden =
     lastClimberChange !== null && lastClimberChange.after !== null && !boardHasSetup(current, lastClimberChange.after);
   const decision = setupSuggestionDecision({
@@ -439,8 +460,12 @@ export async function settleSetupSuggestion(
     climberChangesInWindow,
     now,
   });
-  if (decision.outcome === 'review') return { outcome: 'SENT_FOR_REVIEW', reviewReason: decision.reason, gymState };
-  if (!input.holdsChangeLock) throw new SuggestionNeedsChangeLock();
+  if (decision.outcome === 'review') {
+    return { outcome: 'SENT_FOR_REVIEW', reviewReason: decision.reason, gymState };
+  }
+  if (!input.holdsChangeLock) {
+    throw new SuggestionNeedsChangeLock();
+  }
 
   const before = boardSetupSnapshot(current);
   // The board's angle stays part of the setup on a board that doesn't tilt,

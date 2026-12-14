@@ -24,10 +24,15 @@ const sameMirror = (item: SessionWorkoutPlanItem, tick: SessionWorkoutTick): boo
 export function tallyWorkoutClimbs(climbs: ReadonlyArray<DerivedWorkoutClimb>): DerivedWorkoutTally {
   const tally: DerivedWorkoutTally = { sent: 0, attempts: 0, skipped: 0, climbs: climbs.length };
   for (const climb of climbs) {
-    if (climb.skipped) tally.skipped += 1;
+    if (climb.skipped) {
+      tally.skipped += 1;
+    }
     for (const rep of climb.reps) {
-      if (rep === 'attempt') tally.attempts += 1;
-      else tally.sent += 1;
+      if (rep === 'attempt') {
+        tally.attempts += 1;
+      } else {
+        tally.sent += 1;
+      }
     }
   }
   return tally;
@@ -41,10 +46,16 @@ function deriveStage(stage: SessionWorkoutPlanStage, climbs: DerivedWorkoutClimb
     climbs,
     tally: tallyWorkoutClimbs(climbs),
   };
-  if (stage.targetGrade !== undefined) derived.targetGrade = stage.targetGrade;
+  if (stage.targetGrade !== undefined) {
+    derived.targetGrade = stage.targetGrade;
+  }
   const { pacing } = stage;
-  if (pacing?.mode === 'onTheMinute') derived.intervalSeconds = pacing.restSeconds;
-  if (pacing?.mode === 'afterTick') derived.restSeconds = pacing.restSeconds;
+  if (pacing?.mode === 'onTheMinute') {
+    derived.intervalSeconds = pacing.restSeconds;
+  }
+  if (pacing?.mode === 'afterTick') {
+    derived.restSeconds = pacing.restSeconds;
+  }
   // A 4x4: one climb per set, done for every rep.
   if (pacing?.repsPerSet !== undefined) {
     derived.repsPerSet = pacing.repsPerSet;
@@ -84,7 +95,9 @@ export function deriveWorkoutStages(
         tickUuids: [],
         skipped: true,
       };
-      if (item.isMirror !== undefined) climb.isMirror = item.isMirror;
+      if (item.isMirror !== undefined) {
+        climb.isMirror = item.isMirror;
+      }
       climbsByQueueItem.set(item.queueItemUuid, climb);
       itemsInPlanOrder.push({ item, capacity: stage.pacing?.repsPerSet ?? 1 });
       return climb;
@@ -93,7 +106,9 @@ export function deriveWorkoutStages(
 
   const queueItemByTick = new Map<string, string>();
   for (const entry of tickMap) {
-    if (!queueItemByTick.has(entry.tickUuid)) queueItemByTick.set(entry.tickUuid, entry.queueItemUuid);
+    if (!queueItemByTick.has(entry.tickUuid)) {
+      queueItemByTick.set(entry.tickUuid, entry.queueItemUuid);
+    }
   }
 
   const orderedTicks = ticksInTimeOrder(ticks);
@@ -101,7 +116,9 @@ export function deriveWorkoutStages(
   const itemsWithPosition = itemsInPlanOrder.map((entry, position) => ({ ...entry, position }));
   const planPositionByQueueItem = new Map<string, number>();
   for (const { item, position } of itemsWithPosition) {
-    if (!planPositionByQueueItem.has(item.queueItemUuid)) planPositionByQueueItem.set(item.queueItemUuid, position);
+    if (!planPositionByQueueItem.has(item.queueItemUuid)) {
+      planPositionByQueueItem.set(item.queueItemUuid, position);
+    }
   }
   // Where the last placed tick went in the plan. The climber works through the
   // plan forwards, so a climb queued twice (a pyramid coming back down on the
@@ -162,9 +179,13 @@ export function restrictDerivedWorkout(
   const stages: DerivedWorkoutStage[] = [];
   for (const stage of derived.stages) {
     const climbs = stage.climbs.filter((climb) => keepClimb(climb) && climb.tickUuids.every(keepTick));
-    if (climbs.length === 0 && stage.climbs.length > 0) continue;
+    if (climbs.length === 0 && stage.climbs.length > 0) {
+      continue;
+    }
     const restricted: DerivedWorkoutStage = { ...stage, climbs, tally: tallyWorkoutClimbs(climbs) };
-    if (stage.sets !== undefined) restricted.sets = climbs.length;
+    if (stage.sets !== undefined) {
+      restricted.sets = climbs.length;
+    }
     stages.push(restricted);
   }
   const offPlanTickUuids = derived.offPlanTickUuids.filter(keepTick);
@@ -193,8 +214,14 @@ export function workoutHeadline(stages: ReadonlyArray<{ kind: string; targetGrad
     blockCount: stages.length,
     extraMainBlocks: Math.max(0, mainStages.length - 1),
   };
-  if (first) headline.mainKind = first.kind;
-  if (first?.targetGrade !== undefined && first.targetGrade !== null) headline.mainTargetGrade = first.targetGrade;
-  if (second) headline.secondMainKind = second.kind;
+  if (first) {
+    headline.mainKind = first.kind;
+  }
+  if (first?.targetGrade !== undefined && first.targetGrade !== null) {
+    headline.mainTargetGrade = first.targetGrade;
+  }
+  if (second) {
+    headline.secondMainKind = second.kind;
+  }
   return headline;
 }

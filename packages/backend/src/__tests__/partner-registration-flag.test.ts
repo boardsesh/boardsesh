@@ -113,7 +113,9 @@ describe('in open mode', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-02T10:00:00Z'));
     fetchMock.mockResolvedValue(flagsAnswer({}));
-    for (let call = 0; call < 3; call += 1) await isPartnerRegistrationOpen('open', environment);
+    for (let call = 0; call < 3; call += 1) {
+      await isPartnerRegistrationOpen('open', environment);
+    }
     vi.setSystemTime(Date.now() + SYSTEM_SERVER_FLAG_CACHE_MS + 1);
     await isPartnerRegistrationOpen('open', environment);
     expect(pauseErrors()).toHaveLength(1);

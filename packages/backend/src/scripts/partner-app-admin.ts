@@ -166,14 +166,22 @@ export function parsePartnerAdminArguments(argv: readonly string[]): PartnerAdmi
   for (let index = 0; index < rest.length; index += 1) {
     const flag = rest[index];
     if (flag === '--apply') {
-      if (apply) throw new PartnerAdminUsageError('--apply is given twice.');
+      if (apply) {
+        throw new PartnerAdminUsageError('--apply is given twice.');
+      }
       apply = true;
       continue;
     }
-    if (!allowed.includes(flag)) throw new PartnerAdminUsageError(`${command} does not take ${flag}.`);
-    if (values.has(flag)) throw new PartnerAdminUsageError(`${flag} is given twice.`);
+    if (!allowed.includes(flag)) {
+      throw new PartnerAdminUsageError(`${command} does not take ${flag}.`);
+    }
+    if (values.has(flag)) {
+      throw new PartnerAdminUsageError(`${flag} is given twice.`);
+    }
     const value = rest[index + 1];
-    if (value === undefined || value.startsWith('--')) throw new PartnerAdminUsageError(`${flag} needs a value.`);
+    if (value === undefined || value.startsWith('--')) {
+      throw new PartnerAdminUsageError(`${flag} needs a value.`);
+    }
     values.set(flag, value);
     index += 1;
   }
@@ -190,7 +198,9 @@ export function parsePartnerAdminArguments(argv: readonly string[]): PartnerAdmi
     try {
       return { command, clientId, publisherName: validatePartnerPublisherName(values.get('--publisher')), apply };
     } catch (error) {
-      if (error instanceof PartnerRegistrationError) throw new PartnerAdminUsageError(`--publisher: ${error.message}`);
+      if (error instanceof PartnerRegistrationError) {
+        throw new PartnerAdminUsageError(`--publisher: ${error.message}`);
+      }
       throw error;
     }
   }
@@ -282,10 +292,13 @@ export async function revokePartnerUser(
 ): Promise<PartnerUserRevocationReport> {
   return inPartnerAdminTransaction(database, apply, async (transaction) => {
     const [climber] = await transaction.select({ id: users.id }).from(users).where(eq(users.id, userId));
-    if (!climber) throw new PartnerAdminUsageError(`No account has id ${userId}.`);
+    if (!climber) {
+      throw new PartnerAdminUsageError(`No account has id ${userId}.`);
+    }
     const before = await countPartnerUserRows(transaction, userId);
-    if (!apply)
+    if (!apply) {
       return { command: 'revoke-user', applied: false, userId, before, after: null, connectionsRevoked: null };
+    }
     const result = await executeFirstRow<{ revoked: number }>(
       transaction,
       sql`select public.partner_revoke_user(${userId}) as revoked`,
@@ -324,7 +337,9 @@ export async function setPartnerAppPublisher(
 ): Promise<PartnerPublisherReport> {
   return inPartnerAdminTransaction(database, apply, async (transaction) => {
     const { app, policy } = await readPartnerApp(transaction, clientId);
-    if (!policy) throw new PartnerAdminUsageError(`App ${clientId} has no policy row, so it has no publisher to set.`);
+    if (!policy) {
+      throw new PartnerAdminUsageError(`App ${clientId} has no policy row, so it has no publisher to set.`);
+    }
     const changes = policy.publisherName !== publisherName;
     if (apply && changes) {
       await transaction
@@ -379,7 +394,9 @@ async function main(): Promise<void> {
   try {
     const report = await runPartnerAdminCommand(db, command);
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
-    if (!command.apply) process.stdout.write('Dry run: nothing was written. Add --apply to write.\n');
+    if (!command.apply) {
+      process.stdout.write('Dry run: nothing was written. Add --apply to write.\n');
+    }
   } catch (error) {
     // A query error's text carries its parameters: name and database code only.
     const message =

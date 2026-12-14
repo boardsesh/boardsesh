@@ -1,7 +1,9 @@
 export const MIN_ASCENTS_FILTER_OPTIONS = [0, 1, 10, 100, 1000, 10000] as const;
 
 export function normalizeMinAscentsFilter(value: number | null | undefined): number {
-  if (value == null || !Number.isFinite(value) || value <= 0) return 0;
+  if (value == null || !Number.isFinite(value) || value <= 0) {
+    return 0;
+  }
   return Math.floor(value);
 }
 
@@ -18,7 +20,9 @@ export function formatMinAscentsFilterCount(value: number): string {
 }
 
 export function normalizeMinRatingFilter(value: number | null | undefined): number {
-  if (value == null || !Number.isFinite(value) || value <= 0) return 0;
+  if (value == null || !Number.isFinite(value) || value <= 0) {
+    return 0;
+  }
   return Math.min(5, Math.max(1, Math.ceil(value)));
 }
 
@@ -35,8 +39,14 @@ export type GradeAccuracyBucket = 'off' | 'loose' | 'moderate' | 'tight';
  * summary text.
  */
 export function gradeAccuracyBucket(value: string | null | undefined): GradeAccuracyBucket {
-  if (value == null || value === '0') return 'off';
-  if (value === '0.2') return 'loose';
-  if (value === '0.1') return 'moderate';
+  if (value == null || value === '0') {
+    return 'off';
+  }
+  if (value === '0.2') {
+    return 'loose';
+  }
+  if (value === '0.1') {
+    return 'moderate';
+  }
   return 'tight';
 }

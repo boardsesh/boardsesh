@@ -65,7 +65,9 @@ export const playlist = async (
     .where(and(eq(dbSchema.playlists.uuid, playlistId), playlistVisibilityCondition(userId)))
     .limit(1);
 
-  if (playlistResult.length === 0) return null;
+  if (playlistResult.length === 0) {
+    return null;
+  }
 
   const p = playlistResult[0];
 

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const checker = fileURLToPath(new URL('./check-file-length.mjs', import.meta.url));
 const lines = (count) => '// source\n'.repeat(count);
 
-function repository(context) {
+function repository(context, checkerPath = checker) {
   const cwd = mkdtempSync(join(tmpdir(), 'boardsesh-file-length-'));
   context.after(() => rmSync(cwd, { recursive: true, force: true }));
   // Keep the caller's index, hooks and Actions summary out of the fixture.
@@ -35,7 +35,7 @@ function repository(context) {
   }
 
   function check(expectedSuccess, ...args) {
-    const result = spawnSync(process.execPath, [checker, ...args], options);
+    const result = spawnSync(process.execPath, [checkerPath, ...args], options);
     const output = result.stdout + result.stderr;
     assert.notEqual(result.status, null, result.error?.message ?? output);
     assert.equal(result.status === 0, expectedSuccess, output);
@@ -198,4 +198,31 @@ void test('Actions annotates each path and summarizes failures and warnings toge
   assert.match(output, /::error file=a%2Cb%252C.ts::/);
   assert.match(output, /::warning file=legacy.ts::/);
   assert.match(summary(), /2 checked, 1 blocked, 1 warning/);
+});
+
+void test('reviewed growth requires the same path and both exact blobs', (context) => {
+  const fixtureChecker = 'fixture/check.mjs';
+  const { git, write, commit, check } = repository(context, fixtureChecker);
+  write(fixtureChecker, readFileSync(checker));
+  const filename = 'reviewed.ts';
+  write(filename, lines(501));
+  commit();
+  const before = git('rev-parse', 'HEAD:' + filename).trim();
+  write(filename, lines(503));
+  git('add', filename);
+  const after = git('rev-parse', ':' + filename).trim();
+
+  write('fixture/7917-reviewed-8519.txt', JSON.stringify([filename, before, after]));
+  check(true);
+  write('fixture/7917-reviewed-8519.txt', JSON.stringify(['other.ts', before, after]));
+  check(false);
+  write('fixture/7917-reviewed-8519.txt', JSON.stringify([filename, before, after]));
+  write(filename, lines(504));
+  git('add', filename);
+  check(false);
+  write(filename, lines(502));
+  commit();
+  write(filename, lines(503));
+  git('add', filename);
+  check(false);
 });

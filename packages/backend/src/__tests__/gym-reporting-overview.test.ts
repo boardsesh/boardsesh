@@ -20,10 +20,14 @@ const CLIMB = 'retired-gym-reach-test-climb';
 const DAY_MS = 24 * 60 * 60_000;
 const operation = parse('{ gymStats(input: { gymUuid: "fixture" }) { reachOverview { observationStartedAt } } }')
   .definitions[0];
-if (operation.kind !== 'OperationDefinition') throw new Error('Expected a test query');
+if (operation.kind !== 'OperationDefinition') {
+  throw new Error('Expected a test query');
+}
 const overviewInfo = { fieldNodes: operation.selectionSet.selections, fragments: {} } as unknown as GraphQLResolveInfo;
 const busyOperation = parse('{ gymStats(input: { gymUuid: "fixture" }) { busyTimes { status } } }').definitions[0];
-if (busyOperation.kind !== 'OperationDefinition') throw new Error('Expected a test query');
+if (busyOperation.kind !== 'OperationDefinition') {
+  throw new Error('Expected a test query');
+}
 const busyInfo = { fieldNodes: busyOperation.selectionSet.selections, fragments: {} } as unknown as GraphQLResolveInfo;
 
 let connection = 0;
@@ -93,7 +97,9 @@ async function report(
     auth(opts.userId ?? venue.ownerId),
     overviewInfo,
   );
-  if (!data.reachOverview) throw new Error('Expected the requested reach field');
+  if (!data.reachOverview) {
+    throw new Error('Expected the requested reach field');
+  }
   return data.reachOverview;
 }
 
@@ -505,7 +511,9 @@ describe('gym reach overview', () => {
       await tick(wall, returning, '2026-10-26T19:00:00Z', { status: 'attempt' });
       await tick(wall, previous, '2026-10-18T19:00:00Z', { status: 'attempt' });
       const unknown = await tick(wall, ambiguous, '2026-10-17T07:00:00Z', { status: 'attempt', unknown: true });
-      if (returns) await display(wall, ambiguous, '2026-10-26T19:00:00Z');
+      if (returns) {
+        await display(wall, ambiguous, '2026-10-26T19:00:00Z');
+      }
       const partial = await report(venue);
       expect(partial.cameBack).toEqual({ returning: 1, previousClimbers: 2, coverage: 'partial' });
       await db.execute(sql`
@@ -578,7 +586,9 @@ describe('gym busy times', () => {
       busyInfo,
     );
     expect(stats.reachOverview).toBeNull();
-    if (!stats.busyTimes) throw new Error('Expected the requested busy-times field');
+    if (!stats.busyTimes) {
+      throw new Error('Expected the requested busy-times field');
+    }
     return stats.busyTimes;
   }
 
@@ -709,7 +719,9 @@ describe('gym busy times', () => {
       );
       expect(data.coveredDates).toBe(dateCount);
       expect(data.hours[(weekday - 1) * 24 + hour]).toMatchObject({ eligibleDates: expected, recordedClimbers: 0 });
-      if (dateCount === 0) expect(data.status).toBe('historyUnavailable');
+      if (dateCount === 0) {
+        expect(data.status).toBe('historyUnavailable');
+      }
     },
   );
 
@@ -813,7 +825,9 @@ describe('gym busy times', () => {
     const combined = parse(
       '{ gymStats(input: { gymUuid: "fixture" }) { reachOverview { observationStartedAt } busyTimes { status } } }',
     ).definitions[0];
-    if (combined.kind !== 'OperationDefinition') throw new Error('Expected a test query');
+    if (combined.kind !== 'OperationDefinition') {
+      throw new Error('Expected a test query');
+    }
     const overviewAndBusyInfo = {
       fieldNodes: combined.selectionSet.selections,
       fragments: {},

@@ -9,7 +9,9 @@ describe('released native source provenance', () => {
     expect(recordings.releases.filter((release) => release.platform === 'android').length).toBe(11);
     expect(recordings.releases.filter((release) => release.platform === 'ios').length).toBe(9);
     for (const release of [...recordings.releases, ...recordings.garmin]) {
-      for (const path of Object.keys(release.modules)) expect(recordedSource(release, path).length > 0).toBe(true);
+      for (const path of Object.keys(release.modules)) {
+        expect(recordedSource(release, path).length > 0).toBe(true);
+      }
     }
   });
   it('rejects a valid SHA-addressed source whose Git blob provenance was substituted', () => {

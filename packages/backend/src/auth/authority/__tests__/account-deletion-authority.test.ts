@@ -79,10 +79,11 @@ async function fixture(selected: IdentityAuthorityName) {
     expiresAt: new Date(Date.now() + 3600000),
     scopes: ['logbook:read'],
   });
-  if (selected === 'better-auth')
+  if (selected === 'better-auth') {
     await environment.database.transaction((transaction) =>
       switchIdentityAuthority(transaction, { projectionId, epoch: 1, from: 'current-store', to: 'better-auth' }),
     );
+  }
   return {
     userId,
     email,
@@ -121,9 +122,13 @@ async function executeDeletion(owner: Owner, beforeBookkeeping?: (transaction: A
   await environment.database.transaction(async (transaction) => {
     const execution = await beginIdentityAccountDeletion(transaction, owner.command);
     const subject = await lockReservedDeletionSubject(transaction, execution.command);
-    if (!subject) return;
+    if (!subject) {
+      return;
+    }
     await deleteIdentityAccount(transaction, execution);
-    if (beforeBookkeeping) await beforeBookkeeping(transaction);
+    if (beforeBookkeeping) {
+      await beforeBookkeeping(transaction);
+    }
     await recordIdentityAccountDeletion(transaction, execution, subject);
   });
 }

@@ -99,11 +99,14 @@ const item: ClimbQueueItem = {
 const state: QueueState = { sequence: 8, stateHash: 'hash', queue: [item], currentClimbQueueItem: item };
 function moveWall() {
   hooks.path = '/b/foreign/40';
-  for (const callback of hooks.session)
+  for (const callback of hooks.session) {
     callback({ __typename: 'SessionBoardPathChanged', boardPath: hooks.path, changedByParticipantId: null });
+  }
 }
 function payload<Payload>(result: IteratorResult<Payload>): Payload {
-  if (result.done) throw new Error('Subscription ended before its event');
+  if (result.done) {
+    throw new Error('Subscription ended before its event');
+  }
   return result.value;
 }
 
@@ -156,7 +159,9 @@ describe('targeted session wall identity refresh', () => {
       await stream.return();
     }
     expect(hooks.session.size).toBe(0);
-    for (const release of hooks.releases) expect(release).toHaveBeenCalledOnce();
+    for (const release of hooks.releases) {
+      expect(release).toHaveBeenCalledOnce();
+    }
   });
 
   it('applies an angle change as a bare path event, with no roster or queue refresh', async () => {
@@ -166,13 +171,14 @@ describe('targeted session wall identity refresh', () => {
       payload(await sessionStream.next());
       payload(await sessionStream.next());
       payload(await queueStream.next());
-      for (const callback of hooks.session)
+      for (const callback of hooks.session) {
         callback({
           __typename: 'SessionBoardPathChanged',
           boardPath: '/b/own/45',
           changedByParticipantId: 'mover',
           wallChanged: false,
         } as SessionEvent);
+      }
       // Server-only fields never reach the client.
       expect(payload(await sessionStream.next()).sessionUpdates).toEqual({
         __typename: 'SessionBoardPathChanged',
@@ -193,7 +199,7 @@ describe('targeted session wall identity refresh', () => {
       payload(await stream.next());
       payload(await stream.next());
       hooks.path = '/b/foreign/40';
-      for (const callback of hooks.session)
+      for (const callback of hooks.session) {
         callback({
           __typename: 'SessionBoardPathChanged',
           boardPath: 'stale/path/from/the/publisher',
@@ -201,6 +207,7 @@ describe('targeted session wall identity refresh', () => {
           wallChanged: true,
           pathUnchanged: true,
         } as SessionEvent);
+      }
       expect(payload(await stream.next()).sessionUpdates).toMatchObject({
         __typename: 'UserPresenceChanged',
         user: { userId: null },
@@ -231,7 +238,9 @@ describe('targeted session wall identity refresh', () => {
         sequence: 8,
         state: { queue: [{ tickedBy: [] }], currentClimbQueueItem: { tickedBy: [] } },
       });
-      if (refreshed.__typename !== 'FullSync') throw new Error('Expected authoritative queue refresh');
+      if (refreshed.__typename !== 'FullSync') {
+        throw new Error('Expected authoritative queue refresh');
+      }
       expect(refreshed.state.queue[0].addedBy).toBeUndefined();
       expect(refreshed.state.currentClimbQueueItem?.addedBy).toBeUndefined();
     } finally {
@@ -239,7 +248,9 @@ describe('targeted session wall identity refresh', () => {
     }
     expect(hooks.session.size).toBe(0);
     expect(hooks.queue.size).toBe(0);
-    for (const release of hooks.releases) expect(release).toHaveBeenCalledOnce();
+    for (const release of hooks.releases) {
+      expect(release).toHaveBeenCalledOnce();
+    }
   });
 
   it('releases the added session listener if queue setup fails', async () => {
@@ -247,7 +258,9 @@ describe('targeted session wall identity refresh', () => {
     const stream = queueSubscriptions.queueUpdates.subscribe(undefined, { sessionId: 'party' }, context);
     await expect(stream.next()).rejects.toThrow('queue channel unavailable');
     expect(hooks.session.size).toBe(0);
-    for (const release of hooks.releases) expect(release).toHaveBeenCalledOnce();
+    for (const release of hooks.releases) {
+      expect(release).toHaveBeenCalledOnce();
+    }
   });
 
   it('cancels all listeners while an initial queue read is pending and retires its late result', async () => {
@@ -266,6 +279,8 @@ describe('targeted session wall identity refresh', () => {
     expect(hooks.queue.size).toBe(0);
     finishSeed(state);
     expect(await stream.next()).toEqual({ done: true, value: undefined });
-    for (const release of hooks.releases) expect(release).toHaveBeenCalledOnce();
+    for (const release of hooks.releases) {
+      expect(release).toHaveBeenCalledOnce();
+    }
   });
 });

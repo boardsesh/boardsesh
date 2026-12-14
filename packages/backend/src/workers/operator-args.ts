@@ -19,7 +19,9 @@ function splitIdFlag(argumentList: readonly string[]): { positional: string[]; r
   for (let index = 0; index < argumentList.length; index++) {
     const argument = argumentList[index];
     if (argument === '--id') {
-      if (runId !== undefined || index + 1 >= argumentList.length) invalid();
+      if (runId !== undefined || index + 1 >= argumentList.length) {
+        invalid();
+      }
       runId = requireRunId(argumentList[++index]);
     } else if (argument.startsWith('--')) {
       invalid();
@@ -50,25 +52,39 @@ export function parseOperatorArgs(argumentList: readonly string[], role: Backgro
   switch (action) {
     case 'enqueue': {
       const [familyName, payloadText, ...extra] = positional;
-      if (!familyName || extra.length) invalid();
+      if (!familyName || extra.length) {
+        invalid();
+      }
       const family = findFamily(familyName);
-      if (!family || !family.roles.includes(role)) throw new Error('UNKNOWN_FAMILY');
+      if (!family || !family.roles.includes(role)) {
+        throw new Error('UNKNOWN_FAMILY');
+      }
       const parsed = family.payload.safeParse(payloadText === undefined ? {} : parseJsonObject(payloadText));
-      if (!parsed.success) throw new Error('INVALID_PAYLOAD');
+      if (!parsed.success) {
+        throw new Error('INVALID_PAYLOAD');
+      }
       const { data: payload } = parsed;
-      if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) throw new Error('INVALID_PAYLOAD');
+      if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
+        throw new Error('INVALID_PAYLOAD');
+      }
       return { action, family: family.name, payload: payload as Record<string, unknown>, runId };
     }
     case 'status': {
-      if (positional.length !== 1 || runId !== undefined) invalid();
+      if (positional.length !== 1 || runId !== undefined) {
+        invalid();
+      }
       return { action, runId: requireRunId(positional[0]) };
     }
     case 'replay': {
-      if (positional.length !== 1) invalid();
+      if (positional.length !== 1) {
+        invalid();
+      }
       return { action, runId: requireRunId(positional[0]), newRunId: runId };
     }
     case 'probe': {
-      if (positional.length > 1 || (positional.length === 1 && runId !== undefined)) invalid();
+      if (positional.length > 1 || (positional.length === 1 && runId !== undefined)) {
+        invalid();
+      }
       return { action, runId: positional.length === 1 ? requireRunId(positional[0]) : runId };
     }
     default:

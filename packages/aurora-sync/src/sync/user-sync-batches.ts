@@ -15,12 +15,17 @@ function* logbookBatches<Row extends Record<string, unknown>>(rows: readonly Row
   for (const row of rows) {
     const id = String(row.uuid);
     const group = rowsById.get(id);
-    if (group) group.push(row);
-    else rowsById.set(id, [row]);
+    if (group) {
+      group.push(row);
+    } else {
+      rowsById.set(id, [row]);
+    }
   }
   // Bound actual writes, rather than duplicate wire rows. The applier already
   // reduces each group to at most one live log entry before its SQL writes.
-  for (const groups of slices([...rowsById.values()])) yield groups.flat();
+  for (const groups of slices([...rowsById.values()])) {
+    yield groups.flat();
+  }
 }
 
 /**
@@ -54,13 +59,18 @@ export function* userSyncWriteBatches<Row extends Record<string, unknown>>(
     const rejected: Row[] = [];
     for (const row of rows) {
       const group = typeof row.uuid === 'string' ? groups.get(row.uuid) : undefined;
-      if (group) group.push(row);
-      else rejected.push(row);
+      if (group) {
+        group.push(row);
+      } else {
+        rejected.push(row);
+      }
     }
     // One circuit remains atomic: its source, owner and replacement climb list
     // must never become visible separately. Large lists use the writer's bulk
     // inserts; splitting one list would require a separate staging protocol.
-    for (const group of groups.values()) yield group;
+    for (const group of groups.values()) {
+      yield group;
+    }
     yield* slices(rejected);
     return;
   }

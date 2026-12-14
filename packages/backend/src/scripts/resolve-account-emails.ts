@@ -74,7 +74,9 @@ export function parseResolutionArguments(arguments_: readonly string[]): Resolut
   for (let index = 0; index < arguments_.length; index += 1) {
     const flag = arguments_[index];
     if (flag === '--plan' || flag === '--apply') {
-      if (mode) throw new EmailResolutionError('CONFIGURATION');
+      if (mode) {
+        throw new EmailResolutionError('CONFIGURATION');
+      }
       mode = flag === '--apply' ? 'apply' : 'plan';
     } else {
       if (
@@ -84,8 +86,9 @@ export function parseResolutionArguments(arguments_: readonly string[]): Resolut
         options.has(flag) ||
         !arguments_[index + 1] ||
         arguments_[index + 1].startsWith('-')
-      )
+      ) {
         throw new EmailResolutionError('CONFIGURATION');
+      }
       options.set(flag, arguments_[index + 1]);
       index += 1;
     }
@@ -104,8 +107,9 @@ export function parseResolutionArguments(arguments_: readonly string[]): Resolut
       : !evidence || !decisions || !!planSha256) ||
     (planSha256 && !/^[0-9a-f]{64}$/.test(planSha256)) ||
     (swapKeeper && !/^G\d{2,4}$/.test(swapKeeper))
-  )
+  ) {
     throw new EmailResolutionError('CONFIGURATION');
+  }
   return { apply: mode === 'apply', planFile, confirmHost, evidence, decisions, planSha256, swapKeeper };
 }
 
@@ -120,17 +124,22 @@ export function readResolutionPrivateFile(path: string): string {
         lstatSync(join(ancestor, '.git'));
         throw new EmailResolutionError('PRIVATE_FILE');
       } catch (error) {
-        if (!(typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT')) throw error;
+        if (!(typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT')) {
+          throw error;
+        }
       }
-      if (dirname(ancestor) === ancestor) break;
+      if (dirname(ancestor) === ancestor) {
+        break;
+      }
     }
     const folderMetadata = statSync(folder);
     if (
       !folderMetadata.isDirectory() ||
       folderMetadata.uid !== process.getuid?.() ||
       (folderMetadata.mode & 0o777) !== 0o700
-    )
+    ) {
       throw new EmailResolutionError('PRIVATE_FILE');
+    }
     descriptor = openSync(absolute, constants.O_RDONLY | constants.O_NOFOLLOW);
     const metadata = fstatSync(descriptor);
     if (
@@ -138,13 +147,16 @@ export function readResolutionPrivateFile(path: string): string {
       metadata.uid !== process.getuid?.() ||
       (metadata.mode & 0o777) !== 0o600 ||
       metadata.size > 16777216
-    )
+    ) {
       throw new EmailResolutionError('PRIVATE_FILE');
+    }
     return readFileSync(descriptor, 'utf8');
   } catch {
     throw new EmailResolutionError('PRIVATE_FILE');
   } finally {
-    if (descriptor !== undefined) closeSync(descriptor);
+    if (descriptor !== undefined) {
+      closeSync(descriptor);
+    }
   }
 }
 
@@ -154,8 +166,9 @@ export function resolutionConnectionOptions(
   confirmHost: string,
   apply: boolean,
 ) {
-  if (debugSql !== undefined && debugSql !== '' && debugSql !== 'false' && debugSql !== '0')
+  if (debugSql !== undefined && debugSql !== '' && debugSql !== 'false' && debugSql !== '0') {
     throw new EmailResolutionError('CONFIGURATION');
+  }
   try {
     const options = explicitReadOnlyConnectionOptions(databaseUrl, debugSql, {
       applicationName: 'boardsesh_account_email_resolution',
@@ -165,7 +178,9 @@ export function resolutionConnectionOptions(
       idleInTransactionTimeoutMs: 15000,
       maxLifetimeSeconds: 900,
     });
-    if (options.host !== confirmHost) throw new EmailResolutionError('CONFIGURATION');
+    if (options.host !== confirmHost) {
+      throw new EmailResolutionError('CONFIGURATION');
+    }
     return { ...options, connection: { ...options.connection, default_transaction_read_only: !apply } };
   } catch {
     throw new EmailResolutionError('CONFIGURATION');
@@ -194,9 +209,13 @@ export async function runResolutionCli(
     let outputPath: string | undefined;
     if (argumentsParsed.apply) {
       planText = readResolutionPrivateFile(argumentsParsed.planFile);
-      if (digest(planText) !== argumentsParsed.planSha256) throw new EmailResolutionError('PLAN_HASH');
+      if (digest(planText) !== argumentsParsed.planSha256) {
+        throw new EmailResolutionError('PLAN_HASH');
+      }
       plan = planSchema.parse(JSON.parse(planText));
-      if (plan.targetFingerprint !== targetFingerprint) throw new EmailResolutionError('CONFIGURATION');
+      if (plan.targetFingerprint !== targetFingerprint) {
+        throw new EmailResolutionError('CONFIGURATION');
+      }
     } else {
       const evidenceText = readResolutionPrivateFile(argumentsParsed.evidence!);
       const decisionsText = readResolutionPrivateFile(argumentsParsed.decisions!);
@@ -217,15 +236,18 @@ export async function runResolutionCli(
     if (argumentsParsed.apply) {
       client = postgres(connectionOptions);
       counts = await applyResolutionPlan(drizzle(client), plan);
-    } else
+    } else {
       counts = {
         ready: plan.groups.filter((group) => group.status === 'ready').length,
         skipped: plan.groups.filter((group) => group.status === 'skipped').length,
         deferred: plan.groups.filter((group) => group.status === 'deferred').length,
       };
+    }
     await client?.end({ timeout: 5 });
     client = undefined;
-    if (outputPath) writePrivateFileExclusively(outputPath, [planText], 16777216, { removeOnFailure: true });
+    if (outputPath) {
+      writePrivateFileExclusively(outputPath, [planText], 16777216, { removeOnFailure: true });
+    }
     write(
       `${JSON.stringify({
         status: 'complete',
@@ -246,9 +268,13 @@ export async function runResolutionCli(
 
 /** Fixed codes only; a driver message never reaches the output. */
 function refusalCode(error: unknown): string {
-  if (error instanceof EmailResolutionError) return error.code;
+  if (error instanceof EmailResolutionError) {
+    return error.code;
+  }
   // Another authority owns identity writes: groups applied before it stay applied.
-  if (error instanceof CurrentStoreFoundationError && error.code === 'STALE_AUTHORITY') return 'STALE_AUTHORITY';
+  if (error instanceof CurrentStoreFoundationError && error.code === 'STALE_AUTHORITY') {
+    return 'STALE_AUTHORITY';
+  }
   return 'DATABASE';
 }
 

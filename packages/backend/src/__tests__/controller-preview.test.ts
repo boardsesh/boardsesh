@@ -85,7 +85,9 @@ describe('controller catalog previews', () => {
           config.boardName === 'moonboard'
             ? getMoonboardSerialPosition(hold.id, getMoonBoardGeometryByLayoutId(config.layoutId).numRows)
             : ledPlacements?.[hold.id];
-        if (wirePosition === undefined) continue;
+        if (wirePosition === undefined) {
+          continue;
+        }
         const actual = byPosition.get(wirePosition);
         expect(actual).toBeDefined();
         expect(Math.abs(actual!.x / preview.width - hold.cx / details.boardWidth)).toBeLessThanOrEqual(

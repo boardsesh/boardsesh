@@ -85,7 +85,9 @@ export function dedupeSkipped(
     // Newline can't appear in a sourceKey (`kilter:gym:wall`) or a reason string,
     // so it's an unambiguous composite-key separator.
     const key = `${entry.sourceKey}\n${entry.reason}`;
-    if (seen.has(key)) continue;
+    if (seen.has(key)) {
+      continue;
+    }
     seen.add(key);
     deduped.push(entry);
   }
@@ -293,7 +295,9 @@ export async function syncKilterLocations(args: {
   for (const record of validRecords) {
     const wall = wallsByKey.get(record.sourceKey);
     const sourceBoardUuid = boardUuidForSource(record.sourceKey);
-    if (!existingUuids.has(sourceBoardUuid) || !wall?.gymUuid || !wall.productLayoutUuid) continue;
+    if (!existingUuids.has(sourceBoardUuid) || !wall?.gymUuid || !wall.productLayoutUuid) {
+      continue;
+    }
     mappingsByKey.set(record.sourceKey, {
       sourceKey: record.sourceKey,
       sourceBoardUuid,
@@ -306,8 +310,11 @@ export async function syncKilterLocations(args: {
     });
   }
   const mappings = [...mappingsByKey.values()];
-  if (args.transaction) await args.transaction((transaction) => upsertKilterWallSources(transaction, mappings));
-  else await upsertKilterWallSources(args.db, mappings);
+  if (args.transaction) {
+    await args.transaction((transaction) => upsertKilterWallSources(transaction, mappings));
+  } else {
+    await upsertKilterWallSources(args.db, mappings);
+  }
   // Merge the upsert-side skips (e.g. invalid coordinates) with the kilter-side
   // skips (unlisted / unmapped / unsupported) and dedupe — boardsSkipped tracks
   // the deduped length so the count and the array stay in step.

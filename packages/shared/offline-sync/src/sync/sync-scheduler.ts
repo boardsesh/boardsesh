@@ -156,9 +156,13 @@ const INTERRUPTED_DOWNLOAD_RETRY_KEY = '__interrupted-download__';
 const CYCLE_RETRY_DELAY_MS = 30_000;
 
 function canResumeDownload(request: SyncRunRequest, accountEpoch: number, scopes: string[]): boolean {
-  if (isBackgrounded() || isSigningOut() || accountEpoch !== getAccountWipeEpoch()) return false;
+  if (isBackgrounded() || isSigningOut() || accountEpoch !== getAccountWipeEpoch()) {
+    return false;
+  }
   try {
-    if (request.options?.isOnline?.() === false) return false;
+    if (request.options?.isOnline?.() === false) {
+      return false;
+    }
     const enabled = new Set(request.getEnabledBoards());
     return scopes.some((scopeKey) => enabled.has(scopeKey));
   } catch {
@@ -200,7 +204,9 @@ async function runSync(request: SyncRunRequest): Promise<void> {
   isSyncing = true;
   const accountEpoch = getAccountWipeEpoch();
   // A normal wake (including the debounced foreground edge) supersedes the backstop.
-  if (activeRetryWakeCoordinator?.db === db) activeRetryWakeCoordinator.clear(INTERRUPTED_DOWNLOAD_RETRY_KEY);
+  if (activeRetryWakeCoordinator?.db === db) {
+    activeRetryWakeCoordinator.clear(INTERRUPTED_DOWNLOAD_RETRY_KEY);
+  }
   try {
     // Push first so the subsequent pull reflects our own just-flushed writes.
     await drainQueue();
@@ -217,7 +223,9 @@ async function runSync(request: SyncRunRequest): Promise<void> {
       } catch {
         // An unavailable telemetry store must not prevent the pull.
       } finally {
-        if (timeout !== undefined) clearTimeout(timeout);
+        if (timeout !== undefined) {
+          clearTimeout(timeout);
+        }
       }
     }
     const enabledBoards = getEnabledBoards();
@@ -230,7 +238,9 @@ async function runSync(request: SyncRunRequest): Promise<void> {
       getSprayWallUuid: options?.getSprayWallUuid,
       isOnline: options?.isOnline,
       onProgress(progress) {
-        if (progress.phase === 'idle' && progress.interrupted) interrupted = true;
+        if (progress.phase === 'idle' && progress.interrupted) {
+          interrupted = true;
+        }
         options?.onProgress?.(progress);
       },
       onSchemaDrift: options?.onSchemaDrift,
@@ -255,10 +265,14 @@ async function runSync(request: SyncRunRequest): Promise<void> {
       // run (for example after a React effect replacement), so resolve it at
       // callback time and require the same database before handing it a wake.
       onBootstrapRetryDue: (info) => {
-        if (activeRetryWakeCoordinator?.db === db) activeRetryWakeCoordinator.schedule(info);
+        if (activeRetryWakeCoordinator?.db === db) {
+          activeRetryWakeCoordinator.schedule(info);
+        }
       },
       onBootstrapRetryCleared: (scopeKey) => {
-        if (activeRetryWakeCoordinator?.db === db) activeRetryWakeCoordinator.clear(scopeKey);
+        if (activeRetryWakeCoordinator?.db === db) {
+          activeRetryWakeCoordinator.clear(scopeKey);
+        }
       },
     });
     if (activeRetryWakeCoordinator?.db === db) {
@@ -305,7 +319,9 @@ async function runSync(request: SyncRunRequest): Promise<void> {
     // re-run once. (runSync is async, so it can't throw synchronously here.)
     const nextRequest = pendingRunRequest;
     pendingRunRequest = null;
-    if (nextRequest) void runSync(nextRequest);
+    if (nextRequest) {
+      void runSync(nextRequest);
+    }
   }
 }
 
@@ -352,7 +368,9 @@ export function startSyncScheduler(
     schedulerOwner,
   });
   const runScheduledSync = (retryingInterruption = false): void => {
-    if (!stopped) void runSync({ ...schedulerRequest(), retryingInterruption });
+    if (!stopped) {
+      void runSync({ ...schedulerRequest(), retryingInterruption });
+    }
   };
 
   // Snapshot cooldowns are persisted, but persistence alone does not wake an
@@ -365,23 +383,33 @@ export function startSyncScheduler(
       clearTimeout(retryTimeout);
       retryTimeout = null;
     }
-    if (stopped || retryDeadlines.size === 0) return;
+    if (stopped || retryDeadlines.size === 0) {
+      return;
+    }
     let earliestDeadline = Number.POSITIVE_INFINITY;
-    for (const { retryAt } of retryDeadlines.values()) earliestDeadline = Math.min(earliestDeadline, retryAt);
+    for (const { retryAt } of retryDeadlines.values()) {
+      earliestDeadline = Math.min(earliestDeadline, retryAt);
+    }
     retryTimeout = setTimeout(
       () => {
         retryTimeout = null;
         const firedAt = Date.now();
         const due = new Set<string>();
         for (const [scopeKey, { retryAt, canWake }] of retryDeadlines) {
-          if (retryAt > firedAt) continue;
+          if (retryAt > firedAt) {
+            continue;
+          }
           retryDeadlines.delete(scopeKey);
-          if (!canWake || canWake()) due.add(scopeKey);
+          if (!canWake || canWake()) {
+            due.add(scopeKey);
+          }
         }
         // Preserve later scopes before starting a cycle; that cycle may replace
         // or clear any deadline it observes from SQLite.
         armNextRetryWake();
-        if (due.size) runScheduledSync(due.size === 1 && due.has(INTERRUPTED_DOWNLOAD_RETRY_KEY));
+        if (due.size) {
+          runScheduledSync(due.size === 1 && due.has(INTERRUPTED_DOWNLOAD_RETRY_KEY));
+        }
       },
       Math.max(0, earliestDeadline - Date.now()),
     );
@@ -390,16 +418,22 @@ export function startSyncScheduler(
     db,
     owner: schedulerOwner,
     schedule({ scopeKey, retryAt }, canWake) {
-      if (stopped || !Number.isFinite(retryAt)) return;
+      if (stopped || !Number.isFinite(retryAt)) {
+        return;
+      }
       retryDeadlines.set(scopeKey, { retryAt, canWake });
       armNextRetryWake();
     },
     clear(scopeKey) {
-      if (!retryDeadlines.delete(scopeKey)) return;
+      if (!retryDeadlines.delete(scopeKey)) {
+        return;
+      }
       armNextRetryWake();
     },
     dispose() {
-      if (retryTimeout !== null) clearTimeout(retryTimeout);
+      if (retryTimeout !== null) {
+        clearTimeout(retryTimeout);
+      }
       retryTimeout = null;
       retryDeadlines.clear();
     },
@@ -410,7 +444,9 @@ export function startSyncScheduler(
   const unsubscribeForeground = triggers.subscribeForeground(() => {
     // Don't let the interrupted-cycle wake fire during the foreground debounce.
     retryCoordinator.clear(INTERRUPTED_DOWNLOAD_RETRY_KEY);
-    if (foregroundTimeout) clearTimeout(foregroundTimeout);
+    if (foregroundTimeout) {
+      clearTimeout(foregroundTimeout);
+    }
     foregroundTimeout = setTimeout(() => {
       foregroundTimeout = null;
       runScheduledSync();
@@ -443,7 +479,9 @@ export function startSyncScheduler(
     const isNamespaceStillWanted = getEnabledBoards().some(
       (scopeKey) => purgeNamespaceForScopeKey(scopeKey) === namespace,
     );
-    if (!isNamespaceStillWanted) return;
+    if (!isNamespaceStillWanted) {
+      return;
+    }
     runScheduledSync();
   });
 
@@ -452,9 +490,13 @@ export function startSyncScheduler(
 
   return () => {
     stopped = true;
-    if (foregroundTimeout) clearTimeout(foregroundTimeout);
+    if (foregroundTimeout) {
+      clearTimeout(foregroundTimeout);
+    }
     retryCoordinator.dispose();
-    if (activeRetryWakeCoordinator === retryCoordinator) activeRetryWakeCoordinator = null;
+    if (activeRetryWakeCoordinator === retryCoordinator) {
+      activeRetryWakeCoordinator = null;
+    }
     unsubscribeForeground();
     unsubscribeConnectivity();
     unsubscribePurge();
@@ -462,6 +504,8 @@ export function startSyncScheduler(
     // cycle's finally-block re-run AFTER this scheduler stopped (sign-out,
     // flag flip). React runs this cleanup before any replacement scheduler's
     // effect, so a remounting bridge can't lose its own trigger here.
-    if (pendingRunRequest?.schedulerOwner === schedulerOwner) pendingRunRequest = null;
+    if (pendingRunRequest?.schedulerOwner === schedulerOwner) {
+      pendingRunRequest = null;
+    }
   };
 }

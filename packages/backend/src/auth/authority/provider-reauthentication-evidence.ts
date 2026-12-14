@@ -126,9 +126,12 @@ export async function verifyProviderPasswordReauthentication(input: {
     submittedPassword.length > 16_384 ||
     !finitePositiveDate(authenticatedAt) ||
     authenticatedAt.getTime() >= binding.expiresAt.getTime()
-  )
+  ) {
     return null;
-  if (!(await compare(submittedPassword, password.passwordHash))) return null;
+  }
+  if (!(await compare(submittedPassword, password.passwordHash))) {
+    return null;
+  }
   const expiresAt = new Date(
     Math.min(authenticatedAt.getTime() + PROVIDER_REAUTHENTICATION_LIFETIME_MS, binding.expiresAt.getTime()),
   );
@@ -166,17 +169,22 @@ export async function verifyProviderGoogleReauthentication(input: {
     !validBinding(binding) ||
     !finitePositiveDate(databaseStartedAt) ||
     databaseStartedAt.getTime() >= binding.expiresAt.getTime()
-  )
+  ) {
     return null;
+  }
   const assertion = await verifyProviderGoogleAuthenticationAssertion(configuration, { idToken, nonce });
-  if (!assertion) return null;
+  if (!assertion) {
+    return null;
+  }
   const expiresAt = googleReauthenticationDeadline(
     assertion.authenticatedAt,
     assertion.expiresAt,
     databaseStartedAt,
     binding.expiresAt,
   );
-  if (!expiresAt) return null;
+  if (!expiresAt) {
+    return null;
+  }
   return mint(
     Object.freeze({
       binding,
@@ -218,8 +226,9 @@ export function requireProviderReauthenticationEvidence(
     record.authenticatedAt.getTime() > databaseNow.getTime() ||
     record.expiresAt.getTime() <= databaseNow.getTime() ||
     record.proofExpiresAt.getTime() <= databaseNow.getTime()
-  )
+  ) {
     throw new Error('PROVIDER_REAUTHENTICATION_EVIDENCE_INVALID');
+  }
   return Object.freeze({
     method: record.method,
     proofBindingHash: record.proofBindingHash,

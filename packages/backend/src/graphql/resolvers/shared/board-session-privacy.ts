@@ -45,9 +45,13 @@ export function withRecentSenderBoardContext(sender: BoardClimbRecentSender, boa
 }
 const pendingRecentSenderVisibility: PendingLookups = new Map();
 async function visibleRecentSender(sender: BoardClimbRecentSender, ctx: ConnectionContext): Promise<boolean> {
-  if (!sender.userId) return false;
+  if (!sender.userId) {
+    return false;
+  }
   const boardId = recentSenderBoards.get(sender);
-  if (boardId === undefined) return visibleIdentity(sender.userId, ctx);
+  if (boardId === undefined) {
+    return visibleIdentity(sender.userId, ctx);
+  }
   // Recheck current membership/policy for each GraphQL batch, including retained
   // objects after revocation. Account-only objects keep the narrower fallback.
   const visible = await batchedLookup(
@@ -81,7 +85,9 @@ async function queueProjection(item: ClimbQueueItem, ctx: ConnectionContext) {
 async function sessionUserProjection(user: SessionUser, ctx: ConnectionContext): Promise<SessionUser> {
   const sessionId = sessionUserSourceSessionId(user) ?? ctx.sessionId;
   if (!sessionId) {
-    if (await visibleIdentity(user.userId, ctx)) return user;
+    if (await visibleIdentity(user.userId, ctx)) {
+      return user;
+    }
     return { ...user, username: '', avatarUrl: undefined, userId: null };
   }
   const visible = batchedSessionVisibleUserIds([user.userId], ctx.userId, sessionId);
@@ -93,8 +99,12 @@ async function sessionUserProjection(user: SessionUser, ctx: ConnectionContext):
 // membership is rechecked per GraphQL batch, so a retained row loses the name
 // once that member is removed. Rows from no known session keep the account rule.
 async function visibleSummaryParticipant(participant: SessionParticipant, ctx: ConnectionContext): Promise<boolean> {
-  if (!participant.userId) return false;
-  if (await visibleIdentity(participant.userId, ctx)) return true;
+  if (!participant.userId) {
+    return false;
+  }
+  if (await visibleIdentity(participant.userId, ctx)) {
+    return true;
+  }
   const sessionId = summaryParticipantSourceSessionId(participant);
   return (
     sessionId !== undefined &&
@@ -105,12 +115,16 @@ async function visibleSummaryParticipant(participant: SessionParticipant, ctx: C
 const pendingHardestSendVisibility = new WeakMap<BoardPresenceHardestSend, Map<string | null, Promise<boolean>>>();
 function visibleHardestSend(send: BoardPresenceHardestSend, ctx: ConnectionContext): Promise<boolean> {
   const boardId = hardestSendSourceBoardId(send);
-  if (boardId === undefined) return visibleIdentity(send.sentByUserId, ctx);
+  if (boardId === undefined) {
+    return visibleIdentity(send.sentByUserId, ctx);
+  }
   const viewerId = ctx.userId ?? null;
   const pending = pendingHardestSendVisibility.get(send) ?? new Map<string | null, Promise<boolean>>();
   pendingHardestSendVisibility.set(send, pending);
   const existing = pending.get(viewerId);
-  if (existing) return existing;
+  if (existing) {
+    return existing;
+  }
   const visibility = canViewBoardHardestSendIdentity(send, viewerId, boardId).finally(() => pending.delete(viewerId));
   pending.set(viewerId, visibility);
   return visibility;
@@ -136,7 +150,9 @@ function boardLocationField(board: UserBoard, ctx: ConnectionContext): Promise<B
   const pending = pendingBoardLocations.get(board) ?? new Map<string | null, Promise<BoardLocationField>>();
   pendingBoardLocations.set(board, pending);
   const existing = pending.get(viewerId);
-  if (existing) return existing;
+  if (existing) {
+    return existing;
+  }
   const decided = (async (): Promise<BoardLocationField> => {
     if (await canViewResourceLocation(board.uuid, viewerId)) {
       return {

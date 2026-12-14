@@ -137,8 +137,11 @@ describe('SentryWinstonTransport', () => {
 
       expect(captureExceptionMock).not.toHaveBeenCalled();
     } finally {
-      if (previous === undefined) delete process.env.SENTRY_ENVIRONMENT;
-      else process.env.SENTRY_ENVIRONMENT = previous;
+      if (previous === undefined) {
+        delete process.env.SENTRY_ENVIRONMENT;
+      } else {
+        process.env.SENTRY_ENVIRONMENT = previous;
+      }
     }
   });
 

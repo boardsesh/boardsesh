@@ -24,7 +24,9 @@ const args = process.argv.slice(2);
 const boardFilter = args.includes('--board') ? args[args.indexOf('--board') + 1] : undefined;
 
 function parseBatchSize(): number {
-  if (!args.includes('--batch-size')) return 500;
+  if (!args.includes('--batch-size')) {
+    return 500;
+  }
   const raw = args[args.indexOf('--batch-size') + 1];
   const parsed = Number(raw);
   if (!Number.isFinite(parsed) || parsed <= 0 || !Number.isInteger(parsed)) {
@@ -101,7 +103,9 @@ async function main() {
       `,
     );
 
-    if (rows.length === 0) break;
+    if (rows.length === 0) {
+      break;
+    }
 
     // Group by (board_type, climb_uuid) — rows are already sorted by the
     // ORDER BY above, so we can do a single linear pass.
@@ -134,7 +138,9 @@ async function main() {
                AND hold_fingerprint IS NULL
           `,
         );
-        if ((updated ?? 0) > 0) totalFingerprinted++;
+        if ((updated ?? 0) > 0) {
+          totalFingerprinted++;
+        }
 
         // Self-alias for every climb so resolveCanonicalClimbUuid always
         // hits. Refresh last_seen_at on re-runs so the column reflects
@@ -148,7 +154,9 @@ async function main() {
               DO UPDATE SET last_seen_at = NOW()
           `,
         );
-        if ((touched ?? 0) > 0) totalAliasesTouched++;
+        if ((touched ?? 0) > 0) {
+          totalAliasesTouched++;
+        }
       }
 
       totalProcessed++;
@@ -163,7 +171,9 @@ async function main() {
   console.log(
     `Done. ${totalProcessed} climbs scanned, ${totalFingerprinted} fingerprints written, ${totalAliasesTouched} self-aliases touched.`,
   );
-  if (dryRun) console.log('(dry run — no writes)');
+  if (dryRun) {
+    console.log('(dry run — no writes)');
+  }
 
   await close();
 }

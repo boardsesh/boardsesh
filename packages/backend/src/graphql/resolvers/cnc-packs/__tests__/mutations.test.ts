@@ -144,7 +144,9 @@ const savedEnv = new Map<string, string | undefined>();
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'cnc-packs');
-  for (const key of STRIPE_ENV_KEYS) savedEnv.set(key, process.env[key]);
+  for (const key of STRIPE_ENV_KEYS) {
+    savedEnv.set(key, process.env[key]);
+  }
   process.env.STRIPE_SECRET_KEY = 'sk_test_fake';
   process.env.WEB_PUBLIC_URL = 'https://www.boardsesh.com';
   process.env.BACKEND_PUBLIC_URL = 'https://ws.boardsesh.com';
@@ -173,8 +175,11 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   for (const [key, value] of savedEnv) {
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
+    if (value === undefined) {
+      delete process.env[key];
+    } else {
+      process.env[key] = value;
+    }
   }
 });
 

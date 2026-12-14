@@ -191,10 +191,16 @@ describe('createFeedbackGithubIssue', () => {
 
   afterEach(() => {
     installationToken = 'ghs_installation_token';
-    if (originalRepo === undefined) delete process.env.FEEDBACK_GITHUB_REPO;
-    else process.env.FEEDBACK_GITHUB_REPO = originalRepo;
-    if (originalQaRepo === undefined) delete process.env.QA_GITHUB_REPO;
-    else process.env.QA_GITHUB_REPO = originalQaRepo;
+    if (originalRepo === undefined) {
+      delete process.env.FEEDBACK_GITHUB_REPO;
+    } else {
+      process.env.FEEDBACK_GITHUB_REPO = originalRepo;
+    }
+    if (originalQaRepo === undefined) {
+      delete process.env.QA_GITHUB_REPO;
+    } else {
+      process.env.QA_GITHUB_REPO = originalQaRepo;
+    }
   });
 
   it('reports an unconfigured App (and makes no request) rather than returning quietly', async () => {

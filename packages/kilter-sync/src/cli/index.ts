@@ -223,7 +223,9 @@ const backlogCommand = program
           return;
         }
         const counts = new Map<string, number>();
-        for (const row of rows) counts.set(row.reason, (counts.get(row.reason) ?? 0) + 1);
+        for (const row of rows) {
+          counts.set(row.reason, (counts.get(row.reason) ?? 0) + 1);
+        }
         console.log(
           `${rows.length} climb(s): ${[...counts].map(([reason, count]) => `${count} ${reason}`).join(', ')}`,
         );
@@ -233,7 +235,9 @@ const backlogCommand = program
             `  ${row.climbUuid}  ${row.reason}${row.detail ? ` (${row.detail})` : ''}  frames=${row.framesCount ?? '?'}  layout=${row.layoutId ?? '?'}/${row.sourceLayoutUuid ?? '?'}  ${status}`,
           );
           console.log(`      ${row.climbName ?? '(unnamed)'} — ${row.setterUsername ?? 'unknown setter'}`);
-          if (opts.raw) console.log(`      ${row.rawHolds}`);
+          if (opts.raw) {
+            console.log(`      ${row.rawHolds}`);
+          }
         }
       } catch (err) {
         console.error('✗ Failed to read the ingest backlog:', err instanceof Error ? err.message : err);
@@ -247,7 +251,9 @@ const backlogCommand = program
 /** A uuid that matched no row is a typo, not a no-op — say so and fail. */
 function reportUnmatchedClimbUuids(requestedUuids: string[], matchedUuids: string[]): void {
   const unmatchedUuids = findUnmatchedClimbUuids(requestedUuids, matchedUuids);
-  if (unmatchedUuids.length === 0) return;
+  if (unmatchedUuids.length === 0) {
+    return;
+  }
   console.error(`No backlog row for: ${unmatchedUuids.join(', ')}`);
   process.exitCode = 1;
 }

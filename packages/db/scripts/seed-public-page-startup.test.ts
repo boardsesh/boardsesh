@@ -7,8 +7,9 @@ import { assertStartupSeedTarget } from './seed-public-page-startup.js';
 const LOCAL_DATABASE = 'postgresql://postgres:fixture-password@127.0.0.1:5433/main';
 
 void test('requires the exact local fixture opt-in even for loopback URLs', () => {
-  for (const optIn of [undefined, '', 'true', '01'])
+  for (const optIn of [undefined, '', 'true', '01']) {
     assert.throws(() => assertStartupSeedTarget(LOCAL_DATABASE, optIn), /PUBLIC_PAGE_STARTUP_SEED=1/);
+  }
 });
 
 void test('accepts explicit loopback PostgreSQL URLs only after opt-in', () => {
@@ -40,7 +41,8 @@ void test('rejects missing, malformed and non-loopback targets without echoing s
 });
 
 void test('rejects URL host overrides and unspecified databases', () => {
-  for (const suffix of ['?host=db.example', '?sslmode=require', '#db.example'])
+  for (const suffix of ['?host=db.example', '?sslmode=require', '#db.example']) {
     assert.throws(() => assertStartupSeedTarget(LOCAL_DATABASE + suffix, '1'), /without query overrides/);
+  }
   assert.throws(() => assertStartupSeedTarget('postgres://postgres@127.0.0.1', '1'), /without query overrides/);
 });

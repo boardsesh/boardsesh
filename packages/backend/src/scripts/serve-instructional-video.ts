@@ -7,8 +7,9 @@ async function main(): Promise<void> {
     process.env.BOARDSESH_TUTORIAL_DEMO !== '1' ||
     !['localhost', '127.0.0.1'].includes(database.hostname) ||
     database.pathname !== '/boardsesh_tutorial'
-  )
+  ) {
     throw new Error('Tutorial server requires its isolated loopback database');
+  }
   const { startServer } = await import('../server');
   const { closePool, closeReadPool } = await import('@boardsesh/db/client');
   const { closeAdmissionPool } = await import('../auth/admission-pool');
@@ -17,11 +18,15 @@ async function main(): Promise<void> {
   const { wss, httpServer, cleanupIntervals, shutdownServices } = await startServer({ host: '127.0.0.1' });
   let stopping = false;
   const stop = async (): Promise<void> => {
-    if (stopping) return;
+    if (stopping) {
+      return;
+    }
     stopping = true;
     cleanupIntervals();
     const closed = new Promise<void>((accept) => httpServer.close(() => accept()));
-    for (const socket of wss.clients) socket.terminate();
+    for (const socket of wss.clients) {
+      socket.terminate();
+    }
     await new Promise<void>((accept) => wss.close(() => accept()));
     await shutdownServices();
     await closed;

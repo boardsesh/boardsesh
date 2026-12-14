@@ -79,7 +79,9 @@ const IGNORED: WebhookOutcome = { orderId: null, queued: null };
 
 /** The Stripe id off a field that is either an id or the expanded object. */
 function idOf(reference: string | { id: string } | null | undefined): string | null {
-  if (!reference) return null;
+  if (!reference) {
+    return null;
+  }
   return typeof reference === 'string' ? reference : reference.id;
 }
 
@@ -160,7 +162,9 @@ async function handleCheckoutCompleted(
   }
 
   const order = await resolveSessionOrder(session, event.type, tx);
-  if (!order) return IGNORED;
+  if (!order) {
+    return IGNORED;
+  }
 
   // Stripe's own clock, not ours. A redelivery three days later must not stamp
   // the order as paid three days late.
@@ -221,10 +225,14 @@ async function handleCheckoutExpired(
   tx: CncOrdersExecutor,
 ): Promise<WebhookOutcome> {
   const order = await resolveSessionOrder(session, event.type, tx);
-  if (!order) return IGNORED;
+  if (!order) {
+    return IGNORED;
+  }
 
   const cancelled = await transitionOrder(order.id, 'checkoutExpired', {}, { executor: tx });
-  if (cancelled) await releaseArtAssetsForOrder(order.id, tx);
+  if (cancelled) {
+    await releaseArtAssetsForOrder(order.id, tx);
+  }
   return { orderId: order.id, queued: null };
 }
 
@@ -256,13 +264,19 @@ async function handleChargeRefunded(
     // survives out-of-order delivery, unlike our completion-populated column.
     const metadata = await retrievePaymentIntentMetadata(paymentIntentId);
     const orderId = Number(metadata.orderId);
-    if (!metadata.orderId || !Number.isSafeInteger(orderId) || orderId <= 0 || !metadata.licenceId) return IGNORED;
+    if (!metadata.orderId || !Number.isSafeInteger(orderId) || orderId <= 0 || !metadata.licenceId) {
+      return IGNORED;
+    }
     order = await lockOrderById(orderId, tx);
-    if (!order || order.licenceId !== metadata.licenceId) return IGNORED;
+    if (!order || order.licenceId !== metadata.licenceId) {
+      return IGNORED;
+    }
   } else {
     order = await lockOrderById(order.id, tx);
   }
-  if (!order || (order.stripePaymentIntentId && order.stripePaymentIntentId !== paymentIntentId)) return IGNORED;
+  if (!order || (order.stripePaymentIntentId && order.stripePaymentIntentId !== paymentIntentId)) {
+    return IGNORED;
+  }
 
   await transitionOrder(
     order.id,
@@ -329,8 +343,12 @@ async function announcePurchase(order: CncOrder, amountExcludingTaxCents: number
     return;
   }
   const recipients = new Set<string>();
-  if (accountEmail) recipients.add(accountEmail);
-  if (order.licenseeEmail) recipients.add(order.licenseeEmail);
+  if (accountEmail) {
+    recipients.add(accountEmail);
+  }
+  if (order.licenseeEmail) {
+    recipients.add(order.licenseeEmail);
+  }
 
   for (const to of recipients) {
     await sendCncOrderReceivedEmail({
@@ -407,7 +425,9 @@ export async function handleCncStripeWebhook(req: IncomingMessage, res: ServerRe
   let outcome: WebhookOutcome | null;
   try {
     outcome = await db.transaction(async (tx) => {
-      if (!(await claimStripeEvent(event.id, event.type, tx))) return null;
+      if (!(await claimStripeEvent(event.id, event.type, tx))) {
+        return null;
+      }
       const processed = await processEvent(event, tx);
       await markStripeEventProcessed(event.id, processed.orderId, tx);
       return processed;

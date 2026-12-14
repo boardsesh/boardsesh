@@ -33,7 +33,9 @@ let cachedSigningKey: { secret: string; key: Buffer } | null = null;
 
 function getSigningKey(): Buffer | null {
   const secret = process.env.NEXTAUTH_SECRET;
-  if (!secret) return null;
+  if (!secret) {
+    return null;
+  }
   if (cachedSigningKey && cachedSigningKey.secret === secret) {
     return cachedSigningKey.key;
   }

@@ -50,7 +50,9 @@ describe('Redis PubSub Adapter', () => {
       };
       const receivedEvents: QueueEvent[] = [];
       adapter2.onQueueMessage((receivedSessionId, receivedEvent) => {
-        if (receivedSessionId === sessionId) receivedEvents.push(receivedEvent);
+        if (receivedSessionId === sessionId) {
+          receivedEvents.push(receivedEvent);
+        }
       });
       await adapter2.subscribeQueueChannel(sessionId);
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -167,7 +169,9 @@ describe('Redis PubSub Adapter', () => {
       const channelKey = 'kilter:1';
       const receivedEvents: ClimbStatsEvent[] = [];
       adapter2.onClimbStatsMessage((receivedKey, event) => {
-        if (receivedKey === channelKey) receivedEvents.push(event);
+        if (receivedKey === channelKey) {
+          receivedEvents.push(event);
+        }
       });
       await adapter2.subscribeClimbStatsChannel(channelKey);
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -197,7 +201,9 @@ describe('Redis PubSub Adapter', () => {
       const channelKey = 'kilter:self-echo';
       const receivedEvents: ClimbStatsEvent[] = [];
       adapter1.onClimbStatsMessage((receivedKey, event) => {
-        if (receivedKey === channelKey) receivedEvents.push(event);
+        if (receivedKey === channelKey) {
+          receivedEvents.push(event);
+        }
       });
       await adapter1.subscribeClimbStatsChannel(channelKey);
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -336,7 +342,9 @@ describe('Redis PubSub Adapter - Unit Tests (mocked)', () => {
     const mockPublisher = { publish: vi.fn() } as unknown as Redis;
     const mockSubscriber = {
       on: vi.fn((eventName: string, listener: (channel: string, message: string) => void) => {
-        if (eventName === 'message') messageHandlers.push(listener);
+        if (eventName === 'message') {
+          messageHandlers.push(listener);
+        }
       }),
     } as unknown as Redis;
     const adapter = createRedisPubSubAdapter(mockPublisher, mockSubscriber);
@@ -360,7 +368,9 @@ describe('Redis PubSub Adapter - Unit Tests (mocked)', () => {
     const mockPublisher = { publish: vi.fn() } as unknown as Redis;
     const mockSubscriber = {
       on: vi.fn((eventName: string, listener: (channel: string, message: string) => void) => {
-        if (eventName === 'message') messageHandlers.push(listener);
+        if (eventName === 'message') {
+          messageHandlers.push(listener);
+        }
       }),
     } as unknown as Redis;
     const adapter = createRedisPubSubAdapter(mockPublisher, mockSubscriber);
@@ -381,7 +391,9 @@ describe('Redis PubSub Adapter - Unit Tests (mocked)', () => {
     const mockPublisher = { publish: vi.fn() } as unknown as Redis;
     const mockSubscriber = {
       on: vi.fn((eventName: string, listener: (channel: string, message: string) => void) => {
-        if (eventName === 'message') messageHandlers.push(listener);
+        if (eventName === 'message') {
+          messageHandlers.push(listener);
+        }
       }),
     } as unknown as Redis;
     const adapter = createRedisPubSubAdapter(mockPublisher, mockSubscriber);
@@ -412,7 +424,9 @@ describe('Redis PubSub Adapter - Unit Tests (mocked)', () => {
     const mockPublisher = { publish: vi.fn() } as unknown as Redis;
     const mockSubscriber = {
       on: vi.fn((eventName: string, listener: (channel: string, message: string) => void) => {
-        if (eventName === 'message') messageHandlers.push(listener);
+        if (eventName === 'message') {
+          messageHandlers.push(listener);
+        }
       }),
       subscribe: vi.fn().mockResolvedValue(undefined),
       unsubscribe: vi.fn().mockResolvedValue(undefined),

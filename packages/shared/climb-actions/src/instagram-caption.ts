@@ -34,7 +34,9 @@ type CustomBoardCaptionConfig = {
 type BoardCaptionConfig = SimpleBoardCaptionConfig | CustomBoardCaptionConfig;
 
 function findMoonBoardLayoutName(layoutId: number | null | undefined): string | null {
-  if (layoutId == null) return null;
+  if (layoutId == null) {
+    return null;
+  }
   // getLayoutById returns the matched Object.entries() pair [key, layout] (or
   // undefined). Destructure the layout out of the tuple instead of indexing [1].
   const [, layout] = getLayoutById(layoutId) ?? [];
@@ -44,11 +46,17 @@ function findMoonBoardLayoutName(layoutId: number | null | undefined): string | 
 function buildMoonBoardCaption({ climbName, angle, grade, setter, layoutId }: InstagramCaptionInput): string {
   const layoutName = findMoonBoardLayoutName(layoutId);
   const segments: string[] = [climbName];
-  if (grade) segments.push(grade);
+  if (grade) {
+    segments.push(grade);
+  }
   segments.push(`${angle}° MoonBoard`);
-  if (layoutName) segments.push(`${layoutName} setup`);
+  if (layoutName) {
+    segments.push(`${layoutName} setup`);
+  }
   let prefix = segments.join(', ');
-  if (setter) prefix += `, set by ${setter}`;
+  if (setter) {
+    prefix += `, set by ${setter}`;
+  }
   return `${prefix}. - @moonclimbing #moonboard #moonclimbing #moonboardchallenge #trainhardclimbharder ${BOARDSESH_TAG}`;
 }
 
@@ -106,7 +114,9 @@ const BOARD_CAPTION_CONFIG: Record<string, BoardCaptionConfig> = {
 
 export function getBoardDisplayName(boardType: string): string {
   const config = BOARD_CAPTION_CONFIG[boardType];
-  if (config) return config.displayName;
+  if (config) {
+    return config.displayName;
+  }
   return boardType.charAt(0).toUpperCase() + boardType.slice(1);
 }
 
@@ -121,6 +131,8 @@ function formatSimpleCaption(config: SimpleBoardCaptionConfig, input: InstagramC
 export function buildInstagramCaption(input: InstagramCaptionInput): string {
   const boardType = input.boardType ?? 'kilter';
   const config = BOARD_CAPTION_CONFIG[boardType] ?? BOARD_CAPTION_CONFIG.kilter;
-  if (config.kind === 'custom') return config.format(input);
+  if (config.kind === 'custom') {
+    return config.format(input);
+  }
   return formatSimpleCaption(config, input);
 }

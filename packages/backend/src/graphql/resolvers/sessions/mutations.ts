@@ -166,21 +166,32 @@ export const sessionMutations = {
     },
     ctx: ConnectionContext,
   ) => {
-    if (DEBUG)
+    if (DEBUG) {
       logger.info(
         `[joinSession] START - connectionId: ${ctx.connectionId}, sessionId: ${sessionId}, username: ${username}, sessionName: ${sessionName}, initialQueueLength: ${initialQueue?.length || 0}`,
       );
+    }
 
     await applyRateLimit(ctx, RATE_LIMIT_JOIN_SESSION, RATE_LIMIT_JOIN_SESSION_OP);
 
     // Validate inputs
     validateInput(SessionIdSchema, sessionId, 'sessionId');
     validateInput(BoardPathSchema, boardPath, 'boardPath');
-    if (expectedBoardPath != null) validateInput(BoardPathSchema, expectedBoardPath, 'expectedBoardPath');
-    if (username) validateInput(UsernameSchema, username, 'username');
-    if (avatarUrl) validateInput(AvatarUrlSchema, avatarUrl, 'avatarUrl');
-    if (participantId) validateInput(ParticipantIdSchema, participantId, 'participantId');
-    if (sessionName) validateInput(SessionNameSchema, sessionName, 'sessionName');
+    if (expectedBoardPath != null) {
+      validateInput(BoardPathSchema, expectedBoardPath, 'expectedBoardPath');
+    }
+    if (username) {
+      validateInput(UsernameSchema, username, 'username');
+    }
+    if (avatarUrl) {
+      validateInput(AvatarUrlSchema, avatarUrl, 'avatarUrl');
+    }
+    if (participantId) {
+      validateInput(ParticipantIdSchema, participantId, 'participantId');
+    }
+    if (sessionName) {
+      validateInput(SessionNameSchema, sessionName, 'sessionName');
+    }
     // F3: the seed's line goes through `QueueIndexSchema`, then
     // `composeQueuePayload` clamps it. The caps apply when the seed carries a
     // line, and to every seed inside `QUEUE_NOW_SLOT_PERCENT`.
@@ -273,10 +284,11 @@ export const sessionMutations = {
       seedHistoryCount,
       expectedBoardPath ?? undefined,
     );
-    if (DEBUG)
+    if (DEBUG) {
       logger.info(
         `[joinSession] roomManager.joinSession completed - clientId: ${result.clientId}, isLeader: ${result.isLeader}`,
       );
+    }
 
     // Update context with session info. Do NOT touch userId here — auth
     // middleware set it to the real authenticated user UUID when the WS
@@ -285,10 +297,16 @@ export const sessionMutations = {
     // `clientId: connectionId`), and writing it to `ctx.userId` would
     // clobber the real UUID for every downstream resolver on this connection
     // (ESP32 auto-authorize, tick inserts, climb ownership, etc.).
-    if (DEBUG) logger.info(`[joinSession] Before updateContext - ctx.sessionId: ${ctx.sessionId}`);
+    if (DEBUG) {
+      logger.info(`[joinSession] Before updateContext - ctx.sessionId: ${ctx.sessionId}`);
+    }
     updateContext(ctx.connectionId, { sessionId, participantId: result.participantId });
-    if (DEBUG) logger.info(`[joinSession] After updateContext - ctx.sessionId: ${ctx.sessionId}`);
-    if (result.previousMembership) publishSessionDeparture(result.previousMembership, ctx.connectionId);
+    if (DEBUG) {
+      logger.info(`[joinSession] After updateContext - ctx.sessionId: ${ctx.sessionId}`);
+    }
+    if (result.previousMembership) {
+      publishSessionDeparture(result.previousMembership, ctx.connectionId);
+    }
 
     // Auto-authorize user's ESP32 controllers for this session (if authenticated)
     if (ctx.isAuthenticated && ctx.userId) {
@@ -336,8 +354,9 @@ export const sessionMutations = {
    */
   createSession: async (_: unknown, { input }: { input: CreateSessionInput }, ctx: ConnectionContext) => {
     try {
-      if (DEBUG)
+      if (DEBUG) {
         logger.info(`[createSession] START - connectionId: ${ctx.connectionId}, boardPath: ${input.boardPath}`);
+      }
 
       await applyRateLimit(ctx, RATE_LIMIT_CREATE_SESSION, RATE_LIMIT_CREATE_SESSION_OP);
 
@@ -346,18 +365,24 @@ export const sessionMutations = {
       if (input.appWorkoutId) {
         requireAuthenticated(ctx);
         const mode = readPartnerOAuthMode();
-        if (mode === 'off' || mode === 'hold')
+        if (mode === 'off' || mode === 'hold') {
           throw new GraphQLError('Partner workouts are unavailable.', { extensions: { code: 'SERVICE_UNAVAILABLE' } });
-        if (input.isPermanent)
+        }
+        if (input.isPermanent) {
           throw new GraphQLError('Start a personal session to use this workout.', {
             extensions: { code: 'CONFLICT', reason: 'APP_WORKOUT_PERMANENT_SESSION' },
           });
+        }
       }
-      if (input.discoverable) requireAuthenticated(ctx);
+      if (input.discoverable) {
+        requireAuthenticated(ctx);
+      }
 
       // Generate a unique session ID
       const sessionId = uuidv4();
-      if (DEBUG) logger.info(`[createSession] Generated sessionId: ${sessionId}`);
+      if (DEBUG) {
+        logger.info(`[createSession] Generated sessionId: ${sessionId}`);
+      }
 
       // Legacy callers keep the public default until an account selects a
       // restrictive audience. An old isPublic:true is not new public consent,
@@ -369,7 +394,9 @@ export const sessionMutations = {
         input.audience ??
         (input.isPublic === false ? legacyResourceAudience(defaultAudience, 'unlisted', 'session') : defaultAudience);
       const isPublic = audience === 'public';
-      if (!isPublic) requireAuthenticated(ctx);
+      if (!isPublic) {
+        requireAuthenticated(ctx);
+      }
       // Persist the audience before exposing the ID or publishing a live roster.
       const replayedSession = await runWithDatabaseTransaction(async (executor) => {
         const tx = executor as unknown as DbTransaction;
@@ -387,11 +414,16 @@ export const sessionMutations = {
               { id: attachedId },
               { lockTimeoutMs: SESSION_BOARD_LOCK_TIMEOUT_MS },
             );
-            if (!board) throw new Error('One or more board IDs do not exist');
-            if (attachedIds.includes(attachedId)) boards.push(board);
+            if (!board) {
+              throw new Error('One or more board IDs do not exist');
+            }
+            if (attachedIds.includes(attachedId)) {
+              boards.push(board);
+            }
           }
-          if ((await resolveSessionBoardId(input.boardPath, ctx.userId)) !== boardId)
+          if ((await resolveSessionBoardId(input.boardPath, ctx.userId)) !== boardId) {
             throw new Error('One or more board IDs do not exist');
+          }
           // A numeric board id is a sequential bigserial anyone can count, so it is
           // never a board's link: each attached board takes the no-link reading.
           // The one exception is the board the session path itself named, which
@@ -409,8 +441,9 @@ export const sessionMutations = {
           ) {
             throw new Error('One or more board IDs do not exist');
           }
-          if (new Set(boards.map((board) => board.gymId).filter(Boolean)).size > 1)
+          if (new Set(boards.map((board) => board.gymId).filter(Boolean)).size > 1) {
             throw new Error('All boards must belong to the same gym for multi-board sessions');
+          }
         }
 
         const partnerTransaction = tx as unknown as PartnerDatabase;
@@ -418,10 +451,11 @@ export const sessionMutations = {
           ? await prepareAppWorkoutSessionStart(partnerTransaction, ctx.userId!, input.appWorkoutId, sessionId)
           : null;
         if (preparedWorkout?.existingSession) {
-          if (preparedWorkout.existingSession.boardPath !== input.boardPath)
+          if (preparedWorkout.existingSession.boardPath !== input.boardPath) {
             throw new GraphQLError('This workout is already running on another board. Open its session to resume.', {
               extensions: { code: 'CONFLICT' },
             });
+          }
           return preparedWorkout.existingSession;
         }
         const appWorkout = preparedWorkout?.workout ?? null;
@@ -434,30 +468,36 @@ export const sessionMutations = {
           isPublic,
           startedAt: new Date(),
         });
-        if (attachedIds.length)
+        if (attachedIds.length) {
           await tx.insert(sessionBoards).values(attachedIds.map((boardId) => ({ sessionId, boardId })));
+        }
         // Omitted modern controls leave legacy visibility switches reversible.
         // Account-selected restrictions remain protected even on an old client.
-        if (ctx.userId && (input.audience != null || defaultAudience !== 'public'))
+        if (ctx.userId && (input.audience != null || defaultAudience !== 'public')) {
           await tx
             .insert(resourcePrivacy)
             .values({ kind: 'session', resourceId: sessionId, ownerId: ctx.userId, audience });
-        if (appWorkout) await attachLockedAppWorkout(partnerTransaction, appWorkout, sessionId);
-        if (appWorkout && input.appWorkoutSeed != null)
+        }
+        if (appWorkout) {
+          await attachLockedAppWorkout(partnerTransaction, appWorkout, sessionId);
+        }
+        if (appWorkout && input.appWorkoutSeed != null) {
           await persistInitialAppWorkoutSeed(
             partnerTransaction,
             appWorkout,
             sessionId,
             parseAppWorkoutSeed(input.appWorkoutSeed),
           );
+        }
         return null;
       });
-      if (replayedSession)
+      if (replayedSession) {
         return buildSessionPayload(replayedSession.id, ctx, {
           sessionData: replayedSession,
           isLeader: false,
           clientId: '',
         });
+      }
 
       if (input.discoverable) {
         // Discoverable sessions require authentication (they write to DB with userId)
@@ -498,8 +538,9 @@ export const sessionMutations = {
           undefined, // participantId: always resolved server-side
           isPublic,
         );
-        if (DEBUG)
+        if (DEBUG) {
           logger.info(`[createSession] Joined session - clientId: ${result.clientId}, isLeader: ${result.isLeader}`);
+        }
 
         updateContext(ctx.connectionId, { sessionId, participantId: result.participantId });
 
@@ -536,7 +577,9 @@ export const sessionMutations = {
       }
 
       // HTTP path: session membership is handled by joinSession when the client connects via WebSocket.
-      if (DEBUG) logger.info(`[createSession] HTTP request - returning session metadata without joining`);
+      if (DEBUG) {
+        logger.info(`[createSession] HTTP request - returning session metadata without joining`);
+      }
 
       // A private session must be private from its FIRST insert. On this path
       // the row is otherwise written by the creator's later WebSocket join
@@ -555,8 +598,9 @@ export const sessionMutations = {
         await ensureSessionRecordExists(sessionId, input.boardPath, ctx.userId ?? null, input.name, false);
       }
 
-      if (input.appWorkoutId && input.appWorkoutSeed != null)
+      if (input.appWorkoutId && input.appWorkoutSeed != null) {
         return buildSessionPayload(sessionId, ctx, { isLeader: false, clientId: '' });
+      }
       return {
         id: sessionId,
         name: input.name || null,
@@ -581,11 +625,17 @@ export const sessionMutations = {
         createdByUserId: ctx.userId ?? null,
       };
     } catch (err) {
-      if (err instanceof AppWorkoutError) throw appWorkoutGraphError(err);
-      if (err instanceof GraphQLError) throw err;
+      if (err instanceof AppWorkoutError) {
+        throw appWorkoutGraphError(err);
+      }
+      if (err instanceof GraphQLError) {
+        throw err;
+      }
       // Rate-limit hits are expected abuse-protection noise, not a session-start
       // bug — let them flow through without a Sentry event.
-      if (err instanceof Error && err.message.startsWith('Rate limit exceeded')) throw err;
+      if (err instanceof Error && err.message.startsWith('Rate limit exceeded')) {
+        throw err;
+      }
       // Production masks GraphQL errors to "Unexpected error" (yoga.ts), and the
       // mobile client discards the rest — so capture the true cause here, before
       // masking, with enough context to triage a failed Start session.
@@ -614,7 +664,9 @@ export const sessionMutations = {
    * Cleans up connection context and notifies other session members
    */
   leaveSession: async (_: unknown, __: unknown, ctx: ConnectionContext) => {
-    if (!ctx.sessionId) return false;
+    if (!ctx.sessionId) {
+      return false;
+    }
 
     const result = await roomManager.leaveSession(ctx.connectionId);
 
@@ -939,7 +991,9 @@ export const sessionMutations = {
     await applyRateLimit(ctx, RATE_LIMIT_END_SESSION, RATE_LIMIT_END_SESSION_OP);
     validateInput(SessionIdSchema, sessionId, 'sessionId');
     // Fail fast on an over-long recap before doing any session teardown work.
-    if (notes != null) validateInput(SessionNotesSchema, notes, 'notes');
+    if (notes != null) {
+      validateInput(SessionNotesSchema, notes, 'notes');
+    }
     // Ending a session is destructive (terminates every subscriber, generates
     // a summary row, marks the session ended in Postgres). The pre-#2128 code
     // required authentication unconditionally; the reland accidentally
@@ -1055,7 +1109,9 @@ export const sessionMutations = {
   ) => {
     // Validate inputs
     validateInput(UsernameSchema, username, 'username');
-    if (avatarUrl) validateInput(AvatarUrlSchema, avatarUrl, 'avatarUrl');
+    if (avatarUrl) {
+      validateInput(AvatarUrlSchema, avatarUrl, 'avatarUrl');
+    }
 
     await roomManager.updateUsername(ctx.connectionId, username, avatarUrl);
 

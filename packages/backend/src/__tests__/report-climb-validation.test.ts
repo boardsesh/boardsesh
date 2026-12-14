@@ -161,7 +161,9 @@ describe('CreateProposalInputSchema boolean proposal values', () => {
   it('rejects an arbitrary string for a hide proposal', () => {
     const result = CreateProposalInputSchema.safeParse({ ...base, type: 'hide', proposedValue: 'banana' });
     expect(result.success).toBe(false);
-    if (!result.success) expect(result.error.issues[0]?.path).toEqual(['proposedValue']);
+    if (!result.success) {
+      expect(result.error.issues[0]?.path).toEqual(['proposedValue']);
+    }
   });
 
   it.each(['classic', 'benchmark', 'hide'])('accepts true/false for %s', (type) => {
@@ -183,7 +185,9 @@ describe('CreateProposalInputSchema grade labels', () => {
   it('rejects an unknown grade label for a grade proposal', () => {
     const result = CreateProposalInputSchema.safeParse({ ...base, type: 'grade', proposedValue: '9Z/V99' });
     expect(result.success).toBe(false);
-    if (!result.success) expect(result.error.issues[0]?.path).toEqual(['proposedValue']);
+    if (!result.success) {
+      expect(result.error.issues[0]?.path).toEqual(['proposedValue']);
+    }
   });
 
   it('accepts a known grade label', () => {

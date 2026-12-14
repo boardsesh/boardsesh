@@ -49,11 +49,15 @@ function boardStatsCacheKey(boardId: number): string {
 
 /** Best-effort cache read. Returns null on a miss, a Redis error, or when Redis is off. */
 export async function getCachedBoardPresenceStats(boardId: number): Promise<BoardPresenceStats | null> {
-  if (!redisClientManager.isRedisConnected()) return null;
+  if (!redisClientManager.isRedisConnected()) {
+    return null;
+  }
   try {
     const { publisher } = redisClientManager.getClients();
     const raw = await publisher.get(boardStatsCacheKey(boardId));
-    if (raw === null) return null;
+    if (raw === null) {
+      return null;
+    }
     return JSON.parse(raw) as BoardPresenceStats;
   } catch (error) {
     logger.error(`[board-presence] stats cache read failed for board ${boardId}:`, error);
@@ -79,7 +83,9 @@ export function setCachedBoardPresenceStats(
   stats: BoardPresenceStats,
   options?: { onlyIfAbsent?: boolean },
 ): void {
-  if (!redisClientManager.isRedisConnected()) return;
+  if (!redisClientManager.isRedisConnected()) {
+    return;
+  }
   try {
     const { publisher } = redisClientManager.getClients();
     const key = boardStatsCacheKey(boardId);
@@ -96,9 +102,13 @@ export function setCachedBoardPresenceStats(
 }
 
 function toHardestSend(row: BoardPresenceStatsRow | undefined): BoardPresenceHardestSend | null {
-  if (!row?.hardestSendClimbUuid || !row.grade || !row.sentByUserId) return null;
+  if (!row?.hardestSendClimbUuid || !row.grade || !row.sentByUserId) {
+    return null;
+  }
   const sentAt = parsePostgresUtcTimestamp(row.sentAt);
-  if (!sentAt) return null;
+  if (!sentAt) {
+    return null;
+  }
   return {
     climbUuid: row.hardestSendClimbUuid,
     tickUuid: row.tickUuid,

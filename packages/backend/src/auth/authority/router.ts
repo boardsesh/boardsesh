@@ -22,8 +22,9 @@ export interface IdentityAuthorityQualification {
 }
 
 function receipt(manifest: typeof authEmailProjection.$inferSelect): IdentityAuthorityReceipt {
-  if (!['current-store', 'better-auth'].includes(manifest.writerAuthority))
+  if (!['current-store', 'better-auth'].includes(manifest.writerAuthority)) {
     throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+  }
   return Object.freeze({
     projectionId: manifest.projectionId,
     normalizerVersion: manifest.normalizerVersion,
@@ -43,8 +44,9 @@ export async function captureIdentityAuthority(
     manifest.projectionId !== requested.expectedProjectionId ||
     requested.expectedNormalizerVersion !== CURRENT_EMAIL_NORMALIZER_VERSION ||
     manifest.normalizerVersion !== CURRENT_EMAIL_NORMALIZER_VERSION
-  )
+  ) {
     throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+  }
   return receipt(manifest);
 }
 
@@ -67,8 +69,9 @@ export async function revalidateIdentityAuthority(
     expectedProjectionId: captured.projectionId,
     expectedNormalizerVersion: captured.normalizerVersion,
   });
-  if (current.epoch !== captured.epoch || current.authority !== captured.authority)
+  if (current.epoch !== captured.epoch || current.authority !== captured.authority) {
     throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+  }
 }
 
 export interface IdentityAuthoritySwitch {
@@ -96,8 +99,9 @@ export async function switchIdentityAuthority(
     change.from === change.to ||
     !['current-store', 'better-auth'].includes(change.from) ||
     !['current-store', 'better-auth'].includes(change.to)
-  )
+  ) {
     throw new CurrentStoreFoundationError('INVALID_COMMAND');
+  }
   await lockAuthorityGateExclusively(transaction);
   const [manifest] = await transaction
     .select()
@@ -111,8 +115,9 @@ export async function switchIdentityAuthority(
     manifest.normalizerVersion !== CURRENT_EMAIL_NORMALIZER_VERSION ||
     manifest.writerEpoch !== change.epoch ||
     manifest.writerAuthority !== change.from
-  )
+  ) {
     throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+  }
   const [updated] = await transaction
     .update(authEmailProjection)
     .set({
@@ -128,7 +133,9 @@ export async function switchIdentityAuthority(
       ),
     )
     .returning();
-  if (!updated) throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+  if (!updated) {
+    throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+  }
   await transaction.insert(authMigrationEpochs).values({
     name: `writer-authority:${updated.projectionId}:${updated.writerEpoch}`,
     cutoverAt: sql`CURRENT_TIMESTAMP`,

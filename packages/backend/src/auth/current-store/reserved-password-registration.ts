@@ -47,8 +47,9 @@ export async function insertReservedPasswordIdentity(
   // A deleted account's address answers like a taken one until its digest expires.
   const reservation = await lockKeyReservation(transaction, key);
   if (reservation) {
-    if (reservation.basisProjectionId !== manifest.projectionId)
+    if (reservation.basisProjectionId !== manifest.projectionId) {
       throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+    }
     return { outcome: 'exists' };
   }
   // Match the normalized key, as login does: the same mailbox in another case
@@ -60,8 +61,9 @@ export async function insertReservedPasswordIdentity(
     .limit(1);
   // An existing row without a reservation is an incomplete authority,
   // not evidence that the staged writer may silently use an unfenced precheck.
-  if (existing || !prepared || prepared.email !== email)
+  if (existing || !prepared || prepared.email !== email) {
     throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  }
   const userId = randomUUID();
   const identity = await insertCurrentStorePasswordIdentity(transaction, prepared, emailVerificationEnabled, userId, {
     receipt,

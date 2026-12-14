@@ -103,7 +103,9 @@ export async function firstFailedAutoApproveGuard(
       ),
     )
     .limit(1);
-  if (earlierAutoApproval) return 'already_auto_approved';
+  if (earlierAutoApproval) {
+    return 'already_auto_approved';
+  }
 
   const [account] = await executor
     .select({ createdAt: dbSchema.users.createdAt })
@@ -111,7 +113,9 @@ export async function firstFailedAutoApproveGuard(
     .where(eq(dbSchema.users.id, claim.claimantUserId))
     .limit(1);
   const oldestAllowedCreation = new Date(now.getTime() - AUTO_APPROVE_MIN_ACCOUNT_AGE_DAYS * DAY_MS);
-  if (!account || account.createdAt.getTime() > oldestAllowedCreation.getTime()) return 'account_too_new';
+  if (!account || account.createdAt.getTime() > oldestAllowedCreation.getTime()) {
+    return 'account_too_new';
+  }
 
   const [climberBoard] = await executor
     .select({ id: dbSchema.userBoards.id })
@@ -125,14 +129,18 @@ export async function firstFailedAutoApproveGuard(
       ),
     )
     .limit(1);
-  if (climberBoard) return 'climber_boards_linked';
+  if (climberBoard) {
+    return 'climber_boards_linked';
+  }
 
   const [staff] = await executor
     .select({ id: dbSchema.gymMembers.id })
     .from(dbSchema.gymMembers)
     .where(and(eq(dbSchema.gymMembers.gymId, claim.gymId), inArray(dbSchema.gymMembers.role, ['admin', 'editor'])))
     .limit(1);
-  if (staff) return 'gym_has_staff';
+  if (staff) {
+    return 'gym_has_staff';
+  }
 
   const dailyCap = await gymClaimAutoApproveDailyCap();
   const [recent] = await executor
@@ -149,7 +157,9 @@ export async function firstFailedAutoApproveGuard(
         gt(dbSchema.gymClaimOwnershipDecisions.decidedAt, new Date(now.getTime() - DAY_MS)),
       ),
     );
-  if ((recent?.count ?? 0) >= dailyCap) return 'daily_cap_reached';
+  if ((recent?.count ?? 0) >= dailyCap) {
+    return 'daily_cap_reached';
+  }
 
   return null;
 }
@@ -171,7 +181,9 @@ export async function loadGymClaimProbations(
   now: Date = new Date(),
 ): Promise<Map<number, Date>> {
   const probations = new Map<number, Date>();
-  if (gymIds.length === 0) return probations;
+  if (gymIds.length === 0) {
+    return probations;
+  }
   const rows = await executor
     .select({
       gymId: dbSchema.gymClaims.gymId,
@@ -235,7 +247,11 @@ export async function assertNoGymClaimProbation(
   executor: GuardrailExecutor = db,
 ): Promise<void> {
   const endsAt = await gymClaimProbationEndsAt(gymId, executor);
-  if (endsAt === null) return;
-  if (rolesGrantAdmin(await getUserCommunityRoles(userId, executor), null)) return;
+  if (endsAt === null) {
+    return;
+  }
+  if (rolesGrantAdmin(await getUserCommunityRoles(userId, executor), null)) {
+    return;
+  }
   throw gymClaimProbationError(endsAt);
 }

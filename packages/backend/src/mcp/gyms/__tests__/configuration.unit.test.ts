@@ -65,8 +65,9 @@ describe('gym MCP pilot origin configuration isolation', () => {
         'https://chatgpt.com/client.json',
         'https://claude.ai/client.json',
         'https://assistant.example/client.json',
-      ])
+      ]) {
         expect(configuration.gymMcpAllowsClientMetadata(gymMcp, clientId)).toBe(false);
+      }
     }
     expect(fixtures.warn).toHaveBeenCalledOnce();
     expect(JSON.stringify(fixtures.warn.mock.calls)).not.toMatch(/private-|https:|nextauth/);
@@ -80,7 +81,9 @@ describe('gym MCP pilot origin configuration isolation', () => {
       GYM_MCP_MODE: 'pilot',
       GYM_MCP_PILOT_CLIENT_ORIGINS: 'https://user:private-marker@assistant.example',
     };
-    for (let attempt = 0; attempt < 20; attempt += 1) configuration.readGymMcpConfiguration(pilot);
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      configuration.readGymMcpConfiguration(pilot);
+    }
     expect(fixtures.warn).toHaveBeenCalledExactlyOnceWith(
       'Gym MCP pilot client origins invalid; metadata discovery denied',
       { code: 'INVALID_PILOT_CLIENT_ORIGINS' },

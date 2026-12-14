@@ -10,7 +10,9 @@ export async function grantIdentityMirrorBackendTables(transaction: CurrentStore
   await transaction.execute(
     sql`GRANT SELECT ON TABLE ${authAccount}, ${authSession} TO ${sql.identifier(backendRole)}`,
   );
-  if (identityMirrorMode() === 'off') return;
+  if (identityMirrorMode() === 'off') {
+    return;
+  }
   await transaction.execute(
     sql`GRANT SELECT ON TABLE ${accounts}, ${userCredentials} TO ${sql.identifier(backendRole)}`,
   );
@@ -28,7 +30,9 @@ export async function revokeIdentityMirrorBackendTables(
   await executor.execute(
     sql`REVOKE SELECT ON TABLE ${authAccount}, ${authSession} FROM ${sql.identifier(backendRole)}`,
   );
-  if (identityMirrorMode() === 'off') return;
+  if (identityMirrorMode() === 'off') {
+    return;
+  }
   await executor.execute(
     sql`REVOKE ALL PRIVILEGES ON TABLE ${authAccount}, ${accounts}, ${userCredentials} FROM ${sql.identifier(backendRole)}`,
   );

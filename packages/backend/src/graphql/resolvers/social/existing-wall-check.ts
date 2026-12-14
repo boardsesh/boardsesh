@@ -187,7 +187,9 @@ export async function readWallCandidates(opts: {
   executor?: WallReadExecutor;
 }): Promise<{ candidates: WallCandidate[]; rowCapReached: boolean }> {
   const { scope, boardType, viewerId, draft, draftLayoutOnly = false, executor = db } = opts;
-  if (scope.gyms.length === 0) return { candidates: [], rowCapReached: false };
+  if (scope.gyms.length === 0) {
+    return { candidates: [], rowCapReached: false };
+  }
 
   const scopeById = new Map(scope.gyms.map((scopeGym) => [scopeGym.id, scopeGym]));
   const mergedGymIds = scope.gyms.filter((scopeGym) => scopeGym.source === 'MERGED_LISTING').map((gym) => gym.id);
@@ -226,7 +228,9 @@ export async function readWallCandidates(opts: {
   const rowCapReached = rows.length > MAX_WALL_ROWS;
   const candidates = rows.slice(0, MAX_WALL_ROWS).flatMap((board): WallCandidate[] => {
     const scopeGym = board.gymId == null ? undefined : scopeById.get(board.gymId);
-    if (!scopeGym) return [];
+    if (!scopeGym) {
+      return [];
+    }
     const wallSetup: WallSetup = {
       boardType: board.boardType,
       layoutId: board.layoutId,
@@ -276,13 +280,17 @@ export function blockingWallCandidates(
   acknowledgedWallUuids: readonly string[],
 ): WallCandidate[] {
   const comparable = candidates.filter(isComparableWall);
-  if (mode === 'REJECT_IF_FOUND') return comparable;
+  if (mode === 'REJECT_IF_FOUND') {
+    return comparable;
+  }
   // Only an acknowledgement of a wall the server also found counts. A list of
   // uuids that name nothing here is the same as an empty list, or one junk uuid
   // would get round the empty-list rule.
   const comparableUuids = new Set(comparable.map((candidate) => candidate.board.uuid));
   const acknowledged = new Set(acknowledgedWallUuids.filter((wallUuid) => comparableUuids.has(wallUuid)));
-  if (acknowledged.size === 0) return comparable;
+  if (acknowledged.size === 0) {
+    return comparable;
+  }
   return comparable.filter((candidate) => candidate.matchKind === 'EXACT' && !acknowledged.has(candidate.board.uuid));
 }
 
@@ -334,7 +342,9 @@ export async function assertNoExistingWalls(opts: {
         .filter((scopeGym) => scopeGym.isLive && !lockedGymIds.has(scopeGym.id))
         .map((scopeGym) => scopeGym.id);
       await lockGymWallWrites(transaction, newGymIds);
-      for (const gymId of newGymIds) lockedGymIds.add(gymId);
+      for (const gymId of newGymIds) {
+        lockedGymIds.add(gymId);
+      }
     };
     await lockLiveGyms(scope.gyms);
     if (scope.center) {
@@ -366,7 +376,9 @@ export async function assertNoExistingWalls(opts: {
     executor: transaction,
   });
   const blocking = blockingWallCandidates(candidates, mode, acknowledgedWallUuids);
-  if (blocking.length > 0) throw existingWallsError(blocking);
+  if (blocking.length > 0) {
+    throw existingWallsError(blocking);
+  }
 
   // The one path that adds a board beside a wall the climber saw: leave a trail,
   // as the duplicate-config bypass does, so a script confirming every call shows

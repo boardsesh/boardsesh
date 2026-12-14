@@ -163,8 +163,11 @@ describe('resolveLogbookDateRange', () => {
   describe('in a timezone west of UTC', () => {
     const originalTz = process.env.TZ;
     afterEach(() => {
-      if (originalTz === undefined) delete process.env.TZ;
-      else process.env.TZ = originalTz;
+      if (originalTz === undefined) {
+        delete process.env.TZ;
+      } else {
+        process.env.TZ = originalTz;
+      }
     });
 
     it('cuts the day on the device calendar, not UTC', () => {
@@ -259,8 +262,11 @@ describe('toAscentFeedInput date windows', () => {
   describe('on the device calendar in real timezones', () => {
     const originalTz = process.env.TZ;
     afterEach(() => {
-      if (originalTz === undefined) delete process.env.TZ;
-      else process.env.TZ = originalTz;
+      if (originalTz === undefined) {
+        delete process.env.TZ;
+      } else {
+        process.env.TZ = originalTz;
+      }
     });
     const feedFor = (filters: Partial<LogbookFilterState>, clock: Date) =>
       toAscentFeedInput({ filters: withFilters(filters), sort: DEFAULT_LOGBOOK_SORT, now: clock });

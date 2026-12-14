@@ -91,7 +91,9 @@ const EXPECTED_SQL_TYPE: Record<string, string> = {
 
 function adapterTable(modelName: string): PgTable {
   const table: unknown = PARTNER_ADAPTER_SCHEMA[modelName as AdapterModelName];
-  if (!is(table, PgTable)) throw new Error(`${modelName} is not in the partner adapter schema.`);
+  if (!is(table, PgTable)) {
+    throw new Error(`${modelName} is not in the partner adapter schema.`);
+  }
   return table;
 }
 
@@ -112,10 +114,20 @@ function indexedColumnNames(columns: readonly unknown[]): string[] {
 function seekableColumnNames(table: PgTable): Set<string> {
   const config = getTableConfig(table);
   const seekable = new Set<string>();
-  for (const column of config.columns) if (column.primary || column.isUnique) seekable.add(column.name);
-  for (const primaryKey of config.primaryKeys) seekable.add(primaryKey.columns[0].name);
-  for (const uniqueConstraint of config.uniqueConstraints) seekable.add(uniqueConstraint.columns[0].name);
-  for (const tableIndex of config.indexes) seekable.add(indexedColumnNames(tableIndex.config.columns)[0]);
+  for (const column of config.columns) {
+    if (column.primary || column.isUnique) {
+      seekable.add(column.name);
+    }
+  }
+  for (const primaryKey of config.primaryKeys) {
+    seekable.add(primaryKey.columns[0].name);
+  }
+  for (const uniqueConstraint of config.uniqueConstraints) {
+    seekable.add(uniqueConstraint.columns[0].name);
+  }
+  for (const tableIndex of config.indexes) {
+    seekable.add(indexedColumnNames(tableIndex.config.columns)[0]);
+  }
   return seekable;
 }
 
@@ -189,9 +201,15 @@ describe('partner OAuth schema against pinned Better Auth 1.7.17', () => {
     for (const [fieldName, field] of Object.entries(providerModels.users.fields)) {
       const column = columns[fieldName];
       expect(column, `users.${fieldName} is missing`).toBeDefined();
-      if (column.notNull !== (field.required !== false)) differences.push(`${fieldName}: nullability`);
-      if (column.isUnique !== Boolean(field.unique)) differences.push(`${fieldName}: uniqueness`);
-      if (field.type === 'boolean' && column.dataType !== 'boolean') differences.push(`${fieldName}: type`);
+      if (column.notNull !== (field.required !== false)) {
+        differences.push(`${fieldName}: nullability`);
+      }
+      if (column.isUnique !== Boolean(field.unique)) {
+        differences.push(`${fieldName}: uniqueness`);
+      }
+      if (field.type === 'boolean' && column.dataType !== 'boolean') {
+        differences.push(`${fieldName}: type`);
+      }
     }
     // Harmless while the provider only reads users by id. Writes and userinfo stay off.
     expect(differences.sort()).toEqual([
@@ -219,7 +237,9 @@ describe('partner OAuth schema against pinned Better Auth 1.7.17', () => {
       const config = getTableConfig(table);
       return config.foreignKeys.flatMap((foreignKey) => {
         const reference = foreignKey.reference();
-        if (getTableConfig(reference.foreignTable).name !== 'users') return [];
+        if (getTableConfig(reference.foreignTable).name !== 'users') {
+          return [];
+        }
         expect(reference.foreignColumns).toEqual([users.id]);
         expect(foreignKey.onDelete, `${config.name} delete rule`).toBe('cascade');
         return [`${config.name}.${reference.columns[0].name}`];

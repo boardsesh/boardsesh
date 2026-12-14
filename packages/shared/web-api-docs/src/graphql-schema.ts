@@ -20,9 +20,15 @@ function sectionType(definition: DefinitionNode, name: string): SchemaSection['t
   switch (definition.kind) {
     case Kind.OBJECT_TYPE_DEFINITION:
     case Kind.OBJECT_TYPE_EXTENSION:
-      if (name === 'Query') return 'query';
-      if (name === 'Mutation') return 'mutation';
-      if (name === 'Subscription') return 'subscription';
+      if (name === 'Query') {
+        return 'query';
+      }
+      if (name === 'Mutation') {
+        return 'mutation';
+      }
+      if (name === 'Subscription') {
+        return 'subscription';
+      }
       return 'type';
     case Kind.INPUT_OBJECT_TYPE_DEFINITION:
     case Kind.INPUT_OBJECT_TYPE_EXTENSION:
@@ -50,10 +56,14 @@ function sectionType(definition: DefinitionNode, name: string): SchemaSection['t
 export function parseSchema(schema: string): SchemaSection[] {
   const sections = new Map<string, SchemaSection>();
   for (const definition of parse(schema).definitions) {
-    if (!('name' in definition) || !definition.name) continue;
+    if (!('name' in definition) || !definition.name) {
+      continue;
+    }
     const name = definition.name.value;
     const type = sectionType(definition, name);
-    if (!type) continue;
+    if (!type) {
+      continue;
+    }
     const key = `${type}:${name}`;
     const previous = sections.get(key);
     const content = print(definition);

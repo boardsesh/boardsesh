@@ -269,13 +269,17 @@ async function importMoonBoardProblems() {
         }
       }
 
-      if (skippedGrade > 0) console.info(`   Skipped ${skippedGrade} problems with unknown grade`);
+      if (skippedGrade > 0) {
+        console.info(`   Skipped ${skippedGrade} problems with unknown grade`);
+      }
       if (unmappedGrades.size > 0) {
         console.warn(
           `   ⚠️  Unmapped MoonBoard grades, problems skipped — add them to MOONBOARD_GRADE_TO_DIFFICULTY: ${formatUnmappedMoonBoardGrades(unmappedGrades)}`,
         );
       }
-      if (skippedLayout > 0) console.info(`   Skipped ${skippedLayout} problems with unknown holdsetup`);
+      if (skippedLayout > 0) {
+        console.info(`   Skipped ${skippedLayout} problems with unknown holdsetup`);
+      }
 
       // Batch insert climbs
       console.info(`   Inserting ${climbRecords.length} climbs...`);

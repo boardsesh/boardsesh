@@ -43,7 +43,9 @@ export async function enqueuePartnerWebhookEvent(
   // An endpoint waiting for its verification still collects events: they wait in
   // the outbox (up to 72 hours) and go out once it passes.
   const collecting = settings?.enabled || settings?.disabledReason === PARTNER_WEBHOOK_VERIFICATION_PENDING;
-  if (!settings || !collecting || !settings.events.includes(event.type)) return;
+  if (!settings || !collecting || !settings.events.includes(event.type)) {
+    return;
+  }
   const [connection] = await transaction
     .select({ userId: oauthConnections.userId })
     .from(oauthConnections)
@@ -55,7 +57,9 @@ export async function enqueuePartnerWebhookEvent(
         isNull(oauthConnections.revokedAt),
       ),
     );
-  if (!connection) return;
+  if (!connection) {
+    return;
+  }
   const subject = await ensurePartnerSubject(
     transaction as unknown as PartnerDatabase,
     connection.userId,

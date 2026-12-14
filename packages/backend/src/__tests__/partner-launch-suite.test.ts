@@ -118,7 +118,11 @@ const credentialsSeen = new Set<string>();
 const captureLogEntry = (entry: unknown) => logLines.push(JSON.stringify(entry));
 
 function remember(...values: Array<string | null | undefined>): void {
-  for (const value of values) if (value && value.length >= 16) credentialsSeen.add(value);
+  for (const value of values) {
+    if (value && value.length >= 16) {
+      credentialsSeen.add(value);
+    }
+  }
 }
 
 /** Who is invited: the `developer-console` flag, answered over HTTP like PostHog. */
@@ -331,7 +335,9 @@ function oauthOptions(ip: string) {
 
 async function registerApp(kind: AppKind = 'confidential-basic', target: RunningServer = server): Promise<PartnerApp> {
   const developerId = developerPool.pop();
-  if (!developerId) throw new Error('The developer pool ran out; raise its size.');
+  if (!developerId) {
+    throw new Error('The developer pool ran out; raise its size.');
+  }
   await db
     .insert(users)
     .values({ id: developerId, email: `${developerId}@example.invalid`, name: 'Developer', emailVerified: new Date() });
@@ -450,7 +456,9 @@ async function openAuthorize(url: URL, climber: Pick<Climber, 'ip'> & { cookie: 
   });
   const location = reply.headers.location ?? '';
   // The consent link's signature is a bearer of the open screen: it must not be logged either.
-  if (location.startsWith(`${CONSENT_PAGE}?`)) remember(new URL(location).searchParams.get('sig'));
+  if (location.startsWith(`${CONSENT_PAGE}?`)) {
+    remember(new URL(location).searchParams.get('sig'));
+  }
   return { reply, location };
 }
 
@@ -495,7 +503,9 @@ async function redeem(app: PartnerApp, authorization: Authorization, callbackUrl
 /** The browser's way to the app's callback: through the consent screen, unless consent is remembered. */
 async function callbackFor(authorization: Authorization, climber: Climber, target = server): Promise<string> {
   const { location } = await openAuthorize(authorization.url, climber, target);
-  if (!location.startsWith(`${CONSENT_PAGE}?`)) return location;
+  if (!location.startsWith(`${CONSENT_PAGE}?`)) {
+    return location;
+  }
   const approved = await approve(location, climber, true, target);
   expect(approved.reply.status).toBe(200);
   return approved.body.url as string;
@@ -509,7 +519,9 @@ async function connect(
 ): Promise<Connection> {
   const authorization = await startAuthorization(app, options);
   const tokens = await redeem(app, authorization, await callbackFor(authorization, climber));
-  if (!tokens.refresh_token) throw new Error('No refresh token was issued.');
+  if (!tokens.refresh_token) {
+    throw new Error('No refresh token was issued.');
+  }
   return { app, climber, tokens: { ...tokens, refresh_token: tokens.refresh_token } };
 }
 
@@ -577,8 +589,9 @@ async function refresh(app: PartnerApp, refreshToken: string, target = server, e
     remember(tokens.access_token, tokens.refresh_token);
     return { ok: true as const, tokens: tokens as oauth.TokenEndpointResponse & { refresh_token: string } };
   } catch (error) {
-    if (error instanceof oauth.ResponseBodyError)
+    if (error instanceof oauth.ResponseBodyError) {
       return { ok: false as const, error: error.error, status: error.status };
+    }
     // A 401 with a Basic challenge (invalid_client), or something that is no OAuth
     // error body at all: keep what came back, so a failure says what it was.
     const body = await raw.text();
@@ -657,7 +670,9 @@ async function expectAlive(connection: Connection): Promise<Connection> {
   expect((await callMe(connection.app, connection.tokens.access_token)).status).toBe(200);
   const refreshed = await refresh(connection.app, connection.tokens.refresh_token);
   expect(refreshed.ok).toBe(true);
-  if (!refreshed.ok) throw new Error('unreachable');
+  if (!refreshed.ok) {
+    throw new Error('unreachable');
+  }
   const row = await connectionRow(connection);
   expect(row.revokedAt).toBeNull();
   return { ...connection, tokens: refreshed.tokens };
@@ -688,7 +703,9 @@ describe('partner OAuth on, in the real server', () => {
   describe('discovery', () => {
     it('publishes the same document at both paths, for this issuer, with only what is served', async () => {
       const bodies = await Promise.all(DISCOVERY_PATHS.map((path) => server.send('GET', path)));
-      for (const answer of bodies) expect(answer.status).toBe(200);
+      for (const answer of bodies) {
+        expect(answer.status).toBe(200);
+      }
       expect(JSON.parse(bodies[0].body)).toEqual(JSON.parse(bodies[1].body));
       expect(metadata).toMatchObject({
         issuer: ISSUER.href,
@@ -863,7 +880,9 @@ describe('partner OAuth on, in the real server', () => {
         // Refresh rotates: a new pair, and the old refresh token is spent.
         const rotated = await refresh(app, tokens.refresh_token ?? '');
         expect(rotated.ok).toBe(true);
-        if (!rotated.ok) throw new Error('unreachable');
+        if (!rotated.ok) {
+          throw new Error('unreachable');
+        }
         expect(rotated.tokens.refresh_token).not.toBe(tokens.refresh_token);
         expect((await callMe(app, rotated.tokens.access_token)).status).toBe(200);
 
@@ -1092,7 +1111,9 @@ describe('partner OAuth on, in the real server', () => {
       const app = await registerApp('public-web');
       const climber = await newClimber();
       const authorization = await startAuthorization(app);
-      for (const [name, value] of Object.entries(overrides)) authorization.url.searchParams.set(name, value);
+      for (const [name, value] of Object.entries(overrides)) {
+        authorization.url.searchParams.set(name, value);
+      }
       const { reply, location } = await openAuthorize(authorization.url, climber);
       // Nowhere but the API host's own error page: no redirect URI can be trusted here.
       expect(reply.status).toBe(302);
@@ -1132,8 +1153,11 @@ describe('partner OAuth on, in the real server', () => {
       const climber = await newClimber();
       const authorization = await startAuthorization(app);
       for (const [name, value] of Object.entries(overrides)) {
-        if (value === null) authorization.url.searchParams.delete(name);
-        else authorization.url.searchParams.set(name, value);
+        if (value === null) {
+          authorization.url.searchParams.delete(name);
+        } else {
+          authorization.url.searchParams.set(name, value);
+        }
       }
       // docs/integrations/partner-api.md: back to the registered redirect URI with invalid_request and the state.
       expectErrorAtApp(await openAuthorize(authorization.url, climber), app, authorization, 'invalid_request');
@@ -1154,7 +1178,9 @@ describe('partner OAuth on, in the real server', () => {
         const tabletCallback = (await openAuthorize(tabletAuthorization.url, climber)).location;
         expect(tabletCallback.startsWith(`${app.redirectUri}?`)).toBe(true);
         const tabletTokens = await redeem(app, tabletAuthorization, tabletCallback);
-        if (!tabletTokens.refresh_token) throw new Error('No refresh token was issued.');
+        if (!tabletTokens.refresh_token) {
+          throw new Error('No refresh token was issued.');
+        }
         const tablet: Connection = {
           app,
           climber,
@@ -1164,7 +1190,9 @@ describe('partner OAuth on, in the real server', () => {
 
         const rotated = await refresh(app, phone.tokens.refresh_token);
         expect(rotated.ok).toBe(true);
-        if (!rotated.ok) throw new Error('unreachable');
+        if (!rotated.ok) {
+          throw new Error('unreachable');
+        }
         // Replaying the spent token closes its family, successor included.
         expect(await refresh(app, phone.tokens.refresh_token)).toMatchObject({ ok: false, error: 'invalid_grant' });
         expect(await refresh(app, rotated.tokens.refresh_token)).toMatchObject({ ok: false, error: 'invalid_grant' });
@@ -1200,7 +1228,9 @@ describe('partner OAuth on, in the real server', () => {
         });
         const day30 = await refresh(app, connection.tokens.refresh_token);
         expect(day30).toMatchObject({ ok: true });
-        if (!day30.ok) throw new Error('unreachable');
+        if (!day30.ok) {
+          throw new Error('unreachable');
+        }
 
         // Day 89 and a bit: one minute left. The rotation starts a fresh 90 days.
         [current] = await familyRows();
@@ -1210,7 +1240,9 @@ describe('partner OAuth on, in the real server', () => {
         });
         const day90 = await refresh(app, day30.tokens.refresh_token);
         expect(day90.ok).toBe(true);
-        if (!day90.ok) throw new Error('unreachable');
+        if (!day90.ok) {
+          throw new Error('unreachable');
+        }
         [current] = await familyRows();
         expect(Math.round((current.expiresAt.getTime() - Date.now()) / DAY_MS)).toBe(90);
         expect((await callMe(app, day90.tokens.access_token)).status).toBe(200);
@@ -1244,7 +1276,9 @@ describe('partner OAuth on, in the real server', () => {
         // The documented recovery: refresh once, retry.
         const refreshed = await refresh(app, connection.tokens.refresh_token);
         expect(refreshed.ok).toBe(true);
-        if (!refreshed.ok) throw new Error('unreachable');
+        if (!refreshed.ok) {
+          throw new Error('unreachable');
+        }
         expect((await callMe(app, refreshed.tokens.access_token)).status).toBe(200);
       },
       SUITE_DEADLINE_MS,
@@ -1382,7 +1416,9 @@ describe('partner OAuth on, in the real server', () => {
         // Another resource, alone or beside the API's, is refused, and the refresh token is not spent.
         for (const resources of [[elsewhere], [RESOURCE, elsewhere]]) {
           const parameters = new URLSearchParams();
-          for (const resource of resources) parameters.append('resource', resource);
+          for (const resource of resources) {
+            parameters.append('resource', resource);
+          }
           const refused = await oauth.refreshTokenGrantRequest(
             metadata,
             app.client,
@@ -1427,7 +1463,9 @@ describe('partner OAuth on, in the real server', () => {
           );
         const issued = [...accessTokens, ...refreshTokens];
         expect(issued.length).toBeGreaterThanOrEqual(4);
-        for (const { resources } of issued) expect(resources).toEqual([RESOURCE]);
+        for (const { resources } of issued) {
+          expect(resources).toEqual([RESOURCE]);
+        }
       },
       SUITE_DEADLINE_MS,
     );
@@ -1480,7 +1518,9 @@ describe('partner OAuth on, in the real server', () => {
         expect((await callMe(app, connection.tokens.access_token)).status).toBe(401);
         const rotated = await refresh(app, connection.tokens.refresh_token);
         expect(rotated.ok).toBe(true);
-        if (!rotated.ok) throw new Error('unreachable');
+        if (!rotated.ok) {
+          throw new Error('unreachable');
+        }
 
         await revoke(app, rotated.tokens.refresh_token);
         // docs/integrations/partner-api.md: revoking a refresh token also ends the access tokens issued with it.
@@ -2209,11 +2249,15 @@ describe('partner OAuth on, in the real server', () => {
   async function waitForLockWaiters(minimum: number, settled: () => boolean = () => false): Promise<boolean> {
     const deadline = Date.now() + 10_000;
     while (Date.now() < deadline) {
-      if (settled()) return false;
+      if (settled()) {
+        return false;
+      }
       const [row] = await rawSql<Array<{ waiting: number }>>`
         SELECT count(*)::int AS waiting FROM pg_stat_activity
         WHERE datname = current_database() AND wait_event_type = 'Lock'`;
-      if (row.waiting >= minimum) return true;
+      if (row.waiting >= minimum) {
+        return true;
+      }
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
     throw new Error(`Fewer than ${minimum} sessions ever waited on a lock`);
@@ -2247,7 +2291,9 @@ describe('partner OAuth on, in the real server', () => {
       const outcomes = (await Promise.allSettled(started)) as Array<PromiseSettledResult<unknown>>;
       expect({ allQueuedBehindTheGun: queued }).toEqual({ allQueuedBehindTheGun: true });
       return outcomes.map((outcome) => {
-        if (outcome.status === 'rejected') throw outcome.reason;
+        if (outcome.status === 'rejected') {
+          throw outcome.reason;
+        }
         return outcome.value;
       }) as unknown as Outcomes;
     } finally {
@@ -2538,7 +2584,9 @@ describe('partner OAuth on, in the real server', () => {
             and(eq(oauthRefreshToken.userId, connection.climber.userId), eq(oauthRefreshToken.clientId, app.clientId)),
           );
         const rotated = await refresh(app, connection.tokens.refresh_token);
-        if (!rotated.ok) throw new Error('The rotation failed.');
+        if (!rotated.ok) {
+          throw new Error('The rotation failed.');
+        }
         // Two hours on: the rotation is past the sweep's one-hour grace, and the
         // access token issued with the spent refresh token has expired.
         const twoHoursAgo = new Date(Date.now() - 2 * HOUR_MS);
@@ -2685,7 +2733,9 @@ describe('partner OAuth on, in the real server', () => {
         );
         expect(rotated.errors).toBeUndefined();
         const credentials = rotated.data?.rotateOAuthClientSecret as { clientSecret: string } | undefined;
-        if (!credentials) throw new Error('Rotation returned no secret.');
+        if (!credentials) {
+          throw new Error('Rotation returned no secret.');
+        }
         const newSecret = credentials.clientSecret;
         remember(newSecret);
         expect(await refresh(app, connection.tokens.refresh_token)).toMatchObject({
@@ -2883,7 +2933,9 @@ describe('partner OAuth on, in the real server', () => {
         expect((await callMe(app, tokens.access_token, server)).status).toBe(200);
 
         const rotated = await refresh(app, connection.tokens.refresh_token, second);
-        if (!rotated.ok) throw new Error('The rotation failed.');
+        if (!rotated.ok) {
+          throw new Error('The rotation failed.');
+        }
         expect(await refresh(app, connection.tokens.refresh_token, server)).toMatchObject({
           ok: false,
           error: 'invalid_grant',
@@ -2908,7 +2960,9 @@ describe('partner OAuth on, in the real server', () => {
         const tokens = await redeem(app, authorization, callback, target);
         return { ok: true as const, tokens };
       } catch (error) {
-        if (error instanceof oauth.ResponseBodyError) return { ok: false as const, error: error.error };
+        if (error instanceof oauth.ResponseBodyError) {
+          return { ok: false as const, error: error.error };
+        }
         throw error;
       }
     }
@@ -2948,7 +3002,9 @@ describe('partner OAuth on, in the real server', () => {
         expect(outcomes.find((outcome) => !outcome.ok)).toMatchObject({ error: 'invalid_grant' });
         // The loser presented a spent token, so the winner's family is closed too: at most one usable successor.
         const [winner] = winners;
-        if (!winner?.ok) throw new Error('unreachable');
+        if (!winner?.ok) {
+          throw new Error('unreachable');
+        }
         expect((await refresh(app, winner.tokens.refresh_token, server)).ok).toBe(false);
         expect((await callMe(app, winner.tokens.access_token, second)).status).toBe(401);
         // Only that family: the other device on the same connection carries on.
@@ -2995,7 +3051,9 @@ describe('partner OAuth on, in the real server', () => {
           refresh(app, old.tokens.refresh_token, second),
         ]);
         expect(stale).toMatchObject({ ok: false, error: 'invalid_grant' });
-        if (!fresh.ok) throw new Error(`The reconnect failed: ${fresh.error}`);
+        if (!fresh.ok) {
+          throw new Error(`The reconnect failed: ${fresh.error}`);
+        }
         expect((await callMe(app, fresh.tokens.access_token, second)).status).toBe(200);
         expect((await callMe(app, old.tokens.access_token, second)).status).toBe(401);
         const row = await connectionRow(old);

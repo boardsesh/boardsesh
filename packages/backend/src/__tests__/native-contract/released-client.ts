@@ -65,18 +65,24 @@ export async function createReleasedClient(release: ReleasedClient, io: Released
     },
   });
   const secureKey = (key: unknown, options?: unknown) => {
-    if (typeof key !== 'string') throw new Error('Invalid fixture storage key');
+    if (typeof key !== 'string') {
+      throw new Error('Invalid fixture storage key');
+    }
     const service =
       options && typeof options === 'object' && 'keychainService' in options ? options.keychainService : 'legacy';
     return `${String(service)}:${key}`;
   };
   const getSecure = (key: unknown, options?: unknown) => {
     const storageKey = secureKey(key, options);
-    if (io.secureReadFailure?.(storageKey)) throw new Error('Synthetic keychain read unavailable');
+    if (io.secureReadFailure?.(storageKey)) {
+      throw new Error('Synthetic keychain read unavailable');
+    }
     return secureValues.get(storageKey) ?? null;
   };
   const setSecure = (key: unknown, contents: unknown, options?: unknown) => {
-    if (typeof contents !== 'string') throw new Error('SecureStore requires a string');
+    if (typeof contents !== 'string') {
+      throw new Error('SecureStore requires a string');
+    }
     const storageKey = secureKey(key, options);
     secureValues.set(storageKey, contents);
     nativeWrites.push({ key: storageKey, operation: 'write' });
@@ -105,7 +111,9 @@ export async function createReleasedClient(release: ReleasedClient, io: Released
   };
   const browserReturn = async (url: string) => {
     effects.browserStarts += 1;
-    if (!io.browserReturn) throw new Error('Browser fixture return unavailable');
+    if (!io.browserReturn) {
+      throw new Error('Browser fixture return unavailable');
+    }
     return io.browserReturn(url);
   };
   const platformModules: Record<string, Exports> = {
@@ -147,7 +155,9 @@ export async function createReleasedClient(release: ReleasedClient, io: Released
     'expo-apple-authentication': {
       AppleAuthenticationScope: { FULL_NAME: 'full-name', EMAIL: 'email' },
       async signInAsync(options: { nonce?: string }) {
-        if (!io.providerToken) throw new Error('Provider fixture unavailable');
+        if (!io.providerToken) {
+          throw new Error('Provider fixture unavailable');
+        }
         return { identityToken: await io.providerToken('apple', options.nonce), fullName: null };
       },
     },
@@ -164,7 +174,9 @@ export async function createReleasedClient(release: ReleasedClient, io: Released
           return true;
         },
         async signIn() {
-          if (!io.providerToken) throw new Error('Provider fixture unavailable');
+          if (!io.providerToken) {
+            throw new Error('Provider fixture unavailable');
+          }
           return { type: 'success', data: { idToken: await io.providerToken('google') } };
         },
       },
@@ -185,20 +197,28 @@ export async function createReleasedClient(release: ReleasedClient, io: Released
             };
             browserDismissals.add(dismissed);
             setImmediate(() => {
-              for (const listener of urlListeners) listener({ url: returned });
+              for (const listener of urlListeners) {
+                listener({ url: returned });
+              }
             });
           });
         }
         setImmediate(() => {
-          for (const listener of urlListeners) listener({ url: returned });
+          for (const listener of urlListeners) {
+            listener({ url: returned });
+          }
         });
         return { type: 'opened' };
       },
       dismissBrowser() {
-        for (const dismissed of browserDismissals) dismissed();
+        for (const dismissed of browserDismissals) {
+          dismissed();
+        }
       },
       dismissAuthSession() {
-        for (const dismissed of browserDismissals) dismissed();
+        for (const dismissed of browserDismissals) {
+          dismissed();
+        }
       },
     },
   };
@@ -221,7 +241,9 @@ export async function createReleasedClient(release: ReleasedClient, io: Released
         effects.credentialInvalidations += 1;
       },
       invalidatePrivacySnapshots(reason: 'privacy' | 'credential' = 'privacy') {
-        if (reason === 'credential') effects.credentialInvalidations += 1;
+        if (reason === 'credential') {
+          effects.credentialInvalidations += 1;
+        }
       },
     },
     'packages/mobile/src/lib/connectivity/connectivity-store.ts': {
@@ -246,16 +268,24 @@ export async function createReleasedClient(release: ReleasedClient, io: Released
     '@boardsesh/watch-pairing': 'packages/shared/watch-pairing/src/index.ts',
   };
   function resolvePath(specifier: string, parent: string): string {
-    if (aliases[specifier]) return aliases[specifier];
-    if (!specifier.startsWith('.')) return specifier;
+    if (aliases[specifier]) {
+      return aliases[specifier];
+    }
+    if (!specifier.startsWith('.')) {
+      return specifier;
+    }
     const base = posix.normalize(posix.join(posix.dirname(parent), specifier));
     return [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`].find((path) => release.modules[path]) ?? base;
   }
   async function moduleFor(identifier: string): Promise<Module> {
     const cached = linkedModules.get(identifier);
-    if (cached) return cached;
+    if (cached) {
+      return cached;
+    }
     const pending = pendingModules.get(identifier);
-    if (pending) return pending;
+    if (pending) {
+      return pending;
+    }
     const created = constructModule(identifier);
     pendingModules.set(identifier, created);
     return created;
@@ -266,21 +296,29 @@ export async function createReleasedClient(release: ReleasedClient, io: Released
       const synthetic = new SyntheticModule(
         Object.keys(exports),
         function () {
-          for (const [name, exported] of Object.entries(exports)) this.setExport(name, exported);
+          for (const [name, exported] of Object.entries(exports)) {
+            this.setExport(name, exported);
+          }
         },
         { context, identifier },
       );
       linkedModules.set(identifier, synthetic);
       return synthetic;
     }
-    if (!release.modules[identifier]) throw new Error(`Unrecorded client module refused: ${identifier}`);
+    if (!release.modules[identifier]) {
+      throw new Error(`Unrecorded client module refused: ${identifier}`);
+    }
     const module = new SourceTextModule(await transformedModule(release, identifier), {
       context,
       identifier,
       importModuleDynamically: async (specifier, parent) => {
         const dependency = await moduleFor(resolvePath(specifier, parent.identifier));
-        if (dependency.status === 'unlinked') await dependency.link(linker);
-        if (dependency.status === 'linked') await dependency.evaluate();
+        if (dependency.status === 'unlinked') {
+          await dependency.link(linker);
+        }
+        if (dependency.status === 'linked') {
+          await dependency.evaluate();
+        }
         return dependency;
       },
     });
@@ -292,8 +330,12 @@ export async function createReleasedClient(release: ReleasedClient, io: Released
   }
   async function load(path: string): Promise<Exports> {
     const module = await moduleFor(path);
-    if (module.status === 'unlinked') await module.link(linker);
-    if (module.status === 'linked') await module.evaluate();
+    if (module.status === 'unlinked') {
+      await module.link(linker);
+    }
+    if (module.status === 'linked') {
+      await module.evaluate();
+    }
     return module.namespace as Exports;
   }
   const receiptPath = 'packages/shared/analytics/src/account-creation.ts';
@@ -309,7 +351,9 @@ export async function createReleasedClient(release: ReleasedClient, io: Released
   async function evaluateFragment(source: string, bindings: Exports): Promise<Exports> {
     context.__nativeContractBindings = bindings;
     const names = Object.keys(bindings);
-    if (names.some((name) => !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name))) throw new Error('Invalid fragment binding');
+    if (names.some((name) => !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name))) {
+      throw new Error('Invalid fragment binding');
+    }
     const identifier = 'packages/mobile/src/providers/__native-contract-fragment.ts';
     const transformed = await transformWithOxc(
       `const { ${names.join(', ')} } = globalThis.__nativeContractBindings;\n${source}`,
@@ -320,8 +364,12 @@ export async function createReleasedClient(release: ReleasedClient, io: Released
       identifier,
       importModuleDynamically: async (specifier, parent) => {
         const dependency = await moduleFor(resolvePath(specifier, parent.identifier));
-        if (dependency.status === 'unlinked') await dependency.link(linker);
-        if (dependency.status === 'linked') await dependency.evaluate();
+        if (dependency.status === 'unlinked') {
+          await dependency.link(linker);
+        }
+        if (dependency.status === 'linked') {
+          await dependency.evaluate();
+        }
         return dependency;
       },
     });
@@ -335,6 +383,8 @@ export async function createReleasedClient(release: ReleasedClient, io: Released
 
 export async function callRecorded(exports: Exports, name: string, ...arguments_: unknown[]): Promise<unknown> {
   const method = exports[name];
-  if (typeof method !== 'function') throw new Error('Recorded client entry point unavailable');
+  if (typeof method !== 'function') {
+    throw new Error('Recorded client entry point unavailable');
+  }
   return Reflect.apply(method, undefined, arguments_) as unknown;
 }

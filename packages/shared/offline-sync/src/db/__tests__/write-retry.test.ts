@@ -37,7 +37,9 @@ describe('runLocalWriteWithRetry', () => {
     await runLocalWriteWithRetry(
       async (attempt) => {
         attempts.push(attempt);
-        if (attempt === 1) throw LOCK_ERROR();
+        if (attempt === 1) {
+          throw LOCK_ERROR();
+        }
       },
       { sleep: async () => {} },
     );

@@ -39,7 +39,9 @@ describe('workout block advance setting', () => {
       for (const advanceOn of ['deadline', 'round', 'set', '', null, 1]) {
         const parsed = WorkoutBlockSchema.safeParse({ ...block, restSeconds: 120, advanceOn });
         expect(parsed.success).toBe(false);
-        if (!parsed.success) expect(parsed.error.issues[0].path).toEqual(['advanceOn']);
+        if (!parsed.success) {
+          expect(parsed.error.issues[0].path).toEqual(['advanceOn']);
+        }
       }
     }
   });
@@ -74,8 +76,9 @@ describe('workout exercise references', () => {
   });
 
   it('rejects empty, long, and duplicate normalized block references at the field path', () => {
-    for (const externalRef of ['', '   ', 'a'.repeat(201)])
+    for (const externalRef of ['', '   ', 'a'.repeat(201)]) {
       expect(WorkoutBlockSchema.safeParse({ ...fourByFour, externalRef }).success).toBe(false);
+    }
     const parsed = CreateWorkoutSchema.safeParse({
       externalRef: 'day-123',
       title: 'Today',
@@ -85,7 +88,9 @@ describe('workout exercise references', () => {
       ],
     });
     expect(parsed.success).toBe(false);
-    if (!parsed.success) expect(parsed.error.issues[0].path).toEqual(['blocks', 1, 'externalRef']);
+    if (!parsed.success) {
+      expect(parsed.error.issues[0].path).toEqual(['blocks', 1, 'externalRef']);
+    }
   });
 
   it('allows blocks without references and the same exercise reference in different workouts', () => {

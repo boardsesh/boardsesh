@@ -121,7 +121,9 @@ export function inPartnerAdminTransaction<Result>(
 
 async function requireAccount(transaction: Transaction, userId: string, label: string): Promise<void> {
   const [account] = await transaction.select({ id: users.id }).from(users).where(eq(users.id, userId));
-  if (!account) throw new PartnerModerationError('account_not_found', `No account has ${label} ${userId}.`);
+  if (!account) {
+    throw new PartnerModerationError('account_not_found', `No account has ${label} ${userId}.`);
+  }
 }
 
 /**
@@ -192,7 +194,9 @@ export async function readPartnerApp(transaction: Transaction, clientId: string)
     .from(oauthClient)
     .leftJoin(oauthAppPolicy, eq(oauthAppPolicy.clientId, oauthClient.clientId))
     .where(eq(oauthClient.clientId, clientId));
-  if (!found) throw new PartnerModerationError('app_not_found', `No app has client id ${clientId}.`);
+  if (!found) {
+    throw new PartnerModerationError('app_not_found', `No app has client id ${clientId}.`);
+  }
   const liveConnections = await transaction.$count(
     oauthConnections,
     and(eq(oauthConnections.clientId, clientId), isNull(oauthConnections.revokedAt)),
@@ -308,7 +312,9 @@ export async function unsuspendPartnerApp(
         .leftJoin(oauthAppPolicy, eq(oauthAppPolicy.clientId, oauthClient.clientId))
         .where(eq(oauthClient.clientId, clientId));
       const lockOwner = owner?.policyOwner ?? owner?.appOwner;
-      if (lockOwner) await lockDeveloper(transaction, lockOwner);
+      if (lockOwner) {
+        await lockDeveloper(transaction, lockOwner);
+      }
     }
     await requireAdminActor(transaction, actorUserId);
     const { app, policy, liveConnections, state } = await readPartnerApp(transaction, clientId);
@@ -401,7 +407,9 @@ async function banInForce(transaction: Transaction, userId: string, lock: boolea
 }
 
 function banState(ban: typeof partnerDeveloperBans.$inferSelect | null): PartnerDeveloperBanState | null {
-  if (!ban) return null;
+  if (!ban) {
+    return null;
+  }
   return { banId: ban.id, reason: ban.reason, bannedBy: ban.bannedBy, bannedAt: ban.bannedAt.toISOString() };
 }
 
@@ -467,14 +475,18 @@ export async function banPartnerDeveloper(
   }
   return inPartnerAdminTransaction(database, apply, async (transaction) => {
     // Row locks need a writable transaction; a dry run reads without them.
-    if (apply) await lockDeveloper(transaction, developerUserId);
+    if (apply) {
+      await lockDeveloper(transaction, developerUserId);
+    }
     await requireAdminActor(transaction, actorUserId);
     const developerQuery = transaction
       .select({ id: users.id, email: users.email })
       .from(users)
       .where(eq(users.id, developerUserId));
     const [developer] = apply ? await developerQuery.for('share') : await developerQuery;
-    if (!developer) throw new PartnerModerationError('account_not_found', `No account has id ${developerUserId}.`);
+    if (!developer) {
+      throw new PartnerModerationError('account_not_found', `No account has id ${developerUserId}.`);
+    }
     // A global admin's apps are Boardsesh's own (the local training MCP among
     // them), and an admin banning themself would lock the console. Revoke the
     // role first if an admin account really must be banned.
@@ -573,7 +585,9 @@ export async function unbanPartnerDeveloper(
   const { apply } = input;
   const keyring = input.keyring ?? partnerBanKeyringFromEnvironment();
   return inPartnerAdminTransaction(database, apply, async (transaction) => {
-    if (apply) await lockDeveloper(transaction, developerUserId);
+    if (apply) {
+      await lockDeveloper(transaction, developerUserId);
+    }
     await requireAdminActor(transaction, actorUserId);
     const [account] = await transaction.select({ email: users.email }).from(users).where(eq(users.id, developerUserId));
     if (!account) {
@@ -715,12 +729,16 @@ export async function verifyPartnerDeveloperEmail(
     );
   }
   return inPartnerAdminTransaction(database, apply, async (transaction) => {
-    if (apply) await lockDeveloper(transaction, developerUserId);
+    if (apply) {
+      await lockDeveloper(transaction, developerUserId);
+    }
     await requireAdminActor(transaction, actorUserId);
     const developerQuery = transaction.select({ email: users.email }).from(users).where(eq(users.id, developerUserId));
     // The address the proof binds to: an email change waits until this commits.
     const [developer] = apply ? await developerQuery.for('share') : await developerQuery;
-    if (!developer) throw new PartnerModerationError('account_not_found', `No account has id ${developerUserId}.`);
+    if (!developer) {
+      throw new PartnerModerationError('account_not_found', `No account has id ${developerUserId}.`);
+    }
     // Exact, as the proof's own match is: a case-only change is a different address to vouch for.
     if (checkedEmail !== undefined && developer.email !== checkedEmail) {
       throw new PartnerModerationError(

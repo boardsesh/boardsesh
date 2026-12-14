@@ -60,7 +60,9 @@ export function createSessionEventSampler(readSessionId: () => string | null | u
       // Leave unrelated payloads alone unless they claim our reserved fields.
       const carriesSamplingProperties =
         properties !== undefined && SAMPLING_PROPERTIES.some((property) => Object.hasOwn(properties, property));
-      if (!impression && !carriesSamplingProperties) return { included: true, properties };
+      if (!impression && !carriesSamplingProperties) {
+        return { included: true, properties };
+      }
       return {
         included: true,
         properties: {

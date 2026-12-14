@@ -41,7 +41,9 @@ export class LocalStore implements ProfileStore {
   ) {
     assertHeld();
     this.readOnly = readOnly;
-    if (!readOnly) mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+    if (!readOnly) {
+      mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+    }
     const directoryAttributes = lstatSync(dataDir, { throwIfNoEntry: false });
     if (!directoryAttributes) {
       throw new McpError(
@@ -52,7 +54,9 @@ export class LocalStore implements ProfileStore {
     if (!directoryAttributes.isDirectory() || directoryAttributes.isSymbolicLink()) {
       throw new McpError('unsafe_storage', 'The data directory must be a real, user-private directory.');
     }
-    if (!readOnly && process.platform !== 'win32') chmodSync(dataDir, 0o700);
+    if (!readOnly && process.platform !== 'win32') {
+      chmodSync(dataDir, 0o700);
+    }
     const databasePath = join(dataDir, 'history.sqlite');
     for (const filename of [databasePath, `${databasePath}-wal`, `${databasePath}-shm`]) {
       const attributes = lstatSync(filename, { throwIfNoEntry: false });
@@ -71,12 +75,16 @@ export class LocalStore implements ProfileStore {
     try {
       this.database.pragma('busy_timeout = 5000');
       if (!readOnly) {
-        if (process.platform !== 'win32') chmodSync(databasePath, 0o600);
+        if (process.platform !== 'win32') {
+          chmodSync(databasePath, 0o600);
+        }
         this.database.pragma('journal_mode = WAL');
         this.database.pragma('foreign_keys = ON');
         migrate(this.db, { migrationsFolder: fileURLToPath(new URL('../drizzle', import.meta.url)) });
         for (const filename of [`${databasePath}-wal`, `${databasePath}-shm`]) {
-          if (process.platform !== 'win32' && existsSync(filename)) chmodSync(filename, 0o600);
+          if (process.platform !== 'win32' && existsSync(filename)) {
+            chmodSync(filename, 0o600);
+          }
         }
       }
     } catch (error) {
@@ -108,8 +116,9 @@ export class LocalStore implements ProfileStore {
   /** Publish login and discard other accounts' local history in one transaction. */
   activateProfile(profile: Profile): void {
     this.assertWritable();
-    if (profile.authStatus !== 'connected')
+    if (profile.authStatus !== 'connected') {
       throw new McpError('invalid_profile', 'Only a connected account can become the active profile.');
+    }
     this.db.transaction((transaction) => {
       transaction.delete(logbookTicks).where(ne(logbookTicks.accountId, profile.accountId)).run();
       transaction.delete(logbookStates).where(ne(logbookStates.accountId, profile.accountId)).run();
@@ -252,16 +261,21 @@ export class LocalStore implements ProfileStore {
 
   private assertWritable(): void {
     this.assertHeld();
-    if (this.readOnly) throw new McpError('read_only_storage', 'This history connection is read-only.');
+    if (this.readOnly) {
+      throw new McpError('read_only_storage', 'This history connection is read-only.');
+    }
   }
 
   putDraft(draft: WorkoutDraft): void {
     this.assertWritable();
     const profile = this.assertProfile(draft.generation);
-    if (profile.accountId !== draft.accountId)
+    if (profile.accountId !== draft.accountId) {
       throw new McpError('profile_changed', 'The draft belongs to another account.');
+    }
     const expiresAt = Date.parse(draft.expiresAt);
-    if (!Number.isFinite(expiresAt)) throw new McpError('invalid_input', 'Draft expiry must be an ISO timestamp.');
+    if (!Number.isFinite(expiresAt)) {
+      throw new McpError('invalid_input', 'Draft expiry must be an ISO timestamp.');
+    }
     this.db.transaction((transaction) => {
       // Expired requests may still need reconciliation after an ambiguous POST.
       // Keep a full seven days after expiry, and retain known remote identities.
@@ -272,7 +286,7 @@ export class LocalStore implements ProfileStore {
         .orderBy(asc(workoutDrafts.expiresAt), asc(workoutDrafts.id))
         .limit(100)
         .all();
-      if (expired.length > 0)
+      if (expired.length > 0) {
         transaction
           .delete(workoutDrafts)
           .where(
@@ -282,6 +296,7 @@ export class LocalStore implements ProfileStore {
             ),
           )
           .run();
+      }
       transaction
         .insert(workoutDrafts)
         .values({ ...draft, expiresAt })
@@ -309,8 +324,9 @@ export class LocalStore implements ProfileStore {
 
   saveDraftResult(id: string, profile: Profile, result: unknown): void {
     this.assertWritable();
-    if (!this.getDraft(id, profile))
+    if (!this.getDraft(id, profile)) {
       throw new McpError('draft_not_found', 'This workout draft is unavailable for the connected account.');
+    }
     this.db
       .update(workoutDrafts)
       .set({ result })
@@ -335,7 +351,9 @@ export class LocalStore implements ProfileStore {
 }
 
 function ownerIsAlive(owner: string | null): boolean {
-  if (!owner || !/^\d+$/.test(owner) || Number(owner) < 1) return false;
+  if (!owner || !/^\d+$/.test(owner) || Number(owner) < 1) {
+    return false;
+  }
   try {
     process.kill(Number(owner), 0);
     return true;

@@ -13,7 +13,9 @@ export async function readableSprayClimbUuids(
   climbUuids: string[],
   viewerUserId: string | null | undefined,
 ): Promise<Set<string>> {
-  if (climbUuids.length === 0) return new Set();
+  if (climbUuids.length === 0) {
+    return new Set();
+  }
   const climbs = await dbRead
     .select({ uuid: dbSchema.boardClimbs.uuid })
     .from(dbSchema.boardClimbs)
@@ -42,7 +44,9 @@ export async function readableSocialEntityIds(
   viewerUserId: string | null | undefined,
   depth = 0,
 ): Promise<Set<string>> {
-  if (entityIds.length === 0 || depth >= 8) return new Set();
+  if (entityIds.length === 0 || depth >= 8) {
+    return new Set();
+  }
   switch (entityType) {
     case 'climb': {
       // Threads do not retain board type after deletion. Product policy hides
@@ -142,9 +146,14 @@ export async function readableSocialEntityIds(
       const readableIds = new Set<string>();
       for (const entityId of entityIds) {
         const [playlistUuid, climbUuid, extra] = entityId.split(':');
-        if (!playlistUuid || !climbUuid || extra !== undefined) continue;
-        if (climbUuid === '_all') readableIds.add(entityId);
-        else discussionClimbs.set(entityId, climbUuid);
+        if (!playlistUuid || !climbUuid || extra !== undefined) {
+          continue;
+        }
+        if (climbUuid === '_all') {
+          readableIds.add(entityId);
+        } else {
+          discussionClimbs.set(entityId, climbUuid);
+        }
       }
       const readableClimbs = await readableSocialEntityIds(
         'climb',
@@ -153,7 +162,9 @@ export async function readableSocialEntityIds(
         depth + 1,
       );
       for (const [entityId, climbUuid] of discussionClimbs) {
-        if (readableClimbs.has(climbUuid)) readableIds.add(entityId);
+        if (readableClimbs.has(climbUuid)) {
+          readableIds.add(entityId);
+        }
       }
       return readableIds;
     }

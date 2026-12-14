@@ -322,7 +322,9 @@ function makeRoom(initial: { queue: ClimbQueueItem[]; current: ClimbQueueItem | 
         historyCount: number,
         currentChangedBy?: string | null,
       ) => {
-        if (room.currentClimbQueueItem?.uuid !== current?.uuid) room.currentChangedBy = currentChangedBy ?? null;
+        if (room.currentClimbQueueItem?.uuid !== current?.uuid) {
+          room.currentChangedBy = currentChangedBy ?? null;
+        }
         room.queue = queue;
         room.currentClimbQueueItem = current;
         room.historyCount = historyCount;
@@ -397,8 +399,11 @@ describe('setCurrentClimbAndPublish — F3 Now slot', () => {
   const previousPercent = process.env.QUEUE_NOW_SLOT_PERCENT;
 
   afterEach(() => {
-    if (previousPercent === undefined) delete process.env.QUEUE_NOW_SLOT_PERCENT;
-    else process.env.QUEUE_NOW_SLOT_PERCENT = previousPercent;
+    if (previousPercent === undefined) {
+      delete process.env.QUEUE_NOW_SLOT_PERCENT;
+    } else {
+      process.env.QUEUE_NOW_SLOT_PERCENT = previousPercent;
+    }
   });
 
   // Start of every case: A, B (current), C, D. History [A], Up next [C, D].
@@ -797,8 +802,11 @@ describe('QUEUE_NOW_SLOT_PERCENT parser', () => {
       expect(inside.length).toBeGreaterThan(50);
       expect(inside.length).toBeLessThan(150);
     } finally {
-      if (previous === undefined) delete process.env.QUEUE_NOW_SLOT_PERCENT;
-      else process.env.QUEUE_NOW_SLOT_PERCENT = previous;
+      if (previous === undefined) {
+        delete process.env.QUEUE_NOW_SLOT_PERCENT;
+      } else {
+        process.env.QUEUE_NOW_SLOT_PERCENT = previous;
+      }
     }
   });
 });

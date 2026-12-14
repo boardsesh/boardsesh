@@ -259,7 +259,9 @@ describe.each([
     } finally {
       transactionSpy.mockRestore();
     }
-    if (!snapshotStatement) throw new Error('The resolver did not execute a supplemental query');
+    if (!snapshotStatement) {
+      throw new Error('The resolver did not execute a supplemental query');
+    }
 
     const explained = rowsFromResult<{
       'QUERY PLAN': { Plan: ExplainNode; 'Execution Time': number }[];

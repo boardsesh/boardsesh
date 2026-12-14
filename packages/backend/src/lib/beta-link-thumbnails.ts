@@ -71,19 +71,27 @@ export function tiktokThumbnailKey(cacheId: string): string {
 }
 
 export function isOurS3Url(url: string | null): boolean {
-  if (!url) return false;
+  if (!url) {
+    return false;
+  }
   // New canonical form: backend-relative `/static/beta-link-thumbnails/...`
   // served via handleStaticBetaThumbnail.
-  if (url.startsWith(STATIC_THUMBNAIL_PREFIX)) return true;
+  if (url.startsWith(STATIC_THUMBNAIL_PREFIX)) {
+    return true;
+  }
   // Legacy form (pre-#1734-fix): direct Tigris/S3 URL persisted from
   // getPublicUrl. These objects exist in our bucket but 403 in the browser
   // because Tigris ignores public-read ACLs. We still recognize them as
   // "ours" so the resolver short-circuit holds during/after the backfill;
   // the backfill rewrites these to the new prefix.
-  if (LEGACY_THUMBNAIL_URL_PREFIXES.some((prefix) => url.startsWith(prefix))) return true;
+  if (LEGACY_THUMBNAIL_URL_PREFIXES.some((prefix) => url.startsWith(prefix))) {
+    return true;
+  }
   try {
     const ourPrefix = getPublicUrl('media', '');
-    if (ourPrefix && url.startsWith(ourPrefix)) return true;
+    if (ourPrefix && url.startsWith(ourPrefix)) {
+      return true;
+    }
   } catch (error) {
     // The bucket has no public URL base (or isn't configured) — the static
     // prefix and the hard-coded legacy list are all we can match on, which is
@@ -100,7 +108,9 @@ export function isOurS3Url(url: string | null): boolean {
 let publicUrlWarningEmitted = false;
 
 function warnOncePublicUrlUnavailable(error: unknown): void {
-  if (publicUrlWarningEmitted) return;
+  if (publicUrlWarningEmitted) {
+    return;
+  }
   publicUrlWarningEmitted = true;
   logger.warn(
     '[beta-link-thumbnails] cannot resolve the media bucket public URL; only /static/ and legacy thumbnail URLs ' +
@@ -126,7 +136,9 @@ async function cacheRemoteThumbnail(key: string, sourceUrl: string, kind: ImageH
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       cache: 'no-store',
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      return null;
+    }
     const contentType = res.headers.get('content-type') || 'image/jpeg';
     if (!contentType.startsWith('image/')) {
       logger.warn(`[BetaLinks] rejected thumbnail with content-type ${contentType}`);

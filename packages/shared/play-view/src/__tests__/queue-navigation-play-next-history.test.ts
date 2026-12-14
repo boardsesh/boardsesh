@@ -101,8 +101,12 @@ function playNextMacroDre(queue: ClimbQueue, current: ClimbQueueItem, historyCou
   const plan = planPlayNext(queue, current, { climbUuid: MACRO_DRE.uuid }, historyCount);
   const dropFlag = (entries: ClimbQueue, uuid: string) =>
     entries.map((item) => (item.uuid === uuid ? withoutListWalkFlag(item) : item));
-  if (plan.kind === 'replace') return plan.queue;
-  if (plan.kind === 'unflag') return dropFlag(queue, plan.uuid);
+  if (plan.kind === 'replace') {
+    return plan.queue;
+  }
+  if (plan.kind === 'unflag') {
+    return dropFlag(queue, plan.uuid);
+  }
   if (plan.kind === 'move') {
     const next = [...queue];
     const [moved] = next.splice(plan.oldIndex, 1);

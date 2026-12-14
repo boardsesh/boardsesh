@@ -136,7 +136,9 @@ describe('commentUpdates subscription — deleted comments', () => {
     const subscription = startSubscription('tick', TICK_UUID, viewer(userId));
     const delivered: string[] = [];
     for await (const { commentUpdates } of subscription) {
-      if (commentUpdates.__typename === 'CommentDeleted') delivered.push(commentUpdates.commentUuid);
+      if (commentUpdates.__typename === 'CommentDeleted') {
+        delivered.push(commentUpdates.commentUuid);
+      }
     }
     // The tick is public, so every viewer's stream opens: an empty result is the
     // per-event check, not a refused subscription.

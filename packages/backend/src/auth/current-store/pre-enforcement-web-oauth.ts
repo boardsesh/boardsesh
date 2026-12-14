@@ -48,32 +48,46 @@ async function resolveIdentity(
     [subject, email, name, image].some(
       (field) => typeof field === 'string' && Buffer.from(field).toString('utf8') !== field,
     )
-  )
+  ) {
     return denied('resolve', requestId);
+  }
   const subjectKey = and(eq(accounts.provider, provider), eq(accounts.providerAccountId, subject));
   const [observed] = await transaction.select({ id: accounts.userId }).from(accounts).where(subjectKey);
   let user: typeof users.$inferSelect;
   if (observed) {
     // A legacy cookie is only a negative binding. A different owner's subject
     // cannot replace its credential via this identity-only callback.
-    if (session && session.userId !== observed.id) return denied('resolve', requestId);
+    if (session && session.userId !== observed.id) {
+      return denied('resolve', requestId);
+    }
     const owner = await lockSubjectRow(transaction, observed.id);
     const [linked] = await transaction.select({ id: accounts.userId }).from(accounts).where(subjectKey).for('update');
-    if (!owner || linked?.id !== observed.id) return denied('resolve', requestId);
+    if (!owner || linked?.id !== observed.id) {
+      return denied('resolve', requestId);
+    }
     user = owner;
   } else {
-    if (session) return denied('resolve', requestId, 'link_required');
+    if (session) {
+      return denied('resolve', requestId, 'link_required');
+    }
     const parsed = parseCurrentStoreRegistrationEmail(email);
-    if (!parsed.ok) return denied('resolve', requestId, 'email_required');
-    if (!emailVerified) return denied('resolve', requestId);
+    if (!parsed.ok) {
+      return denied('resolve', requestId, 'email_required');
+    }
+    if (!emailVerified) {
+      return denied('resolve', requestId);
+    }
     await lockEmailKeyForCreation(transaction, parsed.email);
-    if ((await registrationEmailHolders(transaction, parsed.email)).length)
+    if ((await registrationEmailHolders(transaction, parsed.email)).length) {
       return denied('resolve', requestId, 'email_conflict');
+    }
     const [created] = await transaction
       .insert(users)
       .values({ id: randomUUID(), email: parsed.email, emailVerified: null, name, image })
       .returning();
-    if (!created) throw new Error('Web provider identity unavailable');
+    if (!created) {
+      throw new Error('Web provider identity unavailable');
+    }
     user = created;
     await transaction.insert(userProfiles).values({ userId: user.id });
     // A pre-rollout writer can still race the absence read. On any conflict
@@ -82,7 +96,9 @@ async function resolveIdentity(
   }
   const state = await readLockedWebSubjectState(transaction, user.id);
   if (!state) {
-    if (!observed) throw new Error('New provider identity unavailable');
+    if (!observed) {
+      throw new Error('New provider identity unavailable');
+    }
     return denied('resolve', requestId);
   }
   const proof = await issueVerifiedWebCredentialProof(transaction, user.id, state.generation, session?.authSessionId);
@@ -118,7 +134,9 @@ export async function runPreEnforcementWebOAuth(
   nextAuthSecret: string,
   input: PreEnforcementWebOAuthCommand,
 ): Promise<PreEnforcementWebOAuthReply> {
-  if (identityMirrorMode() !== 'off') throw new Error('Pre-enforcement OAuth requires mirroring off');
+  if (identityMirrorMode() !== 'off') {
+    throw new Error('Pre-enforcement OAuth requires mirroring off');
+  }
   const command = structuredClone(input);
   const { operation, requestId, issuedAt } = command;
   const refuse = (code: 'identity_unavailable' | 'replayed' = 'identity_unavailable') =>
@@ -132,11 +150,19 @@ export async function runPreEnforcementWebOAuth(
     let expiresAt: number | undefined;
     let actorExpiresAt: number | undefined;
     const execute = async (): Promise<PreEnforcementWebOAuthReply> => {
-      if (!(await claim(transaction, command))) return refuse('replayed');
-      if (!captured.valid || !webOAuthActorStillValid(captured.actor)) return refuse();
-      if (command.operation === 'resolve') await lockProviderSubject(transaction, provider, command.payload.subject);
+      if (!(await claim(transaction, command))) {
+        return refuse('replayed');
+      }
+      if (!captured.valid || !webOAuthActorStillValid(captured.actor)) {
+        return refuse();
+      }
+      if (command.operation === 'resolve') {
+        await lockProviderSubject(transaction, provider, command.payload.subject);
+      }
       const actor = await actorGeneration(transaction, captured.actor);
-      if (!actor.valid) return refuse();
+      if (!actor.valid) {
+        return refuse();
+      }
       let session: FirstPartySession | null = null;
       if (captured.actor && actorCookie !== null) {
         const admitted = await readFirstPartySession(
@@ -145,17 +171,20 @@ export async function runPreEnforcementWebOAuth(
           new Date(await nowMilliseconds(transaction)),
           (userId) => readLockedWebSubjectState(transaction, userId),
         );
-        if (admitted.status === 'unavailable') throw new Error('Web actor unavailable');
+        if (admitted.status === 'unavailable') {
+          throw new Error('Web actor unavailable');
+        }
         if (
           admitted.status !== 'admitted' ||
           admitted.session.userId !== captured.actor.userId ||
           admitted.session.generation !== actor.generation
-        )
+        ) {
           return refuse();
+        }
         session = admitted.session;
         actorExpiresAt = session.expiresAt.getTime();
       }
-      if (command.operation === 'intent')
+      if (command.operation === 'intent') {
         return insertWebOAuthIntent(
           transaction,
           { provider, flow, requestId },
@@ -163,6 +192,7 @@ export async function runPreEnforcementWebOAuth(
           captured.actor,
           actor.generation,
         );
+      }
       const [intent] = await transaction
         .select()
         .from(authWebOAuthIntents)
@@ -177,8 +207,9 @@ export async function runPreEnforcementWebOAuth(
         intent.actorLineageHash !== (captured.actor?.lineageHash ?? null) ||
         intent.actorObservedGeneration !== actor.generation ||
         !(await consumeWebOAuthIntent(transaction, intentHash))
-      )
+      ) {
         return refuse();
+      }
       expiresAt = intent.expiresAt.getTime();
       return resolveIdentity(transaction, command, session);
     };
@@ -190,8 +221,9 @@ export async function runPreEnforcementWebOAuth(
       !webOAuthActorStillValid(captured.actor) ||
       (expiresAt !== undefined && now >= expiresAt) ||
       (actorExpiresAt !== undefined && actorExpiresAt <= now)
-    )
+    ) {
       throw new Error('OAuth command expired before commit');
+    }
     return result;
   });
 }

@@ -75,13 +75,17 @@ async function read(credential: string) {
 async function session(credential: string): Promise<FirstPartySession> {
   const outcome = await read(credential);
   expect(outcome.status).toBe('admitted');
-  if (outcome.status !== 'admitted') throw new Error('Synthetic session refused');
+  if (outcome.status !== 'admitted') {
+    throw new Error('Synthetic session refused');
+  }
   return outcome.session;
 }
 async function bridge(credential: string) {
   const answer = await bridgeLegacyCredential(environment.database, credential, secret, testBridgeTokenKey, 'on', now);
   expect(answer.status).toBe('bridged');
-  if (answer.status !== 'bridged') throw new Error('Synthetic bridge refused');
+  if (answer.status !== 'bridged') {
+    throw new Error('Synthetic bridge refused');
+  }
   // The row stores only a digest; every bridge of this cookie hands out the same derived token.
   return { ...answer.session, token: answer.token };
 }
@@ -136,7 +140,9 @@ it.each(['direct', 'canonical'] as const)(
         { kind: 'canonical-token', token: originals[0].token },
         now,
       );
-      if (result.status !== 'admitted') throw new Error('Synthetic canonical refused');
+      if (result.status !== 'admitted') {
+        throw new Error('Synthetic canonical refused');
+      }
       logout = result.session;
     }
     await denyFirstPartySession(environment.database, logout, now, expected);
@@ -146,11 +152,12 @@ it.each(['direct', 'canonical'] as const)(
         (await bridgeLegacyCredential(environment.database, credential, secret, testBridgeTokenKey, 'on', now)).status,
       ).toBe('denied');
     }
-    for (const canonical of originals)
+    for (const canonical of originals) {
       expect(
         (await readFirstPartySession(environment.database, { kind: 'canonical-token', token: canonical.token }, now))
           .status,
       ).toBe('denied');
+    }
     const [cutoff] = await environment.database
       .select()
       .from(authSubjectCutoffs)
@@ -209,8 +216,12 @@ it.each(['missing-expected', 'missing-manifest', 'stale-epoch', 'unenforced'] as
   async (failure) => {
     const { userId, first } = await fixture();
     const old = await session(first);
-    if (failure === 'missing-manifest') await environment.database.delete(authEmailProjection);
-    if (failure === 'unenforced') await environment.database.update(authEmailProjection).set({ phase: 'prepared' });
+    if (failure === 'missing-manifest') {
+      await environment.database.delete(authEmailProjection);
+    }
+    if (failure === 'unenforced') {
+      await environment.database.update(authEmailProjection).set({ phase: 'prepared' });
+    }
     const authority =
       failure === 'missing-expected'
         ? undefined
@@ -252,11 +263,13 @@ it('serializes a sibling bridge behind explicit logout and refuses the old gener
   await logout;
   const answer = await bridging;
   // If the bridge won before logout it must already be refused after the commit.
-  if (answer.status === 'bridged')
+  if (answer.status === 'bridged') {
     expect(
       (await readFirstPartySession(environment.database, { kind: 'canonical-token', token: answer.token }, now)).status,
     ).toBe('denied');
-  else expect(answer.status).toBe('denied');
+  } else {
+    expect(answer.status).toBe('denied');
+  }
   expect((await read(sibling)).status).toBe('denied');
 });
 
@@ -415,7 +428,9 @@ it('the declared event-domain predicate agrees with first-party-only logout and 
   const constraint = getTableConfig(authSecurityMutationEvents).checks.find(
     (check) => check.name === 'auth_security_mutation_events_domains',
   );
-  if (!constraint) throw new Error('Missing declared domain constraint');
+  if (!constraint) {
+    throw new Error('Missing declared domain constraint');
+  }
   for (const [kind, partner, accepted] of [
     ['legacy-signout', false, true],
     ['legacy-signout', true, false],

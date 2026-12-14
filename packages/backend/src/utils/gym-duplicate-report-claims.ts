@@ -65,16 +65,22 @@ const defaultDependencies: GymDuplicateReportClaimDependencies = {
 
 function releaseLocalClaimIfOwner(key: string, ownerToken: string): boolean {
   const claim = localClaims.get(key);
-  if (!claim || claim.ownerToken !== ownerToken) return false;
+  if (!claim || claim.ownerToken !== ownerToken) {
+    return false;
+  }
   localClaims.delete(key);
   return true;
 }
 
 function pruneExpiredLocalClaims(now: number): void {
-  if (now < nextLocalClaimPruneAt) return;
+  if (now < nextLocalClaimPruneAt) {
+    return;
+  }
   nextLocalClaimPruneAt = now + 60 * 60 * 1000;
   for (const [key, claim] of localClaims) {
-    if (claim.expiresAt <= now) localClaims.delete(key);
+    if (claim.expiresAt <= now) {
+      localClaims.delete(key);
+    }
   }
 }
 
@@ -85,8 +91,12 @@ async function promoteLocalClaim(
   now: () => number,
   forcePromotion: boolean,
 ): Promise<void> {
-  if (localClaim.distributed) return;
-  if (localClaims.get(key) !== localClaim) return;
+  if (localClaim.distributed) {
+    return;
+  }
+  if (localClaims.get(key) !== localClaim) {
+    return;
+  }
 
   const existingPromotion = promotionPromises.get(localClaim.publicClaim);
   if (existingPromotion) {
@@ -94,7 +104,9 @@ async function promoteLocalClaim(
     // A caller using a newly recovered client must retry after the older
     // client's in-flight promotion failed. Per-claim promise registration below
     // serializes concurrent followers, so only one follow-up SET runs.
-    if (localClaim.distributed || localClaims.get(key) !== localClaim) return;
+    if (localClaim.distributed || localClaims.get(key) !== localClaim) {
+      return;
+    }
     await promoteLocalClaim(key, localClaim, redisClient, now, forcePromotion);
     return;
   }
@@ -104,14 +116,18 @@ async function promoteLocalClaim(
     releaseLocalClaimIfOwner(key, localClaim.ownerToken);
     return;
   }
-  if (!forcePromotion && localClaim.nextPromotionAt > promotionNow) return;
+  if (!forcePromotion && localClaim.nextPromotionAt > promotionNow) {
+    return;
+  }
 
   // Conservatively remember the client before SET: a connection failure may
   // happen after Redis applied the write. releaseGymDuplicateReportClaim then
   // waits for this promotion and performs the same owner-checked cleanup used by
   // the normal acquisition path.
   const redisState = redisStates.get(localClaim.publicClaim);
-  if (!redisState) throw new Error('Missing Redis state for gym duplicate report claim');
+  if (!redisState) {
+    throw new Error('Missing Redis state for gym duplicate report claim');
+  }
   redisState.redisClient = redisClient;
   redisState.redisClaimMayExist = true;
 
@@ -286,10 +302,14 @@ export async function releaseGymDuplicateReportClaim(claim: GymDuplicateReportCl
   // has a definite/ambiguous outcome before owner-checked cleanup, otherwise a
   // successful late promotion could recreate the claim after release returned.
   const pendingPromotion = promotionPromises.get(claim);
-  if (pendingPromotion) await pendingPromotion;
+  if (pendingPromotion) {
+    await pendingPromotion;
+  }
 
   const redisState = redisStates.get(claim);
-  if (!redisState?.redisClient || !redisState.redisClaimMayExist) return;
+  if (!redisState?.redisClient || !redisState.redisClaimMayExist) {
+    return;
+  }
 
   try {
     await redisState.redisClient.eval(RELEASE_IF_OWNER_SCRIPT, 1, claim.key, claim.ownerToken);

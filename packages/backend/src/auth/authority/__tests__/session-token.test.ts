@@ -81,7 +81,9 @@ describe('session tokens at rest', () => {
       .setExpirationTime(now.getTime() / 1000 + 3600)
       .encrypt(key);
     const bridged = await bridgeLegacyCredential(environment.database, cookie, secret, testBridgeTokenKey, 'on', now);
-    if (bridged.status !== 'bridged') throw new Error('Synthetic bridge refused');
+    if (bridged.status !== 'bridged') {
+      throw new Error('Synthetic bridge refused');
+    }
     const [row] = await environment.database.select().from(authSession).where(eq(authSession.id, bridged.session.id));
     expect(row.token).toBe(sessionTokenDigest(bridged.token));
     expect(await read(bridged.token)).toBe('admitted');
@@ -105,6 +107,8 @@ describe('session tokens at rest', () => {
     expect(bridgedSessionToken(otherKey, 'session-a').token).not.toBe(first.token);
     // The key prints no bytes, and a short or padded secret is refused.
     expect(JSON.stringify(testBridgeTokenKey)).not.toMatch(/synthetic/);
-    for (const weak of ['', 'short', ` ${'x'.repeat(40)}`]) expect(() => bridgeTokenKey(weak)).toThrow();
+    for (const weak of ['', 'short', ` ${'x'.repeat(40)}`]) {
+      expect(() => bridgeTokenKey(weak)).toThrow();
+    }
   });
 });

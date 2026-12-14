@@ -48,7 +48,9 @@ export async function issuePreEnforcementVerification(
 ) {
   await revalidateRegistrationContext(transaction, context);
   const user = await lockSubjectRow(transaction, userId);
-  if (!user) return null;
+  if (!user) {
+    return null;
+  }
   const [cutoff] = await transaction
     .select()
     .from(authSubjectCutoffs)
@@ -83,11 +85,13 @@ export async function registerBeforeEnforcement(
   return database.transaction(async (transaction): Promise<RegisterReply> => {
     await transactionSettings(transaction);
     await revalidateRegistrationContext(transaction, context);
-    if (!(await claimCommand(transaction, { operation: 'register', requestId, issuedAt })))
+    if (!(await claimCommand(transaction, { operation: 'register', requestId, issuedAt }))) {
       return { ...base, outcome: 'error', code: 'replayed' };
+    }
     assertFresh(issuedAt);
-    if (!registration || invalidMessage)
+    if (!registration || invalidMessage) {
       return { ...base, outcome: 'error', code: 'validation_error', message: invalidMessage! };
+    }
     const inserted = await insertPreEnforcementPasswordIdentity(
       transaction,
       context,
@@ -95,7 +99,9 @@ export async function registerBeforeEnforcement(
       prepared,
       policy.emailVerificationEnabled,
     );
-    if (inserted.outcome === 'exists') return { ...base, outcome: 'error', code: 'exists' };
+    if (inserted.outcome === 'exists') {
+      return { ...base, outcome: 'error', code: 'exists' };
+    }
     const { userId, createdAt } = inserted.identity;
     const created = { ...base, outcome: 'created', userId, createdAt: createdAt.toISOString() } as const;
     if (!policy.emailVerificationEnabled) {
@@ -103,7 +109,9 @@ export async function registerBeforeEnforcement(
       return { ...created, requiresVerification: false };
     }
     const mailPlan = await issuePreEnforcementVerification(transaction, context, userId);
-    if (!mailPlan) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+    if (!mailPlan) {
+      throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+    }
     await revalidateRegistrationContext(transaction, context);
     assertFresh(issuedAt);
     return { ...created, requiresVerification: true, mailPlan };
@@ -124,21 +132,27 @@ export async function resendBeforeEnforcement(
   return database.transaction(async (transaction): Promise<ResendVerificationReply> => {
     await transactionSettings(transaction);
     const context = await captureRegistrationContext(transaction);
-    if (!(await claimCommand(transaction, { operation: 'resend-verification', requestId, issuedAt })))
+    if (!(await claimCommand(transaction, { operation: 'resend-verification', requestId, issuedAt }))) {
       return { ...base, outcome: 'error', code: 'replayed' };
+    }
     assertFresh(issuedAt);
-    if (!email || message) return { ...base, outcome: 'error', code: 'validation_error', message: message! };
+    if (!email || message) {
+      return { ...base, outcome: 'error', code: 'validation_error', message: message! };
+    }
     const key = normalizeAccountEmail(email);
     const holders = await registrationEmailHolders(transaction, key);
     // The released default resend works for an unverified account even while
     // registration verification is disabled. Do not turn that into a no-op.
     const hint = holders.length === 1 ? holders[0] : undefined;
-    if (!hint || hint.emailVerified) return { ...base, outcome: 'accepted' };
+    if (!hint || hint.emailVerified) {
+      return { ...base, outcome: 'accepted' };
+    }
     await boundSignInLockWaits(transaction);
     const user = await lockSubjectRow(transaction, hint.id);
     const current = await registrationEmailHolders(transaction, key);
-    if (!user || normalizeAccountEmail(user.email) !== key || current.length !== 1 || current[0].id !== hint.id)
+    if (!user || normalizeAccountEmail(user.email) !== key || current.length !== 1 || current[0].id !== hint.id) {
       return { ...base, outcome: 'accepted' };
+    }
     const mailPlan = await issuePreEnforcementVerification(transaction, context, user.id);
     await revalidateRegistrationContext(transaction, context);
     assertFresh(issuedAt);
@@ -166,7 +180,9 @@ async function consumeLegacyCompatibility(
 ): Promise<'verified' | 'invalid_token' | 'expired'> {
   const predicate = and(eq(verificationTokens.identifier, email), eq(verificationTokens.token, token));
   const [initial] = await transaction.select().from(verificationTokens).where(predicate);
-  if (!initial) return 'invalid_token';
+  if (!initial) {
+    return 'invalid_token';
+  }
   const key = normalizeAccountEmail(email);
   const holders = await registrationEmailHolders(transaction, key);
   const account = legacyLinkAccount(resolveAccountEmail(email, holders), {
@@ -178,7 +194,9 @@ async function consumeLegacyCompatibility(
     ? await transaction.select().from(authSubjectCutoffs).where(eq(authSubjectCutoffs.userId, user.id)).for('update')
     : [];
   const [locked] = await transaction.select().from(verificationTokens).where(predicate).for('update');
-  if (!locked || locked.expires.getTime() !== initial.expires.getTime()) return 'invalid_token';
+  if (!locked || locked.expires.getTime() !== initial.expires.getTime()) {
+    return 'invalid_token';
+  }
   const now = new Date(await verificationClock(transaction));
   if (locked.expires.getTime() <= now.getTime()) {
     await transaction.delete(verificationTokens).where(predicate);
@@ -193,13 +211,19 @@ async function consumeLegacyCompatibility(
     await transaction.delete(verificationTokens).where(predicate);
     return 'invalid_token';
   }
-  if (!user || user.email !== email || bound?.id !== user.id || cutoff?.deletedAt) return 'invalid_token';
-  if (issuedBeforeRevocation(locked.expires, LEGACY_EMAIL_VERIFICATION_LIFETIME_MS, cutoff)) return 'invalid_token';
+  if (!user || user.email !== email || bound?.id !== user.id || cutoff?.deletedAt) {
+    return 'invalid_token';
+  }
+  if (issuedBeforeRevocation(locked.expires, LEGACY_EMAIL_VERIFICATION_LIFETIME_MS, cutoff)) {
+    return 'invalid_token';
+  }
   const consumed = await transaction
     .delete(verificationTokens)
     .where(predicate)
     .returning({ token: verificationTokens.token });
-  if (consumed.length !== 1) return 'invalid_token';
+  if (consumed.length !== 1) {
+    return 'invalid_token';
+  }
   await verifyCurrentStoreUser(transaction, user.id, now);
   return 'verified';
 }
@@ -216,12 +240,15 @@ export async function verifyBeforeEnforcement(
   return database.transaction(async (transaction): Promise<VerifyEmailReply> => {
     await transactionSettings(transaction);
     const context = await captureRegistrationContext(transaction);
-    if (!(await claimCommand(transaction, { operation: 'verify-email', requestId, issuedAt })))
+    if (!(await claimCommand(transaction, { operation: 'verify-email', requestId, issuedAt }))) {
       return { ...base, outcome: 'error', code: 'replayed' };
+    }
     assertFresh(issuedAt);
     let outcome: 'verified' | 'invalid_token' | 'expired';
     if (supported) {
-      if (!initial) return { ...base, outcome: 'invalid_token' };
+      if (!initial) {
+        return { ...base, outcome: 'invalid_token' };
+      }
       const user = await lockSubjectRow(transaction, initial.userId);
       const [cutoff] = await transaction
         .select()

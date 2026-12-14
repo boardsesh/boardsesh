@@ -42,7 +42,9 @@ async function main(): Promise<void> {
   let batch: Row[] = [];
   let total = 0;
   const flush = async (dbHandle: Db): Promise<void> => {
-    if (batch.length === 0) return;
+    if (batch.length === 0) {
+      return;
+    }
     await dbHandle.insert(boardClimbSimilar).values(batch);
     total += batch.length;
     batch = [];
@@ -53,7 +55,9 @@ async function main(): Promise<void> {
     await db.execute(sql`DELETE FROM board_climb_similar WHERE board_type = ${board}`);
     for await (const line of reader) {
       const trimmed = line.trim();
-      if (!trimmed) continue;
+      if (!trimmed) {
+        continue;
+      }
       const record = JSON.parse(trimmed) as NeighbourRecord;
       record.neighbours.forEach(([neighborUuid, score], index) => {
         batch.push({
@@ -66,7 +70,9 @@ async function main(): Promise<void> {
           modelVersion,
         });
       });
-      if (batch.length >= INSERT_CHUNK) await flush(db);
+      if (batch.length >= INSERT_CHUNK) {
+        await flush(db);
+      }
     }
     await flush(db);
     console.log(`[load-similarity] inserted ${total} neighbour rows into board_climb_similar.`);

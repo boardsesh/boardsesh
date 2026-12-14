@@ -107,8 +107,11 @@ async function invokeCli(
   const deadline = setTimeout(kill, 5000);
   const capture = (chunk: Buffer) => {
     size += chunk.length;
-    if (size > 65536) kill();
-    else buffers.push(chunk);
+    if (size > 65536) {
+      kill();
+    } else {
+      buffers.push(chunk);
+    }
   };
   child.stdout.on('data', capture);
   child.stderr.on('data', capture);
@@ -132,7 +135,9 @@ async function invokeCli(
           return Number(group) === child.pid && !state?.startsWith('Z');
         });
     const drainsAt = performance.now() + 2000;
-    while (alive() && performance.now() < drainsAt) await new Promise((settle) => setTimeout(settle, 10));
+    while (alive() && performance.now() < drainsAt) {
+      await new Promise((settle) => setTimeout(settle, 10));
+    }
     assert.equal(Boolean(alive()), false, 'CLI child group must drain');
     assert.equal(failed, false, 'CLI child must close before its deadline/output cap');
     return { code, output: Buffer.concat(buffers).toString() };
@@ -141,7 +146,9 @@ async function invokeCli(
     process.removeListener('SIGTERM', kill);
     process.removeListener('SIGINT', kill);
     process.removeListener('exit', kill);
-    if (child.exitCode === null) kill();
+    if (child.exitCode === null) {
+      kill();
+    }
   }
 }
 
