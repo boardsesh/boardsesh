@@ -1,0 +1,65 @@
+// The Profile summary: pure builders over slim tick facts, shared by the
+// `profileSummary` resolver, the share-card image route and the mobile logbook.
+
+export {
+  climbAngleKeyOf,
+  climbKeyOf,
+  isSendStatus,
+  type ProfileGradeRef,
+  type ProfilePerspective,
+  type ProfilePeriod,
+  type ProfileSummaryScopeInput,
+  type ProfileTickFact,
+  type ProfileTickOrigin,
+  type ProfileTickStatus,
+} from './facts';
+export {
+  createLocalCalendar,
+  isMonthKey,
+  monthOfDate,
+  resolveTimeZone,
+  shiftMonth,
+  tickLocalDate,
+  yearOf,
+  type LocalCalendar,
+} from './month-bucket';
+export { sessionKeyOf, type SessionKeySource } from './session-key';
+export { compareTicks, prepareTicks, type PreparedTick } from './prepared-tick';
+export {
+  filterByBoard,
+  filterByPeriod,
+  monthsWithSends,
+  resolveProfileScope,
+  seriesMonthRange,
+  type ResolvedProfileScope,
+} from './scope';
+export {
+  buildAngleCounts,
+  buildBoardCounts,
+  buildTotals,
+  hardestSendOf,
+  type ProfileAngleCount,
+  type ProfileBoardCount,
+  type ProfileTotals,
+} from './totals';
+export { buildGradePyramid, type GradePyramidRow } from './grade-pyramid';
+export { buildTopSends, TOP_SENDS_LIMIT, type ProfileTopSend } from './top-sends';
+export { buildMonthSeries, type ProfileMonthEntry } from './month-series';
+export {
+  buildRecap,
+  RECAP_MIN_SENDS,
+  RECAP_SO_FAR_MAX_TILES,
+  type ProfileRecap,
+  type RecapKind,
+  type RecapSession,
+  type RecapTile,
+} from './recap';
+export { buildRecapPages, type RecapPage, type RecapPageKind } from './recap-pages';
+export {
+  buildHeroSentence,
+  type HeroSentence,
+  type HeroSentenceKey,
+  type HeroSentenceKind,
+  type HeroSentenceParams,
+} from './hero-sentence';
+export { buildProfileSummary, type BuildProfileSummaryInput, type ProfileSummary } from './build-profile-summary';
