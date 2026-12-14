@@ -12,11 +12,10 @@ import {
 } from '../profile-summary-events';
 
 describe('profile summary events', () => {
-  it('never reuses a shared event name', () => {
+  it('reuses no shared event name but Logbook Opened, which the Logbook screen sends too', () => {
     const shared = new Set<string>(Object.values(SHARED_EVENTS));
-    for (const name of Object.values(PROFILE_SUMMARY_EVENTS)) {
-      expect(shared.has(name)).toBe(false);
-    }
+    const reused = Object.values(PROFILE_SUMMARY_EVENTS).filter((name) => shared.has(name));
+    expect(reused).toEqual([SHARED_EVENTS.LogbookOpened]);
   });
 
   it('builds snake_case properties with ids and booleans only', () => {
