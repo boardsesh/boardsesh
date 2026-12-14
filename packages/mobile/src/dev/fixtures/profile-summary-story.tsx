@@ -42,18 +42,19 @@ const VISIBLE_CARDS = 2;
 const noop = () => {};
 const STORY_MONTH = PROFILE_STORY_TODAY.slice(0, 7);
 const READY: ProfileStoryBody = { kind: 'ready' };
-const ACTIONS: Omit<ProfileSummaryActions, 'onDismissImportHint'> = {
+// What ProfileScreen wires today: no recap, and no See all on top sends, grades or days yet.
+// Logbook and Sessions open their full screens from your own profile only.
+const OTHER_ACTIONS: Omit<ProfileSummaryActions, 'onDismissImportHint'> = {
   onSocialPress: noop,
-  onPlayRecap: noop,
-  onSeeAllTopSends: noop,
   onOpenTopSend: noop,
-  onSeeAllGrades: noop,
-  onSeeAllDays: noop,
-  onSeeAllLogbook: noop,
-  onSeeAllSessions: noop,
   onOpenSession: noop,
   onImport: noop,
   onEditSections: noop,
+};
+const OWN_ACTIONS: Omit<ProfileSummaryActions, 'onDismissImportHint'> = {
+  ...OTHER_ACTIONS,
+  onSeeAllLogbook: noop,
+  onSeeAllSessions: noop,
 };
 
 /** A top-sends thumbnail that reports ready once every card has painted its board art. */
@@ -149,7 +150,10 @@ export function ProfileSummaryStory({
   const sections = body.kind === 'ready' ? (body.sections ?? PROFILE_SECTION_IDS) : PROFILE_SECTION_IDS;
   const paintsArt = body.kind === 'ready' && sections.includes('topSends');
   const Thumbnail = useReadyThumbnail(paintsArt ? fixture.topSends.length : 0, { onReady, onError });
-  const actions = useMemo(() => ({ ...ACTIONS, onDismissImportHint: () => setHintVisible(false) }), []);
+  const actions = useMemo(
+    () => ({ ...(isPublic ? OTHER_ACTIONS : OWN_ACTIONS), onDismissImportHint: () => setHintVisible(false) }),
+    [isPublic],
+  );
   const scopeMenu = useStoryScopeMenu(fixture, body.kind === 'blocked' ? body.scope : undefined);
 
   const accountAction = isPublic ? (
