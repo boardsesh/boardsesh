@@ -7,6 +7,7 @@ import { LOGBOOK_IMPORT_CARD_DISMISSED_KEY } from '@boardsesh/key-value-storage'
 import { memo, useCallback, useEffect, useState } from 'react';
 import { reportError } from '../../lib/error-reporting';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
+import { hasNoLinkedBoardAccount } from '../../lib/integrations/board-link-eligibility';
 import { logbookImportCardBoard } from '../../lib/integrations/logbook-import-card-eligibility';
 import { useBoardAccountCredentials } from '../../lib/integrations/use-board-account-credentials';
 import { useMoonBoardImportStatus } from '../../lib/moonboard-import/use-moonboard-import-status';
@@ -26,11 +27,14 @@ function LogbookImportCardComponent({ viewerIsOwner, layouts }: LogbookImportCar
   const flagOn = useFeatureFlag('logbook-import-onboarding') === true;
   // Public profiles and flag-off phones ask the server nothing.
   const eligible = flagOn && viewerIsOwner;
+  const [dismissed, setDismissed] = useState<boolean | undefined>(undefined);
   const { data: credentials } = useBoardAccountCredentials(eligible);
-  const { data: moonBoard } = useMoonBoardImportStatus({ enabled: eligible });
+  // MoonBoard's /status is only worth asking once nothing else hides the card.
+  const { data: moonBoard } = useMoonBoardImportStatus({
+    enabled: eligible && dismissed === false && hasNoLinkedBoardAccount(credentials) === true,
+  });
   const { data: activeBoard } = useActiveBoard();
 
-  const [dismissed, setDismissed] = useState<boolean | undefined>(undefined);
   useEffect(() => {
     if (!eligible) {
       return;

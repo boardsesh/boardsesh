@@ -114,6 +114,7 @@ describe('LogbookImportCard', () => {
     const { container } = renderCard();
     await waitFor(() => expect(card(container)).not.toBeNull());
     expect(container.textContent).toContain('mobile.logbookImport.title:Kilter');
+    expect(mocks.moonBoardEnabled).toBe(true);
   });
 
   it('opens the import for that board from a tap anywhere on the card', async () => {
@@ -160,6 +161,7 @@ describe('LogbookImportCard', () => {
     const { container } = renderCard();
     await act(async () => {});
     expect(card(container)).toBeNull();
+    expect(mocks.moonBoardEnabled).toBe(false);
   });
 
   it('stays hidden once a MoonBoard import exists', async () => {
@@ -191,6 +193,7 @@ describe('LogbookImportCard', () => {
     await act(async () => {});
     expect(mocks.seenTip).toHaveBeenCalledWith('logbook_import_card_dismissed');
     expect(card(container)).toBeNull();
+    expect(mocks.moonBoardEnabled).toBe(false);
   });
 
   it('keeps the card dismissed and reports a failed write', async () => {
