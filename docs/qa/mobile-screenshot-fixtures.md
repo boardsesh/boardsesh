@@ -184,6 +184,10 @@ or hashes. Spray boards, unknown board types, non-null import state and every
 other document change still fail the drift check; selection coverage checks the
 same adapted response the replay server sends.
 
+The pinned `GetTicks` responses predate current climb opinions. Replay accepts the
+exact `currentOpinion` selection and returns null for it on every tick. Recorded
+stars and grades stay on the historical tick. Any other change still fails.
+
 The pinned `GetSessionDetail`, `GetSessionGroupedFeed` and
 `GetUserGroupedAscentsFeed` recordings predate each tick's nullable
 `characteristics` (#5245). Replay accepts the current document only when it is the
