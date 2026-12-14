@@ -186,6 +186,24 @@ export function toTopSendCards(data: ProfileSummaryData): TopSendCardItem[] {
   });
 }
 
+/**
+ * Whether a kept answer can still be drawn by this build: both conversions the screen runs, on a
+ * copy that a newer or older bundle wrote under the same record version (an OTA rollback or roll
+ * forward). A blob this build cannot read is not an answer, and must never reach a render.
+ */
+export function isReadableProfileSummary(data: unknown): data is ProfileSummaryData {
+  if (typeof data !== 'object' || data === null) {
+    return false;
+  }
+  try {
+    toProfileSummary(data as ProfileSummaryData, 'self');
+    toTopSendCards(data as ProfileSummaryData);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** The owner-only "has anything been imported" fact: null for anyone else's profile, or a server that does not say. */
 export function hasImportedTicksOf(data: ProfileSummaryData): boolean | null {
   return data.totals.hasImportedTicks ?? null;

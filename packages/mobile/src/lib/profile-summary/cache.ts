@@ -1,5 +1,6 @@
 import type { ProfileSummaryData } from '@boardsesh/graphql/operations';
 import { createMMKV } from 'react-native-mmkv';
+import { isReadableProfileSummary } from './adapter';
 
 // The one Profile summary kept across launches: the signed-in climber's own,
 // for the default scope (this month, every board), so the Profile tab opens
@@ -8,7 +9,9 @@ import { createMMKV } from 'react-native-mmkv';
 //
 // The auth-scoping contract (docs/data/offline-reads.md): the record carries
 // the account id it was fetched for and is served only to that account, in the
-// same time zone, for 24 hours. Anything else is deleted on read. Sign-out and
+// same time zone, for 24 hours, and only while this build can still draw it (a
+// bundle on either side of an OTA may have written another shape under the same
+// version). Anything else is deleted on read. Sign-out and
 // every account change delete it through `clearPersistedUserStores`, and a
 // signed-out cold start runs that clear too, so no blob outlives its owner.
 
@@ -56,8 +59,7 @@ function isCacheRecord(value: unknown): value is CacheRecord {
     typeof record.userId === 'string' &&
     typeof record.timeZone === 'string' &&
     typeof record.savedAt === 'number' &&
-    typeof record.data === 'object' &&
-    record.data !== null
+    isReadableProfileSummary(record.data)
   );
 }
 
@@ -69,7 +71,10 @@ function removeEntry(store: CacheStorage): void {
   }
 }
 
-/** The owner's default-scope summary, when it belongs to `userId`, was read in `timeZone` and is under a day old. */
+/**
+ * The owner's default-scope summary, when it belongs to `userId`, was read in `timeZone`, is under
+ * a day old and is a shape this build can draw.
+ */
 export function readCachedProfileSummary({
   userId,
   timeZone,
@@ -98,17 +103,18 @@ export function readCachedProfileSummary({
   } catch {
     parsed = null;
   }
-  const age = isCacheRecord(parsed) ? now - parsed.savedAt : Number.NaN;
+  const record = isCacheRecord(parsed) ? parsed : null;
+  const age = record ? now - record.savedAt : Number.NaN;
   if (
-    !isCacheRecord(parsed) ||
-    parsed.userId !== userId ||
-    parsed.timeZone !== timeZone ||
+    !record ||
+    record.userId !== userId ||
+    record.timeZone !== timeZone ||
     !(age >= 0 && age < PROFILE_SUMMARY_CACHE_MAX_AGE_MS)
   ) {
     removeEntry(store);
     return null;
   }
-  return { data: parsed.data, savedAt: parsed.savedAt };
+  return { data: record.data, savedAt: record.savedAt };
 }
 
 /** Keep the owner's default-scope summary. An entry over the budget is not kept, and drops the old one. */
