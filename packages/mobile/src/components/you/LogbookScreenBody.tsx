@@ -5,7 +5,7 @@
 // filters for this visit only.
 
 import type { LogbookFilterState } from '@boardsesh/logbook';
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SearchBarCommands } from 'react-native-screens';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
@@ -17,6 +17,7 @@ import { BoardLinkPrompt } from './BoardLinkPrompt';
 import { LogbookControls } from './LogbookControls';
 import { LogbookScreenView } from './LogbookScreenView';
 import { countLogbookFilters } from './logbook-capsules';
+import { logbookPinsWithScope } from './logbook-scope-pins';
 import { useLogbookBoardOptions } from './use-logbook-board-options';
 import { useLogbookFeed } from './use-logbook-feed';
 import { useLogbookFilterSurfaces } from './use-logbook-filter-surfaces';
@@ -36,7 +37,10 @@ export function LogbookScreenBody({ userId, own, preset }: LogbookScreenBodyProp
   const { t } = useTranslation('you');
   const gradeScale = useLogbookGradeScale();
   const boardOptions = useLogbookBoardOptions(userId);
-  const { pinned: pinnedChips, isPinned } = useLogbookPinnedChips();
+  const { pinned: savedPins, isPinned } = useLogbookPinnedChips();
+  // A scope's Board and When capsules join the row for this visit, so the screen
+  // keeps one control row; the saved pins are not written.
+  const pinnedChips = useMemo(() => logbookPinsWithScope(savedPins, preset), [savedPins, preset]);
   const bottomChrome = useBottomChromeMetrics();
   const paddingBottom = bottomChrome.scrollBottomPadding + spacing[4];
   const today = useToday();

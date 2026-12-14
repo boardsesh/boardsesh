@@ -24,6 +24,7 @@ import { LogbookScreenView } from './LogbookScreenView';
 import { countLogbookFilters } from './logbook-capsules';
 import type { LogbookGroupUnit } from './logbook-list-rows';
 import { parseLogbookRouteScope } from './logbook-route-params';
+import { logbookPinsWithScope } from './logbook-scope-pins';
 import { useLogbookFilterSurfaces } from './use-logbook-filter-surfaces';
 import { useLogbookFilters } from './use-logbook-filters';
 import type { LogbookGradeScale } from './use-logbook-grade-scale';
@@ -87,8 +88,10 @@ function LogbookScreenStory({ state }: { state: ScreenState }) {
     [boardType, fixture.board.layoutId],
   );
 
-  // The real filter state and surfaces; a story never saves (persist: false).
-  const logbookFilters = useLogbookFilters({ persist: false, own, initialFilters: storyScope(state, boardType) });
+  // The real filter state, surfaces and scope pins; a story never saves (persist: false).
+  const scope = useMemo(() => storyScope(state, boardType), [state, boardType]);
+  const logbookFilters = useLogbookFilters({ persist: false, own, initialFilters: scope });
+  const pinned = useMemo(() => logbookPinsWithScope(LOGBOOK_DEFAULT_PINNED_CHIPS, scope), [scope]);
   const surfaces = useLogbookFilterSurfaces({
     userId: 'story',
     filters: logbookFilters.filters,
@@ -163,7 +166,7 @@ function LogbookScreenStory({ state }: { state: ScreenState }) {
           viewerIsOwner={own}
           logbookFilters={logbookFilters}
           surfaces={surfaces}
-          pinned={LOGBOOK_DEFAULT_PINNED_CHIPS}
+          pinned={pinned}
           gradeScale={NO_GRADES}
           boardOptions={boardOptions}
         />
