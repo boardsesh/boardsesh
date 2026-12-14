@@ -26,6 +26,7 @@ import {
 import { openFirstRun, useResolveFirstBoard } from '../../lib/onboarding/use-open-first-board';
 import { markBoardLookStepSeen } from '../../lib/board-render/board-look-step-seen';
 import { wasOpenedFromNotification } from '../../lib/onboarding/launch-notification';
+import { firstRunInterruption } from '../../lib/onboarding/first-run-interruption';
 import { enrolInConnectStep } from '../../lib/onboarding/connect-step-enrolment';
 import {
   useFeatureFlagsResolved,
@@ -173,10 +174,12 @@ export function OnboardingGate() {
   uiVariantRef.current = uiVariant;
   const resolveFirstBoard = useResolveFirstBoard();
   const segments = useSegments();
-  // Latest top-level segment for the async check, without re-running the effect
-  // on every navigation — the gate decides once per app launch.
+  // Latest top segment and full route for the async checks, without re-running
+  // the effect on every navigation — the gate decides once per app launch.
   const topSegmentRef = useRef<string | undefined>(segments[0]);
   topSegmentRef.current = segments[0];
+  const routeRef = useRef(segments.join('/'));
+  routeRef.current = segments.join('/');
   const decidedRef = useRef(false);
   const triggerRef = useRef<OnboardingGateTrigger>('cold_start');
   const mountedAtRef = useRef(0);
@@ -307,6 +310,8 @@ export function OnboardingGate() {
     // notification, a deep-link landing): that account still has Aura as its
     // default and still binds a board later, from a path the picker never saw.
     const markLookStepForNewAccount = isNewAccount(accountCreatedAtRef.current, nowMs()) && pickerEnabledRef.current;
+    // Where the climber is when the decision starts; any later move is intent.
+    const launchRoute = routeRef.current;
     const decide = (decision: GateDecision) => {
       decided = true;
       if (decision.outcome === 'presented') {
@@ -322,17 +327,11 @@ export function OnboardingGate() {
         afterStall: stalledRef.current,
       });
     };
-    // The early stand-downs: nothing read yet but the board, and no picker verdict.
-    const standDown = (reason: GateDecision['reason']) =>
-      decide({
-        outcome: 'skipped',
-        reason,
-        step: null,
-        hadBoard: hasBoardRef.current,
-        seenFlag: null,
-        pickerVerdict: null,
-        pickerTimesShown: null,
-      });
+    // Every skip. The early ones have read nothing but the board, so no seen
+    // flag and no picker verdict; later ones pass what they have read.
+    type ReadSoFar = Pick<GateDecision, 'seenFlag' | 'pickerTimesShown'>;
+    const standDown = (reason: GateDecision['reason'], read: ReadSoFar = { seenFlag: null, pickerTimesShown: null }) =>
+      decide({ outcome: 'skipped', reason, step: null, hadBoard: hasBoardRef.current, pickerVerdict: null, ...read });
 
     void (async () => {
       // `tourEvaluated` is published in a `finally` by every run that was not
@@ -430,15 +429,7 @@ export function OnboardingGate() {
               reportError(error);
             });
           }
-          decide({
-            outcome: 'skipped',
-            reason: 'has_board',
-            step: null,
-            hadBoard: true,
-            seenFlag: seen,
-            pickerVerdict: null,
-            pickerTimesShown: null,
-          });
+          standDown('has_board', { seenFlag: seen, pickerTimesShown: null });
           return;
         }
 
@@ -465,29 +456,23 @@ export function OnboardingGate() {
         }
 
         // The offer read ("Bring your logbook" may come first) runs before the
-        // re-check and the count, so a run that ends during it spends no showing.
-        const segmentBeforeOffer = topSegmentRef.current;
+        // count, and each wait is followed by a re-check, so a run that ends
+        // during either spends no showing and covers nothing the climber chose.
+        const interruption = () =>
+          firstRunInterruption({
+            launchRoute,
+            route: routeRef.current,
+            topSegment: topSegmentRef.current,
+            hasBoard: hasBoardRef.current,
+          });
+        const skipFor = (reason: GateDecision['reason']) => standDown(reason, { seenFlag: seen, pickerTimesShown });
         const opening = pickerVerdict === 'presented' ? await resolveFirstBoard() : null;
         if (cancelled || !getConsentSnapshot().settled || userIdRef.current !== accountId) {
           return;
         }
-
-        // Re-check after the async reads, so we never cover an intentional
-        // destination: a deep link, a shared climb (`b`, `[board_name]` are not
-        // deep-link segments, so any move off the launch screen counts) or a
-        // board bound meanwhile ("Find my board").
-        const segmentNow = topSegmentRef.current;
-        const leftLaunch = segmentNow !== segmentBeforeOffer || DEEP_LINK_SEGMENTS.has(segmentNow ?? '');
-        if (leftLaunch || hasBoardRef.current) {
-          decide({
-            outcome: 'skipped',
-            reason: leftLaunch ? 'segment_after_reads' : 'has_board',
-            step: null,
-            hadBoard: hasBoardRef.current,
-            seenFlag: seen,
-            pickerVerdict: null,
-            pickerTimesShown,
-          });
+        const beforeCount = interruption();
+        if (beforeCount) {
+          skipFor(beforeCount);
           return;
         }
 
@@ -501,7 +486,14 @@ export function OnboardingGate() {
             reportError(error);
             pickerVerdict = 'storage_error';
           }
-          if (cancelled || !getConsentSnapshot().settled) {
+          if (cancelled || !getConsentSnapshot().settled || userIdRef.current !== accountId) {
+            return;
+          }
+          // Moved on during the write: nothing opened, so the showing goes back.
+          const duringWrite = pickerVerdict === 'presented' ? interruption() : null;
+          if (duringWrite) {
+            recordFirstBoardPickerShown(accountId, pickerTimesShown).catch(reportError);
+            skipFor(duringWrite);
             return;
           }
         }

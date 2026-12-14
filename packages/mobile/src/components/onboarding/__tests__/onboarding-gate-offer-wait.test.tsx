@@ -17,6 +17,7 @@ const readShowCountMock = vi.hoisted(() => vi.fn());
 const recordShownMock = vi.hoisted(() => vi.fn());
 const segmentsCtrl = vi.hoisted(() => ({ segments: ['(tabs)', 'climbs'] as string[] }));
 const activeBoardCtrl = vi.hoisted(() => ({ board: null as { uuid: string } | null }));
+const notificationCtrl = vi.hoisted(() => ({ tapped: false }));
 // The held read: each test answers it (or not) after moving the climber on.
 const readCtrl = vi.hoisted(() => ({ answer: (_opening: FirstRunOpening) => undefined as void }));
 const resolveFirstBoard = vi.hoisted(
@@ -39,7 +40,9 @@ vi.mock('../ChineseTranslationOnboarding', () => ({ ChineseTranslationOnboarding
 vi.mock('../../board-look/BoardLookStepGate', () => ({ BoardLookStepGate: () => null }));
 vi.mock('../../../lib/consent-hooks', () => ({ useConsentSettled: () => true }));
 vi.mock('../../../lib/consent-state', () => ({ getConsentSnapshot: () => ({ settled: true }) }));
-vi.mock('../../../lib/onboarding/launch-notification', () => ({ wasOpenedFromNotification: () => false }));
+vi.mock('../../../lib/onboarding/launch-notification', () => ({
+  wasOpenedFromNotification: () => notificationCtrl.tapped,
+}));
 vi.mock('../../../lib/onboarding/onboarding-storage', () => ({
   hasSeenOnboarding: async () => false,
   markOnboardingSeen: async () => undefined,
@@ -103,6 +106,7 @@ describe('OnboardingGate while the first-run offer read is pending', () => {
     vi.clearAllMocks();
     segmentsCtrl.segments = ['(tabs)', 'climbs'];
     activeBoardCtrl.board = null;
+    notificationCtrl.tapped = false;
     readShowCountMock.mockResolvedValue(0);
     recordShownMock.mockResolvedValue(undefined);
   });
@@ -163,6 +167,58 @@ describe('OnboardingGate while the first-run offer read is pending', () => {
     await waitFor(() => expect(decisions()).toHaveLength(1));
     expect(decisions()[0]).toMatchObject({ outcome: 'skipped', reason: 'segment_after_reads', pickerTimesShown: 1 });
     expect(recordShownMock).not.toHaveBeenCalled();
+    expect(openMock).not.toHaveBeenCalled();
+  });
+
+  // Settings and an in-app notification both stay under `(tabs)`: only the full
+  // route tells them from the launch screen.
+  it('opens nothing over a screen opened inside the tabs during the read', async () => {
+    const { rerender } = await renderHoldingTheRead();
+    segmentsCtrl.segments = ['(tabs)', 'climbs', 'settings', 'general'];
+    rerender(<OnboardingGate />);
+
+    await act(async () => readCtrl.answer(PICKER_OPENING));
+
+    await waitFor(() => expect(decisions()).toHaveLength(1));
+    expect(decisions()[0]).toMatchObject({ outcome: 'skipped', reason: 'segment_after_reads' });
+    expect(recordShownMock).not.toHaveBeenCalled();
+    expect(openMock).not.toHaveBeenCalled();
+  });
+
+  it('opens nothing when a notification is tapped during the read', async () => {
+    await renderHoldingTheRead();
+    notificationCtrl.tapped = true;
+
+    await act(async () => readCtrl.answer(PICKER_OPENING));
+
+    await waitFor(() => expect(decisions()).toHaveLength(1));
+    expect(decisions()[0]).toMatchObject({ outcome: 'skipped', reason: 'launched_by_notification' });
+    expect(recordShownMock).not.toHaveBeenCalled();
+    expect(openMock).not.toHaveBeenCalled();
+  });
+
+  // The counter write is its own wait: a link that lands during it opens
+  // nothing, and the showing it had counted goes back.
+  it('gives the showing back when a join link lands during the counter write', async () => {
+    readShowCountMock.mockResolvedValue(1);
+    let finishWrite = () => undefined as void;
+    recordShownMock.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishWrite = resolve;
+        }),
+    );
+    const { rerender } = await renderHoldingTheRead();
+    await act(async () => readCtrl.answer(PICKER_OPENING));
+    await waitFor(() => expect(recordShownMock).toHaveBeenCalledWith('user-new', 2));
+    segmentsCtrl.segments = ['join', 'abc'];
+    rerender(<OnboardingGate />);
+
+    await act(async () => finishWrite());
+
+    await waitFor(() => expect(decisions()).toHaveLength(1));
+    expect(decisions()[0]).toMatchObject({ outcome: 'skipped', reason: 'segment_after_reads', pickerTimesShown: 1 });
+    expect(recordShownMock).toHaveBeenLastCalledWith('user-new', 1);
     expect(openMock).not.toHaveBeenCalled();
   });
 });

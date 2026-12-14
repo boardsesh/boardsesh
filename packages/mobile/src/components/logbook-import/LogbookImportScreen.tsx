@@ -134,10 +134,11 @@ export function LogbookImportScreen() {
   // From onboarding, `?board=` naming a brand whose logbook is already in goes on
   // to the pick, as its row would, once its status is known (cached or later).
   // Only while the climber is still on the step the route opened, and only once.
+  // With the flag off the effect above has already left, so this one stays out.
   const openedStep = useRef(step);
   const leftForPick = useRef(false);
   useEffect(() => {
-    if (onboarding === null || !isLogbookImportBrand(params.board) || step !== openedStep.current) {
+    if (!enabled || onboarding === null || !isLogbookImportBrand(params.board) || step !== openedStep.current) {
       return;
     }
     const tap = tapForBrand(params.board, statusForBrand(params.board, imports));
@@ -145,7 +146,7 @@ export function LogbookImportScreen() {
       leftForPick.current = true;
       follow(tap);
     }
-  }, [onboarding, params.board, step, imports, follow]);
+  }, [enabled, onboarding, params.board, step, imports, follow]);
   const handleStarted = useCallback((brand: LogbookImportBrand) => dispatch({ type: 'started', brand }), []);
   const handleAddAnother = useCallback(() => dispatch({ type: 'add-another' }), []);
 

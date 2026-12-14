@@ -167,9 +167,13 @@ describe('LogbookImportScreen from the logbook step before the first pick', () =
   it('ranks the brand opened last, not the one it arrived with', () => {
     paramsCtrl.params = { onboarding: 'replay', board: 'kilter' };
     render(<LogbookImportScreen />);
-    act(() => backHandler.current?.());
+    act(() => {
+      backHandler.current?.();
+    });
     act(() => listProps.current?.onPressRow?.('moonboard'));
-    act(() => backHandler.current?.());
+    act(() => {
+      backHandler.current?.();
+    });
     act(() => listProps.current?.onClose?.());
     expect(routerMock.replace).toHaveBeenLastCalledWith({
       pathname: '/onboarding',
@@ -184,6 +188,17 @@ describe('LogbookImportScreen from the logbook step before the first pick', () =
     expect(routerMock.replace).toHaveBeenCalledExactlyOnceWith({
       pathname: '/boards',
       params: { source: 'onboarding', firstBoard: '1' },
+    });
+  });
+
+  it('with the flag off, a cached brand already in still leaves only once', () => {
+    paramsCtrl.flag = false;
+    importsCtrl.data = [{ boardType: 'tension', state: 'DONE', ticksAdded: 12 }];
+    paramsCtrl.params = { onboarding: 'replay', board: 'tension' };
+    render(<LogbookImportScreen />);
+    expect(routerMock.replace).toHaveBeenCalledExactlyOnceWith({
+      pathname: '/onboarding',
+      params: { step: 'board', brand: 'tension' },
     });
   });
 
