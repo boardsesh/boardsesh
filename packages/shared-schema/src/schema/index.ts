@@ -54,6 +54,7 @@ import { cncPacksTypeDefs } from './cnc-packs';
 import { offlineWriteDeliveryTypeDefs } from './offline-write-delivery';
 import { directoryReportsTypeDefs } from './directory-reports';
 import { newBenchmarksTypeDefs } from './new-benchmarks';
+import { logbookImportTypeDefs } from './logbook-import';
 
 export const typeDefs = [
   offlineWriteDeliveryTypeDefs,
@@ -114,4 +115,5 @@ export const typeDefs = [
   connectedAppsTypeDefs,
   directoryReportsTypeDefs,
   newBenchmarksTypeDefs,
+  logbookImportTypeDefs,
 ];
