@@ -60,9 +60,10 @@ function climbedDatesOf(recap: ProfileRecap, summary: RecapPagesSummary): string
  * A full recap: sends, sessions, weeks, top climb, grades, share. A "so far"
  * recap tells all time, which has no month calendar or weeks: sends, top
  * climb, grades, share. A page with nothing to show is dropped (no grades page
- * when every send is ungraded). No recap, no pages.
+ * when every send is ungraded). No recap, no pages. `today` is the viewer's
+ * local date (`YYYY-MM-DD`): the weeks page of a month in progress stops there.
  */
-export function buildRecapPages(recap: ProfileRecap | null, summary: RecapPagesSummary): RecapPage[] {
+export function buildRecapPages(recap: ProfileRecap | null, summary: RecapPagesSummary, today: string): RecapPage[] {
   if (!recap || recap.totals.sends === 0) {
     return [];
   }
@@ -82,7 +83,7 @@ export function buildRecapPages(recap: ProfileRecap | null, summary: RecapPagesS
       {
         kind: 'weeks',
         month,
-        weeks: buildRecapWeeks(month, recap.sessions),
+        weeks: buildRecapWeeks(month, recap.sessions, today),
         busiestDay: busiestRecapDay(recap.sessions),
       },
     );

@@ -6,6 +6,8 @@ import { buildRecapPages } from '../../summary/recap-pages';
 import { decemberSends, fact, prepare, utc } from './fixtures';
 
 const scope = { boardType: 'kilter', layoutId: 1 };
+/** A viewer reading December 2026 in January: the whole month is behind them. */
+const JANUARY = '2027-01-04';
 
 function recapAndSummaryOf(facts: readonly ProfileTickFact[]) {
   const allTimeTicks = prepare(facts);
@@ -17,14 +19,14 @@ function recapAndSummaryOf(facts: readonly ProfileTickFact[]) {
   return { recap, summary: { scope, monthSeries: buildMonthSeries(allTimeTicks) } };
 }
 
-function pagesOf(facts: readonly ProfileTickFact[]) {
+function pagesOf(facts: readonly ProfileTickFact[], today = JANUARY) {
   const { recap, summary } = recapAndSummaryOf(facts);
-  return buildRecapPages(recap, summary);
+  return buildRecapPages(recap, summary, today);
 }
 
 describe('buildRecapPages', () => {
   it('has no pages without a recap', () => {
-    expect(buildRecapPages(null, { scope, monthSeries: [] })).toEqual([]);
+    expect(buildRecapPages(null, { scope, monthSeries: [] }, JANUARY)).toEqual([]);
   });
 
   it('tells a full month in six pages: volume and consistency first, one grade page', () => {
@@ -96,6 +98,20 @@ describe('buildRecapPages', () => {
     });
   });
 
+  it('stops a month in progress at this week: a week that has not started is not a week off', () => {
+    const facts = [...decemberSends(6, 2, 'sess-a'), ...decemberSends(5, 12, 'sess-b')];
+    // Sunday 13 December, then Monday 14 December.
+    const sunday = pagesOf(facts, '2026-12-13').find((page) => page.kind === 'weeks');
+    expect(sunday).toMatchObject({
+      weeks: [
+        { firstDate: '2026-12-01', sends: 6 },
+        { firstDate: '2026-12-07', sends: 5 },
+      ],
+    });
+    const monday = pagesOf(facts, '2026-12-14').find((page) => page.kind === 'weeks');
+    expect(monday).toMatchObject({ weeks: [{ sends: 6 }, { sends: 5 }, { firstDate: '2026-12-14', sends: 0 }] });
+  });
+
   it('gives a month under the minimum the shorter "so far" arc, with no share', () => {
     const facts = [
       fact({ climbUuid: 'older', difficulty: 18, climbedAt: utc(2026, 11, 3, 7) }),
@@ -116,7 +132,9 @@ describe('buildRecapPages', () => {
 
   it('falls back to the session dates when the month series lacks the month', () => {
     const { recap } = recapAndSummaryOf(decemberSends(12));
-    const sessions = buildRecapPages(recap, { scope, monthSeries: [] }).find((page) => page.kind === 'sessions');
+    const sessions = buildRecapPages(recap, { scope, monthSeries: [] }, JANUARY).find(
+      (page) => page.kind === 'sessions',
+    );
     expect(sessions).toMatchObject({ climbedDates: ['2026-12-08'] });
   });
 });

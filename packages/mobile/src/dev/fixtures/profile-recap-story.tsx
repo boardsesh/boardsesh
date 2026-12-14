@@ -13,6 +13,7 @@ import type { RecapShareError } from '../../lib/profile-summary/use-recap-share'
 import { StoryClimbThumbnail } from '../stories/StoryClimbRow';
 import type { StoryRenderControls } from '../stories/types';
 import type { ProfileStoryFixture } from './profile-summary-data';
+import { PROFILE_STORY_TODAY } from './profile-summary-facts';
 
 export type RecapStoryOptions = {
   /** The page on screen. Missing from the arc fails the story. */
@@ -34,7 +35,7 @@ export function RecapStory({
 }: { fixture: ProfileStoryFixture; options: RecapStoryOptions } & StoryRenderControls) {
   const format = useProfileFormat();
   const { summary } = fixture;
-  const pages = useMemo(() => buildRecapPages(summary.recap, summary), [summary]);
+  const pages = useMemo(() => buildRecapPages(summary.recap, summary, PROFILE_STORY_TODAY), [summary]);
   const index = pages.findIndex((page) => page.kind === options.page);
   const player = useRecapPlayer({ pageCount: pages.length, initialIndex: Math.max(0, index), paused: true });
   const art = options.withoutArt ? null : fixture.recapTopSend;

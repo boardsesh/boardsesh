@@ -152,6 +152,8 @@ const BAR_MAX_LARGE_TEXT = 104;
 const LARGE_TEXT_SCALE = 1.3;
 const BAR_MIN_SHARE = 0.05;
 const BAR_WIDTH_MAX = 44;
+// A month in progress has two or three weeks: they sit together on the left, not spread across the screen.
+const WEEK_COLUMN_MAX = 64;
 
 export const RecapWeeksPage = memo(function RecapWeeksPage({
   page,
@@ -214,7 +216,7 @@ const styles = StyleSheet.create({
   dayClimbed: { backgroundColor: recapColors.fill },
   dayEmpty: { borderWidth: 1.5, borderColor: recapColors.quiet },
   weeks: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing[3], marginTop: spacing[6] },
-  week: { flex: 1, alignItems: 'center', gap: spacing[1] },
+  week: { flex: 1, maxWidth: WEEK_COLUMN_MAX, alignItems: 'center', gap: spacing[1] },
   barSlot: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'flex-end' },
   bar: { width: '100%', maxWidth: BAR_WIDTH_MAX, borderRadius: borderRadius.md },
   barEmpty: { height: 3, backgroundColor: recapColors.quiet },

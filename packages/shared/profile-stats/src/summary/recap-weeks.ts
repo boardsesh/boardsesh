@@ -20,12 +20,17 @@ export type RecapWeek = {
 /** The day with the most sends, by local date. */
 export type RecapBusiestDay = { date: string; sends: number };
 
-/** Every week of `month` (`YYYY-MM`), oldest first, empty weeks included as zeros. */
-export function buildRecapWeeks(month: string, sessions: readonly RecapSession[]): RecapWeek[] {
+/**
+ * Every week of `month` (`YYYY-MM`) up to the one holding `today` (the viewer's
+ * local date), oldest first, empty weeks included as zeros. A month still in
+ * progress stops at this week: a week that has not started is not a week off.
+ */
+export function buildRecapWeeks(month: string, sessions: readonly RecapSession[], today: string): RecapWeek[] {
   const monthFirst = `${month}-01`;
   const monthLast = lastDateOfMonth(month);
+  const lastShown = today < monthLast ? today : monthLast;
   const weeks: RecapWeek[] = [];
-  for (let weekStart = isoWeekStartOf(monthFirst); weekStart <= monthLast; weekStart = addDays(weekStart, 7)) {
+  for (let weekStart = isoWeekStartOf(monthFirst); weekStart <= lastShown; weekStart = addDays(weekStart, 7)) {
     const weekEnd = addDays(weekStart, 6);
     const firstDate = weekStart < monthFirst ? monthFirst : weekStart;
     const lastDate = weekEnd > monthLast ? monthLast : weekEnd;

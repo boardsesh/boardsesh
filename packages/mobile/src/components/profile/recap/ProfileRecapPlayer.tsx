@@ -1,8 +1,9 @@
-import { buildRecapPages, type ProfileSummary, type RecapPage } from '@boardsesh/profile-stats';
+import { buildRecapPages, createLocalCalendar, type ProfileSummary, type RecapPage } from '@boardsesh/profile-stats';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import { useReduceMotion } from '../../../hooks/use-reduce-motion';
 import { useScreenReaderEnabled } from '../../../hooks/use-screen-reader-enabled';
+import { nowMs } from '../../../lib/clock';
 import { useProfile } from '../../../lib/graphql/hooks';
 import { usePrivacySettings } from '../../../lib/graphql/hooks/use-privacy';
 import { profileScopeKey, useProfileScope } from '../../../lib/profile-scope-store';
@@ -94,7 +95,14 @@ export function ProfileRecapPlayer({ onClose }: { onClose: () => void }) {
   const [scope] = useProfileScope(profileScopeKey('self', userId ?? ''));
   const { summary, recapTopSend, isCurrent, query } = useProfileSummary({ userId, scope, mode: 'self' });
   const current = isCurrent ? summary : null;
-  const pages = useMemo(() => (current ? buildRecapPages(current.recap, current) : []), [current]);
+  // Today in the zone the summary was read in: a month in progress shows no weeks that have not started.
+  const pages = useMemo(
+    () =>
+      current
+        ? buildRecapPages(current.recap, current, createLocalCalendar(current.scope.timeZone).dateOf(nowMs()))
+        : [],
+    [current],
+  );
 
   if (current && pages.length > 0) {
     return (

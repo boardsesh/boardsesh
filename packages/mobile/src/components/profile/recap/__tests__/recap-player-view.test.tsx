@@ -7,7 +7,12 @@ import { buildProfileSummary, buildRecapPages, type RecapPage } from '@boardsesh
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { establishedFacts, PROFILE_STORY_NOW, typicalFacts } from '../../../../dev/fixtures/profile-summary-facts';
+import {
+  establishedFacts,
+  PROFILE_STORY_NOW,
+  PROFILE_STORY_TODAY,
+  typicalFacts,
+} from '../../../../dev/fixtures/profile-summary-facts';
 
 type HostProps = Record<string, unknown> & { children?: ReactNode };
 const host = vi.hoisted(() => ({ adjustable: null as null | Record<string, unknown> }));
@@ -96,7 +101,7 @@ function pagesOf(facts: ReturnType<typeof establishedFacts>): RecapPage[] {
     now: PROFILE_STORY_NOW,
     perspective: 'self',
   });
-  return buildRecapPages(summary.recap, summary);
+  return buildRecapPages(summary.recap, summary, PROFILE_STORY_TODAY);
 }
 
 function Harness({ pages, shareable }: { pages: RecapPage[]; shareable: boolean }) {
