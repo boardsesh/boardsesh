@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite-plus';
 
-import { stagedSourceChecks } from './scripts/staged-checks';
+import { stagedChecks } from './scripts/staged-checks';
 
 export default defineConfig({
   fmt: {
@@ -233,25 +233,7 @@ export default defineConfig({
       './deploy/app-subdomain/vite.config.ts',
     ],
   },
-  staged: {
-    '*.{ts,tsx,js,mjs,cjs}': stagedSourceChecks,
-    'packages/web/app/**/*.{ts,tsx}': () => ['vp run check:i18n', 'vp run check:i18n:orphans'],
-    'packages/mobile/{src,app}/**/*.{ts,tsx}': () => 'vp run check:i18n:orphans',
-    'packages/mobile/**/*.{ts,tsx,swift}': () => 'vp run check:mobile-board-art-network',
-    'packages/shared/i18n/locales/**/*.json': () => 'vp run check:i18n:orphans',
-    // Anything that can change what /api/internal/board-render draws has to move
-    // the committed `&v=` constant with it, or Cloudflare keeps serving the old
-    // pixels `immutable` for a year (#4773). Broad globs on purpose: the generator
-    // derives its inputs from the board catalogue, so a narrow paths list here
-    // would be a guard that silently stops guarding.
-    //
-    // `board-look` holds the Aura tuning the projection reads (glow reach, the
-    // seam crossfade, the veil buckets), and the traced-art shards are hashed
-    // into the version directly — both change pixels without touching anything
-    // else listed here.
-    '{packages/board-renderer/wasm/pkg/**,packages/shared/board-look/src/**,packages/shared/board-art-geometry/src/generated/**,packages/shared/board-render/{src/**,assets/**},packages/shared/frosted-bokeh/{src/**,assets/**},packages/backend/src/services/spray-og-card.ts,packages/shared/board-config/src/**,packages/board-constants/src/**,packages/web/public/images/**}':
-      () => 'vp run check:board-render-version',
-  },
+  staged: stagedChecks,
   run: {
     tasks: {
       'auth:rehearsal': {
