@@ -2654,6 +2654,13 @@
       "when": 1797830260610,
       "tag": "0378_climb_opinions",
       "breakpoints": true
+    },
+    {
+      "idx": 379,
+      "version": "7",
+      "when": 1797830332605,
+      "tag": "0379_opinion_sync_cursor",
+      "breakpoints": true
     }
   ]
 }
