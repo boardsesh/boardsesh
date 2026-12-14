@@ -24,7 +24,7 @@ export type ProfileTopChromeViewProps = {
   /** Selected sub-tab; drives the segmented control's pill / the active tab. */
   activeTab: ProfileTabKey;
   onSelectTab: (key: ProfileTabKey) => void;
-  /** Leave out the sub-tab control: the one-scroll Profile (spike). */
+  /** Leave out the sub-tab control: the one-scroll Profile summary. */
   hideTabs?: boolean;
   /** Report the measured chrome height so each sub-tab can inset its top padding. */
   onHeightChange: (height: number) => void;

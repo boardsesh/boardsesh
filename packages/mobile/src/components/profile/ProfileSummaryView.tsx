@@ -1,5 +1,5 @@
-// SPIKE (profile redesign): one vertical scroll, no in-page tabs. A ScrollView for the spike;
-// the build would be a FlashList of sections with the board art loaded below the fold.
+// One vertical scroll, no in-page tabs. A plain ScrollView: the page is a fixed handful of
+// sections, and the one list with board art (Top sends) virtualises its own cards.
 import { memo, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { spacing } from '../../theme/tokens';
