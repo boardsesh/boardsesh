@@ -134,7 +134,7 @@ export function resolveBoardseshDifficultyId(fields: BoardseshGradeFields): numb
  * Boardsesh grade even with the "Show Boardsesh grades" preference off.
  *
  * MoonBoard only. 96.7% of MoonBoard problems carry a grade at just one of the
- * board's two angles (docs/boardsesh-grade.md, "MoonBoard's angle transpose"),
+ * board's two angles (docs/data/boardsesh-grade.md, "MoonBoard's angle transpose"),
  * so browsing the other angle used to show a blank grade on almost every row.
  * The transposed `moonboard_angle_estimate` fills exactly that gap. It never
  * replaces a grade the board already has, so climbers who leave the preference
