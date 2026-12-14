@@ -28,8 +28,8 @@ vi.mock('../../../lib/graphql/use-active-board', () => ({
   useActiveBoard: () => ({ data: mocks.activeBoard }),
 }));
 
-vi.mock('../../../lib/logbook-import/use-logbook-import-enabled', () => ({
-  useLogbookImportEnabled: () => mocks.logbookImportEnabled,
+vi.mock('../../../lib/logbook-import/logbook-import-flag', () => ({
+  useLogbookImportOnboardingEnabled: () => mocks.logbookImportEnabled,
 }));
 
 vi.mock('../../../lib/onboarding/onboarding-storage', () => ({

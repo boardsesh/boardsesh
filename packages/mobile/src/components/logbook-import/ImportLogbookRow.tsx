@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ArtRow } from '../ArtRow';
 import { InsetGroupedList } from '../InsetGroupedList';
 import { scopedRouter as router } from '../../lib/routing/scoped-navigation';
-import { useLogbookImportEnabled } from '../../lib/logbook-import/use-logbook-import-enabled';
+import { useLogbookImportOnboardingEnabled } from '../../lib/logbook-import/logbook-import-flag';
 import { IconTile } from './logbook-import-chrome';
 
 function openImportLogbook() {
@@ -13,7 +13,7 @@ function openImportLogbook() {
 /** Connected apps' top row: one way into "Bring your logbook". Nothing while its flag is off. */
 export function ImportLogbookRow({ style }: { style?: StyleProp<ViewStyle> }) {
   const { t } = useTranslation('settings');
-  const enabled = useLogbookImportEnabled();
+  const enabled = useLogbookImportOnboardingEnabled();
   if (!enabled) {
     return null;
   }

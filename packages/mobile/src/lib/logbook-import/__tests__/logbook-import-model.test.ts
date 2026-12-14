@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import type { LogbookImportRow } from '@boardsesh/graphql/operations/logbook-import-status';
+import type { LogbookImportStatus } from '@boardsesh/graphql/operations';
 import {
   currentStep,
   initialFlow,
@@ -12,8 +12,15 @@ import {
   tapForRow,
 } from '../logbook-import-model';
 
-function row(boardType: string, state: LogbookImportRow['state'], ticksAdded = 0): LogbookImportRow {
-  return { boardType, state, ticksAdded, startedAt: null, finishedAt: null } as LogbookImportRow;
+function row(boardType: string, state: LogbookImportStatus['state'], ticksAdded = 0): LogbookImportStatus {
+  return {
+    boardType,
+    state,
+    ticksAdded,
+    startedAt: null,
+    finishedAt: null,
+    arrivalSeenAt: null,
+  } as LogbookImportStatus;
 }
 
 describe('orderListRows', () => {

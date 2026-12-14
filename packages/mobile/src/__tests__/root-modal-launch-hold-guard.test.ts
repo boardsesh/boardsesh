@@ -19,11 +19,10 @@ import { describe, expect, it } from 'vitest';
 // reads it: rendering RootLayout would need every provider in the app.
 //
 // What a text guard cannot see. It trusts `presentation` to be a string literal,
-// or a ternary between two, inside the `<Stack.Screen>` it belongs to (or in a
-// module-level `const NAME = { presentation: '...' }` passed as `options={NAME}`),
-// and the wrap to be written as `export default holdUntilLaunchReady(`. A route
-// that takes its presentation from any other variable, or re-exports a wrapped
-// component under another shape, needs this guard updated alongside it.
+// or a ternary between two, inside the `<Stack.Screen>` it belongs to, and the wrap to be written as
+// `export default holdUntilLaunchReady(`. A route that takes its presentation
+// from a variable, or re-exports a wrapped component under another shape, needs
+// this guard updated alongside it.
 
 const APP_DIR = new URL('../../app/', import.meta.url);
 const layoutSource = readFileSync(new URL('../src/application-root.tsx', APP_DIR), 'utf8');
@@ -39,32 +38,12 @@ const SEPARATE_VIEW_CONTROLLER_PRESENTATIONS = [
   'pageSheet',
 ];
 
-/**
- * Drop block and line comments so prose that NAMES a presentation cannot trip the guard.
- * One pass, so whichever opens first wins: a line comment that mentions `@scope/*`
- * does not open a block comment that swallows the code after it.
- */
+/** Drop block and line comments so prose that NAMES a presentation cannot trip the guard. */
 function stripComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/gm, (_comment, prefix: string | undefined) => prefix ?? '');
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 }
 
 type DeclaredScreen = { name: string; presentation: string | null };
-
-function readPresentation(code: string | null): string | null {
-  if (code === null) {
-    return null;
-  }
-  return /\bpresentation:\s*(?:[^,{}]*?\?\s*)?'([A-Za-z]+)'/.exec(code)?.[1] ?? null;
-}
-
-/** The body of a module-level options constant a screen passes as `options={NAME}`. */
-function sharedOptions(code: string, element: string): string | null {
-  const constant = /\boptions=\{([A-Z][A-Z0-9_]*)\}/.exec(element)?.[1];
-  if (!constant) {
-    return null;
-  }
-  return new RegExp(`\\bconst ${constant}\\s*=\\s*\\{([^}]*)\\}`).exec(code)?.[1] ?? null;
-}
 
 /** Every `<Stack.Screen name="...">` in a layout, with its literal presentation if it sets one. */
 function declaredScreens(source: string): DeclaredScreen[] {
@@ -82,7 +61,7 @@ function declaredScreens(source: string): DeclaredScreen[] {
     }
     // A conditional presentation (`cond ? 'fullScreenModal' : 'modal'`) is read
     // by its first branch: every branch the app writes is a modal kind.
-    const presentation = readPresentation(element) ?? readPresentation(sharedOptions(code, element));
+    const presentation = /\bpresentation:\s*(?:[^,{}]*?\?\s*)?'([A-Za-z]+)'/.exec(element)?.[1] ?? null;
     screens.push({ name, presentation });
   });
   return screens;

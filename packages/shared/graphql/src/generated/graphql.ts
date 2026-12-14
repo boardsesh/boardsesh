@@ -17745,8 +17745,81 @@ export type GetLogbookImportsQuery = {
     ticksAdded: number;
     startedAt?: string | null;
     finishedAt?: string | null;
+    arrivalSeenAt?: string | null;
   }>;
 };
+
+export type GetLogbookArrivalQueryVariables = Exact<{
+  boardType: Scalars['String']['input'];
+}>;
+
+export type GetLogbookArrivalQuery = {
+  __typename?: 'Query';
+  logbookArrival?: {
+    __typename?: 'LogbookArrival';
+    boardType: string;
+    tickCount: number;
+    sendCount: number;
+    flashCount: number;
+    firstClimbedAt?: string | null;
+    goToSendCount?: number | null;
+    seenAt?: string | null;
+    hardestSend?: {
+      __typename?: 'ArrivalClimb';
+      climbUuid: string;
+      name: string;
+      angle: number;
+      isMirror: boolean;
+      difficulty?: number | null;
+      frames?: string | null;
+      layoutId?: number | null;
+      climbedAt: string;
+      renderBoard?: {
+        __typename?: 'RenderBoardConfig';
+        layoutId: number;
+        sizeId: number;
+        setIds: Array<number>;
+      } | null;
+    } | null;
+    goToClimb?: {
+      __typename?: 'ArrivalClimb';
+      climbUuid: string;
+      name: string;
+      angle: number;
+      isMirror: boolean;
+      difficulty?: number | null;
+      frames?: string | null;
+      layoutId?: number | null;
+      climbedAt: string;
+      renderBoard?: {
+        __typename?: 'RenderBoardConfig';
+        layoutId: number;
+        sizeId: number;
+        setIds: Array<number>;
+      } | null;
+    } | null;
+    gradeCounts: Array<{ __typename?: 'LogbookArrivalGradeCount'; difficulty: number; count: number }>;
+  } | null;
+};
+
+export type ArrivalClimbFieldsFragment = {
+  __typename?: 'ArrivalClimb';
+  climbUuid: string;
+  name: string;
+  angle: number;
+  isMirror: boolean;
+  difficulty?: number | null;
+  frames?: string | null;
+  layoutId?: number | null;
+  climbedAt: string;
+  renderBoard?: { __typename?: 'RenderBoardConfig'; layoutId: number; sizeId: number; setIds: Array<number> } | null;
+};
+
+export type MarkLogbookArrivalSeenMutationVariables = Exact<{
+  boardType: Scalars['String']['input'];
+}>;
+
+export type MarkLogbookArrivalSeenMutation = { __typename?: 'Mutation'; markLogbookArrivalSeen: boolean };
 
 export type GetNewBenchmarksForMeQueryVariables = Exact<{
   boardUuid?: InputMaybe<Scalars['ID']['input']>;
@@ -21372,6 +21445,41 @@ export const LiveSessionFieldsFragmentDoc = {
     },
   ],
 } as unknown as DocumentNode<LiveSessionFieldsFragment, unknown>;
+export const ArrivalClimbFieldsFragmentDoc = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'ArrivalClimbFields' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'ArrivalClimb' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'frames' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'renderBoard' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'sizeId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'setIds' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbedAt' } },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ArrivalClimbFieldsFragment, unknown>;
 export const PlaylistFieldsFragmentDoc = {
   kind: 'Document',
   definitions: [
@@ -25390,6 +25498,7 @@ export const GetLogbookImportsDocument = {
                 { kind: 'Field', name: { kind: 'Name', value: 'ticksAdded' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'startedAt' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'finishedAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'arrivalSeenAt' } },
               ],
             },
           },
@@ -25398,6 +25507,141 @@ export const GetLogbookImportsDocument = {
     },
   ],
 } as unknown as DocumentNode<GetLogbookImportsQuery, GetLogbookImportsQueryVariables>;
+export const GetLogbookArrivalDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetLogbookArrival' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'boardType' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'logbookArrival' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'boardType' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'boardType' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'tickCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'sendCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'flashCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'firstClimbedAt' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'hardestSend' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [{ kind: 'FragmentSpread', name: { kind: 'Name', value: 'ArrivalClimbFields' } }],
+                  },
+                },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'goToClimb' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [{ kind: 'FragmentSpread', name: { kind: 'Name', value: 'ArrivalClimbFields' } }],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'goToSendCount' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'gradeCounts' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'count' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'seenAt' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'ArrivalClimbFields' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'ArrivalClimb' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'frames' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'renderBoard' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'sizeId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'setIds' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbedAt' } },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetLogbookArrivalQuery, GetLogbookArrivalQueryVariables>;
+export const MarkLogbookArrivalSeenDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'MarkLogbookArrivalSeen' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'boardType' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'markLogbookArrivalSeen' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'boardType' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'boardType' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<MarkLogbookArrivalSeenMutation, MarkLogbookArrivalSeenMutationVariables>;
 export const GetNewBenchmarksForMeDocument = {
   kind: 'Document',
   definitions: [

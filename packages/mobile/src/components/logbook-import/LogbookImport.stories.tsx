@@ -1,4 +1,4 @@
-import type { LogbookImportRow } from '@boardsesh/graphql/operations/logbook-import-status';
+import type { LogbookImportStatus } from '@boardsesh/graphql/operations';
 import { useCallback, useRef, type ReactNode } from 'react';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import type { SignInError } from '../../lib/logbook-import/logbook-import-errors';
@@ -19,11 +19,18 @@ const noop = () => {};
 // A fixed clock so a countdown always reads the same.
 const NOW = Date.UTC(2026, 11, 14, 12);
 
-function importRow(boardType: string, state: LogbookImportRow['state'], ticksAdded = 0): LogbookImportRow {
-  return { boardType, state, ticksAdded, startedAt: null, finishedAt: null } as LogbookImportRow;
+function importRow(boardType: string, state: LogbookImportStatus['state'], ticksAdded = 0): LogbookImportStatus {
+  return {
+    boardType,
+    state,
+    ticksAdded,
+    startedAt: null,
+    finishedAt: null,
+    arrivalSeenAt: null,
+  } as LogbookImportStatus;
 }
 
-const UNDER_WAY: LogbookImportRow[] = [
+const UNDER_WAY: LogbookImportStatus[] = [
   importRow('kilter', 'DONE', 214),
   importRow('moonboard', 'QUEUED'),
   importRow('tension', 'COPYING'),
@@ -54,7 +61,7 @@ function ArtGate({
   return children(onArtReady);
 }
 
-function listStory(imports: LogbookImportRow[] | undefined, mainBoard: string | null) {
+function listStory(imports: LogbookImportStatus[] | undefined, mainBoard: string | null) {
   const rows = orderListRows(mainBoard);
   return (controls: StoryRenderControls) => (
     <ArtGate expected={rows} controls={controls}>

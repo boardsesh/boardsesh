@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import type { LogbookImportRow } from '@boardsesh/graphql/operations/logbook-import-status';
+import type { LogbookImportStatus } from '@boardsesh/graphql/operations';
 import { ArtRow } from '../ArtRow';
 import { InsetGroupedList } from '../InsetGroupedList';
 import { SheetTopBar } from '../SheetTopBar';
@@ -22,7 +22,7 @@ import { LogbookImportBrandArt } from './LogbookImportBrandArt';
 export type LogbookImportListPageProps = {
   /** In display order, the climber's main board first. */
   rows: readonly ListRowKey[];
-  imports: readonly LogbookImportRow[] | undefined;
+  imports: readonly LogbookImportStatus[] | undefined;
   onPressRow: (row: ListRowKey) => void;
   onClose: () => void;
   onArtReady?: (row: ListRowKey) => void;
@@ -100,7 +100,7 @@ export function LogbookImportListPage({
 }
 
 export type OtherBoardsPageProps = {
-  imports: readonly LogbookImportRow[] | undefined;
+  imports: readonly LogbookImportStatus[] | undefined;
   onPressBrand: (brand: LogbookImportBrand) => void;
   onBack: () => void;
 };

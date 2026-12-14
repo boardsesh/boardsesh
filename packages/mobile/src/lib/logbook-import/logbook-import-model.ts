@@ -2,8 +2,8 @@
 // list shows and in what order, what each row's status pill says, where a tap
 // goes, and the stack of steps the one screen walks through. Pure, so every
 // branch is tested; the views only render what this decides.
-import type { LogbookImportState } from '@boardsesh/shared-schema/generated';
-import type { LogbookImportRow } from '@boardsesh/graphql/operations/logbook-import-status';
+import type { LogbookImportState, LogbookImportStatus } from '@boardsesh/graphql/operations';
+import { isLogbookImportUnderWay } from './logbook-import-state';
 
 /** Every board brand Boardsesh can bring a logbook over from. */
 export const LOGBOOK_IMPORT_BRANDS = [
@@ -92,7 +92,7 @@ export type BrandStatus = { brand: LogbookImportBrand; pill: ImportPill };
 /** One brand's status, or null when it was never started. */
 export function statusForBrand(
   brand: LogbookImportBrand,
-  imports: readonly LogbookImportRow[] | undefined,
+  imports: readonly LogbookImportStatus[] | undefined,
 ): BrandStatus | null {
   const row = imports?.find((entry) => entry.boardType === brand);
   const pill = row ? pillForState(row.state, row.ticksAdded) : null;
@@ -100,7 +100,7 @@ export function statusForBrand(
 }
 
 /** A row's status: for "Other Aurora boards" the most pressing of its brands. */
-export function statusForRow(row: ListRowKey, imports: readonly LogbookImportRow[] | undefined): BrandStatus | null {
+export function statusForRow(row: ListRowKey, imports: readonly LogbookImportStatus[] | undefined): BrandStatus | null {
   let best: BrandStatus | null = null;
   for (const brand of brandsForRow(row)) {
     const status = statusForBrand(brand, imports);
@@ -111,15 +111,11 @@ export function statusForRow(row: ListRowKey, imports: readonly LogbookImportRow
   return best;
 }
 
-export function isImportUnderWay(imports: readonly LogbookImportRow[] | undefined): boolean {
-  return imports?.some((row) => row.state === 'QUEUED' || row.state === 'COPYING') ?? false;
-}
-
 /** Which line sits above the list. */
 export type ListIntro = 'fresh' | 'under-way' | 'done';
 
-export function listIntroFor(imports: readonly LogbookImportRow[] | undefined): ListIntro {
-  if (isImportUnderWay(imports)) {
+export function listIntroFor(imports: readonly LogbookImportStatus[] | undefined): ListIntro {
+  if (imports?.some(isLogbookImportUnderWay)) {
     return 'under-way';
   }
   return imports?.some((row) => row.state === 'DONE') ? 'done' : 'fresh';
@@ -154,7 +150,7 @@ export function tapForBrand(brand: LogbookImportBrand, status: BrandStatus | nul
   return { kind: 'step', step: firstStepForBrand(brand) };
 }
 
-export function tapForRow(row: ListRowKey, imports: readonly LogbookImportRow[] | undefined): ImportTap {
+export function tapForRow(row: ListRowKey, imports: readonly LogbookImportStatus[] | undefined): ImportTap {
   if (row === 'other') {
     return { kind: 'step', step: { kind: 'other-boards' } };
   }
@@ -208,7 +204,7 @@ export function currentStep(flow: LogbookImportFlow): LogbookImportStep {
 /** The pill an "on their way" page shows before the server has a row: MoonBoard copies wait in line. */
 export function startedPillFor(
   brand: LogbookImportBrand,
-  imports: readonly LogbookImportRow[] | undefined,
+  imports: readonly LogbookImportStatus[] | undefined,
 ): ImportPill {
   return statusForBrand(brand, imports)?.pill ?? (brand === 'moonboard' ? { kind: 'queued' } : { kind: 'copying' });
 }

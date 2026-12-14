@@ -14,7 +14,7 @@ import { dismissLinkEmptyPrompt, hasSeenTip } from '../../lib/onboarding/onboard
 import { hasNoLinkedBoardAccount, isLinkableBoard } from '../../lib/integrations/board-link-eligibility';
 import { useBoardAccountCredentials } from '../../lib/integrations/use-board-account-credentials';
 import { boardLinkPromptHref } from '../../lib/logbook-import/logbook-import-entry';
-import { useLogbookImportEnabled } from '../../lib/logbook-import/use-logbook-import-enabled';
+import { useLogbookImportOnboardingEnabled } from '../../lib/logbook-import/logbook-import-flag';
 import { borderRadius, spacing } from '../../theme/tokens';
 
 type BoardLinkPromptProps = {
@@ -34,7 +34,7 @@ function BoardLinkPromptComponent({ viewerIsOwner, hasNoSends }: BoardLinkPrompt
 
   const { data: credentials } = useBoardAccountCredentials(eligible);
   const { data: activeBoard } = useActiveBoard();
-  const logbookImportEnabled = useLogbookImportEnabled();
+  const logbookImportEnabled = useLogbookImportOnboardingEnabled();
 
   const [dismissed, setDismissed] = useState<boolean | undefined>(undefined);
   useEffect(() => {

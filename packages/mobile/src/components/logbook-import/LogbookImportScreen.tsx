@@ -19,7 +19,7 @@ import {
   type ListRowKey,
   type LogbookImportBrand,
 } from '../../lib/logbook-import/logbook-import-model';
-import { useLogbookImportEnabled } from '../../lib/logbook-import/use-logbook-import-enabled';
+import { useLogbookImportOnboardingEnabled } from '../../lib/logbook-import/logbook-import-flag';
 import { useLogbookImports } from '../../lib/logbook-import/use-logbook-imports';
 import { KilterForkPage } from './KilterForkPage';
 import { LogbookImportListPage, OtherBoardsPage } from './LogbookImportListPage';
@@ -45,7 +45,7 @@ function closeScreen(): void {
 export function LogbookImportScreen() {
   const { systemColors } = useTheme();
   const params = useLocalSearchParams<{ board?: string }>();
-  const enabled = useLogbookImportEnabled();
+  const enabled = useLogbookImportOnboardingEnabled();
   const flagsResolved = useFeatureFlagsResolved();
   const moonBoardImportEnabled = useMoonBoardLogbookImportEnabled();
   const { isAuthenticated } = useAuth();

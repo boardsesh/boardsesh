@@ -6,8 +6,8 @@ import { createElement, type ReactNode } from 'react';
 const mocks = vi.hoisted(() => ({ push: vi.fn(), enabled: false }));
 
 vi.mock('../../../lib/routing/scoped-navigation', () => ({ scopedRouter: { push: mocks.push } }));
-vi.mock('../../../lib/logbook-import/use-logbook-import-enabled', () => ({
-  useLogbookImportEnabled: () => mocks.enabled,
+vi.mock('../../../lib/logbook-import/logbook-import-flag', () => ({
+  useLogbookImportOnboardingEnabled: () => mocks.enabled,
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
