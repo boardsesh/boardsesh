@@ -4,6 +4,11 @@ import { MoonBoardLogbookNeedsAttention } from './errors.js';
 import type { MoonLogRow } from './types.js';
 
 export type ResolvedLogRow = { row: MoonLogRow; canonical: string };
+/**
+ * A row the catalogue cannot place yet. `canonical` is set when its alias
+ * exists but the climb is not catalogued on that setup or angle.
+ */
+export type WaitingLogRow = { row: MoonLogRow; canonical?: string };
 
 /**
  * Join each logbook row to its canonical Boardsesh climb: the problem id's
@@ -13,20 +18,23 @@ export type ResolvedLogRow = { row: MoonLogRow; canonical: string };
  * A row the catalogue cannot place yet (no alias for the problem, or no climb on
  * that layout and angle) is left out rather than holding the job. The caller
  * writes no receipt for it, so a retry of the same snapshot imports it once the
- * catalogue has the climb. Its problem id is returned, unique and ascending.
+ * catalogue has the climb. Its problem id is returned, unique and ascending,
+ * and the row itself in `waiting`, so matching can tell which days it may join.
  * An alias chain that loops is a broken catalogue, not a gap, and still throws.
  */
 export async function resolveCatalogueClimbs(
   connection: postgres.TransactionSql,
   pending: readonly MoonLogRow[],
   byAlias: ReadonlyMap<string, string>,
-): Promise<{ resolved: ResolvedLogRow[]; unresolvedProblemIds: number[] }> {
+): Promise<{ resolved: ResolvedLogRow[]; waiting: WaitingLogRow[]; unresolvedProblemIds: number[] }> {
   const unresolved = new Set<number>();
+  const waiting: WaitingLogRow[] = [];
   const joined: ResolvedLogRow[] = [];
   for (const row of pending) {
     const alias = catalogClimbUuid({ id: row.problemId });
     if (!byAlias.has(alias)) {
       unresolved.add(row.problemId);
+      waiting.push({ row });
       continue;
     }
     const canonical = terminalCanonicalUuid(alias, byAlias);
@@ -53,13 +61,14 @@ export async function resolveCatalogueClimbs(
         WHERE c.board_type = 'moonboard' AND c.uuid = k.uuid
         AND c.layout_id = k.layout_id AND s.angle = k.angle) <> 1`;
     const skipped = new Set(misplaced.map(({ ordinal }) => ordinal));
-    resolved = joined.filter(({ row }, ordinal) => {
+    resolved = joined.filter((entry, ordinal) => {
       if (skipped.has(ordinal)) {
-        unresolved.add(row.problemId);
+        unresolved.add(entry.row.problemId);
+        waiting.push(entry);
         return false;
       }
       return true;
     });
   }
-  return { resolved, unresolvedProblemIds: [...unresolved].sort((left, right) => left - right) };
+  return { resolved, waiting, unresolvedProblemIds: [...unresolved].sort((left, right) => left - right) };
 }

@@ -256,16 +256,22 @@ export async function applyMoonBoardLogbook(
         : [];
       // Receipted entries still count towards a day's group size, so a retry
       // decides flash/send pairing as a single run with every entry would.
-      const receiptedKnown = resolved.length
-        ? (
-            await resolveCatalogueClimbs(
-              connection,
-              rows.filter((row) => received.has(row.entryId)),
-              byAlias,
-            )
-          ).resolved
-        : [];
-      const matches = matchExistingTicks(resolved, candidates, byAlias, [...receiptedKnown, ...resolved]);
+      // Waiting entries may join a day later, so no day they could join is
+      // decided as a single entry in this run either.
+      const receipted = resolved.length
+        ? await resolveCatalogueClimbs(
+            connection,
+            rows.filter((row) => received.has(row.entryId)),
+            byAlias,
+          )
+        : { resolved: [], waiting: [] };
+      const matches = matchExistingTicks(
+        resolved,
+        candidates,
+        byAlias,
+        [...receipted.resolved, ...resolved],
+        [...receipted.waiting, ...resolution.waiting],
+      );
       const usedTicks = new Set<string>();
       const plan = resolved.map((entry, index) => {
         const match = matches[index];

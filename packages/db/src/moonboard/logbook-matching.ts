@@ -1,5 +1,5 @@
 import { terminalCanonicalUuid } from './identity.js';
-import type { ResolvedLogRow } from './logbook-catalogue.js';
+import type { ResolvedLogRow, WaitingLogRow } from './logbook-catalogue.js';
 
 /** A tick the climber already logged, with no logbook receipt yet. */
 export type ExistingTick = {
@@ -46,14 +46,19 @@ const sameKind = (tick: ExistingTick, { row }: ResolvedLogRow) =>
  * `known` is every entry of the snapshot the catalogue can place, including
  * those already receipted in an earlier run. It decides whether a day has a
  * single entry, so a retry after a catalogue gap closes decides the same as a
- * run that had every entry at once. Only `resolved` (the pending entries) are
- * matched and written. Returns one match per resolved entry, in the same order.
+ * run that had every entry at once. `waiting` is every entry the catalogue
+ * cannot place yet. One may join a day later, so a day it could join is never
+ * treated as a single entry: with a known canonical climb, only its own day;
+ * without one, every day on that date and angle. Only `resolved` (the pending
+ * entries) are matched and written. Returns one match per resolved entry, in
+ * the same order.
  */
 export function matchExistingTicks(
   resolved: readonly ResolvedLogRow[],
   ticks: readonly ExistingTick[],
   byAlias: ReadonlyMap<string, string>,
   known: readonly ResolvedLogRow[] = resolved,
+  waiting: readonly WaitingLogRow[] = [],
 ): TickMatch[] {
   const ticksByGroup = new Map<string, ExistingTick[]>();
   for (const tick of [...ticks].sort((left, right) => (left.uuid < right.uuid ? -1 : 1))) {
@@ -65,6 +70,16 @@ export function matchExistingTicks(
     ticksByGroup.set(key, [...(ticksByGroup.get(key) ?? []), tick]);
   }
   const entryKey = ({ row, canonical }: ResolvedLogRow) => groupKey(canonical, row.angle, row.climbedAt.slice(0, 10));
+  const dayKey = (angle: number, date: string) => JSON.stringify([angle, date]);
+  const waitingGroups = new Set<string>();
+  const waitingDays = new Set<string>();
+  for (const { row, canonical } of waiting) {
+    if (canonical) {
+      waitingGroups.add(entryKey({ row, canonical }));
+    } else {
+      waitingDays.add(dayKey(row.angle, row.climbedAt.slice(0, 10)));
+    }
+  }
   const entriesByGroup = new Map<string, number[]>();
   resolved.forEach((entry, index) => {
     const key = entryKey(entry);
@@ -92,9 +107,11 @@ export function matchExistingTicks(
       [sameStatus, 'link'],
     ];
     // A flash and a send stand for each other only when the day has a single
-    // entry, counting receipted ones; in a repeat group that would lose the
-    // flash or a send.
-    if (knownIds.get(key)?.size === 1) {
+    // entry, counting receipted ones and any waiting entry that may join it; in
+    // a repeat group that would lose the flash or a send, in whichever run.
+    const { row: first } = resolved[entryIndexes[0]];
+    const mayGrow = waitingGroups.has(key) || waitingDays.has(dayKey(first.angle, first.climbedAt.slice(0, 10)));
+    if (knownIds.get(key)?.size === 1 && !mayGrow) {
       passes.push([sameKind, 'link']);
     }
     let unmatched = sourceOrder;

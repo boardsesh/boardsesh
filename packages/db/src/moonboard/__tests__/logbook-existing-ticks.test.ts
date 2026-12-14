@@ -178,6 +178,29 @@ dbTest('a flash that waited for the catalogue still keeps its own tick on the re
   assert.equal((await importRecording(entries)).result.inserted, 0);
 });
 
+dbTest('a flash that arrives before its waiting send never stands in for the Boardsesh send', async () => {
+  await native('send-a', { status: 'send', attempts: 2 });
+  // Problem 999 is not catalogued yet; it is later found to be problem 42.
+  const entries = [sourceRow(1), sourceRow(2, { itemId: 999, tries: '2nd try' })];
+  const first = await importRecording(entries);
+  // The send may still join the flash's day, so the flash is not decided as a
+  // single entry: it gets its own tick and leaves the Boardsesh send free.
+  assert.deepEqual(first.result.notes, notesWith({ catalogue_gap: 1, repeated_entry_new_tick: 1 }));
+  assert.deepEqual([first.result.inserted, first.result.claimed, first.result.unresolvedProblemIds], [1, 0, [999]]);
+  await sql!`INSERT INTO board_climb_aliases VALUES ('moonboard',${catalogClimbUuid({ id: 999 })},${canonical})`;
+  const retry = await importRecording(entries);
+  assert.deepEqual([retry.result.inserted, retry.result.claimed, retry.result.unresolvedProblemIds], [0, 1, []]);
+  // One flash and one send, as in the run that had both entries at once.
+  const ownFlash = (await links()).find(([entry]) => entry === '1')?.[1];
+  assert.equal((await tickRows()).find(({ uuid }) => uuid === ownFlash)?.status, 'flash');
+  assert.deepEqual(
+    (await links()).find(([entry]) => entry === '2'),
+    ['2', 'send-a'],
+  );
+  assert.equal((await tickRows()).length, 2);
+  assert.equal((await importRecording(entries)).result.inserted, 0);
+});
+
 dbTest('several disagreeing ticks: the entry links to the lowest uuid and the rest stay', async () => {
   await native('b-native', { status: 'send', attempts: 2 });
   await native('a-native', { status: 'send', attempts: 3 });
