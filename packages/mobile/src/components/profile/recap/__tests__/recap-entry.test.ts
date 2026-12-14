@@ -13,6 +13,11 @@ describe('recapEntryOf', () => {
     expect(recapEntryOf(recap, 'other')).toBeNull();
   });
 
+  it("hides it while another scope's numbers stand in: the link would name the wrong recap", () => {
+    expect(recapEntryOf(recap, 'self', { stale: true })).toBeNull();
+    expect(recapEntryOf(recap, 'self', { stale: false })).toEqual({ kind: 'full', month: '2026-12' });
+  });
+
   it('hides it when there is no recap, or nothing in it', () => {
     expect(recapEntryOf(null, 'self')).toBeNull();
     expect(recapEntryOf({ ...recap, totals: { ...recap.totals, sends: 0 } }, 'self')).toBeNull();
