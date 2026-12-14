@@ -5,6 +5,19 @@ The profile logbook is `packages/mobile/src/components/you/LogbookTab.tsx`.
 edit/entry-chooser sheets live beside it. Pure filtering, grouping, row building,
 and sort semantics live in `@boardsesh/logbook`.
 
+`LogbookTab` only composes. Each part has its own module beside it:
+
+- `use-logbook-feed.ts` picks the grouped or flat feed (and honours the
+  `logbook-grouping-kill` flag), builds the rows with `logbook-list-rows.ts` and
+  pages the list and a swipe track.
+- `use-logbook-filters.ts` holds the filters, sort and climb name, debounces the
+  name and fires `Logbook Searched`, `Logbook Filter Changed` and `Logbook Sort Changed`.
+- `use-logbook-filter-surfaces.ts` opens the inline rail, the filter sheet and the
+  setter picker route.
+- `use-logbook-entry-actions.ts` handles edit, the confirm-guarded delete, the
+  day-entries chooser and the long-press actions.
+- `LogbookControls.tsx` draws the heading, capsule row, inline rail and filter tokens.
+
 Search and filters cover board/layout, name, grade, result status, dates, angle,
 quality, and setters according to the current GraphQL inputs. Grouped and ordinary
 feeds use the same filter semantics. Pagination remains bounded and virtualized;
