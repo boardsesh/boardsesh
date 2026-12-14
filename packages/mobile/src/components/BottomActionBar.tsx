@@ -24,6 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './Text';
 import { Icon } from './Icon';
 import { Button } from './Button';
+import { BottomActionButton } from './BottomActionButton';
 import type { IconName } from './icon-map';
 import { useTheme } from '../providers/theme-provider';
 import { useKeyboardHeight } from '../hooks/use-keyboard-height';
@@ -112,6 +113,9 @@ export const BottomActionBar = React.memo(function BottomActionBar({
     return buttonStyles.equal;
   };
 
+  // In a sheet, RN owns each button's touch on iOS (BottomActionButton), so a
+  // focused field in the same sheet, like the tick note, never takes the tap.
+  const ActionButton = placement === 'sheet' ? BottomActionButton : Button;
   const content = (
     <>
       {note ? (
@@ -146,8 +150,10 @@ export const BottomActionBar = React.memo(function BottomActionBar({
         testID="bottom-action-buttons"
       >
         {actions.map((action, index) => (
-          <Button
-            key={action.title}
+          <ActionButton
+            // By position, not label: Save's label follows the ascent type
+            // (Send, Flash), and a new key would remount the native button.
+            key={`action-${index}`}
             testID={action.testID}
             title={action.title}
             onPress={action.onPress}

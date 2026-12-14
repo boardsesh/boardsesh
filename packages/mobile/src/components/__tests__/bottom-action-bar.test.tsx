@@ -37,6 +37,15 @@ vi.mock('../Button', () => ({
     return createElement('button', { 'data-variant': props.variant }, props.title);
   },
 }));
+// In a sheet the bar draws BottomActionButton (RN owns the touch on iOS).
+const sheetButtonTitles = vi.hoisted(() => [] as string[]);
+vi.mock('../BottomActionButton', () => ({
+  BottomActionButton: (props: ButtonProps) => {
+    sheetButtonTitles.push(props.title);
+    buttonCalls.props.push(props);
+    return createElement('button', { 'data-variant': props.variant }, props.title);
+  },
+}));
 vi.mock('../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
 }));
@@ -71,6 +80,7 @@ function rootStyle(container: HTMLElement): Record<string, unknown> {
 
 beforeEach(() => {
   buttonCalls.props.length = 0;
+  sheetButtonTitles.length = 0;
   Object.assign(device, { fontScale: 1, os: 'ios', keyboard: 0, bottomInset: 34, insetReads: 0 });
 });
 
@@ -121,6 +131,17 @@ describe('BottomActionBar, a decision screen', () => {
     expect(buttonCalls.props.every((props) => props.maxFontSizeMultiplier === BOTTOM_ACTION_MAX_FONT_SCALE)).toBe(true);
     expect(buttonStyle('Allow').height).toBe(bottomActionHeight(2));
     expect(bottomActionHeight(2)).toBe(bottomActionHeight(BOTTOM_ACTION_MAX_FONT_SCALE));
+  });
+});
+
+describe('BottomActionBar, the touch owner', () => {
+  it('draws the plain Button on a screen and BottomActionButton in a sheet', () => {
+    renderBar();
+    expect(buttonCalls.props.map((props) => props.title)).toEqual(['Allow', 'No thanks']);
+    expect(sheetButtonTitles).toEqual([]);
+
+    renderBar({ placement: 'sheet' });
+    expect(sheetButtonTitles).toEqual(['Allow', 'No thanks']);
   });
 });
 

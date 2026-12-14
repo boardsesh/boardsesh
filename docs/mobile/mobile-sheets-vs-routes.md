@@ -867,7 +867,8 @@ itself, `PlaylistDetailView` wraps it in `ownHeaderRight()`.
   confirm is the header's trailing action, in red.
 - **The bottom action bar's users** are the analytics consent (a decision screen) and
   `LogAscentSheet`, whose Attempt / Save stay at the bottom for thumb reach while logging an
-  ascent (it still draws them with `TickActionBar`, which moves onto `BottomActionBar` next).
+  ascent. In a sheet the bar's buttons are `BottomActionButton`: on iOS React Native owns the
+  touch, so the focused note field in the same sheet never takes the tap.
 
 ## A map inside a sheet
 

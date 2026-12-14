@@ -2,11 +2,11 @@
 import { createElement, useState, type ReactNode } from 'react';
 import { fireEvent, render, screen, cleanup } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { ButtonProps } from '../../Button.types';
-import { opacity } from '../../../theme/tokens';
+import type { ButtonProps } from '../Button.types';
+import { opacity } from '../../theme/tokens';
 
 const mocks = vi.hoisted(() => ({ haptic: vi.fn(), submit: vi.fn(), nativeButton: vi.fn(), pressable: vi.fn() }));
-vi.mock('../../../lib/haptics', () => ({ hapticLight: mocks.haptic }));
+vi.mock('../../lib/haptics', () => ({ hapticLight: mocks.haptic }));
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
   PlatformColor: (name: string) => name,
@@ -55,13 +55,13 @@ vi.mock('react-native', () => ({
     ),
   StyleSheet: { create: (styles: unknown) => styles },
 }));
-vi.mock('../../Button', () => ({
+vi.mock('../Button', () => ({
   Button: (props: ButtonProps) => {
     mocks.nativeButton(props);
     return createElement('span', { onClick: props.onPress, 'data-native-button': true }, props.title);
   },
 }));
-const { TickActionButton } = await import('../TickActionButton.ios');
+const { BottomActionButton } = await import('../BottomActionButton.ios');
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -72,7 +72,7 @@ function Form({ disabled = false, loading = false }: { disabled?: boolean; loadi
   return (
     <>
       <input aria-label="Note" value={comment} onChange={(event) => setComment(event.target.value)} />
-      <TickActionButton
+      <BottomActionButton
         title="Attempt"
         disabled={disabled}
         loading={loading}
@@ -102,7 +102,7 @@ it.each([{ disabled: true }, { loading: true }])('keeps blocked actions disabled
 });
 
 it.each(['tonal', 'filled'] as const)('preserves the pinned height of the %s native surface', (variant) => {
-  render(<TickActionButton title="Log tick" onPress={vi.fn()} variant={variant} style={{ flex: 1, height: 48 }} />);
+  render(<BottomActionButton title="Log tick" onPress={vi.fn()} variant={variant} style={{ flex: 1, height: 48 }} />);
   expect(mocks.nativeButton.mock.lastCall?.[0].style).toEqual({ width: '100%', height: 48 });
 });
 
@@ -115,7 +115,7 @@ it.each([undefined, 'filled'] as const)(
   'dims disabled %s filled paint while keeping the RN action blocked',
   (variant) => {
     const { container } = render(
-      <TickActionButton title="Send" onPress={mocks.submit} variant={variant} disabled style={{ height: 48 }} />,
+      <BottomActionButton title="Send" onPress={mocks.submit} variant={variant} disabled style={{ height: 48 }} />,
     );
     const outer = screen.getByRole('button', { name: 'Send' });
     expect((outer as HTMLButtonElement).disabled).toBe(true);
@@ -153,7 +153,7 @@ it.each([
   { variant: 'filled', disabled: false, loading: true },
   { variant: 'filled', disabled: true, loading: true },
 ] as const)('preserves enabled, tonal and loading rendering: %j', (state) => {
-  render(<TickActionButton title="Log tick" onPress={mocks.submit} {...state} />);
+  render(<BottomActionButton title="Log tick" onPress={mocks.submit} {...state} />);
   const outer = screen.getByRole('button', { name: 'Log tick' });
   expect(restingStyle(outer).opacity).toBeUndefined();
   expect((outer as HTMLButtonElement).disabled).toBe(state.disabled || state.loading);

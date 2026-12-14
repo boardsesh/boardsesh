@@ -12,9 +12,9 @@ import { openingTags, readMobileSources, stripComments } from './source-scan';
 //    commit (logging an ascent). Every file that uses it is listed below.
 //
 // This is a source scan, not a render test: it fails when a file passes
-// `footer=` to ModalSheet / Sheet, imports TickActionBar, imports
-// useSheetColumnStyle (the hook a hand-rolled sheet needs to pin its own
-// footer) or imports BottomActionBar, unless the file is on the list below.
+// `footer=` to ModalSheet / Sheet, imports useSheetColumnStyle (the hook a
+// hand-rolled sheet needs to pin its own footer) or imports BottomActionBar,
+// unless the file is on the list below.
 // sheet-actions-in-top-bar.test.ts catches the other way round: a Done or
 // Cancel button left in a sheet's body.
 //
@@ -37,6 +37,8 @@ const BOTTOM_ACTION_BAR_ALLOWLIST = new Set([
   // Analytics consent: Allow and No thanks are equal answers with nothing to
   // edit, so both sit at the bottom with equal weight (owner decision, #8681).
   'src/components/privacy/PrivacyConsentView.tsx',
+  // Logging an ascent: Attempt / Save stay in thumb reach, Save emphasised.
+  'src/components/LogAscentSheetView.tsx',
 ]);
 
 /** Where BottomActionBar is defined: not a use of it. */
@@ -46,8 +48,6 @@ const BOTTOM_ACTION_BAR_HOME = new Set(['src/components/BottomActionBar.tsx']);
 const PENDING_FOOTERS: string[] = [];
 
 const FOOTER_ALLOWLIST = new Set([...PERMANENT_FOOTERS, ...PENDING_FOOTERS]);
-
-const TICK_ACTION_BAR_ALLOWLIST = new Set(['src/components/LogAscentSheetView.tsx']);
 
 /** Hand-rolled sheets that bound their own column. Shrink-only. */
 const SHEET_COLUMN_STYLE_ALLOWLIST = new Set([
@@ -69,20 +69,12 @@ const SHEET_COLUMN_STYLE_ALLOWLIST = new Set([
 /** Where useSheetColumnStyle is defined. */
 const SHEET_COLUMN_STYLE_HOME = new Set(['src/components/use-sheet-column-style.ts']);
 
-/** Where TickActionBar is defined and re-exported: not a use of it. */
-const TICK_ACTION_BAR_HOME = new Set(['src/components/tick/TickActionBar.tsx', 'src/components/tick/index.ts']);
-
 function sheetOpeningTags(source: string): string[] {
   return openingTags(source, ['ModalSheet', 'Sheet']);
 }
 
 function passesSheetFooter(source: string): boolean {
   return sheetOpeningTags(stripComments(source)).some((tag) => /\sfooter\s*=/.test(tag));
-}
-
-function importsTickActionBar(source: string): boolean {
-  const code = stripComments(source);
-  return /import\s[^;]*\bTickActionBar\b[^;]*\sfrom\s/.test(code) || /<TickActionBar\b/.test(code);
 }
 
 function importsSheetColumnStyle(source: string): boolean {
@@ -107,16 +99,6 @@ describe('no pinned bottom footers on sheets', () => {
       .filter(([path, source]) => !FOOTER_ALLOWLIST.has(path) && passesSheetFooter(source))
       .map(([path]) => path);
     // Put the actions in a SheetTopBar through the sheet's `header` instead.
-    expect(offenders).toEqual([]);
-  });
-
-  it('no file outside the allowlist imports TickActionBar', () => {
-    const offenders = [...SOURCES]
-      .filter(
-        ([path, source]) =>
-          !TICK_ACTION_BAR_ALLOWLIST.has(path) && !TICK_ACTION_BAR_HOME.has(path) && importsTickActionBar(source),
-      )
-      .map(([path]) => path);
     expect(offenders).toEqual([]);
   });
 
@@ -169,12 +151,6 @@ describe('no pinned bottom footers on sheets', () => {
     expect(source, `${path} no longer exists`).toBeDefined();
     expect(passesSheetFooter(source ?? '')).toBe(true);
   });
-
-  it.each([...TICK_ACTION_BAR_ALLOWLIST])('%s still imports TickActionBar (delete it from the list if not)', (path) => {
-    const source = SOURCES.get(path);
-    expect(source, `${path} no longer exists`).toBeDefined();
-    expect(importsTickActionBar(source ?? '')).toBe(true);
-  });
 });
 
 describe('the footer scanner', () => {
@@ -199,11 +175,5 @@ describe('the footer scanner', () => {
   it('finds a BottomActionBar import, but not a mention in a comment', () => {
     expect(importsBottomActionBar(`import { BottomActionBar } from '../BottomActionBar';`)).toBe(true);
     expect(importsBottomActionBar(`// Unlike BottomActionBar, this sits in the top bar.`)).toBe(false);
-  });
-
-  it('finds TickActionBar imports, direct and through the barrel, but not a comment', () => {
-    expect(importsTickActionBar(`import { TickActionBar } from './tick/TickActionBar';`)).toBe(true);
-    expect(importsTickActionBar(`import {\n  TickSheetHeader,\n  TickActionBar,\n} from '../tick';`)).toBe(true);
-    expect(importsTickActionBar(`// Mirrors tickButtonStyles in TickActionBar.`)).toBe(false);
   });
 });
