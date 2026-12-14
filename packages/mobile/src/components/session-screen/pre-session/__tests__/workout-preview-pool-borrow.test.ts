@@ -771,3 +771,86 @@ describe('Shuffle with borrowed rows', () => {
     expect(fetchPool).not.toHaveBeenCalled();
   });
 });
+
+describe('warm-up and cool-down rows borrow only easier grades', () => {
+  const easySlot = (grade: number, index: number, section: 'warmUp' | 'coolDown' = 'warmUp'): PreviewSlot => ({
+    ...slot(grade, index),
+    section,
+    stageId: 'stage-warm',
+  });
+
+  it('skips one grade harder for two grades easier', () => {
+    const pools = new Map([
+      [key(19), climbsAt(19, 5)],
+      [key(16), climbsAt(16, 1)],
+    ]);
+
+    const { items } = selectItemsFromPools([easySlot(18, 0)], pools, undefined, undefined, undefined, GRADES);
+
+    expect(items.map(gradeOfClimb)).toEqual([16]);
+    expect(items[0].borrowedFrom).toEqual({ plannedGrade: 18 });
+  });
+
+  it('stays empty rather than take a harder climb', () => {
+    const pools = new Map([
+      [key(19), climbsAt(19, 5)],
+      [key(20), climbsAt(20, 5)],
+    ]);
+
+    for (const section of ['warmUp', 'coolDown'] as const) {
+      const { items } = selectItemsFromPools(
+        [easySlot(18, 0, section)],
+        pools,
+        undefined,
+        undefined,
+        undefined,
+        GRADES,
+      );
+      expect(items).toEqual([]);
+    }
+  });
+
+  it('never searches a harder grade for a short warm-up', async () => {
+    const fetchPool = catalogue({ 19: 5, 20: 5 });
+
+    const state = await buildPreview([easySlot(18, 0)], fetchPool);
+
+    expect(state.items).toEqual([]);
+    expect(fetchPool.mock.calls.map(([grade]) => grade).toSorted((left, right) => left - right)).toEqual([16, 17, 18]);
+  });
+
+  it('keeps a warm-up below the ladder it leads into when the ladder kept the thin grades', async () => {
+    // A thin board: one climb at each ladder grade, plenty two grades down.
+    // The ladder (rows kept from before an edit) holds 18..20, so the warm-up
+    // planned at 18..20 is short everywhere it was planned.
+    const fetchPool = catalogue({ 16: 5, 17: 5, 18: 1, 19: 1, 20: 1, 21: 5 });
+    const ladder = [slot(18, 3), slot(19, 4), slot(20, 5)];
+    const first = await buildPreview(ladder, fetchPool);
+    const warmUp = [easySlot(18, 0), easySlot(19, 1), easySlot(20, 2)];
+
+    const second = await buildPreview([...warmUp, ...ladder], fetchPool, GRADES, first, [
+      undefined,
+      undefined,
+      undefined,
+      ...first.items.map((row) => row.item),
+    ]);
+
+    const warmUpRows = second.items.filter((row) => row.slot.section === 'warmUp');
+    for (const row of warmUpRows) {
+      expect(gradeOfClimb(row)).toBeLessThan(row.borrowedFrom?.plannedGrade ?? row.slot.grade);
+    }
+    // 18 and 19 borrow from 17 and 16. 20 reaches only 19 and 18, both on the
+    // ladder, so it shows as missing instead of taking a 21.
+    expect(warmUpRows.map((row) => row.borrowedFrom?.plannedGrade)).toEqual([18, 19]);
+  });
+
+  it('refreshes a borrowed warm-up row from easier grades only', async () => {
+    const fetchPool = catalogue({ 18: 0, 17: 1, 19: 5 });
+    const state = await buildPreview([easySlot(18, 0)], fetchPool);
+    expect(gradeOfClimb(state.items[0])).toBe(17);
+
+    const { changed } = await refreshSlotInState(state, state.items[0].item.uuid, ctx, fetchPool, undefined, GRADES);
+
+    expect(changed).toBe(false);
+  });
+});

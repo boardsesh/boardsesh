@@ -156,11 +156,24 @@ export function poolKeyForSlot(slot: PreviewSlot): string {
 
 /**
  * Where a grade that runs short looks next, in places on the grade scale: one
- * easier, one harder, two easier, two harder. Steps walk the scale's order, not
+ * easier, one harder, two easier, two harder. Warm-up and cool-down slots take
+ * the easier steps only (`slotBorrowsStep`). Steps walk the scale's order, not
  * the difficulty ids, which are not dense (MoonBoard and Woods skip ids). A
  * borrowed climb keeps every filter of its slot.
  */
 export const BORROW_GRADE_STEPS: readonly number[] = [-1, 1, -2, 2];
+
+/**
+ * Sections that only borrow easier climbs. A warm-up or cool-down climb from a
+ * harder grade defeats the point of it: a V7 warm-up for a V7 ladder is no
+ * warm-up. Such a slot stays empty before it takes a harder climb.
+ */
+const EASIER_ONLY_SECTIONS: ReadonlySet<PreviewSlot['section']> = new Set(['warmUp', 'coolDown']);
+
+/** Whether `slot` may borrow `step` places along the grade scale (`BORROW_GRADE_STEPS`). */
+function slotBorrowsStep(slot: PreviewSlot, step: number): boolean {
+  return step < 0 || !EASIER_ONLY_SECTIONS.has(slot.section);
+}
 
 const NO_GRADES: GeneratorGradeScale = [];
 
@@ -199,6 +212,7 @@ function borrowSources(
   const mates = bandMates(slot);
   const sources: PreviewSlot[] = mates.map((grade) => ({ ...slot, grade }));
   for (const step of steps) {
+    if (!slotBorrowsStep(slot, step)) continue;
     const grade = borrowedGrade(grades, slot.grade, step);
     if (grade !== null && !mates.includes(grade)) sources.push({ ...slot, grade });
   }
@@ -866,6 +880,7 @@ function fillSlots(
   const nearby =
     (step: number) =>
     (slot: PreviewSlot): PreviewSlot | null => {
+      if (!slotBorrowsStep(slot, step)) return null;
       const grade = borrowedGrade(grades, slot.grade, step);
       return grade === null ? null : { ...slot, grade };
     };
