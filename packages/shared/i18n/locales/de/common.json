@@ -512,7 +512,8 @@
           "playlists": "Auf deinem Level",
           "climbingNow": "Gerade am Klettern",
           "beta": "Frische Beta",
-          "feed": "Feed"
+          "feed": "Feed",
+          "logbookImport": "Dein Routenbuch-Import"
         },
         "descriptions": {
           "week": "Sessions, Begehungen und Wochen am Stück",
@@ -523,7 +524,8 @@
           "playlists": "Finde Boulder, die du noch nicht geloggt hast",
           "climbingNow": "Live-Sessions zum Mitmachen",
           "beta": "Neue Beta-Videos für dein Board",
-          "feed": "Sessions und neue Boulder deiner Crew. Immer ganz unten."
+          "feed": "Sessions und neue Boulder deiner Crew. Immer ganz unten.",
+          "logbookImport": "Während ein Routenbuch kopiert wird und wenn es da ist"
         },
         "presets": {
           "default": "Standard",
@@ -710,8 +712,7 @@
       "title_one": "1 Begehung ist unterwegs",
       "title_other": "{{count}} Begehungen sind unterwegs",
       "body_one": "Du hast sie eingetragen, aber bei uns ist sie nie angekommen. Wir haben sie gefunden und zurück in die Warteschlange gelegt. Sobald du online bist, wird sie übertragen, du musst sie also nicht noch einmal eintragen.",
-      "body_other": "Du hast sie eingetragen, aber bei uns sind sie nie angekommen. Wir haben sie gefunden und zurück in die Warteschlange gelegt. Sobald du online bist, werden sie übertragen, du musst sie also nicht noch einmal eintragen.",
-      "dismiss": "Alles klar"
+      "body_other": "Du hast sie eingetragen, aber bei uns sind sie nie angekommen. Wir haben sie gefunden und zurück in die Warteschlange gelegt. Sobald du online bist, werden sie übertragen, du musst sie also nicht noch einmal eintragen."
     },
     "about": {
       "title": "Über",

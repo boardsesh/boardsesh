@@ -29,6 +29,7 @@ import { useFeatureFlagOverrides, type FeatureFlagOverrides } from '../lib/featu
 import { isDevBuild } from '../lib/is-dev-build';
 import { climbOverlayGpuApiVersion } from '../lib/board-render/gpu-native-capability';
 import { useSetting } from '../settings';
+import type { FeatureFlagDefinition } from './feature-flag-definition';
 import { isOfflineDownloadsEnabled } from './offline-downloads-enabled';
 import { earlyUpdatesFlagState, type EarlyUpdatesFlagState } from './early-updates-flag-state';
 export { earlyUpdatesFlagState, type EarlyUpdatesFlagState } from './early-updates-flag-state';
@@ -43,39 +44,12 @@ import {
 export type FeatureFlags = Record<string, boolean | string | undefined>;
 
 const DEFAULT_FEATURE_FLAGS: FeatureFlags = {};
+export type { FeatureFlagDefinition } from './feature-flag-definition';
+
 // The catalog of flags the app knows about. It drives the live PostHog read and
 // the tester-only Feature Flags settings screen (which lists every entry here).
 // Add a flag once, here, and it shows up in both. Labels/descriptions are
 // tester-facing English only — this never reaches a non-tester surface.
-export type FeatureFlagDefinition = {
-  key: string;
-  label: string;
-  description: string;
-  /** Shipped boolean default, also displayed by the tester override screen. */
-  defaultEnabled?: boolean;
-  /**
-   * Declares this a multivariate flag: PostHog resolves it to one of these
-   * strings (or nothing, when unresolved) instead of a boolean. Omit for a
-   * plain on/off flag.
-   */
-  variants?: readonly string[];
-  /**
-   * This flag decides something whose LEGALITY depends on where the device is,
-   * not just whether a feature looks finished — so a tester must not be able to
-   * force it on in a production build.
-   *
-   * The on-device override normally wins over PostHog, which is the whole point
-   * of the tester screen. For a policy-controlled flag that is a hole: testers
-   * ship on the same store binaries as everyone else, so an override travels to
-   * a region where the behaviour it unlocks violates store policy, and PostHog
-   * — the layer that actually knows the region — is overruled. Marking the flag
-   * here makes the override apply in `__DEV__` builds only (QA still exercises
-   * the path in a dev client) and be ignored in production, where PostHog stays
-   * authoritative. See `donation-links-v2` and docs/operations/feature-flags.md.
-   */
-  policyControlled?: boolean;
-};
-
 export const FEATURE_FLAG_DEFINITIONS = [
   {
     key: QUANTUM_BOARD_FLAG,
@@ -234,6 +208,20 @@ export const FEATURE_FLAG_DEFINITIONS = [
     label: 'MoonBoard logbook import',
     description:
       'The once-only "Bring your MoonBoard logbook, favorites and lists over" invite for a signed-in climber whose active board is a MoonBoard, the connect-and-copy screen it opens, and the MoonBoard card\'s "Bring it all over" button in Connected apps, which replaces "Request your data" (the email to Moon Climbing). The same PostHog flag gates the backend (docs/backend/moonboard-migration.md): turn it on with a plain 100% release once the import runs. A POSITIVE rollout flag: unresolved or off keeps today\'s card and shows no invite.',
+    defaultEnabled: false,
+  },
+  {
+    key: 'logbook-import-onboarding',
+    label: 'Bring your logbook',
+    description:
+      'The "Bring your logbook" offer, the import list it opens, the Home card while an import copies and after it lands, and the four-page replay of the logbook that arrived. The same PostHog flag gates the backend. A POSITIVE rollout flag: unresolved or off is today\'s app.',
+    defaultEnabled: false,
+  },
+  {
+    key: 'logbook-import-onboarding',
+    label: 'Bring your logbook',
+    description:
+      'The "Bring your logbook" onboarding: the import list, the launch invite, the Home progress card, the arrival replay and the "Sent on {Brand} before Boardsesh?" card on Progress. The grade dot strip under 12 sends ships without it. A POSITIVE rollout flag: unresolved or off is today\'s app.',
     defaultEnabled: false,
   },
   {
@@ -576,18 +564,12 @@ export function useOfflineDownloadsEnabled(): boolean {
   return isOfflineDownloadsEnabled(undefined);
 }
 
-/**
- * Snapshot bootstrap is the permanent native download path. Keep this exported
- * hook while call sites migrate away from rollout terminology.
- */
+/** Snapshot bootstrap is the permanent native download path; kept while call sites migrate. */
 export function useSnapshotBootstrapEnabled(): boolean {
   return true;
 }
 
-/**
- * Real byte/percent progress is part of the permanent snapshot path. Keep this
- * exported hook until callers no longer need the compatibility seam.
- */
+/** Real byte/percent progress is part of the permanent snapshot path; a compatibility seam. */
 export function useOfflineDownloadProgressEnabled(): boolean {
   return true;
 }
@@ -697,9 +679,8 @@ export function useConnectivityBannerEnabled(): boolean {
 }
 
 /**
- * Kill switch for the Android phone nav bar's hide-on-scroll (and the overlay
- * bar it draws over tab roots). Unresolved reads as enabled; switched on, the
- * bar goes back to sitting in flow below every screen.
+ * Kill switch for the Android phone nav bar's hide-on-scroll (and its overlay bar over tab roots).
+ * Unresolved reads as enabled; switched on, the bar goes back to sitting in flow below every screen.
  */
 export function useTabBarHideOnScrollEnabled(): boolean {
   return useFeatureFlag('tab-bar-hide-on-scroll-kill') !== true;

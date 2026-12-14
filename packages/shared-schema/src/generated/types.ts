@@ -615,6 +615,25 @@ export type AppleAdsConsentInput = {
   version: Scalars['Int']['input'];
 };
 
+/** A climb from an imported logbook, with what is needed to draw it on the board. */
+export type ArrivalClimb = {
+  __typename?: 'ArrivalClimb';
+  /** The angle it was climbed at. */
+  angle: Scalars['Int']['output'];
+  climbUuid: Scalars['String']['output'];
+  /** ISO 8601. The send shown: the first send of the hardest climb, the latest send of the go-to climb. */
+  climbedAt: Scalars['String']['output'];
+  /** Difficulty id on the brand's scale: the climber's own grade, else the consensus. Null when neither exists. */
+  difficulty?: Maybe<Scalars['Int']['output']>;
+  /** Encoded holds. Null when the climb is not in the catalogue. */
+  frames?: Maybe<Scalars['String']['output']>;
+  isMirror: Scalars['Boolean']['output'];
+  layoutId?: Maybe<Scalars['Int']['output']>;
+  name: Scalars['String']['output'];
+  /** Board configuration to draw the climb on. Null when it cannot be resolved. */
+  renderBoard?: Maybe<RenderBoardConfig>;
+};
+
 /** Pagination input for ascent feeds. */
 export type AscentFeedInput = {
   /** When true, only include benchmark climbs */
@@ -5794,6 +5813,112 @@ export type LiveSessionUser = {
 
 export type LocationSyncEntityType = 'BOARD' | 'GYM';
 
+/**
+ * The imported part of one brand's logbook, for the arrival replay. Every number
+ * counts imported ticks only (not ticks logged in Boardsesh).
+ */
+export type LogbookArrival = {
+  __typename?: 'LogbookArrival';
+  boardType: Scalars['String']['output'];
+  /** ISO 8601. The oldest imported tick. */
+  firstClimbedAt?: Maybe<Scalars['String']['output']>;
+  flashCount: Scalars['Int']['output'];
+  /** The climb sent most often, only when sent at least 3 times. */
+  goToClimb?: Maybe<ArrivalClimb>;
+  /** Sends of goToClimb. Null when goToClimb is null. */
+  goToSendCount?: Maybe<Scalars['Int']['output']>;
+  /** Sends per difficulty, easiest first. Ungraded sends are left out. */
+  gradeCounts: Array<LogbookArrivalGradeCount>;
+  /** The hardest graded send. Ties go to the earliest. Null without a graded send. */
+  hardestSend?: Maybe<ArrivalClimb>;
+  /** ISO 8601. When the climber closed the replay. Null until then. */
+  seenAt?: Maybe<Scalars['String']['output']>;
+  /** Imported flashes and sends. */
+  sendCount: Scalars['Int']['output'];
+  /** Imported ticks, attempts included. */
+  tickCount: Scalars['Int']['output'];
+};
+
+/** Ticks at one difficulty. */
+export type LogbookArrivalGradeCount = {
+  __typename?: 'LogbookArrivalGradeCount';
+  /** Sends (flashes and sends) at this difficulty. */
+  count: Scalars['Int']['output'];
+  /** Difficulty id on the brand's scale. The app maps it to a grade name. */
+  difficulty: Scalars['Int']['output'];
+};
+
+/** Why a climber is offered a logbook import. The first rule that matches wins, in this order. */
+export type LogbookImportAudience =
+  /** At most 11 ticks in total, 0 included. */
+  | 'FEW_TICKS'
+  /** The account is at most 7 days old. */
+  | 'NEW_ACCOUNT'
+  /** First Boardsesh tick at least 60 days ago, on at least 5 different days. */
+  | 'STARTED_FROM_ZERO';
+
+/** The logbook import offer for the signed-in climber. */
+export type LogbookImportOffer = {
+  __typename?: 'LogbookImportOffer';
+  audience: LogbookImportAudience;
+  /**
+   * The board brand to offer: the one with the most ticks, else the board type
+   * the app passed as activeBoardType. Always one Boardsesh can import from
+   * (kilter, tension, decoy, touchstone, grasshopper, soill or moonboard).
+   */
+  boardType: Scalars['String']['output'];
+  /** ISO 8601. When the first of those ticks was climbed. Null with no ticks. */
+  firstClimbedAt?: Maybe<Scalars['String']['output']>;
+  /** Flashes and sends among those ticks. */
+  sendCount: Scalars['Int']['output'];
+  /** Every tick the climber has logged, attempts included. All native: the offer never exists once anything was imported. */
+  tickCount: Scalars['Int']['output'];
+};
+
+/** What the climber did with the import offer. */
+export type LogbookImportOfferEvent =
+  /** The climber said not now. */
+  | 'DECLINED'
+  /** The offer was on screen. The first one is kept; later ones change nothing. */
+  | 'SHOWN'
+  /** The climber took the offer. */
+  | 'STARTED';
+
+/** Where one board brand's import stands. */
+export type LogbookImportState =
+  /** The copy is running. */
+  | 'COPYING'
+  /** The copy finished at least once. Ticks may still be 0 for an empty logbook. */
+  | 'DONE'
+  /** The copy stopped and the climber can try again. */
+  | 'FAILED'
+  /** The board no longer accepts the saved login. Linking again fixes it. */
+  | 'NEEDS_RELINK'
+  /** A link was made once, but there is nothing to copy with and nothing was copied. */
+  | 'NOT_LINKED'
+  /** Linked and waiting for the copy to start. */
+  | 'QUEUED';
+
+/** One board brand's import for the signed-in climber. */
+export type LogbookImportStatus = {
+  __typename?: 'LogbookImportStatus';
+  /** ISO 8601. When the climber closed this brand's arrival replay. Null until then. */
+  arrivalSeenAt?: Maybe<Scalars['String']['output']>;
+  /** kilter, tension, decoy, touchstone, grasshopper, soill or moonboard. */
+  boardType: Scalars['String']['output'];
+  /**
+   * ISO 8601. When this brand's logbook first arrived: the MoonBoard import's
+   * completion, else when the first imported tick landed. Set only for DONE and
+   * NEEDS_RELINK. Routine syncs after the first copy do not move it.
+   */
+  finishedAt?: Maybe<Scalars['String']['output']>;
+  /** ISO 8601. When the link or the import request was made. Null when unknown. */
+  startedAt?: Maybe<Scalars['String']['output']>;
+  state: LogbookImportState;
+  /** Ticks on this brand that came from outside Boardsesh (account sync or file import), attempts included. */
+  ticksAdded: Scalars['Int']['output'];
+};
+
 /** A setter of climbs the user has logged. */
 export type LoggedSetter = {
   __typename?: 'LoggedSetter';
@@ -6232,6 +6357,8 @@ export type Mutation = {
    * Returns the number of notifications that were marked as read.
    */
   markGroupNotificationsRead: Scalars['Int']['output'];
+  /** Record that the climber closed the arrival replay for one brand. Requires sign-in. Returns true. */
+  markLogbookArrivalSeen: Scalars['Boolean']['output'];
   /** Mark a notification as read. */
   markNotificationRead: Scalars['Boolean']['output'];
   /**
@@ -6302,6 +6429,8 @@ export type Mutation = {
    * Returns null when a saved board already matches the connect (nothing to record).
    */
   recordBoardSerial?: Maybe<BoardSerialConfig>;
+  /** Record what the climber did with the import offer. Requires sign-in. Returns true. */
+  recordLogbookImportOffer: Scalars['Boolean']['output'];
   /** Private account-scoped delivery evidence, independent of product analytics consent. */
   recordOfflineWriteObservations: RecordOfflineWriteObservationsResult;
   /**
@@ -7264,6 +7393,11 @@ export type MutationMarkGroupNotificationsReadArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationMarkLogbookArrivalSeenArgs = {
+  boardType: Scalars['String']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationMarkNotificationReadArgs = {
   notificationUuid: Scalars['ID']['input'];
 };
@@ -7331,6 +7465,11 @@ export type MutationRecordBoardOpenedArgs = {
 /** Root mutation type for all write operations. */
 export type MutationRecordBoardSerialArgs = {
   input: RecordBoardSerialInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationRecordLogbookImportOfferArgs = {
+  event: LogbookImportOfferEvent;
 };
 
 /** Root mutation type for all write operations. */
@@ -8248,6 +8387,7 @@ export type NotificationType =
   | 'gym_claimed_with_your_board'
   | 'gym_report_opened'
   | 'gym_report_resolved'
+  | 'logbook_import_arrived'
   | 'new_climb'
   | 'new_climb_global'
   | 'new_climbs_synced'
@@ -9263,7 +9403,7 @@ export type ProfileSummaryTotals = {
   flashes: Scalars['Int']['output'];
   /** The hardest graded send, the latest one on a tie. */
   hardest?: Maybe<ProfileGradeRef>;
-  /** Some tick in scope was imported rather than logged in Boardsesh. Null unless the viewer is the profile's owner. */
+  /** Some tick anywhere in the climber's logbook, on any board and date, was imported rather than logged in Boardsesh: the account's answer, the same whatever the scope. Null unless the viewer is the profile's owner. */
   hasImportedTicks?: Maybe<Scalars['Boolean']['output']>;
   /** Distinct climbs sent (flash or send), whatever the angle. */
   sends: Scalars['Int']['output'];
@@ -10058,6 +10198,18 @@ export type Query = {
    * Requires authentication.
    */
   isFollowing: Scalars['Boolean']['output'];
+  /** The imported part of one brand's logbook. Null when signed out or nothing was imported for it. */
+  logbookArrival?: Maybe<LogbookArrival>;
+  /**
+   * The logbook import offer, or null when there is none to show: signed out,
+   * anything already imported, any board account linked or MoonBoard import
+   * requested, the offer already shown once, no rule matching, or a main board
+   * Boardsesh cannot import from. activeBoardType is the app's current board
+   * type, used only when the climber has no ticks.
+   */
+  logbookImportOffer?: Maybe<LogbookImportOffer>;
+  /** One row per brand the climber linked, asked to import or imported into. Empty when signed out or none. */
+  logbookImports: Array<LogbookImportStatus>;
   /** Explicit address search for a map pin. Authentication required; 5–500 characters; no autocomplete. */
   lookupGymAddressCoordinates?: Maybe<GymAddressCoordinates>;
   /** Current release context. Available without signing in. */
@@ -11165,6 +11317,16 @@ export type QueryIntegrationSessionPreviewArgs = {
 /** Root query type for all read operations. */
 export type QueryIsFollowingArgs = {
   userId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryLogbookArrivalArgs = {
+  boardType: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryLogbookImportOfferArgs = {
+  activeBoardType?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -16212,6 +16374,7 @@ export type ResolversTypes = ResolversObject<{
   AppleAdsAttributionResult: ResolverTypeWrapper<AppleAdsAttributionResult>;
   AppleAdsAttributionStatus: AppleAdsAttributionStatus;
   AppleAdsConsentInput: AppleAdsConsentInput;
+  ArrivalClimb: ResolverTypeWrapper<ArrivalClimb>;
   AscentFeedInput: AscentFeedInput;
   AscentFeedItem: ResolverTypeWrapper<AscentFeedItem>;
   AscentFeedResult: ResolverTypeWrapper<AscentFeedResult>;
@@ -16547,6 +16710,13 @@ export type ResolversTypes = ResolversObject<{
   LiveSessionReason: LiveSessionReason;
   LiveSessionUser: ResolverTypeWrapper<LiveSessionUser>;
   LocationSyncEntityType: LocationSyncEntityType;
+  LogbookArrival: ResolverTypeWrapper<LogbookArrival>;
+  LogbookArrivalGradeCount: ResolverTypeWrapper<LogbookArrivalGradeCount>;
+  LogbookImportAudience: LogbookImportAudience;
+  LogbookImportOffer: ResolverTypeWrapper<LogbookImportOffer>;
+  LogbookImportOfferEvent: LogbookImportOfferEvent;
+  LogbookImportState: LogbookImportState;
+  LogbookImportStatus: ResolverTypeWrapper<LogbookImportStatus>;
   LoggedSetter: ResolverTypeWrapper<LoggedSetter>;
   MergeGymsInput: MergeGymsInput;
   MergeGymsResult: ResolverTypeWrapper<MergeGymsResult>;
@@ -16980,6 +17150,7 @@ export type ResolversParentTypes = ResolversObject<{
   AppleAdsAttribution: AppleAdsAttribution;
   AppleAdsAttributionResult: AppleAdsAttributionResult;
   AppleAdsConsentInput: AppleAdsConsentInput;
+  ArrivalClimb: ArrivalClimb;
   AscentFeedInput: AscentFeedInput;
   AscentFeedItem: AscentFeedItem;
   AscentFeedResult: AscentFeedResult;
@@ -17264,6 +17435,10 @@ export type ResolversParentTypes = ResolversObject<{
   LiveSessionBoard: LiveSessionBoard;
   LiveSessionClimb: LiveSessionClimb;
   LiveSessionUser: LiveSessionUser;
+  LogbookArrival: LogbookArrival;
+  LogbookArrivalGradeCount: LogbookArrivalGradeCount;
+  LogbookImportOffer: LogbookImportOffer;
+  LogbookImportStatus: LogbookImportStatus;
   LoggedSetter: LoggedSetter;
   MergeGymsInput: MergeGymsInput;
   MergeGymsResult: MergeGymsResult;
@@ -18046,6 +18221,22 @@ export type AppleAdsAttributionResultResolvers<
   retryAfterSeconds?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   retryReason?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   status?: Resolver<ResolversTypes['AppleAdsAttributionStatus'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ArrivalClimbResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ArrivalClimb'] = ResolversParentTypes['ArrivalClimb'],
+> = ResolversObject<{
+  angle?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  climbUuid?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  climbedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  difficulty?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  frames?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  isMirror?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  renderBoard?: Resolver<Maybe<ResolversTypes['RenderBoardConfig']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -20742,6 +20933,58 @@ export type LiveSessionUserResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type LogbookArrivalResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['LogbookArrival'] = ResolversParentTypes['LogbookArrival'],
+> = ResolversObject<{
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  firstClimbedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  flashCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  goToClimb?: Resolver<Maybe<ResolversTypes['ArrivalClimb']>, ParentType, ContextType>;
+  goToSendCount?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  gradeCounts?: Resolver<Array<ResolversTypes['LogbookArrivalGradeCount']>, ParentType, ContextType>;
+  hardestSend?: Resolver<Maybe<ResolversTypes['ArrivalClimb']>, ParentType, ContextType>;
+  seenAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  sendCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  tickCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type LogbookArrivalGradeCountResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['LogbookArrivalGradeCount'] =
+    ResolversParentTypes['LogbookArrivalGradeCount'],
+> = ResolversObject<{
+  count?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  difficulty?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type LogbookImportOfferResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['LogbookImportOffer'] = ResolversParentTypes['LogbookImportOffer'],
+> = ResolversObject<{
+  audience?: Resolver<ResolversTypes['LogbookImportAudience'], ParentType, ContextType>;
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  firstClimbedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  sendCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  tickCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type LogbookImportStatusResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['LogbookImportStatus'] = ResolversParentTypes['LogbookImportStatus'],
+> = ResolversObject<{
+  arrivalSeenAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  finishedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  startedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  state?: Resolver<ResolversTypes['LogbookImportState'], ParentType, ContextType>;
+  ticksAdded?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type LoggedSetterResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['LoggedSetter'] = ResolversParentTypes['LoggedSetter'],
@@ -21218,6 +21461,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationMarkGroupNotificationsReadArgs, 'type'>
   >;
+  markLogbookArrivalSeen?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationMarkLogbookArrivalSeenArgs, 'boardType'>
+  >;
   markNotificationRead?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,
@@ -21291,6 +21540,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationRecordBoardSerialArgs, 'input'>
+  >;
+  recordLogbookImportOffer?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationRecordLogbookImportOfferArgs, 'event'>
   >;
   recordOfflineWriteObservations?: Resolver<
     ResolversTypes['RecordOfflineWriteObservationsResult'],
@@ -23528,6 +23783,19 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryIsFollowingArgs, 'userId'>
   >;
+  logbookArrival?: Resolver<
+    Maybe<ResolversTypes['LogbookArrival']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryLogbookArrivalArgs, 'boardType'>
+  >;
+  logbookImportOffer?: Resolver<
+    Maybe<ResolversTypes['LogbookImportOffer']>,
+    ParentType,
+    ContextType,
+    Partial<QueryLogbookImportOfferArgs>
+  >;
+  logbookImports?: Resolver<Array<ResolversTypes['LogbookImportStatus']>, ParentType, ContextType>;
   lookupGymAddressCoordinates?: Resolver<
     Maybe<ResolversTypes['GymAddressCoordinates']>,
     ParentType,
@@ -26094,6 +26362,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   AppWorkoutLaunch?: AppWorkoutLaunchResolvers<ContextType>;
   AppleAdsAttribution?: AppleAdsAttributionResolvers<ContextType>;
   AppleAdsAttributionResult?: AppleAdsAttributionResultResolvers<ContextType>;
+  ArrivalClimb?: ArrivalClimbResolvers<ContextType>;
   AscentFeedItem?: AscentFeedItemResolvers<ContextType>;
   AscentFeedResult?: AscentFeedResultResolvers<ContextType>;
   AuroraCredential?: AuroraCredentialResolvers<ContextType>;
@@ -26295,6 +26564,10 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   LiveSessionBoard?: LiveSessionBoardResolvers<ContextType>;
   LiveSessionClimb?: LiveSessionClimbResolvers<ContextType>;
   LiveSessionUser?: LiveSessionUserResolvers<ContextType>;
+  LogbookArrival?: LogbookArrivalResolvers<ContextType>;
+  LogbookArrivalGradeCount?: LogbookArrivalGradeCountResolvers<ContextType>;
+  LogbookImportOffer?: LogbookImportOfferResolvers<ContextType>;
+  LogbookImportStatus?: LogbookImportStatusResolvers<ContextType>;
   LoggedSetter?: LoggedSetterResolvers<ContextType>;
   MergeGymsResult?: MergeGymsResultResolvers<ContextType>;
   MoonBoardClimbDuplicateMatch?: MoonBoardClimbDuplicateMatchResolvers<ContextType>;

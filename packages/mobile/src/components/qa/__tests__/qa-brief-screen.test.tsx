@@ -47,9 +47,32 @@ vi.mock('../../ActivityIndicator', () => ({ ActivityIndicator: () => createEleme
 vi.mock('../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', {}, children),
 }));
-vi.mock('../../Button', () => ({
-  Button: ({ title, onPress, disabled }: { title: string; onPress?: () => void; disabled?: boolean }) =>
-    createElement('button', { onClick: onPress, disabled, 'data-button': title }, title),
+// Close leading and Start testing trailing in the top bar; the rest are list rows.
+type BarAction = { label?: string; kind: string; onPress: () => void };
+vi.mock('../../SheetTopBar', () => ({
+  SheetTopBar: ({ leading, trailing }: { leading?: BarAction; trailing?: BarAction }) =>
+    createElement(
+      'header',
+      {},
+      leading ? createElement('button', { onClick: leading.onPress, 'data-slot': 'leading' }, 'Close') : null,
+      trailing ? createElement('button', { onClick: trailing.onPress, 'data-slot': 'trailing' }, trailing.label) : null,
+    ),
+}));
+vi.mock('../../InsetGroupedList', () => ({
+  InsetGroupedList: ({ children }: { children?: ReactNode }) => createElement('div', { 'data-list': '1' }, children),
+}));
+vi.mock('../../InsetGroupedActionRow', () => ({
+  InsetGroupedActionRow: ({
+    label,
+    onPress,
+    disabled,
+    loading,
+  }: {
+    label: string;
+    onPress: () => void;
+    disabled?: boolean;
+    loading?: boolean;
+  }) => createElement('button', { onClick: onPress, disabled: Boolean(disabled || loading), 'data-row': label }, label),
 }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({
@@ -338,5 +361,17 @@ describe('QaBriefScreen', () => {
     render(<QaBriefScreen />);
 
     expect((screen.getByText('Leave preview') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('puts Start testing in the top bar and the other actions in rows', () => {
+    const { container } = render(<QaBriefScreen />);
+
+    expect(container.querySelector('[data-slot="trailing"]')?.textContent).toBe('Start testing');
+    expect(container.querySelector('[data-slot="leading"]')).not.toBeNull();
+    expect([...container.querySelectorAll('[data-row]')].map((row) => row.textContent)).toEqual(
+      expect.arrayContaining(['Finish testing', 'Leave preview']),
+    );
+    fireEvent.click(screen.getByText('Start testing'));
+    expect(routerMock.back).toHaveBeenCalled();
   });
 });

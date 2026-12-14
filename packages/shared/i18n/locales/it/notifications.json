@@ -27,6 +27,7 @@
     "commentOnBoard": "{{actor}} ha commentato il tuo pannello",
     "boardAccessRequested": "{{actor}} vuole arrampicare sul tuo pannello",
     "boardAccessApproved": "{{actor}} ha detto sì: ora puoi arrampicare sul suo pannello",
+    "logbookImportArrived": "Il tuo diario è arrivato",
     "commentOnSprayWallWithBody": "{{actor}} ha commentato la tua Spraywall: \"{{body}}\"",
     "commentOnSprayWall": "{{actor}} ha commentato la tua Spraywall",
     "commentOnGymWithBody": "{{actor}} ha commentato la tua palestra: \"{{body}}\"",
@@ -132,7 +133,10 @@
     "requestTitle": "Richieste",
     "requestAnonymous": "Qualcuno",
     "followRequestBody": "{{name}} vuole seguirti",
-    "boardAccessRequestBody": "{{name}} vuole arrampicare sul tuo pannello"
+    "boardAccessRequestBody": "{{name}} vuole arrampicare sul tuo pannello",
+    "logbookArrivedTitle": "Il tuo diario {{brand}} è arrivato",
+    "logbookArrivedBody_one": "È arrivata {{count}} ripetizione.",
+    "logbookArrivedBody_other": "Sono arrivate {{count}} ripetizioni."
   },
   "setupChange": {
     "now": "Ora {{setup}}",

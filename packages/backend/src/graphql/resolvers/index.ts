@@ -32,6 +32,7 @@ import { userQueries } from './users/queries';
 import { userMutations } from './users/mutations';
 import { userDataExportQueries, userDataExportMutations } from './users/data-export';
 import { analyticsConsentQueries, analyticsConsentMutations } from './users/analytics-consent';
+import { logbookImportQueries, logbookImportMutations } from './users/logbook-import';
 import { appleAdsAttributionMutations } from './users/apple-ads-attribution';
 import { activeUsersMutations } from './users/active-users';
 import { climbQueries } from './climbs/queries';
@@ -160,6 +161,7 @@ export const resolvers = {
     ...userQueries,
     ...userDataExportQueries,
     ...analyticsConsentQueries,
+    ...logbookImportQueries,
     ...favoriteQueries,
     ...favoriteClimbsQuery,
     ...playlistQueries,
@@ -238,6 +240,7 @@ export const resolvers = {
     ...userMutations,
     ...userDataExportMutations,
     ...analyticsConsentMutations,
+    ...logbookImportMutations,
     ...appleAdsAttributionMutations,
     ...activeUsersMutations,
     ...favoriteMutations,

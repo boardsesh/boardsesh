@@ -270,9 +270,63 @@
       "moonboardCta": "Importer mon carnet MoonBoard",
       "dismiss": "Pas maintenant"
     },
+    "logbookImport": {
+      "title": "Des croix sur {{boardName}} avant Boardsesh ?",
+      "body": "Importe ton carnet et ces graphiques se remplissent dès ta première croix.",
+      "dismiss": "Masquer"
+    },
     "loadError": {
       "sessions": "Impossible de charger tes sessions",
       "progress": "Impossible de charger ta progression"
+    },
+    "logbookArrival": {
+      "card": {
+        "copyingTitle": "Copie de votre carnet {{brand}}",
+        "copyingStarted": "Commencée {{ago}}. Continuez à grimper, il se remplit tout seul.",
+        "copyingNoTime": "Continuez à grimper, il se remplit tout seul.",
+        "stillQueued": "Toujours dans la file d'attente. Rien à faire de votre côté.",
+        "progressLabel": "Copie de votre carnet",
+        "landedSends_one": "{{count}} croix arrivée",
+        "landedSends_other": "{{count}} croix arrivées",
+        "landedTicks_one": "{{count}} entrée arrivée",
+        "landedTicks_other": "{{count}} entrées arrivées",
+        "landedSince": "{{brand}} · depuis {{date}}",
+        "openHint": "Revoit le carnet que vous avez importé"
+      },
+      "replay": {
+        "pageOf": "Page {{current}} sur {{total}}",
+        "next": "Suivant",
+        "done": "Terminé",
+        "retry": "Réessayer",
+        "loadFailed": "Impossible de charger votre carnet. Vérifiez votre connexion et réessayez.",
+        "nothingYet": "Rien n'est encore arrivé de {{brand}}. On vous prévient dès que c'est le cas.",
+        "countSends_one": "croix vient d’arriver",
+        "countSends_other": "croix viennent d’arriver",
+        "countTicks_one": "entrée vient d’arriver",
+        "countTicks_other": "entrées viennent d’arriver",
+        "sinceSends": "Toutes vos croix {{brand}} depuis le {{date}}.",
+        "sinceTicks": "Toutes vos entrées {{brand}} depuis le {{date}}.",
+        "allSends": "Toutes les croix que vous avez faites sur {{brand}}.",
+        "allTicks": "Toutes les entrées de votre carnet {{brand}}.",
+        "years_one": "{{count}} an sur la board.",
+        "years_other": "{{count}} ans sur la board.",
+        "hardestTitle": "Votre croix la plus dure",
+        "climbCaption": "{{date}} · {{angle}}°",
+        "pyramidTitle": "Votre pyramide",
+        "pyramidSubtitle_one": "{{count}} croix par cotation",
+        "pyramidSubtitle_other": "{{count}} croix par cotation",
+        "peakOne": "La plupart de vos croix sont en {{grade}}.",
+        "peakTwo": "La plupart de vos croix sont en {{easier}} et {{harder}}.",
+        "goToTitle": "Votre bloc fétiche",
+        "goToSent_one": "Enchaîné {{count}} fois",
+        "goToSent_other": "Enchaîné {{count}} fois",
+        "lastSent": "Dernière croix le {{date}} · {{angle}}°",
+        "flashesTitle": "Vos flashs",
+        "flashes_one": "flash",
+        "flashes_other": "flashs",
+        "flashesBody_one": "Enchaînés du premier coup, sur {{count}} croix.",
+        "flashesBody_other": "Enchaînés du premier coup, sur {{count}} croix."
+      }
     },
     "profileSummary": {
       "seeAll": "Tout voir",

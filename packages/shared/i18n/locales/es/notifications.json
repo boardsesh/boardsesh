@@ -27,6 +27,7 @@
     "commentOnBoard": "{{actor}} comentó en tu plafón",
     "boardAccessRequested": "{{actor}} quiere escalar en tu plafón",
     "boardAccessApproved": "{{actor}} dijo que sí: ya puedes escalar en su plafón",
+    "logbookImportArrived": "Tu logbook ya está aquí",
     "commentOnSprayWallWithBody": "{{actor}} comentó en tu Spraywall: \"{{body}}\"",
     "commentOnSprayWall": "{{actor}} comentó en tu Spraywall",
     "commentOnGymWithBody": "{{actor}} comentó en tu rocódromo: \"{{body}}\"",
@@ -132,7 +133,10 @@
     "requestTitle": "Solicitudes",
     "requestAnonymous": "Alguien",
     "followRequestBody": "{{name}} quiere seguirte",
-    "boardAccessRequestBody": "{{name}} quiere escalar en tu plafón"
+    "boardAccessRequestBody": "{{name}} quiere escalar en tu plafón",
+    "logbookArrivedTitle": "Tu logbook de {{brand}} ya está aquí",
+    "logbookArrivedBody_one": "Llegó {{count}} encadene.",
+    "logbookArrivedBody_other": "Llegaron {{count}} encadenes."
   },
   "setupChange": {
     "now": "Ahora {{setup}}",

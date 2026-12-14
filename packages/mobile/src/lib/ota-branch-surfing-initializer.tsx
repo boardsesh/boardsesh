@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { reportHandledError } from '../../lib/error-reporting';
-import { setOtaBranchSurfingState } from '../../lib/ota-branch-surfing-state';
-import { isSurfingBuildForThisLaunch, runChannelOverrideCleanupOnce } from '../../lib/ota-channel-override-cleanup-run';
+import { reportHandledError } from './error-reporting';
+import { setOtaBranchSurfingState } from './ota-branch-surfing-state';
+import { isSurfingBuildForThisLaunch, runChannelOverrideCleanupOnce } from './ota-channel-override-cleanup-run';
 
 /**
- * Resolves, once per launch, whether this binary can Branch Surf and whether the legacy channel
- * override cleanup has settled, and publishes both for the QA launch gate and the user drawer.
- * Mounted once by the root layout.
+ * Clears a legacy channel override on a Branch Surfing build and publishes
+ * whether this launch is ready for it (`ota-branch-surfing-state.ts`). Renders
+ * nothing; mounted once at the app root.
  */
 export function OtaBranchSurfingInitializer() {
   // Fingerprint-bound required headers distinguish Branch Surfing-capable

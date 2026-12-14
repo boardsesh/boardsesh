@@ -4,9 +4,9 @@ import { MoreForm } from '../../MoreForm';
 import { useMovableFormRows } from '../../section-layout/use-movable-form-rows';
 import { normaliseStartupScreen } from '../../../lib/app-entry-route';
 import { hapticSelection } from '../../../lib/haptics';
-import type { HomeSectionId } from '../../../lib/home-sections';
 import { trackSettingChanged } from '../../../lib/settings-analytics';
 import { useSetting, type StartupScreen } from '../../../settings';
+import type { HomeCustomizeRowId } from '../../../lib/home-sections';
 import { useHomeSectionControls } from '../../home/use-home-section-controls';
 import { buildHomeSettingsModel } from './home-settings-model';
 
@@ -47,7 +47,7 @@ export function HomeSettingsScreen() {
   } = useHomeSectionControls();
   // The native form's switch has no buzz of its own, unlike the sheet's.
   const onSectionChange = useCallback(
-    (sectionId: HomeSectionId, visible: boolean) => {
+    (sectionId: HomeCustomizeRowId, visible: boolean) => {
       hapticSelection();
       onVisibleChange(sectionId, visible);
     },

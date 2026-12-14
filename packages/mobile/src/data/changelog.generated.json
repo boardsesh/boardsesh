@@ -1,6 +1,14 @@
 {
-  "generatedAt": "2026-12-14T10:14:24.916Z",
+  "generatedAt": "2026-12-14T18:53:17.263Z",
   "entries": [
+    {
+      "prNumber": 8685,
+      "category": "fixed",
+      "title": "Done, Cancel and Connect buttons now sit in the top bar on the MoonBoard import, crew join and other sheets, where iOS puts them.",
+      "mergedAt": "2026-12-14T18:47:59Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8685",
+      "body": "The analytics question on first launch keeps Allow and No thanks together at the bottom of the screen."
+    },
     {
       "prNumber": 8676,
       "category": "new",

@@ -11,14 +11,18 @@ import type { FeaturedSends } from './featured-sends';
 type ResponseContext = {
   /** The viewer is the profile's owner. */
   isOwner: boolean;
+  /** Owner only: any tick in the whole logbook came from another app. Null for everyone else. */
+  hasImportedTicks: boolean | null;
   featured: FeaturedSends;
   art: ReadonlyMap<string, TopSendArt>;
 };
 
-function totalsFor(totals: ProfileTotals, isOwner: boolean): ProfileTotalsResponse {
+function totalsFor(totals: ProfileTotals, hasImportedTicks: boolean | null): ProfileTotalsResponse {
   // Whether a climber imported their logbook is theirs to know: it says which
-  // other apps they use, and nothing on someone else's profile needs it.
-  return { ...totals, hasImportedTicks: isOwner ? totals.hasImportedTicks : null };
+  // other apps they use, and nothing on someone else's profile needs it. It is
+  // the account's answer, not the scope's: the builders' own flag only sees the
+  // ticks in scope, so an empty month would read as "nothing imported".
+  return { ...totals, hasImportedTicks };
 }
 
 function topSendFor(send: ProfileTopSend, art: ReadonlyMap<string, TopSendArt>): ProfileTopSendResponse {
@@ -35,7 +39,7 @@ function recapFor(recap: ProfileRecap, context: ResponseContext): ProfileRecapRe
   const { isOwner, featured, art } = context;
   return {
     ...recap,
-    totals: totalsFor(recap.totals, isOwner),
+    totals: totalsFor(recap.totals, context.hasImportedTicks),
     topSend: featured.recapTopSend ? topSendFor(featured.recapTopSend, art) : null,
     sessions: recap.sessions.map((session, index) => ({
       ...session,
@@ -48,7 +52,7 @@ function recapFor(recap: ProfileRecap, context: ResponseContext): ProfileRecapRe
 export function toProfileSummaryResponse(summary: ProfileSummary, context: ResponseContext): ProfileSummaryResponse {
   return {
     ...summary,
-    totals: totalsFor(summary.totals, context.isOwner),
+    totals: totalsFor(summary.totals, context.hasImportedTicks),
     topSends: context.featured.topSends.map((send) => topSendFor(send, context.art)),
     recap: summary.recap ? recapFor(summary.recap, context) : null,
   };

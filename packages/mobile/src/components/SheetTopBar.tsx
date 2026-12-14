@@ -1,19 +1,17 @@
 import { LargeContentViewer } from './LargeContentViewer';
-// The one top bar for a sheet's actions: leading Cancel / close / back, a
-// centred title, and a trailing confirm. Passed through `ModalSheet` / `Sheet`'s
-// `header` slot, which sits above the body and outside its scroll, so the bar
-// never moves with the keyboard, the bottom inset or error text. See
-// docs/mobile/mobile-sheets-vs-routes.md, "Where actions go".
+// The one top bar for a sheet's actions: leading Cancel / close / back, a centred title, and a
+// trailing confirm. Passed through `ModalSheet` / `Sheet`'s `header` slot, which sits above the
+// body and outside its scroll, so the bar never moves with the keyboard, the bottom inset or error
+// text. See docs/mobile/mobile-sheets-vs-routes.md, "Where actions go".
 //
 // Generalised from TickSheetHeader, which keeps its own grade-bar design.
 //
-// The title yields, the actions never do (HIG). Both flanks keep their natural
-// width (`flexShrink: 0`) and the title takes what is left, truncating when it
-// runs out. To centre the title while there is room, a spacer on the narrower
-// flank's side makes up the difference between the two measured flank widths.
-// The spacer gives way first when room runs short, so a long title goes
-// off-centre before it truncates. Only the title can move when the flanks
-// measure; the actions sit at the edges from the first frame.
+// The title yields, the actions never do (HIG). Both flanks keep their natural width
+// (`flexShrink: 0`) and the title takes what is left, truncating when it runs out. To centre the
+// title while there is room, a spacer on the narrower flank's side makes up the difference between
+// the two measured flank widths. The spacer gives way first when room runs short, so a long title
+// goes off-centre before it truncates. Only the title can move when the flanks measure; the
+// actions sit at the edges from the first frame.
 import React, { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useSheetPresentation } from './sheet-presentation-context';
 import { Platform, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
@@ -72,15 +70,14 @@ type SheetTopBarLeadingBase = {
 /** The leading way out of a sheet or screen. */
 export type SheetTopBarLeading = SheetTopBarLeadingBase & {
   /**
-   * `close` is an xmark in a filled circle: leaving loses nothing (the iOS 26
-   * system sheets use it). `cancel` is the word "Cancel": leaving throws away an
-   * edit. `back` is a chevron, for step two onward of a multi-step sheet.
+   * `close` is an xmark in a filled circle: leaving loses nothing (the iOS 26 system sheets use
+   * it). `cancel` is the word "Cancel": leaving throws away an edit. `back` is a chevron, for step
+   * two onward of a multi-step sheet.
    */
   kind: 'cancel' | 'close' | 'back';
   /**
-   * The word `cancel` shows instead of "Cancel", for a leading decline that is
-   * still a way out: onboarding's "Not now" or "Skip for now". Ignored by the
-   * glyphs.
+   * The word `cancel` shows instead of "Cancel", for a leading decline that is still a way out:
+   * onboarding's "Not now" or "Skip for now". Ignored by the glyphs.
    */
   label?: string;
 };
@@ -133,6 +130,8 @@ export type SheetTopBarTrailing = {
   accessibilityLabel?: string;
   /** Why the action is the way it is, e.g. why it is disabled. */
   accessibilityHint?: string;
+  /** Defaults to `sheet-top-bar-trailing`; set it where a flow test taps this action. */
+  testID?: string;
 };
 
 type SheetTopBarProps = {
@@ -227,6 +226,7 @@ export const SheetTopBarTrailingButton = React.memo(function SheetTopBarTrailing
   icon,
   accessibilityLabel,
   accessibilityHint,
+  testID = 'sheet-top-bar-trailing',
 }: SheetTopBarTrailing) {
   const { systemColors, brandColors, variant, spacing } = useTheme();
   const spec = topBarFor(variant);
@@ -249,7 +249,7 @@ export const SheetTopBarTrailingButton = React.memo(function SheetTopBarTrailing
   if (look.glyph) {
     return (
       <TopBarConfirmGlyph
-        testID="sheet-top-bar-trailing"
+        testID={testID}
         spinnerTestID="sheet-top-bar-spinner"
         glyph={look.glyph}
         fillColor={look.fillColor}
@@ -285,7 +285,7 @@ export const SheetTopBarTrailingButton = React.memo(function SheetTopBarTrailing
 
   return (
     <PressableSurface
-      testID="sheet-top-bar-trailing"
+      testID={testID}
       onPress={handlePress}
       disabled={inert}
       feedback="opacity"

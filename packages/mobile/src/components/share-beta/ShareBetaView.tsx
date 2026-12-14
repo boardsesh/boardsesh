@@ -10,9 +10,9 @@ import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { AccessibleTextInput as TextInput } from '../AccessibleTextInput';
 import { ActivityIndicator } from '../ActivityIndicator';
-import { Button } from '../Button';
 import { ChromeIconButton, useChromeIconButtonSize } from '../ChromeIconButton';
 import { Icon } from '../Icon';
+import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
 export function ShareBetaView({
   isAuthenticated,
@@ -67,12 +67,16 @@ export function ShareBetaView({
   if (!isAuthenticated) {
     return (
       <View style={containerStyle}>
+        <SheetTopBar
+          title=""
+          leading={{ kind: 'close', onPress: onClose, accessibilityLabel: t('mobile.betaVideos.shareClose') }}
+          trailing={{ kind: 'forward', label: t('mobile.betaVideos.shareSignInButton'), onPress: onSignIn }}
+        />
         <View style={styles.centered}>
           <Icon name="person" size={40} color={systemColors.secondaryLabel} />
           <Text variant="title3" style={styles.centeredText}>
             {t('mobile.betaVideos.shareSignIn')}
           </Text>
-          <Button title={t('mobile.betaVideos.shareSignInButton')} variant="filled" size="large" onPress={onSignIn} />
         </View>
       </View>
     );

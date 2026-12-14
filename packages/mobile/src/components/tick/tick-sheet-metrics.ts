@@ -9,7 +9,13 @@ import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
 // lined up. Two vertical seams, no exceptions: labels start at TICK_GUTTER,
 // every control starts at TICK_CONTROL_ORIGIN.
 import { spacing } from '../../theme/tokens';
-import { glassSize } from '../../theme/layout';
+import {
+  BOTTOM_ACTION_ERROR_SLOT_HEIGHT,
+  BOTTOM_ACTION_HEIGHT,
+  BOTTOM_ACTION_LABEL_HEIGHT,
+  BOTTOM_ACTION_MAX_FONT_SCALE,
+  bottomActionHeight,
+} from '../bottom-action-metrics';
 
 /** The single horizontal gutter for every tick row, header and destructive row. */
 export const TICK_GUTTER = spacing[4]; // 16
@@ -50,53 +56,24 @@ export const TICK_DETAILS_ROW_HEIGHT = 48;
 /** Sheet header (grade identity bar + title + meta + close disc). */
 export const TICK_HEADER_HEIGHT = 56;
 
-/** The pinned action row: the standard 48pt control, not the 56pt hero. At 56
- *  the two buttons and their 17pt labels outweighed the form they finish. The
- *  buttons render at `.regular` control size so both sit below the pin and fill
- *  it to one height (#5663). */
-export const TICK_ACTION_HEIGHT = glassSize.standard; // 48
+// The pinned action row is a BottomActionBar; its geometry lives with the bar
+// (bottom-action-metrics.ts). The tick names stay for the rows that line up
+// with it, such as the rest timer's transport buttons.
 
-/** How far the action labels grow with the OS text size. The buttons pass it as
- *  `maxFontSizeMultiplier` (a SwiftUI Dynamic Type cap on iOS) and
- *  `tickActionHeight` stops growing at the same point, so a label never outgrows
- *  its pinned height. 1.3 is the iOS `xxLarge` step (21pt body). */
-export const TICK_ACTION_MAX_FONT_SCALE = 1.3;
+/** The pinned action row's button height: the standard 48pt control. */
+export const TICK_ACTION_HEIGHT = BOTTOM_ACTION_HEIGHT;
 
-/** How much of TICK_ACTION_HEIGHT is label rather than the native control's own
- *  padding. Only the label grows with the OS text scale — a SwiftUI/Compose
- *  button's padding is fixed — so a scaled action height adds the growth of this
- *  one line and nothing else.
- *
- *  Approximate, and deliberately one number for both platforms: an iOS `body`
- *  line is 17pt at the system 1.29 leading (~22) and a Compose `bodyLarge` line
- *  is 24sp, so Android under-grows by ~2dp per full step of scale. The button is
- *  exactly this tall either way; the slack is padding, not a clipped label. A
- *  per-platform constant would buy those 2dp at the cost of two numbers that can
- *  drift apart. */
-export const TICK_ACTION_LABEL_HEIGHT = 22;
+/** How far the action labels grow with the OS text size. */
+export const TICK_ACTION_MAX_FONT_SCALE = BOTTOM_ACTION_MAX_FONT_SCALE;
 
-/**
- * The action row's button height at a given OS text scale.
- *
- * The row pins ONE height across both buttons because the tonal Attempt and the
- * filled Send are different native controls: each derives its own padding, so
- * left to measure themselves they land ~7pt apart and the row reads crooked.
- * The pin has to hold at every text scale — a button that only sometimes carries
- * a height would flip `Host`'s `matchContents` mid-life, and the axis it stops
- * measuring is the axis nothing else sizes.
- *
- * Never below TICK_ACTION_HEIGHT, the floor, and never above its height at
- * TICK_ACTION_MAX_FONT_SCALE, where the labels stop growing.
- */
-export function tickActionHeight(fontScale: number): number {
-  const labelScale = Math.min(Math.max(1, fontScale), TICK_ACTION_MAX_FONT_SCALE);
-  return Math.round(TICK_ACTION_HEIGHT + TICK_ACTION_LABEL_HEIGHT * (labelScale - 1));
-}
+/** How much of TICK_ACTION_HEIGHT is label rather than the control's own padding. */
+export const TICK_ACTION_LABEL_HEIGHT = BOTTOM_ACTION_LABEL_HEIGHT;
 
-/** Always-reserved height of the action bar's error slot. Reserved even when
- *  empty so a failed save prints its reason without moving the buttons under
- *  the climber's thumb. One `footnote` line. */
-export const TICK_ERROR_SLOT_HEIGHT = 18;
+/** The action row's button height at a given OS text scale. */
+export const tickActionHeight = bottomActionHeight;
+
+/** Always-reserved height of the action bar's error slot. */
+export const TICK_ERROR_SLOT_HEIGHT = BOTTOM_ACTION_ERROR_SLOT_HEIGHT;
 
 /** Trailing inset on a bleeding rail row, so the last chip stops short of the
  *  screen edge and the rail reads as scrollable rather than clipped. */

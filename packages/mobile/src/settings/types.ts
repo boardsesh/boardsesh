@@ -7,55 +7,24 @@ import type { ClimbListLayoutPreference } from '../components/climb-list-thumbna
 import type { SupportCardRecord } from '../lib/support-asks';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { KeepLightingChoice } from '../lib/keep-lighting';
+import type {
+  OwnedSprayWallPinLedger,
+  PlaylistPublishNudgeAccount,
+  RememberedSprayWallArchive,
+  StoredDiscoverScope,
+  StoredListSort,
+  StoredPlaylistSearchRecent,
+} from './stored-values';
 
-/** What `offlineSprayWallArchiveV1` keeps per archived wall. */
-export type RememberedSprayWallArchive = {
-  archivedAt: string;
-  replacedByWallUuid: string | null;
-};
-
-/** What `offlineOwnedSprayWallsV1` keeps: whose walls, and which ones were pinned. */
-export type OwnedSprayWallPinLedger = {
-  userId: string;
-  wallUuids: string[];
-};
-
-/**
- * One entry of Discover's recent playlist searches (#8387): a query searched
- * again on tap, or a playlist or climber opened again on tap. Only what the
- * row draws is kept, so a tap never needs a request to show the row.
- */
-export type StoredPlaylistSearchRecent =
-  | { kind: 'query'; query: string }
-  | { kind: 'playlist'; uuid: string; name: string; creatorName: string; color?: string | null; icon?: string | null }
-  | { kind: 'climber'; userId: string; displayName: string; avatarUrl?: string | null };
-
-/** One board's widened Discover scope in `discoverScopesV1`. Values are validated on read. */
-export type StoredDiscoverScope = {
-  /** `boardType:layoutId`. */
-  boardKey: string;
-  /** 'brand' or 'all'; the layout default is never stored. */
-  width: string;
-};
-
-/** One remembered list sort in `playlistSortsV1`. Values are validated on read. */
-export type StoredListSort = {
-  listKey: string;
-  sortBy: string;
-  sortOrder: string;
-};
-
-/**
- * One account's answers to the "Share it?" card on its own private playlists
- * (`playlistPublishNudgeV1`). Values are validated on read.
- */
-export type PlaylistPublishNudgeAccount = {
-  userId: string;
-  /** Playlists the card has shown on, newest last and capped. */
-  shownPlaylistUuids: string[];
-  /** "Not now" taps, across every playlist. Two and the card stops. */
-  notNowCount: number;
-};
+// Re-exported so `settings/types` stays the one import for a setting's value shape.
+export type {
+  OwnedSprayWallPinLedger,
+  PlaylistPublishNudgeAccount,
+  RememberedSprayWallArchive,
+  StoredDiscoverScope,
+  StoredListSort,
+  StoredPlaylistSearchRecent,
+} from './stored-values';
 
 /** The tab an ordinary launch opens on (Settings › Home, #6289). */
 export type StartupScreen = 'climbs' | 'home';
@@ -407,6 +376,11 @@ export type AppSettings = {
   /** Accounts that closed the Profile import hint here, newest last, capped (`lib/profile-summary/import-hint.ts`). */
   profileImportHintDismissedBy: string[];
   /**
+   * Customize Home's "Your logbook import" switch: the card while an import
+   * copies and once it lands. Only offered with `logbook-import-onboarding` on.
+   */
+  homeLogbookImportCardShown: boolean;
+  /**
    * Which Discover shelves show, and in what order (#6726). `null` means the
    * defaults. In this store for the same reason as Home's: a hidden shelf never
    * mounts, so its queries never start. Read and written ONLY by
@@ -490,6 +464,8 @@ export type AppSettings = {
    * `lib/playlists/playlist-publish-nudge.ts`. Kept through sign-out.
    */
   playlistPublishNudgeV1: { accounts: PlaylistPublishNudgeAccount[] } | null;
+  /** No logbook offer read for this account before `until` (epoch ms); see logbook-offer-snooze.ts. */
+  logbookOfferNoneUntilV1: { userId: string; until: number } | null;
 };
 
 export type SettingsKey = keyof AppSettings;

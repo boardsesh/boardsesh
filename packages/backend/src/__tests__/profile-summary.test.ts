@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import * as dbSchema from '@boardsesh/db/schema';
+import type { ProfileSummaryInput } from '@boardsesh/shared-schema/generated';
 import { db } from '../db/client';
 import { tickQueries } from '../graphql/resolvers/ticks/queries';
 import {
@@ -198,6 +199,30 @@ describe('profileSummary scope', () => {
     // The hard send and its attempt, the redrafted and the hidden climbs. The
     // setter's draft has no layout the climber may see, so no layout filter keeps it.
     expect(kilterLayout.totals).toMatchObject({ ticks: 4, sends: 3 });
+  });
+
+  it('answers "anything imported" for the whole account, whatever the scope', async () => {
+    // The only imported ticks are the Tension Aurora twins in March 2026. A Kilter-only scope, a
+    // month with no ticks at all (which falls back to all time) and a year with sends all ask
+    // the same account-wide question: the import hint must not appear for an empty month.
+    const scopes: Array<[string, ProfileSummaryInput]> = [
+      ['a board with only native ticks', { period: 'allTime', boardType: 'kilter' }],
+      ['a month with only native ticks', { period: 'month', month: '2026-03', boardType: 'kilter' }],
+      ['an empty month', { period: 'month', month: '2025-01' }],
+    ];
+    for (const [label, input] of scopes) {
+      const summary = await profileSummaryFor(OWNER, input, OWNER);
+      expect({ label, imported: summary.totals.hasImportedTicks }).toEqual({ label, imported: true });
+    }
+    // Still the owner's alone.
+    const visited = await profileSummaryFor(OWNER, { period: 'allTime', boardType: 'kilter' }, FRIEND);
+    expect(visited.totals.hasImportedTicks).toBeNull();
+    expect(visited.recap?.totals.hasImportedTicks ?? null).toBeNull();
+  });
+
+  it('says nothing was imported for a climber who only ever logged here', async () => {
+    const summary = await profileSummaryFor(SETTER, ALL_TIME, SETTER);
+    expect(summary.totals.hasImportedTicks).toBe(false);
   });
 
   it('rejects a malformed month instead of guessing one', async () => {
