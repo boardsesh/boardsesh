@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { randomBytes, randomUUID } from 'node:crypto';
-import { createServer, type Server } from 'node:http';
+import { startCredentialProofServer } from './credential-proof-server';
 import { hash } from 'bcryptjs';
 import { eq } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
@@ -15,18 +15,13 @@ import {
   authCredentialLineage,
   authSubjectCutoffs,
   authSecurityMutationEvents,
-  verificationTokens,
 } from '@boardsesh/db/schema';
 import { createEnvironment } from '../../backend/src/auth/authority/__tests__/environment';
 import {
   prepareProjectionUnderUsersTableLock,
   reserveEnforcedEmail,
 } from '../../backend/src/auth/current-store/email-reservations';
-import { handleCurrentStoreWebSignOut } from '../../backend/src/handlers/current-store-web-signout';
-import { handleCurrentStoreWebAuth } from '../../backend/src/handlers/current-store-web-auth';
-import { handleCurrentStoreNativeTransfer } from '../../backend/src/handlers/current-store-native-transfer';
-import { NATIVE_TRANSFER_COMMAND_PATH } from '@boardsesh/auth-protocol/native-oauth-transfer';
-import { handleCurrentStoreWebOAuth } from '../../backend/src/handlers/current-store-web-oauth';
+import { registerTransferProofs } from './browser-transfer-proofs';
 import { recordSecurityMutation } from '../../backend/src/auth/current-store/security-mutations';
 import { lockEnforcedProjection } from '../../backend/src/auth/current-store/foundation-context';
 import { readFirstPartySession } from '../../backend/src/auth/authority/session-reader';
@@ -109,9 +104,7 @@ vi.mock('../app/lib/auth/admitted-session.server', async (original) => ({
 }));
 import { GET as mountedNativeCallback } from '../app/api/auth/native/callback/route';
 import { authOptions } from '../app/lib/auth/auth-options';
-import * as mountedAuthRoute from '../app/api/auth/[...nextauth]/route';
-import { CookieJar, callRoute, patchNextRequestIo } from './route-harness';
-import { issueNativeOAuthTransferToken, nativeOAuthTransferSpentMarker } from '../app/lib/auth/native-oauth-transfer';
+import { patchNextRequestIo } from './route-harness';
 import {
   createPasswordCommandClient,
   AuthBackendUnavailableError,
@@ -131,7 +124,7 @@ vi.mock('../app/lib/auth/credential-admission.server', async (original) => ({
   },
 }));
 
-let server: Server;
+let server: Awaited<ReturnType<typeof startCredentialProofServer>>;
 let origin: string;
 const secret = 'synthetic-web-backend-proof-secret';
 const rpcSecret = 'synthetic-web-private-proof-rpc-secret-6975';
@@ -197,48 +190,8 @@ describe('real backend RPC → real web JWT callback → encrypted cookie admiss
         .where(eq(authEmailProjection.projectionId, projectionId));
     });
     patchNextRequestIo();
-    server = createServer((request, response) => {
-      if (request.url === NATIVE_TRANSFER_COMMAND_PATH) {
-        holder.nativeTransferRequests += 1;
-        let database = environment.database;
-        if (holder.nativeTransferUnavailable) {
-          database = Object.create(environment.database) as typeof environment.database;
-          database.transaction = async () => {
-            throw new Error('Synthetic private SQL unavailable');
-          };
-        }
-        if (holder.dropNativeTransferReply) {
-          holder.dropNativeTransferReply = false;
-          response.end = () => {
-            response.destroy();
-            return response;
-          };
-        }
-        void handleCurrentStoreNativeTransfer(request, response, database).catch(() => {
-          response.destroy();
-        });
-        return;
-      }
-      const dispatchCredentialRequest = () => {
-        if (request.url?.includes('/web-oauth/v1/')) {
-          return handleCurrentStoreWebOAuth(request, response, environment.database);
-        }
-        if (request.url?.endsWith('/signout')) {
-          return handleCurrentStoreWebSignOut(request, response, environment.database);
-        }
-        return handleCurrentStoreWebAuth(request, response, environment.database);
-      };
-      void dispatchCredentialRequest().catch(() => {
-        response.writeHead(500);
-        response.end();
-      });
-    });
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-    const address = server.address();
-    if (!address || typeof address === 'string') {
-      throw new Error('Missing owned server address');
-    }
-    origin = `http://127.0.0.1:${address.port}`;
+    server = await startCredentialProofServer(environment.database, holder);
+    origin = server.origin;
   });
   beforeEach(() => {
     holder.routeCredential = undefined;
@@ -267,7 +220,7 @@ describe('real backend RPC → real web JWT callback → encrypted cookie admiss
   });
   afterAll(async () => {
     if (server) {
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await server.close();
     }
     await environment?.close();
   });
@@ -710,169 +663,12 @@ describe('real backend RPC → real web JWT callback → encrypted cookie admiss
     },
   );
 
-  describe('actual private transfer HTTP and mounted App Router publication', () => {
-    async function publish(transferToken: string) {
-      const jar = new CookieJar();
-      const csrf = await callRoute(mountedAuthRoute, '/api/auth/csrf');
-      jar.apply(csrf);
-      const { csrfToken } = (await csrf.json()) as { csrfToken: string };
-      const response = await callRoute(mountedAuthRoute, '/api/auth/callback/native-oauth', {
-        cookie: jar.header(),
-        form: { transferToken, csrfToken, json: 'true', callbackUrl: 'http://localhost:3000/' },
-      });
-      jar.apply(response);
-      const cookie = jar.get('next-auth.session-token');
-      return { response, cookie, claims: cookie ? await decode({ token: cookie, secret }) : null };
-    }
-    async function markerRows(transferToken: string) {
-      const marker = nativeOAuthTransferSpentMarker(transferToken);
-      if (!marker) {
-        throw new Error('Synthetic signed transfer marker unavailable');
-      }
-      return environment.database
-        .select()
-        .from(verificationTokens)
-        .where(eq(verificationTokens.identifier, marker.identifier));
-    }
-    it.each([true, false])(
-      'publishes the exact source proof through real HTTP with unknown age=%s',
-      async (unknownAge) => {
-        const accepted = await signIn();
-        const source = {
-          ...accepted.proof,
-          authenticatedAt: unknownAge ? null : new Date(Date.now() - 3_600_000).toISOString(),
-          linkGuarded: !unknownAge,
-          requiresAccountCutoff: true as const,
-        };
-        const transferToken = issueNativeOAuthTransferToken({
-          userId: accepted.id,
-          nextPath: '/',
-          credentialProof: source,
-        });
-        const { response, cookie, claims } = await publish(transferToken);
-        expect(response.status).toBe(200);
-        expect(holder.nativeTransferRequests).toBe(1);
-        expect(claims).toMatchObject({
-          sub: accepted.id,
-          authSessionId: source.authSessionId,
-          gen: source.generation,
-          legacy_no_sid: true,
-        });
-        if (unknownAge) {
-          expect(claims).not.toHaveProperty('auth_time');
-          expect(claims).not.toHaveProperty('link_guarded');
-        } else {
-          expect(claims).toMatchObject({
-            auth_time: Math.floor(Date.parse(source.authenticatedAt!) / 1000),
-            link_guarded: true,
-          });
-        }
-        if (!cookie) {
-          throw new Error('Mounted route did not publish its accepted cookie');
-        }
-        expect(
-          (await readFirstPartySession(environment.database, { kind: 'legacy-jwe', credential: cookie, secret }))
-            .status,
-        ).toBe('admitted');
-        expect(await markerRows(transferToken)).toHaveLength(1);
-      },
-    );
-    it('refuses a stale signed generation after reset without publishing a cookie', async () => {
-      const accepted = await signIn();
-      const transferToken = issueNativeOAuthTransferToken({
-        userId: accepted.id,
-        nextPath: '/',
-        credentialProof: accepted.proof,
-      });
-      await environment.database.transaction(async (transaction) => {
-        await lockEnforcedProjection(transaction, authority);
-        await transaction.select().from(users).where(eq(users.id, accepted.id)).for('update');
-        await recordSecurityMutation(transaction, {
-          ...authority,
-          userId: accepted.id,
-          operationId: randomUUID(),
-          expectedGeneration: 0,
-          kind: 'password-reset',
-          domains: ['first-party', 'partner'],
-        });
-      });
-      const { response, cookie } = await publish(transferToken);
-      expect(response.status).toBe(401);
-      expect(cookie).toBeUndefined();
-      expect(response.headers.getSetCookie()).toEqual([]);
-      expect(holder.nativeTransferRequests).toBe(1);
-      expect(await markerRows(transferToken)).toHaveLength(1);
-    });
-    it('keeps an injected transaction failure retryable over real HTTP without a cookie or legacy fallback', async () => {
-      const accepted = await signIn();
-      const transferToken = issueNativeOAuthTransferToken({
-        userId: accepted.id,
-        nextPath: '/',
-        credentialProof: accepted.proof,
-      });
-      holder.nativeTransferUnavailable = true;
-      const { response, cookie } = await publish(transferToken);
-      expect(response.status).toBe(503);
-      expect(cookie).toBeUndefined();
-      expect(response.headers.getSetCookie()).toEqual([]);
-      expect(holder.nativeTransferRequests).toBe(1);
-      expect(await markerRows(transferToken)).toEqual([]);
-      holder.nativeTransferUnavailable = false;
-      expect((await publish(transferToken)).response.status).toBe(200);
-    });
-    it('keeps another owner signing in after repeated public replays exhaust the first owner budget', async () => {
-      const first = await signIn();
-      const second = await signIn();
-      const transferToken = issueNativeOAuthTransferToken({
-        userId: first.id,
-        nextPath: '/',
-        credentialProof: first.proof,
-      });
-      const secondToken = issueNativeOAuthTransferToken({
-        userId: second.id,
-        nextPath: '/',
-        credentialProof: second.proof,
-      });
-      const jar = new CookieJar();
-      const csrf = await callRoute(mountedAuthRoute, '/api/auth/csrf');
-      jar.apply(csrf);
-      const { csrfToken } = (await csrf.json()) as { csrfToken: string };
-      const proxy = (token: string) =>
-        callRoute(mountedAuthRoute, '/api/auth/callback/native-oauth', {
-          cookie: jar.header(),
-          form: { transferToken: token, csrfToken, json: 'true', callbackUrl: 'http://localhost:3000/' },
-        });
-      expect((await proxy(transferToken)).status).toBe(200);
-      for (let replay = 1; replay < 180; replay += 1) {
-        expect((await proxy(transferToken)).status).toBe(401);
-      }
-      const target = await proxy(secondToken);
-      expect(target.status).toBe(200);
-      const differentTokenSameOwner = issueNativeOAuthTransferToken({
-        userId: first.id,
-        nextPath: '/settings',
-        credentialProof: first.proof,
-      });
-      expect((await proxy(differentTokenSameOwner)).status).toBe(503);
-      expect(await markerRows(differentTokenSameOwner)).toEqual([]);
-      expect(holder.nativeTransferRequests).toBe(182);
-    });
-    it('keeps a committed claim terminal when its actual HTTP reply is lost', async () => {
-      const accepted = await signIn();
-      const transferToken = issueNativeOAuthTransferToken({
-        userId: accepted.id,
-        nextPath: '/',
-        credentialProof: accepted.proof,
-      });
-      holder.dropNativeTransferReply = true;
-      const { response, cookie } = await publish(transferToken);
-      expect(response.status).toBe(503);
-      expect(cookie).toBeUndefined();
-      expect(response.headers.getSetCookie()).toEqual([]);
-      expect(holder.nativeTransferRequests).toBe(1);
-      expect(await markerRows(transferToken)).toHaveLength(1);
-      expect((await publish(transferToken)).response.status).toBe(401);
-      expect(await markerRows(transferToken)).toHaveLength(1);
-    });
+  registerTransferProofs({
+    getDatabase: () => environment.database,
+    signIn,
+    secret,
+    holder,
+    authority,
+    decodeCookie: (token) => decode({ token, secret }),
   });
 });

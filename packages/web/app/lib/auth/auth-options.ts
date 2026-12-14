@@ -2,7 +2,7 @@ import { webCredentialProofMode, webCredentialProofSchema } from '@boardsesh/aut
 import { BROWSER_SESSION_MODE_ENV, parseBrowserSessionMode } from '@boardsesh/auth-protocol/browser-session-mode';
 import type { NextAuthOptions } from 'next-auth';
 import { randomUUID } from 'node:crypto';
-import * as Sentry from '@sentry/nextjs';
+import { signInGeneration } from './sign-in-generation.server';
 import { DrizzleAdapter } from '@auth/drizzle-adapter';
 import GoogleProvider from 'next-auth/providers/google';
 import { oidcStandInWellKnown } from './oidc-stand-in.server';
@@ -39,35 +39,6 @@ applyCanonicalAuthUrl();
 // swap). Long enough that ordinary browsing never re-queries the DB, short
 // enough that out-of-band edits still surface within a few minutes.
 const PROFILE_CLAIMS_TTL_MS = 5 * 60 * 1000;
-
-/**
- * The cutoff generation a new login is stamped with: 0 when the climber has no
- * cutoff row. Rotations never call this; they keep the login's stamp. A failed
- * read also stamps 0 and lets the sign-in through: generations only rise, so a
- * low stamp can end the cookie sooner but never let it outlive a reset. For a
- * climber whose generation has moved, the backend refuses that cookie, so the
- * emission check answers 401 before any cookie is sent and the sign-in fails.
- * Each failure is reported to Sentry so a run of them (or a web role that
- * lost SELECT on the table) raises an issue instead of quietly failing sign-ins.
- */
-async function signInGeneration(userId: string): Promise<number> {
-  try {
-    const [cutoff] = await getDb()
-      .select({ generation: schema.authSubjectCutoffs.generation })
-      .from(schema.authSubjectCutoffs)
-      .where(eq(schema.authSubjectCutoffs.userId, userId))
-      .limit(1);
-    return cutoff?.generation ?? 0;
-  } catch {
-    console.warn(JSON.stringify({ event: 'auth_generation_read_unavailable', phase: 'jwt' }));
-    Sentry.captureMessage('auth_generation_read_unavailable', {
-      level: 'warning',
-      tags: { area: 'auth', phase: 'jwt' },
-      fingerprint: ['auth_generation_read_unavailable'],
-    });
-    return 0;
-  }
-}
 
 /** Any mode but `legacy` (an unknown value too) takes the generation from a backend proof only. */
 function browserSessionModeRequiresProof(): boolean {
