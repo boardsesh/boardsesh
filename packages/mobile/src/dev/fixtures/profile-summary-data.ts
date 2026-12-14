@@ -1,0 +1,91 @@
+import { buildProfileSummary, type ProfileSummary, type ProfileTickFact } from '@boardsesh/profile-stats';
+import type { LogbookPreviewEntry } from '../../components/profile/LogbookPreviewCard';
+import type { SessionPreviewEntry } from '../../components/profile/SessionsPreviewCard';
+import type { TopSendCardItem } from '../../components/profile/TopSendsShelf';
+import { STORY_BOARD, STORY_CLIMBS } from './climbs';
+import { PROFILE_STORY_NOW, emptyFacts, establishedFacts, typicalFacts } from './profile-summary-facts';
+
+// Climbs with a handful of holds read best at card size.
+const ART_CLIMBS = [0, 1, 4, 2, 3].map((index) => STORY_CLIMBS[index]);
+
+const isSend = (fact: ProfileTickFact) => fact.status !== 'attempt';
+const dateOf = (fact: ProfileTickFact) => fact.climbedAt.slice(0, 10);
+
+export type ProfileStoryFixture = {
+  perspective: 'self' | 'other';
+  summary: ProfileSummary;
+  topSends: TopSendCardItem[];
+  logbook: LogbookPreviewEntry[];
+  sessions: SessionPreviewEntry[];
+  followers: number;
+  following: number;
+  importHint: boolean;
+  /** Another climber's profile. */
+  identityName?: string;
+};
+
+function buildFixture(
+  facts: ProfileTickFact[],
+  perspective: 'self' | 'other',
+  extras: Pick<ProfileStoryFixture, 'followers' | 'following' | 'importHint' | 'identityName'>,
+): ProfileStoryFixture {
+  const summary = buildProfileSummary({
+    facts,
+    scope: { period: 'month' },
+    timeZone: 'UTC',
+    now: PROFILE_STORY_NOW,
+    perspective,
+  });
+  const topSends = summary.topSends.map((send, index): TopSendCardItem => {
+    const art = ART_CLIMBS[index % ART_CLIMBS.length];
+    return { ...send, frames: art.frames ?? '', sizeId: STORY_BOARD.sizeId, setIds: STORY_BOARD.setIds };
+  });
+  const newestFirst = [...facts].sort((left, right) => right.climbedAt.localeCompare(left.climbedAt));
+  const logbook = newestFirst.slice(0, 3).map((fact): LogbookPreviewEntry => ({
+    key: fact.uuid,
+    climbName: fact.climbName,
+    difficulty: fact.difficulty,
+    boardType: fact.boardType,
+    status: fact.status,
+    attemptCount: fact.attemptCount,
+    date: dateOf(fact),
+  }));
+  return { perspective, summary, topSends, logbook, sessions: sessionEntries(facts), ...extras };
+}
+
+function sessionEntries(facts: readonly ProfileTickFact[]): SessionPreviewEntry[] {
+  const dates = [...new Set(facts.map(dateOf))].sort().reverse().slice(0, 3);
+  return dates.map((date) => {
+    const inSession = facts.filter((fact) => dateOf(fact) === date);
+    const hardest = inSession
+      .filter(isSend)
+      .reduce<ProfileTickFact | null>(
+        (best, fact) =>
+          fact.difficulty !== null && (!best || fact.difficulty >= (best.difficulty ?? 0)) ? fact : best,
+        null,
+      );
+    return {
+      key: `story-session-${date}`,
+      date,
+      sends: new Set(inSession.filter(isSend).map((fact) => fact.climbUuid)).size,
+      hardest:
+        hardest && hardest.difficulty !== null
+          ? { difficulty: hardest.difficulty, boardType: hardest.boardType }
+          : null,
+    };
+  });
+}
+
+export const ESTABLISHED = buildFixture(establishedFacts(), 'self', {
+  followers: 12,
+  following: 9,
+  importHint: false,
+});
+export const TYPICAL = buildFixture(typicalFacts(), 'self', { followers: 0, following: 0, importHint: true });
+export const EMPTY = buildFixture(emptyFacts(), 'self', { followers: 0, following: 0, importHint: true });
+export const PUBLIC_CLIMBER = buildFixture(establishedFacts(), 'other', {
+  followers: 38,
+  following: 12,
+  importHint: false,
+  identityName: 'Priya Raman',
+});

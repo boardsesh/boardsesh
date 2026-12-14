@@ -8,8 +8,8 @@ import {
   weekdayOrder,
 } from '../calendar-grid';
 import { heroTemplateKey, heroTemplateValues, splitEmphasis } from '../hero-headline';
-import { modalGrades } from '../modal-grades';
-import type { VolumeHeroSentence } from '../profile-summary-types';
+import { mergeGradeRows, modalGrades } from '../modal-grades';
+import type { HeroSentence } from '@boardsesh/profile-stats';
 import { monthStartUtc, periodLabel } from '../scope-label';
 import { buildWeekBars, consistencyLine } from '../weekly-bars';
 
@@ -33,10 +33,7 @@ describe('splitEmphasis', () => {
 });
 
 describe('hero templates', () => {
-  const sentence = (
-    key: VolumeHeroSentence['key'],
-    params: Partial<VolumeHeroSentence['params']>,
-  ): VolumeHeroSentence => ({
+  const sentence = (key: HeroSentence['key'], params: Partial<HeroSentence['params']>): HeroSentence => ({
     key,
     params: { sends: 14, month: '2026-12', year: null, hardest: null, sessions: 4, climbingDays: 5, ...params },
   });
@@ -154,8 +151,25 @@ describe('calendar grid', () => {
   });
 });
 
+describe('mergeGradeRows', () => {
+  it('sums rows that read alike across boards and keeps the hardest difficulty', () => {
+    const bars = mergeGradeRows(
+      [
+        { difficulty: 24, boardType: 'kilter', sends: 5, flashes: 1 },
+        { difficulty: 22, boardType: 'kilter', sends: 4, flashes: 0 },
+        { difficulty: 23, boardType: 'tension', sends: 3, flashes: 2 },
+      ],
+      (entry) => (entry.difficulty >= 23 ? 'V4' : 'V3'),
+    );
+    expect(bars).toEqual([
+      { label: 'V4', difficulty: 24, sends: 8, flashes: 3 },
+      { label: 'V3', difficulty: 22, sends: 4, flashes: 0 },
+    ]);
+  });
+});
+
 describe('modalGrades', () => {
-  const row = (difficulty: number, sends: number) => ({ difficulty, sends, flashes: 0 });
+  const row = (difficulty: number, sends: number) => ({ label: `V${difficulty}`, difficulty, sends, flashes: 0 });
 
   it('picks the two grades with the most sends, easier first', () => {
     const result = modalGrades([row(28, 3), row(26, 9), row(24, 38), row(22, 44), row(20, 32)]);

@@ -1,5 +1,5 @@
 import { barShare } from './bar-scale';
-import type { ProfileConsistency, WeekVolume } from './profile-summary-types';
+import type { ProfileConsistency, ProfileWeekEntry } from '@boardsesh/profile-stats';
 
 export type WeekBar = {
   weekStart: string;
@@ -14,7 +14,7 @@ export type WeekBar = {
 /** One send is still a visible bar next to a busy week. */
 export const WEEK_BAR_MIN_SHARE = 0.12;
 
-export function buildWeekBars(weeks: readonly WeekVolume[]): { bars: WeekBar[]; max: number } {
+export function buildWeekBars(weeks: readonly ProfileWeekEntry[]): { bars: WeekBar[]; max: number } {
   const max = weeks.reduce((best, week) => Math.max(best, week.sends), 0);
   const bars = weeks.map((week, index): WeekBar => {
     const month = week.weekStart.slice(0, 7);
@@ -38,7 +38,7 @@ export type ConsistencyLine = 'none' | 'back' | 'one' | 'many';
  */
 export function consistencyLine(
   consistency: ProfileConsistency,
-  weeks: readonly Pick<WeekVolume, 'climbingDays'>[],
+  weeks: readonly Pick<ProfileWeekEntry, 'climbingDays'>[],
 ): ConsistencyLine {
   if (consistency.activeWeeks <= 0) {
     return 'none';

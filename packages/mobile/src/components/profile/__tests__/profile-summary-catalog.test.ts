@@ -5,7 +5,7 @@ import { SUPPORTED_LOCALES } from '@boardsesh/i18n';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { headlineTemplate } from '../hero-headline-text';
 import { heroTemplateValues, splitEmphasis, type HeroTemplateKey } from '../hero-headline';
-import type { VolumeHeroSentence } from '../profile-summary-types';
+import type { HeroSentence } from '@boardsesh/profile-stats';
 
 const LOCALES_DIR = join(__dirname, '..', '..', '..', '..', '..', 'shared', 'i18n', 'locales');
 
@@ -28,7 +28,7 @@ const COUNT_KEYS = {
   sessions: 'mobile.profileSummary.counts.sessions',
 } as const;
 
-const SENTENCE: VolumeHeroSentence = {
+const SENTENCE: HeroSentence = {
   key: 'hero.self.month',
   params: { sends: 14, month: '2026-12', year: 2026, hardest: null, sessions: 4, climbingDays: 5 },
 };

@@ -24,6 +24,8 @@ export type ProfileTopChromeViewProps = {
   /** Selected sub-tab; drives the segmented control's pill / the active tab. */
   activeTab: ProfileTabKey;
   onSelectTab: (key: ProfileTabKey) => void;
+  /** Leave out the sub-tab control: the one-scroll Profile (spike). */
+  hideTabs?: boolean;
   /** Report the measured chrome height so each sub-tab can inset its top padding. */
   onHeightChange: (height: number) => void;
   /** Controls below the tabs, included in the same measured header. */
@@ -61,6 +63,7 @@ function useSegmentOptions() {
 function ProfileTopChromeMaterial({
   activeTab,
   onSelectTab,
+  hideTabs,
   onHeightChange,
   children,
   scrollEdge,
@@ -75,6 +78,16 @@ function ProfileTopChromeMaterial({
   const tabOptions = useSegmentOptions();
   const { fontScale } = useWindowDimensions();
   const Tabs = fontScale > 1.3 ? ScrollableTabs : MaterialTabs;
+
+  if (hideTabs) {
+    return (
+      <MaterialTopAppBar onHeightChange={onHeightChange} scrollEdge={scrollEdge} below={children}>
+        {accountAction}
+        <MaterialAppBarTitle title={displayName || tCommon('mobile.nav.profile')} />
+        {shareAction}
+      </MaterialTopAppBar>
+    );
+  }
 
   return (
     <MaterialTopAppBar
@@ -108,6 +121,7 @@ function ProfileTopChromeMaterial({
 function ProfileTopChromeGlass({
   activeTab,
   onSelectTab,
+  hideTabs,
   onHeightChange,
   children,
   opaqueControls,
@@ -123,6 +137,22 @@ function ProfileTopChromeGlass({
   const dashboardTitle = t('metadata.dashboard.title');
   const segmentOptions = useSegmentOptions();
   const { fontScale } = useWindowDimensions();
+
+  if (hideTabs) {
+    return (
+      <CollapsingLargeTitleHeader
+        onHeightChange={onHeightChange}
+        leftActions={accountAction}
+        leftItems={leftItems}
+        rightItems={rightItems}
+        rightActions={shareAction}
+        opaqueControls={opaqueControls}
+        scrollEdge={scrollEdge}
+      >
+        {children}
+      </CollapsingLargeTitleHeader>
+    );
+  }
 
   return (
     <CollapsingLargeTitleHeader

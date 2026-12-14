@@ -56,6 +56,9 @@ export const iconMap = {
   'chevron.left.2': { ios: 'chevron.backward.2', android: 'chevron-double-left' },
   'chevron.down': { ios: 'chevron.down', android: 'chevron-down' },
   'chevron.up': { ios: 'chevron.up', android: 'chevron-up' },
+  // A pop-up button's indicator (the Profile scope menu spike).
+  'chevron.up.down': { ios: 'chevron.up.chevron.down', android: 'unfold-more-horizontal' },
+  'tray.arrow.down': { ios: 'tray.and.arrow.down', android: 'tray-arrow-down' },
   close: { ios: 'xmark', android: 'close' },
   // A search field's clear control: the system's filled circle glyph (no hand-drawn disc).
   'search.clear': { ios: 'xmark.circle.fill', android: 'close-circle' },

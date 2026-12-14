@@ -1,4 +1,4 @@
-import type { VolumeHeroSentence } from './profile-summary-types';
+import type { HeroSentence } from '@boardsesh/profile-stats';
 
 export type HeadlineRun = { text: string; tone: 'strong' | 'quiet' };
 
@@ -26,7 +26,7 @@ export type HeroTemplateKey =
   | 'hero.other.none';
 
 /** `hero.self.monthUngraded` reads like `hero.self.month`: the hero's numbers carry the grade. */
-export function heroTemplateKey(key: VolumeHeroSentence['key']): HeroTemplateKey {
+export function heroTemplateKey(key: HeroSentence['key']): HeroTemplateKey {
   return key.replace(/Ungraded$/, '') as HeroTemplateKey;
 }
 
@@ -36,7 +36,7 @@ export type HeadlineFormat = {
 };
 
 /** The values a hero template interpolates; counts come wrapped in the strong tag. */
-export function heroTemplateValues(sentence: VolumeHeroSentence, format: HeadlineFormat): Record<string, string> {
+export function heroTemplateValues(sentence: HeroSentence, format: HeadlineFormat): Record<string, string> {
   const { params } = sentence;
   const strong = (kind: 'sends' | 'days' | 'sessions', count: number) =>
     `<strong>${format.count(kind, count)}</strong>`;
