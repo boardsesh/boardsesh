@@ -11,6 +11,7 @@ vi.mock('../../../lib/logbook-prefs-store', () => ({
   saveLogbookPrefs: vi.fn(() => Promise.resolve()),
 }));
 
+import { loadLogbookPrefs } from '../../../lib/logbook-prefs-store';
 import { useLogbookFilters } from '../use-logbook-filters';
 
 // Session-only state hydrates at once, so every change commits synchronously.
@@ -204,6 +205,23 @@ describe('useLogbookFilters', () => {
     for (const handler of handlers) {
       expect(result.current[handler]).toBe(first[handler]);
     }
+  });
+
+  // Restoring your saved filters is not a change you made: no logbook event.
+  it('fires no event while your saved filters and sort restore', async () => {
+    vi.mocked(loadLogbookPrefs).mockResolvedValueOnce({
+      filters: { ...DEFAULT_LOGBOOK_FILTERS, benchmarkOnly: true, minGrade: 12 },
+      sort: logbookSortFor('grade', 'desc'),
+    });
+    const { result } = renderHook(() => useLogbookFilters({ persist: true, source: 'own_profile' }));
+    expect(result.current.hydrated).toBe(false);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.hydrated).toBe(true);
+    expect(result.current.filters).toMatchObject({ benchmarkOnly: true, minGrade: 12 });
+    expect(result.current.sort).toEqual(logbookSortFor('grade', 'desc'));
+    expect(analytics.track).not.toHaveBeenCalled();
   });
 
   it('drops a pending term on unmount', () => {

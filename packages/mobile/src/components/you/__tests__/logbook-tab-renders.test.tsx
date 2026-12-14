@@ -255,9 +255,11 @@ describe('LogbookTab list renders', () => {
   it('keeps renderItem across unrelated re-renders of the tab', async () => {
     const view = await renderTab();
     const before = list.renders.at(-1);
+    const rendersBefore = list.renders.length;
     view.rerender(createElement(LogbookTab, { userId: 'climber-1' }));
     const after = list.renders.at(-1);
-    expect(list.renders.length).toBeGreaterThan(1);
+    // The list really drew again, so the identity checks compare two renders.
+    expect(list.renders.length - rendersBefore).toBe(1);
     expect(after?.renderItem).toBe(before?.renderItem);
     expect(after?.data).toBe(before?.data);
   });
