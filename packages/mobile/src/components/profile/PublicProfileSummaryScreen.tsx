@@ -91,14 +91,27 @@ function usePublicProfileHeader(userId: string | undefined) {
   useEffect(() => () => navigation.setOptions({ headerTitleStyle: undefined }), [navigation]);
 }
 
+type PrivateProfileProps = {
+  profile: PublicUserProfile;
+  viewerId: string | undefined;
+  /**
+   * Under a floating header (the Profile tab's own chrome, as in the stories), the space it covers
+   * and whether UIKit's large-title bar tracks this scroll view. A pushed profile's opaque bar
+   * needs neither.
+   */
+  topInset?: number;
+  nativeRootHeader?: boolean;
+};
+
 /** Their name and Request to follow, over the lock: a private profile can still be asked for. */
-export function PrivateProfile({ profile, viewerId }: { profile: PublicUserProfile; viewerId: string | undefined }) {
+export function PrivateProfile({ profile, viewerId, topInset = 0, nativeRootHeader = false }: PrivateProfileProps) {
   const { t } = useTranslation('settings');
   const { systemColors } = useTheme();
   return (
     <ScrollView
       style={{ backgroundColor: systemColors.background }}
-      contentContainerStyle={styles.privateContent}
+      contentInsetAdjustmentBehavior={nativeRootHeader ? 'automatic' : 'never'}
+      contentContainerStyle={[styles.privateContent, { paddingTop: topInset }]}
       testID="public-profile-private"
     >
       <PublicProfileHeaderBlock profile={profile} instagramUrl={null} currentUserId={viewerId} />

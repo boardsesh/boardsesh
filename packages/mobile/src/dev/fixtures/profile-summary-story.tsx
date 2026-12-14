@@ -1,7 +1,9 @@
 // The one-scroll Profile for stories, under the real Profile chrome. Props only: every number comes
 // from `buildProfileSummary` over tick-fact fixtures (see profile-summary-data.ts). Every page state
 // goes through `ProfileScreenView`, the body the connected screen renders.
+import type { PrivacyRelationship, PrivacySettings } from '@boardsesh/graphql/operations/privacy';
 import type { PublicUserProfile } from '@boardsesh/shared-schema';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,6 +30,7 @@ import type { OfflineQueryReason } from '../../hooks/use-offline-query-state';
 import { DEFAULT_PROFILE_SCOPE } from '../../lib/profile-scope-store';
 import { PROFILE_SECTION_IDS, type ProfileSectionId } from '../../lib/profile-sections';
 import { useTheme } from '../../providers/theme-provider';
+import { ToastProvider } from '../../providers/toast-provider';
 import { selectByVariant } from '../../theme/variants';
 import { StoryClimbThumbnail } from '../stories/StoryClimbRow';
 import type { StoryRenderControls } from '../stories/types';
@@ -275,16 +278,18 @@ export function ProfileSummaryStory({
             nativeRootHeader={nativeRootHeader}
           />
         ) : (
-          <View style={[styles.fill, { paddingTop: topInset }]}>
-            <PrivateProfile profile={privateProfileOf(fixture)} viewerId={undefined} />
-          </View>
+          <PrivateStoryBody
+            profile={privateProfileOf(fixture)}
+            topInset={topInset}
+            nativeRootHeader={nativeRootHeader}
+          />
         )}
       </ReadableColumn>
       <ProfileTopChromeView
         hideTabs
         activeTab="progress"
         onSelectTab={noop}
-        displayName="Sam Okafor"
+        displayName={isPublic ? null : 'Sam Okafor'}
         onHeightChange={setTopInset}
         accountAction={selectByVariant(variant, {
           material: accountAction,
@@ -298,10 +303,48 @@ export function ProfileSummaryStory({
   );
 }
 
+const PRIVATE_CLIMBER_ID = 'story-private-climber';
+
+/**
+ * The placard's Follow button reads who is looking, their privacy settings and how they relate to
+ * the climber, and reports a failed request as a toast. A private client seeded with all three keeps
+ * the story off the network and shows Request to follow, the button a climber sees on a private
+ * profile they don't follow.
+ */
+function privateStoryQueryClient(): QueryClient {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  client.setQueryData(['profile'], { profile: null });
+  client.setQueryData<PrivacySettings>(['privacySettings', undefined], {
+    isPrivate: false,
+    privacyRevision: 1,
+    defaultSessionAudience: 'public',
+    anonymousOnForeignBoards: false,
+    enabled: true,
+  });
+  client.setQueryData<PrivacyRelationship>(['privacyRelationship', undefined, PRIVATE_CLIMBER_ID], {
+    userId: PRIVATE_CLIMBER_ID,
+    isPrivate: true,
+    isFollowing: false,
+    requestPending: false,
+  });
+  return client;
+}
+
+function PrivateStoryBody(props: Omit<ComponentProps<typeof PrivateProfile>, 'viewerId'>) {
+  const [queryClient] = useState(privateStoryQueryClient);
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ToastProvider>
+        <PrivateProfile {...props} viewerId={undefined} />
+      </ToastProvider>
+    </QueryClientProvider>
+  );
+}
+
 /** The private placard's profile: the fixture's climber, with their activity held back. */
 function privateProfileOf(fixture: ProfileStoryFixture): PublicUserProfile {
   return {
-    id: 'story-private-climber',
+    id: PRIVATE_CLIMBER_ID,
     displayName: fixture.identityName,
     followerCount: fixture.followers,
     followingCount: fixture.following,
