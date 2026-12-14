@@ -275,7 +275,8 @@ const { report, outcome, insertedClimbUuids } = await runMoonBoardCatalogImport(
   databaseUrl: process.env.DB_URL!, // or `client`, created with { max: 1, max_lifetime: null }
   reportPath: '/tmp/moonboard-import-report.json', // optional; the report is returned either way
 });
-if (outcome === 'completed' && !report.dryRun) {
+// Boards commit one at a time, so a run that failed later still committed these.
+if (!report.dryRun && insertedClimbUuids.length > 0) {
   await backfillMoonBoardRequiredSetIds({ databaseUrl: process.env.DB_URL!, climbUuids: insertedClimbUuids });
 }
 ```

@@ -130,7 +130,9 @@ export async function backfillMoonBoardRequiredSetIds(
 ): Promise<MoonBoardSetIdBackfillResult> {
   const logger = options.logger ?? console;
   const batchSize = options.batchSize ?? DEFAULT_BATCH_SIZE;
-  if (!Number.isInteger(batchSize) || batchSize <= 0) {
+  // Only the scoped path needs a usable size up front (it chunks in memory).
+  // The full pass passes it straight to LIMIT, exactly as the script always has.
+  if (options.climbUuids !== undefined && (!Number.isInteger(batchSize) || batchSize <= 0)) {
     throw new Error(`batchSize must be a positive integer, got ${batchSize}`);
   }
   const client = options.client !== undefined ? options.client : postgres(options.databaseUrl, { max: 1 });

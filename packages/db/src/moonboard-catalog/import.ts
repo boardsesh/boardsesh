@@ -98,7 +98,10 @@ export type MoonBoardCatalogImportOptions = MoonBoardCatalogDatabase & {
   reportPath?: string;
   /** Defaults to `console`. */
   logger?: CatalogImportLogger;
-  /** CLI wording only: the flag name used for `reportPath` in messages, and usage printed after a bad directory. */
+  /**
+   * @internal CLI wording only: the flag name used for `reportPath` in
+   * messages, and usage printed after a bad directory. Library callers omit it.
+   */
   cliWording?: { reportPathName: string; usageText: string };
 };
 
@@ -388,6 +391,8 @@ export async function runMoonBoardCatalogImport(
           };
           addBoardCounters(totals, boardCounters);
           boards.push({ holdsetup: dump.holdsetup, layoutId, file, ...boardCounters });
+          // New = not among the catalog climbs indexed before the run. Catalog
+          // uuids are namespace-derived, so they never collide with a user climb.
           for (const climb of climbs) {
             if (!existing.climbUuids.has(climb.uuid)) {
               insertedClimbUuids.push(climb.uuid);
