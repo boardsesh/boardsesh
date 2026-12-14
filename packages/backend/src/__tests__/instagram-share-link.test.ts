@@ -42,7 +42,11 @@ describe('resolveInstagramShareUrl', () => {
     await resolveInstagramShareUrl(SHARE);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe(SHARE);
-    expect(fetchMock.mock.calls[0][1]).toMatchObject({ redirect: 'manual' });
+    // Without a browser User-Agent, Instagram bounces to facebook.com/unsupportedbrowser.
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({
+      redirect: 'manual',
+      headers: { 'User-Agent': expect.stringContaining('Safari') },
+    });
   });
 
   it('resolves a relative Location against the share URL', async () => {
