@@ -77,6 +77,10 @@ export function signInErrorFor(error: unknown, { brand, identifier, now }: SignI
         return { kind: 'failed' };
     }
   }
+  // React Native's fetch rejects with a TypeError when no answer comes back.
+  if (error instanceof TypeError) {
+    return { kind: 'network' };
+  }
   return { kind: 'failed' };
 }
 

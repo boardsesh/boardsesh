@@ -52,6 +52,12 @@ describe('signInErrorFor', () => {
     expect(signInErrorFor(new BoardAccountError('request_failed'), context)).toEqual({ kind: 'failed' });
   });
 
+  it('reads a fetch that got no answer as no signal', () => {
+    const context = { brand: 'tension' as const, identifier: 'a', now: NOW };
+    expect(signInErrorFor(new TypeError('Network request failed'), context)).toEqual({ kind: 'network' });
+    expect(signInErrorFor(new Error('boom'), context)).toEqual({ kind: 'failed' });
+  });
+
   it('maps MoonBoard failures, waits included', () => {
     const context = { brand: 'moonboard' as const, identifier: 'a', now: NOW };
     expect(signInErrorFor(new MoonBoardImportError({ kind: 'rate-limited', retryAfterSeconds: 30 }), context)).toEqual({
