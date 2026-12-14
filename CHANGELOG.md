@@ -8,6 +8,7 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### New
 
+- Pick the grade your warm-up ramps up to, or leave it on Automatic ([#8676](https://github.com/boardsesh/boardsesh/pull/8676))
 - Add a Set angle block to your workout: warm up at 25°, then train at 40°, and the app asks before it changes your board's angle ([#8677](https://github.com/boardsesh/boardsesh/pull/8677))
 
 ### Fixed

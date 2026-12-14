@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-14T03:44:14.901Z",
+  "generatedAt": "2026-12-14T04:13:38.001Z",
   "entries": [
+    {
+      "prNumber": 8676,
+      "category": "new",
+      "title": "Pick the grade your warm-up ramps up to, or leave it on Automatic",
+      "mergedAt": "2026-12-14T04:09:24Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8676"
+    },
     {
       "prNumber": 8677,
       "category": "new",
