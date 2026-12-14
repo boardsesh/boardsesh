@@ -86,6 +86,28 @@ describe('useOpenFirstBoard', () => {
     expect(pushMock).toHaveBeenCalledExactlyOnceWith(PICKER);
   });
 
+  it('keeps no answer that comes after the deadline', async () => {
+    vi.useFakeTimers();
+    let answer: (value: unknown) => void = () => {};
+    requestMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const opened = opener()();
+    await vi.advanceTimersByTimeAsync(FIRST_BOARD_OFFER_TIMEOUT_MS);
+    await opened;
+    answer({ logbookImportOfferBeforeFirstBoard: 'NEW_ACCOUNT' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pushMock).toHaveBeenCalledExactlyOnceWith(PICKER);
+    expect(hasStashedFirstBoardLogbookOffer()).toBe(false);
+  });
+
+  // A deep link, a sign-out or an account switch during the read: the gate no
+  // longer wants the push, so nothing opens and nothing is kept.
+  it('opens nothing when the gate stops wanting it during the read', async () => {
+    await opener()(() => false);
+    expect(pushMock).not.toHaveBeenCalled();
+    expect(hasStashedFirstBoardLogbookOffer()).toBe(false);
+    expect(wasLogbookOfferOpenedThisLaunch()).toBe(false);
+  });
+
   // Flag off is today's app: the picker, and no read at all.
   it('opens the picker with the flag off, without a request', async () => {
     ctrl.flag = false;

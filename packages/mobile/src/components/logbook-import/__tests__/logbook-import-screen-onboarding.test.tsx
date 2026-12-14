@@ -5,7 +5,7 @@ import { act, render } from '@testing-library/react';
 type Closers = { onClose?: () => void; onDone?: () => void; onPressRow?: (row: string) => void };
 
 const routerMock = vi.hoisted(() => ({ back: vi.fn(), canGoBack: vi.fn(() => true), replace: vi.fn() }));
-const paramsCtrl = vi.hoisted(() => ({ params: {} as Record<string, string> }));
+const paramsCtrl = vi.hoisted(() => ({ params: {} as Record<string, string>, flag: true }));
 const listProps = vi.hoisted(() => ({ current: null as Closers | null }));
 const otherProps = vi.hoisted(() => ({ current: null as { onBack: () => void } | null }));
 const backHandler = vi.hoisted(() => ({ current: null as (() => boolean) | null }));
@@ -25,7 +25,7 @@ vi.mock('../../../lib/routing/scoped-navigation', () => ({ scopedRouter: routerM
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
 vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
 vi.mock('../../../providers/feature-flags-provider', () => ({
-  useFeatureFlag: () => true,
+  useFeatureFlag: () => paramsCtrl.flag,
   useFeatureFlagsResolved: () => true,
   useMoonBoardLogbookImportEnabled: () => true,
 }));
@@ -59,6 +59,7 @@ beforeEach(() => {
   otherProps.current = null;
   backHandler.current = null;
   importsCtrl.data = [];
+  paramsCtrl.flag = true;
 });
 
 describe('LogbookImportScreen from the logbook step before the first pick', () => {
@@ -104,6 +105,29 @@ describe('LogbookImportScreen from the logbook step before the first pick', () =
     expect(routerMock.replace).toHaveBeenCalledExactlyOnceWith({
       pathname: '/onboarding',
       params: { step: 'board', brand: 'tension' },
+    });
+  });
+
+  it('ranks the brand opened last, not the one it arrived with', () => {
+    paramsCtrl.params = { onboarding: 'replay', board: 'kilter' };
+    render(<LogbookImportScreen />);
+    act(() => backHandler.current?.());
+    act(() => listProps.current?.onPressRow?.('moonboard'));
+    act(() => backHandler.current?.());
+    act(() => listProps.current?.onClose?.());
+    expect(routerMock.replace).toHaveBeenLastCalledWith({
+      pathname: '/onboarding',
+      params: { step: 'board', brand: 'moonboard' },
+    });
+  });
+
+  it('with the flag off, a visit from onboarding goes on to the pick, not Connected apps', () => {
+    paramsCtrl.flag = false;
+    paramsCtrl.params = { onboarding: 'first-run' };
+    render(<LogbookImportScreen />);
+    expect(routerMock.replace).toHaveBeenCalledExactlyOnceWith({
+      pathname: '/boards',
+      params: { source: 'onboarding', firstBoard: '1' },
     });
   });
 

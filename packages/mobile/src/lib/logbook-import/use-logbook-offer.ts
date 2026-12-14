@@ -13,7 +13,7 @@ import {
   type RecordLogbookImportOfferMutationVariables,
 } from '@boardsesh/graphql/operations';
 import { getHttpClient } from '../graphql/client';
-import { stashFirstBoardLogbookOffer, stashLogbookOffer } from './logbook-offer-session';
+import { stashLogbookOffer } from './logbook-offer-session';
 
 /** The page's cache entry. It starts from the offer its opener read (logbook-offer-session.ts). */
 export const LOGBOOK_IMPORT_OFFER_QUERY_KEY = ['logbookImportOffer'] as const;
@@ -34,16 +34,15 @@ export async function loadLogbookImportOffer(activeBoardType: string | null): Pr
 }
 
 /**
- * Before a new account's first board pick: whether the server has the offer,
- * kept for the "Which app did you log on?" page. Rejects on any failure.
+ * Before a new account's first board pick: whether the server has the offer.
+ * The opener keeps the answer for the page (use-open-first-board.ts). Rejects
+ * on any failure.
  */
-export async function loadFirstBoardLogbookOffer(): Promise<boolean> {
+export async function fetchFirstBoardLogbookOffer(): Promise<boolean> {
   const data = await getHttpClient().request<GetLogbookImportOfferBeforeFirstBoardQueryResponse>(
     GET_LOGBOOK_IMPORT_OFFER_BEFORE_FIRST_BOARD,
   );
-  const offered = data.logbookImportOfferBeforeFirstBoard !== null;
-  stashFirstBoardLogbookOffer(offered);
-  return offered;
+  return data.logbookImportOfferBeforeFirstBoard !== null;
 }
 
 /**

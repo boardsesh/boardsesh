@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer } from 'react';
+import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { BackHandler, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useTheme } from '../../providers/theme-provider';
@@ -22,12 +22,7 @@ import {
 } from '../../lib/logbook-import/logbook-import-model';
 import { useLogbookImportOnboardingEnabled } from '../../lib/logbook-import/logbook-import-flag';
 import { useLogbookImports } from '../../lib/logbook-import/use-logbook-imports';
-import {
-  boardPickHref,
-  parseLogbookBeforePickMode,
-  rowForBoardParam,
-  type LogbookBeforePickMode,
-} from '../../lib/onboarding/logbook-before-pick';
+import { boardPickHref, parseLogbookBeforePickMode, rowForBoardParam } from '../../lib/onboarding/logbook-before-pick';
 import { KilterForkPage } from './KilterForkPage';
 import { LogbookImportListPage, OtherBoardsPage } from './LogbookImportListPage';
 import { FileStep, OnTheirWayStep, SignInStep } from './logbook-import-steps';
@@ -38,14 +33,6 @@ function closeScreen(): void {
   } else {
     router.replace('/');
   }
-}
-
-/** Where the screen goes when it closes: back where it came from, or on to the board pick from onboarding. */
-function closerFor(onboarding: LogbookBeforePickMode | null, board: string | undefined): () => void {
-  if (onboarding === null) {
-    return closeScreen;
-  }
-  return () => router.replace(boardPickHref(onboarding, rowForBoardParam(board)));
 }
 
 /**
@@ -65,7 +52,16 @@ export function LogbookImportScreen() {
   const { systemColors } = useTheme();
   const params = useLocalSearchParams<{ board?: string; onboarding?: string }>();
   const onboarding = parseLogbookBeforePickMode(params.onboarding);
-  const close = useMemo(() => closerFor(onboarding, params.board), [onboarding, params.board]);
+  // The brand last opened, for the board pick after an onboarding visit.
+  const chosenRow = useRef<ListRowKey | null>(rowForBoardParam(params.board));
+  // Back where it came from, or on from onboarding to the board pick.
+  const close = useCallback(() => {
+    if (onboarding === null) {
+      closeScreen();
+    } else {
+      router.replace(boardPickHref(onboarding, chosenRow.current));
+    }
+  }, [onboarding]);
   const enabled = useLogbookImportOnboardingEnabled();
   const flagsResolved = useFeatureFlagsResolved();
   const moonBoardImportEnabled = useMoonBoardLogbookImportEnabled();
@@ -76,12 +72,17 @@ export function LogbookImportScreen() {
   const [flow, dispatch] = useReducer(logbookImportFlowReducer, params.board, initialFlow);
   const step = currentStep(flow);
 
-  // Off is today's app: a link to this route lands on Connected apps instead.
+  // Off is today's app: a link to this route lands on Connected apps instead,
+  // and a visit from onboarding goes on to the board pick.
   useEffect(() => {
     if (flagsResolved && !enabled) {
-      router.replace('/settings/integrations');
+      if (onboarding === null) {
+        router.replace('/settings/integrations');
+      } else {
+        close();
+      }
     }
-  }, [enabled, flagsResolved]);
+  }, [enabled, flagsResolved, onboarding, close]);
 
   const back = useCallback(() => dispatch({ type: 'back' }), []);
   const stepCount = flow.steps.length;
@@ -115,9 +116,18 @@ export function LogbookImportScreen() {
     },
     [onboarding],
   );
-  const handlePressRow = useCallback((row: ListRowKey) => follow(tapForRow(row, imports)), [follow, imports]);
+  const handlePressRow = useCallback(
+    (row: ListRowKey) => {
+      chosenRow.current = row;
+      follow(tapForRow(row, imports));
+    },
+    [follow, imports],
+  );
   const handlePressBrand = useCallback(
-    (brand: LogbookImportBrand) => follow(tapForBrand(brand, statusForBrand(brand, imports))),
+    (brand: LogbookImportBrand) => {
+      chosenRow.current = rowKeyForBrand(brand);
+      follow(tapForBrand(brand, statusForBrand(brand, imports)));
+    },
     [follow, imports],
   );
   const handleStarted = useCallback((brand: LogbookImportBrand) => dispatch({ type: 'started', brand }), []);

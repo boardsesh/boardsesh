@@ -516,9 +516,7 @@ export function OnboardingGate() {
         }
 
         if (pickerVerdict === 'presented') {
-          // Decided before the push, like every other branch: the decision is
-          // what stops the watchdog. With "Bring your logbook" on, the logbook
-          // step may open first and continue to the picker; it never rejects.
+          // Decided before the push (it stops the watchdog); rechecked after the opener's offer read.
           decide({
             outcome: 'presented',
             reason: 'new_account',
@@ -528,7 +526,9 @@ export function OnboardingGate() {
             pickerVerdict,
             pickerTimesShown,
           });
-          void openFirstBoard();
+          void openFirstBoard(
+            () => !cancelled && userIdRef.current === accountId && !DEEP_LINK_SEGMENTS.has(topSegmentRef.current ?? ''),
+          );
           return;
         }
 

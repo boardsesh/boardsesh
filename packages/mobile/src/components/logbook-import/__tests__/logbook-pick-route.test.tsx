@@ -46,11 +46,13 @@ vi.mock('../LogbookPickPage', () => ({
 
 import { getSetting, resetAllSettings } from '../../../settings';
 import {
+  claimLogbookOfferShownRecord,
   hasStashedFirstBoardLogbookOffer,
   resetLogbookOfferSessionForTests,
   stashFirstBoardLogbookOffer,
   stashLogbookOffer,
   stashedLogbookOffer,
+  wasLogbookOfferOpenedThisLaunch,
 } from '../../../lib/logbook-import/logbook-offer-session';
 import { LogbookPickRoute } from '../LogbookPickRoute';
 
@@ -166,6 +168,9 @@ describe('LogbookPickRoute, replay', () => {
     // Neither stash, the cache nor the MoonBoard invite is touched.
     expect(stashedLogbookOffer()).toEqual(OFFER);
     expect(hasStashedFirstBoardLogbookOffer()).toBe(true);
+    // Nor this launch's once-only marks: the real offer can still open and record SHOWN.
+    expect(wasLogbookOfferOpenedThisLaunch()).toBe(false);
+    expect(claimLogbookOfferShownRecord()).toBe(true);
     expect(queryClient.getQueryData(['logbookImportOffer'])).toEqual(CACHED);
     expect(getSetting('moonboardImportInviteSeenBy')).toEqual([]);
   });
