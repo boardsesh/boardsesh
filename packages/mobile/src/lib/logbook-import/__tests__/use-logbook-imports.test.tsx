@@ -3,13 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement, type ReactNode } from 'react';
-import type { LogbookArrival } from '@boardsesh/graphql/operations';
+import type { LogbookArrival, LogbookImportStatus } from '@boardsesh/graphql/operations';
 import { ARRIVAL_STORY } from '../../../dev/fixtures/logbook-arrival';
 
 const mocks = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock('../../graphql/client', () => ({ getHttpClient: () => ({ request: mocks.request }) }));
 
-const { logbookArrivalQueryKey, useLogbookImports, useMarkLogbookArrivalSeen } = await import('../use-logbook-imports');
+const { LOGBOOK_IMPORTS_QUERY_KEY, logbookArrivalQueryKey, useLogbookImports, useMarkLogbookArrivalSeen } =
+  await import('../use-logbook-imports');
 
 let queryClient: QueryClient;
 
@@ -41,6 +42,25 @@ describe('useMarkLogbookArrivalSeen', () => {
 
     await waitFor(() => expect(cachedArrival()?.seenAt).toEqual(expect.any(String)));
     expect(mocks.request).toHaveBeenCalledWith(expect.anything(), { boardType: 'kilter' });
+  });
+
+  it('marks the brand row in the import list too, and leaves other brands alone', async () => {
+    const row = { boardType: 'kilter', state: 'DONE', ticksAdded: 9, startedAt: null, finishedAt: null };
+    queryClient.setQueryData(LOGBOOK_IMPORTS_QUERY_KEY, [
+      { ...row, arrivalSeenAt: null },
+      { ...row, boardType: 'tension', arrivalSeenAt: null },
+    ]);
+    mocks.request.mockReturnValue(new Promise(() => undefined));
+    const { result } = renderHook(() => useMarkLogbookArrivalSeen(), { wrapper });
+
+    act(() => result.current('kilter'));
+
+    await waitFor(() =>
+      expect(queryClient.getQueryData<LogbookImportStatus[]>(LOGBOOK_IMPORTS_QUERY_KEY)?.[0]?.arrivalSeenAt).toEqual(
+        expect.any(String),
+      ),
+    );
+    expect(queryClient.getQueryData<LogbookImportStatus[]>(LOGBOOK_IMPORTS_QUERY_KEY)?.[1]?.arrivalSeenAt).toBeNull();
   });
 
   it('keeps an earlier seen time', async () => {

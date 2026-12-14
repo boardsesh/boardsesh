@@ -74,8 +74,9 @@ export function resolveNotificationRoute(
       }
       return { path: '/boards', params: { board: payload.boardUuid, details: '1' } };
     // "Your Kilter logbook is in": the replay of what arrived. The push carries
-    // { type, boardType }; the route checks the brand and the flag itself.
-    case 'logbook_arrival':
+    // { type, notificationUuid, boardType, url }; the route checks the brand
+    // and the flag itself (docs/product/logbook-import-onboarding.md).
+    case 'logbook_import_arrived':
       return typeof payload.boardType === 'string' && /^[a-z]{2,20}$/.test(payload.boardType)
         ? { path: '/logbook-arrival', params: { board: payload.boardType } }
         : null;
