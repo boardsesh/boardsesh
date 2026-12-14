@@ -311,9 +311,13 @@ export {
   profileScopeChanged,
   profileSectionTapped,
   profileSectionsEdited,
+  recapPlayed,
+  recapShared,
   type ImportHintAction,
   type ProfileSummaryEventName,
   type ProfileSummaryEventPayload,
   type ProfileSummaryPeriodProperty,
   type ProfileSummaryTapSection,
+  type RecapKindProperty,
+  type RecapShareOutcome,
 } from './profile-summary-events';

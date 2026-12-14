@@ -1,68 +1,110 @@
 import type { ProfileGradeRef } from './facts';
 import type { GradePyramidRow } from './grade-pyramid';
-import { readsAsSameGrade } from './grade-scale';
-import type { HeroSentence } from './hero-sentence';
+import type { ProfileMonthEntry } from './month-series';
 import type { ProfileRecap, RecapKind } from './recap';
+import { buildRecapWeeks, busiestRecapDay, type RecapBusiestDay, type RecapWeek } from './recap-weeks';
 import type { ResolvedProfileScope } from './scope';
 import type { ProfileTopSend } from './top-sends';
 
-// The monthly recap as story pages, for the in-app viewer and the share card.
-// Every page reads one recap, so the pages can never disagree with each other.
+// The monthly recap as story pages, for the in-app player. Every page reads one
+// recap, so the pages can never disagree with each other. Volume and
+// consistency lead; the grade is one page, a fact about where the sends sit,
+// never progress. There is no page of one tile per send.
 
 export type RecapPage =
-  | { kind: 'sends'; month: string; recapKind: RecapKind; sends: number; flashes: number }
-  | { kind: 'hardest'; hardest: ProfileGradeRef; sendsAtGrade: number; flashesAtGrade: number }
-  | { kind: 'sessions'; sessions: number; climbingDays: number }
-  | { kind: 'grades'; rows: GradePyramidRow[] }
-  | { kind: 'topClimb'; climb: ProfileTopSend }
-  | { kind: 'share'; hero: HeroSentence; boardType: string | null; layoutId: number | null };
+  /** The title: the month (or "so far"), sends and climbing days. */
+  | { kind: 'sends'; month: string; recapKind: RecapKind; sends: number; climbingDays: number }
+  /** Consistency, full recaps only: the month's calendar with the days climbed. */
+  | { kind: 'sessions'; month: string; sessions: number; climbingDays: number; climbedDates: string[] }
+  /** Volume, full recaps only: the month's weeks as bars and its busiest day. */
+  | { kind: 'weeks'; month: string; weeks: RecapWeek[]; busiestDay: RecapBusiestDay | null }
+  | { kind: 'topClimb'; recapKind: RecapKind; climb: ProfileTopSend }
+  /** Where the sends sit: the pyramid, the flashes and the hardest send as a plain fact. */
+  | { kind: 'grades'; recapKind: RecapKind; rows: GradePyramidRow[]; flashes: number; hardest: ProfileGradeRef | null }
+  /**
+   * The closing page: the numbers the share card draws. `shareable` only for a
+   * full recap: the card is the month's, and a "so far" recap tells all time.
+   */
+  | {
+      kind: 'share';
+      month: string;
+      recapKind: RecapKind;
+      sends: number;
+      climbingDays: number;
+      sessions: number;
+      flashes: number;
+      hardest: ProfileGradeRef | null;
+      boardType: string | null;
+      layoutId: number | null;
+      shareable: boolean;
+    };
 
 export type RecapPageKind = RecapPage['kind'];
 
 type RecapPagesSummary = {
-  hero: HeroSentence;
   scope: Pick<ResolvedProfileScope, 'boardType' | 'layoutId'>;
+  /** The summary's month series: it holds the recap month's exact climbing days. */
+  monthSeries: readonly Pick<ProfileMonthEntry, 'month' | 'climbingDays'>[];
 };
 
+/** The month's local dates with any tick, from the month series, else the dates its sessions started. */
+function climbedDatesOf(recap: ProfileRecap, summary: RecapPagesSummary): string[] {
+  const entry = summary.monthSeries.find((candidate) => candidate.month === recap.month);
+  if (entry) {
+    return [...entry.climbingDays];
+  }
+  return [...new Set(recap.sessions.map((session) => session.date))].sort();
+}
+
 /**
- * Up to six pages in a fixed order: sends, hardest, sessions, grades, top
- * climb, share. A page with nothing to show is dropped (no hardest page when
- * every send is ungraded), so a graded recap has six. No recap, no pages.
+ * A full recap: sends, sessions, weeks, top climb, grades, share. A "so far"
+ * recap tells all time, which has no month calendar or weeks: sends, top
+ * climb, grades, share. A page with nothing to show is dropped (no grades page
+ * when every send is ungraded). No recap, no pages.
  */
 export function buildRecapPages(recap: ProfileRecap | null, summary: RecapPagesSummary): RecapPage[] {
   if (!recap || recap.totals.sends === 0) {
     return [];
   }
-  const { totals } = recap;
+  const { totals, month, kind: recapKind } = recap;
   const pages: RecapPage[] = [
-    { kind: 'sends', month: recap.month, recapKind: recap.kind, sends: totals.sends, flashes: totals.flashes },
+    { kind: 'sends', month, recapKind, sends: totals.sends, climbingDays: totals.climbingDays },
   ];
-  const { hardest } = totals;
-  if (hardest) {
-    // Every board's row that reads as the hardest grade: a Tension 7A counts
-    // with a Kilter 7A, a MoonBoard 6A (V2) not with a Kilter 6a (V3).
-    const rowsAtGrade = recap.grades.filter((row) => readsAsSameGrade(row, hardest));
-    pages.push({
-      kind: 'hardest',
-      hardest,
-      sendsAtGrade: rowsAtGrade.reduce((sum, row) => sum + row.sends, 0),
-      flashesAtGrade: rowsAtGrade.reduce((sum, row) => sum + row.flashes, 0),
-    });
-  }
-  if (totals.sessions > 0) {
-    pages.push({ kind: 'sessions', sessions: totals.sessions, climbingDays: totals.climbingDays });
-  }
-  if (recap.grades.length > 0) {
-    pages.push({ kind: 'grades', rows: recap.grades });
+  if (recapKind === 'full') {
+    pages.push(
+      {
+        kind: 'sessions',
+        month,
+        sessions: totals.sessions,
+        climbingDays: totals.climbingDays,
+        climbedDates: climbedDatesOf(recap, summary),
+      },
+      {
+        kind: 'weeks',
+        month,
+        weeks: buildRecapWeeks(month, recap.sessions),
+        busiestDay: busiestRecapDay(recap.sessions),
+      },
+    );
   }
   if (recap.topSend) {
-    pages.push({ kind: 'topClimb', climb: recap.topSend });
+    pages.push({ kind: 'topClimb', recapKind, climb: recap.topSend });
+  }
+  if (recap.grades.length > 0) {
+    pages.push({ kind: 'grades', recapKind, rows: recap.grades, flashes: totals.flashes, hardest: totals.hardest });
   }
   pages.push({
     kind: 'share',
-    hero: summary.hero,
+    month,
+    recapKind,
+    sends: totals.sends,
+    climbingDays: totals.climbingDays,
+    sessions: totals.sessions,
+    flashes: totals.flashes,
+    hardest: totals.hardest,
     boardType: summary.scope.boardType,
     layoutId: summary.scope.layoutId,
+    shareable: recapKind === 'full',
   });
   return pages;
 }

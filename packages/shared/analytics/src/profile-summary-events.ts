@@ -15,6 +15,13 @@
 // after a change, counting every hidden section and whether the order moved.
 // Section Tapped { section, own }: a card's See all or a row in it. The logbook
 // card reports through Logbook Opened instead, so it has no section here.
+// Recap Played { kind, pages_viewed, completed }: once when the recap story
+// closes. `pages_viewed` counts distinct pages shown; `completed` means the
+// closing page was reached.
+// Recap Shared { kind, outcome }: once per tap on Share. `opened` when the
+// share sheet came up but the platform cannot say whether anything was sent
+// (the native image sheet); `shared` / `dismissed` where it can (the browser's
+// Web Share); `failed` when no sheet came up.
 
 import type { AnalyticsPropertyValue } from './client';
 
@@ -24,6 +31,8 @@ export const PROFILE_SUMMARY_EVENTS = {
   ImportHint: 'Import Hint',
   SectionsEdited: 'Profile Sections Edited',
   SectionTapped: 'Profile Section Tapped',
+  RecapPlayed: 'Recap Played',
+  RecapShared: 'Recap Shared',
 } as const;
 
 export type ProfileSummaryEventName = (typeof PROFILE_SUMMARY_EVENTS)[keyof typeof PROFILE_SUMMARY_EVENTS];
@@ -35,6 +44,10 @@ export const PROFILE_SUMMARY_TAP_SECTIONS = ['topSends', 'sessions', 'social'] a
 export type ProfileSummaryTapSection = (typeof PROFILE_SUMMARY_TAP_SECTIONS)[number];
 
 export type ImportHintAction = 'shown' | 'opened' | 'dismissed';
+
+/** `full`: a month with enough sends; `soFar`: the shorter all-time story. */
+export type RecapKindProperty = 'full' | 'soFar';
+export type RecapShareOutcome = 'shared' | 'dismissed' | 'opened' | 'failed';
 
 export type ProfileSummaryEventPayload = {
   name: ProfileSummaryEventName;
@@ -73,4 +86,22 @@ export function profileSectionTapped(input: {
   own: boolean;
 }): ProfileSummaryEventPayload {
   return { name: PROFILE_SUMMARY_EVENTS.SectionTapped, properties: { section: input.section, own: input.own } };
+}
+
+export function recapPlayed(input: {
+  kind: RecapKindProperty;
+  pagesViewed: number;
+  completed: boolean;
+}): ProfileSummaryEventPayload {
+  return {
+    name: PROFILE_SUMMARY_EVENTS.RecapPlayed,
+    properties: { kind: input.kind, pages_viewed: input.pagesViewed, completed: input.completed },
+  };
+}
+
+export function recapShared(input: {
+  kind: RecapKindProperty;
+  outcome: RecapShareOutcome;
+}): ProfileSummaryEventPayload {
+  return { name: PROFILE_SUMMARY_EVENTS.RecapShared, properties: { kind: input.kind, outcome: input.outcome } };
 }
