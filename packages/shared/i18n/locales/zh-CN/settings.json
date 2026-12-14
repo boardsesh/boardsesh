@@ -915,5 +915,121 @@
     "pending": "等待发布…",
     "failed": "此回复尚未发布到问题跟踪中。",
     "retrySend": "重新发送"
+  },
+  "importLogbook": {
+    "title": "把攀爬记录搬过来",
+    "close": "关闭",
+    "intro": {
+      "fresh": "把你在 Boardsesh 之前记录的完攀搬过来。选择你以前记录攀爬用的训练板。",
+      "underWay": "大多数复制几分钟内完成。MoonBoard 的复制需要排队，可能要几个小时。完成后我们会通知你。",
+      "done": "点按已到的训练板，看看搬过来了什么。"
+    },
+    "footer": "兼容 Kilter、MoonBoard 和 Tension。Boardsesh 并非由 Aurora Climbing、Moon Climbing 或 Tension Climbing 制作或认可。",
+    "rows": {
+      "keepsComing": "登录 · 新的完攀会持续同步",
+      "linkedKeepsComing": "已关联 · 新的完攀会持续同步",
+      "copiedOnce": "登录 · 复制一次",
+      "other": "其他 Aurora 训练板",
+      "otherBrands": "Decoy、Touchstone、Grasshopper、Soill",
+      "signInOrFile": "登录或使用文件"
+    },
+    "status": {
+      "queued": "正在排队",
+      "copying": "正在复制",
+      "doneCount_one": "已到 · {{count}} 条记录",
+      "doneCount_other": "已到 · {{count}} 条记录",
+      "done": "已到",
+      "signInAgain": "重新登录"
+    },
+    "other": {
+      "title": "其他 Aurora 训练板",
+      "body": "选择你记录攀爬用的训练板。"
+    },
+    "kilterFork": {
+      "heading": "你怎么登录 Kilter？",
+      "body": "Kilter 有两个应用。选择你记录线路用的那个。",
+      "email": "用邮箱",
+      "emailDetail": "Kilter 应用 · 新的完攀会持续同步",
+      "username": "用用户名",
+      "usernameDetail": "旧版 Kilter 应用 · 用文件搬一次",
+      "footer": "不确定？打开 Kilter 看看登录界面。如果要你填邮箱，就是新应用。"
+    },
+    "signIn": {
+      "copy": "复制",
+      "heading": "登录 {{boardName}}",
+      "bodyKeepsComing": "你的完攀和尝试会搬过来，之后的新记录也会自动跟上。",
+      "bodyMoonBoard": "你的攀爬记录、收藏和清单会复制一次。",
+      "email": "{{boardName}} 邮箱",
+      "username": "{{boardName}} 用户名",
+      "emailOrUsername": "{{boardName}} 邮箱或用户名",
+      "password": "{{boardName}} 密码",
+      "showPassword": "显示密码",
+      "hidePassword": "隐藏密码",
+      "trust": {
+        "kilter": "我们把你的密码换成一个登录密钥，不保存密码。",
+        "aurora": "我们加密保存你的密码，让新的完攀持续同步过来。取消关联后即删除。",
+        "moonboard": "我们加密保存你的密码，复制完成后即删除。"
+      },
+      "worksWith": {
+        "kilter": "兼容 Kilter。Boardsesh 并非由 Aurora Climbing 或 Kilter 制作或认可。",
+        "tension": "兼容 Tension。Boardsesh 并非由 Aurora Climbing 或 Tension Climbing 制作或认可。",
+        "moonboard": "兼容 MoonBoard。Boardsesh 并非由 Moon Climbing 制作或认可。",
+        "aurora": "兼容 {{boardName}}。Boardsesh 并非由 Aurora Climbing 或该训练板的制造商制作或认可。"
+      },
+      "useFile": "改用文件",
+      "useFileDetail": "导入 {{boardName}} 通过邮件发给你的导出文件",
+      "errors": {
+        "wrongLogin": "{{boardName}} 未接受这些登录信息。请检查后重试。",
+        "wrongLoginUsername": "{{boardName}} 未接受。它需要你的用户名，而不是邮箱。",
+        "rateLimited": "尝试次数过多，请在 {{time}} 后重试。",
+        "unreachable": "{{boardName}} 没有响应，请在 {{time}} 后重试。",
+        "notOpen": "MoonBoard 复制功能尚未开启。你的登录信息没有发送到任何地方。",
+        "kilterNotAllowed": "Kilter 登录暂未向你开放。请改用文件搬过来。",
+        "alreadyLinked": "这个 {{boardName}} 账号已关联到另一个 Boardsesh 账号。",
+        "signedOut": "请重新登录 Boardsesh 后再试。",
+        "network": "没有收到响应。请检查网络后重试。",
+        "failed": "操作未成功，请重试。"
+      }
+    },
+    "file": {
+      "heading": "搬入你的 {{boardName}} 文件",
+      "body": "Aurora 会通过邮件发给你一个包含攀爬记录的文件。先申请，然后在这里打开。",
+      "bodyNoRequest": "有 {{boardName}} 的攀爬记录文件？在这里打开。",
+      "ask": "向 Aurora 申请文件",
+      "askDetail": "打开一封写好的邮件",
+      "open": "收到邮件了？在这里打开文件",
+      "pickAnother": "打开其他文件",
+      "openDetail": "邮件里的 .json 文件",
+      "sends_one": "{{count}} 次完攀",
+      "sends_other": "{{count}} 次完攀",
+      "attempts_one": "{{count}} 次尝试",
+      "attempts_other": "{{count}} 次尝试",
+      "circuits_one": "{{count}} 个训练线路组",
+      "circuits_other": "{{count}} 个训练线路组",
+      "draftClimbs_one": "{{count}} 条草稿线路",
+      "draftClimbs_other": "{{count}} 条草稿线路",
+      "import": "导入",
+      "keepOpen": "完成前请保持此页面打开。重新运行不会产生重复内容。",
+      "starting": "正在开始",
+      "completeTitle": "你的 {{boardName}} 线路已到",
+      "completeBody_one": "已搬入 {{count}} 项内容。",
+      "completeBody_other": "已搬入 {{count}} 项内容。",
+      "partial": "部分内容已搬入。再次导入同一个文件即可搬入其余内容，不会重复。"
+    },
+    "onTheirWay": {
+      "heading": "你的 {{boardName}} 线路正在路上",
+      "body": "大多数几分钟内就到。继续攀爬，它们会自动补全。",
+      "bodyMoonBoard": "MoonBoard 的复制需要排队，你的可能要几个小时。完成后我们会通知你。",
+      "startedNow": "刚刚开始",
+      "notify": "完成时通知我",
+      "notifyDetail": "线路到达时发送一条通知",
+      "addAnother": "添加其他训练板",
+      "addAnotherDetail": "Kilter、MoonBoard、Tension 和其他 Aurora 训练板",
+      "done": "完成"
+    },
+    "settingsRow": {
+      "title": "把攀爬记录搬过来",
+      "detail": "Kilter、MoonBoard、Tension 和其他 Aurora 训练板"
+    }
   }
 }

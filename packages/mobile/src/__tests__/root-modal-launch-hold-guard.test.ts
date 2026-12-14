@@ -103,6 +103,7 @@ describe('root modal routes and the launch update gate', () => {
       'account',
       'boards',
       'create-climb',
+      'import-logbook',
       'join/[sessionId]',
       'moderation',
       'moderation/spray-walls',
