@@ -9,7 +9,7 @@ vi.mock('../select-climbs-for-plan', () => ({ fetchGradePool: vi.fn() }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: vi.fn() }) }));
 
-import { getBlockSlotKey } from '../use-workout-preview';
+import { getBlockSlotKey } from '../workout-preview-keys';
 
 const filters: WorkoutFilters = {
   minAscents: 0,

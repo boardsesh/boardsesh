@@ -10,6 +10,9 @@ import {
   tierAscentStatus,
   type TierAscentStatus,
 } from './workout-search-tiers';
+import { poolKeyForSlot, slotFetchContext } from './slot-fetch';
+
+export { filtersSignature, poolKeyForSlot } from './slot-fetch';
 import { BORROW_GRADE_STEPS, bandMates, borrowScaleFor, borrowSlotAt, borrowSources } from './workout-borrow-grades';
 
 /**
@@ -80,7 +83,8 @@ export type FetchGradePool = (grade: number, ctx: PreviewFetchContext, demand: n
 
 /**
  * A plan slot, plus the workout stage it belongs to when it came from a staged
- * plan and the climb filters that stage's climbs are fetched with.
+ * plan, and the climb filters and board `angle` (set by a Set angle block, else
+ * the session's) that stage's climbs are fetched with.
  *
  * `band` is every difficulty id that counts as the slot's grade, its own
  * included: a partner app's "V4" on Kilter is 6b and 6b+. A slot short at its
@@ -92,28 +96,8 @@ export type PreviewSlot = PlannedClimbSlot & {
   stageId?: string;
   filters?: PreviewFilters;
   band?: readonly number[];
+  angle?: number;
 };
-
-/**
- * One string per distinct set of filters, so equal filters share a pool and
- * different ones never do. `skipSent`, `skipTried` and `onlyBenchmarks` are
- * added only when on, so the default filters keep the signature they had
- * before those existed.
- */
-export function filtersSignature(filters: PreviewFilters | undefined): string {
-  if (!filters) return 'unfiltered';
-  const parts: Array<string | number | boolean> = [
-    filters.minAscents,
-    filters.minRating,
-    filters.onlyTallClimbs,
-    filters.onlyWideClimbs,
-    filters.climbBias,
-  ];
-  if (filters.skipSent) parts.push('skipSent');
-  if (filters.skipTried) parts.push('skipTried');
-  if (filters.onlyBenchmarks) parts.push('benchmarks');
-  return parts.join(':');
-}
 
 /**
  * The filters a fetch can actually apply. Signed out, climb bias and the skip
@@ -148,11 +132,6 @@ export function fetchFilters(
   delete anyoneCanApply.skipSent;
   delete anyoneCanApply.skipTried;
   return anyoneCanApply;
-}
-
-/** The pool a slot draws from: its grade and its filters. */
-export function poolKeyForSlot(slot: PreviewSlot): string {
-  return `${slot.grade}|${filtersSignature(slot.filters)}`;
 }
 
 const NO_GRADES: GeneratorGradeScale = [];
@@ -424,7 +403,7 @@ export async function buildPoolsReusing(
     Array.from(slotByKey, async ([key, slot]) => {
       const demand = demandByGrade.get(slot.grade) ?? 0;
       if (reuseCachedPool(built, key, demand, cache)) return;
-      storeFetchedPool(built, key, await fetchPool(slot.grade, { ...ctx, filters: slot.filters }, demand), demand);
+      storeFetchedPool(built, key, await fetchPool(slot.grade, slotFetchContext(ctx, slot), demand), demand);
     }),
   );
   return built;
@@ -616,7 +595,7 @@ async function searchNearbyPool(
 ): Promise<boolean> {
   let fetched: GradePool;
   try {
-    fetched = await fetchPool(source.grade, { ...ctx, filters: source.filters }, demand);
+    fetched = await fetchPool(source.grade, slotFetchContext(ctx, source), demand);
   } catch {
     // Borrowing only adds to a plan that already built: a nearby search that
     // fails leaves its slots for the next step, or short.
@@ -953,7 +932,7 @@ export async function refreshSlotInState(
       const rowsAtGrade = state.items.filter(
         (preview) => preview.slot.grade === source.grade && leadRowOf(state.items, preview) === preview,
       ).length;
-      const refetched = await fetchPool(source.grade, { ...ctx, filters: source.filters }, rowsAtGrade + 1);
+      const refetched = await fetchPool(source.grade, slotFetchContext(ctx, source), rowsAtGrade + 1);
       // Superseded while it fetched: its pool may be cut short, and the maps below
       // are shared with the state a newer build reads its cache from.
       if (ctx.isCurrent?.() === false) return { state, changed: false };

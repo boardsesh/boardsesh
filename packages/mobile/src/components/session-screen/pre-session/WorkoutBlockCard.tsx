@@ -14,11 +14,10 @@ import { PressableSurface } from '../../PressableSurface';
 import { SectionDisclosureChevron } from '../../SectionDisclosureChevron';
 import { Text } from '../../Text';
 import { hapticSelection } from '../../../lib/haptics';
-import { workoutStageName } from '../../../lib/workout-run-readout';
 import { formatRestLength } from '../../queue-control/rest-length.logic';
 import { useTheme } from '../../../providers/theme-provider';
 import { spacing } from '../../../theme/tokens';
-import { WorkoutBlockFieldsView, warmUpLengthLabel } from './WorkoutBlockFields';
+import { WorkoutBlockFieldsView, blockTypeName, warmUpLengthLabel } from './WorkoutBlockFields';
 import {
   DEFAULT_WORKOUT_FILTERS,
   blockType,
@@ -80,6 +79,7 @@ function blockSettingsSummary(
   if (block.kind === 'warmUp') {
     return [warmUpLengthLabel(block.warmUpType, t), warmUpRampSummary(warmUpRamp, formatGrade, t)];
   }
+  if (block.kind === 'setAngle') return [t('mobile.session.preGeneratorSetAngleSummary', { angle: block.angle })];
   const { options } = block;
   const parts = [formatGrade(options.targetGrade)];
   switch (options.type) {
@@ -163,6 +163,8 @@ export type WorkoutBlockCardProps = {
   coolDownFromBlockNumber: number | null;
   boardName: BoardName | null;
   railGrades: readonly Grade[];
+  /** The type chips, in order (`WorkoutBlockFieldsProps.blockTypes`). Keep its identity stable: the card is memoised. */
+  blockTypes?: readonly WorkoutBlockType[];
   /** Which size filters the board offers. Keep its identity stable: the card is memoised. */
   sizeFilters: SizeFilterAvailability;
   onToggle: (blockId: string) => void;
@@ -192,6 +194,7 @@ export const WorkoutBlockCardView = memo(function WorkoutBlockCardView({
   coolDownFromBlockNumber,
   boardName,
   railGrades,
+  blockTypes,
   sizeFilters,
   onToggle,
   onTypeChange,
@@ -207,7 +210,7 @@ export const WorkoutBlockCardView = memo(function WorkoutBlockCardView({
   const cardRef = useRef<ViewInstance>(null);
   const blockId = block.id;
   const title = t('mobile.session.preGeneratorBlockTitle', { position });
-  const typeName = workoutStageName(blockType(block), t);
+  const typeName = blockTypeName(blockType(block), t);
 
   const summary = useMemo(() => {
     const warmUpRamp: WarmUpRamp | null =
@@ -373,6 +376,7 @@ export const WorkoutBlockCardView = memo(function WorkoutBlockCardView({
               block={block}
               boardName={boardName}
               railGrades={railGrades}
+              blockTypes={blockTypes}
               groupLabel={title}
               warmUpTargetGrade={warmUpTargetGrade}
               warmUpTargetBlockNumber={warmUpTargetBlockNumber}

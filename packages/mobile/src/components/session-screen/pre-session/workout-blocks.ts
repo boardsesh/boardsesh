@@ -42,7 +42,7 @@ export type GeneratorSelection = {
 };
 
 /** A block's type as its chips name it: a warm-up or one workout type. */
-export type WorkoutBlockType = WorkoutStageKind;
+export type WorkoutBlockType = WorkoutStageKind | 'setAngle';
 
 /** Most blocks one session can hold, warm-ups included. */
 export const MAX_WORKOUT_BLOCKS = 5;
@@ -59,12 +59,21 @@ const UNTIMED_WORKOUT_TYPES: readonly WorkoutType[] = ['volume', 'pyramid', 'lad
  */
 export const WORKOUT_BLOCK_TYPES: readonly WorkoutBlockType[] = [
   'warmUp',
+  'setAngle',
   ...UNTIMED_WORKOUT_TYPES,
   ...TIMED_WORKOUT_TYPES,
 ];
 
-/** The chips of the in-session "Add a block" sheet: the workout types only, since mid-session the climber is warm. */
-export const ADD_BLOCK_TYPES: readonly WorkoutBlockType[] = WORKOUT_BLOCK_TYPES.filter((type) => type !== 'warmUp');
+/** The chips on a board whose angle can't change: every type but Set angle. */
+export const FIXED_ANGLE_BLOCK_TYPES: readonly WorkoutBlockType[] = WORKOUT_BLOCK_TYPES.filter(
+  (type) => type !== 'setAngle',
+);
+
+/**
+ * The chips of the in-session "Add a block" sheet: the workout types only, since
+ * mid-session the climber is warm, and the angle is changed from the board.
+ */
+export const ADD_BLOCK_TYPES: readonly WorkoutBlockType[] = FIXED_ANGLE_BLOCK_TYPES.filter((type) => type !== 'warmUp');
 
 /** Just the filter fields, from any object that carries them (a block's options, say). */
 export function filtersOf({
@@ -110,7 +119,7 @@ export function hasWorkoutBlocks(selection: GeneratorSelection): boolean {
 }
 
 export function blockType(block: WorkoutBlockSpec): WorkoutBlockType {
-  return block.kind === 'warmUp' ? 'warmUp' : block.options.type;
+  return block.kind === 'workout' ? block.options.type : block.kind;
 }
 
 export function buildDefaultOptions(type: WorkoutType, targetGrade: number): GeneratorOptions {
@@ -321,20 +330,28 @@ export function clearUnavailableSizeFilters(
 
 /**
  * Switches a block to another type with that type's defaults, keeping its
- * filters. A workout block keeps its target grade. A warm-up has none, so a warm-up turned into a workout
- * takes the grade of the next workout block, else of the one before it, else
- * `fallbackTargetGrade`.
+ * filters. A workout block keeps its target grade. A warm-up or Set angle block
+ * has none, so one turned into a workout takes the grade of the next workout
+ * block, else of the one before it, else `fallbackTargetGrade`. A new Set angle
+ * block starts at `fallbackAngle`, the board's angle; without one (a board
+ * whose angle can't change) a block can't become one.
  */
 export function changeBlockType(
   selection: GeneratorSelection,
   blockId: string,
   type: WorkoutBlockType,
   fallbackTargetGrade: number,
+  fallbackAngle: number | null = null,
 ): GeneratorSelection {
   const position = selection.blocks.findIndex((block) => block.id === blockId);
   const block = selection.blocks[position];
   if (!block || blockType(block) === type) return selection;
   if (type === 'warmUp') return updateBlock(selection, blockId, { kind: 'warmUp', warmUpType: 'standard' });
+  if (type === 'setAngle') {
+    return fallbackAngle === null
+      ? selection
+      : updateBlock(selection, blockId, { kind: 'setAngle', angle: fallbackAngle });
+  }
   const targetGrade =
     block.kind === 'workout'
       ? block.options.targetGrade
@@ -345,8 +362,8 @@ export function changeBlockType(
 }
 
 /**
- * The block types in run order as one comma-joined string, warm-ups included
- * (`warmUp,pyramid,volume`), for analytics. A string, not an array: the web
+ * The block types in run order as one comma-joined string, warm-ups and Set
+ * angle blocks included (`warmUp,setAngle,pyramid`), for analytics. A string, not an array: the web
  * `track()` types arrays out (docs/analytics/gym-funnel-analytics.md). Not sorted, because
  * the order is the workout.
  */

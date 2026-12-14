@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { track } from '../../../lib/analytics';
+import { useActiveBoard } from '../../../lib/graphql/use-active-board';
+import { canAdjustBoardAngle } from '../../../lib/boards/can-adjust-board-angle';
 import { SectionHeader } from '../../SectionHeader';
 import { spacing } from '../../../theme/tokens';
 import { sizeFilterAvailability } from './WorkoutBlockFilters';
@@ -19,6 +21,8 @@ export type GeneratorPickerCardProps = {
   sizeId: number | null;
   /** Board angle, forwarded to the `Workout Generator Opened` event to match web. */
   angle: number | null;
+  /** Whether the climber can change the board's angle, so the blocks can offer Set angle. Read off the active board when absent. */
+  isAngleAdjustable?: boolean;
   selection: GeneratorSelection;
   onChange: (selection: GeneratorSelection) => void;
   /** Scrolls a block card that was just added or opened clear of the bottom chrome. */
@@ -34,7 +38,8 @@ export type GeneratorPickerCardProps = {
  */
 export function GeneratorPickerCard(props: GeneratorPickerCardProps) {
   const presentation = useWorkoutPresentation();
-  const { selection, onChange, boardName, angle } = props;
+  const { data: activeBoard } = useActiveBoard();
+  const { selection, onChange, boardName, angle, isAngleAdjustable = canAdjustBoardAngle(activeBoard) } = props;
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
   const handleChange = useCallback(
@@ -45,13 +50,22 @@ export function GeneratorPickerCard(props: GeneratorPickerCardProps) {
     },
     [onChange, boardName, angle],
   );
-  return <GeneratorPickerCardView {...props} presentation={presentation} onChange={handleChange} />;
+  return (
+    <GeneratorPickerCardView
+      {...props}
+      isAngleAdjustable={isAngleAdjustable}
+      presentation={presentation}
+      onChange={handleChange}
+    />
+  );
 }
 export function GeneratorPickerCardView({
   presentation,
   boardName,
   layoutId,
   sizeId,
+  angle,
+  isAngleAdjustable = false,
   selection,
   onChange,
   onRevealBlock,
@@ -76,6 +90,7 @@ export function GeneratorPickerCardView({
         <WorkoutBlockListView
           presentation={presentation}
           boardName={boardName}
+          adjustableAngle={isAngleAdjustable ? angle : null}
           sizeFilters={sizeFilters}
           selection={selection}
           onChange={onChange}

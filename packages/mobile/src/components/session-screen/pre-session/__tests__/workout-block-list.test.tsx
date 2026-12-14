@@ -142,6 +142,7 @@ vi.mock('../../../../hooks/use-grade-format', () => ({
   useGradeFormat: () => ({ formatGradeByDifficultyId: (difficultyId: number) => `V${difficultyId}` }),
 }));
 vi.mock('../../../../lib/haptics', () => ({ hapticSelection: vi.fn() }));
+vi.mock('../../../../hooks/use-board-angle-options', () => ({ useBoardAngleOptions: () => [25, 40] }));
 vi.mock('../../../../theme/tokens', () => ({ spacing: {} }));
 // WorkoutBlockFilters reads sign-in for Skip what I've sent.
 vi.mock('../../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
@@ -170,10 +171,17 @@ const warmUp = (id: string, filters = DEFAULT_WORKOUT_FILTERS): WorkoutBlock => 
 const pyramid = (id: string, targetGrade: number) => workout(id, { ...DEFAULT_PYRAMID_OPTIONS, targetGrade });
 
 // Holds the selection like PreSessionView does, so taps re-render the list.
-function Harness({ initial }: { initial: GeneratorSelection }) {
+function Harness({
+  initial,
+  adjustableAngle = null,
+}: {
+  initial: GeneratorSelection;
+  adjustableAngle?: number | null;
+}) {
   const [selection, setSelection] = useState(initial);
   return createElement(WorkoutBlockList, {
     boardName: 'kilter',
+    adjustableAngle,
     sizeFilters: { tall: false, wide: false },
     selection,
     onChange: (next: GeneratorSelection) => {
@@ -360,6 +368,27 @@ describe('WorkoutBlockList', () => {
     // The new block opens on add; turning it into a warm-up keeps its filters.
     fireEvent.click(screen.getByLabelText('Block 3, mobile.session.preWorkoutSectionWarmUp'));
     expect(lastSelection().blocks[2]).toEqual(warmUp(addedId, STRICT));
+  });
+
+  it('offers Set angle only on a board whose angle can change, starting at its angle', () => {
+    const fixed = renderList([pyramid('first', 20)]);
+    expect(fixed.queryByLabelText('Block 1, mobile.session.preGeneratorSetAngle')).toBeNull();
+    fixed.unmount();
+
+    const screen = render(
+      createElement(Harness, { initial: { ...NO_WORKOUT, blocks: [pyramid('first', 20)] }, adjustableAngle: 25 }),
+    );
+    fireEvent.click(screen.getByLabelText('Block 1, mobile.session.preGeneratorSetAngle'));
+    expect(lastSelection().blocks[0]).toEqual({
+      id: 'first',
+      kind: 'setAngle',
+      angle: 25,
+      filters: DEFAULT_WORKOUT_FILTERS,
+    });
+
+    fireEvent.click(screen.getByLabelText('mobile.session.preGeneratorSetAngleOption(40)'));
+    expect(lastSelection().blocks[0]).toMatchObject({ kind: 'setAngle', angle: 40 });
+    expect(screen.getByText('mobile.session.preGeneratorSetAngleNote(40)')).toBeTruthy();
   });
 
   it('greys out Add a block at five blocks', () => {

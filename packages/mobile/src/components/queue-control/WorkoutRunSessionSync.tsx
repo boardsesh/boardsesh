@@ -8,6 +8,7 @@
 // ends or the account signs out, so keeping stale uuids costs nothing.
 
 import { useEffect, useRef } from 'react';
+import { WorkoutAngleSync } from './WorkoutAngleSync';
 import { useQueryClient } from '@tanstack/react-query';
 import { useQueueSessionId } from '../../providers/queue-provider';
 import { clearWorkoutRunForSession, hydrateWorkoutRun, type WorkoutRunRecord } from '../../lib/workout-run-store';
@@ -104,5 +105,6 @@ export function WorkoutRunSessionSync() {
     if (sessionId !== null) void hydrateWorkoutRun(sessionId);
   }, [sessionId]);
 
-  return null;
+  // Asks to move the board when a Set angle block's stage comes up on the wall.
+  return <WorkoutAngleSync />;
 }

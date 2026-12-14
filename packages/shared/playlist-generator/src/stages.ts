@@ -65,6 +65,11 @@ export type WarmUpStage = {
   warmUpType: WarmUpStageType;
   targetGrade?: number;
   filters?: WorkoutStageFilters;
+  /**
+   * The board angle this stage's climbs are picked at, set by a Set angle block
+   * before it (`planFromBlocks`). Absent: the session's own angle.
+   */
+  angle?: number;
 };
 
 /** Generator options for one workout type, with warm-up handled by its own stage. */
@@ -81,6 +86,8 @@ type WorkoutStageByKind = {
     kind: Kind;
     options: StageGeneratorOptions<Kind>;
     filters?: WorkoutStageFilters;
+    /** As on `WarmUpStage`. */
+    angle?: number;
   };
 };
 
@@ -122,11 +129,14 @@ const toMainStage = (options: GeneratorOptions, id: string): WorkoutMainStage =>
 
 /**
  * One block of a workout as the climber builds it: a warm-up, or a workout of
- * one type. A warm-up has no grade of its own; it ramps to the next workout
- * block after it, or after the last one eases off from the block before it.
- * `filters`, when set, are the block's own climb filters and pass to its stage.
+ * one type. A warm-up ramps to where the next workout block after it starts;
+ * after the last one it eases off from the block before it. `filters`, when
+ * set, are the block's own climb filters and pass to its stage. A Set angle
+ * block plans no climbs and becomes no stage: every stage after it is picked
+ * at its `angle`, until the next one.
  */
 export type WorkoutBlockSpec = (
+  | { kind: 'setAngle'; angle: number }
   | { kind: 'warmUp'; warmUpType: WarmUpStageType }
   | { kind: 'workout'; options: GeneratorOptions }
 ) & { filters?: WorkoutStageFilters };
@@ -140,12 +150,20 @@ export type WorkoutBlockSpec = (
  */
 export const planFromBlocks = (blocks: readonly WorkoutBlockSpec[], makeId: StageIdFactory): WorkoutPlan => {
   const stages: WorkoutStage[] = [];
+  // The angle the last Set angle block set; undefined until one comes.
+  let angle: number | undefined;
   for (const block of blocks) {
+    if (block.kind === 'setAngle') {
+      angle = block.angle;
+      continue;
+    }
     const id = makeId(stages.length);
     const stage: WorkoutStage =
       block.kind === 'warmUp' ? { id, kind: 'warmUp', warmUpType: block.warmUpType } : toMainStage(block.options, id);
-    // Left off rather than set to undefined, so a plan without filters reads the same as before.
-    stages.push(block.filters ? { ...stage, filters: { ...block.filters } } : stage);
+    // Left off rather than set to undefined, so a plan without them reads the same as before.
+    if (block.filters) stage.filters = { ...block.filters };
+    if (angle !== undefined) stage.angle = angle;
+    stages.push(stage);
   }
   return { stages };
 };
@@ -227,12 +245,14 @@ export type WorkoutRunStage = {
    * reads "Cool-down" however the queue is reordered or extended later.
    */
   coolDown?: true;
+  /** The board angle the stage's climbs were picked at (`WarmUpStage.angle`), so the session can offer to switch to it. */
+  angle?: number;
 };
 
 /** What a run stage says about itself, without its climbs. */
 export type WorkoutRunStageIdentity = Pick<
   WorkoutRunStage,
-  'id' | 'kind' | 'targetGrade' | 'filters' | 'pacing' | 'coolDown'
+  'id' | 'kind' | 'targetGrade' | 'filters' | 'pacing' | 'coolDown' | 'angle'
 >;
 
 /** Stages in workout order. A stage with no items is never kept. */
@@ -284,6 +304,7 @@ export const buildWorkoutRun = (entries: ReadonlyArray<WorkoutRunEntry>, plan: W
       runStage.coolDown = true;
     }
     if (stage.filters) runStage.filters = stage.filters;
+    if (stage.angle !== undefined) runStage.angle = stage.angle;
     stages.push(runStage);
   }
   return { stages };
@@ -324,6 +345,7 @@ export const appendStageToRun = (
     if (stage.filters !== undefined) newStage.filters = stage.filters;
     if (stage.pacing !== undefined) newStage.pacing = stage.pacing;
     if (stage.coolDown === true) newStage.coolDown = true;
+    if (stage.angle !== undefined) newStage.angle = stage.angle;
     return { stages: [...run.stages, newStage] };
   }
   return {
@@ -380,6 +402,8 @@ export type WorkoutRunPosition = {
    * follows the plan, not the queue order: its climbs step down wherever they sit.
    */
   isCoolDown?: true;
+  /** The stage's board angle (`WorkoutRunStage.angle`), when a Set angle block set one. */
+  angle?: number;
 };
 
 /**
@@ -427,6 +451,7 @@ export const locateInRun = (
       remainingInStage: queuedStage.itemUuids.length - positionInStage - 1,
     };
     if (queuedStage.kind === 'warmUp' && queuedStage.coolDown === true) position.isCoolDown = true;
+    if (queuedStage.angle !== undefined) position.angle = queuedStage.angle;
     return position;
   }
   return null;

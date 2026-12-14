@@ -19,6 +19,7 @@ import {
   NO_WORKOUT,
   addBlock,
   ADD_BLOCK_TYPES,
+  FIXED_ANGLE_BLOCK_TYPES,
   buildDefaultOptions,
   canAddBlock,
   changeBlockType,
@@ -111,9 +112,10 @@ const UNTIMED_CHIPS = ['warmUp', 'volume', 'pyramid', 'ladder', 'gradeFocus'];
 describe('timed block types', () => {
   const TIMED_CHIPS = ['onTheMinute', 'fourByFour', 'limitBouldering'];
 
-  it('list all eight chips for the block card and seven for Add a block, in order', () => {
-    expect(WORKOUT_BLOCK_TYPES).toEqual([...UNTIMED_CHIPS, ...TIMED_CHIPS]);
-    expect(WORKOUT_BLOCK_TYPES).toHaveLength(8);
+  it('list all nine chips for the block card, eight on a fixed-angle board and seven for Add a block, in order', () => {
+    expect(WORKOUT_BLOCK_TYPES).toEqual(['warmUp', 'setAngle', ...UNTIMED_CHIPS.slice(1), ...TIMED_CHIPS]);
+    expect(FIXED_ANGLE_BLOCK_TYPES).toEqual([...UNTIMED_CHIPS, ...TIMED_CHIPS]);
+    expect(FIXED_ANGLE_BLOCK_TYPES).toHaveLength(8);
     expect(ADD_BLOCK_TYPES).toEqual([...UNTIMED_CHIPS.slice(1), ...TIMED_CHIPS]);
     expect(ADD_BLOCK_TYPES).toEqual(['volume', 'pyramid', 'ladder', 'gradeFocus', ...TIMED_WORKOUT_TYPES]);
   });
@@ -221,6 +223,18 @@ describe('moveBlock', () => {
 });
 
 describe('changeBlockType', () => {
+  it('turns a block into Set angle at the board angle, keeping its filters, and back into a workout', () => {
+    const selection = withBlocks([workout('ladder', { ...DEFAULT_LADDER_OPTIONS, targetGrade: 14 }, STRICT)]);
+    const setAngle = changeBlockType(selection, 'ladder', 'setAngle', FALLBACK_GRADE, 25);
+
+    expect(setAngle.blocks[0]).toEqual({ id: 'ladder', kind: 'setAngle', angle: 25, filters: STRICT });
+    expect(changeBlockType(selection, 'ladder', 'setAngle', FALLBACK_GRADE)).toBe(selection);
+    expect(changeBlockType(setAngle, 'ladder', 'volume', FALLBACK_GRADE, 25).blocks[0]).toMatchObject({
+      kind: 'workout',
+      options: { type: 'volume', targetGrade: FALLBACK_GRADE },
+    });
+  });
+
   it("switches a workout to another type's defaults and keeps its grade", () => {
     const selection = withBlocks([workout('ladder', { ...DEFAULT_LADDER_OPTIONS, targetGrade: 14, numberOfSteps: 9 })]);
 
