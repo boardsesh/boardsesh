@@ -272,7 +272,7 @@
     },
     "logbookImport": {
       "title": "Des croix sur {{boardName}} avant Boardsesh ?",
-      "body": "Importez votre carnet et ces graphiques se remplissent dès votre première croix.",
+      "body": "Importe ton carnet et ces graphiques se remplissent dès ta première croix.",
       "dismiss": "Pas maintenant"
     },
     "loadError": {
