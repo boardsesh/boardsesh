@@ -512,7 +512,8 @@
           "playlists": "At your level",
           "climbingNow": "Climbing now",
           "beta": "Fresh beta",
-          "feed": "Feed"
+          "feed": "Feed",
+          "logbookImport": "Your logbook import"
         },
         "descriptions": {
           "week": "Sessions, sends and weeks running",
@@ -523,7 +524,8 @@
           "playlists": "Find climbs you haven't logged yet",
           "climbingNow": "Live sessions you can join",
           "beta": "New beta videos for your board",
-          "feed": "Sessions and new climbs from your crew. Always last."
+          "feed": "Sessions and new climbs from your crew. Always last.",
+          "logbookImport": "While a logbook copies, and once it lands"
         },
         "presets": {
           "default": "Default",

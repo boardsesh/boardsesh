@@ -662,6 +662,15 @@ function RootLayout() {
                                                                                   headerShown: false,
                                                                                 }}
                                                                               />
+                                                                              {/* The one-time replay of a logbook that just arrived, opened from its push
+                                                      and the Home card. A plain modal with its own top bar. */}
+                                                                              <Stack.Screen
+                                                                                name="logbook-arrival"
+                                                                                options={{
+                                                                                  presentation: 'modal',
+                                                                                  headerShown: false,
+                                                                                }}
+                                                                              />
                                                                               <Stack.Screen
                                                                                 name="account"
                                                                                 options={{

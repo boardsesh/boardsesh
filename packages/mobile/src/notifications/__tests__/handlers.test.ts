@@ -321,4 +321,14 @@ describe('native import notification handlers', () => {
     });
     expect(resolveNotificationRoute(notification({ type: 'gym_claim_denied', gymUuid: '../settings' }))).toBeNull();
   });
+
+  it('opens the logbook replay for a landed logbook, and only for a plain brand name', async () => {
+    const { resolveNotificationRoute } = await import('../handlers');
+    expect(resolveNotificationRoute(notification({ type: 'logbook_arrival', boardType: 'kilter' }))).toEqual({
+      path: '/logbook-arrival',
+      params: { board: 'kilter' },
+    });
+    expect(resolveNotificationRoute(notification({ type: 'logbook_arrival', boardType: '../settings' }))).toBeNull();
+    expect(resolveNotificationRoute(notification({ type: 'logbook_arrival' }))).toBeNull();
+  });
 });

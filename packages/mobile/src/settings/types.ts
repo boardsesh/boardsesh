@@ -403,6 +403,11 @@ export type AppSettings = {
    */
   homeSectionsV1: SectionLayoutRecord | null;
   /**
+   * Customize Home's "Your logbook import" switch: the card while an import
+   * copies and once it lands. Only offered with `logbook-import-onboarding` on.
+   */
+  homeLogbookImportCardShown: boolean;
+  /**
    * Which Discover shelves show, and in what order (#6726). `null` means the
    * defaults. In this store for the same reason as Home's: a hidden shelf never
    * mounts, so its queries never start. Read and written ONLY by
