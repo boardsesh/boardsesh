@@ -4,6 +4,7 @@ import postgres from 'postgres';
 import { executeRows } from '../client/postgres.js';
 import { populateMoonBoardRequiredSetIds } from '../queries/climbs/moonboard-set-ids.js';
 import type { CatalogImportLogger } from './logger.js';
+import { requireExplicitDatabaseUrl } from './database-url.js';
 
 // =============================================================================
 // Backfill required_set_ids on MoonBoard board_climbs
@@ -22,6 +23,7 @@ export type MoonBoardSetIdBackfillOptions = {
    * client is not accepted: Drizzle rewrites a borrowed client's codecs in
    * place, and an open transaction on it would be committed or rolled back.
    */
+  /** Must name its host and database; a missing, blank or partial URL is rejected. */
   databaseUrl: string;
   /** Passed to postgres.js as is (the URL's `sslmode` works too). */
   ssl?: postgres.Options<Record<string, never>>['ssl'];
@@ -139,7 +141,9 @@ export async function backfillMoonBoardRequiredSetIds(
 ): Promise<MoonBoardSetIdBackfillResult> {
   const logger = options.logger ?? console;
   const batchSize = options.batchSize ?? DEFAULT_BATCH_SIZE;
-  const client = postgres(options.databaseUrl, {
+  // Before anything else: never fall back to the ambient PG* database.
+  const databaseUrl = requireExplicitDatabaseUrl(options.databaseUrl);
+  const client = postgres(databaseUrl, {
     max: 1,
     ...(options.ssl === undefined ? {} : { ssl: options.ssl }),
   });

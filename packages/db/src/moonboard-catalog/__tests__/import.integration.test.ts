@@ -288,3 +288,53 @@ void test('the set-id backfill can be scoped to the climbs a run inserted', { sk
     }
   });
 });
+
+void test(
+  'a missing or partial URL is refused instead of writing to the PG* database',
+  { skip: adminUrl ? false : 'MIGRATION_REPLAY_DB_URL not set' },
+  async () => {
+    await withScratchDatabase(async (url) => {
+      // Point the ambient variables at the scratch database: the fallback
+      // postgres.js would use if the URL were not checked first.
+      const ambient = new URL(url);
+      const saved = { ...process.env };
+      Object.assign(process.env, {
+        PGHOST: ambient.hostname,
+        PGPORT: ambient.port || '5432',
+        PGUSER: decodeURIComponent(ambient.username),
+        PGPASSWORD: decodeURIComponent(ambient.password),
+        PGDATABASE: ambient.pathname.slice(1),
+      });
+      try {
+        const { catalogDir } = catalogDirectory();
+        const missing = [undefined, '', '   ', 'postgres://', `postgres://${ambient.host}`] as unknown as string[];
+        for (const databaseUrl of missing) {
+          const result = await runMoonBoardCatalogImport({ catalogDir, dryRun: false, databaseUrl, logger: silent });
+          assert.equal(result.outcome, 'failed', `import with ${String(databaseUrl)}`);
+          assert.match(result.report.error ?? '', /databaseUrl/);
+          assert.deepEqual(result.insertedClimbUuids, []);
+          await assert.rejects(
+            backfillMoonBoardRequiredSetIds({ databaseUrl, logger: silent }),
+            /databaseUrl/,
+            `backfill with ${String(databaseUrl)}`,
+          );
+        }
+      } finally {
+        for (const key of ['PGHOST', 'PGPORT', 'PGUSER', 'PGPASSWORD', 'PGDATABASE']) {
+          if (saved[key] === undefined) {
+            delete process.env[key];
+          } else {
+            process.env[key] = saved[key];
+          }
+        }
+      }
+      const check = postgres(url, { max: 1, onnotice: () => {} });
+      try {
+        const [{ count }] = await check<{ count: string }[]>`SELECT count(*)::text AS count FROM board_climbs`;
+        assert.equal(count, '0');
+      } finally {
+        await check.end();
+      }
+    });
+  },
+);
