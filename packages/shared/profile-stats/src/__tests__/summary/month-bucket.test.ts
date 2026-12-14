@@ -48,6 +48,20 @@ describe('createLocalCalendar().dateOf', () => {
     // Kathmandu is UTC+5:45: its midnight falls on a quarter hour, never inside one.
     ['Asia/Kathmandu', '2026-12-31T18:05:00Z', '2026-12-31'],
     ['Asia/Kathmandu', '2026-12-31T18:20:00Z', '2027-01-01'],
+    // 23:30 on the last day of a month at UTC+14, UTC-11 and Chatham's UTC+13:45.
+    ['Pacific/Kiritimati', '2026-11-30T09:30:00Z', '2026-11-30'],
+    ['Pacific/Kiritimati', '2026-11-30T10:30:00Z', '2026-12-01'],
+    ['Pacific/Pago_Pago', '2026-12-01T10:30:00Z', '2026-11-30'],
+    ['Pacific/Pago_Pago', '2026-12-01T11:30:00Z', '2026-12-01'],
+    ['Pacific/Chatham', '2026-11-30T09:45:00Z', '2026-11-30'],
+    ['Pacific/Chatham', '2026-11-30T10:15:00Z', '2026-12-01'],
+    // Newfoundland fell back at 00:01 until 2011: 02:40 UTC is 23:10 on the 6th,
+    // inside a quarter hour that began on the 7th.
+    ['America/St_Johns', '2010-11-07T02:30:00Z', '2010-11-07'],
+    ['America/St_Johns', '2010-11-07T02:40:00Z', '2010-11-06'],
+    // An offset zone Intl accepts whose midnight is not on a quarter hour (18:23 UTC).
+    ['+05:37', '2026-12-31T18:20:00Z', '2026-12-31'],
+    ['+05:37', '2026-12-31T18:25:00Z', '2027-01-01'],
   ])('%s %s is %s', (timeZone, instant, expectedDate) => {
     expect(createLocalCalendar(timeZone).dateOf(Date.parse(instant))).toBe(expectedDate);
   });
@@ -56,6 +70,16 @@ describe('createLocalCalendar().dateOf', () => {
     const calendar = createLocalCalendar('Mars/Olympus_Mons');
     expect(calendar.timeZone).toBe('UTC');
     expect(calendar.dateOf(Date.parse('2026-12-01T07:30:00Z'))).toBe('2026-12-01');
+  });
+
+  it('reads every instant of a quarter hour the date changes inside, in either order', () => {
+    const calendar = createLocalCalendar('America/St_Johns');
+    const instants = ['2010-11-07T02:40:00Z', '2010-11-07T02:30:30Z', '2010-11-07T02:44:59Z'];
+    expect(instants.map((instant) => calendar.dateOf(Date.parse(instant)))).toEqual([
+      '2010-11-06',
+      '2010-11-07',
+      '2010-11-06',
+    ]);
   });
 
   it('gives the same answer from its cache as on first read', () => {
@@ -93,6 +117,13 @@ describe('tickLocalDate', () => {
     const [tick] = prepare([native], SYDNEY);
     expect(tick.date).toBe('2026-11-30');
     expect(tick.month).toBe('2026-11');
+  });
+
+  it('reads the instant when a day-precision reporting date is not a calendar date', () => {
+    const malformed = fact({ climbedAt: '2026-12-01T03:00:00Z', dayPrecision: true, reportingDate: '2026-13-45' });
+    const [tick] = prepare([malformed], SYDNEY);
+    expect(tick.date).toBe('2026-12-01');
+    expect(tick.month).toBe('2026-12');
   });
 
   it('ignores a reporting date when the tick is not day-precision', () => {
