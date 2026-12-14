@@ -86,6 +86,7 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
   const [status, setStatus] = useState<TickStatus>('send');
   const [difficulty, setDifficulty] = useState<number | null>(null);
   const [quality, setQuality] = useState<number | undefined>(undefined);
+  const edited = useRef({ qualityEdited: false, difficultyEdited: false });
   const [attemptCount, setAttemptCount] = useState(1);
   const [climbedAt, setClimbedAt] = useState(() => new Date());
   const [hasClimbedAtChanged, setHasClimbedAtChanged] = useState(false);
@@ -112,6 +113,7 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
     setStatus(ascent.status);
     setDifficulty(ascent.difficulty);
     setQuality(ascent.quality ?? undefined);
+    edited.current = { qualityEdited: false, difficultyEdited: false };
     setAttemptCount(Math.max(1, ascent.attemptCount));
     setClimbedAt(toEditableDate(ascent.climbedAt));
     setHasClimbedAtChanged(false);
@@ -156,7 +158,13 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
   }, [showToast, tTick]);
 
   const handleGradeSelect = useCallback((difficultyId: number | undefined) => {
+    edited.current.difficultyEdited = true;
     setDifficulty(difficultyId ?? null);
+  }, []);
+
+  const handleQualitySelect = useCallback((rating: number | undefined) => {
+    edited.current.qualityEdited = true;
+    setQuality(rating || undefined);
   }, []);
 
   const handleClose = useCallback(() => {
@@ -181,6 +189,8 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
       status,
       difficulty,
       quality: quality ?? null,
+      ...edited.current,
+      opinionAt: new Date().toISOString(),
       attemptCount: finalAttemptCount,
       comment,
       angle,
@@ -367,7 +377,7 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
           ) : null}
 
           <TickFormRow label={tTick('mobile.tick.starsLabel')}>
-            <StarRating value={quality} onChange={setQuality} size={STAR_GLYPH_SIZE} />
+            <StarRating value={quality} onChange={handleQualitySelect} size={STAR_GLYPH_SIZE} />
           </TickFormRow>
 
           {/* Flash means one try. The row stays MOUNTED and dims rather than

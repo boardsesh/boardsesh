@@ -40,19 +40,9 @@ const pickerSelections = vi.hoisted(() => ({
   time: new Date(2026, 0, 9, 20, 15, 0, 0),
 }));
 
-const nativePlatform = vi.hoisted(() => ({
-  OS: 'ios' as 'ios' | 'android',
-}));
-
-// What the edit sheet hands its `Sheet` chrome — asserted so the Android
-// content-fitting opt-in (#4720) can't be dropped silently.
-const sheetProps = vi.hoisted(() => ({
-  androidContentSized: undefined as boolean | undefined,
-}));
-
-const toast = vi.hoisted(() => ({
-  showToast: vi.fn(),
-}));
+const nativePlatform = vi.hoisted(() => ({ OS: 'ios' as 'ios' | 'android' }));
+const sheetProps = vi.hoisted(() => ({ androidContentSized: undefined as boolean | undefined }));
+const toast = vi.hoisted(() => ({ showToast: vi.fn() }));
 
 const dateTimePickerAndroid = vi.hoisted(() => ({
   open: vi.fn(
@@ -167,7 +157,10 @@ vi.mock('../../PressableSurface', () => ({
     disabled?: boolean;
   }) => createElement('button', { 'aria-label': accessibilityLabel, disabled, onClick: () => onPress?.() }, children),
 }));
-vi.mock('../../StarRating', () => ({ StarRating: () => null }));
+vi.mock('../../StarRating', () => ({
+  StarRating: ({ onChange }: { onChange: (rating: number) => void }) =>
+    createElement('button', { onClick: () => onChange(0) }, 'Clear stars'),
+}));
 vi.mock('../../SegmentedControl', () => ({
   SegmentedControl: ({
     options,
@@ -188,9 +181,6 @@ vi.mock('../../SegmentedControl', () => ({
       ),
     ),
 }));
-// The tries rail's chip. Kept as a stand-in so the rail's own geometry (layout
-// measurement, snap offsets) stays out of a jsdom tree while its selection
-// behaviour still runs for real.
 vi.mock('../../grade/GradeChip', () => ({
   GradeChip: ({ label, onPress }: { label: string; onPress: () => void }) =>
     createElement('button', { 'data-testid': `tries-${label}`, onClick: onPress }, label),
@@ -217,8 +207,6 @@ vi.mock('../../play-drawer/AngleSlider', () => ({
       ),
     ),
 }));
-// The angle row's wall glyph is an animated SVG (react-native-svg + reanimated),
-// neither of which runs in jsdom. Decoration only: it carries no state to assert.
 vi.mock('../../tick/AngleGlyph', () => ({ AngleGlyph: () => null }));
 vi.mock('../../../lib/graphql/hooks', () => ({ useGrades: () => ({ data: [] }) }));
 vi.mock('../../../lib/haptics', () => ({
@@ -351,6 +339,7 @@ describe('LogbookEditSheet', () => {
     expect(screen.queryByText('Choose None')).toBeNull();
     save();
     expect(firstUpdateVariables().input).not.toHaveProperty('boardUuid');
+    expect(firstUpdateVariables().input).toMatchObject({ qualityEdited: false, difficultyEdited: false });
   });
 
   it('stages None locally and clears attribution only on Save', () => {
@@ -359,8 +348,14 @@ describe('LogbookEditSheet', () => {
     fireEvent.click(screen.getByText('Choose None'));
     expect(mutations.updateMutate).not.toHaveBeenCalled();
     expect(screen.getByText('mobile.logbook.boardNone')).toBeTruthy();
+    fireEvent.click(screen.getByText('Clear stars'));
     save();
-    expect(firstUpdateVariables().input.boardUuid).toBeNull();
+    expect(firstUpdateVariables().input).toMatchObject({
+      boardUuid: null,
+      quality: null,
+      qualityEdited: true,
+      difficultyEdited: false,
+    });
   });
 
   it('saves a selected compatible board without changing the angle', () => {
