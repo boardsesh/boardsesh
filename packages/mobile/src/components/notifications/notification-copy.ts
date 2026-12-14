@@ -219,9 +219,6 @@ export function notificationCopy(notification: GroupedNotification, actor: strin
       return notification.sprayWallName
         ? { textI18nKey: 'items.sprayWallReady', params: { wall: notification.sprayWallName } }
         : { textI18nKey: 'items.sprayWallReadyGeneric', params: {} };
-    // Push only today; a row still gets its own words, never the fallback.
-    case 'logbook_import_arrived':
-      return { textI18nKey: 'items.logbookImportArrived', params: {} };
     case 'gym_claim_approved':
       return gymName
         ? { textI18nKey: 'items.gymClaimApproved', params: { gym: gymName } }

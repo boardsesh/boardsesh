@@ -55,7 +55,6 @@
     "default": "你有一条新通知",
     "sprayWallReady": "{{wall}} 已准备好，请检查。",
     "sprayWallReadyGeneric": "你的 Spraywall 照片已准备好，请检查。",
-    "logbookImportArrived": "你的攀爬记录已导入。点按查看导入了什么。",
     "bugReportReply": "Boardsesh 回复了你的错误报告",
     "boardReportedWrongSetup": "有攀岩者反馈，你的训练板 {{board}} 设置有误",
     "boardReportedDuplicate": "有攀岩者反馈，你的训练板 {{board}} 被重复列出",
