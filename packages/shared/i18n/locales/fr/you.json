@@ -273,6 +273,115 @@
     "loadError": {
       "sessions": "Impossible de charger tes sessions",
       "progress": "Impossible de charger ta progression"
+    },
+    "profileSummary": {
+      "seeAll": "Tout voir",
+      "scope": {
+        "allTime": "Depuis toujours",
+        "a11y": "Période et board : {{label}}",
+        "withBoard": "{{period}} · {{board}}"
+      },
+      "hero": {
+        "self": {
+          "month": "{{sends}} sur {{days}} en {{month}}",
+          "year": "{{sends}} sur {{days}} en {{year}}",
+          "allTime": "{{sends}} sur {{sessions}}",
+          "soFar": "Aucune croix en {{period}} pour l'instant. {{sends}} sur {{sessions}} jusqu'ici",
+          "none": "Pas encore de croix. La première s'affichera ici."
+        },
+        "other": {
+          "month": "{{sends}} sur {{days}} en {{month}}",
+          "year": "{{sends}} sur {{days}} en {{year}}",
+          "allTime": "{{sends}} sur {{sessions}}",
+          "soFar": "Aucune croix en {{period}} pour l'instant. {{sends}} sur {{sessions}} jusqu'ici",
+          "none": "Aucune croix enregistrée pour l'instant."
+        }
+      },
+      "counts": {
+        "sends_one": "{{count}} croix",
+        "sends_other": "{{count}} croix",
+        "days_one": "{{count}} jour",
+        "days_other": "{{count}} jours",
+        "sessions_one": "{{count}} session",
+        "sessions_other": "{{count}} sessions"
+      },
+      "stats": {
+        "sessions": "Sessions",
+        "flashes": "Flashs",
+        "hardest": "La plus dure"
+      },
+      "social": {
+        "crew": "Trouve ta crew",
+        "counts": "{{followers}} · {{following}}"
+      },
+      "weeks": {
+        "a11y": "Croix par semaine sur les {{count}} dernières semaines. Semaine la plus chargée : {{max}}. {{consistency}}.",
+        "current": "Cette semaine",
+        "consistency": "Grimpé {{active}} des {{total}} dernières semaines",
+        "consistencyNone": "Calme ces derniers temps. Le mur est toujours là.",
+        "consistencyBack": "De retour sur le mur cette semaine",
+        "consistencyOne": "Une semaine sur le mur ces derniers temps"
+      },
+      "recap": {
+        "playMonth": "Lancer ton récap de {{month}}",
+        "playSoFar": "Lancer ton récap jusqu'ici",
+        "share": "Partager le récap"
+      },
+      "grades": {
+        "title": "Cotations",
+        "headlineTwo": "La plupart de tes croix sont en {{first}} et {{second}}",
+        "headlineOne": "La plupart de tes croix sont en {{grade}}",
+        "headlineOtherTwo": "La plupart des croix de {{name}} sont en {{first}} et {{second}}",
+        "headlineOtherOne": "La plupart des croix de {{name}} sont en {{grade}}",
+        "at": "{{count}} en {{grade}}",
+        "subline": "{{counts}}. La plus dure : {{hardest}}.",
+        "sublineFlat": "{{counts}}.",
+        "rowA11y_one": "{{grade}}, {{count}} croix",
+        "rowA11y_other": "{{grade}}, {{count}} croix"
+      },
+      "months": {
+        "title": "Mois par mois",
+        "headline": "Mois le plus chargé : {{month}}, {{sends}}",
+        "subline": "Croix par mois",
+        "barA11y": "{{month}} : {{sends}}"
+      },
+      "days": {
+        "title": "Jours de grimpe",
+        "headline": "{{days}} sur le mur en {{month}}",
+        "gridA11y": "{{month}}. Jours grimpés : {{days}}."
+      },
+      "topSends": {
+        "title": "Meilleures croix",
+        "meta": "{{angle}}° · {{date}}",
+        "untitled": "Bloc sans nom",
+        "cardA11y": "{{name}}, {{grade}}, {{meta}}"
+      },
+      "logbook": {
+        "title": "Carnet",
+        "metaFlash": "Flash · {{date}}",
+        "metaTries_one": "{{count}} essai · {{date}}",
+        "metaTries_other": "{{count}} essais · {{date}}",
+        "status": {
+          "flash": "Flash",
+          "send": "Enchaîné",
+          "attempt": "Essayé"
+        }
+      },
+      "sessions": {
+        "title": "Sessions",
+        "metaHardest": "{{sends}} · la plus dure {{grade}}"
+      },
+      "import": {
+        "title": "Importe ton carnet {{board}}",
+        "titleGeneric": "Importe ton carnet",
+        "body": "Tu notes déjà sur {{board}} ? Importe tes croix pour que chacune compte.",
+        "bodyGeneric": "Tu notais des blocs avant Boardsesh ? Importe-les pour que chaque croix compte.",
+        "action": "Importer mon carnet",
+        "dismiss": "Masquer cette carte"
+      },
+      "edit": {
+        "sections": "Modifier les sections"
+      }
     }
   }
 }

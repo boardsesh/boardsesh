@@ -273,6 +273,115 @@
     "loadError": {
       "sessions": "Couldn't load your sessions",
       "progress": "Couldn't load your progress"
+    },
+    "profileSummary": {
+      "seeAll": "See all",
+      "scope": {
+        "allTime": "All time",
+        "a11y": "Time range and board: {{label}}",
+        "withBoard": "{{period}} · {{board}}"
+      },
+      "hero": {
+        "self": {
+          "month": "{{sends}} over {{days}} in {{month}}",
+          "year": "{{sends}} over {{days}} in {{year}}",
+          "allTime": "{{sends}} over {{sessions}}",
+          "soFar": "Nothing sent in {{period}} yet. {{sends}} over {{sessions}} so far",
+          "none": "No sends yet. Your first one lands here."
+        },
+        "other": {
+          "month": "{{sends}} over {{days}} in {{month}}",
+          "year": "{{sends}} over {{days}} in {{year}}",
+          "allTime": "{{sends}} over {{sessions}}",
+          "soFar": "No sends in {{period}} yet. {{sends}} over {{sessions}} so far",
+          "none": "No sends logged yet."
+        }
+      },
+      "counts": {
+        "sends_one": "{{count}} send",
+        "sends_other": "{{count}} sends",
+        "days_one": "{{count}} day",
+        "days_other": "{{count}} days",
+        "sessions_one": "{{count}} session",
+        "sessions_other": "{{count}} sessions"
+      },
+      "stats": {
+        "sessions": "Sessions",
+        "flashes": "Flashes",
+        "hardest": "Hardest"
+      },
+      "social": {
+        "crew": "Find your crew",
+        "counts": "{{followers}} · {{following}}"
+      },
+      "weeks": {
+        "a11y": "Sends per week over the last {{count}} weeks. Busiest week: {{max}}. {{consistency}}.",
+        "current": "This week",
+        "consistency": "Climbed {{active}} of the last {{total}} weeks",
+        "consistencyNone": "Quiet lately. The wall's still there.",
+        "consistencyBack": "Back on the wall this week",
+        "consistencyOne": "One week on the wall lately"
+      },
+      "recap": {
+        "playMonth": "Play your {{month}} recap",
+        "playSoFar": "Play your recap so far",
+        "share": "Share recap"
+      },
+      "grades": {
+        "title": "Grades",
+        "headlineTwo": "Most of your sends are {{first}} and {{second}}",
+        "headlineOne": "Most of your sends are {{grade}}",
+        "headlineOtherTwo": "Most of {{name}}'s sends are {{first}} and {{second}}",
+        "headlineOtherOne": "Most of {{name}}'s sends are {{grade}}",
+        "at": "{{count}} at {{grade}}",
+        "subline": "{{counts}}. Hardest {{hardest}}.",
+        "sublineFlat": "{{counts}}.",
+        "rowA11y_one": "{{grade}}, {{count}} send",
+        "rowA11y_other": "{{grade}}, {{count}} sends"
+      },
+      "months": {
+        "title": "Month by month",
+        "headline": "Busiest month: {{month}}, {{sends}}",
+        "subline": "Sends per month",
+        "barA11y": "{{month}}: {{sends}}"
+      },
+      "days": {
+        "title": "Climbing days",
+        "headline": "{{days}} on the wall in {{month}}",
+        "gridA11y": "{{month}}. Climbed on: {{days}}."
+      },
+      "topSends": {
+        "title": "Top sends",
+        "meta": "{{angle}}° · {{date}}",
+        "untitled": "Unnamed climb",
+        "cardA11y": "{{name}}, {{grade}}, {{meta}}"
+      },
+      "logbook": {
+        "title": "Logbook",
+        "metaFlash": "Flash · {{date}}",
+        "metaTries_one": "{{count}} try · {{date}}",
+        "metaTries_other": "{{count}} tries · {{date}}",
+        "status": {
+          "flash": "Flash",
+          "send": "Send",
+          "attempt": "Attempt"
+        }
+      },
+      "sessions": {
+        "title": "Sessions",
+        "metaHardest": "{{sends}} · hardest {{grade}}"
+      },
+      "import": {
+        "title": "Bring your {{board}} logbook",
+        "titleGeneric": "Bring your logbook",
+        "body": "Already logging on {{board}}? Bring your sends across so every one counts.",
+        "bodyGeneric": "Logged climbs before Boardsesh? Bring them across so every send counts.",
+        "action": "Bring my logbook",
+        "dismiss": "Hide this card"
+      },
+      "edit": {
+        "sections": "Edit sections"
+      }
     }
   }
 }

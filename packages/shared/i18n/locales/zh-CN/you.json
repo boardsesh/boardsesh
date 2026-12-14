@@ -273,6 +273,115 @@
     "loadError": {
       "sessions": "无法加载你的攀爬活动",
       "progress": "无法加载你的进展"
+    },
+    "profileSummary": {
+      "seeAll": "查看全部",
+      "scope": {
+        "allTime": "全部时间",
+        "a11y": "时间范围和板子：{{label}}",
+        "withBoard": "{{period}} · {{board}}"
+      },
+      "hero": {
+        "self": {
+          "month": "{{month}}完成 {{sends}}，涉及 {{days}}",
+          "year": "{{year}}年完成 {{sends}}，涉及 {{days}}",
+          "allTime": "共 {{sends}}，来自 {{sessions}}",
+          "soFar": "{{period}}还没有完攀。目前共 {{sends}}，来自 {{sessions}}",
+          "none": "还没有完攀。第一条会出现在这里。"
+        },
+        "other": {
+          "month": "{{month}}完成 {{sends}}，涉及 {{days}}",
+          "year": "{{year}}年完成 {{sends}}，涉及 {{days}}",
+          "allTime": "共 {{sends}}，来自 {{sessions}}",
+          "soFar": "{{period}}还没有完攀。目前共 {{sends}}，来自 {{sessions}}",
+          "none": "还没有完攀记录。"
+        }
+      },
+      "counts": {
+        "sends_one": "{{count}} 次完攀",
+        "sends_other": "{{count}} 次完攀",
+        "days_one": "{{count}} 天",
+        "days_other": "{{count}} 天",
+        "sessions_one": "{{count}} 次攀爬活动",
+        "sessions_other": "{{count}} 次攀爬活动"
+      },
+      "stats": {
+        "sessions": "攀爬活动",
+        "flashes": "Flash",
+        "hardest": "最高难度"
+      },
+      "social": {
+        "crew": "找到你的攀岩伙伴",
+        "counts": "{{followers}} · {{following}}"
+      },
+      "weeks": {
+        "a11y": "最近 {{count}} 周每周的完攀数。最多的一周：{{max}}。{{consistency}}。",
+        "current": "本周",
+        "consistency": "最近 {{total}} 周中攀爬了 {{active}} 周",
+        "consistencyNone": "最近比较安静。岩板还在等你。",
+        "consistencyBack": "本周回到岩板了",
+        "consistencyOne": "最近有一周在岩板上"
+      },
+      "recap": {
+        "playMonth": "播放你的{{month}}回顾",
+        "playSoFar": "播放你目前为止的回顾",
+        "share": "分享回顾"
+      },
+      "grades": {
+        "title": "难度",
+        "headlineTwo": "你的完攀大多在 {{first}} 和 {{second}}",
+        "headlineOne": "你的完攀大多在 {{grade}}",
+        "headlineOtherTwo": "{{name}} 的完攀大多在 {{first}} 和 {{second}}",
+        "headlineOtherOne": "{{name}} 的完攀大多在 {{grade}}",
+        "at": "{{grade}} {{count}} 次",
+        "subline": "{{counts}}。最高 {{hardest}}。",
+        "sublineFlat": "{{counts}}。",
+        "rowA11y_one": "{{grade}}，{{count}} 次完攀",
+        "rowA11y_other": "{{grade}}，{{count}} 次完攀"
+      },
+      "months": {
+        "title": "逐月",
+        "headline": "最活跃的月份：{{month}}，{{sends}}",
+        "subline": "每月完攀数",
+        "barA11y": "{{month}}：{{sends}}"
+      },
+      "days": {
+        "title": "攀爬天数",
+        "headline": "{{month}}在岩板上 {{days}}",
+        "gridA11y": "{{month}}。攀爬日：{{days}}。"
+      },
+      "topSends": {
+        "title": "最佳完攀",
+        "meta": "{{angle}}° · {{date}}",
+        "untitled": "未命名线路",
+        "cardA11y": "{{name}}，{{grade}}，{{meta}}"
+      },
+      "logbook": {
+        "title": "攀爬记录",
+        "metaFlash": "Flash · {{date}}",
+        "metaTries_one": "{{count}} 次尝试 · {{date}}",
+        "metaTries_other": "{{count}} 次尝试 · {{date}}",
+        "status": {
+          "flash": "Flash",
+          "send": "完攀",
+          "attempt": "尝试"
+        }
+      },
+      "sessions": {
+        "title": "攀爬活动",
+        "metaHardest": "{{sends}} · 最高 {{grade}}"
+      },
+      "import": {
+        "title": "导入你的 {{board}} 攀爬记录",
+        "titleGeneric": "导入你的攀爬记录",
+        "body": "已经在 {{board}} 上记录了？把完攀带过来，每一条都算数。",
+        "bodyGeneric": "在 Boardsesh 之前记录过线路？带过来，让每次完攀都算数。",
+        "action": "导入我的记录",
+        "dismiss": "隐藏此卡片"
+      },
+      "edit": {
+        "sections": "编辑板块"
+      }
     }
   }
 }
