@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, gt, gte, inArray, isNotNull, isNull, notExists, sql, type SQLWrapper } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, max, notExists, sql, type SQLWrapper } from 'drizzle-orm';
 import type { PgBoss } from 'pg-boss';
 import { AURORA_BOARDS } from '@boardsesh/shared-schema';
 import { formatBoardDisplayName } from '@boardsesh/board-config';
@@ -68,13 +68,18 @@ const notYetNotified = (userId: SQLWrapper, boardType: SQLWrapper) =>
       ),
   );
 
-/** Brands that may have just arrived. Both tables are small; the windows keep the scan short. */
+/**
+ * Brands that may have just arrived. Both tables are small; the windows keep
+ * the scan short. Newest first: a candidate skipped for now (flag off, no sends
+ * yet) stays a candidate until its window closes, so without an order a full
+ * page of those could crowd out every arrival behind it.
+ */
 export async function findArrivalCandidates(now: Date): Promise<Candidate[]> {
   const fresh = new Date(now.getTime() - FRESH_WINDOW_MS);
   const linkWindow = new Date(now.getTime() - LINK_WINDOW_MS);
   const [moonBoard, linked] = await Promise.all([
     db
-      .selectDistinct({ userId: moonboardImportJobs.userId })
+      .select({ userId: moonboardImportJobs.userId })
       .from(moonboardImportJobs)
       .where(
         and(
@@ -83,6 +88,8 @@ export async function findArrivalCandidates(now: Date): Promise<Candidate[]> {
           notYetNotified(moonboardImportJobs.userId, sql`'moonboard'`),
         ),
       )
+      .groupBy(moonboardImportJobs.userId)
+      .orderBy(desc(max(moonboardImportJobs.completedAt)))
       .limit(CANDIDATES_PER_RUN),
     db
       .select({ userId: auroraCredentials.userId, boardType: auroraCredentials.boardType })
@@ -95,6 +102,7 @@ export async function findArrivalCandidates(now: Date): Promise<Candidate[]> {
           notYetNotified(auroraCredentials.userId, auroraCredentials.boardType),
         ),
       )
+      .orderBy(desc(auroraCredentials.createdAt))
       .limit(CANDIDATES_PER_RUN),
   ]);
   return [...moonBoard.map(({ userId }) => ({ userId, boardType: 'moonboard' })), ...linked];
