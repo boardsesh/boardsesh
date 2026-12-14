@@ -36,7 +36,7 @@ dbTest('a caller that does not accept partial imports gets nothing written, as b
   assert.deepEqual([(await receipts()).length, await completions()], [2, 1]);
 });
 
-dbTest('gaps leave only those entries without a receipt; the job completes once, when they land', async () => {
+dbTest('gaps leave only those entries without a receipt; the job stays open until they land', async () => {
   const rows = [
     sourceRow(1),
     sourceRow(2, { itemId: 999 }),
