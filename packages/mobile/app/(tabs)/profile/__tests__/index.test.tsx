@@ -28,9 +28,7 @@ const ctrl = vi.hoisted(() => ({
 }));
 
 const flags = vi.hoisted(() => ({ profileSummary: false }));
-const summaryScreen = vi.hoisted(() => ({
-  props: [] as Array<{ userId: string | undefined; mode: string; topInset: number }>,
-}));
+const summaryScreen = vi.hoisted(() => ({ mounts: 0 }));
 
 const rendered = vi.hoisted(() => ({
   progress: [] as Array<{ userId: string | undefined; topInset: number }>,
@@ -79,12 +77,13 @@ vi.mock('../../../../src/lib/graphql/hooks', () => ({
     setTimeframe: vi.fn(),
   }),
 }));
-vi.mock('../../../../src/providers/feature-flags-provider', () => ({
-  useProfileSummaryEnabled: () => flags.profileSummary,
+vi.mock('../../../../src/lib/profile-summary/use-profile-summary-choice', () => ({
+  useProfileSummaryChoice: () => flags.profileSummary,
 }));
-vi.mock('../../../../src/components/profile/ProfileScreen', () => ({
-  ProfileScreen: (props: { userId: string | undefined; mode: string; topInset: number }) => {
-    summaryScreen.props.push({ userId: props.userId, mode: props.mode, topInset: props.topInset });
+// The one-scroll tab has its own test (own-profile-tab.test.tsx).
+vi.mock('../../../../src/components/profile/OwnProfileTab', () => ({
+  OwnProfileTab: () => {
+    summaryScreen.mounts += 1;
     return createElement('div', { 'data-profile-summary': 'true' });
   },
 }));
@@ -210,7 +209,7 @@ describe('YouScreen (own profile)', () => {
     ctrl.chromeScrollEdge = undefined;
     ctrl.listScrollEdge = {};
     flags.profileSummary = false;
-    summaryScreen.props = [];
+    summaryScreen.mounts = 0;
     rendered.progress = [];
     rendered.sessions = [];
     rendered.logbook = [];
@@ -232,20 +231,19 @@ describe('YouScreen (own profile)', () => {
       expect(container.querySelectorAll('[data-select-tab]')).toHaveLength(5);
       expect(container.querySelector('[data-tab="progress"]')).not.toBeNull();
       expect(container.querySelector('[data-filter-sheet]')).not.toBeNull();
-      expect(summaryScreen.props).toEqual([]);
+      expect(summaryScreen.mounts).toBe(0);
     });
 
-    it('shows your one-scroll profile under the chrome, with no segmented control', () => {
+    it('shows your one-scroll profile and none of the sub-tabs, whatever `?tab` says', () => {
       flags.profileSummary = true;
       ctrl.tab = 'logbook';
       const { container } = render(<YouScreen />);
-      act(() => ctrl.measureProfile?.(64));
 
-      expect(container.querySelector('[data-hide-tabs]')).not.toBeNull();
+      expect(container.querySelector('[data-profile-summary]')).not.toBeNull();
       expect(container.querySelectorAll('[data-select-tab]')).toHaveLength(0);
       expect(container.querySelector('[data-tab]')).toBeNull();
       expect(container.querySelector('[data-filter-sheet]')).toBeNull();
-      expect(summaryScreen.props.at(-1)).toEqual({ userId: 'user-own-123', mode: 'self', topInset: 64 });
+      expect(rendered.logbook).toEqual([]);
     });
   });
 

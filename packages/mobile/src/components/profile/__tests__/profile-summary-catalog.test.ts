@@ -62,13 +62,18 @@ describe.each([...SUPPORTED_LOCALES])('hero sentence in %s', (locale) => {
     }
   });
 
-  it.each(KEYS.filter((key) => heroCaptionKey(key) !== null))(
-    '%s puts the empty period in a plain caption and drops "so far" from the sentence',
-    (key) => {
+  // The month is still running on the 15th and over by January: both captions must read whole.
+  const captioned = KEYS.filter((key) => heroCaptionKey({ ...SENTENCE, key }, null) !== null).flatMap((key) =>
+    ['2026-12-15', '2027-01-02'].map((today) => [key, today] as const),
+  );
+  it.each(captioned)(
+    '%s on %s puts the empty period in a plain caption and drops "so far" from the sentence',
+    (key, today) => {
       const t = i18next.getFixedT(locale, 'you');
       const format = { count: (_kind: 'sends' | 'days', count: number) => String(count), month: () => 'MONTH' };
       const values = heroTemplateValues({ ...SENTENCE, key }, format);
-      const captionKey = heroCaptionKey(key);
+      const captionKey = heroCaptionKey({ ...SENTENCE, key }, today);
+      expect(captionKey?.endsWith(today < '2027' ? '.emptyPeriod' : '.emptyPastPeriod')).toBe(true);
       const caption = captionKey ? headlineCaption(captionKey, t, values) : '';
       expect(caption).toContain('MONTH');
       expect(caption).not.toMatch(/{{|}}|mobile\.profileSummary|[<>]/);

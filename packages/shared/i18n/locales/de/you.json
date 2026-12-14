@@ -343,6 +343,7 @@
           "year": "{{sends}}, verteilt auf {{days}} im Jahr {{year}}",
           "allTime": "{{sends}}, verteilt auf {{days}}",
           "emptyPeriod": "Für {{period}} noch nichts getoppt",
+          "emptyPastPeriod": "Für {{period}} nichts getoppt",
           "none": "Noch keine Begehungen. Die erste landet hier."
         },
         "other": {
@@ -350,6 +351,7 @@
           "year": "{{sends}}, verteilt auf {{days}} im Jahr {{year}}",
           "allTime": "{{sends}}, verteilt auf {{days}}",
           "emptyPeriod": "Für {{period}} noch keine Begehungen",
+          "emptyPastPeriod": "Für {{period}} keine Begehungen",
           "none": "Noch keine Begehungen eingetragen."
         }
       },

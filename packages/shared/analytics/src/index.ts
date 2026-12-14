@@ -336,7 +336,6 @@ export {
   PROFILE_SUMMARY_EVENTS,
   PROFILE_SUMMARY_TAP_SECTIONS,
   importHintEvent,
-  logbookOpenedFromProfile,
   profileScopeChanged,
   profileSectionTapped,
   profileSectionsEdited,

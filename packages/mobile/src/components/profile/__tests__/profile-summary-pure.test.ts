@@ -51,7 +51,20 @@ describe('hero templates', () => {
     ['hero.other.allTime', 'hero.other.allTime', null],
   ] as const)('%s reads as %s with caption %s', (key, expected, caption) => {
     expect(heroTemplateKey(key)).toBe(expected);
-    expect(heroCaptionKey(key)).toBe(caption);
+    expect(heroCaptionKey(sentence(key, {}), '2026-12-15')).toBe(caption);
+  });
+
+  // "Nothing sent in November yet" promises sends a finished month can no longer get.
+  it.each([
+    ['hero.self.soFar', { month: '2026-11' }, '2026-12-15', 'hero.self.emptyPastPeriod'],
+    ['hero.other.soFarUngraded', { month: '2026-11' }, '2026-12-15', 'hero.other.emptyPastPeriod'],
+    ['hero.self.soFar', { month: '2026-12' }, '2026-12-31', 'hero.self.emptyPeriod'],
+    ['hero.self.soFar', { month: null, year: 2025 }, '2026-01-01', 'hero.self.emptyPastPeriod'],
+    ['hero.other.soFar', { month: null, year: 2026 }, '2026-12-15', 'hero.other.emptyPeriod'],
+    // No clock yet: keep the running-period line rather than guess.
+    ['hero.self.soFar', { month: '2026-11' }, null, 'hero.self.emptyPeriod'],
+  ] as const)('%s for %o on %s captions %s', (key, params, today, caption) => {
+    expect(heroCaptionKey(sentence(key, params), today)).toBe(caption);
   });
 
   it('wraps counts in the strong tag and names the period', () => {

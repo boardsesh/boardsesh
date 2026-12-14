@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { SHARED_EVENTS } from '../events';
 import {
   importHintEvent,
-  logbookOpenedFromProfile,
   PROFILE_SUMMARY_EVENTS,
   PROFILE_SUMMARY_TAP_SECTIONS,
   profileScopeChanged,
@@ -13,21 +12,17 @@ import {
 } from '../profile-summary-events';
 
 describe('profile summary events', () => {
-  it('reuses no shared event name but Logbook Opened, which the Logbook screen sends too', () => {
+  // Logbook Opened belongs to the Logbook screen alone, so a visit from the Profile counts once.
+  it('reuses no shared event name', () => {
     const shared = new Set<string>(Object.values(SHARED_EVENTS));
     const reused = Object.values(PROFILE_SUMMARY_EVENTS).filter((name) => shared.has(name));
-    expect(reused).toEqual([SHARED_EVENTS.LogbookOpened]);
+    expect(reused).toEqual([]);
   });
 
   it('builds snake_case properties with ids and booleans only', () => {
     expect(profileScopeChanged({ period: 'year', boardFilter: true, own: true })).toEqual({
       name: 'Profile Scope Changed',
       properties: { period: 'year', board_filter: true, own: true },
-    });
-    // The Logbook's own contract: `Logbook Opened { source, own }`, so the two PRs share one event.
-    expect(logbookOpenedFromProfile({ own: true })).toEqual({
-      name: 'Logbook Opened',
-      properties: { source: 'profile_card', own: true },
     });
     expect(importHintEvent('dismissed')).toEqual({ name: 'Import Hint', properties: { action: 'dismissed' } });
     expect(profileSectionsEdited({ hiddenCount: 2, reordered: false })).toEqual({

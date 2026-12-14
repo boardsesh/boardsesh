@@ -69,6 +69,7 @@ export { buildRecapPages, type RecapMonthDays, type RecapPage, type RecapPageKin
 export { buildRecapWeeks, busiestRecapDay, type RecapBusiestDay, type RecapWeek } from './recap-weeks';
 export {
   buildHeroSentence,
+  heroPeriodIsOver,
   type HeroSentence,
   type HeroSentenceKey,
   type HeroSentenceKind,

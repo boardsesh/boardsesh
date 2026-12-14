@@ -29,7 +29,6 @@ vi.mock('../../section-layout/SectionLayoutSheet', () => ({
 import { profileSectionsStore } from '../../../lib/profile-sections';
 import { DEFAULT_PROFILE_SCOPE } from '../../../lib/profile-scope-store';
 import {
-  trackLogbookOpenedFromProfile,
   trackProfileScopeChanged,
   trackProfileSectionTapped,
 } from '../../../lib/profile-summary/profile-summary-analytics';
@@ -88,13 +87,10 @@ describe('scope, logbook and tap events', () => {
     ]);
   });
 
-  it('marks the logbook as opened from the profile card and names tapped sections', () => {
-    trackLogbookOpenedFromProfile('self');
+  // The logbook card names no section: the Logbook screen counts that visit as Logbook Opened.
+  it('names tapped sections', () => {
     trackProfileSectionTapped('sessions', 'other');
 
-    expect(tracked.calls).toEqual([
-      ['Logbook Opened', { source: 'profile_card', own: true }],
-      ['Profile Section Tapped', { section: 'sessions', own: false }],
-    ]);
+    expect(tracked.calls).toEqual([['Profile Section Tapped', { section: 'sessions', own: false }]]);
   });
 });

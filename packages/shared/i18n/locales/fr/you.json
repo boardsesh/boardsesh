@@ -343,6 +343,7 @@
           "year": "{{sends}} sur {{days}} en {{year}}",
           "allTime": "{{sends}} sur {{days}}",
           "emptyPeriod": "Aucune croix en {{period}} pour l'instant",
+          "emptyPastPeriod": "Aucune croix en {{period}}",
           "none": "Pas encore de croix. La première s'affichera ici."
         },
         "other": {
@@ -350,6 +351,7 @@
           "year": "{{sends}} sur {{days}} en {{year}}",
           "allTime": "{{sends}} sur {{days}}",
           "emptyPeriod": "Aucune croix en {{period}} pour l'instant",
+          "emptyPastPeriod": "Aucune croix en {{period}}",
           "none": "Aucune croix enregistrée pour l'instant."
         }
       },

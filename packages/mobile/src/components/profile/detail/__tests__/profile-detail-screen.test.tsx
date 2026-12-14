@@ -160,20 +160,35 @@ describe('ProfileDetailScreen', () => {
     expect(getByTestId('skeleton')).toBeTruthy();
     await waitFor(() => expect(getByTestId('view')).toBeTruthy());
     expect(server.calls.filter((call) => call === 'GetProfileSummary')).toHaveLength(1);
-    // Someone's own months open their logbook through the one link helper, and say so once.
+    // A month row opens the Logbook screen on that month; the screen, not the row, counts the visit.
     lastView().onOpenMonth?.('2026-11');
-    expect(seen.pushed).toEqual(['/profile/logbook']);
-    expect(seen.tracked).toEqual([['Logbook Opened', { source: 'profile_card', own: true }]]);
+    // This month stays the rolling "This month" on the logbook.
+    lastView().onOpenMonth?.('2026-12');
+    expect(seen.pushed).toEqual([
+      {
+        pathname: '/users/[userId]/logbook',
+        params: { userId: 'climber-1', source: 'profile_card', period: 'month', month: '2026-11' },
+      },
+      { pathname: '/users/[userId]/logbook', params: { userId: 'climber-1', source: 'profile_card', period: 'month' } },
+    ]);
+    expect(seen.tracked).toEqual([]);
   });
 
-  it("names the other climber and drops the month link on someone else's profile", async () => {
+  it('names the other climber, whose months open their logbook', async () => {
     const { getByTestId } = render(
       <ProfileDetailScreen kind="grades" userId="climber-2" mode="other" scope={DEFAULT_PROFILE_SCOPE} />,
       { wrapper: withClient(newClient()) },
     );
     await waitFor(() => expect(getByTestId('view')).toBeTruthy());
     await waitFor(() => expect(lastView().name).toBe('Priya'));
-    expect(lastView()).toMatchObject({ perspective: 'other', onOpenMonth: undefined });
+    expect(lastView()).toMatchObject({ perspective: 'other' });
+    lastView().onOpenMonth?.('2026-11');
+    expect(seen.pushed).toEqual([
+      {
+        pathname: '/users/[userId]/logbook',
+        params: { userId: 'climber-2', source: 'profile_card', period: 'month', month: '2026-11' },
+      },
+    ]);
   });
 
   it('shows the placard under the header, with the reason, when the scope cannot load offline', async () => {

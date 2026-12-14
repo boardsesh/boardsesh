@@ -259,9 +259,10 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
         onPlayRecap={actions.onPlayRecap}
         topBleed={topBleed}
         stale={stale}
+        today={today}
       />
     ),
-    [summary, stale, followers, following, actions, scopeMenu, identity, perspective, topBleed],
+    [summary, stale, followers, following, actions, scopeMenu, identity, perspective, topBleed, today],
   );
 
   const footer = useMemo(

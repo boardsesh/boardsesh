@@ -31,7 +31,11 @@ export function headlineCaption(key: HeroCaptionKey, t: TFunction, values: Recor
   switch (key) {
     case 'hero.self.emptyPeriod':
       return t('mobile.profileSummary.hero.self.emptyPeriod', values);
+    case 'hero.self.emptyPastPeriod':
+      return t('mobile.profileSummary.hero.self.emptyPastPeriod', values);
     case 'hero.other.emptyPeriod':
       return t('mobile.profileSummary.hero.other.emptyPeriod', values);
+    case 'hero.other.emptyPastPeriod':
+      return t('mobile.profileSummary.hero.other.emptyPastPeriod', values);
   }
 }

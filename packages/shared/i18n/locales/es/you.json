@@ -343,6 +343,7 @@
           "year": "{{sends}} en {{days}} de {{year}}",
           "allTime": "{{sends}} en {{days}}",
           "emptyPeriod": "Nada encadenado en {{period}} todavía",
+          "emptyPastPeriod": "Nada encadenado en {{period}}",
           "none": "Aún no hay encadenes. El primero aparecerá aquí."
         },
         "other": {
@@ -350,6 +351,7 @@
           "year": "{{sends}} en {{days}} de {{year}}",
           "allTime": "{{sends}} en {{days}}",
           "emptyPeriod": "Sin encadenes en {{period}} todavía",
+          "emptyPastPeriod": "Sin encadenes en {{period}}",
           "none": "Aún no hay encadenes registrados."
         }
       },

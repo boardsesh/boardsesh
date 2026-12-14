@@ -2,6 +2,7 @@ import { clearDownloadRequestAttribution } from '../offline/download-request-tel
 import { clearSprayWallArchives } from '../settings';
 import { clearRecentPlaylistSearches } from './discover/playlist-search';
 import { clearProfileSummaryCache } from './profile-summary/cache';
+import { clearRememberedProfileSummary } from './profile-summary/choice-store';
 
 /**
  * The synchronous per-account caches `clearPersistedUserStores` (auth-provider)
@@ -20,4 +21,6 @@ export function clearAccountScopedCaches(): void {
   clearRecentPlaylistSearches();
   // The owner's Profile summary kept for opening offline (#8682).
   clearProfileSummaryCache();
+  // Which Profile it drew last (`profile-summary`): flags are per account.
+  clearRememberedProfileSummary();
 }

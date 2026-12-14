@@ -1,5 +1,6 @@
+import type { LogbookOpenSource } from '@boardsesh/analytics';
 import { createLocalCalendar, type ProfileSummary } from '@boardsesh/profile-stats';
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useImperativeHandle, useMemo, useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
 import { useHideOnScroll } from '../../hooks/use-hide-on-scroll';
@@ -18,11 +19,10 @@ import {
   type ProfileScopeRequest,
 } from '../../lib/profile-scope-store';
 import {
-  trackLogbookOpenedFromProfile,
   trackProfileScopeChanged,
   trackProfileSectionTapped,
 } from '../../lib/profile-summary/profile-summary-analytics';
-import { profileLogbookHref } from '../../lib/profile-summary/logbook-href';
+import { logbookScopeOnScreen, profileLogbookHref } from '../../lib/profile-summary/logbook-href';
 import { useProfileSummary } from '../../lib/profile-summary/use-profile-summary';
 import { useScopedRouter } from '../../lib/routing/scoped-navigation';
 import { ProfileBetaShelf } from '../you/ProfileBetaShelf';
@@ -48,6 +48,17 @@ export type ProfileScreenProps = {
   /** Height of the chrome drawn over the top of the list. */
   topInset: number;
   scrollEdge?: ScrollEdgeBackdrop;
+  /**
+   * Name and avatar at the top of the hero. Defaults to someone else's profile only: your own tab
+   * has no name on it, while your own profile opened from a feed shows it like anyone's.
+   */
+  identityInHero?: boolean;
+  ref?: Ref<ProfileScreenHandle>;
+};
+
+/** What the chrome over the Profile asks of it: the Logbook bar button opens the scope on screen. */
+export type ProfileScreenHandle = {
+  openLogbook: (source: LogbookOpenSource) => void;
 };
 
 /**
@@ -61,6 +72,8 @@ export const ProfileScreen = memo(function ProfileScreen({
   currentUserId,
   topInset,
   scrollEdge,
+  identityInHero = mode === 'other',
+  ref,
 }: ProfileScreenProps) {
   const { t } = useTranslation('you');
   const router = useScopedRouter();
@@ -136,7 +149,20 @@ export const ProfileScreen = memo(function ProfileScreen({
     onSelect: selectScope,
   });
 
-  const logbookHref = userId ? profileLogbookHref({ userId, own: isSelf }) : null;
+  // Every way into the Logbook opens the scope on screen; the Logbook screen counts the visit.
+  const logbookScope = useMemo(
+    () => logbookScopeOnScreen(selection, scope, currentMonth),
+    [selection, scope, currentMonth],
+  );
+  const openLogbook = useCallback(
+    (source: LogbookOpenSource) => {
+      if (userId) {
+        router.push(profileLogbookHref({ userId, scope: logbookScope, source }));
+      }
+    },
+    [userId, logbookScope, router],
+  );
+  useImperativeHandle(ref, () => ({ openLogbook }), [openLogbook]);
   const [editOpen, setEditOpen] = useState(false);
   const mountEditSheet = useMountedOnFirstOpen(editOpen);
   const closeEdit = useCallback(() => setEditOpen(false), []);
@@ -158,12 +184,7 @@ export const ProfileScreen = memo(function ProfileScreen({
       onSeeAllDays: () => openDetail('climbing-days'),
       onSeeAllMonths: () => openDetail('months'),
       // The full Logbook and Sessions sit on pushed screens in this tab's stack.
-      onSeeAllLogbook: logbookHref
-        ? () => {
-            trackLogbookOpenedFromProfile(mode);
-            router.push(logbookHref);
-          }
-        : undefined,
+      onSeeAllLogbook: userId ? () => openLogbook('profile_card') : undefined,
       onSeeAllSessions: isSelf
         ? () => {
             trackProfileSectionTapped('sessions', mode);
@@ -184,7 +205,7 @@ export const ProfileScreen = memo(function ProfileScreen({
       onDismissImportHint: onDismiss,
       onEditSections: () => setEditOpen(true),
     }),
-    [mode, isSelf, followers, following, userId, router, logbookHref, openTopSend, openDetail, onImport, onDismiss],
+    [mode, isSelf, followers, following, userId, router, openLogbook, openTopSend, openDetail, onImport, onDismiss],
   );
 
   const shelves = useMemo<ProfileSummaryShelves>(
@@ -198,7 +219,7 @@ export const ProfileScreen = memo(function ProfileScreen({
   const profile = publicProfile.data;
   const identity = useMemo(
     () =>
-      !isSelf && profile
+      identityInHero && profile
         ? {
             name: profile.displayName || t('mobile.unknownName'),
             avatarUri: profile.avatarUrl,
@@ -213,7 +234,7 @@ export const ProfileScreen = memo(function ProfileScreen({
               ) : undefined,
           }
         : undefined,
-    [isSelf, profile, currentUserId, t],
+    [identityInHero, profile, currentUserId, t],
   );
 
   const { refetch: refetchSummary, isRefetching } = query;

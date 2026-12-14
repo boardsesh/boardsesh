@@ -5,7 +5,7 @@ import type { ProfileSummaryData } from '@boardsesh/graphql/operations';
 import { buildProfileSummary } from '@boardsesh/profile-stats';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { createRef, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { establishedFacts, PROFILE_STORY_NOW } from '../../../dev/fixtures/profile-summary-facts';
 import type { OfflineQueryInput } from '../../../hooks/use-offline-query-state';
@@ -184,7 +184,7 @@ import {
   type ProfileDetailRouteParams,
 } from '../../../lib/profile-summary/detail-route';
 import { ProfileDetailScreen } from '../detail/ProfileDetailScreen';
-import { ProfileScreen } from '../ProfileScreen';
+import { ProfileScreen, type ProfileScreenHandle } from '../ProfileScreen';
 
 const lastBody = () => screen.bodies.at(-1) as ProfileScreenBody;
 const readyContent = () => {
@@ -309,11 +309,52 @@ describe('ProfileScreen', () => {
     expect(summaryRequests()).toBe(1);
   });
 
-  it('opens your own full logbook from the Logbook card', async () => {
-    renderScreen();
+  it('opens the Logbook screen on the scope on screen from the card and the bar button, counting nothing itself', async () => {
+    const handle = createRef<ProfileScreenHandle>();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        {children}
+      </QueryClientProvider>
+    );
+    render(<ProfileScreen ref={handle} userId="climber-1" mode="self" topInset={0} />, { wrapper });
     await waitFor(() => expect(lastBody().kind).toBe('ready'));
     readyContent().actions.onSeeAllLogbook?.();
-    expect(screen.pushed).toEqual(['/profile/logbook']);
+    act(() => handle.current?.openLogbook('profile_bar'));
+    // This month on the Profile is the rolling "This month" on the logbook.
+    expect(screen.pushed).toEqual([
+      { pathname: '/users/[userId]/logbook', params: { userId: 'climber-1', source: 'profile_card', period: 'month' } },
+      { pathname: '/users/[userId]/logbook', params: { userId: 'climber-1', source: 'profile_bar', period: 'month' } },
+    ]);
+    // The Logbook screen sends `Logbook Opened` once it opens, so the Profile sends none.
+    expect(screen.tracked.filter(([name]) => name === 'Logbook Opened')).toEqual([]);
+  });
+
+  it("opens someone else's logbook from their card, and names them in the hero", async () => {
+    renderScreen('other');
+    await waitFor(() => expect(lastBody().kind).toBe('ready'));
+    await waitFor(() => expect(readyContent().identity?.name).toBe('Sam'));
+    readyContent().actions.onSeeAllLogbook?.();
+    expect(screen.pushed).toEqual([
+      { pathname: '/users/[userId]/logbook', params: { userId: 'climber-1', source: 'profile_card', period: 'month' } },
+    ]);
+  });
+
+  it('keeps the name off your own tab, and puts it on your own profile opened from a feed', async () => {
+    const { unmount } = renderScreen('self');
+    await waitFor(() => expect(lastBody().kind).toBe('ready'));
+    expect(readyContent().identity).toBeUndefined();
+    unmount();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        {children}
+      </QueryClientProvider>
+    );
+    render(<ProfileScreen userId="climber-1" mode="self" identityInHero currentUserId="climber-1" topInset={0} />, {
+      wrapper,
+    });
+    await waitFor(() => expect(readyContent().identity?.name).toBe('Sam'));
+    // Your own profile has no Follow.
+    expect(readyContent().identity?.action).toBeUndefined();
   });
 
   it('asks for linked board accounts only when nothing was imported', async () => {

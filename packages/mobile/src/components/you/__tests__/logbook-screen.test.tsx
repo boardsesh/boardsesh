@@ -197,6 +197,8 @@ vi.mock('../../../lib/graphql/hooks', () => ({
   },
   useGrades: () => ({ data: undefined }),
 }));
+// The privacy gate reads the profile from its own module.
+vi.mock('../../../lib/graphql/hooks/use-social', () => ({ usePublicProfile: () => publicProfile }));
 vi.mock('../../../lib/graphql/hooks/use-privacy', () => ({
   useProfilePrivacy: () => ({ data: state.privacy, isLoading: false, refetch: vi.fn() }),
 }));

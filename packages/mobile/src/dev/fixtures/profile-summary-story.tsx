@@ -1,22 +1,27 @@
 // The one-scroll Profile for stories, under the real Profile chrome. Props only: every number comes
 // from `buildProfileSummary` over tick-fact fixtures (see profile-summary-data.ts). Every page state
 // goes through `ProfileScreenView`, the body the connected screen renders.
+import type { PublicUserProfile } from '@boardsesh/shared-schema';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/Button';
 import { GlassActionToolbar } from '../../components/chrome/GlassActionToolbar';
-import { barItemsFactory, symbolBarItem } from '../../components/chrome/root-bar-items';
+import { barItemsFactory, symbolBarItem, type RootBarItem } from '../../components/chrome/root-bar-items';
+import { ChromeIconButton } from '../../components/ChromeIconButton';
 import type { ClimbListThumbnail } from '../../components/ClimbListThumbnail';
 import { GlassIconButton } from '../../components/GlassIconButton';
+import { iconMap } from '../../components/icon-map';
 import type { ProfileScopeSelection } from '../../components/profile/profile-scope-menu';
 import { ProfileScreenView, type ProfileScreenBody } from '../../components/profile/ProfileScreenView';
+import { PrivateProfile } from '../../components/profile/PublicProfileSummaryScreen';
 import type { ProfileSummaryActions } from '../../components/profile/ProfileSummaryContent';
 import { useProfileScopeMenu } from '../../components/profile/use-profile-scope-menu';
 import { ReadableColumn } from '../../components/ReadableColumn';
 import { UserAvatarToolbarActionView } from '../../components/user-drawer/UserAvatarToolbarActionView';
 import { ProfileTopChromeView } from '../../components/you/ProfileTopChromeView';
+import { GlassProfileTrailingActions, MaterialLogbookAction } from '../../components/you/ProfileTrailingActions';
 import { useNativeRootBarItems } from '../../hooks/use-native-root-bar-items';
 import { useNativeRootHeader } from '../../hooks/use-native-root-header';
 import type { OfflineQueryReason } from '../../hooks/use-offline-query-state';
@@ -35,7 +40,9 @@ export type ProfileStoryBody =
   | { kind: 'ready'; sections?: readonly ProfileSectionId[] }
   | { kind: 'loading' }
   /** `scope`: the scope asked for. Leave it out for a first open with nothing to fall back to. */
-  | { kind: 'blocked'; reason: OfflineQueryReason; effectiveOffline: boolean; scope?: ProfileScopeSelection };
+  | { kind: 'blocked'; reason: OfflineQueryReason; effectiveOffline: boolean; scope?: ProfileScopeSelection }
+  /** Another climber's private profile: their name and Request to follow over the lock. */
+  | { kind: 'private' };
 
 // The shelf is virtualised: only the cards on screen paint their art.
 const VISIBLE_CARDS = 2;
@@ -86,24 +93,33 @@ export function useReadyThumbnail(count: number, { onReady, onError }: StoryRend
   );
 }
 
-/** The native bar items the real Profile uses: Share trailing, and Back on a pushed profile. */
-function useStoryBarItems(isPublic: boolean, shareLabel: string, backLabel: string) {
+/**
+ * The native bar items the real Profile uses: Logbook then Share on your own, Share on a pushed
+ * profile with Back leading.
+ */
+function useStoryBarItems(isPublic: boolean, labels: { share: string; back: string; logbook: string }) {
   const nativeBarItems = useNativeRootBarItems();
+  const { share: shareLabel, back: backLabel, logbook: logbookLabel } = labels;
   // A glass button inside a native bar item draws a second ring, so share is an item too.
-  const shareItems = useMemo(
-    () =>
-      nativeBarItems
-        ? barItemsFactory([
-            symbolBarItem({
-              label: shareLabel,
-              symbol: 'square.and.arrow.up',
-              onPress: noop,
-              identifier: 'story.shareProfile',
-            }),
-          ])
-        : undefined,
-    [nativeBarItems, shareLabel],
-  );
+  const shareItems = useMemo(() => {
+    if (!nativeBarItems) {
+      return undefined;
+    }
+    const share = symbolBarItem({
+      label: shareLabel,
+      symbol: 'square.and.arrow.up',
+      onPress: noop,
+      identifier: 'story.shareProfile',
+    });
+    const logbook = symbolBarItem({
+      label: logbookLabel,
+      symbol: iconMap.logbook.ios,
+      onPress: noop,
+      identifier: 'story.profileLogbook',
+    });
+    const items: RootBarItem[] = isPublic ? [share] : [logbook, share];
+    return barItemsFactory(items);
+  }, [nativeBarItems, isPublic, shareLabel, logbookLabel]);
   const backItems = useMemo(
     () =>
       nativeBarItems && isPublic
@@ -149,7 +165,12 @@ export function ProfileSummaryStory({
   const isPublic = fixture.perspective === 'other';
   const shareLabel = tCommon('ariaLabels.shareProfile');
   const backLabel = tCommon('ariaLabels.back');
-  const { nativeBarItems, shareItems, backItems } = useStoryBarItems(isPublic, shareLabel, backLabel);
+  const logbookLabel = t('tabs.logbook');
+  const { nativeBarItems, shareItems, backItems } = useStoryBarItems(isPublic, {
+    share: shareLabel,
+    back: backLabel,
+    logbook: logbookLabel,
+  });
   const [topInset, setTopInset] = useState(insets.top + 96);
   const [hintVisible, setHintVisible] = useState(fixture.importHint);
   const sections = body.kind === 'ready' ? (body.sections ?? PROFILE_SECTION_IDS) : PROFILE_SECTION_IDS;
@@ -185,6 +206,22 @@ export function ProfileSummaryStory({
       accessibilityLabel={shareLabel}
     />
   );
+  // Your own Profile puts the Logbook button before Share, as `ProfileTopChrome` does.
+  const ownTrailingActions = selectByVariant(variant, {
+    material: (
+      <>
+        <MaterialLogbookAction onPress={noop} accessibilityLabel={logbookLabel} />
+        <ChromeIconButton icon="share" role="action" appearance="bare" onPress={noop} accessibilityLabel={shareLabel} />
+      </>
+    ),
+    liquidGlass: (
+      <GlassProfileTrailingActions
+        logbook={{ onPress: noop, accessibilityLabel: logbookLabel }}
+        share={{ onPress: noop, accessibilityLabel: shareLabel }}
+      />
+    ),
+  });
+  const trailingActions = isPublic ? shareAction : ownTrailingActions;
   const identity = fixture.identityName
     ? {
         name: fixture.identityName,
@@ -192,7 +229,7 @@ export function ProfileSummaryStory({
       }
     : undefined;
 
-  let screenBody: ProfileScreenBody;
+  let screenBody: ProfileScreenBody | undefined;
   if (body.kind === 'ready') {
     screenBody = {
       kind: 'ready',
@@ -222,20 +259,26 @@ export function ProfileSummaryStory({
       onRetry: noop,
       scopeMenu: body.scope ? scopeMenu : null,
     };
-  } else {
+  } else if (body.kind === 'loading') {
     screenBody = body;
   }
 
   return (
     <View style={[styles.fill, { backgroundColor: systemColors.background }]}>
       <ReadableColumn style={styles.fill}>
-        <ProfileScreenView
-          body={screenBody}
-          errorTitle={t('mobile.profile.errorTitle')}
-          topInset={topInset}
-          bottomInset={bottomInset}
-          nativeRootHeader={nativeRootHeader}
-        />
+        {screenBody ? (
+          <ProfileScreenView
+            body={screenBody}
+            errorTitle={t('mobile.profile.errorTitle')}
+            topInset={topInset}
+            bottomInset={bottomInset}
+            nativeRootHeader={nativeRootHeader}
+          />
+        ) : (
+          <View style={[styles.fill, { paddingTop: topInset }]}>
+            <PrivateProfile profile={privateProfileOf(fixture)} viewerId={undefined} />
+          </View>
+        )}
       </ReadableColumn>
       <ProfileTopChromeView
         hideTabs
@@ -249,10 +292,23 @@ export function ProfileSummaryStory({
         })}
         leftItems={backItems}
         rightItems={shareItems}
-        shareAction={nativeBarItems ? undefined : shareAction}
+        trailingActions={nativeBarItems ? undefined : trailingActions}
       />
     </View>
   );
+}
+
+/** The private placard's profile: the fixture's climber, with their activity held back. */
+function privateProfileOf(fixture: ProfileStoryFixture): PublicUserProfile {
+  return {
+    id: 'story-private-climber',
+    displayName: fixture.identityName,
+    followerCount: fixture.followers,
+    followingCount: fixture.following,
+    isFollowedByMe: false,
+    isPrivate: true,
+    canViewActivity: false,
+  };
 }
 
 const styles = StyleSheet.create({

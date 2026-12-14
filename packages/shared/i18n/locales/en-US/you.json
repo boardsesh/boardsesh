@@ -343,6 +343,7 @@
           "year": "{{sends}} over {{days}} in {{year}}",
           "allTime": "{{sends}} over {{days}}",
           "emptyPeriod": "Nothing sent in {{period}} yet",
+          "emptyPastPeriod": "Nothing sent in {{period}}",
           "none": "No sends yet. Your first one lands here."
         },
         "other": {
@@ -350,6 +351,7 @@
           "year": "{{sends}} over {{days}} in {{year}}",
           "allTime": "{{sends}} over {{days}}",
           "emptyPeriod": "No sends in {{period}} yet",
+          "emptyPastPeriod": "No sends in {{period}}",
           "none": "No sends logged yet."
         }
       },

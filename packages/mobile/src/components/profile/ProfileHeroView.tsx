@@ -54,6 +54,8 @@ export type ProfileHeroViewProps = {
   topBleed?: number;
   /** The numbers are the scope before, standing in while the one picked loads: they fade. */
   stale?: boolean;
+  /** The viewer's local date, `YYYY-MM-DD`: a finished month's caption drops "yet". */
+  today?: string | null;
 };
 
 // Quiet: the grade's tint sits behind the bar and title and clears before the numbers.
@@ -80,6 +82,7 @@ export const ProfileHeroView = memo(function ProfileHeroView({
   onPlayRecap,
   topBleed = 0,
   stale = false,
+  today = null,
 }: ProfileHeroViewProps) {
   const { systemColors } = useTheme();
   const { t, count, monthName, grade } = useProfileFormat();
@@ -92,12 +95,12 @@ export const ProfileHeroView = memo(function ProfileHeroView({
     const values = heroTemplateValues(hero, { count, month: monthName });
     // The key is a literal per template so the catalog scan sees every one.
     const template = headlineTemplate(heroTemplateKey(hero.key), t, values);
-    const captionKey = heroCaptionKey(hero.key);
+    const captionKey = heroCaptionKey(hero, today);
     return {
       runs: splitEmphasis(template),
       caption: captionKey ? headlineCaption(captionKey, t, values) : null,
     };
-  }, [hero, count, monthName, t]);
+  }, [hero, today, count, monthName, t]);
 
   const social = followers === 0 && following === 0 ? 'invite' : 'counts';
   const socialLabel =

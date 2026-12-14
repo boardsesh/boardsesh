@@ -305,13 +305,16 @@ diagnostic) applies on native. The whole surface lives in three files:
   Mode. Off, the button draws exactly what it drew before.
   `profile-summary` is a POSITIVE flag (read through `useProfileSummaryEnabled`,
   `=== true`, unresolved or off = off, default off) for the one-scroll Profile
-  tab (#8682): on, the climber's own Profile tab shows one scroll driven by the
-  `profileSummary` query, with the scope pop-up and editable sections (the
-  import card at its top is Progress's, so it also needs
-  `logbook-import-onboarding`); off, the five sub-tabs render exactly as before and none of the
-  new queries run. Other climbers' profiles are unchanged either way. A cold
-  open that lands on Profile before flags resolve shows the old tabs for that
-  first frame.
+  (#8682): on, the climber's own Profile tab and every other climber's profile
+  show one scroll driven by the `profileSummary` query, with the scope pop-up,
+  editable sections and a Logbook bar button (the import card at the top of
+  your own is Progress's, so it also needs `logbook-import-onboarding`); old
+  `?tab=` and `/profile/logbook` links open where that content lives now
+  (`legacy-profile-link.ts`). Off, the five sub-tabs render exactly as before
+  and none of the new queries run. The screens read it through
+  `useProfileSummaryChoice`: until this launch's `/flags` answer arrives, a
+  launch draws the Profile it drew last (kept per account, cleared at sign-out),
+  so neither one flashes before the other; with nothing kept it draws the tabs.
   `shared-session-browse` is a POSITIVE flag (read `=== true`, unresolved =
   off) that decides whether a crew's swipes and list taps preview instead of
   writing the shared queue and lighting the wall; off, every gesture lights the

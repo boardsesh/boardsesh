@@ -9,7 +9,8 @@ import type { ProfileTotals } from './totals';
 /**
  * - `month` / `year` / `allTime`: sends in the period the summary covers.
  * - `soFar`: the requested month or year had no send, so the summary fell back
- *   to all time ("Nothing sent in December yet. 540 sends so far").
+ *   to all time ("Nothing sent in December yet. 540 sends so far"). Once that
+ *   month or year is over the line drops "yet" (`heroPeriodIsOver`).
  * - `none`: no send ever on the chosen board, attempts or not.
  */
 export type HeroSentenceKind = 'month' | 'year' | 'allTime' | 'soFar' | 'none';
@@ -56,6 +57,27 @@ function sentenceKind(scope: ResolvedProfileScope, sends: number): HeroSentenceK
     return 'soFar';
   }
   return scope.period;
+}
+
+/**
+ * Whether the month or year a sentence names is over, read against the
+ * viewer's current month (`YYYY-MM`). A finished period can get no more sends,
+ * so its empty line must not say "yet". The sentence stays a key plus params
+ * (no new key on the wire): installed apps keep reading what the server sends,
+ * and each client decides against its own clock. No month or year, or no
+ * clock, reads as not over.
+ */
+export function heroPeriodIsOver(
+  { month, year }: Pick<HeroSentenceParams, 'month' | 'year'>,
+  currentMonth: string | null,
+): boolean {
+  if (!currentMonth) {
+    return false;
+  }
+  if (month) {
+    return month < currentMonth;
+  }
+  return year !== null && year < Number(currentMonth.slice(0, 4));
 }
 
 export function buildHeroSentence({ scope, totals, perspective }: BuildHeroSentenceInput): HeroSentence {
