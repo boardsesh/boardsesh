@@ -680,9 +680,8 @@ export const boardClimbRatings = pgTable(
       table.angle,
       table.userId,
     ),
-    // Note: a standalone user_id index would be redundant — the unique
-    // index on (board_type, climb_uuid, angle, user_id) already covers
-    // user lookups for our queries, which always constrain board_type.
+    // Account-scoped offline pulls page by (updated_at, id), including withdrawals.
+    syncCursorIdx: index('board_climb_ratings_sync_cursor_idx').on(table.userId, table.updatedAt, table.id),
     // Surrogate-key unique indexes scoped to rows that actually carry
     // the surrogate (WHERE … IS NOT NULL). Without the partial
     // predicate the unique constraint only kicks in by accident of

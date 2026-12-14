@@ -1,8 +1,12 @@
-import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn, PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
-import { BOULDER_GRADES } from '@boardsesh/board-constants/boulder-grade-mapping';
 import { boardseshTicks, type BoardseshTick } from '../../schema/app/ascents';
-import { boardClimbRatings as opinions, type NewBoardClimbRating } from '../../schema/boards/unified';
+import {
+  boardClimbAliases,
+  boardClimbRatings as opinions,
+  type NewBoardClimbRating,
+} from '../../schema/boards/unified';
+import { difficultyIds, validDifficulties, hasLegacySourceTime } from './legacy';
 
 type OpinionTransaction = Pick<PgDatabase<PgQueryResultHKT, Record<string, unknown>>, 'insert' | 'select'>;
 
@@ -17,8 +21,6 @@ export type ClimbOpinionEdit = ClimbOpinionKey & {
   status?: BoardseshTick['status'] | null;
   boardId?: number | null;
 };
-
-const difficultyIds = new Set<number>(BOULDER_GRADES.map((grade) => grade.difficulty_id));
 
 /** Used by both the per-tick writer and providers attaching their own metadata. */
 export function buildClimbOpinionValues(edit: ClimbOpinionEdit): NewBoardClimbRating {
@@ -52,12 +54,15 @@ function excluded(column: PgColumn): SQL {
 // Only a legacy field with a value can borrow the provider's UTC created_at.
 function decisionClock(clock: PgColumn, hasLegacyValue: SQL): SQL {
   return sql`COALESCE(${clock},
-    CASE WHEN ${hasLegacyValue} THEN ${opinions.createdAt} AT TIME ZONE 'UTC' END,
+    CASE WHEN ${hasLegacySourceTime} AND ${hasLegacyValue} THEN ${opinions.createdAt} AT TIME ZONE 'UTC' END,
     '-infinity'::timestamptz)`;
 }
 
 const ratingClock = decisionClock(opinions.ratingUpdatedAt, sql`${opinions.rating} IS NOT NULL`);
-const difficultyClock = decisionClock(opinions.difficultyUpdatedAt, sql`${opinions.difficultyGradeId} > 1`);
+const difficultyClock = decisionClock(
+  opinions.difficultyUpdatedAt,
+  sql`${opinions.difficultyGradeId} IN (${validDifficulties})`,
+);
 
 // Compare under the ON CONFLICT row lock. Allow the first metadata stamp
 // at the same instant as created_at and prefer native decisions on ties.
@@ -121,6 +126,10 @@ export async function withdrawClimbOpinionIfNoTicks(
   key: ClimbOpinionKey,
   decidedAt = new Date(),
 ): Promise<boolean> {
+  const aliases = tx
+    .select({ uuid: boardClimbAliases.aliasUuid })
+    .from(boardClimbAliases)
+    .where(and(eq(boardClimbAliases.boardType, key.boardType), eq(boardClimbAliases.canonicalUuid, key.climbUuid)));
   const [remaining] = await tx
     .select({ id: boardseshTicks.id })
     .from(boardseshTicks)
@@ -128,7 +137,7 @@ export async function withdrawClimbOpinionIfNoTicks(
       and(
         eq(boardseshTicks.userId, key.userId),
         eq(boardseshTicks.boardType, key.boardType),
-        eq(boardseshTicks.climbUuid, key.climbUuid),
+        or(eq(boardseshTicks.climbUuid, key.climbUuid), inArray(boardseshTicks.climbUuid, aliases)),
         eq(boardseshTicks.angle, key.angle),
         isNull(boardseshTicks.kilterDetachedAt),
       ),

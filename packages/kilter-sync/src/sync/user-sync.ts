@@ -1,4 +1,4 @@
-import { mergeKilterRatings, ratingKey } from './managed-climb-ratings';
+import { mergeKilterRatings, ratingKey, foldKilterDecisions, mergeUnlinkedDecisions } from './managed-climb-ratings';
 import { randomUUID } from 'crypto';
 import { and, eq, exists, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
@@ -1446,6 +1446,7 @@ export async function applyClimbRatings(
   }
 
   type NormalisedRating = {
+    clearStars: boolean;
     kilterId: string;
     canonical: string;
     angle: number;
@@ -1458,6 +1459,7 @@ export async function applyClimbRatings(
     const canonical = await resolveCanonicalClimbUuid(tx, KILTER_BOARD_TYPE, raw.climb_uuid, aliasCache);
     normalised.push({
       kilterId: raw.climb_rating_uuid,
+      clearStars: raw.rating === 0,
       canonical,
       angle: raw.angle,
       values: {
@@ -1584,17 +1586,8 @@ export async function applyClimbRatings(
   // Ordered BEFORE the repoint below so a row dropped here never triggers a
   // pointless detach.
   //
-  // The winner is chosen DETERMINISTICALLY, not by arrival order. Plain
-  // last-op-wins looks equivalent and is not: PowerSync does not guarantee a
-  // stable op order between snapshots, so when two upstream ratings collapse to
-  // one natural key the winner flips every cycle. Each flip genuinely changes
-  // kilter_id, so the setWhere guard fires, updated_at churns, the row is
-  // re-shipped to offline clients, and the pair ping-pongs forever without ever
-  // converging. Observed in production on one account: 254 natural keys
-  // alternating between the same two rating UUIDs on every pass.
-  //
-  // Newest upstream rating wins, with the surrogate as a stable tie-break so
-  // the outcome is total and identical on every run.
+  // Sort by provider date with a stable surrogate tie-break. Snapshot
+  // redelivery order is arbitrary. Only the winner owns the provider link.
   const byConflictKey = new Map<string, NormalisedRating[]>();
   for (const entry of writable) {
     const key = `${KILTER_BOARD_TYPE}:${entry.canonical}:${entry.angle}:${userId}`;
@@ -1610,6 +1603,7 @@ export async function applyClimbRatings(
   let crossFlushSkips = 0;
   let staleSkips = 0;
   const stagedClaims = new Map<string, { kilterId: string; createdAtMs: number }>();
+  const unlinked: Array<typeof boardClimbRatings.$inferInsert> = [];
   for (const bucket of byConflictKey.values()) {
     if (bucket.length > 1) {
       collapsedDuplicates += bucket.length - 1;
@@ -1626,6 +1620,9 @@ export async function applyClimbRatings(
       });
     }
     const winner = bucket[0]!;
+    if (climbOpinionWritesEnabled()) {
+      winner.values = foldKilterDecisions(bucket);
+    }
     const key = `${KILTER_BOARD_TYPE}:${winner.canonical}:${winner.angle}:${userId}`;
     const claimed = claimedNaturalKeys.get(key);
     const winnerCreatedMs = winner.values.createdAt?.getTime() ?? 0;
@@ -1635,16 +1632,12 @@ export async function applyClimbRatings(
       // this candidate really is newer; otherwise skip, because writing it
       // would undo the better choice and restart the churn.
       if (!ratingBeats(winnerKey, claimed)) {
+        unlinked.push(winner.values);
         crossFlushSkips += 1;
         continue;
       }
     } else {
-      // Nothing claimed this key yet in this sync, so compare against what is
-      // already STORED. A duplicate pair split across flushes leaves the earlier
-      // flush holding only the older candidate; without this it writes anyway
-      // and the later flush corrects it, costing a redundant UPDATE and an
-      // updated_at bump on every single sync. Measured at 369 per run on one
-      // production account after the cross-flush claim fix.
+      // Compare with an earlier sync as well as this cycle's claims.
       const stored = ownRowsByNaturalKey.get(key);
       const storedCreatedAt = stored?.createdAt ? new Date(stored.createdAt).getTime() : null;
       // Only when the incumbent is STAYING PUT. If its surrogate is also in this
@@ -1656,16 +1649,13 @@ export async function applyClimbRatings(
       const incumbentIsMoving = stored?.kilterId ? incomingKilterIdSet.has(stored.kilterId) : false;
       if (stored?.kilterId && stored.kilterId !== winner.kilterId && storedCreatedAt !== null && !incumbentIsMoving) {
         if (!ratingBeats(winnerKey, { createdAtMs: storedCreatedAt, kilterId: stored.kilterId })) {
+          unlinked.push(winner.values);
           staleSkips += 1;
           continue;
         }
       }
     }
-    // Staged, NOT written into the shared map yet. applyClimbRatings runs
-    // INSIDE db.transaction, so a claim recorded here would survive a rollback
-    // that discarded the write it describes — and the next flush in the same
-    // sync would then skip that climb/angle as "already claimed", leaving no
-    // row at all. The caller merges these only after the transaction commits.
+    // Publish claims only after commit so a failed batch cannot mask a retry.
     stagedClaims.set(key, { kilterId: winner.kilterId, createdAtMs: winnerCreatedMs });
     survivors.push(winner);
   }
@@ -1686,6 +1676,9 @@ export async function applyClimbRatings(
     log(
       `[kilter-sync] ${collapsedDuplicates} upstream rating(s) collapse onto an already-claimed climb/angle for user ${userId} — keeping the newest per climb/angle`,
     );
+  }
+  if (climbOpinionWritesEnabled()) {
+    changed.push(...(await mergeUnlinkedDecisions(tx, unlinked)));
   }
   if (survivors.length === 0) {
     if (changed.length) {

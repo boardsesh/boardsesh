@@ -5,25 +5,77 @@ import { buildClimbOpinionValues, climbOpinionConflict } from '@boardsesh/db/que
 
 export const ratingKey = { boardType: ratings.boardType, climbUuid: ratings.climbUuid, angle: ratings.angle };
 
-/** Link metadata follows the snapshot even when the provider's choice is
- * older than a local decision. A missing date can only update the link. */
-export async function mergeKilterRatings(
-  tx: Pick<PgDatabase<PgQueryResultHKT, Record<string, unknown>>, 'insert'>,
-  rows: Array<typeof ratings.$inferInsert>,
-) {
-  const values = rows.map(({ rating, ...row }) => ({
-    ...row,
-    ...buildClimbOpinionValues({
-      userId: row.userId,
-      boardType: row.boardType,
-      climbUuid: row.climbUuid,
-      angle: row.angle,
-      rating: rating ?? undefined,
-      difficulty: row.difficultyGradeId ?? undefined,
-      origin: 'kilter_pull',
-      decidedAt: row.createdAt ?? undefined,
-    }),
-  }));
+type Rating = typeof ratings.$inferInsert;
+type Writer = Pick<PgDatabase<PgQueryResultHKT, Record<string, unknown>>, 'insert'>;
+
+/** The most recent record owns the provider link. A different record may
+ * carry the latest stars or grade. The bucket is sorted newest first. */
+export function foldKilterDecisions(bucket: { values: Rating; clearStars: boolean }[]) {
+  const winner = bucket[0]!.values;
+  let fields: Partial<Rating> = {};
+  for (const { values: row, clearStars } of [...bucket].reverse()) {
+    fields = {
+      ...fields,
+      ...buildClimbOpinionValues({
+        userId: row.userId,
+        boardType: row.boardType,
+        climbUuid: row.climbUuid,
+        angle: row.angle,
+        rating: clearStars ? null : (row.rating ?? undefined),
+        difficulty: row.difficultyGradeId ?? undefined,
+        origin: 'kilter_pull',
+        decidedAt: row.createdAt ?? undefined,
+      }),
+    };
+  }
+  // Neither an undated value nor an out-of-scale raw grade is evidence.
+  return { ...winner, rating: null, ...fields };
+}
+
+/** Even a losing link can supply a more recent decision for one field.
+ * On conflict update only the opinion columns. Never move the surrogate. */
+export async function mergeUnlinkedDecisions(tx: Writer, rows: Rating[]) {
+  const changed = [];
+  for (let offset = 0; offset < rows.length; offset += 250) {
+    const patches = rows
+      .slice(offset, offset + 250)
+      .filter((row) => row.ratingUpdatedAt || row.difficultyUpdatedAt)
+      .map(
+        ({
+          userId,
+          climbUuid,
+          boardType,
+          angle,
+          rating,
+          ratingOrigin,
+          ratingUpdatedAt,
+          difficulty,
+          difficultyOrigin,
+          difficultyUpdatedAt,
+        }) => ({
+          userId,
+          climbUuid,
+          boardType,
+          angle,
+          rating,
+          ratingOrigin,
+          ratingUpdatedAt,
+          difficulty,
+          difficultyOrigin,
+          difficultyUpdatedAt,
+        }),
+      );
+    if (patches.length) {
+      changed.push(
+        ...(await tx.insert(ratings).values(patches).onConflictDoUpdate(climbOpinionConflict()).returning(ratingKey)),
+      );
+    }
+  }
+  return changed;
+}
+
+/** Provider links survive even when a native choice wins the clock comparison. */
+export async function mergeKilterRatings(tx: Writer, values: Rating[]) {
   const merge = climbOpinionConflict();
   return tx
     .insert(ratings)

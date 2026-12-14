@@ -1079,11 +1079,11 @@ vp run db:refresh-moonboard-wide-angle-estimates -- --publish
 
 Deploy the publication guard to the batch worker and the CLI before starting
 the opinion migration. The new opinion writers stay off while the schema and
-importers roll out. Set `BOARDSESH_CLIMB_OPINIONS=write` on the writers to
-collect opinions, then run the backfill before enabling `read` on all services.
-The read setting also keeps writes enabled. Unset means the old paths.
+importers roll out. [Prepare the cutoff](climb-opinions.md#before-rollout)
+immediately before enabling `BOARDSESH_CLIMB_OPINIONS=write`. Backfill history
+and rebuild public stats before enabling `read`, which also keeps writes on.
 
-The first applied backfill records the cutover in `board_shared_syncs` under
+The preparation command records the cutover in `board_shared_syncs` under
 `boardsesh / __local_climb_opinion_baseline__`. The existing rows in
 `board_climb_grades` retain their predictions, model and coefficient versions,
 and computation dates. Publication takes the same transaction lock as the
