@@ -13,6 +13,7 @@ import { ActivityIndicator } from '../ActivityIndicator';
 import { Button } from '../Button';
 import { Text } from '../Text';
 import { ModalSheet } from '../ModalSheet';
+import { SheetTopBar } from '../SheetTopBar';
 import { BottomSheetFlatList } from '../sheet-presentation';
 import { AccessibleBottomSheetTextInput } from '../AccessibleBottomSheetTextInput';
 
@@ -65,56 +66,61 @@ function CollectionPicker({
     ({ item }: { item: Collection }) => <CollectionRow collection={item} save={choose} disabled={saving} />,
     [choose, saving],
   );
+  // Cancel leading with the title, HIG-style. Paging and Clear sit at the foot
+  // of the list, after the playlists they act on.
   const header = (
-    <View style={styles.picker}>
-      <Text accessibilityRole="header" variant="title2">
-        {t('gymGradeComparison.choose')}
-      </Text>
-      <AccessibleBottomSheetTextInput
-        accessibilityLabel={t('gymGradeComparison.search')}
-        placeholder={t('gymGradeComparison.search')}
-        placeholderTextColor={systemColors.secondaryLabel}
-        style={[styles.search, { color: systemColors.label, borderColor: systemColors.separator }]}
-        value={picker.search}
-        onChangeText={picker.setSearch}
-        onSubmitEditing={picker.searchNow}
-        returnKeyType="search"
-        maxLength={100}
-      />
-      <Button variant="outlined" title={t('gymGradeComparison.search')} onPress={picker.searchNow} />
-      {picker.state === 'loading' && <ActivityIndicator size="small" />}
-      {picker.state === 'offline' && <Text accessibilityRole="alert">{t('gymReporting.offline')}</Text>}
-      {(picker.state === 'denied' || picker.state === 'error') && (
-        <>
-          <Text accessibilityRole="alert">{t('gymGradeComparison.loadError')}</Text>
-          <Button variant="outlined" title={t('gymReporting.retry')} onPress={picker.retry} />
-        </>
-      )}
-      {picker.saveError != null && (
-        <Text accessibilityRole="alert">
-          {hasGraphqlErrorCode(picker.saveError, 'COLLECTION_UNAVAILABLE')
-            ? t('gymGradeComparison.incompatible')
-            : t('gymGradeComparison.saveError')}
-        </Text>
-      )}
-      {picker.data && picker.data.collections.length === 0 && <Text>{t('gymGradeComparison.noMatches')}</Text>}
-      <View style={styles.actions}>
-        {picker.canGoBack && (
-          <Button variant="outlined" title={t('gymGradeComparison.previous')} onPress={picker.goBack} />
+    <View>
+      <SheetTopBar title={t('gymGradeComparison.choose')} leading={{ kind: 'cancel', onPress: close }} />
+      <View style={styles.picker}>
+        <AccessibleBottomSheetTextInput
+          accessibilityLabel={t('gymGradeComparison.search')}
+          placeholder={t('gymGradeComparison.search')}
+          placeholderTextColor={systemColors.secondaryLabel}
+          style={[styles.search, { color: systemColors.label, borderColor: systemColors.separator }]}
+          value={picker.search}
+          onChangeText={picker.setSearch}
+          onSubmitEditing={picker.searchNow}
+          returnKeyType="search"
+          maxLength={100}
+        />
+        <Button variant="outlined" title={t('gymGradeComparison.search')} onPress={picker.searchNow} />
+        {picker.state === 'loading' && <ActivityIndicator size="small" />}
+        {picker.state === 'offline' && <Text accessibilityRole="alert">{t('gymReporting.offline')}</Text>}
+        {(picker.state === 'denied' || picker.state === 'error') && (
+          <>
+            <Text accessibilityRole="alert">{t('gymGradeComparison.loadError')}</Text>
+            <Button variant="outlined" title={t('gymReporting.retry')} onPress={picker.retry} />
+          </>
         )}
-        {picker.goNext && <Button variant="outlined" title={t('gymGradeComparison.next')} onPress={picker.goNext} />}
-        {canClear && (
-          <Button
-            variant="outlined"
-            title={t('gymGradeComparison.clear')}
-            disabled={saving || picker.state !== 'ready'}
-            onPress={() => choose(null)}
-          />
+        {picker.saveError != null && (
+          <Text accessibilityRole="alert">
+            {hasGraphqlErrorCode(picker.saveError, 'COLLECTION_UNAVAILABLE')
+              ? t('gymGradeComparison.incompatible')
+              : t('gymGradeComparison.saveError')}
+          </Text>
         )}
-        <Button variant="outlined" title={t('gymReporting.cancel')} onPress={close} />
+        {picker.data && picker.data.collections.length === 0 && <Text>{t('gymGradeComparison.noMatches')}</Text>}
       </View>
     </View>
   );
+  const showsFoot = picker.canGoBack || Boolean(picker.goNext) || canClear;
+  const listFoot = showsFoot ? (
+    <View style={styles.actions}>
+      {picker.canGoBack && (
+        <Button variant="outlined" title={t('gymGradeComparison.previous')} onPress={picker.goBack} />
+      )}
+      {picker.goNext && <Button variant="outlined" title={t('gymGradeComparison.next')} onPress={picker.goNext} />}
+      {canClear && (
+        <Button
+          variant="text"
+          role="destructive"
+          title={t('gymGradeComparison.clear')}
+          disabled={saving || picker.state !== 'ready'}
+          onPress={() => choose(null)}
+        />
+      )}
+    </View>
+  ) : undefined;
   return (
     <ModalSheet
       visible
@@ -129,6 +135,7 @@ function CollectionPicker({
         renderItem={renderCollection}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.items}
+        ListFooterComponent={listFoot}
       />
     </ModalSheet>
   );

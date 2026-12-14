@@ -62,6 +62,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   playerMirrorBadge: true,
   playerButtonsPosition: 'below',
   homeSectionsV1: null,
+  homeLogbookImportCardShown: true,
   discoverSectionsV1: null,
   discoverScopesV1: null,
   playlistSearchRecentsV1: null,
@@ -73,4 +74,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   moonboardImportRefreshedRequestIds: [],
   moonboardImportUnderWayFor: [],
   playlistPublishNudgeV1: null,
+  logbookOfferNoneUntilV1: null,
 };

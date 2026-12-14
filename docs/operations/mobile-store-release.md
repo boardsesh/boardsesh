@@ -1234,3 +1234,13 @@ testing with `completed` (100%) and the strict review guard. Google accepted
 the commit. Its independent summary returned HTTP 204 and then quota exceeded,
 so publication and delivery to individual testers were not verified. Check
 Publishing overview and the open-testing track before promising availability.
+
+### December 2026 rollback to 2.8.3
+
+Formatting the fingerprint config and two plugins in #8515 changed both native fingerprints.
+While the latest stamp is the expired 2.8.4 bump (`c9b7614e1c`) and the app
+version is 2.8.3, coordination compares both fingerprints with the accepted
+2.8.3 stamp (`c83ff447f3`). Recovery uses its existing uploads. The expired
+source cannot rebuild. Build tags retain their reservations. The next native
+change goes through normal version planning. Restore the three brace
+edits and remove the matching lint exception when a native release is intended.

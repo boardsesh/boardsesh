@@ -34,6 +34,13 @@ export type HomeSectionId = (typeof HOME_SECTION_IDS)[number];
 /** The sections drawn above the feed; the feed is the list itself. */
 export type HomeTopSectionId = Exclude<HomeSectionId, 'feed'>;
 
+/**
+ * A Customize Home row: a section, or the logbook import card. The card is not
+ * a section: it sits above them in Home's notices and only shows while an
+ * import copies or has just landed, so it has a switch and no place to move to.
+ */
+export type HomeCustomizeRowId = HomeSectionId | 'logbookImport';
+
 function isTopSection(sectionId: HomeSectionId): sectionId is HomeTopSectionId {
   return sectionId !== 'feed';
 }

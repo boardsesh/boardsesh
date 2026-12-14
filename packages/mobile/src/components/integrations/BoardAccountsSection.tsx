@@ -15,6 +15,14 @@ import {
 import { invalidateOwnDataAfterImport } from '../../lib/integrations/board-import-completion';
 import { pendingSyncRefetchInterval } from '../../lib/integrations/use-board-account-credentials';
 import { getImportPickerTypes } from '../../lib/integrations/import-picker-types';
+import {
+  MAX_IMPORT_SIZE_BYTES,
+  buildKilterDataRequestMailto,
+  buildMoonBoardDataRequestMailto,
+  getAuroraFileErrorMessage,
+  isRecord,
+  totalImported,
+} from '../../lib/integrations/aurora-file-import';
 import { circuitPlaylistSyncWarningKind } from '@boardsesh/shared-schema/sync-error-codes';
 import {
   AURORA_BOARDS,
@@ -108,11 +116,7 @@ type MoonBoardSharedSchemaModule = {
   parseMoonBoardExportCsv?: (csv: string) => unknown | Promise<unknown>;
 };
 
-const MAX_IMPORT_SIZE_BYTES = 200 * 1024 * 1024;
 const IMPORT_RESULT_LIMIT = 8;
-
-// MoonBoard isn't an Aurora board, so it has no credential/sync flow.
-const MOONBOARD_SUPPORT_EMAIL = 'moonboardsupport@moonclimbing.com';
 
 const LINK_SOURCE = 'integrations' as const;
 
@@ -122,10 +126,6 @@ function getCredential(credentials: AuroraCredentialStatus[] | undefined, boardT
 
 function getUnsyncedCount(counts: UnsyncedCounts | undefined, boardType: AuroraBoardName) {
   return counts?.[boardType] ?? { ascents: 0, climbs: 0 };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
 function readNumber(record: Record<string, unknown>, keys: string[]): number | undefined {
@@ -196,35 +196,6 @@ async function parseMoonBoardCsvForImport(bytes: Uint8Array): Promise<ParsedMoon
   return normalizeMoonBoardParsedExport(await sharedSchema.parseMoonBoardExportCsv(csv));
 }
 
-// The i18n keys must stay literal in each builder (the linter hard-fails on
-// `t(variable)`), so only the mailto string assembly is shared here. The body is
-// optional: the MoonBoard GDPR letter is too long to survive URL-encoding into a
-// mailto: URI on many clients, so it rides the clipboard instead and only the
-// subject goes in the URI.
-function dataRequestMailto(recipient: string, subject: string, body?: string): string {
-  const query = body
-    ? `subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
-    : `subject=${encodeURIComponent(subject)}`;
-  return `mailto:${recipient}?${query}`;
-}
-
-function buildKilterDataRequestMailto(t: TFunction<'settings'>): string {
-  const name = t('aurora.kilterEmail.namePlaceholder');
-  const email = t('aurora.kilterEmail.emailPlaceholder');
-  const subject = t('aurora.kilterEmail.subject');
-  const body = t('aurora.kilterEmail.body', { name, email });
-  return dataRequestMailto('peter@auroraclimbing.com', subject, body);
-}
-
-function buildMoonBoardDataRequestMailto(t: TFunction<'settings'>): string {
-  const subject = t('aurora.moonboard.email.subject');
-  return dataRequestMailto(MOONBOARD_SUPPORT_EMAIL, subject);
-}
-
-function totalImported(result: ImportResult): number {
-  return result.climbs.imported + result.ascents.imported + result.attempts.imported + result.circuits.imported;
-}
-
 function totalMoonBoardImported(result: MoonBoardImportResult): number {
   return result.ascents.imported + result.attempts.imported;
 }
@@ -282,20 +253,6 @@ function getSyncNowErrorMessage(t: TFunction<'settings'>, error: unknown): strin
     default:
       return t('aurora.mobile.syncNowFailed');
   }
-}
-
-// Android's picker shows every file, so these messages are what tells a
-// climber they picked the wrong one.
-function getAuroraFileErrorMessage(t: TFunction<'settings'>, error: unknown): string {
-  // JSON.parse throws a SyntaxError for anything that isn't JSON at all.
-  if (error instanceof SyntaxError) {
-    return t('aurora.mobile.importNotJson');
-  }
-  const errorCode = error instanceof Error ? error.message : '';
-  if (errorCode === 'missing_user' || errorCode === 'invalid_json') {
-    return t('aurora.mobile.importMissingUser');
-  }
-  return t('aurora.import.parseError');
 }
 
 function getMoonBoardFileErrorMessage(t: TFunction<'settings'>, error: unknown): string {

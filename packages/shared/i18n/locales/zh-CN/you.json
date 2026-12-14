@@ -270,9 +270,63 @@
       "moonboardCta": "导入我的 MoonBoard 攀爬记录",
       "dismiss": "暂时不用"
     },
+    "logbookImport": {
+      "title": "用 Boardsesh 之前就在 {{boardName}} 上完攀过？",
+      "body": "把攀爬记录带过来，这些图表会从你的第一次完攀开始填满。",
+      "dismiss": "隐藏"
+    },
     "loadError": {
       "sessions": "无法加载你的攀爬活动",
       "progress": "无法加载你的进展"
+    },
+    "logbookArrival": {
+      "card": {
+        "copyingTitle": "正在复制你的 {{brand}} 攀爬记录",
+        "copyingStarted": "{{ago}}开始。继续攀爬，记录会自动补全。",
+        "copyingNoTime": "继续攀爬，记录会自动补全。",
+        "stillQueued": "仍在排队中，你无需做任何操作。",
+        "progressLabel": "正在复制攀爬记录",
+        "landedSends_one": "{{count}} 次完攀已导入",
+        "landedSends_other": "{{count}} 次完攀已导入",
+        "landedTicks_one": "{{count}} 条记录已导入",
+        "landedTicks_other": "{{count}} 条记录已导入",
+        "landedSince": "{{brand}} · 自 {{date}} 起",
+        "openHint": "回顾你导入的攀爬记录"
+      },
+      "replay": {
+        "pageOf": "第 {{current}} 页，共 {{total}} 页",
+        "next": "下一页",
+        "done": "完成",
+        "retry": "重试",
+        "loadFailed": "无法加载你的攀爬记录。请检查网络后重试。",
+        "nothingYet": "{{brand}} 的记录还没有导入。导入完成后我们会通知你。",
+        "countSends_one": "次完攀刚刚导入",
+        "countSends_other": "次完攀刚刚导入",
+        "countTicks_one": "条记录刚刚导入",
+        "countTicks_other": "条记录刚刚导入",
+        "sinceSends": "自 {{date}} 起你在 {{brand}} 上的每一次完攀。",
+        "sinceTicks": "自 {{date}} 起你在 {{brand}} 上的每一条记录。",
+        "allSends": "你在 {{brand}} 上记录的每一次完攀。",
+        "allTicks": "你在 {{brand}} 上的每一条记录。",
+        "years_one": "在训练板上攀爬了 {{count}} 年。",
+        "years_other": "在训练板上攀爬了 {{count}} 年。",
+        "hardestTitle": "你最难的完攀",
+        "climbCaption": "{{date}} · {{angle}}°",
+        "pyramidTitle": "你的难度金字塔",
+        "pyramidSubtitle_one": "按难度统计的 {{count}} 次完攀",
+        "pyramidSubtitle_other": "按难度统计的 {{count}} 次完攀",
+        "peakOne": "你的大部分完攀集中在 {{grade}}。",
+        "peakTwo": "你的大部分完攀集中在 {{easier}} 和 {{harder}}。",
+        "goToTitle": "你最常爬的线路",
+        "goToSent_one": "完攀 {{count}} 次",
+        "goToSent_other": "完攀 {{count}} 次",
+        "lastSent": "最近一次完攀：{{date}} · {{angle}}°",
+        "flashesTitle": "你的 Flash",
+        "flashes_one": "次 Flash",
+        "flashes_other": "次 Flash",
+        "flashesBody_one": "第一次尝试就完攀，共 {{count}} 次完攀。",
+        "flashesBody_other": "第一次尝试就完攀，共 {{count}} 次完攀。"
+      }
     }
   }
 }

@@ -11,5 +11,4 @@ export { TickAngleControl, shouldShowAngleRow } from './TickAngleControl';
 export { TickChip, type TickChipProps } from './TickChip';
 export { TickCountRail } from './TickCountRail';
 export { TickNoteField } from './TickNoteField';
-export { TickActionBar } from './TickActionBar';
 export { TickDestructiveRow } from './TickDestructiveRow';

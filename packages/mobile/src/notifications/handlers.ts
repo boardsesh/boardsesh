@@ -73,6 +73,13 @@ export function resolveNotificationRoute(
         return null;
       }
       return { path: '/boards', params: { board: payload.boardUuid, details: '1' } };
+    // "Your Kilter logbook is in": the replay of what arrived. The push carries
+    // { type, notificationUuid, boardType, url }; the route checks the brand
+    // and the flag itself (docs/product/logbook-import-onboarding.md).
+    case 'logbook_import_arrived':
+      return typeof payload.boardType === 'string' && /^[a-z]{2,20}$/.test(payload.boardType)
+        ? { path: '/logbook-arrival', params: { board: payload.boardType } }
+        : null;
     case 'session_invite':
       return typeof payload.sessionId === 'string'
         ? { path: '/(tabs)/queue', params: { sessionId: payload.sessionId } }

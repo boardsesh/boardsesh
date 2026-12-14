@@ -27,9 +27,26 @@ vi.mock('expo-router', () => ({
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
 vi.mock('../providers/consent-provider', () => ({ decideAnalyticsConsent: decisions.decide }));
-vi.mock('../components/Button', () => ({
-  Button: ({ title, onPress, disabled }: { title: string; onPress: () => void; disabled: boolean }) =>
-    createElement('button', { disabled, onClick: onPress }, title),
+// The two answers sit in the bottom bar; its own suite covers the layout.
+vi.mock('../components/BottomActionBar', () => ({
+  BottomActionBar: ({
+    actions,
+    placement,
+  }: {
+    actions: { title: string; onPress: () => void; disabled?: boolean }[];
+    placement: string;
+  }) =>
+    createElement(
+      'div',
+      { 'data-placement': placement },
+      actions.map((action) =>
+        createElement(
+          'button',
+          { key: action.title, disabled: action.disabled, onClick: action.onPress },
+          action.title,
+        ),
+      ),
+    ),
 }));
 vi.mock('../components/ActivityIndicator', () => ({
   ActivityIndicator: () => createElement('span', null, 'spinner'),
@@ -115,4 +132,14 @@ it.each([false, true])('replays blocked navigation after synchronous consent set
   expect(preventRemoval).toHaveBeenLastCalledWith(false, expect.any(Function));
   view.unmount();
   navigation.canDismiss.mockReturnValue(false);
+});
+
+it('pins Allow and No thanks to the bottom of the screen, Allow first', () => {
+  launch.released = true;
+  updateConsentState({ record: null, loaded: true, settled: false, killed: false });
+  const view = render(createElement(PrivacyConsentScreen));
+  const answers = screen.getAllByRole('button').map((button) => button.textContent);
+  expect(answers).toEqual(['allow', 'deny']);
+  expect(screen.getByRole('button', { name: 'allow' }).parentElement?.getAttribute('data-placement')).toBe('screen');
+  view.unmount();
 });

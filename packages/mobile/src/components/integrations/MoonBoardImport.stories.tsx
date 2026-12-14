@@ -20,6 +20,7 @@ const base: MoonBoardImportViewProps = {
   onRequest: noop,
   onUnlink: noop,
   onRetryLoad: noop,
+  onOpenCopied: noop,
   onClose: noop,
 };
 
