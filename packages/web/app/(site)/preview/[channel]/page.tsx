@@ -16,10 +16,14 @@ type Props = {
 export default async function LegacyOtaPreviewPage({ params }: Props) {
   const { channel } = await params;
   const match = PREVIEW_BRANCH_PATTERN.exec(channel);
-  if (!match) notFound();
+  if (!match) {
+    notFound();
+  }
 
   const pullNumber = Number(match[1]);
-  if (!Number.isSafeInteger(pullNumber)) notFound();
+  if (!Number.isSafeInteger(pullNumber)) {
+    notFound();
+  }
 
   redirect(`${REPOSITORY_PULLS_URL}/${pullNumber}`);
 }

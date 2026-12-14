@@ -76,10 +76,14 @@ export async function buildSprayViewMetadata({
     robots: { index: false, follow: true },
   });
 
-  if (resolveSprayWallAccess(board, wallParam) === 'refuse') return fallbackMetadata;
+  if (resolveSprayWallAccess(board, wallParam) === 'refuse') {
+    return fallbackMetadata;
+  }
 
   const climb = await getClimb(parsedParams);
-  if (!climb) return fallbackMetadata;
+  if (!climb) {
+    return fallbackMetadata;
+  }
 
   const climbName = resolveClimbDisplayName(climb.name, 'spray');
   const grade = climb.difficulty || t('spray.unknownGrade');
@@ -128,11 +132,15 @@ type SprayViewPageArgs = {
 
 /** The page body for the spray branch. Throws Next's 404 for anything refused. */
 export default async function SprayViewPage({ board, parsedParams, wallParam }: SprayViewPageArgs) {
-  if (resolveSprayWallAccess(board, wallParam) === 'refuse') notFound();
+  if (resolveSprayWallAccess(board, wallParam) === 'refuse') {
+    notFound();
+  }
   const visibility = resolveSprayWallVisibility(board);
 
   const [climb, wallData] = await Promise.all([getClimb(parsedParams), fetchSprayWallPageData(board.uuid)]);
-  if (!climb || !wallData) notFound();
+  if (!climb || !wallData) {
+    notFound();
+  }
   const art = await fetchSprayWallArtChoice(board.uuid, wallData.versionNumber);
 
   return (

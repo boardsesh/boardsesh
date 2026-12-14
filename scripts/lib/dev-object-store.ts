@@ -7,14 +7,18 @@ import { fileURLToPath } from 'node:url';
 
 function requiredEnvironment(name: string): string {
   const configured = process.env[name]?.trim();
-  if (!configured) throw new Error(`Missing ${name}; see .env.dev-artifacts.example`);
+  if (!configured) {
+    throw new Error(`Missing ${name}; see .env.dev-artifacts.example`);
+  }
   return configured;
 }
 
 /** Publishes developer artifacts with isolated credentials and verifies the public bytes. */
 export function createDevObjectPublisher(): (key: string, bytes: Buffer, contentType: string) => Promise<string> {
   const environment = resolve(dirname(fileURLToPath(import.meta.url)), '../../.env.local');
-  if (existsSync(environment)) loadEnvFile(environment);
+  if (existsSync(environment)) {
+    loadEnvFile(environment);
+  }
   const bucket = requiredEnvironment('DEV_S3_BUCKET_NAME');
   const endpoint = requiredEnvironment('DEV_AWS_ENDPOINT_URL');
   const publicBase = requiredEnvironment('DEV_PUBLIC_BASE_URL').replace(/\/$/, '');
@@ -45,7 +49,9 @@ export function createDevObjectPublisher(): (key: string, bytes: Buffer, content
     );
     const url = `${publicBase}/${key}`;
     const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
-    if (!response.ok) throw new Error(`Published artifact returned HTTP ${response.status}: ${url}`);
+    if (!response.ok) {
+      throw new Error(`Published artifact returned HTTP ${response.status}: ${url}`);
+    }
     const uploadedHash = createHash('sha256')
       .update(Buffer.from(await response.arrayBuffer()))
       .digest('hex');

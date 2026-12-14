@@ -15,7 +15,9 @@ beforeEach(() => {
   // Clear all cookies
   document.cookie.split(';').forEach((c) => {
     const name = c.trim().split('=')[0];
-    if (name) document.cookie = `${name}=; max-age=0; path=/`;
+    if (name) {
+      document.cookie = `${name}=; max-age=0; path=/`;
+    }
   });
 });
 

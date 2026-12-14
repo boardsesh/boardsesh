@@ -81,8 +81,9 @@ export function parseDistributionResult(input: unknown): DistributionResult {
     ['buildId', 'groupId', 'externalBuildState'].some(
       (field) => result[field] !== null && typeof result[field] !== 'string',
     )
-  )
+  ) {
     throw new Error('Invalid TestFlight distribution result.');
+  }
   return result as DistributionResult;
 }
 
@@ -92,7 +93,9 @@ export function latestUploadedIosBuild(
 ): { name: string; sha: string } | null {
   const builds = tags.flatMap((tag) => {
     const parsed = parseBuildTag(tag.name);
-    if (parsed?.platform !== 'ios' || !SHA.test(tag.sha) || supersededSources.has(tag.sha)) return [];
+    if (parsed?.platform !== 'ios' || !SHA.test(tag.sha) || supersededSources.has(tag.sha)) {
+      return [];
+    }
     return [{ tag, parsed }];
   });
   builds.sort((left, right) => {
@@ -100,7 +103,9 @@ export function latestUploadedIosBuild(
     const rightVersion = right.parsed.version.split('.').map(Number);
     for (let index = 0; index < 3; index += 1) {
       const difference = rightVersion[index] - leftVersion[index];
-      if (difference) return difference;
+      if (difference) {
+        return difference;
+      }
     }
     return right.parsed.buildNumber - left.parsed.buildNumber;
   });
@@ -108,8 +113,9 @@ export function latestUploadedIosBuild(
     builds.length > 1 &&
     builds[0].parsed.version === builds[1].parsed.version &&
     builds[0].parsed.buildNumber === builds[1].parsed.buildNumber
-  )
+  ) {
     throw new Error('Ambiguous newest uploaded iOS build.');
+  }
   return builds[0]?.tag ?? null;
 }
 
@@ -137,8 +143,9 @@ export function createDistributionResult(
   laneReceipt?: unknown,
 ): DistributionResult {
   const lane = laneReceipt === undefined ? {} : objectFields(laneReceipt);
-  if (laneReceipt !== undefined && (lane.version !== receipt.version || lane.buildNumber !== receipt.buildNumber))
+  if (laneReceipt !== undefined && (lane.version !== receipt.version || lane.buildNumber !== receipt.buildNumber)) {
     throw new Error('Distribution lane returned a different version or build.');
+  }
   return parseDistributionResult({
     schemaVersion: 1,
     sourceRunId: receipt.sourceRunId,

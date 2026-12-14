@@ -4,7 +4,9 @@ import { readFile, writeFile } from 'node:fs/promises';
 
 export async function withReplica(action) {
   const connection = process.env.BOARDSESH_READONLY_DATABASE_URL;
-  if (!connection) throw new Error('Load the documented readonly.env first');
+  if (!connection) {
+    throw new Error('Load the documented readonly.env first');
+  }
   const target = new URL(connection);
   if (
     target.searchParams.get('target_session_attrs') !== 'standby' ||
@@ -35,7 +37,9 @@ export async function withReplica(action) {
 
 if (process.argv[1]?.endsWith('/replica.mjs')) {
   const [queryPath, outputPath] = process.argv.slice(2);
-  if (!queryPath || !outputPath) throw new Error('Usage: replica.mjs query.sql output.json');
+  if (!queryPath || !outputPath) {
+    throw new Error('Usage: replica.mjs query.sql output.json');
+  }
   const query = await readFile(queryPath, 'utf8');
   const result = await withReplica(async (transaction, guard) => ({ guard, rows: await transaction.unsafe(query) }));
   await writeFile(outputPath, JSON.stringify(result, null, 2), { mode: 0o600 });

@@ -11,7 +11,9 @@ export function findMatchingBoard(
   boardSlug?: string,
   boardConfig?: BoardConfig,
 ): UserBoard | null {
-  if (!boards || boards.length === 0) return null;
+  if (!boards || boards.length === 0) {
+    return null;
+  }
   if (boardSlug) {
     return boards.find((b) => b.slug === boardSlug) ?? null;
   }

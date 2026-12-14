@@ -149,10 +149,14 @@ export function extractConfigLedRings(
 
   const seen = new Set<number>();
   for (const placement of placements) {
-    if (seen.has(placement.id)) continue;
+    if (seen.has(placement.id)) {
+      continue;
+    }
     seen.add(placement.id);
     const outline = outlines.get(placement.id);
-    if (outline === undefined || outline.length < 6) continue;
+    if (outline === undefined || outline.length < 6) {
+      continue;
+    }
     attempted += 1;
 
     const raster = rasteriseRing(outline);
@@ -166,10 +170,14 @@ export function extractConfigLedRings(
     const pixels = new Uint8Array(raster.width * raster.height * 4);
     for (let y = 0; y < raster.height; y += 1) {
       const boardY = centreY + raster.originY + y;
-      if (boardY < 0 || boardY >= art.height) continue;
+      if (boardY < 0 || boardY >= art.height) {
+        continue;
+      }
       for (let x = 0; x < raster.width; x += 1) {
         const boardX = centreX + raster.originX + x;
-        if (boardX < 0 || boardX >= art.width) continue;
+        if (boardX < 0 || boardX >= art.width) {
+          continue;
+        }
         const from = (boardY * art.width + boardX) * 4;
         const to = (y * raster.width + x) * 4;
         pixels[to] = art.pixels[from];
@@ -234,7 +242,9 @@ export function extractConfigLedRings(
     for (let index = 0; index < boardPixels.length; index += 2) {
       const vertexX = boardPixels[index];
       const vertexY = boardPixels[index + 1];
-      if (pointInRing(outline, vertexX, vertexY)) continue;
+      if (pointInRing(outline, vertexX, vertexY)) {
+        continue;
+      }
       if (distanceToRing(outline, vertexX, vertexY) > MAX_INNER_VERTEX_OUTSIDE_PX) {
         escapesSilhouette = true;
         break;
@@ -274,7 +284,9 @@ export function assembleLedInner(
   annotations: ReadonlyMap<number, number[]>,
 ): Map<number, number[]> {
   const assembled = new Map<number, number[]>(extracted);
-  for (const [placementId, ring] of annotations) assembled.set(placementId, ring);
+  for (const [placementId, ring] of annotations) {
+    assembled.set(placementId, ring);
+  }
   return assembled;
 }
 
@@ -285,7 +297,9 @@ export function assembleLedInner(
  * 0/0, and "no holds failed" is not evidence that the art carries a base plate.
  */
 export function qualifies(result: LedRingConfigResult): boolean {
-  if (result.attempted === 0) return false;
+  if (result.attempted === 0) {
+    return false;
+  }
   return result.accepted / result.attempted >= MIN_CONFIG_ACCEPTANCE;
 }
 

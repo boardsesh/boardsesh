@@ -42,21 +42,29 @@ function hoverRulesFor(element: Element): HoverRule[] {
         visit(rule.cssRules, rule.media.mediaText);
         continue;
       }
-      if (!isStyleRule(rule)) continue;
+      if (!isStyleRule(rule)) {
+        continue;
+      }
       order += 1;
       for (const selector of rule.selectorText.split(',')) {
-        if (!selector.includes(':hover')) continue;
+        if (!selector.includes(':hover')) {
+          continue;
+        }
         let matchesAtRest = false;
         try {
           matchesAtRest = element.matches(selector.replace(/:hover/g, ''));
         } catch {
           matchesAtRest = false;
         }
-        if (matchesAtRest) found.push({ specificity: specificityOf(selector), order, media, style: rule.style });
+        if (matchesAtRest) {
+          found.push({ specificity: specificityOf(selector), order, media, style: rule.style });
+        }
       }
     }
   };
-  for (const sheet of Array.from(document.styleSheets)) visit(sheet.cssRules, null);
+  for (const sheet of Array.from(document.styleSheets)) {
+    visit(sheet.cssRules, null);
+  }
   return found;
 }
 
@@ -85,7 +93,9 @@ describe('ClimbHeroCta hand-off hover', () => {
   it('keeps the filled look on a laptop hover, against the theme wash for text buttons', async () => {
     const view = await renderHeroCta();
     const handoff = view.container.querySelector('[data-cta="handoff"]');
-    if (!handoff) throw new Error('no hand-off rendered');
+    if (!handoff) {
+      throw new Error('no hand-off rendered');
+    }
     const rules = hoverRulesFor(handoff);
 
     // The theme's wash does reach this button (it is a text button at every width)...
@@ -101,7 +111,9 @@ describe('ClimbHeroCta hand-off hover', () => {
   it('keeps the text-link hover below md', async () => {
     const view = await renderHeroCta();
     const handoff = view.container.querySelector('[data-cta="handoff"]');
-    if (!handoff) throw new Error('no hand-off rendered');
+    if (!handoff) {
+      throw new Error('no hand-off rendered');
+    }
 
     const phoneRules = hoverRulesFor(handoff).filter((rule) => rule.media === null);
 

@@ -47,10 +47,15 @@ export default function LocaleLink({ href, locale, onNavigate, replace, prefetch
     let cancelled = false;
     onNavigate?.({ preventDefault: () => (cancelled = true) });
     event.preventDefault();
-    if (cancelled) return;
+    if (cancelled) {
+      return;
+    }
     const attributedDestination = withMarketingNavigationCampaign(destination);
-    if (replace) window.location.replace(attributedDestination);
-    else window.location.assign(attributedDestination);
+    if (replace) {
+      window.location.replace(attributedDestination);
+    } else {
+      window.location.assign(attributedDestination);
+    }
   };
 
   return (

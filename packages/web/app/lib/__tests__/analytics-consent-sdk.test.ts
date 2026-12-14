@@ -188,7 +188,9 @@ describe('share-link capabilities with the installed PostHog SDK', () => {
       analytics.setAnalyticsFlagAccountId('account-a');
       analytics.identify('account-a');
       let nestedReturn = url;
-      for (let depth = 0; depth < 6; depth += 1) nestedReturn = encodeURIComponent(nestedReturn);
+      for (let depth = 0; depth < 6; depth += 1) {
+        nestedReturn = encodeURIComponent(nestedReturn);
+      }
       analytics.setPersonProperties({
         recovery_url: url,
         referring_url: document.referrer,

@@ -28,9 +28,15 @@ export type EmbeddableBoard = UserBoard & { boardId: number };
  * Returns the board narrowed to `EmbeddableBoard`, or null → the page 404s.
  */
 export function resolveEmbeddableBoard(board: UserBoard | null): EmbeddableBoard | null {
-  if (board === null) return null;
-  if (board.isPublic !== true) return null;
-  if (typeof board.boardId !== 'number') return null;
+  if (board === null) {
+    return null;
+  }
+  if (board.isPublic !== true) {
+    return null;
+  }
+  if (typeof board.boardId !== 'number') {
+    return null;
+  }
   return { ...board, boardId: board.boardId };
 }
 
@@ -42,15 +48,21 @@ export function resolveEmbeddableBoard(board: UserBoard | null): EmbeddableBoard
  * Private/absent gym → null → unbranded default-dark shell.
  */
 export function resolveEmbedBrandGym(gym: Gym | null): Gym | null {
-  if (gym === null) return null;
-  if (gym.isPublic !== true) return null;
+  if (gym === null) {
+    return null;
+  }
+  if (gym.isPublic !== true) {
+    return null;
+  }
   return gym;
 }
 
 /** Where the non-removable attribution points: the gym's public Boardsesh page
  * when there is one, else the homepage. Callers pass the PUBLIC gym only. */
 export function embedAttributionHref(publicGym: Pick<Gym, 'slug'> | null): string {
-  if (publicGym?.slug) return `/gym/${publicGym.slug}`;
+  if (publicGym?.slug) {
+    return `/gym/${publicGym.slug}`;
+  }
   return 'https://boardsesh.com';
 }
 

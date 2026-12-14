@@ -16,7 +16,9 @@ vi.mock('node:fs', () => ({
   existsSync: (filename: string) => storage.files.has(filename),
   readFileSync: (filename: string) => {
     const content = storage.files.get(filename);
-    if (content === undefined) throw new Error(`Missing test file: ${filename}`);
+    if (content === undefined) {
+      throw new Error(`Missing test file: ${filename}`);
+    }
     return content;
   },
   writeFileSync: (filename: string, content: string) => storage.files.set(filename, content),
@@ -51,7 +53,9 @@ describe('design preview index updates', () => {
   it('prunes obsolete links only after the full capture publishes successfully', async () => {
     const publisher = createDesignPreviewPublisher();
     const outputs = ['renamed-1440.png', 'renamed-390.png'].map((name) => join(DESIGN_ROOT, name));
-    for (const output of outputs) await publisher.publish(output);
+    for (const output of outputs) {
+      await publisher.publish(output);
+    }
     expect(storage.files.get(manifestPath)).toBe(JSON.stringify(existing));
 
     publisher.finish(outputs);

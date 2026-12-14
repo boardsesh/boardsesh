@@ -27,7 +27,9 @@ function argValue(flag: string): string | undefined {
 }
 
 function readEntries(path: string | undefined): Pick<ChangelogEntry, 'prNumber' | 'category' | 'title'>[] {
-  if (!path) return [];
+  if (!path) {
+    return [];
+  }
   try {
     const parsed = JSON.parse(readFileSync(path, 'utf8')) as { entries?: unknown };
     // Guard the shape too: a well-formed JSON whose `entries` isn't an array

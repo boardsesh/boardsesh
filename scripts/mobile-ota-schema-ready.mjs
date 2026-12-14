@@ -13,7 +13,9 @@ function git(...args) {
 }
 
 export function schemaReady({ release, sameSchema }) {
-  if (!SHA.test(release)) return false;
+  if (!SHA.test(release)) {
+    return false;
+  }
   return sameSchema;
 }
 
@@ -26,7 +28,9 @@ export async function schemasCompatible(clientSchema, backendSchema) {
 }
 
 export async function checkSchemaReady({ release, sourceSha, allowCompatibleSchema = false, readGit = git }) {
-  if (!SHA.test(release) || !SHA.test(sourceSha)) return false;
+  if (!SHA.test(release) || !SHA.test(sourceSha)) {
+    return false;
+  }
   readGit('cat-file', '-e', `${release}^{commit}`);
   let sameSchema = false;
   try {
@@ -35,7 +39,9 @@ export async function checkSchemaReady({ release, sourceSha, allowCompatibleSche
   } catch (error) {
     // Status 1 is a schema difference; missing revisions and other git failures
     // must not enter the compatibility path.
-    if (error.status !== 1) throw error;
+    if (error.status !== 1) {
+      throw error;
+    }
   }
   if (!sameSchema && allowCompatibleSchema) {
     sameSchema = await schemasCompatible(
@@ -48,12 +54,18 @@ export async function checkSchemaReady({ release, sourceSha, allowCompatibleSche
 
 async function main() {
   const otaSha = process.env.GITHUB_SHA;
-  if (!otaSha || !SHA.test(otaSha)) throw new Error('GITHUB_SHA must be a full commit SHA');
+  if (!otaSha || !SHA.test(otaSha)) {
+    throw new Error('GITHUB_SHA must be a full commit SHA');
+  }
   const response = await fetch('https://ws.boardsesh.com/health', { signal: AbortSignal.timeout(20_000) });
-  if (!response.ok) throw new Error(`Live backend health failed (HTTP ${response.status})`);
+  if (!response.ok) {
+    throw new Error(`Live backend health failed (HTTP ${response.status})`);
+  }
   const health = await response.json();
   const release = typeof health.release === 'string' ? health.release : '';
-  if (!SHA.test(release)) throw new Error('Live backend health did not contain a valid release SHA');
+  if (!SHA.test(release)) {
+    throw new Error('Live backend health did not contain a valid release SHA');
+  }
   if (
     !(await checkSchemaReady({
       release,

@@ -18,8 +18,9 @@ export function checkChangelogOwnership(context: ChangelogOwnershipContext, cwd 
   }
   const git = (...args: string[]) => {
     const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
-    if (result.error || result.status !== 0)
+    if (result.error || result.status !== 0) {
       throw new Error(`Cannot verify changelog ownership: git ${args[0]} failed.`);
+    }
     return result.stdout.trim();
   };
   git('rev-parse', '--verify', `${baseSha}^{commit}`);

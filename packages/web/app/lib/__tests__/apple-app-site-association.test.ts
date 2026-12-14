@@ -27,7 +27,9 @@ function opensInApp(paths: readonly string[], url: string): boolean {
     const pattern = isExclusion ? entry.slice('NOT '.length) : entry;
     const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&');
     const matcher = new RegExp(`^${escaped.replace(/\*/g, '.*').replace(/\?/g, '.')}$`);
-    if (matcher.test(pathname)) return !isExclusion;
+    if (matcher.test(pathname)) {
+      return !isExclusion;
+    }
   }
   return false;
 }

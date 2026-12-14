@@ -54,13 +54,19 @@ export type CncArtworkValidationResult = {
 };
 
 function readCollisions(raw: unknown): CncArtworkCollision[] {
-  if (!Array.isArray(raw)) return [];
+  if (!Array.isArray(raw)) {
+    return [];
+  }
   const collisions: CncArtworkCollision[] = [];
   for (const entry of raw) {
-    if (typeof entry !== 'object' || entry === null) continue;
+    if (typeof entry !== 'object' || entry === null) {
+      continue;
+    }
     const collision = entry as Record<string, unknown>;
     const artworkIndex = collision.artwork_index;
-    if (typeof artworkIndex !== 'number' || !Number.isFinite(artworkIndex)) continue;
+    if (typeof artworkIndex !== 'number' || !Number.isFinite(artworkIndex)) {
+      continue;
+    }
     collisions.push({
       artworkIndex,
       panelIndex: typeof collision.panel_index === 'number' ? collision.panel_index : null,
@@ -127,17 +133,23 @@ export function useCncArtworkValidation(
             signal: controller.signal,
             isCurrent,
           });
-          if (requestId !== requestRef.current || !isCurrent()) return;
+          if (requestId !== requestRef.current || !isCurrent()) {
+            return;
+          }
           setResult({ ok: verdict.ok === true, collisions: readCollisions(verdict.collisions) });
           setErrorKey(null);
         } catch (error) {
-          if (requestId !== requestRef.current || !isCurrent()) return;
+          if (requestId !== requestRef.current || !isCurrent()) {
+            return;
+          }
           // Back to "no answer", not to a pass. A failed check must leave the
           // Buy button in the same state as an unfinished one.
           setResult({ ok: null, collisions: [] });
           setErrorKey(cncErrorKey(error));
         } finally {
-          if (requestId === requestRef.current && isCurrent()) setIsChecking(false);
+          if (requestId === requestRef.current && isCurrent()) {
+            setIsChecking(false);
+          }
         }
       })();
     }, ARTWORK_DEBOUNCE_MS);

@@ -52,27 +52,43 @@ function parseArgs(argv: string[]) {
   const positional: string[] = [];
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index];
-    if (arg === '--allow-pending') options.allowPending = true;
-    else if (arg === '--draft') options.draft = true;
-    else if (arg === '--check') options.check = true;
-    else if (arg === '--only' || arg === '--date') {
+    if (arg === '--allow-pending') {
+      options.allowPending = true;
+    } else if (arg === '--draft') {
+      options.draft = true;
+    } else if (arg === '--check') {
+      options.check = true;
+    } else if (arg === '--only' || arg === '--date') {
       const value = argv[++index];
-      if (!value || value.startsWith('--')) throw new Error(`${arg} needs a value`);
-      if (arg === '--only') options.only = value.split(',');
-      else options.date = value;
-    } else if (arg === '--') continue;
-    else if (arg.startsWith('--')) throw new Error(`Unknown flag ${arg}`);
-    else positional.push(arg);
+      if (!value || value.startsWith('--')) {
+        throw new Error(`${arg} needs a value`);
+      }
+      if (arg === '--only') {
+        options.only = value.split(',');
+      } else {
+        options.date = value;
+      }
+    } else if (arg === '--') {
+      continue;
+    } else if (arg.startsWith('--')) {
+      throw new Error(`Unknown flag ${arg}`);
+    } else {
+      positional.push(arg);
+    }
   }
   if (positional.length !== 1) {
     throw new Error('Usage: import-copy.ts <copy-dir> [--allow-pending] [--check] [--only a,b] [--date YYYY-MM-DD]');
   }
-  if (options.date && !/^\d{4}-\d{2}-\d{2}$/.test(options.date)) throw new Error('--date must be YYYY-MM-DD');
+  if (options.date && !/^\d{4}-\d{2}-\d{2}$/.test(options.date)) {
+    throw new Error('--date must be YYYY-MM-DD');
+  }
   return { copyDir: resolve(positional[0]), ...options };
 }
 
 async function loadRegistry(): Promise<{ registry: Partial<AppGuideRegistry>; quotes: readonly GuideQuote[] }> {
-  if (!existsSync(REGISTRY_FILE)) return { registry: {}, quotes: [] };
+  if (!existsSync(REGISTRY_FILE)) {
+    return { registry: {}, quotes: [] };
+  }
   const module = (await import(pathToFileURL(REGISTRY_FILE).href)) as {
     APP_GUIDE_REGISTRY: AppGuideRegistry;
     APP_GUIDE_QUOTES?: readonly GuideQuote[];
@@ -86,7 +102,9 @@ function formatIssue(issue: ImportIssue) {
 
 /** Compare everything but the date, so formatting and key order never bump a page. */
 function fingerprint(catalog: CatalogPage | undefined, registry: object | undefined): string {
-  if (!catalog || !registry) return '';
+  if (!catalog || !registry) {
+    return '';
+  }
   const { updatedAt: _updatedAt, ...structure } = registry as { updatedAt?: string };
   return JSON.stringify([catalog, structure]);
 }
@@ -114,7 +132,9 @@ async function main() {
   const pages = APP_GUIDE_PAGE_IDS.filter(
     (id) => files.has(`${id}.json`) && (!args.only || args.only.includes(id)),
   ) as AppGuidePageId[];
-  if (pages.length === 0) throw new Error(`No page copy (${APP_GUIDE_PAGE_IDS.join(', ')}) in ${args.copyDir}`);
+  if (pages.length === 0) {
+    throw new Error(`No page copy (${APP_GUIDE_PAGE_IDS.join(', ')}) in ${args.copyDir}`);
+  }
 
   const sourceCatalogPath = join(LOCALES_DIR, SOURCE_LOCALE, 'appGuides.json');
   const catalog = JSON.parse(readFileSync(sourceCatalogPath, 'utf8')) as Catalog;
@@ -128,7 +148,9 @@ async function main() {
       JSON.parse(readFileSync(join(args.copyDir, 'quotes.json'), 'utf8')) as Record<string, unknown>,
     );
     issues.push(...result.issues);
-    if (JSON.stringify(result.quotes) !== JSON.stringify(quotes)) changed.push('quotes');
+    if (JSON.stringify(result.quotes) !== JSON.stringify(quotes)) {
+      changed.push('quotes');
+    }
     quotes = result.quotes;
   }
 
@@ -139,7 +161,9 @@ async function main() {
     const previous = registry[page] as { updatedAt?: string } | undefined;
     const same = fingerprint(catalog.pages[page], previous) === fingerprint(result.catalog, result.registry);
     const updatedAt = same && previous?.updatedAt ? previous.updatedAt : today;
-    if (!same) changed.push(page);
+    if (!same) {
+      changed.push(page);
+    }
     catalog.pages[page] = result.catalog;
     registry[page] = { ...result.registry, updatedAt };
   }
@@ -149,13 +173,19 @@ async function main() {
     issues.push({ page: id, path: '', message: 'has no imported copy yet; pass its <page>.json', severity: 'error' });
   }
 
-  for (const issue of issues) console.log(formatIssue(issue));
+  for (const issue of issues) {
+    console.log(formatIssue(issue));
+  }
   const errors = issues.filter((issue) => issue.severity === 'error');
   console.log(
     `\n${pages.length} page(s) read, ${errors.length} error(s), ${issues.length - errors.length} warning(s). Changed: ${changed.join(', ') || 'none'}.`,
   );
-  if (errors.length > 0) process.exit(1);
-  if (args.check) return;
+  if (errors.length > 0) {
+    process.exit(1);
+  }
+  if (args.check) {
+    return;
+  }
 
   // Canonical page order, then every locale folder gets the English source.
   catalog.pages = Object.fromEntries(APP_GUIDE_PAGE_IDS.map((id) => [id, catalog.pages[id]]));
@@ -163,7 +193,9 @@ async function main() {
   const written: string[] = [];
   for (const locale of readdirSync(LOCALES_DIR, { withFileTypes: true })) {
     const target = join(LOCALES_DIR, locale.name, 'appGuides.json');
-    if (!locale.isDirectory() || !existsSync(target)) continue;
+    if (!locale.isDirectory() || !existsSync(target)) {
+      continue;
+    }
     writeFileSync(target, text);
     written.push(relative(repoRoot, target));
   }

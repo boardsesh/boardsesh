@@ -15,7 +15,9 @@ import type { BoardRouteIdentity, Climb } from '@/app/lib/types';
 // Echoes the key and its options, so assertions can see what was asked for.
 const translate = vi.hoisted(() =>
   vi.fn((key: string, options?: Record<string, unknown>) => {
-    if (!options) return key;
+    if (!options) {
+      return key;
+    }
     const flat = Object.entries(options)
       .map(([name, value]) => `${name}=${String(value)}`)
       .join(',');
@@ -85,7 +87,9 @@ function withoutStyles(html: string): string {
 /** The text a crawler reads from the one `<h1>`, tags stripped. */
 function headingText(html: string): string {
   const heading = withoutStyles(html).match(/<h1[\s>][\s\S]*?<\/h1>/)?.[0];
-  if (!heading) throw new Error(`no <h1> rendered: ${html}`);
+  if (!heading) {
+    throw new Error(`no <h1> rendered: ${html}`);
+  }
   return heading.replace(/<[^>]+>/g, '');
 }
 

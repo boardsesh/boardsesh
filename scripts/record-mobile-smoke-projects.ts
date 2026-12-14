@@ -41,27 +41,39 @@ function object(candidate: unknown): candidate is Record<string, unknown> {
 
 /** Require every selected field, and reject undeclared fields that could carry credentials. */
 function assertSelection(selection: SelectionSetNode, response: unknown): void {
-  if (!object(response)) throw new Error('Expected a response object');
+  if (!object(response)) {
+    throw new Error('Expected a response object');
+  }
   const fields = selection.selections.map((node) => {
-    if (node.kind !== Kind.FIELD) throw new Error('Unexpected document fragment');
+    if (node.kind !== Kind.FIELD) {
+      throw new Error('Unexpected document fragment');
+    }
     return node;
   });
   const keys = fields.map((field) => field.alias?.value ?? field.name.value);
-  if (canonicalJson(Object.keys(response).sort()) !== canonicalJson(keys.sort()))
+  if (canonicalJson(Object.keys(response).sort()) !== canonicalJson(keys.sort())) {
     throw new Error('Incomplete or unexpected response fields');
+  }
   for (const field of fields) {
     const selected = response[field.alias?.value ?? field.name.value];
-    if (selected === null || !field.selectionSet) continue;
-    for (const item of Array.isArray(selected) ? selected : [selected]) assertSelection(field.selectionSet, item);
+    if (selected === null || !field.selectionSet) {
+      continue;
+    }
+    for (const item of Array.isArray(selected) ? selected : [selected]) {
+      assertSelection(field.selectionSet, item);
+    }
   }
 }
 
 function assertAttemptsResponse(response: unknown): void {
   const definition = parse(GET_USER_ASCENTS_FEED).definitions[0];
-  if (definition?.kind !== Kind.OPERATION_DEFINITION || !object(response) || Object.keys(response).join() !== 'data')
+  if (definition?.kind !== Kind.OPERATION_DEFINITION || !object(response) || Object.keys(response).join() !== 'data') {
     throw new Error('Expected one successful query response');
+  }
   assertSelection(definition.selectionSet, response.data);
-  if (!object(response.data) || !object(response.data.userAscentsFeed)) throw new Error('Missing attempts page');
+  if (!object(response.data) || !object(response.data.userAscentsFeed)) {
+    throw new Error('Missing attempts page');
+  }
   const feed = response.data.userAscentsFeed;
   if (
     !Array.isArray(feed.items) ||
@@ -71,8 +83,9 @@ function assertAttemptsResponse(response: unknown): void {
     typeof feed.hasMore !== 'boolean' ||
     feed.items.some((item) => !object(item) || item.status !== 'attempt') ||
     findSensitiveVariableKeys(response).length
-  )
+  ) {
     throw new Error('Invalid attempts page');
+  }
 }
 
 export interface SmokeProjectsRecordingOptions {
@@ -96,7 +109,9 @@ export async function recordMobileSmokeProjects(
       ? applyFixtureOverlay(baseline, options.reference.sha256, options.overlayBytes!, options.reference.overlay)
       : baseline;
     const validation = validateScreenshotFixtureManifest(JSON.parse(baseFiles.get('manifest.json')!.toString()));
-    if (!validation.ok) throw new Error('Invalid original manifest');
+    if (!validation.ok) {
+      throw new Error('Invalid original manifest');
+    }
     const base = validation.manifest;
     if (
       base.upstream !== UPSTREAM ||
@@ -105,15 +120,17 @@ export async function recordMobileSmokeProjects(
       !options.password ||
       options.email.trim().toLowerCase() !== base.accountEmail.trim().toLowerCase() ||
       baseFiles.size !== base.graphql.length + base.static.length + 1
-    )
+    ) {
       throw new Error('Wrong recording account or baseline');
+    }
     const variables = { userId: base.accountUserId, input: INPUT };
     const key = graphqlFixtureKey({ operationName: OPERATION, query: GET_USER_ASCENTS_FEED, variables }, (text) =>
       snapshotHash(Buffer.from(text)),
     );
     // A different document for the same variables is also a collision; never replace it.
-    if (base.graphql.some((entry) => entry.operationName === OPERATION && entry.variablesHash === key.variablesHash))
+    if (base.graphql.some((entry) => entry.operationName === OPERATION && entry.variablesHash === key.variablesHash)) {
       throw new Error('The exact request already has a recording');
+    }
     for (const entry of base.graphql) {
       const fixture = JSON.parse(baseFiles.get(entry.file)!.toString()) as GraphqlFixtureFile;
       const actualKey = graphqlFixtureKey(fixture, (text) => snapshotHash(Buffer.from(text)));
@@ -123,11 +140,15 @@ export async function recordMobileSmokeProjects(
         fixture.documentHash !== entry.documentHash ||
         fixture.variablesHash !== entry.variablesHash ||
         fixture.operationName !== entry.operationName
-      )
+      ) {
         throw new Error('Original recording identity differs');
+      }
     }
-    for (const entry of base.static)
-      if (baseFiles.get(entry.file)?.length !== entry.bytes) throw new Error('Original image bytes differ');
+    for (const entry of base.static) {
+      if (baseFiles.get(entry.file)?.length !== entry.bytes) {
+        throw new Error('Original image bytes differ');
+      }
+    }
 
     mkdirSync(options.outputDirectory);
     const extensionDirectory = join(options.outputDirectory, 'recorded-extension');
@@ -161,8 +182,9 @@ export async function recordMobileSmokeProjects(
         identity.accountEmail !== base.accountEmail ||
         identity.upstream !== base.upstream ||
         identity.flow !== base.flow
-      )
+      ) {
         throw new Error('Authentication did not prove the pinned account');
+      }
       stage = 'Record the genuine Home projects attempts page';
       const response = await fetch(`${origin}/graphql`, {
         method: 'POST',
@@ -172,16 +194,18 @@ export async function recordMobileSmokeProjects(
       });
       actualResponse = await response.json();
       assertAttemptsResponse(actualResponse);
-      if (!response.ok || recorder.stats().recorded !== 1 || recorder.stats().redacted !== 0)
+      if (!response.ok || recorder.stats().recorded !== 1 || recorder.stats().redacted !== 0) {
         throw new Error('Expected one safe successful recording');
+      }
     } finally {
       await recorder.close();
     }
 
     stage = 'Verify the genuine recording and append-only overlay';
     const extension = readScreenshotFixtureManifest(extensionDirectory);
-    if (!extension || extension.graphql.length !== 1 || extension.static.length !== 0)
+    if (!extension || extension.graphql.length !== 1 || extension.static.length !== 0) {
       throw new Error('Unexpected recorded requests');
+    }
     const entry = extension.graphql[0]!;
     const bytes = readFileSync(join(extensionDirectory, entry.file));
     const fixture = JSON.parse(bytes.toString()) as GraphqlFixtureFile;
@@ -202,8 +226,9 @@ export async function recordMobileSmokeProjects(
       canonicalJson(fixture.response) !== canonicalJson(sanitized) ||
       !Number.isFinite(Date.parse(fixture.recordedAt)) ||
       baseFiles.has(entry.file)
-    )
+    ) {
       throw new Error('Recorded request differs or collides');
+    }
     assertAttemptsResponse(fixture.response);
     const candidate = sortManifestEntries({
       ...base,
@@ -231,8 +256,9 @@ export async function recordMobileSmokeProjects(
       files: candidateFiles.size,
     };
     const applied = applyFixtureOverlay(baseline, options.reference.sha256, compressed, overlay);
-    if ([...candidateFiles].some(([path, contents]) => !applied.get(path)?.equals(contents)))
+    if ([...candidateFiles].some(([path, contents]) => !applied.get(path)?.equals(contents))) {
       throw new Error('Overlay changed recorded bytes');
+    }
     const candidateDirectory = join(options.outputDirectory, 'candidate');
     for (const [path, contents] of candidateFiles) {
       mkdirSync(dirname(join(candidateDirectory, path)), { recursive: true });
@@ -259,8 +285,9 @@ export async function recordMobileSmokeProjects(
         canonicalJson(await response.json()) !== canonicalJson(fixture.response) ||
         replay.stats().hits !== 1 ||
         replay.stats().misses !== 0
-      )
+      ) {
         throw new Error('Current query did not replay exactly');
+      }
     } finally {
       await replay.close();
     }
@@ -302,8 +329,9 @@ export async function main(): Promise<void> {
     process.env.GITHUB_REF !== 'refs/heads/main' ||
     process.env.GITHUB_REF_PROTECTED !== 'true' ||
     execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() !== process.env.GITHUB_SHA
-  )
+  ) {
     throw new SmokeProjectsRecordingError('This fixed helper requires its protected main dispatch checkout.');
+  }
   const pinBytes = readFileSync(FIXTURE_SNAPSHOT_REFERENCE);
   const reference = readFixtureSnapshotReference();
   const baseDirectory = await ensureScreenshotFixtures(reference);
@@ -315,13 +343,15 @@ export async function main(): Promise<void> {
     email: process.env.SCREENSHOT_USER_EMAIL ?? '',
     password: process.env.SCREENSHOT_USER_PASSWORD ?? '',
   });
-  if (!readFileSync(FIXTURE_SNAPSHOT_REFERENCE).equals(pinBytes))
+  if (!readFileSync(FIXTURE_SNAPSHOT_REFERENCE).equals(pinBytes)) {
     throw new SmokeProjectsRecordingError('Shared fixture pin changed during recording; do not install the candidate.');
+  }
   console.log(JSON.stringify(result.proof));
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   void main().catch((error: unknown) => {
     console.error(error instanceof SmokeProjectsRecordingError ? error.message : 'Smoke projects recording failed.');
     process.exitCode = 1;
   });
+}

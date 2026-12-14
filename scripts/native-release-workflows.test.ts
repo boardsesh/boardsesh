@@ -675,7 +675,9 @@ describe('native release workflow contracts', () => {
           step.uses?.startsWith('actions/cache') && String(step.with?.path).includes('packages/mobile/ios/Pods'),
       );
       expect(podsCaches).toHaveLength(1);
-      for (const cache of podsCaches) expect(cache.with).not.toHaveProperty('restore-keys');
+      for (const cache of podsCaches) {
+        expect(cache.with).not.toHaveProperty('restore-keys');
+      }
     }
   });
 
@@ -757,7 +759,9 @@ type ExecutedStep = {
 function workflowStep(source: string, jobName: string, predicate: (step: ExecutedStep) => boolean): ExecutedStep {
   const job = (parse(source) as { jobs: Record<string, { steps?: ExecutedStep[] }> }).jobs[jobName];
   const step = job?.steps?.find(predicate);
-  if (!step?.run) throw new Error(`no matching step with a run block in job ${jobName}`);
+  if (!step?.run) {
+    throw new Error(`no matching step with a run block in job ${jobName}`);
+  }
   return step;
 }
 
@@ -806,7 +810,9 @@ function runStepScript(
     const outputs: Record<string, string> = {};
     for (const line of readFileSync(outputPath, 'utf8').split('\n')) {
       const separator = line.indexOf('=');
-      if (separator > 0) outputs[line.slice(0, separator)] = line.slice(separator + 1);
+      if (separator > 0) {
+        outputs[line.slice(0, separator)] = line.slice(separator + 1);
+      }
     }
     return {
       status: result.status,
@@ -897,10 +903,11 @@ printf '%s\\n' '[{"workflow_runs":[]}]'
     },
   );
   it('refuses every new iOS upload after Apple accepted its marketing version, even forced', () => {
-    for (const forced of [false, true])
+    for (const forced of [false, true]) {
       expect(runGate('ios', { tags: [`release/ios-v${version}-${fingerprint.slice(0, 12)}`], forced }).status).not.toBe(
         0,
       );
+    }
     expect(
       runGate('android', { tags: [`release/ios-v${version}-${fingerprint.slice(0, 12)}`] }).outputs.should_build,
     ).toBe('true');

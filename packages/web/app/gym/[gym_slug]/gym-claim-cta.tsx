@@ -24,16 +24,24 @@ export default function GymClaimCta(props: GymClaimCtaProps) {
     };
   }, []);
   const activate = useCallback((placement?: GymClaimPlacement) => {
-    if (placement && pending.current === undefined) pending.current = placement;
-    if (importing.current) return;
+    if (placement && pending.current === undefined) {
+      pending.current = placement;
+    }
+    if (importing.current) {
+      return;
+    }
     importing.current = true;
     setFailed(false);
     void loadGymClaimRuntime()
       .then(({ default: Component }) => {
-        if (mounted.current) setRuntime(() => Component);
+        if (mounted.current) {
+          setRuntime(() => Component);
+        }
       })
       .catch(() => {
-        if (mounted.current) setFailed(true);
+        if (mounted.current) {
+          setFailed(true);
+        }
       })
       .finally(() => {
         importing.current = false;
@@ -47,9 +55,13 @@ export default function GymClaimCta(props: GymClaimCtaProps) {
     !Runtime,
   );
   useEffect(() => {
-    if (shouldAutoOpenClaimDialog(props.claimParam)) activate();
+    if (shouldAutoOpenClaimDialog(props.claimParam)) {
+      activate();
+    }
   }, [props.claimParam, activate]);
-  if (Runtime) return <Runtime {...props} initialPlacement={pending.current} />;
+  if (Runtime) {
+    return <Runtime {...props} initialPlacement={pending.current} />;
+  }
   return (
     <>
       <GymClaimCalloutBox

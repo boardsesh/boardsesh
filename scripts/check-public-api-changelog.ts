@@ -33,23 +33,32 @@ const COMMIT_SHA = /^[0-9a-f]{40}$/i;
 
 function readChangelog(text: string, where: string): PublicApiChangelogEntry[] {
   const parsed = PublicApiChangelogSchema.safeParse(JSON.parse(text));
-  if (!parsed.success)
+  if (!parsed.success) {
     throw new Error(`${CHANGELOG_FILE} at ${where} is not a valid changelog: ${parsed.error.message}`);
+  }
   return parsed.data.entries;
 }
 
 /** The changelog on the base commit, or undefined when the base has none yet. */
 function baseChangelog(cwd: string, baseSha: string): PublicApiChangelogEntry[] | undefined {
-  if (!COMMIT_SHA.test(baseSha)) throw new Error('PR_BASE_SHA must be a full commit SHA.');
+  if (!COMMIT_SHA.test(baseSha)) {
+    throw new Error('PR_BASE_SHA must be a full commit SHA.');
+  }
   const exists = spawnSync('git', ['cat-file', '-e', `${baseSha}:${CHANGELOG_FILE}`], { cwd });
-  if (exists.error) throw new Error('Cannot read the base changelog: git did not run.');
+  if (exists.error) {
+    throw new Error('Cannot read the base changelog: git did not run.');
+  }
   if (exists.status !== 0) {
     const commit = spawnSync('git', ['cat-file', '-e', `${baseSha}^{commit}`], { cwd });
-    if (commit.status !== 0) throw new Error(`The base commit ${baseSha} is not in this checkout. Fetch it first.`);
+    if (commit.status !== 0) {
+      throw new Error(`The base commit ${baseSha} is not in this checkout. Fetch it first.`);
+    }
     return undefined;
   }
   const shown = spawnSync('git', ['show', `${baseSha}:${CHANGELOG_FILE}`], { cwd, encoding: 'utf8' });
-  if (shown.status !== 0) throw new Error('Cannot read the base changelog.');
+  if (shown.status !== 0) {
+    throw new Error('Cannot read the base changelog.');
+  }
   return readChangelog(shown.stdout, baseSha);
 }
 
@@ -69,7 +78,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const baseSha = process.env.PR_BASE_SHA?.trim() || undefined;
     const problems = checkPublicApiChangelog({ cwd: path.resolve(import.meta.dirname, '..'), baseSha });
     if (problems.length > 0) {
-      for (const problem of problems) console.error(`::error::${problem}`);
+      for (const problem of problems) {
+        console.error(`::error::${problem}`);
+      }
       process.exitCode = 1;
     } else {
       console.log(

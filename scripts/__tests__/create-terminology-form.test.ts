@@ -95,7 +95,9 @@ class FormItem {
 /** Form.getItems/getItemById return generic wrappers with casts, unlike add*. */
 function genericItem(item: FormItem) {
   const cast = (type: ItemType) => {
-    if (item.type !== type) throw new Error('invalid item cast');
+    if (item.type !== type) {
+      throw new Error('invalid item cast');
+    }
     return item;
   };
   return {
@@ -157,7 +159,9 @@ class FormDouble {
   }
   getItemById(id: number) {
     const item = this.items.find((entry) => entry.id === id);
-    if (!item) throw new Error('unknown item');
+    if (!item) {
+      throw new Error('unknown item');
+    }
     return genericItem(item);
   }
   setPublished(published: boolean) {
@@ -295,7 +299,9 @@ class Harness {
         },
         openById: (id: string) => {
           const savedForm = this.forms.get(id);
-          if (!savedForm) throw new Error('unknown form');
+          if (!savedForm) {
+            throw new Error('unknown form');
+          }
           this.form = savedForm;
           return this.form;
         },
@@ -320,7 +326,9 @@ class Harness {
       LockService: {
         getScriptLock: () => ({
           tryLock: () => {
-            if (this.locked) return false;
+            if (this.locked) {
+              return false;
+            }
             this.locked = true;
             return true;
           },
@@ -405,10 +413,18 @@ describe('Terminology Google Form creation artifact (stand-in, not live Google p
     'refuses %s changes before normalizing pending checkbox choices',
     (change) => {
       const { harness, checkbox } = pendingCheckboxDraft();
-      if (change === 'published') harness.form!.published = true;
-      if (change === 'title') checkbox.title = 'Owner-edited checkbox';
-      if (change === 'help') checkbox.help = 'Owner-edited help';
-      if (change === 'required') checkbox.required = true;
+      if (change === 'published') {
+        harness.form!.published = true;
+      }
+      if (change === 'title') {
+        checkbox.title = 'Owner-edited checkbox';
+      }
+      if (change === 'help') {
+        checkbox.help = 'Owner-edited help';
+      }
+      if (change === 'required') {
+        checkbox.required = true;
+      }
       if (change === 'pending-type') {
         const replacement = new FormItem(harness, checkbox.id, 'TEXT');
         replacement.title = checkbox.title;
@@ -417,9 +433,13 @@ describe('Terminology Google Form creation artifact (stand-in, not live Google p
       }
       if (change === 'pending-id' || change === 'pending-index' || change === 'prefix') {
         const state = JSON.parse(harness.properties.get(stateKey)!) as SavedState;
-        if (change === 'pending-id') state.pending!.id = 'different-item-id';
-        else if (change === 'pending-index') state.pending!.index++;
-        else state.itemIds[0] = 'different-completed-item-id';
+        if (change === 'pending-id') {
+          state.pending!.id = 'different-item-id';
+        } else if (change === 'pending-index') {
+          state.pending!.index++;
+        } else {
+          state.itemIds[0] = 'different-completed-item-id';
+        }
         harness.properties.set(stateKey, JSON.stringify(state));
       }
       const checkpoint = harness.properties.get(stateKey);
@@ -694,7 +714,9 @@ describe('Terminology Google Form creation artifact (stand-in, not live Google p
     expect(questions.find((item) => item.title.startsWith('Tall climbs｜'))!.help).toContain('不要求用到最顶排');
     expect(questions.find((item) => item.title.startsWith('Matching｜'))!.help).not.toContain('同点换手');
     const document = readFileSync('docs/i18n/i18n-chinese-glossary.md', 'utf8');
-    for (const question of questions) expect(document, question.title).toContain(question.title);
+    for (const question of questions) {
+      expect(document, question.title).toContain(question.title);
+    }
   });
 
   it('completed reruns preserve owner edits, responses and publication state with no writes', () => {

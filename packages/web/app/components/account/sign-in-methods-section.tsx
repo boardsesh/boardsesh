@@ -76,10 +76,13 @@ const KNOWN_RESULTS = new Set([
 ]);
 
 function methodsOf(answer: AccountSecurityAnswer): Methods | undefined {
-  if (answer.httpStatus !== 200 || answerStatus(answer) !== 'methods') return undefined;
-  const { passwordUsable, providers, reauthentication, linking } = answer.body;
-  if (typeof passwordUsable !== 'boolean' || !Array.isArray(providers) || !reauthentication || !linking)
+  if (answer.httpStatus !== 200 || answerStatus(answer) !== 'methods') {
     return undefined;
+  }
+  const { passwordUsable, providers, reauthentication, linking } = answer.body;
+  if (typeof passwordUsable !== 'boolean' || !Array.isArray(providers) || !reauthentication || !linking) {
+    return undefined;
+  }
   return { passwordUsable, providers, reauthentication, linking } as Methods;
 }
 
@@ -126,11 +129,15 @@ export default function SignInMethodsSection() {
   // Back from Google or Apple: say how it went, once, then take the value out of the address.
   const handledReturn = useRef(false);
   useEffect(() => {
-    if (handledReturn.current) return;
+    if (handledReturn.current) {
+      return;
+    }
     handledReturn.current = true;
     const url = new URL(window.location.href);
     const result = url.searchParams.get(PROVIDER_SECURITY_RESULT_PARAM);
-    if (result === null) return;
+    if (result === null) {
+      return;
+    }
     const provider = url.searchParams.get('provider');
     url.searchParams.delete(PROVIDER_SECURITY_RESULT_PARAM);
     url.searchParams.delete('provider');
@@ -139,7 +146,9 @@ export default function SignInMethodsSection() {
       window.location.assign(localeHref('/', locale));
       return;
     }
-    if (result === 'linked' || result === 'unlinked') void refreshAccessTokenAfterCredentialChange();
+    if (result === 'linked' || result === 'unlinked') {
+      void refreshAccessTokenAfterCredentialChange();
+    }
     showMessage(
       resultText(result, provider === 'google' || provider === 'apple' ? provider : undefined),
       result === 'linked' || result === 'unlinked' ? 'success' : 'error',
@@ -229,11 +238,17 @@ export default function SignInMethodsSection() {
         returnTo: `${window.location.pathname}${window.location.search}`,
       });
       const status = answerStatus(answer);
-      if (status === 'reauthentication_required') setFlow(next);
-      else if (refusalOf(answer)?.code === 'too_many_pending') setPendingBlocked(true);
-      else if (status === 'unavailable') showMessage(t('signInMethods.tryAgainSoon'), 'error');
-      else if (refusalOf(answer)?.outcome === 'identity_changed') window.location.assign(localeHref('/', locale));
-      else showMessage(resultText(refusalOf(answer)?.code ?? 'failed', next.provider), 'error');
+      if (status === 'reauthentication_required') {
+        setFlow(next);
+      } else if (refusalOf(answer)?.code === 'too_many_pending') {
+        setPendingBlocked(true);
+      } else if (status === 'unavailable') {
+        showMessage(t('signInMethods.tryAgainSoon'), 'error');
+      } else if (refusalOf(answer)?.outcome === 'identity_changed') {
+        window.location.assign(localeHref('/', locale));
+      } else {
+        showMessage(resultText(refusalOf(answer)?.code ?? 'failed', next.provider), 'error');
+      }
     } catch {
       showMessage(t('signInMethods.tryAgainSoon'), 'error');
     } finally {
@@ -241,7 +256,7 @@ export default function SignInMethodsSection() {
     }
   }
 
-  if (methods === undefined)
+  if (methods === undefined) {
     return (
       <Card>
         <CardContent sx={{ display: 'flex', justifyContent: 'center' }}>
@@ -249,7 +264,8 @@ export default function SignInMethodsSection() {
         </CardContent>
       </Card>
     );
-  if (methods === 'failed')
+  }
+  if (methods === 'failed') {
     return (
       <Card>
         <CardContent>
@@ -268,6 +284,7 @@ export default function SignInMethodsSection() {
         </CardContent>
       </Card>
     );
+  }
 
   const linked = (provider: Provider) => methods.providers.find((method) => method.provider === provider);
   // With neither a password nor a usable Google there is no way to confirm a change yet.
@@ -370,11 +387,12 @@ export default function SignInMethodsSection() {
                     component="form"
                     onSubmit={(event: React.FormEvent) => {
                       event.preventDefault();
-                      if (password)
+                      if (password) {
                         void run(
                           () => postAccountSecurity(`${PROVIDER_SECURITY_PATH}/reauthenticate/password`, { password }),
                           flow,
                         );
+                      }
                     }}
                   >
                     <Stack spacing={2}>

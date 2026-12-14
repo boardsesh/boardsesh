@@ -93,7 +93,9 @@ export function formatReleaseTag(platform: Platform, version: string, shortFp: s
 
 export function parseBuildTag(tag: string): BuildTag | null {
   const match = BUILD_TAG_RE.exec(tag);
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   return {
     platform: match[1] as Platform,
     version: match[2],
@@ -104,7 +106,9 @@ export function parseBuildTag(tag: string): BuildTag | null {
 
 export function parseReleaseTag(tag: string): ReleaseTag | null {
   const match = RELEASE_TAG_RE.exec(tag);
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   return { platform: match[1] as Platform, version: match[2], shortFp: match[3] };
 }
 
@@ -137,7 +141,9 @@ export function pickBuildTagForVersion(
       (parsed): parsed is BuildTag => parsed !== null && parsed.platform === platform && parsed.version === version,
     );
 
-  if (candidates.length === 0) return null;
+  if (candidates.length === 0) {
+    return null;
+  }
 
   if (preferredBuildNumber !== undefined) {
     return candidates.find((candidate) => candidate.buildNumber === preferredBuildNumber) ?? null;
@@ -205,10 +211,14 @@ export function selectReleaseCandidateFromEquivalentTags(
 
   const selectPlatform = (platform: Platform): BuildTag | null => {
     const headCandidates = parsedTags.filter((tag) => tag.platform === platform && tag.version === version);
-    if (headCandidates.length === 0) return null;
+    if (headCandidates.length === 0) {
+      return null;
+    }
     const highestBuildNumber = Math.max(...headCandidates.map((tag) => tag.buildNumber));
     const highestBuildTags = headCandidates.filter((tag) => tag.buildNumber === highestBuildNumber);
-    if (highestBuildTags.length !== 1) return null;
+    if (highestBuildTags.length !== 1) {
+      return null;
+    }
 
     const accepted = acceptedBuilds.some(
       (acceptedBuild) =>
@@ -227,6 +237,8 @@ export function selectReleaseCandidateFromEquivalentTags(
 /** Bump the patch component of an x.y.z version string. */
 export function bumpPatch(version: string): string {
   const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version.trim());
-  if (!match) throw new Error(`Not an x.y.z version: ${version}`);
+  if (!match) {
+    throw new Error(`Not an x.y.z version: ${version}`);
+  }
   return `${match[1]}.${match[2]}.${Number.parseInt(match[3], 10) + 1}`;
 }

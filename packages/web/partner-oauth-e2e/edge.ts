@@ -180,8 +180,12 @@ function forwardedHeaders(
 ): OutgoingHttpHeaders {
   const forwarded: OutgoingHttpHeaders = {};
   for (const [name, headerValue] of Object.entries(headers)) {
-    if (headerValue === undefined) continue;
-    if (DROPPED_REQUEST_HEADERS.has(name) && !keep.has(name)) continue;
+    if (headerValue === undefined) {
+      continue;
+    }
+    if (DROPPED_REQUEST_HEADERS.has(name) && !keep.has(name)) {
+      continue;
+    }
     forwarded[name] = headerValue;
   }
   forwarded['x-forwarded-for'] = clientAddress;
@@ -216,10 +220,14 @@ function tlsServer(options: EdgeOptions, clientAddress: string, sockets: Set<Soc
       const headers = forwardedHeaders(incoming.headers, hostname, clientAddress, new Set(['connection', 'upgrade']));
       const lines = [`${incoming.method} ${incoming.url} HTTP/1.1`];
       for (const [name, headerValue] of Object.entries(headers)) {
-        for (const single of Array.isArray(headerValue) ? headerValue : [headerValue]) lines.push(`${name}: ${single}`);
+        for (const single of Array.isArray(headerValue) ? headerValue : [headerValue]) {
+          lines.push(`${name}: ${single}`);
+        }
       }
       upstream.write(`${lines.join('\r\n')}\r\n\r\n`);
-      if (head.length > 0) upstream.write(head);
+      if (head.length > 0) {
+        upstream.write(head);
+      }
       upstream.pipe(clientSocket);
       clientSocket.pipe(upstream);
     });
@@ -455,12 +463,18 @@ function forward(options: EdgeOptions, clientAddress: string, incoming: Incoming
   async function relay(response: IncomingMessage) {
     response.once(errorMonitor, () => owned?.failed('upstream-response-error'));
     const ownedGate = owned?.answered(response.statusCode ?? 502);
-    if (ownedGate) await ownedGate;
+    if (ownedGate) {
+      await ownedGate;
+    }
     const held = options.holdResponse?.(observation);
-    if (held) await held;
+    if (held) {
+      await held;
+    }
     const headers: OutgoingHttpHeaders = {};
     for (const [name, headerValue] of Object.entries(response.headers)) {
-      if (headerValue !== undefined && !DROPPED_RESPONSE_HEADERS.has(name)) headers[name] = headerValue;
+      if (headerValue !== undefined && !DROPPED_RESPONSE_HEADERS.has(name)) {
+        headers[name] = headerValue;
+      }
     }
     outgoing.writeHead(response.statusCode ?? 502, headers);
     options.onResponse?.({
@@ -479,7 +493,9 @@ function forward(options: EdgeOptions, clientAddress: string, incoming: Incoming
       outgoing.destroy();
       return;
     }
-    if (!outgoing.headersSent) outgoing.writeHead(502, { 'content-type': 'text/plain' });
+    if (!outgoing.headersSent) {
+      outgoing.writeHead(502, { 'content-type': 'text/plain' });
+    }
     outgoing.end('The upstream server did not answer.');
   });
   incoming.pipe(upstream);
@@ -527,7 +543,9 @@ export async function startEdge(options: EdgeOptions): Promise<Edge> {
     }
     const tunnel = connect(browserTlsPort, '127.0.0.1', () => {
       clientSocket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
-      if (head.length > 0) tunnel.write(head);
+      if (head.length > 0) {
+        tunnel.write(head);
+      }
       tunnel.pipe(clientSocket);
       clientSocket.pipe(tunnel);
     });
@@ -544,7 +562,9 @@ export async function startEdge(options: EdgeOptions): Promise<Edge> {
     proxyServer: `http://127.0.0.1:${proxyPort}`,
     appPort,
     async close() {
-      for (const socket of sockets) socket.destroy();
+      for (const socket of sockets) {
+        socket.destroy();
+      }
       await Promise.all(
         [browserTls, appTls, proxy].map((server) => new Promise<void>((resolve) => server.close(() => resolve()))),
       );
@@ -573,7 +593,9 @@ export function edgeFetch(appPort: number, certificatePem: string, allowedHosts:
       }
       const headers = new Headers(options.headers);
       const body = options.body === undefined || options.body === null ? undefined : String(options.body);
-      if (body !== undefined) headers.set('content-length', String(Buffer.byteLength(body)));
+      if (body !== undefined) {
+        headers.set('content-length', String(Buffer.byteLength(body)));
+      }
       headers.set('host', target.host);
       const outgoing = httpsRequest(
         {
@@ -593,7 +615,9 @@ export function edgeFetch(appPort: number, certificatePem: string, allowedHosts:
           incoming.on('end', () => {
             const responseHeaders = new Headers();
             for (const [name, headerValue] of Object.entries(incoming.headers)) {
-              if (headerValue === undefined) continue;
+              if (headerValue === undefined) {
+                continue;
+              }
               for (const single of Array.isArray(headerValue) ? headerValue : [headerValue]) {
                 responseHeaders.append(name, single);
               }

@@ -106,7 +106,9 @@ export default function KioskEditor({
   // the manage shell unmount this editor without a hook to intercept; the
   // explicit Back button below is the guarded path.
   useEffect(() => {
-    if (!isDirty) return;
+    if (!isDirty) {
+      return;
+    }
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       // Chromium < 119 ignores preventDefault() and needs returnValue set.

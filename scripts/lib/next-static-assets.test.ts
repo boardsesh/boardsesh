@@ -51,7 +51,9 @@ function storage() {
       const key = command.input.Key!;
       if (command instanceof PutObjectCommand) {
         puts.push(command.input);
-        if (objects.has(key)) throw preconditionFailed();
+        if (objects.has(key)) {
+          throw preconditionFailed();
+        }
         expect(command.input.IfNoneMatch).toBe('*');
         const contents = Buffer.from(command.input.Body as Uint8Array);
         objects.set(key, {
@@ -63,7 +65,9 @@ function storage() {
         return { $metadata: {} };
       }
       const object = objects.get(key);
-      if (!object) throw Object.assign(new Error('NotFound'), { $metadata: { httpStatusCode: 404 } });
+      if (!object) {
+        throw Object.assign(new Error('NotFound'), { $metadata: { httpStatusCode: 404 } });
+      }
       const metadata = {
         ContentLength: object.contents.byteLength,
         ContentType: object.contentType,
@@ -83,7 +87,9 @@ function storage() {
       .map(decodeURIComponent)
       .join('/');
     const object = objects.get(key);
-    if (!object) return new Response(null, { status: 404 });
+    if (!object) {
+      return new Response(null, { status: 404 });
+    }
     return new Response(Uint8Array.from(object.contents), {
       headers: {
         'content-type': object.contentType!,
@@ -392,7 +398,9 @@ describe('append-only Next runtime publication', () => {
     const originalFetch = remote.fetchImpl.getMockImplementation()!;
     const fetchImpl: typeof fetch = async (input, options) => {
       const response = await originalFetch(input);
-      if (new Headers(options?.headers).has('origin')) response.headers.delete('access-control-allow-origin');
+      if (new Headers(options?.headers).has('origin')) {
+        response.headers.delete('access-control-allow-origin');
+      }
       return response;
     };
     await expect(publishNextStaticAssets({ ...remote.options(directory), fetchImpl })).rejects.toThrow(

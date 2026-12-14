@@ -21,10 +21,14 @@ export default async function BoardSlugPlayRedirectPage(props: {
   // the view page by `redirectWithQuery` below, and it has to open the lookup here
   // too or the hop 404s first.
   const board = await resolveBoardBySlug(params.board_slug, readWallCapability(searchParams[WALL_CAPABILITY_PARAM]));
-  if (!board) return notFound();
+  if (!board) {
+    return notFound();
+  }
 
   const parsedBoardParams = boardToRouteParamsFromAngleSegment(board, params.angle);
-  if (!parsedBoardParams) return notFound();
+  if (!parsedBoardParams) {
+    return notFound();
+  }
   const angle = parsedBoardParams.angle;
   const climbUuid = extractUuidFromSlug(params.climb_uuid);
 

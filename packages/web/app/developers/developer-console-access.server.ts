@@ -27,6 +27,10 @@ export async function requireDeveloperConsoleAccess(path: string, locale: Locale
   if (!distinctId) {
     redirect(`${localeHref('/auth/login', locale)}?callbackUrl=${encodeURIComponent(localeHref(path, locale))}`);
   }
-  if (parsePartnerOAuthMode(process.env.PARTNER_OAUTH_MODE) === 'open') return;
-  if (!(await getServerFeatureFlag(DEVELOPER_CONSOLE_FLAG, { distinctId }))) notFound();
+  if (parsePartnerOAuthMode(process.env.PARTNER_OAUTH_MODE) === 'open') {
+    return;
+  }
+  if (!(await getServerFeatureFlag(DEVELOPER_CONSOLE_FLAG, { distinctId }))) {
+    notFound();
+  }
 }

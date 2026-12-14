@@ -49,7 +49,9 @@ function directory() {
 afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
-  for (const close of cleanup.splice(0).reverse()) await close();
+  for (const close of cleanup.splice(0).reverse()) {
+    await close();
+  }
   directories.splice(0).forEach((path) => rmSync(path, { recursive: true, force: true }));
 });
 
@@ -216,18 +218,35 @@ describe('genuine native background request scope', () => {
     'rejects changed %s provenance',
     (failure) => {
       const source = sample();
-      if (failure === 'owner') source.board.ownerId = 'another-owner';
-      if (failure === 'public') source.board.isPublic = true;
-      if (failure === 'editable') source.board.canEdit = false;
-      if (failure === 'frames') source.state.queue[0].climb.frames = 'url=http://private';
-      if (failure === 'layout') source.state.queue[0].climb.layoutId = 99;
-      if (failure === 'document') source.fixtures[1].query += '\nquery Secret { profile { id } }';
-      if (failure === 'status') source.fixtures[1].status = 403;
-      if (failure === 'time') source.fixtures[1].recordedAt = '2099-01-01';
-      if (failure === 'queue')
+      if (failure === 'owner') {
+        source.board.ownerId = 'another-owner';
+      }
+      if (failure === 'public') {
+        source.board.isPublic = true;
+      }
+      if (failure === 'editable') {
+        source.board.canEdit = false;
+      }
+      if (failure === 'frames') {
+        source.state.queue[0].climb.frames = 'url=http://private';
+      }
+      if (failure === 'layout') {
+        source.state.queue[0].climb.layoutId = 99;
+      }
+      if (failure === 'document') {
+        source.fixtures[1].query += '\nquery Secret { profile { id } }';
+      }
+      if (failure === 'status') {
+        source.fixtures[1].status = 403;
+      }
+      if (failure === 'time') {
+        source.fixtures[1].recordedAt = '2099-01-01';
+      }
+      if (failure === 'queue') {
         source.fixtures[3].response = {
           data: { queueUpdates: { __typename: 'FullSync', state: { queue: [], currentClimbQueueItem: null } } },
         };
+      }
       expect(source.plan).toThrow();
     },
   );
@@ -244,8 +263,9 @@ describe('genuine native background request scope', () => {
       { data: { joinSession: { id: 'other', clientId: 'original' } } },
       { data: { joinSession: { id: session, clientId: 'original', token: 'secret' } } },
       { errors: [], data: {} },
-    ])
+    ]) {
       expect(() => assertCppNativeJoinResponse(response, session)).toThrow();
+    }
   });
 });
 
@@ -279,16 +299,22 @@ describe('recorded unsupported renderer response', () => {
     async (failure) => {
       const plan = sample().plan();
       const request = vi.fn<typeof fetch>();
-      const bytes =
-        failure === 'oversize'
-          ? Buffer.alloc(1025)
-          : failure === 'wrong error'
-            ? Buffer.from('{"error":"Invalid board_name"}')
-            : failure === 'extra field'
-              ? Buffer.from('{"error":"Invalid board configuration","secret":"token"}')
-              : body;
-      if (failure === 'network') request.mockRejectedValue(new Error('SECRET upstream body'));
-      else
+      const resolveBytes = () => {
+        if (failure === 'oversize') {
+          return Buffer.alloc(1025);
+        }
+        if (failure === 'wrong error') {
+          return Buffer.from('{"error":"Invalid board_name"}');
+        }
+        if (failure === 'extra field') {
+          return Buffer.from('{"error":"Invalid board configuration","secret":"token"}');
+        }
+        return body;
+      };
+      const bytes = resolveBytes();
+      if (failure === 'network') {
+        request.mockRejectedValue(new Error('SECRET upstream body'));
+      } else {
         request.mockResolvedValue(
           new Response(bytes, {
             status: 400,
@@ -298,6 +324,7 @@ describe('recorded unsupported renderer response', () => {
             },
           }),
         );
+      }
       await expect(
         fetchCppUnsupportedRender('https://ws.boardsesh.com', plan.requests[0], plan, request),
       ).rejects.toThrow(/^CPP native render genuine response recording failed$/);
@@ -332,10 +359,18 @@ describe('negative response delivery boundaries', () => {
     const source = sample();
     source.negative();
     const entry = source.manifest.static[0];
-    if (failure === 'body') source.files.set(entry.file, Buffer.from('not the actual body'));
-    if (failure === 'hash') entry.response!.sha256 = '0'.repeat(64);
-    if (failure === 'source') entry.response!.sources[0].sha256 = '0'.repeat(64);
-    if (failure === 'invalid frozen clock') source.manifest.frozenNow = 'not-an-instant';
+    if (failure === 'body') {
+      source.files.set(entry.file, Buffer.from('not the actual body'));
+    }
+    if (failure === 'hash') {
+      entry.response!.sha256 = '0'.repeat(64);
+    }
+    if (failure === 'source') {
+      entry.response!.sources[0].sha256 = '0'.repeat(64);
+    }
+    if (failure === 'invalid frozen clock') {
+      source.manifest.frozenNow = 'not-an-instant';
+    }
     if (failure === 'source format') {
       const file = source.plan().sourceFiles[0];
       const fixture = JSON.parse(source.files.get(file)!.toString('utf8')) as GraphqlFixtureFile;
@@ -343,16 +378,28 @@ describe('negative response delivery boundaries', () => {
       source.files.set(file, Buffer.from(JSON.stringify(fixture)));
       entry.response!.sources.find((source) => source.file === file)!.sha256 = hash(source.files.get(file)!);
     }
-    if (failure === 'timestamp') entry.response!.recordedAt = '2099-01-01';
+    if (failure === 'timestamp') {
+      entry.response!.recordedAt = '2099-01-01';
+    }
     if (failure === 'filename') {
       source.files.set('static/wrong.json', body);
       entry.file = 'static/wrong.json';
     }
-    if (failure === 'request') entry.query += '&token=forbidden';
-    if (failure === 'metadata') Object.assign(entry.response!, { token: 'forbidden' });
-    if (failure === 'source metadata') Object.assign(entry.response!.sources[0], { token: 'forbidden' });
-    if (failure === 'status') Object.assign(entry.response!, { status: 200 });
-    if (failure === 'duplicate') source.manifest.static.push({ ...entry });
+    if (failure === 'request') {
+      entry.query += '&token=forbidden';
+    }
+    if (failure === 'metadata') {
+      Object.assign(entry.response!, { token: 'forbidden' });
+    }
+    if (failure === 'source metadata') {
+      Object.assign(entry.response!.sources[0], { token: 'forbidden' });
+    }
+    if (failure === 'status') {
+      Object.assign(entry.response!, { status: 200 });
+    }
+    if (failure === 'duplicate') {
+      source.manifest.static.push({ ...entry });
+    }
     const path = source.write(),
       archive = packed(source.files);
     expect(() => createFixtureSnapshotArchive(path)).toThrow();
@@ -371,8 +418,9 @@ describe('negative response delivery boundaries', () => {
     const source = sample();
     source.negative();
     source.files.set('static/shared.jpg', Buffer.from('unchanged image'));
-    for (const path of ['/static/one.jpg', '/static/two.jpg'])
+    for (const path of ['/static/one.jpg', '/static/two.jpg']) {
       source.manifest.static.push({ path, query: '', file: 'static/shared.jpg', bytes: 15, contentType: 'image/jpeg' });
+    }
     const path = source.write(),
       archive = createFixtureSnapshotArchive(path);
     const decoded = decodeFixtureSnapshot(archive.compressed, archive.reference);
@@ -450,7 +498,9 @@ describe('bounded background completion', () => {
   it('freshly authenticates a complete resume without another join, fetch, byte or clock change', async () => {
     const source = sample();
     source.native();
-    for (const request of source.plan().requests) source.negative(request);
+    for (const request of source.plan().requests) {
+      source.negative(request);
+    }
     const path = source.write(),
       before = readFileSync(join(path, 'manifest.json'));
     const request = authMocks();
@@ -459,7 +509,9 @@ describe('bounded background completion', () => {
       { upstream: source.manifest.upstream, email: source.manifest.accountEmail, password: 'unit-secret' },
       async (recording) => {
         expect(readFileSync(join(recording, 'manifest.json')).equals(before)).toBe(true);
-        for (const [file, bytes] of source.files) expect(readFileSync(join(recording, file)).equals(bytes)).toBe(true);
+        for (const [file, bytes] of source.files) {
+          expect(readFileSync(join(recording, file)).equals(bytes)).toBe(true);
+        }
       },
     );
     expect(request).toHaveBeenCalledTimes(2);
@@ -509,12 +561,17 @@ describe('bounded background completion', () => {
         ) as ScreenshotFixtureManifest;
         expect(manifest.static).toHaveLength(2);
         assertCppNegativeFixtureFiles(manifest, (file) => readFileSync(join(recording, file)));
-        for (const [file, bytes] of source.files)
-          if (file !== 'manifest.json') expect(readFileSync(join(recording, file)).equals(bytes)).toBe(true);
+        for (const [file, bytes] of source.files) {
+          if (file !== 'manifest.json') {
+            expect(readFileSync(join(recording, file)).equals(bytes)).toBe(true);
+          }
+        }
       },
     );
     expect(request).toHaveBeenCalledTimes(3);
-    for (const [file, bytes] of source.files) expect(readFileSync(join(path, file)).equals(bytes)).toBe(true);
+    for (const [file, bytes] of source.files) {
+      expect(readFileSync(join(path, file)).equals(bytes)).toBe(true);
+    }
   });
   it('records exactly the authenticated minimal native join plus two genuine HTTP errors', async () => {
     const server = createServer(),
@@ -522,14 +579,18 @@ describe('bounded background completion', () => {
     const subscriptions: Array<{ query: string; variables: unknown }> = [];
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
     const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Missing port');
+    if (!address || typeof address === 'string') {
+      throw new Error('Missing port');
+    }
     const origin = `http://127.0.0.1:${address.port}`,
       source = sample(origin);
     const token = `unit.${Buffer.from(JSON.stringify({ sub: account })).toString('base64url')}.unit-signature`;
     server.on('request', (incoming, outgoing) => {
       void (async () => {
         const chunks: Buffer[] = [];
-        for await (const chunk of incoming) chunks.push(Buffer.from(chunk));
+        for await (const chunk of incoming) {
+          chunks.push(Buffer.from(chunk));
+        }
         outgoing.setHeader('content-type', 'application/json');
         if (incoming.url === '/auth/native/credentials') {
           outgoing.end(JSON.stringify({ jwt: token }));
@@ -542,8 +603,9 @@ describe('bounded background completion', () => {
         }
         const request = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { query: string };
         const profile = { id: account, displayName: 'Screenshot Climber', avatarUrl: null };
-        if (request.query === CPP_BOOTSTRAP_PROFILE_QUERY) outgoing.end(JSON.stringify({ data: { profile } }));
-        else if (request.query === CPP_RECORDING_OWNER_QUERY)
+        if (request.query === CPP_BOOTSTRAP_PROFILE_QUERY) {
+          outgoing.end(JSON.stringify({ data: { profile } }));
+        } else if (request.query === CPP_RECORDING_OWNER_QUERY) {
           outgoing.end(
             JSON.stringify({
               data: {
@@ -562,33 +624,73 @@ describe('bounded background completion', () => {
               },
             }),
           );
-        else {
+        } else {
           outgoing.statusCode = 400;
           outgoing.end('{"error":"unexpected query"}');
         }
       })();
     });
-    sockets.on('connection', (socket) =>
-      socket.on('message', (raw) => {
-        const bytes = Array.isArray(raw) ? Buffer.concat(raw) : Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
+    sockets.on('connection', (socket) => {
+      return socket.on('message', (raw) => {
+        const resolveBytes2 = () => {
+          if (Array.isArray(raw)) {
+            return Buffer.concat(raw);
+          }
+          if (Buffer.isBuffer(raw)) {
+            return raw;
+          }
+          return Buffer.from(raw);
+        };
+        const bytes = resolveBytes2();
         const frame = JSON.parse(bytes.toString('utf8')) as {
           type: string;
           id: string;
-          payload: { query: string; variables: unknown };
+          payload: {
+            query: string;
+            variables: unknown;
+          };
         };
-        if (frame.type === 'connection_init') socket.send('{"type":"connection_ack"}');
-        if (frame.type !== 'subscribe') return;
+        if (frame.type === 'connection_init') {
+          socket.send('{"type":"connection_ack"}');
+        }
+        if (frame.type !== 'subscribe') {
+          return;
+        }
         subscriptions.push(frame.payload);
         const result =
           frame.payload.query === NATIVE_CAMPAIGN_JOIN_QUERY
-            ? { id: session, clientId: 'actual-new-client' }
-            : { id: session, isPublic: false, boardPath: '/b/home-spray-wall/40' };
-        socket.send(JSON.stringify({ id: frame.id, type: 'next', payload: { data: { joinSession: result } } }));
-        socket.send(JSON.stringify({ id: frame.id, type: 'complete' }));
-      }),
-    );
+            ? {
+                id: session,
+                clientId: 'actual-new-client',
+              }
+            : {
+                id: session,
+                isPublic: false,
+                boardPath: '/b/home-spray-wall/40',
+              };
+        socket.send(
+          JSON.stringify({
+            id: frame.id,
+            type: 'next',
+            payload: {
+              data: {
+                joinSession: result,
+              },
+            },
+          }),
+        );
+        socket.send(
+          JSON.stringify({
+            id: frame.id,
+            type: 'complete',
+          }),
+        );
+      });
+    });
     cleanup.push(async () => {
-      for (const socket of sockets.clients) socket.terminate();
+      for (const socket of sockets.clients) {
+        socket.terminate();
+      }
       sockets.close();
       server.closeAllConnections();
       server.close();
@@ -622,7 +724,9 @@ describe('bounded background completion', () => {
     );
     expect(subscriptions.map(({ query }) => query)).toEqual([JOIN_SESSION, NATIVE_CAMPAIGN_JOIN_QUERY]);
     expect(subscriptions[1].variables).toEqual(source.plan().nativeJoin.variables);
-    for (const [file, bytes] of source.files) expect(readFileSync(join(path, file)).equals(bytes)).toBe(true);
+    for (const [file, bytes] of source.files) {
+      expect(readFileSync(join(path, file)).equals(bytes)).toBe(true);
+    }
     expect(messages.join('\n')).not.toContain(token);
     expect(messages.join('\n')).not.toContain('unit-secret');
   });

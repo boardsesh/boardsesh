@@ -234,7 +234,9 @@ describe('a rollout that changes under the tool', () => {
         [`GET ${rolloutPath(IOS_RTV)}`]: () => ({ active: live.length > 0, updates: live }),
         [`PUT ${rolloutPath(IOS_RTV)}`]: (request) => {
           const body = request.body as { percentage: number; expectedUpdateId: number };
-          if (body.expectedUpdateId === 12 && androidFailures-- > 0) return { status: 500, body: { detail: 'boom' } };
+          if (body.expectedUpdateId === 12 && androidFailures-- > 0) {
+            return { status: 500, body: { detail: 'boom' } };
+          }
           live =
             body.percentage === 100
               ? live.filter((update) => update.updateId !== body.expectedUpdateId)
@@ -275,7 +277,9 @@ describe('a rollout that changes under the tool', () => {
       [`GET ${rolloutPath(IOS_RTV)}`]: () => ({ active: live.length > 0, updates: live }),
       [`POST ${rolloutPath(IOS_RTV)}/revert`]: (request) => {
         const body = request.body as { expectedUpdateId: number };
-        if (body.expectedUpdateId === 12 && androidFailures-- > 0) return { status: 409, body: { detail: 'busy' } };
+        if (body.expectedUpdateId === 12 && androidFailures-- > 0) {
+          return { status: 409, body: { detail: 'busy' } };
+        }
         live = live.filter((update) => update.updateId !== body.expectedUpdateId);
         return { status: 204 };
       },

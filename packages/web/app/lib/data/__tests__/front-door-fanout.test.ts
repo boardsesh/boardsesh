@@ -22,7 +22,9 @@ const { mockSqlTag, rowsFromResultMock, inFlight } = vi.hoisted(() => {
     });
   });
   const rowsFromResultMock = <T>(result: unknown): T[] => {
-    if (Array.isArray(result)) return result as T[];
+    if (Array.isArray(result)) {
+      return result as T[];
+    }
     throw new TypeError('Expected postgres-js query result to be a row array');
   };
   return { mockSqlTag, rowsFromResultMock, inFlight };

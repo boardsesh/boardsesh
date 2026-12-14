@@ -12,25 +12,37 @@ const THUMBNAIL_PATH = /^\/static\/beta-link-thumbnails\/(?:instagram|tiktok)\/[
 
 /** Match the native cached-thumbnail request, without admitting arbitrary URLs. */
 export function cppBetaThumbnailRequest(thumbnail: unknown): string | null {
-  if (thumbnail === null || thumbnail === '') return null;
-  if (typeof thumbnail !== 'string' || !THUMBNAIL_PATH.test(thumbnail))
+  if (thumbnail === null || thumbnail === '') {
+    return null;
+  }
+  if (typeof thumbnail !== 'string' || !THUMBNAIL_PATH.test(thumbnail)) {
     throw new Error('CPP beta thumbnail is not a supported cached native source');
+  }
   return `${thumbnail}?size=${BETA_THUMBNAIL_REQUEST_SIZE}`;
 }
 
 export function assertCppThumbnailRequestLimit(requests: ReadonlySet<string>): void {
-  if (requests.size > MAX_THUMBNAILS) throw new Error('CPP beta thumbnail scope exceeds its request limit');
+  if (requests.size > MAX_THUMBNAILS) {
+    throw new Error('CPP beta thumbnail scope exceeds its request limit');
+  }
 }
 
 export async function inspectCppThumbnailImage(bytes: Buffer, contentType: string) {
   const formats: Record<string, string> = { 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/webp': 'webp' };
-  if (!bytes.length || bytes.length > MAX_IMAGE_BYTES || !formats[contentType])
+  if (!bytes.length || bytes.length > MAX_IMAGE_BYTES || !formats[contentType]) {
     throw new Error('CPP beta thumbnail has invalid recorded image bytes');
+  }
   try {
     const decoder = sharp(bytes, { limitInputPixels: MAX_IMAGE_PIXELS, failOn: 'warning' });
     const metadata = await decoder.metadata();
-    if (metadata.format !== formats[contentType] || !metadata.width || !metadata.height || (metadata.pages ?? 1) !== 1)
+    if (
+      metadata.format !== formats[contentType] ||
+      !metadata.width ||
+      !metadata.height ||
+      (metadata.pages ?? 1) !== 1
+    ) {
       throw new Error('Invalid thumbnail image');
+    }
     await decoder.raw().toBuffer();
     return { width: metadata.width, height: metadata.height };
   } catch {
@@ -59,10 +71,12 @@ export function createCppThumbnailRecording(upstream: string, allowedRequests: R
   const download = async (pathname: string, query: string): Promise<{ bytes: Buffer; contentType: string }> => {
     const request = `${pathname}?${query}`;
     assertCppThumbnailRequestLimit(allowedRequests);
-    if (!allowedRequests.has(request) || cppBetaThumbnailRequest(pathname) !== request)
+    if (!allowedRequests.has(request) || cppBetaThumbnailRequest(pathname) !== request) {
       throw new Error('CPP beta thumbnail request is outside its verified detail scope');
-    if (proofs.some((proof) => proof.request === request))
+    }
+    if (proofs.some((proof) => proof.request === request)) {
       throw new Error('CPP beta thumbnail was requested more than once');
+    }
     const startedAt = new Date().toISOString();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 30_000);
@@ -75,7 +89,9 @@ export function createCppThumbnailRecording(upstream: string, allowedRequests: R
         const destination = `${MEDIA_ORIGIN}${pathname.slice('/static'.length)}@${BETA_THUMBNAIL_REQUEST_SIZE}.jpg`;
         const location = response.headers.get('location');
         await response.body?.cancel();
-        if (location !== destination) throw new Error('Unexpected thumbnail redirect');
+        if (location !== destination) {
+          throw new Error('Unexpected thumbnail redirect');
+        }
         sourceUrl = destination;
         response = await fetch(sourceUrl, { redirect: 'manual', signal: controller.signal });
       }
@@ -100,10 +116,13 @@ export function createCppThumbnailRecording(upstream: string, allowedRequests: R
       try {
         while (true) {
           const chunk = await reader.read();
-          if (chunk.done) break;
+          if (chunk.done) {
+            break;
+          }
           imageBytes += chunk.value.byteLength;
-          if (imageBytes > MAX_IMAGE_BYTES || totalBytes + imageBytes > MAX_TOTAL_BYTES)
+          if (imageBytes > MAX_IMAGE_BYTES || totalBytes + imageBytes > MAX_TOTAL_BYTES) {
             throw new Error('Thumbnail byte limit exceeded');
+          }
           chunks.push(chunk.value);
         }
       } catch (error) {
@@ -112,8 +131,9 @@ export function createCppThumbnailRecording(upstream: string, allowedRequests: R
       } finally {
         reader.releaseLock();
       }
-      if (!imageBytes || (declaredLength !== null && Number(declaredLength) !== imageBytes))
+      if (!imageBytes || (declaredLength !== null && Number(declaredLength) !== imageBytes)) {
         throw new Error('Thumbnail body length differs');
+      }
       const bytes = Buffer.concat(chunks);
       // Decode all pixels to reject truncated bodies; the published file stays
       // the exact upstream bytes, never a re-encoded image.
@@ -141,8 +161,9 @@ export function createCppThumbnailRecording(upstream: string, allowedRequests: R
   };
   const recorded = (entry: StaticManifestEntry, recordedAt: string): void => {
     const proof = proofs.find((candidate) => candidate.request === `${entry.path}?${entry.query}`);
-    if (!proof || proof.recordedAt || proof.contentType !== entry.contentType || proof.bytes !== entry.bytes)
+    if (!proof || proof.recordedAt || proof.contentType !== entry.contentType || proof.bytes !== entry.bytes) {
       throw new Error('CPP beta thumbnail recorder differs from the actual response');
+    }
     proof.recordedAt = recordedAt;
   };
   return { download, recorded, proofs };

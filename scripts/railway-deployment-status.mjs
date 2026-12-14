@@ -43,7 +43,9 @@ function parseJsonFile(filePath) {
 }
 
 function asDeploymentList(payload) {
-  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload)) {
+    return payload;
+  }
 
   const candidateLists = [
     payload?.deployments,

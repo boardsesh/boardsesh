@@ -212,7 +212,9 @@ function onCleanup(label: string, run: () => Promise<void> | void): void {
 }
 
 async function teardown(): Promise<void> {
-  if (tearingDown) return;
+  if (tearingDown) {
+    return;
+  }
   tearingDown = true;
   for (const child of liveChildren) {
     try {
@@ -223,7 +225,9 @@ async function teardown(): Promise<void> {
   }
   while (cleanups.length > 0) {
     const cleanup = cleanups.pop();
-    if (!cleanup) break;
+    if (!cleanup) {
+      break;
+    }
     try {
       await cleanup.run();
     } catch (error) {
@@ -240,7 +244,9 @@ function sleep(milliseconds: number): Promise<void> {
 
 function toolEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
-  if (existsSync(join(JDK_HOME, 'bin', 'java'))) env.JAVA_HOME = JDK_HOME;
+  if (existsSync(join(JDK_HOME, 'bin', 'java'))) {
+    env.JAVA_HOME = JDK_HOME;
+  }
   const extra = [env.JAVA_HOME ? join(env.JAVA_HOME, 'bin') : null, MAESTRO_BIN_DIR].filter(Boolean);
   env.PATH = [...extra, env.PATH ?? ''].join(':');
   return env;
@@ -279,7 +285,9 @@ function spawnGroup(command: string, args: string[], options: { cwd: string; env
 }
 
 function stopGroup(child: ChildProcess): void {
-  if (child.pid === undefined || child.exitCode !== null) return;
+  if (child.pid === undefined || child.exitCode !== null) {
+    return;
+  }
   try {
     process.kill(-child.pid, 'SIGTERM');
   } catch {
@@ -305,9 +313,13 @@ class LogTail {
     this.pending = Buffer.alloc(0);
   }
   read(): string {
-    if (!existsSync(this.path)) return '';
+    if (!existsSync(this.path)) {
+      return '';
+    }
     const size = statSync(this.path).size;
-    if (size <= this.offset) return '';
+    if (size <= this.offset) {
+      return '';
+    }
     const buffer = Buffer.alloc(size - this.offset);
     const handle = openSync(this.path, 'r');
     try {
@@ -378,7 +390,9 @@ async function runMaestro(
     const lines = (pending + chunk.toString('utf8')).split('\n');
     pending = lines.pop() ?? '';
     for (const line of lines) {
-      if (line.trim()) console.log(`${LOG}   [${options.label}] ${line}`);
+      if (line.trim()) {
+        console.log(`${LOG}   [${options.label}] ${line}`);
+      }
     }
   };
   let supervisedChild: ChildProcess | undefined;
@@ -397,13 +411,19 @@ async function runMaestro(
       },
     });
   } finally {
-    if (supervisedChild) liveChildren.delete(supervisedChild);
+    if (supervisedChild) {
+      liveChildren.delete(supervisedChild);
+    }
     logFile.end();
   }
-  if (pending.trim()) console.log(`${LOG}   [${options.label}] ${pending}`);
+  if (pending.trim()) {
+    console.log(`${LOG}   [${options.label}] ${pending}`);
+  }
   // Maestro's debug output is a screenshot per step, ~10 MB a run: keep it only
   // for a failure, where it is the evidence.
-  if (code === 0 && !options.retainDebug) rmSync(debugDir, { recursive: true, force: true });
+  if (code === 0 && !options.retainDebug) {
+    rmSync(debugDir, { recursive: true, force: true });
+  }
   return code;
 }
 
@@ -417,12 +437,18 @@ function writeNavigationFlow(
   for (const recipeLink of links) {
     const command = randomUUID();
     const link = integrationVideoLink(recipeLink, command);
-    if (!SAFE_ROUTE.test(link)) throw new Error(`Unsafe deep link in the take registry: ${link}`);
+    if (!SAFE_ROUTE.test(link)) {
+      throw new Error(`Unsafe deep link in the take registry: ${link}`);
+    }
     steps.push(`- openLink: "${APP_SCHEME}://${link}"`);
     // iOS asks "Open in 'Boardsesh'?" now and then; Android opens the link directly.
-    if (platform === 'ios') steps.push('- tapOn:', "    text: 'Open'", '    optional: true');
+    if (platform === 'ios') {
+      steps.push('- tapOn:', "    text: 'Open'", '    optional: true');
+    }
     steps.push('- waitForAnimationToEnd');
-    if (link.startsWith('dev/integration/video?')) steps.push(...integrationVideoWaitSteps(command));
+    if (link.startsWith('dev/integration/video?')) {
+      steps.push(...integrationVideoWaitSteps(command));
+    }
   }
   steps.push(
     '- extendedWaitUntil:',
@@ -523,8 +549,12 @@ function metroEnv(
   extra: NodeJS.ProcessEnv = {},
 ): NodeJS.ProcessEnv {
   const base: NodeJS.ProcessEnv = { ...process.env, ...extra };
-  for (const key of ['EXPO_PUBLIC_BACKEND_URL', 'EXPO_PUBLIC_WS_URL', 'EXPO_PUBLIC_WEB_URL']) delete base[key];
-  if (backendUrl) base.EXPO_PUBLIC_BACKEND_URL = backendUrl;
+  for (const key of ['EXPO_PUBLIC_BACKEND_URL', 'EXPO_PUBLIC_WS_URL', 'EXPO_PUBLIC_WEB_URL']) {
+    delete base[key];
+  }
+  if (backendUrl) {
+    base.EXPO_PUBLIC_BACKEND_URL = backendUrl;
+  }
   base.SCREENSHOT_USER_EMAIL = credentials.email;
   base.SCREENSHOT_USER_PASSWORD = credentials.password;
   const env = buildScreenshotEnv(screenshotOptions(args, null), base, args.locales[0]);
@@ -550,7 +580,9 @@ async function waitForHttp(url: string, timeoutMs: number): Promise<boolean> {
   while (Date.now() < deadline) {
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(3000) });
-      if (response.ok) return true;
+      if (response.ok) {
+        return true;
+      }
     } catch {
       // not up yet
     }
@@ -574,7 +606,9 @@ async function prewarmBundle(port: number, platform: ShowcasePlatform = 'ios'): 
       if (bundleUrl) {
         const bundle = await fetch(bundleUrl, { signal: AbortSignal.timeout(300_000) });
         await bundle.arrayBuffer();
-        if (bundle.ok) return;
+        if (bundle.ok) {
+          return;
+        }
       }
     } catch {
       // Metro not ready to serve yet
@@ -593,7 +627,9 @@ function patchedRecorderApp(appPath: string, port: number, role: 'primary' | 'se
   const target = resolve(copyDir, 'Boardsesh.app');
   // `cp -c` clones on APFS: the 190 MB bundle costs no disk until a file in it
   // changes (only Info.plist and the signature do).
-  if (spawnSync('cp', ['-cR', appPath, target]).status !== 0) cpSync(appPath, target, { recursive: true });
+  if (spawnSync('cp', ['-cR', appPath, target]).status !== 0) {
+    cpSync(appPath, target, { recursive: true });
+  }
   onCleanup(`${role} phone app copy`, () => rmSync(copyDir, { recursive: true, force: true }));
   const plist = resolve(target, 'Info.plist');
   const replaced = spawnSync('plutil', [
@@ -603,7 +639,9 @@ function patchedRecorderApp(appPath: string, port: number, role: 'primary' | 'se
     `http://localhost:${port}`,
     plist,
   ]);
-  if (replaced.status !== 0) throw new Error(`Could not patch ${plist}`);
+  if (replaced.status !== 0) {
+    throw new Error(`Could not patch ${plist}`);
+  }
   // Editing Info.plist breaks the seal; re-sign ad hoc, keeping the keychain
   // entitlements SecureStore needs.
   const signed = spawnSync('codesign', [
@@ -613,7 +651,9 @@ function patchedRecorderApp(appPath: string, port: number, role: 'primary' | 'se
     '--preserve-metadata=entitlements,identifier,flags',
     target,
   ]);
-  if (signed.status !== 0) throw new Error(`Could not re-sign ${target}: ${signed.stderr?.toString() ?? ''}`);
+  if (signed.status !== 0) {
+    throw new Error(`Could not re-sign ${target}: ${signed.stderr?.toString() ?? ''}`);
+  }
   return target;
 }
 
@@ -641,7 +681,9 @@ async function preparePhone(
   simctl(['keychain', device.udid, 'reset']);
   simctl(['uninstall', device.udid, APP_ID]);
   const install = simctl(['install', device.udid, appPath]);
-  if (install.status !== 0) throw new Error(`simctl install on ${device.name} failed: ${install.stderr.trim()}`);
+  if (install.status !== 0) {
+    throw new Error(`simctl install on ${device.name} failed: ${install.stderr.trim()}`);
+  }
 
   const metroLog = resolve(LOG_DIR, `metro-${role}.log`);
   console.log(`${LOG} ${role}: starting Metro on ${metroPort} (log ${relative(ROOT_DIR, metroLog)})...`);
@@ -662,13 +704,17 @@ async function preparePhone(
     label: `${role}-prime-dialog`,
     signalUrl: signal.url,
   });
-  if (primed !== 0) console.warn(`${LOG} ${role}: scheme-dialog prime exited ${primed}; later links still tap "Open".`);
+  if (primed !== 0) {
+    console.warn(`${LOG} ${role}: scheme-dialog prime exited ${primed}; later links still tap "Open".`);
+  }
   return phone;
 }
 
 /** Cold-start the app (fresh JS state, so one-shot deep-link params fire again) and wait for home. */
 async function relaunch(phone: Phone): Promise<LogWindow> {
-  if (phone.platform === 'android') return relaunchAndroid(phone);
+  if (phone.platform === 'android') {
+    return relaunchAndroid(phone);
+  }
   const launchStarted = Date.now();
   const window = new LogWindow(phone.metroLog);
   // Give Expo one explicit startup URL. A second openurl load can time out
@@ -687,7 +733,9 @@ async function relaunch(phone: Phone): Promise<LogWindow> {
       ...process.env,
       SIMCTL_CHILD_TZ: 'UTC',
     });
-    if (launch.status !== 0) throw new Error(`simctl launch on ${phone.device.name} failed: ${launch.stderr.trim()}`);
+    if (launch.status !== 0) {
+      throw new Error(`simctl launch on ${phone.device.name} failed: ${launch.stderr.trim()}`);
+    }
     const reachedHome = await waitForShowcaseHome({
       timeoutMs: SHOWCASE_IOS_HOME_READY_TIMEOUT_MS,
       hasReachedHome: () => {
@@ -695,7 +743,9 @@ async function relaunch(phone: Phone): Promise<LogWindow> {
         return phone.signal.homeReadyCount(phone.role) > readyBaseline || countHomeReady(window.text) > logBaseline;
       },
     });
-    if (reachedHome) return window;
+    if (reachedHome) {
+      return window;
+    }
     console.warn(`${LOG} ${phone.role}: app not home after launch ${attempt}/${attempts}.`);
   }
   const screenshot = resolve(LOG_DIR, `${phone.role}-not-home.png`);
@@ -717,7 +767,9 @@ function deviceScreenshot(phone: Phone, file: string): void {
     env: androidEnv(),
     maxBuffer: 64 * 1024 * 1024,
   });
-  if (capture.status === 0) writeFileSync(file, capture.stdout);
+  if (capture.status === 0) {
+    writeFileSync(file, capture.stdout);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -745,8 +797,9 @@ function ensureShowcaseAvd(): void {
   if (!existsSync(imageDir)) {
     console.log(`${LOG} android: installing ${image} (one-time, ~1.5 GB)...`);
     const installed = spawnSync(sdkmanagerPath(home), [`--sdk_root=${home}`, image], { stdio: 'inherit', env });
-    if (installed.status !== 0)
+    if (installed.status !== 0) {
       throw new Error(`sdkmanager could not install ${image}; run vp run mobile:android-doctor`);
+    }
   }
   const avdDir = join(homedir(), '.android', 'avd', `${SHOWCASE_ANDROID_DEVICE.avdName}.avd`);
   if (!existsSync(avdDir)) {
@@ -766,7 +819,9 @@ function ensureShowcaseAvd(): void {
       ],
       { input: 'no\n', encoding: 'utf8', env },
     );
-    if (created.status !== 0) throw new Error(`avdmanager could not create the AVD: ${created.stderr ?? ''}`);
+    if (created.status !== 0) {
+      throw new Error(`avdmanager could not create the AVD: ${created.stderr ?? ''}`);
+    }
   }
   const configPath = join(avdDir, 'config.ini');
   writeFileSync(configPath, showcaseAvdConfig(readFileSync(configPath, 'utf8')));
@@ -802,7 +857,9 @@ async function bootShowcaseEmulator(windowed: boolean): Promise<string> {
   }
   const deadline = Date.now() + 300_000;
   while (Date.now() < deadline) {
-    if (adb(['-s', serial, 'shell', 'getprop', 'sys.boot_completed']).stdout.trim() === '1') return serial;
+    if (adb(['-s', serial, 'shell', 'getprop', 'sys.boot_completed']).stdout.trim() === '1') {
+      return serial;
+    }
     await sleep(2000);
   }
   throw new Error(
@@ -827,14 +884,18 @@ async function prepareAndroidPhone(
   console.log(`${LOG} android: installing ${apk}...`);
   adb(['-s', serial, 'uninstall', SHOWCASE_ANDROID_PACKAGE]);
   const install = adb(['-s', serial, 'install', '-r', '-g', apk]);
-  if (install.status !== 0) throw new Error(`adb install failed: ${install.stderr.trim() || install.stdout.trim()}`);
+  if (install.status !== 0) {
+    throw new Error(`adb install failed: ${install.stderr.trim() || install.stdout.trim()}`);
+  }
   // Notifications allowed without a prompt (the island take films the session notification).
   adb(['-s', serial, 'shell', 'pm', 'grant', SHOWCASE_ANDROID_PACKAGE, 'android.permission.POST_NOTIFICATIONS']);
   // The emulator's localhost is its own: map Metro (and a local backend) onto the host's.
   const ports = [metroPort, signal.port, ...(backendUrl ? [Number(new URL(backendUrl).port)] : [])];
   for (const port of ports) {
     const reverse = adb(['-s', serial, 'reverse', `tcp:${port}`, `tcp:${port}`]);
-    if (reverse.status !== 0) throw new Error(`adb reverse tcp:${port} failed: ${reverse.stderr.trim()}`);
+    if (reverse.status !== 0) {
+      throw new Error(`adb reverse tcp:${port} failed: ${reverse.stderr.trim()}`);
+    }
   }
 
   const metroLog = resolve(LOG_DIR, 'metro-primary.log');
@@ -871,7 +932,9 @@ async function prepareAndroidPhone(
  * so every take re-sends them (idempotent, well under a second).
  */
 function cleanAndroidStatusBar(serial: string): void {
-  for (const command of buildDemoModeCommands(serial)) adb(command);
+  for (const command of buildDemoModeCommands(serial)) {
+    adb(command);
+  }
   adb(buildSnoozeSystemNotificationsArgs(serial));
 }
 
@@ -992,7 +1055,9 @@ function startAndroidRecording(phone: Phone, file: string): Recording {
     liveChildren.add(child);
     if (!state.started) {
       const fallback = setTimeout(() => {
-        if (state.started) return;
+        if (state.started) {
+          return;
+        }
         state.started = true;
         console.warn(`${LOG} screenrecord printed no start line; assuming it started 1s after spawn.`);
         resolveStarted(spawnedAt + 1000);
@@ -1009,7 +1074,9 @@ function startAndroidRecording(phone: Phone, file: string): Recording {
     }
     child.on('exit', () => {
       liveChildren.delete(child);
-      if (!state.stopping) startPart();
+      if (!state.stopping) {
+        startPart();
+      }
     });
   };
   startPart();
@@ -1021,7 +1088,9 @@ function startAndroidRecording(phone: Phone, file: string): Recording {
     if (running && running.exitCode === null) {
       const exited = once(running, 'exit');
       const timeout = sleep(20_000).then(() => 'timeout' as const);
-      if ((await Promise.race([exited, timeout])) === 'timeout') running.kill('SIGKILL');
+      if ((await Promise.race([exited, timeout])) === 'timeout') {
+        running.kill('SIGKILL');
+      }
     }
     // screenrecord finalises the file a beat after it exits on SIGINT.
     await sleep(1000);
@@ -1030,15 +1099,21 @@ function startAndroidRecording(phone: Phone, file: string): Recording {
       const local = parts.length === 1 ? file : `${file}.part${index}.mp4`;
       const pulled = adb(['-s', serial, 'pull', remote, local]);
       adb(['-s', serial, 'shell', 'rm', '-f', remote]);
-      if (pulled.status !== 0) throw new Error(`adb pull ${remote} failed: ${pulled.stderr.trim()}`);
+      if (pulled.status !== 0) {
+        throw new Error(`adb pull ${remote} failed: ${pulled.stderr.trim()}`);
+      }
       localParts.push(local);
     }
     if (localParts.length > 1) {
       const listFile = `${file}.parts.txt`;
       writeFileSync(listFile, buildConcatList(localParts));
       const joined = spawnSync(resolveMediaBinary('ffmpeg'), buildConcatArgs(listFile, file), { encoding: 'utf8' });
-      for (const part of [...localParts, listFile]) rmSync(part, { force: true });
-      if (joined.status !== 0) throw new Error(`ffmpeg could not join the parts of ${file}: ${joined.stderr.trim()}`);
+      for (const part of [...localParts, listFile]) {
+        rmSync(part, { force: true });
+      }
+      if (joined.status !== 0) {
+        throw new Error(`ffmpeg could not join the parts of ${file}: ${joined.stderr.trim()}`);
+      }
     }
     return stoppedAt;
   };
@@ -1060,7 +1135,9 @@ async function referenceDiff(
   const reference = args.nativeLocaleCapture
     ? resolve(REFERENCE_DIR, args.platform, args.kind, args.locales[0], `${takeId}.jpg`)
     : resolve(REFERENCE_DIR, args.platform, `${takeId}.jpg`);
-  if (!existsSync(reference)) return null;
+  if (!existsSync(reference)) {
+    return null;
+  }
   const thumbnail = (file: string): Promise<Buffer> =>
     sharp(file).resize(100, 217, { fit: 'fill' }).removeAlpha().raw().toBuffer();
   const [baseline, candidate] = await Promise.all([thumbnail(reference), thumbnail(firstFrame)]);
@@ -1103,7 +1180,9 @@ async function processTake(
     { encoding: 'utf8' },
   );
   // Raw takes run 5-50 MB each; keep them only on request (the frames are the product).
-  if (!args.keepRaw) rmSync(options.rawFile, { force: true });
+  if (!args.keepRaw) {
+    rmSync(options.rawFile, { force: true });
+  }
   if (ffmpeg.status !== 0) {
     return failed(take, [
       ...options.extraProblems,
@@ -1221,7 +1300,9 @@ const SESSION_END_FLOWS = ['session-end.yaml'] as const;
 
 function noteSessionStarted(context: RunContext, logText: string): void {
   const { session } = context;
-  if (!sessionStarted(logText) || session.open) return;
+  if (!sessionStarted(logText) || session.open) {
+    return;
+  }
   session.open = true;
   if (!session.cleanupRegistered) {
     session.cleanupRegistered = true;
@@ -1326,7 +1407,9 @@ async function diagnoseProfileFilter(context: RunContext, take: ShowcaseTake): P
     signalUrl: signal.url,
     retainDebug: true,
   });
-  if (primeStatus !== 0) return primeStatus;
+  if (primeStatus !== 0) {
+    return primeStatus;
+  }
   const flowStatus = await runMaestro({
     udid: primary.device.udid,
     flowFile: showcaseFlowPathFor('diagnose-profile-filter.yaml', primary.platform),
@@ -1366,7 +1449,9 @@ async function diagnoseProfileFilter(context: RunContext, take: ShowcaseTake): P
       },
     );
   } finally {
-    if (hierarchyChild) liveChildren.delete(hierarchyChild);
+    if (hierarchyChild) {
+      liveChildren.delete(hierarchyChild);
+    }
     await Promise.all([
       new Promise<void>((resolveClosed) => hierarchyOutput.end(resolveClosed)),
       new Promise<void>((resolveClosed) => hierarchyErrorOutput.end(resolveClosed)),
@@ -1407,7 +1492,9 @@ async function recordTake(context: RunContext, take: ShowcaseTake): Promise<Take
   await ensureCaptureSessionClosed(context.session, () => endSession(context, `${take.id}-previous`));
   signal.reset();
   let window = await relaunch(primary);
-  if (primary.platform === 'android') cleanAndroidStatusBar(primary.device.udid);
+  if (primary.platform === 'android') {
+    cleanAndroidStatusBar(primary.device.udid);
+  }
   const leftover = take.privateSession ? restoredSessionId(window.text) : null;
   if (leftover) {
     // An earlier run died before its teardown; end that session first, or the
@@ -1428,8 +1515,9 @@ async function recordTake(context: RunContext, take: ShowcaseTake): Promise<Take
     label: `${take.id}-prime`,
     signalUrl: signal.url,
   });
-  if (primeStatus !== 0)
+  if (primeStatus !== 0) {
     return failed(take, [`[${take.id}] could not open its deep links (Maestro exit ${primeStatus})`]);
+  }
 
   if (take.privateSession) {
     await runFlow(context, SESSION_PRIVATE_FLOW, `${take.id}-private`);
@@ -1447,7 +1535,9 @@ async function recordTake(context: RunContext, take: ShowcaseTake): Promise<Take
   let secondaryChild: ChildProcess | null = null;
   if (take.secondary) {
     const prepared = await prepareCrew(context, take);
-    if (typeof prepared === 'string') return failed(take, [prepared]);
+    if (typeof prepared === 'string') {
+      return failed(take, [prepared]);
+    }
     secondaryRun = runMaestro({
       udid: prepared.udid,
       flowFile: showcaseFlowPathFor(take.secondary.flow, context.secondary?.platform ?? 'ios'),
@@ -1458,7 +1548,9 @@ async function recordTake(context: RunContext, take: ShowcaseTake): Promise<Take
       },
     });
     const readyBy = Date.now() + 60_000;
-    while (!signal.marks.has('secondary-ready') && Date.now() < readyBy) await sleep(250);
+    while (!signal.marks.has('secondary-ready') && Date.now() < readyBy) {
+      await sleep(250);
+    }
     if (!signal.marks.has('secondary-ready')) {
       return failed(take, [`[${take.id}] the second phone's flow never started (no secondary-ready mark within 60s)`]);
     }
@@ -1471,7 +1563,9 @@ async function recordTake(context: RunContext, take: ShowcaseTake): Promise<Take
       const status = await runFlow(context, flow, `${take.id}-setup`);
       window.pull();
       noteSessionStarted(context, window.text);
-      if (status !== 0) return failed(take, [`[${take.id}] setup flow ${flow} failed (Maestro exit ${status})`]);
+      if (status !== 0) {
+        return failed(take, [`[${take.id}] setup flow ${flow} failed (Maestro exit ${status})`]);
+      }
     }
   }
 
@@ -1521,7 +1615,9 @@ async function recordTake(context: RunContext, take: ShowcaseTake): Promise<Take
   // The workouts take starts its session on camera.
   noteSessionStarted(context, window.text);
   const marks = new Map(signal.marks);
-  if (context.session.open) await endSession(context, take.id);
+  if (context.session.open) {
+    await endSession(context, take.id);
+  }
 
   return processTake({
     take,
@@ -1540,7 +1636,9 @@ async function recordTake(context: RunContext, take: ShowcaseTake): Promise<Take
 
 /** End the live session using the creator’s current JS state; capture launches never restore it. */
 async function endSession(context: RunContext, label: string): Promise<void> {
-  if (!context.session.open) return;
+  if (!context.session.open) {
+    return;
+  }
   // Screenshot mode deliberately skips persisted queue/session hydration.
   // Native relaunch here would lose the live session before we can end it.
   // The teardown flow dismisses overlays and navigates home -> record in place.
@@ -1548,7 +1646,9 @@ async function endSession(context: RunContext, label: string): Promise<void> {
   // dismiss it without cold-launching away the creator's live session.
   collapseCaptureNotificationShade(context.primary.platform, context.primary.device.udid, adb);
   const window = new LogWindow(context.primary.metroLog);
-  for (const flow of SESSION_END_FLOWS) await runFlow(context, flow, `${label}-end-session`);
+  for (const flow of SESSION_END_FLOWS) {
+    await runFlow(context, flow, `${label}-end-session`);
+  }
   const endedBy = Date.now() + 10_000;
   while (!window.text.includes('[analytics] Session Ended') && Date.now() < endedBy) {
     window.pull();
@@ -1572,7 +1672,9 @@ async function endSession(context: RunContext, label: string): Promise<void> {
  */
 async function endStraySession(context: RunContext, sessionId: string): Promise<void> {
   const crew = SHOWCASE_TAKES.find((take) => take.secondary);
-  if (!crew?.secondary) throw new Error('No take in the registry knows how to join a session');
+  if (!crew?.secondary) {
+    throw new Error('No take in the registry knows how to join a session');
+  }
   const { primary, signal } = context;
   const window = await relaunch(primary);
   await runMaestro({
@@ -1606,7 +1708,9 @@ async function endStraySession(context: RunContext, sessionId: string): Promise<
  */
 async function prepareCrew(context: RunContext, take: ShowcaseTake): Promise<{ udid: string } | string> {
   const { primary, secondary, signal } = context;
-  if (!secondary || !take.secondary) return `[${take.id}] needs the second phone, which was not set up`;
+  if (!secondary || !take.secondary) {
+    return `[${take.id}] needs the second phone, which was not set up`;
+  }
   const [startFlow] = take.setupFlows;
   const window = new LogWindow(primary.metroLog);
   let sessionId: string | null = null;
@@ -1649,7 +1753,9 @@ async function prepareCrew(context: RunContext, take: ShowcaseTake): Promise<{ u
       label: `${take.id}-join`,
       signalUrl: signal.url,
     })) === 0;
-  if (!joined) return `[${take.id}] the second phone could not join session ${sessionId}; see its Maestro log`;
+  if (!joined) {
+    return `[${take.id}] the second phone could not join session ${sessionId}; see its Maestro log`;
+  }
   // Prove the Join control worked before filming a take whose
   // whole point is the second account's row.
   const joinDeadline = Date.now() + 15_000;
@@ -1671,7 +1777,9 @@ async function prepareCrew(context: RunContext, take: ShowcaseTake): Promise<{ u
     label: `${take.id}-secondary-climbs`,
     signalUrl: signal.url,
   });
-  if (toClimbs !== 0) return `[${take.id}] the second phone could not open Climbs`;
+  if (toClimbs !== 0) {
+    return `[${take.id}] the second phone could not open Climbs`;
+  }
   return { udid: secondary.device.udid };
 }
 
@@ -1685,7 +1793,9 @@ async function signIn(backendUrl: string, credentials: Credentials): Promise<str
     body: JSON.stringify(credentials),
     signal: AbortSignal.timeout(15_000),
   });
-  if (!response.ok) return null;
+  if (!response.ok) {
+    return null;
+  }
   return ((await response.json()) as { jwt?: string }).jwt ?? null;
 }
 
@@ -1697,8 +1807,9 @@ async function graphql<TData>(backendUrl: string, jwt: string, query: string, va
     signal: AbortSignal.timeout(30_000),
   });
   const body = (await response.json()) as { data?: TData; errors?: { message: string }[] };
-  if (body.errors?.length || !body.data)
+  if (body.errors?.length || !body.data) {
     throw new Error(body.errors?.map((error) => error.message).join('; ') ?? 'no data');
+  }
   return body.data;
 }
 
@@ -1711,7 +1822,9 @@ async function graphql<TData>(backendUrl: string, jwt: string, query: string, va
  */
 async function seedLocal(backendUrl: string): Promise<void> {
   const jwt = await signIn(backendUrl, LOCAL_PRIMARY);
-  if (!jwt) throw new Error(`Could not sign in ${LOCAL_PRIMARY.email} on the local backend; is the dev DB seeded?`);
+  if (!jwt) {
+    throw new Error(`Could not sign in ${LOCAL_PRIMARY.email} on the local backend; is the dev DB seeded?`);
+  }
   const { myBoards } = await graphql<{ myBoards: { boards: { name: string; boardType: string }[] } }>(
     backendUrl,
     jwt,
@@ -1739,7 +1852,9 @@ async function seedLocal(backendUrl: string): Promise<void> {
       body: JSON.stringify(LOCAL_SECONDARY),
       signal: AbortSignal.timeout(15_000),
     });
-    if (!registered.ok) throw new Error(`Could not register ${LOCAL_SECONDARY.email}: HTTP ${registered.status}`);
+    if (!registered.ok) {
+      throw new Error(`Could not register ${LOCAL_SECONDARY.email}: HTTP ${registered.status}`);
+    }
   }
 }
 
@@ -1762,7 +1877,9 @@ async function backendHealthy(url: string): Promise<boolean> {
 async function ensureLocalBackend(): Promise<string> {
   const reuse = process.env.SHOWCASE_LOCAL_BACKEND_URL;
   if (reuse) {
-    if (!(await backendHealthy(reuse))) throw new Error(`SHOWCASE_LOCAL_BACKEND_URL=${reuse} is not healthy`);
+    if (!(await backendHealthy(reuse))) {
+      throw new Error(`SHOWCASE_LOCAL_BACKEND_URL=${reuse} is not healthy`);
+    }
     return reuse;
   }
   console.log(`${LOG} local: vp run db:up...`);
@@ -1770,7 +1887,9 @@ async function ensureLocalBackend(): Promise<string> {
     throw new Error('vp run db:up failed; is Docker running?');
   }
   const port = LOCAL_BACKEND_PORTS.find((candidate) => !portInUse(candidate));
-  if (!port) throw new Error(`No free port for the local backend among ${LOCAL_BACKEND_PORTS.join(', ')}`);
+  if (!port) {
+    throw new Error(`No free port for the local backend among ${LOCAL_BACKEND_PORTS.join(', ')}`);
+  }
   const logPath = resolve(LOG_DIR, 'backend.log');
   mkdirSync(LOG_DIR, { recursive: true });
   console.log(`${LOG} local: starting the backend on ${port} (log ${relative(ROOT_DIR, logPath)})...`);
@@ -1782,8 +1901,12 @@ async function ensureLocalBackend(): Promise<string> {
   const url = `http://localhost:${port}`;
   const deadline = Date.now() + 120_000;
   while (Date.now() < deadline) {
-    if (await backendHealthy(url)) return url;
-    if (child.exitCode !== null) break;
+    if (await backendHealthy(url)) {
+      return url;
+    }
+    if (child.exitCode !== null) {
+      break;
+    }
     await sleep(2000);
   }
   throw new Error(`The local backend never became healthy on ${port}; see ${logPath}`);
@@ -1793,10 +1916,14 @@ async function ensureLocalBackend(): Promise<string> {
 // Main
 
 function loadEnvFile(path: string): boolean {
-  if (!existsSync(path)) return false;
+  if (!existsSync(path)) {
+    return false;
+  }
   const parsed = parseEnvFile(readFileSync(path, 'utf8'));
   for (const key of ENV_FILE_KEYS) {
-    if (parsed[key] && !process.env[key]) process.env[key] = parsed[key];
+    if (parsed[key] && !process.env[key]) {
+      process.env[key] = parsed[key];
+    }
   }
   return true;
 }
@@ -1805,7 +1932,9 @@ function resolveCredentials(
   backend: ShowcaseBackend,
   needsSecondary: boolean,
 ): { primary: Credentials; secondary: Credentials | null } {
-  if (backend === 'local') return { primary: LOCAL_PRIMARY, secondary: needsSecondary ? LOCAL_SECONDARY : null };
+  if (backend === 'local') {
+    return { primary: LOCAL_PRIMARY, secondary: needsSecondary ? LOCAL_SECONDARY : null };
+  }
   const password = process.env.SCREENSHOT_USER_PASSWORD;
   if (!password) {
     throw new Error(
@@ -1814,7 +1943,9 @@ function resolveCredentials(
     );
   }
   const primary = { email: process.env.SCREENSHOT_USER_EMAIL || 'test@boardsesh.com', password };
-  if (!needsSecondary) return { primary, secondary: null };
+  if (!needsSecondary) {
+    return { primary, secondary: null };
+  }
   const email = process.env.SHOWCASE_SECONDARY_EMAIL;
   const secondaryPassword = process.env.SHOWCASE_SECONDARY_PASSWORD;
   if (!email || !secondaryPassword) {
@@ -1832,7 +1963,9 @@ function printPlan(args: ShowcaseRecordArgs, takes: readonly ShowcaseTake[], env
     `${LOG} platform: ${args.platform}; locale: ${args.locales[0]}; kind: ${args.kind}; backend: ${args.backend}; boards: ${args.boards ?? SHOWCASE_DEFAULT_BOARDS[args.backend]}`,
   );
   console.log(`${LOG} env file: ${args.envFile} (${envFileFound ? 'found' : 'not found'})`);
-  for (const key of ENV_FILE_KEYS) console.log(`${LOG}   ${key}: ${process.env[key] ? 'set' : 'unset'}`);
+  for (const key of ENV_FILE_KEYS) {
+    console.log(`${LOG}   ${key}: ${process.env[key] ? 'set' : 'unset'}`);
+  }
   const primaryName =
     args.platform === 'android'
       ? SHOWCASE_ANDROID_DEVICE.avdName
@@ -1869,14 +2002,20 @@ function printPlan(args: ShowcaseRecordArgs, takes: readonly ShowcaseTake[], env
 }
 
 function preflight(platform: ShowcasePlatform): void {
-  if (process.platform !== 'darwin') throw new Error(macOsOnlyMessage(platform));
-  if (!commandExists('xcrun')) throw new Error('xcrun is missing: install Xcode and its command line tools.');
+  if (process.platform !== 'darwin') {
+    throw new Error(macOsOnlyMessage(platform));
+  }
+  if (!commandExists('xcrun')) {
+    throw new Error('xcrun is missing: install Xcode and its command line tools.');
+  }
   if (!commandExists('maestro')) {
     throw new Error(
       'Maestro is not installed: curl -Ls "https://get.maestro.mobile.dev" | bash (and a JDK 21 at ~/.cache/boardsesh/jdk-21).',
     );
   }
-  if (!commandExists('java')) throw new Error(`Maestro needs a JDK: put Temurin 21 at ${JDK_HOME} or set JAVA_HOME.`);
+  if (!commandExists('java')) {
+    throw new Error(`Maestro needs a JDK: put Temurin 21 at ${JDK_HOME} or set JAVA_HOME.`);
+  }
   if (spawnSync(resolveMediaBinary('ffmpeg'), ['-version'], { stdio: 'ignore' }).status !== 0) {
     throw new Error('ffmpeg is missing: brew install ffmpeg (or set FFMPEG_BIN).');
   }
@@ -1912,7 +2051,9 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
           resolveStatus(code ?? 1);
         });
       });
-      if (status !== 0) return status;
+      if (status !== 0) {
+        return status;
+      }
     }
     return 0;
   }
@@ -1931,11 +2072,15 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   }
   for (const take of wanted) {
     const reason = take.unavailable[args.backend];
-    if (reason) console.warn(`${LOG} skipping ${take.id} on ${args.backend}: ${reason}`);
+    if (reason) {
+      console.warn(`${LOG} skipping ${take.id} on ${args.backend}: ${reason}`);
+    }
   }
   const envFileFound = loadEnvFile(args.envFile);
   printPlan(args, takes, envFileFound);
-  if (args.dryRun) return 0;
+  if (args.dryRun) {
+    return 0;
+  }
 
   const onSignal = (): void => {
     console.warn(`\n${LOG} interrupted; tearing down...`);
@@ -1955,13 +2100,17 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     mkdirSync(LOG_DIR, { recursive: true });
 
     const backendUrl = args.backend === 'local' ? await ensureLocalBackend() : null;
-    if (backendUrl) await seedLocal(backendUrl);
+    if (backendUrl) {
+      await seedLocal(backendUrl);
+    }
 
     const signal = await startSignalServer();
     onCleanup('signal server', () => signal.close());
 
     const primaryMetroPort = PRIMARY_METRO_PORTS.find((port) => !portInUse(port));
-    if (!primaryMetroPort) throw new Error(`No free primary Metro port among ${PRIMARY_METRO_PORTS.join(', ')}`);
+    if (!primaryMetroPort) {
+      throw new Error(`No free primary Metro port among ${PRIMARY_METRO_PORTS.join(', ')}`);
+    }
     console.log(`${LOG} primary Metro port: ${primaryMetroPort}`);
     // The iOS dev-client: the primary phone on iOS, and the crew take's second
     // phone on either platform (see "Android" in docs/marketing/showcase-video.md).
@@ -1973,12 +2122,17 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     let appPath = '';
     if (needsIosApp) {
       if (requestedApp) {
-        if (!existsSync(requestedApp)) throw new Error(`--app-path not found: ${requestedApp}`);
+        if (!existsSync(requestedApp)) {
+          throw new Error(`--app-path not found: ${requestedApp}`);
+        }
         const launcherUrl = readPlistString(resolve(requestedApp, 'Info.plist'), 'DEV_CLIENT_DEFAULT_LAUNCHER_URL');
-        if (!launcherUrl || !/^http:\/\/localhost:\d+$/.test(launcherUrl))
+        if (!launcherUrl || !/^http:\/\/localhost:\d+$/.test(launcherUrl)) {
           throw new Error(`--app-path must be a simulator dev-client with a localhost Metro launcher`);
+        }
         appPath = requestedApp;
-      } else appPath = resolveAppPath(screenshotOptions(args, null));
+      } else {
+        appPath = resolveAppPath(screenshotOptions(args, null));
+      }
     }
     if (args.platform === 'ios') {
       const keychainProblem = findKeychainTeamProblem(
@@ -1988,7 +2142,9 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
       );
       if (keychainProblem) {
         // Only the island take reads the shared keychain; the rest are unaffected.
-        if (takes.some((take) => take.id === 'lock-screen')) throw new Error(keychainProblem);
+        if (takes.some((take) => take.id === 'lock-screen')) {
+          throw new Error(keychainProblem);
+        }
         console.warn(`${LOG} ${keychainProblem}`);
       }
     }
@@ -2010,7 +2166,9 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     let secondary: Phone | null = null;
     if (credentials.secondary) {
       const port = SECONDARY_METRO_PORTS.find((candidate) => !portInUse(candidate));
-      if (!port) throw new Error(`No free Metro port for the second phone among ${SECONDARY_METRO_PORTS.join(', ')}`);
+      if (!port) {
+        throw new Error(`No free Metro port for the second phone among ${SECONDARY_METRO_PORTS.join(', ')}`);
+      }
       // Its own TMPDIR keeps the second account's bundle (credentials inlined)
       // out of the shared Metro cache; teardown deletes it, and the app with it.
       mkdirSync(SECONDARY_METRO_TMP, { recursive: true });
@@ -2045,8 +2203,9 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     for (const flow of new Set(takes.flatMap((take) => take.deviceSetupFlows))) {
       console.log(`${LOG} device setup: ${flow}`);
       const status = await runFlow(context, flow, 'device-setup');
-      if (status !== 0)
+      if (status !== 0) {
         console.warn(`${LOG} device setup ${flow} exited ${status}; the takes that need it may show it.`);
+      }
     }
     const mode = recordRunMode(args);
     if (mode === 'hold') {
@@ -2091,7 +2250,9 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
           ),
       );
       results.push(cleanupProblem ? { ...result, problems: [...result.problems, cleanupProblem] } : result);
-      if (cleanupProblem) break;
+      if (cleanupProblem) {
+        break;
+      }
     }
   } catch (error) {
     console.error(`${LOG} FAILED: ${error instanceof Error ? error.message : String(error)}`);
@@ -2109,7 +2270,9 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   const problems = results.flatMap((result) => result.problems);
   if (problems.length > 0) {
     console.error(`\n${LOG} ${problems.length} problem(s):`);
-    for (const problem of problems) console.error(`${LOG}   ${problem}`);
+    for (const problem of problems) {
+      console.error(`${LOG}   ${problem}`);
+    }
     return 1;
   }
   console.log(`${LOG} Footage: ${recordingWorkDirs(args).footage}`);

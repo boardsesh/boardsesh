@@ -26,7 +26,9 @@ const quantumTick = {
 };
 
 beforeEach(() => {
-  for (const mock of Object.values(serverClientMocks)) mock.mockReset();
+  for (const mock of Object.values(serverClientMocks)) {
+    mock.mockReset();
+  }
   serverClientMocks.cachedUserProfileStats.mockResolvedValue(null);
   serverClientMocks.serverUserProfileStats.mockResolvedValue(null);
   serverClientMocks.cachedUserClimbPercentile.mockResolvedValue(null);

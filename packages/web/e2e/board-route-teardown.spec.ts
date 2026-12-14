@@ -142,7 +142,9 @@ const PRODUCT_WS_PATHNAME = '/graphql';
 async function socketsOpenedOn(page: Page, path: string): Promise<string[]> {
   const sockets: string[] = [];
   page.on('websocket', (ws) => {
-    if (new URL(ws.url()).pathname === PRODUCT_WS_PATHNAME) sockets.push(ws.url());
+    if (new URL(ws.url()).pathname === PRODUCT_WS_PATHNAME) {
+      sockets.push(ws.url());
+    }
   });
 
   await page.goto(path, { waitUntil: 'load' });

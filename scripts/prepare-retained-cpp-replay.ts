@@ -186,7 +186,9 @@ export function isReviewedManufacturerPublicationPair(
   producerSha256: string,
   currentSha256: string,
 ): boolean {
-  if (!['kilter', 'tension', 'moonboard'].includes(target)) return false;
+  if (!['kilter', 'tension', 'moonboard'].includes(target)) {
+    return false;
+  }
   const pair = REVIEWED_MANUFACTURER_PUBLICATION_PAIRS.get(path);
   return pair?.[0] === producerSha256 && pair[1] === currentSha256;
 }
@@ -226,7 +228,9 @@ function json(bytes: Buffer | string): unknown {
   }
 }
 function list(candidate: unknown): Record<string, unknown>[] {
-  if (!Array.isArray(candidate) || candidate.some((entry) => !object(entry))) return fail();
+  if (!Array.isArray(candidate) || candidate.some((entry) => !object(entry))) {
+    return fail();
+  }
   return candidate;
 }
 
@@ -300,8 +304,9 @@ export function verifyReplayProducer(options: ReplayOptions, client: ReplayClien
       (!sha(options.captureContractRef) ||
         !client.isCommit(options.captureContractRef) ||
         !client.isAncestor(options.captureContractRef, options.sourceSha)))
-  )
+  ) {
     return fail();
+  }
   const prefix = `repos/${options.repository}/actions`;
   const run = client.json(`${prefix}/runs/${options.runId}`);
   const workflow = client.json(`${prefix}/workflows/mobile-screenshots-ios.yml`);
@@ -324,8 +329,9 @@ export function verifyReplayProducer(options: ReplayOptions, client: ReplayClien
     run.run_attempt > MAX_REPLAY_ATTEMPTS ||
     !sha(run.head_sha) ||
     !client.isAncestor(run.head_sha, options.captureContractRef ?? options.sourceSha)
-  )
+  ) {
     return fail();
+  }
   const producerSha = run.head_sha;
   const attempt = run.run_attempt;
   // The current helper remains authoritative. Only the source contract being
@@ -336,7 +342,9 @@ export function verifyReplayProducer(options: ReplayOptions, client: ReplayClien
   const sourceWorkflow: unknown = parse(client.source(producerSha, WORKFLOW).toString());
   const currentWorkflow: unknown = parse(contractSource(WORKFLOW).toString());
   function contract(workflowDocument: unknown): unknown {
-    if (!object(workflowDocument) || !object(workflowDocument.jobs)) return fail();
+    if (!object(workflowDocument) || !object(workflowDocument.jobs)) {
+      return fail();
+    }
     const jobs = workflowDocument.jobs;
     if (
       !object(jobs.setup) ||
@@ -345,14 +353,19 @@ export function verifyReplayProducer(options: ReplayOptions, client: ReplayClien
       jobs.setup.env.SOURCE_SHA !== '${{ github.event.workflow_run.head_sha || github.sha }}' ||
       jobs.setup.outputs.source_sha !== '${{ steps.compute.outputs.source_sha }}' ||
       !object(jobs['cpp-capture'])
-    )
+    ) {
       return fail();
+    }
     const compute = list(jobs.setup.steps).find((step) => step.id === 'compute');
-    if (!compute) return fail();
+    if (!compute) {
+      return fail();
+    }
     return { compute, capture: jobs['cpp-capture'], build: jobs['ios-build'] };
   }
   const currentContract = contract(currentWorkflow);
-  if (canonicalJson(contract(sourceWorkflow)) !== canonicalJson(currentContract)) return fail();
+  if (canonicalJson(contract(sourceWorkflow)) !== canonicalJson(currentContract)) {
+    return fail();
+  }
   const fileHashes: Record<string, string> = {};
   const runtimeFiles: Array<{ path: string; producerSha256: string | null; currentSha256: string }> = [];
   const paths = client.files(contractRef).filter(isReplayCapturePath).sort();
@@ -366,8 +379,9 @@ export function verifyReplayProducer(options: ReplayOptions, client: ReplayClien
     priorSet.size !== priorPaths.length ||
     priorPaths.some((path) => !currentSet.has(path)) ||
     paths.some((path) => !priorSet.has(path) && path !== FOLLOWING_RUNTIME_ADDITION)
-  )
+  ) {
     return fail();
+  }
   for (const path of paths) {
     const current = contractSource(path);
     if (!priorSet.has(path)) {
@@ -385,8 +399,9 @@ export function verifyReplayProducer(options: ReplayOptions, client: ReplayClien
         !isReviewedShowcasePair(path, producerSha256, currentSha256) &&
         !isReviewedOfflineDrainPair(path, producerSha256, currentSha256) &&
         !isReviewedManufacturerPublicationPair(options.target, path, producerSha256, currentSha256)
-      )
+      ) {
         return fail();
+      }
       runtimeFiles.push({ path, producerSha256, currentSha256 });
     }
   }
@@ -418,8 +433,9 @@ export function verifyReplayProducer(options: ReplayOptions, client: ReplayClien
   if (
     (runtimeFiles.length > 0 && options.approvedRuntimeDrift !== runtimeDriftSha256) ||
     (runtimeFiles.length === 0 && options.approvedRuntimeDrift !== undefined)
-  )
+  ) {
     return fail();
+  }
   const jobs = client.pages(`${prefix}/runs/${options.runId}/attempts/${attempt}/jobs?per_page=100`, 'jobs');
   if (
     jobs.some(
@@ -430,25 +446,36 @@ export function verifyReplayProducer(options: ReplayOptions, client: ReplayClien
         !['success', 'skipped'].includes(String(job.conclusion)),
     ) ||
     new Set(jobs.map((job) => job.id)).size !== jobs.length
-  )
+  ) {
     return fail();
+  }
   function requireJob(name: string, conclusion: string): Record<string, unknown> {
     const matches = jobs.filter((job) => job.name === name);
-    if (matches.length !== 1 || matches[0].conclusion !== conclusion) return fail();
+    if (matches.length !== 1 || matches[0].conclusion !== conclusion) {
+      return fail();
+    }
     return matches[0];
   }
   const required = [requireJob('setup', 'success'), requireJob('ios-build', 'success')];
-  for (const name of SKIPPED_CAPTURE_JOBS) requireJob(name, 'skipped');
-  if (jobs.filter((job) => String(job.name).startsWith('cpp-capture')).length !== 16) return fail();
+  for (const name of SKIPPED_CAPTURE_JOBS) {
+    requireJob(name, 'skipped');
+  }
+  if (jobs.filter((job) => String(job.name).startsWith('cpp-capture')).length !== 16) {
+    return fail();
+  }
   const retry =
     attempt > 1
       ? retainedHistory(prefix, options.runId, attempt, producerSha, jobs, client, SKIPPED_CAPTURE_JOBS, fail)
       : undefined;
   function originalJob(job: Record<string, unknown>): RetainedExecution | undefined {
-    if (!retry) return undefined;
+    if (!retry) {
+      return undefined;
+    }
     const signature = retainedExecution(job, fail).signatureSha256;
     const original = retry.executions.find((entry) => entry.signatureSha256 === signature);
-    if (!original || original.conclusion !== 'success') return fail();
+    if (!original || original.conclusion !== 'success') {
+      return fail();
+    }
     retry.history.selectedExecutions.push({ ...original, latestJobId: Number(job.id) });
     return original;
   }
@@ -459,10 +486,11 @@ export function verifyReplayProducer(options: ReplayOptions, client: ReplayClien
     (!retry && cppArtifactCount !== 16) ||
     (retry && cppArtifactCount > 16 * attempt) ||
     available.some((artifact) => String(artifact.name).startsWith('screenshot-fixtures-cpp-capture-'))
-  )
+  ) {
     return fail();
+  }
   const artifacts: ReplayArtifact[] = [];
-  for (const locale of LOCALES)
+  for (const locale of LOCALES) {
     for (const [deviceName, device] of RETAINED_CPP_DEVICES) {
       const job = requireJob(`cpp-capture (${options.target}, ${locale}, ${deviceName}, ${device})`, 'success');
       const original = originalJob(job);
@@ -480,8 +508,12 @@ export function verifyReplayProducer(options: ReplayOptions, client: ReplayClien
               fail,
             );
             const matched = bound.execution;
-            if (matched.signatureSha256 === original?.signatureSha256) return true;
-            if (matched.conclusion !== 'failure') return fail();
+            if (matched.signatureSha256 === original?.signatureSha256) {
+              return true;
+            }
+            if (matched.conclusion !== 'failure') {
+              return fail();
+            }
             retry.history.excludedArtifacts.push({
               id: bound.id,
               name,
@@ -508,8 +540,9 @@ export function verifyReplayProducer(options: ReplayOptions, client: ReplayClien
         !Number.isFinite(Date.parse(String(job.completed_at))) ||
         Date.parse(String(artifact.created_at)) < Date.parse(String(job.started_at)) ||
         Date.parse(String(artifact.created_at)) > Date.parse(String(job.completed_at))
-      )
+      ) {
         return fail();
+      }
       artifacts.push({
         id: artifact.id,
         name,
@@ -519,7 +552,10 @@ export function verifyReplayProducer(options: ReplayOptions, client: ReplayClien
         jobId: original?.jobId ?? Number(job.id),
       });
     }
-  if (new Set(artifacts.map((artifact) => artifact.id)).size !== 16) return fail();
+  }
+  if (new Set(artifacts.map((artifact) => artifact.id)).size !== 16) {
+    return fail();
+  }
   if (retry) {
     const known = [...artifacts, ...retry.history.excludedArtifacts];
     const cppArtifacts = available.filter((artifact) => String(artifact.name).startsWith('ios-cpp-'));
@@ -527,8 +563,9 @@ export function verifyReplayProducer(options: ReplayOptions, client: ReplayClien
       known.length !== cppArtifacts.length ||
       new Set(known.map((artifact) => artifact.id)).size !== known.length ||
       cppArtifacts.some((artifact) => !known.some((entry) => entry.id === artifact.id))
-    )
+    ) {
       return fail();
+    }
     retry.history.excludedArtifacts.sort((left, right) => left.id - right.id);
   }
   return {
@@ -564,7 +601,9 @@ export function verifyReplayShard(
       ...rawNames.map((name) => `${raw}/${name}`),
       ...recipes.map((recipe) => `${framed}/${recipe.output}`),
     );
-    if (existsSync(join(directory, framed, 'contact-sheet.jpg'))) expected.push(`${framed}/contact-sheet.jpg`);
+    if (existsSync(join(directory, framed, 'contact-sheet.jpg'))) {
+      expected.push(`${framed}/contact-sheet.jpg`);
+    }
     const capture = json(readFileSync(join(directory, raw, 'cpp-capture.json')));
     if (
       !object(capture) ||
@@ -572,18 +611,23 @@ export function verifyReplayShard(
       capture.verified !== true ||
       capture.fixtureSha256 !== fixture.sha256 ||
       canonicalJson(capture.coverage) !== canonicalJson(manifest.capture?.cpp)
-    )
+    ) {
       return fail();
+    }
   }
-  if (!expected.length || canonicalJson(listFixtureFiles(directory)) !== canonicalJson(expected.sort())) return fail();
+  if (!expected.length || canonicalJson(listFixtureFiles(directory)) !== canonicalJson(expected.sort())) {
+    return fail();
+  }
   // The Spanish output is a copy of one native replay. Both store variants must be byte-identical.
-  if (artifact.locale === 'es')
+  if (artifact.locale === 'es') {
     for (const path of expected.filter((path) => path.includes('/es-ES/'))) {
       if (
         !readFileSync(join(directory, path)).equals(readFileSync(join(directory, path.replace('/es-ES/', '/es-MX/'))))
-      )
+      ) {
         return fail();
+      }
     }
+  }
 }
 
 /** Re-run current semantic gates; structural source coverage permits missing detail responses. */
@@ -600,13 +644,17 @@ export function verifyReplayFixture(directory: string, target: CppTarget): Scree
         fixture.variablesHash === expected.variablesHash &&
         fixture.documentHash === expected.documentHash,
     );
-    if (matches.length !== 1) return fail();
+    if (matches.length !== 1) {
+      return fail();
+    }
   }
   assertCppLogbookAttemptsReady(manifest, fixtures);
   assertCppGradeCountProof(manifest, readCppCountFixtures(directory, manifest));
   const page = readCppPage(target);
   const selectors = manifest.capture?.boards;
-  if (!selectors || selectors.length !== 6 || new Set(selectors).size !== 6) return fail();
+  if (!selectors || selectors.length !== 6 || new Set(selectors).size !== 6) {
+    return fail();
+  }
   const variants = [...page.heroBoards, ...page.otherBoards].map((board, index) => ({
     ...board,
     selector: selectors[index],
@@ -623,8 +671,9 @@ export function verifyReplayFixture(directory: string, target: CppTarget): Scree
 
 export function requireReviewedReceipt(receipt: unknown, expected: string | undefined, stage: boolean): string {
   const digest = replayHash(`${canonicalJson(receipt)}\n`);
-  if ((stage && !expected) || (expected !== undefined && (!/^[a-f\d]{64}$/.test(expected) || expected !== digest)))
+  if ((stage && !expected) || (expected !== undefined && (!/^[a-f\d]{64}$/.test(expected) || expected !== digest))) {
     return fail();
+  }
   return digest;
 }
 
@@ -635,8 +684,9 @@ export async function prepareRetainedReplay(options: ReplayOptions, client: Repl
     existsSync(options.receipt) ||
     existsSync(`${options.receipt}.sha256`) ||
     (options.stage && !/^[a-f\d]{64}$/.test(options.expectedReceipt ?? ''))
-  )
+  ) {
     return fail();
+  }
   const producer = verifyReplayProducer(options, client);
   const captureSource = options.captureContractRef
     ? readCppCaptureSource(options.target, options.captureContractRef, (path) =>
@@ -645,7 +695,9 @@ export async function prepareRetainedReplay(options: ReplayOptions, client: Repl
     : undefined;
   const compatibility = captureSource ? verifyCppCaptureCompatibility(options.target, captureSource) : undefined;
   const page = readCppPage(options.target);
-  if (page.fixtureReference !== `app-stores/apple/cpp-fixtures/${options.target}.json`) return fail();
+  if (page.fixtureReference !== `app-stores/apple/cpp-fixtures/${options.target}.json`) {
+    return fail();
+  }
   const referencePath = join(options.repoRoot, page.fixtureReference);
   const reference = options.fixtureSnapshot
     ? await fetchFixtureSnapshotReference(options.fixtureSnapshot)
@@ -665,7 +717,9 @@ export async function prepareRetainedReplay(options: ReplayOptions, client: Repl
   try {
     for (const artifact of producer.artifacts) {
       const archive = client.bytes(`repos/${options.repository}/actions/artifacts/${artifact.id}/zip`);
-      if (archive.length > 128 * 1024 * 1024 || `sha256:${replayHash(archive)}` !== artifact.digest) return fail();
+      if (archive.length > 128 * 1024 * 1024 || `sha256:${replayHash(archive)}` !== artifact.digest) {
+        return fail();
+      }
       const archivePath = join(scratch, `${artifact.id}.zip`);
       writeFileSync(archivePath, archive, { flag: 'wx' });
       const shard = join(scratch, String(artifact.id));
@@ -673,7 +727,9 @@ export async function prepareRetainedReplay(options: ReplayOptions, client: Repl
       verifyReplayShard(shard, artifact, options.target, reference, fixtureManifest);
       for (const path of listFixtureFiles(shard)) {
         const output = join(assembled, path);
-        if (existsSync(output)) return fail();
+        if (existsSync(output)) {
+          return fail();
+        }
         mkdirSync(dirname(output), { recursive: true });
         cpSync(join(shard, path), output, { errorOnExist: true, force: false });
       }
@@ -682,8 +738,9 @@ export async function prepareRetainedReplay(options: ReplayOptions, client: Repl
     mkdirSync(dirname(scratchReference), { recursive: true });
     writeFileSync(scratchReference, `${JSON.stringify(reference, null, 2)}\n`, { flag: 'wx' });
     // Run every current image gate before installing even a local fixture pin.
-    if (assertCppScreenshots(options.target, options.repoRoot, { captureSource, inputRoot: scratch }) !== 180)
+    if (assertCppScreenshots(options.target, options.repoRoot, { captureSource, inputRoot: scratch }) !== 180) {
       return fail();
+    }
     const inventory = Object.fromEntries(
       listFixtureFiles(assembled).map((path) => {
         const bytes = readFileSync(join(assembled, path));
@@ -711,12 +768,15 @@ export async function prepareRetainedReplay(options: ReplayOptions, client: Repl
     };
     const digest = requireReviewedReceipt(receipt, options.expectedReceipt, options.stage);
     // Catch reruns, artifact replacement/expiry, or changed job metadata during downloads.
-    if (canonicalJson(verifyReplayProducer(options, client)) !== canonicalJson(producer)) return fail();
+    if (canonicalJson(verifyReplayProducer(options, client)) !== canonicalJson(producer)) {
+      return fail();
+    }
     if (
       captureSource &&
       canonicalJson(verifyCppCaptureCompatibility(options.target, captureSource)) !== canonicalJson(compatibility)
-    )
+    ) {
       return fail();
+    }
     // This local pin mirrors the existing candidate override; it never publishes a fixture or rewrites pixels.
     mkdirSync(dirname(referencePath), { recursive: true });
     referenceWritten = true;
@@ -727,10 +787,15 @@ export async function prepareRetainedReplay(options: ReplayOptions, client: Repl
     writeFileSync(`${options.receipt}.sha256`, `${digest}\n`, { flag: 'wx' });
     return digest;
   } catch {
-    if (installed) rmSync(destination, { recursive: true, force: true });
+    if (installed) {
+      rmSync(destination, { recursive: true, force: true });
+    }
     if (referenceWritten) {
-      if (previousReference) writeFileSync(referencePath, previousReference);
-      else rmSync(referencePath, { force: true });
+      if (previousReference) {
+        writeFileSync(referencePath, previousReference);
+      } else {
+        rmSync(referencePath, { force: true });
+      }
     }
     return fail();
   } finally {
@@ -790,8 +855,9 @@ export async function main(argv: string[]): Promise<void> {
     process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch' ||
     process.env.GITHUB_REF !== 'refs/heads/main' ||
     execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8', stdio: 'pipe' }).trim() !== process.env.GITHUB_SHA
-  )
+  ) {
     return fail();
+  }
   const digest = await prepareRetainedReplay(
     {
       repository: process.env.GITHUB_REPOSITORY ?? '',
@@ -810,8 +876,9 @@ export async function main(argv: string[]): Promise<void> {
   );
   console.log(`Verified 180 retained CPP screenshots. Reviewed receipt SHA256: ${digest}`);
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href)
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   main(process.argv.slice(2)).catch(() => {
     console.error('Retained CPP replay failed source, native replay, or reviewed receipt verification');
     process.exitCode = 1;
   });
+}

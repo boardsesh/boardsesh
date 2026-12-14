@@ -62,9 +62,13 @@ export default function VoteButton({
   // Sync state when batch context data arrives asynchronously
   const appliedBatchRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!batchSummary || initialUserVote !== undefined) return;
+    if (!batchSummary || initialUserVote !== undefined) {
+      return;
+    }
     const key = `${batchSummary.entityId}:${batchSummary.userVote}:${batchSummary.upvotes}:${batchSummary.downvotes}`;
-    if (appliedBatchRef.current === key) return;
+    if (appliedBatchRef.current === key) {
+      return;
+    }
     appliedBatchRef.current = key;
     if (!hasVotedRef.current) {
       setUpvotes(batchSummary.upvotes);
@@ -78,12 +82,20 @@ export default function VoteButton({
   const fetchedEntityRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!isAuthenticated || !token) return;
-    if (initialUserVote !== undefined) return;
-    if (voteSummaryCtx) return;
+    if (!isAuthenticated || !token) {
+      return;
+    }
+    if (initialUserVote !== undefined) {
+      return;
+    }
+    if (voteSummaryCtx) {
+      return;
+    }
 
     const key = `${entityType}:${entityId}`;
-    if (fetchedEntityRef.current === key) return;
+    if (fetchedEntityRef.current === key) {
+      return;
+    }
     fetchedEntityRef.current = key;
 
     let cancelled = false;
@@ -132,16 +144,26 @@ export default function VoteButton({
       if (userVote === value) {
         // Toggle off
         newUserVote = 0;
-        if (value === 1) newUpvotes--;
-        else newDownvotes--;
+        if (value === 1) {
+          newUpvotes--;
+        } else {
+          newDownvotes--;
+        }
       } else {
         // Remove previous vote if exists
-        if (userVote === 1) newUpvotes--;
-        if (userVote === -1) newDownvotes--;
+        if (userVote === 1) {
+          newUpvotes--;
+        }
+        if (userVote === -1) {
+          newDownvotes--;
+        }
         // Add new vote
         newUserVote = value;
-        if (value === 1) newUpvotes++;
-        else newDownvotes++;
+        if (value === 1) {
+          newUpvotes++;
+        } else {
+          newDownvotes++;
+        }
       }
 
       hasVotedRef.current = true;

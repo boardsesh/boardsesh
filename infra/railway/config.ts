@@ -843,8 +843,12 @@ const railwayHostedState: RailwayDesiredState = {
 
 /** Hosting ownership is explicit. Retained rollback resources are never reconciled. */
 export function railwayStateForHosting(provider: OtaHostingProvider): RailwayDesiredState {
-  if (provider === 'railway') return railwayHostedState;
-  if (provider !== 'homelab') throw new Error('Unknown OTA hosting provider');
+  if (provider === 'railway') {
+    return railwayHostedState;
+  }
+  if (provider !== 'homelab') {
+    throw new Error('Unknown OTA hosting provider');
+  }
   const retired = new Set([OTA_SERVICE_NAME, CLICKHOUSE_SERVICE_NAME, OTA_POSTGRES_SERVICE_NAME]);
   return {
     ...railwayHostedState,

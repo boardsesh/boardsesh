@@ -163,15 +163,24 @@ export function parseArgs(argv: string[]): CliOptions {
   let help = false;
 
   for (const argument of argv) {
-    if (argument === '--') continue;
-    else if (argument === '--apply') apply = true;
-    else if (argument === '--dry-run') apply = false;
-    else if (argument === '--allow-image-change') allowImageChange = true;
-    else if (argument === '--no-wait') wait = false;
-    else if (argument === '--help' || argument === '-h') help = true;
+    if (argument === '--') {
+      continue;
+    } else if (argument === '--apply') {
+      apply = true;
+    } else if (argument === '--dry-run') {
+      apply = false;
+    } else if (argument === '--allow-image-change') {
+      allowImageChange = true;
+    } else if (argument === '--no-wait') {
+      wait = false;
+    } else if (argument === '--help' || argument === '-h') {
+      help = true;
+    }
     // Reject typos loudly — a silently ignored --appply would dry-run when the
     // operator believed they applied.
-    else throw new Error(`Unknown flag: ${argument} (see --help)`);
+    else {
+      throw new Error(`Unknown flag: ${argument} (see --help)`);
+    }
   }
 
   return { apply, allowImageChange, wait, help };
@@ -186,9 +195,13 @@ export function parseArgs(argv: string[]): CliOptions {
 export function collectSuppliedVars(env: NodeJS.ProcessEnv): Map<string, string> {
   const supplied = new Map<string, string>();
   for (const [key, value] of Object.entries(env)) {
-    if (!key.startsWith(SUPPLIED_VAR_PREFIX)) continue;
+    if (!key.startsWith(SUPPLIED_VAR_PREFIX)) {
+      continue;
+    }
     const name = key.slice(SUPPLIED_VAR_PREFIX.length);
-    if (name && value !== undefined && value.trim() !== '') supplied.set(name, value);
+    if (name && value !== undefined && value.trim() !== '') {
+      supplied.set(name, value);
+    }
   }
   return supplied;
 }
@@ -204,7 +217,9 @@ export function suppliedVarKeys(desired: RailwayDesiredState, supplied: Map<stri
   const keys = new Set<string>();
   for (const service of desired.services) {
     for (const required of service.requiredVars) {
-      if (required.value === undefined && supplied.has(required.name)) keys.add(varKey(service.name, required.name));
+      if (required.value === undefined && supplied.has(required.name)) {
+        keys.add(varKey(service.name, required.name));
+      }
     }
   }
   return keys;
@@ -257,7 +272,9 @@ export function resetAuthScheme(): void {
 }
 
 function isNotAuthorized(response: Response, rawBody: string): boolean {
-  if (response.status === 401 || response.status === 403) return true;
+  if (response.status === 401 || response.status === 403) {
+    return true;
+  }
   return rawBody.includes('Not Authorized');
 }
 
@@ -317,7 +334,9 @@ async function railwayRequest<TData>(token: string, query: string, variables: Re
     );
   }
 
-  if (!envelope.data) throw new Error('Railway API returned no data.');
+  if (!envelope.data) {
+    throw new Error('Railway API returned no data.');
+  }
   return envelope.data;
 }
 
@@ -492,7 +511,9 @@ async function fetchVariables(
       (declared.optionalConstrainedVars?.length ?? 0) > 0 ||
       (declared.requiredConstrainedVars?.length ?? 0) > 0 ||
       (declared.requiredOneOfVars?.length ?? 0) > 0;
-    if (!live || !hasVariableAssertions) continue;
+    if (!live || !hasVariableAssertions) {
+      continue;
+    }
     const data = await railwayRequest<{ variables: Record<string, string> }>(token, VARIABLES_QUERY, {
       projectId,
       environmentId,
@@ -535,7 +556,9 @@ interface InstanceRead {
 
 /** `meta` is an untyped Railway scalar; `meta.image` is a runtime contract, not a schema one. */
 function deploymentImage(meta: unknown): string | null {
-  if (typeof meta !== 'object' || meta === null) return null;
+  if (typeof meta !== 'object' || meta === null) {
+    return null;
+  }
   const image = (meta as { image?: unknown }).image;
   return typeof image === 'string' && image.trim() !== '' ? image : null;
 }
@@ -551,7 +574,9 @@ async function fetchServiceInstances(
 
   for (const name of servicesNeedingInstanceRead(desired)) {
     const live = services.find((service) => service.name === name);
-    if (!live) continue;
+    if (!live) {
+      continue;
+    }
 
     const data = await railwayRequest<ServiceInstanceData>(token, SERVICE_INSTANCE_QUERY, {
       environmentId,
@@ -656,7 +681,9 @@ export async function fetchVolumes(
   for (const volumeEdge of data.project.volumes.edges) {
     for (const instanceEdge of volumeEdge.node.volumeInstances.edges) {
       const instance = instanceEdge.node;
-      if (instance.environmentId !== environmentId) continue;
+      if (instance.environmentId !== environmentId) {
+        continue;
+      }
       if (instance.serviceId) {
         const existing = mountsByService.get(instance.serviceId) ?? [];
         existing.push(instance.mountPath);
@@ -693,7 +720,9 @@ export async function fetchClickHouseTtl(
   dsn: string | undefined,
   database: string,
 ): Promise<Record<string, string> | null> {
-  if (!dsn) return null;
+  if (!dsn) {
+    return null;
+  }
 
   // The database name is interpolated into the SQL below. Restricting it to an
   // unquoted ClickHouse identifier is the injection boundary, not just validation.
@@ -732,7 +761,9 @@ export async function fetchClickHouseTtl(
 
   const ttl: Record<string, string> = {};
   for (const line of (await response.text()).split('\n')) {
-    if (!line.trim()) continue;
+    if (!line.trim()) {
+      continue;
+    }
     const [table, engineFull = ''] = line.split('\t');
     ttl[table] = ttlFromEngineFull(engineFull);
   }
@@ -756,12 +787,16 @@ export async function fetchUpdateInputFields(): Promise<Set<string>> {
     body: JSON.stringify({ query: UPDATE_INPUT_INTROSPECTION }),
     signal: AbortSignal.timeout(RAILWAY_REQUEST_TIMEOUT_MS),
   });
-  if (!response.ok) throw new Error(`Railway schema introspection failed (HTTP ${response.status}).`);
+  if (!response.ok) {
+    throw new Error(`Railway schema introspection failed (HTTP ${response.status}).`);
+  }
   const envelope = (await response.json()) as GraphQLResponse<{
     __type: { inputFields: { name: string }[] } | null;
   }>;
   const fields = envelope.data?.__type?.inputFields;
-  if (!fields) throw new Error('Railway schema introspection returned no ServiceInstanceUpdateInput.');
+  if (!fields) {
+    throw new Error('Railway schema introspection returned no ServiceInstanceUpdateInput.');
+  }
   return new Set(fields.map((field) => field.name));
 }
 
@@ -778,7 +813,9 @@ export async function canRollBack(token: string, projectId: string): Promise<boo
     const data = await railwayRequest<{ projectToken: { projectId: string } | null }>(token, PROJECT_TOKEN_QUERY, {});
     return data.projectToken?.projectId === projectId;
   } catch (error) {
-    if (error instanceof RailwayAuthorizationError) return false;
+    if (error instanceof RailwayAuthorizationError) {
+      return false;
+    }
     if (
       error instanceof RailwayGraphQLResponseError &&
       error.messages.every(
@@ -798,7 +835,9 @@ function printPlan(changes: PlannedChange[]): void {
     const marker = change.blocked ? '[blocked]' : '[change] ';
     console.log(`  ${marker} (${change.resource}) ${change.summary}`);
     if (change.detail) {
-      for (const line of change.detail.split('\n')) console.log(`             ${line}`);
+      for (const line of change.detail.split('\n')) {
+        console.log(`             ${line}`);
+      }
     }
   }
 }
@@ -902,7 +941,9 @@ async function waitForDeployment(
     } catch (error) {
       confirmations = 0;
       consecutiveReadErrors += 1;
-      if (consecutiveReadErrors >= DEPLOY_MAX_CONSECUTIVE_READ_ERRORS) throw error;
+      if (consecutiveReadErrors >= DEPLOY_MAX_CONSECUTIVE_READ_ERRORS) {
+        throw error;
+      }
       await sleep(DEPLOY_POLL_INTERVAL_MS);
       continue;
     }
@@ -918,7 +959,9 @@ async function waitForDeployment(
 
     if (status === 'SUCCESS') {
       confirmations += 1;
-      if (confirmations >= DEPLOY_SUCCESS_CONFIRMATIONS) return;
+      if (confirmations >= DEPLOY_SUCCESS_CONFIRMATIONS) {
+        return;
+      }
     } else {
       confirmations = 0;
       if (status === 'NEEDS_APPROVAL') {
@@ -973,7 +1016,9 @@ export async function probeService(
         const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
         if (response.ok) {
           consecutiveOk += 1;
-          if (consecutiveOk >= PROBE_REQUIRED_CONSECUTIVE_OK) break;
+          if (consecutiveOk >= PROBE_REQUIRED_CONSECUTIVE_OK) {
+            break;
+          }
         } else {
           consecutiveOk = 0;
           lastFailure = `HTTP ${response.status}`;
@@ -997,10 +1042,14 @@ export async function probeService(
         await sleep(PROBE_RETRY_DELAY_MS);
         continue;
       }
-      if (migrating) lastFailure = `${lastFailure} (storage migration still running after the migration budget)`;
+      if (migrating) {
+        lastFailure = `${lastFailure} (storage migration still running after the migration budget)`;
+      }
 
       attempts += 1;
-      if (attempts >= PROBE_ATTEMPTS) break;
+      if (attempts >= PROBE_ATTEMPTS) {
+        break;
+      }
       if (consecutiveOk === 0) {
         console.warn(`[railway-apply] probe ${url} attempt ${attempts}/${PROBE_ATTEMPTS}: ${lastFailure}; retrying.`);
       }
@@ -1030,22 +1079,32 @@ function collectServiceMutations(changes: PlannedChange[], services: LiveService
 
   const ensure = (serviceName: string): ServiceMutation | null => {
     const service = services.find((candidate) => candidate.name === serviceName);
-    if (!service) return null;
+    if (!service) {
+      return null;
+    }
     const existing = mutations.get(serviceName);
-    if (existing) return existing;
+    if (existing) {
+      return existing;
+    }
     const created: ServiceMutation = { serviceName, serviceId: service.id, deployFields: {} };
     mutations.set(serviceName, created);
     return created;
   };
 
   for (const change of changes) {
-    if (change.blocked || !change.service) continue;
+    if (change.blocked || !change.service) {
+      continue;
+    }
     if (change.resource === 'deploy-setting' && change.deployField) {
       const mutation = ensure(change.service);
-      if (mutation) mutation.deployFields[change.deployField.name] = change.deployField.value;
+      if (mutation) {
+        mutation.deployFields[change.deployField.name] = change.deployField.value;
+      }
     } else if (change.resource === 'service-image' && change.image) {
       const mutation = ensure(change.service);
-      if (mutation) mutation.image = change.image;
+      if (mutation) {
+        mutation.image = change.image;
+      }
     }
   }
 
@@ -1061,7 +1120,9 @@ export function previousConfigurationInput(
   for (const field of Object.keys(mutation.deployFields) as (keyof DeploySettings)[]) {
     input[field] = previous[field];
   }
-  if (mutation.image) input.source = { image: previous.image };
+  if (mutation.image) {
+    input.source = { image: previous.image };
+  }
   return input;
 }
 
@@ -1134,7 +1195,9 @@ export async function rollbackAppliedDeployments<T>(
 ): Promise<boolean> {
   let allSucceeded = true;
   for (const deployment of [...deployments].reverse()) {
-    if (!(await rollback(deployment))) allSucceeded = false;
+    if (!(await rollback(deployment))) {
+      allSucceeded = false;
+    }
   }
   return allSucceeded;
 }
@@ -1337,11 +1400,17 @@ export async function main(
   // per variable; a single deploy per service picks them all up afterwards. That
   // means a service carrying only variable drift still needs a mutation entry.
   for (const change of changes) {
-    if (change.blocked || change.resource !== 'env-var' || !change.target) continue;
+    if (change.blocked || change.resource !== 'env-var' || !change.target) {
+      continue;
+    }
     const serviceName = change.target.serviceName;
-    if (mutations.has(serviceName)) continue;
+    if (mutations.has(serviceName)) {
+      continue;
+    }
     const service = project.services.find((candidate) => candidate.name === serviceName);
-    if (service) mutations.set(serviceName, { serviceName, serviceId: service.id, deployFields: {} });
+    if (service) {
+      mutations.set(serviceName, { serviceName, serviceId: service.id, deployFields: {} });
+    }
   }
 
   // Quiescence is checked for every service before the first write, not per service
@@ -1363,8 +1432,12 @@ export async function main(
     const updateFields = await fetchUpdateInputFields();
     const needed = new Set<string>();
     for (const mutation of mutations.values()) {
-      if (mutation.image) needed.add('source');
-      for (const field of Object.keys(mutation.deployFields)) needed.add(field);
+      if (mutation.image) {
+        needed.add('source');
+      }
+      for (const field of Object.keys(mutation.deployFields)) {
+        needed.add(field);
+      }
     }
     const missing = [...needed].filter((field) => !updateFields.has(field));
     if (missing.length > 0) {
@@ -1404,11 +1477,15 @@ export async function main(
   // only whether the service is healthy, and it would be.
   const probePreflightUrl = dependencies.probePreflightUrl ?? defaultProbePreflightUrl;
   for (const change of changes) {
-    if (change.blocked || change.resource !== 'env-var' || !change.target) continue;
+    if (change.blocked || change.resource !== 'env-var' || !change.target) {
+      continue;
+    }
     const declared = desired.services
       .find((candidate) => candidate.name === change.target?.serviceName)
       ?.requiredVars.find((candidate) => candidate.name === change.target?.varName);
-    if (!declared?.preflightUrl) continue;
+    if (!declared?.preflightUrl) {
+      continue;
+    }
     const failure = await probePreflightUrl(declared.preflightUrl);
     if (failure !== null) {
       throw new Error(
@@ -1478,7 +1555,9 @@ export async function main(
     const desiredService = desired.services.find((candidate) => candidate.name === mutation.serviceName);
 
     const input: Record<string, unknown> = { ...mutation.deployFields };
-    if (mutation.image) input.source = { image: mutation.image };
+    if (mutation.image) {
+      input.source = { image: mutation.image };
+    }
 
     if (Object.keys(input).length > 0) {
       try {
@@ -1544,7 +1623,9 @@ export async function main(
 
     try {
       await waitForDeployment(token, deploymentId, mutation.image ?? previousImage, deploymentSleep);
-      if (desiredService?.verify) await probeService(desiredService.verify, deploymentSleep);
+      if (desiredService?.verify) {
+        await probeService(desiredService.verify, deploymentSleep);
+      }
       console.log(`[railway-apply] ${mutation.serviceName} is healthy on deployment ${deploymentId}.`);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
@@ -1579,7 +1660,9 @@ export async function main(
       return 1;
     }
 
-    if (currentApplied) appliedDeployments.push(currentApplied);
+    if (currentApplied) {
+      appliedDeployments.push(currentApplied);
+    }
   }
 
   console.log('');

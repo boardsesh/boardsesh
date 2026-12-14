@@ -55,7 +55,9 @@ vi.mock('../app/lib/auth/credential-admission.server', async (original) => ({
   ...(await original<typeof import('../app/lib/auth/credential-admission.server')>()),
   admitPresentedWebCredential: async (credential: string) => {
     const result = await readFirstPartySession(environment.database, { kind: 'legacy-jwe', credential, secret });
-    if (result.status === 'unavailable') throw new Error('Owned authority unavailable');
+    if (result.status === 'unavailable') {
+      throw new Error('Owned authority unavailable');
+    }
     return result.status === 'admitted' ? result.session.userId : null;
   },
 }));
@@ -67,7 +69,9 @@ vi.mock('../app/lib/auth/browser-session-mode.server', async (original) => {
 vi.mock('@boardsesh/email', async (original) => ({
   ...(await original<typeof import('@boardsesh/email')>()),
   sendFirstPasswordConfirmationEmail: async (recipient: string, token: string, operation: string, origin: string) => {
-    if (origin !== 'https://www.boardsesh.com') throw new Error('Unexpected origin');
+    if (origin !== 'https://www.boardsesh.com') {
+      throw new Error('Unexpected origin');
+    }
     holder.mail.push({ recipient, token, operation });
   },
 }));
@@ -143,7 +147,9 @@ async function appleOnlyClimber(provider: 'apple' | 'google' = 'apple') {
   const [user] = await environment.database.select().from(users).where(eq(users.id, owner.userId));
   await reserveClimberEmail(environment.database, { id: user.id, email: user.email });
   const presented = owner.webActor.presented;
-  if (presented.kind !== 'canonical-token') throw new Error('Expected a canonical session');
+  if (presented.kind !== 'canonical-token') {
+    throw new Error('Expected a canonical session');
+  }
   return { owner, email: user.email, jar: jarFor(presented.token) };
 }
 
@@ -195,7 +201,9 @@ async function hasPassword(userId: string): Promise<boolean> {
 
 async function sessionOf(token: string) {
   const read = await readFirstPartySession(environment.database, { kind: 'canonical-token', token });
-  if (read.status !== 'admitted') throw new Error('Session not live');
+  if (read.status !== 'admitted') {
+    throw new Error('Session not live');
+  }
   return read.session;
 }
 
@@ -223,8 +231,9 @@ describe('first password under better-auth', () => {
     const requested = await post('request', jar);
     expect(requested.body).toMatchObject({ status: 'sent' });
     const flowCookie = setCookies(requested.response).find((header) => header.startsWith(`${FLOW_COOKIE}=`)) ?? '';
-    for (const attribute of [/HttpOnly/i, /Secure/i, /SameSite=Lax/i, /Path=\//i])
+    for (const attribute of [/HttpOnly/i, /Secure/i, /SameSite=Lax/i, /Path=\//i]) {
       expect(flowCookie).toMatch(attribute);
+    }
     expect(flowCookie).not.toMatch(/Domain=/i);
     expect(holder.mail).toHaveLength(1);
     const [{ recipient, token: confirmation, operation }] = holder.mail;
@@ -349,8 +358,9 @@ describe('first password under better-auth', () => {
     // This browser's flow is the second one now.
     expect((await post('confirm', jar, body(first))).body).toEqual({ status: 'other_browser' });
     const stale = new CookieJar();
-    for (const name of jar.names())
+    for (const name of jar.names()) {
       stale.set(name, jar.get(name, DOMAIN) ?? jar.get(name) ?? '', jar.get(name, DOMAIN) ? DOMAIN : '');
+    }
     stale.set(FLOW_COOKIE, firstFlow);
     expect((await post('confirm', stale, body(first))).body).toMatchObject({ status: 'refused' });
     expect(await hasPassword(owner.userId)).toBe(false);

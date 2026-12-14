@@ -274,7 +274,9 @@ const TILE_ART: Record<string, TileArt> = {
 const BROWSER_SHOT_PAGES: readonly AppGuidePageId[] = ['kilter'];
 
 export function tileArt(tileId: string, pageId?: AppGuidePageId): TileArt {
-  if (tileId === 'browser' && pageId && BROWSER_SHOT_PAGES.includes(pageId)) return { kind: 'browser-shot' };
+  if (tileId === 'browser' && pageId && BROWSER_SHOT_PAGES.includes(pageId)) {
+    return { kind: 'browser-shot' };
+  }
   return TILE_ART[tileId] ?? { kind: 'diagram', diagram: 'board' };
 }
 

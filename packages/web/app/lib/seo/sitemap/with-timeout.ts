@@ -19,7 +19,9 @@ export function withTimeout<T>(work: Promise<T>, ms: number, label: string): Pro
   let timer: ReturnType<typeof setTimeout> | undefined;
   return Promise.race([
     work.finally(() => {
-      if (timer) clearTimeout(timer);
+      if (timer) {
+        clearTimeout(timer);
+      }
     }),
     new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => reject(new Error(`${label} exceeded its ${ms}ms budget`)), ms);

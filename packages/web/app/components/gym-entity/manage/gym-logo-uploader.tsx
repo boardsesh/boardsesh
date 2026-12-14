@@ -113,7 +113,9 @@ export default function GymLogoUploader({ gym, logoDisplayUrl, onGymChange }: Gy
     const file = event.target.files?.[0];
     // Allow re-picking the same file after a failure.
     event.target.value = '';
-    if (!file) return;
+    if (!file) {
+      return;
+    }
 
     const plan = resolveLogoEncodingPlan(file.type);
     if (plan === null) {

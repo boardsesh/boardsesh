@@ -343,7 +343,9 @@ void test('one cancel that fails does not strand the others', async () => {
       getRun: (runId) => run({ id: runId, status: cancelled.includes(runId) ? 'completed' : 'waiting' }),
       cancelRun: (runId) => {
         // A rejected API request must not prevent the next run's cancellation.
-        if (runId === 1) throw new Error('HTTP 403: cancellation denied');
+        if (runId === 1) {
+          throw new Error('HTTP 403: cancellation denied');
+        }
         cancelled.push(runId);
       },
       dispatchRun: (ref) => dispatched.push(ref),
@@ -788,7 +790,9 @@ void test('failed status queries mark run history incomplete for redispatch', ()
     workflowFile: 'production-deploy.yml',
     api: (argumentsList) => {
       const endpoint = argumentsList.find((argument) => argument.startsWith('repos/'));
-      if (endpoint.includes('status=pending')) throw new Error('HTTP 503');
+      if (endpoint.includes('status=pending')) {
+        throw new Error('HTTP 503');
+      }
       return JSON.stringify({ workflow_runs: [] });
     },
   });
@@ -1066,7 +1070,9 @@ void test('a later tick recovers a confirmed cancellation after transient histor
   const github = {
     listRuns: () => {
       historyReads += 1;
-      if (tick === 1 && cancelled) throw new Error('HTTP 503: temporary history failure');
+      if (tick === 1 && cancelled) {
+        throw new Error('HTTP 503: temporary history failure');
+      }
       const runs = [cancelled ? { ...stalled, status: 'completed', conclusion: 'cancelled' } : stalled];
       if (dispatched.length > 0) {
         runs.push(
@@ -1745,7 +1751,9 @@ void test('the workflow runs one job per lane and never under an environment', (
   assert.equal(watchdogJob.strategy['fail-fast'], false);
   // A watchdog under `environment: Production` would park at the very gate it
   // exists to break.
-  for (const job of Object.values(workflow.jobs)) assert.equal(job.environment, undefined);
+  for (const job of Object.values(workflow.jobs)) {
+    assert.equal(job.environment, undefined);
+  }
   assert.doesNotMatch(source, /^\s*environment:/m);
   assert.match(source, /--lane "\$LANE"/);
 });

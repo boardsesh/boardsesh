@@ -45,7 +45,9 @@ export async function prepareIosCampaignFixturesForWalls(
   authorizedWalls: readonly AuthorizedCampaignWall[],
   download: typeof fetch = fetch,
 ): Promise<void> {
-  if (existsSync(output)) throw new Error('Candidate output already exists; choose a new directory');
+  if (existsSync(output)) {
+    throw new Error('Candidate output already exists; choose a new directory');
+  }
   if (
     authorizedWalls.length === 0 ||
     authorizedWalls.some(({ wallUuid, layoutId }) => !wallUuid || !Number.isSafeInteger(layoutId) || layoutId < 1) ||
@@ -55,7 +57,9 @@ export async function prepareIosCampaignFixturesForWalls(
     throw new Error('Authorized walls need unique UUIDs and positive, unique layout IDs');
   }
   const manifest = readScreenshotFixtureManifest(input);
-  if (!manifest) throw new Error('Recording manifest is missing');
+  if (!manifest) {
+    throw new Error('Recording manifest is missing');
+  }
   assertCppNegativeFixtureFiles(manifest, (file) => readCppBackgroundFile(input, file));
   const prepared = new Map<string, GraphqlFixtureFile>();
   const assets = new Map<string, CapturedFixtureAsset>();
@@ -88,34 +92,50 @@ export async function prepareIosCampaignFixturesForWalls(
       ] as
         | { uuid?: string; currentVersion?: Record<string, unknown>; versions?: Record<string, unknown>[] }
         | undefined;
-      if (wall?.uuid !== authorizedWall.wallUuid)
+      if (wall?.uuid !== authorizedWall.wallUuid) {
         throw new Error('Recorded spray wall does not match the authorized wall');
-      if (wall.currentVersion) photoContainers.push({ container: wall.currentVersion, priority: 3 });
+      }
+      if (wall.currentVersion) {
+        photoContainers.push({ container: wall.currentVersion, priority: 3 });
+      }
       if (entry.operationName === 'GetSprayWallWithVersions') {
-        for (const version of wall.versions ?? []) photoContainers.push({ container: version, priority: 0 });
+        for (const version of wall.versions ?? []) {
+          photoContainers.push({ container: version, priority: 0 });
+        }
       }
     } else if (renderOperations.includes(entry.operationName) && authorizedWall) {
       const render = response.data?.sprayWallRenderData as
         | (Record<string, unknown> & { wall?: { uuid?: string; currentVersion?: Record<string, unknown> } })
         | undefined;
-      if (render?.wall?.uuid !== authorizedWall.wallUuid)
+      if (render?.wall?.uuid !== authorizedWall.wallUuid) {
         throw new Error('Recorded spray wall does not match the authorized wall');
+      }
       const draft = entry.operationName === 'GetSprayWallDraftRenderData';
       const currentRender =
         !draft && (variables.version == null || variables.version === render.wall.currentVersion?.number);
       photoContainers.push({ container: render, priority: currentRender ? 2 : 0, selected: true });
-      if (render.wall.currentVersion) photoContainers.push({ container: render.wall.currentVersion, priority: 3 });
-      if (draft && render.photoFullUrl != null) fullPhotoContainer = render;
+      if (render.wall.currentVersion) {
+        photoContainers.push({ container: render.wall.currentVersion, priority: 3 });
+      }
+      if (draft && render.photoFullUrl != null) {
+        fullPhotoContainer = render;
+      }
     } else if (entry.operationName === 'CreateSprayWallVersion' && authorizedWall) {
       const version = response.data?.createSprayWallVersion as Record<string, unknown> | undefined;
-      if (version) photoContainers.push({ container: version, priority: 0, selected: true });
+      if (version) {
+        photoContainers.push({ container: version, priority: 0, selected: true });
+      }
     }
     for (const { container, priority, selected } of photoContainers) {
-      if (!container.photo || !authorizedWall) continue;
+      if (!container.photo || !authorizedWall) {
+        continue;
+      }
       const captured = await captureFixturePhoto(container.photo as FixturePhoto, authorizedWall.wallUuid, download);
       container.photo = captured.photo;
       capturedWalls.add(authorizedWall.wallUuid);
-      for (const asset of captured.assets) assets.set(asset.path, asset);
+      for (const asset of captured.assets) {
+        assets.set(asset.path, asset);
+      }
       const photoAsset = captured.assets[0];
       if (selected) {
         const hashes = selectedPhotoHashes.get(authorizedWall.wallUuid) ?? new Set<string>();
@@ -124,21 +144,27 @@ export async function prepareIosCampaignFixturesForWalls(
       }
       if (priority > 0) {
         const existing = heroAssets.get(authorizedWall.wallUuid);
-        if (existing?.priority === priority && !existing.asset.bytes.equals(photoAsset.bytes))
+        if (existing?.priority === priority && !existing.asset.bytes.equals(photoAsset.bytes)) {
           throw new Error('Conflicting current spray wall photo captures');
-        if (!existing || priority > existing.priority)
+        }
+        if (!existing || priority > existing.priority) {
           heroAssets.set(authorizedWall.wallUuid, { priority, asset: photoAsset });
+        }
       }
     }
     if (fullPhotoContainer && authorizedWall) {
-      if (typeof fullPhotoContainer.photoFullUrl !== 'string') throw new Error('Invalid draft full-photo URL');
+      if (typeof fullPhotoContainer.photoFullUrl !== 'string') {
+        throw new Error('Invalid draft full-photo URL');
+      }
       const captured = await captureFixturePhoto(
         { url: fullPhotoContainer.photoFullUrl, expiresAt: manifest.frozenNow },
         authorizedWall.wallUuid,
         download,
       );
       fullPhotoContainer.photoFullUrl = captured.photo.url;
-      for (const asset of captured.assets) assets.set(asset.path, asset);
+      for (const asset of captured.assets) {
+        assets.set(asset.path, asset);
+      }
     }
     // Fail closed: no expired/signed fallback is allowed to reach the archive.
     if (/X-Amz-(?:Signature|Credential)|X-Goog-(?:Signature|Credential)/i.test(JSON.stringify(fixture))) {
@@ -148,8 +174,9 @@ export async function prepareIosCampaignFixturesForWalls(
     }
     prepared.set(entry.file, fixture);
   }
-  if (authorizedWalls.some(({ wallUuid }) => !capturedWalls.has(wallUuid)))
+  if (authorizedWalls.some(({ wallUuid }) => !capturedWalls.has(wallUuid))) {
     throw new Error('Recording is missing an authorized spray wall photo');
+  }
   for (const authorizedWall of authorizedWalls) {
     const hero = heroAssets.get(authorizedWall.wallUuid);
     const selectedHashes = selectedPhotoHashes.get(authorizedWall.wallUuid);
@@ -157,11 +184,13 @@ export async function prepareIosCampaignFixturesForWalls(
       selectedHashes &&
       (!hero ||
         [...selectedHashes].some((hash) => hash !== createHash('sha256').update(hero.asset.bytes).digest('hex')))
-    )
+    ) {
       throw new Error('Selected spray wall photo differs from the current native hero photo');
+    }
     if (authorizedWall.variantId && manifest.capture?.cpp) {
-      if (!manifest.capture.cpp.boardReadyText[authorizedWall.variantId] || !hero)
+      if (!manifest.capture.cpp.boardReadyText[authorizedWall.variantId] || !hero) {
         throw new Error('Authorized photo variant lacks current CPP hero coverage');
+      }
       manifest.capture.cpp.boardPhotoAssets = {
         ...manifest.capture.cpp.boardPhotoAssets,
         [authorizedWall.variantId]: {
@@ -217,8 +246,9 @@ export function authorizedCppWallsFromRecording(
   fixtures: readonly GraphqlFixtureFile[],
 ): AuthorizedCampaignWall[] {
   const target = manifest.capture?.cpp?.target;
-  if (!isCppTarget(target) || manifest.capture?.boards.length !== 6)
+  if (!isCppTarget(target) || manifest.capture?.boards.length !== 6) {
     throw new Error('CPP preparation requires the real six-board capture scenario');
+  }
   const page = readCppPage(target);
   const variants = [...page.heroBoards, ...page.otherBoards];
   const rows = fixtures
@@ -234,7 +264,9 @@ export function authorizedCppWallsFromRecording(
       return response.data?.myBoards?.boards ?? [];
     });
   return variants.flatMap((variant, index) => {
-    if (variant.family !== 'spray') return [];
+    if (variant.family !== 'spray') {
+      return [];
+    }
     const selector = manifest.capture!.boards[index];
     const matches = new Map(
       rows
@@ -246,10 +278,13 @@ export function authorizedCppWallsFromRecording(
         )
         .map((board) => [board.uuid, board]),
     );
-    if (matches.size !== 1) throw new Error(`CPP wall ${variant.id} lacks unique recorded ownership`);
+    if (matches.size !== 1) {
+      throw new Error(`CPP wall ${variant.id} lacks unique recorded ownership`);
+    }
     const wall = [...matches.values()][0];
-    if (!wall.uuid || !Number.isSafeInteger(wall.layoutId) || wall.layoutId < 1)
+    if (!wall.uuid || !Number.isSafeInteger(wall.layoutId) || wall.layoutId < 1) {
       throw new Error(`CPP wall ${variant.id} lacks its actual layout identity`);
+    }
     return [{ wallUuid: wall.uuid, layoutId: wall.layoutId, variantId: variant.id }];
   });
 }
@@ -261,11 +296,15 @@ export async function prepareCppCampaignFixtures(
   options: CppDetailRecordingOptions,
   refreshPhotos = false,
 ): Promise<void> {
-  if (existsSync(output)) throw new Error('Candidate output already exists; choose a new directory');
+  if (existsSync(output)) {
+    throw new Error('Candidate output already exists; choose a new directory');
+  }
   await withCppDetailCoverage(input, options, async (details) =>
     withCppNativeBackgroundCoverage(details, options, async (recording) => {
       const manifest = readScreenshotFixtureManifest(recording);
-      if (!manifest) throw new Error('CPP candidate recording manifest is missing');
+      if (!manifest) {
+        throw new Error('CPP candidate recording manifest is missing');
+      }
       const fixtures = manifest.graphql.map(
         (entry) => JSON.parse(readFileSync(join(recording, entry.file), 'utf8')) as GraphqlFixtureFile,
       );
@@ -295,21 +334,27 @@ export async function prepareCppCampaignFixtures(
 async function main(): Promise<void> {
   const args = process.argv.slice(2).filter((argument) => argument !== '--');
   const refresh = args.includes('--refresh-photo-urls');
-  if (refresh) args.splice(args.indexOf('--refresh-photo-urls'), 1);
+  if (refresh) {
+    args.splice(args.indexOf('--refresh-photo-urls'), 1);
+  }
   const [input, output, wallSelection, layoutOrFile] = args;
   const cpp = wallSelection === '--cpp';
-  if (!input || !output || (cpp ? args.length !== 3 : args.length !== 4))
+  if (!input || !output || (cpp ? args.length !== 3 : args.length !== 4)) {
     throw new Error(
       'Usage: vp exec node --import tsx scripts/prepare-ios-campaign-fixtures.ts <recording> <new-candidate> (--cpp | --walls <walls.json> | <wall-uuid> <layout-id>) [--refresh-photo-urls]',
     );
+  }
   const source = resolve(input);
   const destination = resolve(output);
-  if (existsSync(destination)) throw new Error('Candidate output already exists; choose a new directory');
+  if (existsSync(destination)) {
+    throw new Error('Candidate output already exists; choose a new directory');
+  }
   if (cpp) {
     const email = process.env.SCREENSHOT_USER_EMAIL;
     const password = process.env.SCREENSHOT_USER_PASSWORD;
-    if (!email || !password)
+    if (!email || !password) {
       throw new Error('CPP detail preparation requires the dedicated screenshot account credentials');
+    }
     await prepareCppCampaignFixtures(
       source,
       destination,
@@ -324,7 +369,9 @@ async function main(): Promise<void> {
     return;
   }
   const manifest = readScreenshotFixtureManifest(source);
-  if (!manifest) throw new Error('Recording manifest is missing');
+  if (!manifest) {
+    throw new Error('Recording manifest is missing');
+  }
   const fixtures = manifest.graphql.map(
     (entry) => JSON.parse(readFileSync(join(source, entry.file), 'utf8')) as GraphqlFixtureFile,
   );
@@ -343,22 +390,27 @@ async function main(): Promise<void> {
           typeof wall.wallUuid !== 'string' ||
           typeof wall.layoutId !== 'number',
       )
-    )
+    ) {
       throw new Error('Wall list must contain objects with wallUuid and layoutId');
+    }
     authorizedWalls = parsed as AuthorizedCampaignWall[];
   } else {
-    if (!wallSelection || !/^\d+$/.test(layoutOrFile ?? ''))
+    if (!wallSelection || !/^\d+$/.test(layoutOrFile ?? '')) {
       throw new Error('Authorized wall UUID and numeric layout ID required');
+    }
     authorizedWalls = [{ wallUuid: wallSelection, layoutId: Number(layoutOrFile) }];
   }
   let download: typeof fetch = fetch;
   if (refresh) {
     const email = process.env.SCREENSHOT_USER_EMAIL;
     const password = process.env.SCREENSHOT_USER_PASSWORD;
-    if (!email || !password) throw new Error('Photo refresh requires the dedicated screenshot account credentials');
+    if (!email || !password) {
+      throw new Error('Photo refresh requires the dedicated screenshot account credentials');
+    }
     const upstream = resolveBootstrapUpstream();
-    if (upstream !== manifest.upstream.replace(/\/$/, ''))
+    if (upstream !== manifest.upstream.replace(/\/$/, '')) {
       throw new Error('Photo refresh backend must match the recorded upstream');
+    }
     const { transport, accountUserId } = await createTransport(upstream, email, password);
     download = await createCppPhotoRefreshDownloader({
       accountUserId: manifest.accountUserId,
@@ -371,8 +423,9 @@ async function main(): Promise<void> {
   await prepareIosCampaignFixturesForWalls(source, destination, authorizedWalls, download);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   void main().catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : 'Could not prepare campaign fixture');
     process.exitCode = 1;
   });
+}

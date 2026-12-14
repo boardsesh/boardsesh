@@ -279,8 +279,9 @@ describe('web analytics consent lifecycle', () => {
     harness.granted = false;
     harness.change();
     const retired = harness.clients[1];
-    for (const key of ['queue', 'ai_queue', 'ai_capture_queue', 'logs_queue'])
+    for (const key of ['queue', 'ai_queue', 'ai_capture_queue', 'logs_queue']) {
       expect(storageWrites).toHaveBeenCalledWith(key, null);
+    }
     // Retired storage writes are replaced so a late flush cannot resurrect the old blob.
     expect(
       retired.setPersistedProperty('queue' as Parameters<PostHog['setPersistedProperty']>[0], null),

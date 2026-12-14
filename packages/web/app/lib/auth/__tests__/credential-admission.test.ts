@@ -38,7 +38,9 @@ describe('presented web credential admission', () => {
       ...webClientIdentityHeaders(),
     });
     const requestBody = options?.body;
-    if (typeof requestBody !== 'string') throw new Error('Expected a JSON request body');
+    if (typeof requestBody !== 'string') {
+      throw new Error('Expected a JSON request body');
+    }
     expect(JSON.parse(requestBody)).toEqual({
       query: expect.stringContaining('authenticatedUserId'),
     });

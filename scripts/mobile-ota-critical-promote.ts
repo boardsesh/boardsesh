@@ -47,33 +47,46 @@ interface CriticalEvidence {
 }
 
 function manifestId(manifest: Record<string, unknown> | null, platform: OtaPlatform): string | null {
-  if (manifest === null) return null;
+  if (manifest === null) {
+    return null;
+  }
   const updateId = string(manifest.id, `${platform} production update ID`);
-  if (!UPDATE_ID.test(updateId)) throw new Error(`${platform} production update ID must be a UUID.`);
+  if (!UPDATE_ID.test(updateId)) {
+    throw new Error(`${platform} production update ID must be a UUID.`);
+  }
   return updateId;
 }
 
 /** Compare content identity, allowing only the new UUID, timestamp and asset URLs to differ. */
 function controlContent(manifest: Record<string, unknown>, platform: OtaPlatform, appId: string): ControlContent {
   const runtimeVersion = string(manifest.runtimeVersion, `${platform} control runtime`);
-  if (!/^[a-f0-9]{40}$/.test(runtimeVersion)) throw new Error(`${platform} control runtime is invalid.`);
+  if (!/^[a-f0-9]{40}$/.test(runtimeVersion)) {
+    throw new Error(`${platform} control runtime is invalid.`);
+  }
   const contentHash = (input: unknown): string => {
     const hash = string(input, `${platform} control content hash`);
-    if (!/^[A-Za-z0-9_-]{43}$/.test(hash)) throw new Error(`${platform} control content hash is invalid.`);
+    if (!/^[A-Za-z0-9_-]{43}$/.test(hash)) {
+      throw new Error(`${platform} control content hash is invalid.`);
+    }
     return hash;
   };
   const launchAsset = object(manifest.launchAsset, `${platform} control launch asset`);
-  if (!Array.isArray(manifest.assets)) throw new Error(`${platform} control assets must be an array.`);
+  if (!Array.isArray(manifest.assets)) {
+    throw new Error(`${platform} control assets must be an array.`);
+  }
   const assetHashes = manifest.assets.map((asset: unknown) =>
     contentHash(object(asset, `${platform} control asset`).hash),
   );
   const extra = object(manifest.extra, `${platform} control extra`);
-  if (extra.branch !== 'production') throw new Error(`${platform} control must be on production.`);
+  if (extra.branch !== 'production') {
+    throw new Error(`${platform} control must be on production.`);
+  }
   const expoClient = object(extra.expoClient, `${platform} control Expo config`);
   const updates = object(expoClient.updates, `${platform} control updates config`);
   const headers = object(updates.requestHeaders, `${platform} control request headers`);
-  if (headers['expo-app-id'] !== appId || headers['expo-channel-name'] !== 'production')
+  if (headers['expo-app-id'] !== appId || headers['expo-channel-name'] !== 'production') {
     throw new Error(`${platform} control Expo config has a different app or channel.`);
+  }
   return { runtimeVersion, launchHash: contentHash(launchAsset.hash), assetHashes: assetHashes.sort(), expoClient };
 }
 
@@ -94,8 +107,9 @@ async function ownedPlan(
     !sameId(rollout.updateId, active.updateIds[platform] ?? '') ||
     rollout.runtimeVersion !== active.candidate.receipt.platforms[platform].runtimeVersion ||
     rollout.runtimeVersion !== receipt.platforms[platform].runtimeVersion
-  )
+  ) {
     throw new Error(`Unowned rollout ${rollout.updateId}; refusing all critical production writes.`);
+  }
   const canary = await client.getUpdateDetails('production', rollout.runtimeVersion, rollout.updateId);
   if (
     !sameId(canary.updateId, rollout.updateId) ||
@@ -103,10 +117,12 @@ async function ownedPlan(
     canary.commitHash !== active.candidate.receipt.commitHash ||
     typeof canary.updateUUID !== 'string' ||
     !UPDATE_ID.test(canary.updateUUID)
-  )
+  ) {
     throw new Error(`${platform} canary identity differs from controller ownership.`);
-  if (rollout.controlUpdateId === null || !/^\d+$/.test(String(rollout.controlUpdateId)))
+  }
+  if (rollout.controlUpdateId === null || !/^\d+$/.test(String(rollout.controlUpdateId))) {
     throw new Error(`${platform} canary has no identifiable control.`);
+  }
   const control = await client.getUpdateDetails('production', rollout.runtimeVersion, rollout.controlUpdateId);
   const controlUpdateUUID = active.candidate.receipt.baselineProductionUpdateIds[platform];
   if (
@@ -115,11 +131,13 @@ async function ownedPlan(
     controlUpdateUUID === null ||
     control.updateUUID !== controlUpdateUUID ||
     receipt.baselineProductionUpdateIds[platform] !== controlUpdateUUID
-  )
+  ) {
     throw new Error(`${platform} canary control differs from its captured and staged baselines.`);
+  }
   const manifest = manifests[platform];
-  if (manifest === null || manifestId(manifest, platform) !== controlUpdateUUID)
+  if (manifest === null || manifestId(manifest, platform) !== controlUpdateUUID) {
     throw new Error(`${platform} production does not serve the captured control.`);
+  }
   return { rollout, platform, controlUpdateUUID, content: controlContent(manifest, platform, appId) };
 }
 
@@ -139,17 +157,22 @@ export interface CriticalPromotionOptions {
 }
 
 export async function promoteCriticalStagedOta(options: CriticalPromotionOptions): Promise<void> {
-  if (!options.token) throw new Error('EOO_TOKEN is required.');
+  if (!options.token) {
+    throw new Error('EOO_TOKEN is required.');
+  }
   const evidencePath = join(options.stage, 'critical-supersession.json');
   const derivedReceiptPath = join(options.stage, 'critical-receipt.json');
-  if (existsSync(evidencePath) || existsSync(derivedReceiptPath))
+  if (existsSync(evidencePath) || existsSync(derivedReceiptPath)) {
     throw new Error('Critical publication evidence already exists. Inspect both heads before operator recovery.');
+  }
   const preflight = (options.preflight ?? preflightStagedPromotion)(options.stage, options.sourceSha);
   const state = parseStableState(options.state);
-  if (!/^\d+$/.test(options.loadedStateRunId) || state.checkpointRunId !== options.loadedStateRunId)
+  if (!/^\d+$/.test(options.loadedStateRunId) || state.checkpointRunId !== options.loadedStateRunId) {
     throw new Error('Controller checkpoint does not match the trusted artifact producer run.');
-  if (state.active?.phase === 'reverting')
+  }
+  if (state.active?.phase === 'reverting') {
     throw new Error('Controller is reverting; critical supersession was refused.');
+  }
   const receipt = preflight.receipt;
   const appId = preflight.exports.ios.appId;
   const fetchImpl = options.fetchImpl ?? fetch;
@@ -167,8 +190,9 @@ export async function promoteCriticalStagedOta(options: CriticalPromotionOptions
   const assertBaselines = async (): Promise<void> => {
     for (const platform of PLATFORMS) {
       manifests[platform] = await readManifest(platform);
-      if (manifestId(manifests[platform], platform) !== baselineIds[platform])
+      if (manifestId(manifests[platform], platform) !== baselineIds[platform]) {
         throw new Error(`${platform} production baseline changed since staging; refusing critical production writes.`);
+      }
     }
   };
   // Every archived byte and both saved production heads are checked before any revert.
@@ -177,8 +201,9 @@ export async function promoteCriticalStagedOta(options: CriticalPromotionOptions
   const planned: SupersessionPlan[] = [];
   for (const rollout of live) {
     const plan = await ownedPlan(options.client, rollout, state.active, receipt, manifests, appId);
-    if (planned.some((previous) => previous.platform === plan.platform))
+    if (planned.some((previous) => previous.platform === plan.platform)) {
       throw new Error(`Multiple ${plan.platform} rollouts; refusing critical supersession.`);
+    }
     planned.push(plan);
   }
   const evidence: CriticalEvidence = {
@@ -200,8 +225,9 @@ export async function promoteCriticalStagedOta(options: CriticalPromotionOptions
     writeFileSync(evidencePath, `${JSON.stringify(evidence, null, 2)}\n`, { flag: 'wx' });
   } catch (error) {
     // The early existence check is advisory; exclusive creation owns this run.
-    if (error instanceof Error && 'code' in error && error.code === 'EEXIST')
+    if (error instanceof Error && 'code' in error && error.code === 'EEXIST') {
       throw new Error('Critical publication evidence already exists. Inspect both heads before operator recovery.');
+    }
     throw error;
   }
   try {
@@ -212,14 +238,19 @@ export async function promoteCriticalStagedOta(options: CriticalPromotionOptions
         const remaining = planned.find(
           (candidate) => candidate.platform === rollout.platform && !evidence.platforms[candidate.platform]?.reverted,
         );
-        if (!remaining || !isDeepStrictEqual(remaining.rollout, rollout))
+        if (!remaining || !isDeepStrictEqual(remaining.rollout, rollout)) {
           throw new Error('Production rollout changed after critical preflight; refusing further writes.');
+        }
       }
       // Re-read identities as well as both heads immediately before the exact-ID revert.
       const current = outstanding.find((rollout) => rollout.platform === plan.platform);
-      if (!current) throw new Error(`${plan.platform} canary stopped rolling out before critical supersession.`);
+      if (!current) {
+        throw new Error(`${plan.platform} canary stopped rolling out before critical supersession.`);
+      }
       const checked = await ownedPlan(options.client, current, state.active, receipt, manifests, appId);
-      if (!isDeepStrictEqual(checked, plan)) throw new Error(`${plan.platform} control content changed before revert.`);
+      if (!isDeepStrictEqual(checked, plan)) {
+        throw new Error(`${plan.platform} control content changed before revert.`);
+      }
       evidence.status = 'reverting';
       const result: RevertEvidence = { requested: true };
       evidence.platforms[plan.platform] = result;
@@ -234,21 +265,25 @@ export async function promoteCriticalStagedOta(options: CriticalPromotionOptions
       saveEvidence();
       const revertedManifest = await readManifest(plan.platform);
       const updateId = manifestId(revertedManifest, plan.platform);
-      if (updateId !== null) result.observedUpdateId = updateId;
+      if (updateId !== null) {
+        result.observedUpdateId = updateId;
+      }
       saveEvidence();
       if (
         revertedManifest === null ||
         updateId === null ||
         !isDeepStrictEqual(controlContent(revertedManifest, plan.platform, appId), plan.content)
-      )
+      ) {
         throw new Error(`${plan.platform} reverted content differs from the saved control; refusing critical publish.`);
+      }
       result.attestedUpdateId = updateId;
       baselineIds[plan.platform] = updateId;
       saveEvidence();
     }
     await assertBaselines();
-    if ((await listActiveRollouts(options.client, 'production')).length > 0)
+    if ((await listActiveRollouts(options.client, 'production')).length > 0) {
       throw new Error('Production still has a rollout; refusing critical publish.');
+    }
     let receiptPath = join(options.stage, 'receipt.json');
     if (planned.length > 0) {
       // Only identities attested after this run's exact owned reverts may replace saved baselines.
@@ -295,16 +330,18 @@ export function parseCriticalArgs(argv: string[]): {
       !argument ||
       argument.startsWith('--') ||
       args.has(flag)
-    )
+    ) {
       throw new Error(`Invalid or duplicate argument: ${flag}.`);
+    }
     args.set(flag, argument);
   }
   const stage = args.get('--stage');
   const sourceSha = args.get('--source-sha');
   const statePath = args.get('--state');
   const loadedStateRunId = args.get('--loaded-state-run-id');
-  if (!stage || !sourceSha || !statePath || !loadedStateRunId)
+  if (!stage || !sourceSha || !statePath || !loadedStateRunId) {
     throw new Error('--stage, --source-sha, --state and --loaded-state-run-id are required.');
+  }
   return { stage, sourceSha, statePath, loadedStateRunId };
 }
 

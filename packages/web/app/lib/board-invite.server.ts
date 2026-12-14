@@ -18,7 +18,9 @@ const PREVIEW_DOCUMENT = `query BoardShareLinkPreview($token: String!) { boardSh
 
 async function postGraphQL<T>(document: string, token: string, authToken: string | undefined): Promise<T | null> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json', ...webClientIdentityHeaders() };
-  if (authToken) headers.Authorization = `Bearer ${authToken}`;
+  if (authToken) {
+    headers.Authorization = `Bearer ${authToken}`;
+  }
   try {
     const response = await fetch(getGraphQLHttpUrl(), {
       method: 'POST',
@@ -27,9 +29,13 @@ async function postGraphQL<T>(document: string, token: string, authToken: string
       signal: AbortSignal.timeout(SSR_BACKEND_FETCH_TIMEOUT_MS),
       cache: 'no-store',
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      return null;
+    }
     const payload = (await response.json()) as { data?: T | null; errors?: unknown[] };
-    if (Array.isArray(payload.errors) && payload.errors.length > 0) return null;
+    if (Array.isArray(payload.errors) && payload.errors.length > 0) {
+      return null;
+    }
     return payload.data ?? null;
   } catch {
     return null;

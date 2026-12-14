@@ -25,10 +25,15 @@ function requireMain(env) {
 
 export function deploymentRequest(release, env) {
   requireMain(env);
-  if (env.HOMELAB_DEPLOY_ENABLED !== 'true')
+  if (env.HOMELAB_DEPLOY_ENABLED !== 'true') {
     throw new Error('HOMELAB_DEPLOY_ENABLED must be true; deployment is required');
-  if (!env.HOMELAB_DISPATCH_TOKEN) throw new Error('HOMELAB_DISPATCH_TOKEN is missing');
-  if (!SHA.test(env.GITHUB_SHA ?? '')) throw new Error('GITHUB_SHA must be a full commit SHA');
+  }
+  if (!env.HOMELAB_DISPATCH_TOKEN) {
+    throw new Error('HOMELAB_DISPATCH_TOKEN is missing');
+  }
+  if (!SHA.test(env.GITHUB_SHA ?? '')) {
+    throw new Error('GITHUB_SHA must be a full commit SHA');
+  }
   if (!/^\d+$/.test(env.GITHUB_RUN_ID ?? '') || !/^[1-9]\d*$/.test(env.GITHUB_RUN_ATTEMPT ?? '')) {
     throw new Error('GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT must be numeric');
   }
@@ -55,14 +60,17 @@ export function matchingReceiverRun(runs, request) {
       run.event === 'repository_dispatch' &&
       run.head_branch === 'main',
   );
-  if (matches.length > 1)
+  if (matches.length > 1) {
     throw new Error('Multiple receiver runs match the OTA request; refusing ambiguous acknowledgment');
+  }
   return matches[0] ?? null;
 }
 
 export function validateReceipt(receipt, request, receiverRunId) {
   for (const field of ['request_id', 'source_sha', 'version', 'digest']) {
-    if (receipt?.[field] !== request[field]) throw new Error(`OTA receipt ${field} does not match the request`);
+    if (receipt?.[field] !== request[field]) {
+      throw new Error(`OTA receipt ${field} does not match the request`);
+    }
   }
   if (String(receipt.receiver_run_id) !== String(receiverRunId) || receipt.status !== 'verified') {
     throw new Error('OTA receipt does not prove this receiver run verified the deployment');
@@ -81,7 +89,9 @@ async function api(path, token, options = {}) {
     },
     signal: AbortSignal.timeout(20_000),
   });
-  if (!response.ok) throw new Error(`GitHub API HTTP ${response.status} for ${path.split('?')[0]}`);
+  if (!response.ok) {
+    throw new Error(`GitHub API HTTP ${response.status} for ${path.split('?')[0]}`);
+  }
   return response;
 }
 
@@ -93,7 +103,9 @@ export async function preflightRailwayHosting(env, { callApi = api, log = consol
     return false;
   }
   requireMain(env);
-  if (!env.HOMELAB_DISPATCH_TOKEN) throw new Error('HOMELAB_DISPATCH_TOKEN is missing');
+  if (!env.HOMELAB_DISPATCH_TOKEN) {
+    throw new Error('HOMELAB_DISPATCH_TOKEN is missing');
+  }
   for (const [path, field, label] of [
     [`/actions/workflows/${RECEIVER_WORKFLOW}/runs?branch=main&per_page=1`, 'workflow_runs', 'receiver workflow runs'],
     ['/actions/artifacts?per_page=1', 'artifacts', 'receiver artifacts'],
@@ -110,7 +122,9 @@ export async function preflightRailwayHosting(env, { callApi = api, log = consol
           `HOMELAB_DISPATCH_TOKEN needs Actions: read on ${TARGET_REPOSITORY}, with the receiver registered on main.`,
       );
     }
-    if (!Array.isArray(body?.[field])) throw new Error(`Homelab credential preflight received invalid ${label}`);
+    if (!Array.isArray(body?.[field])) {
+      throw new Error(`Homelab credential preflight received invalid ${label}`);
+    }
   }
   log(
     'Homelab credential preflight passed: receiver workflow runs and artifacts are readable. No deployment dispatched.',
@@ -124,10 +138,14 @@ async function receiptFor(run, request, token) {
     body.artifacts?.filter(
       (artifact) => artifact.name === `boardsesh-ota-receipt-${request.request_id}` && !artifact.expired,
     ) ?? [];
-  if (artifacts.length !== 1) throw new Error('Successful OTA receiver run has no unique deployment receipt');
+  if (artifacts.length !== 1) {
+    throw new Error('Successful OTA receiver run has no unique deployment receipt');
+  }
   const response = await api(`/actions/artifacts/${artifacts[0].id}/zip`, token);
   const archive = Buffer.from(await response.arrayBuffer());
-  if (archive.length > 1024 * 1024) throw new Error('OTA deployment receipt archive exceeds 1 MiB');
+  if (archive.length > 1024 * 1024) {
+    throw new Error('OTA deployment receipt archive exceeds 1 MiB');
+  }
   const directory = mkdtempSync(join(tmpdir(), 'ota-deploy-receipt-'));
   try {
     const archivePath = join(directory, 'receipt.zip');
@@ -158,7 +176,9 @@ export async function dispatchAndWait(
   const started = now();
   let readFailures = 0;
   for (;;) {
-    if (now() - started > WAIT_BUDGET_MS) throw new Error('OTA receiver did not verify deployment within 95 minutes');
+    if (now() - started > WAIT_BUDGET_MS) {
+      throw new Error('OTA receiver did not verify deployment within 95 minutes');
+    }
     let body;
     try {
       body = await (
@@ -167,17 +187,25 @@ export async function dispatchAndWait(
           token,
         )
       ).json();
-      if (!Array.isArray(body.workflow_runs)) throw new Error('GitHub returned no receiver workflow_runs');
+      if (!Array.isArray(body.workflow_runs)) {
+        throw new Error('GitHub returned no receiver workflow_runs');
+      }
       readFailures = 0;
     } catch (error) {
-      if (++readFailures >= 5) throw error;
+      if (++readFailures >= 5) {
+        throw error;
+      }
       await sleep(POLL_INTERVAL_MS);
       continue;
     }
     const run = matchingReceiverRun(body.workflow_runs, request);
-    if (!run && now() - started > APPEAR_BUDGET_MS) throw new Error('OTA receiver run never appeared for this request');
+    if (!run && now() - started > APPEAR_BUDGET_MS) {
+      throw new Error('OTA receiver run never appeared for this request');
+    }
     if (run?.status === 'completed') {
-      if (run.conclusion !== 'success') throw new Error(`OTA receiver ${run.id} ended with ${run.conclusion}`);
+      if (run.conclusion !== 'success') {
+        throw new Error(`OTA receiver ${run.id} ended with ${run.conclusion}`);
+      }
       const receipt = await readReceipt(run, request, token);
       validateReceipt(receipt, request, run.id);
       console.log(`OTA verified: ${request.digest}, source ${request.source_sha}, receiver ${run.id}`);

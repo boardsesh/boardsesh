@@ -46,7 +46,9 @@ const SOURCE_EXTENSIONS = new Set([
 
 export async function discoverWorkspaces(root) {
   const config = parse(await readFile(path.join(root, 'pnpm-workspace.yaml'), 'utf8'));
-  if (!Array.isArray(config.packages)) throw new Error('Workspace package patterns are missing');
+  if (!Array.isArray(config.packages)) {
+    throw new Error('Workspace package patterns are missing');
+  }
   const workspaces = new Map();
   for (const pattern of config.packages) {
     if (typeof pattern !== 'string' || pattern.startsWith('!') || pattern.includes('..') || path.isAbsolute(pattern)) {
@@ -55,8 +57,9 @@ export async function discoverWorkspaces(root) {
     for await (const filename of glob(`${pattern}/package.json`, { cwd: root })) {
       const directory = path.join(root, path.dirname(filename));
       const manifest = JSON.parse(await readFile(path.join(directory, 'package.json'), 'utf8'));
-      if (!manifest.name || workspaces.has(manifest.name))
+      if (!manifest.name || workspaces.has(manifest.name)) {
         throw new Error('Duplicate or missing workspace package name');
+      }
       workspaces.set(manifest.name, { directory, manifest });
     }
   }
@@ -66,14 +69,19 @@ export async function discoverWorkspaces(root) {
 export function runtimeClosure(workspaces, roots = ROOTS) {
   const selected = new Set();
   const visit = (name) => {
-    if (selected.has(name)) return;
+    if (selected.has(name)) {
+      return;
+    }
     const entry = workspaces.get(name);
-    if (!entry) throw new Error(`Missing runtime workspace package: ${name}`);
+    if (!entry) {
+      throw new Error(`Missing runtime workspace package: ${name}`);
+    }
     selected.add(name);
     for (const field of RUNTIME_FIELDS) {
       for (const [dependency, version] of Object.entries(entry.manifest[field] ?? {})) {
-        if (workspaces.has(dependency)) visit(dependency);
-        else if (version.startsWith('workspace:') || dependency.startsWith('@boardsesh/')) {
+        if (workspaces.has(dependency)) {
+          visit(dependency);
+        } else if (version.startsWith('workspace:') || dependency.startsWith('@boardsesh/')) {
           throw new Error(`Unresolved runtime workspace dependency: ${dependency}`);
         }
       }
@@ -85,15 +93,24 @@ export function runtimeClosure(workspaces, roots = ROOTS) {
 
 export function stagedManifest(original, selected, version = TEST_VERSION) {
   const manifest = { private: true, version, files: ['src'] };
-  for (const field of METADATA_FIELDS) if (original[field] !== undefined) manifest[field] = original[field];
+  for (const field of METADATA_FIELDS) {
+    if (original[field] !== undefined) {
+      manifest[field] = original[field];
+    }
+  }
   for (const field of RUNTIME_FIELDS) {
-    if (!original[field]) continue;
+    if (!original[field]) {
+      continue;
+    }
     manifest[field] = {};
     for (const [name, reference] of Object.entries(original[field])) {
-      if (selected.has(name)) manifest[field][name] = version;
-      else if (/^(workspace:|file:|link:|portal:)/.test(reference))
+      if (selected.has(name)) {
+        manifest[field][name] = version;
+      } else if (/^(workspace:|file:|link:|portal:)/.test(reference)) {
         throw new Error(`Unresolved local dependency: ${name}`);
-      else manifest[field][name] = reference;
+      } else {
+        manifest[field][name] = reference;
+      }
     }
   }
   return manifest;
@@ -115,7 +132,9 @@ export async function stageSources(source, destination, prefix = 'src') {
   const directory = path.join(source, prefix);
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const relative = path.join(prefix, entry.name);
-    if (entry.isSymbolicLink()) throw new Error('Package source symlinks are not allowed');
+    if (entry.isSymbolicLink()) {
+      throw new Error('Package source symlinks are not allowed');
+    }
     if (entry.isDirectory()) {
       if (
         !entry.name.startsWith('.') &&
@@ -133,17 +152,25 @@ export async function stageSources(source, destination, prefix = 'src') {
 async function verifyExportTargets(manifest, directory) {
   const targets = [];
   const collect = (value) => {
-    if (typeof value === 'string') targets.push(value);
-    else if (Array.isArray(value)) value.forEach(collect);
-    else if (value && typeof value === 'object') Object.values(value).forEach(collect);
+    if (typeof value === 'string') {
+      targets.push(value);
+    } else if (Array.isArray(value)) {
+      value.forEach(collect);
+    } else if (value && typeof value === 'object') {
+      Object.values(value).forEach(collect);
+    }
   };
-  for (const field of ['main', 'module', 'types', 'exports']) collect(manifest[field]);
+  for (const field of ['main', 'module', 'types', 'exports']) {
+    collect(manifest[field]);
+  }
   for (const target of targets) {
     const relative = target.replace(/^\.\//, '');
-    if (!relative.startsWith('src/') || relative.includes('..') || relative.includes('*'))
+    if (!relative.startsWith('src/') || relative.includes('..') || relative.includes('*')) {
       throw new Error(`Unsupported package entry point: ${manifest.name}`);
-    if (!(await lstat(path.join(directory, relative))).isFile())
+    }
+    if (!(await lstat(path.join(directory, relative))).isFile()) {
       throw new Error(`Missing staged entry point: ${manifest.name}`);
+    }
   }
 }
 
@@ -153,13 +180,19 @@ function execute(command, args, cwd) {
     encoding: 'utf8',
     env: { ...process.env, npm_config_ignore_scripts: 'true' },
   });
-  if (result.error || result.status !== 0) throw new Error(`${command} failed with exit ${result.status ?? 'unknown'}`);
+  if (result.error || result.status !== 0) {
+    throw new Error(`${command} failed with exit ${result.status ?? 'unknown'}`);
+  }
   return result.stdout;
 }
 
 export async function packMoonBoardImport({ root, output }) {
-  if (process.versions.node !== NODE_VERSION) throw new Error(`Run through vp env exec --node ${NODE_VERSION}`);
-  if (!path.isAbsolute(output)) throw new Error('Artifact output must be an absolute path');
+  if (process.versions.node !== NODE_VERSION) {
+    throw new Error(`Run through vp env exec --node ${NODE_VERSION}`);
+  }
+  if (!path.isAbsolute(output)) {
+    throw new Error('Artifact output must be an absolute path');
+  }
   const rootManifest = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
   if (rootManifest.packageManager !== 'pnpm@11.22.0' || rootManifest.devDependencies?.['vite-plus'] !== '1.6.0') {
     throw new Error('Expected pinned Vite+ 1.6.0 and pnpm 11.22.0 toolchain');
@@ -216,7 +249,9 @@ export async function packMoonBoardImport({ root, output }) {
       console.log(`Packed ${name}@${TEST_VERSION}`);
     }
     await mkdir(output, { recursive: true });
-    for (const record of records) await cp(path.join(artifactStage, record.file), path.join(output, record.file));
+    for (const record of records) {
+      await cp(path.join(artifactStage, record.file), path.join(output, record.file));
+    }
     // The manifest is written last so consumers never observe a partial closure.
     await writeFile(path.join(output, 'manifest.json'), `${JSON.stringify(records, null, 2)}\n`);
     return records;
@@ -228,7 +263,9 @@ export async function packMoonBoardImport({ root, output }) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const outputFlag = process.argv.indexOf('--output');
   const output = outputFlag >= 0 ? process.argv[outputFlag + 1] : undefined;
-  if (!output) throw new Error('Usage: pack-moonboard-import.mjs --output /absolute/artifacts');
+  if (!output) {
+    throw new Error('Usage: pack-moonboard-import.mjs --output /absolute/artifacts');
+  }
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   await packMoonBoardImport({ root, output });
 }

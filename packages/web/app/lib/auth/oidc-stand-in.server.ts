@@ -28,7 +28,9 @@ type Environment = Readonly<Record<string, string | undefined>>;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 function onReservedTestOrigin(environment: Environment): boolean {
-  if (HOSTED_DEPLOYMENT_VARIABLES.some((name) => (environment[name] ?? '') !== '')) return false;
+  if (HOSTED_DEPLOYMENT_VARIABLES.some((name) => (environment[name] ?? '') !== '')) {
+    return false;
+  }
   try {
     const origin = new URL(environment.NEXTAUTH_URL ?? '');
     return origin.protocol === 'https:' && origin.hostname.toLowerCase().endsWith('.boardsesh.test');
@@ -56,8 +58,12 @@ export function oidcStandInWellKnown(
   environment: Environment = process.env,
 ): string | undefined {
   const value = environment[OIDC_STAND_IN_ENV[provider]];
-  if (value === undefined || value === '') return undefined;
-  if (!onReservedTestOrigin(environment) || !isLoopbackDocument(value)) throw new Error(OIDC_STAND_IN_REFUSED);
+  if (value === undefined || value === '') {
+    return undefined;
+  }
+  if (!onReservedTestOrigin(environment) || !isLoopbackDocument(value)) {
+    throw new Error(OIDC_STAND_IN_REFUSED);
+  }
   return value;
 }
 

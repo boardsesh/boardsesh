@@ -24,15 +24,21 @@ function fail(message: string): never {
 
 async function resolveBaseUrl(): Promise<string> {
   const configuredUrl = process.env.OTA_BASE_URL || process.env.EXPO_UPDATES_URL;
-  if (!configuredUrl) fail('Set OTA_BASE_URL (or EXPO_UPDATES_URL).');
+  if (!configuredUrl) {
+    fail('Set OTA_BASE_URL (or EXPO_UPDATES_URL).');
+  }
   return (await loadAdmin()).adminBaseUrl(configuredUrl);
 }
 
 function parseBranch(args: string[]): string | null {
   for (let index = 0; index < args.length; index++) {
     const arg = args[index];
-    if (arg === '--branch') return args[index + 1] ?? null;
-    if (arg.startsWith('--branch=')) return arg.slice('--branch='.length);
+    if (arg === '--branch') {
+      return args[index + 1] ?? null;
+    }
+    if (arg.startsWith('--branch=')) {
+      return arg.slice('--branch='.length);
+    }
   }
   return null;
 }
@@ -40,7 +46,9 @@ function parseBranch(args: string[]): string | null {
 async function login(baseUrl: string): Promise<string> {
   const email = process.env.OTA_ADMIN_EMAIL;
   const password = process.env.OTA_ADMIN_PASSWORD;
-  if (!email || !password) fail('Delete needs OTA_ADMIN_EMAIL + OTA_ADMIN_PASSWORD.');
+  if (!email || !password) {
+    fail('Delete needs OTA_ADMIN_EMAIL + OTA_ADMIN_PASSWORD.');
+  }
   return (await loadAdmin()).adminLogin({ baseUrl, email, password });
 }
 
@@ -57,7 +65,9 @@ async function deleteResource(baseUrl: string, token: string, path: string, labe
 }
 
 async function deletePreview(baseUrl: string, appId: string, branch: string): Promise<void> {
-  if (!/^pr-[1-9][0-9]*$/.test(branch)) fail(`Refusing to delete non-preview branch "${branch}".`);
+  if (!/^pr-[1-9][0-9]*$/.test(branch)) {
+    fail(`Refusing to delete non-preview branch "${branch}".`);
+  }
   const token = await login(baseUrl);
 
   // Transitional cleanup for previews created by the retired channel-mapping
@@ -78,9 +88,13 @@ async function deletePreview(baseUrl: string, appId: string, branch: string): Pr
 
 async function main(): Promise<void> {
   const [command, ...rest] = process.argv.slice(2).filter((arg) => arg !== '--');
-  if (command !== 'delete') fail(`Unknown command "${command ?? ''}". Expected: delete.`);
+  if (command !== 'delete') {
+    fail(`Unknown command "${command ?? ''}". Expected: delete.`);
+  }
   const branch = parseBranch(rest);
-  if (!branch) fail('Delete needs --branch <pr-number>.');
+  if (!branch) {
+    fail('Delete needs --branch <pr-number>.');
+  }
   await deletePreview(await resolveBaseUrl(), process.env.OTA_APP_ID || DEFAULT_APP_ID, branch);
 }
 

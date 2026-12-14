@@ -35,20 +35,25 @@ export function betaReviewReplacementBehavior(
   if (
     tracks.length !== REVIEWED_TRACKS.length ||
     REVIEWED_TRACKS.some((track) => tracks.filter((entry) => entry.track === track).length !== 1)
-  )
+  ) {
     throw new Error('Both production and beta review states are required for replacement.');
+  }
   const production = tracks.find((entry) => entry.track === 'production')!;
-  if (production.releases.some((release) => release.releaseLifecycleState === IN_REVIEW))
+  if (production.releases.some((release) => release.releaseLifecycleState === IN_REVIEW)) {
     throw new Error('A production release is in review; refusing beta review replacement.');
+  }
   const beta = tracks.find((entry) => entry.track === 'beta')!;
   const reviewed = beta.releases.filter((release) => release.releaseLifecycleState === IN_REVIEW);
-  if (reviewed.length === 0) return 'ERROR_IF_IN_REVIEW';
+  if (reviewed.length === 0) {
+    return 'ERROR_IF_IN_REVIEW';
+  }
   if (
     reviewed.length !== 1 ||
     reviewed[0]!.activeArtifacts.length !== 1 ||
     reviewed[0]!.activeArtifacts[0]!.versionCode !== expectedVersionCode
-  )
+  ) {
     throw new Error('The pending beta review no longer matches the explicitly selected versionCode.');
+  }
   return 'CANCEL_IN_REVIEW_AND_SUBMIT';
 }
 
@@ -114,13 +119,16 @@ export async function reviewPendingOrFailOpen(
 
 async function main(): Promise<number> {
   const flags = process.argv.slice(2);
-  if (flags.length > 1 || (flags.length === 1 && flags[0] !== '--commit-behavior'))
+  if (flags.length > 1 || (flags.length === 1 && flags[0] !== '--commit-behavior')) {
     throw new Error('Only --commit-behavior is supported.');
+  }
   const replacementCode = process.env['REPLACE_BETA_REVIEW_VERSION_CODE'];
   if (replacementCode || flags[0] === '--commit-behavior') {
     const expectedVersionCode = parseExpectedVersionCode(replacementCode ?? '');
     const secret = process.env['GOOGLE_PLAY_SERVICE_ACCOUNT_JSON'];
-    if (!secret) throw new Error('GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not set');
+    if (!secret) {
+      throw new Error('GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not set');
+    }
     const behavior = await authorizeBetaReviewReplacement({
       accessToken: await createAuditAccessToken(secret),
       expectedVersionCode,
@@ -129,19 +137,24 @@ async function main(): Promise<number> {
       console.log(behavior);
     } else {
       console.log(`Manual beta review replacement authorized for versionCode ${expectedVersionCode}.`);
-      if (process.env['GITHUB_OUTPUT'])
+      if (process.env['GITHUB_OUTPUT']) {
         appendFileSync(process.env['GITHUB_OUTPUT'], 'pending=false\nreplacement_authorized=true\n');
+      }
     }
     return 0;
   }
   const decision = await reviewPendingOrFailOpen(async () => {
     const secret = process.env['GOOGLE_PLAY_SERVICE_ACCOUNT_JSON'];
-    if (!secret) throw new Error('GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not set');
+    if (!secret) {
+      throw new Error('GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not set');
+    }
     return checkReviewPending({ accessToken: await createAuditAccessToken(secret) });
   });
   console.log(decision.failedOpen ? `::warning::${decision.reason}` : decision.reason);
   const outputPath = process.env['GITHUB_OUTPUT'];
-  if (outputPath) appendFileSync(outputPath, `pending=${decision.pending}\n`);
+  if (outputPath) {
+    appendFileSync(outputPath, `pending=${decision.pending}\n`);
+  }
   return 0;
 }
 

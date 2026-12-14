@@ -56,14 +56,18 @@ async function fetchText(fetchImpl: typeof fetch, url: string): Promise<string> 
   } catch (error) {
     throw new BundleUnavailableError(`GET ${url} failed: ${error instanceof Error ? error.message : String(error)}`);
   }
-  if (!response.ok) throw new BundleUnavailableError(`GET ${url} answered HTTP ${response.status}.`);
+  if (!response.ok) {
+    throw new BundleUnavailableError(`GET ${url} answered HTTP ${response.status}.`);
+  }
   return response.text();
 }
 
 export async function probeAdminApi(baseUrl: string, fetchImpl: typeof fetch = fetch): Promise<ProbeResult> {
   const page = await fetchText(fetchImpl, `${baseUrl}/dashboard/`);
   const bundleName = /assets\/(index-[A-Za-z0-9_-]+\.js)/.exec(page)?.[1];
-  if (!bundleName) throw new BundleUnavailableError('The dashboard page names no assets/index-*.js bundle.');
+  if (!bundleName) {
+    throw new BundleUnavailableError('The dashboard page names no assets/index-*.js bundle.');
+  }
   const bundleSource = await fetchText(fetchImpl, `${baseUrl}/dashboard/assets/${bundleName}`);
   return { bundleName, missing: missingBundleMarkers(bundleSource) };
 }
@@ -92,7 +96,9 @@ export function formatProbe(probe: ProbeResult): string[] {
 async function main(): Promise<void> {
   const baseUrl = adminBaseUrl(process.env.OTA_BASE_URL || process.env.EXPO_UPDATES_URL || DEFAULT_BASE_URL);
   const probe = await probeAdminApi(baseUrl);
-  for (const line of formatProbe(probe)) console.log(line);
+  for (const line of formatProbe(probe)) {
+    console.log(line);
+  }
   process.exitCode = probe.missing.length === 0 ? 0 : 1;
 }
 

@@ -66,7 +66,9 @@ export async function GET(request: NextRequest) {
   try {
     const session = await getAdmittedServerSession({ method: request.method });
     const viewerChanged = requireExpectedViewer(request, session, VIEWER_POLICY);
-    if (viewerChanged) return viewerChanged;
+    if (viewerChanged) {
+      return viewerChanged;
+    }
 
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -92,7 +94,9 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ controllers: controllerList });
   } catch (error) {
-    if (error instanceof CredentialAuthorityUnavailable) return unavailableCredentialResponse();
+    if (error instanceof CredentialAuthorityUnavailable) {
+      return unavailableCredentialResponse();
+    }
     console.error('Failed to get controllers:', error);
     return NextResponse.json({ error: 'Failed to get controllers' }, { status: 500 });
   }
@@ -106,7 +110,9 @@ export async function POST(request: NextRequest) {
   try {
     const session = await getAdmittedServerSession({ method: request.method });
     const viewerChanged = requireExpectedViewer(request, session, VIEWER_POLICY);
-    if (viewerChanged) return viewerChanged;
+    if (viewerChanged) {
+      return viewerChanged;
+    }
 
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -156,7 +162,9 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
-    if (error instanceof CredentialAuthorityUnavailable) return unavailableCredentialResponse();
+    if (error instanceof CredentialAuthorityUnavailable) {
+      return unavailableCredentialResponse();
+    }
     console.error('Failed to register controller:', error);
     return NextResponse.json({ error: 'Failed to register controller' }, { status: 500 });
   }
@@ -169,7 +177,9 @@ export async function DELETE(request: NextRequest) {
   try {
     const session = await getAdmittedServerSession({ method: request.method });
     const viewerChanged = requireExpectedViewer(request, session, VIEWER_POLICY);
-    if (viewerChanged) return viewerChanged;
+    if (viewerChanged) {
+      return viewerChanged;
+    }
 
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -192,7 +202,9 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    if (error instanceof CredentialAuthorityUnavailable) return unavailableCredentialResponse();
+    if (error instanceof CredentialAuthorityUnavailable) {
+      return unavailableCredentialResponse();
+    }
     console.error('Failed to delete controller:', error);
     return NextResponse.json({ error: 'Failed to delete controller' }, { status: 500 });
   }

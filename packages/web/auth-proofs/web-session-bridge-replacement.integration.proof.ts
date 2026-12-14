@@ -52,7 +52,9 @@ vi.mock('../app/lib/auth/credential-admission.server', async (original) => ({
   ...(await original<typeof import('../app/lib/auth/credential-admission.server')>()),
   admitPresentedWebCredential: async (credential: string) => {
     const result = await readFirstPartySession(environment.database, { kind: 'legacy-jwe', credential, secret });
-    if (result.status === 'unavailable') throw new Error('Owned authority unavailable');
+    if (result.status === 'unavailable') {
+      throw new Error('Owned authority unavailable');
+    }
     return result.status === 'admitted' ? result.session.userId : null;
   },
 }));
@@ -125,7 +127,9 @@ async function bridgedBrowser() {
   const legacy = await legacyLogin();
   const read = await readSession(`${LEGACY}=${legacy.credential}`, 'GET', '', { bridges: true });
   const bridged = bridgedCookieOf(read)?.split(';', 1)[0];
-  if (!bridged) throw new Error('No bridged cookie');
+  if (!bridged) {
+    throw new Error('No bridged cookie');
+  }
   return { ...legacy, bridgedCookie: bridged };
 }
 

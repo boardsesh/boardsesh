@@ -42,7 +42,9 @@ export async function recordMobileSmokeQaFixtures(
       ? applyFixtureOverlay(baseline, options.reference.sha256, options.overlayBytes!, options.reference.overlay)
       : baseline;
     const validated = validateScreenshotFixtureManifest(JSON.parse(previous.get('manifest.json')!.toString()));
-    if (!validated.ok) throw new Error('Invalid original manifest');
+    if (!validated.ok) {
+      throw new Error('Invalid original manifest');
+    }
     const base = validated.manifest;
     if (
       base.upstream !== UPSTREAM ||
@@ -50,8 +52,9 @@ export async function recordMobileSmokeQaFixtures(
       !base.accountUserId ||
       options.email !== base.accountEmail ||
       !options.password
-    )
+    ) {
       throw new Error('Wrong recording account or baseline');
+    }
     mkdirSync(options.outputDirectory);
     const recorder = backendFactory({
       mode: 'record',
@@ -82,8 +85,9 @@ export async function recordMobileSmokeQaFixtures(
         identity.accountUserId !== base.accountUserId ||
         identity.upstream !== UPSTREAM ||
         identity.flow !== 'smoke-fixtures'
-      )
+      ) {
         throw new Error('Authentication did not prove the pinned account');
+      }
       stage = 'Record the exact native smoke requests';
       for (const { operationName, query, variables, response: expectedResponse } of requiredSmokeQaRequests(
         base.accountUserId,
@@ -95,32 +99,38 @@ export async function recordMobileSmokeQaFixtures(
           signal: AbortSignal.timeout(TIMEOUT_MS),
         });
         const actualResponse: unknown = await response.json();
-        if (!response.ok || canonicalJson(actualResponse) !== canonicalJson(expectedResponse))
+        if (!response.ok || canonicalJson(actualResponse) !== canonicalJson(expectedResponse)) {
           throw new Error('Recording query failed');
+        }
       }
-      if (recorder.stats().recorded !== 2 || recorder.stats().redacted !== 0)
+      if (recorder.stats().recorded !== 2 || recorder.stats().redacted !== 0) {
         throw new Error('Expected exactly two safe recordings');
+      }
     } finally {
       await recorder.close();
     }
     stage = 'Verify genuine source bytes and additive import';
     const recordedFiles = new Map<string, Buffer>();
     for (const entry of readdirSync(options.outputDirectory, { recursive: true, withFileTypes: true })) {
-      if (!entry.isFile()) continue;
+      if (!entry.isFile()) {
+        continue;
+      }
       const absolute = join(entry.parentPath, entry.name);
       recordedFiles.set(absolute.slice(options.outputDirectory.length + 1), readFileSync(absolute));
     }
     const source = readScreenshotFixtureManifest(options.outputDirectory);
-    if (!source || source.graphql.length !== 2 || source.static.length !== 0 || recordedFiles.size !== 3)
+    if (!source || source.graphql.length !== 2 || source.static.length !== 0 || recordedFiles.size !== 3) {
       throw new Error('Unexpected recorded files');
+    }
     return importMobileSmokeQaFixtures({ ...options, recordedFiles }).proof;
   } catch {
     throw new SmokeQaRecordingError(`${stage} failed; no recording was approved.`);
   }
 }
 export async function main() {
-  if (process.argv.slice(2).length || !process.env.SMOKE_QA_RECORDING_DIRECTORY)
+  if (process.argv.slice(2).length || !process.env.SMOKE_QA_RECORDING_DIRECTORY) {
     throw new SmokeQaRecordingError('The fixed recording workflow must provide its output directory.');
+  }
   const reference = readFixtureSnapshotReference();
   const baseDirectory = await ensureScreenshotFixtures(reference);
   const proof = await recordMobileSmokeQaFixtures({
@@ -133,7 +143,7 @@ export async function main() {
   });
   console.log(JSON.stringify({ ...proof, nativeSmokePassed: false }));
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   void main().catch((error) => {
     console.error(
       error instanceof SmokeQaRecordingError
@@ -142,3 +152,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
     );
     process.exitCode = 1;
   });
+}

@@ -21,10 +21,14 @@ const workflow = readFileSync(WORKFLOW_PATH, 'utf8');
 function jobBlock(jobId: string): string {
   const lines = workflow.split('\n');
   const start = lines.findIndex((line) => line.trimEnd() === `  ${jobId}:`);
-  if (start === -1) throw new Error(`production-deploy.yml has no \`${jobId}:\` job`);
+  if (start === -1) {
+    throw new Error(`production-deploy.yml has no \`${jobId}:\` job`);
+  }
   const body: string[] = [];
   for (const line of lines.slice(start + 1)) {
-    if (line.trim() !== '' && !line.startsWith('    ')) break;
+    if (line.trim() !== '' && !line.startsWith('    ')) {
+      break;
+    }
     body.push(line);
   }
   return body.join('\n');

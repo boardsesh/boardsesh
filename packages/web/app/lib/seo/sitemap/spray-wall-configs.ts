@@ -143,8 +143,12 @@ async function fetchPublicSprayWallConfigs(): Promise<SitemapSprayWallConfig[]> 
     // A wall with nothing set on it is dropped rather than shipped with a zero
     // count: `resolveClimbSitemapGroups` would skip it anyway, and leaving it in
     // means a future caller has to know that.
-    if (climbCount <= 0) continue;
-    if (!row.sprayWallSlug) continue;
+    if (climbCount <= 0) {
+      continue;
+    }
+    if (!row.sprayWallSlug) {
+      continue;
+    }
 
     configs.push({
       boardType: 'spray',

@@ -172,7 +172,9 @@ describe('receipt and source provenance', () => {
 describe('capture CLI', () => {
   const directories: string[] = [];
   afterEach(() => {
-    for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+    for (const directory of directories.splice(0)) {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it('freezes the baseline in an actual git history before a new build tag exists', () => {
@@ -225,7 +227,9 @@ describe('capture CLI', () => {
 describe('source run resolution CLI', () => {
   const directories: string[] = [];
   afterEach(() => {
-    for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+    for (const directory of directories.splice(0)) {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   function resolveRun(
@@ -335,7 +339,9 @@ process.stdout.write(JSON.stringify(responses[endpoint]));
 describe('validate CLI against git tags', () => {
   const directories: string[] = [];
   afterEach(() => {
-    for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+    for (const directory of directories.splice(0)) {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   function validationFixture() {
@@ -550,7 +556,9 @@ process.stdout.write(process.env.TESTFLIGHT_GH_FIXTURE);
           '-m',
           message,
         );
-      } else fixture.git('remote', 'set-url', 'origin', join(fixture.directory, 'missing-origin'));
+      } else {
+        fixture.git('remote', 'set-url', 'origin', join(fixture.directory, 'missing-origin'));
+      }
       expect(() => fixture.execute(fixture.runPatch)).toThrow();
       expect(fixture.outputs()).toBe('');
     }
@@ -560,9 +568,15 @@ process.stdout.write(process.env.TESTFLIGHT_GH_FIXTURE);
     'refuses a %s without emitting build outputs',
     (mutation) => {
       const fixture = validationFixture();
-      if (mutation === 'moved uploaded tag') fixture.git('tag', '--force', tag('2.7.0', 2), fixture.baselineSha);
-      if (mutation === 'deleted uploaded tag') fixture.git('tag', '--delete', tag('2.7.0', 2));
-      if (mutation === 'moved baseline tag') fixture.git('tag', '--force', tag('2.7.0', 1), fixture.uploadedSha);
+      if (mutation === 'moved uploaded tag') {
+        fixture.git('tag', '--force', tag('2.7.0', 2), fixture.baselineSha);
+      }
+      if (mutation === 'deleted uploaded tag') {
+        fixture.git('tag', '--delete', tag('2.7.0', 2));
+      }
+      if (mutation === 'moved baseline tag') {
+        fixture.git('tag', '--force', tag('2.7.0', 1), fixture.uploadedSha);
+      }
       if (mutation === 'non-ancestor baseline') {
         fixture.git('checkout', '--quiet', '--orphan', 'unrelated-native');
         fixture.commit('unrelated baseline');

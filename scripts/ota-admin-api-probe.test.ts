@@ -15,7 +15,9 @@ function dashboard(bundleSource: string | null, bundleName = 'index-AbC_123-x.js
     if (url === `${BASE}/dashboard/`) {
       return new Response(`<script type="module" src="./assets/${bundleName}"></script>`);
     }
-    if (url === `${BASE}/dashboard/assets/${bundleName}` && bundleSource !== null) return new Response(bundleSource);
+    if (url === `${BASE}/dashboard/assets/${bundleName}` && bundleSource !== null) {
+      return new Response(bundleSource);
+    }
     return new Response('not found', { status: 404 });
   }) as typeof fetch;
 }

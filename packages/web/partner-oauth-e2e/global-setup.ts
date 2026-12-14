@@ -81,13 +81,19 @@ interface ManagedProcess {
 }
 
 function readEnvironmentFile(path: string): Record<string, string> {
-  if (!existsSync(path)) return {};
+  if (!existsSync(path)) {
+    return {};
+  }
   const values: Record<string, string> = {};
   for (const line of readFileSync(path, 'utf8').split(/\r?\n/)) {
     const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
+    if (!trimmed || trimmed.startsWith('#')) {
+      continue;
+    }
     const separator = trimmed.indexOf('=');
-    if (separator <= 0) continue;
+    if (separator <= 0) {
+      continue;
+    }
     values[trimmed.slice(0, separator)] = trimmed.slice(separator + 1);
   }
   return values;
@@ -170,7 +176,9 @@ function signalGroup(processGroup: number, signal: NodeJS.Signals): void {
  * started is still running.
  */
 async function stopProcess({ child }: ManagedProcess): Promise<void> {
-  if (child.pid === undefined) return;
+  if (child.pid === undefined) {
+    return;
+  }
   const processGroup = child.pid;
   const running = child.exitCode === null && child.signalCode === null;
   const exited = running ? once(child, 'exit') : Promise.resolve();
@@ -226,7 +234,9 @@ async function waitUntil(
         throw new Error(`${managed.name} exited while waiting for ${description}. Last lines:\n${logTail(managed)}`);
       }
     }
-    if (await check().catch(() => false)) return;
+    if (await check().catch(() => false)) {
+      return;
+    }
     await new Promise((done) => setTimeout(done, 500));
   }
   throw new Error(
@@ -306,7 +316,9 @@ export async function startPartnerStack(
         const seedOutput = runDatabaseStep(databaseUrl, seedArguments)
           .split('\n')
           .find((line) => line.startsWith(SEED_OUTPUT_PREFIX));
-        if (!seedOutput) throw new Error('The seed step printed no result.');
+        if (!seedOutput) {
+          throw new Error('The seed step printed no result.');
+        }
         seeds[`${browserName}:${scenario}`] = JSON.parse(seedOutput.slice(SEED_OUTPUT_PREFIX.length)) as SeedResult;
       }
     }
@@ -336,7 +348,9 @@ export async function startPartnerStack(
       )
         .split('\n')
         .find((line) => line.startsWith('BROWSER_SESSION_E2E_SEED='));
-      if (!prepared) throw new Error('The disposable credential database did not return its authority receipt.');
+      if (!prepared) {
+        throw new Error('The disposable credential database did not return its authority receipt.');
+      }
       const database = JSON.parse(prepared.slice('BROWSER_SESSION_E2E_SEED='.length)) as BetterAuthDatabase;
       // next dev permits a private HTTP transport only on loopback.
       const backendRelayOrigin = `http://127.0.0.1:${backendPort}`;
@@ -345,7 +359,9 @@ export async function startPartnerStack(
       canonical.backend.BACKEND_PUBLIC_URL = backendRelayOrigin;
     }
     const mailDirectory = join(workDirectory, 'mail');
-    if (mode === 'open') mailSink = await startMailSink(mailDirectory);
+    if (mode === 'open') {
+      mailSink = await startMailSink(mailDirectory);
+    }
     /**
      * `allowlist`: every account is invited, without PostHog. The backend honours
      * an "on" only with a local database, which assertLocalOnly enforces.
@@ -460,8 +476,9 @@ export async function startPartnerStack(
           REDIS_URL: redisUrl,
           READ_REPLICA_URL: '',
         })) {
-          if (resolved[name] !== setting)
+          if (resolved[name] !== setting) {
             throw new Error(`A local override replaced the disposable fixture's ${name}.`);
+          }
         }
       }
     }

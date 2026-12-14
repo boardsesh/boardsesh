@@ -73,10 +73,14 @@ async function measureBody(relativePath: string): Promise<Body> {
   const reds: number[] = [];
   let nearWhite = 0;
   for (let offset = 0; offset < data.length; offset += info.channels) {
-    if (data[offset + 3] <= 200) continue;
+    if (data[offset + 3] <= 200) {
+      continue;
+    }
     luminances.push(relativeLuminance(data[offset], data[offset + 1], data[offset + 2]));
     reds.push(data[offset]);
-    if (data[offset] >= 245 && data[offset + 1] >= 245 && data[offset + 2] >= 245) nearWhite++;
+    if (data[offset] >= 245 && data[offset + 1] >= 245 && data[offset + 2] >= 245) {
+      nearWhite++;
+    }
   }
   luminances.sort((a, b) => a - b);
   reds.sort((a, b) => a - b);

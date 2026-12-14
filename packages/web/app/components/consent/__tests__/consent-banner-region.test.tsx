@@ -97,9 +97,13 @@ beforeEach(() => {
   transport.pendingRegion = null;
   transport.pathname = '/';
   transport.regionRequest.mockReset().mockImplementation(async ({ document }: { document: string }) => {
-    if (document !== GET_CONSENT_REGION) throw new Error('unexpected operation');
+    if (document !== GET_CONSENT_REGION) {
+      throw new Error('unexpected operation');
+    }
     const promptRequired = transport.pendingRegion ? await transport.pendingRegion : transport.region;
-    if (promptRequired instanceof Error) throw promptRequired;
+    if (promptRequired instanceof Error) {
+      throw promptRequired;
+    }
     return {
       consentRegion: {
         countryCode: promptRequired === false ? 'US' : null,
@@ -109,7 +113,9 @@ beforeEach(() => {
     };
   });
   transport.request.mockReset().mockImplementation(async (query: string) => {
-    if (query === GET_MY_ANALYTICS_CONSENT) return { myAnalyticsConsent: null };
+    if (query === GET_MY_ANALYTICS_CONSENT) {
+      return { myAnalyticsConsent: null };
+    }
     throw new Error('unexpected operation');
   });
   cookies = '';
@@ -375,8 +381,9 @@ describe('consent banner by region', () => {
   ])(
     'never confirms %s after resume until a fresh location arrives',
     async (_scenario, storedDefault, settleBeforeResume) => {
-      if (storedDefault)
+      if (storedDefault) {
         cookies = `boardsesh-consent=${serializeConsentCookieValue(createRegionDefaultConsent('web'))}`;
+      }
       let oldAnswer!: (promptRequired: boolean | null) => void;
       let freshAnswer!: (promptRequired: boolean | null) => void;
       transport.pendingRegion = new Promise((resolve) => {
@@ -392,11 +399,12 @@ describe('consent banner by region', () => {
       }
       const view = await renderBanner();
       await waitFor(() => expect(regionLookups()).toBe(1));
-      if (!settleBeforeResume)
+      if (!settleBeforeResume) {
         act(() => {
           fireEvent.focus(window);
           fireEvent.online(window);
         });
+      }
       transport.pendingRegion = new Promise((resolve) => {
         freshAnswer = resolve;
       });
@@ -406,8 +414,11 @@ describe('consent banner by region', () => {
       await waitFor(() => expect(regionLookups()).toBe(2));
       expect(view.getByTestId('analytics-authorized').textContent).toBe('off');
       expect(await sendsAnalytics()).toBe(false);
-      if (storedDefault) expect(consentCookie()).toMatch(/\.region$/);
-      else expect(consentCookie()).toBeUndefined();
+      if (storedDefault) {
+        expect(consentCookie()).toMatch(/\.region$/);
+      } else {
+        expect(consentCookie()).toBeUndefined();
+      }
 
       await act(async () => {
         freshAnswer(true);
@@ -461,7 +472,9 @@ describe('consent banner by region', () => {
   ])(
     'treats Global Privacy Control (%s) as a no outside the prompt regions: no default, no banner',
     async (_source, navigatorGpc, headerGpc) => {
-      if (navigatorGpc) Object.defineProperty(navigator, 'globalPrivacyControl', { value: true, configurable: true });
+      if (navigatorGpc) {
+        Object.defineProperty(navigator, 'globalPrivacyControl', { value: true, configurable: true });
+      }
       transport.headerGpc = headerGpc;
       transport.region = false;
       const view = await renderBanner();

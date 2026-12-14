@@ -53,9 +53,13 @@ export default function FeedbackConversation({
 
   const load = useCallback(
     async (before?: string, quiet = false) => {
-      if (loadingRef.current) return;
+      if (loadingRef.current) {
+        return;
+      }
       loadingRef.current = true;
-      if (!quiet) setLoading(true);
+      if (!quiet) {
+        setLoading(true);
+      }
       try {
         const client = createGraphQLHttpClient(token);
         const pageCount = before ? 1 : loadedPageCount.current;
@@ -68,14 +72,20 @@ export default function FeedbackConversation({
             APP_BUG_REPORT_MESSAGES,
             { input: { reportId: report.id, limit: PAGE_SIZE, before: cursor } },
           );
-          if (!alive.current) return;
+          if (!alive.current) {
+            return;
+          }
           latestPage = response.appBugReportMessages;
           refreshedMessages.push(...latestPage.messages);
           fetchedPages++;
-          if (!latestPage.hasMore || !latestPage.endCursor) break;
+          if (!latestPage.hasMore || !latestPage.endCursor) {
+            break;
+          }
           cursor = latestPage.endCursor;
         }
-        if (!alive.current) return;
+        if (!alive.current) {
+          return;
+        }
         // GitHub comments can be edited or withdrawn. Refresh the loaded window
         // authoritatively so a removed comment cannot survive in this dialog.
         setMessages((current) => mergeMessages(before ? current : [], refreshedMessages));
@@ -84,10 +94,14 @@ export default function FeedbackConversation({
         loadedPageCount.current = before ? loadedPageCount.current + 1 : fetchedPages;
         setLoadError(false);
       } catch {
-        if (alive.current && !quiet) setLoadError(true);
+        if (alive.current && !quiet) {
+          setLoadError(true);
+        }
       } finally {
         loadingRef.current = false;
-        if (alive.current) setLoading(false);
+        if (alive.current) {
+          setLoading(false);
+        }
       }
     },
     [report.id, token],
@@ -97,7 +111,9 @@ export default function FeedbackConversation({
     alive.current = true;
     void load();
     const refresh = () => {
-      if (document.visibilityState === 'visible') void load(undefined, true);
+      if (document.visibilityState === 'visible') {
+        void load(undefined, true);
+      }
     };
     const timer = window.setInterval(refresh, 15_000);
     window.addEventListener('focus', refresh);

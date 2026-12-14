@@ -171,7 +171,9 @@ async function disconnectedClient(helper) {
       });
     });
     client.once('error', (error) => {
-      if (!clientAborted) rejectRequest(error);
+      if (!clientAborted) {
+        rejectRequest(error);
+      }
     });
   });
   await responseClosed;

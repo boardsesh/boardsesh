@@ -140,7 +140,9 @@ vi.mock('@/app/components/climb-front-door/climb-front-door', () => ({ default: 
 
 function requireRedirectError(outcome: unknown) {
   expect(isRedirectError(outcome)).toBe(true);
-  if (!isRedirectError(outcome)) throw new Error('Expected a Next redirect error');
+  if (!isRedirectError(outcome)) {
+    throw new Error('Expected a Next redirect error');
+  }
   return outcome;
 }
 
@@ -240,7 +242,9 @@ describe('resolved alias climb redirects', () => {
 
   it('renders the canonical landing instead of redirecting again', async () => {
     const target = expectedPath();
-    if (!target) throw new Error('Expected canonical URL');
+    if (!target) {
+      throw new Error('Expected canonical URL');
+    }
     const [board_name, layout_id, size_id, set_ids, angle, , climb_uuid] = target.slice(1).split('/');
     const rendered = await pageModule.default({
       params: Promise.resolve({ board_name, layout_id, size_id, set_ids, angle, climb_uuid }),

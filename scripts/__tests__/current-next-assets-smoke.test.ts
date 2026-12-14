@@ -34,7 +34,9 @@ function fixture(override?: (url: URL) => Response | undefined) {
   return vi.fn((url: URL, _init: RequestInit): Promise<Response> => {
     expect(url.origin).toBe(origin);
     const replacement = override?.(url);
-    if (replacement) return Promise.resolve(replacement);
+    if (replacement) {
+      return Promise.resolve(replacement);
+    }
     if (url.pathname.startsWith(chunk)) {
       return Promise.resolve(
         asset(url.pathname.endsWith('.css') ? 'text/css' : 'application/javascript; charset=utf-8'),
@@ -125,8 +127,12 @@ describe('current Next assets deployment smoke', () => {
 
   it('checks the CSS response type and skips CSS fetches when the document has none', async () => {
     const fetchImpl = fixture((url) => {
-      if (url.pathname === '/') return html(document('/').replace(/<link rel="stylesheet"[^>]+>/, ''));
-      if (url.pathname.endsWith('.css')) return asset('text/javascript');
+      if (url.pathname === '/') {
+        return html(document('/').replace(/<link rel="stylesheet"[^>]+>/, ''));
+      }
+      if (url.pathname.endsWith('.css')) {
+        return asset('text/javascript');
+      }
     });
     await expect(checkCurrentNextAssets(origin, release, fetchImpl)).rejects.toThrow(
       'stylesheet has an unexpected MIME',

@@ -269,7 +269,9 @@ describe('the MoonBoard page fits the paged byte budget', () => {
     const worst = (bytesFor('moonboard-masters-2019', 2_000) - bytesFor('moonboard-masters-2019', 1_000)) / 1_000;
 
     for (const layoutKey of MOONBOARD_LAYOUT_KEYS) {
-      if (layoutKey === 'moonboard-masters-2019') continue;
+      if (layoutKey === 'moonboard-masters-2019') {
+        continue;
+      }
       const perUrl = (bytesFor(layoutKey, 2_000) - bytesFor(layoutKey, 1_000)) / 1_000;
       expect(perUrl, `${layoutKey} is wider than masters-2019`).toBeLessThanOrEqual(worst);
     }

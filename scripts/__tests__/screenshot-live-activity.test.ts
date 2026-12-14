@@ -28,7 +28,9 @@ const directory = () => {
   return pathname;
 };
 afterEach(() => {
-  for (const pathname of directories.splice(0)) rmSync(pathname, { recursive: true, force: true });
+  for (const pathname of directories.splice(0)) {
+    rmSync(pathname, { recursive: true, force: true });
+  }
 });
 
 function provenance(): LiveActivityFixture {
@@ -321,8 +323,12 @@ describe('reviewed native Live Activity fixtures', () => {
     const unmodifiedRgb = Buffer.alloc(before.length);
     for (let pixel = 0; pixel < 1110 * 435; pixel++) {
       after.data.copy(unmodifiedRgb, pixel * 3, pixel * 4, pixel * 4 + 3);
-      if (!after.data[pixel * 4 + 3]) transparent++;
-      if (before[pixel * 3] > 3 && after.data[pixel * 4 + 3] !== 255) clippedBorderPixels++;
+      if (!after.data[pixel * 4 + 3]) {
+        transparent++;
+      }
+      if (before[pixel * 3] > 3 && after.data[pixel * 4 + 3] !== 255) {
+        clippedBorderPixels++;
+      }
     }
     expect(unmodifiedRgb.equals(before)).toBe(true);
     expect(clippedBorderPixels).toBe(0);
@@ -395,7 +401,7 @@ describe('reviewed native Live Activity fixtures', () => {
     ).toThrow('Invalid native');
   });
   it('does not turn reviewed controller compatibility into a family fallback or wall-lighting claim', () => {
-    for (const boardFamily of ['kilter', 'moonboard'] as const)
+    for (const boardFamily of ['kilter', 'moonboard'] as const) {
       expect(() =>
         validateLiveActivityFixture(
           {
@@ -407,6 +413,7 @@ describe('reviewed native Live Activity fixtures', () => {
           'en-US',
         ),
       ).toThrow('Invalid native');
+    }
     expect(() =>
       validateLiveActivityFixture(
         {

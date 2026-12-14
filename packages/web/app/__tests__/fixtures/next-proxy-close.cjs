@@ -22,7 +22,9 @@ function awaitMessage(child, type) {
       child.off('exit', exit);
     };
     const receive = (message) => {
-      if (message.type !== type) return;
+      if (message.type !== type) {
+        return;
+      }
       cleanup();
       resolve(message);
     };
@@ -58,19 +60,24 @@ async function runApplication() {
   const responseLimits = new Set();
   const proxyErrors = [];
   process.on('warning', (warning) => {
-    if (warning.name === 'MaxListenersExceededWarning') warnings.push({ count: warning.count, type: warning.type });
+    if (warning.name === 'MaxListenersExceededWarning') {
+      warnings.push({ count: warning.count, type: warning.type });
+    }
   });
   const server = http.createServer((request, response) => {
     const requestUrl = new URL(request.url, 'http://fixture.invalid');
     const scenario = requestUrl.searchParams.get('scenario');
-    if (scenario === 'downstream-error')
+    if (scenario === 'downstream-error') {
       responsesToDestroy.set(Number(requestUrl.searchParams.get('requestId')), new WeakRef(response));
+    }
     references.push(new WeakRef(response));
     responseLimits.add(response.getMaxListeners());
     compression(request, response, () => {});
     // Same compression cleanup and route-resolution adaptation as Next's router.
     response.once('close', () => {
-      if (!response.writableFinished) releaseCompressionStream(response);
+      if (!response.writableFinished) {
+        releaseCompressionStream(response);
+      }
     });
     request.on('error', () => {});
     response.on('error', () => {});
@@ -80,7 +87,9 @@ async function runApplication() {
     proxyRequest(request, response, parse(upstreamOrigin + request.url, true), undefined, undefined, 2000).catch(
       (error) => {
         proxyErrors.push({ scenario, code: error.code || error.name });
-        if (!response.destroyed) response.destroy();
+        if (!response.destroyed) {
+          response.destroy();
+        }
       },
     );
   });
@@ -95,7 +104,11 @@ async function runApplication() {
       global.gc();
     }
     let survivingResponses = 0;
-    for (const reference of references) if (reference.deref()) survivingResponses += 1;
+    for (const reference of references) {
+      if (reference.deref()) {
+        survivingResponses += 1;
+      }
+    }
     process.send({
       type: 'result',
       warnings,
@@ -115,11 +128,12 @@ async function runApplication() {
       responsesToDestroy.get(message.requestId)?.deref()?.destroy(new Error('local downstream reset'));
       responsesToDestroy.delete(message.requestId);
     }
-    if (message.type === 'finish')
+    if (message.type === 'finish') {
       void finish().catch((error) => {
         console.error(error);
         process.exit(1);
       });
+    }
   });
 }
 
@@ -134,7 +148,9 @@ async function requestScenario(port, agent, scenario, requestId, expectedBodies,
     let encoding;
     const chunks = [];
     const finish = (outcome) => {
-      if (finished) return;
+      if (finished) {
+        return;
+      }
       finished = true;
       let bodyMatches = false;
       if (outcome === 'complete' && status === 200) {
@@ -165,8 +181,12 @@ async function requestScenario(port, agent, scenario, requestId, expectedBodies,
         encoding = response.headers['content-encoding'];
         response.on('data', (chunk) => {
           chunks.push(chunk);
-          if (scenario === 'client-midbody') request.destroy();
-          if (scenario === 'upstream-midbody-error') resetUpstreamBody(requestId);
+          if (scenario === 'client-midbody') {
+            request.destroy();
+          }
+          if (scenario === 'upstream-midbody-error') {
+            resetUpstreamBody(requestId);
+          }
         });
         response.on('end', () => finish('complete'));
         response.on('aborted', () => finish('response-aborted'));
@@ -178,7 +198,9 @@ async function requestScenario(port, agent, scenario, requestId, expectedBodies,
       request.destroy();
       finish('timeout');
     });
-    if (scenario === 'client-preheaders') forwardedBodies.set(requestId, () => request.destroy());
+    if (scenario === 'client-preheaders') {
+      forwardedBodies.set(requestId, () => request.destroy());
+    }
     request.end(requestBody);
   });
 }
@@ -206,32 +228,44 @@ async function runController() {
     const requestUrl = new URL(request.url, 'http://fixture.invalid');
     const scenario = requestUrl.searchParams.get('scenario');
     const requestId = Number(requestUrl.searchParams.get('requestId'));
-    if (request.method !== 'POST' || requestUrl.pathname !== '/monitoring') upstreamCounts.pathMismatches += 1;
+    if (request.method !== 'POST' || requestUrl.pathname !== '/monitoring') {
+      upstreamCounts.pathMismatches += 1;
+    }
     const chunks = [];
     request.on('data', (chunk) => chunks.push(chunk));
     request.on('end', () => {
       const body = Buffer.concat(chunks);
       const expectedBody = expectedBodies.get(requestId);
-      if (!expectedBody || !body.equals(expectedBody)) upstreamCounts.bodyMismatches += 1;
-      else if (requestId === 1) upstreamCounts.binaryBodiesVerified += 1;
+      if (!expectedBody || !body.equals(expectedBody)) {
+        upstreamCounts.bodyMismatches += 1;
+      } else if (requestId === 1) {
+        upstreamCounts.binaryBodiesVerified += 1;
+      }
       response.setHeader('Content-Type', 'application/json');
       forwardedBodies.get(requestId)?.();
       forwardedBodies.delete(requestId);
       // Wait without headers until the driver cancels the forwarded request.
-      if (scenario === 'client-preheaders' || scenario === 'downstream-error') return;
+      if (scenario === 'client-preheaders' || scenario === 'downstream-error') {
+        return;
+      }
       if (scenario === 'upstream-preheaders-error') {
         setTimeout(() => response.destroy(new Error('local upstream reset')), 10);
         return;
       }
       let offset = 0;
       function writeChunk() {
-        if (response.destroyed) return;
+        if (response.destroyed) {
+          return;
+        }
         response.write(responseBody.subarray(offset, offset + 32 * 1024));
         offset += 32 * 1024;
-        if (scenario === 'upstream-midbody-error')
+        if (scenario === 'upstream-midbody-error') {
           upstreamBodiesToReset.set(requestId, () => response.destroy(new Error('local upstream body reset')));
-        else if (offset >= responseBody.length) response.end();
-        else setTimeout(writeChunk, 5);
+        } else if (offset >= responseBody.length) {
+          response.end();
+        } else {
+          setTimeout(writeChunk, 5);
+        }
       }
       writeChunk();
     });
@@ -278,10 +312,17 @@ async function runController() {
           );
           if (result.outcome === 'complete' && result.status === 200) {
             stress.completed += 1;
-            if (result.encoding === 'gzip') stress.gzipCompleted += 1;
-            if (result.bodyMatches) stress.bodyMatches += 1;
-          } else if (scenario === 'client-midbody' && result.outcome === 'response-aborted') stress.aborted += 1;
-          else throw new Error(`Unexpected stress outcome: ${JSON.stringify(result)}`);
+            if (result.encoding === 'gzip') {
+              stress.gzipCompleted += 1;
+            }
+            if (result.bodyMatches) {
+              stress.bodyMatches += 1;
+            }
+          } else if (scenario === 'client-midbody' && result.outcome === 'response-aborted') {
+            stress.aborted += 1;
+          } else {
+            throw new Error(`Unexpected stress outcome: ${JSON.stringify(result)}`);
+          }
         }
       }),
     );
@@ -295,8 +336,9 @@ async function runController() {
       'downstream-error',
     ]) {
       const requestId = nextRequest++;
-      if (scenario === 'downstream-error')
+      if (scenario === 'downstream-error') {
         forwardedBodies.set(requestId, () => child.send({ type: 'destroy-response', requestId }));
+      }
       const { outcome, status } = await requestScenario(
         port,
         false,
@@ -315,7 +357,9 @@ async function runController() {
     child.send({ type: 'finish' });
     const measurements = await measured;
     const [exitCode, signal] = await exited;
-    if (exitCode !== 0) throw new Error(`Proxy application exited with ${exitCode} (${signal})`);
+    if (exitCode !== 0) {
+      throw new Error(`Proxy application exited with ${exitCode} (${signal})`);
+    }
     const { type: _messageType, ...application } = measurements;
     console.log(JSON.stringify({ ...application, stress, scenarios, upstream: upstreamCounts }));
   } catch (error) {
@@ -323,7 +367,9 @@ async function runController() {
   } finally {
     clearTimeout(deadline);
     agent.destroy();
-    if (child.connected) child.kill('SIGKILL');
+    if (child.connected) {
+      child.kill('SIGKILL');
+    }
     upstream.closeAllConnections();
     await new Promise((resolve) => upstream.close(resolve));
   }

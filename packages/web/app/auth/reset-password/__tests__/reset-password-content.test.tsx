@@ -49,8 +49,12 @@ import ResetPasswordContent from '../reset-password-content';
 function renderWithParams(token?: string, email?: string) {
   mockSearchParams.delete('token');
   mockSearchParams.delete('email');
-  if (token) mockSearchParams.set('token', token);
-  if (email) mockSearchParams.set('email', email);
+  if (token) {
+    mockSearchParams.set('token', token);
+  }
+  if (email) {
+    mockSearchParams.set('email', email);
+  }
   return render(<ResetPasswordContent />);
 }
 
@@ -58,7 +62,9 @@ function renderWithParams(token?: string, email?: string) {
 // exercise submission directly on the form (covers both Enter and button press).
 function submitForm() {
   const form = document.querySelector('form');
-  if (!form) throw new Error('No form found');
+  if (!form) {
+    throw new Error('No form found');
+  }
   fireEvent.submit(form);
 }
 

@@ -23,17 +23,25 @@ export async function resolveServerTree(
   node: React.ReactNode,
   stopAt: ReadonlySet<unknown> = new Set(),
 ): Promise<React.ReactNode> {
-  if (Array.isArray(node)) return Promise.all(node.map((child) => resolveServerTree(child, stopAt)));
-  if (!React.isValidElement(node)) return node;
+  if (Array.isArray(node)) {
+    return Promise.all(node.map((child) => resolveServerTree(child, stopAt)));
+  }
+  if (!React.isValidElement(node)) {
+    return node;
+  }
 
   const element = node as React.ReactElement<{ children?: React.ReactNode }>;
   if (isAsyncComponent(element.type) && !stopAt.has(element.type)) {
     const produced = await (element.type as (props: unknown) => Promise<unknown>)(element.props);
-    if (React.isValidElement(produced)) return resolveServerTree(produced, stopAt);
+    if (React.isValidElement(produced)) {
+      return resolveServerTree(produced, stopAt);
+    }
     return (produced ?? null) as React.ReactNode;
   }
 
   const { children } = element.props;
-  if (children === undefined) return element;
+  if (children === undefined) {
+    return element;
+  }
   return React.cloneElement(element, undefined, await resolveServerTree(children, stopAt));
 }

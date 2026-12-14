@@ -81,8 +81,12 @@ function buildHolds(): Hold[] {
     const x = BOARD.x + 24 + random() * (BOARD.width - 48);
     const y = BOARD.y + 22 + random() * (BOARD.height - 44);
     // Keep the middle clear for the "?", and the holds apart from each other.
-    if (Math.abs(x - CENTER.x) < 58 && Math.abs(y - CENTER.y) < 62) continue;
-    if (placed.some((point) => Math.hypot(point.x - x, point.y - y) < 34)) continue;
+    if (Math.abs(x - CENTER.x) < 58 && Math.abs(y - CENTER.y) < 62) {
+      continue;
+    }
+    if (placed.some((point) => Math.hypot(point.x - x, point.y - y) < 34)) {
+      continue;
+    }
     placed.push({ x, y });
     const kind = KINDS[holds.length % KINDS.length];
     const lit = holds.length % 3 === 0 ? (LIT_ORDER[holds.length / 3] ?? null) : null;
@@ -94,7 +98,9 @@ function buildHolds(): Hold[] {
 function buildHoles(): { x: number; y: number }[] {
   const holes: { x: number; y: number }[] = [];
   for (let y = BOARD.y + 14; y < BOARD.y + BOARD.height - 8; y += HOLE_SPACING) {
-    for (let x = BOARD.x + 14; x < BOARD.x + BOARD.width - 8; x += HOLE_SPACING) holes.push({ x, y });
+    for (let x = BOARD.x + 14; x < BOARD.x + BOARD.width - 8; x += HOLE_SPACING) {
+      holes.push({ x, y });
+    }
   }
   return holes;
 }

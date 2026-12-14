@@ -4,19 +4,24 @@ const APPLICATION_URL = 'https://androidpublisher.googleapis.com/androidpublishe
 const MAX_APK_BYTES = 256 * 1024 * 1024;
 
 function record(input: unknown): Record<string, unknown> {
-  if (typeof input !== 'object' || input === null || Array.isArray(input))
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
     throw new Error('Invalid generated Play APK metadata.');
+  }
   return input as Record<string, unknown>;
 }
 
 /** A universal APK or the main base split contains the embedded Expo manifest. */
 export function selectGeneratedApkDownload(input: unknown): string {
   const groups = record(input).generatedApks;
-  if (!Array.isArray(groups)) throw new Error('Missing generated Play APKs.');
+  if (!Array.isArray(groups)) {
+    throw new Error('Missing generated Play APKs.');
+  }
   for (const group of groups.map(record)) {
     const candidates: unknown[] = group.generatedUniversalApk ? [group.generatedUniversalApk] : [];
     if (group.generatedSplitApks !== undefined) {
-      if (!Array.isArray(group.generatedSplitApks)) throw new Error('Invalid generated Play APK splits.');
+      if (!Array.isArray(group.generatedSplitApks)) {
+        throw new Error('Invalid generated Play APK splits.');
+      }
       candidates.push(
         ...group.generatedSplitApks
           .map(record)
@@ -24,7 +29,9 @@ export function selectGeneratedApkDownload(input: unknown): string {
       );
     }
     for (const candidate of candidates.map(record)) {
-      if (typeof candidate.downloadId === 'string' && candidate.downloadId.trim()) return candidate.downloadId;
+      if (typeof candidate.downloadId === 'string' && candidate.downloadId.trim()) {
+        return candidate.downloadId;
+      }
     }
   }
   throw new Error('No generated Play APK contains the base module.');
@@ -36,10 +43,12 @@ export async function readGeneratedPlayApk(
   versionCode: string,
   { fetchImpl = fetch, maxBytes = MAX_APK_BYTES }: { fetchImpl?: typeof fetch; maxBytes?: number } = {},
 ): Promise<Uint8Array> {
-  if (!/^[1-9]\d*$/.test(versionCode) || !Number.isSafeInteger(Number(versionCode)))
+  if (!/^[1-9]\d*$/.test(versionCode) || !Number.isSafeInteger(Number(versionCode))) {
     throw new Error('Invalid generated Play APK versionCode.');
-  if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > MAX_APK_BYTES)
+  }
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > MAX_APK_BYTES) {
     throw new Error('Invalid generated Play APK size bound.');
+  }
   const request = async (path: string) => {
     let response: Response;
     try {
@@ -72,7 +81,9 @@ export async function readGeneratedPlayApk(
     await response.body?.cancel().catch(() => {});
     throw new Error('Generated Play APK exceeds its size bound.');
   }
-  if (!response.body) throw new Error('Generated Play APK has no body.');
+  if (!response.body) {
+    throw new Error('Generated Play APK has no body.');
+  }
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let length = 0;
@@ -84,12 +95,18 @@ export async function readGeneratedPlayApk(
       } catch {
         throw new Error('Generated Play APK body read failed.');
       }
-      if (chunk.done) break;
+      if (chunk.done) {
+        break;
+      }
       length += chunk.value.byteLength;
-      if (length > maxBytes) throw new Error('Generated Play APK exceeds its size bound.');
+      if (length > maxBytes) {
+        throw new Error('Generated Play APK exceeds its size bound.');
+      }
       chunks.push(chunk.value);
     }
-    if (length === 0) throw new Error('Generated Play APK is empty.');
+    if (length === 0) {
+      throw new Error('Generated Play APK is empty.');
+    }
     return Buffer.concat(chunks, length);
   } finally {
     await reader.cancel().catch(() => {});

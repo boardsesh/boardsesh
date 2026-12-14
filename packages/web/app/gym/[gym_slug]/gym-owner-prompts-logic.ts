@@ -40,10 +40,20 @@ export function ownerPromptsToShow(input: OwnerPromptsInput): OwnerPromptKey[] {
     return [];
   }
   const prompts: OwnerPromptKey[] = [];
-  if (!input.hasBoards) prompts.push('boards');
-  if (!input.hasHours) prompts.push('hours');
-  if (!input.hasDescription) prompts.push('description');
-  if (!input.hasKiosk) prompts.push('kiosk');
-  if (!input.hasBranding) prompts.push('branding');
+  if (!input.hasBoards) {
+    prompts.push('boards');
+  }
+  if (!input.hasHours) {
+    prompts.push('hours');
+  }
+  if (!input.hasDescription) {
+    prompts.push('description');
+  }
+  if (!input.hasKiosk) {
+    prompts.push('kiosk');
+  }
+  if (!input.hasBranding) {
+    prompts.push('branding');
+  }
   return prompts;
 }

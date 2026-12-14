@@ -28,22 +28,30 @@ export default function ConsentPrompt({ labels, children }: ConsentPromptProps) 
   const pendingOrigin = useRef<HTMLElement | null>(null);
   const previouslyOpen = useRef(false);
   useEffect(() => {
-    if (chromeLess) return;
+    if (chromeLess) {
+      return;
+    }
     if (dialogOpen && !previouslyOpen.current && !ChoicesDialog) {
       pendingOrigin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       pendingCloseRef.current?.focus();
     } else if (!dialogOpen && previouslyOpen.current) {
-      if (pendingOrigin.current?.isConnected) pendingOrigin.current.focus();
+      if (pendingOrigin.current?.isConnected) {
+        pendingOrigin.current.focus();
+      }
       pendingOrigin.current = null;
     }
     previouslyOpen.current = dialogOpen;
   }, [dialogOpen, ChoicesDialog, chromeLess]);
   useEffect(() => {
-    if (!dialogOpen || ChoicesDialog || chromeLess) return;
+    if (!dialogOpen || ChoicesDialog || chromeLess) {
+      return;
+    }
     let mounted = true;
     void loadConsentChoicesDialog()
       .then(({ default: LoadedDialog }) => {
-        if (mounted) setChoicesDialog(() => LoadedDialog);
+        if (mounted) {
+          setChoicesDialog(() => LoadedDialog);
+        }
       })
       .catch(() => {
         /* The existing compact choices stay actionable if the dialog cannot load. */
@@ -60,7 +68,9 @@ export default function ConsentPrompt({ labels, children }: ConsentPromptProps) 
   const pendingDetails = !chromeLess && dialogOpen && !ChoicesDialog;
   const promptShowing = !chromeLess && (region.prompt || !region.settled || pendingDetails);
   useEffect(() => reportPromptShowing(promptShowing), [promptShowing, reportPromptShowing]);
-  if (chromeLess) return null;
+  if (chromeLess) {
+    return null;
+  }
   const choose = (choice: 'granted' | 'denied') => {
     void decide(choice);
     closeChoices();

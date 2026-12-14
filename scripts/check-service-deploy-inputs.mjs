@@ -17,7 +17,9 @@ const toPosix = (filePath) => filePath.split(sep).join(posix.sep);
 const readRepoFile = (repoRoot, relativePath) => readFileSync(join(repoRoot, relativePath), 'utf8');
 
 function listFiles(rootDirectory) {
-  if (!existsSync(rootDirectory)) return [];
+  if (!existsSync(rootDirectory)) {
+    return [];
+  }
 
   const files = [];
   const visit = (directory) => {
@@ -39,15 +41,21 @@ function arraysEqual(left, right) {
 }
 
 function comparePathLists(failures, label, actual, expected) {
-  if (arraysEqual(actual, expected)) return;
+  if (arraysEqual(actual, expected)) {
+    return;
+  }
 
   const actualSet = new Set(actual);
   const expectedSet = new Set(expected);
   const missing = expected.filter((item) => !actualSet.has(item));
   const extra = actual.filter((item) => !expectedSet.has(item));
 
-  if (missing.length > 0) failures.push(`${label}: missing ${missing.join(', ')}`);
-  if (extra.length > 0) failures.push(`${label}: unexpected ${extra.join(', ')}`);
+  if (missing.length > 0) {
+    failures.push(`${label}: missing ${missing.join(', ')}`);
+  }
+  if (extra.length > 0) {
+    failures.push(`${label}: unexpected ${extra.join(', ')}`);
+  }
 }
 
 function requireFileIncludes(failures, repoRoot, relativePath, expectedText, reason) {
@@ -67,7 +75,9 @@ function rejectFilePattern(failures, repoRoot, relativePath, pattern, reason) {
 
 /** Guards `requireFileIncludes`, which throws rather than reports on a missing file. */
 function requireExistingFile(failures, repoRoot, relativePath, reason) {
-  if (existsSync(join(repoRoot, relativePath))) return true;
+  if (existsSync(join(repoRoot, relativePath))) {
+    return true;
+  }
   failures.push(`${relativePath}: missing (${reason})`);
   return false;
 }
@@ -82,7 +92,9 @@ function indexOfInstruction(fileContents, needle) {
   let lineStart = 0;
   for (const line of fileContents.split('\n')) {
     const columnIndex = line.trimStart().startsWith('#') ? -1 : line.indexOf(needle);
-    if (columnIndex !== -1) return lineStart + columnIndex;
+    if (columnIndex !== -1) {
+      return lineStart + columnIndex;
+    }
     lineStart += line.length + 1;
   }
   return -1;
@@ -255,7 +267,9 @@ function requirePnpmWorkspaceInputs(failures, repoRoot) {
       'Dockerfile.sync',
       'packages/db/docker/Dockerfile.dev-db',
     ]) {
-      if (!existsSync(join(repoRoot, dockerfilePath))) continue;
+      if (!existsSync(join(repoRoot, dockerfilePath))) {
+        continue;
+      }
       const dockerfile = readRepoFile(repoRoot, dockerfilePath);
       const installedVersions = [...dockerfile.matchAll(/npm install --global[^\n]*\bpnpm@(\d+\.\d+\.\d+)\b/g)].map(
         (match) => match[1],
@@ -296,7 +310,9 @@ function createServiceDeployInputFailures({ repoRoot = defaultRepoRoot } = {}) {
 
   if (workspaceConfigUsable) {
     for (const dockerfilePath of ['Dockerfile.backend', 'Dockerfile.web', 'Dockerfile.sync']) {
-      if (dockerfilePath === 'Dockerfile.sync' && !existsSync(join(repoRoot, dockerfilePath))) continue;
+      if (dockerfilePath === 'Dockerfile.sync' && !existsSync(join(repoRoot, dockerfilePath))) {
+        continue;
+      }
       requireDockerContextFile(failures, repoRoot, dockerfilePath);
     }
 

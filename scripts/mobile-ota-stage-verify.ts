@@ -21,8 +21,12 @@ export function parseStageVerifyArgs(
   argv: string[],
   serverUrl: string | undefined,
 ): { receiptPath: string; serverUrl: string } {
-  if (!serverUrl) throw new Error('EXPO_UPDATES_URL is required');
-  if (argv.length !== 1 || !argv[0]) throw new Error('Provide one staged receipt path');
+  if (!serverUrl) {
+    throw new Error('EXPO_UPDATES_URL is required');
+  }
+  if (argv.length !== 1 || !argv[0]) {
+    throw new Error('Provide one staged receipt path');
+  }
   return { receiptPath: argv[0], serverUrl };
 }
 
@@ -53,9 +57,13 @@ export async function verifyStagedBranches(
         found = true;
         break;
       }
-      if (attempt < delaysMs.length) await sleepMs(delaysMs[attempt]);
+      if (attempt < delaysMs.length) {
+        await sleepMs(delaysMs[attempt]);
+      }
     }
-    if (!found) throw new Error(`${platform} staged branch is not offered for ${runtimeVersion}: ${detail}`);
+    if (!found) {
+      throw new Error(`${platform} staged branch is not offered for ${runtimeVersion}: ${detail}`);
+    }
     console.log(`${platform} staging update is visible to compatible binaries`);
   }
 }

@@ -132,8 +132,12 @@ export interface DoctorArgs {
 
 function readFlag(argv: string[], name: string): string | null {
   for (let index = 0; index < argv.length; index++) {
-    if (argv[index] === `--${name}`) return argv[index + 1] ?? null;
-    if (argv[index].startsWith(`--${name}=`)) return argv[index].slice(name.length + 3);
+    if (argv[index] === `--${name}`) {
+      return argv[index + 1] ?? null;
+    }
+    if (argv[index].startsWith(`--${name}=`)) {
+      return argv[index].slice(name.length + 3);
+    }
   }
   return null;
 }
@@ -223,9 +227,13 @@ export function resolveProbeRuntimeVersion(
   args: DoctorArgs,
   env: DoctorEnv,
 ): { runtimeVersion: string; source: RuntimeVersionSource } {
-  if (args.runtimeVersion) return { runtimeVersion: args.runtimeVersion, source: 'flag' };
+  if (args.runtimeVersion) {
+    return { runtimeVersion: args.runtimeVersion, source: 'flag' };
+  }
   const fromEnv = env.EXPO_UPDATES_FINGERPRINT_OVERRIDE?.trim();
-  if (fromEnv) return { runtimeVersion: fromEnv, source: 'env' };
+  if (fromEnv) {
+    return { runtimeVersion: fromEnv, source: 'env' };
+  }
   return { runtimeVersion: SWITCH_PROBE_RUNTIME_VERSION, source: 'none' };
 }
 

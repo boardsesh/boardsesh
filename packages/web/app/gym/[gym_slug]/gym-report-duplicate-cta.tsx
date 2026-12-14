@@ -25,7 +25,9 @@ export default function GymReportDuplicateCta(props: GymReportDuplicateCtaProps)
     setFailed(false);
     void Promise.all([import('./gym-report-duplicate-runtime'), import('./gym-interaction-providers')])
       .then(([{ default: Component }, { default: Providers }]) => {
-        if (!mounted.current) return;
+        if (!mounted.current) {
+          return;
+        }
         setRuntime(
           () =>
             function DuplicateRuntime(runtimeProps: GymReportDuplicateCtaProps) {
@@ -38,11 +40,17 @@ export default function GymReportDuplicateCta(props: GymReportDuplicateCtaProps)
         );
       })
       .catch(() => {
-        if (mounted.current) setFailed(true);
+        if (mounted.current) {
+          setFailed(true);
+        }
       });
   };
-  if (session.status !== 'authenticated') return null;
-  if (Runtime) return <Runtime {...props} />;
+  if (session.status !== 'authenticated') {
+    return null;
+  }
+  if (Runtime) {
+    return <Runtime {...props} />;
+  }
   return (
     <Box sx={{ mb: 3 }}>
       <Button

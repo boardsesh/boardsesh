@@ -54,7 +54,9 @@ void test('compatibility requires an explicit opt-in and exact revision schema e
   const reads = [];
   const readGit = (...args) => {
     reads.push(args);
-    if (args[0] === 'diff') throw Object.assign(new Error('schemas differ'), { status: 1 });
+    if (args[0] === 'diff') {
+      throw Object.assign(new Error('schemas differ'), { status: 1 });
+    }
     if (args[0] === 'show') {
       return args[1].startsWith(`${sourceSha}:`)
         ? CLIENT_SCHEMA
@@ -81,8 +83,12 @@ void test('git failures cannot be mistaken for a compatible schema difference', 
   const failure = Object.assign(new Error('missing release revision'), { status: 128 });
   for (const failedOperation of ['cat-file', 'diff', 'show']) {
     const readGit = (operation) => {
-      if (operation === failedOperation) throw failure;
-      if (operation === 'diff') throw Object.assign(new Error('schemas differ'), { status: 1 });
+      if (operation === failedOperation) {
+        throw failure;
+      }
+      if (operation === 'diff') {
+        throw Object.assign(new Error('schemas differ'), { status: 1 });
+      }
       return '';
     };
     await assert.rejects(

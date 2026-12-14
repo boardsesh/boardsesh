@@ -77,7 +77,9 @@ interface ModerationTarget {
 }
 
 function parseCap(input: string): number | null {
-  if (!/^\d+$/.test(input)) return null;
+  if (!/^\d+$/.test(input)) {
+    return null;
+  }
   const cap = Number(input);
   return Number.isInteger(cap) && cap >= 0 && cap <= POSTGRES_INTEGER_MAX ? cap : null;
 }
@@ -125,7 +127,9 @@ function PartnerAppRow({
   }, [app.maxActiveConnections, app.maxNewConnectionsPerDay]);
 
   const save = async () => {
-    if (invalid || saving) return;
+    if (invalid || saving) {
+      return;
+    }
     setSaving(true);
     setError(false);
     setSaved(false);
@@ -352,14 +356,20 @@ export default function PartnerAppsPanel() {
         AdminPartnerAppsQueryResponse,
         AdminPartnerAppsQueryVariables
       >(ADMIN_PARTNER_APPS, { input: { query: query || undefined, limit: PAGE_SIZE, offset } });
-      if (generation !== requestGeneration.current || token !== currentToken.current) return;
+      if (generation !== requestGeneration.current || token !== currentToken.current) {
+        return;
+      }
       setApps(result.adminPartnerApps.apps);
       setTotalCount(result.adminPartnerApps.totalCount);
       setHasMore(result.adminPartnerApps.hasMore);
     } catch {
-      if (generation === requestGeneration.current && token === currentToken.current) setError(true);
+      if (generation === requestGeneration.current && token === currentToken.current) {
+        setError(true);
+      }
     } finally {
-      if (generation === requestGeneration.current && token === currentToken.current) setLoading(false);
+      if (generation === requestGeneration.current && token === currentToken.current) {
+        setLoading(false);
+      }
     }
   }, [token, query, offset]);
 
@@ -405,7 +415,9 @@ export default function PartnerAppsPanel() {
     { reason, developerMessage }: PartnerModerationInput,
   ): Promise<boolean> => {
     // The dialog shows a rejection as an error, so a signed-out page never sits on "saving".
-    if (!token) throw new Error('Not signed in');
+    if (!token) {
+      throw new Error('Not signed in');
+    }
     const client = createGraphQLHttpClient(token);
     let changed: boolean;
     switch (target.action) {
@@ -414,7 +426,9 @@ export default function PartnerAppsPanel() {
           SuspendPartnerAppMutationResponse,
           SuspendPartnerAppMutationVariables
         >(SUSPEND_PARTNER_APP, { input: { clientId: target.app.clientId, reason, developerMessage } });
-        if (suspendPartnerApp.app) replaceApps([suspendPartnerApp.app]);
+        if (suspendPartnerApp.app) {
+          replaceApps([suspendPartnerApp.app]);
+        }
         changed = suspendPartnerApp.changed;
         break;
       }
@@ -423,7 +437,9 @@ export default function PartnerAppsPanel() {
           UnsuspendPartnerAppMutationResponse,
           UnsuspendPartnerAppMutationVariables
         >(UNSUSPEND_PARTNER_APP, { input: { clientId: target.app.clientId, reason, developerMessage } });
-        if (unsuspendPartnerApp.app) replaceApps([unsuspendPartnerApp.app]);
+        if (unsuspendPartnerApp.app) {
+          replaceApps([unsuspendPartnerApp.app]);
+        }
         changed = unsuspendPartnerApp.changed;
         break;
       }
@@ -448,7 +464,9 @@ export default function PartnerAppsPanel() {
       case 'verifyEmail': {
         // The address the dialog showed: the server refuses if the account's address is no longer it.
         const email = target.app.ownerEmail;
-        if (!email) throw new Error('No address to verify');
+        if (!email) {
+          throw new Error('No address to verify');
+        }
         const { verifyPartnerDeveloperEmail } = await client.request<
           VerifyPartnerDeveloperEmailMutationResponse,
           VerifyPartnerDeveloperEmailMutationVariables
@@ -470,7 +488,9 @@ export default function PartnerAppsPanel() {
     } catch (error) {
       // Suspend, ban and verify email need a sign-in from the last few minutes:
       // the console's dialog sends the admin through sign-in and back here.
-      if (classifyConsoleError(error).kind !== 'sign-in-again') throw error;
+      if (classifyConsoleError(error).kind !== 'sign-in-again') {
+        throw error;
+      }
       setModerating(null);
       setSignInAgain(true);
       return;
@@ -483,11 +503,17 @@ export default function PartnerAppsPanel() {
           name,
         }),
       );
-    } else if (!changed) setModerationNotice(t('partnerApps.moderation.unchanged'));
-    else if (target.action === 'suspend') setModerationNotice(t('partnerApps.moderation.suspend.done', { name }));
-    else if (target.action === 'unsuspend') setModerationNotice(t('partnerApps.moderation.unsuspend.done', { name }));
-    else if (target.action === 'ban') setModerationNotice(t('partnerApps.moderation.ban.done', { name }));
-    else setModerationNotice(t('partnerApps.moderation.unban.done', { name }));
+    } else if (!changed) {
+      setModerationNotice(t('partnerApps.moderation.unchanged'));
+    } else if (target.action === 'suspend') {
+      setModerationNotice(t('partnerApps.moderation.suspend.done', { name }));
+    } else if (target.action === 'unsuspend') {
+      setModerationNotice(t('partnerApps.moderation.unsuspend.done', { name }));
+    } else if (target.action === 'ban') {
+      setModerationNotice(t('partnerApps.moderation.ban.done', { name }));
+    } else {
+      setModerationNotice(t('partnerApps.moderation.unban.done', { name }));
+    }
   };
 
   return (

@@ -69,7 +69,9 @@ export function buildSprayLitHoldMarks({
   homography: readonly number[] | null | undefined;
   frames: string | null | undefined;
 }): SprayLitHoldMark[] {
-  if (!frames) return [];
+  if (!frames) {
+    return [];
+  }
 
   // The UNION of every frame, not frame 0. This page is a static render, and
   // `toFlatFrames` is what a static render of a multi-frame climb owes
@@ -79,7 +81,9 @@ export function buildSprayLitHoldMarks({
   // a pre-flattened string), so without this the page and the card it links to
   // would light different holds for the same climb.
   const litHolds = convertLitUpHoldsStringToMap(toFlatFrames(frames, 'spray'), 'spray')[0];
-  if (!litHolds) return [];
+  if (!litHolds) {
+    return [];
+  }
 
   let canonicalToPhoto: Homography;
   try {
@@ -95,7 +99,9 @@ export function buildSprayLitHoldMarks({
 
   for (const hold of holds) {
     const litHold = litHolds[hold.id];
-    if (!litHold) continue;
+    if (!litHold) {
+      continue;
+    }
 
     const [photoX, photoY] = mapPoint(canonicalToPhoto, hold.cx, hold.cy);
     const photoRadius = hold.r * mapRadius(canonicalToPhoto, hold.cx, hold.cy);
@@ -106,8 +112,12 @@ export function buildSprayLitHoldMarks({
     // photograph rather than dropping it, which is worse than not drawing it —
     // a hold that is not on this climb appears to be. Same guard the backend's
     // card renderer applies to the same arithmetic.
-    if (!Number.isFinite(photoX) || !Number.isFinite(photoY)) continue;
-    if (!Number.isFinite(photoRadius) || photoRadius <= 0) continue;
+    if (!Number.isFinite(photoX) || !Number.isFinite(photoY)) {
+      continue;
+    }
+    if (!Number.isFinite(photoRadius) || photoRadius <= 0) {
+      continue;
+    }
 
     marks.push({
       id: hold.id,
@@ -138,7 +148,9 @@ export function buildSprayLitHoldMarks({
  */
 function buildPolygonPoints(hold: SprayWallHoldGeometry, canonicalToPhoto: Homography): string | null {
   const ring = hold.outline;
-  if (!ring || ring.length < 6 || ring.length % 2 !== 0) return null;
+  if (!ring || ring.length < 6 || ring.length % 2 !== 0) {
+    return null;
+  }
 
   const mappedPoints: string[] = [];
   for (let index = 0; index < ring.length; index += 2) {
@@ -147,7 +159,9 @@ function buildPolygonPoints(hold: SprayWallHoldGeometry, canonicalToPhoto: Homog
       hold.cx + ring[index] * hold.r,
       hold.cy + ring[index + 1] * hold.r,
     );
-    if (!Number.isFinite(photoX) || !Number.isFinite(photoY)) return null;
+    if (!Number.isFinite(photoX) || !Number.isFinite(photoY)) {
+      return null;
+    }
     mappedPoints.push(`${roundToTenth(photoX)},${roundToTenth(photoY)}`);
   }
 
@@ -249,7 +263,9 @@ export function resolveSprayWallDrawing({
       fieldColor: art.background === 'hold-cutouts' ? darkFieldColor : null,
     };
   }
-  if (!photoUrl) return null;
+  if (!photoUrl) {
+    return null;
+  }
   return {
     imageUrl: photoUrl,
     frame: resolveSprayPhotoFrame({ photoWidth, photoHeight, boardWidth, boardHeight }),

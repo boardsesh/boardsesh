@@ -149,7 +149,9 @@ function desktopQrUrl(pagePath: string, locale: Locale): string {
  */
 export function gymQrAttributionQuery(searchParams: GymQrSearchParams): string {
   const landing = parseGymQrLanding(searchParams);
-  if (!landing) return '';
+  if (!landing) {
+    return '';
+  }
   const params = new URLSearchParams();
   params.set(GYM_QR_SRC_PARAM, GYM_QR_SRC_VALUE);
   params.set(GYM_QR_MEDIUM_PARAM, landing.medium);
@@ -179,14 +181,18 @@ export function gymRedirectAttributionQuery(searchParams: GymQrSearchParams): st
   for (const param of INBOUND_CAMPAIGN_PARAMS) {
     const requestedValue = searchParams[param];
     const firstValue = Array.isArray(requestedValue) ? requestedValue[0] : requestedValue;
-    if (firstValue !== undefined) requested.set(param, firstValue);
+    if (firstValue !== undefined) {
+      requested.set(param, firstValue);
+    }
   }
   const campaign = parseInboundCampaign(requested.toString());
 
   const redirectParams = new URLSearchParams(gymQrAttributionQuery(searchParams));
   for (const param of INBOUND_CAMPAIGN_PARAMS) {
     const campaignValue = campaign?.[param];
-    if (campaignValue) redirectParams.set(param, campaignValue);
+    if (campaignValue) {
+      redirectParams.set(param, campaignValue);
+    }
   }
 
   const query = redirectParams.toString();

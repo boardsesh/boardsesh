@@ -89,7 +89,9 @@ function parseProject(projectPath: string): PbxObjects {
 
 function findTargets(objects: PbxObjects, targetName: string): Array<{ uuid: string; target: PbxObject }> {
   return Object.entries(objects.PBXNativeTarget).flatMap(([uuid, target]) => {
-    if (uuid.endsWith('_comment') || typeof target === 'string') return [];
+    if (uuid.endsWith('_comment') || typeof target === 'string') {
+      return [];
+    }
     const targetObject = asObject(target, `${targetName} target`);
     return unquote(targetObject.name) === targetName ? [{ uuid, target: targetObject }] : [];
   });
@@ -114,7 +116,9 @@ function targetSourceBuildFiles(objects: PbxObjects, target: PbxObject): PbxObje
   const sourcesPhase = sourcesPhaseReference
     ? asObject(objects.PBXSourcesBuildPhase[sourcesPhaseReference.value], 'build phase')
     : undefined;
-  if (!sourcesPhase) throw new Error('Target has no Sources build phase');
+  if (!sourcesPhase) {
+    throw new Error('Target has no Sources build phase');
+  }
 
   return asReferences(sourcesPhase.files, 'source build files').map((buildFileReference) => {
     return asObject(objects.PBXBuildFile[buildFileReference.value], 'source build file');
@@ -123,7 +127,9 @@ function targetSourceBuildFiles(objects: PbxObjects, target: PbxObject): PbxObje
 
 function sourcePaths(objects: PbxObjects, target: PbxObject): string[] {
   return targetSourceBuildFiles(objects, target).map((buildFile) => {
-    if (typeof buildFile.fileRef !== 'string') throw new Error('Source build file has no file reference');
+    if (typeof buildFile.fileRef !== 'string') {
+      throw new Error('Source build file has no file reference');
+    }
     const fileReference = asObject(objects.PBXFileReference[buildFile.fileRef], 'source file reference');
     return unquote(fileReference.path);
   });
@@ -180,7 +186,9 @@ function seedStaleStrictConcurrencySettings(projectPath: string) {
   const project = xcode.project(projectPath).parseSync();
   const objects = project.hash.project.objects as PbxObjects;
   const [testTarget] = findTargets(objects, TEST_TARGET_NAME);
-  if (!testTarget) throw new Error(`Fixture is missing ${TEST_TARGET_NAME}`);
+  if (!testTarget) {
+    throw new Error(`Fixture is missing ${TEST_TARGET_NAME}`);
+  }
 
   for (const buildSettings of targetBuildSettings(objects, testTarget.target)) {
     buildSettings.OTHER_SWIFT_FLAGS = '"$(inherited) -strict-concurrency=complete -warnings-as-errors"';
@@ -189,11 +197,15 @@ function seedStaleStrictConcurrencySettings(projectPath: string) {
   }
 
   const diagnosticBuildFile = targetSourceBuildFiles(objects, testTarget.target).find((buildFile) => {
-    if (typeof buildFile.fileRef !== 'string') return false;
+    if (typeof buildFile.fileRef !== 'string') {
+      return false;
+    }
     const fileReference = asObject(objects.PBXFileReference[buildFile.fileRef], 'source file reference');
     return unquote(fileReference.path) === TEST_DIAGNOSTICS_PROJECT_PATH;
   });
-  if (!diagnosticBuildFile) throw new Error('Fixture is missing the staged diagnostics source');
+  if (!diagnosticBuildFile) {
+    throw new Error('Fixture is missing the staged diagnostics source');
+  }
   diagnosticBuildFile.settings = { COMPILER_FLAGS: '"-strict-concurrency=complete -warnings-as-errors"' };
 
   writeFileSync(projectPath, project.writeSync());

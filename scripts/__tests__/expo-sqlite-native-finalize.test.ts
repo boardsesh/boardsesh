@@ -41,7 +41,9 @@ describe('Expo vendored native SQLite finalization', () => {
   }, 130_000);
 
   afterAll(async () => {
-    if (temporaryDirectory) await rm(temporaryDirectory, { recursive: true, force: true });
+    if (temporaryDirectory) {
+      await rm(temporaryDirectory, { recursive: true, force: true });
+    }
   });
 
   it.each([

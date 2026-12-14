@@ -45,7 +45,9 @@ async function send(path: string, init: RequestInit): Promise<AccountSecurityAns
 
 async function withBridgeRetry(request: () => Promise<AccountSecurityAnswer>): Promise<AccountSecurityAnswer> {
   const first = await request();
-  if (first.httpStatus !== 403 || first.body.outcome !== 'canonical_session_required') return first;
+  if (first.httpStatus !== 403 || first.body.outcome !== 'canonical_session_required') {
+    return first;
+  }
   await bridgeLegacyBrowserSession();
   return request();
 }

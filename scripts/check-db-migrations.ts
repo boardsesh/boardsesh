@@ -100,7 +100,9 @@ export function checkTree(state: TreeState, newTags: ReadonlySet<string> = new S
   // `collision` instead, which carries the actionable message.
   for (const index of duplicateIndexes(filenames)) {
     const newAtIndex = migrationFiles(filenames).filter((file) => file.index === index && newTags.has(file.tag));
-    if (newAtIndex.length < 2) continue;
+    if (newAtIndex.length < 2) {
+      continue;
+    }
     problems.push({
       kind: 'duplicate-index',
       message:
@@ -110,7 +112,9 @@ export function checkTree(state: TreeState, newTags: ReadonlySet<string> = new S
   }
 
   for (const entry of journal.entries) {
-    if (!newTags.has(entry.tag)) continue;
+    if (!newTags.has(entry.tag)) {
+      continue;
+    }
     if (migrationIndex(entry.tag) !== entry.idx) {
       problems.push({
         kind: 'tag-index-mismatch',
@@ -130,7 +134,9 @@ export function checkTree(state: TreeState, newTags: ReadonlySet<string> = new S
 export function checkAgainstBase(base: TreeState, head: TreeState): Problem[] {
   const problems: Problem[] = [];
   const added = addedMigrations(base.filenames, head.filenames);
-  if (added.length === 0) return problems;
+  if (added.length === 0) {
+    return problems;
+  }
 
   const baseNextFree = nextFreeIndex(base.journal, base.filenames);
   for (const file of added) {
@@ -147,7 +153,9 @@ export function checkAgainstBase(base: TreeState, head: TreeState): Problem[] {
   const baseMaxWhen = maxWhen(base.journal);
   const addedTags = new Set(added.map((file) => file.tag));
   for (const entry of head.journal.entries) {
-    if (!addedTags.has(entry.tag)) continue;
+    if (!addedTags.has(entry.tag)) {
+      continue;
+    }
     if (entry.when <= baseMaxWhen) {
       problems.push({
         kind: 'stale-when',
@@ -220,7 +228,9 @@ export function parseArgs(argv: readonly string[]): Options {
         break;
       case '--base': {
         const value = argv[index + 1];
-        if (value === undefined) throw new Error('missing value for --base');
+        if (value === undefined) {
+          throw new Error('missing value for --base');
+        }
         options.base = value;
         index += 1;
         break;
@@ -230,7 +240,9 @@ export function parseArgs(argv: readonly string[]): Options {
         break;
       case '--repo': {
         const value = argv[index + 1];
-        if (value === undefined) throw new Error('missing value for --repo');
+        if (value === undefined) {
+          throw new Error('missing value for --repo');
+        }
         options.repo = value;
         index += 1;
         break;

@@ -59,7 +59,9 @@ function harness() {
 }
 afterEach(() => {
   vi.useRealTimers();
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 describe('auth-drop operator flow', () => {
@@ -84,9 +86,15 @@ describe('auth-drop operator flow', () => {
     'refuses %s before acquiring firmware ownership',
     async (failure) => {
       const current = harness();
-      if (failure === 'busy') current.snapshot.boards[0].connections = 1;
-      if (failure === 'old-firmware') delete current.snapshot.boards[0].activeConnections;
-      if (failure === 'wrong-board') current.snapshot.boards = [];
+      if (failure === 'busy') {
+        current.snapshot.boards[0].connections = 1;
+      }
+      if (failure === 'old-firmware') {
+        delete current.snapshot.boards[0].activeConnections;
+      }
+      if (failure === 'wrong-board') {
+        current.snapshot.boards = [];
+      }
       const confirm = vi.fn();
       await expect(runAuthDrop(current.fixture, BOARD_UUID, current.evidence, confirm, vi.fn())).rejects.toThrow();
       expect(current.fixture.start).not.toHaveBeenCalled();

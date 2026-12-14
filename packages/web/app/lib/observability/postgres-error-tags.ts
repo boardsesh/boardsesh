@@ -55,7 +55,9 @@ type ErrorWithCause = {
 };
 
 function asErrorWithCause(candidate: unknown): ErrorWithCause | null {
-  if ((typeof candidate !== 'object' && typeof candidate !== 'function') || candidate === null) return null;
+  if ((typeof candidate !== 'object' && typeof candidate !== 'function') || candidate === null) {
+    return null;
+  }
   return candidate as ErrorWithCause;
 }
 
@@ -69,7 +71,9 @@ export function findPostgresErrorCode(error: unknown): string | null {
   let candidate = asErrorWithCause(error);
 
   for (let depth = 0; candidate && depth < MAX_CAUSE_DEPTH; depth += 1) {
-    if (visited.has(candidate)) return null;
+    if (visited.has(candidate)) {
+      return null;
+    }
     visited.add(candidate);
 
     if (
@@ -90,7 +94,9 @@ export function tagPostgresError(event: ErrorEvent, hint: EventHint): ErrorEvent
 export function tagPostgresError(event: Event, hint: EventHint): Event;
 export function tagPostgresError(event: Event, hint: EventHint): Event {
   const postgresErrorCode = findPostgresErrorCode(hint.originalException);
-  if (!postgresErrorCode) return event;
+  if (!postgresErrorCode) {
+    return event;
+  }
 
   return {
     ...event,

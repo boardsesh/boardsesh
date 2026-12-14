@@ -7,7 +7,9 @@ export function resolveShellStaticAssetUrl(
   logicalPath: ShellStaticAssetPath,
   baseUrl: string | undefined = process.env.NEXT_PUBLIC_STATIC_ASSET_BASE_URL,
 ): string {
-  if (!baseUrl) return logicalPath;
+  if (!baseUrl) {
+    return logicalPath;
+  }
   const shellCatalog: Readonly<Record<string, string>> = STATIC_SHELL_ASSET_OBJECT_KEYS;
   const objectKey = shellCatalog[logicalPath];
   if (!objectKey) {

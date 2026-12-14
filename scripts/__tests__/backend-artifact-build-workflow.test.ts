@@ -152,8 +152,9 @@ if (command === 'git') {
   else console.log(scenario.changedBaseline ? 'sha256:' + 'e'.repeat(64) : process.env.EXPECTED_CURRENT_DIGEST);
 } else process.exit(99);
 `;
-  for (const command of ['git', 'gh', 'docker'])
+  for (const command of ['git', 'gh', 'docker']) {
     writeFileSync(join(fixtureDirectory, command), fakeCommand, { mode: 0o700 });
+  }
   try {
     const result = spawnSync(process.execPath, ['--input-type=module', '-e', promotionScript], {
       encoding: 'utf8',

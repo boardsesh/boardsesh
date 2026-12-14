@@ -87,7 +87,9 @@ const fontGradeSx = {
  */
 export default function GradeTile({ difficulty, boardName, size = 'hero' }: GradeTileProps) {
   const vGrade = formatVGrade(difficulty, boardName);
-  if (!vGrade) return null;
+  if (!vGrade) {
+    return null;
+  }
 
   const gradeColor = getGradeColor(difficulty) ?? DEFAULT_GRADE_COLOR;
   if (size === 'compact') {

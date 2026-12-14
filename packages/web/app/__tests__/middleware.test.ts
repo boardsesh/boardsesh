@@ -458,9 +458,15 @@ describe('middleware matcher config', () => {
   // page-routes regex tested anchored end-to-end.
   function isMatchedByConfig(pathname: string): boolean {
     const [v1Prefix, authPrefix, wsAuthExact, pageRoutesRegex] = config.matcher;
-    if (pathname.startsWith(v1Prefix.replace(':path*', ''))) return true;
-    if (pathname.startsWith(authPrefix.replace(':path*', ''))) return true;
-    if (pathname === wsAuthExact) return true;
+    if (pathname.startsWith(v1Prefix.replace(':path*', ''))) {
+      return true;
+    }
+    if (pathname.startsWith(authPrefix.replace(':path*', ''))) {
+      return true;
+    }
+    if (pathname === wsAuthExact) {
+      return true;
+    }
     return new RegExp(`^${pageRoutesRegex}$`).test(pathname);
   }
 
@@ -609,10 +615,16 @@ describe('middleware Expo web carve-out', () => {
   });
 
   afterEach(() => {
-    if (originalExpoWebFlag === undefined) delete process.env.BOARDSESH_WEB;
-    else process.env.BOARDSESH_WEB = originalExpoWebFlag;
-    if (originalNextAuthUrl === undefined) delete process.env.NEXTAUTH_URL;
-    else process.env.NEXTAUTH_URL = originalNextAuthUrl;
+    if (originalExpoWebFlag === undefined) {
+      delete process.env.BOARDSESH_WEB;
+    } else {
+      process.env.BOARDSESH_WEB = originalExpoWebFlag;
+    }
+    if (originalNextAuthUrl === undefined) {
+      delete process.env.NEXTAUTH_URL;
+    } else {
+      process.env.NEXTAUTH_URL = originalNextAuthUrl;
+    }
   });
 
   it.each(['/app', '/app/(tabs)/climbs', '/APP/play'])('keeps %s on the unprefixed path', (path) => {
@@ -666,11 +678,17 @@ describe('middleware Expo web support namespace carve-out', () => {
   });
 
   afterEach(() => {
-    if (originalExpoWebFlag === undefined) delete process.env.BOARDSESH_WEB;
-    else process.env.BOARDSESH_WEB = originalExpoWebFlag;
+    if (originalExpoWebFlag === undefined) {
+      delete process.env.BOARDSESH_WEB;
+    } else {
+      process.env.BOARDSESH_WEB = originalExpoWebFlag;
+    }
 
-    if (originalExpoWebOrigin === undefined) delete process.env.BOARDSESH_EXPO_WEB_ORIGIN;
-    else process.env.BOARDSESH_EXPO_WEB_ORIGIN = originalExpoWebOrigin;
+    if (originalExpoWebOrigin === undefined) {
+      delete process.env.BOARDSESH_EXPO_WEB_ORIGIN;
+    } else {
+      process.env.BOARDSESH_EXPO_WEB_ORIGIN = originalExpoWebOrigin;
+    }
   });
 
   it.each([
@@ -697,11 +715,17 @@ describe('middleware Expo web support namespace carve-out', () => {
     ['missing web flag', undefined, 'http://localhost:8082'],
     ['missing proxy origin', '1', undefined],
   ])('preserves locale handling with %s', (_scenario, webFlag, proxyOrigin) => {
-    if (webFlag === undefined) delete process.env.BOARDSESH_WEB;
-    else process.env.BOARDSESH_WEB = webFlag;
+    if (webFlag === undefined) {
+      delete process.env.BOARDSESH_WEB;
+    } else {
+      process.env.BOARDSESH_WEB = webFlag;
+    }
 
-    if (proxyOrigin === undefined) delete process.env.BOARDSESH_EXPO_WEB_ORIGIN;
-    else process.env.BOARDSESH_EXPO_WEB_ORIGIN = proxyOrigin;
+    if (proxyOrigin === undefined) {
+      delete process.env.BOARDSESH_EXPO_WEB_ORIGIN;
+    } else {
+      process.env.BOARDSESH_EXPO_WEB_ORIGIN = proxyOrigin;
+    }
 
     const request = makeRequest('/assets');
     request.cookies.set(LOCALE_COOKIE, 'es');
@@ -786,7 +810,9 @@ describe('middleware cache headers on climb view pages', () => {
   it.each(requestVariants)('protects HTML, Flight, prefetch and query variants %s', (search, headers) => {
     for (const path of [SLUG_VIEW, NAMED_VIEW]) {
       const request = makeRequest(`/fr${path}${search}`);
-      for (const [name, content] of Object.entries(headers)) request.headers.set(name, content);
+      for (const [name, content] of Object.entries(headers)) {
+        request.headers.set(name, content);
+      }
       expectPrivate(middleware(request));
     }
   });
@@ -1139,7 +1165,9 @@ describe('English-only app guide routing', () => {
 
 function makeCorsRequest(url: string, options: { origin?: string; method?: string } = {}): NextRequest {
   const headers = new Headers();
-  if (options.origin) headers.set('origin', options.origin);
+  if (options.origin) {
+    headers.set('origin', options.origin);
+  }
   return new NextRequest(new URL(url, 'http://localhost:3000'), { method: options.method ?? 'GET', headers });
 }
 

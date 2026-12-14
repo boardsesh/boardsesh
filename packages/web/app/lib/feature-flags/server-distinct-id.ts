@@ -23,7 +23,9 @@ export async function getPosthogDistinctId(): Promise<string | null> {
     return session?.user?.id ?? null;
   } catch (error) {
     // This only picks an analytics label, so an outage must not fail the page.
-    if (error instanceof CredentialAuthorityUnavailable) return null;
+    if (error instanceof CredentialAuthorityUnavailable) {
+      return null;
+    }
     throw error;
   }
 }

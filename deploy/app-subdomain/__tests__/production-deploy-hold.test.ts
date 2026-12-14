@@ -35,10 +35,14 @@ const APP_CHANGED = "needs.detect-changes.outputs.app_changed == 'true'";
 function jobBlock(jobId: string): string {
   const lines = workflow.split('\n');
   const start = lines.findIndex((line) => line.trimEnd() === `  ${jobId}:`);
-  if (start === -1) throw new Error(`production-deploy.yml has no \`${jobId}:\` job`);
+  if (start === -1) {
+    throw new Error(`production-deploy.yml has no \`${jobId}:\` job`);
+  }
   const body: string[] = [];
   for (const line of lines.slice(start + 1)) {
-    if (line.trim() !== '' && !line.startsWith('    ')) break;
+    if (line.trim() !== '' && !line.startsWith('    ')) {
+      break;
+    }
     body.push(line);
   }
   return body.join('\n');
@@ -59,7 +63,9 @@ function jobCondition(jobId: string): string | undefined {
 function jobRunScript(jobId: string): string {
   const block = jobBlock(jobId);
   const marker = block.indexOf('run: |');
-  if (marker === -1) throw new Error(`production-deploy.yml's \`${jobId}:\` job has no \`run: |\` step`);
+  if (marker === -1) {
+    throw new Error(`production-deploy.yml's \`${jobId}:\` job has no \`run: |\` step`);
+  }
   return block.slice(marker + 'run: |'.length);
 }
 

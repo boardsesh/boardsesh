@@ -26,7 +26,9 @@ function mappingEntry(source: string, key: string, indentation: number): string 
   let endIndex = lines.length;
   for (let lineIndex = startIndex + 1; lineIndex < lines.length; lineIndex += 1) {
     const line = lines[lineIndex];
-    if (!line.trim() || line.trimStart().startsWith('#')) continue;
+    if (!line.trim() || line.trimStart().startsWith('#')) {
+      continue;
+    }
     const lineIndentation = line.length - line.trimStart().length;
     if (lineIndentation <= indentation) {
       endIndex = lineIndex;
@@ -69,14 +71,20 @@ function workspaceClosure(rootPackageNames: string[]): string[] {
   const pendingPackageNames = [...rootPackageNames];
   while (pendingPackageNames.length > 0) {
     const packageName = pendingPackageNames.pop();
-    if (packageName === undefined || visitedPackageNames.has(packageName)) continue;
+    if (packageName === undefined || visitedPackageNames.has(packageName)) {
+      continue;
+    }
     visitedPackageNames.add(packageName);
 
     const workspace = workspacesByName.get(packageName);
-    if (!workspace) throw new Error(`${packageName} is not a root workspace`);
+    if (!workspace) {
+      throw new Error(`${packageName} is not a root workspace`);
+    }
     for (const field of dependencyFields) {
       for (const dependencyName of Object.keys(workspace.packageJson[field] ?? {})) {
-        if (workspacesByName.has(dependencyName)) pendingPackageNames.push(dependencyName);
+        if (workspacesByName.has(dependencyName)) {
+          pendingPackageNames.push(dependencyName);
+        }
       }
     }
   }

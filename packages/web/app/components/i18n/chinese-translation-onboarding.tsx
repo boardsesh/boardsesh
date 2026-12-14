@@ -8,6 +8,8 @@ import ChineseTranslationWelcome from './chinese-translation-welcome';
 
 export default function ChineseTranslationOnboarding({ consentRegion }: { consentRegion: ConsentRegionPromptState }) {
   const { i18n, t } = useTranslation('common');
-  if (!isChineseTranslationLocale(i18n.language)) return null;
+  if (!isChineseTranslationLocale(i18n.language)) {
+    return null;
+  }
   return <ChineseTranslationWelcome labels={getChineseTranslationLabels(t)} consentRegion={consentRegion} />;
 }

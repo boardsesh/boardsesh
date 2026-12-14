@@ -61,14 +61,20 @@ export default function GymBoardEditor({ boardUuid, onBack, onSaved, onDirtyChan
     try {
       const client = createGraphQLHttpClient(activeToken);
       const response = await client.request<GetBoardQueryResponse, GetBoardQueryVariables>(GET_BOARD, { boardUuid });
-      if (requestGeneration !== requestGenerationRef.current) return;
+      if (requestGeneration !== requestGenerationRef.current) {
+        return;
+      }
       setLoadedBoard({ board: response.board ?? null, viewerUserId });
     } catch (error) {
-      if (requestGeneration !== requestGenerationRef.current) return;
+      if (requestGeneration !== requestGenerationRef.current) {
+        return;
+      }
       console.error('Failed to load board for editing:', error);
       setLoadFailed(true);
     } finally {
-      if (requestGeneration === requestGenerationRef.current) setIsLoading(false);
+      if (requestGeneration === requestGenerationRef.current) {
+        setIsLoading(false);
+      }
     }
   }, [boardUuid, viewerUserId]);
 
@@ -97,46 +103,68 @@ export default function GymBoardEditor({ boardUuid, onBack, onSaved, onDirtyChan
     };
   }, []);
 
+  const renderBoardEditor = () => {
+    if (isLoading) {
+      return (
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'center',
+            py: 4,
+          }}
+        >
+          <CircularProgress />
+        </Box>
+      );
+    }
+    if (loadFailed) {
+      return (
+        <Box>
+          <Typography color="error">{t('manage.boards.editLoadError')}</Typography>
+          <Button onClick={() => void fetchBoard()}>{tGyms('create.retry')}</Button>
+        </Box>
+      );
+    }
+    if (!board) {
+      return <Typography color="error">{tBoards('mobile.edit.notFound')}</Typography>;
+    }
+    if (!board.canEdit) {
+      return <Typography color="error">{tBoards('mobile.edit.noAccess')}</Typography>;
+    }
+    return (
+      <EditBoardForm
+        key={board.uuid}
+        board={board}
+        onSuccess={(updatedBoard) => {
+          if (!isMountedRef.current || viewerUserIdRef.current !== viewerUserId) {
+            return;
+          }
+          onSaved(updatedBoard);
+          router.refresh();
+        }}
+        onCancel={onBack}
+        onDirtyChange={handleDirtyChange}
+        onSavingChange={setIsSaving}
+      />
+    );
+  };
   return (
     <Box>
       <Button
         startIcon={<ArrowBackOutlined />}
         disabled={isSaving}
         onClick={() => {
-          if (isDirty) setDiscardOpen(true);
-          else onBack();
+          if (isDirty) {
+            setDiscardOpen(true);
+          } else {
+            onBack();
+          }
         }}
         sx={{ mb: 2, textTransform: 'none' }}
       >
         {t('manage.boards.back')}
       </Button>
-      {isLoading ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-          <CircularProgress />
-        </Box>
-      ) : loadFailed ? (
-        <Box>
-          <Typography color="error">{t('manage.boards.editLoadError')}</Typography>
-          <Button onClick={() => void fetchBoard()}>{tGyms('create.retry')}</Button>
-        </Box>
-      ) : !board ? (
-        <Typography color="error">{tBoards('mobile.edit.notFound')}</Typography>
-      ) : !board.canEdit ? (
-        <Typography color="error">{tBoards('mobile.edit.noAccess')}</Typography>
-      ) : (
-        <EditBoardForm
-          key={board.uuid}
-          board={board}
-          onSuccess={(updatedBoard) => {
-            if (!isMountedRef.current || viewerUserIdRef.current !== viewerUserId) return;
-            onSaved(updatedBoard);
-            router.refresh();
-          }}
-          onCancel={onBack}
-          onDirtyChange={handleDirtyChange}
-          onSavingChange={setIsSaving}
-        />
-      )}
+      {renderBoardEditor()}
       <ConfirmDialog
         open={discardOpen}
         title={tBoards('boardForm.edit.discardTitle')}

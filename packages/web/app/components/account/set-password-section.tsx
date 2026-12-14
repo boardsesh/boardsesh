@@ -99,7 +99,9 @@ export default function SetPasswordSection({
       setConfirmError('');
     }
 
-    if (hasError) return;
+    if (hasError) {
+      return;
+    }
 
     try {
       setSaving(true);
@@ -166,7 +168,9 @@ export default function SetPasswordSection({
         return;
       }
       // The page is moving to another account and reloads.
-      if (isSessionSuperseded(error)) return;
+      if (isSessionSuperseded(error)) {
+        return;
+      }
       if (isReloadRequired(error)) {
         setNotice('reload');
         return;
@@ -236,7 +240,9 @@ export default function SetPasswordSection({
             value={password}
             onChange={(e) => {
               setPassword(e.target.value);
-              if (passwordError) setPasswordError('');
+              if (passwordError) {
+                setPasswordError('');
+              }
             }}
             error={!!passwordError}
             helperText={passwordError}
@@ -262,7 +268,9 @@ export default function SetPasswordSection({
             value={confirmPassword}
             onChange={(e) => {
               setConfirmPassword(e.target.value);
-              if (confirmError) setConfirmError('');
+              if (confirmError) {
+                setConfirmError('');
+              }
             }}
             error={!!confirmError}
             helperText={confirmError}

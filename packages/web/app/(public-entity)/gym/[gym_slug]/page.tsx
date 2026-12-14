@@ -160,7 +160,9 @@ const fetchGymBoards = cache(async (gymUuid: string, token: string | undefined):
 });
 
 async function visibleGymBoards(boards: UserBoard[]): Promise<UserBoard[]> {
-  if (boards.every((board) => isBoardConfigVisible(board))) return boards;
+  if (boards.every((board) => isBoardConfigVisible(board))) {
+    return boards;
+  }
   const flags = await getBoardVisibilityFlags();
   return boards.filter((board) => isBoardConfigVisible(board, flags));
 }
@@ -213,7 +215,9 @@ async function fetchGymSprayWalls(gymUuid: string, token: string | undefined): P
  * unlisted wall is handed out.
  */
 function sprayWallHref(sprayWall: GymSprayWallListing, gymSlug: Gym['slug']): string {
-  if (sprayWall.board.slug) return `/b/${sprayWall.board.slug}`;
+  if (sprayWall.board.slug) {
+    return `/b/${sprayWall.board.slug}`;
+  }
   if (process.env.NODE_ENV === 'development') {
     console.warn(`gym spray wall ${sprayWall.uuid} has no board slug; linking to the gym instead`);
   }
@@ -292,9 +296,11 @@ async function buildGymShareCard(
   const labels = boardTypes.map(boardTypeLabel);
 
   let generated: string;
-  if (labels.length === 0) generated = t('gymPage.ogDescriptionNoBoards');
-  else if (labels.length === 1) generated = t('gymPage.ogDescriptionOneType', { board: labels[0], gymName: gym.name });
-  else {
+  if (labels.length === 0) {
+    generated = t('gymPage.ogDescriptionNoBoards');
+  } else if (labels.length === 1) {
+    generated = t('gymPage.ogDescriptionOneType', { board: labels[0], gymName: gym.name });
+  } else {
     const boardList = new Intl.ListFormat(locale, { type: 'conjunction' }).format(labels);
     generated = t('gymPage.ogDescriptionManyTypes', { boards: boardList, gymName: gym.name });
   }

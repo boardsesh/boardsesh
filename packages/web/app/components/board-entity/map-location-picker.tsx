@@ -66,7 +66,9 @@ export default function MapLocationPicker({ latitude, longitude, onChange }: Map
     (lat: number, lng: number) => {
       const L = leafletRef.current;
       const map = mapRef.current;
-      if (!L || !map) return;
+      if (!L || !map) {
+        return;
+      }
 
       if (markerRef.current) {
         markerRef.current.setLatLng([lat, lng]);
@@ -82,7 +84,9 @@ export default function MapLocationPicker({ latitude, longitude, onChange }: Map
         const marker = L.marker([lat, lng], { icon, draggable: true }).addTo(map);
         markerRef.current = marker;
         marker.on('dragend', () => {
-          if (mapRef.current !== map || markerRef.current !== marker) return;
+          if (mapRef.current !== map || markerRef.current !== marker) {
+            return;
+          }
           cancelAddressSearch();
           const pos = marker.getLatLng();
           onChangeRef.current(Math.round(pos.lat * 1000000) / 1000000, Math.round(pos.lng * 1000000) / 1000000);
@@ -94,7 +98,9 @@ export default function MapLocationPicker({ latitude, longitude, onChange }: Map
 
   // Initialize map once the accordion is expanded
   useEffect(() => {
-    if (!expanded || !containerRef.current) return;
+    if (!expanded || !containerRef.current) {
+      return;
+    }
     const container = containerRef.current;
     let disposed = false;
     let ownedMap: LeafletMap | null = null;
@@ -103,7 +109,9 @@ export default function MapLocationPicker({ latitude, longitude, onChange }: Map
     void Promise.all([import('leaflet'), import('leaflet/dist/leaflet.css')]).then(([L]) => {
       // A collapsed accordion or StrictMode cleanup may have happened while
       // Leaflet loaded. Only this effect's live instance may claim its element.
-      if (disposed || containerRef.current !== container) return;
+      if (disposed || containerRef.current !== container) {
+        return;
+      }
 
       const { latitude, longitude, userCoords } = locationRef.current;
       const hasCoords = latitude != null && longitude != null;
@@ -139,7 +147,9 @@ export default function MapLocationPicker({ latitude, longitude, onChange }: Map
 
       // Click to place/move marker
       map.on('click', (e: { latlng: { lat: number; lng: number } }) => {
-        if (disposed || mapRef.current !== map) return;
+        if (disposed || mapRef.current !== map) {
+          return;
+        }
         cancelAddressSearch();
         const lat = Math.round(e.latlng.lat * 1000000) / 1000000;
         const lng = Math.round(e.latlng.lng * 1000000) / 1000000;
@@ -149,13 +159,17 @@ export default function MapLocationPicker({ latitude, longitude, onChange }: Map
 
       // Fix size after accordion transition
       resizeTimer = setTimeout(() => {
-        if (!disposed && mapRef.current === map) map.invalidateSize();
+        if (!disposed && mapRef.current === map) {
+          map.invalidateSize();
+        }
       }, 100);
     });
 
     return () => {
       disposed = true;
-      if (resizeTimer) clearTimeout(resizeTimer);
+      if (resizeTimer) {
+        clearTimeout(resizeTimer);
+      }
       ownedMap?.remove();
       ownedMap?.off();
       if (ownedMap && mapRef.current === ownedMap) {
@@ -182,7 +196,9 @@ export default function MapLocationPicker({ latitude, longitude, onChange }: Map
 
   const handleAccordionChange = useCallback(
     (_: React.SyntheticEvent, isExpanded: boolean) => {
-      if (!isExpanded) cancelAddressSearch();
+      if (!isExpanded) {
+        cancelAddressSearch();
+      }
       setExpanded(isExpanded);
     },
     [cancelAddressSearch],
@@ -199,7 +215,9 @@ export default function MapLocationPicker({ latitude, longitude, onChange }: Map
 
   const handleAddressSearch = useCallback(async () => {
     const address = searchQuery.trim();
-    if (!token || !mapReady || address.length < 5 || address.length > 500 || isSearching) return;
+    if (!token || !mapReady || address.length < 5 || address.length > 500 || isSearching) {
+      return;
+    }
     cancelAddressSearch();
     const searchVersion = searchVersionRef.current;
     const controller = new AbortController();
@@ -215,7 +233,9 @@ export default function MapLocationPicker({ latitude, longitude, onChange }: Map
         variables: { address },
         signal: controller.signal,
       });
-      if (controller.signal.aborted || searchVersionRef.current !== searchVersion) return;
+      if (controller.signal.aborted || searchVersionRef.current !== searchVersion) {
+        return;
+      }
       const coordinates = result.lookupGymAddressCoordinates;
       if (!coordinates) {
         setSearchError('unavailable');
@@ -238,9 +258,13 @@ export default function MapLocationPicker({ latitude, longitude, onChange }: Map
       onChangeRef.current(lat, lng);
     } catch {
       // ClientError contains the request address. Keep it out of logs and telemetry.
-      if (!controller.signal.aborted && searchVersionRef.current === searchVersion) setSearchError('failed');
+      if (!controller.signal.aborted && searchVersionRef.current === searchVersion) {
+        setSearchError('failed');
+      }
     } finally {
-      if (searchVersionRef.current === searchVersion) setIsSearching(false);
+      if (searchVersionRef.current === searchVersion) {
+        setIsSearching(false);
+      }
     }
   }, [token, mapReady, searchQuery, isSearching, cancelAddressSearch, placeMarker]);
 

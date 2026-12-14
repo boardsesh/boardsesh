@@ -11,7 +11,9 @@ async function main(): Promise<void> {
   let archivePath: string | undefined;
   if (archiveIndex !== -1) {
     archivePath = args[archiveIndex + 1];
-    if (!archivePath || archivePath.startsWith('--')) throw new Error('--archive requires an output path');
+    if (!archivePath || archivePath.startsWith('--')) {
+      throw new Error('--archive requires an output path');
+    }
     args.splice(archiveIndex, 2);
   }
   if (args.length > 1 || args.some((argument) => argument.startsWith('--'))) {

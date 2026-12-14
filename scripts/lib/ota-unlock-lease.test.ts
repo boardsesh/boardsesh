@@ -30,8 +30,9 @@ describe('automatic unlock caller lease', () => {
       { serializedLease: '{}' },
       { requestId: callerRequestId, serializedLease: '{}' },
       { requestId: callerRequestId, serializedLease: 'invalid-json' },
-    ])
+    ]) {
       expect(() => createUnlockLeaseGuard(options)).toThrow();
+    }
   });
   it('binds the exact same-repository active run, attempt, head, job and wait step', async () => {
     const { guard, calls } = callerLeaseFixture();
@@ -96,24 +97,60 @@ describe('automatic unlock caller lease', () => {
   ])('refuses %s before a protected write', async (failure) => {
     const fixture = callerLeaseFixture();
     const { run, job } = fixture;
-    if (failure === 'cancelled') run.status = 'cancelled';
-    if (failure === 'run-completed') run.status = 'completed';
-    if (failure === 'foreign-repository') run.repository.full_name = 'foreign/repo';
-    if (failure === 'foreign-head-repository') run.head_repository.full_name = 'foreign/repo';
-    if (failure === 'wrong-attempt') run.run_attempt = 2;
-    if (failure === 'wrong-head') run.head_sha = 'b'.repeat(40);
-    if (failure === 'wrong-workflow') run.path = '.github/workflows/other.yml';
-    if (failure === 'wrong-job') job.id++;
-    if (failure === 'wrong-job-attempt') job.run_attempt = 2;
-    if (failure === 'wrong-job-run') job.run_id++;
-    if (failure === 'wrong-job-head') job.head_sha = 'b'.repeat(40);
-    if (failure === 'wrong-runner') job.runner_name = 'other-runner';
-    if (failure === 'wrong-job-name') job.name = 'another-job';
-    if (failure === 'job-completed') job.status = 'completed';
-    if (failure === 'step-completed') job.steps[0].status = 'completed';
-    if (failure === 'wrong-step-number') job.steps[0].number++;
-    if (failure === 'duplicate-step') job.steps.push({ ...job.steps[0], number: 8, status: 'completed' });
-    if (failure === 'multiple-active-steps') job.steps.push({ ...job.steps[0], name: 'another-step', number: 8 });
+    if (failure === 'cancelled') {
+      run.status = 'cancelled';
+    }
+    if (failure === 'run-completed') {
+      run.status = 'completed';
+    }
+    if (failure === 'foreign-repository') {
+      run.repository.full_name = 'foreign/repo';
+    }
+    if (failure === 'foreign-head-repository') {
+      run.head_repository.full_name = 'foreign/repo';
+    }
+    if (failure === 'wrong-attempt') {
+      run.run_attempt = 2;
+    }
+    if (failure === 'wrong-head') {
+      run.head_sha = 'b'.repeat(40);
+    }
+    if (failure === 'wrong-workflow') {
+      run.path = '.github/workflows/other.yml';
+    }
+    if (failure === 'wrong-job') {
+      job.id++;
+    }
+    if (failure === 'wrong-job-attempt') {
+      job.run_attempt = 2;
+    }
+    if (failure === 'wrong-job-run') {
+      job.run_id++;
+    }
+    if (failure === 'wrong-job-head') {
+      job.head_sha = 'b'.repeat(40);
+    }
+    if (failure === 'wrong-runner') {
+      job.runner_name = 'other-runner';
+    }
+    if (failure === 'wrong-job-name') {
+      job.name = 'another-job';
+    }
+    if (failure === 'job-completed') {
+      job.status = 'completed';
+    }
+    if (failure === 'step-completed') {
+      job.steps[0].status = 'completed';
+    }
+    if (failure === 'wrong-step-number') {
+      job.steps[0].number++;
+    }
+    if (failure === 'duplicate-step') {
+      job.steps.push({ ...job.steps[0], number: 8, status: 'completed' });
+    }
+    if (failure === 'multiple-active-steps') {
+      job.steps.push({ ...job.steps[0], name: 'another-step', number: 8 });
+    }
     const client = { revertUpdateRollout: vi.fn<Revert>(async () => {}) };
     await expect(
       protectUnlockWrites(client, fixture.guard).revertUpdateRollout('production', unlockCaller.headSha, 11),
@@ -124,12 +161,19 @@ describe('automatic unlock caller lease', () => {
     'refuses %s without a write',
     async (failure) => {
       const fixture = callerLeaseFixture();
-      if (failure === 'expired') fixture.clock.nowMs = fixture.lease.expiresAtMs;
-      if (failure === 'headroom') fixture.clock.nowMs = fixture.lease.expiresAtMs - 30_000;
-      if (failure === 'expires-during-read')
+      if (failure === 'expired') {
+        fixture.clock.nowMs = fixture.lease.expiresAtMs;
+      }
+      if (failure === 'headroom') {
+        fixture.clock.nowMs = fixture.lease.expiresAtMs - 30_000;
+      }
+      if (failure === 'expires-during-read') {
         fixture.clock.afterRead = (path) => {
-          if (path.includes('/actions/jobs/')) fixture.clock.nowMs = fixture.lease.expiresAtMs;
+          if (path.includes('/actions/jobs/')) {
+            fixture.clock.nowMs = fixture.lease.expiresAtMs;
+          }
         };
+      }
       const guard =
         failure === 'api-failure'
           ? createUnlockLeaseGuard(fixture.guardOptions(), {
@@ -152,7 +196,9 @@ describe('automatic unlock caller lease', () => {
     };
     const client = {
       revertUpdateRollout: vi.fn(async (_branch: string, _runtime: string, expectedId: string | number) => {
-        if (expectedId !== currentId) throw new Error('expected update changed');
+        if (expectedId !== currentId) {
+          throw new Error('expected update changed');
+        }
       }),
     };
     await expect(
@@ -164,8 +210,11 @@ describe('automatic unlock caller lease', () => {
     const fixture = callerLeaseFixture();
     const client = {
       revertUpdateRollout: vi.fn<Revert>(async () => {
-        if (failure === 'expired') fixture.clock.nowMs = fixture.lease.expiresAtMs;
-        else fixture.job.steps[0].status = 'completed';
+        if (failure === 'expired') {
+          fixture.clock.nowMs = fixture.lease.expiresAtMs;
+        } else {
+          fixture.job.steps[0].status = 'completed';
+        }
       }),
     };
     const protectedClient = protectUnlockWrites(client, fixture.guard);
@@ -208,12 +257,22 @@ describe('caller discovery before dispatch', () => {
     'refuses %s job listings',
     async (failure) => {
       const fixture = discoveryFixture();
-      if (failure === 'ambiguous') fixture.listing.jobs.push({ ...fixture.job, id: 52 });
-      if (failure === 'missing') fixture.listing.jobs = [];
-      if (failure === 'duplicate-id') fixture.listing.jobs.push({ ...fixture.job });
-      if (failure === 'foreign-entry') fixture.listing.jobs.push({ ...fixture.job, id: 52, run_id: 99 });
+      if (failure === 'ambiguous') {
+        fixture.listing.jobs.push({ ...fixture.job, id: 52 });
+      }
+      if (failure === 'missing') {
+        fixture.listing.jobs = [];
+      }
+      if (failure === 'duplicate-id') {
+        fixture.listing.jobs.push({ ...fixture.job });
+      }
+      if (failure === 'foreign-entry') {
+        fixture.listing.jobs.push({ ...fixture.job, id: 52, run_id: 99 });
+      }
       fixture.listing.total_count = fixture.listing.jobs.length;
-      if (failure === 'incomplete') fixture.listing.total_count = 2;
+      if (failure === 'incomplete') {
+        fixture.listing.total_count = 2;
+      }
       await expect(fixture.discover()).rejects.toThrow();
     },
   );

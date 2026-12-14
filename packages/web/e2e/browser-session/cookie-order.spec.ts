@@ -71,7 +71,9 @@ function loginWrite(records: readonly SetCookieRecord[], path: string): string |
 async function expectSingleLogin(context: BrowserContext, digest: string | undefined, authSessionId: string | null) {
   expect(digest, 'the reply wrote a login cookie').toBeTruthy();
   expect(await copiesOf(context, LOGIN_COOKIE)).toEqual([{ hostOnly: false, digest }]);
-  if (authSessionId === null) return;
+  if (authSessionId === null) {
+    return;
+  }
   const markers = await copiesOf(context, MARKER_COOKIE);
   expect(markers).toEqual([{ hostOnly: false, digest: expectedMarker(authSessionId).valueDigest }]);
 }
@@ -90,8 +92,9 @@ async function onPage<T>(page: Page, read: (page: Page) => Promise<T>): Promise<
         attempt >= 3 ||
         !(error instanceof Error) ||
         !/Execution context was destroyed|navigation/i.test(error.message)
-      )
+      ) {
         throw error;
+      }
       await page.waitForLoadState('load').catch(() => undefined);
     }
   }
@@ -184,14 +187,18 @@ test('a held session read, renewal or token reply landing after a login writes n
   ];
   const holds = await Promise.all(reads.map((read) => responseHolds.arm({ host: WWW_HOST, ...read })));
   const heldReads = [readSession(wwwPage), readViewer(wwwPage)];
-  for (const held of holds) await held.untilHeld();
+  for (const held of holds) {
+    await held.untilHeld();
+  }
 
   const window = await edgeCookies.begin();
   expect(await postCredentialsLogin(appPage, accountB)).toBe(200);
   const loginB = loginWrite(await window.end(), CREDENTIALS_CALLBACK);
 
   const late = await edgeCookies.begin();
-  for (const held of holds) await held.release();
+  for (const held of holds) {
+    await held.release();
+  }
   // The reads were A's when they were answered; they land and write no cookie.
   await Promise.allSettled(heldReads);
   const lateRecords = await late.end();

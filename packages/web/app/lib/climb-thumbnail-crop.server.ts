@@ -12,7 +12,9 @@ export function buildClimbThumbnailCrops(
   const crops: Record<string, ClimbThumbnailCrop> = {};
   for (const climb of climbs) {
     const identity = resolveBoard(climb);
-    if (!identity || identity.board_name === 'spray') continue;
+    if (!identity || identity.board_name === 'spray') {
+      continue;
+    }
     const key = [identity.board_name, identity.layout_id, identity.size_id, identity.set_ids.join(',')].join(':');
     if (!geometryByConfig.has(key)) {
       try {
@@ -23,7 +25,9 @@ export function buildClimbThumbnailCrops(
     }
     const geometry = geometryByConfig.get(key);
     const crop = geometry && getClimbThumbnailCrop(geometry, climb.frames);
-    if (crop) crops[climb.uuid] = crop;
+    if (crop) {
+      crops[climb.uuid] = crop;
+    }
   }
   return crops;
 }

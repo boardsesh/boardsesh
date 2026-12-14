@@ -128,13 +128,19 @@ export default function ProposalSection({
     [fetchData],
   );
 
-  if (loading) return null;
+  if (loading) {
+    return null;
+  }
 
   const acceptedSummaryParts: string[] = [];
   for (const p of acceptedProposals) {
-    if (p.type === 'grade') acceptedSummaryParts.push(`Grade: ${p.proposedValue}`);
-    else if (p.type === 'classic') acceptedSummaryParts.push('Classic');
-    else if (p.type === 'benchmark') acceptedSummaryParts.push('Benchmark');
+    if (p.type === 'grade') {
+      acceptedSummaryParts.push(`Grade: ${p.proposedValue}`);
+    } else if (p.type === 'classic') {
+      acceptedSummaryParts.push('Classic');
+    } else if (p.type === 'benchmark') {
+      acceptedSummaryParts.push('Benchmark');
+    }
   }
 
   const hasAccepted = acceptedProposals.length > 0;

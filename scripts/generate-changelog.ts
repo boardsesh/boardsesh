@@ -112,7 +112,9 @@ function gatherFingerprintTags(): RawFingerprintTag[] {
   for (const line of raw.split('\n')) {
     const [refName, sha] = line.trim().split(/\s+/);
     const match = refName ? FINGERPRINT_TAG.exec(refName) : null;
-    if (!match || !sha) continue;
+    if (!match || !sha) {
+      continue;
+    }
 
     let date: string;
     try {
@@ -121,7 +123,9 @@ function gatherFingerprintTags(): RawFingerprintTag[] {
       // Tag points at a commit not in this (possibly shallow) clone — skip it.
       continue;
     }
-    if (!date) continue;
+    if (!date) {
+      continue;
+    }
 
     tags.push({ platform: match[1] as NativePlatform, hash: match[2], sha, date });
   }
@@ -187,8 +191,12 @@ type PrConnection = {
  * branch of that name in THIS repository is plumbing.
  */
 export function isBranchPlumbingPullRequest(headRefName?: string, headOwner?: string | null): boolean {
-  if (headRefName === undefined) return false;
-  if (headOwner !== REPO_OWNER) return false;
+  if (headRefName === undefined) {
+    return false;
+  }
+  if (headOwner !== REPO_OWNER) {
+    return false;
+  }
   return (CHANGELOG_BASE_BRANCHES as readonly string[]).includes(headRefName);
 }
 
@@ -200,7 +208,9 @@ function fetchMergedPullRequests(): CrawledPullRequest[] | null {
   const seen = new Set<number>();
   try {
     for (const baseRefName of CHANGELOG_BASE_BRANCHES) {
-      if (!crawlBaseBranch(baseRefName, pullRequests, seen)) return null;
+      if (!crawlBaseBranch(baseRefName, pullRequests, seen)) {
+        return null;
+      }
     }
   } catch (error) {
     console.warn(`[changelog] PR fetch failed, keeping existing file: ${String(error)}`);
@@ -249,7 +259,9 @@ export function selectPullRequestsInHistory<T extends { mergeCommitOid: string |
   pullRequests: readonly T[],
   reachable: ReadonlySet<string> | null,
 ): T[] {
-  if (reachable === null) return [...pullRequests];
+  if (reachable === null) {
+    return [...pullRequests];
+  }
   return filterToReachable(pullRequests, (oid) => reachable.has(oid));
 }
 
@@ -302,14 +314,22 @@ function crawlBaseBranch(baseRefName: string, collected: CrawledPullRequest[], s
         '-f',
         `baseRefName=${baseRefName}`,
       ];
-      if (cursor) args.push('-f', `cursor=${cursor}`);
+      if (cursor) {
+        args.push('-f', `cursor=${cursor}`);
+      }
       const response = JSON.parse(gh(args)) as { data?: { repository?: { pullRequests?: PrConnection } } };
       const connection = response.data?.repository?.pullRequests;
-      if (!connection) break;
+      if (!connection) {
+        break;
+      }
 
       for (const node of connection.nodes ?? []) {
-        if (isBranchPlumbingPullRequest(node.headRefName, node.headRepositoryOwner?.login)) continue;
-        if (seen.has(node.number)) continue;
+        if (isBranchPlumbingPullRequest(node.headRefName, node.headRepositoryOwner?.login)) {
+          continue;
+        }
+        if (seen.has(node.number)) {
+          continue;
+        }
         seen.add(node.number);
         collected.push({
           mergeCommitOid: node.mergeCommit?.oid ?? null,
@@ -331,9 +351,13 @@ function crawlBaseBranch(baseRefName: string, collected: CrawledPullRequest[], s
       const oldestUpdatedOnPage = (connection.nodes ?? [])
         .map((node) => (node.updatedAt ? new Date(node.updatedAt).getTime() : Number.POSITIVE_INFINITY))
         .reduce((min, current) => Math.min(min, current), Number.POSITIVE_INFINITY);
-      if (Number.isFinite(oldestUpdatedOnPage) && oldestUpdatedOnPage < cutoff) break;
+      if (Number.isFinite(oldestUpdatedOnPage) && oldestUpdatedOnPage < cutoff) {
+        break;
+      }
 
-      if (!connection.pageInfo?.hasNextPage || !connection.pageInfo.endCursor) break;
+      if (!connection.pageInfo?.hasNextPage || !connection.pageInfo.endCursor) {
+        break;
+      }
       cursor = connection.pageInfo.endCursor;
     }
   } catch (error) {

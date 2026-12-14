@@ -91,7 +91,9 @@ describe('App Store listing copy', () => {
   it.each(appleLocales())('keeps every %s field inside its App Store limit', (locale) => {
     for (const [fileName, limit] of Object.entries(APPLE_LIMITS)) {
       const path = join(APPLE_METADATA, locale, fileName);
-      if (!existsSync(path)) continue;
+      if (!existsSync(path)) {
+        continue;
+      }
       const length = contentLength(path);
       // Assert on an object so a failure names the file and both numbers rather
       // than just "expected 172 to be less than 171".
@@ -105,7 +107,9 @@ describe('App Store listing copy', () => {
 
   it.each(appleLocales())('keeps %s keywords comma-separated with no padding', (locale) => {
     const path = join(APPLE_METADATA, locale, 'keywords.txt');
-    if (!existsSync(path)) return;
+    if (!existsSync(path)) {
+      return;
+    }
     const keywords = readFileSync(path, 'utf8').replace(/\n$/, '');
     // Apple counts the whole string including separators, so a space after each
     // comma silently costs one keyword's worth of budget.
@@ -228,7 +232,9 @@ describe('Play listing copy', () => {
   it.each(playLocales())('keeps every %s field inside its Play limit', (locale) => {
     for (const [fileName, limit] of Object.entries(PLAY_LIMITS)) {
       const path = join(PLAY_METADATA, locale, fileName);
-      if (!existsSync(path)) continue;
+      if (!existsSync(path)) {
+        continue;
+      }
       const length = contentLength(path);
       expect({ file: `android/${locale}/${fileName}`, length, within: length <= limit }).toEqual({
         file: `android/${locale}/${fileName}`,
@@ -240,7 +246,9 @@ describe('Play listing copy', () => {
 
   it.each(playLocales())('keeps every %s changelog inside the 500-character cap', (locale) => {
     const changelogDir = join(PLAY_METADATA, locale, 'changelogs');
-    if (!existsSync(changelogDir)) return;
+    if (!existsSync(changelogDir)) {
+      return;
+    }
     for (const fileName of readdirSync(changelogDir).filter((name) => name.endsWith('.txt'))) {
       const length = contentLength(join(changelogDir, fileName));
       const file = `android/${locale}/changelogs/${fileName}`;

@@ -18,11 +18,13 @@ export default function GymPageManageButton(props: Props) {
     // Keep the gym viewer checks while the staff interaction providers load.
     let mounted = true;
     setFailed(false);
-    if (expectedViewerKey !== undefined && session.status !== 'authenticated') return;
+    if (expectedViewerKey !== undefined && session.status !== 'authenticated') {
+      return;
+    }
     void import('./gym-page-manage-button-runtime')
       .then(async ({ default: Component }) => {
         const { default: StaffProviders } = await import('./gym-staff-providers');
-        if (mounted)
+        if (mounted) {
           setRuntime(
             () =>
               function StaffRuntime(runtimeProps: Props) {
@@ -33,9 +35,12 @@ export default function GymPageManageButton(props: Props) {
                 );
               },
           );
+        }
       })
       .catch(() => {
-        if (mounted) setFailed(true);
+        if (mounted) {
+          setFailed(true);
+        }
       });
     return () => {
       mounted = false;

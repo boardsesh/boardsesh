@@ -30,7 +30,9 @@ const steps = workflow.jobs['build-and-test'].steps;
 const temporaryDirectories: string[] = [];
 
 afterEach(() => {
-  for (const directory of temporaryDirectories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of temporaryDirectories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 function requiredStep(name: string): WorkflowStep {
@@ -431,7 +433,9 @@ describe('CI-owned simulator allocation', () => {
     const inventory = simulatorInventory();
     for (const devices of Object.values(inventory.devices)) {
       for (const device of devices) {
-        if (device.name === 'iPhone 17') device.isAvailable = false;
+        if (device.name === 'iPhone 17') {
+          device.isAvailable = false;
+        }
       }
     }
     const { result, calls } = runSimulatorSelector({ inventory });
@@ -459,8 +463,11 @@ describe('CI-owned simulator allocation', () => {
     'rejects missing compatible %s metadata without switching model',
     (missing) => {
       const inventory = simulatorInventory();
-      if (missing === 'runtime') inventory.runtimes = [];
-      else inventory.devicetypes = inventory.devicetypes.filter(({ identifier }) => identifier !== selectedDeviceType);
+      if (missing === 'runtime') {
+        inventory.runtimes = [];
+      } else {
+        inventory.devicetypes = inventory.devicetypes.filter(({ identifier }) => identifier !== selectedDeviceType);
+      }
       const { result, calls, output } = runSimulatorSelector({ inventory });
       expect(result.status).toBe(1);
       expect(result.stderr).toContain('Selected iPhone iPhone 17 has no compatible runtime/device metadata');
@@ -472,7 +479,9 @@ describe('CI-owned simulator allocation', () => {
   it('rejects an inventory without an available iPhone', () => {
     const inventory = simulatorInventory();
     for (const devices of Object.values(inventory.devices)) {
-      for (const device of devices) device.isAvailable = false;
+      for (const device of devices) {
+        device.isAvailable = false;
+      }
     }
     const { result, calls, output } = runSimulatorSelector({ inventory });
     expect(result.status).toBe(1);

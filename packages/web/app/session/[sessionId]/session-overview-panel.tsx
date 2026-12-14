@@ -47,11 +47,17 @@ export function buildSessionSummaryParts(
   t: TFunc,
 ): string[] {
   const parts: string[] = [];
-  if (stats.totalFlashes > 0) parts.push(t('detail.flashesCount', { count: stats.totalFlashes }));
+  if (stats.totalFlashes > 0) {
+    parts.push(t('detail.flashesCount', { count: stats.totalFlashes }));
+  }
   // totalSends includes flashes, so subtract to avoid double-counting
   const nonFlashSends = stats.totalSends - stats.totalFlashes;
-  if (nonFlashSends > 0) parts.push(t('detail.sendsCount', { count: nonFlashSends }));
-  if (stats.totalAttempts > 0) parts.push(t('detail.attemptsCount', { count: stats.totalAttempts }));
+  if (nonFlashSends > 0) {
+    parts.push(t('detail.sendsCount', { count: nonFlashSends }));
+  }
+  if (stats.totalAttempts > 0) {
+    parts.push(t('detail.attemptsCount', { count: stats.totalAttempts }));
+  }
   parts.push(t('detail.climbCount', { count: stats.tickCount }));
   if (stats.hardestGrade) {
     const formatted = stats.formatGrade ? stats.formatGrade(stats.hardestGrade) : stats.hardestGrade;
@@ -80,7 +86,9 @@ type SessionOverviewPanelProps = {
 };
 
 export function formatDuration(minutes: number, t: TFunc): string {
-  if (minutes < 60) return t('summary.minutes', { count: minutes });
+  if (minutes < 60) {
+    return t('summary.minutes', { count: minutes });
+  }
   const hours = Math.floor(minutes / 60);
   const mins = minutes % 60;
   return mins > 0 ? t('summary.hoursAndMinutes', { hours, mins }) : t('summary.hours', { count: hours });

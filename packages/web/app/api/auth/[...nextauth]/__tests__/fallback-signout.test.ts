@@ -38,7 +38,9 @@ vi.mock('@/app/lib/auth/credential-admission.server', async (importOriginal) => 
     ...actual,
     admitPresentedWebCredential: async (credential: string) => {
       const token = await decode({ token: credential, secret: 'fallback-signout-owned-fixture-key' });
-      if (controls.denyAcknowledged && controls.forwarded.includes(credential)) return null;
+      if (controls.denyAcknowledged && controls.forwarded.includes(credential)) {
+        return null;
+      }
       return token?.sub === 'fallback-fixture' ? token.sub : null;
     },
   };
@@ -46,7 +48,9 @@ vi.mock('@/app/lib/auth/credential-admission.server', async (importOriginal) => 
 vi.mock('@/app/lib/auth/web-signout-command.server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/app/lib/auth/web-signout-command.server')>()),
   forwardWebSignOut: async (credential: string) => {
-    if (controls.unavailable) throw new Error('Fixture authority unavailable');
+    if (controls.unavailable) {
+      throw new Error('Fixture authority unavailable');
+    }
     controls.enteredForward?.();
     await controls.ackGate;
     controls.forwarded.push(credential);
@@ -70,8 +74,11 @@ function remember(response: Response): void {
     const separator = pair.indexOf('=');
     const name = pair.slice(0, separator);
     const content = pair.slice(separator + 1);
-    if (content) cookies.set(name, content);
-    else cookies.delete(name);
+    if (content) {
+      cookies.set(name, content);
+    } else {
+      cookies.delete(name);
+    }
   }
 }
 async function invoke(action: string, form?: Record<string, string>): Promise<Response> {
@@ -96,7 +103,9 @@ async function present(name: string, chunked = false): Promise<string> {
     const boundary = Math.floor(credential.length / 2);
     cookies.set(`${name}.0`, credential.slice(0, boundary));
     cookies.set(`${name}.1`, credential.slice(boundary));
-  } else cookies.set(name, credential);
+  } else {
+    cookies.set(name, credential);
+  }
   return credential;
 }
 function signOut(csrf = csrfToken): Promise<Response> {
@@ -237,7 +246,9 @@ describe('installed NextAuth sign-out with a fallback cookie name', () => {
       expect(response.status).toBe(accepted ? 200 : 503);
       expect(sessionClears(response).length > 0).toBe(accepted);
       expect(controls.forwarded.length).toBe(accepted ? 1 : 0);
-      if (accepted) expect(controls.forwarded[0] === credential).toBe(true);
+      if (accepted) {
+        expect(controls.forwarded[0] === credential).toBe(true);
+      }
     } finally {
       settleAck(true);
       await pending.catch(() => {});
@@ -259,7 +270,9 @@ describe('installed NextAuth sign-out with a fallback cookie name', () => {
     const heldHeaders = async () => {
       const current = requests.getStore();
       arrivals += 1;
-      if (arrivals === 2) opened();
+      if (arrivals === 2) {
+        opened();
+      }
       await both;
       return current?.headers ?? new Headers();
     };

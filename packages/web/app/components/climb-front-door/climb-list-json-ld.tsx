@@ -32,7 +32,9 @@ type ClimbListJsonLdProps = {
  * and a conditional here would be one more thing to get wrong.
  */
 export default function ClimbListJsonLd({ climbs, boardDetails, page }: ClimbListJsonLdProps) {
-  if (climbs.length === 0) return null;
+  if (climbs.length === 0) {
+    return null;
+  }
 
   const offset = (page - 1) * FRONT_DOOR_PAGE_SIZE;
 

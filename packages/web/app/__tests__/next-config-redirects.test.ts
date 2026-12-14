@@ -76,7 +76,9 @@ describe('next.config redirects', () => {
 
   it('keeps the reader in their locale on same-origin twins', () => {
     for (const redirect of baseRedirects) {
-      if (isCrossOrigin(redirect.destination)) continue;
+      if (isCrossOrigin(redirect.destination)) {
+        continue;
+      }
 
       for (const prefix of LOCALE_PREFIXES) {
         // A root destination is the one case a plain concatenation gets wrong:
@@ -107,7 +109,9 @@ describe('next.config redirects', () => {
     // The Expo app has no /es, /fr or /de routing — the same accepted
     // regression `buildAppHandoffUrl` records for the "Climb this" CTA.
     for (const redirect of baseRedirects) {
-      if (!isCrossOrigin(redirect.destination)) continue;
+      if (!isCrossOrigin(redirect.destination)) {
+        continue;
+      }
 
       for (const prefix of LOCALE_PREFIXES) {
         const twin = redirects.find((candidate) => candidate.source === `${prefix}${redirect.source}`);

@@ -88,8 +88,9 @@ export function ConsentStateProvider({
     createConsentSyncCoordinator({
       initialRecord: getWebConsentRecord(),
       readAccountConsent: async (accountId) => {
-        if (authRef.current.accountId !== accountId || !authRef.current.token || !authRef.current.transport)
+        if (authRef.current.accountId !== accountId || !authRef.current.token || !authRef.current.transport) {
           throw new Error('Consent account token is not ready');
+        }
         const result = await authRef.current.transport.read(authRef.current.token);
         // Another origin may have withdrawn while this request was in flight.
         // Publish that cookie before the coordinator merges the delayed answer.
@@ -97,8 +98,9 @@ export function ConsentStateProvider({
         return result;
       },
       writeAccountConsent: async (accountId, input) => {
-        if (authRef.current.accountId !== accountId || !authRef.current.token || !authRef.current.transport)
+        if (authRef.current.accountId !== accountId || !authRef.current.token || !authRef.current.transport) {
           throw new Error('Consent account token is not ready');
+        }
         const result = await authRef.current.transport.write(authRef.current.token, input);
         refreshWebConsent();
         return result;
@@ -126,7 +128,9 @@ export function ConsentStateProvider({
     };
   }, [analyticsAuthorized]);
   useEffect(() => {
-    if (status === 'loading') return;
+    if (status === 'loading') {
+      return;
+    }
     coordinator.setAccount(accountId);
     onAccountResolved?.(accountId);
     if (accountId && token) {
@@ -150,7 +154,9 @@ export function ConsentStateProvider({
     };
     const unsubscribe = subscribeWebConsent(updateCookie);
     const refresh = () => {
-      if (document.visibilityState === 'hidden') return;
+      if (document.visibilityState === 'hidden') {
+        return;
+      }
       refreshWebConsent();
       if (authRef.current.accountId && authRef.current.token) {
         setSyncFailed(false);
@@ -207,6 +213,8 @@ export function ConsentStateProvider({
 }
 export function useConsent(): ConsentContextValue {
   const context = useContext(ConsentContext);
-  if (!context) throw new Error('ConsentProvider is required');
+  if (!context) {
+    throw new Error('ConsentProvider is required');
+  }
   return context;
 }

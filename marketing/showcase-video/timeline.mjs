@@ -86,20 +86,30 @@ let visible = [];
 function el(tag, attributes = {}, parent = null) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(attributes)) {
-    if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
+    if (key === 'text') {
+      node.textContent = value;
+    } else {
+      node.setAttribute(key, value);
+    }
   }
-  if (parent) parent.appendChild(node);
+  if (parent) {
+    parent.appendChild(node);
+  }
   return node;
 }
 
 function svg(tag, attributes = {}, parent = null) {
   const node = document.createElementNS(SVG_NS, tag);
   for (const [key, value] of Object.entries(attributes)) {
-    if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, String(value));
+    if (key === 'text') {
+      node.textContent = value;
+    } else {
+      node.setAttribute(key, String(value));
+    }
   }
-  if (parent) parent.appendChild(node);
+  if (parent) {
+    parent.appendChild(node);
+  }
   return node;
 }
 
@@ -132,10 +142,14 @@ function buildWords(container, headline) {
   for (const line of parseHeadline(headline)) {
     const lineNode = el('span', { class: 'line' }, container);
     line.forEach((word, index) => {
-      if (index > 0) lineNode.appendChild(document.createTextNode(' '));
+      if (index > 0) {
+        lineNode.appendChild(document.createTextNode(' '));
+      }
       const node = el('span', { class: word.accent ? 'w accent' : 'w', text: word.text }, lineNode);
       words.push({ node, accent: word.accent, regularIndex: word.accent ? -1 : regular });
-      if (!word.accent) regular += 1;
+      if (!word.accent) {
+        regular += 1;
+      }
     });
     container.appendChild(document.createTextNode(' '));
   }
@@ -165,9 +179,12 @@ function buildPhone(layer, zIndex, phone = data.phone, nativeScreen = false) {
   const bezel = el('div', { class: 'bezel' }, body);
   const screen = el('div', { class: 'screen' }, bezel);
   const img = el('img', { alt: '', decoding: 'sync' }, screen);
-  if (!nativeScreen) el('div', { class: 'gloss' }, screen);
-  if (phone.camera.kind !== 'none')
+  if (!nativeScreen) {
+    el('div', { class: 'gloss' }, screen);
+  }
+  if (phone.camera.kind !== 'none') {
     el('div', { class: phone.camera.kind === 'island' ? 'island' : 'punch-hole' }, screen);
+  }
   for (const { side, top, height } of phone.buttons) {
     const button = el('i', { class: `phone-btn ${side}` }, rig);
     button.style.top = `${top}px`;
@@ -214,9 +231,13 @@ function poseAt(keys, frame) {
   const pose = { ...keys[0].pose };
   for (let index = 1; index < keys.length; index += 1) {
     const key = keys[index];
-    if (frame < key.frame) break;
+    if (frame < key.frame) {
+      break;
+    }
     const amount = spring((frame - key.frame) / data.fps, key.spring);
-    for (const name of POSE_KEYS) pose[name] += (key.pose[name] - keys[index - 1].pose[name]) * amount;
+    for (const name of POSE_KEYS) {
+      pose[name] += (key.pose[name] - keys[index - 1].pose[name]) * amount;
+    }
   }
   return pose;
 }
@@ -227,7 +248,9 @@ const sortKeys = (keys) => keys.sort((a, b) => a.frame - b.frame);
 
 const sceneIndexAt = (frame) => {
   for (let index = 0; index < data.scenes.length; index += 1) {
-    if (frame < data.scenes[index].endFrame) return index;
+    if (frame < data.scenes[index].endFrame) {
+      return index;
+    }
   }
   return data.scenes.length - 1;
 };
@@ -246,7 +269,9 @@ function lightMixAt(frame) {
   for (let index = 1; index < data.scenes.length; index += 1) {
     const boundary = data.scenes[index].startFrame;
     const target = data.scenes[index].background === 'light' ? 1 : 0;
-    if (frame < boundary - backgroundLeadIn) break;
+    if (frame < boundary - backgroundLeadIn) {
+      break;
+    }
     mix = lerp(
       mix,
       target,
@@ -370,9 +395,13 @@ function buildBoardKeys(boardsScene) {
     for (const other of plan.arrival.slice(0, arrivalIndex)) {
       const slot = slots.get(other);
       keys.get(other).push({ frame, pose: slot, spring: NUDGE });
-      if (!squeeze) continue;
+      if (!squeeze) {
+        continue;
+      }
       const distance = final.indexOf(other) - final.indexOf(takeId);
-      if (Math.abs(distance) !== 1) continue;
+      if (Math.abs(distance) !== 1) {
+        continue;
+      }
       // The squeeze bumps its neighbours outward and makes them wobble.
       const kick = { ...slot, cx: slot.cx + distance * 26, cy: slot.cy - 14, rz: slot.rz + distance * 7 };
       keys.get(other).push({ frame: frame + 3, pose: kick, spring: NUDGE });
@@ -391,7 +420,9 @@ function buildBoardKeys(boardsScene) {
         pose: { ...settled, cy: settled.cy + data.height * 0.9 },
       });
     });
-  for (const list of keys.values()) sortKeys(list);
+  for (const list of keys.values()) {
+    sortKeys(list);
+  }
   return keys;
 }
 
@@ -429,7 +460,9 @@ const wordsOut = (scene, local) => {
 
 export function init(input) {
   data = input;
-  if (data.storeSearch) return initSearchStage();
+  if (data.storeSearch) {
+    return initSearchStage();
+  }
   layout = LAYOUT[data.format];
   const stage = document.getElementById('stage');
   stage.dataset.format = data.format;
@@ -469,11 +502,15 @@ export function init(input) {
   const phoneLayer = document.getElementById('phones');
   const boardsScene = data.scenes[0];
   // Frame 0 is the poster and the loop's seam, and both are the boards trio.
-  if (boardsScene.id !== 'boards') throw new Error('The cut must open on the boards scene');
+  if (boardsScene.id !== 'boards') {
+    throw new Error('The cut must open on the boards scene');
+  }
   ui.boardsScene = boardsScene;
   ui.boardPhones = new Map();
   data.boards.arrival.forEach((takeId, arrivalIndex) => {
-    if (takeId === data.boards.main) return;
+    if (takeId === data.boards.main) {
+      return;
+    }
     ui.boardPhones.set(takeId, buildPhone(phoneLayer, 2 + arrivalIndex));
   });
   ui.main = buildPhone(phoneLayer, 2 + data.boards.arrival.indexOf(data.boards.main));
@@ -486,19 +523,25 @@ export function init(input) {
     ui.mainKeys.push({ frame: release(scene), pose: poses[SCENE_POSE[scene.id]] });
     // A staged scene (the island) zooms in once its footage has opened the island.
     const staging = data.staging[scene.id];
-    if (staging) ui.mainKeys.push({ frame: scene.startFrame + staging.zoomAt, pose: poses[staging.zoomPose] });
+    if (staging) {
+      ui.mainKeys.push({ frame: scene.startFrame + staging.zoomAt, pose: poses[staging.zoomPose] });
+    }
   }
   sortKeys(ui.mainKeys);
 
   // The glow follows the phone, or sits behind the pile-up and the outro mark.
   const glowFor = (scene) => {
     const custom = layout.glow[scene.id];
-    if (custom) return { cx: custom[0], cy: custom[1], scale: custom[2], rx: custom[3], ry: 0, rz: 0 };
+    if (custom) {
+      return { cx: custom[0], cy: custom[1], scale: custom[2], rx: custom[3], ry: 0, rz: 0 };
+    }
     const pose = poses[SCENE_POSE[scene.id]];
     return { cx: pose.cx, cy: pose.cy, scale: pose.scale, rx: 1, ry: 0, rz: 0 };
   };
   ui.glowKeys = [{ frame: -Infinity, pose: glowFor(boardsScene) }];
-  for (const scene of data.scenes.slice(1)) ui.glowKeys.push({ frame: release(scene), pose: glowFor(scene) });
+  for (const scene of data.scenes.slice(1)) {
+    ui.glowKeys.push({ frame: release(scene), pose: glowFor(scene) });
+  }
   // The loop closer hands the glow back to the pile-up, so the last frame matches frame 0.
   ui.glowKeys.push({ frame: closerStartFrame(), pose: glowFor(boardsScene) });
 
@@ -506,7 +549,9 @@ export function init(input) {
   ui.headlines = {};
   for (const scene of data.scenes) {
     const copy = data.copy[scene.id];
-    if (!copy || !copy.headline) continue;
+    if (!copy || !copy.headline) {
+      continue;
+    }
     const container = el(
       'div',
       { class: `headline ${scene.background === 'light' ? 'on-light' : 'on-dark'}`, 'data-scene': scene.id },
@@ -708,7 +753,9 @@ function initSearchStage() {
     if (textWidth > 740) {
       const scale = 740 / textWidth;
       const fontSize = 132 * scale;
-      if (fontSize < 80) throw new Error(`Search caption too long: ${scene.caption}`);
+      if (fontSize < 80) {
+        throw new Error(`Search caption too long: ${scene.caption}`);
+      }
       caption.style.fontSize = `${fontSize}px`;
       words.words
         .filter((word) => word.accent)
@@ -720,8 +767,9 @@ function initSearchStage() {
       const nativeLockScreen = ['native-lock-screen', 'native-notification-center'].includes(
         data.takes[takeId].presentation,
       );
-      if (nativeLockScreen && (!data.storeSearch.nativeLockScreenPhone || !data.storeSearch.nativeLockScreenPose))
+      if (nativeLockScreen && (!data.storeSearch.nativeLockScreenPhone || !data.storeSearch.nativeLockScreenPose)) {
         throw new Error('Native Lock Screen requires its own reviewed phone geometry and safe pose');
+      }
       return {
         takeId,
         nativeLockScreen,
@@ -805,7 +853,9 @@ function renderSearchAt(frame) {
   // waits for that beat. Old and new words never overlap in the caption column.
   ui.searchScenes.forEach((entry, index) => {
     const lead = index === 0 ? 0 : 12;
-    if (frame < entry.scene.startFrame - lead || frame >= entry.scene.endFrame) return;
+    if (frame < entry.scene.startFrame - lead || frame >= entry.scene.endFrame) {
+      return;
+    }
     entry.layer.style.opacity = '1';
     paintSearchScene(entry, frame);
   });
@@ -827,11 +877,17 @@ function renderSearchAt(frame) {
 function mainTake(sceneIndex) {
   const pick = (scene) => (scene === ui.boardsScene ? data.boards.main : scene.takes[0]);
   const scene = data.scenes[sceneIndex];
-  if (scene.takes.length) return { takeId: pick(scene), scene };
+  if (scene.takes.length) {
+    return { takeId: pick(scene), scene };
+  }
   const previous = data.scenes[sceneIndex - 1];
-  if (previous && previous.takes.length) return { takeId: pick(previous), scene: previous };
+  if (previous && previous.takes.length) {
+    return { takeId: pick(previous), scene: previous };
+  }
   const next = data.scenes[sceneIndex + 1];
-  if (next && next.takes.length) return { takeId: pick(next), scene: next };
+  if (next && next.takes.length) {
+    return { takeId: pick(next), scene: next };
+  }
   return null;
 }
 
@@ -850,11 +906,17 @@ function applyPhone(phone, pose, takeRef, frame) {
   const { rig, img, shadow } = phone;
   setVars(rig, { cx: pose.cx, cy: pose.cy, s: pose.scale, rx: pose.rx, ry: pose.ry, rz: pose.rz });
   setVars(shadow, { cx: pose.cx, cy: pose.cy + (data.phone.height / 2 + 2) * pose.scale, s: pose.scale });
-  if (!takeRef || !onCanvas(pose)) return;
+  if (!takeRef || !onCanvas(pose)) {
+    return;
+  }
   const take = data.takes[takeRef.takeId];
-  if (!take) return;
+  if (!take) {
+    return;
+  }
   const src = frameUrl(take, footageIndex(take, takeRef.scene, frame));
-  if (img.getAttribute('src') !== src) img.src = src;
+  if (img.getAttribute('src') !== src) {
+    img.src = src;
+  }
   visible.push(img);
 }
 
@@ -1044,7 +1106,9 @@ function renderWorkouts(frame) {
   const local = frame - scene.startFrame;
   const on = frame >= scene.startFrame && frame < scene.endFrame;
   setVars(ui.checklist, { on: on ? 1 : 0 });
-  if (!on) return;
+  if (!on) {
+    return;
+  }
   const out = wordsOut(scene, local);
   const beats = data.workout;
   let ticked = 0;
@@ -1064,7 +1128,9 @@ function renderWorkouts(frame) {
     });
     setAttrs(row.fill, { r: 18 * fill });
     setAttrs(row.tick, { 'stroke-dasharray': `${tick.toFixed(4)} 1`, opacity: tick > 0.001 ? 1 : 0 });
-    if (!row.timer) return;
+    if (!row.timer) {
+      return;
+    }
     // The rest countdown replaces this row's rest time between the top set and this row's tick.
     const shown = easeOut(progress(local, beats.restStart, 6)) * (1 - easeIn(progress(local, beats.restEnd, 5)));
     // One value a second, in step with the footage's rest pill; the ring drains a 30 s rest.
@@ -1113,7 +1179,9 @@ function renderOutro(frame) {
   applyWords(ui.outroTagline, local, out, { firstWord: 34 });
   setVars(ui.outroTagline.container, { o: 1 });
   reveal(ui.outroPill, 50, 16, 12, 16);
-  if (ui.outroDonation) reveal(ui.outroDonation, 62, 16, 12, 12);
+  if (ui.outroDonation) {
+    reveal(ui.outroDonation, 62, 16, 12, 12);
+  }
 
   // The spark draws the dots line left to right.
   const sparkAmount = easeInOut(progress(local, 16, 24));
@@ -1140,13 +1208,19 @@ function renderOutro(frame) {
 }
 
 function renderMeasure(frame, sceneIndex, mainPose, boardPoses) {
-  if (!data.measure) return;
+  if (!data.measure) {
+    return;
+  }
   const main = mainTake(sceneIndex);
   const boards = ui.boardsScene;
   const shown = new Map();
-  if (main) shown.set(main.takeId, { pose: mainPose, scene: main.scene });
+  if (main) {
+    shown.set(main.takeId, { pose: mainPose, scene: main.scene });
+  }
   if (frame >= boards.startFrame && frame < boards.endFrame) {
-    for (const [takeId, pose] of boardPoses) shown.set(takeId, { pose, scene: boards });
+    for (const [takeId, pose] of boardPoses) {
+      shown.set(takeId, { pose, scene: boards });
+    }
   }
   for (const item of ui.measureItems) {
     const target = shown.get(item.takeId);
@@ -1164,8 +1238,12 @@ function renderMeasure(frame, sceneIndex, mainPose, boardPoses) {
 }
 
 export function renderAt(frame) {
-  if (!data) throw new Error('showcaseInit(data) must run before renderAt');
-  if (data.storeSearch) return renderSearchAt(frame);
+  if (!data) {
+    throw new Error('showcaseInit(data) must run before renderAt');
+  }
+  if (data.storeSearch) {
+    return renderSearchAt(frame);
+  }
   visible = [];
   const sceneIndex = sceneIndexAt(frame);
   const lightMix = lightMixAt(frame);
@@ -1197,8 +1275,11 @@ export function renderAt(frame) {
     'bg-r': `${(background.amount * reach * 1.02).toFixed(1)}px`,
   });
 
-  if (rising) applyPhone(ui.main, mainPose, { takeId: data.boards.main, scene: boards }, boardsFrame);
-  else applyPhone(ui.main, mainPose, mainTake(sceneIndex), frame);
+  if (rising) {
+    applyPhone(ui.main, mainPose, { takeId: data.boards.main, scene: boards }, boardsFrame);
+  } else {
+    applyPhone(ui.main, mainPose, mainTake(sceneIndex), frame);
+  }
   const boardPoses = new Map([[data.boards.main, mainPose]]);
   for (const [takeId, phone] of ui.boardPhones) {
     const pose = boardPose(takeId, ui.boardKeys.get(takeId));
@@ -1207,7 +1288,9 @@ export function renderAt(frame) {
   }
 
   const glow = poseAt(ui.glowKeys, frame);
-  for (const node of ui.glows) setVars(node, { gx: glow.cx, gy: glow.cy, gs: glow.scale, gstrength: glow.rx });
+  for (const node of ui.glows) {
+    setVars(node, { gx: glow.cx, gy: glow.cy, gs: glow.scale, gstrength: glow.rx });
+  }
 
   renderHeadlines(frame);
   renderCallouts(frame, sceneIndex, mainPose);
@@ -1248,9 +1331,13 @@ export function textBoxes() {
   ];
   const boxes = [];
   for (const node of ui.stage.querySelectorAll(selectors.join(','))) {
-    if (paintedOpacity(node) < 0.05) continue;
+    if (paintedOpacity(node) < 0.05) {
+      continue;
+    }
     const rect = node.getBoundingClientRect();
-    if (rect.width < 1 || rect.height < 1) continue;
+    if (rect.width < 1 || rect.height < 1) {
+      continue;
+    }
     const label = (node.textContent ?? '').trim().slice(0, 32) || node.className;
     boxes.push({ label, x: rect.x, y: rect.y, width: rect.width, height: rect.height });
   }

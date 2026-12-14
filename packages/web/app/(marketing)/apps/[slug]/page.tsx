@@ -9,7 +9,9 @@ export const dynamicParams = false;
 
 async function getGuideForRoute({ params }: RouteProps) {
   const guide = getAppGuide((await params).slug);
-  if (!guide) notFound();
+  if (!guide) {
+    notFound();
+  }
   return guide;
 }
 

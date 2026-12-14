@@ -70,7 +70,9 @@ export function evaluate(weighedFiles) {
   const violations = [];
   const allowedLarge = [];
   for (const { filePath, sizeBytes } of weighedFiles) {
-    if (sizeBytes <= MAX_BYTES) continue;
+    if (sizeBytes <= MAX_BYTES) {
+      continue;
+    }
     const allowed = allowlistEntryFor(filePath);
     if (allowed) {
       allowedLarge.push({ filePath, sizeBytes, reason: allowed.reason });
@@ -98,8 +100,12 @@ function refExists(ref) {
 function resolveBaseRef(argv) {
   const flagIndex = argv.indexOf('--base');
   const candidates = [];
-  if (flagIndex !== -1 && argv[flagIndex + 1]) candidates.push(argv[flagIndex + 1]);
-  if (process.env.GITHUB_BASE_REF) candidates.push(`origin/${process.env.GITHUB_BASE_REF}`);
+  if (flagIndex !== -1 && argv[flagIndex + 1]) {
+    candidates.push(argv[flagIndex + 1]);
+  }
+  if (process.env.GITHUB_BASE_REF) {
+    candidates.push(`origin/${process.env.GITHUB_BASE_REF}`);
+  }
   candidates.push('origin/main');
   return candidates.find((candidate) => refExists(candidate)) ?? null;
 }
@@ -109,7 +115,9 @@ function allTrackedFiles() {
 }
 
 function candidateFiles(argv) {
-  if (argv.includes('--all')) return allTrackedFiles();
+  if (argv.includes('--all')) {
+    return allTrackedFiles();
+  }
 
   const base = resolveBaseRef(argv);
   if (!base) {
@@ -136,7 +144,9 @@ function weigh(filePaths) {
   for (const filePath of filePaths) {
     try {
       const stats = statSync(filePath);
-      if (stats.isFile()) weighed.push({ filePath, sizeBytes: stats.size });
+      if (stats.isFile()) {
+        weighed.push({ filePath, sizeBytes: stats.size });
+      }
     } catch {
       // deleted or renamed-away — nothing to weigh
     }

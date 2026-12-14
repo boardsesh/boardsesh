@@ -21,7 +21,9 @@ const INSTAGRAM_CAMERA_URL = 'instagram://camera';
 const CLIPBOARD_SETTLE_DELAY_MS = 180;
 
 function legacyTextareaCopy(text: string): boolean {
-  if (typeof document === 'undefined') return false;
+  if (typeof document === 'undefined') {
+    return false;
+  }
 
   const previouslyFocused = document.activeElement as HTMLElement | null;
   const textarea = document.createElement('textarea');
@@ -46,7 +48,9 @@ function legacyTextareaCopy(text: string): boolean {
 }
 
 function legacyContentEditableCopy(text: string): boolean {
-  if (typeof document === 'undefined' || typeof window === 'undefined') return false;
+  if (typeof document === 'undefined' || typeof window === 'undefined') {
+    return false;
+  }
 
   const previouslyFocused = document.activeElement as HTMLElement | null;
   const container = document.createElement('div');
@@ -100,20 +104,30 @@ async function copyToClipboard(text: string, platform: InstagramPostingPlatform)
 }
 
 function getWebPlatformFromUserAgent(): InstagramPostingPlatform {
-  if (typeof navigator === 'undefined') return 'unsupported';
+  if (typeof navigator === 'undefined') {
+    return 'unsupported';
+  }
 
   const ua = navigator.userAgent || '';
-  if (/iPhone/i.test(ua)) return 'ios';
-  if (/Android/i.test(ua) && /Mobile/i.test(ua)) return 'android';
+  if (/iPhone/i.test(ua)) {
+    return 'ios';
+  }
+  if (/Android/i.test(ua) && /Mobile/i.test(ua)) {
+    return 'android';
+  }
   return 'unsupported';
 }
 
 export function getInstagramPostingPlatform(): InstagramPostingPlatform {
-  if (typeof window === 'undefined') return 'unsupported';
+  if (typeof window === 'undefined') {
+    return 'unsupported';
+  }
 
   if (isNativeApp()) {
     const platform = getPlatform();
-    if (platform === 'ios' || platform === 'android') return platform;
+    if (platform === 'ios' || platform === 'android') {
+      return platform;
+    }
   }
 
   return getWebPlatformFromUserAgent();
@@ -124,7 +138,9 @@ export function isInstagramPostingSupported(): boolean {
 }
 
 function getInstagramLaunchUrl(platform: InstagramPostingPlatform): string | null {
-  if (platform === 'ios' || platform === 'android') return INSTAGRAM_CAMERA_URL;
+  if (platform === 'ios' || platform === 'android') {
+    return INSTAGRAM_CAMERA_URL;
+  }
   return null;
 }
 
@@ -144,7 +160,9 @@ function attemptInstagramLaunch(platform: InstagramPostingPlatform): Promise<boo
     };
 
     const finish = (opened: boolean) => {
-      if (finished) return;
+      if (finished) {
+        return;
+      }
       finished = true;
       cleanup();
       resolve(opened);

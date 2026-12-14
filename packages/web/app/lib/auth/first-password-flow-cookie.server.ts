@@ -87,10 +87,16 @@ export function readFirstPasswordFlowCookie(
 ): FirstPasswordFlowRead {
   const name = firstPasswordFlowCookieName(cookies.secure);
   const copies = cookieCopies(cookieHeader, name);
-  if (copies.length === 0) return { kind: 'none' };
-  if (copies.length !== 1) return { kind: 'invalid' };
+  if (copies.length === 0) {
+    return { kind: 'none' };
+  }
+  if (copies.length !== 1) {
+    return { kind: 'invalid' };
+  }
   const opened = openCookieValue(cookies.secret, KEY_LABEL, name, copies[0]);
-  if (opened === undefined) return { kind: 'invalid' };
+  if (opened === undefined) {
+    return { kind: 'invalid' };
+  }
   try {
     return { kind: 'open', record: recordSchema.parse(JSON.parse(opened)) };
   } catch {

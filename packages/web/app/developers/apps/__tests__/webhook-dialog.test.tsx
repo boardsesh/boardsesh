@@ -43,8 +43,10 @@ beforeEach(() => {
   configured = settings;
   onClose.mockReset();
   mocks.request.mockReset().mockImplementation(async (operation: string) => {
-    if (operation === 'SETTINGS') return { partnerWebhookSettings: configured };
-    if (operation === 'DELIVERIES')
+    if (operation === 'SETTINGS') {
+      return { partnerWebhookSettings: configured };
+    }
+    if (operation === 'DELIVERIES') {
       return {
         partnerWebhookDeliveries: [
           {
@@ -59,8 +61,13 @@ beforeEach(() => {
           },
         ],
       };
-    if (operation === 'TEST') return { testPartnerWebhook: 'event-test' };
-    if (operation === 'ROTATE') return { rotatePartnerWebhookSecret: { settings, secret: 'new-signing-secret' } };
+    }
+    if (operation === 'TEST') {
+      return { testPartnerWebhook: 'event-test' };
+    }
+    if (operation === 'ROTATE') {
+      return { rotatePartnerWebhookSecret: { settings, secret: 'new-signing-secret' } };
+    }
     return { updatePartnerWebhook: { settings, secret: null } };
   });
 });

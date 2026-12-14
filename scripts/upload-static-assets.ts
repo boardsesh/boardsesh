@@ -48,7 +48,9 @@ const MAX_REQUEST_STARTS_PER_SECOND = 5;
 
 function requiredEnvironment(name: string): string {
   const value = process.env[name]?.trim();
-  if (!value) throw new Error(`Missing required environment variable: ${name}`);
+  if (!value) {
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
   return value;
 }
 
@@ -102,7 +104,9 @@ export async function listRemoteStaticAssets(
         response = await client.send(command);
         break;
       } catch (error) {
-        if (attempt > retryDelaysMs.length) throw error;
+        if (attempt > retryDelaysMs.length) {
+          throw error;
+        }
         const delayMs = retryDelaysMs[attempt - 1]!;
         const reason = error instanceof Error ? error.message : String(error);
         console.warn(`Listing stored assets failed (${reason}); retrying in ${delayMs / 1000}s.`);
@@ -110,7 +114,9 @@ export async function listRemoteStaticAssets(
       }
     }
     for (const object of response.Contents ?? []) {
-      if (object.Key) objects.push({ key: object.Key, bytes: object.Size });
+      if (object.Key) {
+        objects.push({ key: object.Key, bytes: object.Size });
+      }
     }
     continuationToken = response.IsTruncated ? response.NextContinuationToken : undefined;
   } while (continuationToken);
@@ -130,7 +136,9 @@ async function uploadAsset(
 ): Promise<boolean> {
   const contents = readFileSync(resolve(repoRoot, sourcePath));
   const digest = createHash('sha256').update(contents).digest();
-  if (digest.toString('hex') !== asset.sha256) throw new Error(`Static asset changed during upload: ${sourcePath}`);
+  if (digest.toString('hex') !== asset.sha256) {
+    throw new Error(`Static asset changed during upload: ${sourcePath}`);
+  }
   return putImmutableObjectIfMissing(async () => {
     await beforeRequest();
     await client.send(
@@ -165,7 +173,9 @@ export async function validateRemoteAsset(
     const download = await client.send(new GetObjectCommand({ Bucket: bucket, Key: asset.objectKey }), {
       abortSignal: signal,
     });
-    if (!download.Body) throw new Error(`S3 GET body missing for ${asset.logicalPath}`);
+    if (!download.Body) {
+      throw new Error(`S3 GET body missing for ${asset.logicalPath}`);
+    }
     downloadedContents = await readResponseBodyWithinLimit(
       new Response(download.Body.transformToWebStream()),
       asset.bytes,
@@ -238,7 +248,9 @@ export async function assertCorsHeaderWithoutOrigin(
         });
         if (!response.ok) {
           const httpError = new Error(`CORS probe for ${asset.logicalPath} failed: HTTP ${response.status}`);
-          if (isNonRetryablePublicStatus(response.status)) throw Object.assign(httpError, { nonRetryable: true });
+          if (isNonRetryablePublicStatus(response.status)) {
+            throw Object.assign(httpError, { nonRetryable: true });
+          }
           throw httpError;
         }
         // Drain rather than leak the socket; the body is not what is being checked.
@@ -258,11 +270,17 @@ export async function assertCorsHeaderWithoutOrigin(
         break;
       } catch (error) {
         lastError = error;
-        if (error && typeof error === 'object' && 'nonRetryable' in error) break;
-        if (attempt < PUBLIC_VALIDATION_ATTEMPTS) await delay(calculatePublicValidationDelay(attempt));
+        if (error && typeof error === 'object' && 'nonRetryable' in error) {
+          break;
+        }
+        if (attempt < PUBLIC_VALIDATION_ATTEMPTS) {
+          await delay(calculatePublicValidationDelay(attempt));
+        }
       }
     }
-    if (lastError) throw lastError;
+    if (lastError) {
+      throw lastError;
+    }
   }
   console.log(
     `CORS probe: ${Math.min(CORS_PROBE_SAMPLE_SIZE, assets.length)} object(s) send ACAO without an Origin header.`,
@@ -324,7 +342,9 @@ export async function validatePublicAsset(
       });
       if (!response.ok) {
         const httpError = new Error(`HTTP ${response.status}`);
-        if (isNonRetryablePublicStatus(response.status)) throw Object.assign(httpError, { nonRetryable: true });
+        if (isNonRetryablePublicStatus(response.status)) {
+          throw Object.assign(httpError, { nonRetryable: true });
+        }
         throw httpError;
       }
       assertPublicStaticAssetHeaders(asset, response.headers, { expectCloudflare: expectsCloudflareOrigin(origin) });
@@ -333,11 +353,15 @@ export async function validatePublicAsset(
         throw new Error(`Byte-length mismatch: expected ${asset.bytes}, received ${contents.byteLength}`);
       }
       const sha256 = createHash('sha256').update(contents).digest('hex');
-      if (sha256 !== asset.sha256) throw new Error(`SHA-256 mismatch: expected ${asset.sha256}, received ${sha256}`);
+      if (sha256 !== asset.sha256) {
+        throw new Error(`SHA-256 mismatch: expected ${asset.sha256}, received ${sha256}`);
+      }
       return;
     } catch (error) {
       lastError = error;
-      if (error && typeof error === 'object' && 'nonRetryable' in error) break;
+      if (error && typeof error === 'object' && 'nonRetryable' in error) {
+        break;
+      }
       if (attempt < PUBLIC_VALIDATION_ATTEMPTS) {
         await delay(calculatePublicValidationDelay(attempt));
       }
@@ -416,15 +440,22 @@ async function main(): Promise<void> {
   let uploadedCount = 0;
   for (const [assetIndex, asset] of plan.missing.entries()) {
     const sourcePath = sourcePaths.get(asset.logicalPath);
-    if (!sourcePath) throw new Error(`No source path for static asset: ${asset.logicalPath}`);
+    if (!sourcePath) {
+      throw new Error(`No source path for static asset: ${asset.logicalPath}`);
+    }
     console.log(`[${assetIndex + 1}/${plan.missing.length}] Uploading ${asset.logicalPath}`);
     const uploaded = await uploadAsset(client, bucket, asset, sourcePath, beforeRequest);
-    if (uploaded) uploadedCount += 1;
-    else console.log(`${asset.logicalPath} appeared during sync; validating the existing object.`);
+    if (uploaded) {
+      uploadedCount += 1;
+    } else {
+      console.log(`${asset.logicalPath} appeared during sync; validating the existing object.`);
+    }
   }
 
   const validationAssets = uniqueStaticAssets(manifest);
-  if (validationAssets.length === 0) throw new Error('Static asset catalog is empty');
+  if (validationAssets.length === 0) {
+    throw new Error('Static asset catalog is empty');
+  }
   for (const [assetIndex, asset] of validationAssets.entries()) {
     if (assetIndex % 25 === 0 || assetIndex === validationAssets.length - 1) {
       console.log(`[${assetIndex + 1}/${validationAssets.length}] Validating immutable catalog objects`);

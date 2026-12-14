@@ -20,7 +20,9 @@ export function buildCatalogueGpuConfig(entry: CatalogueEntry) {
     true,
   );
   const geometry = loadBoardArtGeometry(entry);
-  if (!geometry) throw new Error(`Missing geometry: ${entry.boardName}/${entry.layoutId}-${entry.sizeId}`);
+  if (!geometry) {
+    throw new Error(`Missing geometry: ${entry.boardName}/${entry.layoutId}-${entry.sizeId}`);
+  }
   const { config } = buildRenderConfig({
     boardName: entry.boardName,
     boardDetails,
@@ -64,21 +66,29 @@ function validateAtlasReport(
   const failures: string[] = [];
   const integer = (candidate: unknown): candidate is number =>
     typeof candidate === 'number' && Number.isSafeInteger(candidate) && candidate > 0;
-  if (report.width !== expected.width || report.height !== expected.height) failures.push('Native resolution changed');
+  if (report.width !== expected.width || report.height !== expected.height) {
+    failures.push('Native resolution changed');
+  }
   if (!integer(report.width) || report.width > 1536 || !integer(report.height) || report.height > 2304) {
     failures.push('Dimensions exceed native bounds');
   }
-  if (report.holds !== expected.holds || expected.holds > 1024) failures.push('Catalogue holds were omitted');
-  if (!integer(report.manifestBytes) || report.manifestBytes > MAX_MANIFEST_BYTES)
+  if (report.holds !== expected.holds || expected.holds > 1024) {
+    failures.push('Catalogue holds were omitted');
+  }
+  if (!integer(report.manifestBytes) || report.manifestBytes > MAX_MANIFEST_BYTES) {
     failures.push('Manifest exceeds 4 MiB');
+  }
   if (
     !integer(report.atlasBytes) ||
     !integer(report.assembledGpuBytes) ||
     report.assembledGpuBytes !== report.atlasBytes + 257 * 4 ||
     report.assembledGpuBytes > MAX_ASSEMBLED_GPU_BYTES
-  )
+  ) {
     failures.push('Requested static GPU buffers exceed 128 MiB or do not reconcile');
-  if (report.descriptorBytesPerHold !== 224) failures.push('Unexpected dynamic descriptor stride');
+  }
+  if (report.descriptorBytesPerHold !== 224) {
+    failures.push('Unexpected dynamic descriptor stride');
+  }
   if (typeof report.hostPrepareMs !== 'number' || !Number.isFinite(report.hostPrepareMs) || report.hostPrepareMs < 0) {
     failures.push('Missing host preparation measurement');
   }
@@ -101,7 +111,9 @@ function main() {
     try {
       const config = buildCatalogueGpuConfig(entry);
       writeFileSync(configPath, `${JSON.stringify(config)}\n`);
-      if (configsOnly) return { ...entry, configPath };
+      if (configsOnly) {
+        return { ...entry, configPath };
+      }
       const invocation = spawnSync(
         'vp',
         [
@@ -119,10 +131,13 @@ function main() {
         ],
         { encoding: 'utf8' },
       );
-      if (invocation.status !== 0)
+      if (invocation.status !== 0) {
         throw new Error(invocation.stderr.trim() || invocation.error?.message || 'Atlas preparation failed');
+      }
       const parsed: unknown = JSON.parse(invocation.stdout);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid atlas report');
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Invalid atlas report');
+      }
       const result = parsed as Record<string, unknown>;
       const failures = baseline
         ? []
@@ -159,7 +174,11 @@ function main() {
     )}\n`,
   );
   console.log(`Wrote ${entries.length} catalogue configurations to ${outputDirectory}`);
-  if (!complete || (!baseline && failed > 0)) process.exitCode = 1;
+  if (!complete || (!baseline && failed > 0)) {
+    process.exitCode = 1;
+  }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  main();
+}

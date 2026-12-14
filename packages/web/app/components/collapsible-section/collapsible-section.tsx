@@ -92,8 +92,12 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
   const initializedRef = useRef(sections.length > 0);
 
   useEffect(() => {
-    if (initializedRef.current) return;
-    if (sections.length === 0) return;
+    if (initializedRef.current) {
+      return;
+    }
+    if (sections.length === 0) {
+      return;
+    }
     const resolvedKey = sections.find((s) => s.defaultActive)?.key ?? defaultActiveKey ?? null;
     initialActiveKeyRef.current = resolvedKey;
     setActiveKey(resolvedKey);
@@ -115,9 +119,13 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
 
   useEffect(() => {
     const key = pendingScrollKeyRef.current;
-    if (!key || effectiveActiveKey !== key) return;
+    if (!key || effectiveActiveKey !== key) {
+      return;
+    }
     const sectionEl = sectionRefs.current[key];
-    if (!sectionEl) return;
+    if (!sectionEl) {
+      return;
+    }
 
     let timeout: number | undefined;
     const frame = window.requestAnimationFrame(() => {

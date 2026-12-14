@@ -110,7 +110,9 @@ export default function CreateGymForm({ boardUuid, onSuccess, onCancel, submitLa
 
   const handleConfirmSeparate = useCallback(async () => {
     const pendingInput = pendingInputRef.current;
-    if (!pendingInput || !refusedGyms) return;
+    if (!pendingInput || !refusedGyms) {
+      return;
+    }
     // The server takes at most 50; keep the most recent ones, which are the
     // nearest the next refusal could name again.
     acknowledgedGymUuidsRef.current = [

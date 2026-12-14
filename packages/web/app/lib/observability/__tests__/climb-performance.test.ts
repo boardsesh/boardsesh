@@ -47,9 +47,11 @@ describe('bounded public climb timings', () => {
     );
     // New diagnostic spans must survive the current framework-noise filters.
     for (const pattern of WEB_IGNORED_SPANS) {
-      if (pattern instanceof RegExp) expect(pattern.test(stage)).toBe(false);
-      else if (typeof pattern === 'string') expect(stage.includes(pattern)).toBe(false);
-      else if (pattern.name instanceof RegExp && (!pattern.op || pattern.op === 'function')) {
+      if (pattern instanceof RegExp) {
+        expect(pattern.test(stage)).toBe(false);
+      } else if (typeof pattern === 'string') {
+        expect(stage.includes(pattern)).toBe(false);
+      } else if (pattern.name instanceof RegExp && (!pattern.op || pattern.op === 'function')) {
         expect(pattern.name.test(stage)).toBe(false);
       }
     }

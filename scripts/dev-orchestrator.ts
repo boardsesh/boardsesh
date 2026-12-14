@@ -149,7 +149,9 @@ function parseCliOptions(args: string[]): CliOptions {
 
   for (let argumentIndex = 0; argumentIndex < args.length; argumentIndex++) {
     const argument = args[argumentIndex];
-    if (argument === '--') continue;
+    if (argument === '--') {
+      continue;
+    }
 
     if (argument === '--kill-oldest') {
       killOldest = true;
@@ -207,7 +209,9 @@ function runGitCommand(args: string[]): string | null {
 
 function resolveCurrentBranchName(): string | null {
   const branchName = runGitCommand(['branch', '--show-current']);
-  if (branchName) return branchName;
+  if (branchName) {
+    return branchName;
+  }
 
   const shortCommitSha = runGitCommand(['rev-parse', '--short', 'HEAD']);
   return shortCommitSha ? `detached:${shortCommitSha}` : null;
@@ -216,13 +220,17 @@ function resolveCurrentBranchName(): string | null {
 function readQaNotesFile(qaNotesFilePath: string | null): string | null {
   const defaultQaNotesPath = join(ROOT_DIR, '.boardsesh', 'qa-notes.md');
   const selectedQaNotesFilePath = qaNotesFilePath ?? (existsSync(defaultQaNotesPath) ? defaultQaNotesPath : null);
-  if (!selectedQaNotesFilePath) return null;
+  if (!selectedQaNotesFilePath) {
+    return null;
+  }
 
   const resolvedQaNotesFilePath = resolve(ROOT_DIR, selectedQaNotesFilePath);
   try {
     return readFileSync(resolvedQaNotesFilePath, 'utf8').split(String.fromCharCode(0)).join('').trim();
   } catch (error) {
-    if (!qaNotesFilePath) return null;
+    if (!qaNotesFilePath) {
+      return null;
+    }
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`Could not read --qa-notes-file at ${resolvedQaNotesFilePath}: ${message}`);
   }
@@ -242,7 +250,9 @@ function resolveDevBuildMetadata(cliOptions: CliOptions): DevBuildMetadata {
 
 function loadGeneratedDevDbEnv(): DevDbEnv {
   const envFile = join(ROOT_DIR, '.boardsesh', 'dev-db.env');
-  if (!existsSync(envFile)) return {};
+  if (!existsSync(envFile)) {
+    return {};
+  }
 
   const env: DevDbEnv = {};
   const inheritedKeys = new Set(Object.keys(process.env));
@@ -250,14 +260,22 @@ function loadGeneratedDevDbEnv(): DevDbEnv {
 
   for (const line of lines) {
     const trimmedLine = line.trim();
-    if (!trimmedLine || trimmedLine.startsWith('#')) continue;
+    if (!trimmedLine || trimmedLine.startsWith('#')) {
+      continue;
+    }
 
     const separatorIndex = trimmedLine.indexOf('=');
-    if (separatorIndex <= 0) continue;
+    if (separatorIndex <= 0) {
+      continue;
+    }
 
     const key = trimmedLine.slice(0, separatorIndex);
-    if (!/^[A-Z0-9_]+$/.test(key)) continue;
-    if (inheritedKeys.has(key)) continue;
+    if (!/^[A-Z0-9_]+$/.test(key)) {
+      continue;
+    }
+    if (inheritedKeys.has(key)) {
+      continue;
+    }
 
     env[key] = trimmedLine.slice(separatorIndex + 1);
   }
@@ -298,11 +316,15 @@ function provisionTailscaleCert(hostname: string, certFile: string, keyFile: str
  * skip the prompt entirely in non-interactive contexts.
  */
 async function promptYesNo(question: string, defaultYes: boolean): Promise<boolean | null> {
-  if (!process.stdin.isTTY || !process.stdout.isTTY) return null;
+  if (!process.stdin.isTTY || !process.stdout.isTTY) {
+    return null;
+  }
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
     const answer = (await rl.question(question)).trim().toLowerCase();
-    if (!answer) return defaultYes;
+    if (!answer) {
+      return defaultYes;
+    }
     return answer.startsWith('y');
   } finally {
     rl.close();
@@ -321,7 +343,9 @@ async function promptYesNo(question: string, defaultYes: boolean): Promise<boole
  */
 async function resolveTlsBundle(): Promise<TlsBundle | null> {
   const hostname = resolveTailscaleHostname();
-  if (!hostname) return null;
+  if (!hostname) {
+    return null;
+  }
 
   // Cache under $XDG_CACHE_HOME (fallback ~/.cache), not node_modules —
   // otherwise a clean install or `rm -rf node_modules` wipes the cert and
@@ -560,7 +584,9 @@ function startExpoWeb(
  */
 function resolveSessionLockDir(): string {
   const runtimeDir = process.env.XDG_RUNTIME_DIR;
-  if (runtimeDir && existsSync(runtimeDir)) return runtimeDir;
+  if (runtimeDir && existsSync(runtimeDir)) {
+    return runtimeDir;
+  }
   return tmpdir();
 }
 
@@ -647,7 +673,9 @@ function listActiveDevSessions(lockDir: string): ActiveDevSession[] {
 
   const sessions: ActiveDevSession[] = [];
   for (const entry of entries) {
-    if (!entry.startsWith(DEV_SESSION_LOCK_PREFIX) || !entry.endsWith(DEV_SESSION_LOCK_SUFFIX)) continue;
+    if (!entry.startsWith(DEV_SESSION_LOCK_PREFIX) || !entry.endsWith(DEV_SESSION_LOCK_SUFFIX)) {
+      continue;
+    }
     const lockFile = join(lockDir, entry);
     let parsed: DevSessionLock;
     try {
@@ -675,9 +703,15 @@ function listActiveDevSessions(lockDir: string): ActiveDevSession[] {
 
 function formatRelativeMinutes(timestampMs: number): string {
   const minutes = Math.max(0, Math.round((Date.now() - timestampMs) / 60_000));
-  if (minutes < 1) return 'just now';
-  if (minutes === 1) return '1 min ago';
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1) {
+    return 'just now';
+  }
+  if (minutes === 1) {
+    return '1 min ago';
+  }
+  if (minutes < 60) {
+    return `${minutes} min ago`;
+  }
   const hours = Math.floor(minutes / 60);
   const remainder = minutes % 60;
   return remainder === 0 ? `${hours}h ago` : `${hours}h ${remainder}m ago`;
@@ -704,7 +738,9 @@ function readMemAvailableMbLinux(): number | null {
   try {
     const meminfo = readFileSync('/proc/meminfo', 'utf8');
     const match = meminfo.match(/^MemAvailable:\s+(\d+)\s+kB$/m);
-    if (!match) return null;
+    if (!match) {
+      return null;
+    }
     return Math.floor(parseInt(match[1], 10) / 1024);
   } catch {
     return null;
@@ -738,7 +774,9 @@ function readMemAvailableMbDarwin(): number | null {
       readPages('Pages inactive') +
       readPages('Pages speculative') +
       readPages('Pages purgeable');
-    if (reclaimablePages === 0) return null;
+    if (reclaimablePages === 0) {
+      return null;
+    }
     return Math.floor((reclaimablePages * pageSizeBytes) / 1024 / 1024);
   } catch {
     return null;
@@ -754,10 +792,14 @@ function readMemAvailableMbDarwin(): number | null {
 function readMemAvailableMb(): number | null {
   if (process.platform === 'linux') {
     const linuxValue = readMemAvailableMbLinux();
-    if (linuxValue !== null) return linuxValue;
+    if (linuxValue !== null) {
+      return linuxValue;
+    }
   } else if (process.platform === 'darwin') {
     const darwinValue = readMemAvailableMbDarwin();
-    if (darwinValue !== null) return darwinValue;
+    if (darwinValue !== null) {
+      return darwinValue;
+    }
   }
   // Cross-platform fallback. Imperfect (Linux underreports because buffers/
   // caches don't count; macOS underreports because inactive doesn't count)
@@ -811,7 +853,9 @@ const KILL_WAIT_POLL_MS = 200;
  * otherwise see only a bare "[dev] Terminated by signal SIGTERM".
  */
 async function evictOldestSession(active: ActiveDevSession[], lockDir: string): Promise<void> {
-  if (active.length === 0) return;
+  if (active.length === 0) {
+    return;
+  }
   const oldest = [...active].sort((sessionA, sessionB) => sessionA.startedAt - sessionB.startedAt)[0];
 
   console.warn(
@@ -845,7 +889,9 @@ async function evictOldestSession(active: ActiveDevSession[], lockDir: string): 
   // escalate ourselves.
   const startedAt = Date.now();
   while (Date.now() - startedAt < KILL_WAIT_TIMEOUT_MS) {
-    if (!isProcessAlive(oldest.pid)) break;
+    if (!isProcessAlive(oldest.pid)) {
+      break;
+    }
     await delay(KILL_WAIT_POLL_MS);
   }
 
@@ -974,7 +1020,9 @@ function writeOwnSessionLock(lockDir: string, lock: DevSessionLock): string {
 }
 
 function releaseOwnSessionLock(lockFile: string | null): void {
-  if (!lockFile) return;
+  if (!lockFile) {
+    return;
+  }
   try {
     unlinkSync(lockFile);
   } catch {
@@ -1151,13 +1199,19 @@ async function main(): Promise<void> {
   process.on('SIGINT', () => void shutdown());
   process.on('SIGTERM', () => void shutdown());
 
-  if (criticalChildProcesses.isShuttingDown) return;
+  if (criticalChildProcesses.isShuttingDown) {
+    return;
+  }
   processes.backend.process = startBackend(backendPort, tls, devDbEnv);
-  if (!criticalChildProcesses.register('Backend', processes.backend.process)) return;
+  if (!criticalChildProcesses.register('Backend', processes.backend.process)) {
+    return;
+  }
 
   console.info(`[dev] Waiting for backend to be healthy...`);
   backendHealthy = await checkBackendHealth(backendPort, tls);
-  if (criticalChildProcesses.isShuttingDown) return;
+  if (criticalChildProcesses.isShuttingDown) {
+    return;
+  }
 
   if (!backendHealthy) {
     console.error(`[dev] ✗ Backend failed to start or become healthy`);
@@ -1167,7 +1221,9 @@ async function main(): Promise<void> {
   console.info(`[dev] ✓ Backend is healthy`);
 
   if (expoWebPort !== null) {
-    if (criticalChildProcesses.isShuttingDown) return;
+    if (criticalChildProcesses.isShuttingDown) {
+      return;
+    }
     const expoWebProcess = startExpoWeb(
       expoWebPort,
       origins.publicWebOrigin,
@@ -1176,7 +1232,9 @@ async function main(): Promise<void> {
       devBuildMetadata,
     );
     processes.expoWeb.process = expoWebProcess;
-    if (!criticalChildProcesses.register('Expo web', expoWebProcess)) return;
+    if (!criticalChildProcesses.register('Expo web', expoWebProcess)) {
+      return;
+    }
 
     if (!origins.expoWebProxyOrigin) {
       throw new Error('Expo web proxy origin is missing');
@@ -1187,20 +1245,28 @@ async function main(): Promise<void> {
       origin: origins.expoWebProxyOrigin,
       isProcessRunning: () => expoWebProcess.exitCode === null && expoWebProcess.signalCode === null,
     });
-    if (criticalChildProcesses.isShuttingDown) return;
+    if (criticalChildProcesses.isShuttingDown) {
+      return;
+    }
 
     console.info(`[dev] ✓ Expo web bundle is ready (${new URL(prewarmResult.bundleUrl).pathname})`);
   }
-  if (criticalChildProcesses.isShuttingDown) return;
+  if (criticalChildProcesses.isShuttingDown) {
+    return;
+  }
   processes.web.process = startWeb(webPort, backendPort, tls, devDbEnv, devBuildMetadata, origins.expoWebProxyOrigin);
-  if (!criticalChildProcesses.register('Web', processes.web.process)) return;
+  if (!criticalChildProcesses.register('Web', processes.web.process)) {
+    return;
+  }
 }
 
 main().catch((error) => {
   // A signal may terminate Expo while prewarm is awaiting its bundle. That
   // rejection belongs to the already-running graceful shutdown and must not
   // upgrade its exit status to a failure.
-  if (criticalChildProcesses.isShuttingDown) return;
+  if (criticalChildProcesses.isShuttingDown) {
+    return;
+  }
 
   console.error('[dev] Fatal error:', error);
   void shutdown(1);

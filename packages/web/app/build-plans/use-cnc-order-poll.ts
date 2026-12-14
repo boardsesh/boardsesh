@@ -93,8 +93,12 @@ export function nextOrderPollInterval(
   lastKnownStatus: CncOrderStatus | null,
   consecutiveNullPolls: number,
 ): number | false {
-  if (consecutiveNullPolls >= MAX_CONSECUTIVE_NULL_POLLS) return false;
-  if (lastKnownStatus === null) return ORDER_POLL_INTERVAL_MS;
+  if (consecutiveNullPolls >= MAX_CONSECUTIVE_NULL_POLLS) {
+    return false;
+  }
+  if (lastKnownStatus === null) {
+    return ORDER_POLL_INTERVAL_MS;
+  }
   return orderRefetchInterval(lastKnownStatus);
 }
 
@@ -164,14 +168,18 @@ export function useCncOrderPoll({
   const query = useQuery({
     queryKey: ['cncOrder', ownerId, authSessionId ?? null, licenceId] as const,
     queryFn: async ({ signal }) => {
-      if (!licenceId || !authToken) throw new Error('useCncOrderPoll: queryFn ran without a licence id and token');
+      if (!licenceId || !authToken) {
+        throw new Error('useCncOrderPoll: queryFn ran without a licence id and token');
+      }
       const client = createGraphQLHttpClient(authToken);
       const response = await client.request<GetCncOrderQueryResponse, GetCncOrderQueryVariables>({
         document: GET_CNC_ORDER,
         variables: { licenceId },
         signal,
       });
-      if (signal.aborted || !mountedRef.current || scopeRef.current !== scopeKey) return null;
+      if (signal.aborted || !mountedRef.current || scopeRef.current !== scopeKey) {
+        return null;
+      }
       const polledOrder = response.cncOrder;
       if (polledOrder) {
         lastKnownOrderRef.current = polledOrder;
@@ -203,7 +211,9 @@ export function useCncOrderPoll({
 
   const seedOrder = useCallback(
     (order: CncOrder) => {
-      if (!ownerId || !mountedRef.current || scopeRef.current !== scopeKey) return;
+      if (!ownerId || !mountedRef.current || scopeRef.current !== scopeKey) {
+        return;
+      }
       lastKnownOrderRef.current = order;
       consecutiveNullPollsRef.current = 0;
       queryClient.setQueryData(['cncOrder', ownerId, authSessionId ?? null, order.licenceId], order);

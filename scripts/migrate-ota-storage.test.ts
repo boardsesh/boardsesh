@@ -208,7 +208,9 @@ describe('Railway variable reads', () => {
     const originalFetch = globalThis.fetch;
     const calls: { headers: Record<string, string>; query: string }[] = [];
     globalThis.fetch = (async (_input, init) => {
-      if (typeof init?.body !== 'string') throw new Error('Expected a JSON request body.');
+      if (typeof init?.body !== 'string') {
+        throw new Error('Expected a JSON request body.');
+      }
       const body = JSON.parse(init.body) as { query: string };
       calls.push({ headers: init?.headers as Record<string, string>, query: body.query });
       const data = body.query.includes('MigrationProject')
@@ -241,7 +243,9 @@ describe('Railway variable reads', () => {
       if (requestHeaders['Project-Access-Token']) {
         return new Response(JSON.stringify({ errors: [{ message: 'Not Authorized' }] }), { status: 200 });
       }
-      if (typeof init?.body !== 'string') throw new Error('Expected a JSON request body.');
+      if (typeof init?.body !== 'string') {
+        throw new Error('Expected a JSON request body.');
+      }
       const body = JSON.parse(init.body) as { query: string };
       const data = body.query.includes('MigrationProject')
         ? {
@@ -288,7 +292,9 @@ describe('Railway variable reads', () => {
     process.env.RAILWAY_TOKEN = 'synthetic-railway-token';
     process.env.RAILWAY_PROJECT_ID = 'synthetic-project-id';
     globalThis.fetch = (async (_input, init) => {
-      if (typeof init?.body !== 'string') throw new Error('Expected a JSON request body.');
+      if (typeof init?.body !== 'string') {
+        throw new Error('Expected a JSON request body.');
+      }
       const body = JSON.parse(init.body) as { query: string };
       const data = body.query.includes('MigrationProject')
         ? {
@@ -318,12 +324,21 @@ describe('Railway variable reads', () => {
     } finally {
       consoleLog.mockRestore();
       globalThis.fetch = originalFetch;
-      if (originalGithubActions === undefined) delete process.env.GITHUB_ACTIONS;
-      else process.env.GITHUB_ACTIONS = originalGithubActions;
-      if (originalRailwayToken === undefined) delete process.env.RAILWAY_TOKEN;
-      else process.env.RAILWAY_TOKEN = originalRailwayToken;
-      if (originalRailwayProjectId === undefined) delete process.env.RAILWAY_PROJECT_ID;
-      else process.env.RAILWAY_PROJECT_ID = originalRailwayProjectId;
+      if (originalGithubActions === undefined) {
+        delete process.env.GITHUB_ACTIONS;
+      } else {
+        process.env.GITHUB_ACTIONS = originalGithubActions;
+      }
+      if (originalRailwayToken === undefined) {
+        delete process.env.RAILWAY_TOKEN;
+      } else {
+        process.env.RAILWAY_TOKEN = originalRailwayToken;
+      }
+      if (originalRailwayProjectId === undefined) {
+        delete process.env.RAILWAY_PROJECT_ID;
+      } else {
+        process.env.RAILWAY_PROJECT_ID = originalRailwayProjectId;
+      }
     }
   });
 });

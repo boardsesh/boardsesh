@@ -37,8 +37,9 @@ export function publishMarketingConsentTransport(
     owner.status !== 'authenticated' ||
     current.data.user.id !== owner.data.user.id ||
     current.data.authSessionId !== owner.data.authSessionId
-  )
+  ) {
     return;
+  }
   snapshot = { ...snapshot, token, transport };
   listeners.forEach((listener) => listener());
 }

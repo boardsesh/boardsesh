@@ -21,7 +21,9 @@ const KEPT_PATHS = [
 
 describe('W-25a + W-25b: the Aurora proxies', () => {
   it('deleted the three undocumented proxies', () => {
-    for (const path of DELETED_PATHS) expect(existsSync(join(WEB_ROOT, path)), path).toBe(false);
+    for (const path of DELETED_PATHS) {
+      expect(existsSync(join(WEB_ROOT, path)), path).toBe(false);
+    }
   });
 
   it('deleted the whole proxy directory, including the two documented proxies that answered 410', () => {
@@ -33,6 +35,8 @@ describe('W-25a + W-25b: the Aurora proxies', () => {
   });
 
   it('did not overreach into the climb-search cache', () => {
-    for (const path of KEPT_PATHS) expect(existsSync(join(WEB_ROOT, path)), path).toBe(true);
+    for (const path of KEPT_PATHS) {
+      expect(existsSync(join(WEB_ROOT, path)), path).toBe(true);
+    }
   });
 });

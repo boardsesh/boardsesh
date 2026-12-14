@@ -1249,7 +1249,9 @@ describe('validateScreenshotFixtureManifest', () => {
     const approvedTestUserIds = ['33333333-3333-4333-8333-333333333333'];
     const result = validateScreenshotFixtureManifest({ ...validManifest(), approvedTestUserIds });
     expect(result.ok).toBe(true);
-    if (result.ok) expect(sortManifestEntries(result.manifest).approvedTestUserIds).toEqual(approvedTestUserIds);
+    if (result.ok) {
+      expect(sortManifestEntries(result.manifest).approvedTestUserIds).toEqual(approvedTestUserIds);
+    }
     for (const invalid of [
       null,
       '*',
@@ -1279,7 +1281,9 @@ describe('validateScreenshotFixtureManifest', () => {
   it('accepts optional replay capture metadata and preserves it while sorting', () => {
     const result = validateScreenshotFixtureManifest({ ...validManifest(), capture });
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     expect(sortManifestEntries(result.manifest).capture).toEqual(capture);
   });
 
@@ -1287,7 +1291,9 @@ describe('validateScreenshotFixtureManifest', () => {
     const profileCapture = { ...capture, profileSessionId: '00000000-0000-4000-8000-000000000102' };
     const result = validateScreenshotFixtureManifest({ ...validManifest(), capture: profileCapture });
     expect(result.ok).toBe(true);
-    if (result.ok) expect(sortManifestEntries(result.manifest).capture).toEqual(profileCapture);
+    if (result.ok) {
+      expect(sortManifestEntries(result.manifest).capture).toEqual(profileCapture);
+    }
   });
 
   it.each([
@@ -1414,7 +1420,9 @@ describe('validateScreenshotFixtureManifest', () => {
   it.each(rejections)('rejects %s and names the field', (_label, build, expectedReason) => {
     const result = validateScreenshotFixtureManifest(build());
     expect(result.ok).toBe(false);
-    if (result.ok) return;
+    if (result.ok) {
+      return;
+    }
     expect(result.reason).toContain(expectedReason);
   });
 });
@@ -2267,7 +2275,9 @@ describe('the pseudonym word space', () => {
 
   it('spreads ids across the whole space rather than piling onto one word', () => {
     const names = new Set<string>();
-    for (let index = 0; index < 400; index += 1) names.add(pseudonymDisplayName(`user-${index}`));
+    for (let index = 0; index < 400; index += 1) {
+      names.add(pseudonymDisplayName(`user-${index}`));
+    }
     // A hash that ignored half its bits would collapse far below this.
     expect(names.size).toBeGreaterThan(300);
   });

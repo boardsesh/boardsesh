@@ -26,7 +26,9 @@ vi.mock('next/cache', () => ({
     <T extends (...args: unknown[]) => Promise<unknown>>(fn: T, keyParts: string[]) =>
     async (...args: Parameters<T>) => {
       const key = `${keyParts.join('|')}::${JSON.stringify(args)}`;
-      if (cacheStore.has(key)) return cacheStore.get(key);
+      if (cacheStore.has(key)) {
+        return cacheStore.get(key);
+      }
       const value = await fn(...args);
       cacheStore.set(key, value);
       return value;

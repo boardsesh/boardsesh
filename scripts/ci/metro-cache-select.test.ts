@@ -188,7 +188,9 @@ describe('main', () => {
   let workspace = '';
   afterEach(() => {
     globalThis.fetch = originalFetch;
-    if (workspace) rmSync(workspace, { recursive: true, force: true });
+    if (workspace) {
+      rmSync(workspace, { recursive: true, force: true });
+    }
     workspace = '';
   });
 

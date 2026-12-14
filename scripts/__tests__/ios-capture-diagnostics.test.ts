@@ -10,7 +10,9 @@ import {
 
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { force: true, recursive: true });
+  }
 });
 
 describe('live CPP simulator diagnostic preservation', () => {
@@ -95,7 +97,9 @@ describe('live CPP simulator diagnostic preservation', () => {
     roots.push(root);
     const reports = join(root, 'reports');
     mkdirSync(reports);
-    for (let index = 0; index < 7; index++) writeFileSync(join(reports, `Boardsesh-${index}.ips`), 'actual report');
+    for (let index = 0; index < 7; index++) {
+      writeFileSync(join(reports, `Boardsesh-${index}.ips`), 'actual report');
+    }
     writeFileSync(join(reports, 'Boardsesh-oversized.ips'), 'x'.repeat(10 * 1024 * 1024 + 1));
     const input = {
       udid: 'actual-simulator-uuid',

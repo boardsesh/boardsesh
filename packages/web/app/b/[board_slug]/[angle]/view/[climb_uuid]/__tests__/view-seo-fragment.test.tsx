@@ -39,7 +39,9 @@ vi.mock('@/app/lib/i18n/get-locale', () => ({ getLocale: vi.fn(async () => 'en-U
 vi.mock('@/app/lib/i18n/server', () => ({
   getServerTranslation: vi.fn(async () => ({
     t: (key: string, options?: Record<string, unknown>) => {
-      if (!options) return key;
+      if (!options) {
+        return key;
+      }
       const flat = Object.entries(options)
         .map(([name, value]) => `${name}=${String(value)}`)
         .join(',');
@@ -176,7 +178,9 @@ vi.mock('@/app/components/beta-videos/boardsesh-beta-list', () => ({ default: ()
 
 function requireRedirectError(outcome: unknown) {
   expect(isRedirectError(outcome)).toBe(true);
-  if (!isRedirectError(outcome)) throw new Error('Expected a Next redirect error');
+  if (!isRedirectError(outcome)) {
+    throw new Error('Expected a Next redirect error');
+  }
   return outcome;
 }
 
@@ -191,8 +195,12 @@ const PARAMS = { board_slug: 'my-board', angle: '40', climb_uuid: 'test-climb' }
  */
 function treeContainsElementOfType(node: React.ReactNode, type: React.ElementType): boolean {
   return React.Children.toArray(node).some((child) => {
-    if (!React.isValidElement(child)) return false;
-    if (child.type === type) return true;
+    if (!React.isValidElement(child)) {
+      return false;
+    }
+    if (child.type === type) {
+      return true;
+    }
     const { children } = child.props as { children?: React.ReactNode };
     return treeContainsElementOfType(children, type);
   });
@@ -233,7 +241,9 @@ function jsonLdPayloads(html: string): Record<string, unknown>[] {
 
 function creativeWorkPayload(html: string): Record<string, unknown> {
   const creativeWork = jsonLdPayloads(html).find((payload) => payload['@type'] === 'CreativeWork');
-  if (!creativeWork) throw new Error(`no CreativeWork payload rendered: ${html}`);
+  if (!creativeWork) {
+    throw new Error(`no CreativeWork payload rendered: ${html}`);
+  }
   return creativeWork;
 }
 
@@ -241,7 +251,9 @@ type BreadcrumbItem = { '@type': string; position: number; name: string; item: s
 
 function breadcrumbItems(html: string): BreadcrumbItem[] {
   const breadcrumb = jsonLdPayloads(html).find((payload) => payload['@type'] === 'BreadcrumbList');
-  if (!breadcrumb) throw new Error(`no BreadcrumbList payload rendered: ${html}`);
+  if (!breadcrumb) {
+    throw new Error(`no BreadcrumbList payload rendered: ${html}`);
+  }
   return breadcrumb.itemListElement as BreadcrumbItem[];
 }
 
@@ -562,7 +574,9 @@ describe('an alias URL', () => {
       .mockResolvedValueOnce(canonicalRow as never);
     const outcome = await renderFrontDoor({ ...PARAMS, climb_uuid: aliasUuid }).catch((error: unknown) => error);
     const target = getURLFromRedirectError(requireRedirectError(outcome));
-    if (!target) throw new Error('Expected canonical redirect');
+    if (!target) {
+      throw new Error('Expected canonical redirect');
+    }
     const landingSegment = target.split('/').at(-1)!;
     expect(extractUuidFromSlug(landingSegment)).toBe(canonicalUuid);
     vi.mocked(getClimbStatsForAllAngles).mockClear();

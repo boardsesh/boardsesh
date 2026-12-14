@@ -61,9 +61,15 @@ const NO_PIXELS: AdPixelIds = { meta: null, reddit: null };
  * the first time a WebView-like user agent asks, then re-syncs when it ends.
  */
 function nativeShellCleared(): boolean {
-  if (isCapacitor()) nativeShell = 'present';
-  if (nativeShell === 'present') return false;
-  if (nativeShell === 'absent') return true;
+  if (isCapacitor()) {
+    nativeShell = 'present';
+  }
+  if (nativeShell === 'present') {
+    return false;
+  }
+  if (nativeShell === 'absent') {
+    return true;
+  }
   if (!isCapacitorWebView()) {
     nativeShell = 'absent';
     return true;
@@ -72,7 +78,9 @@ function nativeShellCleared(): boolean {
     nativeShell = 'pending';
     void waitForCapacitor().then((appeared) => {
       nativeShell = appeared ? 'present' : 'absent';
-      if (!appeared && latestSyncPath !== null) syncAdPixels(latestSyncPath);
+      if (!appeared && latestSyncPath !== null) {
+        syncAdPixels(latestSyncPath);
+      }
     });
   }
   return false;
@@ -88,11 +96,17 @@ function readBuildIds(): { metaPixelId: string | undefined; redditPixelId: strin
 
 /** The pixels allowed right now, read from the live cookie. Both null on the server. */
 export function currentAdPixels(pathname?: string): AdPixelIds {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return NO_PIXELS;
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return NO_PIXELS;
+  }
   const { metaPixelId, redditPixelId } = readBuildIds();
   // Unset ids: a complete no-op, without even reading consent.
-  if (!metaPixelId && !redditPixelId) return NO_PIXELS;
-  if (withdrawnThisPage || !nativeShellCleared()) return NO_PIXELS;
+  if (!metaPixelId && !redditPixelId) {
+    return NO_PIXELS;
+  }
+  if (withdrawnThisPage || !nativeShellCleared()) {
+    return NO_PIXELS;
+  }
   return resolveAdPixels({
     metaPixelId,
     redditPixelId,
@@ -119,8 +133,11 @@ function ensureMeta(pixelId: string): MetaPixelStub {
     // Meta's documented loader stub, unrolled: queue calls until fbevents.js
     // arrives and takes over.
     const stub = function (...args: unknown[]) {
-      if (stub.callMethod) stub.callMethod(...args);
-      else stub.queue.push(args);
+      if (stub.callMethod) {
+        stub.callMethod(...args);
+      } else {
+        stub.queue.push(args);
+      }
     } as MetaPixelStub;
     stub.push = stub;
     stub.loaded = true;
@@ -130,7 +147,9 @@ function ensureMeta(pixelId: string): MetaPixelStub {
     // listener would double them and would keep running after a withdrawal.
     stub.disablePushState = true;
     pixelWindow.fbq = stub;
-    if (!pixelWindow._fbq) pixelWindow._fbq = stub;
+    if (!pixelWindow._fbq) {
+      pixelWindow._fbq = stub;
+    }
     injectScript(META_SCRIPT_SRC);
   }
   const fbq = pixelWindow.fbq;
@@ -147,8 +166,11 @@ function ensureReddit(pixelId: string): RedditPixelStub {
   const pixelWindow = window as PixelWindow;
   if (!pixelWindow.rdt) {
     const stub = function (...args: unknown[]) {
-      if (stub.sendEvent) stub.sendEvent(...args);
-      else stub.callQueue.push(args);
+      if (stub.sendEvent) {
+        stub.sendEvent(...args);
+      } else {
+        stub.callQueue.push(args);
+      }
     } as RedditPixelStub;
     stub.callQueue = [];
     pixelWindow.rdt = stub;
@@ -175,12 +197,16 @@ function hasAnyPixelCookie(): boolean {
 function withdrawAdPixels(): void {
   const pixelWindow = window as PixelWindow;
   if (metaInitialized !== null || redditInitialized !== null) {
-    if (pixelWindow.fbq && metaInitialized !== null) pixelWindow.fbq('consent', 'revoke');
+    if (pixelWindow.fbq && metaInitialized !== null) {
+      pixelWindow.fbq('consent', 'revoke');
+    }
     withdrawnThisPage = true;
   }
   lastPageViewPath = null;
   if (hasAnyPixelCookie()) {
-    for (const expiry of adPixelCookieExpiries(window.location.hostname)) document.cookie = expiry;
+    for (const expiry of adPixelCookieExpiries(window.location.hostname)) {
+      document.cookie = expiry;
+    }
   }
 }
 
@@ -190,9 +216,13 @@ function withdrawAdPixels(): void {
  * on every consent change.
  */
 export function syncAdPixels(pathname: string): void {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return;
+  }
   const { metaPixelId, redditPixelId } = readBuildIds();
-  if (!metaPixelId && !redditPixelId) return;
+  if (!metaPixelId && !redditPixelId) {
+    return;
+  }
   latestSyncPath = pathname;
   // Pick up a cookie another origin or tab wrote before judging it.
   refreshWebConsent();
@@ -206,11 +236,19 @@ export function syncAdPixels(pathname: string): void {
     return;
   }
   const pixels = currentAdPixels(pathname);
-  if (pixels.meta === null && pixels.reddit === null) return;
-  if (pathname === lastPageViewPath) return;
+  if (pixels.meta === null && pixels.reddit === null) {
+    return;
+  }
+  if (pathname === lastPageViewPath) {
+    return;
+  }
   lastPageViewPath = pathname;
-  if (pixels.meta) ensureMeta(pixels.meta)('track', 'PageView');
-  if (pixels.reddit) ensureReddit(pixels.reddit)('track', 'PageVisit');
+  if (pixels.meta) {
+    ensureMeta(pixels.meta)('track', 'PageView');
+  }
+  if (pixels.reddit) {
+    ensureReddit(pixels.reddit)('track', 'PageVisit');
+  }
 }
 
 export type AdLeadInput = {
@@ -224,10 +262,16 @@ export type AdLeadInput = {
  */
 export function reportAdLead({ platform, placement }: AdLeadInput): void {
   const pixels = currentAdPixels();
-  if (pixels.meta === null && pixels.reddit === null) return;
+  if (pixels.meta === null && pixels.reddit === null) {
+    return;
+  }
   const customData = { platform, placement: placement ?? 'none' };
-  if (pixels.meta) ensureMeta(pixels.meta)('track', 'Lead', customData);
-  if (pixels.reddit) ensureReddit(pixels.reddit)('track', 'Lead', customData);
+  if (pixels.meta) {
+    ensureMeta(pixels.meta)('track', 'Lead', customData);
+  }
+  if (pixels.reddit) {
+    ensureReddit(pixels.reddit)('track', 'Lead', customData);
+  }
 }
 
 /** Test seam: forget everything this module set up. */

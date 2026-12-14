@@ -42,14 +42,20 @@ const AscentThumbnail: React.FC<AscentThumbnailProps> = ({
 }) => {
   // Memoize board details to avoid recomputing on every render
   const boardDetails = useMemo<BoardImageDetails | null>(() => {
-    if (!layoutId) return null;
+    if (!layoutId) {
+      return null;
+    }
 
     const boardName = boardType as BoardName;
     // Woods sizes number holds from separate origins: with no resolved board the
     // 12x12 guess would draw different holds, so draw nothing instead.
-    if (!renderBoard && boardName === 'woods') return null;
+    if (!renderBoard && boardName === 'woods') {
+      return null;
+    }
     const config = renderBoard ?? getDefaultBoardConfig(boardName, layoutId);
-    if (!config) return null;
+    if (!config) {
+      return null;
+    }
 
     try {
       return getBoardImageDetailsForBoard({
@@ -66,7 +72,9 @@ const AscentThumbnail: React.FC<AscentThumbnailProps> = ({
 
   // Reuse the already-memoized boardDetails to build the climb view URL
   const climbViewPath = useMemo(() => {
-    if (!boardDetails || !layoutId) return null;
+    if (!boardDetails || !layoutId) {
+      return null;
+    }
 
     // Id-aware first: `renderBoard` is the board this ascent was actually
     // logged on, which can be a size that shares its base slug with another
@@ -83,7 +91,9 @@ const AscentThumbnail: React.FC<AscentThumbnailProps> = ({
       climbUuid,
       climbName,
     );
-    if (idAwarePath) return idAwarePath;
+    if (idAwarePath) {
+      return idAwarePath;
+    }
 
     if (boardDetails.layout_name && boardDetails.size_name && boardDetails.set_names) {
       return constructClimbViewUrlWithSlugs(

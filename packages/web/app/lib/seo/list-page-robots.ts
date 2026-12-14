@@ -17,8 +17,12 @@ export type ListPageSearchParams = Record<string, string | string[] | undefined>
  */
 export function hasListFilterParams(searchParams: ListPageSearchParams): boolean {
   return Object.entries(searchParams).some(([key, value]) => {
-    if (key === PAGINATION_ONLY_PARAM) return false;
-    if (value === undefined) return false;
+    if (key === PAGINATION_ONLY_PARAM) {
+      return false;
+    }
+    if (value === undefined) {
+      return false;
+    }
     return Array.isArray(value) ? value.length > 0 : value !== '';
   });
 }
@@ -60,7 +64,9 @@ export const FRONT_DOOR_MAX_PAGE = FRONT_DOOR_MAX_INDEXABLE_PAGE * 2;
 function requestedFrontDoorPage(rawPage: string | string[] | number | undefined): number {
   const first = Array.isArray(rawPage) ? rawPage[0] : rawPage;
   const parsed = Number(first);
-  if (!Number.isFinite(parsed)) return 1;
+  if (!Number.isFinite(parsed)) {
+    return 1;
+  }
   return Math.max(1, Math.trunc(parsed));
 }
 
@@ -162,8 +168,12 @@ export function resolveListPageIndexation({
   searchParams,
   boardIsHidden = false,
 }: ListPageIndexationInput): ListPageIndexation {
-  if (boardIsHidden) return { path: undefined, robots: NOINDEX_FOLLOW };
-  if (hasListFilterParams(searchParams)) return { path: cleanPath, robots: NOINDEX_FOLLOW };
+  if (boardIsHidden) {
+    return { path: undefined, robots: NOINDEX_FOLLOW };
+  }
+  if (hasListFilterParams(searchParams)) {
+    return { path: cleanPath, robots: NOINDEX_FOLLOW };
+  }
   return {
     path: frontDoorPagePath(cleanPath, page),
     robots: isIndexableFrontDoorPage(page) ? undefined : NOINDEX_FOLLOW,

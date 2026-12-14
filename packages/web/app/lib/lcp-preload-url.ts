@@ -23,7 +23,9 @@ export function getPlaylistLcpPreloadUrl(
     | undefined
     | null,
 ): string | null {
-  if (!playlist) return null;
+  if (!playlist) {
+    return null;
+  }
 
   let boardDetails;
   if (playlist.layoutId != null && playlist.sizeId != null && playlist.setIds && playlist.setIds.length > 0) {
@@ -42,15 +44,21 @@ export function getPlaylistLcpPreloadUrl(
     boardDetails = getBoardImageDetailsForPlaylist(playlist.boardType, playlist.layoutId);
   }
 
-  if (!boardDetails) return null;
+  if (!boardDetails) {
+    return null;
+  }
 
   // A board with server-resolved dark art (MoonBoard) draws its bare board as a composite,
   // so the hint has to name that render, not the light photo it no longer shows.
   const { overlayUrl } = buildBoardArtLayers(boardDetails, null, true);
-  if (overlayUrl) return overlayUrl;
+  if (overlayUrl) {
+    return overlayUrl;
+  }
 
   const firstImage = boardDetails.backgroundImagePaths[0];
-  if (!firstImage) return null;
+  if (!firstImage) {
+    return null;
+  }
 
   return getImageUrl(firstImage, boardDetails.board_name, true);
 }

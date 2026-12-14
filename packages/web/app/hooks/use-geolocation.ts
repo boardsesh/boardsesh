@@ -48,7 +48,9 @@ async function getCapacitorPosition(options: PositionOptions): Promise<Geolocati
 /** Check permission state using Capacitor Geolocation plugin */
 async function checkCapacitorPermission(): Promise<PermissionState> {
   const plugin = window.Capacitor?.Plugins?.Geolocation;
-  if (!plugin) return 'denied';
+  if (!plugin) {
+    return 'denied';
+  }
   const result = await plugin.checkPermissions();
   return result.location;
 }

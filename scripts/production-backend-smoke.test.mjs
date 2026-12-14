@@ -397,9 +397,15 @@ void test('retries transient failures and succeeds within the bounded attempt co
     timeoutMs: 100,
     fetchImpl: async () => {
       fetchCalls += 1;
-      if (fetchCalls === 1) throw new Error('socket reset');
-      if (fetchCalls === 2) return response('upstream unavailable', { ok: false, status: 503 });
-      if (fetchCalls === 4) return boardRenderResponse();
+      if (fetchCalls === 1) {
+        throw new Error('socket reset');
+      }
+      if (fetchCalls === 2) {
+        return response('upstream unavailable', { ok: false, status: 503 });
+      }
+      if (fetchCalls === 4) {
+        return boardRenderResponse();
+      }
       if (fetchCalls === 5) {
         return boardRenderResponse({
           headers: {
@@ -444,8 +450,12 @@ void test('retries a transient backend identity mismatch before schema and rende
       if (fetchCalls === 2) {
         return response({ status: 'healthy', deploymentId: expectedDeploymentId, release: expectedRelease });
       }
-      if (fetchCalls === 3) return response(schemaPayload());
-      if (fetchCalls === 4) return boardRenderResponse();
+      if (fetchCalls === 3) {
+        return response(schemaPayload());
+      }
+      if (fetchCalls === 4) {
+        return boardRenderResponse();
+      }
       return boardRenderResponse({
         headers: {
           'Content-Type': 'image/webp',
@@ -482,12 +492,18 @@ void test('retries an exact-identity unhealthy response but never accepts persis
     expectedRelease,
     fetchImpl: async () => {
       fetchCalls += 1;
-      if (fetchCalls === 1) return unhealthyResponse();
+      if (fetchCalls === 1) {
+        return unhealthyResponse();
+      }
       if (fetchCalls === 2) {
         return response({ status: 'healthy', deploymentId: expectedDeploymentId, release: expectedRelease });
       }
-      if (fetchCalls === 3) return response(schemaPayload());
-      if (fetchCalls === 4) return boardRenderResponse();
+      if (fetchCalls === 3) {
+        return response(schemaPayload());
+      }
+      if (fetchCalls === 4) {
+        return boardRenderResponse();
+      }
       return boardRenderResponse({
         headers: {
           'Content-Type': 'image/webp',

@@ -45,14 +45,17 @@ export async function generateMetadata({ searchParams }: RouteProps) {
 
 export default async function SprayWallDirectoryPage({ searchParams }: RouteProps) {
   const query = parseSprayDirectoryQuery(await searchParams);
-  if (query.page > SPRAY_DIRECTORY_MAX_PAGE) notFound();
+  if (query.page > SPRAY_DIRECTORY_MAX_PAGE) {
+    notFound();
+  }
   const [{ t, locale }, { t: gyms }, result] = await Promise.all([
     getServerTranslation('website'),
     getServerTranslation('gyms'),
     fetchSprayDirectory(query),
   ]);
-  if (result.ok && query.page > 1 && (query.page - 1) * SPRAY_DIRECTORY_PAGE_SIZE >= result.connection.totalCount)
+  if (result.ok && query.page > 1 && (query.page - 1) * SPRAY_DIRECTORY_PAGE_SIZE >= result.connection.totalCount) {
     notFound();
+  }
   const breadcrumbs = [
     { name: gyms('breadcrumb.home'), path: '/' },
     { name: t('sprayDirectory.title'), path: SPRAY_DIRECTORY_PATH },

@@ -13,6 +13,8 @@ export type ClimbPerformanceStage =
 export function withClimbStage<Result>(stage: ClimbPerformanceStage, read: () => Result): Result {
   // Existing request sampling owns the budget. Scripts and unsampled requests
   // execute normally without introducing a new transaction or child span.
-  if (!Sentry.getActiveSpan()?.isRecording()) return read();
+  if (!Sentry.getActiveSpan()?.isRecording()) {
+    return read();
+  }
   return Sentry.startSpan({ name: stage, op: 'function', onlyIfParent: true }, read);
 }

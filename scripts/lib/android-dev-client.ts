@@ -48,7 +48,9 @@ export interface DevClientSession {
 export function installDevClient(adbBinary: string, serial: string, apkPath: string): void {
   runCapture(adbBinary, ['-s', serial, 'uninstall', ANDROID_DEV_PACKAGE]); // ignore failure (not installed yet)
   const install = runInherit(adbBinary, ['-s', serial, 'install', '-r', apkPath]);
-  if (install !== 0) throw new Error(`adb install failed (exit ${install})`);
+  if (install !== 0) {
+    throw new Error(`adb install failed (exit ${install})`);
+  }
   runCapture(adbBinary, ['-s', serial, 'shell', 'pm', 'clear', ANDROID_DEV_PACKAGE]); // fresh: signed out, no stale board
 }
 
@@ -104,7 +106,9 @@ function reversePort(adbBinary: string, serial: string, port: number): void {
 export function connectDevClient(adbBinary: string, serial: string, extraPorts: readonly number[] = []): void {
   reversePort(adbBinary, serial, METRO_PORT);
   reversePort(adbBinary, serial, SCREENSHOT_READY_PORT);
-  for (const port of extraPorts) reversePort(adbBinary, serial, port);
+  for (const port of extraPorts) {
+    reversePort(adbBinary, serial, port);
+  }
 }
 
 /** Fire the deep link that loads the dev-client's JS from Metro. Does not wait. */
@@ -141,7 +145,9 @@ export function launchDevClientToHome(
 
   let reachedHome = false;
   for (let attempt = 1; attempt <= attempts && !reachedHome; attempt += 1) {
-    if (options.giveUpWhen?.()) break;
+    if (options.giveUpWhen?.()) {
+      break;
+    }
     if (attempt > 1) {
       console.log(`${logPrefix} Not home yet; terminating and re-launching (attempt ${attempt}/${attempts})...`);
       runCapture(adbBinary, ['-s', serial, 'shell', 'am', 'force-stop', ANDROID_DEV_PACKAGE]);

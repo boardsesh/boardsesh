@@ -26,12 +26,16 @@ function makeResolver(resolveMap: Record<string, string>, versionMap: Record<str
   return {
     resolve(from, request) {
       const hit = resolveMap[`${from}::${request}`];
-      if (!hit) throw new Error(`Cannot find module '${request}' from '${from}'`);
+      if (!hit) {
+        throw new Error(`Cannot find module '${request}' from '${from}'`);
+      }
       return hit;
     },
     readVersion(path) {
       const version = versionMap[path];
-      if (!version) throw new Error(`no "version" field in ${path}`);
+      if (!version) {
+        throw new Error(`no "version" field in ${path}`);
+      }
       return version;
     },
   };

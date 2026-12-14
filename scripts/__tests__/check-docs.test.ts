@@ -17,7 +17,9 @@ function repository(contents: Record<string, string>): { cwd: string; files: str
 }
 
 afterEach(() => {
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 describe('documentation references', () => {
@@ -261,7 +263,9 @@ describe('documentation references', () => {
           ? {}
           : { [destination]: failure === 'missing anchor' ? '# Other' : '# Existing' }),
       });
-      if (failure === 'untracked file') checkout.files = checkout.files.filter((source) => source !== destination);
+      if (failure === 'untracked file') {
+        checkout.files = checkout.files.filter((source) => source !== destination);
+      }
       const reasons = {
         'missing file': `missing file ${destination}`,
         'untracked file': `file absent from repository inventory: ${destination}`,

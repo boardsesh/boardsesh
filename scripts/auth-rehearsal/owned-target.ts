@@ -23,7 +23,9 @@ export interface OwnedTarget {
 }
 
 function identifier(serialized: string): string {
-  if (!/^[a-f0-9]{64}$/.test(serialized)) throw new RehearsalSafetyError('OWNED_RESOURCE_ID_REQUIRED');
+  if (!/^[a-f0-9]{64}$/.test(serialized)) {
+    throw new RehearsalSafetyError('OWNED_RESOURCE_ID_REQUIRED');
+  }
   return serialized;
 }
 async function imageId(docker: DockerCommand, reference: string): Promise<string> {
@@ -33,7 +35,9 @@ async function imageId(docker: DockerCommand, reference: string): Promise<string
   } catch {
     throw new RehearsalSafetyError('PINNED_LOCAL_IMAGE_REQUIRED');
   }
-  if (!/^sha256:[a-f0-9]{64}$/.test(serialized)) throw new RehearsalSafetyError('PINNED_LOCAL_IMAGE_REQUIRED');
+  if (!/^sha256:[a-f0-9]{64}$/.test(serialized)) {
+    throw new RehearsalSafetyError('PINNED_LOCAL_IMAGE_REQUIRED');
+  }
   return serialized;
 }
 
@@ -108,10 +112,16 @@ export async function createOwnedTarget(docker: DockerCommand = executeDocker): 
     return (await inspectOwnedContainer(expected, docker)).endpoint;
   }
   async function dispose(): Promise<void> {
-    if (disposed) return;
+    if (disposed) {
+      return;
+    }
     // Reinspect all resources BEFORE the first deletion. Refuse any changed ownership/daemon metadata.
-    for (const expected of created) await inspectOwnedContainer(expected, docker);
-    for (const expected of created) await pinned(['rm', '--force', expected.containerId]);
+    for (const expected of created) {
+      await inspectOwnedContainer(expected, docker);
+    }
+    for (const expected of created) {
+      await pinned(['rm', '--force', expected.containerId]);
+    }
     await pinned(['network', 'rm', networkId]);
     disposed = true;
   }
@@ -125,8 +135,12 @@ export async function createOwnedTarget(docker: DockerCommand = executeDocker): 
       postgres,
       redis,
       async revalidate() {
-        if (disposed) throw new RehearsalSafetyError('OWNED_TARGET_DISPOSED');
-        for (const expected of created) await inspectOwnedContainer(expected, docker);
+        if (disposed) {
+          throw new RehearsalSafetyError('OWNED_TARGET_DISPOSED');
+        }
+        for (const expected of created) {
+          await inspectOwnedContainer(expected, docker);
+        }
       },
       dispose,
     });

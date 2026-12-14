@@ -92,9 +92,15 @@ const TEXT_INPUT_TYPES = new Set(['text', 'search', 'number', 'email', 'url', 't
  * menu shuts, so blocking it left every shortcut dead after a mouse pick.
  */
 export function isShortcutBlockedTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return true;
-  if (target instanceof HTMLInputElement && TEXT_INPUT_TYPES.has(target.type)) return true;
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  if (target.isContentEditable || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') {
+    return true;
+  }
+  if (target instanceof HTMLInputElement && TEXT_INPUT_TYPES.has(target.type)) {
+    return true;
+  }
   return target.closest('[role=listbox],[role=option]') !== null;
 }
 
@@ -104,7 +110,9 @@ export function isShortcutBlockedTarget(target: EventTarget | null): boolean {
  * repeat decides the next wall the moment its button comes back on.
  */
 function ignoreHeldKey(event: React.KeyboardEvent) {
-  if (event.repeat) event.preventDefault();
+  if (event.repeat) {
+    event.preventDefault();
+  }
 }
 
 export default function SprayTrainingReviewDialog({
@@ -153,7 +161,9 @@ export default function SprayTrainingReviewDialog({
   );
   const kindCounts = useMemo(() => {
     const counts = new Map<SprayOverlayKind, number>();
-    for (const mark of marks) counts.set(mark.kind, (counts.get(mark.kind) ?? 0) + 1);
+    for (const mark of marks) {
+      counts.set(mark.kind, (counts.get(mark.kind) ?? 0) + 1);
+    }
     return counts;
   }, [marks]);
   const effectiveHidden = useMemo<ReadonlySet<SprayOverlayKind>>(
@@ -164,8 +174,11 @@ export default function SprayTrainingReviewDialog({
   const toggleKind = useCallback((kind: SprayOverlayKind) => {
     setHiddenKinds((previous) => {
       const next = new Set(previous);
-      if (next.has(kind)) next.delete(kind);
-      else next.add(kind);
+      if (next.has(kind)) {
+        next.delete(kind);
+      } else {
+        next.add(kind);
+      }
       return next;
     });
   }, []);
@@ -178,7 +191,9 @@ export default function SprayTrainingReviewDialog({
   const photoAvailable = photoUrl !== null && hasGeometry && failedPhotoUrl !== photoUrl;
   // No link, no size or a failed download takes the <img> away. Whatever
   // replaces it for this same wall has to load before it counts as seen.
-  if (photoOnScreen && !photoAvailable) setPhotoOnScreen(false);
+  if (photoOnScreen && !photoAvailable) {
+    setPhotoOnScreen(false);
+  }
   const photoLoaded = photoAvailable && photoOnScreen;
   const photoLoading = photoAvailable && !photoLoaded;
   const savedStatus = item?.review.status ?? null;
@@ -191,7 +206,9 @@ export default function SprayTrainingReviewDialog({
   // the same verdict, but a different verdict only carries what was typed for it.
   const notesFor = useCallback(
     (verdict: SprayTrainingReviewStatus) => {
-      if (trimmedNotes === '' || (verdict !== savedStatus && !notesChanged)) return undefined;
+      if (trimmedNotes === '' || (verdict !== savedStatus && !notesChanged)) {
+        return undefined;
+      }
       return trimmedNotes;
     },
     [trimmedNotes, savedStatus, notesChanged],
@@ -199,13 +216,17 @@ export default function SprayTrainingReviewDialog({
 
   const approve = useCallback(() => {
     // Approving means the reviewer saw the photo, so it has to be on screen.
-    if (!item || busy || !photoLoaded || nothingToApprove) return;
+    if (!item || busy || !photoLoaded || nothingToApprove) {
+      return;
+    }
     onDecide(item, { status: 'APPROVED', notes: notesFor('APPROVED') });
   }, [item, busy, photoLoaded, nothingToApprove, notesFor, onDecide]);
 
   const reject = useCallback(() => {
     // A photo that is gone is a reason to reject; one still loading is not ready for a verdict.
-    if (!item || busy || photoLoading) return;
+    if (!item || busy || photoLoading) {
+      return;
+    }
     if (reason === '') {
       // R with no reason yet opens the picker instead of failing silently.
       setReasonOpen(true);
@@ -215,25 +236,35 @@ export default function SprayTrainingReviewDialog({
   }, [item, busy, photoLoading, reason, notesFor, onDecide]);
 
   const backToUnreviewed = useCallback(() => {
-    if (!item || busy || item.review.status === 'UNREVIEWED') return;
+    if (!item || busy || item.review.status === 'UNREVIEWED') {
+      return;
+    }
     onDecide(item, { status: 'UNREVIEWED' });
   }, [item, busy, onDecide]);
 
   useEffect(() => {
-    if (!item) return undefined;
+    if (!item) {
+      return undefined;
+    }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (reasonOpen || event.metaKey || event.ctrlKey || event.altKey || isShortcutBlockedTarget(event.target)) return;
+      if (reasonOpen || event.metaKey || event.ctrlKey || event.altKey || isShortcutBlockedTarget(event.target)) {
+        return;
+      }
       switch (event.key) {
         // A verdict is one deliberate press. A held key auto-repeats, and the
         // repeat would decide the wall that slides in once the first one saves.
         case 'a':
         case 'A':
-          if (event.repeat) return;
+          if (event.repeat) {
+            return;
+          }
           approve();
           break;
         case 'r':
         case 'R':
-          if (event.repeat) return;
+          if (event.repeat) {
+            return;
+          }
           reject();
           break;
         case 'h':

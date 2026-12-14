@@ -168,8 +168,11 @@ export default function AuthModal({ open, onClose, onSuccess, title, description
       } else {
         setActiveTab('login');
         setLoginValues((prev) => ({ ...prev, email: registerValues.email }));
-        if (isAuthBackendUnavailable(loginResult?.error)) setLoginServerError(t('login.toasts.authFailed'));
-        else showMessage(t('login.toasts.loginAfterCreate'), 'info');
+        if (isAuthBackendUnavailable(loginResult?.error)) {
+          setLoginServerError(t('login.toasts.authFailed'));
+        } else {
+          showMessage(t('login.toasts.loginAfterCreate'), 'info');
+        }
       }
     } catch (error) {
       console.error('Registration error:', error);
@@ -242,8 +245,12 @@ export default function AuthModal({ open, onClose, onSuccess, title, description
                       value={loginValues.email}
                       onChange={(e) => {
                         setLoginValues((prev) => ({ ...prev, email: e.target.value }));
-                        if (loginErrors.email) setLoginErrors((prev) => ({ ...prev, email: undefined }));
-                        if (loginServerError) setLoginServerError(null);
+                        if (loginErrors.email) {
+                          setLoginErrors((prev) => ({ ...prev, email: undefined }));
+                        }
+                        if (loginServerError) {
+                          setLoginServerError(null);
+                        }
                       }}
                       error={Boolean(field.error)}
                       slotProps={{
@@ -271,8 +278,12 @@ export default function AuthModal({ open, onClose, onSuccess, title, description
                       value={loginValues.password}
                       onChange={(e) => {
                         setLoginValues((prev) => ({ ...prev, password: e.target.value }));
-                        if (loginErrors.password) setLoginErrors((prev) => ({ ...prev, password: undefined }));
-                        if (loginServerError) setLoginServerError(null);
+                        if (loginErrors.password) {
+                          setLoginErrors((prev) => ({ ...prev, password: undefined }));
+                        }
+                        if (loginServerError) {
+                          setLoginServerError(null);
+                        }
                       }}
                       error={Boolean(field.error)}
                       slotProps={{
@@ -331,8 +342,12 @@ export default function AuthModal({ open, onClose, onSuccess, title, description
                       value={registerValues.name}
                       onChange={(e) => {
                         setRegisterValues((prev) => ({ ...prev, name: e.target.value }));
-                        if (registerErrors.name) setRegisterErrors((prev) => ({ ...prev, name: undefined }));
-                        if (registerServerError) setRegisterServerError(null);
+                        if (registerErrors.name) {
+                          setRegisterErrors((prev) => ({ ...prev, name: undefined }));
+                        }
+                        if (registerServerError) {
+                          setRegisterServerError(null);
+                        }
                       }}
                       error={Boolean(field.error)}
                       slotProps={{
@@ -360,8 +375,12 @@ export default function AuthModal({ open, onClose, onSuccess, title, description
                       value={registerValues.email}
                       onChange={(e) => {
                         setRegisterValues((prev) => ({ ...prev, email: e.target.value }));
-                        if (registerErrors.email) setRegisterErrors((prev) => ({ ...prev, email: undefined }));
-                        if (registerServerError) setRegisterServerError(null);
+                        if (registerErrors.email) {
+                          setRegisterErrors((prev) => ({ ...prev, email: undefined }));
+                        }
+                        if (registerServerError) {
+                          setRegisterServerError(null);
+                        }
                       }}
                       error={Boolean(field.error)}
                       slotProps={{
@@ -393,8 +412,12 @@ export default function AuthModal({ open, onClose, onSuccess, title, description
                       value={registerValues.password}
                       onChange={(e) => {
                         setRegisterValues((prev) => ({ ...prev, password: e.target.value }));
-                        if (registerErrors.password) setRegisterErrors((prev) => ({ ...prev, password: undefined }));
-                        if (registerServerError) setRegisterServerError(null);
+                        if (registerErrors.password) {
+                          setRegisterErrors((prev) => ({ ...prev, password: undefined }));
+                        }
+                        if (registerServerError) {
+                          setRegisterServerError(null);
+                        }
                       }}
                       error={Boolean(field.error)}
                       slotProps={{
@@ -442,9 +465,12 @@ export default function AuthModal({ open, onClose, onSuccess, title, description
                       value={registerValues.confirmPassword}
                       onChange={(e) => {
                         setRegisterValues((prev) => ({ ...prev, confirmPassword: e.target.value }));
-                        if (registerErrors.confirmPassword)
+                        if (registerErrors.confirmPassword) {
                           setRegisterErrors((prev) => ({ ...prev, confirmPassword: undefined }));
-                        if (registerServerError) setRegisterServerError(null);
+                        }
+                        if (registerServerError) {
+                          setRegisterServerError(null);
+                        }
                       }}
                       error={Boolean(field.error)}
                       slotProps={{

@@ -23,7 +23,9 @@ test('spray directory keeps nearby failures visible on the map and retries', asy
     const request: { query?: string; variables?: { input?: { angles?: number[]; latitude?: number } } } = route
       .request()
       .postDataJSON();
-    if (!request.query?.includes('publicSprayWalls')) return route.continue();
+    if (!request.query?.includes('publicSprayWalls')) {
+      return route.continue();
+    }
     expect(request.variables?.input?.angles).toEqual([40]);
     expect(request.variables?.input?.latitude).toBe(52.123);
     if (failNearby) {

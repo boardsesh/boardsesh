@@ -59,10 +59,14 @@ class FakeTransport implements FixtureTransport {
   }
   write(selected: FixtureRequest): void {
     this.writes.push(selected);
-    if (this.autoReply) queueMicrotask(() => this.respond(selected));
+    if (this.autoReply) {
+      queueMicrotask(() => this.respond(selected));
+    }
   }
   respond(selected = this.writes.at(-1), overrides: Record<string, unknown> = {}): void {
-    if (!selected) throw new Error('No pending fake request');
+    if (!selected) {
+      throw new Error('No pending fake request');
+    }
     const snapshot = status(selected);
     Object.assign(snapshot.boards[0], this.boardOverrides);
     if (selected.action === 'auth-drop') {
@@ -90,7 +94,9 @@ function harness(): { fixture: Fixture; transport: FakeTransport } {
 }
 afterEach(() => {
   vi.useRealTimers();
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 describe('physical fixture evidence validation', () => {
@@ -230,7 +236,9 @@ describe('physical fixture evidence validation', () => {
   it('keeps four identities and permits concurrent Quantum writers to alternate during a lease', () => {
     const candidate = status();
     const original = candidate.boards[0];
-    for (const suffix of ['1', '2']) candidate.boards.push({ ...original, uuid: BOARD_UUID.slice(0, -1) + suffix });
+    for (const suffix of ['1', '2']) {
+      candidate.boards.push({ ...original, uuid: BOARD_UUID.slice(0, -1) + suffix });
+    }
     const quantum: FixtureBoard = {
       ...original,
       uuid: BOARD_UUID.slice(0, -1) + '3',

@@ -19,7 +19,9 @@ import styles from './popular-board-rail.module.css';
  * Neither path offers a generic configuration or creates a replacement board. */
 export default function PopularBoardRail({ boards }: { boards: BoardDiscoveryBoard[] }) {
   const { t, i18n } = useTranslation('marketing');
-  if (boards.length === 0) return null;
+  if (boards.length === 0) {
+    return null;
+  }
   const numberFormat = new Intl.NumberFormat(i18n.language);
 
   return (

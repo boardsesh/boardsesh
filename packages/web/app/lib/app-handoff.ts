@@ -24,7 +24,9 @@ export function buildAppHandoffUrl(pathname: string): string {
   const [pathOnly] = pathname.split(/[?#]/);
   let withoutLocale = pathOnly;
   for (const locale of SUPPORTED_LOCALES) {
-    if (locale === DEFAULT_LOCALE) continue;
+    if (locale === DEFAULT_LOCALE) {
+      continue;
+    }
     withoutLocale = stripLocalePrefix(withoutLocale, locale);
   }
   const path = withoutLocale.startsWith('/') ? withoutLocale : `/${withoutLocale}`;
@@ -84,13 +86,23 @@ export function buildAppCreateClimbUrl(board?: AppCreateClimbBoard | null, seed?
     params.set('setIds', board.setIds.join(','));
     params.set('angle', String(board.angle));
   }
-  if (seed?.frames) params.set('forkFrames', seed.frames);
-  if (seed?.name) params.set('forkName', seed.name);
-  if (seed?.description) params.set('forkDescription', seed.description);
+  if (seed?.frames) {
+    params.set('forkFrames', seed.frames);
+  }
+  if (seed?.name) {
+    params.set('forkName', seed.name);
+  }
+  if (seed?.description) {
+    params.set('forkDescription', seed.description);
+  }
   // Not `if (seed?.characteristics?.length)`: an empty array is a real value here
   // (a climb whose rules are all at their defaults) and must still be sent.
-  if (seed?.characteristics) params.set('forkCharacteristics', JSON.stringify(seed.characteristics));
-  if (seed?.editClimbUuid) params.set('editClimbUuid', seed.editClimbUuid);
+  if (seed?.characteristics) {
+    params.set('forkCharacteristics', JSON.stringify(seed.characteristics));
+  }
+  if (seed?.editClimbUuid) {
+    params.set('editClimbUuid', seed.editClimbUuid);
+  }
 
   const query = params.toString();
   return query ? `${base}?${query}` : base;

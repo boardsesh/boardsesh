@@ -862,7 +862,7 @@ describe('mobile OTA preview branch isolation + S3 lifecycle coupling', () => {
     expect(otaStep(preview, 'Publish compatible preview runtime variants')).toContain(
       'GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}',
     );
-    expect(helper).toContain("if (platform === 'ios') delete publishEnv.GOOGLE_MAPS_API_KEY;");
+    expect(helper).toMatch(/if \(platform === 'ios'\)\s*\{\s*delete publishEnv\.GOOGLE_MAPS_API_KEY;\s*\}/);
     expect(helper).toContain('delete compatibilityEnv.GOOGLE_MAPS_API_KEY;');
   });
 
@@ -985,7 +985,9 @@ describe('Android App Links (verified intent filters)', () => {
     const localeSegments = new Set<string>(SUPPORTED_LOCALES);
     for (const { pathPrefix } of verifiedLinkData()) {
       const [, firstSegment, secondSegment] = (pathPrefix ?? '').split('/');
-      if (!localeSegments.has(firstSegment ?? '')) continue;
+      if (!localeSegments.has(firstSegment ?? '')) {
+        continue;
+      }
       expect(
         boardSegments.has(secondSegment ?? '') || secondSegment === 'playlists',
         `${pathPrefix} is not a board or playlist link`,

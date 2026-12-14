@@ -24,7 +24,9 @@ export default function OutcomeDoughnut({
   compact = false,
 }: OutcomeDoughnutProps) {
   const total = flashes + sends + attempts;
-  if (total === 0) return null;
+  if (total === 0) {
+    return null;
+  }
 
   const data = [
     { id: 'flash', value: flashes, color: FLASH_COLOR, label: 'Flash' },

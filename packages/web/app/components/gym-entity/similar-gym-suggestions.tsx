@@ -62,7 +62,9 @@ export default function SimilarGymSuggestions({ name, latitude, longitude }: Sim
   });
 
   const suggestions = data ?? [];
-  if (suggestions.length === 0) return null;
+  if (suggestions.length === 0) {
+    return null;
+  }
 
   return (
     <Box

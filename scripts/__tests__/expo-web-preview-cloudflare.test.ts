@@ -72,11 +72,21 @@ function client(
 }
 
 function normalApi(request: ApiRequest): ApiResult {
-  if (request.url.pathname === `/client/v4${PROJECT_PATH}`) return { result: project };
-  if (request.url.pathname.endsWith('/domains')) return { result: [domain] };
-  if (request.url.pathname.endsWith('/dns_records')) return { result: [record] };
-  if (request.url.pathname.endsWith('/deployments')) return { result: [] };
-  if (request.method === 'DELETE' || request.method === 'PATCH') return { result: {} };
+  if (request.url.pathname === `/client/v4${PROJECT_PATH}`) {
+    return { result: project };
+  }
+  if (request.url.pathname.endsWith('/domains')) {
+    return { result: [domain] };
+  }
+  if (request.url.pathname.endsWith('/dns_records')) {
+    return { result: [record] };
+  }
+  if (request.url.pathname.endsWith('/deployments')) {
+    return { result: [] };
+  }
+  if (request.method === 'DELETE' || request.method === 'PATCH') {
+    return { result: {} };
+  }
   throw new Error(`Unexpected request: ${request.method} ${request.url}`);
 }
 
@@ -92,7 +102,9 @@ describe('Cloudflare web preview ownership and provisioning', () => {
 
   it('creates only the dedicated direct-upload project, reserving main for the placeholder', async () => {
     const mock = apiMock(({ method, url, body }) => {
-      if (method === 'GET' && url.pathname.endsWith(PREVIEW_PROJECT)) return { status: 404 };
+      if (method === 'GET' && url.pathname.endsWith(PREVIEW_PROJECT)) {
+        return { status: 404 };
+      }
       expect(method).toBe('POST');
       expect(url.pathname).toBe('/client/v4/accounts/account/pages/projects');
       expect(body).toEqual(project);
@@ -118,7 +130,9 @@ describe('Cloudflare web preview ownership and provisioning', () => {
   it('accepts a concurrent initial create only after verifying the project', async () => {
     let reads = 0;
     const mock = apiMock(({ method }) => {
-      if (method === 'POST') return { status: 409 };
+      if (method === 'POST') {
+        return { status: 409 };
+      }
       reads += 1;
       return reads === 1 ? { status: 404 } : { result: project };
     });
@@ -147,8 +161,9 @@ describe('Cloudflare web preview ownership and provisioning', () => {
         }
         return { result: [] };
       }
-      if (request.url.pathname.endsWith('/dns_records'))
+      if (request.url.pathname.endsWith('/dns_records')) {
         return { result: attached ? [{ ...record, content: `${PREVIEW_PROJECT}.pages.dev`, comment: '' }] : [] };
+      }
       return normalApi(request);
     });
     await client(mock.fetchImpl).ensurePreviewDomain(42);
@@ -165,8 +180,12 @@ describe('Cloudflare web preview ownership and provisioning', () => {
 
   it('creates a marked DNS alias when Pages does not create one', async () => {
     const mock = apiMock((request) => {
-      if (request.url.pathname.endsWith('/domains')) return { result: request.method === 'POST' ? domain : [] };
-      if (request.url.pathname.endsWith('/dns_records')) return { result: request.method === 'POST' ? record : [] };
+      if (request.url.pathname.endsWith('/domains')) {
+        return { result: request.method === 'POST' ? domain : [] };
+      }
+      if (request.url.pathname.endsWith('/dns_records')) {
+        return { result: request.method === 'POST' ? record : [] };
+      }
       return normalApi(request);
     });
     await client(mock.fetchImpl).ensurePreviewDomain('42');
@@ -186,8 +205,12 @@ describe('Cloudflare web preview ownership and provisioning', () => {
     { ...record, type: 'A', content: '192.0.2.1' },
   ])('preserves unrelated DNS before attaching a domain', async (existingRecord) => {
     const mock = apiMock((request) => {
-      if (request.url.pathname.endsWith('/domains')) return { result: [] };
-      if (request.url.pathname.endsWith('/dns_records')) return { result: [existingRecord] };
+      if (request.url.pathname.endsWith('/domains')) {
+        return { result: [] };
+      }
+      if (request.url.pathname.endsWith('/dns_records')) {
+        return { result: [existingRecord] };
+      }
       return normalApi(request);
     });
     await expect(client(mock.fetchImpl).ensurePreviewDomain(42)).rejects.toThrow('unrelated DNS');
@@ -196,8 +219,12 @@ describe('Cloudflare web preview ownership and provisioning', () => {
 
   it('does not adopt an unmarked record merely because its target looks like the preview project', async () => {
     const mock = apiMock((request) => {
-      if (request.url.pathname.endsWith('/domains')) return { result: [] };
-      if (request.url.pathname.endsWith('/dns_records')) return { result: [{ ...record, comment: '' }] };
+      if (request.url.pathname.endsWith('/domains')) {
+        return { result: [] };
+      }
+      if (request.url.pathname.endsWith('/dns_records')) {
+        return { result: [{ ...record, comment: '' }] };
+      }
       return normalApi(request);
     });
     await expect(client(mock.fetchImpl).ensurePreviewDomain(42)).rejects.toThrow('unrelated DNS');
@@ -367,8 +394,9 @@ describe('Cloudflare web preview cleanup and retention discovery', () => {
 
   it('collects the newest exact branch revision and orphan domains/DNS across all pages', async () => {
     const mock = apiMock((request) => {
-      if (request.url.pathname.endsWith('/domains'))
+      if (request.url.pathname.endsWith('/domains')) {
         return { result: [domain, { name: 'pr-77.boardsesh.com' }, { name: 'app.boardsesh.com' }] };
+      }
       if (request.url.pathname.endsWith('/deployments')) {
         const first = request.url.searchParams.get('page') === '1';
         return {
@@ -381,7 +409,7 @@ describe('Cloudflare web preview cleanup and retention discovery', () => {
           resultInfo: { page: first ? 1 : 2, total_pages: 2 },
         };
       }
-      if (request.url.pathname.endsWith('/dns_records'))
+      if (request.url.pathname.endsWith('/dns_records')) {
         return {
           result: [
             {
@@ -394,6 +422,7 @@ describe('Cloudflare web preview cleanup and retention discovery', () => {
             { ...record, name: 'pr-99.boardsesh.com', comment: 'someone-else' },
           ],
         };
+      }
       return normalApi(request);
     });
     await expect(client(mock.fetchImpl).listPreviews()).resolves.toEqual([
@@ -497,8 +526,12 @@ describe('Cloudflare web preview cleanup and retention discovery', () => {
     ];
     let protectedDeletes = 0;
     const mock = apiMock((request) => {
-      if (request.url.pathname.endsWith('/domains')) return { result: storedDomains };
-      if (request.url.pathname.endsWith('/deployments')) return { result: storedDeployments };
+      if (request.url.pathname.endsWith('/domains')) {
+        return { result: storedDomains };
+      }
+      if (request.url.pathname.endsWith('/deployments')) {
+        return { result: storedDeployments };
+      }
       if (request.url.pathname.endsWith('/dns_records')) {
         const name = request.url.searchParams.get('name');
         return { result: name ? storedRecords.filter((entry) => entry.name === name) : storedRecords };
@@ -507,7 +540,9 @@ describe('Cloudflare web preview cleanup and retention discovery', () => {
         const id = request.url.pathname.split('/').at(-1);
         if (request.url.pathname.includes('/deployments/')) {
           const candidate = storedDeployments.find((entry) => entry.id === id);
-          if (!candidate) return { status: 404 };
+          if (!candidate) {
+            return { status: 404 };
+          }
           const latest = storedDeployments
             .filter(
               (entry) => entry.deployment_trigger.metadata.branch === candidate.deployment_trigger.metadata.branch,
@@ -637,7 +672,9 @@ describe('Cloudflare web preview cleanup and retention discovery', () => {
     let propagationReads = 0;
     const mock = apiMock((request) => {
       if (request.url.pathname.endsWith('/deployments')) {
-        if (uploaded) propagationReads += 1;
+        if (uploaded) {
+          propagationReads += 1;
+        }
         return {
           result: [
             deployment(42, SHA, '2026-11-21T00:00:00Z'),
@@ -674,9 +711,12 @@ describe('Cloudflare web preview cleanup and retention discovery', () => {
 
   it('does not upload a retirement deployment when DNS ownership fails preflight', async () => {
     const mock = apiMock((request) => {
-      if (request.url.pathname.endsWith('/deployments'))
+      if (request.url.pathname.endsWith('/deployments')) {
         return { result: [deployment(42, SHA, '2026-11-21T00:00:00Z')] };
-      if (request.url.pathname.endsWith('/dns_records')) return { result: [{ ...record, comment: 'another-owner' }] };
+      }
+      if (request.url.pathname.endsWith('/dns_records')) {
+        return { result: [{ ...record, comment: 'another-owner' }] };
+      }
       return normalApi(request);
     });
     const retire = vi.fn(async () => undefined);
@@ -689,15 +729,20 @@ describe('Cloudflare web preview cleanup and retention discovery', () => {
     'discovers a retired branch with remaining %s cleanup',
     async (remaining) => {
       const mock = apiMock((request) => {
-        if (request.url.pathname.endsWith('/domains')) return { result: remaining === 'domain' ? [domain] : [] };
-        if (request.url.pathname.endsWith('/dns_records')) return { result: remaining === 'dns' ? [record] : [] };
-        if (request.url.pathname.endsWith('/deployments'))
+        if (request.url.pathname.endsWith('/domains')) {
+          return { result: remaining === 'domain' ? [domain] : [] };
+        }
+        if (request.url.pathname.endsWith('/dns_records')) {
+          return { result: remaining === 'dns' ? [record] : [] };
+        }
+        if (request.url.pathname.endsWith('/deployments')) {
           return {
             result: [
               retiredDeployment(42, 'retired42', remaining === 'failed-retirement' ? 'failure' : 'success'),
               ...(remaining === 'old-app' ? [deployment(42, SHA, '2026-11-21T00:00:00Z')] : []),
             ],
           };
+        }
         return normalApi(request);
       });
       const discovered = await client(mock.fetchImpl).listPreviews();
@@ -707,10 +752,12 @@ describe('Cloudflare web preview cleanup and retention discovery', () => {
 
   it('surfaces an older deployment deletion failure instead of treating cleanup as successful', async () => {
     const mock = apiMock((request) => {
-      if (request.url.pathname.endsWith('/deployments'))
+      if (request.url.pathname.endsWith('/deployments')) {
         return { result: [deployment(42, SHA, '2026-11-21T00:00:00Z'), retiredDeployment()] };
-      if (request.method === 'DELETE' && request.url.pathname.includes('/deployments/'))
+      }
+      if (request.method === 'DELETE' && request.url.pathname.includes('/deployments/')) {
         return { status: 403, errors: [{ code: 10000, message: 'Deployment delete denied' }] };
+      }
       return normalApi(request);
     });
     await expect(client(mock.fetchImpl).removePreview(42)).rejects.toThrow('Deployment delete denied');
@@ -735,8 +782,10 @@ function previewSite(override?: (path: string) => Response | undefined): typeof 
     expect(init?.headers).toBeUndefined();
     expect(init?.redirect).toBe('error');
     const replacement = override?.(url.pathname);
-    if (replacement) return replacement;
-    if (url.pathname === '/' || url.pathname === '/climbs')
+    if (replacement) {
+      return replacement;
+    }
+    if (url.pathname === '/' || url.pathname === '/climbs') {
       return new Response(
         '<html><head><link rel="manifest" href="/manifest.json"></head><body><div id="root"></div><script src="/_expo/main.js"></script></body></html>',
         {
@@ -747,14 +796,22 @@ function previewSite(override?: (path: string) => Response | undefined): typeof 
           },
         },
       );
-    if (url.pathname === '/preview-meta.json') return Response.json({ prNumber: 42, sha: SHA });
-    if (url.pathname === '/manifest.json') return Response.json({ start_url: '/', scope: '/' });
-    if (url.pathname === '/wasm/board_renderer_wasm_bg.wasm')
+    }
+    if (url.pathname === '/preview-meta.json') {
+      return Response.json({ prNumber: 42, sha: SHA });
+    }
+    if (url.pathname === '/manifest.json') {
+      return Response.json({ start_url: '/', scope: '/' });
+    }
+    if (url.pathname === '/wasm/board_renderer_wasm_bg.wasm') {
       return new Response(new Uint8Array([0, 97, 115, 109]), { headers: { 'content-type': 'application/wasm' } });
-    if (url.pathname === '/_expo/main.js')
+    }
+    if (url.pathname === '/_expo/main.js') {
       return javascriptResponse(ICON_FONT_PATHS.map((path) => `module.exports="${path}";`).join(''));
-    if (ICON_FONT_PATHS.includes(url.pathname))
+    }
+    if (ICON_FONT_PATHS.includes(url.pathname)) {
       return new Response(new Uint8Array([0, 1, 0, 0]), { headers: { 'content-type': 'font/ttf' } });
+    }
     return new Response('not found', { status: 404, headers: { 'cache-control': 'no-store' } });
   };
 }
@@ -770,8 +827,9 @@ describe('deployed preview HTTPS smoke', () => {
       if (path === '/_expo/main.js') {
         return javascriptResponse(`module.exports="${fontPath}";module.exports="${ICON_FONT_PATHS[1]}";`);
       }
-      if (path === fontPath)
+      if (path === fontPath) {
         return new Response(new Uint8Array([0, 1, 0, 0]), { headers: { 'content-type': 'font/ttf' } });
+      }
       return undefined;
     });
     await expect(client(site).smokePreview(42, SHA)).resolves.toBe('https://pr-42.boardsesh.com');
@@ -787,14 +845,19 @@ describe('deployed preview HTTPS smoke', () => {
   it('reads font signatures across network chunks and deduplicates repeated references', async () => {
     const requestedFonts: string[] = [];
     const site = previewSite((path) => {
-      if (path === '/_expo/main.js')
+      if (path === '/_expo/main.js') {
         return javascriptResponse(ICON_FONT_PATHS.flatMap((font) => [`'${font}'`, `"${font}"`]).join(';'));
-      if (!ICON_FONT_PATHS.includes(path)) return undefined;
+      }
+      if (!ICON_FONT_PATHS.includes(path)) {
+        return undefined;
+      }
       requestedFonts.push(path);
       return new Response(
         new ReadableStream({
           start(controller) {
-            for (const byte of [0, 1, 0, 0]) controller.enqueue(new Uint8Array([byte]));
+            for (const byte of [0, 1, 0, 0]) {
+              controller.enqueue(new Uint8Array([byte]));
+            }
             controller.close();
           },
         }),
@@ -811,8 +874,12 @@ describe('deployed preview HTTPS smoke', () => {
     ['/assets/font.ttf?redirect=evil.ttf'],
   ])('rejects unsafe font path %s before requesting it', async (unsafePath) => {
     const site = previewSite((path) => {
-      if (path === '/_expo/main.js') return javascriptResponse(`module.exports="${unsafePath}";`);
-      if (path.startsWith('/assets/') || path.startsWith('/private/')) throw new Error('Unsafe path was fetched');
+      if (path === '/_expo/main.js') {
+        return javascriptResponse(`module.exports="${unsafePath}";`);
+      }
+      if (path.startsWith('/assets/') || path.startsWith('/private/')) {
+        throw new Error('Unsafe path was fetched');
+      }
       return undefined;
     });
     await expect(client(site).smokePreview(42, SHA)).rejects.toThrow('unsafe smoke asset path');
@@ -821,7 +888,9 @@ describe('deployed preview HTTPS smoke', () => {
   it('bounds shell downloads even when Content-Length is absent', async () => {
     let canceled = 0;
     const site = previewSite((path) => {
-      if (path !== '/') return undefined;
+      if (path !== '/') {
+        return undefined;
+      }
       return new Response(
         new ReadableStream({
           start(controller) {
@@ -840,7 +909,9 @@ describe('deployed preview HTTPS smoke', () => {
 
   it('rejects unsafe root chunk paths without requesting them', async () => {
     const site = previewSite((path) => {
-      if (path !== '/') return undefined;
+      if (path !== '/') {
+        return undefined;
+      }
       return new Response(
         '<link href="/manifest.json"><div id="root"></div><script src="/_expo/../private/main.js"></script>',
         { headers: { 'content-type': 'text/html', 'x-robots-tag': 'noindex' } },
@@ -860,7 +931,9 @@ describe('deployed preview HTTPS smoke', () => {
     const site = previewSite();
     const fetchImpl: typeof fetch = async (input, init) => {
       connections += 1;
-      if (connections <= 6) throw new TypeError('certificate not ready');
+      if (connections <= 6) {
+        throw new TypeError('certificate not ready');
+      }
       return site(input, init);
     };
     const sleep = vi.fn(async () => undefined);

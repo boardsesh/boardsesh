@@ -45,7 +45,7 @@ const DELETED = 'Controller deleted successfully';
 /** For `seconds`, none of `texts` shows in the tab, whichever document it holds. */
 async function expectNothingOfALands(page: Page, texts: readonly string[], seconds = 3): Promise<void> {
   for (let check = 0; check < seconds * 4; check += 1) {
-    for (const text of texts)
+    for (const text of texts) {
       expect(
         await page
           .getByText(text)
@@ -53,6 +53,7 @@ async function expectNothingOfALands(page: Page, texts: readonly string[], secon
           .catch(() => 0),
         `“${text}” shown`,
       ).toBe(0);
+    }
     await page.waitForTimeout(250);
   }
 }
@@ -172,14 +173,19 @@ async function appHoldingAsA(
   const started = Date.now();
   appPage.on('response', (response) => {
     const url = new URL(response.url());
-    if (!/\/(?:api\/auth\/session|api\/internal\/ws-auth|graphql)$/.test(url.pathname)) return;
+    if (!/\/(?:api\/auth\/session|api\/internal\/ws-auth|graphql)$/.test(url.pathname)) {
+      return;
+    }
     console.info(`[held-app] +${Date.now() - started} ms ${response.status()} ${url.host}${url.pathname}`);
   });
   let socketsReachServer = false;
   const waitingSockets: WebSocketRoute[] = [];
   await appPage.routeWebSocket(/\/graphql$/, (socket) => {
-    if (socketsReachServer) socket.connectToServer();
-    else waitingSockets.push(socket);
+    if (socketsReachServer) {
+      socket.connectToServer();
+    } else {
+      waitingSockets.push(socket);
+    }
   });
   const held = await profileReplyHolds.arm(appPage, subject, purpose);
   try {

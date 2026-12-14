@@ -195,7 +195,9 @@ const slugListPage = await import('@/app/(site)/b/[board_slug]/[angle]/list/page
 const { getClimbStatsForAllAngles } = await import('@/app/lib/data/queries');
 
 function canonicalPath(canonical: string | URL | { url: string | URL } | null | undefined): string {
-  if (!canonical) throw new Error('expected generateMetadata to set alternates.canonical');
+  if (!canonical) {
+    throw new Error('expected generateMetadata to set alternates.canonical');
+  }
   const url = typeof canonical === 'object' && 'url' in canonical ? canonical.url : canonical;
   const parsed = new URL(url.toString(), 'https://www.boardsesh.com');
   return `${parsed.pathname}${parsed.search}`;

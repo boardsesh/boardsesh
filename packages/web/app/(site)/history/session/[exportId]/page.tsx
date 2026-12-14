@@ -26,7 +26,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function PartnerSessionHistoryPage({ params }: Props) {
   const { exportId } = await params;
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(exportId)) notFound();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(exportId)) {
+    notFound();
+  }
   const { locale } = await getServerTranslation('session');
   const token = await getServerAuthToken();
   if (!token) {
@@ -38,7 +40,9 @@ export default async function PartnerSessionHistoryPage({ params }: Props) {
     { exportId },
     token,
   );
-  if (!response.resolvePartnerSessionHistory) notFound();
+  if (!response.resolvePartnerSessionHistory) {
+    notFound();
+  }
   // Only the authenticated owner/participant receives the internal detail ID.
   // The partner URL remains an opaque reference and can never join a session.
   redirect(localeHref(`/session/${encodeURIComponent(response.resolvePartnerSessionHistory)}`, locale));

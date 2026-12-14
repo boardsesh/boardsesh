@@ -139,7 +139,9 @@ function createHashOptions(extraIgnorePaths: string[] = []): Record<string, unkn
 }
 
 afterEach(() => {
-  for (const projectRoot of temporaryRoots.splice(0)) rmSync(projectRoot, { recursive: true, force: true });
+  for (const projectRoot of temporaryRoots.splice(0)) {
+    rmSync(projectRoot, { recursive: true, force: true });
+  }
 });
 
 describe('mobile fingerprint config', () => {

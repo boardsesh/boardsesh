@@ -171,7 +171,9 @@ function DirectoryReportsQueue({ highlightReportUuid }: { highlightReportUuid: s
   const fetchPage = useCallback(
     async (after: string | null) => {
       const currentToken = tokenRef.current;
-      if (!currentToken) return;
+      if (!currentToken) {
+        return;
+      }
       const request = ++requestRef.current;
       setLoading(true);
       setLoadFailed(false);
@@ -185,15 +187,21 @@ function DirectoryReportsQueue({ highlightReportUuid }: { highlightReportUuid: s
           first: PAGE_SIZE,
           after: after ?? undefined,
         });
-        if (request !== requestRef.current) return;
+        if (request !== requestRef.current) {
+          return;
+        }
         const page = response.adminDirectoryReports;
         setReports((previous) => (after ? [...previous, ...page.reports] : page.reports));
         setNextCursor(page.nextCursor ?? null);
       } catch (error) {
         console.error('[BoardReportsPanel] Failed to load reports:', error);
-        if (request === requestRef.current) setLoadFailed(true);
+        if (request === requestRef.current) {
+          setLoadFailed(true);
+        }
       } finally {
-        if (request === requestRef.current) setLoading(false);
+        if (request === requestRef.current) {
+          setLoading(false);
+        }
       }
     },
     [status, kind],
@@ -201,7 +209,9 @@ function DirectoryReportsQueue({ highlightReportUuid }: { highlightReportUuid: s
 
   // A new filter starts from an empty list rather than showing the last one under it.
   useEffect(() => {
-    if (!hasToken) return;
+    if (!hasToken) {
+      return;
+    }
     setReports([]);
     setNextCursor(null);
     void fetchPage(null);
@@ -213,7 +223,9 @@ function DirectoryReportsQueue({ highlightReportUuid }: { highlightReportUuid: s
   const highlightedRef = useRef<HTMLDivElement | null>(null);
   const scrolledRef = useRef(false);
   useEffect(() => {
-    if (scrolledRef.current || !highlightedRef.current) return;
+    if (scrolledRef.current || !highlightedRef.current) {
+      return;
+    }
     scrolledRef.current = true;
     highlightedRef.current.scrollIntoView({ block: 'center' });
   }, [ordered]);
@@ -227,7 +239,9 @@ function DirectoryReportsQueue({ highlightReportUuid }: { highlightReportUuid: s
             DELETE_BOARD,
             { boardUuid: step.boardUuid },
           );
-          if (!response.deleteBoard) throw new Error('deleteBoard returned false');
+          if (!response.deleteBoard) {
+            throw new Error('deleteBoard returned false');
+          }
           break;
         }
         case 'detach_board':
@@ -238,14 +252,18 @@ function DirectoryReportsQueue({ highlightReportUuid }: { highlightReportUuid: s
             );
           } catch (error) {
             // The board already left this gym: the removal is done, so close the report.
-            if (!isBoardNotAtGymError(error)) throw error;
+            if (!isBoardNotAtGymError(error)) {
+              throw error;
+            }
           }
           break;
         case 'delete_gym': {
           const response = await client.request<DeleteGymMutationResponse, DeleteGymMutationVariables>(DELETE_GYM, {
             gymUuid: step.gymUuid,
           });
-          if (!response.deleteGym) throw new Error('deleteGym returned false');
+          if (!response.deleteGym) {
+            throw new Error('deleteGym returned false');
+          }
           break;
         }
         case 'hide_gym':
@@ -262,7 +280,9 @@ function DirectoryReportsQueue({ highlightReportUuid }: { highlightReportUuid: s
             );
           } catch (error) {
             // The action closed it on the server already (a delete or removal does).
-            if (!isDirectoryReportClosedError(error)) throw error;
+            if (!isDirectoryReportClosedError(error)) {
+              throw error;
+            }
           }
           break;
       }
@@ -271,7 +291,9 @@ function DirectoryReportsQueue({ highlightReportUuid }: { highlightReportUuid: s
 
   const act = async (report: DirectoryReport, action: AdminReportAction, note: string | null) => {
     const steps = planAdminAction(report, action, note);
-    if (!steps || !token) return;
+    if (!steps || !token) {
+      return;
+    }
     setBusyReportUuid(report.uuid);
     let gymHidden = false;
     try {

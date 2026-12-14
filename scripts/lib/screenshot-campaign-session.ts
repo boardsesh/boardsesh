@@ -61,18 +61,29 @@ export function campaignNamedBoardJoinResponse(
     if (
       fixture.operationName !== 'JoinSession' ||
       canonicalCampaignDocument(query) !== canonicalCampaignDocument(fixture.query)
-    )
+    ) {
       return null;
-    if (!record(variables) || !record(fixture.variables)) return null;
+    }
+    if (!record(variables) || !record(fixture.variables)) {
+      return null;
+    }
     const { boardPath: requestedPath, ...requestedIdentity } = variables;
     const { boardPath: sourcePath, ...recordedIdentity } = fixture.variables;
-    if (canonicalJson(requestedIdentity) !== canonicalJson(recordedIdentity)) return null;
-    if (typeof requestedPath !== 'string' || typeof sourcePath !== 'string') return null;
+    if (canonicalJson(requestedIdentity) !== canonicalJson(recordedIdentity)) {
+      return null;
+    }
+    if (typeof requestedPath !== 'string' || typeof sourcePath !== 'string') {
+      return null;
+    }
     const named = /^\/b\/([^/]+)\/(\d+(?:\.\d+)?)$/.exec(requestedPath);
     const tuple = sourcePath.split('/').filter(Boolean);
-    if (!named || tuple.length !== 5 || Number(named[2]) !== Number(tuple[4])) return null;
+    if (!named || tuple.length !== 5 || Number(named[2]) !== Number(tuple[4])) {
+      return null;
+    }
     const boards = recordedBoards.filter((board) => record(board) && board.slug === named[1]);
-    if (boards.length !== 1 || !record(boards[0])) return null;
+    if (boards.length !== 1 || !record(boards[0])) {
+      return null;
+    }
     const board = boards[0];
     const sets = (raw: string) => raw.split(',').sort().join(',');
     if (
@@ -82,16 +93,20 @@ export function campaignNamedBoardJoinResponse(
       typeof board.setIds !== 'string' ||
       sets(board.setIds) !== sets(tuple[3]) ||
       board.angle !== Number(tuple[4])
-    )
+    ) {
       return null;
+    }
     if (
       !record(fixture.response) ||
       !record(fixture.response.data) ||
       !record(fixture.response.data.joinSession) ||
       fixture.response.errors
-    )
+    ) {
       return null;
-    if (fixture.response.data.joinSession.boardPath !== sourcePath) return null;
+    }
+    if (fixture.response.data.joinSession.boardPath !== sourcePath) {
+      return null;
+    }
     return {
       response: {
         ...fixture.response,
@@ -127,26 +142,38 @@ function projectRecorded(
   mayBeMissing: ReadonlySet<string>,
   path: string,
 ): unknown {
-  if (value === null) return null;
-  if (Array.isArray(value)) return value.map((item) => projectRecorded(item, selection, mayBeMissing, path));
-  if (!record(value)) throw new Error('Recorded selection is not an object');
+  if (value === null) {
+    return null;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => projectRecorded(item, selection, mayBeMissing, path));
+  }
+  if (!record(value)) {
+    throw new Error('Recorded selection is not an object');
+  }
   const projected: Record<string, unknown> = {};
   for (const selected of selection.selections) {
     if (selected.kind === Kind.INLINE_FRAGMENT) {
-      if (selected.typeCondition?.name.value !== value.__typename) continue;
+      if (selected.typeCondition?.name.value !== value.__typename) {
+        continue;
+      }
       Object.assign(projected, projectRecorded(value, selected.selectionSet, mayBeMissing, path));
     } else if (selected.kind === Kind.FIELD) {
       const key = selected.alias?.value ?? selected.name.value;
       const fieldPath = path ? `${path}.${key}` : key;
       if (!(key in value)) {
-        if (selected.selectionSet || !mayBeMissing.has(fieldPath)) throw new Error('Selected field was not recorded');
+        if (selected.selectionSet || !mayBeMissing.has(fieldPath)) {
+          throw new Error('Selected field was not recorded');
+        }
         projected[key] = null;
         continue;
       }
       projected[key] = selected.selectionSet
         ? projectRecorded(value[key], selected.selectionSet, mayBeMissing, fieldPath)
         : value[key];
-    } else throw new Error('Fragment spreads are not supported');
+    } else {
+      throw new Error('Fragment spreads are not supported');
+    }
   }
   return projected;
 }
@@ -158,16 +185,30 @@ export function replayCampaignSessionResponse(
   fixture: GraphqlFixtureFile,
 ): { response: unknown } | null {
   try {
-    if (!record(variables) || !record(fixture.variables)) return null;
+    if (!record(variables) || !record(fixture.variables)) {
+      return null;
+    }
     const requested = canonicalCampaignDocument(query);
     if (fixture.operationName === 'QueueUpdates') {
-      if (canonicalJson(variables) !== canonicalJson(fixture.variables)) return null;
-      if (requested === canonicalCampaignDocument(fixture.query)) return { response: fixture.response };
-      if (requested !== canonicalCampaignDocument(NATIVE_CAMPAIGN_QUEUE_QUERY)) return null;
+      if (canonicalJson(variables) !== canonicalJson(fixture.variables)) {
+        return null;
+      }
+      if (requested === canonicalCampaignDocument(fixture.query)) {
+        return { response: fixture.response };
+      }
+      if (requested !== canonicalCampaignDocument(NATIVE_CAMPAIGN_QUEUE_QUERY)) {
+        return null;
+      }
     } else if (fixture.operationName === 'JoinSession') {
-      if (requested !== canonicalCampaignDocument(NATIVE_CAMPAIGN_JOIN_QUERY)) return null;
-      if (Object.keys(variables).sort().join(',') !== 'boardPath,sessionId') return null;
-      if (variables.sessionId !== fixture.variables.sessionId) return null;
+      if (requested !== canonicalCampaignDocument(NATIVE_CAMPAIGN_JOIN_QUERY)) {
+        return null;
+      }
+      if (Object.keys(variables).sort().join(',') !== 'boardPath,sessionId') {
+        return null;
+      }
+      if (variables.sessionId !== fixture.variables.sessionId) {
+        return null;
+      }
       const requestedPath =
         typeof variables.boardPath === 'string' ? variables.boardPath.split('/').filter(Boolean) : [];
       const recordedPath =
@@ -178,12 +219,19 @@ export function replayCampaignSessionResponse(
         requestedPath[4] !== '0' ||
         recordedPath.length !== 5 ||
         requestedPath.slice(0, 4).join('/') !== recordedPath.slice(0, 4).join('/')
-      )
+      ) {
         return null;
-    } else return null;
-    if (!record(fixture.response) || !record(fixture.response.data) || fixture.response.errors) return null;
+      }
+    } else {
+      return null;
+    }
+    if (!record(fixture.response) || !record(fixture.response.data) || fixture.response.errors) {
+      return null;
+    }
     const operation = parse(query).definitions[0];
-    if (operation?.kind !== Kind.OPERATION_DEFINITION) return null;
+    if (operation?.kind !== Kind.OPERATION_DEFINITION) {
+      return null;
+    }
     const mayBeMissing =
       fixture.operationName === 'QueueUpdates' ? NATIVE_QUEUE_PATHS_A_RECORDING_MAY_LACK : NO_PATHS_MAY_BE_MISSING;
     return { response: { data: projectRecorded(fixture.response.data, operation.selectionSet, mayBeMissing, '') } };
@@ -209,31 +257,42 @@ export function isCampaignWallConfirmation(
   joinFixture: GraphqlFixtureFile,
 ): boolean {
   try {
-    if (queueFixture.operationName !== 'QueueUpdates' || joinFixture.operationName !== 'JoinSession') return false;
-    if (canonicalCampaignDocument(query) !== canonicalCampaignDocument(CONFIRM_CLIMB_ON_WALL)) return false;
-    if (!record(variables) || Object.keys(variables).some((key) => !['climbUuid', 'queueItemUuid'].includes(key)))
+    if (queueFixture.operationName !== 'QueueUpdates' || joinFixture.operationName !== 'JoinSession') {
       return false;
+    }
+    if (canonicalCampaignDocument(query) !== canonicalCampaignDocument(CONFIRM_CLIMB_ON_WALL)) {
+      return false;
+    }
+    if (!record(variables) || Object.keys(variables).some((key) => !['climbUuid', 'queueItemUuid'].includes(key))) {
+      return false;
+    }
     if (
       !record(queueFixture.variables) ||
       !record(joinFixture.variables) ||
       queueFixture.variables.sessionId !== joinFixture.variables.sessionId
-    )
+    ) {
       return false;
+    }
     const path =
       typeof joinFixture.variables.boardPath === 'string'
         ? joinFixture.variables.boardPath.split('/').filter(Boolean)
         : [];
-    if (path.length !== 5) return false;
+    if (path.length !== 5) {
+      return false;
+    }
     const response = queueFixture.response;
     if (
       !record(response) ||
       !record(response.data) ||
       !record(response.data.queueUpdates) ||
       !record(response.data.queueUpdates.state)
-    )
+    ) {
       return false;
+    }
     const queue = response.data.queueUpdates.state.queue;
-    if (!Array.isArray(queue)) return false;
+    if (!Array.isArray(queue)) {
+      return false;
+    }
     return queue.some(
       (item) =>
         record(item) &&
@@ -266,8 +325,9 @@ export function isCppWallConfirmation(
       coverage.target === 'spray' ||
       !isCppAscentId(sessionId) ||
       !isCppAscentId(manifest.accountUserId)
-    )
+    ) {
       return false;
+    }
     const primary = readCppPage(coverage.target).primaryBoard;
     const boardId = coverage.boardIds?.[primary.id];
     const hero = coverage.heroClimbs?.[primary.id];
@@ -286,8 +346,9 @@ export function isCppWallConfirmation(
       coverage.scenes.island?.readyText.trim() !== statusTitle ||
       !record(variables) ||
       variables.climbUuid !== status.climbId
-    )
+    ) {
       return false;
+    }
 
     const sourceDocuments = new Map([
       ['GetMyBoards', GET_MY_BOARDS],
@@ -297,12 +358,15 @@ export function isCppWallConfirmation(
     ]);
     const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
     const frozenTime = Date.parse(manifest.frozenNow);
-    if (!Number.isFinite(frozenTime)) return false;
+    if (!Number.isFinite(frozenTime)) {
+      return false;
+    }
     const evidence = fixtures.filter((fixture) => sourceDocuments.has(fixture.operationName));
     if (
       new Set(evidence.map((fixture) => `${fixture.operationName}\n${fixture.variablesHash}`)).size !== evidence.length
-    )
+    ) {
       return false;
+    }
     if (
       evidence.some((fixture) => {
         const sourceQuery = sourceDocuments.get(fixture.operationName)!;
@@ -326,11 +390,14 @@ export function isCppWallConfirmation(
           entries[0].file !== `graphql/${key.operationName}/${key.variablesHash.slice(0, STATIC_KEY_LENGTH)}.json`
         );
       })
-    )
+    ) {
       return false;
+    }
 
     const setsMatch = (setIds: unknown): boolean => {
-      if (typeof setIds !== 'string' || !primary.setIds) return false;
+      if (typeof setIds !== 'string' || !primary.setIds) {
+        return false;
+      }
       const sets = setIds.split(',').map(Number);
       return (
         sets.every((setId) => Number.isSafeInteger(setId) && setId > 0) &&
@@ -346,16 +413,22 @@ export function isCppWallConfirmation(
       board.angle === primary.angle &&
       setsMatch(board.setIds);
     const responseField = (fixture: GraphqlFixtureFile, field: string): Record<string, unknown> | null => {
-      if (!record(fixture.response) || !record(fixture.response.data)) return null;
+      if (!record(fixture.response) || !record(fixture.response.data)) {
+        return null;
+      }
       const selected = fixture.response.data[field];
       return record(selected) ? selected : null;
     };
     const ownedBoards: Record<string, unknown>[] = [];
     for (const fixture of evidence.filter((fixture) => fixture.operationName === 'GetMyBoards')) {
       const roster = responseField(fixture, 'myBoards');
-      if (!roster || !Array.isArray(roster.boards)) return false;
+      if (!roster || !Array.isArray(roster.boards)) {
+        return false;
+      }
       const matches = roster.boards.filter((board) => record(board) && board.uuid === boardId);
-      if (matches.length > 1) return false;
+      if (matches.length > 1) {
+        return false;
+      }
       ownedBoards.push(...matches.filter(record));
     }
     if (
@@ -367,8 +440,9 @@ export function isCppWallConfirmation(
           board.canEdit !== true ||
           !geometryMatches(board),
       )
-    )
+    ) {
       return false;
+    }
 
     const crew = evidence.filter(
       (fixture) =>
@@ -378,10 +452,14 @@ export function isCppWallConfirmation(
     );
     const joins = crew.filter((fixture) => fixture.operationName === 'JoinSession');
     const queues = crew.filter((fixture) => fixture.operationName === 'QueueUpdates');
-    if (joins.length !== 1 || queues.length !== 1) return false;
+    if (joins.length !== 1 || queues.length !== 1) {
+      return false;
+    }
     const joined = joins[0];
     const queue = queues[0];
-    if (!isCampaignWallConfirmation(query, variables, queue, joined) || !record(joined.variables)) return false;
+    if (!isCampaignWallConfirmation(query, variables, queue, joined) || !record(joined.variables)) {
+      return false;
+    }
     const path = typeof joined.variables.boardPath === 'string' ? joined.variables.boardPath.split('/') : [];
     if (
       path.length !== 5 ||
@@ -392,8 +470,9 @@ export function isCppWallConfirmation(
         setIds: path[3],
         angle: Number(path[4]),
       })
-    )
+    ) {
       return false;
+    }
     const joinResponse = responseField(joined, 'joinSession');
     const queueResponse = responseField(queue, 'queueUpdates');
     if (
@@ -405,20 +484,27 @@ export function isCppWallConfirmation(
       !Array.isArray(joinResponse.users) ||
       !queueResponse ||
       queueResponse.__typename !== 'FullSync'
-    )
+    ) {
       return false;
+    }
     const owners = joinResponse.users.filter(
       (participant) => record(participant) && participant.userId === manifest.accountUserId,
     );
-    if (owners.length !== 1 || !record(owners[0]) || owners[0].isLeader !== true) return false;
+    if (owners.length !== 1 || !record(owners[0]) || owners[0].isLeader !== true) {
+      return false;
+    }
     const sameClimb = (first: unknown, second: unknown): boolean =>
       record(first) &&
       record(second) &&
       ['uuid', 'boardType', 'layoutId', 'angle', 'frames'].every((field) => first[field] === second[field]);
     const currentItem = (state: unknown): Record<string, unknown> | null => {
-      if (!record(state) || !Array.isArray(state.queue) || !record(state.currentClimbQueueItem)) return null;
+      if (!record(state) || !Array.isArray(state.queue) || !record(state.currentClimbQueueItem)) {
+        return null;
+      }
       const current = state.currentClimbQueueItem;
-      if (!isCppAscentId(current.uuid) || !record(current.climb)) return null;
+      if (!isCppAscentId(current.uuid) || !record(current.climb)) {
+        return null;
+      }
       if (
         state.queue.some(
           (item) =>
@@ -430,8 +516,9 @@ export function isCppWallConfirmation(
             typeof item.climb.frames !== 'string' ||
             !item.climb.frames.trim(),
         )
-      )
+      ) {
         return null;
+      }
       const entries = state.queue.filter((item) => record(item) && item.uuid === current.uuid);
       return entries.length === 1 && record(entries[0]) && sameClimb(entries[0].climb, current.climb) ? current : null;
     };
@@ -447,8 +534,9 @@ export function isCppWallConfirmation(
       syncedCurrent.climb.name.trim() !== statusTitle ||
       !sameClimb(joinedCurrent.climb, syncedCurrent.climb) ||
       (variables.queueItemUuid != null && variables.queueItemUuid !== syncedCurrent.uuid)
-    )
+    ) {
       return false;
+    }
 
     const searchedClimbs: unknown[] = [];
     const searchedHeroes: unknown[] = [];
@@ -457,10 +545,13 @@ export function isCppWallConfirmation(
         !record(fixture.variables) ||
         !record(fixture.variables.input) ||
         !geometryMatches(fixture.variables.input, 'boardName')
-      )
+      ) {
         continue;
+      }
       const search = responseField(fixture, 'searchClimbs');
-      if (!search || !Array.isArray(search.climbs)) return false;
+      if (!search || !Array.isArray(search.climbs)) {
+        return false;
+      }
       searchedClimbs.push(...search.climbs.filter((climb) => record(climb) && climb.uuid === status.climbId));
       searchedHeroes.push(...search.climbs.filter((climb) => record(climb) && climb.uuid === hero.climbId));
     }

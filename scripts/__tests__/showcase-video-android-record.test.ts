@@ -77,7 +77,9 @@ describe('flows per platform', () => {
   it('has an Android flow, under the dev-client package, for every step the Android primary runs', () => {
     for (const entry of SHOWCASE_TAKES.map((take) => takeForPlatform(take, 'android'))) {
       const primaryFlows = [entry.flow, ...entry.setupFlows, ...entry.teardownFlows, ...entry.deviceSetupFlows];
-      if (entry.privateSession) primaryFlows.push('session-private.yaml');
+      if (entry.privateSession) {
+        primaryFlows.push('session-private.yaml');
+      }
       for (const flow of primaryFlows.filter(isShowcaseFlow)) {
         const path = resolve(FLOW_DIR, 'android', flow);
         expect(existsSync(path), `${entry.id}: ${flow}`).toBe(true);

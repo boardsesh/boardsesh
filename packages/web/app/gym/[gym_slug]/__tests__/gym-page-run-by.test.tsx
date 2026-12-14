@@ -56,10 +56,18 @@ function gym(overrides: Partial<Gym> = {}): Gym {
 function respondWith(gymRow: Gym, myPendingClaim: unknown = null): void {
   executeAuthenticatedGraphQL.mockImplementation(async (document: unknown) => {
     const text = String(document);
-    if (text.includes('gymSprayWalls')) return { gymSprayWalls: [] };
-    if (text.includes('gymBoards')) return { gymBoards: [] };
-    if (text.includes('myPendingClaim')) return { gymBySlug: { uuid: gymRow.uuid, myPendingClaim } };
-    if (text.includes('gymBySlug')) return { gymBySlug: gymRow };
+    if (text.includes('gymSprayWalls')) {
+      return { gymSprayWalls: [] };
+    }
+    if (text.includes('gymBoards')) {
+      return { gymBoards: [] };
+    }
+    if (text.includes('myPendingClaim')) {
+      return { gymBySlug: { uuid: gymRow.uuid, myPendingClaim } };
+    }
+    if (text.includes('gymBySlug')) {
+      return { gymBySlug: gymRow };
+    }
     return {};
   });
 }
@@ -68,10 +76,14 @@ function allElements(node: React.ReactNode): React.ReactElement[] {
   const found: React.ReactElement[] = [];
   const visit = (current: React.ReactNode): void => {
     if (Array.isArray(current)) {
-      for (const child of current) visit(child);
+      for (const child of current) {
+        visit(child);
+      }
       return;
     }
-    if (!React.isValidElement(current)) return;
+    if (!React.isValidElement(current)) {
+      return;
+    }
     found.push(current);
     const props = current.props as { children?: React.ReactNode; headerActions?: React.ReactNode };
     visit(props.headerActions);

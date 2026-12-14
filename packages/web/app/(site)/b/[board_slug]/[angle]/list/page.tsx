@@ -55,7 +55,9 @@ async function resolveBoardShareImage(board: ResolvedBoard): Promise<string | nu
   } catch {
     return null;
   }
-  if (!strangerView) return null;
+  if (!strangerView) {
+    return null;
+  }
   return buildOgFamilyImageUrl(
     'place',
     { kind: 'board', slug: strangerView.slug },
@@ -172,7 +174,9 @@ export default async function BoardSlugListPage(props: BoardSlugListPageProps) {
   // A home board's share link redeems in one place, the bare `/b/{slug}` page,
   // which signs the visitor in or joins them and then lands here without it.
   const inviteToken = readBoardInviteToken(searchParams[BOARD_INVITE_PARAM]);
-  if (inviteToken) redirect(`/b/${encodeURIComponent(params.board_slug)}?${BOARD_INVITE_PARAM}=${inviteToken}`);
+  if (inviteToken) {
+    redirect(`/b/${encodeURIComponent(params.board_slug)}?${BOARD_INVITE_PARAM}=${inviteToken}`);
+  }
 
   // The capability has to reach the backend: without it an anonymous caller gets
   // no row at all for an unlisted wall, because a slug alone is a guess.
@@ -201,17 +205,23 @@ export default async function BoardSlugListPage(props: BoardSlugListPageProps) {
   // Same ceiling as the config-tuple twin: nothing links past
   // `FRONT_DOOR_MAX_INDEXABLE_PAGE`, so a page number beyond the grace band is a
   // guess and gets a 404 rather than a deep `OFFSET`.
-  if (isFrontDoorPageOutOfRange(searchParams.page)) return notFound();
+  if (isFrontDoorPageOutOfRange(searchParams.page)) {
+    return notFound();
+  }
 
   const parsedParams = boardToRouteParamsFromAngleSegment(board, params.angle);
-  if (!parsedParams) return notFound();
+  if (!parsedParams) {
+    return notFound();
+  }
   const page = parseFrontDoorPage(searchParams.page);
   const [listData, reportsEnabled, setupSuggestionsEnabled] = await Promise.all([
     fetchFrontDoorListPage(parsedParams, page),
     isDirectoryReportsEnabled(),
     isDirectorySetupSuggestionsEnabled(),
   ]);
-  if (!listData) return notFound();
+  if (!listData) {
+    return notFound();
+  }
   const { boardDetails, climbs, hasMore, preloadUrls } = listData;
   const reportLocale = reportsEnabled ? await getLocale() : null;
   // The app link after a suggestion changed the board. Read only when the dialog can show it.

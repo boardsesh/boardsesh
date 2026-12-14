@@ -9,7 +9,9 @@ export function climbGradeForSearch(grade: string): string {
     .map((part) => part.trim())
     .filter(Boolean);
   const vGrade = grades.find((part) => /^V\d+(?:[-+]?)$/i.test(part));
-  if (!vGrade) return grade;
+  if (!vGrade) {
+    return grade;
+  }
   const otherGrades = grades.filter((part) => part !== vGrade);
   return otherGrades.length ? `${vGrade} (${otherGrades.join('/')})` : vGrade;
 }
@@ -46,7 +48,9 @@ function compactDimensions(text: string): string {
 /** The size's dimensions alone ("12x12"), or its whole name when it has none ("Full Wall", "Master"). */
 function sizeBaseLabel(size: CatalogueSize): string {
   const highByWide = HIGH_BY_WIDE.exec(size.name);
-  if (highByWide) return `${highByWide[2]}x${highByWide[1]}`;
+  if (highByWide) {
+    return `${highByWide[2]}x${highByWide[1]}`;
+  }
   const widthByHeight = WIDTH_BY_HEIGHT.exec(size.name);
   return widthByHeight ? `${widthByHeight[1]}x${widthByHeight[2]}` : size.name.trim();
 }
@@ -68,20 +72,26 @@ const SIZE_QUALIFIERS: readonly ((size: CatalogueSize) => string)[] = [
  * "Standard", a word that tells a reader nothing.
  */
 function boardSizeForSearch(board: BoardConfigNames): string | null {
-  if (board.board_name === 'moonboard') return null;
+  if (board.board_name === 'moonboard') {
+    return null;
+  }
   const sizesOnLayout: CatalogueSize[] = getSizesForLayoutId(board.board_name, board.layout_id);
   const ownSize =
     sizesOnLayout.find((size) => size.id === board.size_id) ??
     (board.size_name?.trim()
       ? { id: board.size_id, name: board.size_name, description: board.size_description }
       : null);
-  if (!ownSize) return null;
+  if (!ownSize) {
+    return null;
+  }
 
   const base = sizeBaseLabel(ownSize);
   const sizesSharingBase = [ownSize, ...sizesOnLayout.filter((size) => size.id !== ownSize.id)].filter(
     (size) => sizeBaseLabel(size) === base,
   );
-  if (sizesSharingBase.length === 1) return base;
+  if (sizesSharingBase.length === 1) {
+    return base;
+  }
 
   for (const qualifierOf of SIZE_QUALIFIERS) {
     const qualifiers = sizesSharingBase.map(qualifierOf);

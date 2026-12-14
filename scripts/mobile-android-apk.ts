@@ -49,16 +49,22 @@ export type AndroidApkAbi = 'x86_64' | 'arm64-v8a';
 const DEFAULT_ABI: AndroidApkAbi = 'x86_64';
 
 export function androidApkAbi(candidate: unknown = DEFAULT_ABI): AndroidApkAbi {
-  if (candidate !== 'x86_64' && candidate !== 'arm64-v8a') throw new Error('--abi must be x86_64 or arm64-v8a');
+  if (candidate !== 'x86_64' && candidate !== 'arm64-v8a') {
+    throw new Error('--abi must be x86_64 or arm64-v8a');
+  }
   return candidate;
 }
 
 export function parseApkAbi(args: readonly string[]): AndroidApkAbi {
   const index = args.findIndex((argument) => argument === '--abi' || argument.startsWith('--abi='));
-  if (index < 0) return DEFAULT_ABI;
+  if (index < 0) {
+    return DEFAULT_ABI;
+  }
   const argument = args[index];
   const abi = argument === '--abi' ? args[index + 1] : argument.slice('--abi='.length);
-  if (!abi || abi.startsWith('--')) throw new Error('--abi requires x86_64 or arm64-v8a');
+  if (!abi || abi.startsWith('--')) {
+    throw new Error('--abi requires x86_64 or arm64-v8a');
+  }
   return androidApkAbi(abi);
 }
 
@@ -169,8 +175,9 @@ export function apkListingHasAbi(listing: string, abi: AndroidApkAbi): boolean {
 
 function apkHasAbi(apkPath: string, abi: AndroidApkAbi): boolean {
   const listing = runCapture('unzip', ['-Z1', apkPath]);
-  if (listing.status !== 0)
+  if (listing.status !== 0) {
     throw new Error(`Cannot list APK archive ${apkPath}; verify unzip is on PATH and the APK is readable`);
+  }
   return apkListingHasAbi(listing.stdout, abi);
 }
 
@@ -181,14 +188,20 @@ function downloadDevApk(tag: string): string {
     console.log(`${LOG} Using cached ${tag} APK: ${apk}`);
     return apk;
   }
-  if (!commandExists('gh')) throw new Error('gh is not on PATH; cannot download the dev-client APK');
+  if (!commandExists('gh')) {
+    throw new Error('gh is not on PATH; cannot download the dev-client APK');
+  }
   mkdirSync(dir, { recursive: true });
   console.log(`${LOG} Downloading ${tag} dev-client APK...`);
   const status = runInherit('gh', ['release', 'download', tag, '--pattern', APK_ASSET, '--dir', dir], {
     env: process.env,
   });
-  if (status !== 0) throw new Error(`gh release download ${tag} failed`);
-  if (!existsSync(apk)) throw new Error(`Downloaded ${tag} but ${APK_ASSET} is missing`);
+  if (status !== 0) {
+    throw new Error(`gh release download ${tag} failed`);
+  }
+  if (!existsSync(apk)) {
+    throw new Error(`Downloaded ${tag} but ${APK_ASSET} is missing`);
+  }
   // Guard against a truncated/corrupt download being cached forever: a valid APK is
   // a readable zip. If not, delete it so the next run re-downloads (or falls back).
   if (runCapture('unzip', ['-l', apk]).status !== 0) {
@@ -201,10 +214,15 @@ function downloadDevApk(tag: string): string {
 function hashDir(dir: string, root: string, hash: Hash): void {
   const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
   for (const entry of entries) {
-    if (entry.name === 'node_modules' || entry.name === 'build' || entry.name === '.cxx') continue;
+    if (entry.name === 'node_modules' || entry.name === 'build' || entry.name === '.cxx') {
+      continue;
+    }
     const abs = join(dir, entry.name);
-    if (entry.isDirectory()) hashDir(abs, root, hash);
-    else if (entry.isFile()) hash.update(relative(root, abs)).update(readFileSync(abs));
+    if (entry.isDirectory()) {
+      hashDir(abs, root, hash);
+    } else if (entry.isFile()) {
+      hash.update(relative(root, abs)).update(readFileSync(abs));
+    }
   }
 }
 
@@ -214,11 +232,15 @@ function nativeInputHash(): string {
   const { files, dirs } = NATIVE_INPUT_PATHS;
   for (const rel of files) {
     const abs = join(ROOT_DIR, rel);
-    if (existsSync(abs)) hash.update(rel).update(readFileSync(abs));
+    if (existsSync(abs)) {
+      hash.update(rel).update(readFileSync(abs));
+    }
   }
   for (const rel of dirs) {
     const abs = join(ROOT_DIR, rel);
-    if (existsSync(abs)) hashDir(abs, ROOT_DIR, hash);
+    if (existsSync(abs)) {
+      hashDir(abs, ROOT_DIR, hash);
+    }
   }
   return hash.digest('hex').slice(0, 16);
 }
@@ -270,12 +292,18 @@ function buildDevApkLocally(abi: AndroidApkAbi): string {
     // A cold New-Architecture codegen race can fail the first build; retry once.
     console.log(`${LOG} gradle build failed once; retrying...`);
     status = runInherit(gradlew, gradleArgs, { env: buildEnv, cwd: androidDir });
-    if (status !== 0) throw new Error('gradlew assembleDebug failed');
+    if (status !== 0) {
+      throw new Error('gradlew assembleDebug failed');
+    }
   }
 
   const built = join(androidDir, 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk');
-  if (!existsSync(built)) throw new Error(`gradle reported success but ${built} is missing`);
-  if (!apkHasAbi(built, abi)) throw new Error(`Gradle APK has no ${abi} native libraries; refusing to cache it`);
+  if (!existsSync(built)) {
+    throw new Error(`gradle reported success but ${built} is missing`);
+  }
+  if (!apkHasAbi(built, abi)) {
+    throw new Error(`Gradle APK has no ${abi} native libraries; refusing to cache it`);
+  }
   mkdirSync(outDir, { recursive: true });
   copyFileSync(built, cachedApk);
   console.log(`${LOG} Cached local build: ${cachedApk}`);
@@ -289,17 +317,25 @@ function buildDevApkLocally(abi: AndroidApkAbi): string {
  */
 export function resolveDevTagCommit(tag: string): string | null {
   const ref = runCapture('gh', ['api', `repos/{owner}/{repo}/git/ref/tags/${tag}`, '--jq', '.object.sha,.object.type']);
-  if (ref.status !== 0) return null;
+  if (ref.status !== 0) {
+    return null;
+  }
   const [sha, type] = ref.stdout
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
-  if (!sha) return null;
+  if (!sha) {
+    return null;
+  }
   // A lightweight tag already points at the commit; an annotated one points at a
   // tag object that has to be peeled.
-  if (type !== 'tag') return sha;
+  if (type !== 'tag') {
+    return sha;
+  }
   const peeled = runCapture('gh', ['api', `repos/{owner}/{repo}/git/tags/${sha}`, '--jq', '.object.sha']);
-  if (peeled.status !== 0) return null;
+  if (peeled.status !== 0) {
+    return null;
+  }
   const commit = peeled.stdout.trim();
   return commit.length > 0 ? commit : null;
 }
@@ -320,11 +356,15 @@ export function devApkFreshness(
     // A shallow CI checkout won't have the release commit; GitHub allows
     // fetching a reachable SHA directly.
     runGit(['fetch', '--quiet', 'origin', tagCommit]);
-    if (!haveCommit(tagCommit)) return { fresh: false, reason: 'unknown' };
+    if (!haveCommit(tagCommit)) {
+      return { fresh: false, reason: 'unknown' };
+    }
   }
   if (runGit(['merge-base', '--is-ancestor', tagCommit, headSha]).status === 0) {
     const diff = runGit(['diff', '--quiet', tagCommit, headSha, '--', ...DEV_APK_FRESHNESS_PATHS]);
-    if (diff.status === 0) return { fresh: true };
+    if (diff.status === 0) {
+      return { fresh: true };
+    }
     if (diff.status === 1) {
       return compareFingerprints(headSha, tagCommit)
         ? { fresh: true }
@@ -334,7 +374,9 @@ export function devApkFreshness(
   }
   if (runGit(['merge-base', '--is-ancestor', headSha, tagCommit]).status === 0) {
     const diff = runGit(['diff', '--quiet', headSha, tagCommit, '--', ...DEV_APK_FRESHNESS_PATHS]);
-    if (diff.status === 0) return { fresh: true, reason: 'newer-release-same-native-inputs' };
+    if (diff.status === 0) {
+      return { fresh: true, reason: 'newer-release-same-native-inputs' };
+    }
     if (diff.status === 1) {
       return compareFingerprints(headSha, tagCommit)
         ? { fresh: true, reason: 'newer-release-same-native-inputs' }
@@ -343,7 +385,9 @@ export function devApkFreshness(
     return { fresh: false, reason: 'unknown' };
   }
   const diff = runGit(['diff', '--quiet', tagCommit, headSha, '--', ...DEV_APK_FRESHNESS_PATHS]);
-  if (diff.status === 0) return { fresh: true };
+  if (diff.status === 0) {
+    return { fresh: true };
+  }
   if (diff.status === 1) {
     return compareFingerprints(headSha, tagCommit)
       ? { fresh: true }
@@ -396,19 +440,29 @@ function downloadedApkIsUsable(tag: string, options: EnsureApkOptions, requireFr
 export function resolveAndroidApk(options: EnsureApkOptions = {}): ResolvedAndroidApk {
   const abi = androidApkAbi(options.abi);
   if (options.appPath) {
-    if (!existsSync(options.appPath)) throw new Error(`--app-path not found: ${options.appPath}`);
-    if (!apkHasAbi(options.appPath, abi)) throw new Error(`--app-path APK has no ${abi} native libraries`);
+    if (!existsSync(options.appPath)) {
+      throw new Error(`--app-path not found: ${options.appPath}`);
+    }
+    if (!apkHasAbi(options.appPath, abi)) {
+      throw new Error(`--app-path APK has no ${abi} native libraries`);
+    }
     return { apkPath: options.appPath, source: 'app-path' };
   }
-  if (options.buildLocal) return { apkPath: buildDevApkLocally(abi), source: 'local-build' };
+  if (options.buildLocal) {
+    return { apkPath: buildDevApkLocally(abi), source: 'local-build' };
+  }
 
   const requireFresh = options.requireFresh ?? process.env.GITHUB_ACTIONS === 'true';
   try {
     const tag = options.apkTag ?? resolveLatestDevTag();
-    if (!tag) throw new Error('no rn-android-dev-* release found');
+    if (!tag) {
+      throw new Error('no rn-android-dev-* release found');
+    }
     const apk = downloadDevApk(tag);
     if (apkHasAbi(apk, abi)) {
-      if (downloadedApkIsUsable(tag, options, requireFresh)) return { apkPath: apk, source: `release:${tag}` };
+      if (downloadedApkIsUsable(tag, options, requireFresh)) {
+        return { apkPath: apk, source: `release:${tag}` };
+      }
     } else {
       console.warn(`${LOG} ${tag} APK has no ${abi} native libraries. Building locally instead.`);
     }

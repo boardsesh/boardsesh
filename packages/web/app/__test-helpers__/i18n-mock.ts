@@ -76,19 +76,29 @@ const DEFAULT_NAMESPACE = 'common';
 function navigate(root: unknown, segments: string[]): unknown {
   let current: unknown = root;
   for (const segment of segments) {
-    if (typeof current !== 'object' || current === null) return undefined;
+    if (typeof current !== 'object' || current === null) {
+      return undefined;
+    }
     current = (current as Record<string, unknown>)[segment];
   }
   return current;
 }
 
 function interpolate(template: string, options?: Record<string, unknown>): string {
-  if (!options) return template;
+  if (!options) {
+    return template;
+  }
   return template.replace(/\{\{\s*(\w+)\s*\}\}/g, (_match, name: string) => {
     const value = options[name];
-    if (value === undefined || value === null) return `{{${name}}}`;
-    if (typeof value === 'string') return value;
-    if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+    if (value === undefined || value === null) {
+      return `{{${name}}}`;
+    }
+    if (typeof value === 'string') {
+      return value;
+    }
+    if (typeof value === 'number' || typeof value === 'boolean') {
+      return String(value);
+    }
     return JSON.stringify(value);
   });
 }
@@ -129,7 +139,9 @@ export function tFromCatalog(
   }
 
   const catalog = CATALOGS[resolvedNs];
-  if (!catalog) return key;
+  if (!catalog) {
+    return key;
+  }
 
   const segments = resolvedKey.split('.');
   const lastIndex = segments.length - 1;

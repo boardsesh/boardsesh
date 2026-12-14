@@ -9,7 +9,9 @@ import { resolveSetterBoardLinks } from '../setter-board-links';
 /** A real board from the static tables: largest size, every set, as the page draws unlinked art. */
 function boardOf(boardType: string, layoutId: number): BoardImageDetails {
   const details = getBoardImageDetailsForPlaylist(boardType, layoutId);
-  if (!details) throw new Error(`no ${boardType} layout ${layoutId} in the static tables`);
+  if (!details) {
+    throw new Error(`no ${boardType} layout ${layoutId} in the static tables`);
+  }
   return details;
 }
 

@@ -47,12 +47,18 @@ function findSizeBySlug(rows: SizeRow[], slug: string): SizeRow | null {
     const descSuffix = dimensionMatch[2];
 
     const size = rows.find((s) => {
-      if (!s.name) return false;
+      if (!s.name) {
+        return false;
+      }
       const sizeMatch = s.name.match(/(\d+)\s*x\s*(\d+)/i);
-      if (!sizeMatch) return false;
+      if (!sizeMatch) {
+        return false;
+      }
 
       const sizeDimensions = `${sizeMatch[1]}x${sizeMatch[2]}`.toLowerCase();
-      if (sizeDimensions !== dimensions) return false;
+      if (sizeDimensions !== dimensions) {
+        return false;
+      }
 
       if (descSuffix && s.description) {
         const descSlug = generateDescriptionSlug(s.description);
@@ -74,9 +80,13 @@ function findSizeBySlug(rows: SizeRow[], slug: string): SizeRow | null {
     if (!descSuffix) {
       return (
         rows.find((s) => {
-          if (!s.name) return false;
+          if (!s.name) {
+            return false;
+          }
           const sizeMatch = s.name.match(/(\d+)\s*x\s*(\d+)/i);
-          if (!sizeMatch) return false;
+          if (!sizeMatch) {
+            return false;
+          }
           const sizeDimensions = `${sizeMatch[1]}x${sizeMatch[2]}`.toLowerCase();
           return sizeDimensions === dimensions;
         }) ?? null
@@ -86,7 +96,9 @@ function findSizeBySlug(rows: SizeRow[], slug: string): SizeRow | null {
 
   return (
     rows.find((s) => {
-      if (!s.name) return false;
+      if (!s.name) {
+        return false;
+      }
 
       let sizeSlug = generateSlugFromText(s.name);
 

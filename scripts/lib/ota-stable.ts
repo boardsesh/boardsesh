@@ -71,18 +71,26 @@ export const initialStableState = (): StableState => ({
 const SHA = /^[a-f0-9]{40}$/;
 const runId = (input: unknown): string => {
   const parsed = string(input, 'GitHub run ID');
-  if (!/^\d+$/.test(parsed)) throw new Error('GitHub run ID must be decimal digits.');
+  if (!/^\d+$/.test(parsed)) {
+    throw new Error('GitHub run ID must be decimal digits.');
+  }
   return parsed;
 };
 function timestamp(input: unknown): string {
   const parsed = string(input, 'Checkpoint time');
-  if (!Number.isFinite(Date.parse(parsed))) throw new Error('Invalid checkpoint time.');
+  if (!Number.isFinite(Date.parse(parsed))) {
+    throw new Error('Invalid checkpoint time.');
+  }
   return parsed;
 }
 function nullableSha(input: unknown): string | null {
-  if (input === null) return null;
+  if (input === null) {
+    return null;
+  }
   const parsed = string(input, 'Checkpoint commit');
-  if (!SHA.test(parsed)) throw new Error('Checkpoint commit must be a full SHA.');
+  if (!SHA.test(parsed)) {
+    throw new Error('Checkpoint commit must be a full SHA.');
+  }
   return parsed;
 }
 function parsePlatforms(input: unknown): OtaPlatform[] {
@@ -92,8 +100,9 @@ function parsePlatforms(input: unknown): OtaPlatform[] {
     input.length > PLATFORMS.length ||
     input.some((platform) => !PLATFORMS.includes(platform)) ||
     new Set(input).size !== input.length
-  )
+  ) {
     throw new Error('Release platforms must be a nonempty unique subset of ios and android.');
+  }
   return PLATFORMS.filter((platform) => input.includes(platform));
 }
 export const candidatePlatforms = (candidate: StableCandidate): readonly OtaPlatform[] =>
@@ -117,7 +126,9 @@ export function recordPlatformHistory(
   state.platformHistory ??= Object.fromEntries(
     PLATFORMS.map((platform) => [platform, releaseHistory(state, platform)]),
   );
-  for (const platform of platforms) state.platformHistory[platform] = { ...releaseHistory(state, platform), ...patch };
+  for (const platform of platforms) {
+    state.platformHistory[platform] = { ...releaseHistory(state, platform), ...patch };
+  }
 }
 /** Completed/rejected commits and daily start allowances belong to each platform. */
 export function readyCandidatePlatforms(
@@ -140,7 +151,9 @@ export function readyCandidatePlatforms(
 
 export function parseCandidate(input: unknown): StableCandidate {
   const parsed = object(input, 'Stable candidate');
-  if (typeof parsed.qaPassed !== 'boolean') throw new Error('Candidate QA verdict must be explicit.');
+  if (typeof parsed.qaPassed !== 'boolean') {
+    throw new Error('Candidate QA verdict must be explicit.');
+  }
   const receipt = parseStageReceipt(parsed.receipt);
   if (receipt.platforms.ios.runtimeVersion === receipt.platforms.android.runtimeVersion) {
     throw new Error(
@@ -158,15 +171,22 @@ export function parseCandidate(input: unknown): StableCandidate {
 }
 export function parseStableState(input: unknown): StableState {
   const parsed = object(input, 'Stable checkpoint');
-  if (parsed.version !== 1) throw new Error('Unsupported stable checkpoint version.');
+  if (parsed.version !== 1) {
+    throw new Error('Unsupported stable checkpoint version.');
+  }
   let active: StableRelease | null = null;
   if (parsed.active !== null) {
     const rawActive = object(parsed.active, 'Active release');
     const phase = rawActive.phase;
-    if (!['starting', 'ramping', 'finishing', 'reverting'].includes(String(phase)))
+    if (!['starting', 'ramping', 'finishing', 'reverting'].includes(String(phase))) {
       throw new Error('Invalid release phase.');
-    if (rawActive.runtimeChangeAbort !== undefined && (rawActive.runtimeChangeAbort !== true || phase !== 'reverting'))
+    }
+    if (
+      rawActive.runtimeChangeAbort !== undefined &&
+      (rawActive.runtimeChangeAbort !== true || phase !== 'reverting')
+    ) {
       throw new Error('Runtime-change abort intent is only valid during a revert.');
+    }
     const updateIds: StableRelease['updateIds'] = {};
     const rawIds = object(rawActive.updateIds, 'Owned update IDs');
     const unchangedPlatforms: StableRelease['unchangedPlatforms'] = {};
@@ -174,31 +194,41 @@ export function parseStableState(input: unknown): StableState {
       rawActive.unchangedPlatforms === undefined ? {} : rawActive.unchangedPlatforms,
       'Unchanged platform UUIDs',
     );
-    if (Object.keys(rawUnchanged).some((platform) => !PLATFORMS.includes(platform as OtaPlatform)))
+    if (Object.keys(rawUnchanged).some((platform) => !PLATFORMS.includes(platform as OtaPlatform))) {
       throw new Error('Unknown unchanged platform.');
+    }
     const completedPlatforms: StableRelease['completedPlatforms'] = {};
     const rawCompleted = object(rawActive.completedPlatforms, 'Completed platform UUIDs');
     for (const platform of PLATFORMS) {
       if (rawUnchanged[platform] !== undefined) {
         const uuid = string(rawUnchanged[platform], 'Unchanged platform UUID');
-        if (!UPDATE_ID.test(uuid)) throw new Error('Unchanged platform ID must be a UUID.');
-        if (rawIds[platform] !== undefined || rawCompleted[platform] !== undefined)
+        if (!UPDATE_ID.test(uuid)) {
+          throw new Error('Unchanged platform ID must be a UUID.');
+        }
+        if (rawIds[platform] !== undefined || rawCompleted[platform] !== undefined) {
           throw new Error('An unchanged platform cannot have an owned or completed ID.');
+        }
         unchangedPlatforms[platform] = uuid;
       }
-      if (rawIds[platform] !== undefined) updateIds[platform] = runId(rawIds[platform]);
+      if (rawIds[platform] !== undefined) {
+        updateIds[platform] = runId(rawIds[platform]);
+      }
       if (rawCompleted[platform] !== undefined) {
         const uuid = string(rawCompleted[platform], 'Completed platform UUID');
-        if (!UPDATE_ID.test(uuid)) throw new Error('Completed platform ID must be a UUID.');
+        if (!UPDATE_ID.test(uuid)) {
+          throw new Error('Completed platform ID must be a UUID.');
+        }
         completedPlatforms[platform] = uuid;
       }
     }
     const percentage = rawActive.percentage;
     const pendingPercentage = rawActive.pendingPercentage;
-    if (rawActive.forceRelease !== undefined && typeof rawActive.forceRelease !== 'boolean')
+    if (rawActive.forceRelease !== undefined && typeof rawActive.forceRelease !== 'boolean') {
       throw new Error('Forced release intent must be an explicit boolean.');
-    if (typeof percentage !== 'number' || !otaReleasePolicy.canarySteps.includes(percentage))
+    }
+    if (typeof percentage !== 'number' || !otaReleasePolicy.canarySteps.includes(percentage)) {
       throw new Error('Invalid saved rollout percentage.');
+    }
     if (
       pendingPercentage !== null &&
       (typeof pendingPercentage !== 'number' || !otaReleasePolicy.canarySteps.includes(pendingPercentage))
@@ -220,40 +250,49 @@ export function parseStableState(input: unknown): StableState {
       ...(rawActive.runtimeChangeAbort === true ? { runtimeChangeAbort: true } : {}),
     };
     const participants = activePlatforms(active);
-    if (participants.some((platform) => !candidatePlatforms(active!.candidate).includes(platform)))
+    if (participants.some((platform) => !candidatePlatforms(active!.candidate).includes(platform))) {
       throw new Error('Active platforms exceed the frozen candidate scope.');
+    }
     for (const platform of PLATFORMS) {
       if (
         !participants.includes(platform) &&
         (updateIds[platform] || completedPlatforms[platform] || unchangedPlatforms[platform])
-      )
+      ) {
         throw new Error('Excluded platform cannot have an owned, completed or unchanged ID.');
+      }
     }
-    if (!active.candidate.qaPassed) throw new Error('An active release must have passed QA.');
+    if (!active.candidate.qaPassed) {
+      throw new Error('An active release must have passed QA.');
+    }
     if (
       PLATFORMS.some(
         (platform) =>
           unchangedPlatforms[platform] &&
           unchangedPlatforms[platform] !== active!.candidate.receipt.baselineProductionUpdateIds[platform],
       )
-    )
+    ) {
       throw new Error('Unchanged platform UUID differs from captured baseline.');
+    }
     if (
       phase !== 'starting' &&
       participants.some(
         (platform) => !updateIds[platform] && !completedPlatforms[platform] && !unchangedPlatforms[platform],
       )
-    )
+    ) {
       throw new Error('Active release is missing an owned platform ID.');
-    if (['starting', 'ramping'].includes(String(phase)) && Object.keys(completedPlatforms).length > 0)
+    }
+    if (['starting', 'ramping'].includes(String(phase)) && Object.keys(completedPlatforms).length > 0) {
       throw new Error('A ramping release cannot have completed platforms.');
+    }
     if (
       ['ramping', 'finishing'].includes(String(phase)) &&
       participants.every((platform) => unchangedPlatforms[platform])
-    )
+    ) {
       throw new Error('An entirely unchanged release cannot ramp or finish.');
-    if (phase !== 'ramping' && !(phase === 'finishing' && active.forceRelease) && pendingPercentage !== null)
+    }
+    if (phase !== 'ramping' && !(phase === 'finishing' && active.forceRelease) && pendingPercentage !== null) {
       throw new Error('Only a ramp or forced finish can retain a pending step.');
+    }
   }
   const lastStartedDate = parsed.lastStartedDate;
   if (
@@ -265,17 +304,21 @@ export function parseStableState(input: unknown): StableState {
   let platformHistory: StableState['platformHistory'];
   if (parsed.platformHistory !== undefined) {
     const histories = object(parsed.platformHistory, 'Platform release history');
-    if (Object.keys(histories).some((platform) => !PLATFORMS.includes(platform as OtaPlatform)))
+    if (Object.keys(histories).some((platform) => !PLATFORMS.includes(platform as OtaPlatform))) {
       throw new Error('Unknown platform release history.');
+    }
     platformHistory = {};
     for (const platform of PLATFORMS) {
-      if (histories[platform] === undefined) continue;
+      if (histories[platform] === undefined) {
+        continue;
+      }
       const history = object(histories[platform], 'Platform release history');
       if (
         history.lastStartedDate !== null &&
         (typeof history.lastStartedDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(history.lastStartedDate))
-      )
+      ) {
         throw new Error('Invalid platform release date.');
+      }
       platformHistory[platform] = {
         lastStartedDate: history.lastStartedDate as string | null,
         lastCompletedCommit: nullableSha(history.lastCompletedCommit),
@@ -354,7 +397,9 @@ function finishEvidence(health: RolloutHealth[]): { ready: boolean; fleetless: s
       continue;
     }
     const reason = fleetlessReason(entry, otaReleasePolicy.health);
-    if (reason === null) return { ready: false, fleetless: [] };
+    if (reason === null) {
+      return { ready: false, fleetless: [] };
+    }
     fleetless.push(reason);
   }
   return { ready: healthy > 0, fleetless };
@@ -373,13 +418,17 @@ export function decideStable(
   allowedPlatforms?: readonly OtaPlatform[],
 ): StableDecision {
   const active = state.active;
-  if (operation === 'start' && active && active.phase !== 'starting')
+  if (operation === 'start' && active && active.phase !== 'starting') {
     return { action: 'hold', reason: 'A release is already active; use tick, force-release or abort.' };
-  if (operation === 'force-release' && active?.phase === 'reverting')
+  }
+  if (operation === 'force-release' && active?.phase === 'reverting') {
     return { action: 'hold', reason: 'A reverting release must finish recovery before forcing another release.' };
+  }
   if (!active) {
     const candidate = state.candidate;
-    if (!candidate?.qaPassed) return { action: 'hold', reason: 'No frozen candidate with successful blocking QA.' };
+    if (!candidate?.qaPassed) {
+      return { action: 'hold', reason: 'No frozen candidate with successful blocking QA.' };
+    }
     if (readyCandidatePlatforms(state, candidate, now, operation, allowedPlatforms).length === 0) {
       return {
         action: 'hold',
@@ -387,25 +436,32 @@ export function decideStable(
       };
     }
     const age = now.getTime() - Date.parse(candidate.preparedAt);
-    if (age < 0 || age > 30 * 24 * 3600_000)
+    if (age < 0 || age > 30 * 24 * 3600_000) {
       return { action: 'hold', reason: 'Candidate receipt is expired or from the future.' };
+    }
     return { action: 'start', reason: 'Frozen candidate passed both native boots and all required smokes.' };
   }
-  if (active.phase === 'starting')
+  if (active.phase === 'starting') {
     return { action: 'resume', reason: 'Resume only the update IDs recorded before upload.' };
-  if (active.phase === 'reverting') return { action: 'revert', reason: 'Finish the recorded revert.' };
-  if (operation === 'force-release' || active.forceRelease)
+  }
+  if (active.phase === 'reverting') {
+    return { action: 'revert', reason: 'Finish the recorded revert.' };
+  }
+  if (operation === 'force-release' || active.forceRelease) {
     return {
       action: 'finish',
       reason: 'Explicit forced release: finish the qualified owned candidate without soak or fleet-health gates.',
     };
+  }
   // Unchanged heads are byte attestations, never fabricated canary/control cohorts.
   const participants = activePlatforms(active).filter((platform) => !active.unchangedPlatforms[platform]);
   const hasAll =
     participants.length > 0 &&
     health.length === participants.length &&
     participants.every((platform) => health.filter((entry) => entry.rollout.platform === platform).length === 1);
-  if (!hasAll) return { action: 'hold', reason: 'Missing a changed platform health answer.' };
+  if (!hasAll) {
+    return { action: 'hold', reason: 'Missing a changed platform health answer.' };
+  }
   if (health.some((entry) => entry.judgement.verdict === 'unhealthy')) {
     if (
       active.phase === 'finishing' &&
@@ -427,7 +483,9 @@ export function decideStable(
         (cohort) => cohort !== null && Object.values(cohort).every((count) => Number.isFinite(count) && count >= 0),
       ),
   );
-  if (!valid) return { action: 'hold', reason: 'Missing or malformed health counts; no progression.' };
+  if (!valid) {
+    return { action: 'hold', reason: 'Missing or malformed health counts; no progression.' };
+  }
   if (active.phase === 'finishing') {
     const evidence = finishEvidence(health);
     return evidence.ready
@@ -440,16 +498,18 @@ export function decideStable(
         }
       : { action: 'hold', reason: 'Finish needs healthy evidence on every changed platform.' };
   }
-  if (active.pendingPercentage !== null)
+  if (active.pendingPercentage !== null) {
     return {
       action: 'raise',
       percentage: active.pendingPercentage,
       reason: 'Complete the recorded step on every changed platform.',
     };
+  }
   const stepHours = (now.getTime() - Date.parse(active.stepSince)) / 3600_000;
   const index = otaReleasePolicy.canarySteps.indexOf(active.percentage);
-  if (stepHours < otaReleasePolicy.stepHours)
+  if (stepHours < otaReleasePolicy.stepHours) {
     return { action: 'hold', reason: 'This step has not soaked for four hours.' };
+  }
   if (index < otaReleasePolicy.canarySteps.length - 1) {
     return {
       action: 'raise',
@@ -462,8 +522,9 @@ export function decideStable(
     return { action: 'hold', reason: 'Finish needs twenty total hours and eight hours at 50%.' };
   }
   const evidence = finishEvidence(health);
-  if (!evidence.ready)
+  if (!evidence.ready) {
     return { action: 'hold', reason: '50% holds until every changed platform has sufficient healthy evidence.' };
+  }
   return {
     action: 'finish',
     reason:
@@ -481,9 +542,13 @@ export function refreshAfterOwnFinish(
 ): StableCandidate {
   const baseline = { ...candidate.receipt.baselineProductionUpdateIds };
   for (const platform of activePlatforms(completed)) {
-    if (!candidatePlatforms(candidate).includes(platform)) continue;
+    if (!candidatePlatforms(candidate).includes(platform)) {
+      continue;
+    }
     const finishedUUID = finishedUUIDs[platform];
-    if (!finishedUUID || !UPDATE_ID.test(finishedUUID)) throw new Error('Finished update needs a native UUID.');
+    if (!finishedUUID || !UPDATE_ID.test(finishedUUID)) {
+      throw new Error('Finished update needs a native UUID.');
+    }
     if (
       candidate.receipt.platforms[platform].runtimeVersion !==
         completed.candidate.receipt.platforms[platform].runtimeVersion ||

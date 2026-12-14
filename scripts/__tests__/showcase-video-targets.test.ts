@@ -74,7 +74,9 @@ describe('the target registry', () => {
       if (target.layout === 'motion') {
         expect(target.clips, target.name).toEqual([]);
         expect(target.scenes.length, target.name).toBeGreaterThan(0);
-        for (const step of target.scenes) expect(storyboard.has(step.id), `${target.name}/${step.id}`).toBe(true);
+        for (const step of target.scenes) {
+          expect(storyboard.has(step.id), `${target.name}/${step.id}`).toBe(true);
+        }
         expect(new Set(target.scenes.map((step) => step.id)).size, target.name).toBe(target.scenes.length);
         // Every loop opens on the boards trio. The default search cut goes to the crew
         // queue and ends on the logbook; the other targets visit the spray wall and keep their outro.
@@ -84,7 +86,9 @@ describe('the target registry', () => {
       } else {
         expect(target.scenes, target.name).toEqual([]);
         expect(target.clips.length, target.name).toBeGreaterThan(0);
-        for (const clip of target.clips) expect(SHOWCASE_TAKE_IDS, clip.take).toContain(clip.take);
+        for (const clip of target.clips) {
+          expect(SHOWCASE_TAKE_IDS, clip.take).toContain(clip.take);
+        }
       }
     }
   });
@@ -224,7 +228,9 @@ describe('durations', () => {
       expect(seconds, target.name).toBeLessThanOrEqual(target.maxSeconds);
       expect(seconds, target.name).toBeGreaterThanOrEqual(target.minSeconds);
       expect(target.maxSeconds, target.name).toBeLessThanOrEqual(60);
-      if (target.layout !== 'motion') continue;
+      if (target.layout !== 'motion') {
+        continue;
+      }
       expect(resolveTimeline(all, target.scenes).totalFrames, target.name).toBe(targetFrames(target));
       expect(resolveTimeline(noIsland, target.scenes).totalFrames / 30, target.name).toBeLessThanOrEqual(
         target.maxSeconds,
@@ -294,13 +300,14 @@ describe('where targets write', () => {
       } else {
         expect(target.writesPublic, target.name).toBe(false);
         expect(inPublic, target.name).toEqual([]);
-        for (const path of outputs)
+        for (const path of outputs) {
           expect(
             path.startsWith(
               target.storeSearch ? resolve(SHOWCASE_OUT_DIR, '../../app-store-creatives') : `${SHOWCASE_OUT_DIR}/`,
             ),
             path,
           ).toBe(true);
+        }
       }
     }
   });
@@ -363,7 +370,9 @@ describe('the app-store target', () => {
 
   it('encodes H.264 High 4.0 at 30 fps, constant bitrate inside 10–12 Mbps, with a stereo AAC track', () => {
     const deliverable = rendition.deliverable;
-    if (deliverable.kind !== 'app-preview') throw new Error('not an app preview');
+    if (deliverable.kind !== 'app-preview') {
+      throw new Error('not an app preview');
+    }
     expect(deliverable.videoKbps).toBeGreaterThanOrEqual(APPLE_APP_PREVIEW_SPEC.videoKbps.min);
     expect(deliverable.videoKbps).toBeLessThanOrEqual(APPLE_APP_PREVIEW_SPEC.videoKbps.max);
     const args = buildAppPreviewArgs('/w/m.mkv', '/o/p.mp4', deliverable.videoKbps, target.audio);
@@ -478,7 +487,9 @@ describe('the reel safe area', () => {
     const lineHeight = 102;
     for (const step of reel.scenes) {
       const headline = step.id === 'outro' ? null : copy[step.id].headline;
-      if (!headline) continue;
+      if (!headline) {
+        continue;
+      }
       const lines = parseHeadline(headline).length;
       const top = rendition.stage.headlineTop;
       expect(top, step.id).toBeGreaterThanOrEqual(band.top);
@@ -500,7 +511,9 @@ describe('the reel safe area', () => {
     const timeline = resolveTimeline(new Set(SHOWCASE_TAKE_IDS), reel.scenes);
     let checked = 0;
     for (const scene of timeline.scenes) {
-      if (scene.callouts.length === 0) continue;
+      if (scene.callouts.length === 0) {
+        continue;
+      }
       const file = placeholderAnchorsFile(scene.takes[0], SHOWCASE_PLACEHOLDER_TAKES[scene.takes[0]]!);
       expect(file.screen).toEqual(PLACEHOLDER_SCREEN);
       const callouts = layoutSceneCallouts(

@@ -38,7 +38,9 @@ export function redirectToOgFamilyCard(
   const target = new URLSearchParams({ [idParam]: id });
   for (const name of [...forwardedParams, 'v']) {
     const value = searchParams.get(name);
-    if (value) target.set(name, value);
+    if (value) {
+      target.set(name, value);
+    }
   }
 
   return new Response(null, {

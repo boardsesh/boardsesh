@@ -384,9 +384,13 @@ export function ruleQuotaProblems(desired: CloudflareDesiredState, live: LiveSta
   ] as const;
   const problems: string[] = [];
   for (const { resource, rules, limit, label } of cappedPhases) {
-    if (live.unavailableRulePhases?.has(resource)) continue;
+    if (live.unavailableRulePhases?.has(resource)) {
+      continue;
+    }
     const merged = upsertCacheRule(live.rules[resource], [...rules]).rules;
-    if (merged.length <= limit) continue;
+    if (merged.length <= limit) {
+      continue;
+    }
     const { phase } = resolveRulePhase(resource);
     problems.push(
       `${phase} would hold ${merged.length} ${label} (${merged.length - rules.length} not managed here, ` +
@@ -424,12 +428,20 @@ export interface PlannedChange {
 
 /** Deep structural equality for plain JSON values (objects, arrays, primitives). Key order independent. */
 export function jsonEqual(left: unknown, right: unknown): boolean {
-  if (left === right) return true;
-  if (typeof left !== typeof right) return false;
-  if (left === null || right === null) return left === right;
+  if (left === right) {
+    return true;
+  }
+  if (typeof left !== typeof right) {
+    return false;
+  }
+  if (left === null || right === null) {
+    return left === right;
+  }
 
   if (Array.isArray(left) || Array.isArray(right)) {
-    if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
+    if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) {
+      return false;
+    }
     return left.every((item, index) => jsonEqual(item, right[index]));
   }
 
@@ -438,7 +450,9 @@ export function jsonEqual(left: unknown, right: unknown): boolean {
     const rightRecord = right as Record<string, unknown>;
     const leftKeys = Object.keys(leftRecord);
     const rightKeys = Object.keys(rightRecord);
-    if (leftKeys.length !== rightKeys.length) return false;
+    if (leftKeys.length !== rightKeys.length) {
+      return false;
+    }
     return leftKeys.every(
       (key) => Object.prototype.hasOwnProperty.call(rightRecord, key) && jsonEqual(leftRecord[key], rightRecord[key]),
     );
@@ -470,8 +484,12 @@ export function cacheRuleMatches(liveRule: RulesetRule, desiredRule: ManagedRule
 
 /** Element-wise comparison used to decide whether an upsert actually changed anything. */
 function sameRule(liveRule: RulesetRule | undefined, nextRule: RulesetRule): boolean {
-  if (liveRule === nextRule) return true;
-  if (!liveRule) return false;
+  if (liveRule === nextRule) {
+    return true;
+  }
+  if (!liveRule) {
+    return false;
+  }
   return (
     liveRule.description === nextRule.description &&
     liveRule.expression === nextRule.expression &&
@@ -534,7 +552,9 @@ export function upsertCacheRule(
 
   const idByDescription = new Map<string, string>();
   for (const rule of retainedRules) {
-    if (isManaged(rule) && rule.id) idByDescription.set(rule.description as string, rule.id);
+    if (isManaged(rule) && rule.id) {
+      idByDescription.set(rule.description as string, rule.id);
+    }
   }
 
   const managedBlock: RulesetRule[] = desired.map((rule) => {
@@ -576,7 +596,9 @@ export function diffDnsRecord(desired: DnsRecordDesired, liveRecord: LiveDnsReco
     ];
     // Only reported when we actually own the field — a proxied record has no
     // per-record flattening to disable.
-    if (desired.settings) createdFields.push('CNAME flattening disabled');
+    if (desired.settings) {
+      createdFields.push('CNAME flattening disabled');
+    }
     return {
       resource: 'dns',
       dnsName: desired.name,
@@ -586,7 +608,9 @@ export function diffDnsRecord(desired: DnsRecordDesired, liveRecord: LiveDnsReco
   }
 
   if (desired.management === 'proxied-only') {
-    if (liveRecord.proxied === desired.proxied) return null;
+    if (liveRecord.proxied === desired.proxied) {
+      return null;
+    }
     return {
       resource: 'dns',
       dnsName: desired.name,
@@ -596,10 +620,14 @@ export function diffDnsRecord(desired: DnsRecordDesired, liveRecord: LiveDnsReco
   }
 
   const driftedFields: string[] = [];
-  if (liveRecord.type !== desired.type) driftedFields.push(`type ${liveRecord.type} → ${desired.type}`);
+  if (liveRecord.type !== desired.type) {
+    driftedFields.push(`type ${liveRecord.type} → ${desired.type}`);
+  }
   // Cloudflare returns TXT content wrapped in double quotes; the config holds the bare value.
   const liveContent = desired.type === 'TXT' ? liveRecord.content.replace(/^"(.*)"$/, '$1') : liveRecord.content;
-  if (liveContent !== desired.content) driftedFields.push(`content ${liveContent} → ${desired.content}`);
+  if (liveContent !== desired.content) {
+    driftedFields.push(`content ${liveContent} → ${desired.content}`);
+  }
   if (liveRecord.ttl !== desired.ttl) {
     driftedFields.push(`ttl ${describeDnsTtl(liveRecord.ttl)} → ${describeDnsTtl(desired.ttl)}`);
   }
@@ -611,7 +639,9 @@ export function diffDnsRecord(desired: DnsRecordDesired, liveRecord: LiveDnsReco
       `flatten_cname ${liveRecord.settings?.flatten_cname ?? false} → ${desired.settings.flatten_cname}`,
     );
   }
-  if (driftedFields.length === 0) return null;
+  if (driftedFields.length === 0) {
+    return null;
+  }
 
   return {
     resource: 'dns',
@@ -635,7 +665,9 @@ export function diffManagedRules(
   resource: ManagedRuleResource,
 ): PlannedChange[] {
   const { changed, retired } = upsertCacheRule(existingRules, [...desiredRules]);
-  if (!changed) return [];
+  if (!changed) {
+    return [];
+  }
 
   const managedDescriptions = new Set(desiredRules.map((rule) => rule.description));
   const foreignCount = existingRules.filter(
@@ -646,7 +678,9 @@ export function diffManagedRules(
   const changes: PlannedChange[] = [];
   for (const desiredRule of desiredRules) {
     const liveRule = existingRules.find((rule) => rule.description === desiredRule.description);
-    if (liveRule && cacheRuleMatches(liveRule, desiredRule)) continue;
+    if (liveRule && cacheRuleMatches(liveRule, desiredRule)) {
+      continue;
+    }
     changes.push({
       resource,
       summary: liveRule
@@ -702,12 +736,16 @@ function sslModeStrength(mode: string): number {
  * leaves the zone-wide setting alone.
  */
 export function diffSslMode(desiredMode: SslMode, liveMode: string, allowZoneSsl: boolean): PlannedChange | null {
-  if (liveMode === desiredMode) return null;
+  if (liveMode === desiredMode) {
+    return null;
+  }
 
   const liveStrength = sslModeStrength(liveMode);
   const desiredStrength = sslModeStrength(desiredMode);
   // Don't touch a zone that's already at least as strict as we require (or stricter).
-  if (liveStrength >= 0 && liveStrength >= desiredStrength) return null;
+  if (liveStrength >= 0 && liveStrength >= desiredStrength) {
+    return null;
+  }
 
   return {
     resource: 'ssl',
@@ -776,7 +814,9 @@ export function mergeR2LifecycleRule(
       );
     }
   }
-  if (!matching.length) return [...existing, desired];
+  if (!matching.length) {
+    return [...existing, desired];
+  }
   return existing.map((rule) => (rule.id === desired.id ? desired : rule));
 }
 
@@ -814,7 +854,9 @@ export function r2CorsHasUnmanagedRules(desired: R2BucketDesired, live: LiveR2Bu
 
 /** Same policy, ignoring order within each list. */
 export function r2CorsMatches(live: R2Cors | null, desired: R2Cors): boolean {
-  if (!live) return false;
+  if (!live) {
+    return false;
+  }
   const sameList = (a: readonly string[], b: readonly string[]) =>
     a.length === b.length && [...a].sort().join(',') === [...b].sort().join(',');
   return (
@@ -997,11 +1039,15 @@ export function buildPlan(
   // Order matters on cutover: SSL and the cache rule must be live BEFORE the
   // proxied flip, or traffic transits Cloudflare without them (Flexible-SSL
   // redirect loops would take the WebSocket host down).
-  if (sslChange) changes.push(sslChange);
+  if (sslChange) {
+    changes.push(sslChange);
+  }
   changes.push(...ruleChanges);
   for (const dnsChange of dnsChanges) {
     const desiredRecord = desired.dnsRecords.find((record) => record.name === dnsChange.dnsName);
-    if (!desiredRecord) throw new Error(`No desired DNS record found for planned change "${dnsChange.dnsName}"`);
+    if (!desiredRecord) {
+      throw new Error(`No desired DNS record found for planned change "${dnsChange.dnsName}"`);
+    }
     if (desiredRecord.proxied && sslChange?.blocked) {
       // Never turn the proxy on while the required SSL mode can't be applied:
       // Flexible SSL against the origin causes redirect loops on every host.

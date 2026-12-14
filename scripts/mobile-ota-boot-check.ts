@@ -111,14 +111,20 @@ function flagValues(argv: readonly string[], valueFlags: readonly string[], swit
   const switches = new Set<string>();
   for (let index = 0; index < argv.length; index++) {
     const flag = argv[index];
-    if (flag === '--') continue;
+    if (flag === '--') {
+      continue;
+    }
     if (switchFlags.includes(flag)) {
       switches.add(flag);
       continue;
     }
-    if (!valueFlags.includes(flag)) throw new Error(`Unknown argument: ${flag}`);
+    if (!valueFlags.includes(flag)) {
+      throw new Error(`Unknown argument: ${flag}`);
+    }
     const value = argv[index + 1];
-    if (value === undefined || value.startsWith('--')) throw new Error(`${flag} requires a value.`);
+    if (value === undefined || value.startsWith('--')) {
+      throw new Error(`${flag} requires a value.`);
+    }
     values.set(flag, value);
     index++;
   }
@@ -126,9 +132,13 @@ function flagValues(argv: readonly string[], valueFlags: readonly string[], swit
 }
 
 function seconds(input: string | undefined, fallback: number, flag: string): number {
-  if (input === undefined) return fallback;
+  if (input === undefined) {
+    return fallback;
+  }
   const parsed = Number(input);
-  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 3_600) throw new Error(`${flag} must be 1 to 3600 seconds.`);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 3_600) {
+    throw new Error(`${flag} must be 1 to 3600 seconds.`);
+  }
   return parsed;
 }
 
@@ -151,7 +161,9 @@ export function parseBootCheckArgs(argv: readonly string[], updatesUrl: string |
   );
   const required = (flag: string): string => {
     const value = values.get(flag);
-    if (value === undefined) throw new Error(`${flag} is required.`);
+    if (value === undefined) {
+      throw new Error(`${flag} is required.`);
+    }
     return value;
   };
   const platform = required('--platform');
@@ -184,7 +196,9 @@ function run(
     maxBuffer: 256 * 1024 * 1024,
     timeout: options.timeoutMs,
   });
-  if (result.error) throw new Error(`${command} could not be run: ${result.error.message}`);
+  if (result.error) {
+    throw new Error(`${command} could not be run: ${result.error.message}`);
+  }
   if (result.status !== 0 && !options.allowFailure) {
     throw new Error(`${command} ${args.join(' ')} exited ${result.status}: ${result.stderr.trim().slice(0, 600)}`);
   }
@@ -248,7 +262,9 @@ function iosDevice(device: string): BootDevice {
         createHash('sha256')
           .update(readFileSync(join(directory, 'main.jsbundle')))
           .digest('hex');
-      if (bundleHash(appPath) !== bundleHash(prepared)) throw new Error('Fixture preparation changed the embedded JS.');
+      if (bundleHash(appPath) !== bundleHash(prepared)) {
+        throw new Error('Fixture preparation changed the embedded JS.');
+      }
       run('codesign', ['--force', '--sign', '-', '--preserve-metadata=entitlements', '--timestamp=none', prepared]);
       run('codesign', ['--verify', '--strict', prepared]);
       console.log(
@@ -259,7 +275,9 @@ function iosDevice(device: string): BootDevice {
     describeBinary(preparedPath) {
       const plist = join(preparedPath, 'Expo.plist');
       const enabled = run('plutil', ['-extract', 'EXUpdatesEnabled', 'raw', '-o', '-', plist]).trim();
-      if (enabled !== 'true') throw new Error('This binary has expo-updates switched off (EXUpdatesEnabled).');
+      if (enabled !== 'true') {
+        throw new Error('This binary has expo-updates switched off (EXUpdatesEnabled).');
+      }
       return {
         runtimeVersion: run('plutil', ['-extract', 'EXUpdatesRuntimeVersion', 'raw', '-o', '-', plist]).trim(),
         ...readEmbeddedManifest(readFileSync(join(preparedPath, 'EXUpdates.bundle', 'app.manifest'), 'utf8')),
@@ -304,18 +322,26 @@ function iosDevice(device: string): BootDevice {
     },
     readUpdates(workDir) {
       const updatesDir = join(supportDir(), '.expo-internal');
-      if (!existsSync(updatesDir)) return '';
+      if (!existsSync(updatesDir)) {
+        return '';
+      }
       const databaseName = readdirSync(updatesDir).find((name) => /^expo-v\d+\.db$/.test(name));
-      if (databaseName === undefined) return '';
+      if (databaseName === undefined) {
+        return '';
+      }
       const copyDir = mkdtempSync(join(workDir, 'updates-db-'));
       for (const name of readdirSync(updatesDir)) {
-        if (name.startsWith(databaseName)) cpSync(join(updatesDir, name), join(copyDir, name));
+        if (name.startsWith(databaseName)) {
+          cpSync(join(updatesDir, name), join(copyDir, name));
+        }
       }
       return queryUpdates(join(copyDir, databaseName));
     },
     readUpdatesLog() {
       const directory = supportDir();
-      if (!existsSync(directory)) return '';
+      if (!existsSync(directory)) {
+        return '';
+      }
       const logName = readdirSync(directory).find((name) => name.startsWith('dev.expo.modules.core.logging.'));
       return logName === undefined ? '' : readFileSync(join(directory, logName), 'utf8');
     },
@@ -376,7 +402,9 @@ function androidDevice(device: string): BootDevice {
       // emulator images allow and the `google_play` ones do not.
       ensureAndroidRoot((args, timeoutMs) => adb(args, { timeoutMs }));
       const owner = shell(`stat -c %u ${dataDir}`).trim();
-      if (!/^\d+$/.test(owner)) throw new Error(`Could not read the app's uid; adb root is required (${owner}).`);
+      if (!/^\d+$/.test(owner)) {
+        throw new Error(`Could not read the app's uid; adb root is required (${owner}).`);
+      }
       const seedDir = mkdtempSync(join(tmpdir(), 'boot-check-prefs-'));
       const seedFile = join(seedDir, ANDROID_EAS_PREFS_FILE);
       writeFileSync(seedFile, androidEasClientPrefsXml(BOOT_CHECK_CLIENT_IDS.android));
@@ -404,12 +432,16 @@ function androidDevice(device: string): BootDevice {
     },
     readUpdates(workDir) {
       const database = adbBytes(`${dataDir}/databases/updates.db`);
-      if (database === null) return '';
+      if (database === null) {
+        return '';
+      }
       const copyDir = mkdtempSync(join(workDir, 'updates-db-'));
       writeFileSync(join(copyDir, 'updates.db'), database);
       for (const suffix of ['-wal', '-shm']) {
         const sidecar = adbBytes(`${dataDir}/databases/updates.db${suffix}`);
-        if (sidecar !== null) writeFileSync(join(copyDir, `updates.db${suffix}`), sidecar);
+        if (sidecar !== null) {
+          writeFileSync(join(copyDir, `updates.db${suffix}`), sidecar);
+        }
       }
       return queryUpdates(join(copyDir, 'updates.db'));
     },
@@ -447,8 +479,12 @@ export async function servedManifest(
     });
     await requireSuccess(response, `${options.platform} ${options.branch} manifest`);
     const served = classifyServedManifest(await response.text());
-    if (served.kind === 'update') return served.manifest;
-    if (served.kind === 'noUpdateAvailable') return null;
+    if (served.kind === 'update') {
+      return served.manifest;
+    }
+    if (served.kind === 'noUpdateAvailable') {
+      return null;
+    }
     throw new Error(`${options.branch} answered with ${served.kind}, not an update.`);
   } catch (error) {
     controller.signal.throwIfAborted();
@@ -475,7 +511,9 @@ function successfulLaunches(updates: string, updateId: string): number {
 
 function report(lines: string): void {
   console.log(lines);
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\`\`\`\n${lines}\n\`\`\`\n`);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\`\`\`\n${lines}\n\`\`\`\n`);
+  }
 }
 
 function fail(options: BootCheckOptions, reason: string): number {
@@ -495,7 +533,9 @@ export async function runBootCheck(options: BootCheckOptions): Promise<number> {
     manifest === null ? null : readServedHead(manifest),
     options.branch,
   );
-  if (!expected.ok) return fail(options, expected.reason);
+  if (!expected.ok) {
+    return fail(options, expected.reason);
+  }
   console.log(
     `${LOG} ${options.branch} serves update ${expected.updateId} (created ${expected.head.createdAt}, ` +
       `${expected.head.assetCount} assets) for commit ${expectation.commit}.`,
@@ -507,7 +547,9 @@ export async function runBootCheck(options: BootCheckOptions): Promise<number> {
     const prepared = device.prepareBinary(options.appPath, options.branch, workDir);
     const binary = device.describeBinary(prepared);
     const binaryProblem = checkBinary(binary, expectation, expected.head);
-    if (binaryProblem !== null) return fail(options, binaryProblem);
+    if (binaryProblem !== null) {
+      return fail(options, binaryProblem);
+    }
 
     if (!options.allowTelemetry) {
       for (const host of TELEMETRY_HOSTS) {
@@ -533,8 +575,12 @@ export async function runBootCheck(options: BootCheckOptions): Promise<number> {
     while (Date.now() < downloadDeadline) {
       await sleep(2_000);
       updatesAfterFirstLaunch = readUpdatesSafely(device, workDir, updatesAfterFirstLaunch);
-      if (parseUpdateRows(updatesAfterFirstLaunch).some((row) => row.id === expected.updateId && row.ready)) break;
-      if (!device.isRunning()) break;
+      if (parseUpdateRows(updatesAfterFirstLaunch).some((row) => row.id === expected.updateId && row.ready)) {
+        break;
+      }
+      if (!device.isRunning()) {
+        break;
+      }
     }
     device.stop();
     await sleep(1_000);
@@ -598,7 +644,9 @@ function pinAndroidProject(argv: readonly string[]): number {
   const { values } = flagValues(argv, ['--branch', '--android-dir'], []);
   const branch = values.get('--branch');
   const androidDir = values.get('--android-dir');
-  if (branch === undefined || androidDir === undefined) throw new Error('--branch and --android-dir are required.');
+  if (branch === undefined || androidDir === undefined) {
+    throw new Error('--branch and --android-dir are required.');
+  }
   const manifestPath = join(resolve(androidDir), 'app', 'src', 'main', 'AndroidManifest.xml');
   writeFileSync(manifestPath, pinAndroidManifest(readFileSync(manifestPath, 'utf8'), branch));
   console.log(`${LOG} Pinned ${manifestPath} to ${branch}.`);
@@ -607,11 +655,15 @@ function pinAndroidProject(argv: readonly string[]): number {
 
 async function main(argv: readonly string[]): Promise<number> {
   const args = argv.filter((argument) => argument !== '--');
-  if (args[0] === 'pin-android-project') return pinAndroidProject(args.slice(1));
+  if (args[0] === 'pin-android-project') {
+    return pinAndroidProject(args.slice(1));
+  }
   if (args[0] === 'stamp-embedded-fixture') {
     const { values } = flagValues(args.slice(1), ['--manifest'], []);
     const manifestPath = values.get('--manifest');
-    if (manifestPath === undefined) throw new Error('--manifest is required.');
+    if (manifestPath === undefined) {
+      throw new Error('--manifest is required.');
+    }
     const originalManifest = readFileSync(manifestPath, 'utf8');
     const originalTime = readEmbeddedManifest(originalManifest).embeddedCommitTimeMs;
     writeFileSync(manifestPath, stampEmbeddedFixtureManifest(originalManifest));
@@ -625,7 +677,9 @@ async function main(argv: readonly string[]): Promise<number> {
   if (args[0] === 'verify-android-fixture') {
     const { values } = flagValues(args.slice(1), ['--apk'], []);
     const apkPath = values.get('--apk');
-    if (apkPath === undefined) throw new Error('--apk is required.');
+    if (apkPath === undefined) {
+      throw new Error('--apk is required.');
+    }
     requireEmbeddedFixture(run('unzip', ['-p', apkPath, 'assets/app.manifest']));
     console.log(`${LOG} APK historical fixture timestamp verified.`);
     return 0;
@@ -641,7 +695,9 @@ async function main(argv: readonly string[]): Promise<number> {
       `The check could not be completed: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `passed=${exitCode === 0}\n`);
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, `passed=${exitCode === 0}\n`);
+  }
   // Also as a file: the Android emulator action runs this as a script line, and
   // a step output written from there does not reach the workflow.
   if (options.evidenceDir !== null) {

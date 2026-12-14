@@ -40,14 +40,18 @@ describe('workspace install manifests', () => {
     const visited = new Set<string>();
     const visit = (name: string, ancestors: string[]): void => {
       expect(ancestors, `Workspace cycle: ${[...ancestors, name].join(' -> ')}`).not.toContain(name);
-      if (visited.has(name)) return;
+      if (visited.has(name)) {
+        return;
+      }
       const { manifest } = packages.get(name)!;
       for (const dependency of workspaceDependencies(manifest)) {
         visit(dependency, [...ancestors, name]);
       }
       visited.add(name);
     };
-    for (const name of packages.keys()) visit(name, []);
+    for (const name of packages.keys()) {
+      visit(name, []);
+    }
   });
 
   it('provides bin targets before building packages that link workspace commands', () => {

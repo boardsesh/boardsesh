@@ -19,8 +19,9 @@ export function verifyRelease(release: Release, directory: string) {
     !/^@boardsesh\/(mcp|ble-core|(aurora|kilter|moonboard|quantum|wled|woods)-ble-protocol)$/.test(name) ||
     !/^\d+\.\d+\.\d+$/.test(version) ||
     tag !== expectedTag
-  )
+  ) {
     throw new Error('Unexpected public package, version or tag');
+  }
   const archive = resolve(directory, `boardsesh-${slug}-${version}.tgz`);
   const metadata = JSON.parse(execFileSync('tar', ['-xOzf', archive, 'package/package.json'], { encoding: 'utf8' }));
   if (
@@ -45,10 +46,16 @@ async function matchesRegistry({ name, version, integrity }: Artifact) {
   const response = await fetch(`${registry}/${name.replace('/', '%2f')}/${version}`, {
     signal: AbortSignal.timeout(20_000),
   });
-  if (response.status === 404) return false;
-  if (!response.ok) throw new Error(`Registry lookup failed for ${name}: ${response.status}`);
+  if (response.status === 404) {
+    return false;
+  }
+  if (!response.ok) {
+    throw new Error(`Registry lookup failed for ${name}: ${response.status}`);
+  }
   const metadata = (await response.json()) as { dist?: { integrity?: string } };
-  if (metadata.dist?.integrity !== integrity) throw new Error(`Conflicting registry bytes at ${name}@${version}`);
+  if (metadata.dist?.integrity !== integrity) {
+    throw new Error(`Conflicting registry bytes at ${name}@${version}`);
+  }
   return true;
 }
 
@@ -61,10 +68,14 @@ export async function publishMissing(
   // publish can only resume with the same tested bytes.
   const existing = await Promise.all(artifacts.map(matches));
   for (const [index, artifact] of artifacts.entries()) {
-    if (existing[index]) continue;
+    if (existing[index]) {
+      continue;
+    }
     publish(artifact);
     for (let attempt = 0; !(await matches(artifact)); attempt++) {
-      if (attempt >= 5) throw new Error(`Registry has not confirmed ${artifact.name}@${artifact.version}`);
+      if (attempt >= 5) {
+        throw new Error(`Registry has not confirmed ${artifact.name}@${artifact.version}`);
+      }
       await sleep(2000 * (attempt + 1));
     }
   }
@@ -83,14 +94,19 @@ async function main() {
   }
   const directory = env.RELEASE_DIRECTORY;
   const plan: ReleasePlan = JSON.parse(readFileSync(resolve(directory, 'plan.json'), 'utf8'));
-  if (plan.commit !== env.GITHUB_SHA || plan.commit !== git('rev-parse', 'HEAD'))
+  if (plan.commit !== env.GITHUB_SHA || plan.commit !== git('rev-parse', 'HEAD')) {
     throw new Error('Release SHA mismatch');
+  }
   const artifacts = plan.releases.map((release) => verifyRelease(release, directory));
   const bleTags: string[] = [];
   for (const { name, tag, notes } of artifacts) {
-    if (name === mcpName) continue;
+    if (name === mcpName) {
+      continue;
+    }
     if (git('tag', '--list', tag)) {
-      if (git('rev-list', '-1', tag) !== plan.commit) throw new Error(`Conflicting tag: ${tag}`);
+      if (git('rev-list', '-1', tag) !== plan.commit) {
+        throw new Error(`Conflicting tag: ${tag}`);
+      }
       continue;
     }
     git(
@@ -114,9 +130,11 @@ async function main() {
       { cwd: directory, stdio: 'inherit' },
     );
   });
-  if (bleTags.length) git('push', '--atomic', 'origin', ...bleTags);
+  if (bleTags.length) {
+    git('push', '--atomic', 'origin', ...bleTags);
+  }
   const mcp = artifacts.find((artifact) => artifact.name === mcpName);
-  if (mcp)
+  if (mcp) {
     execFileSync(process.execPath, ['packages/mcp/scripts/release.mjs'], {
       stdio: 'inherit',
       env: {
@@ -126,10 +144,12 @@ async function main() {
         MCP_RELEASE_NOTES: mcp.notes.map((note) => '- ' + note).join('\n'),
       },
     });
+  }
 }
 
-if (import.meta.main)
+if (import.meta.main) {
   main().catch((error) => {
     console.error(error);
     process.exitCode = 1;
   });
+}

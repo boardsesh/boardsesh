@@ -86,8 +86,9 @@ async function main(): Promise<void> {
         '$metadata' in error &&
         (error.$metadata as { httpStatusCode?: number }).httpStatusCode === 404
       )
-    )
+    ) {
       throw error;
+    }
     await client.send(new CreateBucketCommand({ Bucket: TUTORIAL_SNAPSHOT_BUCKET }));
   }
   // Public reads are confined to this fresh tutorial bucket; PRIVATE photo storage stays private.
@@ -113,8 +114,9 @@ async function main(): Promise<void> {
     const candidate: unknown = JSON.parse(await readFile(cachedFile, 'utf8'));
     if (
       validTutorialSnapshotCache(candidate, inputSha256, (filename) => readFileSync(resolve(cacheDirectory, filename)))
-    )
+    ) {
       cache = candidate;
+    }
   } catch {
     /* An absent or damaged cache is replaced by a real export. */
   }
@@ -128,15 +130,20 @@ async function main(): Promise<void> {
       Number(response.headers.get('content-length')) !== object.bytes ||
       (response.headers.get('content-encoding') ?? undefined) !== object.contentEncoding ||
       !response.body
-    )
+    ) {
       throw new Error(`Local snapshot object is not publicly readable with its declared metadata: ${object.key}`);
+    }
     const hash = createHash('sha256');
-    for await (const chunk of response.body) hash.update(chunk);
+    for await (const chunk of response.body) {
+      hash.update(chunk);
+    }
     const expected =
       object.contentEncoding === 'gzip'
         ? tutorialSnapshotSha(gunzipSync(await readFile(resolve(cacheDirectory, object.filename))))
         : object.sha256;
-    if (hash.digest('hex') !== expected) throw new Error(`Local snapshot public bytes differ: ${object.key}`);
+    if (hash.digest('hex') !== expected) {
+      throw new Error(`Local snapshot public bytes differ: ${object.key}`);
+    }
   };
   const validateManifest = (objects: readonly TutorialSnapshotObject[]) => {
     const parsed = parseSnapshotManifest(JSON.parse(readFileSync(resolve(cacheDirectory, 'manifest.json'), 'utf8')));
@@ -148,8 +155,9 @@ async function main(): Promise<void> {
       entry.boardType !== 'kilter' ||
       entry.layoutId !== 1 ||
       entry.privacyVersion !== 1
-    )
+    ) {
       throw new Error('Tutorial snapshot cache has no current, privacy-safe Kilter layout1 manifest');
+    }
     for (const artifact of [entry, ...(entry.grades ? [entry.grades] : [])]) {
       const object = objects.find((candidate) => candidate.key === artifact.key);
       if (
@@ -157,8 +165,9 @@ async function main(): Promise<void> {
         artifact.url !== `${process.env.SNAPSHOT_PUBLIC_BASE_URL}/${artifact.key}` ||
         artifact.bytes !== object.bytes ||
         (artifact.contentEncoding === 'gzip' ? 'gzip' : undefined) !== object.contentEncoding
-      )
+      ) {
         throw new Error('Tutorial snapshot manifest differs from its owned cached artifact');
+      }
     }
   };
   const started = Date.now();
@@ -209,16 +218,21 @@ async function main(): Promise<void> {
     const manifestResult = await client.send(
       new GetObjectCommand({ Bucket: TUTORIAL_SNAPSHOT_BUCKET, Key: `${TUTORIAL_SNAPSHOT_PREFIX}/manifest.json` }),
     );
-    if (!manifestResult.Body) throw new Error('Local exporter produced no manifest');
+    if (!manifestResult.Body) {
+      throw new Error('Local exporter produced no manifest');
+    }
     const manifestBytes = Buffer.from(await manifestResult.Body.transformToByteArray());
     const manifest = parseSnapshotManifest(JSON.parse(manifestBytes.toString('utf8')));
     const entry = manifest?.entries[0];
-    if (!manifest || manifest.entries.length !== 1 || !entry || entry.boardType !== 'kilter' || entry.layoutId !== 1)
+    if (!manifest || manifest.entries.length !== 1 || !entry || entry.boardType !== 'kilter' || entry.layoutId !== 1) {
       throw new Error('Local export scope differs from Kilter layout1');
+    }
     const objects: TutorialSnapshotObject[] = [];
     for (const artifact of [entry, ...(entry.grades ? [entry.grades] : [])]) {
       const result = await client.send(new GetObjectCommand({ Bucket: TUTORIAL_SNAPSHOT_BUCKET, Key: artifact.key }));
-      if (!result.Body) throw new Error(`Local exporter produced no artifact ${artifact.key}`);
+      if (!result.Body) {
+        throw new Error(`Local exporter produced no artifact ${artifact.key}`);
+      }
       const bytes = Buffer.from(await result.Body.transformToByteArray());
       const filename = artifact.key.split('/').at(-1)!;
       await writeFile(resolve(cacheDirectory, filename), bytes);
@@ -240,12 +254,16 @@ async function main(): Promise<void> {
       contentType: 'application/json',
     });
     validateManifest(objects);
-    for (const object of objects) await verifyPublicObject(object);
+    for (const object of objects) {
+      await verifyPublicObject(object);
+    }
     cache = { formatVersion: 1, inputSha256, objects };
     if (identityBefore === JSON.stringify(await catalogueIdentity())) {
       await writeFile(`${cachedFile}.partial`, JSON.stringify(cache));
       await rename(`${cachedFile}.partial`, cachedFile);
-    } else console.info('[tutorial-snapshots] Catalogue changed during export; next startup will rebuild');
+    } else {
+      console.info('[tutorial-snapshots] Catalogue changed during export; next startup will rebuild');
+    }
   }
   const receipt = { inputSha256, objects: cache.objects.map(({ key, bytes, sha256 }) => ({ key, bytes, sha256 })) };
   await writeFile(resolve(cacheDirectory, 'receipt.json'), JSON.stringify(receipt));

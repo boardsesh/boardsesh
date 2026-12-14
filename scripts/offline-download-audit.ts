@@ -126,9 +126,13 @@ function classifyObservation(observation: Observation, window: DownloadAuditWind
       .map((event) => event.attemptId ?? event.uuid),
   ).size;
   let outcome: DownloadAuditOutcome = started ? 'unknown' : 'no-start';
-  if (terminal?.event === COMPLETED || terminal?.state === 'completed') outcome = 'completed';
-  else if (terminal?.state === 'failed') outcome = 'confirmed-failure';
-  else if (terminal) outcome = 'abandoned';
+  if (terminal?.event === COMPLETED || terminal?.state === 'completed') {
+    outcome = 'completed';
+  } else if (terminal?.state === 'failed') {
+    outcome = 'confirmed-failure';
+  } else if (terminal) {
+    outcome = 'abandoned';
+  }
   return {
     anchor: observation.anchor,
     origin: observation.origin,
@@ -163,7 +167,9 @@ export function classifyDownloadRequests(
   const streams = new Map<string, { enabled: boolean; active?: Observation; byId: Map<string, Observation> }>();
   const observations: Observation[] = [];
   for (const event of orderedEvents(events)) {
-    if (timestampOf(event) >= window.observedTo) continue;
+    if (timestampOf(event) >= window.observedTo) {
+      continue;
+    }
     const key = streamKey(event);
     let stream = streams.get(key);
     if (!stream) {
@@ -175,8 +181,12 @@ export function classifyDownloadRequests(
     const legacyRequest = event.event === TOGGLED && event.enabled === true && !event.requestId && !stream.enabled;
     if (identifiedRequest || legacyRequest) {
       // Repeated delivery of a requested lifecycle event is not another request.
-      if (event.requestId && stream.byId.has(event.requestId)) continue;
-      if (stream.active) stream.active.supersededBy = event;
+      if (event.requestId && stream.byId.has(event.requestId)) {
+        continue;
+      }
+      if (stream.active) {
+        stream.active.supersededBy = event;
+      }
       const observation: Observation = {
         anchor: event,
         anchorAt: identifiedRequest && typeof event.requestedAt === 'number' ? event.requestedAt : timestampOf(event),
@@ -186,28 +196,38 @@ export function classifyDownloadRequests(
       };
       observations.push(observation);
       stream.active = observation;
-      if (event.requestId) stream.byId.set(event.requestId, observation);
+      if (event.requestId) {
+        stream.byId.set(event.requestId, observation);
+      }
     }
     // Legacy asynchronous terminals can arrive after a replacement request.
     // Identified generations need their own ID to establish a terminal outcome;
     // unkeyed history remains usable only for legacy, inferred generations.
-    if (!event.requestId && stream.active?.requestId && isTerminalEvent(event)) continue;
+    if (!event.requestId && stream.active?.requestId && isTerminalEvent(event)) {
+      continue;
+    }
     // An ID never falls back to the current scope: a stale callback belongs to
     // its original generation, including after disable/re-enable.
     const observation = event.requestId ? stream.byId.get(event.requestId) : stream.active;
     observation?.events.push(event);
-    if (event.requestId && observation !== stream.active) continue;
-    if (event.event === TOGGLED && event.enabled !== null && event.enabled !== undefined)
+    if (event.requestId && observation !== stream.active) {
+      continue;
+    }
+    if (event.event === TOGGLED && event.enabled !== null && event.enabled !== undefined) {
       stream.enabled = event.enabled;
+    }
     // Old clients reported a scope's terminal abandonment without always
     // delivering its disabled toggle. Close that generation before a later
     // enable; ordinary attempt failures and background pauses keep it open.
     if (
       (event.event === LIFECYCLE && event.state === 'abandoned') ||
       (event.event === FAILED && ABANDONED.has(event.reason ?? ''))
-    )
+    ) {
       stream.enabled = false;
-    if (identifiedRequest) stream.enabled = true;
+    }
+    if (identifiedRequest) {
+      stream.enabled = true;
+    }
   }
   return observations
     .filter(({ anchorAt }) => anchorAt >= window.cohortFrom && anchorAt < window.cohortTo)
@@ -225,7 +245,9 @@ export function classifyDownloadStarts(
     const key = streamKey(event);
     if (event.event === STARTED) {
       const previous = activeByStream.get(key);
-      if (previous) previous.supersededBy = event;
+      if (previous) {
+        previous.supersededBy = event;
+      }
       const observation: Observation = {
         anchor: event,
         anchorAt: timestampOf(event),
@@ -242,8 +264,9 @@ export function classifyDownloadStarts(
         (!active.anchor.requestId ||
           event.requestId === active.anchor.requestId ||
           (!event.requestId && !isTerminalEvent(event)))
-      )
+      ) {
         active.events.push(event);
+      }
     }
   }
   return observations
@@ -329,7 +352,9 @@ export function summarizeDownloadAudit(classifications: readonly DownloadAuditCl
 /** Accept the exact tuple exported by the evidence query, not whole properties. */
 export function parseDownloadAuditTuples(tuples: readonly unknown[]): DownloadAuditEvent[] {
   return tuples.map((tuple) => {
-    if (!Array.isArray(tuple) || tuple.length < 16) throw new Error('Expected a 16-column download audit tuple');
+    if (!Array.isArray(tuple) || tuple.length < 16) {
+      throw new Error('Expected a 16-column download audit tuple');
+    }
     const [
       uuid,
       timestamp,
@@ -348,10 +373,13 @@ export function parseDownloadAuditTuples(tuples: readonly unknown[]): DownloadAu
       stage,
       source,
     ] = tuple as unknown[];
-    if (![uuid, timestamp, event, clientId, personId, scopeKey, platform].every((field) => typeof field === 'string'))
+    if (![uuid, timestamp, event, clientId, personId, scopeKey, platform].every((field) => typeof field === 'string')) {
       throw new Error('Invalid download audit identity or timestamp');
+    }
     const normalizedTimestamp = String(timestamp).replace(' ', 'T').replace(/Z?$/, 'Z');
-    if (!Number.isFinite(Date.parse(normalizedTimestamp))) throw new Error('Invalid download audit timestamp');
+    if (!Number.isFinite(Date.parse(normalizedTimestamp))) {
+      throw new Error('Invalid download audit timestamp');
+    }
     const stringOrNull = (field: unknown): string | null => (typeof field === 'string' ? field : null);
     return {
       uuid: String(uuid),
@@ -376,7 +404,9 @@ export function parseDownloadAuditTuples(tuples: readonly unknown[]): DownloadAu
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const tuples: unknown = JSON.parse(readFileSync(process.argv[2] ?? 0, 'utf8'));
-  if (!Array.isArray(tuples)) throw new Error('Expected a JSON array of audit tuples');
+  if (!Array.isArray(tuples)) {
+    throw new Error('Expected a JSON array of audit tuples');
+  }
   const events = parseDownloadAuditTuples(tuples);
   console.log(
     JSON.stringify(

@@ -31,7 +31,9 @@ function createMapMock() {
       removed = true;
     }),
     invalidateSize: vi.fn(() => {
-      if (removed) throw new Error('resize touched a removed map');
+      if (removed) {
+        throw new Error('resize touched a removed map');
+      }
     }),
     flyTo: vi.fn(),
   };
@@ -244,7 +246,9 @@ describe('map location picker lifecycle', () => {
     try {
       const { unmount } = render(<MapLocationPicker latitude={-33.64} longitude={150.28} onChange={vi.fn()} />);
       await flushLeafletImports();
-      if (!createdMap) throw new Error('Leaflet map was not initialized');
+      if (!createdMap) {
+        throw new Error('Leaflet map was not initialized');
+      }
       act(() => {
         createdMap?.zoomIn(1, { animate: true });
         vi.advanceTimersByTime(32);

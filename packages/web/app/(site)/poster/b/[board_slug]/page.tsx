@@ -80,14 +80,22 @@ async function loadPosterSubject(boardSlug: string, wallParam: string | string[]
   // The capability has to reach the lookup: an anonymous caller gets no row at
   // all for an unlisted wall on the slug alone.
   const board = await resolveBoardBySlug(boardSlug, readWallCapability(wallParam));
-  if (!board) return null;
+  if (!board) {
+    return null;
+  }
   const target = boardPosterTarget(board, wallParam);
-  if (!target) return null;
-  if (target.kind === 'led') return { board, target, wall: null } satisfies PosterSubject;
+  if (!target) {
+    return null;
+  }
+  if (target.kind === 'led') {
+    return { board, target, wall: null } satisfies PosterSubject;
+  }
   // Null is a wall with nothing published yet, or one the backend will not
   // hand over: the same 404 as a refusal.
   const wall = await fetchSprayWallPageData(board.uuid);
-  if (!wall) return null;
+  if (!wall) {
+    return null;
+  }
   return { board, target, wall } satisfies PosterSubject;
 }
 
@@ -98,7 +106,9 @@ async function loadPosterSubject(boardSlug: string, wallParam: string | string[]
  * page is never cached, and the image has loaded long before anyone prints.
  */
 function posterPhotoUrl(wall: SprayWallPageData, isPublicWall: boolean): string | null {
-  if (isPublicWall && wall.wall.publicPhotoUrl) return wall.wall.publicPhotoUrl;
+  if (isPublicWall && wall.wall.publicPhotoUrl) {
+    return wall.wall.publicPhotoUrl;
+  }
   return wall.photo.url || null;
 }
 
@@ -129,7 +139,9 @@ export default async function BoardPosterPage(props: BoardPosterRouteProps) {
   const [params, searchParams] = await Promise.all([props.params, props.searchParams]);
   const wallParam = searchParams[WALL_CAPABILITY_PARAM];
   const subject = await loadPosterSubject(params.board_slug, wallParam);
-  if (!subject) notFound();
+  if (!subject) {
+    notFound();
+  }
   const { board, target, wall } = subject;
   const { t, locale } = await getServerTranslation('kiosk');
 

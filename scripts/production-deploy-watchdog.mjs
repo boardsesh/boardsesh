@@ -287,17 +287,23 @@ const PARKED_JOB_NAME_LIMIT = 3;
 
 function describeParkedJobs(jobs, parkedJobStatuses) {
   const parkedJobs = (Array.isArray(jobs) ? jobs : []).filter((job) => parkedJobStatuses.has(job?.status ?? ''));
-  if (parkedJobs.length === 0) return '';
+  if (parkedJobs.length === 0) {
+    return '';
+  }
   const names = parkedJobs
     .slice(0, PARKED_JOB_NAME_LIMIT)
     .map((job) => `${String(job.name ?? 'unnamed job').replace(/[\r\n`]/g, ' ')} (${job.status})`);
-  if (parkedJobs.length > PARKED_JOB_NAME_LIMIT) names.push(`+${parkedJobs.length - PARKED_JOB_NAME_LIMIT} more`);
+  if (parkedJobs.length > PARKED_JOB_NAME_LIMIT) {
+    names.push(`+${parkedJobs.length - PARKED_JOB_NAME_LIMIT} more`);
+  }
   return `; parked: ${names.join(', ')}`;
 }
 
 function minutesSince(timestamp, nowMs) {
   const parsedMs = Date.parse(timestamp ?? '');
-  if (Number.isNaN(parsedMs)) return null;
+  if (Number.isNaN(parsedMs)) {
+    return null;
+  }
   return (nowMs - parsedMs) / 60_000;
 }
 
@@ -305,7 +311,9 @@ function minutesSince(timestamp, nowMs) {
 // "2d 1h" rather than a five-digit minute count.
 function formatDuration(minutes) {
   const total = Math.max(0, Math.round(minutes));
-  if (total < 60) return `${total}m`;
+  if (total < 60) {
+    return `${total}m`;
+  }
   const hours = Math.floor(total / 60);
   if (hours < 24) {
     const remainder = total % 60;
@@ -342,7 +350,9 @@ function classifyRun({
   parkedJobStatuses = PARKED_JOB_STATUSES,
   parkedWithoutJobs = true,
 }) {
-  if (!isHoldingRun(run)) return { action: 'none', reason: `status=${run?.status ?? 'unknown'}` };
+  if (!isHoldingRun(run)) {
+    return { action: 'none', reason: `status=${run?.status ?? 'unknown'}` };
+  }
 
   const idle = idleMinutes(run, jobs, nowMs);
   const age = ageMinutes(run, jobs, nowMs);
@@ -358,7 +368,9 @@ function classifyRun({
   }
 
   if (jobs !== null && isParked(run, jobs, parkedJobStatuses, parkedWithoutJobs)) {
-    if (idle === null) return { action: 'none', reason: 'unreadable-timestamps' };
+    if (idle === null) {
+      return { action: 'none', reason: 'unreadable-timestamps' };
+    }
     if (idle < stallMinutes) {
       return { action: 'none', reason: `parked ${formatDuration(idle)}, under the ${stallMinutes}m threshold` };
     }
@@ -392,8 +404,12 @@ function planWatchdogActions({ runs, jobsByRunId = {}, headSha = '', nowMs, lane
   for (const run of candidates) {
     const jobs = jobsByRunId[String(run?.id ?? '')];
     const verdict = classifyRun({ run, jobs, nowMs, ...rules });
-    if (verdict.action === 'cancel') cancel.push({ run, ...verdict, ...deliveryState(jobs, lane) });
-    if (verdict.action === 'alert') alert.push({ run, ...verdict });
+    if (verdict.action === 'cancel') {
+      cancel.push({ run, ...verdict, ...deliveryState(jobs, lane) });
+    }
+    if (verdict.action === 'alert') {
+      alert.push({ run, ...verdict });
+    }
   }
 
   // The OTA lane is `queue: max`: every pending run keeps its place and starts
@@ -446,10 +462,15 @@ function planWatchdogActions({ runs, jobsByRunId = {}, headSha = '', nowMs, lane
   // watchdog exists to end.
   let followUp = 'none';
   if (recoveryNeeded) {
-    if (survivorHoldsGroup) followUp = 'queued-run-takes-over';
-    else if (redispatch) followUp = 'redispatched';
-    else if (headAlreadyDeployed) followUp = 'head-already-deployed';
-    else followUp = 'needs-intervention';
+    if (survivorHoldsGroup) {
+      followUp = 'queued-run-takes-over';
+    } else if (redispatch) {
+      followUp = 'redispatched';
+    } else if (headAlreadyDeployed) {
+      followUp = 'head-already-deployed';
+    } else {
+      followUp = 'needs-intervention';
+    }
   }
 
   return { cancel, alert, redispatch, followUp, recoveringCancelledRun };
@@ -458,7 +479,9 @@ function planWatchdogActions({ runs, jobsByRunId = {}, headSha = '', nowMs, lane
 // Whether the lane's delivery job (OTA: `publish`) succeeded in a run being
 // stopped. A cancel never retries it, so the report has to say.
 function deliveryState(jobs, lane) {
-  if (lane.deliveryJobName === null) return {};
+  if (lane.deliveryJobName === null) {
+    return {};
+  }
   const deliverySucceeded =
     Array.isArray(jobs) &&
     jobs.some(
@@ -468,13 +491,17 @@ function deliveryState(jobs, lane) {
 }
 
 function deliverySuffix(entry, lane) {
-  if (typeof entry.deliverySucceeded !== 'boolean') return '';
+  if (typeof entry.deliverySucceeded !== 'boolean') {
+    return '';
+  }
   return `; ${lane.deliveryJobName} ${entry.deliverySucceeded ? 'succeeded' : 'did not succeed'}`;
 }
 
 // The Discord line under a stopped run on a lane with a delivery job.
 function deliveryGuidance(entry, lane) {
-  if (typeof entry.deliverySucceeded !== 'boolean') return null;
+  if (typeof entry.deliverySucceeded !== 'boolean') {
+    return null;
+  }
   return entry.deliverySucceeded
     ? `  \`${lane.deliveryJobName}\` had already succeeded; only the jobs after it were lost.`
     : `  \`${lane.deliveryJobName}\` did not succeed. A native republish is re-dispatched below; any other run is not retried: dispatch ${lane.workflowFile} again for this branch unless a later run there publishes the same platforms.`;
@@ -492,7 +519,9 @@ function shortSha(run) {
 const RUN_TITLE_LIMIT = 80;
 
 function runContext(run, lane) {
-  if (lane.name !== 'mobile-ota-production') return '';
+  if (lane.name !== 'mobile-ota-production') {
+    return '';
+  }
   const branch = String(run?.head_branch ?? 'unknown branch');
   const title = String(run?.display_title ?? '')
     .replace(/[\r\n`]/g, ' ')
@@ -527,7 +556,9 @@ function formatSummary(
     const failed = failedCancelIds.has(String(entry.run.id));
     lines.push(`${failed ? 'could NOT cancel' : verb} ${describeRun(entry, lane)}`);
   }
-  for (const entry of plan.alert) lines.push(`alerting on ${describeRun(entry, lane)}`);
+  for (const entry of plan.alert) {
+    lines.push(`alerting on ${describeRun(entry, lane)}`);
+  }
   if (dispatched) {
     lines.push(
       dryRun ? 'would dispatch a fresh production deploy for main' : 'dispatched a fresh production deploy for main',
@@ -536,7 +567,9 @@ function formatSummary(
   if (plan.followUp === 'needs-intervention') {
     lines.push('main is NOT deploying: nothing is queued and this head sha has no retry left — needs a human');
   }
-  if (lines.length === 0) lines.push(lane.copy.quiet);
+  if (lines.length === 0) {
+    lines.push(lane.copy.quiet);
+  }
   return lines.join('\n');
 }
 
@@ -548,7 +581,9 @@ const DISCORD_CONTENT_LIMIT = 2000;
 const DISCORD_TRUNCATION_NOTICE = '\n… truncated — the job summary has the full list.';
 
 function capDiscordContent(content) {
-  if (content.length <= DISCORD_CONTENT_LIMIT) return content;
+  if (content.length <= DISCORD_CONTENT_LIMIT) {
+    return content;
+  }
   return `${content.slice(0, DISCORD_CONTENT_LIMIT - DISCORD_TRUNCATION_NOTICE.length)}${DISCORD_TRUNCATION_NOTICE}`;
 }
 
@@ -583,8 +618,12 @@ function formatDiscordContent(
         `• Stopped run #${entry.run.run_number ?? entry.run.id} (\`${shortSha(entry.run)}\`${runContext(entry.run, lane)}) — ${entry.reason}.`,
       );
       const guidance = deliveryGuidance(entry, lane);
-      if (guidance !== null) lines.push(guidance);
-      if (runUrlBase !== '') lines.push(`  <${runUrlBase}/${entry.run.id}>`);
+      if (guidance !== null) {
+        lines.push(guidance);
+      }
+      if (runUrlBase !== '') {
+        lines.push(`  <${runUrlBase}/${entry.run.id}>`);
+      }
     }
     // Reported, not omitted: a cancel that did not land may mean the run is
     // still holding the group, which is the one thing an operator needs to know.
@@ -592,7 +631,9 @@ function formatDiscordContent(
       lines.push(
         `• Could NOT cancel run #${entry.run.run_number ?? entry.run.id} (\`${shortSha(entry.run)}\`${runContext(entry.run, lane)}) — it may still be holding the group. Retrying next tick.`,
       );
-      if (runUrlBase !== '') lines.push(`  <${runUrlBase}/${entry.run.id}>`);
+      if (runUrlBase !== '') {
+        lines.push(`  <${runUrlBase}/${entry.run.id}>`);
+      }
     }
     lines.push(copy.followUps[followUp] ?? copy.followUps[copy.unknownFollowUp]);
     lines.push(copy.checkGate);
@@ -601,7 +642,9 @@ function formatDiscordContent(
     lines.push(
       `${copy.stillRunning} — run #${entry.run.run_number ?? entry.run.id} (\`${shortSha(entry.run)}\`${runContext(entry.run, lane)}), ${entry.reason}. Not cancelled.`,
     );
-    if (runUrlBase !== '') lines.push(`<${runUrlBase}/${entry.run.id}>`);
+    if (runUrlBase !== '') {
+      lines.push(`<${runUrlBase}/${entry.run.id}>`);
+    }
   }
   return capDiscordContent(lines.join('\n'));
 }
@@ -647,7 +690,9 @@ const withinRecoveryWindow = (run, nowMs) => {
 //    unreadable input withholds the dispatch and hands the command to a human.
 function decideRepublish({ run, laneJob, finalJobs, dispatchedRuns }) {
   const republish = parseRepublishRunName(runName(run));
-  if (republish === null) return { action: 'none' };
+  if (republish === null) {
+    return { action: 'none' };
+  }
   const ref = run.head_branch ?? '';
   const decision = {
     kind: 'republish',
@@ -657,9 +702,15 @@ function decideRepublish({ run, laneJob, finalJobs, dispatchedRuns }) {
     ref,
     command: republishCommand({ ref: ref || 'main', ...republish }),
   };
-  if (ref === '') return { ...decision, action: 'unreadable', reason: 'the run has no branch' };
-  if (ref !== 'main') return { action: 'none' };
-  if (finalJobs === null) return { ...decision, action: 'unreadable', reason: 'its job list could not be read' };
+  if (ref === '') {
+    return { ...decision, action: 'unreadable', reason: 'the run has no branch' };
+  }
+  if (ref !== 'main') {
+    return { action: 'none' };
+  }
+  if (finalJobs === null) {
+    return { ...decision, action: 'unreadable', reason: 'its job list could not be read' };
+  }
   if (finalJobs.some((job) => job?.name === laneJob && job?.conclusion === 'success')) {
     return { ...decision, action: 'already-published' };
   }
@@ -669,7 +720,9 @@ function decideRepublish({ run, laneJob, finalJobs, dispatchedRuns }) {
   const sameName = dispatchedRuns.filter(
     (other) => String(other?.id) !== String(run.id) && runName(other) === decision.name,
   );
-  if (sameName.some((other) => Number(other.id) > Number(run.id))) return { ...decision, action: 'replacement-exists' };
+  if (sameName.some((other) => Number(other.id) > Number(run.id))) {
+    return { ...decision, action: 'replacement-exists' };
+  }
   if (
     sameName.some(
       (other) =>
@@ -760,8 +813,12 @@ function recoverStrandedOtaRuns({
   // the run up once it has completed.
   for (const run of unconfirmedRuns) {
     const republish = parseRepublishRunName(runName(run));
-    if (republish === null) continue;
-    if (run.head_branch !== 'main') continue;
+    if (republish === null) {
+      continue;
+    }
+    if (run.head_branch !== 'main') {
+      continue;
+    }
     const ref = 'main';
     recoveries.push({
       decision: {
@@ -781,26 +838,33 @@ function recoverStrandedOtaRuns({
   // stopped it. With dispatch switched off, only those post the command, so a
   // run stays in the channel for two ticks rather than for a day.
   const decide = (decision, isTouched, isFresh = isTouched) => {
-    if (decision.action === 'none') return;
+    if (decision.action === 'none') {
+      return;
+    }
     if (!isTouched && QUIET_UNLESS_TOUCHED.has(decision.action)) {
       console.error(`${logPrefix} ${RECOVERY_SUMMARY[decision.action](decision, dryRun)}`);
       return;
     }
     if (decision.action === 'redispatch' && !redispatchEnabled) {
       const held = { ...decision, action: 'redispatch-off' };
-      if (isFresh) recoveries.push({ decision: held, touched: isTouched });
-      else console.error(`${logPrefix} ${RECOVERY_SUMMARY['redispatch-off'](held)}`);
+      if (isFresh) {
+        recoveries.push({ decision: held, touched: isTouched });
+      } else {
+        console.error(`${logPrefix} ${RECOVERY_SUMMARY['redispatch-off'](held)}`);
+      }
       return;
     }
     let settled = decision;
     if (decision.action === 'redispatch' && !dryRun) {
       try {
-        if (decision.kind === 'tip') github.dispatchWorkflow(decision.ref, {});
-        else
+        if (decision.kind === 'tip') {
+          github.dispatchWorkflow(decision.ref, {});
+        } else {
           github.dispatchWorkflow(decision.ref, {
             platform: decision.platform,
             expect_fingerprint: decision.fingerprint,
           });
+        }
       } catch (error) {
         console.error(`${logPrefix} dispatch failed: ${error.message}`);
         settled = { ...decision, action: 'dispatch-failed' };
@@ -833,7 +897,9 @@ function recoverStrandedOtaRuns({
         ];
   const jobsByRunId = new Map();
   const jobsOf = (run) => {
-    if (!jobsByRunId.has(String(run.id))) jobsByRunId.set(String(run.id), github.listJobs(run.id));
+    if (!jobsByRunId.has(String(run.id))) {
+      jobsByRunId.set(String(run.id), github.listJobs(run.id));
+    }
     return jobsByRunId.get(String(run.id));
   };
   for (const run of knownRuns ?? []) {
@@ -843,8 +909,12 @@ function recoverStrandedOtaRuns({
       parseRepublishRunName(runName(run)) !== null &&
       withinRecoveryWindow(run, nowMs) &&
       !knownRuns.some((other) => runName(other) === runName(run) && Number(other.id) > Number(run.id));
-    if (!isRecent || republishRuns.has(String(run.id))) continue;
-    if (run.conclusion === 'cancelled') republishRuns.set(String(run.id), run);
+    if (!isRecent || republishRuns.has(String(run.id))) {
+      continue;
+    }
+    if (run.conclusion === 'cancelled') {
+      republishRuns.set(String(run.id), run);
+    }
   }
   for (const run of republishRuns.values()) {
     decide(
@@ -867,7 +937,9 @@ function recoveryFailed(recoveries) {
 // Appends the recovery lines to a lane report: under the stopped runs when
 // there are any, else under a recovery headline of their own.
 function withRecoveryLines(content, recoveries, lane) {
-  if (recoveries.length === 0) return content;
+  if (recoveries.length === 0) {
+    return content;
+  }
   const recoveryLines = recoveries.flatMap((recovery) => recoveryLine(recovery));
   const head = content === '' ? lane.copy.recovery : content;
   return capDiscordContent([head, ...recoveryLines].join('\n'));
@@ -897,8 +969,12 @@ function createCliGitHub({ repository, workflowFile, branch = 'main', api, now =
   let deadlineMs = Infinity;
   const ghApi = (args) => {
     const remainingMs = deadlineMs - now();
-    if (remainingMs <= 0) throw new Error('watchdog deadline exceeded');
-    if (api) return api(args);
+    if (remainingMs <= 0) {
+      throw new Error('watchdog deadline exceeded');
+    }
+    if (api) {
+      return api(args);
+    }
     return execFileSync('gh', ['api', ...args], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -926,7 +1002,11 @@ function createCliGitHub({ repository, workflowFile, branch = 'main', api, now =
     listRuns() {
       const byId = new Map();
       const add = (runs) => {
-        for (const run of runs) if (run?.id !== undefined) byId.set(String(run.id), run);
+        for (const run of runs) {
+          if (run?.id !== undefined) {
+            byId.set(String(run.id), run);
+          }
+        }
       };
 
       let statusQueriesOk = true;
@@ -957,7 +1037,9 @@ function createCliGitHub({ repository, workflowFile, branch = 'main', api, now =
         `repos/${repository}/actions/workflows/${workflowFile}/runs?${branchQuery}status=${status}&per_page=${RUNS_PAGE_SIZE}`,
       ]);
       const parsed = JSON.parse(payload);
-      if (!Array.isArray(parsed?.workflow_runs)) throw new Error('unreadable workflow history');
+      if (!Array.isArray(parsed?.workflow_runs)) {
+        throw new Error('unreadable workflow history');
+      }
       return parsed.workflow_runs;
     },
     listRecentRuns() {
@@ -967,7 +1049,9 @@ function createCliGitHub({ repository, workflowFile, branch = 'main', api, now =
         `repos/${repository}/actions/workflows/${workflowFile}/runs?${branchQuery}per_page=${RUNS_PAGE_SIZE}`,
       ]);
       const parsed = JSON.parse(payload);
-      if (!Array.isArray(parsed?.workflow_runs)) throw new Error('unreadable workflow history');
+      if (!Array.isArray(parsed?.workflow_runs)) {
+        throw new Error('unreadable workflow history');
+      }
       return parsed.workflow_runs;
     },
     // Paginated deliberately. A truncated job list is worse than no list: drop
@@ -986,9 +1070,15 @@ function createCliGitHub({ repository, workflowFile, branch = 'main', api, now =
           const pageJobs = Array.isArray(parsed?.jobs) ? parsed.jobs : [];
           jobs.push(...pageJobs);
           const totalCount = parsed?.total_count;
-          if (!Array.isArray(parsed?.jobs) || !Number.isInteger(totalCount) || totalCount < 0) return null;
-          if (jobs.length >= totalCount) return jobs;
-          if (pageJobs.length === 0) return null;
+          if (!Array.isArray(parsed?.jobs) || !Number.isInteger(totalCount) || totalCount < 0) {
+            return null;
+          }
+          if (jobs.length >= totalCount) {
+            return jobs;
+          }
+          if (pageJobs.length === 0) {
+            return null;
+          }
         }
         return null;
       } catch {
@@ -1006,7 +1096,9 @@ function createCliGitHub({ repository, workflowFile, branch = 'main', api, now =
     },
     getRun(runId) {
       const run = JSON.parse(ghApi(['--method', 'GET', `repos/${repository}/actions/runs/${runId}`]));
-      if (run?.id !== runId || typeof run.status !== 'string') throw new Error('unreadable workflow run');
+      if (run?.id !== runId || typeof run.status !== 'string') {
+        throw new Error('unreadable workflow run');
+      }
       return run;
     },
     forceCancelRun(runId) {
@@ -1034,7 +1126,9 @@ function createCliGitHub({ repository, workflowFile, branch = 'main', api, now =
           `repos/${repository}/actions/workflows/${workflowFile}/runs?${branchQuery}event=workflow_dispatch&per_page=${RUNS_PAGE_SIZE}`,
         ]),
       );
-      if (!Array.isArray(parsed?.workflow_runs)) throw new Error('unreadable workflow history');
+      if (!Array.isArray(parsed?.workflow_runs)) {
+        throw new Error('unreadable workflow history');
+      }
       return parsed.workflow_runs;
     },
     // One branch's recent runs, whatever this adapter's own branch filter is.
@@ -1046,7 +1140,9 @@ function createCliGitHub({ repository, workflowFile, branch = 'main', api, now =
           `repos/${repository}/actions/workflows/${workflowFile}/runs?branch=${encodeURIComponent(branchName)}&per_page=${RUNS_PAGE_SIZE}`,
         ]),
       );
-      if (!Array.isArray(parsed?.workflow_runs)) throw new Error('unreadable workflow history');
+      if (!Array.isArray(parsed?.workflow_runs)) {
+        throw new Error('unreadable workflow history');
+      }
       return parsed.workflow_runs;
     },
     getBranchHead(branchName) {
@@ -1073,10 +1169,16 @@ function createCliGitHub({ repository, workflowFile, branch = 'main', api, now =
 // An empty or unreadable list is never settled: it proves nothing about what
 // is running.
 function isSettled(jobs, nowMs) {
-  if (!Array.isArray(jobs) || jobs.length === 0) return false;
-  if (!jobs.every((job) => job?.status === 'completed')) return false;
+  if (!Array.isArray(jobs) || jobs.length === 0) {
+    return false;
+  }
+  if (!jobs.every((job) => job?.status === 'completed')) {
+    return false;
+  }
   const completedTimes = jobs.map((job) => Date.parse(job?.completed_at ?? ''));
-  if (!completedTimes.every(Number.isFinite)) return false;
+  if (!completedTimes.every(Number.isFinite)) {
+    return false;
+  }
   return nowMs - Math.max(...completedTimes) >= SETTLED_QUIET_MS;
 }
 
@@ -1094,14 +1196,20 @@ async function cancelAndConfirm({
   rules = laneRules(PRODUCTION_DEPLOY_LANE),
 }) {
   const requireTime = () => {
-    if (now() >= deadlineMs) throw new Error('watchdog deadline exceeded');
+    if (now() >= deadlineMs) {
+      throw new Error('watchdog deadline exceeded');
+    }
   };
   requireTime();
   let run = github.getRun(runId);
-  if (run.status === 'completed') return 'stopped';
+  if (run.status === 'completed') {
+    return 'stopped';
+  }
   const jobs = github.listJobs(runId);
   if (classifyRun({ run, jobs, nowMs: now(), ...rules }).action !== 'cancel') {
-    if (jobs === null) throw new Error('idle cancellation eligibility cannot be confirmed: job list unreadable');
+    if (jobs === null) {
+      throw new Error('idle cancellation eligibility cannot be confirmed: job list unreadable');
+    }
     return 'resumed';
   }
   requireTime();
@@ -1109,11 +1217,15 @@ async function cancelAndConfirm({
     github.cancelRun(runId);
   } catch (error) {
     requireTime();
-    if (github.getRun(runId).status === 'completed') return 'stopped';
+    if (github.getRun(runId).status === 'completed') {
+      return 'stopped';
+    }
     // A previous ordinary cancellation may already be pending. A conflict
     // must not prevent escalation forever; other API errors remain failures.
     const conflict = /HTTP\s+409\b/.test(`${error.message}\n${error.stderr ?? ''}`);
-    if (!conflict) throw error;
+    if (!conflict) {
+      throw error;
+    }
   }
 
   const waitForCompletion = async (durationMs) => {
@@ -1121,16 +1233,24 @@ async function cancelAndConfirm({
     while (true) {
       requireTime();
       run = github.getRun(runId);
-      if (run.status === 'completed') return true;
-      if (now() >= stageDeadlineMs) return false;
+      if (run.status === 'completed') {
+        return true;
+      }
+      if (now() >= stageDeadlineMs) {
+        return false;
+      }
       await sleep(Math.min(POLL_INTERVAL_MS, stageDeadlineMs - now()));
     }
   };
-  if (await waitForCompletion(CANCEL_GRACE_MS)) return 'stopped';
+  if (await waitForCompletion(CANCEL_GRACE_MS)) {
+    return 'stopped';
+  }
 
   requireTime();
   run = github.getRun(runId);
-  if (run.status === 'completed') return 'stopped';
+  if (run.status === 'completed') {
+    return 'stopped';
+  }
   const freshJobs = github.listJobs(runId);
   // Our cancel took the parked job down but the run never reached `completed`.
   // classifyRun reads that as "not parked", and on a lane with no age ceiling
@@ -1138,7 +1258,9 @@ async function cancelAndConfirm({
   // forceSettledRunAfterCancel) force it.
   const settledAfterCancel = rules.forceSettledRunAfterCancel === true && isSettled(freshJobs, now());
   if (!settledAfterCancel && classifyRun({ run, jobs: freshJobs, nowMs: now(), ...rules }).action !== 'cancel') {
-    if (freshJobs === null) throw new Error('could not read complete job list before force cancellation');
+    if (freshJobs === null) {
+      throw new Error('could not read complete job list before force cancellation');
+    }
     return 'resumed';
   }
   requireTime();
@@ -1146,10 +1268,14 @@ async function cancelAndConfirm({
     github.forceCancelRun(runId);
   } catch (error) {
     requireTime();
-    if (github.getRun(runId).status === 'completed') return 'stopped';
+    if (github.getRun(runId).status === 'completed') {
+      return 'stopped';
+    }
     throw error;
   }
-  if (await waitForCompletion(FORCE_CONFIRM_MS)) return 'stopped';
+  if (await waitForCompletion(FORCE_CONFIRM_MS)) {
+    return 'stopped';
+  }
   throw new Error('force cancellation did not reach completed status');
 }
 
@@ -1174,7 +1300,9 @@ async function runCli({
   const { runs, recentPageOk } = github.listRuns();
   const jobsByRunId = {};
   for (const run of runs) {
-    if (isHoldingRun(run)) jobsByRunId[String(run.id)] = github.listJobs(run.id);
+    if (isHoldingRun(run)) {
+      jobsByRunId[String(run.id)] = github.listJobs(run.id);
+    }
   }
   const plannedActions = planWatchdogActions({ runs, jobsByRunId, headSha, nowMs: nowMs ?? now(), lane });
   // production-deploy's six-hour ceiling still applies to a run whose jobs it
@@ -1189,7 +1317,9 @@ async function runCli({
   const hadCandidates = plannedActions.cancel.length > 0;
   for (const entry of plannedActions.cancel) {
     console.error(`${logPrefix} ${dryRun ? 'would cancel' : 'cancelling'} ${describeRun(entry, lane)}`);
-    if (dryRun) continue;
+    if (dryRun) {
+      continue;
+    }
     try {
       const result = await cancelAndConfirm({ github, runId: entry.run.id, now, sleep, deadlineMs, rules });
       if (result === 'resumed') {
@@ -1206,7 +1336,9 @@ async function runCli({
     cancel: plannedActions.cancel.filter((entry) => !resumedIds.has(String(entry.run.id))),
   };
   // A target that resumed was not stopped, so there is no queue to hand over to.
-  if (!lane.redispatch) plan.followUp = plan.cancel.length > 0 ? 'queue-resumes' : 'none';
+  if (!lane.redispatch) {
+    plan.followUp = plan.cancel.length > 0 ? 'queue-resumes' : 'none';
+  }
 
   let historyOk = recentPageOk;
   // Everything from here to the dispatch is production-deploy's recovery: the
@@ -1215,7 +1347,9 @@ async function runCli({
     try {
       const currentHeadSha = github.getHeadSha ? github.getHeadSha() : headSha;
       const freshHistory = github.listRuns();
-      if (!freshHistory.recentPageOk) throw new Error('incomplete production deploy history');
+      if (!freshHistory.recentPageOk) {
+        throw new Error('incomplete production deploy history');
+      }
       historyOk = true;
       // Recompute follow-up against real state, without pretending planned
       // cancellations have completed. Pending runs may have changed meanwhile.
@@ -1250,15 +1384,20 @@ async function runCli({
   let dispatchFailed = false;
   if (lane.redispatch && plan.redispatch && failedCancelIds.size === 0 && historyOk) {
     try {
-      if (!dryRun) github.dispatchRun('main');
+      if (!dryRun) {
+        github.dispatchRun('main');
+      }
       dispatched = true;
     } catch (error) {
       dispatchFailed = true;
       console.error(`${logPrefix} dispatch failed: ${error.message}`);
     }
   }
-  if (failedCancelIds.size > 0) plan.followUp = 'cancel-failed';
-  else if (lane.redispatch && (!historyOk || dispatchFailed)) plan.followUp = 'dispatch-deferred';
+  if (failedCancelIds.size > 0) {
+    plan.followUp = 'cancel-failed';
+  } else if (lane.redispatch && (!historyOk || dispatchFailed)) {
+    plan.followUp = 'dispatch-deferred';
+  }
 
   const recoveries = lane.recovery
     ? recoverStrandedOtaRuns({
@@ -1290,8 +1429,12 @@ async function runCli({
   const discordContent = dryRun
     ? ''
     : withRecoveryLines(formatDiscordContent(plan, { runUrlBase, failedCancelIds, lane }), recoveries, lane);
-  if (discordContent !== '' && discordFilePath) writeFileSync(discordFilePath, discordContent, 'utf8');
-  if (outputPath) appendFileSync(outputPath, `notify=${discordContent === '' ? 'false' : 'true'}\n`, 'utf8');
+  if (discordContent !== '' && discordFilePath) {
+    writeFileSync(discordFilePath, discordContent, 'utf8');
+  }
+  if (outputPath) {
+    appendFileSync(outputPath, `notify=${discordContent === '' ? 'false' : 'true'}\n`, 'utf8');
+  }
   // An incomplete run listing fails both lanes, and an unreadable holder fails a
   // lane with no age ceiling: a watchdog that cannot see the lane must go red
   // rather than report "all clear".
@@ -1370,7 +1513,9 @@ if (process.argv[1] === scriptPath) {
         branch: options.lane.branch,
       }),
     });
-    if (result.failed) process.exitCode = 1;
+    if (result.failed) {
+      process.exitCode = 1;
+    }
   } catch (error) {
     console.error(`production-deploy-watchdog: ${error.message}`);
     process.exit(1);

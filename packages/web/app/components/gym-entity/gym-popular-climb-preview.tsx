@@ -27,7 +27,9 @@ export default function GymPopularClimbPreview({
   const preview = useMemo(() => {
     const climb = board.popularClimb;
     const boardName = SUPPORTED_BOARDS.find((name) => name === board.boardType);
-    if (!climb?.frames || !boardName || boardName === 'spray') return null;
+    if (!climb?.frames || !boardName || boardName === 'spray') {
+      return null;
+    }
     try {
       const details = getBoardImageDetailsForBoard({
         board_name: boardName,
@@ -51,7 +53,9 @@ export default function GymPopularClimbPreview({
       return null;
     }
   }, [board]);
-  if (!preview || preview.url === failedUrl) return null;
+  if (!preview || preview.url === failedUrl) {
+    return null;
+  }
   return (
     <Box component="section" sx={{ my: 3 }}>
       <Typography component="h2" variant="h6">

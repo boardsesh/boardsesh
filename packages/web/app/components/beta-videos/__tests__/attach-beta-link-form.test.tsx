@@ -7,7 +7,9 @@ import { createTestQueryClient } from '@/app/test-utils/test-providers';
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, vars?: Record<string, unknown>) => {
-      if (!vars) return key;
+      if (!vars) {
+        return key;
+      }
       return Object.entries(vars).reduce((out, [name, value]) => out.replace(`{{${name}}}`, String(value)), key);
     },
     i18n: { language: 'en-US' },

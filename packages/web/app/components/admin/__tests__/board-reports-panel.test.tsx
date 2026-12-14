@@ -86,8 +86,12 @@ describe('BoardReportsPanel', () => {
       if (document.includes('adminDirectoryReports')) {
         return { adminDirectoryReports: { reports: [escalated], nextCursor: null } };
       }
-      if (document.includes('deleteBoard')) return { deleteBoard: true };
-      if (document.includes('resolveDirectoryReport')) throw closedError();
+      if (document.includes('deleteBoard')) {
+        return { deleteBoard: true };
+      }
+      if (document.includes('resolveDirectoryReport')) {
+        throw closedError();
+      }
       return {};
     });
     render(<BoardReportsPanel highlightReportUuid={null} />);
@@ -112,7 +116,9 @@ describe('BoardReportsPanel', () => {
       if (document.includes('adminDirectoryReports')) {
         return { adminDirectoryReports: { reports: [escalated], nextCursor: null } };
       }
-      if (document.includes('detachBoardFromGym')) throw new Error('boom');
+      if (document.includes('detachBoardFromGym')) {
+        throw new Error('boom');
+      }
       return {};
     });
     render(<BoardReportsPanel highlightReportUuid={null} />);

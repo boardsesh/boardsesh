@@ -40,7 +40,9 @@ export default function FreezeClimbDialog({
   const [snackbar, setSnackbar] = useState('');
 
   const handleSubmit = useCallback(async () => {
-    if (!token) return;
+    if (!token) {
+      return;
+    }
     setLoading(true);
     try {
       const client = createGraphQLHttpClient(token);

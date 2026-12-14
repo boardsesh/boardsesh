@@ -96,7 +96,9 @@ export default function ClaimGymDialog({
   // A single GymDetail/ClaimGymDialog instance is reused across gyms, so re-init
   // every time it opens — otherwise mode/inputs leak from the previously shown gym.
   useEffect(() => {
-    if (open) reset();
+    if (open) {
+      reset();
+    }
   }, [open, reset]);
 
   const handleClose = () => {
@@ -105,7 +107,9 @@ export default function ClaimGymDialog({
   };
 
   const submit = async (variables: RequestGymClaimMutationVariables) => {
-    if (!token) return;
+    if (!token) {
+      return;
+    }
 
     // `method` comes from what is actually on the wire, not from `mode` state.
     // The two diverge: the admin branch is also what renders when `mode` is

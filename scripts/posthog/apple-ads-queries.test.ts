@@ -18,7 +18,9 @@ function rows(fixture: keyof typeof appleAdsFixtures) {
 }
 function downloadClickOutcome(fixture: 'outcomes' | 'staleOutcomes') {
   const result = rows(fixture).find((row) => row.conversion_type === 'Download' && row.claim_type === 'Click');
-  if (!result) throw new Error(`Missing synthetic Download/Click outcome in ${fixture}`);
+  if (!result) {
+    throw new Error(`Missing synthetic Download/Click outcome in ${fixture}`);
+  }
   return result;
 }
 
@@ -170,7 +172,9 @@ describe('Apple Ads exact HogQL synthetic validation', () => {
 
   it('leads tables with decision metrics and formats existing 0–100 rates without rescaling', () => {
     const delivery = appleAdsDashboard.additions.find((insight) => insight.key === 'delivery');
-    if (delivery?.query.kind !== 'DataVisualizationNode') throw new Error('Missing delivery table');
+    if (delivery?.query.kind !== 'DataVisualizationNode') {
+      throw new Error('Missing delivery table');
+    }
     expect(delivery.query.tableSettings?.columns.slice(0, 4).map((entry) => entry.column)).toEqual([
       'campaign_name',
       'currency',

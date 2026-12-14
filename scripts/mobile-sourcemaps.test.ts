@@ -112,7 +112,9 @@ function workflowStep(workflow: string, name: string): string {
 afterEach(() => {
   while (createdDirectories.length > 0) {
     const directoryPath = createdDirectories.pop();
-    if (directoryPath) rmSync(directoryPath, { recursive: true, force: true });
+    if (directoryPath) {
+      rmSync(directoryPath, { recursive: true, force: true });
+    }
   }
 });
 

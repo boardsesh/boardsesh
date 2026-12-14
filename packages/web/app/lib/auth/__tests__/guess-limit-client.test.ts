@@ -24,7 +24,9 @@ const environment = {
 const commands: Record<string, unknown>[] = [];
 let reply: Record<string, unknown>;
 const transport = vi.fn(async (_request: RequestInfo | URL, init?: RequestInit) => {
-  if (typeof init?.body !== 'string') throw new Error('Expected a serialized command');
+  if (typeof init?.body !== 'string') {
+    throw new Error('Expected a serialized command');
+  }
   const command = JSON.parse(init.body) as Record<string, unknown>;
   commands.push(command);
   return Response.json(command.operation === 'reserve' ? reply : { outcome: 'done' });
@@ -35,7 +37,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   reply = { outcome: 'proceed', reservation };
   vi.spyOn(console, 'warn').mockImplementation(() => {});
-  for (const [name, configured] of Object.entries(environment)) vi.stubEnv(name, configured);
+  for (const [name, configured] of Object.entries(environment)) {
+    vi.stubEnv(name, configured);
+  }
   vi.stubEnv('AUTH_DEVICE_TOKEN_SECRET', deviceSecret);
   vi.stubEnv('NEXTAUTH_URL', 'http://localhost:3000');
   vi.stubGlobal('fetch', transport);

@@ -9,9 +9,13 @@
  * is a date, and a reader west of Greenwich must not see the day before.
  */
 export function formatFirstAscentDate(rawDate: string | null | undefined, locale: string): string | null {
-  if (!rawDate) return null;
+  if (!rawDate) {
+    return null;
+  }
   const parsed = new Date(rawDate);
-  if (Number.isNaN(parsed.getTime())) return null;
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
   return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(
     parsed,
   );

@@ -237,8 +237,9 @@ describe('owned credential writer CI boundary', () => {
       'provider-security-http.proof.ts',
       'first-password-http.proof.ts',
       'web-oauth-session-http.proof.ts',
-    ])
+    ]) {
       expect(nativeHandoffConfiguration).toContain(file);
+    }
     for (const file of [
       'native-handoff-credential-writer.proof.ts',
       'native-provider-creation-credential-writer.proof.ts',
@@ -254,8 +255,9 @@ describe('owned credential writer CI boundary', () => {
       expect(firstPasswordConfiguration).toContain(file);
       expect(existsSync(`packages/backend/src/auth/authority/__tests__/${file}`)).toBe(true);
     }
-    for (const file of ['provider-credential-writer.proof.ts', 'provider-security-http.proof.ts'])
+    for (const file of ['provider-credential-writer.proof.ts', 'provider-security-http.proof.ts']) {
       expect(existsSync(`packages/backend/src/auth/authority/__tests__/${file}`)).toBe(true);
+    }
     expect(bootstrap).toContain('packages/db/docker/apply-drizzle-migrations.sh');
     expect(bootstrap).not.toMatch(/db:migrate|DROP DATABASE|DROP SCHEMA/);
   });
@@ -283,12 +285,14 @@ describe('owned credential writer CI boundary', () => {
   });
 
   it('keeps the explicit proof outside service-free default projects and runs this guard unconditionally', () => {
-    for (const configuration of [proofConfigPath, providerConfigPath, firstPasswordConfigPath])
+    for (const configuration of [proofConfigPath, providerConfigPath, firstPasswordConfigPath]) {
       expect(rootSource.slice(rootSource.indexOf('projects:'), rootSource.indexOf('projects:') + 10_000)).not.toContain(
         `'./${configuration}'`,
       );
-    for (const project of ['credential-writer-proof', 'provider-credential-writer-proof', 'first-password-proof'])
+    }
+    for (const project of ['credential-writer-proof', 'provider-credential-writer-proof', 'first-password-proof']) {
       expect(selectTestDefaultProjects(rootSource, (path) => readFileSync(path, 'utf8'))).not.toContain(project);
+    }
     const guard = workflow.jobs.guards.steps.find((step) =>
       step.run?.includes('scripts/__tests__/ci-credential-writer-workflow.test.ts'),
     );
@@ -380,12 +384,13 @@ describe('owned credential writer CI boundary', () => {
         networkGuard,
         `const fs=require('node:fs');const refuse=()=>{fs.appendFileSync(process.env.CREDENTIAL_BOUNDARY_MARKER,'network');throw Error('UNEXPECTED_NETWORK')};require('node:net').Socket.prototype.connect=refuse;require('node:dns').lookup=refuse;globalThis.fetch=refuse;`,
       );
-      for (const command of ['curl', 'wget', 'docker', 'nc'])
+      for (const command of ['curl', 'wget', 'docker', 'nc']) {
         writeFileSync(
           join(directory, command),
           '#!/bin/sh\nprintf network-command >> "$CREDENTIAL_BOUNDARY_MARKER"\nexit 77\n',
           { mode: 0o755 },
         );
+      }
       const baseline = {
         ...process.env,
         PATH: `${directory}:${process.env.PATH ?? ''}`,

@@ -52,7 +52,9 @@ export function parseExpectedArtifact(input: unknown): ExpectedArtifact {
       throw new Error('Invalid expected baseline row');
     }
     const key = `${entry.cohort}:${entry.variant}`;
-    if (keys.has(key)) throw new Error('Duplicate expected cohort/variant');
+    if (keys.has(key)) {
+      throw new Error('Duplicate expected cohort/variant');
+    }
     keys.add(key);
     return {
       cohort: entry.cohort,
@@ -97,7 +99,9 @@ function inside(parent: string, child: string): boolean {
 async function writePrivateArtifact(outputPath: string, artifact: unknown): Promise<void> {
   const privateRoot = resolve('.boardsesh/research-private');
   const resolvedOutput = resolve(outputPath);
-  if (!inside(privateRoot, resolvedOutput)) throw new Error('Parity output must be inside .boardsesh/research-private');
+  if (!inside(privateRoot, resolvedOutput)) {
+    throw new Error('Parity output must be inside .boardsesh/research-private');
+  }
   await mkdir(dirname(resolvedOutput), { recursive: true, mode: 0o700 });
   const actualParent = await realpath(dirname(resolvedOutput));
   const actualPrivateRoot = await realpath(privateRoot);
@@ -165,8 +169,9 @@ async function main(): Promise<void> {
           const actualRows = await savepoint.unsafe(rankedQuery.sql, rankedQuery.params);
           rankedQueryMs = Math.round((performance.now() - rankStartedAt) * 100) / 100;
           const actualIds = actualRows.map((row) => {
-            if (typeof row.climb_uuid !== 'string')
+            if (typeof row.climb_uuid !== 'string') {
               throw new Error('Production query returned an invalid climb reference');
+            }
             return row.climb_uuid;
           });
           const countQuery = dialect.sqlToQuery(buildRecommendationCountSql(params));
@@ -247,7 +252,9 @@ async function main(): Promise<void> {
       failedQueries: report.failedQueries,
     }),
   );
-  if (report.exactMatches !== report.testedCases || report.failedQueries > 0) process.exitCode = 1;
+  if (report.exactMatches !== report.testedCases || report.failedQueries > 0) {
+    process.exitCode = 1;
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -11,7 +11,9 @@ const EDGE_WITHOUT_VISITOR_KEY = 'edge-without-visitor';
 function dottedTailToHex(address: string): string {
   const tailStart = address.lastIndexOf(':') + 1;
   const tail = address.slice(tailStart);
-  if (!tail.includes('.')) return address;
+  if (!tail.includes('.')) {
+    return address;
+  }
   const [first, second, third, fourth] = tail.split('.').map(Number);
   return `${address.slice(0, tailStart)}${((first << 8) | second).toString(16)}:${((third << 8) | fourth).toString(16)}`;
 }
@@ -26,7 +28,9 @@ function ipv6Groups(address: string): number[] {
 }
 
 function clientBucket(address: string): string {
-  if (!isIPv6(address)) return address;
+  if (!isIPv6(address)) {
+    return address;
+  }
   const groups = ipv6Groups(address);
   // Every spelling of an IPv4-mapped address is the same IPv4 client.
   if (groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff) {
@@ -60,7 +64,9 @@ let unprovenSinceLastWarning = 0;
 function warnUnprovenEdgeRequest(request: Request): void {
   unprovenSinceLastWarning += 1;
   const now = Date.now();
-  if (now - lastUnprovenWarningAt < UNPROVEN_WARNING_INTERVAL_MS) return;
+  if (now - lastUnprovenWarningAt < UNPROVEN_WARNING_INTERVAL_MS) {
+    return;
+  }
   lastUnprovenWarningAt = now;
   console.warn(
     JSON.stringify({
@@ -82,7 +88,9 @@ function originProof(request: Request): OriginProof {
     process.env[CLOUDFLARE_ORIGIN_PROOF_SECRET_ENV],
     process.env[CLOUDFLARE_ORIGIN_PROOF_NEXT_SECRET_ENV],
   ]);
-  if (proof === 'unproven' && isCloudflareEdgeAddress(lastForwardedHop(request))) warnUnprovenEdgeRequest(request);
+  if (proof === 'unproven' && isCloudflareEdgeAddress(lastForwardedHop(request))) {
+    warnUnprovenEdgeRequest(request);
+  }
   return proof;
 }
 
@@ -110,9 +118,15 @@ function reportedVisitor(request: Request): string | undefined {
  */
 export function trustedClientRateLimitKey(request: Request): string {
   const lastHop = lastForwardedHop(request);
-  if (!lastHop) return 'unknown';
-  if (!isCloudflareEdgeAddress(lastHop)) return clientBucket(lastHop);
-  if (originProof(request) === 'unproven') return clientBucket(lastHop);
+  if (!lastHop) {
+    return 'unknown';
+  }
+  if (!isCloudflareEdgeAddress(lastHop)) {
+    return clientBucket(lastHop);
+  }
+  if (originProof(request) === 'unproven') {
+    return clientBucket(lastHop);
+  }
   const visitor = reportedVisitor(request);
   return visitor ? clientBucket(visitor) : EDGE_WITHOUT_VISITOR_KEY;
 }
@@ -136,9 +150,13 @@ export function trustedClientRateLimitKey(request: Request): string {
  * instead, no last hop is a Cloudflare edge and this is always null.
  */
 export function cloudflareVouchedVisitorAddress(request: Request): string | null {
-  if (originProof(request) !== 'proven') return null;
+  if (originProof(request) !== 'proven') {
+    return null;
+  }
   const lastHop = lastForwardedHop(request);
-  if (!lastHop || !isCloudflareEdgeAddress(lastHop)) return null;
+  if (!lastHop || !isCloudflareEdgeAddress(lastHop)) {
+    return null;
+  }
   return reportedVisitor(request) ?? null;
 }
 
@@ -163,8 +181,12 @@ export function cloudflareVisitorRateLimitKey(request: Request): string | null {
   const lastHop = lastForwardedHop(request);
   // Configured and unproven: not our zone's traffic, since real visitors carry
   // the proof. Limit it on the hop our ingress saw; never skip it.
-  if (originProof(request) === 'unproven') return lastHop ? clientBucket(lastHop) : 'unknown';
-  if (!lastHop || !isCloudflareEdgeAddress(lastHop)) return null;
+  if (originProof(request) === 'unproven') {
+    return lastHop ? clientBucket(lastHop) : 'unknown';
+  }
+  if (!lastHop || !isCloudflareEdgeAddress(lastHop)) {
+    return null;
+  }
   const visitor = reportedVisitor(request);
   return visitor ? clientBucket(visitor) : null;
 }

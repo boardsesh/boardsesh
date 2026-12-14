@@ -94,7 +94,9 @@ export interface RolloutArgs {
 export function parseRolloutArgs(argv: string[]): RolloutArgs {
   const [commandInput, ...rest] = argv.filter((argument) => argument !== '--');
   const command = COMMANDS.find((candidate) => candidate === commandInput);
-  if (!command) throw new Error(`Unknown command "${commandInput ?? ''}". Expected one of: ${COMMANDS.join(', ')}.`);
+  if (!command) {
+    throw new Error(`Unknown command "${commandInput ?? ''}". Expected one of: ${COMMANDS.join(', ')}.`);
+  }
 
   const flags = new Map<ValueFlag, string>();
   let json = false;
@@ -110,9 +112,13 @@ export function parseRolloutArgs(argv: string[]): RolloutArgs {
       continue;
     }
     const flag = VALUE_FLAGS.find((candidate) => candidate === argument);
-    if (!flag) throw new Error(`Unknown argument: ${argument}.`);
+    if (!flag) {
+      throw new Error(`Unknown argument: ${argument}.`);
+    }
     const flagInput = rest[++index];
-    if (!flagInput || flagInput.startsWith('--')) throw new Error(`${flag} needs a value.`);
+    if (!flagInput || flagInput.startsWith('--')) {
+      throw new Error(`${flag} needs a value.`);
+    }
     flags.set(flag, flagInput);
   }
 
@@ -127,7 +133,9 @@ export function parseRolloutArgs(argv: string[]): RolloutArgs {
     ['--update-id', updateUUID],
     ['--control-update-id', controlUpdateUUID],
   ] as const) {
-    if (uuid !== null && !UPDATE_UUID.test(uuid)) throw new Error(`${flag} must be an update UUID.`);
+    if (uuid !== null && !UPDATE_UUID.test(uuid)) {
+      throw new Error(`${flag} must be an update UUID.`);
+    }
   }
 
   let percentage: number | null = null;
@@ -142,12 +150,20 @@ export function parseRolloutArgs(argv: string[]): RolloutArgs {
   }
 
   if (command === 'set' || command === 'finish' || command === 'revert') {
-    if (!runtimeVersion) throw new Error(`${command} needs --runtime-version. Run status to find it.`);
+    if (!runtimeVersion) {
+      throw new Error(`${command} needs --runtime-version. Run status to find it.`);
+    }
   }
-  if (ifLive && command !== 'revert') throw new Error(`--if-live only applies to revert, not ${command}.`);
+  if (ifLive && command !== 'revert') {
+    throw new Error(`--if-live only applies to revert, not ${command}.`);
+  }
   if (command === 'health') {
-    if (!runtimeVersion && !updateUUID) throw new Error('health needs --runtime-version or --update-id.');
-    if (controlUpdateUUID && !updateUUID) throw new Error('--control-update-id needs --update-id.');
+    if (!runtimeVersion && !updateUUID) {
+      throw new Error('health needs --runtime-version or --update-id.');
+    }
+    if (controlUpdateUUID && !updateUUID) {
+      throw new Error('--control-update-id needs --update-id.');
+    }
   }
 
   return {
@@ -188,20 +204,30 @@ export async function runRolloutCommand(
         ? await readRollout(client, args.branch, args.runtimeVersion)
         : await listActiveRollouts(client, args.branch)
     ).filter((rollout) => args.platform === 'all' || rollout.platform === args.platform);
-    if (args.json) return [JSON.stringify({ branch: args.branch, rollouts }, null, 2)];
-    if (rollouts.length === 0) return [`${LOG} No live rollout on "${args.branch}".`];
+    if (args.json) {
+      return [JSON.stringify({ branch: args.branch, rollouts }, null, 2)];
+    }
+    if (rollouts.length === 0) {
+      return [`${LOG} No live rollout on "${args.branch}".`];
+    }
     return rollouts.map((rollout) => `${LOG} ${rolloutLine(rollout)}`);
   }
 
   if (args.command === 'health') {
     if (args.updateUUID) {
       const health = await readUpdateHealth(client, args.updateUUID, args.controlUpdateUUID, policy);
-      if (args.json) return [JSON.stringify(health, null, 2)];
+      if (args.json) {
+        return [JSON.stringify(health, null, 2)];
+      }
       return [`${LOG} ${args.updateUUID}: ${health.judgement.verdict}. ${health.judgement.reason}`];
     }
     const health = await readRolloutHealth(client, args.branch, target.runtimeVersion, policy);
-    if (args.json) return [JSON.stringify({ branch: args.branch, health }, null, 2)];
-    if (health.length === 0) return [`${LOG} No live rollout on "${args.branch}" runtime ${target.runtimeVersion}.`];
+    if (args.json) {
+      return [JSON.stringify({ branch: args.branch, health }, null, 2)];
+    }
+    if (health.length === 0) {
+      return [`${LOG} No live rollout on "${args.branch}" runtime ${target.runtimeVersion}.`];
+    }
     return health.map(
       (entry) => `${LOG} ${rolloutLine(entry.rollout)}: ${entry.judgement.verdict}. ${entry.judgement.reason}`,
     );
@@ -223,7 +249,9 @@ export async function runRolloutCommand(
     onConfirmed: (rollout) =>
       onConfirmed?.(args.command === 'finish' ? 'rollout-finished' : 'rollout-increased', rollout),
   });
-  if (changed.length === 0) return [`${LOG} Already at ${percentage}%. Nothing was changed.`];
+  if (changed.length === 0) {
+    return [`${LOG} Already at ${percentage}%. Nothing was changed.`];
+  }
   return changed.map((rollout) =>
     args.command === 'finish' ? `${LOG} Finished ${rolloutLine(rollout)}.` : `${LOG} Raised ${rolloutLine(rollout)}.`,
   );
@@ -251,14 +279,18 @@ async function main(): Promise<void> {
       ? parseDeploymentOutbox(JSON.parse(readFileSync(eventsPath, 'utf8')) as unknown)
       : emptyDeploymentOutbox();
   const save = () => {
-    if (!eventsPath) return;
+    if (!eventsPath) {
+      return;
+    }
     mkdirSync(dirname(resolve(eventsPath)), { recursive: true });
     writeFileSync(`${eventsPath}.tmp`, `${JSON.stringify(outbox, null, 2)}\n`);
     renameSync(`${eventsPath}.tmp`, eventsPath);
   };
   const writes = ['set', 'finish', 'revert'].includes(args.command);
   const record = (kind: DeploymentEvent['kind'], rollout: ActiveRollout) => {
-    if (rollout.platform !== 'ios' && rollout.platform !== 'android') return;
+    if (rollout.platform !== 'ios' && rollout.platform !== 'android') {
+      return;
+    }
     queueDeploymentEvent(
       outbox,
       {
@@ -291,8 +323,9 @@ async function main(): Promise<void> {
       environment: process.env,
     });
     const protectedClient = args.command === 'revert' ? protectUnlockWrites(client, assertCallerActive) : client;
-    for (const line of await runRolloutCommand(protectedClient, args, otaReleasePolicy.health, record))
+    for (const line of await runRolloutCommand(protectedClient, args, otaReleasePolicy.health, record)) {
       console.log(line);
+    }
   } catch (error) {
     if (writes) {
       queueDeploymentEvent(

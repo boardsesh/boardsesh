@@ -13,7 +13,9 @@ const getDismissKey = (gymUuid: string): string => `dismissed-${gymUuid}`;
 export const isGymWelcomeDismissed = async (gymUuid: string): Promise<boolean> => {
   try {
     const db = await getDB();
-    if (!db) return false;
+    if (!db) {
+      return false;
+    }
     return (await db.get(STORE_NAME, getDismissKey(gymUuid))) === true;
   } catch (error) {
     console.error('Failed to read gym welcome dismissal:', error);
@@ -25,7 +27,9 @@ export const isGymWelcomeDismissed = async (gymUuid: string): Promise<boolean> =
 export const dismissGymWelcome = async (gymUuid: string): Promise<void> => {
   try {
     const db = await getDB();
-    if (!db) return;
+    if (!db) {
+      return;
+    }
     await db.put(STORE_NAME, true, getDismissKey(gymUuid));
   } catch (error) {
     console.error('Failed to persist gym welcome dismissal:', error);

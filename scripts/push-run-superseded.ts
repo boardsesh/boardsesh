@@ -35,16 +35,26 @@ export type SupersededDecision = { superseded: boolean; reason: string };
 export function triggerPathspecs(workflowSource: string): string[] {
   const workflow: unknown = parse(workflowSource);
   const push = (workflow as { on?: { push?: { paths?: unknown; 'paths-ignore'?: unknown } | null } } | null)?.on?.push;
-  if (push === undefined) throw new Error('the workflow has no on.push trigger');
-  if (push?.['paths-ignore'] !== undefined) throw new Error('on.push.paths-ignore is not supported');
+  if (push === undefined) {
+    throw new Error('the workflow has no on.push trigger');
+  }
+  if (push?.['paths-ignore'] !== undefined) {
+    throw new Error('on.push.paths-ignore is not supported');
+  }
   const paths = push?.paths;
-  if (paths === undefined) return [];
+  if (paths === undefined) {
+    return [];
+  }
   if (!Array.isArray(paths) || paths.length === 0) {
     throw new Error('the workflow has an invalid on.push.paths list');
   }
   return paths.map((path) => {
-    if (typeof path !== 'string' || path.length === 0) throw new Error('on.push.paths holds a non-string entry');
-    if (path.startsWith('!')) throw new Error(`negated path filter ${path} is not supported`);
+    if (typeof path !== 'string' || path.length === 0) {
+      throw new Error('on.push.paths holds a non-string entry');
+    }
+    if (path.startsWith('!')) {
+      throw new Error(`negated path filter ${path} is not supported`);
+    }
     return `:(glob)${path}`;
   });
 }
@@ -53,7 +63,9 @@ export function triggerPathspecs(workflowSource: string): string[] {
 export function tipFromLsRemote(listing: string, ref: string): string | null {
   for (const line of listing.split('\n')) {
     const [sha, name] = line.trim().split(/\s+/);
-    if (name === ref && sha && /^[0-9a-f]{40}$/.test(sha)) return sha;
+    if (name === ref && sha && /^[0-9a-f]{40}$/.test(sha)) {
+      return sha;
+    }
   }
   return null;
 }
@@ -117,7 +129,9 @@ function ensureCommit(sha: string): void {
 
 function requiredEnv(name: string): string {
   const value = process.env[name];
-  if (!value) throw new Error(`${name} is not set`);
+  if (!value) {
+    throw new Error(`${name} is not set`);
+  }
   return value;
 }
 
@@ -125,7 +139,9 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
   try {
     const flagIndex = argv.indexOf('--workflow');
     const workflowPath = flagIndex >= 0 ? argv[flagIndex + 1] : undefined;
-    if (!workflowPath) throw new Error('pass --workflow <path to the workflow file>');
+    if (!workflowPath) {
+      throw new Error('pass --workflow <path to the workflow file>');
+    }
     const ref = requiredEnv('GITHUB_REF');
     const sha = requiredEnv('GITHUB_SHA');
     const pathspecs = triggerPathspecs(readFileSync(workflowPath, 'utf8'));

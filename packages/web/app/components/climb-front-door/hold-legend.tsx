@@ -70,7 +70,9 @@ function roleLabel(t: TFunction, role: HoldLegendRole, count: number): string {
  */
 export default async function HoldLegend({ board, frames }: HoldLegendProps) {
   const roles = summarizeHoldRoles(board, frames);
-  if (roles.length === 0) return null;
+  if (roles.length === 0) {
+    return null;
+  }
 
   const { t, locale } = await getServerTranslation('climbs');
   const numberFormat = new Intl.NumberFormat(locale);

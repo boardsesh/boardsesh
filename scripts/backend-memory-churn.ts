@@ -23,7 +23,9 @@ const channel = new PubSubChannel<string>({
 const subscribe = withSubscriptionCleanup(async function* (lifetime, sessionId: string) {
   const source = await lifetime.own(createAsyncIterator<string>((push) => channel.subscribe(sessionId, push)));
   yield 'ready';
-  for await (const event of source) yield event;
+  for await (const event of source) {
+    yield event;
+  }
 });
 
 async function main(): Promise<void> {

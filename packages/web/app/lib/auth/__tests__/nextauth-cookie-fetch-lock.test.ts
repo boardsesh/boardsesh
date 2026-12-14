@@ -162,10 +162,15 @@ describe('NextAuth cookie fetch lock', () => {
           (_input: RequestInfo | URL, init?: RequestInit) =>
             new Promise<Response>((_resolve, reject) => {
               const signal = init?.signal;
-              if (!signal) throw new Error('Expected a bounded auth signal');
+              if (!signal) {
+                throw new Error('Expected a bounded auth signal');
+              }
               const rejectFromAbort = () => reject(signal.reason);
-              if (signal.aborted) rejectFromAbort();
-              else signal.addEventListener('abort', rejectFromAbort, { once: true });
+              if (signal.aborted) {
+                rejectFromAbort();
+              } else {
+                signal.addEventListener('abort', rejectFromAbort, { once: true });
+              }
             }),
         )
         .mockResolvedValueOnce(new Response('{}', { status: 200 }));

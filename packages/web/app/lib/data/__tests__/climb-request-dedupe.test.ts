@@ -32,7 +32,9 @@ vi.mock('react', async (importOriginal) => {
       requestScopes.push(memo);
       return (...args: Args): Result => {
         const key = JSON.stringify(args);
-        if (!memo.has(key)) memo.set(key, fn(...args));
+        if (!memo.has(key)) {
+          memo.set(key, fn(...args));
+        }
         return memo.get(key) as Result;
       };
     },
@@ -81,7 +83,9 @@ const params = {
 const equivalentParams = { ...params };
 
 function startNewRequest(): void {
-  for (const memo of requestScopes) memo.clear();
+  for (const memo of requestScopes) {
+    memo.clear();
+  }
   deadlineBudgets.length = 0;
 }
 

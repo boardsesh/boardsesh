@@ -63,8 +63,13 @@ export type PartnerOAuthRequest = {
 export function searchParamsFromRecord(record: Record<string, string | string[] | undefined>): URLSearchParams {
   const search = new URLSearchParams();
   for (const [name, value] of Object.entries(record)) {
-    if (Array.isArray(value)) for (const item of value) search.append(name, item);
-    else if (value !== undefined) search.append(name, value);
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        search.append(name, item);
+      }
+    } else if (value !== undefined) {
+      search.append(name, value);
+    }
   }
   return search;
 }
@@ -76,7 +81,9 @@ export function searchParamsFromRecord(record: Record<string, string | string[] 
  */
 function signedPart(search: URLSearchParams): URLSearchParams | null {
   const signedNames = new Set(search.getAll(SIGNED_NAMES_PARAMETER));
-  if (signedNames.size === 0) return null;
+  if (signedNames.size === 0) {
+    return null;
+  }
   const signed = new URLSearchParams();
   for (const [name, value] of search) {
     if (name === SIGNATURE_PARAMETER || name === SIGNED_NAMES_PARAMETER || signedNames.has(name)) {
@@ -92,15 +99,23 @@ function signedPart(search: URLSearchParams): URLSearchParams | null {
  * no expiry, or longer than any real one.
  */
 export function readPartnerOAuthRequest(search: URLSearchParams): PartnerOAuthRequest | null {
-  if (search.toString().length > MAX_PARTNER_QUERY_LENGTH) return null;
+  if (search.toString().length > MAX_PARTNER_QUERY_LENGTH) {
+    return null;
+  }
   const signed = signedPart(search);
-  if (!signed) return null;
+  if (!signed) {
+    return null;
+  }
   const signatures = signed.getAll(SIGNATURE_PARAMETER);
   const clientIds = signed.getAll('client_id');
   const expiries = signed.getAll(EXPIRY_PARAMETER);
-  if (signatures.length !== 1 || !signatures[0] || clientIds.length !== 1 || !clientIds[0]) return null;
+  if (signatures.length !== 1 || !signatures[0] || clientIds.length !== 1 || !clientIds[0]) {
+    return null;
+  }
   const expirySeconds = expiries.length === 1 ? Number(expiries[0]) : Number.NaN;
-  if (!Number.isSafeInteger(expirySeconds) || expirySeconds <= 0) return null;
+  if (!Number.isSafeInteger(expirySeconds) || expirySeconds <= 0) {
+    return null;
+  }
   return { signedQuery: signed.toString(), clientId: clientIds[0], expiresAtMs: expirySeconds * 1000 };
 }
 
@@ -116,13 +131,17 @@ export function isPartnerRequestExpired(request: PartnerOAuthRequest, nowMs: num
  */
 export function partnerAuthorizeUrl(request: PartnerOAuthRequest): string {
   const parameters = new URLSearchParams(request.signedQuery);
-  for (const name of SIGNING_PARAMETERS) parameters.delete(name);
+  for (const name of SIGNING_PARAMETERS) {
+    parameters.delete(name);
+  }
   return `${PARTNER_AUTHORIZE_URL}?${parameters.toString()}`;
 }
 
 /** The sign-in page for this request, as a site path (no locale; `LocaleLink` adds it). */
 export function partnerSignInPath(request: PartnerOAuthRequest, extra: Record<string, string> = {}): string {
   const parameters = new URLSearchParams(request.signedQuery);
-  for (const [name, value] of Object.entries(extra)) parameters.set(name, value);
+  for (const [name, value] of Object.entries(extra)) {
+    parameters.set(name, value);
+  }
   return `${PARTNER_SIGN_IN_PATH}?${parameters.toString()}`;
 }

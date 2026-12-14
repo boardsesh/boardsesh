@@ -43,7 +43,9 @@ const headerSx = {
 
 function RepGlyph({ rep }: { rep: SessionWorkoutRepOutcome }) {
   const { t } = useTranslation('session');
-  if (rep === 'flash') return <FlashOnOutlined fontSize="small" color="success" titleAccess={t('workout.repFlash')} />;
+  if (rep === 'flash') {
+    return <FlashOnOutlined fontSize="small" color="success" titleAccess={t('workout.repFlash')} />;
+  }
   if (rep === 'send') {
     return <CheckCircleOutlineOutlined fontSize="small" color="primary" titleAccess={t('workout.repSend')} />;
   }
@@ -92,7 +94,9 @@ function EntryExtra({
 }) {
   const { t } = useTranslation('session');
   const { workoutClimb, setNumber } = entry;
-  if (!workoutClimb) return renderTicks(entry.ticks);
+  if (!workoutClimb) {
+    return renderTicks(entry.ticks);
+  }
 
   const status = workoutClimbStatus(workoutClimb, setNumber ? repsPerSet : null, t);
   return (

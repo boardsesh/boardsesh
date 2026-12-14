@@ -19,8 +19,12 @@ function fixture(extraMember = false) {
   const services = new Map<string, string>();
   const docker = vi.fn<DockerCommand>(async (original) => {
     const args = original[0] === '--host' ? original.slice(2) : original;
-    if (args[0] === 'info') return JSON.stringify(identity.daemonId);
-    if (args[0] === 'image') return imageId;
+    if (args[0] === 'info') {
+      return JSON.stringify(identity.daemonId);
+    }
+    if (args[0] === 'image') {
+      return imageId;
+    }
     if (args[0] === 'network' && args[1] === 'create') {
       nonce = args[args.indexOf('--label') + 1].split('=')[1];
       return networkId;
@@ -32,7 +36,7 @@ function fixture(extraMember = false) {
       services.set(id, service);
       return id;
     }
-    if (args[0] === 'network' && args[1] === 'inspect')
+    if (args[0] === 'network' && args[1] === 'inspect') {
       return JSON.stringify([
         {
           Id: networkId,
@@ -41,6 +45,7 @@ function fixture(extraMember = false) {
           Containers: { ['1'.repeat(64)]: {}, ...(extraMember ? { ['9'.repeat(64)]: {} } : {}) },
         },
       ]);
+    }
     if (args[0] === 'inspect') {
       const id = args[1];
       const service = services.get(id);
@@ -67,8 +72,12 @@ function fixture(extraMember = false) {
         },
       ]);
     }
-    if (args[0] === 'exec') return 'net:[12345]';
-    if (args[0] === 'rm' || (args[0] === 'network' && args[1] === 'rm')) return '';
+    if (args[0] === 'exec') {
+      return 'net:[12345]';
+    }
+    if (args[0] === 'rm' || (args[0] === 'network' && args[1] === 'rm')) {
+      return '';
+    }
     throw new Error('UNEXPECTED_FIXTURE_COMMAND');
   });
   return {
@@ -94,7 +103,9 @@ it('returns only a deeply frozen original target and checks all resources before
   const auditWrites = vi.mocked(writeFileSync).mock.calls;
   expect(auditWrites.length > 0).toBe(true);
   for (const [, serialized, options] of auditWrites) {
-    if (typeof serialized !== 'string') throw new Error('AUDIT_JSON_REQUIRED');
+    if (typeof serialized !== 'string') {
+      throw new Error('AUDIT_JSON_REQUIRED');
+    }
     expect(serialized.includes(target.secrets.postgresPassword)).toBe(false);
     expect(serialized.includes(target.secrets.redisPassword)).toBe(false);
     expect(serialized.includes(target.secrets.signingSecret)).toBe(false);

@@ -38,9 +38,13 @@ export function resolveSetterBoardLinks(
   const layoutsByBoard = new Map<string, Map<number, LayoutTally>>();
 
   for (const climb of climbs) {
-    if (links.unlinkedClimbUuids.has(climb.uuid)) continue;
+    if (links.unlinkedClimbUuids.has(climb.uuid)) {
+      continue;
+    }
     const details = links.boardDetailsByClimb[climb.uuid];
-    if (!details) continue;
+    if (!details) {
+      continue;
+    }
 
     let layouts = layoutsByBoard.get(climb.boardType);
     if (!layouts) {
@@ -58,7 +62,9 @@ export function resolveSetterBoardLinks(
   return boardTypes.map((boardType) => {
     let best: LayoutTally | null = null;
     for (const tally of layoutsByBoard.get(boardType)?.values() ?? []) {
-      if (!best || tally.linkedCount > best.linkedCount) best = tally;
+      if (!best || tally.linkedCount > best.linkedCount) {
+        best = tally;
+      }
     }
     return {
       boardType,

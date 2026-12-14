@@ -31,7 +31,9 @@ function installedSdkTools(): string {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.clearAllMocks();
-  for (const root of temporaryRoots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of temporaryRoots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 describe('Android SDK provisioning', () => {

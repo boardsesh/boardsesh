@@ -84,7 +84,9 @@ export function GymReachReport({ stats, overview, selection }: Props) {
             exclusive
             aria-label={t('gymReach.trendMetric')}
             onChange={(_event, next: GymTrendMetric | null) => {
-              if (next) selection.setMetric(next);
+              if (next) {
+                selection.setMetric(next);
+              }
             }}
           >
             <ToggleButton value="climbers" sx={{ gap: 0.5 }}>

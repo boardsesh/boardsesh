@@ -71,7 +71,9 @@ export default function ProfilePageContent({
   // the chart updates after a tick mutation invalidates ['userTicks', ...].
   const overviewBars = useMemo(() => {
     const allTicks = Object.values(allBoardsTicks).flat();
-    if (allTicks.length === 0) return null;
+    if (allTicks.length === 0) {
+      return null;
+    }
     const now = new Date();
     const threeMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 3, now.getDate());
     const fromDate = threeMonthsAgo.toISOString().split('T')[0];

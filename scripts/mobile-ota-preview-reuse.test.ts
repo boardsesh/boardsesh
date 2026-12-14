@@ -120,9 +120,12 @@ function fixture() {
     expect(new Headers(init?.headers).get('authorization')).toBe('Bearer test-token');
     expect(init?.signal).toBeInstanceOf(AbortSignal);
     const path = url.pathname.replace('/repos/boardsesh/boardsesh', '');
-    if (path === '/actions/artifacts/20/zip')
+    if (path === '/actions/artifacts/20/zip') {
       return new Response(null, { status: 302, headers: { location: 'https://artifact.example/receipt.zip' } });
-    if (!(path in answers)) throw new Error(`Unexpected request ${url.href}`);
+    }
+    if (!(path in answers)) {
+      throw new Error(`Unexpected request ${url.href}`);
+    }
     return Response.json(answers[path]);
   });
   const options = {

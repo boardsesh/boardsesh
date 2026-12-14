@@ -19,14 +19,22 @@ export function cubicBezier(x1, y1, x2, y2) {
   const bezier = (t, p1, p2) => 3 * (1 - t) * (1 - t) * t * p1 + 3 * (1 - t) * t * t * p2 + t * t * t;
   const slope = (t, p1, p2) => 3 * (1 - t) * (1 - t) * p1 + 6 * (1 - t) * t * (p2 - p1) + 3 * t * t * (1 - p2);
   return (x) => {
-    if (x <= 0) return 0;
-    if (x >= 1) return 1;
+    if (x <= 0) {
+      return 0;
+    }
+    if (x >= 1) {
+      return 1;
+    }
     let t = x;
     for (let step = 0; step < 8; step += 1) {
       const error = bezier(t, x1, x2) - x;
       const derivative = slope(t, x1, x2);
-      if (Math.abs(error) < 1e-7) return bezier(t, y1, y2);
-      if (Math.abs(derivative) < 1e-6) break;
+      if (Math.abs(error) < 1e-7) {
+        return bezier(t, y1, y2);
+      }
+      if (Math.abs(derivative) < 1e-6) {
+        break;
+      }
       t -= error / derivative;
     }
     let low = 0;
@@ -34,9 +42,14 @@ export function cubicBezier(x1, y1, x2, y2) {
     t = x;
     for (let step = 0; step < 32; step += 1) {
       const estimate = bezier(t, x1, x2);
-      if (Math.abs(estimate - x) < 1e-7) break;
-      if (estimate < x) low = t;
-      else high = t;
+      if (Math.abs(estimate - x) < 1e-7) {
+        break;
+      }
+      if (estimate < x) {
+        low = t;
+      } else {
+        high = t;
+      }
       t = (low + high) / 2;
     }
     return bezier(t, y1, y2);
@@ -55,9 +68,13 @@ export const easeIn = cubicBezier(0.5, 0, 0.75, 0);
  * overdamped above.
  */
 export function spring(seconds, { zeta = 0.78, period = 0.55 } = {}) {
-  if (seconds <= 0) return 0;
+  if (seconds <= 0) {
+    return 0;
+  }
   const omega = (2 * Math.PI) / period;
-  if (zeta === 1) return 1 - Math.exp(-omega * seconds) * (1 + omega * seconds);
+  if (zeta === 1) {
+    return 1 - Math.exp(-omega * seconds) * (1 + omega * seconds);
+  }
   if (zeta > 1) {
     // Overdamped: two real roots, x = 1 - (r2 e^(r1 t) - r1 e^(r2 t)) / (r2 - r1).
     const root = omega * Math.sqrt(zeta * zeta - 1);
@@ -172,11 +189,16 @@ export function projectPoint(pose, x, y, { perspective, originX, originY }) {
 
 /** The sample in force at `t` seconds: the last at or before `t`, else the first. Same rule as contract.ts. */
 export function anchorAt(samples, t) {
-  if (!samples || samples.length === 0) return null;
+  if (!samples || samples.length === 0) {
+    return null;
+  }
   let current = samples[0];
   for (const sample of samples) {
-    if (sample.t <= t) current = sample;
-    else break;
+    if (sample.t <= t) {
+      current = sample;
+    } else {
+      break;
+    }
   }
   return current;
 }
@@ -190,8 +212,12 @@ export function anchorAt(samples, t) {
  */
 export function catmullRomPolyline(points, samplesPerSegment = 24) {
   const polyline = [];
-  if (points.length === 0) return { points: polyline, lengths: [], total: 0 };
-  if (points.length === 1) return { points: [points[0]], lengths: [0], total: 0 };
+  if (points.length === 0) {
+    return { points: polyline, lengths: [], total: 0 };
+  }
+  if (points.length === 1) {
+    return { points: [points[0]], lengths: [0], total: 0 };
+  }
   for (let index = 0; index < points.length - 1; index += 1) {
     const p0 = points[Math.max(0, index - 1)];
     const p1 = points[index];
@@ -218,14 +244,19 @@ export function catmullRomPolyline(points, samplesPerSegment = 24) {
 
 export function pointAtLength(curve, length) {
   const { points, lengths, total } = curve;
-  if (points.length === 0) return { x: 0, y: 0 };
+  if (points.length === 0) {
+    return { x: 0, y: 0 };
+  }
   const target = clamp(length, 0, total);
   let low = 0;
   let high = lengths.length - 1;
   while (high - low > 1) {
     const middle = (low + high) >> 1;
-    if (lengths[middle] <= target) low = middle;
-    else high = middle;
+    if (lengths[middle] <= target) {
+      low = middle;
+    } else {
+      high = middle;
+    }
   }
   const span = lengths[high] - lengths[low] || 1;
   const amount = (target - lengths[low]) / span;
@@ -250,7 +281,9 @@ export function backgroundAt(scenes, frame, lead, out) {
   for (let index = 1; index < scenes.length; index += 1) {
     const boundary = scenes[index].startFrame;
     const next = scenes[index].background;
-    if (frame < boundary - lead) break;
+    if (frame < boundary - lead) {
+      break;
+    }
     if (frame < boundary + out && next !== current) {
       return { from: current, to: next, amount: easeInOut(progress(frame, boundary - lead, lead + out)) };
     }
@@ -268,9 +301,13 @@ export function orthoPath(points, radius = 10) {
   const clean = points.filter(
     (point, index) => index === 0 || Math.hypot(point.x - points[index - 1].x, point.y - points[index - 1].y) > 0.5,
   );
-  if (clean.length === 0) return '';
+  if (clean.length === 0) {
+    return '';
+  }
   const first = `M${clean[0].x.toFixed(2)} ${clean[0].y.toFixed(2)}`;
-  if (clean.length === 1) return first;
+  if (clean.length === 1) {
+    return first;
+  }
   let path = first;
   for (let index = 1; index < clean.length - 1; index += 1) {
     const previous = clean[index - 1];
@@ -303,11 +340,15 @@ export function orthoPath(points, radius = 10) {
  */
 export function footageAt(segments, local, frameCount) {
   const limit = (value) => clamp(value, 0, frameCount - 1);
-  if (local < 0 || segments.length === 0) return limit((segments[0]?.[0] ?? 0) + local);
+  if (local < 0 || segments.length === 0) {
+    return limit((segments[0]?.[0] ?? 0) + local);
+  }
   let offset = 0;
   for (const [from, to, hold = 0] of segments) {
     const length = to - from + hold;
-    if (local < offset + length) return limit(Math.min(from + local - offset, to - 1));
+    if (local < offset + length) {
+      return limit(Math.min(from + local - offset, to - 1));
+    }
     offset += length;
   }
   const [, lastTo, lastHold = 0] = segments[segments.length - 1];

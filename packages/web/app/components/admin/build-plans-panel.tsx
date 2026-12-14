@@ -122,7 +122,9 @@ export default function BuildPlansPanel({ catalog, locale }: { catalog: CncCatal
 
   const fetchOrders = useCallback(
     async (nextCursor: string | null) => {
-      if (!token) return;
+      if (!token) {
+        return;
+      }
       setLoading(true);
       setFailed(false);
       try {
@@ -153,7 +155,9 @@ export default function BuildPlansPanel({ catalog, locale }: { catalog: CncCatal
 
   const regenerate = useCallback(
     async (entry: CncAdminOrder) => {
-      if (!token) return;
+      if (!token) {
+        return;
+      }
       setPendingLicenceId(entry.order.licenceId);
       let requeued = false;
       try {
@@ -193,7 +197,9 @@ export default function BuildPlansPanel({ catalog, locale }: { catalog: CncCatal
     const since = Date.now() - PREVIEW_WINDOW_MS;
     return entries.filter((entry) => {
       const generatedAt = entry.order.previewGeneratedAt;
-      if (!generatedAt) return false;
+      if (!generatedAt) {
+        return false;
+      }
       const at = new Date(generatedAt).getTime();
       return !Number.isNaN(at) && at >= since;
     }).length;

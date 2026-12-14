@@ -32,14 +32,19 @@ async function capture(
     isAdminAnalyticsUrl(window.location.pathname) ||
     isProductAnalyticsFreeUrl(window.location.pathname) ||
     searchCarriesBoardInvite(window.location.search)
-  )
+  ) {
     return;
+  }
   const guard = browserSessionGuard();
   const generation = guard.capture();
-  if (guard.viewerKey() === undefined || !guard.isCurrent(generation)) return;
+  if (guard.viewerKey() === undefined || !guard.isCurrent(generation)) {
+    return;
+  }
 
   if (!analytics) {
-    if (pendingImports >= MAX_COLD_CAPTURES) return;
+    if (pendingImports >= MAX_COLD_CAPTURES) {
+      return;
+    }
     const consentAtEvent = getWebConsentRecord();
     const locationAtEvent = eventLocation();
     pendingImports++;
@@ -55,8 +60,9 @@ async function capture(
       !guard.isCurrent(generation) ||
       !hasAnalyticsConsent() ||
       getWebConsentRecord() !== consentAtEvent
-    )
+    ) {
       return;
+    }
   }
   await analytics[method](name, properties);
 }

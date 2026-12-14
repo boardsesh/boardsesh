@@ -57,19 +57,27 @@ export function boardConfigsToItems(configs: readonly PopularBoardConfig[]): Sit
 
   for (const config of configs) {
     const boardName = toBoardName(config.boardType);
-    if (!boardName || !supportsStaticBoardRender(boardName)) continue;
+    if (!boardName || !supportsStaticBoardRender(boardName)) {
+      continue;
+    }
 
     // A setup that has not shipped (the Quantum Belay Board today) has a list
     // page that answers notFound(), so its URL would be a 404 submitted to Google.
     const { layoutId, sizeId, setIds } = config;
-    if (!isBoardConfigReleased(boardName, { layoutId, sizeId, setIds })) continue;
+    if (!isBoardConfigReleased(boardName, { layoutId, sizeId, setIds })) {
+      continue;
+    }
 
     // Never submit a private board type for crawling (see `isIndexableBoardType`).
-    if (!isIndexableBoardType(config.boardType)) continue;
+    if (!isIndexableBoardType(config.boardType)) {
+      continue;
+    }
 
     // A config with no listed climbs is a thin page — it spends crawl budget the
     // climb shards (W-23) need and offers nothing to rank.
-    if (config.climbCount <= 0) continue;
+    if (config.climbCount <= 0) {
+      continue;
+    }
 
     for (const angle of ANGLES[boardName]) {
       items.push({

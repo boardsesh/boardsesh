@@ -190,7 +190,9 @@ test.describe('Site chrome - no dead bottom gutter', () => {
 
       const gutter = await page.evaluate(() => {
         const footer = document.querySelector('[data-testid="site-footer"]');
-        if (!footer) return Number.NaN;
+        if (!footer) {
+          return Number.NaN;
+        }
         const footerBottom = footer.getBoundingClientRect().bottom + window.scrollY;
         return document.documentElement.scrollHeight - footerBottom;
       });

@@ -34,10 +34,16 @@ describe('GET /api/health', () => {
         },
       });
     } finally {
-      if (previousDeploymentId === undefined) delete process.env.RAILWAY_DEPLOYMENT_ID;
-      else process.env.RAILWAY_DEPLOYMENT_ID = previousDeploymentId;
-      if (previousRuntimeRelease === undefined) delete process.env.SENTRY_RELEASE;
-      else process.env.SENTRY_RELEASE = previousRuntimeRelease;
+      if (previousDeploymentId === undefined) {
+        delete process.env.RAILWAY_DEPLOYMENT_ID;
+      } else {
+        process.env.RAILWAY_DEPLOYMENT_ID = previousDeploymentId;
+      }
+      if (previousRuntimeRelease === undefined) {
+        delete process.env.SENTRY_RELEASE;
+      } else {
+        process.env.SENTRY_RELEASE = previousRuntimeRelease;
+      }
     }
   });
 
@@ -59,7 +65,9 @@ describe('GET /api/health', () => {
         },
       });
     } finally {
-      if (previousDeploymentId !== undefined) process.env.RAILWAY_DEPLOYMENT_ID = previousDeploymentId;
+      if (previousDeploymentId !== undefined) {
+        process.env.RAILWAY_DEPLOYMENT_ID = previousDeploymentId;
+      }
     }
   });
 

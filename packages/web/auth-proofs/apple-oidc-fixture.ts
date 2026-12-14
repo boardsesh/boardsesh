@@ -81,7 +81,9 @@ function hiddenFields(fields: Record<string, string>) {
 
 async function readForm(request: IncomingMessage): Promise<URLSearchParams> {
   const chunks: Buffer[] = [];
-  for await (const chunk of request as AsyncIterable<Buffer>) chunks.push(chunk);
+  for await (const chunk of request as AsyncIterable<Buffer>) {
+    chunks.push(chunk);
+  }
   return new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
 }
 
@@ -113,8 +115,9 @@ export async function startAppleOidcFixture({ clientId, clientSecret, browserOri
   /** Issues a code for `identity` against an authorization request, or undefined when the request is not Apple's shape. */
   function formPostFor(query: URLSearchParams, identity: AppleIdentity): AppleFormPost | undefined {
     const redirectUri = query.get('redirect_uri');
-    if (!redirectUri || query.get('client_id') !== clientId || query.get('response_mode') !== 'form_post')
+    if (!redirectUri || query.get('client_id') !== clientId || query.get('response_mode') !== 'form_post') {
       return undefined;
+    }
     const code = randomBytes(24).toString('base64url');
     codes.set(code, {
       identity,
@@ -123,8 +126,9 @@ export async function startAppleOidcFixture({ clientId, clientSecret, browserOri
       redirectUri,
     });
     const fields: Record<string, string> = { state: query.get('state') ?? '', code };
-    if (identity.firstSignIn)
+    if (identity.firstSignIn) {
       fields.user = JSON.stringify({ name: { firstName: 'Apple', lastName: 'Climber' }, email: identity.email });
+    }
     return { action: redirectUri, fields };
   }
 
@@ -232,7 +236,9 @@ export async function startAppleOidcFixture({ clientId, clientSecret, browserOri
       }
       json(response, 404, { error: 'not_found' });
     })().catch(() => {
-      if (!response.headersSent) json(response, 500, { error: 'fixture_error' });
+      if (!response.headersSent) {
+        json(response, 500, { error: 'fixture_error' });
+      }
     });
   });
   server.on('connection', (socket) => {
@@ -252,11 +258,15 @@ export async function startAppleOidcFixture({ clientId, clientSecret, browserOri
       const query = new URL(authorizationUrl).searchParams;
       authorizations.push(query);
       const post = formPostFor(query, identity);
-      if (!post) throw new Error('Apple fixture refused the authorization');
+      if (!post) {
+        throw new Error('Apple fixture refused the authorization');
+      }
       return post;
     },
     async close() {
-      for (const socket of sockets) socket.destroy();
+      for (const socket of sockets) {
+        socket.destroy();
+      }
       await new Promise<void>((resolve) => server.close(() => resolve()));
     },
   };

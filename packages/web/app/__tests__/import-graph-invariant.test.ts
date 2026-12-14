@@ -163,21 +163,31 @@ const KEPT_BLE_FILES = new Set(['app/lib/ble/capacitor-utils.ts', 'app/lib/ble/c
  */
 function deleteSetLabel(webRelativePath: string): string | null {
   for (const componentDir of DELETED_COMPONENT_DIRS) {
-    if (webRelativePath.startsWith(`app/components/${componentDir}/`)) return `components/${componentDir}`;
+    if (webRelativePath.startsWith(`app/components/${componentDir}/`)) {
+      return `components/${componentDir}`;
+    }
   }
 
   if (webRelativePath.startsWith('app/components/climb-card/')) {
     const stem = fileStem(webRelativePath);
-    if (DELETED_CLIMB_CARD_STEMS.includes(stem)) return `components/climb-card/${stem}`;
+    if (DELETED_CLIMB_CARD_STEMS.includes(stem)) {
+      return `components/climb-card/${stem}`;
+    }
   }
 
   if (webRelativePath.startsWith('app/hooks/')) {
     const stem = fileStem(webRelativePath);
-    if (DELETED_HOOK_STEMS.includes(stem)) return `hooks/${stem}`;
+    if (DELETED_HOOK_STEMS.includes(stem)) {
+      return `hooks/${stem}`;
+    }
   }
 
-  if (webRelativePath.startsWith('app/lib/live-activity/')) return 'lib/live-activity';
-  if (webRelativePath.startsWith('app/lib/ble/') && !KEPT_BLE_FILES.has(webRelativePath)) return 'lib/ble';
+  if (webRelativePath.startsWith('app/lib/live-activity/')) {
+    return 'lib/live-activity';
+  }
+  if (webRelativePath.startsWith('app/lib/ble/') && !KEPT_BLE_FILES.has(webRelativePath)) {
+    return 'lib/ble';
+  }
 
   return null;
 }
@@ -307,12 +317,18 @@ function listSourceFiles(absoluteDir: string, collected: string[] = []): string[
   for (const entry of readdirSync(absoluteDir, { withFileTypes: true })) {
     const absolutePath = join(absoluteDir, entry.name);
     if (entry.isDirectory()) {
-      if (SKIPPED_DIR_NAMES.has(entry.name)) continue;
+      if (SKIPPED_DIR_NAMES.has(entry.name)) {
+        continue;
+      }
       listSourceFiles(absolutePath, collected);
       continue;
     }
-    if (isTestFile(entry.name)) continue;
-    if (SOURCE_EXTENSIONS.some((extension) => entry.name.endsWith(extension))) collected.push(absolutePath);
+    if (isTestFile(entry.name)) {
+      continue;
+    }
+    if (SOURCE_EXTENSIONS.some((extension) => entry.name.endsWith(extension))) {
+      collected.push(absolutePath);
+    }
   }
   return collected;
 }
@@ -328,9 +344,12 @@ function collectKeepRoots(): string[] {
       ...['(site)', '(marketing)', '(public-entity)'].map((group) => join(WEB_ROOT, 'app', group, routeDir)),
     ];
     const existingDirectories = candidates.filter((directory) => existsSync(directory));
-    if (existingDirectories.length === 0)
+    if (existingDirectories.length === 0) {
       throw new Error(`Keep root app/${routeDir} does not exist — update KEPT_ROUTE_DIRS.`);
-    for (const directory of existingDirectories) roots.push(...listSourceFiles(directory));
+    }
+    for (const directory of existingDirectories) {
+      roots.push(...listSourceFiles(directory));
+    }
   }
 
   for (const componentDir of KEPT_COMPONENT_DIRS) {
@@ -343,7 +362,9 @@ function collectKeepRoots(): string[] {
 
   for (const entryFile of KEPT_ENTRY_FILES) {
     const absolutePath = join(WEB_ROOT, entryFile);
-    if (!existsSync(absolutePath)) throw new Error(`Keep root ${entryFile} does not exist — update KEPT_ENTRY_FILES.`);
+    if (!existsSync(absolutePath)) {
+      throw new Error(`Keep root ${entryFile} does not exist — update KEPT_ENTRY_FILES.`);
+    }
     roots.push(absolutePath);
   }
 
@@ -357,7 +378,9 @@ function collectKeepRoots(): string[] {
 type ImportEdge = { specifier: string; line: number };
 
 function extractImports(absolutePath: string): ImportEdge[] {
-  if (!SOURCE_EXTENSIONS.some((extension) => absolutePath.endsWith(extension))) return [];
+  if (!SOURCE_EXTENSIONS.some((extension) => absolutePath.endsWith(extension))) {
+    return [];
+  }
 
   const sourceText = readFileSync(absolutePath, 'utf8');
   const sourceFile = ts.createSourceFile(
@@ -377,7 +400,9 @@ function extractImports(absolutePath: string): ImportEdge[] {
   const visit = (node: ts.Node) => {
     // `import x from '…'`, `import '…'`, `export … from '…'`
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
-      if (node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) record(node, node.moduleSpecifier.text);
+      if (node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+        record(node, node.moduleSpecifier.text);
+      }
     }
     // `dynamic(() => import('…'))`, `await import('…')`, `require('…')`
     else if (ts.isCallExpression(node)) {
@@ -391,7 +416,9 @@ function extractImports(absolutePath: string): ImportEdge[] {
     // `typeof import('…')` in type position
     else if (ts.isImportTypeNode(node)) {
       const { argument } = node;
-      if (ts.isLiteralTypeNode(argument) && ts.isStringLiteral(argument.literal)) record(node, argument.literal.text);
+      if (ts.isLiteralTypeNode(argument) && ts.isStringLiteral(argument.literal)) {
+        record(node, argument.literal.text);
+      }
     }
     ts.forEachChild(node, visit);
   };
@@ -406,24 +433,36 @@ function aliasToAbsolute(specifier: string, importerAbsolutePath: string): strin
     return resolve(dirname(importerAbsolutePath), specifier);
   }
   // Order matters: the specific aliases must win over the catch-all `@/`.
-  if (specifier.startsWith('@/lib/')) return join(WEB_ROOT, 'app', 'lib', specifier.slice('@/lib/'.length));
-  if (specifier.startsWith('@/c/')) return join(WEB_ROOT, 'app', 'components', specifier.slice('@/c/'.length));
-  if (specifier.startsWith('@/')) return join(WEB_ROOT, specifier.slice('@/'.length));
+  if (specifier.startsWith('@/lib/')) {
+    return join(WEB_ROOT, 'app', 'lib', specifier.slice('@/lib/'.length));
+  }
+  if (specifier.startsWith('@/c/')) {
+    return join(WEB_ROOT, 'app', 'components', specifier.slice('@/c/'.length));
+  }
+  if (specifier.startsWith('@/')) {
+    return join(WEB_ROOT, specifier.slice('@/'.length));
+  }
   return null; // bare package — outside packages/web
 }
 
 function resolveToFile(candidateBase: string): string | null {
-  if (existsSync(candidateBase) && statSync(candidateBase).isFile()) return candidateBase;
+  if (existsSync(candidateBase) && statSync(candidateBase).isFile()) {
+    return candidateBase;
+  }
 
   for (const extension of [...SOURCE_EXTENSIONS, ...ASSET_EXTENSIONS]) {
     const withExtension = `${candidateBase}${extension}`;
-    if (existsSync(withExtension) && statSync(withExtension).isFile()) return withExtension;
+    if (existsSync(withExtension) && statSync(withExtension).isFile()) {
+      return withExtension;
+    }
   }
 
   if (existsSync(candidateBase) && statSync(candidateBase).isDirectory()) {
     for (const extension of SOURCE_EXTENSIONS) {
       const indexFile = join(candidateBase, `index${extension}`);
-      if (existsSync(indexFile)) return indexFile;
+      if (existsSync(indexFile)) {
+        return indexFile;
+      }
     }
   }
 
@@ -432,7 +471,9 @@ function resolveToFile(candidateBase: string): string | null {
 
 function resolveSpecifier(specifier: string, importerAbsolutePath: string): string | null {
   const candidateBase = aliasToAbsolute(specifier, importerAbsolutePath);
-  if (candidateBase === null) return null;
+  if (candidateBase === null) {
+    return null;
+  }
   return resolveToFile(candidateBase);
 }
 
@@ -459,7 +500,9 @@ function findViolations(): Violation[] {
 
     for (const edge of extractImports(importerAbsolutePath)) {
       const targetAbsolutePath = resolveSpecifier(edge.specifier, importerAbsolutePath);
-      if (targetAbsolutePath === null) continue;
+      if (targetAbsolutePath === null) {
+        continue;
+      }
 
       const targetRelativePath = toWebRelative(targetAbsolutePath);
       const label = deleteSetLabel(targetRelativePath);
@@ -475,7 +518,9 @@ function findViolations(): Violation[] {
         continue;
       }
 
-      if (visited.has(targetAbsolutePath)) continue;
+      if (visited.has(targetAbsolutePath)) {
+        continue;
+      }
       visited.add(targetAbsolutePath);
       queue.push(targetAbsolutePath);
     }

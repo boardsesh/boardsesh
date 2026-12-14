@@ -107,9 +107,12 @@ const transferRedirect = (transferToken: string, nextPath: string) =>
 async function canonicalNativeCallback(request: NextRequest, nextPath: string): Promise<Response> {
   const { serverBrowserSession } = await import('@/app/lib/auth/server-browser-session.server');
   const resolved = await serverBrowserSession({ method: 'GET' });
-  if (!resolved || resolved.kind === 'legacy')
+  if (!resolved || resolved.kind === 'legacy') {
     return deepLinkRedirect(`${NATIVE_OAUTH_CALLBACK_SCHEME}?error=session_unavailable`);
-  if (resolved.kind === 'signed-out') return deepLinkRedirect(`${NATIVE_OAUTH_CALLBACK_SCHEME}?error=session_missing`);
+  }
+  if (resolved.kind === 'signed-out') {
+    return deepLinkRedirect(`${NATIVE_OAUTH_CALLBACK_SCHEME}?error=session_missing`);
+  }
   const { session } = resolved;
   // Outside the `try`: an authority outage reading the cookie is `session_unavailable` (GET's catch).
   const twin = await capturePresentedWebCredential(request);
@@ -120,10 +123,13 @@ async function canonicalNativeCallback(request: NextRequest, nextPath: string): 
   try {
     let creationProof: CreationProof | undefined;
     if (twin) {
-      if (!process.env.NEXTAUTH_SECRET) throw new Error('Source credential unavailable');
+      if (!process.env.NEXTAUTH_SECRET) {
+        throw new Error('Source credential unavailable');
+      }
       const claims = await decode({ token: twin.credential, secret: process.env.NEXTAUTH_SECRET });
-      if (claims?.sub !== session.userId || claims.authSessionId !== session.authSessionId)
+      if (claims?.sub !== session.userId || claims.authSessionId !== session.authSessionId) {
         throw new Error('Legacy cookie names another login');
+      }
       creationProof = claims.nativeOAuthCreationProof;
     }
     const credentialProof = webCredentialProofSchema.parse({
@@ -153,8 +159,12 @@ async function nativeCallback(request: NextRequest) {
   const rawMode = process.env[BROWSER_SESSION_MODE_ENV];
   if (rawMode !== undefined && rawMode !== '' && rawMode !== 'legacy') {
     const browserSession = browserSessionRouteMode();
-    if (browserSession.kind === 'unavailable') throw new CredentialAuthorityUnavailable();
-    if (browserSession.kind === 'better-auth') return canonicalNativeCallback(request, nextPath);
+    if (browserSession.kind === 'unavailable') {
+      throw new CredentialAuthorityUnavailable();
+    }
+    if (browserSession.kind === 'better-auth') {
+      return canonicalNativeCallback(request, nextPath);
+    }
   }
   const session = await getAdmittedServerSession();
   if (!session?.user?.id) {
@@ -170,10 +180,13 @@ async function nativeCallback(request: NextRequest) {
     let credentialProof: WebCredentialProof | undefined;
     if (webCredentialProofMode(process.env) === 'required') {
       const raw = await getAdmittedRawServerToken();
-      if (!raw || !process.env.NEXTAUTH_SECRET) throw new Error('Source credential unavailable');
+      if (!raw || !process.env.NEXTAUTH_SECRET) {
+        throw new Error('Source credential unavailable');
+      }
       const claims = await decode({ token: raw, secret: process.env.NEXTAUTH_SECRET });
-      if (claims?.sub !== session.user.id || claims.authSessionId !== session.authSessionId)
+      if (claims?.sub !== session.user.id || claims.authSessionId !== session.authSessionId) {
         throw new Error('Source credential changed');
+      }
       credentialProof = webCredentialProofSchema.parse({
         version: 1,
         userId: claims.sub,

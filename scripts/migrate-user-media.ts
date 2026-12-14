@@ -66,14 +66,18 @@ type BucketClient = Readonly<{ client: S3Client; bucket: string; label: string }
 
 function readEnv(name: string): string | undefined {
   const raw = process.env[name];
-  if (typeof raw !== 'string') return undefined;
+  if (typeof raw !== 'string') {
+    return undefined;
+  }
   const trimmed = raw.trim();
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
 function requireEnv(name: string): string {
   const value = readEnv(name);
-  if (!value) throw new Error(`Missing required environment variable: ${name}`);
+  if (!value) {
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
   return value;
 }
 
@@ -125,7 +129,9 @@ async function listAll(
         }),
       );
       for (const object of response.Contents ?? []) {
-        if (object.Key) objects.push({ key: object.Key, size: object.Size ?? 0 });
+        if (object.Key) {
+          objects.push({ key: object.Key, size: object.Size ?? 0 });
+        }
       }
       continuationToken = response.IsTruncated ? response.NextContinuationToken : undefined;
     } while (continuationToken);
@@ -168,7 +174,9 @@ async function copyObject(
       const object: GetObjectCommandOutput = await source.client.send(
         new GetObjectCommand({ Bucket: source.bucket, Key: key }),
       );
-      if (!object.Body) throw new Error(`Source object has no body: ${key}`);
+      if (!object.Body) {
+        throw new Error(`Source object has no body: ${key}`);
+      }
 
       // ContentLength from the GetObject response is authoritative at read
       // time; the listing's size may be stale if the object was rewritten.
@@ -201,7 +209,9 @@ async function copyObject(
       // the one this attempt opened first, or its socket stays held until GC.
       unconsumedSourceStream?.destroy();
       unconsumedSourceStream = null;
-      if (attempt === MAX_COPY_ATTEMPTS || !isRetryableStorageError(error)) break;
+      if (attempt === MAX_COPY_ATTEMPTS || !isRetryableStorageError(error)) {
+        break;
+      }
       await sleep(calculatePublicValidationDelay(attempt));
     }
   }
@@ -224,7 +234,9 @@ async function withConcurrency<T>(
     while (true) {
       const index = nextIndex;
       nextIndex += 1;
-      if (index >= items.length) return;
+      if (index >= items.length) {
+        return;
+      }
       await worker(items[index]);
     }
   });
@@ -251,7 +263,9 @@ function parseOptions(argv: readonly string[]): Options {
     const argument = argv[index];
     const readValue = (): string => {
       const value = argv[index + 1];
-      if (value === undefined) throw new Error(`${argument} requires a value`);
+      if (value === undefined) {
+        throw new Error(`${argument} requires a value`);
+      }
       index += 1;
       return value;
     };
@@ -265,18 +279,23 @@ function parseOptions(argv: readonly string[]): Options {
         break;
       case '--only': {
         const value = readValue();
-        if (value !== 'media' && value !== 'private') throw new Error(`--only must be 'media' or 'private'`);
+        if (value !== 'media' && value !== 'private') {
+          throw new Error(`--only must be 'media' or 'private'`);
+        }
         onlyDestination = value;
         break;
       }
       case '--rate':
         rate = Number(readValue());
-        if (!Number.isFinite(rate) || rate <= 0) throw new Error('--rate must be a positive number');
+        if (!Number.isFinite(rate) || rate <= 0) {
+          throw new Error('--rate must be a positive number');
+        }
         break;
       case '--concurrency':
         concurrency = Number(readValue());
-        if (!Number.isInteger(concurrency) || concurrency <= 0)
+        if (!Number.isInteger(concurrency) || concurrency <= 0) {
           throw new Error('--concurrency must be a positive integer');
+        }
         break;
       default:
         throw new Error(`Unknown argument: ${argument}`);
@@ -297,7 +316,9 @@ function parseOptions(argv: readonly string[]): Options {
 /** Prefixes to list at a destination, so a scoped run doesn't page the whole bucket. */
 function destinationPrefixes(destination: MigrationDestination, filters: readonly string[]): string[] {
   const routed = MIGRATION_ROUTES.filter((route) => route.destination === destination).map((route) => route.prefix);
-  if (filters.length === 0) return routed;
+  if (filters.length === 0) {
+    return routed;
+  }
   // Keep any route the filter touches, in either direction, so a filter that is
   // narrower than a route ("avatars/ab") and one that is broader both work.
   return routed.filter((prefix) => filters.some((filter) => prefix.startsWith(filter) || filter.startsWith(prefix)));
@@ -346,9 +367,13 @@ async function main(): Promise<void> {
 
   const destinationObjects: Record<MigrationDestination, ObjectSummary[]> = { media: [], private: [] };
   for (const destination of ['media', 'private'] as const) {
-    if (options.onlyDestination && destination !== options.onlyDestination) continue;
+    if (options.onlyDestination && destination !== options.onlyDestination) {
+      continue;
+    }
     const prefixes = destinationPrefixes(destination, options.prefixFilters);
-    if (prefixes.length === 0) continue;
+    if (prefixes.length === 0) {
+      continue;
+    }
     console.log(`Listing ${destinations[destination].label} …`);
     destinationObjects[destination] = await listAll(destinations[destination], destinationLimiter, prefixes);
     console.log(`  ${destinationObjects[destination].length} objects`);
@@ -359,7 +384,9 @@ async function main(): Promise<void> {
     reportVerification(verification);
     // The cutover runbook gates on this command. Returning 0 with missing
     // objects would let an incomplete migration read as a clean one.
-    if (verification.problems.length > 0 || verification.unroutable.length > 0) process.exit(1);
+    if (verification.problems.length > 0 || verification.unroutable.length > 0) {
+      process.exit(1);
+    }
     return;
   }
 
@@ -369,8 +396,12 @@ async function main(): Promise<void> {
     // Fail before a single byte moves. An unrecognised prefix might be private
     // data, and the media bucket becomes world-readable in PR 2.
     console.error(`\nABORTING: ${plan.unroutable.length} key(s) match no route in MIGRATION_ROUTES:`);
-    for (const key of plan.unroutable.slice(0, 20)) console.error(`  ${key}`);
-    if (plan.unroutable.length > 20) console.error(`  … and ${plan.unroutable.length - 20} more`);
+    for (const key of plan.unroutable.slice(0, 20)) {
+      console.error(`  ${key}`);
+    }
+    if (plan.unroutable.length > 20) {
+      console.error(`  … and ${plan.unroutable.length - 20} more`);
+    }
     console.error('\nAdd a route in scripts/lib/object-store-migration.ts, then re-run.');
     process.exit(1);
   }
@@ -418,14 +449,20 @@ async function main(): Promise<void> {
   console.log(`\nCopied ${copied} objects (${formatBytes(copiedBytes)}). Verifying …`);
   const afterObjects: Record<MigrationDestination, ObjectSummary[]> = { media: [], private: [] };
   for (const destination of ['media', 'private'] as const) {
-    if (options.onlyDestination && destination !== options.onlyDestination) continue;
+    if (options.onlyDestination && destination !== options.onlyDestination) {
+      continue;
+    }
     const prefixes = destinationPrefixes(destination, options.prefixFilters);
-    if (prefixes.length === 0) continue;
+    if (prefixes.length === 0) {
+      continue;
+    }
     afterObjects[destination] = await listAll(destinations[destination], destinationLimiter, prefixes);
   }
   const verification = verifyMigration(sourceObjects, afterObjects, options);
   reportVerification(verification, { copied, copiedBytes, durationMs: Date.now() - startedAt, plan: plan.byPrefix });
-  if (verification.problems.length > 0 || verification.unroutable.length > 0) process.exit(1);
+  if (verification.problems.length > 0 || verification.unroutable.length > 0) {
+    process.exit(1);
+  }
 }
 
 /**
@@ -448,9 +485,13 @@ async function runReverse(
   let outstanding = 0;
 
   for (const destination of ['media', 'private'] as const) {
-    if (options.onlyDestination && destination !== options.onlyDestination) continue;
+    if (options.onlyDestination && destination !== options.onlyDestination) {
+      continue;
+    }
     const prefixes = destinationPrefixes(destination, options.prefixFilters);
-    if (prefixes.length === 0) continue;
+    if (prefixes.length === 0) {
+      continue;
+    }
 
     // `destinationPrefixes` widens a narrow filter up to whole routes so the
     // listing is a valid S3 prefix, which means it can return keys the filter
@@ -468,7 +509,9 @@ async function runReverse(
     const missing = objects.filter((object) => legacySizes.get(object.key) !== object.size);
     outstanding += missing.length;
     console.log(`  ${destination}: ${missing.length} object(s) to restore of ${objects.length}`);
-    if (readOnly || missing.length === 0) continue;
+    if (readOnly || missing.length === 0) {
+      continue;
+    }
 
     await withConcurrency(missing, options.concurrency, async (object) => {
       await copyObject(destinations[destination], legacy, object.key, r2Limiter, legacyLimiter);
@@ -478,7 +521,9 @@ async function runReverse(
   if (options.verifyOnly) {
     console.log(`\nVerification (reverse): ${outstanding} object(s) not yet back in ${legacy.label}.`);
     console.log(`\nSUMMARY ${JSON.stringify({ direction: 'reverse', outstanding })}`);
-    if (outstanding > 0) process.exit(1);
+    if (outstanding > 0) {
+      process.exit(1);
+    }
     return;
   }
   console.log(options.dryRun ? '\nDry run: nothing restored.' : '\nRestore complete.');

@@ -19,12 +19,16 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const OUTPUT = path.join(ROOT, 'packages/board-constants/src/generated/woods-hold-positions-data.ts');
 
 export function calibratedWoodsPositions(calibration: WoodsArtCalibration) {
-  if (calibration.rowY.length !== calibration.occupiedRows.length) throw new Error('Woods row counts disagree');
+  if (calibration.rowY.length !== calibration.occupiedRows.length) {
+    throw new Error('Woods row counts disagree');
+  }
   const positions: Record<number, readonly [number, number]> = {};
   const occupiedHoldIds: number[] = [];
   let placementId = 0;
   for (const [rowIndex, occupiedRow] of calibration.occupiedRows.entries()) {
-    if (!/^[01]+$/.test(occupiedRow)) throw new Error(`Invalid Woods occupancy row ${rowIndex}`);
+    if (!/^[01]+$/.test(occupiedRow)) {
+      throw new Error(`Invalid Woods occupancy row ${rowIndex}`);
+    }
     const sparse = occupiedRow.length < calibration.denseColumns;
     const sparseColumns = (calibration.denseColumns + 1) / 2;
     if (![calibration.denseColumns, sparseColumns, sparseColumns - 1].includes(occupiedRow.length)) {
@@ -42,7 +46,9 @@ export function calibratedWoodsPositions(calibration: WoodsArtCalibration) {
         Number((x / calibration.width).toFixed(5)),
         Number((y / calibration.height).toFixed(5)),
       ];
-      if (occupiedRow[column] === '1') occupiedHoldIds.push(placementId);
+      if (occupiedRow[column] === '1') {
+        occupiedHoldIds.push(placementId);
+      }
       placementId += 1;
     }
   }
@@ -90,7 +96,9 @@ async function main() {
           }
         }
       }
-      if (substance === 0) throw new Error(`Woods ${size} occupied placement ${placementId} sits on bare wall`);
+      if (substance === 0) {
+        throw new Error(`Woods ${size} occupied placement ${placementId} sits on bare wall`);
+      }
     }
     positionBlocks.push(
       `  '${size}': {\n${Object.entries(positions)
@@ -100,7 +108,9 @@ async function main() {
     ownershipBlocks.push(
       `  '${size}': [\n${occupiedHoldIds
         .reduce<string[]>((lines, placementId, index) => {
-          if (index === 0 || lines[lines.length - 1].length + String(placementId).length + 1 > 120) lines.push('    ');
+          if (index === 0 || lines[lines.length - 1].length + String(placementId).length + 1 > 120) {
+            lines.push('    ');
+          }
           lines[lines.length - 1] += `${placementId}, `;
           return lines;
         }, [])
@@ -144,8 +154,9 @@ ${ownershipBlocks.join('\n')}
 };
 `;
   if (check) {
-    if (readFileSync(OUTPUT, 'utf8') !== output)
+    if (readFileSync(OUTPUT, 'utf8') !== output) {
       throw new Error('Woods positions are stale; run vp run generate:woods-hold-positions');
+    }
   } else if (!reportDirectory) {
     writeFileSync(OUTPUT, output);
   }

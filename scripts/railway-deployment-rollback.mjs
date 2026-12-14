@@ -122,7 +122,9 @@ function requireSafeId(rawId, label) {
   const id = String(rawId ?? '')
     .trim()
     .toLowerCase();
-  if (!SAFE_ID.test(id)) throw new Error(`${label} must be a Railway UUID`);
+  if (!SAFE_ID.test(id)) {
+    throw new Error(`${label} must be a Railway UUID`);
+  }
   return id;
 }
 
@@ -344,7 +346,9 @@ async function readWebRollbackBaseline({
 }) {
   const serviceId = requireSafeId(rawServiceId, 'RAILWAY_SERVICE_ID');
   const expectedImage = normalizeExpectedImage(rawExpectedImage);
-  if (!String(token ?? '').trim()) throw new Error('RAILWAY_TOKEN is required');
+  if (!String(token ?? '').trim()) {
+    throw new Error('RAILWAY_TOKEN is required');
+  }
   const options = { fetchImpl, token, readJson };
   const scope = { ...(await queryProjectScope(options)), serviceId };
   const { active, latest, configuredImage } = await queryServiceInstanceState({
@@ -353,13 +357,16 @@ async function readWebRollbackBaseline({
     operation: 'web service instance',
   });
   const deployments = await queryServiceDeployments({ ...options, scope, operation: 'web deployment list' });
-  if (configuredImage !== expectedImage)
+  if (configuredImage !== expectedImage) {
     throw new Error('Railway configured web source image disagrees with EXPECTED_IMAGE');
+  }
   if (active.length !== 1 || active[0].status !== 'SUCCESS' || active[0].canRollback !== true) {
     throw new Error('Expected exactly one active, rollback-capable successful web deployment');
   }
   const serving = active[0];
-  if (serving.image !== expectedImage) throw new Error('Railway running web image disagrees with EXPECTED_IMAGE');
+  if (serving.image !== expectedImage) {
+    throw new Error('Railway running web image disagrees with EXPECTED_IMAGE');
+  }
   if (deployments.some(({ status }) => ACTIVE_STATUSES.has(status) || status === 'SLEEPING' || status === 'REMOVING')) {
     throw new Error('Railway web deployment list is not quiet');
   }
@@ -391,7 +398,9 @@ async function readWithRetries({ read, maxConsecutiveReadErrors, pollIntervalMs,
     try {
       return await read();
     } catch (error) {
-      if (!(error instanceof RailwayReadError) || attempt === maxConsecutiveReadErrors) throw error;
+      if (!(error instanceof RailwayReadError) || attempt === maxConsecutiveReadErrors) {
+        throw error;
+      }
       await sleepImpl(pollIntervalMs);
     }
   }
@@ -548,7 +557,9 @@ async function rollbackDeployment({
   if (expectedCurrentDeploymentId === targetDeploymentId) {
     throw new Error('EXPECTED_CURRENT_DEPLOYMENT_ID must differ from TARGET_DEPLOYMENT_ID');
   }
-  if (!String(token ?? '').trim()) throw new Error('RAILWAY_TOKEN is required');
+  if (!String(token ?? '').trim()) {
+    throw new Error('RAILWAY_TOKEN is required');
+  }
   requireBoundedInteger(maxConsecutiveReadErrors, 'maxConsecutiveReadErrors', 10);
   requireBoundedInteger(maxPollAttempts, 'maxPollAttempts', 360);
   requireBoundedInteger(pollIntervalMs, 'pollIntervalMs', 60_000);
@@ -703,9 +714,13 @@ async function rollbackDeployment({
         throw new Error('Railway rollback deployment returned an unsafe status transition');
       }
     } catch (error) {
-      if (!(error instanceof RailwayReadError)) throw error;
+      if (!(error instanceof RailwayReadError)) {
+        throw error;
+      }
       consecutiveReadErrors += 1;
-      if (consecutiveReadErrors >= maxConsecutiveReadErrors) throw error;
+      if (consecutiveReadErrors >= maxConsecutiveReadErrors) {
+        throw error;
+      }
     }
 
     await sleepImpl(pollIntervalMs);
@@ -715,7 +730,9 @@ async function rollbackDeployment({
 }
 
 function appendRollbackOutput(outputPath, deploymentId, appendFile = appendFileSync) {
-  if (!outputPath) return;
+  if (!outputPath) {
+    return;
+  }
   appendFile(outputPath, `rollback_deployment_id=${requireSafeId(deploymentId, 'rollback deployment ID')}\n`, 'utf8');
 }
 

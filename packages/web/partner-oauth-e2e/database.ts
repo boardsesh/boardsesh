@@ -109,12 +109,16 @@ async function main(): Promise<void> {
   try {
     if (command === 'seed') {
       const [developerId, climberId] = userIds;
-      if (!developerId || !climberId) throw new Error('seed needs a developer id and a climber id.');
+      if (!developerId || !climberId) {
+        throw new Error('seed needs a developer id and a climber id.');
+      }
       const result = await seed(sql, developerId, climberId, options.has('--deliverable-developer'));
       console.info(`${SEED_OUTPUT_PREFIX}${JSON.stringify(result)}`);
     } else if (command === 'cleanup') {
       // The users rows cascade into credentials, ticks, the app, its connection and every token.
-      if (userIds.length > 0) await sql`DELETE FROM users WHERE id IN ${sql(userIds)}`;
+      if (userIds.length > 0) {
+        await sql`DELETE FROM users WHERE id IN ${sql(userIds)}`;
+      }
     } else {
       throw new Error(`Unknown command ${command ?? '(none)'}; use seed or cleanup.`);
     }

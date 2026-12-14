@@ -439,9 +439,15 @@ describe('useProfileData', () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     mockRequest.mockImplementation(async (request: { document: unknown }) => {
       const query = request.document;
-      if (query === GET_USER_TICKS) throw new Error('ticks boom');
-      if (query === GET_USER_PROFILE_STATS) throw new Error('stats boom');
-      if (query === GET_USER_CLIMB_PERCENTILE) throw new Error('percentile boom');
+      if (query === GET_USER_TICKS) {
+        throw new Error('ticks boom');
+      }
+      if (query === GET_USER_PROFILE_STATS) {
+        throw new Error('stats boom');
+      }
+      if (query === GET_USER_CLIMB_PERCENTILE) {
+        throw new Error('percentile boom');
+      }
       return {};
     });
     vi.mocked(fetch).mockImplementation(async () =>

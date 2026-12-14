@@ -58,21 +58,29 @@ function fixture(options: {
         : JSON.stringify({ CFBundleShortVersionString: options.nativeVersion }),
     );
   }
-  if (options.release) writeFileSync(join(appPath, 'main.jsbundle'), 'fixture embedded JS');
+  if (options.release) {
+    writeFileSync(join(appPath, 'main.jsbundle'), 'fixture embedded JS');
+  }
   commands.mockImplementation((binary: string, args: readonly string[]) => {
     if (binary === 'plutil') {
       // Plist extraction is mocked at the command boundary; fixtures stay portable.
       const plist: unknown = JSON.parse(readFileSync(args.at(-1)!, 'utf8'));
       const extracted = (plist as Record<string, unknown>)[args[1]];
-      if (typeof extracted !== 'string') throw new Error('No string plist field');
+      if (typeof extracted !== 'string') {
+        throw new Error('No string plist field');
+      }
       return extracted;
     }
-    if (binary === 'xcrun' && args[0] === 'dwarfdump')
+    if (binary === 'xcrun' && args[0] === 'dwarfdump') {
       return 'UUID: 00000000-0000-0000-0000-000000000001 (arm64) fixture';
+    }
     if (binary === 'xcrun' && args[0] === 'simctl') {
-      if (args[1] === 'list')
+      if (args[1] === 'list') {
         return JSON.stringify({ devices: { runtime: [{ udid: simulatorUdid, name: 'Fixture', state: 'Booted' }] } });
-      if (args[1] === 'get_app_container') return appPath;
+      }
+      if (args[1] === 'get_app_container') {
+        return appPath;
+      }
       return '';
     }
     throw new Error(`Unexpected command: ${binary}`);
@@ -94,7 +102,9 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 describe('cached Debug simulator RN preflight', () => {

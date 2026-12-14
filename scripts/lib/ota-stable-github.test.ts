@@ -47,7 +47,9 @@ function mockClient(responses: Record<string, unknown>) {
     const matched = Object.entries(responses).find(([suffix]) =>
       suffix.includes('?') ? `${pathname}${request.search}`.endsWith(suffix) : pathname.endsWith(suffix),
     );
-    if (!matched) throw new Error(`Unexpected API request: ${pathname}`);
+    if (!matched) {
+      throw new Error(`Unexpected API request: ${pathname}`);
+    }
     return new Response(JSON.stringify(matched[1]));
   });
   return {
@@ -158,8 +160,10 @@ function failedJobs(runId: number, command = 'tick') {
       'Run actions/checkout@' + 'a'.repeat(40),
       'Run actions/setup-node@' + 'b'.repeat(40),
     ];
-    if (name === 'resolve') return jobInput(runId, name, ['Set up job', 'Resolve command', 'Complete job']);
-    if (command === 'prepare' && name === 'prepare')
+    if (name === 'resolve') {
+      return jobInput(runId, name, ['Set up job', 'Resolve command', 'Complete job']);
+    }
+    if (command === 'prepare' && name === 'prepare') {
       return jobInput(runId, name, [
         ...commonSteps,
         'Restore trusted checkpoint and source deployment',
@@ -168,7 +172,8 @@ function failedJobs(runId: number, command = 'tick') {
         'Retain frozen candidate',
         'Complete job',
       ]);
-    if (command === 'prepare' && name === 'qualify')
+    }
+    if (command === 'prepare' && name === 'qualify') {
       return jobInput(runId, name, [
         ...commonSteps,
         'Run actions/download-artifact@' + 'c'.repeat(40),
@@ -178,7 +183,8 @@ function failedJobs(runId: number, command = 'tick') {
         'Check qualified candidate without waiting for cron',
         'Complete job',
       ]);
-    if (command !== 'prepare' && name === 'tick')
+    }
+    if (command !== 'prepare' && name === 'tick') {
       return jobInput(runId, name, [
         ...commonSteps,
         'Restore trusted checkpoint and its exact candidate',
@@ -189,6 +195,7 @@ function failedJobs(runId: number, command = 'tick') {
         'Post Run actions/checkout@' + 'a'.repeat(40),
         'Complete job',
       ]);
+    }
     return jobInput(runId, name);
   });
 }

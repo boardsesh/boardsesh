@@ -91,7 +91,9 @@ describe('the declaration', () => {
   });
 
   it('keeps the long-lived pr- branches out of the preview pattern, and inside the surfing glob', () => {
-    for (const branch of desiredOtaState.branches) expect(PREVIEW_BRANCH_PATTERN.test(branch.name)).toBe(false);
+    for (const branch of desiredOtaState.branches) {
+      expect(PREVIEW_BRANCH_PATTERN.test(branch.name)).toBe(false);
+    }
     expect(PREVIEW_BRANCH_PATTERN.test('pr-123')).toBe(true);
     expect(PREVIEW_BRANCH_PATTERN.test('pr-0')).toBe(false);
     expect(EARLY_UPDATES_BRANCH.startsWith('pr-')).toBe(true);
@@ -351,7 +353,9 @@ describe('buildOtaPlan', () => {
     const kinds = new Set(
       [inSync(), empty].flatMap((live) => buildOtaPlan(desiredOtaState, live).changes.map((change) => change.kind)),
     );
-    for (const kind of kinds) expect(kind).toMatch(/^(create|protect|map|set)-/);
+    for (const kind of kinds) {
+      expect(kind).toMatch(/^(create|protect|map|set)-/);
+    }
   });
 
   it('reads rollouts for declared branches that exist and for whatever the channel serves', () => {
@@ -411,7 +415,9 @@ function statefulServer(initial: {
   for (const name of ['production', 'pr-beta', 'pr-staging', STABLE_CANDIDATE_BRANCH]) {
     routes[`PUT ${FAKE_APP}/branches/${name}/protection`] = () => {
       const refusal = initial.refuseProtection?.[name];
-      if (refusal) return refusal;
+      if (refusal) {
+        return refusal;
+      }
       protectedBranches.add(name);
       return { status: 204 };
     };
@@ -577,7 +583,9 @@ describe('a server without the declared channel', () => {
         return { status: 204 };
       },
       [`PUT ${FAKE_APP}/channels/production/branch-surfing`]: (request) => {
-        if (!channel) return { status: 404 };
+        if (!channel) {
+          return { status: 404 };
+        }
         channel = { ...channel, branchSurfing: request.body as { enabled: boolean; pattern: string } };
         return { status: 204 };
       },
@@ -796,7 +804,9 @@ describe('reading the server', () => {
   it('retries a failed read and then succeeds', async () => {
     let failures = 2;
     const read = vi.fn(async () => {
-      if (failures-- > 0) throw new Error('HTTP 502');
+      if (failures-- > 0) {
+        throw new Error('HTTP 502');
+      }
       return 'state';
     });
     await expect(withReadRetries(read, { delayMs: 0 })).resolves.toBe('state');

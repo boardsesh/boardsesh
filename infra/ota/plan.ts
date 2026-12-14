@@ -110,12 +110,16 @@ export function assertDeclarable(desired: OtaDesiredState): void {
       // until someone ran the proof.
       throw new Error(`Branch "${branch.name}" is the rollout-proof scratch branch and cannot be declared.`);
     }
-    if (declared.has(branch.name)) throw new Error(`Branch "${branch.name}" is declared twice.`);
+    if (declared.has(branch.name)) {
+      throw new Error(`Branch "${branch.name}" is declared twice.`);
+    }
     declared.add(branch.name);
   }
   const channels = new Set<string>();
   for (const channel of desired.channels) {
-    if (channels.has(channel.name)) throw new Error(`Channel "${channel.name}" is declared twice.`);
+    if (channels.has(channel.name)) {
+      throw new Error(`Channel "${channel.name}" is declared twice.`);
+    }
     channels.add(channel.name);
     if (!declared.has(channel.branch)) {
       throw new Error(`Channel "${channel.name}" maps to "${channel.branch}", which is not a declared branch.`);
@@ -140,7 +144,9 @@ export function branchesNeedingRolloutRead(
   const wanted = new Set(desired.branches.map((branch) => branch.name));
   for (const channel of desired.channels) {
     const mapped = live.channels.find((candidate) => candidate.name === channel.name)?.branchName;
-    if (mapped) wanted.add(mapped);
+    if (mapped) {
+      wanted.add(mapped);
+    }
   }
   return [...wanted].filter((branch) => existing.has(branch)).sort();
 }
@@ -276,7 +282,9 @@ export function buildOtaPlan(desired: OtaDesiredState, live: OtaLiveState): OtaP
       );
     }
   }
-  for (const rollout of live.updateRollouts) plan.reports.push(describeRollout(rollout));
+  for (const rollout of live.updateRollouts) {
+    plan.reports.push(describeRollout(rollout));
+  }
 
   return plan;
 }

@@ -24,13 +24,21 @@ export function isProviderOAuthRequest(pathname: string, route: readonly string[
  * whose `=` is not its first character. A missing or empty header passes.
  */
 export function isAcceptableProviderOAuthCookieHeader(header: string | null): boolean {
-  if (!header) return true;
-  if (Buffer.byteLength(header) > MAX_COOKIE_HEADER_BYTES) return false;
+  if (!header) {
+    return true;
+  }
+  if (Buffer.byteLength(header) > MAX_COOKIE_HEADER_BYTES) {
+    return false;
+  }
   for (let index = 0; index < header.length; index++) {
     const code = header.charCodeAt(index);
-    if ((code < 32 && code !== 9) || code === 127) return false;
+    if ((code < 32 && code !== 9) || code === 127) {
+      return false;
+    }
   }
   const segments = header.split(';');
-  if (segments.length > MAX_COOKIE_HEADER_SEGMENTS) return false;
+  if (segments.length > MAX_COOKIE_HEADER_SEGMENTS) {
+    return false;
+  }
   return segments.every((segment) => !segment.trim() || segment.indexOf('=') > 0);
 }

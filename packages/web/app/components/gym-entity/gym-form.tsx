@@ -105,7 +105,9 @@ export default function GymForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submittingRef.current) return;
+    if (submittingRef.current) {
+      return;
+    }
     submittingRef.current = true;
     setIsSubmitting(true);
 

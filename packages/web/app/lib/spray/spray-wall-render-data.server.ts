@@ -132,7 +132,9 @@ export const fetchSprayWallPageData = cache(async (wallUuid: string): Promise<Sp
     'sprayWallRenderData',
   );
   const renderData = data?.sprayWallRenderData;
-  if (!renderData) return null;
+  if (!renderData) {
+    return null;
+  }
 
   return {
     versionNumber: renderData.versionNumber,
@@ -176,8 +178,12 @@ export const fetchSprayWallPageData = cache(async (wallUuid: string): Promise<Sp
  * `/api/v1/spray-walls/{uuid}/photo` mints a fresh signature per image fetch.
  */
 export function resolveSprayPhotoUrl(pageData: SprayWallPageData, isPublicWall: boolean): string | null {
-  if (isPublicWall) return pageData.wall.publicPhotoUrl;
-  if (!pageData.photo.url) return null;
+  if (isPublicWall) {
+    return pageData.wall.publicPhotoUrl;
+  }
+  if (!pageData.photo.url) {
+    return null;
+  }
   return `/api/v1/spray-walls/${encodeURIComponent(pageData.wall.uuid)}/photo`;
 }
 
@@ -234,7 +240,9 @@ export const fetchSprayWallArtChoice = cache(
     try {
       const look = await readSprayWallQuery<SprayWallLookResponse>(GET_SPRAY_WALL_LOOK, wallUuid, 'sprayWall look');
       const background = generatedBackground(look?.sprayWall?.renderSettings?.background);
-      if (!background) return null;
+      if (!background) {
+        return null;
+      }
 
       const data = await readSprayWallQuery<SprayWallArtResponse>(GET_SPRAY_WALL_ART, wallUuid, 'sprayWallArt', {
         version: versionNumber,
@@ -258,7 +266,9 @@ export const fetchSprayWallArtChoice = cache(
  * same for a public wall: there is no public copy of the art.
  */
 export function resolveSprayArtUrl(wallUuid: string, art: SprayWallArtChoice | null): string | null {
-  if (!art) return null;
+  if (!art) {
+    return null;
+  }
   return `/api/v1/spray-walls/${encodeURIComponent(wallUuid)}/photo?look=${art.background}`;
 }
 
@@ -269,6 +279,8 @@ export function resolveSprayArtUrl(wallUuid: string, art: SprayWallArtChoice | n
 export async function fetchSprayWallArtImageUrl(wallUuid: string, look: GeneratedBackground): Promise<string | null> {
   const data = await readSprayWallQuery<SprayWallArtResponse>(GET_SPRAY_WALL_ART, wallUuid, 'sprayWallArt');
   const art = data?.sprayWallArt;
-  if (!art || art.status !== 'READY') return null;
+  if (!art || art.status !== 'READY') {
+    return null;
+  }
   return (look === 'wall-crop' ? art.crop?.url : art.cutout?.url) ?? null;
 }

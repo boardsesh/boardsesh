@@ -155,7 +155,9 @@ describe('SiteFooter', () => {
     const nav = container.querySelector('nav');
     expect(nav).toBeTruthy();
     expect(nav?.getAttribute('aria-label')).toBe(tFromCatalog('common', 'footer.navLabel'));
-    for (const path of FOOTER_PATHS) expect(nav?.querySelector(`a[href="${path}"]`)).toBeTruthy();
+    for (const path of FOOTER_PATHS) {
+      expect(nav?.querySelector(`a[href="${path}"]`)).toBeTruthy();
+    }
   });
 
   it('groups the links under headings so twelve of them stay scannable', () => {

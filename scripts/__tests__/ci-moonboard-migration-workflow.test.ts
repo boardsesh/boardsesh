@@ -40,7 +40,9 @@ describe('once-off MoonBoard CI coverage', () => {
     });
     expect(step.run).toContain('createdb "$PGDATABASE"');
     expect(step.run).toContain('vp exec node --import tsx --test');
-    for (const suite of suites) expect(step.run).toContain(suite);
+    for (const suite of suites) {
+      expect(step.run).toContain(suite);
+    }
     expect(step.run).not.toContain('--changed');
     expect(step.run).not.toContain('SKIP');
   });

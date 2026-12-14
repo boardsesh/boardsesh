@@ -140,7 +140,9 @@ async function fetchClimbFromDb(
       ),
     );
     const row = result[0];
-    if (!row) throw new ClimbRowMissingError(requestedClimbUuid);
+    if (!row) {
+      throw new ClimbRowMissingError(requestedClimbUuid);
+    }
     return {
       ...row,
       difficulty: getGradeLabel(row.difficulty_id),
@@ -175,7 +177,9 @@ async function cachedClimbFetch(
       tags: [`climb-${climbUuid}`],
     })(boardName, layoutId, angle, climbUuid);
   } catch (error) {
-    if (error instanceof ClimbRowMissingError) return null;
+    if (error instanceof ClimbRowMissingError) {
+      return null;
+    }
     throw error;
   }
 }
@@ -222,7 +226,9 @@ const getClimbCached = cache(
   async (boardName: BoardName, layoutId: LayoutId, angle: number, climbUuid: string): Promise<Climb | null> => {
     return withClimbStage('climb.read', async () => {
       let climb = await cachedClimbFetch(boardName, layoutId, angle, climbUuid);
-      if (!climb) return null;
+      if (!climb) {
+        return null;
+      }
       // An alias URL. The entry above is keyed and tagged on the alias uuid, and
       // `revalidate-climb` only ever clears `climb-${canonical}`, so an edit to
       // the canonical climb would sit behind the alias URL for up to an hour.
@@ -230,7 +236,9 @@ const getClimbCached = cache(
       // canonical's own entry, which the revalidate does clear. Alias URLs are
       // rare (the sitemap never emits them), so the extra read on a cold alias
       // entry is cheap. There are no alias chains, so one hop is enough.
-      if (climb.uuid !== climbUuid) climb = await cachedClimbFetch(boardName, layoutId, angle, climb.uuid);
+      if (climb.uuid !== climbUuid) {
+        climb = await cachedClimbFetch(boardName, layoutId, angle, climb.uuid);
+      }
       if (
         climb &&
         (boardName === 'quantum' || hidesWithdrawnCatalogClimbs(boardName)) &&

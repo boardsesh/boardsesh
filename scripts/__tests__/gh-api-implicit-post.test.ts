@@ -35,7 +35,9 @@ function ghApiInvocations(source: string): string[] {
   const invocations: string[] = [];
 
   for (let index = 0; index < lines.length; index += 1) {
-    if (!/(^|[\s"'(=$])gh api(\s|$)/.test(lines[index])) continue;
+    if (!/(^|[\s"'(=$])gh api(\s|$)/.test(lines[index])) {
+      continue;
+    }
 
     let invocation = lines[index];
     // A backslash at end-of-line continues the shell command onto the next.
@@ -52,7 +54,9 @@ describe('gh api calls never take an implicit POST', () => {
   for (const workflowPath of githubYamlPaths()) {
     const source = readFileSync(workflowPath, 'utf8');
     const invocations = ghApiInvocations(source);
-    if (invocations.length === 0) continue;
+    if (invocations.length === 0) {
+      continue;
+    }
 
     it(`${workflowPath} passes query params in the URL, not via -f/-F`, () => {
       const offenders = invocations.filter(

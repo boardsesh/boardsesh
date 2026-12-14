@@ -126,7 +126,9 @@ export default function ForgotPasswordContent() {
                       value={email}
                       onChange={(e) => {
                         setEmail(e.target.value);
-                        if (emailError) setEmailError(null);
+                        if (emailError) {
+                          setEmailError(null);
+                        }
                       }}
                       required
                       fullWidth

@@ -146,7 +146,9 @@ export async function frameComposition(
   options: { boardLabels?: readonly string[]; outputCanvas?: NativeCaptureSize } = {},
 ): Promise<Buffer> {
   validateScreenshotBoardLabels(options.boardLabels, layout, sources.length);
-  if (showcase || layout.startsWith('store-')) return frameShowcaseComposition(sources, caption, layout, options);
+  if (showcase || layout.startsWith('store-')) {
+    return frameShowcaseComposition(sources, caption, layout, options);
+  }
   if (
     ((layout === 'screen' || layout === 'wall-status' || layout === 'wall-column') && sources.length !== 1) ||
     (layout === 'board-family' && sources.length !== 2 && sources.length !== 3) ||
@@ -158,7 +160,9 @@ export async function frameComposition(
   const { width, height } = readPngDimensions(sources[0]);
   // iPad ships landscape. A 4:3 canvas has no room for a copy band above a 4:3
   // capture, so the copy moves into a left column beside it.
-  if (width > height) return frameLandscape(sources, caption, layout, width, height);
+  if (width > height) {
+    return frameLandscape(sources, caption, layout, width, height);
+  }
   // `wall-column` is not listed: it is the iPad's layout, and the landscape path
   // above has already returned by the time this runs.
   const light = layout === 'live-climb' || layout === 'wall-status';
@@ -243,7 +247,9 @@ export async function frameComposition(
     { input: headline.data, left: margin, top: headlineTop },
     { input: description.data, left: margin, top: descriptionTop },
   ];
-  if (boardNames) layers.push({ input: boardNames.data, left: margin, top: boardNamesTop });
+  if (boardNames) {
+    layers.push({ input: boardNames.data, left: margin, top: boardNamesTop });
+  }
   return paintFrame({ width, height, colors, layers, panels, unit });
 }
 
@@ -291,11 +297,13 @@ export async function frameStoreHeader(
 ): Promise<Buffer> {
   const slots = options.slots ?? TRIO_HEADER_SLOTS;
   const used = new Set(slots.map((slot) => slot.source));
-  if (used.size !== slots.length || sources.length !== slots.length || slots.some((slot) => !sources[slot.source]))
+  if (used.size !== slots.length || sources.length !== slots.length || slots.some((slot) => !sources[slot.source])) {
     throw new Error(`Header requires ${slots.length} native board captures, one per slot`);
+  }
   const dimensions = sources.map(readPngDimensions);
-  if (dimensions.some((size) => size.width !== dimensions[0].width || size.height !== dimensions[0].height))
+  if (dimensions.some((size) => size.width !== dimensions[0].width || size.height !== dimensions[0].height)) {
     throw new Error('Header sources must come from the same capture device');
+  }
   const { width, height } = STORE_CREATIVE_PLACEMENTS.header;
   const background = Buffer.from(`<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
     <defs><radialGradient id="glow"><stop stop-color="#7C3AED" stop-opacity="0.23"/><stop offset="1" stop-color="#110A20" stop-opacity="0"/></radialGradient></defs>
@@ -358,14 +366,17 @@ export async function renderShowcaseText(
 ) {
   const fonts = join(PRESENTATION_ROOT, 'fonts');
   if (options.emphasis) {
-    if (!text.includes(options.emphasis)) throw new Error('Showcase emphasis must appear in its headline');
+    if (!text.includes(options.emphasis)) {
+      throw new Error('Showcase emphasis must appear in its headline');
+    }
   }
   let markup = escapeMarkup(text);
-  if (options.emphasis)
+  if (options.emphasis) {
     markup = markup.replace(
       escapeMarkup(options.emphasis),
       `<span font_family="Instrument Serif" style="italic" weight="normal" foreground="${options.accent ?? color}">${escapeMarkup(options.emphasis)}</span>`,
     );
+  }
   return sharp({
     text: {
       text: `<span foreground="${color}">${markup}</span>`,
@@ -396,25 +407,35 @@ export async function frameShowcaseComposition(
   const boardLabels = validateScreenshotBoardLabels(options.boardLabels, layout, sources.length);
   const boards = layout === 'store-boards';
   const boardCount = 3;
-  if (sources.length !== (boards ? boardCount : 1)) throw new Error(`Invalid showcase source count for ${layout}`);
+  if (sources.length !== (boards ? boardCount : 1)) {
+    throw new Error(`Invalid showcase source count for ${layout}`);
+  }
   const sourceSizes = sources.map(readPngDimensions);
   const sourceSize = sourceSizes[0];
-  if (sourceSizes.some((size) => size.width !== sourceSize.width || size.height !== sourceSize.height))
+  if (sourceSizes.some((size) => size.width !== sourceSize.width || size.height !== sourceSize.height)) {
     throw new Error('Showcase sources must come from the same capture device');
-  if (options.outputCanvas && layout !== 'store-live-activity')
+  }
+  if (options.outputCanvas && layout !== 'store-live-activity') {
     throw new Error('Separate output canvases are only supported for native Live Activity card fixtures');
-  if (layout === 'store-live-activity' && !options.outputCanvas)
+  }
+  if (layout === 'store-live-activity' && !options.outputCanvas) {
     throw new Error('Live Activity card framing requires the requested App Store output canvas');
+  }
   if (
     options.outputCanvas &&
     (!Number.isSafeInteger(options.outputCanvas.width) ||
       !Number.isSafeInteger(options.outputCanvas.height) ||
       options.outputCanvas.width <= 0 ||
       options.outputCanvas.height <= 0)
-  )
+  ) {
     throw new Error('Invalid Live Activity output canvas dimensions');
-  if (options.placement && !boards) throw new Error('Creative placements require the three-board opening');
-  if (options.placement === 'header') return frameStoreHeader(sources);
+  }
+  if (options.placement && !boards) {
+    throw new Error('Creative placements require the three-board opening');
+  }
+  if (options.placement === 'header') {
+    return frameStoreHeader(sources);
+  }
   const { width, height } = options.placement
     ? STORE_CREATIVE_PLACEMENTS[options.placement]
     : (options.outputCanvas ?? sourceSize);
@@ -454,7 +475,9 @@ export async function frameShowcaseComposition(
   );
   const gap = Math.round(height * 0.018);
   const copyHeight = wordmark.info.height + headline.info.height + description.info.height + gap * 2;
-  if (copyHeight > height * (wide ? 0.82 : 0.33)) throw new Error(`Showcase caption overflows: ${caption.headline}`);
+  if (copyHeight > height * (wide ? 0.82 : 0.33)) {
+    throw new Error(`Showcase caption overflows: ${caption.headline}`);
+  }
   const copyTop = Math.round(wide ? (height - copyHeight) / 2 : height * 0.047);
   const layers: sharp.OverlayOptions[] = [
     { input: wordmark.data, left: margin, top: copyTop },
@@ -489,14 +512,18 @@ export async function frameShowcaseComposition(
         )
       : [];
     const labelHeight = Math.max(0, ...renderedLabels.map((label) => label.info.height));
-    if (labelHeight > labelSize * 2.8) throw new Error('Board labels overflow the two-line trio footer');
+    if (labelHeight > labelSize * 2.8) {
+      throw new Error('Board labels overflow the two-line trio footer');
+    }
     const labelTop = Math.floor(height * 0.94 - labelHeight);
     const panelBottom = boardLabels ? labelTop - height * 0.015 : height * 0.96;
     const panelWidth = Math.min(
       region.width * 0.49,
       (panelBottom - sideTop - region.height * foregroundDrop - panelBleed) / aspect,
     );
-    if (panelWidth <= 0) throw new Error('Board labels leave no room for the complete native panels');
+    if (panelWidth <= 0) {
+      throw new Error('Board labels leave no room for the complete native panels');
+    }
     // Short Header canvases limit phone height; keep the group compact enough
     // that the center spray panel overlaps both sides instead of becoming a row.
     const boardGroupWidth = options.placement ? Math.min(region.width, panelWidth * 2.05) : region.width;
@@ -820,11 +847,15 @@ export async function frameDirectory(options: FrameDirectoryOptions): Promise<st
   if (input === output || output.startsWith(`${input}${sep}`) || input.startsWith(`${output}${sep}`)) {
     throw new Error('Raw and framed screenshot directories must be separate, non-nested directories.');
   }
-  if (existsSync(join(input, PRESENTATION_MANIFEST))) throw new Error(`Input is already framed: ${input}`);
+  if (existsSync(join(input, PRESENTATION_MANIFEST))) {
+    throw new Error(`Input is already framed: ${input}`);
+  }
   const names = readdirSync(input)
     .filter((name) => name.toLowerCase().endsWith('.png'))
     .sort();
-  if (options.cpp && options.platform !== 'ios') throw new Error('CPP framing requires iOS');
+  if (options.cpp && options.platform !== 'ios') {
+    throw new Error('CPP framing requires iOS');
+  }
   const recipes = options.cpp
     ? resolveCppRecipes(readCppPage(options.cpp), options.device, names)
     : resolveScreenshotRecipes(options.platform, options.device, names, options.locale);
@@ -837,7 +868,9 @@ export async function frameDirectory(options: FrameDirectoryOptions): Promise<st
       offenders.push({ file: capture.name, reason: `raw capture is under ${MIN_RAW_BYTES} bytes; likely blank` });
     }
   }
-  if (offenders.length) throw new Error(offenders.map(({ file, reason }) => `${file}: ${reason}`).join('\n'));
+  if (offenders.length) {
+    throw new Error(offenders.map(({ file, reason }) => `${file}: ${reason}`).join('\n'));
+  }
   const catalog = readCaptionCatalog(options.locale);
   const cppCapture = options.cpp
     ? (JSON.parse(readFileSync(join(input, 'cpp-capture.json'), 'utf8')) as {
@@ -847,8 +880,9 @@ export async function frameDirectory(options: FrameDirectoryOptions): Promise<st
         verified?: boolean;
       })
     : undefined;
-  if (options.cpp && cppCapture?.target !== options.cpp)
+  if (options.cpp && cppCapture?.target !== options.cpp) {
     throw new Error('CPP raw captures lack target and fixture provenance');
+  }
   if (options.cpp && cppCapture?.kind === 'view-stories') {
     assertCppStoryCapture(
       cppCapture,
@@ -959,10 +993,13 @@ export async function frameDirectory(options: FrameDirectoryOptions): Promise<st
     mkdirSync(output, { recursive: true });
     // Validate everything before replacing any previously generated store image.
     for (const name of readdirSync(output)) {
-      if (name.toLowerCase().endsWith('.png') && !outputNames.includes(name)) rmSync(join(output, name));
+      if (name.toLowerCase().endsWith('.png') && !outputNames.includes(name)) {
+        rmSync(join(output, name));
+      }
     }
-    for (const name of [...outputNames, PRESENTATION_MANIFEST, 'contact-sheet.jpg'])
+    for (const name of [...outputNames, PRESENTATION_MANIFEST, 'contact-sheet.jpg']) {
       renameSync(join(staging, name), join(output, name));
+    }
     return outputNames.map((name) => join(output, name));
   } finally {
     rmSync(staging, { recursive: true, force: true });
@@ -1001,13 +1038,16 @@ export function parseFrameArguments(argv: readonly string[]): {
     );
   }
   const cpp = flags.get('--cpp');
-  if (cpp && (!isCppTarget(cpp) || platform !== 'ios'))
+  if (cpp && (!isCppTarget(cpp) || platform !== 'ios')) {
     throw new Error('--cpp requires an iOS target: kilter|tension|moonboard|spray');
+  }
   const locale = flags.get('--locale');
-  if (locale && !CAPTION_LOCALES.some((supportedLocale) => supportedLocale === locale))
+  if (locale && !CAPTION_LOCALES.some((supportedLocale) => supportedLocale === locale)) {
     throw new Error(`Unsupported caption locale: ${locale}`);
-  if (flags.has('--device') && platform === 'ios' && !locale)
+  }
+  if (flags.has('--device') && platform === 'ios' && !locale) {
     throw new Error('--locale is required for a single iOS device directory');
+  }
   return {
     platform,
     input: resolve(input),
@@ -1022,15 +1062,17 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   try {
     const options = parseFrameArguments(argv);
     const groups: FrameDirectoryOptions[] = [];
-    if (options.device) groups.push({ ...options, device: options.device, locale: options.locale ?? 'en-US' });
-    else {
+    if (options.device) {
+      groups.push({ ...options, device: options.device, locale: options.locale ?? 'en-US' });
+    } else {
       const discover = (directory: string): void => {
         const entries = readdirSync(directory, { withFileTypes: true });
         if (entries.some((entry) => entry.isFile() && entry.name.endsWith('.png'))) {
           const parts = relative(options.input, directory).split(sep);
           const locale = options.platform === 'android' ? 'en-US' : STORE_CAPTION_LOCALES[parts[0]];
-          if (!locale || parts.length !== (options.platform === 'ios' ? 2 : 1))
+          if (!locale || parts.length !== (options.platform === 'ios' ? 2 : 1)) {
             throw new Error(`Unrecognized raw screenshot directory: ${directory}`);
+          }
           groups.push({
             platform: options.platform,
             cpp: options.cpp,
@@ -1040,11 +1082,17 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
             output: join(options.output, ...parts),
           });
         }
-        for (const entry of entries) if (entry.isDirectory()) discover(join(directory, entry.name));
+        for (const entry of entries) {
+          if (entry.isDirectory()) {
+            discover(join(directory, entry.name));
+          }
+        }
       };
       discover(options.input);
     }
-    if (!groups.length) throw new Error(`No screenshots in ${options.input}`);
+    if (!groups.length) {
+      throw new Error(`No screenshots in ${options.input}`);
+    }
     for (const group of groups) {
       const saved = await frameDirectory(group);
       console.log(

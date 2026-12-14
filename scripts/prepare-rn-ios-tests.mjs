@@ -209,7 +209,9 @@ function isCommentKey(key) {
 function findNativeTarget(project, targetName) {
   const targets = project.pbxNativeTargetSection();
   for (const [uuid, target] of Object.entries(targets)) {
-    if (isCommentKey(uuid)) continue;
+    if (isCommentKey(uuid)) {
+      continue;
+    }
     if (unquote(target.name) === targetName || unquote(target.productName) === targetName) {
       return { uuid, target };
     }
@@ -228,7 +230,9 @@ function ensureBuildPhase(project, targetUuid, phaseType, comment) {
 function findGroupKey(project, groupName) {
   const groups = project.hash.project.objects.PBXGroup;
   for (const [uuid, group] of Object.entries(groups)) {
-    if (isCommentKey(uuid)) continue;
+    if (isCommentKey(uuid)) {
+      continue;
+    }
     if (unquote(group.name) === groupName || unquote(group.path) === groupName) {
       return uuid;
     }
@@ -287,7 +291,9 @@ function removePerFileCompilerFlags(project, targetUuid) {
 
   for (const entry of phase.files) {
     const buildFile = buildFileSection[entry.value];
-    if (buildFile?.settings?.COMPILER_FLAGS === undefined) continue;
+    if (buildFile?.settings?.COMPILER_FLAGS === undefined) {
+      continue;
+    }
 
     delete buildFile.settings.COMPILER_FLAGS;
     if (Object.keys(buildFile.settings).length === 0) {
@@ -401,7 +407,9 @@ function findFrameworkReference(project, frameworkName) {
   const sdkPath = `System/Library/Frameworks/${frameworkName}`;
   const fileReferenceSection = project.pbxFileReferenceSection();
   for (const [uuid, fileReference] of Object.entries(fileReferenceSection)) {
-    if (isCommentKey(uuid)) continue;
+    if (isCommentKey(uuid)) {
+      continue;
+    }
     if (
       unquote(fileReference.path) === frameworkName ||
       unquote(fileReference.path) === sdkPath ||
@@ -544,7 +552,9 @@ function assertConcurrencyGateProduct(project, targetUuid) {
 function removeStaleSdkFrameworkSearchPaths(project) {
   const buildConfigurationSection = project.pbxXCBuildConfigurationSection();
   for (const [uuid, buildConfiguration] of Object.entries(buildConfigurationSection)) {
-    if (isCommentKey(uuid)) continue;
+    if (isCommentKey(uuid)) {
+      continue;
+    }
 
     const buildSettings = buildConfiguration.buildSettings;
     const searchPaths = buildSettings?.FRAMEWORK_SEARCH_PATHS;
@@ -600,7 +610,9 @@ function removeTargetDependencies(project, targetUuid, dependencyTargetUuid) {
     return targetDependencySection[dependency.value]?.target === dependencyTargetUuid;
   });
 
-  if (dependenciesToRemove.length === 0) return 0;
+  if (dependenciesToRemove.length === 0) {
+    return 0;
+  }
 
   const dependencyUuids = new Set(dependenciesToRemove.map((dependency) => dependency.value));
   target.dependencies = target.dependencies.filter((dependency) => !dependencyUuids.has(dependency.value));
@@ -621,7 +633,9 @@ function removeTargetDependencies(project, targetUuid, dependencyTargetUuid) {
 function ensureConcurrencyGateDependency(project, testTargetUuid, gateTargetUuid) {
   const nativeTargets = project.pbxNativeTargetSection();
   for (const [targetUuid] of Object.entries(nativeTargets)) {
-    if (isCommentKey(targetUuid) || targetUuid === testTargetUuid) continue;
+    if (isCommentKey(targetUuid) || targetUuid === testTargetUuid) {
+      continue;
+    }
     removeTargetDependencies(project, targetUuid, gateTargetUuid);
   }
 
@@ -631,7 +645,9 @@ function ensureConcurrencyGateDependency(project, testTargetUuid, gateTargetUuid
     (dependency) => targetDependencySection[dependency.value]?.target === gateTargetUuid,
   );
 
-  if (gateDependencies.length === 1) return;
+  if (gateDependencies.length === 1) {
+    return;
+  }
 
   removeTargetDependencies(project, testTargetUuid, gateTargetUuid);
   project.addTargetDependency(testTargetUuid, [gateTargetUuid]);

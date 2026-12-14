@@ -31,7 +31,9 @@ export default function SiteChrome({ children, developerHref }: { children: Reac
       <ConsentBanner>{(consentRegion) => <ChineseTranslationOnboarding consentRegion={consentRegion} />}</ConsentBanner>
     </>
   );
-  if (!pathname.startsWith('/profile/')) return chrome;
+  if (!pathname.startsWith('/profile/')) {
+    return chrome;
+  }
   return (
     <StatsFilterBridgeProvider>
       <ProfileHeaderShareProvider>{chrome}</ProfileHeaderShareProvider>

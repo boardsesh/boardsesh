@@ -263,7 +263,9 @@ describe('gym page share card', () => {
       String(document).includes('gymBoards'),
     );
     expect(boardReads.length).toBeGreaterThan(0);
-    for (const [, , token] of boardReads) expect(token).toBeUndefined();
+    for (const [, , token] of boardReads) {
+      expect(token).toBeUndefined();
+    }
     const gymRead = executeAuthenticatedGraphQL.mock.calls.find(
       ([document]) => !String(document).includes('gymBoards'),
     );
@@ -401,7 +403,9 @@ describe('gym search metadata evidence', () => {
 
   it('falls back safely if the anonymous board lookup fails', async () => {
     executeAuthenticatedGraphQL.mockImplementation(async (document: unknown) => {
-      if (String(document).includes('gymBoards')) throw new Error('board lookup unavailable');
+      if (String(document).includes('gymBoards')) {
+        throw new Error('board lookup unavailable');
+      }
       return { gymBySlug: gym('search-failed', { address: 'Richmond', boardTypes: ['moonboard'] }) };
     });
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -436,7 +440,10 @@ it.each([
       visible ? 'gymPage.ogDescriptionOneType:Boulderwelt' : 'gymPage.ogDescriptionNoBoards',
     );
     const imageUrl = ogImages(metadata)[0].url;
-    if (visible) expect(imageUrl).toMatch(CARD_URL(slug));
-    else expect(imageUrl).toBe('/opengraph-image');
+    if (visible) {
+      expect(imageUrl).toMatch(CARD_URL(slug));
+    } else {
+      expect(imageUrl).toBe('/opengraph-image');
+    }
   },
 );

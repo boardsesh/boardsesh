@@ -124,7 +124,9 @@ export type DirectoryQuery = Omit<GymBoardFilter, 'boardTypes'> & {
 };
 
 function firstValue(raw: string | string[] | undefined): string | undefined {
-  if (Array.isArray(raw)) return raw[0];
+  if (Array.isArray(raw)) {
+    return raw[0];
+  }
   return raw;
 }
 
@@ -132,15 +134,21 @@ function firstValue(raw: string | string[] | undefined): string | undefined {
 const COORDINATE_DECIMALS = 3;
 
 function roundCoordinate(value: number | null): number | null {
-  if (value === null) return null;
+  if (value === null) {
+    return null;
+  }
   const factor = 10 ** COORDINATE_DECIMALS;
   return Math.round(value * factor) / factor;
 }
 
 function parseFiniteNumber(raw: string | undefined): number | null {
-  if (raw === undefined) return null;
+  if (raw === undefined) {
+    return null;
+  }
   const trimmed = raw.trim();
-  if (!trimmed) return null;
+  if (!trimmed) {
+    return null;
+  }
   const parsed = Number(trimmed);
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -237,7 +245,9 @@ export function buildDirectoryHref(facet: DirectoryFacet, query: DirectoryQuery,
   // query-borne on every route, because a facet route pins the TYPE, not the wall.
   appendGymBoardFilterParams(params, query, { omitBoardTypes: facet !== 'all' });
   if (query.latitude !== null && query.longitude !== null) {
-    if (query.place) params.set('place', query.place);
+    if (query.place) {
+      params.set('place', query.place);
+    }
     params.set('lat', String(query.latitude));
     params.set('lng', String(query.longitude));
     if (query.radiusKm !== null) {
@@ -408,7 +418,9 @@ export function distanceKm(
  * A window rather than every page: 200 numbered links is a crawl budget bonfire.
  */
 export function paginationWindow(currentPage: number, totalPages: number, windowSize = 5): number[] {
-  if (totalPages <= 1) return [];
+  if (totalPages <= 1) {
+    return [];
+  }
   const half = Math.floor(windowSize / 2);
   let start = Math.max(1, currentPage - half);
   const end = Math.min(totalPages, start + windowSize - 1);

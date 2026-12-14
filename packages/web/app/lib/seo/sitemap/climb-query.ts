@@ -267,7 +267,9 @@ async function computeTier2Summary(): Promise<{ itemCount: number; lastModifiedI
   // pool starvation #4461 describes, on a pool of 10.
   for (const group of groups) {
     const [summary] = await withSerialPlan(dbzRead, async (tx) => buildTier2ClimbSummaryQuery(tx, group));
-    if (!summary) continue;
+    if (!summary) {
+      continue;
+    }
     itemCount += summary.itemCount;
     const groupLatest = summary.lastModified ? new Date(summary.lastModified) : null;
     if (groupLatest && (!lastModified || groupLatest > lastModified)) {

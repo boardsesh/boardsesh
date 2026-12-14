@@ -46,8 +46,11 @@ class CookieJar {
       const pair = header.split(';')[0];
       const separator = pair.indexOf('=');
       const name = pair.slice(0, separator);
-      if (/;\s*Max-Age=0(?:;|$)/i.test(header)) this.contents.delete(name);
-      else this.contents.set(name, pair.slice(separator + 1));
+      if (/;\s*Max-Age=0(?:;|$)/i.test(header)) {
+        this.contents.delete(name);
+      } else {
+        this.contents.set(name, pair.slice(separator + 1));
+      }
     }
   }
 }
@@ -65,7 +68,9 @@ const invoke: Invocation = async (request, options) => {
   if (request.nextUrl.pathname.startsWith('/api/auth/signin/')) {
     const state = randomBytes(24).toString('base64url');
     const stateName = options.cookies?.state?.name;
-    if (!stateName) throw new Error('Missing owned scoped state name');
+    if (!stateName) {
+      throw new Error('Missing owned scoped state name');
+    }
     const stateToken = await encode({
       token: { value: state, provider: 'google' },
       secret,
@@ -77,8 +82,12 @@ const invoke: Invocation = async (request, options) => {
     const response = new Response(null, { status: 302, headers: { Location: location.href } });
     for (const key of flowKeys) {
       const cookie = options.cookies?.[key];
-      if (!cookie) throw new Error('Missing owned flow cookie');
-      if (key === 'callbackUrl') callbackUrlMaxAge = cookie.options.maxAge;
+      if (!cookie) {
+        throw new Error('Missing owned flow cookie');
+      }
+      if (key === 'callbackUrl') {
+        callbackUrlMaxAge = cookie.options.maxAge;
+      }
       const content = key === 'state' ? stateToken : `owned-${key}`;
       response.headers.append(
         'Set-Cookie',
@@ -88,7 +97,9 @@ const invoke: Invocation = async (request, options) => {
     return response;
   }
   callbackInvocations += 1;
-  if (terminal === 'throw') throw new Error(privateErrorMarker);
+  if (terminal === 'throw') {
+    throw new Error(privateErrorMarker);
+  }
   if (terminal === 'unavailable') {
     try {
       await options.callbacks?.signIn?.({
@@ -126,13 +137,19 @@ function signIn(jar: CookieJar, forwardedFor = clientAddress, handler: Invocatio
 async function start(jar: CookieJar, forwardedFor = clientAddress): Promise<Flow> {
   const response = await signIn(jar, forwardedFor);
   const location = response.headers.get('Location');
-  if (response.status !== 302 || !location) throw new Error('Owned flow initiation was unexpectedly denied');
+  if (response.status !== 302 || !location) {
+    throw new Error('Owned flow initiation was unexpectedly denied');
+  }
   const state = new URL(location).searchParams.get('state');
-  if (!state) throw new Error('Missing controlled authorization state');
+  if (!state) {
+    throw new Error('Missing controlled authorization state');
+  }
   const stateHeader = response.headers
     .getSetCookie()
     .find((header) => header.startsWith(`${base.cookies!.state!.name}.`));
-  if (!stateHeader) throw new Error('Missing returned signed state cookie');
+  if (!stateHeader) {
+    throw new Error('Missing returned signed state cookie');
+  }
   const scopedStateName = stateHeader.slice(0, stateHeader.indexOf('='));
   const scope = scopedStateName.slice(base.cookies!.state!.name.length + 1);
   jar.remember(response);
@@ -167,7 +184,9 @@ async function seedCurrentSession(jar: CookieJar, chunks = false) {
     const middle = Math.floor(token.length / 2);
     jar.contents.set(`${sessionName}.0`, token.slice(0, middle));
     jar.contents.set(`${sessionName}.1`, token.slice(middle));
-  } else jar.contents.set(sessionName, token);
+  } else {
+    jar.contents.set(sessionName, token);
+  }
   return [...jar.contents].filter(([name]) => name.startsWith(sessionName));
 }
 function expectSessionUnchanged(jar: CookieJar, prior: [string, string][]) {
@@ -239,7 +258,9 @@ describe('abandoned sign-ins at the two-flow cap', () => {
     const jar = new CookieJar();
     const { oldest } = await twoAbandonedFlows(jar);
     const reordered = new CookieJar();
-    for (const [name, content] of [...jar.contents].reverse()) reordered.contents.set(name, content);
+    for (const [name, content] of [...jar.contents].reverse()) {
+      reordered.contents.set(name, content);
+    }
     const third = await start(reordered);
     expect(deletionNames(third.response).sort()).toEqual([...oldest.names].sort());
   });
@@ -289,7 +310,9 @@ describe('abandoned sign-ins at the two-flow cap', () => {
 
 describe('per-client OAuth start limit', () => {
   it('stops one client before intent while another client keeps starting flows', async () => {
-    for (let attempt = 0; attempt < 20; attempt += 1) await start(new CookieJar());
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      await start(new CookieJar());
+    }
     expect(rpc.intent).toHaveBeenCalledTimes(20);
 
     // A forged first hop cannot buy a fresh bucket: the ingress appends the real one last.
@@ -308,8 +331,9 @@ describe('per-client OAuth start limit', () => {
     const legacyHandler = vi.fn<Invocation>(
       async () => new Response(null, { status: 302, headers: { Location: 'https://provider.example.test/authorize' } }),
     );
-    for (let attempt = 0; attempt < 25; attempt += 1)
+    for (let attempt = 0; attempt < 25; attempt += 1) {
       expect((await signIn(new CookieJar(), clientAddress, legacyHandler)).status).toBe(302);
+    }
     expect(legacyHandler).toHaveBeenCalledTimes(25);
     expect(rpc.intent).not.toHaveBeenCalled();
   });
@@ -437,16 +461,25 @@ describe('validated OAuth flow retirement at the request wrapper', () => {
       const flow = await start(jar);
       const stateName = `${base.cookies!.state!.name}.${flow.scope}`;
       const original = jar.contents.get(stateName);
-      if (!original) throw new Error('Missing owned signed state');
+      if (!original) {
+        throw new Error('Missing owned signed state');
+      }
       let cookie = jar.header();
-      if (fault === 'missing')
+      if (fault === 'missing') {
         cookie = cookie
           .split('; ')
           .filter((pair) => !pair.startsWith(`${stateName}=`))
           .join('; ');
-      if (fault === 'ciphertext') cookie = cookie.replace(original, 'invalid-owned-state-jwe');
-      if (fault === 'duplicate') cookie += `; ${stateName}=${original}`;
-      if (fault === 'malformed-scope') cookie = cookie.replace(stateName, `${base.cookies!.state!.name}.invalid`);
+      }
+      if (fault === 'ciphertext') {
+        cookie = cookie.replace(original, 'invalid-owned-state-jwe');
+      }
+      if (fault === 'duplicate') {
+        cookie += `; ${stateName}=${original}`;
+      }
+      if (fault === 'malformed-scope') {
+        cookie = cookie.replace(stateName, `${base.cookies!.state!.name}.invalid`);
+      }
       const response = await callback(jar, flow, cookie, fault === 'wrong-state' ? 'another-owned-state' : flow.state);
       expect(response.headers.getSetCookie().length).toBe(0);
       expect(callbackInvocations).toBe(0);

@@ -603,10 +603,11 @@ describe('Tension Board 2 configuration', () => {
       layoutId: state.layoutId,
       options: { tb2Engraving: mode },
     });
-    if (mode !== 'both')
+    if (mode !== 'both') {
       expect(configKey(toBoardConfigInput(state, selected))).not.toBe(
         configKey(toBoardConfigInput(initial, entries[0]!)),
       );
+    }
   });
 
   it('clears artwork after changing dimensions but retains it when changing engraving', () => {

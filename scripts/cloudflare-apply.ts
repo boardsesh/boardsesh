@@ -119,14 +119,22 @@ export function parseArgs(argv: string[]): CliOptions {
   let help = false;
 
   for (const argument of argv) {
-    if (argument === '--') continue;
-    else if (argument === '--apply') apply = true;
-    else if (argument === '--dry-run') apply = false;
-    else if (argument === '--allow-zone-ssl') allowZoneSsl = true;
-    else if (argument === '--help' || argument === '-h') help = true;
+    if (argument === '--') {
+      continue;
+    } else if (argument === '--apply') {
+      apply = true;
+    } else if (argument === '--dry-run') {
+      apply = false;
+    } else if (argument === '--allow-zone-ssl') {
+      allowZoneSsl = true;
+    } else if (argument === '--help' || argument === '-h') {
+      help = true;
+    }
     // Reject typos loudly — a silently ignored --appply would dry-run when the
     // operator believed they applied.
-    else throw new Error(`Unknown flag: ${argument} (see --help)`);
+    else {
+      throw new Error(`Unknown flag: ${argument} (see --help)`);
+    }
   }
 
   return { apply, allowZoneSsl, help };
@@ -190,7 +198,9 @@ async function cfRequest<TResult>(token: string, method: string, path: string, b
 
 async function resolveZoneId(token: string, zoneName: string): Promise<string> {
   const fromEnv = process.env.CLOUDFLARE_ZONE_ID?.trim();
-  if (fromEnv) return fromEnv;
+  if (fromEnv) {
+    return fromEnv;
+  }
 
   const zones = await cfRequest<Array<{ id: string; name: string }>>(
     token,
@@ -320,7 +330,9 @@ async function fetchR2State(
   try {
     listing = await cfRequest<R2BucketListing>(token, 'GET', `/accounts/${accountId}/r2/buckets`);
   } catch (error) {
-    if (!isAuthorizationError(error)) throw error;
+    if (!isAuthorizationError(error)) {
+      throw error;
+    }
     console.warn(
       '[cf-apply] Token lacks Account.Workers R2 Storage — skipping R2 buckets. Zone config was still applied. ' +
         'Grant that scope (keeping every existing one: editing a token REPLACES all its policies) to manage R2 here.',
@@ -384,7 +396,9 @@ async function fetchR2Cors(
       `/accounts/${accountId}/r2/buckets/${encodeURIComponent(bucketName)}/cors`,
     );
     const rule = response.rules?.[0];
-    if (!rule) return { cors: null, ruleCount: 0 };
+    if (!rule) {
+      return { cors: null, ruleCount: 0 };
+    }
     return {
       cors: {
         allowedOrigins: rule.allowed?.origins ?? [],
@@ -396,7 +410,9 @@ async function fetchR2Cors(
       ruleCount: response.rules?.length ?? 0,
     };
   } catch (error) {
-    if (isNotFoundError(error) || isAuthorizationError(error)) return { cors: null, ruleCount: 0 };
+    if (isNotFoundError(error) || isAuthorizationError(error)) {
+      return { cors: null, ruleCount: 0 };
+    }
     throw error;
   }
 }
@@ -429,7 +445,9 @@ async function fetchR2LifecycleRules(
     );
     // Cloudflare's lifecycle GET schema makes `rules` optional. An omitted list
     // is an empty policy; explicit null or malformed rules are still unreadable.
-    if (response.rules === undefined) return [];
+    if (response.rules === undefined) {
+      return [];
+    }
     if (!Array.isArray(response.rules)) {
       console.warn(`[cf-apply] R2 lifecycle GET for ${bucketName} returned a non-array rules value`);
       return null;
@@ -456,7 +474,9 @@ async function fetchR2LifecycleRules(
     }
     return rules;
   } catch (error) {
-    if (isNotFoundError(error)) return [];
+    if (isNotFoundError(error)) {
+      return [];
+    }
     if (isAuthorizationError(error)) {
       console.warn(`[cf-apply] R2 lifecycle GET for ${bucketName} was denied by Cloudflare`);
       return null;
@@ -467,15 +487,25 @@ async function fetchR2LifecycleRules(
 
 /** Older bucket-wide rules can omit the prefix; Cloudflare treats that as all keys. */
 function normalizeR2LifecycleRule(rule: unknown): R2LifecycleRule | null {
-  if (typeof rule !== 'object' || rule === null) return null;
-  if (!('id' in rule) || typeof rule.id !== 'string' || !rule.id) return null;
-  if (!('enabled' in rule) || typeof rule.enabled !== 'boolean') return null;
+  if (typeof rule !== 'object' || rule === null) {
+    return null;
+  }
+  if (!('id' in rule) || typeof rule.id !== 'string' || !rule.id) {
+    return null;
+  }
+  if (!('enabled' in rule) || typeof rule.enabled !== 'boolean') {
+    return null;
+  }
 
   const rawConditions = 'conditions' in rule ? rule.conditions : undefined;
-  if (rawConditions !== undefined && (typeof rawConditions !== 'object' || rawConditions === null)) return null;
+  if (rawConditions !== undefined && (typeof rawConditions !== 'object' || rawConditions === null)) {
+    return null;
+  }
   const conditions = rawConditions ?? {};
   const prefix = 'prefix' in conditions ? conditions.prefix : '';
-  if (typeof prefix !== 'string') return null;
+  if (typeof prefix !== 'string') {
+    return null;
+  }
 
   return { ...rule, id: rule.id, enabled: rule.enabled, conditions: { ...conditions, prefix } };
 }
@@ -492,7 +522,9 @@ export async function applyR2LifecycleRule(
     throw new R2LifecyclePolicyBlockedError(`Cannot read lifecycle rules on ${bucketName}; refusing to replace them`);
   }
   const merged = mergeR2LifecycleRule(existing, desired);
-  if (r2LifecycleRuleMatches(existing, desired)) return;
+  if (r2LifecycleRuleMatches(existing, desired)) {
+    return;
+  }
   await cfRequest(token, 'PUT', `/accounts/${accountId}/r2/buckets/${encodeURIComponent(bucketName)}/lifecycle`, {
     rules: merged,
   });
@@ -530,7 +562,9 @@ async function applyR2Bucket(
       mergeR2LifecycleRule(live.lifecycleRules, desired.lifecycleRule);
       await applyR2LifecycleRule(token, accountId, desired.name, desired.lifecycleRule);
     } catch (error) {
-      if (!(error instanceof R2LifecyclePolicyBlockedError)) throw error;
+      if (!(error instanceof R2LifecyclePolicyBlockedError)) {
+        throw error;
+      }
       lifecycleBlocked = true;
       console.warn(`[cf-apply] SKIPPED lifecycle on ${desired.name}: ${error.message}`);
     }
@@ -606,11 +640,15 @@ async function fetchPhaseRules(
     return ruleset.rules ?? [];
   } catch (error) {
     // A phase with no ruleset 404s on the entrypoint — that's an empty rule set, not a failure.
-    if (error instanceof CloudflareApiRequestError && error.status === 404) return [];
+    if (error instanceof CloudflareApiRequestError && error.status === 404) {
+      return [];
+    }
     // `null` = "could not read", which is NOT the same as "empty" and must not
     // be diffed as if it were. Only phases the registry marks optional get this;
     // everything else still fails loudly on a lost scope.
-    if (optional && isAuthorizationError(error)) return null;
+    if (optional && isAuthorizationError(error)) {
+      return null;
+    }
     throw error;
   }
 }
@@ -626,7 +664,9 @@ async function fetchZonePlanId(token: string, zoneId: string): Promise<string | 
     const zone = await cfRequest<{ plan?: { legacy_id?: unknown } }>(token, 'GET', `/zones/${zoneId}`);
     return typeof zone.plan?.legacy_id === 'string' ? zone.plan.legacy_id : null;
   } catch (error) {
-    if (isAuthorizationError(error)) return null;
+    if (isAuthorizationError(error)) {
+      return null;
+    }
     throw error;
   }
 }
@@ -757,16 +797,22 @@ function printPlan(changes: PlannedChange[]): void {
     const marker = change.blocked ? '[blocked]' : '[change] ';
     console.log(`  ${marker} (${change.resource}) ${change.summary}`);
     if (change.detail) {
-      for (const line of change.detail.split('\n')) console.log(`             ${line}`);
+      for (const line of change.detail.split('\n')) {
+        console.log(`             ${line}`);
+      }
     }
   }
 }
 
 function printTokenScopes(): void {
   console.error('[cf-apply] CLOUDFLARE_API_TOKEN is required. Create a token with these scopes on the zone:');
-  for (const scope of TOKEN_SCOPES) console.error(`             ${scope}`);
+  for (const scope of TOKEN_SCOPES) {
+    console.error(`             ${scope}`);
+  }
   console.error('           The same token is shared with other jobs. Keep their scopes on it too:');
-  for (const scope of SHARED_TOKEN_SCOPES) console.error(`             ${scope}`);
+  for (const scope of SHARED_TOKEN_SCOPES) {
+    console.error(`             ${scope}`);
+  }
   console.error('           https://dash.cloudflare.com/profile/api-tokens');
 }
 
@@ -818,10 +864,15 @@ export async function runCloudflareApply(
   // Before any other read or write: a zone on a cheaper plan than the config
   // declares would refuse a phase write halfway through the apply.
   const zonePlan = checkZonePlan(declaredZonePlan, await fetchZonePlanId(token, zoneId), withheldCloudflareRules);
-  if (zonePlan.level === 'error') throw new Error(zonePlan.lines.join('\n'));
+  if (zonePlan.level === 'error') {
+    throw new Error(zonePlan.lines.join('\n'));
+  }
   for (const line of zonePlan.lines) {
-    if (zonePlan.level === 'warn') console.warn(line);
-    else console.log(line);
+    if (zonePlan.level === 'warn') {
+      console.warn(line);
+    } else {
+      console.log(line);
+    }
   }
 
   const live = await fetchLiveState(token, zoneId, desired.dnsRecords);
@@ -829,7 +880,9 @@ export async function runCloudflareApply(
   // write over the quota is refused, and phases are written one at a time, so
   // check every capped phase before the first write rather than fail halfway.
   const quotaProblems = ruleQuotaProblems(desired, live, zonePlan.effectivePlan);
-  if (quotaProblems.length > 0) throw new Error(quotaProblems.join('\n'));
+  if (quotaProblems.length > 0) {
+    throw new Error(quotaProblems.join('\n'));
+  }
   const pendingOptionalPhases = new Set(
     [...(live.unavailableRulePhases ?? [])].map((resource) => resolveRulePhase(resource).phase),
   );
@@ -885,14 +938,18 @@ export async function runCloudflareApply(
   for (const change of changes) {
     if (change.blocked) {
       console.warn(`[cf-apply] SKIPPED (blocked): ${change.summary}`);
-      if (change.detail) console.warn(`             ${change.detail.split('\n')[0]}`);
+      if (change.detail) {
+        console.warn(`             ${change.detail.split('\n')[0]}`);
+      }
       blockedRemaining += 1;
       continue;
     }
 
     if (change.resource === 'r2-bucket') {
       const bucket = desiredR2Buckets.find((candidate) => candidate.name === change.r2BucketName);
-      if (!bucket || !accountId || !r2State) throw new Error(`Unresolvable R2 change: ${change.summary}`);
+      if (!bucket || !accountId || !r2State) {
+        throw new Error(`Unresolvable R2 change: ${change.summary}`);
+      }
       if (appliedR2Buckets.has(bucket.name)) {
         console.log(`[cf-apply] skipped: ${change.summary} (${bucket.name} already converged)`);
         continue;
@@ -910,7 +967,9 @@ export async function runCloudflareApply(
 
     if (change.resource === 'dns') {
       const desiredRecord = desired.dnsRecords.find((record) => record.name === change.dnsName);
-      if (!desiredRecord) throw new Error(`No desired DNS record found for planned change "${change.dnsName}"`);
+      if (!desiredRecord) {
+        throw new Error(`No desired DNS record found for planned change "${change.dnsName}"`);
+      }
       await applyDnsRecord(token, zoneId, desiredRecord, live.dnsRecords[desiredRecord.name] ?? null);
       console.log(`[cf-apply] applied: ${change.summary}`);
     } else if (change.resource === 'ssl') {

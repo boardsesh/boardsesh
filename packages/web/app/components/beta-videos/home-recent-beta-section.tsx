@@ -27,7 +27,9 @@ export default function HomeRecentBetaSection({
 
   useEffect(() => {
     const section = sectionRef.current;
-    if (!section) return;
+    if (!section) {
+      return;
+    }
     if (typeof IntersectionObserver === 'undefined') {
       setNearViewport(true);
       return;

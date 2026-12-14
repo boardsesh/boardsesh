@@ -94,7 +94,9 @@ function graphqlEndpoint(baseUrl) {
   if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
     throw new Error(`--base must use http or https (received ${parsedUrl.protocol})`);
   }
-  if (parsedUrl.pathname === '' || parsedUrl.pathname === '/') parsedUrl.pathname = '/graphql';
+  if (parsedUrl.pathname === '' || parsedUrl.pathname === '/') {
+    parsedUrl.pathname = '/graphql';
+  }
   parsedUrl.search = '';
   parsedUrl.hash = '';
   return parsedUrl.toString();
@@ -128,7 +130,9 @@ function boardRenderEndpoint(baseUrl, cacheBuster = Date.now(), renderVersion = 
     format: 'webp',
     smoke: String(cacheBuster),
   });
-  if (renderVersion !== null) renderSearchParams.set('v', renderVersion);
+  if (renderVersion !== null) {
+    renderSearchParams.set('v', renderVersion);
+  }
   parsedUrl.search = renderSearchParams.toString();
   parsedUrl.hash = '';
   return parsedUrl.toString();
@@ -138,10 +142,15 @@ function parseCacheControl(headerValue) {
   const directives = new Map();
   for (const rawDirective of headerValue.split(',')) {
     const directive = rawDirective.trim().toLowerCase();
-    if (!directive) continue;
+    if (!directive) {
+      continue;
+    }
     const separatorIndex = directive.indexOf('=');
-    if (separatorIndex === -1) directives.set(directive, '');
-    else directives.set(directive.slice(0, separatorIndex), directive.slice(separatorIndex + 1));
+    if (separatorIndex === -1) {
+      directives.set(directive, '');
+    } else {
+      directives.set(directive.slice(0, separatorIndex), directive.slice(separatorIndex + 1));
+    }
   }
   return directives;
 }
@@ -209,7 +218,9 @@ async function checkBackendIdentityOnce({
   timeoutMs = DEFAULT_TIMEOUT_MS,
 }) {
   requirePositiveInteger('timeoutMs', timeoutMs);
-  if (!expectedDeploymentId) throw new Error('SMOKE_EXPECTED_DEPLOYMENT_ID is required for identity smoke');
+  if (!expectedDeploymentId) {
+    throw new Error('SMOKE_EXPECTED_DEPLOYMENT_ID is required for identity smoke');
+  }
   const normalizedExpectedDeploymentId = normalizeRailwayDeploymentId(expectedDeploymentId);
   const abortController = new AbortController();
   const timeout = setTimeout(() => abortController.abort(), timeoutMs);
@@ -231,7 +242,9 @@ async function checkBackendIdentityOnce({
     try {
       payload = parseHealthResponse(responseText);
     } catch (error) {
-      if (!response.ok) throw new Error(`health returned HTTP ${response.status}: ${responseText.slice(0, 300)}`);
+      if (!response.ok) {
+        throw new Error(`health returned HTTP ${response.status}: ${responseText.slice(0, 300)}`);
+      }
       throw error;
     }
     const httpFailurePrefix = response.ok ? '' : `health returned HTTP ${response.status}; `;
@@ -246,8 +259,12 @@ async function checkBackendIdentityOnce({
         `${httpFailurePrefix}expected release ${expectedRelease}, got ${String(payload.release ?? '<missing>')}`,
       );
     }
-    if (!response.ok) throw new Error(`health returned HTTP ${response.status}: ${responseText.slice(0, 300)}`);
-    if (payload.status !== 'healthy') throw new Error(`health returned status ${String(payload.status)}`);
+    if (!response.ok) {
+      throw new Error(`health returned HTTP ${response.status}: ${responseText.slice(0, 300)}`);
+    }
+    if (payload.status !== 'healthy') {
+      throw new Error(`health returned status ${String(payload.status)}`);
+    }
     return { deploymentId: payload.deploymentId, release: payload.release };
   } finally {
     clearTimeout(timeout);
@@ -386,7 +403,9 @@ async function runBackendSmoke({
       return fieldNames;
     } catch (error) {
       lastError = error;
-      if (attempt === attempts) break;
+      if (attempt === attempts) {
+        break;
+      }
       log.warn(`Production backend smoke attempt ${attempt}/${attempts} failed: ${error.message}`);
       await sleep(retryDelayMs);
     }

@@ -14,7 +14,9 @@ vi.mock('./mobile-ota-promote.ts', async (importOriginal) => ({
 const tempPaths: string[] = [];
 afterEach(() => {
   vi.clearAllMocks();
-  for (const path of tempPaths.splice(0)) rmSync(path, { recursive: true, force: true });
+  for (const path of tempPaths.splice(0)) {
+    rmSync(path, { recursive: true, force: true });
+  }
 });
 it('uses the saved beta baseline and preserves the original production receipt', async () => {
   const path = mkdtempSync(join(tmpdir(), 'ota-track-'));

@@ -19,7 +19,9 @@ export async function readBounded(response: Response, limit: number): Promise<Bu
   try {
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) {
+        break;
+      }
       size += value.byteLength;
       assert(size <= limit, 'Response exceeds expected size');
       chunks.push(value);
@@ -83,7 +85,9 @@ export async function checkRetainedNextAssets(
       );
       function checkedIdentity(key: keyof ExpectedDeployment, actual: unknown): string {
         assert(typeof actual === 'string' && actual.trim() && actual !== 'unknown', 'Missing health ' + key);
-        if (expected[key] !== undefined) assert.equal(actual, expected[key], 'Unexpected ' + key);
+        if (expected[key] !== undefined) {
+          assert.equal(actual, expected[key], 'Unexpected ' + key);
+        }
         return actual;
       }
       return {
@@ -143,7 +147,9 @@ async function main() {
       console.log('Retained Next.js asset redirect, bytes and deployment identity verified');
       return;
     } catch (error) {
-      if (attempt === 3) throw error;
+      if (attempt === 3) {
+        throw error;
+      }
       console.warn('Retrying retained asset check:', error instanceof Error ? error.message : 'request failed');
       await sleep(3_000);
     }

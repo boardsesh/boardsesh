@@ -37,7 +37,9 @@ export async function readDevEntries(locale: string): Promise<TranslationEntry[]
         locale === DEFAULT_LOCALE ? Promise.resolve({}) : readDevCatalog(DEFAULT_LOCALE, namespace),
       ]);
       const merged = new Map(flattenTranslations(fallback).map((entry) => [entry.key, entry]));
-      for (const entry of flattenTranslations(catalog)) merged.set(entry.key, entry);
+      for (const entry of flattenTranslations(catalog)) {
+        merged.set(entry.key, entry);
+      }
       return [...merged.values()].map((entry) => ({ namespace, ...entry }));
     }),
   );
@@ -49,7 +51,9 @@ export async function readDevEntries(locale: string): Promise<TranslationEntry[]
 const storeGlobal = globalThis as typeof globalThis & { boardseshCatalogWrite?: Promise<void> };
 
 export async function saveDevTranslation(input: unknown, directory = devCatalogDirectory()): Promise<void> {
-  if (!input || typeof input !== 'object') throw new CatalogEditError(400);
+  if (!input || typeof input !== 'object') {
+    throw new CatalogEditError(400);
+  }
   const { locale, namespace, key, previous, replacement } = input as Record<string, unknown>;
   if (
     typeof locale !== 'string' ||
@@ -69,15 +73,25 @@ export async function saveDevTranslation(input: unknown, directory = devCatalogD
     const catalog = await readDevCatalog(locale, namespace, directory);
     let parent: unknown = catalog;
     for (const segment of segments.slice(0, -1)) {
-      if (!parent || typeof parent !== 'object' || !Object.hasOwn(parent, segment)) throw new CatalogEditError(400);
+      if (!parent || typeof parent !== 'object' || !Object.hasOwn(parent, segment)) {
+        throw new CatalogEditError(400);
+      }
       parent = (parent as Record<string, unknown>)[segment];
     }
     const leaf = segments[segments.length - 1];
-    if (!parent || typeof parent !== 'object' || !Object.hasOwn(parent, leaf)) throw new CatalogEditError(400);
+    if (!parent || typeof parent !== 'object' || !Object.hasOwn(parent, leaf)) {
+      throw new CatalogEditError(400);
+    }
     const record = parent as Record<string, unknown>;
-    if (typeof record[leaf] !== 'string') throw new CatalogEditError(400);
-    if (record[leaf] !== previous) throw new CatalogEditError(409);
-    if (!preservesTranslationFormat(previous, replacement)) throw new CatalogEditError(422);
+    if (typeof record[leaf] !== 'string') {
+      throw new CatalogEditError(400);
+    }
+    if (record[leaf] !== previous) {
+      throw new CatalogEditError(409);
+    }
+    if (!preservesTranslationFormat(previous, replacement)) {
+      throw new CatalogEditError(422);
+    }
     record[leaf] = replacement;
     const filename = resolve(directory, locale, `${namespace}.json`);
     const temporary = `${filename}.${randomUUID()}.tmp`;

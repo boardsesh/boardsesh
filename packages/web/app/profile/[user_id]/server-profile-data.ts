@@ -51,7 +51,9 @@ export async function getProfileData(
     { userId },
     authToken,
   );
-  if (!profile) return null;
+  if (!profile) {
+    return null;
+  }
   const isOwnProfile = !publicOnly && viewerUserId === userId;
   const [mappings, users] = await Promise.all([
     !publicOnly && profile.canViewActivity ? getUserBoardMappings(userId) : Promise.resolve([]),

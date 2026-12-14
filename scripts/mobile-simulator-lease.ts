@@ -5,7 +5,9 @@ import { leaseEnvironment, resolveSimulatorUdid } from './lib/ios-simulator-leas
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const [command, ...args] = process.argv.slice(2).filter((argument) => argument !== '--');
-if (!command) throw new Error('Expected a command to run while holding the simulator lease.');
+if (!command) {
+  throw new Error('Expected a command to run while holding the simulator lease.');
+}
 const inheritedToken = process.env.BOARDSESH_SIMULATOR_LEASE_TOKEN;
 if (command === '--assert-only' && (!inheritedToken || !process.env.BOARDSESH_IOS_SIMULATOR_UDID)) {
   throw new Error('An inherited simulator lease requires both its token and exact UDID.');

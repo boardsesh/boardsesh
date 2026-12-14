@@ -73,7 +73,9 @@ export default function CommentItem({
 
   const handleEdit = useCallback(
     async (body: string) => {
-      if (!token) return;
+      if (!token) {
+        return;
+      }
       try {
         const client = createGraphQLHttpClient(token);
         const response = await client.request<UpdateCommentMutationResponse, UpdateCommentMutationVariables>(
@@ -90,7 +92,9 @@ export default function CommentItem({
   );
 
   const handleDelete = useCallback(async () => {
-    if (!token) return;
+    if (!token) {
+      return;
+    }
     try {
       const client = createGraphQLHttpClient(token);
       await client.request<DeleteCommentMutationResponse, DeleteCommentMutationVariables>(DELETE_COMMENT, {
@@ -104,7 +108,9 @@ export default function CommentItem({
 
   const handleReply = useCallback(
     async (body: string) => {
-      if (!token) return;
+      if (!token) {
+        return;
+      }
       try {
         const client = createGraphQLHttpClient(token);
         const response = await client.request<AddCommentMutationResponse, AddCommentMutationVariables>(ADD_COMMENT, {
@@ -126,7 +132,9 @@ export default function CommentItem({
   );
 
   const loadReplies = useCallback(async () => {
-    if (repliesLoaded || repliesLoading) return;
+    if (repliesLoaded || repliesLoading) {
+      return;
+    }
     setRepliesLoading(true);
     try {
       const client = createGraphQLHttpClient(token);

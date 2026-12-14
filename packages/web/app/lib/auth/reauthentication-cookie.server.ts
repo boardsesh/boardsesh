@@ -60,9 +60,13 @@ export function readReauthenticationCookie(
 ): ReauthenticationRecord | undefined {
   const name = nameOf(cookies.secure);
   const copies = cookieCopies(cookieHeader, name);
-  if (copies.length !== 1) return undefined;
+  if (copies.length !== 1) {
+    return undefined;
+  }
   const opened = openCookieValue(cookies.secret, KEY_LABEL, name, copies[0]);
-  if (opened === undefined) return undefined;
+  if (opened === undefined) {
+    return undefined;
+  }
   try {
     const record = recordSchema.parse(JSON.parse(opened));
     return record.expiresAt > now ? record : undefined;

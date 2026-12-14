@@ -46,12 +46,16 @@ it.skipIf(process.platform !== 'linux')(
       const descendantPid = Number(readFileSync(descendantFile, 'utf8'));
       expect(running(descendantPid)).toBe(true);
       await stopTutorialCaptureProcess(launcher);
-      for (let attempt = 0; attempt < 50 && running(descendantPid); attempt++) await sleep(20);
+      for (let attempt = 0; attempt < 50 && running(descendantPid); attempt++) {
+        await sleep(20);
+      }
       expect(running(descendantPid)).toBe(false);
       expect(running(unrelated.pid!)).toBe(true);
     } finally {
       for (const child of [launcher, unrelated]) {
-        if (!child.pid) continue;
+        if (!child.pid) {
+          continue;
+        }
         try {
           process.kill(-child.pid, 'SIGKILL');
         } catch {

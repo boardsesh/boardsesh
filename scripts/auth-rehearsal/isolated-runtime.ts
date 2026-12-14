@@ -23,29 +23,33 @@ export function assertRuntimeIsolation(receipt: Pick<RuntimeReceipt, 'runNonce' 
     !/^net:\[[0-9]+\]$/.test(receipt.networkNamespace) ||
     !existsSync('/.dockerenv') ||
     readlinkSync('/proc/self/ns/net') !== receipt.networkNamespace
-  )
+  ) {
     throw new RehearsalSafetyError('ISOLATED_RUNTIME_NAMESPACE_REQUIRED');
+  }
   const routes = readFileSync('/proc/net/route', 'utf8').trim().split('\n').slice(1);
   if (
     routes.some((line) => {
       const fields = line.trim().split(/\s+/);
       return fields[1] === '00000000' && (Number.parseInt(fields[3], 16) & 1) !== 0;
     })
-  )
+  ) {
     throw new RehearsalSafetyError('ISOLATED_RUNTIME_DEFAULT_ROUTE_FORBIDDEN');
+  }
   const ipv6Routes = readFileSync('/proc/net/ipv6_route', 'utf8').trim().split('\n');
   if (
     ipv6Routes.some((line) => {
       const fields = line.trim().split(/\s+/);
       return fields[0] === '0'.repeat(32) && fields[1] === '00' && (Number.parseInt(fields[8], 16) & 1) !== 0;
     })
-  )
+  ) {
     throw new RehearsalSafetyError('ISOLATED_RUNTIME_DEFAULT_ROUTE_FORBIDDEN');
+  }
   const resolvers = readFileSync('/etc/resolv.conf', 'utf8')
     .split('\n')
     .filter((line) => /^nameserver\s/.test(line));
-  if (resolvers.some((line) => !/^nameserver\s+127\.[0-9.]+\s*$/.test(line)))
+  if (resolvers.some((line) => !/^nameserver\s+127\.[0-9.]+\s*$/.test(line))) {
     throw new RehearsalSafetyError('ISOLATED_RUNTIME_DNS_REFUSED');
+  }
 }
 async function proveNoExternalRoute(): Promise<void> {
   // Reserved TEST-NET address, never a production or real remote target.
@@ -62,15 +66,19 @@ async function proveNoExternalRoute(): Promise<void> {
     });
     socket.once('error', (error: NodeJS.ErrnoException) => {
       socket.destroy();
-      if (error.code === 'ENETUNREACH' || error.code === 'EHOSTUNREACH') resolve();
-      else reject(new RehearsalSafetyError('ISOLATED_RUNTIME_EGRESS_UNPROVEN'));
+      if (error.code === 'ENETUNREACH' || error.code === 'EHOSTUNREACH') {
+        resolve();
+      } else {
+        reject(new RehearsalSafetyError('ISOLATED_RUNTIME_EGRESS_UNPROVEN'));
+      }
     });
   });
 }
 export async function enterIsolatedRuntime(receipt: RuntimeReceipt): Promise<RuntimeFixture> {
   assertRuntimeIsolation(receipt);
-  if (!/^[a-f0-9]{64}$/.test(receipt.postgresPassword) || !/^[a-f0-9]{64}$/.test(receipt.redisPassword))
+  if (!/^[a-f0-9]{64}$/.test(receipt.postgresPassword) || !/^[a-f0-9]{64}$/.test(receipt.redisPassword)) {
     throw new RehearsalSafetyError('ISOLATED_RUNTIME_CREDENTIALS_REQUIRED');
+  }
   await proveNoExternalRoute();
   const secrets = Object.freeze({
     ...createRehearsalSecrets(),
@@ -89,7 +97,9 @@ export async function enterIsolatedRuntime(receipt: RuntimeReceipt): Promise<Run
   return fixture;
 }
 export function openRuntimePostgres(fixture: RuntimeFixture, phase: 'admin-create' | 'owned-database') {
-  if (!fixtures.has(fixture)) throw new RehearsalSafetyError('ISOLATED_RUNTIME_RECEIPT_REQUIRED');
+  if (!fixtures.has(fixture)) {
+    throw new RehearsalSafetyError('ISOLATED_RUNTIME_RECEIPT_REQUIRED');
+  }
   assertRuntimeIsolation(fixture);
   return postgres({
     host: '127.0.0.1',
@@ -105,7 +115,9 @@ export function openRuntimePostgres(fixture: RuntimeFixture, phase: 'admin-creat
   });
 }
 export function runtimeChildEnvironment(fixture: RuntimeFixture): NodeJS.ProcessEnv {
-  if (!fixtures.has(fixture)) throw new RehearsalSafetyError('ISOLATED_RUNTIME_RECEIPT_REQUIRED');
+  if (!fixtures.has(fixture)) {
+    throw new RehearsalSafetyError('ISOLATED_RUNTIME_RECEIPT_REQUIRED');
+  }
   assertRuntimeIsolation(fixture);
   return {
     PATH: '/usr/local/bin:/usr/bin:/bin',

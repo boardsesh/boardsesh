@@ -346,15 +346,22 @@ export function isBlockedCrawler(
   { automationDefaultDeny = true }: { automationDefaultDeny?: boolean } = {},
 ): boolean {
   const normalizedUserAgent = userAgent?.toLowerCase() ?? '';
-  if (includesAny(normalizedUserAgent, BLOCKED_CRAWLER_TOKENS)) return true;
+  if (includesAny(normalizedUserAgent, BLOCKED_CRAWLER_TOKENS)) {
+    return true;
+  }
   if (
     request.method === 'GET' &&
     normalizedUserAgent.includes(CLAUDE_SEARCH_CRAWLER_TOKEN) &&
     isClaudeSearchRestrictedPath(request.pathname)
-  )
+  ) {
     return true;
-  if (!automationDefaultDeny) return false;
-  if (request.method !== 'GET' || isDefaultDenyExemptPath(request.pathname)) return false;
+  }
+  if (!automationDefaultDeny) {
+    return false;
+  }
+  if (request.method !== 'GET' || isDefaultDenyExemptPath(request.pathname)) {
+    return false;
+  }
   return (
     includesAny(normalizedUserAgent, AUTOMATION_SIGNATURE_TOKENS) &&
     !includesAny(normalizedUserAgent, CRAWLER_ALLOW_TOKENS)

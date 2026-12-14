@@ -32,7 +32,9 @@ const GRID_PITCH = 8;
 function gridPoints(firstX: number, lastX: number, firstY: number, lastY: number) {
   const points: Array<{ x: number; y: number }> = [];
   for (let y = firstY; y <= lastY; y += GRID_PITCH) {
-    for (let x = firstX; x <= lastX; x += GRID_PITCH) points.push({ x, y });
+    for (let x = firstX; x <= lastX; x += GRID_PITCH) {
+      points.push({ x, y });
+    }
   }
   return points;
 }

@@ -12,7 +12,9 @@ type TabPanelProps = {
 };
 
 export function TabPanel({ children, value, index, sx }: TabPanelProps) {
-  if (value !== index) return null;
+  if (value !== index) {
+    return null;
+  }
 
   return (
     <Box role="tabpanel" sx={sx}>

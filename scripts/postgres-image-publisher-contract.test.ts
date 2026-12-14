@@ -243,7 +243,9 @@ describe('trusted PostgreSQL image publisher contract', () => {
       name: 'validate-main timeout widened',
       mutate: (workflow: string) =>
         mutateWorkflowJob(workflow, 'validate-main', (job) => {
-          if (job['timeout-minutes'] !== 30) throw new Error('validate-main must start with a 30-minute timeout');
+          if (job['timeout-minutes'] !== 30) {
+            throw new Error('validate-main must start with a 30-minute timeout');
+          }
           job['timeout-minutes'] = 90;
         }),
       expected: /validate-main timeout must remain 30 minutes/,
@@ -352,7 +354,9 @@ describe('trusted PostgreSQL image publisher contract', () => {
           'smoke-seeded',
           'Install locked dependencies after registry credential removal',
           (step) => {
-            if (step.run !== 'vp install --frozen-lockfile') throw new Error('seeded smoke install must be frozen');
+            if (step.run !== 'vp install --frozen-lockfile') {
+              throw new Error('seeded smoke install must be frozen');
+            }
             step.run = 'vp install';
           },
         ),
@@ -418,8 +422,9 @@ describe('trusted PostgreSQL image publisher contract', () => {
       name: 'Dockerfile frontend directive revalidation removed',
       mutate: (workflow: string) =>
         mutateWorkflowStep(workflow, 'publish-images', 'Revalidate offline build inputs', (step) => {
-          if (typeof step.run !== 'string')
+          if (typeof step.run !== 'string') {
             throw new Error('offline input revalidation must contain an inline run body');
+          }
           step.run = replaceRequired(
             step.run,
             '$found ||= /^[ \\t]*#[ \\t]*syntax[ \\t]*=/i;',
@@ -723,7 +728,9 @@ describe('development database standalone dependencies', () => {
     const sourceManifest = requireRecord(JSON.parse(manifestSource), 'database package');
 
     for (const section of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
-      if (sourceManifest[section] === undefined) continue;
+      if (sourceManifest[section] === undefined) {
+        continue;
+      }
       const dependencies = requireRecord(sourceManifest[section], section);
       const expected = Object.fromEntries(
         Object.entries(dependencies).filter(

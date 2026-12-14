@@ -182,7 +182,9 @@ describe('AdminBoardsPanel', () => {
 
   it('shows detail failures with retry and a route back to the list', async () => {
     mockRequest.mockImplementation(async (document: string) => {
-      if (document === 'ADMIN_BOARD') throw new Error('Board unavailable');
+      if (document === 'ADMIN_BOARD') {
+        throw new Error('Board unavailable');
+      }
       return connection();
     });
     renderPanel();
@@ -215,10 +217,11 @@ describe('AdminBoardsPanel', () => {
   it('does not replace a newer search with an older late response', async () => {
     let resolveOldSearch!: (response: ReturnType<typeof connection>) => void;
     mockRequest.mockImplementation(async (_document: string, variables: { input: { query?: string } }) => {
-      if (variables.input.query === 'old')
+      if (variables.input.query === 'old') {
         return new Promise((resolve) => {
           resolveOldSearch = resolve;
         });
+      }
       return connection([{ ...moonBoard, name: variables.input.query === 'new' ? 'New result' : 'MoonBoard' }]);
     });
     renderPanel();

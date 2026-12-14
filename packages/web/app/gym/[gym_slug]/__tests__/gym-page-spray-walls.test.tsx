@@ -110,11 +110,17 @@ function respondWith(options: {
   executeAuthenticatedGraphQL.mockImplementation(async (document: unknown) => {
     const text = String(document);
     if (text.includes('gymSprayWalls')) {
-      if (options.sprayWallsFail) throw new Error('Cannot query field "gymSprayWalls" on type "Query"');
+      if (options.sprayWallsFail) {
+        throw new Error('Cannot query field "gymSprayWalls" on type "Query"');
+      }
       return { gymSprayWalls: options.sprayWalls ?? [] };
     }
-    if (text.includes('gymBoards')) return { gymBoards: options.boards ?? [] };
-    if (text.includes('gymBySlug')) return { gymBySlug: options.gym };
+    if (text.includes('gymBoards')) {
+      return { gymBoards: options.boards ?? [] };
+    }
+    if (text.includes('gymBySlug')) {
+      return { gymBySlug: options.gym };
+    }
     return {};
   });
 }
@@ -124,10 +130,14 @@ function allElements(node: React.ReactNode): React.ReactElement[] {
   const found: React.ReactElement[] = [];
   const visit = (current: React.ReactNode): void => {
     if (Array.isArray(current)) {
-      for (const child of current) visit(child);
+      for (const child of current) {
+        visit(child);
+      }
       return;
     }
-    if (!React.isValidElement(current)) return;
+    if (!React.isValidElement(current)) {
+      return;
+    }
     found.push(current);
     visit((current.props as { children?: React.ReactNode }).children);
   };
@@ -144,10 +154,14 @@ function allText(node: React.ReactNode): string[] {
       return;
     }
     if (Array.isArray(current)) {
-      for (const child of current) visit(child);
+      for (const child of current) {
+        visit(child);
+      }
       return;
     }
-    if (!React.isValidElement(current)) return;
+    if (!React.isValidElement(current)) {
+      return;
+    }
     visit((current.props as { children?: React.ReactNode }).children);
   };
   visit(node);
@@ -319,7 +333,9 @@ it('selects a renderable Quantum popular climb when its board comes first', asyn
   };
   const geometry = getQuantumBundledGeometry(quantum.layoutId, quantum.sizeId);
   const placement = geometry?.placements[0];
-  if (!placement) throw new Error('Missing released Quantum placement');
+  if (!placement) {
+    throw new Error('Missing released Quantum placement');
+  }
   vi.mocked(getBoardDiscovery).mockResolvedValue([
     {
       ...quantum,

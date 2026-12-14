@@ -26,17 +26,22 @@ function SessionBridge() {
         key: sessionViewerKey(sessionViewerOf(accepted.data)),
         signedIn: accepted.status === 'authenticated',
       };
-      if (previousOwner.current?.signedIn && previousOwner.current.key !== nextOwner.key)
+      if (previousOwner.current?.signedIn && previousOwner.current.key !== nextOwner.key) {
         void clearMarketingViewerState();
+      }
       previousOwner.current = nextOwner;
     }
   }, [accepted]);
   useLayoutEffect(() => browserSessionGuard().registerCleanup(clearMarketingViewerState), []);
   useEffect(() => {
-    if (accepted.status !== 'authenticated') return;
+    if (accepted.status !== 'authenticated') {
+      return;
+    }
     let mounted = true;
     void import('./marketing-consent-sync').then(({ default: Sync }) => {
-      if (mounted) setConsentSync(() => Sync);
+      if (mounted) {
+        setConsentSync(() => Sync);
+      }
     });
     return () => {
       mounted = false;

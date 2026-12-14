@@ -20,9 +20,12 @@ function formatBoards(boardTypes: readonly string[], locale: string): string {
 function recapName(summary: SessionOgSummary, t: SessionTranslate): { name: string; isCrew: boolean } {
   const participants = summary.recapParticipants;
   const named = participants.flatMap((participant) => (participant.name ? [participant.name] : []));
-  if (participants.length <= 1) return { name: named[0] ?? t('metadata.recap.nameFallback'), isCrew: false };
-  if (named.length === 0)
+  if (participants.length <= 1) {
+    return { name: named[0] ?? t('metadata.recap.nameFallback'), isCrew: false };
+  }
+  if (named.length === 0) {
     return { name: t('metadata.recap.nameCrewUnnamed', { count: participants.length }), isCrew: true };
+  }
   return { name: t('metadata.recap.nameCrew', { name: named[0], count: participants.length - 1 }), isCrew: true };
 }
 
@@ -43,9 +46,13 @@ export function buildSessionRecapShareCopy(
   if (sends === 0) {
     const grade = summary.hardestAttempt?.grade;
     let ogTitle: string;
-    if (!grade) ogTitle = t('metadata.recap.ogTitleSession', { name });
-    else if (isCrew) ogTitle = t('metadata.recap.ogTitleProjectingCrew', { name, grade });
-    else ogTitle = t('metadata.recap.ogTitleProjecting', { name, grade });
+    if (!grade) {
+      ogTitle = t('metadata.recap.ogTitleSession', { name });
+    } else if (isCrew) {
+      ogTitle = t('metadata.recap.ogTitleProjectingCrew', { name, grade });
+    } else {
+      ogTitle = t('metadata.recap.ogTitleProjecting', { name, grade });
+    }
     return {
       ogTitle,
       ogDescription: t('metadata.recap.ogDescriptionProjecting', { count: summary.tickCount, boards }),
@@ -53,13 +60,17 @@ export function buildSessionRecapShareCopy(
   }
 
   let ogTitle: string;
-  if (!hardest) ogTitle = t('metadata.recap.ogTitleSendsNoGrade', { name, count: sends });
-  else if (sends === 1 && hardest.flashed)
+  if (!hardest) {
+    ogTitle = t('metadata.recap.ogTitleSendsNoGrade', { name, count: sends });
+  } else if (sends === 1 && hardest.flashed) {
     ogTitle = t('metadata.recap.ogTitleOneFlash', { name, grade: hardest.grade, boards });
-  else if (sends === 1) ogTitle = t('metadata.recap.ogTitleOneSend', { name, grade: hardest.grade, boards });
-  else if (summary.totalFlashes === sends)
+  } else if (sends === 1) {
+    ogTitle = t('metadata.recap.ogTitleOneSend', { name, grade: hardest.grade, boards });
+  } else if (summary.totalFlashes === sends) {
     ogTitle = t('metadata.recap.ogTitleAllFlashed', { name, count: sends, grade: hardest.grade });
-  else ogTitle = t('metadata.recap.ogTitleSends', { name, count: sends, grade: hardest.grade });
+  } else {
+    ogTitle = t('metadata.recap.ogTitleSends', { name, count: sends, grade: hardest.grade });
+  }
 
   // Grades and counts only: the climb behind the hardest grade can be one the
   // community hid, which a share must never name (see `SessionOgHighlight`).
@@ -81,7 +92,9 @@ export function buildSessionJoinShareCopy(
   locale: string,
   t: SessionTranslate,
 ): SessionShareCopy {
-  if (!summary.isLive) return buildSessionRecapShareCopy(summary, locale, t);
+  if (!summary.isLive) {
+    return buildSessionRecapShareCopy(summary, locale, t);
+  }
 
   const name = summary.inviteName;
   const board = summary.liveBoard ? boardTypeLabel(summary.liveBoard.boardType) : null;
@@ -99,10 +112,13 @@ export function buildSessionJoinShareCopy(
 
   const sends = summary.totalSends;
   let ogDescription: string;
-  if (sends === 0) ogDescription = t('metadata.join.ogDescriptionNoSends');
-  else if (summary.hardestSend)
+  if (sends === 0) {
+    ogDescription = t('metadata.join.ogDescriptionNoSends');
+  } else if (summary.hardestSend) {
     ogDescription = t('metadata.join.ogDescriptionSends', { count: sends, grade: summary.hardestSend.grade });
-  else ogDescription = t('metadata.join.ogDescriptionSendsNoGrade', { count: sends });
+  } else {
+    ogDescription = t('metadata.join.ogDescriptionSendsNoGrade', { count: sends });
+  }
   return { ogTitle, ogDescription };
 }
 
@@ -120,7 +136,9 @@ export function buildSessionOgImageUrl(
   summary: SessionOgSummary,
   variant: 'recap' | 'join',
 ): string | null {
-  if (!summary.found) return null;
+  if (!summary.found) {
+    return null;
+  }
   if (isDailySessionId(sessionId)) {
     return buildVersionedOgImagePath(
       '/api/og/session',
@@ -142,7 +160,9 @@ export function buildSessionOgImageUrl(
   if (variant === 'recap') {
     return summary.tickCount > 0 ? buildOgFamilyImageUrl('session', { sessionId }, recapVersion) : null;
   }
-  if (!summary.isLive && summary.tickCount === 0) return null;
+  if (!summary.isLive && summary.tickCount === 0) {
+    return null;
+  }
   return buildOgFamilyImageUrl(
     'session',
     { sessionId, variant: 'join' },

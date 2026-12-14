@@ -34,7 +34,9 @@ function memoryStore(initial: Record<string, Uint8Array> = {}) {
     list: vi.fn(async () => ({ keys: [...objects.keys()], truncated: false })),
     get: vi.fn(async (objectKey) => (objects.has(objectKey) ? storedAsset(objects.get(objectKey)) : undefined)),
     put: vi.fn(async (objectKey, body) => {
-      if (objects.has(objectKey)) throw { $metadata: { httpStatusCode: 412 } };
+      if (objects.has(objectKey)) {
+        throw { $metadata: { httpStatusCode: 412 } };
+      }
       objects.set(objectKey, body);
     }),
   };
@@ -166,8 +168,11 @@ describe('historical immutable assets migration', () => {
       written ? storedAsset(corrupt ? Buffer.alloc(contents.length) : contents) : undefined,
     );
     const migration = migrateStaticAssets(memoryStore({ [key]: contents }), destination, 'apply');
-    if (corrupt) await expect(migration).rejects.toThrow('Corrupt immutable');
-    else await expect(migration).resolves.toMatchObject({ copiedObjects: 0 });
+    if (corrupt) {
+      await expect(migration).rejects.toThrow('Corrupt immutable');
+    } else {
+      await expect(migration).resolves.toMatchObject({ copiedObjects: 0 });
+    }
   });
   it('resumes an interrupted copy without overwriting the completed object', async () => {
     const destination = memoryStore();
@@ -236,7 +241,9 @@ describe('historical immutable assets migration', () => {
   it('reads a normal response and destroys it without leaving a timeout', async () => {
     const body = Readable.from([contents]);
     const chunks: Uint8Array[] = [];
-    for await (const chunk of boundedAssetBody(body, key, 100)) chunks.push(chunk);
+    for await (const chunk of boundedAssetBody(body, key, 100)) {
+      chunks.push(chunk);
+    }
     expect(Buffer.concat(chunks)).toEqual(contents);
     expect(body.destroyed).toBe(true);
   });

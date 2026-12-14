@@ -78,7 +78,9 @@ export function parseRollbackArgs(argv: string[]): RollbackOptions {
 
   for (let index = 0; index < argv.length; index++) {
     const argument = argv[index];
-    if (argument === '--') continue;
+    if (argument === '--') {
+      continue;
+    }
 
     if (argument === '--branch' || argument === '-b') {
       branch = argv[++index] ?? branch;
@@ -105,7 +107,9 @@ export function buildEoasArgs(options: RollbackOptions): string[] {
   // eoas@3.2.6 `rollback` prompts for confirmation and throws in a non-TTY (CI)
   // without --nonInteractive. `republish` is interactive by design (it prompts for
   // which previous update to re-point to), so it stays TTY-driven — run it locally.
-  if (options.mode === 'embedded') args.push('--nonInteractive');
+  if (options.mode === 'embedded') {
+    args.push('--nonInteractive');
+  }
   return args;
 }
 
@@ -196,7 +200,9 @@ function main(): number {
   console.log(`[ota-rollback] Platform: ${options.platform}`);
   if (options.mode === 'republish') {
     console.log('');
-    for (const line of republishServerVersionWarning()) console.log(line);
+    for (const line of republishServerVersionWarning()) {
+      console.log(line);
+    }
   }
   console.log('');
   console.log(`[ota-rollback] Running: vp dlx ${eoasArgs.join(' ')}`);

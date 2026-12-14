@@ -86,14 +86,30 @@ type Violation = {
 function isExcluded(absolutePath: string, root: string = repoRoot): boolean {
   const relativePath = relative(root, absolutePath);
   const normalized = `/${relativePath.split(sep).join('/')}`;
-  if (normalized.includes('/node_modules/')) return true;
-  if (normalized.includes('/.next/')) return true;
-  if (normalized.includes('/dist/')) return true;
-  if (normalized.includes('/generated/')) return true;
-  if (normalized.includes('/__tests__/')) return true;
-  if (normalized.endsWith('.test.tsx')) return true;
-  if (normalized.endsWith('.spec.tsx')) return true;
-  if (normalized.endsWith('.stories.tsx')) return true;
+  if (normalized.includes('/node_modules/')) {
+    return true;
+  }
+  if (normalized.includes('/.next/')) {
+    return true;
+  }
+  if (normalized.includes('/dist/')) {
+    return true;
+  }
+  if (normalized.includes('/generated/')) {
+    return true;
+  }
+  if (normalized.includes('/__tests__/')) {
+    return true;
+  }
+  if (normalized.endsWith('.test.tsx')) {
+    return true;
+  }
+  if (normalized.endsWith('.spec.tsx')) {
+    return true;
+  }
+  if (normalized.endsWith('.stories.tsx')) {
+    return true;
+  }
   return false;
 }
 
@@ -102,9 +118,13 @@ function discoverFiles(): string[] {
   const files: string[] = [];
   for (const entry of entries) {
     const relativeEntry = typeof entry === 'string' ? entry : entry.toString();
-    if (!relativeEntry.endsWith('.tsx')) continue;
+    if (!relativeEntry.endsWith('.tsx')) {
+      continue;
+    }
     const full = join(appRoot, relativeEntry);
-    if (isExcluded(full)) continue;
+    if (isExcluded(full)) {
+      continue;
+    }
     files.push(full);
   }
   return files;
@@ -118,13 +138,27 @@ const HAS_TWO_LETTERS = /[A-Za-z]{2}/;
 
 function looksTranslatable(raw: string): boolean {
   const text = raw.trim();
-  if (text.length === 0) return false;
-  if (PURE_PUNCT_NUM.test(text)) return false;
-  if (!HAS_TWO_LETTERS.test(text)) return false;
-  if (URL_LIKE.test(text)) return false;
-  if (PATH_LIKE.test(text)) return false;
-  if (HEX_COLOR.test(text)) return false;
-  if (text.length < 4 && !text.includes(' ')) return false;
+  if (text.length === 0) {
+    return false;
+  }
+  if (PURE_PUNCT_NUM.test(text)) {
+    return false;
+  }
+  if (!HAS_TWO_LETTERS.test(text)) {
+    return false;
+  }
+  if (URL_LIKE.test(text)) {
+    return false;
+  }
+  if (PATH_LIKE.test(text)) {
+    return false;
+  }
+  if (HEX_COLOR.test(text)) {
+    return false;
+  }
+  if (text.length < 4 && !text.includes(' ')) {
+    return false;
+  }
   return true;
 }
 
@@ -143,11 +177,17 @@ function isInsideExemptElement(node: ts.Node): boolean {
 }
 
 function isTranslationExpression(expr: ts.Expression | undefined): boolean {
-  if (!expr) return false;
+  if (!expr) {
+    return false;
+  }
   if (ts.isCallExpression(expr)) {
     const callee = expr.expression;
-    if (ts.isIdentifier(callee) && callee.text === 't') return true;
-    if (ts.isPropertyAccessExpression(callee) && callee.name.text === 't') return true;
+    if (ts.isIdentifier(callee) && callee.text === 't') {
+      return true;
+    }
+    if (ts.isPropertyAccessExpression(callee) && callee.name.text === 't') {
+      return true;
+    }
   }
   return false;
 }
@@ -174,16 +214,28 @@ function buildIgnoreIndex(source: string): IgnoreIndex {
 
   const isTriviaLine = (lineText: string): boolean => {
     const trimmed = lineText.trim();
-    if (trimmed === '') return true;
-    if (trimmed === '{' || trimmed === '}' || trimmed === '{}') return true;
-    if (trimmed === '/*' || trimmed === '*/' || trimmed === '*/}') return true;
-    if (trimmed.startsWith('*')) return true;
-    if (trimmed.includes(IGNORE_MARKER)) return true;
+    if (trimmed === '') {
+      return true;
+    }
+    if (trimmed === '{' || trimmed === '}' || trimmed === '{}') {
+      return true;
+    }
+    if (trimmed === '/*' || trimmed === '*/' || trimmed === '*/}') {
+      return true;
+    }
+    if (trimmed.startsWith('*')) {
+      return true;
+    }
+    if (trimmed.includes(IGNORE_MARKER)) {
+      return true;
+    }
     return false;
   };
 
   for (let i = 0; i < lines.length; i++) {
-    if (!lines[i].includes(IGNORE_MARKER)) continue;
+    if (!lines[i].includes(IGNORE_MARKER)) {
+      continue;
+    }
     let target = i + 1;
     while (target < lines.length && isTriviaLine(lines[target])) {
       target += 1;
@@ -240,30 +292,40 @@ function chooseIgnoreCommentText(violation: Violation, lineText: string, previou
 }
 
 function applyFixes(filePath: string, violations: Violation[]): boolean {
-  if (violations.length === 0) return false;
+  if (violations.length === 0) {
+    return false;
+  }
   const source = readFileSync(filePath, 'utf8');
   const lines = source.split('\n');
 
   // One marker silences every violation on the same line.
   const byLine = new Map<number, Violation>();
   for (const violation of violations) {
-    if (!byLine.has(violation.line)) byLine.set(violation.line, violation);
+    if (!byLine.has(violation.line)) {
+      byLine.set(violation.line, violation);
+    }
   }
 
   // Insert markers from bottom up so earlier line numbers don't shift.
   const sortedLines = [...byLine.keys()].sort((a, b) => b - a);
   for (const violationLine of sortedLines) {
     const violation = byLine.get(violationLine);
-    if (!violation) continue;
+    if (!violation) {
+      continue;
+    }
     const previousLine = lines[violationLine - 2] ?? '';
-    if (previousLine.includes(IGNORE_MARKER)) continue;
+    if (previousLine.includes(IGNORE_MARKER)) {
+      continue;
+    }
     const violationLineText = lines[violationLine - 1] ?? '';
     const markerText = chooseIgnoreCommentText(violation, violationLineText, previousLine);
     lines.splice(violationLine - 1, 0, markerText);
   }
 
   const newSource = lines.join('\n');
-  if (newSource === source) return false;
+  if (newSource === source) {
+    return false;
+  }
   writeFileSync(filePath, newSource);
   return true;
 }
@@ -288,7 +350,9 @@ function checkFile(filePath: string, sourceOverride?: string): { violations: Vio
   const ignoreIndex = buildIgnoreIndex(source);
 
   function record(violation: Violation, anchorLine: number) {
-    if (consumeIgnoreFor(anchorLine, ignoreIndex)) return;
+    if (consumeIgnoreFor(anchorLine, ignoreIndex)) {
+      return;
+    }
     violations.push(violation);
   }
 
@@ -336,7 +400,9 @@ function checkFile(filePath: string, sourceOverride?: string): { violations: Vio
         if (positional) {
           for (const index of positional) {
             const arg = node.arguments[index];
-            if (!arg) continue;
+            if (!arg) {
+              continue;
+            }
             if (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg)) {
               if (looksTranslatable(arg.text)) {
                 const start = arg.getStart(sourceFile);
@@ -358,11 +424,17 @@ function checkFile(filePath: string, sourceOverride?: string): { violations: Vio
         }
         if (FLAGGED_CALL_OBJECT.has(calleeName)) {
           for (const arg of node.arguments) {
-            if (!ts.isObjectLiteralExpression(arg)) continue;
+            if (!ts.isObjectLiteralExpression(arg)) {
+              continue;
+            }
             for (const prop of arg.properties) {
-              if (!ts.isPropertyAssignment(prop)) continue;
+              if (!ts.isPropertyAssignment(prop)) {
+                continue;
+              }
               const propName = prop.name && ts.isIdentifier(prop.name) ? prop.name.text : undefined;
-              if (!propName || !FLAGGED_CALL_OBJECT_KEYS.has(propName)) continue;
+              if (!propName || !FLAGGED_CALL_OBJECT_KEYS.has(propName)) {
+                continue;
+              }
               const init = prop.initializer;
               if (ts.isStringLiteral(init) || ts.isNoSubstitutionTemplateLiteral(init)) {
                 if (looksTranslatable(init.text)) {
@@ -404,21 +476,35 @@ function checkFile(filePath: string, sourceOverride?: string): { violations: Vio
 }
 
 function extractStringLiteral(initializer: ts.JsxAttributeValue | undefined): string | undefined {
-  if (!initializer) return undefined;
-  if (ts.isStringLiteral(initializer)) return initializer.text;
+  if (!initializer) {
+    return undefined;
+  }
+  if (ts.isStringLiteral(initializer)) {
+    return initializer.text;
+  }
   if (ts.isJsxExpression(initializer)) {
     const expr = initializer.expression;
-    if (!expr) return undefined;
-    if (isTranslationExpression(expr)) return undefined;
-    if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) return expr.text;
+    if (!expr) {
+      return undefined;
+    }
+    if (isTranslationExpression(expr)) {
+      return undefined;
+    }
+    if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) {
+      return expr.text;
+    }
   }
   return undefined;
 }
 
 function getCalleeName(node: ts.CallExpression): string | undefined {
   const callee = node.expression;
-  if (ts.isIdentifier(callee)) return callee.text;
-  if (ts.isPropertyAccessExpression(callee)) return callee.name.text;
+  if (ts.isIdentifier(callee)) {
+    return callee.text;
+  }
+  if (ts.isPropertyAccessExpression(callee)) {
+    return callee.name.text;
+  }
   return undefined;
 }
 
@@ -493,7 +579,9 @@ function formatReport(report: Report): { exitCode: 0 | 1; stderr: string[]; stdo
   }
 
   if (hasStaleMarkers) {
-    if (hasViolations) stderr.push('');
+    if (hasViolations) {
+      stderr.push('');
+    }
     for (const stale of report.staleMarkers) {
       const rel = relative(repoRoot, stale.file);
       stderr.push(`${rel}:${stale.line}  stale i18n-ignore-next-line marker (no violation on the next line)`);
@@ -521,7 +609,9 @@ function main(): never {
     let fixedViolations = 0;
     for (const file of files) {
       const result = checkFile(file);
-      if (result.violations.length === 0) continue;
+      if (result.violations.length === 0) {
+        continue;
+      }
       const wrote = applyFixes(file, result.violations);
       if (wrote) {
         fixedFiles += 1;
@@ -538,14 +628,20 @@ function main(): never {
 
   const report = run();
   const formatted = formatReport(report);
-  for (const line of formatted.stderr) console.error(line);
-  for (const line of formatted.stdout) console.info(line);
+  for (const line of formatted.stderr) {
+    console.error(line);
+  }
+  for (const line of formatted.stdout) {
+    console.info(line);
+  }
   process.exit(formatted.exitCode);
 }
 
 function isEntryPoint(): boolean {
   const entryPath = process.argv[1];
-  if (!entryPath) return false;
+  if (!entryPath) {
+    return false;
+  }
   try {
     return realpathSync(entryPath) === realpathSync(fileURLToPath(import.meta.url));
   } catch {

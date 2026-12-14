@@ -139,13 +139,21 @@ export function readProviderFlowCookie(
 ): ProviderFlowRead {
   const name = providerFlowCookieName(cookies.secure);
   const copies = cookieCopies(cookieHeader, name);
-  if (copies.length === 0) return { kind: 'none' };
-  if (copies.length !== 1) return { kind: 'invalid' };
+  if (copies.length === 0) {
+    return { kind: 'none' };
+  }
+  if (copies.length !== 1) {
+    return { kind: 'invalid' };
+  }
   const opened = openCookieValue(cookies.secret, KEY_LABEL, name, copies[0]);
-  if (opened === undefined) return { kind: 'invalid' };
+  if (opened === undefined) {
+    return { kind: 'invalid' };
+  }
   try {
     const record = flowRecordSchema.parse(JSON.parse(opened));
-    if (record.expiresAt <= now) return { kind: 'invalid' };
+    if (record.expiresAt <= now) {
+      return { kind: 'invalid' };
+    }
     return { kind: 'open', record };
   } catch {
     return { kind: 'invalid' };

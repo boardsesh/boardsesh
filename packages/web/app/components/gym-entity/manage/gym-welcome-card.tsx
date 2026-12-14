@@ -85,7 +85,9 @@ export default function GymWelcomeCard({ gym }: { gym: Gym }) {
   useEffect(() => {
     let active = true;
     void isGymWelcomeDismissed(gym.uuid).then((value) => {
-      if (active) setDismissed(value);
+      if (active) {
+        setDismissed(value);
+      }
     });
     return () => {
       active = false;

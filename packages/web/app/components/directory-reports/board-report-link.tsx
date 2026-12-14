@@ -111,7 +111,9 @@ export default function BoardReportLink({
   const gymSettled = gymUuid === null || (!gymQuery.isPending && !gymBoardsQuery.isPending);
   const target = useMemo((): ReportProblemTarget | null => {
     const board = boardQuery.data;
-    if (!board || !gymSettled) return null;
+    if (!board || !gymSettled) {
+      return null;
+    }
     const gym = gymQuery.data ?? null;
     const gymName = gym?.name ?? board.gymName ?? null;
     return {

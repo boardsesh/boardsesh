@@ -11,7 +11,9 @@ function unreadableForegrounds(source: string): string[] {
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    if (entry.name === '__tests__') return [];
+    if (entry.name === '__tests__') {
+      return [];
+    }
     const filename = join(directory, entry.name);
     return entry.isDirectory() ? sourceFiles(filename) : /\.tsx?$/.test(entry.name) ? [filename] : [];
   });
@@ -25,7 +27,9 @@ describe('readable public foreground tokens', () => {
   });
   it('keeps climb, board-list and setter reading surfaces out of the decorative tier', () => {
     const appRoot = [resolve(process.cwd(), 'packages/web/app'), resolve(process.cwd(), 'app')].find(existsSync);
-    if (!appRoot) throw new Error('Web app source not found');
+    if (!appRoot) {
+      throw new Error('Web app source not found');
+    }
     const violations = ['components/climb-front-door', 'components/climb-detail', 'setter']
       .flatMap((directory) => sourceFiles(join(appRoot, directory)))
       .flatMap((filename) =>
@@ -35,7 +39,9 @@ describe('readable public foreground tokens', () => {
   });
   it('keeps retired reading tokens out of shared CSS and theme', () => {
     const appRoot = [resolve(process.cwd(), 'packages/web/app'), resolve(process.cwd(), 'app')].find(existsSync);
-    if (!appRoot) throw new Error('Web app source not found');
+    if (!appRoot) {
+      throw new Error('Web app source not found');
+    }
     expect(readFileSync(join(appRoot, 'components/index.css'), 'utf8')).not.toContain('--read-');
     expect(Object.keys(themeTokens)).not.toContain('read');
   });

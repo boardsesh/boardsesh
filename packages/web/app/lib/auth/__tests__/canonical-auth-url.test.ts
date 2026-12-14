@@ -139,7 +139,9 @@ describe('resolveCanonicalAuthUrl', () => {
   it('never resolves to a loopback host on any hosted deployment', () => {
     for (const env of HOSTED_ENVS) {
       const resolved = resolveCanonicalAuthUrl(env);
-      if (resolved === undefined) continue;
+      if (resolved === undefined) {
+        continue;
+      }
       expectNotLoopback(resolved, env);
     }
   });
@@ -236,7 +238,9 @@ describe('applyCanonicalAuthUrl', () => {
     for (const hostedEnv of HOSTED_ENVS) {
       const env: AuthEnv = { ...hostedEnv };
       applyCanonicalAuthUrl(env);
-      if (env.NEXTAUTH_URL) expectNotLoopback(env.NEXTAUTH_URL, hostedEnv);
+      if (env.NEXTAUTH_URL) {
+        expectNotLoopback(env.NEXTAUTH_URL, hostedEnv);
+      }
     }
   });
 
