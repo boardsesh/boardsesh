@@ -254,8 +254,8 @@ function capsule<K extends Capsule['kind']>(key: string, kind: K): Extract<Capsu
 }
 
 // Every logbook event names whose logbook it was; most suites here drive your own.
-function expectTracked(event: string, properties: Record<string, unknown>, source = 'own_profile') {
-  expect(analytics.track).toHaveBeenCalledWith(event, { ...properties, source });
+function expectTracked(event: string, properties: Record<string, unknown>, own = true) {
+  expect(analytics.track).toHaveBeenCalledWith(event, { ...properties, own });
 }
 
 async function renderTab(props: Partial<Parameters<typeof LogbookTab>[0]> = {}) {
@@ -512,7 +512,7 @@ describe('LogbookTab controls', () => {
     expectTracked(
       'Logbook Filter Changed',
       { fields: 'flashOnly,includeAttempts,includeSends', surface: 'capsule' },
-      'public_profile',
+      false,
     );
     expect(loadLogbookPrefs).not.toHaveBeenCalled();
     expect(saveLogbookPrefs).not.toHaveBeenCalled();

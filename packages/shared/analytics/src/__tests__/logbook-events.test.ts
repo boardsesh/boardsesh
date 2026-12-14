@@ -4,16 +4,16 @@ import { logbookFilterChanged, logbookSearched, logbookSortChanged } from '../lo
 
 describe('logbook events', () => {
   it('pairs Logbook Searched with the term length and whose logbook it was', () => {
-    expect(logbookSearched({ length: 5, source: 'own_profile' })).toEqual({
+    expect(logbookSearched({ length: 5, own: true })).toEqual({
       name: SHARED_EVENTS.LogbookSearched,
-      properties: { length: 5, source: 'own_profile' },
+      properties: { length: 5, own: true },
     });
   });
 
   it('pairs Logbook Filter Changed with the field names, the surface and the source', () => {
-    expect(logbookFilterChanged({ fields: 'benchmarkOnly', surface: 'token', source: 'public_profile' })).toEqual({
+    expect(logbookFilterChanged({ fields: 'benchmarkOnly', surface: 'token', own: false })).toEqual({
       name: SHARED_EVENTS.LogbookFilterChanged,
-      properties: { fields: 'benchmarkOnly', surface: 'token', source: 'public_profile' },
+      properties: { fields: 'benchmarkOnly', surface: 'token', own: false },
     });
   });
 
@@ -24,20 +24,20 @@ describe('logbook events', () => {
         sortKey: 'grade',
         direction: 'desc',
         surface: 'capsule',
-        source: 'own_profile',
+        own: true,
       }),
     ).toEqual({
       name: SHARED_EVENTS.LogbookSortChanged,
-      properties: { preset: 'hardest', sortKey: 'grade', direction: 'desc', surface: 'capsule', source: 'own_profile' },
+      properties: { preset: 'hardest', sortKey: 'grade', direction: 'desc', surface: 'capsule', own: true },
     });
   });
 
   // Privacy: a builder copies only its declared keys, so a caller that hands
   // it a wider object (the typed term, a grade) still sends nothing more.
   it('sends only the declared keys', () => {
-    const widerSearch = { length: 5, source: 'own_profile' as const, term: 'crimp' };
-    const widerFilter = { fields: 'minGrade', surface: 'rail' as const, source: 'own_profile' as const, minGrade: 12 };
-    expect(Object.keys(logbookSearched(widerSearch).properties).sort()).toEqual(['length', 'source']);
-    expect(Object.keys(logbookFilterChanged(widerFilter).properties).sort()).toEqual(['fields', 'source', 'surface']);
+    const widerSearch = { length: 5, own: true as const, term: 'crimp' };
+    const widerFilter = { fields: 'minGrade', surface: 'rail' as const, own: true as const, minGrade: 12 };
+    expect(Object.keys(logbookSearched(widerSearch).properties).sort()).toEqual(['length', 'own']);
+    expect(Object.keys(logbookFilterChanged(widerFilter).properties).sort()).toEqual(['fields', 'own', 'surface']);
   });
 });

@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import type { LogbookEventSource } from '@boardsesh/analytics';
 import { DEFAULT_LOGBOOK_FILTERS, DEFAULT_LOGBOOK_SORT, logbookSortFor } from '@boardsesh/logbook';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,8 +14,8 @@ import { loadLogbookPrefs } from '../../../lib/logbook-prefs-store';
 import { useLogbookFilters } from '../use-logbook-filters';
 
 // Session-only state hydrates at once, so every change commits synchronously.
-function renderFilters(source: LogbookEventSource = 'own_profile') {
-  return renderHook(() => useLogbookFilters({ persist: false, source }));
+function renderFilters(own = true) {
+  return renderHook(() => useLogbookFilters({ persist: false, own }));
 }
 
 beforeEach(() => {
@@ -40,7 +39,7 @@ describe('useLogbookFilters', () => {
     expect(analytics.track).toHaveBeenCalledExactlyOnceWith('Logbook Filter Changed', {
       fields: 'maxGrade,minGrade',
       surface,
-      source: 'own_profile',
+      own: true,
     });
     expect(result.current.filters).toMatchObject({ minGrade: 12, maxGrade: 20 });
   });
@@ -51,7 +50,7 @@ describe('useLogbookFilters', () => {
     expect(analytics.track).toHaveBeenCalledExactlyOnceWith('Logbook Filter Changed', {
       fields: 'setterUsernames',
       surface: 'setter_picker',
-      source: 'own_profile',
+      own: true,
     });
     expect(result.current.filters.setterUsernames).toEqual(['alex']);
   });
@@ -68,7 +67,7 @@ describe('useLogbookFilters', () => {
       sortKey: 'grade',
       direction: 'asc',
       surface,
-      source: 'own_profile',
+      own: true,
     });
     expect(result.current.sort).toEqual(logbookSortFor('grade', 'asc'));
   });
@@ -83,18 +82,14 @@ describe('useLogbookFilters', () => {
   });
 
   it("says when the change was made on someone else's logbook", () => {
-    const { result } = renderFilters('public_profile');
+    const { result } = renderFilters(false);
     act(() => result.current.handleCapsuleFilters({ benchmarkOnly: true }));
     act(() => result.current.handleCapsuleSort(logbookSortFor('grade', 'desc')));
     act(() => result.current.handleNameChange('crimp'));
     act(() => {
       vi.advanceTimersByTime(300);
     });
-    expect(analytics.track.mock.calls.map(([, properties]) => properties.source)).toEqual([
-      'public_profile',
-      'public_profile',
-      'public_profile',
-    ]);
+    expect(analytics.track.mock.calls.map(([, properties]) => properties.own)).toEqual([false, false, false]);
   });
 
   it('commits the name 300 ms after the last keystroke and tracks only its length, once', () => {
@@ -111,7 +106,7 @@ describe('useLogbookFilters', () => {
       vi.advanceTimersByTime(1);
     });
     expect(result.current.name).toBe('crimp');
-    expect(analytics.track).toHaveBeenCalledExactlyOnceWith('Logbook Searched', { length: 5, source: 'own_profile' });
+    expect(analytics.track).toHaveBeenCalledExactlyOnceWith('Logbook Searched', { length: 5, own: true });
   });
 
   it('commits a cleared name without calling it a search', () => {
@@ -153,7 +148,7 @@ describe('useLogbookFilters', () => {
     expect(analytics.track).toHaveBeenCalledExactlyOnceWith('Logbook Filter Changed', {
       fields: 'reset',
       surface: 'sheet',
-      source: 'own_profile',
+      own: true,
     });
     expect(result.current.filters).toEqual(DEFAULT_LOGBOOK_FILTERS);
     expect(result.current.sort).toEqual(DEFAULT_LOGBOOK_SORT);
@@ -173,7 +168,7 @@ describe('useLogbookFilters', () => {
     expect(analytics.track).toHaveBeenCalledExactlyOnceWith('Logbook Filter Changed', {
       fields: 'all',
       surface: 'empty_state',
-      source: 'own_profile',
+      own: true,
     });
     expect(result.current.filters).toEqual(DEFAULT_LOGBOOK_FILTERS);
     expect(result.current.name).toBe('');
@@ -213,7 +208,7 @@ describe('useLogbookFilters', () => {
       filters: { ...DEFAULT_LOGBOOK_FILTERS, benchmarkOnly: true, minGrade: 12 },
       sort: logbookSortFor('grade', 'desc'),
     });
-    const { result } = renderHook(() => useLogbookFilters({ persist: true, source: 'own_profile' }));
+    const { result } = renderHook(() => useLogbookFilters({ persist: true, own: true }));
     expect(result.current.hydrated).toBe(false);
     await act(async () => {
       await Promise.resolve();

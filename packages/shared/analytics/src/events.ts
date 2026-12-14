@@ -485,7 +485,7 @@ export const SHARED_EVENTS = {
   PlaylistHandoffClicked: 'Playlist Handoff Clicked',
   // Logbook search / filter usage — privacy-safe (counts, field names, and the
   // sort choice only; never the raw query text, grade, date or setter values).
-  // Props, `source` and the builders: logbook-events.ts.
+  // Props, `own` and the builders: logbook-events.ts.
   LogbookSearched: 'Logbook Searched',
   LogbookFilterChanged: 'Logbook Filter Changed',
   LogbookSortChanged: 'Logbook Sort Changed',
