@@ -253,9 +253,9 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
       // The holds matched an existing row, so owning rows is normally just the
       // legacy import of this same problem (owned uuid === matched uuid) and
       // merging in place is correct. What is NOT correct is merging when one of
-      // the owned uuids is a DIFFERENT live climb row: the alias rows below
-      // would repoint it — and its ticks — at the row we matched, while it
-      // stays listed. See hijackedClimbUuidsForProblem.
+      // the owned uuids is a DIFFERENT climb row, listed or not, that does not
+      // already redirect to the match: the alias rows below would repoint it —
+      // and its ticks — at the row we matched. See hijackedClimbUuidsForProblem.
       const hijackedUuids = hijackedClimbUuidsForProblem({
         problemId: problem.id,
         angles,
@@ -267,9 +267,10 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
         counters.skippedHijacked++;
         warn(
           `   ⚠️  Skipping problem ${problem.id} ("${problem.name}"): its holds match climb ${resolved.uuid}, but the ` +
-            `problem also owns live climb rows (${hijackedUuids.join(', ')}) that are not that climb and do not ` +
-            `already redirect to it. Merging would repoint those rows — and their ticks — at ${resolved.uuid} while ` +
-            `they stay listed. Reconcile them by hand, then re-run this import.`,
+            `problem also owns climb rows (${hijackedUuids.join(', ')}) that are not that climb and do not ` +
+            `already redirect to it. Merging would repoint those rows — and their ticks — at ${resolved.uuid}. ` +
+            `An unlisted one is usually a merged duplicate whose redirect is missing. Reconcile them by hand, then ` +
+            `re-run this import.`,
         );
         continue;
       }

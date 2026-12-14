@@ -391,11 +391,11 @@ export function ownedClimbAngles(gradedAngles: readonly number[]): number[] {
  * On the matched branch the problem's holds DID match an existing climb, so
  * "the problem already owns rows" is not by itself drift — the usual case is a
  * legacy import where the owned uuid IS the matched row, which must stay a
- * normal in-place merge. The destructive case is an owned uuid that is a live
- * climb row somewhere ELSE: `catalogAliasRows` would emit it as an alias of
+ * normal in-place merge. The destructive case is an owned uuid that is a
+ * DIFFERENT climb row, listed or not (often an unlisted duplicate whose merge
+ * redirect never landed): `catalogAliasRows` would emit it as an alias of
  * `resolvedUuid`, and `catalogAliasConflictUpdate` overwrites canonical_uuid
- * unconditionally, so that row's own resolution (and its ticks) would start
- * redirecting at a climb it isn't, while it stays listed.
+ * unconditionally, so its resolution (and its ticks) would move to a climb it isn't.
  *
  * Owned uuids already redirecting to `resolvedUuid` are fine: re-writing that
  * alias is a no-op. A cyclic alias chain resolves to undefined and counts as a

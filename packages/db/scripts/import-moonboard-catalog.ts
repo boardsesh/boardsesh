@@ -767,8 +767,8 @@ async function importMoonBoardCatalog() {
         if (totals.skippedHijacked > 0) {
           console.error(
             `   ⚠️  Problems skipped to protect existing rows: ${totals.skippedHijacked} — their holds matched one climb ` +
-              `while the problem also owns other live climb rows, so merging would repoint those rows (and their ticks) ` +
-              `at the matched climb while they stay listed. Reconcile them by hand, then re-run this import.`,
+              `while the problem owns other climb rows, often unlisted duplicates missing their redirect, so merging would ` +
+              `repoint those rows (and their ticks) at the matched climb. Reconcile them by hand, then re-run this import.`,
           );
         }
       } catch (error) {

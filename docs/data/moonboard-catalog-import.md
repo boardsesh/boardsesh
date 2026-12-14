@@ -99,13 +99,16 @@ they never overwrite a grade with null or shrink an ascent count.
 | `skippedProblems` | not importable at all (withdrawn, holdless, or no graded angle) | small |
 | `skippedAmbiguous` | several listed rows already share the holds | **0** |
 | `skippedDrifted` | hold-match miss, but the problem already owns rows | **0** |
-| `skippedHijacked` | merging would repoint live rows the problem owns | a handful |
+| `skippedHijacked` | merging would repoint other rows the problem owns, listed or not | a handful |
 
 `skippedDrifted` above zero means a problem's holds changed under a climb we
 already imported — the import cannot tell that apart from a parser regression, so
 it refuses. Diff the capture's `moves` against the previous one before doing
 anything else. `skippedAmbiguous` above zero on a migrated database means a
-cross-problem duplicate group needing manual dedup.
+cross-problem duplicate group needing manual dedup. A `skippedHijacked` problem
+whose owned row is unlisted is usually a merged duplicate that never got its
+redirect; the `moonboard_dedup_alias_repair` migration restores those, after
+which the next import run picks the problem up.
 
 Unmapped grades are reported by name. Add them to `MOONBOARD_GRADE_TO_DIFFICULTY`
 in `moonboard-helpers.ts` and re-run; until then those configurations import with
