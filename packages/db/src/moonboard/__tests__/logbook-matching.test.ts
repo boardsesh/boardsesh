@@ -167,3 +167,72 @@ void test('a waiting entry with no catalogue climb that yields an exact tick tak
     { action: 'link', tick: ticks[1] },
   ]);
 });
+
+void test('a yielding waiting entry takes the slot of the claimer a single run pushes out', () => {
+  // Native ×5, ×5 and ×3 on climb A; Projects ×5 on problem 999 (entry 1, no
+  // catalogue climb yet), ×5 (entry 2), ×1 (entry 3) and ×5 (entry 4) on A.
+  const ticks = [tick('tick-5a', 'climb-a', 5), tick('tick-5b', 'climb-a', 5), tick('tick-3', 'climb-a', 3)];
+  const second: ResolvedLogRow = { row: row(2, 10, { attemptCount: 5 }), canonical: 'climb-a' };
+  const third: ResolvedLogRow = { row: row(3, 10), canonical: 'climb-a' };
+  const fourth: ResolvedLogRow = { row: row(4, 10, { attemptCount: 5 }), canonical: 'climb-a' };
+  const first = row(1, 999, { attemptCount: 5 });
+  const firstOnA: ResolvedLogRow = { row: first, canonical: 'climb-a' };
+  // In one run: 1 and 2 claim the ×5s, 3 links to the ×3, 4 is a new ×5: 18.
+  assert.deepEqual(matchExistingTicks([firstOnA, second, third, fourth], ticks, new Map()), [
+    { action: 'claim', tick: ticks[0] },
+    { action: 'claim', tick: ticks[1] },
+    { action: 'link', tick: ticks[2] },
+    { action: 'insert', reason: 'repeat' },
+  ]);
+  for (const resolved of [
+    [second, third, fourth],
+    [fourth, third, second],
+  ]) {
+    const matches = matchExistingTicks(resolved, ticks, new Map(), resolved, [{ row: first }]);
+    const byEntry = new Map(resolved.map((entry, index) => [entry.row.entryId, matches[index]]));
+    // Entries 2 and 4 claim the ×5s. Entry 1 runs in entry 4's slot, the one a
+    // single run pushes out, so entry 3 still links to the ×3.
+    assert.deepEqual(byEntry.get('2'), { action: 'claim', tick: ticks[0] });
+    assert.deepEqual(byEntry.get('3'), { action: 'link', tick: ticks[2] });
+    assert.deepEqual(byEntry.get('4'), { action: 'claim', tick: ticks[1] });
+  }
+  // If 999 is climb A, the retry finds no free tick: 5 + 1×3 + 5 + 5 = 18 again.
+  assert.deepEqual(matchExistingTicks([firstOnA], [], new Map(), [firstOnA, second, third, fourth]), [
+    { action: 'insert', reason: 'none' },
+  ]);
+});
+
+void test('several yielding waiting entries take the pushed-out slots from the highest down', () => {
+  // Native ×5, ×5 and ×3 on climb A. Projects ×5 on problem 999 (entries 1 and
+  // 4, no catalogue climb yet); on A, ×5 (entries 2 and 6) and ×1 (3 and 5).
+  const ticks = [tick('tick-5a', 'climb-a', 5), tick('tick-5b', 'climb-a', 5), tick('tick-3', 'climb-a', 3)];
+  const onA = (entryId: number, attemptCount: number): ResolvedLogRow => ({
+    row: row(entryId, 10, { attemptCount }),
+    canonical: 'climb-a',
+  });
+  const pending = [onA(2, 5), onA(3, 1), onA(5, 1), onA(6, 5)];
+  const waiting = [1, 4].map((entryId) => ({ row: row(entryId, 999, { attemptCount: 5 }) }));
+  const [firstOnA, fourthOnA] = waiting.map(({ row: waitingRow }) => ({ row: waitingRow, canonical: 'climb-a' }));
+  const all = [firstOnA, pending[0], pending[1], fourthOnA, pending[2], pending[3]];
+  // In one run: 1 and 2 claim the ×5s, 3 links to the ×3, 4 to 6 are new: 24.
+  assert.deepEqual(
+    matchExistingTicks(all, ticks, new Map()).map(({ action }) => action),
+    ['claim', 'claim', 'link', 'insert', 'insert', 'insert'],
+  );
+  for (const resolved of [pending, [...pending].reverse()]) {
+    const matches = matchExistingTicks(resolved, ticks, new Map(), resolved, waiting);
+    const byEntry = new Map(resolved.map((entry, index) => [entry.row.entryId, matches[index]]));
+    // Entries 2 and 6 claim the ×5s. Entry 1 runs in entry 6's slot, the one a
+    // single run pushes out first; entry 4 sits above entry 2, so it keeps its
+    // own. Entry 3 still links to the ×3.
+    assert.deepEqual(byEntry.get('2'), { action: 'claim', tick: ticks[0] });
+    assert.deepEqual(byEntry.get('3'), { action: 'link', tick: ticks[2] });
+    assert.deepEqual(byEntry.get('5'), { action: 'insert', reason: 'repeat' });
+    assert.deepEqual(byEntry.get('6'), { action: 'claim', tick: ticks[1] });
+  }
+  // If 999 is climb A, the retry finds no free tick: 5 + 3 + 1 + 5 + 5 + 5 = 24.
+  assert.deepEqual(
+    matchExistingTicks([firstOnA, fourthOnA], [], new Map(), all).map(({ action }) => action),
+    ['insert', 'insert'],
+  );
+});

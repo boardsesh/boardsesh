@@ -65,10 +65,12 @@ export type WaitingEntry = WaitingLogRow & { receipted?: boolean };
  * each unreceipted waiting entry that could join takes, as a placeholder, the
  * tick it would take in a run with every entry, so the retry finds it free.
  * One without a canonical climb takes an agreeing tick only after the pending
- * entries have claimed theirs. When a pending entry with a higher source id
- * claimed the agreeing tick it would have taken first, it takes that entry's
- * place in the later passes, since the two agree on status and attempts: it
- * takes the tick that entry would have taken in a run with every entry, or none.
+ * entries have claimed theirs. When pending entries with higher source ids
+ * claimed the agreeing ticks it would have taken first, it takes the place in
+ * the later passes of the one a run with every entry would push out of the
+ * agreeing pass: the highest-id such claimer not already pushed out. The two
+ * agree on status and attempts, so it takes the tick that entry would have taken
+ * in a run with every entry, or none.
  * An entry lands on one climb, so one without a canonical climb holds a tick on
  * at most one of those days: the first, in canonical group order, where it
  * takes or yields an agreeing tick or takes a tick with the same status.
@@ -169,36 +171,44 @@ export function matchExistingTicks(
     // same counts. A placeholder with no catalogue climb may never land on this
     // climb, so it takes an agreeing tick only after the pending entries have
     // claimed theirs: a tick that agrees exactly is never left native beside a
-    // pending entry's own copy of the same ascent. If a pending entry with a
-    // higher source id claimed the agreeing tick it would have taken first, the
-    // two swap places: from the same-status pass on it runs in that entry's
-    // source-id slot, so it takes exactly the tick that entry would have taken
-    // in a run with every entry, or none. Either way it holds this day and no
-    // later one. Otherwise, from the same-status pass on, it takes part in
-    // source-id order too.
+    // pending entry's own copy of the same ascent. If pending entries with
+    // higher source ids claimed the agreeing ticks it would have taken first, a
+    // run with every entry would push the highest-id of them out of this pass.
+    // From the same-status pass on it runs in that entry's source-id slot, so it
+    // takes exactly the tick that entry would have taken, or none. Either way it
+    // holds this day and no later one. Otherwise, from the same-status pass on,
+    // it takes part in source-id order too.
     const sameDay = placeholders.filter(({ dayWide }) => !dayWide);
     const anyDay = placeholders.filter(({ dayWide }) => dayWide);
     const disagreeing = take([...pending, ...sameDay], agrees, 'claim');
+    // Ticks whose pending claimer already gave its slot to a waiting entry.
     const yielded = new Set<string>();
-    const yieldedTo = (entry: Candidate) =>
-      groupTicks.find((candidate) => {
+    // The claim a run with every entry would push out for this waiting entry:
+    // the highest-id pending claimer of an agreeing tick above it. Waiting
+    // entries arrive in source-id order, so several take those slots from the
+    // highest down, as the agreeing pass of a single run would.
+    const yieldedTo = (entry: Candidate) => {
+      const claims: { tick: ExistingTick; holder: Candidate }[] = [];
+      for (const candidate of groupTicks) {
         const holder = holders.get(candidate.uuid);
-        return (
-          !yielded.has(candidate.uuid) &&
-          agrees(candidate, entry) &&
-          holder?.index !== undefined &&
-          bySourceId(entry, holder) < 0
-        );
-      });
+        if (yielded.has(candidate.uuid) || !agrees(candidate, entry) || holder?.index === undefined) {
+          continue;
+        }
+        if (bySourceId(entry, holder) < 0) {
+          claims.push({ tick: candidate, holder });
+        }
+      }
+      return claims.sort((left, right) => bySourceId(right.holder, left.holder))[0];
+    };
     for (const entry of take(anyDay, agrees, 'claim')) {
-      const tick = yieldedTo(entry);
-      if (!tick) {
+      const claim = yieldedTo(entry);
+      if (!claim) {
         disagreeing.push(entry);
         continue;
       }
-      yielded.add(tick.uuid);
+      yielded.add(claim.tick.uuid);
       heldDayWide.add(entry.row.entryId);
-      disagreeing.push({ ...entry, slot: holders.get(tick.uuid)?.row.entryId });
+      disagreeing.push({ ...entry, slot: claim.holder.row.entryId });
     }
     let unmatched = take(disagreeing, sameStatus, 'link');
     // A flash and a send stand for each other only when the day has a single
