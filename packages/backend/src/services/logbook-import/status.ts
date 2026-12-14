@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import type { LogbookImportState, LogbookImportStatus } from '@boardsesh/shared-schema/generated';
 import { AURORA_BOARDS } from '@boardsesh/shared-schema';
 import { notAuroraTwinDuplicateWithin } from '@boardsesh/db/queries';
@@ -69,18 +69,22 @@ export function moonBoardJobState(status: string, attentionReason: string | null
 type ImportedTickTotals = { ticksAdded: number; sendsAdded: number; firstImportedAt: string | null };
 
 /**
- * When an imported tick landed in Boardsesh. An Aurora pull or JSON import
- * copies the upstream log's `created_at` (often years old), so its landing
- * time is `aurora_synced_at`, stamped at insert and moved only when that row's
- * content changes. Kilter and MoonBoard imports leave `created_at` at its
- * insert default and never set `aurora_synced_at`.
+ * When an imported tick landed in Boardsesh, read from the tick. An Aurora
+ * pull or JSON import copies the upstream log's `created_at` (often years
+ * old), so its landing time is `aurora_synced_at`; Kilter and MoonBoard
+ * imports leave `created_at` at its insert default and never set
+ * `aurora_synced_at`. A sync rewrites `aurora_synced_at` whenever upstream
+ * changes the row, so the minimum of this can move: it is only the fallback
+ * for a brand whose `user_logbook_imports.first_imported_at` is not stored yet
+ * (recordFirstImportedTick freezes it before any writer can move it).
  */
 const importedTickLandedAt = sql`COALESCE(${boardseshTicks.auroraSyncedAt}, ${boardseshTicks.createdAt})`;
 
 /**
  * Imported ticks per board type, Aurora's duplicate twins counted once (the
  * same rows the logbook shows). `firstImportedAt` is when the first of them
- * landed in Boardsesh. `boardTypes` limits the read to those brands, through
+ * landed in Boardsesh: the stored, never-moving `first_imported_at`, else the
+ * ticks' own minimum. `boardTypes` limits the read to those brands, through
  * (user_id, board_type); `boardsesh_ticks` has no index on `origin`, so an
  * unlimited read visits every tick the climber logged.
  */
@@ -91,29 +95,42 @@ export async function readImportedTickTotals(
   const brands = typeof boardTypes === 'string' ? [boardTypes] : boardTypes;
   const scope = (ticks: typeof boardseshTicks) =>
     brands ? and(eq(ticks.userId, userId), inArray(ticks.boardType, [...brands]))! : eq(ticks.userId, userId);
-  const rows = await db
-    .select({
-      boardType: boardseshTicks.boardType,
-      ticksAdded: sql<number>`count(*)::int`,
-      sendsAdded: sql<number>`(count(*) FILTER (WHERE ${boardseshTicks.status} IN ('flash', 'send')))::int`,
-      firstImportedAt: sql<string | null>`min(${importedTickLandedAt})::text`,
-    })
-    .from(boardseshTicks)
-    .where(
-      and(
-        scope(boardseshTicks),
-        ne(boardseshTicks.origin, 'native'),
-        notAuroraTwinDuplicateWithin(boardseshTicks, scope),
+  const [rows, stamps] = await Promise.all([
+    db
+      .select({
+        boardType: boardseshTicks.boardType,
+        ticksAdded: sql<number>`count(*)::int`,
+        sendsAdded: sql<number>`(count(*) FILTER (WHERE ${boardseshTicks.status} IN ('flash', 'send')))::int`,
+        firstImportedAt: sql<string | null>`min(${importedTickLandedAt})::text`,
+      })
+      .from(boardseshTicks)
+      .where(
+        and(
+          scope(boardseshTicks),
+          ne(boardseshTicks.origin, 'native'),
+          notAuroraTwinDuplicateWithin(boardseshTicks, scope),
+        ),
+      )
+      .groupBy(boardseshTicks.boardType),
+    db
+      .select({ boardType: userLogbookImports.boardType, firstImportedAt: userLogbookImports.firstImportedAt })
+      .from(userLogbookImports)
+      .where(
+        and(
+          eq(userLogbookImports.userId, userId),
+          brands ? inArray(userLogbookImports.boardType, [...brands]) : undefined,
+          isNotNull(userLogbookImports.firstImportedAt),
+        ),
       ),
-    )
-    .groupBy(boardseshTicks.boardType);
+  ]);
+  const stampByBoard = new Map(stamps.map((stamp) => [stamp.boardType, stamp.firstImportedAt]));
   return new Map(
     rows.map((row) => [
       row.boardType,
       {
         ticksAdded: Number(row.ticksAdded),
         sendsAdded: Number(row.sendsAdded),
-        firstImportedAt: parsePostgresUtcTimestamp(row.firstImportedAt),
+        firstImportedAt: iso(stampByBoard.get(row.boardType)) ?? parsePostgresUtcTimestamp(row.firstImportedAt),
       },
     ]),
   );
@@ -174,8 +191,9 @@ function iso(value: Date | null | undefined): string | null {
  * it finish in the app.
  *
  * `finishedAt` is when the brand's logbook first arrived: the MoonBoard import's
- * completion, else when the first imported tick of that brand landed, else (a
- * finished copy of an empty logbook) the link's latest sync.
+ * completion, else when the first imported tick of that brand landed (stored
+ * once, so a later sync cannot move it), else (a finished copy of an empty
+ * logbook) the link's latest sync.
  */
 export async function getLogbookImports(userId: string): Promise<LogbookImportStatus[]> {
   const [credentials, mappings, moonBoardJob] = await Promise.all([

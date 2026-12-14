@@ -477,6 +477,11 @@ before with one deliberate exception, the first bullet:
   deadlock. One order for every writer removes it; the cost is that a page
   with no ascents also waits for the climber's own tick edits, for as long as
   one of those takes.
+- The ascents and bids appliers take that lock through `lockUserTicksForImport`,
+  which then stores when the brand's first imported tick landed
+  (`user_logbook_imports.first_imported_at`) if it is not stored yet. A claim or
+  an upstream edit rewrites `aurora_synced_at`, so the stamp comes before the
+  first write; see [logbook-import-onboarding.md](../product/logbook-import-onboarding.md#when-the-first-imported-tick-landed).
 
 - `SyncRunnerConfig` takes `db` (the worker's pool; the runner then opens none of
   its own and `close()` leaves it alone), `transaction` (a batch runner) and

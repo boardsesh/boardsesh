@@ -1,17 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, max, notExists, sql, type SQLWrapper } from 'drizzle-orm';
+import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { PgBoss } from 'pg-boss';
-import { AURORA_BOARDS } from '@boardsesh/shared-schema';
 import { formatBoardDisplayName } from '@boardsesh/board-config';
+import { recordFirstImportedTick } from '@boardsesh/db/queries';
 import { LOGBOOK_ARRIVAL_SWEEP_QUEUE } from '@boardsesh/db/job-queue-schema';
-import {
-  auroraCredentials,
-  moonboardImportJobs,
-  notificationDeliveries,
-  notificationDevices,
-  notifications,
-  userLogbookImports,
-} from '@boardsesh/db/schema';
+import { notificationDeliveries, notificationDevices, notifications, userLogbookImports } from '@boardsesh/db/schema';
 import english from '@boardsesh/i18n/locales/en-US/notifications.json';
 import spanish from '@boardsesh/i18n/locales/es/notifications.json';
 import french from '@boardsesh/i18n/locales/fr/notifications.json';
@@ -22,6 +15,13 @@ import { db } from '../../db/client';
 import { enqueueOn } from '../job-queue';
 import { NOTIFICATION_PUSH_QUEUE, NOTIFICATION_PUSH_RETRIES } from '../notification-push-options';
 import { logger } from '../../utils/logger';
+import {
+  LINK_WINDOW_MS,
+  arrivalCandidates,
+  countArrivalCandidatesAfter,
+  type ArrivalCandidate,
+  type ArrivalSweepCursor,
+} from './arrival-candidates';
 import { isImportableBoardType, logbookImportOnboardingFlag } from './brands';
 import { readImportedTickTotals } from './status';
 
@@ -31,14 +31,12 @@ import { readImportedTickTotals } from './status';
  * (docs/product/logbook-import-onboarding.md).
  *
  * A sweep rather than a hook in each import, because the MoonBoard import
- * finishes outside this service. Every five minutes it looks at what finished
- * recently: MoonBoard requests completed in the last FRESH_WINDOW, and Aurora
- * and Kilter links made in the last LINK_WINDOW that have synced once. A brand
- * qualifies when its first imported tick landed inside LINK_WINDOW (so a
- * relink of a logbook imported months ago stays quiet) and the climber has the
- * app's `logbook-import-onboarding` flag. A logbook with no sends (attempts
- * only) gets no push: the copy counts sends. File imports are left out: the
- * climber watched those finish in the app.
+ * finishes outside this service. Every five minutes it walks what finished
+ * recently (arrival-candidates.ts). A brand qualifies when its first imported
+ * tick landed inside LINK_WINDOW (so a relink of a logbook imported months ago
+ * stays quiet) and the climber has the app's `logbook-import-onboarding` flag.
+ * A logbook with no sends (attempts only) gets no push: the copy counts sends.
+ * File imports are left out: the climber watched those finish in the app.
  *
  * The push rides the shared notification delivery driver. The notification
  * row exists for the delivery table's foreign key; the feed never lists it.
@@ -47,76 +45,22 @@ import { readImportedTickTotals } from './status';
  */
 
 export const LOGBOOK_ARRIVAL_SWEEP_CRON = '*/5 * * * *';
-const FRESH_WINDOW_MS = 2 * 24 * 60 * 60 * 1000;
-const LINK_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
-const CANDIDATES_PER_RUN = 100;
 /**
  * Time a run may spend waiting on PostHog. A flag answer is cached for 60 s
- * and a miss can take 1.5 s, so 100 misses could outlast the queue's
- * 240-second expiry. Once the budget is spent the run stops; the candidates
- * left over are still candidates, read newest first, on the next run.
+ * and a miss can take 1.5 s, so a long run of misses could outlast the queue's
+ * 240-second expiry. Once the budget is spent the run stops, and the next one
+ * resumes after the last candidate this one finished.
  */
 const FLAG_CHECK_BUDGET_MS = 60_000;
+/**
+ * Wall time a run may take in all, flag checks included: well inside the
+ * queue's 240-second expiry, with room for the last candidate in flight.
+ */
+const RUN_BUDGET_MS = 150_000;
 export const LOGBOOK_ARRIVED_NOTIFICATION_TYPE = 'logbook_import_arrived' as const;
 
-type Candidate = { userId: string; boardType: string };
-
-const notYetNotified = (userId: SQLWrapper, boardType: SQLWrapper) =>
-  notExists(
-    db
-      .select({ one: sql`1` })
-      .from(userLogbookImports)
-      .where(
-        and(
-          eq(userLogbookImports.userId, userId),
-          eq(userLogbookImports.boardType, boardType),
-          isNotNull(userLogbookImports.arrivalNotifiedAt),
-        ),
-      ),
-  );
-
-/**
- * Brands that may have just arrived. Both tables are small; the windows keep
- * the scan short. Newest first: a candidate skipped for now (flag off, no sends
- * yet) stays a candidate until its window closes, so without an order a full
- * page of those could crowd out every arrival behind it.
- */
-export async function findArrivalCandidates(now: Date): Promise<Candidate[]> {
-  const fresh = new Date(now.getTime() - FRESH_WINDOW_MS);
-  const linkWindow = new Date(now.getTime() - LINK_WINDOW_MS);
-  const [moonBoard, linked] = await Promise.all([
-    db
-      .select({ userId: moonboardImportJobs.userId })
-      .from(moonboardImportJobs)
-      .where(
-        and(
-          eq(moonboardImportJobs.status, 'complete'),
-          gte(moonboardImportJobs.completedAt, fresh),
-          notYetNotified(moonboardImportJobs.userId, sql`'moonboard'`),
-        ),
-      )
-      .groupBy(moonboardImportJobs.userId)
-      .orderBy(desc(max(moonboardImportJobs.completedAt)))
-      .limit(CANDIDATES_PER_RUN),
-    db
-      .select({ userId: auroraCredentials.userId, boardType: auroraCredentials.boardType })
-      .from(auroraCredentials)
-      .where(
-        and(
-          inArray(auroraCredentials.boardType, [...AURORA_BOARDS]),
-          gte(auroraCredentials.createdAt, linkWindow),
-          isNotNull(auroraCredentials.lastSyncAt),
-          notYetNotified(auroraCredentials.userId, auroraCredentials.boardType),
-        ),
-      )
-      .orderBy(desc(auroraCredentials.createdAt))
-      .limit(CANDIDATES_PER_RUN),
-  ]);
-  return [...moonBoard.map(({ userId }) => ({ userId, boardType: 'moonboard' })), ...linked];
-}
-
 /** Write the once-only mark, the notification and one delivery per device, or nothing. */
-async function enqueueArrivalPush(boss: PgBoss, candidate: Candidate, now: Date): Promise<boolean> {
+async function enqueueArrivalPush(boss: PgBoss, candidate: ArrivalCandidate, now: Date): Promise<boolean> {
   return db.transaction(async (transaction) => {
     const marked = await transaction
       .insert(userLogbookImports)
@@ -173,63 +117,112 @@ async function enqueueArrivalPush(boss: PgBoss, candidate: Candidate, now: Date)
 }
 
 export type LogbookArrivalSweepResult = {
+  /** Candidates this run reached, the one it stopped at included. */
   candidates: number;
   pushed: number;
   failures: number;
-  /** Candidates left for the next run once the flag-check budget ran out. */
+  /** Candidates left for the next run once a budget ran out. */
   deferred: number;
+  /** The last candidate finished before a budget ran out; absent when the run walked the whole window. */
+  resumeAfter?: ArrivalSweepCursor;
 };
 
-export type LogbookArrivalSweepOptions = { flagCheckBudgetMs?: number };
+export type LogbookArrivalSweepOptions = {
+  flagCheckBudgetMs?: number;
+  runBudgetMs?: number;
+  /** Start after this candidate instead of the newest: where the previous run stopped. */
+  resumeAfter?: ArrivalSweepCursor;
+};
+
+type FlagChecks = { spentMs: number; budgetMs: number };
+
+/** Look at one candidate: push it, skip it for now, or stop the run before asking PostHog. */
+async function examineCandidate(
+  boss: PgBoss,
+  candidate: ArrivalCandidate,
+  now: Date,
+  flagChecks: FlagChecks,
+): Promise<'pushed' | 'skipped' | 'stop'> {
+  // Freeze the arrival time before reading it, so no later sync can re-date it.
+  // A relinked logbook that first arrived long ago stops here, before the tick aggregate.
+  const firstImportedAt = await recordFirstImportedTick(db, candidate.userId, candidate.boardType);
+  const isMoonBoard = candidate.boardType === 'moonboard';
+  if (!isMoonBoard && firstImportedAt && now.getTime() - firstImportedAt.getTime() > LINK_WINDOW_MS) {
+    return 'skipped';
+  }
+  const totals = (await readImportedTickTotals(candidate.userId, candidate.boardType)).get(candidate.boardType);
+  const firstImportedMs = totals?.firstImportedAt ? Date.parse(totals.firstImportedAt) : Number.NaN;
+  const firstArrival = isMoonBoard || now.getTime() - firstImportedMs <= LINK_WINDOW_MS;
+  if (!totals || totals.sendsAdded === 0 || !firstArrival) {
+    return 'skipped';
+  }
+  // Asked last, only for a push that is otherwise due: it is the only step
+  // that leaves the database.
+  if (flagChecks.spentMs >= flagChecks.budgetMs) {
+    return 'stop';
+  }
+  const askedAt = performance.now();
+  const enabled = await logbookImportOnboardingFlag.isEnabledFor(candidate.userId);
+  flagChecks.spentMs += performance.now() - askedAt;
+  if (!enabled) {
+    return 'skipped';
+  }
+  return (await enqueueArrivalPush(boss, candidate, now)) ? 'pushed' : 'skipped';
+}
 
 export async function runLogbookArrivalSweep(
   boss: PgBoss,
   now: Date = new Date(),
-  { flagCheckBudgetMs = FLAG_CHECK_BUDGET_MS }: LogbookArrivalSweepOptions = {},
+  {
+    flagCheckBudgetMs = FLAG_CHECK_BUDGET_MS,
+    runBudgetMs = RUN_BUDGET_MS,
+    resumeAfter,
+  }: LogbookArrivalSweepOptions = {},
 ): Promise<LogbookArrivalSweepResult> {
-  const candidates = await findArrivalCandidates(now);
-  const result: LogbookArrivalSweepResult = { candidates: candidates.length, pushed: 0, failures: 0, deferred: 0 };
-  let flagCheckMs = 0;
-  for (const [index, candidate] of candidates.entries()) {
-    try {
-      const totals = (await readImportedTickTotals(candidate.userId, candidate.boardType)).get(candidate.boardType);
-      const firstImportedMs = totals?.firstImportedAt ? Date.parse(totals.firstImportedAt) : Number.NaN;
-      const firstArrival = candidate.boardType === 'moonboard' || now.getTime() - firstImportedMs <= LINK_WINDOW_MS;
-      if (!totals || totals.sendsAdded === 0 || !firstArrival) {
-        continue;
+  const startedAt = performance.now();
+  const result: LogbookArrivalSweepResult = { candidates: 0, pushed: 0, failures: 0, deferred: 0 };
+  const flagChecks: FlagChecks = { spentMs: 0, budgetMs: flagCheckBudgetMs };
+  let finished = resumeAfter;
+  for await (const { candidate, cursor } of arrivalCandidates(now, resumeAfter)) {
+    result.candidates += 1;
+    let outcome: 'pushed' | 'skipped' | 'stop' | 'failed' = 'stop';
+    if (performance.now() - startedAt < runBudgetMs) {
+      try {
+        outcome = await examineCandidate(boss, candidate, now, flagChecks);
+      } catch (error) {
+        outcome = 'failed';
+        logger.error('[LogbookArrival] Could not queue an arrival push', {
+          boardType: candidate.boardType,
+          errorName: error instanceof Error ? error.name : 'unknown',
+        });
       }
-      // Asked last, only for a push that is otherwise due: it is the only step
-      // that leaves the database.
-      if (flagCheckMs >= flagCheckBudgetMs) {
-        result.deferred = candidates.length - index;
-        break;
-      }
-      const askedAt = performance.now();
-      const enabled = await logbookImportOnboardingFlag.isEnabledFor(candidate.userId);
-      flagCheckMs += performance.now() - askedAt;
-      if (!enabled) {
-        continue;
-      }
-      if (await enqueueArrivalPush(boss, candidate, now)) {
-        result.pushed += 1;
-      }
-    } catch (error) {
-      result.failures += 1;
-      logger.error('[LogbookArrival] Could not queue an arrival push', {
-        boardType: candidate.boardType,
-        errorName: error instanceof Error ? error.name : 'unknown',
-      });
     }
+    if (outcome === 'stop') {
+      result.deferred = await countArrivalCandidatesAfter(now, finished);
+      result.resumeAfter = finished;
+      break;
+    }
+    if (outcome === 'pushed') {
+      result.pushed += 1;
+    } else if (outcome === 'failed') {
+      result.failures += 1;
+    }
+    finished = cursor;
   }
   return result;
 }
 
 export async function startLogbookArrivalSweep(boss: PgBoss): Promise<void> {
   await boss.schedule(LOGBOOK_ARRIVAL_SWEEP_QUEUE, LOGBOOK_ARRIVAL_SWEEP_CRON, null, { tz: 'UTC' });
+  // Where this process's last run stopped early. The queue runs one job at a
+  // time, so a run that stops resumes on the next run this process takes; a
+  // restart or another replica starts from the newest, which is only slower.
+  let resumeAfter: ArrivalSweepCursor | undefined;
   await boss.work(LOGBOOK_ARRIVAL_SWEEP_QUEUE, async () => {
-    const result = await runLogbookArrivalSweep(boss);
-    if (result.pushed + result.failures + result.deferred > 0) {
-      logger.info('[LogbookArrival] Sweep', result);
+    const { resumeAfter: stoppedAt, ...counts } = await runLogbookArrivalSweep(boss, new Date(), { resumeAfter });
+    resumeAfter = stoppedAt;
+    if (counts.pushed + counts.failures + counts.deferred > 0) {
+      logger.info('[LogbookArrival] Sweep', counts);
     }
   });
 }

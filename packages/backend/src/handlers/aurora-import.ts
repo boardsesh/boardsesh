@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import { z } from 'zod';
 import { AURORA_BOARDS } from '@boardsesh/shared-schema';
 import { auroraExportSchema, importJsonExportData, type ImportProgressEvent } from '@boardsesh/aurora-sync/json-import';
+import { recordFirstImportedTick } from '@boardsesh/db/queries';
 import { applyCorsHeaders } from './cors';
 import { validateHttpAuthToken } from './auth-admission';
 import { db } from '../db/client';
@@ -187,6 +188,9 @@ export async function handleAuroraImport(req: IncomingMessage, res: ServerRespon
   });
 
   try {
+    // A re-import rewrites `aurora_synced_at` on the rows it already holds, so
+    // freeze when this brand's logbook first arrived before it runs.
+    await recordFirstImportedTick(db, userId, boardType);
     const results = await importJsonExportData(db, userId, boardType, data, (event) => writeImportEvent(res, event), {
       skipFinalization,
     });

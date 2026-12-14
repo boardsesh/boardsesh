@@ -64,7 +64,26 @@ The page sends `SHOWN` on its first paint, `STARTED` from "Bring my {Brand} logb
 | MoonBoard request `needs-attention` | `NEEDS_RELINK` when the reason is a rejected or unreadable login, else `FAILED` |
 | A mapping with no login, imported ticks | `DONE` |
 
-`ticksAdded` counts the brand's imported ticks, with Aurora's duplicate twins counted once, the same rows the logbook shows. `finishedAt` is when the logbook first arrived: the MoonBoard import's completion, else when the first imported tick landed (an Aurora pull copies the upstream log's `created_at`, so its rows are dated by `aurora_synced_at`, stamped when the row is written). It is set only for `DONE` and `NEEDS_RELINK`, and routine syncs never move it, so the app can show the "your logbook is in" card only for a recent `finishedAt`. `arrivalSeenAt` is when the climber closed that brand's replay.
+`ticksAdded` counts the brand's imported ticks, with Aurora's duplicate twins counted once, the same rows the logbook shows. `finishedAt` is when the logbook first arrived: the MoonBoard import's completion, else when the first imported tick landed (`user_logbook_imports.first_imported_at`, below), else the link's latest sync for a finished copy of an empty logbook. It is set only for `DONE` and `NEEDS_RELINK`, and routine syncs never move it, so the app can show the "your logbook is in" card only for a recent `finishedAt`. `arrivalSeenAt` is when the climber closed that brand's replay.
+
+### When the first imported tick landed
+
+A tick says when it landed in Boardsesh through `aurora_synced_at` (an Aurora pull or JSON import, which copy the upstream log's `created_at`) or else `created_at` (Kilter, MoonBoard). The earliest of those can move: an Aurora sync rewrites `aurora_synced_at` whenever upstream changes the row, a tombstone clears it, and a MoonBoard claim relabels a native tick. Read straight from the ticks, editing a lone imported tick upstream would re-date the arrival, and a relinked old logbook whose rows were all rewritten would look fresh.
+
+So `recordFirstImportedTick` (`packages/db/src/queries/ticks/first-imported-tick.ts`) freezes that minimum in `user_logbook_imports.first_imported_at`, once, where it is unset. Inserting a row can never move the minimum (a new row lands after every row already there), only rewriting, clearing, deleting or relabelling one can, so the writers that do those stamp first, inside their tick transaction:
+
+| Writer | Where |
+| --- | --- |
+| Aurora ascents and bids (`aurora_pull`; claims of `json_import` rows) | `lockUserTicksForImport`, which takes the user tick lock and then stamps |
+| JSON import (`json_import`; a re-import rewrites the rows it holds) | the import handler, before the import runs |
+| MoonBoard logbook import (`moonboard_import`; claims relabel native ticks) | `lockUserTicksForImport` |
+| The arrival sweep | before it reads a candidate |
+
+Kilter pulls (`kilter_pull`) need no stamp of their own: they keep the insert `created_at`, never set `aurora_synced_at`, and soft-detach instead of deleting. The arrival sweep stamps a fresh Kilter link within one run of its first copy.
+
+A brand with no stored time reads the ticks' own minimum, which no writer can move without stamping first. That is the seed for everything imported before the column existed: the first writer that would move the value stores it as it stands, an aggregate over that climber's ticks of that brand through `boardsesh_ticks_user_board_idx`, at most once per climber and brand. For rows rewritten before the column existed the seed is the later rewrite time, the value the app read until now, so nothing gets worse; from then on it is fixed.
+
+The provider worker roles hold column grants for this (`packages/db/src/provider-sync-grants.ts`). The stamp first checks the login's privileges in the catalog and skips itself without them, so a worker that starts before the migrator has granted them, or a login that never gets them, keeps syncing and reads the fallback.
 
 ## The arrival
 
@@ -86,7 +105,7 @@ A pg-boss sweep (`logbook-arrival-sweep`, every 5 minutes, `services/logbook-imp
 - a MoonBoard import that completed in the last 2 days;
 - a board login created in the last 7 days whose copy finished, and whose first imported tick landed in the last 7 days. A climber who re-links an old login gets no push.
 
-Candidates are read newest first, 100 a run, so climbers skipped for now (flag off, no sends yet) cannot crowd out a fresh arrival. A run spends at most 60 seconds waiting on the flag, well inside the job's 240-second expiry; once that is spent it stops, and the rest are still candidates on the next run.
+A climber skipped for now (flag off, no sends yet) stays a candidate until the window closes, so a run walks the whole window: newest first, in keyset pages of 100 (MoonBoard by latest completion and user id, then links by `created_at` and id). A run stops when it has spent 60 seconds waiting on the flag or 150 seconds in all, well inside the job's 240-second expiry. It counts the candidates it left (`deferred`) and hands back the last one it finished, and the next run on that process resumes after it, so a crowd of skipped links can delay an older arrival by a run but never hide it until it ages out.
 
 A brand with no imported sends gets no push. For the rest, the flag is asked last, then one transaction writes `user_logbook_imports.arrival_notified_at`, a `logbook_import_arrived` notification and one delivery per active device, and queues them on the shared push queue. The mark is written only where none exists, so each climber gets one push per brand, ever. A failed enqueue rolls the mark back and the next sweep tries again.
 
@@ -103,4 +122,4 @@ Code: `packages/mobile/src/lib/logbook-import/` (rules, tested) and `packages/mo
 
 ## Storage
 
-Migration `0369_logbook_import_onboarding` adds the `logbook_import_arrived` notification type, `user_logbook_import_offers` (one row per climber: `shown_at`, `outcome`) and `user_logbook_imports` (primary key user and board type; `arrival_notified_at`, `arrival_seen_at`). The offer is not stored on `user_profiles` because the credential writer pins that table's shape (`packages/db/src/credential-writer-acl.ts`).
+Migration `0369_logbook_import_onboarding` adds the `logbook_import_arrived` notification type, `user_logbook_import_offers` (one row per climber: `shown_at`, `outcome`) and `user_logbook_imports` (primary key user and board type; `arrival_notified_at`, `arrival_seen_at`). Migration `0370_logbook_first_imported_at` adds the nullable `user_logbook_imports.first_imported_at`, with no default, so Postgres records it in the catalog without rewriting the table. The offer is not stored on `user_profiles` because the credential writer pins that table's shape (`packages/db/src/credential-writer-acl.ts`).
