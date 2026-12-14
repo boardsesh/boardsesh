@@ -315,6 +315,8 @@
         "pyramidTitle": "Your pyramid",
         "pyramidSubtitle_one": "{{count}} send by grade",
         "pyramidSubtitle_other": "{{count}} sends by grade",
+        "peakOne": "Most of your sends sit at {{grade}}.",
+        "peakTwo": "Most of your sends sit at {{easier}} and {{harder}}.",
         "goToTitle": "Your go-to climb",
         "goToSent_one": "Sent {{count}} time",
         "goToSent_other": "Sent {{count}} times",

@@ -315,6 +315,8 @@
         "pyramidTitle": "Votre pyramide",
         "pyramidSubtitle_one": "{{count}} croix par cotation",
         "pyramidSubtitle_other": "{{count}} croix par cotation",
+        "peakOne": "La plupart de vos croix sont en {{grade}}.",
+        "peakTwo": "La plupart de vos croix sont en {{easier}} et {{harder}}.",
         "goToTitle": "Votre bloc fétiche",
         "goToSent_one": "Enchaîné {{count}} fois",
         "goToSent_other": "Enchaîné {{count}} fois",

@@ -57,7 +57,6 @@ describe('GradePyramidCard', () => {
       'mobile.profileSummary.grades.rowA11y:V3:4, mobile.profileSummary.grades.rowA11y:V4:3, mobile.profileSummary.grades.rowA11y:V5:1',
     );
     expect(gradeLabels(container)).toEqual(['V3', 'V4', 'V5']);
-    // The headline is the wording the arrival replay's pyramid note uses too.
     expect(container.querySelector('h3')?.textContent).toBe('mobile.profileSummary.grades.headlineTwo:V3:V4');
   });
 

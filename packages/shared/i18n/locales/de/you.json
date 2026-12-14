@@ -315,6 +315,8 @@
         "pyramidTitle": "Deine Pyramide",
         "pyramidSubtitle_one": "{{count}} Begehung nach Grad",
         "pyramidSubtitle_other": "{{count}} Begehungen nach Grad",
+        "peakOne": "Die meisten deiner Begehungen liegen bei {{grade}}.",
+        "peakTwo": "Die meisten deiner Begehungen liegen bei {{easier}} und {{harder}}.",
         "goToTitle": "Dein Lieblingsboulder",
         "goToSent_one": "{{count}}-mal getoppt",
         "goToSent_other": "{{count}}-mal getoppt",

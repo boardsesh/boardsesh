@@ -315,6 +315,8 @@
         "pyramidTitle": "你的难度金字塔",
         "pyramidSubtitle_one": "按难度统计的 {{count}} 次完攀",
         "pyramidSubtitle_other": "按难度统计的 {{count}} 次完攀",
+        "peakOne": "你的大部分完攀集中在 {{grade}}。",
+        "peakTwo": "你的大部分完攀集中在 {{easier}} 和 {{harder}}。",
         "goToTitle": "你最常爬的线路",
         "goToSent_one": "完攀 {{count}} 次",
         "goToSent_other": "完攀 {{count}} 次",

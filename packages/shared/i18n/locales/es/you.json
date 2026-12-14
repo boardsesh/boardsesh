@@ -315,6 +315,8 @@
         "pyramidTitle": "Tu pirámide",
         "pyramidSubtitle_one": "{{count}} encadene por grado",
         "pyramidSubtitle_other": "{{count}} encadenes por grado",
+        "peakOne": "La mayoría de tus encadenes están en {{grade}}.",
+        "peakTwo": "La mayoría de tus encadenes están en {{easier}} y {{harder}}.",
         "goToTitle": "Tu bloque de siempre",
         "goToSent_one": "Encadenado {{count}} vez",
         "goToSent_other": "Encadenado {{count}} veces",
