@@ -5,7 +5,7 @@ import { buildRecap } from '../../summary/recap';
 import { buildRecapPages } from '../../summary/recap-pages';
 import { decemberSends, fact, prepare, utc } from './fixtures';
 
-const scope = { boardType: 'kilter', layoutId: 1 };
+const scope = { boardType: 'kilter', layoutId: null };
 /** A viewer reading December 2026 in January: the whole month is behind them. */
 const JANUARY = '2027-01-04';
 
@@ -38,14 +38,17 @@ describe('buildRecapPages', () => {
     ];
     const pages = pagesOf(facts);
     expect(pages.map((page) => page.kind)).toEqual(['sends', 'sessions', 'weeks', 'topClimb', 'grades', 'share']);
-    expect(pages[0]).toEqual({ kind: 'sends', month: '2026-12', recapKind: 'full', sends: 12, climbingDays: 2 });
-    expect(pages[1]).toEqual({
-      kind: 'sessions',
+    // Read in January, December is over: no day is still to come.
+    const days = { month: '2026-12', climbedDates: ['2026-12-08', '2026-12-09'], today: null };
+    expect(pages[0]).toEqual({
+      kind: 'sends',
       month: '2026-12',
-      sessions: 2,
+      recapKind: 'full',
+      sends: 12,
       climbingDays: 2,
-      climbedDates: ['2026-12-08', '2026-12-09'],
+      days,
     });
+    expect(pages[1]).toEqual({ kind: 'sessions', month: '2026-12', sessions: 2, climbingDays: 2, days });
     expect(pages[3]).toMatchObject({ kind: 'topClimb', recapKind: 'full', climb: { difficulty: 20 } });
     expect(pages[4]).toMatchObject({
       kind: 'grades',
@@ -63,8 +66,9 @@ describe('buildRecapPages', () => {
       sessions: 2,
       flashes: 4,
       hardest: { difficulty: 20, boardType: 'kilter' },
+      days,
       boardType: 'kilter',
-      layoutId: 1,
+      layoutId: null,
       shareable: true,
     });
   });
@@ -88,28 +92,44 @@ describe('buildRecapPages', () => {
       kind: 'weeks',
       month: '2026-12',
       weeks: [
-        { firstDate: '2026-12-01', lastDate: '2026-12-06', sends: 4, sessions: 1 },
-        { firstDate: '2026-12-07', lastDate: '2026-12-13', sends: 5, sessions: 1 },
-        { firstDate: '2026-12-14', lastDate: '2026-12-20', sends: 0, sessions: 1 },
-        { firstDate: '2026-12-21', lastDate: '2026-12-27', sends: 0, sessions: 0 },
-        { firstDate: '2026-12-28', lastDate: '2026-12-31', sends: 3, sessions: 1 },
+        { firstDate: '2026-12-01', lastDate: '2026-12-06', sends: 4, sessions: 1, upcoming: false },
+        { firstDate: '2026-12-07', lastDate: '2026-12-13', sends: 5, sessions: 1, upcoming: false },
+        { firstDate: '2026-12-14', lastDate: '2026-12-20', sends: 0, sessions: 1, upcoming: false },
+        { firstDate: '2026-12-21', lastDate: '2026-12-27', sends: 0, sessions: 0, upcoming: false },
+        { firstDate: '2026-12-28', lastDate: '2026-12-31', sends: 3, sessions: 1, upcoming: false },
       ],
       busiestDay: { date: '2026-12-12', sends: 5 },
     });
   });
 
-  it('stops a month in progress at this week: a week that has not started is not a week off', () => {
+  it('marks the weeks of a month in progress that have not started: never a week off', () => {
     const facts = [...decemberSends(6, 2, 'sess-a'), ...decemberSends(5, 12, 'sess-b')];
-    // Sunday 13 December, then Monday 14 December.
+    const upcomingOn = (today: string) => {
+      const page = pagesOf(facts, today).find((candidate) => candidate.kind === 'weeks');
+      return page?.kind === 'weeks' ? page.weeks.map((week) => week.upcoming) : null;
+    };
+    // Sunday 13 December: the weeks from the 14th are still to come.
+    expect(upcomingOn('2026-12-13')).toEqual([false, false, true, true, true]);
+    // Monday 14 December: this week has started, and is drawn as one.
+    expect(upcomingOn('2026-12-14')).toEqual([false, false, false, true, true]);
+    // The last day of the month: nothing is still to come.
+    expect(upcomingOn('2026-12-31')).toEqual([false, false, false, false, false]);
     const sunday = pagesOf(facts, '2026-12-13').find((page) => page.kind === 'weeks');
-    expect(sunday).toMatchObject({
-      weeks: [
-        { firstDate: '2026-12-01', sends: 6 },
-        { firstDate: '2026-12-07', sends: 5 },
-      ],
-    });
-    const monday = pagesOf(facts, '2026-12-14').find((page) => page.kind === 'weeks');
-    expect(monday).toMatchObject({ weeks: [{ sends: 6 }, { sends: 5 }, { firstDate: '2026-12-14', sends: 0 }] });
+    expect(sunday).toMatchObject({ weeks: [{ sends: 6 }, { sends: 5 }, { sends: 0 }, { sends: 0 }, { sends: 0 }] });
+  });
+
+  it('keeps today while the month is the current one, as the share card does', () => {
+    const facts = decemberSends(12);
+    const todayOn = (today: string) => pagesOf(facts, today).find((page) => page.kind === 'sessions');
+    expect(todayOn('2026-12-13')).toMatchObject({ days: { today: '2026-12-13' } });
+    expect(todayOn('2026-12-31')).toMatchObject({ days: { today: '2026-12-31' } });
+    expect(todayOn(JANUARY)).toMatchObject({ days: { today: null } });
+  });
+
+  it('does not offer a share card for a recap narrowed to one layout: the card reads the board type', () => {
+    const { recap } = recapAndSummaryOf(decemberSends(12));
+    const narrowed = buildRecapPages(recap, { scope: { boardType: 'kilter', layoutId: 1 }, monthSeries: [] }, JANUARY);
+    expect(narrowed.at(-1)).toMatchObject({ kind: 'share', recapKind: 'full', shareable: false });
   });
 
   it('gives a month under the minimum the shorter "so far" arc, with no share', () => {
@@ -120,8 +140,15 @@ describe('buildRecapPages', () => {
     const pages = pagesOf(facts);
     expect(pages.map((page) => page.kind)).toEqual(['sends', 'topClimb', 'grades', 'share']);
     // "So far" is all time: both sends, over both days.
-    expect(pages[0]).toEqual({ kind: 'sends', month: '2026-12', recapKind: 'soFar', sends: 2, climbingDays: 2 });
-    expect(pages[3]).toMatchObject({ kind: 'share', recapKind: 'soFar', sends: 2, shareable: false });
+    expect(pages[0]).toEqual({
+      kind: 'sends',
+      month: '2026-12',
+      recapKind: 'soFar',
+      sends: 2,
+      climbingDays: 2,
+      days: null,
+    });
+    expect(pages[3]).toMatchObject({ kind: 'share', recapKind: 'soFar', sends: 2, days: null, shareable: false });
   });
 
   it('drops the pages an ungraded recap has nothing for', () => {
@@ -135,6 +162,6 @@ describe('buildRecapPages', () => {
     const sessions = buildRecapPages(recap, { scope, monthSeries: [] }, JANUARY).find(
       (page) => page.kind === 'sessions',
     );
-    expect(sessions).toMatchObject({ climbedDates: ['2026-12-08'] });
+    expect(sessions).toMatchObject({ days: { climbedDates: ['2026-12-08'] } });
   });
 });

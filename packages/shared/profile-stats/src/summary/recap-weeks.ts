@@ -15,22 +15,27 @@ export type RecapWeek = {
   sends: number;
   /** Sessions that started that week, attempt-only ones included. */
   sessions: number;
+  /**
+   * The week starts after the viewer's today, in a month still running: it is drawn as a week
+   * still to come, never as a week off. Its counts are zero.
+   */
+  upcoming: boolean;
 };
 
 /** The day with the most sends, by local date. */
 export type RecapBusiestDay = { date: string; sends: number };
 
 /**
- * Every week of `month` (`YYYY-MM`) up to the one holding `today` (the viewer's
- * local date), oldest first, empty weeks included as zeros. A month still in
- * progress stops at this week: a week that has not started is not a week off.
+ * Every week of `month` (`YYYY-MM`), oldest first, empty weeks included as
+ * zeros. In a month still running, the weeks that start after `today` (the
+ * viewer's local date) are `upcoming`: a week that has not started is not a
+ * week off.
  */
 export function buildRecapWeeks(month: string, sessions: readonly RecapSession[], today: string): RecapWeek[] {
   const monthFirst = `${month}-01`;
   const monthLast = lastDateOfMonth(month);
-  const lastShown = today < monthLast ? today : monthLast;
   const weeks: RecapWeek[] = [];
-  for (let weekStart = isoWeekStartOf(monthFirst); weekStart <= lastShown; weekStart = addDays(weekStart, 7)) {
+  for (let weekStart = isoWeekStartOf(monthFirst); weekStart <= monthLast; weekStart = addDays(weekStart, 7)) {
     const weekEnd = addDays(weekStart, 6);
     const firstDate = weekStart < monthFirst ? monthFirst : weekStart;
     const lastDate = weekEnd > monthLast ? monthLast : weekEnd;
@@ -40,6 +45,7 @@ export function buildRecapWeeks(month: string, sessions: readonly RecapSession[]
       lastDate,
       sends: inWeek.reduce((sum, session) => sum + session.tiles.length, 0),
       sessions: inWeek.length,
+      upcoming: firstDate > today,
     });
   }
   return weeks;

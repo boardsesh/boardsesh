@@ -65,7 +65,7 @@ export {
   type RecapSession,
   type RecapTile,
 } from './recap';
-export { buildRecapPages, type RecapPage, type RecapPageKind } from './recap-pages';
+export { buildRecapPages, type RecapMonthDays, type RecapPage, type RecapPageKind } from './recap-pages';
 export { buildRecapWeeks, busiestRecapDay, type RecapBusiestDay, type RecapWeek } from './recap-weeks';
 export {
   buildHeroSentence,
