@@ -109,7 +109,9 @@ cross-problem duplicate group needing manual dedup. A `skippedHijacked` problem
 whose owned row is unlisted may be a merged duplicate that never got its
 redirect. The `moonboard_dedup_alias_repair` migration restores the unambiguous
 ones, after which the next import run picks the problem up; any left after that
-need reconciling by hand.
+need reconciling by hand. The migration takes the import's run lock, so it fails
+without writing anything if an import is running when it deploys; deploy again
+once the import finishes.
 
 Unmapped grades are reported by name. Add them to `MOONBOARD_GRADE_TO_DIFFICULTY`
 in `moonboard-helpers.ts` and re-run; until then those configurations import with

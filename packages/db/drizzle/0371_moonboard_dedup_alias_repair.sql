@@ -31,18 +31,29 @@
 --     out rows unlisted for other reasons, such as a problem upstream withdrew.
 -- Anything else is left alone and counted in the closing notice.
 --
--- The upsert only overwrites a row where canonical_uuid = alias_uuid, and that
--- check runs against the latest committed row, so a real redirect, including
--- one a concurrent import commits, is never replaced. The same statement
--- re-checks the twin and the inbound-alias rule against its own snapshot.
+-- Concurrency. The repair first takes the catalogue importer's run lock
+-- (pg_try_advisory_xact_lock on MOONBOARD_CATALOG_IMPORT_LOCK_KEY from
+-- packages/db/scripts/moonboard-catalog-run-lock.ts). If an import is running
+-- it fails with lock_not_available and writes nothing; retry after the import.
+-- Before the write it locks every alias row it reads or writes and every twin's
+-- climb row. A writer that touched one of them has committed by the time the
+-- lock is granted, and the write statement then takes a fresh snapshot, so it
+-- re-checks the twin (still listed, not redirected) and the inbound-alias rule
+-- against current data. Later writers wait for this transaction. The upsert
+-- also only overwrites a row where canonical_uuid = alias_uuid, so a real
+-- redirect is never replaced. A new alias row from a writer outside the run
+-- lock cannot be row-locked in advance, so a final check after the write
+-- aborts with serialization_failure if any repaired mapping went stale.
 -- Nothing is deleted; climb rows, stats, ticks and listing are unchanged.
 --
 -- Idempotent without a guard row: a repaired row no longer has a self-alias,
 -- so applying this again by hand selects nothing.
 --
 -- Size and locks: one upsert keyed on the board_climb_aliases primary key,
--- bounded by the rows 0163 unlisted. It takes ROW EXCLUSIVE on the table and
--- row locks on those rows, with no DDL and no index build, so the large-table
+-- bounded by the rows 0163 unlisted. It takes ROW EXCLUSIVE on the table, the
+-- importer's advisory lock, and row locks on those rows, their twins' alias
+-- rows and their twins' climb rows (FOR SHARE, so a twin cannot be unlisted
+-- until commit), with no DDL and no index build, so the large-table
 -- CONCURRENTLY guidance does not apply. The signature scan reads
 -- board_climb_holds for MoonBoard (as 0193 and 0223 did) without blocking
 -- writers, but it lengthens the migrator transaction: do not ship this with a
@@ -62,7 +73,16 @@ DECLARE
   v_ambiguous bigint;
   v_not_merged bigint;
   v_inbound bigint;
+  v_stale bigint;
 BEGIN
+  -- The importer holds this key as a session lock for a whole run; the two
+  -- forms conflict. 5357339231546257275 = MOONBOARD_CATALOG_IMPORT_LOCK_KEY.
+  IF NOT pg_try_advisory_xact_lock(5357339231546257275::bigint) THEN
+    RAISE EXCEPTION 'MoonBoard dedup alias repair: the MoonBoard catalogue import is running'
+      USING ERRCODE = 'lock_not_available',
+            HINT = 'Nothing was written. Re-run the migration once the import finishes.';
+  END IF;
+
   -- DROP first so a manual re-application inside one transaction still runs.
   DROP TABLE IF EXISTS pg_temp._mar_fingerprints, pg_temp._mar_sources, pg_temp._mar_twins,
     pg_temp._mar_matches, pg_temp._mar_map;
@@ -145,8 +165,27 @@ BEGIN
   SELECT count(*) INTO v_inbound FROM _mar_map WHERE merged_by_0163 AND has_inbound;
   SELECT count(*) INTO v_selected FROM _mar_map WHERE merged_by_0163 AND NOT has_inbound;
 
-  -- One statement, one snapshot: the twin must still be a listed live root and
-  -- the source must still have no inbound alias when the write happens.
+  -- Lock what the write depends on, in key order, before the write takes its
+  -- snapshot: the source and twin alias rows, then the twin climb rows.
+  PERFORM 1
+     FROM board_climb_aliases a
+    WHERE a.board_type = 'moonboard'
+      AND a.alias_uuid IN (
+        SELECT alias_uuid FROM _mar_map WHERE merged_by_0163 AND NOT has_inbound
+        UNION
+        SELECT canonical_uuid FROM _mar_map WHERE merged_by_0163 AND NOT has_inbound)
+    ORDER BY a.alias_uuid
+      FOR UPDATE;
+  PERFORM 1
+     FROM board_climbs bc
+    WHERE bc.board_type = 'moonboard'
+      AND bc.uuid IN (SELECT canonical_uuid FROM _mar_map WHERE merged_by_0163 AND NOT has_inbound)
+    ORDER BY bc.uuid
+      FOR SHARE;
+
+  -- A new statement, so a new snapshot taken after those locks: the twin must
+  -- still be a listed live root and the source must still have no inbound
+  -- alias when the write happens.
   INSERT INTO board_climb_aliases (board_type, alias_uuid, canonical_uuid, source)
   SELECT 'moonboard', m.alias_uuid, m.canonical_uuid, 'moonboard-dedup-repair'
     FROM _mar_map m
@@ -174,6 +213,35 @@ BEGIN
   WHERE board_climb_aliases.canonical_uuid = board_climb_aliases.alias_uuid;
 
   GET DIAGNOSTICS v_repaired = ROW_COUNT;
+
+  -- Revalidate what was written against the latest committed data. Rows in
+  -- _mar_map were self-aliased before this run, so a matching repair row here
+  -- is one this statement wrote.
+  SELECT count(*) INTO v_stale
+    FROM board_climb_aliases a
+    JOIN _mar_map m ON m.alias_uuid = a.alias_uuid AND m.canonical_uuid = a.canonical_uuid
+   WHERE a.board_type = 'moonboard'
+     AND a.source = 'moonboard-dedup-repair'
+     AND (
+       NOT EXISTS (
+         SELECT 1 FROM board_climbs target
+          WHERE target.board_type = 'moonboard' AND target.uuid = a.canonical_uuid AND target.is_listed = true)
+       OR EXISTS (
+         SELECT 1 FROM board_climb_aliases ta
+          WHERE ta.board_type = 'moonboard'
+            AND ta.alias_uuid = a.canonical_uuid
+            AND ta.canonical_uuid <> ta.alias_uuid)
+       OR EXISTS (
+         SELECT 1 FROM board_climb_aliases inbound
+          WHERE inbound.board_type = 'moonboard'
+            AND inbound.canonical_uuid = a.alias_uuid
+            AND inbound.alias_uuid <> a.alias_uuid)
+     );
+  IF v_stale > 0 THEN
+    RAISE EXCEPTION 'MoonBoard dedup alias repair: % repaired mappings changed during the write', v_stale
+      USING ERRCODE = 'serialization_failure',
+            HINT = 'Nothing was written. Re-run the migration.';
+  END IF;
 
   RAISE NOTICE 'MoonBoard dedup alias repair: % repaired; left untouched: % changed before the write, % without a listed twin, % ambiguous, % outside a 0163 group, % with an inbound alias',
     v_repaired, v_selected - v_repaired, v_no_twin, v_ambiguous, v_not_merged, v_inbound;

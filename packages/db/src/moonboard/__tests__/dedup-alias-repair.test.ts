@@ -193,35 +193,92 @@ void test(
     }),
 );
 
-void test('a redirect committed while the repair waits on the row is never overwritten', { skip: !url }, () =>
-  withSchema(async (sql, schema) => {
-    const blocker = postgres(url!, { max: 1, onnotice: () => {}, connection: { search_path: schema } });
-    try {
-      let migration: Promise<void> | undefined;
-      await blocker.begin(async (tx) => {
-        // Uncommitted: the repair's snapshot still sees the self-alias and selects the row.
-        await tx`UPDATE board_climb_aliases SET canonical_uuid = 'redirect-target'
-            WHERE board_type = 'moonboard' AND alias_uuid = 'race-unlisted'`;
-        migration = applyGeneratedMigration(sql, schema, MIGRATION);
-        for (let attempt = 0; attempt < 200; attempt++) {
-          // Activity is snapshotted once per transaction unless cleared.
-          await tx`SELECT pg_stat_clear_snapshot()`;
-          const [{ waiting }] = await tx<{ waiting: number }[]>`
-              SELECT count(*)::int AS waiting FROM pg_stat_activity
-               WHERE datname = current_database() AND pid <> pg_backend_pid() AND wait_event_type = 'Lock'`;
-          if (waiting > 0) {
-            return;
-          }
-          await sleep(50);
+const IMPORT_LOCK_KEY = 5357339231546257275n; // MOONBOARD_CATALOG_IMPORT_LOCK_KEY
+
+/**
+ * Holds the race source's alias row in a second session, applies `change`
+ * there, starts the repair, and commits only once the repair is blocked on
+ * this session, so the change lands while the repair is mid-flight.
+ */
+async function repairDuringChange(
+  sql: postgres.Sql,
+  schema: string,
+  change: (tx: postgres.TransactionSql) => Promise<unknown>,
+): Promise<void> {
+  const blocker = postgres(url!, { max: 1, onnotice: () => {}, connection: { search_path: schema } });
+  try {
+    const [{ pid: migrationPid }] = await sql<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+    let migration: Promise<void> | undefined;
+    await blocker.begin(async (tx) => {
+      // Uncommitted: the repair's first snapshot still sees the old state and selects the row.
+      await tx`SELECT 1 FROM board_climb_aliases
+          WHERE board_type = 'moonboard' AND alias_uuid = 'race-unlisted' FOR UPDATE`;
+      await change(tx);
+      migration = applyGeneratedMigration(sql, schema, MIGRATION);
+      migration.catch(() => {});
+      for (let attempt = 0; attempt < 200; attempt++) {
+        // Only a wait on THIS session counts; another test's lock wait must not.
+        const [{ waiting }] = await tx<{ waiting: boolean }[]>`
+            SELECT pg_backend_pid() = ANY(pg_blocking_pids(${migrationPid}::int)) AS waiting`;
+        if (waiting) {
+          return;
         }
-        throw new Error('the repair never waited on the locked alias row');
-      });
-      await migration;
+        await sleep(50);
+      }
+      throw new Error('the repair never waited on the blocking session');
+    });
+    await migration;
+  } finally {
+    await blocker.end();
+  }
+}
+
+const RACES: { name: string; change: (tx: postgres.TransactionSql) => Promise<unknown> }[] = [
+  {
+    name: 'a redirect of the source',
+    change: (tx) => tx`UPDATE board_climb_aliases SET canonical_uuid = 'redirect-target'
+        WHERE board_type = 'moonboard' AND alias_uuid = 'race-unlisted'`,
+  },
+  {
+    name: 'withdrawing the twin',
+    change: (tx) => tx`UPDATE board_climbs SET is_listed = false WHERE uuid = 'race-listed'`,
+  },
+  {
+    name: 'redirecting the twin',
+    change: (tx) => tx`UPDATE board_climb_aliases SET canonical_uuid = 'redirect-target'
+        WHERE board_type = 'moonboard' AND alias_uuid = 'race-listed'`,
+  },
+  {
+    name: 'a new alias pointing at the source',
+    change: (tx) => tx`INSERT INTO board_climb_aliases (board_type, alias_uuid, canonical_uuid, source)
+        VALUES ('moonboard', 'race-inbound', 'race-unlisted', 'moonboard-catalog-import')`,
+  },
+];
+
+for (const { name, change } of RACES) {
+  void test(`${name} committed while the repair waits leaves the source alone`, { skip: !url }, () =>
+    withSchema(async (sql, schema) => {
+      const before = await aliases(sql);
+      await repairDuringChange(sql, schema, change);
+      const after = await aliases(sql);
+      const expected = name === 'a redirect of the source' ? 'redirect-target' : 'race-unlisted';
+      assert.equal(after.get('race-unlisted')?.canonical_uuid, expected, 'no redirect to a stale twin');
+      assert.equal(after.get('race-unlisted')?.source, before.get('race-unlisted')?.source);
+      assert.equal(after.get('repair-unlisted')?.canonical_uuid, 'repair-listed', 'the rest of the repair still lands');
+    }),
+  );
+}
+
+void test('the repair refuses to run while the catalogue import holds its run lock', { skip: !url }, () =>
+  withSchema(async (sql, schema) => {
+    const importer = postgres(url!, { max: 1, onnotice: () => {} });
+    try {
+      await importer`SELECT pg_advisory_lock(${IMPORT_LOCK_KEY.toString()}::bigint)`;
+      const before = await aliases(sql);
+      await assert.rejects(applyGeneratedMigration(sql, schema, MIGRATION), { code: '55P03' });
+      assert.deepEqual(await aliases(sql), before, 'nothing is written');
     } finally {
-      await blocker.end();
+      await importer.end();
     }
-    const after = await aliases(sql);
-    assert.equal(after.get('race-unlisted')?.canonical_uuid, 'redirect-target');
-    assert.equal(after.get('repair-unlisted')?.canonical_uuid, 'repair-listed', 'the rest of the repair still lands');
   }),
 );
