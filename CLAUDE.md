@@ -383,6 +383,7 @@ For any list, provider, gesture, or board-art change, confirm:
 - **Worklet `runOnJS` gated?** No `runOnJS(setState)` per frame — gate on a value change; mirror read JS values into shared values instead of listing them in the gesture `useMemo` deps.
 - **Board overlay requested through the scheduler?** New board surfaces use `useNativeClimbRender`; `playSurface` only on the climber's current board; nothing calls `renderHoldsOverlay` directly.
 - **New effect bounded?** No unbounded `loadMore` loops or per-frame state churn.
+- **Sheet or modal?** Way out leading and primary trailing in the top bar, and no dismiss or commit button in the body. Bottom-pinned buttons only through `BottomActionBar` in an allowlisted decision screen or quick-commit sheet.
 
 Full rationale + repo examples: `docs/mobile/react-native-performance.md`.
 

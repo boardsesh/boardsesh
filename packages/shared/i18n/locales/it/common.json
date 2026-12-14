@@ -710,8 +710,7 @@
       "title_one": "1 ripetizione in arrivo",
       "title_other": "{{count}} ripetizioni in arrivo",
       "body_one": "L'hai registrata, ma non ci è mai arrivata. L'abbiamo trovata e rimessa in coda. Parte appena sei online, quindi non serve registrarla di nuovo.",
-      "body_other": "Le hai registrate, ma non ci sono mai arrivate. Le abbiamo trovate e rimesse in coda. Partono appena sei online, quindi non serve registrarle di nuovo.",
-      "dismiss": "Ok"
+      "body_other": "Le hai registrate, ma non ci sono mai arrivate. Le abbiamo trovate e rimesse in coda. Partono appena sei online, quindi non serve registrarle di nuovo."
     },
     "about": {
       "title": "Info",

@@ -1233,6 +1233,7 @@
     "switchTitle": "Lasciare la session attuale?",
     "switchBody": "Uscirai dalla session attiva per unirti a questa.",
     "signInToJoin": "Accedi per unirti",
+    "signIn": "Accedi",
     "joinError": "Impossibile unirsi alla session",
     "offlineError": "Sei offline: riconnettiti per unirti a questa session",
     "hostFallback": "un climber"

@@ -5,10 +5,11 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { AuthFieldset } from '../AuthFieldset';
-import { Button } from '../Button';
 import { Icon } from '../Icon';
 import type { IconName } from '../icon-map';
 import { InlineSheetError } from '../InlineSheetError';
+import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
+import { InsetGroupedList } from '../InsetGroupedList';
 import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
 import { useTheme } from '../../providers/theme-provider';
@@ -21,6 +22,7 @@ import {
   type MoonBoardImportProgress,
   type MoonBoardImportStep,
 } from '../../lib/moonboard-import/moonboard-import-flow';
+import { moonBoardImportLeading, moonBoardImportTrailing } from './moonboard-import-top-bar';
 
 /** Where the screen was opened from: the once-only invite, or the MoonBoard card in Connected apps. */
 export type MoonBoardImportSource = 'invite' | 'settings';
@@ -39,7 +41,7 @@ export type MoonBoardImportViewProps = {
   onChangePassword: (value: string) => void;
   busy: MoonBoardImportAction | null;
   canConnect: boolean;
-  /** The last call's failure, shown above the step's main button. */
+  /** The last call's failure, shown under the step's text. */
   failure: MoonBoardImportFailure | null;
   onConnect: () => void;
   onRequest: () => void;
@@ -196,44 +198,20 @@ export function MoonBoardImportView({
       onConnect={onConnect}
     />
   );
-  const resolveUnlinkButton = () => {
-    if (
-      step === 'ready' ||
-      step === 'in-progress' ||
-      step === 'done' ||
-      (linked && (step === 'closed' || step === 'relink'))
-    ) {
-      return (
-        <Button
-          testID="moonboard-import-unlink"
-          title={t('aurora.moonboard.logbookImport.unlink')}
-          variant="text"
-          role="destructive"
-          size="medium"
-          disabled={busy !== null}
-          loading={busy === 'unlink'}
-          onPress={onUnlink}
-        />
-      );
-    }
-    return null;
-  };
-  const unlinkButton = resolveUnlinkButton();
+  const offersUnlink =
+    step === 'ready' ||
+    step === 'in-progress' ||
+    step === 'done' ||
+    (linked && (step === 'closed' || step === 'relink'));
+  const leading = moonBoardImportLeading(t, source, step, onClose);
+  const trailing = moonBoardImportTrailing(t, step, { busy, canConnect, onConnect, onRequest, onRetryLoad, onClose });
 
   return (
     <View
       testID="moonboard-import-screen"
       style={[styles.root, { backgroundColor: systemColors.groupedBackground, paddingTop: insets.top }]}
     >
-      <SheetTopBar
-        title=""
-        leading={
-          // The invite's way out is a decline ("Not now"); from Settings it is a plain close.
-          source === 'invite' && step === 'connect'
-            ? { kind: 'cancel', label: t('aurora.moonboard.logbookImport.notNow'), onPress: onClose }
-            : { kind: 'close', onPress: onClose, accessibilityLabel: t('aurora.moonboard.logbookImport.close') }
-        }
-      />
+      <SheetTopBar title="" leading={leading} trailing={trailing} />
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, spacing[4]) + spacing[4] }]}
         keyboardShouldPersistTaps="handled"
@@ -254,13 +232,6 @@ export function MoonBoardImportView({
             <Text variant="body" color={systemColors.secondaryLabel}>
               {errorMessage ?? t('aurora.moonboard.logbookImport.loadFailed')}
             </Text>
-            <Button
-              testID="moonboard-import-retry"
-              title={t('aurora.moonboard.logbookImport.retry')}
-              variant="filled"
-              size="large"
-              onPress={onRetryLoad}
-            />
           </>
         ) : null}
 
@@ -275,14 +246,6 @@ export function MoonBoardImportView({
             <Text testID="moonboard-import-closed" variant="headline" color={systemColors.label}>
               {t('aurora.moonboard.logbookImport.errors.notOpen')}
             </Text>
-            <Button
-              testID="moonboard-import-close"
-              title={t('aurora.moonboard.logbookImport.close')}
-              variant="filled"
-              size="large"
-              onPress={onClose}
-            />
-            {unlinkButton}
           </>
         ) : null}
 
@@ -296,16 +259,6 @@ export function MoonBoardImportView({
             </Text>
             {loginForm}
             <InlineSheetError message={errorMessage} visible={errorMessage !== null} scope="moonboard-import" />
-            <Button
-              testID="moonboard-import-relink"
-              title={t('aurora.moonboard.logbookImport.relink.submit')}
-              variant="filled"
-              size="large"
-              disabled={!canConnect}
-              loading={busy === 'link' || busy === 'request'}
-              onPress={onConnect}
-            />
-            {unlinkButton}
           </>
         ) : null}
 
@@ -324,15 +277,6 @@ export function MoonBoardImportView({
             </View>
             {loginForm}
             <InlineSheetError message={errorMessage} visible={errorMessage !== null} scope="moonboard-import" />
-            <Button
-              testID="moonboard-import-connect"
-              title={t('aurora.moonboard.logbookImport.connect')}
-              variant="filled"
-              size="large"
-              disabled={!canConnect}
-              loading={busy === 'link'}
-              onPress={onConnect}
-            />
             <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.disclaimer}>
               {t('aurora.moonboard.logbookImport.disclaimer')}
             </Text>
@@ -353,16 +297,6 @@ export function MoonBoardImportView({
                 : t('aurora.moonboard.logbookImport.ready.body')}
             </Text>
             <InlineSheetError message={errorMessage} visible={errorMessage !== null} scope="moonboard-import" />
-            <Button
-              testID="moonboard-import-request"
-              title={t('aurora.moonboard.logbookImport.ready.request')}
-              variant="filled"
-              size="large"
-              disabled={busy !== null}
-              loading={busy === 'request'}
-              onPress={onRequest}
-            />
-            {unlinkButton}
           </>
         ) : null}
 
@@ -383,14 +317,6 @@ export function MoonBoardImportView({
               {t('aurora.moonboard.logbookImport.inProgress.body')}
             </Text>
             <InlineSheetError message={errorMessage} visible={errorMessage !== null} scope="moonboard-import" />
-            <Button
-              testID="moonboard-import-close"
-              title={t('aurora.moonboard.logbookImport.done.close')}
-              variant="filled"
-              size="large"
-              onPress={onClose}
-            />
-            {unlinkButton}
           </>
         ) : null}
 
@@ -408,15 +334,21 @@ export function MoonBoardImportView({
                 : t('aurora.moonboard.logbookImport.done.body')}
             </Text>
             <InlineSheetError message={errorMessage} visible={errorMessage !== null} scope="moonboard-import" />
-            <Button
-              testID="moonboard-import-close"
-              title={t('aurora.moonboard.logbookImport.done.close')}
-              variant="filled"
-              size="large"
-              onPress={onClose}
-            />
-            {unlinkButton}
           </>
+        ) : null}
+
+        {offersUnlink ? (
+          // Settings-style: the destructive action is a row at the end of the content.
+          <InsetGroupedList separatorInset="gutter">
+            <InsetGroupedActionRow
+              testID="moonboard-import-unlink"
+              label={t('aurora.moonboard.logbookImport.unlink')}
+              destructive
+              disabled={busy !== null}
+              loading={busy === 'unlink'}
+              onPress={onUnlink}
+            />
+          </InsetGroupedList>
         ) : null}
       </ScrollView>
     </View>

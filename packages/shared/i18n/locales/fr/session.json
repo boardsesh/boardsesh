@@ -1233,6 +1233,7 @@
     "switchTitle": "Quitter votre session actuelle ?",
     "switchBody": "Vous quitterez votre session active pour rejoindre celle-ci.",
     "signInToJoin": "Connectez-vous pour rejoindre",
+    "signIn": "Se connecter",
     "joinError": "Impossible de rejoindre la session",
     "offlineError": "Hors ligne — reconnectez-vous pour rejoindre cette session",
     "hostFallback": "un grimpeur"

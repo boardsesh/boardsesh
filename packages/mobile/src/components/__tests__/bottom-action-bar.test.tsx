@@ -1,0 +1,164 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
+import { flattenStyle } from '../../../test/flatten-style';
+import type { ButtonProps } from '../Button.types';
+
+const buttonCalls = vi.hoisted(() => ({ props: [] as ButtonProps[] }));
+const device = vi.hoisted(() => ({ fontScale: 1, os: 'ios', keyboard: 0, bottomInset: 34 }));
+
+vi.mock('react-native', () => ({
+  Platform: {
+    get OS() {
+      return device.os;
+    },
+    select: (options: Record<string, unknown>) => options.ios ?? options.default,
+  },
+  DynamicColorIOS: (appearances: { light: string }) => appearances.light,
+  PlatformColor: (name: string) => name,
+  View: ({ children, style, testID }: { children?: ReactNode; style?: unknown; testID?: string }) =>
+    createElement('div', { 'data-style': JSON.stringify(style ?? null), 'data-testid': testID }, children),
+  StyleSheet: { create: (styles: Record<string, unknown>) => styles },
+  useWindowDimensions: () => ({ width: 390, height: 844, scale: 3, fontScale: device.fontScale }),
+}));
+vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: device.bottomInset }),
+}));
+vi.mock('../../hooks/use-keyboard-height', () => ({
+  useKeyboardHeight: (enabled: boolean) => (enabled ? device.keyboard : 0),
+}));
+vi.mock('../Button', () => ({
+  Button: (props: ButtonProps) => {
+    buttonCalls.props.push(props);
+    return createElement('button', { 'data-variant': props.variant }, props.title);
+  },
+}));
+vi.mock('../Text', () => ({
+  Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
+}));
+vi.mock('../Icon', () => ({ Icon: () => null }));
+vi.mock('../../providers/theme-provider', async () => {
+  const { makeThemeMock } = await import('../../test/theme-mock');
+  const theme = makeThemeMock();
+  return { useTheme: () => theme };
+});
+
+import { BottomActionBar, type BottomActionBarProps } from '../BottomActionBar';
+import { BOTTOM_ACTION_HEIGHT, BOTTOM_ACTION_MAX_FONT_SCALE, bottomActionHeight } from '../bottom-action-metrics';
+import { spacing } from '../../theme/tokens';
+
+const allow = { title: 'Allow', onPress: vi.fn() };
+const deny = { title: 'No thanks', onPress: vi.fn() };
+
+function renderBar(props: Partial<BottomActionBarProps> = {}) {
+  return render(createElement(BottomActionBar, { placement: 'screen', actions: [allow, deny], ...props }));
+}
+
+function buttonStyle(title: string): Record<string, unknown> {
+  const call = buttonCalls.props.find((props) => props.title === title);
+  expect(call, `no Button rendered with title ${title}`).toBeDefined();
+  return flattenStyle(call?.style);
+}
+
+function rootStyle(container: HTMLElement): Record<string, unknown> {
+  const root = container.firstElementChild;
+  return flattenStyle(JSON.parse(root?.getAttribute('data-style') ?? 'null'));
+}
+
+beforeEach(() => {
+  buttonCalls.props.length = 0;
+  Object.assign(device, { fontScale: 1, os: 'ios', keyboard: 0, bottomInset: 34 });
+});
+
+describe('BottomActionBar, a decision screen', () => {
+  it('stacks equal answers as same-size filled buttons, in reading order', () => {
+    renderBar();
+    expect(buttonCalls.props.map((props) => props.title)).toEqual(['Allow', 'No thanks']);
+    expect(buttonCalls.props.map((props) => props.variant)).toEqual(['filled', 'filled']);
+    expect(buttonStyle('Allow')).toEqual(buttonStyle('No thanks'));
+    expect(buttonStyle('Allow').alignSelf).toBe('stretch');
+    expect(buttonStyle('Allow').height).toBe(BOTTOM_ACTION_HEIGHT);
+  });
+
+  it('sits above the home indicator, with its own gutter', () => {
+    const { container } = renderBar();
+    const style = rootStyle(container);
+    expect(style.paddingBottom).toBe(34 + spacing[2]);
+    expect(style.paddingHorizontal).toBe(spacing[6]);
+  });
+
+  it('keeps a floor under the buttons on a phone with no bottom inset', () => {
+    device.bottomInset = 0;
+    const { container } = renderBar();
+    expect(rootStyle(container).paddingBottom).toBe(spacing[4] + spacing[2]);
+  });
+
+  it('ignores the keyboard unless asked, since a decision screen has no inputs', () => {
+    device.keyboard = 300;
+    const { container } = renderBar();
+    expect(rootStyle(container).paddingBottom).toBe(34 + spacing[2]);
+  });
+
+  it('rides above the keyboard when keyboard-aware', () => {
+    device.keyboard = 300;
+    const { container } = renderBar({ keyboardAware: true });
+    expect(rootStyle(container).paddingBottom).toBe(300 + spacing[2]);
+  });
+
+  it('adds the navigation bar back over an Android keyboard', () => {
+    Object.assign(device, { os: 'android', keyboard: 280, bottomInset: 24 });
+    const { container } = renderBar({ keyboardAware: true });
+    expect(rootStyle(container).paddingBottom).toBe(280 + 24 + spacing[2]);
+  });
+
+  it('caps every label at the bar height it reserves', () => {
+    device.fontScale = 2;
+    renderBar();
+    expect(buttonCalls.props.every((props) => props.maxFontSizeMultiplier === BOTTOM_ACTION_MAX_FONT_SCALE)).toBe(true);
+    expect(buttonStyle('Allow').height).toBe(bottomActionHeight(2));
+    expect(bottomActionHeight(2)).toBe(bottomActionHeight(BOTTOM_ACTION_MAX_FONT_SCALE));
+  });
+});
+
+describe('BottomActionBar, a sheet footer', () => {
+  const attempt = { title: 'Attempt', onPress: vi.fn() };
+  const save = { title: 'Save', onPress: vi.fn(), loading: true };
+
+  it('adds no padding of its own: the sheet footer applies it', () => {
+    const { container } = renderBar({ placement: 'sheet', layout: 'row', actions: [attempt, save] });
+    expect(container.firstElementChild?.getAttribute('data-style')).toBe('null');
+  });
+
+  it('gives an emphasised last action the filled look and twice the width', () => {
+    renderBar({ placement: 'sheet', layout: 'row', emphasis: 'last', actions: [attempt, save] });
+    expect(buttonCalls.props.map((props) => props.variant)).toEqual(['tonal', 'filled']);
+    expect(buttonStyle('Attempt').flex).toBe(1);
+    expect(buttonStyle('Save').flex).toBe(2);
+    expect(buttonCalls.props[1].loading).toBe(true);
+  });
+
+  it('lets a lone action fill the row', () => {
+    renderBar({ placement: 'sheet', layout: 'row', emphasis: 'last', actions: [save] });
+    expect(buttonStyle('Save').flex).toBe(1);
+  });
+
+  it('reserves the error slot before an error exists, so the buttons never move', () => {
+    const { container, rerender } = renderBar({ placement: 'sheet', reserveErrorSlot: true, actions: [save] });
+    expect(container.querySelector('[data-testid="bottom-action-error-slot"]')).not.toBeNull();
+    rerender(
+      createElement(BottomActionBar, { placement: 'sheet', reserveErrorSlot: true, error: 'Offline', actions: [save] }),
+    );
+    expect(container.textContent).toContain('Offline');
+  });
+
+  it('lays out no error slot when none is reserved and there is no error', () => {
+    const { container } = renderBar();
+    expect(container.querySelector('[data-testid="bottom-action-error-slot"]')).toBeNull();
+  });
+
+  it('keeps a note directly above the actions', () => {
+    const { container } = renderBar({ placement: 'sheet', note: createElement('span', null, 'note'), actions: [save] });
+    expect(container.querySelector('[data-testid="bottom-action-note"]')?.textContent).toBe('note');
+  });
+});
