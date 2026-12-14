@@ -353,7 +353,7 @@ export async function runMoonBoardCatalogImport(
             `\n📖 ${file} — holdsetup ${dump.holdsetup} → layout ${layoutId}, ${dump.problems.length} problems`,
           );
 
-          const selection = options.daily && dailySelection(options.daily, file, raw, dump, existing.canonicalByAlias);
+          const selection = options.daily && dailySelection(options.daily, file, raw, dump, existing);
           const staging = stageCatalogBatch({
             ...selection?.observe,
             problems: dump.problems,

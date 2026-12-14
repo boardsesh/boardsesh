@@ -355,3 +355,106 @@ void test('a new conflicting hold role cannot replace an existing role or create
     assert.equal((await db`SELECT uuid FROM board_climbs`).length, 1);
   });
 });
+
+void test(
+  'a collision caused only by repeated moves refreshes the proven owner’s existing stats',
+  { skip },
+  async () => {
+    const repeated = { ...example, id: 130, moves: 's~K1~|s~K1~|r~E10~|e~I18~' };
+    const coOwner = { ...example, id: 140, configurations: [{ ...angle, repeats: 2 }] };
+    const seed = [example, repeated, coOwner];
+    const next = { ...example, configurations: [{ ...angle, repeats: 30 }] };
+    const other = { ...repeated, configurations: [{ ...angle, repeats: 21 }] };
+    await exercise(seed, seed, [other, coOwner, next], async ({ db, run }) => {
+      // A pre-normalization import inserted two rows and folded the weaker
+      // exact duplicate into the first. Both existing names are identical.
+      const climbs = await db`SELECT *,xmin FROM board_climbs ORDER BY uuid`;
+      const aliases = await db`SELECT *,xmin FROM board_climb_aliases ORDER BY alias_uuid`;
+      const holds = await db`SELECT *,xmin FROM board_climb_holds ORDER BY climb_uuid,hold_id`;
+      assert.equal(climbs.length, 2);
+      const dry = await run();
+      assert.equal(dry.outcome, 'completed', dry.report.error);
+      const live = await run(dry.daily!.digest);
+      assert.equal(live.outcome, 'completed', live.report.error);
+      assert.deepEqual(live.daily!.written, { ...none, stats: 2 });
+      assert.deepEqual(live.insertedClimbUuids, []);
+      assert.deepEqual(
+        new Set(live.daily!.affectedClimbUuids),
+        new Set([catalogClimbUuid(example), catalogClimbUuid(repeated)]),
+      );
+      assert.equal(live.daily!.targets.find((t) => t.problemId === coOwner.id)?.climbUuid, catalogClimbUuid(example));
+      const rows = await db`SELECT climb_uuid,upstream_ascensionist_count AS c FROM board_climb_stats`;
+      assert.equal(Number(rows.find((r) => r.climb_uuid === catalogClimbUuid(example))!.c), 30);
+      assert.equal(Number(rows.find((r) => r.climb_uuid === catalogClimbUuid(repeated))!.c), 21);
+      assert.deepEqual(await db`SELECT *,xmin FROM board_climbs ORDER BY uuid`, climbs);
+      assert.deepEqual(await db`SELECT *,xmin FROM board_climb_aliases ORDER BY alias_uuid`, aliases);
+      assert.deepEqual(await db`SELECT *,xmin FROM board_climb_holds ORDER BY climb_uuid,hold_id`, holds);
+      assert.deepEqual((await run()).daily!.written, none);
+    });
+  },
+);
+
+void test(
+  'missing alias, new or changed owner and genuine duplicate all block repeated-move resolution',
+  { skip },
+  async () => {
+    const repeated = { ...example, id: 130, moves: 's~K1~|s~K1~|r~E10~|e~I18~' };
+    const seed = [example, repeated];
+    const next = { ...example, configurations: [{ ...angle, repeats: 30 }] };
+    await exercise(seed, seed, [next, repeated], async ({ db, files, run }) => {
+      const dry = await run();
+      assert.equal(dry.outcome, 'completed', dry.report.error);
+      function save(before: MoonBoardCatalogProblem[], after: MoonBoardCatalogProblem[]) {
+        files.save(files.baselineDir, before);
+        files.save(files.catalogDir, after);
+      }
+      const duplicate = { ...example, id: repeated.id };
+      const moved = { ...repeated, moves: repeated.moves + '|r~E10~' };
+      save([example], [next, repeated]);
+      assert.equal((await run()).outcome, 'failed');
+      save(seed, [next]);
+      assert.equal((await run()).outcome, 'failed');
+      save(seed, [next, moved]);
+      assert.equal((await run()).outcome, 'failed');
+      save([example, duplicate], [next, duplicate]);
+      assert.equal((await run()).outcome, 'failed');
+      save(seed, [next, repeated]);
+      const key = legacyCatalogClimbUuid({ id: repeated.id, angle: 40 });
+      await db`UPDATE board_climb_aliases SET canonical_uuid=${catalogClimbUuid(example)} WHERE alias_uuid = ${key}`;
+      assert.equal((await run(dry.daily!.digest)).outcome, 'failed');
+      await db`DELETE FROM board_climb_aliases WHERE alias_uuid = ${key}`;
+      assert.equal((await run()).outcome, 'failed');
+      assert.ok(
+        (await db`SELECT upstream_ascensionist_count AS c FROM board_climb_stats`).every((s) => Number(s.c) === 10),
+      );
+    });
+  },
+);
+
+void test('repeated moves never authorize indirect redirects or reinsert missing stats', { skip }, async () => {
+  const repeated = { ...example, id: 130, moves: 's~K1~|s~K1~|r~E10~|e~I18~' };
+  const coOwner = { ...example, id: 140, configurations: [{ ...angle, repeats: 2 }] };
+  const seed = [example, repeated, coOwner];
+  const next = { ...example, configurations: [{ ...angle, repeats: 30 }] };
+  await exercise(seed, seed, [next, repeated, coOwner], async ({ db, files, run }) => {
+    files.save(files.catalogDir, [next, repeated, { ...coOwner, configurations: [{ ...angle, repeats: 40 }] }]);
+    const winnerChange = await run();
+    assert.equal(winnerChange.outcome, 'failed');
+    assert.match(winnerChange.report.error!, /identity conflict/);
+    files.save(files.catalogDir, [next, repeated, coOwner]);
+    const uuid = catalogClimbUuid(example);
+    const key = legacyCatalogClimbUuid({ id: coOwner.id, angle: 40 });
+    // A redirected legacy row still exists as an unlisted alias destination.
+    await db`INSERT INTO board_climbs (uuid,board_type,layout_id,name,is_listed)
+      VALUES (${catalogClimbUuid(coOwner)}, 'moonboard',3,'Merged owner',false)`;
+    await db`UPDATE board_climb_aliases SET canonical_uuid=${catalogClimbUuid(coOwner)} WHERE alias_uuid=${key}`;
+    const indirect = await run();
+    assert.equal(indirect.outcome, 'failed');
+    assert.match(indirect.report.error!, /identity conflict/);
+    await db`UPDATE board_climb_aliases SET canonical_uuid=${uuid} WHERE alias_uuid=${key}`;
+    await db`DELETE FROM board_climb_stats WHERE climb_uuid=${uuid}`;
+    const missing = await run();
+    assert.equal(missing.outcome, 'failed');
+    assert.match(missing.report.error!, /Missing catalog stats/);
+  });
+});

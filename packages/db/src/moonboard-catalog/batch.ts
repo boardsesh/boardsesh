@@ -115,6 +115,8 @@ export type StageCatalogBatchArgs = {
   onWarning?: (message: string) => void;
   /** Normalize holds before matching a daily capture against stored rows. */
   parseHolds?: (problem: MoonBoardCatalogProblem) => MoonBoardCatalogHold[] | null;
+  /** Verified direct ownership for collisions caused solely by repeated moves. */
+  repeatedOwners?: ReadonlyMap<number, string>;
   /** A daily run needs every owner, including the losers of same-holds folds. */
   onResolved?: (problem: MoonBoardCatalogProblem, uuid: string, mapped: MappedCatalogClimb) => void;
   onWithdrawn?: (problem: MoonBoardCatalogProblem, owned: string[]) => void;
@@ -206,7 +208,10 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
         recordUnmappedMoonBoardGrade(unmappedGrades, stat.sourceGrade);
       }
     }
-    const resolved = resolveCatalogClimbUuid(mapped, existingIndex);
+    const repeatedOwner = args.repeatedOwners?.get(problem.id);
+    const resolved = repeatedOwner
+      ? { uuid: repeatedOwner, matched: true, ambiguous: false }
+      : resolveCatalogClimbUuid(mapped, existingIndex);
 
     // Multiple DISTINCT listed rows share this problem's holds. Two causes:
     //   1. The moonboard_angle_dedup_backfill migration (#3849) hasn't run against this

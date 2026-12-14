@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import { boardClimbs as climbs, boardClimbStats as stats } from '../schema/boards/unified.js';
+import { statsBatchKey } from './catalog-helpers.js';
 import { writeCatalogBoard, type CatalogTx } from './board-writes.js';
 import type { dailySelection, DailyCatalogResult } from './daily.js';
 
@@ -21,12 +22,15 @@ export async function writeDailyBoard(
   if (unresolvedWithdrawals && expectedDigest !== undefined) {
     throw new Error('Cannot publish a daily setup with unresolved withdrawals');
   }
-  const affectedClimbUuids = staging.climbs.map((row) => row.uuid);
+  const { affectedClimbUuids, statsOnly } = selection;
   const unlistedClimbUuids = staging.withdrawnClimbUuids;
   const keys = [...affectedClimbUuids, ...unlistedClimbUuids].sort();
   const digest = createHash('sha256').update(sourceDigest);
   digest.update(JSON.stringify([layoutId, affectedClimbUuids, unlistedClimbUuids, targets]));
   const unlisted = new Set(unlistedClimbUuids);
+  const requiredStats = new Set(
+    staging.stats.filter((s) => statsOnly.has(s.climbUuid)).map((s) => statsBatchKey(s.climbUuid, s.angle)),
+  );
   for (let i = 0; i < keys.length; i += 2000) {
     const scope = keys.slice(i, i + 2000);
     const existing = await tx
@@ -70,7 +74,18 @@ export async function writeDailyBoard(
       .where(and(eq(stats.boardType, 'moonboard'), inArray(stats.climbUuid, scope)))
       .orderBy(stats.climbUuid, stats.angle)
       .for('update');
+    for (const uuid of scope) {
+      if (statsOnly.has(uuid) && !existing.some((row) => row.uuid === uuid)) {
+        throw new Error('Missing catalog owner for a repeated move');
+      }
+    }
+    for (const row of upstream) {
+      requiredStats.delete(statsBatchKey(row.uuid, row.angle));
+    }
     digest.update(JSON.stringify(upstream));
+  }
+  if (requiredStats.size) {
+    throw new Error('Missing catalog stats for a repeated move');
   }
   const written = { climbs: 0, stats: 0, aliases: 0, holds: 0, unlisted: 0 };
   written.unlisted = await writeCatalogBoard(tx, staging, written);

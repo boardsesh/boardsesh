@@ -113,7 +113,7 @@ export type MappedCatalogClimb = {
   stats: MappedCatalogClimbStats[];
 };
 
-export type ExistingCatalogClimb = { uuid: string; name: string | null };
+export type ExistingCatalogClimb = { uuid: string; name: string | null; storedUuid?: string };
 
 type ExistingCatalogClimbRow = ExistingCatalogClimb & {
   layoutId: number;
@@ -183,7 +183,7 @@ export function buildExistingCatalogMatchIndex(
       continue;
     }
     const key = catalogFingerprintKey(row.layoutId, fingerprint);
-    const candidate = { uuid: canonicalUuid, name: row.name };
+    const candidate = { uuid: canonicalUuid, storedUuid: row.uuid, name: row.name };
     const bucket = index.get(key);
     if (bucket) {
       bucket.push(candidate);

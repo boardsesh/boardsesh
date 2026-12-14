@@ -332,6 +332,10 @@ const result = await runMoonBoardCatalogImport({
 - **Matching.** Resolve owners and the winning stats against the whole current
   setup. Repeated identical hold states count once, matching the stored holds.
   A changed problem with conflicting roles on one hold requires review.
+  An older import may have stored two rows for distinct move lists that
+  differ only by repeated holds. The daily import can refresh existing stats
+  when every row, problem and angle alias still proves the original ownership.
+  It leaves those identities untouched. Other ambiguous changes require review.
   Only new or changed problems and their shared climbs qualify for
   writes. Missing problems stay listed. A missing co-owner blocks publication
   when another problem sharing that climb is withdrawn.

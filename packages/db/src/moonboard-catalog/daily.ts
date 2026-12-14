@@ -1,17 +1,18 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { ExistingCatalogIndex } from './board-writes.js';
+import { dailyHolds, repeatedMoveOwners } from './daily-holds.js';
 import type { CatalogBatchStaging, StageCatalogBatchArgs } from './batch.js';
 import {
   catalogAliasRows,
   catalogClimbUuid,
   ownedClimbAngles,
-  parseMovesString,
+  HOLDSETUP_TO_LAYOUT,
   problemSkipReason,
   statsBatchKey,
   terminalCanonicalUuid,
   type MoonBoardCatalogFile,
-  type MoonBoardCatalogHold,
   type MoonBoardCatalogProblem,
 } from './catalog-helpers.js';
 
@@ -152,31 +153,34 @@ export function dailySelection(
   file: string,
   raw: string,
   current: Snapshot,
-  aliases: ReadonlyMap<string, string>,
+  existing: ExistingCatalogIndex,
 ) {
+  const aliases = existing.canonicalByAlias;
   const previous = readFileSync(join(options.baselineDir, file), 'utf8');
-  const { changed, absentKeys } = findChanges(JSON.parse(previous), current);
+  const baseline: Snapshot = JSON.parse(previous);
+  const { changed, absentKeys } = findChanges(baseline, current);
+  const repeatedOwners = repeatedMoveOwners(
+    baseline.problems,
+    current.problems,
+    HOLDSETUP_TO_LAYOUT[current.holdsetup],
+    existing.index,
+    aliases,
+    changed,
+  );
+  const statsOnly = new Set(repeatedOwners.values());
   const sourceDigest = createHash('sha256').update(previous).update('\0').update(raw).digest('hex');
   const affected = new Set<string>();
   const withdrawnKeys = new Set<string>();
   const unresolved = new Set(current.problems);
   const targets: DailyCatalogTarget[] = [];
   const observe: Partial<StageCatalogBatchArgs> = {
+    repeatedOwners,
     parseHolds(problem) {
-      // Moon can repeat identical moves. A single-frame climb stores one
-      // state per hold, so fingerprint and encode exactly that representation.
-      const holds = new Map<number, MoonBoardCatalogHold>();
-      for (const hold of parseMovesString(problem.moves ?? '')) {
-        const previousHold = holds.get(hold.holdId);
-        if (previousHold && previousHold.holdState !== hold.holdState) {
-          if (changed.has(problem.id)) {
-            throw new Error(`Conflicting hold roles in daily capture for problem ${problem.id}`);
-          }
-          return null;
-        }
-        holds.set(hold.holdId, hold);
+      const holds = dailyHolds(problem);
+      if (!holds && changed.has(problem.id)) {
+        throw new Error(`Conflicting hold roles in daily capture for problem ${problem.id}`);
       }
-      return [...holds.values()];
+      return holds;
     },
     onResolved(problem, uuid, mapped) {
       unresolved.delete(problem);
@@ -242,12 +246,14 @@ export function dailySelection(
         }
       }
     }
+    const changedClimbs = full.climbs.filter((c) => affected.has(c.uuid));
+    const affectedClimbUuids = changedClimbs.map((c) => c.uuid);
     const staging: CatalogBatchStaging = {
       ...full,
-      climbs: full.climbs.filter((c) => affected.has(c.uuid)),
+      climbs: changedClimbs.filter((c) => !statsOnly.has(c.uuid)),
       stats: full.stats.filter((s) => affected.has(s.climbUuid)),
-      holds: full.holds.filter((h) => affected.has(h.climbUuid)),
-      aliases: full.aliases.filter((a) => affected.has(a.canonicalUuid)),
+      holds: full.holds.filter((h) => affected.has(h.climbUuid) && !statsOnly.has(h.climbUuid)),
+      aliases: full.aliases.filter((a) => affected.has(a.canonicalUuid) && !statsOnly.has(a.canonicalUuid)),
       withdrawnClimbUuids: [...unlist],
     };
     // Do not retarget a live alias even if it doesn't have its own climb row.
@@ -258,7 +264,14 @@ export function dailySelection(
     }
     const keys = new Set(staging.stats.map((s) => statsBatchKey(s.climbUuid, s.angle)));
     const verificationTargets = targets.filter((t) => keys.has(statsBatchKey(t.climbUuid, t.angle)));
-    return { staging, targets: verificationTargets, sourceDigest, unresolvedWithdrawals: requested - unlist.size };
+    return {
+      staging,
+      affectedClimbUuids,
+      statsOnly,
+      targets: verificationTargets,
+      sourceDigest,
+      unresolvedWithdrawals: requested - unlist.size,
+    };
   }
   return { observe, select };
 }
