@@ -36,13 +36,18 @@ export type UseLogbookFiltersOptions = {
   persist: boolean;
   /** True when the viewer owns this logbook, sent with every logbook event. */
   own: boolean;
+  /** The Logbook screen's route scope: set over the defaults at mount, never saved (see `useLogbookSearch`). */
+  initialFilters?: Partial<LogbookFilterState> | null;
 };
 
-export function useLogbookFilters({ persist, own }: UseLogbookFiltersOptions) {
-  // Logbook search/filter/sort state. The name is typed in the filter sheet and
-  // debounced before it commits to the query. Only your own logbook saves its
-  // filters; someone else's keeps them for the visit.
-  const { filters, sort, name, setName, setSort, setFilters, reset, hydrated } = useLogbookSearch({ persist });
+export function useLogbookFilters({ persist, own, initialFilters }: UseLogbookFiltersOptions) {
+  // Logbook search/filter/sort state. The name is typed in the filter sheet (or
+  // the Logbook screen's bar) and debounced before it commits to the query. Only
+  // your own logbook saves its filters; someone else's keeps them for the visit.
+  const { filters, sort, name, setName, setSort, setFilters, reset, hydrated } = useLogbookSearch({
+    persist,
+    initialFilters,
+  });
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => () => clearTimeout(debounceTimerRef.current ?? undefined), []);
@@ -94,9 +99,10 @@ export function useLogbookFilters({ persist, own }: UseLogbookFiltersOptions) {
   const handleSheetSort = useCallback((nextSort: LogbookSortState) => changeSort(nextSort, 'sheet'), [changeSort]);
   const handleTokenSort = useCallback((nextSort: LogbookSortState) => changeSort(nextSort, 'token'), [changeSort]);
 
-  // The sheet's name field reports every keystroke; the term commits 300 ms after
-  // the last one. Privacy: only the committed term's length is tracked, never
-  // its text, and clearing back to '' is not a search.
+  // The name field (the sheet's, or the Logbook screen's bar) reports every
+  // keystroke; the term commits 300 ms after the last one. Privacy: only the
+  // committed term's length is tracked, never its text, and clearing back to ''
+  // is not a search.
   const handleNameChange = useCallback(
     (text: string) => {
       const nextName = normalizeSearchName(text);
@@ -154,7 +160,7 @@ export function useLogbookFilters({ persist, own }: UseLogbookFiltersOptions) {
     handleCapsuleSort,
     handleSheetSort,
     handleTokenSort,
-    /** Every keystroke of the sheet's name field; commits 300 ms after the last. */
+    /** Every keystroke of a name field (the sheet's or the bar's); commits 300 ms after the last. */
     handleNameChange,
     clearName,
     /** The sheet's Reset: filters, sort and name. */
