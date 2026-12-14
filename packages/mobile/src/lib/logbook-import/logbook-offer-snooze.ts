@@ -1,6 +1,7 @@
 // Where the "no offer for a while" stamp lives: the synchronous settings store
 // (`logbookOfferNoneUntilV1`), beside the MoonBoard invite's record. The rules
 // are pure and tested in logbook-offer-gate.ts; this file only reads and writes.
+// A stamp means the server last answered null; sign-out and an account switch clear it.
 import { getSetting, setSetting } from '../../settings';
 import {
   isLogbookOfferReadSnoozed,

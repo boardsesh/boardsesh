@@ -491,11 +491,7 @@ export type AppSettings = {
    * `lib/playlists/playlist-publish-nudge.ts`. Kept through sign-out.
    */
   playlistPublishNudgeV1: { accounts: PlaylistPublishNudgeAccount[] } | null;
-  /**
-   * No "bring your logbook" offer read for this account before `until` (epoch
-   * ms): the server last answered null. Cleared on sign-out and account switch
-   * (`lib/logbook-import/logbook-offer-snooze.ts`).
-   */
+  /** No logbook offer read for this account before `until` (epoch ms); see logbook-offer-snooze.ts. */
   logbookOfferNoneUntilV1: { userId: string; until: number } | null;
 };
 
