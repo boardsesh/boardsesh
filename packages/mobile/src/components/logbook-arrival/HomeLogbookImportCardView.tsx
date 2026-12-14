@@ -7,7 +7,6 @@ import { useTranslation } from 'react-i18next';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import type { ArrivalClimb } from '@boardsesh/graphql/operations';
 import type { BoardArtReadiness } from '../../lib/board-render/ready-board-art';
-import { formatRelativeTime } from '../../lib/format-relative-time';
 import { getCachedDateTimeFormat } from '../../lib/intl-formatter-cache';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
@@ -30,7 +29,12 @@ export type HomeLogbookImportCardViewProps =
       brand: string;
       /** The brand's board, for the thumbnail; null shows the boards glyph. */
       board: BoardThumbnailBoard | null;
-      startedAt: string | null;
+      /**
+       * "4 minutes ago" for when the copy started, or '' when unknown. The
+       * container formats it on every read, so it keeps moving while Home
+       * stays open (this view is memoised).
+       */
+      ago: string;
       /** Queued 24 hours or more: "Still in the queue". */
       stale: boolean;
       /** The sweep moves; off under Reduce Motion and in captures. */
@@ -65,14 +69,13 @@ export const HomeLogbookImportCardView = memo(function HomeLogbookImportCardView
 function CopyingCard({
   brand,
   board,
-  startedAt,
+  ago,
   stale,
   animate,
   onArtReadinessChange,
 }: Extract<HomeLogbookImportCardViewProps, { kind: 'copying' }>) {
   const { t } = useTranslation('you');
   const { systemColors } = useTheme();
-  const ago = startedAt ? formatRelativeTime(startedAt) : '';
   const resolveBody = () => {
     if (stale) {
       return t('mobile.logbookArrival.card.stillQueued');

@@ -107,7 +107,13 @@ export function useMarkLogbookArrivalSeen(): (boardType: string) => void {
         MARK_LOGBOOK_ARRIVAL_SEEN,
         { boardType },
       ),
-    onMutate: (boardType) => {
+    onMutate: async (boardType) => {
+      // A read already in flight (a focus refetch, a poll) would land after
+      // this write and put the card back for a moment.
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: logbookArrivalQueryKey(boardType) }),
+        queryClient.cancelQueries({ queryKey: LOGBOOK_IMPORTS_QUERY_KEY }),
+      ]);
       const seenAt = new Date().toISOString();
       queryClient.setQueryData<LogbookArrival | null>(logbookArrivalQueryKey(boardType), (current) =>
         current ? { ...current, seenAt: current.seenAt ?? seenAt } : current,
@@ -118,7 +124,9 @@ export function useMarkLogbookArrivalSeen(): (boardType: string) => void {
         ),
       );
     },
-    onError: (_error, boardType) => {
+    // Either way, read both again: a read cancelled above is asked afresh, and
+    // a failed write gets the server's answer, so the card comes back.
+    onSettled: (_data, _error, boardType) => {
       void queryClient.invalidateQueries({ queryKey: logbookArrivalQueryKey(boardType) });
       void queryClient.invalidateQueries({ queryKey: LOGBOOK_IMPORTS_QUERY_KEY });
     },

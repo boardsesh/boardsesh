@@ -77,12 +77,14 @@ export function LogbookArrivalScreen() {
 
   // Seen once the replay was on screen, however it closes: Done, the close
   // button, or a swipe down on the sheet (which unmounts without a callback).
+  // A replay already seen (opened again from the push) writes nothing.
   const shownBoardRef = useRef<string | null>(null);
+  const alreadySeen = Boolean(arrival?.seenAt);
   useEffect(() => {
-    if (status === 'ready') {
+    if (status === 'ready' && !alreadySeen) {
       shownBoardRef.current = boardType;
     }
-  }, [status, boardType]);
+  }, [status, boardType, alreadySeen]);
   useEffect(
     () => () => {
       if (shownBoardRef.current) {

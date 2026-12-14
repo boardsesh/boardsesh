@@ -63,6 +63,32 @@ describe('useMarkLogbookArrivalSeen', () => {
     expect(queryClient.getQueryData<LogbookImportStatus[]>(LOGBOOK_IMPORTS_QUERY_KEY)?.[1]?.arrivalSeenAt).toBeNull();
   });
 
+  it('drops a read already in flight, so its older answer cannot bring the card back', async () => {
+    const row = { boardType: 'kilter', state: 'DONE', ticksAdded: 9, startedAt: null, finishedAt: null };
+    const unseen = [{ ...row, arrivalSeenAt: null }] as LogbookImportStatus[];
+    queryClient.setQueryData(LOGBOOK_IMPORTS_QUERY_KEY, unseen);
+    let answerOldRead: (rows: LogbookImportStatus[]) => void = () => undefined;
+    const oldRead = queryClient.fetchQuery({
+      queryKey: LOGBOOK_IMPORTS_QUERY_KEY,
+      queryFn: () =>
+        new Promise<LogbookImportStatus[]>((resolve) => {
+          answerOldRead = resolve;
+        }),
+    });
+    void oldRead.catch(() => undefined);
+    mocks.request.mockReturnValue(new Promise(() => undefined));
+    const { result } = renderHook(() => useMarkLogbookArrivalSeen(), { wrapper });
+
+    act(() => result.current('kilter'));
+    const kilterSeenAt = () =>
+      queryClient.getQueryData<LogbookImportStatus[]>(LOGBOOK_IMPORTS_QUERY_KEY)?.[0]?.arrivalSeenAt;
+    await waitFor(() => expect(kilterSeenAt()).toEqual(expect.any(String)));
+
+    answerOldRead(unseen);
+    await oldRead.catch(() => undefined);
+    expect(kilterSeenAt()).toEqual(expect.any(String));
+  });
+
   it('keeps an earlier seen time', async () => {
     const seenAt = '2026-12-01T00:00:00.000Z';
     queryClient.setQueryData(logbookArrivalQueryKey('kilter'), { ...ARRIVAL_STORY, seenAt });

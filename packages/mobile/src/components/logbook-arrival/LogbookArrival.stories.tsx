@@ -10,6 +10,7 @@ import { STORY_BOARD } from '../../dev/fixtures/climbs';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import type { BoardArtReadiness } from '../../lib/board-render/ready-board-art';
 import { nowMs } from '../../lib/clock';
+import { formatRelativeTime } from '../../lib/format-relative-time';
 import { buildArrivalReplay, type ArrivalReplayPage } from '../../lib/logbook-import/arrival-replay-model';
 import { HomeLogbookImportCardView } from './HomeLogbookImportCardView';
 import { LogbookArrivalView, type LogbookArrivalStatus } from './LogbookArrivalView';
@@ -44,7 +45,7 @@ function CopyingStory({ controls, minutesAgo }: { controls: StoryRenderControls;
       kind="copying"
       brand="Kilter"
       board={THUMB_BOARD}
-      startedAt={new Date(nowMs() - minutesAgo * MINUTE_MS).toISOString()}
+      ago={formatRelativeTime(new Date(nowMs() - minutesAgo * MINUTE_MS).toISOString())}
       stale={minutesAgo >= 24 * 60}
       animate={false}
       onArtReadinessChange={onArtReadinessChange}

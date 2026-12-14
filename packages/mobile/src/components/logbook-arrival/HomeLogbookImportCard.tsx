@@ -6,6 +6,7 @@ import { useCallback, useMemo } from 'react';
 import { formatBoardDisplayName } from '@boardsesh/board-config';
 import { useReduceMotion } from '../../hooks/use-reduce-motion';
 import { nowMs } from '../../lib/clock';
+import { formatRelativeTime } from '../../lib/format-relative-time';
 import { arrivalHeadline } from '../../lib/logbook-import/arrival-replay-model';
 import { useLogbookImportOnboardingEnabled } from '../../lib/logbook-import/logbook-import-flag';
 import { logbookArrivalCandidates, selectHomeLogbookCard } from '../../lib/logbook-import/logbook-import-state';
@@ -43,10 +44,13 @@ function thumbnailBoard(boardType: string): BoardThumbnailBoard | null {
 function HomeLogbookImportCardLive() {
   const router = useRouter();
   const reduceMotion = useReduceMotion();
-  const { rows } = useLogbookImports({ enabled: true });
-  const candidates = useMemo(() => logbookArrivalCandidates(rows, nowMs()), [rows]);
+  // `dataUpdatedAt` moves on every read (the poll while copying, a focus
+  // refetch) even when the rows are unchanged, so the clock-based parts (the
+  // 30-day window, "Still in the queue", "4 minutes ago") are re-read with it.
+  const { rows, dataUpdatedAt } = useLogbookImports({ enabled: true });
+  const candidates = useMemo(() => logbookArrivalCandidates(rows, nowMs()), [rows, dataUpdatedAt]);
   const arrivals = useLogbookArrivals(candidates, { enabled: candidates.length > 0 });
-  const state = useMemo(() => selectHomeLogbookCard(rows, arrivals, nowMs()), [rows, arrivals]);
+  const state = useMemo(() => selectHomeLogbookCard(rows, arrivals, nowMs()), [rows, arrivals, dataUpdatedAt]);
   const boardType = state?.boardType ?? null;
   const board = useMemo(() => (boardType ? thumbnailBoard(boardType) : null), [boardType]);
   const openArrival = useCallback(() => {
@@ -65,7 +69,7 @@ function HomeLogbookImportCardLive() {
         kind="copying"
         brand={brand}
         board={board}
-        startedAt={state.startedAt}
+        ago={formatRelativeTime(state.startedAt)}
         stale={state.stale}
         animate={!reduceMotion}
       />
