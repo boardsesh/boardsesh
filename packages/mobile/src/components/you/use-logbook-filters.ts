@@ -49,6 +49,11 @@ export function useLogbookFilters({ persist, own, initialFilters }: UseLogbookFi
     initialFilters,
   });
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The term typed but not yet committed (null once it commits or is cleared),
+  // so a bar field never re-seeds an older committed term over the typing.
+  const pendingNameRef = useRef<string | null>(null);
+  const committedNameRef = useRef(name);
+  committedNameRef.current = name;
 
   useEffect(() => () => clearTimeout(debounceTimerRef.current ?? undefined), []);
 
@@ -109,7 +114,9 @@ export function useLogbookFilters({ persist, own, initialFilters }: UseLogbookFi
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
       }
+      pendingNameRef.current = nextName;
       debounceTimerRef.current = setTimeout(() => {
+        pendingNameRef.current = null;
         setName(nextName);
         if (nextName) {
           trackLogbookEvent(logbookSearched({ length: nextName.length, own }));
@@ -118,31 +125,33 @@ export function useLogbookFilters({ persist, own, initialFilters }: UseLogbookFi
     },
     [setName, own],
   );
+  /** The term as typed but not yet committed, else the committed one (`useHeaderSearchField`). */
+  const readPendingName = useCallback(() => pendingNameRef.current ?? committedNameRef.current, []);
+  const cancelPendingName = useCallback(() => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+    pendingNameRef.current = null;
+  }, []);
   // The field's ×, the name token and Reset clear the committed term at once.
   const clearName = useCallback(() => {
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-    }
+    cancelPendingName();
     setName('');
-  }, [setName]);
+  }, [cancelPendingName, setName]);
 
   const handleReset = useCallback(() => {
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-    }
+    cancelPendingName();
     trackLogbookEvent(logbookFilterChanged({ fields: 'reset', surface: 'sheet', own }));
     reset();
-  }, [reset, own]);
+  }, [cancelPendingName, reset, own]);
 
   // The empty state's "Clear filters": every filter and the name, not the sort.
   const handleClearFilters = useCallback(() => {
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-    }
+    cancelPendingName();
     trackLogbookEvent(logbookFilterChanged({ fields: 'all', surface: 'empty_state', own }));
     setName('');
     setFilters(DEFAULT_LOGBOOK_FILTERS);
-  }, [setName, setFilters, own]);
+  }, [cancelPendingName, setName, setFilters, own]);
 
   return {
     filters,
@@ -162,6 +171,8 @@ export function useLogbookFilters({ persist, own, initialFilters }: UseLogbookFi
     handleTokenSort,
     /** Every keystroke of a name field (the sheet's or the bar's); commits 300 ms after the last. */
     handleNameChange,
+    /** The pending term, else the committed one: a bar field's `readPendingName`. */
+    readPendingName,
     clearName,
     /** The sheet's Reset: filters, sort and name. */
     handleReset,

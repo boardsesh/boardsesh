@@ -70,6 +70,7 @@ export function LogbookScreenBody({ userId, own, preset }: LogbookScreenBodyProp
     placeholder: t('mobile.logbook.filterSheet.namePlaceholder'),
     name,
     searchReady: true,
+    readPendingName: logbookFilters.readPendingName,
     onChangeText: logbookFilters.handleNameChange,
     onClear: logbookFilters.clearName,
     placement: 'stacked',
