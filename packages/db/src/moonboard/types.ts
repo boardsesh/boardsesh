@@ -18,7 +18,9 @@ export type MoonLogRow = {
 /**
  * Fixed codes for entries the import adjusted or left waiting, counted per run
  * over entries without a receipt. Counts only: no entry, climb or climber data.
- * - `attempt_rating_dropped`: an attempt's personal rating was not kept.
+ * - `attempt_rating_kept_separately`: an attempt's stars became the climber's rating of that climb and angle.
+ * - `attempt_rating_already_rated`: an attempt's stars were not written: the climber already rated
+ *   that climb and angle, or a newer entry's stars won.
  * - `attempt_count_from_label`: an explicit count contradicted its label; the label's count was used.
  * - `catalogue_gap`: no catalogue climb on that setup and angle yet; left without a receipt.
  * - `existing_tick_disagrees`: linked to the climber's own tick of the same kind, whose status and attempts were kept.
@@ -26,7 +28,8 @@ export type MoonLogRow = {
  * - `repeated_entry_new_tick`: every matching tick was taken by another entry; given its own tick.
  */
 export const MOONBOARD_LOGBOOK_IMPORT_NOTES = [
-  'attempt_rating_dropped',
+  'attempt_rating_kept_separately',
+  'attempt_rating_already_rated',
   'attempt_count_from_label',
   'catalogue_gap',
   'existing_tick_disagrees',

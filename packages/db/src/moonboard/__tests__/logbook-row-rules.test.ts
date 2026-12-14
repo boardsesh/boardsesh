@@ -81,7 +81,7 @@ dbTest('unusual ratings and counts import alongside the rest of the logbook, cou
     inserted: 3,
     claimed: 0,
     unresolvedProblemIds: [],
-    notes: notesWith({ attempt_rating_dropped: 1, attempt_count_from_label: 1 }),
+    notes: notesWith({ attempt_rating_kept_separately: 1, attempt_count_from_label: 1 }),
   });
   const ticks = await sql!`SELECT t.status,t.attempt_count,t.quality FROM boardsesh_ticks t
     JOIN moonboard_logbook_entries e ON e.tick_uuid=t.uuid ORDER BY e.entry_id`;

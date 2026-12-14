@@ -2,7 +2,7 @@ import { after, before, beforeEach, test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import { boardseshTicks } from '../../schema/app/ascents.js';
-import { boardClimbs, boardClimbStats } from '../../schema/boards/unified.js';
+import { boardClimbRatings, boardClimbs, boardClimbStats } from '../../schema/boards/unified.js';
 import { catalogClimbUuid } from '../identity.js';
 import { applyMoonBoardLogbook } from '../logbook.js';
 import {
@@ -11,7 +11,7 @@ import {
   type MoonBoardLogbookImportOptions,
 } from '../types.js';
 import { localMoonBoardTestDatabaseUrl } from './database-target.js';
-import { createLooseTable } from './fixture-tables.js';
+import { createLooseTable, createStrictTable } from './fixture-tables.js';
 
 /** One logbook entry for problem 42 on setup 1 at 40°, flashed on 2 January. */
 export const sourceRow = (apiId = 1, overrides: Record<string, unknown> = {}) => ({
@@ -79,13 +79,14 @@ export function useLogbookDatabase() {
         PRIMARY KEY(user_id,account_id,entry_id));
       CREATE TABLE completion(done boolean);
     `);
+    await createStrictTable(sql, boardClimbRatings);
   });
   beforeEach(async () => {
     if (!sql) {
       return;
     }
     await sql.unsafe(
-      'TRUNCATE boardsesh_ticks,board_climbs,board_climb_stats,board_climb_aliases,moonboard_logbook_entries,completion,users,user_profiles',
+      'TRUNCATE boardsesh_ticks,board_climbs,board_climb_stats,board_climb_aliases,moonboard_logbook_entries,completion,users,user_profiles,board_climb_ratings CASCADE',
     );
     await sql`INSERT INTO users VALUES ('user','Synthetic Climber')`;
     await catalogue(42);
@@ -132,6 +133,11 @@ export function useLogbookDatabase() {
     ...(await sql!`SELECT user_id,entry_id,tick_uuid FROM moonboard_logbook_entries ORDER BY user_id,entry_id`),
   ];
 
+  const ratings = async () => [
+    ...(await sql!`SELECT board_type,climb_uuid,angle,user_id,rating,kilter_id,aurora_id,created_at::text AS created_at
+      FROM board_climb_ratings ORDER BY user_id,climb_uuid,angle`),
+  ];
+
   const dbTest = (name: string, fn: () => Promise<void>) => void test(name, { skip: !sql }, fn);
-  return { sql, schema, dbTest, native, catalogue, importRecording, tickRows, receipts };
+  return { sql, schema, dbTest, native, catalogue, importRecording, tickRows, receipts, ratings };
 }

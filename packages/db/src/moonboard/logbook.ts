@@ -9,6 +9,7 @@ import { HOLDSETUP_TO_LAYOUT } from './identity.js';
 import { moonBoardGradeToDifficultyId } from './identity.js';
 import { MoonBoardLogbookNeedsAttention } from './errors.js';
 import { applyMoonBoardLists, normalizeMoonBoardLists } from './lists.js';
+import { keepAttemptRatings } from './logbook-attempt-ratings.js';
 import { resolveCatalogueClimbs } from './logbook-catalogue.js';
 import { matchExistingTicks, type ExistingTick } from './logbook-matching.js';
 import { stampStatsForOfflineSync, stampTicksForOfflineSync } from './offline-sync-stamps.js';
@@ -50,10 +51,16 @@ export function normalizeMoonBoardLogbook(snapshot: unknown): MoonLogRow[] {
   return normalizeWithNotes(snapshot).rows;
 }
 
-type RowNote = 'attempt_rating_dropped' | 'attempt_count_from_label';
+type Normalized = {
+  rows: MoonLogRow[];
+  /** Entries whose explicit count contradicted their label. */
+  labelCounts: Set<string>;
+  /** The personal rating of each rated attempt, by entry id; its tick carries none. */
+  attemptRatings: Map<string, number>;
+};
 
-/** The normalized rows, plus the adjustments made to each entry, by entry id. */
-function normalizeWithNotes(snapshot: unknown): { rows: MoonLogRow[]; notes: Map<string, RowNote[]> } {
+/** The normalized rows, plus what was adjusted on which entry. */
+function normalizeWithNotes(snapshot: unknown): Normalized {
   const value = snapshot as {
     schemaVersion: number;
     scope: string;
@@ -77,7 +84,8 @@ function normalizeWithNotes(snapshot: unknown): { rows: MoonLogRow[]; notes: Map
     throw new MoonBoardLogbookNeedsAttention('Logbook completeness is not established');
   }
   const ids = new Set<string>();
-  const notes = new Map<string, RowNote[]>();
+  const labelCounts = new Set<string>();
+  const attemptRatings = new Map<string, number>();
   const rows = value.response.logbook.map((row, index): MoonLogRow => {
     if (!row || typeof row !== 'object') {
       throw new MoonBoardLogbookNeedsAttention('Invalid logbook record');
@@ -158,14 +166,12 @@ function normalizeWithNotes(snapshot: unknown): { rows: MoonLogRow[]; notes: Map
       throw new MoonBoardLogbookNeedsAttention('Attempt count cannot be represented');
     }
     ids.add(id);
-    const rowNotes: RowNote[] = [];
     if (ascent.status === 'attempt' && quality !== null) {
-      rowNotes.push('attempt_rating_dropped');
+      attemptRatings.set(id, quality);
     }
     if (explicitAttempts !== 0 && explicitAttempts !== ascent.attemptCount) {
-      rowNotes.push('attempt_count_from_label');
+      labelCounts.add(id);
     }
-    notes.set(id, rowNotes);
     // Midnight values represent calendar dates in the source logbook. Match the
     // existing Moon importer's neutral-noon date convention; do not infer an instant.
     return {
@@ -177,13 +183,14 @@ function normalizeWithNotes(snapshot: unknown): { rows: MoonLogRow[]; notes: Map
       status: ascent.status,
       attemptCount: ascent.attemptCount,
       difficulty,
-      // Boardsesh attempts carry no star rating: keep the attempt, drop its rating.
+      // Boardsesh attempt ticks carry no stars; a rated attempt's stars are kept
+      // as the climber's rating of the climb (logbook-attempt-ratings.ts).
       quality: ascent.status === 'attempt' ? null : quality,
       comment: String(row.comment ?? ''),
       isBenchmark: row.isBenchmark,
     };
   });
-  return { rows, notes };
+  return { rows, labelCounts, attemptRatings };
 }
 
 /**
@@ -201,7 +208,7 @@ export async function applyMoonBoardLogbook(
   if ((snapshot as { accountId?: string } | null)?.accountId !== accountId) {
     throw new MoonBoardLogbookNeedsAttention('Snapshot belongs to another account');
   }
-  const { rows, notes: rowNotes } = normalizeWithNotes(snapshot);
+  const { rows, labelCounts, attemptRatings } = normalizeWithNotes(snapshot);
   // Validate every list before the transaction opens, so a malformed one writes nothing.
   const listSnapshot = (snapshot as { lists?: unknown }).lists;
   const lists = listSnapshot === undefined ? undefined : normalizeMoonBoardLists(listSnapshot);
@@ -232,11 +239,7 @@ export async function applyMoonBoardLogbook(
       unresolvedProblemIds = resolution.unresolvedProblemIds;
       notes.catalogue_gap = pending.length - resolved.length;
       // Adjustments count once, in the run that writes the entry.
-      for (const { row } of resolved) {
-        for (const note of rowNotes.get(row.entryId) ?? []) {
-          notes[note]++;
-        }
-      }
+      notes.attempt_count_from_label = resolved.filter(({ row }) => labelCounts.has(row.entryId)).length;
       const dates = resolved.map(({ row }) => row.climbedAt.slice(0, 10)).sort();
       // Freeze candidates before any claim/insert. Otherwise one source receipt
       // could hide a shared candidate from a later source row in this same job.
@@ -314,6 +317,16 @@ export async function applyMoonBoardLogbook(
         await connection`INSERT INTO moonboard_logbook_entries (user_id, account_id, entry_id, tick_uuid)
           VALUES (${userId}, ${accountId}, ${row.entryId}, ${tickUuid})`;
       }
+      const kept = await keepAttemptRatings(
+        db,
+        userId,
+        resolved.flatMap(({ row, canonical }) => {
+          const rating = attemptRatings.get(row.entryId);
+          return rating === undefined ? [] : [{ ...row, canonical, rating }];
+        }),
+      );
+      notes.attempt_rating_kept_separately = kept.written;
+      notes.attempt_rating_already_rated = kept.alreadyRated;
       // Acquire the statistics row locks before writing list timestamps. Reuse
       // the recompute's guarded seed for missing alias rows and the worker's
       // existing grants. This extra pass is needed only when importing lists.
