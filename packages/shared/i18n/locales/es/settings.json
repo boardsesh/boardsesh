@@ -920,7 +920,7 @@
     "title": "Trae tu logbook",
     "close": "Cerrar",
     "intro": {
-      "fresh": "Quienes trajeron el suyo llegaron con unos 200 encadenes. Elige el plafón en el que registrabas antes.",
+      "fresh": "Trae los encadenes que registraste antes de Boardsesh. Elige el plafón en el que registrabas.",
       "underWay": "La mayoría de las copias llegan en unos minutos. Las de MoonBoard esperan su turno y pueden tardar unas horas. Te avisamos cuando lleguen.",
       "done": "Toca un plafón que ya está dentro para ver lo que llegó."
     },
@@ -967,7 +967,7 @@
       "hidePassword": "Ocultar contraseña",
       "trust": {
         "kilter": "Cambiamos tu contraseña por una clave de acceso y no guardamos la contraseña.",
-        "aurora": "Guardamos tu contraseña cifrada para traer encadenes nuevos cada 5 minutos. Si desvinculas, se borra.",
+        "aurora": "Guardamos tu contraseña cifrada para que sigan llegando tus encadenes nuevos. Si desvinculas, se borra.",
         "moonboard": "Guardamos tu contraseña cifrada hasta que termine la copia y luego la borramos."
       },
       "worksWith": {

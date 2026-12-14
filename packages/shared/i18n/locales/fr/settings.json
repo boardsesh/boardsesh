@@ -920,7 +920,7 @@
     "title": "Importez votre carnet",
     "close": "Fermer",
     "intro": {
-      "fresh": "Les grimpeurs qui ont importé le leur sont arrivés avec environ 200 croix. Choisissez la board sur laquelle vous notiez avant.",
+      "fresh": "Importez les croix que vous notiez avant Boardsesh. Choisissez la board sur laquelle vous notiez.",
       "underWay": "La plupart des copies arrivent en quelques minutes. Celles de MoonBoard attendent leur tour et peuvent prendre quelques heures. Nous vous prévenons à leur arrivée.",
       "done": "Touchez une board déjà importée pour voir ce qui est arrivé."
     },
@@ -967,7 +967,7 @@
       "hidePassword": "Masquer le mot de passe",
       "trust": {
         "kilter": "Nous échangeons votre mot de passe contre une clé de connexion et ne gardons pas le mot de passe.",
-        "aurora": "Nous gardons votre mot de passe chiffré pour récupérer vos nouvelles croix toutes les 5 minutes. Déliez le compte et il est supprimé.",
+        "aurora": "Nous gardons votre mot de passe chiffré pour que vos nouvelles croix continuent d'arriver. Déliez le compte et il est supprimé.",
         "moonboard": "Nous gardons votre mot de passe chiffré jusqu'à la fin de la copie, puis nous le supprimons."
       },
       "worksWith": {

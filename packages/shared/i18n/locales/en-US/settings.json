@@ -920,7 +920,7 @@
     "title": "Bring your logbook",
     "close": "Close",
     "intro": {
-      "fresh": "Climbers who brought theirs over arrived with about 200 sends. Pick the board you logged on before.",
+      "fresh": "Bring the sends you logged before Boardsesh. Pick the board you logged on.",
       "underWay": "Most copies land in a few minutes. MoonBoard copies wait in line and can take a few hours. We'll tell you when they land.",
       "done": "Tap a board that's in to see what came over."
     },
@@ -967,7 +967,7 @@
       "hidePassword": "Hide password",
       "trust": {
         "kilter": "We swap your password for a sign-in key and don't keep the password.",
-        "aurora": "We keep your password encrypted to fetch new sends every 5 minutes. Unlink and it's gone.",
+        "aurora": "We keep your password encrypted so new sends keep coming. Unlink and it's gone.",
         "moonboard": "We keep your password encrypted until the copy finishes, then delete it."
       },
       "worksWith": {

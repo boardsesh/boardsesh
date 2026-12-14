@@ -920,7 +920,7 @@
     "title": "Hol dein Routenbuch rüber",
     "close": "Schließen",
     "intro": {
-      "fresh": "Wer sein Routenbuch rübergeholt hat, kam mit rund 200 Begehungen an. Wähl das Board, auf dem du bisher geloggt hast.",
+      "fresh": "Hol die Begehungen rüber, die du vor Boardsesh geloggt hast. Wähl das Board, auf dem du geloggt hast.",
       "underWay": "Die meisten Kopien sind in ein paar Minuten da. MoonBoard-Kopien warten in einer Schlange und können ein paar Stunden dauern. Wir sagen dir Bescheid, sobald sie da sind.",
       "done": "Tipp auf ein Board, das schon da ist, um zu sehen, was angekommen ist."
     },
@@ -967,7 +967,7 @@
       "hidePassword": "Passwort verbergen",
       "trust": {
         "kilter": "Wir tauschen dein Passwort gegen einen Anmeldeschlüssel und speichern das Passwort nicht.",
-        "aurora": "Wir speichern dein Passwort verschlüsselt, um alle 5 Minuten neue Begehungen zu holen. Trenn die Verbindung, und es ist weg.",
+        "aurora": "Wir speichern dein Passwort verschlüsselt, damit neue Begehungen weiter reinkommen. Trenn die Verbindung, und es ist weg.",
         "moonboard": "Wir speichern dein Passwort verschlüsselt, bis die Kopie fertig ist, und löschen es dann."
       },
       "worksWith": {

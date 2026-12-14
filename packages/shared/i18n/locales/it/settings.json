@@ -920,7 +920,7 @@
     "title": "Porta qui il tuo diario",
     "close": "Chiudi",
     "intro": {
-      "fresh": "Chi ha portato qui il suo diario è arrivato con circa 200 ripetizioni. Scegli il pannello su cui registravi prima.",
+      "fresh": "Porta qui le ripetizioni che registravi prima di Boardsesh. Scegli il pannello su cui registravi.",
       "underWay": "La maggior parte delle copie arriva in pochi minuti. Quelle di MoonBoard aspettano il loro turno e possono richiedere qualche ora. Ti avvisiamo quando arrivano.",
       "done": "Tocca un pannello già importato per vedere cosa è arrivato."
     },
@@ -967,7 +967,7 @@
       "hidePassword": "Nascondi password",
       "trust": {
         "kilter": "Scambiamo la tua password con una chiave di accesso e non conserviamo la password.",
-        "aurora": "Conserviamo la tua password cifrata per prendere le nuove ripetizioni ogni 5 minuti. Scollega e viene cancellata.",
+        "aurora": "Conserviamo la tua password cifrata perché le nuove ripetizioni continuino ad arrivare. Scollega e viene cancellata.",
         "moonboard": "Conserviamo la tua password cifrata finché la copia non finisce, poi la cancelliamo."
       },
       "worksWith": {
