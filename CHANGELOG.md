@@ -6,6 +6,10 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ## 2026-12-14
 
+### New
+
+- Add a Set angle block to your workout: warm up at 25°, then train at 40°, and the app asks before it changes your board's angle ([#8677](https://github.com/boardsesh/boardsesh/pull/8677))
+
 ### Fixed
 
 - Warm-ups now stay below where your workout starts, so a ladder or pyramid gets a real warm-up ([#8675](https://github.com/boardsesh/boardsesh/pull/8675))

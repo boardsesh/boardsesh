@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-14T02:19:10.365Z",
+  "generatedAt": "2026-12-14T03:44:14.901Z",
   "entries": [
+    {
+      "prNumber": 8677,
+      "category": "new",
+      "title": "Add a Set angle block to your workout: warm up at 25°, then train at 40°, and the app asks before it changes your board's angle",
+      "mergedAt": "2026-12-14T03:40:08Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8677"
+    },
     {
       "prNumber": 8675,
       "category": "fixed",
