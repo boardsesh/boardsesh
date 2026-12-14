@@ -1,8 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { SHARED_EVENTS } from '../events';
-import { logbookFilterChanged, logbookSearched, logbookSortChanged } from '../logbook-events';
+import {
+  LOGBOOK_OPEN_SOURCES,
+  logbookFilterChanged,
+  logbookOpened,
+  logbookSearched,
+  logbookSortChanged,
+} from '../logbook-events';
 
 describe('logbook events', () => {
+  it('pairs Logbook Opened with where it was opened from and whose logbook it is', () => {
+    expect(logbookOpened({ source: 'profile_card', own: true })).toEqual({
+      name: SHARED_EVENTS.LogbookOpened,
+      properties: { source: 'profile_card', own: true },
+    });
+    expect(SHARED_EVENTS.LogbookOpened).toBe('Logbook Opened');
+  });
+
+  it('names the four open sources, with other as the fallback', () => {
+    expect(LOGBOOK_OPEN_SOURCES).toEqual(['profile_card', 'profile_bar', 'deep_link', 'other']);
+  });
+
   it('pairs Logbook Searched with the term length and whose logbook it was', () => {
     expect(logbookSearched({ length: 5, own: true })).toEqual({
       name: SHARED_EVENTS.LogbookSearched,
@@ -39,5 +57,7 @@ describe('logbook events', () => {
     const widerFilter = { fields: 'minGrade', surface: 'rail' as const, own: true as const, minGrade: 12 };
     expect(Object.keys(logbookSearched(widerSearch).properties).sort()).toEqual(['length', 'own']);
     expect(Object.keys(logbookFilterChanged(widerFilter).properties).sort()).toEqual(['fields', 'own', 'surface']);
+    const widerOpen = { source: 'deep_link' as const, own: false, userId: 'climber-1', month: '2026-12' };
+    expect(Object.keys(logbookOpened(widerOpen).properties).sort()).toEqual(['own', 'source']);
   });
 });

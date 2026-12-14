@@ -78,6 +78,25 @@ describe('useClimbsTabBarSearchField', () => {
     expect(onChangeText).toHaveBeenCalledWith('crimp ');
   });
 
+  it('hands the bar exactly the options it had before the field was shared with the Logbook', () => {
+    const { result } = renderHook(() => useClimbsTabBarSearchField(makeOptions()));
+    // No stacked placement, no toolbar opt-out and no clear on collapse: those
+    // are the Logbook screen's, and Climbs keeps its search when the field closes.
+    expect(Object.keys(result.current ?? {})).toEqual([
+      'ref',
+      'placement',
+      'placeholder',
+      'autoCapitalize',
+      'hideWhenScrolling',
+      'obscureBackground',
+      'onChangeText',
+      'onSearchButtonPress',
+      'onCancelButtonPress',
+      'onFocus',
+    ]);
+    expect(result.current).toMatchObject({ placement: 'automatic', obscureBackground: false });
+  });
+
   it('keeps the same options object across renders, so the header is not reset per keystroke', () => {
     const { result, rerender } = renderHook((options: Options) => useClimbsTabBarSearchField(options), {
       initialProps: makeOptions(),

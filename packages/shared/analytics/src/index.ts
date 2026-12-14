@@ -191,11 +191,16 @@ export {
   type QueueSheetOpenedInput,
   type QueueSheetOpenedProps,
 } from './queue-navigation-events';
-// Logbook search, filter and sort (#6363), with `own` since #8682. Mobile-only call site.
+// Logbook search, filter and sort (#6363), with `own` and the screen's open event since #8682. Mobile-only call site.
 export {
+  LOGBOOK_OPEN_SOURCES,
+  logbookOpened,
   logbookSearched,
   logbookFilterChanged,
   logbookSortChanged,
+  type LogbookOpenSource,
+  type LogbookOpenedInput,
+  type LogbookOpenedProps,
   type LogbookChangeSurface,
   type LogbookSortPresetProperty,
   type LogbookEventPayload,

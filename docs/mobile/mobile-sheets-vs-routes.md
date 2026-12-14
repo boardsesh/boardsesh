@@ -1182,6 +1182,11 @@ per sheet so an account change resets each draft.
   folder; `useScopedRouter` resolves the push into the stack the Logbook is in. Its picks come back
   through `logbook-setter-handoff.ts`, addressed by a per-Logbook `handoffId`, because two Logbooks
   can be mounted at once. "Show climbs" hands them back with `apply` and the suspended sheet closes.
+- **Logbook screen** (`/users/[userId]/logbook`, #8682) — a full list with its own search in the
+  bar, so an ordinary push, never a sheet or a `fullScreenModal` (rule 2). It sits beside the public profile in
+  the root stack and is mirrored into every tab's `users/[userId]` folder, so the tab bar stays and
+  back returns to the tab that pushed it. Its filter sheet and setter picker work as on the Profile
+  tab's Logbook.
 - **Onboarding** (the walkthrough, replayed from Settings) — an immersive cover presented
   over the live tabs, so `transparentModal` + an opaque backing, like the player (rule 2). It was a
   `fullScreenModal` until #5654. Like the player it counts as a tabs-chrome route

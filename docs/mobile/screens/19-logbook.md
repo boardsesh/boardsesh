@@ -16,7 +16,44 @@ and sort semantics live in `@boardsesh/logbook`.
   setter picker route.
 - `use-logbook-entry-actions.ts` handles edit, the confirm-guarded delete, the
   day-entries chooser and the long-press actions.
+- `use-logbook-list.tsx` draws the rows, opens a tapped climb playing from the
+  logbook, and mounts the edit, entry-chooser and filter sheets. Edit, delete and
+  their swipes are the owner's only.
 - `LogbookControls.tsx` draws the heading, capsule row, inline rail and filter tokens.
+
+## The Logbook screen
+
+`/users/[userId]/logbook` (`LogbookScreen.tsx`, #8682) is the same logbook as its
+own pushed screen, for your own logbook or another climber's. It is mirrored into
+every tab's `users/[userId]` folder like the profile, so back returns to the tab
+it was pushed from. Nothing links to it yet.
+
+- `LogbookScreenBody.tsx` composes the same hooks as `LogbookTab`. The climb-name
+  search is a stacked field in the navigation bar (`useHeaderSearchField`), on the
+  same 300 ms debounce, so the filter sheet has no name field there. The bar and one
+  capsule row are the whole chrome.
+- `LogbookVisibilityGate.tsx` shows another climber's placards: offline, could not
+  load, no such climber, private. Your own logbook skips it.
+- Route params, all optional: `period` (`month`, `year`, `allTime`), `month`
+  (`YYYY-MM`), `year` (`YYYY`), `boardType`, `layoutId` and `source`
+  (`profile_card`, `profile_bar`, `deep_link`, `other`).
+  `logbook-route-params.ts` drops anything it cannot read. A month or year becomes
+  a Custom date window in the device's calendar, and a board a Board filter; both
+  can be removed like any other filter.
+- A scope's capsules stay in the one capsule row (`logbook-scope-pins.ts`): Board
+  for a board, When for a month or year, even when the climber has not pinned
+  them. This holds for the visit only and never writes the saved pins.
+- A scoped visit starts from the default filters plus the scope and saves
+  nothing, so your saved filters are unchanged when you leave, and removing the
+  scope does not turn saving on. Without a scope your own logbook loads and saves
+  its filters as the Profile tab's does.
+- Ownership waits for a restoring session, then `Logbook Opened` fires once per
+  mount with `source` and `own` (`POSTHOG_INVENTORY.md`).
+
+The When label names a whole period (`logbook-date-label.ts`): a Custom window of
+exactly one calendar month reads "December 2026", exactly one calendar year
+"2026", in the climber's locale. Any other range reads "Dec 1 – Dec 30". The
+capsule, the token and both Logbooks share it.
 
 Search and filters cover board/layout, name, grade, result status, dates, angle,
 quality, and setters according to the current GraphQL inputs. Grouped and ordinary

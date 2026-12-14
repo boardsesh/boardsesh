@@ -2,20 +2,27 @@
 // `Logbook Filter Changed` and `Logbook Sort Changed`, registered in
 // SHARED_EVENTS. Mobile fires them from the Logbook's filter hook
 // (packages/mobile/src/components/you/use-logbook-filters.ts). They drive the
-// "which capsules earn a default pin" call.
+// "which capsules earn a default pin" call. `Logbook Opened` (#8682) is the
+// Logbook screen's mount (packages/mobile/src/components/you/LogbookScreen.tsx).
 //
 // The contract:
 //
 //  * The builders return `{ name, properties }` TOGETHER, so a call site cannot
 //    pair these properties with another event's name.
-//  * Privacy: field names, a length and the sort choice only. Never the typed
-//    text, a grade, a date or a setter name.
+//  * Privacy: field names, a length, the sort choice and where the screen was
+//    opened from only. Never the typed text, a grade, a date, a setter name or a
+//    user id.
 //  * `surface` says which control made the change.
 //  * `own` (#8682) is true when the viewer owns the logbook (the Profile tab, or
 //    their own public profile page), false on another climber's. Matches `own` on
 //    the Profile events. Events from builds before it carry no `own`.
 
 import { SHARED_EVENTS } from './events';
+
+/** Where the Logbook screen was opened from; `other` when the route names nothing valid. */
+export const LOGBOOK_OPEN_SOURCES = ['profile_card', 'profile_bar', 'deep_link', 'other'] as const;
+
+export type LogbookOpenSource = (typeof LOGBOOK_OPEN_SOURCES)[number];
 
 /** The control a filter or sort change came from. */
 export type LogbookChangeSurface = 'capsule' | 'rail' | 'sheet' | 'token' | 'setter_picker' | 'empty_state';
@@ -90,4 +97,19 @@ export function logbookSortChanged(
       own: input.own,
     },
   };
+}
+
+export type LogbookOpenedInput = {
+  source: LogbookOpenSource;
+  /** True when the viewer owns the logbook. */
+  own: boolean;
+};
+
+export type LogbookOpenedProps = LogbookOpenedInput;
+
+/** The Logbook screen mounted: once per visit, whatever filters it opened on. */
+export function logbookOpened(
+  input: LogbookOpenedInput,
+): LogbookEventPayload<typeof SHARED_EVENTS.LogbookOpened, LogbookOpenedProps> {
+  return { name: SHARED_EVENTS.LogbookOpened, properties: { source: input.source, own: input.own } };
 }

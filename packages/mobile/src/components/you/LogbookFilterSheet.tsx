@@ -31,7 +31,6 @@ import { AngleRangeRail } from '../filter-sheet/AngleRangeRail';
 import { FilterSheetSection } from '../filter-sheet/FilterSheetSection';
 import { FilterLabelRow } from '../filter-sheet/FilterLabelRow';
 import { FilterChip, FilterChipGroup } from '../filter-sheet/FilterChip';
-import { FilterNameField } from '../filter-sheet/FilterNameField';
 import { FilterTappableRow } from '../filter-sheet/FilterTappableRow';
 import { filterSheetStyles } from '../filter-sheet/filter-sheet-styles';
 import { androidSafeSnapPoints } from '../sheet-snap-points';
@@ -48,6 +47,7 @@ import { visibleSearchTextNeedsSync } from '../../lib/search-name';
 import { hapticSelection } from '../../lib/haptics';
 import { spacing } from '../../theme/tokens';
 import { DateRangeRow } from './logbook-facet-controls';
+import { LogbookSheetNameSection } from './LogbookSheetNameSection';
 import {
   countLogbookFilters,
   isLogbookSortActive,
@@ -78,10 +78,10 @@ type LogbookFilterSheetProps = {
   /** Each control commits as it changes; there is no Apply. */
   onChangeFilters: (patch: Partial<LogbookFilterState>) => void;
   onChangeSort: (sort: LogbookSortState) => void;
-  /** Every keystroke of the name field; the parent debounces the commit. */
-  onNameChange: (text: string) => void;
-  /** The name field's ×, and part of Reset: clears the committed name at once. */
-  onClearName: () => void;
+  /** Every keystroke of the name field; the parent debounces. Omitted, no field: the bar has the search. */
+  onNameChange?: (text: string) => void;
+  /** The name field's ×: clears the committed name at once. */
+  onClearName?: () => void;
   /** Filters, sort and name back to their defaults. */
   onReset: () => void;
   /**
@@ -99,11 +99,12 @@ const SHEET_DETENT_FRACTION = 0.9;
 const ALL_BOARDS = '';
 
 /**
- * The Logbook's full filter set: the climb-name search, then every filter the
- * capsule row can pin, then sort. Built from the shared filter-sheet parts, so
- * it reads and spaces like the climbs sheet. Everything applies live: X and a
- * swipe only close it. The setter row pushes a picker route; the sheet suspends
- * around it the way the climbs sheet does (useSheetSubRoute).
+ * The Logbook's full filter set: the climb-name search (unless the screen's bar
+ * has it), then every filter the capsule row can pin, then sort. Built from the
+ * shared filter-sheet parts, so it reads and spaces like the climbs sheet.
+ * Everything applies live: X and a swipe only close it. The setter row pushes a
+ * picker route; the sheet suspends around it the way the climbs sheet does
+ * (useSheetSubRoute).
  */
 export function LogbookFilterSheet({
   onDismiss,
@@ -180,7 +181,7 @@ export function LogbookFilterSheet({
         return;
       }
       setNameDraft(text);
-      onNameChange(text);
+      onNameChange?.(text);
     },
     [isCurrentPresentation, onNameChange],
   );
@@ -189,7 +190,7 @@ export function LogbookFilterSheet({
       return;
     }
     setNameDraft('');
-    onClearName();
+    onClearName?.();
   }, [isCurrentPresentation, onClearName]);
 
   const patchFilters = useCallback(
@@ -456,17 +457,11 @@ export function LogbookFilterSheet({
           keyboardShouldPersistTaps="handled"
         >
           <View style={filterSheetStyles.body}>
-            <FilterSheetSection title={t('mobile.logbook.filterSheet.sectionName')} first>
-              <FilterNameField
-                value={nameDraft}
-                onChangeText={handleNameChange}
-                onClear={handleClearName}
-                placeholder={t('mobile.logbook.filterSheet.namePlaceholder')}
-                accessibilityLabel={t('mobile.logbook.filterSheet.sectionName')}
-              />
-            </FilterSheetSection>
+            {onNameChange ? (
+              <LogbookSheetNameSection value={nameDraft} onChangeText={handleNameChange} onClear={handleClearName} />
+            ) : null}
 
-            <FilterSheetSection title={t('mobile.logbook.filterSheet.sectionDifficulty')}>
+            <FilterSheetSection title={t('mobile.logbook.filterSheet.sectionDifficulty')} first={!onNameChange}>
               <FilterLabelRow label={t('mobile.logbook.filterSheet.gradeRange')} {...pinProps('grade')} />
               <GradeRangeRail
                 grades={grades}
