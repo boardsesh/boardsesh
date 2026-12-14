@@ -13,13 +13,16 @@ import { createElement, isValidElement, type ReactElement, type ReactNode } from
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Capsule } from '../../filter-capsules/CapsuleRow.types';
 
+type SheetProps = { onNameChange?: unknown; onReset: () => void };
 type ListProps = {
   data: unknown[];
   renderItem: (info: { item: unknown }) => ReactNode;
   keyExtractor: unknown;
   getItemType: unknown;
 };
+type SearchField = { setText: (text: string) => void; blur: () => void; clearText: () => void };
 type SearchOptions = {
+  ref?: { current: SearchField | null };
   placement?: string;
   allowToolbarIntegration?: boolean;
   onChangeText?: (event: { nativeEvent: { text: string } }) => void;
@@ -34,12 +37,14 @@ const state = vi.hoisted(() => ({
   params: {} as Record<string, string>,
   viewerId: 'climber-1' as string | undefined,
   privacy: { canViewActivity: true } as { canViewActivity: boolean } | undefined,
+  auth: { isAuthenticated: true, isLoading: false },
 }));
 const captured = vi.hoisted(() => ({
   lists: [] as ListProps[],
   capsules: [] as Capsule[],
+  tokens: [] as Array<{ key: string; label: string }>,
   screenOptions: [] as Array<{ title?: string; headerSearchBarOptions?: SearchOptions }>,
-  sheet: null as null | { onNameChange?: unknown },
+  sheet: null as null | SheetProps,
   editSheets: 0,
   emptyTitles: [] as string[],
   feedInputs: [] as unknown[],
@@ -85,6 +90,11 @@ const groupedFeed = vi.hoisted(() => ({
   hasNextPage: false,
   refetch: vi.fn(),
   fetchNextPage: vi.fn(),
+}));
+// A non-date sort reads the flat feed; an empty one is enough here.
+const flatFeed = vi.hoisted(() => ({
+  ...groupedFeed,
+  data: { pages: [{ userAscentsFeed: { items: [], totalCount: 0, hasMore: false } }] },
 }));
 const publicProfile = vi.hoisted(() => ({
   data: { id: 'climber-2', displayName: 'Alex' },
@@ -138,9 +148,14 @@ vi.mock('../../filter-capsules/CapsuleRow', () => ({
   },
 }));
 vi.mock('../LogbookFacetRail', () => ({ LogbookFacetRail: () => null }));
-vi.mock('../../search/FilterTokenRow', () => ({ FilterTokenRow: () => null }));
+vi.mock('../../search/FilterTokenRow', () => ({
+  FilterTokenRow: ({ tokens }: { tokens: Array<{ key: string; label: string }> }) => {
+    captured.tokens = tokens;
+    return null;
+  },
+}));
 vi.mock('../LogbookFilterSheet', () => ({
-  LogbookFilterSheet: (props: { onNameChange?: unknown }) => {
+  LogbookFilterSheet: (props: SheetProps) => {
     captured.sheet = props;
     return null;
   },
@@ -175,7 +190,7 @@ const profileQuery = vi.hoisted(() => ({
 vi.mock('../../../lib/graphql/hooks', () => ({
   useProfile: () => profileQuery,
   usePublicProfile: () => publicProfile,
-  useUserAscentsFeed: () => groupedFeed,
+  useUserAscentsFeed: () => flatFeed,
   useUserGroupedAscentsFeed: (_userId: string, input: unknown) => {
     captured.feedInputs.push(input);
     return groupedFeed;
@@ -185,14 +200,17 @@ vi.mock('../../../lib/graphql/hooks', () => ({
 vi.mock('../../../lib/graphql/hooks/use-privacy', () => ({
   useProfilePrivacy: () => ({ data: state.privacy, isLoading: false, refetch: vi.fn() }),
 }));
-vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
+vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => state.auth }));
 vi.mock('../../../hooks/use-current-user-id', () => ({
   useStoredUserId: () => ({ userId: undefined, isLoading: false }),
 }));
 vi.mock('../use-logbook-board-options', () => ({ useLogbookBoardOptions: () => [] }));
-vi.mock('../../../lib/logbook-pinned-chips-store', () => ({
-  useLogbookPinnedChips: () => ({ pinned: ['grade', 'status', 'date', 'angle', 'sort'], isPinned: () => true }),
+const pins = vi.hoisted(() => ({
+  pinned: ['grade', 'status', 'date', 'angle', 'sort'],
+  isPinned: () => true,
+  togglePin: vi.fn(),
 }));
+vi.mock('../../../lib/logbook-pinned-chips-store', () => ({ useLogbookPinnedChips: () => pins }));
 vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'v' }) }));
 const scopedRouter = vi.hoisted(() => ({ push: providers.push }));
 vi.mock('../../../lib/routing/scoped-navigation', () => ({ useScopedRouter: () => scopedRouter }));
@@ -237,6 +255,26 @@ const searchOptions = () =>
 const type = (text: string) => act(() => searchOptions()?.onChangeText?.({ nativeEvent: { text } }));
 const tracked = (name: string) => vi.mocked(track).mock.calls.filter(([event]) => event === name);
 
+function capsule(key: string): Capsule | undefined {
+  return captured.capsules.find((candidate) => candidate.key === key);
+}
+
+function menu(key: string) {
+  const found = capsule(key);
+  if (found?.kind !== 'menu') {
+    throw new Error(`${key} is a menu capsule`);
+  }
+  return found;
+}
+
+function sheetCapsule(key: string) {
+  const found = capsule(key);
+  if (found?.kind !== 'sheet') {
+    throw new Error(`${key} is a sheet capsule`);
+  }
+  return found;
+}
+
 function firstEntryRow(): ReactElement<{ onEdit?: unknown; onDeleteRequest?: unknown }> {
   const latest = captured.lists.at(-1);
   const row = latest?.data.find((candidate) => (candidate as { type: string }).type === 'entry');
@@ -256,7 +294,9 @@ beforeEach(() => {
   vi.mocked(saveLogbookPrefs).mockClear();
   state.viewerId = 'climber-1';
   state.privacy = { canViewActivity: true };
-  Object.assign(captured, { lists: [], capsules: [], screenOptions: [], sheet: null, editSheets: 0 });
+  state.auth = { isAuthenticated: true, isLoading: false };
+  pins.togglePin.mockClear();
+  Object.assign(captured, { lists: [], capsules: [], tokens: [], screenOptions: [], sheet: null, editSheets: 0 });
   captured.emptyTitles = [];
   captured.feedInputs = [];
 });
@@ -368,5 +408,76 @@ describe('LogbookScreen', () => {
   it('loads your saved filters when opened without a scope', async () => {
     await renderScreen({ userId: 'climber-1' });
     expect(loadLogbookPrefs).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a board scope in the one capsule row, as December 2026 and the board, with no token row', async () => {
+    await renderScreen({ userId: 'climber-1', period: 'month', month: '2026-12', boardType: 'kilter' });
+    expect(captured.capsules.map((candidate) => candidate.key)).toEqual([
+      'filters',
+      'grade',
+      'status',
+      'date',
+      'board',
+      'angle',
+      'sort',
+    ]);
+    expect(capsule('date')).toMatchObject({ label: 'December 2026', active: true });
+    expect(capsule('board')).toMatchObject({ label: 'Kilter', active: true });
+    expect(captured.tokens).toEqual([]);
+    expect(pins.togglePin).not.toHaveBeenCalled();
+  });
+
+  it('never loads or saves filters on a scoped visit, whatever changes, and keeps it off once the scope is gone', async () => {
+    const view = await renderScreen({ userId: 'climber-1', month: '2026-12', boardType: 'kilter' });
+    act(() => menu('board').onSelect('all'));
+    act(() => menu('date').onSelect('any'));
+    act(() => menu('sort').onSelect('grade'));
+    type('crimp');
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    act(() => sheetCapsule('filters').onPress());
+    act(() => captured.sheet?.onReset());
+    view.unmount();
+    expect(loadLogbookPrefs).not.toHaveBeenCalled();
+    expect(saveLogbookPrefs).not.toHaveBeenCalled();
+    expect(pins.togglePin).not.toHaveBeenCalled();
+  });
+
+  it('waits for the session to restore before deciding whose logbook it is', async () => {
+    state.auth = { isAuthenticated: false, isLoading: true };
+    const view = await renderScreen({ userId: 'climber-1', source: 'deep_link' });
+    expect(tracked('Logbook Opened')).toHaveLength(0);
+    expect(captured.lists).toHaveLength(0);
+
+    state.auth = { isAuthenticated: true, isLoading: false };
+    view.rerender(createElement(LogbookScreen));
+    expect(tracked('Logbook Opened')).toEqual([['Logbook Opened', { source: 'deep_link', own: true }]]);
+    expect(firstEntryRow().props.onEdit).toEqual(expect.any(Function));
+  });
+
+  it('never writes an older term over what the climber is still typing, and Reset empties the bar', async () => {
+    await renderScreen({ userId: 'climber-1' });
+    const field = { setText: vi.fn(), blur: vi.fn(), clearText: vi.fn() };
+    const fieldRef = searchOptions()?.ref;
+    if (!fieldRef) {
+      throw new Error('the bar search field takes a ref');
+    }
+    fieldRef.current = field;
+
+    type('cri');
+    // "cri" commits, and a keystroke lands before the screen redraws with it.
+    act(() => {
+      vi.advanceTimersByTime(300);
+      searchOptions()?.onChangeText?.({ nativeEvent: { text: 'crim' } });
+    });
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(field.setText).not.toHaveBeenCalled();
+
+    act(() => sheetCapsule('filters').onPress());
+    act(() => captured.sheet?.onReset());
+    expect(field.setText).toHaveBeenCalledWith('');
   });
 });
