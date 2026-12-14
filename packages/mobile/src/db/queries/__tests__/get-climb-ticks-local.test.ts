@@ -90,7 +90,7 @@ describe('readClimbTicksLocal', () => {
     expect(entries).toHaveLength(950);
     expect(new Set(entries?.map((entry) => entry.climb_uuid)).size).toBe(950);
     expect(reads).toHaveBeenCalledTimes(3);
-    expect(reads.mock.calls.map(([, params]) => (Array.isArray(params) ? params.length : 0))).toEqual([402, 402, 152]);
+    expect(reads.mock.calls.map(([, params]) => (Array.isArray(params) ? params.length : 0))).toEqual([403, 403, 153]);
   });
 
   it('returns a valid empty answer for no requested climbs, without tick queries', async () => {

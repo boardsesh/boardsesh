@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { getLocalUserId } from '@boardsesh/offline-sync';
+import { getLocalUserId, OPINION_MODE_SQL } from '@boardsesh/offline-sync';
 import { getDatabaseHandle } from '../db';
 import { useOfflineDownloadsEnabled } from '../providers/feature-flags-provider';
 
@@ -28,11 +28,7 @@ export function localMyGradeQueryKey(climbUuid: string, boardName: string, angle
  * this read the play drawer would label a climb with the crowd's grade while the
  * list had placed it by the climber's own.
  *
- * Same rule as `MY_GRADE_SUBQUERY` in db/queries/search-climbs-local.ts, and the
- * server's `buildPersonalGradeSubquery`: the LATEST tick whose difficulty is not
- * NULL, ordered `(climbed_at DESC, uuid DESC)`, owned by the local user (or a
- * legacy row with no owner stamp). Returns the raw difficulty; the caller clamps
- * it with the same shared helper every other surface uses.
+ * Prefer the current opinion, including a withdrawal, over the legacy tick fallback.
  *
  * One indexed lookup (`idx_ticks_climb`) per climb, so it is only enabled for
  * single-climb surfaces (the play drawer), never per list row — rows get the
@@ -67,6 +63,15 @@ export function useLocalMyGrade(
       // ran) answer nothing until the owner-stamp wipe replaces them.
       if (ownerUserId !== null && ownerUserId !== viewerId) {
         return null;
+      }
+      const opinion = await db.getFirstAsync<LocalMyGrade | { difficulty: null }>(
+        `SELECT difficulty, difficulty_updated_at AS climbedAt FROM (SELECT ${OPINION_MODE_SQL} AS mode)
+          LEFT JOIN board_climb_ratings ON climb_uuid = ? AND board_type = ? AND angle = ? AND user_id = ?
+          WHERE COALESCE(mode = 'read', difficulty_updated_at IS NOT NULL)`,
+        [climbUuid, boardName, angle, ownerUserId],
+      );
+      if (opinion) {
+        return opinion.difficulty === null ? null : opinion;
       }
       const row = await db.getFirstAsync<{ difficulty: number; climbed_at: string }>(
         `SELECT difficulty, climbed_at

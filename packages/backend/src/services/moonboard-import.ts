@@ -8,6 +8,8 @@ import {
   acquireUserTickMutationLock,
   climbOpinionWritesEnabled,
   syncImportedTickOpinions,
+  climbOpinionReadsEnabled,
+  markClimbStatsRecomputePending,
   recomputeClimbStatsBulk,
   rowsOf,
   type ClimbStatsKey,
@@ -35,7 +37,6 @@ type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 
 type ClassifiedMoonBoardLogRow = {
   row: MoonBoardExportLogRow;
-  /** Set for rows with a name: the key into the batched name lookup. */
   nameLookupKey?: string;
   angle: number;
   climbedAt: string;
@@ -247,11 +248,8 @@ function nameLookupKey(name: string, layoutId: number | null, angle: number): st
   return `${layoutId ?? '*'}:${angle}:${normalizeProblemName(name)}`;
 }
 
-// Moon's export writes every character Windows-1252 can't hold as "?", so
-// "紙一重 -KAMI HITOE-" arrives as "??? -KAMI HITOE-" and "鏡花水月" as "????".
-// Each "?" therefore stands for exactly one character that Windows-1252 can't
-// encode (or a literal "?"), never an ordinary letter: "????" can match "鏡花水月"
-// but not "WU 2". Windows-1252 holds ASCII, U+00A0-U+00FF and these 27 extras.
+// Each '?' replaces exactly one unrepresentable character in Moon's
+// Windows-1252 export. Never match a wildcard against an ordinary letter.
 const WINDOWS_1252_EXTRA_CHARACTERS = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
 const LOST_CHARACTER_PATTERN = `(\\?|[^\u0001-\u007F\u00A0-\u00FF${WINDOWS_1252_EXTRA_CHARACTERS}])`;
 
@@ -282,8 +280,7 @@ async function queryNameCandidates(
     }),
     sql`, `,
   );
-  // Kept as two queries so the exact batch can hash-join on the name; a regex
-  // in the same join would force a nested loop over every row in the file.
+  // Isolate regex lookups so the exact batch can still hash-join names.
   const nameCondition =
     mode === 'exact'
       ? sql`${NORMALIZED_CLIMB_NAME_SQL} = name_input.lookup_value`
@@ -332,8 +329,7 @@ async function findNameCandidates(
     const candidates = candidatesByKey.get(match.lookupKey) ?? [];
     candidates.push({
       climbUuid: match.canonicalUuid,
-      // A name with "?" may be one the export mangled, so even a literal match
-      // (a catalogue climb really named "????") isn't trusted on name alone.
+      // A literal "?" can also stand for an unrepresentable character.
       exactName: match.exactName && !lossyKeys.has(match.lookupKey),
       setter: match.setterUsername,
       difficultyId: match.displayDifficulty == null ? null : Number(match.displayDifficulty),
@@ -353,10 +349,7 @@ type NameMatchStrategy = {
   accepts: (row: { setter?: string; difficultyId: number }) => ((candidate: MoonBoardNameCandidate) => boolean) | null;
 };
 
-// Most specific first. A strategy only wins when exactly one climb passes it, so
-// "12 Monkeys" set twice by the same setter still needs the grade to pick one.
-// The name-only fallback never trusts a wildcard match: without the grade,
-// "wu ??" would happily pick "WU #1".
+// Prefer unique matches and disallow name-only wildcard matches.
 const NAME_MATCH_STRATEGIES: readonly NameMatchStrategy[] = [
   {
     method: 'nameSetterGrade',
@@ -606,13 +599,19 @@ export async function importMoonBoardExportData(
       ? await db.transaction(async (tx) => {
           await acquireUserTickMutationLock(tx, userId);
           const inserted = await insert(tx);
-          await syncImportedTickOpinions(
+          const changed = await syncImportedTickOpinions(
             tx,
             userId,
             'moonboard',
             'moonboard_csv',
             inserted.map((tick) => tick.uuid),
           );
+          if (climbOpinionReadsEnabled()) {
+            await markClimbStatsRecomputePending(tx, changed);
+          }
+          for (const key of changed) {
+            recomputeKeys.set(`${key.climbUuid}:${key.angle}`, key);
+          }
           return inserted;
         })
       : await insert(db);

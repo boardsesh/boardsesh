@@ -70,11 +70,7 @@ const EPOCH_SEQ = '0';
 const parsedStabilityWindow = Number(process.env.SYNC_STABILITY_WINDOW_SECONDS ?? 30);
 const STABILITY_WINDOW_SECONDS = Number.isFinite(parsedStabilityWindow) ? parsedStabilityWindow : 30;
 
-/**
- * Resolve the incoming cursor into the two bound comparison values. Null/absent
- * components fall back to the epoch boundary so the first pull starts from the
- * beginning.
- */
+// Missing cursor components default to the first page.
 function cursorBounds(cursor: SyncCursorInput | null | undefined): { ts: string; seq: string } {
   return {
     ts: cursor?.updatedAt ?? EPOCH_TS,
@@ -675,6 +671,10 @@ export const syncQueries = {
     });
   },
 
+  climbOpinionReadsEnabled: (_: unknown, _args: unknown, ctx: ConnectionContext) => {
+    requireAuthenticated(ctx);
+    return climbOpinionReadsEnabled();
+  },
   syncClimbOpinions: userTablePage(
     sql`board_climb_ratings`,
     syncOpinionColumns,

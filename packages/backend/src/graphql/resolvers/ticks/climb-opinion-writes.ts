@@ -69,7 +69,7 @@ export async function saveTickOpinion(
     boardId: tick.boardId,
     decidedAt: decision,
   });
-  if (changed && climbOpinionReadsEnabled()) {
+  if (changed && !previous && climbOpinionReadsEnabled()) {
     await markClimbStatsRecomputePending(tx, [tick]);
   }
 }
@@ -104,9 +104,7 @@ export async function reconcileTickOpinions(
     const keep = destination && identity(destination);
     for (const [id, key] of affected) {
       if (id !== keep) {
-        if ((await withdrawClimbOpinionIfNoTicks(tx, key)) && climbOpinionReadsEnabled()) {
-          await markClimbStatsRecomputePending(tx, [key]);
-        }
+        await withdrawClimbOpinionIfNoTicks(tx, key);
       }
     }
     if (edit && destination) {
@@ -116,5 +114,11 @@ export async function reconcileTickOpinions(
   if (destination) {
     affected.set(identity(destination), destination);
   }
-  return [...affected.values()];
+  // Acquire shared stats markers in global order across different users'
+  // opposing angle moves. The inline refresh still runs immediately.
+  const keys = [...affected.values()];
+  if (climbOpinionReadsEnabled()) {
+    await markClimbStatsRecomputePending(tx, keys);
+  }
+  return keys;
 }

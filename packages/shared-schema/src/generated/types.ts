@@ -10251,6 +10251,8 @@ export type Query = {
    * logged.
    */
   climbLogs: ClimbLogsResult;
+  /** Whether the signed-in climber should use synced opinions, even when the current page is empty. */
+  climbOpinionReadsEnabled: Scalars['Boolean']['output'];
   /** Get proposals for a specific climb. */
   climbProposals: ProposalConnection;
   /**
@@ -24130,6 +24132,7 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryClimbLogsArgs, 'input'>
   >;
+  climbOpinionReadsEnabled?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   climbProposals?: Resolver<
     ResolversTypes['ProposalConnection'],
     ParentType,

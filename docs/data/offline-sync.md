@@ -1917,3 +1917,11 @@ showed the board available offline. Hiding persisted through relaunch while an
 unfinished checkpoint kept advancing. With Offline mode enabled, a cold launch
 still displayed the downloaded MoonBoard climbs:
 [cold-start simulator capture](images/issue-6653-offline-cold-start.png).
+
+## Personal climb opinions
+
+The account pull requests `syncClimbOpinions` alongside `climbOpinionReadsEnabled`. Each row describes one climb at one angle. A decision timestamp without a value means the climber withdrew that field. A completed, enabled pull makes an empty opinion authoritative too. A disabled or older server uses the legacy logbook view.
+
+Quick Tick reads the current account's cache and pending edits. Manual changes to stars and grade stay independent through angle changes, late responses and retries. Editing a locally stored tick while disconnected queues that edit behind any earlier write for the same tick. A tick absent from the local logbook needs a connection to edit.
+
+The additive SQLite cache keeps schema version 16. Deleting the owner stamp clears the cache and cursors even on a previous bundle. Current pulls can deliver a changed vote without changing a historical tick. See the [migration and rollback guide](climb-opinions.md).
