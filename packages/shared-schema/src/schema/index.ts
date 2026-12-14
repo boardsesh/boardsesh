@@ -42,6 +42,7 @@ import { sessionWorkoutsTypeDefs } from './session-workouts';
 import { partnerSessionHistoryTypeDefs } from './partner-session-history';
 import { userDataExportTypeDefs } from './user-data-export';
 import { analyticsConsentTypeDefs } from './analytics-consent';
+import { projectNewsEmailTypeDefs } from './project-news-email';
 import { oauthClientsTypeDefs } from './oauth-clients';
 import { partnerDeveloperEmailTypeDefs } from './partner-developer-email';
 import { adminPartnerAppsTypeDefs } from './admin-partner-apps';
@@ -106,6 +107,7 @@ export const typeDefs = [
   boardPresenceTypeDefs,
   userDataExportTypeDefs,
   analyticsConsentTypeDefs,
+  projectNewsEmailTypeDefs,
   oauthClientsTypeDefs,
   partnerDeveloperEmailTypeDefs,
   adminPartnerAppsTypeDefs,

@@ -210,7 +210,8 @@ these grants. A table the appliers start writing fails that test first.
 
 The export family adds SELECT on account email/creation date, tick notes and
 other archived climbing fields, authored climb frames/drafts, aliases, grade
-labels, favorites, and owned-playlist collections. Private offline delivery
+labels, favorites, owned-playlist collections, and the project news email
+opt-in history (`user_project_news_email_events`). Private offline delivery
 evidence adds SELECT only on its owner predicate and archived identity, queue
 state, acceptance/rejection and reconciliation timestamps. Operation binding
 hashes and the remaining receipt metadata stay unreadable; receipts remain

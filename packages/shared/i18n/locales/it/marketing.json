@@ -341,7 +341,9 @@
     "collect": {
       "title": "Cosa raccogliamo",
       "accountLabel": "Informazioni sull'account.",
-      "accountBody": "Quando crei un account, salviamo il tuo indirizzo email e il tuo nome utente. L’email serve per l’autenticazione. Il tuo nome utente è mostrato sul profilo ed è visibile agli altri utenti nelle sessioni e nelle funzioni social.",
+      "accountBody": "Quando crei un account, salviamo il tuo indirizzo email e il tuo nome utente. L’email serve per l’autenticazione e, solo se lo attivi, per inviarti le novità del progetto. Il tuo nome utente è mostrato sul profilo ed è visibile agli altri utenti nelle sessioni e nelle funzioni social.",
+      "projectNewsLabel": "Email con le novità del progetto.",
+      "projectNewsBody": "Solo se attivi «Inviami le novità del progetto via email» (nell’app in Impostazioni → Account, o nella pagina Impostazioni del sito), usiamo il tuo indirizzo email per inviarti poche email all’anno su cosa c’è di nuovo in Boardsesh e su come puoi sostenerlo. È disattivato finché non lo attivi, ovunque tu viva. La base giuridica è il tuo consenso. Conserviamo quando e dove lo hai attivato e disattivato, come prova del consenso, fino all’eliminazione del tuo account. Ogni email indica chi la invia e contiene un link per annullare l’iscrizione che funziona senza accedere, e puoi disattivarlo in qualsiasi momento in Impostazioni. Disattivarlo ferma gli invii successivi. Non inviamo mai queste email a chi non lo ha attivato.",
       "activityLabel": "Attività di arrampicata.",
       "activityBody": "Quando registri una ripetizione o un tentativo, salviamo i dettagli del blocco, il grado, la data e le eventuali note che aggiungi. Questo alimenta il tuo diario e il monitoraggio dei progressi.",
       "locationLabel": "Posizione.",
