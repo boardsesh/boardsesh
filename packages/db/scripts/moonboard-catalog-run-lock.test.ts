@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import {
@@ -47,6 +48,18 @@ void test('the lock key is a deterministic hash of the lock name', () => {
 // checked fact rather than something a future refactor could silently break.
 void test('the exported lock key has its known value', () => {
   assert.equal(MOONBOARD_CATALOG_IMPORT_LOCK_KEY, 5357339231546257275n);
+});
+
+// The dedup alias repair migration serialises with the importer by taking this
+// key; SQL cannot import it. Found through the journal so a renumber keeps it.
+void test('the dedup alias repair migration takes the same lock key', async () => {
+  const journal = JSON.parse(await readFile(new URL('../drizzle/meta/_journal.json', import.meta.url), 'utf8')) as {
+    entries: { tag: string }[];
+  };
+  const tag = journal.entries.find((entry) => entry.tag.endsWith('_moonboard_dedup_alias_repair'))?.tag;
+  assert.ok(tag, 'the migration is in the journal');
+  const migration = await readFile(new URL(`../drizzle/${tag}.sql`, import.meta.url), 'utf8');
+  assert.ok(migration.includes(`pg_try_advisory_xact_lock(${MOONBOARD_CATALOG_IMPORT_LOCK_KEY}::bigint)`));
 });
 
 void test('the lock key fits Postgres bigint (signed 64-bit)', () => {

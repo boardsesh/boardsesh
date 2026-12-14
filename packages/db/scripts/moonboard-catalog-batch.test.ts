@@ -214,10 +214,10 @@ void test('different holds never fold, even in the same file', () => {
 // Drift guards
 // ---------------------------------------------------------------------------
 
-void test('a matched merge is skipped when the problem owns a DIFFERENT live climb row', () => {
+void test('a matched merge is skipped when the problem owns a DIFFERENT climb row', () => {
   // The problem's holds match climb X, but a `moonboard:{id}:40` row R also
   // exists and does not redirect to X. Merging would emit R as an alias of X
-  // and repoint R's ticks at a climb it isn't, while R stays listed.
+  // and repoint R's ticks at a climb it isn't.
   const drifted = problem({ id: 700060 });
   const matchedUuid = 'moonboard-existing-canonical-x';
   const ownedRowUuid = legacyCatalogClimbUuid({ id: 700060, angle: 40 });
