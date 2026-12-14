@@ -924,7 +924,7 @@
       "underWay": "大多数复制几分钟内完成。MoonBoard 的复制需要排队，可能要几个小时。完成后我们会通知你。",
       "done": "点按已到的训练板，看看搬过来了什么。"
     },
-    "footer": "兼容 Kilter、MoonBoard 和 Tension。并非由 Aurora Climbing、Moon Climbing 或 Tension Climbing 制作或认可。",
+    "footer": "兼容 Kilter、MoonBoard 和 Tension。Boardsesh 并非由 Aurora Climbing、Moon Climbing 或 Tension Climbing 制作或认可。",
     "rows": {
       "keepsComing": "登录 · 新的完攀会持续同步",
       "linkedKeepsComing": "已关联 · 新的完攀会持续同步",
@@ -971,10 +971,10 @@
         "moonboard": "我们加密保存你的密码，复制完成后即删除。"
       },
       "worksWith": {
-        "kilter": "兼容 Kilter。并非由 Aurora Climbing 或 Kilter 制作或认可。",
-        "tension": "兼容 Tension。并非由 Aurora Climbing 或 Tension Climbing 制作或认可。",
-        "moonboard": "兼容 MoonBoard。并非由 Moon Climbing 制作或认可。",
-        "aurora": "兼容 {{boardName}}。并非由 Aurora Climbing 或该训练板的制造商制作或认可。"
+        "kilter": "兼容 Kilter。Boardsesh 并非由 Aurora Climbing 或 Kilter 制作或认可。",
+        "tension": "兼容 Tension。Boardsesh 并非由 Aurora Climbing 或 Tension Climbing 制作或认可。",
+        "moonboard": "兼容 MoonBoard。Boardsesh 并非由 Moon Climbing 制作或认可。",
+        "aurora": "兼容 {{boardName}}。Boardsesh 并非由 Aurora Climbing 或该训练板的制造商制作或认可。"
       },
       "useFile": "改用文件",
       "useFileDetail": "导入 {{boardName}} 通过邮件发给你的导出文件",

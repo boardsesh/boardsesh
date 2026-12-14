@@ -924,7 +924,7 @@
       "underWay": "Most copies land in a few minutes. MoonBoard copies wait in line and can take a few hours. We'll tell you when they land.",
       "done": "Tap a board that's in to see what came over."
     },
-    "footer": "Works with Kilter, MoonBoard and Tension. Not made or endorsed by Aurora Climbing, Moon Climbing or Tension Climbing.",
+    "footer": "Works with Kilter, MoonBoard and Tension. Boardsesh isn't made or endorsed by Aurora Climbing, Moon Climbing or Tension Climbing.",
     "rows": {
       "keepsComing": "Sign in · new sends keep coming",
       "linkedKeepsComing": "Linked · new sends keep coming",
@@ -971,10 +971,10 @@
         "moonboard": "We keep your password encrypted until the copy finishes, then delete it."
       },
       "worksWith": {
-        "kilter": "Works with Kilter. Not made or endorsed by Aurora Climbing or Kilter.",
-        "tension": "Works with Tension. Not made or endorsed by Aurora Climbing or Tension Climbing.",
-        "moonboard": "Works with MoonBoard. Not made or endorsed by Moon Climbing.",
-        "aurora": "Works with {{boardName}}. Not made or endorsed by Aurora Climbing or the board's maker."
+        "kilter": "Works with Kilter. Boardsesh isn't made or endorsed by Aurora Climbing or Kilter.",
+        "tension": "Works with Tension. Boardsesh isn't made or endorsed by Aurora Climbing or Tension Climbing.",
+        "moonboard": "Works with MoonBoard. Boardsesh isn't made or endorsed by Moon Climbing.",
+        "aurora": "Works with {{boardName}}. Boardsesh isn't made or endorsed by Aurora Climbing or the board's maker."
       },
       "useFile": "Use a file instead",
       "useFileDetail": "Import the export file {{boardName}} emails you",

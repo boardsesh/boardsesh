@@ -924,7 +924,7 @@
       "underWay": "Die meisten Kopien sind in ein paar Minuten da. MoonBoard-Kopien warten in einer Schlange und können ein paar Stunden dauern. Wir sagen dir Bescheid, sobald sie da sind.",
       "done": "Tipp auf ein Board, das schon da ist, um zu sehen, was angekommen ist."
     },
-    "footer": "Funktioniert mit Kilter, MoonBoard und Tension. Nicht von Aurora Climbing, Moon Climbing oder Tension Climbing entwickelt oder unterstützt.",
+    "footer": "Funktioniert mit Kilter, MoonBoard und Tension. Boardsesh ist weder von Aurora Climbing, Moon Climbing oder Tension Climbing entwickelt noch unterstützt.",
     "rows": {
       "keepsComing": "Anmelden · neue Begehungen kommen automatisch",
       "linkedKeepsComing": "Verbunden · neue Begehungen kommen automatisch",
@@ -971,10 +971,10 @@
         "moonboard": "Wir speichern dein Passwort verschlüsselt, bis die Kopie fertig ist, und löschen es dann."
       },
       "worksWith": {
-        "kilter": "Funktioniert mit Kilter. Nicht von Aurora Climbing oder Kilter entwickelt oder unterstützt.",
-        "tension": "Funktioniert mit Tension. Nicht von Aurora Climbing oder Tension Climbing entwickelt oder unterstützt.",
-        "moonboard": "Funktioniert mit MoonBoard. Nicht von Moon Climbing entwickelt oder unterstützt.",
-        "aurora": "Funktioniert mit {{boardName}}. Nicht von Aurora Climbing oder dem Hersteller des Boards entwickelt oder unterstützt."
+        "kilter": "Funktioniert mit Kilter. Boardsesh ist weder von Aurora Climbing oder Kilter entwickelt noch unterstützt.",
+        "tension": "Funktioniert mit Tension. Boardsesh ist weder von Aurora Climbing oder Tension Climbing entwickelt noch unterstützt.",
+        "moonboard": "Funktioniert mit MoonBoard. Boardsesh ist weder von Moon Climbing entwickelt noch unterstützt.",
+        "aurora": "Funktioniert mit {{boardName}}. Boardsesh ist weder von Aurora Climbing oder dem Hersteller des Boards entwickelt noch unterstützt."
       },
       "useFile": "Stattdessen eine Datei nutzen",
       "useFileDetail": "Importier die Exportdatei, die dir {{boardName}} per E-Mail schickt",

@@ -924,7 +924,7 @@
       "underWay": "La plupart des copies arrivent en quelques minutes. Celles de MoonBoard attendent leur tour et peuvent prendre quelques heures. Nous vous prévenons à leur arrivée.",
       "done": "Touchez une board déjà importée pour voir ce qui est arrivé."
     },
-    "footer": "Compatible avec Kilter, MoonBoard et Tension. Ni conçu ni approuvé par Aurora Climbing, Moon Climbing ou Tension Climbing.",
+    "footer": "Compatible avec Kilter, MoonBoard et Tension. Boardsesh n'est ni conçu ni approuvé par Aurora Climbing, Moon Climbing ou Tension Climbing.",
     "rows": {
       "keepsComing": "Connexion · les nouvelles croix suivent",
       "linkedKeepsComing": "Liée · les nouvelles croix suivent",
@@ -971,10 +971,10 @@
         "moonboard": "Nous gardons votre mot de passe chiffré jusqu'à la fin de la copie, puis nous le supprimons."
       },
       "worksWith": {
-        "kilter": "Compatible avec Kilter. Ni conçu ni approuvé par Aurora Climbing ou Kilter.",
-        "tension": "Compatible avec Tension. Ni conçu ni approuvé par Aurora Climbing ou Tension Climbing.",
-        "moonboard": "Compatible avec MoonBoard. Ni conçu ni approuvé par Moon Climbing.",
-        "aurora": "Compatible avec {{boardName}}. Ni conçu ni approuvé par Aurora Climbing ou le fabricant de la board."
+        "kilter": "Compatible avec Kilter. Boardsesh n'est ni conçu ni approuvé par Aurora Climbing ou Kilter.",
+        "tension": "Compatible avec Tension. Boardsesh n'est ni conçu ni approuvé par Aurora Climbing ou Tension Climbing.",
+        "moonboard": "Compatible avec MoonBoard. Boardsesh n'est ni conçu ni approuvé par Moon Climbing.",
+        "aurora": "Compatible avec {{boardName}}. Boardsesh n'est ni conçu ni approuvé par Aurora Climbing ou le fabricant de la board."
       },
       "useFile": "Utiliser un fichier",
       "useFileDetail": "Importez le fichier d'export que {{boardName}} vous envoie",
