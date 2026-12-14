@@ -294,3 +294,22 @@ export const UpdateTickInputSchema = z
     },
     { message: 'Flash requires attemptCount of 1', path: ['attemptCount'] },
   );
+
+/**
+ * `profileSummary` input. The builders would read a malformed month as the
+ * current one; a client sending one has a bug, so it is rejected here instead.
+ * `timeZone` follows `CrewFeedInput.timeZone`: any string up to 64 characters,
+ * and an unknown zone reads as UTC. It never reaches Postgres (the summary is
+ * bucketed in JavaScript), so no `pg_timezone_names` check is needed.
+ */
+export const ProfileSummaryInputSchema = z.object({
+  period: z.enum(['month', 'year', 'allTime']),
+  month: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Month must be YYYY-MM')
+    .nullish(),
+  year: z.number().int().min(1970).max(9999).nullish(),
+  boardType: BoardNameSchema.nullish(),
+  layoutId: z.number().int().positive().nullish(),
+  timeZone: z.string().max(64).nullish(),
+});

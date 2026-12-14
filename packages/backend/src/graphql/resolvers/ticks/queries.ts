@@ -36,11 +36,7 @@ import {
 import { sprayTickClimbExistsCondition } from '../shared/spray-tick-visibility';
 import { tickPrivacyCondition, betaPrivacyCondition } from '../shared/activity-privacy';
 import { redactBoardIdentity } from '../../../services/board-session-privacy';
-import {
-  boardIdentityVisibleCondition,
-  canViewUserActivity,
-  climbDraftVisibilityCondition,
-} from '../../../services/privacy';
+import { boardIdentityVisibleCondition, canViewUserActivity } from '../../../services/privacy';
 import {
   toConfidenceTier,
   notAuroraTwinDuplicate,
@@ -72,30 +68,8 @@ const BOARDSESH_GRADE_TICK_JOIN = boardseshGradeTickJoin({
   aliases: 'board_climb_aliases',
 });
 import type { z } from 'zod';
+import { logbookClimbJoinVisibility, logbookTickRowConditions } from './logbook-visibility';
 
-/**
- * Whether a tick row may show its climb: published, the viewer's own draft, or a
- * climb its setter hid again after it was public, on the viewer's OWN tick. A
- * climber who logged a climb keeps it in their logbook when the setter hides it;
- * nobody else sees the hidden climb through somebody else's logbook.
- */
-function logbookClimbVisibleCondition(viewerUserId: string | null): SQL {
-  const draftVisible = climbDraftVisibilityCondition(
-    {
-      boardType: dbSchema.boardClimbs.boardType,
-      isDraft: dbSchema.boardClimbs.isDraft,
-      userId: dbSchema.boardClimbs.userId,
-    },
-    viewerUserId,
-  );
-  if (!viewerUserId) {
-    return draftVisible;
-  }
-  return or(
-    draftVisible,
-    and(isNotNull(dbSchema.boardClimbs.publishedAt), eq(dbSchema.boardseshTicks.userId, viewerUserId)),
-  )!;
-}
 import {
   GetTicksInputSchema,
   BoardNameSchema,
@@ -510,26 +484,10 @@ export const tickQueries = {
     const viewerUserId = ctx?.isAuthenticated ? (ctx.userId ?? null) : null;
 
     const conditions = [
-      eq(dbSchema.boardseshTicks.userId, userId),
+      // Aurora twins, private ticks and private spray walls: the logbook rules
+      // `profileSummary` counts with too (logbook-visibility.ts).
+      ...logbookTickRowConditions(userId, viewerUserId),
       eq(dbSchema.boardseshTicks.boardType, boardType),
-      // Aurora's own duplicate ascents count once (#3535). This resolver feeds
-      // the You page's send totals and grade charts via deriveProfileViewModel,
-      // so a twin left in here inflates every one of those numbers.
-      notAuroraTwinDuplicate(dbSchema.boardseshTicks),
-      // This is a stranger's logbook, read without signing in, and it carries the
-      // climb uuid, the tick's own comment and the climb's layout id. A spray
-      // climb is an ordinary `board_climbs` row, so without this a private wall's
-      // send log was public. Column form because `board_climbs` is LEFT JOINed
-      // below, and `IS DISTINCT FROM` keeps a tick whose climb row is missing.
-      sprayClimbVisibilityCondition(
-        { boardType: dbSchema.boardClimbs.boardType, layoutId: dbSchema.boardClimbs.layoutId },
-        viewerUserId,
-      ),
-      // That last part is right for the other boards ("Unknown Climb") and wrong
-      // for spray, where a missing climb means a hard-deleted one: only the
-      // climber who logged it keeps seeing the entry.
-      sprayTickClimbExistsCondition(viewerUserId),
-      tickPrivacyCondition(viewerUserId, dbSchema.boardseshTicks, true),
     ];
 
     // Fetch ticks with layoutId from unified board_climbs table. We surface
@@ -573,13 +531,7 @@ export const tickQueries = {
           and(
             sql`COALESCE(${dbSchema.boardClimbAliases.canonicalUuid}, ${dbSchema.boardseshTicks.climbUuid}) = ${dbSchema.boardClimbs.uuid}`,
             eq(dbSchema.boardClimbs.boardType, boardType),
-            // A published climb is readable whoever set it; a draft by its owner alone,
-            // and a climb hidden again by whoever logged it (logbookClimbVisibleCondition).
-            logbookClimbVisibleCondition(viewerUserId),
-            sprayClimbVisibilityCondition(
-              { boardType: dbSchema.boardClimbs.boardType, layoutId: dbSchema.boardClimbs.layoutId },
-              viewerUserId,
-            ),
+            logbookClimbJoinVisibility(viewerUserId),
           ),
         )
         .leftJoin(
@@ -1720,13 +1672,8 @@ export const tickQueries = {
               and(
                 sql`COALESCE(${dbSchema.boardClimbAliases.canonicalUuid}, ${dbSchema.boardseshTicks.climbUuid}) = ${dbSchema.boardClimbs.uuid}`,
                 eq(dbSchema.boardClimbs.boardType, boardType),
-                // A published climb is readable whoever set it; a draft by its owner alone,
-                // and a climb hidden again by whoever logged it (logbookClimbVisibleCondition).
-                logbookClimbVisibleCondition(viewerUserId),
-                sprayClimbVisibilityCondition(
-                  { boardType: dbSchema.boardClimbs.boardType, layoutId: dbSchema.boardClimbs.layoutId },
-                  viewerUserId,
-                ),
+                // Published, own draft, hidden again on the viewer's own tick, visible wall.
+                logbookClimbJoinVisibility(viewerUserId),
               ),
             )
             .leftJoin(
@@ -1758,13 +1705,8 @@ export const tickQueries = {
               and(
                 sql`COALESCE(${dbSchema.boardClimbAliases.canonicalUuid}, ${dbSchema.boardseshTicks.climbUuid}) = ${dbSchema.boardClimbs.uuid}`,
                 eq(dbSchema.boardClimbs.boardType, boardType),
-                // A published climb is readable whoever set it; a draft by its owner alone,
-                // and a climb hidden again by whoever logged it (logbookClimbVisibleCondition).
-                logbookClimbVisibleCondition(viewerUserId),
-                sprayClimbVisibilityCondition(
-                  { boardType: dbSchema.boardClimbs.boardType, layoutId: dbSchema.boardClimbs.layoutId },
-                  viewerUserId,
-                ),
+                // Published, own draft, hidden again on the viewer's own tick, visible wall.
+                logbookClimbJoinVisibility(viewerUserId),
               ),
             )
             .where(baseConditions)

@@ -60,6 +60,7 @@
     "@boardsesh/offline-sync": "workspace:*",
     "@boardsesh/pr-body": "workspace:*",
     "@boardsesh/privacy": "workspace:*",
+    "@boardsesh/profile-stats": "workspace:*",
     "@boardsesh/public-api": "workspace:*",
     "@boardsesh/quantum-sync": "workspace:*",
     "@boardsesh/queue": "workspace:*",

@@ -10,6 +10,7 @@ import { favoritesTypeDefs } from './favorites';
 import { ticksTypeDefs } from './ticks';
 import { activityFeedTypeDefs } from './activity-feed';
 import { profileStatsTypeDefs } from './profile-stats';
+import { profileSummaryTypeDefs } from './profile-summary';
 import { playlistsTypeDefs } from './playlists';
 import { boardEntitiesTypeDefs } from './board-entities';
 import { gymsTypeDefs } from './gyms';
@@ -72,6 +73,7 @@ export const typeDefs = [
   ticksTypeDefs,
   activityFeedTypeDefs,
   profileStatsTypeDefs,
+  profileSummaryTypeDefs,
   playlistsTypeDefs,
   boardEntitiesTypeDefs,
   gymsTypeDefs,

@@ -1,0 +1,158 @@
+import { gql } from 'graphql-request';
+import type { GetProfileSummaryQuery, GetProfileSummaryQueryVariables } from '../generated/graphql';
+
+export type { ProfileRecapKind, ProfileSummaryInput, ProfileSummaryPeriod } from '../generated/graphql';
+
+/**
+ * The Profile tab summary for one scope (epic #8682): hero sentence, totals,
+ * board and angle counts, grade pyramid, top sends with their board art, month
+ * series, the 12-week series with its consistency score and the monthly recap,
+ * all from `buildProfileSummary` on the server.
+ * Readable without signing in; the server applies the `userTicks` privacy rules.
+ */
+export const GET_PROFILE_SUMMARY = gql`
+  fragment ProfileGradeRefFields on ProfileGradeRef {
+    difficulty
+    boardType
+  }
+
+  fragment ProfileSummaryTotalsFields on ProfileSummaryTotals {
+    ticks
+    sends
+    flashes
+    sessions
+    climbingDays
+    hardest {
+      ...ProfileGradeRefFields
+    }
+    hasImportedTicks
+  }
+
+  fragment ProfileGradePyramidRowFields on ProfileGradePyramidRow {
+    difficulty
+    boardType
+    sends
+    flashes
+  }
+
+  fragment ProfileTopSendFields on ProfileTopSend {
+    boardType
+    layoutId
+    climbUuid
+    climbName
+    angle
+    isMirror
+    difficulty
+    status
+    climbedAt
+    date
+    frames
+    renderBoard {
+      layoutId
+      sizeId
+      setIds
+    }
+  }
+
+  query GetProfileSummary($userId: ID!, $input: ProfileSummaryInput!) {
+    profileSummary(userId: $userId, input: $input) {
+      scope {
+        period
+        month
+        year
+        requestedPeriod
+        requestedMonth
+        requestedYear
+        fellBackToAllTime
+        boardType
+        layoutId
+        availableMonths
+        availableYears
+        timeZone
+      }
+      hero {
+        key
+        params {
+          sends
+          sessions
+          climbingDays
+          month
+          year
+          hardest {
+            ...ProfileGradeRefFields
+          }
+        }
+      }
+      totals {
+        ...ProfileSummaryTotalsFields
+      }
+      boards {
+        boardType
+        layoutId
+        sends
+        ticks
+      }
+      angles {
+        angle
+        sends
+        ticks
+      }
+      gradePyramid {
+        ...ProfileGradePyramidRowFields
+      }
+      topSends {
+        ...ProfileTopSendFields
+      }
+      monthSeries {
+        month
+        sends
+        flashes
+        ticks
+        hardest {
+          ...ProfileGradeRefFields
+        }
+        climbingDays
+      }
+      weekSeries {
+        weekStart
+        sends
+        ticks
+        sessions
+        climbingDays
+      }
+      consistency {
+        activeWeeks
+        totalWeeks
+      }
+      focusMonth
+      recap {
+        month
+        kind
+        totals {
+          ...ProfileSummaryTotalsFields
+        }
+        grades {
+          ...ProfileGradePyramidRowFields
+        }
+        topSend {
+          ...ProfileTopSendFields
+        }
+        sessions {
+          key
+          date
+          startedAt
+          ticks
+          tiles {
+            difficulty
+            status
+            boardType
+          }
+        }
+      }
+    }
+  }
+`;
+
+export type GetProfileSummaryQueryResponse = GetProfileSummaryQuery;
+export type GetProfileSummaryVariables = GetProfileSummaryQueryVariables;
+export type ProfileSummaryData = GetProfileSummaryQuery['profileSummary'];
