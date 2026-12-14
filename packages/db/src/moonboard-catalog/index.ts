@@ -18,3 +18,6 @@ export {
 export type { CatalogBoardRunReport, CatalogRunCounters, CatalogRunReport } from './report.js';
 export type { CatalogImportLogger } from './logger.js';
 export { MOONBOARD_CATALOG_IMPORT_LOCK_KEY, MOONBOARD_CATALOG_IMPORT_LOCK_NAME } from './run-lock.js';
+export type { DailyCatalogOptions, DailyCatalogResult, DailyCatalogTarget } from './daily.js';
+/** Consumers must check this before using daily options with a packaged importer. */
+export const MOONBOARD_CATALOG_DAILY_VERSION = 1;

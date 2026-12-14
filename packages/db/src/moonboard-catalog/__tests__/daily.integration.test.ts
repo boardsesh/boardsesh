@@ -1,0 +1,312 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import postgres from 'postgres';
+import { BOARD_FILE, withScratchDatabase } from './catalog-fixture.js';
+import { catalogClimbUuid, legacyCatalogClimbUuid, type MoonBoardCatalogProblem } from '../catalog-helpers.js';
+import { MOONBOARD_CATALOG_DAILY_VERSION, runMoonBoardCatalogImport } from '../index.js';
+
+const skip = !process.env.MIGRATION_REPLAY_DB_URL;
+const example = BOARD_FILE.problems[0];
+const angle = example.configurations![0];
+const second = { ...example, id: 120, moves: 's~J2~|r~D9~|e~H17~' };
+const gone = { ...example, dateDeleted: '2026-06-01T00:00:00Z' };
+const none = { climbs: 0, stats: 0, holds: 0, aliases: 0, unlisted: 0 };
+const logger = { info: () => {}, error: () => {}, warn: () => {} };
+
+function captures() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'moonboard-daily-'));
+  const catalogDir = path.join(root, 'current');
+  const baselineDir = path.join(root, 'baseline');
+  fs.mkdirSync(catalogDir);
+  fs.mkdirSync(baselineDir);
+  function save(dir: string, problems: MoonBoardCatalogProblem[], fields: Record<string, unknown> = {}) {
+    fs.writeFileSync(
+      path.join(dir, 'MoonBoard 2024.json'),
+      JSON.stringify({
+        holdsetup: 21,
+        count: problems.length,
+        problems,
+        complete: true,
+        requiresResync: false,
+        currentVersion: 10,
+        ...fields,
+      }),
+    );
+  }
+  return { catalogDir, baselineDir, save, cleanup: () => fs.rmSync(root, { recursive: true, force: true }) };
+}
+
+type Files = ReturnType<typeof captures>;
+
+async function exercise(
+  seed: MoonBoardCatalogProblem[],
+  before: MoonBoardCatalogProblem[],
+  after: MoonBoardCatalogProblem[],
+  check: (args: {
+    db: postgres.Sql;
+    files: Files;
+    run: (digest?: string) => ReturnType<typeof runMoonBoardCatalogImport>;
+  }) => Promise<void>,
+) {
+  await withScratchDatabase(async (databaseUrl) => {
+    const files = captures();
+    const { catalogDir, baselineDir, save } = files;
+    const db = postgres(databaseUrl, { max: 1 });
+    try {
+      const common = { databaseUrl, holdsetup: 21, catalogDir, logger };
+      save(catalogDir, seed);
+      const start = await runMoonBoardCatalogImport({ ...common, dryRun: false });
+      assert.equal(start.outcome, 'completed', start.report.error);
+      save(baselineDir, before);
+      save(catalogDir, after);
+      const run = (digest?: string) =>
+        runMoonBoardCatalogImport({
+          ...common,
+          dryRun: digest === undefined,
+          daily: { baselineDir, expectedDigest: digest },
+        });
+      await check({ db, files, run });
+    } finally {
+      await db.end();
+      files.cleanup();
+    }
+  });
+}
+
+void test('live publication needs an explicit digest, a complete baseline and one complete setup', async () => {
+  const files = captures();
+  const { catalogDir, baselineDir, save } = files;
+  try {
+    save(baselineDir, [example]);
+    save(catalogDir, [example]);
+    const opts = { databaseUrl: '', holdsetup: 21, catalogDir, logger, daily: { baselineDir } };
+    const refused = await runMoonBoardCatalogImport({ ...opts, dryRun: false });
+    assert.equal(refused.outcome, 'failed');
+    assert.match(refused.report.error!, /rehearsal digest/);
+    const wrong = await runMoonBoardCatalogImport({ ...opts, holdsetup: 22, dryRun: true });
+    assert.equal(wrong.outcome, 'failed');
+    assert.match(wrong.report.error!, /exactly one/);
+  } finally {
+    files.cleanup();
+  }
+});
+
+void test('daily mode writes a lower ID once, ignores old holes, and can recover after commit', { skip }, async () => {
+  const hole = { ...example, id: 888888, moves: 's~K1~|r~D9~|e~I18~' };
+  await exercise([example], [example, hole], [example, hole, second], async ({ db, run }) => {
+    assert.equal(MOONBOARD_CATALOG_DAILY_VERSION, 1);
+    const dry = await run();
+    assert.equal(dry.outcome, 'completed', dry.report.error);
+    assert.match(dry.daily!.digest, /^[0-9a-f]{64}$/);
+    assert.deepEqual(dry.daily, (await run()).daily);
+    assert.equal((await db`SELECT uuid FROM board_climbs`).length, 1);
+    assert.deepEqual(dry.daily!.written, { climbs: 1, stats: 1, holds: 3, aliases: 2, unlisted: 0 });
+    const uuid = catalogClimbUuid(second);
+    const live = await run(dry.daily!.digest);
+    assert.equal(live.outcome, 'completed', live.report.error);
+    assert.deepEqual(live.daily, dry.daily);
+    assert.deepEqual(live.insertedClimbUuids, [uuid]);
+    assert.deepEqual(live.daily!.targets, [{ problemId: second.id, climbUuid: uuid, angle: 40 }]);
+    assert.equal((await db`SELECT uuid FROM board_climbs`).length, 2);
+
+    const before = await db`SELECT uuid,xmin FROM board_climbs ORDER BY uuid`;
+    const stamps = await db`SELECT alias_uuid,last_seen_at,xmin FROM board_climb_aliases ORDER BY alias_uuid`;
+    const stats = await db`SELECT climb_uuid,upstream_synced_at,xmin FROM board_climb_stats ORDER BY climb_uuid`;
+    const again = await run();
+    const replay = await run(again.daily!.digest);
+    assert.equal(replay.outcome, 'completed', replay.report.error);
+    assert.deepEqual(replay.daily!.written, none);
+    assert.deepEqual(replay.daily!.affectedClimbUuids, [uuid]);
+    assert.deepEqual(replay.daily!.targets, dry.daily!.targets);
+    assert.deepEqual(replay.insertedClimbUuids, []);
+    assert.deepEqual(await db`SELECT uuid,xmin FROM board_climbs ORDER BY uuid`, before);
+    assert.deepEqual(
+      await db`SELECT alias_uuid,last_seen_at,xmin FROM board_climb_aliases ORDER BY alias_uuid`,
+      stamps,
+    );
+    assert.deepEqual(
+      await db`SELECT climb_uuid,upstream_synced_at,xmin FROM board_climb_stats ORDER BY climb_uuid`,
+      stats,
+    );
+  });
+});
+
+void test(
+  'editing one angle preserves local counts, ratings, the other angle and unchanged columns',
+  { skip },
+  async () => {
+    const other = { ...angle, configuration: '25°', apiId: 2 };
+    const before = { ...example, configurations: [angle, other] };
+    const next = { ...example, configurations: [{ ...angle, grade: '7B', repeats: 35 }, other] };
+    await exercise([before], [before], [next], async ({ db, run }) => {
+      await db`UPDATE board_climb_stats SET boardsesh_ascensionist_count = 7, boardsesh_quality_count=1, boardsesh_quality_sum=2 WHERE angle=40`;
+      const otherBefore = await db`SELECT * FROM board_climb_stats WHERE angle=25`;
+      const dry = await run();
+      assert.equal(dry.outcome, 'completed', dry.report.error);
+      const live = await run(dry.daily!.digest);
+      assert.equal(live.outcome, 'completed', live.report.error);
+      assert.deepEqual(live.daily!.written, { ...none, stats: 1 });
+      assert.deepEqual(await db`SELECT * FROM board_climb_stats WHERE angle=25`, otherBefore);
+      const [stat] = await db`SELECT * FROM board_climb_stats WHERE angle=40`;
+      assert.equal(Number(stat.ascensionist_count), 42);
+      assert.equal(stat.quality_average, 142 / 36);
+      assert.deepEqual((await run()).daily!.written, none);
+    });
+  },
+);
+
+void test('a changed target or changed source after rehearsal aborts the whole setup', { skip }, async () => {
+  const next = { ...example, configurations: [{ ...angle, repeats: 88 }] };
+  await exercise([example], [example], [next, second], async ({ db, files, run }) => {
+    const dry = await run();
+    assert.equal(dry.outcome, 'completed', dry.report.error);
+    await db`UPDATE board_climb_stats SET upstream_ascensionist_count=11`;
+    const stale = await run(dry.daily!.digest);
+    assert.equal(stale.outcome, 'failed');
+    assert.match(stale.report.error!, /differ from rehearsal/);
+    assert.equal((await db`SELECT uuid FROM board_climbs`).length, 1);
+    assert.equal(Number((await db`SELECT upstream_ascensionist_count AS c FROM board_climb_stats`)[0].c), 11);
+    const fresh = await run();
+    files.save(files.catalogDir, [next, { ...second, name: 'edited' }]);
+    assert.equal((await run(fresh.daily!.digest)).outcome, 'failed');
+    assert.equal((await db`SELECT uuid FROM board_climbs`).length, 1);
+  });
+});
+
+void test('only explicit withdrawal of every owner may unlist a climb', { skip }, async () => {
+  const twin = { ...example, id: 910002 };
+  await exercise([example, twin, second], [example, twin, second], [gone, twin], async ({ db, files, run }) => {
+    const shared = await run();
+    assert.equal(shared.outcome, 'completed', shared.report.error);
+    assert.deepEqual(shared.daily!.written, none);
+    files.save(files.catalogDir, [gone]);
+    const absent = await run();
+    assert.equal(absent.outcome, 'completed', absent.report.error);
+    assert.deepEqual(absent.daily!.written, none);
+    assert.equal(absent.daily!.unresolvedWithdrawals, 1);
+    assert.equal((await run(absent.daily!.digest)).outcome, 'failed');
+    files.save(files.catalogDir, [gone, { ...twin, dateDeleted: gone.dateDeleted }]);
+    const both = await run();
+    const live = await run(both.daily!.digest);
+    assert.deepEqual(live.daily!.written, { ...none, unlisted: 1 });
+    assert.deepEqual(live.daily!.unlistedClimbUuids, [catalogClimbUuid(example)]);
+    const rows = await db`SELECT uuid,is_listed FROM board_climbs`;
+    assert.equal(rows.length, 2);
+    assert.equal(rows.find((r) => r.uuid === catalogClimbUuid(example))!.is_listed, false);
+    assert.equal(rows.find((r) => r.uuid === catalogClimbUuid(second))!.is_listed, true);
+    assert.deepEqual((await run()).daily!.written, none);
+  });
+});
+
+void test('a known conflict is counted while a new hold conflict blocks changes', { skip }, async () => {
+  const moved = { ...example, moves: 's~E1~|r~D9~|e~H17~' };
+  await exercise([example], [moved], [moved, second], async ({ files, run }) => {
+    const known = await run();
+    assert.equal(known.outcome, 'completed', known.report.error);
+    assert.equal(known.report.totals.skippedDrifted, 1);
+    assert.equal(known.daily!.written.climbs, 1);
+    files.save(files.baselineDir, [example]);
+    const conflict = await run();
+    assert.equal(conflict.outcome, 'failed');
+    assert.match(conflict.report.error!, /identity conflict.*910001 \(drifted\)/);
+  });
+});
+
+void test('reject malformed, duplicate, partial and stale captures', { skip }, async () => {
+  await exercise([example], [example], [example, second], async ({ files, run }) => {
+    for (const extra of [
+      { count: 9 },
+      { complete: false },
+      { requiresResync: true },
+      { currentVersion: 9 },
+      { currentVersion: null },
+      { currentVersion: '11' },
+      { currentVersion: undefined },
+      { requiresResync: undefined },
+      { problems: [example, { ...second, dateDeleted: 'bogus' }] },
+      { problems: [example, { ...second, Active: 'false' }] },
+      { minId: 0 },
+      { problems: [example, example] },
+    ]) {
+      files.save(files.catalogDir, [example, second], extra);
+      const rejected = await run();
+      assert.equal(rejected.outcome, 'failed');
+      assert.match(rejected.report.error!, /complete|Invalid problem|version regressed/);
+    }
+    files.save(files.catalogDir, [example, second]);
+    files.save(files.baselineDir, [example], { complete: false });
+    assert.equal((await run()).outcome, 'failed');
+  });
+});
+
+void test('a legacy canonical self alias is not another live problem', { skip }, async () => {
+  await exercise([second], [example], [gone], async ({ db, run }) => {
+    await db`INSERT INTO board_climbs (uuid,board_type,layout_id,name,is_listed)
+      VALUES ('legacy', 'moonboard',3,'Legacy',true)`;
+    await db`INSERT INTO board_climb_aliases (board_type,alias_uuid,canonical_uuid,source)
+      VALUES ('moonboard','legacy','legacy','test'),
+             ('moonboard',${catalogClimbUuid(example)},'legacy','test')`;
+    const dry = await run();
+    assert.equal(dry.outcome, 'completed', dry.report.error);
+    assert.equal(dry.daily!.unresolvedWithdrawals, 0);
+    const live = await run(dry.daily!.digest);
+    assert.equal(live.outcome, 'completed', live.report.error);
+    assert.equal(live.daily!.written.unlisted, 1);
+    assert.deepEqual(live.daily!.unlistedClimbUuids, ['legacy']);
+    assert.equal((await db`SELECT is_listed FROM board_climbs WHERE uuid='legacy'`)[0].is_listed, false);
+  });
+});
+
+void test('a newly hidden climb cannot come back via an old capture', { skip }, async () => {
+  await exercise([example], [example], [gone], async ({ db, files, run }) => {
+    const dry = await run();
+    const live = await run(dry.daily!.digest);
+    assert.equal(live.outcome, 'completed', live.report.error);
+    files.save(files.baselineDir, [gone], { currentVersion: 12 });
+    files.save(files.catalogDir, [example], { currentVersion: 11 });
+    assert.equal((await run()).outcome, 'failed');
+    files.save(files.catalogDir, [example], { currentVersion: 13 });
+    assert.equal((await run()).outcome, 'failed');
+    const rows = await db`SELECT is_listed FROM board_climbs`;
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].is_listed, false);
+  });
+});
+
+void test('a new conflict blocks changed stats even when the holds have not moved', { skip }, async () => {
+  const next = { ...example, configurations: [{ ...angle, repeats: 15 }] };
+  await exercise([example], [example], [next], async ({ db, run }) => {
+    await db`INSERT INTO board_climbs (uuid,board_type,layout_id,name,is_listed)
+      VALUES ('duplicate', 'moonboard',3,'Another owner',true)`;
+    await db`INSERT INTO board_climb_holds (board_type,climb_uuid,hold_id,frame_number,hold_state)
+      SELECT board_type, 'duplicate',hold_id,frame_number,hold_state FROM board_climb_holds`;
+    const dry = await run();
+    assert.equal(dry.outcome, 'failed');
+    assert.match(dry.report.error!, /identity conflict.*910001 \(ambiguous\)/);
+    assert.equal(Number((await db`SELECT upstream_ascensionist_count AS c FROM board_climb_stats`)[0].c), 10);
+  });
+});
+
+void test('protect an unmappable or missing owner with only a canonical UUID', { skip }, async () => {
+  const twin = { ...example, id: 910002 };
+  const withdrawnTwin = { ...twin, dateDeleted: gone.dateDeleted };
+  const seed = [example, twin];
+  await exercise(seed, seed, [{ ...example, moves: '' }, withdrawnTwin], async ({ db, files, run }) => {
+    const legacy = legacyCatalogClimbUuid({ id: example.id, angle: 40 });
+    await db`DELETE FROM board_climb_aliases WHERE alias_uuid = ${legacy}`;
+    const unusable = await run();
+    assert.equal(unusable.outcome, 'completed', unusable.report.error);
+    assert.equal(unusable.daily!.unresolvedWithdrawals, 1);
+    assert.deepEqual(unusable.daily!.written, none);
+
+    await db`DELETE FROM board_climb_aliases WHERE alias_uuid = ${catalogClimbUuid(example)}`;
+    files.save(files.catalogDir, [withdrawnTwin]);
+    const absent = await run();
+    assert.equal(absent.outcome, 'completed', absent.report.error);
+    assert.equal(absent.daily!.unresolvedWithdrawals, 1);
+    assert.deepEqual(absent.daily!.written, none);
+  });
+});

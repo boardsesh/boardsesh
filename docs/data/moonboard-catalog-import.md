@@ -3,9 +3,9 @@
 How a MoonBoard capture becomes rows in production: the three scripts, the order
 they run in, what each of them refuses to do, and how to read the counters.
 
-MoonBoard has no sync daemon. Unlike Kilter and Tension, whose catalogs stream in
-continuously, the MoonBoard catalog only moves when someone runs these scripts by
-hand against a capture. `packages/moonboard-sync` covers gym locations only.
+The scripts import a capture manually. The packaged library also supports
+[comparing two full captures](#daily-catalog-comparison) for scheduled imports.
+`packages/moonboard-sync` covers gym locations only.
 
 ## The capture
 
@@ -304,6 +304,46 @@ if (!report.dryRun && insertedClimbUuids.length > 0) {
 - `batchSize` for the backfill must be from 1 to 10,000.
 - If the scoped backfill fails, run it again without `climbUuids`. It
   recomputes every MoonBoard climb and is safe to repeat.
+
+### Daily catalog comparison
+
+Use the packaged library with `MOONBOARD_CATALOG_DAILY_VERSION === 1`. Check
+that export before passing daily options. Older packages ignore unknown options
+and would run the ordinary import.
+
+```ts
+const setup = { ...database, catalogDir, holdsetup: 21 };
+const rehearsal = await runMoonBoardCatalogImport({
+  ...setup, dryRun: true, daily: { baselineDir },
+});
+if (rehearsal.outcome !== 'completed' || !rehearsal.daily || rehearsal.daily.unresolvedWithdrawals) {
+  throw new Error('Review the setup before publishing');
+}
+// Keep the checked capture and digest together until all setups pass.
+const result = await runMoonBoardCatalogImport({
+  ...setup, dryRun: false, daily: { baselineDir, expectedDigest: rehearsal.daily.digest },
+});
+```
+
+- **Input.** Call once per setup. The selected board file and its namesake
+  in `baselineDir` must be complete captures. Use the last verified import as
+  the baseline. The importer rejects partial captures, duplicate IDs and a
+  decreasing version.
+- **Matching.** Resolve owners and the winning stats against the whole current
+  setup. Only new or changed problems and their shared climbs qualify for
+  writes. Missing problems stay listed. A missing co-owner blocks publication
+  when another problem sharing that climb is withdrawn.
+- **Rehearsal.** The live transaction checks the captured input, destinations,
+  existing catalog values and proposed write counts against the dry-run digest
+  before commit. A mismatch requires a fresh comparison. Local ticks and votes
+  still count toward totals. Repeating an unchanged import leaves catalog rows,
+  aliases and sync timestamps alone.
+- **Results.** The usual report counts the full capture. Read `daily.written`
+  for actual writes and `insertedClimbUuids` for new climbs. A committed setup
+  can need more work if the process stops before search filters are populated.
+  Use `daily.affectedClimbUuids` to recover those needing set IDs, then check
+  `daily.targets` by problem and angle and `daily.unlistedClimbUuids` for
+  withdrawals. Advance the baseline only after the full verification passes.
 
 ## Step 4: beta videos
 

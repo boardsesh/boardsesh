@@ -112,6 +112,10 @@ export type StageCatalogBatchArgs = {
   /** Stamped on every stats row this batch writes. */
   upstreamSyncedAt?: string;
   onWarning?: (message: string) => void;
+  /** A daily run needs every owner, including the losers of same-holds folds. */
+  onResolved?: (problem: MoonBoardCatalogProblem, uuid: string, mapped: MappedCatalogClimb) => void;
+  onWithdrawn?: (problem: MoonBoardCatalogProblem, owned: string[]) => void;
+  onConflict?: (problem: MoonBoardCatalogProblem, kind: 'ambiguous' | 'drifted' | 'hijacked') => void;
 };
 
 /** How many withdrawn problems to keep for the run log. Enough to eyeball, not enough to drown it. */
@@ -176,6 +180,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
         existingClimbUuids,
         canonicalByAlias,
       });
+      args.onWithdrawn?.(problem, climbUuids);
       if (climbUuids.length > 0) {
         counters.withdrawnWithClimbs++;
         for (const uuid of climbUuids) {
@@ -214,6 +219,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
     // listed rows and point a legacy alias at whichever row the name
     // tie-break happened to land on. Loud skip, not a silent guess.
     if (resolved.ambiguous) {
+      args.onConflict?.(problem, 'ambiguous');
       counters.skippedAmbiguous++;
       warn(
         `   ⚠️  Skipping problem ${problem.id} ("${problem.name}"): multiple listed rows already share its holds ` +
@@ -241,6 +247,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
         existingClimbUuids,
       });
       if (driftedUuids.length > 0) {
+        args.onConflict?.(problem, 'drifted');
         counters.skippedDrifted++;
         warn(
           `   ⚠️  Skipping problem ${problem.id} ("${problem.name}"): its holds no longer match the climb rows it ` +
@@ -264,6 +271,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
         canonicalByAlias,
       });
       if (hijackedUuids.length > 0) {
+        args.onConflict?.(problem, 'hijacked');
         counters.skippedHijacked++;
         warn(
           `   ⚠️  Skipping problem ${problem.id} ("${problem.name}"): its holds match climb ${resolved.uuid}, but the ` +
@@ -315,6 +323,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
       });
     }
 
+    args.onResolved?.(problem, uuid, mapped);
     const incumbent = bestByUuid.get(uuid);
     // Count before the contest resolves: whether this problem wins or loses, it
     // is sharing a climb rather than contributing one, and both outcomes must

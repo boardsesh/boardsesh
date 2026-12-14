@@ -5,10 +5,8 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
-import { boardClimbAliases, boardClimbHolds, boardClimbStats, boardClimbs } from '../../schema/boards/unified.js';
-import { createStrictTable } from '../../moonboard/__tests__/fixture-tables.js';
+import { BOARD_FILE, fixtureUrl, withScratchDatabase } from './catalog-fixture.js';
 import { backfillMoonBoardRequiredSetIds, runMoonBoardCatalogImport, type CatalogImportLogger } from '../index.js';
-import type { MoonBoardCatalogFile } from '../catalog-helpers.js';
 import { acquireCatalogImportLock, releaseCatalogImportLock } from '../run-lock.js';
 
 /**
@@ -19,77 +17,7 @@ import { acquireCatalogImportLock, releaseCatalogImportLock } from '../run-lock.
  *   MIGRATION_REPLAY_DB_URL=postgres://postgres:password@localhost:5432/postgres \
  *     vp exec tsx --test src/moonboard-catalog/__tests__/import.integration.test.ts
  */
-const adminUrl = process.env.MIGRATION_REPLAY_DB_URL;
-
-/**
- * The fixture server with its port spelled out. A portless URL would let
- * setup follow PGPORT while the importer pins 5432, so the two could reach
- * different servers.
- */
-const fixtureUrl = adminUrl === undefined ? undefined : withExplicitPort(adminUrl);
-
-function withExplicitPort(raw: string): string {
-  const parsed = new URL(raw);
-  if (parsed.port === '') {
-    parsed.port = '5432';
-  }
-  return parsed.toString();
-}
-
 const silent: CatalogImportLogger = { info: () => {}, warn: () => {}, error: () => {} };
-
-const BOARD_FILE: MoonBoardCatalogFile = {
-  count: 1,
-  holdsetup: 21,
-  problems: [
-    {
-      id: 910001,
-      name: 'Library Dry Run',
-      setter: 'A Setter',
-      climbMethod: 'Any marked holds',
-      moves: 's~K1~|r~E10~|e~I18~',
-      holdsetup: 21,
-      dateInserted: '2023-11-23T18:00:15.227',
-      dateDeleted: null,
-      Active: true,
-      configurations: [
-        {
-          apiId: 1,
-          grade: '7A+',
-          userGrade: '7A',
-          userRating: 4,
-          configuration: '40°',
-          repeats: 10,
-          dateDeleted: null,
-        },
-      ],
-    },
-  ],
-};
-
-async function withScratchDatabase(run: (url: string) => Promise<void>): Promise<void> {
-  const admin = postgres(fixtureUrl!, { max: 1, onnotice: () => {} });
-  const databaseName = `bs_moonboard_catalog_lib_${process.pid}`;
-  try {
-    await admin.unsafe(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
-    await admin.unsafe(`CREATE DATABASE ${databaseName}`);
-    const url = new URL(fixtureUrl!);
-    url.pathname = `/${databaseName}`;
-    const setup = postgres(url.toString(), { max: 1, onnotice: () => {} });
-    try {
-      await setup.unsafe('CREATE TABLE users(id text PRIMARY KEY)');
-      for (const table of [boardClimbs, boardClimbStats, boardClimbHolds, boardClimbAliases]) {
-        await createStrictTable(setup, table);
-      }
-    } finally {
-      await setup.end();
-    }
-    await run(url.toString());
-  } finally {
-    await admin.unsafe(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
-    await admin.end();
-  }
-}
 
 function catalogDirectory(extraFiles: Record<string, string> = {}): { catalogDir: string; reportPath: string } {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'moonboard-catalog-lib-'));
@@ -123,7 +51,7 @@ function readReport(reportPath: string): unknown {
 
 void test(
   'a dry run through the packaged entry returns and writes the CLI report shape and commits nothing',
-  { skip: !adminUrl },
+  { skip: !fixtureUrl },
   async () => {
     await withScratchDatabase(async (url) => {
       const { catalogDir, reportPath } = catalogDirectory();
@@ -170,7 +98,7 @@ void test(
 
 void test(
   'a held lock reports lock-busy with a report, and overlapping runs never both import',
-  { skip: !adminUrl },
+  { skip: !fixtureUrl },
   async () => {
     await withScratchDatabase(async (url) => {
       const { catalogDir, reportPath } = catalogDirectory();
@@ -211,7 +139,7 @@ void test(
 
 void test(
   'an unreadable catalog directory still returns and writes a failed report',
-  { skip: !adminUrl || process.getuid?.() === 0 },
+  { skip: !fixtureUrl || process.getuid?.() === 0 },
   async () => {
     const { catalogDir, reportPath } = catalogDirectory();
     fs.chmodSync(catalogDir, 0o000);
@@ -234,7 +162,7 @@ void test(
 
 void test(
   'a later board failing keeps the committed board in the report and the inserted climbs',
-  { skip: !adminUrl },
+  { skip: !fixtureUrl },
   async () => {
     await withScratchDatabase(async (url) => {
       const { catalogDir } = catalogDirectory({ 'zz-broken.json': '{not json' });
@@ -269,7 +197,7 @@ void test(
   },
 );
 
-void test('the set-id backfill can be scoped to the climbs a run inserted', { skip: !adminUrl }, async () => {
+void test('the set-id backfill can be scoped to the climbs a run inserted', { skip: !fixtureUrl }, async () => {
   await withScratchDatabase(async (url) => {
     const { catalogDir } = catalogDirectory();
     const imported = await runMoonBoardCatalogImport({ catalogDir, dryRun: false, databaseUrl: url, logger: silent });
@@ -364,7 +292,7 @@ function conflictingQueryUrl(url: string): string {
 
 void test(
   'a missing or partial URL is refused instead of writing to the PG* database',
-  { skip: adminUrl ? false : 'MIGRATION_REPLAY_DB_URL not set' },
+  { skip: fixtureUrl ? false : 'MIGRATION_REPLAY_DB_URL not set' },
   async () => {
     await withScratchDatabase(async (url) => {
       const scratch = new URL(url);
