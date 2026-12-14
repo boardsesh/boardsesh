@@ -292,9 +292,10 @@ if (!report.dryRun && insertedClimbUuids.length > 0) {
 - Each call opens one connection of its own and closes it when done. It takes
   no client: the run lock lives on that session, and a shared pool would let a
   second run take the same lock.
-- `databaseUrl` must name its host and database. A missing, blank or partial URL
-  is refused (the import returns a `failed` report, the backfill throws). It is
-  never filled in from the `PG*` environment variables.
+- `databaseUrl` must name its host and database in the URL itself (not
+  `?host=` or `?dbname=`); a URL without a port means 5432. A missing, blank or
+  partial URL is refused (the import returns a `failed` report, the backfill
+  throws). Nothing is filled in from the `PG*` environment variables.
 - The library does not load `.env` files or force TLS. Put `sslmode` in the URL
   or pass `ssl`.
 - `batchSize` for the backfill must be from 1 to 10,000.

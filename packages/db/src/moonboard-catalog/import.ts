@@ -7,7 +7,7 @@ import { stageCatalogBatch } from './batch.js';
 import { buildExistingIndex, writeCatalogBoard } from './board-writes.js';
 import { HOLDSETUP_TO_LAYOUT, type MoonBoardCatalogFile } from './catalog-helpers.js';
 import type { CatalogImportLogger } from './logger.js';
-import { requireExplicitDatabaseUrl } from './database-url.js';
+import { resolveExplicitDatabaseTarget } from './database-url.js';
 import {
   buildCatalogRunReport,
   clearExistingCatalogReport,
@@ -79,8 +79,9 @@ const DRY_RUN_ROLLBACK = new Error('__dry_run_rollback__');
  * once, and Drizzle rewrites a borrowed client's codecs in place.
  *  - `databaseUrl`: a direct connection string. A function is called inside
  *    the run, so a failure to resolve the URL still produces a report.
- *    It must name its host and database: a missing, blank or partial URL is
- *    refused (a failed report) rather than filled from the PG* variables.
+ *    It must name its host and database; the port defaults to 5432. A
+ *    missing, blank or partial URL is refused (a failed report) rather than
+ *    filled from the PG* variables.
  *  - `ssl`: passed to postgres.js as is (the URL's `sslmode` works too).
  * Never point it at a transaction-pooling proxy.
  */
@@ -127,7 +128,7 @@ export type MoonBoardCatalogImportResult = {
 
 /** Opens the run's one connection, logging the target first exactly as the CLI always has. */
 function openConnection(options: MoonBoardCatalogDatabase, logger: CatalogImportLogger): postgres.Sql {
-  const databaseUrl = requireExplicitDatabaseUrl(
+  const { databaseUrl, port } = resolveExplicitDatabaseTarget(
     typeof options.databaseUrl === 'function' ? options.databaseUrl() : options.databaseUrl,
   );
   logger.info(`🔄 Importing MoonBoard catalog to: ${describeDatabaseHost(databaseUrl)}`);
@@ -138,6 +139,7 @@ function openConnection(options: MoonBoardCatalogDatabase, logger: CatalogImport
   // otherwise silently swap this connection out mid-run and drop the lock
   // with it. See run-lock.ts.
   return postgres(databaseUrl, {
+    port,
     max: 1,
     max_lifetime: null,
     ...(options.ssl === undefined ? {} : { ssl: options.ssl }),
