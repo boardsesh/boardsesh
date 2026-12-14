@@ -27,6 +27,7 @@ export type ProfileSummaryActions = {
   onOpenTopSend: (item: TopSendCardItem) => void;
   onSeeAllGrades?: () => void;
   onSeeAllDays?: () => void;
+  onSeeAllMonths?: () => void;
   onSeeAllLogbook?: () => void;
   onSeeAllSessions?: () => void;
   onOpenSession: (key: string) => void;
@@ -169,7 +170,13 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
           return summary.monthSeries.some((entry) => entry.sends > 0)
             ? {
                 key: sectionId,
-                node: <MonthBarsCard months={summary.monthSeries} selectedMonth={summary.focusMonth} />,
+                node: (
+                  <MonthBarsCard
+                    months={summary.monthSeries}
+                    selectedMonth={summary.focusMonth}
+                    onSeeAll={actions.onSeeAllMonths}
+                  />
+                ),
               }
             : null;
         case 'sessions':

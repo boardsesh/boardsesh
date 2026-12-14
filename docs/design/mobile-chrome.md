@@ -296,10 +296,13 @@ pinned on a fresh install), its store `logbookPinnedChipsStore` on the key `pinn
 its builder `src/components/you/logbook-capsules.ts` (`buildLogbookCapsules`, plus
 `buildLogbookFilterTokens` for the token row), locked by `logbook-capsules.test.ts`. Grade and Angle
 are `rail`s; Status, Stars, When, Board and Sort are `menu`s (When's "Custom…" command opens the
-sheet on the Custom window, scrolled to When; Board shows only with two or more logged boards); Setter is a `sheet`
+sheet on the Custom window, scrolled to When, and a Custom window of exactly one month or year reads
+"December 2026" or "2026"; Board shows only with two or more logged boards); Setter is a `sheet`
 capsule that pushes the setter picker; Benchmarks is a `toggle`. The Sort menu switches the key, and
 each option names what it gives ("Latest", "Name A–Z", "Most tries"); the order itself is in the
-sheet. The Logbook's own climb-name search is never a capsule, only a token.
+sheet. The Logbook's own climb-name search is never a capsule, only a token. On the Logbook screen
+the search is in the bar instead, so it is not a token there either, and a route scope's Board and
+When capsules join the row for that visit (`logbook-scope-pins.ts`) without touching the saved pins.
 
 **A new surface adds three things:** a catalog (the pinnable kinds, their order and the default
 pins), a store on its own storage key, and a pure builder that turns its filter state into

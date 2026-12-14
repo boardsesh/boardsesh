@@ -357,7 +357,9 @@
         "sends_one": "{{count}} Begehung",
         "sends_other": "{{count}} Begehungen",
         "days_one": "{{count}} Tag",
-        "days_other": "{{count}} Tage"
+        "days_other": "{{count}} Tage",
+        "flashes_one": "{{count}} Flash",
+        "flashes_other": "{{count}} Flashes"
       },
       "stats": {
         "sessions": "Sessions",
@@ -426,25 +428,41 @@
         "subline": "{{counts}}. Schwerste: {{hardest}}.",
         "sublineFlat": "{{counts}}.",
         "rowA11y_one": "{{grade}}, {{count}} Begehung",
-        "rowA11y_other": "{{grade}}, {{count}} Begehungen"
+        "rowA11y_other": "{{grade}}, {{count}} Begehungen",
+        "rowA11yFlashes": "{{grade}}, {{sends}}, {{flashes}}",
+        "legend": "Der umrandete Teil jedes Balkens: Flashes",
+        "anglesTitle": "Winkel",
+        "anglesHeadline": "Begehungen pro Board-Winkel",
+        "angleRowA11y": "{{angle}} Grad, {{sends}}"
       },
       "months": {
         "title": "Monat für Monat",
         "headline": "Stärkster Monat: {{month}}, {{sends}}",
         "subline": "Begehungen pro Monat",
         "barA11y": "{{month}}: {{sends}}",
-        "emptyA11y": "{{month}}: nichts eingetragen"
+        "emptyA11y": "{{month}}: nichts eingetragen",
+        "rowA11y": "{{month}}: {{sends}}, {{days}}",
+        "emptyRow": "Nichts eingetragen",
+        "detailSubline": "Begehungen und Klettertage pro Monat"
       },
       "days": {
         "title": "Klettertage",
         "headline": "{{days}} am Board im {{month}}",
-        "gridA11y": "{{month}}. Geklettert an: {{days}}."
+        "gridA11y": "{{month}}. Geklettert an: {{days}}.",
+        "weeksTitle": "Letzte 12 Wochen",
+        "monthHeadline": "{{days}} am Board",
+        "scopeLine": "{{days}} am Board · {{scope}}",
+        "weekReadout": "Woche ab {{date}}: {{sends}}, {{days}}"
       },
       "topSends": {
         "title": "Top-Begehungen",
         "meta": "{{angle}}° · {{date}}",
         "untitled": "Unbenannter Boulder",
-        "cardA11y": "{{name}}, {{grade}}, {{meta}}"
+        "cardA11y": "{{name}}, {{grade}}, {{meta}}",
+        "detailHeadline_one": "Deine Top-Begehung",
+        "detailHeadline_other": "Deine {{count}} Top-Begehungen",
+        "detailHeadlineOther_one": "Die Top-Begehung von {{name}}",
+        "detailHeadlineOther_other": "Die {{count}} Top-Begehungen von {{name}}"
       },
       "logbook": {
         "title": "Routenbuch",
@@ -459,6 +477,10 @@
       "edit": {
         "sections": "Bereiche bearbeiten",
         "description": "Wähle, was dein Profil zeigt und in welcher Reihenfolge."
+      },
+      "detail": {
+        "emptyTitle": "Noch nichts da",
+        "emptyBody": "Keine Begehungen in diesem Zeitraum. Wähle im Profil einen anderen Zeitraum."
       }
     }
   }

@@ -357,7 +357,9 @@
         "sends_one": "{{count}} encadene",
         "sends_other": "{{count}} encadenes",
         "days_one": "{{count}} día",
-        "days_other": "{{count}} días"
+        "days_other": "{{count}} días",
+        "flashes_one": "{{count}} flash",
+        "flashes_other": "{{count}} flashes"
       },
       "stats": {
         "sessions": "Sesiones",
@@ -426,25 +428,41 @@
         "subline": "{{counts}}. Más duro: {{hardest}}.",
         "sublineFlat": "{{counts}}.",
         "rowA11y_one": "{{grade}}, {{count}} encadene",
-        "rowA11y_other": "{{grade}}, {{count}} encadenes"
+        "rowA11y_other": "{{grade}}, {{count}} encadenes",
+        "rowA11yFlashes": "{{grade}}, {{sends}}, {{flashes}}",
+        "legend": "La parte con borde de cada barra son flashes",
+        "anglesTitle": "Ángulos",
+        "anglesHeadline": "Encadenes por ángulo del plafón",
+        "angleRowA11y": "{{angle}} grados, {{sends}}"
       },
       "months": {
         "title": "Mes a mes",
         "headline": "Mes más activo: {{month}}, {{sends}}",
         "subline": "Encadenes por mes",
         "barA11y": "{{month}}: {{sends}}",
-        "emptyA11y": "{{month}}: nada registrado"
+        "emptyA11y": "{{month}}: nada registrado",
+        "rowA11y": "{{month}}: {{sends}}, {{days}}",
+        "emptyRow": "Nada registrado",
+        "detailSubline": "Encadenes y días de escalada por mes"
       },
       "days": {
         "title": "Días de escalada",
         "headline": "{{days}} en el plafón en {{month}}",
-        "gridA11y": "{{month}}. Días escalados: {{days}}."
+        "gridA11y": "{{month}}. Días escalados: {{days}}.",
+        "weeksTitle": "Últimas 12 semanas",
+        "monthHeadline": "{{days}} en el plafón",
+        "scopeLine": "{{days}} en el plafón · {{scope}}",
+        "weekReadout": "Semana del {{date}}: {{sends}}, {{days}}"
       },
       "topSends": {
         "title": "Mejores encadenes",
         "meta": "{{angle}}° · {{date}}",
         "untitled": "Bloque sin nombre",
-        "cardA11y": "{{name}}, {{grade}}, {{meta}}"
+        "cardA11y": "{{name}}, {{grade}}, {{meta}}",
+        "detailHeadline_one": "Tu mejor encadene",
+        "detailHeadline_other": "Tus {{count}} mejores encadenes",
+        "detailHeadlineOther_one": "El mejor encadene de {{name}}",
+        "detailHeadlineOther_other": "Los {{count}} mejores encadenes de {{name}}"
       },
       "logbook": {
         "title": "Historial",
@@ -459,6 +477,10 @@
       "edit": {
         "sections": "Editar secciones",
         "description": "Elige qué muestra tu perfil y en qué orden."
+      },
+      "detail": {
+        "emptyTitle": "Aún no hay nada",
+        "emptyBody": "No hay encadenes en este periodo. Elige otro periodo en el perfil."
       }
     }
   }

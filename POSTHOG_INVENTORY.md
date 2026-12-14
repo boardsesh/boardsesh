@@ -785,14 +785,21 @@ PostHog dashboards or person properties.
 
 ## Logbook search and filters (mobile, #6363)
 
-Three events from `packages/mobile/src/components/you/LogbookTab.tsx`. None carries the typed
-text, a grade, a date or a setter name.
+Three events from `packages/mobile/src/components/you/use-logbook-filters.ts` and one from
+`packages/mobile/src/components/you/LogbookScreen.tsx`, all built by
+`packages/shared/analytics/src/logbook-events.ts`. None carries the typed text, a grade, a date, a
+setter name or a user id.
 
 | Event | Properties | When |
 | --- | --- | --- |
-| `Logbook Searched` | `length` | 300 ms after the last keystroke in the filter sheet's Climb name field, when the term isn't empty |
-| `Logbook Filter Changed` | `fields` (sorted, comma-joined field names; `reset` from the sheet's Reset, `all` from the empty state's Clear filters), `surface` (`capsule` / `rail` / `sheet` / `token` / `setter_picker` / `empty_state`) | Every committed filter change |
-| `Logbook Sort Changed` | `preset` (`recent` / `hardest` / `easiest` / `custom`), `sortKey`, `direction`, `surface` (`capsule` / `sheet` / `token`) | Every committed sort change |
+| `Logbook Opened` | `source` (`profile_card` / `profile_bar` / `deep_link` / `other`), `own` | Once per mount of the Logbook screen (#8682), whatever filters it opened on; `other` when the route names no valid source |
+| `Logbook Searched` | `length`, `own` | 300 ms after the last keystroke in the filter sheet's Climb name field (the Logbook screen: its header search bar), when the term isn't empty |
+| `Logbook Filter Changed` | `fields` (sorted, comma-joined field names; `reset` from the sheet's Reset, `all` from the empty state's Clear filters), `surface` (`capsule` / `rail` / `sheet` / `token` / `setter_picker` / `empty_state`), `own` | Every committed filter change |
+| `Logbook Sort Changed` | `preset` (`recent` / `hardest` / `easiest` / `custom`), `sortKey`, `direction`, `surface` (`capsule` / `sheet` / `token`), `own` | Every committed sort change |
+
+`own` (#8682) is `true` when the viewer owns the logbook (the Profile tab, or their own public
+profile page) and `false` on another climber's, matching `own` on the Profile events. Events from
+builds before it carry no `own`.
 
 `surface` is new with the capsule row; events from older builds have only `fields` (Filter Changed)
 or only `preset` (Sort Changed). The sheet applies live, so each tap in it is its own event; there is no
@@ -832,10 +839,10 @@ while the `profile-summary` flag is on. None carries a climb, a name, a month, a
 | Event | Properties | When |
 | --- | --- | --- |
 | `Profile Scope Changed` | `period` (`month` / `year` / `allTime`), `board_filter` (a board type is picked), `own` | A row in the hero's scope pop-up that changes what is asked for. Picking the row already asked for fires nothing |
-| `Logbook Opened` | `source` (`profile_card` here; the Logbook adds `profile_bar` / `deep_link` / `other`), `own` | See all on the Logbook card |
+| `Logbook Opened` | `source` (`profile_card` here; the Logbook adds `profile_bar` / `deep_link` / `other`), `own` | See all on the Logbook card, or a month row on Month by month (own profile) |
 | `Import Hint` | `action` (`shown` / `opened` / `dismissed`) | The Profile's copy of Progress's "Sent on {Brand} before Boardsesh?" card (needs `logbook-import-onboarding`): `shown` once per Profile mount while it is up; `opened` on a tap on the card, which opens Bring your logbook; `dismissed` on its ✕, which also hides it on Progress. The Progress copy sends nothing |
 | `Profile Sections Edited` | `hidden_count` (sections hidden after the edit), `reordered` | Once when Edit sections closes, only if the layout differs from when it opened |
-| `Profile Section Tapped` | `section` (`topSends` / `sessions` / `social`), `own` | A top send, a session row or See all on Sessions, or the followers line |
+| `Profile Section Tapped` | `section` (`topSends` / `sessions` / `social` / `grades` / `climbingDays` / `months`), `own` | A top send, a session row, the followers line, or See all on Sessions, Top sends, Grades, Climbing days or Month by month (the four that open a detail screen) |
 | `Recap Played` | `kind` (`full` / `soFar`), `pages_viewed` (distinct pages shown), `completed` (the closing page was reached) | Once when the monthly recap story closes: close button, swipe down or Android back. Own profile only |
 | `Recap Shared` | `kind` (`full` / `soFar`), `outcome` (`opened` / `shared` / `dismissed` / `failed`) | Once per tap on Share in the recap. The native image share sheet cannot say whether anything was sent, so the app sends `opened` when it came up; the browser app's Web Share sends `shared` or `dismissed`. `failed`: the link, the download or the sheet failed |
 

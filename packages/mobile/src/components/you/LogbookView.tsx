@@ -1,4 +1,3 @@
-import type { AscentFeedItem } from '@boardsesh/graphql/operations';
 import type { LogbookListRow } from '@boardsesh/logbook';
 import { FlashList, type FlashListProps } from '@shopify/flash-list';
 import type { ReactNode } from 'react';
@@ -16,7 +15,7 @@ import { OfflineStateView } from '../OfflineStateView';
 import { PressableSurface } from '../PressableSurface';
 import { ReadableColumn } from '../ReadableColumn';
 import { Text } from '../Text';
-export type LogbookGroupUnit = AscentFeedItem & { wall?: string; groupTries?: number; groupItems?: AscentFeedItem[] };
+import type { LogbookGroupUnit } from './logbook-list-rows';
 export type LogbookViewProps = {
   userId?: string;
   viewerIsOwner: boolean;
@@ -278,21 +277,6 @@ const styles = StyleSheet.create({
   unmeasuredContent: { opacity: 0 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   footer: { paddingVertical: spacing[5], alignItems: 'center' },
-  // The capsule row and the rails pad their own 16pt gutter and scroll out to
-  // the column's edge, so the block itself has no side padding.
-  controls: {
-    paddingBottom: spacing[1],
-  },
-  heading: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    gap: spacing[2],
-    paddingHorizontal: spacing[4],
-    paddingTop: spacing[2],
-    paddingBottom: spacing[1],
-  },
   errorContainer: {
     flex: 1,
     alignItems: 'center',

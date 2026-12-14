@@ -9,7 +9,6 @@ import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import type { ScrollEdgeBackdrop } from '../../hooks/use-scroll-edge-backdrop';
 import { nowMs } from '../../lib/clock';
 import { usePublicProfile } from '../../lib/graphql/hooks/use-social';
-import { openClimbInPlayDrawer } from '../../lib/open-climb-in-play-drawer';
 import { PROFILE_SECTIONS, useProfileSectionLayout, visibleProfileSections } from '../../lib/profile-sections';
 import {
   isSameProfileScope,
@@ -23,9 +22,9 @@ import {
   trackProfileScopeChanged,
   trackProfileSectionTapped,
 } from '../../lib/profile-summary/profile-summary-analytics';
+import { profileLogbookHref } from '../../lib/profile-summary/logbook-href';
 import { useProfileSummary } from '../../lib/profile-summary/use-profile-summary';
 import { useScopedRouter } from '../../lib/routing/scoped-navigation';
-import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { ProfileBetaShelf } from '../you/ProfileBetaShelf';
 import { ProfilePlaylistsShelf } from '../you/ProfilePlaylistsShelf';
 import { FollowButton } from '../you/PublicProfileHeaderBlock';
@@ -33,7 +32,8 @@ import { selectionFromRequest } from './profile-scope-menu';
 import { ProfileScreenView, type ProfileScreenBody } from './ProfileScreenView';
 import { ProfileSectionsSheet } from './ProfileSectionsSheet';
 import type { ProfileSummaryActions, ProfileSummaryShelves } from './ProfileSummaryContent';
-import type { TopSendCardItem } from './TopSendsShelf';
+import { useOpenProfileDetail } from './use-open-profile-detail';
+import { useOpenTopSend } from './use-open-top-send';
 import { useProfileImportHint } from './use-profile-import-hint';
 import { useProfilePreviews } from './use-profile-previews';
 import { useProfileScopeMenu } from './use-profile-scope-menu';
@@ -64,7 +64,6 @@ export const ProfileScreen = memo(function ProfileScreen({
 }: ProfileScreenProps) {
   const { t } = useTranslation('you');
   const router = useScopedRouter();
-  const { openPlayDrawer } = useDrawerHost();
   const nativeRootHeader = useNativeRootHeader();
   const { scrollBottomPadding } = useBottomChromeMetrics();
   const onScroll = useHideOnScroll(scrollEdge?.listProps.onScroll);
@@ -76,6 +75,8 @@ export const ProfileScreen = memo(function ProfileScreen({
     scope,
     mode,
   });
+  const openDetail = useOpenProfileDetail({ userId, scope, mode });
+  const openTopSend = useOpenTopSend(mode);
   const calendar = useMemo(() => createLocalCalendar(timeZone), [timeZone]);
   const today = calendar.dateOf(nowMs());
   const currentMonth = today.slice(0, 7);
@@ -135,6 +136,7 @@ export const ProfileScreen = memo(function ProfileScreen({
     onSelect: selectScope,
   });
 
+  const logbookHref = userId ? profileLogbookHref({ userId, own: isSelf }) : null;
   const [editOpen, setEditOpen] = useState(false);
   const mountEditSheet = useMountedOnFirstOpen(editOpen);
   const closeEdit = useCallback(() => setEditOpen(false), []);
@@ -150,29 +152,16 @@ export const ProfileScreen = memo(function ProfileScreen({
           router.push({ pathname: '/users/connections', params: { userId, mode: 'followers' } });
         }
       },
-      onOpenTopSend: (item: TopSendCardItem) => {
-        if (item.layoutId === null) {
-          return;
-        }
-        trackProfileSectionTapped('topSends', mode);
-        openClimbInPlayDrawer(
-          {
-            kind: 'ref',
-            climbUuid: item.climbUuid,
-            boardType: item.boardType,
-            layoutId: item.layoutId,
-            angle: item.angle,
-            sizeId: item.sizeId,
-            setIds: item.setIds,
-          },
-          { openPlayDrawer, router },
-        );
-      },
+      onOpenTopSend: openTopSend,
+      onSeeAllTopSends: () => openDetail('top-sends'),
+      onSeeAllGrades: () => openDetail('grades'),
+      onSeeAllDays: () => openDetail('climbing-days'),
+      onSeeAllMonths: () => openDetail('months'),
       // The full Logbook and Sessions sit on pushed screens in this tab's stack.
-      onSeeAllLogbook: isSelf
+      onSeeAllLogbook: logbookHref
         ? () => {
             trackLogbookOpenedFromProfile(mode);
-            router.push('/profile/logbook');
+            router.push(logbookHref);
           }
         : undefined,
       onSeeAllSessions: isSelf
@@ -195,7 +184,7 @@ export const ProfileScreen = memo(function ProfileScreen({
       onDismissImportHint: onDismiss,
       onEditSections: () => setEditOpen(true),
     }),
-    [mode, isSelf, followers, following, userId, router, openPlayDrawer, onImport, onDismiss],
+    [mode, isSelf, followers, following, userId, router, logbookHref, openTopSend, openDetail, onImport, onDismiss],
   );
 
   const shelves = useMemo<ProfileSummaryShelves>(

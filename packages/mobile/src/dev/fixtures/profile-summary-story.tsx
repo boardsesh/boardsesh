@@ -42,11 +42,15 @@ const VISIBLE_CARDS = 2;
 const noop = () => {};
 const STORY_MONTH = PROFILE_STORY_TODAY.slice(0, 7);
 const READY: ProfileStoryBody = { kind: 'ready' };
-// What ProfileScreen wires today: no See all on top sends, grades or days yet. Logbook, Sessions
-// and the recap open from your own profile only.
+// What ProfileScreen wires today. The four cards that open a detail screen have See all on every
+// profile; Logbook, Sessions and the recap open from your own profile only.
 const OTHER_ACTIONS: Omit<ProfileSummaryActions, 'onDismissImportHint'> = {
   onSocialPress: noop,
   onOpenTopSend: noop,
+  onSeeAllTopSends: noop,
+  onSeeAllGrades: noop,
+  onSeeAllDays: noop,
+  onSeeAllMonths: noop,
   onOpenSession: noop,
   onImport: noop,
   onEditSections: noop,
@@ -59,7 +63,7 @@ const OWN_ACTIONS: Omit<ProfileSummaryActions, 'onDismissImportHint'> = {
 };
 
 /** A top-sends thumbnail that reports ready once every card has painted its board art. */
-function useReadyThumbnail(count: number, { onReady, onError }: StoryRenderControls) {
+export function useReadyThumbnail(count: number, { onReady, onError }: StoryRenderControls) {
   const shown = useRef(new Set<string>());
   useEffect(() => {
     if (count === 0) {

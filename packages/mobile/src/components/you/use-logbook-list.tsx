@@ -1,0 +1,147 @@
+// What every Logbook list shares, whether it sits in the Profile tab or on the
+// Logbook screen: how a row draws, what a tap on it does (the climb opens
+// playing from this logbook) and the sheets the rows and capsules open (edit,
+// the day-entries chooser, filters).
+
+import type { AscentFeedItem } from '@boardsesh/graphql/operations';
+import type { LogbookListRow } from '@boardsesh/logbook';
+import { useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useWindowDimensions } from 'react-native';
+import { useTickListActivation } from '../../lib/playlists/use-tick-list-activation';
+import { LogbookDayDivider, LogbookWallSubDivider } from './LogbookDayDivider';
+import { LogbookEditSheet } from './LogbookEditSheet';
+import { LogbookEntryChooserSheet } from './LogbookEntryChooserSheet';
+import { LogbookFilterSheet } from './LogbookFilterSheet';
+import { LogbookRow } from './LogbookRow';
+import type { LogbookGroupUnit } from './logbook-list-rows';
+import type { LogbookBoardOption } from './use-logbook-board-options';
+import { useLogbookEntryActions } from './use-logbook-entry-actions';
+import type { LogbookFeed } from './use-logbook-feed';
+import type { LogbookFilterSurfaces } from './use-logbook-filter-surfaces';
+import type { LogbookFilters } from './use-logbook-filters';
+import type { LogbookGradeScale } from './use-logbook-grade-scale';
+
+export type UseLogbookListOptions = {
+  userId: string | undefined;
+  /** Edit, delete and their swipes are the owner's; another climber's rows open read-only. */
+  viewerIsOwner: boolean;
+  logbookFilters: LogbookFilters;
+  surfaces: LogbookFilterSurfaces;
+  logbookFeed: LogbookFeed;
+  gradeScale: LogbookGradeScale;
+  boardOptions: readonly LogbookBoardOption[];
+  /** Local midnight of today (`useToday`): the latest day the sheet's date rows offer. */
+  today: Date;
+  /** The filter sheet's climb-name field. Off on the Logbook screen, whose search is in the bar. */
+  sheetNameField: boolean;
+};
+
+export function useLogbookList({
+  userId,
+  viewerIsOwner,
+  logbookFilters,
+  surfaces,
+  logbookFeed,
+  gradeScale,
+  boardOptions,
+  today,
+  sheetNameField,
+}: UseLogbookListOptions) {
+  const { t: tSession } = useTranslation('session');
+  // One dimension subscription for the whole list; rows take fontScale as a prop.
+  const { fontScale } = useWindowDimensions();
+  const { feed, entryRows } = logbookFeed;
+
+  // Tap → the climb opens playing from this logbook (own and another climber's
+  // alike, issue #6665): swipes walk the rows on screen, in their order, and
+  // page on through the feed. Driving the wall decides whether it goes up or
+  // opens as a preview.
+  const handleActivate = useTickListActivation<AscentFeedItem>({
+    sourceId: `logbook:${userId ?? ''}`,
+    label: tSession('playView.track.logbook'),
+    rows: entryRows,
+    hasMore: feed.hasNextPage ?? false,
+    loadMore: logbookFeed.loadMoreEntries,
+    listKey: logbookFeed.listKey,
+  });
+  const {
+    editSheetRef,
+    editAscent,
+    closeEditSheet,
+    chooser,
+    chooserEmptied,
+    visibleChooserEntries,
+    closeChooser,
+    handleChooserPick,
+    handleChooserDeleteAll,
+    handleEdit,
+    handleDeleteRequest,
+    handleOpenActions,
+  } = useLogbookEntryActions({ viewerIsOwner });
+
+  const renderItem = useCallback(
+    ({ item: row }: { item: LogbookListRow<LogbookGroupUnit> }) => {
+      if (row.type === 'divider') {
+        // The divider owns its "now" clock (focus-refreshed) so this callback's
+        // identity survives tab focus — a `now` dep here would re-render every
+        // climb row for a value only dividers read.
+        return <LogbookDayDivider dayStartMs={row.dayStartMs} stats={row.stats} wallLabel={row.wallLabel} />;
+      }
+      if (row.type === 'subdivider') {
+        return <LogbookWallSubDivider wallLabel={row.wallLabel} />;
+      }
+      return (
+        <LogbookRow
+          ascent={row.item}
+          groupTries={row.item.groupTries}
+          showBoardInMeta={!row.wallCovered}
+          fontScale={fontScale}
+          onActivate={handleActivate}
+          onOpenActions={handleOpenActions}
+          onEdit={viewerIsOwner ? handleEdit : undefined}
+          onDeleteRequest={viewerIsOwner ? handleDeleteRequest : undefined}
+        />
+      );
+    },
+    [handleActivate, handleOpenActions, handleEdit, handleDeleteRequest, viewerIsOwner, fontScale],
+  );
+
+  const { filters, sort, name } = logbookFilters;
+  const overlays = (
+    <>
+      {viewerIsOwner ? <LogbookEditSheet sheetRef={editSheetRef} ascent={editAscent} onClose={closeEditSheet} /> : null}
+      {chooser && !chooserEmptied ? (
+        <LogbookEntryChooserSheet
+          entries={visibleChooserEntries}
+          intent={chooser.intent}
+          onPick={handleChooserPick}
+          onDeleteAll={handleChooserDeleteAll}
+          onDismiss={closeChooser}
+        />
+      ) : null}
+      {surfaces.filterSheetOpen ? (
+        <LogbookFilterSheet
+          onDismiss={surfaces.handleCloseFilters}
+          filters={filters}
+          sort={sort}
+          name={name}
+          viewerIsOwner={viewerIsOwner}
+          grades={gradeScale.grades}
+          boardOptions={boardOptions}
+          matchCount={logbookFeed.matchCount}
+          today={today}
+          onChangeFilters={logbookFilters.handleSheetFilters}
+          onChangeSort={logbookFilters.handleSheetSort}
+          onNameChange={sheetNameField ? logbookFilters.handleNameChange : undefined}
+          onClearName={sheetNameField ? logbookFilters.clearName : undefined}
+          onReset={logbookFilters.handleReset}
+          onOpenSetters={surfaces.handleOpenSetters}
+          initialSection={surfaces.sheetSection}
+        />
+      ) : null}
+    </>
+  );
+
+  return { renderItem, overlays };
+}

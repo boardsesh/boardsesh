@@ -357,7 +357,9 @@
         "sends_one": "{{count}} 次完攀",
         "sends_other": "{{count}} 次完攀",
         "days_one": "{{count}} 天",
-        "days_other": "{{count}} 天"
+        "days_other": "{{count}} 天",
+        "flashes_one": "{{count}} 次 Flash",
+        "flashes_other": "{{count}} 次 Flash"
       },
       "stats": {
         "sessions": "攀爬活动",
@@ -426,25 +428,41 @@
         "subline": "{{counts}}。最高 {{hardest}}。",
         "sublineFlat": "{{counts}}。",
         "rowA11y_one": "{{grade}}，{{count}} 次完攀",
-        "rowA11y_other": "{{grade}}，{{count}} 次完攀"
+        "rowA11y_other": "{{grade}}，{{count}} 次完攀",
+        "rowA11yFlashes": "{{grade}}，{{sends}}，{{flashes}}",
+        "legend": "条形中带边框的部分是 Flash",
+        "anglesTitle": "角度",
+        "anglesHeadline": "按训练板角度统计完攀数",
+        "angleRowA11y": "{{angle}} 度，{{sends}}"
       },
       "months": {
         "title": "逐月",
         "headline": "最活跃的月份：{{month}}，{{sends}}",
         "subline": "每月完攀数",
         "barA11y": "{{month}}：{{sends}}",
-        "emptyA11y": "{{month}}：没有记录"
+        "emptyA11y": "{{month}}：没有记录",
+        "rowA11y": "{{month}}：{{sends}}，{{days}}",
+        "emptyRow": "没有记录",
+        "detailSubline": "每月的完攀数和攀爬天数"
       },
       "days": {
         "title": "攀爬天数",
         "headline": "{{month}}在训练板上 {{days}}",
-        "gridA11y": "{{month}}。攀爬日：{{days}}。"
+        "gridA11y": "{{month}}。攀爬日：{{days}}。",
+        "weeksTitle": "最近 12 周",
+        "monthHeadline": "在训练板上 {{days}}",
+        "scopeLine": "在训练板上 {{days}} · {{scope}}",
+        "weekReadout": "{{date}} 起的一周：{{sends}}，{{days}}"
       },
       "topSends": {
         "title": "最佳完攀",
         "meta": "{{angle}}° · {{date}}",
         "untitled": "未命名线路",
-        "cardA11y": "{{name}}，{{grade}}，{{meta}}"
+        "cardA11y": "{{name}}，{{grade}}，{{meta}}",
+        "detailHeadline_one": "你的最佳完攀",
+        "detailHeadline_other": "你的 {{count}} 条最佳完攀",
+        "detailHeadlineOther_one": "{{name}} 的最佳完攀",
+        "detailHeadlineOther_other": "{{name}} 的 {{count}} 条最佳完攀"
       },
       "logbook": {
         "title": "攀爬记录",
@@ -459,6 +477,10 @@
       "edit": {
         "sections": "编辑板块",
         "description": "选择个人主页显示的内容及顺序。"
+      },
+      "detail": {
+        "emptyTitle": "这里还没有内容",
+        "emptyBody": "这个时间范围内没有完攀。请回到个人资料选择其他时间范围。"
       }
     }
   }

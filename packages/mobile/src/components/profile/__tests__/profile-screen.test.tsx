@@ -26,6 +26,7 @@ const screen = vi.hoisted(() => ({
   tracked: [] as Array<[string, Record<string, unknown> | undefined]>,
   auroraAsked: 0,
   pushed: [] as unknown[],
+  details: [] as unknown[],
 }));
 
 function operationName(document: unknown): string {
@@ -114,7 +115,12 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios', select: (choices: { ios?: unknown; default?: unknown }) => choices.ios ?? choices.default },
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
+  // The detail screen's theme tokens read these at import.
+  PlatformColor: (name: string) => name,
+  DynamicColorIOS: (colors: { dark: string }) => colors.dark,
+  PixelRatio: { get: () => 3, getFontScale: () => 1, roundToNearestPixel: (value: number) => value },
   View: () => null,
+  ScrollView: () => null,
 }));
 vi.mock('../../../hooks/use-bottom-chrome-metrics', () => ({
   useBottomChromeMetrics: () => ({ scrollBottomPadding: 0 }),
@@ -147,6 +153,14 @@ vi.mock('../use-profile-scope-menu', () => ({
     return { label: 'scope', accessibilityLabel: 'scope', actions: [], onSelectIndex: () => {} };
   },
 }));
+vi.mock('../detail/ProfileDetailView', () => ({
+  ProfileDetailView: (props: unknown) => {
+    screen.details.push(props);
+    return null;
+  },
+}));
+vi.mock('../detail/ProfileDetailSkeleton', () => ({ ProfileDetailSkeleton: () => null }));
+vi.mock('../../OfflineStateView', () => ({ OfflineStateView: () => null }));
 vi.mock('../ProfileScreenView', () => ({
   ProfileScreenView: ({ body }: { body: unknown }) => {
     screen.bodies.push(body);
@@ -156,8 +170,20 @@ vi.mock('../ProfileScreenView', () => ({
 
 import { onlineManager } from '@tanstack/react-query';
 import { profileSectionsStore } from '../../../lib/profile-sections';
-import { resetProfileScopes } from '../../../lib/profile-scope-store';
+import {
+  DEFAULT_PROFILE_SCOPE,
+  profileScopeKey,
+  resetProfileScopes,
+  setProfileScope,
+  type ProfileScopeRequest,
+} from '../../../lib/profile-scope-store';
 import { clearProfileSummaryCache } from '../../../lib/profile-summary/cache';
+import {
+  parseProfileDetailKind,
+  parseProfileDetailScope,
+  type ProfileDetailRouteParams,
+} from '../../../lib/profile-summary/detail-route';
+import { ProfileDetailScreen } from '../detail/ProfileDetailScreen';
 import { ProfileScreen } from '../ProfileScreen';
 
 const lastBody = () => screen.bodies.at(-1) as ProfileScreenBody;
@@ -170,12 +196,14 @@ const readyContent = () => {
 };
 const menuInput = () => screen.menu as UseProfileScopeMenuInput;
 
-function renderScreen(mode: 'self' | 'other' = 'self') {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, networkMode: 'offlineFirst' } } });
+function renderScreen(
+  mode: 'self' | 'other' = 'self',
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, networkMode: 'offlineFirst' } } }),
+) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  return render(<ProfileScreen userId="climber-1" mode={mode} topInset={0} />, { wrapper });
+  return { ...render(<ProfileScreen userId="climber-1" mode={mode} topInset={0} />, { wrapper }), wrapper };
 }
 
 beforeEach(() => {
@@ -189,6 +217,7 @@ beforeEach(() => {
   screen.tracked = [];
   screen.auroraAsked = 0;
   screen.pushed = [];
+  screen.details = [];
   onlineManager.setOnline(true);
   resetProfileScopes();
   clearProfileSummaryCache();
@@ -237,6 +266,54 @@ describe('ProfileScreen', () => {
 
     await waitFor(() => expect(lastBody().kind).toBe('ready'));
     expect([...server.calls].sort()).toEqual(['GetProfileSummary', 'GetPublicProfile']);
+  });
+
+  it.each<[string, ProfileScopeRequest]>([
+    ['this month', DEFAULT_PROFILE_SCOPE],
+    ['a past month on one layout', { period: 'month', month: '2026-10', year: null, boardType: 'kilter', layoutId: 1 }],
+    ['a year on one board', { period: 'year', month: null, year: 2025, boardType: 'tension', layoutId: null }],
+    ['all time', { period: 'allTime', month: null, year: null, boardType: null, layoutId: null }],
+  ])("opens each detail screen on %s from the Profile's own cache entry, with no request", async (_name, scope) => {
+    setProfileScope(profileScopeKey('self', 'climber-1'), scope);
+    // The app's query defaults: an answer stays fresh for five minutes.
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, networkMode: 'offlineFirst', staleTime: 5 * 60 * 1000 } },
+    });
+    const { wrapper } = renderScreen('self', client);
+    await waitFor(() => expect(lastBody().kind).toBe('ready'));
+    const summaryRequests = () => server.calls.filter((call) => call === 'GetProfileSummary').length;
+    expect(summaryRequests()).toBe(1);
+
+    const { actions } = readyContent();
+    for (const open of [
+      actions.onSeeAllGrades,
+      actions.onSeeAllDays,
+      actions.onSeeAllMonths,
+      actions.onSeeAllTopSends,
+    ]) {
+      open?.();
+    }
+    const hrefs = screen.pushed as Array<{ pathname: string; params: ProfileDetailRouteParams }>;
+    expect(hrefs.map((href) => href.params.kind)).toEqual(['grades', 'climbing-days', 'months', 'top-sends']);
+
+    // The pushed screen reads its scope back from the route's string params.
+    for (const { params } of hrefs) {
+      const kind = parseProfileDetailKind(params.kind);
+      const parsed = parseProfileDetailScope(params);
+      expect(parsed).toEqual(scope);
+      if (kind) {
+        render(<ProfileDetailScreen kind={kind} userId="climber-1" mode="self" scope={parsed} />, { wrapper });
+      }
+    }
+    await waitFor(() => expect(screen.details).toHaveLength(4));
+    expect(summaryRequests()).toBe(1);
+  });
+
+  it('opens your own full logbook from the Logbook card', async () => {
+    renderScreen();
+    await waitFor(() => expect(lastBody().kind).toBe('ready'));
+    readyContent().actions.onSeeAllLogbook?.();
+    expect(screen.pushed).toEqual(['/profile/logbook']);
   });
 
   it('asks for linked board accounts only when nothing was imported', async () => {

@@ -4,6 +4,7 @@ import {
   importHintEvent,
   logbookOpenedFromProfile,
   PROFILE_SUMMARY_EVENTS,
+  PROFILE_SUMMARY_TAP_SECTIONS,
   profileScopeChanged,
   profileSectionTapped,
   profileSectionsEdited,
@@ -12,11 +13,10 @@ import {
 } from '../profile-summary-events';
 
 describe('profile summary events', () => {
-  it('never reuses a shared event name', () => {
+  it('reuses no shared event name but Logbook Opened, which the Logbook screen sends too', () => {
     const shared = new Set<string>(Object.values(SHARED_EVENTS));
-    for (const name of Object.values(PROFILE_SUMMARY_EVENTS)) {
-      expect(shared.has(name)).toBe(false);
-    }
+    const reused = Object.values(PROFILE_SUMMARY_EVENTS).filter((name) => shared.has(name));
+    expect(reused).toEqual([SHARED_EVENTS.LogbookOpened]);
   });
 
   it('builds snake_case properties with ids and booleans only', () => {
@@ -38,6 +38,18 @@ describe('profile summary events', () => {
       name: 'Profile Section Tapped',
       properties: { section: 'topSends', own: false },
     });
+    // The three cards that open a detail screen report by their own section id.
+    for (const section of ['grades', 'climbingDays', 'months'] as const) {
+      expect(profileSectionTapped({ section, own: true }).properties).toEqual({ section, own: true });
+    }
+    expect(PROFILE_SUMMARY_TAP_SECTIONS).toEqual([
+      'topSends',
+      'sessions',
+      'social',
+      'grades',
+      'climbingDays',
+      'months',
+    ]);
   });
 
   it('describes a recap with its kind and counts only: no month, climb or user', () => {

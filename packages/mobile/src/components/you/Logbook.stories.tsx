@@ -20,7 +20,8 @@ import { UserAvatarToolbarActionView } from '../user-drawer/UserAvatarToolbarAct
 import { LogbookChipRow } from './LogbookChipRow';
 import { LogbookDayDividerView, LogbookWallSubDivider } from './LogbookDayDividerView';
 import { LogbookRowView, type LogbookRowViewProps } from './LogbookRowView';
-import { LogbookView, type LogbookGroupUnit } from './LogbookView';
+import type { LogbookGroupUnit } from './logbook-list-rows';
+import { LogbookView } from './LogbookView';
 import { ProfileTopChromeView } from './ProfileTopChromeView';
 const noop = () => {};
 const formatStoryGrade = (grade: string | null | undefined, board?: string | null) =>
