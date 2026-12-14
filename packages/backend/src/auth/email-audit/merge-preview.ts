@@ -13,8 +13,9 @@ export const MERGE_PREVIEW_LIMITATIONS = Object.freeze([
 
 export function buildAccountEmailMergePreview(evidence: CollectedEvidence, conflicts: MergeConflictFacts) {
   const { worksheet } = buildAccountEmailEvidence(evidence);
-  if (Object.values(worksheet.summary.checks).some((passed) => !passed))
+  if (Object.values(worksheet.summary.checks).some((passed) => !passed)) {
     throw new Error('Merge preview requires reconciled evidence.');
+  }
   const groups = worksheet.groups.map((group) => {
     const uniqueCollisions = conflicts.uniqueIndexes.flatMap((index) =>
       index.collisions

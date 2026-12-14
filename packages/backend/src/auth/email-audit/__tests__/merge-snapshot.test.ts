@@ -95,8 +95,9 @@ describe('read-only account merge snapshot', () => {
     await client`INSERT INTO users(id,email,name) VALUES ('first','Case@example.test','First-private-merge-7430'), ('second','case@example.test','Second-private-merge-7430'), ('outsider','other@example.test','Other')`;
     await client`INSERT INTO user_credentials(user_id,password_hash) VALUES ('first','secret-canary-not-a-hash'), ('second','secret-canary-not-a-hash')`;
     await client`INSERT INTO user_credentials(user_id,password_hash) VALUES ('outsider','secret-canary-not-a-hash')`;
-    for (const [index, userId] of FIXED_SYSTEM_ACCOUNT_IDS.entries())
+    for (const [index, userId] of FIXED_SYSTEM_ACCOUNT_IDS.entries()) {
       await client`INSERT INTO users(id,email) VALUES (${userId},${`system-${index}@example.test`})`;
+    }
     await client`INSERT INTO user_profiles(user_id,display_name) VALUES ('first','First-private-merge-7430'),('second','Second-private-merge-7430')`;
     await client`INSERT INTO merge_favorites(user_id,resource,angle) VALUES ('first','shared',NULL),('second','shared',NULL),('first','shared',40),('second','shared',40)`;
     await client`INSERT INTO merge_nulls_not_distinct SELECT * FROM merge_favorites`;
@@ -106,7 +107,9 @@ describe('read-only account merge snapshot', () => {
   });
   afterAll(async () => {
     await client?.end({ timeout: 1 });
-    if (created) await admin.unsafe(`DROP DATABASE "${databaseName}" WITH (FORCE)`);
+    if (created) {
+      await admin.unsafe(`DROP DATABASE "${databaseName}" WITH (FORCE)`);
+    }
     await admin?.end({ timeout: 1 });
   });
 
@@ -161,8 +164,9 @@ describe('read-only account merge snapshot', () => {
             typeof error.cause === 'object' &&
             error.cause !== null &&
             'code' in error.cause
-          )
+          ) {
             writeCode = error.cause.code;
+          }
           throw error;
         }
       }),
@@ -206,8 +210,9 @@ describe('read-only account merge snapshot', () => {
       'secret-canary',
       'outsider',
       out,
-    ])
+    ]) {
       expect(output).not.toContain(privateText);
+    }
     expect(await client`SELECT count(*)::integer AS total FROM users`).toEqual([{ total: 6 }]);
   });
 
