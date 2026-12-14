@@ -11,7 +11,7 @@ hand against a capture. `packages/moonboard-sync` covers gym locations only.
 
 A capture is a directory of seven JSON files, one per board, each shaped
 `{ count, holdsetup, problems[] }`, plus a separate beta-video JSON keyed by
-problem id. They come from the MoonBoard iOS app's REST API (see the
+problem id. They come from the private capture tooling (see the
 `moonboard-scraper` repo). They are large — roughly 260 MB for the catalog — and
 are **not committed**.
 
