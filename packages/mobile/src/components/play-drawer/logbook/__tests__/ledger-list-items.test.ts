@@ -34,8 +34,8 @@ describe('buildLedgerListItems', () => {
         { currentAngle: 40 },
       ),
     );
-    const sessions = items.filter((item) => item.kind === 'session');
-    expect(sessions.map((item) => [item.angle, item.showDayTries])).toEqual([
+    const days = items.filter((item) => item.kind === 'day');
+    expect(days.map((item) => [item.angle, item.showDayTries])).toEqual([
       [40, true],
       [40, true],
       [45, false],
@@ -46,7 +46,7 @@ describe('buildLedgerListItems', () => {
     expect(buildLedgerListItems(deriveClimbLedger<LogbookEntry>([], { currentAngle: 40 }))).toEqual([]);
   });
 
-  it('lists each angle heading followed by all of its sessions, uncapped', () => {
+  it('lists each angle heading followed by all of its days, uncapped', () => {
     // 12 days at 40 (past the card's inline cap of 6) and 2 days at 45.
     const entries = [
       ...Array.from({ length: 12 }, (_, day) =>
@@ -59,14 +59,14 @@ describe('buildLedgerListItems', () => {
 
     expect(items.map((item) => item.kind)).toEqual([
       'angle',
-      ...Array.from({ length: 12 }, () => 'session'),
+      ...Array.from({ length: 12 }, () => 'day'),
       'angle',
-      'session',
-      'session',
+      'day',
+      'day',
     ]);
     expect(items[0]).toMatchObject({ kind: 'angle', key: 'angle:40' });
     expect(items[13]).toMatchObject({ kind: 'angle', key: 'angle:45' });
-    expect(items[14]).toMatchObject({ kind: 'session', angle: 45, showDayTries: true });
+    expect(items[14]).toMatchObject({ kind: 'day', angle: 45, showDayTries: true });
     // The same day at two angles must not collide.
     expect(new Set(items.map((item) => item.key)).size).toBe(items.length);
   });

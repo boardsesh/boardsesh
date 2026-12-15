@@ -142,9 +142,12 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   // The session summary's Strava offer asks only while it is about to show, and screenshot mode never offers it.
   'GetStravaSlots',
   'GetUserAscentCaptionMatches',
+  // The Logbook's session grouping sends these only with the logbook-sessions flag on; captures run with it off.
+  'GetUserAscentsFeedWithSessions',
   'GetUserClimbs',
   'GetUserDataExport',
   'GetUserDataExportDownload',
+  'GetUserGroupedAscentsFeedWithSessions',
   // The Logbook setter picker; no capture flow opens it.
   'GetUserLoggedSetters',
   // Scoped offline registration only; mobile library/picker use GetAllUserPlaylists.

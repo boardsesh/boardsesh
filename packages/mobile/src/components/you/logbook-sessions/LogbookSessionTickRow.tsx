@@ -1,0 +1,152 @@
+// A climb inside a Logbook session card, drawn the way the Session tab lists a
+// tick during a session (SessionHistoryRowView: status disc, board thumbnail,
+// name and grade). What it does stays the Logbook's: tap plays the climb from
+// this logbook, long-press opens the climb menu, the owner swipes to edit or
+// delete (LogbookSwipeShell). The detail line carries the tries, the note and,
+// when the climber turned it on, the time. No crew name: one climber's logbook.
+
+import type { AscentFeedItem } from '@boardsesh/graphql/operations';
+import { logbookNoteIsVisible } from '@boardsesh/logbook';
+import { getLayoutDisplayName, parseTickTime } from '@boardsesh/profile-stats';
+import { memo, useMemo, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { StyleProp, ViewStyle } from 'react-native';
+import { useBoardseshGradesActive } from '../../../hooks/use-display-grade';
+import { useGradeFormat } from '../../../hooks/use-grade-format';
+import { renderBoardToPlaylistConfig } from '../../../lib/playlists/board-details-for-playlist';
+import { tickToClimb } from '../../../lib/tick-to-climb';
+import type { ClimbActionsTarget } from '../../../providers/drawer-host-provider';
+import { useClimbMenu } from '../../climb-actions/ClimbActionsMenu';
+import { ClimbListItemContent } from '../../ClimbListItemContent';
+import { SessionHistoryRowView } from '../../session/SessionHistoryRowView';
+import { logbookAttemptsText } from '../logbook-attempts-label';
+import { LogbookSwipeShell } from '../LogbookSwipeShell';
+import { resolveLogbookTickGrade } from '../logbook-tick-grade';
+import { LOGBOOK_TICK_ROW_LEAVES, LogbookTickGradeProvider } from './logbook-tick-row-leaves';
+
+export type LogbookSessionTickRowProps = {
+  ascent: AscentFeedItem;
+  /** Summed tries of a "Combine repeats" row. */
+  groupTries?: number;
+  /** View options: the time of each climb (off by default; the header has the range). */
+  showTime: boolean;
+  onActivate: (ascent: AscentFeedItem) => void;
+  onOpenActions?: (ascent: AscentFeedItem) => ClimbActionsTarget | null | undefined;
+  onEdit?: (ascent: AscentFeedItem, method: 'swipe' | 'a11y') => void;
+  onDeleteRequest?: (ascent: AscentFeedItem, method: 'swipe' | 'a11y') => void;
+};
+
+export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
+  ascent,
+  groupTries,
+  showTime,
+  onActivate,
+  onOpenActions,
+  onEdit,
+  onDeleteRequest,
+}: LogbookSessionTickRowProps) {
+  const { t, i18n } = useTranslation('you');
+  const { formatGrade, formatGradeByDifficultyId } = useGradeFormat();
+  const boardseshActive = useBoardseshGradesActive();
+  const menuTarget = useMemo(() => onOpenActions?.(ascent) ?? null, [onOpenActions, ascent]);
+  const menu = useClimbMenu(menuTarget);
+  // The climb row shows the climber's grade, else the crowd's.
+  const climb = useMemo(
+    () => tickToClimb({ ...ascent, difficultyName: ascent.difficultyName ?? ascent.consensusDifficultyName }),
+    [ascent],
+  );
+  // The layout-default fallback memoises internally, so this is O(1) per row.
+  const boardConfig = renderBoardToPlaylistConfig(ascent.boardType, ascent.layoutId, ascent.renderBoard);
+  const attempts = logbookAttemptsText(ascent.status, ascent.attemptCount, groupTries, t);
+  const timeLabel = useMemo(
+    () =>
+      parseTickTime(ascent.climbedAt)
+        .toDate()
+        .toLocaleTimeString(i18n.language, { hour: 'numeric', minute: '2-digit' }),
+    [ascent.climbedAt, i18n.language],
+  );
+  const notePreview = logbookNoteIsVisible(ascent.comment) ? ascent.comment.trim().replace(/\s+/g, ' ') : null;
+  const detailParts = [attempts.label, showTime ? timeLabel : null, notePreview].filter(
+    (part): part is string => !!part,
+  );
+  const angleLabel = `${ascent.angle}°`;
+  const boardAngleLabel = `${getLayoutDisplayName(ascent.boardType, ascent.layoutId)} · ${angleLabel}`;
+  // The angle leads the detail line: the climb row shows no angle of its own.
+  const climbDetailParts = [angleLabel, ...detailParts];
+  // The grade this ascent carries, as the flat Logbook row shows it. The climb
+  // row's leaves draw it, never the live stats or the viewer's own grade.
+  const { gradeLabel, gradeColor, consensusGradeLabel } = resolveLogbookTickGrade(ascent, boardseshActive, {
+    formatGrade,
+    formatGradeByDifficultyId,
+  });
+  const tickGrade = useMemo(
+    () => ({ gradeLabel, gradeColor, consensusGradeLabel }),
+    [gradeLabel, gradeColor, consensusGradeLabel],
+  );
+
+  const resolveStatusA11y = () => {
+    if (ascent.status === 'flash') {
+      return t('mobile.logbook.row.a11yFlashed');
+    }
+    if (ascent.status === 'send') {
+      return t('mobile.logbook.row.a11ySent');
+    }
+    return t('mobile.logbook.row.project');
+  };
+  const accessibilityLabel = [
+    `${resolveStatusA11y()} ${ascent.climbName}`,
+    gradeLabel,
+    attempts.triesSpoken,
+    notePreview ? `${t('mobile.logbook.row.a11yHasNote')}: ${notePreview}` : null,
+    ascent.isMirror ? t('mobile.logbook.row.a11yMirrored') : null,
+    boardAngleLabel,
+    timeLabel,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  const wrap = (children: ReactNode, style: StyleProp<ViewStyle>) => (
+    <LogbookSwipeShell
+      ascent={ascent}
+      menu={menu}
+      onActivate={onActivate}
+      onEdit={onEdit}
+      onDeleteRequest={onDeleteRequest}
+      actionable={!!ascent.frames && !!boardConfig}
+      accessibilityLabel={accessibilityLabel}
+      rowStyle={style}
+    >
+      {children}
+    </LogbookSwipeShell>
+  );
+
+  return (
+    <SessionHistoryRowView
+      status={ascent.status}
+      wrap={wrap}
+      fallback={{
+        title: ascent.climbName,
+        subtitle: [boardAngleLabel, ...detailParts].join(' · '),
+        gradeLabel,
+        gradeColor,
+      }}
+      climbContent={
+        climb && boardConfig ? (
+          <LogbookTickGradeProvider value={tickGrade}>
+            <ClimbListItemContent
+              climb={climb}
+              boardName={boardConfig.boardName}
+              layoutId={boardConfig.layoutId}
+              sizeId={boardConfig.sizeId}
+              setIds={boardConfig.setIds.join(',')}
+              angle={ascent.angle}
+              subtitleDetailParts={climbDetailParts}
+              showAscentStatus={false}
+              leaves={LOGBOOK_TICK_ROW_LEAVES}
+            />
+          </LogbookTickGradeProvider>
+        ) : undefined
+      }
+    />
+  );
+});

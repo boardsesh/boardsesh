@@ -4,12 +4,12 @@ import { useTranslation } from 'react-i18next';
 import type { BoardName } from '@boardsesh/shared-schema';
 import type { LogbookEntry } from '@boardsesh/board-react';
 import { boardSupportsMirroring } from '@boardsesh/board-config';
-import type { ClimbDirection, LedgerAngleSection, LedgerSession } from '@boardsesh/profile-stats';
+import type { ClimbDirection, LedgerAngleSection, LedgerDay } from '@boardsesh/profile-stats';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { LogbookAngleHeader } from './logbook/LogbookAngleHeader';
-import { LogbookSession } from './logbook/LogbookSession';
+import { LogbookDay } from './logbook/LogbookDay';
 import { LogbookStatLine } from './logbook/LogbookStatLine';
 import { LogbookHeadline, LogbookVerdict } from './logbook/LogbookVerdict';
 import { formatLedgerDayLabel, ledgerDayKeys } from './logbook/day-label';
@@ -41,36 +41,36 @@ type LogbookSectionProps = {
 // virtualised full-logbook sheet. Do not raise these or add an inline expand:
 // worst case here is 6 days x 4 rows plus one heading per angle, and angles are
 // a small fixed set per board.
-const MAX_SESSIONS_INLINE = 6;
-const MAX_ENTRIES_PER_SESSION = 4;
+const MAX_DAYS_INLINE = 6;
+const MAX_ENTRIES_PER_DAY = 4;
 const STATE_GLYPH_SIZE = 16;
 
 type InlineAngle = {
   section: LedgerAngleSection<LogbookEntry>;
-  sessions: LedgerSession<LogbookEntry>[];
+  days: LedgerDay<LogbookEntry>[];
 };
 
-// Spends the session budget in ledger order: the board's angle first (newest
-// session first), then the other angles steepest first. Every angle keeps its
+// Spends the day budget in ledger order: the board's angle first (newest
+// day first), then the other angles steepest first. Every angle keeps its
 // heading even when the budget ran out before its days.
-function takeInlineSessions(angles: LedgerAngleSection<LogbookEntry>[]): {
+function takeInlineDays(angles: LedgerAngleSection<LogbookEntry>[]): {
   inline: InlineAngle[];
-  hiddenSessions: number;
+  hiddenDays: number;
   hasHiddenEntries: boolean;
 } {
-  let remaining = MAX_SESSIONS_INLINE;
-  let hiddenSessions = 0;
+  let remaining = MAX_DAYS_INLINE;
+  let hiddenDays = 0;
   let hasHiddenEntries = false;
   const inline = angles.map((section) => {
-    const sessions = section.sessions.slice(0, remaining);
-    remaining -= sessions.length;
-    hiddenSessions += section.sessions.length - sessions.length;
-    if (sessions.some((session) => session.entries.length > MAX_ENTRIES_PER_SESSION)) {
+    const days = section.days.slice(0, remaining);
+    remaining -= days.length;
+    hiddenDays += section.days.length - days.length;
+    if (days.some((day) => day.entries.length > MAX_ENTRIES_PER_DAY)) {
       hasHiddenEntries = true;
     }
-    return { section, sessions };
+    return { section, days };
   });
-  return { inline, hiddenSessions, hasHiddenEntries };
+  return { inline, hiddenDays, hasHiddenEntries };
 }
 
 export const LogbookSection = memo(function LogbookSection({
@@ -171,11 +171,11 @@ export const LogbookSection = memo(function LogbookSection({
       todayLabel: t('mobile.logbook.dayToday'),
       yesterdayLabel: t('mobile.logbook.dayYesterday'),
     };
-    const { inline, hiddenSessions, hasHiddenEntries } = takeInlineSessions(ledger.angles);
-    const somethingHidden = hiddenSessions > 0 || hasHiddenEntries;
+    const { inline, hiddenDays, hasHiddenEntries } = takeInlineDays(ledger.angles);
+    const somethingHidden = hiddenDays > 0 || hasHiddenEntries;
     const seeFullLabel =
-      hiddenSessions > 0
-        ? t('mobile.logbook.seeFullLogbook', { count: hiddenSessions })
+      hiddenDays > 0
+        ? t('mobile.logbook.seeFullLogbook', { count: hiddenDays })
         : t('mobile.logbook.seeFullLogbookPlain');
     // One angle needs no heading: the verdict above already names it.
     const showAngleHeaders = ledger.angles.length > 1;
@@ -199,7 +199,7 @@ export const LogbookSection = memo(function LogbookSection({
             rows shown while the fetch is in flight) is not the whole history
             until this climb's fetch lands. */}
         {historyLine}
-        {inline.map(({ section, sessions }) => {
+        {inline.map(({ section, days }) => {
           const isBoardAngle = section.angle === angle;
           return (
             <View key={section.angle} style={styles.angleSection}>
@@ -207,14 +207,14 @@ export const LogbookSection = memo(function LogbookSection({
                 // The line under the verdict tells the board angle's story.
                 <LogbookAngleHeader section={section} isBoardAngle={isBoardAngle} showStory={!isBoardAngle} />
               ) : null}
-              {sessions.map((session) => (
-                <LogbookSession
-                  key={session.dayKey}
-                  session={session}
-                  dayLabel={formatLedgerDayLabel(session.dayKey, dayLabelOptions)}
+              {days.map((day) => (
+                <LogbookDay
+                  key={day.dayKey}
+                  day={day}
+                  dayLabel={formatLedgerDayLabel(day.dayKey, dayLabelOptions)}
                   showMirrorTag={showMirrorTag}
-                  showDayTries={section.sessionCount > 1}
-                  maxEntries={MAX_ENTRIES_PER_SESSION}
+                  showDayTries={section.dayCount > 1}
+                  maxEntries={MAX_ENTRIES_PER_DAY}
                   boardName={boardName}
                 />
               ))}

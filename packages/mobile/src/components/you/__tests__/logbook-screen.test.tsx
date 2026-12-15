@@ -170,6 +170,19 @@ vi.mock('../LogbookEditSheet', () => ({
   },
 }));
 vi.mock('../BoardLinkPrompt', () => ({ BoardLinkPrompt: () => null }));
+// The session list (logbook-sessions) is its own suite; the flag is off here.
+vi.mock('../logbook-sessions/use-logbook-session-list', () => ({
+  useLogbookSessionList: () => ({ rows: [], stickyHeaderIndices: [], renderItem: () => null, overlay: null }),
+}));
+vi.mock('../logbook-sessions/LogbookSessionsScreenView', () => ({ LogbookSessionsScreenView: () => null }));
+vi.mock('../logbook-sessions/LogbookViewOptionsSheet', () => ({ LogbookViewOptionsSheet: () => null }));
+vi.mock('../../ChromeIconButton', () => ({ ChromeIconButton: () => null }));
+vi.mock('../../../lib/logbook-view-options', () => ({
+  useLogbookViewOptions: () => [
+    { combineRepeats: true, headerDetails: true, headerSocial: true, gradeStrip: false, tickTime: false },
+    () => {},
+  ],
+}));
 vi.mock('../../EmptyState', () => ({
   EmptyState: ({ title }: { title: string }) => {
     captured.emptyTitles.push(title);

@@ -40,7 +40,7 @@ export const LogbookAngleHeader = memo(function LogbookAngleHeader({
     // so a locale can rearrange the clauses.
     const recap = t('mobile.logbook.lifetimeRecap', {
       tries: t('mobile.logbook.lifetimeTries', { count: section.totalTries }),
-      sessions: t('mobile.logbook.lifetimeSessions', { count: section.sessionCount }),
+      sessions: t('mobile.logbook.lifetimeSessions', { count: section.dayCount }),
     });
     parts.push(t('mobile.logbook.angleLine', { result: formatAngleResult(t, section), recap }));
   }

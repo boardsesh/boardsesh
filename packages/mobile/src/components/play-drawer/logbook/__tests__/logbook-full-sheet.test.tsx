@@ -168,8 +168,8 @@ describe('LogbookFullSheet', () => {
     const { container, getByTestId, getAllByTestId } = renderSheet();
 
     const flatList = getByTestId('sheet-flat-list');
-    expect(getAllByTestId('logbook-session')).toHaveLength(10);
-    expect(flatList.querySelectorAll('[data-testid="logbook-session"]')).toHaveLength(10);
+    expect(getAllByTestId('logbook-day')).toHaveLength(10);
+    expect(flatList.querySelectorAll('[data-testid="logbook-day"]')).toHaveLength(10);
     expect(rows.uuids).toHaveLength(39);
     expect(rows.uuids).not.toContain('other-climb');
     expect(container.textContent).not.toContain('mobile.logbook.moreLogsThatDay');

@@ -1,0 +1,156 @@
+// @vitest-environment jsdom
+// A tick inside a Logbook session card keeps the grade it was logged with. The
+// climb row's live grade leaf reads today's community stats and the viewer's
+// own grade, so the session tick row hands it leaves bound to the ascent. The
+// ClimbListItemContent stand-in below mounts the row's leaves when it gets
+// them and otherwise a live leaf that calls `useMyGrade` and the stats store,
+// so a row that stops passing its leaves fails both checks.
+import type { AscentFeedItem } from '@boardsesh/graphql/operations';
+import { render, screen } from '@testing-library/react';
+import { createElement, type ComponentType, type ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const liveReads = vi.hoisted(() => ({ useMyGrade: vi.fn(), useEffectiveClimbStats: vi.fn() }));
+
+vi.mock('../../../../hooks/use-my-grade', () => ({
+  useMyGrade: (...args: unknown[]) => {
+    liveReads.useMyGrade(...args);
+    return { status: 'set', difficultyId: 26, climbedAt: null };
+  },
+}));
+vi.mock('@boardsesh/board-react', () => ({
+  useEffectiveClimbStats: (...args: unknown[]) => {
+    liveReads.useEffectiveClimbStats(...args);
+    return { ascensionistCount: 99, qualityAverage: '3', difficulty: '6a/V3' };
+  },
+}));
+
+vi.mock('../../../ClimbListItemContent', async () => {
+  const { useMyGrade } = await import('../../../../hooks/use-my-grade');
+  const { useEffectiveClimbStats } = await import('@boardsesh/board-react');
+  type Leaf = ComponentType<Record<string, unknown>>;
+  const LiveLeaf = ({ climbUuid }: { climbUuid?: string }) => {
+    useMyGrade(climbUuid ?? '', 40, {});
+    useEffectiveClimbStats('kilter', 1, climbUuid ?? '', 40, {});
+    return createElement('span', { 'data-testid': 'live-leaf' }, 'V8');
+  };
+  return {
+    ClimbGradeView: ({ label, isProject }: { label: string; isProject: boolean }) =>
+      createElement('span', { 'data-testid': 'grade' }, isProject ? 'project' : label),
+    ClimbSubtitleView: ({ communityGrade }: { communityGrade: string | null }) =>
+      createElement('span', { 'data-testid': 'community-grade' }, communityGrade ?? ''),
+    ClimbListItemContent: ({
+      climb,
+      leaves,
+    }: {
+      climb: { uuid: string };
+      leaves?: { Grade?: Leaf; Subtitle?: Leaf };
+    }) => {
+      const Grade = leaves?.Grade ?? (LiveLeaf as Leaf);
+      const Subtitle = leaves?.Subtitle ?? (LiveLeaf as Leaf);
+      return createElement(
+        'div',
+        null,
+        createElement(Grade, { climb, climbUuid: climb.uuid, setAtAngle: null, reserveSetAngleLine: false }),
+        createElement(Subtitle, { climbUuid: climb.uuid, place: 'detailLine', showCommunityGrade: true }),
+      );
+    },
+  };
+});
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en-US' } }),
+}));
+vi.mock('../../../../hooks/use-display-grade', () => ({ useBoardseshGradesActive: () => false }));
+// A stand-in scale: difficulty ids to the V labels the climber's format shows.
+const V_BY_ID: Record<number, string> = { 20: 'V5', 22: 'V6', 26: 'V8' };
+vi.mock('../../../../hooks/use-grade-format', () => ({
+  useGradeFormat: () => ({
+    formatGrade: (grade: string | null | undefined) => grade?.split('/').pop() ?? null,
+    formatGradeByDifficultyId: (difficulty: number | null | undefined) =>
+      difficulty == null ? null : (V_BY_ID[difficulty] ?? null),
+  }),
+}));
+vi.mock('../../../../lib/playlists/board-details-for-playlist', () => ({
+  renderBoardToPlaylistConfig: () => ({ boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: [1, 20] }),
+}));
+vi.mock('../../../climb-actions/ClimbActionsMenu', () => ({ useClimbMenu: () => null }));
+vi.mock('../../LogbookSwipeShell', () => ({
+  LogbookSwipeShell: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
+}));
+vi.mock('../../../session/SessionHistoryRowView', () => ({
+  SessionHistoryRowView: ({
+    climbContent,
+    wrap,
+  }: {
+    climbContent?: ReactNode;
+    wrap: (children: ReactNode, style: unknown) => ReactNode;
+  }) => createElement('div', null, wrap(climbContent ?? createElement('span', null, 'fallback'), null)),
+}));
+
+import { LogbookSessionTickRow } from '../LogbookSessionTickRow';
+
+function ascent(overrides: Partial<AscentFeedItem> = {}): AscentFeedItem {
+  return {
+    uuid: 'tick-1',
+    climbUuid: 'climb-1',
+    climbName: 'Crimp Lord',
+    frames: 'p1r12p2r13',
+    angle: 40,
+    boardType: 'kilter',
+    layoutId: 1,
+    renderBoard: null,
+    status: 'send',
+    attemptCount: 3,
+    climbedAt: '2025-06-01 18:30:00',
+    comment: '',
+    isMirror: false,
+    isBenchmark: false,
+    isNoMatch: false,
+    quality: 3,
+    difficulty: 22,
+    difficultyName: '7a/V6',
+    consensusDifficulty: 20,
+    consensusDifficultyName: '6c/V5',
+    boardseshDifficulty: null,
+    boardseshConfidence: null,
+    ...overrides,
+  } as unknown as AscentFeedItem;
+}
+
+function renderRow(item: AscentFeedItem) {
+  return render(<LogbookSessionTickRow ascent={item} showTime={false} onActivate={vi.fn()} />);
+}
+
+describe('LogbookSessionTickRow grade', () => {
+  beforeEach(() => {
+    liveReads.useMyGrade.mockClear();
+    liveReads.useEffectiveClimbStats.mockClear();
+  });
+
+  it('shows the grade the ascent was logged with, with the crowd grade beside it', () => {
+    renderRow(ascent());
+    expect(screen.getByTestId('grade').textContent).toBe('V6');
+    expect(screen.getByTestId('community-grade').textContent).toBe('V5');
+    expect(screen.queryByTestId('live-leaf')).toBeNull();
+  });
+
+  it("never reads the viewer's own grade or the live stats store", () => {
+    renderRow(ascent());
+    expect(liveReads.useMyGrade).not.toHaveBeenCalled();
+    expect(liveReads.useEffectiveClimbStats).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the crowd grade the ascent carries when none was logged, with no second token', () => {
+    renderRow(ascent({ difficulty: null, difficultyName: null }));
+    expect(screen.getByTestId('grade').textContent).toBe('V5');
+    expect(screen.getByTestId('community-grade').textContent).toBe('');
+  });
+
+  it('says project when the ascent carries no grade at all', () => {
+    renderRow(
+      ascent({ difficulty: null, difficultyName: null, consensusDifficulty: null, consensusDifficultyName: null }),
+    );
+    expect(screen.getByTestId('grade').textContent).toBe('project');
+  });
+});

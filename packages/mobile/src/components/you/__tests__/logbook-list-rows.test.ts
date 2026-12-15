@@ -1,7 +1,7 @@
 import type {
-  AscentFeedItem,
-  GetUserAscentsFeedQueryResponse,
-  GetUserGroupedAscentsFeedQueryResponse,
+  LogbookAscentFeedItem,
+  LogbookAscentsFeedResponse,
+  LogbookGroupedAscentsFeedResponse,
 } from '@boardsesh/graphql/operations';
 import { getLayoutDisplayName } from '@boardsesh/profile-stats';
 import { describe, expect, it } from 'vitest';
@@ -9,7 +9,7 @@ import { buildLogbookRows, logbookEntries, type LogbookRowsInput } from '../logb
 
 // Times sit between 13:00 and 15:00 UTC so a same-day pair stays on one local
 // day in every time zone from UTC-12 to UTC+14.
-function tick(overrides: Partial<AscentFeedItem> & { uuid: string }): AscentFeedItem {
+function tick(overrides: Partial<LogbookAscentFeedItem> & { uuid: string }): LogbookAscentFeedItem {
   return {
     climbUuid: 'climb-1',
     status: 'send',
@@ -22,10 +22,10 @@ function tick(overrides: Partial<AscentFeedItem> & { uuid: string }): AscentFeed
     boardDisplayName: 'Test Board',
     difficulty: null,
     ...overrides,
-  } as AscentFeedItem;
+  } as LogbookAscentFeedItem;
 }
 
-function groupedPage(...groups: AscentFeedItem[][]): GetUserGroupedAscentsFeedQueryResponse {
+function groupedPage(...groups: LogbookAscentFeedItem[][]): LogbookGroupedAscentsFeedResponse {
   return {
     userGroupedAscentsFeed: {
       groups: groups.map((items, index) => ({
@@ -37,13 +37,13 @@ function groupedPage(...groups: AscentFeedItem[][]): GetUserGroupedAscentsFeedQu
       totalCount: groups.length,
       hasMore: false,
     },
-  } as GetUserGroupedAscentsFeedQueryResponse;
+  } as LogbookGroupedAscentsFeedResponse;
 }
 
-function flatPage(...items: AscentFeedItem[]): GetUserAscentsFeedQueryResponse {
+function flatPage(...items: LogbookAscentFeedItem[]): LogbookAscentsFeedResponse {
   return {
     userAscentsFeed: { items, totalCount: items.length, hasMore: false },
-  } as unknown as GetUserAscentsFeedQueryResponse;
+  } as unknown as LogbookAscentsFeedResponse;
 }
 
 const NONE_HIDDEN: ReadonlySet<string> = new Set();
@@ -52,6 +52,9 @@ function input(overrides: Partial<LogbookRowsInput>): LogbookRowsInput {
   return {
     groupedMode: false,
     showDividers: false,
+    sessionMode: false,
+    narrowed: false,
+    sortOrder: 'desc',
     groupedPages: undefined,
     flatPages: undefined,
     groupedHasMore: false,
@@ -175,5 +178,30 @@ describe('buildLogbookRows, flat feed', () => {
     expect(buildLogbookRows(input({ groupedMode: true }))).toEqual([]);
     expect(buildLogbookRows(input({ showDividers: true }))).toEqual([]);
     expect(buildLogbookRows(input({}))).toEqual([]);
+  });
+});
+
+describe('buildLogbookRows, sessions (logbook-sessions)', () => {
+  const sessionTicks = [
+    tick({ uuid: 'a', climbedAt: '2026-06-15T14:30:00.000Z', sessionId: 's1' }),
+    tick({ uuid: 'b', climbedAt: '2026-06-15T14:00:00.000Z', sessionId: 's1' }),
+  ];
+
+  it('keeps the day dividers with the flag off, whatever the ticks carry', () => {
+    const off = buildLogbookRows(input({ showDividers: true, flatPages: [flatPage(...sessionTicks)] }));
+    expect(off.map((row) => row.type)).toEqual(['divider', 'entry', 'entry']);
+  });
+
+  it('puts the ticks under their session with the flag on', () => {
+    const on = buildLogbookRows(
+      input({ showDividers: true, sessionMode: true, flatPages: [flatPage(...sessionTicks)] }),
+    );
+    expect(on.map((row) => row.type)).toEqual(['session-header', 'session-summary', 'entry', 'entry']);
+    expect(logbookEntries(on).map((entry) => entry.uuid)).toEqual(['a', 'b']);
+  });
+
+  it('draws no headers on a grade or name sort, as the dividers do', () => {
+    const rows = buildLogbookRows(input({ sessionMode: true, flatPages: [flatPage(...sessionTicks)] }));
+    expect(rows.map((row) => row.type)).toEqual(['entry', 'entry']);
   });
 });

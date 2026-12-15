@@ -256,6 +256,43 @@
         "empty": "Aucun ouvreur dans ce carnet pour l'instant.",
         "error": "Impossible de charger les ouvreurs.",
         "limit": "Choisis jusqu'à {{count}} ouvreurs."
+      },
+      "session": {
+        "durationMinutes": "{{count}} min",
+        "durationHours": "{{hours}} h",
+        "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+        "now": "Maintenant",
+        "live": "En direct",
+        "liveFor": "En direct · {{duration}}",
+        "boards_one": "{{count}} board",
+        "boards_other": "{{count}} boards",
+        "flashes_one": "{{count}} flash",
+        "flashes_other": "{{count}} flashs",
+        "crew_one": "avec {{count}} autre",
+        "crew_other": "avec {{count}} autres",
+        "matchedOf": "{{matched}} sur {{total}}",
+        "importedFrom": "Importé depuis {{brand}}",
+        "a11yTopGrade": "croix la plus dure {{grade}}",
+        "a11yUpvotes_one": "{{count}} j'aime",
+        "a11yUpvotes_other": "{{count}} j'aime",
+        "a11yComments_one": "{{count}} commentaire",
+        "a11yComments_other": "{{count}} commentaires",
+        "rename": "Renommer",
+        "shareRecap": "Partager le récap"
+      },
+      "viewOptions": {
+        "title": "Options d'affichage",
+        "combineRepeats": "Regrouper les répétitions",
+        "combineRepeatsHint": "Une ligne par bloc et angle dans une séance, avec tes essais additionnés.",
+        "headerDetails": "Détails de la séance",
+        "headerDetailsHint": "Heure, durée, la board et ta croix la plus dure.",
+        "headerSocial": "Entraînement, crew et réactions",
+        "headerSocialHint": "L'entraînement suivi, qui grimpait avec toi, les j'aime et les commentaires.",
+        "gradeStrip": "Répartition des cotations",
+        "gradeStripHint": "Une barre par cotation grimpée pendant la séance.",
+        "tickTime": "Heure de chaque bloc",
+        "tickTimeHint": "L'en-tête de la séance indique déjà quand tu as commencé et fini.",
+        "restoreDefaults": "Rétablir les réglages par défaut"
       }
     },
     "boardLink": {

@@ -256,6 +256,43 @@
         "empty": "Ancora nessun tracciatore in questo diario.",
         "error": "Impossibile caricare i tracciatori.",
         "limit": "Scegli fino a {{count}} tracciatori."
+      },
+      "session": {
+        "durationMinutes": "{{count}} min",
+        "durationHours": "{{hours}} h",
+        "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+        "now": "Adesso",
+        "live": "In diretta",
+        "liveFor": "In diretta · {{duration}}",
+        "boards_one": "{{count}} pannello",
+        "boards_other": "{{count}} pannelli",
+        "flashes_one": "{{count}} flash",
+        "flashes_other": "{{count}} flash",
+        "crew_one": "con {{count}} altra persona",
+        "crew_other": "con altre {{count}} persone",
+        "matchedOf": "{{matched}} di {{total}}",
+        "importedFrom": "Importato da {{brand}}",
+        "a11yTopGrade": "il blocco più duro chiuso {{grade}}",
+        "a11yUpvotes_one": "{{count}} mi piace",
+        "a11yUpvotes_other": "{{count}} mi piace",
+        "a11yComments_one": "{{count}} commento",
+        "a11yComments_other": "{{count}} commenti",
+        "rename": "Rinomina",
+        "shareRecap": "Condividi il riepilogo"
+      },
+      "viewOptions": {
+        "title": "Opzioni di visualizzazione",
+        "combineRepeats": "Unisci le ripetizioni",
+        "combineRepeatsHint": "Una riga per blocco e angolo in una session, con i tuoi tentativi sommati.",
+        "headerDetails": "Dettagli della session",
+        "headerDetailsHint": "Ora, durata, il pannello e il blocco più duro chiuso.",
+        "headerSocial": "Allenamento, crew e reazioni",
+        "headerSocialHint": "L'allenamento fatto, chi ha scalato con te, mi piace e commenti.",
+        "gradeStrip": "Distribuzione dei gradi",
+        "gradeStripHint": "Una barra per ogni grado scalato nella session.",
+        "tickTime": "Ora di ogni blocco",
+        "tickTimeHint": "L'intestazione della session mostra già quando hai iniziato e finito.",
+        "restoreDefaults": "Ripristina predefiniti"
       }
     },
     "boardLink": {

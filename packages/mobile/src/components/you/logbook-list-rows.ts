@@ -4,16 +4,20 @@
 // (issue #6665) build the list the same way, in the same order.
 
 import type {
-  AscentFeedItem,
-  GetUserAscentsFeedQueryResponse,
-  GetUserGroupedAscentsFeedQueryResponse,
+  LogbookAscentFeedItem,
+  LogbookAscentsFeedResponse,
+  LogbookGroupedAscentsFeedResponse,
+  LogbookSessionSummary,
 } from '@boardsesh/graphql/operations';
 import {
   bucketRepeatUnits,
   buildLogbookListRows,
+  buildLogbookSessionRows,
   dedupeLogbookItems,
   logbookDayKey,
+  logbookParentKey,
   type LogbookListRow,
+  type LogbookSessionListRow,
 } from '@boardsesh/logbook';
 import { getLayoutDisplayName } from '@boardsesh/profile-stats';
 
@@ -23,17 +27,28 @@ import { getLayoutDisplayName } from '@boardsesh/profile-stats';
  * sibling entries (for the chooser); in flat views the optional fields stay
  * absent and the unit is just the tick.
  */
-export type LogbookGroupUnit = AscentFeedItem & {
+export type LogbookGroupUnit = LogbookAscentFeedItem & {
   wall?: string;
   groupTries?: number;
-  groupItems?: AscentFeedItem[];
+  groupItems?: LogbookAscentFeedItem[];
 };
+
+/** A Logbook list row: day dividers (flag off) or session parents (`logbook-sessions` on). Entries share one shape. */
+export type LogbookScreenListRow =
+  | LogbookListRow<LogbookGroupUnit>
+  | LogbookSessionListRow<LogbookGroupUnit, LogbookSessionSummary>;
 
 export type LogbookRowsInput = {
   groupedMode: boolean;
   showDividers: boolean;
-  groupedPages: readonly GetUserGroupedAscentsFeedQueryResponse[] | undefined;
-  flatPages: readonly GetUserAscentsFeedQueryResponse[] | undefined;
+  /** `logbook-sessions` on: session headers instead of day dividers on a date-ordered feed. */
+  sessionMode: boolean;
+  /** A filter or search is on: compact session headers with "3 of 12". */
+  narrowed: boolean;
+  /** Direction of the date-ordered flat feed (the grouped feed is newest first). */
+  sortOrder: 'asc' | 'desc';
+  groupedPages: readonly LogbookGroupedAscentsFeedResponse[] | undefined;
+  flatPages: readonly LogbookAscentsFeedResponse[] | undefined;
   groupedHasMore: boolean;
   flatHasMore: boolean;
   hiddenTickUuids: ReadonlySet<string>;
@@ -42,7 +57,8 @@ export type LogbookRowsInput = {
 // Wall label ("Alex's board") feeds the divider/subdivider context; board
 // identity only — the angle stays on every row. Derivation needs the app's
 // board metadata so it happens here, not in the shared builder.
-const wallOf = (item: AscentFeedItem) => item.boardDisplayName ?? getLayoutDisplayName(item.boardType, item.layoutId);
+const wallOf = (item: LogbookAscentFeedItem) =>
+  item.boardDisplayName ?? getLayoutDisplayName(item.boardType, item.layoutId);
 
 /**
  * The logbook's rows from the loaded feed pages. A plain function of the pages
@@ -57,9 +73,30 @@ export function buildLogbookRows({
   groupedHasMore,
   flatHasMore,
   hiddenTickUuids,
-}: LogbookRowsInput): LogbookListRow<LogbookGroupUnit>[] {
+  sessionMode,
+  narrowed,
+  sortOrder,
+}: LogbookRowsInput): LogbookScreenListRow[] {
   if (groupedMode) {
     const groups = groupedPages?.flatMap((page) => page.userGroupedAscentsFeed.groups) ?? [];
+    if (sessionMode) {
+      // "Combine repeats" inside a session: buckets keyed by the tick's
+      // session (its local day when it has none), climb, angle and mirror.
+      const visibleItems = groups.flatMap((group) => group.items).filter((item) => !hiddenTickUuids.has(item.uuid));
+      const units: LogbookGroupUnit[] = bucketRepeatUnits(visibleItems, logbookParentKey).map((unit) => ({
+        ...unit,
+        wall: wallOf(unit),
+      }));
+      return buildLogbookSessionRows(units, {
+        hasMore: groupedHasMore,
+        narrowed,
+        // A page cached before the feeds carried sessions has none: its ticks fall into day groups.
+        sessions: groupedPages?.flatMap((page) => page.userGroupedAscentsFeed.sessions ?? []) ?? [],
+        // The paging boundary is the last server group's latest tick: re-bucketed
+        // units can sit older than it and would close a session too early.
+        loadedThroughAt: latestTickOf(groups.at(-1)?.items ?? []),
+      });
+    }
     // RE-BUCKET the backend groups client-side by (climb, LOCAL day, angle):
     // the resolver cuts groups on the stored UTC calendar day, which
     // disagrees with the local-day dividers on any non-UTC device (an
@@ -77,6 +114,15 @@ export function buildLogbookRows({
   }
   const items =
     flatPages?.flatMap((page) => page.userAscentsFeed.items).filter((item) => !hiddenTickUuids.has(item.uuid)) ?? [];
+  if (showDividers && sessionMode) {
+    const withWalls = items.map((item) => ({ ...item, wall: wallOf(item) }));
+    return buildLogbookSessionRows(withWalls, {
+      hasMore: flatHasMore,
+      sortOrder,
+      narrowed,
+      sessions: flatPages?.flatMap((page) => page.userAscentsFeed.sessions ?? []) ?? [],
+    });
+  }
   if (showDividers) {
     // Date-ASC custom sort: dividers without grouping (the grouped resolver
     // is DESC-only) — one row per tick, exactly as before grouping existed.
@@ -86,8 +132,18 @@ export function buildLogbookRows({
   return dedupeLogbookItems(items).map((item) => ({ type: 'entry', key: item.uuid, item, wallCovered: false }));
 }
 
+function latestTickOf(items: readonly LogbookAscentFeedItem[]): string | null {
+  let latest: string | null = null;
+  for (const item of items) {
+    if (latest == null || item.climbedAt > latest) {
+      latest = item.climbedAt;
+    }
+  }
+  return latest;
+}
+
 /** The ticks a logbook's rows show, in the order it shows them. */
-export function logbookEntries(rows: LogbookListRow<LogbookGroupUnit>[]): LogbookGroupUnit[] {
+export function logbookEntries(rows: readonly LogbookScreenListRow[]): LogbookGroupUnit[] {
   const entries: LogbookGroupUnit[] = [];
   for (const row of rows) {
     if (row.type === 'entry') {

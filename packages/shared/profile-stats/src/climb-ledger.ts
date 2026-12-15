@@ -6,12 +6,12 @@ import type { LogbookEntry } from './types';
  * Logbook card: a one-line verdict, the totals behind the line under it, then
  * one section per angle holding that angle's days, each with its own logs.
  *
- * A session is a distinct LOCAL calendar day, the same convention
+ * A day is a distinct LOCAL calendar day, the same convention
  * `deriveAngleLifetimeStats` uses.
  */
 export type LedgerStatus = 'flash' | 'send' | 'attempt';
 
-export type LedgerSession<T> = {
+export type LedgerDay<T> = {
   /** Local `YYYY-MM-DD`. */
   dayKey: string;
   /** Newest first. */
@@ -22,17 +22,17 @@ export type LedgerSession<T> = {
 export type LedgerAngleSection<T> = {
   angle: number;
   totalTries: number;
-  sessionCount: number;
+  dayCount: number;
   sendCount: number;
   /**
-   * The first send at this angle. `sessionNumber` is which distinct day it fell
+   * The first send at this angle. `dayNumber` is which distinct day it fell
    * on, counting days at this angle from 1. There is deliberately no cumulative
    * try ordinal: an attempt row and a send row logged the same day can both
    * carry the tries that led up to the send, so summing them double counts.
    */
-  firstSend: { sessionNumber: number; flash: boolean; climbedAt: string } | null;
+  firstSend: { dayNumber: number; flash: boolean; climbedAt: string } | null;
   /** Newest first. */
-  sessions: LedgerSession<T>[];
+  days: LedgerDay<T>[];
 };
 
 export type ClimbVerdict =
@@ -43,7 +43,7 @@ export type LedgerTotals = {
   /** `angle` when the board's angle has logs and the numbers cover it alone. */
   scope: 'angle' | 'all';
   tries: number;
-  sessions: number;
+  days: number;
   sends: number;
   personalGrade: number | null;
 };
@@ -162,7 +162,7 @@ function triesOf(status: LedgerStatus, tries: number): number {
 
 type Resolved<T> = { entry: T; status: LedgerStatus; tries: number; timeMs: number; dayKey: string };
 
-function buildSession<T>(dayKey: string, chronological: Resolved<T>[]): LedgerSession<T> {
+function buildDay<T>(dayKey: string, chronological: Resolved<T>[]): LedgerDay<T> {
   return {
     dayKey,
     entries: chronological.map((resolved) => resolved.entry).reverse(),
@@ -230,7 +230,7 @@ export function deriveClimbLedger<T extends LogbookEntry>(
   const sections = new Map<number, LedgerAngleSection<T>>();
   for (const [angle, angleEntries] of byAngle) {
     // Map insertion order is first-seen, and `angleEntries` is oldest first, so
-    // the keys come out as this angle's sessions in order.
+    // the keys come out as this angle's days in order.
     const byDay = new Map<string, Resolved<T>[]>();
     for (const resolved of angleEntries) {
       const day = byDay.get(resolved.dayKey);
@@ -245,16 +245,16 @@ export function deriveClimbLedger<T extends LogbookEntry>(
     sections.set(angle, {
       angle,
       totalTries: angleEntries.reduce((sum, resolved) => sum + resolved.tries, 0),
-      sessionCount: dayKeys.length,
+      dayCount: dayKeys.length,
       sendCount: angleEntries.reduce((count, resolved) => (isSent(resolved.status) ? count + 1 : count), 0),
       firstSend: firstSent
         ? {
-            sessionNumber: dayKeys.indexOf(firstSent.dayKey) + 1,
+            dayNumber: dayKeys.indexOf(firstSent.dayKey) + 1,
             flash: firstSent.status === 'flash',
             climbedAt: firstSent.entry.climbed_at,
           }
         : null,
-      sessions: dayKeys.map((dayKey) => buildSession(dayKey, byDay.get(dayKey) ?? [])).reverse(),
+      days: dayKeys.map((dayKey) => buildDay(dayKey, byDay.get(dayKey) ?? [])).reverse(),
     });
   }
 
@@ -270,15 +270,15 @@ export function deriveClimbLedger<T extends LogbookEntry>(
       ? {
           scope: 'angle',
           tries: currentSection.totalTries,
-          sessions: currentSection.sessionCount,
+          days: currentSection.dayCount,
           sends: currentSection.sendCount,
           personalGrade: personalGradeOf(currentEntries),
         }
       : {
           scope: 'all',
           tries: chronological.reduce((sum, resolved) => sum + resolved.tries, 0),
-          // One day at two angles is still one session.
-          sessions: new Set(chronological.map((resolved) => resolved.dayKey)).size,
+          // One day at two angles is still one day.
+          days: new Set(chronological.map((resolved) => resolved.dayKey)).size,
           sends: chronological.reduce((count, resolved) => (isSent(resolved.status) ? count + 1 : count), 0),
           personalGrade: personalGradeOf(chronological),
         };

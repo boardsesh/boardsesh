@@ -408,7 +408,7 @@ describe('LogbookSection: the ledger body', () => {
         'recap=mobile.logbook.statRecap(tries=mobile.logbook.lifetimeTries(count=5),sends=mobile.logbook.sendCount(count=1),' +
         'sessions=mobile.logbook.lifetimeSessions(count=2))),grade=V16)',
     );
-    expect(getAllByTestId('logbook-session')).toHaveLength(2);
+    expect(getAllByTestId('logbook-day')).toHaveLength(2);
     expect(text).toContain('mobile.logbook.dayToday');
     expect(text).toContain('mobile.logbook.dayYesterday');
     // Two days at the angle, so each day carries its own count.
@@ -454,12 +454,12 @@ describe('LogbookSection: inline caps', () => {
     const onOpenFullLogbook = vi.fn();
     const { container, getAllByTestId, getByRole } = renderSection({ onOpenFullLogbook });
 
-    expect(getAllByTestId('logbook-session')).toHaveLength(6);
+    expect(getAllByTestId('logbook-day')).toHaveLength(6);
     expect(container.textContent).toContain('mobile.logbook.seeFullLogbook(count=3)');
 
     fireEvent.click(getByRole('button'));
     expect(onOpenFullLogbook).toHaveBeenCalledTimes(1);
-    expect(getAllByTestId('logbook-session')).toHaveLength(6);
+    expect(getAllByTestId('logbook-day')).toHaveLength(6);
   });
 
   it('renders 4 rows of a 30-log day and counts the other 26', () => {
@@ -473,7 +473,7 @@ describe('LogbookSection: inline caps', () => {
     );
     const { container, getAllByTestId } = renderSection({ onOpenFullLogbook: vi.fn() });
 
-    expect(getAllByTestId('logbook-session')).toHaveLength(1);
+    expect(getAllByTestId('logbook-day')).toHaveLength(1);
     expect(rows.props).toHaveLength(4);
     // Newest four of the day.
     expect(rows.props.map((rowProps) => (rowProps.entry as LogbookEntry).uuid)).toEqual([
@@ -491,7 +491,7 @@ describe('LogbookSection: inline caps', () => {
     logbookState.logbook = [...sessionsAt(45, 6), ...sessionsAt(40, 2)];
     const { container, getAllByTestId } = renderSection({ angle: 40, onOpenFullLogbook: vi.fn() });
 
-    expect(getAllByTestId('logbook-session')).toHaveLength(6);
+    expect(getAllByTestId('logbook-day')).toHaveLength(6);
     const rowAngles = rows.props.map((rowProps) => (rowProps.entry as LogbookEntry).angle);
     expect(rowAngles).toEqual([40, 40, 45, 45, 45, 45]);
     expect(container.textContent).toContain('mobile.logbook.seeFullLogbook(count=2)');
