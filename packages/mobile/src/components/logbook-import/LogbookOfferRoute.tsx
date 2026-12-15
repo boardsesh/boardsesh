@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, View } from 'react-native';
-import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LogbookImportOffer, LogbookImportOfferEvent } from '@boardsesh/graphql/operations';
@@ -25,17 +25,16 @@ import { markMoonBoardImportInviteSeen } from '../../lib/moonboard-import/moonbo
 import { LogbookOfferPage } from './LogbookOfferPage';
 
 /**
- * `/onboarding?step=logbook`: the once-only "bring your logbook" page, opened
- * by the launch gate or, for a new account, straight after the first board
- * pick (`source=onboarding`, in place of the link step).
+ * `/onboarding?step=logbook`: the once-only "bring your logbook" page for a
+ * climber who already has a board, opened by the launch gate. A new account is
+ * asked before its first pick instead, on the brand-agnostic page
+ * (`LogbookPickRoute`, `source=first-board`).
  *
  * The opener stashed the offer it read, so this starts from it without
  * asking again. Opened any other way (a link), it asks once. No offer,
  * a failed read or the flag off, and it leaves without a word.
  */
 export function LogbookOfferRoute({ backgroundColor }: { backgroundColor: string }) {
-  const { source } = useLocalSearchParams<{ source?: string }>();
-  const fromFirstBoard = source === 'onboarding';
   const { i18n } = useTranslation();
   const enabled = useLogbookImportOnboardingEnabled();
   const queryClient = useQueryClient();
@@ -63,12 +62,12 @@ export function LogbookOfferRoute({ backgroundColor }: { backgroundColor: string
 
   const leave = useCallback(() => {
     setLeaving(true);
-    if (!fromFirstBoard && router.canGoBack()) {
+    if (router.canGoBack()) {
       router.back();
     } else {
       router.dismissTo('/(tabs)/climbs');
     }
-  }, [fromFirstBoard]);
+  }, []);
 
   // Nothing to offer: the flag is off, the read failed or came back empty.
   const nothingToOffer = !enabled || offerQuery.isError || offer === null || (offer !== undefined && copy === null);

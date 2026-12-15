@@ -82,6 +82,12 @@ vi.mock('expo-router', () => ({
   router: { push: pushMock },
   useSegments: () => segmentsCtrl.segments,
 }));
+// The opener has its own suite; here it answers the picker at once. Stable, like the real one.
+const resolveFirstBoard = vi.hoisted(() => async () => ({ entry: 'picker' as const, offered: false }));
+vi.mock('../../../lib/onboarding/use-open-first-board', () => ({
+  useResolveFirstBoard: () => resolveFirstBoard,
+  openFirstRun: pushMock,
+}));
 vi.mock('expo-linking', () => ({
   getInitialURL: getInitialURLMock,
 }));
@@ -825,7 +831,7 @@ describe('OnboardingGate', () => {
   // #5654, Marco's call: a brand-new account with no board gets the board picker
   // in first-board mode, at most twice. Everyone else keeps the log-only answer.
   describe('the first-board picker for new accounts', () => {
-    const FIRST_BOARD_HREF = { pathname: '/boards', params: { source: 'onboarding', firstBoard: '1' } };
+    const PICKER_OPENING = { entry: 'picker', offered: false };
 
     beforeEach(() => {
       hasSeenMock.mockResolvedValue(false);
@@ -846,7 +852,7 @@ describe('OnboardingGate', () => {
         pickerTimesShown: 0,
       });
       expect(pushMock).toHaveBeenCalledTimes(1);
-      expect(pushMock).toHaveBeenCalledWith(FIRST_BOARD_HREF);
+      expect(pushMock).toHaveBeenCalledWith(PICKER_OPENING);
     });
 
     it('counts the showing before it opens, so a crash in the picker still spends one', async () => {
@@ -867,26 +873,20 @@ describe('OnboardingGate', () => {
         render(<OnboardingGate />);
 
         await waitFor(() => expect(pushMock).toHaveBeenCalledTimes(1));
-        expect(pushMock).toHaveBeenCalledWith(FIRST_BOARD_HREF);
+        expect(pushMock).toHaveBeenCalledWith(PICKER_OPENING);
         expect(decisions()[0]).toMatchObject({ outcome: 'presented', reason: 'new_account', topSegment: '(tabs)' });
       } finally {
         setSetting('startupScreen', 'climbs');
       }
     });
 
-    // The decision is what stops the watchdog, so it goes out before the push:
-    // a push that throws is an error report, not a false stall 15 s later.
-    it('reports the decision before it opens the picker, and reports a push that throws', async () => {
-      const pushError = new Error('navigator not ready');
-      pushMock.mockImplementationOnce(() => {
-        throw pushError;
-      });
+    // The decision stops the watchdog, so it goes out before the push (a throw is the opener's).
+    it('reports the decision before it opens the picker', async () => {
       render(<OnboardingGate />);
 
       await waitFor(() => expect(pushMock).toHaveBeenCalledTimes(1));
       expect(trackGateMock.mock.invocationCallOrder[0]).toBeLessThan(pushMock.mock.invocationCallOrder[0]);
       expect(decisions()).toEqual([expect.objectContaining({ outcome: 'presented', step: 'first_board' })]);
-      expect(reportErrorMock).toHaveBeenCalledWith(pushError);
       await waitFor(() => expect(boardLookGateCtrl.lastProps?.tourDecided).toBe(true));
     });
 
@@ -1001,7 +1001,7 @@ describe('OnboardingGate', () => {
 
       await waitFor(() => expect(decisions()).toHaveLength(1));
       expect(decisions()[0]).toMatchObject({ outcome: 'presented', reason: 'new_account' });
-      expect(pushMock).toHaveBeenCalledWith(FIRST_BOARD_HREF);
+      expect(pushMock).toHaveBeenCalledWith(PICKER_OPENING);
     });
 
     it('opens as usual when reading the stash failed', async () => {

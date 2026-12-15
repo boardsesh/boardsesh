@@ -15292,6 +15292,14 @@ extend type Query {
   type, used only when the climber has no ticks.
   """
   logbookImportOffer(activeBoardType: String): LogbookImportOffer
+  """
+  The same once-only offer for a new account that has not picked a board yet,
+  asked before its first pick. No board means no brand, so it returns only the
+  audience, and the app asks which app the climber logged on. Null on the same
+  guards and rules as logbookImportOffer, or when the climber's main board is
+  one Boardsesh cannot import from.
+  """
+  logbookImportOfferBeforeFirstBoard: LogbookImportAudience
   "One row per brand the climber linked, asked to import or imported into. Empty when signed out or none."
   logbookImports: [LogbookImportStatus!]!
   "The imported part of one brand's logbook. Null when signed out or nothing was imported for it."

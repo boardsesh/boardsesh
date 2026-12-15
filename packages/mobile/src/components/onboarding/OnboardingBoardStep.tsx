@@ -1,20 +1,15 @@
 import { useCallback, useMemo } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { UserBoard } from '@boardsesh/shared-schema';
-import { SheetTopBar } from '../SheetTopBar';
-import { Text } from '../Text';
-import { ActivityIndicator } from '../ActivityIndicator';
 import { BoardCarousel } from '../board-discovery/BoardCarousel';
 import type { DiscoveryBoardItem } from '../board-discovery/BoardDiscoveryCard';
 import { userBoardsToItems } from '../board-discovery/board-items';
 import { useSprayLabelOptions } from '../../lib/spray/use-spray-label-options';
 import { sortViewerOwnedFirst } from '../board-discovery/board-card-actions';
 import { useBoardOfflineState } from '../board-discovery/use-board-offline-state';
-import { useOnboardingBoardCopy } from '../../lib/onboarding/use-onboarding-copy';
+import { rankBoardsForRow } from '../../lib/onboarding/logbook-before-pick';
+import type { ListRowKey } from '../../lib/logbook-import/logbook-import-model';
 import { useBlockBack } from './use-block-back';
-import { useTheme } from '../../providers/theme-provider';
-import { spacing } from '../../theme/tokens';
+import { OnboardingBoardStepView } from './OnboardingBoardStepView';
 
 export type OnboardingBoardStepProps = {
   /** Body/subtext colour. */
@@ -35,6 +30,8 @@ export type OnboardingBoardStepProps = {
    * such dead end, which is the normal case.
    */
   onSkipUnusable: (() => void) | null;
+  /** The logbook brand chosen on the step before, whose boards lead the row; null keeps the order. */
+  preferredRow?: ListRowKey | null;
   /** Bind this board and move on. */
   onSelect: (board: UserBoard) => void;
   /** Hand off to the full /boards picker. */
@@ -53,7 +50,8 @@ export type OnboardingBoardStepProps = {
  *
  * Reuses `BoardCarousel` / `BoardDiscoveryCard` rather than growing a second
  * board slider — same cards and same active tick as `/boards`, with no card
- * menu: the only thing a card does here is answer the question.
+ * menu: the only thing a card does here is answer the question. The layout is
+ * `OnboardingBoardStepView`; this owns the board data and the back button.
  *
  * **There is no exit** (issue #4961), with exactly one exception: a climber who
  * is offline with nothing cached cannot be shown a usable choice, and stranding
@@ -70,26 +68,23 @@ export function OnboardingBoardStep({
   offlineDownloadsEnabled,
   currentUserId,
   onSkipUnusable,
+  preferredRow = null,
   onSelect,
   onFindBoard,
 }: OnboardingBoardStepProps) {
-  const copy = useOnboardingBoardCopy();
-  const insets = useSafeAreaInsets();
-  const { systemColors } = useTheme();
-
   useBlockBack();
 
   const boardOfflineState = useBoardOfflineState();
   const labelOptions = useSprayLabelOptions();
   const items = useMemo(
     () =>
-      userBoardsToItems(sortViewerOwnedFirst(boards, currentUserId), {
+      userBoardsToItems(rankBoardsForRow(sortViewerOwnedFirst(boards, currentUserId), preferredRow), {
         activeUuid: null,
         offlineStateFor: boardOfflineState,
         currentUserId,
         labelOptions,
       }),
-    [boards, boardOfflineState, currentUserId, labelOptions],
+    [boards, boardOfflineState, currentUserId, labelOptions, preferredRow],
   );
 
   // Resolves the item back to its UserBoard. A refetch that drops a
@@ -107,82 +102,17 @@ export function OnboardingBoardStep({
     [findBoard, onSelect],
   );
 
-  const hasBoards = items.length > 0;
-
-  // The route hides the native header (a transparentModal), so the step draws
-  // its own top bar. With boards on screen, tapping a card is the answer and the
-  // picker is the alternative, so the trailing action is plain; with none,
-  // including a list that failed to load, the picker is the only way forward and
-  // is the prominent confirm. Never a dead end. The offline hatch is a decline,
-  // so it takes the leading slot, where iOS puts "Not Now".
   return (
-    <View style={[styles.root, { backgroundColor, paddingTop: insets.top }]} accessibilityViewIsModal>
-      <SheetTopBar
-        title=""
-        leading={onSkipUnusable ? { kind: 'cancel', label: copy.offlineSkip, onPress: onSkipUnusable } : undefined}
-        trailing={{
-          kind: 'forward',
-          label: hasBoards ? copy.findAnother : copy.findFirst,
-          onPress: onFindBoard,
-          prominent: !hasBoards,
-        }}
-      />
-      <ScrollView
-        contentContainerStyle={[styles.body, { paddingBottom: Math.max(insets.bottom, spacing[5]) }]}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.copy}>
-          <Text variant="title1">{copy.title}</Text>
-          <Text variant="body" color={bodyColor} style={styles.description}>
-            {copy.body}
-          </Text>
-        </View>
-
-        {isLoading && !hasBoards ? (
-          <View style={styles.spinner}>
-            <ActivityIndicator />
-          </View>
-        ) : null}
-
-        {hasBoards ? (
-          <>
-            {/* No card menu: no pins, details, downloads or board management
-                here, only the choice of board. The download is offered once
-                the board is picked. */}
-            <BoardCarousel items={items} onSelect={handleSelect} />
-            {offlineDownloadsEnabled ? (
-              <View style={styles.copy}>
-                <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.description}>
-                  {copy.offlineHint}
-                </Text>
-              </View>
-            ) : null}
-          </>
-        ) : null}
-      </ScrollView>
-    </View>
+    <OnboardingBoardStepView
+      bodyColor={bodyColor}
+      backgroundColor={backgroundColor}
+      // No card menu: no pins, details, downloads or board management here,
+      // only the choice of board. The download is offered once the board is picked.
+      carousel={items.length > 0 ? <BoardCarousel items={items} onSelect={handleSelect} /> : null}
+      isLoading={isLoading}
+      offlineDownloadsEnabled={offlineDownloadsEnabled}
+      onSkipUnusable={onSkipUnusable}
+      onFindBoard={onFindBoard}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
-  body: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    gap: spacing[5],
-    paddingVertical: spacing[5],
-  },
-  copy: {
-    paddingHorizontal: spacing[5],
-    gap: spacing[2],
-  },
-  description: {
-    lineHeight: 20,
-  },
-  spinner: {
-    paddingVertical: spacing[8],
-    alignItems: 'center',
-  },
-});

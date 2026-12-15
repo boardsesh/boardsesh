@@ -10208,6 +10208,14 @@ export type Query = {
    * type, used only when the climber has no ticks.
    */
   logbookImportOffer?: Maybe<LogbookImportOffer>;
+  /**
+   * The same once-only offer for a new account that has not picked a board yet,
+   * asked before its first pick. No board means no brand, so it returns only the
+   * audience, and the app asks which app the climber logged on. Null on the same
+   * guards and rules as logbookImportOffer, or when the climber's main board is
+   * one Boardsesh cannot import from.
+   */
+  logbookImportOfferBeforeFirstBoard?: Maybe<LogbookImportAudience>;
   /** One row per brand the climber linked, asked to import or imported into. Empty when signed out or none. */
   logbookImports: Array<LogbookImportStatus>;
   /** Explicit address search for a map pin. Authentication required; 5–500 characters; no autocomplete. */
@@ -23794,6 +23802,11 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     Partial<QueryLogbookImportOfferArgs>
+  >;
+  logbookImportOfferBeforeFirstBoard?: Resolver<
+    Maybe<ResolversTypes['LogbookImportAudience']>,
+    ParentType,
+    ContextType
   >;
   logbookImports?: Resolver<Array<ResolversTypes['LogbookImportStatus']>, ParentType, ContextType>;
   lookupGymAddressCoordinates?: Resolver<

@@ -1043,7 +1043,9 @@
       "differentBoard": "¿Otro plafón?",
       "differentBoardDetail": "Mira todos los plafones desde los que podemos copiar",
       "bring": "Traer mi logbook de {{boardName}}",
-      "notNow": "Ahora no"
+      "notNow": "Ahora no",
+      "titlePick": "¿En qué app registrabas?",
+      "bodyPick": "Trae los encadenes que registrabas antes de Boardsesh, así tu pirámide empieza donde de verdad estás."
     }
   }
 }

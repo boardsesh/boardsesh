@@ -1043,7 +1043,9 @@
       "differentBoard": "换一块训练板？",
       "differentBoardDetail": "查看我们能复制记录的所有训练板",
       "bring": "搬来我的 {{boardName}} 攀爬记录",
-      "notNow": "以后再说"
+      "notNow": "以后再说",
+      "titlePick": "你以前用哪个应用记录？",
+      "bodyPick": "把你在 Boardsesh 之前记录的完攀搬过来，让你的难度金字塔从真实水平开始。"
     }
   }
 }

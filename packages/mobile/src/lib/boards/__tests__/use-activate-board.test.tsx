@@ -8,7 +8,6 @@ const adoptFoundBoardMock = vi.hoisted(() => vi.fn());
 const willFollowFoundBoardMock = vi.hoisted(() => vi.fn((): boolean => true));
 const dismissToMock = vi.hoisted(() => vi.fn());
 const replaceMock = vi.hoisted(() => vi.fn());
-const offerLogbookMock = vi.hoisted(() => vi.fn(async (): Promise<boolean> => false));
 const linkState = vi.hoisted(() => ({
   logbook: false,
   enabled: false,
@@ -54,10 +53,6 @@ vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthent
 vi.mock('../../../providers/feature-flags-provider', () => ({
   useFeatureFlag: (key: string) => (key === 'logbook-import-onboarding' ? linkState.logbook : linkState.enabled),
 }));
-vi.mock('../../logbook-import/use-first-board-logbook-offer', () => ({
-  useFirstBoardLogbookOffer: (fromOnboarding: boolean) =>
-    linkState.logbook && fromOnboarding ? offerLogbookMock : null,
-}));
 vi.mock('../../../hooks/use-is-offline', () => ({ useIsOffline: () => linkState.offline }));
 vi.mock('../../integrations/use-board-account-credentials', () => ({
   useBoardAccountCredentials: () => ({ data: linkState.credentials }),
@@ -90,7 +85,6 @@ describe('useActivateBoard', () => {
       answered: false,
       credentials: [],
     });
-    offerLogbookMock.mockResolvedValue(false);
     readAnswered.mockImplementation(async () => linkState.answered);
     setActiveBoardMock.mockResolvedValue(undefined);
     willFollowFoundBoardMock.mockReturnValue(true);
@@ -201,35 +195,16 @@ describe('useActivateBoard', () => {
     expect(adoptFoundBoardMock).not.toHaveBeenCalled();
   });
 
-  describe('"bring your logbook" in place of the link step', () => {
-    it('opens the logbook offer after the first pick when the server has one', async () => {
-      Object.assign(linkState, { logbook: true, enabled: true });
-      offerLogbookMock.mockResolvedValue(true);
-      const result = activate({ source: 'onboarding' });
-      await act(async () => {});
-      await result.current(BOARD);
-      expect(offerLogbookMock).toHaveBeenCalledWith('kilter');
-      expect(replaceMock).toHaveBeenCalledExactlyOnceWith({
-        pathname: '/onboarding',
-        params: { step: 'logbook', source: 'onboarding' },
-      });
-      expect(dismissToMock).not.toHaveBeenCalled();
-    });
-
-    it('goes to Climbs, never the old link step, when there is no offer', async () => {
+  // With "Bring your logbook" on, the logbook is offered before the pick
+  // (use-open-first-board.ts), so the pick lands on Climbs with no step after it.
+  describe('"bring your logbook" on', () => {
+    it('goes to Climbs after the first pick, with neither a logbook nor a link step', async () => {
       Object.assign(linkState, { logbook: true, enabled: true });
       const result = activate({ source: 'onboarding' });
       await act(async () => {});
       await result.current(BOARD);
       expect(replaceMock).not.toHaveBeenCalled();
       expect(dismissToMock).toHaveBeenCalledWith('/(tabs)/climbs');
-    });
-
-    it('never asks for an ordinary board switch', async () => {
-      linkState.logbook = true;
-      const result = activate();
-      await result.current(BOARD);
-      expect(offerLogbookMock).not.toHaveBeenCalled();
     });
   });
 

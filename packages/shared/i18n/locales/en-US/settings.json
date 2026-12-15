@@ -1043,7 +1043,9 @@
       "differentBoard": "Different board?",
       "differentBoardDetail": "See every board we can copy from",
       "bring": "Bring my {{boardName}} logbook",
-      "notNow": "Not now"
+      "notNow": "Not now",
+      "titlePick": "Which app did you log on?",
+      "bodyPick": "Bring the sends you logged before Boardsesh, so your pyramid starts where you really are."
     }
   }
 }

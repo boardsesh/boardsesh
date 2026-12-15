@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { logbookOfferCopy, type LogbookOfferCopyInput } from '../../lib/logbook-import/logbook-offer-copy';
+import { useStoryArtReadiness } from '../../dev/stories/StoryPage';
 import { LogbookOfferPage } from './LogbookOfferPage';
+import { LogbookPickPage } from './LogbookPickPage';
 
 const noop = () => {};
 // A fixed clock so "since March" always reads the same.
@@ -28,6 +30,14 @@ function StoryOffer({ offer, controls }: { offer: LogbookOfferCopyInput; control
   );
 }
 
+const PICK_ROWS = ['kilter', 'moonboard', 'tension', 'other'];
+
+/** Before the first board pick: no brand yet, so it asks which app. */
+function StoryPick({ onReady, onError }: StoryRenderControls) {
+  const onDisplayed = useStoryArtReadiness(PICK_ROWS, onReady);
+  return <LogbookPickPage onPressRow={noop} onNotNow={noop} onArtReady={onDisplayed} onArtError={onError} />;
+}
+
 function offerStory(name: string, offer: LogbookOfferCopyInput) {
   return {
     name,
@@ -40,6 +50,12 @@ function offerStory(name: string, offer: LogbookOfferCopyInput) {
 export default {
   title: 'Logbook import / Bring your logbook offer',
   stories: {
+    beforeFirstBoard: {
+      name: 'Before the first board pick',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: (controls) => <StoryPick {...controls} />,
+    },
     newAccount: offerStory('New account, Kilter', {
       audience: 'NEW_ACCOUNT',
       boardType: 'kilter',

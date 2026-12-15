@@ -1,8 +1,10 @@
 // The "bring your logbook" offer: one read and one write, shared by the launch
-// gate, the first-board path (use-first-board-logbook-offer.ts) and the page.
+// gate, the first run before the board pick (use-open-first-board.ts) and the pages.
 import {
   GET_LOGBOOK_IMPORT_OFFER,
+  GET_LOGBOOK_IMPORT_OFFER_BEFORE_FIRST_BOARD,
   RECORD_LOGBOOK_IMPORT_OFFER,
+  type GetLogbookImportOfferBeforeFirstBoardQueryResponse,
   type GetLogbookImportOfferQueryResponse,
   type GetLogbookImportOfferQueryVariables,
   type LogbookImportOffer,
@@ -29,6 +31,18 @@ export async function loadLogbookImportOffer(activeBoardType: string | null): Pr
   const offer = await fetchLogbookImportOffer(activeBoardType);
   stashLogbookOffer(offer);
   return offer;
+}
+
+/**
+ * Before a new account's first board pick: whether the server has the offer.
+ * The opener keeps the answer for the page (use-open-first-board.ts). Rejects
+ * on any failure.
+ */
+export async function fetchFirstBoardLogbookOffer(): Promise<boolean> {
+  const data = await getHttpClient().request<GetLogbookImportOfferBeforeFirstBoardQueryResponse>(
+    GET_LOGBOOK_IMPORT_OFFER_BEFORE_FIRST_BOARD,
+  );
+  return data.logbookImportOfferBeforeFirstBoard !== null;
 }
 
 /**

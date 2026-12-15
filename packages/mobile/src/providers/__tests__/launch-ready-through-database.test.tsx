@@ -220,6 +220,8 @@ vi.mock('../feature-flags-provider', async () => {
     useSendRecoveryGateEnabled: () => true,
     useFirstBoardPickerEnabled: () => true,
     useFirstConnectCtaEnabled: () => true,
+    // The gate's first-run opener reads `logbook-import-onboarding`: off here.
+    useFeatureFlag: () => undefined,
     useFeatureFlagsResolved: () => useSyncExternalStore(flagsCtrl.subscribe, () => flagsCtrl.resolved),
   };
 });
