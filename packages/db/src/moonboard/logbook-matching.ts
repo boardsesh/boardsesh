@@ -71,6 +71,9 @@ export type WaitingEntry = WaitingLogRow & { receipted?: boolean };
  * every entry would push out of the agreeing pass: the highest-id such claimer
  * not already pushed out. The two agree on status and attempts, so it takes the
  * tick that entry would have taken in a run with every entry, or none.
+ * The retry runs a landed entry at its own source id and no longer knows whose
+ * place it took, so its attempt totals match a run with every entry only when
+ * one waiting entry could join the day. With several, they can differ.
  * An entry lands on one climb, so one without a canonical climb holds a tick on
  * at most one of those days: the first, in canonical group order, where it
  * takes or yields an agreeing tick or takes a tick with the same status.
@@ -168,7 +171,8 @@ export function matchExistingTicks(
     // never takes a tick a stricter pair elsewhere in the group needed.
     // A placeholder whose climb is known takes part in every pass in source-id
     // order, as its entry would in a run with every entry, so a retry adds the
-    // same counts. A placeholder with no catalogue climb may never land on this
+    // same counts when it is the only waiting entry the day could join (a retry
+    // with several runs each at its own source id). A placeholder with no catalogue climb may never land on this
     // climb, so it takes an agreeing tick only after the pending entries have
     // claimed theirs: a tick that agrees exactly is never left native beside a
     // pending entry's own copy of the same ascent. If entries with higher
@@ -189,7 +193,7 @@ export function matchExistingTicks(
     // tick that was still free when every lower id had passed, so it never
     // qualifies. Waiting entries arrive in source-id order, so several take
     // those slots from the highest down, as the agreeing pass of a single run
-    // would.
+    // would. That holds inside this run only: the retry runs each at its own id.
     const yieldedTo = (entry: Candidate) => {
       const claims: { tick: ExistingTick; holder: Candidate }[] = [];
       for (const candidate of groupTicks) {

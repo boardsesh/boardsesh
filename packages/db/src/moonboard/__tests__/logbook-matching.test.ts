@@ -303,3 +303,72 @@ void test('a yielding waiting entry takes the slot of a higher waiting entry wit
     { action: 'insert', reason: 'repeat' },
   ]);
 });
+
+void test('a lone yielding waiting entry finds the tick it held in a retry with a tick still free', () => {
+  // Native ×2, ×3, ×4, ×5 and ×5 on climb A; Projects ×5 on problem 999
+  // (entry 1, no catalogue climb yet), ×5 (entry 2), ×1 (entry 3) and ×5
+  // (entry 4) on A.
+  const ticks = [
+    tick('tick-2', 'climb-a', 2),
+    tick('tick-3', 'climb-a', 3),
+    tick('tick-4', 'climb-a', 4),
+    tick('tick-5a', 'climb-a', 5),
+    tick('tick-5b', 'climb-a', 5),
+  ];
+  const onA = (entryId: number, attemptCount: number): ResolvedLogRow => ({
+    row: row(entryId, 10, { attemptCount }),
+    canonical: 'climb-a',
+  });
+  const pending = [onA(2, 5), onA(3, 1), onA(4, 5)];
+  const first = row(1, 999, { attemptCount: 5 });
+  const firstOnA: ResolvedLogRow = { row: first, canonical: 'climb-a' };
+  const all = [firstOnA, ...pending];
+  // In one run: 1 and 2 claim the ×5s, 3 links to the ×2, 4 to the ×3, and
+  // the ×4 stays native.
+  assert.deepEqual(matchExistingTicks(all, ticks, new Map()), [
+    { action: 'claim', tick: ticks[3] },
+    { action: 'claim', tick: ticks[4] },
+    { action: 'link', tick: ticks[0] },
+    { action: 'link', tick: ticks[1] },
+  ]);
+  for (const resolved of [pending, [...pending].reverse()]) {
+    const matches = matchExistingTicks(resolved, ticks, new Map(), resolved, [{ row: first }]);
+    const byEntry = new Map(resolved.map((entry, index) => [entry.row.entryId, matches[index]]));
+    // Entry 1 runs in entry 4's slot and holds the ×3, so entry 3 links to the ×2.
+    assert.deepEqual(byEntry.get('2'), { action: 'claim', tick: ticks[3] });
+    assert.deepEqual(byEntry.get('3'), { action: 'link', tick: ticks[0] });
+    assert.deepEqual(byEntry.get('4'), { action: 'claim', tick: ticks[4] });
+  }
+  // If 999 is climb A, the retry sees the ×3 and the ×4 free and links to the
+  // ×3, as the single run's entry 4 did, so the ×4 stays native in both.
+  assert.deepEqual(matchExistingTicks([firstOnA], [ticks[1], ticks[2]], new Map(), all), [
+    { action: 'link', tick: ticks[1] },
+  ]);
+});
+
+void test('two waiting entries on one uncatalogued problem can split their totals differently', () => {
+  // Documented limit. Native ×3 and ×5 on climb A; Projects ×5 and ×1 on
+  // problem 999 (entries 1 and 2, no catalogue climb yet) and ×5 on A (entry 3).
+  const ticks = [tick('tick-3', 'climb-a', 3), tick('tick-5', 'climb-a', 5)];
+  const first = row(1, 999, { attemptCount: 5 });
+  const second = row(2, 999);
+  const third: ResolvedLogRow = { row: row(3, 10, { attemptCount: 5 }), canonical: 'climb-a' };
+  const [firstOnA, secondOnA] = [first, second].map((waitingRow) => ({ row: waitingRow, canonical: 'climb-a' }));
+  const all = [firstOnA, secondOnA, third];
+  // In one run: 1 claims the ×5, 2 links to the ×3, 3 is a new ×5: 13.
+  assert.deepEqual(matchExistingTicks(all, ticks, new Map()), [
+    { action: 'claim', tick: ticks[1] },
+    { action: 'link', tick: ticks[0] },
+    { action: 'insert', reason: 'repeat' },
+  ]);
+  // Split: 3 claims the ×5. Entry 1 holds no tick and entry 2 holds the ×3.
+  assert.deepEqual(matchExistingTicks([third], ticks, new Map(), [third], [{ row: first }, { row: second }]), [
+    { action: 'claim', tick: ticks[1] },
+  ]);
+  // The retry no longer knows entry 1 gave its place to entry 3, so entry 1
+  // links to the ×3 and entry 2 is a new ×1: 9. No tick is shared either way.
+  assert.deepEqual(matchExistingTicks([firstOnA, secondOnA], [ticks[0]], new Map(), all), [
+    { action: 'link', tick: ticks[0] },
+    { action: 'insert', reason: 'repeat' },
+  ]);
+});
