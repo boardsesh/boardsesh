@@ -51,8 +51,12 @@ export const notesWith = (counts: Partial<MoonBoardLogbookImportNotes> = {}): Mo
  * A throwaway schema on the local test database with the loose tables the
  * logbook writer touches: problem 42 is catalogued on layout 2 with statistics
  * at 40°. Without MOONBOARD_TEST_DATABASE_URL every `dbTest` is skipped.
+ * `afterCreate` runs once the tables exist, inside the same hook: a file's
+ * own top-level before hook may start before this one has finished.
  */
-export function useLogbookDatabase() {
+export function useLogbookDatabase(
+  options: { afterCreate?: (sql: postgres.Sql, schema: string) => Promise<unknown> } = {},
+) {
   const url = localMoonBoardTestDatabaseUrl(process.env.MOONBOARD_TEST_DATABASE_URL);
   const schema = `moonboard_writer_${randomUUID().replaceAll('-', '')}`;
   const sql = url
@@ -80,6 +84,7 @@ export function useLogbookDatabase() {
       CREATE TABLE completion(done boolean);
     `);
     await createStrictTable(sql, boardClimbRatings);
+    await options.afterCreate?.(sql, schema);
   });
   beforeEach(async () => {
     if (!sql) {

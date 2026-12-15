@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
-import { before, test } from 'node:test';
-import postgres from 'postgres';
+import { test } from 'node:test';
 import { catalogClimbUuid } from '../identity.js';
 import { applyMoonBoardLogbook } from '../logbook.js';
 import {
@@ -14,6 +12,7 @@ import {
 import { moonBoardVariantAliasSource } from '../variant-alias.js';
 import { applyGeneratedMigration } from './fixture-tables.js';
 import { canonical, snapshot, sourceRow, useLogbookDatabase } from './logbook-database.js';
+import { restrictedTickLogin } from './restricted-tick-login.js';
 
 // Problem 999 is a "No kickboard" variant of problem 42: the catalogue points
 // its id at 42's climb and records the method in the alias source. Its ticks
@@ -21,7 +20,12 @@ import { canonical, snapshot, sourceRow, useLogbookDatabase } from './logbook-da
 // climber logged gets the line from moonboard_note_variant_tick, because the
 // import's login may not read tick comments.
 
-const { sql, schema, dbTest, native, importRecording, tickRows, receipts } = useLogbookDatabase();
+// The migration runs inside the fixture's own setup hook: Node 22 starts a
+// file's top-level before hooks together, so a second hook could run before
+// the schema exists.
+const { sql, schema, dbTest, native, importRecording, tickRows, receipts } = useLogbookDatabase({
+  afterCreate: (client, created) => applyGeneratedMigration(client, created, '_moonboard_variant_tick_note'),
+});
 const NOTE = 'Logged on MoonBoard as the No kickboard version';
 const VARIANT = catalogClimbUuid({ id: 999 });
 const METHODS = ['method_no_kickboard', 'method_footless', 'method_footless_kickboard'];
@@ -35,48 +39,17 @@ const ownTick = async (entryId: string) =>
 const setComment = (uuid: string, comment: string) =>
   sql!`UPDATE boardsesh_ticks SET comment = ${comment} WHERE uuid = ${uuid}`;
 
-before(async () => {
-  if (sql) {
-    await applyGeneratedMigration(sql, schema, '_moonboard_variant_tick_note');
-  }
-});
-
-/**
- * A login shaped like the import worker's: everything the writer needs except
- * any right on tick comments. With `execute` it also holds EXECUTE on the note
- * function, the one right the claimed-tick line needs.
- */
+/** A worker-shaped login on the fixture schema (restricted-tick-login.ts). */
 async function restrictedLogin(execute: boolean) {
-  const role = `moonboard_variant_${randomUUID().replaceAll('-', '')}`;
-  const columns = await sql!<{ column_name: string }[]>`
-    SELECT column_name FROM information_schema.columns
-    WHERE table_schema = ${schema} AND table_name = 'boardsesh_ticks' AND column_name <> 'comment'`;
-  const allowed = columns.map(({ column_name }) => `"${column_name}"`).join(',');
-  await sql!.unsafe(`
-    CREATE ROLE ${role} NOLOGIN;
-    GRANT USAGE ON SCHEMA "${schema}" TO ${role};
-    GRANT ALL ON ALL TABLES IN SCHEMA "${schema}" TO ${role};
-    GRANT USAGE ON ALL SEQUENCES IN SCHEMA "${schema}" TO ${role};
-    REVOKE ALL ON "${schema}".boardsesh_ticks FROM ${role};
-    GRANT SELECT (${allowed}), INSERT, UPDATE (${allowed}) ON "${schema}".boardsesh_ticks TO ${role};`);
-  if (execute) {
-    await sql!.unsafe(`GRANT EXECUTE ON FUNCTION "${schema}".moonboard_note_variant_tick(text,text,text) TO ${role}`);
-  }
-  const worker = postgres(process.env.MOONBOARD_TEST_DATABASE_URL!, {
-    max: 1,
-    connection: { search_path: schema },
-    onnotice: () => {},
+  const login = await restrictedTickLogin({
+    admin: sql!,
+    url: process.env.MOONBOARD_TEST_DATABASE_URL!,
+    schema,
+    execute,
   });
-  await worker.unsafe(`SET ROLE ${role}`);
   return {
-    worker,
-    grantExecute: () =>
-      sql!.unsafe(`GRANT EXECUTE ON FUNCTION "${schema}".moonboard_note_variant_tick(text,text,text) TO ${role}`),
-    importRows: (rows: unknown[]) => applyMoonBoardLogbook(worker, 'user', 'account', snapshot(rows)),
-    close: async () => {
-      await worker.end();
-      await sql!.unsafe(`DROP OWNED BY ${role}; DROP ROLE ${role}`);
-    },
+    ...login,
+    importRows: (rows: unknown[]) => applyMoonBoardLogbook(login.worker, 'user', 'account', snapshot(rows)),
   };
 }
 
