@@ -1,8 +1,9 @@
-import { it, expect, vi } from 'vitest';
+import { it, expect, onTestFinished, vi } from 'vitest';
+import { GET_MY_CLIMB_OPINION } from '@boardsesh/graphql/operations';
+import type { QueryClient } from '@tanstack/react-query';
 import { db, notifyOutboxChangedMock } from './offline-mutation-fixture';
 import { readActivityTicksLocal } from '../../db/queries/get-activity-ticks-local';
 import {
-  drainMutationQueue,
   getDeadLetters,
   markUserDataComplete,
   peekPending,
@@ -11,6 +12,8 @@ import {
   stampLocalUserId,
   writeSyncedClimbOpinion,
 } from '@boardsesh/offline-sync';
+import * as authStore from '../../lib/auth-store';
+import { drainMutationQueue } from '../../offline/offline-sync-adapter';
 import { readClimbOpinionLocal } from '../../db/queries/get-climb-opinion-local';
 import { updateTickLocal, hasPendingTickWrite } from '../../offline/update-tick-local';
 
@@ -192,13 +195,12 @@ it.each(['TICK_BOARD_UNAVAILABLE', 'TICK_BOARD_INCOMPATIBLE'])(
     const error = Object.assign(new Error('Invalid board'), {
       response: { status: 200, errors: [{ extensions: { code } }] },
     });
-    const fetch = vi.fn().mockRejectedValueOnce(error).mockResolvedValue({});
-    const drain = () =>
-      drainMutationQueue(db, { invalidateQueries: vi.fn() }, fetch, {
-        getSignedInUserId: async () => 'owner',
-        isOnline: () => true,
-        onMutationDeadLettered: vi.fn(),
-      });
+    const ownerToken = `header.${btoa(JSON.stringify({ sub: 'owner' }))}.signature`;
+    const tokenRead = vi.spyOn(authStore, 'getAuthToken').mockResolvedValue(ownerToken);
+    onTestFinished(() => tokenRead.mockRestore());
+    const queryClient = { invalidateQueries: vi.fn() } as unknown as QueryClient;
+    const fetch = vi.fn().mockRejectedValueOnce(error).mockResolvedValue({ getMyClimbOpinion: null });
+    const drain = () => drainMutationQueue(db, queryClient, fetch);
     await drain();
     expect(fetch).toHaveBeenCalledOnce();
     expect(await getDeadLetters(db)).toMatchObject([
@@ -219,7 +221,12 @@ it.each(['TICK_BOARD_UNAVAILABLE', 'TICK_BOARD_INCOMPATIBLE'])(
       opinionAt: now,
     });
     await drain();
-    expect(fetch.mock.calls.map(([, variables]) => variables.input)).toMatchObject([
+    // The mobile adapter also reads the current opinion after accepting each vote.
+    const reads = fetch.mock.calls.filter(([document]) => document === GET_MY_CLIMB_OPINION);
+    expect(reads.map(([, variables]) => variables)).toEqual([key, key]);
+    const writes = fetch.mock.calls.filter(([document]) => document !== GET_MY_CLIMB_OPINION);
+    expect(writes.every(([, variables]) => variables.uuid === 'old')).toBe(true);
+    expect(writes.map(([, variables]) => variables.input)).toMatchObject([
       { boardUuid: 'wrong-wall' },
       { boardUuid: null, quality: 5, qualityEdited: true, opinionAt: now },
       { comment: 'Second', difficulty: 20, difficultyEdited: true, opinionAt: childAt },
