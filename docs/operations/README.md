@@ -33,6 +33,7 @@ a production rollout or a physical-device result.
 | [Homelab worker deploys](homelab-deploys.md) | `homelab-deploys.md` |
 | [Marketing page loading and performance verification](marketing-page-performance.md) | `marketing-page-performance.md` |
 | [Mobile OTA updates (production: self-hosted expo-open-ota V3)](mobile-ota-updates.md) | `mobile-ota-updates.md` |
+| [App Store crash monitoring](mobile-store-crash-monitor.md) | `mobile-store-crash-monitor.md` |
 | [Mobile store release runbook](mobile-store-release.md) | `mobile-store-release.md` |
 | [Public npm packages](npm-publishing.md) | `npm-publishing.md` |
 | [Giving the production primary a real TLS certificate](pg-primary-tls-rollout.md) | `pg-primary-tls-rollout.md` |
