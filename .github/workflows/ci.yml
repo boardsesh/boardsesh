@@ -1403,9 +1403,9 @@ jobs:
             packages/db/src/moonboard/__tests__/logbook-attempt-ratings.test.ts \
             packages/db/src/moonboard/__tests__/logbook-catalogue-gaps.test.ts \
             packages/db/src/moonboard/__tests__/logbook-legacy-alias.test.ts \
+            packages/db/src/moonboard/__tests__/logbook-matching.test.ts \
             packages/db/src/moonboard/__tests__/logbook-variants.test.ts \
             packages/db/src/moonboard/__tests__/logbook-variants-catalogue.test.ts \
-            packages/db/src/moonboard/__tests__/logbook-matching.test.ts \
             packages/db/src/moonboard/__tests__/lists.test.ts \
             packages/db/src/moonboard/__tests__/lists-legacy-alias.test.ts \
             packages/db/src/moonboard/__tests__/migration.test.ts \
