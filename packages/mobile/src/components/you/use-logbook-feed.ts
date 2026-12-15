@@ -197,11 +197,13 @@ export function useLogbookFeed({
   // key stops paging once the screen shows another.
   const listKey = useMemo(() => `${groupedMode}|${JSON.stringify(feedInput)}`, [groupedMode, feedInput]);
 
+  // Not while the last results stand in for a new filter's (sessions on): the
+  // next page would continue a list that is about to be replaced.
   const handleEndReached = useCallback(() => {
-    if (feed.hasNextPage && !feed.isFetchingNextPage) {
+    if (feed.hasNextPage && !feed.isFetchingNextPage && !feed.isPlaceholderData) {
       void feed.fetchNextPage();
     }
-  }, [feed.hasNextPage, feed.isFetchingNextPage, feed.fetchNextPage]);
+  }, [feed.hasNextPage, feed.isFetchingNextPage, feed.isPlaceholderData, feed.fetchNextPage]);
 
   const handleRetry = useCallback(() => {
     void feed.refetch();

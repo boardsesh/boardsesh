@@ -15,6 +15,7 @@
 // 4. FlashList works out where a header is pushed off only on scroll events. A
 //    fling's last event or a jump (status-bar tap) can leave it stale, the
 //    header pushed out; a 1 pt nudge and back sends the event a finger would.
+//    It runs only after a fling settles with a header pinned, and after a jump.
 
 import { FlashList, type FlashListProps, type FlashListRef } from '@shopify/flash-list';
 import { Stack, type NativeStackNavigationOptions } from 'expo-router';
@@ -112,23 +113,44 @@ export function LogbookSessionsScreenView({
 
   const ownRef = useRef<FlashListRef<LogbookSessionScreenRow>>(null);
   const resolvedRef = listRef ?? ownRef;
-  const refreshing = feed.isRefetching;
-  const hasPinnedHeaders = stickyHeaderIndices.length > 0;
+  // A new filter loading behind the last results is not a pull to refresh: no spinner for it.
+  const refreshing = feed.isRefetching && !feed.isPlaceholderData;
+  const firstStickyIndex = stickyHeaderIndices[0];
   const nudge = useCallback(() => {
     const list = resolvedRef.current;
     // Nothing to re-pin with no headers, and a nudge mid pull-to-refresh would fight the spinner.
-    if (!list || refreshing || !hasPinnedHeaders) {
+    if (!list || refreshing || firstStickyIndex == null) {
       return;
     }
     const at = list.getAbsoluteLastScrollOffset();
     list.scrollToOffset({ offset: at + 1, animated: false });
     requestAnimationFrame(() => list.scrollToOffset({ offset: at, animated: false }));
-  }, [resolvedRef, refreshing, hasPinnedHeaders]);
+  }, [resolvedRef, refreshing, firstStickyIndex]);
+  // Only a fling's last event leaves a pinned header stale; a finger that lifts
+  // without momentum sent every event already. So nudge when a fling settles
+  // with the list scrolled to (or past) the first header, where one is pinned.
+  const flingingRef = useRef(false);
+  const handleMomentumScrollBegin = useCallback(() => {
+    flingingRef.current = true;
+  }, []);
+  const handleMomentumScrollEnd = useCallback(() => {
+    const flung = flingingRef.current;
+    flingingRef.current = false;
+    const list = resolvedRef.current;
+    if (flung && list && firstStickyIndex != null && list.getFirstVisibleIndex() >= firstStickyIndex) {
+      nudge();
+    }
+  }, [resolvedRef, firstStickyIndex, nudge]);
 
   const renderBody = () => {
     if (logbookShowsPlacard({ userId, offline, feed })) {
+      // The capsules stay while the feed loads, fails or waits for a signal, so
+      // a filter can still be changed or cleared from here.
       return (
-        <LogbookLoadState userId={userId} offline={offline} feed={feed} topInset={offset} handleRetry={handleRetry} />
+        <View style={[styles.flex, { paddingTop: offset }]}>
+          {controls}
+          <LogbookLoadState userId={userId} offline={offline} feed={feed} topInset={0} handleRetry={handleRetry} />
+        </View>
       );
     }
     return (
@@ -145,13 +167,14 @@ export function LogbookSessionsScreenView({
         ListHeaderComponent={EmptyHeader}
         ListHeaderComponentStyle={cancelOffsetStyle}
         contentContainerStyle={{ paddingBottom }}
-        onMomentumScrollEnd={nudge}
+        onMomentumScrollBegin={handleMomentumScrollBegin}
+        onMomentumScrollEnd={handleMomentumScrollEnd}
         onScrollToTop={nudge}
         onEndReached={handleEndReached}
         onEndReachedThreshold={0.5}
         onLoad={onLoad}
         refreshControl={
-          <RefreshControl refreshing={feed.isRefetching} onRefresh={handleRefresh} tintColor={brandColors.primary} />
+          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={brandColors.primary} />
         }
         ListFooterComponent={
           feed.isFetchingNextPage ? (

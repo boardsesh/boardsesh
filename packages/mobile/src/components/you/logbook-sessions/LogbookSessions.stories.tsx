@@ -47,7 +47,7 @@ const NO_GRADES: LogbookGradeScale = { grades: [], gradeStops: [] };
 const isPinned = (kind: LogbookPinnableChipKind) => LOGBOOK_DEFAULT_PINNED_CHIPS.includes(kind);
 const STORY_ACTIONS: LogbookSessionActions = {
   open: noop,
-  menuActions: [],
+  menuActionsFor: () => [],
   selectMenuAction: noop,
   runningSessionId: null,
 };
@@ -178,7 +178,7 @@ function LogbookSessionsStory({ state, onReady, onError }: { state: StoryState }
           return (
             <LogbookSessionHeader
               parent={row.header}
-              boardTypes={row.boardTypes}
+              importedFrom={row.importedFrom}
               pinned={target === 'StickyHeader'}
               viewerIsOwner={own}
               fontScale={headerFontScale}
@@ -191,7 +191,7 @@ function LogbookSessionsStory({ state, onReady, onError }: { state: StoryState }
             <LogbookSessionCardCell position={row.cardPosition}>
               <LogbookSessionSummary
                 parent={row.header}
-                boardTypes={row.boardTypes}
+                onlyBoard={row.onlyBoard}
                 workoutHeadlines={workoutHeadlines}
                 showDetails
                 showSocial

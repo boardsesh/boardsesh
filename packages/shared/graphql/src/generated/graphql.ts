@@ -18464,6 +18464,7 @@ export type GetUserAscentsFeedWithSessionsQuery = {
       frames?: string | null;
       hasBetaVideo?: boolean | null;
       sessionId?: string | null;
+      importedFrom?: string | null;
       renderBoard?: {
         __typename?: 'RenderBoardConfig';
         layoutId: number;
@@ -18476,6 +18477,7 @@ export type GetUserAscentsFeedWithSessionsQuery = {
       sessionId: string;
       origin: string;
       isLive: boolean;
+      viewerCanEdit: boolean;
       name?: string | null;
       firstTickAt: string;
       lastTickAt: string;
@@ -18564,6 +18566,7 @@ export type GetUserGroupedAscentsFeedWithSessionsQuery = {
         frames?: string | null;
         hasBetaVideo?: boolean | null;
         sessionId?: string | null;
+        importedFrom?: string | null;
         renderBoard?: {
           __typename?: 'RenderBoardConfig';
           layoutId: number;
@@ -18577,6 +18580,7 @@ export type GetUserGroupedAscentsFeedWithSessionsQuery = {
       sessionId: string;
       origin: string;
       isLive: boolean;
+      viewerCanEdit: boolean;
       name?: string | null;
       firstTickAt: string;
       lastTickAt: string;
@@ -27113,6 +27117,7 @@ export const GetUserAscentsFeedWithSessionsDocument = {
                       { kind: 'Field', name: { kind: 'Name', value: 'frames' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'hasBetaVideo' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'sessionId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'importedFrom' } },
                     ],
                   },
                 },
@@ -27125,6 +27130,7 @@ export const GetUserAscentsFeedWithSessionsDocument = {
                       { kind: 'Field', name: { kind: 'Name', value: 'sessionId' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'origin' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'isLive' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'viewerCanEdit' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'name' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'firstTickAt' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'lastTickAt' } },
@@ -27277,6 +27283,7 @@ export const GetUserGroupedAscentsFeedWithSessionsDocument = {
                             { kind: 'Field', name: { kind: 'Name', value: 'frames' } },
                             { kind: 'Field', name: { kind: 'Name', value: 'hasBetaVideo' } },
                             { kind: 'Field', name: { kind: 'Name', value: 'sessionId' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'importedFrom' } },
                           ],
                         },
                       },
@@ -27292,6 +27299,7 @@ export const GetUserGroupedAscentsFeedWithSessionsDocument = {
                       { kind: 'Field', name: { kind: 'Name', value: 'sessionId' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'origin' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'isLive' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'viewerCanEdit' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'name' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'firstTickAt' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'lastTickAt' } },

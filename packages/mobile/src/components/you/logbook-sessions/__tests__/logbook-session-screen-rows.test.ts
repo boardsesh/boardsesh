@@ -82,17 +82,66 @@ describe('buildLogbookSessionScreenRows', () => {
     expect(positions).toEqual([undefined, undefined, 'first', 'middle', 'middle', 'last']);
   });
 
-  it('collects the board types of a parent and shares them with its summary', () => {
-    const { rows } = buildLogbookSessionScreenRows(sourceRows(THREE_IN_A_SESSION), {
+  it('gives the summary the board every tick is on, or none when they differ', () => {
+    const summaryOf = (items: LogbookGroupUnit[]) =>
+      buildLogbookSessionScreenRows(sourceRows(items), { withControls: false, gradeStrip: false }).rows.find(
+        (row) => row.type === 'session-summary',
+      );
+    const mixed = summaryOf(THREE_IN_A_SESSION);
+    const oneBoard = summaryOf(THREE_IN_A_SESSION.map((item) => ({ ...item, boardType: 'kilter' })));
+    expect(mixed && 'onlyBoard' in mixed ? mixed.onlyBoard : 'missing').toBeNull();
+    expect(oneBoard && 'onlyBoard' in oneBoard ? oneBoard.onlyBoard : null).toBe('kilter');
+  });
+
+  it('names the provider of a day group only when every tick came from it', () => {
+    const importedFromOf = (importedFrom: Array<string | null>) => {
+      const items = importedFrom.map((provider, index) =>
+        tick({ uuid: `d${index}`, climbedAt: `2026-06-13 14:0${index}:00`, sessionId: null, importedFrom: provider }),
+      );
+      const header = buildLogbookSessionScreenRows(sourceRows(items), { withControls: false, gradeStrip: false })
+        .rows[0];
+      return header && 'importedFrom' in header ? header.importedFrom : 'missing';
+    };
+    expect(importedFromOf(['kilter', 'kilter'])).toBe('kilter');
+    // A tick logged in Boardsesh (no provider) is never called imported.
+    expect(importedFromOf(['kilter', null])).toBeNull();
+    expect(importedFromOf(['kilter', 'tension'])).toBeNull();
+  });
+
+  it('hands back the previous objects for rows a new page leaves alone', () => {
+    const first = buildLogbookSessionScreenRows(sourceRows(THREE_IN_A_SESSION), {
+      withControls: true,
+      gradeStrip: false,
+    });
+    const older = tick({ uuid: 'z', climbedAt: '2026-06-13 14:00:00', sessionId: null });
+    // Same content, rebuilt from scratch: new header, stats and summary objects.
+    const second = buildLogbookSessionScreenRows(sourceRows([...THREE_IN_A_SESSION, older]), {
+      withControls: true,
+      gradeStrip: false,
+      previous: first.rows,
+    });
+    const byKey = new Map(first.rows.map((row) => [row.key, row]));
+    for (const row of second.rows.slice(0, first.rows.length)) {
+      expect(row).toBe(byKey.get(row.key));
+    }
+    expect(second.rows).toHaveLength(first.rows.length + 2);
+  });
+
+  it('rebuilds a row whose content changed', () => {
+    const first = buildLogbookSessionScreenRows(sourceRows(THREE_IN_A_SESSION), {
       withControls: false,
       gradeStrip: false,
     });
-    const header = rows.find((row) => row.type === 'session-header');
-    const summary = rows.find((row) => row.type === 'session-summary');
-    expect(header && 'boardTypes' in header ? [...header.boardTypes].sort() : null).toEqual(['kilter', 'tension']);
-    expect(summary && 'boardTypes' in summary ? summary.boardTypes : null).toBe(
-      header && 'boardTypes' in header ? header.boardTypes : undefined,
+    const renamed = buildLogbookSessionScreenRows(
+      sourceRows(THREE_IN_A_SESSION, { sessions: [session({ sessionId: 's1', name: 'Comp prep' })] }),
+      { withControls: false, gradeStrip: false, previous: first.rows },
     );
+    expect(renamed.rows[0]).not.toBe(first.rows[0]);
+    expect(renamed.rows[0] && 'header' in renamed.rows[0] ? renamed.rows[0].header.summary?.name : null).toBe(
+      'Comp prep',
+    );
+    // The climbs did not change, so they keep their objects.
+    expect(renamed.rows.at(-1)).toBe(first.rows.at(-1));
   });
 
   it('draws a 1-tick session as its pinned row and a single-row card, no summary', () => {

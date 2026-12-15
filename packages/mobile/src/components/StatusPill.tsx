@@ -11,8 +11,9 @@ import { borderRadius, spacing } from '../theme/tokens';
 /**
  * `neutral` is the quiet default. `positive` and `warning` tint the capsule with the
  * semantic green or orange ("Connected", "Improved") and never use the brand violet.
+ * `live` uses the `live` token, for a session running now.
  */
-export type StatusPillTone = 'neutral' | 'positive' | 'warning';
+export type StatusPillTone = 'neutral' | 'positive' | 'warning' | 'live';
 
 export type StatusPillProps = {
   label: string;
@@ -24,7 +25,11 @@ export type StatusPillProps = {
 
 const TINT_ALPHA = 0.15;
 
-function toneColors(status: StatusColors, brand: { success: string; warning: string }, tone: StatusPillTone) {
+function toneColors(
+  status: StatusColors,
+  brand: { success: string; warning: string; live: string },
+  tone: StatusPillTone,
+) {
   switch (tone) {
     case 'neutral':
       return status;
@@ -32,6 +37,8 @@ function toneColors(status: StatusColors, brand: { success: string; warning: str
       return { fill: withAlpha(brand.success, TINT_ALPHA), label: brand.success };
     case 'warning':
       return { fill: withAlpha(brand.warning, TINT_ALPHA), label: brand.warning };
+    case 'live':
+      return { fill: withAlpha(brand.live, TINT_ALPHA), label: brand.live };
     default:
       tone satisfies never;
       return status;

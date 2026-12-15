@@ -15,8 +15,8 @@ import type { LogbookSessionActions } from './use-logbook-session-actions';
 
 export type LogbookSessionSummaryProps = {
   parent: LogbookParent;
-  /** Board types of the session's loaded ticks; one means the strip formats in its scale. */
-  boardTypes: ReadonlySet<string>;
+  /** The board every loaded tick is on, so the strip formats in its scale; null when mixed. */
+  onlyBoard: string | null;
   workoutHeadlines: ReadonlyMap<string, WorkoutHeadlineView>;
   /** View option: wall, board and duration. */
   showDetails: boolean;
@@ -29,7 +29,7 @@ export type LogbookSessionSummaryProps = {
 
 export const LogbookSessionSummary = memo(function LogbookSessionSummary({
   parent,
-  boardTypes,
+  onlyBoard,
   workoutHeadlines,
   showDetails,
   showSocial,
@@ -59,7 +59,6 @@ export const LogbookSessionSummary = memo(function LogbookSessionSummary({
 
   const { open } = actions;
   const handlePress = useCallback(() => open(parent, 'summary'), [open, parent]);
-  const [onlyBoard] = boardTypes.size === 1 ? boardTypes : [null];
 
   return (
     <LogbookSessionSummaryView

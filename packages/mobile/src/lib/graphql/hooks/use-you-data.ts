@@ -185,6 +185,11 @@ export function useUserAscentsFeed(
     // offset would then re-request (and re-receive) rows the list already has.
     getNextPageParam: (lastPage, _allPages, lastPageParam) =>
       lastPage.userAscentsFeed.hasMore ? lastPageParam + FEED_PAGE_SIZE : undefined,
+    // Sessions on: a filter, sort or search change keeps the last results up
+    // until the new ones land, instead of blanking the list. Same climber only.
+    placeholderData: withSessions
+      ? (previousData, previousQuery) => (previousQuery?.queryKey[1] === userId ? previousData : undefined)
+      : undefined,
     enabled: !!userId && (options?.enabled ?? true),
   });
 }
@@ -218,6 +223,11 @@ export function useUserGroupedAscentsFeed(
     // the server offset (see the note on useUserAscentsFeed).
     getNextPageParam: (lastPage, _allPages, lastPageParam) =>
       lastPage.userGroupedAscentsFeed.hasMore ? lastPageParam + FEED_PAGE_SIZE : undefined,
+    // Sessions on: a filter, sort or search change keeps the last results up
+    // until the new ones land, instead of blanking the list. Same climber only.
+    placeholderData: withSessions
+      ? (previousData, previousQuery) => (previousQuery?.queryKey[1] === userId ? previousData : undefined)
+      : undefined,
     enabled: !!userId && (options?.enabled ?? true),
   });
 }

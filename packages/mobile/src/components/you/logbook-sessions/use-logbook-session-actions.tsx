@@ -1,8 +1,9 @@
 // What a Logbook session header and summary do (verdict §2.3). A tap opens
 // session detail in the current stack, or the running session screen when the
-// session is your live one on this phone. A long-press on your own header
-// offers Rename, Edit session and Share recap, the same sheet and link session
-// detail uses. The sheet host is returned as `overlay` so the list mounts it
+// session is your live one on this phone. A long-press on your own logbook's
+// header offers Share recap, plus Rename and Edit session when you created the
+// session (`viewerCanEdit`, the rule the server's updateSession applies): the
+// same sheet and link session detail uses. The sheet host is returned as `overlay` so the list mounts it
 // once, not per row.
 
 import { logbookSessionOpened, type LogbookSessionOpenSource } from '@boardsesh/analytics';
@@ -24,18 +25,20 @@ import type { LogbookParent } from './logbook-session-labels';
 export type LogbookSessionActions = {
   /** Header or summary tap. A day group (no session) does nothing. */
   open: (parent: LogbookParent, source: LogbookSessionOpenSource) => void;
-  /** Your own session's long-press menu; empty on another climber's logbook. */
-  menuActions: AppMenuAction[];
+  /** A header's long-press menu: none on another climber's logbook, Share only on a session you did not create. */
+  menuActionsFor: (parent: LogbookParent) => AppMenuAction[];
   selectMenuAction: (parent: LogbookParent, index: number) => void;
-  /** The phone's running session, so its header reads "Now". */
+  /** The phone's running session: its header reads "Now" and a tap opens it (`isRunningHere`). */
   runningSessionId: string | null;
 };
 
 type EditTarget = { sessionId: string; focusName: boolean };
 
-const RENAME_INDEX = 0;
-const EDIT_INDEX = 1;
-const SHARE_INDEX = 2;
+type MenuKind = 'rename' | 'edit' | 'share';
+const EDITOR_MENU: readonly MenuKind[] = ['rename', 'edit', 'share'];
+const SHARE_MENU: readonly MenuKind[] = ['share'];
+const NO_MENU: readonly MenuKind[] = [];
+const NO_MENU_ACTIONS: AppMenuAction[] = [];
 
 /** The running session screen when the live session is this phone's, otherwise session detail. */
 export function isRunningHere(parent: LogbookParent, runningSessionId: string | null): boolean {
@@ -71,16 +74,33 @@ export function useLogbookSessionActions({ viewerIsOwner }: { viewerIsOwner: boo
     [router, runningSessionId, viewerIsOwner],
   );
 
-  const menuActions = useMemo<AppMenuAction[]>(
-    () =>
-      viewerIsOwner
-        ? [
-            { label: t('mobile.logbook.session.rename'), systemIcon: 'pencil' },
-            { label: tSession('detail.editSession'), systemIcon: 'square.and.pencil' },
-            { label: t('mobile.logbook.session.shareRecap'), systemIcon: 'square.and.arrow.up' },
-          ]
-        : [],
-    [viewerIsOwner, t, tSession],
+  // Which items a header offers. Each list is built once, so a header's props stay stable.
+  const menuKindsFor = useCallback(
+    (parent: LogbookParent): readonly MenuKind[] => {
+      if (!viewerIsOwner) {
+        return NO_MENU;
+      }
+      return parent.summary?.viewerCanEdit ? EDITOR_MENU : SHARE_MENU;
+    },
+    [viewerIsOwner],
+  );
+  const menus = useMemo(() => {
+    const item: Record<MenuKind, AppMenuAction> = {
+      rename: { label: t('mobile.logbook.session.rename'), systemIcon: 'pencil' },
+      edit: { label: tSession('detail.editSession'), systemIcon: 'square.and.pencil' },
+      share: { label: t('mobile.logbook.session.shareRecap'), systemIcon: 'square.and.arrow.up' },
+    };
+    return { editor: EDITOR_MENU.map((kind) => item[kind]), share: SHARE_MENU.map((kind) => item[kind]) };
+  }, [t, tSession]);
+  const menuActionsFor = useCallback(
+    (parent: LogbookParent): AppMenuAction[] => {
+      const kinds = menuKindsFor(parent);
+      if (kinds === EDITOR_MENU) {
+        return menus.editor;
+      }
+      return kinds === SHARE_MENU ? menus.share : NO_MENU_ACTIONS;
+    },
+    [menuKindsFor, menus],
   );
 
   const { showToast } = useToast();
@@ -107,22 +127,23 @@ export function useLogbookSessionActions({ viewerIsOwner }: { viewerIsOwner: boo
   const selectMenuAction = useCallback(
     (parent: LogbookParent, index: number) => {
       const { sessionId } = parent;
-      if (!sessionId) {
+      const kind = menuKindsFor(parent)[index];
+      if (!sessionId || !kind) {
         return;
       }
-      if (index === RENAME_INDEX || index === EDIT_INDEX) {
-        setEditTarget({ sessionId, focusName: index === RENAME_INDEX });
-      } else if (index === SHARE_INDEX) {
+      if (kind === 'share') {
         shareSession(sessionId);
+        return;
       }
+      setEditTarget({ sessionId, focusName: kind === 'rename' });
     },
-    [shareSession],
+    [menuKindsFor, shareSession],
   );
 
   const closeEdit = useCallback(() => setEditTarget(null), []);
   const actions = useMemo(
-    () => ({ open, menuActions, selectMenuAction, runningSessionId }),
-    [open, menuActions, selectMenuAction, runningSessionId],
+    () => ({ open, menuActionsFor, selectMenuAction, runningSessionId }),
+    [open, menuActionsFor, selectMenuAction, runningSessionId],
   );
   const overlay = editTarget ? (
     <LogbookSessionEditHost

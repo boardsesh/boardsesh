@@ -7,26 +7,27 @@ import { useTranslation } from 'react-i18next';
 import { useGradeFormat } from '../../../hooks/use-grade-format';
 import { useToday } from '../../../hooks/use-today';
 import { gradeBadgeColor } from '../profile-chart-colors';
+import { useElapsedClock } from '../../live-sessions/use-elapsed-clock';
 import {
   importedBrand,
+  liveMinutes,
   sessionDateLabel,
   sessionDuration,
   sessionFilterCaption,
   sessionLeadingLabel,
-  sessionMinutes,
   sessionTimeRange,
   type LogbookParent,
 } from './logbook-session-labels';
 import { LogbookSessionHeaderView } from './LogbookSessionHeaderView';
-import type { LogbookSessionActions } from './use-logbook-session-actions';
+import { isRunningHere, type LogbookSessionActions } from './use-logbook-session-actions';
 
 /** From this text size the time range drops and the trailing group takes its own line. */
 export const LOGBOOK_SESSION_HEADER_STACK_FONT_SCALE = 1.3;
 
 export type LogbookSessionHeaderProps = {
   parent: LogbookParent;
-  /** Board types of the group's loaded ticks: a day group's "Imported from Kilter". */
-  boardTypes: ReadonlySet<string>;
+  /** The one provider every loaded tick of a day group came from: "Imported from Kilter". */
+  importedFrom: string | null;
   pinned: boolean;
   viewerIsOwner: boolean;
   fontScale: number;
@@ -37,7 +38,7 @@ export type LogbookSessionHeaderProps = {
 
 export const LogbookSessionHeader = memo(function LogbookSessionHeader({
   parent,
-  boardTypes,
+  importedFrom,
   pinned,
   viewerIsOwner,
   fontScale,
@@ -46,19 +47,23 @@ export const LogbookSessionHeader = memo(function LogbookSessionHeader({
 }: LogbookSessionHeaderProps) {
   const { t, i18n } = useTranslation('you');
   const { formatGrade } = useGradeFormat();
-  const now = useToday().getTime();
+  const today = useToday().getTime();
   const locale = i18n.language;
   const stacked = fontScale >= LOGBOOK_SESSION_HEADER_STACK_FONT_SCALE;
 
   // Another climber's live session reads as an ordinary one: no pill (§2.4).
   const isLive = viewerIsOwner && !!parent.summary?.isLive;
-  const dateLabel = sessionDateLabel(parent.startMs, now, locale, t);
-  const leading = sessionLeadingLabel(parent, isLive, dateLabel, t);
-  const leadingIsName = !isLive && leading !== dateLabel;
+  // "Now" only for the session running on this phone, the one a tap opens.
+  const runningHere = isLive && isRunningHere(parent, actions.runningSessionId);
+  // The pill counts from the first tick to now, re-read as each minute turns.
+  const liveNow = useElapsedClock(isLive, isLive ? String(parent.startMs) : '');
+  const dateLabel = sessionDateLabel(parent.startMs, today, locale, t);
+  const leading = sessionLeadingLabel(parent, runningHere, dateLabel, t);
+  const leadingIsName = !runningHere && leading !== dateLabel;
 
   const resolveSecondary = (): string | null => {
     if (parent.kind === 'day') {
-      const brand = importedBrand(boardTypes, viewerIsOwner);
+      const brand = importedBrand(importedFrom, viewerIsOwner);
       return brand ? t('mobile.logbook.session.importedFrom', { brand }) : null;
     }
     if (isLive || stacked) {
@@ -71,7 +76,7 @@ export const LogbookSessionHeader = memo(function LogbookSessionHeader({
   };
   const secondary = resolveSecondary();
 
-  const duration = isLive ? sessionDuration(sessionMinutes(parent), t) : null;
+  const duration = isLive ? sessionDuration(liveMinutes(parent.startMs, liveNow), t) : null;
   const resolveLiveLabel = (): string | null => {
     if (!isLive) {
       return null;
@@ -95,9 +100,10 @@ export const LogbookSessionHeader = memo(function LogbookSessionHeader({
     .filter((part): part is string => !!part)
     .join(', ');
 
-  const { open, selectMenuAction, menuActions } = actions;
+  const { open, selectMenuAction, menuActionsFor } = actions;
   const handlePress = useCallback(() => open(parent, 'header'), [open, parent]);
   const handleMenu = useCallback((index: number) => selectMenuAction(parent, index), [selectMenuAction, parent]);
+  const menuActions = menuActionsFor(parent);
   const hasMenu = parent.openable && menuActions.length > 0;
 
   return (

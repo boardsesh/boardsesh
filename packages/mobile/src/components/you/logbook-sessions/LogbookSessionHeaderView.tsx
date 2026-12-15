@@ -85,7 +85,7 @@ export const LogbookSessionHeaderView = memo(function LogbookSessionHeaderView({
           {caption}
         </Text>
       ) : null}
-      {liveLabel ? <StatusPill tone="warning" icon="record" label={liveLabel} /> : null}
+      {liveLabel ? <StatusPill tone="live" icon="record" label={liveLabel} /> : null}
       {gradeLabel ? (
         <Text variant="subheadline" numeric style={[styles.grade, { color: gradeColor }]}>
           {gradeLabel}

@@ -38,6 +38,11 @@ function parent(overrides: Partial<LogbookParent> = {}, live = false): LogbookPa
   } as LogbookParent;
 }
 
+/** A session the viewer created (`viewerCanEdit`). */
+function editable(): LogbookParent {
+  return parent({ summary: { sessionId: 's1', isLive: false, viewerCanEdit: true } as LogbookParent['summary'] });
+}
+
 describe('useLogbookSessionActions', () => {
   beforeEach(() => {
     router.push.mockClear();
@@ -92,19 +97,33 @@ describe('useLogbookSessionActions', () => {
 
   it("offers no long-press menu on another climber's logbook", () => {
     const { result } = renderHook(() => useLogbookSessionActions({ viewerIsOwner: false }));
-    expect(result.current.actions.menuActions).toEqual([]);
+    expect(result.current.actions.menuActionsFor(editable())).toEqual([]);
   });
 
-  it('offers Rename, Edit and Share on your own; Share sends the public session link', () => {
+  it('offers only Share on a session in your logbook that someone else created', () => {
     const { result } = renderHook(() => useLogbookSessionActions({ viewerIsOwner: true }));
-    expect(result.current.actions.menuActions).toHaveLength(3);
-    act(() => result.current.actions.selectMenuAction(parent(), 2));
+    const hosted = parent();
+    expect(result.current.actions.menuActionsFor(hosted)).toEqual([
+      { label: 'mobile.logbook.session.shareRecap', systemIcon: 'square.and.arrow.up' },
+    ]);
+    act(() => result.current.actions.selectMenuAction(hosted, 0));
+    expect(shareLink).toHaveBeenCalledTimes(1);
+    expect(result.current.overlay).toBeNull();
+  });
+
+  it('offers Rename, Edit and Share on a session you created; Share sends the public session link', () => {
+    const { result } = renderHook(() => useLogbookSessionActions({ viewerIsOwner: true }));
+    const own = editable();
+    expect(result.current.actions.menuActionsFor(own)).toHaveLength(3);
+    // The same list object every time, so a header's props stay stable.
+    expect(result.current.actions.menuActionsFor(own)).toBe(result.current.actions.menuActionsFor(editable()));
+    act(() => result.current.actions.selectMenuAction(own, 2));
     expect(shareLink).toHaveBeenCalledWith({
       url: 'https://www.boardsesh.com/session/s1',
       message: 'detail.shareText',
     });
     expect(result.current.overlay).toBeNull();
-    act(() => result.current.actions.selectMenuAction(parent(), 0));
+    act(() => result.current.actions.selectMenuAction(own, 0));
     expect(result.current.overlay).not.toBeNull();
   });
 });

@@ -7,13 +7,18 @@
 
 import type { SessionGradeDistributionItem } from '@boardsesh/shared-schema';
 import type { LogbookGroupUnit, LogbookScreenListRow } from '../logbook-list-rows';
+import { reuseUnchangedRows } from './reuse-unchanged-rows';
 
 /** Where a row sits in its session's card, for the corner radius. */
 export type LogbookCardPosition = 'first' | 'middle' | 'last' | 'only';
 
 type SourceHeaderRow = Extract<LogbookScreenListRow, { type: 'session-header' | 'day-header' }>;
-/** A pinned row, plus the board types of its loaded ticks (a day group's "Imported from Kilter"). */
-export type LogbookHeaderRow = SourceHeaderRow & { boardTypes: Set<string> };
+/**
+ * A pinned row, plus the one provider every loaded tick came from (a day
+ * group's "Imported from Kilter"); null when any tick was logged in Boardsesh
+ * or the ticks came from two providers.
+ */
+export type LogbookHeaderRow = SourceHeaderRow & { importedFrom: string | null };
 type SummaryRow = Extract<LogbookScreenListRow, { type: 'session-summary' }>;
 type SubdividerRow = Extract<LogbookScreenListRow, { type: 'subdivider' }>;
 type EntryRow = Extract<LogbookScreenListRow, { type: 'entry' }>;
@@ -22,8 +27,8 @@ type DividerRow = Extract<LogbookScreenListRow, { type: 'divider' }>;
 export type LogbookControlsRow = { type: 'controls'; key: 'controls' };
 export type LogbookCardSummaryRow = SummaryRow & {
   cardPosition: LogbookCardPosition;
-  /** The header's board types (the same set): one board means the grade strip uses its scale. */
-  boardTypes: ReadonlySet<string>;
+  /** The board every loaded tick is on, so the grade strip uses its scale; null when mixed. */
+  onlyBoard: string | null;
   /** The parent's grade spread, only with the grade strip on and every row loaded. */
   gradeDistribution: SessionGradeDistributionItem[] | null;
 };
@@ -47,7 +52,6 @@ export type LogbookSessionScreenRows = {
 type CardRow = LogbookCardSummaryRow | LogbookCardSubdividerRow | LogbookCardEntryRow;
 
 const CONTROLS_ROW: LogbookControlsRow = { type: 'controls', key: 'controls' };
-const NO_BOARD_TYPES: ReadonlySet<string> = new Set();
 
 export function cardPositionAt(index: number, count: number): LogbookCardPosition {
   if (count === 1) {
@@ -80,9 +84,35 @@ function distributionOf(entries: readonly LogbookGroupUnit[]): SessionGradeDistr
   return Array.from(byGrade.values());
 }
 
+/** The one value every tick shares, or null once two differ or one has none. */
+function sharedValue(entries: readonly LogbookGroupUnit[], read: (tick: LogbookGroupUnit) => string | null) {
+  let shared: string | null = null;
+  for (const entry of entries) {
+    for (const tick of entry.groupItems ?? [entry]) {
+      const value = read(tick);
+      if (value == null || (shared != null && value !== shared)) {
+        return null;
+      }
+      shared = value;
+    }
+  }
+  return shared;
+}
+
+export type LogbookSessionScreenRowsOptions = {
+  withControls: boolean;
+  gradeStrip: boolean;
+  /**
+   * The previous build's rows. A row whose content has not changed comes back
+   * as the same object, so a page append re-renders only the rows it touched
+   * (the memo'd header, summary and climb rows compare props by identity).
+   */
+  previous?: readonly LogbookSessionScreenRow[];
+};
+
 export function buildLogbookSessionScreenRows(
   source: readonly LogbookScreenListRow[],
-  { withControls, gradeStrip }: { withControls: boolean; gradeStrip: boolean },
+  { withControls, gradeStrip, previous }: LogbookSessionScreenRowsOptions,
 ): LogbookSessionScreenRows {
   const rows: LogbookSessionScreenRow[] = [];
   const stickyHeaderIndices: number[] = [];
@@ -99,12 +129,19 @@ export function buildLogbookSessionScreenRows(
   let cardEntries: LogbookGroupUnit[] = [];
   const closeCard = () => {
     const count = card.length;
+    const onlyBoard = sharedValue(cardEntries, (tick) => tick.boardType);
     card.forEach((row, index) => {
       row.cardPosition = cardPositionAt(index, count);
-      if (row.type === 'session-summary' && gradeStrip && cardHeader?.header.complete) {
-        row.gradeDistribution = distributionOf(cardEntries);
+      if (row.type === 'session-summary') {
+        row.onlyBoard = onlyBoard;
+        if (gradeStrip && cardHeader?.header.complete) {
+          row.gradeDistribution = distributionOf(cardEntries);
+        }
       }
     });
+    if (cardHeader) {
+      cardHeader.importedFrom = sharedValue(cardEntries, (tick) => tick.importedFrom ?? null);
+    }
     card = [];
     cardHeader = null;
     cardEntries = [];
@@ -115,7 +152,7 @@ export function buildLogbookSessionScreenRows(
       case 'session-header':
       case 'day-header': {
         closeCard();
-        const headerRow: LogbookHeaderRow = { ...row, boardTypes: new Set() };
+        const headerRow: LogbookHeaderRow = { ...row, importedFrom: null };
         cardHeader = headerRow;
         stickyHeaderIndices.push(rows.length);
         rows.push(headerRow);
@@ -133,7 +170,7 @@ export function buildLogbookSessionScreenRows(
         const summaryRow: LogbookCardSummaryRow = {
           ...row,
           cardPosition: 'only',
-          boardTypes: cardHeader?.boardTypes ?? NO_BOARD_TYPES,
+          onlyBoard: null,
           gradeDistribution: null,
         };
         card.push(summaryRow);
@@ -153,7 +190,6 @@ export function buildLogbookSessionScreenRows(
         if (cardHeader) {
           card.push(entryRow);
           cardEntries.push(row.item);
-          cardHeader.boardTypes.add(row.item.boardType);
         }
         rows.push(entryRow);
         break;
@@ -161,5 +197,5 @@ export function buildLogbookSessionScreenRows(
     }
   }
   closeCard();
-  return { rows, stickyHeaderIndices };
+  return { rows: previous ? reuseUnchangedRows(rows, previous) : rows, stickyHeaderIndices };
 }

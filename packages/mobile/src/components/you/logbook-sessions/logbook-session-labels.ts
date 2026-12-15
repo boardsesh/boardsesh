@@ -51,7 +51,7 @@ export function sessionDuration(minutes: number | null, t: Translate): string | 
     : t('mobile.logbook.session.durationHoursMinutes', { hours, minutes: rest });
 }
 
-/** Minutes the session has run (live) or lasted, from the server or the header's own times. */
+/** Minutes the session lasted, first to last tick: from the server or the header's own times. */
 export function sessionMinutes(parent: LogbookParent): number | null {
   if (parent.summary?.durationMinutes != null) {
     return parent.summary.durationMinutes;
@@ -63,22 +63,31 @@ export function sessionMinutes(parent: LogbookParent): number | null {
 }
 
 /**
- * The board a day group's loose ticks were imported from, when every loaded
- * tick is on one board brand. Only on your own logbook: there a tick with no
- * session is an import (Boardsesh groups the ticks it logs), while on another
- * climber's a day group can also be a session you may not open.
+ * The board a day group's ticks were imported from: every loaded tick came from
+ * the same provider (`importedFrom`, which the server fills only for the
+ * logbook's owner). A tick logged in Boardsesh, or ticks from two providers,
+ * leave the plain date.
  */
-export function importedBrand(boardTypes: ReadonlySet<string>, viewerIsOwner: boolean): string | null {
-  if (!viewerIsOwner || boardTypes.size !== 1) {
+export function importedBrand(importedFrom: string | null, viewerIsOwner: boolean): string | null {
+  if (!viewerIsOwner || !importedFrom) {
     return null;
   }
-  const [boardType] = boardTypes;
-  return boardTypeLabel(boardType);
+  return boardTypeLabel(importedFrom);
 }
 
-/** The header's leading text: "Now" for your live session, the name, or the date. */
-export function sessionLeadingLabel(parent: LogbookParent, isLive: boolean, dateLabel: string, t: Translate): string {
-  if (isLive) {
+/** Minutes a live session has run: now minus its first tick, never below zero. */
+export function liveMinutes(startMs: number, now: number): number {
+  return Math.max(0, Math.floor((now - startMs) / 60_000));
+}
+
+/** The header's leading text: "Now" for the session running on this phone, the name, or the date. */
+export function sessionLeadingLabel(
+  parent: LogbookParent,
+  runningHere: boolean,
+  dateLabel: string,
+  t: Translate,
+): string {
+  if (runningHere) {
     return t('mobile.logbook.session.now');
   }
   return parent.summary?.name?.trim() || dateLabel;

@@ -53,11 +53,13 @@ export const GET_USER_ASCENTS_FEED_WITH_SESSIONS = gql`
         frames
         hasBetaVideo
         sessionId
+        importedFrom
       }
       sessions {
         sessionId
         origin
         isLive
+        viewerCanEdit
         name
         firstTickAt
         lastTickAt
@@ -143,12 +145,14 @@ export const GET_USER_GROUPED_ASCENTS_FEED_WITH_SESSIONS = gql`
           frames
           hasBetaVideo
           sessionId
+          importedFrom
         }
       }
       sessions {
         sessionId
         origin
         isLive
+        viewerCanEdit
         name
         firstTickAt
         lastTickAt
@@ -176,7 +180,11 @@ export const GET_USER_GROUPED_ASCENTS_FEED_WITH_SESSIONS = gql`
  * session, or on another climber's logbook when the viewer may not open it.
  * Optional so the feeds without sessions produce the same shape.
  */
-export type LogbookAscentFeedItem = AscentFeedItem & { sessionId?: string | null };
+export type LogbookAscentFeedItem = AscentFeedItem & {
+  sessionId?: string | null;
+  /** The provider board the tick came from; null when it was logged in Boardsesh. Owner-only. */
+  importedFrom?: string | null;
+};
 
 export type LogbookGroupedAscentFeedItem = Omit<GroupedAscentFeedItem, 'items'> & {
   items: LogbookAscentFeedItem[];

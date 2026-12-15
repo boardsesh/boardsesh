@@ -3,6 +3,7 @@ import { boardTypeLabel } from '@boardsesh/board-constants/board-type-labels';
 import { describe, expect, it } from 'vitest';
 import {
   importedBrand,
+  liveMinutes,
   sessionCrewLabel,
   sessionDuration,
   sessionFilterCaption,
@@ -60,7 +61,7 @@ function parent(
 }
 
 describe('Logbook session labels', () => {
-  it('leads with "Now" on your live session, else the name, else the date', () => {
+  it('leads with "Now" on the session running here, else the name, else the date', () => {
     expect(sessionLeadingLabel(parent(), true, 'Sat 14 Dec', t)).toBe('now');
     expect(sessionLeadingLabel(parent({}, { name: ' Comp prep ' }), false, 'Sat 14 Dec', t)).toBe('Comp prep');
     expect(sessionLeadingLabel(parent({}, { name: '  ' }), false, 'Sat 14 Dec', t)).toBe('Sat 14 Dec');
@@ -106,9 +107,15 @@ describe('Logbook session labels', () => {
     expect(sessionDuration(59, t)).toBe('durationMinutes(59)');
   });
 
-  it('says "Imported from" only on your own logbook with one board brand', () => {
-    expect(importedBrand(new Set(['kilter']), true)).toBe(boardTypeLabel('kilter'));
-    expect(importedBrand(new Set(['kilter']), false)).toBeNull();
-    expect(importedBrand(new Set(['kilter', 'tension']), true)).toBeNull();
+  it('says "Imported from" only on your own logbook, for ticks a provider sent', () => {
+    expect(importedBrand('kilter', true)).toBe(boardTypeLabel('kilter'));
+    expect(importedBrand('kilter', false)).toBeNull();
+    expect(importedBrand(null, true)).toBeNull();
+  });
+
+  it('counts a live session from its first tick to now, never below zero', () => {
+    const start = Date.UTC(2026, 11, 15, 9, 0, 0);
+    expect(liveMinutes(start, start + 42 * 60_000 + 59_000)).toBe(42);
+    expect(liveMinutes(start, start - 5_000)).toBe(0);
   });
 });

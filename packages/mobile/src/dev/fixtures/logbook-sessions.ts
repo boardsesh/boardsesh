@@ -87,6 +87,7 @@ export function buildLogbookSessionsFixture(
       sessionId: plan.sessionId,
       origin: 'explicit',
       isLive: scenario === 'live' && plan.daysAgo === 0,
+      viewerCanEdit: true,
       name: plan.name ?? null,
       firstTickAt: new Date(startMs).toISOString(),
       lastTickAt: new Date(startMs + (plan.ticks.length - 1) * 12 * MINUTE).toISOString(),
@@ -117,6 +118,7 @@ export function buildLogbookSessionsFixture(
           status: index % 3 === 2 ? 'attempt' : 'send',
           sessionId: null,
           climbedAt: new Date(localTime(now, 6 + day, 14, 50 - index * 4)).toISOString(),
+          importedFrom: presentation.board.boardName,
         }),
       );
     }

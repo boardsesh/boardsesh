@@ -6,7 +6,7 @@
 // loaded session.
 
 import type { FlashListProps } from '@shopify/flash-list';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { useSessionWorkoutHeadlines } from '../../session/workout/use-session-workout-view';
 import { LogbookDayDivider, LogbookWallSubDivider } from '../LogbookDayDivider';
 import { LogbookRow } from '../LogbookRow';
@@ -40,14 +40,21 @@ export function useLogbookSessionList({
   fontScale,
 }: UseLogbookSessionListOptions) {
   const { listRows, viewOptions, sessionIdPages, sessionMode } = logbookFeed;
+  // The last build, so rows a new page leaves alone keep their objects (and their cells skip the render).
+  const previousRowsRef = useRef<readonly LogbookSessionScreenRow[]>([]);
   // With the flag off the screen renders the classic list, so build nothing.
-  const { rows, stickyHeaderIndices } = useMemo(
-    () =>
-      sessionMode
-        ? buildLogbookSessionScreenRows(listRows, { withControls: true, gradeStrip: viewOptions.gradeStrip })
-        : NO_SESSION_SCREEN_ROWS,
-    [sessionMode, listRows, viewOptions.gradeStrip],
-  );
+  const { rows, stickyHeaderIndices } = useMemo(() => {
+    if (!sessionMode) {
+      return NO_SESSION_SCREEN_ROWS;
+    }
+    const built = buildLogbookSessionScreenRows(listRows, {
+      withControls: true,
+      gradeStrip: viewOptions.gradeStrip,
+      previous: previousRowsRef.current,
+    });
+    previousRowsRef.current = built.rows;
+    return built;
+  }, [sessionMode, listRows, viewOptions.gradeStrip]);
   const workoutHeadlines = useSessionWorkoutHeadlines(sessionIdPages);
   const { actions, overlay } = useLogbookSessionActions({ viewerIsOwner });
   const { onActivate, onOpenActions, onEdit, onDeleteRequest } = entryHandlers;
@@ -64,7 +71,7 @@ export function useLogbookSessionList({
           return (
             <LogbookSessionHeader
               parent={row.header}
-              boardTypes={row.boardTypes}
+              importedFrom={row.importedFrom}
               pinned={target === 'StickyHeader'}
               viewerIsOwner={viewerIsOwner}
               fontScale={fontScale}
@@ -77,7 +84,7 @@ export function useLogbookSessionList({
             <LogbookSessionCardCell position={row.cardPosition}>
               <LogbookSessionSummary
                 parent={row.header}
-                boardTypes={row.boardTypes}
+                onlyBoard={row.onlyBoard}
                 workoutHeadlines={workoutHeadlines}
                 showDetails={headerDetails}
                 showSocial={headerSocial}

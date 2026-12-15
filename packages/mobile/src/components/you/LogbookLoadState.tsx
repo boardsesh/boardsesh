@@ -21,6 +21,8 @@ export type LogbookFeedState = {
   isError: boolean;
   isRefetching: boolean;
   isFetchingNextPage: boolean;
+  /** The last results stand in while a new filter's load (the session list keeps them up). */
+  isPlaceholderData?: boolean;
 };
 
 export type LogbookLoadStateProps = {

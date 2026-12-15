@@ -2,8 +2,12 @@
 // separate views, so the card is drawn per cell: side margins, the card
 // surface, and corners only on the first and last row. Corners come from
 // props, so a recycled cell takes its new position's corners on rebind.
+//
+// Not memo'd: its children are new elements on every list render, so a memo
+// would never hit. The rows inside (summary, climb, wall anchor) are memo'd on
+// stable props instead, and this wrapper is two plain views.
 
-import { memo, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTheme } from '../../../providers/theme-provider';
 import { borderRadius, spacing } from '../../../theme/tokens';
@@ -11,13 +15,7 @@ import type { LogbookCardPosition } from './logbook-session-screen-rows';
 
 const CARD_RADIUS = borderRadius.lg;
 
-export const LogbookSessionCardCell = memo(function LogbookSessionCardCell({
-  position,
-  children,
-}: {
-  position: LogbookCardPosition;
-  children: ReactNode;
-}) {
+export function LogbookSessionCardCell({ position, children }: { position: LogbookCardPosition; children: ReactNode }) {
   const { systemColors } = useTheme();
   const top = position === 'first' || position === 'only';
   const bottom = position === 'last' || position === 'only';
@@ -34,7 +32,7 @@ export const LogbookSessionCardCell = memo(function LogbookSessionCardCell({
       <View style={bottom ? styles.hideTrailingSeparator : null}>{children}</View>
     </View>
   );
-});
+}
 
 const styles = StyleSheet.create({
   cell: { marginHorizontal: spacing[4], overflow: 'hidden' },
