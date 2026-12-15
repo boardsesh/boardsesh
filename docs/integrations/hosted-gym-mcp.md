@@ -201,6 +201,9 @@ current public or private session on that wall.
 A typical repair follows this order:
 
 1. Inspect the explicit gym UUIDs and establish which physical gym/wall they describe.
+   An explicit gym merge works even when a listing has no map pin. Leave missing
+   coordinates blank. Only the proximity queue requires coordinates, and the
+   survivor keeps its own location.
 2. Merge duplicate gyms into the chosen survivor, preserving the intended ownership.
 3. Inspect again and correct stale board configurations separately.
 4. Explicitly correct location visibility if the operator wants that change.
