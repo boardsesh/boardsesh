@@ -4,13 +4,13 @@ import Button from '@mui/material/Button';
 import MuiLink from '@mui/material/Link';
 import Typography from '@mui/material/Typography';
 import LocaleLink from '@/app/components/i18n/locale-link';
+import { PageShell } from '@/app/components/ui/page-shell';
 import StoreInstallButtons, { type StoreButtonLabels } from '@/app/components/marketing/store-install-buttons';
 import {
   desktopBlockSx,
   heroCtaBlockSx,
   MobileInstallBlock,
 } from '@/app/components/climb-front-door/front-door-cta-parts';
-import { frontDoorTitleSx } from '@/app/components/climb-front-door/front-door-heading-sx';
 import { NATIVE_APP_SCHEME } from '@/app/lib/native-app-link';
 import type { RecapShareCopy } from '@/app/lib/profile-recap-share/recap-share-copy';
 import { themeTokens } from '@/app/theme/theme-config';
@@ -33,17 +33,12 @@ type RecapShareContentProps = {
   profileLinkLabel: string;
 };
 
-const containerSx = {
+/** One reading column under the shell's title; the card is never wider than this. */
+const bodySx = {
   maxWidth: 720,
-  margin: '0 auto',
-  padding: `${themeTokens.spacing[4]}px`,
   display: 'grid',
   gap: `${themeTokens.spacing[3]}px`,
 };
-
-const titleSx = { ...frontDoorTitleSx, fontSize: '1.75rem', margin: 0 };
-
-const statsSx = { margin: 0, color: themeTokens.neutral[700] };
 
 const imageSx = {
   display: 'block',
@@ -101,62 +96,57 @@ export default function RecapShareContent({
   profileLinkLabel,
 }: RecapShareContentProps) {
   return (
-    <Box component="main" sx={containerSx}>
-      <Typography variant="h1" sx={titleSx}>
-        {copy.heading}
-      </Typography>
-      <Typography variant="body1" component="p" sx={statsSx}>
-        {copy.stats}
-      </Typography>
+    <PageShell title={copy.heading} lead={copy.stats}>
+      <Box sx={bodySx}>
+        {imageUrl ? (
+          <Box
+            component="img"
+            src={imageUrl}
+            alt={copy.imageAlt}
+            width={1200}
+            height={630}
+            fetchPriority="high"
+            referrerPolicy="no-referrer"
+            sx={imageSx}
+          />
+        ) : null}
 
-      {imageUrl ? (
-        <Box
-          component="img"
-          src={imageUrl}
-          alt={copy.imageAlt}
-          width={1200}
-          height={630}
-          fetchPriority="high"
-          referrerPolicy="no-referrer"
-          sx={imageSx}
-        />
-      ) : null}
+        {profilePublic ? (
+          <MuiLink component={LocaleLink} href={`/profile/${userId}`} underline="hover" sx={profileLinkSx}>
+            {profileLinkLabel}
+          </MuiLink>
+        ) : null}
 
-      {profilePublic ? (
-        <MuiLink component={LocaleLink} href={`/profile/${userId}`} underline="hover" sx={profileLinkSx}>
-          {profileLinkLabel}
-        </MuiLink>
-      ) : null}
-
-      <Box sx={heroCtaBlockSx}>
-        <MobileInstallBlock
-          placement="recap-share"
-          labels={storeLabels}
-          helper={copy.ownRecap}
-          campaign={RECAP_SHARE_STORE_CAMPAIGN}
-        />
-        <Box sx={haveAppRowSx}>
-          <Typography variant="body2" sx={haveAppTextSx}>
-            {haveAppLabel}
-          </Typography>
-          <Button component="a" href={`${NATIVE_APP_SCHEME}://profile/${userId}`} variant="text" sx={openAppSx}>
-            {openAppLabel}
-          </Button>
-        </Box>
-        <Box sx={desktopBlockSx}>
-          <Typography variant="body2" sx={desktopHelperSx}>
-            {copy.ownRecap}
-          </Typography>
-          <StoreInstallButtons
+        <Box sx={heroCtaBlockSx}>
+          <MobileInstallBlock
             placement="recap-share"
             labels={storeLabels}
-            appearance="plain"
-            align="start"
-            sharedHtml
+            helper={copy.ownRecap}
             campaign={RECAP_SHARE_STORE_CAMPAIGN}
           />
+          <Box sx={haveAppRowSx}>
+            <Typography variant="body2" sx={haveAppTextSx}>
+              {haveAppLabel}
+            </Typography>
+            <Button component="a" href={`${NATIVE_APP_SCHEME}://profile/${userId}`} variant="text" sx={openAppSx}>
+              {openAppLabel}
+            </Button>
+          </Box>
+          <Box sx={desktopBlockSx}>
+            <Typography variant="body2" sx={desktopHelperSx}>
+              {copy.ownRecap}
+            </Typography>
+            <StoreInstallButtons
+              placement="recap-share"
+              labels={storeLabels}
+              appearance="plain"
+              align="start"
+              sharedHtml
+              campaign={RECAP_SHARE_STORE_CAMPAIGN}
+            />
+          </Box>
         </Box>
       </Box>
-    </Box>
+    </PageShell>
   );
 }
