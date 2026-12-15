@@ -5,15 +5,10 @@ import { formatBoardDisplayName } from '@boardsesh/board-config';
 import { recordFirstImportedTick } from '@boardsesh/db/queries';
 import { LOGBOOK_ARRIVAL_SWEEP_QUEUE } from '@boardsesh/db/job-queue-schema';
 import { notificationDeliveries, notificationDevices, notifications, userLogbookImports } from '@boardsesh/db/schema';
-import english from '@boardsesh/i18n/locales/en-US/notifications.json';
-import spanish from '@boardsesh/i18n/locales/es/notifications.json';
-import french from '@boardsesh/i18n/locales/fr/notifications.json';
-import german from '@boardsesh/i18n/locales/de/notifications.json';
-import italian from '@boardsesh/i18n/locales/it/notifications.json';
-import chinese from '@boardsesh/i18n/locales/zh-CN/notifications.json';
 import { db } from '../../db/client';
 import { enqueueOn } from '../job-queue';
 import { NOTIFICATION_PUSH_QUEUE, NOTIFICATION_PUSH_RETRIES } from '../notification-push-options';
+import { pushStrings } from '../push-catalogs';
 import { logger } from '../../utils/logger';
 import {
   LINK_WINDOW_MS,
@@ -227,20 +222,11 @@ export async function startLogbookArrivalSweep(boss: PgBoss): Promise<void> {
   });
 }
 
-const catalogs: Record<string, typeof english> = {
-  'en-US': english,
-  es: spanish,
-  fr: french,
-  de: german,
-  it: italian,
-  'zh-CN': chinese,
-};
-
 // i18n-keep notifications.push.logbookArrivedTitle
 // i18n-keep notifications.push.logbookArrivedBody_one
 // i18n-keep notifications.push.logbookArrivedBody_other
 export function logbookArrivalPushCopy(locale: string, boardType: string, sends: number) {
-  const { push } = catalogs[locale] ?? english;
+  const push = pushStrings(locale);
   const brand = formatBoardDisplayName(boardType);
   const body = sends === 1 ? push.logbookArrivedBody_one : push.logbookArrivedBody_other;
   return {

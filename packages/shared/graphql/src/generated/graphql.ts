@@ -8396,7 +8396,8 @@ export type NotificationType =
   | 'proposal_vote'
   | 'spray_wall_detection_completed'
   | 'vote_on_comment'
-  | 'vote_on_tick';
+  | 'vote_on_tick'
+  | 'year_recap_ready';
 
 /** An app a developer registered for the Boardsesh API. Never carries its secret. */
 export type OAuthClient = {

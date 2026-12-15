@@ -28,6 +28,7 @@
     "boardAccessRequested": "{{actor}} quiere escalar en tu plafón",
     "boardAccessApproved": "{{actor}} dijo que sí: ya puedes escalar en su plafón",
     "logbookImportArrived": "Tu logbook ya está aquí",
+    "yearRecapReady": "Tu año en el plafón ya está listo",
     "commentOnSprayWallWithBody": "{{actor}} comentó en tu Spraywall: \"{{body}}\"",
     "commentOnSprayWall": "{{actor}} comentó en tu Spraywall",
     "commentOnGymWithBody": "{{actor}} comentó en tu rocódromo: \"{{body}}\"",
@@ -136,7 +137,13 @@
     "boardAccessRequestBody": "{{name}} quiere escalar en tu plafón",
     "logbookArrivedTitle": "Tu logbook de {{brand}} ya está aquí",
     "logbookArrivedBody_one": "Llegó {{count}} encadene.",
-    "logbookArrivedBody_other": "Llegaron {{count}} encadenes."
+    "logbookArrivedBody_other": "Llegaron {{count}} encadenes.",
+    "yearRecapReadyTitle": "Tu {{year}} en el plafón ya está listo",
+    "yearRecapReadyBody": "{{sends}} en {{days}}, mes a mes.",
+    "yearRecapSends_one": "{{count}} encadene",
+    "yearRecapSends_other": "{{count}} encadenes",
+    "yearRecapDays_one": "{{count}} día",
+    "yearRecapDays_other": "{{count}} días"
   },
   "setupChange": {
     "now": "Ahora {{setup}}",
