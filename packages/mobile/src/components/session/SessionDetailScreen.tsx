@@ -35,11 +35,11 @@ function plainTickRows(ticks: SessionDetailTick[]): WorkoutClimbsRows {
 }
 
 /**
- * Session detail — hero + stats + ticks list. Mounted from a per-tab route
- * (`home/session/[sessionId]`, `profile/session/[sessionId]`) so it pushes inside
- * the tab stack and keeps the tab bar on screen, rather than a root push that
- * slides it away. Pushed routes are intentionally not accessory surfaces, so the
- * Liquid Glass BottomAccessory unmounts here.
+ * Session detail — hero + stats + ticks list. Mounted from a route in every tab
+ * stack (`<tab>/session/[sessionId]`) and in the Wall display, so it pushes inside
+ * the stack on screen and keeps the tab bar, rather than a root push that slides
+ * it away. `sessionDetailHref` picks the route. Pushed routes are intentionally
+ * not accessory surfaces, so the Liquid Glass BottomAccessory unmounts here.
  */
 export default function SessionDetailScreen() {
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
