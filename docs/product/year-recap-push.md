@@ -78,7 +78,7 @@ The claim is a conditional update: set `claimed_at` where it is null and `sends`
 
 `year-recap-push` is a server flag for the whole service (`flag.ts`, PostHog id `system:year-recap-push`), off by default, failing closed: no PostHog key, no answer or a flag PostHog does not have all read as off, and only a boolean `true` opens it. Turn it on with a plain 100% release condition. See [feature-flags.md](../operations/feature-flags.md).
 
-While it is off, the sweep reads no climber. The push driver asks again before every delivery attempt, so turning it off also drops pushes already queued. While PostHog does not answer at all, a queued push is not dropped: the attempt fails and pg-boss tries again, so an outage costs nobody their push.
+While it is off, the sweep reads no climber. The push driver asks again before every delivery attempt, so turning it off also drops pushes already queued. While PostHog does not answer at all, a queued push is not dropped: the attempt fails and pg-boss tries again (20 retries, at most 5 minutes apart), so a short outage costs nobody their push. One that outlasts the retries, or the 3-hour limit below, does: the claim stays.
 
 To turn it off:
 
