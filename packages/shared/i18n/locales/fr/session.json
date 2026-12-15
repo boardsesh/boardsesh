@@ -455,7 +455,7 @@
       "logNewAscent": "Enregistre une nouvelle croix",
       "selectAscent": "Choisis une croix",
       "showAllAngles": "Affiche tous les angles",
-      "pendingAscent": "Ta croix attend d'être synchronisée. Joins la beta après la synchronisation.",
+      "pendingAscent": "Les croix enregistrées hors ligne apparaîtront ici après leur synchronisation.",
       "ascentsLoadError": "Impossible de charger tes croix",
       "logNewAscentFor": "Enregistre une autre croix sur {{name}}",
       "shareSearchPlaceholder": "Cherche dans tes blocs enregistres",

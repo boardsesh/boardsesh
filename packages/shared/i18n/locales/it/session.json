@@ -455,7 +455,7 @@
       "logNewAscent": "Registra una nuova salita",
       "selectAscent": "Scegli una salita",
       "showAllAngles": "Mostra tutte le inclinazioni",
-      "pendingAscent": "La tua salita è in attesa di sincronizzazione. Allega la beta dopo la sincronizzazione.",
+      "pendingAscent": "Le salite registrate offline compaiono qui dopo la sincronizzazione.",
       "ascentsLoadError": "Impossibile caricare le tue salite",
       "logNewAscentFor": "Registra un'altra salita di {{name}}",
       "shareSearchPlaceholder": "Cerca tra i blocchi registrati",

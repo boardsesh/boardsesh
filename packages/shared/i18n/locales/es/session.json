@@ -455,7 +455,7 @@
       "logNewAscent": "Registra un nuevo encadene",
       "selectAscent": "Elige un encadene",
       "showAllAngles": "Muestra todos los ángulos",
-      "pendingAscent": "Tu encadene está pendiente de sincronizarse. Adjunta la beta después de la sincronización.",
+      "pendingAscent": "Los encadenes registrados sin conexión aparecerán aquí cuando se sincronicen.",
       "ascentsLoadError": "No se pudieron cargar tus encadenes",
       "logNewAscentFor": "Registra otro encadene de {{name}}",
       "shareSearchPlaceholder": "Busca en tus bloques registrados",

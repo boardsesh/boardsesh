@@ -455,7 +455,7 @@
       "logNewAscent": "Neue Begehung eintragen",
       "selectAscent": "Begehung wählen",
       "showAllAngles": "Alle Winkel anzeigen",
-      "pendingAscent": "Deine Begehung wartet auf die Synchronisierung. Häng die Beta danach an.",
+      "pendingAscent": "Offline eingetragene Begehungen erscheinen hier nach der Synchronisierung.",
       "ascentsLoadError": "Deine Begehungen konnten nicht geladen werden",
       "logNewAscentFor": "Weitere Begehung von {{name}} eintragen",
       "shareSearchPlaceholder": "Deine eingetragenen Boulder suchen",

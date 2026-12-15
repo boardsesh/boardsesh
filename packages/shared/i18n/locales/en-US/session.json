@@ -455,7 +455,7 @@
       "logNewAscent": "Log new ascent",
       "selectAscent": "Choose ascent",
       "showAllAngles": "Show all angles",
-      "pendingAscent": "Your ascent is waiting to sync. Attach beta after it syncs.",
+      "pendingAscent": "Offline ascents appear here after they sync.",
       "ascentsLoadError": "Couldn't load your ascents",
       "logNewAscentFor": "Log another ascent of {{name}}",
       "shareSearchPlaceholder": "Search your logged climbs",

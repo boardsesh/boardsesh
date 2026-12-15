@@ -455,7 +455,7 @@
       "logNewAscent": "记录一次新的完攀",
       "selectAscent": "选择完攀记录",
       "showAllAngles": "显示所有角度",
-      "pendingAscent": "你的完攀记录正在等待同步。同步后即可添加 Beta。",
+      "pendingAscent": "离线记录的完攀将在同步后显示在这里。",
       "ascentsLoadError": "无法加载你的完攀记录",
       "logNewAscentFor": "记录 {{name}} 的另一次完攀",
       "shareSearchPlaceholder": "搜索你记录过的线路",

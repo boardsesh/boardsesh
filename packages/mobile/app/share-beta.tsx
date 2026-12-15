@@ -83,7 +83,7 @@ function ShareBetaPicker({ params }: { params: BetaAttachmentParams }) {
   const [attachError, setAttachError] = useState<string | null>(null);
   const [logTarget, setLogTarget] = useState<BetaClimbTarget | null>(null);
   const [logging, setLogging] = useState(false);
-  const [loggedWhileOffline, setLoggedWhileOffline] = useState(false);
+  const [logClosedOffline, setLogClosedOffline] = useState(false);
 
   useEffect(() => {
     const handle = setTimeout(() => setCommittedQuery(searchText.trim()), SEARCH_DEBOUNCE_MS);
@@ -128,7 +128,7 @@ function ShareBetaPicker({ params }: { params: BetaAttachmentParams }) {
   }, []);
   const closeLogAscent = useCallback(() => {
     setLogging(false);
-    setLoggedWhileOffline(offline);
+    setLogClosedOffline(offline);
   }, [offline]);
   const finishLogAscent = useCallback(() => {
     setLogTarget(null);
@@ -266,7 +266,7 @@ function ShareBetaPicker({ params }: { params: BetaAttachmentParams }) {
         previewLoading={preview.isLoading}
         searchText={searchText}
         onSearchChange={setSearchText}
-        attachError={attachError ?? (loggedWhileOffline && offline ? t('mobile.betaVideos.pendingAscent') : null)}
+        attachError={attachError ?? (logClosedOffline && offline ? t('mobile.betaVideos.pendingAscent') : null)}
         attaching={attachPending}
         loading={!profile?.id || feed.isPending}
         loadingMore={feed.isFetchingNextPage}
