@@ -14,6 +14,8 @@ export const logbookSessionsTypeDefs = /* GraphQL */ `
     origin: String!
     "True only on the climber's own logbook, for a started session that has not ended."
     isLive: Boolean!
+    "True when the viewer created the session (inferred sessions belong to their climber): the same rule updateSession applies."
+    viewerCanEdit: Boolean!
     "The session's name, when someone named it."
     name: String
     "The climber's first readable tick in the session (ISO 8601, UTC)."
@@ -55,6 +57,12 @@ export const logbookSessionsTypeDefs = /* GraphQL */ `
     for it either.
     """
     sessionId: ID
+    """
+    The service this tick was imported from, as a board type ('kilter',
+    'tension', 'moonboard', …). Null for a tick logged in Boardsesh. Only the
+    two Logbook feeds fill it, and only on the climber's own logbook.
+    """
+    importedFrom: String
   }
 
   extend type AscentFeedResult {

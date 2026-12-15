@@ -738,6 +738,12 @@ export type AscentFeedItem = {
    * (following/global activity).
    */
   hasBetaVideo?: Maybe<Scalars['Boolean']['output']>;
+  /**
+   * The service this tick was imported from, as a board type ('kilter',
+   * 'tension', 'moonboard', …). Null for a tick logged in Boardsesh. Only the
+   * two Logbook feeds fill it, and only on the climber's own logbook.
+   */
+  importedFrom?: Maybe<Scalars['String']['output']>;
   /** Whether this is a benchmark climb */
   isBenchmark: Scalars['Boolean']['output'];
   /** Whether climb was mirrored */
@@ -5975,6 +5981,8 @@ export type LogbookSession = {
   totalSends: Scalars['Int']['output'];
   /** High-fives on the session. */
   upvotes: Scalars['Int']['output'];
+  /** True when the viewer created the session (inferred sessions belong to their climber): the same rule updateSession applies. */
+  viewerCanEdit: Scalars['Boolean']['output'];
   /** Each counted tick's wall as its row reads it (boardDisplayName, else the climb's layout name), deduplicated. No angle. */
   wallLabels: Array<Scalars['String']['output']>;
 };
@@ -18581,6 +18589,7 @@ export type AscentFeedItemResolvers<
   effectiveQuality?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   frames?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   hasBetaVideo?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType>;
+  importedFrom?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   isBenchmark?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isMirror?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isNoMatch?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
@@ -21325,6 +21334,7 @@ export type LogbookSessionResolvers<
   totalFlashes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   totalSends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   upvotes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  viewerCanEdit?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   wallLabels?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;

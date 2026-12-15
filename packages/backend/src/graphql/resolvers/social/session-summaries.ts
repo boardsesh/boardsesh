@@ -1,4 +1,4 @@
-import { and, count, countDistinct, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, count, countDistinct, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { GraphQLResolveInfo } from 'graphql';
 import * as dbSchema from '@boardsesh/db/schema';
@@ -47,12 +47,33 @@ import { buildAscentClimbConditions, buildAscentTickConditions, tickQueries } fr
  * it. `exportId` is never read.
  */
 
-/** A client that selects neither field pays for none of the reads. */
+/** A client that selects none of the fields pays for none of the reads. */
 function wantsSessions(info: GraphQLResolveInfo | undefined, itemsPath: readonly string[]): boolean {
   if (isFieldSelected(selectedFieldNames(info), 'sessions')) {
     return true;
   }
-  return isFieldSelected(selectedFieldNamesAt(info, itemsPath), 'sessionId');
+  const itemFields = selectedFieldNamesAt(info, itemsPath);
+  return isFieldSelected(itemFields, 'sessionId') || isFieldSelected(itemFields, 'importedFrom');
+}
+
+/**
+ * The service a tick came from, as the board type the Logbook names it by.
+ * Aurora pulls and Aurora JSON exports carry the tick's own board type
+ * (Kilter or Tension); a Kilter PowerSync pull is Kilter; a MoonBoard export
+ * is MoonBoard. A tick logged in Boardsesh is not an import.
+ */
+function importedFromOf(origin: string, boardType: string): string | null {
+  switch (origin) {
+    case 'aurora_pull':
+    case 'json_import':
+      return boardType;
+    case 'kilter_pull':
+      return 'kilter';
+    case 'moonboard_import':
+      return 'moonboard';
+    default:
+      return null;
+  }
 }
 
 /** Session privacy reads only a signed-in caller as a viewer, like the Sessions feed. */
@@ -84,6 +105,8 @@ function wallLabelsOf(walls: readonly SessionWall[]): string[] {
 export type LogbookPageSessions = {
   /** Tick uuid → session id, only for rows whose session has a summary. */
   sessionIdByTickUuid: ReadonlyMap<string, string>;
+  /** Tick uuid → the service it was imported from. Owner only; native ticks have no entry. */
+  importedFromByTickUuid: ReadonlyMap<string, string>;
   /** Newest last tick first. */
   sessions: LogbookSession[];
 };
@@ -102,23 +125,28 @@ export async function loadLogbookPageSessions({
   viewerUserId: string | null;
   tickUuids: readonly string[];
 }): Promise<LogbookPageSessions> {
-  const empty: LogbookPageSessions = { sessionIdByTickUuid: new Map(), sessions: [] };
   if (tickUuids.length === 0) {
-    return empty;
+    return { sessionIdByTickUuid: new Map(), importedFromByTickUuid: new Map(), sessions: [] };
   }
 
-  // 1. The page's ticks → session ids. Scoped to the climber: a uuid that is
-  //    not theirs never lends this page a session.
-  const tickSessionRows = await db
-    .select({ uuid: ticks.uuid, sessionId: ticks.sessionId })
+  // 1. The page's ticks → session ids and provenance. Scoped to the climber: a
+  //    uuid that is not theirs never lends this page a session.
+  const isOwner = viewerUserId !== null && viewerUserId === climberUserId;
+  const pageTickRows = await db
+    .select({ uuid: ticks.uuid, sessionId: ticks.sessionId, origin: ticks.origin, boardType: ticks.boardType })
     .from(ticks)
-    .where(
-      and(
-        inArray(ticks.uuid, Array.from(new Set(tickUuids))),
-        eq(ticks.userId, climberUserId),
-        isNotNull(ticks.sessionId),
-      ),
-    );
+    .where(and(inArray(ticks.uuid, Array.from(new Set(tickUuids))), eq(ticks.userId, climberUserId)));
+  // Where a tick came from is the climber's own business: only their logbook
+  // says which service imported it.
+  const importedFromByTickUuid = new Map<string, string>();
+  for (const row of isOwner ? pageTickRows : []) {
+    const importedFrom = importedFromOf(row.origin, row.boardType);
+    if (importedFrom) {
+      importedFromByTickUuid.set(row.uuid, importedFrom);
+    }
+  }
+  const empty: LogbookPageSessions = { sessionIdByTickUuid: new Map(), importedFromByTickUuid, sessions: [] };
+  const tickSessionRows = pageTickRows.filter((row) => row.sessionId !== null);
   const candidateSessionIds = Array.from(new Set(tickSessionRows.map((row) => row.sessionId as string)));
   if (candidateSessionIds.length === 0) {
     return empty;
@@ -130,7 +158,6 @@ export async function loadLogbookPageSessions({
   //    shows on its row, but it does not say which session the climber was in,
   //    as their Sessions feed (empty for this viewer) does not. Nothing below
   //    reads a session that did not pass it.
-  const isOwner = viewerUserId !== null && viewerUserId === climberUserId;
   const sessions = dbSchema.boardSessions;
   const sessionRows = await db
     .select({
@@ -140,6 +167,7 @@ export async function loadLogbookPageSessions({
       status: sessions.status,
       endedAt: sessions.endedAt,
       isPermanent: sessions.isPermanent,
+      createdByUserId: sessions.createdByUserId,
     })
     .from(sessions)
     .where(
@@ -203,6 +231,9 @@ export async function loadLogbookPageSessions({
         session.status !== 'ended' &&
         session.endedAt === null &&
         !session.isPermanent,
+      // updateSession's rule: only the creator may rename or edit. An
+      // inferred session is created for its climber.
+      viewerCanEdit: viewerUserId !== null && session.createdByUserId === viewerUserId,
       name: session.name,
       firstTickAt: aggregate.firstTickAt,
       lastTickAt: aggregate.lastTickAt,
@@ -232,7 +263,7 @@ export async function loadLogbookPageSessions({
       sessionIdByTickUuid.set(row.uuid, row.sessionId);
     }
   }
-  return { sessionIdByTickUuid, sessions: summaries };
+  return { sessionIdByTickUuid, importedFromByTickUuid, sessions: summaries };
 }
 
 /**
@@ -330,6 +361,15 @@ type AscentsFeedArgs = Parameters<typeof tickQueries.userAscentsFeed>[1];
 type GroupedAscentsFeedArgs = Parameters<typeof tickQueries.userGroupedAscentsFeed>[1];
 type GroupWithItems = { items: Array<{ uuid: string }> };
 
+/** A feed row with the two per-tick fields this module adds. */
+function withPageSessionFields<T extends { uuid: string }>(item: T, pageSessions: LogbookPageSessions) {
+  return {
+    ...item,
+    sessionId: pageSessions.sessionIdByTickUuid.get(item.uuid) ?? null,
+    importedFrom: pageSessions.importedFromByTickUuid.get(item.uuid) ?? null,
+  };
+}
+
 /**
  * Overrides the two ascent feeds in the resolver map (spread after
  * `tickQueries`). Rows and paging are untouched; only `sessionId` and
@@ -346,15 +386,15 @@ export const logbookSessionFeedQueries = {
     if (!wantsSessions(info, ['items'])) {
       return { ...page, sessions: [] };
     }
-    const { sessionIdByTickUuid, sessions } = await loadLogbookPageSessions({
+    const pageSessions = await loadLogbookPageSessions({
       climberUserId: args.userId,
       viewerUserId: sessionViewerId(ctx),
       tickUuids: page.items.map((item) => item.uuid),
     });
     return {
       ...page,
-      items: page.items.map((item) => ({ ...item, sessionId: sessionIdByTickUuid.get(item.uuid) ?? null })),
-      sessions,
+      items: page.items.map((item) => withPageSessionFields(item, pageSessions)),
+      sessions: pageSessions.sessions,
     };
   },
 
@@ -369,7 +409,7 @@ export const logbookSessionFeedQueries = {
       return { ...page, sessions: [] };
     }
     const groups = page.groups as GroupWithItems[];
-    const { sessionIdByTickUuid, sessions } = await loadLogbookPageSessions({
+    const pageSessions = await loadLogbookPageSessions({
       climberUserId: args.userId,
       viewerUserId: sessionViewerId(ctx),
       tickUuids: groups.flatMap((group) => group.items.map((item) => item.uuid)),
@@ -378,9 +418,9 @@ export const logbookSessionFeedQueries = {
       ...page,
       groups: groups.map((group) => ({
         ...group,
-        items: group.items.map((item) => ({ ...item, sessionId: sessionIdByTickUuid.get(item.uuid) ?? null })),
+        items: group.items.map((item) => withPageSessionFields(item, pageSessions)),
       })),
-      sessions,
+      sessions: pageSessions.sessions,
     };
   },
 };
