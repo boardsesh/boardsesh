@@ -143,10 +143,46 @@ assignment commit or roll back together:
 | `updateTick` | on the old and the new `climbed_at` — an edit can move a tick between runs |
 | `deleteTick` | on each removed tick's `climbed_at` — a deletion can split a run |
 
-Not wired yet: the Aurora / Kilter / MoonBoard / JSON importers. They write ticks
-without reconciling, so imported history is grouped by the backfill script, not live.
-When wiring them, batch: one call per climber per contiguous window, never per tick,
-since a single import can carry 300k rows.
+The importers reconcile too, once per batch they write rather than once per tick:
+
+| writer | source | batch | runs in |
+| --- | --- | --- | --- |
+| Kilter user sync (`applyLogs`) | `kilter_pull` | one PowerSync flush | the flush transaction |
+| Aurora user sync (`applyAuroraAscents`, `applyAuroraBids`) | `aurora_pull` | one ascents or bids page | the page transaction |
+| Aurora JSON export (`importJsonExportData`) | `json_import` | the whole file | its write transaction |
+| MoonBoard account import (`applyMoonBoardLogbook`) | `moonboard_import` | the whole snapshot | the import transaction |
+| MoonBoard CSV (`importMoonBoardExportData`) | `moonboard_import` | the whole file | its own transaction, after the inserts |
+
+Each passes the `climbed_at` of every tick it inserted, moved or deleted to
+`reconcileImportedTicks` (`packages/db/src/queries/sessions/inferred/imported-ticks.ts`).
+A tick it only relabelled (a claim of an existing tick) keeps its time and its session,
+so it is left out. Nothing else in the repo writes non-native ticks with a new time: the
+board merges, push-back and offline stamps keep `climbed_at` as it is.
+
+**Windows.** The batch's times are sorted and cut wherever two neighbours are a
+reconciliation boundary (over eight hours apart and on different UTC days). Each piece
+gets one `reconcileInferredSessions` call, at its first time. The reconciler widens from
+there to the complete run anyway, so a piece whose start an earlier call already covered
+is skipped. A three-year Kilter history is about one call per climbing day it touched;
+a climber who climbs every few hours for a fortnight is one window, and a window the
+loader still finds clipped after widening is refused with a warning instead of split.
+
+**Failure.** A reconcile failure never loses the import. The happy path runs every
+window in one savepoint (on a pool, one transaction), so a large import costs one
+subtransaction rather than one per window. If that savepoint fails, each window is
+replayed in its own savepoint; an anchor race (unique violation on
+`board_sessions_anchor_tick_idx`) is retried up to three times, and a window that still
+fails is logged and left ungrouped. Ticks written without a session are fixed the next
+time any writer touches that window, or by the backfill script.
+
+Importers running as restricted worker roles need the session tables too:
+`PROVIDER_SYNC_GRANTS` carries `INFERRED_SESSION_GRANTS`, and
+`packages/backend/src/services/__tests__/job-queue-roles-sessions.test.ts` runs the
+reconciler as such a role through a mint, a merge and an emptied session.
+
+Known gap, shared with `deleteTick`: deleting or moving the tick that bridged two runs
+reconciles the window around the old time. The run on the far side of the new gap is
+outside that window, so it keeps the old session id until a later write reaches it.
 
 ## Historical backfill
 
@@ -192,7 +228,7 @@ by accident while editing that CTE chain.
 ## Related
 
 - `packages/shared/session-inference/` — the algorithm and its tests
-- `packages/db/src/queries/sessions/inferred/` — `reconcileInferredSessions`, the window loader and the privacy intersection
+- `packages/db/src/queries/sessions/inferred/` — `reconcileInferredSessions`, the window loader, the privacy intersection and `reconcileImportedTicks` for importers
 - `packages/db/src/schema/app/sessions.ts` — `sessionOriginEnum`, `anchor_tick_id`
 - `packages/backend/src/graphql/resolvers/social/session-feed.ts` — the read path
 - `docs/data/inferred-sessions-backfill.md` — the manual backfill and its recovery steps

@@ -5,6 +5,7 @@ import { classifyMoonBoardLogRow } from '@boardsesh/shared-schema/moonboard-impo
 import { boardseshTicks } from '../schema/app/ascents.js';
 import { lockUserTicksForImport } from '../queries/ticks/first-imported-tick.js';
 import { recomputeClimbStatsBulk } from '../queries/climb-stats/recompute.js';
+import { reconcileImportedTicks, type ReconcileScope } from '../queries/sessions/inferred/imported-ticks.js';
 import { HOLDSETUP_TO_LAYOUT } from './identity.js';
 import { moonBoardGradeToDifficultyId } from './identity.js';
 import { MoonBoardLogbookCatalogueGap, MoonBoardLogbookNeedsAttention } from './errors.js';
@@ -287,6 +288,8 @@ export async function applyMoonBoardLogbook(
         return { ...entry, match, tickUuid };
       });
       const changes: { boardType: 'moonboard'; climbUuid: string; angle: number }[] = [];
+      // A claim keeps the tick's time; only a new tick can join or bridge a session.
+      const insertedClimbedAts: string[] = [];
       for (const { row, canonical, match, tickUuid } of plan) {
         if (match.action === 'claim' || match.action === 'link') {
           // Preserve all user-authored fields while recording upstream provenance.
@@ -327,6 +330,7 @@ export async function applyMoonBoardLogbook(
             climbedAt: row.climbedAt,
           });
           inserted++;
+          insertedClimbedAts.push(row.climbedAt);
           if (match.reason === 'repeat') {
             notes.repeated_entry_new_tick++;
           } else if (match.reason === 'other_kind') {
@@ -337,6 +341,13 @@ export async function applyMoonBoardLogbook(
         await connection`INSERT INTO moonboard_logbook_entries (user_id, account_id, entry_id, tick_uuid)
           VALUES (${userId}, ${accountId}, ${row.entryId}, ${tickUuid})`;
       }
+      // Group the new ticks into sessions, once per window, inside this import. A
+      // failed window rolls back to its savepoint and is logged; the import commits.
+      const savepointScope: ReconcileScope = (work) =>
+        connection.savepoint((savepoint) =>
+          work(drizzle(Object.assign(savepoint, { options: client.options }) as unknown as postgres.Sql)),
+        ) as ReturnType<typeof work>;
+      await reconcileImportedTicks(db, userId, insertedClimbedAts, { scope: savepointScope });
       const kept = await keepAttemptRatings(
         db,
         userId,

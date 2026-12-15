@@ -14,10 +14,20 @@ import {
   type ClimbStatsRecompute,
   type TickTimeSample,
 } from '@boardsesh/db/queries';
+import { reconcileImportedTicks } from '@boardsesh/db/queries/sessions/inferred';
 import { convertQuality } from '@boardsesh/shared-schema';
 import type { AuroraBoardName } from '@boardsesh/shared-schema/types';
 
 import { normalizeTimestamp } from './normalize-timestamp';
+import {
+  LogbookRowRejected,
+  int4OrNull,
+  qualityWithinCheck,
+  requireAngle,
+  requireStorableId,
+  stripUnstorableText,
+  toBool,
+} from './logbook-row-values';
 
 /**
  * Shared apply logic for the Aurora live pull (ascents + bids), used by BOTH
@@ -104,117 +114,6 @@ type ComparedRow = {
 /** Aurora encodes is_listed across a few wire shapes; only tombstone on explicit false. */
 export function isAuroraListedFalse(value: unknown): boolean {
   return value === false || value === 0 || value === '0' || value === 'false';
-}
-
-function toBool(value: unknown): boolean {
-  return value === true || value === 1 || value === '1' || value === 'true';
-}
-
-function toNumberOrNull(value: unknown): number | null {
-  if (value === null || value === undefined || value === '') {
-    return null;
-  }
-  const n = Number(value);
-  return Number.isFinite(n) ? n : null;
-}
-
-// --- Pre-write validation (#3871) -------------------------------------------
-//
-// Everything below exists to stop a value that survives JS coercion from being
-// refused by Postgres inside a BATCHED statement. The row-by-row fallback in
-// applyLogbookChunk is the backstop for what this doesn't anticipate, but it is
-// NOT a substitute: `angle` also flows into recomputeClimbStatsBulk's own
-// `jsonb_to_recordset(...) AS k(..., angle integer)` + INSERT INTO
-// board_climb_stats, which runs AFTER the chunk loop and outside any write
-// fallback. Validation is the only thing standing between a NaN angle and that
-// second abort site. Deleting it does not just "lose a nicer error message".
-
-const INT4_MIN = -2147483648;
-const INT4_MAX = 2147483647;
-
-function isInt4(value: number): boolean {
-  return Number.isInteger(value) && value >= INT4_MIN && value <= INT4_MAX;
-}
-
-/** int4 or null. NaN, Infinity, 21.5 and out-of-range all become null. */
-function int4OrNull(value: unknown): number | null {
-  const parsed = toNumberOrNull(value);
-  return parsed !== null && isInt4(parsed) ? parsed : null;
-}
-
-/**
- * Code points Postgres cannot store in `text`: a NUL byte, and an unpaired
- * UTF-16 surrogate. Both abort the WHOLE batched statement — `::jsonb` rejects
- * the escapes JSON.stringify emits for them ("unsupported Unicode escape
- * sequence" / "invalid input syntax for type json"), and the text bind path
- * rejects the raw bytes — which is exactly the deterministic chunk-killer this
- * guard exists to stop.
- *
- * Matching the NUL control character is the entire purpose of the pattern, not
- * an accident, hence the disable below.
- */
-// oxlint-disable-next-line no-control-regex
-const UNSTORABLE_TEXT = /\u0000|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
-
-function stripUnstorableText(value: string): string {
-  // String.replace resets a global regex's lastIndex itself, so this stays
-  // stateless despite the /g flag.
-  return value.replace(UNSTORABLE_TEXT, '');
-}
-
-/** A row Postgres could never accept, carrying the reason code for triage. */
-class LogbookRowRejected extends Error {
-  readonly reason: LogbookSyncSkipReason;
-
-  constructor(reason: LogbookSyncSkipReason, message: string) {
-    super(message);
-    this.name = 'LogbookRowRejected';
-    this.reason = reason;
-  }
-}
-
-/**
- * An identity column (`aurora_id`, `climb_uuid`) must be present and storable.
- * Unlike a comment these can't be scrubbed: they're what the row is keyed,
- * deduped and re-synced by, so a corrupted one makes the row unusable.
- */
-function requireStorableId(value: unknown, field: string): string {
-  const text = value === null || value === undefined ? '' : String(value);
-  if (text === '' || text === 'undefined' || text === 'null' || stripUnstorableText(text) !== text) {
-    throw new LogbookRowRejected(
-      'invalid_identity',
-      `${field} is missing or not storable (got ${JSON.stringify(value)})`,
-    );
-  }
-  return text;
-}
-
-/**
- * `angle` is `integer NOT NULL` and there is no honest default — a tick at a
- * guessed angle is wrong data — so an unusable angle is the one thing that
- * costs the whole row. That drop is only acceptable because the row is
- * quarantined in logbook_sync_skips with its payload intact and can be
- * replayed; see the table's doc comment.
- */
-function requireAngle(value: unknown): number {
-  const angle = int4OrNull(value);
-  if (angle === null) {
-    throw new LogbookRowRejected('invalid_angle', `angle is not a storable integer (got ${JSON.stringify(value)})`);
-  }
-  return angle;
-}
-
-/**
- * `quality` carries a DB CHECK (boardsesh_ticks_quality_range: NULL or 1-5).
- * convertQuality honours that today, but a future change to the star scale
- * would re-poison the column silently — and losing a rating is much cheaper
- * than losing the send, so out-of-range becomes NULL rather than a drop.
- */
-function qualityWithinCheck(value: number | null): number | null {
-  if (value === null) {
-    return null;
-  }
-  return isInt4(value) && value >= 1 && value <= 5 ? value : null;
 }
 
 function normalizeAscent(item: AuroraApiRow): NormalizedLogbookRow {
@@ -501,13 +400,15 @@ function dedupeByAuroraId(rows: NormalizedLogbookRow[]): NormalizedLogbookRow[] 
 /**
  * Honour Aurora ascent tombstones (is_listed=false): a pull-owned row is
  * deleted; a claimed native/json_import row keeps the tick and just drops its
- * aurora markers. Returns the (climb, angle) keys touched.
+ * aurora markers. Returns the (climb, angle) keys touched, and adds each deleted
+ * row's climb time to `movedClimbedAts` (a deletion can split a session).
  */
 async function applyAuroraTombstones(
   db: DrizzleDb,
   boardName: AuroraBoardName,
   userId: string,
   auroraIds: string[],
+  movedClimbedAts: string[],
 ): Promise<ClimbStatsKey[]> {
   const touched: ClimbStatsKey[] = [];
   if (auroraIds.length === 0) {
@@ -521,6 +422,7 @@ async function applyAuroraTombstones(
         climbUuid: boardseshTicks.climbUuid,
         angle: boardseshTicks.angle,
         origin: boardseshTicks.origin,
+        climbedAt: boardseshTicks.climbedAt,
       })
       .from(boardseshTicks)
       .where(
@@ -542,6 +444,7 @@ async function applyAuroraTombstones(
         toClear.push(row.uuid);
       } else {
         toDelete.push(row.uuid);
+        movedClimbedAts.push(row.climbedAt);
       }
     }
 
@@ -596,9 +499,16 @@ async function applyLogbookChunk(
   auroraType: 'ascents' | 'bids',
   claimStatuses: Array<'flash' | 'send' | 'attempt'>,
   skips: LogbookSkipRecord[],
+  movedClimbedAts: string[],
 ): Promise<ClimbStatsKey[]> {
   const touched: ClimbStatsKey[] = [];
-  const addKey = (climbUuid: string, angle: number) => touched.push({ boardType: boardName, climbUuid, angle });
+  // A climb time is passed only where the write can move a tick in time (sessions).
+  const addKey = (climbUuid: string, angle: number, climbedAt?: string) => {
+    touched.push({ boardType: boardName, climbUuid, angle });
+    if (climbedAt !== undefined) {
+      movedClimbedAts.push(climbedAt);
+    }
+  };
 
   const incomingIds = incoming.map((r) => r.auroraId);
 
@@ -767,12 +677,12 @@ async function applyLogbookChunk(
   // (climb, angle) in the list, and recomputing stats for it is idempotent —
   // cheaper than threading write outcomes back through the key list.
   for (const { row, stored } of updates) {
-    // A re-sync can move a log to a different climb/angle; recompute both.
-    addKey(stored.climbUuid, stored.angle);
-    addKey(row.climbUuid, row.angle);
+    // A re-sync can move a log to a different climb/angle or time; recompute both.
+    addKey(stored.climbUuid, stored.angle, stored.climbedAt);
+    addKey(row.climbUuid, row.angle, row.climbedAt);
   }
   for (const row of inserts) {
-    addKey(row.climbUuid, row.angle);
+    addKey(row.climbUuid, row.angle, row.climbedAt);
   }
 
   const claimEntries = [...claims.entries()];
@@ -1030,14 +940,27 @@ export async function applyAuroraAscents(
   // the first-import stamp, both before the first target/tombstone SELECT.
   await lockUserTicksForImport(db, userId, boardName);
 
-  touchedKeys.push(...(await applyAuroraTombstones(db, boardName, userId, tombstoneIds)));
+  const movedClimbedAts: string[] = [];
+  touchedKeys.push(...(await applyAuroraTombstones(db, boardName, userId, tombstoneIds, movedClimbedAts)));
 
   const unique = dedupeByAuroraId(live);
   for (const batch of chunk(unique, WRITE_CHUNK_SIZE)) {
     touchedKeys.push(
-      ...(await applyLogbookChunk(db, boardName, userId, batch, now, 'ascents', ['flash', 'send'], skips)),
+      ...(await applyLogbookChunk(
+        db,
+        boardName,
+        userId,
+        batch,
+        now,
+        'ascents',
+        ['flash', 'send'],
+        skips,
+        movedClimbedAts,
+      )),
     );
   }
+  // Group the page's moved and new ticks into sessions in the page transaction.
+  await reconcileImportedTicks(db, userId, movedClimbedAts);
 
   await recordLogbookSyncSkips(db, boardName, userId, skips);
   // Tombstoned ids count as handled: a quarantined row deleted upstream is no
@@ -1085,9 +1008,13 @@ export async function applyAuroraBids(
   await lockUserTicksForImport(db, userId, boardName);
 
   const unique = dedupeByAuroraId(live);
+  const movedClimbedAts: string[] = [];
   for (const batch of chunk(unique, WRITE_CHUNK_SIZE)) {
-    touchedKeys.push(...(await applyLogbookChunk(db, boardName, userId, batch, now, 'bids', ['attempt'], skips)));
+    touchedKeys.push(
+      ...(await applyLogbookChunk(db, boardName, userId, batch, now, 'bids', ['attempt'], skips, movedClimbedAts)),
+    );
   }
+  await reconcileImportedTicks(db, userId, movedClimbedAts);
 
   await recordLogbookSyncSkips(db, boardName, userId, skips);
   // No tombstone ids to add here (unlike ascents): Aurora does not tombstone
