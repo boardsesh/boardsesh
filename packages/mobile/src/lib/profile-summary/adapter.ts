@@ -12,6 +12,7 @@ import {
   type ProfileTotals,
   type ProfileYearRecapResult,
   type ResolvedProfileScope,
+  type YearRecapTopBoard,
 } from '@boardsesh/profile-stats';
 import type { TopSendCardItem } from '../../components/profile/TopSendsShelf';
 
@@ -98,6 +99,31 @@ function recapOf(recap: ResponseRecap | undefined): ProfileRecap | null {
   };
 }
 
+type ResponseTopBoard = NonNullable<NonNullable<ResponseYearRecap>['recap']>['topBoard'];
+
+/**
+ * The year's top board, or null: also for a kept answer from a server before the field existed,
+ * which then plays without the top-board page.
+ */
+function topBoardOf(board: ResponseTopBoard | undefined): YearRecapTopBoard | null {
+  if (!board) {
+    return null;
+  }
+  return {
+    boardType: board.boardType,
+    layoutId: board.layoutId ?? null,
+    sends: board.sends,
+    climbingDays: board.climbingDays,
+    angle: board.angle ?? null,
+    everySendAtAngle: board.everySendAtAngle,
+    others: board.others.map((other) => ({
+      boardType: other.boardType,
+      layoutId: other.layoutId ?? null,
+      sends: other.sends,
+    })),
+  };
+}
+
 /**
  * The year recap, or null. A kept answer from a build before the field existed has none at all,
  * and reads as no year recap rather than as a broken answer.
@@ -125,6 +151,7 @@ function yearRecapOf(result: ResponseYearRecap | undefined): ProfileYearRecapRes
       climbedDates: recap.climbedDates,
       busiestDay: recap.busiestDay ? { date: recap.busiestDay.date, sends: recap.busiestDay.sends } : null,
       boards: recap.boards.map((board) => ({ boardType: board.boardType, sends: board.sends })),
+      topBoard: topBoardOf(recap.topBoard),
       topSends: recap.topSends.map(topSendOf),
       grades: gradeRowsOf(recap.grades),
     },

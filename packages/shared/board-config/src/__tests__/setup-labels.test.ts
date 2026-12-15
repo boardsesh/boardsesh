@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getBoardLayouts, getBoardSetsForLayoutAndSize, getBoardSizesForLayoutId } from '../board-catalogue-cascade';
 import {
+  boardLayoutName,
   boardSetupLabelParts,
   boardSetupSummary,
   setupAngleLabel,
@@ -87,5 +88,19 @@ describe('boardSetupSummary', () => {
 
   it('falls back to the board type, never to raw ids', () => {
     expect(boardSetupSummary('kilter', { layoutId: -1, sizeId: -1, setIds: '' })).toBe('Kilter');
+  });
+});
+
+describe('boardLayoutName', () => {
+  it('names the brand and the layout, never a raw id', () => {
+    expect(boardLayoutName('kilter', kilterOriginal.id)).toBe('Kilter Original');
+    expect(boardLayoutName('moonboard', 2)).toBe('MoonBoard 2016');
+    expect(boardLayoutName('kilter', -1)).toBe('Kilter');
+    expect(boardLayoutName('kilter', null)).toBe('Kilter');
+  });
+
+  it('names a spray wall and an unknown board type by their type alone', () => {
+    expect(boardLayoutName('spray', 123)).toBe('Spray wall');
+    expect(boardLayoutName('not-a-board', 1)).toBe('not-a-board');
   });
 });

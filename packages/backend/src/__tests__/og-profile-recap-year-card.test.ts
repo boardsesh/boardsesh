@@ -11,6 +11,7 @@ import {
   recapYearLabel,
   yearRecapCardDataOf,
   yearRecapHeroLines,
+  yearRecapTopBoardLine,
   type ProfileYearRecapCardData,
   type YearRecapCardMonth,
 } from '../services/og-family/profile-year-recap-model';
@@ -134,6 +135,26 @@ describe('year card data', () => {
     expect(cardData(facts, 2025, { boardType: 'tension' })).toBeNull();
   });
 
+  it('names the most climbed board and its share for a year on every board, never for one board', () => {
+    const facts = [
+      ...finishedYear(),
+      ...[1, 2, 3, 4].map((day) =>
+        fact({ climbedAt: `2025-08-0${day} 20:00:00`, boardType: 'tension', layoutId: 10, difficulty: 22 }),
+      ),
+    ];
+    // 16 of 20 sends on the Kilter Original.
+    expect(cardData(facts, 2025)?.topBoard).toEqual({ name: 'Kilter Original', percent: 80, spray: false });
+    expect(cardData(finishedYear(), 2025)?.topBoard).toEqual({ name: 'Kilter Original', percent: 100, spray: false });
+    expect(cardData(facts, 2025, { boardType: 'kilter' })?.topBoard).toBeNull();
+  });
+
+  it('calls a Spraywall "a Spraywall", never by its own name', () => {
+    const wall = finishedYear().map((entry) => ({ ...entry, boardType: 'spray', layoutId: 9_000_001 }));
+    const data = cardData(wall, 2025);
+    expect(data?.topBoard).toEqual({ name: 'Spraywall', percent: 100, spray: true });
+    expect(yearRecapTopBoardLine(data?.topBoard ?? null)).toEqual({ lead: 'All on a ', name: 'Spraywall' });
+  });
+
   it('marks the months after this one as still to come in a running year', () => {
     const facts = Array.from({ length: 12 }, (_, index) =>
       fact({ climbedAt: `2026-0${1 + (index % 3)}-0${1 + (index % 7)} 20:00:00` }),
@@ -174,8 +195,36 @@ describe('year card text', () => {
     expect(content.identity?.name).toBe('Sam Rivera');
     expect(content.eyebrow?.runs.map((run) => run.text).join('')).toBe('2025');
     expect(content.hero.runs.map((run) => run.text).join('')).toBe('16 sends');
-    expect(content.rows.map((row) => row.runs.map((run) => run.text).join(''))).toEqual(['over 6 days']);
+    expect(content.rows.map((row) => row.runs.map((run) => run.text).join(''))).toEqual([
+      'over 6 days',
+      'All on Kilter Original',
+    ]);
     expect(content.hero.wrap).toBe(false);
+  });
+
+  it('puts the top board under the days as a share, wrapping a long name rather than cutting it', () => {
+    const data = {
+      ...cardData(finishedYear(), 2025)!,
+      topBoard: { name: 'Quantum Board S Fitness', percent: 75, spray: false },
+    };
+    const content = buildProfileYearRecapCardContent({
+      displayName: 'Sam Rivera',
+      avatar: null,
+      data,
+      fontFamily: FONT,
+    });
+    const [, boardRow] = content.rows;
+    expect(boardRow.runs.map((run) => run.text)).toEqual(['75% on ', 'Quantum Board S Fitness']);
+    expect(boardRow.maxLines).toBe(2);
+    expect(yearRecapTopBoardLine(null)).toBeNull();
+
+    const unnamed = buildProfileYearRecapCardContent({
+      displayName: 'Sam Rivera',
+      avatar: null,
+      data: { ...data, topBoard: null },
+      fontFamily: FONT,
+    });
+    expect(unnamed.rows).toHaveLength(1);
   });
 
   it('says "so far" for the running year before December, and plain from 1 December', () => {
@@ -241,6 +290,7 @@ describe('year bars', () => {
       flashes: 1,
       hardest: { difficulty: 20, boardType: 'kilter' },
       months: monthsOf([5, 0, 7], 3),
+      topBoard: null,
     };
     const svg = await profileYearRecapPanelSvg(data, FONT);
 

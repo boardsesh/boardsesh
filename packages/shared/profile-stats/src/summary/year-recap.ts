@@ -5,6 +5,7 @@ import { RECAP_MIN_SENDS } from './recap';
 import { busiestDateOf, type RecapBusiestDay } from './recap-weeks';
 import { buildTopSends, type ProfileTopSend } from './top-sends';
 import { buildTotals, type ProfileTotals } from './totals';
+import { buildYearTopBoard, type YearRecapTopBoard } from './year-top-board';
 
 // The yearly recap: one local calendar year on the chosen board, read once.
 // Volume and consistency lead, as in the monthly recap: sends, days, months.
@@ -41,6 +42,11 @@ export type ProfileYearRecap = {
   busiestDay: RecapBusiestDay | null;
   /** Sends per board type, most first. */
   boards: YearRecapBoard[];
+  /**
+   * The board and layout with the most sends (`buildYearTopBoard`), with every other one. Null
+   * when nothing was sent, and on an answer from a server before it existed.
+   */
+  topBoard: YearRecapTopBoard | null;
   /** Up to YEAR_RECAP_TOP_CLIMBS different climbs, hardest first, each at the angle of its hardest send. */
   topSends: ProfileTopSend[];
   grades: GradePyramidRow[];
@@ -143,6 +149,7 @@ export function buildYearRecap({ year, yearTicks }: BuildYearRecapInput): Profil
       climbedDates: [...new Set(yearTicks.map((tick) => tick.date))].sort(),
       busiestDay: busiestDateOf(countBy(firsts, (tick) => tick.date)),
       boards,
+      topBoard: buildYearTopBoard(yearTicks),
       topSends: buildYearTopSends(yearTicks),
       grades: buildGradePyramid(yearTicks),
     },
