@@ -104,9 +104,11 @@ it.each(['send', 'flash'])('moves both copies of a %s together and clears only t
   expect(await hasPendingTickWrite(db, 'twin')).toBe(true);
   expect(await hasPendingTickWrite(db, 'foreign')).toBe(false);
   await updateTickLocal(db, 'owner', { uuid: 'twin', input: { comment: 'Revised' } });
-  expect(await db.getFirstAsync('SELECT depends_on_key FROM pending_mutations ORDER BY id DESC LIMIT 1')).toEqual({
-    depends_on_key: pending[0].idempotency_key,
-  });
+  const second = await db.getFirstAsync<{ entity_key: string; depends_on_key: string; payload: string }>(
+    'SELECT entity_key, depends_on_key, payload FROM pending_mutations ORDER BY id DESC LIMIT 1',
+  );
+  expect(second).toMatchObject({ entity_key: 'old', depends_on_key: pending[0].idempotency_key });
+  expect(JSON.parse(second!.payload)).toMatchObject({ uuid: 'old', twinUuids: ['twin'], comment: 'Revised' });
   expect(await readActivityTicksLocal(db, 'owner')).toHaveLength(1);
   expect(await db.getAllAsync("SELECT comment FROM boardsesh_ticks WHERE user_id = 'owner'")).toEqual([
     { comment: 'Revised' },
