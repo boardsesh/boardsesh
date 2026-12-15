@@ -47,6 +47,8 @@ export const notificationsTypeDefs = /* GraphQL */ `
     board_access_approved
     # Push only: the feed never lists it (services/logbook-import/arrival-sweep.ts).
     logbook_import_arrived
+    # Push only: the feed never lists it (services/year-recap-push/sweep.ts).
+    year_recap_ready
   }
 
   """

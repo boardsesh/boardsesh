@@ -11,6 +11,7 @@ import {
   type StrippedAuroraExportData,
 } from '@boardsesh/shared-schema';
 import { streamAuroraImport } from '../aurora-credentials';
+import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../auth-store';
 import {
   MAX_IMPORT_SIZE_BYTES,
   auroraImportStepLabel,
@@ -21,6 +22,12 @@ import {
 import { AURORA_UNSYNCED_QUERY_KEY } from '../integrations/board-account-query-keys';
 import { invalidateOwnDataAfterImport } from '../integrations/board-import-completion';
 import { getImportPickerTypes } from '../integrations/import-picker-types';
+import {
+  trackLogbookFileImportFailed,
+  trackLogbookFileImportStarted,
+  trackLogbookFileImportSucceeded,
+} from './logbook-import-analytics';
+import { isLogbookImportOnboardingLive } from './logbook-import-flag';
 import { LOGBOOK_IMPORTS_QUERY_KEY } from './use-logbook-imports';
 
 /** Where bringing one export file in stands. */
@@ -116,6 +123,7 @@ export function useAuroraFileImport(brand: AuroraBoardName) {
         if (!current()) {
           return;
         }
+        trackLogbookFileImportFailed(brand, 'file');
         const resolveMessage = () => {
           if (error instanceof RangeError) {
             return t('aurora.import.tooLarge');
@@ -141,9 +149,35 @@ export function useAuroraFileImport(brand: AuroraBoardName) {
     parsedData.current = null;
     const current = () => session.current === token;
     setPhase({ kind: 'importing', stepLabel: null });
+    trackLogbookFileImportStarted(brand);
+    // One ending per start, sent even after the climber left the page: the
+    // stream runs on, and the server keeps what it copied. Not sent once
+    // another account has signed in (it would land on that climber) or the
+    // flag has been switched off since.
+    const generation = captureAuthCredentialGeneration();
+    let ended = false;
+    const end = (partial: boolean | null) => {
+      if (ended) {
+        return;
+      }
+      ended = true;
+      if (!isAuthCredentialGenerationCurrent(generation) || !isLogbookImportOnboardingLive()) {
+        return;
+      }
+      if (partial === null) {
+        trackLogbookFileImportFailed(brand, 'import');
+      } else {
+        trackLogbookFileImportSucceeded(brand, partial);
+      }
+    };
     void (async () => {
       try {
         await streamAuroraImport(brand, data, (event) => {
+          if (event.type === 'complete') {
+            end(Boolean(event.results.partialError));
+          } else if (event.type !== 'progress') {
+            end(null);
+          }
           if (!current()) {
             return;
           }
@@ -165,6 +199,7 @@ export function useAuroraFileImport(brand: AuroraBoardName) {
           setPhase({ kind: 'error', message: t('aurora.mobile.importFailed') });
         });
       } catch {
+        end(null);
         if (current()) {
           setPhase({ kind: 'error', message: t('aurora.mobile.importFailed') });
         }

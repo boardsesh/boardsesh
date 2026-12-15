@@ -381,6 +381,12 @@ export type AppSettings = {
    */
   homeLogbookImportCardShown: boolean;
   /**
+   * Customize Home's "Your year recap" switch: Home's copy of the December and January year card
+   * (`lib/home-notices.ts`). Only offered with `profile-summary` on. Closing the card itself is the
+   * per-year record in `profileYearRecapCardDismissed`, shared with the Profile.
+   */
+  homeYearRecapCardShown: boolean;
+  /**
    * Which Discover shelves show, and in what order (#6726). `null` means the
    * defaults. In this store for the same reason as Home's: a hidden shelf never
    * mounts, so its queries never start. Read and written ONLY by

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProfileTickFact } from '../../summary/facts';
+import type { RecapBenchmarksFacts } from '../../summary/recap-benchmarks';
 import type { ResolvedProfileScope } from '../../summary/scope';
 import { buildYearRecap } from '../../summary/year-recap';
 import { buildYearRecapPages, isYearRecapSoFar, yearRecapWeeks } from '../../summary/year-recap-pages';
@@ -104,6 +105,37 @@ describe('buildYearRecapPages', () => {
       flashes: 2,
       hardest: { difficulty: 20, boardType: 'kilter' },
       shareable: true,
+    });
+  });
+
+  it('adds the benchmarks page before the closing page for a year with a benchmark first sent', () => {
+    const kilter = {
+      boardType: 'kilter',
+      layoutId: 1,
+      angle: 40,
+      benchmarkTerm: 'verified',
+      done: 30,
+      total: 260,
+      firstSendsInPeriod: 9,
+      completedGradesInPeriod: [22],
+    };
+    const facts: RecapBenchmarksFacts = {
+      setup: kilter,
+      setups: [kilter],
+      grades: [{ difficulty: 22, done: 4, total: 4, completedOn: '2026-05-09' }],
+      period: { month: null, year: 2026, firstSends: 9, examples: [] },
+    };
+    const ticks = prepare([...day(2, 3, 6), ...day(5, 9, 6)]);
+    const pages = buildYearRecapPages(buildYearRecap({ year: 2026, yearTicks: ticks }), scope, '2027-01-10', {
+      facts,
+      gradeFormat: 'v-grade',
+    });
+    expect(pages.map((page) => page.kind).slice(-3)).toEqual(['yearGrades', 'benchmarks', 'yearShare']);
+    expect(pages.at(-2)).toMatchObject({
+      kind: 'benchmarks',
+      period: { kind: 'year', year: 2026 },
+      firstSends: 9,
+      gradeLines: [{ label: 'V6' }],
     });
   });
 

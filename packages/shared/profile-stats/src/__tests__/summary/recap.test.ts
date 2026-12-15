@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { ProfileTickFact } from '../../summary/facts';
-import { buildRecap, RECAP_MIN_SENDS, RECAP_SO_FAR_MAX_TILES } from '../../summary/recap';
+import { buildRecap, RECAP_MIN_SENDS } from '../../summary/recap';
 import { decemberSends, fact, prepare, utc } from './fixtures';
 
 function recapOf(facts: readonly ProfileTickFact[], month: string = '2026-12') {
-  const allTimeTicks = prepare(facts);
-  return buildRecap({ month, monthTicks: allTimeTicks.filter((tick) => tick.month === month), allTimeTicks });
+  return buildRecap({ month, monthTicks: prepare(facts).filter((tick) => tick.month === month) });
 }
 
 /** `count` distinct climbs sent in one session on `day` of `month` 2026. */
@@ -17,11 +16,14 @@ function sendsOn(month: number, day: number, count: number, sessionId: string): 
 
 describe('buildRecap', () => {
   it.each([
+    [1, 'soFar'],
     [RECAP_MIN_SENDS - 1, 'soFar'],
     [RECAP_MIN_SENDS, 'full'],
     [RECAP_MIN_SENDS + 5, 'full'],
-  ])('a month with %i sends makes a %s recap', (sends, expectedKind) => {
-    expect(recapOf(decemberSends(sends))?.kind).toBe(expectedKind);
+  ])('a month with %i sends makes a %s recap of its own sends', (sends, expectedKind) => {
+    // Last month's sends never count towards this one.
+    const recap = recapOf([...sendsOn(11, 20, 12, 'sess-nov'), ...decemberSends(sends)]);
+    expect(recap).toMatchObject({ kind: expectedKind, totals: { sends } });
   });
 
   it.each([
@@ -76,27 +78,64 @@ describe('buildRecap', () => {
     });
   });
 
-  describe('a thin month', () => {
-    const facts = [...sendsOn(10, 5, 10, 'sess-oct'), ...sendsOn(11, 5, 20, 'sess-nov'), ...decemberSends(2)];
-    const recap = recapOf(facts);
+  describe('a short month in a long logbook', () => {
+    // 50 sends either side of November, harder than anything in it, and 3 November sends.
+    const hardSends = (month: number, sessionId: string) =>
+      Array.from({ length: 25 }, (_, index) =>
+        fact({
+          sessionId,
+          climbUuid: `${sessionId}-${index}`,
+          difficulty: 28,
+          climbedAt: utc(2026, month, 5, 7, index),
+        }),
+      );
+    const facts = [
+      ...hardSends(10, 'sess-oct'),
+      fact({ sessionId: 'sess-nov-a', climbUuid: 'nov-1', difficulty: 16, climbedAt: utc(2026, 11, 4, 7) }),
+      fact({
+        sessionId: 'sess-nov-a',
+        climbUuid: 'nov-2',
+        difficulty: 18,
+        status: 'flash',
+        climbedAt: utc(2026, 11, 4, 8),
+      }),
+      fact({ climbUuid: 'nov-project', status: 'attempt', climbedAt: utc(2026, 11, 12, 7) }),
+      fact({ sessionId: 'sess-nov-b', climbUuid: 'nov-3', difficulty: 20, climbedAt: utc(2026, 11, 18, 7) }),
+      ...hardSends(12, 'sess-dec'),
+    ];
+    const recap = recapOf(facts, '2026-11');
 
-    it(`shows the latest ${RECAP_SO_FAR_MAX_TILES} sends of all time, in the sessions that hold them`, () => {
-      expect(recap?.kind).toBe('soFar');
-      expect(recap?.sessions.map((session) => [session.key, session.ticks, session.tiles.length])).toEqual([
-        ['session:sess-oct', 10, 2],
-        ['session:sess-nov', 20, 20],
-        ['session:sess-dec', 2, 2],
+    it('is a short recap of that month', () => {
+      expect(recap).toMatchObject({ month: '2026-11', kind: 'soFar' });
+    });
+
+    it('counts only that month', () => {
+      expect(recap?.totals).toEqual({
+        ticks: 4,
+        sends: 3,
+        flashes: 1,
+        sessions: 3,
+        climbingDays: 3,
+        hardest: { difficulty: 20, boardType: 'kilter' },
+        hasImportedTicks: false,
+      });
+    });
+
+    it('lists only that month’s sessions and tiles, the attempt-only evening included', () => {
+      expect(recap?.sessions.map((session) => [session.key, session.date, session.tiles.length])).toEqual([
+        ['session:sess-nov-a', '2026-11-04', 2],
+        ['day:2026-11-12', '2026-11-12', 0],
+        ['session:sess-nov-b', '2026-11-18', 1],
       ]);
     });
 
-    it('counts all time, so the pages agree with each other', () => {
-      expect(recap).toMatchObject({ month: '2026-12', totals: { sends: 32, sessions: 3 } });
+    it('puts forward that month’s top send and grades, never a harder one from another month', () => {
+      expect(recap?.topSend).toMatchObject({ climbUuid: 'nov-3', difficulty: 20 });
+      expect(recap?.grades.map((row) => row.difficulty)).toEqual([20, 18, 16]);
     });
   });
 
-  it('still makes a "so far" recap for a month with no sends at all', () => {
-    const recap = recapOf(sendsOn(10, 5, 3, 'sess-oct'));
-    expect(recap).toMatchObject({ month: '2026-12', kind: 'soFar', totals: { sends: 3 } });
-    expect(recap?.sessions).toHaveLength(1);
+  it('is null for a month with no sends, whatever the rest of the logbook holds', () => {
+    expect(recapOf(sendsOn(10, 5, 30, 'sess-oct'))).toBeNull();
   });
 });

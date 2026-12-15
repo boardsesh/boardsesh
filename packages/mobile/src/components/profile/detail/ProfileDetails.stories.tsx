@@ -10,10 +10,10 @@ import {
 import { ProfileDetailStory } from '../../../dev/fixtures/profile-detail-story';
 import type { StoryModule } from '../../../dev/stories/types';
 import type { StoryRenderControls } from '../../../dev/stories/types';
-import type { ProfileDetailKind } from '../../../lib/profile-summary/detail-route';
+import type { ProfileSummaryDetailKind } from '../../../lib/profile-summary/detail-route';
 
 /** One story: a detail screen on a fixture, mounted as a pushed view in the Profile tab. */
-function detailStory(name: string, kind: ProfileDetailKind, fixture: ProfileStoryFixture) {
+function detailStory(name: string, kind: ProfileSummaryDetailKind, fixture: ProfileStoryFixture) {
   return {
     name,
     layout: 'fullscreen' as const,

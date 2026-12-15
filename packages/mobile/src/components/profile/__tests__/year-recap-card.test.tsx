@@ -56,7 +56,8 @@ describe('YearRecapCard', () => {
       />,
     );
     expect(shown().title).toContain('yearRecap.promoTitle');
-    expect(shown().body).toContain('314 sends');
+    // One short line, so Play fits beside it.
+    expect(shown().body).toBe('314 sends · 97 days');
     expect(shown().dismissLabel).toBe('mobile.profileSummary.yearRecap.dismiss');
     shown().onAction();
     shown().onDismiss();

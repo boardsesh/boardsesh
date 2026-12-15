@@ -1,4 +1,5 @@
 import { sql, type SQLWrapper } from 'drizzle-orm';
+import { executeFirstRow } from '../../client/index';
 
 export type BoardSerialWriteCommandDb = {
   execute(query: SQLWrapper | string): PromiseLike<unknown>;
@@ -19,4 +20,13 @@ const BOARD_SERIAL_WRITE_LOCK_NAMESPACE = 0x4253524c;
  */
 export async function lockBoardSerialWrite(commandDb: BoardSerialWriteCommandDb, serial: string): Promise<void> {
   await commandDb.execute(sql`SELECT pg_advisory_xact_lock(${BOARD_SERIAL_WRITE_LOCK_NAMESPACE}, hashtext(${serial}))`);
+}
+
+/** A repair holding the gym row cannot wait for a serial writer that needs that gym. */
+export async function tryLockBoardSerialWrite(commandDb: BoardSerialWriteCommandDb, serial: string): Promise<boolean> {
+  const result = await executeFirstRow<{ locked: boolean }>(
+    commandDb,
+    sql`SELECT pg_try_advisory_xact_lock(${BOARD_SERIAL_WRITE_LOCK_NAMESPACE}, hashtext(${serial})) AS locked`,
+  );
+  return result?.locked === true;
 }

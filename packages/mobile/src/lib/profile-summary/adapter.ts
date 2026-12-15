@@ -6,6 +6,7 @@ import {
   type HeroSentenceKey,
   type ProfileGradeRef,
   type ProfilePerspective,
+  type ProfileRecap,
   type ProfileSummary,
   type ProfileTopSend,
   type ProfileTotals,
@@ -22,6 +23,7 @@ import type { TopSendCardItem } from '../../components/profile/TopSendsShelf';
 type ResponseTopSend = ProfileSummaryData['topSends'][number];
 type ResponseTotals = ProfileSummaryData['totals'];
 type ResponseYearRecap = ProfileSummaryData['yearRecap'];
+type ResponseRecap = ProfileSummaryData['recap'];
 type ResponseGrade = { difficulty: number; boardType: string } | null | undefined;
 
 const HERO_KEY = /^hero\.(self|other)\.(month|year|allTime|soFar)(Ungraded)?$|^hero\.(self|other)\.none$/;
@@ -64,6 +66,36 @@ function topSendOf(send: ResponseTopSend): ProfileTopSend {
 
 function gradeRowsOf(rows: ProfileSummaryData['gradePyramid']) {
   return rows.map(({ difficulty, boardType, sends, flashes }) => ({ difficulty, boardType, sends, flashes }));
+}
+
+/**
+ * The month's recap, or null. A server from before short months told the month answered a month
+ * under ten sends with the latest sends of all time, so its sessions reach outside the month. This
+ * build names every recap after its month, so such an answer (a rolled-back server, or one kept
+ * from it) reads as no recap rather than as all-time numbers under the month's name.
+ */
+function recapOf(recap: ResponseRecap | undefined): ProfileRecap | null {
+  if (!recap || recap.sessions.some((session) => !session.date.startsWith(`${recap.month}-`))) {
+    return null;
+  }
+  return {
+    month: recap.month,
+    kind: recap.kind,
+    totals: totalsOf(recap.totals),
+    grades: gradeRowsOf(recap.grades),
+    topSend: recap.topSend ? topSendOf(recap.topSend) : null,
+    sessions: recap.sessions.map((session) => ({
+      key: session.key,
+      date: session.date,
+      startedAt: session.startedAt,
+      ticks: session.ticks,
+      tiles: session.tiles.map((tile) => ({
+        difficulty: tile.difficulty ?? null,
+        status: tile.status === 'flash' ? 'flash' : 'send',
+        boardType: tile.boardType,
+      })),
+    })),
+  };
 }
 
 /**
@@ -143,7 +175,6 @@ function heroOf(
 export function toProfileSummary(data: ProfileSummaryData, perspective: ProfilePerspective): ProfileSummary {
   const scope = scopeOf(data.scope);
   const totals = totalsOf(data.totals);
-  const recap = data.recap;
   return {
     scope,
     hero: heroOf(data, scope, totals, perspective),
@@ -174,26 +205,7 @@ export function toProfileSummary(data: ProfileSummaryData, perspective: ProfileP
     })),
     consistency: { activeWeeks: data.consistency.activeWeeks, totalWeeks: WEEK_SERIES_WEEKS },
     focusMonth: data.focusMonth ?? null,
-    recap: recap
-      ? {
-          month: recap.month,
-          kind: recap.kind,
-          totals: totalsOf(recap.totals),
-          grades: gradeRowsOf(recap.grades),
-          topSend: recap.topSend ? topSendOf(recap.topSend) : null,
-          sessions: recap.sessions.map((session) => ({
-            key: session.key,
-            date: session.date,
-            startedAt: session.startedAt,
-            ticks: session.ticks,
-            tiles: session.tiles.map((tile) => ({
-              difficulty: tile.difficulty ?? null,
-              status: tile.status === 'flash' ? 'flash' : 'send',
-              boardType: tile.boardType,
-            })),
-          })),
-        }
-      : null,
+    recap: recapOf(data.recap),
     yearRecap: yearRecapOf(data.yearRecap),
   };
 }

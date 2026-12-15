@@ -1,7 +1,8 @@
-import { isYearRecapSoFar, type ProfileRecap, type ProfileSummary, type RecapKind } from '@boardsesh/profile-stats';
+import { isYearRecapSoFar, type ProfileRecap, type ProfileSummary } from '@boardsesh/profile-stats';
+import type { useProfileFormat } from '../use-profile-format';
 
-/** A month's recap: "Play your December recap". */
-export type MonthRecapEntry = { kind: RecapKind; month: string };
+/** A month's recap, short or full, always that month's own sends: "Play your November recap". */
+export type MonthRecapEntry = { kind: 'month'; month: string };
 
 /**
  * What the hero's recap link opens: a month's recap, a year's ("Play your 2026"), or, for a
@@ -19,14 +20,14 @@ export type RecapEntry =
  * a recap the player is not about to play).
  */
 export function recapEntryOf(
-  recap: Pick<ProfileRecap, 'kind' | 'month' | 'totals'> | null,
+  recap: Pick<ProfileRecap, 'month' | 'totals'> | null,
   perspective: 'self' | 'other',
   { stale = false }: { stale?: boolean } = {},
 ): MonthRecapEntry | null {
   if (stale || perspective !== 'self' || !recap || recap.totals.sends === 0) {
     return null;
   }
-  return { kind: recap.kind, month: recap.month };
+  return { kind: 'month', month: recap.month };
 }
 
 export type HeroRecapEntryInput = {
@@ -60,4 +61,25 @@ export function heroRecapEntryOf({
     return { kind: 'year', year: yearRecap.year, soFar: isYearRecapSoFar(yearRecap.year, today) };
   }
   return importBoard ? { kind: 'yearImport', year: yearRecap.year, boardType: importBoard } : month;
+}
+
+/**
+ * The hero's recap link, in words. A month always names itself, short or full, finished or still
+ * running. Each key is a literal so the catalog scan sees it.
+ */
+export function recapLinkLabel(
+  entry: RecapEntry,
+  t: ReturnType<typeof useProfileFormat>['t'],
+  monthName: (month: string) => string,
+): string {
+  switch (entry.kind) {
+    case 'month':
+      return t('mobile.profileSummary.recap.playMonth', { month: monthName(entry.month) });
+    case 'year':
+      return entry.soFar
+        ? t('mobile.profileSummary.yearRecap.playYearSoFar', { year: entry.year })
+        : t('mobile.profileSummary.yearRecap.playYear', { year: entry.year });
+    case 'yearImport':
+      return t('mobile.profileSummary.yearRecap.importLink', { year: entry.year });
+  }
 }

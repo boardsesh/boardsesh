@@ -2796,7 +2796,11 @@ enum ProfileSummaryPeriod {
   allTime
 }
 
-"A monthly recap built from the month's own ticks (full) or from the latest sends of all time (soFar)."
+"""
+How long a monthly recap is. Both are built from the month's own ticks: full
+from 10 sends, soFar under 10 (a shorter story). Apps from before short
+months told the month read soFar as a story of all time; the name is kept for them.
+"""
 enum ProfileRecapKind {
   full
   soFar
@@ -3128,7 +3132,11 @@ input ProfileBenchmarksInput {
   boardType: String
   "One layout of boardType. Ignored without boardType."
   layoutId: Int
-  "One setup by name. Missing means the setup with the most benchmark sends in scope."
+  """
+  One setup by name. Missing means the setup with the most benchmark sends in
+  scope. It picks what setup, grades, overall and closest describe; period still
+  covers every setup in scope.
+  """
   setup: ProfileBenchmarkSetupInput
   "YYYY-MM: the recap's month, for period. Wins over year."
   month: String
@@ -3155,6 +3163,12 @@ type ProfileBenchmarkSetup {
   total: Int!
   "Benchmarks of this setup first sent in the requested month or year. 0 without one."
   firstSendsInPeriod: Int!
+  """
+  Difficulty ids of this setup's grades whose last benchmark was first sent in
+  the requested month or year, easiest first. Empty without one. Label them on
+  this setup's board.
+  """
+  completedGradesInPeriod: [Int!]!
 }
 
 """
@@ -3194,15 +3208,28 @@ type ProfileBenchmarkClimb {
   renderBoard: RenderBoardConfig
 }
 
-"What happened to the setup's list in the requested month or year: the recap's numbers."
+"""
+What happened in the requested month or year on every setup in scope (every
+board when boardType is missing), whichever setup is answered: the recap's
+numbers.
+"""
 type ProfileBenchmarkPeriod {
   month: String
   year: Int
-  "Benchmarks first sent in the period."
+  """
+  Benchmarks first sent in the period on every setup in scope: the sum of
+  setups[].firstSendsInPeriod. A climb that is a benchmark at two angles is two
+  list entries and counts once per angle.
+  """
   firstSends: Int!
-  "Up to three of them, hardest first, then the latest first send."
+  "Up to three of them from any setup in scope, hardest first, then the latest first send. Each names its board, layout and angle."
   examples: [ProfileBenchmarkClimb!]!
-  "Difficulty ids of the grades whose last benchmark was first sent in the period, easiest first."
+  """
+  The answered setup's completedGradesInPeriod: difficulty ids of its grades
+  whose last benchmark was first sent in the period, easiest first. Empty when no
+  setup is answered. Ids from two lists are two different grades, so every
+  other setup's are on setups[].completedGradesInPeriod.
+  """
   completedGrades: [Int!]!
 }
 
@@ -3221,7 +3248,7 @@ type ProfileBenchmarks {
   with closestBenchmarkGrade.
   """
   closest: ProfileBenchmarkGrade
-  "Null without month or year."
+  "Null without month or year. With one it is never null, even when nothing is in scope."
   period: ProfileBenchmarkPeriod
   "The zone the dates were read in: the requested one, or UTC."
   timeZone: String!
@@ -6437,6 +6464,8 @@ enum NotificationType {
   board_access_approved
   # Push only: the feed never lists it (services/logbook-import/arrival-sweep.ts).
   logbook_import_arrived
+  # Push only: the feed never lists it (services/year-recap-push/sweep.ts).
+  year_recap_ready
 }
 
 """

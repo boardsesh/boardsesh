@@ -31,7 +31,23 @@ export type ProfileFactRow = {
 };
 
 const ticks = dbSchema.boardseshTicks;
-const canonicalClimbUuid = sql<string>`COALESCE(${dbSchema.boardClimbAliases.canonicalUuid}, ${ticks.climbUuid})`;
+export const canonicalClimbUuid = sql<string>`COALESCE(${dbSchema.boardClimbAliases.canonicalUuid}, ${ticks.climbUuid})`;
+
+// Dedup-merged climbs resolve to their canonical uuid, so a merged climb
+// counts once and joins the canonical climb and stats rows. The year recap
+// push counts through the same two joins (services/year-recap-push/activity.ts).
+export const climbAliasJoin = and(
+  eq(ticks.climbUuid, dbSchema.boardClimbAliases.aliasUuid),
+  eq(dbSchema.boardClimbAliases.boardType, ticks.boardType),
+)!;
+
+export function visibleClimbJoin(viewerUserId: string | null): SQL {
+  return and(
+    sql`${canonicalClimbUuid} = ${dbSchema.boardClimbs.uuid}`,
+    eq(dbSchema.boardClimbs.boardType, ticks.boardType),
+    logbookClimbJoinVisibility(viewerUserId),
+  )!;
+}
 
 // The tick's own grade, else the climb's consensus at the tick's angle: the
 // `effective_difficulty` userTicks and userProfileStats compute.
@@ -124,58 +140,41 @@ export function profileTickFactsQuery(
   viewerUserId: string | null,
   window?: ProfileFactsWindow,
 ) {
-  return (
-    executor
-      .select({
-        uuid: ticks.uuid,
-        boardType: ticks.boardType,
-        layoutId: dbSchema.boardClimbs.layoutId,
-        climbUuid: canonicalClimbUuid,
-        climbName: dbSchema.boardClimbs.name,
-        joinedClimbUuid: dbSchema.boardClimbs.uuid,
-        climbIsHidden: dbSchema.boardClimbs.isHidden,
-        angle: ticks.angle,
-        isMirror: ticks.isMirror,
-        difficulty: effectiveDifficulty,
-        status: ticks.status,
-        attemptCount: ticks.attemptCount,
-        climbedAt: ticks.climbedAt,
-        dayPrecision,
-        reportingDate: ticks.reportingDate,
-        sessionId: ticks.sessionId,
-        origin: ticks.origin,
-        boardId: ticks.boardId,
-      })
-      .from(ticks)
-      // Dedup-merged climbs resolve to their canonical uuid, so a merged climb
-      // counts once and joins the canonical climb and stats rows.
-      .leftJoin(
-        dbSchema.boardClimbAliases,
-        and(
-          eq(ticks.climbUuid, dbSchema.boardClimbAliases.aliasUuid),
-          eq(dbSchema.boardClimbAliases.boardType, ticks.boardType),
-        ),
-      )
-      .leftJoin(
-        dbSchema.boardClimbs,
-        and(
-          sql`${canonicalClimbUuid} = ${dbSchema.boardClimbs.uuid}`,
-          eq(dbSchema.boardClimbs.boardType, ticks.boardType),
-          logbookClimbJoinVisibility(viewerUserId),
-        ),
-      )
-      .leftJoin(
-        dbSchema.boardClimbStats,
-        and(
-          sql`${canonicalClimbUuid} = ${dbSchema.boardClimbStats.climbUuid}`,
-          eq(ticks.boardType, dbSchema.boardClimbStats.boardType),
-          eq(ticks.angle, dbSchema.boardClimbStats.angle),
-        ),
-      )
-      .where(and(...logbookTickRowConditions(userId, viewerUserId), ...windowConditions(window)))
-      .orderBy(desc(ticks.climbedAt))
-      .limit(PROFILE_SUMMARY_MAX_TICKS)
-  );
+  return executor
+    .select({
+      uuid: ticks.uuid,
+      boardType: ticks.boardType,
+      layoutId: dbSchema.boardClimbs.layoutId,
+      climbUuid: canonicalClimbUuid,
+      climbName: dbSchema.boardClimbs.name,
+      joinedClimbUuid: dbSchema.boardClimbs.uuid,
+      climbIsHidden: dbSchema.boardClimbs.isHidden,
+      angle: ticks.angle,
+      isMirror: ticks.isMirror,
+      difficulty: effectiveDifficulty,
+      status: ticks.status,
+      attemptCount: ticks.attemptCount,
+      climbedAt: ticks.climbedAt,
+      dayPrecision,
+      reportingDate: ticks.reportingDate,
+      sessionId: ticks.sessionId,
+      origin: ticks.origin,
+      boardId: ticks.boardId,
+    })
+    .from(ticks)
+    .leftJoin(dbSchema.boardClimbAliases, climbAliasJoin)
+    .leftJoin(dbSchema.boardClimbs, visibleClimbJoin(viewerUserId))
+    .leftJoin(
+      dbSchema.boardClimbStats,
+      and(
+        sql`${canonicalClimbUuid} = ${dbSchema.boardClimbStats.climbUuid}`,
+        eq(ticks.boardType, dbSchema.boardClimbStats.boardType),
+        eq(ticks.angle, dbSchema.boardClimbStats.angle),
+      ),
+    )
+    .where(and(...logbookTickRowConditions(userId, viewerUserId), ...windowConditions(window)))
+    .orderBy(desc(ticks.climbedAt))
+    .limit(PROFILE_SUMMARY_MAX_TICKS);
 }
 
 type FactQueryRow = Awaited<ReturnType<typeof profileTickFactsQuery>>[number];

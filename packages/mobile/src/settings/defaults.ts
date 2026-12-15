@@ -63,6 +63,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   playerButtonsPosition: 'below',
   homeSectionsV1: null,
   homeLogbookImportCardShown: true,
+  homeYearRecapCardShown: true,
   profileSectionsV1: null,
   profileYearRecapCardDismissed: [],
   discoverSectionsV1: null,

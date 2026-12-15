@@ -127,7 +127,7 @@ export const gymMcpAdminTools: readonly GymMcpTool[] = [
   adminTool({
     name: 'inspect_gym_duplicates',
     description:
-      'Global admin only: compare explicit gym UUIDs, their board setups, owner account IDs and display names, privacy and history counts, even when names differ. Returns state hashes for repairs. Does not expose pairing credentials or individual climber activity.',
+      'Global admin only: compare explicit gym UUIDs, their board setups, owner account IDs and display names, privacy and history counts, even when names differ. Inspect one gym to also see unlinked public controller matches in unlinkedBoardCandidates. Returns state hashes for repairs. Does not expose pairing credentials or individual climber activity.',
     schema: z
       .object({ gymUuids: z.array(UUIDSchema).min(1).max(10).refine(distinctUuids, 'Choose each gym once.') })
       .strict(),
@@ -220,7 +220,7 @@ export const gymMcpAdminTools: readonly GymMcpTool[] = [
   adminTool({
     name: 'merge_duplicate_gym_boards',
     description:
-      'Global admin only: merge explicit UUIDs for confirmed duplicate records of one physical catalogue wall. Serial numbers are optional. The survivor keeps its owner; other real creators lose editing ownership, become followers and receive a notice. Inspect owner IDs/display names and set allowOwnershipChange=true explicitly for cross-owner merges. Merge gym listings and correct mismatched setups first; every board must share the gym and normalized configuration. Preserves ticks, history sequences, follows, pins, old links and reporting provenance. Restricted policies or unresolved dependent settings may block the merge. Location restrictions remain unless explicitly corrected beforehand.',
+      'Global admin only: merge explicit UUIDs for confirmed duplicate records of one physical catalogue wall. Serial numbers are optional. The survivor keeps its owner; other real creators lose editing ownership, become followers and receive a notice. Inspect owner IDs/display names and set allowOwnershipChange=true explicitly for cross-owner merges. Merge gym listings and correct mismatched setups first; use boards at this gym or its inspected unlinkedBoardCandidates for this survivor. Every setup must match. Unlinked copies require matching controller evidence. Preserves ticks, history sequences, follows, pins, old links and reporting provenance. Restricted policies or unresolved dependent settings may block the merge. Location restrictions remain unless explicitly corrected beforehand.',
     write: true,
     schema: z
       .object({

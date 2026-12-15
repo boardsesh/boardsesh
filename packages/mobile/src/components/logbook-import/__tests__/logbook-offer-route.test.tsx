@@ -111,7 +111,7 @@ describe('LogbookOfferRoute', () => {
     expect(eventsSent()).toEqual(['SHOWN', 'STARTED']);
     expect(routerMock.replace).toHaveBeenCalledExactlyOnceWith({
       pathname: '/import-logbook',
-      params: { board: 'tension' },
+      params: { board: 'tension', entry: 'offer' },
     });
     expect(routerMock.back).not.toHaveBeenCalled();
   });
