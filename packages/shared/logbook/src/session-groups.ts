@@ -156,7 +156,9 @@ export type ParentCompletenessContext = {
 
 /**
  * Whether every row of a parent has loaded. The rule the day dividers use,
- * made safe for parents that interleave:
+ * made safe for parents that interleave (all but the last case, which can
+ * finish early when two sessions overlap; the server sends a summary for every
+ * session on a page, so it is a fallback only):
  * - No more pages: complete.
  * - Session with a summary: the paging boundary is past its first tick (DESC)
  *   or its last tick (ASC). Strictly past, so a tie waits for the next page.

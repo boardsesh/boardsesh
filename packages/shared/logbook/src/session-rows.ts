@@ -77,7 +77,9 @@ export type LogbookSessionRowsOptions<S extends LogbookSessionSummaryInput> = {
    * Timestamp of the last loaded feed row, the paging boundary. Defaults to the
    * last item's `climbedAt`, right for the flat feed. With "Combine repeats"
    * pass the last loaded server group's latest tick: re-bucketed units can sit
-   * older than the boundary and would mark a parent complete too early.
+   * older than the boundary and would mark a parent complete too early. So
+   * when units are passed without it there is no default: while more pages
+   * remain, every parent stays incomplete instead of showing a partial count.
    */
   loadedThroughAt?: string | null;
 };
@@ -192,6 +194,14 @@ function pushParentRows<T extends LogbookSessionItem, S extends LogbookSessionSu
   }
 }
 
+/** The flat feed's paging boundary is its last row. Units have no safe default (see `loadedThroughAt`). */
+function defaultLoadedThroughAt(items: readonly LogbookSessionItem[]): string | null {
+  if (items.length === 0 || items.some((item) => item.groupItems != null)) {
+    return null;
+  }
+  return items[items.length - 1].climbedAt;
+}
+
 /**
  * Flatten date-ordered items into session-parented rows: parents in feed order
  * (newest first on the default sort), rows in feed order inside each parent.
@@ -209,7 +219,7 @@ export function buildLogbookSessionRows<T extends LogbookSessionItem, S extends 
   const context: ParentCompletenessContext = {
     hasMore: options.hasMore,
     sortOrder: options.sortOrder ?? 'desc',
-    loadedThroughAt: options.loadedThroughAt ?? (deduped.length > 0 ? deduped[deduped.length - 1].climbedAt : null),
+    loadedThroughAt: options.loadedThroughAt ?? defaultLoadedThroughAt(deduped),
     itemCount: deduped.length,
   };
   const rows: LogbookSessionListRow<T, S>[] = [];

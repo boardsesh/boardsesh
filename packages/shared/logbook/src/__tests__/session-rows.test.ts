@@ -368,4 +368,22 @@ describe('buildLogbookSessionRows with Combine repeats', () => {
     expect(rows.map((row) => row.type)).toEqual(['day-header', 'session-summary', 'entry']);
     expect(headers(rows)[0].stats).toMatchObject({ climbCount: 1, tickCount: 2, sendCount: 1 });
   });
+
+  it('holds loaded numbers for units until the caller passes the paging boundary', () => {
+    const units = bucketRepeatUnits(
+      [
+        tick({ uuid: 'newer', climbedAt: '2026-06-16 14:10:00' }),
+        tick({ uuid: 'older', climbedAt: '2026-06-14 14:10:00' }),
+      ],
+      logbookParentKey,
+    );
+    const withoutBoundary = buildLogbookSessionRows(units, { hasMore: true, ...NOT_NARROWED });
+    expect(headers(withoutBoundary).map((header) => header.complete)).toEqual([false, false]);
+    const withBoundary = buildLogbookSessionRows(units, {
+      hasMore: true,
+      loadedThroughAt: '2026-06-14 14:10:00',
+      ...NOT_NARROWED,
+    });
+    expect(headers(withBoundary).map((header) => header.complete)).toEqual([true, false]);
+  });
 });
