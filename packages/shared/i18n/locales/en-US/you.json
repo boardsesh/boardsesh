@@ -474,7 +474,6 @@
         "boardA11y": "{{board}}: {{sends}}",
         "topClimbsTitle": "Top sends of {{year}}",
         "promoTitle": "Your {{year}} on the wall",
-        "promoBody": "{{sends}} over {{days}}, month by month.",
         "promoAction": "Play your year",
         "thinTitle": "Your {{year}} looks thin here",
         "emptyTitle": "Your {{year}} isn't here yet",

@@ -432,12 +432,12 @@ export const SHARED_EVENTS = {
   LiveSessionJoined: 'Live Session Joined',
   StartSessionPromptTapped: 'Start Session Prompt Tapped',
   // A tap inside one of Home's sections (#7689). { section: 'week' | 'session'
-  // | 'projects' | 'newBenchmarks' | 'playlists', target }: `target` names what
+  // | 'projects' | 'newBenchmarks' | 'playlists' | 'yearRecap', target }: `target` names what
   // was tapped ('record', 'start', 'open', 'climb', 'all', or a smart
   // playlist's type). Projects 'climb' over shelf views is #7691's open rate;
   // newBenchmarks sends 'climb', 'all' and 'seen' (Mark as seen) (docs/data/new-benchmarks.md). Divide by Home
-  // screen views for the share of Home visits that act on a section. Added
-  // together with retiring 'Add to Queue', which had no call site left.
+  // screen views for the share of Home visits that act on a section. yearRecap is the
+  // December/January notice: 'play' (then Recap Played) or 'close'. Retired 'Add to Queue'.
   HomeSectionTapped: 'Home Section Tapped',
   // The creator's "show this session live" switch. { isPublic, phase:
   // 'pre_session' | 'in_session' }.

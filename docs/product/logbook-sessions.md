@@ -12,6 +12,12 @@ Both are additive, so older apps that do not ask for them see no change and the
 server does no extra work for them.
 
 - `AscentFeedItem.sessionId`: the session the tick was logged in, or null.
+- `AscentFeedItem.importedFrom`: the service the tick was imported from, as a
+  board type, on the climber's own logbook only. Aurora pulls and Aurora JSON
+  exports give the tick's board type (`kilter` or `tension`), a Kilter
+  PowerSync pull gives `kilter`, a MoonBoard export gives `moonboard`. Null for
+  a tick logged in Boardsesh and for every other viewer. The app labels a day
+  group "Imported from …" only when its ticks carry this.
 - `sessions: [LogbookSession!]!` on both results: one summary for each distinct
   session among the page's rows, newest last tick first.
 
@@ -27,6 +33,7 @@ session the viewer may not see) fall into the app's day groups.
 | `sessionId` | The session's id |
 | `origin` | `explicit` (someone pressed Start) or `inferred` (built from a run of ticks) |
 | `isLive` | True only on the climber's own logbook, for an explicit session that has not ended. Legacy permanent sessions are never live |
+| `viewerCanEdit` | True when the viewer created the session, `updateSession`'s rule. An inferred session is created for its climber. The app offers Rename and Edit only when it is true |
 | `name` | The session's name, if it has one |
 | `firstTickAt`, `lastTickAt` | The climber's first and last counted tick, ISO 8601 UTC with milliseconds |
 | `durationMinutes` | Minutes between them; null when both fall in the same minute |
@@ -77,7 +84,8 @@ feed already hands it out.
 After the page query, six batched reads, each an indexed `IN (…)` over the
 page's ids: tick → session, the gate, then in parallel the aggregate, the
 participant count, high-fives and comments. They run only when the query
-selects `sessions` or a row's `sessionId`.
+selects `sessions`, a row's `sessionId` or a row's `importedFrom`. The first
+read also returns each page tick's origin, which is all `importedFrom` needs.
 
 ## Where the code lives
 

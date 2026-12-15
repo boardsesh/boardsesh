@@ -12,7 +12,9 @@ import { updateBoardRecord } from '../../graphql/resolvers/social/boards';
 import { socialGymDuplicateMutations } from '../../graphql/resolvers/social/gym-duplicates';
 import { notifyResourcePrivacyChanged } from '../../services/board-session-privacy';
 import { logger } from '../../utils/logger';
-import { boardRepairStateHash } from '../../services/board-repair-state';
+import { boardRepairStateHash, permitsPublicRepair } from '../../services/board-repair-state';
+import { inspectUnlinkedCopies } from '../../services/unlinked-board-duplicates';
+import { describeRepairBoard } from './describe-repair-board';
 import { normaliseSetIds } from '@boardsesh/board-config';
 import { getPostgresErrorCode, isUniqueViolation } from '../../utils/postgres-errors';
 
@@ -240,7 +242,7 @@ export async function inspectGymDuplicates(gymUuids: string[], context: Connecti
       if (gyms.length !== gymUuids.length) {
         refusal('One of the selected gyms is unavailable.', 'NOT_FOUND');
       }
-      const boards = await db
+      const linked = await db
         .select()
         .from(tables.userBoards)
         .where(
@@ -251,9 +253,15 @@ export async function inspectGymDuplicates(gymUuids: string[], context: Connecti
         )
         .orderBy(asc(tables.userBoards.id))
         .limit(101);
-      if (boards.length > 100) {
+      if (linked.length > 100) {
         refusal('Inspect at most 100 board records at once.', 'BAD_USER_INPUT');
       }
+      const singlePublicGym =
+        gyms.length === 1 && gyms[0]!.isPublic && !gyms[0]!.deletedAt && !gyms[0]!.mergedIntoGymId;
+      const { candidates: unlinked, incomplete } = singlePublicGym
+        ? await inspectUnlinkedCopies(db, linked)
+        : { candidates: [], incomplete: false };
+      const boards = [...linked, ...unlinked.map(({ board }) => board)];
       const policies = boards.length
         ? await db
             .select()
@@ -301,6 +309,18 @@ export async function inspectGymDuplicates(gymUuids: string[], context: Connecti
             .where(inArray(tables.boardFollows.boardUuid, boardUuids))
             .groupBy(tables.boardFollows.boardUuid)
         : [];
+      const describe = (board: typeof tables.userBoards.$inferSelect, canonicalBoardUuid?: string) =>
+        describeRepairBoard(
+          board,
+          policies.find((policy) => policy.resourceId === board.uuid),
+          ownerDisplayName(board.ownerId),
+          {
+            climbEvents: events.find((entry) => entry.boardId === board.id)?.count ?? 0,
+            ticks: ticks.find((entry) => entry.boardId === board.id)?.count ?? 0,
+            followers: follows.find((entry) => entry.boardUuid === board.uuid)?.count ?? 0,
+          },
+          canonicalBoardUuid,
+        );
       const claims = await db
         .select({ gymId: tables.gymClaims.gymId, status: tables.gymClaims.status, count: count() })
         .from(tables.gymClaims)
@@ -336,46 +356,17 @@ export async function inspectGymDuplicates(gymUuids: string[], context: Connecti
                 status,
                 count: claimCount,
               })),
-            boards: boards
-              .filter((board) => board.gymId === gym.id)
-              .map((board) => {
-                const policy = policies.find((candidate) => candidate.resourceId === board.uuid);
-                const resolveAudience = () => {
-                  if (board.isUnlisted) {
-                    return 'unlisted' as const;
-                  }
-                  if (board.isPublic) {
-                    return 'public' as const;
-                  }
-                  return 'only_me' as const;
-                };
-                return {
-                  boardUuid: board.uuid,
-                  name: board.name,
-                  slug: board.slug,
-                  boardType: board.boardType,
-                  layoutId: board.layoutId,
-                  sizeId: board.sizeId,
-                  setIds: board.setIds,
-                  angle: board.angle,
-                  isAngleAdjustable: board.isAngleAdjustable,
-                  ownership: board.ownerId === SYSTEM_OWNER ? 'system' : 'user',
-                  ownerId: board.ownerId,
-                  ownerDisplayName: ownerDisplayName(board.ownerId),
-                  isPublic: board.isPublic,
-                  isUnlisted: board.isUnlisted,
-                  hideLocation: board.hideLocation,
-                  audience: policy?.audience ?? resolveAudience(),
-                  locationAudience: policy?.locationAudience ?? (board.hideLocation ? 'only_me' : 'public'),
-                  hasSerialNumber: Boolean(board.serialNumber),
-                  deletedAt: board.deletedAt?.toISOString() ?? null,
-                  mergedIntoBoardUuid: board.mergedIntoBoardUuid,
-                  stateHash: boardRepairStateHash(board, policy),
-                  climbEvents: events.find((entry) => entry.boardId === board.id)?.count ?? 0,
-                  ticks: ticks.find((entry) => entry.boardId === board.id)?.count ?? 0,
-                  followers: follows.find((entry) => entry.boardUuid === board.uuid)?.count ?? 0,
-                };
-              }),
+            boards: linked.filter((board) => board.gymId === gym.id).map((board) => describe(board)),
+            unlinkedCandidatesIncomplete: incomplete,
+            unlinkedBoardCandidates: unlinked.flatMap(({ board, canonicalBoardUuid }) => {
+              if (
+                !permitsPublicRepair(policies.find((policy) => policy.resourceId === board.uuid)) ||
+                !permitsPublicRepair(policies.find((policy) => policy.resourceId === canonicalBoardUuid))
+              ) {
+                return [];
+              }
+              return [{ canonicalBoardUuid, ...describe(board, canonicalBoardUuid) }];
+            }),
           };
         }),
         distances: gyms.flatMap((first, index) => {
@@ -408,7 +399,7 @@ export async function inspectGymDuplicates(gymUuids: string[], context: Connecti
           });
         }),
         guidance:
-          'Configuration equality and nearby coordinates are candidates, not proof of one physical wall. Correct stale setups separately. Merge gym listings before merging their boards. Serial numbers are optional.',
+          'Configuration equality and nearby coordinates are candidates, not proof of one physical wall. Correct stale setups separately. Inspect a single gym for unlinked controller matches. Verify each physical wall independently before merging.',
       };
     },
     { isolationLevel: 'repeatable read' },

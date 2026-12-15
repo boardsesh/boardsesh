@@ -8,6 +8,8 @@ export type LogbookSession = {
   sessionId: string;
   origin: 'explicit' | 'inferred';
   isLive: boolean;
+  /** True when the viewer created the session, so Rename and Edit are theirs to use. */
+  viewerCanEdit: boolean;
   name: string | null;
   firstTickAt: string;
   lastTickAt: string;

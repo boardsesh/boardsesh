@@ -6,9 +6,22 @@ The web landing page (`/`) is marketing only since W-16 (#4435). This page cover
 
 **Mobile route:** `packages/mobile/app/(tabs)/home/index.tsx`
 
-**Layout:** A `FlashList` whose rows are the feed. Everything above the feed is the list header: the sections the climber switched on, in their order, then a **Customize Home** text button, then the feed heading. The top chrome (account avatar, notifications, find climbers) floats over the list as on the other tabs.
+**Layout:** A `FlashList` whose rows are the feed. Everything above the feed is the list header: at most one notice (see below), the sections the climber switched on, in their order, then a **Customize Home** text button, then the feed heading. The top chrome (account avatar, notifications, find climbers) floats over the list as on the other tabs.
 
 **Signed out:** a "Sign in to see your feed" placard comes before any section. Native redirects to login before Home renders, so this is mostly the browser app.
+
+### Notices: one at a time
+
+`HomeNotices` draws at most one card above the sections (`lib/home-notices.ts`). Up to three used to stack over This week. The first that applies wins:
+
+1. **Logbook import**, while a copy runs or a logbook has just landed (see [logbook import onboarding](../../product/logbook-import-onboarding.md)).
+2. **Year recap**, from 1 December to 31 January, for a signed-in climber with `profile-summary` on whose year has 10 sends or more. It is the Profile's year card itself (`YearRecapPlayCard`): "Your 2026 on the wall", one short line of sends and climbing days ("174 sends · 52 days") with Play your year beside it, and a ✕ in the corner. About 88pt tall: the button shares the line's row (`CardActionRow`'s `leading`) and goes under it only when the two don't fit or from text size 1.3. Both copies run on one model (`useYearRecapCard`): one every-board year read shared with the Profile card and the player, and one closed-cards record, so closing it on Home closes it on the Profile and the other way round. A thin year shows nothing on Home; the Profile's card offers the logbook import instead. It reads nothing outside the window, with the flag off or unresolved, signed out, switched off, once closed, or before Home's first focus. Offline the read pauses and nothing draws. Taps send `Home Section Tapped` with `section: 'yearRecap'`, `target: 'play' | 'close'`.
+3. **Support card**, days 1 to 7 of each month on US iPhones (`lib/support-asks.ts`).
+4. **Store prompt**, in the browser app on a phone.
+
+Each notice decides from its own inputs through a hook (`useHomeLogbookImportNotice`, `useHomeYearRecapNotice`, `useHomeSupportNotice`) and only the winner mounts. None of them records an impression, and the support card spends its month only on a close or a tap, so a card that loses costs nothing and comes back once the one above it goes. A notice whose first read is still in flight holds the ones under it, so a lower card never draws and then gets replaced. A paused (offline) or failed read stops holding. The store prompt is last and decides inside its own component.
+
+In December and January the year recap beats the support card. A climber with a ready year sees the support card in the first week of the month only after closing the recap.
 
 ### The crew feed
 
@@ -57,6 +70,8 @@ Rules that hold in every layout:
 ### Customize Home
 
 The **Customize Home** button opens a `ModalSheet` (`HomeCustomizeSheet`), like the climb's View options: a switch per section, ↑/↓ arrows for the five above the feed (`SectionLayoutList` in a `BottomSheetFlatList`), Show all and Focused at the head of the list (they scroll with it, so the switches stay reachable at the largest text), Restore defaults under the list. Choices apply at once and Home redraws behind the sheet. The feed row has a switch and no arrows, in its own group.
+
+Two notice rows come first, with a switch and no arrows, in the order they win the notice slot: **Your logbook import** (`homeLogbookImportCardShown`, only while `logbook-import-onboarding` is on) and **Your year recap** (`homeYearRecapCardShown`, only while `profile-summary` is on). Both are on by default, so a hidden one turns on again with Show all or Restore defaults. Switching the year recap off hides Home's copy only; the Profile's card and its ✕ are unchanged.
 
 Settings › Home (its own page beside Board and Climbs & grades, QA on #6546) starts with "Open the app on" (Climbs | Home, #6536), then the sections with their switches and ↑/↓ arrows, the feed as a switch on its own, then Show all, Focused and Restore defaults. The page is the native form (#6477) except for one hosted row: the native form has no reorderable row, so the movable sections are the sheet's `SectionLayoutList` rows inside a full-bleed `custom` row (`SectionLayoutFormList`), sized from what it draws so Dynamic Type grows it. That one row is an exception to the settings-form rule (#6480) that Marco asked for. Android has no such row: its Compose form drew no hosted React Native row on a Pixel 8 Pro (QA on #6546), so there each section is a native switch in the saved order with native ↑/↓ buttons before its label, on the page itself. The root row's value names the matching preset: Default, Focused or Custom. The page, the sheet and Home read and write the same store, so a move in one shows in the others. Both surfaces share `useHomeSectionControls`, and both sheets of this kind (Customize Home and the climb's View options) are built from `SectionLayoutSheet.tsx`.
 

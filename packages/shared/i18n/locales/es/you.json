@@ -474,7 +474,6 @@
         "boardA11y": "{{board}}: {{sends}}",
         "topClimbsTitle": "Mejores encadenes de {{year}}",
         "promoTitle": "Tu {{year}} en el plafón",
-        "promoBody": "{{sends}} en {{days}}, mes a mes.",
         "promoAction": "Reproduce tu año",
         "thinTitle": "Tu {{year}} se ve corto por aquí",
         "emptyTitle": "Tu {{year}} aún no está aquí",

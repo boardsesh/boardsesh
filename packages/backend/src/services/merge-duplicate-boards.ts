@@ -3,8 +3,8 @@ import { GraphQLError } from 'graphql';
 import { z } from 'zod';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import * as tables from '@boardsesh/db/schema';
-import { mergeLockedBoards, lockBoardSerialWrite, SYSTEM_USER_ID, type BoardMergeRow } from '@boardsesh/db/queries';
-import { normaliseSetIds } from '@boardsesh/board-config';
+import { mergeLockedBoards, SYSTEM_USER_ID, type BoardMergeRow } from '@boardsesh/db/queries';
+import { lockBoardMergeControllers } from './unlinked-board-duplicates';
 import {
   KioskLayoutSchema,
   KioskBoardSlotSchema,
@@ -19,7 +19,7 @@ import { resolveReportsForMergedBoard } from '../graphql/resolvers/social/direct
 import { recordBoardModerationEvent } from '../graphql/resolvers/social/board-moderation-events';
 import { republishBoardQueuePreviewsForSession, republishBoardQueuePreviewForBoard } from './board-queue-preview';
 import { notifyResourcePrivacyChanged } from './board-session-privacy';
-import { boardRepairStateHash } from './board-repair-state';
+import { boardRepairStateHash, permitsPublicRepair } from './board-repair-state';
 import { logger } from '../utils/logger';
 import { getPostgresErrorCode } from '../utils/postgres-errors';
 import {
@@ -188,69 +188,12 @@ export async function mergeDuplicateBoards(input: MergeDuplicateBoardsInput, con
             'The survivor keeps its current owner. Other creators lose editing ownership and follow the survivor. Inspect the owners and set allowOwnershipChange=true to acknowledge this change.',
           );
         }
-        const serialNumbers = [
-          ...new Set(boards.flatMap((board) => (board.serialNumber?.trim() ? [board.serialNumber] : []))),
-        ].sort();
-        for (const serial of serialNumbers) {
-          await lockBoardSerialWrite(transaction, serial);
-        }
-        const [gym] = await transaction
-          .select({ id: tables.gyms.id })
-          .from(tables.gyms)
-          .where(
-            and(
-              eq(tables.gyms.uuid, validated.gymUuid),
-              isNull(tables.gyms.deletedAt),
-              isNull(tables.gyms.mergedIntoGymId),
-            ),
-          )
-          .for('share', { noWait: true });
-        if (!gym || boards.some((board) => board.gymId !== gym.id)) {
-          conflict('Merge the gyms first, then select boards attached to the same canonical gym.');
-        }
-        const canonicalConfig = `${canonical.boardType}|${canonical.layoutId}|${canonical.sizeId}|${normaliseSetIds(canonical.setIds)}`;
-        if (
-          boards.some(
-            (board) =>
-              board.boardType === 'spray' ||
-              `${board.boardType}|${board.layoutId}|${board.sizeId}|${normaliseSetIds(board.setIds)}` !==
-                canonicalConfig,
-          )
-        ) {
-          conflict(
-            'Selected boards need identical catalogue layouts, sizes and hold sets. Correct stale setups separately.',
-          );
-        }
-        if (boards.some((board) => !board.isPublic || board.isUnlisted)) {
-          conflict('This repair supports public, listed catalogue boards only.');
-        }
-        // Different non-null controller identities are evidence this is not a confirmed wall.
-        if (serialNumbers.length > 1) {
-          conflict('The selected boards have different controller serials. Resolve that evidence before merging.');
-        }
-        const serialToBackfill = !canonical.serialNumber?.trim() ? serialNumbers[0] : undefined;
-        if (serialToBackfill !== undefined && canonical.ownerId !== SYSTEM_USER_ID) {
-          // Serial reuse across owners is legitimate. Only another active board
-          // of this same owner/type would collide with the partial unique index.
-          // The serial advisory lock fences cooperating creates/edits while this
-          // preflight runs; do not take more board row locks after that lock.
-          const [ownedSerialConflict] = await transaction
-            .select({ id: tables.userBoards.id })
-            .from(tables.userBoards)
-            .where(
-              and(
-                eq(tables.userBoards.ownerId, canonical.ownerId),
-                eq(tables.userBoards.boardType, canonical.boardType),
-                eq(tables.userBoards.serialNumber, serialToBackfill),
-                isNull(tables.userBoards.deletedAt),
-              ),
-            );
-          if (ownedSerialConflict && !boards.some((board) => board.id === ownedSerialConflict.id)) {
-            conflict(
-              'The survivor owner already has another active board with this controller serial. Resolve that board before merging.',
-            );
-          }
-        }
+        const { gym, unlinked, serialToBackfill } = await lockBoardMergeControllers(
+          transaction,
+          validated.gymUuid,
+          canonical,
+          boards,
+        );
         const policies = await transaction
           .select()
           .from(tables.resourcePrivacy)
@@ -265,15 +208,15 @@ export async function mergeDuplicateBoards(input: MergeDuplicateBoardsInput, con
         for (const board of boards) {
           const expected = validated.expectedStates.find((entry) => entry.boardUuid === board.uuid);
           const policy = policies.find((entry) => entry.resourceId === board.uuid);
-          if (!expected || expected.stateHash !== boardRepairStateHash(board, policy)) {
+          if (
+            !expected ||
+            expected.stateHash !==
+              boardRepairStateHash(board, policy, board.gymId === null ? canonical.uuid : undefined)
+          ) {
             conflict('A selected board changed after inspection. Inspect the boards again before merging.');
           }
         }
-        if (
-          policies.some(
-            (policy) => policy.audience !== 'public' || policy.locationAudience !== 'public' || policy.inheritFollowers,
-          )
-        ) {
+        if (!policies.every(permitsPublicRepair)) {
           conflict(
             'A selected board has a restricted privacy policy. Correct its location explicitly or use a reviewed restricted-board merge.',
           );
@@ -371,7 +314,8 @@ export async function mergeDuplicateBoards(input: MergeDuplicateBoardsInput, con
           .for('no key update', { noWait: true });
         const counts = await mergeLockedBoards(
           transaction,
-          boards.map(asMergeRow),
+          // A personal label must never rename the gym wall, even if its current name is generic.
+          boards.map((board) => asMergeRow(board.gymId === null ? { ...board, name: canonical.name } : board)),
           asMergeRow(canonical),
           flattenedIds,
         );
@@ -443,6 +387,7 @@ export async function mergeDuplicateBoards(input: MergeDuplicateBoardsInput, con
             canonicalBoardUuid: canonical.uuid,
             duplicateBoardUuids: duplicateUuids,
             allowOwnershipChange: validated.allowOwnershipChange,
+            unlinkedBoardUuids: unlinked.map((board) => board.uuid),
             before,
             counts,
           },

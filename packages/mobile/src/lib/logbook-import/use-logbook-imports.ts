@@ -73,19 +73,24 @@ export function useLogbookArrival(boardType: string, { enabled }: { enabled: boo
   return useQuery(arrivalQueryOptions(boardType, enabled));
 }
 
+export type LogbookArrivals = {
+  /** Keyed by brand: `undefined` while one loads (or failed), `null` when the server has none. */
+  arrivals: ReadonlyMap<string, LogbookArrival | null | undefined>;
+  /** A first read is in flight. A paused (offline) or failed read is not. */
+  loading: boolean;
+};
+
 /**
- * Several brands' arrivals at once, keyed by brand: `undefined` while one
- * loads (or failed), `null` when the server has none. Only the Home card's
- * candidates are asked for, usually one.
+ * Several brands' arrivals at once. Only the Home card's candidates are asked
+ * for, usually one.
  */
-export function useLogbookArrivals(
-  boardTypes: readonly string[],
-  { enabled }: { enabled: boolean },
-): ReadonlyMap<string, LogbookArrival | null | undefined> {
-  // Stable while the brands are, so react-query hands back the same map until an answer changes.
+export function useLogbookArrivals(boardTypes: readonly string[], { enabled }: { enabled: boolean }): LogbookArrivals {
+  // Stable while the brands are, so react-query hands back the same answer until a read changes.
   const combine = useCallback(
-    (results: readonly { data: LogbookArrival | null | undefined }[]) =>
-      new Map(boardTypes.map((boardType, index) => [boardType, results[index]?.data])),
+    (results: readonly { data: LogbookArrival | null | undefined; isLoading: boolean }[]) => ({
+      arrivals: new Map(boardTypes.map((boardType, index) => [boardType, results[index]?.data])),
+      loading: results.some((result) => result.isLoading),
+    }),
     [boardTypes],
   );
   return useQueries({

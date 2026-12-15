@@ -1,4 +1,5 @@
-// The i18n-key / icon mapping behind a notification row.
+// The i18n-key mapping behind a notification row. Its icon is in
+// notification-icon.ts.
 //
 // Returns *descriptors* rather than rendered strings, so this module stays
 // pure: no `t`, no React, no i18next import. The screen holds the
@@ -17,7 +18,6 @@
 // mobile lint config bans (Hermes ships without it).
 
 import type { DirectoryNotice, GroupedNotification, NotificationType } from '@boardsesh/shared-schema';
-import type { IconName } from '../icon-map';
 
 /**
  * An i18n key plus its interpolation params, ready for
@@ -126,6 +126,8 @@ export function notificationCopy(notification: GroupedNotification, actor: strin
       return { textI18nKey: 'items.boardAccessApproved', params: { actor } };
     case 'logbook_import_arrived':
       return { textI18nKey: 'items.logbookImportArrived', params: {} };
+    case 'year_recap_ready':
+      return { textI18nKey: 'items.yearRecapReady', params: {} };
     case 'comment_reply':
       return commentBody
         ? { textI18nKey: 'items.commentReplyWithBody', params: { actor, body: commentBody } }
@@ -437,63 +439,5 @@ export function directoryNoticeCopy(
       return board && gym
         ? { textI18nKey: 'items.boardSetupChangedByClimberAtGym', params: { board, gym } }
         : { textI18nKey: 'items.boardSetupChangedByClimberStaffGeneric', params: {} };
-  }
-}
-
-/** The leading glyph for a row, matching web's icon choice per type. */
-export function notificationIconName(type: NotificationType): IconName {
-  switch (type) {
-    case 'app_feedback_reply':
-      return 'comment';
-    case 'new_follower':
-    case 'follow_request':
-    case 'board_access_requested':
-      return 'person.badge.plus';
-    case 'board_access_approved':
-      return 'boards';
-    case 'comment_reply':
-    case 'comment_on_tick':
-    case 'comment_on_climb':
-    case 'comment_on_session':
-    case 'comment_on_playlist':
-    case 'comment_on_board':
-    case 'comment_on_gym':
-      return 'comment';
-    case 'vote_on_tick':
-    case 'vote_on_comment':
-      return 'hand.thumbsup';
-    case 'proposal_created':
-    case 'proposal_approved':
-    case 'proposal_rejected':
-    case 'proposal_vote':
-    // Same glyph as the rest of the proposal family: the row is still a
-    // proposal, and the icon function only sees the type, never the
-    // `proposalType` that would justify a flag.
-    case 'proposal_on_your_climb':
-      return 'lightbulb';
-    case 'new_climb':
-    case 'new_climb_global':
-    case 'new_climbs_synced':
-      return 'add';
-    case 'gym_claim_approved':
-    case 'gym_claimed_with_your_board':
-    case 'gym_claim_denied':
-      return 'gym';
-    case 'board_report_opened':
-    case 'gym_report_opened':
-      return 'flag';
-    case 'board_report_resolved':
-    case 'gym_report_resolved':
-      return 'checkmark.circle.fill';
-    case 'board_removed_from_gym':
-    case 'board_edited_by_staff':
-    case 'board_setup_changed_by_climber':
-      return 'boards';
-    case 'board_deleted_by_staff':
-      return 'delete';
-    case 'spray_wall_detection_completed':
-      return 'success';
-    default:
-      return 'notification';
   }
 }

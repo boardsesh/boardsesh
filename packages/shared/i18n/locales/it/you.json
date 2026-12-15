@@ -474,7 +474,6 @@
         "boardA11y": "{{board}}: {{sends}}",
         "topClimbsTitle": "Migliori ripetizioni del {{year}}",
         "promoTitle": "Il tuo {{year}} sul pannello",
-        "promoBody": "{{sends}} in {{days}}, mese per mese.",
         "promoAction": "Guarda il tuo anno",
         "thinTitle": "Il tuo {{year}} qui sembra un po' scarno",
         "emptyTitle": "Il tuo {{year}} non è ancora qui",

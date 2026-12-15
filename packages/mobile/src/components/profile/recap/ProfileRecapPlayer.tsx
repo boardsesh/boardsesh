@@ -1,3 +1,4 @@
+import type { RecapOpenSource } from '@boardsesh/analytics';
 import {
   buildRecapPages,
   buildYearRecapPages,
@@ -56,7 +57,15 @@ function storyOf(snapshot: RecapSnapshot, format: RecapFormat) {
 }
 
 /** One recap, played: the player, its share flow and its one `Recap Played`. */
-function RecapPlayerReady({ snapshot, onClose }: { snapshot: RecapSnapshot; onClose: () => void }) {
+function RecapPlayerReady({
+  snapshot,
+  onClose,
+  source,
+}: {
+  snapshot: RecapSnapshot;
+  onClose: () => void;
+  source: RecapOpenSource | null;
+}) {
   const { summary, pages, art } = snapshot;
   const format = useProfileFormat();
   const reduceMotion = useReduceMotion();
@@ -76,7 +85,7 @@ function RecapPlayerReady({ snapshot, onClose }: { snapshot: RecapSnapshot; onCl
     paused: screenReader || !appActive || share.sharing,
   });
 
-  useRecapPlayedOnExit(story, player.state.viewed, player.state.completed);
+  useRecapPlayedOnExit(story, player.state.viewed, player.state.completed, source);
 
   const shareControls = useMemo(
     () =>
@@ -108,6 +117,8 @@ export type ProfileRecapPlayerProps = {
   linkUserId: string | null;
   /** The link's `year` param, if it named one: the year's story instead of the month's. */
   linkYear?: string | null;
+  /** `push` when the year recap push opened it: that year on every board, as the push counted. */
+  source?: RecapOpenSource | null;
 };
 
 /**
@@ -117,7 +128,7 @@ export type ProfileRecapPlayerProps = {
  * flag off, signed out, naming someone else or a year no recap can cover closes before anything
  * is fetched.
  */
-export function ProfileRecapPlayer({ onClose, linkUserId, linkYear = null }: ProfileRecapPlayerProps) {
+export function ProfileRecapPlayer({ onClose, linkUserId, linkYear = null, source = null }: ProfileRecapPlayerProps) {
   const { t } = useProfileFormat();
   const flagsResolved = useFeatureFlagsResolved();
   const enabled = useProfileSummaryEnabled();
@@ -141,13 +152,13 @@ export function ProfileRecapPlayer({ onClose, linkUserId, linkYear = null }: Pro
   const [profileScope] = useProfileScope(profileScopeKey('self', userId ?? ''));
   const yearToPlay = typeof year === 'number' ? year : null;
   // A year the Profile already shows plays on its board; any other year plays on every board,
-  // the year card's question.
+  // the year card's question. The push counted every board, so it always plays every board.
   const scope = useMemo(
     () =>
-      yearToPlay === null || scopeShowsYear(profileScope, yearToPlay, currentYear)
+      yearToPlay === null || (source !== 'push' && scopeShowsYear(profileScope, yearToPlay, currentYear))
         ? profileScope
         : everyBoardYearScope(yearToPlay, currentYear),
-    [profileScope, yearToPlay, currentYear],
+    [profileScope, yearToPlay, currentYear, source],
   );
   const { summary, recapTopSend, yearRecapTopSends, isCurrent, query } = useProfileSummary({
     userId,
@@ -186,7 +197,7 @@ export function ProfileRecapPlayer({ onClose, linkUserId, linkYear = null }: Pro
   const playing = snapshot ?? live;
 
   if (playing) {
-    return <RecapPlayerReady snapshot={playing} onClose={onClose} />;
+    return <RecapPlayerReady snapshot={playing} onClose={onClose} source={source} />;
   }
   const waiting = gate !== 'open' || query.isPending || (query.isFetching && !isCurrent);
   return (

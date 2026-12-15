@@ -17,6 +17,7 @@ const fake = vi.hoisted(() => ({
   authenticated: true,
   profileId: 'me' as string | undefined,
   profileEnabled: [] as Array<boolean | undefined>,
+  profileScope: { period: 'month', boardType: null } as Record<string, unknown>,
   summaryEnabled: [] as boolean[],
   summaryScopes: [] as unknown[],
   summary: null as unknown,
@@ -60,7 +61,7 @@ vi.mock('../../../../lib/graphql/hooks', () => ({
 vi.mock('../../../../lib/graphql/hooks/use-privacy', () => ({ usePrivacySettings: () => ({ data: undefined }) }));
 vi.mock('../../../../lib/profile-scope-store', () => ({
   profileScopeKey: (mode: string, userId: string) => `${mode}:${userId}`,
-  useProfileScope: () => [{ period: 'month', boardType: null }],
+  useProfileScope: () => [fake.profileScope],
 }));
 vi.mock('../../../../lib/profile-summary/use-profile-summary', () => ({
   profileSummaryTimeZone: () => 'UTC',
@@ -134,6 +135,7 @@ beforeEach(() => {
     authenticated: true,
     profileId: 'me',
     profileEnabled: [],
+    profileScope: { period: 'month', boardType: null },
     summaryEnabled: [],
     summaryScopes: [],
     summary: summaryOf(establishedFacts()),
@@ -257,6 +259,24 @@ describe('ProfileRecapPlayer with a year', () => {
 
     view.unmount();
     expect(recapPlayed()).toEqual([['Recap Played', expect.objectContaining({ period: 'year', kind: 'full' })]]);
+    expect(recapPlayed()[0]?.[1]).not.toHaveProperty('source');
+  });
+
+  it('plays every board from the push, even over a one-board Profile, and tags Recap Played', () => {
+    fake.profileScope = { period: 'year', month: null, year: null, boardType: 'kilter', layoutId: null };
+    fake.summary = summaryOf(establishedFacts(), 'UTC', { period: 'year' });
+    const view = render(<ProfileRecapPlayer onClose={() => {}} linkUserId={null} linkYear="2026" source="push" />);
+    expect(fake.summaryScopes.at(-1)).toEqual({
+      period: 'year',
+      month: null,
+      year: null,
+      boardType: null,
+      layoutId: null,
+    });
+    view.unmount();
+    expect(recapPlayed()).toEqual([
+      ['Recap Played', expect.objectContaining({ period: 'year', kind: 'full', source: 'push' })],
+    ]);
   });
 
   it('says the recap is not ready when the year has none', () => {
