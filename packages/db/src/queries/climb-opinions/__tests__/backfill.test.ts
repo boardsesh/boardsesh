@@ -2,45 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { eq, sql } from 'drizzle-orm';
 import { v5 as uuidv5 } from 'uuid';
-import type { JobDatabase } from '../../../jobs/types';
 import { boardseshTicks } from '../../../schema/app/ascents';
 import { boardClimbRatings as opinions } from '../../../schema/boards/unified';
 import { gradeBaselineProtected, protectGradeBaseline, recordGradeGuardSeen } from '../../climb-opinion-rollout';
 import { backfillClimbOpinions } from '../backfill';
 import { upsertClimbOpinion, withdrawClimbOpinionIfNoTicks } from '../index';
-import { inOpinionFixture, key } from './opinion-fixture';
+import { key, withHistory } from './opinion-fixture';
 
 const local = { skip: !process.env.MIGRATION_REPLAY_DB_URL };
-
-async function withHistory(check: (tx: JobDatabase) => Promise<void>, seedLegacy = false) {
-  const previous = process.env.BOARDSESH_CLIMB_OPINIONS;
-  try {
-    process.env.BOARDSESH_CLIMB_OPINIONS = 'write';
-    await inOpinionFixture(async (tx) => {
-      await tx.execute(sql`CREATE TEMP TABLE users (id text PRIMARY KEY)`);
-      await tx.execute(sql`INSERT INTO users VALUES ('climber')`);
-      await tx.execute(sql`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`);
-      await tx.execute(
-        sql`CREATE TEMP TABLE moonboard_logbook_entries (
-          tick_uuid text, user_id text, account_id text, entry_id text, created_at timestamptz DEFAULT '2025-01-04T00:00Z'
-        )`,
-      );
-      await tx.execute(sql`CREATE TEMP TABLE logbook_changes (user_id text, tick_uuid text, created_at timestamp)`);
-      await tx.execute(sql`CREATE TEMP TABLE board_shared_syncs (
-        board_type text, table_name text, last_synchronized_at text, metadata jsonb,
-        PRIMARY KEY (board_type, table_name)
-      )`);
-      await recordGradeGuardSeen(tx);
-      await check(tx);
-    }, seedLegacy);
-  } finally {
-    if (previous === undefined) {
-      delete process.env.BOARDSESH_CLIMB_OPINIONS;
-    } else {
-      process.env.BOARDSESH_CLIMB_OPINIONS = previous;
-    }
-  }
-}
 
 void test('preview matches independent winners, including attempts, aliases, backdates and ties', local, async () => {
   await withHistory(async (tx) => {
@@ -483,3 +452,30 @@ for (const change of ['deleted', 'converted to a send', 'missing change history'
     });
   });
 }
+
+void test('a full MoonBoard logbook fits one bounded batch with edited and untouched sends', local, async () => {
+  await withHistory(async (tx) => {
+    await tx.execute(sql`CREATE TEMP TABLE entries AS
+      SELECT i::text AS entry, ((i+1)/2)::text AS climb, i%2=1 AS project,
+        uuid_generate_v5(uuid_ns_url(), array_to_json(
+          ARRAY['moonboard-logbook','climber','account',i::text])::text)::text AS uuid
+      FROM generate_series(1,10000) i`);
+    await tx.execute(sql`INSERT INTO boardsesh_ticks(uuid,board_type,climb_uuid,status,origin,climbed_at)
+      SELECT uuid,'moonboard',climb,CASE WHEN project THEN 'attempt' ELSE 'send' END,'moonboard_import',
+        timestamp '2025-01-03 12:00' FROM entries`);
+    await tx.execute(sql`INSERT INTO moonboard_logbook_entries
+      SELECT uuid,'climber','account',entry FROM entries`);
+    await tx.execute(sql`INSERT INTO logbook_changes
+      SELECT 'climber',uuid,timestamp '2025-01-04' FROM entries
+      UNION ALL SELECT 'climber',uuid,timestamp '2025-02-01' FROM entries WHERE NOT project AND climb::int%2=0`);
+    await tx.execute(sql`INSERT INTO board_climb_ratings(board_type,climb_uuid,angle,user_id,rating,created_at)
+      SELECT 'moonboard',climb,40,'climber',4,timestamp '2025-01-03 12:00' FROM entries WHERE project`);
+    await protectGradeBaseline(tx);
+    // Preview before statistics reflect the new import, then apply after refresh.
+    const preview = await backfillClimbOpinions(tx, { apply: false });
+    await tx.execute(sql`ANALYZE boardsesh_ticks, moonboard_logbook_entries, logbook_changes, board_climb_ratings`);
+    assert.equal(preview.restoredMoonAttempts, 2500);
+    assert.equal(preview.historicalStars, 5000);
+    assert.deepEqual(await backfillClimbOpinions(tx, { apply: true }), preview);
+  });
+});

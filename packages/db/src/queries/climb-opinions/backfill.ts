@@ -108,59 +108,88 @@ function candidates(userIds: SQL): SQL {
         -- pick a different attempt after one of two same-day attempts was deleted.
         AND (c.loaded OR user_id <= c.through_user) IS NOT TRUE
     ),
-    -- A receipt outlives edits and deletions. The import writes its receipt
-    -- and change log in one transaction, both stamped at transaction start.
-    -- Another entry with edits or missing history may be the rated attempt.
-    -- A deleted tick leaves no way to identify its original climb.
+    -- A large new logbook can still look like one row to the planner.
+    -- Bound each input to these accounts before merging by UUID. Keep
+    -- unmatched receipts (deleted ticks) and unmatched ticks (no proof).
+    moon_owners AS MATERIALIZED (
+      SELECT DISTINCT user_id FROM legacy_moon
+    ),
     moon_changes AS (
       SELECT user_id, tick_uuid, max(created_at) AS last_change
-      FROM logbook_changes WHERE user_id IN (${userIds}) AND user_id IN (SELECT user_id FROM legacy_moon)
+      FROM logbook_changes WHERE user_id IN (${userIds}) AND user_id IN (SELECT user_id FROM moon_owners)
       GROUP BY user_id, tick_uuid
     ),
-    uncertain_entries AS (
-      SELECT m.user_id, m.tick_uuid, COALESCE(a.canonical_uuid, t.climb_uuid) AS climb_uuid
-      FROM moonboard_logbook_entries m
-      LEFT JOIN boardsesh_ticks t ON t.uuid = m.tick_uuid AND t.user_id = m.user_id AND t.board_type = 'moonboard'
-      LEFT JOIN board_climb_aliases a ON a.board_type = t.board_type AND a.alias_uuid = t.climb_uuid
-      LEFT JOIN moon_changes l ON l.user_id = m.user_id AND l.tick_uuid = m.tick_uuid
-      WHERE m.user_id IN (${userIds}) AND m.user_id IN (SELECT user_id FROM legacy_moon)
-        AND m.created_at <= (SELECT date FROM cutoff) AT TIME ZONE 'UTC'
-        AND (t.id IS NULL OR l.last_change IS DISTINCT FROM (m.created_at AT TIME ZONE 'UTC'))
+    moon_receipts AS (
+      SELECT user_id, tick_uuid, account_id, entry_id, created_at AT TIME ZONE 'UTC' AS received
+      FROM moonboard_logbook_entries WHERE user_id IN (${userIds}) AND user_id IN (SELECT user_id FROM moon_owners)
+        AND created_at <= (SELECT date FROM cutoff) AT TIME ZONE 'UTC'
     ),
-    -- A legacy rating records a day, not an entry ID. Count all imported
-    -- attempts before filtering on receipts, claims or existing stars. The match must
-    -- be unique in both directions, including across retired climb aliases.
+    moon_ticks AS (
+      SELECT id, uuid AS tick_uuid, user_id, climb_uuid, angle, status, origin, quality, climbed_at::date AS day, created_at
+      FROM boardsesh_ticks WHERE user_id IN (${userIds}) AND user_id IN (SELECT user_id FROM moon_owners)
+        AND board_type = 'moonboard'
+    ),
+    moon_entries AS MATERIALIZED (
+      SELECT user_id, tick_uuid, t.id, t.climb_uuid, t.angle, t.status, t.origin, t.quality, t.day, t.created_at,
+        m.account_id, m.entry_id, m.received IS NOT NULL AND l.last_change IS DISTINCT FROM m.received AS uncertain
+      FROM moon_ticks t FULL JOIN moon_receipts m USING (user_id, tick_uuid)
+      FULL JOIN moon_changes l USING (user_id, tick_uuid)
+    ),
+    -- A receipt and the original logbook changes share the transaction
+    -- start time. An edited entry or one with expired change history could
+    -- have been the rated attempt. A deleted tick has lost even its climb.
+    moon_evidence AS (
+      SELECT e.*, COALESCE(a.canonical_uuid, e.climb_uuid) AS canonical,
+        bool_or(e.id IS NULL) OVER (PARTITION BY e.user_id) AS missing_tick,
+        count(*) FILTER (WHERE uncertain) OVER (
+          PARTITION BY e.user_id, COALESCE(a.canonical_uuid, e.climb_uuid)
+        ) AS uncertain_entries
+      FROM moon_entries e
+      LEFT JOIN board_climb_aliases a ON a.board_type = 'moonboard' AND a.alias_uuid = e.climb_uuid
+      WHERE e.id IS NOT NULL OR e.entry_id IS NOT NULL
+    ),
+    -- A legacy rating records a day, not an entry ID. Count all candidate
+    -- attempts before filtering out claims and existing stars. Require a
+    -- unique match in both directions, including across retired climb IDs.
+    -- A full join keeps both inputs in a single pass even if the planner
+    -- estimates just one rating. Discard unmatched attempts in moon_matches.
+    moon_pairs AS MATERIALIZED (
+      SELECT r.*, t.id AS tick_id, t.quality, t.tick_uuid AS uuid, t.account_id, t.entry_id,
+        -- Only the candidate itself can lack a clean change record.
+        t.uncertain_entries = t.uncertain::int AS no_uncertain_sibling
+      FROM legacy_moon r FULL JOIN (
+        SELECT * FROM moon_evidence WHERE status = 'attempt' AND origin = 'moonboard_import'
+          AND NOT missing_tick AND created_at <= (SELECT date FROM cutoff)
+      ) t ON t.user_id = r.user_id AND t.canonical = r.climb_uuid
+        AND t.angle = r.angle AND t.day = r.created_at::date
+    ),
     moon_matches AS (
-      SELECT r.id AS rating_id, t.id AS tick_id, t.quality, r.rating, t.uuid, m.account_id, m.entry_id,
-        r.user_id, r.climb_uuid, count(*) OVER (PARTITION BY r.id) AS attempts,
-        count(*) OVER (PARTITION BY t.id) AS ratings
-      FROM legacy_moon r
-      JOIN boardsesh_ticks t ON t.user_id = r.user_id AND t.board_type = r.board_type AND t.angle = r.angle
-        AND t.status = 'attempt' AND t.origin = 'moonboard_import' AND t.climbed_at::date = r.created_at::date
-        AND t.created_at <= (SELECT date FROM cutoff)
-      LEFT JOIN moonboard_logbook_entries m ON m.tick_uuid = t.uuid AND m.user_id = t.user_id
-      LEFT JOIN board_climb_aliases a ON a.board_type = t.board_type AND a.alias_uuid = t.climb_uuid
-      WHERE COALESCE(a.canonical_uuid, t.climb_uuid) = r.climb_uuid
+      SELECT *, count(tick_id) OVER (PARTITION BY id) AS attempts,
+        count(*) OVER (PARTITION BY tick_id) AS ratings
+      FROM moon_pairs WHERE id IS NOT NULL
+    ),
+    -- Retain the vote even without an attributable tick. All rows for an
+    -- ambiguous rating produce the same null match. Reuse this projection
+    -- for both writes instead of joining every restored tick back to history.
+    moon_history AS MATERIALIZED (
+      SELECT DISTINCT ON (id) user_id, board_type, climb_uuid, angle, rating, created_at, source_uuid,
+        tick_id, CASE WHEN attempts = 1 AND ratings = 1 AND quality IS NULL AND entry_id IS NOT NULL
+          AND uuid = uuid_generate_v5(uuid_ns_url(), array_to_json(
+            ARRAY['moonboard-logbook', user_id, account_id, entry_id]
+          )::text)::text
+          AND no_uncertain_sibling THEN uuid END AS matched_uuid
+      FROM moon_matches
     ),
     missing_attempt_stars AS (
-      SELECT rating_id, tick_id, uuid, rating FROM moon_matches candidate
-      WHERE attempts = 1 AND ratings = 1 AND quality IS NULL AND entry_id IS NOT NULL
-        AND NOT EXISTS (
-          SELECT 1 FROM uncertain_entries other
-          WHERE other.user_id = candidate.user_id AND other.tick_uuid <> candidate.uuid
-            AND (other.climb_uuid IS NULL OR other.climb_uuid = candidate.climb_uuid)
-        )
-        AND uuid = uuid_generate_v5(uuid_ns_url(), array_to_json(
-          ARRAY['moonboard-logbook', user_id, account_id, entry_id]
-        )::text)::text
+      SELECT tick_id, rating FROM moon_history WHERE matched_uuid IS NOT NULL
     ),
     history AS (
       SELECT user_id, board_type, climb_uuid, angle, rating, difficulty, status, board_id, origin, decided_at, uuid, provider_id
       FROM tick_history
       UNION ALL
-      SELECT r.user_id, r.board_type, r.climb_uuid, r.angle, r.rating, NULL, NULL, NULL, 'moonboard_import',
-        date_trunc('day', r.created_at) AT TIME ZONE 'UTC', COALESCE(m.uuid, r.source_uuid), NULL
-      FROM legacy_moon r LEFT JOIN missing_attempt_stars m ON m.rating_id = r.id
+      SELECT user_id, board_type, climb_uuid, angle, rating, NULL, NULL, NULL, 'moonboard_import',
+        date_trunc('day', created_at) AT TIME ZONE 'UTC', COALESCE(matched_uuid, source_uuid), NULL
+      FROM moon_history
       UNION ALL
       SELECT user_id, board_climb_ratings.board_type, COALESCE(a.canonical_uuid, climb_uuid), angle,
         CASE WHEN rating_updated_at IS NULL THEN rating END,
