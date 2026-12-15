@@ -134,6 +134,21 @@ describe('the card route reading a year', () => {
     expect(read({ year, timeZone: 'UTC' })).toBeNull();
   });
 
+  it('refuses a span written in the other parameter, and an empty one beside a real one', () => {
+    expect(read({ month: '2026', timeZone: 'UTC' })).toBeNull();
+    expect(read({ year: '2026-12', timeZone: 'UTC' })).toBeNull();
+    expect(read({ year: '', timeZone: 'UTC' })).toBeNull();
+    expect(read({ month: '', timeZone: 'UTC' })).toBeNull();
+
+    // An empty parameter is still a second span: the owner's signed link does not survive one.
+    const year = new URLSearchParams(minted(YEAR).url.searchParams);
+    year.set('month', '');
+    expect(parseProfileRecapRequest(USER, year, NOW)).toBeNull();
+    const month = new URLSearchParams(minted(MONTH).url.searchParams);
+    month.set('year', '');
+    expect(parseProfileRecapRequest(USER, month, NOW)).toBeNull();
+  });
+
   it('opens next year only once it has started in the link’s zone', () => {
     // 31 December 14:00 UTC is already 1 January in Sydney, still New Year's Eve in Los Angeles.
     const newYearInSydney = Date.parse('2026-12-31T14:00:00Z');

@@ -3,7 +3,7 @@
  * numbers. The app builds its story pages (`buildYearRecapPages`) from the
  * year summary it plays, then asks for a card of that year and board in the
  * summary's zone; the card route summarises that year on its own
- * (`yearRecapCardDataOf`). Both must agree on sends, climbing days, sessions,
+ * (`yearRecapCardDataOf`) from the year's window of ticks. Both must agree on sends, climbing days, sessions,
  * flashes, the hardest send and every month's bar.
  */
 import { describe, expect, it } from 'vite-plus/test';
@@ -14,7 +14,18 @@ import {
   type ProfileSummaryScopeInput,
   type ProfileTickFact,
 } from '@boardsesh/profile-stats';
-import { yearRecapCardDataOf } from '../services/og-family/profile-year-recap-model';
+import { recapYearFactsWindow, yearRecapCardDataOf } from '../services/og-family/profile-year-recap-model';
+
+/** The ticks the card route's select returns for `year`: only those inside its `climbed_at` window. */
+function factsInYearWindow(facts: readonly ProfileTickFact[], year: number): ProfileTickFact[] {
+  const window = recapYearFactsWindow(year);
+  const from = Date.parse(`${window.from.replace(' ', 'T')}Z`);
+  const to = Date.parse(`${window.to.replace(' ', 'T')}Z`);
+  return facts.filter((entry) => {
+    const climbedAt = Date.parse(entry.climbedAt);
+    return climbedAt >= from && climbedAt < to;
+  });
+}
 
 let sequence = 0;
 function fact(overrides: Partial<ProfileTickFact> & Pick<ProfileTickFact, 'climbedAt'>): ProfileTickFact {
@@ -105,9 +116,10 @@ describe('the year recap share card and the year recap story', () => {
             throw new Error('A year recap ends on a shareable closing page');
           }
 
-          // What the card route reads: the link's year, board and the summary's zone.
+          // What the card route reads: the link's year, board and the summary's zone, from the
+          // year's window of ticks only, where the app read the whole logbook.
           const cardSummary = buildProfileSummary({
-            facts,
+            facts: factsInYearWindow(facts, closing.year),
             scope: { period: 'year', year: closing.year, boardType: closing.boardType },
             timeZone: summary.scope.timeZone,
             now,
