@@ -24,7 +24,7 @@ type TickRow = Pick<
   isBenchmark: number;
 };
 
-const pendingWrite = `SELECT idempotency_key FROM pending_mutations WHERE table_name = 'boardsesh_ticks'
+const pendingWrite = `SELECT idempotency_key, entity_key FROM pending_mutations WHERE table_name = 'boardsesh_ticks'
   AND (idempotency_key = ? OR entity_key = ? OR
     ? IN (SELECT value FROM json_each(CASE WHEN json_valid(payload) THEN payload END, '$.twinUuids')))
   ORDER BY id DESC LIMIT 1`;
@@ -71,11 +71,19 @@ export async function updateTickLocal(
       const isBenchmark = input.isBenchmark ?? !!tick.isBenchmark;
       const comment = input.comment ?? tick.comment;
       const climbedAt = input.climbedAt ?? tick.climbedAt;
-      const previous = await txn.getFirstAsync<{ idempotency_key: string }>(pendingWrite, [uuid, uuid, uuid]);
+      const previous = await txn.getFirstAsync<{ idempotency_key: string; entity_key: string | null }>(pendingWrite, [
+        uuid,
+        uuid,
+        uuid,
+      ]);
       if (previous?.idempotency_key !== key) {
         // Capture the group before changing its key. Move every copy before
         // checking for remaining ticks, but send only one update to the server.
-        const twinUuids = await readTickTwinUuids(txn, owner, uuid);
+        const group = [uuid, ...(await readTickTwinUuids(txn, owner, uuid))];
+        // A pending edit may have addressed a different copy. The backend expands
+        // only the visible tick, so keep targeting that UUID while it is in this group.
+        const target = previous?.entity_key && group.includes(previous.entity_key) ? previous.entity_key : uuid;
+        const twinUuids = group.filter((member) => member !== target);
         await txn.runAsync(
           `UPDATE boardsesh_ticks SET angle = ?, status = ?, attempt_count = ?, quality = ?,
         difficulty = ?, is_benchmark = ?, comment = ?, climbed_at = ?, updated_at = ?
@@ -90,7 +98,7 @@ export async function updateTickLocal(
             comment,
             climbedAt,
             now,
-            JSON.stringify([uuid, ...twinUuids]),
+            JSON.stringify(group),
           ],
         );
         let vacatedAngle: number | undefined;
@@ -116,9 +124,16 @@ export async function updateTickLocal(
           txn,
           'boardsesh_ticks',
           'update',
-          { uuid, ...input, ...identity, opinionAt, vacatedAngle, twinUuids: twinUuids.length ? twinUuids : undefined },
+          {
+            ...input,
+            ...identity,
+            uuid: target,
+            opinionAt,
+            vacatedAngle,
+            twinUuids: twinUuids.length ? twinUuids : undefined,
+          },
           key,
-          { entityKey: uuid, dependsOnKey: previous?.idempotency_key },
+          { entityKey: target, dependsOnKey: previous?.idempotency_key },
         );
       }
       const currentOpinion = await readClimbOpinionLocal(txn, owner, identity);
