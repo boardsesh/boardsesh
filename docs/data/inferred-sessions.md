@@ -238,3 +238,4 @@ by accident while editing that CTE chain.
 - `packages/db/src/schema/app/sessions.ts` — `sessionOriginEnum`, `anchor_tick_id`
 - `packages/backend/src/graphql/resolvers/social/session-feed.ts` — the read path
 - `docs/data/inferred-sessions-backfill.md` — the manual backfill and its recovery steps
+- [Logbook sessions](../product/logbook-sessions.md) — session ids and per-page summaries on the ascent feeds

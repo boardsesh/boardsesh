@@ -1,0 +1,98 @@
+# Logbook sessions
+
+The Logbook groups a climber's ticks under the session they were logged in
+(epic #8761). This page is the backend contract. The app side lands in later
+slices of the same epic.
+
+## What the feeds send
+
+`userAscentsFeed` and `userGroupedAscentsFeed` are still paged by tick (offset,
+20 a page), and filters, search and sort work as before. Two fields were added.
+Both are additive, so older apps that do not ask for them see no change and the
+server does no extra work for them.
+
+- `AscentFeedItem.sessionId`: the session the tick was logged in, or null.
+- `AscentFeedItem.importedFrom`: the service the tick was imported from, as a
+  board type, on the climber's own logbook only. Aurora pulls and Aurora JSON
+  exports give the tick's board type (`kilter` or `tension`), a Kilter
+  PowerSync pull gives `kilter`, a MoonBoard export gives `moonboard`. Null for
+  a tick logged in Boardsesh and for every other viewer. The app labels a day
+  group "Imported from …" only when its ticks carry this.
+- `sessions: [LogbookSession!]!` on both results: one summary for each distinct
+  session among the page's rows, newest last tick first.
+
+A row has a `sessionId` exactly when the page carries a summary for it, and the
+page carries no summary without a row: the app marks a session's rows complete
+from its summary, so the two always match. Rows without one (no session, or a
+session the viewer may not see) fall into the app's day groups.
+
+`LogbookSession` fields:
+
+| Field | Meaning |
+| --- | --- |
+| `sessionId` | The session's id |
+| `origin` | `explicit` (someone pressed Start) or `inferred` (built from a run of ticks) |
+| `isLive` | True only on the climber's own logbook, for an explicit session that has not ended. Legacy permanent sessions are never live |
+| `viewerCanEdit` | True when the viewer created the session, `updateSession`'s rule. An inferred session is created for its climber. The app offers Rename and Edit only when it is true |
+| `name` | The session's name, if it has one |
+| `firstTickAt`, `lastTickAt` | The climber's first and last counted tick, ISO 8601 UTC with milliseconds |
+| `durationMinutes` | Minutes between them; null when both fall in the same minute |
+| `boardTypes` | Board types of the counted ticks |
+| `wallLabels` | Each counted tick's wall as its row reads it, deduplicated and sorted: the board's name where the row may name it (`boardDisplayName`, `boardIdentityVisibleCondition`), else the climb's layout (`getLayoutDisplayName`). No angle, so one wall at two angles is one label |
+| `participantCount` | Climbers with a tick the viewer may see in the session, this climber included |
+| `climbCount` | Distinct climb + angle + mirror |
+| `tickCount`, `totalSends`, `totalFlashes` | Counted ticks; sends include flashes |
+| `hardestGrade`, `hardestDifficulty` | The hardest send by the grade the row shows (logged, else consensus). Null with no send |
+| `upvotes`, `commentCount` | High-fives on the session, and its comments the viewer may read |
+
+## The numbers are whole-session, not per page
+
+Totals cover every counted tick in the session, whatever page it is on and
+whatever filter is set. A 300-tick session sends the same summary on its first
+page and its fifteenth. Under a filter the app derives "3 of 12" from the rows it
+has loaded; the server sends no filtered count.
+
+## Privacy rule
+
+A session id is its invite link, so it is handed out only where the Sessions
+feed already hands it out.
+
+1. The climber reading their own logbook gets the id of every session their
+   ticks are in.
+2. Any other viewer, signed in or not, gets an id only when
+   `listedSessionCondition` passes for them: the session's own audience without
+   the unlisted link, plus its host and anyone who joined it. A private or
+   unlisted session they did not join gives `sessionId: null` on the row and no
+   summary, so its name and numbers never reach them. The climber's account
+   must also let the viewer see its activity (`userActivityVisibilityCondition`,
+   the check that empties a private account's Sessions feed for a non-follower):
+   a private account can make one tick public, and that tick shows on its row
+   without a session.
+3. Counts include only this climber's ticks that the viewer may read, through
+   the same conditions the feed rows use (`buildAscentTickConditions` and
+   `buildAscentClimbConditions` with no filter): the tick author's audience, the
+   climb's draft and listing rule, the spray wall rule, and Aurora twins counted
+   once. A crewmate's ticks and hidden ticks are never counted.
+   `participantCount` is the one crew number; it counts climbers, not ticks,
+   under `sessionTickVisibleCondition`, the rule the session card's participant
+   list uses.
+4. `exportId` is never read or sent.
+5. Only a signed-in caller counts as a viewer for these checks.
+
+## Cost
+
+After the page query, six batched reads, each an indexed `IN (…)` over the
+page's ids: tick → session, the gate, then in parallel the aggregate, the
+participant count, high-fives and comments. They run only when the query
+selects `sessions`, a row's `sessionId` or a row's `importedFrom`. The first
+read also returns each page tick's origin, which is all `importedFrom` needs.
+
+## Where the code lives
+
+- `packages/backend/src/graphql/resolvers/social/session-summaries.ts` wraps the
+  two feed resolvers; it is spread after `tickQueries` in the resolver map.
+- `packages/shared-schema/src/schema/logbook-sessions.ts` holds the types.
+- Tests: `packages/backend/src/__tests__/logbook-session-summaries.test.ts`.
+
+Imported ticks still arrive without a session until the importers reconcile
+inferred sessions; see [inferred sessions](../data/inferred-sessions.md).

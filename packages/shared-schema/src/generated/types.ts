@@ -738,6 +738,12 @@ export type AscentFeedItem = {
    * (following/global activity).
    */
   hasBetaVideo?: Maybe<Scalars['Boolean']['output']>;
+  /**
+   * The service this tick was imported from, as a board type ('kilter',
+   * 'tension', 'moonboard', …). Null for a tick logged in Boardsesh. Only the
+   * two Logbook feeds fill it, and only on the climber's own logbook.
+   */
+  importedFrom?: Maybe<Scalars['String']['output']>;
   /** Whether this is a benchmark climb */
   isBenchmark: Scalars['Boolean']['output'];
   /** Whether climb was mirrored */
@@ -752,6 +758,14 @@ export type AscentFeedItem = {
   qualityAverage?: Maybe<Scalars['Float']['output']>;
   /** Board configuration to draw this ascent on. Populated by userAscentsFeed and userGroupedAscentsFeed. */
   renderBoard?: Maybe<RenderBoardConfig>;
+  /**
+   * The session this tick was logged in. Only userAscentsFeed and
+   * userGroupedAscentsFeed fill it. Null when the tick has no session, and on
+   * another climber's logbook when the viewer may not see that session listed
+   * (a session id is its invite link). The page's sessions[] then has no summary
+   * for it either.
+   */
+  sessionId?: Maybe<Scalars['ID']['output']>;
   /** Username of the setter */
   setterUsername?: Maybe<Scalars['String']['output']>;
   /** Result of the attempt */
@@ -767,6 +781,8 @@ export type AscentFeedResult = {
   hasMore: Scalars['Boolean']['output'];
   /** List of ascent feed items */
   items: Array<AscentFeedItem>;
+  /** Summaries of the sessions this page's items carry, newest last tick first. */
+  sessions: Array<LogbookSession>;
   /** Total count for pagination */
   totalCount: Scalars['Int']['output'];
 };
@@ -4472,6 +4488,8 @@ export type GroupedAscentFeedResult = {
   groups: Array<GroupedAscentFeedItem>;
   /** Whether more groups are available */
   hasMore: Scalars['Boolean']['output'];
+  /** Summaries of the sessions this page's group items carry, newest last tick first. */
+  sessions: Array<LogbookSession>;
   /** Total count */
   totalCount: Scalars['Int']['output'];
 };
@@ -5917,6 +5935,56 @@ export type LogbookImportStatus = {
   state: LogbookImportState;
   /** Ticks on this brand that came from outside Boardsesh (account sync or file import), attempts included. */
   ticksAdded: Scalars['Int']['output'];
+};
+
+/**
+ * A session as the Logbook's group header sees it: one climber's part of it.
+ * Sent beside a page of userAscentsFeed or userGroupedAscentsFeed for every
+ * session that page's rows carry a sessionId for. Counts cover the whole
+ * session, not the page and not the feed's filters, but only this climber's
+ * ticks that the viewer may read: never the crew's ticks, never hidden ones.
+ * See docs/product/logbook-sessions.md.
+ */
+export type LogbookSession = {
+  __typename?: 'LogbookSession';
+  /** Distinct board types of the climber's ticks in the session. */
+  boardTypes: Array<Scalars['String']['output']>;
+  /** Distinct climb + angle + mirror the climber logged in the session. */
+  climbCount: Scalars['Int']['output'];
+  /** Comments on the session the viewer may read. */
+  commentCount: Scalars['Int']['output'];
+  /** Minutes from firstTickAt to lastTickAt. Null when they are the same minute. */
+  durationMinutes?: Maybe<Scalars['Int']['output']>;
+  /** The climber's first readable tick in the session (ISO 8601, UTC). */
+  firstTickAt: Scalars['String']['output'];
+  /** Difficulty id of the hardest send. Null with no send. */
+  hardestDifficulty?: Maybe<Scalars['Int']['output']>;
+  /** Label of the hardest send (logged grade, else consensus). Null with no send. */
+  hardestGrade?: Maybe<Scalars['String']['output']>;
+  /** True only on the climber's own logbook, for a started session that has not ended. */
+  isLive: Scalars['Boolean']['output'];
+  /** The climber's last readable tick in the session (ISO 8601, UTC). */
+  lastTickAt: Scalars['String']['output'];
+  /** The session's name, when someone named it. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** 'explicit' when someone pressed Start, 'inferred' when built from a run of ticks. */
+  origin: Scalars['String']['output'];
+  /** Climbers with a tick the viewer may see in the session, this climber included. */
+  participantCount: Scalars['Int']['output'];
+  /** The session's id, the same value as AscentFeedItem.sessionId on its rows. */
+  sessionId: Scalars['ID']['output'];
+  /** The climber's readable ticks in the session. */
+  tickCount: Scalars['Int']['output'];
+  /** Flashes among them. */
+  totalFlashes: Scalars['Int']['output'];
+  /** Sends and flashes among them. */
+  totalSends: Scalars['Int']['output'];
+  /** High-fives on the session. */
+  upvotes: Scalars['Int']['output'];
+  /** True when the viewer created the session (inferred sessions belong to their climber): the same rule updateSession applies. */
+  viewerCanEdit: Scalars['Boolean']['output'];
+  /** Each counted tick's wall as its row reads it (boardDisplayName, else the climb's layout name), deduplicated. No angle. */
+  wallLabels: Array<Scalars['String']['output']>;
 };
 
 /** A setter of climbs the user has logged. */
@@ -16983,6 +17051,7 @@ export type ResolversTypes = ResolversObject<{
   LogbookImportOfferEvent: LogbookImportOfferEvent;
   LogbookImportState: LogbookImportState;
   LogbookImportStatus: ResolverTypeWrapper<LogbookImportStatus>;
+  LogbookSession: ResolverTypeWrapper<LogbookSession>;
   LoggedSetter: ResolverTypeWrapper<LoggedSetter>;
   MergeGymsInput: MergeGymsInput;
   MergeGymsResult: ResolverTypeWrapper<MergeGymsResult>;
@@ -17721,6 +17790,7 @@ export type ResolversParentTypes = ResolversObject<{
   LogbookArrivalGradeCount: LogbookArrivalGradeCount;
   LogbookImportOffer: LogbookImportOffer;
   LogbookImportStatus: LogbookImportStatus;
+  LogbookSession: LogbookSession;
   LoggedSetter: LoggedSetter;
   MergeGymsInput: MergeGymsInput;
   MergeGymsResult: MergeGymsResult;
@@ -18562,6 +18632,7 @@ export type AscentFeedItemResolvers<
   effectiveQuality?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   frames?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   hasBetaVideo?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType>;
+  importedFrom?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   isBenchmark?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isMirror?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isNoMatch?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
@@ -18569,6 +18640,7 @@ export type AscentFeedItemResolvers<
   quality?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   qualityAverage?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
   renderBoard?: Resolver<Maybe<ResolversTypes['RenderBoardConfig']>, ParentType, ContextType>;
+  sessionId?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
   setterUsername?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   status?: Resolver<ResolversTypes['TickStatus'], ParentType, ContextType>;
   uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
@@ -18581,6 +18653,7 @@ export type AscentFeedResultResolvers<
 > = ResolversObject<{
   hasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   items?: Resolver<Array<ResolversTypes['AscentFeedItem']>, ParentType, ContextType>;
+  sessions?: Resolver<Array<ResolversTypes['LogbookSession']>, ParentType, ContextType>;
   totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -20375,6 +20448,7 @@ export type GroupedAscentFeedResultResolvers<
 > = ResolversObject<{
   groups?: Resolver<Array<ResolversTypes['GroupedAscentFeedItem']>, ParentType, ContextType>;
   hasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  sessions?: Resolver<Array<ResolversTypes['LogbookSession']>, ParentType, ContextType>;
   totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -21279,6 +21353,32 @@ export type LogbookImportStatusResolvers<
   startedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   state?: Resolver<ResolversTypes['LogbookImportState'], ParentType, ContextType>;
   ticksAdded?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type LogbookSessionResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['LogbookSession'] = ResolversParentTypes['LogbookSession'],
+> = ResolversObject<{
+  boardTypes?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  climbCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  commentCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  durationMinutes?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  firstTickAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  hardestDifficulty?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  hardestGrade?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  isLive?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  lastTickAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  origin?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  participantCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  sessionId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  tickCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  totalFlashes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  totalSends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  upvotes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  viewerCanEdit?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  wallLabels?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -27039,6 +27139,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   LogbookArrivalGradeCount?: LogbookArrivalGradeCountResolvers<ContextType>;
   LogbookImportOffer?: LogbookImportOfferResolvers<ContextType>;
   LogbookImportStatus?: LogbookImportStatusResolvers<ContextType>;
+  LogbookSession?: LogbookSessionResolvers<ContextType>;
   LoggedSetter?: LoggedSetterResolvers<ContextType>;
   MergeGymsResult?: MergeGymsResultResolvers<ContextType>;
   MoonBoardClimbDuplicateMatch?: MoonBoardClimbDuplicateMatchResolvers<ContextType>;
