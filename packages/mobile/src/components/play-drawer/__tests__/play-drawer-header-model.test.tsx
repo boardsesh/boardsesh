@@ -65,7 +65,12 @@ vi.mock('@boardsesh/board-react', () => ({
   },
 }));
 
-import { LivePlayDrawerHeader, PreparedPlayDrawerHeader, useLivePlayDrawerHeaderModel } from '../PlayDrawerHeader';
+import {
+  describePlayDrawerGrade,
+  LivePlayDrawerHeader,
+  PreparedPlayDrawerHeader,
+  useLivePlayDrawerHeaderModel,
+} from '../PlayDrawerHeader';
 const climb = {
   uuid: 'climb-1',
   name: 'Original',
@@ -91,6 +96,27 @@ describe('prepared live header geometry identity', () => {
     reads.personal = false;
     reads.reduceMotion = false;
     reads.boldText = false;
+  });
+  it('speaks the project grade only for a confirmed zero, with a fallback after withdrawal', () => {
+    reads.count = 0;
+    const speak = (statsAngle?: number) => {
+      const { result } = renderHook(() =>
+        useLivePlayDrawerHeaderModel({
+          ...args,
+          boardName: 'spray',
+          climb: { ...climb, statsAngle, ascensionist_count: 0 },
+        }),
+      );
+      return describePlayDrawerGrade(
+        result.current!.headerProps,
+        (() => 'Project') as Parameters<typeof describePlayDrawerGrade>[1],
+      );
+    };
+    expect(speak()).toBe('V6');
+    expect(speak(40)).toBe('Project · V6');
+    reads.count = 1;
+    reads.resolved = '';
+    expect(speak(40)).toBe('Project');
   });
   it('uses the actual live stats and derived grade instead of the raw climb projection', () => {
     const { result } = renderHook(() => useLivePlayDrawerHeaderModel(args));

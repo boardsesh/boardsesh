@@ -27,7 +27,7 @@ export async function readClimbOpinionState(db: SqlExecutor, viewerId: string, k
   }
   const coverage = await db.getFirstAsync<{ mode: string | null }>(`SELECT ${OPINION_MODE_SQL} AS mode`);
   if (coverage?.mode === 'off') {
-    return { cached: null, pending: null, complete: true };
+    return { cached: null, pending: null, complete: true, disabled: true };
   }
   const binds = [key.boardType, key.climbUuid, key.angle];
   const row = await db.getFirstAsync<Decisions>(

@@ -8,6 +8,8 @@ describe('isProjectClimb (#5971)', () => {
     expect(formatProjectGrade('Project', graded.gradeLabel)).toBe('Project · V6');
     expect(formatProjectGrade('Project', '')).toBe('Project');
     expect(isProjectClimb({ ...graded, ascensionistCount: 1 })).toBe(false);
+    expect(isProjectClimb({ ...graded, ascensionistCount: 1, gradeLabel: '' })).toBe(true);
+    expect(isProjectClimb({ ...graded, ascensionistCount: undefined })).toBe(false);
     expect(isProjectClimb({ ...graded, isDraft: true })).toBe(false);
     expect(isProjectClimb({ ...graded, boardName: 'kilter' })).toBe(false);
   });

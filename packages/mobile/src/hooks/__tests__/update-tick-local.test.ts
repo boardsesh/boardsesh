@@ -4,6 +4,7 @@ import { readActivityTicksLocal } from '../../db/queries/get-activity-ticks-loca
 import {
   markUserDataComplete,
   peekPending,
+  retryDeadLetter,
   runMigrations,
   stampLocalUserId,
   writeSyncedClimbOpinion,
@@ -141,4 +142,36 @@ it('declines an edit made across accounts', async () => {
     updateTickLocal(db, 'other', { uuid: 'old', input: { difficultyEdited: true, difficulty: null } }),
   ).rejects.toThrow('Account changed');
   expect(await hasPendingTickWrite(db, 'old')).toBe(false);
+});
+
+it('keeps the historical grade through a note edit when opinion reads are off', async () => {
+  await seed();
+  await db.execAsync("INSERT INTO sync_meta(key,value) VALUES ('checkpoint:climb-opinions-mode','off')");
+  const edited = await updateTickLocal(db, 'owner', { uuid: 'old', input: { comment: 'Foot swap' } });
+  expect(edited).toMatchObject({ difficulty: 17, currentOpinion: null });
+});
+
+it('requires retry before correction so the older edit chain cannot overwrite it', async () => {
+  await seed();
+  const edit = (comment: string) => updateTickLocal(db, 'owner', { uuid: 'old', input: { comment } });
+  await edit('First');
+  await edit('Second');
+  const [root] = await peekPending(db);
+  await db.runAsync("UPDATE pending_mutations SET status='dead_letter', last_error='Server unavailable' WHERE id=?", [
+    root.id,
+  ]);
+  expect(await hasPendingTickWrite(db, 'old')).toBe(true);
+  await expect(edit('Correction')).rejects.toThrow('Retry the rejected tick');
+  expect(await db.getFirstAsync('SELECT comment FROM boardsesh_ticks')).toEqual({ comment: 'Second' });
+
+  await retryDeadLetter(db, root.id);
+  await edit('Correction');
+  for (const comment of ['First', 'Second', 'Correction']) {
+    const [next] = await peekPending(db);
+    expect(JSON.parse(next.payload)).toMatchObject({ comment });
+    await db.runAsync('DELETE FROM pending_mutations WHERE id=?', [next.id]);
+  }
+  await retryDeadLetter(db, root.id);
+  expect(await peekPending(db)).toEqual([]);
+  expect(await db.getFirstAsync('SELECT comment FROM boardsesh_ticks')).toEqual({ comment: 'Correction' });
 });

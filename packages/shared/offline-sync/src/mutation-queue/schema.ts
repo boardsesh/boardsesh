@@ -1,4 +1,5 @@
 import type { SqlExecutor } from '../database';
+import { SPRAY_GRADE_REQUIRED } from './graphql-errors';
 import { ensureOfflineWriteDeliveryJournal } from './delivery-journal';
 
 export const MUTATION_QUEUE_SCHEMA = `
@@ -36,3 +37,36 @@ export async function ensureMutationQueueDependencies(db: SqlExecutor): Promise<
     'CREATE INDEX IF NOT EXISTS idx_pending_mutations_dependency ON pending_mutations (depends_on_key);',
   );
 }
+
+// An update cannot run until its predecessor leaves the queue. Park the
+// entire dependent chain on rejection, so it neither overrides pulled votes
+// nor blocks discard indefinitely. Retrying the failed root restores FIFO.
+// Grade-required sends have a separate in-place correction path.
+const tickDescendants = `WITH RECURSIVE edits(key) AS (
+  SELECT NEW.idempotency_key
+  UNION
+  SELECT child.idempotency_key FROM pending_mutations child JOIN edits ON child.depends_on_key = edits.key
+    WHERE child.table_name = 'boardsesh_ticks' AND child.operation = 'update'
+) SELECT key FROM edits`;
+
+export const TICK_FAILURE_TRIGGERS = `
+CREATE TRIGGER IF NOT EXISTS park_tick_edits AFTER UPDATE OF status ON pending_mutations
+WHEN NEW.table_name = 'boardsesh_ticks' AND NEW.status = 'dead_letter'
+  AND NEW.last_error IS NOT '${SPRAY_GRADE_REQUIRED}' AND NEW.last_error IS NOT 'BLOCKED_TICK_EDIT'
+BEGIN
+  UPDATE pending_mutations SET status = 'dead_letter', last_error = 'BLOCKED_TICK_EDIT'
+   WHERE status = 'pending' AND idempotency_key IN (${tickDescendants});
+END;
+CREATE TRIGGER IF NOT EXISTS resume_tick_edits AFTER UPDATE OF status ON pending_mutations
+WHEN NEW.table_name = 'boardsesh_ticks' AND OLD.status = 'dead_letter' AND NEW.status = 'pending'
+  AND OLD.last_error IS NOT 'BLOCKED_TICK_EDIT'
+BEGIN
+  UPDATE pending_mutations SET status = 'pending', retry_count = 0, last_error = NULL
+   WHERE status = 'dead_letter' AND last_error = 'BLOCKED_TICK_EDIT' AND idempotency_key IN (${tickDescendants});
+END;
+-- Repair chains left by an older bundle without touching unrelated writes.
+UPDATE pending_mutations SET status = 'dead_letter'
+ WHERE table_name = 'boardsesh_ticks' AND status = 'dead_letter'
+ AND EXISTS (SELECT 1 FROM pending_mutations child WHERE child.depends_on_key = pending_mutations.idempotency_key
+   AND child.table_name = 'boardsesh_ticks' AND child.status = 'pending');
+`;

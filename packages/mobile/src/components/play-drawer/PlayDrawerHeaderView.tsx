@@ -42,6 +42,7 @@ export type PlayDrawerHeaderProps = {
   gradeColor?: string;
   qualityAverage: string | null;
   ascensionistCount: number;
+  ascensionistCountKnown?: boolean;
   setterUsername: string;
   /** Intrinsic attributes shown as grey glyphs after the name. */
   benchmarkDifficulty?: string | null;
@@ -97,6 +98,7 @@ export type PlayDrawerHeaderProps = {
 type HeaderFactsInput = Pick<
   PlayDrawerHeaderProps,
   | 'ascensionistCount'
+  | 'ascensionistCountKnown'
   | 'qualityAverage'
   | 'boardName'
   | 'benchmarkDifficulty'
@@ -116,6 +118,7 @@ type HeaderFactsInput = Pick<
 function deriveHeaderFacts(
   {
     ascensionistCount,
+    ascensionistCountKnown,
     qualityAverage,
     boardName,
     benchmarkDifficulty,
@@ -168,7 +171,7 @@ function deriveHeaderFacts(
 
   const showsProject = isProjectClimb({
     boardName,
-    ascensionistCount,
+    ascensionistCount: ascensionistCountKnown === false ? undefined : ascensionistCount,
     gradeLabel: difficulty,
     isDraft,
     statsKnown: climbStatsKnown(boardName, statsAngle),
@@ -225,6 +228,7 @@ export const PlayDrawerHeader = memo(function PlayDrawerHeader({
   gradeColor,
   qualityAverage,
   ascensionistCount,
+  ascensionistCountKnown,
   setterUsername,
   benchmarkDifficulty,
   characteristics,
@@ -257,6 +261,7 @@ export const PlayDrawerHeader = memo(function PlayDrawerHeader({
   const { statsParts, ruleLabels, attributes, showsProject, showsSetAngleMarker } = deriveHeaderFacts(
     {
       ascensionistCount,
+      ascensionistCountKnown,
       qualityAverage,
       boardName,
       benchmarkDifficulty,

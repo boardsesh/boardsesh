@@ -102,6 +102,8 @@ export function useLivePlayDrawerHeaderModel({
       secondaryGrade,
       qualityAverage: liveStats.qualityAverage,
       ascensionistCount: liveStats.ascensionistCount,
+      // Tick and presence payloads carry a placeholder zero without a stats angle.
+      ascensionistCountKnown: liveStats.hasCanonical || climb.statsAngle !== undefined,
       setterUsername: climb.setter_username,
       benchmarkDifficulty: climb.benchmark_difficulty,
       characteristics: climb.characteristics,
@@ -135,6 +137,7 @@ export function useLivePlayDrawerHeaderModel({
     secondaryGrade,
     liveStats.qualityAverage,
     liveStats.ascensionistCount,
+    liveStats.hasCanonical,
     climb?.setter_username,
     climb?.benchmark_difficulty,
     characteristicsFingerprint,

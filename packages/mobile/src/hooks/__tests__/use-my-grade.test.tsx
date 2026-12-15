@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 
 type Entry = {
-  currentOpinion?: { difficulty: number | null; difficultyUpdatedAt: string | null; partial?: true };
+  currentOpinion?: { difficulty: number | null; difficultyUpdatedAt: string | null; partial?: true } | null;
   climb_uuid: string;
   angle: number;
   difficulty: number | null;
@@ -118,6 +118,12 @@ describe('useMyGrade', () => {
     setLogbook([entry({ currentOpinion: { difficulty: null, difficultyUpdatedAt: '2026-08-01T00:00:00Z' } })]);
     const { result } = renderHook(() => useMyGrade('a', 40, { rowDifficulty: 22 }));
     expect(result.current.status).toBe('none');
+  });
+
+  it('uses the historical grade after a reads-off edit clears an earlier opinion', () => {
+    setLogbook([entry({ difficulty: 17, currentOpinion: null })]);
+    const { result } = renderHook(() => useMyGrade('a', 40));
+    expect(result.current).toMatchObject({ status: 'set', difficultyId: 17 });
   });
 
   it('keeps a standalone grade while only a stars decision is known on the first tick', () => {

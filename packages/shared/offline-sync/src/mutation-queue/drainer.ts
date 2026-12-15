@@ -787,8 +787,8 @@ export async function drainMutationQueue(
           }
 
           if (isClimbReferenceToDeletedClimb(mutation.table_name, mutation.operation, error)) {
-            // A favourite or playlist add whose climb its setter has deleted
-            // (#5960). Nothing is left to write and no retry can change that, so
+            // A favourite, playlist add or tick edit whose target was deleted.
+            // Nothing is left to write and no retry can change that, so
             // clear the row as delivered: a dead letter would sit in the "needs
             // retry" list with a Retry that can never work. The next pull drops
             // the local copy through the climb's tombstone.

@@ -1,3 +1,4 @@
+import { localSprayGradeJoin } from './local-spray-stats';
 import { getLocalUserId, OPINION_MODE_SQL, type OfflineDatabase } from '@boardsesh/offline-sync';
 import type { Climb, ClimbSearchInput } from '@boardsesh/shared-schema';
 import { resolveClimbNoMatch } from '@boardsesh/shared-schema';
@@ -40,32 +41,6 @@ import { pushClimbRuleFilterLocal } from './climb-rule-filter-local';
  */
 
 export type LocalSearchResult = { climbs: Climb[]; hasMore: boolean };
-
-/** One owner/angle-scoped first graded ascent, before filtering or pagination. */
-export function localSprayGradeJoin(
-  boardName: string,
-  angle: number,
-  viewerId: string | null,
-): {
-  sql: string;
-  binds: (string | number | null)[];
-} {
-  if (boardName !== 'spray') {
-    return { sql: '', binds: [] };
-  }
-  return {
-    sql: `LEFT JOIN local_climb_opinions local_vote ON local_vote.climb_uuid = c.uuid
-      AND local_vote.board_type = 'spray' AND local_vote.angle = ? AND local_vote.user_id = ?
-    LEFT JOIN boardsesh_ticks local_first_ascent ON local_first_ascent.uuid = (
-      SELECT first_tick.uuid FROM boardsesh_ticks first_tick
-      WHERE first_tick.climb_uuid = c.uuid AND first_tick.board_type = 'spray'
-        AND first_tick.angle = ? AND first_tick.user_id = ?
-        AND first_tick.status IN ('send', 'flash') AND first_tick.difficulty IS NOT NULL
-      ORDER BY first_tick.climbed_at ASC, first_tick.uuid ASC LIMIT 1
-    )`,
-    binds: [angle, viewerId, angle, viewerId],
-  };
-}
 
 /** Canonical stats and grade estimates take precedence over an offline first ascent. */
 export function effectiveDisplayDifficultySql(boardName: string, crossAngle: boolean): string {
@@ -312,11 +287,15 @@ export function isDetailCrossAngleStats(boardName: ClimbSearchInput['boardName']
  * browsed-angle row carries a NULL. Every caller shares the one probe below, so a
  * multi-column expression always describes one real row.
  */
-export function effectiveStatsSql(column: StatsColumn, crossAngle: boolean): string {
-  if (!crossAngle) {
-    return `s.${column}`;
-  }
-  return `CASE WHEN s.climb_uuid IS NOT NULL THEN s.${column} ELSE s_set.${column} END`;
+export function effectiveStatsSql(column: StatsColumn, crossAngle: boolean, boardName?: string): string {
+  const stats = crossAngle
+    ? `CASE WHEN s.climb_uuid IS NOT NULL THEN s.${column} ELSE s_set.${column} END`
+    : `s.${column}`;
+  // The downloaded count can predate this device's first send. One local
+  // climber supplies a floor of one, even after restart or multiple repeats.
+  return boardName === 'spray' && column === 'ascensionist_count'
+    ? `MAX(COALESCE(${stats}, 0), local_first_ascent.uuid IS NOT NULL)`
+    : stats;
 }
 
 // Catalogue progress/ratings read the current holds (#6023). Playlist filters
@@ -406,7 +385,8 @@ export function buildJoinAndWhere(
   const isDraftQuery = context === 'catalogue' && input.onlyDrafts === true;
 
   const crossAngle = context === 'catalogue' && isCrossAngleStats(input);
-  const eff = (column: StatsColumn) => effectiveStatsSql(column, crossAngle);
+  const eff = (column: StatsColumn) =>
+    effectiveStatsSql(column, crossAngle, context === 'catalogue' ? boardType : undefined);
 
   // Stats drive grade/quality/ascents; grades add the Boardsesh grade + confidence
   // for the requested angle (mirrors the server's board_climb_grades LEFT JOIN). Both
@@ -698,7 +678,7 @@ export function sortColumnSql(
   useMyGrades: boolean,
   boardName?: string,
 ): string {
-  const eff = (column: StatsColumn) => effectiveStatsSql(column, crossAngle);
+  const eff = (column: StatsColumn) => effectiveStatsSql(column, crossAngle, boardName);
   switch (sortBy) {
     case 'ascents':
       return eff('ascensionist_count');
@@ -1068,7 +1048,8 @@ function canWalkAscentsRanking(
   sortOrder: 'ASC' | 'DESC',
   crossAngle: boolean,
 ): boolean {
-  if (sortBy !== 'ascents' || sortOrder !== 'DESC' || crossAngle) {
+  // A local spray send can move a zero-count row into the ranking.
+  if (sortBy !== 'ascents' || sortOrder !== 'DESC' || crossAngle || input.boardName === 'spray') {
     return false;
   }
   if (hasNameQuery(input) || (input.setter && input.setter.length > 0) || input.onlyFollowedAuthors) {
@@ -1193,7 +1174,7 @@ export async function searchClimbsLocal(db: OfflineDatabase, input: ClimbSearchI
   // Re-derived from the same two inputs buildJoinAndWhere used, so the SELECT and
   // the ORDER BY read the same row the WHERE filtered on.
   const crossAngle = isCrossAngleStats(input);
-  const eff = (column: StatsColumn) => effectiveStatsSql(column, crossAngle);
+  const eff = (column: StatsColumn) => effectiveStatsSql(column, crossAngle, boardType);
 
   // SELECT-clause binds come first textually: the two per-climb tick counts
   // (board, angle, owner each), then the optional popular-total subquery, then
