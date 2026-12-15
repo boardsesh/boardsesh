@@ -7,7 +7,7 @@ import { useOfflineQueryState } from '../../../hooks/use-offline-query-state';
 import { nowMs } from '../../../lib/clock';
 import { usePublicProfile } from '../../../lib/graphql/hooks/use-social';
 import type { ProfileScopeMode, ProfileScopeRequest } from '../../../lib/profile-scope-store';
-import type { ProfileDetailKind } from '../../../lib/profile-summary/detail-route';
+import type { ProfileSummaryDetailKind } from '../../../lib/profile-summary/detail-route';
 import { logbookScopeOnScreen, profileLogbookHref } from '../../../lib/profile-summary/logbook-href';
 import { useProfileSummary } from '../../../lib/profile-summary/use-profile-summary';
 import { useScopedRouter } from '../../../lib/routing/scoped-navigation';
@@ -18,7 +18,7 @@ import { ProfileDetailSkeleton } from './ProfileDetailSkeleton';
 import { ProfileDetailView } from './ProfileDetailView';
 
 export type ProfileDetailScreenProps = {
-  kind: ProfileDetailKind;
+  kind: ProfileSummaryDetailKind;
   /** Whose profile. */
   userId: string | undefined;
   /** `self`: the signed-in climber's own profile. */

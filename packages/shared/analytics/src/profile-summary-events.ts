@@ -49,6 +49,7 @@ export const PROFILE_SUMMARY_TAP_SECTIONS = [
   'grades',
   'climbingDays',
   'months',
+  'benchmarks',
 ] as const;
 export type ProfileSummaryTapSection = (typeof PROFILE_SUMMARY_TAP_SECTIONS)[number];
 

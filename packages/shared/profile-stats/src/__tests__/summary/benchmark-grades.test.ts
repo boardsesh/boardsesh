@@ -5,7 +5,13 @@ import {
   type BenchmarkListEntry,
   type BenchmarkSendFact,
 } from '../../summary/benchmark-catalogue';
-import { closestBenchmarkGrade, mergeBenchmarkGradeRows, type BenchmarkGradeRow } from '../../summary/benchmark-grades';
+import {
+  benchmarkFocusIndex,
+  benchmarkGradeWindow,
+  closestBenchmarkGrade,
+  mergeBenchmarkGradeRows,
+  type BenchmarkGradeRow,
+} from '../../summary/benchmark-grades';
 
 const row = (
   difficulty: number,
@@ -127,5 +133,36 @@ describe('benchmarkWallsByLayout', () => {
     expect(
       benchmarkWallsByLayout([send('a', null, '2026-01-01T00:00:00Z'), send('zz', 7, '2026-01-01T00:00:00Z')], lists),
     ).toEqual(new Map());
+  });
+});
+
+describe('benchmarkFocusIndex and benchmarkGradeWindow', () => {
+  const ladder = [
+    row(10, 4, 4, '2026-01-01'),
+    row(12, 6, 6, '2026-02-01'),
+    row(14, 3, 9),
+    row(16, 0, 12),
+    row(18, 0, 8),
+  ];
+  const grades = (rows: BenchmarkGradeRow[]) => rows.map((entry) => entry.difficulty);
+
+  it('centres on the closest grade', () => {
+    expect(benchmarkFocusIndex(ladder, ladder[2])).toBe(2);
+  });
+
+  it('without a closest grade, heads for the next grade to do above the hardest send', () => {
+    const allDone = [row(10, 4, 4, '2026-01-01'), row(12, 1, 1, '2026-02-01'), row(14, 0, 9), row(16, 0, 12)];
+    expect(benchmarkFocusIndex(allDone, closestBenchmarkGrade(allDone))).toBe(2);
+    const everyGrade = [row(10, 4, 4, '2026-01-01'), row(12, 1, 1, '2026-02-01')];
+    expect(benchmarkFocusIndex(everyGrade, null)).toBe(1);
+    expect(benchmarkFocusIndex([], null)).toBe(-1);
+  });
+
+  it('keeps the focus in the middle of a short list, clamped at the ends', () => {
+    const long = [...ladder, row(20, 0, 3), row(22, 0, 2)];
+    expect(grades(benchmarkGradeWindow(long, 3, 5))).toEqual([12, 14, 16, 18, 20]);
+    expect(grades(benchmarkGradeWindow(long, 0, 5))).toEqual([10, 12, 14, 16, 18]);
+    expect(grades(benchmarkGradeWindow(long, 6, 5))).toEqual([14, 16, 18, 20, 22]);
+    expect(grades(benchmarkGradeWindow(ladder.slice(0, 3), 1, 5))).toEqual([10, 12, 14]);
   });
 });
