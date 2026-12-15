@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-07T20:38:55.611Z",
+  "generatedAt": "2026-12-15T03:22:27.054Z",
   "contributors": [
     {
       "login": "marcodejongh",
       "name": "Marco de Jongh",
       "avatarUrl": "https://avatars.githubusercontent.com/u/1107647?u=63993f18e3d652404c7a04ae91a5f7a505fdef5c&v=4",
       "htmlUrl": "https://github.com/marcodejongh",
-      "pullRequests": 5640,
-      "issues": 1939,
-      "contributions": 7579
+      "pullRequests": 5787,
+      "issues": 2040,
+      "contributions": 7827
     },
     {
       "login": "ES-Alexander",
@@ -33,18 +33,18 @@
       "name": "Jay Harris",
       "avatarUrl": "https://avatars.githubusercontent.com/u/7678024?v=4",
       "htmlUrl": "https://github.com/fallaciousreasoning",
-      "pullRequests": 29,
+      "pullRequests": 33,
       "issues": 1,
-      "contributions": 30
+      "contributions": 34
     },
     {
       "login": "azuttre",
       "name": "Helter Skilter",
       "avatarUrl": "https://avatars.githubusercontent.com/u/3766782?u=9f484b4611ad060ec18326e2a53fd044b1ee9b1a&v=4",
       "htmlUrl": "https://github.com/azuttre",
-      "pullRequests": 27,
+      "pullRequests": 28,
       "issues": 2,
-      "contributions": 29
+      "contributions": 30
     },
     {
       "login": "gardaholm",
@@ -107,6 +107,15 @@
       "htmlUrl": "https://github.com/Mrten",
       "pullRequests": 0,
       "issues": 5,
+      "contributions": 5
+    },
+    {
+      "login": "Spikeystrike",
+      "name": null,
+      "avatarUrl": "https://avatars.githubusercontent.com/u/45663981?v=4",
+      "htmlUrl": "https://github.com/Spikeystrike",
+      "pullRequests": 4,
+      "issues": 1,
       "contributions": 5
     },
     {
@@ -218,15 +227,6 @@
       "contributions": 2
     },
     {
-      "login": "Spikeystrike",
-      "name": null,
-      "avatarUrl": "https://avatars.githubusercontent.com/u/45663981?v=4",
-      "htmlUrl": "https://github.com/Spikeystrike",
-      "pullRequests": 2,
-      "issues": 0,
-      "contributions": 2
-    },
-    {
       "login": "Stevie-Ray",
       "name": "Stevie-Ray Hartog",
       "avatarUrl": "https://avatars.githubusercontent.com/u/5747715?u=a115ed824673a80e1d66b83ae63e635f9472a90f&v=4",
@@ -323,6 +323,15 @@
       "htmlUrl": "https://github.com/gkoester",
       "pullRequests": 0,
       "issues": 1,
+      "contributions": 1
+    },
+    {
+      "login": "Jai2501",
+      "name": "Jai Lulla",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/52578354?v=4",
+      "htmlUrl": "https://github.com/Jai2501",
+      "pullRequests": 1,
+      "issues": 0,
       "contributions": 1
     },
     {
@@ -452,6 +461,15 @@
       "contributions": 1
     },
     {
+      "login": "seunggabi",
+      "name": "Seunggabi Kim",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/8468371?u=f8e1206cd036b61a7112ae6621f8cd5d24ea4160&v=4",
+      "htmlUrl": "https://github.com/seunggabi",
+      "pullRequests": 1,
+      "issues": 0,
+      "contributions": 1
+    },
+    {
       "login": "T1llK",
       "name": null,
       "avatarUrl": "https://avatars.githubusercontent.com/u/75973120?v=4",
@@ -532,5 +550,5 @@
       "url": "https://github.com/hansmrtn"
     }
   ],
-  "privateSponsorCount": 4
+  "privateSponsorCount": 5
 }
