@@ -16,6 +16,7 @@ import {
   buildProfileRecapCardContent,
   recapCardDataOf,
   recapFactsWindow,
+  recapSaysSoFar,
   type ProfileRecapCardData,
 } from './profile-recap-model';
 import { renderProfileRecapPanel } from './profile-recap-panel';
@@ -74,6 +75,88 @@ async function readRecapParts(request: ProfileRecapCardRequest, fontFamily: stri
   return data ? { data, panel: await renderProfileRecapPanel(data, fontFamily) } : null;
 }
 
+type RecapAccess = 'owner' | 'public';
+
+/** The access level and the held-parts key. The access level is part of every key: an owner's read never answers a stranger. */
+function recapKeyOf(request: ProfileRecapCardRequest): { access: RecapAccess; key: string } {
+  const access: RecapAccess = request.signedByOwner ? 'owner' : 'public';
+  return { access, key: [access, request.userId, request.month, request.timeZone, request.boardType ?? ''].join('|') };
+}
+
+/**
+ * The profile gate, on every request and before any cache: a missing or
+ * deleted account, or a private one without the owner's signature, is null.
+ */
+async function passRecapGate(
+  request: ProfileRecapCardRequest,
+): Promise<{ displayName: string | null; avatarUrl: string | null; isPrivate: boolean } | null> {
+  const { publicProfile } = await runOgDocument<{
+    publicProfile: { displayName: string | null; avatarUrl: string | null; isPrivate: boolean } | null;
+  }>(OG_PROFILE_GATE, { userId: request.userId }, createAnonymousOgContext());
+  if (!publicProfile || (publicProfile.isPrivate && !request.signedByOwner)) {
+    return null;
+  }
+  return publicProfile;
+}
+
+/**
+ * The month's held numbers and panel. The panel is drawn inside the read slot
+ * too, so a caller cycling months or zones queues behind one slot and is shed
+ * with a 503, never fanned out.
+ */
+function readHeldRecapParts(request: ProfileRecapCardRequest, key: string, fontFamily: string) {
+  return recapPartsCache.read(key, () => runCardRead(() => readRecapParts(request, fontFamily)));
+}
+
+/**
+ * What www's recap share page prints beside the card (`/profile/{id}/recap/{month}`):
+ * the climber's name and the card's own headline numbers.
+ */
+export type ProfileRecapSummary = {
+  /** Trimmed, or null when the climber has none; the page supplies its own fallback. */
+  displayName: string | null;
+  month: string;
+  sends: number;
+  climbingDays: number;
+  /** The card's second line ends `so far` (`recapHeroLines`). */
+  soFar: boolean;
+  /**
+   * Whether the climber's profile page is public, so the share page may link
+   * to it. False only on an owner-signed link to a private profile, whose
+   * holder could read the same from the profile URL itself.
+   */
+  profilePublic: boolean;
+};
+
+/**
+ * The share page's words for one card, or `null` for the family 404. The same
+ * gate as the card on every request, then the same held parts under the same
+ * key, so the page and the image it advertises always agree, and the image an
+ * unfurler fetches next finds the month already read and drawn.
+ */
+export async function loadProfileRecapSummary(
+  request: ProfileRecapCardRequest,
+  fontFamily: string,
+): Promise<ProfileRecapSummary | null> {
+  const profile = await passRecapGate(request);
+  if (!profile) {
+    return null;
+  }
+  const parts = await readHeldRecapParts(request, recapKeyOf(request).key, fontFamily);
+  if (!parts) {
+    return null;
+  }
+  const { data } = parts;
+  return {
+    displayName: profile.displayName?.trim() || null,
+    month: data.month,
+    sends: data.sends,
+    climbingDays: data.climbingDays,
+    soFar: recapSaysSoFar(data),
+    profilePublic: !profile.isPrivate,
+  };
+}
+
 /**
  * Load a recap card, or `null` for the 404. The profile gate runs on every
  * request, before any cache: a missing or deleted account, or a private one
@@ -84,20 +167,14 @@ export function loadProfileRecapCard(
   request: ProfileRecapCardRequest,
   fontFamily: string,
 ): Promise<LoadedOgFamilyCard | null> {
-  // The access level is part of every key: an owner's read never answers a stranger.
-  const access = request.signedByOwner ? 'owner' : 'public';
-  const key = [access, request.userId, request.month, request.timeZone, request.boardType ?? ''].join('|');
+  const { access, key } = recapKeyOf(request);
   return coalesceCardLoad(`profile-recap:${key}`, async () => {
-    const { publicProfile } = await runOgDocument<{
-      publicProfile: { displayName: string | null; avatarUrl: string | null; isPrivate: boolean } | null;
-    }>(OG_PROFILE_GATE, { userId: request.userId }, createAnonymousOgContext());
-    if (!publicProfile || (publicProfile.isPrivate && !request.signedByOwner)) {
+    const publicProfile = await passRecapGate(request);
+    if (!publicProfile) {
       return null;
     }
 
-    // The panel is drawn inside the read slot too, so a caller cycling months
-    // or zones queues behind one slot and is shed with a 503, never fanned out.
-    const parts = await recapPartsCache.read(key, () => runCardRead(() => readRecapParts(request, fontFamily)));
+    const parts = await readHeldRecapParts(request, key, fontFamily);
     if (!parts) {
       return null;
     }

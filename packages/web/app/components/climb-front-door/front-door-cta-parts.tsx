@@ -47,6 +47,8 @@ type MobileInstallBlockProps = {
   labels: StoreButtonLabels;
   /** The line under the badge: what the app does with this page. */
   helper: string;
+  /** A campaign of the page's own for the store link; see `MobileStorePrimary`. */
+  campaign?: string;
 };
 
 /**
@@ -57,10 +59,10 @@ type MobileInstallBlockProps = {
  * `data-cta="mobile-install"` names the block for the pages' tests; the sticky
  * install bar, where a page has one, hides while this block is on screen.
  */
-export function MobileInstallBlock({ placement, qrLanding, labels, helper }: MobileInstallBlockProps) {
+export function MobileInstallBlock({ placement, qrLanding, labels, helper, campaign }: MobileInstallBlockProps) {
   return (
     <Box sx={mobileInstallSx} data-cta="mobile-install" {...{ [STICKY_INSTALL_HIDE_ATTRIBUTE]: '' }}>
-      <MobileStorePrimary placement={placement} qrLanding={qrLanding} labels={labels} />
+      <MobileStorePrimary placement={placement} qrLanding={qrLanding} labels={labels} campaign={campaign} />
       <Typography component="p" sx={helperSx}>
         {helper}
       </Typography>

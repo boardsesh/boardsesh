@@ -38,6 +38,7 @@ import { themeTokens } from '@/app/theme/theme-config';
 import { brandCtaOutlinedSx } from '@/app/components/ui/brand-cta';
 import { APP_URL } from '@/app/lib/app-origin';
 import BrandLockup from './brand-lockup';
+import { getProfileHeaderConfig } from './profile-header-config';
 import styles from './marketing-header.module.css';
 
 // The grey outlined pill for the persistent "Start climbing" hand-off to the
@@ -86,13 +87,6 @@ type CenteredHeaderProps = {
   left?: React.ReactNode;
   title: string;
   right?: React.ReactNode;
-};
-
-type ProfileHeaderConfig = {
-  userId: string;
-  title: string;
-  backUrl: string;
-  isRoot: boolean;
 };
 
 function CenteredHeader({ left, title, right }: CenteredHeaderProps) {
@@ -200,39 +194,6 @@ function HeaderPhoneInstall({ headerRef }: { headerRef: RefObject<HTMLElement | 
       {t('header.getApp')}
     </Button>
   );
-}
-
-function getProfileHeaderConfig(pathname: string, t: (key: string) => string): ProfileHeaderConfig | null {
-  const segments = pathname.split('/').filter(Boolean);
-
-  if (segments[0] !== 'profile' || !segments[1]) {
-    return null;
-  }
-
-  const userId = segments[1];
-  const childPage = segments[2];
-
-  if (!childPage) {
-    return {
-      userId,
-      title: t('header.profile'),
-      backUrl: '/',
-      isRoot: true,
-    };
-  }
-
-  const childPageTitles: Record<string, string> = {
-    statistics: t('header.statistics'),
-    sessions: t('header.sessions'),
-    climbs: t('header.createdClimbs'),
-  };
-
-  return {
-    userId,
-    title: childPageTitles[childPage] ?? t('header.profile'),
-    backUrl: `/profile/${userId}`,
-    isRoot: false,
-  };
 }
 
 /**

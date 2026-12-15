@@ -225,5 +225,20 @@
       "title": "Inquadra il codice per aprire questi blocchi sul telefono",
       "imageLabel": "Codice QR che apre i blocchi di {{name}} sul telefono"
     }
+  },
+  "recapShare": {
+    "heading": "Il riepilogo di {{month}} di {{name}}",
+    "sends_one": "{{count}} ripetizione",
+    "sends_other": "{{count}} ripetizioni",
+    "days_one": "{{count}} giorno",
+    "days_other": "{{count}} giorni",
+    "stats": "{{sends}} in {{days}}",
+    "statsSoFar": "{{sends}} in {{days}}, finora",
+    "description": "{{month}}: {{stats}}. Registra le tue ripetizioni su Boardsesh e ottieni il riepilogo del tuo mese.",
+    "imageAlt": "{{heading}}: {{stats}}",
+    "profileLink": "Guarda il profilo di {{name}}",
+    "ownRecap": "Registra le tue ripetizioni su Boardsesh e ottieni il riepilogo del tuo mese.",
+    "haveApp": "Hai già Boardsesh?",
+    "openApp": "Apri nell'app"
   }
 }

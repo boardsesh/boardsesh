@@ -33,6 +33,7 @@ import {
 } from '@boardsesh/consent';
 import { analyticsPathname, stripAnalyticsLocalePrefix } from './analytics-paths';
 import { isProductionHost } from './production-hosts';
+import { isProfileRecapSharePath } from './profile-recap-share-capability';
 
 const AD_MEASUREMENT_COPY_SINCE_MS = Date.parse(AD_MEASUREMENT_COPY_SINCE);
 
@@ -79,10 +80,18 @@ export function isAdMeasurementPermitted(record: ConsentRecord | null, globalPri
   return Number.isFinite(decidedAtMs) && decidedAtMs >= AD_MEASUREMENT_COPY_SINCE_MS;
 }
 
-/** False for kiosk, embed, auth, admin and partner OAuth pages, in every locale and letter case. */
+/**
+ * False for kiosk, embed, auth, admin and partner OAuth pages, in every locale
+ * and letter case, and for a climber's shared month (`/profile/{id}/recap/{month}`):
+ * a pixel reads `location.href` itself, and on a private climber's link that
+ * URL holds the owner's signature, which no Referrer-Policy keeps from it.
+ */
 export function isAdPixelPath(pathnameOrUrl: string): boolean {
   // Lowercase first: the locale strip is case-sensitive, and /DE/auth must not slip through.
   const pathname = stripAnalyticsLocalePrefix(analyticsPathname(pathnameOrUrl).toLowerCase());
+  if (isProfileRecapSharePath(pathname)) {
+    return false;
+  }
   return !EXCLUDED_PATH_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 

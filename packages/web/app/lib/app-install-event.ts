@@ -72,6 +72,9 @@ export type AppInstallSource = 'app-store' | 'google-play' | 'capacitor-retireme
  *  - `auth-login`: store buttons beneath the sign-in and registration form.
  *  - `join-page`: reserved for the session invite page (#6004), so that button
  *    and its store link share one vocabulary from the first commit.
+ *  - `recap-share`: a climber's shared monthly recap
+ *    (`/profile/{id}/recap/{month}`, epic #8682): the phone's store badge and
+ *    the desktop pair. Its links carry the campaign `recap_share`.
  *
  * The placement is also the store link's id (`utm_content` on Google Play, `ct`
  * on the App Store, see `store-links.ts`), so a value here is a string that ends
@@ -121,6 +124,7 @@ export const APP_INSTALL_PLACEMENTS = [
   'compare-moonboard',
   'compare-woods',
   'compare-spray',
+  'recap-share',
 ] as const;
 
 /**

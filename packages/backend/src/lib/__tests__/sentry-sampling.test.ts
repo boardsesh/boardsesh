@@ -109,6 +109,10 @@ describe('resolveBackendTracesSampleRate', () => {
     },
   );
 
+  it('samples the recap share page summary like the card it describes', () => {
+    expect(resolveBackendTracesSampleRate({ name: 'GET /og/profile-recap/summary' })).toBe(0.05);
+  });
+
   it('samples /og/climb at 5%', () => {
     expect(resolveBackendTracesSampleRate({ name: 'GET /og/climb' })).toBe(0.05);
     expect(

@@ -141,8 +141,12 @@ export function recapHeroLines(
 ): [string, string] {
   const sends = plural(data.sends, 'send', 'sends');
   const days = data.climbingDays === 1 ? 'on 1 day' : `over ${plural(data.climbingDays, 'day', 'days')}`;
-  const monthIsRunning = data.today !== null;
-  return [sends, data.kind === 'soFar' && monthIsRunning ? `${days} so far` : days];
+  return [sends, recapSaysSoFar(data) ? `${days} so far` : days];
+}
+
+/** Whether the headline ends `so far`: a thin month that is still running in the climber's zone. */
+export function recapSaysSoFar(data: Pick<ProfileRecapCardData, 'kind' | 'today'>): boolean {
+  return data.kind === 'soFar' && data.today !== null;
 }
 
 /** The hardest send's grade as the family prints one (`7b/V8`), or null when nothing sent was graded. */

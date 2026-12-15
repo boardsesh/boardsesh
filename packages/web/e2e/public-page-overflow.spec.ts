@@ -328,3 +328,58 @@ for (const width of [390, 1440]) {
     }
   });
 }
+
+/**
+ * The seeded test climber (public profile). The dev database logs their sends
+ * across the three years before the image was built, so a month a year back
+ * always has some.
+ */
+const SEEDED_CLIMBER_ID = '00000000-0000-0000-0000-000000000001';
+
+function monthsAgo(count: number): string {
+  const date = new Date();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() - count);
+  return date.toISOString().slice(0, 7);
+}
+
+/**
+ * What the server really sends for a recap, whatever the answer: kept by no
+ * cache, and its URL (which holds the owner's signature on a private climber's
+ * link) in no Referer. Middleware sets both over next.config's site-wide
+ * `strict-origin-when-cross-origin`; this is the check that it wins.
+ */
+function expectRecapResponseHeaders(headers: Record<string, string>) {
+  expect(headers['referrer-policy']).toBe('no-referrer');
+  expect(headers['cache-control']).toContain('no-store');
+  expect(headers['cache-control']).not.toContain('public');
+}
+
+for (const width of [390, 1440]) {
+  test(`a shared month recap stays readable and tappable at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    const response = await page.goto(`/profile/${SEEDED_CLIMBER_ID}/recap/${monthsAgo(12)}?tz=UTC`, {
+      waitUntil: 'domcontentloaded',
+    });
+    expect(response?.status()).toBe(200);
+    expectRecapResponseHeaders(response?.headers() ?? {});
+    // The recap card, not the store badges that also carry alt text.
+    await expect(page.locator('main img[alt][src*="/og/profile-recap"]')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await page.mouse.move(0, 0);
+    await expectPublicReading(page, testInfo, 'recap-share');
+    const storeLink =
+      width === 390
+        ? page.locator('main [data-cta="mobile-install"] a[data-store-badge]:visible')
+        : page.locator('main a[href*="play.google.com"]:visible').first();
+    await expectKeyboardTarget(page, storeLink);
+  });
+}
+
+test('a recap for a climber who is not there is the plain 404', async ({ page }) => {
+  const response = await page.goto(`/profile/nobody-by-this-id/recap/${monthsAgo(12)}?tz=UTC`, {
+    waitUntil: 'domcontentloaded',
+  });
+  expect(response?.status()).toBe(404);
+  expectRecapResponseHeaders(response?.headers() ?? {});
+});

@@ -225,5 +225,20 @@
       "title": "扫码在手机上打开这些线路",
       "imageLabel": "在手机上打开 {{name}} 的线路的二维码"
     }
+  },
+  "recapShare": {
+    "heading": "{{name}} 的 {{month}}回顾",
+    "sends_one": "{{count}} 次完攀",
+    "sends_other": "{{count}} 次完攀",
+    "days_one": "{{count}} 天",
+    "days_other": "{{count}} 天",
+    "stats": "共 {{sends}}，分布在 {{days}}",
+    "statsSoFar": "目前为止共 {{sends}}，分布在 {{days}}",
+    "description": "{{month}}：{{stats}}。在 Boardsesh 记录你的完攀，也能拿到你自己的月度回顾。",
+    "imageAlt": "{{heading}}：{{stats}}",
+    "profileLink": "查看 {{name}} 的主页",
+    "ownRecap": "在 Boardsesh 记录你的完攀，也能拿到你自己的月度回顾。",
+    "haveApp": "已经有 Boardsesh？",
+    "openApp": "在应用中打开"
   }
 }

@@ -115,6 +115,8 @@ const OG_CARD_PATHS: ReadonlySet<string> = new Set([
   '/og/session',
   '/og/profile',
   '/og/profile-recap',
+  // The recap share page's words: the same gate and held parts as the card.
+  '/og/profile-recap/summary',
   '/og/setter',
   '/og/place',
 ]);

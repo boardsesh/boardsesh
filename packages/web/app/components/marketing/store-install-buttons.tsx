@@ -78,6 +78,12 @@ type StoreInstallButtonsProps = {
    * everyone. Leave it out on a page no code points at.
    */
   qrLanding?: QrLandingKind;
+  /**
+   * A campaign of the surface's own (`buildStoreUrl`'s `campaign`), for a page
+   * that is about one thing, such as a shared recap. The visitor's own
+   * `utm_campaign` still wins.
+   */
+  campaign?: string;
 };
 
 /** What a shared page says before the browser has been asked: both stores, App Store first. */
@@ -124,6 +130,7 @@ export default function StoreInstallButtons({
   align = 'center',
   sharedHtml = false,
   qrLanding,
+  campaign,
 }: StoreInstallButtonsProps) {
   const inboundCampaign = useInboundCampaign();
   const qrMedium = useQrLandingMedium(qrLanding ?? null);
@@ -169,7 +176,7 @@ export default function StoreInstallButtons({
           <StoreBadgeLink
             key={store}
             store={store}
-            href={buildStoreUrl(store, { placement, inbound: inboundCampaign, qrMedium })}
+            href={buildStoreUrl(store, { placement, campaign, inbound: inboundCampaign, qrMedium })}
             labels={labels}
             height={badgeHeight}
             tone={isLoneBadge ? 'white' : 'black'}
@@ -189,7 +196,7 @@ export default function StoreInstallButtons({
         return (
           <Button
             key={store}
-            href={buildStoreUrl(store, { placement, inbound: inboundCampaign, qrMedium })}
+            href={buildStoreUrl(store, { placement, campaign, inbound: inboundCampaign, qrMedium })}
             target="_blank"
             rel="noopener noreferrer"
             variant={isPrimary ? 'contained' : 'outlined'}

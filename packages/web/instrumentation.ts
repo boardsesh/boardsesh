@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/nextjs';
 import { markWebDatabaseUrlProcess } from '@boardsesh/db/client/config';
 import { applyCanonicalAuthUrl, diagnoseCanonicalOrigin } from './app/lib/auth/canonical-auth-url';
+import { isRecapShareRateLimited } from './app/lib/profile-recap-share/recap-share-errors';
 
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
@@ -103,4 +104,10 @@ export async function register() {
   }
 }
 
-export const onRequestError = Sentry.captureRequestError;
+export const onRequestError: typeof Sentry.captureRequestError = (error, request, errorContext) => {
+  // A visitor over their own recap limit is not a fault (`recap-share-errors.ts`).
+  if (isRecapShareRateLimited(error)) {
+    return;
+  }
+  Sentry.captureRequestError(error, request, errorContext);
+};
