@@ -1,6 +1,29 @@
 {
-  "generatedAt": "2026-12-15T01:40:46.040Z",
+  "generatedAt": "2026-12-15T02:54:23.368Z",
   "entries": [
+    {
+      "prNumber": 8722,
+      "category": "new",
+      "title": "New to Boardsesh? Bring your old Kilter, Tension or MoonBoard logbook before you pick a board.",
+      "mergedAt": "2026-12-15T02:20:27Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8722",
+      "body": "Picking your board now has a big button at the bottom of the screen."
+    },
+    {
+      "prNumber": 8717,
+      "category": "fixed",
+      "title": "One unusual entry no longer stops your MoonBoard logbook from coming over",
+      "mergedAt": "2026-12-15T02:20:22Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8717",
+      "body": "Rated attempts, odd attempt counts and climbs you already logged here all import cleanly\nStars you gave a project on MoonBoard come over as your rating of that climb"
+    },
+    {
+      "prNumber": 8747,
+      "category": "new",
+      "title": "Card buttons now sit on the right, where your thumb already is",
+      "mergedAt": "2026-12-15T02:02:58Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8747"
+    },
     {
       "prNumber": 8737,
       "category": "new",

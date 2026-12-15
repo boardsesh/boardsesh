@@ -8,8 +8,17 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### New
 
+- New to Boardsesh? Bring your old Kilter, Tension or MoonBoard logbook before you pick a board. ([#8722](https://github.com/boardsesh/boardsesh/pull/8722))
+  Picking your board now has a big button at the bottom of the screen.
+- Card buttons now sit on the right, where your thumb already is ([#8747](https://github.com/boardsesh/boardsesh/pull/8747))
 - MoonBoard problems now show an estimated grade (≈) at the angle they weren't set at ([#8737](https://github.com/boardsesh/boardsesh/pull/8737))
 - Share links for a monthly recap are ready on the web: friends who open one see your month's card, with a link to get Boardsesh. The app starts sharing these links in a coming update. ([#8743](https://github.com/boardsesh/boardsesh/pull/8743))
+
+### Fixed
+
+- One unusual entry no longer stops your MoonBoard logbook from coming over ([#8717](https://github.com/boardsesh/boardsesh/pull/8717))
+  Rated attempts, odd attempt counts and climbs you already logged here all import cleanly
+  Stars you gave a project on MoonBoard come over as your rating of that climb
 
 ## 2026-12-14
 
