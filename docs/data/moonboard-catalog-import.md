@@ -117,10 +117,12 @@ once the import finishes.
 **Method variants.** MoonBoard sometimes publishes one set of holds twice: once
 with the default method and once with another, such as "No kickboard". When the
 variant already owns an old unlisted row, the hijack guard used to skip it and
-its logbook entries never resolved. The import now treats it as the twin's
-climb (`variants.ts`). It writes aliases from the variant's ids, and from its own
-old rows, to the twin with source `moonboard-catalog-variant:<method>`, for
-example `moonboard-catalog-variant:method_no_kickboard`. The variant's name,
+its logbook entries never resolved. When an earlier ordinary merge redirected its
+ids to the twin, every run wrote its stats over the twin's. The import now
+treats both as the twin's climb (`variants.ts`). It writes aliases from the
+variant's ids, and from its own old rows, to the twin with source
+`moonboard-catalog-variant:<method>`, for example
+`moonboard-catalog-variant:method_no_kickboard`. The variant's name,
 grade and stats are not written; the twin keeps its own. Every condition
 must hold, or the usual guards decide:
 
@@ -129,6 +131,8 @@ must hold, or the usual guards decide:
   that only redirects to the climb does not count);
 - it has a method that the twin does not have;
 - the twin is not one of the problem's own rows and does not share its name;
+- it owns at least one old row, or, with none, at least one of its ids already
+  resolves to the twin;
 - every row it owns is unlisted, on that layout, with the same holds and the
   same method, and resolves to itself or already to the twin;
 - no other alias points at those rows;
@@ -143,7 +147,7 @@ gains the same method), it is counted in `skippedHijacked` and left alone rather
 than merged over the twin. An alias that goes back to an ordinary source drops
 the variant source.
 
-Three more cases are counted in `skippedHijacked`, with or without the opt-in,
+Four more cases are counted in `skippedHijacked`, with or without the opt-in,
 and change nothing, with a warning that names the problem and the ids involved:
 
 - the holds reach the twin only through another listed row's redirect, and the
@@ -152,7 +156,17 @@ and change nothing, with a warning that names the problem and the ids involved:
 - the twin already carries the variant's method. That can be the twin's own
   method, which makes the problem a duplicate rather than a variant, or a stale
   one an earlier ordinary merge of this problem left behind. The importer
-  cannot tell them apart, so it merges neither.
+  cannot tell them apart, so it merges neither;
+- an earlier ordinary merge already redirected its ids to the twin, but a row it
+  owns does not qualify: no method (a row imported before methods were stored),
+  another method, other holds, or listed. The hijack guard cannot see rows that
+  already redirect to the twin, so a merge would write the problem's stats,
+  method and description over the twin's again. This is skipped on every run
+  until those rows are reconciled by hand.
+
+A variant with no row of its own and no alias at the twin yet still takes the
+ordinary merge on its first run, which writes its stats onto the twin. From the
+next run on its ids resolve to the twin, so it is aliased or skipped as above.
 
 Writing the aliases is opt-in: the command-line import sets
 `aliasMethodVariants`, and a library caller sets it only on a full import. A run
@@ -170,9 +184,13 @@ If an earlier run merged a variant onto its twin through an ordinary redirect,
 recovery is only partly automatic. The merge never renamed an existing climb.
 The next run that imports the twin's own problem, with the variant skipped as
 above, writes back the twin's method, description, grade, benchmark grade,
-difficulty average and upstream quality. The next opted-in run aliases the variant
-normally. Ascent counts do not recover: the stats upsert keeps the greater of
-the stored and incoming `upstream_ascensionist_count`, so an inflated count, the
+difficulty average and upstream quality. That needs the twin's own problem in
+the file: without it the twin keeps the variant's method, and the variant stays
+skipped. After that, the next opted-in run aliases the variant if it has no row
+of its own or its rows qualify. A variant whose row has no method or another
+method stays skipped until that row is reconciled by hand. Ascent counts do not
+recover: the stats upsert keeps the greater of the stored and incoming
+`upstream_ascensionist_count`, so an inflated count, the
 `ascensionist_count` built on it and the weight it gives the quality blend stay
 until corrected by hand. A stats row at an angle the twin is not graded at
 stays as well.

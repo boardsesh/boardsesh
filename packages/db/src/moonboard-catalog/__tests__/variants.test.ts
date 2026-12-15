@@ -1,85 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { moonBoardVariantAliasSource } from '../../moonboard/variant-alias.js';
-import { stageCatalogBatch, type StageCatalogBatchArgs } from '../batch.js';
+import type { StageCatalogBatchArgs } from '../batch.js';
 import {
   buildExistingCatalogMatchIndex,
   catalogClimbUuid,
   catalogFingerprintKey,
-  catalogProblemToClimbs,
   legacyCatalogClimbUuid,
-  type ExistingCatalogClimb,
-  type MoonBoardCatalogProblem,
 } from '../catalog-helpers.js';
-import type { CatalogVariantFacts } from '../variants.js';
-
-const LAYOUT_ID = 7;
-const MOVES = 's~C7~|s~E5~|r~G7~|r~G9~|r~I3~|e~I12~|r~J11~|e~K12~';
-const TWIN = 'twin-climb-uuid';
-const VARIANT_ID = 810001;
-const OWNED = legacyCatalogClimbUuid({ id: VARIANT_ID, angle: 40 });
-const NO_KICKBOARD = 'method_no_kickboard';
-const OWN_ID = catalogClimbUuid({ id: VARIANT_ID });
-
-function problem(overrides: Partial<MoonBoardCatalogProblem> & { id: number }): MoonBoardCatalogProblem {
-  return {
-    name: `Problem ${overrides.id}`,
-    setter: 'A Setter',
-    climbMethod: 'Any marked holds',
-    moves: MOVES,
-    holdsetup: 22,
-    dateInserted: '2025-08-12T15:25:21.973',
-    dateDeleted: null,
-    Active: true,
-    configurations: [{ apiId: 1, grade: '6A+', userGrade: '6A+', userRating: 3, configuration: '40°', repeats: 30 }],
-    ...overrides,
-  };
-}
-
-const variant = (overrides: Partial<MoonBoardCatalogProblem> = {}) =>
-  problem({ id: VARIANT_ID, name: 'Variant No Kick', climbMethod: 'No kickboard', ...overrides });
-
-function fingerprintOf(source: MoonBoardCatalogProblem): string {
-  const mapped = catalogProblemToClimbs(source, LAYOUT_ID);
-  assert.ok(mapped);
-  return mapped.holdFingerprint;
-}
-
-/** Facts of a run that writes variant aliases, unless overridden. */
-function facts(overrides: Partial<CatalogVariantFacts> = {}): CatalogVariantFacts {
-  return {
-    unlistedRows: new Map([
-      [OWNED, { layoutId: LAYOUT_ID, fingerprint: fingerprintOf(variant()), method: NO_KICKBOARD }],
-    ]),
-    methodByListedUuid: new Map(),
-    inboundAliases: new Map(),
-    variantAliasUuids: new Set(),
-    aliasNewVariants: true,
-    ...overrides,
-  };
-}
-
-function stage(overrides: Partial<StageCatalogBatchArgs> & { problems: MoonBoardCatalogProblem[] }) {
-  const index = new Map<string, ExistingCatalogClimb[]>([
-    [catalogFingerprintKey(LAYOUT_ID, fingerprintOf(variant())), [{ uuid: TWIN, name: 'Twin' }]],
-  ]);
-  return stageCatalogBatch({
-    layoutId: LAYOUT_ID,
-    existingIndex: index,
-    existingClimbUuids: new Set([TWIN, OWNED]),
-    canonicalByAlias: new Map([
-      [TWIN, TWIN],
-      [OWNED, OWNED],
-    ]),
-    upstreamSyncedAt: '2026-01-01T00:00:00.000Z',
-    variantFacts: facts(),
-    onWarning: () => {},
-    ...overrides,
-  });
-}
-
-const aliasFor = <Row extends { aliasUuid: string }>(aliases: Row[], uuid: string) =>
-  aliases.find((row) => row.aliasUuid === uuid);
+import {
+  LAYOUT_ID,
+  NO_KICKBOARD,
+  OWN_ID,
+  OWNED,
+  THIRD,
+  TWIN,
+  VARIANT_ID,
+  aliasFor,
+  busyVariant,
+  config40,
+  facts,
+  fingerprintOf,
+  ownRows,
+  problem,
+  stage,
+  variant,
+} from './variant-fixtures.js';
 
 void test('a method variant owning an old unlisted row is aliased to its listed twin and writes nothing else', () => {
   const { climbs, stats, holds, aliases, counters } = stage({ problems: [variant()] });
@@ -129,14 +75,6 @@ void test('the twin in the same file keeps its own name and stats, even against 
   );
   assert.equal(stats[0].upstreamAscensionistCount, 30);
 });
-
-const THIRD = 'third-listed-climb-uuid';
-const ownRows: [string, string][] = [
-  [TWIN, TWIN],
-  [OWNED, OWNED],
-  [THIRD, THIRD],
-];
-const config40 = variant().configurations![0];
 
 const stillHijacked: [string, Partial<StageCatalogBatchArgs>][] = [
   ['no facts were loaded', { variantFacts: undefined }],
@@ -276,10 +214,6 @@ const aliasedBefore = new Map([
   [OWN_ID, TWIN],
 ]);
 
-const busyVariant = variant({
-  configurations: [{ apiId: 1, grade: '6B', userGrade: '6B', configuration: '40°', repeats: 9000 }],
-});
-
 /** A run that does not write variant aliases must leave the twin's data and every alias alone. */
 function assertKeptWithoutStaging(overrides: Partial<StageCatalogBatchArgs>) {
   const { aliases, climbs, stats, counters } = stage({
@@ -354,33 +288,6 @@ void test('without the opt-in, an id alias on a third climb is still reported, n
   assert.deepEqual([counters.aliasedVariants, counters.skippedHijacked, aliases.length], [0, 1, 0]);
 });
 
-// An earlier ordinary merge redirected the variant's rows to the twin and left
-// its method on the twin, so the variant looks like a duplicate of the twin.
-for (const aliasNewVariants of [true, false]) {
-  void test(`a twin carrying the variant's method from an ordinary merge keeps its stats (opt-in ${aliasNewVariants})`, () => {
-    const { aliases, climbs, stats, counters } = stage({
-      problems: [problem({ id: 810000, name: 'Twin' }), busyVariant],
-      canonicalByAlias: new Map([
-        [TWIN, TWIN],
-        [OWNED, TWIN],
-        [OWN_ID, TWIN],
-      ]),
-      variantFacts: facts({ aliasNewVariants, methodByListedUuid: new Map([[TWIN, NO_KICKBOARD]]) }),
-    });
-    assert.deepEqual([counters.aliasedVariants, counters.skippedHijacked, counters.matched], [0, 1, 1]);
-    assert.deepEqual(
-      climbs.map((climb) => [climb.uuid, climb.name, climb.characteristics]),
-      [[TWIN, 'Twin', null]],
-    );
-    assert.deepEqual(
-      stats.map((stat) => stat.upstreamAscensionistCount),
-      [30],
-    );
-    assert.equal(aliasFor(aliases, OWNED), undefined);
-    assert.equal(aliasFor(aliases, OWN_ID), undefined);
-  });
-}
-
 void test("an alias from the problem's own id into its owned row does not block the rule", () => {
   const { aliases, counters } = stage({
     problems: [variant()],
@@ -427,12 +334,6 @@ void test('an older alias at an angle the variant is no longer graded at takes t
   });
   assert.equal(counters.aliasedVariants, 1);
   assert.equal(aliasFor(aliases, oldAngle)?.source, moonBoardVariantAliasSource(NO_KICKBOARD));
-});
-
-void test('a variant with no row of its own keeps the ordinary merge', () => {
-  const { counters } = stage({ problems: [variant()], existingClimbUuids: new Set([TWIN]) });
-  assert.equal(counters.aliasedVariants, 0);
-  assert.equal(counters.matched, 1);
 });
 
 void test('a withdrawn variant does not take its twin out of search', () => {

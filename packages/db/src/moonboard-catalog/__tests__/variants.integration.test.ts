@@ -299,3 +299,68 @@ void test(
     });
   },
 );
+
+const twinState = async (sql: postgres.Sql) => {
+  const [row] = await sql`SELECT c.name, c.characteristics, s.upstream_ascensionist_count::int AS repeats
+    FROM board_climbs c JOIN board_climb_stats s ON s.climb_uuid = c.uuid WHERE c.uuid = ${TWIN}`;
+  return { ...row };
+};
+
+void test(
+  'an ordinarily merged variant whose old row has no method never reaches the twin',
+  { skip: !adminUrl },
+  async () => {
+    await withScratchDatabase(async (url, sql) => {
+      const twin = problem(TWIN_ID, 'Twin', 'Any marked holds', 30);
+      const variant = problem(VARIANT_ID, 'Twin No Kick', 'No kickboard', 9000);
+      await importBoard(url, [twin]);
+      await seedOwnedRow(sql);
+      // A legacy row from before method characteristics, merged into the twin by an ordinary run.
+      await sql`UPDATE board_climbs SET characteristics = NULL WHERE uuid = ${OWNED}`;
+      await sql`UPDATE board_climb_aliases SET canonical_uuid = ${TWIN} WHERE alias_uuid = ${OWNED}`;
+      await sql`INSERT INTO board_climb_aliases (board_type, alias_uuid, canonical_uuid, source)
+      VALUES ('moonboard', ${ID_ALIAS}, ${TWIN}, 'older-import')`;
+      const before = await aliasRows(sql);
+
+      for (const staleMethod of [false, true]) {
+        for (const aliasMethodVariants of [false, true]) {
+          const label = `stale method ${staleMethod}, opt-in ${aliasMethodVariants}`;
+          const stale = staleMethod ? ['method_no_kickboard'] : null;
+          await sql`UPDATE board_climbs SET characteristics = ${stale} WHERE uuid = ${TWIN}`;
+          const totals = await importBoard(url, [twin, variant], aliasMethodVariants);
+          assert.deepEqual([totals.aliasedVariants, totals.skippedHijacked], [0, 1], label);
+          assert.deepEqual(await twinState(sql), { name: 'Twin', characteristics: null, repeats: 30 }, label);
+          assert.deepEqual(await aliasRows(sql), before, label);
+        }
+      }
+    });
+  },
+);
+
+void test(
+  'a variant with only ordinary aliases at the twin is held while the twin carries its method, then aliased',
+  { skip: !adminUrl },
+  async () => {
+    await withScratchDatabase(async (url, sql) => {
+      const twin = problem(TWIN_ID, 'Twin', 'Any marked holds', 30);
+      const variant = problem(VARIANT_ID, 'Twin No Kick', 'No kickboard', 9000);
+      await importBoard(url, [twin]);
+      await sql`INSERT INTO board_climb_aliases (board_type, alias_uuid, canonical_uuid, source)
+      VALUES ('moonboard', ${ID_ALIAS}, ${TWIN}, 'older-import')`;
+      await sql`UPDATE board_climbs SET characteristics = ARRAY['method_no_kickboard'] WHERE uuid = ${TWIN}`;
+
+      const held = await importBoard(url, [twin, variant]);
+      assert.deepEqual([held.aliasedVariants, held.skippedHijacked], [0, 1]);
+      assert.deepEqual(await twinState(sql), { name: 'Twin', characteristics: null, repeats: 30 });
+      assert.equal((await aliasRows(sql)).find((row) => row.alias_uuid === ID_ALIAS)?.source, 'older-import');
+
+      for (const run of [1, 2]) {
+        const totals = await importBoard(url, [twin, variant]);
+        assert.deepEqual([totals.aliasedVariants, totals.skippedHijacked], [1, 0], `run ${run}`);
+        assert.deepEqual(await twinState(sql), { name: 'Twin', characteristics: null, repeats: 30 }, `run ${run}`);
+        const idAlias = (await aliasRows(sql)).find((row) => row.alias_uuid === ID_ALIAS);
+        assert.deepEqual(idAlias, { alias_uuid: ID_ALIAS, canonical_uuid: TWIN, source: VARIANT_SOURCE });
+      }
+    });
+  },
+);

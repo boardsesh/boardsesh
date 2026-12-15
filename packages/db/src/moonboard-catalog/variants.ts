@@ -26,9 +26,11 @@ import { fingerprintFromHolds } from './moonboard-2024-helpers.js';
 // resolve to the twin, and the alias records why, so the logbook import can
 // note on the climber's tick that it was logged as the variant.
 //
-// The rule only covers the case the merge guards refused before: the variant
-// already owns an old unlisted row of its own. Every other case keeps the
-// guards (see matchMethodVariant for each condition).
+// The rule covers two histories: the variant already owns an old unlisted row
+// of its own, which the merge guards refused before, or an earlier ordinary
+// merge already redirected its ids to the twin. A variant with neither keeps
+// the ordinary merge, and every other case keeps the guards (see
+// matchMethodVariant for each condition).
 //
 // Writing the aliases is opt-in (`aliasNewVariants`): only a full import
 // turns it on. Every run still recognises a variant and stages nothing for it,
@@ -163,7 +165,9 @@ export type MethodVariantCandidate = MethodVariant & { twinHasMethod: boolean };
  *    the problem's name, so it is another problem's climb, not this one's;
  *  - the problem has a method, and the twin does not have that same method
  *    (reported as `twinHasMethod`, not checked here);
- *  - the problem owns at least one existing climb row besides the twin;
+ *  - the problem owns at least one existing climb row besides the twin, or,
+ *    with none, at least one of its ids already resolves to the twin (an
+ *    earlier ordinary merge);
  *  - each owned row is an unlisted catalog row on the same layout with the
  *    same holds and the same method as the problem: the variant's own old row;
  *  - each owned row resolves to itself or already to the twin, so no other
@@ -187,16 +191,15 @@ export function matchMethodVariant(args: {
   facts: CatalogVariantFacts | undefined;
 }): MethodVariantCandidate | undefined {
   const { problemId, mapped, angles, twinUuid, twinNames, existingClimbUuids, canonicalByAlias, facts } = args;
-  const method = getMoonBoardMethod(mapped.characteristics);
-  const ownIds = problemIds(problemId, angles);
-  const sameName = (name: string | null) => (name ?? '').trim().toLowerCase() === mapped.name.trim().toLowerCase();
-  if (!facts || !method || ownIds.has(twinUuid) || twinNames.some(sameName)) {
+  const shape = variantShape({ problemId, mapped, angles, twinUuid, twinNames });
+  if (!facts || !shape) {
     return undefined;
   }
+  const { method, ownIds } = shape;
   const owned = existingClimbUuidsForProblem({ problemId, angles, existingClimbUuids }).filter(
     (uuid) => uuid !== twinUuid,
   );
-  if (owned.length === 0) {
+  if (owned.length === 0 && idsRedirectedTo(ownIds, twinUuid, canonicalByAlias).length === 0) {
     return undefined;
   }
   const isVariantRow = (uuid: string) => {
@@ -215,6 +218,39 @@ export function matchMethodVariant(args: {
     return undefined;
   }
   return { method, ownedUuids: owned, twinHasMethod: facts.methodByListedUuid.get(twinUuid) === method };
+}
+
+/**
+ * The problem's method and own ids when it looks like a method variant of the
+ * twin: it has a method, the twin is not one of its own ids, and no row behind
+ * the twin carries its name. Undefined otherwise.
+ */
+function variantShape(args: {
+  problemId: number;
+  mapped: MappedCatalogClimb;
+  angles: readonly number[];
+  twinUuid: string;
+  twinNames: readonly (string | null)[];
+}): { method: string; ownIds: Set<string> } | undefined {
+  const method = getMoonBoardMethod(args.mapped.characteristics);
+  const ownIds = problemIds(args.problemId, args.angles);
+  const problemName = args.mapped.name.trim().toLowerCase();
+  const sameName = (name: string | null) => (name ?? '').trim().toLowerCase() === problemName;
+  if (!method || ownIds.has(args.twinUuid) || args.twinNames.some(sameName)) {
+    return undefined;
+  }
+  return { method, ownIds };
+}
+
+/** The problem's own ids that already resolve to the twin, left by an earlier merge or variant run. */
+function idsRedirectedTo(
+  ownIds: ReadonlySet<string>,
+  twinUuid: string,
+  canonicalByAlias: ReadonlyMap<string, string>,
+): string[] {
+  return [...ownIds].filter(
+    (uuid) => canonicalByAlias.has(uuid) && terminalCanonicalUuid(uuid, canonicalByAlias) === twinUuid,
+  );
 }
 
 /** The problem's id-based uuid and its legacy uuid at each of these angles. */
@@ -324,12 +360,13 @@ export function stageMethodVariant(args: {
   const twinEntries = (
     args.existingIndex.get(catalogFingerprintKey(mapped.layoutId, mapped.holdFingerprint)) ?? []
   ).filter((candidate) => candidate.uuid === twinUuid);
+  const twinNames = twinEntries.map((entry) => entry.name);
   const candidate = matchMethodVariant({
     problemId: problem.id,
     mapped,
     angles,
     twinUuid,
-    twinNames: twinEntries.map((entry) => entry.name),
+    twinNames,
     existingClimbUuids: args.existingClimbUuids,
     canonicalByAlias,
     facts,
@@ -349,6 +386,20 @@ export function stageMethodVariant(args: {
     return guard(
       `an earlier run aliased it to climb ${twinUuid} as a method variant, and it no longer qualifies. ` +
         `Merging would overwrite that climb.`,
+    );
+  }
+  // It looks like a method variant, and an earlier ordinary merge already
+  // redirected its ids to the twin, but its own old rows do not qualify (no
+  // method, another method, other holds, listed). The hijack guard cannot see
+  // rows that already redirect to the twin, so the ordinary merge would write
+  // this problem's stats, method and description over the twin's again.
+  const shape = variantShape({ problemId: problem.id, mapped, angles, twinUuid, twinNames });
+  const redirected = shape ? idsRedirectedTo(shape.ownIds, twinUuid, canonicalByAlias) : [];
+  if (!candidate && redirected.length > 0) {
+    return guard(
+      `its ids (${redirected.join(', ')}) already resolve to climb ${twinUuid}, which has its holds but another ` +
+        `name, and its own rows do not qualify as a method variant's. Merging would write this problem's stats ` +
+        `over that climb.`,
     );
   }
   if (!candidate) {
