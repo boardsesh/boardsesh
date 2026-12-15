@@ -15,8 +15,9 @@ const USER_TICK_MUTATION_LOCK_SEED = 0x5449434b;
 
 /**
  * Serialize update/delete with Aurora and Kilter pull writers, including pull
- * inserts as well as mutations of existing logbook rows. Native saveTick
- * inserts and Kilter push-back do not participate in this protocol.
+ * inserts as well as mutations of existing logbook rows. Native saveTick takes
+ * it only while inferred sessions are on (`lockUserTicksForInferredSessions`),
+ * so its session grouping sees an import's ticks; Kilter push-back never does.
  *
  * This is transaction-scoped: callers must pass an existing transaction and
  * acquire it before selecting or locking any boardsesh_ticks row.

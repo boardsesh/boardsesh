@@ -163,6 +163,17 @@ assignment commit or roll back together:
 | `updateTick` | on the old and the new `climbed_at` — an edit can move a tick between runs |
 | `deleteTick` | on each removed tick's `climbed_at` — a deletion can split a run |
 
+**Locking.** All three take the per-user tick lock (`acquireUserTickMutationLock`) first
+in the transaction, before any tick, board or climb row lock, and so do the Kilter and
+Aurora pull appliers and the MoonBoard account import. `saveTick` takes it only while
+`INFERRED_SESSIONS_ENABLED` is `true` (`lockUserTicksForInferredSessions`): a fresh-UUID
+insert needs no serialising otherwise, and a live save should not wait behind an import
+batch for nothing. Without the lock, a tick logged during that climber's import was
+grouped under read committed while the import's ticks were still uncommitted, so it
+could commit without a session or meet the import's grouping in a deadlock. With it, the
+save waits for the batch to commit, then groups against it. Other climbers never wait.
+The Aurora JSON export and MoonBoard CSV imports do not take the lock yet.
+
 The importers reconcile too, once per batch they write rather than once per tick:
 
 | writer | source | batch | runs in |
