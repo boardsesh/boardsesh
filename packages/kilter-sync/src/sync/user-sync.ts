@@ -4,6 +4,7 @@ import {
   detachKilterRatings,
   foldKilterDecisions,
   mergeUnlinkedDecisions,
+  withdrawMovedLogOpinions,
 } from './managed-climb-ratings';
 import { randomUUID } from 'crypto';
 import { and, eq, exists, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
@@ -30,7 +31,6 @@ import {
   selectDeletedUpstreamPlaylistIds,
   acquireUpstreamPlaylistLock,
   acquireUserTickMutationLock,
-  withdrawClimbOpinionIfNoTicks,
   isSyncFenceError,
   tickEditedAt,
   DeferredClimbStatsRecompute,
@@ -777,7 +777,7 @@ export async function applyLogs(
     );
   }
   for (const [id, key] of movedFrom) {
-    if (await withdrawClimbOpinionIfNoTicks(tx, { ...key, userId })) {
+    if (await withdrawMovedLogOpinions(tx, { ...key, userId })) {
       touched.set(id, key);
     }
   }
@@ -1544,9 +1544,8 @@ export async function applyClimbRatings(
     }
     writable.push(entry);
   }
-  if (writable.length === 0) {
-    return new Map();
-  }
+  // Even if every PUT was foreign, the empty-survivors path below must
+  // refresh any local ratings removed in this flush.
 
   // (c) Dedupe by the conflict key (board_type, climb_uuid, angle, user_id).
   // Distinct source UUIDs can alias to one canonical climb_uuid

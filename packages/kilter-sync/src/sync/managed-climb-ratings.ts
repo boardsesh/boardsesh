@@ -1,12 +1,58 @@
-import { and, eq, inArray, or, sql } from 'drizzle-orm';
-import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
-import { boardClimbRatings as ratings } from '@boardsesh/db/schema';
-import { buildClimbOpinionValues, climbOpinionConflict, climbOpinionWritesEnabled } from '@boardsesh/db/queries';
+import { and, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
+import { alias, type PgDatabase, type PgQueryResultHKT } from 'drizzle-orm/pg-core';
+import { boardClimbAliases as aliases, boardClimbRatings as ratings } from '@boardsesh/db/schema';
+import {
+  buildClimbOpinionValues,
+  climbOpinionConflict,
+  climbOpinionWritesEnabled,
+  hasRemainingClimbTick,
+  type ClimbOpinionKey,
+} from '@boardsesh/db/queries';
 
 const ratingKey = { boardType: ratings.boardType, climbUuid: ratings.climbUuid, angle: ratings.angle };
 
 type Rating = typeof ratings.$inferInsert;
 type Writer = Pick<PgDatabase<PgQueryResultHKT, Record<string, unknown>>, 'insert' | 'update'>;
+
+/** Kilter logs and ratings are separate records. Moving a log can vacate
+ * an angle, but only a rating update can revoke a standalone supplier.
+ * Leave its clocks and any detached supplier's replay metadata intact. */
+export async function withdrawMovedLogOpinions(
+  tx: Pick<PgDatabase<PgQueryResultHKT, Record<string, unknown>>, 'select' | 'update'>,
+  key: ClimbOpinionKey,
+) {
+  if (await hasRemainingClimbTick(tx, key)) {
+    return false;
+  }
+  const stars = and(isNotNull(ratings.ratingOrigin), isNull(ratings.ratingKilterId), isNotNull(ratings.rating));
+  const grade = and(
+    isNotNull(ratings.difficultyOrigin),
+    isNull(ratings.difficultyKilterId),
+    isNotNull(ratings.difficulty),
+  );
+  const changed = await tx
+    .update(ratings)
+    .set({
+      rating: sql`CASE WHEN ${stars} THEN NULL ELSE ${ratings.rating} END`,
+      ratingOrigin: sql`CASE WHEN ${stars} THEN 'native' ELSE ${ratings.ratingOrigin} END`,
+      difficulty: sql`CASE WHEN ${grade} THEN NULL ELSE ${ratings.difficulty} END`,
+      difficultyOrigin: sql`CASE WHEN ${grade} THEN 'native' ELSE ${ratings.difficultyOrigin} END`,
+      difficultyStatus: sql`CASE WHEN ${grade} THEN NULL ELSE ${ratings.difficultyStatus} END`,
+      difficultyBoardId: sql`CASE WHEN ${grade} THEN NULL ELSE ${ratings.difficultyBoardId} END`,
+      updatedAt: sql`clock_timestamp() AT TIME ZONE 'UTC'`,
+    })
+    .where(
+      and(
+        eq(ratings.userId, key.userId),
+        eq(ratings.boardType, key.boardType),
+        eq(ratings.climbUuid, key.climbUuid),
+        eq(ratings.angle, key.angle),
+        or(stars, grade),
+      ),
+    )
+    .returning({ id: ratings.id });
+  return changed.length > 0;
+}
 
 /** The most recent record owns the provider link. A different record may
  * carry the latest stars or grade. The bucket is sorted newest first. */
@@ -61,7 +107,33 @@ export async function detachKilterRatings(tx: Writer, userId: string, ids: strin
     OR (${ratings.ratingUpdatedAt} = ${ratings.difficultyUpdatedAt} AND ${ratings.ratingKilterId} < ${ratings.difficultyKilterId})
   )`;
   const now = sql`clock_timestamp() AT TIME ZONE 'UTC'`;
-  return tx
+  // Backfill copies each winning field to the canonical row, leaving the
+  // unique link on its original alias. Release that link before promotion,
+  // even if this batch will later replay the surviving supplier's PUT.
+  const canonical = alias(ratings, 'canonical');
+  const retired = await tx
+    .update(ratings)
+    .set({ kilterId: null, kilterCreatedAt: null, kilterDetachedAt: now, updatedAt: now })
+    .from(canonical)
+    .innerJoin(aliases, and(eq(aliases.boardType, canonical.boardType), eq(aliases.canonicalUuid, canonical.climbUuid)))
+    .where(
+      and(
+        eq(canonical.userId, userId),
+        inArray(canonical.kilterId, ids),
+        eq(ratings.userId, userId),
+        eq(ratings.boardType, canonical.boardType),
+        eq(ratings.angle, canonical.angle),
+        eq(ratings.climbUuid, aliases.aliasUuid),
+        ne(ratings.climbUuid, canonical.climbUuid),
+        notInArray(ratings.kilterId, ids),
+        or(
+          and(eq(canonical.ratingOrigin, 'kilter_pull'), eq(canonical.ratingKilterId, ratings.kilterId)),
+          and(eq(canonical.difficultyOrigin, 'kilter_pull'), eq(canonical.difficultyKilterId, ratings.kilterId)),
+        ),
+      ),
+    )
+    .returning(ratingKey);
+  const changed = await tx
     .update(ratings)
     .set({
       rating: sql`CASE WHEN ${stars} THEN NULL ELSE ${ratings.rating} END`,
@@ -80,6 +152,7 @@ export async function detachKilterRatings(tx: Writer, userId: string, ids: strin
     })
     .where(and(eq(ratings.userId, userId), or(unlink, stars, grade)))
     .returning(ratingKey);
+  return [...retired, ...changed];
 }
 
 /** Even a losing link can supply a more recent decision for one field.
