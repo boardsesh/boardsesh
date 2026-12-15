@@ -4,11 +4,14 @@
  * Default mode counts non-overlapping reconciliation windows. --simulate reads the
  * actual grouping in read-only transactions. --apply commits one complete window at
  * a time and refuses plans that remove existing sessions or their social history.
+ * --allow-safe-merges lets --simulate and --apply through removals of untouched
+ * inferred sessions (no name, edits, votes, comments or other rows pointing at them).
  * Windows include whole UTC days and connected midnight-crossing runs; a window may
  * produce several sessions. See docs/data/inferred-sessions-backfill.md for rollout.
  *
  * vp exec tsx packages/backend/src/scripts/backfill-inferred-sessions.ts --user <id> --simulate
  * vp exec tsx packages/backend/src/scripts/backfill-inferred-sessions.ts --user <id> --apply
+ * vp exec tsx packages/backend/src/scripts/backfill-inferred-sessions.ts --simulate --allow-safe-merges
  */
 
 import { and, asc, eq, gte, isNull } from 'drizzle-orm';
@@ -17,13 +20,22 @@ import { isReconciliationBoundary } from '@boardsesh/session-inference';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { closePool } from '@boardsesh/db/client';
-import { parseClimbedAt, planReconciliation, reconcileInferredSessions } from '@boardsesh/db/queries/sessions/inferred';
+import {
+  SessionRemovalRefusedError,
+  describeSessionRemovalBlockers,
+  findSessionRemovalBlockers,
+  parseClimbedAt,
+  planReconciliation,
+  plannedSessionRemovals,
+  reconcileInferredSessions,
+} from '@boardsesh/db/queries/sessions/inferred';
 import { db } from '../db/client';
 import { logger } from '../utils/logger';
 
 export type Options = {
   apply: boolean;
   simulate: boolean;
+  allowSafeMerges: boolean;
   userId: string | null;
   limit: number | null;
   resumeFrom: string | null;
@@ -33,7 +45,7 @@ export type Options = {
 
 export function parseArgs(argv: string[]): Options {
   const flags = new Map<string, string>();
-  const switches = new Set(['--apply', '--simulate']);
+  const switches = new Set(['--apply', '--simulate', '--allow-safe-merges']);
   const parameters = new Set(['--user', '--limit', '--resume-from', '--delay-ms', '--progress-every']);
   for (let index = 0; index < argv.length; index++) {
     const flag = argv[index];
@@ -55,6 +67,9 @@ export function parseArgs(argv: string[]): Options {
   if (flags.has('--apply') && flags.has('--simulate')) {
     throw new Error('--apply and --simulate are mutually exclusive');
   }
+  if (flags.has('--allow-safe-merges') && !flags.has('--apply') && !flags.has('--simulate')) {
+    throw new Error('--allow-safe-merges needs --simulate or --apply');
+  }
   if (flags.has('--user') && flags.has('--resume-from')) {
     throw new Error('--user and --resume-from are mutually exclusive');
   }
@@ -75,6 +90,7 @@ export function parseArgs(argv: string[]): Options {
   return {
     apply: flags.has('--apply'),
     simulate: flags.has('--simulate'),
+    allowSafeMerges: flags.has('--allow-safe-merges'),
     userId: flags.get('--user') ?? null,
     limit: integer('--limit', null, 0),
     resumeFrom: flags.get('--resume-from') ?? null,
@@ -158,7 +174,8 @@ export async function runBackfill(options: Options): Promise<number> {
   logger.info(
     `[backfill-inferred-sessions] ${options.apply ? 'APPLYING' : 'DRY RUN'} — ${userIds.length} climber(s)` +
       (options.resumeFrom ? ` resuming from ${options.resumeFrom}` : '') +
-      (options.limit !== null ? ` (limited to ${options.limit})` : ''),
+      (options.limit !== null ? ` (limited to ${options.limit})` : '') +
+      (options.allowSafeMerges ? ' · safe merges allowed' : ''),
   );
 
   let processed = 0;
@@ -166,6 +183,8 @@ export async function runBackfill(options: Options): Promise<number> {
   let sessionsCreated = 0;
   let failed = 0;
   let firstFailedUserId: string | null = null;
+  // Windows whose plan deletes an existing session: merge losers or emptied sessions.
+  const removals = { allowedWindows: 0, refusedWindows: 0, merges: 0, emptied: 0 };
   const plan = {
     wouldCreate: 0,
     absorbedRuns: 0,
@@ -191,6 +210,7 @@ export async function runBackfill(options: Options): Promise<number> {
             (tx) =>
               reconcileInferredSessions(tx, userId, start, {
                 preserveExistingSessions: true,
+                allowSafeRemovals: options.allowSafeMerges,
                 rejectTruncatedWindow: true,
                 logger,
               }),
@@ -198,6 +218,11 @@ export async function runBackfill(options: Options): Promise<number> {
           );
           if (applied) {
             sessionsCreated += applied.runs.filter((run) => run.sessionId === null).length;
+            if (plannedSessionRemovals(applied).length > 0) {
+              removals.allowedWindows++;
+              removals.merges += applied.merges.length;
+              removals.emptied += applied.emptiedSessionIds.length;
+            }
           }
           await sleep(options.delayMs);
         }
@@ -207,13 +232,37 @@ export async function runBackfill(options: Options): Promise<number> {
         // is going to absorb — which is the part worth seeing before 63k sessions
         // appear across everyone's history at once.
         for (const start of starts) {
-          const planned = await db.transaction(
-            (tx) =>
-              planReconciliation(tx, userId, start, { ignoreFeatureFlag: true, rejectTruncatedWindow: true, logger }),
+          const simulated = await db.transaction(
+            async (tx) => {
+              const plannedWindow = await planReconciliation(tx, userId, start, {
+                ignoreFeatureFlag: true,
+                rejectTruncatedWindow: true,
+                logger,
+              });
+              const removedIds = plannedWindow ? plannedSessionRemovals(plannedWindow.result) : [];
+              // Same snapshot as the plan, so the verdict matches what apply would see.
+              const blockers =
+                removedIds.length > 0 && options.allowSafeMerges
+                  ? await findSessionRemovalBlockers(tx, removedIds)
+                  : null;
+              return { planned: plannedWindow, removedIds, blockers };
+            },
             { accessMode: 'read only', isolationLevel: 'repeatable read' },
           );
+          const { planned, removedIds, blockers } = simulated;
           if (!planned) {
             continue;
+          }
+          if (removedIds.length > 0) {
+            if (blockers !== null && blockers.size === 0) {
+              removals.allowedWindows++;
+            } else {
+              removals.refusedWindows++;
+              logger.warn(
+                `[backfill-inferred-sessions] apply would refuse user=${userId} window=${start.toISOString()}: ` +
+                  (blockers ? describeSessionRemovalBlockers(blockers) : `removes ${removedIds.join(', ')}`),
+              );
+            }
           }
           for (const run of planned.result.runs) {
             if (run.sessionId !== null && planned.explicitSessionIds.has(run.sessionId)) {
@@ -233,6 +282,9 @@ export async function runBackfill(options: Options): Promise<number> {
     } catch (error) {
       failed++;
       firstFailedUserId ??= userId;
+      if (error instanceof SessionRemovalRefusedError) {
+        removals.refusedWindows++;
+      }
       // Keep going. One climber with unusual data should not strand the rest, and the
       // run is resumable from here if the failures turn out to matter.
       logger.error(
@@ -256,6 +308,15 @@ export async function runBackfill(options: Options): Promise<number> {
     `[backfill-inferred-sessions] done — ${processed} climber(s), ${windowsSeen} window(s), ` +
       `${sessionsCreated} sessions created, ${failed} failure(s)`,
   );
+  if (options.apply || options.simulate) {
+    // Apply stops a climber at their first refused window, so its refused count is a
+    // lower bound; --simulate visits every window.
+    logger.info(
+      `[backfill-inferred-sessions] windows removing a session: ${removals.allowedWindows} allowed, ` +
+        `${removals.refusedWindows} refused` +
+        (options.apply ? ` · ${removals.merges} merge(s) and ${removals.emptied} emptied session(s) applied` : ''),
+    );
+  }
   if (!options.apply && options.simulate) {
     const percentile = (values: number[], p: number): number => {
       if (values.length === 0) {
@@ -269,9 +330,12 @@ export async function runBackfill(options: Options): Promise<number> {
         `${plan.absorbedRuns} run(s) / ${plan.absorbedTicks} tick(s) absorbed by an explicit session; ` +
         `${plan.merges} merge(s); ${plan.emptied} emptied`,
     );
-    if (plan.merges > 0 || plan.emptied > 0) {
+    if (removals.refusedWindows > 0) {
       logger.warn(
-        '[backfill-inferred-sessions] apply will refuse windows that remove existing sessions; inspect these users first',
+        options.allowSafeMerges
+          ? '[backfill-inferred-sessions] apply will refuse windows removing sessions with history; inspect these users first'
+          : '[backfill-inferred-sessions] apply will refuse windows that remove existing sessions; ' +
+              'add --allow-safe-merges to let through sessions with no history',
       );
     }
     logger.info(
@@ -303,8 +367,10 @@ export async function runBackfill(options: Options): Promise<number> {
     };
     const recoveryMode = resolveRecoveryMode();
     const recoveryLimit = options.limit !== null ? ` --limit ${options.limit}` : '';
+    const recoveryMerges = options.allowSafeMerges ? ' --allow-safe-merges' : '';
     logger.warn(
-      `[backfill-inferred-sessions] retry with ${recoveryScope}${recoveryMode}${recoveryLimit} --delay-ms ${options.delayMs}`,
+      `[backfill-inferred-sessions] retry with ${recoveryScope}${recoveryMode}${recoveryMerges}${recoveryLimit} ` +
+        `--delay-ms ${options.delayMs}`,
     );
   }
   return failed > 0 ? 1 : 0;

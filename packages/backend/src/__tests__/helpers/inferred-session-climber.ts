@@ -114,6 +114,7 @@ export function inferredSessionClimber(userId: string) {
       .where(eq(dbSchema.boardSessions.createdByUserId, userId));
     const sessionIds = owned.map((session) => session.id);
     await db.execute(sql`DELETE FROM boardsesh_ticks WHERE user_id = ${userId}`);
+    await db.delete(dbSchema.integrationExports).where(eq(dbSchema.integrationExports.userId, userId));
     // The climber's own session votes and comments, including any left on a session
     // an earlier run already removed.
     for (const table of [dbSchema.votes, dbSchema.comments] as const) {

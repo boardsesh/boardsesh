@@ -256,8 +256,10 @@ The order is:
 The manual script, production preflight, canary, and recovery procedure are in
 [inferred-sessions-backfill.md](inferred-sessions-backfill.md). It defaults to a
 read-only inventory; `--simulate` plans grouping and `--apply` commits one complete
-window at a time. The backfill refuses windows that remove existing sessions, and
-reconciliation rejects moving ticks out of their assigned explicit sessions.
+window at a time. The backfill refuses windows that remove existing sessions unless
+`--allow-safe-merges` is set and every removed session is an untouched inferred one
+with no history. Reconciliation rejects moving ticks out of their assigned explicit
+sessions.
 
 ## What went wrong the first time
 
