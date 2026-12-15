@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { sql } from 'drizzle-orm';
 import { applyAuroraAscents } from '@boardsesh/aurora-sync/apply-user-logbook';
 import { rowsFromResult } from '@boardsesh/db/client';
@@ -6,6 +6,7 @@ import { applyClimbRatings, applyLogs, type PowerSyncOp } from '@boardsesh/kilte
 import type { ConnectionContext, SyncCursorInput, SyncResult } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
 import { syncQueries } from '../graphql/resolvers/sync/queries';
+import { reconcileInferredSessionsAt } from '../services/inferred-sessions/reconcile';
 
 // An inferred-session regroup rewrites session_id on ticks that already exist.
 // trg_boardsesh_ticks_set_updated_at bumps updated_at for that, which offline
@@ -16,8 +17,9 @@ import { syncQueries } from '../graphql/resolvers/sync/queries';
 //
 // The backend test schema applies those two migration files verbatim
 // (schema-sql-recent.ts), so this drives the production triggers through the
-// real applyAuroraAscents / applyLogs / applyClimbRatings. Drop the trigger or
-// put any guard back on bare updated_at and the "accepts" cases fail.
+// real reconcile and the real applyAuroraAscents / applyLogs /
+// applyClimbRatings. Drop the trigger, put any guard back on bare updated_at,
+// or let reconcile write a second tick column and the "accepts" cases fail.
 
 const USER_ID = 'edit-guard-regroup-user';
 const AURORA_BOARD = 'tension';
@@ -36,6 +38,7 @@ type TickRow = {
   attempt_count: number;
   difficulty: number | null;
   session_id: string | null;
+  climbed_at: string;
   updated_at: string;
   edited_at: string | null;
 };
@@ -43,7 +46,7 @@ type TickRow = {
 async function readTick(climbUuid: string): Promise<TickRow> {
   const [row] = rowsFromResult<TickRow>(
     await db.execute(sql`
-      SELECT uuid, comment, attempt_count, difficulty, session_id,
+      SELECT uuid, comment, attempt_count, difficulty, session_id, climbed_at::text AS climbed_at,
              updated_at::text AS updated_at, edited_at::text AS edited_at
         FROM boardsesh_ticks
        WHERE user_id = ${USER_ID} AND climb_uuid = ${climbUuid}
@@ -70,20 +73,15 @@ async function backdateLastSync(climbUuid: string): Promise<void> {
   `);
 }
 
-async function insertSession(sessionId: string): Promise<void> {
-  await db.execute(sql`
-    INSERT INTO board_sessions (id, board_path, created_by_user_id, status)
-    VALUES (${sessionId}, 'kilter/1/10/1/40', ${USER_ID}, 'ended')
-  `);
-}
-
-/** What the inferred-session reconcile writes: session_id and nothing else. */
-async function regroup(climbUuid: string, sessionId: string): Promise<void> {
-  await insertSession(sessionId);
-  await db.execute(sql`
-    UPDATE boardsesh_ticks SET session_id = ${sessionId}
-    WHERE user_id = ${USER_ID} AND climb_uuid = ${climbUuid}
-  `);
+/** Run the real inferred-session reconcile over the tick, which puts it in a session. */
+async function regroup(climbUuid: string): Promise<string> {
+  const { climbed_at: climbedAt } = await readTick(climbUuid);
+  await db.transaction((tx) => reconcileInferredSessionsAt(tx, USER_ID, climbedAt));
+  const { session_id: sessionId } = await readTick(climbUuid);
+  if (!sessionId) {
+    throw new Error(`reconcile left ${climbUuid} without a session`);
+  }
+  return sessionId;
 }
 
 function auroraAscent(comment: string) {
@@ -180,7 +178,12 @@ async function pullKilterRating(difficultyGradeId: number): Promise<void> {
   );
 }
 
+afterEach(() => {
+  delete process.env.INFERRED_SESSIONS_ENABLED;
+});
+
 beforeEach(async () => {
+  process.env.INFERRED_SESSIONS_ENABLED = 'true';
   // The shared setup does not clear these between tests in one file.
   await db.execute(sql`DELETE FROM boardsesh_ticks WHERE user_id = ${USER_ID}`);
   await db.execute(sql`DELETE FROM board_climb_ratings WHERE user_id = ${USER_ID}`);
@@ -201,13 +204,13 @@ describe('Aurora edit guard and session regroups (real triggers)', () => {
   it('accepts the next upstream correction after a session-only change', async () => {
     await pullAurora('crimpy');
     await backdateLastSync(AURORA_CLIMB);
-    await regroup(AURORA_CLIMB, 'edit-guard-regroup-session-a1');
+    const sessionId = await regroup(AURORA_CLIMB);
 
     await pullAurora('slopey');
 
     const tick = await readTick(AURORA_CLIMB);
     expect(tick.comment).toBe('slopey');
-    expect(tick.session_id).toBe('edit-guard-regroup-session-a1');
+    expect(tick.session_id).toBe(sessionId);
   });
 
   it('still refuses an upstream correction after a real edit, even once regrouped', async () => {
@@ -216,7 +219,7 @@ describe('Aurora edit guard and session regroups (real triggers)', () => {
     await db.execute(sql`
       UPDATE boardsesh_ticks SET comment = 'my beta' WHERE user_id = ${USER_ID} AND climb_uuid = ${AURORA_CLIMB}
     `);
-    await regroup(AURORA_CLIMB, 'edit-guard-regroup-session-a2');
+    await regroup(AURORA_CLIMB);
 
     await pullAurora('slopey');
 
@@ -228,7 +231,7 @@ describe('Kilter edit guards and session regroups (real triggers)', () => {
   it('accepts the next upstream log correction after a session-only change', async () => {
     await pullKilterLog(3);
     await backdateLastSync(KILTER_CLIMB);
-    await regroup(KILTER_CLIMB, 'edit-guard-regroup-session-k1');
+    await regroup(KILTER_CLIMB);
 
     await pullKilterLog(5);
 
@@ -238,7 +241,7 @@ describe('Kilter edit guards and session regroups (real triggers)', () => {
   it('still copies the climber’s Kilter grade onto a regrouped tick', async () => {
     await pullKilterLog(3);
     await backdateLastSync(KILTER_CLIMB);
-    await regroup(KILTER_CLIMB, 'edit-guard-regroup-session-k2');
+    await regroup(KILTER_CLIMB);
 
     await pullKilterRating(22);
 
@@ -251,7 +254,7 @@ describe('Kilter edit guards and session regroups (real triggers)', () => {
     await db.execute(sql`
       UPDATE boardsesh_ticks SET attempt_count = 7 WHERE user_id = ${USER_ID} AND climb_uuid = ${KILTER_CLIMB}
     `);
-    await regroup(KILTER_CLIMB, 'edit-guard-regroup-session-k3');
+    await regroup(KILTER_CLIMB);
 
     await pullKilterLog(5);
 
@@ -278,15 +281,59 @@ describe('offline pull and session regroups', () => {
     const firstPage = await pullTicks(null);
     expect(firstPage.documents).toHaveLength(1);
 
-    await regroup(KILTER_CLIMB, 'edit-guard-regroup-session-o1');
+    const sessionId = await regroup(KILTER_CLIMB);
 
     const after = await readTick(KILTER_CLIMB);
     expect(Date.parse(after.updated_at)).toBeGreaterThan(Date.parse(before.updated_at));
     // Carried forward from the pre-bump updated_at, not stamped NOW().
     expect(after.edited_at).toBe(before.updated_at);
     const nextPage = await pullTicks(firstPage.cursor);
-    expect(nextPage.documents).toEqual([
-      expect.objectContaining({ uuid: before.uuid, session_id: 'edit-guard-regroup-session-o1' }),
-    ]);
+    expect(nextPage.documents).toEqual([expect.objectContaining({ uuid: before.uuid, session_id: sessionId })]);
+  });
+});
+
+describe('a tick a regroup bumped before 0374', () => {
+  /**
+   * Recreate the frozen state 0374 found in production: updated_at moved past
+   * the last sync with edited_at still NULL. The repair setting stops the
+   * edited_at trigger, and updated_at alone is outside the updated_at trigger's
+   * list, so the written value sticks.
+   */
+  async function bumpLikeBefore0374(climbUuid: string): Promise<void> {
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL boardsesh.tick_edited_at_repair = 'on'`);
+      await tx.execute(sql`
+        UPDATE boardsesh_ticks SET updated_at = updated_at + interval '30 minutes'
+        WHERE user_id = ${USER_ID} AND climb_uuid = ${climbUuid}
+      `);
+    });
+  }
+
+  it('stays frozen through a later regroup, and the repair setting thaws it without re-shipping', async () => {
+    await pullAurora('crimpy');
+    await backdateLastSync(AURORA_CLIMB);
+    await bumpLikeBefore0374(AURORA_CLIMB);
+    const bumped = await readTick(AURORA_CLIMB);
+    expect(bumped.edited_at).toBeNull();
+
+    // The regroup copies the false edit time forward; no backfill can see past it.
+    await regroup(AURORA_CLIMB);
+    const regrouped = await readTick(AURORA_CLIMB);
+    expect(regrouped.edited_at).toBe(bumped.updated_at);
+    await pullAurora('slopey');
+    expect((await readTick(AURORA_CLIMB)).comment).toBe('crimpy');
+
+    // What the repair script writes: edited_at back to the last sync.
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL boardsesh.tick_edited_at_repair = 'on'`);
+      await tx.execute(sql`
+        UPDATE boardsesh_ticks SET edited_at = aurora_synced_at
+        WHERE user_id = ${USER_ID} AND climb_uuid = ${AURORA_CLIMB}
+      `);
+    });
+    expect((await readTick(AURORA_CLIMB)).updated_at).toBe(regrouped.updated_at);
+
+    await pullAurora('slopey');
+    expect((await readTick(AURORA_CLIMB)).comment).toBe('slopey');
   });
 });

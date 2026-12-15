@@ -301,3 +301,56 @@ describe('boardsesh_ticks edited_at trigger', () => {
     expect((await timestamps()).edited_at).toBe(edited.edited_at);
   });
 });
+
+// The repair escape hatch from 0374: a reviewed script sets edited_at on the
+// rows a pre-0374 regroup froze. That write must stick, and must not re-ship
+// the tick to phones (updated_at) or to partner apps (logbook_changes).
+describe('boardsesh_ticks edited_at repair write', () => {
+  const tickUuid = 'eeeeeeee-5555-4555-8555-eeeeeeeeeeee';
+
+  async function state(): Promise<{ updated_at: string; edited_at: string | null; changes: number }> {
+    const rows = (await db.execute(sql`
+      SELECT t.updated_at::text AS updated_at, t.edited_at::text AS edited_at,
+             (SELECT count(*)::int FROM logbook_changes WHERE tick_uuid = ${tickUuid}) AS changes
+      FROM boardsesh_ticks t WHERE t.uuid = ${tickUuid}
+    `)) as unknown as Array<{ updated_at: string; edited_at: string | null; changes: number }>;
+    return rows[0];
+  }
+
+  beforeEach(async () => {
+    await db.execute(sql`DELETE FROM logbook_changes WHERE tick_uuid = ${tickUuid}`);
+    await db.execute(sql`
+      INSERT INTO boardsesh_ticks
+        (uuid, user_id, board_type, climb_uuid, angle, status, climbed_at, updated_at)
+      VALUES
+        (${tickUuid}, ${USER_ID}, 'kilter', 'repair-climb', 40, 'send',
+         '2026-05-01T10:00:00Z', '2026-05-01T10:00:00Z')
+    `);
+  });
+
+  it('keeps a written edited_at, leaves updated_at and writes no logbook change', async () => {
+    const before = await state();
+
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL boardsesh.tick_edited_at_repair = 'on'`);
+      await tx.execute(sql`UPDATE boardsesh_ticks SET edited_at = '2026-04-01T09:00:00Z' WHERE uuid = ${tickUuid}`);
+    });
+
+    const after = await state();
+    expect(after.edited_at).toBe('2026-04-01 09:00:00');
+    expect(after.updated_at).toBe(before.updated_at);
+    expect(after.changes).toBe(before.changes);
+
+    // Control: the change feed is live, so the unchanged count above means something.
+    await db.execute(sql`UPDATE boardsesh_ticks SET comment = 'beta' WHERE uuid = ${tickUuid}`);
+    expect((await state()).changes).toBeGreaterThan(before.changes);
+  });
+
+  it('does not stick outside a repair transaction', async () => {
+    await db.execute(sql`UPDATE boardsesh_ticks SET edited_at = '2026-04-01T09:00:00Z' WHERE uuid = ${tickUuid}`);
+
+    const after = await state();
+    expect(after.edited_at).toBeNull();
+    expect(after.updated_at).toBe('2026-05-01 10:00:00');
+  });
+});
