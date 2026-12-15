@@ -56,6 +56,7 @@ const ATTEMPT = {
   climbedAt: '2026-11-16T08:00:00Z',
   frames: 'p1r12',
   hasBetaVideo: false,
+  hasTickBetaVideo: false,
 };
 const ATTEMPTS = { data: { userAscentsFeed: { items: [ATTEMPT], totalCount: 1, hasMore: false } } };
 const VARIABLES = { userId: ACCOUNT_ID, input: { statusMode: 'attempt', limit: 50, offset: 0 } };
@@ -282,7 +283,7 @@ describe('genuine mobile smoke projects recording', () => {
     expect(existsSync(outputDirectory)).toBe(false);
   });
 
-  it.each(['extra-secret', 'live-token', 'missing-field', 'wrong-status', 'partial-error'])(
+  it.each(['extra-secret', 'live-token', 'missing-field', 'missing-tick-beta', 'wrong-status', 'partial-error'])(
     'exports no candidate for unsafe or malformed %s data',
     async (failure) => {
       if (failure === 'extra-secret') {
@@ -295,6 +296,13 @@ describe('genuine mobile smoke projects recording', () => {
       }
       if (failure === 'missing-field') {
         responseBody = { data: { userAscentsFeed: { items: [], totalCount: 0 } } };
+      }
+      if (failure === 'missing-tick-beta') {
+        const incompleteAttempt: Partial<typeof ATTEMPT> = { ...ATTEMPT };
+        delete incompleteAttempt.hasTickBetaVideo;
+        responseBody = {
+          data: { userAscentsFeed: { ...ATTEMPTS.data.userAscentsFeed, items: [incompleteAttempt] } },
+        };
       }
       if (failure === 'wrong-status') {
         responseBody = {
