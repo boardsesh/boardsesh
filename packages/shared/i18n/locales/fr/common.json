@@ -848,6 +848,10 @@
       "intro": "Derniers changements",
       "currentBuild": "Mis à jour le {{date}}",
       "currentBuildVersion": "Version {{version}}",
+      "installSource": {
+        "googlePlay": "Google Play",
+        "sideloadedApk": "APK installé manuellement"
+      },
       "category": {
         "new": "Nouveau",
         "improved": "Amélioré",

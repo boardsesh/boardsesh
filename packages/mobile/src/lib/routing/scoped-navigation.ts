@@ -25,6 +25,11 @@ export function publishNavigationScope(segments: readonly string[]): void {
   }
 }
 
+/** The stack on screen: `/(tabs)/<tab>`, `/wall-display`, `/account`, or null. */
+export function getNavigationScope(): string | null {
+  return currentScope;
+}
+
 /** Public deep-link URLs stay valid; in-app drilling uses the originating stack. */
 export function resolveScopedDestination(href: Href, scope: string | null = currentScope): Href {
   const pathname = typeof href === 'string' ? href : href.pathname;

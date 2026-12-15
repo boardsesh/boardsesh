@@ -1123,6 +1123,10 @@
       "intro": "Últimos cambios",
       "currentBuild": "Actualizado {{date}}",
       "currentBuildVersion": "Versión {{version}}",
+      "installSource": {
+        "googlePlay": "Google Play",
+        "sideloadedApk": "APK instalado manualmente"
+      },
       "category": {
         "new": "Nuevo",
         "improved": "Mejorado",
