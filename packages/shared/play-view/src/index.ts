@@ -4,6 +4,7 @@ export * from './track-label';
 export * from './queue-list-model';
 export * from './queue-sheet-walk';
 export * from './grade-display';
+export * from './benchmark-grade-label';
 export * from './marquee-timing';
 export * from './tick-utils';
 export * from './tick-context';

@@ -40,6 +40,6 @@ describe('ImportLogbookRow', () => {
     const { container } = render(<ImportLogbookRow />);
     const row = container.querySelector('[data-row="importLogbook.settingsRow.title"]') as HTMLButtonElement;
     fireEvent.click(row);
-    expect(mocks.push).toHaveBeenCalledWith('/import-logbook');
+    expect(mocks.push).toHaveBeenCalledWith({ pathname: '/import-logbook', params: { entry: 'connected_apps' } });
   });
 });

@@ -74,3 +74,4 @@ export * from './directory-reports';
 export * from './moonboard-sync';
 export * from './benchmark-marks';
 export * from './logbook-imports';
+export * from './year-recap-pushes';

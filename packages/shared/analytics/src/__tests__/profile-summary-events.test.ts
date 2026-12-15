@@ -33,8 +33,8 @@ describe('profile summary events', () => {
       name: 'Profile Section Tapped',
       properties: { section: 'topSends', own: false },
     });
-    // The three cards that open a detail screen report by their own section id.
-    for (const section of ['grades', 'climbingDays', 'months'] as const) {
+    // The cards that open a detail screen report by their own section id.
+    for (const section of ['grades', 'climbingDays', 'months', 'benchmarks'] as const) {
       expect(profileSectionTapped({ section, own: true }).properties).toEqual({ section, own: true });
     }
     expect(PROFILE_SUMMARY_TAP_SECTIONS).toEqual([
@@ -44,6 +44,7 @@ describe('profile summary events', () => {
       'grades',
       'climbingDays',
       'months',
+      'benchmarks',
     ]);
   });
 
@@ -58,6 +59,9 @@ describe('profile summary events', () => {
       pages_viewed: 7,
       completed: true,
     });
+    expect(
+      recapPlayed({ period: 'year', kind: 'full', pagesViewed: 2, completed: false, source: 'push' }).properties,
+    ).toEqual({ period: 'year', kind: 'full', pages_viewed: 2, completed: false, source: 'push' });
     expect(recapShared({ period: 'month', kind: 'full', outcome: 'opened' })).toEqual({
       name: 'Recap Shared',
       properties: { period: 'month', kind: 'full', outcome: 'opened' },

@@ -66,9 +66,11 @@ function laterDate(left: string | null, right: string | null): string | null {
 
 /**
  * One row per grade label, easiest first. The server counts per difficulty id;
- * in the V format some ids read alike (4a, 4b and 4c are all V0), and the
- * climber means "every V0 benchmark", so their rows sum. 6b (V4) and 6b+ (V4+)
- * read apart and stay apart, as on every other screen. The merged row keeps
+ * in the V format several ids are one grade (4a, 4b and 4c are all V0; 6b and
+ * 6b+ are both V4), and the climber means "every V4 benchmark", so their rows
+ * sum. `labelOf` decides what reads alike: benchmark completion passes
+ * `benchmarkGradeLabeller` (`@boardsesh/play-view`), which drops the "+" other
+ * screens put on 6b+ ("V4+") in the V format and keeps Font ids apart. The merged row keeps
  * the lowest id, and it is complete only when every row in it is, on the latest
  * of their dates. Rows must all be on one board, as one setup's rows are.
  */
@@ -104,4 +106,40 @@ export function benchmarkTotals(rows: readonly Pick<BenchmarkGradeRow, 'done' | 
     total += row.total;
   }
   return { done, total };
+}
+
+/**
+ * The row a short list of grades centres on. The closest grade when there is
+ * one; otherwise the next grade still to do above the hardest grade with a
+ * send (where the climber is heading), else that hardest grade itself (every
+ * grade up to it complete). -1 for no rows. Rows run easiest first.
+ */
+export function benchmarkFocusIndex<Row extends Progress>(rows: readonly Row[], closest: Row | null): number {
+  const closestIndex = closest ? rows.indexOf(closest) : -1;
+  if (closestIndex >= 0) {
+    return closestIndex;
+  }
+  let hardestSent = -1;
+  rows.forEach((row, index) => {
+    if (row.done > 0) {
+      hardestSent = index;
+    }
+  });
+  const nextToDo = rows.findIndex((row, index) => index > hardestSent && row.done < row.total);
+  if (nextToDo >= 0) {
+    return nextToDo;
+  }
+  return hardestSent >= 0 ? hardestSent : Math.min(0, rows.length - 1);
+}
+
+/**
+ * Up to `size` neighbouring rows around `focusIndex`, the focus in the middle
+ * where the ends allow: the Profile card's short list of grades.
+ */
+export function benchmarkGradeWindow<Row>(rows: readonly Row[], focusIndex: number, size: number): Row[] {
+  if (rows.length <= size) {
+    return [...rows];
+  }
+  const start = Math.min(Math.max(focusIndex - Math.floor((size - 1) / 2), 0), rows.length - size);
+  return rows.slice(start, start + size);
 }

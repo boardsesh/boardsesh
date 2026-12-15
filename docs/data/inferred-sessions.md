@@ -188,6 +188,53 @@ outside that window, so it keeps the old session id until a later write reaches 
 Removing the last tick of an inferred session likewise leaves its row behind with no
 ticks: the window is empty, so nothing looks for the session.
 
+### Edit time versus sync cursor
+
+Reconciling rewrites `session_id` on ticks that already exist, many of them synced
+from Aurora or Kilter. `trg_boardsesh_ticks_set_updated_at` bumps `updated_at` for
+that, and it has to: offline pull pages on `(updated_at, id)`, so a phone only sees a
+regroup when `updated_at` moves.
+
+The provider edit-clobber guards used to read the same bump as "the climber edited
+this here since the last sync" (`updated_at > aurora_synced_at` / `kilter_synced_at`)
+and skipped every later upstream correction to the tick for good. They now read
+`COALESCE(edited_at, updated_at)` (`tickEditedAt` in `@boardsesh/db/queries`; raw SQL
+spells it out). `edited_at` belongs to the trigger from migration 0374:
+
+| update | `updated_at` | `edited_at` |
+| --- | --- | --- |
+| content column changes | `NOW()` | `NOW()`, the same instant |
+| only `session_id` changes (reconcile, or the session row's `ON DELETE SET NULL`) | `NOW()` | `COALESCE(old edited_at, old updated_at)` |
+| only sync bookkeeping, `board_id` or an explicit `updated_at` | unchanged or as written | unchanged |
+| `edited_at` only, under `SET LOCAL boardsesh.tick_edited_at_repair = 'on'` | unchanged | as written |
+| insert | as written | NULL, read as `updated_at` |
+
+0374 also adds `edited_at` to the updated_at trigger's ignore list, so the repair write
+does not re-ship a tick to phones or write a `logbook_changes` row. Only a reviewed repair
+script sets that setting.
+
+The carry-forward keeps rows that were never wrongly bumped correct without a backfill:
+the first regroup a tick sees pins its pre-bump `updated_at`. It cannot help a tick whose
+`updated_at` was already bumped before 0374 shipped. Such a tick keeps a NULL `edited_at`
+and still reads as edited, and its next regroup copies the false time into `edited_at`.
+
+Production already has those ticks. The backend runs with `INFERRED_SESSIONS_ENABLED=true`
+([inferred-sessions-backfill.md](inferred-sessions-backfill.md#target-and-executable)).
+A read-only replica check on 2026-12-15 found about 386,000 Aurora- and Kilter-synced
+ticks, from 576 climbers, assigned to inferred sessions on 2026-09-07 between 02:00 and
+05:00 UTC. They read as edited only because of that bump: their `updated_at` equals, to
+the microsecond, the `created_at` of their own inferred session. The docs do not record
+which process assigned them. About 22,600 further synced ticks read as edited with no
+such signature, and the repair leaves them alone.
+
+The order is:
+
+1. Deploy 0373 and 0374.
+2. Run the edited_at repair, a separate reviewed script whose runbook goes in
+   [inferred-sessions-backfill.md](inferred-sessions-backfill.md).
+3. Only then resume the historical backfill or enable reconciliation in the importers.
+   Every tick either one regroups before the repair carries the false edit time forward.
+
 ## Historical backfill
 
 The manual script, production preflight, canary, and recovery procedure are in

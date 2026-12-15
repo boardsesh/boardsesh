@@ -114,6 +114,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetPlaylistsForClimbs',
   'GetPopularBoardConfigs',
   // The one-scroll Profile (#8682), behind profile-summary, off by default; captures shoot the tabs.
+  // Its Benchmarks card and detail screen ask for benchmark completion on the same page.
+  'GetProfileBenchmarks',
   'GetProfileSummary',
   // Home's Fresh beta shelf (#6289), off by default; captures shoot the default Home.
   'GetRecentBetaLinks',

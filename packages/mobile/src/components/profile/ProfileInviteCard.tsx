@@ -20,11 +20,20 @@ export type ProfileInviteCardProps = {
 };
 
 const ICON_TILE = 40;
+const CLOSE_TARGET = 44;
 const CLOSE_DISC = 28;
+const CLOSE_INSET = spacing[1];
+/**
+ * The title reaches at least down to the close disc's lowest point, so the row under it, where the
+ * button can sit at the trailing edge, starts a text gap below the close at any text size.
+ */
+const TITLE_MIN_HEIGHT = CLOSE_INSET + (CLOSE_TARGET + CLOSE_DISC) / 2 - spacing[4];
 
 /**
- * An in-flow invitation on your own Profile: an icon tile, a title and a line, one button on the
- * trailing edge, and a close in the corner. Sits in the list with the cards around it, never as a banner over them.
+ * An in-flow invitation on your own Profile and on Home: an icon tile, a title and a line, one
+ * button on the trailing edge, and a close in the corner. The button shares the line's row when
+ * both fit, so a short line makes a two-line card; a long line or a large text size puts the
+ * button under it. Sits in the list with the cards around it, never as a banner over them.
  */
 export const ProfileInviteCard = memo(function ProfileInviteCard({
   icon,
@@ -45,12 +54,14 @@ export const ProfileInviteCard = memo(function ProfileInviteCard({
         <Text variant="headline" style={styles.title}>
           {title}
         </Text>
-        <Text variant="subheadline" tone="secondary">
-          {body}
-        </Text>
         <CardActionRow
+          leading={
+            <Text variant="subheadline" tone="secondary">
+              {body}
+            </Text>
+          }
+          leadingKey={body}
           primary={{ title: actionLabel, onPress: onAction, variant: 'filled', size: 'small' }}
-          style={styles.action}
         />
       </View>
       <PressableSurface
@@ -86,15 +97,13 @@ const styles = StyleSheet.create({
   },
   text: { flex: 1, minWidth: 0, gap: spacing[1] },
   // Leave room for the close button, which sits in the corner.
-  title: { paddingRight: spacing[4] },
-  // The room above the button; the shared row puts it on the trailing edge.
-  action: { marginTop: spacing[2] },
+  title: { paddingRight: spacing[4], minHeight: TITLE_MIN_HEIGHT },
   closeTarget: {
     position: 'absolute',
-    top: spacing[1],
-    right: spacing[1],
-    width: 44,
-    height: 44,
+    top: CLOSE_INSET,
+    right: CLOSE_INSET,
+    width: CLOSE_TARGET,
+    height: CLOSE_TARGET,
     alignItems: 'center',
     justifyContent: 'center',
   },

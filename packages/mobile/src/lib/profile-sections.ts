@@ -7,7 +7,11 @@ import { createSectionLayoutStore, settingsLayoutStorage, useSectionLayout } fro
 // default place without moving the climber's own order around it.
 //
 // Only sections the screen can draw are listed. Playlists and beta videos
-// reuse the old Progress tab's shelves. Projects, climbs set, boards and angles
+// reuse the old Progress tab's shelves; Benchmarks loads its own query and
+// hides when the scope's boards have no list or no benchmark send. The three
+// that load on their own sit last by default, under the sections the summary
+// draws at once, so a late answer never pushes a drawn section down.
+// Projects, climbs set, boards and angles
 // have no Profile card yet; each joins this list in the release that draws it,
 // so nobody can switch on a row that shows nothing.
 //
@@ -21,6 +25,7 @@ export const PROFILE_SECTION_IDS = [
   'months',
   'sessions',
   'logbook',
+  'benchmarks',
   'playlists',
   'betaVideos',
 ] as const;
@@ -33,6 +38,7 @@ export const PROFILE_SECTIONS: SectionLayoutSpec<ProfileSectionId> = {
     visible: {
       topSends: true,
       grades: true,
+      benchmarks: true,
       climbingDays: true,
       months: true,
       sessions: true,

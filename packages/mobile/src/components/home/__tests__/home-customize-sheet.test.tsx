@@ -9,7 +9,7 @@ const settings = vi.hoisted(() => ({
   values: new Map<string, unknown>(),
 }));
 const analytics = vi.hoisted(() => ({ trackSettingChanged: vi.fn() }));
-const flags = vi.hoisted(() => ({ logbookImport: false }));
+const flags = vi.hoisted(() => ({ logbookImport: false, profileSummary: false }));
 vi.mock('../../../hooks/use-window-bottom-inset', () => ({ useWindowBottomInset: () => 0 }));
 vi.mock('../../../settings/hooks', async () => {
   const { useCallback, useSyncExternalStore } = await import('react');
@@ -37,6 +37,9 @@ vi.mock('../../../settings/hooks', async () => {
 });
 vi.mock('../../../lib/logbook-import/logbook-import-flag', () => ({
   useLogbookImportOnboardingEnabled: () => flags.logbookImport,
+}));
+vi.mock('../../../providers/feature-flags-provider', () => ({
+  useProfileSummaryEnabled: () => flags.profileSummary,
 }));
 vi.mock('../../../lib/settings-analytics', () => ({ trackSettingChanged: analytics.trackSettingChanged }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn() }));
@@ -155,6 +158,7 @@ function switchLabels(): string[] {
 
 beforeEach(() => {
   flags.logbookImport = false;
+  flags.profileSummary = false;
   settings.values.clear();
   homeSectionsStore.restoreDefaults();
   analytics.trackSettingChanged.mockClear();
@@ -276,5 +280,29 @@ describe('HomeCustomizeSheet', () => {
     expect(result.current.canRestoreDefaults).toBe(true);
     act(() => result.current.restoreDefaults());
     expect(settings.values.get('homeLogbookImportCardShown')).toBe(true);
+  });
+
+  it('offers the year recap after the logbook card, fixed in place, only while profile-summary is on', () => {
+    flags.logbookImport = true;
+    flags.profileSummary = true;
+    const { result } = renderHook(() => useHomeSectionControls());
+    expect(result.current.rows.slice(0, 3).map((row) => [row.id, row.movable])).toEqual([
+      ['logbookImport', false],
+      ['yearRecap', false],
+      ['week', true],
+    ]);
+    expect(result.current.onMove('yearRecap', -1)).toBe(false);
+    act(() => result.current.onVisibleChange('yearRecap', false));
+    expect(settings.values.get('homeYearRecapCardShown')).toBe(false);
+    expect(analytics.trackSettingChanged).toHaveBeenCalledWith('homeScreen', 'yearRecap', false);
+    expect(settings.values.get('homeLogbookImportCardShown')).toBeUndefined();
+    expect(result.current.canShowAll).toBe(true);
+    expect(result.current.canRestoreDefaults).toBe(true);
+    act(() => result.current.showAll());
+    expect(settings.values.get('homeYearRecapCardShown')).toBe(true);
+
+    flags.profileSummary = false;
+    const { result: flagOff } = renderHook(() => useHomeSectionControls());
+    expect(flagOff.current.rows.map((row) => row.id)).not.toContain('yearRecap');
   });
 });

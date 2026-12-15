@@ -1,12 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import {
-  typeDefs,
-  type DirectoryNotice,
-  type GroupedNotification,
-  type NotificationType,
-} from '@boardsesh/shared-schema';
-import { iconMap } from '../../icon-map';
-import { actorSummary, notificationCopy, notificationIconName } from '../notification-copy';
+import type { DirectoryNotice, GroupedNotification, NotificationType } from '@boardsesh/shared-schema';
+import { actorSummary, notificationCopy } from '../notification-copy';
+import { ALL_TYPES } from './notification-types';
 
 // Pure module: no jsdom, no mocks. The table below is the contract against web's
 // `notification-item.tsx`: if either side drifts, the two apps say different things.
@@ -35,19 +30,6 @@ function makeNotification(overrides: Partial<GroupedNotification> = {}): Grouped
   } as GroupedNotification;
 }
 
-/**
- * Every member of the schema's `NotificationType` enum, read off the SDL the
- * backend actually serves rather than retyped here. A hand-written list can only
- * ever agree with itself: the previous version of this file asserted one literal
- * array equalled another, so a type added to the union sailed past both.
- */
-const NOTIFICATION_TYPE_SDL = typeDefs.find((document) => document.includes('enum NotificationType')) ?? '';
-
-const ALL_TYPES = (/enum NotificationType \{([^}]*)\}/.exec(NOTIFICATION_TYPE_SDL)?.[1] ?? '')
-  .split('\n')
-  .map((line) => line.trim())
-  .filter((line) => line.length > 0 && !line.startsWith('#')) as NotificationType[];
-
 describe('notificationCopy', () => {
   // Bare branches — no commentBody, no setterUsername, no gymName. Keys are the
   // exact ones web's getNotificationText returns for the same input.
@@ -58,6 +40,7 @@ describe('notificationCopy', () => {
     ['board_access_requested', 'items.boardAccessRequested'],
     ['board_access_approved', 'items.boardAccessApproved'],
     ['logbook_import_arrived', 'items.logbookImportArrived'],
+    ['year_recap_ready', 'items.yearRecapReady'],
     ['comment_reply', 'items.commentReply'],
     ['comment_on_tick', 'items.commentOnTick'],
     ['comment_on_climb', 'items.commentOnClimbGeneric'],
@@ -517,25 +500,5 @@ describe('actorSummary', () => {
       FALLBACKS,
     );
     expect(summary).toEqual({ kind: 'key', textI18nKey: 'actorSummary.many', params: { first: 'Alex', count: 4 } });
-  });
-});
-
-describe('notificationIconName', () => {
-  it.each(ALL_TYPES)('returns a real iconMap key for %s', (type) => {
-    // A typo here ships a row with no glyph, which no type error would catch.
-    expect(iconMap[notificationIconName(type)]).toBeDefined();
-  });
-
-  it('groups the icons the way web does', () => {
-    expect(notificationIconName('comment_reply')).toBe(notificationIconName('comment_on_climb'));
-    expect(notificationIconName('vote_on_tick')).toBe(notificationIconName('vote_on_comment'));
-    expect(notificationIconName('proposal_created')).toBe(notificationIconName('proposal_vote'));
-    expect(notificationIconName('proposal_on_your_climb')).toBe(notificationIconName('proposal_created'));
-    expect(notificationIconName('new_climb')).toBe(notificationIconName('new_climb_global'));
-    expect(notificationIconName('new_follower')).not.toBe(notificationIconName('gym_claim_approved'));
-  });
-
-  it('falls back to the bell for an unknown type', () => {
-    expect(notificationIconName('something_new' as NotificationType)).toBe('notification');
   });
 });

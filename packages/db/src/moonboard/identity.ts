@@ -32,6 +32,15 @@ export function catalogClimbUuid(problem: { id: number }): string {
   return uuidv5(`moonboard:${problem.id}`, uuidv5.DNS);
 }
 
+/**
+ * The per-angle uuid (`moonboard:{id}:{angle}`) from before climb identity
+ * became angle-agnostic. Older catalogue climbs are reachable only through an
+ * alias in this shape, one per graded angle.
+ */
+export function legacyCatalogClimbUuid(problem: { id: number; angle: number }): string {
+  return uuidv5(`moonboard:${problem.id}:${problem.angle}`, uuidv5.DNS);
+}
+
 export function terminalCanonicalUuid(alias: string, byAlias: ReadonlyMap<string, string>): string | undefined {
   const visited = new Set<string>();
   let current = alias;
@@ -44,6 +53,35 @@ export function terminalCanonicalUuid(alias: string, byAlias: ReadonlyMap<string
     current = next;
   }
   return undefined;
+}
+
+/**
+ * The alias a logbook row or list item reaches its catalogue climb through.
+ * `canonical` is undefined only when the problem id's alias chain loops.
+ */
+export type CatalogueAliasMatch = { canonical: string | undefined; viaAngleAlias: boolean };
+
+/**
+ * Follow the problem id's alias to its canonical climb. An older catalogue
+ * climb has no id alias, only one per graded angle: then the alias for this
+ * `angle`, and never another angle's, is followed instead. A per-angle chain
+ * that loops counts as no alias. The caller still checks the climb exists on
+ * the layout with statistics at the angle.
+ */
+export function resolveCatalogueAlias(
+  problem: { id: number; angle: number | undefined },
+  byAlias: ReadonlyMap<string, string>,
+): CatalogueAliasMatch | undefined {
+  const idAlias = catalogClimbUuid(problem);
+  if (byAlias.has(idAlias)) {
+    return { canonical: terminalCanonicalUuid(idAlias, byAlias), viaAngleAlias: false };
+  }
+  if (problem.angle === undefined) {
+    return undefined;
+  }
+  const angleAlias = legacyCatalogClimbUuid({ id: problem.id, angle: problem.angle });
+  const canonical = byAlias.has(angleAlias) ? terminalCanonicalUuid(angleAlias, byAlias) : undefined;
+  return canonical ? { canonical, viaAngleAlias: true } : undefined;
 }
 
 const difficulties = new Map<string, number>(

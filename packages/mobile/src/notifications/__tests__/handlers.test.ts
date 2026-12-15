@@ -326,7 +326,7 @@ describe('native import notification handlers', () => {
     const { resolveNotificationRoute } = await import('../handlers');
     expect(resolveNotificationRoute(notification({ type: 'logbook_import_arrived', boardType: 'kilter' }))).toEqual({
       path: '/logbook-arrival',
-      params: { board: 'kilter' },
+      params: { board: 'kilter', source: 'push' },
     });
     expect(
       resolveNotificationRoute(notification({ type: 'logbook_import_arrived', boardType: '../settings' })),

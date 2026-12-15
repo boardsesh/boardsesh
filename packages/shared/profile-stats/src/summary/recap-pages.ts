@@ -2,7 +2,8 @@ import type { ProfileGradeRef } from './facts';
 import type { GradePyramidRow } from './grade-pyramid';
 import { monthOfDate } from './month-bucket';
 import type { ProfileMonthEntry } from './month-series';
-import type { ProfileRecap, RecapKind } from './recap';
+import type { ProfileRecap } from './recap';
+import { buildRecapBenchmarks, type RecapBenchmarks, type RecapBenchmarksInput } from './recap-benchmarks';
 import { buildRecapWeeks, busiestRecapDay, type RecapBusiestDay, type RecapWeek } from './recap-weeks';
 import type { ResolvedProfileScope } from './scope';
 import type { ProfileTopSend } from './top-sends';
@@ -11,6 +12,12 @@ import type { ProfileTopSend } from './top-sends';
 // recap, so the pages can never disagree with each other. Volume and
 // consistency lead; the grade is one page, a fact about where the sends sit,
 // never progress. There is no page of one tile per send.
+
+/**
+ * The benchmarks the climber first sent in the story's month or year, in both
+ * stories: the count, the grades finished, three of the climbs.
+ */
+export type RecapBenchmarksPage = { kind: 'benchmarks' } & RecapBenchmarks;
 
 /** The month's days for a calendar or a strip of days: which were climbed, and where today is. */
 export type RecapMonthDays = {
@@ -23,42 +30,31 @@ export type RecapMonthDays = {
 };
 
 export type RecapPage =
-  /**
-   * The title: the month (or "so far"), sends and climbing days. `days` draws the month as a
-   * strip of days under the count; null for a "so far" recap, which tells all time.
-   */
-  | {
-      kind: 'sends';
-      month: string;
-      recapKind: RecapKind;
-      sends: number;
-      climbingDays: number;
-      days: RecapMonthDays | null;
-    }
-  /** Consistency, full recaps only: the month's calendar with the days climbed. */
+  /** The title: the month, its sends and climbing days, over the month as a strip of days. */
+  | { kind: 'sends'; month: string; sends: number; climbingDays: number; days: RecapMonthDays }
+  /** Consistency: the month's calendar with the days climbed. */
   | { kind: 'sessions'; month: string; sessions: number; climbingDays: number; days: RecapMonthDays }
   /** Volume, full recaps only: the month's weeks as bars and its busiest day. */
   | { kind: 'weeks'; month: string; weeks: RecapWeek[]; busiestDay: RecapBusiestDay | null }
-  | { kind: 'topClimb'; recapKind: RecapKind; climb: ProfileTopSend }
+  | { kind: 'topClimb'; climb: ProfileTopSend }
   /** Where the sends sit: the pyramid, the flashes and the hardest send as a plain fact. */
-  | { kind: 'grades'; recapKind: RecapKind; rows: GradePyramidRow[]; flashes: number; hardest: ProfileGradeRef | null }
+  | { kind: 'grades'; rows: GradePyramidRow[]; flashes: number; hardest: ProfileGradeRef | null }
+  | RecapBenchmarksPage
   /**
-   * The closing page: the numbers the share card draws. `shareable` only for a
-   * full recap: the card is the month's, and a "so far" recap tells all time.
+   * The closing page: the numbers the share card draws, short month or full.
    * The card filters by board type only, so a recap narrowed to one layout is
-   * not shareable either.
+   * not shareable.
    */
   | {
       kind: 'share';
       month: string;
-      recapKind: RecapKind;
       sends: number;
       climbingDays: number;
       sessions: number;
       flashes: number;
       hardest: ProfileGradeRef | null;
-      /** The month's calendar for the closing card, as the share image draws it; null for "so far". */
-      days: RecapMonthDays | null;
+      /** The month's calendar for the closing card, as the share image draws it. */
+      days: RecapMonthDays;
       boardType: string | null;
       layoutId: number | null;
       shareable: boolean;
@@ -91,43 +87,52 @@ function monthDaysOf(recap: ProfileRecap, summary: RecapPagesSummary, today: str
 }
 
 /**
- * A full recap: sends, sessions, weeks, top climb, grades, share. A "so far"
- * recap tells all time, which has no month calendar or weeks: sends, top
- * climb, grades, share. A page with nothing to show is dropped (no grades page
- * when every send is ungraded). No recap, no pages. `today` is the viewer's
- * local date (`YYYY-MM-DD`): in a month still running, the weeks and days after
- * it are drawn as still to come.
+ * A full recap: sends, sessions, weeks, top climb, grades, benchmarks, share. A
+ * short one (under RECAP_MIN_SENDS sends) is the same month without the weeks,
+ * whose bars say little about a handful of sends. A page with nothing to show is
+ * dropped: no grades page when every send is ungraded, nor for a single graded
+ * send, where "most of your sends" would describe one climb the top climb page
+ * already shows; no benchmarks page without a benchmark first sent in the month
+ * (`benchmarks` is the month's `profileBenchmarks` answer, null when it never
+ * came). No recap, no pages. `today` is the viewer's local date (`YYYY-MM-DD`):
+ * in a month still running, the weeks and days after it are drawn as still to come.
  */
-export function buildRecapPages(recap: ProfileRecap | null, summary: RecapPagesSummary, today: string): RecapPage[] {
+export function buildRecapPages(
+  recap: ProfileRecap | null,
+  summary: RecapPagesSummary,
+  today: string,
+  benchmarks: RecapBenchmarksInput | null = null,
+): RecapPage[] {
   if (!recap || recap.totals.sends === 0) {
     return [];
   }
-  const { totals, month, kind: recapKind } = recap;
-  const days = recapKind === 'full' ? monthDaysOf(recap, summary, today) : null;
+  const { totals, month } = recap;
+  const days = monthDaysOf(recap, summary, today);
   const pages: RecapPage[] = [
-    { kind: 'sends', month, recapKind, sends: totals.sends, climbingDays: totals.climbingDays, days },
+    { kind: 'sends', month, sends: totals.sends, climbingDays: totals.climbingDays, days },
+    { kind: 'sessions', month, sessions: totals.sessions, climbingDays: totals.climbingDays, days },
   ];
-  if (days) {
-    pages.push(
-      { kind: 'sessions', month, sessions: totals.sessions, climbingDays: totals.climbingDays, days },
-      {
-        kind: 'weeks',
-        month,
-        weeks: buildRecapWeeks(month, recap.sessions, today),
-        busiestDay: busiestRecapDay(recap.sessions),
-      },
-    );
+  if (recap.kind === 'full') {
+    pages.push({
+      kind: 'weeks',
+      month,
+      weeks: buildRecapWeeks(month, recap.sessions, today),
+      busiestDay: busiestRecapDay(recap.sessions),
+    });
   }
   if (recap.topSend) {
-    pages.push({ kind: 'topClimb', recapKind, climb: recap.topSend });
+    pages.push({ kind: 'topClimb', climb: recap.topSend });
   }
-  if (recap.grades.length > 0) {
-    pages.push({ kind: 'grades', recapKind, rows: recap.grades, flashes: totals.flashes, hardest: totals.hardest });
+  if (recap.grades.reduce((graded, row) => graded + row.sends, 0) > 1) {
+    pages.push({ kind: 'grades', rows: recap.grades, flashes: totals.flashes, hardest: totals.hardest });
+  }
+  const benchmarksPage = buildRecapBenchmarks(benchmarks, { kind: 'month', month });
+  if (benchmarksPage) {
+    pages.push({ kind: 'benchmarks', ...benchmarksPage });
   }
   pages.push({
     kind: 'share',
     month,
-    recapKind,
     sends: totals.sends,
     climbingDays: totals.climbingDays,
     sessions: totals.sessions,
@@ -137,7 +142,7 @@ export function buildRecapPages(recap: ProfileRecap | null, summary: RecapPagesS
     boardType: summary.scope.boardType,
     layoutId: summary.scope.layoutId,
     // The share card reads one board type, never a layout: a layout's numbers would not match it.
-    shareable: recapKind === 'full' && summary.scope.layoutId === null,
+    shareable: summary.scope.layoutId === null,
   });
   return pages;
 }

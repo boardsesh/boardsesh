@@ -1,5 +1,5 @@
 import type postgres from 'postgres';
-import { catalogClimbUuid, HOLDSETUP_TO_LAYOUT, terminalCanonicalUuid } from './identity.js';
+import { HOLDSETUP_TO_LAYOUT, resolveCatalogueAlias } from './identity.js';
 import { MoonBoardLogbookNeedsAttention } from './errors.js';
 import type { MoonLogRow } from './types.js';
 
@@ -14,6 +14,13 @@ export type WaitingLogRow = { row: MoonLogRow; canonical?: string };
  * Join each logbook row to its canonical Boardsesh climb: the problem id's
  * catalogue uuid, followed through `board_climb_aliases`, which must exist on
  * the hold setup's layout with statistics at the row's angle.
+ *
+ * An older catalogue climb may have no alias for the problem id, only the
+ * per-angle alias for each angle it was graded at. When the problem id has no
+ * alias, the row's own angle's alias is followed instead, under the same
+ * layout and angle check. Another angle's alias is never tried, and a
+ * per-angle chain that loops or a climb that fails the check is a gap, as the
+ * missing alias was before.
  *
  * A row the catalogue cannot place yet (no alias for the problem, or no climb on
  * that layout and angle) is left out rather than holding the job. The caller
@@ -30,18 +37,22 @@ export async function resolveCatalogueClimbs(
   const unresolved = new Set<number>();
   const waiting: WaitingLogRow[] = [];
   const joined: ResolvedLogRow[] = [];
+  // Ordinals in `joined` placed through the per-angle alias.
+  const perAngle = new Set<number>();
   for (const row of pending) {
-    const alias = catalogClimbUuid({ id: row.problemId });
-    if (!byAlias.has(alias)) {
+    const match = resolveCatalogueAlias({ id: row.problemId, angle: row.angle }, byAlias);
+    if (!match) {
       unresolved.add(row.problemId);
       waiting.push({ row });
       continue;
     }
-    const canonical = terminalCanonicalUuid(alias, byAlias);
-    if (!canonical) {
+    if (!match.canonical) {
       throw new MoonBoardLogbookNeedsAttention('A catalogue alias chain does not end');
     }
-    joined.push({ row, canonical });
+    if (match.viaAngleAlias) {
+      perAngle.add(joined.length);
+    }
+    joined.push({ row, canonical: match.canonical });
   }
   let resolved = joined;
   if (joined.length) {
@@ -64,7 +75,8 @@ export async function resolveCatalogueClimbs(
     resolved = joined.filter((entry, ordinal) => {
       if (skipped.has(ordinal)) {
         unresolved.add(entry.row.problemId);
-        waiting.push(entry);
+        // A per-angle climb that fails the check waits as if it had no alias.
+        waiting.push(perAngle.has(ordinal) ? { row: entry.row } : entry);
         return false;
       }
       return true;

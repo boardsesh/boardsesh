@@ -21,6 +21,7 @@ import {
   RECOMPUTE_VOTE_GRADE_GRANTS,
   ROUTINE_PROVIDER_EXTRA_GRANTS,
 } from './provider-sync-grants';
+import { LOGBOOK_ARRIVAL_SWEEP_QUEUE, PUSH_SWEEP_QUEUE_OPTIONS, YEAR_RECAP_PUSH_QUEUE } from './push-sweep-queues';
 
 /**
  * The backend's daily popular-board-configs refresh (and the refresh a reader's
@@ -176,12 +177,7 @@ const DIRECTORY_REPORT_SWEEP_QUEUE_OPTIONS = {
   retryDelay: 300,
 } as const;
 
-/**
- * The backend's five-minute logbook arrival sweep (services/logbook-import/arrival-sweep.ts),
- * which sends "Your {Brand} logbook is in" once per climber and brand. Exclusive like the
- * sweeps above; the next run covers anything a failed one left.
- */
-export const LOGBOOK_ARRIVAL_SWEEP_QUEUE = 'logbook-arrival-sweep';
+export { LOGBOOK_ARRIVAL_SWEEP_QUEUE, YEAR_RECAP_PUSH_QUEUE } from './push-sweep-queues';
 
 export type TablePrivilege = 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE';
 
@@ -966,7 +962,8 @@ export async function initializeJobQueueSchema(
     for (const [queue, options] of [
       [PARTNER_OAUTH_SWEEP_QUEUE, PARTNER_OAUTH_SWEEP_QUEUE_OPTIONS],
       [DIRECTORY_REPORT_SWEEP_QUEUE, DIRECTORY_REPORT_SWEEP_QUEUE_OPTIONS],
-      [LOGBOOK_ARRIVAL_SWEEP_QUEUE, { policy: 'exclusive', expireInSeconds: 240, retryLimit: 1, retryDelay: 60 }],
+      [LOGBOOK_ARRIVAL_SWEEP_QUEUE, PUSH_SWEEP_QUEUE_OPTIONS],
+      [YEAR_RECAP_PUSH_QUEUE, PUSH_SWEEP_QUEUE_OPTIONS],
       [PARTNER_CONNECTION_NOTICES_QUEUE, PARTNER_CONNECTION_NOTICES_OPTIONS],
     ] as const) {
       await boss.createQueue(queue, { partition: false, ...options });
