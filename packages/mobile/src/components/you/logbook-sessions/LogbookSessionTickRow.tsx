@@ -11,6 +11,7 @@ import { getLayoutDisplayName, parseTickTime } from '@boardsesh/profile-stats';
 import { memo, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { StyleProp, ViewStyle } from 'react-native';
+import { useBoardseshGradesActive } from '../../../hooks/use-display-grade';
 import { useGradeFormat } from '../../../hooks/use-grade-format';
 import { renderBoardToPlaylistConfig } from '../../../lib/playlists/board-details-for-playlist';
 import { tickToClimb } from '../../../lib/tick-to-climb';
@@ -20,7 +21,8 @@ import { ClimbListItemContent } from '../../ClimbListItemContent';
 import { SessionHistoryRowView } from '../../session/SessionHistoryRowView';
 import { logbookAttemptsText } from '../logbook-attempts-label';
 import { LogbookSwipeShell } from '../LogbookSwipeShell';
-import { gradeBadgeColor } from '../profile-chart-colors';
+import { resolveLogbookTickGrade } from '../logbook-tick-grade';
+import { LOGBOOK_TICK_ROW_LEAVES, LogbookTickGradeProvider } from './logbook-tick-row-leaves';
 
 export type LogbookSessionTickRowProps = {
   ascent: AscentFeedItem;
@@ -44,7 +46,8 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
   onDeleteRequest,
 }: LogbookSessionTickRowProps) {
   const { t, i18n } = useTranslation('you');
-  const { formatGrade } = useGradeFormat();
+  const { formatGrade, formatGradeByDifficultyId } = useGradeFormat();
+  const boardseshActive = useBoardseshGradesActive();
   const menuTarget = useMemo(() => onOpenActions?.(ascent) ?? null, [onOpenActions, ascent]);
   const menu = useClimbMenu(menuTarget);
   // The climb row shows the climber's grade, else the crowd's.
@@ -70,9 +73,16 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
   const boardAngleLabel = `${getLayoutDisplayName(ascent.boardType, ascent.layoutId)} · ${angleLabel}`;
   // The angle leads the detail line: the climb row shows no angle of its own.
   const climbDetailParts = [angleLabel, ...detailParts];
-  const rawGradeLabel = ascent.difficultyName ?? ascent.consensusDifficultyName;
-  const gradeLabel = formatGrade(rawGradeLabel, ascent.boardType) ?? rawGradeLabel;
-  const gradeColor = rawGradeLabel ? gradeBadgeColor(rawGradeLabel) : undefined;
+  // The grade this ascent carries, as the flat Logbook row shows it. The climb
+  // row's leaves draw it, never the live stats or the viewer's own grade.
+  const { gradeLabel, gradeColor, consensusGradeLabel } = resolveLogbookTickGrade(ascent, boardseshActive, {
+    formatGrade,
+    formatGradeByDifficultyId,
+  });
+  const tickGrade = useMemo(
+    () => ({ gradeLabel, gradeColor, consensusGradeLabel }),
+    [gradeLabel, gradeColor, consensusGradeLabel],
+  );
 
   const resolveStatusA11y = () => {
     if (ascent.status === 'flash') {
@@ -122,16 +132,19 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
       }}
       climbContent={
         climb && boardConfig ? (
-          <ClimbListItemContent
-            climb={climb}
-            boardName={boardConfig.boardName}
-            layoutId={boardConfig.layoutId}
-            sizeId={boardConfig.sizeId}
-            setIds={boardConfig.setIds.join(',')}
-            angle={ascent.angle}
-            subtitleDetailParts={climbDetailParts}
-            showAscentStatus={false}
-          />
+          <LogbookTickGradeProvider value={tickGrade}>
+            <ClimbListItemContent
+              climb={climb}
+              boardName={boardConfig.boardName}
+              layoutId={boardConfig.layoutId}
+              sizeId={boardConfig.sizeId}
+              setIds={boardConfig.setIds.join(',')}
+              angle={ascent.angle}
+              subtitleDetailParts={climbDetailParts}
+              showAscentStatus={false}
+              leaves={LOGBOOK_TICK_ROW_LEAVES}
+            />
+          </LogbookTickGradeProvider>
         ) : undefined
       }
     />

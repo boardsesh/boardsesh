@@ -1,16 +1,9 @@
-import { DEFAULT_GRADE_COLOR, getGradeColor } from '@boardsesh/board-constants/grade-colors';
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
-import {
-  consensusDeltaDirection,
-  deriveLogbookGradeDisplay,
-  logbookNoteIsVisible,
-  normalizeLogbookQuality,
-} from '@boardsesh/logbook';
+import { logbookNoteIsVisible, normalizeLogbookQuality } from '@boardsesh/logbook';
 import { getLayoutDisplayName, parseTickTime } from '@boardsesh/profile-stats';
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { clampDifficultyId, getBoulderGradeById, resolveCrowdDifficultyId } from '../../lib/boardsesh-grade-display';
 import { renderBoardToPlaylistConfig } from '../../lib/playlists/board-details-for-playlist';
 import type { ClimbActionsTarget } from '../../providers/drawer-host-provider';
 import { useTheme } from '../../providers/theme-provider';
@@ -22,6 +15,7 @@ import { type IconName } from '../icon-map';
 import { Text } from '../Text';
 import { logbookAttemptsText } from './logbook-attempts-label';
 import { LogbookSwipeShell } from './LogbookSwipeShell';
+import { resolveLogbookTickGrade } from './logbook-tick-grade';
 
 export type LogbookRowViewProps = {
   menu: ReturnType<typeof useClimbMenu>;
@@ -112,38 +106,11 @@ export const LogbookRowView = memo(function LogbookRowView({
   // (their own, or the crowd grade when they never graded it — marked with the
   // `people` glyph). The crowd grade shows as a small secondary only when it
   // disagrees, with an arrow for the direction of the disagreement.
-  //
-  // A climber's OWN logged grade (`ascent.difficulty`) always wins; the crowd
-  // side is the only thing the app-wide "Show Boardsesh grades" toggle swaps —
-  // the Boardsesh grade replaces the legacy community consensus as the crowd
-  // grade when it's active, present and trusted (see resolveCrowdDifficultyId).
-  const crowdDifficulty = resolveCrowdDifficultyId(ascent, boardseshActive);
-  const { showConsensusSecondary, gradeIsConsensus } = deriveLogbookGradeDisplay(ascent.difficulty, crowdDifficulty);
-  const rawGradeLabel = ascent.difficultyName ?? ascent.consensusDifficultyName;
-  const bigGradeDifficulty = ascent.difficulty ?? crowdDifficulty;
-  // Each row formats on its own ascent's board: the logbook mixes boards, and
-  // MoonBoard converts Font to V differently.
-  const gradeLabel =
-    formatGradeByDifficultyId(bigGradeDifficulty, ascent.boardType) ??
-    formatGrade(rawGradeLabel, ascent.boardType) ??
-    rawGradeLabel;
-  // Colour the big grade to match the value actually shown: when the row is
-  // showing a crowd grade (Boardsesh grade when active), colour it from that
-  // grade's own difficulty bucket rather than the legacy consensus name; the
-  // climber's own logged-grade colour path is untouched.
-  const gradeColorName =
-    gradeIsConsensus && crowdDifficulty != null
-      ? (getBoulderGradeById(clampDifficultyId(crowdDifficulty), ascent.boardType)?.difficulty_name ?? rawGradeLabel)
-      : rawGradeLabel;
-  const gradeColor = gradeColorName ? (getGradeColor(gradeColorName) ?? DEFAULT_GRADE_COLOR) : DEFAULT_GRADE_COLOR;
-  const consensusGradeLabel = showConsensusSecondary
-    ? (formatGradeByDifficultyId(crowdDifficulty, ascent.boardType) ??
-      formatGrade(ascent.consensusDifficultyName, ascent.boardType) ??
-      ascent.consensusDifficultyName)
-    : null;
-  // 'up' = you found it harder than the crowd. Informational, not a warning —
-  // the sub-line renders in secondaryLabel, never an alert tone.
-  const deltaDirection = showConsensusSecondary ? consensusDeltaDirection(ascent.difficulty, crowdDifficulty) : null;
+  const { gradeLabel, gradeColor, gradeIsConsensus, consensusGradeLabel, deltaDirection } = resolveLogbookTickGrade(
+    ascent,
+    boardseshActive,
+    { formatGrade, formatGradeByDifficultyId },
+  );
 
   // --- Meta line parts (review data — the climber's own record, not the
   // crowd's). Board+angle always renders: with no thumbnail it is the only
