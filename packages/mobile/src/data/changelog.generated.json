@@ -1,6 +1,14 @@
 {
-  "generatedAt": "2026-12-15T07:03:33.758Z",
+  "generatedAt": "2026-12-15T08:03:37.762Z",
   "entries": [
+    {
+      "prNumber": 8784,
+      "category": "fixed",
+      "title": "Pick a month on your Profile and its recap is that month, even a quiet one",
+      "mergedAt": "2026-12-15T07:58:55Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8784",
+      "body": "Short months get a recap you can share too"
+    },
     {
       "prNumber": 8768,
       "category": "new",
