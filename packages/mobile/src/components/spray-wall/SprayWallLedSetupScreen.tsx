@@ -17,7 +17,7 @@ import {
   moveTnutLedLinks,
   pruneTnutLedLinks,
   migrateHoldLedLinksToTnuts,
-  migrateTnutLayoutColumns,
+  sprayLedLayoutForPhoto,
   createWiring,
   ledPairs,
   rowMajorLedIndices,
@@ -279,10 +279,10 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
   const scrollRef = useRef<ScrollViewInstance>(null);
   const keyboardScroll = useAndroidKeyboardScroll(scrollRef, keyboardHeight, headerHeight + spacing[4]);
   const matchingSaved = useMemo(
-    () => (loaded.saved?.photoKey === loaded.photoKey ? migrateTnutLayoutColumns(loaded.saved) : null),
+    () => sprayLedLayoutForPhoto(loaded.saved, loaded.photoKey),
     [loaded.saved, loaded.photoKey],
   );
-  const [photoChanged, setPhotoChanged] = useState(Boolean(loaded.saved && !matchingSaved));
+  const [photoChanged, setPhotoChanged] = useState(Boolean(loaded.saved && loaded.saved.photoKey !== loaded.photoKey));
   const [layout, setLayout] = useState<TnutLayout>(() => {
     const initial = matchingSaved ?? defaultLayout(loaded.photoKey);
     return initial.ledPositions

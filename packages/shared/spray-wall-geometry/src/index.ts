@@ -179,3 +179,9 @@ export {
   type CableDirection,
   type CableStartCorner,
 } from './led-layout';
+export {
+  carryResetLedLayout,
+  sprayLedCalibrationKey,
+  sprayLedLayoutForPhoto,
+  SPRAY_LED_RESET_REVIEW_KEY,
+} from './reset-led-layout';
