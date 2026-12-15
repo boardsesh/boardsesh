@@ -1,6 +1,49 @@
 {
-  "generatedAt": "2026-12-15T08:03:37.762Z",
+  "generatedAt": "2026-12-15T11:11:55.856Z",
   "entries": [
+    {
+      "prNumber": 8802,
+      "category": "new",
+      "title": "Your year recap now shows the board you climbed most, with each board's share of your sends.",
+      "mergedAt": "2026-12-15T11:07:02Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8802"
+    },
+    {
+      "prNumber": 8750,
+      "category": "new",
+      "title": "Ticks imported from a MoonBoard variant, like \"No kickboard\", say which version you climbed, including ticks you had already logged in Boardsesh",
+      "mergedAt": "2026-12-15T10:46:24Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8750"
+    },
+    {
+      "prNumber": 8797,
+      "category": "fixed",
+      "title": "Fixes made in the Kilter or Tension app keep reaching your Boardsesh logbook after your climbs get grouped into sessions",
+      "mergedAt": "2026-12-15T10:30:45Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8797"
+    },
+    {
+      "prNumber": 8749,
+      "category": "new",
+      "title": "MoonBoard problems set without the kickboard now land on their matching climb when you import your logbook",
+      "mergedAt": "2026-12-15T09:22:27Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8749"
+    },
+    {
+      "prNumber": 8770,
+      "category": "fixed",
+      "title": "More of your MoonBoard logbook comes across, including ticks on older problems.",
+      "mergedAt": "2026-12-15T09:07:36Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8770"
+    },
+    {
+      "prNumber": 8795,
+      "category": "new",
+      "title": "Your month and year recaps now count the benchmarks you sent for the first time",
+      "mergedAt": "2026-12-15T09:01:24Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8795",
+      "body": "See every grade you finished, like every V4 benchmark on your board, with the climbs drawn on the wall"
+    },
     {
       "prNumber": 8784,
       "category": "fixed",
