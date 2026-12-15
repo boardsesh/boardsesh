@@ -6,6 +6,7 @@ import {
   boardClimbRatings as opinions,
   type NewBoardClimbRating,
 } from '../../schema/boards/unified';
+import { resolvedAliasUuid } from '../aliases';
 import { validDifficulties } from './legacy';
 import { climbOpinionWritesEnabled } from '../climb-opinion-rollout';
 import { buildClimbOpinionValues, climbOpinionConflict, withdrawClimbOpinionIfNoTicks } from './index';
@@ -45,11 +46,14 @@ export async function syncImportedTickOpinions(
   }
   const origin = source === 'moonboard_csv' ? 'moonboard_import' : source;
   const moon = origin === 'moonboard_import';
+  const target = moon ? resolvedAliasUuid : aliases.canonicalUuid;
   const changed: { boardType: string; climbUuid: string; angle: number }[] = [];
   for (let start = 0; start < ids.length; start += 500) {
     const rows = await tx
       .select({
-        climbUuid: sql<string>`COALESCE(${aliases.canonicalUuid}, ${ticks.climbUuid})`,
+        climbUuid: sql<
+          string | null
+        >`CASE WHEN ${aliases.aliasUuid} IS NULL THEN ${ticks.climbUuid} ELSE ${target} END`,
         angle: ticks.angle,
         status: ticks.status,
         origin: ticks.origin,
@@ -78,8 +82,12 @@ export async function syncImportedTickOpinions(
       )
       .orderBy(asc(ticks.climbedAt), asc(ticks.uuid));
     const batch = new Map<string, NewBoardClimbRating>();
-    for (const { quality, difficulty, decidedAt, ...tick } of rows) {
+    for (const { quality, difficulty, decidedAt, climbUuid, ...tick } of rows) {
+      if (!climbUuid) {
+        continue;
+      }
       const patch = buildClimbOpinionValues({
+        climbUuid,
         ...tick,
         userId,
         boardType,
@@ -92,7 +100,7 @@ export async function syncImportedTickOpinions(
       if (!patch.ratingUpdatedAt && !patch.difficultyUpdatedAt) {
         continue;
       }
-      const key = JSON.stringify([tick.climbUuid, tick.angle]);
+      const key = JSON.stringify([climbUuid, tick.angle]);
       batch.set(key, { ...batch.get(key), ...patch });
     }
     if (batch.size) {
@@ -111,7 +119,7 @@ export async function syncImportedTickOpinions(
   for (let start = 0; start < vacated.length; start += 500) {
     const batch = vacated.slice(start, start + 500);
     const linked = await tx
-      .select({ alias: aliases.aliasUuid, canonical: aliases.canonicalUuid })
+      .select({ alias: aliases.aliasUuid, canonical: target })
       .from(aliases)
       .where(
         and(
@@ -124,7 +132,11 @@ export async function syncImportedTickOpinions(
       );
     const canonical = new Map(linked.map((row) => [row.alias, row.canonical]));
     for (const previous of batch) {
-      const climbUuid = canonical.get(previous.climbUuid) ?? previous.climbUuid;
+      const targetUuid = canonical.get(previous.climbUuid);
+      if (targetUuid === null) {
+        continue;
+      }
+      const climbUuid = targetUuid ?? previous.climbUuid;
       const identity = JSON.stringify([climbUuid, previous.angle]);
       if (seen.has(identity)) {
         continue;

@@ -13,6 +13,7 @@ import {
 import { acquireUserTickMutationLock } from '../ticks/user-tick-mutation-lock';
 import { conflictSetEntries } from '../util/conflict-guard';
 import { rowsOf } from '../util/rows';
+import { climbAliasTarget } from '../aliases';
 import { climbOpinionConflict } from './index';
 import { validDifficulties, hasLegacySourceTime, hasLegacyMoonRating } from './legacy';
 
@@ -39,28 +40,14 @@ export type BackfillOptions = {
   checkpoint?: (lastUserId: string, counts: BackfillCounts) => void;
 };
 
-// MoonBoard's old per-angle ID can point to another retired ID. Follow the
-// same chain as the catalogue importer for every historical source. UNION
-// stops a cycle at its first repeated ID. Only a terminal ID (including a
-// self-alias) qualifies, so a loop cannot receive votes. Other boards keep
-// their ordinary direct lookup.
+// A missing alias keeps the original ID (possibly a missing receipt tick).
+// A known alias that has no terminal climb cannot receive a historical vote.
 function historyAlias(board: SQL, climb: SQL): SQL {
+  const target = climbAliasTarget(sql`direct.board_type`, sql`direct.alias_uuid`, sql`direct.canonical_uuid`);
   return sql`
     LEFT JOIN board_climb_aliases direct ON direct.board_type = ${board} AND direct.alias_uuid = ${climb}
-    JOIN LATERAL (
-      WITH RECURSIVE path(uuid) AS (
-        SELECT COALESCE(direct.canonical_uuid, ${climb})
-        UNION
-        SELECT next_id.canonical_uuid FROM path p
-        JOIN board_climb_aliases next_id ON next_id.board_type = 'moonboard' AND next_id.alias_uuid = p.uuid
-        WHERE direct.board_type = 'moonboard' AND next_id.canonical_uuid <> p.uuid
-      )
-      SELECT p.uuid AS canonical_uuid FROM path p
-      WHERE direct.board_type IS DISTINCT FROM 'moonboard' OR NOT EXISTS (
-        SELECT 1 FROM board_climb_aliases next_id
-        WHERE next_id.board_type = 'moonboard' AND next_id.alias_uuid = p.uuid AND next_id.canonical_uuid <> p.uuid
-      )
-    ) a ON true`;
+    JOIN LATERAL (SELECT CASE WHEN direct.alias_uuid IS NULL THEN ${climb} ELSE ${target} END AS canonical_uuid) a
+      ON direct.alias_uuid IS NULL OR a.canonical_uuid IS NOT NULL`;
 }
 
 // Rank each field independently. An attempt, send and flash are equally

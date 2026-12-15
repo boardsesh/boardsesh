@@ -176,6 +176,17 @@ export async function hasRemainingClimbTick(tx: Pick<OpinionTransaction, 'select
     .select({ uuid: boardClimbAliases.aliasUuid })
     .from(boardClimbAliases)
     .where(and(eq(boardClimbAliases.boardType, key.boardType), eq(boardClimbAliases.canonicalUuid, key.climbUuid)));
+  // Traverse backwards from the root once, using the canonical index.
+  // UNION also makes self-aliases and corrupt cycles finite.
+  const family =
+    key.boardType === 'moonboard'
+      ? sql`(WITH RECURSIVE family(uuid) AS (
+        SELECT ${key.climbUuid}::text
+        UNION
+        SELECT a.alias_uuid FROM family f JOIN board_climb_aliases a
+          ON a.board_type = 'moonboard' AND a.canonical_uuid = f.uuid
+      ) SELECT uuid FROM family)`
+      : aliases;
   const [remaining] = await tx
     .select({ id: boardseshTicks.id })
     .from(boardseshTicks)
@@ -183,7 +194,7 @@ export async function hasRemainingClimbTick(tx: Pick<OpinionTransaction, 'select
       and(
         eq(boardseshTicks.userId, key.userId),
         eq(boardseshTicks.boardType, key.boardType),
-        or(eq(boardseshTicks.climbUuid, key.climbUuid), inArray(boardseshTicks.climbUuid, aliases)),
+        or(eq(boardseshTicks.climbUuid, key.climbUuid), inArray(boardseshTicks.climbUuid, family)),
         eq(boardseshTicks.angle, key.angle),
         isNull(boardseshTicks.kilterDetachedAt),
       ),

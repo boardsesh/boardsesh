@@ -7,7 +7,7 @@ import {
   climbOpinionReadsEnabled,
   markClimbStatsRecomputePending,
   pinnedCommunityGradeSql,
-  resolveCanonicalClimbUuid,
+  findCanonicalClimbUuid,
   upsertClimbOpinion,
   withdrawClimbOpinionIfNoTicks,
 } from '@boardsesh/db/queries';
@@ -141,17 +141,17 @@ export async function reconcileTickOpinions(
 ): Promise<TickKey[]> {
   const enabled = climbOpinionWritesEnabled();
   const aliases = new Map<string, string>();
-  const canonical = async ({ userId, boardType, climbUuid, angle }: TickKey): Promise<TickKey> => ({
-    userId,
-    boardType,
-    angle,
-    climbUuid: enabled ? await resolveCanonicalClimbUuid(tx, boardType, climbUuid, aliases) : climbUuid,
-  });
+  const canonical = async ({ userId, boardType, climbUuid, angle }: TickKey): Promise<TickKey | null> => {
+    const target = enabled ? await findCanonicalClimbUuid(tx, boardType, climbUuid, aliases) : climbUuid;
+    return target === null ? null : { userId, boardType, angle, climbUuid: target };
+  };
   const identity = (key: TickKey) => JSON.stringify([key.userId, key.boardType, key.climbUuid, key.angle]);
   const affected = new Map<string, TickKey>();
   for (const tick of previous) {
     const key = await canonical(tick);
-    affected.set(identity(key), key);
+    if (key) {
+      affected.set(identity(key), key);
+    }
   }
   const destination = edit && (await canonical(edit.tick));
   if (enabled) {

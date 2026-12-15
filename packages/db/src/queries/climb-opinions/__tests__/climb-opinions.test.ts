@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { sql } from 'drizzle-orm';
 import { boardClimbRatings } from '../../../schema/boards/unified';
 import { buildClimbOpinionValues, upsertClimbOpinion, withdrawClimbOpinionIfNoTicks } from '../index';
-import { inOpinionFixture, key } from './opinion-fixture';
+import { syncImportedTickOpinions } from '../import-ticks';
+import { inOpinionFixture, key, withHistory } from './opinion-fixture';
 
 const first = new Date('2026-01-01T00:00:00Z');
 const second = new Date('2026-01-02T00:00:00Z');
@@ -148,4 +149,25 @@ void test('legacy stars never move the withdrawal clock of an absent grade', loc
     assert.deepEqual(withdrawn.ratingUpdatedAt, second);
     assert.deepEqual(withdrawn.difficultyUpdatedAt, first);
   }, true);
+});
+
+void test('MoonBoard imports and moves share the terminal vote and skip alias loops', local, async () => {
+  await withHistory(async (tx) => {
+    await tx.execute(sql`INSERT INTO board_climb_aliases VALUES
+      ('moonboard','oldest','old'),('moonboard','old','problem'),('moonboard','problem','problem'),
+      ('moonboard','a','b'),('moonboard','b','a')`);
+    await tx.execute(sql`INSERT INTO boardsesh_ticks(uuid,board_type,climb_uuid,origin,quality,difficulty,climbed_at)
+      VALUES ('rated','moonboard','oldest','moonboard_import',4,17,'2025-01-03'),
+             ('loop','moonboard','a','moonboard_import',2,20,'2025-01-04')`);
+    const root = { boardType: 'moonboard', climbUuid: 'problem', angle: 40 };
+    const apply = (previous: { climbUuid: string; angle: number }[]) =>
+      syncImportedTickOpinions(tx, key.userId, 'moonboard', 'moonboard_import', ['rated', 'loop'], previous);
+    assert.deepEqual(await apply([]), [root]);
+    const [vote] = await tx.select().from(boardClimbRatings);
+    assert.deepEqual([vote.rating, vote.difficulty], [4, 17]);
+    await tx.execute(sql`UPDATE boardsesh_ticks SET angle = 25 WHERE uuid='rated'`);
+    assert.deepEqual(await apply([{ climbUuid: 'oldest', angle: 40 }]), [{ ...root, angle: 25 }, root]);
+    const [moved, withdrawn] = await tx.select().from(boardClimbRatings).orderBy(boardClimbRatings.angle);
+    assert.deepEqual([moved.rating, moved.difficulty, withdrawn.rating, withdrawn.difficulty], [4, 17, null, null]);
+  });
 });
