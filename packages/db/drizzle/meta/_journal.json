@@ -2605,6 +2605,13 @@
       "when": 1797280406655,
       "tag": "0371_moonboard_dedup_alias_repair",
       "breakpoints": true
+    },
+    {
+      "idx": 372,
+      "version": "7",
+      "when": 1797301152829,
+      "tag": "0372_worker_monitoring",
+      "breakpoints": true
     }
   ]
 }

@@ -176,6 +176,7 @@ function jsonResponse(body: unknown): Response {
  */
 export function stubAuroraApi(options: {
   pages: Array<Record<string, unknown>>;
+  login?: () => Response;
   onRequest?: (kind: 'login' | 'sync', index: number) => void | Promise<void>;
 }) {
   let syncIndex = 0;
@@ -201,7 +202,7 @@ export function stubAuroraApi(options: {
       requests.push('login');
       await options.onRequest?.('login', 0);
       rejectIfAborted();
-      return jsonResponse({ session: { token: 'aurora-session-token', user_id: AURORA_USER_ID } });
+      return options.login?.() ?? jsonResponse({ session: { token: 'aurora-session-token', user_id: AURORA_USER_ID } });
     }
     if (url.endsWith('/sync')) {
       const index = syncIndex++;

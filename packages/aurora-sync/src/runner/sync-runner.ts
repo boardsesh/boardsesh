@@ -123,12 +123,14 @@ const SYNC_HEALTH_SUMMARY_COOLDOWN_MS = 60 * 60 * 1000;
 export class CredentialSyncError extends Error {
   readonly syncStatus: string;
   readonly quarantined: boolean;
+  readonly invalidCredentials: boolean;
 
-  constructor(message: string, options: { syncStatus: string; quarantined: boolean }) {
+  constructor(message: string, options: { syncStatus: string; quarantined: boolean; invalidCredentials?: boolean }) {
     super(message);
     this.name = 'CredentialSyncError';
     this.syncStatus = options.syncStatus;
     this.quarantined = options.quarantined;
+    this.invalidCredentials = options.invalidCredentials ?? false;
   }
 }
 
@@ -381,7 +383,7 @@ export class SyncRunner {
         throw error;
       }
       const errorMsg = error instanceof Error ? error.message : 'Unknown error';
-      await this.recordSyncFailure(cred, errorMsg);
+      await this.recordSyncFailure(cred, errorMsg, error);
       this.handleError(error instanceof Error ? error : new Error(errorMsg), this.buildErrorContext(cred, error));
       this.log(`[SyncRunner] ✗ Failed to sync user ${cred.userId} for ${cred.boardType}: ${errorMsg}`);
       const resolved = error instanceof CredentialSyncError ? error : null;
@@ -428,8 +430,17 @@ export class SyncRunner {
    * counter is incremented in SQL so it is correct even if two paths update the
    * row in one cycle (e.g. recordInvalidCredentialFailure + this).
    */
-  private async recordSyncFailure(cred: CredentialRecord, errorMsg: string): Promise<void> {
-    await this.writeCredential((db) => recordAuroraSyncFailure(db, cred, errorMsg));
+  private async recordSyncFailure(cred: CredentialRecord, errorMsg: string, error?: unknown): Promise<void> {
+    await this.writeCredential(async (db) => {
+      await recordAuroraSyncFailure(db, cred, errorMsg);
+      // A rejected login can remain in 'error' for several attempts before expiring.
+      const rejected =
+        error instanceof CredentialSyncError && (error.syncStatus === 'expired' || error.invalidCredentials);
+      const deferred = isAuroraRequestError(error) && error.retryAfterMs !== undefined;
+      if (!rejected && !deferred && !this.isInvalidCredentialError(error)) {
+        await this.callOptions?.recordRoutineOutcome?.(db, 'failed');
+      }
+    });
 
     // consecutive_failures is incremented in SQL above; mirror the resulting
     // value in JS to fire the FLAPPING event exactly once, when the streak
@@ -708,7 +719,11 @@ export class SyncRunner {
           cred,
           errorMessage,
         );
-        throw new CredentialSyncError(storedErrorMessage, { syncStatus: status, quarantined });
+        throw new CredentialSyncError(storedErrorMessage, {
+          syncStatus: status,
+          quarantined,
+          invalidCredentials: true,
+        });
       } else {
         await this.updateCredentialStatus(cred.userId, cred.boardType, 'error', errorMessage);
         throw new CredentialSyncError(errorMessage, { syncStatus: 'error', quarantined: false });
@@ -1344,45 +1359,20 @@ export class SyncRunner {
     lastSyncAt?: Date,
     credentialFailureUpdate: CredentialFailureUpdate = {},
   ): Promise<void> {
-    const updateData: Record<string, unknown> = {
-      syncStatus: status,
-      syncError: error,
-      updatedAt: new Date(),
-    };
-
-    if (lastSyncAt) {
-      updateData.lastSyncAt = lastSyncAt;
-    }
-
-    if (credentialFailureUpdate.credentialFailureCount !== undefined) {
-      updateData.credentialFailureCount = credentialFailureUpdate.credentialFailureCount;
-    }
-
-    if (credentialFailureUpdate.lastCredentialFailureAt !== undefined) {
-      updateData.lastCredentialFailureAt = credentialFailureUpdate.lastCredentialFailureAt;
-    }
-
-    if (credentialFailureUpdate.lastSyncAttemptAt !== undefined) {
-      updateData.lastSyncAttemptAt = credentialFailureUpdate.lastSyncAttemptAt;
-    }
-
-    if (credentialFailureUpdate.consecutiveFailures !== undefined) {
-      updateData.consecutiveFailures = credentialFailureUpdate.consecutiveFailures;
-    }
-
-    if (credentialFailureUpdate.lastSyncError !== undefined) {
-      updateData.lastSyncError = credentialFailureUpdate.lastSyncError;
-    }
-
-    if (credentialFailureUpdate.providerRetryAfterUntil !== undefined) {
-      updateData.providerRetryAfterUntil = credentialFailureUpdate.providerRetryAfterUntil;
-    }
-
     await this.writeCredential(async (db) => {
       await db
         .update(auroraCredentials)
-        .set(updateData)
+        .set({
+          syncStatus: status,
+          syncError: error,
+          updatedAt: new Date(),
+          ...(lastSyncAt ? { lastSyncAt } : {}),
+          ...credentialFailureUpdate,
+        })
         .where(and(eq(auroraCredentials.userId, userId), eq(auroraCredentials.boardType, boardType)));
+      if (status === 'active') {
+        await this.callOptions?.recordRoutineOutcome?.(db, 'succeeded');
+      }
     });
   }
 

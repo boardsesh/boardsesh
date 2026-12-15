@@ -26,7 +26,7 @@ import {
   type ProviderSyncAdapter,
   type ProviderSyncOutcome,
 } from '../provider-sync-batch';
-import { AURORA_USER_ID, FIXTURE_BOARD, ensureBackgroundJobSchema } from './provider-sync-fixtures';
+import { AURORA_USER_ID, FIXTURE_BOARD, ensureBackgroundJobSchema, stubAuroraApi } from './provider-sync-fixtures';
 
 /**
  * The adapter each test runs with. Every cycle's claim is narrowed to this
@@ -66,7 +66,7 @@ vi.mock('../provider-sync-batch', async (importOriginal) => {
         candidateFilter: andSql(real.candidateFilter, likeSql(credentials.userId, 'routine-%')),
         sync: override
           ? (credential, transaction, signal) => override(context, credential, transaction, signal)
-          : real.sync,
+          : (...args) => real.sync(...args),
       } satisfies ProviderSyncAdapter;
     },
   };
@@ -199,24 +199,22 @@ function recordingSync(synced: string[], afterEach?: (userId: string) => void | 
 }
 
 function stubAuroraLogin(response: () => Response) {
-  const fetchMock = vi.fn(async (input: string | URL | Request) => {
-    const resolveUrl = () => {
-      if (typeof input === 'string') {
-        return input;
-      }
-      if (input instanceof URL) {
-        return input.toString();
-      }
-      return input.url;
-    };
-    const url = resolveUrl();
-    if (url.endsWith('/sessions')) {
-      return response();
-    }
-    throw new Error(`Unexpected request in test: ${url}`);
-  });
-  vi.stubGlobal('fetch', fetchMock);
-  return fetchMock;
+  return stubAuroraApi({ pages: [], login: response }).fetchMock;
+}
+
+function testContext(overrides: Partial<BackgroundJobContext> = {}): BackgroundJobContext {
+  return {
+    runId: randomUUID(),
+    family: 'provider-routine-cycle',
+    signal: new AbortController().signal,
+    expiresAt: Date.now() + 60 * 60 * 1000,
+    database,
+    transaction: (callback) => database.transaction(callback),
+    enqueue: async () => {
+      throw new Error('enqueue not expected');
+    },
+    ...overrides,
+  };
 }
 
 beforeAll(async () => {
@@ -388,8 +386,29 @@ describe('provider-routine-cycle', () => {
       expect(credential.lastSyncError).toMatch(/Login failed/);
     }
     for (const control of await controls()) {
-      expect(control.activeRunId).toBeNull();
+      expect(control).toMatchObject({ activeRunId: null, lastRoutineOutcome: null, lastRoutineOutcomeAt: null });
     }
+  });
+
+  it('persists technical failures inside a successful batch and replaces them on recovery or relink', async () => {
+    stubAuroraLogin(() => new Response('unavailable', { status: 503 }));
+    expect((await runCycle()).result).toBe('succeeded');
+    for (const control of await controls()) {
+      expect(control).toMatchObject({ lastRoutineOutcome: 'failed', lastRoutineOutcomeAt: expect.any(Date) });
+    }
+
+    stubAuroraApi({ pages: [{ _complete: true }] });
+    const context = testContext();
+    const adapter = await loadProviderSyncAdapter(context, 'aurora');
+    const account = (await credentials())['routine-a'];
+    expect(await runRoutineCredentialSync(context, account, adapter)).toEqual({ result: 'synced' });
+    const control = async () => (await controls()).find((row) => row.userId === 'routine-a');
+    expect(await control()).toMatchObject({ lastRoutineOutcome: 'succeeded', lastRoutineOutcomeAt: expect.any(Date) });
+
+    await database.transaction((transaction) =>
+      rotateLinkGeneration(transaction, { userId: 'routine-a', boardType: FIXTURE_BOARD, linked: true }),
+    );
+    expect(await control()).toMatchObject({ lastRoutineOutcome: null, lastRoutineOutcomeAt: null });
   });
 
   it('ends the cycle on a 429 with Retry-After and parks that account for the delay', async () => {
@@ -416,6 +435,7 @@ describe('provider-routine-cycle', () => {
     // step the failure was charged, so the delay is not counted twice.
     expect(after['routine-a']).toMatchObject({ syncStatus: 'active', consecutiveFailures: 0 });
     expect(after['routine-a'].lastSyncError).toBeTruthy();
+    expect((await controls()).every((control) => control.lastRoutineOutcome === null)).toBe(true);
     expect(after['routine-b'].lastSyncAttemptAt).toEqual(before['routine-b'].lastSyncAttemptAt);
     expect(after['routine-c'].lastSyncAttemptAt).toEqual(before['routine-c'].lastSyncAttemptAt);
   });
@@ -439,7 +459,7 @@ describe('provider-routine-cycle', () => {
       payload: { userId: 'routine-a', boardType: FIXTURE_BOARD, linkGeneration, requestedBy: 'routine' },
     });
     const control = (await controls()).find((row) => row.userId === 'routine-a');
-    expect(control).toMatchObject({ pendingRunId: interactive[0].id, activeRunId: null });
+    expect(control).toMatchObject({ pendingRunId: interactive[0].id, activeRunId: null, lastRoutineOutcome: null });
 
     // The next cycle that claims it joins the queued run instead of queueing another.
     await database
@@ -464,18 +484,11 @@ describe('provider-routine-cycle', () => {
     );
     const [claimed] = await database.select().from(auroraCredentials).where(eq(auroraCredentials.userId, 'routine-a'));
     const shutdown = new AbortController();
-    const context: BackgroundJobContext = {
-      runId: randomUUID(),
-      family: 'provider-routine-cycle',
+    const context = testContext({
       signal: shutdown.signal,
       // One second of deadline left once the one-minute margin is taken off.
       expiresAt: Date.now() + ROUTINE_CREDENTIAL_DEADLINE_MARGIN_MS + 1_000,
-      database,
-      transaction: (callback) => database.transaction(callback),
-      enqueue: async () => {
-        throw new Error('enqueue not expected');
-      },
-    };
+    });
     const adapter = await loadProviderSyncAdapter(context, 'aurora');
 
     const outcome = await runRoutineCredentialSync(context, claimed, adapter);
@@ -486,22 +499,16 @@ describe('provider-routine-cycle', () => {
     // Backoff counts it and the operator can see it; the climber's card does not change.
     expect(credential).toMatchObject({ consecutiveFailures: 1, lastSyncError: 'CYCLE_DEADLINE', syncStatus: 'active' });
     const control = (await controls()).find((row) => row.userId === 'routine-a');
-    expect(control?.activeRunId).toBeNull();
+    expect(control).toMatchObject({
+      activeRunId: null,
+      lastRoutineOutcome: 'failed',
+      lastRoutineOutcomeAt: expect.any(Date),
+    });
   });
 });
 
 describe('runRoutineCredentialSync first-sync fallback', () => {
-  function contextWithEnqueue(enqueue: BackgroundJobContext['enqueue']): BackgroundJobContext {
-    return {
-      runId: randomUUID(),
-      family: 'provider-routine-cycle',
-      signal: new AbortController().signal,
-      expiresAt: Date.now() + 60 * 60 * 1000,
-      database,
-      transaction: (callback) => database.transaction(callback),
-      enqueue,
-    };
-  }
+  const contextWithEnqueue = (enqueue: BackgroundJobContext['enqueue']) => testContext({ enqueue });
 
   const inlineAdapter = (synced: string[]) => ({
     interactiveFamily: 'aurora-user-sync' as const,
@@ -552,18 +559,12 @@ describe('runRoutineCredentialSync first-sync fallback', () => {
 describe('runRoutineCredentialSync binds the run to the credential as it is now', () => {
   const enqueued: unknown[] = [];
   function routineContext(): BackgroundJobContext {
-    return {
-      runId: randomUUID(),
-      family: 'provider-routine-cycle',
-      signal: new AbortController().signal,
-      expiresAt: Date.now() + 60 * 60 * 1000,
-      database,
-      transaction: (callback) => database.transaction(callback),
+    return testContext({
       enqueue: async (_transaction, request) => {
         enqueued.push(request);
         throw new Error('enqueue not expected');
       },
-    };
+    });
   }
 
   const claim = (userId: string) =>
@@ -714,19 +715,7 @@ describe('queue share on the routine-provider queue', () => {
 });
 
 describe('a routine cycle near the end of its lease', () => {
-  function nearDeadlineContext(leftMs: number): BackgroundJobContext {
-    return {
-      runId: randomUUID(),
-      family: 'provider-routine-cycle',
-      signal: new AbortController().signal,
-      expiresAt: Date.now() + leftMs,
-      database,
-      transaction: (callback) => database.transaction(callback),
-      enqueue: async () => {
-        throw new Error('enqueue not expected');
-      },
-    };
-  }
+  const nearDeadlineContext = (leftMs: number) => testContext({ expiresAt: Date.now() + leftMs });
 
   it('ends a cycle that starts with under a minute of lease left before loading anything (CYCLE_LATE)', async () => {
     const synced: string[] = [];

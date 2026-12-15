@@ -16,7 +16,6 @@
  * Provider HTTP never runs in here: the runners call the provider between
  * batches.
  */
-import type { SQL } from 'drizzle-orm';
 import {
   StaleLinkGenerationError,
   CredentialLeaseLostError,
@@ -34,13 +33,22 @@ import {
   readCredentialForShare,
   readProviderSyncControl,
   releaseCredentialSyncLease,
+  routineSyncRecorder,
   setPendingProviderSyncRun,
   type ClaimedCredential,
   type ProviderSyncDb,
   type SyncBatchRunner,
 } from '@boardsesh/db/queries';
 import { logger } from '../../utils/logger';
+import type { ProviderSyncAdapter, ProviderSyncOutcome } from './provider-sync-adapter';
 import { BackgroundJobError, InvalidJobPayloadError, type BackgroundJobContext } from './types';
+
+export {
+  loadProviderSyncAdapter,
+  type ProviderSyncAdapter,
+  type ProviderSyncOutcome,
+  type SyncProvider,
+} from './provider-sync-adapter';
 
 /** A lease outlives one batch by a wide margin; every batch renews it. */
 export const CREDENTIAL_LEASE_TTL_MS = 10 * 60 * 1000;
@@ -68,99 +76,6 @@ export function fencedBatchRunner(context: BackgroundJobContext, fence: Provider
       }
       return callback(transaction);
     });
-}
-
-/** How the provider-specific half reports back. Mirrors the runners' `SyncOutcome`. */
-export type ProviderSyncOutcome = {
-  status: 'active' | 'error' | 'expired';
-  error?: string;
-  transient?: boolean;
-  /** The provider answered 429 with a readable `Retry-After`. */
-  retryAfterMs?: number;
-};
-
-export type SyncProvider = 'aurora' | 'kilter';
-
-/**
- * The provider-specific half every provider sync family shares: which
- * credentials the provider's runner can sync, and how to sync one claimed
- * credential with every write going through the caller's fenced runner.
- */
-export type ProviderSyncAdapter = {
-  provider: SyncProvider;
-  /** The interactive family that runs a first sync for this provider's accounts. */
-  interactiveFamily: 'aurora-user-sync' | 'kilter-user-sync';
-  candidateFilter: SQL | undefined;
-  /** `signal` defaults to the run's; the routine cycle passes a per-credential deadline. */
-  sync(credential: ClaimedCredential, transaction: SyncBatchRunner, signal?: AbortSignal): Promise<ProviderSyncOutcome>;
-  /**
-   * Record a transient failure the runner itself never saw (the routine
-   * cycle's per-credential deadline) through the daemons' bookkeeping: the
-   * attempt clock, `consecutive_failures` (so backoff parks the account) and
-   * `last_sync_error`, never the status the climber sees.
-   */
-  recordTransientFailure(credential: ClaimedCredential, transaction: ProviderSyncDb, code: string): Promise<void>;
-};
-
-/**
- * Build the adapter for `provider`: the one place a family turns a claimed
- * credential into a runner call. Aurora skips the board-wide shared sync and
- * Kilter the catalog: both have their own scheduled families. Every user-sync
- * page or flush, and every credential write, goes through `transaction`; the
- * appliers recompute climb stats after each page commits, in batches of their
- * own, because `transaction` is set.
- *
- * The runners are loaded here, not at module scope: the registry is imported on
- * every backend, operator and worker boot, and the sync runners pull in the
- * whole provider stack that only a provider worker ever runs.
- */
-export async function loadProviderSyncAdapter(
-  context: BackgroundJobContext,
-  provider: SyncProvider,
-): Promise<ProviderSyncAdapter> {
-  const onLog = (message: string) => logger.debug(message, { runId: context.runId, family: context.family });
-  // The outcome carries the failure; the message can hold provider detail, so
-  // only the bounded code ever reaches the ledger.
-  const onError = () => {};
-  if (provider === 'aurora') {
-    const { SyncRunner, recordAuroraSyncFailure, syncableAuroraCredentialsFilter } =
-      await import('@boardsesh/aurora-sync/runner');
-    return {
-      provider,
-      interactiveFamily: 'aurora-user-sync',
-      candidateFilter: syncableAuroraCredentialsFilter(),
-      sync(credential, transaction, signal = context.signal) {
-        const runner = new SyncRunner({ db: context.database, transaction, signal, onLog, onError });
-        return runner.syncCredential(credential, { skipSharedSync: true });
-      },
-      recordTransientFailure: (credential, transaction, code) => recordAuroraSyncFailure(transaction, credential, code),
-    };
-  }
-  const [{ SyncRunner, recordKilterFailure, syncableKilterCredentialsFilter }, { KilterApiError }] = await Promise.all([
-    import('@boardsesh/kilter-sync/runner'),
-    import('@boardsesh/kilter-sync/api'),
-  ]);
-  return {
-    provider,
-    interactiveFamily: 'kilter-user-sync',
-    candidateFilter: syncableKilterCredentialsFilter(),
-    async recordTransientFailure(credential, transaction, code) {
-      // `timeout` is a transient Kilter code: status untouched, backoff counted.
-      await recordKilterFailure(transaction, credential, new KilterApiError('timeout', code));
-    },
-    sync(credential, transaction, signal = context.signal) {
-      // The Keycloak token refresh runs unfenced on the worker's pool, exactly
-      // as the daemon does it: its own transaction holds the credential row
-      // `FOR UPDATE` across the Keycloak call, so rotating refresh tokens are
-      // read and written under one lock.
-      const runner = new SyncRunner({ db: context.database, onLog, onError });
-      return runner.runCycleForCredential(context.database, credential, {
-        transaction,
-        signal,
-        skipCatalogSync: true,
-      });
-    },
-  };
 }
 
 export type ProviderSyncRequest = {
@@ -557,17 +472,21 @@ export async function runRoutineCredentialSync(
     return { result: 'skipped', reason: 'CYCLE_DEADLINE_NEAR' };
   }
   const deadline = AbortSignal.timeout(remainingMs);
+  const recordOutcome = routineSyncRecorder(fence);
   const fenced = fencedBatchRunner(context, fence);
   try {
     let outcome: ProviderSyncOutcome;
     try {
-      outcome = await adapter.sync(credential, fenced, AbortSignal.any([context.signal, deadline]));
+      outcome = await adapter.sync(credential, fenced, AbortSignal.any([context.signal, deadline]), recordOutcome);
     } catch (error) {
       // A stale credential must still be skipped if its deadline elapsed while waiting for a lock.
       if (isSyncFenceError(error) || !deadline.aborted || context.signal.aborted) {
         throw error;
       }
-      await fenced((transaction) => adapter.recordTransientFailure(credential, transaction, 'CYCLE_DEADLINE'));
+      await fenced(async (transaction) => {
+        await adapter.recordTransientFailure(credential, transaction, 'CYCLE_DEADLINE');
+        await recordOutcome(transaction, 'failed');
+      });
       return { result: 'failed', reason: 'CYCLE_DEADLINE' };
     }
     const result = outcome.status === 'active' ? 'synced' : 'failed';

@@ -41,7 +41,7 @@ type SyncRunnerPrivates = {
   ) => Promise<void>;
   getActiveCredentials: () => Promise<CredentialRecord[]>;
   getNextCredentialToSync: () => Promise<CredentialRecord | null>;
-  recordSyncFailure: (cred: CredentialRecord, errorMsg: string) => Promise<void>;
+  recordSyncFailure: (cred: CredentialRecord, errorMsg: string, error?: unknown) => Promise<void>;
   recordInvalidCredentialFailure: (
     cred: CredentialRecord,
     errorMessage: string,
@@ -974,7 +974,7 @@ describe('SyncRunner per-user fault isolation', () => {
     });
     // Every failure stamps the attempt clock + backoff counter + last error so
     // the credential rotates out and backs off instead of wedging the queue.
-    expect(recordSyncFailure).toHaveBeenCalledWith(cred, dbError.message);
+    expect(recordSyncFailure).toHaveBeenCalledWith(cred, dbError.message, dbError);
   });
 });
 

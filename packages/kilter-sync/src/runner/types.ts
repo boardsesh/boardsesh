@@ -1,5 +1,5 @@
 import type postgres from 'postgres';
-import type { ProviderSyncDb, SyncBatchRunner } from '@boardsesh/db/queries';
+import type { ProviderSyncDb, RoutineSyncRecorder, SyncBatchRunner } from '@boardsesh/db/queries';
 
 export type RunnerClient = ReturnType<typeof postgres>;
 /** Any Drizzle Postgres database: the runner's own pool, or one a caller injected. */
@@ -42,6 +42,8 @@ export type SyncRunnerConfig = {
 };
 
 export type RunCycleOptions = {
+  /** Only the routine worker provides this, never interactive syncs or the daemon. */
+  recordRoutineOutcome?: RoutineSyncRecorder;
   /**
    * Runs every credential write and every user-sync flush in one transaction
    * behind the caller's fences. The Keycloak token refresh never runs inside

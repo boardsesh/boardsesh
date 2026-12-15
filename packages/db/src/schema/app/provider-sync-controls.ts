@@ -40,6 +40,10 @@ export const providerSyncControls = pgTable(
     notifyRequester: boolean('notify_requester').default(false).notNull(),
     activeRunId: uuid('active_run_id'),
     activeLeaseUntil: timestamp('active_lease_until', { withTimezone: true }),
+    // Only routine syncs contribute to the provider health window. A skipped,
+    // deferred or invalid login must not overwrite the last eligible sample.
+    lastRoutineOutcome: text('last_routine_outcome', { enum: ['succeeded', 'failed'] }),
+    lastRoutineOutcomeAt: timestamp('last_routine_outcome_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },

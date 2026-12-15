@@ -15,6 +15,7 @@
 import type { PgBoss } from 'pg-boss';
 import { z } from 'zod';
 import type { DbInstance } from '@boardsesh/db/client';
+import { backgroundJobScheduleManifest } from '@boardsesh/db/schema';
 import {
   BACKGROUND_JOB_FAMILIES,
   BACKGROUND_SCHEDULE_QUEUE,
@@ -204,7 +205,27 @@ export async function startBatchSchedules(
   const enabledSchedules = allFamilies()
     .filter((family) => enabledFamilies.has(family.name))
     .flatMap((family) => (family.schedules ?? []).map((schedule) => ({ family, schedule })));
-  const enabledKeys = new Set(enabledSchedules.map(({ family, schedule }) => scheduleKey(family.name, schedule.key)));
+  // Record intent independently of pg-boss. A broken registration is precisely
+  // when the monitor still needs to know what should have run. A config error
+  // above preserves the last valid list; an intentional "all" writes [].
+  const schedules = enabledSchedules.map(({ family, schedule }) => ({
+    key: scheduleKey(family.name, schedule.key),
+    cron: schedule.cron,
+    tz: schedule.tz ?? 'UTC',
+  }));
+  try {
+    await database
+      .insert(backgroundJobScheduleManifest)
+      .values({ id: 'current', schedules })
+      .onConflictDoUpdate({
+        target: backgroundJobScheduleManifest.id,
+        set: { schedules, updatedAt: new Date() },
+      });
+  } catch {
+    // An unavailable monitoring table must never stop the scheduler itself.
+    logger.error('[batch-schedules] could not record expected schedules');
+  }
+  const enabledKeys = new Set(schedules.map(({ key }) => key));
   await sweepSchedules(boss, enabledKeys);
   for (const { family, schedule } of enabledSchedules) {
     await boss.schedule(
@@ -220,7 +241,9 @@ export async function startBatchSchedules(
   }
   await boss.work(BACKGROUND_SCHEDULE_QUEUE, { localConcurrency: 1, batchSize: 1 }, async ([job]) => {
     if (job) {
-      await runScheduleTick(boss, database, enabledFamilies, job.data);
+      // pg-boss persists the handler output. Only the three counts are needed
+      // to distinguish a partial fan-out, a deliberate no-op and queued work.
+      return runScheduleTick(boss, database, enabledFamilies, job.data);
     }
   });
   logger.info('[batch-schedules] started', { families: [...enabledFamilies], schedules: enabledKeys.size });

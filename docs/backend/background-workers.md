@@ -1291,6 +1291,46 @@ backlog and last-success timestamps come from durable records. No credentials,
 provider responses or payloads enter logs or metrics. Alert on backlog age and
 freshness as well as failures; independent monitors must detect primary outages.
 
+### Worker alerts
+
+The homelab monitor reads the PostgreSQL standby once a minute. It can see
+failures recorded by reconciliation even if a worker has stopped. The backend
+and workers hold no notification credentials. Install the monitor only after
+migration 0372 has reached the standby, the backend has written a manifest and
+the provider workers have been updated.
+
+| Signal | Discord in `#boardsesh-alerts` | Phone via ntfy |
+| --- | --- | --- |
+| Permanent failure | First failed run per family and bounded code, then five-minute summaries | Third consecutive failed run of one family within 24 hours |
+| No progress on eligible work | 5 minutes for general and CNC queues, 10 for batch | 30 minutes from the start of the stall |
+| Missed enabled schedule | First missed due time per schedule key | Second consecutive miss of that key |
+| Technical sync failures | At least 5 distinct accounts and at least half of those checked per provider over 30 minutes | A new failure after 15 more minutes above both thresholds |
+
+Each `background_job_runs.id` contributes at most one final outcome. A success
+resets its family's failure streak. Retries, cancellations and work waiting for
+its start time do not count as failures. Healthy long-running attempts can keep
+their queue busy. A recovery goes to the channels that received the incident
+when fresh evidence confirms processing has resumed. Check the affected jobs
+separately before deciding whether to replay them.
+
+At boot the backend records enabled schedule keys, cron expressions and time
+zones in `background_job_schedule_manifest` before changing pg-boss registrations.
+Invalid configuration preserves the last valid manifest. Disabling everything
+writes an empty list. If the write fails, the scheduler continues and logs
+`could not record expected schedules`. Resolve the database error and restart the
+backend to refresh the list. Completed triggers store only `enqueued`,
+`alreadyQueued` and `failed` counts, so skipped ticks and partial fan-outs are
+distinguishable.
+
+Routine Aurora and Kilter syncs write `last_routine_outcome` and
+`last_routine_outcome_at` on `provider_sync_controls` in the same guarded
+transaction as the credential result. An early worker image skips the stamp
+until both columns are writable. Relinking clears the stamp. First imports,
+skipped work, expired logins and scheduled rate-limit retries supply no sample.
+The monitor counts the latest eligible result per account per provider, including
+when the overall cycle succeeded. Only aggregate sync counts and timestamps
+leave the standby.
+
 ### A worker that loses its job queue (#6683)
 
 Docker only restarts a container whose process exits. An unhealthy container
