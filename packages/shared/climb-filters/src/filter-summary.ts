@@ -1,4 +1,4 @@
-import type { Grade } from '@boardsesh/shared-schema';
+import { resolveBetaVideoFilter, type BetaVideoFilter, type Grade } from '@boardsesh/shared-schema';
 import { getGradeName } from './grade-lookup';
 import { flagsToProgress, type ProgressFilter } from './progress-filter';
 
@@ -17,6 +17,7 @@ export type FilterSummaryLabels = {
   tallOnly?: () => string;
   wideOnly?: () => string;
   betaOnly?: () => string;
+  betaVideos?: (mode: Exclude<BetaVideoFilter, 'any'>) => string;
   otherAngles?: () => string;
   status?: (kind: 'drafts' | 'established' | 'projects') => string;
   hideAttempted?: () => string;
@@ -49,6 +50,7 @@ export type BaseFilters = {
   onlyTallClimbs?: boolean;
   onlyWideClimbs?: boolean;
   onlyWithBetaVideos?: boolean;
+  betaVideoFilter?: BetaVideoFilter;
   includeOtherAngles?: boolean;
   status?: 'any' | 'drafts' | 'established' | 'projects';
   hideAttempted?: boolean;
@@ -131,7 +133,10 @@ export function getBaseFilterParts(
     parts.push(labels.wideOnly());
   }
 
-  if (filters.onlyWithBetaVideos && labels.betaOnly) {
+  const betaMode = resolveBetaVideoFilter(filters);
+  if (betaMode !== 'any' && labels.betaVideos) {
+    parts.push(labels.betaVideos(betaMode));
+  } else if (betaMode === 'with_beta' && labels.betaOnly) {
     parts.push(labels.betaOnly());
   }
 

@@ -544,9 +544,14 @@
       "wideClimbs": "Vías anchas",
       "wideDescription": "Usan la extensión 10x10",
       "wideLockedHint": "Bloqueado. Mantén pulsado el filtro \"Anchas\" para desbloquearlo.",
-      "betaVideos": "Solo con vídeos de beta",
+      "betaVideos": "Vídeos de beta",
       "betaVideosShort": "🎥 Beta",
-      "betaVideosDescription": "Solo vías con un vídeo de beta",
+      "betaVideoFilter": {
+        "any": "Cualquiera",
+        "with_beta": "Con beta",
+        "without_beta": "Sin beta",
+        "without_my_beta": "Sin mi beta"
+      },
       "boardFit": {
         "label": "Encaja en mi plafón",
         "switch": "Solo bloques que encajan en mi plafón",

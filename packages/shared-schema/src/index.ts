@@ -6,6 +6,7 @@ export * from './schema';
 export * from './utils';
 export * from './characteristics';
 export * from './beta-video-url';
+export * from './beta-video-filter';
 export * from './caption-climb-match';
 export * from './image-sizes';
 export * from './feedback-screenshots';

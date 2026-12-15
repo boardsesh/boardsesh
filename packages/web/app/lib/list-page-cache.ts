@@ -1,5 +1,5 @@
 import { SUPPORTED_BOARDS } from '@/app/lib/board-data';
-import { USER_SPECIFIC_SEARCH_PARAMS } from '@boardsesh/shared-schema';
+import { isBetaVideoFilter, isBetaVideoFilterActive, USER_SPECIFIC_SEARCH_PARAMS } from '@boardsesh/shared-schema';
 import type { SearchRequestPagination } from '@/app/lib/types';
 import { WALL_CAPABILITY_PARAM } from '@/app/lib/spray/spray-visibility';
 import { isBoardInviteRequest } from '@/app/lib/board-invite';
@@ -21,7 +21,7 @@ const BOARD_POSTER_PATH_PREFIX = '/poster/b';
  * Used by SSR pages to decide whether to resolve a user session.
  */
 export function hasUserSpecificFilters(searchParams: SearchRequestPagination): boolean {
-  return USER_SPECIFIC_SEARCH_PARAMS.some((param) => !!searchParams[param]);
+  return isBetaVideoFilterActive(searchParams) || USER_SPECIFIC_SEARCH_PARAMS.some((param) => !!searchParams[param]);
 }
 
 // User-specific params carrying a number rather than a flag. A flag test
@@ -38,6 +38,15 @@ const NUMERIC_USER_SPECIFIC_PARAMS: ReadonlySet<string> = new Set(['minUserRatin
  * would turn `?onlyDrafts=x` from a crawler into a CDN bypass on every list page.
  */
 function hasUserSpecificQueryParams(searchParams: URLSearchParams): boolean {
+  const betaMode = searchParams.get('betaVideoFilter');
+  if (
+    isBetaVideoFilterActive({
+      betaVideoFilter: isBetaVideoFilter(betaMode) ? betaMode : undefined,
+      onlyWithBetaVideos:
+        searchParams.get('onlyWithBetaVideos') === 'true' || searchParams.get('onlyWithBetaVideos') === '1',
+    })
+  )
+    return true;
   return USER_SPECIFIC_SEARCH_PARAMS.some((param) => {
     const value = searchParams.get(param);
     if (value == null) {

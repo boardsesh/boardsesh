@@ -86,7 +86,6 @@ export type ClimbFilterSessionAction<K extends string> =
   | { type: 'patchBoardFilters'; patch: Partial<ClimbBoardFilterState> }
   | { type: 'popularity'; bucket: number | undefined }
   | { type: 'collection'; value: CollectionFilter }
-  | { type: 'toggleBeta' }
   | { type: 'toggleBenchmarks' }
   | { type: 'setName'; name: string }
   | { type: 'setSort'; sort: SessionSort<K> }
@@ -227,11 +226,6 @@ export function climbFilterSessionReducer<K extends string>(
       return {
         ...state,
         boardFilters: { ...state.boardFilters, onlyBenchmarks: state.boardFilters.onlyBenchmarks ? undefined : true },
-      };
-    case 'toggleBeta':
-      return {
-        ...state,
-        filters: { ...state.filters, onlyWithBetaVideos: state.filters.onlyWithBetaVideos ? undefined : true },
       };
     case 'setName':
       return state.name === action.name ? state : { ...state, name: action.name };

@@ -47,4 +47,13 @@ describe('fetchCachedSearchClimbsCount', () => {
     await fetchCachedSearchClimbsCount(queryClient, followed, 'climber-b');
     expect(requestMock).toHaveBeenCalledTimes(2);
   });
+  it.each(['with_beta', 'without_beta', 'without_my_beta'] as const)(
+    'keeps the %s count to the account whose beta is visible',
+    async (betaVideoFilter) => {
+      const input: ClimbSearchInput = { ...kilterSearch, betaVideoFilter };
+      await fetchCachedSearchClimbsCount(queryClient, input, 'climber-a');
+      await fetchCachedSearchClimbsCount(queryClient, input, 'climber-b');
+      expect(requestMock).toHaveBeenCalledTimes(2);
+    },
+  );
 });

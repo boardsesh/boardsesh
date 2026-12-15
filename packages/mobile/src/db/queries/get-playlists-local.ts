@@ -9,7 +9,7 @@ import {
 } from '@boardsesh/offline-sync';
 import { isSizeScopedBoard } from '@boardsesh/board-config';
 import { PLAYLIST_SORT_DEFAULT_ORDER } from '@boardsesh/climb-filters';
-import type { ClimbSearchInput } from '@boardsesh/shared-schema';
+import { playlistFilterInputs, type ActiveBoard } from './playlist-filter-inputs-local';
 import type {
   Playlist,
   PlaylistCoverClimb,
@@ -57,7 +57,6 @@ type PlaylistRow = {
 };
 
 type SqlFragment = { sql: string; binds: SqlValue[] };
-type ActiveBoard = { boardName: string; layoutId?: number; sizeId?: number; setIds?: string; angle?: number };
 export type PlaylistLocalUnavailableReason = 'user_data_unavailable' | 'board_not_downloaded' | 'filter_unsupported';
 
 /** A declined gate is null, never a made-up empty playlist/library. */
@@ -347,86 +346,6 @@ export async function getPlaylistsForClimbLocal(
   return response ? { playlistsForClimb: response.playlistsForClimbs[0]?.playlistUuids ?? [] } : null;
 }
 
-function activeBoardOf(input: GetPlaylistClimbsInput): ActiveBoard | null {
-  const boardName = input.boardName ?? input.activeBoardName;
-  if (!boardName) {
-    return null;
-  }
-  return input.boardName
-    ? { boardName, layoutId: input.layoutId, sizeId: input.sizeId, setIds: input.setIds, angle: input.angle }
-    : {
-        boardName,
-        layoutId: input.activeLayoutId,
-        sizeId: input.activeSizeId,
-        setIds: input.activeSetIds,
-        angle: input.activeAngle,
-      };
-}
-
-function filterInputs(input: GetPlaylistClimbsInput) {
-  const board = activeBoardOf(input);
-  const completeBoard = board?.layoutId != null && board.angle != null ? board : null;
-  const {
-    hideAttempted,
-    hideCompleted,
-    showOnlyAttempted,
-    showOnlyCompleted,
-    minUserRating,
-    onlyRatedByMe,
-    onlyFavorited,
-    onlyFollowedAuthors,
-    onlyWithBetaVideos,
-    onlyTallClimbs,
-    onlyWideClimbs,
-    holdsFilter,
-    zoneBox,
-    onlyActiveBoard,
-    sortBy: _sortBy,
-    sortOrder: _sortOrder,
-    sortSeed: _sortSeed,
-    ...allRows
-  } = input.view ?? {};
-  const base: ClimbSearchInput = {
-    boardName: completeBoard?.boardName ?? 'kilter',
-    layoutId: completeBoard?.layoutId ?? 0,
-    sizeId: completeBoard?.sizeId ?? 0,
-    setIds: completeBoard?.setIds ?? '',
-    angle: completeBoard?.angle ?? 0,
-  };
-  const personalGrades =
-    !!completeBoard &&
-    !!allRows.useMyGrades &&
-    (!!allRows.minGrade || !!allRows.maxGrade || input.view?.sortBy === 'difficulty');
-  const globalInput: ClimbSearchInput = { ...base, ...allRows, useMyGrades: personalGrades };
-  const activeInput: ClimbSearchInput = {
-    ...base,
-    hideAttempted,
-    hideCompleted,
-    showOnlyAttempted,
-    showOnlyCompleted,
-    minUserRating,
-    onlyRatedByMe,
-    onlyFavorited,
-    onlyFollowedAuthors,
-    onlyWithBetaVideos,
-    onlyTallClimbs,
-    onlyWideClimbs,
-    holdsFilter,
-    zoneBox,
-  };
-  const activeFilter = Object.entries(activeInput).some(
-    ([key, field]) =>
-      !(key in base) && (field !== null && typeof field === 'object' ? Object.keys(field).length > 0 : !!field),
-  );
-  return {
-    board: completeBoard,
-    globalInput,
-    activeInput,
-    personalGrades,
-    needsActiveBoard: !!onlyActiveBoard || activeFilter,
-  };
-}
-
 /** Playlist geometry deliberately accepts NULL required sets, unlike catalogue search. */
 function boardScope(board: ActiveBoard): SqlFragment {
   const clauses = ['c.board_type = ?'];
@@ -503,7 +422,7 @@ export async function getPlaylistReadUnavailableReason(
   if (!(await db.getFirstAsync('SELECT uuid FROM playlists WHERE uuid = ?', [input.playlistId]))) {
     return 'user_data_unavailable';
   }
-  const filters = filterInputs(input);
+  const filters = playlistFilterInputs(input);
   if (filters.board && !isOfflineSearchSupported(filters.activeInput)) {
     return 'filter_unsupported';
   }
@@ -584,7 +503,7 @@ export async function getPlaylistClimbsLocal(
     if (!(await canServePlaylistClimbsLocal(db, input, viewerId))) {
       return null;
     }
-    const filters = filterInputs(input);
+    const filters = playlistFilterInputs(input);
     const allRows = buildJoinAndWhere(filters.globalInput, viewerId, undefined, 'playlist');
     const followed =
       filters.board && filters.activeInput.onlyFollowedAuthors ? await followedAuthorsLocalCondition(db) : undefined;

@@ -14,6 +14,16 @@ describe('isGradeFilterActive', () => {
 });
 
 describe('countActiveFilters', () => {
+  it('counts each beta choice once and lets Any override the legacy flag', () => {
+    for (const betaVideoFilter of ['with_beta', 'without_beta', 'without_my_beta'] as const) {
+      const filters = { ...DEFAULT_CLIMB_FILTER_STATE, betaVideoFilter, onlyWithBetaVideos: true };
+      expect(countActiveFilters(filters)).toBe(1);
+    }
+    expect(
+      countActiveFilters({ ...DEFAULT_CLIMB_FILTER_STATE, betaVideoFilter: 'any', onlyWithBetaVideos: true }),
+    ).toBe(0);
+  });
+
   it('is 0 for the default state with no grade', () => {
     expect(countActiveFilters(DEFAULT_CLIMB_FILTER_STATE)).toBe(0);
   });

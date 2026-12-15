@@ -40,7 +40,7 @@ export function boardsWithFinishedImport(
 
 // Keys beyond the tick dependents that an import fills in. None of them is a
 // credentials key, so invalidating them can never re-trigger the watcher.
-const IMPORT_EXTRA_KEYS = [['userTickCountsByBoard'], ['userPlaylists'], ['playlistClimbs']] as const;
+const IMPORT_EXTRA_KEYS = [['userTickCountsByBoard'], ['userPlaylists']] as const;
 
 /**
  * Refresh everything a finished import fills in. None of these is a credentials

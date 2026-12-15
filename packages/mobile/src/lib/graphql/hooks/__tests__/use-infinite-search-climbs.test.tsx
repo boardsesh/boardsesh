@@ -8,6 +8,10 @@ import { offlineBoardKeyForBoard, parseOfflineBoardKey, scopedInvalidateFilters 
 import type { SearchClimbsQueryResponse } from '../../operations';
 
 const requestMock = vi.fn();
+const storedAccount = vi.hoisted(() => ({ userId: 'climber-a' }));
+vi.mock('../../../../hooks/use-current-user-id', () => ({
+  useStoredUserId: () => ({ userId: storedAccount.userId, isLoading: false }),
+}));
 
 vi.mock('../../offline-request', () => ({
   offlineAwareRequest: (query: unknown, variables: unknown) => requestMock(query, variables),
@@ -398,5 +402,25 @@ describe('keepSameBoardSearchResults', () => {
     expect(keepSameBoardSearchResults(boardScope, previousResults, undefined)).toBeUndefined();
     expect(keepSameBoardSearchResults(boardScope, undefined, previousKey)).toBeUndefined();
     expect(keepSameBoardSearchResults(boardScope, previousResults, ['searchClimbsCount', boardScope])).toBeUndefined();
+  });
+});
+
+describe('account-scoped beta searches', () => {
+  it('refetches beta-filtered results when the account changes', async () => {
+    storedAccount.userId = 'climber-a';
+    requestMock.mockReset();
+    requestMock.mockResolvedValue(makeResponse(1));
+    const input: ClimbSearchInput = { ...baseInput, betaVideoFilter: 'without_my_beta' };
+    const { result, rerender, unmount } = renderHook(
+      () => useInfiniteSearchClimbs(input, true, { keepPreviousResults: true }),
+      { wrapper: wrapper() },
+    );
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(requestMock).toHaveBeenCalledTimes(1);
+    storedAccount.userId = 'climber-b';
+    rerender();
+    await waitFor(() => expect(requestMock).toHaveBeenCalledTimes(2));
+    unmount();
+    storedAccount.userId = 'climber-a';
   });
 });

@@ -1,6 +1,6 @@
 import { getLocalUserId, type OfflineDatabase } from '@boardsesh/offline-sync';
 import type { BoardName, Climb, ClimbSearchInput } from '@boardsesh/shared-schema';
-import { resolveClimbNoMatch } from '@boardsesh/shared-schema';
+import { isBetaVideoFilterActive, resolveClimbNoMatch } from '@boardsesh/shared-schema';
 import { getBoardCapabilities, isSizeScopedBoard, supportsLayerOverlapFiltering } from '@boardsesh/board-config';
 import { MAX_OCCUPIED_PLACEMENTS } from '@boardsesh/board-layers';
 import { getTallWideScope } from '@boardsesh/board-constants';
@@ -192,7 +192,7 @@ export function isOfflineSearchSupported(input: ClimbSearchInput): boolean {
   // function returns TRUE by default, so anything it cannot actually answer must
   // be added above — a downloaded board reads locally even while online, so a
   // silently-ignored filter here is wrong results with no network fallback.
-  if (input.onlyWithBetaVideos) {
+  if (isBetaVideoFilterActive(input)) {
     return false;
   }
   if (input.zoneBox) {

@@ -3,6 +3,7 @@
 // the active-filter token chips never word a filter differently.
 
 import type { TFunction } from 'i18next';
+import { betaVideoFilterLabel } from './beta-video-filter';
 import {
   gradeAccuracyBucket,
   type FilterSummaryLabels,
@@ -69,6 +70,7 @@ export function buildFilterLabels(t: TFunction<'climbs'>): ClimbFilterLabels {
     tallOnly: () => t('mobile.filter.tallClimbs'),
     wideOnly: () => t('mobile.filter.wideClimbs'),
     betaOnly: () => t('mobile.filter.betaVideosShort'),
+    betaVideos: (mode) => betaVideoFilterLabel(mode, t),
     // Already short, so the switch row and the summary / token share one label.
     otherAngles: () => t('mobile.filter.otherAngles'),
     // The community `projects` status now reads as "Unrepeated" (matching the

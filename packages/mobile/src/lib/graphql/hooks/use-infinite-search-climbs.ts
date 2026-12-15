@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useInfiniteQuery, type InfiniteData, type QueryKey } from '@tanstack/react-query';
-import type { ClimbSearchInput } from '@boardsesh/shared-schema';
+import { isBetaVideoFilterActive, type ClimbSearchInput } from '@boardsesh/shared-schema';
 import { useFeatureFlag } from '../../../providers/feature-flags-provider';
 import { offlineAwareRequest } from '../offline-request';
 import { SEARCH_CLIMBS, type SearchClimbsQueryResponse } from '../operations';
@@ -75,8 +75,9 @@ export function useInfiniteSearchClimbs(
   options?: InfiniteSearchClimbsOptions,
 ) {
   const { boardName, layoutId, sizeId, setIds } = input;
-  const { userId } = useStoredUserId(!!input.onlyFollowedAuthors);
-  const keepPreviousResults = options?.keepPreviousResults === true && !input.onlyFollowedAuthors;
+  const accountScoped = !!input.onlyFollowedAuthors || isBetaVideoFilterActive(input);
+  const { userId } = useStoredUserId(accountScoped);
+  const keepPreviousResults = options?.keepPreviousResults === true && !accountScoped;
   // Memoized per board on purpose. While a placeholder is showing, React Query
   // reuses it without calling this function again as long as its identity is
   // unchanged. A board switch must therefore mint a new function, or the old
@@ -110,7 +111,7 @@ export function useInfiniteSearchClimbs(
   // above it stays out of the placeholder's board scope.
   const searchInput: ClimbSearchInput = useGradeSourceSearchInput({ ...input, crossAngleStats });
   return useInfiniteQuery({
-    queryKey: [...getSearchClimbsQueryKey(searchInput), ...(input.onlyFollowedAuthors ? [userId] : [])],
+    queryKey: [...getSearchClimbsQueryKey(searchInput), ...(accountScoped ? [userId] : [])],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
       offlineAwareRequest<SearchClimbsQueryResponse>(SEARCH_CLIMBS, {

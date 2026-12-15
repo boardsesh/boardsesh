@@ -534,9 +534,14 @@
       "wideClimbs": "宽线路",
       "wideDescription": "使用 10x10 侧面扩展区",
       "wideLockedHint": "已锁定，长按宽线路标签即可解锁。",
-      "betaVideos": "仅有 Beta 视频的线路",
+      "betaVideos": "Beta 视频",
       "betaVideosShort": "🎥 Beta",
-      "betaVideosDescription": "仅显示有 Beta 视频的线路",
+      "betaVideoFilter": {
+        "any": "不限",
+        "with_beta": "有 Beta",
+        "without_beta": "无 Beta",
+        "without_my_beta": "没有我的 Beta"
+      },
       "boardFit": {
         "label": "适合我的训练板",
         "switch": "仅显示适合我训练板的线路",

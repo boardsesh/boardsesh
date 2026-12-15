@@ -403,6 +403,13 @@ Arbitrary JSON data
 """
 scalar JSON
 
+enum BetaVideoFilter {
+  any
+  with_beta
+  without_beta
+  without_my_beta
+}
+
 enum DraftScope {
   OWN
   WALL
@@ -696,6 +703,8 @@ input ClimbSearchInput {
   onlyWideClimbs: Boolean
   "Only show climbs that have a beta video"
   onlyWithBetaVideos: Boolean
+  "Filter beta availability at any angle; an explicit mode overrides onlyWithBetaVideos"
+  betaVideoFilter: BetaVideoFilter
   "Hold filter object: { holdId: 'ANY' | 'NOT', ... }"
   holdsFilter: JSON
   "Hide climbs the user has attempted (requires auth)"
@@ -3648,6 +3657,8 @@ input PlaylistClimbViewInput {
   onlyWideClimbs: Boolean
   "Only climbs on the active board that have a beta video"
   onlyWithBetaVideos: Boolean
+  "Filter beta availability on the active board, at any angle"
+  betaVideoFilter: BetaVideoFilter
   "Include single-frame climbs (boulders). Omitting both boulders and routes matches all climb types."
   boulders: Boolean
   "Include multi-frame climbs (routes). Omitting both boulders and routes matches all climb types."

@@ -4,7 +4,6 @@ import {
   privateSafeFirstAscentName,
   privateSafeFirstAscentAt,
 } from '@boardsesh/db/queries';
-import { createHash } from 'crypto';
 import { storedWoodsSizeId } from './woods-authoring';
 import { eq, and, gt, asc, inArray, sql } from 'drizzle-orm';
 import {
@@ -18,6 +17,8 @@ import {
   type SimilarClimbsInput,
   SUPPORTED_BOARDS,
   USER_SPECIFIC_SEARCH_PARAMS,
+  isBetaVideoFilterActive,
+  resolveBetaVideoFilter,
 } from '@boardsesh/shared-schema';
 import type { BoardName } from '@boardsesh/board-constants';
 import { getGradeLabel, getHoldHeatmapData, getMaterializedSimilarClimbs, getSetterStats } from '@boardsesh/db/queries';
@@ -51,9 +52,10 @@ import type { ClimbSearchContext } from '../shared/types';
 import { db, dbRead } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { sprayReferenceVisibilityCondition } from '@boardsesh/db/queries';
-import { redisClientManager } from '../../../redis/client';
 import { requireAdmin } from '../social/roles';
 import { publicClimbRelatedContent } from './public-climb-related-content';
+import { cacheHoldHeatmap, getCachedHoldHeatmap, holdHeatmapCacheKey } from './hold-heatmap-cache';
+export { holdHeatmapCacheKey } from './hold-heatmap-cache';
 
 // Debug logging flag - only log in development
 const DEBUG = process.env.NODE_ENV === 'development';
@@ -70,68 +72,6 @@ const DEBUG = process.env.NODE_ENV === 'development';
  */
 function isSizeScopedSimilarityBoard(boardType: BoardName): boolean {
   return boardType === 'woods';
-}
-
-const HOLD_HEATMAP_CACHE_PREFIX = 'boardsesh:hold-heatmap:v2:';
-const HOLD_HEATMAP_CACHE_TTL_SECONDS = 5 * 60;
-/** Search fields that order or page a list and cannot change a whole-set aggregate. */
-const HOLD_HEATMAP_IGNORED_FIELDS = new Set(['page', 'pageSize', 'sortBy', 'sortOrder', 'sortSeed']);
-
-/**
- * One cache entry per filter set. The input is hashed rather than spelled out
- * because a search carries a free-form holdsFilter; sorting/paging fields are
- * dropped so the list's scroll position does not split the cache. A search with
- * user-specific filters is keyed by the caller too.
- */
-export function holdHeatmapCacheKey(
-  input: Readonly<Record<string, unknown>> & { boardName: string },
-  userId: string | undefined,
-): string {
-  const relevant = Object.entries(input)
-    .filter(([field, value]) => !HOLD_HEATMAP_IGNORED_FIELDS.has(field) && value !== undefined && value !== null)
-    .sort(([left], [right]) => {
-      if (left < right) {
-        return -1;
-      } else {
-        if (left > right) {
-          return 1;
-        } else {
-          return 0;
-        }
-      }
-    });
-  const digest = createHash('sha1')
-    .update(JSON.stringify(relevant))
-    .update(userId ?? '')
-    .digest('hex');
-  return `${HOLD_HEATMAP_CACHE_PREFIX}${input.boardName}:${digest}`;
-}
-
-async function getCachedHoldHeatmap(cacheKey: string): Promise<HoldStat[] | null> {
-  if (!redisClientManager.isRedisConnected()) {
-    return null;
-  }
-  try {
-    const cached = await redisClientManager.getClients().publisher.get(cacheKey);
-    return cached === null ? null : (JSON.parse(cached) as HoldStat[]);
-  } catch (error) {
-    logger.warn('[hold-heatmap] cache read failed', { error });
-    return null;
-  }
-}
-
-function cacheHoldHeatmap(cacheKey: string, stats: HoldStat[]): void {
-  if (!redisClientManager.isRedisConnected()) {
-    return;
-  }
-  try {
-    redisClientManager
-      .getClients()
-      .publisher.set(cacheKey, JSON.stringify(stats), 'EX', HOLD_HEATMAP_CACHE_TTL_SECONDS)
-      .catch((error: unknown) => logger.warn('[hold-heatmap] cache write failed', { error }));
-  } catch (error) {
-    logger.warn('[hold-heatmap] cache write initiation failed', { error });
-  }
 }
 
 export const climbQueries = {
@@ -183,10 +123,10 @@ export const climbQueries = {
     const hasUserSpecificFilters = USER_SPECIFIC_SEARCH_PARAMS.some(
       (param) => !!searchParams[param as keyof typeof searchParams],
     );
-    const userId = hasUserSpecificFilters ? ctx.userId : undefined;
+    const userId = hasUserSpecificFilters || isBetaVideoFilterActive(searchParams) ? ctx.userId : undefined;
 
     // A spray wall's entry would be keyed by layout, not viewer; never cache it.
-    const cacheKey = isSpray ? null : holdHeatmapCacheKey(parsedInput, userId);
+    const cacheKey = isSpray || isBetaVideoFilterActive(searchParams) ? null : holdHeatmapCacheKey(parsedInput, userId);
     if (cacheKey) {
       const cached = await getCachedHoldHeatmap(cacheKey);
       if (cached) {
@@ -453,10 +393,14 @@ export const climbQueries = {
       );
     }
 
-    // Drafts and liked climbs require authentication — return empty results if
-    // not signed in. A signed-out "liked" list is empty, never the full catalogue.
+    // Drafts, liked climbs and personal beta require authentication. A signed-out
+    // personal list is empty, never the full catalogue.
     const wallDrafts = parsedInput.boardName === 'spray' && parsedInput.draftScope === 'WALL';
-    if (((parsedInput.onlyDrafts && !wallDrafts) || parsedInput.onlyFavorited) && !ctx.isAuthenticated) {
+    const needsAccount =
+      (parsedInput.onlyDrafts && !wallDrafts) ||
+      parsedInput.onlyFavorited ||
+      resolveBetaVideoFilter(searchParams) === 'without_my_beta';
+    if (needsAccount && !ctx.isAuthenticated) {
       return {
         params,
         searchParams,
@@ -518,11 +462,11 @@ export const climbQueries = {
     const isCacheableBoard =
       parsedInput.boardName !== 'moonboard' && parsedInput.boardName !== 'woods' && parsedInput.boardName !== 'spray';
 
-    // Only resolve userId when user-specific filters are active — otherwise the query
-    // results are identical to anonymous and can be served from Redis cache. A
-    // published, listed climb is public to everyone, so an anonymous page is the
-    // same page for every viewer.
-    const userId = ctx.isAuthenticated && hasUserSpecificFilters ? ctx.userId : undefined;
+    // Beta availability follows each link's viewer permissions and changes when
+    // clips are attached. Keep the viewer and bypass the shared cache for every
+    // active beta mode. Ordinary catalogue browsing keeps its existing cache.
+    const hasBetaFilter = isBetaVideoFilterActive(searchParams);
+    const userId = ctx.isAuthenticated && (hasUserSpecificFilters || hasBetaFilter) ? ctx.userId : undefined;
 
     // Return context for field resolvers - queries are executed lazily per field
     // Personal progress filters now use boardsesh_ticks table with NextAuth user ID
@@ -530,7 +474,7 @@ export const climbQueries = {
       params,
       searchParams,
       userId,
-      _isCacheable: !hasUserSpecificFilters && isCacheableBoard,
+      _isCacheable: !hasUserSpecificFilters && !hasBetaFilter && isCacheableBoard,
     };
   },
 

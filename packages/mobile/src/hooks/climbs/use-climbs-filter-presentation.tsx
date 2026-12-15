@@ -3,6 +3,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import { Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { BoardName } from '@boardsesh/shared-schema';
+import { useBetaVideoFilter } from '../use-beta-video-filter';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import {
   countActiveFilters,
@@ -263,10 +264,7 @@ export function useClimbsFilterPresentation(
     (value: ClimbTypeFilter) => patchFilters(climbTypePatch(value)),
     [patchFilters],
   );
-  const handleToggleBeta = useCallback(
-    () => patchFilters({ onlyWithBetaVideos: filters.onlyWithBetaVideos ? undefined : true }),
-    [patchFilters, filters.onlyWithBetaVideos],
-  );
+  const [betaVideoFilter, handleChangeBetaVideoFilter] = useBetaVideoFilter(filters, patchFilters);
   const handleToggleBenchmarks = useCallback(
     () => patchBoardFilters({ onlyBenchmarks: boardFilters.onlyBenchmarks ? undefined : true }),
     [patchBoardFilters, boardFilters.onlyBenchmarks],
@@ -465,8 +463,8 @@ export function useClimbsFilterPresentation(
           onChangeAccuracy={handleChangeAccuracy}
           climbType={climbType}
           onChangeClimbType={handleChangeClimbType}
-          betaActive={!!filters.onlyWithBetaVideos}
-          onToggleBeta={handleToggleBeta}
+          betaVideoFilter={betaVideoFilter}
+          onChangeBetaVideoFilter={handleChangeBetaVideoFilter}
           benchmarksActive={!!boardFilters.onlyBenchmarks}
           onToggleBenchmarks={handleToggleBenchmarks}
           // The Material Climbs bar's 48dp chip row (ClimbTopChrome).
@@ -509,7 +507,7 @@ export function useClimbsFilterPresentation(
     handleChangeAccuracy,
     climbType,
     handleChangeClimbType,
-    handleToggleBeta,
+    handleChangeBetaVideoFilter,
     handleToggleBenchmarks,
     sheetOnlyFilterTokens,
   ]);

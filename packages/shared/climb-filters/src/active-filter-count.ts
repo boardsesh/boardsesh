@@ -1,6 +1,7 @@
 import { DEFAULT_CLIMB_FILTER_STATE, isClimbTypeFilterActive, type AnySortClimbFilterState } from './filter-state';
 import { isProgressFilterActive } from './progress-filter';
 import type { ClimbBoardFilterState } from './board-filter-state';
+import { isBetaVideoFilterActive } from '@boardsesh/shared-schema';
 
 /**
  * Count of active filters *beyond grade* — grade has its own control, so a gear
@@ -42,7 +43,7 @@ export function countActiveFiltersBeyondGrade(
   if (filters.onlyWideClimbs) {
     count += 1;
   }
-  if (filters.onlyWithBetaVideos) {
+  if (isBetaVideoFilterActive(filters)) {
     count += 1;
   }
   if (filters.includeOtherAngles) {

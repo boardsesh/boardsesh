@@ -169,6 +169,45 @@ describe('holdHeatmap resolver', () => {
     expect(holdHeatmapCacheKey(input, 'admin-1')).not.toBe(base);
   });
 
+  it('keeps beta-filtered heatmaps viewer-aware and bypasses the shared cache', async () => {
+    mocks.redisConnected = true;
+    for (const betaVideoFilter of ['with_beta', 'without_beta', 'without_my_beta'] as const) {
+      await climbQueries.holdHeatmap(undefined, { input: { ...input, betaVideoFilter } }, makeCtx());
+      expect(mocks.getHoldHeatmapData.mock.lastCall?.[3]).toBe('admin-1');
+    }
+    await climbQueries.holdHeatmap(undefined, { input: { ...input, onlyWithBetaVideos: true } }, makeCtx());
+    expect(mocks.publisherGet).not.toHaveBeenCalled();
+    expect(mocks.publisherSet).not.toHaveBeenCalled();
+  });
+
+  it('preserves the viewer and disables shared caching for every active beta search', async () => {
+    for (const betaVideoFilter of ['with_beta', 'without_beta', 'without_my_beta'] as const) {
+      const result = await climbQueries.searchClimbs(undefined, { input: { ...input, betaVideoFilter } }, makeCtx());
+      expect(result).toMatchObject({ userId: 'admin-1', _isCacheable: false });
+    }
+    const legacy = await climbQueries.searchClimbs(
+      undefined,
+      { input: { ...input, onlyWithBetaVideos: true } },
+      makeCtx(),
+    );
+    expect(legacy).toMatchObject({ userId: 'admin-1', _isCacheable: false });
+    const neutral = await climbQueries.searchClimbs(
+      undefined,
+      { input: { ...input, betaVideoFilter: 'any', onlyWithBetaVideos: true } },
+      makeCtx(),
+    );
+    expect(neutral).toMatchObject({ userId: undefined, _isCacheable: true });
+  });
+
+  it('answers an anonymous personal beta search with an empty result', async () => {
+    const result = await climbQueries.searchClimbs(
+      undefined,
+      { input: { ...input, betaVideoFilter: 'without_my_beta' } },
+      makeCtx({ isAuthenticated: false, userId: undefined }),
+    );
+    expect(result).toMatchObject({ _cachedClimbs: [], _cachedTotalCount: 0, _cachedHasMore: false });
+  });
+
   it('answers an unreadable spray wall with nothing, uncached', async () => {
     mocks.redisConnected = true;
     mocks.sprayReadable.mockResolvedValue(false);

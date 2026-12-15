@@ -53,6 +53,7 @@ const SAMPLE_VALUES: { [Key in PlaylistFilterParamKey]: PlaylistFilterParams[Key
   onlyTallClimbs: true,
   onlyWideClimbs: true,
   onlyWithBetaVideos: true,
+  betaVideoFilter: 'with_beta',
   holdsFilter: { hold_12: { ANY: 'include' } },
   hideAttempted: true,
   hideCompleted: true,
@@ -108,8 +109,10 @@ void describe('createPlaylistClimbFilters: what a playlist view never applies', 
     const everyFilter: PlaylistFilterParams = { ...SAMPLE_VALUES, onlyDrafts: undefined };
     const filters = createPlaylistClimbFilters(kilterBoard, everyFilter, USER_ID);
     const rendered = [...filters.allRows, ...filters.activeBoardOnly].map(render).join('\n');
-    assert.doesNotMatch(rendered, /"is_listed"/);
-    assert.doesNotMatch(rendered, /"is_draft"/);
+    // Beta links apply their own parent-climb privacy; no base listing rule
+    // is imposed on the playlist's outer board_climbs rows.
+    assert.doesNotMatch(rendered, /"board_climbs"\."is_listed"/);
+    assert.doesNotMatch(rendered, /"board_climbs"\."is_draft"/);
     assert.doesNotMatch(rendered, /"is_hidden"/);
     assert.doesNotMatch(rendered, /"missing_hold_count"/);
     assert.doesNotMatch(rendered, /"retired_by_reset"/);
@@ -233,5 +236,23 @@ void describe('the active-board-only filters the app hides without a board', () 
       .filter((key) => PLAYLIST_FILTER_SCOPE[key] === 'activeBoardOnly')
       .sort();
     assert.deepEqual([...PLAYLIST_ACTIVE_BOARD_ONLY_FILTERS].sort(), activeBoardOnly);
+  });
+});
+
+void describe('playlist beta availability', () => {
+  void it('treats explicit Any as neutral even when the legacy flag is set', () => {
+    const filters = createPlaylistClimbFilters(
+      kilterBoard,
+      { betaVideoFilter: 'any', onlyWithBetaVideos: true },
+      USER_ID,
+    );
+    assert.equal(filters.hasFilters, false);
+  });
+
+  void it('returns no personal matches without an authenticated viewer', () => {
+    for (const board of [kilterBoard, null]) {
+      const filters = createPlaylistClimbFilters(board, { betaVideoFilter: 'without_my_beta' });
+      assert.ok(filters.allRows.some((condition) => render(condition) === 'false'));
+    }
   });
 });

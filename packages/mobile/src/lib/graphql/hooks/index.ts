@@ -1,6 +1,7 @@
 import { useIsBoardConfigVisible } from '../../../hooks/use-board-visibility';
 import { offlineWriteFetch } from '../../../offline/offline-write-transport';
 import { useQuery, useMutation, useQueryClient, keepPreviousData, onlineManager } from '@tanstack/react-query';
+import { isBetaVideoFilterActive } from '@boardsesh/shared-schema';
 import type {
   BoardName,
   UserBoard,
@@ -1144,11 +1145,12 @@ export function useSearchClimbs(
 ) {
   // Grade filter follows the grade the rows are labelled with — see withGradeSource.
   const input = useGradeSourceSearchInput(requestedInput);
-  const { userId } = useStoredUserId(!!input.onlyFollowedAuthors);
+  const accountScoped = !!input.onlyFollowedAuthors || isBetaVideoFilterActive(input);
+  const { userId } = useStoredUserId(accountScoped);
   // Keyed on input only — offlineAwareRequest is local-first and picks the source
   // live; a completed board sync invalidates ['searchClimbs'] to refresh it.
   return useQuery({
-    queryKey: [...SEARCH_CLIMBS_QUERY_KEY, input, ...(input.onlyFollowedAuthors ? [userId] : [])],
+    queryKey: [...SEARCH_CLIMBS_QUERY_KEY, input, ...(accountScoped ? [userId] : [])],
     queryFn: () => offlineAwareRequest<SearchClimbsQueryResponse>(SEARCH_CLIMBS, { input }),
     select: (data) => data.searchClimbs,
     enabled: enabled && (!input.onlyFollowedAuthors || !!userId),
@@ -1163,7 +1165,8 @@ export function useSearchClimbs(
 export function useSearchClimbsCount(requestedInput: ClimbSearchInput, enabled = true) {
   // Same grade source as the list it counts, so "Show N" matches what Apply shows.
   const input = useGradeSourceSearchInput(requestedInput);
-  const { userId } = useStoredUserId(!!input.onlyFollowedAuthors);
+  const accountScoped = !!input.onlyFollowedAuthors || isBetaVideoFilterActive(input);
+  const { userId } = useStoredUserId(accountScoped);
   return useQuery({
     queryKey: searchClimbsCountQueryKey(input, userId),
     queryFn: () => offlineAwareRequest<SearchClimbsCountQueryResponse>(SEARCH_CLIMBS_COUNT, { input }),
@@ -1173,7 +1176,7 @@ export function useSearchClimbsCount(requestedInput: ClimbSearchInput, enabled =
     ...(input.onlyFollowedAuthors ? { networkMode: 'always' as const } : {}),
     // Hold the last count while a new filter set is in flight so the bar /
     // "Show N" button doesn't flicker to blank on every filter change.
-    placeholderData: input.onlyFollowedAuthors ? undefined : (previous) => previous,
+    placeholderData: accountScoped ? undefined : (previous) => previous,
   });
 }
 
@@ -1547,12 +1550,9 @@ export function useFavoriteStatus(
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   GET_USER_BETA_LINKS,
-  ATTACH_BETA_LINK,
   type GetUserBetaLinksQueryResponse,
   type GetUserBetaLinksQueryVariables,
   type RecentBetaLinkGqlRow,
-  type AttachBetaLinkMutationVariables,
-  type AttachBetaLinkMutationResponse,
 } from '@boardsesh/graphql/operations/beta-links';
 import { betaLinkIdentity, isBetaVideoUrl, type BetaLink } from '@boardsesh/shared-schema';
 import { mapBetaLink } from '../../beta-video-url';
@@ -1808,23 +1808,10 @@ export function useBoardseshGradesForAngles(
   });
 }
 
-export function useAttachBetaLink() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (input: AttachBetaLinkMutationVariables['input']) =>
-      getHttpClient().request<AttachBetaLinkMutationResponse, AttachBetaLinkMutationVariables>(ATTACH_BETA_LINK, {
-        input,
-      }),
-    onSuccess: (_data, vars) => {
-      void queryClient.invalidateQueries({ queryKey: ['betaLinks', vars.boardType, vars.climbUuid] });
-    },
-  });
-}
-
 // Re-export feature-specific hooks that live alongside this barrel so the
 // import surface from this directory stays a single path.
 export { useInfiniteSearchClimbs } from './use-infinite-search-climbs';
+export { useAttachBetaLink } from './use-attach-beta-link';
 export { useBetaLinkPreview } from './use-beta-link-preview';
 export { useMobileClimbActionsData } from './use-mobile-climb-actions-data';
 export {

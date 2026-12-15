@@ -25,6 +25,17 @@ const sortLabel = (sortBy: string) => {
 };
 
 describe('getBaseFilterParts', () => {
+  it('names the selected beta choice once, including legacy saved filters', () => {
+    const betaLabels: FilterSummaryLabels = { ...labels, betaVideos: (mode) => mode, betaOnly: () => 'legacy beta' };
+    expect(getBaseFilterParts({ onlyWithBetaVideos: true }, mockGrades, betaLabels)).toEqual(['with_beta']);
+    expect(
+      getBaseFilterParts({ betaVideoFilter: 'without_my_beta', onlyWithBetaVideos: true }, mockGrades, betaLabels),
+    ).toEqual(['without_my_beta']);
+    expect(getBaseFilterParts({ betaVideoFilter: 'any', onlyWithBetaVideos: true }, mockGrades, betaLabels)).toEqual(
+      [],
+    );
+  });
+
   it('returns empty array when no filters are active', () => {
     expect(getBaseFilterParts({}, mockGrades, labels)).toEqual([]);
   });

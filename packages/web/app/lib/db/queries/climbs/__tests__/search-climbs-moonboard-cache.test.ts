@@ -76,6 +76,16 @@ function onlyRevalidate(): number | undefined {
 }
 
 describe('cachedSearchClimbs — MoonBoard and Woods front-door caching', () => {
+  it.each(['with_beta', 'without_beta', 'without_my_beta'] as const)(
+    'bypasses shared SSR cache for %s even when explicitly enabled',
+    async (betaVideoFilter) => {
+      const betaParams = { ...searchParams, betaVideoFilter };
+      await cachedSearchClimbs(moonboardParams, betaParams, false, undefined, { cacheable: true });
+      await cachedSearchClimbs(moonboardParams, betaParams, false, undefined, { cacheable: true });
+      expect(searchExecutions.count).toBe(2);
+      expect(cacheStore.size).toBe(0);
+    },
+  );
   beforeEach(() => {
     searchExecutions.count = 0;
     cacheStore.clear();

@@ -544,9 +544,14 @@
       "wideClimbs": "Wide climbs",
       "wideDescription": "Use the 10x10 side expansion",
       "wideLockedHint": "Locked. Long-press the Wide chip to unlock.",
-      "betaVideos": "Beta videos only",
+      "betaVideos": "Beta videos",
       "betaVideosShort": "🎥 Beta",
-      "betaVideosDescription": "Only climbs with a beta video",
+      "betaVideoFilter": {
+        "any": "Any",
+        "with_beta": "With beta",
+        "without_beta": "Without beta",
+        "without_my_beta": "Without beta from me"
+      },
       "boardFit": {
         "label": "Fits my board",
         "switch": "Only climbs that fit my board",

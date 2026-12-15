@@ -1,6 +1,7 @@
 // Re-export the canonical filter state from the shared package so mobile
 // callers and the existing `ClimbFilters` / `DEFAULT_FILTERS` symbols
 // continue to work without churn.
+import { resolveBetaVideoFilter } from '@boardsesh/shared-schema';
 import { getBoardCapabilities } from '@boardsesh/board-config';
 import { type ClimbFilterState, DEFAULT_CLIMB_FILTER_STATE, type SortOption } from '@boardsesh/climb-filters';
 
@@ -27,6 +28,7 @@ export function statusForAuth(filters: ClimbFilters, isAuthenticated: boolean): 
     return filters;
   }
   const needsStatusReset = filters.status === 'drafts';
+  const needsBetaReset = resolveBetaVideoFilter(filters) === 'without_my_beta';
   const needsProgressReset =
     filters.hideAttempted ||
     filters.hideCompleted ||
@@ -36,12 +38,13 @@ export function statusForAuth(filters: ClimbFilters, isAuthenticated: boolean): 
     filters.onlyRatedByMe ||
     filters.onlyFollowedAuthors ||
     filters.onlyFavorited;
-  if (!needsStatusReset && !needsProgressReset) {
+  if (!needsStatusReset && !needsProgressReset && !needsBetaReset) {
     return filters;
   }
   return {
     ...filters,
     status: needsStatusReset ? 'any' : filters.status,
+    ...(needsBetaReset ? { betaVideoFilter: undefined, onlyWithBetaVideos: undefined } : {}),
     hideAttempted: undefined,
     hideCompleted: undefined,
     showOnlyAttempted: undefined,

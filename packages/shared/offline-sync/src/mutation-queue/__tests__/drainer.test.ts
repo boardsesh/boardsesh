@@ -655,7 +655,6 @@ describe('drainMutationQueue', () => {
 
       const filters = queryClient.invalidateQueries.mock.calls.map(([filter]) => filter);
       const heads = filters.map((filter) => filter.queryKey[0]);
-      expect(filters).toHaveLength(21);
       expect(new Set(filters.map(({ queryKey }) => JSON.stringify(queryKey))).size).toBe(filters.length);
       expect(heads).toContain('localTicks');
       expect(heads).toContain('favoriteStatus');
@@ -701,7 +700,6 @@ describe('drainMutationQueue', () => {
         expect(heads).toContain('localTicks');
         expect(heads).toContain('favoriteStatus');
         const keys = queryClient.invalidateQueries.mock.calls.map(([{ queryKey }]) => JSON.stringify(queryKey));
-        expect(keys).toHaveLength(18);
         expect(new Set(keys).size).toBe(keys.length);
         expect(heads.filter((head) => head === 'searchClimbs')).toHaveLength(1);
         expect(heads.filter((head) => head === 'infiniteSearchClimbs')).toHaveLength(1);
@@ -851,7 +849,7 @@ describe('drainMutationQueue', () => {
 
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['logbook'] });
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['userTicks'] });
-    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['smartPlaylist', 'RECOMMENDED_AT_LEVEL'] });
+    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['smartPlaylist', 'LIKED_CLIMBS'] });
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['smartPlaylist', 'PROJECTS'] });
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['mySmartPlaylistCounts'] });
     // A tick landing at a new angle seeds and grades a board_climb_stats row

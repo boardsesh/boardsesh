@@ -425,3 +425,36 @@ describe('a stored filter state from before the Holds filter was removed', () =>
     expect(normalizeRetiredFilters(DEFAULT_CLIMB_FILTER_STATE)).toBe(DEFAULT_CLIMB_FILTER_STATE);
   });
 });
+
+describe('beta menu saved searches', () => {
+  it('normalizes the legacy toggle without keeping contradictory choices', () => {
+    const normalized = normalizeRetiredFilters({ ...DEFAULT_CLIMB_FILTER_STATE, onlyWithBetaVideos: true });
+    expect(normalized.betaVideoFilter).toBe('with_beta');
+    expect('onlyWithBetaVideos' in normalized).toBe(false);
+    const cleared = normalizeRetiredFilters({
+      ...DEFAULT_CLIMB_FILTER_STATE,
+      onlyWithBetaVideos: true,
+      betaVideoFilter: 'any',
+    });
+    expect(hasActiveClimbFilters(cleared)).toBe(false);
+    expect('betaVideoFilter' in cleared).toBe(false);
+    expect('onlyWithBetaVideos' in cleared).toBe(false);
+  });
+
+  it('sends only the selected beta mode and omits the default', () => {
+    const selected = toClimbSearchInput(
+      { ...DEFAULT_CLIMB_FILTER_STATE, betaVideoFilter: 'without_beta', onlyWithBetaVideos: true },
+      board,
+      pagination,
+    );
+    expect(selected.betaVideoFilter).toBe('without_beta');
+    expect(selected.onlyWithBetaVideos).toBeUndefined();
+    const cleared = toClimbSearchInput(
+      { ...DEFAULT_CLIMB_FILTER_STATE, betaVideoFilter: 'any', onlyWithBetaVideos: true },
+      board,
+      pagination,
+    );
+    expect(cleared.betaVideoFilter).toBeUndefined();
+    expect(cleared.onlyWithBetaVideos).toBeUndefined();
+  });
+});

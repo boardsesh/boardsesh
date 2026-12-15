@@ -4,6 +4,7 @@
 // native types.
 
 import type { ReactElement } from 'react';
+import type { BetaVideoFilter } from '@boardsesh/shared-schema';
 import type { ProgressFilter, SortOption, GradeAccuracyValue } from '@boardsesh/climb-filters';
 import type { RecentFilter } from '../../lib/recent-filter-store';
 import type { FilterChipKind } from '../../lib/pinnable-chips';
@@ -116,9 +117,9 @@ export type FilterChipRowProps = {
    */
   defaultClimbType?: ClimbTypeFilter;
 
-  /** Beta-videos filter — a plain on/off toggle chip. */
-  betaActive: boolean;
-  onToggleBeta: () => void;
+  /** The beta menu shares its choice with the Filters sheet. */
+  betaVideoFilter: BetaVideoFilter;
+  onChangeBetaVideoFilter: (mode: BetaVideoFilter) => void;
 
   /** Benchmarks only (Verified only on Kilter) — a plain on/off toggle chip. */
   benchmarksActive: boolean;

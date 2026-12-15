@@ -228,8 +228,8 @@ surface passes final, localised labels and bound handlers. Five kinds (`CapsuleR
 | ------------ | -------------------------------------------------------- | -------------------- |
 | `sheet`      | Opens a sheet or picker the screen presents              | Filters · 2, Setter  |
 | `rail`       | Shows or hides an inline rail under the row              | Grade                |
-| `menu`       | Single-select menu; extra commands after a divider       | Popularity, Recent   |
-| `toggle`     | Flips an on/off filter                                   | Beta videos          |
+| `menu`       | Single-select menu; extra commands after a divider       | Popularity, Beta     |
+| `toggle`     | Flips an on/off filter                                   | Benchmarks           |
 | `toggleMenu` | Flips a filter; iOS long-press opens extra commands      | Tall / Wide (lock)   |
 
 - **One active style.** An active capsule is filled with `primaryFill` and labelled in `onPrimary`
@@ -752,9 +752,9 @@ draws its body as one SwiftUI `Form`, the grouped look of iOS Settings (#6872,
   screen and the list still visible behind it. Drag it, or focus the name field, for the tall detent.
 - **Controls.** A segmented control only for two or three options (climb type, sort order). Four or
   more become a menu row with the value on the right: grade accuracy, collection, progress, both
-  star minimums, popularity, sort by. Recent searches are one "Recent" menu row with the current
-  search ticked. Switches are toggle rows with a subtitle. Setters, Hold types and Board region are
-  value-and-chevron rows that push their pickers.
+  star minimums, popularity, beta videos, sort by. Recent searches are one "Recent" menu row with
+  the current search ticked. Switches are toggle rows with a subtitle. Setters, Hold types and
+  Board region are value-and-chevron rows that push their pickers.
 - **Glass.** The Form's own background is hidden so the sheet's glass shows between the cards. The
   cards are opaque (`secondarySystemGroupedBackground`): a Form row's default fill is translucent
   over glass, and in light mode the list behind showed through it.
@@ -763,6 +763,12 @@ draws its body as one SwiftUI `Form`, the grouped look of iOS Settings (#6872,
   Form to a row.
 
 Android and the Material variant keep the RN sheet with its pin icons.
+
+The Beta videos control uses one menu in the sheet and its pinned capsule: Any, With beta, Without beta,
+and, while signed in, Without beta from me. The selected option is one filter and appears on
+the capsule or its removable token. Beta at any angle counts. "From me" follows the account's
+uploaded videos and imported videos matching its profile Instagram handle. Every non-default
+beta choice needs a connection, including on a downloaded board.
 
 ## Native switch rows and the rest timer sheet
 

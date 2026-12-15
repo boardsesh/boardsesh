@@ -328,7 +328,7 @@ describe('useClimbFilterSession', () => {
     pinState.pinned = ['grade', 'progress', 'beta', 'sort'];
     const { result, rerender, initialProps } = renderSession();
     act(() => result.current.state.chipRowProps.onChangeProgress('untried'));
-    act(() => result.current.state.chipRowProps.onToggleBeta());
+    act(() => result.current.state.chipRowProps.onChangeBetaVideoFilter('without_beta'));
     act(() => result.current.state.chipRowProps.onChangeRating(3));
     expect(result.current.state.activeFilterCount).toBe(3);
 
@@ -336,7 +336,7 @@ describe('useClimbFilterSession', () => {
     rerender({ ...initialProps, activeBoardAvailable: false, boardConfig: null });
     expect(result.current.state.chipRowProps.pinnedChips).toEqual(['grade', 'sort']);
     expect(result.current.state.querySelection.filters.showOnlyAttempted).toBeUndefined();
-    expect(result.current.state.querySelection.filters.onlyWithBetaVideos).toBeUndefined();
+    expect(result.current.state.querySelection.filters.betaVideoFilter).toBeUndefined();
     expect(result.current.state.querySelection.filters.minRating).toBe(3);
     expect(result.current.state.activeFilterCount).toBe(1);
     expect(result.current.state.tokens).toEqual([expect.objectContaining({ key: 'minRating' })]);

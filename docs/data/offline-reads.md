@@ -338,6 +338,8 @@ What this gives up: a board that is not downloaded is read from the network, and
 
 The mutation drainer holds one `InvalidationBatch` for its entire invocation, including every ten-row queue peek and retry pass (#6310). Successful delivery, a deleted-climb acknowledgement, and retry or dead-letter bookkeeping queue the table's existing keys; delivery callbacks still fire immediately for each row. The drain's `finally` flushes each distinct key once, including when a later request or local write fails.
 
+A tick carrying beta also refreshes filtered ordinary and smart playlists after delivery, including their setter previews. Beta filters remain online-only; a newly delivered video removes its climb from the relevant missing-beta list. Smart-playlist invalidations name each type so a tick and favorite delivered together refresh the Liked view only once.
+
 If backgrounding, sign-out, or a completed account wipe interrupted the drain, that flush uses `refetchType: 'none'`: earlier changes mark queries stale without starting reads during teardown. The interrupted row stays pending for an idempotent resend. Later reads follow each query's existing refresh policy; queries that disable focus refresh, including the You-page stats, may wait for a mount, reconnect, or explicit refresh.
 
 ## Deliberately deferred
