@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ProfileTickFact } from '../../summary/facts';
 import { buildMonthSeries } from '../../summary/month-series';
 import { buildRecap } from '../../summary/recap';
+import type { RecapBenchmarksFacts } from '../../summary/recap-benchmarks';
 import { buildRecapPages } from '../../summary/recap-pages';
 import { decemberSends, fact, prepare, utc } from './fixtures';
 
@@ -179,5 +180,41 @@ describe('buildRecapPages', () => {
       (page) => page.kind === 'sessions',
     );
     expect(sessions).toMatchObject({ days: { climbedDates: ['2026-12-08'] } });
+  });
+
+  it('adds the benchmarks page before the closing page, only for a month with a benchmark first sent', () => {
+    const { recap, summary } = recapAndSummaryOf(decemberSends(12));
+    const tension = {
+      boardType: 'tension',
+      layoutId: 10,
+      angle: 40,
+      benchmarkTerm: 'benchmark',
+      done: 12,
+      total: 100,
+      firstSendsInPeriod: 2,
+      completedGradesInPeriod: [],
+    };
+    const answer = (month: string, firstSends: number): RecapBenchmarksFacts => ({
+      setup: tension,
+      setups: [{ ...tension, firstSendsInPeriod: firstSends }],
+      grades: [],
+      period: { month, year: null, firstSends, examples: [] },
+    });
+    const kinds = (facts: RecapBenchmarksFacts | null) =>
+      buildRecapPages(recap, summary, JANUARY, { facts, gradeFormat: 'v-grade' }).map((page) => page.kind);
+    expect(kinds(answer('2026-12', 2))).toEqual([
+      'sends',
+      'sessions',
+      'weeks',
+      'topClimb',
+      'grades',
+      'benchmarks',
+      'share',
+    ]);
+    // None first sent, no answer, or an answer for another month: no page and no gap.
+    expect(kinds(answer('2026-12', 0))).not.toContain('benchmarks');
+    expect(kinds(null)).not.toContain('benchmarks');
+    expect(kinds(answer('2026-11', 2))).not.toContain('benchmarks');
+    expect(buildRecapPages(recap, summary, JANUARY).map((page) => page.kind)).not.toContain('benchmarks');
   });
 });

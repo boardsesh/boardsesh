@@ -856,7 +856,9 @@ has no recap, so month `Recap Played` counts drop from that date. Every bundle's
 sends, but bundles from before #8784 still word it "so far" and offer no Share, so `Recap Shared` with `soFar` comes only
 from newer bundles.
 Break both down by `period` to read the month and year stories apart. Events sent before the year
-story shipped have no `period`; they are all months.
+story shipped have no `period`; they are all months. Bundles with the benchmarks page add one page
+to a story with a benchmark first sent in its period, so `pages_viewed` can reach 7 for a month and
+8 for a year; the props are unchanged.
 
 Home's copy of the year card (December and January, a year with 10 sends or more) adds no event
 name. It sends the existing `Home Section Tapped` with `section: 'yearRecap'` and `target: 'play'`

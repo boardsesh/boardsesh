@@ -64,7 +64,13 @@ export {
   type RecapSession,
   type RecapTile,
 } from './recap';
-export { buildRecapPages, type RecapMonthDays, type RecapPage, type RecapPageKind } from './recap-pages';
+export {
+  buildRecapPages,
+  type RecapBenchmarksPage,
+  type RecapMonthDays,
+  type RecapPage,
+  type RecapPageKind,
+} from './recap-pages';
 export { buildRecapWeeks, busiestDateOf, busiestRecapDay, type RecapBusiestDay, type RecapWeek } from './recap-weeks';
 export {
   buildYearRecap,
@@ -119,6 +125,7 @@ export {
 } from './benchmark-grades';
 export {
   buildProfileBenchmarks,
+  isDateInBenchmarkPeriod,
   type BenchmarkPeriod,
   type BuildProfileBenchmarksInput,
   type ProfileBenchmarkExample,
@@ -126,3 +133,14 @@ export {
   type ProfileBenchmarks,
   type ProfileBenchmarkSetup,
 } from './benchmarks';
+export {
+  buildRecapBenchmarks,
+  RECAP_BENCHMARK_GRADE_LINES,
+  type RecapBenchmarkExample,
+  type RecapBenchmarkExampleFacts,
+  type RecapBenchmarkGradeLine,
+  type RecapBenchmarks,
+  type RecapBenchmarksFacts,
+  type RecapBenchmarksInput,
+  type RecapBenchmarkSetupFacts,
+} from './recap-benchmarks';

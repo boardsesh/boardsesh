@@ -30,17 +30,27 @@ export function yearTopClimbArtHeight(height: number, rows: number): number {
   return art >= ART_MIN_HEIGHT ? art : 0;
 }
 
-type ClimbLine = ReturnType<typeof yearTopClimbsPageText>['climbs'][number];
+/** A row's words: the grade as a pill, the name, then where and when. */
+export type RecapClimbLine = Pick<
+  ReturnType<typeof yearTopClimbsPageText>['climbs'][number],
+  'name' | 'grade' | 'meta'
+>;
+
+/** What a row's board art needs: the year's top sends and the period's benchmarks both carry it. */
+export type RecapClimbArt = Pick<
+  TopSendCardItem,
+  'boardType' | 'layoutId' | 'climbUuid' | 'angle' | 'frames' | 'sizeId' | 'setIds' | 'isMirror'
+>;
 
 /** One climb: its own board render on the left, nothing drawn over it, its words beside it. */
-const TopClimbRow = memo(function TopClimbRow({
+export const RecapClimbRow = memo(function RecapClimbRow({
   line,
   art,
   artHeight,
   Thumbnail,
 }: {
-  line: ClimbLine;
-  art: TopSendCardItem | undefined;
+  line: RecapClimbLine;
+  art: RecapClimbArt | undefined;
   artHeight: number;
   Thumbnail: TopSendThumbnail;
 }) {
@@ -136,7 +146,7 @@ export const RecapYearTopClimbsPage = memo(function RecapYearTopClimbsPage({
         {slot.height > 0 ? (
           <View style={styles.list} onLayout={onListLayout}>
             {lines.map((line, index) => (
-              <TopClimbRow key={line.key} line={line} art={art[index]} artHeight={artHeight} Thumbnail={Thumbnail} />
+              <RecapClimbRow key={line.key} line={line} art={art[index]} artHeight={artHeight} Thumbnail={Thumbnail} />
             ))}
           </View>
         ) : null}

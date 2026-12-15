@@ -1,6 +1,8 @@
 import type { ProfileGradeRef } from './facts';
 import type { GradePyramidRow } from './grade-pyramid';
 import { addDays, isoWeekStartOf, yearOf } from './month-bucket';
+import { buildRecapBenchmarks, type RecapBenchmarksInput } from './recap-benchmarks';
+import type { RecapBenchmarksPage } from './recap-pages';
 import type { RecapBusiestDay } from './recap-weeks';
 import type { ResolvedProfileScope } from './scope';
 import type { ProfileTopSend } from './top-sends';
@@ -63,6 +65,8 @@ export type YearRecapPage =
   | { kind: 'yearTopClimbs'; year: number; climbs: ProfileTopSend[] }
   /** Where the sends sit: the pyramid, the flashes and the hardest send as a plain fact. */
   | { kind: 'yearGrades'; year: number; rows: GradePyramidRow[]; flashes: number; hardest: ProfileGradeRef | null }
+  /** The benchmarks first sent in the year: the month story's page, read over the year. */
+  | RecapBenchmarksPage
   /**
    * The closing page: the numbers the share card draws. Not shareable when the
    * recap is narrowed to one layout: the card reads one board type, never a layout.
@@ -143,23 +147,31 @@ function busiestMonthOf(months: readonly YearRecapMonth[]): YearRecapBusiestMont
 type YearRecapPagesScope = Pick<ResolvedProfileScope, 'boardType' | 'layoutId'>;
 
 /**
- * Title, days, months, boards, top climbs, grades, share. A page with nothing
- * to show is dropped: boards for a year on one board type, top climbs and
- * grades when every send is ungraded. No ready recap, no pages. `today` is the
- * viewer's local date (`YYYY-MM-DD`).
+ * Title, days, months, boards, top climbs, grades, benchmarks, share. A page
+ * with nothing to show is dropped: boards for a year on one board type, top
+ * climbs and grades when every send is ungraded, benchmarks without one first
+ * sent in the year (`benchmarks` is the year's `profileBenchmarks` answer, null
+ * when it never came). No ready recap, no pages. `today` is the viewer's local
+ * date (`YYYY-MM-DD`).
  */
 export function buildYearRecapPages(
   result: ProfileYearRecapResult | null,
   scope: YearRecapPagesScope,
   today: string,
+  benchmarks: RecapBenchmarksInput | null = null,
 ): YearRecapPage[] {
   if (result?.status !== 'ready') {
     return [];
   }
-  return pagesOf(result.recap, scope, today);
+  return pagesOf(result.recap, scope, today, benchmarks);
 }
 
-function pagesOf(recap: ProfileYearRecap, scope: YearRecapPagesScope, today: string): YearRecapPage[] {
+function pagesOf(
+  recap: ProfileYearRecap,
+  scope: YearRecapPagesScope,
+  today: string,
+  benchmarks: RecapBenchmarksInput | null,
+): YearRecapPage[] {
   const { year, totals } = recap;
   const soFar = isYearRecapSoFar(year, today);
   const months = yearRecapMonthBars(recap.months, today);
@@ -186,6 +198,10 @@ function pagesOf(recap: ProfileYearRecap, scope: YearRecapPagesScope, today: str
   }
   if (recap.grades.length > 0) {
     pages.push({ kind: 'yearGrades', year, rows: recap.grades, flashes: totals.flashes, hardest: totals.hardest });
+  }
+  const benchmarksPage = buildRecapBenchmarks(benchmarks, { kind: 'year', year });
+  if (benchmarksPage) {
+    pages.push({ kind: 'benchmarks', ...benchmarksPage });
   }
   pages.push({
     kind: 'yearShare',

@@ -4,13 +4,21 @@ import {
   buildYearRecapPages,
   createLocalCalendar,
   type ProfileSummary,
+  type RecapBenchmarksInput,
 } from '@boardsesh/profile-stats';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useGradeFormat } from '../../../hooks/use-grade-format';
 import { useReduceMotion } from '../../../hooks/use-reduce-motion';
 import { useScreenReaderEnabled } from '../../../hooks/use-screen-reader-enabled';
 import { nowMs } from '../../../lib/clock';
 import { useProfile } from '../../../lib/graphql/hooks';
 import { usePrivacySettings } from '../../../lib/graphql/hooks/use-privacy';
+import {
+  RECAP_BENCHMARKS_WAIT_MS,
+  recapBenchmarkPeriod,
+  useRecapBenchmarks,
+  useWaitElapsed,
+} from '../../../lib/profile-benchmarks/use-recap-benchmarks';
 import { profileScopeKey, useProfileScope } from '../../../lib/profile-scope-store';
 import type { RecapStoryIdentity } from '../../../lib/profile-summary/profile-summary-analytics';
 import { profileSummaryTimeZone, useProfileSummary } from '../../../lib/profile-summary/use-profile-summary';
@@ -35,6 +43,30 @@ type RecapSnapshot = {
   pages: StoryRecapPage[];
   art: readonly TopSendCardItem[];
 };
+
+type RecapOpening = { kind: 'none' } | { kind: 'wait' } | { kind: 'play'; snapshot: RecapSnapshot };
+const NOTHING_TO_PLAY: RecapOpening = { kind: 'none' };
+const WAITING_FOR_BENCHMARKS: RecapOpening = { kind: 'wait' };
+
+/** The story a summary tells, with the benchmarks page when `benchmarks` holds one. Null when it tells none. */
+function snapshotOf(
+  summary: ProfileSummary,
+  yearToPlay: number | null,
+  art: { recapTopSend: TopSendCardItem | null; yearRecapTopSends: readonly TopSendCardItem[] },
+  benchmarks: RecapBenchmarksInput | null,
+): RecapSnapshot | null {
+  // Today in the zone the summary was read in: a month or year in progress marks what is to come.
+  const today = createLocalCalendar(summary.scope.timeZone).dateOf(nowMs());
+  if (yearToPlay !== null) {
+    const yearPages =
+      summary.yearRecap?.year === yearToPlay
+        ? buildYearRecapPages(summary.yearRecap, summary.scope, today, benchmarks)
+        : [];
+    return yearPages.length > 0 ? { summary, pages: yearPages, art: art.yearRecapTopSends } : null;
+  }
+  const pages = buildRecapPages(summary.recap, summary, today, benchmarks);
+  return pages.length > 0 ? { summary, pages, art: art.recapTopSend ? [art.recapTopSend] : NO_ART } : null;
+}
 
 /** What the story is, for its title, its share card and its `Recap Played`. */
 function storyOf(snapshot: RecapSnapshot, format: RecapFormat) {
@@ -125,9 +157,10 @@ export type ProfileRecapPlayerProps = {
 /**
  * The signed-in climber's recap: the month the Profile focuses on, or, for a link naming a year,
  * that year's story. Both read the same `profileSummary` answer the Profile or its year card
- * read (same query key, so it comes from the cache), cut into story pages. A deep link with the
- * flag off, signed out, naming someone else or a year no recap can cover closes before anything
- * is fetched.
+ * read (same query key, so it comes from the cache), cut into story pages, plus one
+ * `profileBenchmarks` read for the story's period: its benchmarks page, when it answers within
+ * RECAP_BENCHMARKS_WAIT_MS of the summary. A deep link with the flag off, signed out, naming
+ * someone else or a year no recap can cover closes before anything is fetched.
  */
 export function ProfileRecapPlayer({ onClose, linkUserId, linkYear = null, source = null }: ProfileRecapPlayerProps) {
   const { t } = useProfileFormat();
@@ -167,6 +200,23 @@ export function ProfileRecapPlayer({ onClose, linkUserId, linkYear = null, sourc
     mode: 'self',
     enabled: gate === 'open',
   });
+  const { gradeFormat } = useGradeFormat();
+  const ready = gate === 'open' && isCurrent && summary !== null;
+  const benchmarkPeriod = recapBenchmarkPeriod({
+    year: yearToPlay,
+    scope,
+    summary: ready ? summary : null,
+    deviceToday,
+  });
+  const benchmarks = useRecapBenchmarks({
+    userId,
+    scope: { boardType: scope.boardType, layoutId: scope.layoutId },
+    period: benchmarkPeriod,
+    enabled: gate === 'open',
+  });
+  // Ready summary, benchmarks still out: wait a moment, then play without their page.
+  const benchmarksLate = useWaitElapsed(ready && !benchmarks.settled, RECAP_BENCHMARKS_WAIT_MS);
+  const benchmarksDecided = benchmarks.settled || benchmarksLate;
 
   const closed = useRef(false);
   useEffect(() => {
@@ -176,20 +226,20 @@ export function ProfileRecapPlayer({ onClose, linkUserId, linkYear = null, sourc
     }
   }, [gate, onClose]);
 
-  const live = useMemo<RecapSnapshot | null>(() => {
-    if (gate !== 'open' || !isCurrent || !summary) {
-      return null;
+  const benchmarkFacts = benchmarks.data;
+  const opening = useMemo<RecapOpening>(() => {
+    if (!ready || !summary) {
+      return NOTHING_TO_PLAY;
     }
-    // Today in the zone the summary was read in: a month or year in progress marks what is to come.
-    const today = createLocalCalendar(summary.scope.timeZone).dateOf(nowMs());
-    if (yearToPlay !== null) {
-      const yearPages =
-        summary.yearRecap?.year === yearToPlay ? buildYearRecapPages(summary.yearRecap, summary.scope, today) : [];
-      return yearPages.length > 0 ? { summary, pages: yearPages, art: yearRecapTopSends } : null;
+    const art = { recapTopSend, yearRecapTopSends };
+    if (!benchmarksDecided) {
+      // A summary that tells no story has nothing to wait for.
+      return snapshotOf(summary, yearToPlay, art, null) ? WAITING_FOR_BENCHMARKS : NOTHING_TO_PLAY;
     }
-    const pages = buildRecapPages(summary.recap, summary, today);
-    return pages.length > 0 ? { summary, pages, art: recapTopSend ? [recapTopSend] : NO_ART } : null;
-  }, [gate, isCurrent, summary, recapTopSend, yearRecapTopSends, yearToPlay]);
+    const story = snapshotOf(summary, yearToPlay, art, { facts: benchmarkFacts, gradeFormat });
+    return story ? { kind: 'play', snapshot: story } : NOTHING_TO_PLAY;
+  }, [ready, summary, benchmarksDecided, benchmarkFacts, gradeFormat, recapTopSend, yearRecapTopSends, yearToPlay]);
+  const live = opening.kind === 'play' ? opening.snapshot : null;
   // The first answer that can play is kept: a refetch never restarts or reshapes the story.
   const [snapshot, setSnapshot] = useState<RecapSnapshot | null>(null);
   if (snapshot === null && live !== null) {
@@ -200,7 +250,7 @@ export function ProfileRecapPlayer({ onClose, linkUserId, linkYear = null, sourc
   if (playing) {
     return <RecapPlayerReady snapshot={playing} onClose={onClose} source={source} />;
   }
-  const waiting = gate !== 'open' || query.isPending || (query.isFetching && !isCurrent);
+  const waiting = gate !== 'open' || query.isPending || (query.isFetching && !isCurrent) || opening.kind === 'wait';
   return (
     <StoryStatusView
       closeLabel={t('mobile.profileSummary.recap.close')}

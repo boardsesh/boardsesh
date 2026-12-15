@@ -1,15 +1,16 @@
 import type { ProfileBenchmarksData } from '@boardsesh/graphql/operations';
-import { getBoardCapabilities } from '@boardsesh/board-config';
 import { useMemo } from 'react';
 import { useGradeFormat } from '../../../hooks/use-grade-format';
 import {
   benchmarkModelOf,
   benchmarkSetupLabel,
-  benchmarkTermOf,
   type BenchmarkModel,
   type BenchmarkTerm,
 } from '../../../lib/profile-benchmarks/benchmark-model';
 import { useProfileFormat } from '../use-profile-format';
+
+// The term rule is pure and lives with the model, so the recap's page text reads it without hooks.
+export { benchmarkTermOfBoard, benchmarkTermOfScope } from '../../../lib/profile-benchmarks/benchmark-model';
 
 /** The answer as the card and detail screen draw it, grades in the climber's format. */
 export function useBenchmarkModel(data: ProfileBenchmarksData | null): BenchmarkModel | null {
@@ -23,25 +24,6 @@ export function useBenchmarkTitle(term: BenchmarkTerm): string {
   return term === 'verified'
     ? t('mobile.profileSummary.benchmarks.titleVerified')
     : t('mobile.profileSummary.benchmarks.titleBenchmark');
-}
-
-/** The term a board uses, for a title drawn before its answer arrives. Null (every board) reads "Benchmarks". */
-export function benchmarkTermOfBoard(boardType: string | null): BenchmarkTerm {
-  return boardType ? benchmarkTermOf(getBoardCapabilities(boardType).benchmarkTerm) : 'benchmark';
-}
-
-/**
- * The term for a Profile scope, where no answer is at hand (Edit sections): the scope's board, or
- * with every board in scope the climber's boards when they all use one word. A Kilter-only climber
- * reads "Verified"; anyone with a second board reads "Benchmarks".
- */
-export function benchmarkTermOfScope(scopeBoardType: string | null, boardTypes: readonly string[]): BenchmarkTerm {
-  if (scopeBoardType) {
-    return benchmarkTermOfBoard(scopeBoardType);
-  }
-  return boardTypes.length > 0 && boardTypes.every((boardType) => benchmarkTermOfBoard(boardType) === 'verified')
-    ? 'verified'
-    : 'benchmark';
 }
 
 export type BenchmarkText = {
