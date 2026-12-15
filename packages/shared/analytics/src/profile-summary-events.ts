@@ -6,17 +6,15 @@
 //
 // Scope Changed { period, board_filter, own }: the climber picked a row in the
 // hero's scope pop-up that changed what was asked for.
-// Logbook Opened { source, own }: See all on the Profile's logbook card. The
-// name and shape are the Logbook's own contract (source is one of
-// `profile_card`, `profile_bar`, `deep_link`, `other`); this screen only sends
-// `profile_card`, so the Logbook PR adds its sources without changing either.
+// Logbook Opened is not here: the Logbook screen sends it once per visit
+// (logbook-events.ts), and the Profile's ways in only name their `source`.
 // Import Hint { action }: the Profile's "Sent on {Brand} before Boardsesh?"
 // card. `shown` once per Profile mount, then `opened` (the card, which opens
 // Bring your logbook) or `dismissed` (its ✕).
 // Sections Edited { hidden_count, reordered }: once when Edit sections closes
 // after a change, counting every hidden section and whether the order moved.
 // Section Tapped { section, own }: a card's See all or a row in it. The logbook
-// card reports through Logbook Opened instead, so it has no section here. The Grades,
+// card reports through Logbook Opened (`source: profile_card`) instead, so it has no section here. The Grades,
 // Climbing days, Month by month and Top sends cards open a detail screen with their See all
 // and report `grades`, `climbingDays`, `months` and `topSends`.
 // Recap Played { kind, pages_viewed, completed }: once when the recap story
@@ -31,7 +29,6 @@ import type { AnalyticsPropertyValue } from './client';
 
 export const PROFILE_SUMMARY_EVENTS = {
   ScopeChanged: 'Profile Scope Changed',
-  LogbookOpened: 'Logbook Opened',
   ImportHint: 'Import Hint',
   SectionsEdited: 'Profile Sections Edited',
   SectionTapped: 'Profile Section Tapped',
@@ -74,11 +71,6 @@ export function profileScopeChanged(input: {
     name: PROFILE_SUMMARY_EVENTS.ScopeChanged,
     properties: { period: input.period, board_filter: input.boardFilter, own: input.own },
   };
-}
-
-/** `Logbook Opened` from the Profile's Logbook card. `own`: the viewer's own logbook, as on the Logbook events. */
-export function logbookOpenedFromProfile(input: { own: boolean }): ProfileSummaryEventPayload {
-  return { name: PROFILE_SUMMARY_EVENTS.LogbookOpened, properties: { source: 'profile_card', own: input.own } };
 }
 
 export function importHintEvent(action: ImportHintAction): ProfileSummaryEventPayload {

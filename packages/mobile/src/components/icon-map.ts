@@ -89,6 +89,8 @@ export const iconMap = {
   copy: { ios: 'doc.on.doc', android: 'content-copy' },
   print: { ios: 'printer', android: 'printer-outline' },
   'doc.text': { ios: 'doc.text', android: 'file-document-outline' },
+  // The Profile's Logbook bar button. `text.book.closed` is in every iOS the app supports.
+  logbook: { ios: 'text.book.closed', android: 'notebook-outline' },
   mail: { ios: 'envelope', android: 'email-outline' },
   paw: { ios: 'pawprint.fill', android: 'paw' },
   flag: { ios: 'flag', android: 'flag-outline' },

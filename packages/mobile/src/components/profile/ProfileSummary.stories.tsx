@@ -81,6 +81,13 @@ const stories: StoryModule = {
       readiness: 'explicit',
       render: (controls) => <ProfileSummaryStory fixture={PUBLIC_CLIMBER} {...controls} />,
     },
+    private: {
+      name: 'Another climber, private: name and Request to follow over the lock',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <ProfileSummaryStory fixture={PUBLIC_CLIMBER} body={{ kind: 'private' }} {...controls} />,
+    },
     loading: {
       name: 'First open: still placeholder while the summary loads',
       layout: 'fullscreen',

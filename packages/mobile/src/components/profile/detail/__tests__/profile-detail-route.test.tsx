@@ -47,6 +47,8 @@ vi.mock('../../../../lib/routing/scoped-navigation', () => ({
 vi.mock('../../../../providers/feature-flags-provider', () => ({
   useProfileSummaryEnabled: () => state.flagOn,
   useFeatureFlagsResolved: () => state.flagsResolved,
+  // A fresh answer: the Profile follows the flag, with nothing kept standing in.
+  useFeatureFlagsFresh: () => state.flagsResolved,
 }));
 vi.mock('../../../../providers/auth-provider', () => ({ useAuth: () => state.auth }));
 vi.mock('../../../../lib/graphql/hooks', () => ({
@@ -165,11 +167,12 @@ describe('ProfileDetailRoute', () => {
     expect(seen.titles).toContain('mobile.profileSummary.months.title');
   });
 
-  it("opens a visible climber's numbers in the third person, with no month links", async () => {
+  it("opens a visible climber's numbers in the third person, their months opening their logbook", async () => {
     const { getByTestId } = renderRoute();
     await waitFor(() => expect(getByTestId('view')).toBeTruthy());
     await waitFor(() => expect(lastView().name).toBe('Priya'));
-    expect(lastView()).toMatchObject({ perspective: 'other', onOpenMonth: undefined });
+    expect(lastView()).toMatchObject({ perspective: 'other' });
+    expect(lastView().onOpenMonth).toBeTypeOf('function');
     expect(summaryRequests()).toBe(1);
   });
 

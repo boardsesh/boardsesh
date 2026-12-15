@@ -343,6 +343,7 @@
           "year": "{{sends}}, verteilt auf {{days}} im Jahr {{year}}",
           "allTime": "{{sends}}, verteilt auf {{days}}",
           "emptyPeriod": "Für {{period}} noch nichts getoppt",
+          "emptyPastPeriod": "Für {{period}} nichts getoppt",
           "none": "Noch keine Begehungen. Die erste landet hier."
         },
         "other": {
@@ -350,6 +351,7 @@
           "year": "{{sends}}, verteilt auf {{days}} im Jahr {{year}}",
           "allTime": "{{sends}}, verteilt auf {{days}}",
           "emptyPeriod": "Für {{period}} noch keine Begehungen",
+          "emptyPastPeriod": "Für {{period}} keine Begehungen",
           "none": "Noch keine Begehungen eingetragen."
         }
       },
@@ -367,9 +369,10 @@
         "hardest": "Schwerste"
       },
       "social": {
-        "crew": "Finde deine Crew",
-        "counts": "{{followers}} · {{following}}"
+        "crew": "Finde deine Crew"
       },
+      "createdClimbs_one": "{{count}} Boulder erstellt",
+      "createdClimbs_other": "{{count}} Boulder erstellt",
       "weeks": {
         "a11y": "Begehungen pro Woche in den letzten {{count}} Wochen. Stärkste Woche: {{max}}. Diese Woche: {{current}}. {{consistency}}.",
         "consistency": "In {{active}} der letzten {{total}} Wochen geklettert",

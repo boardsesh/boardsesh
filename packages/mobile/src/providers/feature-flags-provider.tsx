@@ -320,7 +320,7 @@ export const FEATURE_FLAG_DEFINITIONS = [
     key: 'profile-summary',
     label: 'One-scroll Profile',
     description:
-      "Replaces the Profile tab's five sub-tabs with one scroll (#8682): a hero with this month's days and sends, top sends, grades, months, climbing days, and the latest logbook entries and sessions. One scope pop-up drives every number. Sections can be hidden and reordered. Off or unresolved keeps the sub-tabs exactly as they are. Other climbers' profiles are unchanged either way.",
+      "Replaces the Profile tab's five sub-tabs with one scroll (#8682): a hero with this month's days and sends, top sends, grades, months, climbing days, and the latest logbook entries and sessions. One scope pop-up drives every number. Sections can be hidden and reordered. A Logbook button in the bar opens the full logbook, old sub-tab links open where that content lives now, and other climbers' profiles use the same page. Off or unresolved keeps the sub-tabs exactly as they are. A launch draws the Profile it drew last until this launch's flags answer.",
     defaultEnabled: false,
   },
   {

@@ -12,7 +12,7 @@ import { EditSectionsRow } from './EditSectionsRow';
 import { GradePyramidCard } from './GradePyramidCard';
 import { LogbookPreviewCard, type LogbookPreviewEntry } from './LogbookPreviewCard';
 import { MonthBarsCard } from './MonthBarsCard';
-import { ProfileHeroView, type HeroIdentity } from './ProfileHeroView';
+import { ProfileHeroView, type HeroIdentity, type HeroSocialList } from './ProfileHeroView';
 import { ProfileSummaryView, type ProfileSummarySection } from './ProfileSummaryView';
 import { recapEntryOf } from './recap/recap-entry';
 import { SessionsPreviewCard, type SessionPreviewEntry } from './SessionsPreviewCard';
@@ -20,7 +20,7 @@ import { TopSendsShelf, type TopSendCardItem, type TopSendThumbnail } from './To
 import type { ProfileScopeMenuModel } from './use-profile-scope-menu';
 
 export type ProfileSummaryActions = {
-  onSocialPress: () => void;
+  onSocialPress: (list: HeroSocialList) => void;
   /** Opens the recap story. Own profile only: leave out to hide the recap link. */
   onPlayRecap?: () => void;
   onSeeAllTopSends?: () => void;
@@ -70,6 +70,11 @@ export type ProfileSummaryContentProps = {
   /** Show the import card. Own profile only. */
   importHint: ProfileImportHint | null;
   shelves?: ProfileSummaryShelves;
+  /**
+   * Someone else's profile: the quiet link to the climbs they set, where your own has Edit sections.
+   * A connected row that hides itself when they set none.
+   */
+  createdClimbs?: ReactNode;
   actions: ProfileSummaryActions;
   topInset: number;
   bottomInset: number;
@@ -105,6 +110,7 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
   sessions,
   importHint,
   shelves,
+  createdClimbs,
   actions,
   topInset,
   bottomInset,
@@ -253,15 +259,17 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
         followers={followers}
         following={following}
         onSocialPress={actions.onSocialPress}
+        perspective={perspective}
         scopeMenu={scopeMenu}
         identity={identity}
         recap={recapEntryOf(summary.recap, perspective, { stale })}
         onPlayRecap={actions.onPlayRecap}
         topBleed={topBleed}
         stale={stale}
+        today={today}
       />
     ),
-    [summary, stale, followers, following, actions, scopeMenu, identity, perspective, topBleed],
+    [summary, stale, followers, following, actions, scopeMenu, identity, perspective, topBleed, today],
   );
 
   const footer = useMemo(
@@ -270,8 +278,10 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
         <View style={styles.footer}>
           <EditSectionsRow onPress={actions.onEditSections} />
         </View>
-      ) : null,
-    [isOwn, actions],
+      ) : (
+        (createdClimbs ?? null)
+      ),
+    [isOwn, actions, createdClimbs],
   );
 
   return (

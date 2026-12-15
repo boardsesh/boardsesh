@@ -343,6 +343,7 @@
           "year": "{{year}}年共 {{sends}}，分布在 {{days}}",
           "allTime": "共 {{sends}}，分布在 {{days}}",
           "emptyPeriod": "{{period}}还没有完攀",
+          "emptyPastPeriod": "{{period}}没有完攀",
           "none": "还没有完攀。第一条会出现在这里。"
         },
         "other": {
@@ -350,6 +351,7 @@
           "year": "{{year}}年共 {{sends}}，分布在 {{days}}",
           "allTime": "共 {{sends}}，分布在 {{days}}",
           "emptyPeriod": "{{period}}还没有完攀",
+          "emptyPastPeriod": "{{period}}没有完攀",
           "none": "还没有完攀记录。"
         }
       },
@@ -367,9 +369,10 @@
         "hardest": "最高难度"
       },
       "social": {
-        "crew": "找到你的岩友",
-        "counts": "{{followers}} · {{following}}"
+        "crew": "找到你的岩友"
       },
+      "createdClimbs_one": "已创建 {{count}} 条线路",
+      "createdClimbs_other": "已创建 {{count}} 条线路",
       "weeks": {
         "a11y": "最近 {{count}} 周每周的完攀数。最多的一周：{{max}}。本周：{{current}}。{{consistency}}。",
         "consistency": "最近 {{total}} 周中攀爬了 {{active}} 周",

@@ -17,6 +17,7 @@ import { Avatar } from '../Avatar';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { TextAction } from '../TextAction';
+import { InstagramLink } from '../you/PublicProfileHeaderBlock';
 import { heroCaptionKey, heroTemplateKey, heroTemplateValues, splitEmphasis } from './hero-headline';
 import { headlineCaption, headlineTemplate } from './hero-headline-text';
 import { heroStatsStack } from './hero-layout';
@@ -27,7 +28,16 @@ import type { ProfileScopeMenuModel } from './use-profile-scope-menu';
 import { WeeklyVolumeBars } from './WeeklyVolumeBars';
 
 /** Another climber's profile only: the own profile's avatar is already in the bar. */
-export type HeroIdentity = { name: string; avatarUri?: string | null; action?: ReactNode };
+export type HeroIdentity = {
+  name: string;
+  avatarUri?: string | null;
+  action?: ReactNode;
+  /** Their Instagram, as a chip under the counts; left out when they gave none. */
+  instagramUrl?: string | null;
+};
+
+/** Which of the two lists a tap on the counts opens. */
+export type HeroSocialList = 'followers' | 'following';
 
 export type ProfileHeroViewProps = {
   hero: HeroSentence;
@@ -38,8 +48,13 @@ export type ProfileHeroViewProps = {
   consistency: ProfileConsistency;
   followers: number;
   following: number;
-  /** Opens the followers and following list. */
-  onSocialPress: () => void;
+  /** Opens the followers or the following list: each count is its own target. */
+  onSocialPress: (list: HeroSocialList) => void;
+  /**
+   * Whose page. With nobody followed and no followers your own page offers "Find your crew";
+   * someone else's always shows their counts, zeros included.
+   */
+  perspective?: 'self' | 'other';
   /** The scope capsule: what the page shows, opening the one scope pop-up. */
   scopeMenu: ProfileScopeMenuModel;
   /** Another climber's profile: avatar, name and Follow above the sentence. */
@@ -54,6 +69,8 @@ export type ProfileHeroViewProps = {
   topBleed?: number;
   /** The numbers are the scope before, standing in while the one picked loads: they fade. */
   stale?: boolean;
+  /** The viewer's local date, `YYYY-MM-DD`: a finished month's caption drops "yet". */
+  today?: string | null;
 };
 
 // Quiet: the grade's tint sits behind the bar and title and clears before the numbers.
@@ -74,12 +91,14 @@ export const ProfileHeroView = memo(function ProfileHeroView({
   followers,
   following,
   onSocialPress,
+  perspective = 'self',
   scopeMenu,
   identity,
   recap,
   onPlayRecap,
   topBleed = 0,
   stale = false,
+  today = null,
 }: ProfileHeroViewProps) {
   const { systemColors } = useTheme();
   const { t, count, monthName, grade } = useProfileFormat();
@@ -92,27 +111,46 @@ export const ProfileHeroView = memo(function ProfileHeroView({
     const values = heroTemplateValues(hero, { count, month: monthName });
     // The key is a literal per template so the catalog scan sees every one.
     const template = headlineTemplate(heroTemplateKey(hero.key), t, values);
-    const captionKey = heroCaptionKey(hero.key);
+    const captionKey = heroCaptionKey(hero, today);
     return {
       runs: splitEmphasis(template),
       caption: captionKey ? headlineCaption(captionKey, t, values) : null,
     };
-  }, [hero, count, monthName, t]);
+  }, [hero, today, count, monthName, t]);
 
-  const social = followers === 0 && following === 0 ? 'invite' : 'counts';
-  const socialLabel =
-    social === 'invite'
-      ? t('mobile.profileSummary.social.crew')
-      : t('mobile.profileSummary.social.counts', {
-          followers: t('mobile.social.followerCount', { count: followers }),
-          following: t('mobile.social.followingCount', { count: following }),
-        });
-  const socialLine = (
-    <PressableSurface onPress={onSocialPress} feedback="opacity" style={styles.socialTarget}>
-      <Text variant="footnote" color={social === 'invite' ? systemColors.accent : systemColors.secondaryLabel}>
-        {socialLabel}
+  const invite = perspective === 'self' && followers === 0 && following === 0;
+  const socialLine = invite ? (
+    <PressableSurface onPress={() => onSocialPress('followers')} feedback="opacity" style={styles.socialTarget}>
+      <Text variant="footnote" color={systemColors.accent}>
+        {t('mobile.profileSummary.social.crew')}
       </Text>
     </PressableSurface>
+  ) : (
+    <View style={styles.socialCounts}>
+      <PressableSurface
+        onPress={() => onSocialPress('followers')}
+        accessibilityRole="button"
+        feedback="opacity"
+        style={styles.socialTarget}
+      >
+        <Text variant="footnote" color={systemColors.secondaryLabel}>
+          {t('mobile.social.followerCount', { count: followers })}
+        </Text>
+      </PressableSurface>
+      <Text variant="footnote" color={systemColors.tertiaryLabel}>
+        {' · '}
+      </Text>
+      <PressableSurface
+        onPress={() => onSocialPress('following')}
+        accessibilityRole="button"
+        feedback="opacity"
+        style={styles.socialTarget}
+      >
+        <Text variant="footnote" color={systemColors.secondaryLabel}>
+          {t('mobile.social.followingCount', { count: following })}
+        </Text>
+      </PressableSurface>
+    </View>
   );
 
   return (
@@ -135,6 +173,7 @@ export const ProfileHeroView = memo(function ProfileHeroView({
               {identity.name}
             </Text>
             {socialLine}
+            {identity.instagramUrl ? <InstagramLink url={identity.instagramUrl} /> : null}
           </View>
           {identity.action}
         </View>
@@ -263,6 +302,7 @@ const styles = StyleSheet.create({
   statRowLabel: { flexShrink: 1 },
   // Sits on the line of the other two numbers, which are title2 tall.
   pillRow: { minHeight: 28, justifyContent: 'center' },
+  socialCounts: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
   // A 44pt target round one footnote line.
   socialTarget: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
 });

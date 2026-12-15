@@ -792,7 +792,7 @@ setter name or a user id.
 
 | Event | Properties | When |
 | --- | --- | --- |
-| `Logbook Opened` | `source` (`profile_card` / `profile_bar` / `deep_link` / `other`), `own` | Once per mount of the Logbook screen (#8682), whatever filters it opened on; `other` when the route names no valid source |
+| `Logbook Opened` | `source` (`profile_card` / `profile_bar` / `deep_link` / `other`), `own` | Once per mount of the Logbook screen (#8682), whatever filters it opened on. `profile_card`: See all on the Profile's Logbook card or a Month by month row; `profile_bar`: the Profile's Logbook bar button; `deep_link`: an old `?tab=logbook` or `/profile/logbook` link; `other` when the route names no valid source. The Logbook screen is the only sender, so a visit counts once |
 | `Logbook Searched` | `length`, `own` | 300 ms after the last keystroke in the filter sheet's Climb name field (the Logbook screen: its header search bar), when the term isn't empty |
 | `Logbook Filter Changed` | `fields` (sorted, comma-joined field names; `reset` from the sheet's Reset, `all` from the empty state's Clear filters), `surface` (`capsule` / `rail` / `sheet` / `token` / `setter_picker` / `empty_state`), `own` | Every committed filter change |
 | `Logbook Sort Changed` | `preset` (`recent` / `hardest` / `easiest` / `custom`), `sortKey`, `direction`, `surface` (`capsule` / `sheet` / `token`), `own` | Every committed sort change |
@@ -832,22 +832,23 @@ inside Filters instead of a field on the page.
 
 ## One-scroll Profile (mobile, #8682)
 
-Seven events from the one-scroll Profile, built in `packages/shared/analytics/src/profile-summary-events.ts`
+Six events from the one-scroll Profile, built in `packages/shared/analytics/src/profile-summary-events.ts`
 and sent through `packages/mobile/src/lib/profile-summary/profile-summary-analytics.ts`. They fire only
 while the `profile-summary` flag is on. None carries a climb, a name, a month, a year or a board type.
 
 | Event | Properties | When |
 | --- | --- | --- |
 | `Profile Scope Changed` | `period` (`month` / `year` / `allTime`), `board_filter` (a board type is picked), `own` | A row in the hero's scope pop-up that changes what is asked for. Picking the row already asked for fires nothing |
-| `Logbook Opened` | `source` (`profile_card` here; the Logbook adds `profile_bar` / `deep_link` / `other`), `own` | See all on the Logbook card, or a month row on Month by month (own profile) |
 | `Import Hint` | `action` (`shown` / `opened` / `dismissed`) | The Profile's copy of Progress's "Sent on {Brand} before Boardsesh?" card (needs `logbook-import-onboarding`): `shown` once per Profile mount while it is up; `opened` on a tap on the card, which opens Bring your logbook; `dismissed` on its ✕, which also hides it on Progress. The Progress copy sends nothing |
 | `Profile Sections Edited` | `hidden_count` (sections hidden after the edit), `reordered` | Once when Edit sections closes, only if the layout differs from when it opened |
-| `Profile Section Tapped` | `section` (`topSends` / `sessions` / `social` / `grades` / `climbingDays` / `months`), `own` | A top send, a session row, the followers line, or See all on Sessions, Top sends, Grades, Climbing days or Month by month (the four that open a detail screen) |
+| `Profile Section Tapped` | `section` (`topSends` / `sessions` / `social` / `grades` / `climbingDays` / `months`), `own` | A top send, a session row, the followers or the following count (or "Find your crew"), or See all on Sessions (your own and anyone else's), Top sends, Grades, Climbing days or Month by month (the last four open a detail screen). The "climbs created" link on someone else's profile sends nothing |
 | `Recap Played` | `kind` (`full` / `soFar`), `pages_viewed` (distinct pages shown), `completed` (the closing page was reached) | Once when the monthly recap story closes: close button, swipe down or Android back. Own profile only |
 | `Recap Shared` | `kind` (`full` / `soFar`), `outcome` (`opened` / `shared` / `dismissed` / `failed`) | Once per tap on Share in the recap. The native image share sheet cannot say whether anything was sent, so the app sends `opened` when it came up; the browser app's Web Share sends `shared` or `dismissed`. `failed`: the link, the download or the sheet failed |
 
-Reading them: `Import Hint` `opened` over `shown` is the hint's click-through. The Logbook card has
-no `Profile Section Tapped`; count it with `Logbook Opened`. `Recap Shared` over `Recap Played` with
+Reading them: `Import Hint` `opened` over `shown` is the hint's click-through. The Logbook card, the
+Month by month rows and the Logbook bar button have no `Profile Section Tapped`: the Logbook screen
+counts those visits as `Logbook Opened` (see Logbook above; `source` says which way in). Builds
+before the cut-over sent it from the card itself, as `profile_card`, own profile only. `Recap Shared` over `Recap Played` with
 `kind = full` is the share rate; a `soFar` recap has no Share, so it never sends `Recap Shared`.
 
 ## Support page clicks (www)

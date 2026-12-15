@@ -7,8 +7,9 @@ import {
   parseProfileDetailScope,
   type ProfileDetailRouteParams,
 } from '../../../lib/profile-summary/detail-route';
+import { useProfileSummaryChoice } from '../../../lib/profile-summary/use-profile-summary-choice';
 import { useScopedRouter } from '../../../lib/routing/scoped-navigation';
-import { useFeatureFlagsResolved, useProfileSummaryEnabled } from '../../../providers/feature-flags-provider';
+import { useFeatureFlagsResolved } from '../../../providers/feature-flags-provider';
 import { useTheme } from '../../../providers/theme-provider';
 import { EmptyState } from '../../EmptyState';
 import { ReadableColumn } from '../../ReadableColumn';
@@ -31,7 +32,8 @@ export function ProfileDetailRoute() {
   const { systemColors } = useTheme();
   const navigation = useNavigation();
   const router = useScopedRouter();
-  const enabled = useProfileSummaryEnabled();
+  // The Profile this launch draws (`useProfileSummaryChoice`), so the detail never disagrees with it.
+  const enabled = useProfileSummaryChoice();
   const flagsResolved = useFeatureFlagsResolved();
 
   const kind = parseProfileDetailKind(params.kind);

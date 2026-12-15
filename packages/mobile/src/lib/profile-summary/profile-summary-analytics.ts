@@ -1,6 +1,5 @@
 import {
   importHintEvent,
-  logbookOpenedFromProfile,
   profileScopeChanged,
   profileSectionTapped,
   profileSectionsEdited,
@@ -25,10 +24,6 @@ function send({ name, properties }: ProfileSummaryEventPayload): void {
 
 export function trackProfileScopeChanged(scope: ProfileScopeRequest, mode: ProfileScopeMode): void {
   send(profileScopeChanged({ period: scope.period, boardFilter: scope.boardType !== null, own: mode === 'self' }));
-}
-
-export function trackLogbookOpenedFromProfile(mode: ProfileScopeMode): void {
-  send(logbookOpenedFromProfile({ own: mode === 'self' }));
 }
 
 export function trackImportHint(action: ImportHintAction): void {

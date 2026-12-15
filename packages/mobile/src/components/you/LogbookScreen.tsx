@@ -6,46 +6,32 @@
 //   period=month|year|allTime, month=YYYY-MM, year=YYYY, boardType, layoutId
 //     — the scope it opens on, as removable When and Board filters, this visit only;
 //   source=profile_card|profile_bar|deep_link|other — for `Logbook Opened`.
+//
+// This screen is the one owner of `Logbook Opened`: every way in (the Profile's
+// Logbook card and bar button, a month row, an old `?tab=logbook` link) only
+// names its source, so each visit is counted once.
 
 import { logbookOpened } from '@boardsesh/analytics';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { useStoredUserId } from '../../hooks/use-current-user-id';
 import { track } from '../../lib/analytics';
-import { useProfile } from '../../lib/graphql/hooks';
-import { useAuth } from '../../providers/auth-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { ActivityIndicator } from '../ActivityIndicator';
+import { ProfileVisibilityGate } from '../profile/ProfileVisibilityGate';
+import { useProfileOwnership } from '../profile/use-profile-ownership';
 import { LogbookScreenBody } from './LogbookScreenBody';
 import { logbookScreenOptions } from './LogbookScreenView';
-import { LogbookVisibilityGate } from './LogbookVisibilityGate';
 import { parseLogbookRouteScope, type LogbookRouteParams } from './logbook-route-params';
-
-/**
- * Whether the viewer owns the logbook at `userId`. The profile is the fresher
- * answer but needs the network; the id on the device answers offline, so your
- * own logbook still opens as yours with no signal. Display only: the server
- * decides what an edit may change.
- */
-function useLogbookOwnership(userId: string | undefined) {
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
-  const { data: profile } = useProfile({ enabled: isAuthenticated });
-  const stored = useStoredUserId(isAuthenticated && !profile?.id);
-  const viewerId = profile?.id ?? stored.userId;
-  // Not while the session is still restoring (a cold deep link): signed out
-  // until then would open your own logbook as a stranger's and report it so.
-  const known = !authLoading && (!isAuthenticated || !!profile?.id || !stored.isLoading);
-  return { known, own: known && !!userId && viewerId === userId };
-}
 
 export function LogbookScreen() {
   const params = useLocalSearchParams<LogbookRouteParams & { userId: string }>();
   const userId = typeof params.userId === 'string' ? params.userId : undefined;
   // Read once: a scope opens the screen, it does not follow later param changes.
   const [scope] = useState(() => parseLogbookRouteScope(params));
-  const { known, own } = useLogbookOwnership(userId);
+  // Your own logbook opens as yours offline too: the id on the device answers without signal.
+  const { known, own } = useProfileOwnership(userId);
   const { t } = useTranslation('you');
   const { systemColors } = useTheme();
   const title = t('tabs.logbook');
@@ -75,7 +61,7 @@ export function LogbookScreen() {
     // at mount, so a late flip remounts it rather than switching mid-visit.
     const body = <LogbookScreenBody key={own ? 'own' : 'other'} userId={userId} own={own} preset={scope.preset} />;
     // Your own logbook opens whatever your privacy; another climber's follows theirs.
-    return own ? body : <LogbookVisibilityGate userId={userId}>{body}</LogbookVisibilityGate>;
+    return own ? body : <ProfileVisibilityGate userId={userId}>{body}</ProfileVisibilityGate>;
   };
 
   return (

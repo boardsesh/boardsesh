@@ -18,7 +18,8 @@ export type ProfileTabKey = 'progress' | 'sessions' | 'logbook' | 'climbs' | 'so
 export type ProfileTopChromeViewProps = {
   displayName?: string | null;
   accountAction?: ReactNode;
-  shareAction?: ReactNode;
+  /** The trailing actions: Share, and the Logbook button on the one-scroll Profile before it. */
+  trailingActions?: ReactNode;
   leftItems?: ComponentProps<typeof CollapsingLargeTitleHeader>['leftItems'];
   rightItems?: ComponentProps<typeof CollapsingLargeTitleHeader>['rightItems'];
   /** Selected sub-tab; drives the segmented control's pill / the active tab. */
@@ -69,7 +70,7 @@ function ProfileTopChromeMaterial({
   scrollEdge,
   displayName,
   accountAction,
-  shareAction,
+  trailingActions,
 }: ProfileTopChromeViewProps) {
   const { t } = useTranslation('you');
   const { t: tCommon } = useTranslation('common');
@@ -84,7 +85,7 @@ function ProfileTopChromeMaterial({
       <MaterialTopAppBar onHeightChange={onHeightChange} scrollEdge={scrollEdge} below={children}>
         {accountAction}
         <MaterialAppBarTitle title={displayName || tCommon('mobile.nav.profile')} />
-        {shareAction}
+        {trailingActions}
       </MaterialTopAppBar>
     );
   }
@@ -113,7 +114,7 @@ function ProfileTopChromeMaterial({
       {/* The page is the climber's own profile, so it carries their name; the tabs
           below switch views inside it. Falls back to "Profile" until it loads. */}
       <MaterialAppBarTitle title={displayName || tCommon('mobile.nav.profile')} />
-      {shareAction}
+      {trailingActions}
     </MaterialTopAppBar>
   );
 }
@@ -129,7 +130,7 @@ function ProfileTopChromeGlass({
   accountAction,
   leftItems,
   rightItems,
-  shareAction,
+  trailingActions,
 }: ProfileTopChromeViewProps) {
   const { t } = useTranslation('you');
   const { systemColors } = useTheme();
@@ -145,7 +146,7 @@ function ProfileTopChromeGlass({
         leftActions={accountAction}
         leftItems={leftItems}
         rightItems={rightItems}
-        rightActions={shareAction}
+        rightActions={trailingActions}
         opaqueControls={opaqueControls}
         scrollEdge={scrollEdge}
       >
@@ -160,7 +161,7 @@ function ProfileTopChromeGlass({
       leftActions={accountAction}
       leftItems={leftItems}
       rightItems={rightItems}
-      rightActions={shareAction}
+      rightActions={trailingActions}
       opaqueControls={opaqueControls}
       scrollEdge={scrollEdge}
     >

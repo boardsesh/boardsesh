@@ -8,8 +8,7 @@ import { nowMs } from '../../../lib/clock';
 import { usePublicProfile } from '../../../lib/graphql/hooks/use-social';
 import type { ProfileScopeMode, ProfileScopeRequest } from '../../../lib/profile-scope-store';
 import type { ProfileDetailKind } from '../../../lib/profile-summary/detail-route';
-import { profileLogbookHref } from '../../../lib/profile-summary/logbook-href';
-import { trackLogbookOpenedFromProfile } from '../../../lib/profile-summary/profile-summary-analytics';
+import { logbookScopeOnScreen, profileLogbookHref } from '../../../lib/profile-summary/logbook-href';
 import { useProfileSummary } from '../../../lib/profile-summary/use-profile-summary';
 import { useScopedRouter } from '../../../lib/routing/scoped-navigation';
 import { spacing } from '../../../theme/tokens';
@@ -50,18 +49,18 @@ export const ProfileDetailScreen = memo(function ProfileDetailScreen({
   const publicProfile = usePublicProfile(isSelf ? undefined : userId);
   const name = publicProfile.data?.displayName || t('mobile.unknownName');
 
-  // A month row opens that month's logbook, where there is one to open (`profileLogbookHref`).
-  const canOpenMonth = !!userId && profileLogbookHref({ userId, own: isSelf }) !== null;
+  // A month row opens that month's logbook on the board on screen; the Logbook screen counts the visit.
+  const boardType = summary?.scope.boardType ?? null;
   const openMonth = useCallback(
     (month: string) => {
-      const href = userId ? profileLogbookHref({ userId, own: isSelf, month }) : null;
-      if (!href) {
+      if (!userId) {
         return;
       }
-      trackLogbookOpenedFromProfile(mode);
-      router.push(href);
+      const shown = { period: 'month' as const, month, year: null, boardType };
+      const monthScope = logbookScopeOnScreen(shown, scope, today.slice(0, 7));
+      router.push(profileLogbookHref({ userId, scope: monthScope, source: 'profile_card' }));
     },
-    [userId, isSelf, mode, router],
+    [userId, boardType, scope, today, router],
   );
 
   const { refetch, isRefetching } = query;
@@ -85,7 +84,7 @@ export const ProfileDetailScreen = memo(function ProfileDetailScreen({
         name={name}
         today={today}
         onOpenTopSend={openTopSend}
-        onOpenMonth={canOpenMonth ? openMonth : undefined}
+        onOpenMonth={userId ? openMonth : undefined}
         bottomInset={scrollBottomPadding}
         refreshing={isRefetching}
         onRefresh={refresh}

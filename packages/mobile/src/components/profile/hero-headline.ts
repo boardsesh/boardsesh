@@ -1,4 +1,4 @@
-import type { HeroSentence } from '@boardsesh/profile-stats';
+import { heroPeriodIsOver, type HeroSentence } from '@boardsesh/profile-stats';
 
 export type HeadlineRun = { text: string; tone: 'strong' | 'quiet' };
 
@@ -28,7 +28,11 @@ export type HeroTemplateKey =
   | 'hero.other.allTime'
   | 'hero.other.none';
 
-export type HeroCaptionKey = 'hero.self.emptyPeriod' | 'hero.other.emptyPeriod';
+export type HeroCaptionKey =
+  | 'hero.self.emptyPeriod'
+  | 'hero.self.emptyPastPeriod'
+  | 'hero.other.emptyPeriod'
+  | 'hero.other.emptyPastPeriod';
 
 /**
  * The big sentence's template. `hero.self.monthUngraded` reads like `hero.self.month`: the hero's
@@ -40,12 +44,20 @@ export function heroTemplateKey(key: HeroSentence['key']): HeroTemplateKey {
   return key.replace(/Ungraded$/, '').replace(/\.soFar$/, '.allTime') as HeroTemplateKey;
 }
 
-/** The one small line under the capsule, "Nothing sent in December yet", for a fallen-back page only. */
-export function heroCaptionKey(key: HeroSentence['key']): HeroCaptionKey | null {
-  if (!/\.soFar(Ungraded)?$/.test(key)) {
+/**
+ * The one small line under the capsule, for a fallen-back page only: "Nothing sent in December yet"
+ * while December is still running, "Nothing sent in November" once it is over (`today` is the
+ * viewer's local date, `YYYY-MM-DD`). "Yet" promises sends that a finished month can no longer get.
+ */
+export function heroCaptionKey(sentence: HeroSentence, today: string | null): HeroCaptionKey | null {
+  if (!/\.soFar(Ungraded)?$/.test(sentence.key)) {
     return null;
   }
-  return key.startsWith('hero.self.') ? 'hero.self.emptyPeriod' : 'hero.other.emptyPeriod';
+  const past = heroPeriodIsOver(sentence.params, today ? today.slice(0, 7) : null);
+  if (sentence.key.startsWith('hero.self.')) {
+    return past ? 'hero.self.emptyPastPeriod' : 'hero.self.emptyPeriod';
+  }
+  return past ? 'hero.other.emptyPastPeriod' : 'hero.other.emptyPeriod';
 }
 
 export type HeadlineFormat = {

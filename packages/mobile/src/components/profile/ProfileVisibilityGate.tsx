@@ -1,8 +1,8 @@
-// Another climber's profile numbers open only when their profile exists and lets the viewer see their
-// activity: the rule of their profile page (app/users/[userId]/index.tsx), with the same placards
-// (offline, loading, could not load, no such climber, private). The logbook screen on #8706 has the
-// same gate as `LogbookVisibilityGate`; fold the two into this one when both are on main.
+// Another climber's profile, its detail screens and their Logbook open only when the profile exists and
+// lets the viewer see their activity, each with the same placards: offline, loading, could not load, no
+// such climber, private. One gate for all of them, so they can never disagree about who sees what.
 
+import type { PublicUserProfile } from '@boardsesh/shared-schema';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
@@ -20,9 +20,16 @@ type ProfileVisibilityGateProps = {
   userId: string;
   /** Drawn, and so allowed to ask for anything, only once the climber is known and visible. */
   children: ReactNode;
+  /** What shows while the profile loads; a spinner by default. */
+  loading?: ReactNode;
+  /**
+   * The private placard. The profile page passes one with the climber's name and Request to follow, so a
+   * private profile can still be asked for; the screens under it keep the plain lock.
+   */
+  renderPrivate?: (profile: PublicUserProfile) => ReactNode;
 };
 
-export function ProfileVisibilityGate({ userId, children }: ProfileVisibilityGateProps) {
+export function ProfileVisibilityGate({ userId, children, loading, renderPrivate }: ProfileVisibilityGateProps) {
   const { t } = useTranslation('you');
   const { t: tSettings } = useTranslation('settings');
   const { systemColors } = useTheme();
@@ -50,9 +57,11 @@ export function ProfileVisibilityGate({ userId, children }: ProfileVisibilityGat
   // `isLoading`, not `isPending`, for privacy: offline it pauses rather than loading.
   if (publicProfile.isPending || profilePrivacy.isLoading) {
     return (
-      <View style={[styles.centred, background]} testID="profile-visibility-loading">
-        <ActivityIndicator size="large" />
-      </View>
+      loading ?? (
+        <View style={[styles.centred, background]} testID="profile-visibility-loading">
+          <ActivityIndicator size="large" />
+        </View>
+      )
     );
   }
   if (publicProfile.isError) {
@@ -79,7 +88,13 @@ export function ProfileVisibilityGate({ userId, children }: ProfileVisibilityGat
       </View>
     );
   }
-  if (profilePrivacy.data?.canViewActivity === false) {
+  // The privacy read is the fresher answer (it follows the viewer's privacy revision); the profile's own
+  // flag stands in when it has none, so a failed privacy read never opens a private profile.
+  const profile: PublicUserProfile = { ...publicProfile.data, ...profilePrivacy.data };
+  if (profile.canViewActivity === false) {
+    if (renderPrivate) {
+      return renderPrivate(profile);
+    }
     return (
       <View style={[styles.fill, background]}>
         <EmptyState

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProfileGradeRef, ProfilePerspective } from '../../summary/facts';
-import { buildHeroSentence, type HeroSentence } from '../../summary/hero-sentence';
+import { buildHeroSentence, heroPeriodIsOver, type HeroSentence } from '../../summary/hero-sentence';
 import type { ResolvedProfileScope } from '../../summary/scope';
 
 function scopeOf(overrides: Partial<ResolvedProfileScope>): ResolvedProfileScope {
@@ -186,5 +186,20 @@ describe('buildHeroSentence', () => {
     });
     expect(sentence.key).toBe(key);
     expect(sentence.params).toMatchObject({ sends, sessions: 2, climbingDays: 2 });
+  });
+});
+
+describe('heroPeriodIsOver', () => {
+  it.each([
+    [{ month: '2026-11', year: null }, '2026-12', true],
+    [{ month: '2026-12', year: null }, '2026-12', false],
+    [{ month: '2027-01', year: null }, '2026-12', false],
+    [{ month: null, year: 2025 }, '2026-01', true],
+    [{ month: null, year: 2026 }, '2026-12', false],
+    // All time names no period; no clock cannot tell.
+    [{ month: null, year: null }, '2026-12', false],
+    [{ month: '2026-11', year: null }, null, false],
+  ])('%o against %s is %s', (params, currentMonth, over) => {
+    expect(heroPeriodIsOver(params, currentMonth)).toBe(over);
   });
 });
