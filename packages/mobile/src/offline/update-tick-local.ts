@@ -1,3 +1,4 @@
+import { SPRAY_GRADE_REQUIRED } from '@boardsesh/offline-sync/error-classification';
 import { randomUUID } from 'expo-crypto';
 import type { UpdateTickResponse, UpdateTickVariables } from '@boardsesh/graphql/operations';
 import {
@@ -7,14 +8,14 @@ import {
   type SqlExecutor,
 } from '@boardsesh/offline-sync';
 import type { ClimbOpinion } from '@boardsesh/shared-schema';
-import { readClimbOpinionLocal } from '../db/queries/get-climb-opinion-local';
+import { mergeOpinions, readClimbOpinionState } from '../db/queries/get-climb-opinion-local';
 import { readPendingTickWrite, readTickTwinUuids } from '../db/queries/tick-twins-local';
 import { enqueueMeasuredMutation } from './offline-write-context';
 import { captureLocalWriteWindow } from './local-write-window';
 import { runLocalWrite } from './interactive-write';
 import { notifyOutboxChanged } from './outbox-store';
 
-type EditedTick = UpdateTickResponse['updateTick'] & { currentOpinion: ClimbOpinion; preserveBoard: boolean };
+type EditedTick = UpdateTickResponse['updateTick'] & { currentOpinion: ClimbOpinion | null; preserveBoard: boolean };
 type TickRow = Pick<
   EditedTick,
   'status' | 'attemptCount' | 'quality' | 'difficulty' | 'angle' | 'climbedAt' | 'comment'
@@ -54,6 +55,12 @@ export async function updateTickLocal(
        WHERE uuid = ? AND (user_id = ? OR user_id IS NULL)`,
         [uuid, owner],
       );
+      const previous = await readPendingTickWrite(txn, uuid);
+      // A later retry could overwrite a direct edit. Keep it behind the original
+      // chain even after a cache reset. Only a grade rejection can be repaired here.
+      if (previous && (!tick || (previous.status === 'dead_letter' && previous.last_error !== SPRAY_GRADE_REQUIRED))) {
+        throw new Error('Retry the rejected tick before editing it');
+      }
       if (!tick) {
         return;
       }
@@ -67,7 +74,6 @@ export async function updateTickLocal(
       const isBenchmark = input.isBenchmark ?? !!tick.isBenchmark;
       const comment = input.comment ?? tick.comment;
       const climbedAt = input.climbedAt ?? tick.climbedAt;
-      const previous = await readPendingTickWrite(txn, uuid);
       // SQLITE_BUSY can surface after a successful commit. An in-place
       // correction retains its original key, so a retry must recognise it too.
       if (repairedKey && (previous?.idempotency_key !== repairedKey || previous.status !== 'dead_letter')) {
@@ -135,7 +141,8 @@ export async function updateTickLocal(
           );
         }
       }
-      const currentOpinion = await readClimbOpinionLocal(txn, owner, identity);
+      const state = await readClimbOpinionState(txn, owner, identity);
+      const currentOpinion = state ? mergeOpinions(state.pending, state.cached) : null;
       edited = {
         uuid,
         status,
@@ -150,13 +157,18 @@ export async function updateTickLocal(
         boardId: null,
         boardDisplayName: null,
         preserveBoard: input.boardUuid === undefined,
-        currentOpinion: currentOpinion ?? {
-          ...identity,
-          quality: null,
-          difficulty: null,
-          ratingUpdatedAt: null,
-          difficultyUpdatedAt: null,
-        },
+        // A missing row is authoritative only after a complete enabled pull.
+        currentOpinion:
+          currentOpinion ??
+          (state?.complete && !state.disabled
+            ? {
+                ...identity,
+                quality: null,
+                difficulty: null,
+                ratingUpdatedAt: null,
+                difficultyUpdatedAt: null,
+              }
+            : null),
       };
     },
     { writeWindow },

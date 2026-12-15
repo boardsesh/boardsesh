@@ -1,11 +1,11 @@
 import { boardHidesWithdrawnClimbs, withdrawnClimbTombstoneSql } from '@boardsesh/offline-sync/withdrawn-climb';
 import type { OfflineDatabase } from '@boardsesh/offline-sync';
+import { localSprayGradeJoin } from './local-spray-stats';
 import type { Climb } from '@boardsesh/shared-schema';
 import {
   effectiveStatsSql,
   isDetailCrossAngleStats,
   mapRowToClimb,
-  localSprayGradeJoin,
   effectiveDisplayDifficultySql,
   type LocalClimbRow,
 } from './search-climbs-local';
@@ -53,7 +53,7 @@ export async function getClimbLocal(db: OfflineDatabase, input: GetClimbLocalInp
   // another angle still reaches this read — a by-name search, an opted-in list, a
   // playlist — and must open with its set-angle grade, badged, rather than blank.
   const crossAngle = isDetailCrossAngleStats(boardName);
-  const eff = (column: Parameters<typeof effectiveStatsSql>[0]) => effectiveStatsSql(column, crossAngle);
+  const eff = (column: Parameters<typeof effectiveStatsSql>[0]) => effectiveStatsSql(column, crossAngle, boardName);
   const setAngleJoin = crossAngle
     ? `LEFT JOIN board_climb_stats s_set
       ON s_set.climb_uuid = c.uuid AND s_set.board_type = ? AND s_set.angle = c.angle`

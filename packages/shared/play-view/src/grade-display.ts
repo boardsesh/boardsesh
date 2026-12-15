@@ -430,8 +430,8 @@ export function isProjectClimb({
   if (isDraft === true || !statsKnown) {
     return false;
   }
-  if (boardName === 'spray' && ascensionistCount != null) {
-    return ascensionistCount === 0;
+  if (boardName === 'spray' && ascensionistCount === 0) {
+    return true;
   }
   return (gradeLabel ?? '').trim() === '';
 }

@@ -3,7 +3,7 @@ import { runMigrations } from '../../db/migrations';
 import { stampLocalUserId } from '../../sync/local-user-owner';
 import { createTestDatabase, type TestSqliteDb } from '../../testing/sqlite-test-db';
 import { drainMutationQueue, __resetDrainerStateForTests } from '../drainer';
-import { enqueue, getDeadLetters, getPendingCount, peekPending } from '../queue';
+import { enqueue, getDeadLetters, getPendingCount, peekPending, discardDeadLetter, retryDeadLetter } from '../queue';
 import { isSprayFirstSendGradeRequired, SPRAY_GRADE_REQUIRED } from '../error-classification';
 import { processMutation } from '../handlers';
 import { repairRejectedSprayTick } from '../spray-tick-recovery';
@@ -147,7 +147,11 @@ it('does not combine unrelated error entries or treat server prose as a grade re
   const fetch = vi.fn().mockRejectedValue(unrelated);
   await drainMutationQueue(db, client, fetch, options);
   expect(fetch).toHaveBeenCalledOnce();
-  expect(await getDeadLetters(db)).toMatchObject([{ last_error: 'Another problem' }]);
+  expect(await getDeadLetters(db)).toMatchObject([
+    { last_error: 'Another problem' },
+    { last_error: 'BLOCKED_TICK_EDIT' },
+    { last_error: 'BLOCKED_TICK_EDIT' },
+  ]);
 });
 
 it('recovers an outbox-only send after the first grade rejection without overwriting later edits', async () => {
@@ -194,5 +198,63 @@ it.each(['create', 'update'] as const)(
     const retried = fetch.mock.calls[1][1].input;
     expect(retried).not.toHaveProperty('qualityOpinionAt');
     expect(retried).toMatchObject({ ...grade, quality: 4, qualityEdited: false });
+  },
+);
+
+async function queueTickEdits() {
+  for (const [index, difficulty] of [17, 20, 22].entries()) {
+    await enqueue(
+      db,
+      'boardsesh_ticks',
+      'update',
+      { uuid: 'existing', boardType: 'kilter', climbUuid: 'climb', angle: 40, difficulty, difficultyEdited: true },
+      'edit-' + index,
+      { entityKey: 'existing', dependsOnKey: index ? 'edit-' + (index - 1) : undefined },
+    );
+  }
+}
+
+it('acknowledges each edit of a deleted tick without delaying the next send', async () => {
+  await queueTickEdits();
+  await enqueue(db, 'boardsesh_ticks', 'create', original, 'another');
+  const fetch = vi.fn(async (query: string) => {
+    if (query.includes('UpdateTick')) {
+      throw { response: { status: 200, errors: [{ extensions: { code: 'TICK_NOT_FOUND' } }] } };
+    }
+    return {};
+  });
+  await drainMutationQueue(db, client, fetch as Parameters<typeof drainMutationQueue>[2], options);
+  expect(fetch).toHaveBeenCalledTimes(4);
+  expect(await getDeadLetters(db)).toEqual([]);
+  expect(await getPendingCount(db)).toBe(0);
+});
+
+it.each(['retry', 'discard'])(
+  'parks the entire rejected edit chain for %s, with no pending opinion',
+  async (action) => {
+    await queueTickEdits();
+    const fetch = vi
+      .fn()
+      .mockRejectedValue({ response: { status: 200, errors: [{ extensions: { code: 'BAD_USER_INPUT' } }] } });
+    await drainMutationQueue(db, client, fetch, options);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(await getPendingCount(db)).toBe(0);
+    expect(await db.getAllAsync('SELECT * FROM pending_climb_opinions')).toEqual([]);
+    const failed = (await getDeadLetters(db)).sort((left, right) => left.id - right.id);
+    expect(failed).toHaveLength(3);
+    if (action === 'retry') {
+      await retryDeadLetter(db, failed[2].id);
+      expect(await getPendingCount(db)).toBe(0);
+      await retryDeadLetter(db, failed[0].id);
+      const retry = vi.fn().mockResolvedValue({});
+      await drainMutationQueue(db, client, retry, options);
+      expect(retry.mock.calls.map(([, variables]) => variables.input.difficulty)).toEqual([17, 20, 22]);
+    } else {
+      for (const item of failed.reverse()) {
+        await discardDeadLetter(db, item.id);
+      }
+    }
+    expect(await getDeadLetters(db)).toEqual([]);
+    expect(await getPendingCount(db)).toBe(0);
   },
 );

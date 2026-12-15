@@ -483,25 +483,23 @@ export const PERMANENT_GRAPHQL_ERROR_CODES: ReadonlySet<string> = new Set([
 const CLIMB_REFERENCE_CREATE_TABLES: ReadonlySet<string> = new Set(['user_favorites', 'playlist_climbs']);
 
 /**
- * Is this the server saying "that climb is gone" to a queued favourite or
- * playlist add? A setter can hard-delete their spray climb (`deleteClimb`,
- * #5960), and the backend then refuses these writes with `CLIMB_NOT_FOUND`.
- * The write's intent is moot rather than failed: there is nothing left to star,
- * and no Retry can ever succeed. The drainer settles it as acknowledged instead
- * of parking it in the "needs retry" list.
- *
- * Same transport rule as `isPermanentRejection`: only a body that is a
- * resolver's answer (no status, or a 2xx) counts.
+ * Settle references to a deleted spray climb (#5960) or edits to a deleted tick.
+ * Only trust resolver answers (2xx or no transport status), never a proxy error.
  */
 export function isClimbReferenceToDeletedClimb(tableName: string, operation: string, error: unknown): boolean {
-  if (operation !== 'create' || !CLIMB_REFERENCE_CREATE_TABLES.has(tableName)) {
-    return false;
-  }
   const status = getErrorStatus(error);
   if (status !== null && (status < 200 || status >= 300)) {
     return false;
   }
-  return hasGraphqlErrorCode(error, 'CLIMB_NOT_FOUND');
+  // An edit of a deleted tick is moot. Never apply this to a refused create.
+  if (operation === 'update') {
+    return tableName === 'boardsesh_ticks' && hasGraphqlErrorCode(error, 'TICK_NOT_FOUND');
+  }
+  return (
+    operation === 'create' &&
+    CLIMB_REFERENCE_CREATE_TABLES.has(tableName) &&
+    hasGraphqlErrorCode(error, 'CLIMB_NOT_FOUND')
+  );
 }
 
 /**

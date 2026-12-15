@@ -9,6 +9,7 @@ import {
 import { createTestDatabase, type TestSqliteDb } from '@boardsesh/offline-sync/testing';
 import type { ClimbSearchInput } from '@boardsesh/shared-schema';
 import { mergeOpinions, readClimbOpinionLocal, readClimbOpinionState } from '../get-climb-opinion-local';
+import { getClimbLocal } from '../get-climb-local';
 import { getTicksLocal } from '../get-ticks-local';
 import { countClimbsLocal, searchClimbsLocal } from '../search-climbs-local';
 
@@ -188,4 +189,46 @@ describe('local vote', () => {
     await db.execAsync("UPDATE sync_meta SET value = 'off' WHERE key = 'checkpoint:climb-opinions-mode'");
     expect((await searchClimbsLocal(db, rated)).climbs[0]).toMatchObject({ myDifficulty: 17 });
   });
+});
+
+it('keeps the exact-angle spray send after restart for search, project filters and detail', async () => {
+  await db.execAsync(`INSERT INTO board_climbs(uuid,board_type,layout_id,name,is_listed,is_draft,compatible_size_ids)
+    VALUES ('project','spray',7,'Project',1,0,'[7]');
+    INSERT INTO board_climb_stats(board_type,climb_uuid,angle,ascensionist_count)
+    VALUES ('spray','project',40,0),('spray','project',45,0);
+    INSERT INTO boardsesh_ticks(uuid,board_type,climb_uuid,user_id,angle,status,climbed_at,difficulty)
+    VALUES ('first','spray','project','owner',40,'flash','2026-01-01',NULL),
+      ('repeat','spray','project','owner',40,'send','2026-01-02',22),
+      ('try','spray','project','owner',45,'attempt','2026-01-03',20),
+      ('foreign','spray','project','other',45,'send','2026-01-01',23);`);
+  await runMigrations(db);
+  const input = {
+    boardName: 'spray',
+    layoutId: 7,
+    angle: 40,
+    sizeId: 7,
+    setIds: '',
+    page: 0,
+    pageSize: 20,
+    sortOrder: 'desc',
+    sortBy: 'ascents',
+  } as ClimbSearchInput;
+  const detail = (angle: number) =>
+    getClimbLocal(db, { boardName: 'spray', layoutId: 7, angle, climbUuid: 'project', viewerId: 'owner' });
+  expect((await searchClimbsLocal(db, input)).climbs[0]?.ascensionist_count).toBe(1);
+  expect(await countClimbsLocal(db, { ...input, projectsOnly: true })).toBe(0);
+  expect(await countClimbsLocal(db, { ...input, projectsOnly: true, angle: 45 })).toBe(1);
+  expect(await detail(40)).toMatchObject({ ascensionist_count: 1 });
+  expect(await detail(45)).toMatchObject({ ascensionist_count: 0 });
+
+  // Both an ungraded first send and an attempted conversion can be retained
+  // for correction. Neither is evidence of a successful first ascent.
+  await enqueue(db, 'boardsesh_ticks', 'create', { uuid: 'first' }, 'first');
+  await enqueue(db, 'boardsesh_ticks', 'update', { uuid: 'repeat' }, 'edit', { entityKey: 'repeat' });
+  expect(await detail(40)).toMatchObject({ ascensionist_count: 1 });
+  await db.execAsync("UPDATE pending_mutations SET status='dead_letter', last_error='SPRAY_CLIMB_GRADE_REQUIRED'");
+  await runMigrations(db);
+  expect(await detail(40)).toMatchObject({ ascensionist_count: 0 });
+  expect(await countClimbsLocal(db, { ...input, projectsOnly: true })).toBe(1);
+  expect((await searchClimbsLocal(db, input)).climbs[0]?.ascensionist_count).toBe(0);
 });

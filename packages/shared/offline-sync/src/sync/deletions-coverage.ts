@@ -176,6 +176,8 @@ export async function resetUserDataForLostCoverage(
     for (const tableName of USER_DATA_TABLES) {
       await deleteMetaKey(txn, getCheckpointKey(tableName));
     }
+    // The empty opinion cache cannot answer absence until its replay finishes.
+    await deleteMetaKey(txn, getCheckpointKey('climb-opinions-mode'));
     await deleteMetaKey(txn, DELETIONS_CHECKPOINT_KEY);
 
     // Stamped LAST, inside the same transaction as the deletes it justifies.
