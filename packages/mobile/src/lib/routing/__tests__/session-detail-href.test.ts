@@ -27,6 +27,17 @@ describe('sessionDetailHref', () => {
     expect(existsSync(`${appRoot}/wall-display/session/[sessionId].tsx`)).toBe(true);
   });
 
+  it('uses the tab behind the user drawer, and the public link under other root routes', () => {
+    publishNavigationScope(['(tabs)', 'discover']);
+    publishNavigationScope(['user-drawer']);
+    expect(sessionDetailHref('abc')).toEqual({
+      pathname: '/(tabs)/discover/session/[sessionId]',
+      params: { sessionId: 'abc' },
+    });
+    publishNavigationScope(['play']);
+    expect(sessionDetailHref('abc')).toEqual(publicHref);
+  });
+
   it('falls back to the public session link outside a stack', () => {
     publishNavigationScope(['account']);
     expect(sessionDetailHref('abc')).toEqual(publicHref);
