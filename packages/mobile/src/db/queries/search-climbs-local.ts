@@ -328,21 +328,9 @@ function ticksExists(negated: boolean, statusSql: string, currentHoldsOnly = tru
     ${currentHoldsOnly ? `AND ${tickOnCurrentHoldsLocalSql('t')}` : ''})`;
 }
 
-// ---------------------------------------------------------------------------
-// Personal grades (#4828), the on-device half of the rule the server states in
-// packages/db/src/queries/climbs/create-climb-filters.ts:
-//
-//   personal grade  := difficulty of the LATEST tick for
-//                      (user, board_type, climb_uuid, angle) whose difficulty is
-//                      NOT NULL, ordered by (climbed_at DESC, uuid DESC)
-//   effective grade := COALESCE(clamped personal grade, gradeValueSql(...))
-//
-// The local ticks table carries both `difficulty` and `uuid`, so unlike the
-// personal-RATING filter above — which has to fall back to updated_at because
-// the server tie-breaks on a bigserial id this table lacks — this half can tie
-// -break on exactly the same key the server does, and an offline search returns
-// the same rows in the same order as an online one.
-// ---------------------------------------------------------------------------
+// With current opinions enabled, the owner’s vote at this angle supplies the
+// personal grade. A withdrawal or missing vote falls back to the public grade.
+// Ticks only supply personal grades on legacy reads or before the first pull.
 
 /** Scale bounds, derived from the shared table (currently 10..33), never hardcoded. */
 const GRADE_SCALE_MIN_ID = BOULDER_GRADES[0].difficulty_id;
@@ -386,7 +374,7 @@ function myGradeBinds(boardType: string, angle: number, ownerUserId: string | nu
   return [boardType, angle, ownerUserId];
 }
 
-/** Whether this search keys grades off the climber's own ticks. */
+/** Whether this search uses the climber's current grade when available. */
 function usesMyGrades(input: ClimbSearchInput): boolean {
   return !!input.useMyGrades;
 }
