@@ -13,6 +13,9 @@ import { acquireSimulatorLease, processIsAlive } from './lib/ios-simulator-lease
 
 const survivalWindowMs = 20_000;
 const pollIntervalMs = 1_000;
+// Fresh CI simulators can spend more than 180 s preparing their first boot.
+// Match the screenshot runner's 600 s boot-status budget without retrying the app.
+const bootStatusTimeoutMs = 600_000;
 // macos-26 runners took 72-118 s to install the Release app (2026-10-18/24), and two
 // runs died at the old 120 s limit before the app ever launched.
 const installTimeoutMs = 300_000;
@@ -275,7 +278,7 @@ export async function runReleaseLaunchSmoke(
     if (device.state !== 'Booted') {
       checked('xcrun', ['simctl', 'boot', options.device], 120_000);
     }
-    checked('xcrun', ['simctl', 'bootstatus', options.device, '-b'], 180_000);
+    checked('xcrun', ['simctl', 'bootstatus', options.device, '-b'], bootStatusTimeoutMs);
     checked('xcrun', ['simctl', 'install', options.device, options.appPath], installTimeoutMs);
     directories = dependencies.reportDirectories(options.device);
     baseline = dependencies.snapshotReports(directories);

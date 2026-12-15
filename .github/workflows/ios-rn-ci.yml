@@ -349,9 +349,9 @@ jobs:
       - name: Launch the Release app and watch for crashes
         id: release-smoke
         # Leave time for the helper's bounded cold boot/install commands and
-        # diagnostic collection (about 16.5 min if every bound is hit);
+        # diagnostic collection (about 24 min if every bound is hit);
         # external cancellation would lose its summary.
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: >-
           vp exec tsx scripts/ios-release-launch-smoke.ts
           --app packages/mobile/ios/build/Build/Products/Release-iphonesimulator/Boardsesh.app

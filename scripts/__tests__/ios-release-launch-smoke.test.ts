@@ -273,7 +273,7 @@ describe('Release simulator launch smoke', () => {
       bundleIdentifier,
     ]);
     expect(smoke.events.slice(-6)).toEqual(['preserve', 'spawn', 'spawn', 'terminate', 'preserved-passed', 'release']);
-    expect(smoke.commandCalls.every((call) => call.timeoutMs > 0 && call.timeoutMs <= 300_000)).toBe(true);
+    expect(smoke.commandCalls.every((call) => call.timeoutMs > 0 && call.timeoutMs <= 600_000)).toBe(true);
     expect(smoke.summary().diagnosticWarnings).toBeUndefined();
     expect(smoke.commandCalls.find((call) => call.args[1] === 'install')?.args).toEqual([
       'simctl',
@@ -288,12 +288,12 @@ describe('Release simulator launch smoke', () => {
     ).toBe(false);
   });
 
-  it('does not boot a simulator already booted', async () => {
+  it('allows 600 s for boot status without booting an already booted simulator', async () => {
     const smoke = fixture();
     smoke.controls.simulatorState = 'Booted';
     await smoke.run();
     expect(smoke.events).not.toContain('boot');
-    expect(smoke.events).toContain('bootstatus');
+    expect(smoke.commandCalls.find((call) => call.args[1] === 'bootstatus')?.timeoutMs).toBe(600_000);
   });
 
   for (const deathAt of [0, 19_000, 19_999, 20_000]) {
@@ -466,7 +466,7 @@ describe('Release simulator launch smoke', () => {
       (candidate) => candidate.name === 'Launch the Release app and watch for crashes',
     );
     const worstCaseMs = smoke.commandCalls.reduce((total, call) => total + call.timeoutMs, 20_000);
-    // A cancelled step loses its summary, so keep a few minutes for tsx startup and polling overhead.
+    // Command bounds plus survival total 23 min 20 s; reserve 3 min for startup and polling overhead.
     expect(worstCaseMs + 3 * 60_000).toBeLessThanOrEqual((step?.['timeout-minutes'] ?? 0) * 60_000);
   });
 
