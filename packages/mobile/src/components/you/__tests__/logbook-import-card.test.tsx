@@ -14,6 +14,9 @@ const mocks = vi.hoisted(() => ({
   activeBoard: undefined as { boardType: string } | undefined,
   seenTip: vi.fn((_key: string) => Promise.resolve(false)),
   dismiss: vi.fn(() => Promise.resolve()),
+  shown: vi.fn(),
+  tapped: vi.fn(),
+  hidden: vi.fn(),
 }));
 
 vi.mock('expo-router', () => ({ router: { push: mocks.push } }));
@@ -39,6 +42,11 @@ vi.mock('../../../lib/graphql/use-active-board', () => ({
 vi.mock('../../../lib/onboarding/onboarding-storage', () => ({
   dismissLogbookImportCard: mocks.dismiss,
   hasSeenTip: mocks.seenTip,
+}));
+vi.mock('../../../lib/logbook-import/logbook-import-analytics', () => ({
+  trackLogbookImportCardShown: mocks.shown,
+  trackLogbookImportCardTapped: mocks.tapped,
+  trackLogbookImportCardHidden: mocks.hidden,
 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -102,6 +110,9 @@ describe('LogbookImportCard', () => {
     mocks.reportError.mockReset();
     mocks.dismiss.mockReset().mockResolvedValue(undefined);
     mocks.seenTip.mockReset().mockResolvedValue(false);
+    mocks.shown.mockReset();
+    mocks.tapped.mockReset();
+    mocks.hidden.mockReset();
     mocks.flags = { 'logbook-import-onboarding': true };
     mocks.credentials = [];
     mocks.moonBoard = { linked: false, import: null, importOpen: true };
@@ -121,7 +132,10 @@ describe('LogbookImportCard', () => {
     const { container, getByTestId } = renderCard();
     await waitFor(() => expect(card(container)).not.toBeNull());
     fireEvent.click(getByTestId('card'));
-    expect(mocks.push).toHaveBeenCalledExactlyOnceWith('/import-logbook?board=kilter');
+    expect(mocks.push).toHaveBeenCalledExactlyOnceWith({
+      pathname: '/import-logbook',
+      params: { board: 'kilter', entry: 'progress_card' },
+    });
   });
 
   it('shows the climber’s own board art only when it is the board being offered', async () => {
@@ -218,5 +232,34 @@ describe('LogbookImportCard', () => {
     } finally {
       warn.mockRestore();
     }
+  });
+
+  describe('analytics', () => {
+    it('counts the card as shown for its board, and a tap as tapped', async () => {
+      const { container, getByTestId } = renderCard();
+      await waitFor(() => expect(card(container)).not.toBeNull());
+      expect(mocks.shown).toHaveBeenCalledWith('progress', 'kilter', null);
+      fireEvent.click(getByTestId('card'));
+      expect(mocks.tapped).toHaveBeenCalledExactlyOnceWith('progress', 'kilter');
+      expect(mocks.hidden).not.toHaveBeenCalled();
+    });
+
+    it('counts the ✕ as hidden, not as a tap', async () => {
+      const { container, getByTestId } = renderCard();
+      await waitFor(() => expect(card(container)).not.toBeNull());
+      fireEvent.click(getByTestId('logbook-import-card-dismiss'));
+      expect(mocks.hidden).toHaveBeenCalledExactlyOnceWith('progress', 'kilter');
+      expect(mocks.tapped).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing with the flag off or on someone else’s profile', async () => {
+      mocks.flags = {};
+      renderCard();
+      renderCard(false);
+      mocks.flags = { 'logbook-import-onboarding': true };
+      renderCard(false);
+      await act(async () => {});
+      expect(mocks.shown).not.toHaveBeenCalled();
+    });
   });
 });

@@ -6,9 +6,10 @@ export type { ProfileBenchmarkSetupInput, ProfileBenchmarksInput } from '../gene
 /**
  * Benchmark completion on the Profile (epic #8682): the climber's setups with a
  * benchmark send, and for one of them every grade's done and total. Cumulative,
- * whatever period the Profile shows; `month` / `year` only fill `period`, the
- * recap's "first sent" numbers. Readable without signing in; the server applies
- * the `userTicks` privacy rules. docs/data/benchmark-completion.md.
+ * whatever period the Profile shows; `month` / `year` only fill `period` and
+ * each setup's `firstSendsInPeriod` / `completedGradesInPeriod`, the recap's
+ * "first sent" numbers. Readable without signing in; the server applies the
+ * `userTicks` privacy rules. docs/data/benchmark-completion.md.
  */
 export const GET_PROFILE_BENCHMARKS = gql`
   fragment ProfileBenchmarkSetupFields on ProfileBenchmarkSetup {
@@ -21,6 +22,7 @@ export const GET_PROFILE_BENCHMARKS = gql`
     done
     total
     firstSendsInPeriod
+    completedGradesInPeriod
   }
 
   fragment ProfileBenchmarkGradeFields on ProfileBenchmarkGrade {

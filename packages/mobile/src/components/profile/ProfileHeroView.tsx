@@ -17,7 +17,7 @@ import { headlineCaption, headlineTemplate } from './hero-headline-text';
 import { heroStatsStack } from './hero-layout';
 import { ProfileGradePill } from './ProfileGradePill';
 import { PROFILE_STALE_OPACITY } from './ProfileSummaryView';
-import type { RecapEntry } from './recap/recap-entry';
+import { recapLinkLabel, type RecapEntry } from './recap/recap-entry';
 import { useProfileFormat } from './use-profile-format';
 import type { ProfileScopeMenuModel } from './use-profile-scope-menu';
 import { WeeklyVolumeBars } from './WeeklyVolumeBars';
@@ -77,26 +77,6 @@ const HEADLINE_VARIANT = 'title1';
 const SCOPE_MENU_MAX_WIDTH = 300;
 /** The wash runs up behind the status bar, the bar and the large title. */
 export const PROFILE_HERO_TOP_BLEED = 260;
-
-/** The hero's recap link, in words. Each key is a literal so the catalog scan sees it. */
-function recapLinkLabel(
-  entry: RecapEntry,
-  t: ReturnType<typeof useProfileFormat>['t'],
-  monthName: (month: string) => string,
-): string {
-  switch (entry.kind) {
-    case 'full':
-      return t('mobile.profileSummary.recap.playMonth', { month: monthName(entry.month) });
-    case 'soFar':
-      return t('mobile.profileSummary.recap.playSoFar');
-    case 'year':
-      return entry.soFar
-        ? t('mobile.profileSummary.yearRecap.playYearSoFar', { year: entry.year })
-        : t('mobile.profileSummary.yearRecap.playYear', { year: entry.year });
-    case 'yearImport':
-      return t('mobile.profileSummary.yearRecap.importLink', { year: entry.year });
-  }
-}
 
 export const ProfileHeroView = memo(function ProfileHeroView({
   hero,

@@ -513,7 +513,8 @@
           "climbingNow": "Climbing now",
           "beta": "Fresh beta",
           "feed": "Feed",
-          "logbookImport": "Your logbook import"
+          "logbookImport": "Your logbook import",
+          "yearRecap": "Your year recap"
         },
         "descriptions": {
           "week": "Sessions, sends and weeks running",
@@ -525,7 +526,8 @@
           "climbingNow": "Live sessions you can join",
           "beta": "New beta videos for your board",
           "feed": "Sessions and new climbs from your crew. Always last.",
-          "logbookImport": "While a logbook copies, and once it lands"
+          "logbookImport": "While a logbook copies, and once it lands",
+          "yearRecap": "In December and January, for a year with 10 sends or more"
         },
         "presets": {
           "default": "Default",

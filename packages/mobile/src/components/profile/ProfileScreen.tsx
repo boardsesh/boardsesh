@@ -1,5 +1,6 @@
 import type { LogbookOpenSource } from '@boardsesh/analytics';
 import { createLocalCalendar, type ProfileSummary } from '@boardsesh/profile-stats';
+import { useQueryClient } from '@tanstack/react-query';
 import { memo, useCallback, useImperativeHandle, useMemo, useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
@@ -10,6 +11,7 @@ import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import type { ScrollEdgeBackdrop } from '../../hooks/use-scroll-edge-backdrop';
 import { nowMs } from '../../lib/clock';
 import { usePublicProfile } from '../../lib/graphql/hooks/use-social';
+import { PROFILE_BENCHMARKS_QUERY_KEY } from '../../lib/profile-benchmarks/use-profile-benchmarks';
 import { PROFILE_SECTIONS, useProfileSectionLayout, visibleProfileSections } from '../../lib/profile-sections';
 import {
   isSameProfileScope,
@@ -22,10 +24,13 @@ import {
   trackProfileScopeChanged,
   trackProfileSectionTapped,
 } from '../../lib/profile-summary/profile-summary-analytics';
+import type { ProfileDetailSetup } from '../../lib/profile-summary/detail-route';
 import { logbookScopeOnScreen, profileLogbookHref } from '../../lib/profile-summary/logbook-href';
 import { useProfileSummary } from '../../lib/profile-summary/use-profile-summary';
 import { useScopedRouter } from '../../lib/routing/scoped-navigation';
 import { ProfileBetaShelf } from '../you/ProfileBetaShelf';
+import { ProfileBenchmarksShelf } from './benchmarks/ProfileBenchmarksShelf';
+import { benchmarkTermOfScope } from './benchmarks/use-benchmark-text';
 import { ProfilePlaylistsShelf } from '../you/ProfilePlaylistsShelf';
 import { FollowButton } from '../you/PublicProfileHeaderBlock';
 import { selectionFromRequest } from './profile-scope-menu';
@@ -248,12 +253,35 @@ export const ProfileScreen = memo(function ProfileScreen({
     ],
   );
 
+  // Benchmarks counts every send ever on the scope's board; a month or year Profile captions it "All time".
+  const benchmarksAllTime = (resolved?.period ?? scope.period) !== 'allTime';
+  const benchmarkTerm = useMemo(
+    () =>
+      benchmarkTermOfScope(
+        scope.boardType,
+        (menuSummary?.boards ?? EMPTY_BOARDS).map((board) => board.boardType),
+      ),
+    [scope.boardType, menuSummary],
+  );
+  const openBenchmarks = useCallback((setup: ProfileDetailSetup) => openDetail('benchmarks', setup), [openDetail]);
   const shelves = useMemo<ProfileSummaryShelves>(
     () =>
       userId
-        ? { playlists: <ProfilePlaylistsShelf userId={userId} />, betaVideos: <ProfileBetaShelf userId={userId} /> }
+        ? {
+            benchmarks: (
+              <ProfileBenchmarksShelf
+                userId={userId}
+                boardType={scope.boardType}
+                layoutId={scope.layoutId}
+                allTimeCaption={benchmarksAllTime}
+                onOpen={openBenchmarks}
+              />
+            ),
+            playlists: <ProfilePlaylistsShelf userId={userId} />,
+            betaVideos: <ProfileBetaShelf userId={userId} />,
+          }
         : {},
-    [userId],
+    [userId, scope.boardType, scope.layoutId, benchmarksAllTime, openBenchmarks],
   );
 
   // Where your own page has Edit sections: the climbs they set, hidden when they set none.
@@ -286,11 +314,16 @@ export const ProfileScreen = memo(function ProfileScreen({
 
   const { refetch: refetchSummary, isRefetching } = query;
   const refetchProfile = publicProfile.refetch;
+  const queryClient = useQueryClient();
   const refresh = useCallback(() => {
     void refetchSummary();
     void refetchProfile();
     refetchPreviews();
-  }, [refetchSummary, refetchProfile, refetchPreviews]);
+    // The Benchmarks card owns its query; a send logged since must move its count with the rest.
+    if (userId) {
+      void queryClient.invalidateQueries({ queryKey: [PROFILE_BENCHMARKS_QUERY_KEY, userId] });
+    }
+  }, [refetchSummary, refetchProfile, refetchPreviews, queryClient, userId]);
 
   // The placard reads only this scope's own answer: the previous scope's numbers are not an answer.
   const {
@@ -385,7 +418,9 @@ export const ProfileScreen = memo(function ProfileScreen({
         bottomInset={scrollBottomPadding}
         nativeRootHeader={nativeRootHeader}
       />
-      {isSelf && mountEditSheet ? <ProfileSectionsSheet visible={editOpen} onClose={closeEdit} /> : null}
+      {isSelf && mountEditSheet ? (
+        <ProfileSectionsSheet visible={editOpen} onClose={closeEdit} benchmarkTerm={benchmarkTerm} />
+      ) : null}
     </>
   );
 });

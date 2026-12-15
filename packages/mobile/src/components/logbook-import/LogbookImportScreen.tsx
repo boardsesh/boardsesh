@@ -24,6 +24,7 @@ import {
 import { useLogbookImportOnboardingEnabled } from '../../lib/logbook-import/logbook-import-flag';
 import { useLogbookImports } from '../../lib/logbook-import/use-logbook-imports';
 import { boardPickHref, parseLogbookBeforePickMode, rowForBoardParam } from '../../lib/onboarding/logbook-before-pick';
+import { useLogbookImportOpenedTracking } from '../../lib/logbook-import/use-logbook-import-analytics';
 import { KilterForkPage } from './KilterForkPage';
 import { LogbookImportListPage, OtherBoardsPage } from './LogbookImportListPage';
 import { FileStep, OnTheirWayStep, SignInStep } from './logbook-import-steps';
@@ -51,7 +52,7 @@ function closeScreen(): void {
  */
 export function LogbookImportScreen() {
   const { systemColors } = useTheme();
-  const params = useLocalSearchParams<{ board?: string; onboarding?: string }>();
+  const params = useLocalSearchParams<{ board?: string; entry?: string; onboarding?: string }>();
   const onboarding = parseLogbookBeforePickMode(params.onboarding);
   // The brand last opened, for the board pick after an onboarding visit.
   const chosenRow = useRef<ListRowKey | null>(rowForBoardParam(params.board));
@@ -72,6 +73,8 @@ export function LogbookImportScreen() {
   const imports = importsQuery.data;
   const [flow, dispatch] = useReducer(logbookImportFlowReducer, params.board, initialFlow);
   const step = currentStep(flow);
+  // `?entry=` names the door this visit came through; a plain link reads `other`.
+  useLogbookImportOpenedTracking(enabled, params.entry, params.board);
 
   // Off is today's app: a link to this route lands on Connected apps instead,
   // and a visit from onboarding goes on to the board pick.
@@ -108,7 +111,7 @@ export function LogbookImportScreen() {
         // From onboarding that logbook is already in: on to the pick, with its brand first.
         router.replace(
           onboarding === null
-            ? { pathname: '/logbook-arrival', params: { board: tap.brand } }
+            ? { pathname: '/logbook-arrival', params: { board: tap.brand, source: 'import_list' } }
             : boardPickHref(onboarding, rowKeyForBrand(tap.brand)),
         );
         return;

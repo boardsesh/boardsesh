@@ -162,7 +162,7 @@ describe('a thin year', () => {
     expect(result.current.promo).toEqual({ kind: 'import', year: 2026, sends: 6, boardType: 'kilter' });
     expect(fake.seenTip).not.toHaveBeenCalled();
     act(() => result.current.onImport());
-    expect(fake.pushed).toEqual(['/import-logbook?board=kilter']);
+    expect(fake.pushed).toEqual([{ pathname: '/import-logbook', params: { board: 'kilter', entry: 'profile_card' } }]);
   });
 
   it('falls back to the active board for a year with no climbs', () => {

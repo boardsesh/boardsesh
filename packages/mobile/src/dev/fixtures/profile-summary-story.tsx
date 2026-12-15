@@ -18,7 +18,7 @@ import { iconMap } from '../../components/icon-map';
 import type { ProfileScopeSelection } from '../../components/profile/profile-scope-menu';
 import { ProfileScreenView, type ProfileScreenBody } from '../../components/profile/ProfileScreenView';
 import { PrivateProfile } from '../../components/profile/PublicProfileSummaryScreen';
-import type { ProfileSummaryActions } from '../../components/profile/ProfileSummaryContent';
+import type { ProfileSummaryActions, ProfileSummaryShelves } from '../../components/profile/ProfileSummaryContent';
 import { useProfileScopeMenu } from '../../components/profile/use-profile-scope-menu';
 import { ReadableColumn } from '../../components/ReadableColumn';
 import { UserAvatarToolbarActionView } from '../../components/user-drawer/UserAvatarToolbarActionView';
@@ -40,7 +40,8 @@ import type { ProfileStoryFixture } from './profile-summary-data';
 
 /** What the page under the hero shows. `ready` draws the fixture; the rest are the screen's other states. */
 export type ProfileStoryBody =
-  | { kind: 'ready'; sections?: readonly ProfileSectionId[] }
+  /** `shelves`: the connected shelves' views, which the page otherwise leaves out. */
+  | { kind: 'ready'; sections?: readonly ProfileSectionId[]; shelves?: ProfileSummaryShelves }
   | { kind: 'loading' }
   /** `scope`: the scope asked for. Leave it out for a first open with nothing to fall back to. */
   | { kind: 'blocked'; reason: OfflineQueryReason; effectiveOffline: boolean; scope?: ProfileScopeSelection }
@@ -259,6 +260,7 @@ export function ProfileSummaryStory({
         importHint: hintVisible ? { boardType: 'kilter', board: null } : null,
         yearRecapPromo: yearCardVisible ? (fixture.yearRecapPromo ?? null) : null,
         recapImportBoard: fixture.recapImportBoard ?? null,
+        shelves: body.shelves,
         actions,
         Thumbnail,
       },

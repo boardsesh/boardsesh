@@ -2518,11 +2518,11 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
   DROP TRIGGER IF EXISTS trg_boardsesh_ticks_set_updated_at ON boardsesh_ticks;
   CREATE TRIGGER trg_boardsesh_ticks_set_updated_at BEFORE UPDATE ON boardsesh_ticks
     FOR EACH ROW
-    WHEN ((to_jsonb(OLD) - ARRAY['id','board_id','updated_at',
+    WHEN ((to_jsonb(OLD) - ARRAY['id','board_id','updated_at','edited_at',
             'aurora_type','aurora_id','aurora_synced_at','aurora_sync_error',
             'kilter_type','kilter_id','kilter_synced_at','kilter_sync_error'])
           IS DISTINCT FROM
-          (to_jsonb(NEW) - ARRAY['id','board_id','updated_at',
+          (to_jsonb(NEW) - ARRAY['id','board_id','updated_at','edited_at',
             'aurora_type','aurora_id','aurora_synced_at','aurora_sync_error',
             'kilter_type','kilter_id','kilter_synced_at','kilter_sync_error']))
     EXECUTE FUNCTION set_updated_at();

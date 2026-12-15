@@ -10,10 +10,12 @@
 // Never in the Expo browser app, although the Account row shows there: a
 // browser climber already gets the boardsesh.com `/` banner on the same days.
 //
-// Self-contained on purpose: it subscribes to its own inputs, so mounting it in
-// Home's memoised header adds nothing to that header's dependencies.
+// One of Home's notices (lib/home-notices.ts), which draw one at a time: the
+// decision is `useHomeSupportNotice`, read by HomeNotices, and this card only
+// mounts when it wins. A card that loses spends nothing: the month's slot goes
+// only on a close or a tap, and the card records no impression.
 
-import { useCallback } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Card } from '../Card';
@@ -24,15 +26,20 @@ import { useToday } from '../../hooks/use-today';
 import { trackSupportLinkTapped } from '../../lib/analytics-support-link';
 import { useBluetoothConnectedStatus } from '../../lib/ble/bluetooth-status-store';
 import { supportUrlFor, type SupportCadence } from '../../lib/donation-links';
+import { HIDDEN_NOTICE, type HomeNoticeDecision } from '../../lib/home-notices';
 import { openExternalUrl } from '../../lib/open-url';
 import { useSupportAsksAllowed, useSupportCard } from '../../lib/support-asks';
 import { useQueueSessionId } from '../../providers/queue-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 
-export function HomeSupportCard() {
-  const { t } = useTranslation('common');
-  const { systemColors } = useTheme();
+export type HomeSupportNotice = {
+  /** Hides the card for the rest of this month. */
+  onClose: () => void;
+};
+
+/** Whether the support card would draw now (`planSupportCard`), from the phone alone: never waits. */
+export function useHomeSupportNotice(): HomeNoticeDecision<HomeSupportNotice> {
   const asksAllowed = useSupportAsksAllowed() && Platform.OS !== 'web';
   const { sessionId } = useQueueSessionId();
   const boardConnected = useBluetoothConnectedStatus();
@@ -43,23 +50,27 @@ export function HomeSupportCard() {
     sessionActive: sessionId !== null,
     boardConnected,
   });
+  return useMemo<HomeNoticeDecision<HomeSupportNotice>>(
+    () => (visible ? { status: 'show', notice: { onClose: close } } : HIDDEN_NOTICE),
+    [visible, close],
+  );
+}
 
+export const HomeSupportCard = memo(function HomeSupportCard({ onClose }: HomeSupportNotice) {
+  const { t } = useTranslation('common');
+  const { systemColors } = useTheme();
   const give = useCallback(
     (cadence: SupportCadence) => {
       trackSupportLinkTapped('home-card', cadence);
       // A tap counts like a close: the app cannot see whether the climber gave,
       // so the card stays away until next month.
-      close();
+      onClose();
       void openExternalUrl(supportUrlFor('home-card', cadence), 'home-support-card');
     },
-    [close],
+    [onClose],
   );
   const giveMonthly = useCallback(() => give('monthly'), [give]);
   const giveOnce = useCallback(() => give('once'), [give]);
-
-  if (!visible) {
-    return null;
-  }
 
   return (
     <View style={styles.frame} testID="home-support-card">
@@ -71,7 +82,7 @@ export function HomeSupportCard() {
           <ChromeIconButton
             icon="close"
             appearance="bare"
-            onPress={close}
+            onPress={onClose}
             accessibilityLabel={t('mobile.supportAsks.hideCard')}
             testID="home-support-card-close"
           />
@@ -99,7 +110,7 @@ export function HomeSupportCard() {
       </Card>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   frame: {

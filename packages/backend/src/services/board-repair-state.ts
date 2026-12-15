@@ -4,11 +4,16 @@ import type * as tables from '@boardsesh/db/schema';
 type BoardRow = typeof tables.userBoards.$inferSelect;
 type BoardPolicy = typeof tables.resourcePrivacy.$inferSelect;
 
-export function boardRepairStateHash(board: BoardRow, policy: BoardPolicy | undefined): string {
+export function boardRepairStateHash(
+  board: BoardRow,
+  policy: BoardPolicy | undefined,
+  unlinkedTargetUuid?: string,
+): string {
   return createHash('sha256')
     .update(
       JSON.stringify({
         uuid: board.uuid,
+        unlinkedTargetUuid,
         ownerId: board.ownerId,
         gymId: board.gymId,
         name: board.name,
@@ -42,4 +47,8 @@ export function boardRepairStateHash(board: BoardRow, policy: BoardPolicy | unde
       }),
     )
     .digest('hex');
+}
+
+export function permitsPublicRepair(policy: BoardPolicy | undefined) {
+  return !policy || (policy.audience === 'public' && policy.locationAudience === 'public' && !policy.inheritFollowers);
 }

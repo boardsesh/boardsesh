@@ -27,6 +27,7 @@ const seen = vi.hoisted(() => ({
   views: [] as unknown[],
   replaced: [] as unknown[],
   titles: [] as unknown[],
+  benchmarks: [] as unknown[],
 }));
 
 function operationName(document: unknown): string {
@@ -128,6 +129,13 @@ vi.mock('../ProfileDetailView', () => ({
   },
 }));
 
+vi.mock('../BenchmarksDetailScreen', () => ({
+  BenchmarksDetailScreen: (props: unknown) => {
+    seen.benchmarks.push(props);
+    return createElement('p', { 'data-testid': 'benchmarks' });
+  },
+}));
+
 import { ProfileDetailRoute } from '../ProfileDetailRoute';
 
 function renderRoute() {
@@ -153,6 +161,7 @@ beforeEach(() => {
   seen.views = [];
   seen.replaced = [];
   seen.titles = [];
+  seen.benchmarks = [];
 });
 afterEach(cleanup);
 
@@ -224,6 +233,37 @@ describe('ProfileDetailRoute', () => {
     );
     await settle();
     expect(seen.calls).toEqual([]);
+  });
+
+  it("opens Benchmarks on the card's setup, titled with the board's word, and asks for no summary", async () => {
+    state.params = {
+      userId: 'climber-2',
+      kind: 'benchmarks',
+      period: 'month',
+      month: '2026-11',
+      setupBoardType: 'kilter',
+      setupLayoutId: '1',
+      setupAngle: '40',
+    };
+    const { findByTestId } = renderRoute();
+    expect(await findByTestId('benchmarks')).toBeTruthy();
+    expect(seen.benchmarks.at(-1)).toMatchObject({
+      userId: 'climber-2',
+      scope: { period: 'month', month: '2026-11', boardType: null },
+      initialSetup: { boardType: 'kilter', layoutId: 1, angle: 40 },
+    });
+    expect(seen.titles).toContain('mobile.profileSummary.benchmarks.titleVerified');
+    await settle();
+    expect(summaryRequests()).toBe(0);
+  });
+
+  it("keeps a private climber's Benchmarks behind the placard", async () => {
+    state.params = { userId: 'climber-2', kind: 'benchmarks' };
+    state.canViewActivity = false;
+    const { findByTestId } = renderRoute();
+    expect((await findByTestId('placard')).textContent).toBe('privacy.privateAccount');
+    expect(seen.benchmarks).toEqual([]);
+    expect(seen.titles).toContain('mobile.profileSummary.benchmarks.titleBenchmark');
   });
 
   it('reads the first of a repeated param and shows the error placard for an unknown screen', async () => {

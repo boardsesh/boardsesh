@@ -99,7 +99,8 @@ they never overwrite a grade with null or shrink an ascent count.
 | `skippedProblems` | not importable at all (withdrawn, holdless, or no graded angle) | small |
 | `skippedAmbiguous` | several listed rows already share the holds | **0** |
 | `skippedDrifted` | hold-match miss, but the problem already owns rows | **0** |
-| `skippedHijacked` | merging would repoint other rows the problem owns, listed or not | a handful |
+| `skippedHijacked` | merging would repoint other rows the problem owns, listed or not, or a method variant conflicts (see below) | a handful |
+| `aliasedVariants` | method variant of a listed twin: nothing of its own written (see below) | a handful |
 
 `skippedDrifted` above zero means a problem's holds changed under a climb we
 already imported — the import cannot tell that apart from a parser regression, so
@@ -112,6 +113,128 @@ ones, after which the next import run picks the problem up; any left after that
 need reconciling by hand. The migration takes the import's run lock, so it fails
 without writing anything if an import is running when it deploys; deploy again
 once the import finishes.
+
+**Method variants.** MoonBoard sometimes publishes one set of holds twice: once
+with the default method and once with another, such as "No kickboard". When the
+variant already owns an old unlisted row, the hijack guard used to skip it and
+its logbook entries never resolved. A brand-new variant, and one whose ids an
+earlier ordinary merge redirected to the twin, had its stats written over the
+twin's. The import now treats all three as the twin's climb (`variants.ts`). It
+writes aliases from the variant's ids, and from its own old rows, to the twin
+with source
+`moonboard-catalog-variant:<method>`, for example
+`moonboard-catalog-variant:method_no_kickboard`. The variant's name,
+grade and stats are not written; the twin keeps its own. Every condition
+must hold, or the usual guards decide:
+
+- its holds match exactly one listed climb on the same layout, and that
+  climb's own row has those holds on that layout (a listed row with the holds
+  that only redirects to the climb does not count);
+- it has a method that the twin does not have. The twin's own problem decides
+  when the catalogue file holds it, which it normally does, since one file
+  covers one hold setup. That is the problem whose id-based or legacy uuid is
+  the twin's, or, for a twin that kept an older importer's uuid, the one problem
+  whose ids resolve to the twin and whose name is the twin's. Without it, the
+  twin's stored row decides;
+- the twin is not one of the problem's own rows and does not share its name. A
+  listed row of the problem's own that already redirects to the twin does not
+  count: it carries the problem's name, not the twin's;
+- every row it owns, if any, is unlisted, on that layout, with the same holds
+  and the same method, and resolves to itself or already to the twin;
+- no other alias points at those rows;
+- every id the run would write, including an id that has an alias but no climb
+  row, has no alias yet or already resolves to the twin or to one of those rows.
+
+A problem whose method matches the method of the twin's own problem in the file
+is a plain duplicate, not a variant. It keeps the ordinary merge on every run,
+whether or not its ids already resolve to the twin. Without the twin's own
+problem in the file, a duplicate with the twin's stored method is skipped (see
+below).
+
+Any of the problem's ids that already resolve to the twin or to one of its own
+old rows, such as a legacy alias at an angle it is no longer graded at, take the
+variant source too, and every one points straight at the twin. If a problem
+aliased as a variant stops qualifying later (a relabelled method, or a twin that
+gains the same method), it is counted in `skippedHijacked` and left alone rather
+than merged over the twin. An alias that goes back to an ordinary source drops
+the variant source.
+
+Four more cases are counted in `skippedHijacked`, with or without the opt-in,
+and change nothing, with a warning that names the problem and the ids involved:
+
+- the holds reach the twin only through another listed row's redirect, and the
+  twin's own holds or layout differ;
+- an id the run would write already resolves to another climb or into a cycle;
+- the file does not hold the twin's own problem, and the twin's stored row
+  already carries the variant's method. That can be the twin's own method,
+  which makes the problem a duplicate rather than a variant, or a stale one an
+  earlier ordinary merge of this or another variant left behind. The importer cannot tell
+  them apart, so it merges neither. A duplicate with the same method, brand new
+  or merged onto the twin by an earlier run, is skipped this way too, until the
+  twin's own problem is back in the file or it is reconciled by hand;
+- an earlier ordinary merge already redirected its ids to the twin, but a row it
+  owns does not qualify: no method (a row imported before methods were stored),
+  another method, other holds, or listed. The hijack guard cannot see rows that
+  already redirect to the twin, so a merge would write the problem's stats,
+  method and description over the twin's again. This is skipped on every run
+  until those rows are reconciled by hand.
+
+A variant with no row of its own and no alias at the twin yet is recognised on
+its first run too, so its stats never reach the twin. Older imports sent it
+through the ordinary merge; recovery from that is described below.
+
+Writing the aliases is opt-in: the command-line import sets
+`aliasMethodVariants`, and a library caller sets it only on a full import. A run
+without it still recognises a variant and counts it in `aliasedVariants`, but
+stages nothing for it: no alias, no name, no stats. So such a run never merges a
+variant over its twin and never moves an alias.
+
+A variant never keeps its twin listed either. If the twin's own problem is
+withdrawn while the variant is still published, a full import unlists the twin,
+and a daily comparison holds the withdrawal back until someone reconciles it by
+hand. Once the twin is unlisted, the variant's holds match no listed climb. A
+problem an earlier run aliased as a variant is then counted in
+`skippedHijacked` on every run and left alone, so it never gets a climb of its
+own and its ids keep resolving to the twin until someone reconciles it by hand.
+The same holds for a problem with a method whose ids an earlier ordinary merge
+redirected to an unlisted climb with its holds and layout, whatever source
+those aliases carry.
+
+If an earlier run merged a variant onto its twin through an ordinary redirect,
+recovery is only partly automatic. The merge never renamed an existing climb.
+The next run whose file holds the twin's own problem keeps the variant's stats
+off the twin and writes back the twin's method, description and benchmark grade.
+It writes back the grade, difficulty average and upstream quality only where the
+twin's own value is set: the stats upsert keeps the stored value when the
+incoming one is null, which happens for an unmapped grade or a problem nobody
+has rated (a rating of 0). The variant's value then stays. In that same run the
+variant is aliased (opted in) or left alone (not opted in) if it has no row of
+its own or its rows qualify, and skipped otherwise. Without the twin's own
+problem in the file the twin keeps the variant's method, and the variant stays
+skipped. A variant whose row has no method, another method, or is listed stays
+skipped until that row is reconciled by hand. Ascent counts do not recover: the
+stats upsert keeps the greater of the stored and incoming
+`upstream_ascensionist_count`, so an inflated count, the `ascensionist_count`
+built on it and the weight it gives the quality blend stay until corrected by
+hand. A stats row at an angle the twin is not graded at
+stays as well.
+
+A logbook import that reads the method from the alias source and adds a short
+line to the tick's comment naming the variant's method comes in a separate
+change (#8750). Run the opt-in import only after that logbook worker version is
+live. An older logbook import does not read the alias source: it sends each
+variant entry, new or matching a climber's tick, to the twin, inserts or claims
+the tick with no line, writes the receipt and counts nothing, so no later run
+adds the line. Tick text, results and pairing are not affected.
+
+A withdrawn variant does not unlist its twin through a variant alias: the
+withdrawn pass ignores those. Its ids can still reach the twin through an
+ordinary alias, left by an earlier ordinary merge that no opted-in run has
+rewritten yet, or on any run without the opt-in, which never writes variant
+aliases. The withdrawn pass then keeps the twin listed when the file holds the
+twin's own problem and it is not withdrawn, even if this run staged nothing for
+it. That holds for any climb a withdrawn problem reaches, not only a twin. When
+the file does not hold the twin's own problem, the twin is unlisted.
 
 Unmapped grades are reported by name. Add them to `MOONBOARD_GRADE_TO_DIFFICULTY`
 in `moonboard-helpers.ts` and re-run; until then those configurations import with
@@ -184,7 +307,11 @@ matching what the MoonBoard app shows.
 
 A climb a still-published problem also resolves to is never unlisted. Two problems
 sharing holds collapse onto one climb, and one of them being withdrawn says
-nothing about the other.
+nothing about the other. Nor is a climb whose own problem the file still
+publishes, even when this run staged nothing for it (no graded angle, or a skip
+guard): the climb's own problem is the one whose id-based or legacy uuid is the
+climb's, or the one problem whose ids resolve to it and whose name is the
+climb's.
 
 A problem that **disappears from the API entirely** is a different thing, and the
 importer does not act on it. The app's paginated endpoint filters rows out of its

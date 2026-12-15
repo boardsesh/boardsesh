@@ -2,12 +2,17 @@
 // The connected recap route: what a deep link does with the flag off, signed out, naming
 // another climber or a year it cannot cover (closes, fetches nothing), that a refetch never
 // restarts the story or sends a second `Recap Played`, that Share asks for the zone the summary
-// was built in, and that a year link plays the year on the scope it names.
+// was built in, that a year link plays the year on the scope it names, and that the benchmarks
+// page joins the story only when its one request answers in time.
 import { buildProfileSummary, type ProfileSummary, type ProfileSummaryScopeInput } from '@boardsesh/profile-stats';
 import { act, cleanup, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { establishedFacts, PROFILE_STORY_NOW, typicalFacts } from '../../../../dev/fixtures/profile-summary-facts';
+import {
+  RECAP_BENCHMARKS_TENSION_DECEMBER,
+  RECAP_BENCHMARKS_YEAR,
+} from '../../../../dev/fixtures/profile-recap-benchmarks-data';
+import { establishedFacts, PROFILE_STORY_NOW, shortMonthFacts } from '../../../../dev/fixtures/profile-summary-facts';
 
 type Listener = (state: string) => void;
 const fake = vi.hoisted(() => ({
@@ -17,6 +22,7 @@ const fake = vi.hoisted(() => ({
   authenticated: true,
   profileId: 'me' as string | undefined,
   profileEnabled: [] as Array<boolean | undefined>,
+  profileScope: { period: 'month', boardType: null } as Record<string, unknown>,
   summaryEnabled: [] as boolean[],
   summaryScopes: [] as unknown[],
   summary: null as unknown,
@@ -27,6 +33,9 @@ const fake = vi.hoisted(() => ({
   statusProps: [] as Array<Record<string, unknown>>,
   tracked: [] as Array<[string, Record<string, unknown> | undefined]>,
   appStateListeners: [] as Listener[],
+  benchmarkRequests: [] as Array<{ enabled: boolean; period: unknown }>,
+  benchmarks: null as unknown,
+  benchmarksSettled: true,
 }));
 
 vi.mock('react-native', () => ({
@@ -60,7 +69,7 @@ vi.mock('../../../../lib/graphql/hooks', () => ({
 vi.mock('../../../../lib/graphql/hooks/use-privacy', () => ({ usePrivacySettings: () => ({ data: undefined }) }));
 vi.mock('../../../../lib/profile-scope-store', () => ({
   profileScopeKey: (mode: string, userId: string) => `${mode}:${userId}`,
-  useProfileScope: () => [{ period: 'month', boardType: null }],
+  useProfileScope: () => [fake.profileScope],
 }));
 vi.mock('../../../../lib/profile-summary/use-profile-summary', () => ({
   profileSummaryTimeZone: () => 'UTC',
@@ -83,6 +92,15 @@ vi.mock('../../../../lib/profile-summary/use-recap-share', () => ({
     return { available: true, sharing: false, error: null, share: () => {} };
   },
 }));
+vi.mock('../../../../lib/graphql/client', () => ({ getHttpClient: () => ({}) }));
+vi.mock('../../../../lib/profile-benchmarks/use-recap-benchmarks', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../../lib/profile-benchmarks/use-recap-benchmarks')>()),
+  useRecapBenchmarks: (request: { enabled: boolean; period: unknown }) => {
+    fake.benchmarkRequests.push({ enabled: request.enabled, period: request.period });
+    return { data: request.enabled ? fake.benchmarks : null, settled: request.enabled && fake.benchmarksSettled };
+  },
+}));
+vi.mock('../../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'v-grade' }) }));
 vi.mock('../../../../lib/analytics', () => ({
   track: (name: string, properties?: Record<string, unknown>) => fake.tracked.push([name, properties]),
 }));
@@ -134,6 +152,7 @@ beforeEach(() => {
     authenticated: true,
     profileId: 'me',
     profileEnabled: [],
+    profileScope: { period: 'month', boardType: null },
     summaryEnabled: [],
     summaryScopes: [],
     summary: summaryOf(establishedFacts()),
@@ -144,9 +163,19 @@ beforeEach(() => {
     statusProps: [],
     tracked: [],
     appStateListeners: [],
+    benchmarkRequests: [],
+    benchmarks: null,
+    benchmarksSettled: true,
   });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const askedBenchmarks = () => fake.benchmarkRequests.some((request) => request.enabled);
+const askedPeriods = () => fake.benchmarkRequests.filter((request) => request.enabled).map(({ period }) => period);
+const pageKinds = () => lastView()?.pages.map((page) => page.kind);
 
 describe('ProfileRecapPlayer deep links', () => {
   it('closes with the flag off and fetches nothing', () => {
@@ -156,6 +185,7 @@ describe('ProfileRecapPlayer deep links', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(fake.profileEnabled.every((enabled) => enabled === false)).toBe(true);
     expect(fake.summaryEnabled.every((enabled) => !enabled)).toBe(true);
+    expect(askedBenchmarks()).toBe(false);
     expect(fake.viewProps).toEqual([]);
   });
 
@@ -177,6 +207,7 @@ describe('ProfileRecapPlayer deep links', () => {
     render(<ProfileRecapPlayer onClose={onClose} linkUserId={null} />);
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(fake.summaryEnabled.every((enabled) => !enabled)).toBe(true);
+    expect(askedBenchmarks()).toBe(false);
   });
 
   it('closes on a link naming another climber, and plays a link naming you', () => {
@@ -208,7 +239,7 @@ describe('ProfileRecapPlayer while playing', () => {
     expect(opened).toEqual(['sends', 'sessions', 'weeks', 'topClimb', 'grades', 'share']);
 
     // A background refetch lands with a different arc.
-    fake.summary = summaryOf(typicalFacts());
+    fake.summary = summaryOf(shortMonthFacts());
     view.rerender(<ProfileRecapPlayer onClose={() => {}} linkUserId={null} />);
     expect(lastView()?.pages.map((page) => page.kind)).toEqual(opened);
     expect(recapPlayed()).toEqual([]);
@@ -223,6 +254,21 @@ describe('ProfileRecapPlayer while playing', () => {
     expect(recapPlayed()).toHaveLength(1);
     view.unmount();
     expect(recapPlayed()).toHaveLength(1);
+  });
+
+  it('plays a short month as that month, shares it, and reports it as soFar', () => {
+    fake.summary = summaryOf(shortMonthFacts());
+    const view = render(<ProfileRecapPlayer onClose={() => {}} linkUserId={null} />);
+    expect(lastView()?.pages.map((page) => page.kind)).toEqual(['sends', 'sessions', 'topClimb', 'grades', 'share']);
+    expect(lastView()).toMatchObject({ title: 'mobile.profileSummary.recap.titleMonth', share: { available: true } });
+    expect(fake.shareInputs.at(-1)).toMatchObject({
+      span: { month: '2026-12' },
+      story: { period: 'month', kind: 'soFar' },
+      title: 'mobile.profileSummary.recap.titleMonth',
+    });
+
+    view.unmount();
+    expect(recapPlayed()).toEqual([['Recap Played', expect.objectContaining({ period: 'month', kind: 'soFar' })]]);
   });
 
   it('shares in the zone the summary was built in', () => {
@@ -257,11 +303,92 @@ describe('ProfileRecapPlayer with a year', () => {
 
     view.unmount();
     expect(recapPlayed()).toEqual([['Recap Played', expect.objectContaining({ period: 'year', kind: 'full' })]]);
+    expect(recapPlayed()[0]?.[1]).not.toHaveProperty('source');
+  });
+
+  it('plays every board from the push, even over a one-board Profile, and tags Recap Played', () => {
+    fake.profileScope = { period: 'year', month: null, year: null, boardType: 'kilter', layoutId: null };
+    fake.summary = summaryOf(establishedFacts(), 'UTC', { period: 'year' });
+    const view = render(<ProfileRecapPlayer onClose={() => {}} linkUserId={null} linkYear="2026" source="push" />);
+    expect(fake.summaryScopes.at(-1)).toEqual({
+      period: 'year',
+      month: null,
+      year: null,
+      boardType: null,
+      layoutId: null,
+    });
+    view.unmount();
+    expect(recapPlayed()).toEqual([
+      ['Recap Played', expect.objectContaining({ period: 'year', kind: 'full', source: 'push' })],
+    ]);
   });
 
   it('says the recap is not ready when the year has none', () => {
     fake.summary = summaryOf(establishedFacts(), 'UTC', { period: 'year', year: 2025 });
     render(<ProfileRecapPlayer onClose={() => {}} linkUserId={null} linkYear="2025" />);
     expect(fake.statusProps.at(-1)).toMatchObject({ message: 'mobile.profileSummary.recap.unavailable' });
+  });
+});
+
+describe('ProfileRecapPlayer with benchmarks', () => {
+  const withoutBenchmarks = ['sends', 'sessions', 'weeks', 'topClimb', 'grades', 'share'];
+
+  it('asks for the month it plays and adds the page before the closing page', () => {
+    fake.benchmarks = RECAP_BENCHMARKS_TENSION_DECEMBER;
+    render(<ProfileRecapPlayer onClose={() => {}} linkUserId={null} />);
+    expect(new Set(askedPeriods().map((period) => JSON.stringify(period)))).toEqual(
+      new Set([JSON.stringify({ month: '2026-12' })]),
+    );
+    expect(pageKinds()).toEqual(['sends', 'sessions', 'weeks', 'topClimb', 'grades', 'benchmarks', 'share']);
+  });
+
+  it('plays without the page when the request fails or answers for another month', () => {
+    render(<ProfileRecapPlayer onClose={() => {}} linkUserId={null} />);
+    expect(pageKinds()).toEqual(withoutBenchmarks);
+    cleanup();
+
+    const answer = RECAP_BENCHMARKS_TENSION_DECEMBER;
+    fake.benchmarks = { ...answer, period: answer.period && { ...answer.period, month: '2026-11' } };
+    render(<ProfileRecapPlayer onClose={() => {}} linkUserId={null} />);
+    expect(pageKinds()).toEqual(withoutBenchmarks);
+  });
+
+  it('waits a second for late benchmarks, then plays without them and keeps that story', () => {
+    vi.useFakeTimers();
+    fake.benchmarksSettled = false;
+    const view = render(<ProfileRecapPlayer onClose={() => {}} linkUserId={null} />);
+    expect(fake.viewProps).toEqual([]);
+    expect(fake.statusProps.at(-1)).toMatchObject({ message: null });
+
+    act(() => {
+      vi.advanceTimersByTime(999);
+    });
+    expect(fake.viewProps).toEqual([]);
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(pageKinds()).toEqual(withoutBenchmarks);
+
+    // The answer lands after the story opened: the story stays as it opened.
+    fake.benchmarks = RECAP_BENCHMARKS_TENSION_DECEMBER;
+    fake.benchmarksSettled = true;
+    view.rerender(<ProfileRecapPlayer onClose={() => {}} linkUserId={null} />);
+    expect(pageKinds()).toEqual(withoutBenchmarks);
+  });
+
+  it('does not wait when the summary has no story to tell', () => {
+    fake.benchmarksSettled = false;
+    fake.summary = { ...summaryOf(establishedFacts()), recap: null };
+    render(<ProfileRecapPlayer onClose={() => {}} linkUserId={null} />);
+    expect(fake.statusProps.at(-1)).toMatchObject({ message: 'mobile.profileSummary.recap.unavailable' });
+  });
+
+  it('asks for the year a year link plays and adds the page before the closing page', () => {
+    fake.summary = summaryOf(establishedFacts(), 'UTC', { period: 'year' });
+    fake.benchmarks = RECAP_BENCHMARKS_YEAR;
+    render(<ProfileRecapPlayer onClose={() => {}} linkUserId={null} linkYear="2026" />);
+    expect(askedPeriods()).toContainEqual({ year: 2026 });
+    expect(askedPeriods()).not.toContainEqual(expect.objectContaining({ month: expect.anything() }));
+    expect(pageKinds()?.slice(-3)).toEqual(['yearGrades', 'benchmarks', 'yearShare']);
   });
 });

@@ -28,6 +28,7 @@
     "boardAccessRequested": "{{actor}} vuole arrampicare sul tuo pannello",
     "boardAccessApproved": "{{actor}} ha detto sì: ora puoi arrampicare sul suo pannello",
     "logbookImportArrived": "Il tuo diario è arrivato",
+    "yearRecapReady": "Il tuo anno sul pannello è pronto",
     "commentOnSprayWallWithBody": "{{actor}} ha commentato la tua Spraywall: \"{{body}}\"",
     "commentOnSprayWall": "{{actor}} ha commentato la tua Spraywall",
     "commentOnGymWithBody": "{{actor}} ha commentato la tua palestra: \"{{body}}\"",
@@ -136,7 +137,13 @@
     "boardAccessRequestBody": "{{name}} vuole arrampicare sul tuo pannello",
     "logbookArrivedTitle": "Il tuo diario {{brand}} è arrivato",
     "logbookArrivedBody_one": "È arrivata {{count}} ripetizione.",
-    "logbookArrivedBody_other": "Sono arrivate {{count}} ripetizioni."
+    "logbookArrivedBody_other": "Sono arrivate {{count}} ripetizioni.",
+    "yearRecapReadyTitle": "Il tuo {{year}} sul pannello è pronto",
+    "yearRecapReadyBody": "{{sends}} in {{days}}, mese per mese.",
+    "yearRecapSends_one": "{{count}} ripetizione",
+    "yearRecapSends_other": "{{count}} ripetizioni",
+    "yearRecapDays_one": "{{count}} giorno",
+    "yearRecapDays_other": "{{count}} giorni"
   },
   "setupChange": {
     "now": "Ora {{setup}}",

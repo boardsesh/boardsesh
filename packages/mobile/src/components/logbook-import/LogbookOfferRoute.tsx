@@ -114,7 +114,7 @@ export function LogbookOfferRoute({ backgroundColor }: { backgroundColor: string
         return;
       }
       setLeaving(true);
-      router.replace(board ? { pathname: '/import-logbook', params: { board } } : '/import-logbook');
+      router.replace({ pathname: '/import-logbook', params: board ? { board, entry: 'offer' } : { entry: 'offer' } });
     },
     [answer],
   );
