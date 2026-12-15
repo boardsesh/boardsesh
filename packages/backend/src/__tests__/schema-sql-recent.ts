@@ -26,4 +26,7 @@ export const recentMigrationsSQL = `
   DROP TABLE IF EXISTS user_logbook_imports, user_logbook_import_offers;
   ${withoutEnumChanges(migration('0369_logbook_import_onboarding'))};
   ${migration('0370_logbook_first_imported_at')};
+  DROP TABLE IF EXISTS user_deleted_upstream_ticks;
+  DROP TYPE IF EXISTS upstream_tick_source;
+  ${migration('0372_user_deleted_upstream_ticks')};
 `;

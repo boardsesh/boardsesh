@@ -65,6 +65,7 @@ export const PROVIDER_SYNC_GRANTS: readonly WorkerTableGrant[] = [
   // skip (#7240). Read only: the backend records them on delete and clears
   // them on unlink.
   { table: 'user_deleted_upstream_playlists', privileges: ['SELECT'] },
+  { table: 'user_deleted_upstream_ticks', privileges: ['SELECT'] },
   // Written by the boardsesh_ticks and playlist* delete triggers (offline sync tombstones).
   { table: 'sync_deletions', privileges: ['INSERT'] },
   // The stats keys a page or flush still owes a recompute: marked (upsert) in
