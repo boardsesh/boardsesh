@@ -98,11 +98,15 @@ export function yearRecapMonthBars(months: readonly YearRecapMonth[], today: str
   return months.map((entry) => ({ ...entry, upcoming: `${entry.month}-01` > today }));
 }
 
+/** The most weeks a year recap counts: "48 of 52", never "of 53". */
+export const YEAR_RECAP_WEEKS = 52;
+
 /**
  * The year's ISO weeks (Monday to Sunday, the weeks the Profile uses), each
  * clipped to the year so every day of it is in exactly one week. `total` counts
- * the weeks that have started by `today` (all of them once the year is over),
- * `active` the weeks with any climbed date.
+ * the weeks that have started by `today`, `active` the weeks with any climbed
+ * date. A year reads as 52 weeks: the clipped weeks at its two ends make 53 or
+ * 54, so `total` stops at YEAR_RECAP_WEEKS and `active` never passes `total`.
  */
 export function yearRecapWeeks(
   year: number,
@@ -122,7 +126,8 @@ export function yearRecapWeeks(
     // A week with a climb has started, whatever a device clock says.
     total += started || climbed ? 1 : 0;
   }
-  return { active, total };
+  const shown = Math.min(total, YEAR_RECAP_WEEKS);
+  return { active: Math.min(active, shown), total: shown };
 }
 
 function busiestMonthOf(months: readonly YearRecapMonth[]): YearRecapBusiestMonth | null {

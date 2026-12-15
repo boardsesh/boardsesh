@@ -55,7 +55,7 @@ vi.mock('../utils/redis-rate-limiter', () => ({ checkRateLimitRedis: vi.fn(async
 
 import { handleOgProfileRecap, handleOgProfileRecapSummary, ogFamilyRouteFor } from '../handlers/og-family';
 import { resetOgFamilyLoadCaches } from '../services/og-family/load-cards';
-import { createProfileRecapLink, type ProfileRecapLinkParams } from '../services/og-family/profile-recap-link';
+import { createProfileRecapLink, type ProfileRecapSpan } from '../services/og-family/profile-recap-link';
 
 const CLIMBER = 'og-recap-sum-climber';
 const PRIVATE_CLIMBER = 'og-recap-sum-private';
@@ -97,8 +97,10 @@ function unsigned(userId: string, extra: Record<string, string> = {}): Record<st
   return { userId, month: NOVEMBER, timeZone: LOS_ANGELES, ...extra };
 }
 
-function signedQuery(params: Partial<ProfileRecapLinkParams> & { userId: string }, now = Date.now()) {
-  const link = createProfileRecapLink({ month: NOVEMBER, timeZone: LOS_ANGELES, boardType: null, ...params }, now);
+/** The owner's signed link for November, or for `year` when one is named. */
+function signedQuery({ userId, year }: { userId: string; year?: number }, now = Date.now()) {
+  const span: ProfileRecapSpan = year === undefined ? { month: NOVEMBER } : { year };
+  const link = createProfileRecapLink({ userId, ...span, timeZone: LOS_ANGELES, boardType: null }, now);
   if (!link) {
     throw new Error('expected a link');
   }
@@ -246,11 +248,23 @@ describe('/og/profile-recap/summary', () => {
     expect(documentsRun).toEqual(['OgProfileGate']);
   });
 
+  it('answers the owner’s signed year link with the 404, though its image opens', async () => {
+    await insertNovemberSends(PRIVATE_CLIMBER, 10, 'sum-year');
+    const query = signedQuery({ userId: PRIVATE_CLIMBER, year: 2026 });
+    expect(query.year).toBe('2026');
+    expect(query.month).toBeUndefined();
+
+    expect((await summary(query)).statusCode).toBe(404);
+    expect(documentsRun).toEqual([]);
+    expect((await image(query)).statusCode).toBe(200);
+  });
+
   it.each([
     ['a user id with a slash', { userId: 'a/b', month: NOVEMBER }],
     ['a future month', { userId: CLIMBER, month: '2099-01' }],
     ['a year instead of a month', { userId: CLIMBER, month: '2026' }],
     ['an unknown board', { userId: CLIMBER, month: NOVEMBER, boardType: 'not-a-board' }],
+    ['a year, which has an image and no page', { userId: CLIMBER, year: '2026', timeZone: LOS_ANGELES }],
   ])('answers 404, never 400 or 500, for %s', async (_label, query) => {
     const answer = await summary(query);
     expect(answer.statusCode).toBe(404);

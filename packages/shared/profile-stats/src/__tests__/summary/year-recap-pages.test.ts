@@ -35,12 +35,23 @@ describe('isYearRecapSoFar', () => {
 });
 
 describe('yearRecapWeeks', () => {
-  it('counts every week of a finished year, clipped to the year', () => {
+  it('reads a finished year as 52 weeks, though its clipped weeks make 53', () => {
     // 2026 starts on a Thursday: its first week is 1-4 January, its last 28-31 December.
     expect(yearRecapWeeks(2026, ['2026-01-01', '2026-01-04', '2026-12-31'], '2027-01-04')).toEqual({
       active: 2,
-      total: 53,
+      total: 52,
     });
+  });
+
+  it('never counts more weeks climbed than the 52 it shows', () => {
+    // A climb in each of 2026's 53 clipped weeks.
+    const everyWeek = Array.from({ length: 53 }, (_, week) => {
+      const day = new Date(Date.UTC(2026, 0, 1 + week * 7));
+      return day.getUTCFullYear() === 2026 ? day.toISOString().slice(0, 10) : '2026-12-31';
+    });
+    expect(yearRecapWeeks(2026, everyWeek, '2027-01-04')).toEqual({ active: 52, total: 52 });
+    // Still running on 30 December: the 53rd clipped week has started, and the count stays at 52.
+    expect(yearRecapWeeks(2026, everyWeek, '2026-12-30')).toEqual({ active: 52, total: 52 });
   });
 
   it('counts only the weeks that have started in a running year', () => {
@@ -76,7 +87,7 @@ describe('buildYearRecapPages', () => {
       climbingDays: 2,
       sessions: 2,
       activeWeeks: 2,
-      totalWeeks: 53,
+      totalWeeks: 52,
       days: { year: 2026, climbedDates: ['2026-02-03', '2026-05-09'], today: null },
     });
     expect(pages[2]).toMatchObject({

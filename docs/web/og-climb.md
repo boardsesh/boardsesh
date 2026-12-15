@@ -590,6 +590,8 @@ fetches next finds the month already read. Every refusal is the family's 404, by
 byte, and the page turns it into Next's one `notFound()`, so a private climber's link
 and a made-up id answer alike. A 429, 503 or timeout throws instead (an error page,
 never a false 404). The summary is `private, no-store` with `X-Robots-Tag: noindex`.
+The page is a month's: a `year=` query has a card and no page, so the summary route
+answers it with the same 404 before any read.
 
 www reads the summary from its own server, so by address every visitor would share
 one 120-a-minute bucket and one of them could spend it for all. Each read therefore
