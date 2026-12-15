@@ -462,6 +462,23 @@
         "anglesHeadline": "Begehungen pro Board-Winkel",
         "angleRowA11y": "{{angle}} Grad, {{sends}}"
       },
+      "benchmarks": {
+        "titleBenchmark": "Benchmarks",
+        "titleVerified": "Verifiziert",
+        "headlineBenchmark": "{{grade}}: {{done}} von {{total}} Benchmark-Bouldern",
+        "headlineVerified": "{{grade}}: {{done}} von {{total}} verifizierten Bouldern",
+        "completeBenchmark": "Alle {{grade}}-Benchmark-Boulder getoppt",
+        "completeVerified": "Alle verifizierten {{grade}}-Boulder getoppt",
+        "overallBenchmark": "{{done}} von {{total}} Benchmark-Bouldern",
+        "overallVerified": "{{done}} von {{total}} verifizierten Bouldern",
+        "subline": "{{overall}} · {{setup}}",
+        "fraction": "{{done}}/{{total}}",
+        "rowA11y": "{{grade}}: {{done}} von {{total}}",
+        "rowA11yComplete": "{{grade}}: {{done}} von {{total}}, abgeschlossen",
+        "setupA11y": "Board-Setup: {{setup}}",
+        "emptyTitle": "Noch kein Benchmark-Boulder getoppt",
+        "emptyBody": "Toppe einen Benchmark-Boulder in diesem Winkel, dann zählt er hier."
+      },
       "months": {
         "title": "Monat für Monat",
         "headline": "Stärkster Monat: {{month}}, {{sends}}",

@@ -1,5 +1,5 @@
 import type { ProfileMonthEntry, ProfileSummary, ResolvedProfileScope } from '@boardsesh/profile-stats';
-import type { ProfileDetailKind } from '../../../lib/profile-summary/detail-route';
+import type { ProfileSummaryDetailKind } from '../../../lib/profile-summary/detail-route';
 import { monthSlots, type MonthSlot } from '../month-slots';
 
 /** How many months with climbing the calendars show for all time. */
@@ -30,7 +30,7 @@ export function calendarMonths(
 
 /** Whether a detail screen has anything to draw for this scope. */
 export function hasDetailData(
-  kind: ProfileDetailKind,
+  kind: ProfileSummaryDetailKind,
   summary: Pick<ProfileSummary, 'gradePyramid' | 'monthSeries' | 'weekSeries' | 'scope'>,
   topSends: readonly unknown[],
 ): boolean {

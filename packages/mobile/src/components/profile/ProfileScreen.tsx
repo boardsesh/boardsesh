@@ -22,10 +22,12 @@ import {
   trackProfileScopeChanged,
   trackProfileSectionTapped,
 } from '../../lib/profile-summary/profile-summary-analytics';
+import type { ProfileDetailSetup } from '../../lib/profile-summary/detail-route';
 import { logbookScopeOnScreen, profileLogbookHref } from '../../lib/profile-summary/logbook-href';
 import { useProfileSummary } from '../../lib/profile-summary/use-profile-summary';
 import { useScopedRouter } from '../../lib/routing/scoped-navigation';
 import { ProfileBetaShelf } from '../you/ProfileBetaShelf';
+import { ProfileBenchmarksShelf } from './benchmarks/ProfileBenchmarksShelf';
 import { ProfilePlaylistsShelf } from '../you/ProfilePlaylistsShelf';
 import { FollowButton } from '../you/PublicProfileHeaderBlock';
 import { selectionFromRequest } from './profile-scope-menu';
@@ -248,12 +250,27 @@ export const ProfileScreen = memo(function ProfileScreen({
     ],
   );
 
+  // Benchmarks counts every send ever on the scope's board; a month or year Profile captions it "All time".
+  const benchmarksAllTime = (resolved?.period ?? scope.period) !== 'allTime';
+  const openBenchmarks = useCallback((setup: ProfileDetailSetup) => openDetail('benchmarks', setup), [openDetail]);
   const shelves = useMemo<ProfileSummaryShelves>(
     () =>
       userId
-        ? { playlists: <ProfilePlaylistsShelf userId={userId} />, betaVideos: <ProfileBetaShelf userId={userId} /> }
+        ? {
+            benchmarks: (
+              <ProfileBenchmarksShelf
+                userId={userId}
+                boardType={scope.boardType}
+                layoutId={scope.layoutId}
+                allTimeCaption={benchmarksAllTime}
+                onOpen={openBenchmarks}
+              />
+            ),
+            playlists: <ProfilePlaylistsShelf userId={userId} />,
+            betaVideos: <ProfileBetaShelf userId={userId} />,
+          }
         : {},
-    [userId],
+    [userId, scope.boardType, scope.layoutId, benchmarksAllTime, openBenchmarks],
   );
 
   // Where your own page has Edit sections: the climbs they set, hidden when they set none.

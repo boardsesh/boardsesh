@@ -105,3 +105,39 @@ export function benchmarkTotals(rows: readonly Pick<BenchmarkGradeRow, 'done' | 
   }
   return { done, total };
 }
+
+/**
+ * The row a short list of grades centres on. The closest grade when there is
+ * one; otherwise the next grade still to do above the hardest grade with a
+ * send (where the climber is heading), else that hardest grade itself (every
+ * grade up to it complete). -1 for no rows. Rows run easiest first.
+ */
+export function benchmarkFocusIndex<Row extends Progress>(rows: readonly Row[], closest: Row | null): number {
+  const closestIndex = closest ? rows.indexOf(closest) : -1;
+  if (closestIndex >= 0) {
+    return closestIndex;
+  }
+  let hardestSent = -1;
+  rows.forEach((row, index) => {
+    if (row.done > 0) {
+      hardestSent = index;
+    }
+  });
+  const nextToDo = rows.findIndex((row, index) => index > hardestSent && row.done < row.total);
+  if (nextToDo >= 0) {
+    return nextToDo;
+  }
+  return hardestSent >= 0 ? hardestSent : Math.min(0, rows.length - 1);
+}
+
+/**
+ * Up to `size` neighbouring rows around `focusIndex`, the focus in the middle
+ * where the ends allow: the Profile card's short list of grades.
+ */
+export function benchmarkGradeWindow<Row>(rows: readonly Row[], focusIndex: number, size: number): Row[] {
+  if (rows.length <= size) {
+    return [...rows];
+  }
+  const start = Math.min(Math.max(focusIndex - Math.floor((size - 1) / 2), 0), rows.length - size);
+  return rows.slice(start, start + size);
+}

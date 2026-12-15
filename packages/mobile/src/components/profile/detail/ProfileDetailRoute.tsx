@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import {
   parseProfileDetailKind,
   parseProfileDetailScope,
+  parseProfileDetailSetup,
   type ProfileDetailRouteParams,
 } from '../../../lib/profile-summary/detail-route';
 import { useProfileSummaryChoice } from '../../../lib/profile-summary/use-profile-summary-choice';
@@ -15,6 +16,7 @@ import { EmptyState } from '../../EmptyState';
 import { ReadableColumn } from '../../ReadableColumn';
 import { ProfileVisibilityGate } from '../ProfileVisibilityGate';
 import { useProfileOwnership } from '../use-profile-ownership';
+import { BenchmarksDetailScreen } from './BenchmarksDetailScreen';
 import { ProfileDetailScreen } from './ProfileDetailScreen';
 import { ProfileDetailSkeleton } from './ProfileDetailSkeleton';
 import { useDetailTitle } from './use-detail-title';
@@ -40,9 +42,10 @@ export function ProfileDetailRoute() {
   const userId = Array.isArray(params.userId) ? params.userId[0] : params.userId;
   // Read once: the screen describes the scope it was opened with.
   const [scope] = useState(() => parseProfileDetailScope(params));
+  const [setup] = useState(() => parseProfileDetailSetup(params));
   const { known, own } = useProfileOwnership(userId);
 
-  const title = useDetailTitle(kind);
+  const title = useDetailTitle(kind, setup?.boardType ?? scope.boardType);
   useEffect(() => {
     // An opaque bar, like the other pushed profile screens: the page lays out below it.
     navigation.setOptions({ headerShown: true, headerTransparent: false, headerBlurEffect: undefined, title });
@@ -70,15 +73,19 @@ export function ProfileDetailRoute() {
       return <ProfileDetailSkeleton />;
     }
     // Keyed on ownership: the screen reads its mode once per mount, so a late flip remounts it.
-    const screen = (
-      <ProfileDetailScreen
-        key={own ? 'own' : 'other'}
-        kind={kind}
-        userId={userId}
-        mode={own ? 'self' : 'other'}
-        scope={scope}
-      />
-    );
+    // Benchmarks reads its own query; the server applies the same privacy rules either way.
+    const screen =
+      kind === 'benchmarks' ? (
+        <BenchmarksDetailScreen key={own ? 'own' : 'other'} userId={userId} scope={scope} initialSetup={setup} />
+      ) : (
+        <ProfileDetailScreen
+          key={own ? 'own' : 'other'}
+          kind={kind}
+          userId={userId}
+          mode={own ? 'self' : 'other'}
+          scope={scope}
+        />
+      );
     return own ? screen : <ProfileVisibilityGate userId={userId}>{screen}</ProfileVisibilityGate>;
   };
 

@@ -35,6 +35,8 @@ function useSectionLabels(): Record<ProfileSectionId, string> {
     () => ({
       topSends: t('mobile.profileSummary.topSends.title'),
       grades: t('mobile.profileSummary.grades.title'),
+      // The card says "Verified" on Kilter; the switch covers every board, so it keeps the general word.
+      benchmarks: t('mobile.profileSummary.benchmarks.titleBenchmark'),
       climbingDays: t('mobile.profileSummary.days.title'),
       months: t('mobile.profileSummary.months.title'),
       sessions: t('mobile.profileSummary.sessions.title'),

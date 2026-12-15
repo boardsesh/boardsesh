@@ -7,11 +7,14 @@ import {
   type ProfileScopeRequest,
 } from '../profile-scope-store';
 
-// The four detail screens a Profile card opens (#8682). Each one reads the same summary query the
-// Profile did, with the same scope, so the scope travels in the route and nothing else does.
+// The detail screens a Profile card opens (#8682). Each one reads the same query the Profile did,
+// with the same scope, so the scope travels in the route. Benchmarks also carries the setup its
+// card showed, so the screen opens on it.
 
-export const PROFILE_DETAIL_KINDS = ['grades', 'climbing-days', 'months', 'top-sends'] as const;
+export const PROFILE_DETAIL_KINDS = ['grades', 'climbing-days', 'months', 'top-sends', 'benchmarks'] as const;
 export type ProfileDetailKind = (typeof PROFILE_DETAIL_KINDS)[number];
+/** The screens that draw the Profile's own summary. Benchmarks reads its own query. */
+export type ProfileSummaryDetailKind = Exclude<ProfileDetailKind, 'benchmarks'>;
 
 /** The `Profile Section Tapped` section each screen's See all reports. */
 export const PROFILE_DETAIL_SECTION = {
@@ -19,14 +22,30 @@ export const PROFILE_DETAIL_SECTION = {
   'climbing-days': 'climbingDays',
   months: 'months',
   'top-sends': 'topSends',
+  benchmarks: 'benchmarks',
 } as const satisfies Record<ProfileDetailKind, ProfileSummaryTapSection>;
 
 export const PROFILE_DETAIL_PATHNAME = '/users/[userId]/summary/[kind]';
 
 type RouteParam = string | string[] | undefined;
 export type ProfileDetailRouteParams = Partial<
-  Record<'kind' | 'userId' | 'period' | 'month' | 'year' | 'boardType' | 'layoutId', RouteParam>
+  Record<
+    | 'kind'
+    | 'userId'
+    | 'period'
+    | 'month'
+    | 'year'
+    | 'boardType'
+    | 'layoutId'
+    | 'setupBoardType'
+    | 'setupLayoutId'
+    | 'setupAngle',
+    RouteParam
+  >
 >;
+
+/** The benchmark setup a Benchmarks screen opens on: one board, layout and angle. */
+export type ProfileDetailSetup = { boardType: string; layoutId: number; angle: number };
 
 const PERIODS: readonly ProfilePeriod[] = ['month', 'year', 'allTime'];
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -34,6 +53,7 @@ const YEAR_PATTERN = /^\d{4}$/;
 const LAYOUT_PATTERN = /^[1-9]\d{0,8}$/;
 // Board types are lowercase ids: `kilter`, `tension`, `moonboard`, `spray`.
 const BOARD_PATTERN = /^[a-z][a-z0-9_-]{0,31}$/;
+const ANGLE_PATTERN = /^\d{1,2}$/;
 
 const firstOf = (param: RouteParam): string | undefined => (Array.isArray(param) ? param[0] : param);
 
@@ -71,8 +91,35 @@ export function parseProfileDetailScope(params: ProfileDetailRouteParams): Profi
   });
 }
 
+/**
+ * The setup a Benchmarks screen opens on, or null to let the server pick the default. All three
+ * params or none: a partial or malformed setup (a hand-typed link) is dropped, never half-used.
+ */
+export function parseProfileDetailSetup(params: ProfileDetailRouteParams): ProfileDetailSetup | null {
+  const boardType = firstOf(params.setupBoardType);
+  const layoutId = firstOf(params.setupLayoutId);
+  const angle = firstOf(params.setupAngle);
+  if (
+    boardType === undefined ||
+    layoutId === undefined ||
+    angle === undefined ||
+    !BOARD_PATTERN.test(boardType) ||
+    !LAYOUT_PATTERN.test(layoutId) ||
+    !ANGLE_PATTERN.test(angle) ||
+    Number(angle) > 90
+  ) {
+    return null;
+  }
+  return { boardType, layoutId: Number(layoutId), angle: Number(angle) };
+}
+
 /** Route params for one scope. The default scope sends none, so its key is the Profile's own. */
-export function profileDetailHref(userId: string, kind: ProfileDetailKind, scope: ProfileScopeRequest) {
+export function profileDetailHref(
+  userId: string,
+  kind: ProfileDetailKind,
+  scope: ProfileScopeRequest,
+  setup?: ProfileDetailSetup | null,
+) {
   const normalised = normaliseProfileScope(scope);
   const params: Record<string, string> = { userId, kind };
   if (!isDefaultProfileScope(normalised)) {
@@ -89,6 +136,11 @@ export function profileDetailHref(userId: string, kind: ProfileDetailKind, scope
     if (normalised.layoutId !== null) {
       params.layoutId = String(normalised.layoutId);
     }
+  }
+  if (setup) {
+    params.setupBoardType = setup.boardType;
+    params.setupLayoutId = String(setup.layoutId);
+    params.setupAngle = String(setup.angle);
   }
   return { pathname: PROFILE_DETAIL_PATHNAME, params } as const;
 }

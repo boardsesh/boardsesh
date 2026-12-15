@@ -1,0 +1,131 @@
+import { boardSetupLabelParts, setupAngleLabel } from '@boardsesh/board-config';
+import { boardTypeLabel } from '@boardsesh/board-constants/board-type-labels';
+import type { ProfileBenchmarksData } from '@boardsesh/graphql/operations';
+import {
+  benchmarkFocusIndex,
+  benchmarkGradeWindow,
+  benchmarkTotals,
+  closestBenchmarkGrade,
+  mergeBenchmarkGradeRows,
+  type LabelledBenchmarkGradeRow,
+} from '@boardsesh/profile-stats';
+import type { BenchmarkSetupRequest } from './use-profile-benchmarks';
+
+/** The board's word for its list. A label only, never a maker's endorsement. */
+export type BenchmarkTerm = 'verified' | 'benchmark';
+
+/** How many grades the Profile card lists: the focus grade and its neighbours. */
+export const BENCHMARK_CARD_ROWS = 5;
+
+/** One grade row as drawn: the label in the climber's grade format, its counts, whether it is done. */
+export type BenchmarkGradeItem = {
+  /** The lowest difficulty id under the label: stable across a refetch, so a list key. */
+  difficulty: number;
+  label: string;
+  done: number;
+  total: number;
+  complete: boolean;
+};
+
+/**
+ * What the headline says: the grade closest to complete, else the hardest grade the climber has
+ * finished, else the setup's overall count.
+ */
+export type BenchmarkHeadline =
+  | { kind: 'progress'; grade: string; done: number; total: number }
+  | { kind: 'complete'; grade: string }
+  | { kind: 'overall' };
+
+export type BenchmarkModel = {
+  term: BenchmarkTerm;
+  setup: BenchmarkSetupRequest;
+  /** Every grade of the setup, easiest first, ids that read alike merged. */
+  rows: BenchmarkGradeItem[];
+  /** The Profile card's short list around the focus grade. */
+  cardRows: BenchmarkGradeItem[];
+  headline: BenchmarkHeadline;
+  overall: { done: number; total: number };
+  /** Every setup in scope with a send, most sends first: the detail screen's picker. */
+  setups: BenchmarkSetupRequest[];
+};
+
+const toItem = (row: LabelledBenchmarkGradeRow): BenchmarkGradeItem => ({
+  difficulty: row.difficulty,
+  label: row.label,
+  done: row.done,
+  total: row.total,
+  complete: row.done >= row.total,
+});
+
+export function benchmarkTermOf(term: string): BenchmarkTerm {
+  return term === 'verified' ? 'verified' : 'benchmark';
+}
+
+function headlineOf(
+  rows: readonly LabelledBenchmarkGradeRow[],
+  closest: LabelledBenchmarkGradeRow | null,
+): BenchmarkHeadline {
+  if (closest) {
+    return { kind: 'progress', grade: closest.label, done: closest.done, total: closest.total };
+  }
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    const row = rows[index];
+    if (row.done > 0 && row.done >= row.total) {
+      return { kind: 'complete', grade: row.label };
+    }
+  }
+  return { kind: 'overall' };
+}
+
+/**
+ * The card and detail screen's model for one answer, or null when there is nothing to show: no
+ * setup (no list on the scope's boards, nothing the viewer may see) or not one benchmark sent.
+ * `labelOf` names a difficulty id on the setup's board in the climber's grade format.
+ */
+export function benchmarkModelOf(
+  data: ProfileBenchmarksData | null,
+  labelOf: (difficulty: number, boardType: string) => string,
+): BenchmarkModel | null {
+  const setup = data?.setup;
+  if (!data || !setup) {
+    return null;
+  }
+  const grades = data.grades.map((grade) => ({
+    difficulty: grade.difficulty,
+    done: grade.done,
+    total: grade.total,
+    completedOn: grade.completedOn ?? null,
+  }));
+  const merged = mergeBenchmarkGradeRows(grades, (difficulty) => labelOf(difficulty, setup.boardType));
+  const overall = benchmarkTotals(merged);
+  if (overall.done === 0) {
+    return null;
+  }
+  // The server's `closest` is on the id scale; the climber reads labels, so it is picked again here.
+  const closest = closestBenchmarkGrade(merged);
+  const rows = merged.map(toItem);
+  return {
+    term: benchmarkTermOf(setup.benchmarkTerm),
+    setup: { boardType: setup.boardType, layoutId: setup.layoutId, angle: setup.angle },
+    rows,
+    cardRows: benchmarkGradeWindow(rows, benchmarkFocusIndex(merged, closest), BENCHMARK_CARD_ROWS),
+    headline: headlineOf(merged, closest),
+    overall,
+    setups: data.setups.map((entry) => ({ boardType: entry.boardType, layoutId: entry.layoutId, angle: entry.angle })),
+  };
+}
+
+/**
+ * A setup in words, "Kilter Original · 40°": the board, its layout from the bundled catalogue (left
+ * out when this build does not know it), and the angle.
+ */
+export function benchmarkSetupLabel(setup: BenchmarkSetupRequest): string {
+  const parts = boardSetupLabelParts(setup.boardType, { layoutId: setup.layoutId, sizeId: 0, setIds: [] });
+  const board = boardTypeLabel(setup.boardType);
+  const name = parts.layout && parts.layout !== board ? `${board} ${parts.layout}` : board;
+  return `${name} · ${setupAngleLabel(setup.angle)}`;
+}
+
+export function isSameBenchmarkSetup(left: BenchmarkSetupRequest, right: BenchmarkSetupRequest): boolean {
+  return left.boardType === right.boardType && left.layoutId === right.layoutId && left.angle === right.angle;
+}

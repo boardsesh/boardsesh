@@ -6,7 +6,7 @@ import { StyleSheet } from 'react-native';
 import { ProfileDetailView } from '../../components/profile/detail/ProfileDetailView';
 import { useDetailTitle } from '../../components/profile/detail/use-detail-title';
 import { ReadableColumn } from '../../components/ReadableColumn';
-import type { ProfileDetailKind } from '../../lib/profile-summary/detail-route';
+import type { ProfileSummaryDetailKind } from '../../lib/profile-summary/detail-route';
 import type { StoryRenderControls } from '../stories/types';
 import { useStoryBottomInset } from '../stories/use-story-bottom-inset';
 import { PROFILE_STORY_TODAY } from './profile-summary-facts';
@@ -22,7 +22,7 @@ export function ProfileDetailStory({
   fixture,
   onReady,
   onError,
-}: { kind: ProfileDetailKind; fixture: ProfileStoryFixture } & StoryRenderControls) {
+}: { kind: ProfileSummaryDetailKind; fixture: ProfileStoryFixture } & StoryRenderControls) {
   const bottomInset = useStoryBottomInset();
   const title = useDetailTitle(kind);
   const paintsArt = kind === 'top-sends';

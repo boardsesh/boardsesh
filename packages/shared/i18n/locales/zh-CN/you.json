@@ -462,6 +462,23 @@
         "anglesHeadline": "按训练板角度统计完攀数",
         "angleRowA11y": "{{angle}} 度，{{sends}}"
       },
+      "benchmarks": {
+        "titleBenchmark": "Benchmark",
+        "titleVerified": "已认证",
+        "headlineBenchmark": "{{grade}} Benchmark 已完攀 {{done}}/{{total}} 条",
+        "headlineVerified": "{{grade}} 已认证线路已完攀 {{done}}/{{total}} 条",
+        "completeBenchmark": "{{grade}} Benchmark 已全部完攀",
+        "completeVerified": "{{grade}} 已认证线路已全部完攀",
+        "overallBenchmark": "Benchmark 已完攀 {{done}}/{{total}} 条",
+        "overallVerified": "已认证线路已完攀 {{done}}/{{total}} 条",
+        "subline": "{{overall}} · {{setup}}",
+        "fraction": "{{done}}/{{total}}",
+        "rowA11y": "{{grade}}：{{done}}/{{total}}",
+        "rowA11yComplete": "{{grade}}：{{done}}/{{total}}，已完成",
+        "setupA11y": "训练板设置：{{setup}}",
+        "emptyTitle": "还没有完攀 Benchmark",
+        "emptyBody": "在这个角度完攀一条 Benchmark，就会计入这里。"
+      },
       "months": {
         "title": "逐月",
         "headline": "最活跃的月份：{{month}}，{{sends}}",
