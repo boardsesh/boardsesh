@@ -183,6 +183,8 @@ board merges, push-back and offline stamps keep `climbed_at` as it is.
 reconciliation boundary (over eight hours apart and on different UTC days). Each piece
 gets one `reconcileInferredSessions` call, at its first time. The reconciler widens from
 there to the complete run anyway, so a time an earlier call already reached is skipped.
+A far run the call loaded only by following a session ([Removing a bridge](#removing-a-bridge))
+does not count as reached: the ticks before it were never loaded.
 A later time of the same piece that the call did not reach gets a call of its own: a
 tick the batch deleted or moved away can sit between two new ticks that are now over a
 boundary apart. A three-year Kilter history is about one call per climbing day it touched;

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vite-
 import { and, eq } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 import * as dbSchema from '@boardsesh/db/schema';
+import { reconcileImportedTicks } from '@boardsesh/db/queries/sessions/inferred';
 import { db } from '../db/client';
 import { tickMutations } from '../graphql/resolvers/ticks/mutations';
 import { HOUR, MINUTE, inferredSessionClimber } from './helpers/inferred-session-climber';
@@ -171,6 +172,27 @@ describe('removing the tick that bridged two runs', () => {
     expect(await climber.sessions()).toEqual(sessionsAfterSplit);
     expect(await climber.assignments()).toEqual(assignmentsAfterSplit);
     expect(await socialEntityIds(dbSchema.votes)).toEqual([seeded.original.id]);
+  });
+
+  it('an import still groups a tick written between the two runs of a followed session', async () => {
+    // One session holds an evening and a run five days on. Reconciling the evening
+    // follows the session to the far run, but never loads the days in between.
+    const farAt = EVENING + 5 * 24 * HOUR;
+    const betweenAt = EVENING + 2 * 24 * HOUR;
+    const eveningId = await climber.insertTick(EVENING);
+    await climber.reconcileAt(EVENING);
+    const [scattered] = await climber.sessions();
+    const farId = await climber.insertTick(farAt, scattered.id);
+    const betweenId = await climber.insertTick(betweenAt);
+
+    const summary = await reconcileImportedTicks(db, USER_ID, [new Date(EVENING), new Date(betweenAt)]);
+
+    expect(summary).toEqual({ windows: 2, failedWindows: 0 });
+    const assignments = await climber.assignments();
+    expect(assignments.get(eveningId)).toBe(scattered.id);
+    const sessionIds = new Set([eveningId, farId, betweenId].map((id) => assignments.get(id)));
+    expect(sessionIds.has(null)).toBe(false);
+    expect(sessionIds.size).toBe(3);
   });
 
   it('leaves an explicit session holding both halves untouched', async () => {

@@ -108,7 +108,7 @@ function toEpochMs(climbedAt: string | Date): number {
 
 /** What one reconcile call settled. */
 type WindowOutcome = {
-  /** The latest tick of the runs it decided, or the time asked for when it found none. */
+  /** The latest tick of the stretch it decided around the asked time ({@link coveredUntilAfter}). */
   coveredUntil: number;
   /** The window was still clipped at the widest read, so nothing in it was changed. */
   truncated: boolean;
@@ -127,10 +127,34 @@ async function reconcileWindowAt(
       outcome.truncated = true;
     },
   });
-  for (const run of result?.runs ?? []) {
-    outcome.coveredUntil = Math.max(outcome.coveredUntil, run.lastTickAt);
-  }
+  outcome.coveredUntil = coveredUntilAfter(climbedAt, result?.runs ?? []);
   return outcome;
+}
+
+/**
+ * How far past `climbedAt` one reconcile call settled, given the runs it decided.
+ *
+ * The call's window is not one stretch of time: it also holds the far runs of any
+ * inferred session it followed, which can sit days away with ticks in between that
+ * it never loaded. Only the stretch around `climbedAt` counts. That stretch ends at
+ * the first reconciliation boundary, because a run window is closed under
+ * everything short of one: two of its ticks have every tick between them loaded too.
+ */
+export function coveredUntilAfter(
+  climbedAt: number,
+  runs: ReadonlyArray<{ firstTickAt: number; lastTickAt: number }>,
+): number {
+  let coveredUntil = climbedAt;
+  for (const run of [...runs].sort((left, right) => left.firstTickAt - right.firstTickAt)) {
+    if (run.lastTickAt <= coveredUntil) {
+      continue;
+    }
+    if (isReconciliationBoundary(coveredUntil, run.firstTickAt)) {
+      break;
+    }
+    coveredUntil = run.lastTickAt;
+  }
+  return coveredUntil;
 }
 
 /**
