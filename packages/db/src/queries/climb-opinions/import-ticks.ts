@@ -6,11 +6,29 @@ import {
   boardClimbRatings as opinions,
   type NewBoardClimbRating,
 } from '../../schema/boards/unified';
+import { validDifficulties } from './legacy';
 import { climbOpinionWritesEnabled } from '../climb-opinion-rollout';
 import { buildClimbOpinionValues, climbOpinionConflict, withdrawClimbOpinionIfNoTicks } from './index';
 
 type ImportDb = Pick<PgDatabase<PgQueryResultHKT, Record<string, unknown>>, 'select' | 'insert'>;
 type PreviousKey = { climbUuid: string; angle: number };
+
+// Corrections may retain the original climb time. Compare each field with
+// the other stored ticks at that instant, including aliases outside this
+// import page. A replay of a lower UUID must not replace the winning vote.
+function winningField(field: 'quality' | 'difficulty') {
+  const valid =
+    field === 'quality' ? sql`other.quality BETWEEN 1 AND 5` : sql`other.difficulty IN (${validDifficulties})`;
+  return sql<number | null>`CASE WHEN NOT EXISTS (
+    SELECT 1 FROM boardsesh_ticks AS other
+    LEFT JOIN board_climb_aliases AS linked ON linked.board_type=other.board_type AND linked.alias_uuid=other.climb_uuid
+    WHERE other.user_id=${ticks.userId} AND other.board_type=${ticks.boardType}
+      AND other.climbed_at=${ticks.climbedAt} AND other.angle=${ticks.angle}
+      AND other.origin=${ticks.origin} AND other.kilter_detached_at IS NULL AND other.uuid>${ticks.uuid}
+      AND COALESCE(linked.canonical_uuid,other.climb_uuid)=COALESCE(${aliases.canonicalUuid},${ticks.climbUuid})
+      AND ${valid}
+  ) THEN ${ticks[field]} END`;
+}
 
 /** The caller holds the user's tick lock. Read only accepted provider-owned ticks,
  * excluding quarantined input, unrelated accounts and claimed native history. */
@@ -34,9 +52,10 @@ export async function syncImportedTickOpinions(
         climbUuid: sql<string>`COALESCE(${aliases.canonicalUuid}, ${ticks.climbUuid})`,
         angle: ticks.angle,
         status: ticks.status,
+        origin: ticks.origin,
         boardId: ticks.boardId,
-        quality: ticks.quality,
-        difficulty: ticks.difficulty,
+        quality: moon ? ticks.quality : winningField('quality'),
+        difficulty: moon ? ticks.difficulty : winningField('difficulty'),
         // MoonBoard supplies a calendar day. The neutral noon stored on the tick
         // is not evidence that the vote postdates a morning edit on the same day.
         decidedAt:
@@ -50,7 +69,9 @@ export async function syncImportedTickOpinions(
         and(
           eq(ticks.userId, userId),
           eq(ticks.boardType, boardType),
-          eq(ticks.origin, origin),
+          // A live pull can adopt the Aurora id of a JSON-imported tick.
+          // Keep its stored provenance and exclude claimed native history.
+          source === 'aurora_pull' ? inArray(ticks.origin, ['aurora_pull', 'json_import']) : eq(ticks.origin, origin),
           isNull(ticks.kilterDetachedAt),
           inArray(moon ? ticks.uuid : ticks.auroraId, ids.slice(start, start + 500)),
         ),
@@ -62,7 +83,6 @@ export async function syncImportedTickOpinions(
         ...tick,
         userId,
         boardType,
-        origin,
         decidedAt: new Date(decidedAt * 1000),
         rating: quality ?? undefined,
         // CSV grade identifies the catalogue problem. Connected logbooks
@@ -80,7 +100,7 @@ export async function syncImportedTickOpinions(
         ...(await tx
           .insert(opinions)
           .values([...batch.values()])
-          .onConflictDoUpdate(climbOpinionConflict())
+          .onConflictDoUpdate(climbOpinionConflict({ providerCorrection: !moon }))
           .returning({ boardType: opinions.boardType, climbUuid: opinions.climbUuid, angle: opinions.angle })),
       );
     }

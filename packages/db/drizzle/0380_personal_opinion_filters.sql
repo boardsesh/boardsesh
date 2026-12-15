@@ -1,0 +1,2 @@
+-- Prebuild concurrently on board_climb_ratings before deployment (docs/operations/db-migrations.md).
+CREATE INDEX IF NOT EXISTS "board_climb_ratings_personal_idx" ON "board_climb_ratings" USING btree ("user_id","board_type","angle","climb_uuid");

@@ -6,7 +6,7 @@ import {
   boardClimbRatings as opinions,
   type NewBoardClimbRating,
 } from '../../schema/boards/unified';
-import { difficultyIds, validDifficulties, hasLegacySourceTime } from './legacy';
+import { difficultyIds, validDifficulties, hasLegacySourceTime, hasLegacyMoonRating } from './legacy';
 
 type OpinionTransaction = Pick<PgDatabase<PgQueryResultHKT, Record<string, unknown>>, 'insert' | 'select'>;
 
@@ -67,7 +67,9 @@ function decisionClock(clock: PgColumn, hasLegacyValue: SQL): SQL {
     '-infinity'::timestamptz)`;
 }
 
-const ratingClock = decisionClock(opinions.ratingUpdatedAt, sql`${opinions.rating} IS NOT NULL`);
+const ratingClock = sql`CASE WHEN ${hasLegacyMoonRating} THEN
+  date_trunc('day', ${opinions.createdAt}) AT TIME ZONE 'UTC'
+  ELSE ${decisionClock(opinions.ratingUpdatedAt, sql`${opinions.rating} IS NOT NULL`)} END`;
 const difficultyClock = decisionClock(
   opinions.difficultyUpdatedAt,
   sql`${opinions.difficultyGradeId} IN (${validDifficulties})`,
@@ -75,7 +77,14 @@ const difficultyClock = decisionClock(
 
 // Compare under the ON CONFLICT row lock. Allow the first metadata stamp
 // at the same instant as created_at and prefer native decisions on ties.
-function wins(clock: PgColumn, origin: PgColumn, existing: SQL, supplier: PgColumn, field: PgColumn): SQL {
+function wins(
+  clock: PgColumn,
+  origin: PgColumn,
+  existing: SQL,
+  supplier: PgColumn,
+  field: PgColumn,
+  correction: boolean,
+): SQL {
   const incoming = excluded(clock);
   // REMOVE clears only the affected value and origin. The same provider
   // decision may reattach at its original time. Neither an explicit clear
@@ -84,10 +93,17 @@ function wins(clock: PgColumn, origin: PgColumn, existing: SQL, supplier: PgColu
   // the field itself so a redelivery is a no-op, including a repeated clear.
   // For two active records, use the same UUID ordering as the Kilter fold.
   const incomingSupplier = excluded(supplier);
+  // A live provider can correct an accepted tick without changing the climb
+  // date. A backfill or a native withdrawal cannot restate a provider vote.
+  const corrected = correction
+    ? sql`OR (${origin} IN ('aurora_pull','json_import')
+    AND ${origin} = ${excluded(origin)} AND ${excluded(field)} IS DISTINCT FROM ${field})`
+    : sql``;
   return sql`(${incoming} IS NOT NULL AND (
     ${incoming} > ${existing}
     OR (${incoming} = ${existing} AND (
       ${clock} IS NULL OR (${excluded(origin)} = 'native' AND ${origin} IS DISTINCT FROM 'native')
+      ${corrected}
       OR (${excluded(origin)} = 'kilter_pull' AND (
         (${origin} IS NULL AND ${incomingSupplier} = ${supplier})
         OR (${origin} = 'kilter_pull' AND (
@@ -104,13 +120,14 @@ function merged(column: PgColumn, newer: SQL): SQL {
 }
 
 /** Providers may add their own SET assignments and OR their metadata guard into setWhere. */
-export function climbOpinionConflict() {
+export function climbOpinionConflict({ providerCorrection = false } = {}) {
   const stars = wins(
     opinions.ratingUpdatedAt,
     opinions.ratingOrigin,
     ratingClock,
     opinions.ratingKilterId,
     opinions.rating,
+    providerCorrection,
   );
   const grade = wins(
     opinions.difficultyUpdatedAt,
@@ -118,6 +135,7 @@ export function climbOpinionConflict() {
     difficultyClock,
     opinions.difficultyKilterId,
     opinions.difficulty,
+    providerCorrection,
   );
   return {
     target: [opinions.boardType, opinions.climbUuid, opinions.angle, opinions.userId],
@@ -177,20 +195,25 @@ export async function hasRemainingClimbTick(tx: Pick<OpinionTransaction, 'select
 /**
  * Call after deleting the complete logical tick (including twins) or moving
  * it to another angle. The transaction's user lock prevents a concurrent save
- * between this check and the withdrawal. Keep provider IDs and both clocks
- * even on an unrated key so an older queued sync cannot resurrect either vote.
+ * between this check and the withdrawal. An automatic withdrawal without a
+ * decision time keeps each last vote's clock. The same vote cannot replay,
+ * but a subsequent vote delivered after a slow sync still counts.
  */
 export async function withdrawClimbOpinionIfNoTicks(
   tx: OpinionTransaction,
   key: ClimbOpinionKey,
-  decidedAt = new Date(),
+  decidedAt?: Date,
 ): Promise<boolean> {
   if (await hasRemainingClimbTick(tx, key)) {
     return false;
   }
-  // Removing the last tick is authoritative, even if a fast device clock
-  // stamped a vote in the future. Retain the high-water marks for both fields.
-  const withdrawal = buildClimbOpinionValues({ ...key, origin: 'native', rating: null, difficulty: null, decidedAt });
+  // An angle move has its own bounded decision time. A delete or import
+  // can arrive much later than the action and has no such timestamp.
+  const withdrawal = decidedAt
+    ? buildClimbOpinionValues({ ...key, origin: 'native', rating: null, difficulty: null, decidedAt })
+    : key;
+  const keepClock = (clock: SQL, column: PgColumn) =>
+    decidedAt ? sql`GREATEST(${clock}, ${excluded(column)})` : sql`NULLIF(${clock}, '-infinity'::timestamptz)`;
   const { target } = climbOpinionConflict();
   await tx
     .insert(opinions)
@@ -201,11 +224,11 @@ export async function withdrawClimbOpinionIfNoTicks(
         rating: null,
         ratingOrigin: 'native',
         ratingKilterId: null,
-        ratingUpdatedAt: sql`GREATEST(${ratingClock}, EXCLUDED.rating_updated_at)`,
+        ratingUpdatedAt: keepClock(ratingClock, opinions.ratingUpdatedAt),
         difficulty: null,
         difficultyOrigin: 'native',
         difficultyKilterId: null,
-        difficultyUpdatedAt: sql`GREATEST(${difficultyClock}, EXCLUDED.difficulty_updated_at)`,
+        difficultyUpdatedAt: keepClock(difficultyClock, opinions.difficultyUpdatedAt),
         difficultyStatus: null,
         difficultyBoardId: null,
         updatedAt: sql`clock_timestamp() AT TIME ZONE 'UTC'`,

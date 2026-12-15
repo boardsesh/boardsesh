@@ -90,6 +90,20 @@ void test('only newer fields win, with native decisions preferred on ties', loca
   });
 });
 
+void test('a last-tick delete rejects an exact replay while admitting the next dated vote', local, async () => {
+  await inOpinionFixture(async (tx) => {
+    const provider = { ...key, rating: 5, origin: 'aurora_pull' as const, decidedAt: first };
+    await upsertClimbOpinion(tx, provider);
+    await upsertClimbOpinion(tx, { ...key, difficulty: 17, decidedAt: third });
+    await withdrawClimbOpinionIfNoTicks(tx, key);
+    assert.equal(await upsertClimbOpinion(tx, provider), false);
+    assert.equal(await upsertClimbOpinion(tx, { ...provider, rating: 2, difficulty: 21, decidedAt: second }), true);
+    const [vote] = await tx.select().from(boardClimbRatings);
+    assert.equal(vote.rating, 2);
+    assert.equal(vote.difficulty, null);
+    assert.deepEqual(vote.difficultyUpdatedAt, third);
+  });
+});
 void test('legacy provider metadata survives edits and the final withdrawal', local, async () => {
   await inOpinionFixture(async (tx) => {
     assert.equal(await upsertClimbOpinion(tx, { ...key, rating: 1, decidedAt: first }), false);

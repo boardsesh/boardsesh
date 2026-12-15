@@ -120,12 +120,13 @@ export function climberVoteGradeArms(
   boardTypes: readonly string[],
   key: StatsKeySql,
   statsAlias: 's',
+  currentOpinions = climbOpinionReadsEnabled(),
 ): { grade: SQL; gradedAt: SQL } {
   if (!boardTypes.some(climberVoteGradeApplies)) {
     return { grade: sql``, gradedAt: sql`` };
   }
   const applies = climberVoteGradeAppliesSql(key.boardType);
-  if (climbOpinionReadsEnabled()) {
+  if (currentOpinions) {
     const decision = sql`COALESCE(${pinnedCommunityGradeSql(key)}, bq.avg_difficulty)`;
     return {
       grade: sql`WHEN ${applies} THEN COALESCE(${decision}, CASE WHEN s.tick_graded_at IS NULL THEN s.display_difficulty END)`,
