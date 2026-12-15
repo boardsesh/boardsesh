@@ -14,8 +14,8 @@ import {
   MOONBOARD_UUID_NAMESPACE,
   HOLD_STATE_CODES,
   type MoonBoardMove,
-} from './moonboard-helpers.js';
-import { sqlText } from '../src/test-utils/sql-text.js';
+} from '../moonboard-helpers.js';
+import { sqlText } from '../../test-utils/sql-text.js';
 
 /**
  * sqlText (see its own doc comment) can't render an interpolated drizzle
@@ -219,7 +219,7 @@ void describe('uuidv5', () => {
 // issue #3530: a re-run of the deprecated single-file MoonBoard importers must
 // never let a stale/absent incoming grade clobber a newer stored one. These
 // assertions check the actual rendered SQL text (via sqlText, the same
-// technique moonboard-catalog-helpers.test.ts uses for catalogAliasConflictUpdate)
+// technique catalog-helpers.test.ts uses for catalogAliasConflictUpdate)
 // so a regression that reverts any one field back to a bare `excluded.*` (no
 // fallback) fails here, not just a check for the fragment's absence. sqlText
 // can't render the interpolated Column object itself (it only walks plain

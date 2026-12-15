@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { uuidv5, MOONBOARD_UUID_NAMESPACE } from './moonboard-helpers.js';
+import { uuidv5, MOONBOARD_UUID_NAMESPACE } from '../moonboard-helpers.js';
 import {
   MOONBOARD_2024_LAYOUT_ID,
   angleFromFilename,
@@ -9,7 +9,7 @@ import {
   moonBoard2024ClimbUuid,
   mapMoonBoard2024Problem,
   type MoonBoard2024Problem,
-} from './moonboard-2024-helpers.js';
+} from '../moonboard-2024-helpers.js';
 
 // "1 STAR CHOSS" — the first problem in Problems.Moonboard.2024.40.json.
 const SAMPLE: MoonBoard2024Problem = {

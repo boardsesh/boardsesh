@@ -4,6 +4,8 @@ import { config } from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
+export { describeDatabaseHost } from '../src/client/config.js';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Load environment files (same as migrate.ts)
@@ -47,23 +49,6 @@ export function getScriptDatabaseUrl(): string {
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);
-  }
-}
-
-/**
- * Host:port to show a human, e.g. in "Importing to: <host>" log lines. Uses
- * `new URL()` rather than a naive `split('@')[1]?.split('/')[0]` — a
- * password or path containing `@`/`/` can throw that off, which matters here
- * because operators are meant to read this line and decide whether the
- * target looks right. Falls back to 'unknown' on an unparseable URL (matches
- * isLocalDatabaseUrl's fail-closed stance: never claim a host that wasn't
- * actually resolved).
- */
-export function describeDatabaseHost(databaseUrl: string): string {
-  try {
-    return new URL(databaseUrl).host || 'unknown';
-  } catch {
-    return 'unknown';
   }
 }
 

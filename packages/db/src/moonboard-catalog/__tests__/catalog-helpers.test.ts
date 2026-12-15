@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { uuidv5, MOONBOARD_UUID_NAMESPACE } from './moonboard-helpers.js';
-import { fingerprintFromHolds } from './moonboard-2024-helpers.js';
-import { sqlText } from '../src/test-utils/sql-text.js';
+import { uuidv5, MOONBOARD_UUID_NAMESPACE } from '../moonboard-helpers.js';
+import { fingerprintFromHolds } from '../moonboard-2024-helpers.js';
+import { sqlText } from '../../test-utils/sql-text.js';
 import {
   HOLDSETUP_TO_LAYOUT,
   angleFromConfiguration,
@@ -30,7 +30,7 @@ import {
   statsBatchKey,
   type MoonBoardCatalogProblem,
   type MappedCatalogClimb,
-} from './moonboard-catalog-helpers.js';
+} from '../catalog-helpers.js';
 
 // "Porridge & Salt" (Joe Wallace) — id 541453, MoonBoard 2024 (holdsetup 21).
 // Its 40° configuration matches the row already in prod, which lets us pin the

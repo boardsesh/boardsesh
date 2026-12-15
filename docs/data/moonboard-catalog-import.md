@@ -11,11 +11,10 @@ hand against a capture. `packages/moonboard-sync` covers gym locations only.
 
 A capture is a directory of seven JSON files, one per board, each shaped
 `{ count, holdsetup, problems[] }`, plus a separate beta-video JSON keyed by
-problem id. They come from the MoonBoard iOS app's REST API (see the
-`moonboard-scraper` repo). They are large — roughly 260 MB for the catalog — and
-are **not committed**.
+problem id. They come from the private capture tooling. They are large — roughly
+260 MB for the catalog — and are **not committed**.
 
-`HOLDSETUP_TO_LAYOUT` in `packages/db/scripts/moonboard-catalog-helpers.ts` maps
+`HOLDSETUP_TO_LAYOUT` in `packages/db/src/moonboard-catalog/catalog-helpers.ts` maps
 the app's `holdsetup` ids onto our layout ids:
 
 | holdsetup | Board | Layout | Angles |
@@ -29,7 +28,7 @@ the app's `holdsetup` ids onto our layout ids:
 | 23 | MoonBoard 2010 | 1 | 40° |
 
 **Check the capture's own handoff notes before importing.** Captures are produced
-in stages and not every directory is finished; the scraper repo marks the ones
+in stages and not every directory is finished; the capture tooling marks the ones
 that must never be imported. A partial capture looks exactly like a complete one
 to these scripts.
 
@@ -77,7 +76,8 @@ is registered at the root, so it takes the short form.
 
 ## Step 2: the catalog import
 
-`packages/db/scripts/import-moonboard-catalog.ts`. One climb row per problem
+`packages/db/scripts/import-moonboard-catalog.ts` parses the flags; the import
+itself is `packages/db/src/moonboard-catalog/import.ts`. One climb row per problem
 (angle-agnostic, like Kilter and Tension), one `board_climb_stats` row per graded
 angle. One transaction per board file, so a crash leaves completed boards
 committed and the whole thing is idempotent on re-run.
@@ -248,7 +248,7 @@ separate repair. Do not force those problems through the importer guards.
 The audited September 7 capture has unchanged raw moves for every problem ID
 also present in the older `app-catalog` capture. That comparison rules out edits
 between those captures; it does not establish how the older database rows got
-their different holds. Captures marked incomplete in the scraper handoff remain
+their different holds. Captures marked incomplete in the capture handoff remain
 excluded. Snapshot and alias distribution follow the normal schedules below.
 
 ## Step 3: `required_set_ids`
@@ -257,6 +257,53 @@ The importer leaves `required_set_ids` NULL. Until the backfill runs, new climbs
 are invisible to the search set filter — the "I don't own the wooden holds" case.
 The backfill is idempotent and reprocesses every MoonBoard climb, not just the new
 ones, so it is safe to run whenever you are unsure whether it happened.
+
+## From the packaged library
+
+The catalogue import can run from the packaged library as well as the repo
+script. `@boardsesh/db/moonboard-catalog` exports the same code the two scripts
+call, so the run lock, the report-directory write probe and the report are
+identical:
+
+```ts
+import { backfillMoonBoardRequiredSetIds, runMoonBoardCatalogImport } from '@boardsesh/db/moonboard-catalog';
+
+// Both calls take the same connection settings.
+const database = { databaseUrl: process.env.DB_URL ?? '', ssl: 'require' as const }; // ssl is optional
+
+const { report, outcome, insertedClimbUuids } = await runMoonBoardCatalogImport({
+  ...database,
+  catalogDir: '/path/to/catalog',
+  dryRun: true,
+  reportPath: '/tmp/moonboard-import-report.json', // optional; the report is returned either way
+});
+// Boards commit one at a time, so a run that failed later still committed these.
+if (!report.dryRun && insertedClimbUuids.length > 0) {
+  await backfillMoonBoardRequiredSetIds({ ...database, climbUuids: insertedClimbUuids });
+}
+```
+
+- `report` is the `--report-json` object described above.
+- `outcome` is `completed`, `failed` or `lock-busy`; the script maps them to exit
+  codes 0, 1 and 75.
+- `insertedClimbUuids` lists the climbs from committed boards that were new. Pass
+  it as `climbUuids` to recompute only those; omit `climbUuids` to recompute every
+  MoonBoard climb, as the script does.
+- Each call opens one connection of its own and closes it when done. It takes
+  no client: the run lock lives on that session, and a shared pool would let a
+  second run take the same lock.
+- `databaseUrl` must name its host and database in the URL itself; a URL
+  without a port means 5432. A missing, blank or partial URL, or one whose
+  query string names a target (`?database=`, `?host=`, `?port=`), is refused:
+  the import returns a `failed` report and the backfill throws. The host, port
+  and database never come from `PGHOST`, `PGPORT` or `PGDATABASE`. The user and
+  password still come from `PGUSER` and `PGPASSWORD` when the URL leaves them
+  out.
+- The library does not load `.env` files or force TLS. Put `sslmode` in the URL
+  or pass `ssl`.
+- `batchSize` for the backfill must be from 1 to 10,000.
+- If the scoped backfill fails, run it again without `climbUuids`. It
+  recomputes every MoonBoard climb and is safe to repeat.
 
 ## Step 4: beta videos
 

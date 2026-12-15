@@ -10,8 +10,11 @@ import {
   catalogClimbUuid as catalogueUuid,
   HOLDSETUP_TO_LAYOUT as catalogueLayouts,
   terminalCanonicalUuid as catalogueCanonical,
-} from './moonboard-catalog-helpers.js';
-import { MOONBOARD_GRADE_TO_DIFFICULTY, moonBoardGradeToDifficultyId as catalogueGrade } from './moonboard-helpers.js';
+} from '../src/moonboard-catalog/catalog-helpers.js';
+import {
+  MOONBOARD_GRADE_TO_DIFFICULTY,
+  moonBoardGradeToDifficultyId as catalogueGrade,
+} from '../src/moonboard-catalog/moonboard-helpers.js';
 
 void test('worker identity stays compatible with the established MoonBoard catalogue importer', () => {
   assert.deepEqual(HOLDSETUP_TO_LAYOUT, catalogueLayouts);

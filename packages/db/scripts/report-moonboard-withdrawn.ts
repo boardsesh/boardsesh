@@ -5,7 +5,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { boardClimbAliases, boardClimbs } from '../src/schema/boards/unified.js';
 import { createScriptDb, describeDatabaseHost, getScriptDatabaseUrl } from './db-connection.js';
 import { executeRows } from '../src/client/index.js';
-import { HOLDSETUP_TO_LAYOUT, type MoonBoardCatalogFile } from './moonboard-catalog-helpers.js';
+import { HOLDSETUP_TO_LAYOUT, type MoonBoardCatalogFile } from '../src/moonboard-catalog/catalog-helpers.js';
 import {
   buildCatalogProblemIndex,
   classifyWithdrawnClimbs,

@@ -19,7 +19,7 @@ export const GRADE_MODEL_VERSION = 'v2.2'; // adjusted angle fit, contiguous ban
  * MoonBoard is included here now that its `difficulty_average` is sourced
  * from the catalog's
  * `userGrade` (a real, independent crowd signal — see
- * moonboard-catalog-helpers.ts's userDifficultyId). This is what gives a
+ * moonboard-catalog/catalog-helpers.ts's userDifficultyId). This is what gives a
  * `confirmed`/`provisional` grade to a climb graded at BOTH of its real
  * angles (25°/40°) — the case neither of the two standalone MoonBoard jobs
  * covers: moonboard-angle-model.ts's same-board transpose only targets a

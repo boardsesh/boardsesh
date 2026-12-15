@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCatalogProblemIndex, classifyWithdrawnClimbs, type ListedClimb } from './moonboard-withdrawn-report.js';
-import { catalogClimbUuid } from './moonboard-catalog-helpers.js';
+import { catalogClimbUuid } from '../src/moonboard-catalog/catalog-helpers.js';
 
 const LIVE_ID = 100;
 const DELETED_ID = 200;

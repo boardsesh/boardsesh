@@ -4,7 +4,7 @@ import { pathToFileURL } from 'url';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { boardBetaLinks, boardClimbAliases, boardClimbs } from '../src/schema/boards/unified.js';
 import { createScriptDb, describeDatabaseHost, getScriptDatabaseUrl } from './db-connection.js';
-import { catalogClimbUuid, terminalCanonicalUuid } from './moonboard-catalog-helpers.js';
+import { catalogClimbUuid, terminalCanonicalUuid } from '../src/moonboard-catalog/catalog-helpers.js';
 import { stageBetaLinks, type MoonBoardBetaVideoFile } from './moonboard-beta-links-helpers.js';
 
 // =============================================================================

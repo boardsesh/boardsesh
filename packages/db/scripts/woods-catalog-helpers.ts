@@ -1,6 +1,6 @@
 import { CLIMB_CHARACTERISTICS } from '@boardsesh/shared-schema/characteristics';
-import { uuidv5 } from './moonboard-helpers.js';
-import { fingerprintFromHolds } from './moonboard-2024-helpers.js';
+import { uuidv5 } from '../src/moonboard-catalog/moonboard-helpers.js';
+import { fingerprintFromHolds } from '../src/moonboard-catalog/moonboard-2024-helpers.js';
 import {
   WOODS_WIRE_ROLE,
   WOODS_GRADE_TO_DIFFICULTY,

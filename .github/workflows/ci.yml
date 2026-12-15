@@ -556,9 +556,12 @@ jobs:
               - 'packages/db/scripts/*sync-deletions-cutoff*'
               - 'packages/db/scripts/moonboard-reconciliation-report*'
               - 'packages/db/scripts/report-moonboard-reconciliation*'
-              - 'packages/db/scripts/moonboard-catalog-helpers.ts'
-              - 'packages/db/scripts/moonboard-2024-helpers.ts'
-              - 'packages/db/scripts/moonboard-helpers.ts'
+              # The catalog importer and the helpers the reconciliation report
+              # shares with it; the unattended-runner contract (report + run
+              # lock) needs this job's real Postgres to prove
+              # pg_try_advisory_lock genuinely blocks a second session and that
+              # a recycled connection loses the lock.
+              - 'packages/db/src/moonboard-catalog/**'
               - 'packages/db/src/testing/moonboard-residual-dedup-replay.ts'
               - 'packages/db/src/testing/moonboard-angle-dedup-replay.ts'
               - 'packages/db/src/queries/climb-stats/__tests__/moonboard-snapped-angle-repair.integration.test.ts'
@@ -568,13 +571,9 @@ jobs:
               - 'packages/db/src/jobs/grade-estimate-upsert*'
               # `*` stops at `/`, so the tests under __tests__/ need their own entry.
               - 'packages/db/src/jobs/__tests__/grade-estimate-upsert*.test.ts'
-              # The unattended-runner contract (report + run lock) for the
-              # catalog importer: the lock integration test needs this job's
-              # real Postgres to prove pg_try_advisory_lock genuinely blocks a
-              # second session and that a recycled connection loses the lock.
+              # The catalog importer's command-line wrappers.
               - 'packages/db/scripts/import-moonboard-catalog*'
-              - 'packages/db/scripts/moonboard-catalog-report*'
-              - 'packages/db/scripts/moonboard-catalog-run-lock*'
+              - 'packages/db/scripts/backfill-moonboard-set-ids.ts'
               # Defines the test:migration-journal script this job's new step
               # invokes, so editing it has to run the job that depends on it.
               - 'packages/db/package.json'
@@ -1369,9 +1368,13 @@ jobs:
           src/queries/climb-stats/__tests__/moonboard-residual-dedup-replay.integration.test.ts
           src/jobs/__tests__/grade-estimate-upsert.test.ts
           src/jobs/__tests__/grade-estimate-upsert.integration.test.ts
-          scripts/moonboard-catalog-report.test.ts
-          scripts/moonboard-catalog-run-lock.test.ts
-          scripts/moonboard-catalog-run-lock.integration.test.ts
+          src/moonboard-catalog/__tests__/catalog-helpers.test.ts
+          src/moonboard-catalog/__tests__/batch.test.ts
+          src/moonboard-catalog/__tests__/report.test.ts
+          src/moonboard-catalog/__tests__/run-lock.test.ts
+          src/moonboard-catalog/__tests__/run-lock.integration.test.ts
+          src/moonboard-catalog/__tests__/import.integration.test.ts
+          src/moonboard-catalog/__tests__/database-url.test.ts
           scripts/import-moonboard-catalog-args.test.ts
       # These native node:test suites must run explicitly: the writer and
       # admission fixtures use unique schemas in a local, disposable *_test DB.

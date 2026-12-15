@@ -13,7 +13,7 @@ import {
   type MoonBoardGradeRepairStore,
   type MoonBoardStoredGradeRow,
 } from './moonboard-grade-repair.js';
-import { HOLDSETUP_TO_LAYOUT, type MoonBoardCatalogProblem } from './moonboard-catalog-helpers.js';
+import { HOLDSETUP_TO_LAYOUT, type MoonBoardCatalogProblem } from '../src/moonboard-catalog/catalog-helpers.js';
 
 void test('repair CLI is dry-run unless --apply is explicitly present', () => {
   assert.deepEqual(parseMoonBoard8cRepairArgs(['/catalog']), { apply: false, catalogPath: '/catalog' });

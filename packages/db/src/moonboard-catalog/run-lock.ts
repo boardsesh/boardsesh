@@ -1,10 +1,10 @@
 import { sql, type SQLWrapper } from 'drizzle-orm';
-import { executeFirstRow } from '../src/client/postgres.js';
+import { executeFirstRow } from '../client/postgres.js';
 
 // =============================================================================
 // Run lock for the MoonBoard catalog importer
 // =============================================================================
-// import-moonboard-catalog.ts runs ONE Postgres transaction per board file, so
+// The catalog import (import.ts) runs ONE Postgres transaction per board file, so
 // mutual exclusion across a whole run needs a lock that outlives any single
 // transaction — a SESSION-scoped advisory lock, taken once before the first
 // board and released once after the last one, not a transaction-scoped lock
@@ -13,7 +13,7 @@ import { executeFirstRow } from '../src/client/postgres.js';
 //
 // That only works because the importer opens exactly one direct Postgres
 // connection for its entire lifetime (`postgres(databaseUrl, { max: 1,
-// max_lifetime: null })` in import-moonboard-catalog.ts) and pins it for both
+// max_lifetime: null })` in import.ts) and pins it for both
 // this lock and every per-board transaction. A transaction-pooling proxy
 // (PgBouncer in transaction mode, a pooled Neon/RDS-Proxy endpoint, etc.)
 // hands a DIFFERENT backend connection to each statement/transaction, so a
@@ -75,8 +75,8 @@ export const MOONBOARD_CATALOG_IMPORT_LOCK_KEY: bigint = fnv1a64(MOONBOARD_CATAL
 // natively (see its src/types.js), so this needs no cast or string
 // conversion on our side — but that's a claim about the real driver talking
 // to a real server, which the hermetic unit tests in
-// moonboard-catalog-run-lock.test.ts (a recording DB double) cannot exercise.
-// moonboard-catalog-run-lock.integration.test.ts, which runs against the CI
+// __tests__/run-lock.test.ts (a recording DB double) cannot exercise.
+// __tests__/run-lock.integration.test.ts, which runs against the CI
 // job's real Postgres, is what actually proves it.
 
 /**

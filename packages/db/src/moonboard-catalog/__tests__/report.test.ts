@@ -12,7 +12,7 @@ import {
   clearExistingCatalogReport,
   zeroCatalogRunCounters,
   type CatalogBoardRunReport,
-} from './moonboard-catalog-report.js';
+} from '../report.js';
 
 // The report is the ONLY thing an unattended scheduler reads back after a run
 // with stdout/stderr discarded, so every case here guards a claim the

@@ -3,7 +3,7 @@ import {
   catalogProblemToClimbs,
   legacyCatalogClimbUuid,
   type MoonBoardCatalogFile,
-} from './moonboard-catalog-helpers.js';
+} from '../src/moonboard-catalog/catalog-helpers.js';
 
 export const MOONBOARD_8C_DIFFICULTY_IDS = [32, 33] as const;
 
