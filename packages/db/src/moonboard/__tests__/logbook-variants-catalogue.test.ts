@@ -14,7 +14,7 @@ import {
   boardClimbs,
   boardClimbStats,
 } from '../../schema/boards/unified.js';
-import { catalogClimbUuid } from '../identity.js';
+import { catalogClimbUuid, legacyCatalogClimbUuid } from '../identity.js';
 import { applyMoonBoardLogbook } from '../logbook.js';
 import { MOONBOARD_VARIANT_ALIAS_SOURCE_PATTERN } from '../variant-alias.js';
 import { localMoonBoardTestDatabaseUrl } from './database-target.js';
@@ -238,6 +238,82 @@ void test(
       const before = await ticks(sql);
       assert.equal((await importLogbookAsWorker(url, sql, rows)).inserted, 0);
       assert.deepEqual(await ticks(sql), before);
+    });
+  },
+);
+
+void test(
+  'equally good same-day matches keep the variant line on the variant’s tick, in every source order and on rerun',
+  { skip: !testUrl },
+  async () => {
+    await withScratchDatabase(async (url, sql) => {
+      await catalogueTwinAndVariant(url, sql, true);
+      // A tick from before climb identity became angle-agnostic carries the
+      // variant's per-angle uuid, which the catalogue import aliases to the twin.
+      const legacyVariant = legacyCatalogClimbUuid({ id: VARIANT_ID, angle: 40 });
+      const [{ canonical_uuid: legacyTarget }] =
+        await sql`SELECT canonical_uuid FROM board_climb_aliases WHERE alias_uuid = ${legacyVariant}`;
+      assert.ok([VARIANT, TWIN].includes(legacyTarget), 'the per-angle id reaches the twin');
+      for (const variantClimb of [VARIANT, legacyVariant]) {
+        for (const [twinTick, variantTick] of [
+          ['aaa', 'zzz'],
+          ['zzz', 'aaa'],
+        ]) {
+          // Entry ids for the variant and the twin; with no twin entry the
+          // variant's entry alone picks between the two flashes.
+          for (const [variantEntry, twinEntry] of [[1, 2], [2, 1], [1]]) {
+            const scenario = `variant tick ${variantTick} on ${variantClimb === VARIANT ? 'id' : 'per-angle id'}, entries ${variantEntry}/${twinEntry ?? '-'}`;
+            await sql`DELETE FROM moonboard_logbook_entries`;
+            await sql`DELETE FROM boardsesh_ticks`;
+            // Two native flashes on one day at 40°, one try each: one logged on
+            // the twin, one on the variant.
+            for (const [uuid, climb, comment] of [
+              [twinTick, TWIN, 'standard'],
+              [variantTick, variantClimb, 'variant'],
+            ]) {
+              await sql`INSERT INTO boardsesh_ticks(uuid, user_id, board_type, climb_uuid, angle, status, attempt_count, comment, difficulty, quality, climbed_at)
+                VALUES (${uuid}, 'user', 'moonboard', ${climb}, 40, 'flash', 1, ${comment}, 22, 5, '2026-01-02 18:00:00')`;
+            }
+            const rows = [entry(variantEntry, VARIANT_ID, '2026-01-02')];
+            const receiptsWanted = [[String(variantEntry), variantTick]];
+            if (twinEntry !== undefined) {
+              rows.push(entry(twinEntry, TWIN_ID, '2026-01-02'));
+              receiptsWanted.push([String(twinEntry), twinTick]);
+            }
+            const expectPairs = async (when: string) => {
+              const receipts = await sql`SELECT entry_id, tick_uuid FROM moonboard_logbook_entries ORDER BY entry_id`;
+              assert.deepEqual(
+                receipts.map((receipt) => [receipt.entry_id, receipt.tick_uuid]),
+                [...receiptsWanted].sort(([left], [right]) => left.localeCompare(right)),
+                `${scenario}, ${when}: each entry keeps the tick on its own problem`,
+              );
+              const byUuid = Object.fromEntries(
+                (await ticks(sql)).map((tick) => [tick.uuid, [tick.origin, tick.comment]]),
+              );
+              assert.deepEqual(
+                byUuid,
+                {
+                  [twinTick]: [twinEntry === undefined ? 'native' : 'moonboard_import', 'standard'],
+                  [variantTick]: ['moonboard_import', `variant\n${NOTE}`],
+                },
+                `${scenario}, ${when}: only the variant’s tick gets the line, after the climber’s words`,
+              );
+            };
+            const first = await importLogbookAsWorker(url, sql, rows);
+            assert.deepEqual(
+              [first.claimed, first.inserted, first.notes.variant_note_skipped],
+              [rows.length, 0, 0],
+              scenario,
+            );
+            await expectPairs('first run');
+            const before = await ticks(sql);
+            const rerun = await importLogbookAsWorker(url, sql, rows);
+            assert.deepEqual([rerun.claimed, rerun.inserted], [0, 0], scenario);
+            await expectPairs('rerun');
+            assert.deepEqual(await ticks(sql), before, `${scenario}: the rerun changes nothing`);
+          }
+        }
+      }
     });
   },
 );
