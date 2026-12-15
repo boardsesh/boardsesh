@@ -4,11 +4,13 @@
  * year summary it plays, then asks for a card of that year and board in the
  * summary's zone; the card route summarises that year on its own
  * (`yearRecapCardDataOf`) from the year's window of ticks. Both must agree on sends, climbing days, sessions,
- * flashes, the hardest send and every month's bar.
+ * flashes, the hardest send, every month's bar and the top board's name and share.
  */
 import { describe, expect, it } from 'vite-plus/test';
+import { boardLayoutName } from '@boardsesh/board-config';
 import {
   buildProfileSummary,
+  buildYearBoardRing,
   buildYearRecapPages,
   createLocalCalendar,
   type ProfileSummaryScopeInput,
@@ -111,10 +113,20 @@ describe('the year recap share card and the year recap story', () => {
             throw new Error(`expected a year recap, got ${yearRecap?.status ?? 'none'}`);
           }
           const today = createLocalCalendar(summary.scope.timeZone).dateOf(now);
-          const closing = buildYearRecapPages(yearRecap, summary.scope, today).at(-1);
+          const pages = buildYearRecapPages(yearRecap, summary.scope, today);
+          const closing = pages.at(-1);
           if (closing?.kind !== 'yearShare' || !closing.shareable) {
             throw new Error('A year recap ends on a shareable closing page');
           }
+          const topBoardPage = pages.find((page) => page.kind === 'yearTopBoard');
+          const topBoard =
+            topBoardPage?.kind === 'yearTopBoard'
+              ? {
+                  name: boardLayoutName(topBoardPage.board.boardType, topBoardPage.board.layoutId),
+                  percent: buildYearBoardRing(topBoardPage.board)[0].percent,
+                  spray: false,
+                }
+              : null;
 
           // What the card route reads: the link's year, board and the summary's zone, from the
           // year's window of ticks only, where the app read the whole logbook.
@@ -136,7 +148,10 @@ describe('the year recap share card and the year recap story', () => {
             flashes: closing.flashes,
             hardest: closing.hardest,
             months: closing.months.map(({ month, sends, upcoming }) => ({ month, sends, upcoming })),
+            topBoard,
           });
+          // A year read on every board names its board on the card; one narrowed to a board does not.
+          expect(topBoard === null).toBe(closing.boardType !== null);
         });
       }
     }

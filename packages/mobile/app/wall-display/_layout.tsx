@@ -44,6 +44,7 @@ function WallDisplayLayout() {
       <Stack screenOptions={screenOptions}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="settings" options={{ headerShown: false }} />
+        <Stack.Screen name="session/[sessionId]" options={{ headerShown: true }} />
       </Stack>
       {/* Claims the picker from the app-root host while mounted, as /play does, so
           Connect in the kiosk presents over this modal instead of behind it. */}

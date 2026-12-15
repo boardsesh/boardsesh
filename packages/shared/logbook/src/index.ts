@@ -6,6 +6,8 @@ export * from './grade-display';
 export * from './personal-grade';
 export * from './row-meta';
 export * from './day-rows';
+export * from './session-groups';
+export * from './session-rows';
 export * from './group-units';
 export * from './tick-revision';
 export * from './status-segments';

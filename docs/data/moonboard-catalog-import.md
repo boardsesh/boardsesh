@@ -219,13 +219,14 @@ built on it and the weight it gives the quality blend stay until corrected by
 hand. A stats row at an angle the twin is not graded at
 stays as well.
 
-A logbook import that reads the method from the alias source and adds a short
-line to the tick's comment naming the variant's method comes in a separate
-change (#8750). Run the opt-in import only after that logbook worker version is
-live. An older logbook import does not read the alias source: it sends each
-variant entry, new or matching a climber's tick, to the twin, inserts or claims
-the tick with no line, writes the receipt and counts nothing, so no later run
-adds the line. Tick text, results and pairing are not affected.
+The logbook import reads the method from the alias source and adds a short line
+to the tick's comment naming the variant's method (see "Method variants" in
+`docs/backend/moonboard-migration.md`). Run the opt-in import only after a
+logbook worker with that change is live, and after its migration and grant (same
+doc, "Database login"). An older logbook import does not read the alias source:
+it sends each variant entry, new or matching a climber's tick, to the twin,
+inserts or claims the tick with no line, writes the receipt and counts nothing,
+so no later run adds the line. Tick text, results and pairing are not affected.
 
 A withdrawn variant does not unlist its twin through a variant alias: the
 withdrawn pass ignores those. Its ids can still reach the twin through an

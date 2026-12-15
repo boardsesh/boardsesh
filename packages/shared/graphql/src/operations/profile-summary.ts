@@ -182,6 +182,19 @@ export const GET_PROFILE_SUMMARY = gql`
             boardType
             sends
           }
+          topBoard {
+            boardType
+            layoutId
+            sends
+            climbingDays
+            angle
+            everySendAtAngle
+            others {
+              boardType
+              layoutId
+              sends
+            }
+          }
           topSends {
             ...ProfileTopSendFields
           }

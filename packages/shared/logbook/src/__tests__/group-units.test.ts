@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickBestGroupEntry, sumGroupTries, type GroupableEntry } from '../group-units';
+import { bucketRepeatUnits, pickBestGroupEntry, sumGroupTries, type GroupableEntry } from '../group-units';
 
 const entry = (overrides: Partial<GroupableEntry> & { uuid: string }): GroupableEntry => ({
   status: 'attempt',
@@ -50,5 +50,51 @@ describe('pickBestGroupEntry tie-breaks', () => {
     // Robust to input order: newest-first and oldest-first both pick the evening send.
     expect(pickBestGroupEntry([eveningSend, morningSend]).uuid).toBe('pm');
     expect(pickBestGroupEntry([morningSend, eveningSend]).uuid).toBe('pm');
+  });
+});
+
+describe('bucketRepeatUnits', () => {
+  const repeat = (
+    uuid: string,
+    climbedAt: string,
+    overrides: Partial<{ angle: number; isMirror: boolean; parent: string }> = {},
+  ) => ({
+    uuid,
+    climbedAt,
+    status: 'send' as const,
+    attemptCount: 2,
+    climbUuid: 'climb-1',
+    angle: overrides.angle ?? 40,
+    isMirror: overrides.isMirror ?? false,
+    parent: overrides.parent ?? 'p1',
+  });
+
+  it('buckets by parent, climb, angle and mirror, newest first, with summed tries', () => {
+    const units = bucketRepeatUnits(
+      [
+        repeat('a', '2026-06-20 12:00:00'),
+        repeat('b', '2026-06-20 11:00:00', { angle: 45 }),
+        repeat('c', '2026-06-20 10:00:00'),
+        repeat('d', '2026-06-20 09:00:00', { isMirror: true }),
+        repeat('e', '2026-06-20 08:00:00', { parent: 'p2' }),
+      ],
+      (item) => item.parent,
+    );
+    expect(units.map((unit) => unit.groupItems.map((item) => item.uuid))).toEqual([['a', 'c'], ['b'], ['d'], ['e']]);
+    expect(units[0].groupTries).toBe(4);
+    expect(units[0].climbedAt).toBe('2026-06-20 12:00:00');
+  });
+
+  it('joins interleaved entries of one bucket and dedupes repeated uuids', () => {
+    const units = bucketRepeatUnits(
+      [
+        repeat('a', '2026-06-20 12:00:00'),
+        repeat('x', '2026-06-20 11:00:00', { parent: 'p2' }),
+        repeat('a', '2026-06-20 12:00:00'),
+        repeat('b', '2026-06-20 10:00:00'),
+      ],
+      (item) => item.parent,
+    );
+    expect(units.map((unit) => unit.groupItems.map((item) => item.uuid))).toEqual([['a', 'b'], ['x']]);
   });
 });

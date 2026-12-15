@@ -106,10 +106,262 @@ those users. Simulation is a per-window snapshot; concurrent logging can change
 the later apply plan. A full fleet simulation is useful for identifying blocked
 accounts, but can take hours over a public connection.
 
+## Repairing frozen edit guards
+
+Run this once, after migration 0374 is deployed and before any backfill `--apply`. On
+2026-09-07, about 386,000 Aurora- and Kilter-synced ticks from 576 climbers were assigned
+to inferred sessions. Before 0374 that assignment bumped `updated_at`, so their edit guards
+read it as a local edit and have skipped every upstream correction since. See
+[Edit time versus sync cursor](inferred-sessions.md#edit-time-versus-sync-cursor).
+
+`src/scripts/repair-tick-edited-at.ts` repairs only ticks with all four of:
+
+- `origin` is not `native`;
+- `COALESCE(edited_at, updated_at)` between `2026-09-06 23:16:00` and `2026-09-07 06:00:00` UTC;
+- the Aurora guard, the Kilter guard or both read the tick as edited;
+- that time equals, to the microsecond, the `created_at` of an inferred session the same
+  climber owns. Both values are one transaction's `NOW()`.
+
+On those rows it sets `edited_at` to the lowest non-null `*_synced_at`. It never writes
+`updated_at` or `*_synced_at`, so phones re-pull nothing and no `logbook_changes` row is
+written. Each batch (`--batch-size`, default 500) is one transaction. It holds the
+climber's tick mutation lock and sets `boardsesh.tick_edited_at_repair`. A climber is
+done when a batch writes nothing. A repaired tick stops matching, so a re-run skips it,
+and a stopped run resumes with `--resume-from`. If the trigger did not keep the value, the
+batch rolls back and the climber is reported as failed.
+
+`--apply` lists every tick it changes in an undo list: tick id, uuid, old `edited_at`, new
+`edited_at` and climber id, one CSV line each. The default path is
+`tick-edited-at-repair-<start time>.csv` in the working directory; `--undo-file <path>`
+picks another. The script creates the file before it writes anything, and stops if it
+cannot, or if the file already exists. Each batch is appended and flushed before it
+commits, so the list can name a tick whose batch then rolled back, but never misses one.
+386k lines is about 50 MB.
+
+What it leaves alone:
+
+- 1,395 native ticks with the signature (878 Aurora-guard, 517 Kilter-guard). A native
+  tick was logged in Boardsesh and linked upstream later. Push-back never sends a later
+  Boardsesh edit upstream, so on these "edited since sync" may be true, and it is the
+  only thing that keeps the next Aurora pull or Kilter redelivery from writing the older
+  upstream copy over the climber's edit. On an imported tick the upstream copy is the
+  original, so the same mistake costs much less.
+- About 22,600 frozen ticks have no signature. About 12,400 of them are JSON-import ticks
+  bumped by a status correction in the importer. That is a separate issue.
+- Around 120 ticks carry the signature outside the window. A live reconcile can run
+  inside the climber's own `updateTick` transaction, so there the signature cannot tell a
+  regroup from that edit.
+- A climber's real edit made before 2026-09-07 that the bump overwrote looks like the
+  bump. Among provider ticks created after the backfill, 0.2 to 0.4% read as edited, so
+  expect at most about a thousand and probably far fewer. Railway backup
+  `10d445c1-73d7-45c6-ad9c-1a60cce894bd` (2026-09-06T23:16:54Z) holds the pre-bump rows, if
+  someone needs the exact list. The same applies to a live `updateTick` edit inside the
+  window that also created an inferred session.
+
+One hidden Aurora twin (one climber) is hidden today only because its survivor reads as
+edited. After the repair it shows again in server reads, with no phone re-pull.
+
+### Read-only checks
+
+In a `READ ONLY` transaction on the replica or the primary's console, confirm 0374 is
+live and record the baseline:
+
+```sql
+BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SELECT count(*) AS edited_at_trigger
+  FROM pg_trigger
+ WHERE tgrelid = 'boardsesh_ticks'::regclass AND tgname = 'trg_boardsesh_ticks_set_edited_at';
+SELECT pg_get_functiondef('set_boardsesh_ticks_edited_at'::regproc) LIKE '%tick_edited_at_repair%'
+       AS repair_setting_honoured;
+SELECT
+  count(*) FILTER (WHERE COALESCE(edited_at, updated_at) > aurora_synced_at) AS aurora_frozen,
+  count(*) FILTER (WHERE COALESCE(edited_at, updated_at) > kilter_synced_at) AS kilter_frozen,
+  count(*) FILTER (WHERE COALESCE(edited_at, updated_at) > LEAST(aurora_synced_at, kilter_synced_at))
+    AS either_frozen,
+  count(*) FILTER (
+    WHERE origin <> 'native'
+      AND COALESCE(edited_at, updated_at) > LEAST(aurora_synced_at, kilter_synced_at)
+      AND COALESCE(edited_at, updated_at) BETWEEN '2026-09-06 23:16:00' AND '2026-09-07 06:00:00'
+      AND EXISTS (
+        SELECT 1 FROM board_sessions s
+         WHERE s.created_by_user_id = t.user_id
+           AND s.origin = 'inferred'
+           AND s.created_at = COALESCE(t.edited_at, t.updated_at))
+  ) AS repairable
+FROM boardsesh_ticks t;
+COMMIT;
+```
+
+`edited_at_trigger` must be 1 and `repair_setting_honoured` true. On 2026-12-15 the replica
+gave 389,906 Aurora-frozen, 28,925 Kilter-frozen and 408,763 either. 386,070 carried the
+signature, and 384,675 of those are not native. Expect `repairable` slightly under
+384,675: a live reconcile that regroups one of these ticks before 0374 deploys moves it
+off the signature. The script prints the same counts, split per guard.
+
+### Run
+
+Open the backend shell as in [Target and executable](#target-and-executable), after the
+repair PR is deployed. Keep this one shell for the whole repair: the undo lists live on
+the container's disk, and the next deploy or restart removes them. Every push to main
+deploys the backend, so hold merges to main until the fleet run ends. Copy the canary
+and 10-climber lists off (below) as soon as each run finishes, not at the end.
+
+```sh
+railway ssh --project afceee45-0af1-46b3-abbe-8b9094c23bc6 \
+  --environment 8cd7204e-8ba4-4790-bb64-6a150971eacd \
+  --service 5912f97f-aa1e-4274-8fbf-eed5da0dceb9
+```
+
+```sh
+cd /app/packages/backend
+test -f src/scripts/repair-tick-edited-at.ts
+export DB_POOL_MAX=2 DB_STATEMENT_TIMEOUT_MS=30000
+node --import tsx src/scripts/repair-tick-edited-at.ts
+```
+
+The run without flags simulates. It prints the before counts, the projected after counts
+and the number of climbers, and writes nothing. The two fleet scans set their own
+five-minute statement timeout. Pick a small canary from the climbers it would touch:
+
+```sql
+BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SELECT t.user_id, count(*) AS repairable
+  FROM boardsesh_ticks t
+ WHERE t.origin <> 'native'
+   AND COALESCE(t.edited_at, t.updated_at) > LEAST(t.aurora_synced_at, t.kilter_synced_at)
+   AND COALESCE(t.edited_at, t.updated_at) BETWEEN '2026-09-06 23:16:00' AND '2026-09-07 06:00:00'
+   AND EXISTS (SELECT 1 FROM board_sessions s
+                WHERE s.created_by_user_id = t.user_id AND s.origin = 'inferred'
+                  AND s.created_at = COALESCE(t.edited_at, t.updated_at))
+ GROUP BY t.user_id
+ ORDER BY count(*)
+ LIMIT 5;
+COMMIT;
+```
+
+Then, in the backend shell, with `REPAIR_USER_ID` set to one of those climbers:
+
+```sh
+node --import tsx src/scripts/repair-tick-edited-at.ts --user "$REPAIR_USER_ID"
+node --import tsx src/scripts/repair-tick-edited-at.ts --user "$REPAIR_USER_ID" --apply --undo-file repair-canary.csv
+node --import tsx src/scripts/repair-tick-edited-at.ts --user "$REPAIR_USER_ID" --apply --undo-file repair-canary-rerun.csv
+wc -l repair-canary.csv repair-canary-rerun.csv
+```
+
+The first apply should end with `repairable` 0 for that climber and each guard down by its
+"with the signature" count. Its list has a header plus one line per repaired tick. The
+second apply should repair 0 ticks, and its list holds only the header. Spot-check the
+canary:
+
+```sql
+BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SELECT t.user_id, t.uuid, t.updated_at, t.edited_at, t.aurora_synced_at, t.kilter_synced_at
+  FROM boardsesh_ticks t
+ WHERE t.edited_at = LEAST(t.aurora_synced_at, t.kilter_synced_at)
+   AND t.updated_at BETWEEN '2026-09-06 23:16:00' AND '2026-09-07 06:00:00'
+   AND EXISTS (SELECT 1 FROM board_sessions s
+                WHERE s.created_by_user_id = t.user_id AND s.origin = 'inferred'
+                  AND s.created_at = t.updated_at)
+ ORDER BY t.updated_at
+ LIMIT 20;
+COMMIT;
+```
+
+Only repaired ticks match this, so after the canary every row belongs to that climber.
+`updated_at` is still the 2026-09-07 instant and `edited_at` is the earlier sync time.
+
+### Fleet run, paced
+
+The repair rewrites about 384k rows of a table with 17 indexes and full pages, so most
+updates are not HOT: about 384k new heap rows and several million index entries. The
+review estimated 1 to 2 GB of WAL; that is not measured. Lock time is not the concern
+(one batch is one climber's lock for at most 500 rows). The standby and its slot are.
+
+Run the fleet at the quietest hour of the day for the database (pick it from the last
+week's CPU graph), with `--delay-ms 250`. The run is about 1,100 batches and 580
+climbers, so the delay adds about seven minutes.
+
+```sh
+node --import tsx src/scripts/repair-tick-edited-at.ts --apply --limit 10 --delay-ms 250 --progress-every 1 --undo-file repair-batch-10.csv
+node --import tsx src/scripts/repair-tick-edited-at.ts --apply --delay-ms 250 --progress-every 25 --undo-file repair-fleet.csv
+```
+
+While it runs, watch database CPU, lock waits, standby replay lag and the WAL the
+standby's slot retains. Replay lag, on the standby (the homelab replica):
+
+```sql
+SELECT pg_is_in_recovery() AS standby,
+       now() - pg_last_xact_replay_timestamp() AS replay_lag,
+       pg_size_pretty(pg_wal_lsn_diff(pg_last_wal_receive_lsn(), pg_last_wal_replay_lsn())) AS received_not_replayed;
+```
+
+Retained WAL, on the primary:
+
+```sql
+BEGIN TRANSACTION READ ONLY;
+SELECT slot_name, active, wal_status,
+       pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) AS retained_wal,
+       pg_size_pretty(safe_wal_size) AS room_before_slot_is_lost
+  FROM pg_replication_slots;
+SELECT application_name, state, replay_lag,
+       pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), replay_lsn)) AS replay_behind
+  FROM pg_stat_replication;
+COMMIT;
+```
+
+The `boardsesh_homelab_dr` slot is capped at 16 GiB
+([DR architecture](../operations/postgres-dr-architecture.md)). Stop the run (Ctrl-C;
+the open batch rolls back) if `retained_wal` passes 4 GiB, `wal_status` is not
+`reserved`, or replay lag keeps growing past five minutes. Resume later with the printed
+`--resume-from` and a larger `--delay-ms`. A manual stop prints no `--resume-from`:
+re-run the same command with a new `--undo-file` (repaired ticks no longer match, so it
+picks up where it stopped), or pass the last progress line's `last=` id as
+`--resume-from`. Expect index bloat until autovacuum catches up.
+
+A failure is logged with the climber's id. The run continues and ends with a
+`--resume-from` retry command and exit code 1. Every run, retries included, needs a new
+`--undo-file`. Re-run the read-only checks at the end: `repairable` should be 0, or the
+few signature ticks that changed while the run was going.
+
+Before closing the shell, list the undo files, then copy each one to your machine and
+compare checksums. A line count can match a copy whose line endings a terminal turned
+into CRLF, and the undo refuses such a file:
+
+```sh
+sha256sum /app/packages/backend/repair-*.csv
+```
+
+```sh
+railway ssh --project afceee45-0af1-46b3-abbe-8b9094c23bc6 \
+  --environment 8cd7204e-8ba4-4790-bb64-6a150971eacd \
+  --service 5912f97f-aa1e-4274-8fbf-eed5da0dceb9 \
+  -- cat /app/packages/backend/repair-fleet.csv > repair-fleet.csv
+shasum -a 256 repair-fleet.csv
+```
+
+Keep the copies with the run's notes. They hold tick and climber ids, nothing else.
+
+### Undo
+
+The undo reads a list and puts each tick's old `edited_at` back, under the same setting,
+so `updated_at` and the change feed stay put. It only touches ticks that still hold the
+value the repair wrote. A tick that a later content edit or provider correction changed
+keeps its newer value. Copy the list back onto the container if it is gone, then simulate
+and apply:
+
+```sh
+node --import tsx src/scripts/repair-tick-edited-at.ts --undo repair-fleet.csv
+node --import tsx src/scripts/repair-tick-edited-at.ts --undo repair-fleet.csv --apply --delay-ms 250
+```
+
+The undo restores the edit guard, not the tick. Once a provider sync has written a
+correction onto a repaired tick, putting `edited_at` back does not bring the old content
+back.
+
 ## Apply, after explicit production approval
 
 Before any `--apply`, confirm production has migration 0374 (`boardsesh_ticks.edited_at`
-and its trigger), and that the edited_at repair has run. Without 0374 every Aurora or
+and its trigger), and that [the edited_at repair](#repairing-frozen-edit-guards) has run. Without 0374 every Aurora or
 Kilter tick the backfill regroups reads as locally edited and stops taking upstream
 corrections. Without the repair, regrouping a tick frozen on 2026-09-07 copies its false
 edit time forward. See
