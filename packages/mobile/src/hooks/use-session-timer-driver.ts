@@ -2,36 +2,20 @@
 // Reads crew membership and wall ownership, and hands back a value that only
 // changes when the answer does.
 
-import { useContext, useMemo } from 'react';
-import { BoardPresenceCurrentContext } from '@boardsesh/board-presence-react';
-import { useBoardPresenceControls } from '../providers/board-presence-provider';
-import { useActiveBoard } from '../lib/graphql/use-active-board';
-import { useViewerUserId } from './use-viewer-user-id';
+import { useMemo } from 'react';
 import { useSetting } from '../settings';
 import { useIsCrewSession } from '../providers/queue-provider';
 import { useBoardConnectionState } from '../components/ble/use-board-connection-state';
-import { deriveSessionTimerDriver, isConfirmedWallDeviceHold, type SessionTimerDriver } from '../lib/session-timer/driver-rule';
+import { deriveSessionTimerDriver, type SessionTimerDriver } from '../lib/session-timer/driver-rule';
 
-export function useSessionTimerDriver(): SessionTimerDriver {
+// Only the Rogue provider needs to resolve the virtual holder's identity.
+// Keep the queue scheduler and rest-timer UI independent of that lookup.
+export function useSessionTimerDriver(confirmedWallDeviceHold = false): SessionTimerDriver {
   const isCrewSession = useIsCrewSession();
   const [personal] = useSetting('restTimerPersonal');
   const boardConnection = useBoardConnectionState();
   const { inAppBoardConnection, holderDisplayName } = boardConnection;
   const localConnected = boardConnection.localConnected;
-  const presence = useContext(BoardPresenceCurrentContext);
-  const binding = useBoardPresenceControls();
-  const { data: activeBoard, isBoardSelectionCurrent } = useActiveBoard();
-  const viewerUserId = useViewerUserId();
-  const confirmedWallDeviceHold = isConfirmedWallDeviceHold({
-    wallDevice: boardConnection.bluetooth?.wallDevice === true,
-    wallHeldLocally: boardConnection.wallHeldLocally,
-    wallHeldByOtherUser: boardConnection.wallHeldByOtherUser,
-    presenceLive: presence?.isLive === true,
-    boardMatches: binding.boardId !== null && !!binding.boardUuid &&
-      binding.boardUuid === activeBoard?.uuid && isBoardSelectionCurrent(),
-    holderUserId: presence?.holder?.userId ?? null,
-    viewerUserId,
-  });
 
   return useMemo(
     () =>
