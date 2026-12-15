@@ -81,7 +81,7 @@ import { DeveloperAccess } from '@/components/developer-access';
 - limit 范围为 1 到 200，默认 100。页面可能为空且仍有 hasMore: true。
 - 变化保留 90 天。更旧的游标返回 410 cursor_expired，请不带游标重新完整下载。
 - 请求正文超过 64 KB 时返回 413。
-- 限制：每个开发者账号 {APPS_PER_DEVELOPER} 个应用；每个应用同时连接 {EARLY_ACCESS_LIVE_CLIMBERS} 位攀岩者，24 小时内新增 {EARLY_ACCESS_NEW_PER_DAY} 位。如需更高限制，请发邮件至 support@boardsesh.com，并附上应用的客户端 ID。
+- 限制：每个开发者账号 {APPS_PER_DEVELOPER} 个应用；每个应用同时连接 {EARLY_ACCESS_LIVE_CLIMBERS} 位攀岩者，24 小时内新增 {EARLY_ACCESS_NEW_PER_DAY} 位。这些默认连接上限仅用于防止滥用，是纵深防御中的一道额外保护措施。我们很乐意提高上限：请发邮件至 [support@boardsesh.com](mailto:support@boardsesh.com)，并附上应用的客户端 ID。
 - 新应用：每个开发者账号在任意 {APP_REGISTRATION_WINDOW_DAYS} 天内最多注册 {APP_REGISTRATIONS_PER_WINDOW} 个应用，已删除的应用也计入。
 - 每个响应都包含 Boardsesh-Request-Id 和 RateLimit 请求头。429 响应包含以秒计的 Retry-After。
 
