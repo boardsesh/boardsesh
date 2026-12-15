@@ -350,7 +350,8 @@ for (const width of [390, 1440]) {
       waitUntil: 'domcontentloaded',
     });
     expect(response?.status()).toBe(200);
-    await expect(page.locator('main img[alt]')).toBeVisible();
+    // The recap card, not the store badges that also carry alt text.
+    await expect(page.locator('main img[alt][src*="/og/profile-recap"]')).toBeVisible();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await page.mouse.move(0, 0);
     await expectPublicReading(page, testInfo, 'recap-share');
