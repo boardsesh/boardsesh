@@ -32,6 +32,15 @@ export function catalogClimbUuid(problem: { id: number }): string {
   return uuidv5(`moonboard:${problem.id}`, uuidv5.DNS);
 }
 
+/**
+ * The per-angle uuid (`moonboard:{id}:{angle}`) from before climb identity
+ * became angle-agnostic. Older catalogue climbs are reachable only through an
+ * alias in this shape, one per graded angle.
+ */
+export function legacyCatalogClimbUuid(problem: { id: number; angle: number }): string {
+  return uuidv5(`moonboard:${problem.id}:${problem.angle}`, uuidv5.DNS);
+}
+
 export function terminalCanonicalUuid(alias: string, byAlias: ReadonlyMap<string, string>): string | undefined {
   const visited = new Set<string>();
   let current = alias;
