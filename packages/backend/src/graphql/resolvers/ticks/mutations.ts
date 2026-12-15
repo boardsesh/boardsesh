@@ -41,15 +41,16 @@ import { captureBackendEvent } from '../../../services/analytics/posthog';
 import { logger } from '../../../utils/logger';
 import { canAttributeTickToBoard } from '@boardsesh/board-config';
 import { findTickClimb, tickBoardFitsClimb } from './board-options';
-import {
-  lockUserTicksForInferredSessions,
-  parseClimbedAt,
-  reconcileInferredSessions,
-} from '@boardsesh/db/queries/sessions/inferred';
+import { parseClimbedAt, reconcileInferredSessions } from '@boardsesh/db/queries/sessions/inferred';
 import { tickReportingTime } from '../../../services/reporting-time';
 import { publishSessionWallChangedByTick } from '../../../services/session-wall-refresh';
 import {
-  acquireUserTickMutationLock,
+  TickMutationSurfaceChangedError,
+  lockTicksForLiveMutation,
+  lockTicksForLiveSave,
+  retryTickMutationOnChangedSurface,
+} from './tick-mutation-concurrency';
+import {
   isDirectAuroraTwin,
   isRealAuroraPullRow,
   lockBoardSerialWrite,
@@ -699,29 +700,6 @@ const auroraMutationTwin = aliasedTable(dbSchema.boardseshTicks, 'aurora_mutatio
 
 type TickMutationTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-class TickMutationSurfaceChangedError extends Error {}
-
-async function retryTickMutationOnChangedSurface<T>(operation: () => Promise<T>): Promise<T> {
-  const maxAttempts = 2;
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    try {
-      return await operation();
-    } catch (error) {
-      if (!(error instanceof TickMutationSurfaceChangedError)) {
-        throw error;
-      }
-      if (attempt === maxAttempts) {
-        throw new GraphQLError('The tick or board changed while saving. Please try again.', {
-          extensions: { code: 'TICK_CHANGED_RETRY' },
-        });
-      }
-    }
-  }
-  throw new GraphQLError('The tick or board changed while saving. Please try again.', {
-    extensions: { code: 'TICK_CHANGED_RETRY' },
-  });
-}
-
 /**
  * Convert a client timestamp to the UTC wall-clock text PostgreSQL stores for
  * `timestamp without time zone`, without serializing its fraction through a
@@ -1009,7 +987,7 @@ export const tickMutations = {
     const userId = ctx.userId!;
 
     const mutationResult = await db.transaction(async (tx) => {
-      await acquireUserTickMutationLock(tx, userId);
+      await lockTicksForLiveMutation(tx, userId);
       const affectedTicks = await selectTickMutationGroupForUpdate(tx, uuid, userId, 'delete');
       const affectedUuids = affectedTicks.map((tick) => tick.uuid);
 
@@ -1450,24 +1428,29 @@ export const tickMutations = {
         })
       : { action: 'no-url' };
 
-    // Insert. When the client supplied a uuid that already exists (offline replay), the insert is a no-op and
-    // `createdTick` is undefined — we detect that, return the original row, and skip every side effect below.
+    // Insert into database. When the client supplied a uuid that already exists
+    // (offline replay), the insert is a no-op and `createdTick` is undefined —
+    // we detect that, return the original row, and skip every side effect below.
     const [tick] = await db.transaction(
       async (tx) => {
-        // First, before any row lock: the user tick lock imports and edits hold (inferred-sessions.md).
-        await lockUserTicksForInferredSessions(tx, userId);
-        // A spray climb can be hard-deleted by its setter while nobody has logged it (`deleteClimb`, #5960). The
-        // visibility check above ran outside this transaction, so it cannot stop a delete committing between it and
-        // the insert. `FOR KEY SHARE` here conflicts with the delete's `FOR UPDATE`: if the delete holds the row,
-        // this waits and then finds no row (CLIMB_NOT_FOUND, dead-lettered by the drainer); if this holds it first,
-        // the delete waits and its tick count sees this tick. Inside the transaction so the lock lasts until the
-        // insert commits.
+        // First, before any row lock: the climber's tick lock, so the grouping below
+        // sees an import's ticks rather than racing it (docs/data/inferred-sessions.md).
+        await lockTicksForLiveSave(tx, userId);
+        // A spray climb can be hard-deleted by its setter while nobody has
+        // logged it (`deleteClimb`, #5960). The visibility check above ran
+        // outside this transaction, so it cannot stop a delete committing
+        // between it and the insert. `FOR KEY SHARE` here conflicts with the
+        // delete's `FOR UPDATE`: if the delete holds the row, this waits and
+        // then finds no row (CLIMB_NOT_FOUND, dead-lettered by the drainer); if
+        // this holds it first, the delete waits and its tick count sees this
+        // tick. Inside the transaction so the lock lasts until the insert commits.
         if (validatedInput.boardType === 'spray') {
           await lockSprayClimbAgainstDelete(tx, climbUuid);
         }
 
-        // Re-lock and canonicalise the association immediately before INSERT. Board resolution above intentionally
-        // stays outside this transaction so its network/catalog work does not lengthen the row-lock hold time.
+        // Re-lock and canonicalise the association immediately before INSERT.
+        // Board resolution above intentionally stays outside this transaction so
+        // its network/catalog work does not lengthen the row-lock hold time.
         const canonicalBoardId = boardId === null ? null : await lockCanonicalTickBoardId(tx, boardId);
         const presentedLink =
           canonicalBoardId != null &&
@@ -1653,8 +1636,10 @@ export const tickMutations = {
             .onConflictDoNothing();
         }
 
-        // Group this climb into its session in this transaction (inert unless INFERRED_SESSIONS_ENABLED).
-        // A tick with an explicit session still goes through: the run around it may need redrawing.
+        // Group this climb into the session it belongs to, inside the same
+        // transaction so the tick and its assignment commit together. Inert unless
+        // INFERRED_SESSIONS_ENABLED is set. A tick that already carries an explicit
+        // session still goes through, because the run around it may need redrawing.
         await reconcileInferredSessions(tx, userId, parseClimbedAt(createdTick.climbedAt), { logger });
 
         return [createdTick];
@@ -1904,7 +1889,7 @@ export const tickMutations = {
 
     const mutationResult = await retryTickMutationOnChangedSurface(() =>
       db.transaction(async (tx) => {
-        await acquireUserTickMutationLock(tx, userId);
+        await lockTicksForLiveMutation(tx, userId);
         const lockContext = await lockUpdateTickMutationSurface(tx, uuid, userId, validatedInput.boardUuid);
         const { selectedBoard, selectedByLink } = lockContext;
         const existingTicks = await selectTickMutationGroupForUpdate(tx, uuid, userId, 'update');

@@ -24,7 +24,7 @@ import {
   populateDenormalizedColumns,
   recomputeClimbStatsBulk,
   foreignPlaylistOwnerGuard,
-  acquireUserTickMutationLock,
+  lockUserTicksForImport,
   type ClimbStatsKey,
 } from '@boardsesh/db/queries';
 import {
@@ -34,6 +34,7 @@ import {
 } from '@boardsesh/sync-runtime';
 import { normalizeTimestamp } from './normalize-timestamp';
 import { correctFlashStatusForUser } from './flash-status-correction';
+import { BATCH_SIZE, batchInsertTicks, getExistingTickKeys } from './json-import-tick-writes';
 import { reconcileImportedTicks } from '@boardsesh/db/queries/sessions/inferred';
 
 // Re-exported so existing importers (`@boardsesh/aurora-sync/json-import`, and
@@ -43,7 +44,6 @@ import { reconcileImportedTicks } from '@boardsesh/db/queries/sessions/inferred'
 export { normalizeTimestamp };
 export { correctFlashStatusForUser };
 
-const BATCH_SIZE = 100;
 const FALLBACK_NAME_CHUNK_SIZE = 50;
 const MIN_FALLBACK_NAME_KEY_LENGTH = 3;
 
@@ -898,70 +898,6 @@ async function resolveQuestionPlaceholderClimbNames(
 }
 
 // ---------------------------------------------------------------------------
-// Cross-source dedup: fetch existing tick keys for this user + board
-// ---------------------------------------------------------------------------
-
-async function getExistingTickKeys(
-  db: PgDatabase<PgQueryResultHKT, Record<string, unknown>>,
-  userId: string,
-  boardType: BoardType,
-): Promise<Set<string>> {
-  const existing = await db
-    .select({
-      climbUuid: boardseshTicks.climbUuid,
-      angle: boardseshTicks.angle,
-      climbedAt: boardseshTicks.climbedAt,
-    })
-    .from(boardseshTicks)
-    .where(and(eq(boardseshTicks.userId, userId), eq(boardseshTicks.boardType, boardType)));
-
-  return new Set(
-    existing.map((row) => {
-      const normalized = normalizeTimestamp(row.climbedAt);
-      return `${row.climbUuid}:${row.angle}:${normalized}`;
-    }),
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Batch insert helper
-// ---------------------------------------------------------------------------
-
-async function batchInsertTicks(
-  db: PgDatabase<PgQueryResultHKT, Record<string, unknown>>,
-  rows: (typeof boardseshTicks.$inferInsert)[],
-  conflictSet: Record<string, ReturnType<typeof sql>>,
-  step: 'ascents' | 'attempts',
-  fallbackTotal: number,
-  onProgress?: (event: ImportProgressEvent) => void,
-): Promise<number> {
-  if (rows.length === 0) {
-    onProgress?.({ type: 'progress', step, current: fallbackTotal, total: fallbackTotal });
-    return 0;
-  }
-
-  let imported = 0;
-  for (let i = 0; i < rows.length; i += BATCH_SIZE) {
-    const batch = rows.slice(i, i + BATCH_SIZE);
-
-    await db.insert(boardseshTicks).values(batch).onConflictDoUpdate({
-      target: boardseshTicks.auroraId,
-      set: conflictSet,
-    });
-
-    imported += batch.length;
-    onProgress?.({
-      type: 'progress',
-      step,
-      current: Math.min(i + BATCH_SIZE, rows.length),
-      total: rows.length,
-    });
-  }
-
-  return imported;
-}
-
-// ---------------------------------------------------------------------------
 // Self-healing remediation for #3301
 // ---------------------------------------------------------------------------
 
@@ -1427,6 +1363,9 @@ export async function importJsonExportData(
 
   // Step 4: Get existing tick keys for cross-source dedup
   onProgress?.({ type: 'progress', step: 'dedup', message: 'Checking for duplicates...' });
+  // Read before the tick lock on purpose: holding it while every row is built would make
+  // the climber's live saves wait for that work too. A tick written between this read and
+  // the locked write below is absorbed by the upsert on `aurora_id`, never duplicated.
   const existingKeys = await getExistingTickKeys(db, userId, boardType);
 
   // Natural keys of the merged-shape attempts, used to heal any send an earlier
@@ -1542,8 +1481,10 @@ export async function importJsonExportData(
   let healedMislabeledSends = 0;
   let healedMirrorFlags = 0;
   await db.transaction(async (tx) => {
-    // First, before any tick row: the per-user tick lock every tick writer takes (inferred-sessions.md).
-    await acquireUserTickMutationLock(tx, userId);
+    // First, before any tick row: the climber's tick lock, which live saves, edits and
+    // the pull appliers take too, then the first-import stamp the upserts below could
+    // otherwise move (docs/data/inferred-sessions.md, "Locking").
+    await lockUserTicksForImport(tx, userId, boardType);
     result.ascents.imported = await batchInsertTicks(
       tx,
       ascentRows,
@@ -1598,7 +1539,8 @@ export async function importJsonExportData(
     // upsert never reaches them and this UPDATE is the only correction channel.
     healedMirrorFlags = await healJsonImportMirrorFlags(tx, boardType, userId, mirroredTickKeys, now);
 
-    // Group the written ticks into sessions in this transaction (an upsert keeps climbed_at). Never throws.
+    // Group the written ticks into sessions, once per window, in this transaction. An
+    // upsert keeps climbed_at: aurora_id is derived from it. Never throws.
     await reconcileImportedTicks(
       tx,
       userId,
@@ -1606,14 +1548,16 @@ export async function importJsonExportData(
     );
   });
 
-  // Structured breadcrumb (info-level, not an error) so we can measure how often the merged-shape
-  // Aurora export path actually fires in prod — and confirm the #3301 discriminator assumption
-  // against real Tension/TB2 imports. Uses console (with key=value fields) rather than the backend
-  // winston logger on purpose: this shared package must not depend on `packages/backend`, and it
-  // already logs via console elsewhere. The backend captures stdout regardless. Counterpart
-  // breadcrumb for #3521. Whether Aurora's account export carries a mirror field at all was
-  // unverified when this shipped — no real export was available to check — so this is how prod
-  // answers it: a non-zero mirroredRecords on a real import confirms the field exists and is named
+  // Structured breadcrumb (info-level, not an error) so we can measure how often
+  // the merged-shape Aurora export path actually fires in prod — and confirm the
+  // #3301 discriminator assumption against real Tension/TB2 imports. Uses
+  // console (with key=value fields) rather than the backend winston logger on
+  // purpose: this shared package must not depend on `packages/backend`, and it
+  // already logs via console elsewhere. The backend captures stdout regardless.
+  // Counterpart breadcrumb for #3521. Whether Aurora's account export carries a
+  // mirror field at all was unverified when this shipped — no real export was
+  // available to check — so this is how prod answers it: a non-zero
+  // mirroredRecords on a real import confirms the field exists and is named
   // `is_mirror`. Counts only, no user content.
   if (mirroredTickKeys.length > 0 || healedMirrorFlags > 0) {
     console.info(

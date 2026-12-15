@@ -1,9 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { db } from '../../db/client';
+import { USER_TICK_MUTATION_LOCK_SEED } from '@boardsesh/db/queries';
 import { tickMutations } from '../../graphql/resolvers/ticks/mutations';
-
-/** `USER_TICK_MUTATION_LOCK_SEED` in packages/db/src/queries/ticks/user-tick-mutation-lock.ts. */
-const USER_TICK_LOCK_SEED = 0x5449434b;
 
 type Executor = (query: unknown) => Promise<unknown>;
 type TransactionRunner = (work: (tx: object) => Promise<unknown>, config?: unknown) => Promise<unknown>;
@@ -72,7 +70,7 @@ export async function waitForTickLockWaiter(userId: string): Promise<void> {
     const rows = await db.execute<{ waiting: number }>(sql`
       SELECT count(*)::int AS waiting FROM pg_locks
       WHERE locktype = 'advisory' AND NOT granted AND objsubid = 1
-        AND ((classid::bigint << 32) | objid::bigint) = hashtextextended(${userId}, ${USER_TICK_LOCK_SEED}::bigint)
+        AND ((classid::bigint << 32) | objid::bigint) = hashtextextended(${userId}, ${USER_TICK_MUTATION_LOCK_SEED}::bigint)
     `);
     if (Array.from(rows)[0]?.waiting > 0) {
       return;

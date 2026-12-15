@@ -163,19 +163,47 @@ assignment commit or roll back together:
 | `updateTick` | on the old and the new `climbed_at` — an edit can move a tick between runs |
 | `deleteTick` | on each removed tick's `climbed_at` — a deletion can split a run |
 
-**Locking.** Every tick writer takes the per-user tick lock (`acquireUserTickMutationLock`)
-first in its transaction, before any tick, board or climb row lock: these three, the
-Kilter and Aurora pull appliers, the MoonBoard account import, the Aurora JSON export
-(its write transaction) and the MoonBoard CSV import. The CSV inserts commit batch by
-batch with no transaction of their own, so its grouping transactions take the lock
-instead (`reconcileCommittedImportedTicks`); a live save that lands between the inserts
-and the grouping is grouped with them there. `saveTick` takes the lock only while
-`INFERRED_SESSIONS_ENABLED` is `true` (`lockUserTicksForInferredSessions`): a fresh-UUID
-insert needs no serialising otherwise, and a live save should not wait behind an import
-batch for nothing. Without the lock, a tick logged during that climber's import was
-grouped under read committed while the import's ticks were still uncommitted, so it
-could commit without a session or meet the import's grouping in a deadlock. With it, the
-save waits for the batch to commit, then groups against it. Other climbers never wait.
+**Locking.** Every writer that groups sessions or moves a tick's `climbed_at` takes the
+per-user tick lock (`acquireUserTickMutationLock`) first in its transaction, before any
+tick, board or climb row lock:
+
+- the three resolvers above, through `lockTicksForLiveMutation`
+  (`packages/backend/src/graphql/resolvers/ticks/tick-mutation-concurrency.ts`);
+  `saveTick` only while `INFERRED_SESSIONS_ENABLED` is `true`, because a fresh-UUID
+  insert that groups nothing needs no serialising;
+- the Kilter and Aurora pull appliers and the MoonBoard account import;
+- the Aurora JSON export, in its tick write transaction, which also takes the
+  first-import stamp there;
+- the MoonBoard CSV import's grouping transactions (`reconcileCommittedImportedTicks`);
+- the historical backfill, per window.
+
+Without the lock, a tick logged during that climber's import was grouped under read
+committed while the import's ticks were still uncommitted, so it could commit without a
+session or meet the import's grouping in a deadlock. With it, the save waits for the
+batch to commit, then groups against it. Other climbers never wait.
+
+The live resolvers wait at most 5 s (`LIVE_TICK_LOCK_TIMEOUT_MS`), under both client
+deadlines (20 s interactive, 30 s outbox), so a blocked save never parks a pooled
+connection for long or gets replayed while the first attempt still waits. A save that
+gives up answers `TICK_LOCK_BUSY`, which the offline outbox retries with the same uuid.
+A wait over 1 s is logged. Importers, pull batches and the backfill wait as long as it
+takes: nobody is watching a screen for them. Expect short waits in normal use too: the
+feed fan-out after a send and a routine pull batch hold the same lock.
+
+Some writers stay outside the protocol, and why that is safe:
+
+- the MoonBoard CSV batch inserts commit one batch at a time with no transaction; a live
+  save that lands between them sees the committed rows, and the locked grouping after the
+  inserts regroups the run;
+- board merges re-point `board_id` and keep `climbed_at` and `session_id`;
+- Kilter push-back writes upstream Kilter ids and sync stamps only. Its multi-row `UPDATE` can meet a
+  grouping's `session_id` rewrite in a row-lock deadlock; push-back is off by default,
+  so that stays a known gap rather than part of this protocol.
+
+The backfill keeps its serializable transaction (a session it deletes cannot cascade
+over a row that arrived after its removal check), so its lock statement fixes the
+snapshot before the wait ends. A window that waited is retried on a fresh snapshot when
+it fails with 40001 or an anchor race.
 
 The importers reconcile too, once per batch they write rather than once per tick:
 

@@ -5,6 +5,11 @@ import { db } from '../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { acquireUserTickMutationLock } from '@boardsesh/db/queries';
 import { reconcileImportedTicks } from '@boardsesh/db/queries/sessions/inferred';
+import {
+  LIVE_TICK_LOCK_TIMEOUT_MS,
+  TICK_LOCK_BUSY_CODE,
+  lockTicksForLiveMutation,
+} from '../graphql/resolvers/ticks/tick-mutation-concurrency';
 import { saveLiveTick as saveTickFor, settlesWithin, waitForTickLockWaiter } from './helpers/tick-lock-contention';
 
 vi.mock('../events', () => ({ publishSocialEvent: vi.fn(async () => undefined) }));
@@ -151,6 +156,33 @@ describe('saveTick and the per-user tick lock (real DB)', () => {
       importBatch.commit();
       await importBatch.committed;
     }
+  });
+
+  it('answers TICK_LOCK_BUSY after the lock timeout and writes nothing', async () => {
+    const importBatch = await openImportBatch();
+    const startedAt = Date.now();
+    try {
+      await expect(saveLiveTick(IMPORTING_CLIMBER, BASE + 40 * MINUTE)).rejects.toMatchObject({
+        extensions: { code: TICK_LOCK_BUSY_CODE },
+      });
+    } finally {
+      importBatch.commit();
+      await importBatch.committed;
+    }
+    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(LIVE_TICK_LOCK_TIMEOUT_MS - 100);
+    expect(await sessionIdsOf(IMPORTING_CLIMBER)).toHaveLength(2);
+  }, 15_000);
+
+  it('puts lock_timeout back once it holds the lock', async () => {
+    const [before, during] = await db.transaction(async (tx) => {
+      const readTimeout = async () =>
+        Array.from(await tx.execute<{ timeout: string }>(sql`SELECT current_setting('lock_timeout') AS timeout`))[0]
+          .timeout;
+      const initial = await readTimeout();
+      await lockTicksForLiveMutation(tx, IMPORTING_CLIMBER);
+      return [initial, await readTimeout()];
+    });
+    expect(during).toBe(before);
   });
 
   it('takes no lock while inferred sessions are off', async () => {
