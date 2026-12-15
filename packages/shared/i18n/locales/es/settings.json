@@ -210,7 +210,7 @@
       "unlink": "Desvincular",
       "unlinkConfirm": {
         "title": "Quitar vínculo de cuenta",
-        "description": "¿Seguro que quieres desvincular tu cuenta de {{boardName}}?",
+        "description": "¿Desvincular tu cuenta de {{boardName}}? Si vuelves a vincularla, podrían reaparecer registros del logbook y listas que eliminaste en Boardsesh.",
         "ok": "Sí, desvincular"
       },
       "syncNow": "Sincronizar ahora"

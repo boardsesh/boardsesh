@@ -1321,6 +1321,7 @@
   "ascents": {
     "deleteTitle": "Begehung löschen",
     "deleteDescription": "Wirklich? Das lässt sich nicht rückgängig machen.",
+    "deleteConfirmBoardApp": "Du löschst diesen Eintrag aus Boardsesh. Falls du ihn auch in {{boardName}} hast, bleibt er dort erhalten.",
     "statusFlash": "Flash",
     "statusSend": "Begehung",
     "statusAttempt": "Versuch",

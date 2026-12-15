@@ -70,7 +70,7 @@ export type LogbookRowViewProps = {
   onEdit?: (ascent: AscentFeedItem, method: 'swipe' | 'a11y') => void;
   /**
    * Swipe right-to-left → delete the logbook entry, behind the host's confirm
-   * dialog (DELETE_TICK is a real server-side, Aurora-synced delete). Owner-only;
+   * dialog (DELETE_TICK removes the entry from Boardsesh). Owner-only;
    * when omitted the right swipe action is disabled. The ascent is captured at
    * commit time — the host must not re-read row state after its confirm awaits
    * (FlashList can recycle this row onto a different ascent meanwhile).

@@ -4,7 +4,7 @@ import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BottomSheet } from '../../sheet-presentation';
 
-const translation = vi.hoisted(() => ({ t: (key: string) => key }));
+const translation = vi.hoisted(() => ({ t: vi.fn((key: string, _options?: unknown) => key) }));
 const drawer = vi.hoisted(() => ({ getClimbActions: vi.fn() }));
 const dialog = vi.hoisted(() => ({ confirm: vi.fn<(options: unknown) => Promise<boolean>>() }));
 const owner = vi.hoisted(() => ({
@@ -55,6 +55,7 @@ async function settle(action: () => void) {
 }
 
 beforeEach(() => {
+  translation.t.mockClear();
   drawer.getClimbActions.mockReset().mockReturnValue({ kind: 'actions' });
   dialog.confirm.mockReset().mockResolvedValue(true);
   owner.pending = new Set();
@@ -91,11 +92,34 @@ describe('useLogbookEntryActions', () => {
     const { result } = renderActions();
     await settle(() => result.current.handleDeleteRequest(SOLO, 'a11y'));
     expect(dialog.confirm).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'mobile.logbook.deleteTitle', destructive: true }),
+      expect.objectContaining({
+        title: 'mobile.logbook.deleteTitle',
+        message: 'common:ascents.deleteConfirmBoardApp',
+        destructive: true,
+      }),
     );
+    expect(translation.t).toHaveBeenCalledWith('common:ascents.deleteConfirmBoardApp', { boardName: 'Kilter' });
     expect(owner.actions.scheduleDelete).toHaveBeenCalledWith(
       expect.objectContaining({ originScope: 'scope', uuids: ['solo'], method: 'a11y', viaChooser: false }),
     );
+  });
+
+  it.each([
+    ['tension', 'Tension'],
+    ['soill', 'So iLL'],
+    ['decoy', 'Decoy'],
+    ['touchstone', 'Touchstone'],
+    ['grasshopper', 'Grasshopper'],
+  ])('names %s in the swipe confirmation', async (boardType, boardName) => {
+    const { result } = renderActions();
+    await settle(() => result.current.handleDeleteRequest({ ...SOLO, boardType }, 'swipe'));
+    expect(translation.t).toHaveBeenCalledWith('common:ascents.deleteConfirmBoardApp', { boardName });
+  });
+
+  it.each(['moonboard', 'spray', 'woods', 'quantum'])('keeps the usual confirmation on %s', async (boardType) => {
+    const { result } = renderActions();
+    await settle(() => result.current.handleDeleteRequest({ ...SOLO, boardType }, 'swipe'));
+    expect(dialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'mobile.logbook.deleteConfirm' }));
   });
 
   it('deletes nothing when the confirm is declined or rejects, and re-arms', async () => {
@@ -116,10 +140,30 @@ describe('useLogbookEntryActions', () => {
     expect(dialog.confirm).not.toHaveBeenCalled();
     await settle(() => result.current.handleChooserDeleteAll());
     expect(dialog.confirm).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ title: 'mobile.logbook.deleteAllTitle', confirmLabel: 'mobile.logbook.deleteAll' }),
+      expect.objectContaining({
+        title: 'mobile.logbook.deleteAllTitle',
+        message: 'mobile.logbook.deleteAllConfirmBoardApp',
+        confirmLabel: 'mobile.logbook.deleteAll',
+      }),
     );
+    expect(translation.t).toHaveBeenCalledWith('mobile.logbook.deleteAllConfirmBoardApp', {
+      boardName: 'Kilter',
+      count: 2,
+    });
     expect(owner.actions.scheduleDelete).toHaveBeenCalledWith(
       expect.objectContaining({ uuids: ['evening', 'morning'], viaChooser: true }),
+    );
+  });
+
+  it('confirms the picked entry alone when deleting from the chooser', async () => {
+    const { result } = renderActions();
+    act(() => result.current.handleDeleteRequest(GROUP, 'swipe'));
+    await settle(() => result.current.handleChooserPick(MORNING));
+    expect(dialog.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'common:ascents.deleteConfirmBoardApp' }),
+    );
+    expect(owner.actions.scheduleDelete).toHaveBeenCalledWith(
+      expect.objectContaining({ uuids: ['morning'], viaChooser: true }),
     );
   });
 
