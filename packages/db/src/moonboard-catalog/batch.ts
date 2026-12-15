@@ -17,7 +17,14 @@ import {
   type MoonBoardCatalogProblem,
 } from './catalog-helpers.js';
 import { recordUnmappedMoonBoardGrade } from './moonboard-helpers.js';
-import { aliasesWithoutVariants, climbRecordLookup, stageMethodVariant, type CatalogVariantFacts } from './variants.js';
+import {
+  aliasesWithoutVariants,
+  climbRecordLookup,
+  guardUnmatchedVariant,
+  stageMethodVariant,
+  type CatalogVariantFacts,
+} from './variants.js';
+import { withdrawnClimbsToUnlist } from './withdrawn-unlist.js';
 
 // =============================================================================
 // Staging one catalog file's rows
@@ -122,39 +129,6 @@ export type StageCatalogBatchArgs = {
   variantFacts?: CatalogVariantFacts;
   onWarning?: (message: string) => void;
 };
-
-/**
- * The climbs withdrawn problems reach, minus every climb this batch wrote (see
- * CatalogBatchStaging) and every climb that is the own climb of a problem this
- * file still publishes (climbRecordLookup). Upstream still lists that climb,
- * even when this run staged nothing for it (no graded angle, ambiguous,
- * drifted or hijacked), so a withdrawn variant or duplicate whose ids an
- * ordinary merge redirected to it must not unlist it.
- */
-function withdrawnClimbsToUnlist(
-  withdrawnUuids: ReadonlySet<string>,
-  climbByUuid: ReadonlyMap<string, CatalogClimbRow>,
-  existingIndex: ReadonlyMap<string, readonly ExistingCatalogClimb[]>,
-  climbRecord: ReturnType<typeof climbRecordLookup>,
-): string[] {
-  const candidates = [...withdrawnUuids].filter((uuid) => !climbByUuid.has(uuid));
-  if (candidates.length === 0) {
-    return [];
-  }
-  // The match index files each listed climb's own row without `storedUuid`, or with its own uuid.
-  const nameByUuid = new Map<string, string | null>();
-  for (const entries of existingIndex.values()) {
-    for (const entry of entries) {
-      if ((entry.storedUuid ?? entry.uuid) === entry.uuid) {
-        nameByUuid.set(entry.uuid, entry.name);
-      }
-    }
-  }
-  return candidates.filter((uuid) => {
-    const record = climbRecord({ uuid, name: nameByUuid.get(uuid) ?? null });
-    return record === undefined || record.withdrawn;
-  });
-}
 
 /** How many withdrawn problems to keep for the run log. Enough to eyeball, not enough to drown it. */
 const WITHDRAWN_SAMPLE_LIMIT = 10;
@@ -275,7 +249,9 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
     const angles = ownedClimbAngles(mapped.stats.map((stat) => stat.angle));
 
     // A method variant of the listed twin it matched shares the twin's climb:
-    // at most its aliases are staged, so the twin's own data stays (variants.ts).
+    // at most its aliases are staged, so the twin's own data stays. One an
+    // earlier run aliased keeps its aliases when its twin is no longer listed
+    // and nothing matches (variants.ts).
     const variantStep = resolved.matched
       ? stageMethodVariant({
           problem,
@@ -290,7 +266,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
           aliasByUuid,
           warn,
         })
-      : undefined;
+      : guardUnmatchedVariant({ problem, angles, canonicalByAlias, facts: args.variantFacts, warn });
     if (variantStep) {
       counters[variantStep === 'variant' ? 'aliasedVariants' : 'skippedHijacked']++;
       continue;

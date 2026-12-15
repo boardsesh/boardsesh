@@ -1374,7 +1374,9 @@ jobs:
           src/moonboard-catalog/__tests__/variants-ordinary-merge.test.ts
           src/moonboard-catalog/__tests__/variants-twin-record.test.ts
           src/moonboard-catalog/__tests__/variants-first-run.test.ts
+          src/moonboard-catalog/__tests__/variants-unlisted-twin.test.ts
           src/moonboard-catalog/__tests__/variants.integration.test.ts
+          src/moonboard-catalog/__tests__/variants-unlisted-twin.integration.test.ts
           src/moonboard-catalog/__tests__/report.test.ts
           src/moonboard-catalog/__tests__/run-lock.test.ts
           src/moonboard-catalog/__tests__/run-lock.integration.test.ts

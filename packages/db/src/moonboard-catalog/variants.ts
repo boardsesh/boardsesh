@@ -362,6 +362,42 @@ export function stageMethodVariant(args: {
 }
 
 /**
+ * The batch step for a problem whose holds matched no listed climb. Returns
+ * `guarded` (the caller counts it as hijacked) when an earlier run aliased it
+ * as a method variant: its twin is no longer listed, because the twin's own
+ * problem was withdrawn or someone unlisted it, so the match index cannot find
+ * the twin and stageMethodVariant never runs. Inserting would give the variant
+ * a climb of its own, and folding would put it on another new climb with the
+ * same holds. Either way its ids, and the ticks behind them, would move off
+ * the twin. Its aliases stay as they are, with or without the opt-in, until
+ * someone reconciles the problem by hand. Undefined otherwise.
+ */
+export function guardUnmatchedVariant(args: {
+  problem: MoonBoardCatalogProblem;
+  /** ownedClimbAngles of the problem. */
+  angles: readonly number[];
+  canonicalByAlias: ReadonlyMap<string, string>;
+  facts: CatalogVariantFacts | undefined;
+  warn: (message: string) => void;
+}): 'guarded' | undefined {
+  const { problem, angles, canonicalByAlias, facts } = args;
+  if (!facts || !wasAliasedAsVariant(problem.id, angles, facts)) {
+    return undefined;
+  }
+  const targets = new Set(
+    [...problemIds(problem.id, angles)]
+      .filter((uuid) => facts.variantAliasUuids.has(uuid))
+      .map((uuid) => terminalCanonicalUuid(uuid, canonicalByAlias) ?? uuid),
+  );
+  args.warn(
+    `   ⚠️  Skipping problem ${problem.id} ("${problem.name}"): an earlier run aliased it to climb ` +
+      `${[...targets].join(', ')} as a method variant, and its holds no longer match any listed climb. ` +
+      `Importing it would move its ids off that climb. Reconcile it by hand, then re-run this import.`,
+  );
+  return 'guarded';
+}
+
+/**
  * The alias map the withdrawn pass follows, without variant aliases. A
  * withdrawn variant must not take its twin out of search: it only shared the
  * climb. Its own unlisted row still resolves, so the pass still finds it.

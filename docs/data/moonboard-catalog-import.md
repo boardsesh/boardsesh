@@ -192,7 +192,10 @@ variant over its twin and never moves an alias.
 A variant never keeps its twin listed either. If the twin's own problem is
 withdrawn while the variant is still published, a full import unlists the twin,
 and a daily comparison holds the withdrawal back until someone reconciles it by
-hand.
+hand. Once the twin is unlisted, the variant's holds match no listed climb. A
+problem an earlier run aliased as a variant is then counted in
+`skippedHijacked` on every run and left alone, so it never gets a climb of its
+own and its ids keep resolving to the twin until someone reconciles it by hand.
 
 If an earlier run merged a variant onto its twin through an ordinary redirect,
 recovery is only partly automatic. The merge never renamed an existing climb.
