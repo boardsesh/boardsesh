@@ -8,15 +8,19 @@ describe('boardLinkPromptHref', () => {
   });
 
   it('opens the import route on the climber’s board while the flag is on', () => {
-    expect(boardLinkPromptHref(true, 'tension')).toEqual({ pathname: '/import-logbook', params: { board: 'tension' } });
+    expect(boardLinkPromptHref(true, 'tension')).toEqual({
+      pathname: '/import-logbook',
+      params: { board: 'tension', entry: 'link_prompt' },
+    });
     expect(boardLinkPromptHref(true, 'moonboard')).toEqual({
       pathname: '/import-logbook',
-      params: { board: 'moonboard' },
+      params: { board: 'moonboard', entry: 'link_prompt' },
     });
   });
 
   it('opens the plain list for a board it cannot copy from', () => {
-    expect(boardLinkPromptHref(true, 'spray')).toBe('/import-logbook');
-    expect(boardLinkPromptHref(true, undefined)).toBe('/import-logbook');
+    const plainList = { pathname: '/import-logbook', params: { entry: 'link_prompt' } };
+    expect(boardLinkPromptHref(true, 'spray')).toEqual(plainList);
+    expect(boardLinkPromptHref(true, undefined)).toEqual(plainList);
   });
 });

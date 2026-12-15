@@ -69,6 +69,7 @@ export function useYearRecapEntries({
     mainBoardType,
     hasImportedTicks,
     ownDismissal: true,
+    entry: 'profile_card',
   });
 
   // The answer object is stable while its data is, so the card's rows only rebuild on a change.

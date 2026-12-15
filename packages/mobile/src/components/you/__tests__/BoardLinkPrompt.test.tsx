@@ -162,7 +162,10 @@ describe('BoardLinkPrompt', () => {
     const { container } = render(<BoardLinkPrompt viewerIsOwner hasNoSends />);
     await waitFor(() => expect(button(container, 'mobile.boardLink.cta:Tension')).not.toBeNull());
     fireEvent.click(button(container, 'mobile.boardLink.cta:Tension')!);
-    expect(mocks.push).toHaveBeenCalledWith({ pathname: '/import-logbook', params: { board: 'tension' } });
+    expect(mocks.push).toHaveBeenCalledWith({
+      pathname: '/import-logbook',
+      params: { board: 'tension', entry: 'link_prompt' },
+    });
   });
 
   it('opens the plain "Bring your logbook" list when no board is bound yet', async () => {
@@ -171,7 +174,7 @@ describe('BoardLinkPrompt', () => {
     const { container } = render(<BoardLinkPrompt viewerIsOwner hasNoSends />);
     await waitFor(() => expect(button(container, 'mobile.boardLink.ctaGeneric')).not.toBeNull());
     fireEvent.click(button(container, 'mobile.boardLink.ctaGeneric')!);
-    expect(mocks.push).toHaveBeenCalledWith('/import-logbook');
+    expect(mocks.push).toHaveBeenCalledWith({ pathname: '/import-logbook', params: { entry: 'link_prompt' } });
   });
 
   it('dismisses immediately and persists the choice', async () => {

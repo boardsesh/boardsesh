@@ -10,6 +10,7 @@ import { useReduceMotion } from '../../hooks/use-reduce-motion';
 import { nowMs } from '../../lib/clock';
 import { buildArrivalReplay } from '../../lib/logbook-import/arrival-replay-model';
 import { useLogbookImportOnboardingEnabled } from '../../lib/logbook-import/logbook-import-flag';
+import { useLogbookReplayTracking } from '../../lib/logbook-import/use-logbook-import-analytics';
 import { useLogbookArrival, useMarkLogbookArrivalSeen } from '../../lib/logbook-import/use-logbook-imports';
 import { useAuth } from '../../providers/auth-provider';
 import { useFeatureFlagsResolved } from '../../providers/feature-flags-provider';
@@ -48,7 +49,7 @@ export function arrivalStatus(input: {
 }
 
 export function LogbookArrivalScreen() {
-  const params = useLocalSearchParams<{ board?: string }>();
+  const params = useLocalSearchParams<{ board?: string; source?: string }>();
   const boardName = toBoardName(params.board);
   const boardType = boardName ?? '';
   const flagResolved = useFeatureFlagsResolved();
@@ -94,13 +95,24 @@ export function LogbookArrivalScreen() {
     [markSeen],
   );
 
+  // `Logbook Replay Closed` on unmount; `?source=` says what opened it.
+  const markFinished = useLogbookReplayTracking({
+    enabled,
+    boardType,
+    source: params.source,
+    ready: status === 'ready',
+    pageCount: pages.length,
+    pageIndex,
+  });
+
   const onNext = useCallback(() => {
     if (pageIndex >= pages.length - 1) {
+      markFinished();
       closeScreen();
       return;
     }
     setPageIndex(pageIndex + 1);
-  }, [pageIndex, pages.length]);
+  }, [markFinished, pageIndex, pages.length]);
   const { refetch } = arrivalQuery;
   const onRetry = useCallback(() => {
     void refetch();

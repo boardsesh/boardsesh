@@ -5,6 +5,7 @@
 // (`dismissLogbookImportCard`), so closing the card on one surface closes it on
 // the other.
 
+import type { LogbookImportEntry } from '@boardsesh/analytics';
 import { LOGBOOK_IMPORT_CARD_DISMISSED_KEY } from '@boardsesh/key-value-storage';
 import { useCallback, useEffect, useState } from 'react';
 import { reportError } from '../error-reporting';
@@ -35,6 +36,8 @@ export type LogbookImportCardOptions = {
    * honoured: the year recap's thin-year entry, which closes once a year.
    */
   ownDismissal?: boolean;
+  /** The door the tap opens the import list through, for `Logbook Import Opened`. */
+  entry: LogbookImportEntry;
 };
 
 type ActiveBoard = NonNullable<ReturnType<typeof useActiveBoard>['data']>;
@@ -60,6 +63,7 @@ export function useLogbookImportCard({
   mainBoardType,
   hasImportedTicks,
   ownDismissal = false,
+  entry,
 }: LogbookImportCardOptions): LogbookImportCardState {
   const flagOn = useLogbookImportOnboardingEnabled();
   const eligible = logbookImportCardMayShow({ flagOn, viewerIsOwner, hasImportedTicks });
@@ -120,9 +124,9 @@ export function useLogbookImportCard({
 
   const open = useCallback(() => {
     if (boardType) {
-      router.push(`/import-logbook?board=${encodeURIComponent(boardType)}`);
+      router.push({ pathname: '/import-logbook', params: { board: boardType, entry } });
     }
-  }, [boardType]);
+  }, [boardType, entry]);
 
   const board = boardType && activeBoard?.boardType === boardType ? activeBoard : null;
   return { boardType, board, open, dismiss };
