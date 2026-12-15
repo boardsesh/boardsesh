@@ -37,7 +37,12 @@ export function SerialClaimAction({ board, gymUuid, disabled }: ClaimTarget & { 
   }
   return (
     <>
-      <Button size="small" disabled={disabled} sx={{ textTransform: 'none' }} onClick={() => setOpen(true)}>
+      <Button
+        size="small"
+        disabled={disabled}
+        sx={{ height: 'auto', minHeight: 32, overflowWrap: 'anywhere' }}
+        onClick={() => setOpen(true)}
+      >
         {t('manage.boards.claim.action')}
       </Button>
       {open && <SerialClaimDialog board={board} gymUuid={gymUuid} onClose={() => setOpen(false)} />}
@@ -126,7 +131,17 @@ function SerialClaimDialog({ board, gymUuid, onClose }: ClaimTarget & { onClose:
   };
 
   return (
-    <Dialog open fullWidth maxWidth="xs" className="ph-no-capture ph-block" onClose={busy ? undefined : onClose}>
+    <Dialog
+      open
+      fullWidth
+      maxWidth="xs"
+      className="ph-no-capture ph-block"
+      onClose={busy ? undefined : onClose}
+      slotProps={{ paper: { sx: { mx: 2, width: '100%', overflowWrap: 'anywhere' } } }}
+      sx={{
+        '& .MuiButton-root': { height: 'auto', minHeight: 40, py: 0.75, lineHeight: 1.4, overflowWrap: 'anywhere' },
+      }}
+    >
       <DialogTitle>{t('manage.boards.claim.title', { board: board.name })}</DialogTitle>
       <DialogContent>
         {result ? (
