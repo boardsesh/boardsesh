@@ -58,7 +58,10 @@ export type YearRecapPlayCardProps = {
   onDismiss: (year: number) => void;
 };
 
-/** The card for a year with a story, the same on the Profile and on Home: its sends, its days, Play. */
+/**
+ * The card for a year with a story, the same on the Profile and on Home: its sends and days on one
+ * short line, so Play fits beside it and the card stays two lines tall.
+ */
 export const YearRecapPlayCard = memo(function YearRecapPlayCard({
   year,
   sends,
@@ -73,10 +76,7 @@ export const YearRecapPlayCard = memo(function YearRecapPlayCard({
     <ProfileInviteCard
       icon="calendar"
       title={t('mobile.profileSummary.yearRecap.promoTitle', { year })}
-      body={t('mobile.profileSummary.yearRecap.promoBody', {
-        sends: count('sends', sends),
-        days: count('days', climbingDays),
-      })}
+      body={[count('sends', sends), count('days', climbingDays)].join(' · ')}
       actionLabel={t('mobile.profileSummary.yearRecap.promoAction')}
       onAction={play}
       dismissLabel={t('mobile.profileSummary.yearRecap.dismiss')}
