@@ -28,6 +28,7 @@
     "boardAccessRequested": "{{actor}} veut grimper sur ta board",
     "boardAccessApproved": "{{actor}} a dit oui : tu peux grimper sur sa board",
     "logbookImportArrived": "Ton carnet est arrivé",
+    "yearRecapReady": "Ton année sur la board est prête",
     "commentOnSprayWallWithBody": "{{actor}} a commenté ton Spraywall : « {{body}} »",
     "commentOnSprayWall": "{{actor}} a commenté ton Spraywall",
     "commentOnGymWithBody": "{{actor}} a commenté ta salle : « {{body}} »",
@@ -136,7 +137,13 @@
     "boardAccessRequestBody": "{{name}} veut grimper sur ta board",
     "logbookArrivedTitle": "Ton carnet {{brand}} est arrivé",
     "logbookArrivedBody_one": "{{count}} croix importée.",
-    "logbookArrivedBody_other": "{{count}} croix importées."
+    "logbookArrivedBody_other": "{{count}} croix importées.",
+    "yearRecapReadyTitle": "Ton {{year}} sur la board est prêt",
+    "yearRecapReadyBody": "{{sends}} en {{days}}, mois par mois.",
+    "yearRecapSends_one": "{{count}} croix",
+    "yearRecapSends_other": "{{count}} croix",
+    "yearRecapDays_one": "{{count}} jour",
+    "yearRecapDays_other": "{{count}} jours"
   },
   "setupChange": {
     "now": "Maintenant {{setup}}",

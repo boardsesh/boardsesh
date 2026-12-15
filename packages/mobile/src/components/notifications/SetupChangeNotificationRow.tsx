@@ -10,7 +10,8 @@ import { PressableSurface } from '../PressableSurface';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { formatRelativeTime } from '../../lib/format-relative-time';
-import { notificationCopy, notificationIconName } from './notification-copy';
+import { notificationCopy } from './notification-copy';
+import { notificationIconName } from './notification-icon';
 import { formatSetupSummary } from '../report-problem/setup-summary';
 import { canUndoSetupChange, type UndoSetupChange } from './setup-change-notice';
 

@@ -28,6 +28,7 @@
     "boardAccessRequested": "{{actor}} möchte an deinem Board klettern",
     "boardAccessApproved": "{{actor}} hat Ja gesagt: Du kannst jetzt an dem Board klettern",
     "logbookImportArrived": "Dein Routenbuch ist da",
+    "yearRecapReady": "Dein Jahr am Board ist da",
     "commentOnSprayWallWithBody": "{{actor}} hat deine Spraywall kommentiert: „{{body}}“",
     "commentOnSprayWall": "{{actor}} hat deine Spraywall kommentiert",
     "commentOnGymWithBody": "{{actor}} hat deine Halle kommentiert: „{{body}}“",
@@ -136,7 +137,13 @@
     "boardAccessRequestBody": "{{name}} möchte an deinem Board klettern",
     "logbookArrivedTitle": "Dein {{brand}}-Routenbuch ist da",
     "logbookArrivedBody_one": "{{count}} Begehung ist angekommen.",
-    "logbookArrivedBody_other": "{{count}} Begehungen sind angekommen."
+    "logbookArrivedBody_other": "{{count}} Begehungen sind angekommen.",
+    "yearRecapReadyTitle": "Dein {{year}} am Board ist da",
+    "yearRecapReadyBody": "{{sends}} und {{days}}, Monat für Monat.",
+    "yearRecapSends_one": "{{count}} Begehung",
+    "yearRecapSends_other": "{{count}} Begehungen",
+    "yearRecapDays_one": "{{count}} Klettertag",
+    "yearRecapDays_other": "{{count}} Klettertage"
   },
   "setupChange": {
     "now": "Jetzt {{setup}}",
