@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Card } from '../Card';
 import { Text } from '../Text';
-import { Button } from '../Button';
+import { CardActionRow } from '../CardActionRow';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import {
@@ -120,18 +120,24 @@ export function PlaylistPublishNudgeCardView({
               {t('share.nudge.body')}
             </Text>
           </View>
-          <View style={styles.buttonRow}>
-            <Button
-              title={t('share.nudge.makePublic')}
-              size="small"
-              variant="tonal"
-              icon="people"
-              loading={busy}
-              disabled={busy}
-              onPress={onMakePublic}
-            />
-            <Button title={t('share.nudge.notNow')} size="small" variant="text" disabled={busy} onPress={onNotNow} />
-          </View>
+          <CardActionRow
+            primary={{
+              title: t('share.nudge.makePublic'),
+              size: 'small',
+              variant: 'tonal',
+              icon: 'people',
+              loading: busy,
+              disabled: busy,
+              onPress: onMakePublic,
+            }}
+            secondary={{
+              title: t('share.nudge.notNow'),
+              size: 'small',
+              variant: 'text',
+              disabled: busy,
+              onPress: onNotNow,
+            }}
+          />
         </View>
       </Card>
     </View>
@@ -148,10 +154,5 @@ const styles = StyleSheet.create({
   },
   copy: {
     gap: spacing[1],
-  },
-  buttonRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
   },
 });

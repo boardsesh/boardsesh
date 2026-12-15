@@ -27,6 +27,39 @@ action leans `up`, an action leading a shelf's content leans `down` (4 + 4 fits 
 with the header's action wrapped under its title), and an action closing a shelf leans `up`, away
 from the next header's.
 
+## `CardActionRow`
+
+**`CardActionRow`** `{ primary, secondary?, style?, testID? }`: a card's own buttons, at its
+trailing edge, where the thumb rests. `primary` and `secondary` take every `Button` prop except
+`style`, because the row owns the layout. The primary goes last and a quieter action ("Not now",
+"Lighting settings") sits just before it, 8pt apart. Trailing is logical: the row is `flex-end` in
+its own direction, so a right-to-left layout puts the buttons on the left, and no style names a
+side. The row has no outer margin; the card keeps its own spacing above it, and `style` is for that
+margin only.
+
+**The wrap rule.** The buttons stack, each the card's full width with 8pt between them:
+
+- from font scale 1.3, whatever the labels (iOS xxxLarge and every accessibility size; the same
+  step the climb list wraps names at), or
+- when the two labels, measured side by side in the row, are wider than the card (a long German
+  label on a phone).
+
+Stacked, the primary goes on top. HIG Alerts puts the default button "on the trailing side of a row
+or at the top of a stack", and Material's stacked dialog buttons put the confirming action above
+the dismissive one. The row measures again when a label, size, icon or the text size changes, so a
+wider card (landscape, iPad) puts the buttons back side by side.
+
+**Accessibility.** Each button keeps its own label, role and target. iOS floors every `Button` at
+44pt and Compose reserves a 48dp target; in the browser the row raises the 40px Material button to
+44 (a caller's `minHeight` wins). Reading order follows the drawing: the quieter action then the
+primary in the row, the primary first in a stack.
+
+**Scope.** A card's own call to action only. It is not for a form's submit button, a sheet's
+actions (Cancel leading, primary trailing, in the top bar), a list row's accessory or chevron, a
+card's corner ✕, or a whole-card tap with a chevron. An `EmptyState` placard keeps its buttons
+centred under its centred text. `card-actions-use-row.test.ts` fails when a file named for a card,
+banner, prompt, nudge or tip renders a `Button` itself; its allowlist only shrinks.
+
 ## `InsetGroupedList`
 
 **`InsetGroupedList`** `{ children, separatorInset?: 'regular' | 'compact' | 'gutter', testID? }`: the

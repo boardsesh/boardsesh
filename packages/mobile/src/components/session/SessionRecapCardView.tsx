@@ -5,8 +5,8 @@ import { useTypographyStyles, type TypographyScale } from '../../hooks/use-typog
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { AccessibleTextInput as TextInput } from '../AccessibleTextInput';
-import { Button } from '../Button';
 import { Card } from '../Card';
+import { CardActionRow } from '../CardActionRow';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
@@ -69,10 +69,11 @@ export function SessionRecapCardView({
             {t('summary.recapSaveError')}
           </Text>
         ) : null}
-        <View style={styles.actions}>
-          <Button title={tCommon('comment.cancel')} variant="text" onPress={onCancel} />
-          <Button title={tCommon('comment.save')} variant="filled" loading={pending} onPress={onSave} />
-        </View>
+        <CardActionRow
+          primary={{ title: tCommon('comment.save'), variant: 'filled', loading: pending, onPress: onSave }}
+          secondary={{ title: tCommon('comment.cancel'), variant: 'text', onPress: onCancel }}
+          style={styles.actions}
+        />
       </Card>
     );
   }
@@ -136,10 +137,6 @@ const createStyles = (textStyles: TypographyScale) =>
       textAlign: 'right',
     },
     actions: {
-      flexDirection: 'row',
-      justifyContent: 'flex-end',
-      alignItems: 'center',
-      gap: spacing[2],
       marginTop: spacing[1],
     },
     addRow: {

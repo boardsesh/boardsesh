@@ -18,7 +18,7 @@ import { memo, useCallback, useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '../Avatar';
-import { Button } from '../Button';
+import { CardActionRow } from '../CardActionRow';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
@@ -73,6 +73,11 @@ const FACE_SIZE = 24;
 const FACE_CAP = 3;
 const SEPARATOR = ' · ';
 
+/** An empty state's one button, at the card's trailing edge. */
+function EmptyAction({ title, onPress }: { title: string; onPress: () => void }) {
+  return <CardActionRow primary={{ title, variant: 'tonal', size: 'small', onPress }} style={styles.cta} />;
+}
+
 /** The viewer follows nobody. `children` is the fall-through list, under the pitch and its button. */
 export const ClimberLogsFollowNobody = memo(function ClimberLogsFollowNobody({
   onFindClimbers,
@@ -89,9 +94,7 @@ export const ClimberLogsFollowNobody = memo(function ClimberLogsFollowNobody({
       <Text variant="subheadline" color={systemColors.secondaryLabel}>
         {t('mobile.climberLogs.emptyFollowNobodyBody')}
       </Text>
-      <View style={styles.cta}>
-        <Button title={t('mobile.climberLogs.findClimbers')} variant="tonal" size="small" onPress={onFindClimbers} />
-      </View>
+      <EmptyAction title={t('mobile.climberLogs.findClimbers')} onPress={onFindClimbers} />
       {children}
     </View>
   );
@@ -116,11 +119,7 @@ export const ClimberLogsNobodyLogged = memo(function ClimberLogsNobodyLogged({
       <Text variant="subheadline" color={systemColors.secondaryLabel}>
         {t('mobile.climberLogs.emptyNobodyLogged')}
       </Text>
-      {children ?? (
-        <View style={styles.cta}>
-          <Button title={t('mobile.climberLogs.findClimbers')} variant="tonal" size="small" onPress={onFindClimbers} />
-        </View>
-      )}
+      {children ?? <EmptyAction title={t('mobile.climberLogs.findClimbers')} onPress={onFindClimbers} />}
     </View>
   );
 });
@@ -170,9 +169,7 @@ const ClimberLogsBlocked = memo(function ClimberLogsBlocked({
         {/* A failed request or our server being down is not a signal problem. */}
         {resolveClimberLogsBlocked()}
       </Text>
-      <View style={styles.cta}>
-        <Button title={tCommon('mobile.offlineState.retry')} variant="tonal" size="small" onPress={onRetry} />
-      </View>
+      <EmptyAction title={tCommon('mobile.offlineState.retry')} onPress={onRetry} />
     </View>
   );
 });
@@ -556,7 +553,6 @@ const styles = StyleSheet.create({
     gap: spacing[2],
   },
   cta: {
-    alignItems: 'flex-start',
     marginTop: spacing[1],
   },
   rowRule: {

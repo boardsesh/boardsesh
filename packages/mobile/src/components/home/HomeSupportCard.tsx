@@ -16,8 +16,8 @@
 import { useCallback } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../Button';
 import { Card } from '../Card';
+import { CardActionRow } from '../CardActionRow';
 import { ChromeIconButton } from '../ChromeIconButton';
 import { Text } from '../Text';
 import { useToday } from '../../hooks/use-today';
@@ -79,22 +79,23 @@ export function HomeSupportCard() {
         <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.body}>
           {t('mobile.supportAsks.cardBody')}
         </Text>
-        <View style={styles.actions}>
-          <Button
-            testID="home-support-card-once"
-            title={t('mobile.supportAsks.giveOnce')}
-            onPress={giveOnce}
-            variant="text"
-            size="small"
-          />
-          <Button
-            testID="home-support-card-monthly"
-            title={t('mobile.supportAsks.giveMonthly')}
-            onPress={giveMonthly}
-            variant="filled"
-            size="small"
-          />
-        </View>
+        <CardActionRow
+          primary={{
+            testID: 'home-support-card-monthly',
+            title: t('mobile.supportAsks.giveMonthly'),
+            onPress: giveMonthly,
+            variant: 'filled',
+            size: 'small',
+          }}
+          secondary={{
+            testID: 'home-support-card-once',
+            title: t('mobile.supportAsks.giveOnce'),
+            onPress: giveOnce,
+            variant: 'text',
+            size: 'small',
+          }}
+          style={styles.actions}
+        />
       </Card>
     </View>
   );
@@ -117,10 +118,6 @@ const styles = StyleSheet.create({
     marginTop: spacing[1],
   },
   actions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    gap: spacing[2],
     marginTop: spacing[3],
   },
 });

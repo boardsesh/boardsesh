@@ -4,7 +4,7 @@ import { scopedRouter as router } from '../../lib/routing/scoped-navigation';
 import { useTranslation } from 'react-i18next';
 import { ONBOARDING_LINK_EMPTY_DISMISSED_KEY } from '@boardsesh/key-value-storage';
 import { boardTypeLabel } from '@boardsesh/board-constants';
-import { Button } from '../Button';
+import { CardActionRow } from '../CardActionRow';
 import { Icon } from '../Icon';
 import { Text } from '../Text';
 import { useTheme } from '../../providers/theme-provider';
@@ -27,7 +27,6 @@ type BoardLinkPromptProps = {
 /** Owner-only wayfinding; credentials and dismissal must be known before showing it. */
 function BoardLinkPromptComponent({ viewerIsOwner, hasNoSends }: BoardLinkPromptProps) {
   const { t } = useTranslation('you');
-  const { systemColors, brandColors } = useTheme();
 
   // Public profiles must not fetch the viewer's account credentials.
   const eligible = viewerIsOwner && hasNoSends;
@@ -121,6 +120,37 @@ function BoardLinkPromptComponent({ viewerIsOwner, hasNoSends }: BoardLinkPrompt
   const cta = resolveCta();
 
   return (
+    <BoardLinkPromptView
+      title={title}
+      body={body}
+      cta={cta}
+      dismissLabel={t('mobile.boardLink.dismiss')}
+      onOpen={openConnectedApps}
+      onDismiss={dismiss}
+    />
+  );
+}
+
+export type BoardLinkPromptViewProps = {
+  title: string;
+  body: string;
+  cta: string;
+  dismissLabel: string;
+  onOpen: () => void;
+  onDismiss: () => void;
+};
+
+/** The card itself, with its words decided: the prompt above picks them, stories pass them. */
+export const BoardLinkPromptView = memo(function BoardLinkPromptView({
+  title,
+  body,
+  cta,
+  dismissLabel,
+  onOpen,
+  onDismiss,
+}: BoardLinkPromptViewProps) {
+  const { systemColors, brandColors } = useTheme();
+  return (
     <View style={[styles.card, { backgroundColor: systemColors.secondaryBackground }]}>
       <View style={styles.heading}>
         <Icon name="link" size={20} color={brandColors.primary} />
@@ -131,13 +161,14 @@ function BoardLinkPromptComponent({ viewerIsOwner, hasNoSends }: BoardLinkPrompt
       <Text variant="subheadline" color={systemColors.secondaryLabel}>
         {body}
       </Text>
-      <View style={styles.actions}>
-        <Button title={cta} onPress={openConnectedApps} />
-        <Button title={t('mobile.boardLink.dismiss')} variant="text" onPress={dismiss} />
-      </View>
+      <CardActionRow
+        primary={{ title: cta, onPress: onOpen }}
+        secondary={{ title: dismissLabel, variant: 'text', onPress: onDismiss }}
+        style={styles.actions}
+      />
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {
@@ -149,7 +180,7 @@ const styles = StyleSheet.create({
   },
   heading: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   title: { flexShrink: 1 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[2], marginTop: spacing[2] },
+  actions: { marginTop: spacing[2] },
 });
 
 export const BoardLinkPrompt = memo(BoardLinkPromptComponent);

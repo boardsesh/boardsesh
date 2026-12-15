@@ -57,8 +57,10 @@ vi.mock('../../../theme/tokens', () => ({
 
 type RNProps = { children?: ReactNode };
 vi.mock('react-native', () => ({
+  Platform: { OS: 'ios' },
   View: ({ children }: RNProps) => createElement('div', {}, children),
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
+  useWindowDimensions: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }),
 }));
 
 vi.mock('../../Text', () => ({ Text: ({ children }: RNProps) => createElement('span', {}, children) }));

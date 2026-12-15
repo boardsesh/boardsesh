@@ -96,11 +96,22 @@ function isDismissOrCommit(label: string): boolean {
   return DISMISS_OR_COMMIT.some((word) => normalised === word || normalised.startsWith(`${word} `));
 }
 
+/**
+ * CardActionRow takes its buttons as objects, often built above the JSX, so in
+ * a file that renders one every `title: …` property counts, as a `title=` would.
+ */
+function cardActionTitles(code: string): string[] {
+  if (openingTags(code, ['CardActionRow']).length === 0) {
+    return [];
+  }
+  return [...code.matchAll(/\btitle:\s*(t\(\s*['"][^'"]+['"]|['"][^'"]*['"])/g)].map((match) => ` title={${match[1]}}`);
+}
+
 /** The dismiss-or-commit labels on body buttons in one file. */
 function bodyActionLabels(source: string): string[] {
   const code = stripComments(source);
   const namespaces = namespacesOf(code);
-  return openingTags(code, ['Button'])
+  return [...openingTags(code, ['Button']), ...cardActionTitles(code)]
     .map((tag) => buttonLabel(tag.slice(0, LABEL_LIMIT * 4), namespaces))
     .filter((label): label is string => label !== null && isDismissOrCommit(label));
 }
@@ -200,6 +211,13 @@ describe('the body action scanner', () => {
     expect(bodyActionLabels(`<Button title={t('settings:aurora.moonboard.logbookImport.relink.submit')} />`)).toEqual([
       'Connect and copy',
     ]);
+  });
+
+  it("reads a CardActionRow's button objects", () => {
+    expect(bodyActionLabels(`const notNow = { title: 'Not now' };\n<CardActionRow primary={notNow} />`)).toEqual([
+      'Not now',
+    ]);
+    expect(bodyActionLabels(`const row = { title: 'Not now' };\n<List rows={[row]} />`)).toEqual([]);
   });
 
   it('ignores other labels, computed titles and comments', () => {

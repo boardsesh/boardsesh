@@ -20,7 +20,7 @@ import { Icon } from '../Icon';
 import { Card } from '../Card';
 import { StatusPill } from '../StatusPill';
 import { Avatar } from '../Avatar';
-import { Button } from '../Button';
+import { CardActionRow } from '../CardActionRow';
 import { PressableSurface } from '../PressableSurface';
 import { ClimbListThumbnail } from '../ClimbListThumbnail';
 import { ProposalReasonsList } from './ProposalReasonsList';
@@ -307,23 +307,24 @@ export const ModerationProposalCard = memo(function ModerationProposalCard({
         ) : null}
 
         {isOpen && canModerate ? (
-          <View style={styles.moderatorRow}>
-            <Button
-              title={tFeed('proposalCard.approve')}
-              variant="outlined"
-              size="small"
-              onPress={handleApprove}
-              disabled={resolveIsPending || voteIsPending}
-            />
-            <Button
-              title={tFeed('proposalCard.reject')}
-              variant="outlined"
-              size="small"
-              role="destructive"
-              onPress={handleReject}
-              disabled={resolveIsPending || voteIsPending}
-            />
-          </View>
+          <CardActionRow
+            primary={{
+              title: tFeed('proposalCard.approve'),
+              variant: 'outlined',
+              size: 'small',
+              onPress: handleApprove,
+              disabled: resolveIsPending || voteIsPending,
+            }}
+            secondary={{
+              title: tFeed('proposalCard.reject'),
+              variant: 'outlined',
+              size: 'small',
+              role: 'destructive',
+              onPress: handleReject,
+              disabled: resolveIsPending || voteIsPending,
+            }}
+            style={styles.moderatorRow}
+          />
         ) : null}
       </Card>
     </View>
@@ -408,6 +409,6 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.full,
   },
   voteButtonDisabled: { opacity: opacity.disabled },
-  moderatorRow: { flexDirection: 'row', gap: spacing[2], marginTop: spacing[2] },
+  moderatorRow: { marginTop: spacing[2] },
   flex: { flex: 1 },
 });

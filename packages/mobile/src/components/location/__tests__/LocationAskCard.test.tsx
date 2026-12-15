@@ -19,6 +19,7 @@ vi.mock('react-native', () => ({
   View: ({ children, testID }: Children & { testID?: string }) =>
     createElement('div', { 'data-testid': testID }, children),
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
+  useWindowDimensions: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }),
   AppState: {
     addEventListener: (_type: string, listener: (next: string) => void) => {
       appState.listeners.add(listener);
