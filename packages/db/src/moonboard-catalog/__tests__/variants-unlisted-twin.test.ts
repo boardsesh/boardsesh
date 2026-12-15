@@ -1,7 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { catalogClimbUuid, legacyCatalogClimbUuid } from '../catalog-helpers.js';
-import { OWN_ID, OWNED, TWIN, TWIN_ID, facts, problem, stage, variant } from './variant-fixtures.js';
+import {
+  LAYOUT_ID,
+  NO_KICKBOARD,
+  OWN_ID,
+  OWNED,
+  TWIN,
+  TWIN_ID,
+  facts,
+  fingerprintOf,
+  problem,
+  stage,
+  variant,
+} from './variant-fixtures.js';
 
 // A variant an earlier run aliased to its twin, after the twin stopped being
 // listed (its own problem withdrawn, or unlisted by hand). The match index
@@ -45,7 +57,7 @@ for (const aliasNewVariants of [true, false]) {
         assert.deepEqual([counters.inserted, counters.skippedHijacked, counters.skippedDrifted], [0, 1, 0]);
         assert.deepEqual(withdrawnClimbUuids, problems.length === 2 ? [TWIN] : []);
         assert.equal(warnings.length, 1);
-        assert.match(warnings[0], new RegExp(`aliased it to climb ${TWIN} as a method variant`));
+        assert.match(warnings[0], new RegExp(`aliased it as a method variant to climb ${TWIN}`));
       }
     });
   }
@@ -89,4 +101,71 @@ void test('a problem never aliased as a variant still gets its own climb when no
     [OWN_ID],
   );
   assert.deepEqual([counters.inserted, counters.skippedHijacked], [1, 0]);
+});
+
+// The same twin, but the variant's ids reached it through an earlier ordinary
+// merge (import source), so wasAliasedAsVariant does not see them. A run that
+// does not opt in recognises the variant, stages nothing for it, and the twin's
+// withdrawal unlists the twin with those aliases unchanged.
+function stageMergedUnderUnlistedTwin(
+  problems: ReturnType<typeof problem>[],
+  options: { aliasNewVariants: boolean; twinHolds?: string },
+) {
+  const warnings: string[] = [];
+  const staging = stage({
+    problems,
+    existingIndex: new Map(),
+    existingClimbUuids: new Set([TWIN]),
+    canonicalByAlias: new Map([
+      [TWIN, TWIN],
+      [OWN_ID, TWIN],
+      [OLD_ANGLE, TWIN],
+    ]),
+    variantFacts: facts({
+      aliasNewVariants: options.aliasNewVariants,
+      unlistedRows: new Map([
+        [
+          TWIN,
+          { layoutId: LAYOUT_ID, fingerprint: options.twinHolds ?? fingerprintOf(variant()), method: NO_KICKBOARD },
+        ],
+      ]),
+    }),
+    onWarning: (message) => warnings.push(message),
+  });
+  return { ...staging, warnings };
+}
+
+for (const aliasNewVariants of [true, false]) {
+  void test(`a variant merged onto its twin keeps it once the twin is unlisted (opt-in ${aliasNewVariants})`, () => {
+    for (const problems of [[withdrawnTwin, variant()], [variant()], [duplicate, variant()], [variant(), duplicate]]) {
+      const { climbs, aliases, counters, warnings } = stageMergedUnderUnlistedTwin(problems, { aliasNewVariants });
+      const label = problems.map((source) => source.id).join(',');
+      assert.ok(
+        climbs.every((climb) => climb.uuid !== OWN_ID && climb.uuid !== TWIN),
+        `${label}: no climb of its own`,
+      );
+      assert.ok(
+        aliases.every((row) => row.aliasUuid !== OWN_ID && row.aliasUuid !== OLD_ANGLE),
+        `${label}: no alias moves`,
+      );
+      assert.equal(counters.skippedHijacked, 1, label);
+      assert.equal(counters.foldedInBatch, 0, label);
+      assert.match(warnings.join('\n'), new RegExp(`an earlier merge redirected its ids to climb ${TWIN}`));
+    }
+  });
+}
+
+void test('an unlisted climb with other holds, or a problem with no method, still takes the unmatched path', () => {
+  const otherHolds = fingerprintOf(problem({ id: 1, moves: 's~A5~|r~B7~|e~C18~' }));
+  const drifted = stageMergedUnderUnlistedTwin([variant()], { aliasNewVariants: true, twinHolds: otherHolds });
+  const plain = stageMergedUnderUnlistedTwin([variant({ climbMethod: 'Any marked holds' })], {
+    aliasNewVariants: true,
+  });
+  for (const { climbs, counters } of [drifted, plain]) {
+    assert.deepEqual(
+      climbs.map((climb) => climb.uuid),
+      [OWN_ID],
+    );
+    assert.deepEqual([counters.inserted, counters.skippedHijacked], [1, 0]);
+  }
 });

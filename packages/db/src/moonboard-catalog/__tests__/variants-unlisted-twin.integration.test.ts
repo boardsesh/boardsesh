@@ -4,6 +4,7 @@ import type postgres from 'postgres';
 import { catalogClimbUuid } from '../catalog-helpers.js';
 import {
   ID_ALIAS,
+  OWNED,
   TWIN,
   TWIN_ID,
   VARIANT_ID,
@@ -112,6 +113,39 @@ void test(
         assert.deepEqual([next.inserted, next.matched, next.aliasedVariants, next.skippedHijacked], [0, 1, 0, 1]);
         const alias = (await aliasRows(sql)).find((row) => row.alias_uuid === ID_ALIAS);
         assert.deepEqual(alias, variantAlias, `alias writes ${aliasMethodVariants}`);
+      }
+    });
+  },
+);
+
+void test(
+  'a variant an ordinary merge redirected to its twin keeps it after a withdrawal run without alias writes',
+  { skip: !adminUrl },
+  async () => {
+    await withScratchDatabase('unlisted_twin_merged', async (url, sql) => {
+      await importBoard(url, [twin]);
+      // An earlier ordinary merge: the variant's id alias and its 40° legacy alias point at the twin.
+      await sql`INSERT INTO board_climb_aliases (board_type, alias_uuid, canonical_uuid, source)
+      VALUES ('moonboard', ${ID_ALIAS}, ${TWIN}, 'moonboard-catalog-import'),
+             ('moonboard', ${OWNED}, ${TWIN}, 'moonboard-catalog-import')`;
+      const withdrawal = await importBoard(url, [withdrawnTwin, variant], false);
+      assert.deepEqual([withdrawal.aliasedVariants, withdrawal.withdrawnWithClimbs], [1, 1]);
+      const before = { climbs: await climbRows(sql), aliases: await aliasRows(sql) };
+      assert.deepEqual(before.climbs, [[TWIN, false]]);
+      assert.ok(before.aliases.every((row) => row.canonical_uuid === TWIN));
+
+      for (const aliasMethodVariants of [true, false]) {
+        const label = `alias writes ${aliasMethodVariants}`;
+        for (const file of [[withdrawnTwin, variant], [variant]]) {
+          const totals = await importBoard(url, file, aliasMethodVariants);
+          assert.deepEqual(
+            [totals.inserted, totals.matched, totals.aliasedVariants, totals.skippedHijacked],
+            [0, 0, 0, 1],
+            label,
+          );
+          assert.deepEqual(await climbRows(sql), before.climbs, `${label}: no new climb`);
+          assert.deepEqual(await aliasRows(sql), before.aliases, `${label}: no alias moves`);
+        }
       }
     });
   },

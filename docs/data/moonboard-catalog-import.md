@@ -196,6 +196,9 @@ hand. Once the twin is unlisted, the variant's holds match no listed climb. A
 problem an earlier run aliased as a variant is then counted in
 `skippedHijacked` on every run and left alone, so it never gets a climb of its
 own and its ids keep resolving to the twin until someone reconciles it by hand.
+The same holds for a problem with a method whose ids an earlier ordinary merge
+redirected to an unlisted climb with its holds and layout, whatever source
+those aliases carry.
 
 If an earlier run merged a variant onto its twin through an ordinary redirect,
 recovery is only partly automatic. The merge never renamed an existing climb.

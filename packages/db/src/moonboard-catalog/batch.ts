@@ -249,9 +249,9 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
     const angles = ownedClimbAngles(mapped.stats.map((stat) => stat.angle));
 
     // A method variant of the listed twin it matched shares the twin's climb:
-    // at most its aliases are staged, so the twin's own data stays. One an
-    // earlier run aliased keeps its aliases when its twin is no longer listed
-    // and nothing matches (variants.ts).
+    // at most its aliases are staged, so the twin's own data stays. One whose
+    // ids already resolve to its twin keeps them when the twin is no longer
+    // listed and nothing matches (variants.ts).
     const variantStep = resolved.matched
       ? stageMethodVariant({
           problem,
@@ -266,7 +266,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
           aliasByUuid,
           warn,
         })
-      : guardUnmatchedVariant({ problem, angles, canonicalByAlias, facts: args.variantFacts, warn });
+      : guardUnmatchedVariant({ problem, mapped, angles, canonicalByAlias, facts: args.variantFacts, warn });
     if (variantStep) {
       counters[variantStep === 'variant' ? 'aliasedVariants' : 'skippedHijacked']++;
       continue;

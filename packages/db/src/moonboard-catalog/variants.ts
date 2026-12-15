@@ -363,17 +363,24 @@ export function stageMethodVariant(args: {
 
 /**
  * The batch step for a problem whose holds matched no listed climb. Returns
- * `guarded` (the caller counts it as hijacked) when an earlier run aliased it
- * as a method variant: its twin is no longer listed, because the twin's own
- * problem was withdrawn or someone unlisted it, so the match index cannot find
- * the twin and stageMethodVariant never runs. Inserting would give the variant
- * a climb of its own, and folding would put it on another new climb with the
- * same holds. Either way its ids, and the ticks behind them, would move off
- * the twin. Its aliases stay as they are, with or without the opt-in, until
- * someone reconciles the problem by hand. Undefined otherwise.
+ * `guarded` (the caller counts it as hijacked) when the problem's ids already
+ * resolve to a twin that is no longer listed, because the twin's own problem
+ * was withdrawn or someone unlisted it. The match index cannot find that twin,
+ * so stageMethodVariant never runs. Two histories lead here:
+ *  - an earlier run aliased the problem as a method variant (variant source);
+ *  - an earlier ordinary merge redirected its ids to the twin (import source),
+ *    and the problem has a method and the twin's holds. A variant run that
+ *    does not opt in stages nothing for it, so the twin's withdrawal unlists
+ *    the twin and these aliases keep their old source.
+ * Inserting would give the variant a climb of its own, and folding would put
+ * it on another new climb with the same holds. Either way its ids, and the
+ * ticks behind them, would move off the twin. Its aliases stay as they are,
+ * with or without the opt-in, until someone reconciles the problem by hand.
+ * Undefined otherwise.
  */
 export function guardUnmatchedVariant(args: {
   problem: MoonBoardCatalogProblem;
+  mapped: MappedCatalogClimb;
   /** ownedClimbAngles of the problem. */
   angles: readonly number[];
   canonicalByAlias: ReadonlyMap<string, string>;
@@ -381,20 +388,55 @@ export function guardUnmatchedVariant(args: {
   warn: (message: string) => void;
 }): 'guarded' | undefined {
   const { problem, angles, canonicalByAlias, facts } = args;
-  if (!facts || !wasAliasedAsVariant(problem.id, angles, facts)) {
+  if (!facts) {
     return undefined;
   }
-  const targets = new Set(
-    [...problemIds(problem.id, angles)]
-      .filter((uuid) => facts.variantAliasUuids.has(uuid))
-      .map((uuid) => terminalCanonicalUuid(uuid, canonicalByAlias) ?? uuid),
-  );
-  args.warn(
-    `   ⚠️  Skipping problem ${problem.id} ("${problem.name}"): an earlier run aliased it to climb ` +
-      `${[...targets].join(', ')} as a method variant, and its holds no longer match any listed climb. ` +
-      `Importing it would move its ids off that climb. Reconcile it by hand, then re-run this import.`,
-  );
-  return 'guarded';
+  const ownIds = problemIds(problem.id, angles);
+  const terminalOf = (uuid: string) => terminalCanonicalUuid(uuid, canonicalByAlias) ?? uuid;
+  const skip = (twinUuids: Iterable<string>, history: string) => {
+    args.warn(
+      `   ⚠️  Skipping problem ${problem.id} ("${problem.name}"): ${history} climb ${[...new Set(twinUuids)].join(', ')}, ` +
+        `and its holds no longer match any listed climb. Importing it would move its ids off that climb. ` +
+        `Reconcile it by hand, then re-run this import.`,
+    );
+    return 'guarded' as const;
+  };
+  if (wasAliasedAsVariant(problem.id, angles, facts)) {
+    const aliased = [...ownIds].filter((uuid) => facts.variantAliasUuids.has(uuid));
+    return skip(aliased.map(terminalOf), 'an earlier run aliased it as a method variant to');
+  }
+  const unlistedTwins = unlistedTwinsOf({ ...args, ownIds, facts });
+  return unlistedTwins.length > 0 ? skip(unlistedTwins, 'an earlier merge redirected its ids to') : undefined;
+}
+
+/**
+ * The unlisted catalog climbs, outside the problem's own ids, that its ids
+ * already resolve to and that have its layout and holds. Empty when the
+ * problem has no method: only a method variant stages nothing for its twin.
+ */
+function unlistedTwinsOf(args: {
+  mapped: MappedCatalogClimb;
+  ownIds: ReadonlySet<string>;
+  canonicalByAlias: ReadonlyMap<string, string>;
+  facts: CatalogVariantFacts;
+}): string[] {
+  const { mapped, ownIds, canonicalByAlias, facts } = args;
+  if (!getMoonBoardMethod(mapped.characteristics)) {
+    return [];
+  }
+  const isUnlistedTwin = (uuid: string) => {
+    const row = facts.unlistedRows.get(uuid);
+    return (
+      !ownIds.has(uuid) &&
+      row !== undefined &&
+      row.layoutId === mapped.layoutId &&
+      row.fingerprint === mapped.holdFingerprint
+    );
+  };
+  return [...ownIds]
+    .filter((uuid) => canonicalByAlias.has(uuid))
+    .map((uuid) => terminalCanonicalUuid(uuid, canonicalByAlias))
+    .filter((uuid): uuid is string => uuid !== undefined && isUnlistedTwin(uuid));
 }
 
 /**
