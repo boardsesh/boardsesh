@@ -8,6 +8,8 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### New
 
+- Your year on the wall, on Home: in December and January, tap to play your recap. ([#8768](https://github.com/boardsesh/boardsesh/pull/8768))
+  Home shows one notice at a time, so your feed stays near the top.
 - New to Boardsesh? Bring your old Kilter, Tension or MoonBoard logbook before you pick a board. ([#8722](https://github.com/boardsesh/boardsesh/pull/8722))
   Picking your board now has a big button at the bottom of the screen.
 - Card buttons now sit on the right, where your thumb already is ([#8747](https://github.com/boardsesh/boardsesh/pull/8747))
