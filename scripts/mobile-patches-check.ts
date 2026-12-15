@@ -846,10 +846,7 @@ export const RULES: readonly PatchRule[] = [
 ];
 
 /**
- * `patchedDependencies` keys that deliberately have NO rule in {@link RULES},
- * each with the reason. {@link checkPatchInventory} fails on any patched
- * package that is in neither list, so adding a patch forces a decision instead
- * of quietly landing unguarded.
+ * Patch exceptions with reasons; inventory rejects packages absent from RULES and this map.
  */
 export const UNGUARDED_PATCHES: Readonly<Record<string, string>> = {
   'expo-dev-launcher@58.1.0':
@@ -857,6 +854,9 @@ export const UNGUARDED_PATCHES: Readonly<Record<string, string>> = {
     'only reachable through expo-dev-client, so createNodeEnv cannot resolve it from packages/mobile — pnpm does ' +
     "put it in node_modules/.pnpm/node_modules, but that directory is not on packages/mobile's resolution path. " +
     'dev-client-only — it never ships in a store binary.',
+  'react-native-nitro-modules@0.37.0':
+    'MMKV-only peer under the isolated linker; its iOS exception fix is checked in actual release binaries by ' +
+    'scripts/check-ios-libcxx-symbols.ts before simulator launch and TestFlight upload.',
 };
 
 /**

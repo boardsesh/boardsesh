@@ -25,6 +25,7 @@ export interface LibcxxFinding {
 
 export interface LibcxxInspector {
   readMinimumVersion(appPath: string): string;
+  readExecutableName(appPath: string): string;
   listBinaries(appPath: string): Map<string, string>;
   readSymbols(binaryPath: string): string;
 }
@@ -42,16 +43,20 @@ function plistString(appPath: string, key: string): string {
   }).trim();
 }
 
+function appExecutablePath(appPath: string, executableName: string): string {
+  if (!executableName || basename(executableName) !== executableName) {
+    throw new Error(`Invalid CFBundleExecutable in ${appPath}/Info.plist.`);
+  }
+  return join(appPath, executableName);
+}
+
 /** Reuse the embedded-framework walk, adding Swift's root Debug dylib. */
 export function listLibcxxBinaries(
   appPath: string,
   readExecutableName = (path: string) => plistString(path, 'CFBundleExecutable'),
 ): Map<string, string> {
   const executableName = readExecutableName(appPath);
-  if (!executableName || basename(executableName) !== executableName) {
-    throw new Error(`Invalid CFBundleExecutable in ${appPath}/Info.plist.`);
-  }
-  const executable = join(appPath, executableName);
+  const executable = appExecutablePath(appPath, executableName);
   if (!existsSync(executable) || !statSync(executable).isFile()) {
     throw new Error(`App executable is missing: ${executable}.`);
   }
@@ -68,6 +73,7 @@ export function listLibcxxBinaries(
 
 export const libcxxInspector: LibcxxInspector = {
   readMinimumVersion: (appPath) => plistString(appPath, 'MinimumOSVersion'),
+  readExecutableName: (appPath) => plistString(appPath, 'CFBundleExecutable'),
   listBinaries: listLibcxxBinaries,
   readSymbols: (binaryPath) =>
     execFileSync('nm', ['-arch', 'arm64', '-m', '-u', binaryPath], {
@@ -94,15 +100,23 @@ export function checkLibcxxSymbols(appPath: string, inspector: LibcxxInspector =
     return result;
   }
 
+  const executable = appExecutablePath(appPath, inspector.readExecutableName(appPath));
   const binaries = [...new Set(inspector.listBinaries(appPath).values())];
   if (binaries.length === 0) {
     throw new Error(`No native binaries found in ${appPath}.`);
   }
+  if (!binaries.includes(executable)) {
+    throw new Error(`Declared app executable was not inspected: ${executable}.`);
+  }
   for (const binary of binaries) {
     const output = inspector.readSymbols(binary);
+    const importedSymbols = parseNmOutput(output).imports;
+    if (binary === executable && importedSymbols.length === 0) {
+      throw new Error(`No undefined symbols were inspected in the declared app executable: ${executable}.`);
+    }
     // nm exits successfully with empty stdout for import-free images such as
     // Xcode's __preview.dylib. A nonempty, unparseable listing is not evidence.
-    if (output.trim() !== '' && parseNmOutput(output).imports.length === 0) {
+    if (output.trim() !== '' && importedSymbols.length === 0) {
       throw new Error(`Cannot parse undefined symbols in ${binary}.`);
     }
     result.inspectedBinaries += 1;

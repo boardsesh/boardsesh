@@ -1263,5 +1263,5 @@ While the latest stamp is the expired 2.8.4 bump (`c9b7614e1c`) and the app
 version is 2.8.3, coordination compares both fingerprints with the accepted
 2.8.3 stamp (`c83ff447f3`). Recovery uses its existing uploads. The expired
 source cannot rebuild. Build tags retain their reservations. The next native
-change goes through normal version planning. Restore the three brace
-edits and remove the matching lint exception when a native release is intended.
+change goes through normal version planning. The iOS 16/17 launch fix restores
+the three brace edits and removes their lint exception as part of that native release.

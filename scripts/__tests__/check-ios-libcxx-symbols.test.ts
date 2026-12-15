@@ -1,7 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { parse } from 'yaml';
 import { nativeGateDecision } from './helpers/native-gate';
 import {
   checkLibcxxSymbols,
@@ -18,6 +19,7 @@ const ordinaryImport = '                 (undefined) external _NSLog (from Found
 function inspector(overrides: Partial<LibcxxInspector> = {}): LibcxxInspector {
   return {
     readMinimumVersion: () => '16.4',
+    readExecutableName: () => 'Boardsesh',
     listBinaries: () => new Map([['Boardsesh', '/app/Boardsesh']]),
     readSymbols: () => ordinaryImport,
     ...overrides,
@@ -38,6 +40,24 @@ describe('iOS libc++ compatibility', () => {
 
   it('preserves the native-build skip for ordinary mobile JavaScript changes', () => {
     expect(nativeGateDecision('packages/mobile/src/example.ts')).toBe('should_build=false');
+  });
+
+  it('checks the exact TestFlight archive unconditionally before export uploads it', () => {
+    const workflow = parse(
+      readFileSync(join(import.meta.dirname, '../../.github/workflows/ios-testflight-rn.yml'), 'utf8'),
+    ) as { jobs: Record<string, { steps: { name?: string; id?: string; run?: string; if?: string }[] }> };
+    const steps = workflow.jobs['build-and-upload'].steps;
+    const archiveIndex = steps.findIndex((step) => step.run?.includes('xcodebuild archive'));
+    const compatibilityIndex = steps.findIndex((step) => step.name === 'Check older iOS libc++ compatibility');
+    const uploadIndex = steps.findIndex((step) => step.id === 'testflight_upload');
+    expect(archiveIndex).toBeGreaterThanOrEqual(0);
+    expect(compatibilityIndex).toBeGreaterThan(archiveIndex);
+    expect(uploadIndex).toBeGreaterThan(compatibilityIndex);
+    expect(steps[compatibilityIndex].run).toBe(
+      'vp exec tsx scripts/check-ios-libcxx-symbols.ts --app "$ARCHIVE_PATH/Products/Applications/Boardsesh.app"',
+    );
+    expect(steps[compatibilityIndex].if).toBeUndefined();
+    expect(steps[uploadIndex].run).toBe('bundle exec fastlane ios testflight');
   });
 
   it('rejects both strong undefined iOS 18 exception imports', () => {
@@ -107,16 +127,56 @@ describe('iOS libc++ compatibility', () => {
     );
   });
 
-  it('fails closed when the symbol listing proves nothing', () => {
+  it('fails closed when the primary executable symbol listing proves nothing', () => {
     expect(() => checkLibcxxSymbols('/app', inspector({ readSymbols: () => 'nm: no symbols' }))).toThrow(
-      'Cannot parse undefined symbols',
+      'No undefined symbols were inspected in the declared app executable',
     );
   });
 
-  it('allows import-free native images after successful nm inspection', () => {
-    expect(checkLibcxxSymbols('/app', inspector({ readSymbols: () => '' }))).toEqual({
+  it('rejects empty output from the declared primary executable even after helper imports were parsed', () => {
+    expect(() =>
+      checkLibcxxSymbols(
+        '/app',
+        inspector({
+          readExecutableName: () => 'DeclaredExecutable',
+          listBinaries: () =>
+            new Map([
+              ['helper', '/app/__preview.dylib'],
+              ['declared', '/app/DeclaredExecutable'],
+            ]),
+          readSymbols: (binary) => (binary === '/app/DeclaredExecutable' ? '' : ordinaryImport),
+        }),
+      ),
+    ).toThrow('No undefined symbols were inspected in the declared app executable');
+  });
+
+  it('rejects a binary list that omits the declared executable', () => {
+    expect(() =>
+      checkLibcxxSymbols(
+        '/app',
+        inspector({
+          listBinaries: () => new Map([['helper', '/app/__preview.dylib']]),
+        }),
+      ),
+    ).toThrow('Declared app executable was not inspected');
+  });
+
+  it('allows an import-free helper after successfully inspecting the declared executable', () => {
+    expect(
+      checkLibcxxSymbols(
+        '/app',
+        inspector({
+          listBinaries: () =>
+            new Map([
+              ['declared', '/app/Boardsesh'],
+              ['helper', '/app/__preview.dylib'],
+            ]),
+          readSymbols: (binary) => (binary === '/app/Boardsesh' ? ordinaryImport : ''),
+        }),
+      ),
+    ).toEqual({
       minimumVersion: '16.4',
-      inspectedBinaries: 1,
+      inspectedBinaries: 2,
       findings: [],
     });
   });
