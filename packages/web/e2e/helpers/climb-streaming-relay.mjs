@@ -45,16 +45,23 @@ export function createClimbStreamingRelay(upstream = 'http://127.0.0.1:8080') {
         const responseChunks = [];
         response.on('data', (chunk) => responseChunks.push(chunk));
         response.on('end', () => {
-          const timer = setTimeout(
-            () => {
-              current.releasedAt = Date.now();
-              if (!outgoing.destroyed) {
-                outgoing.writeHead(response.statusCode ?? 502, response.headers);
-                outgoing.end(Buffer.concat(responseChunks));
-              }
-            },
-            Math.max(0, current.startedAt + 2000 - Date.now()),
-          );
+          // Node timers run on a monotonic clock and Date.now() on the wall
+          // clock, so one setTimeout can land a millisecond short of the
+          // hold as Date.now() measures it (#8794). Re-arm until it has passed.
+          let timer;
+          const releaseWhenHeld = () => {
+            const remaining = current.startedAt + 2000 - Date.now();
+            if (remaining > 0) {
+              timer = setTimeout(releaseWhenHeld, remaining);
+              return;
+            }
+            current.releasedAt = Date.now();
+            if (!outgoing.destroyed) {
+              outgoing.writeHead(response.statusCode ?? 502, response.headers);
+              outgoing.end(Buffer.concat(responseChunks));
+            }
+          };
+          releaseWhenHeld();
           outgoing.on('close', () => clearTimeout(timer));
         });
       },
