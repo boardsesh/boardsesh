@@ -369,9 +369,10 @@
         "hardest": "Más duro"
       },
       "social": {
-        "crew": "Encuentra a tu crew",
-        "counts": "{{followers}} · {{following}}"
+        "crew": "Encuentra a tu crew"
       },
+      "createdClimbs_one": "{{count}} bloque creado",
+      "createdClimbs_other": "{{count}} bloques creados",
       "weeks": {
         "a11y": "Encadenes por semana en las últimas {{count}} semanas. Semana más activa: {{max}}. Esta semana: {{current}}. {{consistency}}.",
         "consistency": "Has escalado {{active}} de las últimas {{total}} semanas",

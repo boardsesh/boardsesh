@@ -179,7 +179,8 @@ export function FollowButton({
   );
 }
 
-function InstagramLink({ url }: { url: string }) {
+/** Their Instagram, as a chip; also under the name in the one-scroll Profile's hero. */
+export function InstagramLink({ url }: { url: string }) {
   const { t } = useTranslation('you');
   const { systemColors } = useTheme();
   const { showToast } = useToast();

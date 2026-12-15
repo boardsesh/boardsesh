@@ -146,6 +146,7 @@ vi.mock('../../../lib/onboarding/onboarding-storage', () => ({
 vi.mock('../../you/ProfileBetaShelf', () => ({ ProfileBetaShelf: () => null }));
 vi.mock('../../you/ProfilePlaylistsShelf', () => ({ ProfilePlaylistsShelf: () => null }));
 vi.mock('../../you/PublicProfileHeaderBlock', () => ({ FollowButton: () => null }));
+vi.mock('../ProfileCreatedClimbsRow', () => ({ ProfileCreatedClimbsRow: () => null }));
 vi.mock('../ProfileSectionsSheet', () => ({ ProfileSectionsSheet: () => null }));
 vi.mock('../use-profile-scope-menu', () => ({
   useProfileScopeMenu: (input: unknown) => {
@@ -257,6 +258,31 @@ describe('ProfileScreen', () => {
     renderScreen('other');
     await waitFor(() => expect(lastBody().kind).toBe('ready'));
     expect(readyContent().actions.onPlayRecap).toBeUndefined();
+  });
+
+  // What the old tabbed profile offered on someone else's page keeps a way in from the new one.
+  it("opens someone else's followers, following and every session, and offers the climbs they set", async () => {
+    renderScreen('other');
+    await waitFor(() => expect(lastBody().kind).toBe('ready'));
+    const { actions, createdClimbs } = readyContent();
+    actions.onSocialPress('followers');
+    actions.onSocialPress('following');
+    actions.onSeeAllSessions?.();
+    expect(screen.pushed).toEqual([
+      { pathname: '/users/connections', params: { userId: 'climber-1', mode: 'followers' } },
+      { pathname: '/users/connections', params: { userId: 'climber-1', mode: 'following' } },
+      { pathname: '/users/[userId]/sessions', params: { userId: 'climber-1' } },
+    ]);
+    expect(createdClimbs).toBeTruthy();
+  });
+
+  it('opens your own sessions the same way, and has no created-climbs link on your own page', async () => {
+    renderScreen();
+    await waitFor(() => expect(lastBody().kind).toBe('ready'));
+    const { actions, createdClimbs } = readyContent();
+    actions.onSeeAllSessions?.();
+    expect(screen.pushed).toEqual([{ pathname: '/users/[userId]/sessions', params: { userId: 'climber-1' } }]);
+    expect(createdClimbs).toBeUndefined();
   });
 
   it('asks nothing for hidden Logbook and Sessions cards', async () => {

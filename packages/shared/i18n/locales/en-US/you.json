@@ -369,9 +369,10 @@
         "hardest": "Hardest"
       },
       "social": {
-        "crew": "Find your crew",
-        "counts": "{{followers}} · {{following}}"
+        "crew": "Find your crew"
       },
+      "createdClimbs_one": "{{count}} climb created",
+      "createdClimbs_other": "{{count}} climbs created",
       "weeks": {
         "a11y": "Sends per week over the last {{count}} weeks. Busiest week: {{max}}. This week: {{current}}. {{consistency}}.",
         "consistency": "Climbed {{active}} of the last {{total}} weeks",

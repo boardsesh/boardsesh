@@ -29,6 +29,7 @@ import { ProfileBetaShelf } from '../you/ProfileBetaShelf';
 import { ProfilePlaylistsShelf } from '../you/ProfilePlaylistsShelf';
 import { FollowButton } from '../you/PublicProfileHeaderBlock';
 import { selectionFromRequest } from './profile-scope-menu';
+import { ProfileCreatedClimbsRow } from './ProfileCreatedClimbsRow';
 import { ProfileScreenView, type ProfileScreenBody } from './ProfileScreenView';
 import { ProfileSectionsSheet } from './ProfileSectionsSheet';
 import type { ProfileSummaryActions, ProfileSummaryShelves } from './ProfileSummaryContent';
@@ -170,12 +171,13 @@ export const ProfileScreen = memo(function ProfileScreen({
 
   const actions = useMemo<ProfileSummaryActions>(
     () => ({
-      onSocialPress: () => {
+      onSocialPress: (list) => {
         trackProfileSectionTapped('social', mode);
-        if (followers === 0 && following === 0) {
+        // "Find your crew" is your own page's line only; someone else's counts always open their lists.
+        if (isSelf && followers === 0 && following === 0) {
           router.push('/users/search');
         } else if (userId) {
-          router.push({ pathname: '/users/connections', params: { userId, mode: 'followers' } });
+          router.push({ pathname: '/users/connections', params: { userId, mode: list } });
         }
       },
       onOpenTopSend: openTopSend,
@@ -183,12 +185,13 @@ export const ProfileScreen = memo(function ProfileScreen({
       onSeeAllGrades: () => openDetail('grades'),
       onSeeAllDays: () => openDetail('climbing-days'),
       onSeeAllMonths: () => openDetail('months'),
-      // The full Logbook and Sessions sit on pushed screens in this tab's stack.
+      // The full Logbook and Sessions sit on pushed screens in the stack this profile is in.
       onSeeAllLogbook: userId ? () => openLogbook('profile_card') : undefined,
-      onSeeAllSessions: isSelf
+      onSeeAllSessions: userId
         ? () => {
             trackProfileSectionTapped('sessions', mode);
-            router.push('/profile/sessions');
+            // Pushed in the stack this profile is in, so Back returns here from any tab.
+            router.push({ pathname: '/users/[userId]/sessions', params: { userId } });
           }
         : undefined,
       onOpenSession: (sessionId: string) => {
@@ -216,6 +219,12 @@ export const ProfileScreen = memo(function ProfileScreen({
     [userId],
   );
 
+  // Where your own page has Edit sections: the climbs they set, hidden when they set none.
+  const createdClimbs = useMemo(
+    () => (!isSelf && userId ? <ProfileCreatedClimbsRow userId={userId} /> : undefined),
+    [isSelf, userId],
+  );
+
   const profile = publicProfile.data;
   const identity = useMemo(
     () =>
@@ -223,6 +232,7 @@ export const ProfileScreen = memo(function ProfileScreen({
         ? {
             name: profile.displayName || t('mobile.unknownName'),
             avatarUri: profile.avatarUrl,
+            instagramUrl: profile.instagramUrl,
             action:
               currentUserId && currentUserId !== profile.id ? (
                 <FollowButton
@@ -277,6 +287,7 @@ export const ProfileScreen = memo(function ProfileScreen({
           sessions,
           importHint: importHint.importHint,
           shelves,
+          createdClimbs,
           actions,
           scrollEdgeProps: scrollEdge?.listProps,
           onScroll,
@@ -313,6 +324,7 @@ export const ProfileScreen = memo(function ProfileScreen({
     sessions,
     importHint.importHint,
     shelves,
+    createdClimbs,
     actions,
     scrollEdge,
     onScroll,

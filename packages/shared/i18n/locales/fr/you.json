@@ -369,9 +369,10 @@
         "hardest": "La plus dure"
       },
       "social": {
-        "crew": "Trouve ton crew",
-        "counts": "{{followers}} · {{following}}"
+        "crew": "Trouve ton crew"
       },
+      "createdClimbs_one": "{{count}} bloc créé",
+      "createdClimbs_other": "{{count}} blocs créés",
       "weeks": {
         "a11y": "Croix par semaine sur les {{count}} dernières semaines. Semaine la plus chargée : {{max}}. Cette semaine : {{current}}. {{consistency}}.",
         "consistency": "Tu as grimpé {{active}} semaines sur les {{total}} dernières",

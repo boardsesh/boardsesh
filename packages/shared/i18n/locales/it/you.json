@@ -369,9 +369,10 @@
         "hardest": "Più dura"
       },
       "social": {
-        "crew": "Trova la tua crew",
-        "counts": "{{followers}} · {{following}}"
+        "crew": "Trova la tua crew"
       },
+      "createdClimbs_one": "{{count}} blocco creato",
+      "createdClimbs_other": "{{count}} blocchi creati",
       "weeks": {
         "a11y": "Ripetizioni a settimana nelle ultime {{count}} settimane. Settimana più piena: {{max}}. Questa settimana: {{current}}. {{consistency}}.",
         "consistency": "Hai arrampicato {{active}} delle ultime {{total}} settimane",
