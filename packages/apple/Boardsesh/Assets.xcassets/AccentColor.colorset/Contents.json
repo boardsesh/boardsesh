@@ -1,0 +1,7 @@
+{
+  "colors": [
+    {"idiom":"universal","color":{"color-space":"srgb","components":{"red":"0.365","green":"0.22","blue":"0.84","alpha":"1.0"}}},
+    {"idiom":"universal","appearances":[{"appearance":"luminosity","value":"dark"}],"color":{"color-space":"srgb","components":{"red":"0.63","green":"0.56","blue":"1.0","alpha":"1.0"}}}
+  ],
+  "info":{"author":"xcode","version":1}
+}
