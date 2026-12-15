@@ -47,6 +47,7 @@ export type CatalogRunCounters = {
   skippedAmbiguous: number;
   skippedDrifted: number;
   skippedHijacked: number;
+  aliasedVariants: number;
   foldedInBatch: number;
   sharedClimbInBatch: number;
   withdrawn: number;
@@ -66,6 +67,7 @@ export function zeroCatalogRunCounters(): CatalogRunCounters {
     skippedAmbiguous: 0,
     skippedDrifted: 0,
     skippedHijacked: 0,
+    aliasedVariants: 0,
     foldedInBatch: 0,
     sharedClimbInBatch: 0,
     withdrawn: 0,
