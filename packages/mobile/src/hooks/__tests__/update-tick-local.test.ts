@@ -2,6 +2,8 @@ import { it, expect, vi } from 'vitest';
 import { db, notifyOutboxChangedMock } from './offline-mutation-fixture';
 import { readActivityTicksLocal } from '../../db/queries/get-activity-ticks-local';
 import {
+  drainMutationQueue,
+  getDeadLetters,
   markUserDataComplete,
   peekPending,
   retryDeadLetter,
@@ -157,9 +159,10 @@ it('requires retry before correction so the older edit chain cannot overwrite it
   await edit('First');
   await edit('Second');
   const [root] = await peekPending(db);
-  await db.runAsync("UPDATE pending_mutations SET status='dead_letter', last_error='Server unavailable' WHERE id=?", [
-    root.id,
-  ]);
+  await db.runAsync(
+    "UPDATE pending_mutations SET status='dead_letter', retry_count=max_retries, last_error='Server unavailable' WHERE id=?",
+    [root.id],
+  );
   expect(await hasPendingTickWrite(db, 'old')).toBe(true);
   await expect(edit('Correction')).rejects.toThrow('Retry the rejected tick');
   expect(await db.getFirstAsync('SELECT comment FROM boardsesh_ticks')).toEqual({ comment: 'Second' });
@@ -174,4 +177,72 @@ it('requires retry before correction so the older edit chain cannot overwrite it
   await retryDeadLetter(db, root.id);
   expect(await peekPending(db)).toEqual([]);
   expect(await db.getFirstAsync('SELECT comment FROM boardsesh_ticks')).toEqual({ comment: 'Correction' });
+});
+
+it.each(['TICK_BOARD_UNAVAILABLE', 'TICK_BOARD_INCOMPATIBLE'])(
+  'corrects %s in place and preserves dependent votes',
+  async (code) => {
+    await seed();
+    const edit = (input: Parameters<typeof updateTickLocal>[2]['input']) =>
+      updateTickLocal(db, 'owner', { uuid: 'old', input });
+    await edit({ boardUuid: 'wrong-wall', comment: 'First', quality: 5, qualityEdited: true, opinionAt: now });
+    const childAt = '2026-11-02T00:01:00Z';
+    await edit({ comment: 'Second', difficulty: 20, difficultyEdited: true, opinionAt: childAt });
+    const [root] = await peekPending(db);
+    const error = Object.assign(new Error('Invalid board'), {
+      response: { status: 200, errors: [{ extensions: { code } }] },
+    });
+    const fetch = vi.fn().mockRejectedValueOnce(error).mockResolvedValue({});
+    const drain = () =>
+      drainMutationQueue(db, { invalidateQueries: vi.fn() }, fetch, {
+        getSignedInUserId: async () => 'owner',
+        isOnline: () => true,
+        onMutationDeadLettered: vi.fn(),
+      });
+    await drain();
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(await getDeadLetters(db)).toMatchObject([
+      { id: root.id, retry_count: 0 },
+      { last_error: 'BLOCKED_TICK_EDIT' },
+    ]);
+    await runMigrations(db);
+    await expect(edit({ qualityEdited: false, quality: 1 })).rejects.toThrow('Retry the rejected tick');
+    expect(await peekPending(db)).toEqual([]);
+    const correctionAt = '2026-11-02T00:02:00Z';
+    await edit({ boardUuid: null, comment: 'Corrected', qualityEdited: false, quality: 1, opinionAt: correctionAt });
+    const [revived] = await peekPending(db);
+    expect(revived.id).toBe(root.id);
+    expect(JSON.parse(revived.payload)).toMatchObject({
+      boardUuid: null,
+      quality: 5,
+      qualityEdited: true,
+      opinionAt: now,
+    });
+    await drain();
+    expect(fetch.mock.calls.map(([, variables]) => variables.input)).toMatchObject([
+      { boardUuid: 'wrong-wall' },
+      { boardUuid: null, quality: 5, qualityEdited: true, opinionAt: now },
+      { comment: 'Second', difficulty: 20, difficultyEdited: true, opinionAt: childAt },
+      { comment: 'Corrected', boardUuid: null, opinionAt: correctionAt },
+    ]);
+    await retryDeadLetter(db, root.id);
+    expect(await peekPending(db)).toEqual([]);
+    expect(await getDeadLetters(db)).toEqual([]);
+    expect(await db.getFirstAsync('SELECT comment FROM boardsesh_ticks')).toEqual({ comment: 'Corrected' });
+  },
+);
+
+it('does not move rejected votes when correcting the status and angle', async () => {
+  await seed();
+  await updateTickLocal(db, 'owner', {
+    uuid: 'old',
+    input: { angle: 30, status: 'attempt', difficulty: 19, difficultyEdited: true },
+  });
+  await db.execAsync("UPDATE pending_mutations SET status='dead_letter', last_error='BAD_USER_INPUT'");
+  await updateTickLocal(db, 'owner', { uuid: 'old', input: { angle: 40, status: 'send', difficultyEdited: false } });
+  const [root] = await peekPending(db);
+  expect(JSON.parse(root.payload)).toMatchObject({ angle: 40, status: 'send', difficultyEdited: false });
+  expect(JSON.parse(root.payload)).not.toHaveProperty('vacatedAngle');
+  expect(await readClimbOpinionLocal(db, 'owner', { ...key, angle: 30 })).toBeNull();
+  expect(await readClimbOpinionLocal(db, 'owner', key)).toMatchObject({ difficulty: 22 });
 });

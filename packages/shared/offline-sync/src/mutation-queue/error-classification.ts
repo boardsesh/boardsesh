@@ -463,12 +463,12 @@ export const PERMANENT_GRAPHQL_ERROR_CODES: ReadonlySet<string> = new Set([
   'GRAPHQL_VALIDATION_FAILED',
   'BAD_REQUEST',
   'FORBIDDEN',
-  // `saveTick` answers this for a spray tick naming a climb that does not exist
-  // or sits on a wall the climber cannot see (#6032). Spray climbs are created
-  // server-side and never queued by the outbox, so a replay that used to find
-  // the climb (hard-deleted since — `deleteDraftClimb`, account deletion) can
-  // never succeed on any retry. Without this entry the row would burn all ten
-  // FIFO-blocking attempts before landing in the same dead letter.
+  // updateTick needs the climber to change or clear this board assignment.
+  'TICK_BOARD_INCOMPATIBLE',
+  'TICK_BOARD_UNAVAILABLE',
+  // `saveTick` rejects a missing or inaccessible spray climb (#6032).
+  // Spray climbs are created server-side, so retrying a hard-deleted
+  // climb would only block later writes for all ten attempts.
   // `addFavorite` and `addClimbToPlaylist` answer it too for a spray climb its
   // setter has deleted since the write was queued (`deleteClimb`, #5960); the
   // drainer settles those as acknowledged first (`isClimbReferenceToDeletedClimb`).
