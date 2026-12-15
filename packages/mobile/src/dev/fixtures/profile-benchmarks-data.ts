@@ -3,13 +3,13 @@
 // (6b) and 19 (6b+) as V4: a benchmark list has no "V4+" row.
 import type { ProfileBenchmarksData } from '@boardsesh/graphql/operations';
 
-type Setup = NonNullable<ProfileBenchmarksData['setup']>;
+export type Setup = NonNullable<ProfileBenchmarksData['setup']>;
 type Grade = ProfileBenchmarksData['grades'][number];
 
 /** [difficulty id, done, total, completedOn] */
-type GradeSpec = readonly [number, number, number, string | null];
+export type GradeSpec = readonly [number, number, number, string | null];
 
-function setupOf(boardType: string, layoutId: number, angle: number, done: number, total: number): Setup {
+export function setupOf(boardType: string, layoutId: number, angle: number, done: number, total: number): Setup {
   return {
     boardType,
     layoutId,
@@ -20,10 +20,15 @@ function setupOf(boardType: string, layoutId: number, angle: number, done: numbe
     done,
     total,
     firstSendsInPeriod: 0,
+    completedGradesInPeriod: [],
   };
 }
 
-function answerOf(setup: Setup | null, setups: readonly Setup[], specs: readonly GradeSpec[]): ProfileBenchmarksData {
+export function answerOf(
+  setup: Setup | null,
+  setups: readonly Setup[],
+  specs: readonly GradeSpec[],
+): ProfileBenchmarksData {
   const grades: Grade[] = specs.map(([difficulty, done, total, completedOn]) => ({
     difficulty,
     done,

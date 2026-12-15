@@ -3,6 +3,7 @@ import type { GradePyramidRow } from './grade-pyramid';
 import { monthOfDate } from './month-bucket';
 import type { ProfileMonthEntry } from './month-series';
 import type { ProfileRecap } from './recap';
+import { buildRecapBenchmarks, type RecapBenchmarks, type RecapBenchmarksInput } from './recap-benchmarks';
 import { buildRecapWeeks, busiestRecapDay, type RecapBusiestDay, type RecapWeek } from './recap-weeks';
 import type { ResolvedProfileScope } from './scope';
 import type { ProfileTopSend } from './top-sends';
@@ -11,6 +12,12 @@ import type { ProfileTopSend } from './top-sends';
 // recap, so the pages can never disagree with each other. Volume and
 // consistency lead; the grade is one page, a fact about where the sends sit,
 // never progress. There is no page of one tile per send.
+
+/**
+ * The benchmarks the climber first sent in the story's month or year, in both
+ * stories: the count, the grades finished, three of the climbs.
+ */
+export type RecapBenchmarksPage = { kind: 'benchmarks' } & RecapBenchmarks;
 
 /** The month's days for a calendar or a strip of days: which were climbed, and where today is. */
 export type RecapMonthDays = {
@@ -32,6 +39,7 @@ export type RecapPage =
   | { kind: 'topClimb'; climb: ProfileTopSend }
   /** Where the sends sit: the pyramid, the flashes and the hardest send as a plain fact. */
   | { kind: 'grades'; rows: GradePyramidRow[]; flashes: number; hardest: ProfileGradeRef | null }
+  | RecapBenchmarksPage
   /**
    * The closing page: the numbers the share card draws, short month or full.
    * The card filters by board type only, so a recap narrowed to one layout is
@@ -79,16 +87,22 @@ function monthDaysOf(recap: ProfileRecap, summary: RecapPagesSummary, today: str
 }
 
 /**
- * A full recap: sends, sessions, weeks, top climb, grades, share. A short one
- * (under RECAP_MIN_SENDS sends) is the same month without the weeks, whose bars
- * say little about a handful of sends: sends, sessions, top climb, grades,
- * share. A page with nothing to show is dropped: no grades page when every send
- * is ungraded, nor for a single graded send, where "most of your sends" would
- * describe one climb the top climb page already shows. No recap, no pages.
- * `today` is the viewer's local date (`YYYY-MM-DD`): in a month still running,
- * the weeks and days after it are drawn as still to come.
+ * A full recap: sends, sessions, weeks, top climb, grades, benchmarks, share. A
+ * short one (under RECAP_MIN_SENDS sends) is the same month without the weeks,
+ * whose bars say little about a handful of sends. A page with nothing to show is
+ * dropped: no grades page when every send is ungraded, nor for a single graded
+ * send, where "most of your sends" would describe one climb the top climb page
+ * already shows; no benchmarks page without a benchmark first sent in the month
+ * (`benchmarks` is the month's `profileBenchmarks` answer, null when it never
+ * came). No recap, no pages. `today` is the viewer's local date (`YYYY-MM-DD`):
+ * in a month still running, the weeks and days after it are drawn as still to come.
  */
-export function buildRecapPages(recap: ProfileRecap | null, summary: RecapPagesSummary, today: string): RecapPage[] {
+export function buildRecapPages(
+  recap: ProfileRecap | null,
+  summary: RecapPagesSummary,
+  today: string,
+  benchmarks: RecapBenchmarksInput | null = null,
+): RecapPage[] {
   if (!recap || recap.totals.sends === 0) {
     return [];
   }
@@ -111,6 +125,10 @@ export function buildRecapPages(recap: ProfileRecap | null, summary: RecapPagesS
   }
   if (recap.grades.reduce((graded, row) => graded + row.sends, 0) > 1) {
     pages.push({ kind: 'grades', rows: recap.grades, flashes: totals.flashes, hardest: totals.hardest });
+  }
+  const benchmarksPage = buildRecapBenchmarks(benchmarks, { kind: 'month', month });
+  if (benchmarksPage) {
+    pages.push({ kind: 'benchmarks', ...benchmarksPage });
   }
   pages.push({
     kind: 'share',

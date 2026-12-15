@@ -19742,6 +19742,7 @@ export type ProfileBenchmarkSetupFieldsFragment = {
   done: number;
   total: number;
   firstSendsInPeriod: number;
+  completedGradesInPeriod: Array<number>;
 };
 
 export type ProfileBenchmarkGradeFieldsFragment = {
@@ -19773,6 +19774,7 @@ export type GetProfileBenchmarksQuery = {
       done: number;
       total: number;
       firstSendsInPeriod: number;
+      completedGradesInPeriod: Array<number>;
     } | null;
     setups: Array<{
       __typename?: 'ProfileBenchmarkSetup';
@@ -19785,6 +19787,7 @@ export type GetProfileBenchmarksQuery = {
       done: number;
       total: number;
       firstSendsInPeriod: number;
+      completedGradesInPeriod: Array<number>;
     }>;
     grades: Array<{
       __typename?: 'ProfileBenchmarkGrade';
@@ -22423,6 +22426,7 @@ export const ProfileBenchmarkSetupFieldsFragmentDoc = {
           { kind: 'Field', name: { kind: 'Name', value: 'done' } },
           { kind: 'Field', name: { kind: 'Name', value: 'total' } },
           { kind: 'Field', name: { kind: 'Name', value: 'firstSendsInPeriod' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'completedGradesInPeriod' } },
         ],
       },
     },
@@ -30989,6 +30993,7 @@ export const GetProfileBenchmarksDocument = {
           { kind: 'Field', name: { kind: 'Name', value: 'done' } },
           { kind: 'Field', name: { kind: 'Name', value: 'total' } },
           { kind: 'Field', name: { kind: 'Name', value: 'firstSendsInPeriod' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'completedGradesInPeriod' } },
         ],
       },
     },

@@ -13,6 +13,7 @@ import {
   PROFILE_STORY_TODAY,
   shortMonthFacts,
 } from '../../../../dev/fixtures/profile-summary-facts';
+import { RECAP_BENCHMARKS_TENSION_DECEMBER } from '../../../../dev/fixtures/profile-recap-benchmarks-data';
 import { establishedYearFacts, runningMarchFacts } from '../../../../dev/fixtures/profile-year-recap-facts';
 
 type HostProps = Record<string, unknown> & { children?: ReactNode };
@@ -234,6 +235,29 @@ describe('RecapPlayerView', () => {
     fireAction('next');
     fireAction('next');
     expect(pageValue()).toContain('mobile.profileSummary.recap.weekUpcomingA11y');
+  });
+
+  it('draws the benchmarks page between the grades and the closing page, read as one sentence', () => {
+    const facts = establishedFacts();
+    const summary = buildProfileSummary({
+      facts,
+      scope: { period: 'month' },
+      timeZone: 'UTC',
+      now: PROFILE_STORY_NOW,
+      perspective: 'self',
+    });
+    const benchmarks = { facts: RECAP_BENCHMARKS_TENSION_DECEMBER, gradeFormat: 'v-grade' } as const;
+    const pages = buildRecapPages(summary.recap, summary, PROFILE_STORY_TODAY, benchmarks);
+    expect(pages.map((page) => page.kind).slice(-3)).toEqual(['grades', 'benchmarks', 'share']);
+
+    const values = walk(pages, true);
+    expect(values[5]).toContain('mobile.profileSummary.recap.benchmarksMonthBenchmark {"count":2');
+    expect(values[5]).toContain('Slate Ladder');
+    expect(values[5]).toContain('mobile.profileSummary.recap.benchmarksOverall');
+    fireAction('previous');
+    expect(pageValue()).toContain('"index":6');
+    const headline = 'mobile.profileSummary.recap.benchmarksMonthBenchmark {"count":2,"month":"month:2026-12"}';
+    expect(screen.getByText(headline)).toBeTruthy();
   });
 
   it('goes back with the previous action', () => {

@@ -146,7 +146,8 @@ function prepareSends(input: BuildProfileBenchmarksInput, timeZone: string): Map
   return firsts;
 }
 
-function inPeriod(date: string, period: BenchmarkPeriod | null): boolean {
+/** Whether a local date (`YYYY-MM-DD`) falls in the recap's month or year. Never without a period. */
+export function isDateInBenchmarkPeriod(date: string, period: BenchmarkPeriod | null): boolean {
   if (!period) {
     return false;
   }
@@ -188,7 +189,7 @@ function gradeRowsOf(entries: readonly BenchmarkListEntry[], sent: readonly Prep
 
 function completedGradesIn(grades: readonly BenchmarkGradeRow[], period: BenchmarkPeriod): number[] {
   return grades
-    .filter((row) => row.completedOn !== null && inPeriod(row.completedOn, period))
+    .filter((row) => row.completedOn !== null && isDateInBenchmarkPeriod(row.completedOn, period))
     .map((row) => row.difficulty);
 }
 
@@ -220,7 +221,7 @@ function countSetup(
     return null;
   }
   const entries = [...counted.values()];
-  const sentInPeriod = sent.filter((prepared) => inPeriod(prepared.date, input.period));
+  const sentInPeriod = sent.filter((prepared) => isDateInBenchmarkPeriod(prepared.date, input.period));
   // A grade's completedOn is one of its first sends' dates, so a setup with no
   // first send in the period completed no grade in it and skips the rows.
   const grades = input.period && sentInPeriod.length > 0 ? gradeRowsOf(entries, sent) : null;
