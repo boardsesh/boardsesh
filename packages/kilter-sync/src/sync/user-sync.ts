@@ -20,6 +20,7 @@ import {
   myPlaylistOwnerEdge,
   selectUpstreamPlaylistOwners,
   selectDeletedUpstreamPlaylistIds,
+  selectDeletedUpstreamTickIds,
   acquireUpstreamPlaylistLock,
   acquireUserTickMutationLock,
   isSyncFenceError,
@@ -725,18 +726,10 @@ function kilterPayloadDiffers(incoming: LogTickFields, stored: ExistingKilterTic
 }
 
 /**
- * Apply a batch of `logs` ops in three round trips:
- *   1. Single SELECT to find existing ticks by kilter_id (the
- *      idempotent re-sync case).
- *   2. Single SELECT to find Boardsesh-originated ticks matching the
- *      natural key for rows not found in step 1.
- *   3. Bulk UPDATE for hits (steps 1+2) + bulk INSERT for misses.
- *
- * Replaces the previous 1-3 SELECTs + 1 INSERT/UPDATE per row, which
- * was O(N) round trips inside one transaction and dominated phase time
- * at thousands of pending logs.
- *
- * Per-row REMOVE ops fall through to a single bulk DELETE.
+ * Soft-detach REMOVEs and discard PUTs the climber deleted in Boardsesh.
+ * For surviving logs, first match by Kilter ID, then by natural key for the
+ * misses. Batch the reads and writes so a full snapshot costs a fixed number
+ * of round trips per flush.
  */
 export async function applyLogs(
   tx: DrizzleDb,
@@ -766,43 +759,31 @@ export async function applyLogs(
   };
 
   const removeIds: string[] = [];
-  const puts: PowerSyncOp[] = [];
+  // PowerSync sends multiple PUTs for an edited log in ascending op_id
+  // order. Keep the last one to avoid a duplicate kilter_id in one INSERT.
+  const puts = new Map<string, RawLog>();
   for (const op of ops) {
     if (op.op === 'REMOVE') {
-      // PowerSync REMOVE ops carry no `data`, only `object_id`. For the
-      // `logs` object_type that object_id IS the row's primary key,
-      // `log_uuid` — the same value PUT ops carry as `op.data.log_uuid` and
-      // that we write into `kilter_id`. So matching the soft-detach below on
-      // `kilter_id IN (object_ids)` is correct. This equivalence
-      // (object_id === data.log_uuid) is the one PowerSync-protocol
-      // assumption the dedup + insert paths also rely on; if it ever broke,
-      // REMOVE matching and the dedup key would silently drift.
+      // A logs REMOVE carries no data. Its object_id is the same log_uuid
+      // that a PUT carries in data and that we store as kilter_id.
       removeIds.push(op.object_id);
     } else if (op.op === 'PUT' && op.data) {
-      puts.push(op);
+      const raw = op.data as RawLog;
+      puts.set(raw.log_uuid, raw);
     }
   }
 
   if (removeIds.length > 0) {
-    // Kilter signals deletion by sending REMOVE for the log_uuid. We
-    // SOFT-detach the matching boardsesh_ticks rows: clear the Kilter
-    // surrogate keys but keep the row itself.
-    //
-    // Why not hard-delete: PowerSync re-delivers full snapshots on
-    // reconnect or schema migration, and during that re-delivery it
-    // sends REMOVE before PUT for every row. A hard DELETE here would
-    // wipe Boardsesh-side state (status promoted attempt→send,
-    // notes, party-session links, computed fields) even though the row
-    // is about to be re-inserted milliseconds later. The natural-key
-    // adoption path below will re-claim the row and stamp a fresh
-    // kilter_id back onto it on the subsequent PUT. Net effect for a
-    // *real* Kilter-side delete: kilter_id NULL'd; the row stays
-    // detached but visible in Boardsesh, which is the safer default
-    // until we have a separate "user explicitly deleted on Kilter"
-    // signal we can trust.
+    // A snapshot replay sends REMOVE before PUT even for live logs.
+    // Detach instead of deleting so local notes, session links and edits
+    // survive re-adoption. A true upstream deletion leaves the entry visible
+    // but excluded from push-back and community stats.
     const removed = await tx
       .update(boardseshTicks)
       .set({
+        // REMOVE and PUT can land in separate flushes. If the climber deletes
+        // the tick between them, deleteTick still needs the old log UUID.
+        kilterDetachedId: boardseshTicks.kilterId,
         kilterId: null,
         kilterType: null,
         kilterSyncedAt: null,
@@ -824,34 +805,23 @@ export async function applyLogs(
     }
   }
 
-  if (puts.length === 0) {
+  // Read under the same user lock as deleteTick, once per flush. Filtering
+  // before either match also prevents a deleted log from claiming a new tick
+  // at the same climb, angle and time, or warning about a foreign owner.
+  if (puts.size > 0) {
+    const deletedIds = await selectDeletedUpstreamTickIds(tx, userId, KILTER_BOARD_TYPE, 'kilter', [...puts.keys()]);
+    for (const deletedId of deletedIds) {
+      puts.delete(deletedId);
+    }
+  }
+  if (puts.size === 0) {
     await recompute(tx, [...touchedKeys.values()]);
     return;
   }
 
-  // PowerSync's oplog can carry MORE THAN ONE op for the same row
-  // (object_id = log_uuid) within a single snapshot — an edited or
-  // re-logged climb surfaces as several PUTs with ascending op_id. The
-  // reference PowerSync client collapses these into a local table keyed by
-  // id; our hand-rolled stream (api/powersync-client.ts) forwards every op
-  // verbatim, so we dedupe here. Keyed by log_uuid, last-op-wins (later
-  // op_id = freshest state, and logs ride a single bucket so buffer order
-  // is op_id order). applyClimbRatings now does the same on
-  // climb_rating_uuid — it used to dedupe only the CONFLICT key, which is
-  // exactly how a duplicate kilter_id reached its INSERT and wedged the user
-  // sync. Without this, two PUTs for the same log_uuid both
-  // reach the INSERT below carrying the same kilter_id and violate the
-  // GLOBAL boardsesh_ticks_kilter_id_unique index, aborting the flush.
-  const dedupedPutsByLogUuid = new Map<string, PowerSyncOp>();
-  for (const op of puts) {
-    dedupedPutsByLogUuid.set((op.data as RawLog).log_uuid, op);
-  }
-  const dedupedPuts = Array.from(dedupedPutsByLogUuid.values());
-
   const now = new Date().toISOString();
   const normalised: NormalisedLog[] = [];
-  for (const op of dedupedPuts) {
-    const raw = op.data as RawLog;
+  for (const raw of puts.values()) {
     const canonical = await resolveCanonicalClimbUuid(tx, KILTER_BOARD_TYPE, raw.climb_uuid, aliasCache);
     normalised.push({ raw, canonical, fields: buildLogTickFields(raw, canonical, now) });
   }
@@ -871,14 +841,6 @@ export async function applyLogs(
   //     drop or reassign them onto the other user. We skip-and-log in the
   //     categorise step below so the situation is visible, not a crash.
   const incomingKilterIds = normalised.map((n) => n.raw.log_uuid);
-  // Explicit empty-guard: drizzle's inArray([]) emits invalid `IN ()` SQL
-  // that throws at the DB. incomingKilterIds is non-empty here (puts.length
-  // === 0 returned above, and normalised mirrors dedupedPuts 1:1), so this is
-  // belt-and-suspenders that keeps the invariant local and robust to a future
-  // refactor that could thin `normalised` between here and the early return.
-  if (incomingKilterIds.length === 0) {
-    return;
-  }
   // Select the compared columns + sync-tracking timestamps so the categorise
   // step can apply the edit-clobber guard (skip a locally-edited row) and skip
   // no-op re-syncs (payload unchanged) — see §work-item 7.
@@ -1120,7 +1082,7 @@ export async function applyLogs(
   }
 
   // (d) Bulk UPDATE…FROM jsonb_to_recordset for hits and one bulk
-  // INSERT for misses. Two round trips instead of N.
+  // INSERT for misses.
   //
   // Drizzle's `db.update(...).set(...).where(...)` only generates a
   // single-table UPDATE — it can't emit `UPDATE … FROM <subquery>` with
@@ -1136,6 +1098,7 @@ export async function applyLogs(
     ...adoptions.map((a) => ({ uuid: a.uuid, kilter_id: a.kilterId, fields: a.fields })),
   ];
 
+  const linkedIds = inserts.map((entry) => entry.raw.log_uuid);
   if (updateRows.length > 0) {
     const payload = JSON.stringify(
       updateRows.map((u) => ({
@@ -1181,6 +1144,7 @@ export async function applyLogs(
         -- and the adopted row is live again. A plain kilter_id re-sync (already
         -- linked, never detached) leaves it NULL — a harmless no-op.
         kilter_detached_at = NULL,
+        kilter_detached_id = NULL,
         updated_at = u.updated_at::timestamp,
         kilter_id = COALESCE(u.kilter_id, t.kilter_id)
       FROM jsonb_to_recordset(${payload}::jsonb) AS u(
@@ -1200,15 +1164,19 @@ export async function applyLogs(
         -- advisory-lock protocol may have made a local edit after our SELECT.
         -- Keep this comparison inside Postgres so microseconds are not lost.
         AND (t.kilter_synced_at IS NULL OR t.updated_at <= t.kilter_synced_at)
-      RETURNING t.climb_uuid, t.angle
+      RETURNING t.climb_uuid, t.angle, u.kilter_id
     `);
     // The NEW key of each row the UPDATE actually wrote (the guard above can
     // skip a locally edited one).
     const updatedKeys = (Array.isArray(updatedKeyResult) ? updatedKeyResult : []) as Array<{
       climb_uuid: string;
       angle: number;
+      kilter_id: string | null;
     }>;
     for (const row of updatedKeys) {
+      if (row.kilter_id) {
+        linkedIds.push(row.kilter_id);
+      }
       addTouchedKey(row.climb_uuid, Number(row.angle));
     }
   }
@@ -1233,6 +1201,15 @@ export async function applyLogs(
         kilterId: n.raw.log_uuid,
       })),
     );
+  }
+
+  // A moved log can land on a different tick. Leave the old copy detached,
+  // but don't let deleting it during a later REMOVE/PUT suppress the new one.
+  if (linkedIds.length) {
+    await tx
+      .update(boardseshTicks)
+      .set({ kilterDetachedId: null })
+      .where(and(eq(boardseshTicks.userId, userId), inArray(boardseshTicks.kilterDetachedId, linkedIds)));
   }
 
   // Recompute board_climb_stats for every (climb, angle) this flush wrote — new

@@ -157,6 +157,9 @@ export const boardseshTicks = pgTable(
     // paths exclude it. Cleared when a later PUT re-links the same log
     // (REMOVE-then-PUT snapshot redelivery: the adoption path resets it).
     kilterDetachedAt: timestamp('kilter_detached_at', { mode: 'string' }),
+    // A REMOVE and its replacement PUT can arrive in separate transactions.
+    // Retain the old id for deleteTick during that gap, never as a live link.
+    kilterDetachedId: text('kilter_detached_id'),
   },
   (table) => ({
     // Index for efficient user logbook queries
