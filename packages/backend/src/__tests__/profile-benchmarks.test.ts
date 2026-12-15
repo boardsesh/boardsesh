@@ -20,9 +20,11 @@ import {
 const climber = 'bench-climber';
 const merger = 'bench-merger';
 const walled = 'bench-walled';
+// Most of their benchmark sends are on Kilter; two Tension benchmarks are November's first sends.
+const twoBoards = 'bench-two-boards';
 
 beforeAll(async () => {
-  await insertBenchmarkUsers(climber, merger, walled);
+  await insertBenchmarkUsers(climber, merger, walled, twoBoards);
   for (const uuid of ['b1', 'b2', 'b3', 'b4']) {
     await insertBenchmarkClimb(uuid, { 40: 18 });
   }
@@ -63,6 +65,22 @@ beforeAll(async () => {
   const wall = await insertBenchmarkWall(walled);
   await insertBenchmarkTick('w-b1', walled, 'b1', { boardId: wall });
   await insertBenchmarkTick('w-b2', walled, 'b2', { boardId: wall });
+
+  const tension = { boardType: 'tension', layoutId: 10 };
+  await insertBenchmarkClimb('tb-medium', { 40: 20 }, tension);
+  await insertBenchmarkClimb('tb-hard', { 40: 22 }, tension);
+  for (const uuid of ['b1', 'b2', 'b3', 'b4']) {
+    await insertBenchmarkTick(`two-${uuid}`, twoBoards, uuid, { climbedAt: '2026-06-10 18:00:00' });
+  }
+  await insertBenchmarkTick('two-tb-medium', twoBoards, 'tb-medium', {
+    boardType: 'tension',
+    climbedAt: '2026-11-04 18:00:00',
+  });
+  await insertBenchmarkTick('two-tb-hard', twoBoards, 'tb-hard', {
+    boardType: 'tension',
+    climbedAt: '2026-11-21 18:00:00',
+    status: 'flash',
+  });
 });
 
 describe('profileBenchmarks: what counts', () => {
@@ -160,5 +178,62 @@ describe('profileBenchmarks: what counts', () => {
       total: 1,
       completedOn: null,
     });
+  });
+});
+
+describe('profileBenchmarks: the period covers every setup in scope', () => {
+  const sumOfSetups = (result: { setups: Array<{ firstSendsInPeriod: number }> }) =>
+    result.setups.reduce((sum, setup) => sum + setup.firstSendsInPeriod, 0);
+
+  it('counts a month of first sends on a board other than the default setup', async () => {
+    const result = await profileBenchmarksFor(twoBoards, { month: '2026-11' }, twoBoards);
+    // The default setup is the Kilter one, with the most benchmark sends.
+    expect(result.setup).toMatchObject({ boardType: 'kilter', done: 4, firstSendsInPeriod: 0 });
+    expect(result.setups.map((setup) => [setup.boardType, setup.firstSendsInPeriod])).toEqual([
+      ['kilter', 0],
+      ['tension', 2],
+    ]);
+    expect(result.period).toMatchObject({ month: '2026-11', firstSends: 2, completedGrades: [] });
+    expect(result.period?.examples).toEqual([
+      expect.objectContaining({ boardType: 'tension', layoutId: 10, climbUuid: 'tb-hard', status: 'flash' }),
+      expect.objectContaining({
+        boardType: 'tension',
+        layoutId: 10,
+        climbUuid: 'tb-medium',
+        climbName: 'Climb tb-medium',
+      }),
+    ]);
+    expect(sumOfSetups(result)).toBe(result.period?.firstSends);
+  });
+
+  it('sums every setup over a year', async () => {
+    const result = await profileBenchmarksFor(twoBoards, { year: 2026 }, twoBoards);
+    expect(result.period?.firstSends).toBe(6);
+    expect(sumOfSetups(result)).toBe(6);
+    // The four Kilter sends share a grade and an instant, so the climb uuid picks b1.
+    expect(result.period?.examples.map((example) => example.climbUuid)).toEqual(['tb-hard', 'tb-medium', 'b1']);
+  });
+
+  it('keeps a named board to its own setups, and the whole scope when a setup is named', async () => {
+    const tension = await profileBenchmarksFor(twoBoards, { boardType: 'tension', month: '2026-11' }, twoBoards);
+    expect(tension.period?.firstSends).toBe(2);
+    expect(tension.period?.examples).toHaveLength(2);
+    // Every Tension benchmark first sent in November: both grades completed then.
+    expect(tension.period?.completedGrades).toEqual([20, 22]);
+    const kilter = await profileBenchmarksFor(twoBoards, { boardType: 'kilter', month: '2026-11' }, twoBoards);
+    expect(kilter.period).toMatchObject({ firstSends: 0, examples: [] });
+    const named = await profileBenchmarksFor(
+      twoBoards,
+      { month: '2026-11', setup: { boardType: 'kilter', layoutId: 1, angle: 40 } },
+      twoBoards,
+    );
+    expect(named.period?.firstSends).toBe(2);
+    expect(named.setups.find((setup) => setup.boardType === 'tension')?.completedGradesInPeriod).toEqual([20, 22]);
+  });
+
+  it('has no period without a month or year', async () => {
+    const result = await profileBenchmarksFor(twoBoards, {}, twoBoards);
+    expect(result.period).toBeNull();
+    expect(result.setups.every((setup) => setup.firstSendsInPeriod === 0)).toBe(true);
   });
 });

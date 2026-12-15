@@ -30,8 +30,8 @@ export const USER_TICK_MUTATION_LOCK_SEED = 0x5449434b;
  *
  * While this first ships, nodes still running the previous build take no lock
  * at all, so the lock alone can't serialize against them. The pull writers'
- * write-time `updated_at <= *_synced_at` guards cover that window and stay
- * correct once the fleet has drained.
+ * write-time `COALESCE(edited_at, updated_at) <= *_synced_at` guards cover
+ * that window and stay correct once the fleet has drained.
  */
 export async function acquireUserTickMutationLock(db: AdvisoryLockDb, userId: string): Promise<void> {
   await db.execute(

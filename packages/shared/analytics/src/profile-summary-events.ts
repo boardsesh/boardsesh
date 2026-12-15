@@ -20,7 +20,8 @@
 // Recap Played { period, kind, pages_viewed, completed }: once when the recap
 // story closes. `period` is `month` or `year`; a year recap is always `full`.
 // `pages_viewed` counts distinct pages shown; `completed` means the closing
-// page was reached.
+// page was reached. `source: 'push'` only when the year recap push opened it
+// (absent otherwise, so older dashboards read the same).
 // Recap Shared { period, kind, outcome }: once per tap on Share. `opened` when the
 // share sheet came up but the platform cannot say whether anything was sent
 // (the native image sheet); `shared` / `dismissed` where it can (the browser's
@@ -49,16 +50,23 @@ export const PROFILE_SUMMARY_TAP_SECTIONS = [
   'grades',
   'climbingDays',
   'months',
+  'benchmarks',
 ] as const;
 export type ProfileSummaryTapSection = (typeof PROFILE_SUMMARY_TAP_SECTIONS)[number];
 
 export type ImportHintAction = 'shown' | 'opened' | 'dismissed';
 
-/** `full`: a month or year with enough sends; `soFar`: the shorter all-time story. */
+/**
+ * `full`: a month with 10 or more sends, or a year. `soFar`: a month under 10 sends, told as a
+ * shorter story of that month's own sends. Builds before short months told the month sent `soFar`
+ * for an all-time story instead.
+ */
 export type RecapKindProperty = 'full' | 'soFar';
 /** Which recap story: a month's, or a calendar year's. */
 export type RecapPeriodProperty = 'month' | 'year';
 export type RecapShareOutcome = 'shared' | 'dismissed' | 'opened' | 'failed';
+/** How the recap opened, when it was not from the Profile: the year recap push. */
+export type RecapOpenSource = 'push';
 
 export type ProfileSummaryEventPayload = {
   name: ProfileSummaryEventName;
@@ -99,6 +107,7 @@ export function recapPlayed(input: {
   kind: RecapKindProperty;
   pagesViewed: number;
   completed: boolean;
+  source?: RecapOpenSource | null;
 }): ProfileSummaryEventPayload {
   return {
     name: PROFILE_SUMMARY_EVENTS.RecapPlayed,
@@ -107,6 +116,7 @@ export function recapPlayed(input: {
       kind: input.kind,
       pages_viewed: input.pagesViewed,
       completed: input.completed,
+      ...(input.source ? { source: input.source } : {}),
     },
   };
 }

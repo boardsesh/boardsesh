@@ -347,6 +347,35 @@ export {
   type ProfileSummaryPeriodProperty,
   type ProfileSummaryTapSection,
   type RecapKindProperty,
+  type RecapOpenSource,
   type RecapPeriodProperty,
   type RecapShareOutcome,
 } from './profile-summary-events';
+
+// "Bring your logbook" (mobile, behind `logbook-import-onboarding`). Out of
+// SHARED_EVENTS like the gym funnel: www has no logbook import.
+export {
+  LOGBOOK_IMPORT_EVENTS,
+  LOGBOOK_IMPORT_ENTRIES,
+  LOGBOOK_REPLAY_SOURCES,
+  logbookImportOpened,
+  logbookImportCardAction,
+  logbookReplayClosed,
+  logbookFileImport,
+  logbookImportRequested,
+  toLogbookImportEntry,
+  toLogbookReplaySource,
+  type LogbookImportEventName,
+  type LogbookImportEntry,
+  type LogbookReplaySource,
+  type LogbookImportCard,
+  type LogbookImportCardActionKind,
+  type LogbookImportCardState,
+  type LogbookFileImportOutcome,
+  type LogbookFileImportStage,
+  type LogbookImportOpenedProps,
+  type LogbookImportCardActionProps,
+  type LogbookReplayClosedProps,
+  type LogbookFileImportProps,
+  type LogbookImportRequestedProps,
+} from './logbook-import-events';

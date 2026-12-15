@@ -50,6 +50,9 @@ export const notificationTypeEnum = pgEnum('notification_type', [
   // finishes with ticks in it (services/logbook-arrival-sweep.ts). Push only:
   // the notifications feed never lists it.
   'logbook_import_arrived',
+  // One per climber and recap year: the yearly recap is ready
+  // (docs/product/year-recap-push.md). Push only, like the one above.
+  'year_recap_ready',
 ]);
 
 export const notifications = pgTable(
@@ -119,4 +122,5 @@ export type NotificationType =
   | 'gym_claimed_with_your_board'
   | 'gym_claim_denied'
   | 'board_setup_changed_by_climber'
-  | 'logbook_import_arrived';
+  | 'logbook_import_arrived'
+  | 'year_recap_ready';

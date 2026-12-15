@@ -205,6 +205,118 @@ describe('buildProfileBenchmarks', () => {
   });
 
   it('has no period summary without a period', () => {
-    expect(build({ sends: [send('a')] }).period).toBeNull();
+    const result = build({ sends: [send('a')] });
+    expect(result.period).toBeNull();
+    expect(result.setup).toMatchObject({ firstSendsInPeriod: 0, completedGradesInPeriod: [] });
+  });
+});
+
+// The recap's period covers every setup in scope, not only the answered one: a
+// Kilter-heavy climber who first sent two Tension benchmarks in November.
+describe('buildProfileBenchmarks period across setups', () => {
+  const TENSION_LIST: BenchmarkListEntry[] = [
+    entry('t-easy', { layoutId: 9, difficulty: 16 }),
+    entry('t-hard', { layoutId: 9, difficulty: 22 }),
+    entry('t-hard-2', { layoutId: 9, difficulty: 22 }),
+  ];
+  const lists = new Map([
+    ['kilter', KILTER_LIST],
+    ['tension', TENSION_LIST],
+  ]);
+  const kilterHistory = ['a', 'b', 'c', 'f'].map((uuid) => send(uuid, { climbedAt: '2026-02-01T10:00:00Z' }));
+  const tensionNovember = [
+    send('t-easy', { boardType: 'tension', climbedAt: '2026-11-03T10:00:00Z' }),
+    send('t-hard', { boardType: 'tension', climbedAt: '2026-11-20T10:00:00Z', status: 'flash' }),
+  ];
+  const sends = [...kilterHistory, ...tensionNovember];
+  const november = { kind: 'month', month: '2026-11' } as const;
+
+  function sumOfSetups(result: ReturnType<typeof build>): number {
+    return result.setups.reduce((sum, setup) => sum + setup.firstSendsInPeriod, 0);
+  }
+
+  it('counts another board first sends in the month when every board is in scope', () => {
+    const result = build({ lists, sends, period: november });
+    expect(result.setup).toMatchObject({ boardType: 'kilter', done: 4, firstSendsInPeriod: 0 });
+    expect(result.setups.find((setup) => setup.boardType === 'tension')?.firstSendsInPeriod).toBe(2);
+    expect(result.period?.firstSends).toBe(2);
+    expect(result.period?.examples.map((example) => [example.boardType, example.layoutId, example.climbUuid])).toEqual([
+      ['tension', 9, 't-hard'],
+      ['tension', 9, 't-easy'],
+    ]);
+    expect(sumOfSetups(result)).toBe(result.period?.firstSends);
+  });
+
+  it('sums every setup over a year, and picks the examples hardest first across boards', () => {
+    // g is a grade-20 Kilter benchmark, first sent in June.
+    const kilterJune = send('g', { climbedAt: '2026-06-01T10:00:00Z' });
+    const result = build({ lists, sends: [...sends, kilterJune], period: { kind: 'year', year: 2026 } });
+    expect(result.period?.firstSends).toBe(7);
+    expect(sumOfSetups(result)).toBe(7);
+    expect(result.period?.examples.map((example) => example.climbUuid)).toEqual(['t-hard', 'g', 'f']);
+  });
+
+  it('counts only the scope board when one is named', () => {
+    const tension = build({ lists, sends, period: november, scope: { boardType: 'tension', layoutId: null } });
+    expect(tension.period?.firstSends).toBe(2);
+    expect(tension.period?.examples).toHaveLength(2);
+    const kilter = build({ lists, sends, period: november, scope: { boardType: 'kilter', layoutId: null } });
+    expect(kilter.period).toMatchObject({ firstSends: 0, examples: [], completedGrades: [] });
+    expect(sumOfSetups(kilter)).toBe(0);
+    const otherLayout = build({ lists, sends, period: november, scope: { boardType: 'tension', layoutId: 8 } });
+    expect(otherLayout.period?.firstSends).toBe(0);
+  });
+
+  it('keeps the whole scope in the period when a setup is named', () => {
+    const result = build({ lists, sends, period: november, setup: { boardType: 'kilter', layoutId: 1, angle: 45 } });
+    expect(result.setup).toMatchObject({ boardType: 'kilter', angle: 45, firstSendsInPeriod: 0 });
+    expect(result.period?.firstSends).toBe(2);
+  });
+
+  it('reports a grade completed on another board on that setup, never merged into the answered one', () => {
+    const finished = [...sends, send('t-hard-2', { boardType: 'tension', climbedAt: '2026-11-25T10:00:00Z' })];
+    const result = build({ lists, sends: finished, period: november });
+    const tension = result.setups.find((setup) => setup.boardType === 'tension');
+    expect(tension?.completedGradesInPeriod).toEqual([16, 22]);
+    expect(result.setup?.boardType).toBe('kilter');
+    expect(result.period?.completedGrades).toEqual([]);
+    const tensionSetup = { boardType: 'tension', layoutId: 9, angle: 40 };
+    const answered = build({ lists, sends: finished, period: november, setup: tensionSetup });
+    expect(answered.period?.completedGrades).toEqual([16, 22]);
+    expect(answered.setup?.completedGradesInPeriod).toEqual([16, 22]);
+  });
+
+  it('counts a climb benchmarked at two angles once per angle, on each setup', () => {
+    const twoAngles = new Map([['kilter', [entry('both'), entry('both', { angle: 45, difficulty: 20 })]]]);
+    const result = build({
+      lists: twoAngles,
+      sends: [send('both', { climbedAt: '2026-11-02T10:00:00Z' }), send('both', { angle: 45 })],
+      period: november,
+    });
+    expect(result.setups.map((setup) => [setup.angle, setup.firstSendsInPeriod])).toEqual([
+      [40, 1],
+      [45, 0],
+    ]);
+    const bothInNovember = build({
+      lists: twoAngles,
+      sends: [
+        send('both', { climbedAt: '2026-11-02T10:00:00Z' }),
+        send('both', { angle: 45, climbedAt: '2026-11-04T10:00:00Z' }),
+      ],
+      period: november,
+    });
+    expect(bothInNovember.period?.firstSends).toBe(2);
+    expect(bothInNovember.period?.examples.map((example) => example.angle)).toEqual([45, 40]);
+    expect(sumOfSetups(bothInNovember)).toBe(2);
+  });
+
+  it('answers a period with nothing in scope as zero, not null', () => {
+    expect(build({ lists, sends: [], period: november }).period).toEqual({
+      month: '2026-11',
+      year: null,
+      firstSends: 0,
+      examples: [],
+      completedGrades: [],
+    });
   });
 });

@@ -14,17 +14,47 @@ export type NotificationHandlerOptions = {
    * it is not. False sends a report push to the board's plain detail sheet.
    */
   directoryReportsEnabled?: boolean;
+  /**
+   * The `profile-summary` flag, once the flag bag is final; undefined while it
+   * is not. False sends the year recap push to the Profile tab.
+   */
+  profileSummaryEnabled?: boolean;
 };
-export type NotificationRouteOptions = Pick<NotificationHandlerOptions, 'directoryReportsEnabled'>;
+export type NotificationRouteOptions = Pick<
+  NotificationHandlerOptions,
+  'directoryReportsEnabled' | 'profileSummaryEnabled'
+>;
 // Keep process-lifetime tap IDs across auth/provider remounts so the OS response cannot navigate twice.
 const consumedResponses = new Set<string>();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * "Your 2026 on the wall is ready": the year's recap story. The push rides the
+ * legacy `follow` carrier with an empty userId, so a bundle older than this
+ * opens the Profile tab; this one reads `notificationType` first
+ * (docs/product/year-recap-push.md). It waits for the flag (null leaves the tap
+ * unconsumed until it resolves), and with the flag off opens the Profile tab.
+ */
+function yearRecapRoute(payload: Record<string, unknown>, options: NotificationRouteOptions): NotificationRoute | null {
+  if (typeof payload.recapYear !== 'string' || !/^\d{4}$/.test(payload.recapYear)) {
+    return null;
+  }
+  if (options.profileSummaryEnabled === undefined) {
+    return null;
+  }
+  return options.profileSummaryEnabled
+    ? { path: '/profile-recap', params: { year: payload.recapYear, source: 'push' } }
+    : { path: '/(tabs)/profile' };
+}
 
 export function resolveNotificationRoute(
   notification: Notifications.Notification,
   options: NotificationRouteOptions = {},
 ): NotificationRoute | null {
   const payload = notification.request.content.data;
+  if (payload?.notificationType === 'year_recap_ready') {
+    return yearRecapRoute(payload, options);
+  }
   switch (payload?.type) {
     case 'follow_request':
     case 'board_access_requested':
@@ -78,7 +108,7 @@ export function resolveNotificationRoute(
     // and the flag itself (docs/product/logbook-import-onboarding.md).
     case 'logbook_import_arrived':
       return typeof payload.boardType === 'string' && /^[a-z]{2,20}$/.test(payload.boardType)
-        ? { path: '/logbook-arrival', params: { board: payload.boardType } }
+        ? { path: '/logbook-arrival', params: { board: payload.boardType, source: 'push' } }
         : null;
     case 'session_invite':
       return typeof payload.sessionId === 'string'

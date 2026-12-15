@@ -1,7 +1,7 @@
 import type { ProfileSummary } from '@boardsesh/profile-stats';
 import { memo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import type { ProfileDetailKind } from '../../../lib/profile-summary/detail-route';
+import type { ProfileSummaryDetailKind } from '../../../lib/profile-summary/detail-route';
 import { EmptyState } from '../../EmptyState';
 import type { TopSendCardItem, TopSendThumbnail } from '../TopSendCard';
 import { useProfileFormat } from '../use-profile-format';
@@ -13,7 +13,7 @@ import { ScopeCaption } from './ScopeCaption';
 import { TopSendsDetailView } from './TopSendsDetailView';
 
 export type ProfileDetailViewProps = {
-  kind: ProfileDetailKind;
+  kind: ProfileSummaryDetailKind;
   summary: ProfileSummary;
   topSends: readonly TopSendCardItem[];
   perspective: 'self' | 'other';

@@ -17,6 +17,14 @@ import {
   type MoonBoardCatalogProblem,
 } from './catalog-helpers.js';
 import { recordUnmappedMoonBoardGrade } from './moonboard-helpers.js';
+import {
+  aliasesWithoutVariants,
+  climbRecordLookup,
+  guardUnmatchedVariant,
+  stageMethodVariant,
+  type CatalogVariantFacts,
+} from './variants.js';
+import { withdrawnClimbsToUnlist } from './withdrawn-unlist.js';
 
 // =============================================================================
 // Staging one catalog file's rows
@@ -44,8 +52,10 @@ export type CatalogBatchCounters = {
   skippedAmbiguous: number;
   /** Skipped: hold-match miss, but the problem already owns climb rows. */
   skippedDrifted: number;
-  /** Skipped: merging would repoint a live climb row the problem owns. */
+  /** Skipped: a merge would repoint a live climb row the problem owns, or a method variant conflicts (variants.ts). */
   skippedHijacked: number;
+  /** Method variants of a listed twin; nothing of their own is written (variants.ts). */
+  aliasedVariants: number;
   /** Later problems folded onto an earlier same-holds problem in this batch. */
   foldedInBatch: number;
   /**
@@ -56,7 +66,7 @@ export type CatalogBatchCounters = {
    * to it (aliases are recorded before the contest).
    *
    * Counted so the run log balances: matched + inserted + sharedClimbInBatch
-   * plus every skip counter equals the problems in the file. Without it ~0.4%
+   * + aliasedVariants plus every skip counter equals the problems in the file. Without it ~0.4%
    * of a capture vanishes from the accounting and an operator reconciling the
    * totals cannot tell a collapse from a silent drop. `foldedInBatch` is a
    * narrower subset — only the brand-new-problem case.
@@ -111,6 +121,12 @@ export type StageCatalogBatchArgs = {
   canonicalByAlias: ReadonlyMap<string, string>;
   /** Stamped on every stats row this batch writes. */
   upstreamSyncedAt?: string;
+  /**
+   * Existing rows the method-variant rule reads (loadCatalogVariantFacts).
+   * Pass them on every run: they keep a variant off its twin. Its aliases are
+   * written only when `aliasNewVariants` is set.
+   */
+  variantFacts?: CatalogVariantFacts;
   onWarning?: (message: string) => void;
 };
 
@@ -151,6 +167,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
     skippedAmbiguous: 0,
     skippedDrifted: 0,
     skippedHijacked: 0,
+    aliasedVariants: 0,
     foldedInBatch: 0,
     sharedClimbInBatch: 0,
     withdrawn: 0,
@@ -161,6 +178,8 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
   // still import, but with a NULL grade — indistinguishable from an ungraded
   // project once they're in the table, so name them in the run log.
   const unmappedGrades = new Map<string, number>();
+  const withdrawnAliasView = aliasesWithoutVariants(canonicalByAlias, args.variantFacts);
+  const climbRecord = climbRecordLookup(problems, canonicalByAlias);
 
   for (const problem of problems) {
     if (problemSkipReason(problem) === 'withdrawn') {
@@ -174,7 +193,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
         problemId: problem.id,
         angles: ownedClimbAngles([]),
         existingClimbUuids,
-        canonicalByAlias,
+        canonicalByAlias: withdrawnAliasView,
       });
       if (climbUuids.length > 0) {
         counters.withdrawnWithClimbs++;
@@ -228,6 +247,30 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
     // over the same angle set: today's graded angles plus every angle MoonBoard
     // has ever been imported at (see ownedClimbAngles).
     const angles = ownedClimbAngles(mapped.stats.map((stat) => stat.angle));
+
+    // A method variant of the listed twin it matched shares the twin's climb:
+    // at most its aliases are staged, so the twin's own data stays. One whose
+    // ids already resolve to its twin keeps them when the twin is no longer
+    // listed and nothing matches (variants.ts).
+    const variantStep = resolved.matched
+      ? stageMethodVariant({
+          problem,
+          mapped,
+          angles,
+          twinUuid: resolved.uuid,
+          existingIndex,
+          existingClimbUuids,
+          canonicalByAlias,
+          facts: args.variantFacts,
+          climbRecord,
+          aliasByUuid,
+          warn,
+        })
+      : guardUnmatchedVariant({ problem, mapped, angles, canonicalByAlias, facts: args.variantFacts, warn });
+    if (variantStep) {
+      counters[variantStep === 'variant' ? 'aliasedVariants' : 'skippedHijacked']++;
+      continue;
+    }
 
     if (!resolved.matched) {
       // No hold match, but this problem already owns climb rows from an
@@ -424,7 +467,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
     stats: [...statsByUuidAngle.values()],
     holds: [...holdsByKey.values()],
     aliases: [...aliasByUuid.values()],
-    withdrawnClimbUuids: [...withdrawnUuids].filter((uuid) => !climbByUuid.has(uuid)),
+    withdrawnClimbUuids: withdrawnClimbsToUnlist(withdrawnUuids, climbByUuid, existingIndex, climbRecord),
     withdrawnSamples,
     counters,
     unmappedGrades,

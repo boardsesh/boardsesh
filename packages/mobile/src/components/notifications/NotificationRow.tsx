@@ -11,7 +11,8 @@ import { NotificationClimbThumbnail, useNotificationClimbRender } from './Notifi
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { formatRelativeTime } from '../../lib/format-relative-time';
-import { actorSummary, notificationCopy, notificationIconName } from './notification-copy';
+import { actorSummary, notificationCopy } from './notification-copy';
+import { notificationIconName } from './notification-icon';
 import { FollowRequestNotificationRow, type AnswerFollowRequest } from './FollowRequestNotificationRow';
 import { SetupChangeNotificationRow } from './SetupChangeNotificationRow';
 import type { UndoSetupChange } from './setup-change-notice';

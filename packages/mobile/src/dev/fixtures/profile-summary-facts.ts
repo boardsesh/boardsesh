@@ -151,6 +151,21 @@ export function typicalFacts(): ProfileTickFact[] {
   ].flatMap(sessionFacts);
 }
 
+/**
+ * The typical climber's November, then 4 sends over 2 sessions in December so far: a short month
+ * still running, whose recap must tell December alone.
+ */
+export function shortMonthFacts(): ProfileTickFact[] {
+  const november = typicalFacts();
+  return [
+    ...november,
+    ...[
+      { date: '2026-12-03', sends: [GRADE_IDS[1], GRADE_IDS[0]], attempts: 1 },
+      { date: '2026-12-10', sends: [GRADE_IDS[2], GRADE_IDS[1]], flashes: [1] },
+    ].flatMap(sessionFacts),
+  ];
+}
+
 /** One session, this week: the weekly bars with a single active week, the current one. */
 export function thisWeekOnlyFacts(): ProfileTickFact[] {
   climbCounter = 600;

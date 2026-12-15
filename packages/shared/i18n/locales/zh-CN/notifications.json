@@ -28,6 +28,7 @@
     "boardAccessRequested": "{{actor}} 想在你的训练板上攀爬",
     "boardAccessApproved": "{{actor}} 同意了：你现在可以在 TA 的训练板上攀爬",
     "logbookImportArrived": "你的攀爬记录已导入",
+    "yearRecapReady": "你在训练板上的年度回顾出炉了",
     "commentOnSprayWallWithBody": "{{actor}} 评论了你的 Spraywall：“{{body}}”",
     "commentOnSprayWall": "{{actor}} 评论了你的 Spraywall",
     "commentOnGymWithBody": "{{actor}} 评论了你的岩馆：“{{body}}”",
@@ -136,7 +137,13 @@
     "boardAccessRequestBody": "{{name}} 想在你的训练板上攀爬",
     "logbookArrivedTitle": "你的 {{brand}} 攀爬记录已导入",
     "logbookArrivedBody_one": "已导入 {{count}} 次完攀。",
-    "logbookArrivedBody_other": "已导入 {{count}} 次完攀。"
+    "logbookArrivedBody_other": "已导入 {{count}} 次完攀。",
+    "yearRecapReadyTitle": "你在训练板上的 {{year}} 年回顾出炉了",
+    "yearRecapReadyBody": "{{sends}}，共 {{days}}，逐月回顾。",
+    "yearRecapSends_one": "{{count}} 次完攀",
+    "yearRecapSends_other": "{{count}} 次完攀",
+    "yearRecapDays_one": "{{count}} 天",
+    "yearRecapDays_other": "{{count}} 天"
   },
   "setupChange": {
     "now": "现在为 {{setup}}",

@@ -788,7 +788,8 @@
           "climbingNow": "Escalando ahora",
           "beta": "Beta reciente",
           "feed": "Feed",
-          "logbookImport": "Tu logbook importado"
+          "logbookImport": "Tu logbook importado",
+          "yearRecap": "Tu resumen del año"
         },
         "descriptions": {
           "week": "Sesiones, encadenes y semanas seguidas",
@@ -800,7 +801,8 @@
           "climbingNow": "Sesiones en directo a las que unirte",
           "beta": "Vídeos de beta nuevos para tu plafón",
           "feed": "Sesiones y bloques nuevos de tu crew. Siempre al final.",
-          "logbookImport": "Mientras se copia un logbook y cuando llega"
+          "logbookImport": "Mientras se copia un logbook y cuando llega",
+          "yearRecap": "En diciembre y enero, si tu año suma 10 encadenes o más"
         },
         "presets": {
           "default": "Predeterminado",

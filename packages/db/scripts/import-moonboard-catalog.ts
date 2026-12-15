@@ -168,6 +168,8 @@ async function importMoonBoardCatalog() {
     catalogDir: cli.positional[0] ? path.resolve(process.cwd(), cli.positional[0]) : DEFAULT_DIR,
     holdsetup: cli.holdsetup,
     dryRun: cli.dryRun,
+    // This entry point only runs full imports, which alias method variants.
+    aliasMethodVariants: true,
     reportPath: cli.reportJsonPath ? path.resolve(process.cwd(), cli.reportJsonPath) : undefined,
     // resolveScriptDatabaseUrl, not getScriptDatabaseUrl: the latter calls
     // process.exit on a missing/refused URL, which would skip the report.
