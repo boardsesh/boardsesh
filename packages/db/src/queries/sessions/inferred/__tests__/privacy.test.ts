@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vite-plus/test';
-import { intersectInferredPrivacy, type InferredPrivacy } from '../services/inferred-sessions/privacy';
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { intersectInferredPrivacy, type InferredPrivacy } from '../privacy';
 
 function policy(
   audience: InferredPrivacy['audience'],
@@ -19,14 +20,14 @@ describe('inferred session privacy intersections', () => {
       ],
       true,
     );
-    expect(intersectInferredPrivacy([original])).toEqual(original);
+    assert.deepEqual(intersectInferredPrivacy([original]), original);
   });
   it('keeps an unlisted half of a merge off the listings', () => {
-    expect(intersectInferredPrivacy([policy('public'), policy('unlisted')]).audience).toBe('unlisted');
-    expect(intersectInferredPrivacy([policy('unlisted'), policy('followers')]).audience).toBe('invite_only');
+    assert.equal(intersectInferredPrivacy([policy('public'), policy('unlisted')]).audience, 'unlisted');
+    assert.equal(intersectInferredPrivacy([policy('unlisted'), policy('followers')]).audience, 'invite_only');
   });
   it('never widens an owner-only source when merging into public activity', () => {
-    expect(intersectInferredPrivacy([policy('public'), policy('only_me')]).audience).toBe('only_me');
+    assert.equal(intersectInferredPrivacy([policy('public'), policy('only_me')]).audience, 'only_me');
   });
   it('keeps only common explicit grants and unions revocations', () => {
     const merged = intersectInferredPrivacy([
@@ -40,18 +41,21 @@ describe('inferred session privacy intersections', () => {
         ['removed', 'revoked'],
       ]),
     ]);
-    expect(merged.audience).toBe('invite_only');
-    expect([...merged.grants]).toEqual([
-      ['friend', 'approved'],
-      ['removed', 'revoked'],
-    ]);
+    assert.equal(merged.audience, 'invite_only');
+    assert.deepEqual(
+      [...merged.grants],
+      [
+        ['friend', 'approved'],
+        ['removed', 'revoked'],
+      ],
+    );
   });
   it('retains dynamic follower access without converting it into permanent grants', () => {
     const merged = intersectInferredPrivacy([
       policy('followers'),
       policy('invite_only', [['one-side', 'approved']], true),
     ]);
-    expect(merged.audience).toBe('followers');
-    expect(merged.grants.size).toBe(0);
+    assert.equal(merged.audience, 'followers');
+    assert.equal(merged.grants.size, 0);
   });
 });

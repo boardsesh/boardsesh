@@ -6,7 +6,7 @@ import { applyClimbRatings, applyLogs, type PowerSyncOp } from '@boardsesh/kilte
 import type { ConnectionContext, SyncCursorInput, SyncResult } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
 import { syncQueries } from '../graphql/resolvers/sync/queries';
-import { reconcileInferredSessionsAt } from '../services/inferred-sessions/reconcile';
+import { reconcileInferredSessionsAt } from '@boardsesh/db/queries/sessions/inferred';
 
 // An inferred-session regroup rewrites session_id on ticks that already exist.
 // trg_boardsesh_ticks_set_updated_at bumps updated_at for that, which offline

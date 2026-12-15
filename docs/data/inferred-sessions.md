@@ -65,7 +65,11 @@ session's first *climb* changes often; its first *row* does not.
 
 `@boardsesh/session-inference` is pure TypeScript with no database access, so the
 algorithm is testable in isolation. Callers load a window, call `reconcileWindow`, and
-apply the result in one transaction.
+apply the result in one transaction. The database half (window loading, privacy,
+writes) lives in `@boardsesh/db/queries/sessions/inferred`, so the backend and the
+sync workers can call the same `reconcileInferredSessions` inside their own transactions.
+It takes an optional `logger` (the backend passes its winston logger; `console`
+otherwise).
 
 ```
 expandReconciliationWindow(ticks, from, to)
@@ -235,6 +239,7 @@ by accident while editing that CTE chain.
 ## Related
 
 - `packages/shared/session-inference/` — the algorithm and its tests
+- `packages/db/src/queries/sessions/inferred/` — `reconcileInferredSessions`, the window loader and the privacy intersection
 - `packages/db/src/schema/app/sessions.ts` — `sessionOriginEnum`, `anchor_tick_id`
 - `packages/backend/src/graphql/resolvers/social/session-feed.ts` — the read path
 - `docs/data/inferred-sessions-backfill.md` — the manual backfill and its recovery steps

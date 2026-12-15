@@ -17,9 +17,8 @@ import { isReconciliationBoundary } from '@boardsesh/session-inference';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { closePool } from '@boardsesh/db/client';
-import { parseClimbedAt } from '../services/inferred-sessions/timestamps';
+import { parseClimbedAt, planReconciliation, reconcileInferredSessions } from '@boardsesh/db/queries/sessions/inferred';
 import { db } from '../db/client';
-import { planReconciliation, reconcileInferredSessions } from '../services/inferred-sessions/reconcile';
 import { logger } from '../utils/logger';
 
 export type Options = {
@@ -193,6 +192,7 @@ export async function runBackfill(options: Options): Promise<number> {
               reconcileInferredSessions(tx, userId, start, {
                 preserveExistingSessions: true,
                 rejectTruncatedWindow: true,
+                logger,
               }),
             { isolationLevel: 'serializable' },
           );
@@ -208,7 +208,8 @@ export async function runBackfill(options: Options): Promise<number> {
         // appear across everyone's history at once.
         for (const start of starts) {
           const planned = await db.transaction(
-            (tx) => planReconciliation(tx, userId, start, { ignoreFeatureFlag: true, rejectTruncatedWindow: true }),
+            (tx) =>
+              planReconciliation(tx, userId, start, { ignoreFeatureFlag: true, rejectTruncatedWindow: true, logger }),
             { accessMode: 'read only', isolationLevel: 'repeatable read' },
           );
           if (!planned) {

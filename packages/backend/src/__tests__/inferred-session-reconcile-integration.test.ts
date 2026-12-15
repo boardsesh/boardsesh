@@ -3,7 +3,7 @@ import { sql, eq, and, asc, inArray } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
-import { reconcileInferredSessions } from '../services/inferred-sessions/reconcile';
+import { reconcileInferredSessions } from '@boardsesh/db/queries/sessions/inferred';
 import { runBackfill, parseArgs } from '../scripts/backfill-inferred-sessions';
 import { logger } from '../utils/logger';
 import { vi } from 'vite-plus/test';
