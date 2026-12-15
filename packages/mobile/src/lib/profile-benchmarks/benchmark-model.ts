@@ -1,5 +1,4 @@
-import { boardSetupLabelParts, getBoardCapabilities, setupAngleLabel } from '@boardsesh/board-config';
-import { boardTypeLabel } from '@boardsesh/board-constants/board-type-labels';
+import { boardLayoutName, getBoardCapabilities, setupAngleLabel } from '@boardsesh/board-config';
 import type { ProfileBenchmarksData } from '@boardsesh/graphql/operations';
 import { benchmarkGradeLabeller, type GradeDisplayFormat } from '@boardsesh/play-view';
 import {
@@ -157,10 +156,7 @@ export function benchmarkSetupsOf(data: ProfileBenchmarksData | null): Benchmark
  * out when this build does not know it), and the angle.
  */
 export function benchmarkSetupLabel(setup: BenchmarkSetupRequest): string {
-  const parts = boardSetupLabelParts(setup.boardType, { layoutId: setup.layoutId, sizeId: 0, setIds: [] });
-  const board = boardTypeLabel(setup.boardType);
-  const name = parts.layout && parts.layout !== board ? `${board} ${parts.layout}` : board;
-  return `${name} · ${setupAngleLabel(setup.angle)}`;
+  return `${boardLayoutName(setup.boardType, setup.layoutId)} · ${setupAngleLabel(setup.angle)}`;
 }
 
 export function isSameBenchmarkSetup(left: BenchmarkSetupRequest, right: BenchmarkSetupRequest): boolean {

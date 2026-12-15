@@ -65,6 +65,7 @@ import { socialFeedQueries } from './social/feed';
 import { climbLogsQueries } from './social/climb-logs';
 import { activityFeedQueries } from './social/activity-feed';
 import { sessionFeedQueries } from './social/session-feed';
+import { logbookSessionFeedQueries } from './social/session-summaries';
 import { followedAuthorQueries } from './social/followed-authors';
 import { crewFeedQueries } from './social/crew-feed';
 import { sessionEditMutations } from './social/session-mutations';
@@ -157,6 +158,8 @@ export const resolvers = {
     ...sprayTrainingQueries,
     ...climbQueries,
     ...tickQueries,
+    // Must follow tickQueries: wraps userAscentsFeed + userGroupedAscentsFeed with session ids and summaries.
+    ...logbookSessionFeedQueries,
     ...profileSummaryQueries,
     ...profileBenchmarksQueries,
     ...tickBoardQueries,

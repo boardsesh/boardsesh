@@ -858,7 +858,10 @@ from newer bundles.
 Break both down by `period` to read the month and year stories apart. Events sent before the year
 story shipped have no `period`; they are all months. Bundles with the benchmarks page add one page
 to a story with a benchmark first sent in its period, so `pages_viewed` can reach 7 for a month and
-8 for a year; the props are unchanged.
+8 for a year; the props are unchanged. Bundles with the year's top-board page (second, after the
+title) show it in place of the boards page, and also for a year on one board, so a one-board year
+gains a page; the year's most stays 8. Against a backend from before the top board, those bundles
+keep the boards page and the old count.
 
 Home's copy of the year card (December and January, a year with 10 sends or more) adds no event
 name. It sends the existing `Home Section Tapped` with `section: 'yearRecap'` and `target: 'play'`

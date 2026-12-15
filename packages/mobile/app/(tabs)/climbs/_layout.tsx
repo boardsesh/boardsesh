@@ -33,6 +33,9 @@ export default function ClimbsLayout() {
               headerTransparent: nativeRootHeader,
             }}
           />
+          {/* Session detail lives in this stack too, so a Logbook opened here pushes it
+          without jumping tabs. It sets its own header title from the loaded session. */}
+          <Stack.Screen name="session/[sessionId]" options={{ headerShown: true }} />
           <Stack.Screen
             name="[climbUuid]"
             options={{

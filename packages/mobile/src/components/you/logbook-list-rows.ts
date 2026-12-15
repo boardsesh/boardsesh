@@ -9,11 +9,10 @@ import type {
   GetUserGroupedAscentsFeedQueryResponse,
 } from '@boardsesh/graphql/operations';
 import {
+  bucketRepeatUnits,
   buildLogbookListRows,
   dedupeLogbookItems,
   logbookDayKey,
-  pickBestGroupEntry,
-  sumGroupTries,
   type LogbookListRow,
 } from '@boardsesh/logbook';
 import { getLayoutDisplayName } from '@boardsesh/profile-stats';
@@ -68,54 +67,12 @@ export function buildLogbookRows({
     // sum tries across angles under one row — the exact honesty rules the
     // redesign set. Flattening items and regrouping fixes both without a
     // backend timezone parameter; item-level dedupe absorbs group overlap
-    // from offset pagination.
-    const itemsByLocalKey = new Map<string, AscentFeedItem[]>();
-    const seenTickUuids = new Set<string>();
-    for (const group of groups) {
-      for (const item of group.items) {
-        if (seenTickUuids.has(item.uuid) || hiddenTickUuids.has(item.uuid)) {
-          continue;
-        }
-        seenTickUuids.add(item.uuid);
-        // isMirror splits the bucket: on Tension/Decoy the mirrored ascent is
-        // its own problem — collapsing it with the normal orientation would
-        // sum tries across orientations and mislabel the row's mirror tag.
-        const localKey = `${item.climbUuid}|${logbookDayKey(item.climbedAt)}|${item.angle}|${item.isMirror}`;
-        const bucket = itemsByLocalKey.get(localKey);
-        if (bucket) {
-          bucket.push(item);
-        } else {
-          itemsByLocalKey.set(localKey, [item]);
-        }
-      }
-    }
-    const units: LogbookGroupUnit[] = Array.from(itemsByLocalKey.values()).map((bucketItems) => {
-      const best = pickBestGroupEntry(bucketItems);
-      // The unit's timestamp is the bucket's LATEST activity (not the best
-      // entry's) so ordering reads "when did I last touch this today".
-      const latestClimbedAt = bucketItems.reduce(
-        (latest, item) => (item.climbedAt > latest ? item.climbedAt : latest),
-        bucketItems[0].climbedAt,
-      );
-      return {
-        ...best,
-        climbedAt: latestClimbedAt,
-        wall: wallOf(best),
-        groupTries: sumGroupTries(bucketItems),
-        groupItems: bucketItems,
-      };
-    });
-    units.sort((a, b) => {
-      if (a.climbedAt < b.climbedAt) {
-        return 1;
-      } else {
-        if (a.climbedAt > b.climbedAt) {
-          return -1;
-        } else {
-          return 0;
-        }
-      }
-    });
+    // from offset pagination. Mirror splits the bucket too: on Tension/Decoy
+    // the mirrored ascent is its own problem.
+    const visibleItems = groups.flatMap((group) => group.items).filter((item) => !hiddenTickUuids.has(item.uuid));
+    const units: LogbookGroupUnit[] = bucketRepeatUnits(visibleItems, (item) => logbookDayKey(item.climbedAt)).map(
+      (unit) => ({ ...unit, wall: wallOf(unit) }),
+    );
     return buildLogbookListRows(units, { hasMore: groupedHasMore });
   }
   const items =
