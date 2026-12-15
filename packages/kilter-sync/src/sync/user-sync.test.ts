@@ -303,8 +303,8 @@ describe('applyLogs — natural-key adoption', () => {
 
     expect(recomputeMock).toHaveBeenCalledTimes(1);
     expect(recomputedKeys()).toEqual([
-      { climbUuid: 'climb-old', angle: 45 },
       { climbUuid: 'climb-1', angle: 40 },
+      { climbUuid: 'climb-old', angle: 45 },
     ]);
   });
 

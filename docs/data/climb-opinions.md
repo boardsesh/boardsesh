@@ -4,7 +4,7 @@ Each climber can have one star rating and one grade per board type, canonical cl
 
 ## Before rollout
 
-Apply the additive schema and deploy the grade publication guard, tick mutations and all import workers with `BOARDSESH_CLIMB_OPINIONS` unset. Keep new reads off. The cursor index for offline pulls uses `board_climb_ratings (user_id, updated_at, id)`. Its transactional build pauses existing Kilter writes. Schedule this migration before loading history. Measure the lock duration on a comparable copy first. If the pause is too long, hold deployment and follow the [concurrent index procedure](../operations/db-migrations.md#indexes-on-a-large-write-hot-table) including the matching migration adjustment.
+Apply the additive schema, including the per-field Kilter source IDs, lookup indexes and metadata check flag, and deploy the grade publication guard, tick mutations and all import workers with `BOARDSESH_CLIMB_OPINIONS` unset. Keep new reads off. The cursor index for offline pulls uses `board_climb_ratings (user_id, updated_at, id)`. Building this and the two provider lookup indexes in a transaction pauses existing Kilter writes. Schedule this migration before loading history. Measure the lock duration on a comparable copy first. If the pause is too long, hold deployment and follow the [concurrent index procedure](../operations/db-migrations.md#indexes-on-a-large-write-hot-table) including the matching migration adjustment.
 
 Use the commands below from `packages/db` against an explicitly selected database. Rehearse on a scratch copy. Keep production analysis on the approved read-only replica. The prepare and apply commands are release operations for the authorized write target.
 
@@ -22,9 +22,9 @@ After interruption, append `--resume` to the apply command on the same machine a
 
 ## Source dates
 
-- Native, Aurora and JSON ticks use the original UTC climb date. Later note edits and ingestion times do not change the order.
-- Existing active Kilter ratings use the upstream `created_at` stored in UTC. The old writer parsed source dates through JavaScript to millisecond precision. Missing dates defaulted to the database insertion time. Reject equal insertion and update timestamps, sub-millisecond database defaults, detached records and unmapped raw grade IDs. The old schema cannot distinguish a default that landed exactly on a millisecond and was subsequently updated. A grade copied from the provider rating to a synchronized send does not create a later vote.
-- MoonBoard has calendar-day precision, so comparisons use midnight UTC. CSV grades identify catalogue problems. Connected imports can claim CSV rows, so a personal grade requires a matching receipt and the deterministic connected logbook tick UUID. Stars remain eligible.
+- Native, Aurora and JSON ticks use the original UTC climb date. Later note edits and ingestion times do not change the order. Future source dates are ineligible. Imported ticks remain in history. A native offline move dates the withdrawal and the new opinion at the same decision time, capped at server time.
+- Existing active Kilter ratings use the upstream `created_at` stored in UTC. The old writer parsed source dates through JavaScript to millisecond precision. Missing dates defaulted to the database insertion time. Reject equal insertion and update timestamps, sub-millisecond database defaults, detached records and unmapped raw grade IDs. The old schema cannot distinguish a default that landed exactly on a millisecond and was subsequently updated. A grade copied from the provider rating to a synchronized send does not create a later vote. Track the Kilter record for each field independently so removing one record preserves the other vote.
+- MoonBoard has calendar-day precision, so comparisons use midnight UTC. CSV grades identify catalogue problems. For imported v5 tick IDs, a personal grade requires a matching receipt and the deterministic connected logbook UUID. Stars remain eligible. A connected receipt on a native v4 tick preserves its personal grade and exact climb time.
 
 ## Public stats and rollback
 
@@ -32,5 +32,7 @@ After interruption, append `--resume` to the apply command on the same machine a
 2. Check grade shifts, missing grades and stars by board and angle. Investigate any changed send totals or manufacturer grades. The apply path rejects a batch with either change.
 3. With writers quiescent for cutover, use the same command with `--apply` on the approved target. Each transaction covers up to 500 keys. Restart from the beginning after interruption. Enable `read` across the backend and workers together, resume writers and confirm both personal and public reads.
 4. To roll back, switch to `write` and rerun the rebuild with `BOARDSESH_CLIMB_OPINIONS=write`. Keep the model publication hold. Existing votes and withdrawal timestamps stay available to resume the rollout.
+
+A first spray send needs a grade only when the angle has no prior send, active grade, seed or approved community grade. This also applies when converting an attempt or moving a send. Historical stars come from the tick or its synced provider rating. Later native votes only appear as current opinions.
 
 The inline refresh reads current votes immediately. Pending keys travel with the tick transaction so the hourly repair can recover missed updates, including withdrawals. A manufacturer aggregate already includes imported stars. Only native ratings enter its local component. Boardsesh-owned climbs use one vote per climber across all sources. Only successful ticks affect send counts and first ascents.

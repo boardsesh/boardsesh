@@ -36,6 +36,27 @@ void test('an unknown source date, unmapped ID or invalid star count cannot chan
 
 const local = { skip: !process.env.MIGRATION_REPLAY_DB_URL };
 
+void test('a future JSON decision cannot block a native withdrawal', local, async () => {
+  await inOpinionFixture(async (tx) => {
+    await upsertClimbOpinion(tx, { ...key, rating: 3, difficulty: 19, decidedAt: first });
+    const future = {
+      ...key,
+      origin: 'json_import' as const,
+      rating: 5,
+      difficulty: 27,
+      decidedAt: new Date('2099-01-01'),
+    };
+    assert.equal(await upsertClimbOpinion(tx, future), false);
+    assert.equal(await upsertClimbOpinion(tx, { ...key, rating: null, difficulty: null, decidedAt: second }), true);
+    assert.equal(await upsertClimbOpinion(tx, future), false);
+    const [withdrawn] = await tx.select().from(boardClimbRatings);
+    assert.equal(withdrawn.rating, null);
+    assert.equal(withdrawn.difficulty, null);
+    assert.deepEqual(withdrawn.ratingUpdatedAt, second);
+    assert.deepEqual(withdrawn.difficultyUpdatedAt, second);
+  });
+});
+
 void test('only newer fields win, with native decisions preferred on ties', local, async () => {
   await inOpinionFixture(async (tx) => {
     assert.equal(await upsertClimbOpinion(tx, { ...key }), false);

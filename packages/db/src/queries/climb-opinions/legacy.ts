@@ -13,7 +13,8 @@ export const validDifficulties = sql.join(
 // An absent/invalid date defaulted BOTH timestamps to transaction now().
 // Also reject sub-millisecond defaults whose updated_at has since changed.
 export const hasLegacySourceTime = sql`(
-  ${opinions.kilterId} IS NOT NULL AND ${opinions.kilterDetachedAt} IS NULL
+  NOT ${opinions.kilterSourceChecked} AND ${opinions.kilterId} IS NOT NULL AND ${opinions.kilterDetachedAt} IS NULL
+  AND ${opinions.createdAt} <= (now() AT TIME ZONE 'UTC')
   AND ${opinions.createdAt} < ${opinions.updatedAt}
   AND ${opinions.createdAt} = date_trunc('milliseconds', ${opinions.createdAt})
 )`;
