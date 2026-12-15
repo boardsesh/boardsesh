@@ -149,7 +149,7 @@ function createDb(failPhase: 'ratings' | 'circuits' | 'none') {
             if (table === boardseshTicks) {
               insertedTicks(rows);
             }
-            return Object.assign(Promise.resolve(), chain);
+            return Object.assign(Promise.resolve(), chain, { returning: () => Promise.resolve(rows) });
           },
         };
       },
