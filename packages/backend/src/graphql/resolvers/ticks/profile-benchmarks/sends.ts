@@ -14,12 +14,12 @@ import { logbookClimbJoinVisibility, logbookTickRowConditions } from '../logbook
 import { dayPrecision } from '../profile-summary/tick-facts';
 
 /**
- * Newest sends one request reads. Past it, "every send" means the newest
- * 20,000 flash or send ticks on the board the viewer may see, the cap
- * `profileSummary` puts on a logbook: one import can make a logbook as large as
- * its owner likes, and this is read without signing in. A benchmark first sent
- * before that window and repeated inside it is dated by its oldest repeat in
- * the window.
+ * Newest sends one request tests. Past it, "every send" means the newest
+ * 20,000 flash or send ticks on the board, the cap `profileSummary` puts on a
+ * logbook: one import can make a logbook as large as its owner likes, and this
+ * is read without signing in. The cap is taken before the privacy rules, so it
+ * bounds the work for every viewer. A benchmark first sent before that window
+ * and repeated inside it is dated by its oldest repeat in the window.
  */
 export const BENCHMARK_SENDS_MAX = 20_000;
 
@@ -36,30 +36,36 @@ function boardCondition(boardType: string | null): SQL {
 
 /**
  * The climber's first send of every benchmark they sent, as the viewer may see
- * it, in ONE statement.
+ * it, in ONE statement of two steps.
  *
- * The inner select reads the newest `BENCHMARK_SENDS_MAX` sends the viewer may
- * see. Row rules and the climb join are the logbook's (`logbook-visibility.ts`):
- * tick privacy, Aurora twins counted once. Dedup aliases resolve to the
- * canonical climb, so a merged climb is one benchmark. Each send asks whether
- * its canonical climb is a real benchmark (never NaN) at the tick's own angle.
- * Postgres answers that from one pass over the partial
- * `board_climb_stats_real_benchmark_idx`, hashed in memory, or from a
- * primary-key probe per send; both are existing indexes.
+ * Step one (`recent_sends`) reads the newest `BENCHMARK_SENDS_MAX` flash and
+ * send ticks on the board and asks of each whether its canonical climb (dedup
+ * aliases resolved, so a merged climb is one benchmark) is a real benchmark
+ * (never NaN) at the tick's own angle. It applies no privacy rule and returns
+ * nothing to the caller: it only names candidate ticks. That keeps the
+ * per-tick cost to the alias probe and one primary-key probe of
+ * `board_climb_stats`, and the `LIMIT` bounds the work whatever the logbook's
+ * size.
  *
  * That probe sits in the select list on purpose, and the `LIMIT` keeps the
- * inner select from being flattened. Postgres multiplies the three null-
- * excluding tests of `realBenchmarkCondition` as if independent, so it expects
- * about 1 benchmark row where there are thousands. Given a join, it drove from
- * the benchmark index into every tick at the same angle and ran the privacy
- * checks on that cross product (23.7 s for a 5,500-send logbook on the dev
- * database). A select-list `EXISTS` is never turned into a join, so the sends
- * are read once and each is checked once (0.11 s for the same logbook).
+ * select from being flattened. Postgres multiplies the three null-excluding
+ * tests of `realBenchmarkCondition` as if independent, so it expects about 1
+ * benchmark row where there are thousands. Given a join, it drove from the
+ * benchmark index into every tick at the same angle and ran the privacy checks
+ * on that cross product (23.7 s for a 5,500-send logbook on the dev database).
+ * A select-list `EXISTS` is never turned into a join.
  *
- * The outer select keeps the benchmark sends; `DISTINCT ON` keeps the earliest
- * per climb and angle, so at most one row per benchmark comes back. The listing
- * rules (listed, published, unhidden) are the list's (`catalogue.ts`), so a send
- * of a climb that left the list is dropped when the builder matches it.
+ * Step two is the logbook's own read (`logbook-visibility.ts`: tick privacy,
+ * Aurora twins counted once, the climb join), restricted to the candidates.
+ * Every rule of `userTicks` and `profileSummary` applies unchanged; the
+ * candidate test can only remove rows. The privacy subqueries, about 13 pages
+ * a tick for a stranger, now run on the benchmark sends alone instead of on
+ * every send.
+ *
+ * `DISTINCT ON` keeps the earliest send per climb and angle, so at most one
+ * row per benchmark comes back. The listing rules (listed, published, unhidden)
+ * are the list's (`catalogue.ts`), so a send of a climb that left the list is
+ * dropped when the builder matches it.
  */
 export function benchmarkSendsQuery(
   executor: Pick<typeof db, 'select' | 'selectDistinctOn'>,
@@ -78,10 +84,27 @@ export function benchmarkSendsQuery(
         realBenchmarkCondition(stats.benchmarkDifficulty),
       ),
     );
+  const sendOnBoard = and(inArray(ticks.status, ['flash', 'send']), boardCondition(boardType));
+  const aliasOfTick = and(eq(ticks.climbUuid, aliases.aliasUuid), eq(aliases.boardType, ticks.boardType));
 
   const recentSends = executor
     .select({
       isBenchmark: sql<boolean>`${exists(benchmarkAtAngle)}`.as('is_benchmark'),
+      uuid: ticks.uuid,
+    })
+    .from(ticks)
+    .leftJoin(aliases, aliasOfTick)
+    .where(and(eq(ticks.userId, userId), sendOnBoard))
+    .orderBy(desc(ticks.climbedAt))
+    .limit(BENCHMARK_SENDS_MAX)
+    .as('recent_sends');
+  const benchmarkSendUuids = executor
+    .select({ uuid: recentSends.uuid })
+    .from(recentSends)
+    .where(sql`${recentSends.isBenchmark}`);
+
+  return executor
+    .selectDistinctOn([canonicalClimbUuid, ticks.boardType, ticks.angle], {
       uuid: ticks.uuid,
       boardType: ticks.boardType,
       climbUuid: canonicalClimbUuid.as('canonical_climb_uuid'),
@@ -93,7 +116,7 @@ export function benchmarkSendsQuery(
       boardId: ticks.boardId,
     })
     .from(ticks)
-    .leftJoin(aliases, and(eq(ticks.climbUuid, aliases.aliasUuid), eq(aliases.boardType, ticks.boardType)))
+    .leftJoin(aliases, aliasOfTick)
     .leftJoin(
       climbs,
       and(
@@ -102,38 +125,8 @@ export function benchmarkSendsQuery(
         logbookClimbJoinVisibility(viewerUserId),
       ),
     )
-    .where(
-      and(
-        ...logbookTickRowConditions(userId, viewerUserId),
-        inArray(ticks.status, ['flash', 'send']),
-        boardCondition(boardType),
-      ),
-    )
-    .orderBy(desc(ticks.climbedAt))
-    .limit(BENCHMARK_SENDS_MAX)
-    .as('recent_sends');
-
-  return executor
-    .selectDistinctOn([recentSends.climbUuid, recentSends.boardType, recentSends.angle], {
-      uuid: recentSends.uuid,
-      boardType: recentSends.boardType,
-      climbUuid: recentSends.climbUuid,
-      angle: recentSends.angle,
-      status: recentSends.status,
-      climbedAt: recentSends.climbedAt,
-      dayPrecision: recentSends.dayPrecision,
-      reportingDate: recentSends.reportingDate,
-      boardId: recentSends.boardId,
-    })
-    .from(recentSends)
-    .where(sql`${recentSends.isBenchmark}`)
-    .orderBy(
-      recentSends.climbUuid,
-      recentSends.boardType,
-      recentSends.angle,
-      asc(recentSends.climbedAt),
-      asc(recentSends.uuid),
-    );
+    .where(and(...logbookTickRowConditions(userId, viewerUserId), sendOnBoard, inArray(ticks.uuid, benchmarkSendUuids)))
+    .orderBy(canonicalClimbUuid, ticks.boardType, ticks.angle, asc(ticks.climbedAt), asc(ticks.uuid));
 }
 
 export async function selectBenchmarkSends(
@@ -141,6 +134,10 @@ export async function selectBenchmarkSends(
   viewerUserId: string | null,
   boardType: string | null,
 ): Promise<BenchmarkSendFact[]> {
+  // No list, so nothing to match: a spray wall's sends are never read at all.
+  if (boardType === 'spray') {
+    return [];
+  }
   // Serial for the reason `selectProfileTickFacts` is: one logbook, several joins (#4528).
   const rows = await withSerialPlan(db, async (tx) => {
     // The privacy subqueries per send push the estimate past `jit_above_cost`.

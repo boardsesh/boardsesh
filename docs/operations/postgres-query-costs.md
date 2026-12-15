@@ -201,7 +201,7 @@ Change IDs (C#) match the audit findings. Rows are in rank order.
 ### C10. You page
 
 - **userTicks:** join grades and ratings only when the selection asks for them. Buffers fall 30,013 → 19,687 (−34%), executor time about 104 → 65 ms, planning 22 → 6 ms, rows identical (R). The ratings join is a full 629-page seq scan on every call (R). The join trim is worth 50–90 s/day (E).
-- **profileBenchmarks (new read, #8682):** one statement per call over the climber's visible sends, plus each board's benchmark list cached in process for 30 minutes. No new index. On the dev database (not R or P) an anonymous read of a 5,483-send logbook takes 108 ms warm and 118,132 buffer hits; a naive join took 23.7 s because the planner expects 1 benchmark row. Plans and limits: [Benchmark completion](../data/benchmark-completion.md#costs).
+- **profileBenchmarks (new read, #8682):** one statement per call over the climber's newest 20,000 sends, plus each board's benchmark list cached in process for 30 minutes. No new index. The privacy rules run on the benchmark sends only. On the dev database (not R or P) an anonymous read of a 5,483-send logbook takes 64 ms warm and 29,666 buffer hits (118,129 with the privacy rules on every send); a naive join took 23.7 s because the planner expects 1 benchmark row. Plans and limits: [Benchmark completion](../data/benchmark-completion.md#costs).
 - **Refetch:** `refetchType:'none'` on tick invalidations, `refetchOnWindowFocus:false`, `staleTime` 30 min, and the invalidate keys fixed. The database effect was not measurable. **Decided:** the 30 min `staleTime` applies everywhere this data loads, including when viewing another climber's profile, not just your own You page.
 
 ### C11. Similar-climbs read
