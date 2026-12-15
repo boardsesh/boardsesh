@@ -14,7 +14,7 @@ export type LedgerDayKeys = {
 };
 
 /**
- * The local day keys the ledger's session keys are compared against. Takes
+ * The local day keys the ledger's day keys are compared against. Takes
  * "now" as a number so callers can share one instant from `lib/clock`.
  *
  * Yesterday is one CALENDAR day back, not 24 hours: on the day the clocks

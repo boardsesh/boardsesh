@@ -256,6 +256,43 @@
         "empty": "此攀爬记录中还没有定线员。",
         "error": "无法加载定线员。",
         "limit": "最多选择 {{count}} 位定线员。"
+      },
+      "session": {
+        "durationMinutes": "{{count}} 分钟",
+        "durationHours": "{{hours}} 小时",
+        "durationHoursMinutes": "{{hours}} 小时 {{minutes}} 分钟",
+        "now": "现在",
+        "live": "进行中",
+        "liveFor": "进行中 · {{duration}}",
+        "boards_one": "{{count}} 块板",
+        "boards_other": "{{count}} 块板",
+        "flashes_one": "{{count}} 次 Flash",
+        "flashes_other": "{{count}} 次 Flash",
+        "crew_one": "和另外 {{count}} 人",
+        "crew_other": "和另外 {{count}} 人",
+        "matchedOf": "{{matched}} / {{total}}",
+        "importedFrom": "从 {{brand}} 导入",
+        "a11yTopGrade": "最难完攀 {{grade}}",
+        "a11yUpvotes_one": "{{count}} 个赞",
+        "a11yUpvotes_other": "{{count}} 个赞",
+        "a11yComments_one": "{{count}} 条评论",
+        "a11yComments_other": "{{count}} 条评论",
+        "rename": "重命名",
+        "shareRecap": "分享总结"
+      },
+      "viewOptions": {
+        "title": "显示选项",
+        "combineRepeats": "合并重复",
+        "combineRepeatsHint": "同一场活动中，每条线路和角度只占一行，尝试次数相加。",
+        "headerDetails": "活动详情",
+        "headerDetailsHint": "时间、时长、岩板和你最难的完攀。",
+        "headerSocial": "训练、同伴和互动",
+        "headerSocialHint": "你做的训练、和你一起攀爬的人、点赞和评论。",
+        "gradeStrip": "难度分布",
+        "gradeStripHint": "活动中你爬过的每个难度一条柱。",
+        "tickTime": "每条线路的时间",
+        "tickTimeHint": "活动标题已经显示你开始和结束的时间。",
+        "restoreDefaults": "恢复默认"
       }
     },
     "boardLink": {

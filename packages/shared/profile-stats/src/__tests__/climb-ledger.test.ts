@@ -27,20 +27,20 @@ describe('deriveClimbLedger: tries', () => {
   it('gives an untried verdict, zero totals and no angles for no entries', () => {
     expect(deriveClimbLedger([], { currentAngle: 40 })).toEqual({
       verdict: { kind: 'untried' },
-      totals: { scope: 'all', tries: 0, sessions: 0, sends: 0, personalGrade: null },
+      totals: { scope: 'all', tries: 0, days: 0, sends: 0, personalGrade: null },
       angles: [],
     });
   });
 
   it('counts a send of 3 as three tries', () => {
     const [section] = deriveClimbLedger([entry({ status: 'send', tries: 3 })], { currentAngle: 40 }).angles;
-    expect(section.sessions[0].totalTries).toBe(3);
-    expect(Object.keys(section.sessions[0]).sort()).toEqual(['dayKey', 'entries', 'totalTries']);
+    expect(section.days[0].totalTries).toBe(3);
+    expect(Object.keys(section.days[0]).sort()).toEqual(['dayKey', 'entries', 'totalTries']);
   });
 
   it('counts a flash as one try whatever its tries field says', () => {
     const ledger = deriveClimbLedger([entry({ status: 'flash', tries: 3 })], { currentAngle: 40 });
-    expect(ledger.angles[0].sessions[0].totalTries).toBe(1);
+    expect(ledger.angles[0].days[0].totalTries).toBe(1);
     expect(ledger.angles[0].totalTries).toBe(1);
     expect(ledger.totals.tries).toBe(1);
   });
@@ -48,16 +48,16 @@ describe('deriveClimbLedger: tries', () => {
   it('floors a zero-try tick at one', () => {
     const ledger = deriveClimbLedger([entry({ tries: 0 }), entry({ status: 'send', tries: 0 })], { currentAngle: 40 });
     expect(ledger.totals.tries).toBe(2);
-    expect(ledger.angles[0].sessions[0].totalTries).toBe(2);
+    expect(ledger.angles[0].days[0].totalTries).toBe(2);
   });
 
   it('sums a day’s tries and lists its entries newest first', () => {
     const morning = at('2026-06-01 09:00', { tries: 2 });
     const evening = at('2026-06-01 18:00', { status: 'send', tries: 2 });
     const [section] = deriveClimbLedger([evening, morning], { currentAngle: 40 }).angles;
-    expect(section.sessions).toHaveLength(1);
-    expect(section.sessions[0].totalTries).toBe(4);
-    expect(section.sessions[0].entries).toEqual([evening, morning]);
+    expect(section.days).toHaveLength(1);
+    expect(section.days[0].totalTries).toBe(4);
+    expect(section.days[0].entries).toEqual([evening, morning]);
   });
 });
 
@@ -77,7 +77,7 @@ describe('deriveClimbLedger: status source', () => {
 });
 
 describe('deriveClimbLedger: first send', () => {
-  it('names the session the first send came in', () => {
+  it('names the day the first send came in', () => {
     const [section] = deriveClimbLedger(
       [
         at('2026-06-01 18:00', { tries: 4 }),
@@ -88,19 +88,19 @@ describe('deriveClimbLedger: first send', () => {
       { currentAngle: 40 },
     ).angles;
     expect(section.firstSend).toEqual({
-      sessionNumber: 3,
+      dayNumber: 3,
       flash: false,
       climbedAt: storedUtcFromLocal('2026-06-08 18:00'),
     });
     expect(section.sendCount).toBe(2);
-    expect(section.sessionCount).toBe(4);
+    expect(section.dayCount).toBe(4);
   });
 
   it('marks a flash and exposes no try ordinal', () => {
     const [section] = deriveClimbLedger([entry({ status: 'flash' })], { currentAngle: 40 }).angles;
     expect(section.firstSend?.flash).toBe(true);
-    expect(section.firstSend?.sessionNumber).toBe(1);
-    expect(Object.keys(section.firstSend ?? {}).sort()).toEqual(['climbedAt', 'flash', 'sessionNumber']);
+    expect(section.firstSend?.dayNumber).toBe(1);
+    expect(Object.keys(section.firstSend ?? {}).sort()).toEqual(['climbedAt', 'dayNumber', 'flash']);
   });
 
   it('has no first send when the angle was never sent', () => {
@@ -121,19 +121,19 @@ describe('deriveClimbLedger: ordering', () => {
     expect(angleOrder(deriveClimbLedger(entries, { currentAngle: 35 }).angles)).toEqual([50, 45, 40, 30]);
   });
 
-  it('orders sessions newest first', () => {
+  it('orders days newest first', () => {
     const [section] = deriveClimbLedger([at('2026-06-01 18:00'), at('2026-06-20 18:00'), at('2026-06-10 18:00')], {
       currentAngle: 40,
     }).angles;
-    expect(section.sessions.map((session) => session.dayKey)).toEqual(['2026-06-20', '2026-06-10', '2026-06-01']);
+    expect(section.days.map((day) => day.dayKey)).toEqual(['2026-06-20', '2026-06-10', '2026-06-01']);
   });
 
-  it('splits a pair that spans local midnight into two sessions', () => {
+  it('splits a pair that spans local midnight into two days', () => {
     const [section] = deriveClimbLedger([at('2026-06-01 23:30', { tries: 2 }), at('2026-06-02 00:30')], {
       currentAngle: 40,
     }).angles;
-    expect(section.sessionCount).toBe(2);
-    expect(section.sessions.map((session) => session.dayKey)).toEqual(['2026-06-02', '2026-06-01']);
+    expect(section.dayCount).toBe(2);
+    expect(section.days.map((day) => day.dayKey)).toEqual(['2026-06-02', '2026-06-01']);
   });
 });
 
@@ -148,7 +148,7 @@ describe('deriveClimbLedger: totals', () => {
       ],
       { currentAngle: 40 },
     );
-    expect(ledger.totals).toEqual({ scope: 'angle', tries: 7, sessions: 2, sends: 1, personalGrade: null });
+    expect(ledger.totals).toEqual({ scope: 'angle', tries: 7, days: 2, sends: 1, personalGrade: null });
   });
 
   it('prefers the newest graded send for the personal grade, then any graded entry', () => {
@@ -175,7 +175,7 @@ describe('deriveClimbLedger: totals', () => {
       ],
       { currentAngle: 40 },
     );
-    expect(ledger.totals).toEqual({ scope: 'all', tries: 6, sessions: 2, sends: 2, personalGrade: 22 });
+    expect(ledger.totals).toEqual({ scope: 'all', tries: 6, days: 2, sends: 2, personalGrade: 22 });
   });
 });
 

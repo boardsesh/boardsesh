@@ -4,8 +4,7 @@
 // the day-entries chooser, filters).
 
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
-import type { LogbookListRow } from '@boardsesh/logbook';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useWindowDimensions } from 'react-native';
 import { useTickListActivation } from '../../lib/playlists/use-tick-list-activation';
@@ -14,7 +13,7 @@ import { LogbookEditSheet } from './LogbookEditSheet';
 import { LogbookEntryChooserSheet } from './LogbookEntryChooserSheet';
 import { LogbookFilterSheet } from './LogbookFilterSheet';
 import { LogbookRow } from './LogbookRow';
-import type { LogbookGroupUnit } from './logbook-list-rows';
+import type { LogbookScreenListRow } from './logbook-list-rows';
 import type { LogbookBoardOption } from './use-logbook-board-options';
 import { useLogbookEntryActions } from './use-logbook-entry-actions';
 import type { LogbookFeed } from './use-logbook-feed';
@@ -81,7 +80,11 @@ export function useLogbookList({
   } = useLogbookEntryActions({ viewerIsOwner });
 
   const renderItem = useCallback(
-    ({ item: row }: { item: LogbookListRow<LogbookGroupUnit> }) => {
+    ({ item: row }: { item: LogbookScreenListRow }) => {
+      // Session rows only reach the session list (logbook-sessions), which draws its own.
+      if (row.type === 'session-header' || row.type === 'day-header' || row.type === 'session-summary') {
+        return null;
+      }
       if (row.type === 'divider') {
         // The divider owns its "now" clock (focus-refreshed) so this callback's
         // identity survives tab focus — a `now` dep here would re-render every
@@ -143,5 +146,18 @@ export function useLogbookList({
     </>
   );
 
-  return { renderItem, overlays };
+  // The session list (logbook-sessions) draws its own rows with the same handlers.
+  const entryHandlers = useMemo(
+    () => ({
+      onActivate: handleActivate,
+      onOpenActions: handleOpenActions,
+      onEdit: viewerIsOwner ? handleEdit : undefined,
+      onDeleteRequest: viewerIsOwner ? handleDeleteRequest : undefined,
+    }),
+    [handleActivate, handleOpenActions, handleEdit, handleDeleteRequest, viewerIsOwner],
+  );
+
+  return { renderItem, overlays, entryHandlers, fontScale };
 }
+
+export type LogbookEntryHandlers = ReturnType<typeof useLogbookList>['entryHandlers'];

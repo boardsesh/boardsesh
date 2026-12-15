@@ -13,6 +13,8 @@ import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import { useUserAscentsFeed, useUserGroupedAscentsFeed } from '../../lib/graphql/hooks';
 import { useFeatureFlag } from '../../providers/feature-flags-provider';
 import { usePendingLogbookDeletes } from '../../providers/logbook-delete-provider';
+import { useLogbookViewOptions } from '../../lib/logbook-view-options';
+import { countLogbookFilters } from './logbook-capsules';
 import { buildLogbookRows, logbookEntries, type LogbookRowsInput } from './logbook-list-rows';
 
 export type UseLogbookFeedOptions = {
@@ -25,9 +27,25 @@ export type UseLogbookFeedOptions = {
   today: Date;
   /** False until persisted prefs load: the feed then fetches once, with them. */
   hydrated: boolean;
+  /**
+   * This surface can draw session headers (the Logbook screen). They show only
+   * with `logbook-sessions` on and `logbook-grouping-kill` off; otherwise the
+   * day dividers, unchanged.
+   */
+  sessionHeaders?: boolean;
 };
 
-export function useLogbookFeed({ userId, filters, sort, name, today, hydrated }: UseLogbookFeedOptions) {
+const NO_SESSION_ID_PAGES: readonly (readonly string[])[] = [];
+
+export function useLogbookFeed({
+  userId,
+  filters,
+  sort,
+  name,
+  today,
+  hydrated,
+  sessionHeaders = false,
+}: UseLogbookFeedOptions) {
   // The query input is rebuilt only when the committed filters/sort/name or the
   // calendar day change, so the React Query key (and the FlashList data
   // identity downstream) is stable between unrelated re-renders.
@@ -47,11 +65,25 @@ export function useLogbookFeed({ userId, filters, sort, name, today, hydrated }:
   // flag true reverts every device to the flat feed on next flag refresh, no
   // OTA needed, if the client-side re-bucketing misbehaves in production.
   const groupingKilled = useFeatureFlag('logbook-grouping-kill') === true;
+  const sessionsFlag = useFeatureFlag('logbook-sessions') === true;
+  // Session parents (epic #8761). Either flag returns the day dividers with no
+  // OTA: `logbook-sessions` off, or the grouping kill switch on.
+  const sessionMode = sessionHeaders && sessionsFlag && !groupingKilled;
+  const [viewOptions] = useLogbookViewOptions();
+  // "Combine repeats" is a View option only with sessions on; the day dividers keep it always on.
+  const combineRepeats = !sessionMode || viewOptions.combineRepeats;
   const groupedMode =
     !groupingKilled &&
+    combineRepeats &&
     (feedInput.sortBy === 'recent' || (feedInput.sortBy === 'date' && feedInput.sortOrder !== 'asc'));
-  const flatFeed = useUserAscentsFeed(userId, feedInput, { enabled: hydrated && !groupedMode });
-  const groupedFeed = useUserGroupedAscentsFeed(userId, feedInput, { enabled: hydrated && groupedMode });
+  const flatFeed = useUserAscentsFeed(userId, feedInput, {
+    enabled: hydrated && !groupedMode,
+    withSessions: sessionMode,
+  });
+  const groupedFeed = useUserGroupedAscentsFeed(userId, feedInput, {
+    enabled: hydrated && groupedMode,
+    withSessions: sessionMode,
+  });
   // Control-surface alias (status flags, pagination); data is read per-mode in
   // the rows memo below where the types differ.
   const feed = groupedMode ? groupedFeed : flatFeed;
@@ -75,15 +107,31 @@ export function useLogbookFeed({ userId, filters, sort, name, today, hydrated }:
   // duplicate FlashList keys throw. Memoised so the FlashList `data` identity
   // is stable between unrelated re-renders.
   const hiddenTickUuids = usePendingLogbookDeletes();
+  // Only the session rows read these; held constant otherwise so a filter tap
+  // keeps the day-divider rows' identity until its results are back.
+  const narrowed = sessionMode && countLogbookFilters(filters, name) > 0;
+  const sortOrder = sessionMode && feedInput.sortOrder === 'asc' ? 'asc' : 'desc';
   const listRowsInput = useMemo<Omit<LogbookRowsInput, 'groupedPages' | 'flatPages'>>(
     () => ({
       groupedMode,
       showDividers,
+      sessionMode,
+      narrowed,
+      sortOrder,
       groupedHasMore: groupedFeed.hasNextPage ?? false,
       flatHasMore: flatFeed.hasNextPage ?? false,
       hiddenTickUuids,
     }),
-    [groupedMode, showDividers, groupedFeed.hasNextPage, flatFeed.hasNextPage, hiddenTickUuids],
+    [
+      groupedMode,
+      showDividers,
+      sessionMode,
+      narrowed,
+      sortOrder,
+      groupedFeed.hasNextPage,
+      flatFeed.hasNextPage,
+      hiddenTickUuids,
+    ],
   );
   const listRows = useMemo(
     () =>
@@ -135,6 +183,16 @@ export function useLogbookFeed({ userId, filters, sort, name, today, hydrated }:
     };
   }, [fetchNextGroupedPage, fetchNextFlatPage]);
   const entryRows = useMemo(() => logbookEntries(listRows), [listRows]);
+  // Each loaded page's session ids, for the batched workout headlines.
+  const sessionIdPages = useMemo(() => {
+    if (!sessionMode) {
+      return NO_SESSION_ID_PAGES;
+    }
+    const pages = groupedMode
+      ? groupedFeed.data?.pages.map((page) => page.userGroupedAscentsFeed.sessions)
+      : flatFeed.data?.pages.map((page) => page.userAscentsFeed.sessions);
+    return pages?.map((sessions) => (sessions ?? []).map((session) => session.sessionId)) ?? NO_SESSION_ID_PAGES;
+  }, [sessionMode, groupedMode, groupedFeed.data, flatFeed.data]);
   // Which list is on screen (feed, filters and sort): a track built under one
   // key stops paging once the screen shows another.
   const listKey = useMemo(() => `${groupedMode}|${JSON.stringify(feedInput)}`, [groupedMode, feedInput]);
@@ -158,6 +216,12 @@ export function useLogbookFeed({ userId, filters, sort, name, today, hydrated }:
     /** The flat feed's entry total for the sheet; null on the date feed, whose total counts groups. */
     matchCount,
     listRows,
+    /** Session headers are on (`logbook-sessions`, this surface, and no kill switch). */
+    sessionMode,
+    /** A filter or search is on. */
+    narrowed,
+    viewOptions,
+    sessionIdPages,
     /** The ticks the rows show, in order: a swipe track's rows. */
     entryRows,
     loadMoreEntries,

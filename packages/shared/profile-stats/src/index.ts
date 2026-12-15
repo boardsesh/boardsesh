@@ -59,7 +59,7 @@ export {
   type LedgerDirections,
   type DeriveClimbLedgerOptions,
   type LedgerAngleSection,
-  type LedgerSession,
+  type LedgerDay,
   type LedgerStatus,
   type LedgerTotals,
 } from './climb-ledger';

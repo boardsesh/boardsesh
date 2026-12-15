@@ -1,21 +1,14 @@
-import type { LogbookListRow } from '@boardsesh/logbook';
 import { FlashList, type FlashListProps } from '@shopify/flash-list';
 import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import type { OfflineQueryState } from '../../hooks/use-offline-query-state';
 import { ScrollEdgeListReset, type ScrollEdgeBackdrop } from '../../hooks/use-scroll-edge-backdrop';
 import { useTheme } from '../../providers/theme-provider';
-import { borderRadius, opacity, spacing } from '../../theme/tokens';
+import { spacing } from '../../theme/tokens';
 import { ActivityIndicator } from '../ActivityIndicator';
-import { Button } from '../Button';
-import { EmptyState } from '../EmptyState';
-import { Icon } from '../Icon';
-import { OfflineStateView } from '../OfflineStateView';
-import { PressableSurface } from '../PressableSurface';
 import { ReadableColumn } from '../ReadableColumn';
-import { Text } from '../Text';
-import type { LogbookGroupUnit } from './logbook-list-rows';
+import type { LogbookScreenListRow } from './logbook-list-rows';
+import { LogbookEmptyState, LogbookLoadState, logbookShowsPlacard, type LogbookFeedState } from './LogbookLoadState';
 export type LogbookViewProps = {
   userId?: string;
   viewerIsOwner: boolean;
@@ -31,15 +24,15 @@ export type LogbookViewProps = {
   paddingBottom: number;
   offline: OfflineQueryState;
   isFiltered: boolean;
-  listRows: LogbookListRow<LogbookGroupUnit>[];
-  renderItem: FlashListProps<LogbookListRow<LogbookGroupUnit>>['renderItem'];
+  listRows: LogbookScreenListRow[];
+  renderItem: FlashListProps<LogbookScreenListRow>['renderItem'];
   scrollEdge?: ScrollEdgeBackdrop;
-  handleScroll?: FlashListProps<LogbookListRow<LogbookGroupUnit>>['onScroll'];
+  handleScroll?: FlashListProps<LogbookScreenListRow>['onScroll'];
   handleRetry: () => void;
   handleRefresh: () => void;
   handleEndReached: () => void;
   handleClearFilters: () => void;
-  feed: { isPending: boolean; isError: boolean; isRefetching: boolean; isFetchingNextPage: boolean };
+  feed: LogbookFeedState;
 };
 export function LogbookView({
   userId,
@@ -66,108 +59,19 @@ export function LogbookView({
   handleClearFilters,
   feed,
 }: LogbookViewProps) {
-  const { t } = useTranslation('you');
-  const { systemColors, brandColors } = useTheme();
+  const { brandColors } = useTheme();
   const renderLogbookLoadState = () => {
-    if (!userId) {
+    if (logbookShowsPlacard({ userId, offline, feed })) {
       return (
-        <View
-          style={[
-            styles.centered,
-            {
-              paddingTop: scrollHeaderInset,
-            },
-          ]}
-        >
-          <ActivityIndicator size="large" />
-        </View>
+        <LogbookLoadState
+          userId={userId}
+          offline={offline}
+          feed={feed}
+          topInset={scrollHeaderInset}
+          handleRetry={handleRetry}
+        />
       );
     }
-    if (offline.isBlocked && offline.reason) {
-      return (
-        <View
-          style={[
-            styles.centered,
-            {
-              paddingTop: scrollHeaderInset,
-            },
-          ]}
-        >
-          <OfflineStateView
-            effectiveOffline={offline.isOffline}
-            reason={offline.reason}
-            errorTitle={t('mobile.logbook.errorTitle')}
-            onRetry={handleRetry}
-          />
-        </View>
-      );
-    }
-    if (feed.isPending) {
-      return (
-        <View
-          style={[
-            styles.centered,
-            {
-              paddingTop: scrollHeaderInset,
-            },
-          ]}
-        >
-          <ActivityIndicator size="large" />
-        </View>
-      );
-    }
-    if (feed.isError) {
-      return (
-        <View
-          style={[
-            styles.errorContainer,
-            {
-              paddingTop: scrollHeaderInset,
-            },
-          ]}
-        >
-          <Icon name="error" size={48} color={systemColors.tertiaryLabel} />
-          <Text variant="headline" style={styles.errorTitle}>
-            {t('mobile.logbook.errorTitle')}
-          </Text>
-          <Text tone="secondary" variant="subheadline" style={styles.errorBody}>
-            {t('mobile.logbook.errorBody')}
-          </Text>
-          <PressableSurface
-            onPress={handleRetry}
-            disabled={feed.isRefetching}
-            accessibilityRole="button"
-            accessibilityLabel={t('mobile.logbook.retry')}
-            style={({ pressed }) => [
-              styles.retryButton,
-              {
-                borderColor: brandColors.primary,
-              },
-              feed.isRefetching && styles.retryButtonDisabled,
-              pressed &&
-                !feed.isRefetching && {
-                  backgroundColor: `${brandColors.primary}1A`,
-                },
-            ]}
-          >
-            <Text variant="footnote" color={systemColors.accent}>
-              {t('mobile.logbook.retry')}
-            </Text>
-          </PressableSurface>
-        </View>
-      );
-    }
-    const resolveTitle = () => {
-      if (isFiltered) {
-        return t('mobile.logbook.emptyFiltered');
-      } else {
-        if (viewerIsOwner) {
-          return t('mobile.logbook.empty');
-        } else {
-          return t('mobile.logbook.emptyOther');
-        }
-      }
-    };
     return (
       <>
         <ScrollEdgeListReset edge={scrollEdge} />
@@ -209,28 +113,11 @@ export function LogbookView({
             ) : null
           }
           ListEmptyComponent={
-            <EmptyState
-              size="section"
-              style={{
-                paddingTop: 120,
-              }}
-              icon="tick.outline"
-              title={resolveTitle()}
-              actions={
-                <>
-                  {isFiltered ? (
-                    <Button
-                      title={t('mobile.logbook.clearFilters')}
-                      onPress={handleClearFilters}
-                      variant="tonal"
-                      size="medium"
-                    />
-                  ) : null}
-                  {/* Unfiltered only: a logbook emptied by a filter says nothing about
-                           whether a board account is linked. */}
-                  {boardLinkPrompt}
-                </>
-              }
+            <LogbookEmptyState
+              viewerIsOwner={viewerIsOwner}
+              isFiltered={isFiltered}
+              handleClearFilters={handleClearFilters}
+              boardLinkPrompt={boardLinkPrompt}
             />
           }
         />
@@ -262,36 +149,18 @@ export function LogbookView({
     </View>
   );
 }
-function keyExtractor(row: LogbookListRow<LogbookGroupUnit>) {
+function keyExtractor(row: LogbookScreenListRow) {
   return row.key;
 }
 
 // Divider vs entry recycling pools — FlashList must never recycle a divider
 // into a climb row or vice versa.
-function getRowType(row: LogbookListRow<LogbookGroupUnit>) {
+function getRowType(row: LogbookScreenListRow) {
   return row.type;
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minHeight: 0 },
   unmeasuredContent: { opacity: 0 },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   footer: { paddingVertical: spacing[5], alignItems: 'center' },
-  errorContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing[8],
-    gap: spacing[2],
-  },
-  errorTitle: { marginTop: spacing[3], textAlign: 'center' },
-  errorBody: { textAlign: 'center' },
-  retryButton: {
-    marginTop: spacing[3],
-    paddingHorizontal: spacing[4],
-    paddingVertical: spacing[2],
-    borderRadius: borderRadius.full,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  retryButtonDisabled: { opacity: opacity.disabled },
 });

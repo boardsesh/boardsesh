@@ -4,7 +4,7 @@
 // feed is fixture rows.
 
 import { formatBoardDisplayName } from '@boardsesh/board-config';
-import { buildLogbookListRows, type LogbookListRow } from '@boardsesh/logbook';
+import { buildLogbookListRows } from '@boardsesh/logbook';
 import { formatGrade } from '@boardsesh/play-view';
 import { getLayoutDisplayName } from '@boardsesh/profile-stats';
 import { useCallback, useMemo, useRef } from 'react';
@@ -22,7 +22,7 @@ import { LogbookDayDividerView, LogbookWallSubDivider } from './LogbookDayDivide
 import { LogbookRowView, type LogbookRowViewProps } from './LogbookRowView';
 import { LogbookScreenView } from './LogbookScreenView';
 import { countLogbookFilters } from './logbook-capsules';
-import type { LogbookGroupUnit } from './logbook-list-rows';
+import type { LogbookScreenListRow } from './logbook-list-rows';
 import { parseLogbookRouteScope } from './logbook-route-params';
 import { logbookPinsWithScope } from './logbook-scope-pins';
 import { useLogbookFilterSurfaces } from './use-logbook-filter-surfaces';
@@ -121,7 +121,7 @@ function LogbookScreenStory({ state }: { state: ScreenState }) {
 
   const now = state === 'december' ? DECEMBER_NOW : OCTOBER_NOW;
   const renderItem = useCallback(
-    ({ item }: { item: LogbookListRow<LogbookGroupUnit> }) => {
+    ({ item }: { item: LogbookScreenListRow }) => {
       if (item.type === 'divider') {
         return (
           <LogbookDayDividerView
@@ -135,6 +135,9 @@ function LogbookScreenStory({ state }: { state: ScreenState }) {
       }
       if (item.type === 'subdivider') {
         return <LogbookWallSubDivider wallLabel={item.wallLabel} />;
+      }
+      if (item.type !== 'entry') {
+        return null;
       }
       return (
         <LogbookRowView

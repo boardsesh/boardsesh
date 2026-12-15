@@ -256,6 +256,43 @@
         "empty": "No setters in this logbook yet.",
         "error": "Couldn't load setters.",
         "limit": "Pick up to {{count}} setters."
+      },
+      "session": {
+        "durationMinutes": "{{count}} min",
+        "durationHours": "{{hours}} h",
+        "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+        "now": "Now",
+        "live": "Live",
+        "liveFor": "Live · {{duration}}",
+        "boards_one": "{{count}} board",
+        "boards_other": "{{count}} boards",
+        "flashes_one": "{{count}} flash",
+        "flashes_other": "{{count}} flashes",
+        "crew_one": "with {{count}} other",
+        "crew_other": "with {{count}} others",
+        "matchedOf": "{{matched}} of {{total}}",
+        "importedFrom": "Imported from {{brand}}",
+        "a11yTopGrade": "hardest send {{grade}}",
+        "a11yUpvotes_one": "{{count}} like",
+        "a11yUpvotes_other": "{{count}} likes",
+        "a11yComments_one": "{{count}} comment",
+        "a11yComments_other": "{{count}} comments",
+        "rename": "Rename",
+        "shareRecap": "Share recap"
+      },
+      "viewOptions": {
+        "title": "View options",
+        "combineRepeats": "Combine repeats",
+        "combineRepeatsHint": "One row per climb and angle in a session, with your tries added up.",
+        "headerDetails": "Session details",
+        "headerDetailsHint": "Time, how long, the wall and your hardest send.",
+        "headerSocial": "Workout, crew and reactions",
+        "headerSocialHint": "The workout you ran, who climbed with you, likes and comments.",
+        "gradeStrip": "Grade spread",
+        "gradeStripHint": "A bar per grade you climbed in the session.",
+        "tickTime": "Time of each climb",
+        "tickTimeHint": "The session header already shows when you started and stopped.",
+        "restoreDefaults": "Restore defaults"
       }
     },
     "boardLink": {

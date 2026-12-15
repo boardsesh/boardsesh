@@ -2,14 +2,14 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { LogbookEntry } from '@boardsesh/board-react';
-import type { LedgerSession } from '@boardsesh/profile-stats';
+import type { LedgerDay } from '@boardsesh/profile-stats';
 import { Text } from '../../Text';
 import { LogbookEntryRow } from '../LogbookEntryRow';
 import { useTheme } from '../../../providers/theme-provider';
 import { spacing } from '../../../theme/tokens';
 
-type LogbookSessionProps = {
-  session: LedgerSession<LogbookEntry>;
+type LogbookDayProps = {
+  day: LedgerDay<LogbookEntry>;
   /** "Today", "Yesterday" or a date, resolved by the caller. */
   dayLabel: string;
   showMirrorTag: boolean;
@@ -26,23 +26,23 @@ type LogbookSessionProps = {
 };
 
 /** One day on the climb: the day as a bold line, then that day's logs as words. */
-export const LogbookSession = memo(function LogbookSession({
-  session,
+export const LogbookDay = memo(function LogbookDay({
+  day,
   dayLabel,
   showMirrorTag,
   showDayTries,
   maxEntries,
   boardName,
-}: LogbookSessionProps) {
+}: LogbookDayProps) {
   const { t } = useTranslation('session');
   const { systemColors } = useTheme();
 
-  const triesLabel = showDayTries ? t('mobile.logbook.tries', { count: session.totalTries }) : null;
-  const shownEntries = maxEntries === undefined ? session.entries : session.entries.slice(0, maxEntries);
-  const hiddenCount = session.entries.length - shownEntries.length;
+  const triesLabel = showDayTries ? t('mobile.logbook.tries', { count: day.totalTries }) : null;
+  const shownEntries = maxEntries === undefined ? day.entries : day.entries.slice(0, maxEntries);
+  const hiddenCount = day.entries.length - shownEntries.length;
 
   return (
-    <View testID="logbook-session">
+    <View testID="logbook-day">
       <View accessible accessibilityLabel={triesLabel ? `${dayLabel}, ${triesLabel}` : dayLabel} style={styles.header}>
         <Text emphasized variant="footnote">
           {dayLabel}

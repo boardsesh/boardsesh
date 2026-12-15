@@ -113,3 +113,26 @@ export function logbookOpened(
 ): LogbookEventPayload<typeof SHARED_EVENTS.LogbookOpened, LogbookOpenedProps> {
   return { name: SHARED_EVENTS.LogbookOpened, properties: { source: input.source, own: input.own } };
 }
+
+/** Where on a Logbook session the climber tapped to open it. */
+export type LogbookSessionOpenSource = 'header' | 'summary';
+
+export type LogbookSessionOpenedInput = {
+  source: LogbookSessionOpenSource;
+  /** True when the viewer owns the logbook. */
+  own: boolean;
+  /** The session was still running: the tap opened the session screen, not session detail. */
+  live: boolean;
+};
+
+export type LogbookSessionOpenedProps = LogbookSessionOpenedInput;
+
+/** A session's header or summary row was tapped in the Logbook. Never the session or user id. */
+export function logbookSessionOpened(
+  input: LogbookSessionOpenedInput,
+): LogbookEventPayload<typeof SHARED_EVENTS.LogbookSessionOpened, LogbookSessionOpenedProps> {
+  return {
+    name: SHARED_EVENTS.LogbookSessionOpened,
+    properties: { source: input.source, own: input.own, live: input.live },
+  };
+}

@@ -256,6 +256,43 @@
         "empty": "Todavía no hay setters en este historial.",
         "error": "No se pudieron cargar los setters.",
         "limit": "Elige hasta {{count}} setters."
+      },
+      "session": {
+        "durationMinutes": "{{count}} min",
+        "durationHours": "{{hours}} h",
+        "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+        "now": "Ahora",
+        "live": "En directo",
+        "liveFor": "En directo · {{duration}}",
+        "boards_one": "{{count}} plafón",
+        "boards_other": "{{count}} plafones",
+        "flashes_one": "{{count}} flash",
+        "flashes_other": "{{count}} flashes",
+        "crew_one": "con {{count}} más",
+        "crew_other": "con {{count}} más",
+        "matchedOf": "{{matched}} de {{total}}",
+        "importedFrom": "Importado de {{brand}}",
+        "a11yTopGrade": "encadene más duro {{grade}}",
+        "a11yUpvotes_one": "{{count}} me gusta",
+        "a11yUpvotes_other": "{{count}} me gusta",
+        "a11yComments_one": "{{count}} comentario",
+        "a11yComments_other": "{{count}} comentarios",
+        "rename": "Cambiar nombre",
+        "shareRecap": "Compartir resumen"
+      },
+      "viewOptions": {
+        "title": "Opciones de vista",
+        "combineRepeats": "Agrupar repeticiones",
+        "combineRepeatsHint": "Una fila por bloque y ángulo en cada sesión, con tus intentos sumados.",
+        "headerDetails": "Detalles de la sesión",
+        "headerDetailsHint": "Hora, duración, el plafón y tu encadene más duro.",
+        "headerSocial": "Entreno, compañeros y reacciones",
+        "headerSocialHint": "El entreno que hiciste, quién escaló contigo, me gusta y comentarios.",
+        "gradeStrip": "Reparto de grados",
+        "gradeStripHint": "Una barra por cada grado que escalaste en la sesión.",
+        "tickTime": "Hora de cada bloque",
+        "tickTimeHint": "La cabecera de la sesión ya muestra cuándo empezaste y terminaste.",
+        "restoreDefaults": "Restablecer"
       }
     },
     "boardLink": {

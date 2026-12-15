@@ -31,7 +31,7 @@ export const LogbookStatLine = memo(function LogbookStatLine({ totals, section, 
   // Segments pluralize individually; the TEMPLATES own word order and joining
   // so a locale can rearrange the clauses.
   const tries = t('mobile.logbook.lifetimeTries', { count: totals.tries });
-  const sessions = t('mobile.logbook.lifetimeSessions', { count: totals.sessions });
+  const sessions = t('mobile.logbook.lifetimeSessions', { count: totals.days });
   const recap =
     totals.sends > 0
       ? t('mobile.logbook.statRecap', {

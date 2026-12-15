@@ -9,5 +9,5 @@ export function formatAngleResult(t: TFunction<'session'>, section: LedgerAngleS
   if (section.firstSend.flash) {
     return t('mobile.logbook.angleFlashed');
   }
-  return t('mobile.logbook.angleSentInSession', { session: section.firstSend.sessionNumber });
+  return t('mobile.logbook.angleSentInSession', { session: section.firstSend.dayNumber });
 }
