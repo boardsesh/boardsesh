@@ -55,6 +55,13 @@ who can see them. The check lives in
 `packages/db/src/queries/sessions/inferred/removal-safety.ts` and runs inside the
 window's own transaction, so `--simulate` and `--apply` judge the same snapshot.
 
+One race stays open. A high-five or comment is written outside this transaction: the
+writer checks that the session exists, then inserts a row with no foreign key. One
+landing after the window's snapshot is invisible to the check and is not moved to the
+survivor, and the serializable transaction does not fail on it, because the other
+writer is not serializable. The row is left pointing at the removed session. Live
+merges have the same gap. Step 4 of the resume runbook counts such rows.
+
 `--simulate` prints `windows removing a session: N allowed, M refused` and warns
 once per refused window with the user, the window start and what each refused
 session still holds. Without the flag every such window counts as refused.
@@ -357,8 +364,25 @@ first and record its timestamp.
    SELECT count(*) AS dangling_assignments
    FROM boardsesh_ticks t LEFT JOIN board_sessions s ON s.id = t.session_id
    WHERE t.session_id IS NOT NULL AND s.id IS NULL;
+   -- High-fives and comments on a session that no longer exists: expect the step 1
+   -- baseline (0 on the replica on 2026-12-15). A higher count is a row that landed
+   -- while its session was being merged; move it to the survivor in a reviewed repair.
+   SELECT 'votes' AS source, count(*) AS orphaned
+   FROM votes v
+   WHERE v.entity_type = 'session'
+     AND NOT EXISTS (SELECT 1 FROM board_sessions s WHERE s.id = v.entity_id)
+   UNION ALL
+   SELECT 'comments', count(*)
+   FROM comments c
+   WHERE c.entity_type = 'session'
+     AND NOT EXISTS (SELECT 1 FROM board_sessions s WHERE s.id = c.entity_id);
    COMMIT;
    ```
+
+   The invalid-inferred-session count does not start at zero: on 2026-12-15 the replica
+   held 116 inferred sessions with no ticks left, each left behind when the
+   session lost its last tick (see Known gaps in [inferred-sessions.md](inferred-sessions.md)).
+   None had votes, comments or feed items. Compare with the step 1 baseline.
 
    Run the invalid-inferred-session query from [Verify and recover](#verify-and-recover)
    as well, then a fresh inventory without `--resume-from` to catch climbers whose
