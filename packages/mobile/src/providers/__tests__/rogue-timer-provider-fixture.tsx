@@ -68,10 +68,7 @@ vi.mock('../../lib/clock', () => ({ nowMs: () => scenario.nowMs }));
 import { RogueTimerCommand } from '@boardsesh/ble-protocol/rogue-timer';
 import { RogueTimerProvider } from '../rogue-timer-provider';
 import { useRogueTimer } from '../rogue-timer-context';
-import {
-  noteRestTimerTick,
-  resetRestTimerStoreForTests,
-} from '../../lib/rest-timer-store';
+import { noteRestTimerTick, resetRestTimerStoreForTests } from '../../lib/rest-timer-store';
 import { noteSessionTimerTick } from '../../lib/session-timer/tick-events';
 
 const wrapper = ({ children }: { children: ReactNode }) => <RogueTimerProvider>{children}</RogueTimerProvider>;
