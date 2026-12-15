@@ -4,7 +4,7 @@ import {
   markUserDataComplete,
   runMigrations,
   stampLocalUserId,
-  writeLocalClimbOpinion,
+  writeSyncedClimbOpinion,
 } from '@boardsesh/offline-sync';
 import { createTestDatabase, type TestSqliteDb } from '@boardsesh/offline-sync/testing';
 import type { ClimbSearchInput } from '@boardsesh/shared-schema';
@@ -23,11 +23,32 @@ beforeEach(async () => {
   await runMigrations(db);
   await stampLocalUserId(db, 'owner');
   await markUserDataComplete(db);
-  await writeLocalClimbOpinion(db, 'owner', { ...previous, qualityEdited: true, difficultyEdited: true }, first);
+  await writeSyncedClimbOpinion(db, 'owner', previous);
 });
 afterEach(() => db.close());
 
 describe('local vote', () => {
+  it('keeps a pending stars-only opinion partial until the first complete pull', async () => {
+    const other = { ...key, angle: 45 };
+    await db.execAsync(`INSERT INTO boardsesh_ticks
+      (uuid, board_type, climb_uuid, user_id, angle, is_mirror, status, quality, difficulty, climbed_at)
+      VALUES ('pending', 'kilter', 'problem', 'owner', 45, 0, 'attempt', 3, 22, '2026-02-01T00:00:00Z');`);
+    await enqueue(
+      db,
+      'boardsesh_ticks',
+      'create',
+      { ...other, quality: 3, qualityEdited: true, opinionAt: next },
+      'pending',
+    );
+    const partial = { partial: true, quality: 3, difficulty: null, difficultyUpdatedAt: null };
+    const readTick = async () => (await getTicksLocal(db, { boardType: 'kilter' }, 'owner'))?.ticks[0]?.currentOpinion;
+    expect(await readClimbOpinionLocal(db, 'owner', other)).toMatchObject(partial);
+    expect(await readTick()).toMatchObject(partial);
+    await db.execAsync("INSERT INTO sync_meta (key, value) VALUES ('checkpoint:climb-opinions-mode','read')");
+    expect(await readClimbOpinionLocal(db, 'owner', other)).not.toHaveProperty('partial');
+    expect(await readTick()).not.toHaveProperty('partial');
+  });
+
   it('applies pending moves in order and respects an explicit read rollback', async () => {
     await enqueue(
       db,
@@ -103,12 +124,12 @@ describe('local vote', () => {
     } as ClimbSearchInput;
     const order = async () => (await searchClimbsLocal(db, search)).climbs.map((climb) => climb.uuid);
     expect(await order()).toEqual(['problem', 'other']);
-    await writeLocalClimbOpinion(db, 'owner', { ...key, difficultyEdited: true }, next);
+    await enqueue(db, 'boardsesh_ticks', 'update', { ...key, difficultyEdited: true, opinionAt: next }, 'grade');
     expect(await order()).toEqual(['other', 'problem']);
     const filter = { ...search, minGrade: 18, maxGrade: 18, onlyRatedByMe: true, minUserRating: 4 };
     expect(await countClimbsLocal(db, filter)).toBe(1);
     expect((await searchClimbsLocal(db, filter)).climbs).toMatchObject([{ uuid: 'problem', myDifficulty: null }]);
-    await writeLocalClimbOpinion(db, 'owner', { ...key, qualityEdited: true }, next);
+    await enqueue(db, 'boardsesh_ticks', 'update', { ...key, qualityEdited: true, opinionAt: next }, 'stars');
     expect(await countClimbsLocal(db, { ...filter, minUserRating: 1 })).toBe(0);
     expect(await countClimbsLocal(db, { ...filter, onlyRatedByMe: false })).toBe(1);
   });
@@ -138,7 +159,13 @@ describe('local vote', () => {
       minUserRating: 4,
     } as ClimbSearchInput;
     expect((await searchClimbsLocal(db, search)).climbs[0]).toMatchObject({ myDifficulty: 22 });
-    await writeLocalClimbOpinion(db, 'owner', { ...key, qualityEdited: true, difficultyEdited: true }, next);
+    await writeSyncedClimbOpinion(db, 'owner', {
+      ...key,
+      quality: null,
+      difficulty: null,
+      ratingUpdatedAt: next,
+      difficultyUpdatedAt: next,
+    });
     expect((await searchClimbsLocal(db, search)).climbs).toHaveLength(0);
     expect((await searchClimbsLocal(db, { ...search, onlyRatedByMe: false })).climbs[0]).toMatchObject({
       myDifficulty: null,

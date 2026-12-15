@@ -23,6 +23,17 @@ export const TICK_GROUP_SQL = ascentKey.map((column) => `t.${column}`).join(', '
 
 const sameAscent = ascentKey.map((column) => `t.${column} IS target.${column}`).join(' AND ');
 
+/** A queued write owns every copy of this logical tick until reconciliation. */
+export function readPendingTickWrite(db: SqlExecutor, uuid: string) {
+  return db.getFirstAsync<{ idempotency_key: string; entity_key: string | null; status: string }>(
+    `SELECT idempotency_key, entity_key, status FROM pending_mutations WHERE table_name = 'boardsesh_ticks'
+      AND (idempotency_key = ? OR entity_key = ? OR
+        ? IN (SELECT value FROM json_each(CASE WHEN json_valid(payload) THEN payload END, '$.twinUuids')))
+      ORDER BY id DESC LIMIT 1`,
+    [uuid, uuid, uuid],
+  );
+}
+
 export async function readTickTwinUuids(db: SqlExecutor, owner: string, uuid: string): Promise<string[]> {
   const twins = await db.getAllAsync<{ uuid: string }>(
     `SELECT t.uuid FROM boardsesh_ticks target

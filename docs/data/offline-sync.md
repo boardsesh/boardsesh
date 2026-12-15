@@ -1930,4 +1930,12 @@ The account pull requests `syncClimbOpinions` alongside `climbOpinionReadsEnable
 
 Quick Tick reads the current account's cache and pending edits. Manual changes to stars and grade stay independent through angle changes, late responses and retries. Editing a locally stored tick while disconnected queues that edit behind any earlier write for the same tick. A tick absent from the local logbook needs a connection to edit.
 
-The additive SQLite cache keeps schema version 16. Deleting the owner stamp clears the cache and cursors even on a previous bundle. Current pulls can deliver a changed vote without changing a historical tick. See the [migration and rollback guide](climb-opinions.md).
+SQLite keeps the server result in `board_climb_ratings`. The `pending_climb_opinions` view reads each field's last queued edit, including withdrawals on a move. The `local_climb_opinions` view combines those edits with the server result for downloaded searches and logbook reads. When a write leaves the pending queue, the latest downloaded decision reappears without waiting for a second delivery. Historical stars and grade stay on each tick.
+
+Direct edits and deletes capture the original angle, then refresh the affected opinions after success. Outbox delivery refreshes edited votes and both sides of a move before acknowledgement. Each refresh checks the account and credential generation again under the SQLite write lock. If the follow-up request fails, the next pull repairs the mirror. A failed refresh cannot turn an accepted tick into a rejected one.
+
+Targeted reads and incremental pulls compare the same UTC row timestamp to microsecond precision. A late response cannot roll back a newer vote or provider unlink. A previous server without row revisions falls back to field timestamps.
+
+When an offline first send reaches an ungraded spray project, the server may require a grade. The outbox marks that rejection and restores a missing local tick from its queued create. The owner sees the oldest such entry in Logbook and can correct it without creating another tick. The retry keeps the original star decision time in `qualityOpinionAt` unless the climber deliberately edits those stars. If an older server rejects that field, the retry keeps the historical stars and leaves the current rating untouched.
+
+The additive SQLite views keep schema version 16. Installation rewinds only the tick and opinion cursors once so existing retired climb IDs pick up canonical keys. The outbox, tick UUIDs and downloaded rows stay in place. Deleting the owner stamp clears the cache and cursors even on a previous bundle. See the [migration and rollback guide](climb-opinions.md).

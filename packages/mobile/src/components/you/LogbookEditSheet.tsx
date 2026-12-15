@@ -20,6 +20,8 @@ import { SheetTopBar } from '../SheetTopBar';
 import { StarRating } from '../StarRating';
 import { SegmentedControl } from '../SegmentedControl';
 import { GradeSingleSelectRail } from '../grade';
+import { useSprayTickStats } from '../play-drawer/use-spray-tick-stats';
+import { getGradeLabel } from '../../lib/grade-label';
 import {
   EDIT_TICK_SNAP_POINTS,
   TICK_ANGLE_ROW_HEIGHT,
@@ -40,6 +42,7 @@ import {
   MAXIMUM_CLIMBED_AT_REFRESH_MS,
 } from '../logbook/climbed-at';
 import { useGrades } from '../../lib/graphql/hooks';
+import { isSprayFirstSendGradeRequired } from '../../lib/graphql/extract-error-message';
 import { hapticSuccess, hapticError } from '../../lib/haptics';
 import { spacing } from '../../theme/tokens';
 import { useTheme } from '../../providers/theme-provider';
@@ -52,6 +55,8 @@ type TickStatus = 'flash' | 'send' | 'attempt';
 type LogbookEditSheetProps = {
   sheetRef: RefObject<BottomSheet | null>;
   ascent: AscentFeedItem | null;
+  /** Rejected offline first send, possibly absent from the server. */
+  gradeRequired?: boolean;
   onClose: () => void;
 };
 
@@ -64,7 +69,7 @@ type LogbookEditSheetProps = {
  * shared `mobile.tick.*` family in `climbs` for the same reason — a climber who
  * logs a send and then edits it should not see the form redrawn.
  */
-export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheetProps) {
+export function LogbookEditSheet({ sheetRef, ascent, onClose, gradeRequired = false }: LogbookEditSheetProps) {
   const { t } = useTranslation('you');
   const { t: tTick } = useTranslation('climbs');
   const { systemColors, brandColors } = useTheme();
@@ -83,25 +88,47 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
 
   const [boardPickerOpen, setBoardPickerOpen] = useState(false);
   const [selectedBoard, setSelectedBoard] = useState<TickBoardOption | null | undefined>(undefined);
-  const [status, setStatus] = useState<TickStatus>('send');
-  const [difficulty, setDifficulty] = useState<number | null>(null);
+  const [pickedStatus, setPickedStatus] = useState<TickStatus>();
+  const status = pickedStatus ?? ascent?.status ?? 'send';
+  // Undefined leaves the historical grade untouched. Null explicitly clears it.
+  const [pickedGrade, setPickedGrade] = useState<number | null>();
   const [quality, setQuality] = useState<number | undefined>(undefined);
-  const edited = useRef({ qualityEdited: false, difficultyEdited: false });
+  const qualityEdited = useRef(false);
   const [attemptCount, setAttemptCount] = useState(1);
   const [climbedAt, setClimbedAt] = useState(() => new Date());
   const [hasClimbedAtChanged, setHasClimbedAtChanged] = useState(false);
   const hasPickedTimeRef = useRef(false);
   const [maximumClimbedAtDate, setMaximumClimbedAtDate] = useState(() => new Date());
   const [comment, setComment] = useState('');
-  const [angle, setAngle] = useState(0);
+  const [pickedAngle, setPickedAngle] = useState<number>();
+  const angle = pickedAngle ?? ascent?.angle ?? 0;
   // A failed save or delete prints here, in the top bar's always-reserved
   // error slot, instead of a toast the sheet itself covers.
   const [lastError, setLastError] = useState<string | null>(null);
+  const [serverGradeRequiredAt, setServerGradeRequiredAt] = useState<number>();
 
   // Valid angles come from the static per-board table (what web and the
   // play-drawer angle selector use) — robust and offline, unlike a per-board
   // query.
   const angles = useBoardAngleOptions(ascent?.boardType as BoardName | undefined);
+
+  const newSend = !!ascent && status !== 'attempt' && (ascent.status === 'attempt' || angle !== ascent.angle);
+  const { requiresGrade } = useSprayTickStats({
+    boardName: ascent?.boardType ?? '',
+    layoutId: ascent?.layoutId ?? undefined,
+    climbUuid: ascent?.climbUuid ?? '',
+    angle,
+    statsAngle: ascent?.angle,
+    difficulty: ascent?.consensusDifficultyName ?? getGradeLabel(ascent?.consensusDifficulty),
+    visible: newSend,
+  });
+  // A snapshot can outlive a withdrawal. On a first send the climber must
+  // deliberately pick a grade, even if they pick the historical grade again.
+  const needsGrade =
+    status !== 'attempt' &&
+    (gradeRequired || (newSend && requiresGrade) || serverGradeRequiredAt === angle) &&
+    pickedGrade == null;
+  const difficulty = needsGrade || pickedGrade === null ? null : (pickedGrade ?? ascent?.difficulty ?? null);
 
   // Re-seed the form whenever a different ascent opens the sheet.
   useEffect(() => {
@@ -110,17 +137,18 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
     }
     setBoardPickerOpen(false);
     setSelectedBoard(undefined);
-    setStatus(ascent.status);
-    setDifficulty(ascent.difficulty);
+    setPickedStatus(undefined);
+    setPickedGrade(undefined);
     setQuality(ascent.quality ?? undefined);
-    edited.current = { qualityEdited: false, difficultyEdited: false };
+    qualityEdited.current = false;
     setAttemptCount(Math.max(1, ascent.attemptCount));
     setClimbedAt(toEditableDate(ascent.climbedAt));
     setHasClimbedAtChanged(false);
     hasPickedTimeRef.current = false;
     setComment(ascent.comment ?? '');
-    setAngle(ascent.angle);
+    setPickedAngle(undefined);
     setLastError(null);
+    setServerGradeRequiredAt(undefined);
   }, [ascent]);
 
   useEffect(() => {
@@ -142,7 +170,7 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
   );
 
   const handleStatusSelect = useCallback((nextStatus: TickStatus) => {
-    setStatus(nextStatus);
+    setPickedStatus(nextStatus);
   }, []);
 
   const handleClimbedAtChange = useCallback((next: Date, editedPart: 'date' | 'time') => {
@@ -158,12 +186,11 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
   }, [showToast, tTick]);
 
   const handleGradeSelect = useCallback((difficultyId: number | undefined) => {
-    edited.current.difficultyEdited = true;
-    setDifficulty(difficultyId ?? null);
+    setPickedGrade(difficultyId ?? null);
   }, []);
 
   const handleQualitySelect = useCallback((rating: number | undefined) => {
-    edited.current.qualityEdited = true;
+    qualityEdited.current = true;
     setQuality(rating || undefined);
   }, []);
 
@@ -180,7 +207,7 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
   );
 
   const save = useCallback(() => {
-    if (!ascent || isMutating) {
+    if (!ascent || isMutating || needsGrade) {
       return;
     }
     setLastError(null);
@@ -189,7 +216,8 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
       status,
       difficulty,
       quality: quality ?? null,
-      ...edited.current,
+      qualityEdited: qualityEdited.current,
+      difficultyEdited: pickedGrade !== undefined,
       opinionAt: new Date().toISOString(),
       attemptCount: finalAttemptCount,
       comment,
@@ -214,8 +242,12 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
           hapticSuccess();
           sheetRef.current?.close();
         },
-        onError: () => {
+        onError: (error) => {
           hapticError();
+          if (isSprayFirstSendGradeRequired(error)) {
+            setServerGradeRequiredAt(angle);
+            return;
+          }
           setLastError(t('mobile.logbook.saveError'));
         },
       },
@@ -229,6 +261,8 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
     difficulty,
     hasClimbedAtChanged,
     isMutating,
+    needsGrade,
+    pickedGrade,
     quality,
     selectedBoard,
     sheetRef,
@@ -282,7 +316,7 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
         <SheetTopBar
           title={ascent?.climbName ?? t('mobile.logbook.editTitle')}
           subtitle={ascent ? formatBoardDisplayName(ascent.boardType) : undefined}
-          accentColor={getGradeColor(selectedGradeName ?? ascent?.difficultyName) ?? null}
+          accentColor={difficulty == null ? null : (getGradeColor(selectedGradeName ?? ascent?.difficultyName) ?? null)}
           leading={{ kind: 'cancel', onPress: handleClose }}
           trailing={
             boardPickerOpen
@@ -292,11 +326,11 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
                   label: tTick('mobile.tick.save'),
                   onPress: save,
                   loading: updateTick.isPending,
-                  disabled: isMutating,
+                  disabled: isMutating || needsGrade,
                   prominent: true,
                 }
           }
-          error={lastError}
+          error={needsGrade ? tTick('mobile.tick.firstAscent') : lastError}
           reserveErrorSlot
         />
       }
@@ -310,23 +344,27 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
         />
       ) : (
         <>
-          {ascent ? <ContentAudienceControl entityType="tick" entityId={ascent.uuid} /> : null}
-          <TickFormRow label={t('mobile.logbook.boardLabel')} disabled={isMutating}>
-            <PressableSurface
-              onPress={openBoardPicker}
-              feedback="opacity"
-              disabled={isMutating}
-              accessibilityRole="button"
-              accessibilityLabel={t('mobile.logbook.boardPickerLabel')}
-              style={styles.boardRow}
-            >
-              <Icon name="boards" size={22} color={systemColors.secondaryLabel} />
-              <Text variant="body" style={styles.boardName}>
-                {boardLabel ?? t('mobile.logbook.boardNone')}
-              </Text>
-              <Icon name="chevron.right" size={18} color={systemColors.secondaryLabel} />
-            </PressableSurface>
-          </TickFormRow>
+          {!gradeRequired ? (
+            <>
+              {ascent ? <ContentAudienceControl entityType="tick" entityId={ascent.uuid} /> : null}
+              <TickFormRow label={t('mobile.logbook.boardLabel')} disabled={isMutating}>
+                <PressableSurface
+                  onPress={openBoardPicker}
+                  feedback="opacity"
+                  disabled={isMutating}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('mobile.logbook.boardPickerLabel')}
+                  style={styles.boardRow}
+                >
+                  <Icon name="boards" size={22} color={systemColors.secondaryLabel} />
+                  <Text variant="body" style={styles.boardName}>
+                    {boardLabel ?? t('mobile.logbook.boardNone')}
+                  </Text>
+                  <Icon name="chevron.right" size={18} color={systemColors.secondaryLabel} />
+                </PressableSurface>
+              </TickFormRow>
+            </>
+          ) : null}
           <TickFormRow label={tTick('mobile.tick.statusLabel')}>
             <SegmentedControl
               options={statusOptions}
@@ -354,7 +392,7 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
               selectedDifficultyId={difficulty}
               boardName={ascent?.boardType}
               onSelect={handleGradeSelect}
-              allowClear={false}
+              allowClear
               colorway="selection"
               contentInsetLeft={0}
               contentInsetRight={TICK_RAIL_TRAIL_INSET}
@@ -370,7 +408,7 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
                 angles={angles}
                 value={angle}
                 openingValue={ascent?.angle}
-                onChange={setAngle}
+                onChange={setPickedAngle}
                 accessibilityLabel={tTick('mobile.tick.angleLabel')}
               />
             </TickFormRow>
@@ -403,9 +441,15 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
             />
           </TickFormRow>
 
-          <View style={styles.deleteGroup}>
-            <TickDestructiveRow label={tTick('mobile.tick.deleteRow')} onPress={confirmDelete} disabled={isMutating} />
-          </View>
+          {!gradeRequired ? (
+            <View style={styles.deleteGroup}>
+              <TickDestructiveRow
+                label={tTick('mobile.tick.deleteRow')}
+                onPress={confirmDelete}
+                disabled={isMutating}
+              />
+            </View>
+          ) : null}
         </>
       )}
     </Sheet>

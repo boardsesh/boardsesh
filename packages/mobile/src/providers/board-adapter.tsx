@@ -35,6 +35,7 @@ import {
   triggerSync,
 } from '../offline/offline-sync-adapter';
 import { mirrorWrittenClimb } from '../offline/mirror-written-climb';
+import { prepareTickMirror } from '../offline/mirror-written-tick';
 import { saveClimbLocal, updateClimbLocal } from '../offline/write-climb-local';
 import { useSnapshotSource } from '../offline/use-snapshot-source';
 import { getSetting } from '../settings';
@@ -154,6 +155,14 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
         return climbUpdateReceipt;
       },
       afterClimbWrite: mirrorWrittenClimb,
+      prepareTickMirror: !offlineEnabled
+        ? undefined
+        : async (uuid, generation, queryClient) => {
+            const db = getDatabaseHandle();
+            return db
+              ? prepareTickMirror(db, uuid, generation, readSignedInUserIdOrNull, offlineWriteFetch, queryClient)
+              : undefined;
+          },
       saveClimbOffline: !offlineEnabled
         ? undefined
         : async (input, { queryClient }) => {

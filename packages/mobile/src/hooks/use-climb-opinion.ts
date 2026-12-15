@@ -1,12 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import {
-  GET_MY_CLIMB_OPINION,
-  type GetMyClimbOpinionQueryResponse,
-  type GetMyClimbOpinionQueryVariables,
-} from '@boardsesh/graphql/operations';
+import type { GetMyClimbOpinionQueryVariables } from '@boardsesh/graphql/operations';
 import { getDatabaseHandle } from '../db';
 import { mergeOpinions, readClimbOpinionState } from '../db/queries/get-climb-opinion-local';
 import { getHttpClient } from '../lib/graphql/client';
+import { requestClimbOpinion } from '../lib/graphql/request-climb-opinion';
 import { useAuth } from '../providers/auth-provider';
 import { useOfflineDownloadsEnabled } from '../providers/feature-flags-provider';
 import { useStoredUserId } from './use-current-user-id';
@@ -35,10 +32,7 @@ export function useClimbOpinion(key: GetMyClimbOpinionQueryVariables, visible: b
     enabled,
     staleTime: 0,
     retry: false,
-    queryFn: async () => {
-      const response = await getHttpClient().request<GetMyClimbOpinionQueryResponse>(GET_MY_CLIMB_OPINION, key);
-      return response.getMyClimbOpinion;
-    },
+    queryFn: () => requestClimbOpinion((query, variables) => getHttpClient().request(query, variables), key),
   });
   // A successful null response means the server has disabled opinion reads.
   if (!enabled || (!remote.isError && remote.data === null)) {

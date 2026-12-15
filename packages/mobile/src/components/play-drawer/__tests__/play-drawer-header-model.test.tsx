@@ -137,6 +137,15 @@ describe('prepared live header geometry identity', () => {
     }
     expect(result.current?.headerProps).toMatchObject({ difficulty: '7B', markedAsMine: true, secondaryGrade: 'V7' });
   });
+  it('only forwards the search row’s personal grade at the original angle', () => {
+    const row = { ...climb, angle: 40, myDifficulty: 22 };
+    const { rerender } = renderHook((angle: number) => useLivePlayDrawerHeaderModel({ ...args, climb: row, angle }), {
+      initialProps: 40,
+    });
+    expect(reads.myGrade).toHaveBeenLastCalledWith(climb.uuid, 40, { localFallback: true, rowDifficulty: 22 });
+    rerender(45);
+    expect(reads.myGrade).toHaveBeenLastCalledWith(climb.uuid, 45, { localFallback: true, rowDifficulty: undefined });
+  });
   it('includes draft, hidden, rule/attribute, setter and stats-angle outputs', () => {
     const { result, rerender } = renderHook(
       ({ current }: { current: Climb }) => useLivePlayDrawerHeaderModel({ ...args, climb: current }),

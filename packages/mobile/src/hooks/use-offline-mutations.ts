@@ -4,7 +4,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   getLocalUserId,
   getLatestClimbMutationKey,
-  writeLocalClimbOpinion,
   type EnqueueResult,
   type GraphQLFetch,
   type OfflineDatabase,
@@ -213,8 +212,6 @@ export async function writeTickLocal(
           input.boardType,
         ],
       );
-
-      await writeLocalClimbOpinion(txn, ownerUserId, input, now);
 
       // No suppressed-enqueue check and no `reviveDeadLetter`, and that is a
       // property of the key, not an oversight: every tick gets a fresh uuid, so

@@ -13,7 +13,7 @@ import {
 } from '@boardsesh/graphql/operations';
 import { getBoulderGradesForBoard } from '@boardsesh/board-constants/boulder-grade-mapping';
 import { invalidateTickPlaylists } from './invalidate-tick-playlists';
-import { useBoardAdapter } from './adapter';
+import { useBoardAdapter, type BoardAdapter } from './adapter';
 import type { LogbookEntry } from './logbook-keys';
 
 // Canonical difficulty_id → "6a/V3" display name on the tick's board, the same
@@ -100,9 +100,16 @@ async function reconcileTickInLogbooks(
   }
 }
 
+function assertTickOwner(adapter: BoardAdapter, generation: number) {
+  if (adapter.isAuthEpochCurrent && !adapter.isAuthEpochCurrent(generation)) {
+    throw new Error('Account changed during tick mutation');
+  }
+}
+
 /** Edit an existing tick (status / date / grade / quality / attempts / comment). */
 export function useUpdateTick() {
-  const { isAuthenticated, executeHttp, updateTickOffline } = useBoardAdapter();
+  const adapter = useBoardAdapter();
+  const { isAuthenticated, executeHttp, updateTickOffline } = adapter;
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -111,12 +118,19 @@ export function useUpdateTick() {
       if (!isAuthenticated) {
         throw new Error('Not authenticated');
       }
+      const generation = adapter.captureAuthEpoch?.() ?? 0;
       const queued = await updateTickOffline?.(variables, queryClient);
+      assertTickOwner(adapter, generation);
       if (queued) {
         return queued;
       }
+      const mirror = await adapter.prepareTickMirror?.(variables.uuid, generation, queryClient);
+      assertTickOwner(adapter, generation);
       const response = await executeHttp<UpdateTickResponse, UpdateTickVariables>(UPDATE_TICK, variables);
-      return response.updateTick;
+      assertTickOwner(adapter, generation);
+      const currentOpinion = await mirror?.(response.updateTick);
+      assertTickOwner(adapter, generation);
+      return currentOpinion ? { ...response.updateTick, currentOpinion } : response.updateTick;
     },
     onSuccess: async (updatedTick) => {
       await reconcileTickInLogbooks(queryClient, updatedTick.uuid, (entry) => ({
@@ -339,7 +353,8 @@ function stripTickFromAscentFeeds(queryClient: QueryClient, uuid: string) {
 
 /** Delete a tick by uuid. */
 export function useDeleteTick() {
-  const { isAuthenticated, executeHttp } = useBoardAdapter();
+  const adapter = useBoardAdapter();
+  const { isAuthenticated, executeHttp } = adapter;
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -347,9 +362,17 @@ export function useDeleteTick() {
       if (!isAuthenticated) {
         throw new Error('Not authenticated');
       }
+      const generation = adapter.captureAuthEpoch?.() ?? 0;
+      const mirror = await adapter.prepareTickMirror?.(uuid, generation, queryClient);
+      assertTickOwner(adapter, generation);
       const response = await executeHttp<DeleteTickMutationResponse, DeleteTickMutationVariables>(DELETE_TICK, {
         uuid,
       });
+      assertTickOwner(adapter, generation);
+      if (response.deleteTick) {
+        await mirror?.(null);
+        assertTickOwner(adapter, generation);
+      }
       return response.deleteTick;
     },
     onSuccess: async (_data, uuid) => {

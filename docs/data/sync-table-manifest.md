@@ -140,6 +140,11 @@ composite-keyed sync table must keep this true (or version the encoding).
 
 ### `boardsesh_ticks` — `syncTicks` (user data)
 
+`climb_uuid` resolves to the same canonical climb as the current opinion, even when the original
+tick references a retired alias. The tick keeps its original `uuid` for edits, replay and deletion.
+On the first upgrade, the device rewinds the tick and opinion checkpoints once to refresh existing
+rows. A pending edit keeps its snapshot while the pull updates its canonical climb identity.
+
 - Scope: `user_id = $userId`. Seq: `id`. updated_at: **exists**. Hook: **yes** (`saveTick`).
 - Local PK: **`uuid`** (client-generated = idempotency key). table-config: `['uuid']` ✓ (already correct).
 - Del: trigger emits `record_id = OLD.uuid` (1 segment).
@@ -160,7 +165,14 @@ Pull only the signed-in climber’s current votes, ordered by `(updated_at, id)`
 `climb_uuid`, `angle`, `quality`, `difficulty`, `rating_updated_at`, `difficulty_updated_at` and `updated_at`.
 
 Each decision time applies to one field. An explicit withdrawal sends a null vote and its decision
-time, even after the last tick disappears. A delayed pull must preserve newer pending edits.
+time, even after the last tick disappears. SQLite stores the server row unchanged. The
+`local_climb_opinions` view overlays the latest pending decision for each field in outbox order.
+Acknowledgement or discard exposes the latest server values even after the cursor has passed them.
+
+Both `syncClimbOpinions.updated_at` and `getMyClimbOpinion.updatedAt` carry the same server row
+revision in UTC. Compare the full microseconds before replacing a cached row in either direction.
+Provider detach and reattachment can change the visible votes without changing their decision times.
+If an older server rejects the revision selection, retry that read without it and use the decision times.
 
 Request the root `climbOpinionReadsEnabled` field alongside every page. When it is true, an empty page
 means there are no new decisions. When false, ignore cached opinions. The server returns an empty
