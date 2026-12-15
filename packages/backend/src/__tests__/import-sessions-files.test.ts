@@ -11,6 +11,7 @@ import {
   HOUR,
   expectAllInExplicitSession,
   expectEveningAndBackdatedSessions,
+  expectImportKeptWithoutSessions,
   expectNoSessions,
   groupingSnapshot,
   insertExplicitSession,
@@ -18,6 +19,7 @@ import {
   seedClimber,
   storedClimbedAt,
   tickGrouping,
+  whileNewSessionsAreRefused,
 } from './helpers/imported-sessions';
 
 /**
@@ -155,6 +157,17 @@ describe('file imports group imported ticks into sessions', () => {
       await importJson([EVENING, BACKDATED], [EVENING + HOUR]);
       expectNoSessions(await tickGrouping(JSON_USER));
     });
+
+    it('keeps the export when the grouping fails inside its transaction', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        await whileNewSessionsAreRefused(JSON_USER, () => importJson([EVENING, BACKDATED], [EVENING + HOUR]));
+        expect(warn).toHaveBeenCalled();
+      } finally {
+        warn.mockRestore();
+      }
+      await expectImportKeptWithoutSessions(JSON_USER, 3);
+    });
   });
 
   describe('MoonBoard CSV (moonboard_import)', () => {
@@ -187,6 +200,12 @@ describe('file imports group imported ticks into sessions', () => {
       vi.stubEnv('INFERRED_SESSIONS_ENABLED', 'false');
       await importMoon(moonRows);
       expectNoSessions(await tickGrouping(MOON_USER));
+    });
+
+    it('keeps the logbook when the grouping fails after the inserts', async () => {
+      const result = await whileNewSessionsAreRefused(MOON_USER, () => importMoon(moonRows));
+      expect(result.ticks.imported).toBe(3);
+      await expectImportKeptWithoutSessions(MOON_USER, 3);
     });
   });
 });

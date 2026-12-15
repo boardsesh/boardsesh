@@ -8,6 +8,7 @@ import {
   HOUR,
   expectAllInExplicitSession,
   expectEveningAndBackdatedSessions,
+  expectImportKeptWithoutSessions,
   expectNoSessions,
   groupingSnapshot,
   insertExplicitSession,
@@ -15,6 +16,7 @@ import {
   seedClimber,
   storedClimbedAt,
   tickGrouping,
+  whileNewSessionsAreRefused,
 } from './helpers/imported-sessions';
 
 /**
@@ -147,6 +149,17 @@ describe('provider pulls group imported ticks into sessions', () => {
       expect(movedTick.sessionId).toBe(backdated.sessionId);
       expect(evening.sessionId).not.toBe(backdated.sessionId);
     });
+
+    it('keeps the flush when the grouping fails inside its transaction', async () => {
+      const logged: string[] = [];
+      await whileNewSessionsAreRefused(KILTER_USER, () =>
+        db.transaction((tx) =>
+          applyLogs(tx as unknown as ApplyTx, KILTER_USER, kilterImport, new Map(), (line) => logged.push(line)),
+        ),
+      );
+      await expectImportKeptWithoutSessions(KILTER_USER, 3);
+      expect(logged.some((line) => line.includes('ungrouped'))).toBe(true);
+    });
   });
 
   describe('Aurora (aurora_pull)', () => {
@@ -172,6 +185,35 @@ describe('provider pulls group imported ticks into sessions', () => {
       vi.stubEnv('INFERRED_SESSIONS_ENABLED', 'false');
       await pullAurora(auroraAscents, auroraBids);
       expectNoSessions(await tickGrouping(AURORA_USER));
+    });
+
+    it('keeps the page when the grouping fails inside its transaction', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        await whileNewSessionsAreRefused(AURORA_USER, () => pullAurora(auroraAscents, auroraBids));
+        expect(warn).toHaveBeenCalled();
+      } finally {
+        warn.mockRestore();
+      }
+      await expectImportKeptWithoutSessions(AURORA_USER, 3);
+    });
+
+    it('groups a new climb on the far side of a climb the same page removed', async () => {
+      // Late climb, small-hours climb, mid-morning climb: seven hours apart each, so
+      // the middle one is all that joins the two ends. Aurora then removes it.
+      const lateEvening = Date.UTC(2026, 2, 4, 20);
+      const bridge = auroraRow('import-sessions-ascent-bridge', lateEvening + 7 * HOUR);
+      await pullAurora([bridge]);
+      await pullAurora([
+        auroraRow('import-sessions-ascent-late', lateEvening),
+        { ...bridge, is_listed: false },
+        auroraRow('import-sessions-ascent-morning', lateEvening + 14 * HOUR),
+      ]);
+      const grouping = await tickGrouping(AURORA_USER);
+      expect(grouping).toHaveLength(2);
+      const [late, morning] = grouping;
+      expect(grouping.every((tick) => tick.origin === 'inferred')).toBe(true);
+      expect(morning.sessionId).not.toBe(late.sessionId);
     });
   });
 });

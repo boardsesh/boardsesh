@@ -27,38 +27,43 @@ export type ImportedTickReconcileOptions = {
 };
 
 export type ImportedTickReconcileSummary = {
-  /** Windows the batch touched, after dropping those an earlier window already covered. */
+  /** Reconcile calls made: one per window the batch touched that no earlier call reached. */
   windows: number;
   /** Windows left as they were because reconciling them failed. Their ticks stay written. */
   failedWindows: number;
 };
 
 /**
- * One start per reconciliation window the given climb times fall in, ascending.
+ * The given climb times, ascending and without repeats, cut into groups wherever two
+ * neighbours are a reconciliation boundary (a gap over eight hours that also crosses a
+ * UTC day, `isReconciliationBoundary`).
  *
- * A window is the run of a climber's ticks between two reconciliation boundaries
- * (a gap over eight hours that also crosses a UTC day, `isReconciliationBoundary`).
- * One reconcile call settles only the window around its start, so a batch needs one
+ * One reconcile call settles only the window around its time, so a batch needs one
  * call per window it touched; a call per tick would redo the same window once per
- * tick in it.
- *
- * Splitting the batch's own times at those boundaries never puts two windows in one
- * group: the climber's other ticks between two batch ticks only shorten the gaps, so
- * two batch ticks with no boundary between them share a window. The reverse can
- * happen (older ticks fill a gap the batch has), and the caller skips a start that an
- * earlier call already covered.
+ * tick in it. Two times in different groups are never in one window. Two times in one
+ * group usually are: the climber's other ticks only shorten the gaps between ticks the
+ * batch wrote. That does not hold for a time the batch took a tick AWAY from (a
+ * deleted tick, or a moved tick's old time): it can sit between two written ticks that
+ * are now more than a boundary apart. So the caller reconciles a group's first time,
+ * then any later time of the group that call did not reach.
  */
-export function importedTickWindowStarts(climbedAtMs: Iterable<number>): number[] {
+export function importedTickWindows(climbedAtMs: Iterable<number>): number[][] {
   const ascending = [...new Set(climbedAtMs)].filter(Number.isFinite).sort((left, right) => left - right);
-  const starts: number[] = [];
+  const groups: number[][] = [];
   let previous: number | null = null;
   for (const climbedAt of ascending) {
     if (previous === null || isReconciliationBoundary(previous, climbedAt)) {
-      starts.push(climbedAt);
+      groups.push([]);
     }
+    groups[groups.length - 1].push(climbedAt);
     previous = climbedAt;
   }
-  return starts;
+  return groups;
+}
+
+/** The first time of each group of {@link importedTickWindows}, ascending. */
+export function importedTickWindowStarts(climbedAtMs: Iterable<number>): number[] {
+  return importedTickWindows(climbedAtMs).map((group) => group[0]);
 }
 
 function errorChainField(error: unknown, field: 'code' | 'constraint' | 'constraint_name'): string | undefined {
@@ -101,23 +106,63 @@ function toEpochMs(climbedAt: string | Date): number {
   }
 }
 
-/** Reconcile each window once, skipping starts an earlier window's runs reached. */
-async function reconcileStarts(
+/** What one reconcile call settled. */
+type WindowOutcome = {
+  /** The latest tick of the runs it decided, or the time asked for when it found none. */
+  coveredUntil: number;
+  /** The window was still clipped at the widest read, so nothing in it was changed. */
+  truncated: boolean;
+};
+
+async function reconcileWindowAt(
   tx: ReconciliationTransaction,
   userId: string,
-  starts: readonly number[],
+  climbedAt: number,
   logger: InferredSessionLogger,
-): Promise<void> {
+): Promise<WindowOutcome> {
+  const outcome: WindowOutcome = { coveredUntil: climbedAt, truncated: false };
+  const result = await reconcileInferredSessions(tx, userId, new Date(climbedAt), {
+    logger,
+    onTruncatedWindow: () => {
+      outcome.truncated = true;
+    },
+  });
+  for (const run of result?.runs ?? []) {
+    outcome.coveredUntil = Math.max(outcome.coveredUntil, run.lastTickAt);
+  }
+  return outcome;
+}
+
+/**
+ * Walk the groups, reconciling each time no earlier call reached. `reconcileOne`
+ * returns null for a window it gave up on. The rest of a group is skipped after a
+ * failed or clipped window: its times are almost always that same window, and asking
+ * again per tick would repeat the widest read (or the failure) once per tick.
+ */
+async function reconcileGroups(
+  groups: readonly number[][],
+  reconcileOne: (climbedAt: number) => Promise<WindowOutcome | null>,
+): Promise<ImportedTickReconcileSummary> {
   let coveredUntil = Number.NEGATIVE_INFINITY;
-  for (const start of starts) {
-    if (start <= coveredUntil) {
-      continue;
-    }
-    const result = await reconcileInferredSessions(tx, userId, new Date(start), { logger });
-    for (const run of result?.runs ?? []) {
-      coveredUntil = Math.max(coveredUntil, run.lastTickAt);
+  const summary: ImportedTickReconcileSummary = { windows: 0, failedWindows: 0 };
+  for (const group of groups) {
+    for (const climbedAt of group) {
+      if (climbedAt <= coveredUntil) {
+        continue;
+      }
+      summary.windows++;
+      const outcome = await reconcileOne(climbedAt);
+      if (outcome === null) {
+        summary.failedWindows++;
+        break;
+      }
+      coveredUntil = Math.max(coveredUntil, outcome.coveredUntil);
+      if (outcome.truncated) {
+        break;
+      }
     }
   }
+  return summary;
 }
 
 /**
@@ -144,41 +189,38 @@ export async function reconcileImportedTicks(
   if (!inferredSessionsEnabled()) {
     return { windows: 0, failedWindows: 0 };
   }
-  const starts = importedTickWindowStarts([...climbedAts].map(toEpochMs));
-  if (starts.length === 0) {
+  const groups = importedTickWindows([...climbedAts].map(toEpochMs));
+  if (groups.length === 0) {
     return { windows: 0, failedWindows: 0 };
   }
   const logger = options.logger ?? console;
   const scope: ReconcileScope = options.scope ?? ((work) => handle.transaction(work));
 
   try {
-    await scope((tx) => reconcileStarts(tx, userId, starts, logger));
-    return { windows: starts.length, failedWindows: 0 };
+    return await scope((tx) =>
+      reconcileGroups(groups, (climbedAt) => reconcileWindowAt(tx, userId, climbedAt, logger)),
+    );
   } catch (error) {
     logger.warn(
-      `[inferredSessions] grouping ${starts.length} imported window(s) for ${userId} failed; ` +
+      `[inferredSessions] grouping ${groups.length} imported window(s) for ${userId} failed; ` +
         `retrying one window at a time: ${describeError(error)}`,
     );
   }
 
-  let failedWindows = 0;
-  for (const start of starts) {
-    for (let attempt = 1; attempt <= ANCHOR_RACE_ATTEMPTS; attempt++) {
+  return reconcileGroups(groups, async (climbedAt) => {
+    for (let attempt = 1; ; attempt++) {
       try {
-        await scope((tx) => reconcileInferredSessions(tx, userId, new Date(start), { logger }));
-        break;
+        return await scope((tx) => reconcileWindowAt(tx, userId, climbedAt, logger));
       } catch (error) {
         if (isAnchorRace(error) && attempt < ANCHOR_RACE_ATTEMPTS) {
           continue;
         }
-        failedWindows++;
         logger.warn(
-          `[inferredSessions] left the imported window around ${new Date(start).toISOString()} ` +
+          `[inferredSessions] left the imported window around ${new Date(climbedAt).toISOString()} ` +
             `ungrouped for ${userId}: ${describeError(error)}`,
         );
-        break;
+        return null;
       }
     }
-  }
-  return { windows: starts.length, failedWindows };
+  });
 }

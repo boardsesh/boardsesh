@@ -162,8 +162,10 @@ board merges, push-back and offline stamps keep `climbed_at` as it is.
 **Windows.** The batch's times are sorted and cut wherever two neighbours are a
 reconciliation boundary (over eight hours apart and on different UTC days). Each piece
 gets one `reconcileInferredSessions` call, at its first time. The reconciler widens from
-there to the complete run anyway, so a piece whose start an earlier call already covered
-is skipped. A three-year Kilter history is about one call per climbing day it touched;
+there to the complete run anyway, so a time an earlier call already reached is skipped.
+A later time of the same piece that the call did not reach gets a call of its own: a
+tick the batch deleted or moved away can sit between two new ticks that are now over a
+boundary apart. A three-year Kilter history is about one call per climbing day it touched;
 a climber who climbs every few hours for a fortnight is one window, and a window the
 loader still finds clipped after widening is refused with a warning instead of split.
 
@@ -183,6 +185,8 @@ reconciler as such a role through a mint, a merge and an emptied session.
 Known gap, shared with `deleteTick`: deleting or moving the tick that bridged two runs
 reconciles the window around the old time. The run on the far side of the new gap is
 outside that window, so it keeps the old session id until a later write reaches it.
+Removing the last tick of an inferred session likewise leaves its row behind with no
+ticks: the window is empty, so nothing looks for the session.
 
 ## Historical backfill
 

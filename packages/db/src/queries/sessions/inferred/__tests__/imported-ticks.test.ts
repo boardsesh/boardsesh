@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { importedTickWindowStarts, isAnchorRace } from '../imported-ticks';
+import { importedTickWindowStarts, importedTickWindows, isAnchorRace } from '../imported-ticks';
 
 const HOUR = 60 * 60 * 1000;
 const at = (iso: string) => Date.parse(iso);
@@ -33,6 +33,19 @@ void describe('importedTickWindowStarts', () => {
 
   void it('drops times an importer could not date', () => {
     assert.deepEqual(importedTickWindowStarts([Number.NaN, at('2026-03-04T18:00:00Z')]), [at('2026-03-04T18:00:00Z')]);
+  });
+});
+
+void describe('importedTickWindows', () => {
+  void it('keeps every time of a group, so a time the first call misses can be asked again', () => {
+    // A removed climb at 03:00 sits between two written ones that are 14 h and a UTC
+    // day apart: one group here, two windows in the database once it is gone.
+    const late = at('2026-03-04T20:00:00Z');
+    const nextWeek = at('2026-03-11T18:00:00Z');
+    assert.deepEqual(importedTickWindows([late + 14 * HOUR, nextWeek, late, late + 7 * HOUR]), [
+      [late, late + 7 * HOUR, late + 14 * HOUR],
+      [nextWeek],
+    ]);
   });
 });
 

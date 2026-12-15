@@ -132,3 +132,37 @@ export async function expectAllInExplicitSession(userId: string, explicitSession
   const sessions = await sessionRows(userId);
   expect(sessions.map((session) => session.origin)).toEqual(['explicit']);
 }
+
+/**
+ * Run `work` while Postgres refuses every new session of this climber, so the
+ * reconcile fails on a real aborted statement inside the import's transaction.
+ * The trigger names the climber: other test files keep minting sessions.
+ */
+export async function whileNewSessionsAreRefused<T>(userId: string, work: () => Promise<T>): Promise<T> {
+  const name = `refuse_sessions_${userId.replaceAll('-', '_')}`;
+  await db.execute(
+    sql.raw(`
+      CREATE OR REPLACE FUNCTION ${name}() RETURNS trigger LANGUAGE plpgsql
+      AS $$ BEGIN RAISE EXCEPTION '${name}'; END $$`),
+  );
+  await db.execute(sql.raw(`DROP TRIGGER IF EXISTS ${name} ON board_sessions`));
+  await db.execute(
+    sql.raw(`
+      CREATE TRIGGER ${name} BEFORE INSERT ON board_sessions
+      FOR EACH ROW WHEN (NEW.created_by_user_id = '${userId}') EXECUTE FUNCTION ${name}()`),
+  );
+  try {
+    return await work();
+  } finally {
+    await db.execute(sql.raw(`DROP TRIGGER IF EXISTS ${name} ON board_sessions`));
+    await db.execute(sql.raw(`DROP FUNCTION IF EXISTS ${name}()`));
+  }
+}
+
+/** The import landed whole and ungrouped, and the failure was logged, not thrown. */
+export async function expectImportKeptWithoutSessions(userId: string, tickCount: number): Promise<void> {
+  const grouping = await tickGrouping(userId);
+  expect(grouping).toHaveLength(tickCount);
+  expectNoSessions(grouping);
+  expect(await sessionRows(userId)).toEqual([]);
+}
