@@ -16,7 +16,7 @@ import { STORY_COUNT_UP_MS } from '../../story-player/use-story-count-up';
 // The year's boards as a ring, drawn from the shared geometry (`buildYearBoardRing`): the top
 // board in the accent from 12 o'clock, the next ones stepping down through the neutral tones, and
 // "Other" the quietest, each segment parted from the next by a gap, so no board is told apart by
-// colour alone; the legend beside it names every segment in the same order. The top board's share
+// colour alone; the legend under it names every segment in the same order. The top board's share
 // sits in the middle. A picture only: VoiceOver reads the page's sentence instead.
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
