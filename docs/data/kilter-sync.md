@@ -142,9 +142,11 @@ The reason this isn't a plain `onConflictDoUpdate(target: kilterId)` is that Pos
 After deduplication, each flush skips PUTs matching this climber's
 [deleted log IDs](ascents-and-attempts.md#deleting-an-entry-from-a-connected-board)
 before either lookup. REMOVEs still detach their matching rows. The detach
-saves the old log UUID in `kilter_detached_id` until re-adoption. That lets a
-delete between flushes remember the right log. If another tick already holds
-the live ID, deleting the detached copy leaves that live entry alone.
+saves the old log UUID in `kilter_detached_id` so a delete between flushes can
+remember the right log. A replacement PUT can change the angle and link that
+UUID to a different tick. After the new link succeeds, sync clears the old
+copy's detached ID while preserving its notes and detached timestamp. Deleting
+that copy during a later replay leaves the replacement alone.
 
 ### Why `board_climb_ratings` is its own table
 
