@@ -7,21 +7,54 @@ export in `packages/docs`. Cloudflare Pages hosts the export in the
 
 ## Provisioning and the first deployment
 
-1. Create the `boardsesh-docs` Pages project and attach `docs.boardsesh.com` as
-   its custom domain. Attach the domain before converging its CNAME so Pages
-   can issue the certificate.
-2. Preview `vp run cf:apply`, review the `docs.boardsesh.com` CNAME pointing to
-   `boardsesh-docs.pages.dev`, then converge with `vp run cf:apply -- --apply`.
-3. Approve the Production environment gate on the first `deploy-docs` job.
-   `CLOUDFLARE_API_TOKEN` needs Account Cloudflare Pages Edit and access to the
-   Boardsesh account; use the existing `CLOUDFLARE_ACCOUNT_ID` secret.
+1. Approve the Production environment gates. The jobs use the existing
+   `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets; the token needs
+   Account Cloudflare Pages Edit on the Boardsesh account.
+2. Before applying DNS, `scripts/ensure-docs-pages.mjs` creates the direct-upload
+   `boardsesh-docs` project with production branch `main` when missing, then
+   attaches `docs.boardsesh.com`. Existing matching resources are left intact;
+   unexpected ownership or authentication failures stop the job before DNS.
+3. Cloudflare apply converges the CNAME to `boardsesh-docs.pages.dev`. The docs
+   job waits for successful or skipped Cloudflare/static-asset jobs, builds the
+   export, rechecks project/domain ownership, then publishes with Wrangler.
 4. Confirm root language negotiation, `/en`, `/favicon.ico`, and an unknown
    route. Unknown routes must return 404 rather than an HTML shell with 200.
 
-The scaffold deployment sends `X-Robots-Tag: noindex` from `_headers`. Remove
-that temporary header when the translated help and FAQ content ships. Developer
-documentation has its own publication gate; its invitation pages remain
-`noindex, follow` independently of this hosting header.
+Registering the custom domain with Pages must precede its CNAME. A CNAME alone
+is not a Pages domain association and can leave the host returning a Cloudflare
+error. Domain activation can depend on DNS; provisioning does not wait for an
+active certificate before DNS is applied. The post-publish smoke check verifies
+the public host.
+
+### Repair missing Pages resources without a local token
+
+1. Open Actions → Provision Docs Pages → Run workflow, selecting `main`.
+2. Approve its Production environment gate. It only creates/verifies the fixed
+   project and custom domain; it does not change DNS, upload files or deploy any
+   other application. The existing docs publication hold remains in force.
+3. After provisioning succeeds, retry only the failed `deploy-docs` job in the
+   original Production Deploy run. A full manual Production Deploy selects all
+   targets and is not needed for this resource-only repair.
+4. Check the public host using the smoke cases above. Project creation alone
+   does not prove that the export has been published or the domain is active.
+
+The recovery workflow uses only GitHub's Production-scoped secrets and does not
+print them or require a local Cloudflare token/OAuth session. Its success does
+not advance Production Deploy's shared last-successful deployment baseline.
+With Cloudflare dashboard access, the equivalent manual repair is to create the
+same direct-upload project and attach the same custom domain, then retry the
+docs job. Keep file/Function publishing in Wrangler rather than dashboard upload.
+
+In the dashboard's Create application screen, use the small **Looking to deploy
+Pages? Get started** (or **Continue to Pages**) link at the bottom before choosing
+Direct Upload. The default creation flow creates a Worker. Confirm that the
+project address is `boardsesh-docs.pages.dev`, rather than an address ending in
+`workers.dev`, before attaching the domain. Leave the repo-managed DNS record
+unchanged when correcting this project-type mistake.
+
+Help and FAQ pages are indexable. Developer documentation has its own
+publication gate; invitation pages remain `noindex, follow` independently of
+hosting, while unavailable developer pages are excluded from the export.
 
 ## Deployment
 
