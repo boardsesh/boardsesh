@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { nativeGateDecision } from './helpers/native-gate';
 
 interface WorkflowStep {
   name?: string;
@@ -23,9 +24,6 @@ interface IosWorkflow {
 
 const repoRoot = resolve(import.meta.dirname, '../..');
 const workflow = parse(readFileSync(join(repoRoot, '.github/workflows/ios-rn-ci.yml'), 'utf8')) as IosWorkflow;
-const nativeAction = parse(readFileSync(join(repoRoot, '.github/actions/mobile-native-gate/action.yml'), 'utf8')) as {
-  runs: { steps: WorkflowStep[] };
-};
 const steps = workflow.jobs['build-and-test'].steps;
 const temporaryDirectories: string[] = [];
 
@@ -206,10 +204,12 @@ exec "$@"
     );
   });
 
-  it('launches the existing Release output immediately after its ABI check, before Swift tests', () => {
+  it('launches the existing Release output after both binary checks, before Swift tests', () => {
     const abiIndex = steps.findIndex((step) => step.name === 'Check embedded framework ABI');
+    const libcxxIndex = steps.findIndex((step) => step.name === 'Check older iOS libc++ compatibility');
     const smoke = requiredStep('Launch the Release app and watch for crashes');
-    expect(steps.indexOf(smoke)).toBe(abiIndex + 1);
+    expect(libcxxIndex).toBe(abiIndex + 1);
+    expect(steps.indexOf(smoke)).toBe(libcxxIndex + 1);
     expect(smoke.run).toContain('vp exec tsx scripts/ios-release-launch-smoke.ts');
     expect(smoke.run).toContain('--app packages/mobile/ios/build/Build/Products/Release-iphonesimulator/Boardsesh.app');
     expect(smoke.run).toContain("--device '${{ steps.simulator.outputs.udid }}'");
@@ -507,54 +507,6 @@ describe('CI-owned simulator allocation', () => {
     expect(output).toBe('');
   });
 });
-
-function nativeGateDecision(changedPath: string, platform = 'ios'): string {
-  const directory = mkdtempSync(join(tmpdir(), 'ios-release-gate-'));
-  temporaryDirectories.push(directory);
-  const gitPath = join(directory, 'git');
-  // Only git discovery is stubbed: execute the actual action's decision script,
-  // including its pathspecs and platform condition, without network or installs.
-  writeFileSync(
-    gitPath,
-    `#!/bin/bash
-case "$1" in
-  fetch) exit 0 ;;
-  rev-parse) echo fixture-base ;;
-  diff)
-    while [ "$#" -gt 0 ] && [ "$1" != -- ]; do shift; done
-    shift
-    for pathspec in "$@"; do
-      case "$CI_GATE_CHANGED_FILE" in
-        $pathspec|"$pathspec"/*) echo "$CI_GATE_CHANGED_FILE"; exit 0 ;;
-      esac
-    done
-    ;;
-  *) echo "Unexpected git invocation: $*" >&2; exit 1 ;;
-esac
-`,
-  );
-  chmodSync(gitPath, 0o755);
-  const decisionScript = nativeAction.runs.steps.find((step) => step.id === 'decide')?.run;
-  expect(decisionScript).toBeDefined();
-  const outputPath = join(directory, 'output');
-  const result = spawnSync('bash', ['-c', decisionScript!], {
-    cwd: directory,
-    env: {
-      ...process.env,
-      PATH: `${directory}:${process.env.PATH}`,
-      CI_GATE_CHANGED_FILE: changedPath,
-      GITHUB_OUTPUT: outputPath,
-      EVENT: 'pull_request',
-      PLATFORM: platform,
-      BASE_REF: 'main',
-    },
-    encoding: 'utf8',
-    timeout: 5_000,
-  });
-  expect(result.error).toBeUndefined();
-  expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-  return readFileSync(outputPath, 'utf8').trim();
-}
 
 describe('native gate exercises iOS launch tooling changes', () => {
   it.each([

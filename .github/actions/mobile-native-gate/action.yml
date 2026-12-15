@@ -121,6 +121,17 @@ runs:
           build "iOS Release launch plumbing changed"
         fi
 
+        # Binary compatibility checks must run even when their implementation
+        # changes without moving the app's native fingerprint.
+        if [ "$PLATFORM" = ios ] && [ -n "$(changed \
+              scripts/check-ios-libcxx-symbols.ts \
+              scripts/__tests__/check-ios-libcxx-symbols.test.ts \
+              scripts/__tests__/helpers/native-gate.ts \
+              scripts/mobile-framework-abi-check.ts \
+              scripts/__tests__/mobile-framework-abi-check.test.ts)" ]; then
+          build "iOS binary compatibility plumbing changed"
+        fi
+
         # The Swift unit tests sit outside the generated ios/ project and the
         # fingerprint, so a test-only change would compare equal below and skip
         # the only job that runs them (prepare-rn-ios-tests.mjs + xcodebuild
