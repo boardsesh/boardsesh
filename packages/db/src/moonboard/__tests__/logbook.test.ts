@@ -1,40 +1,9 @@
 import assert from 'node:assert/strict';
-import { after, before, beforeEach, test } from 'node:test';
-import { randomUUID } from 'node:crypto';
-import postgres from 'postgres';
-import { boardseshTicks } from '../../schema/app/ascents.js';
-import { boardClimbs, boardClimbStats } from '../../schema/boards/unified.js';
+import { test } from 'node:test';
+import type postgres from 'postgres';
 import { applyMoonBoardLogbook, MoonBoardLogbookNeedsAttention, normalizeMoonBoardLogbook } from '../logbook.js';
-import { catalogClimbUuid } from '../identity.js';
 import { localMoonBoardTestDatabaseUrl } from './database-target.js';
-import { createLooseTable } from './fixture-tables.js';
-
-const sourceRow = (apiId = 1, overrides: Record<string, unknown> = {}) => ({
-  apiId,
-  itemId: 42,
-  setup: 1,
-  configuration: 1,
-  climbedAngle: '40°',
-  dateClimbed: '2026-01-02T00:00:00',
-  logbookType: 'problem',
-  tries: 'Flashed',
-  attempts: 0,
-  grade: '6C',
-  rating: 4,
-  userGrade: '6A',
-  userRating: 3,
-  comment: 'source comment',
-  isBenchmark: true,
-  ...overrides,
-});
-const snapshot = (rows = [sourceRow()]) => ({
-  schemaVersion: 1,
-  scope: 'authenticated_account_own_logbook',
-  accountId: 'account',
-  count: rows.length,
-  observedAppCount: rows.length,
-  response: { gyms: [], logbook: rows },
-});
+import { canonical, notesWith, snapshot, sourceRow, useLogbookDatabase } from './logbook-database.js';
 
 void test('normalizes only proven complete own-account flash records and neutral calendar dates', () => {
   assert.deepEqual(normalizeMoonBoardLogbook(snapshot()), [
@@ -57,7 +26,6 @@ void test('normalizes only proven complete own-account flash records and neutral
 void test('unknown ascent meanings, dates, grades, duplicate identities, and incomplete snapshots fail closed', () => {
   for (const overrides of [
     { tries: 'Repeated' },
-    { attempts: 2 },
     { attempts: -1 },
     { attempts: 1.5 },
     { userGrade: undefined },
@@ -139,8 +107,6 @@ void test('known ascent buckets reuse the CSV classifier and retain minimum-coun
   for (const overrides of [
     { tries: '4th try' },
     { tries: '1st try' },
-    { tries: 'Project', userRating: 1 },
-    { tries: 'Fail', userRating: 5 },
     { tries: '>3 tries', attempts: Number.MAX_SAFE_INTEGER },
     { attempts: Number.MAX_SAFE_INTEGER + 1 },
   ]) {
@@ -148,80 +114,7 @@ void test('known ascent buckets reuse the CSV classifier and retain minimum-coun
   }
 });
 
-void test('explicit attempt counts that contradict fixed or minimum buckets reject instead of losing history', () => {
-  for (const [tries, counts] of [
-    ['Flashed', [2, 3, 99]],
-    ['Session Flash', [2, 3, 99]],
-    ['2nd try', [1, 3, 99]],
-    ['3rd try', [1, 2, 99]],
-    ['more than 3 tries', [1, 2, 3]],
-    ['> 3 tries', [1, 2, 3]],
-    ['>3 tries', [1, 2, 3]],
-  ] as const) {
-    for (const attempts of counts) {
-      assert.throws(
-        () => normalizeMoonBoardLogbook(snapshot([sourceRow(1, { tries, attempts, userRating: 0 })])),
-        MoonBoardLogbookNeedsAttention,
-      );
-    }
-  }
-});
-
-const url = localMoonBoardTestDatabaseUrl(process.env.MOONBOARD_TEST_DATABASE_URL);
-const schema = `moonboard_writer_${randomUUID().replaceAll('-', '')}`;
-const sql = url
-  ? postgres(url, { max: 4, connection: { search_path: schema, application_name: schema }, onnotice: () => {} })
-  : undefined;
-const canonical = catalogClimbUuid({ id: 42 });
-
-before(async () => {
-  if (!sql) {
-    return;
-  }
-  await sql.unsafe(`CREATE SCHEMA "${schema}"`);
-  await sql.unsafe(
-    "CREATE TYPE tick_origin AS ENUM ('native','aurora_pull','kilter_pull','json_import','moonboard_import')",
-  );
-  for (const table of [boardseshTicks, boardClimbs, boardClimbStats]) {
-    await createLooseTable(sql, table);
-  }
-  await sql.unsafe(`
-    CREATE UNIQUE INDEX ON boardsesh_ticks(uuid);
-    CREATE UNIQUE INDEX ON board_climb_stats(board_type,climb_uuid,angle);
-    CREATE TABLE users(id text PRIMARY KEY,name text);
-    CREATE TABLE user_profiles(user_id text,display_name text);
-    CREATE TABLE board_climb_aliases(board_type text,alias_uuid text,canonical_uuid text);
-    CREATE TABLE moonboard_logbook_entries(user_id text,account_id text,entry_id text,tick_uuid text,
-      PRIMARY KEY(user_id,account_id,entry_id));
-    CREATE TABLE completion(done boolean);
-  `);
-});
-beforeEach(async () => {
-  if (!sql) {
-    return;
-  }
-  await sql.unsafe(
-    'TRUNCATE boardsesh_ticks,board_climbs,board_climb_stats,board_climb_aliases,moonboard_logbook_entries,completion,users,user_profiles',
-  );
-  await sql`INSERT INTO users VALUES ('user','Synthetic Climber')`;
-  await sql`INSERT INTO board_climbs(board_type,uuid,layout_id) VALUES ('moonboard',${canonical},2)`;
-  await sql`INSERT INTO board_climb_stats(board_type,climb_uuid,angle,display_difficulty,upstream_ascensionist_count)
-    VALUES ('moonboard',${canonical},40,16,100)`;
-  await sql`INSERT INTO board_climb_aliases VALUES ('moonboard',${canonical},${canonical})`;
-});
-after(async () => {
-  if (!sql) {
-    return;
-  }
-  await sql.unsafe(`DROP SCHEMA "${schema}" CASCADE`);
-  await sql.end();
-});
-const dbTest = (name: string, fn: () => Promise<void>) => void test(name, { skip: !sql }, fn);
-
-async function native(uuid = 'native', overrides: { status?: string; attempts?: number } = {}) {
-  await sql!`INSERT INTO boardsesh_ticks(uuid,user_id,board_type,climb_uuid,angle,status,attempt_count,comment,difficulty,quality,climbed_at)
-    VALUES (${uuid},'user','moonboard',${canonical},40,${overrides.status ?? 'flash'},${overrides.attempts ?? 1},'my edits',22,5,'2026-01-02 18:00:00')`;
-}
+const { sql, schema, dbTest, native } = useLogbookDatabase();
 
 dbTest(
   'inserts and recomputes statistics atomically with completion; replay preserves edits and deletion',
@@ -232,7 +125,7 @@ dbTest(
           await tx`INSERT INTO completion VALUES (true)`;
         },
       }),
-      { count: 1, inserted: 1, claimed: 0 },
+      { count: 1, inserted: 1, claimed: 0, unresolvedProblemIds: [], notes: notesWith() },
     );
     assert.equal((await sql!`SELECT * FROM completion`).length, 1);
     assert.equal(
@@ -244,6 +137,8 @@ dbTest(
       count: 1,
       inserted: 0,
       claimed: 0,
+      unresolvedProblemIds: [],
+      notes: notesWith(),
     });
     assert.equal((await sql!`SELECT comment FROM boardsesh_ticks`)[0].comment, 'local edit');
     await sql!`DELETE FROM boardsesh_ticks`;
@@ -259,6 +154,8 @@ dbTest('claims a compatible existing tick and preserves its user-authored fields
     count: 1,
     inserted: 0,
     claimed: 1,
+    unresolvedProblemIds: [],
+    notes: notesWith(),
   });
   const [tick] = await sql!`SELECT * FROM boardsesh_ticks`;
   assert.equal(tick.comment, 'my edits');
@@ -271,15 +168,23 @@ for (const ids of [
   [1, 2],
   [2, 1],
 ]) {
-  dbTest(`rejects two source rows matching one native tick in order ${ids.join(',')}`, async () => {
-    await native();
-    await assert.rejects(
-      applyMoonBoardLogbook(sql!, 'user', 'account', snapshot(ids.map((id) => sourceRow(id)))),
-      MoonBoardLogbookNeedsAttention,
-    );
-    assert.equal((await sql!`SELECT * FROM moonboard_logbook_entries`).length, 0);
-    assert.equal((await sql!`SELECT origin FROM boardsesh_ticks`)[0].origin, 'native');
-  });
+  dbTest(
+    `two source rows on one native tick: one claims it, the repeat gets its own (order ${ids.join(',')})`,
+    async () => {
+      await native();
+      assert.deepEqual(await applyMoonBoardLogbook(sql!, 'user', 'account', snapshot(ids.map((id) => sourceRow(id)))), {
+        count: 2,
+        inserted: 1,
+        claimed: 1,
+        unresolvedProblemIds: [],
+        notes: notesWith({ repeated_entry_new_tick: 1 }),
+      });
+      const entries = await sql!`SELECT entry_id,tick_uuid FROM moonboard_logbook_entries ORDER BY entry_id`;
+      assert.equal(entries[0].tick_uuid, 'native');
+      assert.notEqual(entries[1].tick_uuid, 'native');
+      assert.equal((await sql!`SELECT origin FROM boardsesh_ticks WHERE uuid='native'`)[0].origin, 'moonboard_import');
+    },
+  );
 }
 
 dbTest('two distinct source entries without a pre-existing candidate produce two ticks', async () => {
@@ -287,23 +192,9 @@ dbTest('two distinct source entries without a pre-existing candidate produce two
     count: 2,
     inserted: 2,
     claimed: 0,
+    unresolvedProblemIds: [],
+    notes: notesWith(),
   });
-});
-
-dbTest('ambiguous, incompatible, and missing catalogue matches leave every earlier source row untouched', async () => {
-  await native('one');
-  await native('two');
-  await assert.rejects(applyMoonBoardLogbook(sql!, 'user', 'account', snapshot()), MoonBoardLogbookNeedsAttention);
-  await sql!`DELETE FROM boardsesh_ticks WHERE uuid='two'`;
-  await sql!`UPDATE boardsesh_ticks SET status='send'`;
-  await assert.rejects(applyMoonBoardLogbook(sql!, 'user', 'account', snapshot()), MoonBoardLogbookNeedsAttention);
-  await sql!`DELETE FROM boardsesh_ticks`;
-  await assert.rejects(
-    applyMoonBoardLogbook(sql!, 'user', 'account', snapshot([sourceRow(1), sourceRow(2, { itemId: 999 })])),
-    MoonBoardLogbookNeedsAttention,
-  );
-  assert.equal((await sql!`SELECT * FROM boardsesh_ticks`).length, 0);
-  assert.equal((await sql!`SELECT * FROM moonboard_logbook_entries`).length, 0);
 });
 
 dbTest(
@@ -325,6 +216,8 @@ dbTest(
       count: 1,
       inserted: 1,
       claimed: 0,
+      unresolvedProblemIds: [],
+      notes: notesWith(),
     });
     for (const table of ['boardsesh_ticks', 'moonboard_logbook_entries', 'completion']) {
       assert.equal((await sql!.unsafe(`SELECT * FROM ${table}`)).length, 0);
@@ -358,7 +251,13 @@ dbTest('imports block on the shared user mutation lock before reading existing t
     await blocker`INSERT INTO boardsesh_ticks(uuid,user_id,board_type,climb_uuid,angle,status,attempt_count,climbed_at)
       VALUES ('locked-native','user','moonboard',${canonical},40,'flash',1,'2026-01-02 12:00:00')`;
     await blocker`COMMIT`;
-    assert.deepEqual(await importing, { count: 1, inserted: 0, claimed: 1 });
+    assert.deepEqual(await importing, {
+      count: 1,
+      inserted: 0,
+      claimed: 1,
+      unresolvedProblemIds: [],
+      notes: notesWith(),
+    });
   } finally {
     await blocker`ROLLBACK`;
     blocker.release();
@@ -375,6 +274,8 @@ dbTest('canonical alias chains claim existing alias ticks without losing local e
     count: 1,
     inserted: 0,
     claimed: 1,
+    unresolvedProblemIds: [],
+    notes: notesWith(),
   });
   assert.equal((await sql!`SELECT climb_uuid,comment FROM boardsesh_ticks`)[0].climb_uuid, 'terminal');
   assert.equal((await sql!`SELECT climb_uuid,comment FROM boardsesh_ticks`)[0].comment, 'my edits');
@@ -467,46 +368,4 @@ dbTest('persists completed and incomplete ascent buckets without inventing a sen
       { status: 'attempt', attempt_count: 6, quality: null },
     ],
   );
-});
-
-dbTest('unsupported personal fields reject the complete job before any tick, receipt or completion', async () => {
-  let completed = false;
-  await assert.rejects(
-    applyMoonBoardLogbook(
-      sql!,
-      'user',
-      'account',
-      snapshot([sourceRow(1), sourceRow(2, { tries: 'Project', userRating: 3 })]),
-      {
-        beforeCommit: async () => {
-          completed = true;
-        },
-      },
-    ),
-    MoonBoardLogbookNeedsAttention,
-  );
-  assert.equal(completed, false);
-  assert.equal((await sql!`SELECT * FROM boardsesh_ticks`).length, 0);
-  assert.equal((await sql!`SELECT * FROM moonboard_logbook_entries`).length, 0);
-});
-
-dbTest('a contradictory explicit count rejects all source rows and completion atomically', async () => {
-  let completed = false;
-  await assert.rejects(
-    applyMoonBoardLogbook(
-      sql!,
-      'user',
-      'account',
-      snapshot([sourceRow(1), sourceRow(2, { tries: '2nd try', attempts: 99, userRating: 0 })]),
-      {
-        beforeCommit: async () => {
-          completed = true;
-        },
-      },
-    ),
-    MoonBoardLogbookNeedsAttention,
-  );
-  assert.equal(completed, false);
-  assert.equal((await sql!`SELECT * FROM boardsesh_ticks`).length, 0);
-  assert.equal((await sql!`SELECT * FROM moonboard_logbook_entries`).length, 0);
 });

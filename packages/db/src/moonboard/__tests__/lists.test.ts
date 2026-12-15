@@ -56,10 +56,10 @@ const logbookRow = (apiId = 1) => ({
   comment: '',
   isBenchmark: false,
 });
-const snapshot = (logbook: unknown[], lists?: unknown) => ({
+const snapshot = (logbook: unknown[], lists?: unknown, accountId = 'account') => ({
   schemaVersion: 1,
   scope: 'authenticated_account_own_logbook',
-  accountId: 'account',
+  accountId,
   count: logbook.length,
   observedAppCount: logbook.length,
   response: { gyms: [], logbook },
@@ -249,8 +249,14 @@ after(async () => {
 });
 const dbTest = (name: string, fn: () => Promise<void>) => void test(name, { skip: !sql }, fn);
 
+/** Every logbook row here is catalogued, so no entry is left waiting; logbook-row-rules.test.ts covers gaps. */
+const withoutGaps = async (importing: ReturnType<typeof applyMoonBoardLogbook>) => {
+  const { unresolvedProblemIds, notes: _notes, ...result } = await importing;
+  assert.deepEqual(unresolvedProblemIds, []);
+  return result;
+};
 const apply = (lists?: unknown, logbook: unknown[] = [], options: MoonBoardLogbookImportOptions = {}) =>
-  applyMoonBoardLogbook(sql!, 'user', 'account', snapshot(logbook, lists), options);
+  withoutGaps(applyMoonBoardLogbook(sql!, 'user', 'account', snapshot(logbook, lists), options));
 type Favourite = { climbUuid: string; angle: number; boardName: string };
 const byClimb = (left: Favourite, right: Favourite) => (left.climbUuid < right.climbUuid ? -1 : 1);
 const favourites = async () =>
@@ -660,10 +666,9 @@ const sameSourceIds = {
   ]),
 };
 const importFor = (userId: string, accountId: string) =>
-  applyMoonBoardLogbook(sql!, userId, accountId, {
-    ...snapshot(sameSourceIds.logbook, sameSourceIds.lists),
-    accountId,
-  });
+  withoutGaps(
+    applyMoonBoardLogbook(sql!, userId, accountId, snapshot(sameSourceIds.logbook, sameSourceIds.lists, accountId)),
+  );
 /** A tick logged in Boardsesh that matches logbookRow(1): climb 42 at 40°, flashed on 2 January. */
 const nativeFlash = (userId: string, uuid: string) =>
   sql!`INSERT INTO boardsesh_ticks(uuid,user_id,board_type,climb_uuid,angle,origin,status,attempt_count,comment,climbed_at)
@@ -694,12 +699,7 @@ dbTest('two climbers with their own accounts and the same source ids each get on
   assert.deepEqual(shapeOf(first), copiedShape);
   assert.ok(first.ticks.every((tick) => tick.origin === 'moonboard_import'));
 
-  assert.deepEqual(await importFor('second', 'account-b'), {
-    count: 2,
-    inserted: 1,
-    claimed: 1,
-    lists: listsCopied,
-  });
+  assert.deepEqual(await importFor('second', 'account-b'), { count: 2, inserted: 1, claimed: 1, lists: listsCopied });
   assert.deepEqual(await rowsOwnedBy('user'), first);
   const second = await rowsOwnedBy('second');
   assert.deepEqual(shapeOf(second), copiedShape);

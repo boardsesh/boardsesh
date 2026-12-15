@@ -1391,6 +1391,11 @@ jobs:
           createdb "$PGDATABASE"
           vp exec node --import tsx --test \
             packages/db/src/moonboard/__tests__/logbook.test.ts \
+            packages/db/src/moonboard/__tests__/logbook-row-rules.test.ts \
+            packages/db/src/moonboard/__tests__/logbook-existing-ticks.test.ts \
+            packages/db/src/moonboard/__tests__/logbook-attempt-ratings.test.ts \
+            packages/db/src/moonboard/__tests__/logbook-catalogue-gaps.test.ts \
+            packages/db/src/moonboard/__tests__/logbook-matching.test.ts \
             packages/db/src/moonboard/__tests__/lists.test.ts \
             packages/db/src/moonboard/__tests__/migration.test.ts \
             packages/db/src/moonboard/__tests__/dedup-alias-repair.test.ts \
