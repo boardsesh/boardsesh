@@ -39,6 +39,30 @@ export type BackfillOptions = {
   checkpoint?: (lastUserId: string, counts: BackfillCounts) => void;
 };
 
+// MoonBoard's old per-angle ID can point to another retired ID. Follow the
+// same chain as the catalogue importer for every historical source. UNION
+// stops a cycle at its first repeated ID. Only a terminal ID (including a
+// self-alias) qualifies, so a loop cannot receive votes. Other boards keep
+// their ordinary direct lookup.
+function historyAlias(board: SQL, climb: SQL): SQL {
+  return sql`
+    LEFT JOIN board_climb_aliases direct ON direct.board_type = ${board} AND direct.alias_uuid = ${climb}
+    JOIN LATERAL (
+      WITH RECURSIVE path(uuid) AS (
+        SELECT COALESCE(direct.canonical_uuid, ${climb})
+        UNION
+        SELECT next_id.canonical_uuid FROM path p
+        JOIN board_climb_aliases next_id ON next_id.board_type = 'moonboard' AND next_id.alias_uuid = p.uuid
+        WHERE direct.board_type = 'moonboard' AND next_id.canonical_uuid <> p.uuid
+      )
+      SELECT p.uuid AS canonical_uuid FROM path p
+      WHERE direct.board_type IS DISTINCT FROM 'moonboard' OR NOT EXISTS (
+        SELECT 1 FROM board_climb_aliases next_id
+        WHERE next_id.board_type = 'moonboard' AND next_id.alias_uuid = p.uuid AND next_id.canonical_uuid <> p.uuid
+      )
+    ) a ON true`;
+}
+
 // Rank each field independently. An attempt, send and flash are equally
 // eligible. A native decision takes precedence over a provider on a tie.
 // Kilter's separate rating can exist without a tick. Do not re-date the copy
@@ -73,7 +97,7 @@ function candidates(userIds: SQL): SQL {
       FROM rated_ticks AS t WHERE NOT skip_update
     ),
     tick_history AS (
-      SELECT t.user_id, t.board_type, COALESCE(a.canonical_uuid, t.climb_uuid) AS climb_uuid, t.angle,
+      SELECT t.user_id, t.board_type, a.canonical_uuid AS climb_uuid, t.angle,
         t.quality AS rating, t.difficulty AS raw_grade,
         CASE WHEN t.opinion_origin = 'moonboard_import' AND NOT EXISTS (
                SELECT 1 FROM moonboard_logbook_entries m WHERE m.tick_uuid = t.uuid AND m.user_id = t.user_id
@@ -90,16 +114,16 @@ function candidates(userIds: SQL): SQL {
         (CASE WHEN t.opinion_origin = 'moonboard_import' THEN date_trunc('day', t.climbed_at)
               ELSE t.climbed_at END) AT TIME ZONE 'UTC' AS decided_at, t.uuid, NULL::text AS provider_id
       FROM eligible_ticks AS t
-      LEFT JOIN board_climb_aliases AS a ON a.board_type = t.board_type AND a.alias_uuid = t.climb_uuid
+      ${historyAlias(sql`t.board_type`, sql`t.climb_uuid`)}
       LEFT JOIN board_climb_ratings AS r
         ON r.user_id = t.user_id AND r.board_type = t.board_type
-        AND r.climb_uuid = COALESCE(a.canonical_uuid, t.climb_uuid) AND r.angle = t.angle
+        AND r.climb_uuid = a.canonical_uuid AND r.angle = t.angle
     ),
     legacy_moon AS (
-      SELECT id, user_id, board_climb_ratings.board_type, COALESCE(a.canonical_uuid, climb_uuid) AS climb_uuid,
+      SELECT id, user_id, board_climb_ratings.board_type, a.canonical_uuid AS climb_uuid,
         climb_uuid AS source_uuid, angle, rating, created_at
       FROM board_climb_ratings
-      LEFT JOIN board_climb_aliases AS a ON a.board_type = board_climb_ratings.board_type AND a.alias_uuid = climb_uuid
+      ${historyAlias(sql`board_climb_ratings.board_type`, sql`board_climb_ratings.climb_uuid`)}
       CROSS JOIN cutoff c
       -- Legacy created_at is the source day at neutral noon. Compare at midnight.
       WHERE user_id IN (${userIds}) AND ${hasLegacyMoonRating} AND rating_origin IS NULL
@@ -139,13 +163,13 @@ function candidates(userIds: SQL): SQL {
     -- start time. An edited entry or one with expired change history could
     -- have been the rated attempt. A deleted tick has lost even its climb.
     moon_evidence AS (
-      SELECT e.*, COALESCE(a.canonical_uuid, e.climb_uuid) AS canonical,
+      SELECT e.*, a.canonical_uuid AS canonical,
         bool_or(e.id IS NULL) OVER (PARTITION BY e.user_id) AS missing_tick,
         count(*) FILTER (WHERE uncertain) OVER (
-          PARTITION BY e.user_id, COALESCE(a.canonical_uuid, e.climb_uuid)
+          PARTITION BY e.user_id, a.canonical_uuid
         ) AS uncertain_entries
       FROM moon_entries e
-      LEFT JOIN board_climb_aliases a ON a.board_type = 'moonboard' AND a.alias_uuid = e.climb_uuid
+      ${historyAlias(sql`'moonboard'`, sql`e.climb_uuid`)}
       WHERE e.id IS NOT NULL OR e.entry_id IS NOT NULL
     ),
     -- A legacy rating records a day, not an entry ID. Count all candidate
