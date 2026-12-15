@@ -24,9 +24,9 @@ async function alias(from: string, to: string) {
   await sql!`INSERT INTO board_climb_aliases VALUES ('moonboard',${from},${to})`;
 }
 /** A tick the climber logged in Boardsesh at 40° on 2 January, with their own text. */
-async function boardseshTick(uuid: string, climbUuid: string) {
+async function boardseshTick(uuid: string, climbUuid: string, { status = 'flash', attempts = 1 } = {}) {
   await sql!`INSERT INTO boardsesh_ticks(uuid,user_id,board_type,climb_uuid,angle,status,attempt_count,comment,climbed_at)
-    VALUES (${uuid},'user','moonboard',${climbUuid},40,'flash',1,'my edits','2026-01-02 18:00:00')`;
+    VALUES (${uuid},'user','moonboard',${climbUuid},40,${status},${attempts},'my edits','2026-01-02 18:00:00')`;
 }
 const climbOf = async (entryId: string) =>
   (
@@ -67,6 +67,22 @@ dbTest('a per-angle alias to a climb on another layout or without that angle sta
   assert.deepEqual(result.unresolvedProblemIds, [502, 503, 504]);
   assert.deepEqual([result.inserted, result.claimed, result.notes.catalogue_gap], [0, 0, 3]);
   assert.deepEqual(await tickRows(), []);
+});
+
+dbTest('a per-angle climb that fails the check holds its day like a missing alias', async () => {
+  // Problem 700's 40° alias points at a climb graded only at 25°. With no climb
+  // yet, its row may still land on 42 on 2 January, so that day is not a single
+  // entry: 42's flash is not paired with the Boardsesh send and gets its own
+  // tick, and the send keeps its text. Kept on the 25° climb, the row would
+  // leave 42's day to the flash alone, which would then link to the send.
+  await climb('only-25-700', { angles: [25] });
+  await alias(perAngle(700), 'only-25-700');
+  await boardseshTick('mine', canonical, { status: 'send', attempts: 3 });
+  const { result } = await importRecording([sourceRow(1), sourceRow(2, { itemId: 700 })]);
+  assert.deepEqual([result.claimed, result.inserted, result.unresolvedProblemIds], [0, 1, [700]]);
+  const [mine] = await sql!`SELECT climb_uuid, comment FROM boardsesh_ticks WHERE uuid = 'mine'`;
+  assert.deepEqual({ ...mine }, { climb_uuid: canonical, comment: 'my edits' });
+  assert.equal(await completions(), 0);
 });
 
 dbTest('a per-angle alias chain is followed to its end, and one that loops waits as a gap', async () => {
@@ -128,8 +144,10 @@ dbTest('a rerun writes nothing twice, and the job completes once the last row re
   assert.equal(await completions(), 1);
 });
 
-// The lookup reads the alias columns and board_climbs (board_type, uuid,
-// layout_id), as the id path did; the statistics recompute also reads user_id.
+// The lookup reads board_climbs (board_type, uuid, layout_id), as the id path
+// did; the statistics recompute also reads user_id. The alias map is granted
+// whole: the fallback reads the columns it already loaded, and other importer
+// changes may read more of that table.
 dbTest('a restricted login reading only the lookup columns runs the import', async () => {
   await climb(perAngle(520));
   await alias(perAngle(520), perAngle(520));
@@ -141,7 +159,7 @@ dbTest('a restricted login reading only the lookup columns runs the import', asy
     GRANT SELECT, INSERT, UPDATE ON boardsesh_ticks, board_climb_stats, board_climb_ratings,
       moonboard_logbook_entries, completion TO "${role}";
     GRANT SELECT ON users, user_profiles TO "${role}";
-    GRANT SELECT (board_type, alias_uuid, canonical_uuid) ON board_climb_aliases TO "${role}";
+    GRANT SELECT ON board_climb_aliases TO "${role}";
     GRANT SELECT (board_type, uuid, layout_id, user_id) ON board_climbs TO "${role}"`);
   const url = new URL(process.env.MOONBOARD_TEST_DATABASE_URL!);
   url.username = role;
