@@ -140,6 +140,10 @@ describe('profileBenchmarks: what counts', () => {
 
   it('has nothing for a board without a list or a climber without a benchmark send', async () => {
     expect((await profileBenchmarksFor(climber, { boardType: 'tension' }, climber)).setup).toBeNull();
+    // A spray wall never has an official list, so it is never read.
+    expect((await profileBenchmarksFor(climber, { boardType: 'spray' }, climber)).setups).toEqual([]);
+    const spraySetup = { boardType: 'spray', layoutId: 1, angle: 40 };
+    expect((await profileBenchmarksFor(climber, { setup: spraySetup }, climber)).setup).toBeNull();
     const nobody = await profileBenchmarksFor('bench-nobody', {}, null);
     expect(nobody).toMatchObject({ setup: null, setups: [], grades: [], overall: { done: 0, total: 0 } });
   });
