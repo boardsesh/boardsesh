@@ -25,8 +25,10 @@ A list entry is a `board_climb_stats` row that:
 
 The entry's grade is `ROUND(benchmark_difficulty)` on the board's difficulty-id
 scale: the list's own grade, never the crowd's or the Boardsesh grade. The
-client labels it. Two ids that read alike (6b and 6b+ are both V4) are merged by
-label on the phone (`mergeBenchmarkGradeRows`), so "V4" counts both.
+client labels it. Ids that read alike in the climber's grade format share one
+row on the phone (`mergeBenchmarkGradeRows`): in the V format 4a, 4b and 4c are
+all V0, so "V0" counts the three. 6b (V4) and 6b+ (V4+) read apart and stay
+apart, as on every other screen; a Font climber sees every id on its own row.
 
 ### Fit to the climber's wall
 

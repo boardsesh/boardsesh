@@ -9274,7 +9274,7 @@ export type ProfileBenchmarks = {
   /**
    * The started, unfinished grade with the highest share done (ties: fewer left,
    * then the easier grade), on the difficulty-id scale. A client that merges ids
-   * reading alike (6b and 6b+ are both V4) recomputes it from the merged rows
+   * reading alike (4a, 4b and 4c are all V0) recomputes it from the merged rows
    * with closestBenchmarkGrade.
    */
   closest?: Maybe<ProfileBenchmarkGrade>;

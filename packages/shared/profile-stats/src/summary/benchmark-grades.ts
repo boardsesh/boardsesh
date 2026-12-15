@@ -27,8 +27,8 @@ type Progress = Pick<BenchmarkGradeRow, 'difficulty' | 'done' | 'total'>;
  * never count, so a single V12 benchmark nobody has tried is never "1 to go".
  * Null when every started grade is complete.
  *
- * Generic over the row so a client that merges rows by label (V4 is both 6b and
- * 6b+) picks from the merged rows with the same rule.
+ * Generic over the row so a client that merges rows by label (4a, 4b and 4c are
+ * all V0) picks from the merged rows with the same rule.
  */
 export function closestBenchmarkGrade<Row extends Progress>(rows: readonly Row[]): Row | null {
   let best: Row | null = null;
@@ -66,8 +66,9 @@ function laterDate(left: string | null, right: string | null): string | null {
 
 /**
  * One row per grade label, easiest first. The server counts per difficulty id;
- * in the V format two ids can read alike (6b and 6b+ are both V4), and the
- * climber means "every V4 benchmark", so their rows sum. The merged row keeps
+ * in the V format some ids read alike (4a, 4b and 4c are all V0), and the
+ * climber means "every V0 benchmark", so their rows sum. 6b (V4) and 6b+ (V4+)
+ * read apart and stay apart, as on every other screen. The merged row keeps
  * the lowest id, and it is complete only when every row in it is, on the latest
  * of their dates. Rows must all be on one board, as one setup's rows are.
  */
