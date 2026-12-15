@@ -25,6 +25,7 @@ const CREWMATE = 'logbook-sessions-crewmate';
 const STRANGER = 'logbook-sessions-stranger';
 const JOINER = 'logbook-sessions-joiner';
 const LONG_CLIMBER = 'logbook-sessions-long-climber';
+const PRIVATE_CLIMBER = 'logbook-sessions-private-climber';
 const CLIMB_A = 'logbook-sessions-climb-a';
 const CLIMB_B = 'logbook-sessions-climb-b';
 
@@ -34,6 +35,7 @@ const UNLISTED_SESSION = 'logbook-sessions-unlisted';
 const INFERRED_SESSION = 'logbook-sessions-inferred';
 const LIVE_SESSION = 'logbook-sessions-live';
 const LONG_SESSION = 'logbook-sessions-long';
+const HOSTED_SESSION = 'logbook-sessions-hosted';
 const HIDDEN_TICK = 'logbook-sessions-inferred-hidden';
 
 const SESSION_FIELDS = `sessionId origin isLive name firstTickAt lastTickAt durationMinutes boardTypes wallLabels
@@ -135,10 +137,8 @@ async function insertSession(
   });
 }
 
-async function setSessionAudience(sessionId: string, audience: 'only_me' | 'unlisted') {
-  await db
-    .insert(dbSchema.resourcePrivacy)
-    .values({ kind: 'session', resourceId: sessionId, ownerId: CLIMBER, audience });
+async function setSessionAudience(sessionId: string, audience: 'only_me' | 'unlisted', ownerId = CLIMBER) {
+  await db.insert(dbSchema.resourcePrivacy).values({ kind: 'session', resourceId: sessionId, ownerId, audience });
 }
 
 // The shared setup truncates board_sessions and its participants before every
@@ -158,11 +158,13 @@ let privateBoardId: number;
 const publicTickUuids: string[] = [];
 
 beforeAll(async () => {
-  await db
-    .insert(dbSchema.users)
-    .values(
-      [CLIMBER, CREWMATE, STRANGER, JOINER, LONG_CLIMBER].map((id) => ({ id, email: `${id}@test.com`, name: id })),
-    );
+  await db.insert(dbSchema.users).values(
+    [CLIMBER, CREWMATE, STRANGER, JOINER, LONG_CLIMBER, PRIVATE_CLIMBER].map((id) => ({
+      id,
+      email: `${id}@test.com`,
+      name: id,
+    })),
+  );
   await db.insert(dbSchema.boardClimbs).values(
     [CLIMB_A, CLIMB_B].map((uuid) => ({
       uuid,
@@ -361,6 +363,49 @@ describe('another viewer', () => {
         hardestDifficulty: 18,
         durationMinutes: null,
       });
+    }
+  });
+});
+
+describe('a session the climber does not host, and a private account', () => {
+  it('keeps a crewmate’s unlisted session from a stranger, not from the climber', async () => {
+    await insertSession(HOSTED_SESSION, { createdBy: CREWMATE, name: 'Cave night' });
+    await setSessionAudience(HOSTED_SESSION, 'unlisted', CREWMATE);
+    await db.insert(dbSchema.boardSessionParticipants).values({ sessionId: HOSTED_SESSION, userId: CLIMBER });
+    const tickUuid = await insertTick(HOSTED_SESSION, { climbedAt: '2026-11-07T10:00:00Z' });
+    expect(rowSession(await flatFeed(CLIMBER), tickUuid)).toBe(HOSTED_SESSION);
+    expect(rowSession(await flatFeed(CREWMATE), tickUuid)).toBe(HOSTED_SESSION);
+    for (const reader of [STRANGER, null]) {
+      const page = await flatFeed(reader);
+      expect(page.items.map((item) => item.uuid)).toContain(tickUuid);
+      expect(rowSession(page, tickUuid)).toBeNull();
+      expect(JSON.stringify(page.sessions)).not.toContain('Cave night');
+    }
+  });
+
+  it('gives a private account’s public tick no session, except to a follower', async () => {
+    await db.insert(dbSchema.userProfiles).values({ userId: PRIVATE_CLIMBER, isPrivate: true, privacyRevision: 2 });
+    await db.insert(dbSchema.userFollows).values({ followerId: JOINER, followingId: PRIVATE_CLIMBER });
+    await insertSession('logbook-sessions-open', { createdBy: CREWMATE, name: 'Open night' });
+    const options = { userId: PRIVATE_CLIMBER, climbedAt: '2026-11-08T10:00:00Z' };
+    const tickUuid = await insertTick('logbook-sessions-open', options);
+    await db.insert(dbSchema.contentPrivacy).values({
+      entityType: 'tick',
+      entityId: tickUuid,
+      ownerId: PRIVATE_CLIMBER,
+      audience: 'public',
+      publicConsentRevision: 2,
+    });
+    for (const reader of [STRANGER, null]) {
+      const page = await flatFeed(reader, {}, PRIVATE_CLIMBER);
+      expect(page.items.map((item) => item.uuid)).toEqual([tickUuid]);
+      expect(rowSession(page, tickUuid)).toBeNull();
+      expect(page.sessions).toEqual([]);
+    }
+    for (const reader of [JOINER, PRIVATE_CLIMBER]) {
+      const page = await flatFeed(reader, {}, PRIVATE_CLIMBER);
+      expect(rowSession(page, tickUuid)).toBe('logbook-sessions-open');
+      expect(summary(page, 'logbook-sessions-open')).toMatchObject({ name: 'Open night', tickCount: 1 });
     }
   });
 });

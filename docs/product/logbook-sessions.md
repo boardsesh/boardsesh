@@ -15,9 +15,10 @@ server does no extra work for them.
 - `sessions: [LogbookSession!]!` on both results: one summary for each distinct
   session among the page's rows, newest last tick first.
 
-A row has a `sessionId` exactly when the page carries a summary for it, and the page carries no summary without a row: the app marks a session's rows complete from its summary, so the two always match. Rows
-without one (no session, or a session the viewer may not see) fall into the
-app's day groups.
+A row has a `sessionId` exactly when the page carries a summary for it, and the
+page carries no summary without a row: the app marks a session's rows complete
+from its summary, so the two always match. Rows without one (no session, or a
+session the viewer may not see) fall into the app's day groups.
 
 `LogbookSession` fields:
 
@@ -55,7 +56,11 @@ feed already hands it out.
    `listedSessionCondition` passes for them: the session's own audience without
    the unlisted link, plus its host and anyone who joined it. A private or
    unlisted session they did not join gives `sessionId: null` on the row and no
-   summary, so its name and numbers never reach them.
+   summary, so its name and numbers never reach them. The climber's account
+   must also let the viewer see its activity (`userActivityVisibilityCondition`,
+   the check that empties a private account's Sessions feed for a non-follower):
+   a private account can make one tick public, and that tick shows on its row
+   without a session.
 3. Counts include only this climber's ticks that the viewer may read, through
    the same conditions the feed rows use (`buildAscentTickConditions` and
    `buildAscentClimbConditions` with no filter): the tick author's audience, the

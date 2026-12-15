@@ -6,7 +6,7 @@ import { getGradeLabel } from '@boardsesh/db/queries';
 import { getLayoutDisplayName } from '@boardsesh/profile-stats';
 import type { ConnectionContext, LogbookSession } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
-import { boardIdentityVisibleCondition } from '../../../services/privacy';
+import { boardIdentityVisibleCondition, userActivityVisibilityCondition } from '../../../services/privacy';
 import { AscentFeedInputSchema } from '../../../validation/schemas';
 import {
   commentPrivacyCondition,
@@ -40,9 +40,11 @@ import { buildAscentClimbConditions, buildAscentTickConditions, tickQueries } fr
  * A session id is its invite link (`ticks/queries.ts`, `userTicks`), so the
  * gate is the whole privacy rule: the climber reading their own logbook gets
  * every id; anyone else only a session `listedSessionCondition` lets them see
- * in a listing (public, they host it, or they joined it), as the Sessions feed
- * already does. A row whose session fails the gate gets `sessionId: null` and
- * the page carries no summary for it. `exportId` is never read.
+ * in a listing (public, they host it, or they joined it), and only when the
+ * climber's account lets them see its activity (`canViewActivityIdentity`'s
+ * rule), exactly as that climber's Sessions feed does. A row whose session
+ * fails the gate gets `sessionId: null` and the page carries no summary for
+ * it. `exportId` is never read.
  */
 
 /** A client that selects neither field pays for none of the reads. */
@@ -123,8 +125,11 @@ export async function loadLogbookPageSessions({
   }
 
   // 2. The gate, one statement for the page. Owner: every session. Anyone
-  //    else: the listing rule, never the unlisted link. Nothing below reads a
-  //    session that did not pass it.
+  //    else: the listing rule, never the unlisted link, and the climber's
+  //    account rule. A private account can make one tick public; that tick
+  //    shows on its row, but it does not say which session the climber was in,
+  //    as their Sessions feed (empty for this viewer) does not. Nothing below
+  //    reads a session that did not pass it.
   const isOwner = viewerUserId !== null && viewerUserId === climberUserId;
   const sessions = dbSchema.boardSessions;
   const sessionRows = await db
@@ -141,6 +146,7 @@ export async function loadLogbookPageSessions({
       and(
         inArray(sessions.id, candidateSessionIds),
         isOwner ? undefined : listedSessionCondition(sessions.id, viewerUserId),
+        isOwner ? undefined : userActivityVisibilityCondition(sql`${climberUserId}::text`, viewerUserId),
       ),
     );
   if (sessionRows.length === 0) {
