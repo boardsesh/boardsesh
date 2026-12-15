@@ -157,6 +157,57 @@ describe('resolveDisplayGrade', () => {
   });
 });
 
+describe('resolveDisplayGrade — filling a missing MoonBoard grade', () => {
+  // 20 is 6c/V5 on the shared scale and 6c/V5 on Moon's; the label only needs to be a real grade.
+  const ungradedAtAngle = {
+    difficulty: null,
+    boardseshDifficulty: 20,
+    boardseshConfidence: 'moonboard_angle_estimate',
+  };
+  const fill = { useBoardseshGrades: false, gradeFormat: 'v-grade' as const, fillMissingGrade: true };
+
+  it('shows the estimate with the preference off when Moon has no grade at this angle', () => {
+    const display = resolveDisplayGrade(ungradedAtAngle, { ...fill, boardName: 'moonboard' });
+    expect(display.label).toMatch(/^≈V\d+$/);
+    expect(display.isBoardsesh).toBe(true);
+    expect(display.isEstimated).toBe(true);
+  });
+
+  it('treats an empty-string grade as missing too', () => {
+    const display = resolveDisplayGrade({ ...ungradedAtAngle, difficulty: '' }, { ...fill, boardName: 'moonboard' });
+    expect(display.isEstimated).toBe(true);
+  });
+
+  it("keeps Moon's own grade when the problem has one at this angle", () => {
+    const display = resolveDisplayGrade(
+      { ...ungradedAtAngle, difficulty: '6b/V4', boardseshConfidence: 'confirmed' },
+      { ...fill, boardName: 'moonboard' },
+    );
+    expect(display.isBoardsesh).toBe(false);
+  });
+
+  it('stays blank when the kill switch is off', () => {
+    const display = resolveDisplayGrade(ungradedAtAngle, { ...fill, fillMissingGrade: false, boardName: 'moonboard' });
+    expect(display).toEqual({ label: '', color: expect.stringMatching(/^#/), isBoardsesh: false, isEstimated: false });
+  });
+
+  it('only fills MoonBoard grades', () => {
+    const display = resolveDisplayGrade(
+      { ...ungradedAtAngle, boardseshConfidence: 'cross_angle_estimate' },
+      { ...fill, boardName: 'kilter' },
+    );
+    expect(display.isBoardsesh).toBe(false);
+  });
+
+  it('still hides a setter_only grade', () => {
+    const display = resolveDisplayGrade(
+      { ...ungradedAtAngle, boardseshConfidence: 'setter_only' },
+      { ...fill, boardName: 'moonboard' },
+    );
+    expect(display.isBoardsesh).toBe(false);
+  });
+});
+
 describe('resolveCrowdDifficultyId', () => {
   it('returns the legacy consensus when the toggle is off, ignoring the Boardsesh grade', () => {
     expect(

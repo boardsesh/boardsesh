@@ -592,7 +592,7 @@ void describe('personal grades: the difficulty sort keys on the joined alias (#4
     maxGrade: 28,
   };
 
-  void it('orders by COALESCE("my_grade"."difficulty", the crowd grade), table-qualified', async () => {
+  void it('orders by COALESCE("my_grade"."difficulty", the board grade then the MoonBoard estimate), table-qualified', async () => {
     const { fakeDb, queries } = createFakeSearchDb();
 
     await searchClimbs(fakeDb as unknown as DbInstance, SEARCH_PARAMS, personalSearch, 'grade-rule-user');
@@ -601,7 +601,7 @@ void describe('personal grades: the difficulty sort keys on the joined alias (#4
     const orderBy = queries[0].orderBy.join(' | ');
     assert.match(
       orderBy,
-      /coalesce\("my_grade"\."difficulty", round\("board_climb_stats"\."display_difficulty"::numeric, 0\)\)/i,
+      /coalesce\("my_grade"\."difficulty", coalesce\(round\("board_climb_stats"\."display_difficulty"::numeric, 0\), case when "board_climb_grades"\."board_type" = 'moonboard'/i,
       `the difficulty sort must name the personal-grade alias; saw: ${orderBy}`,
     );
     assert.doesNotMatch(

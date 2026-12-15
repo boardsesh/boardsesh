@@ -9,6 +9,7 @@ import { climbNameLikePattern } from '@boardsesh/climb-filters';
 import { getGradeLabel, getClimbStars } from '../../lib/grade-label';
 import { followedAuthorsLocalCondition } from './followed-authors-local';
 import { tickOnCurrentHoldsLocalSql } from './climb-revisions-local';
+import { gradeValueSql, moonboardEstimateSortSql } from './grade-sql-local';
 
 /**
  * On-device climb search over local SQLite (board_climbs ⋈ board_climb_stats),
@@ -312,31 +313,6 @@ export function effectiveStatsSql(column: StatsColumn, crossAngle: boolean): str
     return `s.${column}`;
   }
   return `CASE WHEN s.climb_uuid IS NOT NULL THEN s.${column} ELSE s_set.${column} END`;
-}
-
-/**
- * The rounded grade id a climb is filtered on (and, under the Boardsesh source,
- * sorted on). Mirrors `gradeValueSql` in
- * packages/db/src/queries/climbs/create-climb-filters.ts (issues #5643, #5752,
- * #5753): UPSTREAM (and an omitted source) reads display_difficulty first and falls
- * back to the Boardsesh grade; BOARDSESH reads the Boardsesh grade first — the
- * value a row is labelled with when Boardsesh grades are on — and falls back to
- * display_difficulty.
- *
- * `displayDifficulty` is the effective-stats reader, so this composes with
- * cross-angle; `g` is the grades join, which follows whichever stats row won.
- */
-export function gradeValueSql(displayDifficulty: string, gradeSource: ClimbSearchInput['gradeSource']): string {
-  const boardseshGrade = 'COALESCE(g.universal_grade, g.local_grade)';
-  // A `setter_only` grade is never shown on a row (`resolveBoardseshDifficulty`
-  // falls back to the upstream grade), so the Boardsesh source skips it too. The
-  // upstream branch keeps its fallback exactly as it was.
-  const shownBoardseshGrade = `CASE WHEN g.confidence = 'setter_only' THEN NULL ELSE ${boardseshGrade} END`;
-  const coalesced =
-    gradeSource === 'BOARDSESH'
-      ? `COALESCE(${shownBoardseshGrade}, ${displayDifficulty})`
-      : `COALESCE(${displayDifficulty}, ${boardseshGrade})`;
-  return `CAST(ROUND(${coalesced}) AS INTEGER)`;
 }
 
 // Catalogue progress/ratings read the current holds (#6023). Playlist filters
@@ -785,14 +761,15 @@ export function sortColumnSql(
       return eff('ascensionist_count');
     case 'difficulty':
       // Spray sorts by its canonical grade or local first ascent. Catalogue
-      // boards retain their upstream sort without a grade-estimate fallback.
+      // boards keep their upstream sort; only a MoonBoard climb with no grade at
+      // this angle falls back to the estimate its row shows.
       const displayDifficulty = boardName
         ? effectiveDisplayDifficultySql(boardName, crossAngle)
         : eff('display_difficulty');
       const crowdSort =
         gradeSource === 'BOARDSESH' || boardName === 'spray'
           ? gradeValueSql(displayDifficulty, gradeSource)
-          : `CAST(ROUND(${eff('display_difficulty')}) AS INTEGER)`;
+          : `CAST(ROUND(COALESCE(${eff('display_difficulty')}, ${moonboardEstimateSortSql()})) AS INTEGER)`;
       // With personal grades on, a climb the climber re-graded to V10 sorts among
       // the V10s rather than staying with the V0s (#4828).
       //
