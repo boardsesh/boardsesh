@@ -23,7 +23,12 @@ import {
 import { loadBoardPlaceCard, loadGymPlaceCard } from '../services/og-family/load-place-cards';
 import { PlacePhotoTemporarilyUnavailableError } from '../services/og-family/place-photo';
 import type { LoadedOgFamilyCard } from '../services/og-family/card-model';
-import { loadProfileRecapCard, type ProfileRecapCardRequest } from '../services/og-family/load-profile-recap';
+import {
+  loadProfileRecapCard,
+  loadProfileRecapSummary,
+  type ProfileRecapCardRequest,
+  type ProfileRecapSummary,
+} from '../services/og-family/load-profile-recap';
 import { canonicalTimeZone, isRecapMonthOpen } from '../services/og-family/profile-recap-model';
 import { verifyProfileRecapLink } from '../services/og-family/profile-recap-link';
 import { ProfileSummaryInputSchema } from '../validation/schemas';
@@ -114,6 +119,20 @@ async function passRateLimit(req: IncomingMessage, res: ServerResponse): Promise
   }
 }
 
+/** A loader that threw: a refusal is the one 404, a full queue a 503, anything else a 500. */
+function answerLoadFailure(req: IncomingMessage, res: ServerResponse, error: unknown): void {
+  if (error instanceof OgFamilyNotFoundError) {
+    sendNotFound(req, res);
+    return;
+  }
+  if (error instanceof CardReadsSaturatedError || error instanceof PlacePhotoTemporarilyUnavailableError) {
+    sendSaturated(req, res, error.message);
+    return;
+  }
+  logger.error('[OGFamily] load failed:', error);
+  sendJson(req, res, 500, { error: 'Render failed' });
+}
+
 /**
  * Shared path after a surface has validated its params: load, gate, render, answer.
  * `extraHeaders` joins a 200 only; every refusal stays the one 404.
@@ -144,16 +163,7 @@ async function serveOgFamilyCard(
   try {
     card = await load();
   } catch (error) {
-    if (error instanceof OgFamilyNotFoundError) {
-      sendNotFound(req, res);
-      return;
-    }
-    if (error instanceof CardReadsSaturatedError || error instanceof PlacePhotoTemporarilyUnavailableError) {
-      sendSaturated(req, res, error.message);
-      return;
-    }
-    logger.error('[OGFamily] load failed:', error);
-    sendJson(req, res, 500, { error: 'Render failed' });
+    answerLoadFailure(req, res, error);
     return;
   }
   if (!card) {
@@ -395,6 +405,54 @@ export async function handleOgProfileRecap(req: IncomingMessage, res: ServerResp
   );
 }
 
+/**
+ * GET/HEAD/OPTIONS /og/profile-recap/summary?<exactly the card's query>
+ *
+ * The words www's recap share page (`/profile/{id}/recap/{month}`) prints
+ * beside the card: the climber's name and the card's headline numbers, as JSON.
+ * The same validation, signature check, rate limits, gate and held parts as the
+ * image, so the page and its `og:image` answer together: every refusal is the
+ * family's one 404, byte for byte, and a 200 here means the image draws.
+ *
+ * Never kept by any cache: a signed answer is a private profile's, and an
+ * unsigned one must stop the moment the profile turns private. Nothing about
+ * the request is logged, so a signature never reaches a log line.
+ */
+export async function handleOgProfileRecapSummary(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
+  const request = readProfileRecapRequest(url, Date.now());
+  if (!request) {
+    sendNotFound(req, res);
+    return;
+  }
+  if (!(await passRateLimit(req, res))) {
+    return;
+  }
+  let summary: ProfileRecapSummary | null;
+  try {
+    summary = await loadProfileRecapSummary(request, OG_FAMILY_FONT_FAMILY);
+  } catch (error) {
+    answerLoadFailure(req, res, error);
+    return;
+  }
+  if (!summary) {
+    sendNotFound(req, res);
+    return;
+  }
+  const encoded = JSON.stringify(summary);
+  res.writeHead(200, {
+    'Content-Type': 'application/json',
+    'Content-Length': Buffer.byteLength(encoded),
+    'Cache-Control': 'private, no-store',
+    'CDN-Cache-Control': 'no-store',
+    'X-Robots-Tag': 'noindex',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.end(req.method === 'HEAD' ? undefined : encoded);
+}
+
 type OgFamilyRoute = (req: IncomingMessage, res: ServerResponse, url: URL) => Promise<void>;
 
 /** Every family card by path. A Map, so no inherited name (`__proto__`, `constructor`) is ever a route. */
@@ -403,6 +461,7 @@ const OG_FAMILY_ROUTES: ReadonlyMap<string, OgFamilyRoute> = new Map([
   ['/og/session', handleOgSession],
   ['/og/profile', handleOgProfile],
   ['/og/profile-recap', handleOgProfileRecap],
+  ['/og/profile-recap/summary', handleOgProfileRecapSummary],
   ['/og/setter', handleOgSetter],
   ['/og/place', handleOgPlace],
 ]);

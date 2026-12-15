@@ -56,6 +56,13 @@ import { redactOriginProof } from '@boardsesh/consent/origin-proof';
 import { isProductionSentryEnvironment, resolveSentryEnvironment } from '@boardsesh/db/client/config';
 // Same rule: a leaf of pure functions and constants, no imports of its own.
 import { BACKEND_TRACE_PROPAGATION_TARGETS, resolveBackendTracesSampleRate } from './lib/sentry-sampling';
+// Same rule again: pure string functions, no imports.
+import { redactRecapSignaturesFromEvent } from './lib/redact-recap-signature';
+
+/** Origin proof and recap share signatures out of everything sent to Sentry. */
+function redactSentryPayload<TEvent>(event: TEvent): TEvent {
+  return redactRecapSignaturesFromEvent(redactOriginProof(event));
+}
 
 // Report only from the *production* environment. Railway prod leaves NODE_ENV
 // unset, so we can't gate on `NODE_ENV === 'production'` (that regressed prod to
@@ -85,10 +92,11 @@ Sentry.init({
   // carry passwords and refresh tokens there, so keep bodies out of every event.
   integrations: [Sentry.requestDataIntegration({ include: { data: false } })],
   // Custom headers are still captured with PII off. Keep the origin proof out
-  // of errors, transactions, and independently streamed spans.
-  beforeSend: redactOriginProof,
-  beforeSendTransaction: redactOriginProof,
-  beforeSendSpan: redactOriginProof,
+  // of errors, transactions, and independently streamed spans, and the recap
+  // share link's `sig` out of the URLs they copy (lib/redact-recap-signature).
+  beforeSend: redactSentryPayload,
+  beforeSendTransaction: redactSentryPayload,
+  beforeSendSpan: redactSentryPayload,
   // Platform-neutral — no RAILWAY_*-style branching. See resolveSentryEnvironment.
   environment: resolveSentryEnvironment(),
   serverName: 'boardsesh-backend',
