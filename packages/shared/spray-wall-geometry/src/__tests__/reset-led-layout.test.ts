@@ -17,7 +17,12 @@ import {
 const source = {
   frame: { width: 1000, height: 600 },
   homography: [1, 0, 0, 0, 1, 0, 0, 0, 1],
-  anchors: [[0, 0], [1000, 0], [1000, 600], [0, 600]],
+  anchors: [
+    [0, 0],
+    [1000, 0],
+    [1000, 600],
+    [0, 600],
+  ],
 };
 const target = {
   frame: { width: 2000, height: 1200 },

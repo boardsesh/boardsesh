@@ -40,7 +40,10 @@ vi.mock('react-native', () => ({
 vi.mock('../spray-led-driver', () => ({ loadSprayLedDriver: mocks.loadDriver }));
 vi.mock('../spray-led-ble-primer', () => ({ explainSprayBluetooth: async () => true }));
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => 'query-client' }));
-vi.mock('@boardsesh/spray-wall-geometry', () => ({ buildSprayLedMapping: mocks.mapping }));
+vi.mock('@boardsesh/spray-wall-geometry', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@boardsesh/spray-wall-geometry')>()),
+  buildSprayLedMapping: mocks.mapping,
+}));
 vi.mock('@boardsesh/led-controller', () => ({
   createLedPreviewSession: mocks.create,
   getLedControllerDriver: () => 'wled-driver',
