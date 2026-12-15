@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useFeatureFlagOverrides } from '../feature-flag-overrides';
 import { useFeatureFlagsFresh, useProfileSummaryEnabled } from '../../providers/feature-flags-provider';
 import { readRememberedProfileSummary, rememberProfileSummary } from './choice-store';
 
@@ -12,16 +13,21 @@ import { readRememberedProfileSummary, rememberProfileSummary } from './choice-s
  * Until PostHog answers this launch, the Profile follows the flag or the value it last had on this phone.
  * Only a fresh answer is kept: a timeout, or a cached bag re-emitted offline, says nothing new. With the
  * flag off and nothing kept, the first frame is the old tabs, exactly as before.
+ *
+ * A tester's own switch (Settings › Developer) is an answer already: it is followed as it stands, kept
+ * value or not, and never kept itself, so clearing it goes back to what PostHog last said.
  */
 export function useProfileSummaryChoice(): boolean {
   const enabled = useProfileSummaryEnabled();
   const fresh = useFeatureFlagsFresh();
+  const { overrides } = useFeatureFlagOverrides();
+  const pinned = typeof overrides['profile-summary'] === 'boolean';
   // Read once per mount: the kept value only stands in until a fresh answer.
   const [remembered] = useState(readRememberedProfileSummary);
   useEffect(() => {
-    if (fresh && readRememberedProfileSummary() !== enabled) {
+    if (fresh && !pinned && readRememberedProfileSummary() !== enabled) {
       rememberProfileSummary(enabled);
     }
-  }, [fresh, enabled]);
-  return fresh ? enabled : enabled || remembered;
+  }, [fresh, pinned, enabled]);
+  return fresh || pinned ? enabled : enabled || remembered;
 }

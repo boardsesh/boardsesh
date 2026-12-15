@@ -2,7 +2,10 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const flags = vi.hoisted(() => ({ enabled: false, fresh: false }));
+const flags = vi.hoisted(() => ({ enabled: false, fresh: false, overrides: {} as Record<string, boolean | string> }));
+vi.mock('../../feature-flag-overrides', () => ({
+  useFeatureFlagOverrides: () => ({ overrides: flags.overrides }),
+}));
 vi.mock('../../../providers/feature-flags-provider', () => ({
   useProfileSummaryEnabled: () => flags.enabled,
   useFeatureFlagsFresh: () => flags.fresh,
@@ -32,6 +35,7 @@ beforeEach(() => {
   resetProfileSummaryChoiceForTests(memoryStorage());
   flags.enabled = false;
   flags.fresh = false;
+  flags.overrides = {};
 });
 
 afterEach(() => {
@@ -70,6 +74,19 @@ describe('useProfileSummaryChoice', () => {
     flags.enabled = true;
     renderHook(() => useProfileSummaryChoice());
     expect(readRememberedProfileSummary()).toBe(false);
+  });
+
+  // The provider already merges the switch into the flag, so `enabled` is the tester's answer.
+  it("follows a tester's own switch over the kept value, and keeps nothing from it", () => {
+    rememberProfileSummary(true);
+    flags.overrides = { 'profile-summary': false };
+    const { result, rerender } = renderHook(() => useProfileSummaryChoice());
+    expect(result.current).toBe(false);
+
+    flags.fresh = true;
+    rerender();
+    expect(result.current).toBe(false);
+    expect(readRememberedProfileSummary()).toBe(true);
   });
 
   it('forgets the kept value at an account boundary', () => {
