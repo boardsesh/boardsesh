@@ -109,7 +109,7 @@ A single `logs` row maps to either a flash/send tick or an attempt tick, with `k
 
 ### The tick's grade comes from `climb_ratings`
 
-This copy runs only before the [climb opinion rollout](climb-opinions.md). With `BOARDSESH_CLIMB_OPINIONS=write` or `read`, a Kilter rating updates the climber’s current opinion while historical ticks keep their original grades.
+Legacy readers still need this copy in the [climb opinion rollout](climb-opinions.md) while `BOARDSESH_CLIMB_OPINIONS=write`. In `read` mode a Kilter rating updates the climber’s current opinion and historical ticks keep their existing grades.
 
 A `logs` row has no grade. The grade the climber picks when they log a send in Kilter lands on their `climb_ratings` row for that (climb, angle) as `difficulty_grade_id`, on the same difficulty-id scale as `boardsesh_ticks.difficulty`. `applyRatingGradesToTicks` copies it onto the tick. Without the copy a pulled tick keeps `difficulty` NULL and every surface falls back to the climb's consensus grade (#6182).
 

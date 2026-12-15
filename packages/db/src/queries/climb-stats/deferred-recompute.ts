@@ -1,3 +1,4 @@
+import { keyOf, sortedDistinct } from './stats-keys';
 import { sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { rowsOf } from '../util/rows';
@@ -22,25 +23,6 @@ export const PENDING_RECOMPUTE_ORPHAN_AGE_MS = 2 * 60 * 1000;
 
 /** Runs one write batch in one transaction, behind whatever fences its owner applies. */
 type RecomputeBatchRunner = <Result>(callback: (transaction: DrizzleDb) => Promise<Result>) => Promise<Result>;
-
-function keyOf(key: ClimbStatsKey): string {
-  return `${key.boardType} ${key.climbUuid} ${key.angle}`;
-}
-
-function compareKeys(left: ClimbStatsKey, right: ClimbStatsKey): number {
-  if (left.boardType !== right.boardType) {
-    return left.boardType < right.boardType ? -1 : 1;
-  }
-  if (left.climbUuid !== right.climbUuid) {
-    return left.climbUuid < right.climbUuid ? -1 : 1;
-  }
-  return left.angle - right.angle;
-}
-
-/** Distinct keys in one fixed order, so every writer locks pending rows in the same order. */
-function sortedDistinct(keys: readonly ClimbStatsKey[]): ClimbStatsKey[] {
-  return [...new Map(keys.map((key) => [keyOf(key), key])).values()].sort(compareKeys);
-}
 
 function keysPayload(keys: readonly ClimbStatsKey[]): string {
   return JSON.stringify(

@@ -14,6 +14,23 @@ export function climbOpinionReadsEnabled(mode = process.env.BOARDSESH_CLIMB_OPIN
 // visible to both the CLI and batch worker, independent of their environments.
 export const CLIMB_OPINION_BASELINE = { boardType: 'boardsesh', tableName: '__local_climb_opinion_baseline__' };
 
+const guardSeen = { boardType: 'boardsesh', tableName: '__local_grade_guard_seen__' };
+// Match boardsesh_ticks.created_at, avoiding CLI and worker clock skew.
+const utcNow = sql`to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+
+export class RolloutError extends Error {}
+
+/** Recorded only by a successful, fenced batch publication, never a manual CLI run. */
+export async function recordGradeGuardSeen(tx: JobDatabase): Promise<void> {
+  await tx
+    .insert(boardSharedSyncs)
+    .values({ ...guardSeen, lastSynchronizedAt: utcNow })
+    .onConflictDoUpdate({
+      target: [boardSharedSyncs.boardType, boardSharedSyncs.tableName],
+      set: { lastSynchronizedAt: utcNow },
+    });
+}
+
 type Runner = Pick<JobDatabase, 'execute' | 'select'>;
 
 async function lockGradePublication(tx: Runner): Promise<void> {
@@ -28,12 +45,28 @@ async function lockGradePublication(tx: Runner): Promise<void> {
 export async function protectGradeBaseline(db: JobDatabase): Promise<void> {
   await db.transaction(async (tx) => {
     await lockGradePublication(tx);
+    if (await gradeBaselineProtected(tx)) {
+      return;
+    }
+    const [proof] = await tx
+      .select({
+        recent: sql<boolean>`${boardSharedSyncs.lastSynchronizedAt}::timestamptz
+      BETWEEN clock_timestamp() - interval '36 hours' AND clock_timestamp()`,
+      })
+      .from(boardSharedSyncs)
+      .where(
+        and(eq(boardSharedSyncs.boardType, guardSeen.boardType), eq(boardSharedSyncs.tableName, guardSeen.tableName)),
+      );
+    if (!proof?.recent) {
+      throw new RolloutError(
+        'Require a successful guarded grade publication by the batch worker within 36 hours before --prepare.',
+      );
+    }
     await tx
       .insert(boardSharedSyncs)
       .values({
         ...CLIMB_OPINION_BASELINE,
-        // Use the same clock as boardsesh_ticks.created_at, avoiding CLI skew.
-        lastSynchronizedAt: sql`to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+        lastSynchronizedAt: utcNow,
       })
       .onConflictDoNothing();
   });

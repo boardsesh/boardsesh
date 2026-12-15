@@ -659,10 +659,8 @@ export const boardClimbRatings = pgTable(
     // Even undated provider metadata has already gone through the live writer.
     kilterSourceChecked: boolean('kilter_source_checked').notNull().default(false),
     auroraId: text('aurora_id'),
-    // A row can merge independent suppliers for stars and grade. A REMOVE
-    // clears the affected value and origin, retaining its supplier and clock
-    // for an exact PUT replay. Only losing the final link marks the whole row
-    // detached, excluding it from push-back and historical rating fallbacks.
+    // A REMOVE preserves each supplier and clock for replay. Only losing
+    // the final link excludes the row from push-back and historical reads.
     kilterDetachedAt: timestamp('kilter_detached_at'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     // Writers must stamp updated_at themselves for incremental offline pulls.
@@ -677,6 +675,12 @@ export const boardClimbRatings = pgTable(
     ),
     // Account-scoped offline pulls page by (updated_at, id), including withdrawals.
     syncCursorIdx: index('board_climb_ratings_sync_cursor_idx').on(table.userId, table.updatedAt, table.id),
+    personalIdx: index('board_climb_ratings_personal_idx').on(
+      table.userId,
+      table.boardType,
+      table.angle,
+      table.climbUuid,
+    ),
     // Split records can move independently of the main provider link.
     ratingSourceIdx: index('board_climb_ratings_star_source_idx')
       .on(table.ratingKilterId)
@@ -690,18 +694,12 @@ export const boardClimbRatings = pgTable(
     auroraIdUnique: uniqueIndex('board_climb_ratings_aurora_id_unique')
       .on(table.auroraId)
       .where(sql`${table.auroraId} IS NOT NULL`),
-    // Compound index on the kilter-sync REMOVE soft-detach path:
-    // `WHERE user_id = $1 AND kilter_id IN (…)`. The partial unique
-    // on kilter_id alone forces Postgres to filter on the surrogate
-    // then re-check user_id row by row — fine at the current scale,
-    // a near-table-scan once we have millions of ratings.
+    // REMOVE detaches by user and provider ID. The partial unique index on
+    // kilter_id alone must filter by user after probing each surrogate.
     userKilterIdx: index('board_climb_ratings_user_kilter_idx')
       .on(table.userId, table.kilterId)
       .where(sql`${table.kilterId} IS NOT NULL`),
-    // Kilter's published range is 1–5 (and NULL for "no opinion yet").
-    // Constrain at the DB so a bad PowerSync payload can't poison the
-    // table — the sync writer has no opportunity to validate before the
-    // bulk upsert, so the DB is the right enforcement point.
+    // Enforce Kilter's 1–5 range on bulk writes. NULL denotes no rating.
     ratingRangeCheck: check(
       'board_climb_ratings_rating_range',
       sql`${table.rating} IS NULL OR (${table.rating} >= 1 AND ${table.rating} <= 5)`,

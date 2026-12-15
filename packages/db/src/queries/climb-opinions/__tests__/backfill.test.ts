@@ -4,7 +4,7 @@ import { eq, sql } from 'drizzle-orm';
 import { v5 as uuidv5 } from 'uuid';
 import type { JobDatabase } from '../../../jobs/types';
 import { boardClimbRatings as opinions } from '../../../schema/boards/unified';
-import { gradeBaselineProtected } from '../../climb-opinion-rollout';
+import { gradeBaselineProtected, protectGradeBaseline, recordGradeGuardSeen } from '../../climb-opinion-rollout';
 import { backfillClimbOpinions } from '../backfill';
 import { upsertClimbOpinion, withdrawClimbOpinionIfNoTicks } from '../index';
 import { inOpinionFixture, key } from './opinion-fixture';
@@ -26,6 +26,7 @@ async function withHistory(check: (tx: JobDatabase) => Promise<void>, seedLegacy
         board_type text, table_name text, last_synchronized_at text, metadata jsonb,
         PRIMARY KEY (board_type, table_name)
       )`);
+      await recordGradeGuardSeen(tx);
       await check(tx);
     }, seedLegacy);
   } finally {
@@ -54,6 +55,9 @@ void test('preview matches independent winners, including attempts, aliases, bac
       accounts: 1,
       keys: 2,
       changes: 2,
+      excludedUpdates: 0,
+      excludedKilterCopies: 0,
+      excludedCatalogueGrades: 0,
       historicalStars: 2,
       historicalGrades: 1,
       projectedStars: 2,
@@ -61,6 +65,7 @@ void test('preview matches independent winners, including attempts, aliases, bac
     });
     assert.deepEqual(await tx.select().from(opinions), []);
     assert.equal(await gradeBaselineProtected(tx), false);
+    await protectGradeBaseline(tx);
     assert.deepEqual(await backfillClimbOpinions(tx, { apply: true }), preview);
     assert.equal(await gradeBaselineProtected(tx), true);
     const [vote] = await tx.select().from(opinions).where(eq(opinions.angle, 40));
@@ -91,7 +96,8 @@ void test('Kilter uses only verifiable times and never re-dates a grade copied o
              ('unknown', '2026-01-01', 5, 23, 'native', NULL)
     `);
     await tx.execute(sql`UPDATE boardsesh_ticks SET status = 'send' WHERE kilter_id = 'linked'`);
-    await backfillClimbOpinions(tx, { apply: true });
+    await protectGradeBaseline(tx);
+    assert.equal((await backfillClimbOpinions(tx, { apply: true })).excludedKilterCopies, 1);
     const [vote, unknown] = await tx.select().from(opinions).orderBy(opinions.climbUuid);
     assert.equal(vote.rating, 4);
     assert.equal(vote.ratingOrigin, 'native');
@@ -109,9 +115,26 @@ void test('Kilter uses only verifiable times and never re-dates a grade copied o
   }, true);
 });
 
+void test('a session touch cannot promote a copied Kilter grade on a linked native send', local, async () => {
+  await withHistory(async (tx) => {
+    await tx.execute(sql`INSERT INTO boardsesh_ticks(climbed_at, difficulty, status, kilter_id, kilter_synced_at)
+      VALUES ('2026-01-03', 22, 'attempt', NULL, NULL),
+             ('2026-01-04', 21, 'send', 'linked', '2026-01-04')`);
+    await protectGradeBaseline(tx);
+    await tx.execute(sql`UPDATE boardsesh_ticks SET updated_at='2099-01-01' WHERE kilter_id = 'linked'`);
+    const preview = await backfillClimbOpinions(tx, { apply: false });
+    assert.equal(preview.excludedKilterCopies, 1);
+    assert.deepEqual(await backfillClimbOpinions(tx, { apply: true }), preview);
+    const [vote] = await tx.select().from(opinions);
+    assert.equal(vote.difficulty, 22);
+    assert.equal(vote.difficultyUpdatedAt?.toISOString(), '2026-01-03T00:00:00.000Z');
+  }, true);
+});
+
 void test('unverified live metadata cannot borrow a legacy source date on a repeat migration', local, async () => {
   await withHistory(async (tx) => {
     await tx.execute(sql`UPDATE board_climb_ratings SET difficulty_grade_id=NULL`);
+    await protectGradeBaseline(tx);
     await backfillClimbOpinions(tx, { apply: true });
     await tx.execute(sql`UPDATE board_climb_ratings SET difficulty_grade_id=22,kilter_source_checked=true`);
     const repeated = await backfillClimbOpinions(tx, { apply: true });
@@ -129,6 +152,7 @@ void test('future source times never block a verified opinion or change on retry
     `);
     await tx.execute(sql`UPDATE board_climb_ratings SET created_at='2099-01-02', updated_at='2099-01-03'`);
     const preview = await backfillClimbOpinions(tx, { apply: false });
+    await protectGradeBaseline(tx);
     assert.deepEqual(await backfillClimbOpinions(tx, { apply: true }), preview);
     const [vote] = await tx.select().from(opinions);
     assert.equal(vote.rating, 3);
@@ -147,6 +171,7 @@ void test('a claimed native MoonBoard tick retains its personal grade and exact 
       VALUES ('moonboard',${native},'moonboard_import',5,22,'2026-01-02 18:00'),
              ('moonboard',${csv},'moonboard_import',NULL,28,'2026-01-03 12:00'),
              ('moonboard','earlier','native',1,16,'2026-01-02 15:00')`);
+    await protectGradeBaseline(tx);
     await backfillClimbOpinions(tx, { apply: true });
     const [vote] = await tx.select().from(opinions);
     assert.equal(vote.rating, 5);
@@ -167,6 +192,7 @@ void test('MoonBoard day precision and personal grades exclude CSV catalogue gra
              ('moonboard', 'csv', 5, 28, 'moonboard_import', '2026-01-02 12:00'),
              ('moonboard', 'morning', 4, NULL, 'native', '2026-01-02 08:00')
     `);
+    await protectGradeBaseline(tx);
     await backfillClimbOpinions(tx, { apply: true });
     const [vote] = await tx.select().from(opinions);
     assert.equal(vote.rating, 4);
@@ -189,6 +215,8 @@ void test(
       await assert.rejects(backfillClimbOpinions(tx, { apply: true }), /enable all opinion writers/);
       assert.equal(await gradeBaselineProtected(tx), false);
       process.env.BOARDSESH_CLIMB_OPINIONS = 'write';
+      await protectGradeBaseline(tx);
+      await assert.rejects(backfillClimbOpinions(tx, { apply: true, afterUserId: 'friend' }), /Checkpoint ahead/);
       let cursor: string | undefined;
       await assert.rejects(
         backfillClimbOpinions(tx, {
@@ -230,10 +258,90 @@ void test(
 void test('moving a historical tick cannot create a new vote on a later backfill', local, async () => {
   await withHistory(async (tx) => {
     await tx.execute(sql`INSERT INTO boardsesh_ticks (quality,difficulty,climbed_at) VALUES (4,20,'2025-04-03')`);
+    await protectGradeBaseline(tx);
     await backfillClimbOpinions(tx, { apply: true });
     await tx.execute(sql`UPDATE boardsesh_ticks SET angle=45,updated_at='2100-01-01'`);
     await withdrawClimbOpinionIfNoTicks(tx, key);
     assert.equal((await backfillClimbOpinions(tx, { apply: true })).changes, 0);
     assert.equal((await tx.select().from(opinions).where(eq(opinions.angle, 45))).length, 0);
+  });
+});
+
+void test('apply requires preparation and preparation requires a recent guarded worker run', local, async () => {
+  await withHistory(async (tx) => {
+    await assert.rejects(backfillClimbOpinions(tx, { apply: true }), /--prepare/);
+    await tx.execute(sql`UPDATE board_shared_syncs SET last_synchronized_at='2001-01-01'`);
+    await assert.rejects(protectGradeBaseline(tx), /36 hours/);
+    assert.equal(await gradeBaselineProtected(tx), false);
+    await recordGradeGuardSeen(tx);
+    await protectGradeBaseline(tx);
+    await protectGradeBaseline(tx);
+    assert.equal(await gradeBaselineProtected(tx), true);
+  });
+});
+
+void test(
+  'replaying a partial batch includes untouched opinions despite session changes only on pending accounts',
+  local,
+  async () => {
+    await withHistory(async (tx) => {
+      await tx.execute(sql`INSERT INTO users VALUES ('friend'), ('last')`);
+      await tx.execute(sql`INSERT INTO boardsesh_ticks(user_id, quality, climbed_at)
+      SELECT 'friend', 4, '2025-01-01' FROM generate_series(1,201)`);
+      await tx.execute(sql`INSERT INTO boardsesh_ticks(user_id, quality, climbed_at)
+      VALUES ('climber', 5, '2025-01-01'), ('last', 1, '2025-01-01')`);
+      await protectGradeBaseline(tx);
+      await assert.rejects(
+        backfillClimbOpinions(tx, {
+          apply: true,
+          checkpoint() {
+            throw new Error('lost cursor');
+          },
+        }),
+        /lost cursor/,
+      );
+      await tx.execute(
+        sql`UPDATE boardsesh_ticks SET updated_at='2099-01-01', angle=CASE WHEN user_id='climber' THEN 45 ELSE 40 END`,
+      );
+      const batches: string[] = [];
+      const result = await backfillClimbOpinions(tx, {
+        apply: true,
+        checkpoint(id) {
+          batches.push(id);
+        },
+      });
+      assert.deepEqual(batches, ['climber', 'friend', 'last']);
+      assert.equal(result.excludedUpdates, 1);
+      assert.equal(result.changes, 2);
+      assert.equal((await tx.select().from(opinions).where(eq(opinions.angle, 45))).length, 0);
+      assert.equal((await backfillClimbOpinions(tx, { apply: false })).excludedUpdates, 203);
+    });
+  },
+);
+
+void test('standalone MoonBoard stars compete at UTC midnight, ignoring unverified timestamps', local, async () => {
+  await withHistory(async (tx) => {
+    await tx.execute(sql`INSERT INTO board_climb_ratings(board_type,climb_uuid,angle,user_id,rating,created_at)
+      VALUES ('moonboard','problem',40,'climber',5,'2025-01-03 12:00'),
+      ('moonboard','future',40,'climber',1,'2025-01-04 12:00'),
+      ('moonboard','unknown',40,'climber',1,'2025-01-03 12:01')`);
+    await tx.execute(sql`INSERT INTO boardsesh_ticks(board_type, quality, difficulty, climbed_at)
+      VALUES ('moonboard', 2, 20, '2025-01-02 20:00')`);
+    await tx.execute(sql`INSERT INTO boardsesh_ticks(board_type, climb_uuid, origin, quality, climbed_at, created_at)
+      VALUES ('moonboard', 'morning', 'moonboard_import', 4, '2025-01-03 12:00', '2025-01-03 07:00'),
+             ('moonboard', 'later', 'moonboard_import', 3, '2025-01-03 12:00', '2025-01-03 09:00')`);
+    await protectGradeBaseline(tx);
+    await tx.execute(sql`UPDATE board_shared_syncs SET last_synchronized_at='2025-01-03T08:00:00Z'
+      WHERE table_name='__local_climb_opinion_baseline__'`);
+    const result = await backfillClimbOpinions(tx, { apply: true });
+    assert.equal(result.keys, 2);
+    const [morning] = await tx.select().from(opinions).where(eq(opinions.climbUuid, 'morning'));
+    assert.equal(morning.ratingUpdatedAt?.toISOString(), '2025-01-03T00:00:00.000Z');
+    const [vote] = await tx.select().from(opinions).where(eq(opinions.climbUuid, 'problem'));
+    assert.equal(vote.rating, 5);
+    assert.equal(vote.ratingOrigin, 'moonboard_import');
+    assert.equal(vote.ratingUpdatedAt?.toISOString(), '2025-01-03T00:00:00.000Z');
+    assert.equal(vote.difficulty, 20);
+    assert.equal((await backfillClimbOpinions(tx, { apply: true })).changes, 0);
   });
 });

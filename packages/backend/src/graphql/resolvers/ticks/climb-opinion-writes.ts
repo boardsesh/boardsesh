@@ -174,9 +174,16 @@ export async function reconcileTickOpinions(
   if (destination) {
     affected.set(identity(destination), destination);
   }
+  // The physical tick remains on its stored key. Refresh its send count
+  // as well as the canonical vote, including both sides of a move.
+  const literal = new Map<string, TickKey>();
+  for (const { userId, boardType, climbUuid, angle } of edit ? [...previous, edit.tick] : previous) {
+    const key = { userId, boardType, climbUuid, angle };
+    literal.set(identity(key), key);
+  }
   // Acquire shared stats markers in global order across different users'
   // opposing angle moves. The inline refresh still runs immediately.
-  const keys = [...affected.values()];
+  const keys = [...new Map([...literal, ...affected]).values()];
   if (climbOpinionReadsEnabled()) {
     await markClimbStatsRecomputePending(tx, keys);
   }
