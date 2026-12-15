@@ -91,6 +91,20 @@ describe('localized help and FAQ', () => {
     expect(anchors(content('help/fix-boards-and-gyms', language))).toContain('delete-gym');
   });
 
+  it.each(DOCS_LANGUAGES)('%s links to the private serial claim steps and names the current buttons', (language) => {
+    const locale = language === 'en' ? 'en-US' : language;
+    const kiosk = JSON.parse(
+      readFileSync(new URL(`../../../shared/i18n/locales/${locale}/kiosk.json`, CONTENT_ROOT), 'utf8'),
+    ) as { manage: { boards: { claim: { action: string; send: string } } } };
+    const { action, send } = kiosk.manage.boards.claim;
+    const claimSection = content('help/gym-boards', language).split('[#claim-serial]')[1]?.split('## ')[0];
+    expect(claimSection).toContain(`<UiLabel>${action}</UiLabel>`);
+    expect(claimSection).toContain(`<UiLabel>${send}</UiLabel>`);
+    for (const slug of ['help/add-a-board', 'help/fix-boards-and-gyms', 'help/run-your-gym']) {
+      expect(content(slug, language), slug).toContain(`](/${language}/help/gym-boards#claim-serial)`);
+    }
+  });
+
   it.each(DOCS_LANGUAGES)('%s names the current wall button when explaining how to stop driving', (language) => {
     const locale = language === 'en' ? 'en-US' : language;
     const session = JSON.parse(
