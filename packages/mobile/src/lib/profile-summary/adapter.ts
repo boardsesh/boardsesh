@@ -9,6 +9,7 @@ import {
   type ProfileSummary,
   type ProfileTopSend,
   type ProfileTotals,
+  type ProfileYearRecapResult,
   type ResolvedProfileScope,
 } from '@boardsesh/profile-stats';
 import type { TopSendCardItem } from '../../components/profile/TopSendsShelf';
@@ -20,6 +21,7 @@ import type { TopSendCardItem } from '../../components/profile/TopSendsShelf';
 
 type ResponseTopSend = ProfileSummaryData['topSends'][number];
 type ResponseTotals = ProfileSummaryData['totals'];
+type ResponseYearRecap = ProfileSummaryData['yearRecap'];
 type ResponseGrade = { difficulty: number; boardType: string } | null | undefined;
 
 const HERO_KEY = /^hero\.(self|other)\.(month|year|allTime|soFar)(Ungraded)?$|^hero\.(self|other)\.none$/;
@@ -57,6 +59,43 @@ function topSendOf(send: ResponseTopSend): ProfileTopSend {
     status: send.status === 'flash' ? 'flash' : 'send',
     climbedAt: send.climbedAt,
     date: send.date,
+  };
+}
+
+function gradeRowsOf(rows: ProfileSummaryData['gradePyramid']) {
+  return rows.map(({ difficulty, boardType, sends, flashes }) => ({ difficulty, boardType, sends, flashes }));
+}
+
+/**
+ * The year recap, or null. A kept answer from a build before the field existed has none at all,
+ * and reads as no year recap rather than as a broken answer.
+ */
+function yearRecapOf(result: ResponseYearRecap | undefined): ProfileYearRecapResult | null {
+  if (!result) {
+    return null;
+  }
+  const { year, sends, recap } = result;
+  if (result.status !== 'ready' || !recap) {
+    return { status: 'belowThreshold', year, sends };
+  }
+  return {
+    status: 'ready',
+    year,
+    sends,
+    recap: {
+      year: recap.year,
+      totals: totalsOf(recap.totals),
+      months: recap.months.map((entry) => ({
+        month: entry.month,
+        sends: entry.sends,
+        climbingDays: entry.climbingDays,
+      })),
+      climbedDates: recap.climbedDates,
+      busiestDay: recap.busiestDay ? { date: recap.busiestDay.date, sends: recap.busiestDay.sends } : null,
+      boards: recap.boards.map((board) => ({ boardType: board.boardType, sends: board.sends })),
+      topSends: recap.topSends.map(topSendOf),
+      grades: gradeRowsOf(recap.grades),
+    },
   };
 }
 
@@ -116,12 +155,7 @@ export function toProfileSummary(data: ProfileSummaryData, perspective: ProfileP
       ticks: board.ticks,
     })),
     angles: data.angles.map(({ angle, sends, ticks }) => ({ angle, sends, ticks })),
-    gradePyramid: data.gradePyramid.map(({ difficulty, boardType, sends, flashes }) => ({
-      difficulty,
-      boardType,
-      sends,
-      flashes,
-    })),
+    gradePyramid: gradeRowsOf(data.gradePyramid),
     topSends: data.topSends.map(topSendOf),
     monthSeries: data.monthSeries.map((entry) => ({
       month: entry.month,
@@ -145,12 +179,7 @@ export function toProfileSummary(data: ProfileSummaryData, perspective: ProfileP
           month: recap.month,
           kind: recap.kind,
           totals: totalsOf(recap.totals),
-          grades: recap.grades.map(({ difficulty, boardType, sends, flashes }) => ({
-            difficulty,
-            boardType,
-            sends,
-            flashes,
-          })),
+          grades: gradeRowsOf(recap.grades),
           topSend: recap.topSend ? topSendOf(recap.topSend) : null,
           sessions: recap.sessions.map((session) => ({
             key: session.key,
@@ -165,6 +194,7 @@ export function toProfileSummary(data: ProfileSummaryData, perspective: ProfileP
           })),
         }
       : null,
+    yearRecap: yearRecapOf(data.yearRecap),
   };
 }
 
@@ -192,6 +222,11 @@ export function toRecapTopSendCard(data: ProfileSummaryData): TopSendCardItem | 
   return send ? topSendCardOf(send) : null;
 }
 
+/** The year recap's top climbs as cards, for the year story's art page. Empty without a ready year recap. */
+export function toYearRecapTopSendCards(data: ProfileSummaryData): TopSendCardItem[] {
+  return data.yearRecap?.recap?.topSends.map(topSendCardOf) ?? [];
+}
+
 /**
  * Whether a kept answer can still be drawn by this build: every conversion the screen runs, on a
  * copy that a newer or older bundle wrote under the same record version (an OTA rollback or roll
@@ -205,6 +240,7 @@ export function isReadableProfileSummary(data: unknown): data is ProfileSummaryD
     toProfileSummary(data as ProfileSummaryData, 'self');
     toTopSendCards(data as ProfileSummaryData);
     toRecapTopSendCard(data as ProfileSummaryData);
+    toYearRecapTopSendCards(data as ProfileSummaryData);
     return true;
   } catch {
     return false;

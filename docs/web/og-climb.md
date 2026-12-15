@@ -494,7 +494,8 @@ One climber's month, the image the Profile's recap shares (epic #8682). `month` 
 one reads as UTC. The zone is then rewritten to the one spelling `Intl` gives it, and
 the month must lie between `2000-01` and the zone's current month. Every refusal,
 malformed values included, is the family's one 404; nothing answers 400. All of it
-runs before any database work.
+runs before any database work (`profile-recap-request.ts`). The year card below takes
+`year=YYYY` instead of `month`; a query with both, or neither, is the 404.
 
 The gate is `OG_PROFILE_GATE` on every request: a missing or deleted account, and a
 private one without the owner's signature, stop there. The numbers are the
@@ -529,11 +530,37 @@ never kept under a stranger's key, not even when both draw the same picture: a s
 byte entry would answer the stranger `Server-Timing: cache;desc=hit`, which says the
 owner hides nothing that month.
 
+**Year recap (`/og/profile-recap?userId=&year=&timeZone=[&boardType=][&exp=&sig=]`).**
+One climber's calendar year, the image the yearly recap story shares. `year` is four
+digits, one spelling only, from 2000 to the zone's current year. Everything else is
+the month card's: the same gate, the same read as a stranger or, signed, as the owner,
+the same caches and limits, keyed by `year:YYYY` where the month card keys
+`month:YYYY-MM`, so neither answers the other. The read is the year's `climbed_at`
+window plus two days either side (`recapYearFactsWindow`). The numbers are the
+`yearRecap` that `profileSummary` returns for a year scope, read off the story's own
+closing page (`buildYearRecapPages`), so the card and the app cannot disagree (see
+`og-profile-recap-year-contract.test.ts`). Under `RECAP_MIN_SENDS` sends in the year on
+the chosen board the card is the 404: a year recap has no thin version. Before
+December the current year's eyebrow reads `2026 so far`; from 1 December it is plain
+`2026`.
+
+The year's art (`profile-year-recap-panel.ts`) is twelve bars of sends, January first,
+each count above its bar and a month letter under it. The busiest month is the lighter
+violet; a month with no sends is a short stub, never a gap; a month still to come in
+the running year is a dashed outline with no number, so it never reads as a month off.
+Under the bars are the month card's Sessions, Flashes and Hardest. The column is the
+avatar and name, the year, `312 sends` and `over 96 days`. No climb is named and no
+layout is drawn.
+
 **The owner's link.** A private profile has no public card, so
-`createProfileRecapShareLink(input: { month, timeZone, boardType })` mints one for the
-signed-in climber only (there is no user argument), rate limited at 20 a minute. The
-URL carries `exp` (Unix seconds, 24 hours ahead) and `sig`: HMAC-SHA256, base64url,
-over the exact `userId`, `month`, `timeZone`, `boardType` and `exp` in the query. The
+`createProfileRecapShareLink(input: { month | year, timeZone, boardType })` mints one
+for the signed-in climber only (there is no user argument), rate limited at 20 a
+minute. Exactly one of `month` and `year` is required. The URL carries `exp` (Unix
+seconds, 24 hours ahead) and `sig`: HMAC-SHA256, base64url, over the exact `userId`,
+`month` or `year`, `timeZone`, `boardType` and `exp` in the query. A month link signs
+under the purpose `profile-recap-v1`, unchanged since month links first shipped, and a
+year link under `profile-recap-year-v1`, so a month's signature never opens a year
+and a year's never opens a month, whatever the query is rewritten to. The
 key is HKDF-SHA256 from `NEXTAUTH_SECRET` with info
 `boardsesh-profile-recap-share-v1`, the derivation `integrations/state.ts` uses for
 OAuth state, so no new secret is deployed and the key signs nothing else. Without
@@ -563,6 +590,8 @@ fetches next finds the month already read. Every refusal is the family's 404, by
 byte, and the page turns it into Next's one `notFound()`, so a private climber's link
 and a made-up id answer alike. A 429, 503 or timeout throws instead (an error page,
 never a false 404). The summary is `private, no-store` with `X-Robots-Tag: noindex`.
+The page is a month's: a `year=` query has a card and no page, so the summary route
+answers it with the same 404 before any read.
 
 www reads the summary from its own server, so by address every visitor would share
 one 120-a-minute bucket and one of them could spend it for all. Each read therefore

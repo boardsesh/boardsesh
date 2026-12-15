@@ -24,13 +24,16 @@ import {
 export const RECAP_PANEL_WIDTH = 528;
 export const RECAP_PANEL_HEIGHT = 584;
 
-const PADDING_X = 32;
+export const RECAP_PANEL_PADDING_X = 32;
+const PADDING_X = RECAP_PANEL_PADDING_X;
 const WEEKDAY_BASELINE = 50;
 const GRID_TOP = 70;
 const GRID_BOTTOM = 418;
 const DISC_SIZE = 50;
 const DAY_PX = 19;
-const DIVIDER_Y = 440;
+/** The hairline over the three numbers: a panel's picture ends above it. */
+export const RECAP_PANEL_DIVIDER_Y = 440;
+const DIVIDER_Y = RECAP_PANEL_DIVIDER_Y;
 const VALUE_BASELINE = 512;
 const VALUE_MAX_PX = 44;
 const VALUE_MIN_PX = 20;
@@ -49,7 +52,8 @@ const REST_RING_OPACITY = 0.16;
 const DIVIDER_OPACITY = 0.1;
 const AHEAD_OPACITY = 0.4;
 
-type Tile = { value: string; label: string; accent: string | null };
+export type RecapPanelTile = { value: string; label: string; accent: string | null };
+type Tile = RecapPanelTile;
 
 /** The three numbers, equal weight. The grade is white like the others; its colour is a dot, never the number. */
 export function recapPanelTiles(data: Pick<ProfileRecapCardData, 'sessions' | 'flashes' | 'hardest'>): Tile[] {
@@ -85,7 +89,8 @@ export async function fitRecapValuePx(value: string, maxWidth: number, fontFamil
   return Math.max(VALUE_MIN_PX, Math.floor((VALUE_MAX_PX * maxWidth) / width));
 }
 
-function text(
+/** One centred SVG text run. */
+export function recapSvgText(
   content: string,
   attributes: { x: number; y: number; px: number; weight: number; color: string; opacity?: number },
 ) {
@@ -111,25 +116,33 @@ function dayMarkup(cell: RecapCalendarCell, rows: number): string {
   if (cell.state === 'climbed') {
     return (
       `<circle cx="${x}" cy="${y}" r="${radius}" fill="${RECAP_VIOLET_FILL}"/>` +
-      text(label, { x, y: baseline, px: DAY_PX, weight: 700, color: OG_FAMILY_WHITE })
+      recapSvgText(label, { x, y: baseline, px: DAY_PX, weight: 700, color: OG_FAMILY_WHITE })
     );
   }
   if (cell.state === 'ahead') {
-    return text(label, { x, y: baseline, px: DAY_PX, weight: 500, color: OG_FAMILY_MUTED, opacity: AHEAD_OPACITY });
+    return recapSvgText(label, {
+      x,
+      y: baseline,
+      px: DAY_PX,
+      weight: 500,
+      color: OG_FAMILY_MUTED,
+      opacity: AHEAD_OPACITY,
+    });
   }
   return (
     `<circle cx="${x}" cy="${y}" r="${radius - 1}" fill="none" stroke="${OG_FAMILY_WHITE}" stroke-opacity="${REST_RING_OPACITY}" stroke-width="2"/>` +
-    text(label, { x, y: baseline, px: DAY_PX, weight: 500, color: OG_FAMILY_MUTED })
+    recapSvgText(label, { x, y: baseline, px: DAY_PX, weight: 500, color: OG_FAMILY_MUTED })
   );
 }
 
-async function tilesMarkup(tiles: readonly Tile[], fontFamily: string): Promise<string> {
+/** The three numbers under the divider, each in its third. */
+export async function recapTilesMarkup(tiles: readonly Tile[], fontFamily: string): Promise<string> {
   const tileWidth = (RECAP_PANEL_WIDTH - PADDING_X * 2) / tiles.length;
   const parts = await Promise.all(
     tiles.map(async (tile, index) => {
       const centre = Math.round(PADDING_X + tileWidth * (index + 0.5));
       const valuePx = await fitRecapValuePx(tile.value, tileWidth - VALUE_INSET * 2, fontFamily);
-      const value = text(tile.value, {
+      const value = recapSvgText(tile.value, {
         x: centre,
         y: VALUE_BASELINE,
         px: valuePx,
@@ -155,40 +168,28 @@ async function tilesMarkup(tiles: readonly Tile[], fontFamily: string): Promise<
   return parts.join('');
 }
 
-/** The panel as SVG markup. Exported for the structure tests; the card draws `renderProfileRecapPanel`. */
-export async function profileRecapPanelSvg(data: ProfileRecapCardData, fontFamily: string): Promise<string> {
-  const { cells, rows } = recapCalendarCells(data);
-  const weekdays = WEEKDAYS.map((letter, column) => {
-    const { x } = cellCentre({ column, row: 0 }, rows);
-    return text(letter, { x, y: WEEKDAY_BASELINE, px: 15, weight: 700, color: OG_FAMILY_MUTED });
-  }).join('');
-  const days = cells.map((cell) => dayMarkup(cell, rows)).join('');
-  const tiles = await tilesMarkup(recapPanelTiles(data), fontFamily);
+/**
+ * A recap panel's SVG: the ground, the picture above the divider (`artMarkup`,
+ * drawn in the panel's font) and the three numbers under it.
+ */
+export async function recapPanelSvg(artMarkup: string, tiles: readonly Tile[], fontFamily: string): Promise<string> {
+  const tileMarkup = await recapTilesMarkup(tiles, fontFamily);
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${RECAP_PANEL_WIDTH}" height="${RECAP_PANEL_HEIGHT}">` +
     `<rect width="${RECAP_PANEL_WIDTH}" height="${RECAP_PANEL_HEIGHT}" fill="${OG_FAMILY_GROUND}" fill-opacity="${PANEL_FILL_OPACITY}"/>` +
     `<rect width="${RECAP_PANEL_WIDTH}" height="${RECAP_PANEL_HEIGHT}" fill="${OG_FAMILY_WHITE}" fill-opacity="${PANEL_SHEEN_OPACITY}"/>` +
-    `<g font-family="${escapePangoMarkup(fontFamily)}">${weekdays}${days}` +
+    `<g font-family="${escapePangoMarkup(fontFamily)}">${artMarkup}` +
     `<rect x="${PADDING_X}" y="${DIVIDER_Y}" width="${RECAP_PANEL_WIDTH - PADDING_X * 2}" height="1" fill="${OG_FAMILY_WHITE}" fill-opacity="${DIVIDER_OPACITY}"/>` +
-    `${tiles}</g></svg>`
+    `${tileMarkup}</g></svg>`
   );
 }
 
-/**
- * The panel as the family's photo art: a PNG of exactly the panel size, its
- * hash for the byte cache, and a violet glow behind each climbed day.
- */
-export async function renderProfileRecapPanel(
-  data: ProfileRecapCardData,
-  fontFamily: string,
+/** A recap panel's SVG as the family's photo art: a PNG of exactly the panel size, its hash, a glow per point. */
+export async function recapPanelArt(
+  svg: string,
+  points: OgFamilyPhotoArt['bokeh']['points'],
 ): Promise<OgFamilyPhotoArt> {
-  const image = await sharp(Buffer.from(await profileRecapPanelSvg(data, fontFamily)))
-    .png()
-    .toBuffer();
-  const { cells, rows } = recapCalendarCells(data);
-  const points = cells
-    .filter((cell) => cell.state === 'climbed')
-    .map((cell) => ({ ...cellCentre(cell, rows), color: RECAP_VIOLET_FILL }));
+  const image = await sharp(Buffer.from(svg)).png().toBuffer();
   return {
     image,
     width: RECAP_PANEL_WIDTH,
@@ -196,4 +197,27 @@ export async function renderProfileRecapPanel(
     digest: createHash('sha256').update(image).digest('base64url').slice(0, 32),
     bokeh: { points, source: { w: RECAP_PANEL_WIDTH, h: RECAP_PANEL_HEIGHT } },
   };
+}
+
+/** The panel as SVG markup. Exported for the structure tests; the card draws `renderProfileRecapPanel`. */
+export async function profileRecapPanelSvg(data: ProfileRecapCardData, fontFamily: string): Promise<string> {
+  const { cells, rows } = recapCalendarCells(data);
+  const weekdays = WEEKDAYS.map((letter, column) => {
+    const { x } = cellCentre({ column, row: 0 }, rows);
+    return recapSvgText(letter, { x, y: WEEKDAY_BASELINE, px: 15, weight: 700, color: OG_FAMILY_MUTED });
+  }).join('');
+  const days = cells.map((cell) => dayMarkup(cell, rows)).join('');
+  return recapPanelSvg(`${weekdays}${days}`, recapPanelTiles(data), fontFamily);
+}
+
+/** The month panel as the family's photo art, with a violet glow behind each climbed day. */
+export async function renderProfileRecapPanel(
+  data: ProfileRecapCardData,
+  fontFamily: string,
+): Promise<OgFamilyPhotoArt> {
+  const { cells, rows } = recapCalendarCells(data);
+  const points = cells
+    .filter((cell) => cell.state === 'climbed')
+    .map((cell) => ({ ...cellCentre(cell, rows), color: RECAP_VIOLET_FILL }));
+  return recapPanelArt(await profileRecapPanelSvg(data, fontFamily), points);
 }

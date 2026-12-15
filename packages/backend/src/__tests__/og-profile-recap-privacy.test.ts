@@ -4,7 +4,6 @@
  * proves it never reached the byte cache, and the numbers are the ones the real
  * `profileSummary` select and builders produce.
  */
-import type { IncomingMessage, ServerResponse } from 'node:http';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { eq } from 'drizzle-orm';
 import { getOperationAST, type DocumentNode } from 'graphql';
@@ -14,6 +13,7 @@ import type { OgFamilyCardContent } from '@boardsesh/board-render/og-family';
 import { db } from '../db/client';
 import type { ProfileFactsWindow } from '../graphql/resolvers/ticks/profile-summary/tick-facts';
 import { insertClimb, insertTick, insertUsers, profileSummaryFor } from './helpers/profile-summary-fixture';
+import { expectRecapNotFound, requestProfileRecapCard, type MockRes } from './helpers/og-profile-recap-route';
 
 const { renderFamily, documentsRun, factReads, fetchImage } = vi.hoisted(() => ({
   renderFamily: vi.fn(),
@@ -64,53 +64,18 @@ const DELETED_CLIMBER = 'og-recap-deleted';
 const OTHER_CLIMBER = 'og-recap-other';
 const LOS_ANGELES = 'America/Los_Angeles';
 const NOVEMBER = '2026-11';
-const NOT_FOUND_BODY = '{"error":"Not found"}';
 
-type MockRes = {
-  statusCode: number;
-  body: string | Buffer | undefined;
-  headers: Record<string, unknown>;
-  writeHead: (status: number, headers?: Record<string, unknown>) => void;
-  end: (body?: string | Buffer) => void;
-  setHeader: (name: string, value: unknown) => void;
-};
-
-function makeRes(): MockRes {
-  return {
-    statusCode: 0,
-    body: undefined,
-    headers: {},
-    writeHead(status, headers) {
-      this.statusCode = status;
-      Object.assign(this.headers, headers ?? {});
-    },
-    end(body) {
-      this.body = body;
-    },
-    setHeader(name, value) {
-      this.headers[name] = value;
-    },
-  };
-}
-
-async function request(query: Record<string, string> | string): Promise<MockRes> {
-  const res = makeRes();
-  const search = typeof query === 'string' ? query : new URLSearchParams(query).toString();
-  const req = { method: 'GET', headers: {}, socket: { remoteAddress: '127.0.0.1' } } as unknown as IncomingMessage;
-  await handleOgProfileRecap(
-    req,
-    res as unknown as ServerResponse,
-    new URL(`http://localhost/og/profile-recap?${search}`),
-  );
-  return res;
-}
+const request = requestProfileRecapCard;
 
 function card(userId: string, month = NOVEMBER, extra: Record<string, string> = {}): Promise<MockRes> {
   return request({ userId, month, timeZone: LOS_ANGELES, ...extra });
 }
 
 /** The query a link opens, minted at `now`. */
-function signedQuery(params: Partial<ProfileRecapLinkParams> & { userId: string }, now = Date.now()) {
+function signedQuery(
+  params: Partial<Pick<ProfileRecapLinkParams, 'timeZone' | 'boardType'>> & { userId: string; month?: string },
+  now = Date.now(),
+) {
   const link = createProfileRecapLink({ month: NOVEMBER, timeZone: LOS_ANGELES, boardType: null, ...params }, now);
   if (!link) {
     throw new Error('expected a link');
@@ -130,19 +95,8 @@ function drawn(): { hero: string; rows: string[] } {
   };
 }
 
-/** Every 404 carries these headers and nothing else, so none says why it was refused. */
-let notFoundHeaders: Record<string, unknown> | null = null;
-
 function expectNotFound(res: MockRes) {
-  expect(res.statusCode).toBe(404);
-  expect(res.body).toBe(NOT_FOUND_BODY);
-  expect(res.headers).toMatchObject({
-    'Content-Type': 'application/json',
-    'Content-Length': NOT_FOUND_BODY.length,
-    'Cache-Control': 'no-store',
-  });
-  notFoundHeaders ??= res.headers;
-  expect(res.headers).toEqual(notFoundHeaders);
+  expectRecapNotFound(res);
   expect(renderFamily).not.toHaveBeenCalled();
 }
 

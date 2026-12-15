@@ -204,6 +204,61 @@ export const profileSummaryTypeDefs = /* GraphQL */ `
     sessions: [ProfileRecapSession!]!
   }
 
+  "Whether a year holds a recap: ready from 10 sends, belowThreshold under it."
+  enum ProfileYearRecapStatus {
+    ready
+    belowThreshold
+  }
+
+  "The day with the most climbs first sent."
+  type ProfileRecapBusiestDay {
+    "YYYY-MM-DD."
+    date: String!
+    sends: Int!
+  }
+
+  "One month of a year recap."
+  type ProfileYearRecapMonth {
+    "YYYY-MM."
+    month: String!
+    "Climbs first sent that month, so the twelve months add up to the year's sends."
+    sends: Int!
+    "Local days with any tick that month, attempts included."
+    climbingDays: Int!
+  }
+
+  "Sends on one board type in a year recap. Board types never share a climb, so these add up to the year's sends."
+  type ProfileYearRecapBoard {
+    boardType: String!
+    sends: Int!
+  }
+
+  "One local calendar year on the chosen board, built by buildYearRecap."
+  type ProfileYearRecap {
+    year: Int!
+    totals: ProfileSummaryTotals!
+    "Exactly twelve, January first, empty months as zeros."
+    months: [ProfileYearRecapMonth!]!
+    "The year's local dates with any tick, ascending (YYYY-MM-DD)."
+    climbedDates: [String!]!
+    busiestDay: ProfileRecapBusiestDay
+    "Sends per board type, most first."
+    boards: [ProfileYearRecapBoard!]!
+    "Up to three different climbs, hardest first."
+    topSends: [ProfileTopSend!]!
+    grades: [ProfileGradePyramidRow!]!
+  }
+
+  "What the requested year holds: its recap, or under 10 sends only how many it has."
+  type ProfileYearRecapResult {
+    year: Int!
+    status: ProfileYearRecapStatus!
+    "Distinct climbs sent in the year on the chosen board."
+    sends: Int!
+    "Present only when status is ready."
+    recap: ProfileYearRecap
+  }
+
   "Everything the Profile tab draws for one scope."
   type ProfileSummary {
     scope: ProfileSummaryScope!
@@ -227,6 +282,11 @@ export const profileSummaryTypeDefs = /* GraphQL */ `
     "The month the calendar and the recap describe (YYYY-MM)."
     focusMonth: String
     recap: ProfileRecap
+    """
+    The requested year's recap, whenever period is year (a year that fell back
+    to all time reads as one with no sends). Null for a month or all time.
+    """
+    yearRecap: ProfileYearRecapResult
   }
 
   extend type Query {
@@ -237,10 +297,15 @@ export const profileSummaryTypeDefs = /* GraphQL */ `
     profileSummary(userId: ID!, input: ProfileSummaryInput!): ProfileSummary!
   }
 
-  "The month a recap share image shows: the signed-in climber's own, read like ProfileSummaryInput."
+  """
+  The month or year a recap share image shows: the signed-in climber's own,
+  read like ProfileSummaryInput. Exactly one of month and year.
+  """
   input ProfileRecapShareLinkInput {
     "YYYY-MM, from 2000-01 to the current month in timeZone."
-    month: String!
+    month: String
+    "A calendar year, from 2000 to the current year in timeZone."
+    year: Int
     "IANA zone the month is read in. Defaults to UTC when absent or unrecognised."
     timeZone: String
     "One board type. Missing means every board."
@@ -249,7 +314,7 @@ export const profileSummaryTypeDefs = /* GraphQL */ `
 
   """
   A link to the recap share image (GET /og/profile-recap) that opens even when
-  the profile is private. Signed over the climber, month, zone and board, and
+  the profile is private. Signed over the climber, month or year, zone and board, and
   good for 24 hours; anyone holding it sees the image, nothing else.
   """
   type ProfileRecapShareLink {

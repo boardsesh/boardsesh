@@ -38,10 +38,11 @@ export function trackProfileSectionTapped(section: ProfileSummaryTapSection, mod
   send(profileSectionTapped({ section, own: mode === 'self' }));
 }
 
+// Every recap story the app plays is a month's until the year story ships.
 export function trackRecapPlayed(kind: RecapKindProperty, pagesViewed: number, completed: boolean): void {
-  send(recapPlayed({ kind, pagesViewed, completed }));
+  send(recapPlayed({ period: 'month', kind, pagesViewed, completed }));
 }
 
 export function trackRecapShared(kind: RecapKindProperty, outcome: RecapShareOutcome): void {
-  send(recapShared({ kind, outcome }));
+  send(recapShared({ period: 'month', kind, outcome }));
 }

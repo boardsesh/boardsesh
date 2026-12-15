@@ -57,6 +57,11 @@ export function busiestRecapDay(sessions: readonly RecapSession[]): RecapBusiest
   for (const session of sessions) {
     sendsByDate.set(session.date, (sendsByDate.get(session.date) ?? 0) + session.tiles.length);
   }
+  return busiestDateOf(sendsByDate);
+}
+
+/** The date with the most sends in `sendsByDate` (the earliest on a tie), or null when none has a send. */
+export function busiestDateOf(sendsByDate: ReadonlyMap<string, number>): RecapBusiestDay | null {
   let busiest: RecapBusiestDay | null = null;
   for (const [date, sends] of [...sendsByDate].sort(([left], [right]) => left.localeCompare(right))) {
     if (sends > 0 && (busiest === null || sends > busiest.sends)) {

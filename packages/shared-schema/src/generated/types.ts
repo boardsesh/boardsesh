@@ -9387,6 +9387,14 @@ export type ProfileRecap = {
   totals: ProfileSummaryTotals;
 };
 
+/** The day with the most climbs first sent. */
+export type ProfileRecapBusiestDay = {
+  __typename?: 'ProfileRecapBusiestDay';
+  /** YYYY-MM-DD. */
+  date: Scalars['String']['output'];
+  sends: Scalars['Int']['output'];
+};
+
 /** A monthly recap built from the month's own ticks (full) or from the latest sends of all time (soFar). */
 export type ProfileRecapKind = 'full' | 'soFar';
 
@@ -9402,7 +9410,7 @@ export type ProfileRecapSession = {
 
 /**
  * A link to the recap share image (GET /og/profile-recap) that opens even when
- * the profile is private. Signed over the climber, month, zone and board, and
+ * the profile is private. Signed over the climber, month or year, zone and board, and
  * good for 24 hours; anyone holding it sees the image, nothing else.
  */
 export type ProfileRecapShareLink = {
@@ -9413,14 +9421,19 @@ export type ProfileRecapShareLink = {
   url: Scalars['String']['output'];
 };
 
-/** The month a recap share image shows: the signed-in climber's own, read like ProfileSummaryInput. */
+/**
+ * The month or year a recap share image shows: the signed-in climber's own,
+ * read like ProfileSummaryInput. Exactly one of month and year.
+ */
 export type ProfileRecapShareLinkInput = {
   /** One board type. Missing means every board. */
   boardType?: InputMaybe<Scalars['String']['input']>;
   /** YYYY-MM, from 2000-01 to the current month in timeZone. */
-  month: Scalars['String']['input'];
+  month?: InputMaybe<Scalars['String']['input']>;
   /** IANA zone the month is read in. Defaults to UTC when absent or unrecognised. */
   timeZone?: InputMaybe<Scalars['String']['input']>;
+  /** A calendar year, from 2000 to the current year in timeZone. */
+  year?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** One send in a recap session. */
@@ -9464,6 +9477,11 @@ export type ProfileSummary = {
    * month or year in scope. Not filtered by period.
    */
   weekSeries: Array<ProfileWeekEntry>;
+  /**
+   * The requested year's recap, whenever period is year (a year that fell back
+   * to all time reads as one with no sends). Null for a month or all time.
+   */
+  yearRecap?: Maybe<ProfileYearRecapResult>;
 };
 
 export type ProfileSummaryInput = {
@@ -9566,6 +9584,55 @@ export type ProfileWeekEntry = {
   /** The week's Monday, YYYY-MM-DD. */
   weekStart: Scalars['String']['output'];
 };
+
+/** One local calendar year on the chosen board, built by buildYearRecap. */
+export type ProfileYearRecap = {
+  __typename?: 'ProfileYearRecap';
+  /** Sends per board type, most first. */
+  boards: Array<ProfileYearRecapBoard>;
+  busiestDay?: Maybe<ProfileRecapBusiestDay>;
+  /** The year's local dates with any tick, ascending (YYYY-MM-DD). */
+  climbedDates: Array<Scalars['String']['output']>;
+  grades: Array<ProfileGradePyramidRow>;
+  /** Exactly twelve, January first, empty months as zeros. */
+  months: Array<ProfileYearRecapMonth>;
+  /** Up to three different climbs, hardest first. */
+  topSends: Array<ProfileTopSend>;
+  totals: ProfileSummaryTotals;
+  year: Scalars['Int']['output'];
+};
+
+/** Sends on one board type in a year recap. Board types never share a climb, so these add up to the year's sends. */
+export type ProfileYearRecapBoard = {
+  __typename?: 'ProfileYearRecapBoard';
+  boardType: Scalars['String']['output'];
+  sends: Scalars['Int']['output'];
+};
+
+/** One month of a year recap. */
+export type ProfileYearRecapMonth = {
+  __typename?: 'ProfileYearRecapMonth';
+  /** Local days with any tick that month, attempts included. */
+  climbingDays: Scalars['Int']['output'];
+  /** YYYY-MM. */
+  month: Scalars['String']['output'];
+  /** Climbs first sent that month, so the twelve months add up to the year's sends. */
+  sends: Scalars['Int']['output'];
+};
+
+/** What the requested year holds: its recap, or under 10 sends only how many it has. */
+export type ProfileYearRecapResult = {
+  __typename?: 'ProfileYearRecapResult';
+  /** Present only when status is ready. */
+  recap?: Maybe<ProfileYearRecap>;
+  /** Distinct climbs sent in the year on the chosen board. */
+  sends: Scalars['Int']['output'];
+  status: ProfileYearRecapStatus;
+  year: Scalars['Int']['output'];
+};
+
+/** Whether a year holds a recap: ready from 10 sends, belowThreshold under it. */
+export type ProfileYearRecapStatus = 'belowThreshold' | 'ready';
 
 /** A community proposal for changing a climb's grade, classic status, or benchmark status. */
 export type Proposal = {
@@ -16950,6 +17017,7 @@ export type ResolversTypes = ResolversObject<{
   ProfileHeroSentence: ResolverTypeWrapper<ProfileHeroSentence>;
   ProfileMonthEntry: ResolverTypeWrapper<ProfileMonthEntry>;
   ProfileRecap: ResolverTypeWrapper<ProfileRecap>;
+  ProfileRecapBusiestDay: ResolverTypeWrapper<ProfileRecapBusiestDay>;
   ProfileRecapKind: ProfileRecapKind;
   ProfileRecapSession: ResolverTypeWrapper<ProfileRecapSession>;
   ProfileRecapShareLink: ResolverTypeWrapper<ProfileRecapShareLink>;
@@ -16963,6 +17031,11 @@ export type ResolversTypes = ResolversObject<{
   ProfileSummaryTotals: ResolverTypeWrapper<ProfileSummaryTotals>;
   ProfileTopSend: ResolverTypeWrapper<ProfileTopSend>;
   ProfileWeekEntry: ResolverTypeWrapper<ProfileWeekEntry>;
+  ProfileYearRecap: ResolverTypeWrapper<ProfileYearRecap>;
+  ProfileYearRecapBoard: ResolverTypeWrapper<ProfileYearRecapBoard>;
+  ProfileYearRecapMonth: ResolverTypeWrapper<ProfileYearRecapMonth>;
+  ProfileYearRecapResult: ResolverTypeWrapper<ProfileYearRecapResult>;
+  ProfileYearRecapStatus: ProfileYearRecapStatus;
   Proposal: ResolverTypeWrapper<Proposal>;
   ProposalConnection: ResolverTypeWrapper<ProposalConnection>;
   ProposalReportReleaseContext: ResolverTypeWrapper<ProposalReportReleaseContext>;
@@ -17668,6 +17741,7 @@ export type ResolversParentTypes = ResolversObject<{
   ProfileHeroSentence: ProfileHeroSentence;
   ProfileMonthEntry: ProfileMonthEntry;
   ProfileRecap: ProfileRecap;
+  ProfileRecapBusiestDay: ProfileRecapBusiestDay;
   ProfileRecapSession: ProfileRecapSession;
   ProfileRecapShareLink: ProfileRecapShareLink;
   ProfileRecapShareLinkInput: ProfileRecapShareLinkInput;
@@ -17679,6 +17753,10 @@ export type ResolversParentTypes = ResolversObject<{
   ProfileSummaryTotals: ProfileSummaryTotals;
   ProfileTopSend: ProfileTopSend;
   ProfileWeekEntry: ProfileWeekEntry;
+  ProfileYearRecap: ProfileYearRecap;
+  ProfileYearRecapBoard: ProfileYearRecapBoard;
+  ProfileYearRecapMonth: ProfileYearRecapMonth;
+  ProfileYearRecapResult: ProfileYearRecapResult;
   Proposal: Proposal;
   ProposalConnection: ProposalConnection;
   ProposalReportReleaseContext: ProposalReportReleaseContext;
@@ -23174,6 +23252,15 @@ export type ProfileRecapResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type ProfileRecapBusiestDayResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileRecapBusiestDay'] = ResolversParentTypes['ProfileRecapBusiestDay'],
+> = ResolversObject<{
+  date?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  sends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type ProfileRecapSessionResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['ProfileRecapSession'] = ResolversParentTypes['ProfileRecapSession'],
@@ -23230,6 +23317,7 @@ export type ProfileSummaryResolvers<
   topSends?: Resolver<Array<ResolversTypes['ProfileTopSend']>, ParentType, ContextType>;
   totals?: Resolver<ResolversTypes['ProfileSummaryTotals'], ParentType, ContextType>;
   weekSeries?: Resolver<Array<ResolversTypes['ProfileWeekEntry']>, ParentType, ContextType>;
+  yearRecap?: Resolver<Maybe<ResolversTypes['ProfileYearRecapResult']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -23294,6 +23382,51 @@ export type ProfileWeekEntryResolvers<
   sessions?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   ticks?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   weekStart?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileYearRecapResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileYearRecap'] = ResolversParentTypes['ProfileYearRecap'],
+> = ResolversObject<{
+  boards?: Resolver<Array<ResolversTypes['ProfileYearRecapBoard']>, ParentType, ContextType>;
+  busiestDay?: Resolver<Maybe<ResolversTypes['ProfileRecapBusiestDay']>, ParentType, ContextType>;
+  climbedDates?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  grades?: Resolver<Array<ResolversTypes['ProfileGradePyramidRow']>, ParentType, ContextType>;
+  months?: Resolver<Array<ResolversTypes['ProfileYearRecapMonth']>, ParentType, ContextType>;
+  topSends?: Resolver<Array<ResolversTypes['ProfileTopSend']>, ParentType, ContextType>;
+  totals?: Resolver<ResolversTypes['ProfileSummaryTotals'], ParentType, ContextType>;
+  year?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileYearRecapBoardResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileYearRecapBoard'] = ResolversParentTypes['ProfileYearRecapBoard'],
+> = ResolversObject<{
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  sends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileYearRecapMonthResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileYearRecapMonth'] = ResolversParentTypes['ProfileYearRecapMonth'],
+> = ResolversObject<{
+  climbingDays?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  month?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  sends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileYearRecapResultResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileYearRecapResult'] = ResolversParentTypes['ProfileYearRecapResult'],
+> = ResolversObject<{
+  recap?: Resolver<Maybe<ResolversTypes['ProfileYearRecap']>, ParentType, ContextType>;
+  sends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['ProfileYearRecapStatus'], ParentType, ContextType>;
+  year?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -26872,6 +27005,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   ProfileHeroSentence?: ProfileHeroSentenceResolvers<ContextType>;
   ProfileMonthEntry?: ProfileMonthEntryResolvers<ContextType>;
   ProfileRecap?: ProfileRecapResolvers<ContextType>;
+  ProfileRecapBusiestDay?: ProfileRecapBusiestDayResolvers<ContextType>;
   ProfileRecapSession?: ProfileRecapSessionResolvers<ContextType>;
   ProfileRecapShareLink?: ProfileRecapShareLinkResolvers<ContextType>;
   ProfileRecapTile?: ProfileRecapTileResolvers<ContextType>;
@@ -26881,6 +27015,10 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   ProfileSummaryTotals?: ProfileSummaryTotalsResolvers<ContextType>;
   ProfileTopSend?: ProfileTopSendResolvers<ContextType>;
   ProfileWeekEntry?: ProfileWeekEntryResolvers<ContextType>;
+  ProfileYearRecap?: ProfileYearRecapResolvers<ContextType>;
+  ProfileYearRecapBoard?: ProfileYearRecapBoardResolvers<ContextType>;
+  ProfileYearRecapMonth?: ProfileYearRecapMonthResolvers<ContextType>;
+  ProfileYearRecapResult?: ProfileYearRecapResultResolvers<ContextType>;
   Proposal?: ProposalResolvers<ContextType>;
   ProposalConnection?: ProposalConnectionResolvers<ContextType>;
   ProposalReportReleaseContext?: ProposalReportReleaseContextResolvers<ContextType>;

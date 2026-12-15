@@ -31,7 +31,8 @@ function isoOf(climbedAt: string): string | null {
 
 /**
  * Frames and the board to draw them on, for the few sends the summary puts
- * forward (at most 12 plus the recap's top climb), never for every tick.
+ * forward (at most 12, the recap's top climb and the year recap's three),
+ * never for every tick.
  *
  * Frames come only for climbs the fact select joined, so a climb the viewer may
  * not see (a draft, a hidden wall) gets none here either. The board follows the
@@ -51,7 +52,7 @@ export async function loadTopSendArt(
   }
 
   // Only the shown sends' rows need their time parsed: a heavy logbook has
-  // thousands of rows for at most 13 sends, and parsing is the costly part.
+  // thousands of rows for at most 16 sends, and parsing is the costly part.
   const shownClimbAngles = new Set(sends.map((send) => climbAngleKeyOf(send)));
   const visibleClimbs = new Set<string>();
   const boardIdBySend = new Map<string, number>();

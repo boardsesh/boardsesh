@@ -29,10 +29,8 @@ import {
   type ProfileRecapCardRequest,
   type ProfileRecapSummary,
 } from '../services/og-family/load-profile-recap';
-import { canonicalTimeZone, isRecapMonthOpen } from '../services/og-family/profile-recap-model';
-import { verifyProfileRecapLink } from '../services/og-family/profile-recap-link';
+import { parseProfileRecapRequest } from '../services/og-family/profile-recap-request';
 import { admitSignedRecapSummaryRead } from './og-recap-summary-limit';
-import { ProfileSummaryInputSchema } from '../validation/schemas';
 
 // The same limits as `/og/climb`: one image per crawl, and a card costs a render.
 const RATE_LIMIT_MAX = 120;
@@ -349,61 +347,23 @@ export async function handleOgPlace(req: IncomingMessage, res: ServerResponse, u
  */
 const SIGNED_RECAP_HEADERS: Readonly<Record<string, string>> = { 'X-Robots-Tag': 'noindex, noimageindex' };
 
-/**
- * The recap request, or null for the 404. Everything is checked before any
- * database work: the values as `profileSummary` checks them, the owner's
- * signature over the exact values when the link carries one, and the month
- * against the zone's calendar. The zone is then canonicalised, so spellings of
- * one zone share one cache entry and a caller cannot mint fresh work from them.
- */
+/** The recap request, or null for the 404 (`parseProfileRecapRequest` checks the rest). */
 function readProfileRecapRequest(url: URL, now: number): ProfileRecapCardRequest | null {
-  const { searchParams } = url;
-  const userId = searchParams.get('userId');
-  const month = searchParams.get('month');
-  const rawTimeZone = searchParams.get('timeZone');
-  const rawBoardType = searchParams.get('boardType');
-  const exp = searchParams.get('exp');
-  const sig = searchParams.get('sig');
-  if (!userId || !OG_USER_ID_PATTERN.test(userId) || !month) {
+  const userId = url.searchParams.get('userId');
+  if (!userId || !OG_USER_ID_PATTERN.test(userId)) {
     return null;
   }
-  const parsed = ProfileSummaryInputSchema.safeParse({
-    period: 'month',
-    month,
-    timeZone: rawTimeZone,
-    boardType: rawBoardType,
-  });
-  if (!parsed.success) {
-    return null;
-  }
-
-  // Half a signature is no signature. Either way the answer is the one 404, so
-  // a caller learns nothing about the profile from a broken link.
-  const signed = exp !== null || sig !== null;
-  if (
-    signed &&
-    (exp === null ||
-      sig === null ||
-      rawTimeZone === null ||
-      !verifyProfileRecapLink({ userId, month, timeZone: rawTimeZone, boardType: rawBoardType }, exp, sig, now))
-  ) {
-    return null;
-  }
-
-  const timeZone = canonicalTimeZone(parsed.data.timeZone);
-  if (!isRecapMonthOpen(month, timeZone, now)) {
-    return null;
-  }
-  return { userId, month, timeZone, boardType: parsed.data.boardType ?? null, signedByOwner: signed };
+  return parseProfileRecapRequest(userId, url.searchParams, now);
 }
 
 /**
- * GET/HEAD/OPTIONS /og/profile-recap?userId=…&month=YYYY-MM&timeZone=…[&boardType=…][&exp=…&sig=…]
+ * GET/HEAD/OPTIONS /og/profile-recap?userId=…&(month=YYYY-MM|year=YYYY)&timeZone=…[&boardType=…][&exp=…&sig=…]
  *
- * One climber's month (epic #8682). Unsigned, it is the card a stranger may see:
- * a private profile, a missing or deleted account, a month with no visible send
- * and every malformed value all answer the family's one 404. Signed by the owner
- * (`createProfileRecapShareLink`), it also opens a private profile's card.
+ * One climber's month or year (epic #8682). Unsigned, it is the card a stranger
+ * may see: a private profile, a missing or deleted account, a month with no
+ * visible send, a year with no recap and every malformed value all answer the
+ * family's one 404. Signed by the owner (`createProfileRecapShareLink`), it also
+ * opens a private profile's card.
  */
 export async function handleOgProfileRecap(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
   if (!applyCorsHeaders(req, res)) {
@@ -441,7 +401,8 @@ export async function handleOgProfileRecapSummary(req: IncomingMessage, res: Ser
     return;
   }
   const request = readProfileRecapRequest(url, Date.now());
-  if (!request) {
+  // The share page is a month's: a year link has an image and no page, so it is the same 404 here.
+  if (!request || request.month === undefined) {
     sendNotFound(req, res);
     return;
   }

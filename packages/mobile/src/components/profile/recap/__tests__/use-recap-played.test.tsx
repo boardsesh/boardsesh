@@ -39,7 +39,9 @@ describe('useRecapPlayedOnExit', () => {
     expect(fake.tracked).toEqual([]);
 
     unmount();
-    expect(fake.tracked).toEqual([['Recap Played', { kind: 'full', pages_viewed: 6, completed: true }]]);
+    expect(fake.tracked).toEqual([
+      ['Recap Played', { period: 'month', kind: 'full', pages_viewed: 6, completed: true }],
+    ]);
     expect(fake.listeners).toEqual([]);
   });
 
@@ -51,7 +53,9 @@ describe('useRecapPlayedOnExit', () => {
     appState('inactive');
     expect(fake.tracked).toEqual([]);
     appState('background');
-    expect(fake.tracked).toEqual([['Recap Played', { kind: 'soFar', pages_viewed: 2, completed: false }]]);
+    expect(fake.tracked).toEqual([
+      ['Recap Played', { period: 'month', kind: 'soFar', pages_viewed: 2, completed: false }],
+    ]);
 
     appState('active');
     rerender({ viewed: 4, completed: true });

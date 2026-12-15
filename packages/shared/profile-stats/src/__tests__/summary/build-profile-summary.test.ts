@@ -108,6 +108,7 @@ describe('buildProfileSummary', () => {
       consistency: { activeWeeks: 0, totalWeeks: 12 },
       focusMonth: '2026-12',
       recap: null,
+      yearRecap: null,
     });
   });
 
