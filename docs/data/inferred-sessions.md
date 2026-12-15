@@ -86,7 +86,8 @@ reconcileWindow({ ticks, existingInferred, existingExplicit })
 
 A read window can hold several sessions; it does not group them together. Whole-day
 padding keeps anchors from the former same-day grouping policy visible when old
-sessions split. The database loader widens
+sessions split, and the loader also pulls in the other runs of any inferred session in
+the window (see [Removing a bridge](#removing-a-bridge)). The database loader widens
 up to a 192-hour radius; if the result is still clipped, live inference leaves
 assignments unchanged so the tick write can commit. The backfill reports a failure
 and leaves that window untouched. Database `climbed_at` strings are interpreted as UTC on every host.
@@ -114,6 +115,25 @@ anchor, so the outcome never depends on row order.
 **Always re-point votes and comments onto the survivor before deleting the loser.** The
 old implementation deleted emptied sessions outright, orphaning their social rows and
 leaving migration `0120` to sweep up the debris.
+
+### Removing a bridge
+
+Deleting or moving the tick that bridged two runs leaves one inferred session's ticks
+on both sides of a new gap, often on different UTC days. The window loader therefore
+follows every inferred session its ticks point at, or that is anchored on one of them.
+When such a session has ticks the window did not load, it loads the run around them
+too and reconciles the runs together. The half holding the anchor keeps the session,
+its name, votes and comments; the other half gets a new inferred session that copies
+its audience. Explicit sessions are not followed: their assigned ticks never move, and
+a permanent session can span months.
+
+Following stops after eight runs. A session scattered further than that counts as a
+clipped window: live writes leave assignments unchanged and the backfill refuses it.
+
+Known gaps: deleting the anchor tick itself leaves no half to claim the session, so
+every run is rebuilt under a new id and the old session, with its votes and comments,
+is removed as emptied. Removing the last tick of an inferred session leaves its row
+behind with no ticks: the window is empty, so nothing looks for the session.
 
 ## Rollout
 
@@ -181,12 +201,6 @@ Importers running as restricted worker roles need the session tables too:
 `PROVIDER_SYNC_GRANTS` carries `INFERRED_SESSION_GRANTS`, and
 `packages/backend/src/services/__tests__/job-queue-roles-sessions.test.ts` runs the
 reconciler as such a role through a mint, a merge and an emptied session.
-
-Known gap, shared with `deleteTick`: deleting or moving the tick that bridged two runs
-reconciles the window around the old time. The run on the far side of the new gap is
-outside that window, so it keeps the old session id until a later write reaches it.
-Removing the last tick of an inferred session likewise leaves its row behind with no
-ticks: the window is empty, so nothing looks for the session.
 
 ## Historical backfill
 
