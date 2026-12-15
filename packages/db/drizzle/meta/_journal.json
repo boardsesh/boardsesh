@@ -2661,6 +2661,20 @@
       "when": 1797830332605,
       "tag": "0379_opinion_sync_cursor",
       "breakpoints": true
+    },
+    {
+      "idx": 380,
+      "version": "7",
+      "when": 1797830417488,
+      "tag": "0380_kilter_opinion_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 381,
+      "version": "7",
+      "when": 1797830423609,
+      "tag": "0381_kilter_opinion_lookups",
+      "breakpoints": true
     }
   ]
 }

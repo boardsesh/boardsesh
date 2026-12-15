@@ -27,8 +27,12 @@ export function buildClimbOpinionValues(edit: ClimbOpinionEdit): NewBoardClimbRa
   const { userId, boardType, climbUuid, angle, origin = 'native', rating, difficulty } = edit;
   const row: NewBoardClimbRating = { userId, boardType, climbUuid, angle };
   const decidedAt = edit.decidedAt ?? (origin === 'native' ? new Date() : undefined);
-  // A provider's unknown time or unmapped grade is not a new opinion.
-  if (!decidedAt || !Number.isFinite(decidedAt.getTime())) {
+  // Keep unreliable imports in history without blocking later votes or clears.
+  if (
+    !decidedAt ||
+    !Number.isFinite(decidedAt.getTime()) ||
+    (origin !== 'native' && decidedAt.getTime() > Date.now())
+  ) {
     return row;
   }
   if (rating === null || (rating !== undefined && Number.isInteger(rating) && rating >= 1 && rating <= 5)) {
@@ -66,12 +70,26 @@ const difficultyClock = decisionClock(
 
 // Compare under the ON CONFLICT row lock. Allow the first metadata stamp
 // at the same instant as created_at and prefer native decisions on ties.
-function wins(clock: PgColumn, origin: PgColumn, existing: SQL): SQL {
+function wins(clock: PgColumn, origin: PgColumn, existing: SQL, supplier: PgColumn, field: PgColumn): SQL {
   const incoming = excluded(clock);
+  // REMOVE clears only the affected value and origin. The same provider
+  // decision may reattach at its original time. Neither an explicit clear
+  // nor a different record at that time can be mistaken for a replay.
+  // A provider correction can retain the creation time and UUID. Compare
+  // the field itself so a redelivery is a no-op, including a repeated clear.
+  // For two active records, use the same UUID ordering as the Kilter fold.
+  const incomingSupplier = excluded(supplier);
   return sql`(${incoming} IS NOT NULL AND (
     ${incoming} > ${existing}
     OR (${incoming} = ${existing} AND (
       ${clock} IS NULL OR (${excluded(origin)} = 'native' AND ${origin} IS DISTINCT FROM 'native')
+      OR (${excluded(origin)} = 'kilter_pull' AND (
+        (${origin} IS NULL AND ${incomingSupplier} = ${supplier})
+        OR (${origin} = 'kilter_pull' AND (
+          ${incomingSupplier} < ${supplier}
+          OR (${incomingSupplier} = ${supplier} AND ${excluded(field)} IS DISTINCT FROM ${field})
+        ))
+      ))
     ))
   ))`;
 }
@@ -82,17 +100,31 @@ function merged(column: PgColumn, newer: SQL): SQL {
 
 /** Providers may add their own SET assignments and OR their metadata guard into setWhere. */
 export function climbOpinionConflict() {
-  const stars = wins(opinions.ratingUpdatedAt, opinions.ratingOrigin, ratingClock);
-  const grade = wins(opinions.difficultyUpdatedAt, opinions.difficultyOrigin, difficultyClock);
+  const stars = wins(
+    opinions.ratingUpdatedAt,
+    opinions.ratingOrigin,
+    ratingClock,
+    opinions.ratingKilterId,
+    opinions.rating,
+  );
+  const grade = wins(
+    opinions.difficultyUpdatedAt,
+    opinions.difficultyOrigin,
+    difficultyClock,
+    opinions.difficultyKilterId,
+    opinions.difficulty,
+  );
   return {
     target: [opinions.boardType, opinions.climbUuid, opinions.angle, opinions.userId],
     set: {
       rating: merged(opinions.rating, stars),
       ratingUpdatedAt: merged(opinions.ratingUpdatedAt, stars),
       ratingOrigin: merged(opinions.ratingOrigin, stars),
+      ratingKilterId: merged(opinions.ratingKilterId, stars),
       difficulty: merged(opinions.difficulty, grade),
       difficultyUpdatedAt: merged(opinions.difficultyUpdatedAt, grade),
       difficultyOrigin: merged(opinions.difficultyOrigin, grade),
+      difficultyKilterId: merged(opinions.difficultyKilterId, grade),
       difficultyStatus: merged(opinions.difficultyStatus, grade),
       difficultyBoardId: merged(opinions.difficultyBoardId, grade),
       updatedAt: sql`clock_timestamp() AT TIME ZONE 'UTC'`,
@@ -158,9 +190,11 @@ export async function withdrawClimbOpinionIfNoTicks(
       set: {
         rating: null,
         ratingOrigin: 'native',
+        ratingKilterId: null,
         ratingUpdatedAt: sql`GREATEST(${ratingClock}, EXCLUDED.rating_updated_at)`,
         difficulty: null,
         difficultyOrigin: 'native',
+        difficultyKilterId: null,
         difficultyUpdatedAt: sql`GREATEST(${difficultyClock}, EXCLUDED.difficulty_updated_at)`,
         difficultyStatus: null,
         difficultyBoardId: null,

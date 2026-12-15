@@ -26,9 +26,10 @@ export async function inOpinionFixture(check: (tx: JobDatabase) => Promise<void>
   const client = postgres(url, { max: 1, prepare: false });
   try {
     await drizzle(client).transaction(async (tx) => {
-      const [create, , unique] = migration('spicy_photon').split('--> statement-breakpoint');
+      const [create, , unique, , kilterUnique] = migration('spicy_photon').split('--> statement-breakpoint');
       await tx.execute(sql.raw(create.replace('CREATE TABLE', 'CREATE TEMP TABLE')));
       await tx.execute(sql.raw(unique));
+      await tx.execute(sql.raw(kilterUnique));
       await tx.execute(sql.raw(migration('spooky_kat_farrell')));
       await tx.execute(sql.raw(migration('puzzling_kabuki')));
       if (seedLegacy) {
@@ -38,8 +39,10 @@ export async function inOpinionFixture(check: (tx: JobDatabase) => Promise<void>
           VALUES ('kilter','problem',40,'climber',3,21,'upstream','memo','2026-01-02 00:00:00')
         `);
       }
-      for (const statement of migration('climb_opinions').split('--> statement-breakpoint')) {
-        await tx.execute(sql.raw(statement));
+      for (const suffix of ['climb_opinions', 'kilter_opinion_sources', 'kilter_opinion_lookups']) {
+        for (const statement of migration(suffix).split('--> statement-breakpoint')) {
+          await tx.execute(sql.raw(statement));
+        }
       }
       await tx.execute(sql`
         CREATE TEMP TABLE boardsesh_ticks (

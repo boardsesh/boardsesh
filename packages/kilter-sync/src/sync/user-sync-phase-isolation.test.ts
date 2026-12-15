@@ -31,7 +31,7 @@ vi.mock('../api/keycloak', () => ({
 
 import { boardClimbRatings, boardseshTicks, playlists } from '@boardsesh/db/schema';
 
-import { syncKilterUserData } from './user-sync';
+import { applyLogs, syncKilterUserData } from './user-sync';
 
 type SyncArgs = Parameters<typeof syncKilterUserData>[0];
 
@@ -90,6 +90,8 @@ function circuitOp(): Record<string, unknown> {
  */
 function createDb(failPhase: 'ratings' | 'circuits' | 'none') {
   const phases: string[] = [];
+  const removedTicks = vi.fn();
+  const insertedTicks = vi.fn();
 
   function phaseOfTable(table: unknown): string | undefined {
     if (table === boardClimbRatings) {
@@ -142,10 +144,20 @@ function createDb(failPhase: 'ratings' | 'circuits' | 'none') {
             Object.assign(Promise.resolve(), { returning: () => Promise.resolve([{ id: BigInt(1) }]) }),
           onConflictDoNothing: () => Promise.resolve(),
         };
-        return { values: () => Object.assign(Promise.resolve(), chain) };
+        return {
+          values: (rows: unknown) => {
+            if (table === boardseshTicks) {
+              insertedTicks(rows);
+            }
+            return Object.assign(Promise.resolve(), chain);
+          },
+        };
       },
       update: (table: unknown) => {
         observe(table);
+        if (table === boardseshTicks) {
+          removedTicks();
+        }
         return {
           set: () => ({
             where: () => Object.assign(Promise.resolve(), { returning: () => Promise.resolve([{ id: BigInt(1) }]) }),
@@ -163,6 +175,8 @@ function createDb(failPhase: 'ratings' | 'circuits' | 'none') {
 
   return {
     phases,
+    removedTicks,
+    insertedTicks,
     db: {
       select: () => ({ from: () => ({ where: () => Promise.resolve([]) }) }),
       transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
@@ -174,6 +188,81 @@ function createDb(failPhase: 'ratings' | 'circuits' | 'none') {
 }
 
 describe('syncKilterUserData phase isolation', () => {
+  it('uses a single lock order across log chunks regardless of provider order', async () => {
+    const { db, insertedTicks } = createDb('none');
+    const ops = Array.from({ length: 501 }, (_, index) => {
+      const id = String(501 - index).padStart(3, '0');
+      return {
+        op: 'PUT' as const,
+        op_id: id,
+        object_type: 'logs',
+        object_id: id,
+        data: { log_uuid: id, climb_uuid: id, angle: 45, created_at: '2025-04-02T00:00:00.000Z', topped: 1 },
+      };
+    });
+    const aliases = new Map(ops.map(({ object_id }) => [`kilter:${object_id}`, object_id]));
+    const recompute = vi.fn(async () => {});
+    await db.transaction(async (tx) =>
+      applyLogs(tx as Parameters<typeof applyLogs>[0], 'user-1', ops, aliases, () => {}, recompute),
+    );
+    expect(insertedTicks.mock.calls.map(([rows]) => rows.length)).toEqual([500, 1]);
+    expect(recompute).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      ops
+        .map(({ object_id }) => ({
+          boardType: 'kilter',
+          climbUuid: object_id,
+          angle: 45,
+        }))
+        .reverse(),
+    );
+  });
+  it('keeps the provider link when a snapshot move spans multiple log flushes', async () => {
+    const log = (id: string) => ({
+      op: 'PUT',
+      op_id: '2',
+      object_id: id,
+      object_type: 'logs',
+      data: { log_uuid: id, climb_uuid: 'problem', angle: 45, created_at: '2025-04-02T00:00:00.000Z', topped: 1 },
+    });
+    hoisted.ops = [
+      { op: 'REMOVE', op_id: '1', object_id: 'move', object_type: 'logs' },
+      ...Array.from({ length: STREAM_FLUSH_THRESHOLD }, (_, index) => log('other-' + index)),
+      log('move'),
+    ];
+    const { db, removedTicks, phases, insertedTicks } = createDb('none');
+    vi.stubEnv('BOARDSESH_CLIMB_OPINIONS', 'write');
+    try {
+      await syncKilterUserData({ db, userId: 'user-1', accessToken: 'token', log: () => {} } as unknown as SyncArgs);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(phases.filter((phase) => phase === 'logs:ok')).toHaveLength(1);
+    expect(insertedTicks.mock.calls.map(([rows]) => rows.length)).toEqual([500, 1]);
+    expect(removedTicks).not.toHaveBeenCalled();
+  });
+
+  it.each([0, 499, 500])('never applies a move followed by removal after %i other logs', async (count) => {
+    const log = (id: string) => ({
+      op: 'PUT',
+      op_id: '1',
+      object_id: id,
+      object_type: 'logs',
+      data: { log_uuid: id, climb_uuid: 'problem', angle: 45, created_at: '2025-04-02T00:00:00.000Z', topped: 1 },
+    });
+    hoisted.ops = [
+      ...Array.from({ length: count }, (_, index) => log('other-' + index)),
+      log('move'),
+      { op: 'REMOVE', op_id: '2', object_id: 'move', object_type: 'logs' },
+    ];
+    const { db, removedTicks, insertedTicks } = createDb('none');
+    await syncKilterUserData({ db, userId: 'user-1', accessToken: 'token', log: () => {} } as unknown as SyncArgs);
+    expect(removedTicks).toHaveBeenCalledOnce();
+    const inserted = insertedTicks.mock.calls.flatMap(([rows]) => rows);
+    expect(inserted).toHaveLength(count);
+    expect(inserted).not.toContainEqual(expect.objectContaining({ kilterId: 'move' }));
+  });
+
   it('still runs the circuits phase when the ratings phase throws', async () => {
     hoisted.ops = [ratingOp(), circuitOp()];
     const { db, phases } = createDb('ratings');
