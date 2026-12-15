@@ -92,6 +92,18 @@ export {
   type YearRecapPage,
   type YearRecapPageKind,
 } from './year-recap-pages';
+export { buildYearTopBoard, type YearRecapBoardShare, type YearRecapTopBoard } from './year-top-board';
+export {
+  buildYearBoardRing,
+  fewerYearBoardRingRunnersUp,
+  wholePercents,
+  YEAR_BOARD_RING_GAP,
+  YEAR_BOARD_RING_MIN_SHARE,
+  YEAR_BOARD_RING_MIN_SWEEP,
+  YEAR_BOARD_RING_RUNNERS_UP,
+  type YearBoardRingOptions,
+  type YearBoardRingSegment,
+} from './year-board-ring';
 export {
   buildHeroSentence,
   heroPeriodIsOver,

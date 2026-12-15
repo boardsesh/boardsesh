@@ -1,4 +1,4 @@
-import { HOLDSETUP_TO_LAYOUT, terminalCanonicalUuid } from './identity.js';
+import { catalogClimbUuid, HOLDSETUP_TO_LAYOUT, legacyCatalogClimbUuid, terminalCanonicalUuid } from './identity.js';
 import type { ResolvedLogRow, WaitingLogRow } from './logbook-catalogue.js';
 
 /** A tick the climber already logged, with no logbook receipt yet. */
@@ -40,6 +40,15 @@ type Fits = (tick: ExistingTick, entry: Entry) => boolean;
 const agrees: Fits = (tick, { row }) => tick.status === row.status && tick.attempt_count === row.attemptCount;
 const sameStatus: Fits = (tick, { row }) => tick.status === row.status;
 const sameKind: Fits = (tick, { row }) => (tick.status === 'attempt') === (row.status === 'attempt');
+/**
+ * Whether the tick is still on the entry's own problem: its catalogue uuid, or
+ * the per-angle uuid older catalogue climbs carried. Two problems can share one
+ * canonical climb (a method variant and its twin), and this tells their ticks
+ * apart.
+ */
+const onOwnProblem: Fits = (tick, { row }) =>
+  tick.climb_uuid === catalogClimbUuid({ id: row.problemId }) ||
+  tick.climb_uuid === legacyCatalogClimbUuid({ id: row.problemId, angle: row.angle });
 
 /** A waiting entry; `receipted` when it already has its tick from an earlier run. */
 export type WaitingEntry = WaitingLogRow & { receipted?: boolean };
@@ -51,6 +60,10 @@ export type WaitingEntry = WaitingLogRow & { receipted?: boolean };
  * most one entry, so no ascent is counted twice. Entries first take free ticks
  * that agree on status and attempts, then free ticks with the same status
  * (flash, send or attempt), each pass in source-id order over the whole group.
+ * Source-id order decides which entries pair in a pass. Among the ticks that
+ * fit equally, an entry first takes one still on its own problem (see
+ * `onOwnProblem`), so a variant's entry and its twin's keep their own ticks;
+ * the rest take free ticks in uuid order.
  * A day with a single entry may also pair a flash with a send. Any entry left
  * gets a tick of its own, so a repeat is never merged or dropped.
  *
@@ -150,12 +163,47 @@ export function matchExistingTicks(
     const holders = new Map<string, Candidate>();
     const take = (entries: readonly Candidate[], fits: Fits, action: 'claim' | 'link') => {
       const left: Candidate[] = [];
+      // Which entries pair: each in source-id order takes the first free tick
+      // that fits, as before any tick knew its problem.
+      const firstFit = new Map<Candidate, ExistingTick>();
       for (const entry of [...entries].sort(bySlot)) {
-        const tick = groupTicks.find((candidate) => !taken.has(candidate.uuid) && fits(candidate, entry));
-        if (!tick) {
+        const held = new Set(firstFit.values());
+        const tick = groupTicks.find(
+          (candidate) => !taken.has(candidate.uuid) && !held.has(candidate) && fits(candidate, entry),
+        );
+        if (tick) {
+          firstFit.set(entry, tick);
+        } else {
           left.push(entry);
-          continue;
         }
+      }
+      // Which ticks they take: first, in source-id order, a fitting tick still
+      // on the entry's own problem; then the rest in uuid order. Every fit here
+      // depends only on status and attempts, so entries that compete for a
+      // tick fit the same ticks and the same entries still pair. Should a
+      // future fit break that, the first-fit pairing stands.
+      const paired = [...firstFit.keys()];
+      const chosen = new Map<Candidate, ExistingTick>();
+      const pick = (entry: Candidate, ownProblemOnly: boolean) => {
+        const held = new Set(chosen.values());
+        return groupTicks.find(
+          (candidate) =>
+            !taken.has(candidate.uuid) &&
+            !held.has(candidate) &&
+            fits(candidate, entry) &&
+            (!ownProblemOnly || onOwnProblem(candidate, entry)),
+        );
+      };
+      for (const ownProblemOnly of [true, false]) {
+        for (const entry of paired) {
+          const tick = chosen.has(entry) ? undefined : pick(entry, ownProblemOnly);
+          if (tick) {
+            chosen.set(entry, tick);
+          }
+        }
+      }
+      const pairs = chosen.size === paired.length ? chosen : firstFit;
+      for (const [entry, tick] of pairs) {
         taken.add(tick.uuid);
         holders.set(tick.uuid, entry);
         if (entry.index !== undefined) {

@@ -125,8 +125,9 @@ async function main() {
       sends,
       upcoming: false,
     })),
+    topBoard: { name: 'Kilter Original', percent: 75, spray: false },
   };
-  // A running year in March: the months after it are still to come.
+  // A running year in March, on one board: the months after it are still to come.
   const runningYear = {
     ...yearRecap,
     soFar: true,
@@ -135,6 +136,7 @@ async function main() {
     sessions: 4,
     flashes: 3,
     hardest: { difficulty: 18, boardType: 'kilter' },
+    topBoard: { name: 'Kilter Original', percent: 100, spray: false },
     months: yearRecap.months.map((entry, index) => ({
       ...entry,
       sends: [6, 0, 8][index] ?? 0,

@@ -155,7 +155,11 @@ describe('/og/profile-recap?year= answers', () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers['Cache-Control']).toBe('private, no-store');
     expect(res.headers['CDN-Cache-Control']).toBe('no-store');
-    expect(drawn()).toEqual({ eyebrow: '2025', hero: '14 sends', rows: ['over 14 days'] });
+    expect(drawn()).toEqual({
+      eyebrow: '2025',
+      hero: '14 sends',
+      rows: ['over 14 days', 'All on Kilter Original'],
+    });
     expect(factReads).toEqual([{ userId: CLIMBER, viewerUserId: null, window: recapYearFactsWindow(2025) }]);
   });
 

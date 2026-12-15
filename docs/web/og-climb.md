@@ -551,8 +551,13 @@ each count above its bar and a month letter under it. The busiest month is the l
 violet; a month with no sends is a short stub, never a gap; a month still to come in
 the running year is a dashed outline with no number, so it never reads as a month off.
 Under the bars are the month card's Sessions, Flashes and Hardest. The column is the
-avatar and name, the year, `312 sends` and `over 96 days`. No climb is named and no
-layout is drawn.
+avatar and name, the year, `312 sends`, `over 96 days`, and for a year read on every
+board the most climbed board as text: `75% on Kilter Original`, or `All on Kilter
+Original` for a year on one board (up to two lines, never cut). The line is read off
+the story's own top-board page, its share from the same ring geometry the app draws
+(`buildYearBoardRing`), and a wall reads `75% on a Spraywall`, never its name. A card for
+one board type has no board line, and neither does a year whose story has no top-board
+page. No climb is named and no layout is drawn.
 
 **The owner's link.** A private profile has no public card, so
 `createProfileRecapShareLink(input: { month | year, timeZone, boardType })` mints one

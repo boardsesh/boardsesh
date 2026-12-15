@@ -67,10 +67,11 @@ describe('buildYearRecapPages', () => {
     expect(buildYearRecapPages(null, scope, '2026-12-15')).toEqual([]);
   });
 
-  it('tells a finished year on one board in six pages', () => {
+  it('tells a finished year on one board in seven pages', () => {
     const pages = pagesOf([...day(2, 3, 6), ...day(5, 9, 6)], '2027-01-10');
     expect(pages.map((page) => page.kind)).toEqual([
       'yearSends',
+      'yearTopBoard',
       'yearDays',
       'yearMonths',
       'yearTopClimbs',
@@ -84,6 +85,12 @@ describe('buildYearRecapPages', () => {
     }
     expect(title.months.every((month) => !month.upcoming)).toBe(true);
     expect(pages[1]).toMatchObject({
+      kind: 'yearTopBoard',
+      year: 2026,
+      sends: 12,
+      board: { boardType: 'kilter', layoutId: 1, sends: 12, climbingDays: 2, angle: 40, others: [] },
+    });
+    expect(pages[2]).toMatchObject({
       kind: 'yearDays',
       climbingDays: 2,
       sessions: 2,
@@ -91,7 +98,7 @@ describe('buildYearRecapPages', () => {
       totalWeeks: 52,
       days: { year: 2026, climbedDates: ['2026-02-03', '2026-05-09'], today: null },
     });
-    expect(pages[2]).toMatchObject({
+    expect(pages[3]).toMatchObject({
       kind: 'yearMonths',
       busiestMonth: { month: '2026-02', sends: 6 },
       busiestDay: { date: '2026-02-03', sends: 6 },
@@ -139,9 +146,33 @@ describe('buildYearRecapPages', () => {
     });
   });
 
-  it('adds the boards page for a year on two board types', () => {
+  it('names the top board second, with the other boards, in place of the boards page', () => {
     const pages = pagesOf([...day(2, 3, 8), ...day(2, 4, 4, { boardType: 'tension', layoutId: 9 })], '2027-01-10');
-    expect(pages.map((page) => page.kind)).toContain('yearBoards');
+    expect(pages.map((page) => page.kind)).not.toContain('yearBoards');
+    expect(pages[1]).toMatchObject({
+      kind: 'yearTopBoard',
+      sends: 12,
+      board: { boardType: 'kilter', layoutId: 1, sends: 8, others: [{ boardType: 'tension', layoutId: 9, sends: 4 }] },
+    });
+  });
+
+  it('has no top-board page narrowed to a board, or for a board this build cannot name', () => {
+    const facts = [...day(2, 3, 8), ...day(2, 4, 4, { layoutId: 8 })];
+    expect(
+      pagesOf(facts, '2027-01-10', { boardType: 'kilter', layoutId: null }).map((page) => page.kind),
+    ).not.toContain('yearTopBoard');
+    const unknown = pagesOf(day(2, 3, 10, { boardType: 'not-a-board' }), '2027-01-10');
+    expect(unknown.map((page) => page.kind)).not.toContain('yearTopBoard');
+  });
+
+  it('keeps the boards page for an answer from before the top board existed', () => {
+    const ticks = prepare([...day(2, 3, 8), ...day(2, 4, 4, { boardType: 'tension', layoutId: 9 })]);
+    const result = buildYearRecap({ year: 2026, yearTicks: ticks });
+    if (result.status !== 'ready') {
+      throw new Error('expected a recap');
+    }
+    const pages = buildYearRecapPages({ ...result, recap: { ...result.recap, topBoard: null } }, scope, '2027-01-10');
+    expect(pages.map((page) => page.kind)).not.toContain('yearTopBoard');
     expect(pages.find((page) => page.kind === 'yearBoards')).toEqual({
       kind: 'yearBoards',
       year: 2026,
@@ -155,9 +186,9 @@ describe('buildYearRecapPages', () => {
   it('marks the months after today as still to come in a running year, and says "so far"', () => {
     const pages = pagesOf([...day(1, 10, 6), ...day(3, 14, 6)], '2026-03-14');
     const title = pages[0];
-    const months = pages[2];
+    const months = pages[3];
     if (title.kind !== 'yearSends' || months.kind !== 'yearMonths') {
-      throw new Error('title, days, months');
+      throw new Error('title, top board, days, months');
     }
     expect(title.soFar).toBe(true);
     expect(months.months.map((month) => month.upcoming)).toEqual([
@@ -174,7 +205,7 @@ describe('buildYearRecapPages', () => {
       true,
       true,
     ]);
-    expect(pages[1]).toMatchObject({ kind: 'yearDays', totalWeeks: 11, days: { today: '2026-03-14' } });
+    expect(pages[2]).toMatchObject({ kind: 'yearDays', totalWeeks: 11, days: { today: '2026-03-14' } });
   });
 
   it('labels a running year as itself from 1 December', () => {
@@ -185,7 +216,13 @@ describe('buildYearRecapPages', () => {
 
   it('drops the climb pages when nothing sent was graded, and keeps the closing page', () => {
     const pages = pagesOf(day(4, 4, 10, { difficulty: null }), '2027-01-10');
-    expect(pages.map((page) => page.kind)).toEqual(['yearSends', 'yearDays', 'yearMonths', 'yearShare']);
+    expect(pages.map((page) => page.kind)).toEqual([
+      'yearSends',
+      'yearTopBoard',
+      'yearDays',
+      'yearMonths',
+      'yearShare',
+    ]);
   });
 
   it('is not shareable narrowed to one layout', () => {
