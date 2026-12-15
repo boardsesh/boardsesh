@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { sql } from 'drizzle-orm';
+import { boardseshTicks } from '@boardsesh/db/schema';
+import { saveTickOpinion } from '../graphql/resolvers/ticks/climb-opinion-writes';
+import { effectiveQualityAtLeastCondition } from '../graphql/resolvers/shared/sql-expressions';
+import { and, eq, sql } from 'drizzle-orm';
 import type { ConnectionContext, SaveTickInput, Tick } from '@boardsesh/shared-schema';
 import { setupWorkerDatabase } from './worker-db';
 import { db } from '../db/client';
@@ -197,6 +200,20 @@ describe('one current opinion per climber, climb and angle', () => {
     `);
     await db.execute(sql`UPDATE boardsesh_ticks SET climb_uuid = ${retired} WHERE uuid = ${old.uuid}`);
     const canonical = await save({ climbedAt: second });
+    const pulled = await syncQueries.syncTicks(undefined, { limit: 10 }, owner);
+    expect(pulled.documents).toMatchObject([{ climb_uuid: route.climbUuid }, { climb_uuid: route.climbUuid }]);
+    expect(await tickQueries.getMyClimbOpinion(undefined, { ...route, climbUuid: retired }, owner)).toMatchObject(
+      route,
+    );
+    const log = await tickQueries.ticks(
+      undefined,
+      { input: { boardType: route.boardType, climbUuids: [route.climbUuid] } },
+      owner,
+    );
+    expect(log).toMatchObject([
+      { ...route, uuid: canonical.uuid },
+      { ...route, uuid: old.uuid },
+    ]);
     await edit(old.uuid, { quality: 5, qualityEdited: true, opinionAt: third });
     expect(recomputeClimbStatsNow).toHaveBeenLastCalledWith(route.boardType, route.climbUuid, route.angle);
     expect(await read()).toMatchObject({ quality: 5, difficulty: 17 });
@@ -211,6 +228,89 @@ describe('one current opinion per climber, climb and angle', () => {
     const page = await syncQueries.syncClimbOpinions(undefined, { limit: 10 }, owner);
     expect(page.documents).toHaveLength(2);
     expect(page.documents).toMatchObject([{ climb_uuid: route.climbUuid }, { climb_uuid: route.climbUuid }]);
+  });
+
+  it.each(['write', 'read'])('keeps history and filters separate from later attempts in %s mode', async (mode) => {
+    vi.stubEnv('BOARDSESH_CLIMB_OPINIONS', mode);
+    const send = await save({ status: 'send' });
+    await save({ quality: 4, climbedAt: second });
+    const history = await tickQueries.ticks(undefined, { input: { boardType: route.boardType } }, owner);
+    expect(history).toMatchObject([
+      { effectiveQuality: 4 },
+      {
+        uuid: send.uuid,
+        quality: null,
+        effectiveQuality: null,
+        currentOpinion: mode === 'read' ? { quality: 4 } : null,
+      },
+    ]);
+    const visible = await db
+      .select({ uuid: boardseshTicks.uuid })
+      .from(boardseshTicks)
+      .where(and(eq(boardseshTicks.uuid, send.uuid), effectiveQualityAtLeastCondition(4)));
+    expect(visible).toEqual([]);
+  });
+
+  it.each(['return', 'new'])('keeps a later offline vote at a vacated angle on %s', async (action) => {
+    const old = await save({ quality: 2, difficulty: 17 });
+    await edit(old.uuid, { angle: 25, opinionAt: second });
+    expect(await read()).toMatchObject({
+      quality: null,
+      difficulty: null,
+      ratingUpdatedAt: second,
+      difficultyUpdatedAt: second,
+    });
+    const opinion = {
+      angle: 40,
+      quality: 5,
+      difficulty: 22,
+      qualityEdited: true,
+      difficultyEdited: true,
+      opinionAt: third,
+    };
+    if (action === 'return') {
+      await edit(old.uuid, opinion);
+    } else {
+      await save({ ...opinion, climbedAt: third });
+    }
+    expect(await read()).toMatchObject({
+      quality: 5,
+      difficulty: 22,
+      ratingUpdatedAt: third,
+      difficultyUpdatedAt: third,
+    });
+  });
+
+  it('requires a grade on a first spray send or angle move only while ungraded', async () => {
+    const [attempt] = await db
+      .insert(boardseshTicks)
+      .values({
+        ...route,
+        boardType: 'spray',
+        userId,
+        uuid: randomUUID(),
+        status: 'attempt',
+        attemptCount: 1,
+        climbedAt: first,
+      })
+      .returning();
+    const send = { ...attempt, status: 'send' as const };
+    const error = { extensions: { code: 'BAD_USER_INPUT', reason: 'SPRAY_CLIMB_GRADE_REQUIRED' } };
+    await expect(db.transaction((tx) => saveTickOpinion(tx, send, {}, attempt))).rejects.toMatchObject(error);
+    await expect(
+      db.transaction((tx) => saveTickOpinion(tx, send, { difficulty: 20, difficultyEdited: false })),
+    ).rejects.toMatchObject(error);
+    await db.transaction((tx) => saveTickOpinion(tx, attempt, { difficulty: 20, difficultyEdited: true }));
+    await db.transaction((tx) => saveTickOpinion(tx, send, {}, attempt));
+    await expect(db.transaction((tx) => saveTickOpinion(tx, { ...send, angle: 25 }, {}, send))).rejects.toMatchObject(
+      error,
+    );
+    await db.transaction((tx) =>
+      saveTickOpinion(tx, { ...send, angle: 25 }, { difficulty: 21, difficultyEdited: true }, send),
+    );
+    await db.update(boardseshTicks).set({ status: 'send' }).where(eq(boardseshTicks.uuid, send.uuid));
+    await db.transaction((tx) => saveTickOpinion(tx, send, { difficulty: null, difficultyEdited: true }, send));
+    await db.transaction((tx) => saveTickOpinion(tx, { ...send, uuid: randomUUID() }, {}));
   });
 
   it('never publishes legacy stars without a verified decision time', async () => {

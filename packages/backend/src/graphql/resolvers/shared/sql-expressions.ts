@@ -170,50 +170,50 @@ export const boardseshDifficultyExpr = sql<number | null>`COALESCE(
  */
 export const boardseshConfidenceExpr = dbSchema.boardClimbGrades.confidence;
 
-// A tick pulled from Kilter carries no per-tick quality, but the climber's own
-// star rating for that (climb, angle) may already live in board_climb_ratings
-// (kilter-sync writes it there, keyed by board_type/climb_uuid/angle/user_id;
-// the MoonBoard logbook import writes a rated attempt's stars there too).
-// Join on the tick's OWN user + raw climb_uuid so a public viewer sees the
-// tick owner's synced rating, and expose it as `effectiveQuality`
-// (COALESCE(quality, rating)) — the same raw-vs-effective split as
-// `difficulty`/`effectiveDifficulty`, so the per-tick `quality` stays the raw
-// user value for edit/optimistic flows. Ratings are already 1–5 native (DB
-// check constraint), so there's nothing to rescale. The unique index
-// `board_climb_ratings_user_climb_angle_idx` on exactly
-// (board_type, climb_uuid, angle, user_id) — declared in
-// packages/db/src/schema/boards/unified.ts — makes this a 1:1 left join that
-// never multiplies rows and is fully index-backed.
-//
-// Detached ratings are excluded. When Kilter sends a REMOVE for a rating,
-// kilter-sync soft-detaches the row (kilter_id NULL + kilter_detached_at
-// stamped) instead of deleting it, so the climber's own edits survive a
-// PowerSync snapshot re-delivery. But a rating the climber deleted upstream
-// must stop feeding effectiveQuality: unlike a tick, every field on this row
-// comes from the Kilter payload, and Kilter never sends another PUT for a
-// rating it has deleted — so without this predicate the stale star would show
-// on the ascent forever. A REMOVE-then-PUT redelivery re-adopts the row and
-// clears the marker, so a live rating is unaffected.
-//
-// A provider detach only hides that provider's field.
+// Historical rows can fall back to a synced provider rating, never to the
+// current stars from a different tick. Before cutover, unclocked rows are the
+// original provider data. A detach hides the fallback in every mode.
+function providerStars(ratings: typeof dbSchema.boardClimbRatings): SQL {
+  const fromKilter = and(eq(ratings.ratingOrigin, 'kilter_pull'), sql`${ratings.ratingUpdatedAt} IS NOT NULL`);
+  // Before #8719, MoonBoard kept attempt stars on the rating alone.
+  // Never lend them to a send or another day on the same problem.
+  const tick = dbSchema.boardseshTicks;
+  const moonAttempt = and(
+    eq(tick.boardType, 'moonboard'),
+    eq(tick.origin, 'moonboard_import'),
+    eq(tick.status, 'attempt'),
+  );
+  const fromMoon = and(
+    moonAttempt,
+    eq(ratings.ratingOrigin, 'moonboard_import'),
+    sql`${ratings.ratingUpdatedAt} = date_trunc('day', ${tick.climbedAt}) AT TIME ZONE 'UTC'`,
+  );
+  const legacy = !climbOpinionReadsEnabled()
+    ? and(
+        isNull(ratings.ratingOrigin),
+        isNull(ratings.ratingUpdatedAt),
+        or(eq(tick.boardType, 'kilter'), and(moonAttempt, sql`${ratings.createdAt}::date = ${tick.climbedAt}::date`)),
+      )
+    : undefined;
+  return and(isNull(ratings.kilterDetachedAt), or(fromKilter, fromMoon, legacy))!;
+}
+
 function tickRatingMatch(ratings: typeof dbSchema.boardClimbRatings): SQL {
   return and(
     eq(dbSchema.boardseshTicks.boardType, ratings.boardType),
     eq(dbSchema.boardseshTicks.climbUuid, ratings.climbUuid),
     eq(dbSchema.boardseshTicks.angle, ratings.angle),
     eq(dbSchema.boardseshTicks.userId, ratings.userId),
-    climbOpinionReadsEnabled()
-      ? sql`${ratings.ratingUpdatedAt} IS NOT NULL AND
-      (${ratings.kilterDetachedAt} IS NULL OR ${ratings.ratingOrigin} <> 'kilter_pull')`
-      : isNull(ratings.kilterDetachedAt),
+    providerStars(ratings),
   )!;
 }
 
 export const boardClimbRatingsJoinCondition = tickRatingMatch(dbSchema.boardClimbRatings);
 
-export const effectiveQualityExpr = sql<
-  number | null
->`COALESCE(${dbSchema.boardseshTicks.quality}, ${dbSchema.boardClimbRatings.rating})`;
+// The owner's logbook also joins non-provider votes for currentOpinion.
+// Keep the history projection safe even on this wider join.
+export const effectiveQualityExpr = sql<number | null>`COALESCE(${dbSchema.boardseshTicks.quality},
+  CASE WHEN ${providerStars(dbSchema.boardClimbRatings)} THEN ${dbSchema.boardClimbRatings.rating} END)`;
 
 // Predicate construction must not depend on a database connection or its mocks.
 const predicateBuilder = new QueryBuilder();

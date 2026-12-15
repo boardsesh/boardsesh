@@ -608,10 +608,12 @@ export const syncQueries = {
   ): Promise<SyncResult> => {
     const { userId, limit: lim } = prepareUserSync(ctx, cursor, limit);
     return runSyncPage({
-      selectList: sql`uuid, user_id, board_type, climb_uuid, climb_revision, angle, is_mirror, status,
-        attempt_count, quality, difficulty, is_benchmark, comment, climbed_at, session_id,
-        created_at, updated_at`,
-      fromClause: sql`boardsesh_ticks`,
+      // Use the same identity as the opinion pull, preserving the tick UUID for edits.
+      selectList: sql`uuid, user_id, board_type, COALESCE((SELECT canonical_uuid FROM board_climb_aliases a
+        WHERE a.board_type = t.board_type AND a.alias_uuid = t.climb_uuid), t.climb_uuid) AS climb_uuid,
+        climb_revision, angle, is_mirror, status, attempt_count, quality, difficulty,
+        is_benchmark, comment, climbed_at, session_id, created_at, updated_at`,
+      fromClause: sql`boardsesh_ticks t`,
       scope: sql`user_id = ${userId}`,
       updatedAtColumn: sql`updated_at`,
       seqColumn: sql`id`,
@@ -620,10 +622,7 @@ export const syncQueries = {
     });
   },
 
-  /**
-   * Pull playlists owned by the authenticated user (join playlist_ownership).
-   * Local PK = uuid. Seq = playlists.id.
-   */
+  // Owned playlists use uuid for the local key and playlists.id for the cursor.
   syncPlaylists: async (
     _: unknown,
     { cursor, limit }: { cursor?: SyncCursorInput | null; limit: number },

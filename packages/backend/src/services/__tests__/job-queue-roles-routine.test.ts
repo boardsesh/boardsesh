@@ -847,8 +847,8 @@ async function proveRoutineGrants({ full, ownerUrl }: Proof) {
       expect(await count(sql`SELECT count(*)::int AS count FROM gyms WHERE name = ${MOONBOARD_GYM}`)).toBe(1);
     }
 
-    // 5. The stats self-heal, as the maintenance login: a key a stopped worker
-    //    left pending, and a send whose recompute a deploy dropped.
+    // The restricted repair must also be able to aggregate current opinions.
+    vi.stubEnv('BOARDSESH_CLIMB_OPINIONS', 'read');
     await database.execute(sql`
       INSERT INTO climb_stats_recompute_pending (board_type, climb_uuid, angle, requested_at)
       VALUES ('kilter', ${HEAL_CLIMB}, 45, now() - interval '5 minutes'),
@@ -863,8 +863,6 @@ async function proveRoutineGrants({ full, ownerUrl }: Proof) {
       await count(sql`SELECT boardsesh_ascensionist_count::int AS count FROM board_climb_stats
                        WHERE board_type = 'kilter' AND climb_uuid = ${HEAL_CLIMB} AND angle = 40`),
     ).toBe(1);
-    // The spray key took its pinned community grade (#5971): the recompute read
-    // climb_community_status and board_difficulty_grades as the maintenance login.
     expect(
       await count(
         sql`SELECT count(*)::int AS count FROM climb_stats_recompute_pending WHERE climb_uuid = ${SPRAY_HEAL_CLIMB}`,
@@ -966,26 +964,26 @@ async function proveRoutineGrants({ full, ownerUrl }: Proof) {
     const routineDb = routine.boss.getDb();
     await expect(routineDb.executeSql('SELECT email FROM public.users LIMIT 1')).rejects.toThrow('permission denied');
     await expect(routineDb.executeSql('DELETE FROM public.gyms WHERE false')).rejects.toThrow('permission denied');
-    await expect(routineDb.executeSql('DELETE FROM public.board_climb_holds WHERE false')).rejects.toThrow(
-      'permission denied',
-    );
-    await expect(routineDb.executeSql('DELETE FROM public.board_difficulty_grades WHERE false')).rejects.toThrow(
-      'permission denied',
-    );
+    for (const table of ['board_climb_holds', 'board_difficulty_grades']) {
+      await expect(routineDb.executeSql(`DELETE FROM public.${table} WHERE false`)).rejects.toThrow(
+        'permission denied',
+      );
+    }
     await expect(
       routineDb.executeSql('UPDATE public.board_difficulty_grades SET difficulty = 1 WHERE false'),
     ).rejects.toThrow('permission denied');
     await expect(routineDb.executeSql('SELECT body FROM public.comments LIMIT 1')).rejects.toThrow('permission denied');
     const maintenanceDb = maintenance.boss.getDb();
-    await expect(maintenanceDb.executeSql('SELECT id FROM public.aurora_credentials LIMIT 1')).rejects.toThrow(
-      'permission denied',
-    );
-    await expect(maintenanceDb.executeSql('UPDATE public.board_climbs SET name = name WHERE false')).rejects.toThrow(
-      'permission denied',
-    );
-    await expect(maintenanceDb.executeSql('SELECT 1 FROM public.aurora_credentials LIMIT 1')).rejects.toThrow(
-      'permission denied',
-    );
+    for (const statement of [
+      'SELECT id FROM public.aurora_credentials LIMIT 1',
+      'SELECT 1 FROM public.aurora_credentials LIMIT 1',
+      'UPDATE public.board_climbs SET name = name WHERE false',
+      ...['user_id', 'comment', 'kilter_id'].map(
+        (column) => `SELECT ${column} FROM public.board_climb_ratings LIMIT 1`,
+      ),
+    ]) {
+      await expect(maintenanceDb.executeSql(statement)).rejects.toThrow('permission denied');
+    }
     await expect(maintenanceDb.executeSql('SELECT ticks FROM public.logbook_snapshot_chunks LIMIT 1')).rejects.toThrow(
       'permission denied',
     );
