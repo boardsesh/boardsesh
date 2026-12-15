@@ -15,6 +15,9 @@
     "types": ["node"]
   },
   "include": [
+    "mobile-store-crash-monitor.ts",
+    "lib/apple-*.ts",
+    "__tests__/apple-*.test.ts",
     "npm-release.ts",
     "publish-npm.mts",
     "lib/npm-release.ts",
