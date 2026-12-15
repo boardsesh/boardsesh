@@ -33,7 +33,7 @@ void test('live publication needs an explicit digest, a complete baseline and on
 void test('daily mode writes a lower ID once, ignores old holes, and can recover after commit', { skip }, async () => {
   const hole = { ...example, id: 888888, moves: 's~K1~|r~D9~|e~I18~' };
   await exercise([example], [example, hole], [example, hole, second], async ({ db, run }) => {
-    assert.equal(MOONBOARD_CATALOG_DAILY_VERSION, 2);
+    assert.equal(MOONBOARD_CATALOG_DAILY_VERSION, 3);
     const dry = await run();
     assert.equal(dry.outcome, 'completed', dry.report.error);
     assert.match(dry.daily!.digest, /^[0-9a-f]{64}$/);
@@ -120,6 +120,8 @@ void test('only explicit withdrawal of every owner may unlist a climb', { skip }
     const shared = await run();
     assert.equal(shared.outcome, 'completed', shared.report.error);
     assert.deepEqual(shared.daily!.written, none);
+    assert.deepEqual(shared.daily!.changedProblemIds, [example.id]);
+    assert.deepEqual(shared.daily!.unlistings, []);
     files.save(files.catalogDir, [gone]);
     const absent = await run();
     assert.equal(absent.outcome, 'completed', absent.report.error);
@@ -128,14 +130,21 @@ void test('only explicit withdrawal of every owner may unlist a climb', { skip }
     assert.equal((await run(absent.daily!.digest)).outcome, 'failed');
     files.save(files.catalogDir, [gone, { ...twin, dateDeleted: gone.dateDeleted }]);
     const both = await run();
+    assert.deepEqual(both.daily!.changedProblemIds, [example.id, twin.id]);
+    assert.deepEqual(both.daily!.unlistings, [
+      { climbUuid: catalogClimbUuid(example), problemIds: [example.id, twin.id] },
+    ]);
     const live = await run(both.daily!.digest);
+    assert.deepEqual(live.daily!.unlistings, both.daily!.unlistings);
     assert.deepEqual(live.daily!.written, { ...none, unlisted: 1 });
     assert.deepEqual(live.daily!.unlistedClimbUuids, [catalogClimbUuid(example)]);
     const rows = await db`SELECT uuid,is_listed FROM board_climbs`;
     assert.equal(rows.length, 2);
     assert.equal(rows.find((r) => r.uuid === catalogClimbUuid(example))!.is_listed, false);
     assert.equal(rows.find((r) => r.uuid === catalogClimbUuid(second))!.is_listed, true);
-    assert.deepEqual((await run()).daily!.written, none);
+    const replay = await run();
+    assert.deepEqual(replay.daily!.written, none);
+    assert.deepEqual(replay.daily!.unlistings, []);
   });
 });
 
@@ -194,6 +203,7 @@ void test('a legacy canonical self alias is not another live problem', { skip },
     assert.equal(live.outcome, 'completed', live.report.error);
     assert.equal(live.daily!.written.unlisted, 1);
     assert.deepEqual(live.daily!.unlistedClimbUuids, ['legacy']);
+    assert.deepEqual(live.daily!.unlistings, [{ climbUuid: 'legacy', problemIds: [example.id] }]);
     assert.equal((await db`SELECT is_listed FROM board_climbs WHERE uuid='legacy'`)[0].is_listed, false);
   });
 });

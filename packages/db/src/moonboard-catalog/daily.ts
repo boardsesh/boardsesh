@@ -39,6 +39,9 @@ export type DailyCatalogResult = {
   affectedClimbUuids: string[];
   targets: DailyCatalogTarget[];
   unlistedClimbUuids: string[];
+  /** Source edits and actual unlistings for the private, digest-bound operator review. */
+  changedProblemIds: number[];
+  unlistings: { climbUuid: string; problemIds: number[] }[];
   /** Possible co-owners missing from this setup. Never publish or advance on a nonzero count. */
   unresolvedWithdrawals: number;
 };
@@ -220,6 +223,7 @@ export function dailySelection(
   const affected = new Set<string>();
   const questionableGrades = new Map<string, MoonBoardCatalogProblem>();
   const withdrawnKeys = new Set<string>();
+  const withdrawnOwners = new Map<string, number[]>();
   const unresolved = new Set(current.problems);
   const targets: Omit<DailyCatalogTarget, 'displayDifficulty'>[] = [];
   const observe: Partial<StageCatalogBatchArgs> = {
@@ -274,6 +278,11 @@ export function dailySelection(
             throw new Error(`Broken daily withdrawal identity for problem ${problem.id}`);
           }
         }
+      }
+      for (const uuid of owned) {
+        const ids = withdrawnOwners.get(uuid) ?? [];
+        ids.push(problem.id);
+        withdrawnOwners.set(uuid, ids);
       }
       if (!changed.has(problem.id)) {
         return;
@@ -355,6 +364,8 @@ export function dailySelection(
       statsOnly,
       targets: verificationTargets,
       sourceDigest,
+      changedProblemIds: [...changed].sort((a, b) => a - b),
+      withdrawnOwners,
       unresolvedWithdrawals: blocked.size,
     };
   }

@@ -22,7 +22,8 @@ export async function writeDailyBoard(
   if (unresolvedWithdrawals && expectedDigest !== undefined) {
     throw new Error('Cannot publish a daily setup with unresolved withdrawals');
   }
-  const { affectedClimbUuids, statsOnly } = selection;
+  const { affectedClimbUuids, statsOnly, changedProblemIds, withdrawnOwners } = selection;
+  const unlistings: DailyCatalogResult['unlistings'] = [];
   const unlistedClimbUuids = staging.withdrawnClimbUuids;
   const keys = [...affectedClimbUuids, ...unlistedClimbUuids].sort();
   const digest = createHash('sha256').update(sourceDigest);
@@ -55,6 +56,15 @@ export async function writeDailyBoard(
         (!row.listed && !unlisted.has(row.uuid))
       ) {
         throw new Error('Daily catalog encountered an unexpected climb owner or layout');
+      }
+      // Same predicate as the UPDATE, with the row locked until commit.
+      // An already hidden row still needs verification but is not a new edit.
+      if (unlisted.has(row.uuid) && row.listed !== false) {
+        const problemIds = withdrawnOwners.get(row.uuid);
+        if (!problemIds?.length) {
+          throw new Error('Missing daily withdrawal evidence');
+        }
+        unlistings.push({ climbUuid: row.uuid, problemIds: problemIds.sort((a, b) => a - b) });
       }
     }
     digest.update(JSON.stringify(existing));
@@ -89,9 +99,21 @@ export async function writeDailyBoard(
   }
   const written = { climbs: 0, stats: 0, aliases: 0, holds: 0, unlisted: 0 };
   written.unlisted = await writeCatalogBoard(tx, staging, written);
-  const result = digest.update(JSON.stringify(written)).digest('hex');
+  if (written.unlisted !== unlistings.length) {
+    throw new Error('Daily unlisting count does not match the locked review');
+  }
+  const result = digest.update(JSON.stringify([written, changedProblemIds, unlistings])).digest('hex');
   if (expectedDigest !== undefined && result !== expectedDigest) {
     throw new Error('Daily changes differ from rehearsal. Rehearse this setup again.');
   }
-  return { digest: result, written, targets, affectedClimbUuids, unlistedClimbUuids, unresolvedWithdrawals };
+  return {
+    digest: result,
+    written,
+    targets,
+    affectedClimbUuids,
+    unlistedClimbUuids,
+    changedProblemIds,
+    unlistings,
+    unresolvedWithdrawals,
+  };
 }

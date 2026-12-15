@@ -307,7 +307,11 @@ if (!report.dryRun && insertedClimbUuids.length > 0) {
 
 ### Daily catalog comparison
 
-Use the packaged library with `MOONBOARD_CATALOG_DAILY_VERSION === 2`. Check
+Use the packaged library with `MOONBOARD_CATALOG_DAILY_VERSION === 3`. The daily result includes
+`changedProblemIds` and the actual `unlistings` with their owning problem IDs.
+The digest covers both lists. Keep the details in the private review file and
+log only counts. `unlistedClimbUuids` also includes hidden rows that need
+verification on replay. Check
 that export before passing daily options. Older packages ignore unknown options
 and would run the ordinary import.
 
