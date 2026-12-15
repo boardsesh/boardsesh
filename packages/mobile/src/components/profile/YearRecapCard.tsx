@@ -18,10 +18,9 @@ export type YearRecapCardProps = {
  * closes for the year.
  */
 export const YearRecapCard = memo(function YearRecapCard({ promo, onPlay, onImport, onDismiss }: YearRecapCardProps) {
-  const { t, count } = useProfileFormat();
+  const { t } = useProfileFormat();
   const { year } = promo;
   const dismiss = useCallback(() => onDismiss(year), [onDismiss, year]);
-  const play = useCallback(() => onPlay(year), [onPlay, year]);
 
   if (promo.kind === 'import') {
     return (
@@ -41,12 +40,42 @@ export const YearRecapCard = memo(function YearRecapCard({ promo, onPlay, onImpo
     );
   }
   return (
+    <YearRecapPlayCard
+      year={year}
+      sends={promo.sends}
+      climbingDays={promo.climbingDays}
+      onPlay={onPlay}
+      onDismiss={onDismiss}
+    />
+  );
+});
+
+export type YearRecapPlayCardProps = {
+  year: number;
+  sends: number;
+  climbingDays: number;
+  onPlay: (year: number) => void;
+  onDismiss: (year: number) => void;
+};
+
+/** The card for a year with a story, the same on the Profile and on Home: its sends, its days, Play. */
+export const YearRecapPlayCard = memo(function YearRecapPlayCard({
+  year,
+  sends,
+  climbingDays,
+  onPlay,
+  onDismiss,
+}: YearRecapPlayCardProps) {
+  const { t, count } = useProfileFormat();
+  const play = useCallback(() => onPlay(year), [onPlay, year]);
+  const dismiss = useCallback(() => onDismiss(year), [onDismiss, year]);
+  return (
     <ProfileInviteCard
       icon="calendar"
       title={t('mobile.profileSummary.yearRecap.promoTitle', { year })}
       body={t('mobile.profileSummary.yearRecap.promoBody', {
-        sends: count('sends', promo.sends),
-        days: count('days', promo.climbingDays),
+        sends: count('sends', sends),
+        days: count('days', climbingDays),
       })}
       actionLabel={t('mobile.profileSummary.yearRecap.promoAction')}
       onAction={play}

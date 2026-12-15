@@ -1,6 +1,6 @@
 // The "Bring your logbook" card in Home's notices: while a logbook copies, and
-// once it lands until its replay is seen. Draws what it is given; the container
-// (HomeLogbookImportCard) picks the state.
+// once it lands until its replay is seen. Draws what it is given; the state is
+// picked by `useHomeLogbookImportNotice` and formatted by HomeLogbookImportCard.
 import { memo, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';

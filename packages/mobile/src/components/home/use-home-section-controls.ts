@@ -8,12 +8,14 @@ import {
   isFocusedHomeLayout,
   useHomeSectionLayout,
   type HomeCustomizeRowId,
+  type HomeNoticeRowId,
   type HomeSectionId,
 } from '../../lib/home-sections';
 import { canMoveSection, type SectionMoveDirection } from '../../lib/section-layout';
 import { hapticSelection } from '../../lib/haptics';
 import { trackSettingChanged } from '../../lib/settings-analytics';
 import { useLogbookImportOnboardingEnabled } from '../../lib/logbook-import/logbook-import-flag';
+import { useProfileSummaryEnabled } from '../../providers/feature-flags-provider';
 import { useSetting } from '../../settings';
 import type { SectionLayoutRowModel } from '../section-layout/SectionLayoutList';
 
@@ -21,7 +23,11 @@ import type { SectionLayoutRowModel } from '../section-layout/SectionLayoutList'
 // sheet and from Settings › Home alike. Values are section ids or preset
 // names, never labels.
 const ANALYTICS_PAGE = 'homeScreen';
-const LOGBOOK_IMPORT_ROW = 'logbookImport';
+
+/** Home's notices have a switch and no place to move to. */
+function isNoticeRow(rowId: HomeCustomizeRowId): rowId is HomeNoticeRowId {
+  return rowId === 'logbookImport' || rowId === 'yearRecap';
+}
 
 /** Labels, rows and actions shared by the Customize Home sheet and Settings › Home. */
 export function useHomeSectionControls() {
@@ -31,6 +37,10 @@ export function useHomeSectionControls() {
   const [logbookImportShown, setLogbookImportShown] = useSetting('homeLogbookImportCardShown');
   const logbookImportLabel = t('mobile.settings.homeSections.sections.logbookImport');
   const logbookImportDescription = t('mobile.settings.homeSections.descriptions.logbookImport');
+  const yearRecapOffered = useProfileSummaryEnabled();
+  const [yearRecapShown, setYearRecapShown] = useSetting('homeYearRecapCardShown');
+  const yearRecapLabel = t('mobile.settings.homeSections.sections.yearRecap');
+  const yearRecapDescription = t('mobile.settings.homeSections.descriptions.yearRecap');
   const customizeLabel = t('mobile.settings.homeSections.customize');
   const description = t('mobile.settings.homeSections.description');
   const footer = t('mobile.settings.homeSections.footer');
@@ -87,24 +97,37 @@ export function useHomeSectionControls() {
       visible: layout.visible[id],
       movable: id !== HOME_SECTIONS.lockedLast,
     }));
-    if (!logbookImportOffered) {
-      return sectionRows;
+    // The notices first, where they draw on Home, in the order they win its one slot.
+    const noticeRows: SectionLayoutRowModel<HomeCustomizeRowId>[] = [];
+    if (logbookImportOffered) {
+      noticeRows.push({
+        id: 'logbookImport',
+        label: logbookImportLabel,
+        description: logbookImportDescription,
+        visible: logbookImportShown,
+        movable: false,
+      });
     }
-    // First, where the card draws on Home.
-    const logbookImportRow = {
-      id: LOGBOOK_IMPORT_ROW,
-      label: logbookImportLabel,
-      description: logbookImportDescription,
-      visible: logbookImportShown,
-      movable: false,
-    } as const;
-    return [logbookImportRow, ...sectionRows];
+    if (yearRecapOffered) {
+      noticeRows.push({
+        id: 'yearRecap',
+        label: yearRecapLabel,
+        description: yearRecapDescription,
+        visible: yearRecapShown,
+        movable: false,
+      });
+    }
+    return [...noticeRows, ...sectionRows];
   }, [
     layout,
     logbookImportOffered,
     logbookImportShown,
     logbookImportLabel,
     logbookImportDescription,
+    yearRecapOffered,
+    yearRecapShown,
+    yearRecapLabel,
+    yearRecapDescription,
     weekLabel,
     boardLabel,
     sessionLabel,
@@ -128,21 +151,20 @@ export function useHomeSectionControls() {
   const onVisibleChange = useCallback(
     (rowId: HomeCustomizeRowId, visible: boolean) => {
       trackSettingChanged(ANALYTICS_PAGE, rowId, visible);
-      if (rowId === LOGBOOK_IMPORT_ROW) {
+      if (rowId === 'logbookImport') {
         setLogbookImportShown(visible);
-        return;
+      } else if (rowId === 'yearRecap') {
+        setYearRecapShown(visible);
+      } else {
+        homeSectionsStore.setVisible(rowId, visible);
       }
-      homeSectionsStore.setVisible(rowId, visible);
     },
-    [setLogbookImportShown],
+    [setLogbookImportShown, setYearRecapShown],
   );
   // False when the section cannot go that way, so the list neither buzzes nor
   // announces a move that did not happen.
   const onMove = useCallback((sectionId: HomeCustomizeRowId, direction: SectionMoveDirection): boolean => {
-    if (
-      sectionId === LOGBOOK_IMPORT_ROW ||
-      !canMoveSection(HOME_SECTIONS, homeSectionsStore.getLayout(), sectionId, direction)
-    ) {
+    if (isNoticeRow(sectionId) || !canMoveSection(HOME_SECTIONS, homeSectionsStore.getLayout(), sectionId, direction)) {
       return false;
     }
     trackSettingChanged(ANALYTICS_PAGE, direction === -1 ? 'moveUp' : 'moveDown', sectionId);
@@ -152,9 +174,18 @@ export function useHomeSectionControls() {
 
   const canShowAll = rows.some((row) => !row.visible);
   const canApplyFocused = !isFocusedHomeLayout(layout);
-  // The card's switch is on by default, so a hidden card is a change to restore.
+  // A notice's switch is on by default, so a hidden notice is a change to restore.
   const logbookImportHidden = logbookImportOffered && !logbookImportShown;
-  const canRestoreDefaults = !isDefaultHomeLayout(layout) || logbookImportHidden;
+  const yearRecapHidden = yearRecapOffered && !yearRecapShown;
+  const canRestoreDefaults = !isDefaultHomeLayout(layout) || logbookImportHidden || yearRecapHidden;
+  const showHiddenNotices = useCallback(() => {
+    if (logbookImportHidden) {
+      setLogbookImportShown(true);
+    }
+    if (yearRecapHidden) {
+      setYearRecapShown(true);
+    }
+  }, [logbookImportHidden, setLogbookImportShown, yearRecapHidden, setYearRecapShown]);
   const showAll = useCallback(() => {
     if (!canShowAll) {
       return;
@@ -162,10 +193,8 @@ export function useHomeSectionControls() {
     hapticSelection();
     trackSettingChanged(ANALYTICS_PAGE, 'preset', 'showAll');
     homeSectionsStore.setAllVisible(true);
-    if (logbookImportHidden) {
-      setLogbookImportShown(true);
-    }
-  }, [canShowAll, logbookImportHidden, setLogbookImportShown]);
+    showHiddenNotices();
+  }, [canShowAll, showHiddenNotices]);
   const applyFocused = useCallback(() => {
     if (!canApplyFocused) {
       return;
@@ -181,10 +210,8 @@ export function useHomeSectionControls() {
     hapticSelection();
     trackSettingChanged(ANALYTICS_PAGE, 'preset', 'default');
     homeSectionsStore.restoreDefaults();
-    if (logbookImportHidden) {
-      setLogbookImportShown(true);
-    }
-  }, [canRestoreDefaults, logbookImportHidden, setLogbookImportShown]);
+    showHiddenNotices();
+  }, [canRestoreDefaults, showHiddenNotices]);
 
   return {
     customizeLabel,
