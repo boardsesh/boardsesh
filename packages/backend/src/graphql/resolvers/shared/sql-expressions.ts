@@ -176,17 +176,14 @@ export const boardseshConfidenceExpr = dbSchema.boardClimbGrades.confidence;
 function providerStars(ratings: typeof dbSchema.boardClimbRatings): SQL {
   const fromKilter = and(eq(ratings.ratingOrigin, 'kilter_pull'), sql`${ratings.ratingUpdatedAt} IS NOT NULL`);
   // Before #8719, MoonBoard kept attempt stars on the rating alone.
-  // Never lend them to a send or another day on the same problem.
+  // Only unclocked legacy rows can provide this fallback. New imports keep
+  // the raw attempt stars on the tick. A send on the same day must never
+  // supply them, even if it wins the current opinion.
   const tick = dbSchema.boardseshTicks;
   const moonAttempt = and(
     eq(tick.boardType, 'moonboard'),
     eq(tick.origin, 'moonboard_import'),
     eq(tick.status, 'attempt'),
-  );
-  const fromMoon = and(
-    moonAttempt,
-    eq(ratings.ratingOrigin, 'moonboard_import'),
-    sql`${ratings.ratingUpdatedAt} = date_trunc('day', ${tick.climbedAt}) AT TIME ZONE 'UTC'`,
   );
   const legacy = !climbOpinionReadsEnabled()
     ? and(
@@ -195,7 +192,7 @@ function providerStars(ratings: typeof dbSchema.boardClimbRatings): SQL {
         or(eq(tick.boardType, 'kilter'), and(moonAttempt, sql`${ratings.createdAt}::date = ${tick.climbedAt}::date`)),
       )
     : undefined;
-  return and(isNull(ratings.kilterDetachedAt), or(fromKilter, fromMoon, legacy))!;
+  return and(isNull(ratings.kilterDetachedAt), or(fromKilter, legacy))!;
 }
 
 function tickRatingMatch(ratings: typeof dbSchema.boardClimbRatings): SQL {

@@ -1,6 +1,7 @@
 import { and, eq, isNull, lt, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
-import { climbOpinionWritesEnabled } from '../queries/climb-opinion-rollout.js';
+import type { MoonLogRow } from './types.js';
+import type { NewBoardClimbRating } from '../schema/boards/unified.js';
 import { buildClimbOpinionValues, climbOpinionConflict } from '../queries/climb-opinions/index.js';
 import { boardClimbRatings } from '../schema/boards/unified.js';
 
@@ -20,8 +21,7 @@ export type AttemptRating = {
 };
 
 /**
- * Opinion writers compare each entry's verified calendar day against the
- * current stars or withdrawal. In legacy mode the following rules apply.
+ * Legacy mode only, before opinion writes are enabled.
  *
  * Keep the stars of rated attempts as the climber's rating of that climb and
  * angle in `board_climb_ratings`, since a Boardsesh attempt tick carries none.
@@ -67,30 +67,6 @@ export async function keepAttemptRatings(
   // a snapshot may carry 10,000 entries. Every chunk runs in the caller's transaction.
   for (let start = 0; start < unique.length; start += RATINGS_PER_INSERT) {
     const chunk = unique.slice(start, start + RATINGS_PER_INSERT);
-    if (climbOpinionWritesEnabled()) {
-      const votes = chunk
-        .map(({ canonical, angle, rating, climbedAt }) =>
-          buildClimbOpinionValues({
-            userId,
-            boardType: 'moonboard',
-            climbUuid: canonical,
-            angle,
-            rating,
-            origin: 'moonboard_import',
-            decidedAt: new Date(climbedAt.slice(0, 10)),
-          }),
-        )
-        .filter((vote) => vote.ratingUpdatedAt);
-      if (votes.length) {
-        const accepted = await db
-          .insert(boardClimbRatings)
-          .values(votes)
-          .onConflictDoUpdate(climbOpinionConflict())
-          .returning({ id: boardClimbRatings.id });
-        written += accepted.length;
-      }
-      continue;
-    }
     const writtenRows = await db
       .insert(boardClimbRatings)
       .values(
@@ -126,4 +102,80 @@ export async function keepAttemptRatings(
     written += writtenRows.length;
   }
   return { written, alreadyRated: ratings.length - written };
+}
+
+// Resolve the entire accepted snapshot before writing. A claim leaves the
+// raw native tick unchanged. Its incoming personal fields still participate
+// using the provider's day, never the stored tick's precise native time.
+export async function mergeLogbookOpinions(
+  db: DrizzleDb,
+  userId: string,
+  entries: readonly { row: MoonLogRow; canonical: string; tickUuid: string }[],
+  attemptRatings: ReadonlyMap<string, number>,
+) {
+  const decisions = new Map<string, NewBoardClimbRating>();
+  const attemptWinners = new Set<string>();
+  let attempts = 0;
+  for (const { row, canonical } of [...entries].sort((left, right) => {
+    if (left.row.climbedAt !== right.row.climbedAt) {
+      return left.row.climbedAt < right.row.climbedAt ? -1 : 1;
+    }
+    return left.tickUuid.localeCompare(right.tickUuid);
+  })) {
+    const attempt = attemptRatings.get(row.entryId);
+    if (attempt !== undefined) {
+      attempts++;
+    }
+    const vote = buildClimbOpinionValues({
+      userId,
+      boardType: 'moonboard',
+      climbUuid: canonical,
+      angle: row.angle,
+      origin: 'moonboard_import',
+      rating: attempt ?? row.quality ?? undefined,
+      difficulty: row.difficulty ?? undefined,
+      status: row.status,
+      decidedAt: new Date(row.climbedAt.slice(0, 10)),
+    });
+    if (!vote.ratingUpdatedAt && !vote.difficultyUpdatedAt) {
+      continue;
+    }
+    const key = JSON.stringify([canonical, row.angle]);
+    if (vote.ratingUpdatedAt) {
+      if (attempt !== undefined) {
+        attemptWinners.add(key);
+      } else {
+        attemptWinners.delete(key);
+      }
+    }
+    decisions.set(key, { ...decisions.get(key), ...vote });
+  }
+  const votes = [...decisions.values()];
+  let written = 0;
+  for (let start = 0; start < votes.length; start += RATINGS_PER_INSERT) {
+    const changed = await db
+      .insert(boardClimbRatings)
+      .values(votes.slice(start, start + RATINGS_PER_INSERT))
+      .onConflictDoUpdate(climbOpinionConflict())
+      .returning({
+        climb: boardClimbRatings.climbUuid,
+        angle: boardClimbRatings.angle,
+        origin: boardClimbRatings.ratingOrigin,
+        date: boardClimbRatings.ratingUpdatedAt,
+        rating: boardClimbRatings.rating,
+      });
+    for (const { climb, angle, origin, date, rating } of changed) {
+      const key = JSON.stringify([climb, angle]);
+      const winner = decisions.get(key);
+      if (
+        attemptWinners.has(key) &&
+        origin === 'moonboard_import' &&
+        date?.getTime() === winner?.ratingUpdatedAt?.getTime() &&
+        rating === winner?.rating
+      ) {
+        written++;
+      }
+    }
+  }
+  return { written, alreadyRated: attempts - written };
 }
