@@ -141,3 +141,20 @@ dbTest('opinion writes date attempts by day and protect a later native choice on
     }
   }
 });
+
+dbTest('managed attempts and sends on the same day choose one star winner by tick UUID', async () => {
+  const previous = process.env.BOARDSESH_CLIMB_OPINIONS;
+  process.env.BOARDSESH_CLIMB_OPINIONS = 'write';
+  try {
+    await importRecording([project(2, 1), sourceRow(1, { userRating: 5 }), project(3, 4)]);
+    const [winner] = await sql!`SELECT quality FROM boardsesh_ticks ORDER BY uuid DESC LIMIT 1`;
+    assert.equal((await ratings())[0].rating, winner.quality);
+    assert.equal((await tickRows()).length, 3);
+  } finally {
+    if (previous === undefined) {
+      delete process.env.BOARDSESH_CLIMB_OPINIONS;
+    } else {
+      process.env.BOARDSESH_CLIMB_OPINIONS = previous;
+    }
+  }
+});
