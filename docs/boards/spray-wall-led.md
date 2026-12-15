@@ -442,12 +442,19 @@ reset is different: on the replacement's first publish, the server copies the
 source's controller settings, physical holes, LED positions, strips, pairs, cable
 and durable nut links. If both photos have matching wall-corner calibration,
 these normalized positions carry over directly. Otherwise LED setup opens with
-the previous layout ready to align to the new photo; route lighting waits for
-the owner to save that alignment. Hold IDs are new, so safely convertible legacy
+the previous layout ready to align to the new photo. Route lighting waits for
+the owner to save that alignment. Reversing the corner order between photos
+also requires review. When only the grid corners move during review, the same
+projection moves the edited holes, LED positions, strip endpoints and manual
+nut links together. The cable, skips, pairs and physical LED indices stay
+intact. Changing the grid dimensions or LED pattern still uses the normal
+grid expansion or rebuild flow. Hold IDs are new, so safely convertible legacy
 hold links become nut links and the remaining old hold links are not copied.
-The archived wall keeps its setup, and an explicitly configured replacement is
-never overwritten. Layout
-data is saved separately from the WLED connection settings, so neither editor can
+LED saves and reset publication take the same wall lock. A save is either
+included in the copy or refused once the source has been archived. An
+explicitly configured replacement is never overwritten.
+
+Layout data is saved separately from the WLED connection settings, so neither editor can
 overwrite the other. LED and cable work is written as each step from LED positions
 onward closes, so a killed app keeps it. Earlier steps wait until the holes are confirmed, and unsaved changes are
 protected on leaving the flow. Rebuilding LEDs asks first when it would replace

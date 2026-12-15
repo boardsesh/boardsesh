@@ -148,7 +148,7 @@ export function readTnutWiring(candidate: unknown, leds: LedPosition[]): TnutWir
     ...(candidate.initialSkip !== undefined ? { initialSkip: candidate.initialSkip as number } : {}),
   };
 }
-function wallFrame(layout: TnutLayout) {
+export function wallFrame(layout: Pick<TnutLayout, 'corners'>) {
   const { topLeft, topRight, bottomRight, bottomLeft } = layout.corners;
   if (!isValidTnutCorners(layout.corners)) {
     return null;

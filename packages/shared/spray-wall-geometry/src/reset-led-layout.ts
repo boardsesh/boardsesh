@@ -1,4 +1,4 @@
-import { isSolvableAnchorQuad, type Homography, type ReferenceSize } from './homography';
+import { isSolvableAnchorQuad, quadDoubleArea, type Homography, type Quad, type ReferenceSize } from './homography';
 import type { CanonicalSprayHold } from './hold-projection';
 import { migrateHoldLedLinksToTnuts } from './hold-led-mapping';
 import { migrateTnutLayoutColumns, readTnutLayout, type TnutLayout } from './tnut-layout';
@@ -16,7 +16,8 @@ export function sprayLedCalibrationKey(frame: ReferenceSize, homography: Homogra
   return JSON.stringify([frame.width, frame.height, homography]);
 }
 
-function isCalibrated({ frame, homography, anchors }: LedCalibration): boolean {
+function isCalibrated(calibration: LedCalibration): calibration is LedCalibration & { anchors: Quad } {
+  const { frame, homography, anchors } = calibration;
   return (
     Number.isFinite(frame.width) &&
     Number.isFinite(frame.height) &&
@@ -46,12 +47,16 @@ export function carryResetLedLayout(
 
   const matchesSource = layout.photoKey === sprayLedCalibrationKey(source.frame, source.homography);
   const migrated = matchesSource ? migrateHoldLedLinksToTnuts(layout, source.frame, sourceHolds) : layout;
+  // Both anchor orders are solvable. Changing winding mirrors the wall, so
+  // those frames need the same alignment review as an uncalibrated photo.
+  const aligned =
+    matchesSource &&
+    isCalibrated(source) &&
+    isCalibrated(target) &&
+    Math.sign(quadDoubleArea(source.anchors)) === Math.sign(quadDoubleArea(target.anchors));
   return {
     ...stored,
-    photoKey:
-      matchesSource && isCalibrated(source) && isCalibrated(target)
-        ? sprayLedCalibrationKey(target.frame, target.homography)
-        : SPRAY_LED_RESET_REVIEW_KEY,
+    photoKey: aligned ? sprayLedCalibrationKey(target.frame, target.homography) : SPRAY_LED_RESET_REVIEW_KEY,
     // Any remaining legacy override refers to a hold on the archived wall.
     // The durable nut roles, including safely migrated legacy roles, survive.
     holdLeds: [],

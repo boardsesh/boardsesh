@@ -185,3 +185,4 @@ export {
   sprayLedLayoutForPhoto,
   SPRAY_LED_RESET_REVIEW_KEY,
 } from './reset-led-layout';
+export { realignResetLedLayout } from './reset-led-alignment';
