@@ -55,6 +55,35 @@ export function terminalCanonicalUuid(alias: string, byAlias: ReadonlyMap<string
   return undefined;
 }
 
+/**
+ * The alias a logbook row or list item reaches its catalogue climb through.
+ * `canonical` is undefined only when the problem id's alias chain loops.
+ */
+export type CatalogueAliasMatch = { canonical: string | undefined; viaAngleAlias: boolean };
+
+/**
+ * Follow the problem id's alias to its canonical climb. An older catalogue
+ * climb has no id alias, only one per graded angle: then the alias for this
+ * `angle`, and never another angle's, is followed instead. A per-angle chain
+ * that loops counts as no alias. The caller still checks the climb exists on
+ * the layout with statistics at the angle.
+ */
+export function resolveCatalogueAlias(
+  problem: { id: number; angle: number | undefined },
+  byAlias: ReadonlyMap<string, string>,
+): CatalogueAliasMatch | undefined {
+  const idAlias = catalogClimbUuid(problem);
+  if (byAlias.has(idAlias)) {
+    return { canonical: terminalCanonicalUuid(idAlias, byAlias), viaAngleAlias: false };
+  }
+  if (problem.angle === undefined) {
+    return undefined;
+  }
+  const angleAlias = legacyCatalogClimbUuid({ id: problem.id, angle: problem.angle });
+  const canonical = byAlias.has(angleAlias) ? terminalCanonicalUuid(angleAlias, byAlias) : undefined;
+  return canonical ? { canonical, viaAngleAlias: true } : undefined;
+}
+
 const difficulties = new Map<string, number>(
   MOONBOARD_GRADES.map((grade) => [grade.value.toUpperCase(), grade.difficultyId]),
 );

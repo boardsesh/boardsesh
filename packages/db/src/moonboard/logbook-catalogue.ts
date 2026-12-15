@@ -1,5 +1,5 @@
 import type postgres from 'postgres';
-import { catalogClimbUuid, HOLDSETUP_TO_LAYOUT, legacyCatalogClimbUuid, terminalCanonicalUuid } from './identity.js';
+import { HOLDSETUP_TO_LAYOUT, resolveCatalogueAlias } from './identity.js';
 import { MoonBoardLogbookNeedsAttention } from './errors.js';
 import type { MoonLogRow } from './types.js';
 
@@ -40,24 +40,19 @@ export async function resolveCatalogueClimbs(
   // Ordinals in `joined` placed through the per-angle alias.
   const perAngle = new Set<number>();
   for (const row of pending) {
-    const alias = catalogClimbUuid({ id: row.problemId });
-    if (byAlias.has(alias)) {
-      const canonical = terminalCanonicalUuid(alias, byAlias);
-      if (!canonical) {
-        throw new MoonBoardLogbookNeedsAttention('A catalogue alias chain does not end');
-      }
-      joined.push({ row, canonical });
-      continue;
-    }
-    const legacy = legacyCatalogClimbUuid({ id: row.problemId, angle: row.angle });
-    const canonical = byAlias.has(legacy) ? terminalCanonicalUuid(legacy, byAlias) : undefined;
-    if (!canonical) {
+    const match = resolveCatalogueAlias({ id: row.problemId, angle: row.angle }, byAlias);
+    if (!match) {
       unresolved.add(row.problemId);
       waiting.push({ row });
       continue;
     }
-    perAngle.add(joined.length);
-    joined.push({ row, canonical });
+    if (!match.canonical) {
+      throw new MoonBoardLogbookNeedsAttention('A catalogue alias chain does not end');
+    }
+    if (match.viaAngleAlias) {
+      perAngle.add(joined.length);
+    }
+    joined.push({ row, canonical: match.canonical });
   }
   let resolved = joined;
   if (joined.length) {

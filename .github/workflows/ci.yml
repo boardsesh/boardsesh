@@ -1398,6 +1398,7 @@ jobs:
             packages/db/src/moonboard/__tests__/logbook-legacy-alias.test.ts \
             packages/db/src/moonboard/__tests__/logbook-matching.test.ts \
             packages/db/src/moonboard/__tests__/lists.test.ts \
+            packages/db/src/moonboard/__tests__/lists-legacy-alias.test.ts \
             packages/db/src/moonboard/__tests__/migration.test.ts \
             packages/db/src/moonboard/__tests__/dedup-alias-repair.test.ts \
             packages/db/src/moonboard/__tests__/requests.test.ts \
