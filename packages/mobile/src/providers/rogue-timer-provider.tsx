@@ -10,9 +10,9 @@
 //  2. Only the climber *driving the wall* touches the timer. In a gym several
 //     people may have the same board saved with the same paired timer; if each
 //     of them drove it they'd stomp on each other. So the timer is only
-//     connected while this phone holds the board's Bluetooth link
-//     (`canDriveGymTimer` in lib/session-timer/driver-rule.ts — the lightbulb is
-//     on). When the board disconnects, we drop the timer too.
+//     connected while this phone holds the board's Bluetooth link or a confirmed
+//     virtual hold on a wall-device board (`canDriveGymTimer`). When ownership
+//     ends, we drop the timer too.
 //
 //  3. The radio has ONE scan slot (react-native-ble-plx). A reconnect scan and a
 //     pairing scan must never run at once: whichever starts second replaces the
@@ -31,6 +31,7 @@ import { RogueTimerCommand, type RogueTimerCommandCode } from '@boardsesh/ble-pr
 import { RogueTimerController } from '../lib/ble/rogue-timer-ble';
 import { useActiveBoard } from '../lib/graphql/use-active-board';
 import { useSessionTimerDriver } from '../hooks/use-session-timer-driver';
+import { useConfirmedWallDeviceHold } from '../hooks/use-confirmed-wall-device-hold';
 import { useEffectiveRestPacing } from '../hooks/use-effective-rest-pacing';
 import { useRestTimerState } from '../hooks/use-rest-timer';
 import { nowMs } from '../lib/clock';
@@ -98,9 +99,8 @@ const STABLE_CONNECTION_MS = 30_000;
 
 export function RogueTimerProvider({ children }: { children: ReactNode }) {
   const { data: activeBoard } = useActiveBoard();
-  // Today's answer: this phone holds the board's Bluetooth link. A crew
-  // passenger never does, so a passenger's phone never talks to the timer.
-  const { canDriveGymTimer } = useSessionTimerDriver();
+  const confirmedWallDeviceHold = useConfirmedWallDeviceHold();
+  const { canDriveGymTimer } = useSessionTimerDriver(confirmedWallDeviceHold);
   // Empty string / null both mean "no timer paired".
   const timerName = activeBoard?.timerName?.trim() || null;
 
@@ -326,7 +326,7 @@ export function RogueTimerProvider({ children }: { children: ReactNode }) {
 
   return (
     <RogueTimerContext.Provider value={value}>
-      {status === 'connected' ? <RogueSessionTimerSink controller={controller} /> : null}
+      {status === 'connected' && canDriveGymTimer ? <RogueSessionTimerSink controller={controller} /> : null}
       {children}
     </RogueTimerContext.Provider>
   );
@@ -356,6 +356,7 @@ function RogueSessionTimerSink({ controller }: { controller: RogueTimerControlle
     // the one before resolves, so a reset queued behind a restart would follow
     // its OK with no gap at all.
     let lastPressAtMs: number | null = null;
+    let disposed = false;
     const queue = createLatestWinsQueue<SessionTimerCommand>(
       async (command) => {
         for (const key of rogueKeysForCommand(command)) {
@@ -364,6 +365,9 @@ function RogueSessionTimerSink({ controller }: { controller: RogueTimerControlle
             if (sinceLastPressMs < KEY_SEQUENCE_GAP_MS) {
               await wait(KEY_SEQUENCE_GAP_MS - sinceLastPressMs);
             }
+          }
+          if (disposed) {
+            return;
           }
           try {
             // Throws once the link has gone, and the queue swallows it: the
@@ -378,6 +382,7 @@ function RogueSessionTimerSink({ controller }: { controller: RogueTimerControlle
     );
     queueRef.current = queue;
     return () => {
+      disposed = true;
       queue.dispose();
       if (queueRef.current === queue) {
         queueRef.current = null;
