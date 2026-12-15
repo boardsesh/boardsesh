@@ -4,6 +4,7 @@ import { StoryPlayerView, type StoryPlayerLabels } from '../../story-player/Stor
 import type { StoryTopBarAction } from '../../story-player/StoryTopBar';
 import type { StoryPlayer } from '../../story-player/use-story-player';
 import type { TopSendCardItem, TopSendThumbnail } from '../TopSendsShelf';
+import { RecapBenchmarksPage } from './RecapBenchmarksPage';
 import { RecapGradesPage, RecapTopClimbPage } from './RecapClimbPages';
 import { RecapClosingPage, type RecapShareControls } from './RecapClosingPage';
 import type { RecapFormat } from './recap-page-text';
@@ -11,6 +12,7 @@ import { RecapSessionsPage, RecapTitlePage } from './RecapStoryPages';
 import { RecapWeeksPage } from './RecapWeeksPage';
 import { RecapYearDaysPage } from './RecapYearDaysPage';
 import { RecapYearBoardsPage, RecapYearMonthsPage, RecapYearTitlePage } from './RecapYearPages';
+import { RecapYearTopBoardPage } from './RecapYearTopBoardPage';
 import { RecapYearTopClimbsPage } from './RecapYearTopClimbsPage';
 import { storyPageSummary, yearGradesAsMonthPage, type StoryRecapPage } from './year-recap-page-text';
 
@@ -21,7 +23,10 @@ export type RecapPlayerViewProps = {
   title: string;
   player: StoryPlayer;
   format: RecapFormat;
-  /** The top climbs with what their board art needs, in the page's order: one for a month, up to three for a year. */
+  /**
+   * The top climbs with what their board art needs, in the page's order: one for a month, up to
+   * three for a year. The benchmarks page carries its own climbs' art.
+   */
   art: readonly TopSendCardItem[];
   Thumbnail?: TopSendThumbnail;
   reduceMotion: boolean;
@@ -107,10 +112,12 @@ export const RecapPlayerView = memo(function RecapPlayerView({
         <RecapTopClimbPage page={page} art={topArt} Thumbnail={Thumbnail} format={format} />
       ) : null}
       {page?.kind === 'grades' ? <RecapGradesPage page={page} format={format} animate={animate} /> : null}
+      {page?.kind === 'benchmarks' ? <RecapBenchmarksPage page={page} Thumbnail={Thumbnail} format={format} /> : null}
       {page?.kind === 'share' || page?.kind === 'yearShare' ? (
         <RecapClosingPage page={page} share={share} isPrivate={isPrivate} format={format} />
       ) : null}
       {page?.kind === 'yearSends' ? <RecapYearTitlePage page={page} format={format} animate={animate} /> : null}
+      {page?.kind === 'yearTopBoard' ? <RecapYearTopBoardPage page={page} format={format} animate={animate} /> : null}
       {page?.kind === 'yearDays' ? <RecapYearDaysPage page={page} format={format} /> : null}
       {page?.kind === 'yearMonths' ? <RecapYearMonthsPage page={page} format={format} animate={animate} /> : null}
       {page?.kind === 'yearBoards' ? <RecapYearBoardsPage page={page} format={format} /> : null}

@@ -1,5 +1,4 @@
-import { boardSetupLabelParts, setupAngleLabel } from '@boardsesh/board-config';
-import { boardTypeLabel } from '@boardsesh/board-constants/board-type-labels';
+import { boardLayoutName, getBoardCapabilities, setupAngleLabel } from '@boardsesh/board-config';
 import type { ProfileBenchmarksData } from '@boardsesh/graphql/operations';
 import { benchmarkGradeLabeller, type GradeDisplayFormat } from '@boardsesh/play-view';
 import {
@@ -54,6 +53,26 @@ const toItem = (row: LabelledBenchmarkGradeRow): BenchmarkGradeItem => ({
 
 export function benchmarkTermOf(term: string): BenchmarkTerm {
   return term === 'verified' ? 'verified' : 'benchmark';
+}
+
+/** The term a board uses, for a title drawn before its answer arrives. Null (every board) reads "Benchmarks". */
+export function benchmarkTermOfBoard(boardType: string | null): BenchmarkTerm {
+  return boardType ? benchmarkTermOf(getBoardCapabilities(boardType).benchmarkTerm) : 'benchmark';
+}
+
+/**
+ * The term for a set of boards: the scope's board, or with every board in scope the given boards
+ * when they all use one word. A Kilter-only climber reads "Verified"; anyone with a second board
+ * reads "Benchmarks". The Profile passes the climber's boards (Edit sections, no answer at hand);
+ * the recap passes the boards with a benchmark first sent in its month or year.
+ */
+export function benchmarkTermOfScope(scopeBoardType: string | null, boardTypes: readonly string[]): BenchmarkTerm {
+  if (scopeBoardType) {
+    return benchmarkTermOfBoard(scopeBoardType);
+  }
+  return boardTypes.length > 0 && boardTypes.every((boardType) => benchmarkTermOfBoard(boardType) === 'verified')
+    ? 'verified'
+    : 'benchmark';
 }
 
 function headlineOf(
@@ -137,10 +156,7 @@ export function benchmarkSetupsOf(data: ProfileBenchmarksData | null): Benchmark
  * out when this build does not know it), and the angle.
  */
 export function benchmarkSetupLabel(setup: BenchmarkSetupRequest): string {
-  const parts = boardSetupLabelParts(setup.boardType, { layoutId: setup.layoutId, sizeId: 0, setIds: [] });
-  const board = boardTypeLabel(setup.boardType);
-  const name = parts.layout && parts.layout !== board ? `${board} ${parts.layout}` : board;
-  return `${name} · ${setupAngleLabel(setup.angle)}`;
+  return `${boardLayoutName(setup.boardType, setup.layoutId)} · ${setupAngleLabel(setup.angle)}`;
 }
 
 export function isSameBenchmarkSetup(left: BenchmarkSetupRequest, right: BenchmarkSetupRequest): boolean {

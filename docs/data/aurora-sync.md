@@ -156,8 +156,12 @@ and the web cron `packages/web/app/lib/data-sync/aurora/user-sync.ts`) route
   a pull-owned row is deleted; a claimed `native`/`json_import` row keeps the tick
   and just drops its aurora markers.
 - **Edit-clobber guard.** A by-`aurora_id` re-sync skips a row edited locally
-  since the last sync (`updated_at > aurora_synced_at`) and any no-op (unchanged
-  payload).
+  since the last sync (`COALESCE(edited_at, updated_at) > aurora_synced_at`) and
+  any no-op (unchanged payload). It reads `edited_at`, not `updated_at`, because
+  a session regroup moves `updated_at` without being an edit; see
+  [Edit time versus sync cursor](inferred-sessions.md#edit-time-versus-sync-cursor).
+  The write-time SQL re-check, the claim, the JSON-import mirror heal and the
+  twin rule (`aurora-twin-dedup.ts`) use the same expression (`tickEditedAt`).
 
 ### Tables Synced
 

@@ -7,8 +7,8 @@ import { moonboardListItemReceipts, moonboardListReceipts } from '../schema/app/
 import { boardClimbs, boardClimbStats } from '../schema/boards/unified.js';
 import { MoonBoardLogbookNeedsAttention } from './errors.js';
 import {
-  catalogClimbUuid,
   HOLDSETUP_TO_LAYOUT,
+  resolveCatalogueAlias,
   SETUP_CONFIGURATION_ANGLES,
   terminalCanonicalUuid,
 } from './identity.js';
@@ -191,8 +191,9 @@ type ResolvedItem = { item: MoonListItem; canonical: string; angle: number };
 
 /**
  * Join items to climbs exactly as the logbook joins its rows: the problem id's
- * catalogue uuid, followed through aliases to its canonical climb, which must
- * exist on the setup's layout with statistics at the configuration's angle.
+ * catalogue uuid, or for an older climb the alias for the configuration's
+ * angle, followed through aliases to its canonical climb, which must exist on
+ * the setup's layout with statistics at the configuration's angle.
  * Anything else is unmatched rather than a hold: a list is a set of bookmarks,
  * and one bookmark Boardsesh cannot place must not cost the climber their
  * logbook or the rest of their lists.
@@ -206,8 +207,7 @@ async function resolveItems(
   for (const item of items) {
     const layoutId = HOLDSETUP_TO_LAYOUT[item.setup];
     const angle = SETUP_CONFIGURATION_ANGLES[item.setup]?.[item.configuration];
-    const alias = catalogClimbUuid({ id: item.problemId });
-    const canonical = byAlias.has(alias) ? terminalCanonicalUuid(alias, byAlias) : undefined;
+    const canonical = resolveCatalogueAlias({ id: item.problemId, angle }, byAlias)?.canonical;
     if (layoutId !== undefined && angle !== undefined && canonical) {
       candidates.push({ item, canonical, angle, layoutId });
     }

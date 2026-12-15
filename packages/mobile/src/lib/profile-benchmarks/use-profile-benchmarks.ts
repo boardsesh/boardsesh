@@ -36,14 +36,25 @@ export function profileBenchmarksQueryKey(
   ] as const;
 }
 
-/** The request: the scope's board (and layout), the setup when one is picked, no period. */
+/** A recap's month (`YYYY-MM`) or year: fills `period`, never the counts. */
+export type BenchmarkPeriodRequest = { month: string } | { year: number };
+
+/** The request: the scope's board (and layout), the setup when one is picked, the recap's period if any. */
 export function profileBenchmarksVariables(
   userId: string,
   scope: BenchmarkScopeRequest,
   setup: BenchmarkSetupRequest | null,
   timeZone: string,
+  period: BenchmarkPeriodRequest | null = null,
 ): GetProfileBenchmarksVariables {
   const input: ProfileBenchmarksInput = { timeZone };
+  if (period) {
+    if ('month' in period) {
+      input.month = period.month;
+    } else {
+      input.year = period.year;
+    }
+  }
   if (scope.boardType !== null) {
     input.boardType = scope.boardType;
     if (scope.layoutId !== null) {

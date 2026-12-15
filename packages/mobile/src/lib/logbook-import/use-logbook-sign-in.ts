@@ -6,7 +6,9 @@ import { AURORA_CREDENTIALS_QUERY_KEY, AURORA_UNSYNCED_QUERY_KEY } from '../inte
 import { trackLinkFailed, trackLinkStarted, trackLinkSucceeded } from '../integrations/board-link-analytics';
 import { linkMoonBoardAccount, requestMoonBoardImport } from '../moonboard-import/moonboard-import-api';
 import { MOONBOARD_IMPORT_STATUS_QUERY_KEY } from '../moonboard-import/moonboard-import-query-keys';
+import { trackLogbookImportRequested } from './logbook-import-analytics';
 import { signInErrorFor, type SignInError } from './logbook-import-errors';
+import { isLogbookImportOnboardingLive } from './logbook-import-flag';
 import type { LogbookImportBrand } from './logbook-import-model';
 import { LOGBOOK_IMPORTS_QUERY_KEY } from './use-logbook-imports';
 
@@ -69,6 +71,11 @@ export function useLogbookSignIn({ moonBoardImportEnabled }: { moonBoardImportEn
       }
       // The root poller and completion watcher follow the copy from this cache.
       queryClient.setQueryData(MOONBOARD_IMPORT_STATUS_QUERY_KEY, requested);
+      // MoonBoard's half of "the list led to a copy": its link sends no
+      // `Board Account Linked`. Not once the flag is off.
+      if (isLogbookImportOnboardingLive()) {
+        trackLogbookImportRequested('moonboard');
+      }
     },
     [queryClient],
   );

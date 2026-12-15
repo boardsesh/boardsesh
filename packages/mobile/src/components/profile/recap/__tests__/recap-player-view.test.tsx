@@ -13,6 +13,7 @@ import {
   PROFILE_STORY_TODAY,
   shortMonthFacts,
 } from '../../../../dev/fixtures/profile-summary-facts';
+import { RECAP_BENCHMARKS_TENSION_DECEMBER } from '../../../../dev/fixtures/profile-recap-benchmarks-data';
 import { establishedYearFacts, runningMarchFacts } from '../../../../dev/fixtures/profile-year-recap-facts';
 
 type HostProps = Record<string, unknown> & { children?: ReactNode };
@@ -37,9 +38,13 @@ vi.mock('react-native', () => ({
   useWindowDimensions: () => ({ width: 390, height: 844, fontScale: 1 }),
 }));
 vi.mock('react-native-reanimated', () => ({
-  default: { View: ({ children }: HostProps) => createElement('div', null, children) },
+  default: {
+    View: ({ children }: HostProps) => createElement('div', null, children),
+    createAnimatedComponent: () => () => null,
+  },
   useSharedValue: (value: number) => ({ value }),
   useAnimatedStyle: (build: () => unknown) => build(),
+  useAnimatedProps: (build: () => unknown) => build(),
   withTiming: (value: number) => value,
   withSpring: (value: number) => value,
   withDelay: (_delay: number, value: number) => value,
@@ -48,7 +53,11 @@ vi.mock('react-native-reanimated', () => ({
     (fn: (...args: unknown[]) => void) =>
     (...args: unknown[]) =>
       fn(...args),
-  Easing: { linear: (value: number) => value },
+  Easing: { linear: (value: number) => value, out: (ease: unknown) => ease, cubic: (value: number) => value },
+}));
+vi.mock('react-native-svg', () => ({
+  default: ({ children }: HostProps) => createElement('svg', null, children),
+  Circle: () => null,
 }));
 vi.mock('react-native-gesture-handler', () => {
   const chain = (): Record<string, unknown> =>
@@ -63,7 +72,11 @@ vi.mock('expo-linear-gradient', () => ({ LinearGradient: () => null }));
 vi.mock('../../../Text', () => ({ Text: ({ children }: HostProps) => createElement('span', null, children) }));
 vi.mock('../../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../../../providers/theme-provider', () => ({
-  useTheme: () => ({ variant: 'liquidGlass', motion: { emphasized: { duration: 1 } } }),
+  useTheme: () => ({
+    variant: 'liquidGlass',
+    motion: { emphasized: { duration: 1 } },
+    textStyles: { body: { lineHeight: 22 } },
+  }),
 }));
 vi.mock('../../../../theme/motion-config', () => ({ timingFor: () => ({ duration: 1 }) }));
 vi.mock('../../../SheetTopBar', () => ({ SHEET_TOP_BAR_HEIGHT: 56 }));
@@ -236,6 +249,29 @@ describe('RecapPlayerView', () => {
     expect(pageValue()).toContain('mobile.profileSummary.recap.weekUpcomingA11y');
   });
 
+  it('draws the benchmarks page between the grades and the closing page, read as one sentence', () => {
+    const facts = establishedFacts();
+    const summary = buildProfileSummary({
+      facts,
+      scope: { period: 'month' },
+      timeZone: 'UTC',
+      now: PROFILE_STORY_NOW,
+      perspective: 'self',
+    });
+    const benchmarks = { facts: RECAP_BENCHMARKS_TENSION_DECEMBER, gradeFormat: 'v-grade' } as const;
+    const pages = buildRecapPages(summary.recap, summary, PROFILE_STORY_TODAY, benchmarks);
+    expect(pages.map((page) => page.kind).slice(-3)).toEqual(['grades', 'benchmarks', 'share']);
+
+    const values = walk(pages, true);
+    expect(values[5]).toContain('mobile.profileSummary.recap.benchmarksMonthBenchmark {"count":2');
+    expect(values[5]).toContain('Slate Ladder');
+    expect(values[5]).toContain('mobile.profileSummary.recap.benchmarksOverall');
+    fireAction('previous');
+    expect(pageValue()).toContain('"index":6');
+    const headline = 'mobile.profileSummary.recap.benchmarksMonthBenchmark {"count":2,"month":"month:2026-12"}';
+    expect(screen.getByText(headline)).toBeTruthy();
+  });
+
   it('goes back with the previous action', () => {
     render(<Harness pages={pagesOf(establishedFacts())} shareable />);
     fireAction('next');
@@ -246,13 +282,13 @@ describe('RecapPlayerView', () => {
 });
 
 describe('RecapPlayerView, a year', () => {
-  it('draws the year arc page by page with Share at the end, the two boards included', () => {
+  it('draws the year arc page by page with Share at the end, the top board second', () => {
     const pages = yearPagesOf(establishedYearFacts(), PROFILE_STORY_NOW, PROFILE_STORY_TODAY);
     expect(pages.map((page) => page.kind)).toEqual([
       'yearSends',
+      'yearTopBoard',
       'yearDays',
       'yearMonths',
-      'yearBoards',
       'yearTopClimbs',
       'yearGrades',
       'yearShare',
@@ -263,9 +299,12 @@ describe('RecapPlayerView, a year', () => {
     // From 1 December the year reads as itself, not "so far".
     expect(values[0]).toMatch(/^.*\. 2026\. /);
     expect(values[0]).not.toContain('eyebrowSoFar');
-    expect(values[1]).toContain('mobile.profileSummary.yearRecap.weeks');
-    expect(values[2]).toContain('mobile.profileSummary.months.headline');
-    expect(values[3]).toContain('mobile.profileSummary.yearRecap.boardA11y');
+    // One sentence for the board page: the headline, its numbers, each board once.
+    expect(values[1]).toContain('mobile.profileSummary.yearRecap.topBoardHeadline {"year":2026');
+    expect(values[1]).toContain('mobile.profileSummary.yearRecap.topBoardRowA11y {"board":"Kilter Original"');
+    expect(values[1]).toContain('mobile.profileSummary.yearRecap.topBoardRowA11y {"board":"Tension Mirror"');
+    expect(values[2]).toContain('mobile.profileSummary.yearRecap.weeks');
+    expect(values[3]).toContain('mobile.profileSummary.months.headline');
     expect(values[4]).toContain('mobile.profileSummary.yearRecap.topClimbsTitle');
     expect(values[5]).toContain('mobile.profileSummary.recap.grades');
     expect(values[6]).toContain('mobile.profileSummary.stats.sessions');
@@ -277,7 +316,10 @@ describe('RecapPlayerView, a year', () => {
     const values = walk(pages, true);
     expect(values[0]).toContain('mobile.profileSummary.yearRecap.eyebrowSoFar');
     expect(values[0]).toContain('mobile.profileSummary.yearRecap.monthsToCome {"count":9}');
-    expect(values[2]).toContain('mobile.profileSummary.yearRecap.monthUpcomingA11y {"month":"month:2026-12"}');
-    expect(values[2]).not.toContain('{"month":"month:2026-12","sends"');
+    // A year on one board: the board page says so without "most", and draws no legend.
+    expect(values[1]).toContain('mobile.profileSummary.yearRecap.topBoardHeadlineOnly {"year":2026');
+    expect(values[1]).not.toContain('topBoardRowA11y');
+    expect(values[3]).toContain('mobile.profileSummary.yearRecap.monthUpcomingA11y {"month":"month:2026-12"}');
+    expect(values[3]).not.toContain('{"month":"month:2026-12","sends"');
   });
 });

@@ -8,6 +8,11 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### New
 
+- Your year recap now shows the board you climbed most, with each board's share of your sends. ([#8802](https://github.com/boardsesh/boardsesh/pull/8802))
+- Ticks imported from a MoonBoard variant, like "No kickboard", say which version you climbed, including ticks you had already logged in Boardsesh ([#8750](https://github.com/boardsesh/boardsesh/pull/8750))
+- MoonBoard problems set without the kickboard now land on their matching climb when you import your logbook ([#8749](https://github.com/boardsesh/boardsesh/pull/8749))
+- Your month and year recaps now count the benchmarks you sent for the first time ([#8795](https://github.com/boardsesh/boardsesh/pull/8795))
+  See every grade you finished, like every V4 benchmark on your board, with the climbs drawn on the wall
 - Your year on the wall, on Home: in December and January, tap to play your recap. ([#8768](https://github.com/boardsesh/boardsesh/pull/8768))
   Home shows one notice at a time, so your feed stays near the top.
 - New to Boardsesh? Bring your old Kilter, Tension or MoonBoard logbook before you pick a board. ([#8722](https://github.com/boardsesh/boardsesh/pull/8722))
@@ -18,6 +23,8 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### Fixed
 
+- Fixes made in the Kilter or Tension app keep reaching your Boardsesh logbook after your climbs get grouped into sessions ([#8797](https://github.com/boardsesh/boardsesh/pull/8797))
+- More of your MoonBoard logbook comes across, including ticks on older problems. ([#8770](https://github.com/boardsesh/boardsesh/pull/8770))
 - Pick a month on your Profile and its recap is that month, even a quiet one ([#8784](https://github.com/boardsesh/boardsesh/pull/8784))
   Short months get a recap you can share too
 - One unusual entry no longer stops your MoonBoard logbook from coming over ([#8717](https://github.com/boardsesh/boardsesh/pull/8717))

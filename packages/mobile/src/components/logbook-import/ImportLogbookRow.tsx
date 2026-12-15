@@ -7,7 +7,7 @@ import { useLogbookImportOnboardingEnabled } from '../../lib/logbook-import/logb
 import { IconTile } from './logbook-import-chrome';
 
 function openImportLogbook() {
-  router.push('/import-logbook');
+  router.push({ pathname: '/import-logbook', params: { entry: 'connected_apps' } });
 }
 
 /** Connected apps' top row: one way into "Bring your logbook". Nothing while its flag is off. */

@@ -28,6 +28,11 @@ vi.mock('../../../lib/analytics', () => ({
   track: (name: string, properties?: Record<string, unknown>) => {
     mocks.tracked.push([name, properties]);
   },
+  // The consent-gated send that also says it took the event (a card's `shown`).
+  capture: (name: string, properties?: Record<string, unknown>) => {
+    mocks.tracked.push([name, properties]);
+    return true;
+  },
 }));
 vi.mock('../../../providers/feature-flags-provider', () => ({ useFeatureFlag: (key: string) => mocks.flags[key] }));
 vi.mock('../../../lib/integrations/use-board-account-credentials', () => ({
@@ -218,7 +223,10 @@ describe('Import Hint', () => {
     rerender(<ProfileHint boards={[...boards]} hasImportedTicks={false} />);
 
     fireEvent.click(getByTestId('profile-hint-open'));
-    expect(mocks.push).toHaveBeenCalledExactlyOnceWith('/import-logbook?board=kilter');
+    expect(mocks.push).toHaveBeenCalledExactlyOnceWith({
+      pathname: '/import-logbook',
+      params: { board: 'kilter', entry: 'profile_card' },
+    });
     fireEvent.click(getByTestId('profile-hint-dismiss'));
 
     expect(profileHint(container)).toBeNull();

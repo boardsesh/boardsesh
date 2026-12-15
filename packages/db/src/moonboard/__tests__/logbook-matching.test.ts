@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { catalogClimbUuid, legacyCatalogClimbUuid } from '../identity.js';
 import { type ExistingTick, matchExistingTicks, type WaitingEntry } from '../logbook-matching.js';
 import type { ResolvedLogRow } from '../logbook-catalogue.js';
 import type { MoonLogRow } from '../types.js';
@@ -370,5 +371,76 @@ void test('two waiting entries on one uncatalogued problem can split their total
   assert.deepEqual(matchExistingTicks([firstOnA, secondOnA], [ticks[0]], new Map(), all), [
     { action: 'link', tick: ticks[0] },
     { action: 'insert', reason: 'repeat' },
+  ]);
+});
+
+// A method variant and its twin share one canonical climb, so their ticks meet
+// in one group. The ticks still carry the problem each was logged on.
+const TWIN = catalogClimbUuid({ id: 20 });
+const VARIANT = catalogClimbUuid({ id: 21 });
+const LEGACY_VARIANT = legacyCatalogClimbUuid({ id: 21, angle: 40 });
+const toTwin = new Map([
+  [VARIANT, TWIN],
+  [LEGACY_VARIANT, TWIN],
+]);
+const flashOn = (uuid: string, climbUuid: string): ExistingTick => ({ ...tick(uuid, climbUuid, 1), status: 'flash' });
+const flashEntry = (entryId: number, problemId: number): ResolvedLogRow => ({
+  row: row(entryId, problemId, { status: 'flash' }),
+  canonical: TWIN,
+});
+
+void test('equal same-day matches pair each entry with the tick on its own problem', () => {
+  for (const variantTickClimb of [VARIANT, LEGACY_VARIANT]) {
+    for (const [twinUuid, variantUuid] of [
+      ['aaa', 'zzz'],
+      ['zzz', 'aaa'],
+    ]) {
+      const ticks = [flashOn(twinUuid, TWIN), flashOn(variantUuid, variantTickClimb)];
+      for (const [variantId, twinId] of [
+        [1, 2],
+        [2, 1],
+      ]) {
+        const resolved = [flashEntry(variantId, 21), flashEntry(twinId, 20)];
+        for (const order of [resolved, [...resolved].reverse()]) {
+          const matches = matchExistingTicks(order, ticks, toTwin);
+          const byProblem = new Map(order.map((entry, index) => [entry.row.problemId, matches[index]]));
+          assert.deepEqual(byProblem.get(21), { action: 'claim', tick: ticks[1] }, variantTickClimb);
+          assert.deepEqual(byProblem.get(20), { action: 'claim', tick: ticks[0] }, variantTickClimb);
+        }
+      }
+      // The variant's entry alone takes the tick on its own problem too.
+      assert.deepEqual(matchExistingTicks([flashEntry(1, 21)], ticks, toTwin), [{ action: 'claim', tick: ticks[1] }]);
+    }
+  }
+});
+
+void test('the own-problem preference never changes which entries pair', () => {
+  // One flash on the variant; flashes on the twin (entry 1) and variant (entry 2).
+  const ticks = [flashOn('aaa', VARIANT)];
+  const resolved = [flashEntry(1, 20), flashEntry(2, 21)];
+  assert.deepEqual(matchExistingTicks(resolved, ticks, toTwin), [
+    { action: 'claim', tick: ticks[0] },
+    { action: 'insert', reason: 'repeat' },
+  ]);
+  // An agreeing tick still comes before one on the entry's own problem.
+  const attempts = [tick('aaa', VARIANT, 1), tick('zzz', TWIN, 3)];
+  const projects: ResolvedLogRow[] = [
+    { row: row(1, 21, { attemptCount: 3 }), canonical: TWIN },
+    { row: row(2, 20, { attemptCount: 1 }), canonical: TWIN },
+  ];
+  assert.deepEqual(matchExistingTicks(projects, attempts, toTwin), [
+    { action: 'claim', tick: attempts[1] },
+    { action: 'claim', tick: attempts[0] },
+  ]);
+  // Among same-status links, the one on its own problem: the variant's ×3 takes
+  // the variant's ×1, not the twin's ×2 the uuid order would give it.
+  const sends = [tick('aaa', TWIN, 2), tick('zzz', VARIANT, 1)].map((send) => ({ ...send, status: 'send' }));
+  const sent: ResolvedLogRow[] = [
+    { row: row(1, 21, { status: 'send', attemptCount: 3 }), canonical: TWIN },
+    { row: row(2, 20, { status: 'send', attemptCount: 4 }), canonical: TWIN },
+  ];
+  assert.deepEqual(matchExistingTicks(sent, sends, toTwin), [
+    { action: 'link', tick: sends[1] },
+    { action: 'link', tick: sends[0] },
   ]);
 });

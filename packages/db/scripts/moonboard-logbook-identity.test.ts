@@ -3,12 +3,14 @@ import { test } from 'node:test';
 import {
   catalogClimbUuid,
   HOLDSETUP_TO_LAYOUT,
+  legacyCatalogClimbUuid,
   moonBoardGradeToDifficultyId,
   terminalCanonicalUuid,
 } from '../src/moonboard/identity.js';
 import {
   catalogClimbUuid as catalogueUuid,
   HOLDSETUP_TO_LAYOUT as catalogueLayouts,
+  legacyCatalogClimbUuid as catalogueLegacyUuid,
   terminalCanonicalUuid as catalogueCanonical,
 } from '../src/moonboard-catalog/catalog-helpers.js';
 import {
@@ -20,6 +22,9 @@ void test('worker identity stays compatible with the established MoonBoard catal
   assert.deepEqual(HOLDSETUP_TO_LAYOUT, catalogueLayouts);
   for (const id of [1, 42, 123456, Number.MAX_SAFE_INTEGER]) {
     assert.equal(catalogClimbUuid({ id }), catalogueUuid({ id }));
+    for (const angle of [25, 40]) {
+      assert.equal(legacyCatalogClimbUuid({ id, angle }), catalogueLegacyUuid({ id, angle }));
+    }
   }
   const aliases = new Map([
     ['one', 'two'],

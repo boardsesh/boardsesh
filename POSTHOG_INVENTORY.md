@@ -839,7 +839,7 @@ while the `profile-summary` flag is on. None carries a climb, a name, a month, a
 | Event | Properties | When |
 | --- | --- | --- |
 | `Profile Scope Changed` | `period` (`month` / `year` / `allTime`), `board_filter` (a board type is picked), `own` | A row in the hero's scope pop-up that changes what is asked for. Picking the row already asked for fires nothing |
-| `Import Hint` | `action` (`shown` / `opened` / `dismissed`) | The Profile's copy of Progress's "Sent on {Brand} before Boardsesh?" card (needs `logbook-import-onboarding`): `shown` once per Profile mount while it is up; `opened` on a tap on the card, which opens Bring your logbook; `dismissed` on its ✕, which also hides it on Progress. The Progress copy sends nothing |
+| `Import Hint` | `action` (`shown` / `opened` / `dismissed`) | The Profile's copy of Progress's "Sent on {Brand} before Boardsesh?" card (needs `logbook-import-onboarding`): `shown` once per Profile mount while it is up; `opened` on a tap on the card, which opens Bring your logbook; `dismissed` on its ✕, which also hides it on Progress. The Progress copy sends `Logbook Import Card Action` (card `progress`) instead; see [Logbook import funnel](#logbook-import-funnel-mobile) |
 | `Profile Sections Edited` | `hidden_count` (sections hidden after the edit), `reordered` | Once when Edit sections closes, only if the layout differs from when it opened |
 | `Profile Section Tapped` | `section` (`topSends` / `sessions` / `social` / `grades` / `climbingDays` / `months` / `benchmarks`), `own` | A top send, a session row, the followers or the following count (or "Find your crew"), or See all on Sessions (your own and anyone else's), Top sends, Grades, Climbing days, Month by month or Benchmarks (the last five open a detail screen; Benchmarks reads "Verified" on Kilter). The "climbs created" link on someone else's profile sends nothing |
 | `Recap Played` | `period` (`month` / `year`), `kind` (`full` / `soFar`; a year is always `full`; see below for what `soFar` means), `pages_viewed` (distinct pages shown), `completed` (the closing page was reached), `source` (`push`, only when the year recap push opened it; absent otherwise) | Once when a recap story closes: close button, swipe down or Android back. Own profile only |
@@ -856,13 +856,41 @@ has no recap, so month `Recap Played` counts drop from that date. Every bundle's
 sends, but bundles from before #8784 still word it "so far" and offer no Share, so `Recap Shared` with `soFar` comes only
 from newer bundles.
 Break both down by `period` to read the month and year stories apart. Events sent before the year
-story shipped have no `period`; they are all months.
+story shipped have no `period`; they are all months. Bundles with the benchmarks page add one page
+to a story with a benchmark first sent in its period, so `pages_viewed` can reach 7 for a month and
+8 for a year; the props are unchanged. Bundles with the year's top-board page (second, after the
+title) show it in place of the boards page, and also for a year on one board, so a one-board year
+gains a page; the year's most stays 8. Against a backend from before the top board, those bundles
+keep the boards page and the old count.
 
 Home's copy of the year card (December and January, a year with 10 sends or more) adds no event
 name. It sends the existing `Home Section Tapped` with `section: 'yearRecap'` and `target: 'play'`
 (the story opens) or `target: 'close'` (its ✕, which also closes the Profile's card for that year).
 `Recap Played` has no `source`: a `period = year` play right after a `yearRecap` / `play` tap is a
 story opened from Home. The Profile's year card sends no tap event of its own.
+
+## Logbook import funnel (mobile)
+
+Five events from "Bring your logbook", typed in `packages/shared/analytics/src/logbook-import-events.ts`
+(`LOGBOOK_IMPORT_EVENTS`) and sent through `packages/mobile/src/lib/logbook-import/logbook-import-analytics.ts`.
+They go through the app's consent-gated `track` (a card's `shown` uses the same gate's `capture`, which says
+whether it took the event) and fire only while the `logbook-import-onboarding` flag is on. A file import's ending
+and a MoonBoard copy request are checked again when they finish: nothing is sent after a sign-out, an account
+switch or the flag going off. None carries a name, an account id, a climb or a tick count; `boardType` is the closed list from
+`boardTypeProperty`. The server rows stay the primary measure: see
+`docs/product/logbook-import-onboarding.md`, "Analytics".
+
+| Event | Properties | When |
+| --- | --- | --- |
+| `Logbook Import Opened` | `entry` (`offer` / `progress_card` / `profile_card` / `connected_apps` / `link_prompt` / `other`), `boardType` (the board the list opened on, or null) | Once per visit to the import list. A link with no or an unknown `entry` reads `other` |
+| `Logbook Import Card Action` | `card` (`progress` / `home`), `action` (`shown` / `tapped` / `hidden`), `boardType`, `state` (`copying` / `done` on the Home card, null on Progress) | `shown` once per card, state and board per signed-in account and app launch, when the card draws, marked sent only once capture took it; `tapped` on each tap; `hidden` is the Progress card's ✕. The Profile's copy of the card sends `Import Hint`; hiding the Home card sends `Setting Changed` (page `homeScreen`, key `logbookImport`) |
+| `Logbook Replay Closed` | `boardType`, `source` (`home_card` / `push` / `import_list` / `other`), `pageCount`, `pagesSeen`, `finished` | Once when the arrival replay closes: Done, the close button, a swipe down or Android Back. `pageCount` 0 means it closed before it loaded; `finished` is Done on the last page |
+| `Logbook File Import` | `boardType`, `outcome` (`started` / `succeeded` / `failed`), `stage` (`file` / `import` on `failed`, else null), `partial` (on `succeeded`, else null) | `started` on Import; each start ends in one `succeeded` or `failed` (stage `import`) unless the app closes mid-import. A file refused before Import is `failed` with stage `file` and has no `started` |
+| `Logbook Import Requested` | `boardType` (`moonboard` today) | Once when a MoonBoard sign-in from the import list linked the account and the server took the copy request. MoonBoard's sign-in sends no `Board Account Linked`, so this is its copy step |
+
+Signing in to an Aurora board or Kilter from the import list sends `Board Account Link Started` /
+`Board Account Linked` / `Board Account Link Failed` with `source: 'import_logbook'`, so the funnel has no
+sign-in event of its own; MoonBoard's copy step is `Logbook Import Requested`.
 
 ## Support page clicks (www)
 

@@ -114,8 +114,9 @@ Output:
 
 The counts are cumulative whatever the period: "23 of 31" is all time, and only
 `period`, `firstSendsInPeriod` and `completedGradesInPeriod` look at the month or
-year. The recap pages read `period`; the Profile card reads the rest and sends no
-month or year, so its `period` is null.
+year. The recap's benchmarks page reads `period` and each setup's period fields
+(see [The recap page](#the-recap-page)); the Profile card reads the rest and
+sends no month or year, so its `period` is null.
 
 ### The period
 
@@ -155,6 +156,69 @@ since a grade is completed on one of its first sends' dates.
 
 The pure builder is `buildProfileBenchmarks` in `@boardsesh/profile-stats`
 (`summary/benchmarks.ts`). The resolver only reads rows.
+
+## The recap page
+
+The month and year recap stories on the mobile Profile (`profile-summary` flag)
+read `period` for their benchmarks page. The month story runs sends, sessions,
+weeks, top climb, grades, **benchmarks**, share; the year story puts it between
+the grades page and the closing page in the same way. The page is there only
+when `period.firstSends` is at least 1. Otherwise the story has no page, no gap
+and no placeholder. The OG share cards and the www profile never draw it.
+
+**The request.** One `profileBenchmarks` read per story open, with the story's
+`month` or `year`, the story's `boardType` and `layoutId` (a year opened from
+the push is every board) and no `setup` (`useRecapBenchmarks`). A month scope
+knows its month before the summary answers, so both requests start together;
+any other scope waits for the summary's recap month. Nothing is sent with the
+flag off or while the route gate is closed. The answer is not persisted and a
+failure is not retried.
+
+**The wait.** Once the summary can play, the story waits at most 1 second
+(`RECAP_BENCHMARKS_WAIT_MS`) for the benchmarks, behind the spinner it already
+shows while the summary loads. Then it plays without the page. A summary with no
+story never waits. The story is kept as it opened, so a late answer never adds
+the page mid-story. The player never waits for art, so this is the only wait.
+It exists because the summary usually comes from the cache and the benchmarks
+never do. A server that predates the query or its fields answers with an error,
+which reads as no page.
+
+**What it shows**, built by `buildRecapBenchmarks`
+(`summary/recap-benchmarks.ts`) and drawn by `RecapBenchmarksPage`:
+
+1. The count, "4 Verified climbs first sent in December". It says "Verified"
+   only when every setup with a first send is a Kilter
+   (`benchmarkTermOfScope`), so a Kilter climber's two Tension benchmarks read
+   "benchmarks".
+2. Up to three grades finished in the period, hardest first, "Every V4 Verified
+   climb on Kilter Original · 40°", then "+N more". Each line keeps its own
+   board's word.
+3. Up to three of `period.examples`, each its own board render through
+   `useNativeClimbRender` with its grade, board, angle and date beside it as
+   text.
+4. "All time: 114 of 260 on Kilter Original · 40°" for the setup with the most
+   first sends.
+
+When the board art has no room (large text, a small phone), the page drops
+things in this order. The all-time line goes first. Then climbs go, from the
+last. Then grade lines fold into "+N more", from the easiest. One climb and one
+grade always stay. VoiceOver reads the whole page as one sentence, everything
+included.
+
+**Merged grades.** A grade line has to be right, so only provable lines are
+shown:
+
+- On the answered setup the rows carry `completedOn`, so the lines merge the
+  way the Profile card does (`mergeBenchmarkGradeRows`). In the V format, "V4"
+  (6b and 6b+) is finished in the period only when both parts are complete and
+  the later of the two was completed in the period.
+- Any other setup carries only `completedGradesInPeriod`. A grade counts when
+  every id that reads as it is in that list, and is labelled from those ids.
+  When 6b+ was finished in the period and 6b before it, the V4 line is left out,
+  because the setup's grade rows are not in the answer. In the Font format
+  every id is its own grade, so nothing is left out.
+- Grades on two setups are never merged. "Every V4 on the Kilter at 40°" and
+  "every V4 on the Tension" are two lines.
 
 ## Costs
 

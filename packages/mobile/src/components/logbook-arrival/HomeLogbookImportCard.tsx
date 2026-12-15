@@ -18,6 +18,8 @@ import {
   selectHomeLogbookCard,
   type HomeLogbookCardState,
 } from '../../lib/logbook-import/logbook-import-state';
+import { trackLogbookImportCardTapped } from '../../lib/logbook-import/logbook-import-analytics';
+import { useLogbookImportCardShownTracking } from '../../lib/logbook-import/use-logbook-import-analytics';
 import { useLogbookArrivals, useLogbookImports } from '../../lib/logbook-import/use-logbook-imports';
 import { getBoardConfigForPlaylist } from '../../lib/playlists/board-details-for-playlist';
 import { useScopedRouter as useRouter } from '../../lib/routing/scoped-navigation';
@@ -84,9 +86,13 @@ export const HomeLogbookImportCard = memo(function HomeLogbookImportCard({
   const router = useRouter();
   const reduceMotion = useReduceMotion();
   const boardType = state.boardType;
+  // Counted here, where the card draws: a notice Home weighed but did not show
+  // is not an impression.
+  useLogbookImportCardShownTracking('home', boardType, state.kind);
   const board = useMemo(() => thumbnailBoard(boardType), [boardType]);
   const openArrival = useCallback(() => {
-    router.push({ pathname: '/logbook-arrival', params: { board: boardType } });
+    trackLogbookImportCardTapped('home', boardType, 'done');
+    router.push({ pathname: '/logbook-arrival', params: { board: boardType, source: 'home_card' } });
   }, [router, boardType]);
 
   const brand = formatBoardDisplayName(state.boardType);

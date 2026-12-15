@@ -9689,6 +9689,8 @@ export type ProfileYearRecap = {
   grades: Array<ProfileGradePyramidRow>;
   /** Exactly twelve, January first, empty months as zeros. */
   months: Array<ProfileYearRecapMonth>;
+  /** The most climbed board and layout of the year, with every other one. Null when nothing was sent. */
+  topBoard?: Maybe<ProfileYearRecapTopBoard>;
   /** Up to three different climbs, hardest first. */
   topSends: Array<ProfileTopSend>;
   totals: ProfileSummaryTotals;
@@ -9699,6 +9701,17 @@ export type ProfileYearRecap = {
 export type ProfileYearRecapBoard = {
   __typename?: 'ProfileYearRecapBoard';
   boardType: Scalars['String']['output'];
+  sends: Scalars['Int']['output'];
+};
+
+/**
+ * One board's sends in a year recap. layoutId is null when the board type alone is
+ * the unit: a spray wall, or a climb whose layout is unknown.
+ */
+export type ProfileYearRecapBoardShare = {
+  __typename?: 'ProfileYearRecapBoardShare';
+  boardType: Scalars['String']['output'];
+  layoutId?: Maybe<Scalars['Int']['output']>;
   sends: Scalars['Int']['output'];
 };
 
@@ -9726,6 +9739,28 @@ export type ProfileYearRecapResult = {
 
 /** Whether a year holds a recap: ready from 10 sends, belowThreshold under it. */
 export type ProfileYearRecapStatus = 'belowThreshold' | 'ready';
+
+/**
+ * The board and layout with the most sends in a year recap, built by
+ * buildYearTopBoard. Ties go to more climbing days, then the most recent send.
+ * Its sends and the others' add up to the year's sends.
+ */
+export type ProfileYearRecapTopBoard = {
+  __typename?: 'ProfileYearRecapTopBoard';
+  /** The angle with the most of its sends. Null for a spray wall, whose angle is set when it is built. */
+  angle?: Maybe<Scalars['Int']['output']>;
+  boardType: Scalars['String']['output'];
+  /** Local days with any tick on it, attempts included. */
+  climbingDays: Scalars['Int']['output'];
+  /** Every send on it was at angle. */
+  everySendAtAngle: Scalars['Boolean']['output'];
+  /** Null when the board type alone is the unit: a spray wall, or a layout that is not known. */
+  layoutId?: Maybe<Scalars['Int']['output']>;
+  /** Every other board with a send in the year, most climbed first. */
+  others: Array<ProfileYearRecapBoardShare>;
+  /** Distinct climbs sent on it. */
+  sends: Scalars['Int']['output'];
+};
 
 /** A community proposal for changing a climb's grade, classic status, or benchmark status. */
 export type Proposal = {
@@ -19988,6 +20023,7 @@ export type ProfileBenchmarkSetupFieldsFragment = {
   done: number;
   total: number;
   firstSendsInPeriod: number;
+  completedGradesInPeriod: Array<number>;
 };
 
 export type ProfileBenchmarkGradeFieldsFragment = {
@@ -20019,6 +20055,7 @@ export type GetProfileBenchmarksQuery = {
       done: number;
       total: number;
       firstSendsInPeriod: number;
+      completedGradesInPeriod: Array<number>;
     } | null;
     setups: Array<{
       __typename?: 'ProfileBenchmarkSetup';
@@ -20031,6 +20068,7 @@ export type GetProfileBenchmarksQuery = {
       done: number;
       total: number;
       firstSendsInPeriod: number;
+      completedGradesInPeriod: Array<number>;
     }>;
     grades: Array<{
       __typename?: 'ProfileBenchmarkGrade';
@@ -20291,6 +20329,21 @@ export type GetProfileSummaryQuery = {
         months: Array<{ __typename?: 'ProfileYearRecapMonth'; month: string; sends: number; climbingDays: number }>;
         busiestDay?: { __typename?: 'ProfileRecapBusiestDay'; date: string; sends: number } | null;
         boards: Array<{ __typename?: 'ProfileYearRecapBoard'; boardType: string; sends: number }>;
+        topBoard?: {
+          __typename?: 'ProfileYearRecapTopBoard';
+          boardType: string;
+          layoutId?: number | null;
+          sends: number;
+          climbingDays: number;
+          angle?: number | null;
+          everySendAtAngle: boolean;
+          others: Array<{
+            __typename?: 'ProfileYearRecapBoardShare';
+            boardType: string;
+            layoutId?: number | null;
+            sends: number;
+          }>;
+        } | null;
         topSends: Array<{
           __typename?: 'ProfileTopSend';
           boardType: string;
@@ -22669,6 +22722,7 @@ export const ProfileBenchmarkSetupFieldsFragmentDoc = {
           { kind: 'Field', name: { kind: 'Name', value: 'done' } },
           { kind: 'Field', name: { kind: 'Name', value: 'total' } },
           { kind: 'Field', name: { kind: 'Name', value: 'firstSendsInPeriod' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'completedGradesInPeriod' } },
         ],
       },
     },
@@ -31536,6 +31590,7 @@ export const GetProfileBenchmarksDocument = {
           { kind: 'Field', name: { kind: 'Name', value: 'done' } },
           { kind: 'Field', name: { kind: 'Name', value: 'total' } },
           { kind: 'Field', name: { kind: 'Name', value: 'firstSendsInPeriod' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'completedGradesInPeriod' } },
         ],
       },
     },
@@ -31883,6 +31938,33 @@ export const GetProfileSummaryDocument = {
                                 selections: [
                                   { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
                                   { kind: 'Field', name: { kind: 'Name', value: 'sends' } },
+                                ],
+                              },
+                            },
+                            {
+                              kind: 'Field',
+                              name: { kind: 'Name', value: 'topBoard' },
+                              selectionSet: {
+                                kind: 'SelectionSet',
+                                selections: [
+                                  { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'sends' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'climbingDays' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'everySendAtAngle' } },
+                                  {
+                                    kind: 'Field',
+                                    name: { kind: 'Name', value: 'others' },
+                                    selectionSet: {
+                                      kind: 'SelectionSet',
+                                      selections: [
+                                        { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                                        { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                                        { kind: 'Field', name: { kind: 'Name', value: 'sends' } },
+                                      ],
+                                    },
+                                  },
                                 ],
                               },
                             },

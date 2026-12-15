@@ -42,7 +42,7 @@ describe('auth compatibility CI has an independent complete budget', () => {
     expect(compatibility.strategy).toBeUndefined();
     expect(compatibility.services).toEqual(backend.services);
     expect(compatibility['timeout-minutes']).toBe(30);
-    expect(backend['timeout-minutes']).toBe(40);
+    expect(backend['timeout-minutes']).toBe(55);
   });
   it.each(proofs)('runs the complete %s task exactly once without changed-file selection', (proof) => {
     const command = `vp run ${proof}`;

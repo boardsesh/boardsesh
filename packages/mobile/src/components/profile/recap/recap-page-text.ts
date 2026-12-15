@@ -2,6 +2,7 @@ import type { RecapPage } from '@boardsesh/profile-stats';
 import { getCachedDateTimeFormat, getCachedNumberFormat } from '../../../lib/intl-formatter-cache';
 import { mergeGradeRows, modalGrades, type GradeBar } from '../modal-grades';
 import type { useProfileFormat } from '../use-profile-format';
+import { benchmarksPageSummary } from './recap-benchmarks-page-text';
 
 // Every word the recap pages show, built once per page so a page's VoiceOver summary reads the
 // same text the page draws. Grades are facts about where the sends sit, never progress.
@@ -178,6 +179,8 @@ export function recapPageSummary(page: RecapPage, climb: RecapClimbText | null, 
       const text = gradesPageText(page, format);
       return sentences(text.headline, text.flashes, text.hardest);
     }
+    case 'benchmarks':
+      return benchmarksPageSummary(page, format);
     case 'share': {
       const text = sharePageText(page, format);
       const { t } = format;

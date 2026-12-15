@@ -1370,6 +1370,13 @@ jobs:
           src/jobs/__tests__/grade-estimate-upsert.integration.test.ts
           src/moonboard-catalog/__tests__/catalog-helpers.test.ts
           src/moonboard-catalog/__tests__/batch.test.ts
+          src/moonboard-catalog/__tests__/variants.test.ts
+          src/moonboard-catalog/__tests__/variants-ordinary-merge.test.ts
+          src/moonboard-catalog/__tests__/variants-twin-record.test.ts
+          src/moonboard-catalog/__tests__/variants-first-run.test.ts
+          src/moonboard-catalog/__tests__/variants-unlisted-twin.test.ts
+          src/moonboard-catalog/__tests__/variants.integration.test.ts
+          src/moonboard-catalog/__tests__/variants-unlisted-twin.integration.test.ts
           src/moonboard-catalog/__tests__/report.test.ts
           src/moonboard-catalog/__tests__/run-lock.test.ts
           src/moonboard-catalog/__tests__/run-lock.integration.test.ts
@@ -1395,8 +1402,12 @@ jobs:
             packages/db/src/moonboard/__tests__/logbook-existing-ticks.test.ts \
             packages/db/src/moonboard/__tests__/logbook-attempt-ratings.test.ts \
             packages/db/src/moonboard/__tests__/logbook-catalogue-gaps.test.ts \
+            packages/db/src/moonboard/__tests__/logbook-legacy-alias.test.ts \
             packages/db/src/moonboard/__tests__/logbook-matching.test.ts \
+            packages/db/src/moonboard/__tests__/logbook-variants.test.ts \
+            packages/db/src/moonboard/__tests__/logbook-variants-catalogue.test.ts \
             packages/db/src/moonboard/__tests__/lists.test.ts \
+            packages/db/src/moonboard/__tests__/lists-legacy-alias.test.ts \
             packages/db/src/moonboard/__tests__/migration.test.ts \
             packages/db/src/moonboard/__tests__/dedup-alias-repair.test.ts \
             packages/db/src/moonboard/__tests__/requests.test.ts \
@@ -1623,9 +1634,12 @@ jobs:
     if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.sharedDeps == 'true' || needs.changes.outputs.rootCi == 'true'
     runs-on: ubuntu-latest
     # A complete 12,543-case backend run took 25m17s before its 2m12s
-    # serial pass. Keep bounded runner/setup variance here; compatibility
-    # proofs have their own independent job below.
-    timeout-minutes: 40
+    # serial pass. PRs run as ONE shard, so a PR touching @boardsesh/db or
+    # shared packages runs the whole suite there: 17,376 cases took 35m50s
+    # before the serial pass on 2026-12-15 (#8771) and hit the old 40-minute
+    # cap. Keep bounded runner/setup variance here; compatibility proofs
+    # have their own independent job below.
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       max-parallel: ${{ github.event_name == 'pull_request' && 1 || 2 }}

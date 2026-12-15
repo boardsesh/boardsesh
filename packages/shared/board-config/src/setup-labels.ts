@@ -1,3 +1,4 @@
+import { boardTypeLabel } from '@boardsesh/board-constants/board-type-labels';
 import { getBoardLayouts, getBoardSetsForLayoutAndSize, getBoardSizesForLayoutId } from './board-catalogue-cascade';
 import { cleanLayoutName, formatSizeDimensions } from './board-labels';
 import { formatBoardDisplayName, toBoardName } from './board-name';
@@ -80,6 +81,22 @@ export function boardSetupLabelParts(boardType: string, setup: BoardSetupLabelIn
     sets,
     angle,
   };
+}
+
+/**
+ * A board and its layout by name, "Kilter Original", "Tension Mirror": the brand, then the layout
+ * from the bundled catalogue. The brand alone for a null layout or one this build doesn't know,
+ * and for a layout whose cleaned name is the brand itself. Brand names are never translated.
+ */
+export function boardLayoutName(boardType: string, layoutId: number | null): string {
+  const board = boardTypeLabel(boardType);
+  const boardName = toBoardName(boardType);
+  if (layoutId === null || boardName === null) {
+    return board;
+  }
+  const layout = getBoardLayouts(boardName).find((candidate) => candidate.id === layoutId);
+  const name = layout ? setupLayoutLabel(boardName, layout) : null;
+  return name && name !== board ? `${board} ${name}` : board;
 }
 
 /**

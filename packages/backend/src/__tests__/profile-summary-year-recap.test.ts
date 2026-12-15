@@ -94,6 +94,15 @@ describe('profileSummary year recap', () => {
       { boardType: 'kilter', sends: 14 },
       { boardType: 'tension', sends: 2 },
     ]);
+    expect(recap.topBoard).toEqual({
+      boardType: 'kilter',
+      layoutId: 1,
+      sends: 14,
+      climbingDays: 14,
+      angle: 40,
+      everySendAtAngle: true,
+      others: [{ boardType: 'tension', layoutId: 9, sends: 2 }],
+    });
     expect(recap.climbedDates).toHaveLength(16);
     expect(recap.climbedDates[0]).toBe('2025-01-10');
     expect(recap.grades.reduce((total, row) => total + row.sends, 0)).toBe(16);
@@ -115,6 +124,7 @@ describe('profileSummary year recap', () => {
 
     expect(yearRecap?.sends).toBe(15);
     expect(yearRecap?.recap?.totals.hasImportedTicks).toBeNull();
+    expect(yearRecap?.recap?.topBoard).toMatchObject({ boardType: 'kilter', sends: 13 });
   });
 
   it('narrows to one board with the scope', async () => {

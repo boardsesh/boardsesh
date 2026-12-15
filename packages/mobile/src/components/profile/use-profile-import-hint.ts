@@ -37,6 +37,7 @@ export function useProfileImportHint({ mode, hasImportedTicks, boards, standsDow
     viewerIsOwner: mode === 'self',
     mainBoardType,
     hasImportedTicks,
+    entry: 'profile_card',
   });
 
   const boardType = standsDown ? null : offeredBoardType;
