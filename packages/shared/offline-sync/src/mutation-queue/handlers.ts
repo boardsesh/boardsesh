@@ -53,6 +53,7 @@ export const UPDATE_TICK_INPUT_FIELDS = [
   'qualityEdited',
   'difficultyEdited',
   'opinionAt',
+  'qualityOpinionAt',
   'isBenchmark',
   'comment',
   'climbedAt',
@@ -79,8 +80,8 @@ export const UPDATE_TICK_INPUT_FIELDS = [
  */
 const DROPPABLE_INPUT_FIELDS: Record<string, readonly string[]> = {
   // Older servers store the raw tick fields even if they cannot update a vote.
-  SaveTick: ['climbRevision', 'reportingTime', 'qualityEdited', 'difficultyEdited', 'opinionAt'],
-  UpdateTick: ['reportingTime', 'qualityEdited', 'difficultyEdited', 'opinionAt'],
+  SaveTick: ['climbRevision', 'reportingTime', 'qualityEdited', 'difficultyEdited', 'opinionAt', 'qualityOpinionAt'],
+  UpdateTick: ['reportingTime', 'qualityEdited', 'difficultyEdited', 'opinionAt', 'qualityOpinionAt'],
 };
 
 /**
@@ -105,6 +106,11 @@ function withoutRejectedInputFields(
   const trimmedInput: Record<string, unknown> = { ...(input as Record<string, unknown>) };
   for (const field of rejected) {
     delete trimmedInput[field];
+  }
+  if (rejected.includes('qualityOpinionAt') && !rejected.includes('qualityEdited')) {
+    // An older server understands only one decision time. Keep the tick's
+    // historical stars without casting them as a new vote at grade-edit time.
+    trimmedInput.qualityEdited = false;
   }
   return { ...variables, input: trimmedInput };
 }
