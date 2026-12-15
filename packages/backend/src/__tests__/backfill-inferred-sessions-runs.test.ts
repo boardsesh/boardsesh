@@ -92,6 +92,8 @@ describe('backfill safety', () => {
     ['--apply', '--apply'],
     ['--user', 'u', '--limit', '1'],
     ['--user', 'u', '--resume-from', 'v'],
+    ['--allow-safe-merges'], // Inventory never removes anything, so the flag would be silently ignored.
+    ['--apply', '--allow-safe-merges', '--allow-safe-merges'],
   ])('rejects unsafe arguments %j', (...args: string[]) => {
     expect(() => parseArgs(args)).toThrow();
   });
@@ -104,7 +106,10 @@ describe('backfill safety', () => {
       simulate: true,
       apply: false,
       delayMs: 50,
+      allowSafeMerges: false,
     });
+    expect(parseArgs(['--simulate', '--allow-safe-merges']).allowSafeMerges).toBe(true);
+    expect(parseArgs(['--apply', '--allow-safe-merges']).allowSafeMerges).toBe(true);
   });
 
   it('parses database timestamps as UTC regardless of the host timezone', () => {
