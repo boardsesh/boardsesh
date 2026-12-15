@@ -185,12 +185,6 @@ void test('without the opt-in, a variant with only redirected ids stages nothing
   assert.equal(aliasFor(aliases, OWN_ID), undefined);
 });
 
-void test('a brand-new variant with no row and no redirect keeps the ordinary merge', () => {
-  const { counters } = stage({ problems: [variant()], existingClimbUuids: new Set([TWIN]) });
-  assert.equal(counters.aliasedVariants, 0);
-  assert.equal(counters.matched, 1);
-});
-
 void test('a problem without a method whose ids redirect to the twin keeps the ordinary merge', () => {
   const { counters } = stage({
     problems: [variant({ climbMethod: 'Any marked holds' })],

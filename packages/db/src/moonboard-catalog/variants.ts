@@ -10,9 +10,15 @@ import {
   type MappedCatalogClimb,
   type MoonBoardCatalogProblem,
 } from './catalog-helpers.js';
-import { problemIds, type CatalogVariantFacts } from './variant-facts.js';
+import { problemIds, type CatalogVariantFacts, type ClimbRecord, type ListedClimb } from './variant-facts.js';
 
-export { loadCatalogVariantFacts, ownRecordMethodLookup, type CatalogVariantFacts } from './variant-facts.js';
+export {
+  climbRecordLookup,
+  loadCatalogVariantFacts,
+  type CatalogVariantFacts,
+  type ClimbRecord,
+  type ListedClimb,
+} from './variant-facts.js';
 
 // =============================================================================
 // Method variants of a listed twin
@@ -23,11 +29,13 @@ export { loadCatalogVariantFacts, ownRecordMethodLookup, type CatalogVariantFact
 // resolve to the twin, and the alias records why, so the logbook import can
 // note on the climber's tick that it was logged as the variant.
 //
-// The rule covers two histories: the variant already owns an old unlisted row
-// of its own, which the merge guards refused before, or an earlier ordinary
-// merge already redirected its ids to the twin. A variant with neither keeps
-// the ordinary merge, and every other case keeps the guards (see
-// matchMethodVariant for each condition).
+// The rule covers three histories: the variant is brand new (no row of its
+// own, none of its ids resolve to the twin), it already owns an old unlisted
+// row of its own, which the merge guards refused before, or an earlier
+// ordinary merge already redirected its ids to the twin. Every other case
+// keeps the guards (see matchMethodVariant for each condition). A brand-new
+// variant never takes the ordinary merge: that merge would write its stats
+// onto the twin, and the stats upsert never lowers an ascent count.
 //
 // Writing the aliases is opt-in (`aliasNewVariants`): only a full import
 // turns it on. Every run still recognises a variant and stages nothing for it,
@@ -42,8 +50,8 @@ export type MethodVariant = { method: string; ownedUuids: string[] };
  * A problem that meets every condition of the rule except, possibly, the
  * twin's method. `twinHasMethod` means the file does not hold the twin's own
  * problem and the twin's stored row carries the problem's method, which an
- * earlier ordinary merge of this same problem may have written, so the caller
- * cannot tell a variant from a duplicate.
+ * earlier ordinary merge of this or another problem may have written, so the
+ * caller cannot tell a variant from a duplicate.
  */
 export type MethodVariantCandidate = MethodVariant & { twinHasMethod: boolean };
 
@@ -59,11 +67,9 @@ export type MethodVariantCandidate = MethodVariant & { twinHasMethod: boolean };
  *    The twin's own problem in this file decides when the file holds it, and
  *    the same method there makes the problem a plain duplicate. Otherwise the
  *    twin's stored row decides, reported as `twinHasMethod`, not checked here;
- *  - the problem owns at least one existing climb row besides the twin, or,
- *    with none, at least one of its ids already resolves to the twin (an
- *    earlier ordinary merge);
- *  - each owned row is an unlisted catalog row on the same layout with the
- *    same holds and the same method as the problem: the variant's own old row;
+ *  - each owned row (there may be none) is an unlisted catalog row on the
+ *    same layout with the same holds and the same method as the problem: the
+ *    variant's own old row;
  *  - each owned row resolves to itself or already to the twin, so no other
  *    climb's redirect moves;
  *  - no alias points at an owned row except the problem's own ids.
@@ -92,9 +98,6 @@ export function matchMethodVariant(args: {
   const owned = existingClimbUuidsForProblem({ problemId, angles, existingClimbUuids }).filter(
     (uuid) => uuid !== twinUuid,
   );
-  if (owned.length === 0 && idsRedirectedTo(ownIds, twinUuid, canonicalByAlias).length === 0) {
-    return undefined;
-  }
   const isVariantRow = (uuid: string) => {
     const row = facts.unlistedRows.get(uuid);
     const terminal = terminalCanonicalUuid(uuid, canonicalByAlias);
@@ -119,7 +122,7 @@ export type TwinFacts = {
   uuid: string;
   /** Names of the listed rows the match index holds for the twin, the problem's own rows left out. */
   names: readonly (string | null)[];
-  /** The method of the twin's own problem in this file: null for none, undefined when the file does not hold it. */
+  /** The method of the twin's own problem in this file (climbRecordLookup): null for none, undefined when the file does not hold it. */
   recordMethod: string | null | undefined;
 };
 
@@ -249,8 +252,8 @@ export function stageMethodVariant(args: {
   existingClimbUuids: ReadonlySet<string>;
   canonicalByAlias: ReadonlyMap<string, string>;
   facts: CatalogVariantFacts | undefined;
-  /** ownRecordMethodLookup over the file being staged. */
-  ownRecordMethod: (uuid: string) => string | null | undefined;
+  /** climbRecordLookup over the file being staged. */
+  climbRecord: (climb: ListedClimb) => ClimbRecord | undefined;
   aliasByUuid: Map<string, CatalogAliasRow>;
   warn: (message: string) => void;
 }): 'variant' | 'guarded' | undefined {
@@ -265,10 +268,12 @@ export function stageMethodVariant(args: {
   // A listed row of this problem's own that already redirects to the twin
   // carries this problem's name, so it says nothing about whose climb the twin is.
   const ownIds = problemIds(problem.id, angles);
+  const twinOwnEntry = twinEntries.find((entry) => storedUuid(entry) === twinUuid);
+  const twinRecord = args.climbRecord({ uuid: twinUuid, name: twinOwnEntry?.name ?? null });
   const twin: TwinFacts = {
     uuid: twinUuid,
     names: twinEntries.filter((entry) => !ownIds.has(storedUuid(entry))).map((entry) => entry.name),
-    recordMethod: args.ownRecordMethod(twinUuid),
+    recordMethod: twinRecord && twinRecord.problemId !== problem.id ? twinRecord.method : undefined,
   };
   const candidate = matchMethodVariant({
     problemId: problem.id,
@@ -315,17 +320,17 @@ export function stageMethodVariant(args: {
   }
   // The file does not hold the twin's own problem, and the twin's stored row
   // carries this method. That may be the twin's own method, or one an earlier
-  // ordinary merge of this problem wrote, through a redirect the hijack guard
-  // cannot see. Either way neither path is safe.
+  // ordinary merge of this or another variant wrote. Either way neither path
+  // is safe.
   if (candidate.twinHasMethod) {
     return guard(
       `it matches climb ${twinUuid} like a method variant, but that climb already carries the same method, ` +
-        `possibly from an earlier merge of this problem, and this file does not hold that climb's own problem. ` +
+        `possibly from an earlier merge of a variant, and this file does not hold that climb's own problem. ` +
         `Merging would write this problem's stats over that climb.`,
     );
   }
   // Only the twin's own row proves the twin has the holds.
-  if (!twinEntries.some((entry) => storedUuid(entry) === twinUuid)) {
+  if (!twinOwnEntry) {
     const viaUuids = twinEntries.map(storedUuid).join(', ');
     return guard(
       `its holds match climb ${twinUuid} only through a redirect from ${viaUuids}, and that climb's own holds ` +

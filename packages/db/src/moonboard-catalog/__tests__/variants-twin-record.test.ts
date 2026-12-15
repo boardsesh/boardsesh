@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { StageCatalogBatchArgs } from '../batch.js';
-import { buildExistingCatalogMatchIndex, legacyCatalogClimbUuid } from '../catalog-helpers.js';
+import {
+  buildExistingCatalogMatchIndex,
+  catalogClimbUuid,
+  legacyCatalogClimbUuid,
+  type MoonBoardCatalogProblem,
+} from '../catalog-helpers.js';
 import {
   LAYOUT_ID,
   NO_KICKBOARD,
@@ -161,3 +166,42 @@ void test('a brand-new same-method duplicate keeps the ordinary merge', () => {
   });
   assert.deepEqual([counters.aliasedVariants, counters.skippedHijacked, counters.sharedClimbInBatch], [0, 0, 1]);
 });
+
+// A withdrawn variant whose ids an ordinary merge redirected to the twin (no
+// variant alias yet, or a daily run that never writes one). The withdrawn pass
+// follows that alias to the twin, so only the twin's own problem, still
+// published in the file, keeps the twin listed, even when this run staged
+// nothing for it.
+
+const FOREIGN_TWIN = 'moonboard-2024-listed-twin';
+const withdrawnVariant = variant({ dateDeleted: '2026-12-01T00:00:00' });
+const unstagedTwin = problem({ id: TWIN_ID, name: 'Twin', configurations: [] });
+
+void test('a withdrawn variant merged onto the twin leaves the twin listed while its own problem is live', () => {
+  for (const twinUuid of [TWIN, FOREIGN_TWIN]) {
+    const { climbs, withdrawnClimbUuids, counters } = stage({
+      problems: [withdrawnVariant, unstagedTwin],
+      existingIndex: new Map([[`${LAYOUT_ID}|${fingerprintOf(variant())}`, [{ uuid: twinUuid, name: 'Twin' }]]]),
+      existingClimbUuids: new Set([twinUuid]),
+      canonicalByAlias: new Map([
+        [twinUuid, twinUuid],
+        [catalogClimbUuid({ id: TWIN_ID }), twinUuid],
+        [OWN_ID, twinUuid],
+      ]),
+    });
+    assert.deepEqual([counters.withdrawn, counters.withdrawnWithClimbs, climbs.length], [1, 1, 0], twinUuid);
+    assert.deepEqual(withdrawnClimbUuids, [], twinUuid);
+  }
+});
+
+const withdrawnTwinCases: [string, MoonBoardCatalogProblem[]][] = [
+  ["the twin's own problem is withdrawn too", [withdrawnVariant, { ...unstagedTwin, dateDeleted: '2026-12-01' }]],
+  ["the file does not hold the twin's own problem", [withdrawnVariant]],
+];
+
+for (const [reason, problems] of withdrawnTwinCases) {
+  void test(`a withdrawn variant merged onto the twin unlists it when ${reason}`, () => {
+    const { withdrawnClimbUuids } = stage({ problems, ...idsOnly });
+    assert.deepEqual(withdrawnClimbUuids, [TWIN]);
+  });
+}

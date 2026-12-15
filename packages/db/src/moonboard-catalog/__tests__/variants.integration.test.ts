@@ -406,3 +406,30 @@ void test(
     });
   },
 );
+
+void test(
+  'a brand-new variant never writes its repeats or method onto the twin, which the upsert could not undo',
+  { skip: !adminUrl },
+  async () => {
+    await withScratchDatabase(async (url, sql) => {
+      const twin = problem(TWIN_ID, 'Twin', 'Any marked holds', 30);
+      const variant = problem(VARIANT_ID, 'Twin No Kick', 'No kickboard', 9000);
+      await importBoard(url, [twin]);
+
+      const daily = await importBoard(url, [twin, variant], false);
+      assert.deepEqual([daily.aliasedVariants, daily.matched, daily.skippedHijacked], [1, 1, 0]);
+      assert.equal(
+        (await aliasRows(sql)).find((row) => row.alias_uuid === ID_ALIAS),
+        undefined,
+      );
+
+      for (const run of [1, 2]) {
+        const totals = await importBoard(url, [variant, twin]);
+        assert.deepEqual([totals.aliasedVariants, totals.matched, totals.skippedHijacked], [1, 1, 0], `run ${run}`);
+        assert.deepEqual(await twinState(sql), { name: 'Twin', characteristics: null, repeats: 30 }, `run ${run}`);
+        const idAlias = (await aliasRows(sql)).find((row) => row.alias_uuid === ID_ALIAS);
+        assert.deepEqual(idAlias, { alias_uuid: ID_ALIAS, canonical_uuid: TWIN, source: VARIANT_SOURCE });
+      }
+    });
+  },
+);

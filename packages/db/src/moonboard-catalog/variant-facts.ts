@@ -7,6 +7,8 @@ import {
   catalogClimbUuid,
   legacyCatalogClimbUuid,
   ownedClimbAngles,
+  problemSkipReason,
+  terminalCanonicalUuid,
   type MoonBoardCatalogProblem,
 } from './catalog-helpers.js';
 import { fingerprintFromHolds } from './moonboard-2024-helpers.js';
@@ -15,9 +17,9 @@ import { fingerprintFromHolds } from './moonboard-2024-helpers.js';
 // What the method-variant rule reads (variants.ts)
 // =============================================================================
 // The database facts are read once per run, before anything is written. The
-// file facts come from the catalogue file being staged: the method each
-// problem's own record carries, which is the truth for a listed twin whose
-// stored row an earlier merge may have changed.
+// file facts come from the catalogue file being staged: which problem a listed
+// climb belongs to, and the method its record carries, which is the truth for
+// a listed twin whose stored row an earlier merge may have changed.
 // =============================================================================
 
 type UnlistedCatalogRow = { layoutId: number; fingerprint: string; method: string | null };
@@ -135,28 +137,66 @@ export function problemIds(problemId: number, angles: readonly number[]): Set<st
   ]);
 }
 
+/** The problem in the file being staged that a listed climb belongs to. */
+export type ClimbRecord = { problemId: number; method: string | null; withdrawn: boolean };
+
+/** A listed climb as the match index knows it: its uuid and its own row's name. */
+export type ListedClimb = { uuid: string; name: string | null };
+
+const normalisedName = (name: string | null) => (name ?? '').trim().toLowerCase();
+
 /**
- * Looks up the method of the problem in this file that owns a climb uuid (its
- * id-based uuid or a legacy uuid at any angle): a method token, null for a
- * problem with the default method, undefined when no problem in the file owns
- * the uuid. Withdrawn problems count: their record still says which method the
- * climb has. Built on the first lookup, so a file without a variant pays nothing.
+ * Looks up the problem in this file that a listed climb belongs to, and the
+ * method its record carries (a method token, or null for the default method).
+ * That is the problem whose id-based or legacy uuid is the climb's uuid, or
+ * otherwise the one problem whose ids resolve to the climb through an alias
+ * and whose name is the climb's name. Most listed climbs kept an older uuid
+ * (an earlier importer's) when the catalogue import matched them, so the
+ * alias is the usual route. Other problems whose ids resolve there (variants,
+ * duplicates an earlier merge redirected) carry another name. Undefined when
+ * no problem qualifies, or when several do. Withdrawn problems count: their
+ * record still says which method the climb has. Built on the first lookup, so
+ * a file without a variant or a withdrawn problem pays nothing.
  */
-export function ownRecordMethodLookup(
+export function climbRecordLookup(
   problems: readonly MoonBoardCatalogProblem[],
-): (uuid: string) => string | null | undefined {
-  let methodByUuid: Map<string, string | null> | undefined;
-  return (uuid) => {
-    if (!methodByUuid) {
-      methodByUuid = new Map();
-      for (const problem of problems) {
+  canonicalByAlias: ReadonlyMap<string, string>,
+): (climb: ListedClimb) => ClimbRecord | undefined {
+  let byOwnUuid: Map<string, ClimbRecord> | undefined;
+  const byResolvedUuid = new Map<string, { record: ClimbRecord; name: string }[]>();
+  const build = () => {
+    const own = new Map<string, ClimbRecord>();
+    for (const problem of problems) {
+      const record: ClimbRecord = {
+        problemId: problem.id,
         // The same mapping catalogProblemToClimbs applies to the problem's characteristics.
-        const method = moonBoardMethodToCharacteristic(problem.climbMethod ?? undefined);
-        for (const ownId of problemIds(problem.id, ownedClimbAngles([]))) {
-          methodByUuid.set(ownId, method);
+        method: moonBoardMethodToCharacteristic(problem.climbMethod ?? undefined),
+        withdrawn: problemSkipReason(problem) === 'withdrawn',
+      };
+      const resolvedUuids = new Set<string>();
+      for (const ownId of problemIds(problem.id, ownedClimbAngles([]))) {
+        own.set(ownId, record);
+        const resolved = canonicalByAlias.has(ownId) ? terminalCanonicalUuid(ownId, canonicalByAlias) : undefined;
+        if (resolved !== undefined && resolved !== ownId) {
+          resolvedUuids.add(resolved);
         }
       }
+      for (const resolved of resolvedUuids) {
+        const entries = byResolvedUuid.get(resolved) ?? [];
+        entries.push({ record, name: normalisedName(problem.name) });
+        byResolvedUuid.set(resolved, entries);
+      }
     }
-    return methodByUuid.get(uuid);
+    return own;
+  };
+  return (climb) => {
+    byOwnUuid ??= build();
+    const ownRecord = byOwnUuid.get(climb.uuid);
+    if (ownRecord) {
+      return ownRecord;
+    }
+    const climbName = normalisedName(climb.name);
+    const named = climbName ? (byResolvedUuid.get(climb.uuid) ?? []).filter((entry) => entry.name === climbName) : [];
+    return named.length === 1 ? named[0].record : undefined;
   };
 }
