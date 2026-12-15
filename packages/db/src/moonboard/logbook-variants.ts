@@ -1,12 +1,7 @@
-import { and, eq } from 'drizzle-orm';
-import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import type postgres from 'postgres';
-import { boardseshTicks } from '../schema/app/ascents.js';
 import { catalogClimbUuid } from './identity.js';
 import type { MoonLogRow } from './types.js';
 import { moonBoardVariantMethod } from './variant-alias.js';
-
-type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 
 // =============================================================================
 // Ticks logged on a method variant
@@ -17,24 +12,41 @@ type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 // climber can still see which version they logged. The comment is the
 // climber's own text: the line is appended, never written over it, and never
 // twice.
+//
+// A new tick gets the line as it is inserted (withVariantNote). A tick the
+// climber logged, which the import claims or links, gets it from the database
+// function moonboard_note_variant_tick (migration
+// moonboard_variant_tick_note): the import's login may not read tick comments,
+// and appending needs a read. The function applies the same rules as
+// withVariantNote and builds the same line from the method; the tests hold the
+// two to each other.
 // =============================================================================
 
-/** The tick comment limit the app enforces on edits. */
+/** The tick comment limit the app enforces on edits, in JavaScript string length. */
 export const TICK_COMMENT_MAX_LENGTH = 2000;
 
 // The method names as MoonBoard shows them. The comment is stored text, not a
 // localised label, so this one line stays in English like the problem names.
+// moonboard_note_variant_tick holds the same list.
 const METHOD_LABELS: Readonly<Record<string, string>> = {
   method_no_kickboard: 'No kickboard',
   method_footless: 'Footless',
   method_footless_kickboard: 'Footless + kickboard',
 };
 
-/** The comment line for an entry logged on a method variant, or undefined for any other entry. */
-export function variantTickNote(row: MoonLogRow, sourceByAlias: ReadonlyMap<string, string>): string | undefined {
+/** The method token (`method_no_kickboard`, ...) and the comment line for an entry on a method variant. */
+export type TickVariant = { method: string; note: string };
+
+/** The variant an entry was logged on, or undefined for any other entry or an unknown method. */
+export function tickVariant(row: MoonLogRow, sourceByAlias: ReadonlyMap<string, string>): TickVariant | undefined {
   const method = moonBoardVariantMethod(sourceByAlias.get(catalogClimbUuid({ id: row.problemId })));
   const label = method ? METHOD_LABELS[method] : undefined;
-  return label ? `Logged on MoonBoard as the ${label} version` : undefined;
+  return method && label ? { method, note: `Logged on MoonBoard as the ${label} version` } : undefined;
+}
+
+/** The comment line for an entry logged on a method variant, or undefined for any other entry. */
+export function variantTickNote(row: MoonLogRow, sourceByAlias: ReadonlyMap<string, string>): string | undefined {
+  return tickVariant(row, sourceByAlias)?.note;
 }
 
 /**
@@ -51,29 +63,27 @@ export function withVariantNote(comment: string, note: string | undefined): stri
 }
 
 /**
- * Whether this login may read and change tick comments. A login without both
- * column rights links the tick and leaves its comment alone. The entry's
- * receipt is written either way, so a later run with the rights does not go
- * back and add the line to that tick.
+ * Whether this login may note a variant on a claimed tick: the function exists
+ * and the login holds EXECUTE on it. False before the migration has run or
+ * before the operator has granted it, never an error.
  */
-export async function canAppendTickComments(connection: postgres.TransactionSql): Promise<boolean> {
+export async function canNoteVariantTicks(connection: postgres.TransactionSql): Promise<boolean> {
   const [privileges] = await connection<{ allowed: boolean }[]>`
-    SELECT has_column_privilege('boardsesh_ticks', 'comment', 'SELECT')
-      AND has_column_privilege('boardsesh_ticks', 'comment', 'UPDATE') AS allowed`;
+    SELECT coalesce(has_function_privilege(
+      to_regprocedure('moonboard_note_variant_tick(text,text,text)')::oid, 'EXECUTE'), false) AS allowed`;
   return privileges.allowed;
 }
 
 /**
- * Append the note to a tick the climber already logged. The caller holds the
- * tick's row lock from the candidate read, so the comment cannot change between
- * the read and the write.
+ * Append the variant's line to a tick the climber already logged, by the
+ * import's rules: once, after their words, and not past the length limit. The
+ * caller holds the tick's row lock from the candidate read.
  */
-export async function appendVariantNote(db: DrizzleDb, userId: string, tickUuid: string, note: string): Promise<void> {
-  const owned = and(eq(boardseshTicks.uuid, tickUuid), eq(boardseshTicks.userId, userId));
-  const [tick] = await db.select({ comment: boardseshTicks.comment }).from(boardseshTicks).where(owned);
-  const comment = tick?.comment ?? '';
-  const appended = withVariantNote(comment, note);
-  if (tick && appended !== comment) {
-    await db.update(boardseshTicks).set({ comment: appended }).where(owned);
-  }
+export async function noteVariantOnTick(
+  connection: postgres.TransactionSql,
+  userId: string,
+  tickUuid: string,
+  method: string,
+): Promise<void> {
+  await connection`SELECT moonboard_note_variant_tick(${tickUuid}, ${userId}, ${method})`;
 }

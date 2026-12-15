@@ -12,7 +12,7 @@ import { applyMoonBoardLists, normalizeMoonBoardLists } from './lists.js';
 import { keepAttemptRatings } from './logbook-attempt-ratings.js';
 import { resolveCatalogueClimbs } from './logbook-catalogue.js';
 import { matchExistingTicks, type ExistingTick } from './logbook-matching.js';
-import { appendVariantNote, canAppendTickComments, variantTickNote, withVariantNote } from './logbook-variants.js';
+import { canNoteVariantTicks, noteVariantOnTick, tickVariant, withVariantNote } from './logbook-variants.js';
 import { stampStatsForOfflineSync, stampTicksForOfflineSync } from './offline-sync-stamps.js';
 import { MOONBOARD_LOGBOOK_IMPORT_NOTES } from './types.js';
 import type {
@@ -237,7 +237,7 @@ export async function applyMoonBoardLogbook(
       const byAlias = new Map(aliases.map((alias) => [alias.alias_uuid, alias.canonical_uuid]));
       // A method variant's alias names its method; its ticks say so in their comment.
       const sourceByAlias = new Map(aliases.map((alias) => [alias.alias_uuid, alias.source]));
-      let commentAccess: Promise<boolean> | undefined;
+      let variantNoteAccess: Promise<boolean> | undefined;
       const resolution = await resolveCatalogueClimbs(connection, pending, byAlias);
       const { resolved } = resolution;
       unresolvedProblemIds = resolution.unresolvedProblemIds;
@@ -292,7 +292,8 @@ export async function applyMoonBoardLogbook(
       });
       const changes: { boardType: 'moonboard'; climbUuid: string; angle: number }[] = [];
       for (const { row, canonical, match, tickUuid } of plan) {
-        const variantNote = variantTickNote(row, sourceByAlias);
+        const variant = tickVariant(row, sourceByAlias);
+        let receipted = true;
         if (match.action === 'claim' || match.action === 'link') {
           // Preserve all user-authored fields while recording upstream provenance.
           // A linked tick disagrees on status or attempts and keeps the
@@ -308,8 +309,12 @@ export async function applyMoonBoardLogbook(
             throw new MoonBoardLogbookNeedsAttention('A matched tick is not this climber’s');
           }
           claimed++;
-          if (variantNote && (await (commentAccess ??= canAppendTickComments(connection)))) {
-            await appendVariantNote(db, userId, tickUuid, variantNote);
+          if (variant && (await (variantNoteAccess ??= canNoteVariantTicks(connection)))) {
+            await noteVariantOnTick(connection, userId, tickUuid, variant.method);
+          } else if (variant) {
+            // A login without the right still claims the tick. The entry gets
+            // no receipt, so a run with the right claims it again and adds the line.
+            receipted = false;
           }
           if (match.action === 'link') {
             notes.existing_tick_disagrees++;
@@ -330,7 +335,7 @@ export async function applyMoonBoardLogbook(
             attemptCount: row.attemptCount,
             difficulty: row.difficulty,
             quality: row.quality,
-            comment: withVariantNote(row.comment, variantNote),
+            comment: withVariantNote(row.comment, variant?.note),
             isBenchmark: row.isBenchmark,
             climbedAt: row.climbedAt,
           });
@@ -342,8 +347,10 @@ export async function applyMoonBoardLogbook(
           }
           changes.push({ boardType: 'moonboard', climbUuid: canonical, angle: row.angle });
         }
-        await connection`INSERT INTO moonboard_logbook_entries (user_id, account_id, entry_id, tick_uuid)
-          VALUES (${userId}, ${accountId}, ${row.entryId}, ${tickUuid})`;
+        if (receipted) {
+          await connection`INSERT INTO moonboard_logbook_entries (user_id, account_id, entry_id, tick_uuid)
+            VALUES (${userId}, ${accountId}, ${row.entryId}, ${tickUuid})`;
+        }
       }
       const kept = await keepAttemptRatings(
         db,
