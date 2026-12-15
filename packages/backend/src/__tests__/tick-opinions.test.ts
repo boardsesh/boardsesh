@@ -200,8 +200,12 @@ describe('one current opinion per climber, climb and angle', () => {
     `);
     await db.execute(sql`UPDATE boardsesh_ticks SET climb_uuid = ${retired} WHERE uuid = ${old.uuid}`);
     const canonical = await save({ climbedAt: second });
-    const pulled = await syncQueries.syncTicks(undefined, { limit: 10 }, owner);
-    expect(pulled.documents).toMatchObject([{ climb_uuid: route.climbUuid }, { climb_uuid: route.climbUuid }]);
+    // The sync cutoff uses the database clock. A tick stamped by the app
+    // can land just ahead of it, even with the stability window set to zero.
+    await vi.waitFor(async () => {
+      const pulled = await syncQueries.syncTicks(undefined, { limit: 10 }, owner);
+      expect(pulled.documents).toMatchObject([{ climb_uuid: route.climbUuid }, { climb_uuid: route.climbUuid }]);
+    });
     expect(await tickQueries.getMyClimbOpinion(undefined, { ...route, climbUuid: retired }, owner)).toMatchObject(
       route,
     );
