@@ -444,9 +444,10 @@ and durable nut links. If both photos have matching wall-corner calibration,
 these normalized positions carry over directly. Otherwise LED setup opens with
 the previous layout ready to align to the new photo. Route lighting waits for
 the owner to save that alignment. Reversing the corner order between photos
-also requires review. When only the grid corners move during review, the same
-projection moves the edited holes, LED positions, strip endpoints and manual
-nut links together. The cable, skips, pairs and physical LED indices stay
+also requires review. Moving only the grid corners realigns an existing LED
+setup even on an already calibrated photo. The same projection moves edited
+holes, LED positions, strip endpoints and manual nut links together.
+The cable, skips, pairs and physical LED indices stay
 intact. Changing the grid dimensions or LED pattern still uses the normal
 grid expansion or rebuild flow. Hold IDs are new, so safely convertible legacy
 hold links become nut links and the remaining old hold links are not copied.

@@ -39,9 +39,20 @@ export const savedWithLeds = (): TnutLayout => {
   return { ...layout, ledPositions: generateLedPositions(layout) };
 };
 
-export function wiredGrid(rows: number, columns: number): TnutLayout {
-  const grid = { ...savedLayout(), pattern: 'grid' as const, rows, columns };
-  const layout = { ...grid, holes: generateTnutGrid(grid), ledPlacement: 'center' as const };
+export function wiredGrid(rows: number, columns: number, pattern: 'grid' | 'offset' = 'grid'): TnutLayout {
+  const grid = {
+    ...savedLayout(),
+    pattern,
+    rows,
+    columns,
+    firstRowOffset: pattern === 'offset',
+    columnConvention: 'all' as const,
+  };
+  const layout: TnutLayout = {
+    ...grid,
+    holes: generateTnutGrid(grid),
+    ledPlacement: pattern === 'offset' ? 'alternating' : 'center',
+  };
   const ledPositions = generateLedPositions(layout);
   const wiring = createWiring(ledPositions, 'horizontal', 'tl', layout);
   return {

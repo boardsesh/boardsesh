@@ -2112,33 +2112,32 @@ describe('SprayWallLedSetupScreen', () => {
       },
     );
 
+    const adjusted: Quad = [
+      [100, 140],
+      [400, 140],
+      [400, 560],
+      [100, 560],
+    ];
     it('retains a partial reset grid with edited holes before any LEDs are installed', async () => {
       storage.load.mockResolvedValue({ ...savedLayout(), photoKey: SPRAY_LED_RESET_REVIEW_KEY });
       await open();
       next();
-      const adjusted: Quad = [
-        [100, 140],
-        [400, 140],
-        [400, 560],
-        [100, 560],
-      ];
       act(() => controls.corner?.onChange(adjusted));
       next();
       expectHoles(1);
       expect(controls.editor?.holes[0].x).toBeCloseTo(0.35);
     });
 
-    it('realigns a reset grid on the new photo without replacing the installed cable', async () => {
-      const saved = wiredGrid(3, 3);
-      storage.load.mockResolvedValue({ ...saved, photoKey: SPRAY_LED_RESET_REVIEW_KEY });
+    it.each([
+      { photo: 'pending review', saved: { ...wiredGrid(3, 3), photoKey: SPRAY_LED_RESET_REVIEW_KEY } },
+      { photo: 'calibrated', saved: wiredGrid(24, 30, 'offset') },
+    ])('realigns a $photo photo without replacing the installed cable', async ({ saved }) => {
+      storage.load.mockResolvedValue(saved);
       await open();
       next();
-      const adjusted: Quad = [
-        [100, 140],
-        [400, 140],
-        [400, 560],
-        [100, 560],
-      ];
+      if (saved.pattern === 'offset') {
+        next();
+      }
       act(() => controls.corner?.onChange(adjusted));
       next();
       expect(storage.save).not.toHaveBeenCalled();
@@ -2150,6 +2149,7 @@ describe('SprayWallLedSetupScreen', () => {
       expect(lastSaved().photoKey).toBe(photoKey());
       expect(lastSaved().ledPositions?.[0].x).toBeCloseTo(0.2);
       expect(lastSaved().ledPositions?.[0].y).toBeCloseTo(0.2);
+      expect(lastSaved().ledPositions?.map(({ id }) => id)).toEqual(saved.ledPositions?.map(({ id }) => id));
       advanceToWiring();
       expect(lastSaved().wiring).toEqual(saved.wiring);
     });
