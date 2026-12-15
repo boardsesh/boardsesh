@@ -5,9 +5,10 @@
 // The server rows (`user_logbook_import_offers`, `user_logbook_imports`) are the
 // primary measure: they hold the offer's SHOWN / STARTED / DECLINED, each
 // brand's import state and the replay's first close for every climber, consent
-// or not. These four events only answer what those rows cannot: which door
+// or not. These five events only answer what those rows cannot: which door
 // opened the import list, how the two cards do, how far the replay is watched,
-// and how a file import ends. Signing in from the list already sends
+// how a file import ends, and when a MoonBoard copy was asked for. Signing in
+// to an Aurora board or Kilter from the list already sends
 // `Board Account Link Started / Linked / Link Failed` with
 // `source: 'import_logbook'`, so nothing here repeats it.
 //
@@ -25,10 +26,10 @@ export const LOGBOOK_IMPORT_EVENTS = {
   Opened: 'Logbook Import Opened',
   // The Progress tab's "Sent on {Brand} before Boardsesh?" card (`progress`) or
   // Home's import card (`home`). Props: { card, action, boardType, state }.
-  // `shown` fires once per card, state and board per app launch; `tapped` on a
-  // tap; `hidden` is the Progress card's ✕. Hiding the Home card is a Customize
-  // Home switch and already sends `Setting Changed` (page `homeScreen`, key
-  // `logbookImport`). `state` is the Home card's 'copying' | 'done', null for
+  // `shown` fires once per card, state and board per signed-in account and
+  // app launch, when the card draws; `tapped` on a tap; `hidden` is the
+  // Progress card's ✕. Hiding the Home card is a Customize Home switch and
+  // already sends `Setting Changed` (page `homeScreen`, key `logbookImport`). `state` is the Home card's 'copying' | 'done', null for
   // the Progress card.
   CardAction: 'Logbook Import Card Action',
   // The arrival replay (`/logbook-arrival`) closed, by Done, Android Back, the close button
@@ -39,11 +40,18 @@ export const LOGBOOK_IMPORT_EVENTS = {
   // An export file brought in from the import list. Props: { boardType,
   // outcome: 'started' | 'succeeded' | 'failed', stage, partial }. `started` is
   // the tap on Import; every started import ends in one `succeeded` or
-  // `failed` (stage 'import'), even when the climber left the page. A file
+  // `failed` (stage 'import'), even when the climber left the page, unless
+  // another account signed in or the flag went off before it ended. A file
   // refused before Import (too large, unreadable, not an export) is `failed`
   // with stage 'file' and has no `started`. `partial` is true when only some
   // chunks landed, on `succeeded` only.
   FileImport: 'Logbook File Import',
+  // A MoonBoard copy asked for from the import list: the account linked and
+  // the server took the request. Props: { boardType }, always 'moonboard'
+  // today. An Aurora board or Kilter queues its copy with the link and sends
+  // `Board Account Linked` (source 'import_logbook') instead, so this is the
+  // MoonBoard half of "the list led to a copy".
+  CopyRequested: 'Logbook Import Requested',
 } as const;
 
 export type LogbookImportEventName = (typeof LOGBOOK_IMPORT_EVENTS)[keyof typeof LOGBOOK_IMPORT_EVENTS];
@@ -176,4 +184,12 @@ export function logbookFileImport(
       partial: input.outcome === 'succeeded' ? input.partial : null,
     },
   };
+}
+
+export type LogbookImportRequestedProps = { boardType: BoardType };
+
+export function logbookImportRequested(input: {
+  boardType: string;
+}): LogbookImportPayload<typeof LOGBOOK_IMPORT_EVENTS.CopyRequested, LogbookImportRequestedProps> {
+  return { name: LOGBOOK_IMPORT_EVENTS.CopyRequested, properties: boardTypeProperty(input.boardType) };
 }

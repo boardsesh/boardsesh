@@ -2,8 +2,20 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 
-const mocks = vi.hoisted(() => ({ track: vi.fn() }));
-vi.mock('../../analytics', () => ({ track: mocks.track }));
+const mocks = vi.hoisted(() => ({ track: vi.fn(), accepted: true, generation: 1 }));
+// `capture` is the consent-gated send that says whether it took the event:
+// false stands for no consent (or analytics off), and nothing reaches PostHog.
+vi.mock('../../analytics', () => ({
+  track: mocks.track,
+  capture: (name: string, properties: unknown) => {
+    if (!mocks.accepted) {
+      return false;
+    }
+    mocks.track(name, properties);
+    return true;
+  },
+}));
+vi.mock('../../auth-store', () => ({ captureAuthCredentialGeneration: () => mocks.generation }));
 
 // A fresh module per test: the once-per-launch set lives at module scope.
 async function load() {
@@ -18,6 +30,8 @@ const named = (name: string) => mocks.track.mock.calls.filter(([event]) => event
 describe('logbook import analytics', () => {
   beforeEach(() => {
     mocks.track.mockReset();
+    mocks.accepted = true;
+    mocks.generation = 1;
   });
 
   describe('Logbook Import Opened', () => {
@@ -81,6 +95,27 @@ describe('logbook import analytics', () => {
       expect(mocks.track).not.toHaveBeenCalled();
     });
 
+    it('counts the same card again for the next account in the same launch', async () => {
+      const { useLogbookImportCardShownTracking } = await load();
+      renderHook(() => useLogbookImportCardShownTracking('home', 'kilter', 'done')).unmount();
+      // A signs out, B signs in: each is a new credential generation.
+      mocks.generation += 2;
+      renderHook(() => useLogbookImportCardShownTracking('home', 'kilter', 'done'));
+      expect(named('Logbook Import Card Action')).toHaveLength(2);
+    });
+
+    it('counts a card drawn before consent once it is drawn again after an Allow', async () => {
+      const { useLogbookImportCardShownTracking } = await load();
+      mocks.accepted = false;
+      renderHook(() => useLogbookImportCardShownTracking('progress', 'tension')).unmount();
+      expect(mocks.track).not.toHaveBeenCalled();
+      mocks.accepted = true;
+      renderHook(() => useLogbookImportCardShownTracking('progress', 'tension'));
+      expect(named('Logbook Import Card Action')).toEqual([
+        ['Logbook Import Card Action', { card: 'progress', action: 'shown', boardType: 'tension', state: null }],
+      ]);
+    });
+
     it('sends taps and the Progress card ✕ every time', async () => {
       const { trackLogbookImportCardTapped, trackLogbookImportCardHidden } = await load();
       trackLogbookImportCardTapped('home', 'kilter', 'done');
@@ -91,6 +126,14 @@ describe('logbook import analytics', () => {
         ['progress', 'tapped', null],
         ['progress', 'hidden', null],
       ]);
+    });
+  });
+
+  describe('Logbook Import Requested', () => {
+    it('names only the board the copy was asked for on', async () => {
+      const { trackLogbookImportRequested } = await load();
+      trackLogbookImportRequested('moonboard');
+      expect(mocks.track).toHaveBeenCalledExactlyOnceWith('Logbook Import Requested', { boardType: 'moonboard' });
     });
   });
 

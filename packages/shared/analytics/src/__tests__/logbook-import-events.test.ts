@@ -4,6 +4,7 @@ import {
   logbookFileImport,
   logbookImportCardAction,
   logbookImportOpened,
+  logbookImportRequested,
   logbookReplayClosed,
   toLogbookImportEntry,
   toLogbookReplaySource,
@@ -78,6 +79,14 @@ describe('logbook import events', () => {
     });
   });
 
+  it('names only the board a copy was asked for on', () => {
+    expect(logbookImportRequested({ boardType: 'moonboard' })).toEqual({
+      name: 'Logbook Import Requested',
+      properties: { boardType: 'moonboard' },
+    });
+    expect(logbookImportRequested({ boardType: 'climber@example.com' }).properties).toEqual({ boardType: null });
+  });
+
   it('shares no name with the cross-platform catalog', () => {
     const shared = new Set<string>(Object.values(SHARED_EVENTS));
     for (const name of Object.values(LOGBOOK_IMPORT_EVENTS)) {
@@ -91,5 +100,6 @@ describe('logbook import events', () => {
     expect(analytics.logbookImportCardAction).toBe(logbookImportCardAction);
     expect(analytics.logbookReplayClosed).toBe(logbookReplayClosed);
     expect(analytics.logbookFileImport).toBe(logbookFileImport);
+    expect(analytics.logbookImportRequested).toBe(logbookImportRequested);
   });
 });

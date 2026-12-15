@@ -362,6 +362,7 @@ export {
   logbookImportCardAction,
   logbookReplayClosed,
   logbookFileImport,
+  logbookImportRequested,
   toLogbookImportEntry,
   toLogbookReplaySource,
   type LogbookImportEventName,
@@ -376,4 +377,5 @@ export {
   type LogbookImportCardActionProps,
   type LogbookReplayClosedProps,
   type LogbookFileImportProps,
+  type LogbookImportRequestedProps,
 } from './logbook-import-events';
