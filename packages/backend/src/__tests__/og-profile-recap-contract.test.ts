@@ -4,7 +4,8 @@
  * Profile shows, then asks for a card of the recap's month and board in the
  * summary's zone; the card route summarises that month on its own
  * (`recapCardDataOf`). Both must agree on sends, climbing days, sessions,
- * flashes, the hardest send and the days climbed.
+ * flashes, the hardest send and the days climbed, for a full month and for a
+ * short one (under `RECAP_MIN_SENDS`), which is shared too.
  */
 import { describe, expect, it } from 'vite-plus/test';
 import {
@@ -72,6 +73,17 @@ function logbook(): ProfileTickFact[] {
   ];
 }
 
+/** Three November sends mid-month, a flash and a Tension one among them, and an attempt, before `logbook`. */
+function shortNovember(): ProfileTickFact[] {
+  return [
+    fact({ climbedAt: '2026-11-10T12:00:00Z', status: 'flash' }),
+    fact({ climbedAt: '2026-11-10T12:20:00Z', difficulty: 22 }),
+    fact({ climbedAt: '2026-11-17T12:00:00Z', boardType: 'tension', layoutId: 9 }),
+    fact({ climbedAt: '2026-11-18T12:00:00Z', status: 'attempt', climbUuid: 'november-project' }),
+    ...logbook(),
+  ];
+}
+
 const ZONES = ['UTC', 'Pacific/Kiritimati', 'Etc/GMT+12', 'America/Los_Angeles', 'Australia/Sydney'];
 const SCOPES: Array<{ name: string; scope: ProfileSummaryScopeInput }> = [
   { name: 'this month, every board', scope: { period: 'month' } },
@@ -79,46 +91,64 @@ const SCOPES: Array<{ name: string; scope: ProfileSummaryScopeInput }> = [
   { name: 'this year', scope: { period: 'year' } },
   { name: 'all time, one board', scope: { period: 'allTime', boardType: 'kilter' } },
 ];
+const SHORT_SCOPES: Array<{ name: string; scope: ProfileSummaryScopeInput }> = [
+  { name: 'a short past month, every board', scope: { period: 'month', month: '2026-11' } },
+  { name: 'a short past month, one board', scope: { period: 'month', month: '2026-11', boardType: 'kilter' } },
+];
+
+/** The app's story for `scope` read in `timeZone`, and the card the closing page would share. */
+function expectCardToMatchStory(
+  facts: readonly ProfileTickFact[],
+  scope: ProfileSummaryScopeInput,
+  timeZone: string,
+  kind: 'full' | 'soFar',
+) {
+  // What the app opens: the Profile's scope, read in the device zone.
+  const summary = buildProfileSummary({ facts, scope, timeZone, now: NOW, perspective: 'self' });
+  const recap = summary.recap;
+  expect(recap?.kind).toBe(kind);
+  if (!recap) {
+    return;
+  }
+  const today = createLocalCalendar(summary.scope.timeZone).dateOf(NOW);
+  const closing = buildRecapPages(recap, summary, today).at(-1);
+  if (closing?.kind !== 'share' || !closing.shareable) {
+    throw new Error('A recap on every layout ends on a shareable closing page');
+  }
+
+  // What the card route reads: the link's month, board and the summary's zone.
+  const cardSummary = buildProfileSummary({
+    facts,
+    scope: { period: 'month', month: closing.month, boardType: closing.boardType },
+    timeZone: summary.scope.timeZone,
+    now: NOW,
+    perspective: 'self',
+  });
+  const card = recapCardDataOf(cardSummary, facts, NOW);
+
+  expect(card).toMatchObject({
+    month: closing.month,
+    kind,
+    sends: closing.sends,
+    climbingDays: closing.climbingDays,
+    sessions: closing.sessions,
+    flashes: closing.flashes,
+    hardest: closing.hardest,
+    climbedDates: closing.days.climbedDates,
+    today: closing.days.today,
+  });
+}
 
 describe('the recap share card and the recap story', () => {
   for (const timeZone of ZONES) {
     for (const { name, scope } of SCOPES) {
       it(`agree in ${timeZone} for ${name}`, () => {
-        const facts = logbook();
-        // What the app opens: the Profile's scope, read in the device zone.
-        const summary = buildProfileSummary({ facts, scope, timeZone, now: NOW, perspective: 'self' });
-        const recap = summary.recap;
-        expect(recap?.kind).toBe('full');
-        if (!recap) {
-          return;
-        }
-        const today = createLocalCalendar(summary.scope.timeZone).dateOf(NOW);
-        const closing = buildRecapPages(recap, summary, today).at(-1);
-        if (closing?.kind !== 'share' || !closing.shareable) {
-          throw new Error('A full recap ends on a shareable closing page');
-        }
-
-        // What the card route reads: the link's month, board and the summary's zone.
-        const cardSummary = buildProfileSummary({
-          facts,
-          scope: { period: 'month', month: closing.month, boardType: closing.boardType },
-          timeZone: summary.scope.timeZone,
-          now: NOW,
-          perspective: 'self',
-        });
-        const card = recapCardDataOf(cardSummary, facts, NOW);
-
-        expect(card).toMatchObject({
-          month: closing.month,
-          kind: 'full',
-          sends: closing.sends,
-          climbingDays: closing.climbingDays,
-          sessions: closing.sessions,
-          flashes: closing.flashes,
-          hardest: closing.hardest,
-          climbedDates: closing.days?.climbedDates,
-          today: closing.days?.today ?? null,
-        });
+        expectCardToMatchStory(logbook(), scope, timeZone, 'full');
+      });
+    }
+    for (const { name, scope } of SHORT_SCOPES) {
+      it(`agree in ${timeZone} for ${name}`, () => {
+        expectCardToMatchStory(shortNovember(), scope, timeZone, 'soFar');
       });
     }
   }

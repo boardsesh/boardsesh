@@ -59,7 +59,6 @@ export {
 export {
   buildRecap,
   RECAP_MIN_SENDS,
-  RECAP_SO_FAR_MAX_TILES,
   type ProfileRecap,
   type RecapKind,
   type RecapSession,

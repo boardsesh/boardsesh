@@ -54,14 +54,11 @@ export function featuredSends(
     scope.boardType,
     scope.layoutId,
   );
-  let featuredRecapTopSend: ProfileTopSend | null = null;
-  if (recap) {
-    const recapTicks = recap.kind === 'full' ? boardTicks.filter((tick) => tick.month === recap.month) : boardTicks;
-    featuredRecapTopSend = buildTopSends(recapTicks, 1)[0] ?? null;
-  }
+  // A recap is its month's own ticks, short or full.
+  const recapTicks = recap ? boardTicks.filter((tick) => tick.month === recap.month) : [];
   return {
     topSends: buildTopSends(filterByPeriod(boardTicks, scope)),
-    recapTopSend: featuredRecapTopSend,
+    recapTopSend: buildTopSends(recapTicks, 1)[0] ?? null,
     yearTopSends: yearRecap
       ? buildYearTopSends(boardTicks.filter((tick) => yearOf(tick.month) === yearRecap.year))
       : [],

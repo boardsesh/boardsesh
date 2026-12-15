@@ -1,4 +1,4 @@
-import { RECAP_MIN_SENDS, type RecapPage, type YearRecapPage } from '@boardsesh/profile-stats';
+import type { RecapPage, YearRecapPage } from '@boardsesh/profile-stats';
 import { memo, useEffect, type ReactNode } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { announceQueued } from '../../../lib/announce-queued';
@@ -69,7 +69,7 @@ export const RecapClosingPage = memo(function RecapClosingPage({
   format,
 }: {
   page: PageOf<'share'> | YearSharePage;
-  /** Null for a "so far" recap: there is no card for it, so the page says how a month earns one. */
+  /** Null when the recap cannot be shared (one narrowed to a layout): the card is left as it is. */
   share: RecapShareControls | null;
   isPrivate: boolean;
   format: RecapFormat;
@@ -99,11 +99,6 @@ export const RecapClosingPage = memo(function RecapClosingPage({
 
   const notes = (
     <>
-      {!share && page.kind === 'share' ? (
-        <Text variant="footnote" color={storyColors.secondaryLabel}>
-          {t('mobile.profileSummary.recap.soFarNote', { min: RECAP_MIN_SENDS })}
-        </Text>
-      ) : null}
       {share?.available && isPrivate ? (
         <Text variant="footnote" color={storyColors.secondaryLabel}>
           {t('mobile.profileSummary.recap.privateNote')}

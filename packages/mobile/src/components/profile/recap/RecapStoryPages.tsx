@@ -130,7 +130,7 @@ export const RecapTitlePage = memo(function RecapTitlePage({
           {text.eyebrow}
         </Text>
       }
-      caption={page.days && slot.width > 0 ? <RecapDayStrip days={page.days} width={slot.width} /> : null}
+      caption={slot.width > 0 ? <RecapDayStrip days={page.days} width={slot.width} /> : null}
     >
       <View onLayout={onLayout}>
         {slot.width > 0 ? (

@@ -1,11 +1,11 @@
-import { ESTABLISHED, TYPICAL } from '../../../dev/fixtures/profile-summary-data';
+import { ESTABLISHED, SHORT_MONTH } from '../../../dev/fixtures/profile-summary-data';
 import { RecapStory, type RecapStoryOptions } from '../../../dev/fixtures/profile-recap-story';
 import type { ComponentStory, StoryModule } from '../../../dev/stories/types';
 
 // Every page of the December recap (14 sends: the full arc) while December is still running
-// (today is the 13th) and once it has ended, the "so far" arc (nothing in December, 8 sends all
-// time), and the states that change a page: no board art, a private profile, a share in flight,
-// a share error, and Reduce Motion. Shoot the XXXL text sizes on these same stories
+// (today is the 13th) and once it has ended, the short arc (4 sends in December, no weeks page,
+// still December alone), and the states that change a page: no board art, a private profile, a
+// share in flight, a share error, and Reduce Motion. Shoot the XXXL text sizes on these same stories
 // with the simulator's content size set (`xcrun simctl ui <device> content_size`).
 function story(name: string, fixture: typeof ESTABLISHED, options: RecapStoryOptions): ComponentStory {
   return {
@@ -38,9 +38,14 @@ const stories: StoryModule = {
       page: 'weeks',
       reduceMotion: true,
     }),
-    soFarTitle: story('So far: 8 sends all time', TYPICAL, { page: 'sends' }),
-    soFarGrades: story('So far: where the sends sit', TYPICAL, { page: 'grades' }),
-    soFarClosing: story('So far: closing, no share card', TYPICAL, { page: 'share' }),
+    shortTitle: story('Short December: 4 sends so far, days to come', SHORT_MONTH, { page: 'sends' }),
+    shortSessions: story('Short December: the days on the wall', SHORT_MONTH, { page: 'sessions' }),
+    shortGrades: story('Short December: where the sends sit', SHORT_MONTH, { page: 'grades' }),
+    shortClosing: story('Short December: closing numbers and Share', SHORT_MONTH, { page: 'share' }),
+    shortClosingEnded: story('Short December after it ended: closing', SHORT_MONTH, {
+      page: 'share',
+      today: '2027-01-04',
+    }),
   },
 };
 export default stories;
