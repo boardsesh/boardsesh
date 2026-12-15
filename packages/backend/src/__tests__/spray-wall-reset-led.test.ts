@@ -135,7 +135,7 @@ async function publish(wallUuid: string, anchors: Quad | null = SOURCE_ANCHORS) 
   return {
     frame,
     photoKey: sprayLedCalibrationKey(frame, render.homography),
-    holds: render.holds,
+    holds: render.holds.map(({ id, cx, cy, r, outline }) => ({ id, cx, cy, r, outline })),
   };
 }
 
