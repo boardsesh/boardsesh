@@ -200,3 +200,102 @@ void test(
     });
   },
 );
+
+const OTHER_ID = 920002;
+const OTHER = catalogClimbUuid({ id: OTHER_ID });
+
+/** Another listed climb copied from the twin: on `layoutId`, its holds shifted by `holdShift`. */
+async function seedListedCopy(sql: postgres.Sql, layoutId: number, holdShift: number) {
+  await sql`INSERT INTO board_climbs (uuid, board_type, layout_id, setter_username, name, frames, is_listed)
+  SELECT ${OTHER}, board_type, ${layoutId}, setter_username, 'Other', frames, true FROM board_climbs WHERE uuid = ${TWIN}`;
+  await sql`INSERT INTO board_climb_holds (board_type, climb_uuid, hold_id, frame_number, hold_state)
+  SELECT board_type, ${OTHER}, hold_id + ${holdShift}, frame_number, hold_state FROM board_climb_holds WHERE climb_uuid = ${TWIN}`;
+  await sql`INSERT INTO board_climb_aliases (board_type, alias_uuid, canonical_uuid, source)
+  VALUES ('moonboard', ${OTHER}, ${OTHER}, 'older-import')`;
+}
+
+const redirectTargets: [string, number, number][] = [
+  ['other holds', 7, 1],
+  ['the same holds on another layout', 6, 0],
+];
+
+for (const [difference, layoutId, holdShift] of redirectTargets) {
+  void test(
+    `a variant is not redirected to a climb its holds reach only through a redirect (${difference})`,
+    { skip: !adminUrl },
+    async () => {
+      await withScratchDatabase(async (url, sql) => {
+        await importBoard(url, [problem(TWIN_ID, 'Twin', 'Any marked holds', 40)]);
+        await seedOwnedRow(sql);
+        await seedListedCopy(sql, layoutId, holdShift);
+        // The listed row with the variant's holds now redirects to a climb that does not have them.
+        await sql`UPDATE board_climb_aliases SET canonical_uuid = ${OTHER} WHERE alias_uuid = ${TWIN}`;
+        const before = await aliasRows(sql);
+
+        const totals = await importBoard(url, [problem(VARIANT_ID, 'Twin No Kick', 'No kickboard', 9000)]);
+        assert.equal(totals.aliasedVariants, 0);
+        assert.equal(totals.skippedHijacked, 1);
+        assert.deepEqual(await aliasRows(sql), before, 'no alias moves');
+      });
+    },
+  );
+}
+
+void test(
+  'a variant whose id alias already resolves to a third climb is skipped whole',
+  { skip: !adminUrl },
+  async () => {
+    await withScratchDatabase(async (url, sql) => {
+      const twin = problem(TWIN_ID, 'Twin', 'Any marked holds', 40);
+      await importBoard(url, [twin]);
+      await seedOwnedRow(sql);
+      await seedListedCopy(sql, 7, 1);
+      await sql`INSERT INTO board_climb_aliases (board_type, alias_uuid, canonical_uuid, source)
+    VALUES ('moonboard', ${ID_ALIAS}, ${OTHER}, 'older-import')`;
+      const before = await aliasRows(sql);
+
+      const totals = await importBoard(url, [problem(VARIANT_ID, 'Twin No Kick', 'No kickboard', 9000), twin]);
+      assert.equal(totals.aliasedVariants, 0);
+      assert.equal(totals.skippedHijacked, 1);
+      assert.deepEqual(await aliasRows(sql), before, 'the id alias still resolves to the third climb');
+    });
+  },
+);
+
+void test(
+  "a twin carrying the variant's method after an ordinary merge keeps its stats, then recovers",
+  { skip: !adminUrl },
+  async () => {
+    await withScratchDatabase(async (url, sql) => {
+      const twin = problem(TWIN_ID, 'Twin', 'Any marked holds', 30);
+      const variant = problem(VARIANT_ID, 'Twin No Kick', 'No kickboard', 9000);
+      await importBoard(url, [twin]);
+      await seedOwnedRow(sql);
+      // An older ordinary merge: the variant's ids redirect to the twin with an ordinary source.
+      await sql`UPDATE board_climb_aliases SET canonical_uuid = ${TWIN} WHERE alias_uuid = ${OWNED}`;
+      await sql`INSERT INTO board_climb_aliases (board_type, alias_uuid, canonical_uuid, source)
+      VALUES ('moonboard', ${ID_ALIAS}, ${TWIN}, 'older-import')`;
+      const twinRow = async () => {
+        const [row] = await sql`SELECT c.name, s.upstream_ascensionist_count::int AS repeats
+          FROM board_climbs c JOIN board_climb_stats s ON s.climb_uuid = c.uuid WHERE c.uuid = ${TWIN}`;
+        return { ...row };
+      };
+
+      for (const aliasMethodVariants of [false, true]) {
+        // The stale method that merge left on the twin.
+        await sql`UPDATE board_climbs SET characteristics = ARRAY['method_no_kickboard'] WHERE uuid = ${TWIN}`;
+        const totals = await importBoard(url, [twin, variant], aliasMethodVariants);
+        assert.equal(totals.aliasedVariants, 0, `opt-in ${aliasMethodVariants}`);
+        assert.equal(totals.skippedHijacked, 1, `opt-in ${aliasMethodVariants}`);
+        assert.deepEqual(await twinRow(), { name: 'Twin', repeats: 30 }, `opt-in ${aliasMethodVariants}`);
+        const aliases = await aliasRows(sql);
+        assert.ok(aliases.every((row) => row.source !== VARIANT_SOURCE));
+      }
+
+      // That run refreshed the twin's own method, so the next full import aliases the variant.
+      const recovered = await importBoard(url, [twin, variant]);
+      assert.equal(recovered.aliasedVariants, 1);
+      assert.deepEqual(await twinRow(), { name: 'Twin', repeats: 30 });
+    });
+  },
+);

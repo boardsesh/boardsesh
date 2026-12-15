@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { moonBoardVariantAliasSource } from '../../moonboard/variant-alias.js';
 import { stageCatalogBatch, type StageCatalogBatchArgs } from '../batch.js';
 import {
+  buildExistingCatalogMatchIndex,
   catalogClimbUuid,
   catalogFingerprintKey,
   catalogProblemToClimbs,
@@ -129,6 +130,14 @@ void test('the twin in the same file keeps its own name and stats, even against 
   assert.equal(stats[0].upstreamAscensionistCount, 30);
 });
 
+const THIRD = 'third-listed-climb-uuid';
+const ownRows: [string, string][] = [
+  [TWIN, TWIN],
+  [OWNED, OWNED],
+  [THIRD, THIRD],
+];
+const config40 = variant().configurations![0];
+
 const stillHijacked: [string, Partial<StageCatalogBatchArgs>][] = [
   ['no facts were loaded', { variantFacts: undefined }],
   ['the problem has no method', { problems: [variant({ climbMethod: 'Any marked holds' })] }],
@@ -178,6 +187,38 @@ const stillHijacked: [string, Partial<StageCatalogBatchArgs>][] = [
       existingIndex: new Map([
         [catalogFingerprintKey(LAYOUT_ID, fingerprintOf(variant())), [{ uuid: TWIN, name: ' variant no kick ' }]],
       ]),
+    },
+  ],
+  [
+    "its holds reach the twin only through another listed row's redirect",
+    {
+      existingIndex: new Map([
+        [
+          catalogFingerprintKey(LAYOUT_ID, fingerprintOf(variant())),
+          [{ uuid: TWIN, name: 'Listed A', storedUuid: 'listed-a' }],
+        ],
+      ]),
+    },
+  ],
+  [
+    'its id alias already resolves to a third climb',
+    {
+      existingClimbUuids: new Set([TWIN, OWNED, THIRD]),
+      canonicalByAlias: new Map([...ownRows, [OWN_ID, THIRD]]),
+    },
+  ],
+  [
+    'its legacy alias at a graded angle already resolves to a third climb',
+    {
+      problems: [variant({ configurations: [...variant().configurations!, { ...config40, configuration: '25°' }] })],
+      existingClimbUuids: new Set([TWIN, OWNED, THIRD]),
+      canonicalByAlias: new Map([...ownRows, [legacyCatalogClimbUuid({ id: VARIANT_ID, angle: 25 }), THIRD]]),
+    },
+  ],
+  [
+    'its id alias sits in a redirect cycle',
+    {
+      canonicalByAlias: new Map([...ownRows, [OWN_ID, 'cycle-step'], ['cycle-step', OWN_ID]]),
     },
   ],
   [
@@ -278,6 +319,67 @@ void test('without the opt-in, a variant whose row already redirects to the twin
     variantFacts: facts({ aliasNewVariants: false }),
   });
 });
+
+void test('the match index marks a listed row filed under its own holds but resolving to another climb', () => {
+  const holds = fingerprintOf(variant());
+  const index = buildExistingCatalogMatchIndex(
+    [
+      { uuid: 'listed-a', layoutId: LAYOUT_ID, name: 'Listed A', isListed: true },
+      { uuid: TWIN, layoutId: LAYOUT_ID, name: 'Twin', isListed: true },
+    ],
+    new Map([
+      ['listed-a', holds],
+      [TWIN, 'other-holds'],
+    ]),
+    new Map([
+      ['listed-a', TWIN],
+      [TWIN, TWIN],
+    ]),
+  );
+  assert.deepEqual(index.get(catalogFingerprintKey(LAYOUT_ID, holds)), [
+    { uuid: TWIN, storedUuid: 'listed-a', name: 'Listed A' },
+  ]);
+  assert.deepEqual(index.get(catalogFingerprintKey(LAYOUT_ID, 'other-holds')), [
+    { uuid: TWIN, storedUuid: TWIN, name: 'Twin' },
+  ]);
+});
+
+void test('without the opt-in, an id alias on a third climb is still reported, not counted as a variant', () => {
+  const { aliases, counters } = stage({
+    problems: [variant()],
+    existingClimbUuids: new Set([TWIN, OWNED, THIRD]),
+    canonicalByAlias: new Map([...ownRows, [OWN_ID, THIRD]]),
+    variantFacts: facts({ aliasNewVariants: false }),
+  });
+  assert.deepEqual([counters.aliasedVariants, counters.skippedHijacked, aliases.length], [0, 1, 0]);
+});
+
+// An earlier ordinary merge redirected the variant's rows to the twin and left
+// its method on the twin, so the variant looks like a duplicate of the twin.
+for (const aliasNewVariants of [true, false]) {
+  void test(`a twin carrying the variant's method from an ordinary merge keeps its stats (opt-in ${aliasNewVariants})`, () => {
+    const { aliases, climbs, stats, counters } = stage({
+      problems: [problem({ id: 810000, name: 'Twin' }), busyVariant],
+      canonicalByAlias: new Map([
+        [TWIN, TWIN],
+        [OWNED, TWIN],
+        [OWN_ID, TWIN],
+      ]),
+      variantFacts: facts({ aliasNewVariants, methodByListedUuid: new Map([[TWIN, NO_KICKBOARD]]) }),
+    });
+    assert.deepEqual([counters.aliasedVariants, counters.skippedHijacked, counters.matched], [0, 1, 1]);
+    assert.deepEqual(
+      climbs.map((climb) => [climb.uuid, climb.name, climb.characteristics]),
+      [[TWIN, 'Twin', null]],
+    );
+    assert.deepEqual(
+      stats.map((stat) => stat.upstreamAscensionistCount),
+      [30],
+    );
+    assert.equal(aliasFor(aliases, OWNED), undefined);
+    assert.equal(aliasFor(aliases, OWN_ID), undefined);
+  });
+}
 
 void test("an alias from the problem's own id into its owned row does not block the rule", () => {
   const { aliases, counters } = stage({

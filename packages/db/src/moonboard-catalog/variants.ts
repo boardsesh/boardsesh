@@ -147,19 +147,31 @@ export async function loadCatalogVariantFacts(
 export type MethodVariant = { method: string; ownedUuids: string[] };
 
 /**
+ * A problem that meets every condition of the rule except, possibly, the
+ * twin's method. `twinHasMethod` means the twin already carries the problem's
+ * method, which an earlier ordinary merge of this same problem may have
+ * written, so the caller cannot tell a variant from a duplicate.
+ */
+export type MethodVariantCandidate = MethodVariant & { twinHasMethod: boolean };
+
+/**
  * The method and owned rows of a problem that is a method variant of the
  * listed twin its holds matched; undefined when it is not, so the usual guards
  * decide. Every condition must hold:
  *  - the caller matched exactly one listed twin on this layout (not ambiguous);
  *  - the twin is not one of the problem's own ids and no row behind it carries
  *    the problem's name, so it is another problem's climb, not this one's;
- *  - the problem has a method, and the twin does not have that same method;
+ *  - the problem has a method, and the twin does not have that same method
+ *    (reported as `twinHasMethod`, not checked here);
  *  - the problem owns at least one existing climb row besides the twin;
  *  - each owned row is an unlisted catalog row on the same layout with the
  *    same holds and the same method as the problem: the variant's own old row;
  *  - each owned row resolves to itself or already to the twin, so no other
  *    climb's redirect moves;
  *  - no alias points at an owned row except the problem's own ids.
+ * stageMethodVariant adds two checks before it stages anything: the twin's own
+ * row has the holds (not only a row that redirects to it), and every id it
+ * would write resolves to the twin or an owned row, or has no alias yet.
  * User climbs never qualify: they are not catalog rows.
  */
 export function matchMethodVariant(args: {
@@ -173,18 +185,12 @@ export function matchMethodVariant(args: {
   existingClimbUuids: ReadonlySet<string>;
   canonicalByAlias: ReadonlyMap<string, string>;
   facts: CatalogVariantFacts | undefined;
-}): MethodVariant | undefined {
+}): MethodVariantCandidate | undefined {
   const { problemId, mapped, angles, twinUuid, twinNames, existingClimbUuids, canonicalByAlias, facts } = args;
   const method = getMoonBoardMethod(mapped.characteristics);
   const ownIds = problemIds(problemId, angles);
   const sameName = (name: string | null) => (name ?? '').trim().toLowerCase() === mapped.name.trim().toLowerCase();
-  if (
-    !facts ||
-    !method ||
-    facts.methodByListedUuid.get(twinUuid) === method ||
-    ownIds.has(twinUuid) ||
-    twinNames.some(sameName)
-  ) {
+  if (!facts || !method || ownIds.has(twinUuid) || twinNames.some(sameName)) {
     return undefined;
   }
   const owned = existingClimbUuidsForProblem({ problemId, angles, existingClimbUuids }).filter(
@@ -205,7 +211,10 @@ export function matchMethodVariant(args: {
       (facts.inboundAliases.get(uuid) ?? []).every((aliasUuid) => ownIds.has(aliasUuid))
     );
   };
-  return owned.every(isVariantRow) ? { method, ownedUuids: owned } : undefined;
+  if (!owned.every(isVariantRow)) {
+    return undefined;
+  }
+  return { method, ownedUuids: owned, twinHasMethod: facts.methodByListedUuid.get(twinUuid) === method };
 }
 
 /** The problem's id-based uuid and its legacy uuid at each of these angles. */
@@ -271,11 +280,32 @@ export function variantAliasRows(args: {
 }
 
 /**
+ * The ids among `rows` that already have an alias resolving somewhere other
+ * than the twin or one of the variant's own rows, or into a cycle. Writing
+ * them would move another climb's redirect onto the twin.
+ */
+function conflictingAliasUuids(
+  rows: readonly CatalogAliasRow[],
+  twinUuid: string,
+  variant: MethodVariant,
+  canonicalByAlias: ReadonlyMap<string, string>,
+): string[] {
+  const variantTerminals = new Set([twinUuid, ...variant.ownedUuids]);
+  const resolvesElsewhere = (uuid: string) => {
+    const terminal = terminalCanonicalUuid(uuid, canonicalByAlias);
+    return terminal === undefined || !variantTerminals.has(terminal);
+  };
+  return rows.map((row) => row.aliasUuid).filter((uuid) => canonicalByAlias.has(uuid) && resolvesElsewhere(uuid));
+}
+
+/**
  * The batch step for a problem whose holds matched the listed climb
  * `twinUuid`. Returns `variant` for a method variant, whose aliases it stages
- * only when the run opted in (and nothing else either way); `guarded` when an
- * earlier run aliased it as a variant and it no longer qualifies (the caller
- * counts it as hijacked); or undefined to let the usual guards decide.
+ * only when the run opted in (and nothing else either way); `guarded` when the
+ * problem must not reach the twin through either path (the caller counts it as
+ * hijacked, and the warning says why); or undefined to let the usual guards
+ * decide. Every guarded case is checked before anything is staged, with or
+ * without the opt-in, so a run that does not write aliases still reports it.
  */
 export function stageMethodVariant(args: {
   problem: MoonBoardCatalogProblem;
@@ -291,47 +321,81 @@ export function stageMethodVariant(args: {
   warn: (message: string) => void;
 }): 'variant' | 'guarded' | undefined {
   const { problem, mapped, angles, twinUuid, canonicalByAlias, facts } = args;
-  const variant = matchMethodVariant({
+  const twinEntries = (
+    args.existingIndex.get(catalogFingerprintKey(mapped.layoutId, mapped.holdFingerprint)) ?? []
+  ).filter((candidate) => candidate.uuid === twinUuid);
+  const candidate = matchMethodVariant({
     problemId: problem.id,
     mapped,
     angles,
     twinUuid,
-    twinNames: (args.existingIndex.get(catalogFingerprintKey(mapped.layoutId, mapped.holdFingerprint)) ?? [])
-      .filter((candidate) => candidate.uuid === twinUuid)
-      .map((candidate) => candidate.name),
+    twinNames: twinEntries.map((entry) => entry.name),
     existingClimbUuids: args.existingClimbUuids,
     canonicalByAlias,
     facts,
   });
-  if (variant && !facts?.aliasNewVariants) {
-    return 'variant';
-  }
-  if (variant) {
-    const gradedAngles = mapped.stats.map((stat) => stat.angle);
-    for (const aliasRow of variantAliasRows({
-      problemId: problem.id,
-      gradedAngles,
-      angles,
-      twinUuid,
-      variant,
-      canonicalByAlias,
-    })) {
-      args.aliasByUuid.set(aliasRow.aliasUuid, aliasRow);
-    }
-    return 'variant';
-  }
+  const guard = (reason: string) => {
+    args.warn(
+      `   ⚠️  Skipping problem ${problem.id} ("${problem.name}"): ${reason} ` +
+        `Reconcile it by hand, then re-run this import.`,
+    );
+    return 'guarded' as const;
+  };
+
   // Aliased as a variant before, but the rule no longer holds. Its rows now
   // redirect to the twin, so the hijack guard cannot see them, and a merge
   // would write this problem's name and stats over the twin's.
-  if (wasAliasedAsVariant(problem.id, angles, facts)) {
-    args.warn(
-      `   ⚠️  Skipping problem ${problem.id} ("${problem.name}"): an earlier run aliased it to climb ` +
-        `${twinUuid} as a method variant, and it no longer qualifies. Merging would overwrite that climb. ` +
-        `Reconcile it by hand, then re-run this import.`,
+  if ((!candidate || candidate.twinHasMethod) && wasAliasedAsVariant(problem.id, angles, facts)) {
+    return guard(
+      `an earlier run aliased it to climb ${twinUuid} as a method variant, and it no longer qualifies. ` +
+        `Merging would overwrite that climb.`,
     );
-    return 'guarded';
   }
-  return undefined;
+  if (!candidate) {
+    return undefined;
+  }
+  // The twin carries this method already. That may be the twin's own method,
+  // or one an earlier ordinary merge of this problem wrote, through a redirect
+  // the hijack guard cannot see. Either way neither path is safe.
+  if (candidate.twinHasMethod) {
+    return guard(
+      `it matches climb ${twinUuid} like a method variant, but that climb already carries the same method, ` +
+        `possibly from an earlier merge of this problem. Merging would write this problem's stats over that climb.`,
+    );
+  }
+  // The match index files a listed row (`storedUuid`) under its own holds but
+  // stores the climb it redirects to. Only the twin's own row proves the twin
+  // has them. An entry without `storedUuid` is the climb's own row.
+  const storedUuid = (entry: ExistingCatalogClimb) => entry.storedUuid ?? entry.uuid;
+  if (!twinEntries.some((entry) => storedUuid(entry) === twinUuid)) {
+    const viaUuids = twinEntries.map(storedUuid).join(', ');
+    return guard(
+      `its holds match climb ${twinUuid} only through a redirect from ${viaUuids}, and that climb's own holds ` +
+        `or layout differ.`,
+    );
+  }
+  const variant: MethodVariant = { method: candidate.method, ownedUuids: candidate.ownedUuids };
+  const aliasRows = variantAliasRows({
+    problemId: problem.id,
+    gradedAngles: mapped.stats.map((stat) => stat.angle),
+    angles,
+    twinUuid,
+    variant,
+    canonicalByAlias,
+  });
+  const conflicts = conflictingAliasUuids(aliasRows, twinUuid, variant, canonicalByAlias);
+  if (conflicts.length > 0) {
+    return guard(
+      `aliasing it to climb ${twinUuid} would move ids (${conflicts.join(', ')}) that already resolve to ` +
+        `another climb or into a cycle.`,
+    );
+  }
+  if (facts?.aliasNewVariants) {
+    for (const aliasRow of aliasRows) {
+      args.aliasByUuid.set(aliasRow.aliasUuid, aliasRow);
+    }
+  }
+  return 'variant';
 }
 
 /**

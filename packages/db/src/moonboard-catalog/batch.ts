@@ -45,7 +45,7 @@ export type CatalogBatchCounters = {
   skippedAmbiguous: number;
   /** Skipped: hold-match miss, but the problem already owns climb rows. */
   skippedDrifted: number;
-  /** Skipped: merging would repoint a live climb row the problem owns. */
+  /** Skipped: a merge would repoint a live climb row the problem owns, or a method variant conflicts (variants.ts). */
   skippedHijacked: number;
   /** Method variants of a listed twin; nothing of their own is written (variants.ts). */
   aliasedVariants: number;

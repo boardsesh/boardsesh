@@ -99,7 +99,7 @@ they never overwrite a grade with null or shrink an ascent count.
 | `skippedProblems` | not importable at all (withdrawn, holdless, or no graded angle) | small |
 | `skippedAmbiguous` | several listed rows already share the holds | **0** |
 | `skippedDrifted` | hold-match miss, but the problem already owns rows | **0** |
-| `skippedHijacked` | merging would repoint other rows the problem owns, listed or not | a handful |
+| `skippedHijacked` | merging would repoint other rows the problem owns, listed or not, or a method variant conflicts (see below) | a handful |
 | `aliasedVariants` | method variant of a listed twin: nothing of its own written (see below) | a handful |
 
 `skippedDrifted` above zero means a problem's holds changed under a climb we
@@ -124,12 +124,16 @@ example `moonboard-catalog-variant:method_no_kickboard`. The variant's name,
 grade and stats are not written; the twin keeps its own. Every condition
 must hold, or the usual guards decide:
 
-- its holds match exactly one listed climb on the same layout;
+- its holds match exactly one listed climb on the same layout, and that
+  climb's own row has those holds on that layout (a listed row with the holds
+  that only redirects to the climb does not count);
 - it has a method that the twin does not have;
 - the twin is not one of the problem's own rows and does not share its name;
 - every row it owns is unlisted, on that layout, with the same holds and the
   same method, and resolves to itself or already to the twin;
-- no other alias points at those rows.
+- no other alias points at those rows;
+- every id the run would write, including an id that has an alias but no climb
+  row, has no alias yet or already resolves to the twin or to one of those rows.
 
 Any of the problem's ids that already resolve to the twin or to one of its own
 old rows, such as a legacy alias at an angle it is no longer graded at, take the
@@ -138,6 +142,17 @@ aliased as a variant stops qualifying later (a relabelled method, or a twin that
 gains the same method), it is counted in `skippedHijacked` and left alone rather
 than merged over the twin. An alias that goes back to an ordinary source drops
 the variant source.
+
+Three more cases are counted in `skippedHijacked`, with or without the opt-in,
+and change nothing, with a warning that names the problem and the ids involved:
+
+- the holds reach the twin only through another listed row's redirect, and the
+  twin's own holds or layout differ;
+- an id the run would write already resolves to another climb or into a cycle;
+- the twin already carries the variant's method. That can be the twin's own
+  method, which makes the problem a duplicate rather than a variant, or a stale
+  one an earlier ordinary merge of this problem left behind. The importer
+  cannot tell them apart, so it merges neither.
 
 Writing the aliases is opt-in: the command-line import sets
 `aliasMethodVariants`, and a library caller sets it only on a full import. A run
@@ -149,8 +164,18 @@ never unlists the twin.
 A variant never keeps its twin listed either. If the twin's own problem is
 withdrawn while the variant is still published, a full import unlists the twin,
 and a daily comparison holds the withdrawal back until someone reconciles it by
-hand. If an earlier run merged a variant's name and stats onto its twin through
-an ordinary redirect, the next run restores the twin's own.
+hand.
+
+If an earlier run merged a variant onto its twin through an ordinary redirect,
+recovery is only partly automatic. The merge never renamed an existing climb.
+The next run that imports the twin's own problem, with the variant skipped as
+above, writes back the twin's method, description, grade, benchmark grade,
+difficulty average and upstream quality. The next opted-in run aliases the variant
+normally. Ascent counts do not recover: the stats upsert keeps the greater of
+the stored and incoming `upstream_ascensionist_count`, so an inflated count, the
+`ascensionist_count` built on it and the weight it gives the quality blend stay
+until corrected by hand. A stats row at an angle the twin is not graded at
+stays as well.
 
 A logbook import that reads the method from the alias source and adds a short
 line to the tick's comment naming the variant's method comes in a separate
