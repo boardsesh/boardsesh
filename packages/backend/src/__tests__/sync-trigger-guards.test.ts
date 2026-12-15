@@ -235,3 +235,69 @@ describe('boardsesh_ticks updated_at trigger guard', () => {
     expect(new Date(after).getTime()).toBeGreaterThan(new Date(before).getTime());
   });
 });
+
+// Migration 0374: edited_at records content changes only, so a session regroup
+// (which must still move the updated_at cursor) never reads as a climber's edit
+// to the Aurora/Kilter edit guards.
+describe('boardsesh_ticks edited_at trigger', () => {
+  const tickUuid = 'dddddddd-4444-4444-8444-dddddddddddd';
+  const sessionId = 'edited-at-trigger-session';
+
+  async function timestamps(): Promise<{ updated_at: string; edited_at: string | null }> {
+    const rows = (await db.execute(sql`
+      SELECT updated_at::text AS updated_at, edited_at::text AS edited_at
+      FROM boardsesh_ticks WHERE uuid = ${tickUuid}
+    `)) as unknown as Array<{ updated_at: string; edited_at: string | null }>;
+    return rows[0];
+  }
+
+  beforeEach(async () => {
+    await db.execute(sql`
+      INSERT INTO boardsesh_ticks
+        (uuid, user_id, board_type, climb_uuid, angle, status, climbed_at, updated_at)
+      VALUES
+        (${tickUuid}, ${USER_ID}, 'kilter', 'edited-climb', 40, 'send',
+         '2026-05-01T10:00:00Z', '2026-05-01T10:00:00Z')
+    `);
+  });
+
+  it('leaves edited_at NULL on insert and on bookkeeping-only or hand-written edited_at updates', async () => {
+    expect((await timestamps()).edited_at).toBeNull();
+
+    await db.execute(sql`
+      UPDATE boardsesh_ticks
+      SET kilter_synced_at = now(), updated_at = now(), edited_at = '2030-01-01T00:00:00Z'
+      WHERE uuid = ${tickUuid}
+    `);
+
+    expect((await timestamps()).edited_at).toBeNull();
+  });
+
+  it('stamps edited_at with the same instant as updated_at on a content change', async () => {
+    await db.execute(sql`UPDATE boardsesh_ticks SET comment = 'new beta' WHERE uuid = ${tickUuid}`);
+
+    const after = await timestamps();
+    expect(after.edited_at).toBe(after.updated_at);
+    expect(after.updated_at).not.toBe('2026-05-01 10:00:00');
+  });
+
+  it('moves updated_at but carries the pre-bump time into edited_at on a session-only change', async () => {
+    await db.execute(sql`UPDATE boardsesh_ticks SET session_id = ${sessionId} WHERE uuid = ${tickUuid}`);
+
+    const after = await timestamps();
+    expect(after.updated_at).not.toBe('2026-05-01 10:00:00');
+    expect(after.edited_at).toBe('2026-05-01 10:00:00');
+  });
+
+  it('keeps the last edit time through a later session change', async () => {
+    await db.execute(sql`UPDATE boardsesh_ticks SET comment = 'new beta' WHERE uuid = ${tickUuid}`);
+    const edited = await timestamps();
+    expect(edited.edited_at).not.toBeNull();
+
+    await db.execute(sql`UPDATE boardsesh_ticks SET session_id = ${sessionId} WHERE uuid = ${tickUuid}`);
+    // The session row's ON DELETE SET NULL is a session-only change too.
+    await db.execute(sql`UPDATE boardsesh_ticks SET session_id = NULL WHERE uuid = ${tickUuid}`);
+
+    expect((await timestamps()).edited_at).toBe(edited.edited_at);
+  });
+});

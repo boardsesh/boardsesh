@@ -1,0 +1,1 @@
+ALTER TABLE "boardsesh_ticks" ADD COLUMN "edited_at" timestamp;

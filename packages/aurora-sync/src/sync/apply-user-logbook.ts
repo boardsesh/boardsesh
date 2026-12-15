@@ -10,6 +10,7 @@ import {
   MAX_USER_UTC_OFFSET_SECONDS,
   NATURAL_KEY_TOLERANCE_SECONDS,
   lockUserTicksForImport,
+  tickEditedAt,
   type ClimbStatsKey,
   type ClimbStatsRecompute,
   type TickTimeSample,
@@ -50,9 +51,9 @@ import { normalizeTimestamp } from './normalize-timestamp';
  *     cleared and the tick is kept (the user still owns it in Boardsesh).
  *
  *  4. Edit-clobber guard (§work-item 7). A by-aurora-id re-sync only overwrites
- *     a row that hasn't been locally edited since the last sync
- *     (updated_at ≤ aurora_synced_at) AND whose payload actually changed — no
- *     pointless writes/trigger churn, no clobbering a local edit.
+ *     a row with no local edit since the last sync (COALESCE(edited_at,
+ *     updated_at) ≤ aurora_synced_at; a session regroup is not an edit) AND
+ *     whose payload changed: no pointless writes, no clobbering a local edit.
  *
  * Operates on the caller's transaction handle — does not open its own.
  */
@@ -96,7 +97,7 @@ type ComparedRow = {
   isBenchmark: boolean | null;
   comment: string | null;
   climbedAt: string;
-  updatedAt: string;
+  editedAt: string;
   auroraSyncedAt: string | null;
   origin: string;
 };
@@ -584,7 +585,7 @@ function isLocallyEdited(stored: ComparedRow): boolean {
   if (stored.auroraSyncedAt === null) {
     return false;
   } // never synced from Aurora → pull is authoritative
-  return Date.parse(stored.updatedAt) > Date.parse(stored.auroraSyncedAt);
+  return Date.parse(stored.editedAt) > Date.parse(stored.auroraSyncedAt);
 }
 
 async function applyLogbookChunk(
@@ -626,7 +627,7 @@ async function applyLogbookChunk(
       isBenchmark: boardseshTicks.isBenchmark,
       comment: boardseshTicks.comment,
       climbedAt: boardseshTicks.climbedAt,
-      updatedAt: boardseshTicks.updatedAt,
+      editedAt: tickEditedAt(),
       auroraSyncedAt: boardseshTicks.auroraSyncedAt,
       origin: boardseshTicks.origin,
     })
@@ -788,17 +789,16 @@ async function applyLogbookChunk(
         aurora_type = ${auroraType}::aurora_table_type,
         aurora_synced_at = ${now}::timestamp,
         aurora_sync_error = NULL
-      -- No updated_at: a claim only stamps sync-tracking columns (all
-      -- whitelisted by trg_boardsesh_ticks_set_updated_at), so the tick's
-      -- content is unchanged and it must not re-ship to offline clients. This
-      -- also keeps updated_at < aurora_synced_at so the edit-clobber guard
-      -- correctly reads the row as NOT locally edited.
+      -- No updated_at: a claim only stamps sync-tracking columns (whitelisted
+      -- by both tick triggers), so the content is unchanged and it must not
+      -- re-ship to offline clients. edited_at stays put too, so the guard
+      -- (COALESCE(edited_at, updated_at) < aurora_synced_at) reads it unedited.
       FROM jsonb_to_recordset(${claimPayload}::jsonb) AS u(uuid text, aurora_id text)
       -- user_id is redundant (claim candidates were selected with eq(userId))
       -- but keeps the never-cross-users invariant enforced at the write itself.
       WHERE t.uuid = u.uuid
         AND t.user_id = ${userId}
-        AND (t.aurora_synced_at IS NULL OR t.updated_at <= t.aurora_synced_at)
+        AND (t.aurora_synced_at IS NULL OR COALESCE(t.edited_at, t.updated_at) <= t.aurora_synced_at)
     `);
   };
 
@@ -865,7 +865,7 @@ async function applyLogbookChunk(
         -- the shared advisory lock can edit after the SELECT above; comparing
         -- timestamp columns here also preserves Postgres microseconds that JS
         -- Date.parse cannot represent.
-        AND (t.aurora_synced_at IS NULL OR t.updated_at <= t.aurora_synced_at)
+        AND (t.aurora_synced_at IS NULL OR COALESCE(t.edited_at, t.updated_at) <= t.aurora_synced_at)
     `);
   };
 

@@ -23,6 +23,7 @@ import {
   acquireUpstreamPlaylistLock,
   acquireUserTickMutationLock,
   isSyncFenceError,
+  tickEditedAt,
   DeferredClimbStatsRecompute,
   type ClimbStatsKey,
   type ClimbStatsRecompute,
@@ -677,7 +678,7 @@ type ExistingKilterTick = {
   attemptCount: number;
   climbedAt: string;
   kilterType: 'attempts' | 'logs' | null;
-  updatedAt: string;
+  editedAt: string;
   kilterSyncedAt: string | null;
   origin: (typeof boardseshTicks.$inferSelect)['origin'];
 };
@@ -709,7 +710,7 @@ function isLocallyEditedSinceKilterSync(stored: ExistingKilterTick): boolean {
   if (stored.kilterSyncedAt === null) {
     return false;
   } // never synced from Kilter → Kilter is authoritative
-  return Date.parse(stored.updatedAt) > Date.parse(stored.kilterSyncedAt);
+  return Date.parse(stored.editedAt) > Date.parse(stored.kilterSyncedAt);
 }
 
 /** True when an incoming Kilter payload actually differs from the stored row. */
@@ -893,7 +894,7 @@ export async function applyLogs(
       attemptCount: boardseshTicks.attemptCount,
       climbedAt: boardseshTicks.climbedAt,
       kilterType: boardseshTicks.kilterType,
-      updatedAt: boardseshTicks.updatedAt,
+      editedAt: tickEditedAt(),
       kilterSyncedAt: boardseshTicks.kilterSyncedAt,
       origin: boardseshTicks.origin,
     })
@@ -1075,11 +1076,10 @@ export async function applyLogs(
       // genuine edit to an already-linked row. Don't "fix" this by adding the
       // guard here — see the re-sync test asserting an attempt updates a send.
       //
-      // Edit-clobber guard (§work-item 7): don't overwrite a row the user
-      // edited locally since the last sync (updated_at > kilter_synced_at) —
-      // the local edit is pending push-back and Kilter's stale snapshot must
-      // not stomp it. And skip a no-op re-sync (payload identical) so we don't
-      // churn updated_at / re-ship the row to offline clients for nothing.
+      // Edit-clobber guard (§work-item 7): don't overwrite a row the user edited
+      // locally since the last sync (COALESCE(edited_at, updated_at) >
+      // kilter_synced_at; a session regroup is not an edit) — Kilter's stale
+      // snapshot must not stomp a pending push-back. Skip no-op re-syncs too.
       if (isLocallyEditedSinceKilterSync(existing) || !kilterPayloadDiffers(n.fields, existing)) {
         // Nothing to write, but a pushed native send may now be absorbable.
         if (mayNeedAbsorptionRecompute(existing, nowMs)) {
@@ -1199,7 +1199,7 @@ export async function applyLogs(
         -- Defence in depth for rolling deploys: a stale node without the
         -- advisory-lock protocol may have made a local edit after our SELECT.
         -- Keep this comparison inside Postgres so microseconds are not lost.
-        AND (t.kilter_synced_at IS NULL OR t.updated_at <= t.kilter_synced_at)
+        AND (t.kilter_synced_at IS NULL OR COALESCE(t.edited_at, t.updated_at) <= t.kilter_synced_at)
       RETURNING t.climb_uuid, t.angle
     `);
     // The NEW key of each row the UPDATE actually wrote (the guard above can
@@ -1264,9 +1264,9 @@ export async function applyLogs(
  * phases call this for the keys they wrote. A tick is written only when:
  *   - it is a send or flash (attempts never carry a grade —
  *     docs/data/ascents-and-attempts.md);
- *   - it is linked to Kilter (`kilter_id` set) and carries no local edit
- *     newer than its last sync (`updated_at <= kilter_synced_at`, the same
- *     guard applyLogs uses) — a Boardsesh-side grade edit is never stomped;
+ *   - it is linked to Kilter (`kilter_id` set) and has no local edit since
+ *     its last sync (`COALESCE(edited_at, updated_at) <= kilter_synced_at`,
+ *     applyLogs' guard) — a Boardsesh-side grade edit is never stomped;
  *   - it has no grade yet, or it came from a Kilter pull, so a grade changed
  *     on Kilter follows while a native tick's own grade stays;
  *   - the rating is live (not detached) and carries a grade (> 1, the same
@@ -1308,7 +1308,7 @@ export async function applyRatingGradesToTicks(
       AND t.status IN ('flash', 'send')
       AND t.kilter_id IS NOT NULL
       AND t.kilter_synced_at IS NOT NULL
-      AND t.updated_at <= t.kilter_synced_at
+      AND COALESCE(t.edited_at, t.updated_at) <= t.kilter_synced_at
       AND (t.difficulty IS NULL OR t.origin = 'kilter_pull')
       AND t.difficulty IS DISTINCT FROM r.difficulty_grade_id
       AND r.user_id = t.user_id

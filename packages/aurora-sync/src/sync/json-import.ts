@@ -1154,9 +1154,9 @@ type MirroredTickKey = {
  *  - Only ever flips false → true, and only from records the export marks
  *    mirrored. An export that carries no mirror field produces an empty key
  *    list and this never runs, so the change is inert on files that lack it.
- *  - Skips locally-edited rows (updated_at > aurora_synced_at), the same test
- *    the live pull uses, so a user who fixed the orientation by hand in
- *    Boardsesh doesn't get overwritten by a stale re-import.
+ *  - Skips locally-edited rows (COALESCE(edited_at, updated_at) >
+ *    aurora_synced_at, the live pull's test), so a user who fixed the
+ *    orientation by hand in Boardsesh isn't overwritten by a stale re-import.
  *
  * Returns the number of rows healed.
  */
@@ -1196,7 +1196,7 @@ async function healJsonImportMirrorFlags(
         AND t.board_type = ${boardType}
         AND t.origin = 'json_import'
         AND t.is_mirror IS DISTINCT FROM true
-        AND (t.aurora_synced_at IS NULL OR t.updated_at <= t.aurora_synced_at)
+        AND (t.aurora_synced_at IS NULL OR COALESCE(t.edited_at, t.updated_at) <= t.aurora_synced_at)
         AND t.climb_uuid = u.climb_uuid
         AND t.angle = u.angle
         AND t.climbed_at = u.climbed_at::timestamp

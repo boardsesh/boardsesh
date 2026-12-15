@@ -115,6 +115,12 @@ export const boardseshTicks = pgTable(
     climbedAt: timestamp('climbed_at', { mode: 'string' }).notNull(),
     createdAt: timestamp('created_at', { mode: 'string' }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { mode: 'string' }).defaultNow().notNull(),
+    // When the tick's content last changed. Trigger-owned (migration 0374):
+    // NULL on insert, so read it as COALESCE(edited_at, updated_at) via
+    // tickEditedAtSql. A session_id-only change moves updated_at (offline pull
+    // must ship the regroup) but not this, so the Aurora/Kilter edit guards
+    // compare against it instead of updated_at.
+    editedAt: timestamp('edited_at', { mode: 'string' }),
 
     // Optional link to group session (if tick was during party mode)
     sessionId: text('session_id').references(() => boardSessions.id, { onDelete: 'set null' }),

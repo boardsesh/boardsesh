@@ -144,6 +144,33 @@ without reconciling, so imported history is grouped by the backfill script, not 
 When wiring them, batch: one call per climber per contiguous window, never per tick,
 since a single import can carry 300k rows.
 
+### Edit time versus sync cursor
+
+Reconciling rewrites `session_id` on ticks that already exist, many of them synced
+from Aurora or Kilter. `trg_boardsesh_ticks_set_updated_at` bumps `updated_at` for
+that, and it has to: offline pull pages on `(updated_at, id)`, so a phone only sees a
+regroup when `updated_at` moves.
+
+The provider edit-clobber guards used to read the same bump as "the climber edited
+this here since the last sync" (`updated_at > aurora_synced_at` / `kilter_synced_at`)
+and skipped every later upstream correction to the tick for good. They now read
+`COALESCE(edited_at, updated_at)` (`tickEditedAt` in `@boardsesh/db/queries`; raw SQL
+spells it out). `edited_at` belongs to the trigger from migration 0374:
+
+| update | `updated_at` | `edited_at` |
+| --- | --- | --- |
+| content column changes | `NOW()` | `NOW()`, the same instant |
+| only `session_id` changes (reconcile, or the session row's `ON DELETE SET NULL`) | `NOW()` | `COALESCE(old edited_at, old updated_at)` |
+| only sync bookkeeping, `board_id` or an explicit `updated_at` | unchanged or as written | unchanged |
+| insert | as written | NULL, read as `updated_at` |
+
+The carry-forward is why existing rows need no backfill: the first regroup a tick
+sees pins its pre-bump `updated_at`. Ticks that a live reconcile regrouped before 0374
+shipped keep their bumped `updated_at` and a NULL `edited_at`, so they still read as
+edited. **0374 must be deployed before `INFERRED_SESSIONS_ENABLED` is set anywhere and
+before the historical backfill resumes**, or every tick those touch is frozen against
+upstream corrections.
+
 ## Historical backfill
 
 The manual script, production preflight, canary, and recovery procedure are in
