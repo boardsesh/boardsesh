@@ -21,6 +21,7 @@ vi.mock('../../../../lib/analytics', () => ({
 
 import { useRecapPlayedOnExit } from '../use-recap-played';
 
+const MONTH_FULL = { period: 'month', kind: 'full' } as const;
 const appState = (state: string) => act(() => fake.listeners.forEach((listener) => listener(state)));
 
 beforeEach(() => {
@@ -31,7 +32,7 @@ beforeEach(() => {
 describe('useRecapPlayedOnExit', () => {
   it('sends Recap Played once, on the way out, with how far the climber got', () => {
     const { rerender, unmount } = renderHook(
-      ({ viewed, completed }) => useRecapPlayedOnExit('full', viewed, completed),
+      ({ viewed, completed }) => useRecapPlayedOnExit(MONTH_FULL, viewed, completed),
       { initialProps: { viewed: 1, completed: false } },
     );
     rerender({ viewed: 4, completed: false });
@@ -47,7 +48,7 @@ describe('useRecapPlayedOnExit', () => {
 
   it('sends it when the app goes to the background, where it can be killed, and never twice', () => {
     const { rerender, unmount } = renderHook(
-      ({ viewed, completed }) => useRecapPlayedOnExit('soFar', viewed, completed),
+      ({ viewed, completed }) => useRecapPlayedOnExit({ period: 'month', kind: 'soFar' }, viewed, completed),
       { initialProps: { viewed: 2, completed: false } },
     );
     appState('inactive');
@@ -62,5 +63,13 @@ describe('useRecapPlayedOnExit', () => {
     appState('background');
     unmount();
     expect(fake.tracked).toHaveLength(1);
+  });
+
+  it('names a year story by its period', () => {
+    const { unmount } = renderHook(() => useRecapPlayedOnExit({ period: 'year', kind: 'full' }, 7, true));
+    unmount();
+    expect(fake.tracked).toEqual([
+      ['Recap Played', { period: 'year', kind: 'full', pages_viewed: 7, completed: true }],
+    ]);
   });
 });

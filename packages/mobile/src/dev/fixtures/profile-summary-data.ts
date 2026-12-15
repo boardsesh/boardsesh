@@ -8,6 +8,7 @@ import {
 import type { LogbookPreviewEntry } from '../../components/profile/LogbookPreviewCard';
 import type { SessionPreviewEntry } from '../../components/profile/SessionsPreviewCard';
 import type { TopSendCardItem } from '../../components/profile/TopSendsShelf';
+import type { YearRecapPromo } from '../../lib/profile-summary/year-recap-promo';
 import { STORY_BOARD, STORY_CLIMBS } from './climbs';
 import {
   PROFILE_STORY_NOW,
@@ -39,27 +40,29 @@ export type ProfileStoryFixture = {
   importHint: boolean;
   /** Another climber's profile. */
   identityName?: string;
+  /** The viewer's local date; defaults to the stories' 13 December. */
+  today?: string;
+  /** December and January's year card, as `useYearRecapEntries` would answer. */
+  yearRecapPromo?: YearRecapPromo | null;
+  /** The board a thin year's import opens on, for the hero's link. */
+  recapImportBoard?: string | null;
 };
 
-function buildFixture(
+/** A top send with board art from the story climbs: the `index`th card's holds. */
+export function storyArtOf(send: ProfileTopSend, index: number): TopSendCardItem {
+  const art = ART_CLIMBS[index % ART_CLIMBS.length];
+  return { ...send, frames: art.frames ?? '', sizeId: STORY_BOARD.sizeId, setIds: STORY_BOARD.setIds };
+}
+
+export function buildFixture(
   facts: ProfileTickFact[],
   perspective: 'self' | 'other',
   extras: Pick<ProfileStoryFixture, 'followers' | 'following' | 'importHint' | 'identityName'>,
   scope: ProfileSummaryScopeInput = { period: 'month' },
 ): ProfileStoryFixture {
-  const summary = buildProfileSummary({
-    facts,
-    scope,
-    timeZone: 'UTC',
-    now: PROFILE_STORY_NOW,
-    perspective,
-  });
-  const withArt = (send: ProfileTopSend, index: number): TopSendCardItem => {
-    const art = ART_CLIMBS[index % ART_CLIMBS.length];
-    return { ...send, frames: art.frames ?? '', sizeId: STORY_BOARD.sizeId, setIds: STORY_BOARD.setIds };
-  };
-  const topSends = summary.topSends.map(withArt);
-  const recapTopSend = summary.recap?.topSend ? withArt(summary.recap.topSend, 0) : null;
+  const summary = buildProfileSummary({ facts, scope, timeZone: 'UTC', now: PROFILE_STORY_NOW, perspective });
+  const topSends = summary.topSends.map(storyArtOf);
+  const recapTopSend = summary.recap?.topSend ? storyArtOf(summary.recap.topSend, 0) : null;
   const newestFirst = [...facts].sort((left, right) => right.climbedAt.localeCompare(left.climbedAt));
   const logbook = newestFirst.slice(0, 3).map((fact): LogbookPreviewEntry => ({
     key: fact.uuid,

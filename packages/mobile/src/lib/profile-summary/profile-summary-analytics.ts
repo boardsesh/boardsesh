@@ -9,6 +9,7 @@ import {
   type ProfileSummaryEventPayload,
   type ProfileSummaryTapSection,
   type RecapKindProperty,
+  type RecapPeriodProperty,
   type RecapShareOutcome,
 } from '@boardsesh/analytics';
 import { track } from '../analytics';
@@ -38,11 +39,13 @@ export function trackProfileSectionTapped(section: ProfileSummaryTapSection, mod
   send(profileSectionTapped({ section, own: mode === 'self' }));
 }
 
-// Every recap story the app plays is a month's until the year story ships.
-export function trackRecapPlayed(kind: RecapKindProperty, pagesViewed: number, completed: boolean): void {
-  send(recapPlayed({ period: 'month', kind, pagesViewed, completed }));
+/** Which recap story played: a month's (`full` or `soFar`) or a year's (always `full`). */
+export type RecapStoryIdentity = { period: RecapPeriodProperty; kind: RecapKindProperty };
+
+export function trackRecapPlayed({ period, kind }: RecapStoryIdentity, pagesViewed: number, completed: boolean): void {
+  send(recapPlayed({ period, kind, pagesViewed, completed }));
 }
 
-export function trackRecapShared(kind: RecapKindProperty, outcome: RecapShareOutcome): void {
-  send(recapShared({ period: 'month', kind, outcome }));
+export function trackRecapShared({ period, kind }: RecapStoryIdentity, outcome: RecapShareOutcome): void {
+  send(recapShared({ period, kind, outcome }));
 }

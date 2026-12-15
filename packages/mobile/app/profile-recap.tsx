@@ -8,16 +8,17 @@ import { storyColors } from '../src/components/story-player/story-palette';
 import { scopedRouter as router } from '../src/lib/routing/scoped-navigation';
 
 /**
- * The monthly recap story (#8682), opened from "Play your December recap" on your own Profile.
+ * The recap story (#8682): the month's, opened from "Play your December recap" on your own
+ * Profile, or a year's (`?year=2026`), opened from the hero on a year scope or the year card.
  * A full-screen cover over the live tabs: `transparentModal` with the opaque backing painted here,
  * NOT `fullScreenModal`, which snapshots the iOS 26 tab bar (hard rule 2,
  * docs/mobile/mobile-sheets-vs-routes.md). Not a sheet: a story needs the whole screen, and its
  * own pull-down closes it, so the stack's swipe gesture is off (rule 3: the page takes taps and
- * a hold). It plays only your own recap: any other param is ignored, and a `userId` naming
- * someone else closes it.
+ * a hold). It plays only your own recap: any other param is ignored, a `userId` naming
+ * someone else closes it, and so does a `year` that is not one from 2000 to this one.
  */
 function ProfileRecapScreen() {
-  const { userId } = useLocalSearchParams<{ userId?: string | string[] }>();
+  const { userId, year } = useLocalSearchParams<{ userId?: string | string[]; year?: string | string[] }>();
   const close = useCallback(() => {
     if (router.canGoBack()) {
       router.back();
@@ -27,7 +28,7 @@ function ProfileRecapScreen() {
   }, []);
   return (
     <View style={styles.backing}>
-      <ProfileRecapPlayer onClose={close} linkUserId={singleParam(userId)} />
+      <ProfileRecapPlayer onClose={close} linkUserId={singleParam(userId)} linkYear={singleParam(year)} />
     </View>
   );
 }

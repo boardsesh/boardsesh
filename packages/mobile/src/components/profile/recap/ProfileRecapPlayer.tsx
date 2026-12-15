@@ -1,4 +1,9 @@
-import { buildRecapPages, createLocalCalendar, type ProfileSummary, type RecapPage } from '@boardsesh/profile-stats';
+import {
+  buildRecapPages,
+  buildYearRecapPages,
+  createLocalCalendar,
+  type ProfileSummary,
+} from '@boardsesh/profile-stats';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useReduceMotion } from '../../../hooks/use-reduce-motion';
 import { useScreenReaderEnabled } from '../../../hooks/use-screen-reader-enabled';
@@ -6,8 +11,10 @@ import { nowMs } from '../../../lib/clock';
 import { useProfile } from '../../../lib/graphql/hooks';
 import { usePrivacySettings } from '../../../lib/graphql/hooks/use-privacy';
 import { profileScopeKey, useProfileScope } from '../../../lib/profile-scope-store';
-import { useProfileSummary } from '../../../lib/profile-summary/use-profile-summary';
-import { useRecapShare } from '../../../lib/profile-summary/use-recap-share';
+import type { RecapStoryIdentity } from '../../../lib/profile-summary/profile-summary-analytics';
+import { profileSummaryTimeZone, useProfileSummary } from '../../../lib/profile-summary/use-profile-summary';
+import { useRecapShare, type RecapShareSpan } from '../../../lib/profile-summary/use-recap-share';
+import { everyBoardYearScope, scopeShowsYear } from '../../../lib/profile-summary/year-recap-promo';
 import { useAuth } from '../../../providers/auth-provider';
 import { useFeatureFlagsResolved, useProfileSummaryEnabled } from '../../../providers/feature-flags-provider';
 import { StoryStatusView } from '../../story-player/StoryStatusView';
@@ -15,35 +22,53 @@ import { useAppActive } from '../../story-player/use-app-active';
 import { useStoryPlayer } from '../../story-player/use-story-player';
 import type { TopSendCardItem } from '../TopSendsShelf';
 import { useProfileFormat } from '../use-profile-format';
-import { recapRouteGate } from './recap-route-gate';
-import { recapTitle } from './recap-page-text';
+import { recapRouteGate, recapYearParam } from './recap-route-gate';
+import { recapTitle, type RecapFormat } from './recap-page-text';
 import { RecapPlayerView } from './RecapPlayerView';
 import { useRecapPlayedOnExit } from './use-recap-played';
+import { yearRecapTitle, type StoryRecapPage } from './year-recap-page-text';
 
 /** One recap as it opened: the story never changes under the climber watching it. */
 type RecapSnapshot = {
   summary: ProfileSummary;
-  pages: RecapPage[];
-  art: TopSendCardItem | null;
+  pages: StoryRecapPage[];
+  art: readonly TopSendCardItem[];
 };
+
+/** What the story is, for its title, its share card and its `Recap Played`. */
+function storyOf(snapshot: RecapSnapshot, format: RecapFormat) {
+  const { summary, pages } = snapshot;
+  const [first] = pages;
+  if (first?.kind === 'yearSends') {
+    return {
+      story: { period: 'year', kind: 'full' } satisfies RecapStoryIdentity,
+      span: { year: first.year } satisfies RecapShareSpan,
+      title: yearRecapTitle(first.year, first.soFar, format),
+    };
+  }
+  const kind = summary.recap?.kind ?? 'soFar';
+  const month = summary.recap?.month ?? '';
+  return {
+    story: { period: 'month', kind } satisfies RecapStoryIdentity,
+    span: { month } satisfies RecapShareSpan,
+    title: recapTitle(kind, month, format),
+  };
+}
 
 /** One recap, played: the player, its share flow and its one `Recap Played`. */
 function RecapPlayerReady({ snapshot, onClose }: { snapshot: RecapSnapshot; onClose: () => void }) {
   const { summary, pages, art } = snapshot;
   const format = useProfileFormat();
-  const recap = summary.recap;
-  const kind = recap?.kind ?? 'soFar';
-  const month = recap?.month ?? '';
   const reduceMotion = useReduceMotion();
   const screenReader = useScreenReaderEnabled();
   const appActive = useAppActive();
   const isPrivate = usePrivacySettings().data?.isPrivate === true;
-  const title = recapTitle(kind, month, format);
+  const { story, span, title } = storyOf(snapshot, format);
   const share = useRecapShare({
-    month,
+    span,
     timeZone: summary.scope.timeZone,
     boardType: summary.scope.boardType,
-    kind,
+    story,
     title,
   });
   const player = useStoryPlayer({
@@ -51,11 +76,11 @@ function RecapPlayerReady({ snapshot, onClose }: { snapshot: RecapSnapshot; onCl
     paused: screenReader || !appActive || share.sharing,
   });
 
-  useRecapPlayedOnExit(kind, player.state.viewed, player.state.completed);
+  useRecapPlayedOnExit(story, player.state.viewed, player.state.completed);
 
   const shareControls = useMemo(
     () =>
-      pages.some((page) => page.kind === 'share' && page.shareable)
+      pages.some((page) => (page.kind === 'share' || page.kind === 'yearShare') && page.shareable)
         ? { available: share.available, sharing: share.sharing, error: share.error, onShare: share.share }
         : null,
     [pages, share.available, share.sharing, share.error, share.share],
@@ -81,14 +106,18 @@ export type ProfileRecapPlayerProps = {
   onClose: () => void;
   /** The link's `userId` param, if it named one: the route only plays your own recap. */
   linkUserId: string | null;
+  /** The link's `year` param, if it named one: the year's story instead of the month's. */
+  linkYear?: string | null;
 };
 
 /**
- * The signed-in climber's recap for the scope the Profile shows: the same `profileSummary` answer
- * (same query key, so it comes from the cache), cut into story pages. A deep link with the flag
- * off, signed out or naming someone else closes before anything is fetched.
+ * The signed-in climber's recap: the month the Profile focuses on, or, for a link naming a year,
+ * that year's story. Both read the same `profileSummary` answer the Profile or its year card
+ * read (same query key, so it comes from the cache), cut into story pages. A deep link with the
+ * flag off, signed out, naming someone else or a year no recap can cover closes before anything
+ * is fetched.
  */
-export function ProfileRecapPlayer({ onClose, linkUserId }: ProfileRecapPlayerProps) {
+export function ProfileRecapPlayer({ onClose, linkUserId, linkYear = null }: ProfileRecapPlayerProps) {
   const { t } = useProfileFormat();
   const flagsResolved = useFeatureFlagsResolved();
   const enabled = useProfileSummaryEnabled();
@@ -96,6 +125,10 @@ export function ProfileRecapPlayer({ onClose, linkUserId }: ProfileRecapPlayerPr
   const allowed = flagsResolved && enabled && !auth.isLoading && auth.isAuthenticated;
   const { data: profile } = useProfile({ enabled: allowed });
   const userId = profile?.id;
+  // Today in the device's zone: the year a link may name ends at the current one.
+  const deviceToday = createLocalCalendar(profileSummaryTimeZone()).dateOf(nowMs());
+  const currentYear = Number(deviceToday.slice(0, 4));
+  const year = recapYearParam(linkYear, currentYear);
   const gate = recapRouteGate({
     flagsResolved,
     enabled,
@@ -103,9 +136,20 @@ export function ProfileRecapPlayer({ onClose, linkUserId }: ProfileRecapPlayerPr
     authenticated: auth.isAuthenticated,
     linkUserId,
     ownUserId: userId ?? null,
+    year,
   });
-  const [scope] = useProfileScope(profileScopeKey('self', userId ?? ''));
-  const { summary, recapTopSend, isCurrent, query } = useProfileSummary({
+  const [profileScope] = useProfileScope(profileScopeKey('self', userId ?? ''));
+  const yearToPlay = typeof year === 'number' ? year : null;
+  // A year the Profile already shows plays on its board; any other year plays on every board,
+  // the year card's question.
+  const scope = useMemo(
+    () =>
+      yearToPlay === null || scopeShowsYear(profileScope, yearToPlay, currentYear)
+        ? profileScope
+        : everyBoardYearScope(yearToPlay, currentYear),
+    [profileScope, yearToPlay, currentYear],
+  );
+  const { summary, recapTopSend, yearRecapTopSends, isCurrent, query } = useProfileSummary({
     userId,
     scope,
     mode: 'self',
@@ -124,11 +168,16 @@ export function ProfileRecapPlayer({ onClose, linkUserId }: ProfileRecapPlayerPr
     if (gate !== 'open' || !isCurrent || !summary) {
       return null;
     }
-    // Today in the zone the summary was read in: a month in progress marks its weeks to come.
+    // Today in the zone the summary was read in: a month or year in progress marks what is to come.
     const today = createLocalCalendar(summary.scope.timeZone).dateOf(nowMs());
+    if (yearToPlay !== null) {
+      const yearPages =
+        summary.yearRecap?.year === yearToPlay ? buildYearRecapPages(summary.yearRecap, summary.scope, today) : [];
+      return yearPages.length > 0 ? { summary, pages: yearPages, art: yearRecapTopSends } : null;
+    }
     const pages = buildRecapPages(summary.recap, summary, today);
-    return pages.length > 0 ? { summary, pages, art: recapTopSend } : null;
-  }, [gate, isCurrent, summary, recapTopSend]);
+    return pages.length > 0 ? { summary, pages, art: recapTopSend ? [recapTopSend] : NO_ART } : null;
+  }, [gate, isCurrent, summary, recapTopSend, yearRecapTopSends, yearToPlay]);
   // The first answer that can play is kept: a refetch never restarts or reshapes the story.
   const [snapshot, setSnapshot] = useState<RecapSnapshot | null>(null);
   if (snapshot === null && live !== null) {
@@ -148,3 +197,5 @@ export function ProfileRecapPlayer({ onClose, linkUserId }: ProfileRecapPlayerPr
     />
   );
 }
+
+const NO_ART: readonly TopSendCardItem[] = [];

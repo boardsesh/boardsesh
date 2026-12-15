@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 // The builder's pages as the player draws them: one page per builder page, in the builder's
-// order, for the full arc and the "so far" arc. Navigation goes through the page's VoiceOver
+// order, for the month's full arc, its "so far" arc and the year's arc. Navigation goes through the page's VoiceOver
 // actions, which also proves each page reads its own summary. Story fixtures through the real
 // builders, in UTC, so no result depends on the machine's zone.
-import { buildProfileSummary, buildRecapPages, type RecapPage } from '@boardsesh/profile-stats';
+import { buildProfileSummary, buildRecapPages, buildYearRecapPages } from '@boardsesh/profile-stats';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +13,7 @@ import {
   PROFILE_STORY_TODAY,
   typicalFacts,
 } from '../../../../dev/fixtures/profile-summary-facts';
+import { establishedYearFacts, runningMarchFacts } from '../../../../dev/fixtures/profile-year-recap-facts';
 
 type HostProps = Record<string, unknown> & { children?: ReactNode };
 const host = vi.hoisted(() => ({ adjustable: null as null | Record<string, unknown> }));
@@ -88,6 +89,7 @@ vi.mock('../../../../lib/announce-queued', () => ({ announceQueued: () => {} }))
 
 import type { RecapFormat } from '../recap-page-text';
 import { RecapPlayerView } from '../RecapPlayerView';
+import type { StoryRecapPage } from '../year-recap-page-text';
 import { useStoryPlayer } from '../../../story-player/use-story-player';
 
 const format: RecapFormat = {
@@ -100,7 +102,7 @@ const format: RecapFormat = {
   grade: (ref) => (ref ? `V${ref.difficulty}` : null),
 };
 
-function pagesOf(facts: ReturnType<typeof establishedFacts>): RecapPage[] {
+function pagesOf(facts: ReturnType<typeof establishedFacts>): StoryRecapPage[] {
   const summary = buildProfileSummary({
     facts,
     scope: { period: 'month' },
@@ -111,7 +113,19 @@ function pagesOf(facts: ReturnType<typeof establishedFacts>): RecapPage[] {
   return buildRecapPages(summary.recap, summary, PROFILE_STORY_TODAY);
 }
 
-function Harness({ pages, shareable }: { pages: RecapPage[]; shareable: boolean }) {
+/** The year's pages as the route builds them, played on `today`. */
+function yearPagesOf(facts: ReturnType<typeof establishedFacts>, now: number, today: string): StoryRecapPage[] {
+  const summary = buildProfileSummary({
+    facts,
+    scope: { period: 'year', year: 2026 },
+    timeZone: 'UTC',
+    now,
+    perspective: 'self',
+  });
+  return buildYearRecapPages(summary.yearRecap, summary.scope, today);
+}
+
+function Harness({ pages, shareable }: { pages: StoryRecapPage[]; shareable: boolean }) {
   const player = useStoryPlayer({ pageCount: pages.length, paused: true });
   const share = shareable ? { available: true, sharing: false, error: null, onShare: () => {} } : null;
   return (
@@ -120,7 +134,7 @@ function Harness({ pages, shareable }: { pages: RecapPage[]; shareable: boolean 
       title="recap"
       player={player}
       format={format}
-      art={null}
+      art={[]}
       reduceMotion={false}
       screenReader
       share={share}
@@ -150,7 +164,7 @@ function fireAction(actionName: string): void {
 }
 
 /** Walks the story with the page's increment action, reading each page's VoiceOver value. */
-function walk(pages: RecapPage[], shareable: boolean): string[] {
+function walk(pages: StoryRecapPage[], shareable: boolean): string[] {
   render(<Harness pages={pages} shareable={shareable} />);
   const values: string[] = [];
   for (let step = 0; step < pages.length; step++) {
@@ -224,5 +238,44 @@ describe('RecapPlayerView', () => {
     fireAction('next');
     fireAction('previous');
     expect(pageValue()).toContain('"index":2');
+  });
+});
+
+describe('RecapPlayerView, a year', () => {
+  it('draws the year arc page by page with Share at the end, the two boards included', () => {
+    const pages = yearPagesOf(establishedYearFacts(), PROFILE_STORY_NOW, PROFILE_STORY_TODAY);
+    expect(pages.map((page) => page.kind)).toEqual([
+      'yearSends',
+      'yearDays',
+      'yearMonths',
+      'yearBoards',
+      'yearTopClimbs',
+      'yearGrades',
+      'yearShare',
+    ]);
+
+    const values = walk(pages, true);
+    values.forEach((value, index) => expect(value).toContain(`"index":${index + 1},"total":7`));
+    // From 1 December the year reads as itself, not "so far".
+    expect(values[0]).toMatch(/^.*\. 2026\. /);
+    expect(values[0]).not.toContain('eyebrowSoFar');
+    expect(values[1]).toContain('mobile.profileSummary.yearRecap.weeks');
+    expect(values[2]).toContain('mobile.profileSummary.months.headline');
+    expect(values[3]).toContain('mobile.profileSummary.yearRecap.boardA11y');
+    expect(values[4]).toContain('mobile.profileSummary.yearRecap.topClimbsTitle');
+    expect(values[5]).toContain('mobile.profileSummary.recap.grades');
+    expect(values[6]).toContain('mobile.profileSummary.stats.sessions');
+    expect(screen.getByLabelText('mobile.profileSummary.recap.shareA11y')).toBeTruthy();
+    // A year has no "so far" note: that is how a month earns its card.
+    expect(screen.queryByText(/mobile\.profileSummary\.recap\.soFarNote/)).toBeNull();
+  });
+
+  it('reads a year still in March as "so far", its months to come as still to come, never zero', () => {
+    const pages = yearPagesOf(runningMarchFacts(), Date.UTC(2026, 2, 15, 12), '2026-03-15');
+    const values = walk(pages, true);
+    expect(values[0]).toContain('mobile.profileSummary.yearRecap.eyebrowSoFar');
+    expect(values[0]).toContain('mobile.profileSummary.yearRecap.monthsToCome {"count":9}');
+    expect(values[2]).toContain('mobile.profileSummary.yearRecap.monthUpcomingA11y {"month":"month:2026-12"}');
+    expect(values[2]).not.toContain('{"month":"month:2026-12","sends"');
   });
 });

@@ -33,11 +33,13 @@ import { ProfileCreatedClimbsRow } from './ProfileCreatedClimbsRow';
 import { ProfileScreenView, type ProfileScreenBody } from './ProfileScreenView';
 import { ProfileSectionsSheet } from './ProfileSectionsSheet';
 import type { ProfileSummaryActions, ProfileSummaryShelves } from './ProfileSummaryContent';
+import type { RecapEntry } from './recap/recap-entry';
 import { useOpenProfileDetail } from './use-open-profile-detail';
 import { useOpenTopSend } from './use-open-top-send';
 import { useProfileImportHint } from './use-profile-import-hint';
 import { useProfilePreviews } from './use-profile-previews';
 import { useProfileScopeMenu } from './use-profile-scope-menu';
+import { useYearRecapEntries } from './use-year-recap-entries';
 
 export type ProfileScreenProps = {
   /** Whose profile. Undefined while the signed-in account resolves. */
@@ -112,7 +114,13 @@ export const ProfileScreen = memo(function ProfileScreen({
   const followers = publicProfile.data?.followerCount ?? 0;
   const following = publicProfile.data?.followingCount ?? 0;
 
-  const importHint = useProfileImportHint({ mode, hasImportedTicks, boards: summary?.boards ?? EMPTY_BOARDS });
+  const yearRecap = useYearRecapEntries({ mode, userId, scope, summary, hasImportedTicks, today });
+  const importHint = useProfileImportHint({
+    mode,
+    hasImportedTicks,
+    boards: summary?.boards ?? EMPTY_BOARDS,
+    standsDown: yearRecap.importCardStandsDown,
+  });
 
   // A scope that fails drops the stand-in numbers, so the capsule's rows come from the last summary
   // shown for this climber: there is always a way back to a scope that loads.
@@ -168,6 +176,7 @@ export const ProfileScreen = memo(function ProfileScreen({
   const mountEditSheet = useMountedOnFirstOpen(editOpen);
   const closeEdit = useCallback(() => setEditOpen(false), []);
   const { onImport, onDismiss } = importHint;
+  const { onPlayYear, onImport: onImportLogbook, onDismissPromo } = yearRecap;
 
   const actions = useMemo<ProfileSummaryActions>(
     () => ({
@@ -202,13 +211,41 @@ export const ProfileScreen = memo(function ProfileScreen({
             : { pathname: '/session/[sessionId]', params: { sessionId } },
         );
       },
-      // The recap story reads this scope's summary from the cache: the month and board on screen.
-      onPlayRecap: isSelf ? () => router.push('/profile-recap') : undefined,
+      // The recap story reads this scope's summary from the cache: the month or year and board on screen.
+      onPlayRecap: isSelf
+        ? (entry: RecapEntry) => {
+            if (entry.kind === 'year') {
+              onPlayYear(entry.year);
+            } else if (entry.kind === 'yearImport') {
+              onImportLogbook();
+            } else {
+              router.push('/profile-recap');
+            }
+          }
+        : undefined,
+      onPlayYearRecap: isSelf ? onPlayYear : undefined,
+      onImportLogbook: isSelf ? onImportLogbook : undefined,
+      onDismissYearRecap: isSelf ? onDismissPromo : undefined,
       onImport,
       onDismissImportHint: onDismiss,
       onEditSections: () => setEditOpen(true),
     }),
-    [mode, isSelf, followers, following, userId, router, openLogbook, openTopSend, openDetail, onImport, onDismiss],
+    [
+      mode,
+      isSelf,
+      followers,
+      following,
+      userId,
+      router,
+      openLogbook,
+      openTopSend,
+      openDetail,
+      onImport,
+      onDismiss,
+      onPlayYear,
+      onImportLogbook,
+      onDismissPromo,
+    ],
   );
 
   const shelves = useMemo<ProfileSummaryShelves>(
@@ -286,6 +323,9 @@ export const ProfileScreen = memo(function ProfileScreen({
           logbook,
           sessions,
           importHint: importHint.importHint,
+          yearRecapPromo: yearRecap.promo,
+          // One import invitation at a time: a card that already offers it stands the hero's link down.
+          recapImportBoard: importHint.importHint || yearRecap.promo?.kind === 'import' ? null : yearRecap.importBoard,
           shelves,
           createdClimbs,
           actions,
@@ -323,6 +363,8 @@ export const ProfileScreen = memo(function ProfileScreen({
     logbook,
     sessions,
     importHint.importHint,
+    yearRecap.promo,
+    yearRecap.importBoard,
     shelves,
     createdClimbs,
     actions,

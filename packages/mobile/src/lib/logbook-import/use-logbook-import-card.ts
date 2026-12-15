@@ -30,6 +30,11 @@ export type LogbookImportCardOptions = {
   mainBoardType: string | null | undefined;
   /** The account's "anything imported" answer where the surface has one; see `LogbookImportCardInput`. */
   hasImportedTicks?: boolean | null;
+  /**
+   * The surface closes on its own record, so the card's ✕ is neither read nor
+   * honoured: the year recap's thin-year entry, which closes once a year.
+   */
+  ownDismissal?: boolean;
 };
 
 type ActiveBoard = NonNullable<ReturnType<typeof useActiveBoard>['data']>;
@@ -54,10 +59,12 @@ export function useLogbookImportCard({
   viewerIsOwner,
   mainBoardType,
   hasImportedTicks,
+  ownDismissal = false,
 }: LogbookImportCardOptions): LogbookImportCardState {
   const flagOn = useLogbookImportOnboardingEnabled();
   const eligible = logbookImportCardMayShow({ flagOn, viewerIsOwner, hasImportedTicks });
-  const [dismissed, setDismissed] = useState<boolean | undefined>(undefined);
+  const [storedDismissed, setDismissed] = useState<boolean | undefined>(undefined);
+  const dismissed = ownDismissal ? false : storedDismissed;
   const { data: credentials } = useBoardAccountCredentials(eligible);
   // MoonBoard's /status is only worth asking once nothing else hides the card.
   const { data: moonBoard } = useMoonBoardImportStatus({
@@ -74,7 +81,7 @@ export function useLogbookImportCard({
   }, []);
 
   useEffect(() => {
-    if (!eligible) {
+    if (!eligible || ownDismissal) {
       return;
     }
     let cancelled = false;
@@ -87,7 +94,7 @@ export function useLogbookImportCard({
     return () => {
       cancelled = true;
     };
-  }, [eligible]);
+  }, [eligible, ownDismissal]);
 
   const dismiss = useCallback(() => {
     dismissals += 1;

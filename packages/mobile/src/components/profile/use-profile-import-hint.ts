@@ -11,24 +11,35 @@ export type ProfileImportHintInput = {
   hasImportedTicks: boolean | null;
   /** The scope's boards; the one with the most ticks names the card. */
   boards: readonly ProfileBoardCount[];
+  /** Another card offers the import (the thin year's): this one is not shown, and reports nothing. */
+  standsDown?: boolean;
 };
 
 /**
  * Progress's "Sent on {Brand} before Boardsesh?" card on the Profile: the same
  * rule, ✕ and import route (`useLogbookImportCard`), plus the summary's
  * account-wide imported-tick answer, so a climber who imported costs no
- * linked-account read. `Import Hint` `shown` goes out once per mount.
+ * linked-account read. `Import Hint` `shown` goes out once per mount, and only
+ * for a card that is on screen: while the thin year's card offers the import
+ * this one stands down and sends nothing.
  */
-export function useProfileImportHint({ mode, hasImportedTicks, boards }: ProfileImportHintInput) {
+export function useProfileImportHint({ mode, hasImportedTicks, boards, standsDown = false }: ProfileImportHintInput) {
   const mainBoardType = useMemo(
     () => mainBoardTypeOf(boards.map(({ boardType, ticks }) => ({ boardType, count: ticks }))),
     [boards],
   );
-  const { boardType, board, open, dismiss } = useLogbookImportCard({
+  const {
+    boardType: offeredBoardType,
+    board,
+    open,
+    dismiss,
+  } = useLogbookImportCard({
     viewerIsOwner: mode === 'self',
     mainBoardType,
     hasImportedTicks,
   });
+
+  const boardType = standsDown ? null : offeredBoardType;
 
   const shownOnce = useRef(false);
   useEffect(() => {

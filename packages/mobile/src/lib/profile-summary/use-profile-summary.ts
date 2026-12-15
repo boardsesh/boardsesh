@@ -14,7 +14,13 @@ import { nowMs } from '../clock';
 import { getDeviceTimezone } from '../device-timezone';
 import { getHttpClient } from '../graphql/client';
 import { isDefaultProfileScope, type ProfileScopeMode, type ProfileScopeRequest } from '../profile-scope-store';
-import { hasImportedTicksOf, toProfileSummary, toRecapTopSendCard, toTopSendCards } from './adapter';
+import {
+  hasImportedTicksOf,
+  toProfileSummary,
+  toRecapTopSendCard,
+  toTopSendCards,
+  toYearRecapTopSendCards,
+} from './adapter';
 import { readCachedProfileSummary, writeCachedProfileSummary } from './cache';
 
 export const PROFILE_SUMMARY_QUERY_KEY = 'profileSummary';
@@ -75,6 +81,8 @@ export type ProfileSummaryResult = {
   topSends: TopSendCardItem[];
   /** The recap's top climb with its board art, for the recap story. */
   recapTopSend: TopSendCardItem | null;
+  /** The year recap's top climbs with their board art, for the year story. Empty without one. */
+  yearRecapTopSends: TopSendCardItem[];
   /**
    * Owner only: whether any tick in the whole logbook was imported. The server answers for the
    * account, not the scope, so a stand-in from the scope before still counts. Null while unknown
@@ -145,6 +153,7 @@ export function useProfileSummary({
             summary: toProfileSummary(data, perspective),
             topSends: toTopSendCards(data),
             recapTopSend: toRecapTopSendCard(data),
+            yearRecapTopSends: toYearRecapTopSendCards(data),
             imported: hasImportedTicksOf(data),
           }
         : null,
@@ -155,6 +164,7 @@ export function useProfileSummary({
     summary: derived?.summary ?? null,
     topSends: derived?.topSends ?? EMPTY_TOP_SENDS,
     recapTopSend: derived?.recapTopSend ?? null,
+    yearRecapTopSends: derived?.yearRecapTopSends ?? EMPTY_TOP_SENDS,
     // The placeholder is never another account's (see placeholderData), and the answer is the
     // account's, so the import hint stays put instead of blinking out on every scope pick.
     hasImportedTicks: derived?.imported ?? null,

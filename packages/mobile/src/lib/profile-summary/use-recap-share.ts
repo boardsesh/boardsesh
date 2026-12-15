@@ -4,7 +4,6 @@ import {
   type CreateProfileRecapShareLinkVariables,
 } from '@boardsesh/graphql/operations';
 import { hasGraphqlErrorCode, isNetworkError } from '@boardsesh/offline-sync/error-classification';
-import type { RecapKind } from '@boardsesh/profile-stats';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { captureAuthCredentialGeneration } from '../auth-store';
 import { getConnectivitySnapshot } from '../connectivity/connectivity-store';
@@ -12,15 +11,17 @@ import { reportHandledError } from '../error-reporting';
 import { getHttpClient } from '../graphql/client';
 import { isGraphqlRateLimitedError } from '../graphql/extract-error-message';
 import { hapticError } from '../haptics';
-import { trackRecapShared } from './profile-summary-analytics';
+import { trackRecapShared, type RecapStoryIdentity } from './profile-summary-analytics';
 import { shareRecapImage } from './recap-share-image';
 
 /** Why a share did not open. `unavailable`: the server cannot sign links; Share hides until relaunch. */
 export type RecapShareError = 'offline' | 'rateLimited' | 'unavailable' | 'failed';
 
+/** What the card covers: a month (`YYYY-MM`) or a calendar year. */
+export type RecapShareSpan = { month: string } | { year: number };
+
 export type RecapShareInput = {
-  /** The recap's month, `YYYY-MM`. */
-  month: string;
+  span: RecapShareSpan;
   /**
    * The zone the recap was built in (`summary.scope.timeZone`), never the device's zone at
    * share time: a climber who has flown since would get a card with other days on it.
@@ -28,7 +29,8 @@ export type RecapShareInput = {
   timeZone: string;
   /** The board filter on screen; null for every board. */
   boardType: string | null;
-  kind: RecapKind;
+  /** The story the share comes from, for `Recap Shared`. */
+  story: RecapStoryIdentity;
   /** The share sheet's title on Android. */
   title: string;
 };
@@ -63,11 +65,15 @@ function errorOf(error: unknown): RecapShareError {
 }
 
 /**
- * Share the recap as an image: ask the server for a signed card link for this month, zone and
- * board, download the card and open the share sheet with it. One share at a time. Every attempt
- * sends one `Recap Shared`.
+ * Share the recap as an image: ask the server for a signed card link for this month or year, zone
+ * and board, download the card and open the share sheet with it. One share at a time. Every
+ * attempt sends one `Recap Shared`.
  */
-export function useRecapShare({ month, timeZone, boardType, kind, title }: RecapShareInput): RecapShare {
+export function useRecapShare({ span, timeZone, boardType, story, title }: RecapShareInput): RecapShare {
+  // Primitives for the callback's deps: the caller's objects are rebuilt every render.
+  const month = 'month' in span ? span.month : null;
+  const year = 'year' in span ? span.year : null;
+  const { period, kind } = story;
   const [available, setAvailable] = useState(!unavailableThisLaunch);
   const [sharing, setSharing] = useState(false);
   const [error, setError] = useState<RecapShareError | null>(null);
@@ -98,7 +104,11 @@ export function useRecapShare({ month, timeZone, boardType, kind, title }: Recap
         CreateProfileRecapShareLinkMutationResponse,
         CreateProfileRecapShareLinkVariables
       >(CREATE_PROFILE_RECAP_SHARE_LINK, {
-        input: { month, timeZone, ...(boardType === null ? {} : { boardType }) },
+        input: {
+          ...(month === null ? { year } : { month }),
+          timeZone,
+          ...(boardType === null ? {} : { boardType }),
+        },
       });
       return shareRecapImage({
         url: response.createProfileRecapShareLink.url,
@@ -108,7 +118,7 @@ export function useRecapShare({ month, timeZone, boardType, kind, title }: Recap
       });
     };
     run()
-      .then((outcome) => trackRecapShared(kind, outcome))
+      .then((outcome) => trackRecapShared({ period, kind }, outcome))
       .catch((caught: unknown) => {
         const reason = errorOf(caught);
         if (reason === 'unavailable') {
@@ -118,7 +128,7 @@ export function useRecapShare({ month, timeZone, boardType, kind, title }: Recap
         if (reason === 'failed') {
           reportHandledError(caught, { tags: { source: 'profile-recap', op: 'share' } });
         }
-        trackRecapShared(kind, 'failed');
+        trackRecapShared({ period, kind }, 'failed');
         if (mounted.current) {
           // An inline error, not a toast: a toast draws behind this full-screen route.
           hapticError();
@@ -131,7 +141,7 @@ export function useRecapShare({ month, timeZone, boardType, kind, title }: Recap
           setSharing(false);
         }
       });
-  }, [month, timeZone, boardType, kind, title]);
+  }, [month, year, timeZone, boardType, period, kind, title]);
 
   return { available, sharing, error, share };
 }

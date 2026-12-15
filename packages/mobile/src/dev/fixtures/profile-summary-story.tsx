@@ -70,6 +70,8 @@ const OWN_ACTIONS: Omit<ProfileSummaryActions, 'onDismissImportHint'> = {
   onSeeAllLogbook: noop,
   onSeeAllSessions: noop,
   onPlayRecap: noop,
+  onPlayYearRecap: noop,
+  onImportLogbook: noop,
 };
 
 /** A top-sends thumbnail that reports ready once every card has painted its board art. */
@@ -176,11 +178,16 @@ export function ProfileSummaryStory({
   });
   const [topInset, setTopInset] = useState(insets.top + 96);
   const [hintVisible, setHintVisible] = useState(fixture.importHint);
+  const [yearCardVisible, setYearCardVisible] = useState(true);
   const sections = body.kind === 'ready' ? (body.sections ?? PROFILE_SECTION_IDS) : PROFILE_SECTION_IDS;
   const paintsArt = body.kind === 'ready' && sections.includes('topSends');
   const Thumbnail = useReadyThumbnail(paintsArt ? fixture.topSends.length : 0, { onReady, onError });
   const actions = useMemo(
-    () => ({ ...(isPublic ? OTHER_ACTIONS : OWN_ACTIONS), onDismissImportHint: () => setHintVisible(false) }),
+    () => ({
+      ...(isPublic ? OTHER_ACTIONS : OWN_ACTIONS),
+      onDismissImportHint: () => setHintVisible(false),
+      onDismissYearRecap: isPublic ? undefined : () => setYearCardVisible(false),
+    }),
     [isPublic],
   );
   const scopeMenu = useStoryScopeMenu(fixture, body.kind === 'blocked' ? body.scope : undefined);
@@ -245,11 +252,13 @@ export function ProfileSummaryStory({
         name: fixture.identityName?.split(' ')[0],
         followers: fixture.followers,
         following: fixture.following,
-        today: PROFILE_STORY_TODAY,
+        today: fixture.today ?? PROFILE_STORY_TODAY,
         topSends: fixture.topSends,
         logbook: fixture.logbook,
         sessions: fixture.sessions,
         importHint: hintVisible ? { boardType: 'kilter', board: null } : null,
+        yearRecapPromo: yearCardVisible ? (fixture.yearRecapPromo ?? null) : null,
+        recapImportBoard: fixture.recapImportBoard ?? null,
         actions,
         Thumbnail,
       },

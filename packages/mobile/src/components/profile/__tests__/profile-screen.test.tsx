@@ -27,6 +27,15 @@ const screen = vi.hoisted(() => ({
   auroraAsked: 0,
   pushed: [] as unknown[],
   details: [] as unknown[],
+  // The year card's own hook has its tests; here it only records where its actions go.
+  yearRecap: {
+    promo: null,
+    importBoard: null,
+    importCardStandsDown: false,
+    onPlayYear: (year: number) => screen.pushed.push(`year:${year}`),
+    onImport: () => screen.pushed.push('import'),
+    onDismissPromo: () => {},
+  },
 }));
 
 function operationName(document: unknown): string {
@@ -162,6 +171,7 @@ vi.mock('../detail/ProfileDetailView', () => ({
 }));
 vi.mock('../detail/ProfileDetailSkeleton', () => ({ ProfileDetailSkeleton: () => null }));
 vi.mock('../../OfflineStateView', () => ({ OfflineStateView: () => null }));
+vi.mock('../use-year-recap-entries', () => ({ useYearRecapEntries: () => screen.yearRecap }));
 vi.mock('../ProfileScreenView', () => ({
   ProfileScreenView: ({ body }: { body: unknown }) => {
     screen.bodies.push(body);
@@ -251,8 +261,10 @@ describe('ProfileScreen', () => {
   it("opens the recap story from your own profile, and offers no recap on anyone else's", async () => {
     renderScreen();
     await waitFor(() => expect(lastBody().kind).toBe('ready'));
-    act(() => readyContent().actions.onPlayRecap?.());
-    expect(screen.pushed).toEqual(['/profile-recap']);
+    act(() => readyContent().actions.onPlayRecap?.({ kind: 'full', month: '2026-12' }));
+    act(() => readyContent().actions.onPlayRecap?.({ kind: 'year', year: 2026, soFar: false }));
+    act(() => readyContent().actions.onPlayRecap?.({ kind: 'yearImport', year: 2026, boardType: 'kilter' }));
+    expect(screen.pushed).toEqual(['/profile-recap', 'year:2026', 'import']);
 
     cleanup();
     renderScreen('other');
@@ -402,6 +414,40 @@ describe('ProfileScreen', () => {
     expect(readyContent().importHint).toBeNull();
     expect(screen.auroraAsked).toBe(0);
     expect(screen.tracked.filter(([name]) => name === 'Import Hint')).toEqual([]);
+  });
+
+  it('shows no import card and sends no Import Hint while the thin year card offers the import', async () => {
+    screen.yearRecap.importCardStandsDown = true;
+    try {
+      server.imported = false;
+      renderScreen();
+      await waitFor(() => expect(screen.auroraAsked).toBe(1));
+      await waitFor(() => expect(lastBody().kind).toBe('ready'));
+      expect(readyContent().importHint).toBeNull();
+      expect(screen.tracked.filter(([name]) => name === 'Import Hint')).toEqual([]);
+    } finally {
+      screen.yearRecap.importCardStandsDown = false;
+    }
+  });
+
+  it('offers the logbook import once: the import card stands the thin year link down', async () => {
+    const yearRecap = screen.yearRecap as { importBoard: string | null };
+    yearRecap.importBoard = 'kilter';
+    try {
+      server.imported = false;
+      renderScreen();
+      await waitFor(() => expect(readyContent().importHint).toMatchObject({ boardType: 'kilter' }));
+      expect(readyContent().recapImportBoard).toBeNull();
+
+      cleanup();
+      flags.logbookImport = false;
+      renderScreen();
+      await waitFor(() => expect(lastBody().kind).toBe('ready'));
+      expect(readyContent().importHint).toBeNull();
+      expect(readyContent().recapImportBoard).toBe('kilter');
+    } finally {
+      yearRecap.importBoard = null;
+    }
   });
 
   it('fades the scope before while the picked one loads, and only that scope', async () => {
