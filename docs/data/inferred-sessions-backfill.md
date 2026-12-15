@@ -14,12 +14,17 @@ the script does not authorize running `--apply` against production.
   per window. Reports new sessions, runs assigned to explicit sessions, merges,
   emptied sessions, and new-session size/duration. Explicit-assignment totals
   include ticks already assigned there; they are not counts of newly moved ticks.
-- `--apply`: use the same planner in a serializable transaction per window. Counts
+- `--apply`: use the same planner in a serializable transaction per window. Each
+  window takes the climber's tick lock first, so live saves and imports for that
+  climber wait for it, and a window that waited behind one is retried (up to three
+  attempts) when its snapshot turns out stale (40001 or an anchor race). Counts
   newly inserted sessions only after commit. The flag enables inference only in
   this process; it does not change the backend service's feature flag.
-- The backfill refuses every window requiring a merge or emptied-session removal.
-  Existing session comments, votes, and edits need a separate reviewed repair.
-  All modes that plan also reject moving a tick out of its explicit session or
+- By default the backfill refuses every window requiring a merge or emptied-session
+  removal. `--allow-safe-merges` (with `--simulate` or `--apply`) lets a window
+  through when every session it removes holds no history; see
+  [What `--allow-safe-merges` allows](#what---allow-safe-merges-allows). Any
+  other removal still refuses its window. All modes that plan also reject moving a tick out of its explicit session or
   processing a clipped window. Ordinary live tick writes instead skip clipped
   inference so climbers can still log their tick. Failures roll back that window, log the user ID,
   continue with later users, and produce exit code 1.
@@ -32,6 +37,40 @@ the script does not authorize running `--apply` against production.
 
 The older production figures in the original PR body were measured before the
 eight-hour grouping rule. Re-measure counts and timing; they are not rollout gates.
+
+## What `--allow-safe-merges` allows
+
+A session may be removed (as a merge loser, or emptied by an explicit session) only
+when all of these hold:
+
+- `origin = 'inferred'`, with no name, goal or notes, and `user_edited = false`.
+- No votes, comments, notifications or feed items name it (`entity_type = 'session'`).
+- No `resource_grants` row shares it with someone (`kind = 'session'`).
+- No row points at it from `integration_exports` (Strava and other exports),
+  `app_workouts`, `session_workouts`, `session_health_kit_workouts`,
+  `board_session_participants`, `activity_push_tokens`, `board_session_queues`,
+  `session_boards` or `board_climb_events`. Those are every foreign key to
+  `board_sessions.id` apart from the session's own ticks.
+
+The session's ticks and its `resource_privacy` row are not history: a merge moves the
+ticks to the survivor and intersects the two privacy policies, which never widens
+who can see them. The check lives in
+`packages/db/src/queries/sessions/inferred/removal-safety.ts` and runs inside the
+window's own transaction, so `--simulate` and `--apply` judge the same snapshot.
+
+One race stays open. A high-five or comment is written outside this transaction: the
+writer checks that the session exists, then inserts a row with no foreign key. One
+landing after the window's snapshot is invisible to the check and is not moved to the
+survivor, and the serializable transaction does not fail on it, because the other
+writer is not serializable. The row is left pointing at the removed session. Live
+merges have the same gap. Step 4 of the resume runbook counts such rows.
+
+`--simulate` prints `windows removing a session: N allowed, M refused` and warns
+once per refused window with the user, the window start and what each refused
+session still holds. Without the flag every such window counts as refused.
+`--apply` prints the same line with the merges and emptied sessions it applied. A
+refused window still fails its climber, who stops at that window (exit code 1, with
+the usual retry command); its refused count is therefore a lower bound.
 
 ## Target and executable
 
@@ -514,3 +553,99 @@ session's anchor. Their largest internal gaps are 8.41, 10.65, 15.10, and 17.22 
 The five proposed merge losers contain 36 ticks in total and have no names, edits,
 comments, or votes. These are concrete repair candidates, not authorized removals;
 the backfill's removal guard remains in place.
+
+## Resuming the fleet backfill
+
+The repairs the audit asked for are now code: the four split sessions need no
+removal, so the normal planner fixes them, and the five merges have losers with no
+name, edits, comments or votes, so `--allow-safe-merges` lets them through. The
+backend must run a build containing both. The owner runs every step below; each
+write step needs explicit production approval. Use the targets, shell, pool settings
+and persistent operator session from [Target and executable](#target-and-executable)
+and [Read-only preflight](#read-only-preflight). Confirm a recent recoverable backup
+first and record its timestamp.
+
+1. Read-only inventory. In the backend shell, from `/app/packages/backend`:
+
+   ```sh
+   node --import tsx -e 'import("./src/build-release.ts").then(console.log)'
+   export DB_POOL_MAX=2 DB_STATEMENT_TIMEOUT_MS=30000
+   node --import tsx src/scripts/backfill-inferred-sessions.ts
+   ```
+
+   Record the baseline queries from the preflight section and the step 4 queries
+   too, so the results can be compared.
+
+2. Simulate with safe merges allowed:
+
+   ```sh
+   node --import tsx src/scripts/backfill-inferred-sessions.ts --simulate --allow-safe-merges --delay-ms 50 --progress-every 50
+   ```
+
+   Require `0 failure(s)` and `windows removing a session: N allowed, 0 refused`.
+   Each refused window is logged with its user and what blocks it; leave those users
+   for a reviewed repair rather than retrying. A full simulation can take hours.
+
+3. Apply, canary first, then a bounded batch, then the fleet:
+
+   ```sh
+   node --import tsx src/scripts/backfill-inferred-sessions.ts --user "$BACKFILL_USER_ID" --apply --allow-safe-merges --delay-ms 50 --progress-every 1
+   node --import tsx src/scripts/backfill-inferred-sessions.ts --apply --allow-safe-merges --limit 10 --delay-ms 50 --progress-every 1
+   node --import tsx src/scripts/backfill-inferred-sessions.ts --apply --allow-safe-merges --delay-ms 50 --progress-every 10
+   ```
+
+   Choose a canary with one of the audited merges. Re-run its command: it should
+   create zero sessions and apply zero merges. Watch database CPU, connections, lock
+   waits and backend errors; stop and raise `--delay-ms` on sustained load. After a
+   failure, use the emitted retry command, which keeps `--allow-safe-merges`.
+
+4. Read-only verification through the normal database console:
+
+   ```sql
+   BEGIN READ ONLY;
+   -- Unassigned ticks by source: expect close to zero, apart from refused users
+   -- and imports that landed while the backfill ran.
+   SELECT origin,
+          count(*) FILTER (WHERE session_id IS NULL) AS unassigned_ticks,
+          count(*) AS ticks
+   FROM boardsesh_ticks
+   GROUP BY origin
+   ORDER BY origin;
+   -- Inferred sessions with a gap over eight hours between consecutive ticks: expect 0.
+   SELECT count(DISTINCT session_id) AS inferred_sessions_with_gap
+   FROM (
+     SELECT t.session_id,
+            t.climbed_at - lag(t.climbed_at) OVER (
+              PARTITION BY t.session_id ORDER BY t.climbed_at, t.id
+            ) AS gap
+     FROM boardsesh_ticks t
+     JOIN board_sessions s ON s.id = t.session_id AND s.origin = 'inferred'
+   ) gaps
+   WHERE gap > interval '8 hours';
+   -- Ticks pointing at a session that no longer exists: expect 0.
+   SELECT count(*) AS dangling_assignments
+   FROM boardsesh_ticks t LEFT JOIN board_sessions s ON s.id = t.session_id
+   WHERE t.session_id IS NOT NULL AND s.id IS NULL;
+   -- High-fives and comments on a session that no longer exists: expect the step 1
+   -- baseline (0 on the replica on 2026-12-15). A higher count is a row that landed
+   -- while its session was being merged; move it to the survivor in a reviewed repair.
+   SELECT 'votes' AS source, count(*) AS orphaned
+   FROM votes v
+   WHERE v.entity_type = 'session'
+     AND NOT EXISTS (SELECT 1 FROM board_sessions s WHERE s.id = v.entity_id)
+   UNION ALL
+   SELECT 'comments', count(*)
+   FROM comments c
+   WHERE c.entity_type = 'session'
+     AND NOT EXISTS (SELECT 1 FROM board_sessions s WHERE s.id = c.entity_id);
+   COMMIT;
+   ```
+
+   The invalid-inferred-session count does not start at zero: on 2026-12-15 the replica
+   held 116 inferred sessions with no ticks left, each left behind when the
+   session lost its last tick (see Known gaps in [inferred-sessions.md](inferred-sessions.md)).
+   None had votes, comments or feed items. Compare with the step 1 baseline.
+
+   Run the invalid-inferred-session query from [Verify and recover](#verify-and-recover)
+   as well, then a fresh inventory without `--resume-from` to catch climbers whose
+   ticks arrived during the run.

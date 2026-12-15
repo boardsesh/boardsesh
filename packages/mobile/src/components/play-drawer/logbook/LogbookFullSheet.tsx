@@ -1,7 +1,7 @@
 // The climber's whole history on one climb, opened from the Logbook card's
 // "See full logbook" row. The card itself is capped (it lives in the play
 // drawer's plain ScrollView); this sheet is where a long project's every
-// session and every log is reachable, through a virtualised list.
+// day and every log is reachable, through a virtualised list.
 //
 // Driven by a controlled `visible` prop and mounted INSIDE PlayDrawer, so the
 // ModalSheet coordinator presents it above the `/play` modal. A root-level
@@ -16,7 +16,7 @@ import { ModalSheet } from '../../ModalSheet';
 import { Text } from '../../Text';
 import { ChromeIconButton } from '../../ChromeIconButton';
 import { LogbookAngleHeader } from './LogbookAngleHeader';
-import { LogbookSession } from './LogbookSession';
+import { LogbookDay } from './LogbookDay';
 import { buildLedgerListItems, type LedgerListItem } from './ledger-list-items';
 import { formatLedgerDayLabel, ledgerDayKeys } from './day-label';
 import { useClimbLedger } from './use-climb-ledger';
@@ -76,9 +76,9 @@ export function LogbookFullSheet({ visible, climbUuid, boardName, layoutId, angl
         return <LogbookAngleHeader section={item.section} isBoardAngle={item.section.angle === angle} showStory />;
       }
       return (
-        <LogbookSession
-          session={item.session}
-          dayLabel={formatLedgerDayLabel(item.session.dayKey, { todayKey, yesterdayKey, todayLabel, yesterdayLabel })}
+        <LogbookDay
+          day={item.day}
+          dayLabel={formatLedgerDayLabel(item.day.dayKey, { todayKey, yesterdayKey, todayLabel, yesterdayLabel })}
           showMirrorTag={showMirrorTag}
           showDayTries={item.showDayTries}
           boardName={boardName}

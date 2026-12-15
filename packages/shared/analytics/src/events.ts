@@ -483,17 +483,17 @@ export const SHARED_EVENTS = {
   // `Board Route Handoff`, so folding it in would drag down the climb
   // hand-off's completion rate with clicks that can never complete.
   PlaylistHandoffClicked: 'Playlist Handoff Clicked',
-  // Logbook screen opens, search and filter usage — privacy-safe (never the typed text, a
-  // grade, date, setter or user id). Props, `own`, `source` and the builders: logbook-events.ts.
+  // Logbook screen and session opens, search and filter usage — privacy-safe (never the typed text, a
+  // grade, date, setter, session or user id). Props, `own`, `source` and the builders: logbook-events.ts.
   LogbookOpened: 'Logbook Opened',
   LogbookSearched: 'Logbook Searched',
   LogbookFilterChanged: 'Logbook Filter Changed',
   LogbookSortChanged: 'Logbook Sort Changed',
-  // Logbook entry mutations — the redesign's edit/delete UX previously had zero
-  // baseline telemetry. Props: { method } for how the mutation was initiated;
-  // never the entry's content. Deleted: 'swipe' | 'sheet' | 'a11y' (three
-  // distinct commit paths). Edited: always 'sheet' today — swipe and the a11y
-  // action only OPEN the edit sheet, and the save is committed there, so the
+  LogbookSessionOpened: 'Logbook Session Opened',
+  // Logbook entry mutations — the redesign's edit/delete UX previously had zero baseline telemetry.
+  // Props: { method } for how the mutation was initiated; never the entry's content. Deleted:
+  // 'swipe' | 'sheet' | 'a11y' (three distinct commit paths). Edited: always 'sheet' today — swipe
+  // and the a11y action only OPEN the edit sheet, and the save is committed there, so the
   // initiation isn't tracked separately.
   LogbookEntryEdited: 'Logbook Entry Edited',
   LogbookEntryDeleted: 'Logbook Entry Deleted',

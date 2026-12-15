@@ -6,7 +6,7 @@ import { applyClimbRatings, applyLogs, type PowerSyncOp } from '@boardsesh/kilte
 import type { ConnectionContext, SyncCursorInput, SyncResult } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
 import { syncQueries } from '../graphql/resolvers/sync/queries';
-import { reconcileInferredSessionsAt } from '../services/inferred-sessions/reconcile';
+import { reconcileInferredSessionsAt } from '@boardsesh/db/queries/sessions/inferred';
 
 // An inferred-session regroup rewrites session_id on ticks that already exist.
 // trg_boardsesh_ticks_set_updated_at bumps updated_at for that, which offline
@@ -20,6 +20,12 @@ import { reconcileInferredSessionsAt } from '../services/inferred-sessions/recon
 // real reconcile and the real applyAuroraAscents / applyLogs /
 // applyClimbRatings. Drop the trigger, put any guard back on bare updated_at,
 // or let reconcile write a second tick column and the "accepts" cases fail.
+//
+// The importers also group the ticks they write (reconcileImportedTicks), so
+// a tick pulled with inferred sessions on arrives already in a session. Most
+// cases seed with the flag off instead: a tick synced before grouping was on,
+// or one whose window the import left ungrouped, which a LATER regroup moves.
+// The last describe covers the import's own grouping.
 
 const USER_ID = 'edit-guard-regroup-user';
 const AURORA_BOARD = 'tension';
@@ -41,13 +47,16 @@ type TickRow = {
   climbed_at: string;
   updated_at: string;
   edited_at: string | null;
+  aurora_synced_at: string | null;
+  kilter_synced_at: string | null;
 };
 
 async function readTick(climbUuid: string): Promise<TickRow> {
   const [row] = rowsFromResult<TickRow>(
     await db.execute(sql`
       SELECT uuid, comment, attempt_count, difficulty, session_id, climbed_at::text AS climbed_at,
-             updated_at::text AS updated_at, edited_at::text AS edited_at
+             updated_at::text AS updated_at, edited_at::text AS edited_at,
+             aurora_synced_at::text AS aurora_synced_at, kilter_synced_at::text AS kilter_synced_at
         FROM boardsesh_ticks
        WHERE user_id = ${USER_ID} AND climb_uuid = ${climbUuid}
     `),
@@ -71,6 +80,17 @@ async function backdateLastSync(climbUuid: string): Promise<void> {
       kilter_synced_at = kilter_synced_at - interval '1 hour'
     WHERE user_id = ${USER_ID} AND climb_uuid = ${climbUuid}
   `);
+}
+
+/** Pull with inferred sessions off, so the tick is synced but in no session yet. */
+async function seedUngrouped(climbUuid: string, pull: () => Promise<void>): Promise<void> {
+  delete process.env.INFERRED_SESSIONS_ENABLED;
+  try {
+    await pull();
+  } finally {
+    process.env.INFERRED_SESSIONS_ENABLED = 'true';
+  }
+  expect((await readTick(climbUuid)).session_id).toBeNull();
 }
 
 /** Run the real inferred-session reconcile over the tick, which puts it in a session. */
@@ -202,7 +222,7 @@ beforeEach(async () => {
 
 describe('Aurora edit guard and session regroups (real triggers)', () => {
   it('accepts the next upstream correction after a session-only change', async () => {
-    await pullAurora('crimpy');
+    await seedUngrouped(AURORA_CLIMB, () => pullAurora('crimpy'));
     await backdateLastSync(AURORA_CLIMB);
     const sessionId = await regroup(AURORA_CLIMB);
 
@@ -214,7 +234,7 @@ describe('Aurora edit guard and session regroups (real triggers)', () => {
   });
 
   it('still refuses an upstream correction after a real edit, even once regrouped', async () => {
-    await pullAurora('crimpy');
+    await seedUngrouped(AURORA_CLIMB, () => pullAurora('crimpy'));
     await backdateLastSync(AURORA_CLIMB);
     await db.execute(sql`
       UPDATE boardsesh_ticks SET comment = 'my beta' WHERE user_id = ${USER_ID} AND climb_uuid = ${AURORA_CLIMB}
@@ -229,7 +249,7 @@ describe('Aurora edit guard and session regroups (real triggers)', () => {
 
 describe('Kilter edit guards and session regroups (real triggers)', () => {
   it('accepts the next upstream log correction after a session-only change', async () => {
-    await pullKilterLog(3);
+    await seedUngrouped(KILTER_CLIMB, () => pullKilterLog(3));
     await backdateLastSync(KILTER_CLIMB);
     await regroup(KILTER_CLIMB);
 
@@ -239,7 +259,7 @@ describe('Kilter edit guards and session regroups (real triggers)', () => {
   });
 
   it('still copies the climber’s Kilter grade onto a regrouped tick', async () => {
-    await pullKilterLog(3);
+    await seedUngrouped(KILTER_CLIMB, () => pullKilterLog(3));
     await backdateLastSync(KILTER_CLIMB);
     await regroup(KILTER_CLIMB);
 
@@ -249,7 +269,7 @@ describe('Kilter edit guards and session regroups (real triggers)', () => {
   });
 
   it('still refuses an upstream log correction after a real edit, even once regrouped', async () => {
-    await pullKilterLog(3);
+    await seedUngrouped(KILTER_CLIMB, () => pullKilterLog(3));
     await backdateLastSync(KILTER_CLIMB);
     await db.execute(sql`
       UPDATE boardsesh_ticks SET attempt_count = 7 WHERE user_id = ${USER_ID} AND climb_uuid = ${KILTER_CLIMB}
@@ -275,7 +295,7 @@ describe('offline pull and session regroups', () => {
     syncQueries.syncTicks(undefined, { cursor, limit: 500 }, context) as Promise<SyncResult>;
 
   it('ships a session-only change past the device cursor, without moving edited_at past the sync', async () => {
-    await pullKilterLog(3);
+    await seedUngrouped(KILTER_CLIMB, () => pullKilterLog(3));
     await backdateLastSync(KILTER_CLIMB);
     const before = await readTick(KILTER_CLIMB);
     const firstPage = await pullTicks(null);
@@ -310,7 +330,7 @@ describe('a tick a regroup bumped before 0374', () => {
   }
 
   it('stays frozen through a later regroup, and the repair setting thaws it without re-shipping', async () => {
-    await pullAurora('crimpy');
+    await seedUngrouped(AURORA_CLIMB, () => pullAurora('crimpy'));
     await backdateLastSync(AURORA_CLIMB);
     await bumpLikeBefore0374(AURORA_CLIMB);
     const bumped = await readTick(AURORA_CLIMB);
@@ -335,5 +355,31 @@ describe('a tick a regroup bumped before 0374', () => {
 
     await pullAurora('slopey');
     expect((await readTick(AURORA_CLIMB)).comment).toBe('slopey');
+  });
+});
+
+describe('an import that groups the ticks it writes', () => {
+  // The grouping is a session-only change on the row the import just wrote, so
+  // edited_at pins that row's updated_at: the same value as its sync time.
+  it('leaves the Aurora guard open for the next correction', async () => {
+    await pullAurora('crimpy');
+    const grouped = await readTick(AURORA_CLIMB);
+    expect(grouped.session_id).not.toBeNull();
+    expect(grouped.edited_at).toBe(grouped.aurora_synced_at);
+
+    await pullAurora('slopey');
+
+    expect((await readTick(AURORA_CLIMB)).comment).toBe('slopey');
+  });
+
+  it('leaves the Kilter guard open for the next correction', async () => {
+    await pullKilterLog(3);
+    const grouped = await readTick(KILTER_CLIMB);
+    expect(grouped.session_id).not.toBeNull();
+    expect(grouped.edited_at).toBe(grouped.kilter_synced_at);
+
+    await pullKilterLog(5);
+
+    expect((await readTick(KILTER_CLIMB)).attempt_count).toBe(5);
   });
 });

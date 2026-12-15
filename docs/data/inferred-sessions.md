@@ -65,7 +65,11 @@ session's first *climb* changes often; its first *row* does not.
 
 `@boardsesh/session-inference` is pure TypeScript with no database access, so the
 algorithm is testable in isolation. Callers load a window, call `reconcileWindow`, and
-apply the result in one transaction.
+apply the result in one transaction. The database half (window loading, privacy,
+writes) lives in `@boardsesh/db/queries/sessions/inferred`, so the backend and the
+sync workers can call the same `reconcileInferredSessions` inside their own transactions.
+It takes an optional `logger` (the backend passes its winston logger; `console`
+otherwise).
 
 ```
 expandReconciliationWindow(ticks, from, to)
@@ -82,7 +86,8 @@ reconcileWindow({ ticks, existingInferred, existingExplicit })
 
 A read window can hold several sessions; it does not group them together. Whole-day
 padding keeps anchors from the former same-day grouping policy visible when old
-sessions split. The database loader widens
+sessions split, and the loader also pulls in the other runs of any inferred session in
+the window (see [Removing a bridge](#removing-a-bridge)). The database loader widens
 up to a 192-hour radius; if the result is still clipped, live inference leaves
 assignments unchanged so the tick write can commit. The backfill reports a failure
 and leaves that window untouched. Database `climbed_at` strings are interpreted as UTC on every host.
@@ -110,6 +115,25 @@ anchor, so the outcome never depends on row order.
 **Always re-point votes and comments onto the survivor before deleting the loser.** The
 old implementation deleted emptied sessions outright, orphaning their social rows and
 leaving migration `0120` to sweep up the debris.
+
+### Removing a bridge
+
+Deleting or moving the tick that bridged two runs leaves one inferred session's ticks
+on both sides of a new gap, often on different UTC days. The window loader therefore
+follows every inferred session its ticks point at, or that is anchored on one of them.
+When such a session has ticks the window did not load, it loads the run around them
+too and reconciles the runs together. The half holding the anchor keeps the session,
+its name, votes and comments; the other half gets a new inferred session that copies
+its audience. Explicit sessions are not followed: their assigned ticks never move, and
+a permanent session can span months.
+
+Following stops after eight runs. A session scattered further than that counts as a
+clipped window: live writes leave assignments unchanged and the backfill refuses it.
+
+Known gaps: deleting the anchor tick itself leaves no half to claim the session, so
+every run is rebuilt under a new id and the old session, with its votes and comments,
+is removed as emptied. Removing the last tick of an inferred session leaves its row
+behind with no ticks: the window is empty, so nothing looks for the session.
 
 ## Rollout
 
@@ -139,10 +163,88 @@ assignment commit or roll back together:
 | `updateTick` | on the old and the new `climbed_at` — an edit can move a tick between runs |
 | `deleteTick` | on each removed tick's `climbed_at` — a deletion can split a run |
 
-Not wired yet: the Aurora / Kilter / MoonBoard / JSON importers. They write ticks
-without reconciling, so imported history is grouped by the backfill script, not live.
-When wiring them, batch: one call per climber per contiguous window, never per tick,
-since a single import can carry 300k rows.
+**Locking.** Every writer that groups sessions or moves a tick's `climbed_at` takes the
+per-user tick lock (`acquireUserTickMutationLock`) first in its transaction, before any
+tick, board or climb row lock:
+
+- the three resolvers above, through `lockTicksForLiveMutation`
+  (`packages/backend/src/graphql/resolvers/ticks/tick-mutation-concurrency.ts`);
+  `saveTick` only while `INFERRED_SESSIONS_ENABLED` is `true`, because a fresh-UUID
+  insert that groups nothing needs no serialising;
+- the Kilter and Aurora pull appliers and the MoonBoard account import;
+- the Aurora JSON export, in its tick write transaction, which also takes the
+  first-import stamp there;
+- the MoonBoard CSV import's grouping transactions (`reconcileCommittedImportedTicks`);
+- the historical backfill, per window.
+
+Without the lock, a tick logged during that climber's import was grouped under read
+committed while the import's ticks were still uncommitted, so it could commit without a
+session or meet the import's grouping in a deadlock. With it, the save waits for the
+batch to commit, then groups against it. Other climbers never wait.
+
+The live resolvers wait at most 5 s (`LIVE_TICK_LOCK_TIMEOUT_MS`), under both client
+deadlines (20 s interactive, 30 s outbox), so a blocked save never parks a pooled
+connection for long or gets replayed while the first attempt still waits. A save that
+gives up answers `TICK_LOCK_BUSY`, which the offline outbox retries with the same uuid.
+A wait over 1 s is logged. Importers, pull batches and the backfill wait as long as it
+takes: nobody is watching a screen for them. Expect short waits in normal use too: the
+feed fan-out after a send and a routine pull batch hold the same lock.
+
+Some writers stay outside the protocol, and why that is safe:
+
+- the MoonBoard CSV batch inserts commit one batch at a time with no transaction; a live
+  save that lands between them sees the committed rows, and the locked grouping after the
+  inserts regroups the run;
+- board merges re-point `board_id` and keep `climbed_at` and `session_id`;
+- Kilter push-back writes upstream Kilter ids and sync stamps only. Its multi-row `UPDATE` can meet a
+  grouping's `session_id` rewrite in a row-lock deadlock; push-back is off by default,
+  so that stays a known gap rather than part of this protocol.
+
+The backfill keeps its serializable transaction (a session it deletes cannot cascade
+over a row that arrived after its removal check), so its lock statement fixes the
+snapshot before the wait ends. A window that waited is retried on a fresh snapshot when
+it fails with 40001 or an anchor race.
+
+The importers reconcile too, once per batch they write rather than once per tick:
+
+| writer | source | batch | runs in |
+| --- | --- | --- | --- |
+| Kilter user sync (`applyLogs`) | `kilter_pull` | one PowerSync flush | the flush transaction |
+| Aurora user sync (`applyAuroraAscents`, `applyAuroraBids`) | `aurora_pull` | one ascents or bids page | the page transaction |
+| Aurora JSON export (`importJsonExportData`) | `json_import` | the whole file | its write transaction |
+| MoonBoard account import (`applyMoonBoardLogbook`) | `moonboard_import` | the whole snapshot | the import transaction |
+| MoonBoard CSV (`importMoonBoardExportData`) | `moonboard_import` | the whole file | its own transaction, after the inserts |
+
+Each passes the `climbed_at` of every tick it inserted, moved or deleted to
+`reconcileImportedTicks` (`packages/db/src/queries/sessions/inferred/imported-ticks.ts`).
+A tick it only relabelled (a claim of an existing tick) keeps its time and its session,
+so it is left out. Nothing else in the repo writes non-native ticks with a new time: the
+board merges, push-back and offline stamps keep `climbed_at` as it is.
+
+**Windows.** The batch's times are sorted and cut wherever two neighbours are a
+reconciliation boundary (over eight hours apart and on different UTC days). Each piece
+gets one `reconcileInferredSessions` call, at its first time. The reconciler widens from
+there to the complete run anyway, so a time an earlier call already reached is skipped.
+A far run the call loaded only by following a session ([Removing a bridge](#removing-a-bridge))
+does not count as reached: the ticks before it were never loaded.
+A later time of the same piece that the call did not reach gets a call of its own: a
+tick the batch deleted or moved away can sit between two new ticks that are now over a
+boundary apart. A three-year Kilter history is about one call per climbing day it touched;
+a climber who climbs every few hours for a fortnight is one window, and a window the
+loader still finds clipped after widening is refused with a warning instead of split.
+
+**Failure.** A reconcile failure never loses the import. The happy path runs every
+window in one savepoint (on a pool, one transaction), so a large import costs one
+subtransaction rather than one per window. If that savepoint fails, each window is
+replayed in its own savepoint; an anchor race (unique violation on
+`board_sessions_anchor_tick_idx`) is retried up to three times, and a window that still
+fails is logged and left ungrouped. Ticks written without a session are fixed the next
+time any writer touches that window, or by the backfill script.
+
+Importers running as restricted worker roles need the session tables too:
+`PROVIDER_SYNC_GRANTS` carries `INFERRED_SESSION_GRANTS`, and
+`packages/backend/src/services/__tests__/job-queue-roles-sessions.test.ts` runs the
+reconciler as such a role through a mint, a merge and an emptied session.
 
 ### Edit time versus sync cursor
 
@@ -196,8 +298,10 @@ The order is:
 The manual script, production preflight, canary, and recovery procedure are in
 [inferred-sessions-backfill.md](inferred-sessions-backfill.md). It defaults to a
 read-only inventory; `--simulate` plans grouping and `--apply` commits one complete
-window at a time. The backfill refuses windows that remove existing sessions, and
-reconciliation rejects moving ticks out of their assigned explicit sessions.
+window at a time. The backfill refuses windows that remove existing sessions unless
+`--allow-safe-merges` is set and every removed session is an untouched inferred one
+with no history. Reconciliation rejects moving ticks out of their assigned explicit
+sessions.
 
 ## What went wrong the first time
 
@@ -235,6 +339,7 @@ by accident while editing that CTE chain.
 ## Related
 
 - `packages/shared/session-inference/` — the algorithm and its tests
+- `packages/db/src/queries/sessions/inferred/` — `reconcileInferredSessions`, the window loader, the privacy intersection and `reconcileImportedTicks` for importers
 - `packages/db/src/schema/app/sessions.ts` — `sessionOriginEnum`, `anchor_tick_id`
 - `packages/backend/src/graphql/resolvers/social/session-feed.ts` — the read path
 - `docs/data/inferred-sessions-backfill.md` — the manual backfill and its recovery steps

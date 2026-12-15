@@ -256,6 +256,43 @@
         "empty": "In diesem Routenbuch gibt es noch keine Routenbauer*innen.",
         "error": "Routenbauer*innen konnten nicht geladen werden.",
         "limit": "Wähle bis zu {{count}} Routenbauer*innen."
+      },
+      "session": {
+        "durationMinutes": "{{count}} Min.",
+        "durationHours": "{{hours}} Std.",
+        "durationHoursMinutes": "{{hours}} Std. {{minutes}} Min.",
+        "now": "Jetzt",
+        "live": "Live",
+        "liveFor": "Live · {{duration}}",
+        "boards_one": "{{count}} Board",
+        "boards_other": "{{count}} Boards",
+        "flashes_one": "{{count}} Flash",
+        "flashes_other": "{{count}} Flashes",
+        "crew_one": "mit {{count}} anderen Person",
+        "crew_other": "mit {{count}} anderen",
+        "matchedOf": "{{matched}} von {{total}}",
+        "importedFrom": "Importiert aus {{brand}}",
+        "a11yTopGrade": "schwerste Begehung {{grade}}",
+        "a11yUpvotes_one": "{{count}} Like",
+        "a11yUpvotes_other": "{{count}} Likes",
+        "a11yComments_one": "{{count}} Kommentar",
+        "a11yComments_other": "{{count}} Kommentare",
+        "rename": "Umbenennen",
+        "shareRecap": "Rückblick teilen"
+      },
+      "viewOptions": {
+        "title": "Ansichtsoptionen",
+        "combineRepeats": "Wiederholungen zusammenfassen",
+        "combineRepeatsHint": "Eine Zeile pro Boulder und Winkel in einer Session, deine Versuche zusammengezählt.",
+        "headerDetails": "Session-Details",
+        "headerDetailsHint": "Uhrzeit, Dauer, das Board und deine schwerste Begehung.",
+        "headerSocial": "Workout, Crew und Reaktionen",
+        "headerSocialHint": "Dein Workout, wer mit dir geklettert ist, Likes und Kommentare.",
+        "gradeStrip": "Gradverteilung",
+        "gradeStripHint": "Ein Balken pro Grad, den du in der Session geklettert bist.",
+        "tickTime": "Uhrzeit jedes Boulders",
+        "tickTimeHint": "Der Session-Kopf zeigt schon, wann du angefangen und aufgehört hast.",
+        "restoreDefaults": "Standard wiederherstellen"
       }
     },
     "boardLink": {

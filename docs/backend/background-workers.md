@@ -181,10 +181,18 @@ the grant.
 | INSERT | `sync_deletions` (the `boardsesh_ticks` and `playlist*` delete triggers write it as the caller) |
 | SELECT, INSERT | `user_logbook_imports (user_id, board_type, first_imported_at)`, the brand's first-import time ([logbook-import-onboarding.md](../product/logbook-import-onboarding.md#when-the-first-imported-tick-landed)) |
 | UPDATE | `user_logbook_imports (first_imported_at, updated_at)`, written only where unset |
+| session grouping (`INFERRED_SESSION_GRANTS`) | `board_sessions` (SELECT `id, origin, anchor_tick_id, user_edited, is_public`; INSERT; DELETE; UPDATE `started_at, ended_at, last_activity, is_public`), `board_session_participants (session_id, user_id)` SELECT, `resource_privacy` and `resource_grants` SELECT, INSERT and UPDATE of the policy columns, `user_profiles (is_private, default_session_audience)` SELECT, `content_privacy` SELECT, INSERT, UPDATE, `comments` and `votes` SELECT, UPDATE `entity_id`, DELETE, `vote_counts` SELECT, INSERT, UPDATE, DELETE (the votes trigger runs as the caller), `feed_items (entity_type, entity_id, created_at)` SELECT |
 
 It is proven, not trusted: `services/__tests__/job-queue-roles.test.ts` runs a
 whole Aurora user sync (every applier branch) as a NOLOGIN role holding only
 these grants. A table the appliers start writing fails that test first.
+`services/__tests__/job-queue-roles-sessions.test.ts` does the same for the
+session grouping the user syncs run after each flush or page
+([inferred-sessions.md](../data/inferred-sessions.md#rollout)).
+
+The user syncs group what they import into sessions only when the worker
+environment sets `INFERRED_SESSIONS_ENABLED=true`, the same switch the backend
+reads. Without it they write ticks with no session, as before.
 
 `routine-provider` adds what the board-wide families write
 (`ROUTINE_PROVIDER_EXTRA_GRANTS`):

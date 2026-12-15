@@ -144,7 +144,7 @@ function createTx(
         values: (rows: Array<Record<string, unknown>>) => {
           calls.push({ kind: 'insert', args: [rows] });
           insertValues.push(rows);
-          return Promise.resolve();
+          return { returning: () => Promise.resolve(rows.map((row) => ({ climbedAt: row.climbedAt }))) };
         },
       };
     },

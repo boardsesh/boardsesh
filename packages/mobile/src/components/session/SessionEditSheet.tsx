@@ -3,7 +3,7 @@ import { useTypographyStyles, type TypographyScale } from '../../hooks/use-typog
 import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
 import { ResourcePrivacyControl } from '../privacy/ResourcePrivacyControl';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, type TextInputInstance } from 'react-native';
 
 import { useTranslation } from 'react-i18next';
 import { SESSION_NAME_MAX_LENGTH, SESSION_NOTES_MAX_LENGTH } from '@boardsesh/shared-schema';
@@ -30,6 +30,8 @@ type SessionEditSheetProps = {
   currentName?: string | null;
   /** Current server recap (seeds the recap field). */
   currentNotes?: string | null;
+  /** Open with the keyboard on the name field (the Logbook's Rename). */
+  focusName?: boolean;
   onClose: () => void;
 };
 
@@ -48,7 +50,14 @@ function normalize(value: string): string | null {
  * toast would render behind the native sheet. The mutation hook invalidates the
  * session's detail + feeds, so the screen refreshes on its own.
  */
-export function SessionEditSheet({ visible, sessionId, currentName, currentNotes, onClose }: SessionEditSheetProps) {
+export function SessionEditSheet({
+  visible,
+  sessionId,
+  currentName,
+  currentNotes,
+  focusName = false,
+  onClose,
+}: SessionEditSheetProps) {
   const styles = useTypographyStyles(createStyles);
   const { t } = useTranslation('session');
   const { systemColors, brandColors } = useTheme();
@@ -79,6 +88,14 @@ export function SessionEditSheet({ visible, sessionId, currentName, currentNotes
   }, [visible, currentName, currentNotes, updateSession]);
 
   useEffect(() => clearCloseTimer, [clearCloseTimer]);
+
+  // autoFocus would fire while the sheet is still off screen, so focus once it has presented.
+  const nameInputRef = useRef<TextInputInstance | null>(null);
+  const handlePresented = useCallback(() => {
+    if (focusName) {
+      nameInputRef.current?.focus();
+    }
+  }, [focusName]);
 
   const handleChangeName = useCallback(
     (text: string) => {
@@ -180,7 +197,14 @@ export function SessionEditSheet({ visible, sessionId, currentName, currentNotes
     return null;
   };
   return (
-    <Sheet visible={visible} snapPoints={MEDIUM_LARGE_SNAP_POINTS} scrollable onClose={onClose} header={header}>
+    <Sheet
+      visible={visible}
+      snapPoints={MEDIUM_LARGE_SNAP_POINTS}
+      scrollable
+      onClose={onClose}
+      onPresented={handlePresented}
+      header={header}
+    >
       <View style={styles.body}>
         {sessionId ? <ResourcePrivacyControl kind="session" resourceId={sessionId} /> : null}
         <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.label}>
@@ -194,6 +218,7 @@ export function SessionEditSheet({ visible, sessionId, currentName, currentNotes
           maxLength={SESSION_NAME_MAX_LENGTH}
           style={[styles.input, { backgroundColor: systemColors.fill, color: systemColors.label }]}
           returnKeyType="done"
+          ref={nameInputRef}
         />
 
         <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.label}>

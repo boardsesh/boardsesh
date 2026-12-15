@@ -2,10 +2,11 @@
 // may see it. The same hooks as the Profile tab's Logbook (LogbookTab), with
 // two differences: the climb-name search is the bar's field instead of the
 // filter sheet's, and a route scope (December, a board) opens as ordinary
-// filters for this visit only.
+// filters for this visit only. With `logbook-sessions` on, the rows sit under
+// the session they were climbed in (LogbookSessionsScreenView).
 
 import type { LogbookFilterState } from '@boardsesh/logbook';
-import { useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SearchBarCommands } from 'react-native-screens';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
@@ -13,11 +14,15 @@ import { useHeaderSearchField } from '../../hooks/use-header-search-field';
 import { useToday } from '../../hooks/use-today';
 import { useLogbookPinnedChips } from '../../lib/logbook-pinned-chips-store';
 import { spacing } from '../../theme/tokens';
+import { ChromeIconButton } from '../ChromeIconButton';
 import { BoardLinkPrompt } from './BoardLinkPrompt';
 import { LogbookControls } from './LogbookControls';
 import { LogbookScreenView } from './LogbookScreenView';
 import { countLogbookFilters } from './logbook-capsules';
 import { logbookPinsWithScope } from './logbook-scope-pins';
+import { LogbookSessionsScreenView } from './logbook-sessions/LogbookSessionsScreenView';
+import { LogbookViewOptionsSheet } from './logbook-sessions/LogbookViewOptionsSheet';
+import { useLogbookSessionList } from './logbook-sessions/use-logbook-session-list';
 import { useLogbookBoardOptions } from './use-logbook-board-options';
 import { useLogbookFeed } from './use-logbook-feed';
 import { useLogbookFilterSurfaces } from './use-logbook-filter-surfaces';
@@ -49,9 +54,9 @@ export function LogbookScreenBody({ userId, own, preset }: LogbookScreenBodyProp
   const logbookFilters = useLogbookFilters({ persist: own, own, initialFilters: preset });
   const { filters, sort, name, hydrated } = logbookFilters;
   const surfaces = useLogbookFilterSurfaces({ userId, filters, isPinned, changeFilters: logbookFilters.changeFilters });
-  const logbookFeed = useLogbookFeed({ userId, filters, sort, name, today, hydrated });
+  const logbookFeed = useLogbookFeed({ userId, filters, sort, name, today, hydrated, sessionHeaders: true });
   const isFiltered = countLogbookFilters(filters, name) > 0;
-  const { renderItem, overlays } = useLogbookList({
+  const { renderItem, overlays, entryHandlers, fontScale } = useLogbookList({
     userId,
     viewerIsOwner: own,
     logbookFilters,
@@ -81,25 +86,76 @@ export function LogbookScreenBody({ userId, own, preset }: LogbookScreenBodyProp
     clearOnClose: true,
   });
 
+  const controls = (
+    <LogbookControls
+      heading={false}
+      topInset={0}
+      searchInBar
+      viewerIsOwner={own}
+      logbookFilters={logbookFilters}
+      surfaces={surfaces}
+      pinned={pinnedChips}
+      gradeScale={gradeScale}
+      boardOptions={boardOptions}
+    />
+  );
+  const boardLinkPrompt = <BoardLinkPrompt key={userId} viewerIsOwner={own} hasNoSends={!isFiltered} />;
+  const sessionList = useLogbookSessionList({ logbookFeed, viewerIsOwner: own, entryHandlers, fontScale });
+  const [viewOptionsOpen, setViewOptionsOpen] = useState(false);
+  const closeViewOptions = useCallback(() => setViewOptionsOpen(false), []);
+  const viewOptionsLabel = t('mobile.logbook.viewOptions.title');
+  const headerRight = useCallback(
+    () => (
+      <ChromeIconButton
+        icon="view.options"
+        role="action"
+        appearance="bare"
+        onPress={() => setViewOptionsOpen(true)}
+        accessibilityLabel={viewOptionsLabel}
+      />
+    ),
+    [viewOptionsLabel],
+  );
+
+  if (logbookFeed.sessionMode) {
+    return (
+      <LogbookSessionsScreenView
+        title={t('tabs.logbook')}
+        searchBarOptions={searchBarOptions}
+        headerRight={headerRight}
+        userId={userId}
+        viewerIsOwner={own}
+        offline={logbookFeed.offline}
+        feed={logbookFeed.feed}
+        isFiltered={isFiltered}
+        rows={sessionList.rows}
+        stickyHeaderIndices={sessionList.stickyHeaderIndices}
+        renderItem={sessionList.renderItem}
+        controls={controls}
+        paddingBottom={paddingBottom}
+        handleRetry={logbookFeed.handleRetry}
+        handleRefresh={logbookFeed.handleRefresh}
+        handleEndReached={logbookFeed.handleEndReached}
+        handleClearFilters={logbookFilters.handleClearFilters}
+        boardLinkPrompt={boardLinkPrompt}
+        overlays={
+          <>
+            {overlays}
+            {sessionList.overlay}
+            {viewOptionsOpen ? <LogbookViewOptionsSheet visible onClose={closeViewOptions} /> : null}
+          </>
+        }
+      />
+    );
+  }
+
   return (
     <LogbookScreenView
       title={t('tabs.logbook')}
       searchBarOptions={searchBarOptions}
       userId={userId}
       viewerIsOwner={own}
-      controls={
-        <LogbookControls
-          heading={false}
-          topInset={0}
-          searchInBar
-          viewerIsOwner={own}
-          logbookFilters={logbookFilters}
-          surfaces={surfaces}
-          pinned={pinnedChips}
-          gradeScale={gradeScale}
-          boardOptions={boardOptions}
-        />
-      }
+      controls={controls}
       paddingBottom={paddingBottom}
       offline={logbookFeed.offline}
       isFiltered={isFiltered}
@@ -110,7 +166,7 @@ export function LogbookScreenBody({ userId, own, preset }: LogbookScreenBodyProp
       handleEndReached={logbookFeed.handleEndReached}
       handleClearFilters={logbookFilters.handleClearFilters}
       feed={logbookFeed.feed}
-      boardLinkPrompt={<BoardLinkPrompt key={userId} viewerIsOwner={own} hasNoSends={!isFiltered} />}
+      boardLinkPrompt={boardLinkPrompt}
       overlays={overlays}
     />
   );

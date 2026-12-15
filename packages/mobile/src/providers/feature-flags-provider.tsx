@@ -30,7 +30,6 @@ import { isDevBuild } from '../lib/is-dev-build';
 import { climbOverlayGpuApiVersion } from '../lib/board-render/gpu-native-capability';
 import { useSetting } from '../settings';
 import type { FeatureFlagDefinition } from './feature-flag-definition';
-import { isOfflineDownloadsEnabled } from './offline-downloads-enabled';
 import { earlyUpdatesFlagState, type EarlyUpdatesFlagState } from './early-updates-flag-state';
 export { earlyUpdatesFlagState, type EarlyUpdatesFlagState } from './early-updates-flag-state';
 import {
@@ -45,6 +44,11 @@ export type FeatureFlags = Record<string, boolean | string | undefined>;
 
 const DEFAULT_FEATURE_FLAGS: FeatureFlags = {};
 export type { FeatureFlagDefinition } from './feature-flag-definition';
+export {
+  useOfflineDownloadsEnabled,
+  useSnapshotBootstrapEnabled,
+  useOfflineDownloadProgressEnabled,
+} from './offline-download-flags';
 
 // The catalog of flags the app knows about. It drives the live PostHog read and
 // the tester-only Feature Flags settings screen (which lists every entry here).
@@ -97,6 +101,13 @@ export const FEATURE_FLAG_DEFINITIONS = [
     key: 'logbook-grouping-kill',
     label: 'Disable logbook grouping',
     description: 'Emergency kill switch: fall back to flat logbook entries if day-scoped repeat grouping misbehaves.',
+  },
+  {
+    key: 'logbook-sessions',
+    label: 'Logbook sessions',
+    description:
+      'Group the Logbook under the session each climb was logged in: a pinned header per session, a summary card, then its climbs. Off or unresolved keeps the day dividers.',
+    defaultEnabled: false,
   },
   {
     key: 'cross-angle-stats',
@@ -547,26 +558,6 @@ export function useFeatureFlags(): FeatureFlags {
 export function useFeatureFlag<K extends keyof FeatureFlags>(key: K): FeatureFlags[K] {
   return useFeatureFlags()[key];
 }
-/**
- * Mobile offline mode is a shipped capability, not a remotely gated rollout.
- * The platform split remains in `isOfflineDownloadsEnabled`: native is always
- * on, while the Expo web fork stays off because it lacks the native SQLite and
- * filesystem stack.
- */
-export function useOfflineDownloadsEnabled(): boolean {
-  return isOfflineDownloadsEnabled(undefined);
-}
-
-/** Snapshot bootstrap is the permanent native download path; kept while call sites migrate. */
-export function useSnapshotBootstrapEnabled(): boolean {
-  return true;
-}
-
-/** Real byte/percent progress is part of the permanent snapshot path; a compatibility seam. */
-export function useOfflineDownloadProgressEnabled(): boolean {
-  return true;
-}
-
 /**
  * Kill switch for the signed-out read-only climb view on app.boardsesh.com.
  *

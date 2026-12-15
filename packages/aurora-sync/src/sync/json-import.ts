@@ -24,6 +24,7 @@ import {
   populateDenormalizedColumns,
   recomputeClimbStatsBulk,
   foreignPlaylistOwnerGuard,
+  lockUserTicksForImport,
   type ClimbStatsKey,
 } from '@boardsesh/db/queries';
 import {
@@ -32,14 +33,17 @@ import {
   upstreamPlaylistSkipLogLine,
 } from '@boardsesh/sync-runtime';
 import { normalizeTimestamp } from './normalize-timestamp';
+import { correctFlashStatusForUser } from './flash-status-correction';
+import { BATCH_SIZE, batchInsertTicks, getExistingTickKeys } from './json-import-tick-writes';
+import { reconcileImportedTicks } from '@boardsesh/db/queries/sessions/inferred';
 
 // Re-exported so existing importers (`@boardsesh/aurora-sync/json-import`, and
 // the `./sync` barrel) keep resolving `normalizeTimestamp` from here. The
 // canonical definition now lives in ./normalize-timestamp so the live Aurora
 // pull can share it without pulling in this module's heavy board-config deps.
 export { normalizeTimestamp };
+export { correctFlashStatusForUser };
 
-const BATCH_SIZE = 100;
 const FALLBACK_NAME_CHUNK_SIZE = 50;
 const MIN_FALLBACK_NAME_KEY_LENGTH = 3;
 
@@ -894,152 +898,6 @@ async function resolveQuestionPlaceholderClimbNames(
 }
 
 // ---------------------------------------------------------------------------
-// Cross-source dedup: fetch existing tick keys for this user + board
-// ---------------------------------------------------------------------------
-
-async function getExistingTickKeys(
-  db: PgDatabase<PgQueryResultHKT, Record<string, unknown>>,
-  userId: string,
-  boardType: BoardType,
-): Promise<Set<string>> {
-  const existing = await db
-    .select({
-      climbUuid: boardseshTicks.climbUuid,
-      angle: boardseshTicks.angle,
-      climbedAt: boardseshTicks.climbedAt,
-    })
-    .from(boardseshTicks)
-    .where(and(eq(boardseshTicks.userId, userId), eq(boardseshTicks.boardType, boardType)));
-
-  return new Set(
-    existing.map((row) => {
-      const normalized = normalizeTimestamp(row.climbedAt);
-      return `${row.climbUuid}:${row.angle}:${normalized}`;
-    }),
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Flash-status correction
-// ---------------------------------------------------------------------------
-
-/** Seconds within which two ticks count as the same first ascent (see below). */
-const FLASH_CORRECTION_TOLERANCE_SECONDS = 60;
-
-/**
- * Correct flash/send labels for one user on ONE board.
- *
- * A "flash" is the first-ever tick of a (climb_uuid, angle) pair, sent in a
- * single attempt. The Aurora export only gives us per-session attempt counts,
- * not first-ever-ness, so the importer writes everything as 'send' and we fix
- * things here once all their history is in the DB.
- *
- * Scoping (§work-item 8):
- *  - Board-scoped: a Kilter import must not touch the user's Tension flashes.
- *    The first-tick MIN is computed within the imported board only.
- *  - Origin guard: only native/json_import rows are relabelled. aurora_pull /
- *    kilter_pull ticks carry an upstream-authoritative status (Aurora's
- *    attempt_id / Kilter's flashed flag) — never demote or promote those. They
- *    still participate in the MIN so they can be the true first ascent that
- *    demotes a later json_import "flash".
- *  - Timestamp tolerance: only demote a flash that is more than a minute after
- *    the first ascent, so a near-duplicate log of the same session (or clock
- *    jitter) doesn't get spuriously demoted.
- *
- * Two statements because PostgreSQL's UPDATE doesn't see its own mid-statement
- * changes — the promotion must commit before the demotion's prior-tick check
- * can rely on it.
- */
-export async function correctFlashStatusForUser(
-  db: PgDatabase<PgQueryResultHKT, Record<string, unknown>>,
-  userId: string,
-  boardType: BoardType,
-): Promise<void> {
-  // Materialize per-(climb_uuid, angle) MIN(climbed_at) once, then drive both
-  // updates off it. Cheaper than the correlated NOT EXISTS / EXISTS variant on
-  // users with thousands of ticks. Same shape as migration 0108.
-  await db.execute(sql`
-    WITH first_ticks AS (
-      SELECT climb_uuid, angle, MIN(climbed_at) AS first_climbed_at
-      FROM boardsesh_ticks
-      WHERE user_id = ${userId}
-        AND board_type = ${boardType}
-      GROUP BY climb_uuid, angle
-    )
-    UPDATE boardsesh_ticks t
-    SET status = 'flash'
-    FROM first_ticks f
-    WHERE t.user_id = ${userId}
-      AND t.board_type = ${boardType}
-      AND t.climb_uuid = f.climb_uuid
-      AND t.angle = f.angle
-      AND t.climbed_at = f.first_climbed_at
-      AND t.attempt_count = 1
-      AND t.status = 'send'
-      AND t.origin IN ('native','json_import')
-  `);
-
-  await db.execute(sql`
-    WITH first_ticks AS (
-      SELECT climb_uuid, angle, MIN(climbed_at) AS first_climbed_at
-      FROM boardsesh_ticks
-      WHERE user_id = ${userId}
-        AND board_type = ${boardType}
-      GROUP BY climb_uuid, angle
-    )
-    UPDATE boardsesh_ticks t
-    SET status = 'send'
-    FROM first_ticks f
-    WHERE t.user_id = ${userId}
-      AND t.board_type = ${boardType}
-      AND t.climb_uuid = f.climb_uuid
-      AND t.angle = f.angle
-      AND t.climbed_at::timestamptz > f.first_climbed_at::timestamptz
-                                      + make_interval(secs => ${FLASH_CORRECTION_TOLERANCE_SECONDS})
-      AND t.status = 'flash'
-      AND t.origin IN ('native','json_import')
-  `);
-}
-
-// ---------------------------------------------------------------------------
-// Batch insert helper
-// ---------------------------------------------------------------------------
-
-async function batchInsertTicks(
-  db: PgDatabase<PgQueryResultHKT, Record<string, unknown>>,
-  rows: (typeof boardseshTicks.$inferInsert)[],
-  conflictSet: Record<string, ReturnType<typeof sql>>,
-  step: 'ascents' | 'attempts',
-  fallbackTotal: number,
-  onProgress?: (event: ImportProgressEvent) => void,
-): Promise<number> {
-  if (rows.length === 0) {
-    onProgress?.({ type: 'progress', step, current: fallbackTotal, total: fallbackTotal });
-    return 0;
-  }
-
-  let imported = 0;
-  for (let i = 0; i < rows.length; i += BATCH_SIZE) {
-    const batch = rows.slice(i, i + BATCH_SIZE);
-
-    await db.insert(boardseshTicks).values(batch).onConflictDoUpdate({
-      target: boardseshTicks.auroraId,
-      set: conflictSet,
-    });
-
-    imported += batch.length;
-    onProgress?.({
-      type: 'progress',
-      step,
-      current: Math.min(i + BATCH_SIZE, rows.length),
-      total: rows.length,
-    });
-  }
-
-  return imported;
-}
-
-// ---------------------------------------------------------------------------
 // Self-healing remediation for #3301
 // ---------------------------------------------------------------------------
 
@@ -1505,6 +1363,9 @@ export async function importJsonExportData(
 
   // Step 4: Get existing tick keys for cross-source dedup
   onProgress?.({ type: 'progress', step: 'dedup', message: 'Checking for duplicates...' });
+  // Read before the tick lock on purpose: holding it while every row is built would make
+  // the climber's live saves wait for that work too. A tick written between this read and
+  // the locked write below is absorbed by the upsert on `aurora_id`, never duplicated.
   const existingKeys = await getExistingTickKeys(db, userId, boardType);
 
   // Natural keys of the merged-shape attempts, used to heal any send an earlier
@@ -1620,6 +1481,10 @@ export async function importJsonExportData(
   let healedMislabeledSends = 0;
   let healedMirrorFlags = 0;
   await db.transaction(async (tx) => {
+    // First, before any tick row: the climber's tick lock, which live saves, edits and
+    // the pull appliers take too, then the first-import stamp the upserts below could
+    // otherwise move (docs/data/inferred-sessions.md, "Locking").
+    await lockUserTicksForImport(tx, userId, boardType);
     result.ascents.imported = await batchInsertTicks(
       tx,
       ascentRows,
@@ -1673,6 +1538,14 @@ export async function importJsonExportData(
     // non-mirrored. Same reason as above — the dedup skips these keys, so the
     // upsert never reaches them and this UPDATE is the only correction channel.
     healedMirrorFlags = await healJsonImportMirrorFlags(tx, boardType, userId, mirroredTickKeys, now);
+
+    // Group the written ticks into sessions, once per window, in this transaction. An
+    // upsert keeps climbed_at: aurora_id is derived from it. Never throws.
+    await reconcileImportedTicks(
+      tx,
+      userId,
+      [...ascentRows, ...attemptRows].map((row) => row.climbedAt),
+    );
   });
 
   // Structured breadcrumb (info-level, not an error) so we can measure how often

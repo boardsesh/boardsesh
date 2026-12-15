@@ -6,6 +6,8 @@ import {
   GET_USER_CLIMB_PERCENTILE,
   GET_USER_ASCENTS_FEED,
   GET_USER_GROUPED_ASCENTS_FEED,
+  GET_USER_ASCENTS_FEED_WITH_SESSIONS,
+  GET_USER_GROUPED_ASCENTS_FEED_WITH_SESSIONS,
   GET_USER_ASCENT_CAPTION_MATCHES,
   GET_ACTIVITY_FEED,
   GET_SESSION_GROUPED_FEED,
@@ -13,8 +15,8 @@ import {
   type GetUserTickCountsByBoardQueryResponse,
   type GetUserProfileStatsQueryResponse,
   type GetUserClimbPercentileQueryResponse,
-  type GetUserAscentsFeedQueryResponse,
-  type GetUserGroupedAscentsFeedQueryResponse,
+  type LogbookAscentsFeedResponse,
+  type LogbookGroupedAscentsFeedResponse,
   type GetUserAscentsFeedQueryVariables,
   type GetUserAscentCaptionMatchesQueryResponse,
   type GetUserAscentCaptionMatchesQueryVariables,
@@ -151,26 +153,43 @@ export function useUserClimbPercentile(userId: string | undefined, options?: You
   });
 }
 
+/**
+ * What a Logbook feed asks for besides its page. `withSessions` picks the
+ * document that also carries each item's session and the page's session
+ * summaries (the `logbook-sessions` Logbook); off, the feed sends the document
+ * it always did.
+ */
+type LogbookFeedOptions = { enabled?: boolean; withSessions?: boolean };
+
 /** Paginated logbook (ascents) feed for the Logbook tab. */
 export function useUserAscentsFeed(
   userId: string | undefined,
   input?: GetUserAscentsFeedQueryVariables['input'],
-  options?: { enabled?: boolean },
+  options?: LogbookFeedOptions,
 ) {
+  const withSessions = options?.withSessions === true;
   return useInfiniteQuery({
-    queryKey: ['userAscentsFeed', userId, input],
+    queryKey: ['userAscentsFeed', userId, input, withSessions],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
-      getHttpClient().request<GetUserAscentsFeedQueryResponse>(GET_USER_ASCENTS_FEED, {
-        userId,
-        // Spread caller input first so the paginator's limit/offset always win.
-        input: { ...input, limit: FEED_PAGE_SIZE, offset: pageParam },
-      }),
+      getHttpClient().request<LogbookAscentsFeedResponse>(
+        withSessions ? GET_USER_ASCENTS_FEED_WITH_SESSIONS : GET_USER_ASCENTS_FEED,
+        {
+          userId,
+          // Spread caller input first so the paginator's limit/offset always win.
+          input: { ...input, limit: FEED_PAGE_SIZE, offset: pageParam },
+        },
+      ),
     // Offset from pageParam arithmetic, NOT from summing cached item counts:
     // the optimistic delete strip shrinks cached pages, and a count-derived
     // offset would then re-request (and re-receive) rows the list already has.
     getNextPageParam: (lastPage, _allPages, lastPageParam) =>
       lastPage.userAscentsFeed.hasMore ? lastPageParam + FEED_PAGE_SIZE : undefined,
+    // Sessions on: a filter, sort or search change keeps the last results up
+    // until the new ones land, instead of blanking the list. Same climber only.
+    placeholderData: withSessions
+      ? (previousData, previousQuery) => (previousQuery?.queryKey[1] === userId ? previousData : undefined)
+      : undefined,
     enabled: !!userId && (options?.enabled ?? true),
   });
 }
@@ -185,21 +204,30 @@ export function useUserAscentsFeed(
 export function useUserGroupedAscentsFeed(
   userId: string | undefined,
   input?: GetUserAscentsFeedQueryVariables['input'],
-  options?: { enabled?: boolean },
+  options?: LogbookFeedOptions,
 ) {
+  const withSessions = options?.withSessions === true;
   return useInfiniteQuery({
-    queryKey: ['userGroupedAscentsFeed', userId, input],
+    queryKey: ['userGroupedAscentsFeed', userId, input, withSessions],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
-      getHttpClient().request<GetUserGroupedAscentsFeedQueryResponse>(GET_USER_GROUPED_ASCENTS_FEED, {
-        userId,
-        // Spread caller input first so the paginator's limit/offset always win.
-        input: { ...input, limit: FEED_PAGE_SIZE, offset: pageParam },
-      }),
+      getHttpClient().request<LogbookGroupedAscentsFeedResponse>(
+        withSessions ? GET_USER_GROUPED_ASCENTS_FEED_WITH_SESSIONS : GET_USER_GROUPED_ASCENTS_FEED,
+        {
+          userId,
+          // Spread caller input first so the paginator's limit/offset always win.
+          input: { ...input, limit: FEED_PAGE_SIZE, offset: pageParam },
+        },
+      ),
     // Same pageParam arithmetic as the flat feed: group-strips must not shift
     // the server offset (see the note on useUserAscentsFeed).
     getNextPageParam: (lastPage, _allPages, lastPageParam) =>
       lastPage.userGroupedAscentsFeed.hasMore ? lastPageParam + FEED_PAGE_SIZE : undefined,
+    // Sessions on: a filter, sort or search change keeps the last results up
+    // until the new ones land, instead of blanking the list. Same climber only.
+    placeholderData: withSessions
+      ? (previousData, previousQuery) => (previousQuery?.queryKey[1] === userId ? previousData : undefined)
+      : undefined,
     enabled: !!userId && (options?.enabled ?? true),
   });
 }

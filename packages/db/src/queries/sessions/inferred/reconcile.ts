@@ -1,7 +1,7 @@
 import { intersectInferredPrivacy, loadInferredPrivacy, writeInferredPrivacy, type InferredPrivacy } from './privacy';
 import { and, eq, inArray, notExists, or, sql } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
-import * as dbSchema from '@boardsesh/db/schema';
+import * as dbSchema from '../../../schema/index';
 import {
   reconcileWindow,
   type ExistingExplicitSession,
@@ -10,8 +10,8 @@ import {
   type SessionMerge,
 } from '@boardsesh/session-inference';
 import { parseClimbedAt } from './timestamps';
-import { logger } from '../../utils/logger';
 import { loadReconciliationWindow, type ReconciliationTransaction } from './window-loader';
+import { SessionRemovalRefusedError, findSessionRemovalBlockers, plannedSessionRemovals } from './removal-safety';
 
 /**
  * Inferred sessions are off unless the deploy says otherwise.
@@ -24,6 +24,12 @@ import { loadReconciliationWindow, type ReconciliationTransaction } from './wind
 export function inferredSessionsEnabled(): boolean {
   return process.env.INFERRED_SESSIONS_ENABLED === 'true';
 }
+
+/**
+ * Where reconciliation's warnings go. The backend passes its winston logger; a caller
+ * that passes nothing gets `console`.
+ */
+export type InferredSessionLogger = { warn(message: string): void };
 
 /** What a reconciliation would do, before anything is written. */
 export type PlannedReconciliation = {
@@ -91,7 +97,13 @@ export async function planReconciliation(
   tx: ReconciliationTransaction,
   userId: string,
   touchedAt: Date,
-  options: { ignoreFeatureFlag?: boolean; rejectTruncatedWindow?: boolean } = {},
+  options: {
+    ignoreFeatureFlag?: boolean;
+    rejectTruncatedWindow?: boolean;
+    logger?: InferredSessionLogger;
+    /** Told when the window was refused as clipped, which otherwise reads like an empty one. */
+    onTruncatedWindow?: () => void;
+  } = {},
 ): Promise<PlannedReconciliation | null> {
   if (!options.ignoreFeatureFlag && !inferredSessionsEnabled()) {
     return null;
@@ -103,7 +115,8 @@ export async function planReconciliation(
     if (options.rejectTruncatedWindow) {
       throw new Error(message);
     }
-    logger.warn(`[inferredSessions] ${message}; leaving assignments unchanged`);
+    (options.logger ?? console).warn(`[inferredSessions] ${message}; leaving assignments unchanged`);
+    options.onTruncatedWindow?.();
     return null;
   }
   if (ticks.length === 0) {
@@ -175,10 +188,19 @@ export async function reconcileInferredSessions(
   tx: ReconciliationTransaction,
   userId: string,
   touchedAt: Date,
-  options: { preserveExistingSessions?: boolean; rejectTruncatedWindow?: boolean } = {},
+  options: {
+    preserveExistingSessions?: boolean;
+    /** With `preserveExistingSessions`: still remove sessions that hold no history. */
+    allowSafeRemovals?: boolean;
+    rejectTruncatedWindow?: boolean;
+    logger?: InferredSessionLogger;
+    onTruncatedWindow?: () => void;
+  } = {},
 ): Promise<ReconcileResult | null> {
   const planned = await planReconciliation(tx, userId, touchedAt, {
     rejectTruncatedWindow: options.rejectTruncatedWindow,
+    logger: options.logger,
+    onTruncatedWindow: options.onTruncatedWindow,
   });
   if (!planned) {
     return null;
@@ -187,8 +209,16 @@ export async function reconcileInferredSessions(
 
   // Backfills must leave existing sessions and their social history for a separate,
   // reviewed repair. The normal reconciler below can delete emptied social rows.
-  if (options.preserveExistingSessions && (result.merges.length > 0 || result.emptiedSessionIds.length > 0)) {
-    throw new Error('Reconciliation requires removing existing sessions; inspect this user before retrying');
+  // `allowSafeRemovals` lets through only sessions nobody named, edited or engaged with.
+  const removedSessionIds = plannedSessionRemovals(result);
+  if (options.preserveExistingSessions && removedSessionIds.length > 0) {
+    if (!options.allowSafeRemovals) {
+      throw new SessionRemovalRefusedError(null);
+    }
+    const blockers = await findSessionRemovalBlockers(tx, removedSessionIds);
+    if (blockers.size > 0) {
+      throw new SessionRemovalRefusedError(blockers);
+    }
   }
 
   const sourceIds = [

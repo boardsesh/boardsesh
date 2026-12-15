@@ -4,9 +4,9 @@ import { v5 as uuidv5 } from 'uuid';
 import { MOONBOARD_GRADES, MOONBOARD_LAYOUTS } from '@boardsesh/board-config';
 import { boardseshTicks } from '@boardsesh/db/schema';
 import { recomputeClimbStatsBulk, rowsOf, type ClimbStatsKey } from '@boardsesh/db/queries';
+import { reconcileCommittedImportedTicks } from '@boardsesh/db/queries/sessions/inferred';
 import {
   DEFAULT_MOONBOARD_IMPORT_ANGLE,
-  MOONBOARD_CLIMB_MATCH_METHODS,
   classifyMoonBoardLogRow,
   type MoonBoardClimbMatchMethod,
   type MoonBoardExportLogRow,
@@ -14,6 +14,14 @@ import {
   type MoonBoardImportResult,
   type StrippedMoonBoardExportData,
 } from '@boardsesh/shared-schema';
+import { logger } from '../utils/logger';
+import {
+  compareUnresolvedLabels,
+  countFailedResult,
+  countImportedResult,
+  countSkippedResult,
+  resultCounts,
+} from './moonboard-import-results';
 
 type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 
@@ -195,35 +203,6 @@ function importTickUuid(userId: string, row: ResolvedMoonBoardLogRow): string {
     keyParts.push(row.angle);
   }
   return deterministicUuid(keyParts.join(':'));
-}
-
-function unresolvedLabel(row: MoonBoardExportLogRow): string {
-  return row.problemId != null ? String(row.problemId) : (row.name ?? `line ${row.lineNumber}`);
-}
-
-function compareUnresolvedLabels(first: string, second: string): number {
-  return first.localeCompare(second, 'en', { numeric: true, sensitivity: 'base' });
-}
-
-function resultCounts(): MoonBoardImportResult {
-  return {
-    ticks: { imported: 0, skipped: 0, failed: 0 },
-    ascents: { imported: 0, skipped: 0, failed: 0 },
-    attempts: { imported: 0, skipped: 0, failed: 0 },
-    unresolvedClimbs: [],
-    unresolvedAscentClimbs: [],
-    unresolvedAttemptClimbs: [],
-    matchedBy: Object.fromEntries(MOONBOARD_CLIMB_MATCH_METHODS.map((method) => [method, 0])) as Record<
-      MoonBoardClimbMatchMethod,
-      number
-    >,
-  };
-}
-
-function pushUnique(items: string[], item: string): void {
-  if (!items.includes(item)) {
-    items.push(item);
-  }
 }
 
 function climbedOn(row: Pick<ResolvedMoonBoardLogRow, 'climbedAt'>): string {
@@ -503,40 +482,6 @@ async function findExistingTickKeys(
   );
 }
 
-function countSkippedResult(result: MoonBoardImportResult, row: ResolvedMoonBoardLogRow): void {
-  result.ticks.skipped += 1;
-  if (row.status === 'attempt') {
-    result.attempts.skipped += 1;
-  } else {
-    result.ascents.skipped += 1;
-  }
-}
-
-function countImportedResult(result: MoonBoardImportResult, row: ResolvedMoonBoardLogRow): void {
-  result.ticks.imported += 1;
-  if (row.status === 'attempt') {
-    result.attempts.imported += 1;
-  } else {
-    result.ascents.imported += 1;
-  }
-}
-
-function countFailedResult(
-  result: MoonBoardImportResult,
-  row: MoonBoardExportLogRow,
-  classification?: { status: 'flash' | 'send' | 'attempt' },
-): void {
-  result.ticks.failed += 1;
-  if (classification?.status === 'attempt') {
-    result.attempts.failed += 1;
-    pushUnique(result.unresolvedAttemptClimbs, unresolvedLabel(row));
-  } else if (classification) {
-    result.ascents.failed += 1;
-    pushUnique(result.unresolvedAscentClimbs, unresolvedLabel(row));
-  }
-  pushUnique(result.unresolvedClimbs, unresolvedLabel(row));
-}
-
 export async function importMoonBoardExportData(
   db: DrizzleDb,
   userId: string,
@@ -630,6 +575,7 @@ export async function importMoonBoardExportData(
   const existingTickDateKeys = await findExistingTickKeys(db, userId, resolvedRows);
   const claimedImportTickKeys = new Set<string>();
   const recomputeKeys = new Map<string, ClimbStatsKey>();
+  const insertedClimbedAts: string[] = [];
 
   for (let start = 0; start < resolvedRows.length; start += INSERT_BATCH_SIZE) {
     const batch = resolvedRows.slice(start, start + INSERT_BATCH_SIZE);
@@ -699,6 +645,7 @@ export async function importMoonBoardExportData(
       }
 
       uncountedInsertedIds.delete(pendingRow.insert.uuid);
+      insertedClimbedAts.push(pendingRow.insert.climbedAt);
       countImportedResult(result, pendingRow.source);
       if (pendingRow.source.status !== 'attempt') {
         recomputeKeys.set(`${pendingRow.source.climbUuid}:${pendingRow.source.angle}`, {
@@ -709,6 +656,10 @@ export async function importMoonBoardExportData(
       }
     }
   }
+
+  // The batches above committed one by one, so the grouping runs in transactions of its own, each
+  // taking the user tick lock first. A failed window is logged and left for the next write.
+  await reconcileCommittedImportedTicks(db, userId, insertedClimbedAts, { logger });
 
   const recomputeKeyList = [...recomputeKeys.values()];
   if (recomputeKeyList.length > 0) {

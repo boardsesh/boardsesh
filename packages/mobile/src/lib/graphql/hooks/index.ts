@@ -1265,15 +1265,14 @@ export function useEndSession() {
 }
 
 /**
- * Edit a session's name and/or notes (the creator-only `updateSession`
- * mutation). Omitting a field leaves it unchanged; an empty/whitespace value
- * clears it — the server enforces both. Works on active and ended sessions.
+ * Edit a session's name and/or notes (the creator-only `updateSession` mutation). Omitting a
+ * field leaves it unchanged; an empty/whitespace value clears it — the server enforces both.
+ * Works on active and ended sessions.
  *
- * Invalidation lives on the config-level `onSuccess` (not a per-call callback):
- * the summary route can navigate away before the mutation resolves, and an
- * observer-gated `mutate(_, { onSuccess })` would be dropped after unmount.
- * Refreshes this session's detail + summary caches plus the grouped/activity
- * feeds, whose rows carry the session's notes.
+ * Invalidation lives on the config-level `onSuccess` (not a per-call callback): the summary route can
+ * navigate away before the mutation resolves, and an observer-gated `mutate(_, { onSuccess })` would be
+ * dropped after unmount. Refreshes this session's detail + summary caches, the grouped/activity feeds
+ * (their rows carry its notes) and the Logbook feeds (their session headers carry its name).
  */
 export function useUpdateSession() {
   const queryClient = useQueryClient();
@@ -1285,8 +1284,9 @@ export function useUpdateSession() {
     onSuccess: (updated) => {
       void queryClient.invalidateQueries({ queryKey: ['sessionDetail', updated.sessionId] });
       void queryClient.invalidateQueries({ queryKey: sessionSummaryQueryKey(updated.sessionId) });
-      void queryClient.invalidateQueries({ queryKey: ['sessionGroupedFeed'] });
-      void queryClient.invalidateQueries({ queryKey: ['activityFeed'] });
+      for (const feed of ['sessionGroupedFeed', 'activityFeed', 'userAscentsFeed', 'userGroupedAscentsFeed']) {
+        void queryClient.invalidateQueries({ queryKey: [feed] });
+      }
     },
   });
 }

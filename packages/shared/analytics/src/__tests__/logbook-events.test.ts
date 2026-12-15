@@ -5,6 +5,7 @@ import {
   logbookFilterChanged,
   logbookOpened,
   logbookSearched,
+  logbookSessionOpened,
   logbookSortChanged,
 } from '../logbook-events';
 
@@ -59,5 +60,15 @@ describe('logbook events', () => {
     expect(Object.keys(logbookFilterChanged(widerFilter).properties).sort()).toEqual(['fields', 'own', 'surface']);
     const widerOpen = { source: 'deep_link' as const, own: false, userId: 'climber-1', month: '2026-12' };
     expect(Object.keys(logbookOpened(widerOpen).properties).sort()).toEqual(['own', 'source']);
+    const widerSession = { source: 'header' as const, own: true, live: false, sessionId: 'session-1' };
+    expect(Object.keys(logbookSessionOpened(widerSession).properties).sort()).toEqual(['live', 'own', 'source']);
+  });
+
+  it('pairs Logbook Session Opened with the row tapped, whose logbook and whether it was live', () => {
+    expect(logbookSessionOpened({ source: 'summary', own: false, live: false })).toEqual({
+      name: SHARED_EVENTS.LogbookSessionOpened,
+      properties: { source: 'summary', own: false, live: false },
+    });
+    expect(SHARED_EVENTS.LogbookSessionOpened).toBe('Logbook Session Opened');
   });
 });

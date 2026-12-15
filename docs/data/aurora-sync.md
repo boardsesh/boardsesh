@@ -162,6 +162,12 @@ and the web cron `packages/web/app/lib/data-sync/aurora/user-sync.ts`) route
   [Edit time versus sync cursor](inferred-sessions.md#edit-time-versus-sync-cursor).
   The write-time SQL re-check, the claim, the JSON-import mirror heal and the
   twin rule (`aurora-twin-dedup.ts`) use the same expression (`tickEditedAt`).
+- **Sessions.** After the page is written, in the same transaction, the ticks it
+  inserted, moved or deleted are grouped into inferred sessions
+  (`reconcileImportedTicks`, one call per run of climbing, never per tick). The
+  JSON import does the same over the whole file in its write transaction. Both
+  need `INFERRED_SESSIONS_ENABLED=true`, and a grouping failure is logged without
+  losing the page. See [inferred-sessions.md](inferred-sessions.md#rollout).
 
 ### Tables Synced
 
