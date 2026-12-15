@@ -15,11 +15,15 @@ describe('beta contribution freshness', () => {
       ['playlistSetters', 'playlist-one'],
     ];
     const unaffected = ['betaLinks', 'tension', 'another-climb'];
-    for (const queryKey of [...affected, unaffected]) queryClient.setQueryData(queryKey, { cached: true });
+    for (const queryKey of [...affected, unaffected]) {
+      queryClient.setQueryData(queryKey, { cached: true });
+    }
 
     invalidateBetaClimbQueries(queryClient, 'kilter', 'climb-one');
 
-    for (const queryKey of affected) expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true);
+    for (const queryKey of affected) {
+      expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true);
+    }
     expect(queryClient.getQueryState(unaffected)?.isInvalidated).toBe(false);
     queryClient.clear();
   });

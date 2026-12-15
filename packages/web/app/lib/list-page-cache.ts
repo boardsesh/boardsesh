@@ -45,8 +45,9 @@ function hasUserSpecificQueryParams(searchParams: URLSearchParams): boolean {
       onlyWithBetaVideos:
         searchParams.get('onlyWithBetaVideos') === 'true' || searchParams.get('onlyWithBetaVideos') === '1',
     })
-  )
+  ) {
     return true;
+  }
   return USER_SPECIFIC_SEARCH_PARAMS.some((param) => {
     const value = searchParams.get(param);
     if (value == null) {
