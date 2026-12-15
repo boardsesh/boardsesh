@@ -12,6 +12,7 @@ import {
   type RecapClimbText,
   type RecapFormat,
 } from './recap-page-text';
+import { yearTopBoardPageSummary } from './recap-top-board-page-text';
 
 // Every word the year recap's pages show, built once per page so a page's VoiceOver summary
 // reads the same text the page draws. "2026 so far" before December, plain "2026" from then;
@@ -189,6 +190,8 @@ export function storyPageSummary(page: StoryRecapPage, climbs: readonly RecapCli
         text.busiestDay,
       );
     }
+    case 'yearTopBoard':
+      return yearTopBoardPageSummary(page, format);
     case 'yearBoards': {
       const text = yearBoardsPageText(page, format);
       return sentences(text.eyebrow, ...text.boards.map((board) => board.accessibilityLabel));
