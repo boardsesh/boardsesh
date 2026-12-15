@@ -218,7 +218,7 @@ describe('resolveBetaLinkTickContext', () => {
       },
       'user-1',
     );
-    expect(result).toEqual({ tickUuid: 'tick-uuid-1', boardId: 42, angle: 40 });
+    expect(result).toEqual({ tickUuid: 'tick-uuid-1', boardId: 42, angle: 40, alreadyAttached: true });
   });
 
   it('returns full tick context on the happy path', async () => {

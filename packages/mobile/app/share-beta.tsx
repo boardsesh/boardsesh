@@ -1,17 +1,29 @@
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
+import { isBetaVideoUrl, isTikTokUrl } from '@boardsesh/shared-schema';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native';
 import { Text } from '../src/components/Text';
 import { holdUntilLaunchReady } from '../src/components/launch-update/hold-until-launch-ready';
+import { PublicationAudiencePicker } from '../src/components/privacy/PublicationAudiencePicker';
+import { usePublicationAudience } from '../src/components/privacy/use-publication-audience';
 import { ShareBetaAscentRow } from '../src/components/share-beta/ShareBetaAscentRow';
+import { ShareBetaLogAscentSheet } from '../src/components/share-beta/ShareBetaLogAscentSheet';
 import { ShareBetaView } from '../src/components/share-beta/ShareBetaView';
-import { useTypographyStyles, type TypographyScale } from '../src/hooks/use-typography-styles';
+import { useIsOffline } from '../src/hooks/use-is-offline';
+import { usePrivacyCredentialScope } from '../src/hooks/use-privacy-scoped-state';
+import {
+  betaClimbTarget,
+  betaPublication,
+  betaTargetFromAscent,
+  type BetaAttachmentParams,
+  type BetaClimbTarget,
+} from '../src/lib/beta-attachment-route';
 import { track } from '../src/lib/analytics';
-import { extractGraphqlMessage } from '../src/lib/graphql/extract-error-message';
+import { extractGraphqlCode, extractGraphqlMessage } from '../src/lib/graphql/extract-error-message';
 import {
   useAscentCaptionMatches,
   useAttachBetaLink,
@@ -19,6 +31,7 @@ import {
   useProfile,
   useUserAscentsFeed,
 } from '../src/lib/graphql/hooks';
+import { getCredentialGeneration } from '../src/lib/privacy/privacy-cache';
 import {
   buildShareBetaListItems,
   type ShareBetaAscentSource,
@@ -27,131 +40,188 @@ import {
 import { useAuth } from '../src/providers/auth-provider';
 import { useTheme } from '../src/providers/theme-provider';
 import { useToast } from '../src/providers/toast-provider';
-import { borderRadius, spacing } from '../src/theme/tokens';
+import { spacing } from '../src/theme/tokens';
 
-// Keep the ascents query from refiring on every keystroke; commit the search
-// term after a short pause.
 const SEARCH_DEBOUNCE_MS = 300;
 
-/**
- * Modal opened by the share target (ShareTargetProvider) after a beta video link
- * is shared into Boardsesh from Instagram / TikTok. Lists the user's recent
- * ascents (with a name search over their logged climbs) and attaches the shared
- * link to the climb they pick, via the existing attachBetaLink mutation. The link
- * arrives as a route param so this screen is decoupled from the native module.
- */
+/** Both pasted links and OS shares use the same ascent picker. */
 function ShareBetaScreen() {
-  const styles = useTypographyStyles(createStyles);
-  const { link = '' } = useLocalSearchParams<{ link?: string }>();
+  const params = useLocalSearchParams<BetaAttachmentParams>();
+  const credentialScope = usePrivacyCredentialScope();
+  return <ShareBetaPicker key={`${credentialScope}:${JSON.stringify(params)}`} params={params} />;
+}
+
+function ShareBetaPicker({ params }: { params: BetaAttachmentParams }) {
+  const link = params.link ?? '';
+  const [initialTarget] = useState(() => betaClimbTarget(params));
+  const [initialPrivacy] = useState(() => betaPublication(params));
+  const [angleScope, setAngleScope] = useState(initialTarget?.angle);
+  const credentialScope = usePrivacyCredentialScope();
   const { t } = useTranslation('session');
   const { systemColors, brandColors } = useTheme();
   const router = useRouter();
   const { isAuthenticated } = useAuth();
   const { showToast } = useToast();
+  const offline = useIsOffline();
   const { data: profile } = useProfile();
-  const attach = useAttachBetaLink();
+  const { mutate: attachBetaLink, isPending: attachPending } = useAttachBetaLink();
+  const privacy = usePublicationAudience(link, true, undefined, initialPrivacy);
+  const active = useRef(true);
+  const attaching = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
 
-  // Best-effort: fetch the reel's thumbnail + caption so we can preview the post
-  // and auto-match the climb. Never blocks the manual picker.
   const preview = useBetaLinkPreview(link);
   const caption = preview.data?.caption ?? null;
   const thumbnail = preview.data?.thumbnail ?? null;
-
   const [searchText, setSearchText] = useState('');
   const [committedQuery, setCommittedQuery] = useState('');
+  const [attachError, setAttachError] = useState<string | null>(null);
+  const [logTarget, setLogTarget] = useState<BetaClimbTarget | null>(null);
+  const [logging, setLogging] = useState(false);
+  const [logClosedOffline, setLogClosedOffline] = useState(false);
+
   useEffect(() => {
     const handle = setTimeout(() => setCommittedQuery(searchText.trim()), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(handle);
   }, [searchText]);
   const isSearching = committedQuery.length > 0;
-
-  // attachBetaLink rejections shown inline (not via toast): this is a native
-  // modal, so a toast renders behind the sheet where the user never sees it.
-  const [attachError, setAttachError] = useState<string | null>(null);
-
-  // A warm share reuses this already-open modal (the provider swaps the link via
-  // setParams instead of remounting), so reset the previous reel's search + inline
-  // error when the link changes — otherwise a stale search would suppress the new
-  // reel's suggestions, or an old attach error would linger for an unrelated link.
+  const validCredential = params.credentialScope === undefined || params.credentialScope === String(credentialScope);
   useEffect(() => {
-    setSearchText('');
-    setCommittedQuery('');
-    setAttachError(null);
-  }, [link]);
-
-  useEffect(() => {
-    if (!link) {
+    if (!isBetaVideoUrl(link) || !validCredential) {
       router.back();
     }
-  }, [link, router]);
+  }, [link, validCredential, router]);
 
-  // statusMode 'both' so projects/attempts show too (people post beta of climbs
-  // they're still working). climbName filters the user's *logged* climbs when
-  // searching; the row shape is identical either way.
   const feedInput = useMemo(
-    () =>
-      committedQuery ? ({ statusMode: 'both', climbName: committedQuery } as const) : ({ statusMode: 'both' } as const),
-    [committedQuery],
+    () => ({
+      statusMode: 'send' as const,
+      ...(committedQuery ? { climbName: committedQuery } : {}),
+      ...(initialTarget ? { boardType: initialTarget.boardType, climbUuid: initialTarget.climbUuid } : {}),
+      ...(angleScope !== undefined ? { minAngle: angleScope, maxAngle: angleScope } : {}),
+    }),
+    [committedQuery, initialTarget, angleScope],
   );
-  const feed = useUserAscentsFeed(profile?.id, feedInput);
-  // Memoized so the identity is stable while the query data is unchanged —
-  // keeps the caption→suggestion de-dup below from recomputing every render.
+  const feed = useUserAscentsFeed(profile?.id, feedInput, { enabled: isAuthenticated && validCredential });
+  const refetchAscents = feed.refetch;
   const items = useMemo(() => feed.data?.pages.flatMap((page) => page.userAscentsFeed.items) ?? [], [feed.data]);
-
-  // "Suggested" section: the backend matches the reel caption against the user's
-  // entire logbook and returns full ascent rows (with board art) — so a climb
-  // older than this feed page still surfaces. Suppressed while searching; the
-  // user's query drives the list then.
-  const matches = useAscentCaptionMatches(profile?.id, isSearching ? null : caption);
-  const suggestions = useMemo(() => (isSearching ? [] : (matches.data ?? [])), [isSearching, matches.data]);
-
+  const matches = useAscentCaptionMatches(profile?.id, isSearching || initialTarget ? null : caption);
+  const refetchMatches = matches.refetch;
+  const suggestions = useMemo(
+    () => (isSearching || initialTarget ? [] : (matches.data ?? [])),
+    [isSearching, initialTarget, matches.data],
+  );
   const handleEndReached = useCallback(() => {
     if (feed.hasNextPage && !feed.isFetchingNextPage) {
       void feed.fetchNextPage();
     }
   }, [feed]);
 
-  // Boolean, not the caption text — the event must never carry post content.
-  const hasCaption = caption != null;
+  const openLogAscent = useCallback((target: BetaClimbTarget) => {
+    setLogTarget(target);
+    setLogging(true);
+    setAttachError(null);
+  }, []);
+  const closeLogAscent = useCallback(() => {
+    setLogging(false);
+    setLogClosedOffline(offline);
+  }, [offline]);
+  const finishLogAscent = useCallback(() => {
+    setLogTarget(null);
+    // The log form never attaches automatically. Refresh, then let the climber
+    // choose the server-acknowledged ascent; queued offline ticks aren't eligible.
+    setAngleScope(undefined);
+    void refetchAscents();
+    void refetchMatches();
+  }, [refetchAscents, refetchMatches]);
 
+  const hasCaption = caption != null;
   const handleAttach = useCallback(
     (ascent: AscentFeedItem, source: ShareBetaAscentSource) => {
-      if (!link || attach.isPending) {
+      if (!isAuthenticated || !profile?.id || !validCredential || attaching.current || attachPending || logging) {
+        return;
+      }
+      if (ascent.hasTickBetaVideo === true) {
+        openLogAscent(betaTargetFromAscent(ascent));
+        return;
+      }
+      if (ascent.status === 'attempt' || offline || !isBetaVideoUrl(link)) {
+        setAttachError(t('mobile.betaVideos.attachError'));
         return;
       }
       setAttachError(null);
-      attach.mutate(
-        { boardType: ascent.boardType, climbUuid: ascent.climbUuid, link, angle: ascent.angle, tickUuid: ascent.uuid },
+      attaching.current = true;
+      const current = () => active.current && credentialScope === getCredentialGeneration();
+      attachBetaLink(
+        {
+          boardType: ascent.boardType,
+          climbUuid: ascent.climbUuid,
+          link,
+          angle: ascent.angle,
+          tickUuid: ascent.uuid,
+          ...(privacy.publication ? { privacy: privacy.publication } : {}),
+        },
         {
           onSuccess: () => {
-            // The picker had no product analytics at all, so "does anyone use
-            // this, and does the caption match actually pick the climb?" was
-            // only answerable by guessing. `source` splits caption-matched
-            // picks from browsed ones.
+            attaching.current = false;
+            if (!current()) {
+              return;
+            }
             track(SHARED_EVENTS.BetaAttached, {
               source,
               boardType: ascent.boardType,
               viaSearch: isSearching,
               hasCaption,
             });
-            // Toast is fine on success (and it plays the success haptic) — router.back() dismisses the modal first,
-            // so it lands on the screen underneath where the toast is visible.
+            track(SHARED_EVENTS.BetaVideoAdded, {
+              boardType: ascent.boardType,
+              climbUuid: ascent.climbUuid,
+              platform: isTikTokUrl(link) ? 'TikTok' : 'Instagram',
+            });
             showToast(t('mobile.betaVideos.attachSuccess'), 'success');
             router.back();
           },
           onError: (error: unknown) => {
-            // Surface the backend message verbatim — it carries the useful
-            // guidance ("post isn't available", "already attached to <climb>",
-            // "temporarily blocking us"). Show it INLINE, not as a toast: the
-            // modal stays open so the user can pick another climb, and a toast
-            // would render behind the sheet where they'd never see it.
+            attaching.current = false;
+            if (!current()) {
+              return;
+            }
             void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-            setAttachError(extractGraphqlMessage(error) ?? t('mobile.betaVideos.attachError'));
+            setAttachError(
+              extractGraphqlCode(error) === 'BETA_LINK_TICK_ALREADY_LINKED'
+                ? t('mobile.betaVideos.ascentRule')
+                : (extractGraphqlMessage(error) ?? t('mobile.betaVideos.attachError')),
+            );
+            void refetchAscents();
+            void refetchMatches();
           },
         },
       );
     },
-    [attach, hasCaption, isSearching, link, router, showToast, t],
+    [
+      isAuthenticated,
+      profile?.id,
+      validCredential,
+      attachPending,
+      attachBetaLink,
+      logging,
+      openLogAscent,
+      offline,
+      link,
+      t,
+      credentialScope,
+      privacy.publication,
+      isSearching,
+      hasCaption,
+      showToast,
+      router,
+      refetchAscents,
+      refetchMatches,
+    ],
   );
 
   const renderItem = useCallback(
@@ -174,109 +244,56 @@ function ShareBetaScreen() {
     },
     [brandColors.primary, handleAttach, systemColors.secondaryLabel, t],
   );
-
-  // One flat, fully virtualized list: section headers + suggested rows + the
-  // browse rows, with a suggested climb dropped from the browse section so a
-  // recent + matched climb isn't listed twice.
   const listItems = useMemo(
     () => buildShareBetaListItems({ ascents: items, suggestions, isSearching }),
     [isSearching, items, suggestions],
   );
+  const logInitialTarget = useCallback(() => {
+    if (initialTarget) {
+      openLogAscent(initialTarget);
+    }
+  }, [initialTarget, openLogAscent]);
+  const showAllAngles = useCallback(() => setAngleScope(undefined), []);
   return (
-    <ShareBetaView
-      isAuthenticated={isAuthenticated}
-      onSignIn={() => router.replace('/auth/login')}
-      onClose={() => router.back()}
-      thumbnail={thumbnail}
-      caption={caption}
-      link={link}
-      previewLoading={preview.isLoading}
-      searchText={searchText}
-      onSearchChange={setSearchText}
-      attachError={attachError}
-      attaching={attach.isPending}
-      loading={!profile?.id || feed.isPending}
-      loadingMore={feed.isFetchingNextPage}
-      listItems={listItems}
-      renderItem={renderItem}
-      handleEndReached={handleEndReached}
-      isSearching={isSearching}
-    />
+    <>
+      <ShareBetaView
+        isAuthenticated={isAuthenticated}
+        onSignIn={() => router.replace('/auth/login')}
+        onClose={() => router.back()}
+        thumbnail={thumbnail}
+        caption={caption}
+        link={link}
+        previewLoading={preview.isLoading}
+        searchText={searchText}
+        onSearchChange={setSearchText}
+        attachError={attachError ?? (logClosedOffline && offline ? t('mobile.betaVideos.pendingAscent') : null)}
+        attaching={attachPending}
+        loading={!profile?.id || feed.isPending}
+        loadingMore={feed.isFetchingNextPage}
+        hasError={feed.isError}
+        onRetry={feed.refetch}
+        listItems={listItems}
+        renderItem={renderItem}
+        handleEndReached={handleEndReached}
+        isSearching={isSearching}
+        onLogNewAscent={initialTarget ? logInitialTarget : undefined}
+        onShowAllAngles={angleScope !== undefined ? showAllAngles : undefined}
+        audiencePicker={<PublicationAudiencePicker privacy={privacy} disabled={attachPending} />}
+      />
+      {logTarget ? (
+        <ShareBetaLogAscentSheet
+          target={logTarget}
+          visible={logging}
+          onClose={closeLogAscent}
+          onFullyDismissed={finishLogAscent}
+        />
+      ) : null}
+    </>
   );
 }
 
-const createStyles = (textStyles: TypographyScale) =>
-  StyleSheet.create({
-    container: { flex: 1 },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: spacing[4],
-      paddingVertical: spacing[3],
-    },
-    linkCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing[3],
-      marginHorizontal: spacing[4],
-      padding: spacing[3],
-      borderRadius: borderRadius.md,
-    },
-    thumb: { width: 44, height: 44, borderRadius: borderRadius.sm },
-    thumbFallback: { alignItems: 'center', justifyContent: 'center' },
-    linkText: { flex: 1, gap: 2 },
-    sectionLabel: {
-      paddingHorizontal: spacing[4],
-      paddingTop: spacing[3],
-      paddingBottom: spacing[1],
-    },
-    prompt: { paddingHorizontal: spacing[4], marginTop: spacing[4], marginBottom: spacing[2] },
-    input: {
-      marginHorizontal: spacing[4],
-      borderWidth: StyleSheet.hairlineWidth,
-      borderRadius: borderRadius.md,
-      paddingHorizontal: spacing[3],
-      paddingVertical: spacing[3],
-      fontSize: textStyles.callout.fontSize,
-      marginBottom: spacing[2],
-    },
-    errorBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing[2],
-      marginHorizontal: spacing[4],
-      marginBottom: spacing[2],
-      paddingHorizontal: spacing[3],
-      paddingVertical: spacing[2],
-      borderRadius: borderRadius.md,
-    },
-    errorText: { flex: 1 },
-    listWrapper: { flex: 1 },
-    centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[4], padding: spacing[6] },
-    centeredText: { textAlign: 'center' },
-    footer: { paddingVertical: spacing[5], alignItems: 'center' },
-    empty: {
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingTop: 96,
-      paddingHorizontal: spacing[8],
-      gap: spacing[3],
-    },
-    emptyText: { textAlign: 'center' },
-    overlay: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: 'rgba(0,0,0,0.15)',
-    },
-  });
+const styles = StyleSheet.create({
+  sectionLabel: { paddingHorizontal: spacing[4], paddingTop: spacing[3], paddingBottom: spacing[1] },
+});
 
-// iOS presents this route as a native modal, above the launch update
-// placeholder, and a URL can open it on a cold start. Held until launch is
-// ready so a gate reload cannot land mid-tap (#6006).
 export default holdUntilLaunchReady(ShareBetaScreen);

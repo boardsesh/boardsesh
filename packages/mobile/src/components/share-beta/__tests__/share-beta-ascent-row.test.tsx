@@ -36,6 +36,7 @@ vi.mock('react-native', () => ({
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
+    i18n: { resolvedLanguage: 'en-US' },
     t: (key: string, options?: { count?: number; grade?: string; details?: string }) => {
       const labels: Record<string, string> = {
         'you:mobile.logbook.status.flash': 'Flash',
@@ -70,12 +71,8 @@ vi.mock('@boardsesh/board-constants/grade-colors', () => ({
   DEFAULT_GRADE_COLOR: 'color:default',
 }));
 
-// ShareBetaAscentRow calls the mobile wrapper (`lib/format-relative-time.ts`),
-// which itself imports these from @boardsesh/profile-stats — tickTimeMs only
-// gates the empty-string guard, so any finite return keeps it a no-op.
-vi.mock('@boardsesh/profile-stats', () => ({
-  formatTickRelativeTime: () => '2 hours ago',
-  tickTimeMs: () => 0,
+vi.mock('@boardsesh/profile-stats', async () => ({
+  ...(await import('../../../../../shared/profile-stats/src/format-tick-time')),
   getLayoutDisplayName: (boardType: string, layoutId: number | null) => `${boardType} layout ${String(layoutId)}`,
 }));
 
@@ -306,12 +303,23 @@ describe('ShareBetaAscentRow — grade column', () => {
     expect(container.querySelector('[data-icon="people"]')).toBeTruthy();
   });
 
-  it('keeps the beta-video marker the logbook row shows', () => {
+  it('marks beta on this ascent and offers logging another', () => {
     const { container } = render(
-      <ShareBetaAscentRow ascent={makeAscent({ hasBetaVideo: true })} source="other" onActivate={vi.fn()} />,
+      <ShareBetaAscentRow ascent={makeAscent({ hasTickBetaVideo: true })} source="other" onActivate={vi.fn()} />,
     );
 
     expect(container.querySelector('[data-icon="video.fill"]')).toBeTruthy();
+  });
+
+  it('does not mark an empty ascent when another ascent of its climb has beta', () => {
+    const { container } = render(
+      <ShareBetaAscentRow
+        ascent={makeAscent({ hasBetaVideo: true, hasTickBetaVideo: false })}
+        source="other"
+        onActivate={vi.fn()}
+      />,
+    );
+    expect(container.querySelector('[data-icon="video.fill"]')).toBeNull();
   });
 });
 
@@ -323,12 +331,28 @@ describe('ShareBetaAscentRow — accessibility and press', () => {
 
     expect(
       getByRole('button', {
-        name: 'Attach your beta to Purple People Eater, mirrored, V21, 3 tries, Garage Board 40°, 2 hours ago',
+        name: /Attach your beta to Purple People Eater, mirrored, V21, 3 tries, Garage Board 40°, .*2026/,
       }),
     ).toBeTruthy();
     const decorativeWrapper = container.querySelector('[data-important-for-accessibility="no-hide-descendants"]');
     expect(decorativeWrapper?.getAttribute('data-accessible')).toBe('false');
     expect(decorativeWrapper?.getAttribute('data-elements-hidden')).toBe('true');
+  });
+
+  it('shows UTC-naive ascent timestamps at the correct local date and time', () => {
+    vi.stubEnv('TZ', 'Asia/Tokyo');
+    try {
+      const { getByRole } = render(
+        <ShareBetaAscentRow
+          ascent={makeAscent({ climbedAt: '2026-07-31 12:00:00' })}
+          source="other"
+          onActivate={vi.fn()}
+        />,
+      );
+      expect(getByRole('button').getAttribute('aria-label')).toContain('Jul 31, 2026, 9:00 PM');
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('reads the current ascent and section when FlashList recycles the row', () => {

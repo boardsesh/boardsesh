@@ -74,11 +74,13 @@ export function extractQuotedClimbNames(caption: string | null | undefined): str
  * by climb and ranks longer (more specific) names first. Returns [] when the
  * caption has no quoted name or nothing matches. Generic over the row shape so
  * callers keep their full type on the way out; only `climbName` + `climbUuid`
- * are read.
+ * are read by default. Supply identityKey to preserve distinct ascents of a
+ * climb while removing repeated copies of the same ascent.
  */
 export function matchClimbsToCaption<T extends CaptionMatchableClimb>(
   caption: string | null | undefined,
   climbs: T[],
+  identityKey: (climb: T) => string = (climb) => climb.climbUuid,
 ): T[] {
   const quotedNames = new Set(extractQuotedClimbNames(caption).map(normalizeForMatch));
   if (quotedNames.size === 0) {
@@ -93,10 +95,11 @@ export function matchClimbsToCaption<T extends CaptionMatchableClimb>(
     if (!quotedNames.has(name)) {
       continue;
     }
-    if (seen.has(climb.climbUuid)) {
+    const identity = identityKey(climb);
+    if (seen.has(identity)) {
       continue;
     }
-    seen.add(climb.climbUuid);
+    seen.add(identity);
     scored.push({ climb, score: name.length });
   }
 

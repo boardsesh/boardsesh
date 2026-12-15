@@ -91,6 +91,9 @@ export type FollowingAscentFeedItem = {
 
 export type AscentFeedItem = {
   uuid: string;
+  hasBetaVideo?: boolean | null;
+  /** A beta video attached to this exact tick, independent of other ascents. */
+  hasTickBetaVideo?: boolean | null;
   climbUuid: string;
   climbName: string;
   setterUsername?: string | null;
@@ -154,6 +157,7 @@ export type AscentFeedInput = {
   statusMode?: 'both' | 'send' | 'attempt';
   flashOnly?: boolean;
   climbName?: string;
+  climbUuid?: string;
   minDifficulty?: number;
   maxDifficulty?: number;
   minAngle?: number;

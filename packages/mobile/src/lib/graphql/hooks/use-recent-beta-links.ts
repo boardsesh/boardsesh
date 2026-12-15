@@ -9,7 +9,7 @@ import { betaLinkIdentity, isBetaVideoUrl } from '@boardsesh/shared-schema';
 import { mapBetaLink } from '../../beta-video-url';
 import { getHttpClient } from '../client';
 import { recentBetaLinksQueryKey } from '../query-keys';
-import type { RecentBetaVideo } from './index';
+import type { RecentBetaVideo } from './use-user-beta-links';
 
 /** Video-only, deduped by link identity, capped at `limit`. */
 export function selectRecentBetaVideos(rows: RecentBetaLinkGqlRow[], limit: number): RecentBetaVideo[] {

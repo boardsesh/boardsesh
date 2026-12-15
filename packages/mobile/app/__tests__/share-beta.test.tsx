@@ -27,6 +27,28 @@ const router = vi.hoisted(() => ({ back: vi.fn(), replace: vi.fn() }));
 const showToast = vi.hoisted(() => vi.fn());
 const notificationAsync = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 const fetchNextPage = vi.hoisted(() => vi.fn());
+const refetch = vi.hoisted(() => vi.fn());
+const logger = vi.hoisted(() => ({
+  props: null as null | {
+    visible: boolean;
+    onClose: () => void;
+    onFullyDismissed: () => void;
+    target: { climbUuid: string };
+  },
+}));
+vi.mock('../../src/hooks/use-privacy-scoped-state', () => ({ usePrivacyCredentialScope: () => 0 }));
+vi.mock('../../src/lib/privacy/privacy-cache', () => ({ getCredentialGeneration: () => 0 }));
+vi.mock('../../src/hooks/use-is-offline', () => ({ useIsOffline: () => false }));
+vi.mock('../../src/components/privacy/use-publication-audience', () => ({
+  usePublicationAudience: () => ({ enabled: false }),
+}));
+vi.mock('../../src/components/privacy/PublicationAudiencePicker', () => ({ PublicationAudiencePicker: () => null }));
+vi.mock('../../src/components/share-beta/ShareBetaLogAscentSheet', () => ({
+  ShareBetaLogAscentSheet: (props: NonNullable<typeof logger.props>) => {
+    logger.props = props;
+    return null;
+  },
+}));
 const mutate = vi.hoisted(() => vi.fn());
 const track = vi.hoisted(() => vi.fn());
 const flashListState = vi.hoisted(() => ({
@@ -199,13 +221,15 @@ vi.mock('../../src/lib/graphql/hooks', () => ({
     hasNextPage: state.hasNextPage,
     isFetchingNextPage: state.fetchingNextPage,
     fetchNextPage,
+    refetch,
   }),
-  useAscentCaptionMatches: () => ({ data: state.suggestions }),
+  useAscentCaptionMatches: () => ({ data: state.suggestions, refetch }),
   useAttachBetaLink: () => ({ isPending: state.attachPending, mutate }),
   useBetaLinkPreview: () => ({ data: { caption: state.caption, thumbnail: null }, isLoading: false }),
 }));
 
 vi.mock('../../src/lib/graphql/extract-error-message', () => ({
+  extractGraphqlCode: () => undefined,
   extractGraphqlMessage: (error: unknown) => (error instanceof Error ? error.message : null),
 }));
 
@@ -228,6 +252,11 @@ vi.mock('../../src/components/Button', () => ({
   Button: ({ title, onPress }: { title: string; onPress: () => void }) =>
     createElement('button', { type: 'button', onClick: onPress }, title),
 }));
+
+vi.mock(
+  '../../src/components/SheetTopBar',
+  async () => (await import('../../src/test/sheet-top-bar-stub')).sheetTopBarModule,
+);
 
 vi.mock('../../src/components/Icon', () => ({
   Icon: ({ name }: { name: string }) => createElement('i', { 'data-icon': name }),
@@ -313,7 +342,7 @@ describe('ShareBetaScreen — one virtualized list', () => {
 
     expect(getByRole('button', { name: 'attach-suggested' })).toBeTruthy();
     expect(getByRole('button', { name: 'attach-other' })).toBeTruthy();
-    expect(queryByRole('button', { name: 'attach-duplicate-recent' })).toBeNull();
+    expect(queryByRole('button', { name: 'attach-duplicate-recent' })).toBeTruthy();
   });
 
   it('shows the empty state when there is nothing to pick', () => {
@@ -324,6 +353,20 @@ describe('ShareBetaScreen — one virtualized list', () => {
 });
 
 describe('ShareBetaScreen — attaching', () => {
+  it('opens the log form instead of overwriting an occupied ascent', () => {
+    state.ascents = [{ ...makeAscent('occupied'), hasTickBetaVideo: true }];
+    const { getByRole } = render(<ShareBetaScreen />);
+    fireEvent.click(getByRole('button', { name: 'attach-occupied' }));
+    expect(mutate).not.toHaveBeenCalled();
+    expect(logger.props?.target.climbUuid).toBe('climb-occupied');
+    expect(logger.props?.visible).toBe(true);
+    act(() => logger.props?.onClose());
+    act(() => logger.props?.onFullyDismissed());
+    expect(refetch).toHaveBeenCalled();
+    expect(mutate).not.toHaveBeenCalled();
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
   it('attaches the tapped ascent', () => {
     state.ascents = [makeAscent('tick-1')];
 

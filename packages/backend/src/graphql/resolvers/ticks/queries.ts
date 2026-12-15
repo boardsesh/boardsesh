@@ -34,7 +34,7 @@ import {
   sprayReferenceVisibilityCondition,
 } from '@boardsesh/db/queries';
 import { sprayTickClimbExistsCondition } from '../shared/spray-tick-visibility';
-import { tickPrivacyCondition, betaPrivacyCondition } from '../shared/activity-privacy';
+import { tickPrivacyCondition } from '../shared/activity-privacy';
 import { redactBoardIdentity } from '../../../services/board-session-privacy';
 import { boardIdentityVisibleCondition, canViewUserActivity } from '../../../services/privacy';
 import {
@@ -79,7 +79,8 @@ import {
 } from '../../../validation/schemas';
 import { escapeLikePattern } from '../../../utils/like-pattern';
 import { climbNameLikePattern } from '@boardsesh/climb-filters';
-import { extractInstagramHandle } from '../beta-videos/queries';
+import { fetchUserBetaPresence } from './ascent-beta';
+import { ascentClimbUuidCondition } from './ascent-climb-scope';
 import { selectedFieldNames, isFieldSelected } from '../shared/selected-fields';
 import { logSlowRead } from '../shared/slow-read-log';
 import type { GraphQLResolveInfo } from 'graphql';
@@ -191,6 +192,7 @@ export function buildAscentTickConditions(validated: AscentFeedFilterInput, user
 function buildAscentClimbConditions(validated: AscentFeedFilterInput, viewerUserId: string | null | undefined) {
   return [
     tickPrivacyCondition(viewerUserId),
+    ...(validated.climbUuid ? [ascentClimbUuidCondition(validated.climbUuid)] : []),
     // These feeds are unauthenticated and take `boardTypes` / `layoutIds` from the
     // caller, so without this anyone could read a climber's ticks on their own
     // private spray wall — climb name, frames and the wall's layout id — which is
@@ -223,49 +225,6 @@ function buildAscentClimbConditions(validated: AscentFeedFilterInput, viewerUser
         ]
       : []),
   ];
-}
-
-/**
- * Which of these climbs carry a beta video of THIS user's — created by them,
- * matching their Instagram handle (legacy synced rows have tick_uuid NULL), or
- * directly attached to one of the given ticks. Ownership mirrors userBetaLinks
- * (the profile beta shelf). One profile lookup + one links query per call.
- * Returns `boardType:climbUuid` keys.
- */
-async function fetchUserBetaClimbKeys(
-  userId: string,
-  climbUuids: string[],
-  tickUuids: string[],
-  viewerId?: string | null,
-): Promise<Set<string>> {
-  if (climbUuids.length === 0) {
-    return new Set();
-  }
-  const profileRows = await db
-    .select({ instagramUrl: dbSchema.userProfiles.instagramUrl })
-    .from(dbSchema.userProfiles)
-    .where(eq(dbSchema.userProfiles.userId, userId))
-    .limit(1);
-  const igHandle = extractInstagramHandle(profileRows[0]?.instagramUrl ?? null);
-  // createdByUserId is unconditional, so this array is never empty — or()
-  // always gets at least one condition (single-arg or() is valid but don't
-  // let a refactor remove the guaranteed first element).
-  const ownershipConditions = [
-    eq(dbSchema.boardBetaLinks.createdByUserId, userId),
-    ...(tickUuids.length > 0 ? [inArray(dbSchema.boardBetaLinks.tickUuid, tickUuids)] : []),
-    ...(igHandle ? [eq(dbSchema.boardBetaLinks.foreignUsername, igHandle)] : []),
-  ];
-  const betaLinkRows = await db
-    .select({ boardType: dbSchema.boardBetaLinks.boardType, climbUuid: dbSchema.boardBetaLinks.climbUuid })
-    .from(dbSchema.boardBetaLinks)
-    .where(
-      and(
-        inArray(dbSchema.boardBetaLinks.climbUuid, climbUuids),
-        or(...ownershipConditions),
-        betaPrivacyCondition(viewerId),
-      ),
-    );
-  return new Set(betaLinkRows.map((row) => `${row.boardType}:${row.climbUuid}`));
 }
 
 // Shape of a row produced by the userAscentsFeed item mapper. Declared so
@@ -303,6 +262,7 @@ type AscentFeedRow = {
   climbRevision: number | null;
   climbCurrentRevision: number | null;
   hasBetaVideo: boolean;
+  hasTickBetaVideo: boolean;
 };
 
 export const tickQueries = {
@@ -647,6 +607,7 @@ export const tickQueries = {
         statusMode?: string;
         flashOnly?: boolean;
         climbName?: string;
+        climbUuid?: string;
         sortBy?: string;
         sortOrder?: string;
         secondarySortBy?: string;
@@ -863,8 +824,8 @@ export const tickQueries = {
     // helper (ownership mirrors the profile beta shelf), batched per page.
     // The climber's own boards decide which wall each ascent is drawn on, so
     // load them alongside (one query for the whole page).
-    const [climbsWithBeta, ownerBoardsByUserId] = await Promise.all([
-      fetchUserBetaClimbKeys(
+    const [betaPresence, ownerBoardsByUserId] = await Promise.all([
+      fetchUserBetaPresence(
         userId,
         Array.from(new Set(results.map(({ tick }) => tick.climbUuid))),
         results.map(({ tick }) => tick.uuid),
@@ -949,7 +910,8 @@ export const tickQueries = {
           climbRevision: tick.climbRevision,
           // Retired with revision history; null hides an older app's "Earlier version" tag.
           climbCurrentRevision: null,
-          hasBetaVideo: climbsWithBeta.has(`${tick.boardType}:${tick.climbUuid}`),
+          hasBetaVideo: betaPresence.climbKeys.has(`${tick.boardType}:${tick.climbUuid}`),
+          hasTickBetaVideo: betaPresence.tickUuids.has(tick.uuid),
         };
       },
     );
@@ -1078,9 +1040,9 @@ export const tickQueries = {
     const gathered = feeds.flatMap((feed) => feed.items);
 
     // Exact-match the quoted name(s) against the fetched rows — drops ILIKE
-    // substring over-matches and comment-only hits — then de-dupe by climb
-    // (keeping the most recent send, since the feed is recency-sorted) and rank.
-    return matchClimbsToCaption(safeCaption, gathered).slice(0, MAX_SUGGESTIONS);
+    // substring over-matches and comment-only hits. Keep separate ascents of a
+    // climb so the user can attach new beta to an unlinked repeat send.
+    return matchClimbsToCaption(safeCaption, gathered, (ascent) => ascent.uuid).slice(0, MAX_SUGGESTIONS);
   },
 
   /**
@@ -1313,6 +1275,7 @@ export const tickQueries = {
       climbRevision: number | null;
       climbCurrentRevision: number | null;
       hasBetaVideo: boolean;
+      hasTickBetaVideo: boolean;
     };
 
     type GroupedAscent = {
@@ -1342,8 +1305,8 @@ export const tickQueries = {
     // Beta ownership for the page's climbs — same helper + semantics as the
     // flat feed, so a group item and its flat-feed twin can never disagree. The
     // climber's boards decide which wall each ascent is drawn on; same deal.
-    const [climbsWithBeta, ownerBoardsByUserId] = await Promise.all([
-      fetchUserBetaClimbKeys(
+    const [betaPresence, ownerBoardsByUserId] = await Promise.all([
+      fetchUserBetaPresence(
         userId,
         climbUuidsInPage,
         tickRows.map(({ tick }) => tick.uuid),
@@ -1435,7 +1398,8 @@ export const tickQueries = {
         climbRevision: tick.climbRevision,
         // Retired with revision history; null hides an older app's "Earlier version" tag.
         climbCurrentRevision: null,
-        hasBetaVideo: climbsWithBeta.has(`${tick.boardType}:${tick.climbUuid}`),
+        hasBetaVideo: betaPresence.climbKeys.has(`${tick.boardType}:${tick.climbUuid}`),
+        hasTickBetaVideo: betaPresence.tickUuids.has(tick.uuid),
       };
 
       let group = groupMap.get(key);

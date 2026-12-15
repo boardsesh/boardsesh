@@ -641,6 +641,8 @@ export type AscentFeedInput = {
   boardTypes?: InputMaybe<Array<Scalars['String']['input']>>;
   /** Optional climb name search (case-insensitive partial match) */
   climbName?: InputMaybe<Scalars['String']['input']>;
+  /** Optional exact climb UUID filter; aliases resolve to the canonical climb */
+  climbUuid?: InputMaybe<Scalars['String']['input']>;
   /** Leave out ascents of climbs the community has hidden. For surfaces that headline one ascent; the logbook itself keeps them. */
   excludeHiddenClimbs?: InputMaybe<Scalars['Boolean']['input']>;
   /** When true, only include flashes within the selected status mode */
@@ -735,6 +737,8 @@ export type AscentFeedItem = {
    * (following/global activity).
    */
   hasBetaVideo?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether a beta video is attached to this exact ascent. Legacy climb-level links do not occupy it. */
+  hasTickBetaVideo?: Maybe<Scalars['Boolean']['output']>;
   /** Whether this is a benchmark climb */
   isBenchmark: Scalars['Boolean']['output'];
   /** Whether climb was mirrored */
@@ -17192,6 +17196,58 @@ export type ExchangeAppleAdsAttributionMutation = {
   };
 };
 
+export type GetUserAscentsFeedQueryVariables = Exact<{
+  userId: Scalars['ID']['input'];
+  input?: InputMaybe<AscentFeedInput>;
+}>;
+
+export type GetUserAscentsFeedQuery = {
+  __typename?: 'Query';
+  userAscentsFeed: {
+    __typename?: 'AscentFeedResult';
+    totalCount: number;
+    hasMore: boolean;
+    items: Array<{
+      __typename?: 'AscentFeedItem';
+      uuid: string;
+      climbUuid: string;
+      climbName: string;
+      setterUsername?: string | null;
+      boardType: string;
+      boardId?: number | null;
+      boardDisplayName?: string | null;
+      layoutId?: number | null;
+      angle: number;
+      isMirror: boolean;
+      status: TickStatus;
+      attemptCount: number;
+      quality?: number | null;
+      effectiveQuality?: number | null;
+      difficulty?: number | null;
+      difficultyName?: string | null;
+      consensusDifficulty?: number | null;
+      consensusDifficultyName?: string | null;
+      boardseshDifficulty?: number | null;
+      boardseshConfidence?: string | null;
+      qualityAverage?: number | null;
+      isBenchmark: boolean;
+      isNoMatch: boolean;
+      characteristics?: Array<string> | null;
+      comment: string;
+      climbedAt: string;
+      frames?: string | null;
+      hasBetaVideo?: boolean | null;
+      hasTickBetaVideo?: boolean | null;
+      renderBoard?: {
+        __typename?: 'RenderBoardConfig';
+        layoutId: number;
+        sizeId: number;
+        setIds: Array<number>;
+      } | null;
+    }>;
+  };
+};
+
 export type GetBetaLinksQueryVariables = Exact<{
   boardType: Scalars['String']['input'];
   climbUuid: Scalars['String']['input'];
@@ -21638,57 +21694,6 @@ export type DeleteTickMutationVariables = Exact<{
 
 export type DeleteTickMutation = { __typename?: 'Mutation'; deleteTick: boolean };
 
-export type GetUserAscentsFeedQueryVariables = Exact<{
-  userId: Scalars['ID']['input'];
-  input?: InputMaybe<AscentFeedInput>;
-}>;
-
-export type GetUserAscentsFeedQuery = {
-  __typename?: 'Query';
-  userAscentsFeed: {
-    __typename?: 'AscentFeedResult';
-    totalCount: number;
-    hasMore: boolean;
-    items: Array<{
-      __typename?: 'AscentFeedItem';
-      uuid: string;
-      climbUuid: string;
-      climbName: string;
-      setterUsername?: string | null;
-      boardType: string;
-      boardId?: number | null;
-      boardDisplayName?: string | null;
-      layoutId?: number | null;
-      angle: number;
-      isMirror: boolean;
-      status: TickStatus;
-      attemptCount: number;
-      quality?: number | null;
-      effectiveQuality?: number | null;
-      difficulty?: number | null;
-      difficultyName?: string | null;
-      consensusDifficulty?: number | null;
-      consensusDifficultyName?: string | null;
-      boardseshDifficulty?: number | null;
-      boardseshConfidence?: string | null;
-      qualityAverage?: number | null;
-      isBenchmark: boolean;
-      isNoMatch: boolean;
-      characteristics?: Array<string> | null;
-      comment: string;
-      climbedAt: string;
-      frames?: string | null;
-      hasBetaVideo?: boolean | null;
-      renderBoard?: {
-        __typename?: 'RenderBoardConfig';
-        layoutId: number;
-        sizeId: number;
-        setIds: Array<number>;
-      } | null;
-    }>;
-  };
-};
-
 export type GetUserLoggedSettersQueryVariables = Exact<{
   userId: Scalars['ID']['input'];
   input?: InputMaybe<UserLoggedSettersInput>;
@@ -21736,6 +21741,7 @@ export type GetUserAscentCaptionMatchesQuery = {
     climbedAt: string;
     frames?: string | null;
     hasBetaVideo?: boolean | null;
+    hasTickBetaVideo?: boolean | null;
   }>;
 };
 
@@ -21807,6 +21813,7 @@ export type GetUserGroupedAscentsFeedQuery = {
         climbedAt: string;
         frames?: string | null;
         hasBetaVideo?: boolean | null;
+        hasTickBetaVideo?: boolean | null;
         renderBoard?: {
           __typename?: 'RenderBoardConfig';
           layoutId: number;
@@ -23934,6 +23941,106 @@ export const ExchangeAppleAdsAttributionDocument = {
     },
   ],
 } as unknown as DocumentNode<ExchangeAppleAdsAttributionMutation, ExchangeAppleAdsAttributionMutationVariables>;
+export const GetUserAscentsFeedDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetUserAscentsFeed' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'AscentFeedInput' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'userAscentsFeed' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'userId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'items' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'setterUsername' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardDisplayName' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'renderBoard' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'sizeId' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'setIds' } },
+                          ],
+                        },
+                      },
+                      { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'status' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'attemptCount' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'quality' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'effectiveQuality' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'difficultyName' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'consensusDifficulty' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'consensusDifficultyName' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardseshDifficulty' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardseshConfidence' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'qualityAverage' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'isBenchmark' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'isNoMatch' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'characteristics' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'comment' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'climbedAt' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'frames' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'hasBetaVideo' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'hasTickBetaVideo' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'totalCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'hasMore' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetUserAscentsFeedQuery, GetUserAscentsFeedQueryVariables>;
 export const GetBetaLinksDocument = {
   kind: 'Document',
   definitions: [
@@ -35037,105 +35144,6 @@ export const DeleteTickDocument = {
     },
   ],
 } as unknown as DocumentNode<DeleteTickMutation, DeleteTickMutationVariables>;
-export const GetUserAscentsFeedDocument = {
-  kind: 'Document',
-  definitions: [
-    {
-      kind: 'OperationDefinition',
-      operation: 'query',
-      name: { kind: 'Name', value: 'GetUserAscentsFeed' },
-      variableDefinitions: [
-        {
-          kind: 'VariableDefinition',
-          variable: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
-          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
-        },
-        {
-          kind: 'VariableDefinition',
-          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
-          type: { kind: 'NamedType', name: { kind: 'Name', value: 'AscentFeedInput' } },
-        },
-      ],
-      selectionSet: {
-        kind: 'SelectionSet',
-        selections: [
-          {
-            kind: 'Field',
-            name: { kind: 'Name', value: 'userAscentsFeed' },
-            arguments: [
-              {
-                kind: 'Argument',
-                name: { kind: 'Name', value: 'userId' },
-                value: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
-              },
-              {
-                kind: 'Argument',
-                name: { kind: 'Name', value: 'input' },
-                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
-              },
-            ],
-            selectionSet: {
-              kind: 'SelectionSet',
-              selections: [
-                {
-                  kind: 'Field',
-                  name: { kind: 'Name', value: 'items' },
-                  selectionSet: {
-                    kind: 'SelectionSet',
-                    selections: [
-                      { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'setterUsername' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'boardId' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'boardDisplayName' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
-                      {
-                        kind: 'Field',
-                        name: { kind: 'Name', value: 'renderBoard' },
-                        selectionSet: {
-                          kind: 'SelectionSet',
-                          selections: [
-                            { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
-                            { kind: 'Field', name: { kind: 'Name', value: 'sizeId' } },
-                            { kind: 'Field', name: { kind: 'Name', value: 'setIds' } },
-                          ],
-                        },
-                      },
-                      { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'status' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'attemptCount' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'quality' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'effectiveQuality' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'difficultyName' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'consensusDifficulty' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'consensusDifficultyName' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'boardseshDifficulty' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'boardseshConfidence' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'qualityAverage' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'isBenchmark' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'isNoMatch' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'characteristics' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'comment' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'climbedAt' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'frames' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'hasBetaVideo' } },
-                    ],
-                  },
-                },
-                { kind: 'Field', name: { kind: 'Name', value: 'totalCount' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'hasMore' } },
-              ],
-            },
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<GetUserAscentsFeedQuery, GetUserAscentsFeedQueryVariables>;
 export const GetUserLoggedSettersDocument = {
   kind: 'Document',
   definitions: [
@@ -35254,6 +35262,7 @@ export const GetUserAscentCaptionMatchesDocument = {
                 { kind: 'Field', name: { kind: 'Name', value: 'climbedAt' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'frames' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'hasBetaVideo' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'hasTickBetaVideo' } },
               ],
             },
           },
@@ -35385,6 +35394,7 @@ export const GetUserGroupedAscentsFeedDocument = {
                             { kind: 'Field', name: { kind: 'Name', value: 'climbedAt' } },
                             { kind: 'Field', name: { kind: 'Name', value: 'frames' } },
                             { kind: 'Field', name: { kind: 'Name', value: 'hasBetaVideo' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'hasTickBetaVideo' } },
                           ],
                         },
                       },

@@ -1,5 +1,6 @@
 import { formatGrade } from '@boardsesh/play-view';
 import type { BetaLink } from '@boardsesh/shared-schema';
+import { tickTimeMs } from '@boardsesh/profile-stats';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -30,14 +31,28 @@ const clips: BetaLink[] = [0, 1, 2, 3].map((index) => ({
   tick_uuid: null,
   board_id: null,
 }));
-function ShareStory({ onReady, onError }: StoryRenderControls) {
-  const { t } = useTranslation('session');
+function ShareStory({ onReady, onError, repeatAscents = false }: StoryRenderControls & { repeatAscents?: boolean }) {
+  const { t, i18n } = useTranslation('session');
   const [searchText, setSearchText] = useState('');
   const [attached, setAttached] = useState(false);
   const { onDisplayed: markReady, onViewableItemsChanged } = useVisibleArtReadiness(shareAssetId, onReady);
   const ascents = useMemo(
-    () => STORY_ASCENTS.filter((ascent) => ascent.climbName?.toLowerCase().includes(searchText.toLowerCase())),
-    [searchText],
+    () =>
+      (repeatAscents
+        ? [
+            { ...STORY_ASCENTS[0], hasTickBetaVideo: true },
+            {
+              ...STORY_ASCENTS[0],
+              uuid: 'story-repeat',
+              status: 'send' as const,
+              hasTickBetaVideo: false,
+              climbedAt: '2026-10-27T10:30:00Z',
+            },
+            ...STORY_ASCENTS.slice(1),
+          ]
+        : STORY_ASCENTS
+      ).filter((ascent) => ascent.climbName?.toLowerCase().includes(searchText.toLowerCase())),
+    [searchText, repeatAscents],
   );
   const listItems = useMemo(
     () => buildShareBetaListItems({ ascents, suggestions: ascents.slice(0, 1), isSearching: searchText.length > 0 }),
@@ -61,11 +76,17 @@ function ShareStory({ onReady, onError }: StoryRenderControls) {
           boardseshActive={false}
           formatGrade={formatStoryGrade}
           formatGradeByDifficultyId={noDifficultyGrade}
-          relativeTime="2 hours ago"
+          relativeTime={new Date(tickTimeMs(item.ascent.climbedAt)).toLocaleString(i18n.resolvedLanguage, {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+          })}
           thumbnail={
             <View style={{ width: 60, height: 76 }}>
               <StoryBoard
-                climb={STORY_CLIMBS[STORY_ASCENTS.findIndex((ascent) => ascent.uuid === item.ascent.uuid)]}
+                climb={STORY_CLIMBS[STORY_ASCENTS.findIndex((ascent) => ascent.climbUuid === item.ascent.climbUuid)]}
                 onReady={() => markReady(item.ascent.uuid)}
                 onError={onError}
               />
@@ -73,7 +94,7 @@ function ShareStory({ onReady, onError }: StoryRenderControls) {
           }
         />
       ),
-    [activate, markReady, onError, t],
+    [activate, markReady, onError, t, i18n.resolvedLanguage],
   );
   return (
     <ShareBetaView
@@ -149,6 +170,12 @@ const stories: StoryModule = {
       layout: 'fullscreen',
       readiness: 'explicit',
       render: (controls) => <ShareStory {...controls} />,
+    },
+    repeatAscents: {
+      name: 'Different beta videos on repeat ascents',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: (controls) => <ShareStory {...controls} repeatAscents />,
     },
     signedOut: { name: 'Shared beta while signed out', layout: 'fullscreen', render: () => <SignedOutShareStory /> },
     shelf: { name: 'Recent beta clips', layout: 'fullscreen', render: () => <ShelfStory /> },

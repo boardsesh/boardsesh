@@ -20,6 +20,15 @@ describe('publication audience', () => {
     const { result } = renderHook(() => usePublicationAudience('tick-a'));
     expect(result.current.publication).toEqual({ audience: 'followers', privacyRevision: 4 });
   });
+  it('preserves a pasted beta draft audience and its original consent revision', () => {
+    const { result } = renderHook(() =>
+      usePublicationAudience('beta-link', true, undefined, { audience: 'public', privacyRevision: 3 }),
+    );
+    expect(result.current.publication).toEqual({ audience: 'public', privacyRevision: 3 });
+    expect(result.current.revisionChanged).toBe(true);
+    act(() => result.current.chooseAudience('followers'));
+    expect(result.current.publication).toEqual({ audience: 'followers', privacyRevision: 4 });
+  });
   it('retains the chosen revision so another-device privacy changes cannot republish stale public drafts', () => {
     const { result, rerender } = renderHook(() => usePublicationAudience('tick-a'));
     act(() => result.current.chooseAudience('public'));

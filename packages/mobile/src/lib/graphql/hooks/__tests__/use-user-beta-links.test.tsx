@@ -3,55 +3,21 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { GET_USER_BETA_LINKS, type RecentBetaLinkGqlRow } from '@boardsesh/graphql/operations/beta-links';
 
-// useUserBetaLinks is a manual offset-paged store (not React Query): it dedupes
-// + video-filters across pages, advances the DB offset by the requested page
-// size, and uses a generation counter so a request still in flight when the
-// user changes can't write stale data. The dedupe/filter helpers (mapBetaLink,
-// isBetaVideoUrl, betaLinkIdentity) run for real against real beta URLs.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { useUserBetaLinks } from '../use-user-beta-links';
 
-const requestMock = vi.fn();
-vi.mock('../../client', () => ({
-  getHttpClient: () => ({ request: requestMock }),
+const { requestMock, viewer } = vi.hoisted(() => ({
+  requestMock: vi.fn(),
+  viewer: { userId: 'viewer-1' as string | undefined, isLoading: false },
 }));
+vi.mock('../../client', () => ({ getHttpClient: () => ({ request: requestMock }) }));
+vi.mock('../../../../hooks/use-current-user-id', () => ({ useStoredUserId: () => viewer }));
 
-// The hooks barrel transitively pulls in react-native / expo-router via sibling
-// hooks. useUserBetaLinks touches none of them, so stub the heavy re-exports so
-// the barrel parses under the node/jsdom transform (mirrors use-recent-beta-links).
-vi.mock('react-native', () => ({}));
-// The barrel reaches the sync adapter; pagination does not use native credentials.
-vi.mock('../../../auth-store', () => ({
-  getAuthToken: async () => null,
-  captureAuthCredentialGeneration: () => 1,
-  isAuthCredentialGenerationCurrent: () => true,
-}));
-vi.mock('../use-infinite-search-climbs', () => ({ useInfiniteSearchClimbs: vi.fn() }));
-vi.mock('../use-similar-climbs', () => ({ useSimilarClimbs: vi.fn() }));
-vi.mock('../use-beta-link-preview', () => ({ useBetaLinkPreview: vi.fn() }));
-vi.mock('../use-mobile-climb-actions-data', () => ({ useMobileClimbActionsData: vi.fn() }));
-vi.mock('../use-you-data', () => ({
-  useAllBoardsTicks: vi.fn(),
-  useUserProfileStats: vi.fn(),
-  useUserClimbPercentile: vi.fn(),
-  useUserAscentsFeed: vi.fn(),
-  useSessionGroupedFeed: vi.fn(),
-}));
-vi.mock('../use-you-profile-data', () => ({ useYouProfileData: vi.fn() }));
-vi.mock('../use-social', () => ({
-  useVote: vi.fn(),
-  useBulkVoteSummaries: vi.fn(),
-  useComments: vi.fn(),
-  useAddComment: vi.fn(),
-}));
-vi.mock('../use-session-detail', () => ({ useSessionDetail: vi.fn(), useSessionPreview: vi.fn() }));
-vi.mock('../use-delete-account', () => ({ useDeleteAccountInfo: vi.fn(), useDeleteAccount: vi.fn() }));
-vi.mock('../use-integrations', () => ({
-  useIntegrationStatuses: vi.fn(),
-  useDisconnectIntegration: vi.fn(),
-  useSetIntegrationAutoSync: vi.fn(),
-  useSyncSessionToIntegration: vi.fn(),
-}));
-
-import { useUserBetaLinks } from '../index';
+let queryClient: QueryClient;
+function wrapper({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+}
 
 // Real beta video URLs that pass isBetaVideoUrl.
 const IG_REEL_1 = 'https://www.instagram.com/reel/CAbCdEfGhIj/';
@@ -80,10 +46,13 @@ function makeRow(climbUuid: string, link: string): RecentBetaLinkGqlRow {
 
 beforeEach(() => {
   requestMock.mockReset();
+  viewer.userId = 'viewer-1';
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
 afterEach(() => {
+  queryClient.clear();
   vi.restoreAllMocks();
 });
 
@@ -91,10 +60,15 @@ describe('useUserBetaLinks', () => {
   it('fetches page 0 for the user and exposes the video links', async () => {
     requestMock.mockResolvedValueOnce({ userBetaLinks: [makeRow('c1', IG_REEL_1), makeRow('c2', IG_REEL_2)] });
 
-    const { result } = renderHook(() => useUserBetaLinks('user-1', 2));
+    const { result } = renderHook(() => useUserBetaLinks('user-1', 2), { wrapper });
 
     await waitFor(() => expect(result.current.videos).toHaveLength(2));
-    expect(requestMock).toHaveBeenCalledWith(GET_USER_BETA_LINKS, { userId: 'user-1', limit: 2, offset: 0 });
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        document: GET_USER_BETA_LINKS,
+        variables: { userId: 'user-1', limit: 2, offset: 0 },
+      }),
+    );
     expect(result.current.videos.map((video) => video.betaLink.link)).toEqual([IG_REEL_1, IG_REEL_2]);
     // A full page back (2 rows === pageSize) means there may be more.
     expect(result.current.hasMore).toBe(true);
@@ -105,7 +79,7 @@ describe('useUserBetaLinks', () => {
       userBetaLinks: [makeRow('c1', IG_REEL_1), makeRow('c2', NON_VIDEO_URL), makeRow('c3', TIKTOK_VIDEO)],
     });
 
-    const { result } = renderHook(() => useUserBetaLinks('user-1', 10));
+    const { result } = renderHook(() => useUserBetaLinks('user-1', 10), { wrapper });
 
     await waitFor(() => expect(result.current.videos).toHaveLength(2));
     expect(result.current.videos.map((video) => video.betaLink.link)).toEqual([IG_REEL_1, TIKTOK_VIDEO]);
@@ -119,21 +93,26 @@ describe('useUserBetaLinks', () => {
       // Page 1 repeats IG_REEL_2 (a boundary dup) and adds a new video.
       .mockResolvedValueOnce({ userBetaLinks: [makeRow('c2', IG_REEL_2), makeRow('c3', TIKTOK_VIDEO)] });
 
-    const { result } = renderHook(() => useUserBetaLinks('user-1', 2));
+    const { result } = renderHook(() => useUserBetaLinks('user-1', 2), { wrapper });
 
     await waitFor(() => expect(result.current.videos).toHaveLength(2));
 
     act(() => result.current.loadMore());
 
     await waitFor(() => expect(result.current.videos).toHaveLength(3));
-    expect(requestMock).toHaveBeenLastCalledWith(GET_USER_BETA_LINKS, { userId: 'user-1', limit: 2, offset: 2 });
+    expect(requestMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        document: GET_USER_BETA_LINKS,
+        variables: { userId: 'user-1', limit: 2, offset: 2 },
+      }),
+    );
     expect(result.current.videos.map((video) => video.betaLink.link)).toEqual([IG_REEL_1, IG_REEL_2, TIKTOK_VIDEO]);
   });
 
   it('surfaces an error, then refetch clears it and reloads', async () => {
     requestMock.mockRejectedValueOnce(new Error('boom'));
 
-    const { result } = renderHook(() => useUserBetaLinks('user-1', 2));
+    const { result } = renderHook(() => useUserBetaLinks('user-1', 2), { wrapper });
 
     await waitFor(() => expect(result.current.hasError).toBe(true));
     expect(result.current.videos).toHaveLength(0);
@@ -158,6 +137,7 @@ describe('useUserBetaLinks', () => {
 
     const { result, rerender } = renderHook(({ id }) => useUserBetaLinks(id, 2), {
       initialProps: { id: 'user-A' },
+      wrapper,
     });
 
     // Navigate to user-B while user-A's first page is still in flight.
@@ -179,10 +159,79 @@ describe('useUserBetaLinks', () => {
   });
 
   it('does not fetch without a userId', async () => {
-    const { result } = renderHook(() => useUserBetaLinks(null, 2));
+    const { result } = renderHook(() => useUserBetaLinks(null, 2), { wrapper });
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(requestMock).not.toHaveBeenCalled();
     expect(result.current.videos).toHaveLength(0);
+  });
+
+  it('retains the viewer in the cache scope when switching accounts', async () => {
+    requestMock.mockResolvedValueOnce({ userBetaLinks: [makeRow('c1', IG_REEL_1)] });
+    const { result, rerender } = renderHook(() => useUserBetaLinks('profile-one', 2), { wrapper });
+    await waitFor(() => expect(result.current.videos).toHaveLength(1));
+
+    viewer.userId = 'viewer-2';
+    requestMock.mockResolvedValueOnce({ userBetaLinks: [] });
+    rerender();
+
+    expect(result.current.videos).toHaveLength(0);
+    await waitFor(() => expect(requestMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.videos).toHaveLength(0);
+  });
+
+  it('does not fetch or show cached videos while disabled', async () => {
+    requestMock.mockResolvedValueOnce({ userBetaLinks: [makeRow('c1', IG_REEL_1)] });
+    const { result, rerender } = renderHook(({ enabled }) => useUserBetaLinks('user-1', 2, enabled), {
+      wrapper,
+      initialProps: { enabled: true },
+    });
+    await waitFor(() => expect(result.current.videos).toHaveLength(1));
+
+    rerender({ enabled: false });
+    act(() => {
+      result.current.loadMore();
+      result.current.refetch();
+    });
+
+    expect(result.current.videos).toHaveLength(0);
+    expect(result.current.isLoading).toBe(false);
+    expect(requestMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('requests only one page when end-reach fires twice before rendering', async () => {
+    requestMock.mockResolvedValueOnce({ userBetaLinks: [makeRow('c1', IG_REEL_1), makeRow('c2', IG_REEL_2)] });
+    const { result } = renderHook(() => useUserBetaLinks('user-1', 2), { wrapper });
+    await waitFor(() => expect(result.current.videos).toHaveLength(2));
+    requestMock.mockResolvedValueOnce({ userBetaLinks: [makeRow('c3', TIKTOK_VIDEO)] });
+
+    act(() => {
+      result.current.loadMore();
+      result.current.loadMore();
+    });
+
+    await waitFor(() => expect(result.current.videos).toHaveLength(3));
+    expect(requestMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('resets loaded pages on manual refresh instead of skipping the first page', async () => {
+    requestMock
+      .mockResolvedValueOnce({ userBetaLinks: [makeRow('c1', IG_REEL_1)] })
+      .mockResolvedValueOnce({ userBetaLinks: [makeRow('c2', IG_REEL_2)] });
+    const { result } = renderHook(() => useUserBetaLinks('user-1', 1), { wrapper });
+    await waitFor(() => expect(result.current.videos).toHaveLength(1));
+    act(() => result.current.loadMore());
+    await waitFor(() => expect(result.current.videos).toHaveLength(2));
+    requestMock.mockResolvedValueOnce({ userBetaLinks: [makeRow('c3', TIKTOK_VIDEO)] });
+
+    act(() => result.current.refetch());
+
+    await waitFor(() => expect(result.current.videos.map((video) => video.betaLink.link)).toEqual([TIKTOK_VIDEO]));
+    expect(requestMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        variables: { userId: 'user-1', limit: 1, offset: 0 },
+      }),
+    );
   });
 });

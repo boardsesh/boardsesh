@@ -217,6 +217,7 @@ export const AscentFeedInputSchema = z.object({
   statusMode: z.enum(['both', 'send', 'attempt']).optional(),
   flashOnly: z.boolean().optional(),
   climbName: z.string().max(200).optional(),
+  climbUuid: ExternalUUIDSchema.optional(),
   sortBy: z
     .enum([
       'recent',

@@ -120,7 +120,7 @@ export const ShareBetaAscentRowView = memo(function ShareBetaAscentRowView({
 
   const wallLabel = ascent.boardDisplayName ?? getLayoutDisplayName(ascent.boardType, ascent.layoutId);
   const wallAngleLabel = `${wallLabel} ${ascent.angle}°`;
-  const hasBetaVideo = ascent.hasBetaVideo === true;
+  const hasBetaVideo = ascent.hasTickBetaVideo === true;
 
   // One a11y element per row: the thumbnail subtree is hidden below, so VoiceOver
   // reads this composed sentence and nothing else.
@@ -146,7 +146,9 @@ export const ShareBetaAscentRowView = memo(function ShareBetaAscentRowView({
   ]
     .filter((part): part is string => !!part)
     .join(', ');
-  const accessibilityLabel = t('session:mobile.betaVideos.shareAscentLabel', { details: accessibilityDetails });
+  const accessibilityLabel = hasBetaVideo
+    ? t('session:mobile.betaVideos.logNewAscentFor', { name: accessibilityDetails })
+    : t('session:mobile.betaVideos.shareAscentLabel', { details: accessibilityDetails });
 
   // FlashList recycles this component onto another ascent. Read the ascent, the
   // section and the host callback from refs so one dep-free press handler can
@@ -211,8 +213,16 @@ export const ShareBetaAscentRowView = memo(function ShareBetaAscentRowView({
             </Text>
           </View>
           <Text variant="caption1" color={systemColors.secondaryLabel} numberOfLines={1}>
-            {`${wallAngleLabel} · ${relativeTime}`}
+            {wallAngleLabel}
           </Text>
+          <Text variant="caption1" color={systemColors.secondaryLabel}>
+            {relativeTime}
+          </Text>
+          {hasBetaVideo ? (
+            <Text variant="caption1" color={systemColors.secondaryLabel}>
+              {t('session:mobile.betaVideos.betaAttached')} · {t('session:mobile.betaVideos.logNewAscent')}
+            </Text>
+          ) : null}
         </View>
 
         {gradeLabel || hasBetaVideo ? (

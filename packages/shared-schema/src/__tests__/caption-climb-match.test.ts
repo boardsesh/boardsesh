@@ -68,6 +68,17 @@ describe('matchClimbsToCaption', () => {
     expect(result).toHaveLength(1);
   });
 
+  it('preserves separate ascents when given an ascent identity key', () => {
+    const firstAscent = { ...makeClimb('Purple Nurple', 'pn-1'), uuid: 'tick-1' };
+    const repeatAscent = { ...makeClimb('Purple Nurple', 'pn-1'), uuid: 'tick-2' };
+    const result = matchClimbsToCaption(
+      '"Purple Nurple" again',
+      [firstAscent, repeatAscent, firstAscent],
+      (ascent) => ascent.uuid,
+    );
+    expect(result.map((ascent) => ascent.uuid)).toEqual(['tick-1', 'tick-2']);
+  });
+
   it('returns nothing for an empty or quote-less caption', () => {
     const climbs = [makeClimb('Purple Nurple')];
     expect(matchClimbsToCaption('', climbs)).toEqual([]);

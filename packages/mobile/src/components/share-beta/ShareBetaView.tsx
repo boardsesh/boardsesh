@@ -1,6 +1,6 @@
 import { FlashList, type FlashListProps } from '@shopify/flash-list';
 import { Image } from 'expo-image';
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,7 +10,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { AccessibleTextInput as TextInput } from '../AccessibleTextInput';
 import { ActivityIndicator } from '../ActivityIndicator';
-import { ChromeIconButton, useChromeIconButtonSize } from '../ChromeIconButton';
+import { Button } from '../Button';
 import { Icon } from '../Icon';
 import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
@@ -33,6 +33,11 @@ export function ShareBetaView({
   handleEndReached,
   isSearching,
   onViewableItemsChanged,
+  onLogNewAscent,
+  onShowAllAngles,
+  audiencePicker,
+  hasError,
+  onRetry,
 }: {
   isAuthenticated: boolean;
   onSignIn: () => void;
@@ -52,14 +57,17 @@ export function ShareBetaView({
   renderItem: FlashListProps<ShareBetaListItem>['renderItem'];
   handleEndReached: () => void;
   isSearching: boolean;
+  onLogNewAscent?: () => void;
+  onShowAllAngles?: () => void;
+  audiencePicker?: ReactNode;
+  hasError?: boolean;
+  onRetry?: () => void;
 }) {
   const styles = useTypographyStyles(createStyles);
   const { t } = useTranslation('session');
   const { systemColors, brandColors } = useTheme();
   const insets = useSafeAreaInsets();
   const listContentStyle = useMemo(() => ({ paddingBottom: insets.bottom + spacing[6] }), [insets.bottom]);
-  // The empty flank matches the close button, so the title stays centred.
-  const closeButtonSize = useChromeIconButtonSize();
 
   const containerStyle = [styles.container, { backgroundColor: systemColors.background, paddingTop: insets.top }];
 
@@ -84,16 +92,13 @@ export function ShareBetaView({
 
   return (
     <View style={containerStyle}>
-      <View style={styles.header}>
-        <ChromeIconButton
-          testID="share-beta-close"
-          icon="close"
-          onPress={onClose}
-          accessibilityLabel={t('mobile.betaVideos.shareClose')}
-        />
-        <Text variant="headline">{t('mobile.betaVideos.shareTargetTitle')}</Text>
-        <View style={{ width: closeButtonSize, height: closeButtonSize }} />
-      </View>
+      <SheetTopBar
+        title={t('mobile.betaVideos.shareTargetTitle')}
+        leading={{ kind: 'close', onPress: onClose, accessibilityLabel: t('mobile.betaVideos.shareClose') }}
+        trailing={
+          hasError && onRetry ? { kind: 'forward', label: t('mobile.betaVideos.retry'), onPress: onRetry } : undefined
+        }
+      />
 
       <View style={[styles.linkCard, { backgroundColor: systemColors.secondaryBackground }]}>
         {thumbnail ? (
@@ -125,6 +130,23 @@ export function ShareBetaView({
       <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.prompt}>
         {t('mobile.betaVideos.shareTargetPrompt')}
       </Text>
+      <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.rule}>
+        {t('mobile.betaVideos.ascentRule')}
+      </Text>
+      <View style={styles.controls}>
+        {audiencePicker}
+        {onShowAllAngles ? (
+          <Button title={t('mobile.betaVideos.showAllAngles')} variant="text" onPress={onShowAllAngles} />
+        ) : null}
+        {onLogNewAscent ? (
+          <Button
+            title={t('mobile.betaVideos.logNewAscent')}
+            variant="tonal"
+            onPress={onLogNewAscent}
+            disabled={attaching}
+          />
+        ) : null}
+      </View>
 
       <TextInput
         value={searchText}
@@ -147,11 +169,17 @@ export function ShareBetaView({
       )}
 
       <View style={styles.listWrapper} pointerEvents={attaching ? 'none' : 'auto'}>
-        {loading ? (
+        {hasError ? (
+          <View style={styles.centered}>
+            <Text variant="subheadline">{t('mobile.betaVideos.ascentsLoadError')}</Text>
+          </View>
+        ) : null}
+        {!hasError && loading ? (
           <View style={styles.centered}>
             <ActivityIndicator size="large" />
           </View>
-        ) : (
+        ) : null}
+        {!hasError && !loading ? (
           <FlashList
             data={listItems}
             renderItem={renderItem}
@@ -181,7 +209,7 @@ export function ShareBetaView({
               </View>
             }
           />
-        )}
+        ) : null}
       </View>
 
       {attaching && (
@@ -221,6 +249,8 @@ const createStyles = (textStyles: TypographyScale) =>
       fontWeight: '600',
     },
     prompt: { paddingHorizontal: spacing[4], marginTop: spacing[4], marginBottom: spacing[2] },
+    rule: { paddingHorizontal: spacing[4], marginBottom: spacing[2] },
+    controls: { paddingHorizontal: spacing[4], gap: spacing[2], marginBottom: spacing[2] },
     input: {
       marginHorizontal: spacing[4],
       borderWidth: StyleSheet.hairlineWidth,

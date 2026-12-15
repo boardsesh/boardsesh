@@ -145,7 +145,14 @@ describe('ShareTargetProvider', () => {
     renderProvider();
 
     await waitFor(() => {
-      expect(setParamsMock).toHaveBeenCalledWith({ link: INSTAGRAM_LINK });
+      expect(setParamsMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          link: INSTAGRAM_LINK,
+          climbUuid: undefined,
+          audience: undefined,
+          credentialScope: undefined,
+        }),
+      );
     });
     // No second modal pushed — the open one is reused.
     expect(navigateMock).not.toHaveBeenCalled();
@@ -200,7 +207,14 @@ describe('ShareTargetProvider', () => {
     renderProvider();
 
     await waitFor(() => {
-      expect(setParamsMock).toHaveBeenCalledWith({ link: INSTAGRAM_LINK });
+      expect(setParamsMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          link: INSTAGRAM_LINK,
+          climbUuid: undefined,
+          audience: undefined,
+          credentialScope: undefined,
+        }),
+      );
     });
     expect(navigateMock).not.toHaveBeenCalled();
     expect(storage.has(PENDING_SHARE_KEY)).toBe(false);

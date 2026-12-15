@@ -10,6 +10,10 @@ import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const analytics = vi.hoisted(() => ({ track: vi.fn() }));
+const router = vi.hoisted(() => ({ navigate: vi.fn() }));
+const credential = vi.hoisted(() => ({ generation: 0 }));
+vi.mock('expo-router', () => ({ useRouter: () => router }));
+vi.mock('../../lib/privacy/privacy-cache', () => ({ getCredentialGeneration: () => credential.generation }));
 
 // The attach mutation. `mutate` synchronously invokes the success callback so
 // the component's onSuccess (where the analytics fire) runs inline in the test.
@@ -25,6 +29,7 @@ const attach = vi.hoisted(() => ({
 // are <Button>s, which we mock out below).
 const captured = vi.hoisted(() => ({
   onChangeText: null as ((text: string) => void) | null,
+  onFullyDismissed: null as (() => void) | null,
   buttons: {} as Record<string, (() => Promise<void>) | undefined>,
 }));
 
@@ -57,8 +62,18 @@ vi.mock('expo-haptics', () => ({
 }));
 vi.mock('../ModalSheet', () => ({
   // Render both slots: the submit lives in the `header` top bar.
-  ModalSheet: ({ children, header }: { children?: ReactNode; header?: ReactNode }) =>
-    createElement('div', null, header, children),
+  ModalSheet: ({
+    children,
+    header,
+    onFullyDismissed,
+  }: {
+    children?: ReactNode;
+    header?: ReactNode;
+    onFullyDismissed?: () => void;
+  }) => {
+    captured.onFullyDismissed = onFullyDismissed ?? null;
+    return createElement('div', null, header, children);
+  },
 }));
 vi.mock('../SheetTopBar', async () => (await import('../../test/sheet-top-bar-stub')).sheetTopBarModule);
 vi.mock('../sheet-scroll-into-view', () => ({ useSheetScrollIntoView: () => null }));
@@ -97,6 +112,8 @@ const CLIMB = {
 
 beforeEach(() => {
   analytics.track.mockClear();
+  router.navigate.mockClear();
+  credential.generation = 0;
   attach.mutate.mockClear();
   attach.isPending = false;
   clipboard.setStringAsync.mockClear();
@@ -129,47 +146,38 @@ function typeAndSubmit(url: string) {
 }
 
 describe('AddBetaVideoSheet attach analytics', () => {
-  it('fires "Beta Video Added" with platform "TikTok" on a successful submit', () => {
+  it('waits for sheet dismissal before opening the scoped ascent picker', () => {
     renderSheet();
     typeAndSubmit('https://www.tiktok.com/@user/video/123');
-
-    expect(attach.mutate).toHaveBeenCalledTimes(1);
-    expect(analytics.track).toHaveBeenCalledWith('Beta Video Added', {
-      boardType: 'kilter',
-      climbUuid: 'climb-1',
-      platform: 'TikTok',
+    expect(attach.mutate).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+    act(() => captured.onFullyDismissed?.());
+    expect(router.navigate).toHaveBeenCalledWith({
+      pathname: '/share-beta',
+      params: expect.objectContaining({
+        boardType: 'kilter',
+        climbUuid: 'climb-1',
+        climbName: 'Test Climb',
+        angle: '40',
+        link: 'https://www.tiktok.com/@user/video/123',
+      }),
     });
+    expect(analytics.track).not.toHaveBeenCalledWith('Beta Video Added', expect.anything());
   });
 
-  it('classifies an Instagram URL as platform "Instagram"', () => {
-    renderSheet();
-    typeAndSubmit('https://www.instagram.com/reel/abc/');
-
-    expect(analytics.track).toHaveBeenCalledWith('Beta Video Added', {
-      boardType: 'kilter',
-      climbUuid: 'climb-1',
-      platform: 'Instagram',
-    });
-  });
-
-  it('does not fire for an invalid (non-beta) URL', () => {
+  it('does not hand off an invalid URL', () => {
     renderSheet();
     typeAndSubmit('not a url');
-
-    expect(attach.mutate).not.toHaveBeenCalled();
-    expect(analytics.track).not.toHaveBeenCalled();
+    act(() => captured.onFullyDismissed?.());
+    expect(router.navigate).not.toHaveBeenCalled();
   });
 
-  it('keeps a failed link editable and displays the error until retry', () => {
-    attach.mutate.mockImplementationOnce((_variables, callbacks) => callbacks.onError?.(new Error('offline')));
-    const screen = renderSheet();
+  it('discards a delayed handoff after the account changes', () => {
+    renderSheet();
     typeAndSubmit('https://www.instagram.com/reel/ABC123/');
-    expect(screen.getByText('mobile.betaVideos.attachError')).toBeTruthy();
-    expect(analytics.track).not.toHaveBeenCalled();
-    act(() => captured.onChangeText?.('https://www.instagram.com/reel/XYZ456/'));
-    expect(screen.queryByText('mobile.betaVideos.attachError')).toBeNull();
-    typeAndSubmit('https://www.instagram.com/reel/XYZ456/');
-    expect(attach.mutate).toHaveBeenCalledTimes(2);
+    credential.generation += 1;
+    act(() => captured.onFullyDismissed?.());
+    expect(router.navigate).not.toHaveBeenCalled();
   });
 
   // Regression guard for the decoupled copy/open flow: "Open Instagram" must copy

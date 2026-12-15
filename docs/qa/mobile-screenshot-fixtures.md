@@ -192,6 +192,15 @@ answers `null` on every tick, which is what those screens rendered when recorded
 A recording that already carries the field, a tick level without it, and every
 other document change still fail the drift check.
 
+The pinned `GetUserAscentsFeed` and `GetUserGroupedAscentsFeed` recordings also
+predate exact per-ascent beta availability. Replay accepts only `hasTickBetaVideo`
+added straight after every `hasBetaVideo` selection and answers `null` (unknown),
+never a guessed boolean. The older climb-wide badge cannot establish whether a
+particular ascent already has a video. This adapter composes with the nullable
+`characteristics` adapter above without changing fixture bytes or hashes. Existing
+per-ascent values, partial selections, aliases and other document changes remain
+drift failures. The beta attachment picker is outside the recorded capture flows.
+
 Presence recordings also accept the exact addition of the optional `boardUuid`
 declaration and argument, with unchanged response selections. Replay still requires
 an exact variables hash: a request presenting a UUID needs its own recording and
