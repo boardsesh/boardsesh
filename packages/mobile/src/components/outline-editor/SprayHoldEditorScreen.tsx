@@ -3354,7 +3354,7 @@ function SprayHoldEditorSession({
         if (focusedHold && canEdit && (tool === 'edit' || tool === 'add')) {
           return (
             <SprayResizeHandle
-              key={gestureEpoch}
+              key={`resize-${gestureEpoch}`}
               scaleSV={context.scaleSV}
               translateXSV={context.translateXSV}
               translateYSV={context.translateYSV}
