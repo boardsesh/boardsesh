@@ -2612,6 +2612,20 @@
       "when": 1797313614122,
       "tag": "0372_year_recap_push",
       "breakpoints": true
+    },
+    {
+      "idx": 373,
+      "version": "7",
+      "when": 1797320527320,
+      "tag": "0373_tick_edited_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 374,
+      "version": "7",
+      "when": 1797320549418,
+      "tag": "0374_tick_edited_at_trigger",
+      "breakpoints": true
     }
   ]
 }
