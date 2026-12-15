@@ -1,29 +1,12 @@
 import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
+import { effectiveDifficulty, effectiveDifficultyName, parseTickTimeLocal } from './tick-fields';
 import type { AscentFeedInput } from './to-ascent-feed-input';
-
-dayjs.extend(utc);
-
-/**
- * `boardsesh_ticks.climbed_at` is a naive `timestamp` column serialized with no
- * `Z` suffix; parsing it as local time would shift day buckets by the device's
- * UTC offset. Parse as UTC, then convert to local — the same recovery
- * `@boardsesh/profile-stats`' `parseTickTime` does. Duplicated here (3 lines)
- * rather than importing it so this package doesn't take profile-stats' whole
- * transitive dependency surface for one date wrapper; if the tick timestamp
- * format ever changes, update both.
- */
-function parseTickTimeLocal(climbedAt: string) {
-  if (!climbedAt) {
-    throw new TypeError('day bucketing requires a non-empty timestamp string');
-  }
-  return dayjs.utc(climbedAt).local();
-}
 
 /**
  * Day-divider derivation for the logbook list. The logbook renders date anchors
- * (NOT session cards — sessions are the Sessions tab's job) above runs of
- * same-day ascents, but only when the feed is date-ordered: grouping a
+ * above runs of same-day ascents (`session-rows.ts` replaces them with session
+ * headers when the `logbook-sessions` flag is on, and this path stays the
+ * flag-off fallback), but only when the feed is date-ordered: grouping a
  * hardest-first list by day would be noise. Pure and platform-free so web can
  * reuse it and the edge cases (page-boundary days, duplicate rows from offset
  * pagination, midnight) stay unit-testable.
@@ -147,20 +130,6 @@ export function describeLogbookDay(dayStartMs: number, now: number): LogbookDayD
     return { kind: 'thisYear' };
   }
   return { kind: 'older' };
-}
-
-function effectiveDifficulty(item: LogbookDayItem): number | null {
-  return item.difficulty ?? item.consensusDifficulty ?? null;
-}
-
-function effectiveDifficultyName(item: LogbookDayItem): string | null {
-  if (item.difficulty != null) {
-    return item.difficultyName ?? null;
-  }
-  if (item.consensusDifficulty != null) {
-    return item.consensusDifficultyName ?? null;
-  }
-  return null;
 }
 
 function statsForRun(run: readonly LogbookDayItem[]): LogbookDayStats {

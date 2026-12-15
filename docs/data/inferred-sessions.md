@@ -246,8 +246,8 @@ such signature, and the repair leaves them alone.
 The order is:
 
 1. Deploy 0373 and 0374.
-2. Run the edited_at repair, a separate reviewed script whose runbook goes in
-   [inferred-sessions-backfill.md](inferred-sessions-backfill.md).
+2. Run the edited_at repair
+   ([runbook](inferred-sessions-backfill.md#repairing-frozen-edit-guards)).
 3. Only then resume the historical backfill or enable reconciliation in the importers.
    Every tick either one regroups before the repair carries the false edit time forward.
 
@@ -301,3 +301,4 @@ by accident while editing that CTE chain.
 - `packages/db/src/schema/app/sessions.ts` — `sessionOriginEnum`, `anchor_tick_id`
 - `packages/backend/src/graphql/resolvers/social/session-feed.ts` — the read path
 - `docs/data/inferred-sessions-backfill.md` — the manual backfill and its recovery steps
+- [Logbook sessions](../product/logbook-sessions.md) — session ids and per-page summaries on the ascent feeds

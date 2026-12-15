@@ -54,6 +54,20 @@ describe('year recap adapter', () => {
     expect(toYearRecapTopSendCards(kept as ProfileSummaryData)).toEqual([]);
   });
 
+  it('reads a year from a server before the top board as one without it', () => {
+    const data = yearData(2026);
+    const recap = data.yearRecap?.recap;
+    if (!recap) {
+      throw new Error('expected a ready year');
+    }
+    expect(recap.topBoard).not.toBeNull();
+    const { topBoard: _topBoard, ...older } = recap;
+    const kept = { ...data, yearRecap: { ...data.yearRecap, recap: older } } as ProfileSummaryData;
+
+    const read = toProfileSummary(kept, 'self').yearRecap;
+    expect(read?.status === 'ready' ? read.recap.topBoard : 'not ready').toBeNull();
+  });
+
   it('turns the top climbs into cards, a plain tile where the server joined no art', () => {
     const data = yearData(2026);
     const cards = toYearRecapTopSendCards(data);

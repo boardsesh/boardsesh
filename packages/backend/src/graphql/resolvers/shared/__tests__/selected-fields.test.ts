@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vite-plus/test';
 import { Kind, parse, type FieldNode, type FragmentDefinitionNode, type GraphQLResolveInfo } from 'graphql';
-import { selectedFieldNames, isFieldSelected } from '../selected-fields';
+import { selectedFieldNames, selectedFieldNamesAt, isFieldSelected } from '../selected-fields';
 
 /** Resolve info for the first root field of `query`, with its named fragments. */
 function resolveInfoFor(query: string): GraphQLResolveInfo {
@@ -44,5 +44,22 @@ describe('selectedFieldNames', () => {
     expect(isFieldSelected(selected, 'effectiveQuality')).toBe(true);
     expect(isFieldSelected(selected, 'boardseshDifficulty')).toBe(true);
     expect(isFieldSelected(selected, 'boardseshConfidence')).toBe(false);
+  });
+});
+
+describe('selectedFieldNamesAt', () => {
+  it('reads the fields on nested objects through fragments', () => {
+    const info = resolveInfoFor(`
+      query Q { userGroupedAscentsFeed(userId: "u") { groups { key ...Items } } }
+      fragment Items on GroupedAscentFeedItem { items { uuid ... on AscentFeedItem { sessionId } } }
+    `);
+    expect([...(selectedFieldNamesAt(info, ['groups', 'items']) ?? [])].sort()).toEqual(['sessionId', 'uuid']);
+    expect(selectedFieldNamesAt(info, ['groups'])?.has('key')).toBe(true);
+  });
+
+  it('returns an empty set for an unselected path and null without resolve info', () => {
+    const info = resolveInfoFor('{ userAscentsFeed(userId: "u") { totalCount } }');
+    expect(selectedFieldNamesAt(info, ['items'])?.size).toBe(0);
+    expect(selectedFieldNamesAt(undefined, ['items'])).toBeNull();
   });
 });

@@ -43,6 +43,6 @@ describe('Wall display layout', () => {
     const screens = Array.from(container.querySelectorAll('[data-screen]')).map((screen) =>
       screen.getAttribute('data-screen'),
     );
-    expect(screens).toEqual(['index', 'settings']);
+    expect(screens).toEqual(['index', 'settings', 'session/[sessionId]']);
   });
 });
