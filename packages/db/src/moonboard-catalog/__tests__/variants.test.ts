@@ -15,6 +15,7 @@ import {
   OWNED,
   THIRD,
   TWIN,
+  TWIN_ID,
   VARIANT_ID,
   aliasFor,
   busyVariant,
@@ -60,7 +61,7 @@ void test('a rerun after the aliases landed still treats the problem as a varian
 });
 
 void test('the twin in the same file keeps its own name and stats, even against a busier variant', () => {
-  const twinProblem = problem({ id: 810000, name: 'Twin', configurations: [variant().configurations![0]] });
+  const twinProblem = problem({ id: TWIN_ID, name: 'Twin', configurations: [variant().configurations![0]] });
   const busyVariant = variant({
     configurations: [{ apiId: 1, grade: '6B', userGrade: '6B', configuration: '40°', repeats: 9000 }],
   });
@@ -217,7 +218,7 @@ const aliasedBefore = new Map([
 /** A run that does not write variant aliases must leave the twin's data and every alias alone. */
 function assertKeptWithoutStaging(overrides: Partial<StageCatalogBatchArgs>) {
   const { aliases, climbs, stats, counters } = stage({
-    problems: [busyVariant, problem({ id: 810000, name: 'Twin' })],
+    problems: [busyVariant, problem({ id: TWIN_ID, name: 'Twin' })],
     ...overrides,
   });
   assert.equal(counters.aliasedVariants, 1);
@@ -352,7 +353,7 @@ void test('a withdrawn variant does not take its twin out of search', () => {
 });
 
 void test('every problem lands in exactly one counter with variants in the file', () => {
-  const problems = [variant(), problem({ id: 810000, name: 'Twin' }), problem({ id: 810002, moves: 's~A1~|e~B18~' })];
+  const problems = [variant(), problem({ id: TWIN_ID, name: 'Twin' }), problem({ id: 810002, moves: 's~A1~|e~B18~' })];
   const { counters } = stage({ problems });
   const accounted =
     counters.matched +

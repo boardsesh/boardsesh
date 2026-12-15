@@ -17,7 +17,12 @@ import {
   type MoonBoardCatalogProblem,
 } from './catalog-helpers.js';
 import { recordUnmappedMoonBoardGrade } from './moonboard-helpers.js';
-import { aliasesWithoutVariants, stageMethodVariant, type CatalogVariantFacts } from './variants.js';
+import {
+  aliasesWithoutVariants,
+  ownRecordMethodLookup,
+  stageMethodVariant,
+  type CatalogVariantFacts,
+} from './variants.js';
 
 // =============================================================================
 // Staging one catalog file's rows
@@ -172,6 +177,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
   // project once they're in the table, so name them in the run log.
   const unmappedGrades = new Map<string, number>();
   const withdrawnAliasView = aliasesWithoutVariants(canonicalByAlias, args.variantFacts);
+  const ownRecordMethod = ownRecordMethodLookup(problems);
 
   for (const problem of problems) {
     if (problemSkipReason(problem) === 'withdrawn') {
@@ -252,6 +258,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
           existingClimbUuids,
           canonicalByAlias,
           facts: args.variantFacts,
+          ownRecordMethod,
           aliasByUuid,
           warn,
         })

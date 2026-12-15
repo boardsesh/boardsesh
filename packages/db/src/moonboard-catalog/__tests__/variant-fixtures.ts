@@ -16,7 +16,9 @@ import type { CatalogVariantFacts } from '../variants.js';
 
 export const LAYOUT_ID = 7;
 export const MOVES = 's~C7~|s~E5~|r~G7~|r~G9~|r~I3~|e~I12~|r~J11~|e~K12~';
-export const TWIN = 'twin-climb-uuid';
+export const TWIN_ID = 810000;
+/** The twin's own id-based uuid, so a file holding problem TWIN_ID holds the twin's own problem. */
+export const TWIN = catalogClimbUuid({ id: TWIN_ID });
 export const VARIANT_ID = 810001;
 export const OWNED = legacyCatalogClimbUuid({ id: VARIANT_ID, angle: 40 });
 export const NO_KICKBOARD = 'method_no_kickboard';

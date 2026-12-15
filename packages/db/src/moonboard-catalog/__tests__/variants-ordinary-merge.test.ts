@@ -9,6 +9,7 @@ import {
   OWN_ID,
   OWNED,
   TWIN,
+  TWIN_ID,
   VARIANT_ID,
   aliasFor,
   busyVariant,
@@ -24,7 +25,7 @@ import {
 // without these checks the ordinary merge would write the variant's stats,
 // method and description over the twin's on every run.
 
-const twinProblem = problem({ id: 810000, name: 'Twin' });
+const twinProblem = problem({ id: TWIN_ID, name: 'Twin' });
 const twinDescription = catalogProblemToClimbs(twinProblem, LAYOUT_ID)?.description ?? null;
 const mergedBefore = new Map([
   [TWIN, TWIN],
@@ -42,10 +43,12 @@ const idsOnly: Partial<StageCatalogBatchArgs> = {
 const ownedRow = (method: string | null) =>
   new Map([[OWNED, { layoutId: LAYOUT_ID, fingerprint: fingerprintOf(variant()), method }]]);
 const twinMethod = new Map([[TWIN, NO_KICKBOARD]]);
+const VARIANT_SOURCE = moonBoardVariantAliasSource(NO_KICKBOARD);
 
-/** Each case: the variant is skipped, and only the twin's own problem reaches the twin. */
-const guarded: [string, Partial<StageCatalogBatchArgs>, Parameters<typeof facts>[0]][] = [
-  ["the twin carries the variant's method", { canonicalByAlias: mergedBefore }, { methodByListedUuid: twinMethod }],
+type GuardCase = [string, Partial<StageCatalogBatchArgs>, Parameters<typeof facts>[0]];
+
+/** Each case: the variant is skipped, and only the twin's own problem reaches the twin, whether or not the file holds it. */
+const guarded: GuardCase[] = [
   ['its old row has no method', { canonicalByAlias: mergedBefore }, { unlistedRows: ownedRow(null) }],
   [
     "its old row has no method and the twin carries the variant's",
@@ -59,28 +62,69 @@ const guarded: [string, Partial<StageCatalogBatchArgs>, Parameters<typeof facts>
     { unlistedRows: ownedRow('method_footless'), methodByListedUuid: twinMethod },
   ],
   ['its old row is listed', { canonicalByAlias: mergedBefore }, { unlistedRows: new Map() }],
+];
+
+/** The twin's stored method is stale or its own: skipped only while the file does not hold the twin's problem. */
+const staleTwinMethod: GuardCase[] = [
+  ["the twin carries the variant's method", { canonicalByAlias: mergedBefore }, { methodByListedUuid: twinMethod }],
   ["it has no row of its own and the twin carries the variant's method", idsOnly, { methodByListedUuid: twinMethod }],
 ];
 
-for (const [reason, overrides, factOverrides] of guarded) {
+const guardRuns = [
+  ...guarded.flatMap((guardCase) => [true, false].map((twinInFile) => ({ guardCase, twinInFile }))),
+  ...staleTwinMethod.map((guardCase) => ({ guardCase, twinInFile: false })),
+];
+
+for (const { guardCase, twinInFile } of guardRuns) {
+  const [reason, overrides, factOverrides] = guardCase;
   for (const aliasNewVariants of [true, false]) {
-    void test(`an ordinarily merged variant keeps off the twin when ${reason} (opt-in ${aliasNewVariants})`, () => {
+    const label = `${reason} (twin in file ${twinInFile}, opt-in ${aliasNewVariants})`;
+    void test(`an ordinarily merged variant keeps off the twin when ${label}`, () => {
       const { aliases, climbs, stats, counters } = stage({
-        problems: [twinProblem, busyVariant],
+        problems: twinInFile ? [twinProblem, busyVariant] : [busyVariant],
         ...overrides,
         variantFacts: facts({ aliasNewVariants, ...factOverrides }),
       });
-      assert.deepEqual([counters.aliasedVariants, counters.skippedHijacked, counters.matched], [0, 1, 1]);
+      const twinWrites = twinInFile ? 1 : 0;
+      assert.deepEqual([counters.aliasedVariants, counters.skippedHijacked, counters.matched], [0, 1, twinWrites]);
       assert.deepEqual(
         climbs.map((climb) => [climb.uuid, climb.name, climb.characteristics, climb.description]),
-        [[TWIN, 'Twin', null, twinDescription]],
+        twinInFile ? [[TWIN, 'Twin', null, twinDescription]] : [],
+      );
+      assert.deepEqual(
+        stats.map((stat) => [stat.climbUuid, stat.upstreamAscensionistCount]),
+        twinInFile ? [[TWIN, 30]] : [],
+      );
+      assert.equal(aliasFor(aliases, OWNED), undefined, 'no alias of the variant moves');
+      assert.equal(aliasFor(aliases, OWN_ID), undefined);
+    });
+  }
+}
+
+// The twin's own problem in the file says it has no method, so the method on
+// its stored row is stale, left by an earlier merge of the variant. The file
+// decides: the problem is a variant, and the twin's own problem writes its data.
+for (const [reason, overrides, factOverrides] of staleTwinMethod) {
+  for (const aliasNewVariants of [true, false]) {
+    void test(`the twin's own problem settles a stale method when ${reason} (opt-in ${aliasNewVariants})`, () => {
+      const { aliases, climbs, stats, counters } = stage({
+        problems: [busyVariant, twinProblem],
+        ...overrides,
+        variantFacts: facts({ aliasNewVariants, ...factOverrides }),
+      });
+      assert.deepEqual([counters.aliasedVariants, counters.skippedHijacked, counters.matched], [1, 0, 1]);
+      assert.deepEqual(
+        climbs.map((climb) => [climb.uuid, climb.name, climb.characteristics]),
+        [[TWIN, 'Twin', null]],
       );
       assert.deepEqual(
         stats.map((stat) => [stat.climbUuid, stat.upstreamAscensionistCount]),
         [[TWIN, 30]],
       );
-      assert.equal(aliasFor(aliases, OWNED), undefined, 'no alias of the variant moves');
-      assert.equal(aliasFor(aliases, OWN_ID), undefined);
+      const expected = aliasNewVariants
+        ? { boardType: 'moonboard', aliasUuid: OWN_ID, canonicalUuid: TWIN, source: VARIANT_SOURCE }
+        : undefined;
+      assert.deepEqual(aliasFor(aliases, OWN_ID), expected);
     });
   }
 }

@@ -129,8 +129,12 @@ must hold, or the usual guards decide:
 - its holds match exactly one listed climb on the same layout, and that
   climb's own row has those holds on that layout (a listed row with the holds
   that only redirects to the climb does not count);
-- it has a method that the twin does not have;
-- the twin is not one of the problem's own rows and does not share its name;
+- it has a method that the twin does not have. The twin's own problem decides
+  when the catalogue file holds it, which it normally does, since one file
+  covers one hold setup. Without it, the twin's stored row decides;
+- the twin is not one of the problem's own rows and does not share its name. A
+  listed row of the problem's own that already redirects to the twin does not
+  count: it carries the problem's name, not the twin's;
 - it owns at least one old row, or, with none, at least one of its ids already
   resolves to the twin;
 - every row it owns is unlisted, on that layout, with the same holds and the
@@ -138,6 +142,10 @@ must hold, or the usual guards decide:
 - no other alias points at those rows;
 - every id the run would write, including an id that has an alias but no climb
   row, has no alias yet or already resolves to the twin or to one of those rows.
+
+A problem whose method matches the method of the twin's own problem in the file
+is a plain duplicate, not a variant. It keeps the ordinary merge on every run,
+whether or not its ids already resolve to the twin.
 
 Any of the problem's ids that already resolve to the twin or to one of its own
 old rows, such as a legacy alias at an angle it is no longer graded at, take the
@@ -153,10 +161,13 @@ and change nothing, with a warning that names the problem and the ids involved:
 - the holds reach the twin only through another listed row's redirect, and the
   twin's own holds or layout differ;
 - an id the run would write already resolves to another climb or into a cycle;
-- the twin already carries the variant's method. That can be the twin's own
-  method, which makes the problem a duplicate rather than a variant, or a stale
-  one an earlier ordinary merge of this problem left behind. The importer
-  cannot tell them apart, so it merges neither;
+- the file does not hold the twin's own problem, and the twin's stored row
+  already carries the variant's method. That can be the twin's own method,
+  which makes the problem a duplicate rather than a variant, or a stale one an
+  earlier ordinary merge of this problem left behind. The importer cannot tell
+  them apart, so it merges neither. A duplicate with the same method that an
+  earlier run merged onto the twin is skipped this way too, on every run, until
+  the twin's own problem is back in the file or it is reconciled by hand;
 - an earlier ordinary merge already redirected its ids to the twin, but a row it
   owns does not qualify: no method (a row imported before methods were stored),
   another method, other holds, or listed. The hijack guard cannot see rows that
@@ -182,13 +193,14 @@ hand.
 
 If an earlier run merged a variant onto its twin through an ordinary redirect,
 recovery is only partly automatic. The merge never renamed an existing climb.
-The next run that imports the twin's own problem, with the variant skipped as
-above, writes back the twin's method, description, grade, benchmark grade,
-difficulty average and upstream quality. That needs the twin's own problem in
-the file: without it the twin keeps the variant's method, and the variant stays
-skipped. After that, the next opted-in run aliases the variant if it has no row
-of its own or its rows qualify. A variant whose row has no method or another
-method stays skipped until that row is reconciled by hand. Ascent counts do not
+The next run whose file holds the twin's own problem keeps the variant's stats
+off the twin and writes back the twin's method, description, grade, benchmark
+grade, difficulty average and upstream quality. In that same run the variant is
+aliased (opted in) or left alone (not opted in) if it has no row of its own or
+its rows qualify, and skipped otherwise. Without the twin's own problem in the
+file the twin keeps the variant's method, and the variant stays skipped. A
+variant whose row has no method, another method, or is listed stays skipped
+until that row is reconciled by hand. Ascent counts do not
 recover: the stats upsert keeps the greater of the stored and incoming
 `upstream_ascensionist_count`, so an inflated count, the
 `ascensionist_count` built on it and the weight it gives the quality blend stay

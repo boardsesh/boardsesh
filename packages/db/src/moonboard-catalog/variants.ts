@@ -1,21 +1,18 @@
 import { getMoonBoardMethod } from '@boardsesh/shared-schema/characteristics';
-import { and, eq, isNotNull, isNull, like, sql } from 'drizzle-orm';
-import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import { MOONBOARD_VARIANT_ALIAS_SOURCE_PATTERN, moonBoardVariantAliasSource } from '../moonboard/variant-alias.js';
-import { boardClimbAliases, boardClimbHolds, boardClimbs } from '../schema/boards/unified.js';
+import { moonBoardVariantAliasSource } from '../moonboard/variant-alias.js';
 import type { CatalogAliasRow } from './batch.js';
 import {
   catalogAliasRows,
-  catalogClimbUuid,
   catalogFingerprintKey,
   existingClimbUuidsForProblem,
-  legacyCatalogClimbUuid,
   terminalCanonicalUuid,
   type ExistingCatalogClimb,
   type MappedCatalogClimb,
   type MoonBoardCatalogProblem,
 } from './catalog-helpers.js';
-import { fingerprintFromHolds } from './moonboard-2024-helpers.js';
+import { problemIds, type CatalogVariantFacts } from './variant-facts.js';
+
+export { loadCatalogVariantFacts, ownRecordMethodLookup, type CatalogVariantFacts } from './variant-facts.js';
 
 // =============================================================================
 // Method variants of a listed twin
@@ -38,121 +35,15 @@ import { fingerprintFromHolds } from './moonboard-2024-helpers.js';
 // over its twin and never moves an alias.
 // =============================================================================
 
-type UnlistedCatalogRow = { layoutId: number; fingerprint: string; method: string | null };
-
-/** What the rule needs to know about existing rows, read once per run. */
-export type CatalogVariantFacts = {
-  /** Catalog climbs that are not listed (user climbs excluded), with their holds. */
-  unlistedRows: ReadonlyMap<string, UnlistedCatalogRow>;
-  /** The method of each listed catalog climb that has one. */
-  methodByListedUuid: ReadonlyMap<string, string>;
-  /** Aliases pointing at each unlisted row, its own self-alias left out. */
-  inboundAliases: ReadonlyMap<string, readonly string[]>;
-  /** Aliases an earlier run wrote under the variant rule. */
-  variantAliasUuids: ReadonlySet<string>;
-  /** Write a matched variant's aliases. Without it a variant is recognised and left as it is. */
-  aliasNewVariants: boolean;
-};
-
-type VariantDb = PostgresJsDatabase<Record<string, never>>;
-
-/** Reads the facts. Unlisted catalog rows are a small share of the catalog, so their holds fit in memory. */
-export async function loadCatalogVariantFacts(
-  db: VariantDb,
-  canonicalByAlias: ReadonlyMap<string, string>,
-  options: { aliasNewVariants: boolean },
-): Promise<CatalogVariantFacts> {
-  const unlisted = and(
-    eq(boardClimbs.boardType, 'moonboard'),
-    isNull(boardClimbs.userId),
-    sql`${boardClimbs.isListed} IS NOT TRUE`,
-  );
-  const rows = await db
-    .select({ uuid: boardClimbs.uuid, layoutId: boardClimbs.layoutId, characteristics: boardClimbs.characteristics })
-    .from(boardClimbs)
-    .where(unlisted);
-  const holds = await db
-    .select({
-      climbUuid: boardClimbHolds.climbUuid,
-      holdId: boardClimbHolds.holdId,
-      holdState: boardClimbHolds.holdState,
-    })
-    .from(boardClimbHolds)
-    .innerJoin(
-      boardClimbs,
-      and(eq(boardClimbs.boardType, boardClimbHolds.boardType), eq(boardClimbs.uuid, boardClimbHolds.climbUuid)),
-    )
-    .where(and(eq(boardClimbHolds.boardType, 'moonboard'), unlisted));
-  const holdsByUuid = new Map<string, { holdId: number; holdState: string }[]>();
-  for (const hold of holds) {
-    const list = holdsByUuid.get(hold.climbUuid) ?? [];
-    list.push({ holdId: hold.holdId, holdState: hold.holdState });
-    holdsByUuid.set(hold.climbUuid, list);
-  }
-  const unlistedRows = new Map<string, UnlistedCatalogRow>();
-  for (const row of rows) {
-    const rowHolds = holdsByUuid.get(row.uuid);
-    if (rowHolds) {
-      unlistedRows.set(row.uuid, {
-        layoutId: row.layoutId,
-        fingerprint: fingerprintFromHolds(rowHolds),
-        method: getMoonBoardMethod(row.characteristics),
-      });
-    }
-  }
-
-  const methodRows = await db
-    .select({ uuid: boardClimbs.uuid, characteristics: boardClimbs.characteristics })
-    .from(boardClimbs)
-    .where(
-      and(
-        eq(boardClimbs.boardType, 'moonboard'),
-        isNull(boardClimbs.userId),
-        eq(boardClimbs.isListed, true),
-        isNotNull(boardClimbs.characteristics),
-      ),
-    );
-  const methodByListedUuid = new Map<string, string>();
-  for (const row of methodRows) {
-    const method = getMoonBoardMethod(row.characteristics);
-    if (method) {
-      methodByListedUuid.set(row.uuid, method);
-    }
-  }
-
-  const inboundAliases = new Map<string, string[]>();
-  for (const [aliasUuid, canonicalUuid] of canonicalByAlias) {
-    if (aliasUuid !== canonicalUuid && unlistedRows.has(canonicalUuid)) {
-      inboundAliases.set(canonicalUuid, [...(inboundAliases.get(canonicalUuid) ?? []), aliasUuid]);
-    }
-  }
-
-  const variantAliases = await db
-    .select({ aliasUuid: boardClimbAliases.aliasUuid })
-    .from(boardClimbAliases)
-    .where(
-      and(
-        eq(boardClimbAliases.boardType, 'moonboard'),
-        like(boardClimbAliases.source, MOONBOARD_VARIANT_ALIAS_SOURCE_PATTERN),
-      ),
-    );
-  return {
-    unlistedRows,
-    methodByListedUuid,
-    inboundAliases,
-    variantAliasUuids: new Set(variantAliases.map((row) => row.aliasUuid)),
-    aliasNewVariants: options.aliasNewVariants,
-  };
-}
-
 /** A problem the rule treats as its twin's method variant. */
 export type MethodVariant = { method: string; ownedUuids: string[] };
 
 /**
  * A problem that meets every condition of the rule except, possibly, the
- * twin's method. `twinHasMethod` means the twin already carries the problem's
- * method, which an earlier ordinary merge of this same problem may have
- * written, so the caller cannot tell a variant from a duplicate.
+ * twin's method. `twinHasMethod` means the file does not hold the twin's own
+ * problem and the twin's stored row carries the problem's method, which an
+ * earlier ordinary merge of this same problem may have written, so the caller
+ * cannot tell a variant from a duplicate.
  */
 export type MethodVariantCandidate = MethodVariant & { twinHasMethod: boolean };
 
@@ -161,10 +52,13 @@ export type MethodVariantCandidate = MethodVariant & { twinHasMethod: boolean };
  * listed twin its holds matched; undefined when it is not, so the usual guards
  * decide. Every condition must hold:
  *  - the caller matched exactly one listed twin on this layout (not ambiguous);
- *  - the twin is not one of the problem's own ids and no row behind it carries
- *    the problem's name, so it is another problem's climb, not this one's;
- *  - the problem has a method, and the twin does not have that same method
- *    (reported as `twinHasMethod`, not checked here);
+ *  - the twin is not one of the problem's own ids and no row behind it, other
+ *    than the problem's own rows, carries the problem's name, so it is another
+ *    problem's climb, not this one's;
+ *  - the problem has a method, and the twin does not have that same method.
+ *    The twin's own problem in this file decides when the file holds it, and
+ *    the same method there makes the problem a plain duplicate. Otherwise the
+ *    twin's stored row decides, reported as `twinHasMethod`, not checked here;
  *  - the problem owns at least one existing climb row besides the twin, or,
  *    with none, at least one of its ids already resolves to the twin (an
  *    earlier ordinary merge);
@@ -183,15 +77,14 @@ export function matchMethodVariant(args: {
   mapped: MappedCatalogClimb;
   /** ownedClimbAngles of the problem. */
   angles: number[];
-  twinUuid: string;
-  /** Names of the listed rows the match index holds for the twin. */
-  twinNames: readonly (string | null)[];
+  twin: TwinFacts;
   existingClimbUuids: ReadonlySet<string>;
   canonicalByAlias: ReadonlyMap<string, string>;
   facts: CatalogVariantFacts | undefined;
 }): MethodVariantCandidate | undefined {
-  const { problemId, mapped, angles, twinUuid, twinNames, existingClimbUuids, canonicalByAlias, facts } = args;
-  const shape = variantShape({ problemId, mapped, angles, twinUuid, twinNames });
+  const { problemId, mapped, angles, twin, existingClimbUuids, canonicalByAlias, facts } = args;
+  const twinUuid = twin.uuid;
+  const shape = variantShape({ problemId, mapped, angles, twin });
   if (!facts || !shape) {
     return undefined;
   }
@@ -217,26 +110,37 @@ export function matchMethodVariant(args: {
   if (!owned.every(isVariantRow)) {
     return undefined;
   }
-  return { method, ownedUuids: owned, twinHasMethod: facts.methodByListedUuid.get(twinUuid) === method };
+  const twinHasMethod = twin.recordMethod === undefined && facts.methodByListedUuid.get(twinUuid) === method;
+  return { method, ownedUuids: owned, twinHasMethod };
 }
+
+/** What the batch knows about the listed twin a problem's holds matched. */
+export type TwinFacts = {
+  uuid: string;
+  /** Names of the listed rows the match index holds for the twin, the problem's own rows left out. */
+  names: readonly (string | null)[];
+  /** The method of the twin's own problem in this file: null for none, undefined when the file does not hold it. */
+  recordMethod: string | null | undefined;
+};
 
 /**
  * The problem's method and own ids when it looks like a method variant of the
- * twin: it has a method, the twin is not one of its own ids, and no row behind
- * the twin carries its name. Undefined otherwise.
+ * twin: it has a method, the twin's own problem in this file (when the file
+ * holds it) has another, the twin is not one of its own ids, and no other
+ * problem's row behind the twin carries its name. Undefined otherwise.
  */
 function variantShape(args: {
   problemId: number;
   mapped: MappedCatalogClimb;
   angles: readonly number[];
-  twinUuid: string;
-  twinNames: readonly (string | null)[];
+  twin: TwinFacts;
 }): { method: string; ownIds: Set<string> } | undefined {
   const method = getMoonBoardMethod(args.mapped.characteristics);
   const ownIds = problemIds(args.problemId, args.angles);
   const problemName = args.mapped.name.trim().toLowerCase();
   const sameName = (name: string | null) => (name ?? '').trim().toLowerCase() === problemName;
-  if (!method || ownIds.has(args.twinUuid) || args.twinNames.some(sameName)) {
+  const sameMethodAsTwin = args.twin.recordMethod === method;
+  if (!method || sameMethodAsTwin || ownIds.has(args.twin.uuid) || args.twin.names.some(sameName)) {
     return undefined;
   }
   return { method, ownIds };
@@ -251,14 +155,6 @@ function idsRedirectedTo(
   return [...ownIds].filter(
     (uuid) => canonicalByAlias.has(uuid) && terminalCanonicalUuid(uuid, canonicalByAlias) === twinUuid,
   );
-}
-
-/** The problem's id-based uuid and its legacy uuid at each of these angles. */
-function problemIds(problemId: number, angles: readonly number[]): Set<string> {
-  return new Set([
-    catalogClimbUuid({ id: problemId }),
-    ...angles.map((angle) => legacyCatalogClimbUuid({ id: problemId, angle })),
-  ]);
 }
 
 /**
@@ -353,20 +249,32 @@ export function stageMethodVariant(args: {
   existingClimbUuids: ReadonlySet<string>;
   canonicalByAlias: ReadonlyMap<string, string>;
   facts: CatalogVariantFacts | undefined;
+  /** ownRecordMethodLookup over the file being staged. */
+  ownRecordMethod: (uuid: string) => string | null | undefined;
   aliasByUuid: Map<string, CatalogAliasRow>;
   warn: (message: string) => void;
 }): 'variant' | 'guarded' | undefined {
   const { problem, mapped, angles, twinUuid, canonicalByAlias, facts } = args;
+  // The match index files a listed row (`storedUuid`) under its own holds but
+  // stores the climb it redirects to. An entry without `storedUuid` is the
+  // climb's own row.
+  const storedUuid = (entry: ExistingCatalogClimb) => entry.storedUuid ?? entry.uuid;
   const twinEntries = (
     args.existingIndex.get(catalogFingerprintKey(mapped.layoutId, mapped.holdFingerprint)) ?? []
   ).filter((candidate) => candidate.uuid === twinUuid);
-  const twinNames = twinEntries.map((entry) => entry.name);
+  // A listed row of this problem's own that already redirects to the twin
+  // carries this problem's name, so it says nothing about whose climb the twin is.
+  const ownIds = problemIds(problem.id, angles);
+  const twin: TwinFacts = {
+    uuid: twinUuid,
+    names: twinEntries.filter((entry) => !ownIds.has(storedUuid(entry))).map((entry) => entry.name),
+    recordMethod: args.ownRecordMethod(twinUuid),
+  };
   const candidate = matchMethodVariant({
     problemId: problem.id,
     mapped,
     angles,
-    twinUuid,
-    twinNames,
+    twin,
     existingClimbUuids: args.existingClimbUuids,
     canonicalByAlias,
     facts,
@@ -393,7 +301,7 @@ export function stageMethodVariant(args: {
   // method, another method, other holds, listed). The hijack guard cannot see
   // rows that already redirect to the twin, so the ordinary merge would write
   // this problem's stats, method and description over the twin's again.
-  const shape = variantShape({ problemId: problem.id, mapped, angles, twinUuid, twinNames });
+  const shape = variantShape({ problemId: problem.id, mapped, angles, twin });
   const redirected = shape ? idsRedirectedTo(shape.ownIds, twinUuid, canonicalByAlias) : [];
   if (!candidate && redirected.length > 0) {
     return guard(
@@ -405,19 +313,18 @@ export function stageMethodVariant(args: {
   if (!candidate) {
     return undefined;
   }
-  // The twin carries this method already. That may be the twin's own method,
-  // or one an earlier ordinary merge of this problem wrote, through a redirect
-  // the hijack guard cannot see. Either way neither path is safe.
+  // The file does not hold the twin's own problem, and the twin's stored row
+  // carries this method. That may be the twin's own method, or one an earlier
+  // ordinary merge of this problem wrote, through a redirect the hijack guard
+  // cannot see. Either way neither path is safe.
   if (candidate.twinHasMethod) {
     return guard(
       `it matches climb ${twinUuid} like a method variant, but that climb already carries the same method, ` +
-        `possibly from an earlier merge of this problem. Merging would write this problem's stats over that climb.`,
+        `possibly from an earlier merge of this problem, and this file does not hold that climb's own problem. ` +
+        `Merging would write this problem's stats over that climb.`,
     );
   }
-  // The match index files a listed row (`storedUuid`) under its own holds but
-  // stores the climb it redirects to. Only the twin's own row proves the twin
-  // has them. An entry without `storedUuid` is the climb's own row.
-  const storedUuid = (entry: ExistingCatalogClimb) => entry.storedUuid ?? entry.uuid;
+  // Only the twin's own row proves the twin has the holds.
   if (!twinEntries.some((entry) => storedUuid(entry) === twinUuid)) {
     const viaUuids = twinEntries.map(storedUuid).join(', ');
     return guard(
