@@ -3,9 +3,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import postgres from 'postgres';
-import { withScratchDatabase } from './catalog-fixture.js';
+import { BOARD_FILE, withScratchDatabase } from './catalog-fixture.js';
 import type { MoonBoardCatalogProblem } from '../catalog-helpers.js';
 import { runMoonBoardCatalogImport } from '../index.js';
+
+export const skip = !process.env.MIGRATION_REPLAY_DB_URL;
+export const example = BOARD_FILE.problems[0];
+export const angle = example.configurations![0];
+export const second = { ...example, id: 120, moves: 's~J2~|r~D9~|e~H17~' };
+export const gone = { ...example, dateDeleted: '2026-06-01T00:00:00Z' };
+export const none = { climbs: 0, stats: 0, holds: 0, aliases: 0, unlisted: 0 };
 
 export const logger = { info: () => {}, error: () => {}, warn: () => {} };
 

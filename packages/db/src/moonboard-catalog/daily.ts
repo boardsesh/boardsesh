@@ -147,10 +147,10 @@ function findChanges(previous: Snapshot, current: Snapshot) {
 
 // When a problem disappears, its identity leaves the next baseline too.
 // Only a non-self redirect will still prove that ownership in a later run.
-// Flag bare canonical UUIDs so a co-owner cannot erase that evidence.
+// Protect a listed canonical row even if a co-owner first appears later.
 function missingOwnership(missing: MoonBoardCatalogProblem[], existing: ExistingCatalogIndex) {
   const absent = new Set<string>();
-  const fragile = new Set<string>();
+  const blocked = new Set<string>();
   for (const problem of missing) {
     const durable = new Set<string>();
     const keys = problemKeys(problem);
@@ -166,14 +166,15 @@ function missingOwnership(missing: MoonBoardCatalogProblem[], existing: Existing
     for (const key of keys) {
       if (
         existing.climbUuids.has(key) &&
+        !existing.unlistedClimbUuids.has(key) &&
         terminalCanonicalUuid(key, existing.canonicalByAlias) === key &&
         !durable.has(key)
       ) {
-        fragile.add(key);
+        blocked.add(key);
       }
     }
   }
-  return { absent, fragile };
+  return { absent, blocked };
 }
 
 function validateDailyGrades(problem: MoonBoardCatalogProblem) {
@@ -205,7 +206,7 @@ export function dailySelection(
   const previous = readFileSync(join(options.baselineDir, file), 'utf8');
   const baseline: Snapshot = JSON.parse(previous);
   const { changed, missingOwners } = findChanges(baseline, current);
-  const { absent, fragile } = missingOwnership(missingOwners, existing);
+  const { absent, blocked } = missingOwnership(missingOwners, existing);
   const repeatedOwners = repeatedMoveOwners(
     baseline.problems,
     current.problems,
@@ -217,6 +218,7 @@ export function dailySelection(
   const statsOnly = new Set(repeatedOwners.values());
   const sourceDigest = createHash('sha256').update(previous).update('\0').update(raw).digest('hex');
   const affected = new Set<string>();
+  const questionableGrades = new Map<string, MoonBoardCatalogProblem>();
   const withdrawnKeys = new Set<string>();
   const unresolved = new Set(current.problems);
   const targets: Omit<DailyCatalogTarget, 'displayDifficulty'>[] = [];
@@ -235,8 +237,17 @@ export function dailySelection(
       }
       return holds;
     },
-    onResolved(problem, uuid, mapped) {
+    onResolved(problem, uuid, mapped, accepted) {
       unresolved.delete(problem);
+      // A withdrawal can promote an unchanged duplicate. Keep only potential
+      // grade failures from the current winner until all owners have folded.
+      if (accepted) {
+        if (mapped.stats.some((s) => s.difficultyId === undefined || s.userDifficultyId === undefined)) {
+          questionableGrades.set(uuid, problem);
+        } else {
+          questionableGrades.delete(uuid);
+        }
+      }
       if (changed.has(problem.id)) {
         affected.add(uuid);
       }
@@ -280,21 +291,6 @@ export function dailySelection(
     // Even if an owner is entirely missing or has no usable holds, its
     // old problem alias is positive evidence that someone else may still
     // publish the climb. Require explicit withdrawal of every such owner.
-    const blocked = new Set<string>();
-    if (fragile.size) {
-      // Check stored and newly staged co-owners even on days when nobody
-      // is withdrawn. A solo disappearance requires no write or intervention.
-      for (const [alias, owner] of aliases) {
-        if (owner !== alias && fragile.has(owner)) {
-          blocked.add(owner);
-        }
-      }
-      for (const { aliasUuid, canonicalUuid } of full.aliases) {
-        if (canonicalUuid !== aliasUuid && fragile.has(canonicalUuid)) {
-          blocked.add(canonicalUuid);
-        }
-      }
-    }
     const unlist = new Set(full.withdrawnClimbUuids.filter((uuid) => affected.has(uuid)));
     if (unlist.size > 0) {
       // A missing or unusable problem can own a canonical row directly,
@@ -321,6 +317,11 @@ export function dailySelection(
         if (uuid && unlist.delete(uuid)) {
           blocked.add(uuid);
         }
+      }
+    }
+    for (const [uuid, winner] of questionableGrades) {
+      if (affected.has(uuid)) {
+        validateDailyGrades(winner);
       }
     }
     const changedClimbs = full.climbs.filter((c) => affected.has(c.uuid));

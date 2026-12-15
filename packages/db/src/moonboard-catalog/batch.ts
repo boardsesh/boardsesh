@@ -118,7 +118,7 @@ export type StageCatalogBatchArgs = {
   /** Verified direct ownership for collisions caused solely by repeated moves. */
   repeatedOwners?: ReadonlyMap<number, string>;
   /** A daily run needs every owner, including the losers of same-holds folds. */
-  onResolved?: (problem: MoonBoardCatalogProblem, uuid: string, mapped: MappedCatalogClimb) => void;
+  onResolved?: (problem: MoonBoardCatalogProblem, uuid: string, mapped: MappedCatalogClimb, accepted: boolean) => void;
   onWithdrawn?: (problem: MoonBoardCatalogProblem, owned: string[]) => void;
   onConflict?: (problem: MoonBoardCatalogProblem, kind: 'ambiguous' | 'drifted' | 'hijacked') => void;
 };
@@ -331,7 +331,6 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
       });
     }
 
-    args.onResolved?.(problem, uuid, mapped);
     const incumbent = bestByUuid.get(uuid);
     // Count before the contest resolves: whether this problem wins or loses, it
     // is sharing a climb rather than contributing one, and both outcomes must
@@ -340,6 +339,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
       counters.sharedClimbInBatch++;
     }
     const decision = resolveIncumbentReplacement(uuid, mapped, incumbent);
+    args.onResolved?.(problem, uuid, mapped, decision.accept);
     if (!decision.accept) {
       continue;
     }

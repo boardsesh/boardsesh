@@ -29,6 +29,7 @@ const BATCH_SIZE = 2000;
 export type ExistingCatalogIndex = {
   index: ReturnType<typeof buildExistingCatalogMatchIndex>;
   climbUuids: Set<string>;
+  unlistedClimbUuids: Set<string>;
   canonicalByAlias: Map<string, string>;
 };
 
@@ -108,7 +109,12 @@ export async function buildExistingIndex(
   const index = buildExistingCatalogMatchIndex(climbRows, fingerprintByUuid, canonicalByAlias);
   fingerprintByUuid.clear();
   logger.info(`   Indexed ${climbRows.length} existing climbs (${index.size} hold groups)`);
-  return { index, climbUuids: new Set(climbRows.map((row) => row.uuid)), canonicalByAlias };
+  return {
+    index,
+    climbUuids: new Set(climbRows.map((row) => row.uuid)),
+    unlistedClimbUuids: new Set(climbRows.filter((row) => !row.isListed).map((row) => row.uuid)),
+    canonicalByAlias,
+  };
 }
 
 /**
