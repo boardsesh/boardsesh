@@ -2,8 +2,9 @@
  * The year recap push's dry run (docs/product/year-recap-push.md): how many
  * climbers the sweep would reach for a recap year and a sends bar, counted
  * the way the sweep counts them (a live push token, no claim for the year yet,
- * enough sends). Prints one count, never an id. Reads in one REPEATABLE READ
- * READ ONLY transaction, on a standby unless --allow-primary says otherwise.
+ * enough sends), and how many at each UTC hour, for sizing the per-run cap.
+ * Prints counts, never an id. Reads in one REPEATABLE READ READ ONLY
+ * transaction, on a standby unless --allow-primary says otherwise.
  *
  *   DATABASE_URL="$BOARDSESH_READONLY_DATABASE_URL" \
  *     vp exec tsx packages/backend/src/scripts/year-recap-push-audience.ts --year 2026 --min-sends 50
@@ -17,8 +18,8 @@ import { pathToFileURL } from 'node:url';
 import { sql } from 'drizzle-orm';
 import { closePool } from '@boardsesh/db/client';
 import { db } from '../db/client';
-import { countYearRecapPushAudience } from '../services/year-recap-push/activity';
 import { yearRecapPushMinSends, yearRecapPushYear } from '../services/year-recap-push/schedule';
+import { countYearRecapPushAudience, type YearRecapAudience } from '../services/year-recap-push/standing';
 
 const LOG_PREFIX = '[year-recap-push-audience]';
 
@@ -50,10 +51,18 @@ export function parseAudienceArgs(argv: readonly string[], now: Date = new Date(
   return { year, minSends, allowPrimary };
 }
 
+/** One line per bucket: the total, the fallback window, then each UTC hour that has anyone. */
+export function formatAudience(options: AudienceOptions, audience: YearRecapAudience): string {
+  const hours = audience.byHourUtc
+    .map((count, hour) => (count > 0 ? ` ${String(hour).padStart(2, '0')}:00=${count}` : ''))
+    .join('');
+  return `${LOG_PREFIX} year=${options.year} minSends=${options.minSends} eligible=${audience.eligible} fallback19-22=${audience.fallback} byHourUtc:${hours || ' none'}\n`;
+}
+
 async function main(argv: readonly string[]): Promise<void> {
   const options = parseAudienceArgs(argv);
   const now = new Date();
-  const eligible = await db.transaction(
+  const audience = await db.transaction(
     async (transaction) => {
       const [session] = await transaction.execute<{ readOnly: string; standby: boolean }>(
         sql`SELECT current_setting('transaction_read_only') AS "readOnly", pg_is_in_recovery() AS standby`,
@@ -68,7 +77,7 @@ async function main(argv: readonly string[]): Promise<void> {
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },
   );
-  process.stdout.write(`${LOG_PREFIX} year=${options.year} minSends=${options.minSends} eligible=${eligible}\n`);
+  process.stdout.write(formatAudience(options, audience));
 }
 
 // Only when executed directly; the tests import parseAudienceArgs.

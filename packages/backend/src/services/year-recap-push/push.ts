@@ -1,10 +1,10 @@
 import { and, eq } from 'drizzle-orm';
-import { RECAP_MIN_SENDS } from '@boardsesh/profile-stats';
 import { notifications } from '@boardsesh/db/schema';
 import { db } from '../../db/client';
 import { pushStrings } from '../push-catalogs';
 import { readYearRecapActivity, type YearRecapActivity } from './activity';
-import { isYearRecapPushEnabled } from './flag';
+import { resolveYearRecapPushFlag } from './flag';
+import { YEAR_RECAP_DELIVERY_TTL_MS, yearRecapPushMinSends, yearRecapPushYear } from './schedule';
 
 /**
  * What a queued year recap delivery sends (docs/product/year-recap-push.md):
@@ -57,21 +57,36 @@ export function yearRecapPushCopy(locale: string, year: number, activity: YearRe
 
 /**
  * The push for one queued delivery, checked again before every attempt: the
- * flag still on, the notice still this climber's, and a year that still has a
- * story to play. The numbers are counted at send time.
+ * flag still on, the notice still this climber's, still inside the push window
+ * and within YEAR_RECAP_DELIVERY_TTL_MS of being queued (a push held up past
+ * the climber's hour is dropped, not sent late), and a year that still clears
+ * the bar. The numbers are counted at send time.
+ *
+ * Throws while PostHog does not answer for the flag, so pg-boss retries the
+ * delivery: returning null would skip it for good and burn the climber's push
+ * for the year on an outage.
  */
 export async function yearRecapPushTarget(
   notificationUuid: string,
   recipientId: string,
   locale: string,
   executor: Parameters<typeof readYearRecapActivity>[2] = db,
+  now: Date = new Date(),
 ) {
   // Awaited, not read from the cache: an off answer skips the delivery for good.
-  if (!(await isYearRecapPushEnabled())) {
+  const flag = await resolveYearRecapPushFlag();
+  if (flag.source === 'no-answer') {
+    throw new Error('YEAR_RECAP_PUSH_FLAG_UNANSWERED');
+  }
+  if (!flag.enabled) {
     return null;
   }
   const [notice] = await executor
-    .select({ recipientId: notifications.recipientId, year: notifications.entityId })
+    .select({
+      recipientId: notifications.recipientId,
+      year: notifications.entityId,
+      queuedAt: notifications.createdAt,
+    })
     .from(notifications)
     .where(and(eq(notifications.uuid, notificationUuid), eq(notifications.type, YEAR_RECAP_NOTIFICATION_TYPE)))
     .limit(1);
@@ -79,9 +94,15 @@ export async function yearRecapPushTarget(
     return null;
   }
   const year = Number(notice.year);
-  const activity = await readYearRecapActivity(recipientId, year, executor);
-  if (activity.sends < RECAP_MIN_SENDS) {
+  if (yearRecapPushYear(now) !== year || now.getTime() - notice.queuedAt.getTime() > YEAR_RECAP_DELIVERY_TTL_MS) {
     return null;
   }
-  return { copy: yearRecapPushCopy(locale, year, activity), data: yearRecapPushData(notificationUuid, year) };
+  const { sends, climbingDays } = await readYearRecapActivity(recipientId, year, executor);
+  if (sends < yearRecapPushMinSends()) {
+    return null;
+  }
+  return {
+    copy: yearRecapPushCopy(locale, year, { sends, climbingDays }),
+    data: yearRecapPushData(notificationUuid, year),
+  };
 }

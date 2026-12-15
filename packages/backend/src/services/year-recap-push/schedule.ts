@@ -1,9 +1,9 @@
 import { RECAP_MIN_SENDS } from '@boardsesh/profile-stats';
 
 /**
- * When the year recap push may go out, which year it names, and the bar a
- * climber's year has to clear (docs/product/year-recap-push.md). Pure: no
- * clock, no database.
+ * When the year recap push may go out, which year it names, the hour each
+ * climber gets it, and the bar a climber's year has to clear
+ * (docs/product/year-recap-push.md). Pure: no clock, no database.
  */
 
 /** Sends in the recap year a climber needs before the push: "a relatively large logbook". */
@@ -12,23 +12,43 @@ export const YEAR_RECAP_PUSH_DEFAULT_MIN_SENDS = 50;
 export const YEAR_RECAP_PUSH_MIN_SENDS_ENV = 'YEAR_RECAP_PUSH_MIN_SENDS';
 
 /**
- * Sends are announced only between these UTC hours, [from, to). Boardsesh has
- * no climber's time zone to aim at, so this is one fixed window: 19:00 to 22:00
- * UTC is the evening in the UK and Europe, the afternoon in the Americas and
- * 06:00 to 09:00 on Australia's east coast.
+ * Every ten minutes, around the clock, in December and January only: each
+ * climber's hour can be any hour. The sweep checks the window again itself, so
+ * a run pg-boss fires late does nothing.
  */
-export const YEAR_RECAP_PUSH_SEND_HOURS_UTC = { from: 19, to: 22 } as const;
+export const YEAR_RECAP_PUSH_CRON = '*/10 * * 1,12 *';
 
 /**
- * Every ten minutes inside the send hours, in December and January only. The
- * sweep checks the window again itself, so a run pg-boss fires late does nothing.
+ * Where a climber's usual hour is unknown, the push goes out between these UTC
+ * hours, [from, to): the evening in the UK and Europe, the afternoon in the
+ * Americas, and 06:00 to 09:00 on Australia's east coast.
  */
-export const YEAR_RECAP_PUSH_CRON = '*/10 19-21 * 1,12 *';
+export const YEAR_RECAP_PUSH_FALLBACK_HOURS_UTC = { from: 19, to: 22 } as const;
+
+/** Ticks with a real time of day a climber's year needs before their usual hour is trusted. */
+export const YEAR_RECAP_MIN_TIMED_TICKS = 10;
+
+/** A climber under the bar is read again at most this often, and only once their logbook changed. */
+export const YEAR_RECAP_RECHECK_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How far before the last check a tick write still counts as a change. A tick
+ * row carries its transaction's start time, so one written while the check ran
+ * can commit after it with an earlier `updated_at`.
+ */
+export const YEAR_RECAP_CHANGE_SLACK_MS = 60 * 60 * 1000;
+
+/**
+ * A queued delivery older than this is dropped, not sent late: the climber's
+ * window is two hours, so a push held up past it would land at an hour nobody
+ * chose for them.
+ */
+export const YEAR_RECAP_DELIVERY_TTL_MS = 3 * 60 * 60 * 1000;
 
 /**
  * The recap year a push at `now` names: December announces the year that is
  * ending, January the one that just ended. Null from February to November.
- * Read in UTC, like the send hours.
+ * Read in UTC.
  */
 export function yearRecapPushYear(now: Date): number | null {
   const month = now.getUTCMonth();
@@ -38,9 +58,39 @@ export function yearRecapPushYear(now: Date): number | null {
   return month === 0 ? now.getUTCFullYear() - 1 : null;
 }
 
-export function withinYearRecapSendHours(now: Date): boolean {
+/**
+ * Who is due at `now`: climbers whose usual hour is this UTC hour or the one
+ * before it (a two-hour window, so a run that misses the first hour still lands
+ * the same day; 23 is due at 00:00 too), and, inside the fallback hours,
+ * climbers with no usual hour.
+ */
+export function yearRecapDueHours(now: Date): { hours: [number, number]; fallback: boolean } {
   const hour = now.getUTCHours();
-  return hour >= YEAR_RECAP_PUSH_SEND_HOURS_UTC.from && hour < YEAR_RECAP_PUSH_SEND_HOURS_UTC.to;
+  return {
+    hours: [hour, (hour + 23) % 24],
+    fallback: hour >= YEAR_RECAP_PUSH_FALLBACK_HOURS_UTC.from && hour < YEAR_RECAP_PUSH_FALLBACK_HOURS_UTC.to,
+  };
+}
+
+/**
+ * The UTC hour a climber usually logs at, from the count of their timed ticks
+ * in each hour (index 0 to 23): the most common hour, the later one on a tie.
+ * Null under YEAR_RECAP_MIN_TIMED_TICKS ticks. No time zone is needed: the UTC
+ * hour someone logs at is the same instant of their day wherever they are.
+ */
+export function usualSendHourUtc(hourCounts: readonly number[]): number | null {
+  let total = 0;
+  let usual: number | null = null;
+  let most = 0;
+  for (let hour = 0; hour < 24; hour += 1) {
+    const count = hourCounts[hour] ?? 0;
+    total += count;
+    if (count > 0 && count >= most) {
+      most = count;
+      usual = hour;
+    }
+  }
+  return total >= YEAR_RECAP_MIN_TIMED_TICKS ? usual : null;
 }
 
 /**

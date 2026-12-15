@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { withinYearRecapSendHours, yearRecapCountWindow, yearRecapPushMinSends, yearRecapPushYear } from '../schedule';
+import {
+  usualSendHourUtc,
+  yearRecapCountWindow,
+  yearRecapDueHours,
+  yearRecapPushMinSends,
+  yearRecapPushYear,
+} from '../schedule';
 
 describe('yearRecapPushYear', () => {
   it('names the ending year in December and the ended one in January', () => {
@@ -16,12 +22,37 @@ describe('yearRecapPushYear', () => {
   });
 });
 
-describe('withinYearRecapSendHours', () => {
-  it('opens at 19:00 UTC and closes at 22:00 UTC', () => {
-    expect(withinYearRecapSendHours(new Date('2026-12-20T18:59:59Z'))).toBe(false);
-    expect(withinYearRecapSendHours(new Date('2026-12-20T19:00:00Z'))).toBe(true);
-    expect(withinYearRecapSendHours(new Date('2026-12-20T21:59:59Z'))).toBe(true);
-    expect(withinYearRecapSendHours(new Date('2026-12-20T22:00:00Z'))).toBe(false);
+describe('yearRecapDueHours', () => {
+  it("is due in the climber's hour and the one after it, 23 carrying over midnight", () => {
+    expect(yearRecapDueHours(new Date('2026-12-20T18:30:00Z')).hours).toEqual([18, 17]);
+    expect(yearRecapDueHours(new Date('2026-12-20T23:59:59Z')).hours).toEqual([23, 22]);
+    expect(yearRecapDueHours(new Date('2027-01-01T00:00:00Z')).hours).toEqual([0, 23]);
+  });
+
+  it('sends climbers with no usual hour from 19:00 to 22:00 UTC', () => {
+    expect(yearRecapDueHours(new Date('2026-12-20T18:59:59Z')).fallback).toBe(false);
+    expect(yearRecapDueHours(new Date('2026-12-20T19:00:00Z')).fallback).toBe(true);
+    expect(yearRecapDueHours(new Date('2026-12-20T21:59:59Z')).fallback).toBe(true);
+    expect(yearRecapDueHours(new Date('2026-12-20T22:00:00Z')).fallback).toBe(false);
+  });
+});
+
+describe('usualSendHourUtc', () => {
+  const counts = (byHour: Record<number, number>) => Array.from({ length: 24 }, (_, hour) => byHour[hour] ?? 0);
+
+  it('is the most common hour', () => {
+    expect(usualSendHourUtc(counts({ 7: 3, 18: 6, 23: 1 }))).toBe(18);
+  });
+
+  it('takes the later hour on a tie', () => {
+    expect(usualSendHourUtc(counts({ 2: 5, 18: 5 }))).toBe(18);
+    expect(usualSendHourUtc(counts({ 0: 5, 23: 5 }))).toBe(23);
+  });
+
+  it('trusts no hour under ten timed ticks', () => {
+    expect(usualSendHourUtc(counts({ 18: 9 }))).toBeNull();
+    expect(usualSendHourUtc(counts({ 18: 10 }))).toBe(18);
+    expect(usualSendHourUtc(counts({}))).toBeNull();
   });
 });
 

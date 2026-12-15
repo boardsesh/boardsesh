@@ -1,5 +1,5 @@
 {
-  "id": "11fa41ea-3733-437e-b198-6054a72d9993",
+  "id": "139578b0-8a63-4217-b874-e63adf51ac87",
   "prevId": "62ce9b65-cd7c-4f79-a246-74a64a261eb4",
   "version": "7",
   "dialect": "postgresql",
@@ -29299,15 +29299,55 @@
           "primaryKey": false,
           "notNull": true
         },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sends": {
+          "name": "sends",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "send_hour_utc": {
+          "name": "send_hour_utc",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "claimed_at": {
           "name": "claimed_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
+          "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "user_year_recap_pushes_due_idx": {
+          "name": "user_year_recap_pushes_due_idx",
+          "columns": [
+            {
+              "expression": "recap_year",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "send_hour_utc",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"user_year_recap_pushes\".\"claimed_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "user_year_recap_pushes_user_id_users_id_fk": {
           "name": "user_year_recap_pushes_user_id_users_id_fk",

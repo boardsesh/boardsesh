@@ -1,12 +1,6 @@
-import { and, asc, eq, gt, gte, inArray, lt, notExists, sql } from 'drizzle-orm';
+import { and, eq, gt, gte, inArray, lt, sql } from 'drizzle-orm';
 import { withSerialPlan } from '@boardsesh/db/queries';
-import {
-  boardClimbAliases,
-  boardClimbs,
-  boardseshTicks,
-  notificationDevices,
-  userYearRecapPushes,
-} from '@boardsesh/db/schema';
+import { boardClimbAliases, boardClimbs, boardseshTicks } from '@boardsesh/db/schema';
 import { db } from '../../db/client';
 import { logbookTickRowConditions } from '../../graphql/resolvers/ticks/logbook-visibility';
 import {
@@ -15,20 +9,20 @@ import {
   dayPrecision,
   visibleClimbJoin,
 } from '../../graphql/resolvers/ticks/profile-summary/tick-facts';
-import { yearRecapCountWindow } from './schedule';
+import { usualSendHourUtc, yearRecapCountWindow } from './schedule';
 
 /**
- * The reads behind the year recap push (docs/product/year-recap-push.md): who
- * could get it, and how big their year was.
+ * The tick reads behind the year recap push (docs/product/year-recap-push.md):
+ * how big a climber's year was, the hour they usually log at, and whether their
+ * logbook changed since the sweep last read it.
  *
- * Cost, on `boardsesh_ticks` (docs/operations/postgres-query-costs.md): the
- * sweep never scans the table. It walks climbers with a live push token by
- * user id, a page at a time, leaving out anyone already claimed for the year.
- * For each it first asks whether the year holds `minSends` ticks at all, a
- * LIMIT through `boardsesh_ticks_user_climbed_at_idx` that reads at most
- * `minSends` index entries; most climbers stop there. Only a climber past that
- * gets the full count, one range scan of that index for the year's ticks with
- * a primary-key probe per tick into the alias and climb tables.
+ * Cost, on `boardsesh_ticks` (docs/operations/postgres-query-costs.md): nothing
+ * here scans the table. `yearHoldsTicks` reads at most `minSends` entries of
+ * `boardsesh_ticks_user_climbed_at_idx`, and most climbers stop there. Only a
+ * climber past it gets the full read, one range scan of that index for the
+ * year's ticks with a primary-key probe per tick into the alias and climb
+ * tables; the hour comes out of that same read. `logbookChangedSince` is one
+ * descent of `boardsesh_ticks_sync_cursor_idx`.
  */
 
 /** The backend's client or a transaction on it, such as the push driver's validation read. */
@@ -44,7 +38,25 @@ const isSend = inArray(ticks.status, ['flash', 'send']);
  */
 const tickDay = sql`CASE WHEN ${dayPrecision} THEN COALESCE(${ticks.reportingDate}, ${ticks.climbedAt}::date) ELSE ${ticks.climbedAt}::date END`;
 
+/**
+ * A tick whose time of day is real: logged in Boardsesh, not a day-precision
+ * row. Imports are left out: a MoonBoard row sits at noon UTC, and an Aurora or
+ * Kilter time says when it was logged upstream, in a zone nobody recorded.
+ */
+const timedTick = sql`(${ticks.origin} = 'native' AND NOT ${dayPrecision})`;
+
+/** `climbed_at` is naive UTC (saveTick normalises it), so its hour is the UTC hour. */
+const hourCounts = sql<number[]>`ARRAY[${sql.join(
+  Array.from(
+    { length: 24 },
+    (_, hour) => sql`count(*) FILTER (WHERE ${timedTick} AND extract(hour FROM ${ticks.climbedAt})::int = ${hour})`,
+  ),
+  sql`, `,
+)}]::int[]`;
+
 export type YearRecapActivity = { sends: number; climbingDays: number };
+/** The year's activity, and how many of its timed ticks fell in each UTC hour (index 0 to 23). */
+export type YearRecapReading = YearRecapActivity & { hourCounts: number[] };
 
 /**
  * One climber's sends and climbing days in `year`, counted the way the year
@@ -60,20 +72,25 @@ export async function readYearRecapActivity(
   userId: string,
   year: number,
   executor: Executor = db,
-): Promise<YearRecapActivity> {
+): Promise<YearRecapReading> {
   const { from, to } = yearRecapCountWindow(year);
   const [row] = await withSerialPlan(executor, (transaction) =>
     transaction
       .select({
         sends: sql<number>`(count(DISTINCT (${ticks.boardType}, ${canonicalClimbUuid})) FILTER (WHERE ${isSend}))::int`,
         climbingDays: sql<number>`(count(DISTINCT ${tickDay}))::int`,
+        hourCounts,
       })
       .from(ticks)
       .leftJoin(boardClimbAliases, climbAliasJoin)
       .leftJoin(boardClimbs, visibleClimbJoin(userId))
       .where(and(...logbookTickRowConditions(userId, userId), gte(ticks.climbedAt, from), lt(ticks.climbedAt, to))),
   );
-  return { sends: Number(row?.sends ?? 0), climbingDays: Number(row?.climbingDays ?? 0) };
+  return {
+    sends: Number(row?.sends ?? 0),
+    climbingDays: Number(row?.climbingDays ?? 0),
+    hourCounts: Array.from({ length: 24 }, (_, hour) => Number(row?.hourCounts?.[hour] ?? 0)),
+  };
 }
 
 /**
@@ -99,77 +116,33 @@ export async function yearHoldsTicks(
 }
 
 /**
- * The next page of climbers with a live push token (active, lease not expired)
- * after `afterUserId`, in user id order, leaving out anyone already claimed for
- * `year`. A walk of `notification_devices_user_idx`; the claim check is one
- * primary-key probe per climber.
+ * Whether any of the climber's ticks was written after `since`: a new tick, an
+ * import, an edit. `updated_at` is the offline sync cursor, so every writer
+ * moves it. A deleted tick does not show, and needs not: it cannot lift a year
+ * over the bar.
  */
-export async function yearRecapCandidatePage(
-  year: number,
-  now: Date,
-  afterUserId: string | null,
-  pageSize: number,
-  executor: Executor = db,
-): Promise<string[]> {
+export async function logbookChangedSince(userId: string, since: Date, executor: Executor = db): Promise<boolean> {
   const rows = await executor
-    .selectDistinct({ userId: notificationDevices.userId })
-    .from(notificationDevices)
-    .where(
-      and(
-        eq(notificationDevices.active, true),
-        gt(notificationDevices.expiresAt, now),
-        afterUserId === null ? undefined : gt(notificationDevices.userId, afterUserId),
-        notExists(
-          executor
-            .select({ one: sql`1` })
-            .from(userYearRecapPushes)
-            .where(
-              and(eq(userYearRecapPushes.userId, notificationDevices.userId), eq(userYearRecapPushes.recapYear, year)),
-            ),
-        ),
-      ),
-    )
-    .orderBy(asc(notificationDevices.userId))
-    .limit(pageSize);
-  return rows.map(({ userId }) => userId);
+    .select({ one: sql`1` })
+    .from(ticks)
+    .where(and(eq(ticks.userId, userId), gt(ticks.updatedAt, since.toISOString())))
+    .limit(1);
+  return rows.length > 0;
 }
 
-/** Whether a climber's `year` clears `minSends`: the cheap tick count first, the full count only past it. */
-export async function yearClearsMinSends(
+/** What a read of a climber's year found: its sends (null under the tick probe) and their usual UTC hour. */
+export type YearRecapStanding = { sends: number | null; sendHourUtc: number | null };
+
+/** A climber's year against `minSends`: the cheap tick probe first, the full read (and the hour) only past it. */
+export async function readYearRecapStanding(
   userId: string,
   year: number,
   minSends: number,
   executor: Executor = db,
-): Promise<boolean> {
+): Promise<YearRecapStanding> {
   if (!(await yearHoldsTicks(userId, year, minSends, executor))) {
-    return false;
+    return { sends: null, sendHourUtc: null };
   }
-  return (await readYearRecapActivity(userId, year, executor)).sends >= minSends;
-}
-
-/**
- * How many climbers would get the push for `year` at `minSends`: live push
- * token, not yet claimed, enough sends. The dry run's number
- * (scripts/year-recap-push-audience.ts). A count, never an id.
- */
-export async function countYearRecapPushAudience(
-  year: number,
-  minSends: number,
-  now: Date,
-  executor: Executor = db,
-  pageSize = 200,
-): Promise<number> {
-  let eligible = 0;
-  let after: string | null = null;
-  let page: string[];
-  do {
-    page = await yearRecapCandidatePage(year, now, after, pageSize, executor);
-    for (const userId of page) {
-      if (await yearClearsMinSends(userId, year, minSends, executor)) {
-        eligible += 1;
-      }
-    }
-    after = page.at(-1) ?? after;
-  } while (page.length === pageSize);
-  return eligible;
+  const reading = await readYearRecapActivity(userId, year, executor);
+  return { sends: reading.sends, sendHourUtc: usualSendHourUtc(reading.hourCounts) };
 }

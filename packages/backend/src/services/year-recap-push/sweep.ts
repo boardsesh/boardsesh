@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, gt } from 'drizzle-orm';
+import { and, eq, gt, gte, isNull } from 'drizzle-orm';
 import type { PgBoss } from 'pg-boss';
 import { YEAR_RECAP_PUSH_QUEUE } from '@boardsesh/db/job-queue-schema';
 import { notificationDeliveries, notificationDevices, notifications, userYearRecapPushes } from '@boardsesh/db/schema';
@@ -7,28 +7,29 @@ import { db } from '../../db/client';
 import { enqueueOn } from '../job-queue';
 import { NOTIFICATION_PUSH_QUEUE, NOTIFICATION_PUSH_RETRIES } from '../notification-push-options';
 import { logger } from '../../utils/logger';
-import { yearClearsMinSends, yearRecapCandidatePage } from './activity';
 import { isYearRecapPushEnabled } from './flag';
 import { YEAR_RECAP_NOTIFICATION_TYPE } from './push';
-import { YEAR_RECAP_PUSH_CRON, withinYearRecapSendHours, yearRecapPushMinSends, yearRecapPushYear } from './schedule';
+import { YEAR_RECAP_PUSH_CRON, yearRecapPushMinSends, yearRecapPushYear } from './schedule';
+import { checkYearRecapClimber, dueYearRecapClimbers, yearRecapClimbersToCheck } from './standing';
 
 /**
  * "Your {year} on the wall is ready": one push per climber and recap year, to
- * climbers whose year holds at least `yearRecapPushMinSends()` sends
- * (docs/product/year-recap-push.md). Built like the logbook arrival sweep
- * (services/logbook-import/arrival-sweep.ts): a pg-boss sweep, the shared push
- * delivery driver, and a once-only mark written in the same transaction as the
- * notification and its push jobs.
+ * climbers whose year holds at least `yearRecapPushMinSends()` sends, at the
+ * UTC hour they usually log at (docs/product/year-recap-push.md). Built like
+ * the logbook arrival sweep (services/logbook-import/arrival-sweep.ts): a
+ * pg-boss sweep, the shared push delivery driver, and a once-only claim written
+ * in the same transaction as the notification and its push jobs.
  *
- * A run does nothing outside December and January, outside the send hours, or
- * while the `year-recap-push` flag is off. Otherwise it walks climbers with a
- * live push token by user id (activity.ts), at most MAX_PUSHES_PER_RUN pushes
- * and RUN_BUDGET_MS of wall time, so the sends spread over the evening instead
- * of leaving in one burst. Where it stopped is kept for the next run on this
- * process; once the walk reaches the end, that process rests until the next
- * UTC day, when a climber who has since crossed the bar can be found. A
- * restart, or another replica, starts a fresh walk, which only rereads climbers
- * not claimed yet.
+ * A run does nothing outside December and January or while the
+ * `year-recap-push` flag is off. Otherwise it does two things, inside
+ * RUN_BUDGET_MS of wall time:
+ *
+ * 1. Send: climbers read over the bar whose hour is now (standing.ts), at most
+ *    MAX_PUSHES_PER_RUN.
+ * 2. Read: climbers with a live push token whose year was never read, or was
+ *    read under the bar a day ago or more and whose logbook changed since. What
+ *    the read finds is kept in `user_year_recap_pushes`, so nothing depends on
+ *    which replica runs the job, and nobody is read every run.
  */
 
 /** Wall time a run may take, well inside the queue's 240-second expiry. */
@@ -38,29 +39,16 @@ const MAX_PUSHES_PER_RUN = 150;
 /** Climbers read per candidate page. */
 const CANDIDATE_PAGE_SIZE = 50;
 
-/** One walk over the climbers with a push token, for one recap year and one UTC day. */
-export type YearRecapSweepPass = {
-  year: number;
-  /** `YYYY-MM-DD` in UTC: the next day starts a new walk. */
-  day: string;
-  /** The last climber this walk finished, in user id order. */
-  afterUserId: string | null;
-  complete: boolean;
-};
-
 export type YearRecapSweepResult = {
   /** Why the run read nothing, when it read nothing. */
-  idle?: 'outside-window' | 'outside-hours' | 'flag-off' | 'pass-complete';
-  /** Climbers this run looked at. */
+  idle?: 'outside-window' | 'flag-off';
+  /** Climbers whose year this run read. */
   checked: number;
   pushed: number;
   failures: number;
-  /** The walk as this run left it, for the next run. */
-  pass?: YearRecapSweepPass;
 };
 
 export type YearRecapSweepOptions = {
-  pass?: YearRecapSweepPass;
   minSends?: number;
   runBudgetMs?: number;
   maxPushes?: number;
@@ -69,11 +57,19 @@ export type YearRecapSweepOptions = {
 
 /**
  * Claim the climber's year, then write the notification and one delivery per
- * live device and queue them, or nothing. No live device: nothing is claimed.
- * Already claimed (another run got there first): nothing is written. A failed
- * enqueue rolls the claim back, so a later walk tries again.
+ * live device and queue them, or nothing. The claim is a conditional update of
+ * the climber's read row: still unclaimed and still over `minSends`. No live
+ * device: nothing is claimed. Already claimed (another run got there first):
+ * nothing is written. A failed enqueue rolls the claim back, so a later run
+ * tries again.
  */
-export async function enqueueYearRecapPush(boss: PgBoss, userId: string, year: number, now: Date): Promise<boolean> {
+export async function enqueueYearRecapPush(
+  boss: PgBoss,
+  userId: string,
+  year: number,
+  now: Date,
+  minSends: number = yearRecapPushMinSends(),
+): Promise<boolean> {
   return db.transaction(async (transaction) => {
     const devices = await transaction
       .select()
@@ -89,9 +85,16 @@ export async function enqueueYearRecapPush(boss: PgBoss, userId: string, year: n
       return false;
     }
     const claimed = await transaction
-      .insert(userYearRecapPushes)
-      .values({ userId, recapYear: year, claimedAt: now })
-      .onConflictDoNothing()
+      .update(userYearRecapPushes)
+      .set({ claimedAt: now })
+      .where(
+        and(
+          eq(userYearRecapPushes.userId, userId),
+          eq(userYearRecapPushes.recapYear, year),
+          isNull(userYearRecapPushes.claimedAt),
+          gte(userYearRecapPushes.sends, minSends),
+        ),
+      )
       .returning({ userId: userYearRecapPushes.userId });
     if (claimed.length === 0) {
       return false;
@@ -119,7 +122,7 @@ export async function enqueueYearRecapPush(boss: PgBoss, userId: string, year: n
         { deliveryId },
         { ...NOTIFICATION_PUSH_RETRIES, db: enqueueOn(transaction) },
       );
-      // Roll back the claim too, so a later walk tries again.
+      // Roll back the claim too, so a later run tries again.
       if (!jobId) {
         throw new Error('PUSH_ENQUEUE_FAILED');
       }
@@ -128,17 +131,14 @@ export async function enqueueYearRecapPush(boss: PgBoss, userId: string, year: n
   });
 }
 
-function passFor(year: number, day: string, previous: YearRecapSweepPass | undefined): YearRecapSweepPass {
-  return previous && previous.year === year && previous.day === day
-    ? { ...previous }
-    : { year, day, afterUserId: null, complete: false };
+function logFailure(message: string, error: unknown): void {
+  logger.error(`[YearRecapPush] ${message}`, { errorName: error instanceof Error ? error.name : 'unknown' });
 }
 
 export async function runYearRecapPushSweep(
   boss: PgBoss,
   now: Date = new Date(),
   {
-    pass: previousPass,
     minSends = yearRecapPushMinSends(),
     runBudgetMs = RUN_BUDGET_MS,
     maxPushes = MAX_PUSHES_PER_RUN,
@@ -150,54 +150,54 @@ export async function runYearRecapPushSweep(
   if (year === null) {
     return { ...result, idle: 'outside-window' };
   }
-  if (!withinYearRecapSendHours(now)) {
-    return { ...result, idle: 'outside-hours', pass: previousPass };
-  }
   if (!(await isYearRecapPushEnabled())) {
-    return { ...result, idle: 'flag-off', pass: previousPass };
-  }
-  const pass = passFor(year, now.toISOString().slice(0, 10), previousPass);
-  if (pass.complete) {
-    return { ...result, idle: 'pass-complete', pass };
+    return { ...result, idle: 'flag-off' };
   }
   const startedAt = performance.now();
+  const overBudget = () => performance.now() - startedAt >= runBudgetMs;
+
+  for (const userId of await dueYearRecapClimbers(year, now, minSends, maxPushes)) {
+    if (overBudget()) {
+      return result;
+    }
+    try {
+      if (await enqueueYearRecapPush(boss, userId, year, now, minSends)) {
+        result.pushed += 1;
+      }
+    } catch (error) {
+      result.failures += 1;
+      logFailure('Could not queue a year recap push', error);
+    }
+  }
+
+  let afterUserId: string | null = null;
   for (;;) {
-    const page = await yearRecapCandidatePage(year, now, pass.afterUserId, pageSize);
-    for (const userId of page) {
-      if (result.pushed >= maxPushes || performance.now() - startedAt >= runBudgetMs) {
-        return { ...result, pass };
+    const page = await yearRecapClimbersToCheck(year, now, minSends, afterUserId, pageSize);
+    for (const candidate of page) {
+      if (overBudget()) {
+        return result;
       }
       result.checked += 1;
       try {
-        if (
-          (await yearClearsMinSends(userId, year, minSends)) &&
-          (await enqueueYearRecapPush(boss, userId, year, now))
-        ) {
-          result.pushed += 1;
-        }
+        await checkYearRecapClimber(candidate, year, now, minSends);
       } catch (error) {
         result.failures += 1;
-        logger.error('[YearRecapPush] Could not queue a year recap push', {
-          errorName: error instanceof Error ? error.name : 'unknown',
-        });
+        logFailure("Could not read a climber's year", error);
       }
-      pass.afterUserId = userId;
+      afterUserId = candidate.userId;
     }
     if (page.length < pageSize) {
-      return { ...result, pass: { ...pass, complete: true } };
+      return result;
     }
   }
 }
 
 export async function startYearRecapPushSweep(boss: PgBoss): Promise<void> {
   await boss.schedule(YEAR_RECAP_PUSH_QUEUE, YEAR_RECAP_PUSH_CRON, null, { tz: 'UTC' });
-  // This process's walk. The queue runs one job at a time across replicas.
-  let pass: YearRecapSweepPass | undefined;
   await boss.work(YEAR_RECAP_PUSH_QUEUE, async () => {
-    const { pass: leftAt, idle, ...counts } = await runYearRecapPushSweep(boss, new Date(), { pass });
-    pass = leftAt;
-    if (!idle) {
-      logger.info('[YearRecapPush] Sweep', { ...counts, walkComplete: leftAt?.complete === true });
+    const { idle, ...counts } = await runYearRecapPushSweep(boss, new Date());
+    if (!idle && counts.checked + counts.pushed + counts.failures > 0) {
+      logger.info('[YearRecapPush] Sweep', counts);
     }
   });
 }
