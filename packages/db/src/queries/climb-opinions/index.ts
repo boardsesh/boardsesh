@@ -147,17 +147,8 @@ export async function upsertClimbOpinion(tx: OpinionTransaction, edit: ClimbOpin
   return changed.length !== 0;
 }
 
-/**
- * Call after deleting the complete logical tick (including twins) or moving
- * it to another angle. The transaction's user lock prevents a concurrent save
- * between this check and the withdrawal. Keep provider IDs and both clocks
- * even on an unrated key so an older queued sync cannot resurrect either vote.
- */
-export async function withdrawClimbOpinionIfNoTicks(
-  tx: OpinionTransaction,
-  key: ClimbOpinionKey,
-  decidedAt = new Date(),
-): Promise<boolean> {
+/** Check the canonical angle and its aliases under the user's tick mutation lock. */
+export async function hasRemainingClimbTick(tx: Pick<OpinionTransaction, 'select'>, key: ClimbOpinionKey) {
   const aliases = tx
     .select({ uuid: boardClimbAliases.aliasUuid })
     .from(boardClimbAliases)
@@ -175,7 +166,21 @@ export async function withdrawClimbOpinionIfNoTicks(
       ),
     )
     .limit(1);
-  if (remaining) {
+  return !!remaining;
+}
+
+/**
+ * Call after deleting the complete logical tick (including twins) or moving
+ * it to another angle. The transaction's user lock prevents a concurrent save
+ * between this check and the withdrawal. Keep provider IDs and both clocks
+ * even on an unrated key so an older queued sync cannot resurrect either vote.
+ */
+export async function withdrawClimbOpinionIfNoTicks(
+  tx: OpinionTransaction,
+  key: ClimbOpinionKey,
+  decidedAt = new Date(),
+): Promise<boolean> {
+  if (await hasRemainingClimbTick(tx, key)) {
     return false;
   }
   // Removing the last tick is authoritative, even if a fast device clock

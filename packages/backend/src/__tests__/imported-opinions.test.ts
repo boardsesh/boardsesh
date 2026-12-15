@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { eq } from 'drizzle-orm';
-import { boardClimbRatings, boardseshTicks } from '@boardsesh/db/schema';
+import { boardClimbAliases, boardClimbRatings, boardClimbs, boardseshTicks, users } from '@boardsesh/db/schema';
 import { syncImportedTickOpinions, upsertClimbOpinion } from '@boardsesh/db/queries';
 import { applyClimbRatings, applyLogs } from '@boardsesh/kilter-sync/sync';
 import type { PowerSyncOp } from '@boardsesh/kilter-sync/api';
@@ -247,7 +247,57 @@ describe('connected opinions', () => {
       await db.delete(boardClimbRatings).where(eq(boardClimbRatings.climbUuid, old));
     }
   });
-  it.each(['last tick', 'another tick', 'transient detach', 'snapshot move', 'final remove'])(
+  it('recomputes removals even when every PUT belongs to another account', async () => {
+    const date = '2024-04-01T00:00:00Z';
+    await sync(put(date, 4, 22));
+    const userId = 'kilter-foreign-owner';
+    await db.insert(users).values({ id: userId, email: 'kilter-foreign@example.test' }).onConflictDoNothing();
+    await db.insert(boardClimbRatings).values({ ...key, userId, kilterId: 'foreign' });
+    const ops = [remove('provider-1'), put(date, 5, null, 'foreign')];
+    const recompute = vi.fn(async () => {});
+    await db.transaction((tx) => applyClimbRatings(tx, key.userId, ops, new Map(), vi.fn(), new Map(), recompute));
+    expect(recompute).toHaveBeenCalledWith(expect.anything(), [expect.objectContaining({ climbUuid: key.climbUuid })]);
+  });
+  it.each([false, true])('promotes a grade linked to a retired alias (replay: %s)', async (replay) => {
+    const { boardType, climbUuid: uuid } = key;
+    const aliasUuid = uuid + '-retired';
+    const day = '2024-05-01T00:00:00Z';
+    const grade = put(day, null, 22, 'alias-grade');
+    const original = { rating: 3, comment: 'original', difficultyGradeId: 22, ratingOrigin: 'native' as const };
+    await db.insert(boardClimbs).values({ uuid, boardType, layoutId: 1 });
+    try {
+      await db.insert(boardClimbAliases).values({ boardType, aliasUuid, canonicalUuid: uuid, source: 'kilter' });
+      await sync(grade);
+      await sync(put('2024-06-01T00:00:00Z', 4, null, 'canonical-stars'));
+      await db.insert(boardClimbRatings).values({
+        ...key,
+        ...original,
+        climbUuid: aliasUuid,
+        kilterId: 'alias-grade',
+        createdAt: new Date(day),
+      });
+      const ops = [remove('canonical-stars'), ...(replay ? [grade] : [])];
+      await db.transaction((tx) => applyClimbRatings(tx, key.userId, ops, new Map(), () => {}));
+      const promoted = { kilterId: 'alias-grade', rating: null, difficulty: 22, kilterDetachedAt: null };
+      expect(await current()).toMatchObject({
+        ...promoted,
+        difficultyKilterId: 'alias-grade',
+        difficultyUpdatedAt: new Date(day),
+      });
+      const [retired] = await db.select().from(boardClimbRatings).where(eq(boardClimbRatings.climbUuid, aliasUuid));
+      expect(retired).toMatchObject({ ...original, kilterId: null });
+      expect(retired.kilterDetachedAt).not.toBeNull();
+      await sync(grade);
+      expect(await current()).toMatchObject(promoted);
+      await sync(remove('alias-grade'));
+      expect((await current()).difficulty).toBeNull();
+    } finally {
+      await db.delete(boardClimbRatings).where(eq(boardClimbRatings.climbUuid, aliasUuid));
+      await db.delete(boardClimbs).where(eq(boardClimbs.uuid, uuid));
+    }
+  });
+  const moves = ['last tick', 'another tick', 'transient detach', 'snapshot move', 'final remove'];
+  it.each([...moves, 'provider stars', 'provider grade', 'provider both'])(
     'handles an adopted Kilter log move (%s)',
     async (scenario) => {
       const climbedAt = '2024-04-01T00:00:00Z';
@@ -266,6 +316,28 @@ describe('connected opinions', () => {
       const adopted = async () => (await db.select().from(boardseshTicks).where(eq(boardseshTicks.uuid, 'adopted')))[0];
       await apply(log(key.angle));
       expect(await adopted()).toMatchObject({ kilterId: 'kilter-log', origin: 'native' });
+      if (scenario.startsWith('provider')) {
+        const stars = scenario !== 'provider grade';
+        const grade = scenario !== 'provider stars';
+        const day = '2024-05-01T00:00:00Z';
+        const independent = put(day, stars ? 5 : null, grade ? 23 : null);
+        await sync(independent);
+        await apply(log(45));
+        const expected = {
+          rating: stars ? 5 : null,
+          difficulty: grade ? 23 : null,
+          ratingKilterId: stars ? 'provider-1' : null,
+          difficultyKilterId: grade ? 'provider-1' : null,
+          ...(stars && { ratingUpdatedAt: new Date(day) }),
+          ...(grade && { difficultyUpdatedAt: new Date(day) }),
+        };
+        expect(await current()).toMatchObject(expected);
+        await sync(independent);
+        expect(await current()).toMatchObject(expected);
+        await sync(remove('provider-1'));
+        expect(await current()).toMatchObject({ rating: null, difficulty: null });
+        return;
+      }
       if (scenario === 'another tick') {
         await db.insert(boardseshTicks).values({ ...tick, uuid: 'remaining' });
       }
