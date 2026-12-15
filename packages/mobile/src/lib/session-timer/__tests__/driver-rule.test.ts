@@ -101,11 +101,13 @@ describe('wall-device gym timer ownership', () => {
   };
   it('allows the confirmed driver in solo and crew sessions', () => {
     for (const isCrewSession of [false, true]) {
-      expect(driverFor({
-        isCrewSession,
-        inAppBoardConnection: 'connectedByMe',
-        confirmedWallDeviceHold: isConfirmedWallDeviceHold(valid),
-      }).canDriveGymTimer).toBe(true);
+      expect(
+        driverFor({
+          isCrewSession,
+          inAppBoardConnection: 'connectedByMe',
+          confirmedWallDeviceHold: isConfirmedWallDeviceHold(valid),
+        }).canDriveGymTimer,
+      ).toBe(true);
     }
   });
   it.each([
