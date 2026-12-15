@@ -145,11 +145,7 @@ export function yearTopClimbsPageText(
   return {
     eyebrow: t('mobile.profileSummary.yearRecap.topClimbsTitle', { year: page.year }),
     climbs: page.climbs.map((send, index) => {
-      const { name, grade, meta } = topClimbPageText(
-        { kind: 'topClimb', recapKind: 'full', climb: send },
-        climbs[index] ?? send,
-        format,
-      );
+      const { name, grade, meta } = topClimbPageText({ kind: 'topClimb', climb: send }, climbs[index] ?? send, format);
       return { key: `${send.climbUuid}-${send.angle}`, name, grade, meta };
     }),
   };
@@ -157,7 +153,7 @@ export function yearTopClimbsPageText(
 
 /** The year's grades read as the month's full recap does: where the sends sat, never progress. */
 export function yearGradesAsMonthPage(page: YearPageOf<'yearGrades'>): MonthGradesPage {
-  return { kind: 'grades', recapKind: 'full', rows: page.rows, flashes: page.flashes, hardest: page.hardest };
+  return { kind: 'grades', rows: page.rows, flashes: page.flashes, hardest: page.hardest };
 }
 
 export function yearSharePageText(page: YearPageOf<'yearShare'>, format: RecapFormat) {

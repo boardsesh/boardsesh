@@ -56,7 +56,11 @@ export type ProfileSummaryTapSection = (typeof PROFILE_SUMMARY_TAP_SECTIONS)[num
 
 export type ImportHintAction = 'shown' | 'opened' | 'dismissed';
 
-/** `full`: a month or year with enough sends; `soFar`: the shorter all-time story. */
+/**
+ * `full`: a month with 10 or more sends, or a year. `soFar`: a month under 10 sends, told as a
+ * shorter story of that month's own sends. Builds before short months told the month sent `soFar`
+ * for an all-time story instead.
+ */
 export type RecapKindProperty = 'full' | 'soFar';
 /** Which recap story: a month's, or a calendar year's. */
 export type RecapPeriodProperty = 'month' | 'year';

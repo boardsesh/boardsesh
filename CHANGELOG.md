@@ -18,6 +18,8 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### Fixed
 
+- Pick a month on your Profile and its recap is that month, even a quiet one ([#8784](https://github.com/boardsesh/boardsesh/pull/8784))
+  Short months get a recap you can share too
 - One unusual entry no longer stops your MoonBoard logbook from coming over ([#8717](https://github.com/boardsesh/boardsesh/pull/8717))
   Rated attempts, odd attempt counts and climbs you already logged here all import cleanly
   Stars you gave a project on MoonBoard come over as your rating of that climb

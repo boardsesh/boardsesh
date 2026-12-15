@@ -119,11 +119,7 @@ export function buildProfileSummary({
 
   const focusMonth = focusMonthOf(scope);
   const recap = focusMonth
-    ? buildRecap({
-        month: focusMonth,
-        monthTicks: boardTicks.filter((tick) => tick.month === focusMonth),
-        allTimeTicks: boardTicks,
-      })
+    ? buildRecap({ month: focusMonth, monthTicks: boardTicks.filter((tick) => tick.month === focusMonth) })
     : null;
   const recapYear = scope.requestedYear;
   const yearRecap =

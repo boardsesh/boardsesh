@@ -9487,7 +9487,11 @@ export type ProfileRecapBusiestDay = {
   sends: Scalars['Int']['output'];
 };
 
-/** A monthly recap built from the month's own ticks (full) or from the latest sends of all time (soFar). */
+/**
+ * How long a monthly recap is. Both are built from the month's own ticks: full
+ * from 10 sends, soFar under 10 (a shorter story). Apps from before short
+ * months told the month read soFar as a story of all time; the name is kept for them.
+ */
 export type ProfileRecapKind = 'full' | 'soFar';
 
 export type ProfileRecapSession = {

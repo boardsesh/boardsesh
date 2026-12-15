@@ -10,13 +10,9 @@ const scope = { boardType: 'kilter', layoutId: null };
 const JANUARY = '2027-01-04';
 
 function recapAndSummaryOf(facts: readonly ProfileTickFact[]) {
-  const allTimeTicks = prepare(facts);
-  const recap = buildRecap({
-    month: '2026-12',
-    monthTicks: allTimeTicks.filter((tick) => tick.month === '2026-12'),
-    allTimeTicks,
-  });
-  return { recap, summary: { scope, monthSeries: buildMonthSeries(allTimeTicks) } };
+  const ticks = prepare(facts);
+  const recap = buildRecap({ month: '2026-12', monthTicks: ticks.filter((tick) => tick.month === '2026-12') });
+  return { recap, summary: { scope, monthSeries: buildMonthSeries(ticks) } };
 }
 
 function pagesOf(facts: readonly ProfileTickFact[], today = JANUARY) {
@@ -40,19 +36,11 @@ describe('buildRecapPages', () => {
     expect(pages.map((page) => page.kind)).toEqual(['sends', 'sessions', 'weeks', 'topClimb', 'grades', 'share']);
     // Read in January, December is over: no day is still to come.
     const days = { month: '2026-12', climbedDates: ['2026-12-08', '2026-12-09'], today: null };
-    expect(pages[0]).toEqual({
-      kind: 'sends',
-      month: '2026-12',
-      recapKind: 'full',
-      sends: 12,
-      climbingDays: 2,
-      days,
-    });
+    expect(pages[0]).toEqual({ kind: 'sends', month: '2026-12', sends: 12, climbingDays: 2, days });
     expect(pages[1]).toEqual({ kind: 'sessions', month: '2026-12', sessions: 2, climbingDays: 2, days });
-    expect(pages[3]).toMatchObject({ kind: 'topClimb', recapKind: 'full', climb: { difficulty: 20 } });
+    expect(pages[3]).toMatchObject({ kind: 'topClimb', climb: { difficulty: 20 } });
     expect(pages[4]).toMatchObject({
       kind: 'grades',
-      recapKind: 'full',
       rows: [{ difficulty: 20 }, { difficulty: 18 }, { difficulty: 16 }, { difficulty: 14 }],
       flashes: 4,
       hardest: { difficulty: 20, boardType: 'kilter' },
@@ -60,7 +48,6 @@ describe('buildRecapPages', () => {
     expect(pages[5]).toEqual({
       kind: 'share',
       month: '2026-12',
-      recapKind: 'full',
       sends: 12,
       climbingDays: 2,
       sessions: 2,
@@ -129,32 +116,61 @@ describe('buildRecapPages', () => {
   it('does not offer a share card for a recap narrowed to one layout: the card reads the board type', () => {
     const { recap } = recapAndSummaryOf(decemberSends(12));
     const narrowed = buildRecapPages(recap, { scope: { boardType: 'kilter', layoutId: 1 }, monthSeries: [] }, JANUARY);
-    expect(narrowed.at(-1)).toMatchObject({ kind: 'share', recapKind: 'full', shareable: false });
+    expect(narrowed.at(-1)).toMatchObject({ kind: 'share', shareable: false });
   });
 
-  it('gives a month under the minimum the shorter "so far" arc, with no share', () => {
+  describe('a month under the minimum', () => {
+    // Twenty harder November sends, then three in December over two days.
     const facts = [
-      fact({ climbUuid: 'older', difficulty: 18, climbedAt: utc(2026, 11, 3, 7) }),
-      fact({ climbUuid: 'recent', difficulty: 20, status: 'flash', climbedAt: utc(2026, 12, 3, 7) }),
+      ...Array.from({ length: 20 }, (_, index) =>
+        fact({ climbUuid: `nov-${index}`, difficulty: 26, climbedAt: utc(2026, 11, 10, 7, index) }),
+      ),
+      fact({ climbUuid: 'dec-a', difficulty: 16, climbedAt: utc(2026, 12, 3, 7) }),
+      fact({ climbUuid: 'dec-b', difficulty: 20, status: 'flash', climbedAt: utc(2026, 12, 3, 8) }),
+      fact({ climbUuid: 'dec-c', difficulty: 18, climbedAt: utc(2026, 12, 10, 7) }),
     ];
-    const pages = pagesOf(facts);
-    expect(pages.map((page) => page.kind)).toEqual(['sends', 'topClimb', 'grades', 'share']);
-    // "So far" is all time: both sends, over both days.
-    expect(pages[0]).toEqual({
-      kind: 'sends',
-      month: '2026-12',
-      recapKind: 'soFar',
-      sends: 2,
-      climbingDays: 2,
-      days: null,
+
+    it('tells that month in five pages, the weeks left out, and can be shared', () => {
+      const pages = pagesOf(facts);
+      expect(pages.map((page) => page.kind)).toEqual(['sends', 'sessions', 'topClimb', 'grades', 'share']);
+      const days = { month: '2026-12', climbedDates: ['2026-12-03', '2026-12-10'], today: null };
+      expect(pages[0]).toEqual({ kind: 'sends', month: '2026-12', sends: 3, climbingDays: 2, days });
+      expect(pages[2]).toMatchObject({ kind: 'topClimb', climb: { climbUuid: 'dec-b', difficulty: 20 } });
+      expect(pages[3]).toMatchObject({
+        kind: 'grades',
+        rows: [{ difficulty: 20 }, { difficulty: 18 }, { difficulty: 16 }],
+      });
+      expect(pages[4]).toMatchObject({ kind: 'share', sends: 3, flashes: 1, days, shareable: true });
     });
-    expect(pages[3]).toMatchObject({ kind: 'share', recapKind: 'soFar', sends: 2, days: null, shareable: false });
+
+    it('marks the days still to come while the month runs', () => {
+      expect(pagesOf(facts, '2026-12-13')[0]).toMatchObject({ days: { today: '2026-12-13' } });
+    });
   });
 
   it('drops the pages an ungraded recap has nothing for', () => {
     const pages = pagesOf([fact({ difficulty: null, climbedAt: utc(2026, 12, 3, 7) })]);
-    expect(pages.map((page) => page.kind)).toEqual(['sends', 'share']);
-    expect(pages[0]).toMatchObject({ recapKind: 'soFar', sends: 1 });
+    expect(pages.map((page) => page.kind)).toEqual(['sends', 'sessions', 'share']);
+    expect(pages[0]).toMatchObject({ sends: 1 });
+  });
+
+  it('drops the grades page for a single graded send: "most of your sends" needs more than one', () => {
+    const one = pagesOf([fact({ difficulty: 20, status: 'flash', climbedAt: utc(2026, 12, 3, 7) })]);
+    expect(one.map((page) => page.kind)).toEqual(['sends', 'sessions', 'topClimb', 'share']);
+    // The closing card still carries the flash and the hardest send.
+    expect(one.at(-1)).toMatchObject({ sends: 1, flashes: 1, hardest: { difficulty: 20 }, shareable: true });
+
+    const withUngraded = pagesOf([
+      fact({ climbUuid: 'graded', difficulty: 20, climbedAt: utc(2026, 12, 3, 7) }),
+      fact({ climbUuid: 'ungraded', difficulty: null, climbedAt: utc(2026, 12, 3, 8) }),
+    ]);
+    expect(withUngraded.map((page) => page.kind)).not.toContain('grades');
+
+    const two = pagesOf([
+      fact({ climbUuid: 'first', difficulty: 18, climbedAt: utc(2026, 12, 3, 7) }),
+      fact({ climbUuid: 'second', difficulty: 20, climbedAt: utc(2026, 12, 3, 8) }),
+    ]);
+    expect(two.map((page) => page.kind)).toEqual(['sends', 'sessions', 'topClimb', 'grades', 'share']);
   });
 
   it('falls back to the session dates when the month series lacks the month', () => {

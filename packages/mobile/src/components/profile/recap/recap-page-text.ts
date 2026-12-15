@@ -1,4 +1,4 @@
-import type { RecapKind, RecapPage } from '@boardsesh/profile-stats';
+import type { RecapPage } from '@boardsesh/profile-stats';
 import { getCachedDateTimeFormat, getCachedNumberFormat } from '../../../lib/intl-formatter-cache';
 import { mergeGradeRows, modalGrades, type GradeBar } from '../modal-grades';
 import type { useProfileFormat } from '../use-profile-format';
@@ -26,18 +26,14 @@ export function recapNumber(value: number, format: RecapFormat): string {
   return getCachedNumberFormat(format.language).format(value);
 }
 
-/** "December" for a full recap, "So far" for the shorter one. */
-export function eyebrowOf(kind: RecapKind, month: string, format: RecapFormat): string {
+/**
+ * The player's name for VoiceOver: "Your November recap". Short month or full, finished or still
+ * running: the recap is always the month's own sends, so it always names the month. A running
+ * month shows the days still to come in its strip and calendar instead.
+ */
+export function recapTitle(month: string, format: RecapFormat): string {
   const { t } = format;
-  return kind === 'full' ? format.monthName(month) : t('mobile.profileSummary.recap.soFar');
-}
-
-/** The player's name for VoiceOver: "Your December recap". */
-export function recapTitle(kind: RecapKind, month: string, format: RecapFormat): string {
-  const { t } = format;
-  return kind === 'full'
-    ? t('mobile.profileSummary.recap.titleMonth', { month: format.monthName(month) })
-    : t('mobile.profileSummary.recap.titleSoFar');
+  return t('mobile.profileSummary.recap.titleMonth', { month: format.monthName(month) });
 }
 
 /** The title page's and the closing page's lead: "14", "sends", "over 9 days". */
@@ -52,7 +48,7 @@ export function sendsLead(sends: number, climbingDays: number, format: RecapForm
 
 export function sendsPageText(page: PageOf<'sends'>, format: RecapFormat) {
   return {
-    eyebrow: eyebrowOf(page.recapKind, page.month, format),
+    eyebrow: format.monthName(page.month),
     ...sendsLead(page.sends, page.climbingDays, format),
   };
 }
@@ -110,10 +106,7 @@ export function weeksPageText(page: PageOf<'weeks'>, format: RecapFormat) {
 export function topClimbPageText(page: PageOf<'topClimb'>, climb: RecapClimbText, format: RecapFormat) {
   const { t } = format;
   return {
-    eyebrow:
-      page.recapKind === 'full'
-        ? t('mobile.profileSummary.recap.topClimbMonth', { month: format.monthName(climb.date.slice(0, 7)) })
-        : t('mobile.profileSummary.recap.topClimbSoFar'),
+    eyebrow: t('mobile.profileSummary.recap.topClimbMonth', { month: format.monthName(climb.date.slice(0, 7)) }),
     name: climb.climbName ?? t('mobile.profileSummary.topSends.untitled'),
     grade: format.grade({ difficulty: climb.difficulty, boardType: climb.boardType }),
     meta: t('mobile.profileSummary.topSends.meta', { angle: climb.angle, date: format.shortDate(climb.date) }),
@@ -137,14 +130,10 @@ export function gradesPageText(page: PageOf<'grades'>, format: RecapFormat) {
   const modal = modalGrades(merged);
   const [first, second] = modal?.rows ?? [];
   let headline = '';
-  if (first && page.recapKind === 'full') {
+  if (first) {
     headline = second
       ? t('mobile.profileSummary.recap.gradesTwo', { first: first.label, second: second.label })
       : t('mobile.profileSummary.recap.gradesOne', { grade: first.label });
-  } else if (first) {
-    headline = second
-      ? t('mobile.profileSummary.grades.headlineTwo', { first: first.label, second: second.label })
-      : t('mobile.profileSummary.grades.headlineOne', { grade: first.label });
   }
   const hardest = format.grade(page.hardest);
   return {
@@ -157,7 +146,7 @@ export function gradesPageText(page: PageOf<'grades'>, format: RecapFormat) {
 
 export function sharePageText(page: PageOf<'share'>, format: RecapFormat) {
   return {
-    eyebrow: eyebrowOf(page.recapKind, page.month, format),
+    eyebrow: format.monthName(page.month),
     ...sendsLead(page.sends, page.climbingDays, format),
     sessions: recapNumber(page.sessions, format),
     flashes: recapNumber(page.flashes, format),

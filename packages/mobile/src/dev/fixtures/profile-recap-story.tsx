@@ -66,18 +66,19 @@ export function RecapStory({
   );
 
   const recap = summary.recap;
+  const shareable = pages.some((page) => page.kind === 'share' && page.shareable);
   const share = useMemo<RecapShareControls | null>(
     () =>
-      recap?.kind === 'full'
+      shareable
         ? { available: true, sharing: options.sharing ?? false, error: options.shareError ?? null, onShare: noop }
         : null,
-    [recap, options.sharing, options.shareError],
+    [shareable, options.sharing, options.shareError],
   );
 
   return (
     <RecapPlayerView
       pages={pages}
-      title={recap ? recapTitle(recap.kind, recap.month, format) : ''}
+      title={recap ? recapTitle(recap.month, format) : ''}
       player={player}
       format={format}
       art={art}
