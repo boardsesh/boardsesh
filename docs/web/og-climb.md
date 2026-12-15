@@ -564,6 +564,17 @@ byte, and the page turns it into Next's one `notFound()`, so a private climber's
 and a made-up id answer alike. A 429, 503 or timeout throws instead (an error page,
 never a false 404). The summary is `private, no-store` with `X-Robots-Tag: noindex`.
 
+www reads the summary from its own server, so by address every visitor would share
+one 120-a-minute bucket and one of them could spend it for all. Each read therefore
+carries `x-boardsesh-recap-caller`, signed with a key both services derive from
+`NEXTAUTH_SECRET` (`recap-summary-caller.ts` on the backend, its `.server.ts` twin on
+www): a timestamp good for two minutes and an HMAC tag of the visitor www resolved
+(`cloudflareVisitorRateLimitKey`), never an address. A verified read is counted per
+visitor (120 a minute) under a ceiling for www as a whole (3000 a minute); one www
+could not put a visitor on shares a 600-a-minute bucket; an unsigned read is counted
+by address like the image. A visitor over their own limit gets the error page, and
+that one error is not reported to Sentry (`recap-share-errors.ts`).
+
 The page checks every value before the backend sees it (`recap-share-params.ts`).
 Unsigned, a bad zone reads as UTC and a bad board as every board; signed, both pass
 through exactly as written, because they are what the owner signed. Only checked
@@ -575,7 +586,9 @@ the owner tapped Share. It is `noindex` (plus `noimageindex` when signed), in no
 sitemap, and middleware sends it `private, no-store` and `Referrer-Policy: no-referrer`.
 `sig` is in `SHARE_CAPABILITY_PARAMS`, so Sentry and PostHog drop it from www URLs, and
 the backend's Sentry hooks replace any `sig=` value with `[redacted]`
-(`redact-recap-signature.ts`).
+(`redact-recap-signature.ts`). The Meta and Reddit pixels never load on a recap page
+(`isAdPixelPath`): a pixel reads `location.href` itself, which no Referrer-Policy
+covers. The backend's "Request aborted by client" log line prints the path only.
 
 iOS keeps these links in Safari (`NOT /profile/*/recap/*` in the association file)
 until the app has a screen for someone else's month; Safari's banner hands the app
