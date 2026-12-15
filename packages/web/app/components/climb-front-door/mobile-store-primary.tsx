@@ -21,6 +21,8 @@ type MobileStorePrimaryProps = {
   labels: StoreButtonLabels;
   /** Which kind of code lands on this page, so the link id names it after a scan. */
   qrLanding?: QrLandingKind;
+  /** A campaign of the page's own (`buildStoreUrl`'s `campaign`); the visitor's `utm_campaign` still wins. */
+  campaign?: string;
 };
 
 const STORES: readonly HeroInstallStore[] = ['ios', 'android'];
@@ -86,7 +88,7 @@ const WRAPPER_SX = {
  * The click only adds the event; the link opens in a new tab, so the document
  * stays and a plain `track()` lands.
  */
-export default function MobileStorePrimary({ placement, labels, qrLanding }: MobileStorePrimaryProps) {
+export default function MobileStorePrimary({ placement, labels, qrLanding, campaign }: MobileStorePrimaryProps) {
   const inboundCampaign = useInboundCampaign();
   const qrMedium = useQrLandingMedium(qrLanding ?? null);
   const { platform, nativeStore } = useInstallPlatform();
@@ -106,7 +108,7 @@ export default function MobileStorePrimary({ placement, labels, qrLanding }: Mob
   return (
     <Box sx={WRAPPER_SX} data-store={chosenStore}>
       {STORES.map((store) => {
-        const href = buildStoreUrl(store, { placement, inbound: inboundCampaign, qrMedium });
+        const href = buildStoreUrl(store, { placement, campaign, inbound: inboundCampaign, qrMedium });
         const trackClick = () => {
           trackAppInstallClick({
             platform: store,

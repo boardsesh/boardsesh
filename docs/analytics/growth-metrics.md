@@ -1363,7 +1363,10 @@ the `/b/{slug}` tree), `climb-list` (a board's climb list), `spray-climb` (a
 climb on a spray wall) and `gyms-directory` (`/gyms` and its three board
 pages). Since #4415, `spray-wall` (a Spraywall's own page, where its share link
 and printed QR land), and on the `/b/{slug}` list pages a scan adds the medium:
-`spray-wall.board`, `climb-list.kiosk` ("Wall posters" above). `help` covers the /help index and its seven sub-pages; tell them apart
+`spray-wall.board`, `climb-list.kiosk` ("Wall posters" above). Since #8682,
+`recap-share` (a climber's shared month, `/profile/{id}/recap/{month}`), whose links
+also carry the campaign `recap_share` unless the visitor arrived with their own
+`utm_campaign`. `help` covers the /help index and its seven sub-pages; tell them apart
 by `$pathname` on the click. `site-banner` is the iOS Smart App
 Banner, which has a campaign token and no click event (below). Reserved for a
 button still to come (`AppInstallPlacement` in

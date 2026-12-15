@@ -225,5 +225,20 @@
       "title": "Scanne den Code, um diese Boulder auf deinem Handy zu öffnen",
       "imageLabel": "QR-Code, der die Boulder von {{name}} auf deinem Handy öffnet"
     }
+  },
+  "recapShare": {
+    "heading": "Rückblick auf {{month}} von {{name}}",
+    "sends_one": "{{count}} Begehung",
+    "sends_other": "{{count}} Begehungen",
+    "days_one": "{{count}} Tag",
+    "days_other": "{{count}} Tagen",
+    "stats": "{{sends}} an {{days}}",
+    "statsSoFar": "Bisher {{sends}} an {{days}}",
+    "description": "{{month}}: {{stats}}. Trag deine Begehungen in Boardsesh ein und hol dir den Rückblick auf deinen eigenen Monat.",
+    "imageAlt": "{{heading}}: {{stats}}",
+    "profileLink": "Profil von {{name}} ansehen",
+    "ownRecap": "Trag deine Begehungen in Boardsesh ein und hol dir den Rückblick auf deinen eigenen Monat.",
+    "haveApp": "Hast du Boardsesh schon?",
+    "openApp": "In der App öffnen"
   }
 }

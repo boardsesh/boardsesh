@@ -225,5 +225,20 @@
       "title": "Escanea para abrir estos bloques en tu móvil",
       "imageLabel": "Código QR que abre los bloques de {{name}} en tu móvil"
     }
+  },
+  "recapShare": {
+    "heading": "El resumen de {{month}} de {{name}}",
+    "sends_one": "{{count}} encadene",
+    "sends_other": "{{count}} encadenes",
+    "days_one": "{{count}} día",
+    "days_other": "{{count}} días",
+    "stats": "{{sends}} en {{days}}",
+    "statsSoFar": "{{sends}} en {{days}}, hasta ahora",
+    "description": "{{month}}: {{stats}}. Apunta tus encadenes en Boardsesh y consigue el resumen de tu propio mes.",
+    "imageAlt": "{{heading}}: {{stats}}",
+    "profileLink": "Ver el perfil de {{name}}",
+    "ownRecap": "Apunta tus encadenes en Boardsesh y consigue el resumen de tu propio mes.",
+    "haveApp": "¿Ya tienes Boardsesh?",
+    "openApp": "Abrir en la app"
   }
 }

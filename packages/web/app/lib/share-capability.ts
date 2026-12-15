@@ -1,4 +1,5 @@
 import { BOARD_INVITE_PARAM } from './board-invite';
+import { RECAP_SHARE_SIGNATURE_PARAM } from './profile-recap-share-capability';
 import { WALL_CAPABILITY_PARAM } from './spray/spray-visibility';
 import { redactPasswordRecoveryUrls, scrubPasswordRecoveryEvent } from '@boardsesh/text-redaction';
 
@@ -10,6 +11,10 @@ import { redactPasswordRecoveryUrls, scrubPasswordRecoveryEvent } from '@boardse
  *   ?wall=    an unlisted Spraywall's share link (`spray/spray-visibility.ts`):
  *             the wall's uuid, which opens the wall and its climbs. The same
  *             uuid also rides in the wall photo's path (`WALL_UUID_PATH`).
+ *   ?sig=     a private climber's own recap link
+ *             (`/profile/{id}/recap/{month}`, `profile-recap-share-capability.ts`):
+ *             opens their month for a day. It also rides in the recap image URL
+ *             the page embeds and advertises.
  *
  * Neither may reach a third party. Sentry and PostHog both copy page URLs onto
  * what they send (`request.url`, breadcrumbs, `$current_url`, `$referrer`), so
@@ -17,7 +22,11 @@ import { redactPasswordRecoveryUrls, scrubPasswordRecoveryEvent } from '@boardse
  * like the two modules it reads, so the server, edge and browser configs share
  * one rule.
  */
-export const SHARE_CAPABILITY_PARAMS: readonly string[] = [BOARD_INVITE_PARAM, WALL_CAPABILITY_PARAM];
+export const SHARE_CAPABILITY_PARAMS: readonly string[] = [
+  BOARD_INVITE_PARAM,
+  WALL_CAPABILITY_PARAM,
+  RECAP_SHARE_SIGNATURE_PARAM,
+];
 
 const PARAM_NAMES = SHARE_CAPABILITY_PARAMS.join('|');
 

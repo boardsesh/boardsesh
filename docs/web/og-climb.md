@@ -552,7 +552,35 @@ Signed and unsigned answers both carry `Cache-Control: private, no-store` and
 (`OG_AND_PARTNER_IMAGES_CACHE_EXPRESSION`, `edge_ttl: bypass_by_default`) caches only
 what the origin marks cacheable, so neither is ever held at the edge and no zone
 change is needed. A signed answer also carries `X-Robots-Tag: noindex, noimageindex`.
-No www page advertises this card in `og:image`; the app shares its URL.
+**The share page.** www serves the month at
+`/profile/{userId}/recap/{YYYY-MM}?tz={zone}[&board={board}][&exp=&sig=]` (and its
+locale twins), which advertises this card in `og:image` so a pasted link unfurls with
+it. The page asks `/og/profile-recap/summary?<the card's query>` for its words: the
+climber's name, `sends`, `climbingDays`, `soFar` and `profilePublic`, as JSON. That
+route runs the card's validation, signature check, rate limits, gate and held parts
+under the same key, so a 200 there means the image draws, and the image an unfurler
+fetches next finds the month already read. Every refusal is the family's 404, byte for
+byte, and the page turns it into Next's one `notFound()`, so a private climber's link
+and a made-up id answer alike. A 429, 503 or timeout throws instead (an error page,
+never a false 404). The summary is `private, no-store` with `X-Robots-Tag: noindex`.
+
+The page checks every value before the backend sees it (`recap-share-params.ts`).
+Unsigned, a bad zone reads as UTC and a bad board as every board; signed, both pass
+through exactly as written, because they are what the owner signed. Only checked
+values are written back out, so the canonical URL, `og:url` and the image URL carry no
+tracking params. A signed page keeps `exp` and `sig` in its canonical, `og:url` and
+`og:image`: chat apps re-read `og:url`, and the image is the 404 without them. The page
+never mints or extends a signature, so a signed page dies with its link, a day after
+the owner tapped Share. It is `noindex` (plus `noimageindex` when signed), in no
+sitemap, and middleware sends it `private, no-store` and `Referrer-Policy: no-referrer`.
+`sig` is in `SHARE_CAPABILITY_PARAMS`, so Sentry and PostHog drop it from www URLs, and
+the backend's Sentry hooks replace any `sig=` value with `[redacted]`
+(`redact-recap-signature.ts`).
+
+iOS keeps these links in Safari (`NOT /profile/*/recap/*` in the association file)
+until the app has a screen for someone else's month; Safari's banner hands the app
+the climber's profile instead (`smart-app-banner.ts`). Android has no app links for
+`/profile/`, so it opens the page too.
 
 **Setter (`/og/setter?username=`).** One climb, the most sent, in its real LED colours,
 drawn with `resolveRenderBoard` on a board it fits. The hero is `SetterProfile.totalAscents`:
@@ -649,6 +677,7 @@ default card.
 |---|---|---|
 | `/playlists/{uuid}` | `/og/playlist?uuid=` | the playlist is public |
 | `/profile/{user_id}` | `/og/profile?user_id=` | the profile is not private |
+| `/profile/{user_id}/recap/{month}` | `/og/profile-recap?userId=&month=&timeZone=[&boardType=][&exp=&sig=]` | the summary route answers 200 (otherwise the page is the 404) |
 | `/setter/{username}` | `/og/setter?username=` | the setter has a visible climb |
 | `/session/{id}` | `/og/session?sessionId=` | a stranger can see at least one tick |
 | `/join/{id}` | `/og/session?sessionId=&variant=join` | the session is live, or has a tick to recap |
@@ -661,7 +690,9 @@ answers 404. A page that fails it keeps the site default card or none. The board
 check asks `boardBySlug` again without the viewer's token when one is present
 (`resolveBoardBySlugAsStranger`): a follower can open a board a stranger cannot. A
 URL carries a public id or slug and its `v` token only, so `?invite=` and `?wall=`
-never reach an image URL, and an unlisted wall keeps the default card. A climb
+never reach an image URL, and an unlisted wall keeps the default card. The recap is
+the one exception: a signed recap page's image carries the owner's `exp` and `sig`,
+which its own URL already holds. A climb
 on a spray wall keeps its own climb card.
 
 The `v` token is `BOARD_RENDER_VERSION`, a dash, then a token for the data the card

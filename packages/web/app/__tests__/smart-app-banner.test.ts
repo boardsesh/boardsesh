@@ -171,6 +171,15 @@ describe('root layout Smart App Banner', () => {
     },
   );
 
+  it('hands the app the climber’s profile from a shared month, which it has no screen for yet', async () => {
+    const banner = await bannerFor({
+      [PATHNAME_HEADER]: '/profile/user_123/recap/2026-11',
+      'x-boardsesh-locale': 'fr',
+    });
+
+    expect(banner?.get('app-argument')).toBe('https://www.boardsesh.com/fr/profile/user_123');
+  });
+
   it('keeps the banner on a page whose name only starts like an excluded one', async () => {
     const banner = await bannerFor({ [PATHNAME_HEADER]: '/authors' });
 

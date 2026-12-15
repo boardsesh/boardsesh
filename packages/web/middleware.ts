@@ -8,6 +8,7 @@ import {
   isSprayWallCapabilityRequest,
 } from './app/lib/list-page-cache';
 import { BOARD_INVITE_PARAM, isBoardInviteRequest, searchCarriesBoardInvite } from './app/lib/board-invite';
+import { isProfileRecapSharePath } from './app/lib/profile-recap-share-capability';
 import {
   isCacheableMarketingRequest,
   MARKETING_CACHE_CONTROL,
@@ -367,19 +368,21 @@ function routeRequest(request: NextRequest) {
   if (
     isSprayWallCapabilityRequest(strippedPath, request.nextUrl.searchParams) ||
     isBoardInviteRequest(strippedPath, request.nextUrl.searchParams) ||
-    isBoardPosterRequest(strippedPath)
+    isBoardPosterRequest(strippedPath) ||
+    isProfileRecapSharePath(strippedPath)
   ) {
-    // An unlisted spray wall's share link, a home board's (`?invite=`), or a
-    // printable board poster. Said out loud rather than left to the missing CDN
-    // header: no shared cache may hold any of them, so a hide, a switch to
-    // private or a link reset takes effect on the next request, and a token
-    // never becomes part of a cache key. See `isSprayWallCapabilityRequest`,
-    // `isBoardInviteRequest` and `isBoardPosterRequest`.
+    // An unlisted spray wall's share link, a home board's (`?invite=`), a
+    // printable board poster, or a climber's shared month. Said out loud rather
+    // than left to the missing CDN header: no shared cache may hold any of them,
+    // so a hide, a switch to private or a link reset takes effect on the next
+    // request, and a token never becomes part of a cache key. See
+    // `isSprayWallCapabilityRequest`, `isBoardInviteRequest`,
+    // `isBoardPosterRequest` and `isProfileRecapSharePath`.
     response.headers.set('Cache-Control', 'private, no-store');
     response.headers.set('CDN-Cache-Control', 'no-store');
     response.headers.set('Vercel-CDN-Cache-Control', 'no-store');
     // The page URL holds the capability; its own asset requests must not echo it.
-    if (isBoardInviteRequest(strippedPath, request.nextUrl.searchParams)) {
+    if (isBoardInviteRequest(strippedPath, request.nextUrl.searchParams) || isProfileRecapSharePath(strippedPath)) {
       response.headers.set('Referrer-Policy', 'no-referrer');
     }
   } else if (

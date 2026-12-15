@@ -225,5 +225,20 @@
       "title": "Scanne pour ouvrir ces blocs sur ton téléphone",
       "imageLabel": "QR code qui ouvre les blocs de {{name}} sur ton téléphone"
     }
+  },
+  "recapShare": {
+    "heading": "Le récap de {{month}} de {{name}}",
+    "sends_one": "{{count}} croix",
+    "sends_other": "{{count}} croix",
+    "days_one": "{{count}} jour",
+    "days_other": "{{count}} jours",
+    "stats": "{{sends}} sur {{days}}",
+    "statsSoFar": "{{sends}} sur {{days}} jusqu’ici",
+    "description": "{{month}} : {{stats}}. Fais tes croix sur Boardsesh et obtiens le récap de ton propre mois.",
+    "imageAlt": "{{heading}} : {{stats}}",
+    "profileLink": "Voir le profil de {{name}}",
+    "ownRecap": "Fais tes croix sur Boardsesh et obtiens le récap de ton propre mois.",
+    "haveApp": "Tu as déjà Boardsesh ?",
+    "openApp": "Ouvrir dans l’app"
   }
 }

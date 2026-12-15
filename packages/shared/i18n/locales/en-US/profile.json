@@ -225,5 +225,20 @@
       "title": "Scan to open these climbs on your phone",
       "imageLabel": "QR code that opens {{name}}’s climbs on your phone"
     }
+  },
+  "recapShare": {
+    "heading": "{{name}}'s {{month}} recap",
+    "sends_one": "{{count}} send",
+    "sends_other": "{{count}} sends",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "stats": "{{sends}} over {{days}}",
+    "statsSoFar": "{{sends}} over {{days}} so far",
+    "description": "{{month}}: {{stats}}. Log your sends in Boardsesh and get a recap of your own month.",
+    "imageAlt": "{{heading}}: {{stats}}",
+    "profileLink": "See {{name}}'s profile",
+    "ownRecap": "Log your sends in Boardsesh and get a recap of your own month.",
+    "haveApp": "Already have Boardsesh?",
+    "openApp": "Open in the app"
   }
 }

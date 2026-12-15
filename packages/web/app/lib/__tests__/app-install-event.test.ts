@@ -116,6 +116,7 @@ describe('buildAppInstallClickProperties', () => {
       'compare-moonboard',
       'compare-woods',
       'compare-spray',
+      'recap-share',
     ]);
     expect(new Set(APP_INSTALL_PLACEMENTS).size).toBe(APP_INSTALL_PLACEMENTS.length);
   });

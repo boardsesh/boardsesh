@@ -39,6 +39,19 @@ function isUnder(pathname: string, prefixes: readonly string[]): boolean {
 }
 
 /**
+ * A climber's shared month (`/profile/{id}/recap/{month}`). The app has their
+ * profile screen but no recap screen yet, and an unmatched route drops the
+ * climber on Home, so "Open" hands it the profile the month belongs to. The
+ * page's query (the zone, the owner's signature) never reaches the argument.
+ */
+const PROFILE_RECAP_PATH = /^(\/profile\/[^/]+)\/recap(?:\/|$)/;
+
+/** The path "Open" hands the app: the page itself, or the nearest screen the app has. */
+function appArgumentPath(pathname: string): string {
+  return PROFILE_RECAP_PATH.exec(pathname)?.[1] ?? pathname;
+}
+
+/**
  * The tag's `content` for a request, or `null` for a page that gets no banner.
  *
  * `pathname` is the one middleware forwards: locale prefix stripped, no query
@@ -69,7 +82,7 @@ export function smartAppBannerContent(pathname: string | null, locale: Locale): 
 
   const parts = [`app-id=${IOS_APP_STORE_ID}`, `affiliate-data=${campaign.toString()}`];
   if (pathname && !isUnder(pathname, NO_ARGUMENT_PATH_PREFIXES)) {
-    parts.push(`app-argument=${SITE_URL}${localeHref(pathname, locale)}`);
+    parts.push(`app-argument=${SITE_URL}${localeHref(appArgumentPath(pathname), locale)}`);
   }
   return parts.join(', ');
 }
