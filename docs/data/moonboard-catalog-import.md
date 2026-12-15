@@ -307,7 +307,7 @@ if (!report.dryRun && insertedClimbUuids.length > 0) {
 
 ### Daily catalog comparison
 
-Use the packaged library with `MOONBOARD_CATALOG_DAILY_VERSION === 1`. Check
+Use the packaged library with `MOONBOARD_CATALOG_DAILY_VERSION === 2`. Check
 that export before passing daily options. Older packages ignore unknown options
 and would run the ordinary import.
 
@@ -331,14 +331,19 @@ const result = await runMoonBoardCatalogImport({
   decreasing version.
 - **Matching.** Resolve owners and the winning stats against the whole current
   setup. Repeated identical hold states count once, matching the stored holds.
-  A changed problem with conflicting roles on one hold requires review.
+  A changed problem requires review if its move list parses to zero holds,
+  assigns conflicting roles to a hold, or contains an unmapped nonempty
+  grade on an importable configuration. Ungraded configurations stay skipped.
   An older import may have stored two rows for distinct move lists that
   differ only by repeated holds. The daily import can refresh existing stats
   when every row, problem and angle alias still proves the original ownership.
   It leaves those identities untouched. Other ambiguous changes require review.
   Only new or changed problems and their shared climbs qualify for
   writes. Missing problems stay listed. A missing co-owner blocks publication
-  when another problem sharing that climb is withdrawn.
+  when another problem sharing that climb is withdrawn. When the only
+  evidence of shared ownership would disappear with the old baseline,
+  `unresolvedWithdrawals` blocks advancement even before a withdrawal.
+  A broken redirect on any changed withdrawal also blocks publication.
 - **Rehearsal.** The live transaction checks the captured input, destinations,
   existing catalog values and proposed write counts against the dry-run digest
   before commit. A mismatch requires a fresh comparison. Local ticks and votes
@@ -348,7 +353,8 @@ const result = await runMoonBoardCatalogImport({
   for actual writes and `insertedClimbUuids` for new climbs. A committed setup
   can need more work if the process stops before search filters are populated.
   Use `daily.affectedClimbUuids` to recover those needing set IDs, then check
-  `daily.targets` by problem and angle and `daily.unlistedClimbUuids` for
+  `daily.targets` by problem, angle and the winning `displayDifficulty`.
+  Check `daily.unlistedClimbUuids` for
   withdrawals. Advance the baseline only after the full verification passes.
 
 ## Step 4: beta videos

@@ -1,11 +1,8 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { test } from 'node:test';
-import postgres from 'postgres';
 import { fingerprintFromHolds } from '../moonboard-2024-helpers.js';
-import { BOARD_FILE, withScratchDatabase } from './catalog-fixture.js';
+import { captures, exercise, logger } from './daily-fixture.js';
+import { BOARD_FILE } from './catalog-fixture.js';
 import {
   catalogClimbUuid,
   holdsToFrames,
@@ -21,67 +18,6 @@ const angle = example.configurations![0];
 const second = { ...example, id: 120, moves: 's~J2~|r~D9~|e~H17~' };
 const gone = { ...example, dateDeleted: '2026-06-01T00:00:00Z' };
 const none = { climbs: 0, stats: 0, holds: 0, aliases: 0, unlisted: 0 };
-const logger = { info: () => {}, error: () => {}, warn: () => {} };
-
-function captures() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'moonboard-daily-'));
-  const catalogDir = path.join(root, 'current');
-  const baselineDir = path.join(root, 'baseline');
-  fs.mkdirSync(catalogDir);
-  fs.mkdirSync(baselineDir);
-  function save(dir: string, problems: MoonBoardCatalogProblem[], fields: Record<string, unknown> = {}) {
-    fs.writeFileSync(
-      path.join(dir, 'MoonBoard 2024.json'),
-      JSON.stringify({
-        holdsetup: 21,
-        count: problems.length,
-        problems,
-        complete: true,
-        requiresResync: false,
-        currentVersion: 10,
-        ...fields,
-      }),
-    );
-  }
-  return { catalogDir, baselineDir, save, cleanup: () => fs.rmSync(root, { recursive: true, force: true }) };
-}
-
-type Files = ReturnType<typeof captures>;
-
-async function exercise(
-  seed: MoonBoardCatalogProblem[],
-  before: MoonBoardCatalogProblem[],
-  after: MoonBoardCatalogProblem[],
-  check: (args: {
-    db: postgres.Sql;
-    files: Files;
-    run: (digest?: string) => ReturnType<typeof runMoonBoardCatalogImport>;
-  }) => Promise<void>,
-) {
-  await withScratchDatabase(async (databaseUrl) => {
-    const files = captures();
-    const { catalogDir, baselineDir, save } = files;
-    const db = postgres(databaseUrl, { max: 1 });
-    try {
-      const common = { databaseUrl, holdsetup: 21, catalogDir, logger };
-      save(catalogDir, seed);
-      const start = await runMoonBoardCatalogImport({ ...common, dryRun: false });
-      assert.equal(start.outcome, 'completed', start.report.error);
-      save(baselineDir, before);
-      save(catalogDir, after);
-      const run = (digest?: string) =>
-        runMoonBoardCatalogImport({
-          ...common,
-          dryRun: digest === undefined,
-          daily: { baselineDir, expectedDigest: digest },
-        });
-      await check({ db, files, run });
-    } finally {
-      await db.end();
-      files.cleanup();
-    }
-  });
-}
 
 void test('live publication needs an explicit digest, a complete baseline and one complete setup', async () => {
   const files = captures();
@@ -104,7 +40,7 @@ void test('live publication needs an explicit digest, a complete baseline and on
 void test('daily mode writes a lower ID once, ignores old holes, and can recover after commit', { skip }, async () => {
   const hole = { ...example, id: 888888, moves: 's~K1~|r~D9~|e~I18~' };
   await exercise([example], [example, hole], [example, hole, second], async ({ db, run }) => {
-    assert.equal(MOONBOARD_CATALOG_DAILY_VERSION, 1);
+    assert.equal(MOONBOARD_CATALOG_DAILY_VERSION, 2);
     const dry = await run();
     assert.equal(dry.outcome, 'completed', dry.report.error);
     assert.match(dry.daily!.digest, /^[0-9a-f]{64}$/);
@@ -116,7 +52,9 @@ void test('daily mode writes a lower ID once, ignores old holes, and can recover
     assert.equal(live.outcome, 'completed', live.report.error);
     assert.deepEqual(live.daily, dry.daily);
     assert.deepEqual(live.insertedClimbUuids, [uuid]);
-    assert.deepEqual(live.daily!.targets, [{ problemId: second.id, climbUuid: uuid, angle: 40 }]);
+    assert.deepEqual(live.daily!.targets, [
+      { problemId: second.id, climbUuid: uuid, angle: 40, displayDifficulty: 23 },
+    ]);
     assert.equal((await db`SELECT uuid FROM board_climbs`).length, 2);
 
     const before = await db`SELECT uuid,xmin FROM board_climbs ORDER BY uuid`;
@@ -456,5 +394,99 @@ void test('repeated moves never authorize indirect redirects or reinsert missing
     const missing = await run();
     assert.equal(missing.outcome, 'failed');
     assert.match(missing.report.error!, /Missing catalog stats/);
+  });
+});
+
+void test('a missing canonical co-owner cannot lose its last evidence between runs', { skip }, async () => {
+  const twin = { ...example, id: 910002 };
+  const seed = [example, twin];
+  await exercise(seed, seed, [twin], async ({ db, files, run }) => {
+    const legacy = legacyCatalogClimbUuid({ id: example.id, angle: 40 });
+    // A persisted angle alias protects a missing owner even after advancement.
+    const safe = await run();
+    assert.equal(safe.daily!.unresolvedWithdrawals, 0);
+    assert.equal((await run(safe.daily!.digest)).outcome, 'completed');
+    files.save(files.baselineDir, [twin]);
+    files.save(files.catalogDir, [{ ...twin, Active: false }]);
+    assert.equal((await run()).daily!.unresolvedWithdrawals, 1);
+
+    files.save(files.baselineDir, seed);
+    files.save(files.catalogDir, [twin]);
+    for (const key of [legacy, catalogClimbUuid(example)]) {
+      await db`DELETE FROM board_climb_aliases WHERE alias_uuid = ${key}`;
+      const dry = await run();
+      assert.equal(dry.daily!.unresolvedWithdrawals, 1);
+      assert.equal((await run(dry.daily!.digest)).outcome, 'failed');
+    }
+  });
+});
+
+void test('a missing solo owner only blocks a new co-owner', { skip }, async () => {
+  await exercise([example], [example], [second], async ({ db, files, run }) => {
+    await db`DELETE FROM board_climb_aliases`;
+    assert.equal((await run()).daily!.unresolvedWithdrawals, 0);
+    files.save(files.catalogDir, [{ ...example, id: 910002 }]);
+    assert.equal((await run()).daily!.unresolvedWithdrawals, 1);
+  });
+});
+
+void test('a bad withdrawal key blocks even alongside another healthy one', { skip }, async () => {
+  await exercise([example], [example], [gone], async ({ db, files, run }) => {
+    const legacy = legacyCatalogClimbUuid({ id: example.id, angle: 40 });
+    const canonical = catalogClimbUuid(example);
+    // The FK accepts other boards, but they are absent from MoonBoard's catalog index.
+    await db`INSERT INTO board_climbs (uuid,board_type,layout_id,name,is_listed) VALUES
+      (${legacy}, 'moonboard',3,'Legacy',false), ('missing','kilter',3,'Outside catalog',true)`;
+    await db`UPDATE board_climb_aliases SET canonical_uuid = ${legacy} WHERE alias_uuid = ${canonical}`;
+    for (const key of ['missing', canonical]) {
+      await db`UPDATE board_climb_aliases SET canonical_uuid = ${key} WHERE alias_uuid = ${legacy}`;
+      const bad = await run();
+      assert.equal(bad.outcome, 'failed');
+      assert.match(bad.report.error!, /Broken daily withdrawal/);
+    }
+    await db`UPDATE board_climb_aliases SET canonical_uuid = ${canonical} WHERE alias_uuid = ${canonical}`;
+    await db`UPDATE board_climb_aliases SET canonical_uuid = 'missing' WHERE alias_uuid = ${legacy}`;
+    assert.equal((await run()).outcome, 'failed');
+    files.save(files.catalogDir, [{ ...gone, id: second.id }]);
+    assert.equal((await run()).outcome, 'completed');
+    assert.equal((await db`SELECT is_listed FROM board_climbs WHERE uuid=${canonical}`)[0].is_listed, true);
+  });
+});
+
+void test(
+  'reject changed empty move lists and unsupported grades, skip historical and ungraded rows',
+  { skip },
+  async () => {
+    const malformed = { ...second, moves: ' | | ' };
+    await exercise([example], [example], [example, malformed], async ({ db, files, run }) => {
+      assert.match((await run()).report.error!, /No parsed holds/);
+      for (const invalid of [{ grade: '9Z' }, { userGrade: '9Z' }]) {
+        files.save(files.catalogDir, [{ ...example, configurations: [{ ...angle, ...invalid }] }]);
+        assert.match((await run()).report.error!, /Unmapped grade/);
+      }
+      files.save(files.baselineDir, [example, malformed]);
+      files.save(files.catalogDir, [{ ...example, configurations: [{ ...angle, grade: '' }] }, malformed]);
+      const dry = await run();
+      assert.deepEqual(dry.daily!.written, none);
+      assert.deepEqual(dry.daily!.targets, []);
+      assert.equal((await db`SELECT display_difficulty FROM board_climb_stats`)[0].display_difficulty, 23);
+    });
+  },
+);
+
+void test('verification uses the final winner’s grade for every alias', { skip }, async () => {
+  const winner = { ...example, id: 910002, configurations: [{ ...angle, grade: '7B', repeats: 200 }] };
+  await exercise([example], [example], [example, winner], async ({ run }) => {
+    const dry = await run();
+    const live = await run(dry.daily!.digest);
+    assert.deepEqual(
+      live.daily!.targets,
+      [example, winner].map(({ id }) => ({
+        problemId: id,
+        climbUuid: catalogClimbUuid(example),
+        angle: 40,
+        displayDifficulty: 24,
+      })),
+    );
   });
 });

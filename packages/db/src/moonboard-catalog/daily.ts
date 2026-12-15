@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ExistingCatalogIndex } from './board-writes.js';
+import { moonBoardGradeToDifficultyId } from './moonboard-helpers.js';
 import { dailyHolds, repeatedMoveOwners } from './daily-holds.js';
 import type { CatalogBatchStaging, StageCatalogBatchArgs } from './batch.js';
 import {
@@ -10,6 +11,7 @@ import {
   ownedClimbAngles,
   HOLDSETUP_TO_LAYOUT,
   problemSkipReason,
+  isImportableConfig,
   statsBatchKey,
   terminalCanonicalUuid,
   type MoonBoardCatalogFile,
@@ -23,7 +25,12 @@ export type DailyCatalogOptions = {
   expectedDigest?: string;
 };
 
-export type DailyCatalogTarget = { problemId: number; climbUuid: string; angle: number };
+export type DailyCatalogTarget = {
+  problemId: number;
+  climbUuid: string;
+  angle: number;
+  displayDifficulty: number | null;
+};
 
 export type DailyCatalogResult = {
   digest: string;
@@ -128,19 +135,58 @@ function findChanges(previous: Snapshot, current: Snapshot) {
     const before = old.get(problem.id);
     old.delete(problem.id);
     if (!before || content(before) !== content(problem)) {
+      if (problemSkipReason(problem) !== 'withdrawn') {
+        validateDailyGrades(problem);
+      }
       changed.add(problem.id);
     }
   }
-  // A missing owner's only stored key can be the canonical self-alias.
-  const absentKeys = new Set<string>();
-  for (const missing of old.values()) {
-    if (problemSkipReason(missing) !== 'withdrawn') {
-      for (const key of problemKeys(missing)) {
-        absentKeys.add(key);
+  const missingOwners = [...old.values()].filter((p) => problemSkipReason(p) !== 'withdrawn');
+  return { changed, missingOwners };
+}
+
+// When a problem disappears, its identity leaves the next baseline too.
+// Only a non-self redirect will still prove that ownership in a later run.
+// Flag bare canonical UUIDs so a co-owner cannot erase that evidence.
+function missingOwnership(missing: MoonBoardCatalogProblem[], existing: ExistingCatalogIndex) {
+  const absent = new Set<string>();
+  const fragile = new Set<string>();
+  for (const problem of missing) {
+    const durable = new Set<string>();
+    const keys = problemKeys(problem);
+    for (const key of keys) {
+      const uuid = terminalCanonicalUuid(key, existing.canonicalByAlias);
+      if (uuid) {
+        absent.add(uuid);
+        if (uuid !== key) {
+          durable.add(uuid);
+        }
+      }
+    }
+    for (const key of keys) {
+      if (
+        existing.climbUuids.has(key) &&
+        terminalCanonicalUuid(key, existing.canonicalByAlias) === key &&
+        !durable.has(key)
+      ) {
+        fragile.add(key);
       }
     }
   }
-  return { changed, absentKeys };
+  return { absent, fragile };
+}
+
+function validateDailyGrades(problem: MoonBoardCatalogProblem) {
+  for (const config of problem.configurations ?? []) {
+    if (!isImportableConfig(config)) {
+      continue;
+    }
+    for (const grade of [config.grade, config.userGrade]) {
+      if (grade?.trim() && moonBoardGradeToDifficultyId(grade) === undefined) {
+        throw new Error(`Unmapped grade in daily capture for problem ${problem.id}`);
+      }
+    }
+  }
 }
 
 /**
@@ -158,7 +204,8 @@ export function dailySelection(
   const aliases = existing.canonicalByAlias;
   const previous = readFileSync(join(options.baselineDir, file), 'utf8');
   const baseline: Snapshot = JSON.parse(previous);
-  const { changed, absentKeys } = findChanges(baseline, current);
+  const { changed, missingOwners } = findChanges(baseline, current);
+  const { absent, fragile } = missingOwnership(missingOwners, existing);
   const repeatedOwners = repeatedMoveOwners(
     baseline.problems,
     current.problems,
@@ -172,13 +219,19 @@ export function dailySelection(
   const affected = new Set<string>();
   const withdrawnKeys = new Set<string>();
   const unresolved = new Set(current.problems);
-  const targets: DailyCatalogTarget[] = [];
+  const targets: Omit<DailyCatalogTarget, 'displayDifficulty'>[] = [];
   const observe: Partial<StageCatalogBatchArgs> = {
     repeatedOwners,
     parseHolds(problem) {
       const holds = dailyHolds(problem);
       if (!holds && changed.has(problem.id)) {
         throw new Error(`Conflicting hold roles in daily capture for problem ${problem.id}`);
+      }
+      if (holds?.length === 0) {
+        if (changed.has(problem.id)) {
+          throw new Error(`No parsed holds in daily capture for problem ${problem.id}`);
+        }
+        return null;
       }
       return holds;
     },
@@ -202,6 +255,14 @@ export function dailySelection(
       unresolved.delete(problem);
       for (const key of problemKeys(problem)) {
         withdrawnKeys.add(key);
+        // Never-imported keys have no redirect. Check every persisted one
+        // before the withdrawal helper's set of healthy owners can hide a bad one.
+        if (changed.has(problem.id) && aliases.has(key)) {
+          const uuid = terminalCanonicalUuid(key, aliases);
+          if (!uuid || !existing.climbUuids.has(uuid)) {
+            throw new Error(`Broken daily withdrawal identity for problem ${problem.id}`);
+          }
+        }
       }
       if (!changed.has(problem.id)) {
         return;
@@ -219,20 +280,36 @@ export function dailySelection(
     // Even if an owner is entirely missing or has no usable holds, its
     // old problem alias is positive evidence that someone else may still
     // publish the climb. Require explicit withdrawal of every such owner.
+    const blocked = new Set<string>();
+    if (fragile.size) {
+      // Check stored and newly staged co-owners even on days when nobody
+      // is withdrawn. A solo disappearance requires no write or intervention.
+      for (const [alias, owner] of aliases) {
+        if (owner !== alias && fragile.has(owner)) {
+          blocked.add(owner);
+        }
+      }
+      for (const { aliasUuid, canonicalUuid } of full.aliases) {
+        if (canonicalUuid !== aliasUuid && fragile.has(canonicalUuid)) {
+          blocked.add(canonicalUuid);
+        }
+      }
+    }
     const unlist = new Set(full.withdrawnClimbUuids.filter((uuid) => affected.has(uuid)));
-    const requested = unlist.size;
     if (unlist.size > 0) {
       // A missing or unusable problem can own a canonical row directly,
       // without a stored alias. Check those keys as well as all redirects.
       for (const problem of unresolved) {
         for (const key of problemKeys(problem)) {
-          absentKeys.add(key);
+          const uuid = terminalCanonicalUuid(key, aliases);
+          if (uuid) {
+            absent.add(uuid);
+          }
         }
       }
-      for (const key of absentKeys) {
-        const uuid = terminalCanonicalUuid(key, aliases);
-        if (uuid) {
-          unlist.delete(uuid);
+      for (const uuid of absent) {
+        if (unlist.delete(uuid)) {
+          blocked.add(uuid);
         }
       }
       for (const [alias, owner] of aliases) {
@@ -241,8 +318,8 @@ export function dailySelection(
           continue;
         }
         const uuid = terminalCanonicalUuid(owner, aliases);
-        if (uuid && unlist.has(uuid)) {
-          unlist.delete(uuid);
+        if (uuid && unlist.delete(uuid)) {
+          blocked.add(uuid);
         }
       }
     }
@@ -262,15 +339,22 @@ export function dailySelection(
         throw new Error('Conflicting alias in daily capture');
       }
     }
-    const keys = new Set(staging.stats.map((s) => statsBatchKey(s.climbUuid, s.angle)));
-    const verificationTargets = targets.filter((t) => keys.has(statsBatchKey(t.climbUuid, t.angle)));
+    // Every alias of the winning angle must verify the same final grade,
+    // even if this problem lost the duplicate contest.
+    const grades = new Map(
+      staging.stats.map((s) => [statsBatchKey(s.climbUuid, s.angle), s.displayDifficulty ?? null]),
+    );
+    const verificationTargets = targets.flatMap((target) => {
+      const displayDifficulty = grades.get(statsBatchKey(target.climbUuid, target.angle));
+      return displayDifficulty === undefined ? [] : [{ ...target, displayDifficulty }];
+    });
     return {
       staging,
       affectedClimbUuids,
       statsOnly,
       targets: verificationTargets,
       sourceDigest,
-      unresolvedWithdrawals: requested - unlist.size,
+      unresolvedWithdrawals: blocked.size,
     };
   }
   return { observe, select };
