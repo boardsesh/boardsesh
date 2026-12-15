@@ -136,7 +136,8 @@ dbTest('the import login appends to a claimed tick without any right to read com
     assert.deepEqual(rights, { read: false, write: false, execute: true });
     await assert.rejects(login.worker`SELECT comment FROM boardsesh_ticks`, /permission denied/);
     await assert.rejects(login.worker`UPDATE boardsesh_ticks SET comment = 'x'`, /permission denied/);
-    assert.equal((await login.importRows([variantRow(1)])).claimed, 1);
+    const result = await login.importRows([variantRow(1)]);
+    assert.deepEqual([result.claimed, result.notes.variant_note_skipped], [1, 0]);
     assert.equal(await commentOf('native'), `my edits\n${NOTE}`, 'the climber’s words stay first');
     assert.equal(await ownTick('1'), 'native');
     const rerun = await login.importRows([variantRow(1), variantRow(2, { dateClimbed: '2026-01-05T00:00:00' })]);
@@ -217,29 +218,37 @@ dbTest('the database function writes the same line as the import for every metho
   assert.equal(await commentOf('native'), 'my edits');
 });
 
-dbTest('a login without the right claims the tick and leaves the entry for a run that has it', async () => {
+dbTest('a login without the right pairs the entry as before and only skips the note', async () => {
   await aliasVariant();
   await native('native');
+  const rows = [variantRow(1), sourceRow(2, { dateClimbed: '2026-01-03T00:00:00' })];
   const login = await restrictedLogin(false);
   try {
-    const first = await login.importRows([variantRow(1), sourceRow(2, { dateClimbed: '2026-01-03T00:00:00' })]);
-    assert.deepEqual([first.claimed, first.inserted], [1, 1], 'the import goes ahead');
+    const first = await login.importRows(rows);
+    assert.deepEqual([first.claimed, first.inserted, first.notes.variant_note_skipped], [1, 1, 1]);
     assert.equal(await commentOf('native'), 'my edits');
     assert.equal((await tickRows()).find((tick) => tick.uuid === 'native')?.origin, 'moonboard_import');
     assert.deepEqual(
       (await receipts()).map(({ entry_id }) => entry_id),
-      ['2'],
-      'only the variant entry waits',
+      ['1', '2'],
+      'every entry gets its receipt',
     );
-    await login.grantExecute();
-    const retry = await login.importRows([variantRow(1), sourceRow(2, { dateClimbed: '2026-01-03T00:00:00' })]);
-    assert.deepEqual([retry.claimed, retry.inserted], [1, 0]);
+    assert.equal(await ownTick('1'), 'native');
+    const before = await tickRows();
+    // A rerun, without the right and then with it, finds every entry receipted.
+    for (const grant of [false, true]) {
+      if (grant) {
+        await login.grantExecute();
+      }
+      const rerun = await login.importRows(rows);
+      assert.deepEqual([rerun.claimed, rerun.inserted, rerun.notes.variant_note_skipped], [0, 0, 0]);
+      assert.deepEqual(await tickRows(), before, 'a rerun changes nothing');
+    }
   } finally {
     await login.close();
   }
-  assert.equal(await commentOf('native'), `my edits\n${NOTE}`);
-  assert.equal(await ownTick('1'), 'native');
-  assert.equal((await tickRows()).length, 2, 'no tick was added twice');
+  assert.equal(await commentOf('native'), 'my edits');
+  assert.equal((await receipts()).length, 2);
 });
 
 dbTest('before the migration the check answers no rather than failing', async () => {
