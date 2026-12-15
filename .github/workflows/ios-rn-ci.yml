@@ -14,6 +14,9 @@ on:
       - 'scripts/prepare-rn-ios-tests.mjs'
       - 'scripts/mobile-framework-abi-check.ts'
       - 'scripts/__tests__/mobile-framework-abi-check.test.ts'
+      - 'scripts/check-ios-libcxx-symbols.ts'
+      - 'scripts/__tests__/check-ios-libcxx-symbols.test.ts'
+      - 'scripts/__tests__/helpers/native-gate.ts'
       - 'scripts/ios-release-launch-smoke.ts'
       - 'scripts/__tests__/ios-release-launch-smoke*.test.ts'
       - 'scripts/lib/ios-capture-diagnostics.ts'
@@ -337,15 +340,18 @@ jobs:
       - name: Check embedded framework ABI
         run: vp run mobile:abi-check -- --app packages/mobile/ios/build/Build/Products/Release-iphonesimulator/Boardsesh.app
 
+      - name: Check older iOS libc++ compatibility
+        run: vp exec tsx scripts/check-ios-libcxx-symbols.ts --app packages/mobile/ios/build/Build/Products/Release-iphonesimulator/Boardsesh.app
+
       # Compiling #if !DEBUG is insufficient: #6312 compiled successfully but
       # crashed before JavaScript or a crash handler ran. Watch this exact PID;
       # a restart must never turn a launch crash into a passing smoke.
       - name: Launch the Release app and watch for crashes
         id: release-smoke
         # Leave time for the helper's bounded cold boot/install commands and
-        # diagnostic collection (about 16.5 min if every bound is hit);
+        # diagnostic collection (about 24 min if every bound is hit);
         # external cancellation would lose its summary.
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: >-
           vp exec tsx scripts/ios-release-launch-smoke.ts
           --app packages/mobile/ios/build/Build/Products/Release-iphonesimulator/Boardsesh.app

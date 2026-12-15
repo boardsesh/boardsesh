@@ -43,9 +43,13 @@ const PNPM_STORE_ENTRY_WITH_PEER_SUFFIX = new RegExp(
 
 // pnpm encodes `@scope/name` as `@scope+name`.
 function decodeStorePackageName(encodedPackageName) {
-  if (!encodedPackageName.startsWith('@')) return encodedPackageName;
+  if (!encodedPackageName.startsWith('@')) {
+    return encodedPackageName;
+  }
   const scopeSeparator = encodedPackageName.indexOf('+');
-  if (scopeSeparator === -1) return encodedPackageName;
+  if (scopeSeparator === -1) {
+    return encodedPackageName;
+  }
   return `${encodedPackageName.slice(0, scopeSeparator)}/${encodedPackageName.slice(scopeSeparator + 1)}`;
 }
 
@@ -54,11 +58,15 @@ function normalizeTerminalStorePeerSuffixes(filePath) {
     PNPM_STORE_MODULE_BOUNDARY,
     (storePath, storePrefix, storeEntry, nodeModulesBoundary, installedPackagePath) => {
       const entryMatch = storeEntry.match(PNPM_STORE_ENTRY_WITH_PEER_SUFFIX);
-      if (entryMatch === null) return storePath;
+      if (entryMatch === null) {
+        return storePath;
+      }
 
       const [, encodedPackageName, version, patchHashSegment] = entryMatch;
       const installedPackageName = installedPackagePath.replaceAll('\\', '/');
-      if (decodeStorePackageName(encodedPackageName) !== installedPackageName) return storePath;
+      if (decodeStorePackageName(encodedPackageName) !== installedPackageName) {
+        return storePath;
+      }
 
       return `${storePrefix}${encodedPackageName}@${version}${patchHashSegment ?? ''}${nodeModulesBoundary}${installedPackagePath}`;
     },
@@ -66,8 +74,12 @@ function normalizeTerminalStorePeerSuffixes(filePath) {
 }
 
 function normalizeAutolinkingValue(value) {
-  if (typeof value === 'string') return normalizeTerminalStorePeerSuffixes(value);
-  if (Array.isArray(value)) return value.map(normalizeAutolinkingValue);
+  if (typeof value === 'string') {
+    return normalizeTerminalStorePeerSuffixes(value);
+  }
+  if (Array.isArray(value)) {
+    return value.map(normalizeAutolinkingValue);
+  }
   if (value !== null && typeof value === 'object') {
     return Object.fromEntries(
       Object.entries(value).map(([key, nestedValue]) => [key, normalizeAutolinkingValue(nestedValue)]),
