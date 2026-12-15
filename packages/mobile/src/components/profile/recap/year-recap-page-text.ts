@@ -42,10 +42,15 @@ function narrowMonth(month: string, language: string): string {
   return getCachedDateTimeFormat(language, { month: 'narrow', timeZone: 'UTC' }).format(monthStartUtc(month));
 }
 
-/** Each month of the strip or the bars: its letter, and how VoiceOver would name it. */
+/**
+ * Each month of the strip or the bars: its letter, and how VoiceOver would name it. One month is
+ * `busiest`, the earliest on a tie: the month the months page names and the share card tints.
+ */
 export function yearMonthMarks(months: readonly YearRecapMonthBar[], format: RecapFormat) {
   const { t } = format;
-  return months.map((entry) => {
+  const most = months.reduce((max, entry) => (entry.upcoming ? max : Math.max(max, entry.sends)), 0);
+  const busiestIndex = most > 0 ? months.findIndex((entry) => !entry.upcoming && entry.sends === most) : -1;
+  return months.map((entry, index) => {
     const month = format.monthName(entry.month);
     return {
       key: entry.month,
@@ -53,6 +58,7 @@ export function yearMonthMarks(months: readonly YearRecapMonthBar[], format: Rec
       sends: entry.sends,
       climbed: entry.climbingDays > 0,
       upcoming: entry.upcoming,
+      busiest: index === busiestIndex,
       count: recapNumber(entry.sends, format),
       accessibilityLabel: entry.upcoming
         ? t('mobile.profileSummary.yearRecap.monthUpcomingA11y', { month })

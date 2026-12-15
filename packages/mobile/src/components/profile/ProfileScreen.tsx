@@ -319,7 +319,8 @@ export const ProfileScreen = memo(function ProfileScreen({
           sessions,
           importHint: importHint.importHint,
           yearRecapPromo: yearRecap.promo,
-          recapImportBoard: yearRecap.importBoard,
+          // One import invitation at a time: a card that already offers it stands the hero's link down.
+          recapImportBoard: importHint.importHint || yearRecap.promo?.kind === 'import' ? null : yearRecap.importBoard,
           shelves,
           createdClimbs,
           actions,

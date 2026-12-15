@@ -160,7 +160,7 @@ export const RecapYearMonthBars = memo(function RecapYearMonthBars({
             key={mark.key}
             mark={mark}
             share={barShare(mark.sends, most, BAR_MIN_SHARE)}
-            busiest={!mark.upcoming && mark.sends > 0 && mark.sends === most}
+            busiest={mark.busiest}
             barHeight={barHeight}
             countHeight={countHeight}
             letterHeight={letterHeight}

@@ -415,6 +415,26 @@ describe('ProfileScreen', () => {
     expect(screen.tracked.filter(([name]) => name === 'Import Hint')).toEqual([]);
   });
 
+  it('offers the logbook import once: the import card stands the thin year link down', async () => {
+    const yearRecap = screen.yearRecap as { importBoard: string | null };
+    yearRecap.importBoard = 'kilter';
+    try {
+      server.imported = false;
+      renderScreen();
+      await waitFor(() => expect(readyContent().importHint).toMatchObject({ boardType: 'kilter' }));
+      expect(readyContent().recapImportBoard).toBeNull();
+
+      cleanup();
+      flags.logbookImport = false;
+      renderScreen();
+      await waitFor(() => expect(lastBody().kind).toBe('ready'));
+      expect(readyContent().importHint).toBeNull();
+      expect(readyContent().recapImportBoard).toBe('kilter');
+    } finally {
+      yearRecap.importBoard = null;
+    }
+  });
+
   it('fades the scope before while the picked one loads, and only that scope', async () => {
     renderScreen();
     await waitFor(() => expect(lastBody().kind).toBe('ready'));
