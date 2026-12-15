@@ -293,7 +293,7 @@ export async function applyMoonBoardLogbook(
       const changes: { boardType: 'moonboard'; climbUuid: string; angle: number }[] = [];
       for (const { row, canonical, match, tickUuid } of plan) {
         const variant = tickVariant(row, sourceByAlias);
-        let receipted = true;
+        let writeReceipt = true;
         if (match.action === 'claim' || match.action === 'link') {
           // Preserve all user-authored fields while recording upstream provenance.
           // A linked tick disagrees on status or attempts and keeps the
@@ -314,7 +314,7 @@ export async function applyMoonBoardLogbook(
           } else if (variant) {
             // A login without the right still claims the tick. The entry gets
             // no receipt, so a run with the right claims it again and adds the line.
-            receipted = false;
+            writeReceipt = false;
           }
           if (match.action === 'link') {
             notes.existing_tick_disagrees++;
@@ -347,7 +347,7 @@ export async function applyMoonBoardLogbook(
           }
           changes.push({ boardType: 'moonboard', climbUuid: canonical, angle: row.angle });
         }
-        if (receipted) {
+        if (writeReceipt) {
           await connection`INSERT INTO moonboard_logbook_entries (user_id, account_id, entry_id, tick_uuid)
             VALUES (${userId}, ${accountId}, ${row.entryId}, ${tickUuid})`;
         }
