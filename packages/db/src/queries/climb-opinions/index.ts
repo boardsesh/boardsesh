@@ -18,6 +18,8 @@ export type ClimbOpinionEdit = ClimbOpinionKey & {
   origin?: BoardseshTick['origin'];
   /** Time of the decision, never the time a sync payload happened to arrive. */
   decidedAt?: Date;
+  /** Preserve a previous native star decision across a later first-send grade correction. */
+  ratingDecidedAt?: Date;
   status?: BoardseshTick['status'] | null;
   boardId?: number | null;
 };
@@ -37,7 +39,10 @@ export function buildClimbOpinionValues(edit: ClimbOpinionEdit): NewBoardClimbRa
   }
   if (rating === null || (rating !== undefined && Number.isInteger(rating) && rating >= 1 && rating <= 5)) {
     row.rating = rating;
-    row.ratingUpdatedAt = decidedAt;
+    row.ratingUpdatedAt =
+      origin === 'native' && edit.ratingDecidedAt && edit.ratingDecidedAt < decidedAt
+        ? edit.ratingDecidedAt
+        : decidedAt;
     row.ratingOrigin = origin;
   }
   if (difficulty === null || (difficulty !== undefined && difficultyIds.has(difficulty))) {

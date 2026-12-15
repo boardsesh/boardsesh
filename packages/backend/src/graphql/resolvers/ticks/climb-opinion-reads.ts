@@ -18,9 +18,12 @@ const difficulty = sql<
 >`CASE WHEN ${ratings.kilterDetachedAt} IS NULL OR ${ratings.difficultyOrigin} <> 'kilter_pull'
   THEN ${ratings.difficulty} END`;
 
+// Keep exact, fixed-width microseconds on both paths. A provider can
+// detach and relink without changing either vote's decision timestamp.
+const revision = sql<string>`to_char(${ratings.updatedAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 export const syncOpinionColumns = sql`user_id, board_type, climb_uuid, angle, ${quality} AS quality, ${difficulty} AS difficulty,
   rating_updated_at AT TIME ZONE 'UTC' AS rating_updated_at,
-  difficulty_updated_at AT TIME ZONE 'UTC' AS difficulty_updated_at, updated_at`;
+  difficulty_updated_at AT TIME ZONE 'UTC' AS difficulty_updated_at, ${revision} AS updated_at`;
 
 export async function getMyClimbOpinion(
   _: unknown,
@@ -40,6 +43,7 @@ export async function getMyClimbOpinion(
       difficulty,
       ratingUpdatedAt: ratings.ratingUpdatedAt,
       difficultyUpdatedAt: ratings.difficultyUpdatedAt,
+      updatedAt: revision,
     })
     .from(ratings)
     .where(
@@ -61,6 +65,7 @@ export async function getMyClimbOpinion(
     difficulty: row?.difficulty ?? null,
     ratingUpdatedAt: row?.ratingUpdatedAt?.toISOString() ?? null,
     difficultyUpdatedAt: row?.difficultyUpdatedAt?.toISOString() ?? null,
+    updatedAt: row?.updatedAt ?? null,
   };
 }
 
@@ -89,7 +94,8 @@ export function ownerTickOpinions() {
       currentOpinion: sql<ClimbOpinion>`json_build_object(
         'boardType', ${ticks.boardType}, 'climbUuid', COALESCE(${boardClimbAliases.canonicalUuid}, ${ticks.climbUuid}), 'angle', ${ticks.angle},
         'quality', ${quality}, 'difficulty', ${difficulty},
-        'ratingUpdatedAt', ${ratings.ratingUpdatedAt}, 'difficultyUpdatedAt', ${ratings.difficultyUpdatedAt}
+        'ratingUpdatedAt', ${ratings.ratingUpdatedAt}, 'difficultyUpdatedAt', ${ratings.difficultyUpdatedAt},
+        'updatedAt', ${revision}
       )`,
     },
   };

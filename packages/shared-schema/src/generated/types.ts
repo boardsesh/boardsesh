@@ -1947,6 +1947,8 @@ export type ClimbOpinion = {
   difficultyUpdatedAt?: Maybe<Scalars['String']['output']>;
   quality?: Maybe<Scalars['Int']['output']>;
   ratingUpdatedAt?: Maybe<Scalars['String']['output']>;
+  /** Server row revision in UTC, including provider removals and relinks. */
+  updatedAt?: Maybe<Scalars['String']['output']>;
 };
 
 /** Playlist membership for a single climb in a batch query. */
@@ -13088,6 +13090,7 @@ export type SaveTickInput = {
   quality?: InputMaybe<Scalars['Int']['input']>;
   /** True to set or explicitly clear the star vote, false to keep it. */
   qualityEdited?: InputMaybe<Scalars['Boolean']['input']>;
+  qualityOpinionAt?: InputMaybe<Scalars['String']['input']>;
   reportingTime?: InputMaybe<TickReportingTimeInput>;
   /** Session ID if in a session */
   sessionId?: InputMaybe<Scalars['String']['input']>;
@@ -16242,6 +16245,7 @@ export type UpdateTickInput = {
   quality?: InputMaybe<Scalars['Int']['input']>;
   /** True to set or explicitly clear the star vote, false to keep it. */
   qualityEdited?: InputMaybe<Scalars['Boolean']['input']>;
+  qualityOpinionAt?: InputMaybe<Scalars['String']['input']>;
   reportingTime?: InputMaybe<TickReportingTimeInput>;
   /** Result of the attempt */
   status?: InputMaybe<TickStatus>;
@@ -19467,6 +19471,7 @@ export type ClimbOpinionResolvers<
   difficultyUpdatedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   quality?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   ratingUpdatedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  updatedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 

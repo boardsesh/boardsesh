@@ -95,10 +95,17 @@ describe('one current opinion per climber, climb and angle', () => {
       difficulty: 17,
       ratingUpdatedAt: first,
       difficultyUpdatedAt: first,
+      updatedAt: expect.any(String),
     });
     expect(await read(25)).toMatchObject({ angle: 25, quality: null, difficulty: null });
     const other = { ...owner, userId: 'other' };
-    const emptyOpinion = { quality: null, difficulty: null, ratingUpdatedAt: null, difficultyUpdatedAt: null };
+    const emptyOpinion = {
+      quality: null,
+      difficulty: null,
+      ratingUpdatedAt: null,
+      difficultyUpdatedAt: null,
+      updatedAt: null,
+    };
     expect(await read(40, other)).toEqual({ ...route, ...emptyOpinion });
     const unknown = { ...route, climbUuid: 'UNKNOWN-CLIMB' };
     expect(await tickQueries.getMyClimbOpinion(undefined, unknown, other)).toEqual({ ...unknown, ...emptyOpinion });
@@ -306,6 +313,9 @@ describe('one current opinion per climber, climb and angle', () => {
     ).rejects.toMatchObject(error);
     await db.transaction((tx) => saveTickOpinion(tx, attempt, { difficulty: 20, difficultyEdited: true }));
     await db.transaction((tx) => saveTickOpinion(tx, send, {}, attempt));
+    const clear = { difficulty: null, difficultyEdited: true };
+    await db.transaction((tx) => saveTickOpinion(tx, send, clear, attempt));
+    await expect(db.transaction((tx) => saveTickOpinion(tx, send, clear, attempt))).rejects.toMatchObject(error);
     await expect(db.transaction((tx) => saveTickOpinion(tx, { ...send, angle: 25 }, {}, send))).rejects.toMatchObject(
       error,
     );
@@ -315,6 +325,24 @@ describe('one current opinion per climber, climb and angle', () => {
     await db.update(boardseshTicks).set({ status: 'send' }).where(eq(boardseshTicks.uuid, send.uuid));
     await db.transaction((tx) => saveTickOpinion(tx, send, { difficulty: null, difficultyEdited: true }, send));
     await db.transaction((tx) => saveTickOpinion(tx, { ...send, uuid: randomUUID() }, {}));
+  });
+
+  it('does not re-date earlier stars when a rejected send is corrected on another day', async () => {
+    await save({ quality: 5, qualityEdited: true, opinionAt: second });
+    await save({
+      quality: 4,
+      qualityEdited: true,
+      difficulty: 22,
+      difficultyEdited: true,
+      opinionAt: third,
+      qualityOpinionAt: first,
+    });
+    expect(await read()).toMatchObject({
+      quality: 5,
+      ratingUpdatedAt: second,
+      difficulty: 22,
+      difficultyUpdatedAt: third,
+    });
   });
 
   it('never publishes legacy stars without a verified decision time', async () => {
@@ -391,6 +419,11 @@ describe('one current opinion per climber, climb and angle', () => {
 
   it('pulls owner-only decisions and withdrawals after the last cursor, without provider metadata', async () => {
     const tick = await save({ quality: 3, difficulty: 17 });
+    await db.execute(
+      sql`UPDATE board_climb_ratings SET updated_at = '2025-10-01 12:34:56.123450' WHERE user_id = ${userId}`,
+    );
+    const revision = '2025-10-01T12:34:56.123450Z';
+    expect(await read()).toMatchObject({ updatedAt: revision });
     const page = await syncQueries.syncClimbOpinions(undefined, { limit: 10 }, owner);
     expect(page.documents).toEqual([
       {
@@ -402,7 +435,7 @@ describe('one current opinion per climber, climb and angle', () => {
         difficulty: 17,
         rating_updated_at: expect.any(String),
         difficulty_updated_at: expect.any(String),
-        updated_at: expect.any(String),
+        updated_at: revision,
       },
     ]);
     expect(
