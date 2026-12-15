@@ -206,7 +206,7 @@ before(async () => {
     CREATE UNIQUE INDEX ON board_climb_stats(board_type,climb_uuid,angle);
     CREATE TABLE users(id text PRIMARY KEY,name text);
     CREATE TABLE user_profiles(user_id text,display_name text);
-    CREATE TABLE board_climb_aliases(board_type text,alias_uuid text,canonical_uuid text);
+    CREATE TABLE board_climb_aliases(board_type text,alias_uuid text,canonical_uuid text,source text);
     CREATE TABLE completion(done boolean);
   `);
   for (const table of [userFavorites, playlists, playlistClimbs, playlistOwnership]) {

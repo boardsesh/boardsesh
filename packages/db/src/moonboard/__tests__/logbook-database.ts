@@ -74,7 +74,7 @@ export function useLogbookDatabase() {
       CREATE UNIQUE INDEX ON board_climb_stats(board_type,climb_uuid,angle);
       CREATE TABLE users(id text PRIMARY KEY,name text);
       CREATE TABLE user_profiles(user_id text,display_name text);
-      CREATE TABLE board_climb_aliases(board_type text,alias_uuid text,canonical_uuid text);
+      CREATE TABLE board_climb_aliases(board_type text,alias_uuid text,canonical_uuid text,source text);
       CREATE TABLE moonboard_logbook_entries(user_id text,account_id text,entry_id text,tick_uuid text,
         PRIMARY KEY(user_id,account_id,entry_id));
       CREATE TABLE completion(done boolean);
