@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 // The Benchmarks card: the board's own word for the title, the closest grade in words, "All time"
 // over a month or year, and a check (not a colour) on each complete grade.
-import { formatGradeByDifficultyId } from '@boardsesh/play-view';
 import { cleanup, render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -75,12 +74,10 @@ import { benchmarkModelOf } from '../../../lib/profile-benchmarks/benchmark-mode
 import { ProfileBenchmarksCard } from '../benchmarks/ProfileBenchmarksCard';
 import { ProfileBenchmarksShelfView } from '../benchmarks/ProfileBenchmarksShelf';
 
-const vGrade = (difficulty: number, boardType: string) =>
-  formatGradeByDifficultyId(difficulty, 'v-grade', boardType) ?? String(difficulty);
 const noop = () => {};
 
 function modelOf(data: typeof BENCHMARKS_CLOSEST) {
-  const model = benchmarkModelOf(data, vGrade);
+  const model = benchmarkModelOf(data, 'v-grade');
   if (!model) {
     throw new Error('fixture has no model');
   }
@@ -123,7 +120,7 @@ describe('ProfileBenchmarksCard', () => {
     windowSize.fontScale = fontScale;
     const { getByTestId } = render(<ProfileBenchmarksCard model={modelOf(BENCHMARKS_CLOSEST)} />);
     const complete = getByTestId('profile-benchmark-row-16');
-    expect(complete.getAttribute('aria-label')).toBe('benchmarks.rowA11yComplete{"grade":"V3","done":14,"total":14}');
+    expect(complete.getAttribute('aria-label')).toBe('benchmarks.rowA11yComplete{"grade":"V3","done":28,"total":28}');
     expect(complete.querySelector('[data-icon="tick.fill"]')).not.toBeNull();
     const open = getByTestId('profile-benchmark-row-18');
     expect(open.getAttribute('aria-label')).toBe('benchmarks.rowA11y{"grade":"V4","done":23,"total":31}');

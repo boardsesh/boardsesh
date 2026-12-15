@@ -3,6 +3,7 @@
 // at accessibility XXXL: the grade rows stack the bar under the grade and the count.
 import type { ProfileBenchmarksData } from '@boardsesh/graphql/operations';
 import { Stack } from 'expo-router';
+import { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import {
   BENCHMARKS_CLOSEST,
@@ -15,6 +16,7 @@ import { ProfileSummaryStory } from '../../../dev/fixtures/profile-summary-story
 import { StoryPage, StoryPageLabel } from '../../../dev/stories/StoryPage';
 import type { StoryModule, StoryRenderControls } from '../../../dev/stories/types';
 import { useStoryBottomInset } from '../../../dev/stories/use-story-bottom-inset';
+import { benchmarkSetupsOf } from '../../../lib/profile-benchmarks/benchmark-model';
 import { ReadableColumn } from '../../ReadableColumn';
 import { BenchmarksDetailView } from '../detail/BenchmarksDetailView';
 import { ProfileBenchmarksCard } from './ProfileBenchmarksCard';
@@ -37,7 +39,7 @@ function StoryShelf({ data }: { data: ProfileBenchmarksData }) {
 function CardStates() {
   return (
     <StoryPage ground="plain">
-      <StoryPageLabel>Closest: 23 of 31 V4, V3+ and below done, December scope</StoryPageLabel>
+      <StoryPageLabel>Closest: 23 of 31 V4, V3 and below done, December scope</StoryPageLabel>
       <StoryCard data={BENCHMARKS_CLOSEST} allTimeCaption />
       <StoryPageLabel>One grade complete, nothing else started (Tension)</StoryPageLabel>
       <StoryCard data={BENCHMARKS_ONE_COMPLETE} />
@@ -54,11 +56,12 @@ function DetailStory({ data }: { data: ProfileBenchmarksData }) {
   const bottomInset = useStoryBottomInset();
   const model = useBenchmarkModel(data);
   const title = useBenchmarkTitle(model?.term ?? 'benchmark');
+  const setups = useMemo(() => benchmarkSetupsOf(data), [data]);
   return (
     <>
       <Stack.Screen options={{ headerShown: true, headerTransparent: false, headerBlurEffect: undefined, title }} />
       <ReadableColumn style={styles.fill}>
-        <BenchmarksDetailView model={model} onSelectSetup={noop} bottomInset={bottomInset} />
+        <BenchmarksDetailView model={model} setups={setups} onSelectSetup={noop} bottomInset={bottomInset} />
       </ReadableColumn>
     </>
   );

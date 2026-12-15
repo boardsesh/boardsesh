@@ -13,15 +13,8 @@ import { useProfileFormat } from '../use-profile-format';
 
 /** The answer as the card and detail screen draw it, grades in the climber's format. */
 export function useBenchmarkModel(data: ProfileBenchmarksData | null): BenchmarkModel | null {
-  const { formatGradeByDifficultyId } = useGradeFormat();
-  return useMemo(
-    () =>
-      benchmarkModelOf(
-        data,
-        (difficulty, boardType) => formatGradeByDifficultyId(difficulty, boardType) ?? String(difficulty),
-      ),
-    [data, formatGradeByDifficultyId],
-  );
+  const { gradeFormat } = useGradeFormat();
+  return useMemo(() => benchmarkModelOf(data, gradeFormat), [data, gradeFormat]);
 }
 
 /** The card's and screen's title in the board's own word: "Verified" on Kilter, "Benchmarks" elsewhere. */

@@ -1,6 +1,7 @@
 import { boardSetupLabelParts, setupAngleLabel } from '@boardsesh/board-config';
 import { boardTypeLabel } from '@boardsesh/board-constants/board-type-labels';
 import type { ProfileBenchmarksData } from '@boardsesh/graphql/operations';
+import { benchmarkGradeLabeller, type GradeDisplayFormat } from '@boardsesh/play-view';
 import {
   benchmarkFocusIndex,
   benchmarkGradeWindow,
@@ -75,11 +76,12 @@ function headlineOf(
 /**
  * The card and detail screen's model for one answer, or null when there is nothing to show: no
  * setup (no list on the scope's boards, nothing the viewer may see) or not one benchmark sent.
- * `labelOf` names a difficulty id on the setup's board in the climber's grade format.
+ * Grades are named on the setup's board in the climber's grade format, the benchmark way
+ * (`benchmarkGradeLabeller`): "V4" is 6b and 6b+ together.
  */
 export function benchmarkModelOf(
   data: ProfileBenchmarksData | null,
-  labelOf: (difficulty: number, boardType: string) => string,
+  gradeFormat: GradeDisplayFormat,
 ): BenchmarkModel | null {
   const setup = data?.setup;
   if (!data || !setup) {
@@ -91,7 +93,12 @@ export function benchmarkModelOf(
     total: grade.total,
     completedOn: grade.completedOn ?? null,
   }));
-  const merged = mergeBenchmarkGradeRows(grades, (difficulty) => labelOf(difficulty, setup.boardType));
+  const labelOf = benchmarkGradeLabeller(
+    grades.map((grade) => grade.difficulty),
+    gradeFormat,
+    setup.boardType,
+  );
+  const merged = mergeBenchmarkGradeRows(grades, labelOf);
   const overall = benchmarkTotals(merged);
   if (overall.done === 0) {
     return null;

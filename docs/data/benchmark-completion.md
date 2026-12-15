@@ -27,8 +27,12 @@ The entry's grade is `ROUND(benchmark_difficulty)` on the board's difficulty-id
 scale: the list's own grade, never the crowd's or the Boardsesh grade. The
 client labels it. Ids that read alike in the climber's grade format share one
 row on the phone (`mergeBenchmarkGradeRows`): in the V format 4a, 4b and 4c are
-all V0, so "V0" counts the three. 6b (V4) and 6b+ (V4+) read apart and stay
-apart, as on every other screen; a Font climber sees every id on its own row.
+all V0, so "V0" counts the three. 6b and 6b+ are both V4 in the catalogue, so
+"V4" counts both: a benchmark list has no "V4+" row, though other screens label
+6b+ that way. A Font climber sees every id on its own row, and "V and Font"
+names the span, "V4 / 6B – 6B+". One helper decides the labels
+(`benchmarkGradeLabeller` in `@boardsesh/play-view`), on the setup's own board:
+MoonBoard's 6A is V2, so its 6A+ is the only V3.
 
 ### Fit to the climber's wall
 
