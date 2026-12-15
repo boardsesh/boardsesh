@@ -114,7 +114,17 @@ describe('pixel id validation', () => {
 });
 
 describe('isAdPixelPath', () => {
-  it.each(['/', '/gyms', '/es', '/es/gyms', '/kilter', '/kiosks-are-not-kiosk', '/authors'])('allows %s', (path) => {
+  it.each([
+    '/',
+    '/gyms',
+    '/es',
+    '/es/gyms',
+    '/kilter',
+    '/kiosks-are-not-kiosk',
+    '/authors',
+    '/profile/user_123',
+    '/profile/user_123/statistics',
+  ])('allows %s', (path) => {
     expect(isAdPixelPath(path)).toBe(true);
   });
   it.each([
@@ -132,6 +142,11 @@ describe('isAdPixelPath', () => {
     '/it/oauth/sign-in',
     '/developers/apps',
     '/fr/Developers/Apps',
+    // A shared month: a private climber's link holds the owner's signature in its URL.
+    '/profile/user_123/recap/2026-11',
+    '/de/profile/user_123/recap/2026-11',
+    '/FR/Profile/user_123/Recap/2026-11',
+    'https://www.boardsesh.com/profile/user_123/recap/2026-11?tz=UTC&exp=1&sig=abc',
   ])('excludes %s', (path) => {
     expect(isAdPixelPath(path)).toBe(false);
   });

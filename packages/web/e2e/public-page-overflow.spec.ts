@@ -343,6 +343,18 @@ function monthsAgo(count: number): string {
   return date.toISOString().slice(0, 7);
 }
 
+/**
+ * What the server really sends for a recap, whatever the answer: kept by no
+ * cache, and its URL (which holds the owner's signature on a private climber's
+ * link) in no Referer. Middleware sets both over next.config's site-wide
+ * `strict-origin-when-cross-origin`; this is the check that it wins.
+ */
+function expectRecapResponseHeaders(headers: Record<string, string>) {
+  expect(headers['referrer-policy']).toBe('no-referrer');
+  expect(headers['cache-control']).toContain('no-store');
+  expect(headers['cache-control']).not.toContain('public');
+}
+
 for (const width of [390, 1440]) {
   test(`a shared month recap stays readable and tappable at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
@@ -350,6 +362,7 @@ for (const width of [390, 1440]) {
       waitUntil: 'domcontentloaded',
     });
     expect(response?.status()).toBe(200);
+    expectRecapResponseHeaders(response?.headers() ?? {});
     // The recap card, not the store badges that also carry alt text.
     await expect(page.locator('main img[alt][src*="/og/profile-recap"]')).toBeVisible();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -368,4 +381,5 @@ test('a recap for a climber who is not there is the plain 404', async ({ page })
     waitUntil: 'domcontentloaded',
   });
   expect(response?.status()).toBe(404);
+  expectRecapResponseHeaders(response?.headers() ?? {});
 });
