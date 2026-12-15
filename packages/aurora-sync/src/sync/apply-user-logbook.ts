@@ -10,6 +10,7 @@ import {
   MAX_USER_UTC_OFFSET_SECONDS,
   NATURAL_KEY_TOLERANCE_SECONDS,
   lockUserTicksForImport,
+  selectDeletedUpstreamTickIds,
   type ClimbStatsKey,
   type ClimbStatsRecompute,
   type TickTimeSample,
@@ -217,9 +218,9 @@ function qualityWithinCheck(value: number | null): number | null {
   return isInt4(value) && value >= 1 && value <= 5 ? value : null;
 }
 
-function normalizeAscent(item: AuroraApiRow): NormalizedLogbookRow {
+function normalizeAscent(item: AuroraApiRow, auroraId: string): NormalizedLogbookRow {
   return {
-    auroraId: requireStorableId(item.uuid, 'uuid'),
+    auroraId,
     climbUuid: requireStorableId(item.climb_uuid, 'climb_uuid'),
     angle: requireAngle(item.angle),
     isMirror: toBool(item.is_mirror),
@@ -243,9 +244,9 @@ function normalizeAscent(item: AuroraApiRow): NormalizedLogbookRow {
   };
 }
 
-function normalizeBid(item: AuroraApiRow): NormalizedLogbookRow {
+function normalizeBid(item: AuroraApiRow, auroraId: string): NormalizedLogbookRow {
   return {
-    auroraId: requireStorableId(item.uuid, 'uuid'),
+    auroraId,
     climbUuid: requireStorableId(item.climb_uuid, 'climb_uuid'),
     angle: requireAngle(item.angle),
     isMirror: toBool(item.is_mirror),
@@ -983,126 +984,103 @@ async function applyLogbookChunk(
 }
 
 /**
- * Apply a full ascents payload: honour tombstones, then claim/update/insert the
- * live rows in write-sized chunks, then recompute every touched (climb, angle).
+ * The live pull can replay an entry after a climber deletes it in Boardsesh.
+ * Apply the same deletion policy to sends and attempts, before either kind can
+ * claim another of the climber’s ticks or be inserted with a new uuid.
  */
-export async function applyAuroraAscents(
+async function applyAuroraLogbook(
   db: DrizzleDb,
   boardName: AuroraBoardName,
   userId: string,
   data: AuroraApiRow[],
-  // A background job passes a collector here and recomputes after the page
-  // commits, in its own bounded batches (DeferredClimbStatsRecompute).
-  recompute: ClimbStatsRecompute = recomputeClimbStatsBulk,
+  auroraType: 'ascents' | 'bids',
+  recompute: ClimbStatsRecompute,
 ): Promise<void> {
   if (data.length === 0) {
     return;
   }
   const now = new Date().toISOString();
-  const touchedKeys: ClimbStatsKey[] = [];
-
   const skips: LogbookSkipRecord[] = [];
-
   const tombstoneIds: string[] = [];
-  const live: NormalizedLogbookRow[] = [];
+  const candidates: { item: AuroraApiRow; auroraId: string }[] = [];
   for (const item of data) {
-    if (isAuroraListedFalse(item.is_listed)) {
-      tombstoneIds.push(String(item.uuid));
-    } else {
-      // A single row with an unparseable timestamp (missing/garbage
-      // climbed_at, or a created_at so malformed the climbed_at fallback
-      // above doesn't save it), or one carrying a value Postgres could never
-      // store, must not abort the whole payload: this runs inside
-      // syncUserData's one cross-table transaction, so an uncaught throw here
-      // rolls back every OTHER table that already synced this attempt AND
-      // blocks the checkpoint from advancing — the next attempt just re-fetches
-      // and re-crashes on the same poison row forever (#3520). Skip-and-record
-      // the one row; every other row in the payload still lands.
-      try {
-        live.push(normalizeAscent(item));
-      } catch (error) {
-        skips.push(skipFromNormalizeError(item, error, 'ascents', userId, boardName));
+    try {
+      // The deletion lookup binds these IDs to Postgres. Validate them first
+      // so one malformed ID cannot roll back the entire sync (#3520, #3871).
+      const auroraId = requireStorableId(item.uuid, 'uuid');
+      if (auroraType === 'ascents' && isAuroraListedFalse(item.is_listed)) {
+        tombstoneIds.push(auroraId);
+      } else {
+        candidates.push({ item, auroraId });
       }
+    } catch (error) {
+      skips.push(skipFromNormalizeError(item, error, auroraType, userId, boardName));
     }
   }
 
-  // The tick lock shared with updateTick/deleteTick and Kilter log apply, then
-  // the first-import stamp, both before the first target/tombstone SELECT.
+  // Share deleteTick's lock before reading its deletion records, or a delete
+  // could commit between our lookup and the first claim/insert.
   await lockUserTicksForImport(db, userId, boardName);
+  const touchedKeys = await applyAuroraTombstones(db, boardName, userId, tombstoneIds);
+  const deletedIds = await selectDeletedUpstreamTickIds(
+    db,
+    userId,
+    boardName,
+    'aurora',
+    candidates.map(({ auroraId }) => auroraId),
+  );
 
-  touchedKeys.push(...(await applyAuroraTombstones(db, boardName, userId, tombstoneIds)));
+  const live: NormalizedLogbookRow[] = [];
+  const normalize = auroraType === 'ascents' ? normalizeAscent : normalizeBid;
+  for (const { item, auroraId } of candidates) {
+    if (deletedIds.has(auroraId)) {
+      continue;
+    }
+    try {
+      live.push(normalize(item, auroraId));
+    } catch (error) {
+      skips.push(skipFromNormalizeError(item, error, auroraType, userId, boardName));
+    }
+  }
 
   const unique = dedupeByAuroraId(live);
+  const claimStatuses: NormalizedLogbookRow['status'][] = auroraType === 'ascents' ? ['flash', 'send'] : ['attempt'];
   for (const batch of chunk(unique, WRITE_CHUNK_SIZE)) {
-    touchedKeys.push(
-      ...(await applyLogbookChunk(db, boardName, userId, batch, now, 'ascents', ['flash', 'send'], skips)),
-    );
+    touchedKeys.push(...(await applyLogbookChunk(db, boardName, userId, batch, now, auroraType, claimStatuses, skips)));
   }
 
   await recordLogbookSyncSkips(db, boardName, userId, skips);
-  // Tombstoned ids count as handled: a quarantined row deleted upstream is no
-  // longer a problem anyone can fix, so its record should go too.
+  // Both kinds of intentional deletion resolve an earlier quarantine record.
   await reconcileLogbookSyncSkips(
     db,
     boardName,
     userId,
-    'ascents',
-    [...tombstoneIds, ...unique.map((row) => row.auroraId)],
+    auroraType,
+    [...tombstoneIds, ...deletedIds, ...unique.map((row) => row.auroraId)],
     skips,
   );
-
   await recompute(db, touchedKeys);
 }
 
-/** Apply a full bids payload: claim/update/insert attempts (no tombstones). */
-export async function applyAuroraBids(
+/** Apply ascent tombstones before live ascents, then recompute the touched climbs. */
+export function applyAuroraAscents(
+  db: DrizzleDb,
+  boardName: AuroraBoardName,
+  userId: string,
+  data: AuroraApiRow[],
+  // A background job can defer recomputes until the page commits.
+  recompute: ClimbStatsRecompute = recomputeClimbStatsBulk,
+): Promise<void> {
+  return applyAuroraLogbook(db, boardName, userId, data, 'ascents', recompute);
+}
+
+/** Aurora bids are attempts. Unlike ascents they have no upstream tombstones. */
+export function applyAuroraBids(
   db: DrizzleDb,
   boardName: AuroraBoardName,
   userId: string,
   data: AuroraApiRow[],
   recompute: ClimbStatsRecompute = recomputeClimbStatsBulk,
 ): Promise<void> {
-  if (data.length === 0) {
-    return;
-  }
-  const now = new Date().toISOString();
-  const touchedKeys: ClimbStatsKey[] = [];
-
-  const skips: LogbookSkipRecord[] = [];
-
-  // Same skip-and-record rationale as applyAuroraAscents above: one malformed
-  // bid must not throw out of the eager normalize pass and abort every other
-  // table in the caller's transaction (#3520).
-  const live: NormalizedLogbookRow[] = [];
-  for (const item of data) {
-    try {
-      live.push(normalizeBid(item));
-    } catch (error) {
-      skips.push(skipFromNormalizeError(item, error, 'bids', userId, boardName));
-    }
-  }
-
-  await lockUserTicksForImport(db, userId, boardName);
-
-  const unique = dedupeByAuroraId(live);
-  for (const batch of chunk(unique, WRITE_CHUNK_SIZE)) {
-    touchedKeys.push(...(await applyLogbookChunk(db, boardName, userId, batch, now, 'bids', ['attempt'], skips)));
-  }
-
-  await recordLogbookSyncSkips(db, boardName, userId, skips);
-  // No tombstone ids to add here (unlike ascents): Aurora does not tombstone
-  // bids, so this function has no is_listed=false path. If one is ever added,
-  // feed its ids in here too — otherwise a quarantined bid that upstream later
-  // deletes would sit in logbook_sync_skips forever, since a deleted row never
-  // comes back to resolve itself.
-  await reconcileLogbookSyncSkips(
-    db,
-    boardName,
-    userId,
-    'bids',
-    unique.map((row) => row.auroraId),
-    skips,
-  );
-
-  await recompute(db, touchedKeys);
+  return applyAuroraLogbook(db, boardName, userId, data, 'bids', recompute);
 }
