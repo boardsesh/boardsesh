@@ -1623,9 +1623,12 @@ jobs:
     if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.sharedDeps == 'true' || needs.changes.outputs.rootCi == 'true'
     runs-on: ubuntu-latest
     # A complete 12,543-case backend run took 25m17s before its 2m12s
-    # serial pass. Keep bounded runner/setup variance here; compatibility
-    # proofs have their own independent job below.
-    timeout-minutes: 40
+    # serial pass. PRs run as ONE shard, so a PR touching @boardsesh/db or
+    # shared packages runs the whole suite there: 17,376 cases took 35m50s
+    # before the serial pass on 2026-12-15 (#8771) and hit the old 40-minute
+    # cap. Keep bounded runner/setup variance here; compatibility proofs
+    # have their own independent job below.
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       max-parallel: ${{ github.event_name == 'pull_request' && 1 || 2 }}
