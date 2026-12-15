@@ -114,7 +114,7 @@ const reconcileAt = (epochMs: number) =>
 async function cleanup() {
   await db.execute(sql`DELETE FROM boardsesh_ticks WHERE user_id = ${USER_ID}`);
   await db.delete(dbSchema.userProfiles).where(eq(dbSchema.userProfiles.userId, USER_ID));
-  await db.execute(sql`DELETE FROM votes WHERE entity_type = 'session'`);
+  await db.execute(sql`DELETE FROM votes WHERE entity_type = 'session' AND user_id = ${USER_ID}`);
   await db.execute(sql`DELETE FROM comments WHERE entity_type = 'session' AND user_id = ${USER_ID}`);
   await db.execute(sql`DELETE FROM board_sessions WHERE created_by_user_id = ${USER_ID}`);
 }

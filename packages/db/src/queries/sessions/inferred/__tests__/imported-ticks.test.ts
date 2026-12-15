@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { importedTickWindowStarts, importedTickWindows, isAnchorRace } from '../imported-ticks';
+import { coveredUntilAfter, importedTickWindowStarts, importedTickWindows, isAnchorRace } from '../imported-ticks';
 
 const HOUR = 60 * 60 * 1000;
 const at = (iso: string) => Date.parse(iso);
@@ -46,6 +46,41 @@ void describe('importedTickWindows', () => {
       [late, late + 7 * HOUR, late + 14 * HOUR],
       [nextWeek],
     ]);
+  });
+});
+
+void describe('coveredUntilAfter', () => {
+  const run = (firstTickAt: number, lastTickAt: number) => ({ firstTickAt, lastTickAt });
+  const evening = at('2026-03-04T19:00:00Z');
+
+  void it('covers the runs around the asked time, including a long same-day gap', () => {
+    const morning = at('2026-03-04T06:00:00Z');
+    assert.equal(
+      coveredUntilAfter(morning, [run(evening, evening + HOUR), run(morning, morning + HOUR)]),
+      evening + HOUR,
+    );
+  });
+
+  void it('covers a run that crosses midnight from the asked day', () => {
+    const late = at('2026-03-04T23:00:00Z');
+    assert.equal(coveredUntilAfter(at('2026-03-04T01:00:00Z'), [run(late, late + 3 * HOUR)]), late + 3 * HOUR);
+  });
+
+  void it('stops before a far run pulled in by a followed session, so times between are asked again', () => {
+    // The session around `evening` also holds a run five days on. Ticks written in
+    // between were never loaded, so the call must not claim to have reached them.
+    const farRun = run(evening + 5 * 24 * HOUR, evening + 5 * 24 * HOUR + HOUR);
+    assert.equal(coveredUntilAfter(evening, [farRun, run(evening, evening + HOUR)]), evening + HOUR);
+  });
+
+  void it('ignores a followed run before the asked time', () => {
+    const earlier = run(evening - 3 * 24 * HOUR, evening - 3 * 24 * HOUR + HOUR);
+    assert.equal(coveredUntilAfter(evening, [earlier, run(evening - HOUR, evening + HOUR)]), evening + HOUR);
+  });
+
+  void it('covers only the asked time when the call found no run near it', () => {
+    assert.equal(coveredUntilAfter(evening, []), evening);
+    assert.equal(coveredUntilAfter(evening, [run(evening + 2 * 24 * HOUR, evening + 2 * 24 * HOUR)]), evening);
   });
 });
 
