@@ -152,9 +152,14 @@ and a daily comparison holds the withdrawal back until someone reconciles it by
 hand. If an earlier run merged a variant's name and stats onto its twin through
 an ordinary redirect, the next run restores the twin's own.
 
-The logbook import reads the method from the alias source and adds a short
-line to the tick's comment naming the variant's method. A withdrawn variant
-never unlists its twin: the withdrawn pass ignores variant aliases.
+A logbook import that reads the method from the alias source and adds a short
+line to the tick's comment naming the variant's method comes in a separate
+change (#8750). Run the opt-in import only after that logbook worker version is
+live. An older logbook import does not read the alias source: it sends each
+variant entry, new or matching a climber's tick, to the twin, inserts or claims
+the tick with no line, writes the receipt and counts nothing, so no later run
+adds the line. Tick text, results and pairing are not affected. A withdrawn
+variant never unlists its twin: the withdrawn pass ignores variant aliases.
 
 Unmapped grades are reported by name. Add them to `MOONBOARD_GRADE_TO_DIFFICULTY`
 in `moonboard-helpers.ts` and re-run; until then those configurations import with
