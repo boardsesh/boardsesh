@@ -28,6 +28,11 @@ vi.mock('../../../lib/analytics', () => ({
   track: (name: string, properties?: Record<string, unknown>) => {
     mocks.tracked.push([name, properties]);
   },
+  // The consent-gated send that also says it took the event (a card's `shown`).
+  capture: (name: string, properties?: Record<string, unknown>) => {
+    mocks.tracked.push([name, properties]);
+    return true;
+  },
 }));
 vi.mock('../../../providers/feature-flags-provider', () => ({ useFeatureFlag: (key: string) => mocks.flags[key] }));
 vi.mock('../../../lib/integrations/use-board-account-credentials', () => ({
