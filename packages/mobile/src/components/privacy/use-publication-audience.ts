@@ -3,7 +3,12 @@ import type { PrivacyAudience, PrivacyPublicationInput } from '@boardsesh/graphq
 import { usePrivacySettings } from '../../lib/graphql/hooks/use-privacy';
 
 /** A deliberate audience choice is bound to the settings revision when made. */
-export function usePublicationAudience(identity: string, active = true, existing?: { audience?: PrivacyAudience }) {
+export function usePublicationAudience(
+  identity: string,
+  active = true,
+  existing?: { audience?: PrivacyAudience },
+  initialPublication?: PrivacyPublicationInput,
+) {
   const { data: settings } = usePrivacySettings();
   const [selection, setSelection] = useState<{ identity: string; publication: PrivacyPublicationInput } | null>(null);
   useEffect(() => {
@@ -11,7 +16,7 @@ export function usePublicationAudience(identity: string, active = true, existing
       setSelection(null);
     }
   }, [active]);
-  const choice = selection?.identity === identity ? selection.publication : undefined;
+  const choice = selection?.identity === identity ? selection.publication : initialPublication;
   const audience: PrivacyAudience =
     choice?.audience ?? existing?.audience ?? (settings?.isPrivate ? 'followers' : 'public');
   const chooseAudience = useCallback(

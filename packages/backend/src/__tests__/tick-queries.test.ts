@@ -862,9 +862,9 @@ describe('tickQueries — behavior fixes', () => {
     });
 
     it('flows hasBetaVideo through the caption-matches shared builder', async () => {
-      // Caption matches de-dupe by CLIMB (keeping the most recent send), so
-      // use two climbs with one tick each — a same-climb pair would collapse
-      // to the newest tick and hide the beta-carrying one.
+      // Both caption matches carry their climb-wide beta badge. Exact ascent
+      // occupancy is covered separately so a new repeat send remains eligible
+      // even when the climber already shared a video of this climb.
       const withBetaUuid = `${CLIMB_PREFIX}beta-cap-with`;
       const withoutBetaUuid = `${CLIMB_PREFIX}beta-cap-without`;
       await insertClimb(withBetaUuid, 'Beta Caption With');
@@ -1713,7 +1713,7 @@ describe('tickQueries — behavior fixes', () => {
       expect(result).toEqual([]);
     });
 
-    it('returns one suggestion per matched climb even with multiple sends', async () => {
+    it('returns separate ascents of a matched climb with multiple sends', async () => {
       const climbUuid = CLIMB_PREFIX + 'caption-dup';
       await insertClimb(climbUuid, 'Slab Master');
       await insertTick({ uuid: 'tick-dup-1', climbUuid, climbedAt: '2024-01-01 10:00:00', status: 'send' });
@@ -1721,8 +1721,8 @@ describe('tickQueries — behavior fixes', () => {
 
       const result = await callUserAscentCaptionMatches(TEST_USER_ID, 'sent "Slab Master" again');
 
-      expect(result).toHaveLength(1);
-      expect(result[0].climbUuid).toBe(climbUuid);
+      expect(result).toHaveLength(2);
+      expect(result.map((ascent) => ascent.uuid)).toEqual(['tick-dup-2', 'tick-dup-1']);
     });
 
     it('returns nothing for a blank caption', async () => {

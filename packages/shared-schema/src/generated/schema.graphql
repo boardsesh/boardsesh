@@ -2058,6 +2058,8 @@ type AscentFeedItem {
   (following/global activity).
   """
   hasBetaVideo: Boolean
+  "Whether a beta video is attached to this exact ascent. Legacy climb-level links do not occupy it."
+  hasTickBetaVideo: Boolean
   "Whether this is a benchmark climb"
   isBenchmark: Boolean!
   "Whether matching is disallowed on this climb"
@@ -2195,6 +2197,8 @@ input AscentFeedInput {
   flashOnly: Boolean
   "Optional climb name search (case-insensitive partial match)"
   climbName: String
+  "Optional exact climb UUID filter; aliases resolve to the canonical climb"
+  climbUuid: String
   "Optional minimum difficulty filter (difficulty_id)"
   minDifficulty: Int
   "Optional maximum difficulty filter (difficulty_id)"

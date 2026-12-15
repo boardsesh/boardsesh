@@ -90,7 +90,22 @@ export function ShareTargetProvider({ children }: { children: ReactNode }) {
       // open one — that stacking is what made the app sluggish. share-beta.tsx
       // reacts to the updated `link` param.
       if (onShareBetaRef.current) {
-        router.setParams({ link });
+        // A fresh OS share must not inherit a pasted video's climb or audience.
+        router.setParams({
+          link,
+          boardType: undefined,
+          climbUuid: undefined,
+          climbName: undefined,
+          layoutId: undefined,
+          angle: undefined,
+          ascensionistCount: undefined,
+          consensusGradeName: undefined,
+          audience: undefined,
+          privacyRevision: undefined,
+          credentialScope: undefined,
+          frames: undefined,
+          compatibleSizeIds: undefined,
+        });
         return;
       }
       router.navigate({ pathname: '/share-beta', params: { link } });

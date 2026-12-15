@@ -68,7 +68,7 @@ describe('buildShareBetaListItems', () => {
     ]);
   });
 
-  it('drops every tick of a suggested climb from the browse section', () => {
+  it('keeps other ascents of a suggested climb in the browse section', () => {
     const items = buildShareBetaListItems({
       // Two ticks of climb-1 — the matched one plus a repeat further down the feed.
       ascents: [makeAscent('tick-9', 'climb-1'), makeAscent('tick-2', 'climb-2')],
@@ -76,12 +76,12 @@ describe('buildShareBetaListItems', () => {
       isSearching: false,
     });
 
-    expect(ascentKeys(items)).toEqual(['suggested:tick-1', 'other:tick-2']);
+    expect(ascentKeys(items)).toEqual(['suggested:tick-1', 'other:tick-9', 'other:tick-2']);
   });
 
   it('omits the "other" header when every ascent was suggested', () => {
     const items = buildShareBetaListItems({
-      ascents: [makeAscent('tick-9', 'climb-1')],
+      ascents: [makeAscent('tick-1', 'climb-1')],
       suggestions: [makeAscent('tick-1', 'climb-1')],
       isSearching: false,
     });
@@ -118,5 +118,13 @@ describe('buildShareBetaListItems', () => {
 
     expect(new Set(items.map(shareBetaListKey)).size).toBe(items.length);
     expect(items.map(shareBetaListItemType)).toEqual(['section', 'ascent', 'section', 'ascent']);
+  });
+
+  it('never offers attempts as beta attachment targets', () => {
+    const attempt = { ...makeAscent('attempt', 'climb-1'), status: 'attempt' as const };
+    const send = makeAscent('send', 'climb-1');
+    expect(
+      ascentKeys(buildShareBetaListItems({ ascents: [attempt, send], suggestions: [attempt], isSearching: false })),
+    ).toEqual(['other:send']);
   });
 });

@@ -9,7 +9,7 @@ import { PublicationAudiencePicker } from './privacy/PublicationAudiencePicker';
 // in so the share-back auto-match can recover the climb), copies it, opens
 // Instagram to post the reel, and explains the share-sheet → Boardsesh step that
 // brings the link back. A manual "already have a link?" paste field is kept at
-// the bottom as a fallback (reuses the attachBetaLink mutation).
+// the bottom as a fallback, continuing into the ascent picker after dismissal.
 //
 // Driven by a controlled `visible` prop (mirrors AddToPlaylistSheet): the
 // ModalSheet coordinator presents it above the play drawer's own native modal.
@@ -20,7 +20,8 @@ import { useTranslation } from 'react-i18next';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
-import { isBetaVideoUrl, isInstagramUrl, isTikTokUrl } from '@boardsesh/shared-schema';
+import { isBetaVideoUrl } from '@boardsesh/shared-schema';
+import { useRouter } from 'expo-router';
 import { buildInstagramCaption } from '@boardsesh/climb-actions';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { ModalSheet } from './ModalSheet';
@@ -30,8 +31,8 @@ import { SheetTopBar } from './SheetTopBar';
 import { useSheetScrollIntoView } from './sheet-scroll-into-view';
 import { openInstagram } from '../lib/instagram';
 import { track } from '../lib/analytics';
-import { useAttachBetaLink } from '../lib/graphql/hooks';
-import { extractGraphqlMessage } from '../lib/graphql/extract-error-message';
+import type { BetaAttachmentParams } from '../lib/beta-attachment-route';
+import { getCredentialGeneration } from '../lib/privacy/privacy-cache';
 import { useToast } from '../providers/toast-provider';
 import { useTheme } from '../providers/theme-provider';
 import { spacing, borderRadius } from '../theme/tokens';
@@ -64,14 +65,15 @@ export function AddBetaVideoSheet({
   const { showToast } = useToast();
   const { systemColors } = useTheme();
   const [url, setUrl] = useState('');
-
-  const attach = useAttachBetaLink();
+  const [handingOff, setHandingOff] = useState(false);
+  const router = useRouter();
+  const pendingHandoff = useRef<(BetaAttachmentParams & { link: string }) | null>(null);
 
   const { submitError, setSubmitError, clearError } = useScopedSheetError(climb?.uuid ?? 'beta', visible && !!climb);
   const guard = useUnsavedSheetGuard({
     visible: visible && !!climb,
     dirty: url.length > 0,
-    busy: attach.isPending,
+    busy: handingOff,
     onClose,
     scope: climb?.uuid,
   });
@@ -91,10 +93,16 @@ export function AddBetaVideoSheet({
   }, [climb, angle, boardName, layoutId]);
 
   const handleFullyDismissed = useCallback(() => {
+    const pending = pendingHandoff.current;
+    pendingHandoff.current = null;
     setUrl('');
+    setHandingOff(false);
     clearError();
     onFullyDismissed?.();
-  }, [onFullyDismissed, clearError]);
+    if (pending && pending.credentialScope === String(getCredentialGeneration())) {
+      router.navigate({ pathname: '/share-beta', params: pending });
+    }
+  }, [onFullyDismissed, clearError, router]);
 
   const handleCopyCaption = useCallback(async () => {
     if (!caption || !climb) {
@@ -134,52 +142,44 @@ export function AddBetaVideoSheet({
   const showError = hasInput && !isValid;
 
   const handleSubmit = useCallback(() => {
-    if (!climb || !isValid || attach.isPending) {
+    if (!climb || !isValid || pendingHandoff.current) {
       return;
     }
     setSubmitError(null);
-    attach.mutate(
-      {
-        boardType: boardName,
-        climbUuid: climb.uuid,
-        link: trimmed,
-        angle,
-        ...(privacy.publication ? { privacy: privacy.publication } : {}),
-      },
-      {
-        onSuccess: () => {
-          let platform: 'TikTok' | 'Instagram' | 'Unknown' = 'Unknown';
-          if (isTikTokUrl(trimmed)) {
-            platform = 'TikTok';
-          } else if (isInstagramUrl(trimmed)) {
-            platform = 'Instagram';
-          }
-          track(SHARED_EVENTS.BetaVideoAdded, { boardType: boardName, climbUuid: climb.uuid, platform });
-          showToast(t('mobile.betaVideos.attachSuccess'), 'success');
-          setUrl('');
-          onClose();
-        },
-        onError: (error: unknown) => {
-          setSubmitError(extractGraphqlMessage(error) ?? t('mobile.betaVideos.attachError'));
-        },
-      },
-    );
-  }, [climb, isValid, attach, boardName, trimmed, angle, showToast, t, onClose, setSubmitError, privacy.publication]);
+    pendingHandoff.current = {
+      boardType: boardName,
+      climbUuid: climb.uuid,
+      climbName: climb.name,
+      layoutId: String(layoutId),
+      angle: String(angle),
+      ascensionistCount: String(climb.ascensionist_count),
+      consensusGradeName: climb.difficulty,
+      link: trimmed,
+      credentialScope: String(getCredentialGeneration()),
+      frames: climb.frames,
+      compatibleSizeIds: climb.compatibleSizeIds?.join(','),
+      ...(privacy.publication
+        ? { audience: privacy.publication.audience, privacyRevision: String(privacy.publication.privacyRevision) }
+        : {}),
+    };
+    setHandingOff(true);
+    onClose();
+  }, [climb, isValid, boardName, trimmed, layoutId, angle, onClose, setSubmitError, privacy.publication]);
 
   // A form: large, so the field and its keyboard both fit (HIG Sheets).
   const snapPoints = LARGE_SNAP_POINTS;
-  const submitDisabled = !isValid || attach.isPending;
+  const submitDisabled = !isValid || handingOff;
 
   const header = (
     <SheetTopBar
       title={t('mobile.betaVideos.shareTitle')}
       leading={{ kind: 'cancel', onPress: guard.requestClose }}
       trailing={{
-        kind: 'confirm',
-        label: t('mobile.betaVideos.submitButton'),
+        kind: 'forward',
+        label: t('mobile.betaVideos.selectAscent'),
         onPress: handleSubmit,
         disabled: submitDisabled,
-        loading: attach.isPending,
+        loading: handingOff,
         prominent: true,
       }}
     />
@@ -199,7 +199,7 @@ export function AddBetaVideoSheet({
     >
       <View style={styles.container}>
         <InlineSheetError message={submitError} visible={visible} scope={climb?.uuid ?? 'beta'} />
-        <PublicationAudiencePicker privacy={privacy} disabled={attach.isPending} />
+        <PublicationAudiencePicker privacy={privacy} disabled={handingOff} />
         <StepRow index={1} title={t('mobile.betaVideos.step1Title')}>
           <View style={[styles.captionBox, { borderColor: systemColors.separator }]}>
             <Text variant="subheadline" color={systemColors.secondaryLabel}>

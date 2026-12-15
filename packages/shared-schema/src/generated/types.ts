@@ -644,6 +644,8 @@ export type AscentFeedInput = {
   boardTypes?: InputMaybe<Array<Scalars['String']['input']>>;
   /** Optional climb name search (case-insensitive partial match) */
   climbName?: InputMaybe<Scalars['String']['input']>;
+  /** Optional exact climb UUID filter; aliases resolve to the canonical climb */
+  climbUuid?: InputMaybe<Scalars['String']['input']>;
   /** Leave out ascents of climbs the community has hidden. For surfaces that headline one ascent; the logbook itself keeps them. */
   excludeHiddenClimbs?: InputMaybe<Scalars['Boolean']['input']>;
   /** When true, only include flashes within the selected status mode */
@@ -738,6 +740,8 @@ export type AscentFeedItem = {
    * (following/global activity).
    */
   hasBetaVideo?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether a beta video is attached to this exact ascent. Legacy climb-level links do not occupy it. */
+  hasTickBetaVideo?: Maybe<Scalars['Boolean']['output']>;
   /** Whether this is a benchmark climb */
   isBenchmark: Scalars['Boolean']['output'];
   /** Whether climb was mirrored */
@@ -18519,6 +18523,7 @@ export type AscentFeedItemResolvers<
   effectiveQuality?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   frames?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   hasBetaVideo?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType>;
+  hasTickBetaVideo?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType>;
   isBenchmark?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isMirror?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isNoMatch?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;

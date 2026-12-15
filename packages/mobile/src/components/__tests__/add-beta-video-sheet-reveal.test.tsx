@@ -11,6 +11,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // The paste field reveals itself above the keyboard on focus, then follows its
 // own growth (the invalid-URL line) so the error clears the keyboard too.
 const analytics = vi.hoisted(() => ({ track: vi.fn() }));
+const router = vi.hoisted(() => ({ navigate: vi.fn() }));
+const credential = vi.hoisted(() => ({ generation: 0 }));
+vi.mock('expo-router', () => ({ useRouter: () => router }));
+vi.mock('../../lib/privacy/privacy-cache', () => ({ getCredentialGeneration: () => credential.generation }));
 
 // The attach mutation. `mutate` synchronously invokes the success callback so
 // the component's onSuccess (where the analytics fire) runs inline in the test.

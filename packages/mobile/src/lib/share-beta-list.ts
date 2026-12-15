@@ -43,17 +43,18 @@ function uniqueAscentsByUuid(ascents: AscentFeedItem[]): AscentFeedItem[] {
  * never recycled; that was harmless with text-only rows and wasteful now that
  * each row decodes board art.
  *
- * A caption match owns its climb: every other tick of the same climb drops out
- * of the "other" section, which is the de-duplication the screen did inline
- * before.
+ * A caption match owns its ascent UUID. Repeat ascents of the same climb must
+ * remain available: each one can carry its own beta video.
  */
 export function buildShareBetaListItems({
   ascents,
   suggestions,
   isSearching,
 }: BuildShareBetaListItemsInput): ShareBetaListItem[] {
-  const uniqueAscents = uniqueAscentsByUuid(ascents);
-  const uniqueSuggestions = isSearching ? [] : uniqueAscentsByUuid(suggestions);
+  const uniqueAscents = uniqueAscentsByUuid(ascents.filter((ascent) => ascent.status !== 'attempt'));
+  const uniqueSuggestions = isSearching
+    ? []
+    : uniqueAscentsByUuid(suggestions.filter((ascent) => ascent.status !== 'attempt'));
 
   if (uniqueSuggestions.length === 0) {
     return uniqueAscents.map((ascent) => ({
@@ -64,8 +65,8 @@ export function buildShareBetaListItems({
     }));
   }
 
-  const suggestedClimbUuids = new Set(uniqueSuggestions.map((ascent) => ascent.climbUuid));
-  const otherAscents = uniqueAscents.filter((ascent) => !suggestedClimbUuids.has(ascent.climbUuid));
+  const suggestedAscentUuids = new Set(uniqueSuggestions.map((ascent) => ascent.uuid));
+  const otherAscents = uniqueAscents.filter((ascent) => !suggestedAscentUuids.has(ascent.uuid));
   const listItems: ShareBetaListItem[] = [
     { kind: 'section', key: 'section:suggested', source: 'suggested' },
     ...uniqueSuggestions.map((ascent): ShareBetaListItem => ({

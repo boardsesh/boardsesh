@@ -1,3 +1,5 @@
+import { replayAscentBetaAvailability, replayTickCharacteristics } from './screenshot-tick-metadata';
+
 /**
  * The screenshot fixture contract: how a recorded backend response is keyed, how
  * the manifest is shaped and validated, and the log grammar the replay/record
@@ -208,7 +210,6 @@ const TICK_CHARACTERISTICS_OPERATIONS = new Set([
   'GetSessionGroupedFeed',
   'GetUserGroupedAscentsFeed',
 ]);
-const TICK_CHARACTERISTICS_SELECTION = 'isNoMatch characteristics';
 
 /**
  * The operations whose pinned recordings predate each board's
@@ -307,6 +308,8 @@ export function legacyScreenshotJoinVariables(variables: unknown): Record<string
  *   recording with a positional board path.
  * - GetSessionDetail / GetSessionGroupedFeed / GetUserGroupedAscentsFeed: each
  *   tick's `characteristics`.
+ * - GetUserAscentsFeed / GetUserGroupedAscentsFeed: nullable exact tick beta
+ *   availability, unknown in recordings, independent of the climb-wide badge.
  * - GetBoard / GetMyBoards / GetGymBoardsForSwitcher: each board's non-null
  *   `litByWallDevice`, as `false` (`replayBoardsWithoutWallDevice`). It
  *   composes with the `sprayImport` adapter above.
@@ -406,8 +409,23 @@ export function replayCompatibleFixtureResponse(
   if (operationName === 'GetSessionWorkoutHeadlines') {
     return replayWorkoutHeadlinesWithoutBoard(requestQuery, fixture);
   }
+  if (operationName === 'GetUserAscentsFeed' || operationName === 'GetUserGroupedAscentsFeed') {
+    const betaAvailability = replayAscentBetaAvailability(
+      normalizeDocument(requestQuery),
+      normalizeDocument(fixture.query),
+      fixture.response,
+      (legacyDocument) => replayCompatibleFixtureResponse(legacyDocument, fixture, evidence),
+    );
+    if (betaAvailability) {
+      return betaAvailability;
+    }
+  }
   if (TICK_CHARACTERISTICS_OPERATIONS.has(operationName ?? '')) {
-    return replayTicksWithoutCharacteristics(requestQuery, fixture);
+    return replayTickCharacteristics(
+      normalizeDocument(requestQuery),
+      normalizeDocument(fixture.query),
+      fixture.response,
+    );
   }
   if (!['GetBoard', 'GetMyBoards'].includes(operationName ?? '')) {
     return null;
@@ -854,30 +872,6 @@ function replayWorkoutHeadlinesWithoutBoard(
   };
 }
 
-function replayTicksWithoutCharacteristics(
-  requestQuery: string,
-  fixture: GraphqlFixtureFile,
-): { response: unknown } | null {
-  const normalized = normalizeDocument(requestQuery);
-  const pieces = normalized.split(TICK_CHARACTERISTICS_SELECTION);
-  // Every tick selects the field, so a bare `isNoMatch` left over means some
-  // other change, and the response walk below would answer a field nobody asked for.
-  if (pieces.length < 2 || normalized.split('isNoMatch').length !== pieces.length) {
-    return null;
-  }
-  if (pieces.join('isNoMatch') !== normalizeDocument(fixture.query)) {
-    return null;
-  }
-  if (!isRecord(fixture.response) || fixture.response.data === undefined) {
-    return null;
-  }
-  // A recording that already carries the field was made with it, so it is not this case.
-  if (containsKey(fixture.response.data, 'characteristics')) {
-    return null;
-  }
-  return { response: { ...fixture.response, data: withNullCharacteristics(fixture.response.data) } };
-}
-
 /**
  * A board document recorded before `litByWallDevice`: the request is the
  * recorded one with the field straight after every `hasLeds`, plus any change
@@ -1064,27 +1058,6 @@ function containsKey(value: unknown, key: string): boolean {
     return false;
   }
   return key in value || Object.values(value).some((child) => containsKey(child, key));
-}
-
-/**
- * Every object that answers `isNoMatch` here is a tick or an ascent group, and
- * each of them now selects `characteristics` straight after it.
- */
-function withNullCharacteristics(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map(withNullCharacteristics);
-  }
-  if (!isRecord(value)) {
-    return value;
-  }
-  const adapted: Record<string, unknown> = {};
-  for (const [key, child] of Object.entries(value)) {
-    adapted[key] = withNullCharacteristics(child);
-    if (key === 'isNoMatch') {
-      adapted.characteristics = null;
-    }
-  }
-  return adapted;
 }
 
 function toCanonicalValue(value: unknown): unknown {

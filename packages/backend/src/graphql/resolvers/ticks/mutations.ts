@@ -1,4 +1,17 @@
-import { setContentPrivacy, betaPrivacyEntityId, resourceAccessCondition } from '../../../services/privacy';
+import { attachBetaLink } from './beta-link-attachment';
+import { validateAndEnrichBetaLinkInsert, type BetaLinkInsertPlan } from './beta-link-validation';
+import { retryTickMutationOnChangedSurface, TickMutationSurfaceChangedError } from './mutation-surface';
+export { resolveBetaLinkTickContext } from './beta-link-attachment';
+export {
+  findInstagramShortcodeConflict,
+  findBetaLinkIdentityConflict,
+  validateAndEnrichBetaLinkInsert,
+  type ShortcodeConflict,
+  type BetaLinkInsertPlan,
+  type ValidateAndEnrichOptions,
+} from './beta-link-validation';
+
+import { setContentPrivacy, resourceAccessCondition } from '../../../services/privacy';
 import { v4 as uuidv4 } from 'uuid';
 import { eq, and, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { aliasedTable } from 'drizzle-orm/alias';
@@ -14,7 +27,6 @@ import { getConsensusDifficultyName } from '../shared/sql-expressions';
 import {
   SaveTickInputSchema,
   UpdateTickInputSchema,
-  AttachBetaLinkInputSchema,
   BOARD_ANGLE_VALIDATION_MESSAGE,
   isBoardAngleSupported,
   readTimestampFractionalSeconds,
@@ -28,13 +40,7 @@ import { publishSocialEvent } from '../../../events';
 import { publishDebouncedSessionStats } from '../sessions/debounced-stats-publisher';
 import { queueClimbStatsRecompute, recomputeClimbStatsNow } from './debounced-climb-stats-publisher';
 import { lockSprayClimbAgainstDelete } from '../climbs/spray-climb-lock';
-import { getInstagramMediaId, isInstagramUrl, normalizeBetaVideoUrl } from '../../../lib/instagram-meta';
-import {
-  InstagramBetaValidationError,
-  validateInstagramBetaLink,
-  type InstagramPageMetadata,
-} from '../../../utils/instagram-beta-validation';
-import { cacheInstagramThumbnail, isS3Configured } from '../../../lib/beta-link-thumbnails';
+import { getInstagramMediaId, normalizeBetaVideoUrl } from '../../../lib/instagram-meta';
 import { invalidateRecentBetaLinksCache } from '../beta-videos/queries';
 import { resolveClimbCatalogPresence } from '../../../db/queries/climbs';
 import { captureBackendEvent } from '../../../services/analytics/posthog';
@@ -362,310 +368,6 @@ async function reportTickClimbCatalogPresence(
   }
 }
 
-export type ShortcodeConflict =
-  | { kind: 'none' }
-  | { kind: 'same-climb' }
-  | { kind: 'cross-climb'; climbName: string; existingBoardType: string };
-
-// Looks up whether the same canonical video is already attached anywhere.
-// Returns a structured result so each caller can decide how to handle
-// conflicts (attachBetaLink throws on both kinds; saveTick treats same-climb as
-// a silent skip since the user just wanted to log a climb, not re-attach beta).
-//
-// Uses the indexed `video_identity` column for an exact-match lookup — no LIKE
-// prefilter, no JS post-filter.
-//
-// Race: two concurrent attaches of the same canonical video can both pass this
-// check. The partial unique index on `video_identity` + onConflictDoNothing
-// makes the loser a silent no-op rather than a duplicate row. The loser misses
-// the friendly "already linked" toast — accepted trade-off, see PR #1727
-// review notes.
-export async function findInstagramShortcodeConflict(
-  boardType: string,
-  selectedClimbUuid: string,
-  instagramUrl: string,
-  viewerUserId?: string | null,
-): Promise<ShortcodeConflict> {
-  return findBetaLinkIdentityConflict(boardType, selectedClimbUuid, instagramUrl, viewerUserId);
-}
-
-export async function findBetaLinkIdentityConflict(
-  boardType: string,
-  selectedClimbUuid: string,
-  videoUrl: string,
-  viewerUserId?: string | null,
-): Promise<ShortcodeConflict> {
-  const incomingVideoIdentity = betaLinkIdentity(videoUrl);
-
-  const existingLinks = await db
-    .select({
-      boardType: dbSchema.boardBetaLinks.boardType,
-      climbName: dbSchema.boardClimbs.name,
-      climbUuid: dbSchema.boardBetaLinks.climbUuid,
-    })
-    .from(dbSchema.boardBetaLinks)
-    .leftJoin(
-      dbSchema.boardClimbs,
-      and(
-        eq(dbSchema.boardClimbs.boardType, dbSchema.boardBetaLinks.boardType),
-        eq(dbSchema.boardClimbs.uuid, dbSchema.boardBetaLinks.climbUuid),
-        // The conflict message names the climb the video is already on. Narrow —
-        // the caller must already hold that video URL — but a private wall's climb
-        // name is not ours to put in an error. Null here just makes the message
-        // generic.
-        sprayClimbVisibilityCondition(
-          { boardType: dbSchema.boardClimbs.boardType, layoutId: dbSchema.boardClimbs.layoutId },
-          viewerUserId,
-        ),
-      ),
-    )
-    .where(eq(dbSchema.boardBetaLinks.videoIdentity, incomingVideoIdentity));
-
-  // Scan every match before deciding. If the same video is attached to *both*
-  // the selected climb and a different climb (from a prior race or data drift),
-  // the saveTick path's `onSameClimbDup: 'skip'` would otherwise silently no-op
-  // when a same-climb row happens to come back first — letting a known
-  // cross-climb dup pass through. Cross-climb conflicts must always win.
-  let sawSameClimb = false;
-  for (const entry of existingLinks) {
-    if (entry.boardType === boardType && entry.climbUuid === selectedClimbUuid) {
-      sawSameClimb = true;
-      continue;
-    }
-    return { kind: 'cross-climb', climbName: entry.climbName ?? 'another climb', existingBoardType: entry.boardType };
-  }
-  if (sawSameClimb) {
-    return { kind: 'same-climb' };
-  }
-  return { kind: 'none' };
-}
-
-const SAME_CLIMB_DUP_MESSAGE = 'We already have this video linked for this climb. Try a different post or reel.';
-const crossClimbDupMessage = (
-  otherClimbName: string,
-  existingBoardType: string,
-  requestedBoardType: string,
-): string => {
-  if (existingBoardType !== requestedBoardType) {
-    return `This video is already attached to "${otherClimbName}" on a different board. A video can only belong to one climb across all boards — please post a separate clip for this climb.`;
-  }
-  return `This video is already attached to "${otherClimbName}". Multi-climb videos are hard to navigate - please post a separate clip for this climb and share that one instead.`;
-};
-
-type EnrichedBetaInsert = {
-  thumbnail: string | null;
-  foreignUsername: string | null;
-};
-
-async function enrichInstagramBetaInsert(metadata: InstagramPageMetadata): Promise<EnrichedBetaInsert> {
-  const foreignUsername = metadata.username;
-
-  if (!isS3Configured() || !metadata.imageUrl) {
-    return { thumbnail: null, foreignUsername };
-  }
-
-  const mediaId = metadata.mediaId;
-  if (!mediaId) {
-    return { thumbnail: null, foreignUsername };
-  }
-
-  // Note: this S3 write happens before the boardseshTicks/boardBetaLinks
-  // insert in saveTick. If that subsequent transaction rolls back (bad
-  // sessionId, DB hiccup, dup conflict that we don't surface), the S3
-  // object is orphaned. Acceptable trade-off: the cache key is the IG
-  // media ID, so any future attach for the same post idempotently reuses
-  // the existing object — orphans aren't duplicated, they just sit at a
-  // few KB each indexed by media ID. If this becomes meaningful a
-  // periodic GC keyed on `boardBetaLinks.thumbnail` could sweep them.
-  const cached = await cacheInstagramThumbnail(mediaId, metadata.imageUrl);
-  return { thumbnail: cached, foreignUsername };
-}
-
-export type BetaLinkInsertPlan =
-  // Insert the row. For non-Instagram URLs (TikTok et al.) the enrichment
-  // fields are null — the read-time resolver will fill them in lazily.
-  | { action: 'insert'; thumbnail: string | null; foreignUsername: string | null }
-  // The canonical video is already attached to *this* climb. saveTick treats this
-  // as a silent skip (the user logged a climb; the video URL is incidental
-  // and the existing row covers it). attachBetaLink should pass
-  // `onSameClimbDup: 'throw'` and never observe this case.
-  | { action: 'skip-existing' }
-  // The caller never had a URL to attach (e.g. saveTick on `attempt` status,
-  // or saveTick without `videoUrl`). Distinct from `skip-existing` so the
-  // call site can differentiate "we deliberately skipped a dup" from "there
-  // was nothing to do" — and so a future refactor that drops the
-  // attachedVideoUrl guard doesn't silently start dropping legitimate
-  // inserts.
-  | { action: 'no-url' };
-
-export type ValidateAndEnrichOptions = {
-  // Decides whether a same-climb video duplicate is fatal (attachBetaLink)
-  // or a silent skip (saveTick).
-  onSameClimbDup: 'throw' | 'skip';
-  // Decides what happens when the same video is attached to a *different board
-  // type* (e.g. the video is on a Kilter climb and saveTick is for a Tension
-  // climb). video_identity is global, so a cross-board conflict can occur even
-  // when the user is legitimately attaching beta for a completely different
-  // climb. saveTick passes 'skip' because the video URL is incidental; the
-  // tick itself is still valid. attachBetaLink passes 'throw' (the default)
-  // because the user explicitly chose this URL.
-  onCrossBoardDup?: 'throw' | 'skip';
-};
-
-// Single gated entrypoint for write-time beta-link validation. Steps:
-//   1. Apply the per-user rate limit on beta-link writes — 30/min, well above
-//      legitimate use, well below what would let a caller spam writes or
-//      probe video existence at scale via the dedup query below.
-//      The limit gates the DB probe, the outbound IG fetch, AND non-IG
-//      (TikTok et al.) write paths so every beta-link attach burns budget.
-//   2. Run the cross-climb dedup check. Cross-climb dup -> friendly error
-//      via InstagramBetaValidationError. Same-climb dup -> branch on the
-//      caller's `onSameClimbDup`.
-//   3. Non-Instagram URLs (TikTok, etc.) return `action: 'insert'` with null
-//      enrichment after dedup — the read-time `betaLinks` resolver enriches
-//      them lazily.
-//   4. Fetch the canonical post page, validate it's public + the caption
-//      mentions the climb name.
-//   5. Eagerly cache the thumbnail to S3 if configured (best-effort; the
-//      read resolver still has the lazy fallback).
-//
-// Exported for testing.
-export async function validateAndEnrichBetaLinkInsert(
-  ctx: ConnectionContext,
-  boardType: string,
-  climbUuid: string,
-  url: string,
-  options: ValidateAndEnrichOptions,
-): Promise<BetaLinkInsertPlan> {
-  // Rate limit BEFORE branching on platform so TikTok / future non-IG
-  // platforms get the same write-budget as IG. Also runs before the dedup
-  // probe so an authenticated caller can't enumerate "is this video
-  // attached anywhere?" by watching the error variant (cross-climb vs
-  // same-climb vs none) without consuming budget. See review of PR #1745.
-  await applyRateLimit(ctx, 30, 'beta-link-validation');
-
-  const conflict = await findBetaLinkIdentityConflict(boardType, climbUuid, url, ctx.userId);
-  if (conflict.kind === 'cross-climb') {
-    const isCrossBoard = conflict.existingBoardType !== boardType;
-    if (isCrossBoard && (options.onCrossBoardDup ?? 'throw') === 'skip') {
-      return { action: 'skip-existing' };
-    }
-    throw new InstagramBetaValidationError(
-      crossClimbDupMessage(conflict.climbName, conflict.existingBoardType, boardType),
-    );
-  }
-  if (conflict.kind === 'same-climb') {
-    if (options.onSameClimbDup === 'throw') {
-      throw new InstagramBetaValidationError(SAME_CLIMB_DUP_MESSAGE);
-    }
-    return { action: 'skip-existing' };
-  }
-
-  if (!isInstagramUrl(url)) {
-    return { action: 'insert', thumbnail: null, foreignUsername: null };
-  }
-
-  const metadata = await validateInstagramBetaLink(url);
-  const enriched = await enrichInstagramBetaInsert(metadata);
-  return { action: 'insert', thumbnail: enriched.thumbnail, foreignUsername: enriched.foreignUsername };
-}
-
-type BetaLinkTickContext = {
-  tickUuid: string | null;
-  boardId: number | null;
-  angle: number | null;
-};
-
-const tickClimbAlias = aliasedTable(dbSchema.boardClimbAliases, 'beta_link_tick_climb_alias');
-const inputClimbAlias = aliasedTable(dbSchema.boardClimbAliases, 'beta_link_input_climb_alias');
-
-export async function resolveBetaLinkTickContext(
-  input: { boardType: string; climbUuid: string; angle?: number | null; tickUuid?: string | null; link?: string },
-  userId: string,
-  executor: Pick<typeof db, 'select'> = db,
-): Promise<BetaLinkTickContext> {
-  if (!input.tickUuid) {
-    return { tickUuid: null, boardId: null, angle: input.angle ?? null };
-  }
-
-  const [tick] = await executor
-    .select({
-      uuid: dbSchema.boardseshTicks.uuid,
-      userId: dbSchema.boardseshTicks.userId,
-      boardType: dbSchema.boardseshTicks.boardType,
-      climbUuid: dbSchema.boardseshTicks.climbUuid,
-      canonicalClimbUuid: tickClimbAlias.canonicalUuid,
-      inputCanonicalClimbUuid: inputClimbAlias.canonicalUuid,
-      angle: dbSchema.boardseshTicks.angle,
-      status: dbSchema.boardseshTicks.status,
-      boardId: dbSchema.boardseshTicks.boardId,
-    })
-    .from(dbSchema.boardseshTicks)
-    .leftJoin(
-      tickClimbAlias,
-      and(
-        eq(tickClimbAlias.boardType, dbSchema.boardseshTicks.boardType),
-        eq(tickClimbAlias.aliasUuid, dbSchema.boardseshTicks.climbUuid),
-      ),
-    )
-    .leftJoin(
-      inputClimbAlias,
-      and(eq(inputClimbAlias.boardType, input.boardType), eq(inputClimbAlias.aliasUuid, input.climbUuid)),
-    )
-    .where(eq(dbSchema.boardseshTicks.uuid, input.tickUuid))
-    .limit(1);
-
-  if (!tick) {
-    throw new GraphQLError('Tick not found', { extensions: { code: 'TICK_NOT_FOUND' } });
-  }
-  if (tick.userId !== userId) {
-    throw new GraphQLError('You can only attach beta to your own ticks', { extensions: { code: 'FORBIDDEN' } });
-  }
-  if (tick.status === 'attempt') {
-    throw new GraphQLError('Beta videos can only be attached to sends or flashes', {
-      extensions: { code: 'BETA_LINK_TICK_NOT_ASCENT' },
-    });
-  }
-  if (tick.boardType !== input.boardType) {
-    throw new GraphQLError('The selected tick is for a different board type', {
-      extensions: { code: 'BETA_LINK_TICK_MISMATCH' },
-    });
-  }
-
-  const canonicalTickClimbUuid = tick.canonicalClimbUuid ?? tick.climbUuid;
-  const canonicalInputClimbUuid = tick.inputCanonicalClimbUuid ?? input.climbUuid;
-  if (canonicalTickClimbUuid !== canonicalInputClimbUuid) {
-    throw new GraphQLError('The selected tick is for a different climb', {
-      extensions: { code: 'BETA_LINK_TICK_MISMATCH' },
-    });
-  }
-  if (input.angle != null && input.angle !== tick.angle) {
-    throw new GraphQLError('The selected tick is for a different angle', {
-      extensions: { code: 'BETA_LINK_TICK_MISMATCH' },
-    });
-  }
-
-  const [existingTickBetaLink] = await executor
-    .select({ link: dbSchema.boardBetaLinks.link })
-    .from(dbSchema.boardBetaLinks)
-    .where(eq(dbSchema.boardBetaLinks.tickUuid, tick.uuid))
-    .limit(1);
-  if (existingTickBetaLink) {
-    // Idempotency: if the same canonical video is being re-submitted for the
-    // same tick (e.g. mobile retry after a network blip), treat it as a
-    // no-op success. A different video URL on an already-linked tick is
-    // a genuine conflict and still throws.
-    if (input.link && betaLinkIdentity(input.link) === betaLinkIdentity(existingTickBetaLink.link)) {
-      return { tickUuid: tick.uuid, boardId: tick.boardId, angle: tick.angle };
-    }
-    throw new GraphQLError('This tick already has a beta video linked', {
-      extensions: { code: 'BETA_LINK_TICK_ALREADY_LINKED' },
-    });
-  }
-
-  return { tickUuid: tick.uuid, boardId: tick.boardId, angle: tick.angle };
-}
-
 function tickResult(tick: dbSchema.BoardseshTick): Record<string, unknown> {
   return {
     uuid: tick.uuid,
@@ -695,29 +397,6 @@ function tickResult(tick: dbSchema.BoardseshTick): Record<string, unknown> {
 const auroraMutationTwin = aliasedTable(dbSchema.boardseshTicks, 'aurora_mutation_twin');
 
 type TickMutationTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-class TickMutationSurfaceChangedError extends Error {}
-
-async function retryTickMutationOnChangedSurface<T>(operation: () => Promise<T>): Promise<T> {
-  const maxAttempts = 2;
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    try {
-      return await operation();
-    } catch (error) {
-      if (!(error instanceof TickMutationSurfaceChangedError)) {
-        throw error;
-      }
-      if (attempt === maxAttempts) {
-        throw new GraphQLError('The tick or board changed while saving. Please try again.', {
-          extensions: { code: 'TICK_CHANGED_RETRY' },
-        });
-      }
-    }
-  }
-  throw new GraphQLError('The tick or board changed while saving. Please try again.', {
-    extensions: { code: 'TICK_CHANGED_RETRY' },
-  });
-}
 
 /**
  * Convert a client timestamp to the UTC wall-clock text PostgreSQL stores for
@@ -1747,139 +1426,7 @@ export const tickMutations = {
     return result;
   },
 
-  /**
-   * Attach an Instagram or TikTok video as beta for a climb.
-   * Idempotent on (boardType, climbUuid, link) when tickUuid is absent.
-   * When tickUuid is supplied, re-submitting the same canonical video for the
-   * same tick is also idempotent. Submitting a *different* video for an
-   * already-linked tick throws BETA_LINK_TICK_ALREADY_LINKED.
-   */
-  attachBetaLink: async (_: unknown, { input }: { input: unknown }, ctx: ConnectionContext): Promise<boolean> => {
-    requireAuthenticated(ctx);
-
-    const validated = validateInput(AttachBetaLinkInputSchema, input, 'input');
-    // Strip Instagram share-attribution params (`?igsh=...`) before the dedup
-    // probe and insert so the stored `link` opens straight to the reel.
-    const normalizedLink = normalizeBetaVideoUrl(validated.link);
-    const userId = ctx.userId!;
-    const now = new Date().toISOString();
-
-    // Each attachBetaLink call burns 2 rate-limit tokens (effective ceiling:
-    // 15 link-attaches/min per user, not 30):
-    //   1. Here — gates the tick-context DB probe so an authenticated caller
-    //      cannot enumerate tick UUIDs for free by watching which error code
-    //      comes back (TICK_NOT_FOUND vs FORBIDDEN vs BETA_LINK_TICK_MISMATCH).
-    //   2. Inside validateAndEnrichBetaLinkInsert — gates the cross-climb dedup
-    //      probe and the outbound IG validation fetch.
-    // Both burns are intentional. 15 link-attaches/min is well above legitimate
-    // use; the two-token cost is a side effect of the gating architecture, not
-    // a deliberate rate ceiling, but 15/min is still the effective limit.
-    await applyRateLimit(ctx, 30, 'beta-link-validation');
-    await resolveBetaLinkTickContext({ ...validated, link: normalizedLink }, userId);
-
-    // Validation runs first — it's an outbound HTTP fetch we don't want to
-    // hold a DB connection open for. attachBetaLink is a deliberate user
-    // action so a same-climb video dup is fatal (the user gets the
-    // friendly "already linked" message); cross-climb dup is also fatal.
-    // The catch on the insert covers the rare case where validation passed
-    // but the write fails (constraint, connection drop), surfacing an
-    // explicit error rather than a generic toast.
-    const betaPlan = await validateAndEnrichBetaLinkInsert(
-      ctx,
-      validated.boardType,
-      validated.climbUuid,
-      normalizedLink,
-      { onSameClimbDup: 'throw' },
-    );
-    // With onSameClimbDup: 'throw' the helper either returns 'insert' or
-    // throws. Asserting here keeps the type narrowing honest.
-    if (betaPlan.action !== 'insert') {
-      throw new GraphQLError('Unexpected beta-link plan for attachBetaLink', {
-        extensions: { code: 'BETA_LINK_INTERNAL' },
-      });
-    }
-
-    try {
-      await retryTickMutationOnChangedSurface(() =>
-        db.transaction(async (tx) => {
-          // The validation fetch deliberately held no database locks. Its tick
-          // may now belong to the merge survivor, so derive the context again.
-          let tickContext = await resolveBetaLinkTickContext({ ...validated, link: normalizedLink }, userId, tx);
-          if (tickContext.tickUuid) {
-            if (tickContext.boardId !== null) {
-              // Board-before-tick matches tick edits and merge. Ordinary deleted
-              // boards retain historical beta attribution; merge tombstones do not.
-              const [board] = await tx
-                .select({ id: dbSchema.userBoards.id, mergedIntoBoardUuid: dbSchema.userBoards.mergedIntoBoardUuid })
-                .from(dbSchema.userBoards)
-                .where(eq(dbSchema.userBoards.id, tickContext.boardId))
-                .for('share')
-                .limit(1);
-              if (!board || board.mergedIntoBoardUuid) {
-                throw new TickMutationSurfaceChangedError();
-              }
-            }
-            const [lockedTick] = await tx
-              .select({ boardId: dbSchema.boardseshTicks.boardId })
-              .from(dbSchema.boardseshTicks)
-              .where(eq(dbSchema.boardseshTicks.uuid, tickContext.tickUuid))
-              .for('share')
-              .limit(1);
-            if (!lockedTick || lockedTick.boardId !== tickContext.boardId) {
-              throw new TickMutationSurfaceChangedError();
-            }
-            tickContext = await resolveBetaLinkTickContext({ ...validated, link: normalizedLink }, userId, tx);
-          }
-          const [inserted] = await tx
-            .insert(dbSchema.boardBetaLinks)
-            .values({
-              boardType: validated.boardType,
-              climbUuid: validated.climbUuid,
-              link: normalizedLink,
-              shortcode: getInstagramMediaId(normalizedLink),
-              videoIdentity: betaLinkIdentity(normalizedLink),
-              tickUuid: tickContext.tickUuid,
-              boardId: tickContext.boardId,
-              angle: tickContext.angle,
-              isListed: true,
-              thumbnail: betaPlan.thumbnail,
-              foreignUsername: betaPlan.foreignUsername,
-              createdAt: now,
-              createdByUserId: userId,
-            })
-            .onConflictDoNothing()
-            .returning({ link: dbSchema.boardBetaLinks.link });
-          if (inserted && validated.privacy) {
-            await setContentPrivacy(
-              tx,
-              userId,
-              'beta',
-              betaPrivacyEntityId(validated.boardType, validated.climbUuid, normalizedLink),
-              validated.privacy.audience,
-              validated.privacy.privacyRevision,
-            );
-          }
-        }),
-      );
-    } catch (err) {
-      if (err instanceof GraphQLError) {
-        throw err;
-      }
-      logger.error('[attachBetaLink] insert failed after validation passed:', err);
-      throw new GraphQLError("Couldn't save the beta link. Please try again.", {
-        extensions: { code: 'BETA_LINK_INSERT_FAILED' },
-      });
-    }
-
-    // Bust the home-strip cache so this new link surfaces on the next read
-    // instead of waiting for the 24h TTL. Fire-and-forget — never blocks
-    // the mutation result on Redis.
-    invalidateRecentBetaLinksCache().catch((err) => {
-      logger.error('[attachBetaLink] recent-beta-links cache invalidation failed:', err);
-    });
-
-    return true;
-  },
+  attachBetaLink,
 
   /**
    * Update an existing tick. Only the owner can update their own ticks.

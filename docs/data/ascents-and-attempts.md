@@ -177,6 +177,15 @@ There are exactly three production code paths that insert into `boardsesh_ticks`
   media id when possible. That keeps one canonical beta row per video and one
   beta row per tick; a same-climb duplicate on `saveTick` skips only the beta
   side effect and still saves the tick.
+- Manual beta sharing selects a successful ascent without a video. A climber
+  can keep several different videos for one climb by attaching them to separate
+  ascents. The picker can open the normal logging form, then returns with the
+  shared link preserved so the climber chooses the saved ascent explicitly.
+  `hasTickBetaVideo` reports direct tick occupancy; `hasBetaVideo` retains its
+  climb-wide ownership meaning. Manual attachment retries are idempotent for
+  the same video and tick; occupied ticks and conflicting concurrent writes
+  return an error without replacing a link. Older clients may still omit
+  `tickUuid`; existing unassigned and imported links are preserved.
 - Recomputes the stats for the tick's key twice: `recomputeClimbStatsNow` runs
   inline before the mutation returns, so the climb's new grade and ascent count
   are already there when the client refetches, and
