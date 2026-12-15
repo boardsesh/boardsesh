@@ -7,7 +7,11 @@ import { router } from 'expo-router';
 import { useSprayCompletionUpdates } from './use-spray-completion-updates';
 import { registerNotificationDevice } from './device-registration';
 import { setupNotificationHandlers } from './handlers';
-import { useDirectoryReportsEnabled, useFeatureFlagsResolved } from '../providers/feature-flags-provider';
+import {
+  useDirectoryReportsEnabled,
+  useFeatureFlagsResolved,
+  useProfileSummaryEnabled,
+} from '../providers/feature-flags-provider';
 
 /** Keep import progress and the bell current without background polling. */
 export function useNotificationUpdates(authenticated: boolean, accountId: string | null | undefined) {
@@ -20,6 +24,8 @@ export function useNotificationUpdates(authenticated: boolean, accountId: string
   const flagsResolved = useFeatureFlagsResolved();
   const directoryReportsFlag = useDirectoryReportsEnabled();
   const directoryReportsEnabled = flagsResolved ? directoryReportsFlag : undefined;
+  const profileSummaryFlag = useProfileSummaryEnabled();
+  const profileSummaryEnabled = flagsResolved ? profileSummaryFlag : undefined;
   useEffect(
     () =>
       setupNotificationHandlers(router, {
@@ -28,6 +34,7 @@ export function useNotificationUpdates(authenticated: boolean, accountId: string
         onBugReportReply: refreshReports,
         onRequestNotification: refreshRequests,
         directoryReportsEnabled,
+        profileSummaryEnabled,
       }),
     [
       authenticated,
@@ -37,6 +44,7 @@ export function useNotificationUpdates(authenticated: boolean, accountId: string
       refreshRequests,
       consentSettled,
       directoryReportsEnabled,
+      profileSummaryEnabled,
     ],
   );
   useEffect(() => {
