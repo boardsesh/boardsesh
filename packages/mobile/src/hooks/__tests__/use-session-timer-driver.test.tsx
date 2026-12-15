@@ -26,8 +26,12 @@ vi.mock('@boardsesh/board-presence-react', async () => {
   const { createContext } = await import('react');
   return {
     BoardPresenceCurrentContext: createContext({
-      get isLive() { return inputs.presenceLive; },
-      get holder() { return { userId: inputs.holderUserId }; },
+      get isLive() {
+        return inputs.presenceLive;
+      },
+      get holder() {
+        return { userId: inputs.holderUserId };
+      },
     }),
   };
 });
@@ -38,8 +42,10 @@ vi.mock('../../lib/graphql/use-active-board', () => ({
   useActiveBoard: () => ({ data: { uuid: 'board-a' }, isBoardSelectionCurrent: () => true }),
 }));
 vi.mock('../use-viewer-user-id', () => ({ useViewerUserId: () => 'me' }));
+vi.mock('../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
 
 import { useSessionTimerDriver } from '../use-session-timer-driver';
+import { useConfirmedWallDeviceHold } from '../use-confirmed-wall-device-hold';
 
 beforeEach(() => {
   inputs.isCrewSession = false;
@@ -59,7 +65,12 @@ beforeEach(() => {
 describe('useSessionTimerDriver', () => {
   it('feeds crew membership, wall ownership and the board link into the one rule', () => {
     inputs.isCrewSession = true;
-    inputs.connection = { ...inputs.connection, inAppBoardConnection: 'heldByPeer', localConnected: true, holderDisplayName: 'Sam' };
+    inputs.connection = {
+      ...inputs.connection,
+      inAppBoardConnection: 'heldByPeer',
+      localConnected: true,
+      holderDisplayName: 'Sam',
+    };
     const { result } = renderHook(() => useSessionTimerDriver());
 
     expect(result.current).toEqual({
@@ -96,7 +107,7 @@ describe('wall device ownership', () => {
       bluetooth: { wallDevice: true },
       wallHeldLocally: true,
     };
-    const { result, rerender } = renderHook(() => useSessionTimerDriver());
+    const { result, rerender } = renderHook(() => useSessionTimerDriver(useConfirmedWallDeviceHold()));
     expect(result.current.canDriveGymTimer).toBe(true);
     inputs.holderUserId = 'peer';
     rerender();
@@ -111,7 +122,7 @@ describe('wall device ownership', () => {
       wallHeldLocally: true,
     };
     inputs.holderUserId = null;
-    const { result, rerender } = renderHook(() => useSessionTimerDriver());
+    const { result, rerender } = renderHook(() => useSessionTimerDriver(useConfirmedWallDeviceHold()));
     expect(result.current.canDriveGymTimer).toBe(false);
     inputs.holderUserId = 'me';
     rerender();
