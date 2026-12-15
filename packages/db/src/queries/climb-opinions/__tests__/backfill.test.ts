@@ -21,8 +21,11 @@ async function withHistory(check: (tx: JobDatabase) => Promise<void>, seedLegacy
       await tx.execute(sql`INSERT INTO users VALUES ('climber')`);
       await tx.execute(sql`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`);
       await tx.execute(
-        sql`CREATE TEMP TABLE moonboard_logbook_entries (tick_uuid text, user_id text, account_id text, entry_id text)`,
+        sql`CREATE TEMP TABLE moonboard_logbook_entries (
+          tick_uuid text, user_id text, account_id text, entry_id text, created_at timestamptz DEFAULT '2025-01-04T00:00Z'
+        )`,
       );
+      await tx.execute(sql`CREATE TEMP TABLE logbook_changes (user_id text, tick_uuid text, created_at timestamp)`);
       await tx.execute(sql`CREATE TEMP TABLE board_shared_syncs (
         board_type text, table_name text, last_synchronized_at text, metadata jsonb,
         PRIMARY KEY (board_type, table_name)
@@ -421,7 +424,9 @@ void test(
       await tx.execute(sql`INSERT INTO boardsesh_ticks (uuid, board_type, status, quality, origin, climbed_at)
       VALUES (${attempt},'moonboard','attempt',NULL,'moonboard_import','2025-01-03 12:00'),
              (${send},'moonboard','send',2,'moonboard_import','2025-01-03 12:00')`);
-      await tx.execute(sql`INSERT INTO moonboard_logbook_entries VALUES (${attempt},'climber','account','1')`);
+      await tx.execute(sql`INSERT INTO moonboard_logbook_entries VALUES
+        (${attempt},'climber','account','1'), (${send},'climber','account','2')`);
+      await tx.execute(sql`INSERT INTO logbook_changes VALUES ('climber',${send},'2025-01-04')`);
       await protectGradeBaseline(tx);
       const readAttempt = async () =>
         (
@@ -443,3 +448,38 @@ void test(
     });
   },
 );
+
+for (const change of ['deleted', 'converted to a send', 'missing change history']) {
+  void test(`a project ${change} before migration cannot give another attempt its stars`, local, async () => {
+    await withHistory(async (tx) => {
+      const ids = ['1', '2'].map((entry) =>
+        uuidv5(JSON.stringify(['moonboard-logbook', 'climber', 'account', entry]), uuidv5.URL),
+      );
+      const [rated, blank] = ids;
+      await tx.execute(sql`INSERT INTO board_climb_ratings(board_type,climb_uuid,angle,user_id,rating,created_at)
+        VALUES ('moonboard','problem',40,'climber',5,'2025-01-03 12:00')`);
+      await tx.execute(sql`INSERT INTO moonboard_logbook_entries VALUES
+        (${rated},'climber','account','1'), (${blank},'climber','account','2')`);
+      await tx.execute(sql`INSERT INTO boardsesh_ticks(uuid,board_type,origin,climbed_at)
+        VALUES (${blank},'moonboard','moonboard_import','2025-01-03 12:00')`);
+      await tx.execute(sql`INSERT INTO logbook_changes VALUES ('climber',${blank},'2025-01-04')`);
+      if (change !== 'deleted') {
+        await tx.execute(sql`INSERT INTO boardsesh_ticks(uuid,board_type,status,origin,climbed_at)
+          VALUES (${rated},'moonboard','send','moonboard_import','2025-01-03 12:00')`);
+      }
+      if (change !== 'missing change history') {
+        await tx.execute(sql`INSERT INTO logbook_changes VALUES
+          ('climber',${rated},'2025-01-04'), ('climber',${rated},'2025-01-05')`);
+      }
+      await protectGradeBaseline(tx);
+      assert.equal((await backfillClimbOpinions(tx, { apply: false })).restoredMoonAttempts, 0);
+      assert.equal((await backfillClimbOpinions(tx, { apply: true })).restoredMoonAttempts, 0);
+      const [attempt] = await tx
+        .select({ quality: boardseshTicks.quality })
+        .from(boardseshTicks)
+        .where(eq(boardseshTicks.uuid, blank));
+      assert.equal(attempt.quality, null);
+      assert.equal((await tx.select().from(opinions))[0].rating, 5);
+    });
+  });
+}

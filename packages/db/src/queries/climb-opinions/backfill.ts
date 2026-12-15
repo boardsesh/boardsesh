@@ -108,12 +108,32 @@ function candidates(userIds: SQL): SQL {
         -- pick a different attempt after one of two same-day attempts was deleted.
         AND (c.loaded OR user_id <= c.through_user) IS NOT TRUE
     ),
+    -- A receipt outlives edits and deletions. The import writes its receipt
+    -- and change log in one transaction, both stamped at transaction start.
+    -- Another entry with edits or missing history may be the rated attempt.
+    -- A deleted tick leaves no way to identify its original climb.
+    moon_changes AS (
+      SELECT user_id, tick_uuid, max(created_at) AS last_change
+      FROM logbook_changes WHERE user_id IN (${userIds}) AND user_id IN (SELECT user_id FROM legacy_moon)
+      GROUP BY user_id, tick_uuid
+    ),
+    uncertain_entries AS (
+      SELECT m.user_id, m.tick_uuid, COALESCE(a.canonical_uuid, t.climb_uuid) AS climb_uuid
+      FROM moonboard_logbook_entries m
+      LEFT JOIN boardsesh_ticks t ON t.uuid = m.tick_uuid AND t.user_id = m.user_id AND t.board_type = 'moonboard'
+      LEFT JOIN board_climb_aliases a ON a.board_type = t.board_type AND a.alias_uuid = t.climb_uuid
+      LEFT JOIN moon_changes l ON l.user_id = m.user_id AND l.tick_uuid = m.tick_uuid
+      WHERE m.user_id IN (${userIds}) AND m.user_id IN (SELECT user_id FROM legacy_moon)
+        AND m.created_at <= (SELECT date FROM cutoff) AT TIME ZONE 'UTC'
+        AND (t.id IS NULL OR l.last_change IS DISTINCT FROM (m.created_at AT TIME ZONE 'UTC'))
+    ),
     -- A legacy rating records a day, not an entry ID. Count all imported
     -- attempts before filtering on receipts, claims or existing stars. The match must
     -- be unique in both directions, including across retired climb aliases.
     moon_matches AS (
-      SELECT r.id AS rating_id, t.id AS tick_id, t.quality, r.rating, t.uuid, m.account_id, m.entry_id, m.user_id,
-        count(*) OVER (PARTITION BY r.id) AS attempts, count(*) OVER (PARTITION BY t.id) AS ratings
+      SELECT r.id AS rating_id, t.id AS tick_id, t.quality, r.rating, t.uuid, m.account_id, m.entry_id,
+        r.user_id, r.climb_uuid, count(*) OVER (PARTITION BY r.id) AS attempts,
+        count(*) OVER (PARTITION BY t.id) AS ratings
       FROM legacy_moon r
       JOIN boardsesh_ticks t ON t.user_id = r.user_id AND t.board_type = r.board_type AND t.angle = r.angle
         AND t.status = 'attempt' AND t.origin = 'moonboard_import' AND t.climbed_at::date = r.created_at::date
@@ -123,8 +143,13 @@ function candidates(userIds: SQL): SQL {
       WHERE COALESCE(a.canonical_uuid, t.climb_uuid) = r.climb_uuid
     ),
     missing_attempt_stars AS (
-      SELECT rating_id, tick_id, uuid, rating FROM moon_matches
+      SELECT rating_id, tick_id, uuid, rating FROM moon_matches candidate
       WHERE attempts = 1 AND ratings = 1 AND quality IS NULL AND entry_id IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM uncertain_entries other
+          WHERE other.user_id = candidate.user_id AND other.tick_uuid <> candidate.uuid
+            AND (other.climb_uuid IS NULL OR other.climb_uuid = candidate.climb_uuid)
+        )
         AND uuid = uuid_generate_v5(uuid_ns_url(), array_to_json(
           ARRAY['moonboard-logbook', user_id, account_id, entry_id]
         )::text)::text
