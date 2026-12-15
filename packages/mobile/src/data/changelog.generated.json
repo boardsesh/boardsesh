@@ -1,6 +1,22 @@
 {
-  "generatedAt": "2026-12-15T02:54:23.368Z",
+  "generatedAt": "2026-12-15T08:03:37.762Z",
   "entries": [
+    {
+      "prNumber": 8784,
+      "category": "fixed",
+      "title": "Pick a month on your Profile and its recap is that month, even a quiet one",
+      "mergedAt": "2026-12-15T07:58:55Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8784",
+      "body": "Short months get a recap you can share too"
+    },
+    {
+      "prNumber": 8768,
+      "category": "new",
+      "title": "Your year on the wall, on Home: in December and January, tap to play your recap.",
+      "mergedAt": "2026-12-15T06:30:10Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8768",
+      "body": "Home shows one notice at a time, so your feed stays near the top."
+    },
     {
       "prNumber": 8722,
       "category": "new",

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The builder's pages as the player draws them: one page per builder page, in the builder's
-// order, for the month's full arc, its "so far" arc and the year's arc. Navigation goes through the page's VoiceOver
+// order, for the month's full arc, its short arc and the year's arc. Navigation goes through the page's VoiceOver
 // actions, which also proves each page reads its own summary. Story fixtures through the real
 // builders, in UTC, so no result depends on the machine's zone.
 import { buildProfileSummary, buildRecapPages, buildYearRecapPages } from '@boardsesh/profile-stats';
@@ -11,8 +11,9 @@ import {
   establishedFacts,
   PROFILE_STORY_NOW,
   PROFILE_STORY_TODAY,
-  typicalFacts,
+  shortMonthFacts,
 } from '../../../../dev/fixtures/profile-summary-facts';
+import { RECAP_BENCHMARKS_TENSION_DECEMBER } from '../../../../dev/fixtures/profile-recap-benchmarks-data';
 import { establishedYearFacts, runningMarchFacts } from '../../../../dev/fixtures/profile-year-recap-facts';
 
 type HostProps = Record<string, unknown> & { children?: ReactNode };
@@ -199,17 +200,21 @@ describe('RecapPlayerView', () => {
     expect(screen.getByLabelText('mobile.profileSummary.recap.shareA11y')).toBeTruthy();
   });
 
-  it('draws the shorter "so far" arc with no share card, and says how a month earns one', () => {
-    const pages = pagesOf(typicalFacts());
-    expect(pages.map((page) => page.kind)).toEqual(['sends', 'topClimb', 'grades', 'share']);
+  it('draws a short month as that month, without the weeks, and offers Share at the end', () => {
+    // 4 sends in December so far, after 8 in November: only December's appear.
+    const pages = pagesOf(shortMonthFacts());
+    expect(pages.map((page) => page.kind)).toEqual(['sends', 'sessions', 'topClimb', 'grades', 'share']);
 
-    const values = walk(pages, false);
-    expect(values).toHaveLength(4);
-    expect(values[0]).toContain('mobile.profileSummary.recap.soFar');
-    expect(values[2]).toContain('mobile.profileSummary.grades.headline');
-    expect(screen.queryByText('mobile.profileSummary.recap.share')).toBeNull();
-    expect(screen.queryByLabelText('mobile.profileSummary.recap.shareA11y')).toBeNull();
-    expect(screen.getByText(/mobile\.profileSummary\.recap\.soFarNote/)).toBeTruthy();
+    const values = walk(pages, true);
+    expect(values).toHaveLength(5);
+    expect(values[0]).toContain('month:2026-12');
+    expect(values[0]).toContain('mobile.profileSummary.recap.sendsNoun {"count":4}');
+    expect(values[1]).toContain('mobile.profileSummary.days.headline');
+    expect(values[2]).toContain('mobile.profileSummary.recap.topClimbMonth {"month":"month:2026-12"}');
+    expect(values[3]).toContain('mobile.profileSummary.recap.grades');
+    expect(values[4]).toContain('month:2026-12');
+    expect(values.join(' ')).not.toMatch(/soFar|2026-11/);
+    expect(screen.getByLabelText('mobile.profileSummary.recap.shareA11y')).toBeTruthy();
   });
 
   it('moves on with Next in the top bar, and swaps it for Share on the last page', () => {
@@ -230,6 +235,29 @@ describe('RecapPlayerView', () => {
     fireAction('next');
     fireAction('next');
     expect(pageValue()).toContain('mobile.profileSummary.recap.weekUpcomingA11y');
+  });
+
+  it('draws the benchmarks page between the grades and the closing page, read as one sentence', () => {
+    const facts = establishedFacts();
+    const summary = buildProfileSummary({
+      facts,
+      scope: { period: 'month' },
+      timeZone: 'UTC',
+      now: PROFILE_STORY_NOW,
+      perspective: 'self',
+    });
+    const benchmarks = { facts: RECAP_BENCHMARKS_TENSION_DECEMBER, gradeFormat: 'v-grade' } as const;
+    const pages = buildRecapPages(summary.recap, summary, PROFILE_STORY_TODAY, benchmarks);
+    expect(pages.map((page) => page.kind).slice(-3)).toEqual(['grades', 'benchmarks', 'share']);
+
+    const values = walk(pages, true);
+    expect(values[5]).toContain('mobile.profileSummary.recap.benchmarksMonthBenchmark {"count":2');
+    expect(values[5]).toContain('Slate Ladder');
+    expect(values[5]).toContain('mobile.profileSummary.recap.benchmarksOverall');
+    fireAction('previous');
+    expect(pageValue()).toContain('"index":6');
+    const headline = 'mobile.profileSummary.recap.benchmarksMonthBenchmark {"count":2,"month":"month:2026-12"}';
+    expect(screen.getByText(headline)).toBeTruthy();
   });
 
   it('goes back with the previous action', () => {
@@ -266,8 +294,6 @@ describe('RecapPlayerView, a year', () => {
     expect(values[5]).toContain('mobile.profileSummary.recap.grades');
     expect(values[6]).toContain('mobile.profileSummary.stats.sessions');
     expect(screen.getByLabelText('mobile.profileSummary.recap.shareA11y')).toBeTruthy();
-    // A year has no "so far" note: that is how a month earns its card.
-    expect(screen.queryByText(/mobile\.profileSummary\.recap\.soFarNote/)).toBeNull();
   });
 
   it('reads a year still in March as "so far", its months to come as still to come, never zero', () => {

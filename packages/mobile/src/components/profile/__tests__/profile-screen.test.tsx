@@ -154,6 +154,7 @@ vi.mock('../../../lib/onboarding/onboarding-storage', () => ({
 }));
 vi.mock('../../you/ProfileBetaShelf', () => ({ ProfileBetaShelf: () => null }));
 vi.mock('../../you/ProfilePlaylistsShelf', () => ({ ProfilePlaylistsShelf: () => null }));
+vi.mock('../benchmarks/ProfileBenchmarksShelf', () => ({ ProfileBenchmarksShelf: () => null }));
 vi.mock('../../you/PublicProfileHeaderBlock', () => ({ FollowButton: () => null }));
 vi.mock('../ProfileCreatedClimbsRow', () => ({ ProfileCreatedClimbsRow: () => null }));
 vi.mock('../ProfileSectionsSheet', () => ({ ProfileSectionsSheet: () => null }));
@@ -261,7 +262,7 @@ describe('ProfileScreen', () => {
   it("opens the recap story from your own profile, and offers no recap on anyone else's", async () => {
     renderScreen();
     await waitFor(() => expect(lastBody().kind).toBe('ready'));
-    act(() => readyContent().actions.onPlayRecap?.({ kind: 'full', month: '2026-12' }));
+    act(() => readyContent().actions.onPlayRecap?.({ kind: 'month', month: '2026-12' }));
     act(() => readyContent().actions.onPlayRecap?.({ kind: 'year', year: 2026, soFar: false }));
     act(() => readyContent().actions.onPlayRecap?.({ kind: 'yearImport', year: 2026, boardType: 'kilter' }));
     expect(screen.pushed).toEqual(['/profile-recap', 'year:2026', 'import']);
@@ -339,7 +340,7 @@ describe('ProfileScreen', () => {
       const kind = parseProfileDetailKind(params.kind);
       const parsed = parseProfileDetailScope(params);
       expect(parsed).toEqual(scope);
-      if (kind) {
+      if (kind && kind !== 'benchmarks') {
         render(<ProfileDetailScreen kind={kind} userId="climber-1" mode="self" scope={parsed} />, { wrapper });
       }
     }

@@ -17,6 +17,7 @@ import {
   gappedFacts,
   longAgoFacts,
   multiBoardFacts,
+  shortMonthFacts,
   thisWeekOnlyFacts,
   typicalFacts,
 } from './profile-summary-facts';
@@ -105,6 +106,8 @@ export const ESTABLISHED = buildFixture(establishedFacts(), 'self', {
   importHint: false,
 });
 export const TYPICAL = buildFixture(typicalFacts(), 'self', { followers: 0, following: 0, importHint: true });
+/** The typical climber with 4 sends in December so far: a short month's recap. */
+export const SHORT_MONTH = buildFixture(shortMonthFacts(), 'self', { followers: 0, following: 0, importHint: false });
 export const EMPTY = buildFixture(emptyFacts(), 'self', { followers: 0, following: 0, importHint: true });
 /** Weekly-bars extremes for the chart story: one active week (this one), and none in twelve. */
 export const THIS_WEEK_ONLY = buildFixture(thisWeekOnlyFacts(), 'self', {

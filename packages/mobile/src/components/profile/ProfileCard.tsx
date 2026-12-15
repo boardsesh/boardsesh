@@ -8,6 +8,8 @@ import { Text } from '../Text';
 export type ProfileCardProps = {
   /** The shelf title above the card. Leave out for a headerless card. */
   title?: string;
+  /** One line under the title, such as the range a card counts over when it is not the Profile's. */
+  caption?: string;
   /** "See all" at the title's trailing edge. */
   action?: ShelfHeaderAction;
   /** One sentence that says what the card says. */
@@ -24,6 +26,7 @@ export type ProfileCardProps = {
 /** The shell every Profile summary card shares: ShelfHeader, a plain card, headline, sub-line, body. */
 export const ProfileCard = memo(function ProfileCard({
   title,
+  caption,
   action,
   headline,
   subline,
@@ -33,7 +36,7 @@ export const ProfileCard = memo(function ProfileCard({
   const { surfaces, systemColors } = useTheme();
   return (
     <View>
-      {title ? <ShelfHeader title={title} action={action} /> : null}
+      {title ? <ShelfHeader title={title} caption={caption} action={action} /> : null}
       <View
         style={[
           styles.card,

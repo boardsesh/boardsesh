@@ -29,7 +29,7 @@ from the next header's.
 
 ## `CardActionRow`
 
-**`CardActionRow`** `{ primary, secondary?, style?, testID? }`: a card's own buttons, at its
+**`CardActionRow`** `{ primary, secondary?, leading?, leadingKey?, style?, testID? }`: a card's own buttons, at its
 trailing edge, where the thumb rests. `primary` and `secondary` take every `Button` prop except
 `style`, because the row owns the layout. The primary goes last and a quieter action ("Not now",
 "Lighting settings") sits just before it, 8pt apart. Trailing is logical: the row is `flex-end` in
@@ -48,6 +48,16 @@ Stacked, the primary goes on top. HIG Alerts puts the default button "on the tra
 or at the top of a stack", and Material's stacked dialog buttons put the confirming action above
 the dismissive one. The row measures again when a label, size, icon or the text size changes, so a
 wider card (landscape, iPad) puts the buttons back side by side.
+
+**A line beside the buttons.** `leading` (with `leadingKey`, its text, so a new line is measured
+again) hands the row the card's last line of copy. Below font scale 1.3, when that line on one line
+and the buttons fit the card's width with 12pt between them, the line sits leading on the buttons'
+row and the card is no taller than its text (the year recap card on Home and the Profile,
+`ProfileInviteCard`). Otherwise the line goes above the buttons, 12pt apart, and they follow the wrap
+rule. With a leading line, small buttons' tap targets hang over the room around their row instead
+of growing the card: 8pt each way on iOS, where a 44pt frame surrounds a capsule about 26pt tall,
+and 4dp on Android, where Compose's 48dp target surrounds a 40dp button. Stacked at a large text
+size they keep the full target. A card with a ✕ in the corner keeps the row below the ✕.
 
 **Accessibility.** Each button keeps its own label, role and target. iOS floors every `Button` at
 44pt and Compose reserves a 48dp target; in the browser the row raises the 40px Material button to

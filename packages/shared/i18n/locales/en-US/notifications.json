@@ -28,6 +28,7 @@
     "boardAccessRequested": "{{actor}} wants to climb on your board",
     "boardAccessApproved": "{{actor}} said yes: you can climb on their board now",
     "logbookImportArrived": "Your logbook is in",
+    "yearRecapReady": "Your year on the wall is ready",
     "commentOnSprayWallWithBody": "{{actor}} commented on your Spraywall: \"{{body}}\"",
     "commentOnSprayWall": "{{actor}} commented on your Spraywall",
     "commentOnGymWithBody": "{{actor}} commented on your gym: \"{{body}}\"",
@@ -136,7 +137,13 @@
     "boardAccessRequestBody": "{{name}} wants to climb on your board",
     "logbookArrivedTitle": "Your {{brand}} logbook is in",
     "logbookArrivedBody_one": "{{count}} send landed.",
-    "logbookArrivedBody_other": "{{count}} sends landed."
+    "logbookArrivedBody_other": "{{count}} sends landed.",
+    "yearRecapReadyTitle": "Your {{year}} on the wall is ready",
+    "yearRecapReadyBody": "{{sends}} over {{days}}, month by month.",
+    "yearRecapSends_one": "{{count}} send",
+    "yearRecapSends_other": "{{count}} sends",
+    "yearRecapDays_one": "{{count}} day",
+    "yearRecapDays_other": "{{count}} days"
   },
   "setupChange": {
     "now": "Now {{setup}}",

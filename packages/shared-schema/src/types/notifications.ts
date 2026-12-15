@@ -39,7 +39,8 @@ export type NotificationType =
   | 'board_setup_changed_by_climber'
   | 'board_access_requested'
   | 'board_access_approved'
-  | 'logbook_import_arrived';
+  | 'logbook_import_arrived'
+  | 'year_recap_ready';
 
 export type Notification = {
   uuid: string;

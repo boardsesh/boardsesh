@@ -144,6 +144,13 @@ accounts, but can take hours over a public connection.
 
 ## Apply, after explicit production approval
 
+Before any `--apply`, confirm production has migration 0374 (`boardsesh_ticks.edited_at`
+and its trigger), and that the edited_at repair has run. Without 0374 every Aurora or
+Kilter tick the backfill regroups reads as locally edited and stops taking upstream
+corrections. Without the repair, regrouping a tick frozen on 2026-09-07 copies its false
+edit time forward. See
+[Edit time versus sync cursor](inferred-sessions.md#edit-time-versus-sync-cursor).
+
 First run one reviewed canary:
 
 ```sh

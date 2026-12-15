@@ -41,6 +41,7 @@ describe('Profile sections', () => {
       'months',
       'sessions',
       'logbook',
+      'benchmarks',
       'playlists',
       'betaVideos',
     ]);
@@ -67,13 +68,14 @@ describe('Profile sections', () => {
       'months',
       'logbook',
       'sessions',
+      'benchmarks',
       'playlists',
       'betaVideos',
     ]);
     expect(settings.values.get('profileSectionsV1')).toMatchObject({ version: 1 });
 
     profileSectionsStore.restoreDefaults();
-    expect(visibleProfileSections(profileSectionsStore.getLayout())).toHaveLength(8);
+    expect(visibleProfileSections(profileSectionsStore.getLayout())).toHaveLength(9);
     expect(settings.values.get('profileSectionsV1')).toBeNull();
   });
 
@@ -87,9 +89,29 @@ describe('Profile sections', () => {
     const layout = profileSectionsStore.getLayout();
     expect(layout.order as readonly string[]).not.toContain('heatmap');
     expect(layout.order.filter((sectionId) => sectionId === 'logbook')).toHaveLength(1);
-    expect(layout.order).toHaveLength(8);
+    expect(layout.order).toHaveLength(9);
     expect(visibleProfileSections(layout)).not.toContain('grades');
     expect(visibleProfileSections(layout)).toContain('topSends');
+  });
+
+  it('puts Benchmarks under Logbook, shown, in a layout saved before it existed', async () => {
+    settings.values.set('profileSectionsV1', {
+      version: 1,
+      order: ['topSends', 'logbook', 'grades', 'climbingDays', 'months', 'sessions', 'playlists', 'betaVideos'],
+      visible: { months: false },
+    });
+    const { profileSectionsStore, visibleProfileSections } = await loadProfileSections();
+    // It follows the section it follows by default, wherever the climber moved that one.
+    expect(visibleProfileSections(profileSectionsStore.getLayout())).toEqual([
+      'topSends',
+      'logbook',
+      'benchmarks',
+      'grades',
+      'climbingDays',
+      'sessions',
+      'playlists',
+      'betaVideos',
+    ]);
   });
 
   it('describes an edit by hidden count and whether the order moved', async () => {

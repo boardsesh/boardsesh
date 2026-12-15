@@ -145,6 +145,20 @@ describe('profileSummary weekly series', () => {
   });
 });
 
+describe('profileSummary short month recap', () => {
+  it('recaps a month under ten sends with that month alone', async () => {
+    // One Kilter send in March, two Kilter ticks in February and one in 2025 around it.
+    const march = await profileSummaryFor(WEEKLY, { period: 'month', month: '2026-03', boardType: 'kilter' }, WEEKLY);
+    expect(march.recap).toMatchObject({
+      month: '2026-03',
+      kind: 'soFar',
+      totals: { ticks: 1, sends: 1, sessions: 1, climbingDays: 1 },
+      topSend: { climbUuid: 'scope-early', date: '2026-03-10' },
+    });
+    expect(march.recap?.sessions.map((session) => session.date)).toEqual(['2026-03-10']);
+  });
+});
+
 describe('profileSummary fall-back', () => {
   it('covers all time when the requested month has no send, and says so', async () => {
     const summary = await profileSummaryFor(CLIMBER, { period: 'month', month: '2025-01' }, CLIMBER);
@@ -158,6 +172,8 @@ describe('profileSummary fall-back', () => {
     expect(summary.totals.sends).toBe(5);
     expect(summary.hero).toMatchObject({ key: 'hero.self.soFar', params: { sends: 5, month: '2025-01' } });
     expect(summary.focusMonth).toBe('2025-01');
+    // Nothing was sent in January 2025, so it has no recap: never one of all time under its name.
+    expect(summary.recap).toBeNull();
   });
 
   it('stays on the requested month for a climber who never sent anything', async () => {

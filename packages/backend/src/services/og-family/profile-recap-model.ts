@@ -42,7 +42,7 @@ const DAYS_PT = 36;
 export type ProfileRecapCardData = {
   /** `YYYY-MM`. */
   month: string;
-  /** `full` from `RECAP_MIN_SENDS` sends in the month; under it the gentler `soFar` wording while the month runs. */
+  /** `full` from `RECAP_MIN_SENDS` sends in the month; under it a short month (`soFar`), worded gently while it runs. */
   kind: RecapKind;
   sends: number;
   /** Local days with any tick in the month, attempts included (`hero.params.climbingDays`). */
@@ -133,10 +133,11 @@ export function plural(count: number, one: string, many: string): string {
 }
 
 /**
- * The headline sentence in two lines: `14 sends` over `over 5 days`. A month
- * under `RECAP_MIN_SENDS` that is still running in the climber's zone ends
- * `so far`, the gentler wording the recap's `soFar` kind asks for. A finished
- * month never says `so far`, however few its sends: nothing more is coming.
+ * The headline sentence in two lines: `14 sends` over `over 5 days`. A short
+ * month (under `RECAP_MIN_SENDS`, kind `soFar`) that is still running in the
+ * climber's zone ends `so far`: a few sends read as a start, not a total. A
+ * finished month never says `so far`, however few its sends: nothing more is
+ * coming.
  */
 export function recapHeroLines(
   data: Pick<ProfileRecapCardData, 'kind' | 'sends' | 'climbingDays' | 'today'>,
@@ -146,7 +147,7 @@ export function recapHeroLines(
   return [sends, recapSaysSoFar(data) ? `${days} so far` : days];
 }
 
-/** Whether the headline ends `so far`: a thin month that is still running in the climber's zone. */
+/** Whether the headline ends `so far`: a short month that is still running in the climber's zone. */
 export function recapSaysSoFar(data: Pick<ProfileRecapCardData, 'kind' | 'today'>): boolean {
   return data.kind === 'soFar' && data.today !== null;
 }

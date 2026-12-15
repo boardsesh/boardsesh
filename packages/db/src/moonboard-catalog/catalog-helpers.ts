@@ -8,7 +8,6 @@ import {
 import { fingerprintFromHolds, methodDescription } from './moonboard-2024-helpers.js';
 import { moonBoardMethodToCharacteristic } from '@boardsesh/shared-schema/characteristics';
 import { MOONBOARD_ANGLES } from '@boardsesh/board-config';
-import { sql } from 'drizzle-orm';
 
 // =============================================================================
 // MoonBoard catalog dataset
@@ -113,7 +112,7 @@ export type MappedCatalogClimb = {
   stats: MappedCatalogClimbStats[];
 };
 
-export type ExistingCatalogClimb = { uuid: string; name: string | null };
+export type ExistingCatalogClimb = { uuid: string; name: string | null; storedUuid?: string };
 
 type ExistingCatalogClimbRow = ExistingCatalogClimb & {
   layoutId: number;
@@ -183,7 +182,7 @@ export function buildExistingCatalogMatchIndex(
       continue;
     }
     const key = catalogFingerprintKey(row.layoutId, fingerprint);
-    const candidate = { uuid: canonicalUuid, name: row.name };
+    const candidate = { uuid: canonicalUuid, storedUuid: row.uuid, name: row.name };
     const bucket = index.get(key);
     if (bucket) {
       bucket.push(candidate);
@@ -194,10 +193,7 @@ export function buildExistingCatalogMatchIndex(
   return index;
 }
 
-/** Update fields used when a catalog rerun repairs an existing alias target. */
-export function catalogAliasConflictUpdate() {
-  return { canonicalUuid: sql`excluded.canonical_uuid`, lastSeenAt: sql`now()` };
-}
+export { catalogAliasConflictUpdate } from './alias-upsert.js';
 
 /**
  * Resolve an incoming catalog climb to an existing merge candidate, if any.

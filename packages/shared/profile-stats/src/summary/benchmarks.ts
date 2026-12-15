@@ -38,6 +38,11 @@ export type ProfileBenchmarkSetup = BenchmarkSetupRef & {
   total: number;
   /** Benchmarks of this setup first sent in the requested period; 0 without one. */
   firstSendsInPeriod: number;
+  /**
+   * Difficulty ids of this setup's grades completed in the requested period
+   * (`completedOn` inside it), easiest first; empty without one.
+   */
+  completedGradesInPeriod: number[];
 };
 
 /** A benchmark the climber first sent in the period, for the recap's board art. */
@@ -55,16 +60,26 @@ export type ProfileBenchmarkExample = BenchmarkSetupRef & {
   boardId: number | null;
 };
 
+/**
+ * What happened in the period across the whole scope (`setups`), whichever
+ * setup the grades describe: the setup picker does not change what the climber
+ * did that month. Only `completedGrades` is per setup, because difficulty ids
+ * from two lists are two different grades.
+ */
 export type ProfileBenchmarkPeriodSummary = {
   /** `YYYY-MM` for a month period. */
   month: string | null;
   /** The year for a year period. */
   year: number | null;
-  /** The setup's benchmarks first sent in the period. */
+  /** Benchmarks first sent in the period on every setup in scope: the sum of `setups[].firstSendsInPeriod`. */
   firstSends: number;
-  /** Up to three of them: hardest first, then the latest first send, then the climb uuid. */
+  /**
+   * Up to three of them from any setup in scope: hardest first (difficulty ids
+   * share one ladder across boards), then the latest first send, then the climb
+   * uuid, board and angle.
+   */
   examples: ProfileBenchmarkExample[];
-  /** Difficulty ids of the grades completed in the period (`completedOn` inside it), easiest first. */
+  /** The answered setup's `completedGradesInPeriod`; empty when no setup is answered. */
   completedGrades: number[];
 };
 
@@ -78,7 +93,7 @@ export type ProfileBenchmarks = {
   overall: { done: number; total: number };
   /** `closestBenchmarkGrade(grades)`, on the difficulty-id scale. */
   closest: BenchmarkGradeRow | null;
-  /** Null without a period. */
+  /** Null without a period; with one, never null, even when nothing is in scope. */
   period: ProfileBenchmarkPeriodSummary | null;
   timeZone: string;
 };
@@ -131,7 +146,8 @@ function prepareSends(input: BuildProfileBenchmarksInput, timeZone: string): Map
   return firsts;
 }
 
-function inPeriod(date: string, period: BenchmarkPeriod | null): boolean {
+/** Whether a local date (`YYYY-MM-DD`) falls in the recap's month or year. Never without a period. */
+export function isDateInBenchmarkPeriod(date: string, period: BenchmarkPeriod | null): boolean {
   if (!period) {
     return false;
   }
@@ -143,8 +159,39 @@ type SetupCount = {
   /** Every benchmark counted: the ones that fit the wall plus the ones sent anywhere. */
   entries: BenchmarkListEntry[];
   sent: PreparedSend[];
+  /** The first sends inside the requested period; empty without one. */
+  sentInPeriod: PreparedSend[];
+  /** The grade rows, when the period needed them; built on demand otherwise. */
+  grades: BenchmarkGradeRow[] | null;
   latestMs: number;
 };
+
+function gradeRowsOf(entries: readonly BenchmarkListEntry[], sent: readonly PreparedSend[]): BenchmarkGradeRow[] {
+  const sentDates = new Map(sent.map((prepared) => [prepared.entry.climbUuid, prepared.date]));
+  const rows = new Map<number, { row: BenchmarkGradeRow; latest: string }>();
+  for (const entry of entries) {
+    const slot = rows.get(entry.difficulty) ?? {
+      row: { difficulty: entry.difficulty, done: 0, total: 0, completedOn: null },
+      latest: '',
+    };
+    slot.row.total += 1;
+    const sentOn = sentDates.get(entry.climbUuid);
+    if (sentOn !== undefined) {
+      slot.row.done += 1;
+      slot.latest = sentOn > slot.latest ? sentOn : slot.latest;
+    }
+    rows.set(entry.difficulty, slot);
+  }
+  return [...rows.values()]
+    .map(({ row, latest }) => ({ ...row, completedOn: row.done === row.total ? latest : null }))
+    .sort((left, right) => left.difficulty - right.difficulty);
+}
+
+function completedGradesIn(grades: readonly BenchmarkGradeRow[], period: BenchmarkPeriod): number[] {
+  return grades
+    .filter((row) => row.completedOn !== null && isDateInBenchmarkPeriod(row.completedOn, period))
+    .map((row) => row.difficulty);
+}
 
 /**
  * One setup's denominator: the list's benchmarks at this layout and angle that
@@ -173,6 +220,11 @@ function countSetup(
   if (counted.size === 0) {
     return null;
   }
+  const entries = [...counted.values()];
+  const sentInPeriod = sent.filter((prepared) => isDateInBenchmarkPeriod(prepared.date, input.period));
+  // A grade's completedOn is one of its first sends' dates, so a setup with no
+  // first send in the period completed no grade in it and skips the rows.
+  const grades = input.period && sentInPeriod.length > 0 ? gradeRowsOf(entries, sent) : null;
   return {
     setup: {
       ...ref,
@@ -181,10 +233,13 @@ function countSetup(
       setIds: fit?.setIds ? [...fit.setIds] : null,
       done: sent.length,
       total: counted.size,
-      firstSendsInPeriod: sent.filter((prepared) => inPeriod(prepared.date, input.period)).length,
+      firstSendsInPeriod: sentInPeriod.length,
+      completedGradesInPeriod: grades && input.period ? completedGradesIn(grades, input.period) : [],
     },
-    entries: [...counted.values()],
+    entries,
     sent: [...sent],
+    sentInPeriod,
+    grades,
     latestMs: sent.reduce((latest, prepared) => Math.max(latest, prepared.epochMs), Number.NEGATIVE_INFINITY),
   };
 }
@@ -200,60 +255,44 @@ function compareSetupCounts(left: SetupCount, right: SetupCount): number {
   );
 }
 
-function gradeRowsOf(count: SetupCount): BenchmarkGradeRow[] {
-  const sentDates = new Map(count.sent.map((prepared) => [prepared.entry.climbUuid, prepared.date]));
-  const rows = new Map<number, { row: BenchmarkGradeRow; latest: string }>();
-  for (const entry of count.entries) {
-    const slot = rows.get(entry.difficulty) ?? {
-      row: { difficulty: entry.difficulty, done: 0, total: 0, completedOn: null },
-      latest: '',
-    };
-    slot.row.total += 1;
-    const sentOn = sentDates.get(entry.climbUuid);
-    if (sentOn !== undefined) {
-      slot.row.done += 1;
-      slot.latest = sentOn > slot.latest ? sentOn : slot.latest;
-    }
-    rows.set(entry.difficulty, slot);
-  }
-  return [...rows.values()]
-    .map(({ row, latest }) => ({ ...row, completedOn: row.done === row.total ? latest : null }))
-    .sort((left, right) => left.difficulty - right.difficulty);
+/** Hardest first (one id ladder on every board), then the latest, then climb, board and angle. */
+function compareExamples(left: PreparedSend, right: PreparedSend): number {
+  return (
+    right.entry.difficulty - left.entry.difficulty ||
+    right.epochMs - left.epochMs ||
+    compareCodePoints(left.entry.climbUuid, right.entry.climbUuid) ||
+    compareCodePoints(left.send.boardType, right.send.boardType) ||
+    left.entry.angle - right.entry.angle
+  );
 }
 
+/**
+ * The recap's numbers over every setup in scope. `firstSends` is the sum of
+ * their `firstSendsInPeriod`; `completedGrades` is the answered setup's alone.
+ */
 function periodSummaryOf(
-  count: SetupCount,
-  grades: readonly BenchmarkGradeRow[],
+  counts: readonly SetupCount[],
+  answered: SetupCount | null,
   period: BenchmarkPeriod,
 ): ProfileBenchmarkPeriodSummary {
-  const firsts = count.sent.filter((prepared) => inPeriod(prepared.date, period));
-  const examples = [...firsts]
-    .sort(
-      (left, right) =>
-        right.entry.difficulty - left.entry.difficulty ||
-        right.epochMs - left.epochMs ||
-        compareCodePoints(left.entry.climbUuid, right.entry.climbUuid),
-    )
-    .slice(0, EXAMPLE_LIMIT)
-    .map(({ send, entry, date }) => ({
-      boardType: send.boardType,
-      layoutId: entry.layoutId,
-      angle: entry.angle,
-      climbUuid: entry.climbUuid,
-      difficulty: entry.difficulty,
-      status: send.status,
-      climbedAt: send.climbedAt,
-      date,
-      boardId: send.boardId,
-    }));
+  const firsts = counts.flatMap((count) => count.sentInPeriod).sort(compareExamples);
+  const examples = firsts.slice(0, EXAMPLE_LIMIT).map(({ send, entry, date }) => ({
+    boardType: send.boardType,
+    layoutId: entry.layoutId,
+    angle: entry.angle,
+    climbUuid: entry.climbUuid,
+    difficulty: entry.difficulty,
+    status: send.status,
+    climbedAt: send.climbedAt,
+    date,
+    boardId: send.boardId,
+  }));
   return {
     month: period.kind === 'month' ? period.month : null,
     year: period.kind === 'year' ? period.year : null,
     firstSends: firsts.length,
     examples,
-    completedGrades: grades
-      .filter((row) => row.completedOn !== null && inPeriod(row.completedOn, period))
-      .map((row) => row.difficulty),
+    completedGrades: answered ? [...answered.setup.completedGradesInPeriod] : [],
   };
 }
 
@@ -288,6 +327,8 @@ export function buildProfileBenchmarks(input: BuildProfileBenchmarksInput): Prof
   const resolved = input.setup
     ? countSetup(input.setup, sentBySetup.get(benchmarkSetupKeyOf(input.setup))?.sent ?? [], input)
     : (counts[0] ?? null);
+  // The period covers the scope's setups, whichever one is answered.
+  const period = input.period ? periodSummaryOf(counts, resolved, input.period) : null;
   if (!resolved) {
     return {
       setup: null,
@@ -295,18 +336,18 @@ export function buildProfileBenchmarks(input: BuildProfileBenchmarksInput): Prof
       grades: [],
       overall: EMPTY_TOTALS,
       closest: null,
-      period: null,
+      period,
       timeZone,
     };
   }
-  const grades = gradeRowsOf(resolved);
+  const grades = resolved.grades ?? gradeRowsOf(resolved.entries, resolved.sent);
   return {
     setup: resolved.setup,
     setups: counts.map((count) => count.setup),
     grades,
     overall: benchmarkTotals(grades),
     closest: closestBenchmarkGrade(grades),
-    period: input.period ? periodSummaryOf(resolved, grades, input.period) : null,
+    period,
     timeZone,
   };
 }

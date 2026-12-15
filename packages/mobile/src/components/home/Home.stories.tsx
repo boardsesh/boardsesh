@@ -1,7 +1,7 @@
 import { selectByVariant } from '../../theme/variants';
 import { useStoryBottomInset } from '../../dev/stories/use-story-bottom-inset';
 import type { CrewFeedItem } from '@boardsesh/shared-schema';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { STORY_CLIMBS } from '../../dev/fixtures/climbs';
@@ -48,11 +48,14 @@ const ITEMS: CrewFeedItem[] = [0, 1, 2].map((index) => ({
 }));
 const NO_ITEMS: CrewFeedItem[] = [];
 type State = 'ready' | 'loading' | 'empty' | 'offline' | 'error' | 'signedOut';
-function HomeStory({
+/** Home with the crew feed; `notices` and `sections` draw above it, as on the live screen. */
+export function HomeStory({
   state = 'ready',
+  notices,
+  sections,
   onReady = noop,
   onError = noop,
-}: { state?: State } & Partial<StoryRenderControls>) {
+}: { state?: State; notices?: ReactNode; sections?: ReactNode } & Partial<StoryRenderControls>) {
   const { t } = useTranslation('feed');
   const { variant } = useTheme();
   const nativeRootHeader = useNativeRootHeader();
@@ -141,6 +144,8 @@ function HomeStory({
                 }
               : undefined
           }
+          notices={notices}
+          sections={sections}
           showCustomize
           onCustomize={noop}
           heading={t(mode === 'gym' ? 'mobile.home.sessionsTitle' : 'mobile.home.feedTitle')}

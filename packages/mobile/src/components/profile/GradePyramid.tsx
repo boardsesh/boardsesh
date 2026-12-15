@@ -1,12 +1,13 @@
 import { DEFAULT_GRADE_COLOR, getGradeColor } from '@boardsesh/board-constants/grade-colors';
-import { memo, useCallback, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { memo } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { Text } from '../Text';
 import { barShare } from './bar-scale';
 import { heroStatsStack } from './hero-layout';
 import type { GradeBar } from './modal-grades';
 import { useProfileFormat } from './use-profile-format';
+import { useSharedColumnWidth } from './use-shared-column-width';
 
 export type GradePyramidProps = {
   /** One bar per grade label, hardest first (`useGradeBars`). */
@@ -35,9 +36,9 @@ export const GradePyramid = memo(function GradePyramid({ bars, showFlashes = fal
   // Read on every render: a hook behind `showFlashes &&` changes the hook order when the prop flips.
   const { fontScale } = useWindowDimensions();
   const stacked = showFlashes && heroStatsStack(fontScale);
-  const labelColumn = useSharedWidth(bars, GRADE_COLUMN_MIN);
+  const labelColumn = useSharedColumnWidth(bars, GRADE_COLUMN_MIN);
   // The counts get one column too: a row that also prints its flashes must not get a shorter track.
-  const countColumn = useSharedWidth(bars, COUNT_COLUMN_MIN);
+  const countColumn = useSharedColumnWidth(bars, COUNT_COLUMN_MIN);
   const maxSends = bars.reduce((max, bar) => Math.max(max, bar.sends), 0);
   return (
     <View style={styles.chart}>
@@ -108,21 +109,6 @@ export const GradePyramid = memo(function GradePyramid({ bars, showFlashes = fal
     </View>
   );
 });
-
-/**
- * One width for a column across every row, the widest cell's, so every bar gets the same track and
- * the bars share one centre line at every text size and grade format. Each cell reports its own
- * natural width (measure content without the min width applied); the column takes the largest.
- */
-function useSharedWidth(bars: readonly { label: string }[], min: number) {
-  const [widths, setWidths] = useState<Readonly<Record<string, number>>>({});
-  const onLayout = useCallback((label: string, event: LayoutChangeEvent) => {
-    const width = Math.ceil(event.nativeEvent.layout.width);
-    setWidths((current) => (current[label] === width ? current : { ...current, [label]: width }));
-  }, []);
-  const width = bars.reduce((widest, bar) => Math.max(widest, widths[bar.label] ?? 0), min);
-  return { width, onLayout };
-}
 
 const styles = StyleSheet.create({
   chart: { marginTop: spacing[4], gap: spacing[1] },

@@ -933,7 +933,11 @@ and [`0146_offline_sync_followups.sql`](../../packages/db/drizzle/0146_offline_s
 `recomputeClimbStats` stamp it too), a `sync_seq` cursor column on `board_climb_stats`, the
 `sync_deletions` table with its per-table trigger functions, an optional client-supplied `uuid` on
 `saveTick` and `createPlaylist`, and the idempotent `addFavorite` / `removeFavorite` pair that replaces
-`toggleFavorite` in the sync path. `board_climb_aliases` is still not synced, so a duplicate Kilter uuid
+`toggleFavorite` in the sync path. On `boardsesh_ticks`, `updated_at` moves on a `session_id`-only change
+so a session regroup reaches the device; the server-only `edited_at` column (migration 0374) does not, and
+the Aurora/Kilter edit guards read it instead (see
+[Edit time versus sync cursor](inferred-sessions.md#edit-time-versus-sync-cursor)). `edited_at` is not in
+the pull payload or the phone's schema. `board_climb_aliases` is still not synced, so a duplicate Kilter uuid
 that only resolves through an alias reads as empty with no signal.
 
 ### Sync resolvers

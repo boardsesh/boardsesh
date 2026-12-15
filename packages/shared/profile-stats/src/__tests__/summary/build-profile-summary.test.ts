@@ -36,7 +36,7 @@ describe('buildProfileSummary', () => {
     expect(summary.boards).toEqual([{ boardType: 'kilter', layoutId: 1, sends: 6, ticks: 11 }]);
     expect(summary.monthSeries.map((entry) => entry.month)).toEqual(['2026-12']);
     expect(summary.focusMonth).toBe('2026-12');
-    // Six sends is under the threshold: the recap tells the story so far.
+    // Six sends is under the threshold: a short recap of December's own sends.
     expect(summary.recap).toMatchObject({ kind: 'soFar', month: '2026-12', totals: { sends: 6 } });
   });
 
@@ -67,6 +67,29 @@ describe('buildProfileSummary', () => {
       const summary = summaryOf(facts, { scope: { period: 'year', year: 2026 } });
       expect(summary.hero).toMatchObject({ key: 'hero.self.year', params: { sends: 154, year: 2026 } });
       expect(summary.focusMonth).toBe('2026-12');
+    });
+
+    it('recaps a short month with that month alone, on its own scope and as the latest month of all time', () => {
+      // November cut down to three sends of grade 12, under 140 harder sends in the other months.
+      const shortNovember = [
+        ...facts.filter((tick) => !tick.climbedAt.startsWith('2026-11')),
+        fact({ climbUuid: 'nov-a', difficulty: 12, climbedAt: utc(2026, 11, 20, 7) }),
+        fact({ climbUuid: 'nov-b', difficulty: 12, climbedAt: utc(2026, 11, 20, 8) }),
+        fact({ climbUuid: 'nov-c', difficulty: 12, climbedAt: utc(2026, 11, 27, 7) }),
+      ];
+      const onlyNovember = {
+        month: '2026-11',
+        kind: 'soFar',
+        totals: { sends: 3, sessions: 2, climbingDays: 2, hardest: { difficulty: 12 } },
+        grades: [{ difficulty: 12, sends: 3 }],
+        topSend: { climbUuid: 'nov-c', difficulty: 12 },
+      };
+      const november = summaryOf(shortNovember, { scope: { period: 'month', month: '2026-11' } });
+      expect(november.recap).toMatchObject(onlyNovember);
+      expect(november.recap?.sessions.every((session) => session.date.startsWith('2026-11-'))).toBe(true);
+
+      const withoutDecember = shortNovember.filter((tick) => !tick.climbedAt.startsWith('2026-12'));
+      expect(summaryOf(withoutDecember, { scope: { period: 'allTime' } }).recap).toMatchObject(onlyNovember);
     });
   });
 
@@ -149,7 +172,8 @@ describe('buildProfileSummary', () => {
     expect(summary.totals).toMatchObject({ ticks: 3, sends: 2 });
     expect(summary.monthSeries.map((entry) => entry.month)).toEqual(['2026-06', '2026-11', '2026-12']);
     expect(summary.focusMonth).toBe('2026-12');
-    expect(summary.recap).toMatchObject({ kind: 'soFar', month: '2026-12', totals: { sends: 2 } });
+    // December has no send of its own, so there is no recap: never an all-time one under its name.
+    expect(summary.recap).toBeNull();
   });
 
   it('scopes to one board, while the board menu still lists the others', () => {

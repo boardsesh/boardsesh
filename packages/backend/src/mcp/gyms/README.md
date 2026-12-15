@@ -105,9 +105,12 @@ location repair can override another board owner's location policy.
 Repair hashes are obtained by inspection and checked under row locks. Board merges
 require matching normalized configurations and explicit same-physical-wall
 acknowledgement, preserve original reporting and moderation provenance, and refuse
-restricted access state or incompatible dependent settings. Existing serial dedupe
-uses the same extracted history migration body; its discovery and locking contract
-remains separate. See [the operator workflow](../../../../../docs/integrations/hosted-gym-mcp.md#administrative-duplicate-repairs).
+restricted access state or incompatible dependent settings. Single-gym inspection
+separates unlinked public controller matches from the gym's own boards. Only
+an explicitly selected match for that survivor can merge, after the write
+verifies the setup, visibility and controller evidence again. Existing serial
+dedupe uses the same extracted history migration body. Its discovery and locking
+contract remains separate. See [the operator workflow](../../../../../docs/integrations/hosted-gym-mcp.md#administrative-duplicate-repairs).
 
 MCP board projections omit pairing serials and numeric internal IDs. Existing
 field-level privacy determines creator names, locations and readable board

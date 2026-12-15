@@ -2,6 +2,7 @@ import { and, eq, isNotNull, notExists, or, sql, type Column, type SQL } from 'd
 import { aliasedTable } from 'drizzle-orm/alias';
 import { QueryBuilder, alias } from 'drizzle-orm/pg-core';
 import { boardseshTicks } from '../../schema';
+import { tickEditedAt } from './edited-at';
 
 /**
  * Read-time collapse of Aurora's own duplicate ascents (#3535).
@@ -45,7 +46,7 @@ import { boardseshTicks } from '../../schema';
  *    stored the same ascent verbatim, so requiring this costs nothing on the
  *    real rows and rules out collapsing a genuine re-log that differs only in,
  *    say, its comment. The one exception, a deliberate widening: once the
- *    survivor carries a local edit (`updated_at > aurora_synced_at`, the pull's
+ *    survivor carries a local edit (`edited_at > aurora_synced_at`, the pull's
  *    own `isLocallyEdited` test), equality on the user-editable columns is
  *    dropped. Rating or commenting on the visible tick would otherwise un-hide
  *    its twins, and the pull skips locally-edited rows, so nothing would ever
@@ -79,8 +80,8 @@ const SYNTHETIC_AURORA_ID_PATTERN = 'json-import-%';
  * made here that is newer than its last successful Aurora sync. A NULL
  * `aurora_synced_at` means the pull is authoritative, so it is not a local edit.
  */
-function isLocallyEdited(ticks: { updatedAt: Column; auroraSyncedAt: Column }): SQL {
-  return sql`(${ticks.auroraSyncedAt} IS NOT NULL AND ${ticks.updatedAt} > ${ticks.auroraSyncedAt})`;
+function isLocallyEdited(ticks: { editedAt: Column; updatedAt: Column; auroraSyncedAt: Column }): SQL {
+  return sql`(${ticks.auroraSyncedAt} IS NOT NULL AND ${tickEditedAt(ticks)} > ${ticks.auroraSyncedAt})`;
 }
 
 /**
@@ -106,6 +107,7 @@ type AuroraTwinComparableRow = {
   climbedAt: Column;
   status: Column;
   auroraType: Column;
+  editedAt: Column;
   updatedAt: Column;
   auroraSyncedAt: Column;
   isMirror: Column;

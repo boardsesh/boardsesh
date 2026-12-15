@@ -5,11 +5,12 @@ import {
   PROFILE_DETAIL_SECTION,
   parseProfileDetailKind,
   parseProfileDetailScope,
+  parseProfileDetailSetup,
   profileDetailHref,
 } from '../detail-route';
 
 describe('parseProfileDetailKind', () => {
-  it.each(['grades', 'climbing-days', 'months', 'top-sends'])('accepts %s', (kind) => {
+  it.each(['grades', 'climbing-days', 'months', 'top-sends', 'benchmarks'])('accepts %s', (kind) => {
     expect(parseProfileDetailKind(kind)).toBe(kind);
   });
 
@@ -98,6 +99,63 @@ describe('profileDetailHref', () => {
   });
 });
 
+describe('parseProfileDetailSetup', () => {
+  it('reads a full setup', () => {
+    expect(parseProfileDetailSetup({ setupBoardType: 'kilter', setupLayoutId: '1', setupAngle: '40' })).toEqual({
+      boardType: 'kilter',
+      layoutId: 1,
+      angle: 40,
+    });
+    expect(parseProfileDetailSetup({ setupBoardType: 'tension', setupLayoutId: '10', setupAngle: '0' })).toEqual({
+      boardType: 'tension',
+      layoutId: 10,
+      angle: 0,
+    });
+  });
+
+  it.each([
+    {},
+    { setupBoardType: 'kilter', setupLayoutId: '1' },
+    { setupBoardType: 'kilter', setupAngle: '40' },
+    { setupLayoutId: '1', setupAngle: '40' },
+    { setupBoardType: 'Kilter Board', setupLayoutId: '1', setupAngle: '40' },
+    { setupBoardType: 'kilter', setupLayoutId: '0', setupAngle: '40' },
+    { setupBoardType: 'kilter', setupLayoutId: '1', setupAngle: '91' },
+    { setupBoardType: 'kilter', setupLayoutId: '1', setupAngle: '-5' },
+    { setupBoardType: 'kilter', setupLayoutId: '1', setupAngle: '40.5' },
+    { setupBoardType: 'kilter', setupLayoutId: '1', setupAngle: '140' },
+  ])('drops a partial or malformed setup %o', (params) => {
+    expect(parseProfileDetailSetup(params)).toBeNull();
+  });
+
+  it('round-trips a setup next to a scope', () => {
+    const scope: ProfileScopeRequest = {
+      period: 'month',
+      month: '2026-10',
+      year: null,
+      boardType: 'kilter',
+      layoutId: 1,
+    };
+    const setup = { boardType: 'kilter', layoutId: 1, angle: 45 };
+    const { params } = profileDetailHref('user-1', 'benchmarks', scope, setup);
+    expect(params).toMatchObject({
+      kind: 'benchmarks',
+      setupBoardType: 'kilter',
+      setupLayoutId: '1',
+      setupAngle: '45',
+    });
+    expect(parseProfileDetailSetup(params)).toEqual(setup);
+    expect(parseProfileDetailScope(params)).toEqual(scope);
+  });
+
+  it('sends no setup params without a setup', () => {
+    expect(profileDetailHref('user-1', 'benchmarks', DEFAULT_PROFILE_SCOPE).params).toEqual({
+      userId: 'user-1',
+      kind: 'benchmarks',
+    });
+  });
+});
+
 describe('PROFILE_DETAIL_SECTION', () => {
   it('reports each screen under its own section id', () => {
     expect(PROFILE_DETAIL_SECTION).toEqual({
@@ -105,6 +163,7 @@ describe('PROFILE_DETAIL_SECTION', () => {
       'climbing-days': 'climbingDays',
       months: 'months',
       'top-sends': 'topSends',
+      benchmarks: 'benchmarks',
     });
   });
 });
