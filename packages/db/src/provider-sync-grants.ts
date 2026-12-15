@@ -25,10 +25,57 @@ export const RECOMPUTE_VOTE_GRADE_GRANTS: readonly WorkerTableGrant[] = [
 const PROVIDER_SYNC_WRITE: readonly TablePrivilege[] = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
 
 /**
+ * What grouping imported ticks into inferred sessions reads and writes
+ * (`reconcileImportedTicks`, `@boardsesh/db/queries/sessions/inferred`), on top
+ * of the logbook grant below. It mints, re-dates and drops `origin = 'inferred'`
+ * sessions with their privacy rows; a merge moves the losing session's votes and
+ * comments onto the survivor, and an emptied session's social rows go with it.
+ * The vote move fires `update_vote_counts()` as the caller, hence vote_counts
+ * and the feed_items read. Nothing here names who wrote a comment beyond its
+ * author id, and no comment body or session name is readable.
+ */
+const INFERRED_SESSION_GRANTS: readonly WorkerTableGrant[] = [
+  {
+    table: 'board_sessions',
+    privileges: ['SELECT'],
+    columns: ['id', 'origin', 'anchor_tick_id', 'user_edited', 'is_public'],
+  },
+  { table: 'board_sessions', privileges: ['INSERT', 'DELETE'] },
+  {
+    table: 'board_sessions',
+    privileges: ['UPDATE'],
+    columns: ['started_at', 'ended_at', 'last_activity', 'is_public'],
+  },
+  { table: 'board_session_participants', privileges: ['SELECT'], columns: ['session_id', 'user_id'] },
+  // The session audience: the reconciler reads whole rows and writes the audience.
+  { table: 'resource_privacy', privileges: ['SELECT', 'INSERT'] },
+  { table: 'resource_privacy', privileges: ['UPDATE'], columns: ['audience', 'inherit_followers'] },
+  { table: 'resource_grants', privileges: ['SELECT', 'INSERT'] },
+  { table: 'resource_grants', privileges: ['UPDATE'], columns: ['status'] },
+  // A new session takes the climber's default session audience.
+  { table: 'user_profiles', privileges: ['SELECT'], columns: ['is_private', 'default_session_audience'] },
+  // A comment on a non-public losing session stays visible to its author only.
+  { table: 'content_privacy', privileges: ['SELECT'], columns: ['entity_type', 'entity_id'] },
+  { table: 'content_privacy', privileges: ['INSERT'] },
+  { table: 'content_privacy', privileges: ['UPDATE'], columns: ['audience', 'public_consent_revision', 'updated_at'] },
+  { table: 'comments', privileges: ['SELECT'], columns: ['uuid', 'user_id', 'entity_type', 'entity_id'] },
+  { table: 'comments', privileges: ['UPDATE'], columns: ['entity_id'] },
+  { table: 'comments', privileges: ['DELETE'] },
+  { table: 'votes', privileges: ['SELECT'], columns: ['entity_type', 'entity_id', 'value'] },
+  { table: 'votes', privileges: ['UPDATE'], columns: ['entity_id'] },
+  { table: 'votes', privileges: ['DELETE'] },
+  // Public tallies; the trigger's upsert reads its EXCLUDED values back.
+  { table: 'vote_counts', privileges: ['SELECT', 'INSERT', 'DELETE'] },
+  { table: 'vote_counts', privileges: ['UPDATE'], columns: ['upvotes', 'downvotes', 'score', 'hot_score'] },
+  { table: 'feed_items', privileges: ['SELECT'], columns: ['entity_type', 'entity_id', 'created_at'] },
+];
+
+/**
  * What syncing one climber's Aurora or Kilter account reads and writes: the
  * credential bookkeeping and fences, then everything the two user-sync
  * appliers touch (`apply-user-logbook.ts`, aurora `user-sync.ts`, kilter
- * `user-sync.ts`, and the stats recompute they both call).
+ * `user-sync.ts`, the stats recompute they both call, and the inferred-session
+ * grouping after each write).
  */
 export const PROVIDER_SYNC_GRANTS: readonly WorkerTableGrant[] = [
   // Status, token and failure bookkeeping on the credential; the link
@@ -77,6 +124,7 @@ export const PROVIDER_SYNC_GRANTS: readonly WorkerTableGrant[] = [
   { table: 'user_logbook_imports', privileges: ['INSERT'], columns: ['user_id', 'board_type', 'first_imported_at'] },
   { table: 'user_logbook_imports', privileges: ['UPDATE'], columns: ['first_imported_at', 'updated_at'] },
   ...RECOMPUTE_VOTE_GRADE_GRANTS,
+  ...INFERRED_SESSION_GRANTS,
 ];
 
 const CATALOG_WRITE: readonly TablePrivilege[] = ['SELECT', 'INSERT', 'UPDATE'];

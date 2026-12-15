@@ -30,6 +30,7 @@ import {
   type SyncBatchRunner,
   type TickTimeSample,
 } from '@boardsesh/db/queries';
+import { reconcileImportedTicks } from '@boardsesh/db/queries/sessions/inferred';
 
 import {
   resolveUpstreamPlaylistWrite,
@@ -43,6 +44,9 @@ import { KILTER_BOARD_TYPE } from '../api/types';
 import { KilterApiError } from '../api/errors';
 import { verifyKeycloakToken } from '../api/keycloak';
 import { streamKilterPowerSync, type PowerSyncOp } from '../api/powersync-client';
+import { parseKilterTimestamp, sanitizeKilterRating } from './kilter-rating-values';
+
+export { parseKilterTimestamp, sanitizeKilterRating };
 
 type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 
@@ -1136,6 +1140,7 @@ export async function applyLogs(
     ...adoptions.map((a) => ({ uuid: a.uuid, kilter_id: a.kilterId, fields: a.fields })),
   ];
 
+  const touchedClimbedAts: string[] = [];
   if (updateRows.length > 0) {
     const payload = JSON.stringify(
       updateRows.map((u) => ({
@@ -1151,20 +1156,22 @@ export async function applyLogs(
         updated_at: u.fields.updatedAt,
       })),
     );
-    // A Kilter-side edit can MOVE a log to a different climb/angle. The new
-    // key is collected below from `normalised`, but the row's PRIOR key also
-    // changes count — capture it before the UPDATE so both get recomputed.
+    // A Kilter-side edit can MOVE a log to a different climb/angle or time. The
+    // new key is collected below from `normalised`, but the row's PRIOR key and
+    // climb time matter too — capture them before the UPDATE (stats, sessions).
     const priorKeyResult = await tx.execute(sql`
-      SELECT DISTINCT t.climb_uuid, t.angle
+      SELECT DISTINCT t.climb_uuid, t.angle, t.climbed_at::text AS climbed_at
         FROM boardsesh_ticks t
         JOIN jsonb_to_recordset(${payload}::jsonb) AS u(uuid text) ON t.uuid = u.uuid
     `);
     const priorKeys = (Array.isArray(priorKeyResult) ? priorKeyResult : []) as Array<{
       climb_uuid: string;
       angle: number;
+      climbed_at: string;
     }>;
     for (const row of priorKeys) {
       addTouchedKey(row.climb_uuid, Number(row.angle));
+      touchedClimbedAts.push(row.climbed_at);
     }
     const updatedKeyResult = await tx.execute(sql`
       UPDATE boardsesh_ticks AS t SET
@@ -1200,39 +1207,45 @@ export async function applyLogs(
         -- advisory-lock protocol may have made a local edit after our SELECT.
         -- Keep this comparison inside Postgres so microseconds are not lost.
         AND (t.kilter_synced_at IS NULL OR COALESCE(t.edited_at, t.updated_at) <= t.kilter_synced_at)
-      RETURNING t.climb_uuid, t.angle
+      RETURNING t.climb_uuid, t.angle, t.climbed_at::text AS climbed_at
     `);
     // The NEW key of each row the UPDATE actually wrote (the guard above can
     // skip a locally edited one).
     const updatedKeys = (Array.isArray(updatedKeyResult) ? updatedKeyResult : []) as Array<{
       climb_uuid: string;
       angle: number;
+      climbed_at: string;
     }>;
     for (const row of updatedKeys) {
       addTouchedKey(row.climb_uuid, Number(row.angle));
+      touchedClimbedAts.push(row.climbed_at);
     }
   }
 
   if (inserts.length > 0) {
-    await tx.insert(boardseshTicks).values(
-      inserts.map((n) => ({
-        ...n.fields,
-        uuid: randomUUID(),
-        userId,
-        boardType: KILTER_BOARD_TYPE,
-        isMirror: false,
-        // Freshly pulled from the user's Kilter logbook — already inside
-        // upstream_ascensionist_count. (Adoptions/updates keep the existing
-        // row's origin, so a native tick that adopts a kilter_id stays
-        // native and keeps counting.)
-        origin: 'kilter_pull' as const,
-        quality: null,
-        difficulty: null,
-        isBenchmark: false,
-        comment: '',
-        kilterId: n.raw.log_uuid,
-      })),
-    );
+    const inserted = await tx
+      .insert(boardseshTicks)
+      .values(
+        inserts.map((n) => ({
+          ...n.fields,
+          uuid: randomUUID(),
+          userId,
+          boardType: KILTER_BOARD_TYPE,
+          isMirror: false,
+          // Freshly pulled from the user's Kilter logbook — already inside
+          // upstream_ascensionist_count. (Adoptions/updates keep the existing
+          // row's origin, so a native tick that adopts a kilter_id stays
+          // native and keeps counting.)
+          origin: 'kilter_pull' as const,
+          quality: null,
+          difficulty: null,
+          isBenchmark: false,
+          comment: '',
+          kilterId: n.raw.log_uuid,
+        })),
+      )
+      .returning({ climbedAt: boardseshTicks.climbedAt });
+    touchedClimbedAts.push(...inserted.map((row) => row.climbedAt));
   }
 
   // Recompute board_climb_stats for every (climb, angle) this flush wrote — new
@@ -1247,6 +1260,9 @@ export async function applyLogs(
   // possibly in an earlier sync. Copy it onto the rows this flush wrote.
   await applyRatingGradesToTicks(tx, userId, [...touchedKeys.values()]);
   await recompute(tx, [...touchedKeys.values()]);
+  // Group what this flush moved (old and new time) or added into sessions, once per
+  // window, in the flush transaction. Inert unless INFERRED_SESSIONS_ENABLED; never throws.
+  await reconcileImportedTicks(tx, userId, touchedClimbedAts, { logger: { warn: log } });
 }
 
 /**
@@ -1345,70 +1361,6 @@ export async function applyRatingGradesToTicks(
  * board_climb_ratings.comment) — Kilter sending `comment: null` must
  * not clobber a non-empty Boardsesh-originated comment.
  */
-/**
- * Kilter's per-user climb rating is a 1-5 star value; it also sends 0 to mean
- * "cleared / no opinion". board_climb_ratings has a CHECK (rating IS NULL OR
- * 1..5), so a raw 0 (or any out-of-range value) aborts the whole ratings batch
- * insert and permanently fails that user's sync. Map anything outside 1-5 to
- * NULL ("unrated") so the row is accepted. Exported for unit testing.
- */
-export function sanitizeKilterRating(rating: number | null | undefined): number | null {
-  if (rating == null) {
-    return null;
-  }
-  const value = Number(rating);
-  if (!Number.isFinite(value) || value < 1 || value > 5) {
-    return null;
-  }
-  return value;
-}
-
-// A trailing `Z`, or a `±HH:MM` / `±HHMM` / `±HH` offset that follows a clock
-// time (the clock-time prefix is what keeps a date-only `2024-03-05` from
-// reading its `-05` as an offset). Anything else is a bare wall clock with no
-// zone information.
-const TIMESTAMP_UTC_SUFFIX = /Z$/i;
-const TIMESTAMP_OFFSET_SUFFIX = /\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?\s*[+-]\d{2}(?::?\d{2})?$/;
-
-function hasZoneInfo(value: string): boolean {
-  return TIMESTAMP_UTC_SUFFIX.test(value) || TIMESTAMP_OFFSET_SUFFIX.test(value);
-}
-
-// Pin a zone-less value to UTC. A date-only value gets a full midnight time
-// component: `2024-03-05Z` is outside the ECMAScript date-time grammar, so
-// `Date.parse` would be free to reject it.
-function toUtcIsoString(value: string): string {
-  const withTimeSeparator = value.replace(/\s+/, 'T');
-  return withTimeSeparator.includes('T') ? `${withTimeSeparator}Z` : `${withTimeSeparator}T00:00:00Z`;
-}
-
-/**
- * Kilter timestamps observed on the wire are `Z`-suffixed UTC ISO strings.
- * A value that carries a `Z` or a `±HH:MM` offset is normalised to that
- * instant. A bare wall clock with no zone (`"2024-03-05 18:30:00"`) is read as
- * UTC rather than left to `Date.parse`, which would apply the *host process's*
- * timezone and skew the stored date by the container's offset. Reading it as
- * UTC matches `applyLogs`, which writes the upstream string straight into a
- * `mode: 'string'` column where Postgres stores the wall clock verbatim.
- * Returns undefined when the value is missing or unparseable, so the caller's
- * insert falls back to the column default instead of writing an Invalid Date.
- */
-export function parseKilterTimestamp(value: string | null | undefined): Date | undefined {
-  if (!value) {
-    return undefined;
-  }
-  const trimmed = value.trim();
-  if (!trimmed) {
-    return undefined;
-  }
-  const normalized = hasZoneInfo(trimmed) ? trimmed : toUtcIsoString(trimmed);
-  const parsedMs = Date.parse(normalized);
-  if (!Number.isFinite(parsedMs)) {
-    return undefined;
-  }
-  return new Date(parsedMs);
-}
-
 export async function applyClimbRatings(
   tx: DrizzleDb,
   userId: string,

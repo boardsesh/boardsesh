@@ -96,7 +96,13 @@ export async function planReconciliation(
   tx: ReconciliationTransaction,
   userId: string,
   touchedAt: Date,
-  options: { ignoreFeatureFlag?: boolean; rejectTruncatedWindow?: boolean; logger?: InferredSessionLogger } = {},
+  options: {
+    ignoreFeatureFlag?: boolean;
+    rejectTruncatedWindow?: boolean;
+    logger?: InferredSessionLogger;
+    /** Told when the window was refused as clipped, which otherwise reads like an empty one. */
+    onTruncatedWindow?: () => void;
+  } = {},
 ): Promise<PlannedReconciliation | null> {
   if (!options.ignoreFeatureFlag && !inferredSessionsEnabled()) {
     return null;
@@ -109,6 +115,7 @@ export async function planReconciliation(
       throw new Error(message);
     }
     (options.logger ?? console).warn(`[inferredSessions] ${message}; leaving assignments unchanged`);
+    options.onTruncatedWindow?.();
     return null;
   }
   if (ticks.length === 0) {
@@ -180,11 +187,17 @@ export async function reconcileInferredSessions(
   tx: ReconciliationTransaction,
   userId: string,
   touchedAt: Date,
-  options: { preserveExistingSessions?: boolean; rejectTruncatedWindow?: boolean; logger?: InferredSessionLogger } = {},
+  options: {
+    preserveExistingSessions?: boolean;
+    rejectTruncatedWindow?: boolean;
+    logger?: InferredSessionLogger;
+    onTruncatedWindow?: () => void;
+  } = {},
 ): Promise<ReconcileResult | null> {
   const planned = await planReconciliation(tx, userId, touchedAt, {
     rejectTruncatedWindow: options.rejectTruncatedWindow,
     logger: options.logger,
+    onTruncatedWindow: options.onTruncatedWindow,
   });
   if (!planned) {
     return null;
