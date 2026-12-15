@@ -853,6 +853,12 @@ before the cut-over sent it from the card itself, as `profile_card`, own profile
 Break both down by `period` to read the month and year stories apart. Events sent before the year
 story shipped have no `period`; they are all months.
 
+Home's copy of the year card (December and January, a year with 10 sends or more) adds no event
+name. It sends the existing `Home Section Tapped` with `section: 'yearRecap'` and `target: 'play'`
+(the story opens) or `target: 'close'` (its ✕, which also closes the Profile's card for that year).
+`Recap Played` has no `source`: a `period = year` play right after a `yearRecap` / `play` tap is a
+story opened from Home. The Profile's year card sends no tap event of its own.
+
 ## Support page clicks (www)
 
 One www-only event from `/support`, built by `supportCtaClicked` in

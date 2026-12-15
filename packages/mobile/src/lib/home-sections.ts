@@ -35,11 +35,14 @@ export type HomeSectionId = (typeof HOME_SECTION_IDS)[number];
 export type HomeTopSectionId = Exclude<HomeSectionId, 'feed'>;
 
 /**
- * A Customize Home row: a section, or the logbook import card. The card is not
- * a section: it sits above them in Home's notices and only shows while an
- * import copies or has just landed, so it has a switch and no place to move to.
+ * A Customize Home row: a section, or one of Home's notices. A notice is not a
+ * section: it sits above them (`lib/home-notices.ts`, one at a time) and only
+ * shows for a while, so it has a switch and no place to move to. The logbook
+ * import shows while an import copies or has just landed; the year recap in
+ * December and January.
  */
-export type HomeCustomizeRowId = HomeSectionId | 'logbookImport';
+export type HomeNoticeRowId = 'logbookImport' | 'yearRecap';
+export type HomeCustomizeRowId = HomeSectionId | HomeNoticeRowId;
 
 function isTopSection(sectionId: HomeSectionId): sectionId is HomeTopSectionId {
   return sectionId !== 'feed';

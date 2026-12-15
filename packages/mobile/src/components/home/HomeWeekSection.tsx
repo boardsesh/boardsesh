@@ -53,13 +53,9 @@ export const HomeWeekSection = memo(function HomeWeekSection() {
 });
 
 export const HomeWeekCard = memo(function HomeWeekCard({ summary }: { summary: WeekSummary<ActivityTick> }) {
-  const { t } = useTranslation('feed');
-  const { systemColors } = useTheme();
-  const { formatGradeByDifficultyId } = useGradeFormat();
   const router = useRouter();
   const { openPlayDrawer } = useDrawerHost();
-
-  const { record, hardestSend } = summary;
+  const { record } = summary;
   const openRecord = useCallback(() => {
     if (!record) {
       return;
@@ -69,6 +65,21 @@ export const HomeWeekCard = memo(function HomeWeekCard({ summary }: { summary: W
     track(SHARED_EVENTS.HomeSectionTapped, { section: 'week', target: 'record' });
     openClimbInPlayDrawer({ kind: 'ref', climbUuid, boardType, layoutId, angle }, { openPlayDrawer, router });
   }, [record, openPlayDrawer, router]);
+  return <HomeWeekCardView summary={summary} onOpenRecord={openRecord} />;
+});
+
+/** The week card's drawing, for Home and for stories, which have no play drawer to open. */
+export const HomeWeekCardView = memo(function HomeWeekCardView({
+  summary,
+  onOpenRecord: openRecord,
+}: {
+  summary: WeekSummary<ActivityTick>;
+  onOpenRecord: () => void;
+}) {
+  const { t } = useTranslation('feed');
+  const { systemColors } = useTheme();
+  const { formatGradeByDifficultyId } = useGradeFormat();
+  const { record, hardestSend } = summary;
 
   // Quiet, and only a start line: dots would be a row of blanks.
   if (summary.isEmpty || summary.isDormant) {

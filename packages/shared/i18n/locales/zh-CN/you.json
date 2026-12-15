@@ -437,7 +437,6 @@
         "boardA11y": "{{board}}：{{sends}}",
         "topClimbsTitle": "{{year}} 年最佳完攀",
         "promoTitle": "你在训练板上的 {{year}} 年",
-        "promoBody": "{{sends}}，共 {{days}}，逐月回顾。",
         "promoAction": "播放你的年度回顾",
         "thinTitle": "你的 {{year}} 年记录看起来有点少",
         "emptyTitle": "你的 {{year}} 年还没有记录",

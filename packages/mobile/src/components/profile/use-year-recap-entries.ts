@@ -1,18 +1,9 @@
 import { mainBoardTypeOf, type ProfileSummary } from '@boardsesh/profile-stats';
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useLogbookImportCard } from '../../lib/logbook-import/use-logbook-import-card';
 import type { ProfileScopeMode, ProfileScopeRequest } from '../../lib/profile-scope-store';
-import { useProfileSummary } from '../../lib/profile-summary/use-profile-summary';
-import {
-  dismissYearRecapCard,
-  everyBoardYearScope,
-  scopeShowsYear,
-  useYearRecapCardDismissed,
-  yearRecapCardYear,
-  yearRecapPromoOf,
-  type YearRecapPromo,
-} from '../../lib/profile-summary/year-recap-promo';
-import { useScopedRouter } from '../../lib/routing/scoped-navigation';
+import { useYearRecapCard } from '../../lib/profile-summary/use-year-recap-card';
+import { yearRecapPromoOf, type YearRecapPromo } from '../../lib/profile-summary/year-recap-promo';
 
 export type YearRecapEntriesInput = {
   mode: ProfileScopeMode;
@@ -45,8 +36,8 @@ export type YearRecapEntries = {
 };
 
 /**
- * The year recap's ways in on your own Profile: the card for the year that just ran (read on
- * every board, the scope menu's "This year" answer, so it shares that cache entry), and whether
+ * The year recap's ways in on your own Profile: the card for the year that just ran
+ * (`useYearRecapCard`, the model Home's copy shares), and whether
  * a thin year can offer the logbook import. The import follows the Profile's import card
  * (`useLogbookImportCard`: flag, linked accounts, MoonBoard, imported ticks, route), but closes on
  * the year's own record, not the card's ✕. A full year asks for none of it.
@@ -59,18 +50,11 @@ export function useYearRecapEntries({
   hasImportedTicks,
   today,
 }: YearRecapEntriesInput): YearRecapEntries {
-  const router = useScopedRouter();
   const isSelf = mode === 'self';
-  const currentYear = Number(today.slice(0, 4));
-  const cardYear = isSelf ? yearRecapCardYear(today) : null;
-  const dismissed = useYearRecapCardDismissed(userId, cardYear);
-  // The hero already plays a year the scope shows, so the card stands down for it.
-  const cardOpen = cardYear !== null && !dismissed && !scopeShowsYear(scope, cardYear, currentYear);
-  const cardScope = useMemo(() => everyBoardYearScope(cardYear ?? currentYear, currentYear), [cardYear, currentYear]);
-  const card = useProfileSummary({ userId, scope: cardScope, mode: 'self', enabled: cardOpen });
-  const cardResult = cardOpen && card.isCurrent ? (card.summary?.yearRecap ?? null) : null;
-  // Only the first load holds the import card back: a year that fails or waits offline does not.
-  const cardLoading = cardOpen && cardResult === null && card.query.isLoading;
+  // The card's model, shared with Home's copy. The hero already plays a year the scope shows, so
+  // the card stands down for it.
+  const card = useYearRecapCard({ userId, today, active: isSelf, shownScope: scope });
+  const cardResult = card.result;
 
   const heroThin = isSelf && summary?.yearRecap?.status === 'belowThreshold';
   const cardThin = cardResult?.status === 'belowThreshold';
@@ -87,27 +71,15 @@ export function useYearRecapEntries({
     ownDismissal: true,
   });
 
-  const onPlayYear = useCallback(
-    (year: number) => router.push({ pathname: '/profile-recap', params: { year: String(year) } }),
-    [router],
-  );
-  const onDismissPromo = useCallback(
-    (year: number) => {
-      if (userId) {
-        dismissYearRecapCard(userId, year);
-      }
-    },
-    [userId],
-  );
-
   // The answer object is stable while its data is, so the card's rows only rebuild on a change.
   const promo = useMemo(() => yearRecapPromoOf(cardResult, importBoard), [cardResult, importBoard]);
   return {
     promo,
     importBoard: heroThin ? importBoard : null,
-    importCardStandsDown: cardLoading || cardThin,
-    onPlayYear,
+    // Only the first load holds the import card back: a year that fails or waits offline does not.
+    importCardStandsDown: card.loading || cardThin,
+    onPlayYear: card.play,
     onImport,
-    onDismissPromo,
+    onDismissPromo: card.dismiss,
   };
 }
