@@ -1,3 +1,4 @@
+import { SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
 import type { ProfileGradeRef } from './facts';
 import type { GradePyramidRow } from './grade-pyramid';
 import { addDays, isoWeekStartOf, yearOf } from './month-bucket';
@@ -7,6 +8,7 @@ import type { RecapBusiestDay } from './recap-weeks';
 import type { ResolvedProfileScope } from './scope';
 import type { ProfileTopSend } from './top-sends';
 import type { ProfileYearRecap, ProfileYearRecapResult, YearRecapBoard, YearRecapMonth } from './year-recap';
+import type { YearRecapTopBoard } from './year-top-board';
 
 // The yearly recap as story pages, for the in-app player and the share card.
 // Every page reads one recap, so they cannot disagree. Days and months after
@@ -59,7 +61,16 @@ export type YearRecapPage =
       busiestMonth: YearRecapBusiestMonth | null;
       busiestDay: RecapBusiestDay | null;
     }
-  /** Sends per board type, only for a year on more than one. */
+  /**
+   * The board the year was mostly on, for a year read on every board: its sends, days and angle,
+   * and every other board, which the view draws as a ring (`buildYearBoardRing`). `sends` is the
+   * year's, which the boards add up to.
+   */
+  | { kind: 'yearTopBoard'; year: number; sends: number; board: YearRecapTopBoard }
+  /**
+   * Sends per board type, only for a year on more than one, and only when there is no top-board
+   * page: an answer from a server before `topBoard` existed.
+   */
   | { kind: 'yearBoards'; year: number; boards: YearRecapBoard[] }
   /** Up to three climbs, each its own board render. */
   | { kind: 'yearTopClimbs'; year: number; climbs: ProfileTopSend[] }
@@ -147,12 +158,24 @@ function busiestMonthOf(months: readonly YearRecapMonth[]): YearRecapBusiestMont
 type YearRecapPagesScope = Pick<ResolvedProfileScope, 'boardType' | 'layoutId'>;
 
 /**
- * Title, days, months, boards, top climbs, grades, benchmarks, share. A page
- * with nothing to show is dropped: boards for a year on one board type, top
- * climbs and grades when every send is ungraded, benchmarks without one first
- * sent in the year (`benchmarks` is the year's `profileBenchmarks` answer, null
- * when it never came). No ready recap, no pages. `today` is the viewer's local
- * date (`YYYY-MM-DD`).
+ * The top-board page for a year read on every board, when its top board is one this build can
+ * name. A year narrowed to a board type or layout has none: the scope already names the board.
+ */
+function topBoardPageOf(recap: ProfileYearRecap, scope: YearRecapPagesScope): YearRecapPage | null {
+  const board = recap.topBoard;
+  if (scope.boardType !== null || !board || !(SUPPORTED_BOARDS as readonly string[]).includes(board.boardType)) {
+    return null;
+  }
+  return { kind: 'yearTopBoard', year: recap.year, sends: recap.totals.sends, board };
+}
+
+/**
+ * Title, top board, days, months, boards, top climbs, grades, benchmarks, share. A page with
+ * nothing to show is dropped: the top board for a year narrowed to one board, boards for a year on
+ * one board type or with a top-board page, top climbs and grades when every send is ungraded,
+ * benchmarks without one first sent in the year (`benchmarks` is the year's `profileBenchmarks`
+ * answer, null when it never came). No ready recap, no pages. `today` is the viewer's local date
+ * (`YYYY-MM-DD`).
  */
 export function buildYearRecapPages(
   result: ProfileYearRecapResult | null,
@@ -176,8 +199,10 @@ function pagesOf(
   const soFar = isYearRecapSoFar(year, today);
   const months = yearRecapMonthBars(recap.months, today);
   const weeks = yearRecapWeeks(year, recap.climbedDates, today);
+  const topBoardPage = topBoardPageOf(recap, scope);
   const pages: YearRecapPage[] = [
     { kind: 'yearSends', year, soFar, sends: totals.sends, climbingDays: totals.climbingDays, months },
+    ...(topBoardPage ? [topBoardPage] : []),
     {
       kind: 'yearDays',
       year,
@@ -190,7 +215,7 @@ function pagesOf(
     },
     { kind: 'yearMonths', year, months, busiestMonth: busiestMonthOf(recap.months), busiestDay: recap.busiestDay },
   ];
-  if (recap.boards.length > 1) {
+  if (!topBoardPage && recap.boards.length > 1) {
     pages.push({ kind: 'yearBoards', year, boards: recap.boards });
   }
   if (recap.topSends.length > 0) {

@@ -237,6 +237,37 @@ export const profileSummaryTypeDefs = /* GraphQL */ `
     sends: Int!
   }
 
+  """
+  One board's sends in a year recap. layoutId is null when the board type alone is
+  the unit: a spray wall, or a climb whose layout is unknown.
+  """
+  type ProfileYearRecapBoardShare {
+    boardType: String!
+    layoutId: Int
+    sends: Int!
+  }
+
+  """
+  The board and layout with the most sends in a year recap, built by
+  buildYearTopBoard. Ties go to more climbing days, then the most recent send.
+  Its sends and the others' add up to the year's sends.
+  """
+  type ProfileYearRecapTopBoard {
+    boardType: String!
+    "Null when the board type alone is the unit: a spray wall, or a layout that is not known."
+    layoutId: Int
+    "Distinct climbs sent on it."
+    sends: Int!
+    "Local days with any tick on it, attempts included."
+    climbingDays: Int!
+    "The angle with the most of its sends. Null for a spray wall, whose angle is set when it is built."
+    angle: Int
+    "Every send on it was at angle."
+    everySendAtAngle: Boolean!
+    "Every other board with a send in the year, most climbed first."
+    others: [ProfileYearRecapBoardShare!]!
+  }
+
   "One local calendar year on the chosen board, built by buildYearRecap."
   type ProfileYearRecap {
     year: Int!
@@ -248,6 +279,8 @@ export const profileSummaryTypeDefs = /* GraphQL */ `
     busiestDay: ProfileRecapBusiestDay
     "Sends per board type, most first."
     boards: [ProfileYearRecapBoard!]!
+    "The most climbed board and layout of the year, with every other one. Null when nothing was sent."
+    topBoard: ProfileYearRecapTopBoard
     "Up to three different climbs, hardest first."
     topSends: [ProfileTopSend!]!
     grades: [ProfileGradePyramidRow!]!

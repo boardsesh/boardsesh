@@ -12,6 +12,7 @@ import { RecapSessionsPage, RecapTitlePage } from './RecapStoryPages';
 import { RecapWeeksPage } from './RecapWeeksPage';
 import { RecapYearDaysPage } from './RecapYearDaysPage';
 import { RecapYearBoardsPage, RecapYearMonthsPage, RecapYearTitlePage } from './RecapYearPages';
+import { RecapYearTopBoardPage } from './RecapYearTopBoardPage';
 import { RecapYearTopClimbsPage } from './RecapYearTopClimbsPage';
 import { storyPageSummary, yearGradesAsMonthPage, type StoryRecapPage } from './year-recap-page-text';
 
@@ -116,6 +117,7 @@ export const RecapPlayerView = memo(function RecapPlayerView({
         <RecapClosingPage page={page} share={share} isPrivate={isPrivate} format={format} />
       ) : null}
       {page?.kind === 'yearSends' ? <RecapYearTitlePage page={page} format={format} animate={animate} /> : null}
+      {page?.kind === 'yearTopBoard' ? <RecapYearTopBoardPage page={page} format={format} animate={animate} /> : null}
       {page?.kind === 'yearDays' ? <RecapYearDaysPage page={page} format={format} /> : null}
       {page?.kind === 'yearMonths' ? <RecapYearMonthsPage page={page} format={format} animate={animate} /> : null}
       {page?.kind === 'yearBoards' ? <RecapYearBoardsPage page={page} format={format} /> : null}

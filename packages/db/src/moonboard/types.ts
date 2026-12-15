@@ -26,6 +26,8 @@ export type MoonLogRow = {
  * - `existing_tick_disagrees`: linked to the climber's own tick of the same kind, whose status and attempts were kept.
  * - `existing_tick_other_kind`: only the other kind (send vs attempt) was free that day; given its own tick.
  * - `repeated_entry_new_tick`: every matching tick was taken by another entry; given its own tick.
+ * - `variant_note_skipped`: an entry on a method variant claimed or linked the climber's own tick, but the
+ *   login may not run `moonboard_note_variant_tick`, so the tick's comment did not get the variant line.
  */
 export const MOONBOARD_LOGBOOK_IMPORT_NOTES = [
   'attempt_rating_kept_separately',
@@ -35,6 +37,7 @@ export const MOONBOARD_LOGBOOK_IMPORT_NOTES = [
   'existing_tick_disagrees',
   'existing_tick_other_kind',
   'repeated_entry_new_tick',
+  'variant_note_skipped',
 ] as const;
 export type MoonBoardLogbookImportNote = (typeof MOONBOARD_LOGBOOK_IMPORT_NOTES)[number];
 export type MoonBoardLogbookImportNotes = Record<MoonBoardLogbookImportNote, number>;
