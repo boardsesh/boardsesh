@@ -125,10 +125,11 @@ export const LogbookSessionHeaderView = memo(function LogbookSessionHeaderView({
     </View>
   );
 
+  // Pinned on Liquid Glass: the chip's wash over the opaque ground, same colour pinned or not.
+  const showPinnedWash = pinned && selectByVariant(variant, { liquidGlass: true, material: false });
   const body: ReactNode = (
     <View style={containerStyle}>
-      {/* Pinned on Liquid Glass: the chip's wash over the opaque ground, same colour pinned or not. */}
-      {pinned && variant === 'liquidGlass' ? (
+      {showPinnedWash ? (
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: washColor }]} />
       ) : null}
       {content}
