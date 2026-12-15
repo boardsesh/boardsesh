@@ -186,8 +186,8 @@ such signature, and the repair leaves them alone.
 The order is:
 
 1. Deploy 0373 and 0374.
-2. Run the edited_at repair, a separate reviewed script whose runbook goes in
-   [inferred-sessions-backfill.md](inferred-sessions-backfill.md).
+2. Run the edited_at repair
+   ([runbook](inferred-sessions-backfill.md#repairing-frozen-edit-guards)).
 3. Only then resume the historical backfill or enable reconciliation in the importers.
    Every tick either one regroups before the repair carries the false edit time forward.
 

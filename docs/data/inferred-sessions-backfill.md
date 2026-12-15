@@ -106,10 +106,161 @@ those users. Simulation is a per-window snapshot; concurrent logging can change
 the later apply plan. A full fleet simulation is useful for identifying blocked
 accounts, but can take hours over a public connection.
 
+## Repairing frozen edit guards
+
+Run this once, after migration 0374 is deployed and before any backfill `--apply`. On
+2026-09-07, about 386,000 Aurora- and Kilter-synced ticks from 576 climbers were assigned
+to inferred sessions. Before 0374 that assignment bumped `updated_at`, so their edit guards
+read it as a local edit and have skipped every upstream correction since. See
+[Edit time versus sync cursor](inferred-sessions.md#edit-time-versus-sync-cursor).
+
+`src/scripts/repair-tick-edited-at.ts` repairs only ticks with all three of:
+
+- `COALESCE(edited_at, updated_at)` between `2026-09-06 23:16:00` and `2026-09-07 06:00:00` UTC;
+- the Aurora guard, the Kilter guard or both read the tick as edited;
+- that time equals, to the microsecond, the `created_at` of an inferred session the same
+  climber owns. Both values are one transaction's `NOW()`.
+
+On those rows it sets `edited_at` to the lowest non-null `*_synced_at`. It never writes
+`updated_at` or `*_synced_at`, so phones re-pull nothing and no `logbook_changes` row is
+written. Each batch (`--batch-size`, default 500) is one transaction. It holds the
+climber's tick mutation lock and sets `boardsesh.tick_edited_at_repair`. A repaired tick
+stops matching, so a re-run skips it, and a stopped run resumes with `--resume-from`. If
+the trigger did not keep the value, the batch rolls back and the climber is reported as
+failed.
+
+What it leaves alone:
+
+- About 22,600 frozen ticks have no signature. About 12,400 of them are JSON-import ticks
+  bumped by a status correction in the importer. That is a separate issue.
+- Around 120 ticks carry the signature outside the window. A live reconcile can run
+  inside the climber's own `updateTick` transaction, so there the signature cannot tell a
+  regroup from that edit.
+- A climber's real edit made before 2026-09-07 that the bump overwrote looks like the
+  bump. Expect at most a few hundred. Railway backup
+  `10d445c1-73d7-45c6-ad9c-1a60cce894bd` (2026-09-06T23:16:54Z) holds the pre-bump rows, if
+  someone needs the exact list. The same applies to a live `updateTick` edit inside the
+  window that also created an inferred session.
+
+### Read-only checks
+
+In a `READ ONLY` transaction on the replica or the primary's console, confirm 0374 is
+live and record the baseline:
+
+```sql
+BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SELECT count(*) AS edited_at_trigger
+  FROM pg_trigger
+ WHERE tgrelid = 'boardsesh_ticks'::regclass AND tgname = 'trg_boardsesh_ticks_set_edited_at';
+SELECT pg_get_functiondef('set_boardsesh_ticks_edited_at'::regproc) LIKE '%tick_edited_at_repair%'
+       AS repair_setting_honoured;
+SELECT
+  count(*) FILTER (WHERE COALESCE(edited_at, updated_at) > aurora_synced_at) AS aurora_frozen,
+  count(*) FILTER (WHERE COALESCE(edited_at, updated_at) > kilter_synced_at) AS kilter_frozen,
+  count(*) FILTER (WHERE COALESCE(edited_at, updated_at) > LEAST(aurora_synced_at, kilter_synced_at))
+    AS either_frozen,
+  count(*) FILTER (
+    WHERE COALESCE(edited_at, updated_at) > LEAST(aurora_synced_at, kilter_synced_at)
+      AND COALESCE(edited_at, updated_at) BETWEEN '2026-09-06 23:16:00' AND '2026-09-07 06:00:00'
+      AND EXISTS (
+        SELECT 1 FROM board_sessions s
+         WHERE s.created_by_user_id = t.user_id
+           AND s.origin = 'inferred'
+           AND s.created_at = COALESCE(t.edited_at, t.updated_at))
+  ) AS repairable
+FROM boardsesh_ticks t;
+COMMIT;
+```
+
+`edited_at_trigger` must be 1 and `repair_setting_honoured` true. On 2026-12-15 the replica
+gave about 389,900 Aurora-frozen, 28,900 Kilter-frozen, 408,800 either, and 386,100
+repairable. The script prints the same four counts, split per guard.
+
+### Run
+
+Open the backend shell as in [Target and executable](#target-and-executable), after the
+repair PR is deployed:
+
+```sh
+railway ssh --project afceee45-0af1-46b3-abbe-8b9094c23bc6 \
+  --environment 8cd7204e-8ba4-4790-bb64-6a150971eacd \
+  --service 5912f97f-aa1e-4274-8fbf-eed5da0dceb9
+```
+
+```sh
+cd /app/packages/backend
+test -f src/scripts/repair-tick-edited-at.ts
+export DB_POOL_MAX=2 DB_STATEMENT_TIMEOUT_MS=30000
+node --import tsx src/scripts/repair-tick-edited-at.ts
+```
+
+The run without flags simulates. It prints the before counts, the projected after counts
+and the number of climbers, and writes nothing. The two fleet scans set their own
+five-minute statement timeout. Pick a small canary from the climbers it would touch:
+
+```sql
+BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SELECT t.user_id, count(*) AS repairable
+  FROM boardsesh_ticks t
+ WHERE COALESCE(t.edited_at, t.updated_at) > LEAST(t.aurora_synced_at, t.kilter_synced_at)
+   AND COALESCE(t.edited_at, t.updated_at) BETWEEN '2026-09-06 23:16:00' AND '2026-09-07 06:00:00'
+   AND EXISTS (SELECT 1 FROM board_sessions s
+                WHERE s.created_by_user_id = t.user_id AND s.origin = 'inferred'
+                  AND s.created_at = COALESCE(t.edited_at, t.updated_at))
+ GROUP BY t.user_id
+ ORDER BY count(*)
+ LIMIT 5;
+COMMIT;
+```
+
+Then, in the backend shell, with `REPAIR_USER_ID` set to one of those climbers:
+
+```sh
+node --import tsx src/scripts/repair-tick-edited-at.ts --user "$REPAIR_USER_ID"
+node --import tsx src/scripts/repair-tick-edited-at.ts --user "$REPAIR_USER_ID" --apply
+node --import tsx src/scripts/repair-tick-edited-at.ts --user "$REPAIR_USER_ID" --apply
+```
+
+The first apply should end with `repairable` 0 for that climber and each guard down by its
+"with the signature" count. The second should repair 0 ticks. Spot-check the canary:
+
+```sql
+BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SELECT t.user_id, t.uuid, t.updated_at, t.edited_at, t.aurora_synced_at, t.kilter_synced_at
+  FROM boardsesh_ticks t
+ WHERE t.edited_at = LEAST(t.aurora_synced_at, t.kilter_synced_at)
+   AND t.updated_at BETWEEN '2026-09-06 23:16:00' AND '2026-09-07 06:00:00'
+   AND EXISTS (SELECT 1 FROM board_sessions s
+                WHERE s.created_by_user_id = t.user_id AND s.origin = 'inferred'
+                  AND s.created_at = t.updated_at)
+ ORDER BY t.updated_at
+ LIMIT 20;
+COMMIT;
+```
+
+Only repaired ticks match this, so after the canary every row belongs to that climber.
+`updated_at` is still the 2026-09-07 instant and `edited_at` is the earlier sync time. Then a bounded batch, then the fleet:
+
+```sh
+node --import tsx src/scripts/repair-tick-edited-at.ts --apply --limit 10 --delay-ms 50 --progress-every 1
+node --import tsx src/scripts/repair-tick-edited-at.ts --apply --delay-ms 20 --progress-every 25
+```
+
+Watch database CPU and lock waits. Each batch holds one climber's tick lock, so a
+provider pull for that climber waits for at most one batch. A failure is logged with the
+climber's id. The run continues and ends with a `--resume-from` retry command and exit
+code 1. Re-run the read-only checks at the end: `repairable` should be 0, or the few
+signature ticks that changed while the run was going.
+
+Nothing undoes the repair automatically. To freeze a climber's ticks again, set
+`edited_at = NULL` on them inside a transaction that sets
+`boardsesh.tick_edited_at_repair = 'on'`. NULL reads as `updated_at`, which is the
+pre-repair state.
+
 ## Apply, after explicit production approval
 
 Before any `--apply`, confirm production has migration 0374 (`boardsesh_ticks.edited_at`
-and its trigger), and that the edited_at repair has run. Without 0374 every Aurora or
+and its trigger), and that [the edited_at repair](#repairing-frozen-edit-guards) has run. Without 0374 every Aurora or
 Kilter tick the backfill regroups reads as locally edited and stops taking upstream
 corrections. Without the repair, regrouping a tick frozen on 2026-09-07 copies its false
 edit time forward. See
