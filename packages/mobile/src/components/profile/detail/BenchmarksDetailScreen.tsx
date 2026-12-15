@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useBottomChromeMetrics } from '../../../hooks/use-bottom-chrome-metrics';
 import { useOfflineQueryState } from '../../../hooks/use-offline-query-state';
+import { benchmarkSetupsOf } from '../../../lib/profile-benchmarks/benchmark-model';
 import {
   useProfileBenchmarks,
   type BenchmarkSetupRequest,
@@ -12,7 +13,7 @@ import type { ProfileScopeRequest } from '../../../lib/profile-scope-store';
 import { spacing } from '../../../theme/tokens';
 import { OfflineStateView } from '../../OfflineStateView';
 import { benchmarkTermOfBoard, useBenchmarkModel, useBenchmarkTitle } from '../benchmarks/use-benchmark-text';
-import { BenchmarksDetailView } from './BenchmarksDetailView';
+import { BenchmarkSetupPicker, BenchmarksDetailView } from './BenchmarksDetailView';
 import { ProfileDetailSkeleton } from './ProfileDetailSkeleton';
 
 export type BenchmarksDetailScreenProps = {
@@ -44,6 +45,12 @@ export const BenchmarksDetailScreen = memo(function BenchmarksDetailScreen({
   );
   const { data, isCurrent, query } = useProfileBenchmarks({ userId, scope: benchmarkScope, setup });
   const model = useBenchmarkModel(data);
+  // The last answer's setups outlive a failed fetch of a setup just picked, so the picker can leave it.
+  const answered = useMemo(() => benchmarkSetupsOf(data), [data]);
+  const [setups, setSetups] = useState(answered);
+  if (data && setups !== answered) {
+    setSetups(answered);
+  }
 
   const term = model?.term ?? benchmarkTermOfBoard(setup?.boardType ?? initialSetup?.boardType ?? scope.boardType);
   const title = useBenchmarkTitle(term);
@@ -68,6 +75,7 @@ export const BenchmarksDetailScreen = memo(function BenchmarksDetailScreen({
         model={model}
         stale={!isCurrent}
         selectedSetup={setup}
+        setups={setups}
         term={term}
         onSelectSetup={setSetup}
         bottomInset={scrollBottomPadding}
@@ -79,6 +87,9 @@ export const BenchmarksDetailScreen = memo(function BenchmarksDetailScreen({
   if (offline.isBlocked && offline.reason) {
     return (
       <ScrollView contentContainerStyle={{ paddingBottom: scrollBottomPadding }} testID="profile-benchmarks-blocked">
+        {setup && setups.length > 1 ? (
+          <BenchmarkSetupPicker setups={setups} selected={setup} onSelect={setSetup} />
+        ) : null}
         <View style={styles.placard}>
           <OfflineStateView
             effectiveOffline={offline.isOffline}

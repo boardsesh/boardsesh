@@ -148,3 +148,14 @@ describe('ProfileBenchmarksShelfView', () => {
     expect(getByTestId('profile-benchmarks-shelf').getAttribute('aria-busy')).toBe('true');
   });
 });
+
+describe('benchmarkTermOfScope', () => {
+  it('reads Verified for a Kilter scope or a Kilter-only climber, Benchmarks otherwise', async () => {
+    const { benchmarkTermOfScope } = await import('../benchmarks/use-benchmark-text');
+    expect(benchmarkTermOfScope('kilter', ['kilter', 'tension'])).toBe('verified');
+    expect(benchmarkTermOfScope('tension', ['kilter'])).toBe('benchmark');
+    expect(benchmarkTermOfScope(null, ['kilter'])).toBe('verified');
+    expect(benchmarkTermOfScope(null, ['kilter', 'moonboard'])).toBe('benchmark');
+    expect(benchmarkTermOfScope(null, [])).toBe('benchmark');
+  });
+});

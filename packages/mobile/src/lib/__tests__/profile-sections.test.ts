@@ -37,11 +37,11 @@ describe('Profile sections', () => {
     expect(PROFILE_SECTIONS.defaults.order).toEqual([
       'topSends',
       'grades',
-      'benchmarks',
       'climbingDays',
       'months',
       'sessions',
       'logbook',
+      'benchmarks',
       'playlists',
       'betaVideos',
     ]);
@@ -64,11 +64,11 @@ describe('Profile sections', () => {
     profileSectionsStore.move('logbook', -1);
     expect(visibleProfileSections(profileSectionsStore.getLayout())).toEqual([
       'topSends',
-      'benchmarks',
       'climbingDays',
       'months',
       'logbook',
       'sessions',
+      'benchmarks',
       'playlists',
       'betaVideos',
     ]);
@@ -94,18 +94,19 @@ describe('Profile sections', () => {
     expect(visibleProfileSections(layout)).toContain('topSends');
   });
 
-  it('puts Benchmarks under Grades, shown, in a layout saved before it existed', async () => {
+  it('puts Benchmarks under Logbook, shown, in a layout saved before it existed', async () => {
     settings.values.set('profileSectionsV1', {
       version: 1,
-      order: ['logbook', 'topSends', 'grades', 'climbingDays', 'months', 'sessions', 'playlists', 'betaVideos'],
+      order: ['topSends', 'logbook', 'grades', 'climbingDays', 'months', 'sessions', 'playlists', 'betaVideos'],
       visible: { months: false },
     });
     const { profileSectionsStore, visibleProfileSections } = await loadProfileSections();
+    // It follows the section it follows by default, wherever the climber moved that one.
     expect(visibleProfileSections(profileSectionsStore.getLayout())).toEqual([
-      'logbook',
       'topSends',
-      'grades',
+      'logbook',
       'benchmarks',
+      'grades',
       'climbingDays',
       'sessions',
       'playlists',

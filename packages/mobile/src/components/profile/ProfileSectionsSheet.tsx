@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { hapticSelection } from '../../lib/haptics';
+import type { BenchmarkTerm } from '../../lib/profile-benchmarks/benchmark-model';
 import {
   describeProfileSectionsEdit,
   isDefaultProfileLayout,
@@ -28,15 +29,18 @@ import {
 } from '../section-layout/SectionLayoutSheet';
 
 /** Each section's switch label: the card's own title, so the sheet and the page agree. */
-function useSectionLabels(): Record<ProfileSectionId, string> {
+function useSectionLabels(benchmarkTerm: BenchmarkTerm): Record<ProfileSectionId, string> {
   const { t } = useTranslation('you');
   const { t: tPlaylists } = useTranslation('playlists');
   return useMemo(
     () => ({
       topSends: t('mobile.profileSummary.topSends.title'),
       grades: t('mobile.profileSummary.grades.title'),
-      // The card says "Verified" on Kilter; the switch covers every board, so it keeps the general word.
-      benchmarks: t('mobile.profileSummary.benchmarks.titleBenchmark'),
+      // The card's own title: "Verified" when the scope is Kilter alone, as the card then reads.
+      benchmarks:
+        benchmarkTerm === 'verified'
+          ? t('mobile.profileSummary.benchmarks.titleVerified')
+          : t('mobile.profileSummary.benchmarks.titleBenchmark'),
       climbingDays: t('mobile.profileSummary.days.title'),
       months: t('mobile.profileSummary.months.title'),
       sessions: t('mobile.profileSummary.sessions.title'),
@@ -44,7 +48,7 @@ function useSectionLabels(): Record<ProfileSectionId, string> {
       playlists: tPlaylists('save.profile.title'),
       betaVideos: t('mobile.profile.betaShelf.title'),
     }),
-    [t, tPlaylists],
+    [t, tPlaylists, benchmarkTerm],
   );
 }
 
@@ -56,14 +60,17 @@ function useSectionLabels(): Record<ProfileSectionId, string> {
 export const ProfileSectionsSheet = memo(function ProfileSectionsSheet({
   visible,
   onClose,
+  benchmarkTerm = 'benchmark',
 }: {
   visible: boolean;
   onClose: () => void;
+  /** The word the Benchmarks card is titled with on this Profile's scope. */
+  benchmarkTerm?: BenchmarkTerm;
 }) {
   const { t } = useTranslation('you');
   const { t: tCommon } = useTranslation('common');
   const layout = useProfileSectionLayout();
-  const labels = useSectionLabels();
+  const labels = useSectionLabels(benchmarkTerm);
 
   // What the page looked like when the sheet opened, to report one edit on close.
   const openedWith = useRef<SectionLayout<ProfileSectionId> | null>(null);

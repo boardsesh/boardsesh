@@ -25,6 +25,8 @@ export type BenchmarksDetailViewProps = {
   stale?: boolean;
   /** The setup asked for. It names the picker while its answer loads; the answer's own setup otherwise. */
   selectedSetup?: BenchmarkSetupRequest | null;
+  /** Every setup in scope with a send: the picker's rows, kept when the picked setup has nothing to show. */
+  setups: readonly BenchmarkSetupRequest[];
   /** The board's word for its list, for the empty state, which has no answer to read it from. */
   term?: BenchmarkTerm;
   onSelectSetup: (setup: BenchmarkSetupRequest) => void;
@@ -34,20 +36,20 @@ export type BenchmarksDetailViewProps = {
 };
 
 /** "Kilter Original · 40°", as a menu of every setup with a send when there is more than one. */
-const SetupPicker = memo(function SetupPicker({
-  model,
+export const BenchmarkSetupPicker = memo(function BenchmarkSetupPicker({
+  setups,
   selected,
   onSelect,
 }: {
-  model: BenchmarkModel;
+  setups: readonly BenchmarkSetupRequest[];
   selected: BenchmarkSetupRequest;
   onSelect: (setup: BenchmarkSetupRequest) => void;
 }) {
   const { t } = useProfileFormat();
   const current = benchmarkSetupLabel(selected);
   // A native menu can deliver a tap queued before this render: read the latest setups then.
-  const setupsRef = useRef(model.setups);
-  setupsRef.current = model.setups;
+  const setupsRef = useRef(setups);
+  setupsRef.current = setups;
   const handleSelect = useCallback(
     (index: number) => {
       const setup = setupsRef.current[index];
@@ -59,17 +61,17 @@ const SetupPicker = memo(function SetupPicker({
   );
   const actions = useMemo(
     () =>
-      model.setups.map((setup) => ({
+      setups.map((setup) => ({
         label: benchmarkSetupLabel(setup),
         selected: isSameBenchmarkSetup(setup, selected),
       })),
-    [model.setups, selected],
+    [setups, selected],
   );
   // The capsule ends inside the row and cuts a long label at large text sizes rather than running
   // off the screen; the open menu and VoiceOver still name the whole setup.
   const [rowWidth, setRowWidth] = useState<number>();
   const handleLayout = useCallback((event: LayoutChangeEvent) => setRowWidth(event.nativeEvent.layout.width), []);
-  if (model.setups.length < 2) {
+  if (setups.length < 2) {
     return (
       <Text variant="footnote" tone="secondary" style={styles.caption}>
         {current}
@@ -98,6 +100,7 @@ export const BenchmarksDetailView = memo(function BenchmarksDetailView({
   model,
   stale = false,
   selectedSetup,
+  setups,
   term = 'benchmark',
   onSelectSetup,
   bottomInset,
@@ -109,8 +112,9 @@ export const BenchmarksDetailView = memo(function BenchmarksDetailView({
   // The picker above names the setup, so the card says only the counts. At the text sizes where the
   // grades stack, the picker's capsule cuts the setup's name, so the card names it again.
   const { fontScale } = useWindowDimensions();
-  const pickerCutsSetup = (model?.setups.length ?? 0) > 1 && heroStatsStack(fontScale);
-  const subline = pickerCutsSetup ? text?.subline : (text?.overall ?? undefined);
+  const pickerCutsSetup = setups.length > 1 && heroStatsStack(fontScale);
+  const subline = pickerCutsSetup ? text?.subline : text?.overall;
+  const shown = selectedSetup ?? model?.setup ?? null;
   const sections = useMemo<ProfileSummarySection[]>(
     () =>
       model && text
@@ -134,13 +138,14 @@ export const BenchmarksDetailView = memo(function BenchmarksDetailView({
     [model, text, subline, stale],
   );
   const hero = useMemo(
-    () =>
-      model ? <SetupPicker model={model} selected={selectedSetup ?? model.setup} onSelect={onSelectSetup} /> : null,
-    [model, selectedSetup, onSelectSetup],
+    () => (shown ? <BenchmarkSetupPicker setups={setups} selected={shown} onSelect={onSelectSetup} /> : null),
+    [shown, setups, onSelectSetup],
   );
   if (!model) {
     return (
       <ScrollView contentContainerStyle={{ paddingBottom: bottomInset }} testID="profile-benchmarks-empty">
+        {/* The way back to a setup with sends: a setup with none must not be a dead end. */}
+        {hero}
         <View style={styles.empty}>
           <EmptyState
             size="section"

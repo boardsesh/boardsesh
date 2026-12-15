@@ -27,14 +27,10 @@ export type BenchmarkGradeItem = {
   complete: boolean;
 };
 
-/**
- * What the headline says: the grade closest to complete, else the hardest grade the climber has
- * finished, else the setup's overall count.
- */
+/** What the headline says: the grade closest to complete, else the hardest grade the climber has finished. */
 export type BenchmarkHeadline =
   | { kind: 'progress'; grade: string; done: number; total: number }
-  | { kind: 'complete'; grade: string }
-  | { kind: 'overall' };
+  | { kind: 'complete'; grade: string };
 
 export type BenchmarkModel = {
   term: BenchmarkTerm;
@@ -45,8 +41,6 @@ export type BenchmarkModel = {
   cardRows: BenchmarkGradeItem[];
   headline: BenchmarkHeadline;
   overall: { done: number; total: number };
-  /** Every setup in scope with a send, most sends first: the detail screen's picker. */
-  setups: BenchmarkSetupRequest[];
 };
 
 const toItem = (row: LabelledBenchmarkGradeRow): BenchmarkGradeItem => ({
@@ -64,7 +58,7 @@ export function benchmarkTermOf(term: string): BenchmarkTerm {
 function headlineOf(
   rows: readonly LabelledBenchmarkGradeRow[],
   closest: LabelledBenchmarkGradeRow | null,
-): BenchmarkHeadline {
+): BenchmarkHeadline | null {
   if (closest) {
     return { kind: 'progress', grade: closest.label, done: closest.done, total: closest.total };
   }
@@ -74,7 +68,8 @@ function headlineOf(
       return { kind: 'complete', grade: row.label };
     }
   }
-  return { kind: 'overall' };
+  // With a send and no grade in progress, some grade is complete: only an answer with no send gets here.
+  return null;
 }
 
 /**
@@ -103,16 +98,31 @@ export function benchmarkModelOf(
   }
   // The server's `closest` is on the id scale; the climber reads labels, so it is picked again here.
   const closest = closestBenchmarkGrade(merged);
+  const headline = headlineOf(merged, closest);
+  if (!headline) {
+    return null;
+  }
   const rows = merged.map(toItem);
   return {
     term: benchmarkTermOf(setup.benchmarkTerm),
     setup: { boardType: setup.boardType, layoutId: setup.layoutId, angle: setup.angle },
     rows,
     cardRows: benchmarkGradeWindow(rows, benchmarkFocusIndex(merged, closest), BENCHMARK_CARD_ROWS),
-    headline: headlineOf(merged, closest),
+    headline,
     overall,
-    setups: data.setups.map((entry) => ({ boardType: entry.boardType, layoutId: entry.layoutId, angle: entry.angle })),
   };
+}
+
+/**
+ * Every setup in scope with a send, most sends first: the detail screen's picker. Read apart from
+ * the model, which is null for a setup with nothing sent, so the picker stays to leave that setup by.
+ */
+export function benchmarkSetupsOf(data: ProfileBenchmarksData | null): BenchmarkSetupRequest[] {
+  return (data?.setups ?? []).map((entry) => ({
+    boardType: entry.boardType,
+    layoutId: entry.layoutId,
+    angle: entry.angle,
+  }));
 }
 
 /**

@@ -6,7 +6,7 @@ import {
   BENCHMARKS_ONE_COMPLETE,
   BENCHMARKS_ONLY_ONE,
 } from '../../../dev/fixtures/profile-benchmarks-data';
-import { benchmarkModelOf, benchmarkSetupLabel, isSameBenchmarkSetup } from '../benchmark-model';
+import { benchmarkModelOf, benchmarkSetupLabel, benchmarkSetupsOf, isSameBenchmarkSetup } from '../benchmark-model';
 
 // The app's own labels: in the default V format 4a to 4c all read V0, while 6b is V4 and 6b+ V4+.
 const vGrade = (difficulty: number, boardType: string) =>
@@ -95,7 +95,7 @@ describe('benchmarkModelOf', () => {
   it('keeps every setup with a send for the picker, without their counts', () => {
     const model = benchmarkModelOf(BENCHMARKS_CLOSEST, vGrade);
     expect(model?.setup).toEqual({ boardType: 'kilter', layoutId: 1, angle: 40 });
-    expect(model?.setups).toEqual([
+    expect(benchmarkSetupsOf(BENCHMARKS_CLOSEST)).toEqual([
       { boardType: 'kilter', layoutId: 1, angle: 40 },
       { boardType: 'kilter', layoutId: 1, angle: 45 },
       { boardType: 'kilter', layoutId: 1, angle: 50 },

@@ -30,6 +30,7 @@ import { useProfileSummary } from '../../lib/profile-summary/use-profile-summary
 import { useScopedRouter } from '../../lib/routing/scoped-navigation';
 import { ProfileBetaShelf } from '../you/ProfileBetaShelf';
 import { ProfileBenchmarksShelf } from './benchmarks/ProfileBenchmarksShelf';
+import { benchmarkTermOfScope } from './benchmarks/use-benchmark-text';
 import { ProfilePlaylistsShelf } from '../you/ProfilePlaylistsShelf';
 import { FollowButton } from '../you/PublicProfileHeaderBlock';
 import { selectionFromRequest } from './profile-scope-menu';
@@ -254,6 +255,14 @@ export const ProfileScreen = memo(function ProfileScreen({
 
   // Benchmarks counts every send ever on the scope's board; a month or year Profile captions it "All time".
   const benchmarksAllTime = (resolved?.period ?? scope.period) !== 'allTime';
+  const benchmarkTerm = useMemo(
+    () =>
+      benchmarkTermOfScope(
+        scope.boardType,
+        (menuSummary?.boards ?? EMPTY_BOARDS).map((board) => board.boardType),
+      ),
+    [scope.boardType, menuSummary],
+  );
   const openBenchmarks = useCallback((setup: ProfileDetailSetup) => openDetail('benchmarks', setup), [openDetail]);
   const shelves = useMemo<ProfileSummaryShelves>(
     () =>
@@ -409,7 +418,9 @@ export const ProfileScreen = memo(function ProfileScreen({
         bottomInset={scrollBottomPadding}
         nativeRootHeader={nativeRootHeader}
       />
-      {isSelf && mountEditSheet ? <ProfileSectionsSheet visible={editOpen} onClose={closeEdit} /> : null}
+      {isSelf && mountEditSheet ? (
+        <ProfileSectionsSheet visible={editOpen} onClose={closeEdit} benchmarkTerm={benchmarkTerm} />
+      ) : null}
     </>
   );
 });

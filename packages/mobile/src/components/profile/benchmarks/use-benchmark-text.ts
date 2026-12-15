@@ -37,13 +37,27 @@ export function benchmarkTermOfBoard(boardType: string | null): BenchmarkTerm {
   return boardType ? benchmarkTermOf(getBoardCapabilities(boardType).benchmarkTerm) : 'benchmark';
 }
 
+/**
+ * The term for a Profile scope, where no answer is at hand (Edit sections): the scope's board, or
+ * with every board in scope the climber's boards when they all use one word. A Kilter-only climber
+ * reads "Verified"; anyone with a second board reads "Benchmarks".
+ */
+export function benchmarkTermOfScope(scopeBoardType: string | null, boardTypes: readonly string[]): BenchmarkTerm {
+  if (scopeBoardType) {
+    return benchmarkTermOfBoard(scopeBoardType);
+  }
+  return boardTypes.length > 0 && boardTypes.every((boardType) => benchmarkTermOfBoard(boardType) === 'verified')
+    ? 'verified'
+    : 'benchmark';
+}
+
 export type BenchmarkText = {
   title: string;
   headline: string;
   /** The overall count, then the setup it is for on its own line: "71 of 420 benchmarks", "Kilter Original · 40°". */
   subline: string;
-  /** The overall count alone, or null when it is the headline: the detail screen's sub-line, where the picker names the setup. */
-  overall: string | null;
+  /** The overall count alone: the detail screen's sub-line, where the picker names the setup. */
+  overall: string;
   setupLabel: string;
 };
 
@@ -71,23 +85,17 @@ export function useBenchmarkText(model: BenchmarkModel | null): BenchmarkText | 
           ? t('mobile.profileSummary.benchmarks.completeVerified', { grade: shape.grade })
           : t('mobile.profileSummary.benchmarks.completeBenchmark', { grade: shape.grade });
         break;
-      case 'overall':
-        headline = '';
-        break;
     }
     const overallText = verified
       ? t('mobile.profileSummary.benchmarks.overallVerified', overall)
       : t('mobile.profileSummary.benchmarks.overallBenchmark', overall);
     const setupLabel = benchmarkSetupLabel(model.setup);
-    // With no grade to name, the overall count is the headline and the setup alone the sub-line.
-    return shape.kind === 'overall'
-      ? { title, headline: overallText, subline: setupLabel, overall: null, setupLabel }
-      : {
-          title,
-          headline,
-          subline: t('mobile.profileSummary.benchmarks.subline', { overall: overallText, setup: setupLabel }),
-          overall: overallText,
-          setupLabel,
-        };
+    return {
+      title,
+      headline,
+      subline: t('mobile.profileSummary.benchmarks.subline', { overall: overallText, setup: setupLabel }),
+      overall: overallText,
+      setupLabel,
+    };
   }, [model, t, title]);
 }
