@@ -168,13 +168,7 @@ vi.mock('../../privacy/use-publication-audience', () => ({
   }),
 }));
 
-import {
-  useTickSaver,
-  useHasPriorTickHistory,
-  isFirstAscentTick,
-  type TickSaveFields,
-  type UseTickSaverInput,
-} from '../use-tick-saver';
+import { useTickSaver, useHasPriorTickHistory, type TickSaveFields, type UseTickSaverInput } from '../use-tick-saver';
 import { track } from '../../../lib/analytics';
 import { hapticError } from '../../../lib/haptics';
 import {
@@ -1098,6 +1092,13 @@ describe('useTickSaver when a save fails', () => {
     expect(onFailed).toHaveBeenCalledWith('mobile.logAscent.climbDeletedMessage');
   });
 
+  it('uses the first send hint when the grade shown before saving was stale', () => {
+    const { onFailed } = failWith({
+      extensions: { code: 'BAD_USER_INPUT', reason: 'SPRAY_CLIMB_GRADE_REQUIRED' },
+    });
+    expect(onFailed).toHaveBeenCalledWith('mobile.tick.firstAscent');
+  });
+
   it('falls back to the catalog message when the failure carries none', () => {
     const { onFailed } = failWith(new Error(''));
 
@@ -1164,15 +1165,6 @@ describe('useHasPriorTickHistory', () => {
     rerender({ climbUuid: 'climb-2' });
 
     expect(board.getLogbook.mock.calls).toEqual([[[CLIMB_UUID]], [['climb-2']]]);
-  });
-});
-
-describe('isFirstAscentTick', () => {
-  it('is a spray climb nobody has sent', () => {
-    expect(isFirstAscentTick('spray', 0)).toBe(true);
-    expect(isFirstAscentTick('spray', 1)).toBe(false);
-    expect(isFirstAscentTick('kilter', 0)).toBe(false);
-    expect(isFirstAscentTick(undefined, 0)).toBe(false);
   });
 });
 

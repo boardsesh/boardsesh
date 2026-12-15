@@ -53,7 +53,7 @@ export function localSprayGradeJoin(
     return { sql: '', binds: [] };
   }
   return {
-    sql: `LEFT JOIN board_climb_ratings local_vote ON local_vote.climb_uuid = c.uuid
+    sql: `LEFT JOIN local_climb_opinions local_vote ON local_vote.climb_uuid = c.uuid
       AND local_vote.board_type = 'spray' AND local_vote.angle = ? AND local_vote.user_id = ?
     LEFT JOIN boardsesh_ticks local_first_ascent ON local_first_ascent.uuid = (
       SELECT first_tick.uuid FROM boardsesh_ticks first_tick
@@ -352,7 +352,7 @@ function personalOpinionSql(field: 'quality' | 'difficulty', currentHoldsOnly = 
       ORDER BY previous.climbed_at DESC, ${field === 'quality' ? 'previous.updated_at DESC,' : ''} previous.uuid DESC
       LIMIT 1) END
     FROM (SELECT ? AS board, ? AS angle, ? AS owner) scope
-    LEFT JOIN board_climb_ratings personal ON personal.board_type = scope.board AND personal.climb_uuid = c.uuid
+    LEFT JOIN local_climb_opinions personal ON personal.board_type = scope.board AND personal.climb_uuid = c.uuid
       AND personal.angle = scope.angle AND personal.user_id = scope.owner)`;
 }
 

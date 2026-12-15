@@ -36,43 +36,16 @@ export async function readClimbOpinionState(db: SqlExecutor, viewerId: string, k
         AND ${OPINION_MODE_SQL} IS NOT 'off'`,
     [...binds, viewerId],
   );
-  let changes: ClimbOpinion | null = null;
-  const pending = await db.getAllAsync<Decisions & { vacatedAngle: number | null; decisionAt: string }>(
-    `SELECT json_extract(payload, '$.vacatedAngle') AS vacatedAngle, json_extract(payload,'$.opinionAt') AS decisionAt,
-      json_extract(payload, '$.quality') AS quality, json_extract(payload, '$.difficulty') AS difficulty,
-      CASE WHEN json_extract(payload, '$.qualityEdited') THEN json_extract(payload, '$.opinionAt') END AS ratingUpdatedAt,
-      CASE WHEN json_extract(payload, '$.difficultyEdited') THEN json_extract(payload, '$.opinionAt') END AS difficultyUpdatedAt
-      FROM pending_mutations
-      WHERE table_name = 'boardsesh_ticks' AND status = 'pending' AND json_valid(payload)
-        AND json_extract(payload, '$.boardType') = ? AND json_extract(payload, '$.climbUuid') = ?
-        AND (json_extract(payload, '$.angle') = ? OR json_extract(payload, '$.vacatedAngle') = ?)
-      ORDER BY id`,
-    [...binds, key.angle],
+  const pending = await db.getFirstAsync<Decisions>(
+    `SELECT quality, difficulty, rating_updated_at AS ratingUpdatedAt, difficulty_updated_at AS difficultyUpdatedAt
+      FROM pending_climb_opinions WHERE board_type = ? AND climb_uuid = ? AND angle = ? AND user_id = ?`,
+    [...binds, viewerId],
   );
-  for (const { vacatedAngle, decisionAt, ...decision } of pending) {
-    if (vacatedAngle === key.angle) {
-      changes = {
-        ...key,
-        quality: null,
-        difficulty: null,
-        ratingUpdatedAt: decisionAt,
-        difficultyUpdatedAt: decisionAt,
-      };
-      continue;
-    }
-    if (!decision.ratingUpdatedAt && !decision.difficultyUpdatedAt) {
-      continue;
-    }
-    changes = mergeOpinions(
-      {
-        ...key,
-        ...decision,
-        quality: decision.ratingUpdatedAt ? decision.quality : null,
-        difficulty: decision.difficultyUpdatedAt ? decision.difficulty : null,
-      },
-      changes,
-    );
-  }
+  // Before the first pull, a pending stars edit alone cannot answer whether
+  // the climber has a grade. Merging onto a known base resolves that gap.
+  const changes = pending
+    ? { ...key, ...pending, ...(!coverage?.mode && !pending.difficultyUpdatedAt ? { partial: true as const } : {}) }
+    : null;
   if (!(await isLocalDataStampedFor(db, viewerId))) {
     return null;
   }

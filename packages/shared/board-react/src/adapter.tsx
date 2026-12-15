@@ -116,6 +116,12 @@ export type BoardAdapter = {
     variables: UpdateTickVariables,
     queryClient: QueryClient,
   ) => Promise<(UpdateTickResponse['updateTick'] & { currentOpinion: ClimbOpinion; preserveBoard: boolean }) | null>;
+  /** Capture the source of a direct write. Apply its result (null for a confirmed deletion) before invalidation. */
+  prepareTickMirror?: (
+    uuid: string,
+    authEpoch: number,
+    queryClient: QueryClient,
+  ) => Promise<((updated: UpdateTickResponse['updateTick'] | null) => Promise<ClimbOpinion | undefined>) | undefined>;
   /**
    * Optional read of which climb version each of the climber's own ticks was
    * logged on, keyed by tick uuid, for the given climbs. Mobile answers from

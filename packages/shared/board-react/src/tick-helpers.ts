@@ -4,6 +4,8 @@ import type { LogbookEntry, TickStatus } from './logbook-keys';
 // Keep raw tick values separate from field intent. An explicitly edited null
 // withdraws an opinion. An untouched null leaves it alone.
 export type SaveTickOptions = TickOpinionIntent & {
+  /** Local-only. Preserve untouched decisions in the optimistic logbook. */
+  priorOpinion?: LogbookEntry['currentOpinion'];
   privacy?: { audience: 'public' | 'followers' | 'only_me'; privacyRevision: number };
   climbUuid: string;
   angle: number;

@@ -1,27 +1,7 @@
 import { isDatabaseLockedError } from '../db/lock-errors';
+import { hasGraphqlErrorCode, MAX_CAUSE_DEPTH, type GraphqlErrorEntry } from './graphql-errors';
 
-type GraphqlErrorEntry = {
-  extensions?: { code?: unknown; status?: unknown };
-};
-
-/**
- * Does any entry in a GraphQL `errors` array carry this STRING `extensions.code`?
- * Deliberately string-only: a NUMERIC `extensions.code` is an HTTP status in
- * disguise and belongs to `statusFromGraphqlErrors` below, so the two readers
- * never claim the same field.
- */
-function graphqlErrorsCarryCode(errors: unknown, code: string): boolean {
-  if (!Array.isArray(errors)) {
-    return false;
-  }
-  for (const entry of errors as GraphqlErrorEntry[]) {
-    const entryCode = entry?.extensions?.code;
-    if (typeof entryCode === 'string' && entryCode === code) {
-      return true;
-    }
-  }
-  return false;
-}
+export { hasGraphqlErrorCode, isSprayFirstSendGradeRequired, SPRAY_GRADE_REQUIRED } from './graphql-errors';
 
 function statusFromGraphqlErrors(errors: unknown): number | null {
   if (!Array.isArray(errors)) {
@@ -73,56 +53,6 @@ export function getErrorStatus(error: unknown): number | null {
   }
 
   return null;
-}
-
-/**
- * Does this error carry the spec-shaped STRING GraphQL error code `code`?
- * Reads exactly the shapes `getErrorStatus` walks — a top-level `errors` array
- * and graphql-request's `error.response.errors` — plus an `extensions` object on
- * the error itself, which is how a single GraphQLError arrives when it is
- * re-thrown rather than collected into a response envelope.
- *
- * Numeric `extensions.code` values are ignored on purpose (see
- * `graphqlErrorsCarryCode`): those are statuses, and asking for them here would
- * make `hasGraphqlErrorCode(error, '500')` accidentally meaningful.
- */
-export function hasGraphqlErrorCode(error: unknown, code: string, depth = 0): boolean {
-  if (error === null || typeof error !== 'object') {
-    return false;
-  }
-
-  const errorRecord = error as Record<string, unknown>;
-
-  // Same bounded `.cause` walk the stable-name checks use: a future fetch
-  // wrapper that re-throws the graphql-request ClientError as a cause must not
-  // silently reopen the instant dead-letter this predicate exists to prevent.
-  if (depth < MAX_CAUSE_DEPTH) {
-    const cause = errorRecord.cause;
-    if (cause !== undefined && cause !== error && hasGraphqlErrorCode(cause, code, depth + 1)) {
-      return true;
-    }
-  }
-
-  if (graphqlErrorsCarryCode(errorRecord.errors, code)) {
-    return true;
-  }
-
-  const response = errorRecord.response;
-  if (response !== null && typeof response === 'object') {
-    if (graphqlErrorsCarryCode((response as Record<string, unknown>).errors, code)) {
-      return true;
-    }
-  }
-
-  const extensions = errorRecord.extensions;
-  if (extensions !== null && typeof extensions === 'object') {
-    const extensionCode = (extensions as { code?: unknown }).code;
-    if (typeof extensionCode === 'string' && extensionCode === code) {
-      return true;
-    }
-  }
-
-  return false;
 }
 
 // The clause graphql-js writes for an unknown input field, per field name. Built
@@ -248,8 +178,6 @@ const TRANSPORT_NETWORK_CODES = new Set([
 // never misclassified as offline.
 const IOS_NSURL_ENGLISH_DESCRIPTIONS =
   /the request timed out|network connection was lost|connection appears to be offline|could not connect to the server|secure connection to the server cannot be made|secure connection failed|the connection has timed out|not connected to the internet/i;
-
-const MAX_CAUSE_DEPTH = 3;
 
 /** Stable cross-client identifier for a truncated successful GraphQL response. */
 export const GRAPHQL_EMPTY_RESPONSE_ERROR_NAME = 'GraphQLEmptyResponseError';

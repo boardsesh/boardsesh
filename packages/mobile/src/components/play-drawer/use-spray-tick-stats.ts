@@ -1,5 +1,6 @@
 import { useEffectiveClimbStats } from '@boardsesh/board-react';
-import { isFirstAscentTick } from './use-tick-saver';
+import { SPRAY_SET, spraySizeIdForLayout } from '@boardsesh/board-config';
+import { useClimb } from '../../lib/graphql/hooks';
 
 type TickStatsInput = {
   boardName: string;
@@ -27,16 +28,36 @@ export function useSprayTickStats({
 }: TickStatsInput) {
   const spray = boardName === 'spray';
   const matches = statsAngle == null || angle === statsAngle;
-  const base = {
+  const opening = {
     ascensionistCount: matches ? (ascensionistCount ?? 0) : 0,
     difficulty: matches ? difficulty : null,
   };
-  const live = useEffectiveClimbStats('spray', layoutId ?? 0, climbUuid, angle, base, {
-    enabled: spray && visible && !!layoutId && !!climbUuid,
-  });
+  // The detail reader uses SQLite for downloaded walls, including on a cold
+  // offline launch. Keep live stats authoritative, even when a grade was removed.
+  const enabled = spray && visible && !!layoutId && !!climbUuid;
+  const needsDetail = enabled && !opening.ascensionistCount && !opening.difficulty?.trim();
+  const { data: detail } = useClimb(
+    needsDetail
+      ? {
+          boardName: 'spray',
+          layoutId,
+          sizeId: spraySizeIdForLayout(layoutId),
+          setIds: String(SPRAY_SET.id),
+          climbUuid,
+          angle,
+        }
+      : null,
+  );
+  const exactDetail =
+    needsDetail &&
+    detail?.uuid === climbUuid &&
+    detail.angle === angle &&
+    (detail.statsAngle == null || detail.statsAngle === angle);
+  const base = exactDetail ? { ascensionistCount: detail.ascensionist_count, difficulty: detail.difficulty } : opening;
+  const live = useEffectiveClimbStats('spray', layoutId ?? 0, climbUuid, angle, base, { enabled });
   const stats = spray ? live : base;
   return {
     difficulty: stats.difficulty,
-    requiresGrade: isFirstAscentTick(boardName, stats.ascensionistCount) && !stats.difficulty?.trim(),
+    requiresGrade: spray && stats.ascensionistCount === 0 && !stats.difficulty?.trim(),
   };
 }
