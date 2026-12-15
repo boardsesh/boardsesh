@@ -1,5 +1,5 @@
 import type { ProfileSummaryData } from '@boardsesh/graphql/operations';
-import { buildProfileSummary } from '@boardsesh/profile-stats';
+import { buildProfileSummary, type ProfileTickFact } from '@boardsesh/profile-stats';
 import { describe, expect, it } from 'vitest';
 import { establishedFacts, PROFILE_STORY_NOW, shortMonthFacts } from '../../../dev/fixtures/profile-summary-facts';
 import { isReadableProfileSummary, toProfileSummary } from '../adapter';
@@ -27,6 +27,55 @@ describe('month recap adapter', () => {
 
     expect(toProfileSummary(data, 'self').recap).toEqual(data.recap);
   });
+
+  it.each(['UTC', 'Pacific/Kiritimati', 'Etc/GMT+12', 'America/Los_Angeles'])(
+    'keeps a session across midnight at the month’s end and a day-only import in %s',
+    (timeZone) => {
+      const tick = (overrides: Partial<ProfileTickFact> & Pick<ProfileTickFact, 'uuid' | 'climbedAt'>) =>
+        ({
+          boardType: 'kilter',
+          layoutId: 1,
+          climbUuid: overrides.uuid,
+          climbName: null,
+          angle: 40,
+          isMirror: false,
+          difficulty: 18,
+          status: 'send',
+          attemptCount: 1,
+          dayPrecision: false,
+          reportingDate: null,
+          sessionId: null,
+          inferredSessionId: null,
+          origin: 'native',
+          ...overrides,
+        }) satisfies ProfileTickFact;
+      const facts = [
+        tick({ uuid: 'before-midnight', climbedAt: '2026-11-30T23:30:00Z', sessionId: 'across-midnight' }),
+        tick({ uuid: 'after-midnight', climbedAt: '2026-12-01T00:30:00Z', sessionId: 'across-midnight' }),
+        // A day-only import keeps its reported day in every zone, in a session keyed by that day.
+        tick({
+          uuid: 'imported',
+          climbedAt: '2026-12-01T00:00:00Z',
+          dayPrecision: true,
+          reportingDate: '2026-12-01',
+          origin: 'aurora_pull',
+        }),
+      ];
+      const recaps = ['2026-11', '2026-12'].map((month) => {
+        const data: ProfileSummaryData = buildProfileSummary({
+          facts,
+          scope: { period: 'month', month },
+          timeZone,
+          now: PROFILE_STORY_NOW,
+          perspective: 'self',
+        });
+        expect(toProfileSummary(data, 'self').recap).toEqual(data.recap);
+        return data.recap;
+      });
+      // Every send lands in one of the two months, whichever zone splits them.
+      expect(recaps.reduce((sends, recap) => sends + (recap?.totals.sends ?? 0), 0)).toBe(3);
+    },
+  );
 
   it('reads an older server’s all-time story as no recap, never under the month’s name', () => {
     const data = monthData(shortMonthFacts());

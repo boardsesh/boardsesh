@@ -82,10 +82,11 @@ function monthDaysOf(recap: ProfileRecap, summary: RecapPagesSummary, today: str
  * A full recap: sends, sessions, weeks, top climb, grades, share. A short one
  * (under RECAP_MIN_SENDS sends) is the same month without the weeks, whose bars
  * say little about a handful of sends: sends, sessions, top climb, grades,
- * share. A page with nothing to show is dropped (no grades page when every send
- * is ungraded). No recap, no pages. `today` is the viewer's local date
- * (`YYYY-MM-DD`): in a month still running, the weeks and days after it are
- * drawn as still to come.
+ * share. A page with nothing to show is dropped: no grades page when every send
+ * is ungraded, nor for a single graded send, where "most of your sends" would
+ * describe one climb the top climb page already shows. No recap, no pages.
+ * `today` is the viewer's local date (`YYYY-MM-DD`): in a month still running,
+ * the weeks and days after it are drawn as still to come.
  */
 export function buildRecapPages(recap: ProfileRecap | null, summary: RecapPagesSummary, today: string): RecapPage[] {
   if (!recap || recap.totals.sends === 0) {
@@ -108,7 +109,7 @@ export function buildRecapPages(recap: ProfileRecap | null, summary: RecapPagesS
   if (recap.topSend) {
     pages.push({ kind: 'topClimb', climb: recap.topSend });
   }
-  if (recap.grades.length > 0) {
+  if (recap.grades.reduce((graded, row) => graded + row.sends, 0) > 1) {
     pages.push({ kind: 'grades', rows: recap.grades, flashes: totals.flashes, hardest: totals.hardest });
   }
   pages.push({

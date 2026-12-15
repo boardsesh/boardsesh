@@ -154,6 +154,25 @@ describe('buildRecapPages', () => {
     expect(pages[0]).toMatchObject({ sends: 1 });
   });
 
+  it('drops the grades page for a single graded send: "most of your sends" needs more than one', () => {
+    const one = pagesOf([fact({ difficulty: 20, status: 'flash', climbedAt: utc(2026, 12, 3, 7) })]);
+    expect(one.map((page) => page.kind)).toEqual(['sends', 'sessions', 'topClimb', 'share']);
+    // The closing card still carries the flash and the hardest send.
+    expect(one.at(-1)).toMatchObject({ sends: 1, flashes: 1, hardest: { difficulty: 20 }, shareable: true });
+
+    const withUngraded = pagesOf([
+      fact({ climbUuid: 'graded', difficulty: 20, climbedAt: utc(2026, 12, 3, 7) }),
+      fact({ climbUuid: 'ungraded', difficulty: null, climbedAt: utc(2026, 12, 3, 8) }),
+    ]);
+    expect(withUngraded.map((page) => page.kind)).not.toContain('grades');
+
+    const two = pagesOf([
+      fact({ climbUuid: 'first', difficulty: 18, climbedAt: utc(2026, 12, 3, 7) }),
+      fact({ climbUuid: 'second', difficulty: 20, climbedAt: utc(2026, 12, 3, 8) }),
+    ]);
+    expect(two.map((page) => page.kind)).toEqual(['sends', 'sessions', 'topClimb', 'grades', 'share']);
+  });
+
   it('falls back to the session dates when the month series lacks the month', () => {
     const { recap } = recapAndSummaryOf(decemberSends(12));
     const sessions = buildRecapPages(recap, { scope, monthSeries: [] }, JANUARY).find(

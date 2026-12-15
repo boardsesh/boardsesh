@@ -850,9 +850,11 @@ Month by month rows and the Logbook bar button have no `Profile Section Tapped`:
 counts those visits as `Logbook Opened` (see Logbook above; `source` says which way in). Builds
 before the cut-over sent it from the card itself, as `profile_card`, own profile only. `Recap Shared` over `Recap Played`,
 split by `kind`, is the share rate. A month's `kind` is `full` from 10 sends and `soFar` under that: a short month (1 to
-9 sends), its own sends without the week-by-week page, shareable like a full one. Before 15 December 2026 `soFar` was an
-all-time story with no Share; app bundles from before then still play a short month without Share, so they never send
-`Recap Shared` with `soFar`.
+9 sends), its own sends without the week-by-week page, shareable like a full one. Until the backend from #8784 deployed,
+`soFar` was an all-time story with no Share, and a month with no send offered it too; since then a month with no send
+has no recap, so month `Recap Played` counts drop from that date. Every bundle's `soFar` story now holds the month's own
+sends, but bundles from before #8784 still word it "so far" and offer no Share, so `Recap Shared` with `soFar` comes only
+from newer bundles.
 Break both down by `period` to read the month and year stories apart. Events sent before the year
 story shipped have no `period`; they are all months.
 
