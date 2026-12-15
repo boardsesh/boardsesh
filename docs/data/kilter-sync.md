@@ -135,6 +135,15 @@ The reason this isn't a plain `onConflictDoUpdate(target: kilterId)` is that Pos
 
 `REMOVE` ops **soft-detach** the matching row keyed on `(user_id, kilter_id)`: `kilter_id`, `kilter_type`, `kilter_synced_at`, and `kilter_sync_error` all get nulled, but the tick itself stays. PowerSync re-delivers full snapshots on reconnect or schema migration as `REMOVE` before `PUT` for every row — a hard delete here would wipe Boardsesh-side state (status promoted attempt→send, party-session links, computed fields) milliseconds before the row is re-inserted via the natural-key adoption path. The kilter*id gets re-stamped on the subsequent PUT. For a \_real* Kilter-side delete the row stays detached and visible in Boardsesh, which is the safer default until we have a separate "user explicitly deleted on Kilter" signal we can trust.
 
+### Local logbook deletions
+
+After deduplication, each flush skips PUTs matching this climber's
+[deleted log IDs](ascents-and-attempts.md#deleting-an-entry-from-a-connected-board)
+before either lookup. REMOVEs still detach their matching rows. The detach
+saves the old log UUID in `kilter_detached_id` until re-adoption. That lets a
+delete between flushes remember the right log. If another tick already holds
+the live ID, deleting the detached copy leaves that live entry alone.
+
 ### Why `board_climb_ratings` is its own table
 
 Kilter exposes ratings as a first-class resource, separate from logs, with their own UUID (`climb_rating_uuid`). The 2.10.1 package contains a `/api/v2/climb-rating/` URL, but its write contract remains unchecked. We need a stable home for both pulled and pushed rows, with surrogate keys (`kilter_id` and `aurora_id`) that are **partial-unique on NOT NULL** so a Boardsesh-originated rating can later be adopted by either backend without colliding with other not-yet-synced rows.

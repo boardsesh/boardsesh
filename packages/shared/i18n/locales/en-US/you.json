@@ -112,6 +112,7 @@
       "deleteAllTitle": "Delete {{count}} entries",
       "deleteConfirm": "This removes the logged ascent and can't be undone.",
       "deleteAllConfirm": "This removes all {{count}} logged entries for this day and can't be undone.",
+      "deleteAllConfirmBoardApp": "This deletes all {{count}} entries for this day from Boardsesh. Any copies in {{boardName}} stay there.",
       "saveError": "Couldn't save your changes. Try again.",
       "deleteError": "Couldn't delete the ascent. Try again.",
       "tries_one": "{{count}} try",

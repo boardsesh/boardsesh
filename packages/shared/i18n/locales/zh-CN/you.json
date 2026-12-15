@@ -112,6 +112,7 @@
       "deleteAllTitle": "删除 {{count}} 条记录",
       "deleteConfirm": "将移除此完攀记录，无法撤销。",
       "deleteAllConfirm": "将移除当天全部 {{count}} 条记录，无法撤销。",
+      "deleteAllConfirmBoardApp": "将从 Boardsesh 删除当天全部 {{count}} 条攀爬记录。{{boardName}} 中的记录会保留。",
       "saveError": "无法保存更改，请重试。",
       "deleteError": "无法删除完攀记录，请重试。",
       "tries_one": "{{count}} 次尝试",

@@ -210,7 +210,7 @@
       "unlink": "Scollega",
       "unlinkConfirm": {
         "title": "Rimuovi collegamento all'account",
-        "description": "Vuoi davvero scollegare il tuo account {{boardName}}?",
+        "description": "Vuoi scollegare il tuo account {{boardName}}? Se lo ricolleghi, le salite e le playlist che hai eliminato da Boardsesh potrebbero riapparire.",
         "ok": "Sì, scollega"
       },
       "syncNow": "Sincronizza ora"

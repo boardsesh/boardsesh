@@ -112,6 +112,7 @@
       "deleteAllTitle": "Eliminar {{count}} registros",
       "deleteConfirm": "Esto elimina el ascenso registrado y no se puede deshacer.",
       "deleteAllConfirm": "Esto elimina los {{count}} registros de este día y no se puede deshacer.",
+      "deleteAllConfirmBoardApp": "Esto elimina los {{count}} registros de este día de Boardsesh. Los que también tengas en {{boardName}} seguirán allí.",
       "saveError": "No se pudieron guardar los cambios. Inténtalo de nuevo.",
       "deleteError": "No se pudo eliminar el ascenso. Inténtalo de nuevo.",
       "tries_one": "{{count}} intento",

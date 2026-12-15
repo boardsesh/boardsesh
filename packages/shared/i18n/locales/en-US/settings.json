@@ -210,7 +210,7 @@
       "unlink": "Unlink",
       "unlinkConfirm": {
         "title": "Remove account link",
-        "description": "Are you sure you want to unlink your {{boardName}} account?",
+        "description": "Unlink your {{boardName}} account? If you reconnect, logbook entries and playlists you deleted in Boardsesh may come back.",
         "ok": "Yes, unlink"
       },
       "syncNow": "Sync now"

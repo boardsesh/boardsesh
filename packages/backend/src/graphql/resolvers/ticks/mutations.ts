@@ -43,6 +43,7 @@ import { canAttributeTickToBoard } from '@boardsesh/board-config';
 import { findTickClimb, tickBoardFitsClimb } from './board-options';
 import { reconcileInferredSessions } from '../../../services/inferred-sessions/reconcile';
 import { parseClimbedAt } from '../../../services/inferred-sessions/timestamps';
+import { rememberDeletedLogs } from '../../../services/deleted-upstream-ticks';
 import { tickReportingTime } from '../../../services/reporting-time';
 import { publishSessionWallChangedByTick } from '../../../services/session-wall-refresh';
 import {
@@ -997,10 +998,7 @@ function distinctTickBoards(ticks: dbSchema.BoardseshTick[]): Array<{ boardId: n
 }
 
 export const tickMutations = {
-  /**
-   * Delete a tick (climb attempt/ascent) for the authenticated user.
-   * Only the owner can delete their own ticks.
-   */
+  /** Delete the owner's logical ascent and remember its upstream IDs atomically. */
   deleteTick: async (_: unknown, { uuid }: { uuid: string }, ctx: ConnectionContext): Promise<boolean> => {
     requireAuthenticated(ctx);
     const userId = ctx.userId!;
@@ -1008,6 +1006,7 @@ export const tickMutations = {
     const mutationResult = await db.transaction(async (tx) => {
       await acquireUserTickMutationLock(tx, userId);
       const affectedTicks = await selectTickMutationGroupForUpdate(tx, uuid, userId, 'delete');
+      await rememberDeletedLogs(tx, userId, affectedTicks);
       const affectedUuids = affectedTicks.map((tick) => tick.uuid);
 
       // Collect comment IDs across the logical ascent so their notifications
