@@ -27,6 +27,7 @@ export type BackfillCounts = {
   excludedUpdates: number;
   excludedCatalogueGrades: number;
   excludedKilterCopies: number;
+  restoredMoonAttempts: number;
 };
 
 export type BackfillOptions = {
@@ -94,17 +95,47 @@ function candidates(userIds: SQL): SQL {
         ON r.user_id = t.user_id AND r.board_type = t.board_type
         AND r.climb_uuid = COALESCE(a.canonical_uuid, t.climb_uuid) AND r.angle = t.angle
     ),
+    legacy_moon AS (
+      SELECT id, user_id, board_climb_ratings.board_type, COALESCE(a.canonical_uuid, climb_uuid) AS climb_uuid,
+        climb_uuid AS source_uuid, angle, rating, created_at
+      FROM board_climb_ratings
+      LEFT JOIN board_climb_aliases AS a ON a.board_type = board_climb_ratings.board_type AND a.alias_uuid = climb_uuid
+      CROSS JOIN cutoff c
+      -- Legacy created_at is the source day at neutral noon. Compare at midnight.
+      WHERE user_id IN (${userIds}) AND ${hasLegacyMoonRating} AND rating_origin IS NULL
+        AND date_trunc('day', created_at) <= c.date
+        -- Retired IDs stay unclocked. Never replay them over later edits or
+        -- pick a different attempt after one of two same-day attempts was deleted.
+        AND (c.loaded OR user_id <= c.through_user) IS NOT TRUE
+    ),
+    -- A legacy rating records a day, not an entry ID. Count all imported
+    -- attempts before filtering on receipts, claims or existing stars. The match must
+    -- be unique in both directions, including across retired climb aliases.
+    moon_matches AS (
+      SELECT r.id AS rating_id, t.id AS tick_id, t.quality, r.rating, t.uuid, m.account_id, m.entry_id, m.user_id,
+        count(*) OVER (PARTITION BY r.id) AS attempts, count(*) OVER (PARTITION BY t.id) AS ratings
+      FROM legacy_moon r
+      JOIN boardsesh_ticks t ON t.user_id = r.user_id AND t.board_type = r.board_type AND t.angle = r.angle
+        AND t.status = 'attempt' AND t.origin = 'moonboard_import' AND t.climbed_at::date = r.created_at::date
+        AND t.created_at <= (SELECT date FROM cutoff)
+      LEFT JOIN moonboard_logbook_entries m ON m.tick_uuid = t.uuid AND m.user_id = t.user_id
+      LEFT JOIN board_climb_aliases a ON a.board_type = t.board_type AND a.alias_uuid = t.climb_uuid
+      WHERE COALESCE(a.canonical_uuid, t.climb_uuid) = r.climb_uuid
+    ),
+    missing_attempt_stars AS (
+      SELECT rating_id, tick_id, uuid, rating FROM moon_matches
+      WHERE attempts = 1 AND ratings = 1 AND quality IS NULL AND entry_id IS NOT NULL
+        AND uuid = uuid_generate_v5(uuid_ns_url(), array_to_json(
+          ARRAY['moonboard-logbook', user_id, account_id, entry_id]
+        )::text)::text
+    ),
     history AS (
       SELECT user_id, board_type, climb_uuid, angle, rating, difficulty, status, board_id, origin, decided_at, uuid, provider_id
       FROM tick_history
       UNION ALL
-      SELECT user_id, board_climb_ratings.board_type, COALESCE(a.canonical_uuid, climb_uuid), angle,
-        rating, NULL, NULL, NULL, 'moonboard_import', date_trunc('day', created_at) AT TIME ZONE 'UTC', climb_uuid, NULL
-      FROM board_climb_ratings
-      LEFT JOIN board_climb_aliases AS a ON a.board_type = board_climb_ratings.board_type AND a.alias_uuid = climb_uuid
-      -- Legacy created_at is the source day at neutral noon, not ingestion
-      -- time. Apply the cutoff only to the normalized date in verified.
-      WHERE user_id IN (${userIds}) AND ${hasLegacyMoonRating}
+      SELECT r.user_id, r.board_type, r.climb_uuid, r.angle, r.rating, NULL, NULL, NULL, 'moonboard_import',
+        date_trunc('day', r.created_at) AT TIME ZONE 'UTC', COALESCE(m.uuid, r.source_uuid), NULL
+      FROM legacy_moon r LEFT JOIN missing_attempt_stars m ON m.rating_id = r.id
       UNION ALL
       SELECT user_id, board_climb_ratings.board_type, COALESCE(a.canonical_uuid, climb_uuid), angle,
         CASE WHEN rating_updated_at IS NULL THEN rating END,
@@ -150,6 +181,12 @@ function batchStatement(accounts: string[], apply: boolean): SQL {
   const assignments = conflictSetEntries(boardClimbRatings, set).map(
     ({ column, value }) => sql`${sql.identifier(column.name)} = ${value}`,
   );
+  // Both writes read the same pre-merge snapshot. A newer current opinion
+  // can therefore win without erasing the stars attached to the old attempt.
+  const restored = apply
+    ? sql`UPDATE boardsesh_ticks t SET quality = m.rating, updated_at = clock_timestamp() AT TIME ZONE 'UTC'
+        FROM missing_attempt_stars m WHERE t.id = m.tick_id AND t.quality IS NULL RETURNING 1`
+    : sql`SELECT 1 FROM missing_attempt_stars`;
   const changed = apply
     ? sql`INSERT INTO board_climb_ratings (
           user_id, board_type, climb_uuid, angle, rating, rating_origin, rating_updated_at,
@@ -173,6 +210,7 @@ function batchStatement(accounts: string[], apply: boolean): SQL {
       FROM candidates AS excluded
       LEFT JOIN board_climb_ratings USING (user_id, board_type, climb_uuid, angle)
     ),
+    restored AS (${restored}),
     changes AS (${changed})
     SELECT COUNT(*)::int AS keys, COUNT(stars)::int AS "historicalStars", COUNT(grade)::int AS "historicalGrades",
       COUNT(next_stars)::int AS "projectedStars", COUNT(next_grade)::int AS "projectedGrades",
@@ -181,6 +219,7 @@ function batchStatement(accounts: string[], apply: boolean): SQL {
         AND origin = 'moonboard_import') AS "excludedCatalogueGrades",
       (SELECT COUNT(*)::int FROM tick_history WHERE raw_grade IS NOT NULL AND difficulty IS NULL
         AND origin <> 'moonboard_import') AS "excludedKilterCopies",
+      (SELECT COUNT(*)::int FROM restored) AS "restoredMoonAttempts",
       (SELECT COUNT(*)::int FROM changes) AS changes
     FROM projection`;
 }
@@ -290,6 +329,7 @@ export async function backfillClimbOpinions(db: JobDatabase, options: BackfillOp
     excludedUpdates: 0,
     excludedCatalogueGrades: 0,
     excludedKilterCopies: 0,
+    restoredMoonAttempts: 0,
   };
   for (;;) {
     const batches = await planPage(db, after, batchSize);
@@ -332,6 +372,7 @@ export async function backfillClimbOpinions(db: JobDatabase, options: BackfillOp
       counts.excludedUpdates += batch.excludedUpdates;
       counts.excludedCatalogueGrades += batch.excludedCatalogueGrades;
       counts.excludedKilterCopies += batch.excludedKilterCopies;
+      counts.restoredMoonAttempts += batch.restoredMoonAttempts;
       after = last;
       if (apply) {
         checkpoint?.(after, { ...counts });

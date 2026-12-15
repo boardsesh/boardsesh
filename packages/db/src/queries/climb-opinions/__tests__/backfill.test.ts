@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { eq, sql } from 'drizzle-orm';
 import { v5 as uuidv5 } from 'uuid';
 import type { JobDatabase } from '../../../jobs/types';
+import { boardseshTicks } from '../../../schema/app/ascents';
 import { boardClimbRatings as opinions } from '../../../schema/boards/unified';
 import { gradeBaselineProtected, protectGradeBaseline, recordGradeGuardSeen } from '../../climb-opinion-rollout';
 import { backfillClimbOpinions } from '../backfill';
@@ -57,6 +58,7 @@ void test('preview matches independent winners, including attempts, aliases, bac
       changes: 2,
       excludedUpdates: 0,
       excludedKilterCopies: 0,
+      restoredMoonAttempts: 0,
       excludedCatalogueGrades: 0,
       historicalStars: 2,
       historicalGrades: 1,
@@ -345,3 +347,99 @@ void test('standalone MoonBoard stars compete at UTC midnight, ignoring unverifi
     assert.equal((await backfillClimbOpinions(tx, { apply: true })).changes, 0);
   });
 });
+
+void test('restores only an identifiable legacy MoonBoard attempt before replacing its vote', local, async () => {
+  await withHistory(async (tx) => {
+    const attempts = [
+      'one',
+      'unrated',
+      'ambiguous',
+      'ambiguous',
+      'has-stars',
+      'missing',
+      'late',
+      'claimed',
+      'partial',
+      'partial',
+    ];
+    await tx.execute(sql`INSERT INTO board_climb_aliases VALUES ('moonboard','old','one')`);
+    await tx.execute(sql`INSERT INTO board_climb_ratings(board_type,climb_uuid,angle,user_id,rating,created_at)
+      SELECT 'moonboard', name, 40, 'climber', 4, timestamp '2025-01-03 12:00'
+      FROM unnest(ARRAY['one','ambiguous','has-stars','missing','late','claimed','partial']) AS name`);
+    for (const [index, name] of attempts.entries()) {
+      const entry = String(index);
+      const uuid =
+        name === 'claimed'
+          ? 'cc209781-65a1-47ad-b682-d7ead4ee381c'
+          : uuidv5(JSON.stringify(['moonboard-logbook', 'climber', 'account', entry]), uuidv5.URL);
+      await tx.execute(sql`INSERT INTO boardsesh_ticks (uuid, board_type, climb_uuid, quality, origin, climbed_at, created_at)
+        VALUES (${uuid},'moonboard',${name === 'one' ? 'old' : name},${name === 'has-stars' ? 2 : null},
+          'moonboard_import','2025-01-03 12:00',${name === 'late' ? '2025-02-01' : '2025-01-04'})`);
+      if (name !== 'missing' && (name !== 'partial' || index === attempts.indexOf('partial'))) {
+        await tx.execute(sql`INSERT INTO moonboard_logbook_entries VALUES (${uuid},'climber','account',${entry})`);
+      }
+    }
+    await tx.execute(sql`INSERT INTO boardsesh_ticks (uuid,board_type,climb_uuid,quality,status,origin,climbed_at)
+      VALUES ('same-day','moonboard','unrated',5,'send','moonboard_import','2025-01-03 12:00'),
+             ('newer','moonboard','one',3,'send','native','2025-01-05')`);
+    await protectGradeBaseline(tx);
+    await tx.execute(sql`UPDATE board_shared_syncs SET last_synchronized_at='2025-01-10T00:00:00Z'
+      WHERE table_name='__local_climb_opinion_baseline__'`);
+    const history = async () => {
+      const attempts = await tx
+        .select({ quality: boardseshTicks.quality })
+        .from(boardseshTicks)
+        .where(eq(boardseshTicks.status, 'attempt'))
+        .orderBy(boardseshTicks.id);
+      return attempts.map((tick) => tick.quality);
+    };
+    const preview = await backfillClimbOpinions(tx, { apply: false });
+    assert.deepEqual(await history(), [null, null, null, null, 2, null, null, null, null, null]);
+    const applied = await backfillClimbOpinions(tx, { apply: true });
+    assert.deepEqual(await history(), [4, null, null, null, 2, null, null, null, null, null]);
+    assert.equal(preview.restoredMoonAttempts, 1);
+    assert.equal(applied.restoredMoonAttempts, 1);
+    const [vote] = await tx.select().from(opinions).where(eq(opinions.climbUuid, 'one'));
+    assert.equal(vote.rating, 3);
+    assert.equal(vote.ratingOrigin, 'native');
+    assert.equal((await backfillClimbOpinions(tx, { apply: true })).restoredMoonAttempts, 0);
+    assert.deepEqual(await history(), [4, null, null, null, 2, null, null, null, null, null]);
+  });
+});
+
+void test(
+  'a legacy rating on a retired ID uses the matched attempt for ties and cannot undo a clear',
+  local,
+  async () => {
+    await withHistory(async (tx) => {
+      const attempt = uuidv5(JSON.stringify(['moonboard-logbook', 'climber', 'account', '1']), uuidv5.URL);
+      const send = '00000000-0000-5000-a000-000000000001';
+      const retired = '00000000-0000-5000-a000-000000000000';
+      await tx.execute(sql`INSERT INTO board_climb_aliases VALUES ('moonboard', ${retired}, 'problem')`);
+      await tx.execute(sql`INSERT INTO board_climb_ratings(board_type,climb_uuid,angle,user_id,rating,created_at)
+      VALUES ('moonboard',${retired},40,'climber',4,'2025-01-03 12:00')`);
+      await tx.execute(sql`INSERT INTO boardsesh_ticks (uuid, board_type, status, quality, origin, climbed_at)
+      VALUES (${attempt},'moonboard','attempt',NULL,'moonboard_import','2025-01-03 12:00'),
+             (${send},'moonboard','send',2,'moonboard_import','2025-01-03 12:00')`);
+      await tx.execute(sql`INSERT INTO moonboard_logbook_entries VALUES (${attempt},'climber','account','1')`);
+      await protectGradeBaseline(tx);
+      const readAttempt = async () =>
+        (
+          await tx
+            .select({ quality: boardseshTicks.quality })
+            .from(boardseshTicks)
+            .where(eq(boardseshTicks.uuid, attempt))
+        )[0].quality;
+      assert.equal((await backfillClimbOpinions(tx, { apply: true })).restoredMoonAttempts, 1);
+      assert.equal(await readAttempt(), 4);
+      const [vote] = await tx.select().from(opinions).where(eq(opinions.climbUuid, 'problem'));
+      assert.equal(vote.rating, 4);
+      await tx.execute(sql`UPDATE boardsesh_ticks SET quality=NULL,updated_at=clock_timestamp() WHERE uuid=${attempt}`);
+      await upsertClimbOpinion(tx, { ...key, boardType: 'moonboard', rating: null });
+      assert.equal((await backfillClimbOpinions(tx, { apply: true })).restoredMoonAttempts, 0);
+      assert.equal(await readAttempt(), null);
+      const [cleared] = await tx.select().from(opinions).where(eq(opinions.climbUuid, 'problem'));
+      assert.equal(cleared.rating, null);
+    });
+  },
+);
