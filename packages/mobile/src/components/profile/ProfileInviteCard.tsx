@@ -23,8 +23,8 @@ const ICON_TILE = 40;
 const CLOSE_DISC = 28;
 
 /**
- * An in-flow invitation on your own Profile: an icon tile, a title and a line, one button, and a
- * close in the corner. Sits in the list with the cards around it, never as a banner over them.
+ * An in-flow invitation on your own Profile: an icon tile, a title and a line, one button on the
+ * trailing edge, and a close in the corner. Sits in the list with the cards around it, never as a banner over them.
  */
 export const ProfileInviteCard = memo(function ProfileInviteCard({
   icon,
@@ -86,7 +86,8 @@ const styles = StyleSheet.create({
   text: { flex: 1, minWidth: 0, gap: spacing[1] },
   // Leave room for the close button, which sits in the corner.
   title: { paddingRight: spacing[4] },
-  action: { alignSelf: 'flex-start', marginTop: spacing[2] },
+  // On the trailing edge, nearest the thumb; `flex-end` follows the reading direction.
+  action: { alignSelf: 'flex-end', marginTop: spacing[2] },
   closeTarget: {
     position: 'absolute',
     top: spacing[1],
