@@ -437,7 +437,6 @@
         "boardA11y": "{{board}}: {{sends}}",
         "topClimbsTitle": "Migliori ripetizioni del {{year}}",
         "promoTitle": "Il tuo {{year}} sul pannello",
-        "promoBody": "{{sends}} in {{days}}, mese per mese.",
         "promoAction": "Guarda il tuo anno",
         "thinTitle": "Il tuo {{year}} qui sembra un po' scarno",
         "emptyTitle": "Il tuo {{year}} non è ancora qui",
@@ -461,6 +460,25 @@
         "anglesTitle": "Inclinazioni",
         "anglesHeadline": "Ripetizioni per inclinazione del pannello",
         "angleRowA11y": "{{angle}} gradi, {{sends}}"
+      },
+      "benchmarks": {
+        "titleBenchmark": "Benchmark",
+        "titleVerified": "Verificati",
+        "headlineBenchmark": "{{done}} su {{total}} blocchi benchmark {{grade}}",
+        "headlineVerified": "{{done}} su {{total}} blocchi verificati {{grade}}",
+        "completeBenchmark": "Tutti i blocchi benchmark {{grade}} chiusi",
+        "completeVerified": "Tutti i blocchi verificati {{grade}} chiusi",
+        "overallBenchmark": "{{done}} su {{total}} blocchi benchmark",
+        "overallVerified": "{{done}} su {{total}} blocchi verificati",
+        "subline": "{{overall}}\n{{setup}}",
+        "fraction": "{{done}}/{{total}}",
+        "rowA11y": "{{grade}}: {{done}} su {{total}}",
+        "rowA11yComplete": "{{grade}}: {{done}} su {{total}}, completato",
+        "setupA11y": "Configurazione del pannello: {{setup}}",
+        "emptyTitle": "Ancora nessun blocco benchmark chiuso",
+        "emptyBody": "Chiudi un blocco benchmark a questa inclinazione e conterà qui.",
+        "emptyTitleVerified": "Ancora nessun blocco verificato chiuso",
+        "emptyBodyVerified": "Chiudi un blocco verificato a questa inclinazione e conterà qui."
       },
       "months": {
         "title": "Mese per mese",

@@ -16,9 +16,14 @@ import { scopedRouter as router } from '../src/lib/routing/scoped-navigation';
  * own pull-down closes it, so the stack's swipe gesture is off (rule 3: the page takes taps and
  * a hold). It plays only your own recap: any other param is ignored, a `userId` naming
  * someone else closes it, and so does a `year` that is not one from 2000 to this one.
+ * `?source=push` (the year recap push) only tags its `Recap Played` and plays every board.
  */
 function ProfileRecapScreen() {
-  const { userId, year } = useLocalSearchParams<{ userId?: string | string[]; year?: string | string[] }>();
+  const { userId, year, source } = useLocalSearchParams<{
+    userId?: string | string[];
+    year?: string | string[];
+    source?: string | string[];
+  }>();
   const close = useCallback(() => {
     if (router.canGoBack()) {
       router.back();
@@ -28,7 +33,12 @@ function ProfileRecapScreen() {
   }, []);
   return (
     <View style={styles.backing}>
-      <ProfileRecapPlayer onClose={close} linkUserId={singleParam(userId)} linkYear={singleParam(year)} />
+      <ProfileRecapPlayer
+        onClose={close}
+        linkUserId={singleParam(userId)}
+        linkYear={singleParam(year)}
+        source={singleParam(source) === 'push' ? 'push' : null}
+      />
     </View>
   );
 }

@@ -110,6 +110,8 @@ export {
   type BenchmarkSetupRef,
 } from './benchmark-catalogue';
 export {
+  benchmarkFocusIndex,
+  benchmarkGradeWindow,
   benchmarkTotals,
   closestBenchmarkGrade,
   mergeBenchmarkGradeRows,

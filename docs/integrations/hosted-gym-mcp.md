@@ -209,7 +209,24 @@ A typical repair follows this order:
 4. Explicitly correct location visibility if the operator wants that change.
 5. Inspect again, then merge the matching board UUIDs into the chosen survivor.
 
-The initial board-merge contract supports public, listed catalogue boards. Spray
+For a controller claim, run `inspect_gym_duplicates` on one active public gym.
+Review `unlinkedBoardCandidates` separately from its own boards. These are
+public, listed copies without a gym or saved location that match one gym wall's
+type, layout, size, normalized hold sets and controller. The gym wall needs a
+saved serial or matching observations from at least two accounts on that wall
+and setup with no conflicting observation. A search above 1,000 observations
+or 100 potential copies returns `unlinkedCandidatesIncomplete=true` and no
+candidates. That result requires further investigation.
+
+Check the gym operator's evidence independently. A shared serial can describe
+multiple walls. Send only confirmed copies in `duplicateBoardUuids` with the
+indicated `canonicalBoardUuid`. The candidate hashes are specific to that
+survivor. The write checks the controller and the unique match again under
+lock. It moves history directly, keeps the gym board's name and owner, and
+fills in its missing serial after retiring the copies. The copies never gain
+gym membership. Keep serials and private evidence out of the moderation reason.
+
+The board-merge contract supports public, listed catalogue boards. Spray
 walls, restricted policies, explicit access grants, active share links, existing
 physical reporting groups and conflicting grade collections require their own
 review and return a conflict rather than silently changing access or settings.

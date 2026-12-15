@@ -98,7 +98,10 @@ const LABEL_WIDTHS: Record<string, number> = {
   'Not now': 82,
   'Mein MoonBoard-Routenbuch importieren': 268,
   'Jetzt nicht': 96,
+  'Play your year': 108,
 };
+/** A leading line's own width on one line, and its height. */
+const LINE_HEIGHT = 20;
 
 const bring: CardAction = { title: 'Bring my Kilter logbook', onPress: () => {}, testID: 'bring' };
 const notNow: CardAction = { title: 'Not now', variant: 'text', onPress: () => {}, testID: 'not-now' };
@@ -108,6 +111,9 @@ function layOut(root: Element, direction: 'ltr' | 'rtl' = 'ltr') {
     root,
     CARD_WIDTH,
     (element) => {
+      if (element.tagName === 'P') {
+        return { width: Number(element.getAttribute('data-width')), height: LINE_HEIGHT };
+      }
       if (element.tagName !== 'BUTTON') {
         return null;
       }
@@ -274,6 +280,98 @@ describe('CardActionRow', () => {
     fireEvent.click(getByTestId('not-now'));
     expect(onBring).toHaveBeenCalledTimes(1);
     expect(onNotNow).toHaveBeenCalledTimes(1);
+  });
+
+  describe('with a leading line', () => {
+    const play: CardAction = { title: 'Play your year', size: 'small', onPress: () => {}, testID: 'play' };
+    /** A line of copy the suite sizes: `width` is its own width on one line. */
+    const line = (text: string, width: number) =>
+      createElement('p', { 'data-testid': 'line', 'data-width': width }, text);
+
+    /** The row reports the card's width, the line its own and the button its label's. */
+    function measureLeading(row: HTMLElement, lineWidth: number) {
+      measureRow(row, CARD_WIDTH);
+      const wrapper = row.querySelector('p')?.parentElement;
+      if (wrapper && wrapper !== row) {
+        fireLayout(wrapper, lineWidth);
+      }
+    }
+
+    it('shares the row with a short line: the line leading, the button trailing, the row the line’s height', () => {
+      const { getByTestId } = render(
+        <CardActionRow primary={play} leading={line('174 sends · 52 days', 140)} leadingKey="a" testID="row" />,
+      );
+      const row = getByTestId('row');
+      measureLeading(row, 140);
+      expect(styleOf(row)).toMatchObject({ flexDirection: 'row', justifyContent: 'space-between' });
+      const layout = layOut(row);
+      const lineBox = layout.boxOf(getByTestId('line'));
+      const slot = layout.boxOf(getByTestId('play').parentElement as Element);
+      expect(lineBox.left).toBe(0);
+      expect(slot.right).toBe(CARD_WIDTH);
+      // iOS: the 44pt target hangs 8pt past a 28pt row, around a capsule about 26pt tall.
+      expect(layout.boxOf(row).height).toBe(28);
+      expect(slot.top).toBe(-8);
+      expect(lineBox.top).toBe(4);
+      layout.free();
+    });
+
+    it('puts the line above the button when the two don’t fit side by side', () => {
+      const { getByTestId } = render(
+        <CardActionRow primary={play} leading={line('A much longer line of copy', 260)} leadingKey="b" testID="row" />,
+      );
+      const row = getByTestId('row');
+      // 260 + 12 + 108 = 380 points on a 329-point card.
+      measureLeading(row, 260);
+      expect(styleOf(row)).toMatchObject({ flexDirection: 'column', gap: 12 });
+      const layout = layOut(row);
+      const lineBox = layout.boxOf(getByTestId('line'));
+      const slot = layout.boxOf(getByTestId('play').parentElement as Element);
+      // 12pt to the target, less the 8pt it hangs: about 13pt to the drawn capsule.
+      expect(slot.top).toBe(lineBox.bottom + 12 - 8);
+      expect(slot.right).toBe(CARD_WIDTH);
+      expect(layout.boxOf(row).bottom).toBe(slot.bottom - 8);
+      layout.free();
+    });
+
+    it('measures a new line again', () => {
+      const { getByTestId, rerender } = render(
+        <CardActionRow primary={play} leading={line('A much longer line of copy', 260)} leadingKey="b" testID="row" />,
+      );
+      measureLeading(getByTestId('row'), 260);
+      expect(styleOf(getByTestId('row'))).toMatchObject({ flexDirection: 'column' });
+      rerender(<CardActionRow primary={play} leading={line('Short', 60)} leadingKey="c" testID="row" />);
+      expect(styleOf(getByTestId('row'))).toMatchObject({ flexDirection: 'row' });
+    });
+
+    it('stacks at a large text size, the line above a full-width button', () => {
+      ctrl.fontScale = 1.35;
+      const { getByTestId } = render(
+        <CardActionRow primary={play} leading={line('174 sends · 52 days', 140)} leadingKey="a" testID="row" />,
+      );
+      expect(styleOf(getByTestId('row'))).toMatchObject({ flexDirection: 'column' });
+      expect(styleOf(getByTestId('play'))).toEqual({ alignSelf: 'stretch' });
+    });
+
+    it('hangs 4dp on Android, nothing in the browser, and nothing for a larger button', () => {
+      const overhangOf = (row: HTMLElement) =>
+        styleOf(row.querySelector('button')?.parentElement?.parentElement as Element);
+      ctrl.os = 'android';
+      const android = render(<CardActionRow primary={play} leading={line('Short', 60)} testID="row" />);
+      expect(overhangOf(android.getByTestId('row'))).toMatchObject({ marginVertical: -4 });
+      android.unmount();
+
+      ctrl.os = 'web';
+      const web = render(<CardActionRow primary={play} leading={line('Short', 60)} testID="row" />);
+      expect(overhangOf(web.getByTestId('row'))).toMatchObject({ marginVertical: 0 });
+      web.unmount();
+
+      ctrl.os = 'ios';
+      const medium = render(
+        <CardActionRow primary={{ ...play, size: 'medium' }} leading={line('Short', 60)} testID="row" />,
+      );
+      expect(overhangOf(medium.getByTestId('row'))).toMatchObject({ marginVertical: 0 });
+    });
   });
 
   it('lifts the browser’s 40px button to a 44pt target, and leaves native to its own floor', () => {

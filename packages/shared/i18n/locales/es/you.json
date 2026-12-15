@@ -437,7 +437,6 @@
         "boardA11y": "{{board}}: {{sends}}",
         "topClimbsTitle": "Mejores encadenes de {{year}}",
         "promoTitle": "Tu {{year}} en el plafón",
-        "promoBody": "{{sends}} en {{days}}, mes a mes.",
         "promoAction": "Reproduce tu año",
         "thinTitle": "Tu {{year}} se ve corto por aquí",
         "emptyTitle": "Tu {{year}} aún no está aquí",
@@ -461,6 +460,25 @@
         "anglesTitle": "Ángulos",
         "anglesHeadline": "Encadenes por ángulo del plafón",
         "angleRowA11y": "{{angle}} grados, {{sends}}"
+      },
+      "benchmarks": {
+        "titleBenchmark": "Benchmarks",
+        "titleVerified": "Verificados",
+        "headlineBenchmark": "{{done}} de {{total}} bloques benchmark de {{grade}}",
+        "headlineVerified": "{{done}} de {{total}} bloques verificados de {{grade}}",
+        "completeBenchmark": "Todos los bloques benchmark de {{grade}} encadenados",
+        "completeVerified": "Todos los bloques verificados de {{grade}} encadenados",
+        "overallBenchmark": "{{done}} de {{total}} bloques benchmark",
+        "overallVerified": "{{done}} de {{total}} bloques verificados",
+        "subline": "{{overall}}\n{{setup}}",
+        "fraction": "{{done}}/{{total}}",
+        "rowA11y": "{{grade}}: {{done}} de {{total}}",
+        "rowA11yComplete": "{{grade}}: {{done}} de {{total}}, completo",
+        "setupA11y": "Configuración del plafón: {{setup}}",
+        "emptyTitle": "Aún no hay bloques benchmark encadenados",
+        "emptyBody": "Encadena un bloque benchmark en este ángulo y contará aquí.",
+        "emptyTitleVerified": "Aún no hay bloques verificados encadenados",
+        "emptyBodyVerified": "Encadena un bloque verificado en este ángulo y contará aquí."
       },
       "months": {
         "title": "Mes a mes",

@@ -437,7 +437,6 @@
         "boardA11y": "{{board}}: {{sends}}",
         "topClimbsTitle": "Top sends of {{year}}",
         "promoTitle": "Your {{year}} on the wall",
-        "promoBody": "{{sends}} over {{days}}, month by month.",
         "promoAction": "Play your year",
         "thinTitle": "Your {{year}} looks thin here",
         "emptyTitle": "Your {{year}} isn't here yet",
@@ -461,6 +460,25 @@
         "anglesTitle": "Angles",
         "anglesHeadline": "Sends by wall angle",
         "angleRowA11y": "{{angle}} degrees, {{sends}}"
+      },
+      "benchmarks": {
+        "titleBenchmark": "Benchmarks",
+        "titleVerified": "Verified",
+        "headlineBenchmark": "{{done}} of {{total}} {{grade}} benchmarks",
+        "headlineVerified": "{{done}} of {{total}} {{grade}} Verified climbs",
+        "completeBenchmark": "Every {{grade}} benchmark sent",
+        "completeVerified": "Every {{grade}} Verified climb sent",
+        "overallBenchmark": "{{done}} of {{total}} benchmarks",
+        "overallVerified": "{{done}} of {{total}} Verified climbs",
+        "subline": "{{overall}}\n{{setup}}",
+        "fraction": "{{done}}/{{total}}",
+        "rowA11y": "{{grade}}: {{done}} of {{total}}",
+        "rowA11yComplete": "{{grade}}: {{done}} of {{total}}, complete",
+        "setupA11y": "Board setup: {{setup}}",
+        "emptyTitle": "No benchmarks sent yet",
+        "emptyBody": "Send a benchmark at this angle and it counts here.",
+        "emptyTitleVerified": "No Verified climbs sent yet",
+        "emptyBodyVerified": "Send a Verified climb at this angle and it counts here."
       },
       "months": {
         "title": "Month by month",

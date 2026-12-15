@@ -437,7 +437,6 @@
         "boardA11y": "{{board}} : {{sends}}",
         "topClimbsTitle": "Meilleures croix de {{year}}",
         "promoTitle": "Ton {{year}} sur le mur",
-        "promoBody": "{{sends}} en {{days}}, mois par mois.",
         "promoAction": "Revois ton année",
         "thinTitle": "Ton {{year}} paraît mince ici",
         "emptyTitle": "Ton {{year}} n'est pas encore là",
@@ -461,6 +460,25 @@
         "anglesTitle": "Angles",
         "anglesHeadline": "Croix par angle du board",
         "angleRowA11y": "{{angle}} degrés, {{sends}}"
+      },
+      "benchmarks": {
+        "titleBenchmark": "Benchmarks",
+        "titleVerified": "Vérifiés",
+        "headlineBenchmark": "{{done}} sur {{total}} blocs benchmark {{grade}}",
+        "headlineVerified": "{{done}} sur {{total}} blocs vérifiés {{grade}}",
+        "completeBenchmark": "Tous les blocs benchmark {{grade}} enchaînés",
+        "completeVerified": "Tous les blocs vérifiés {{grade}} enchaînés",
+        "overallBenchmark": "{{done}} sur {{total}} blocs benchmark",
+        "overallVerified": "{{done}} sur {{total}} blocs vérifiés",
+        "subline": "{{overall}}\n{{setup}}",
+        "fraction": "{{done}}/{{total}}",
+        "rowA11y": "{{grade}} : {{done}} sur {{total}}",
+        "rowA11yComplete": "{{grade}} : {{done}} sur {{total}}, terminé",
+        "setupA11y": "Réglage de la board : {{setup}}",
+        "emptyTitle": "Aucun bloc benchmark enchaîné pour l'instant",
+        "emptyBody": "Enchaîne un bloc benchmark à cet angle et il comptera ici.",
+        "emptyTitleVerified": "Aucun bloc vérifié enchaîné pour l'instant",
+        "emptyBodyVerified": "Enchaîne un bloc vérifié à cet angle et il comptera ici."
       },
       "months": {
         "title": "Mois par mois",

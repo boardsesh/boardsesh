@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   onConnected: vi.fn(),
   removeConnected: vi.fn(),
   locale: { language: 'en-US' },
+  flags: { resolved: true, profileSummary: true },
 }));
 const queryClient = { invalidateQueries: mocks.invalidate, getQueryCache: () => ({ findAll: () => [] }) };
 vi.mock('@tanstack/react-query', async (importOriginal) => ({
@@ -35,8 +36,9 @@ vi.mock('../../lib/graphql/ws-client', () => ({
 vi.mock('../device-registration', () => ({ registerNotificationDevice: mocks.register }));
 vi.mock('../handlers', () => ({ setupNotificationHandlers: mocks.setupHandlers }));
 vi.mock('../../providers/feature-flags-provider', () => ({
-  useFeatureFlagsResolved: () => true,
+  useFeatureFlagsResolved: () => mocks.flags.resolved,
   useDirectoryReportsEnabled: () => true,
+  useProfileSummaryEnabled: () => mocks.flags.profileSummary,
 }));
 
 import { useNotificationUpdates } from '../use-notification-updates';
@@ -59,6 +61,8 @@ describe('native notification update bridge', () => {
     vi.useFakeTimers();
     focusManager.setFocused(true);
     mocks.locale.language = 'en-US';
+    mocks.flags.resolved = true;
+    mocks.flags.profileSummary = true;
     mocks.register.mockResolvedValue(undefined);
     mocks.setupHandlers.mockReturnValue(mocks.removeHandlers);
     mocks.listenAppState.mockReturnValue({ remove: mocks.removeAppState });
@@ -99,6 +103,17 @@ describe('native notification update bridge', () => {
       { queryKey: ['bug-reports', 'account'] },
       { queryKey: ['notifications'] },
     ]);
+  });
+
+  // The year recap push waits for the flag bag, then routes on profile-summary.
+  it('hands the handlers profile-summary only once the flags resolve', () => {
+    mocks.flags.resolved = false;
+    const { rerender } = renderHook(() => useNotificationUpdates(true, 'account'));
+    expect(mocks.setupHandlers.mock.calls.at(-1)?.[1]).toMatchObject({ profileSummaryEnabled: undefined });
+    mocks.flags.resolved = true;
+    mocks.flags.profileSummary = false;
+    rerender();
+    expect(mocks.setupHandlers.mock.calls.at(-1)?.[1]).toMatchObject({ profileSummaryEnabled: false });
   });
 
   it('forces refreshed Expo registration on native token rotation without a permission prompt', () => {

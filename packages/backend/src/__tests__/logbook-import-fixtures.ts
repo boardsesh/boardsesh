@@ -105,6 +105,8 @@ export type TickFixture = {
   createdAt?: Date;
   /** Stamped by an Aurora pull or JSON import when it writes the row. */
   auroraSyncedAt?: Date;
+  /** The sync cursor; defaults to the database's now(). */
+  updatedAt?: Date;
 };
 
 export async function insertTicks(userId: string, ticks: readonly TickFixture[]): Promise<void> {
@@ -125,6 +127,7 @@ export async function insertTicks(userId: string, ticks: readonly TickFixture[])
       climbedAt: tick.climbedAt.toISOString(),
       createdAt: (tick.createdAt ?? tick.climbedAt).toISOString(),
       auroraSyncedAt: tick.auroraSyncedAt?.toISOString() ?? null,
+      ...(tick.updatedAt ? { updatedAt: tick.updatedAt.toISOString() } : {}),
     })),
   );
 }

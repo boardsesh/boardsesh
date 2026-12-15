@@ -27,8 +27,12 @@ The entry's grade is `ROUND(benchmark_difficulty)` on the board's difficulty-id
 scale: the list's own grade, never the crowd's or the Boardsesh grade. The
 client labels it. Ids that read alike in the climber's grade format share one
 row on the phone (`mergeBenchmarkGradeRows`): in the V format 4a, 4b and 4c are
-all V0, so "V0" counts the three. 6b (V4) and 6b+ (V4+) read apart and stay
-apart, as on every other screen; a Font climber sees every id on its own row.
+all V0, so "V0" counts the three. 6b and 6b+ are both V4 in the catalogue, so
+"V4" counts both: a benchmark list has no "V4+" row, though other screens label
+6b+ that way. A Font climber sees every id on its own row, and "V and Font"
+names the span, "V4 / 6B – 6B+". One helper decides the labels
+(`benchmarkGradeLabeller` in `@boardsesh/play-view`), on the setup's own board:
+MoonBoard's 6A is V2, so its 6A+ is the only V3.
 
 ### Fit to the climber's wall
 
@@ -90,9 +94,11 @@ the most benchmark sends), `month` (`YYYY-MM`) or `year` for the period, and
 Output:
 
 - `setup`: the setup the grades describe, with `benchmarkTerm`, `done`,
-  `total`, the fit, and `firstSendsInPeriod`. Null when nothing is in scope.
+  `total`, the fit, `firstSendsInPeriod` and `completedGradesInPeriod`. Null
+  when nothing is in scope.
 - `setups`: every setup in scope with a benchmark send, most sends first (then
-  the latest send). The setup picker's rows.
+  the latest send). The setup picker's rows. Each carries its own
+  `firstSendsInPeriod` and `completedGradesInPeriod`.
 - `grades`: `{difficulty, done, total, completedOn}` easiest first, only grades
   with an entry. `completedOn` is the local date the last entry of the grade was
   first sent, once every entry is.
@@ -101,13 +107,51 @@ Output:
   to fewer left, then the easier grade. It uses the id scale, so a client that
   merges labels recomputes it (`closestBenchmarkGrade`).
 - `period` (with `month` or `year`): `firstSends`, up to three `examples`
-  (hardest first, then the latest; each with `climbName`, `frames`, `status`,
-  `date` and a `renderBoard` for the thumbnail), and `completedGrades`, the
-  grades finished in the period.
+  (hardest first, then the latest; each with its board, layout and angle,
+  `climbName`, `frames`, `status`, `date` and a `renderBoard` for the
+  thumbnail), and `completedGrades`, the grades finished in the period. See
+  [The period](#the-period).
 
 The counts are cumulative whatever the period: "23 of 31" is all time, and only
-`period` and `firstSendsInPeriod` look at the month or year. The recap pages read
-`period`; the Profile card reads the rest.
+`period`, `firstSendsInPeriod` and `completedGradesInPeriod` look at the month or
+year. The recap pages read `period`; the Profile card reads the rest and sends no
+month or year, so its `period` is null.
+
+### The period
+
+`period` says what happened in the month or year on **every setup in scope**,
+not only on the setup the grades describe. Without `boardType` that is every
+board: a climber with most of their sends on a Kilter who first sent two Tension
+benchmarks in November gets `firstSends: 2` for November, though the default
+setup is the Kilter one. With `boardType` (and `layoutId`) it is that board (and
+layout).
+
+- `firstSends` is the sum of `setups[].firstSendsInPeriod`. Each first send
+  belongs to exactly one setup, so nothing is counted twice. A climb that is a
+  benchmark at two angles is two list entries: first sent at both in the month,
+  it counts twice, once per setup, and can be two examples.
+- `examples` are the three hardest of those first sends across the scope, then
+  the latest, then climb uuid, board and angle. Difficulty ids share one ladder
+  on every board (MoonBoard labels some ids differently, but never reorders
+  them), so "hardest" compares across boards. Each example names its board,
+  layout and angle, so a client labels it on the right board.
+- `completedGrades` is the answered setup's alone: the same ids as
+  `setup.completedGradesInPeriod`. A grade is complete per list, and ids from
+  two lists are two different grades ("every V4 on the Kilter at 40°" is not
+  "every V4 on the Tension"), so they are never merged. Every setup's own
+  completions are on `setups[].completedGradesInPeriod`.
+- Naming a `setup` changes what `setup`, `grades`, `overall`, `closest` and
+  `completedGrades` describe. It does not change `firstSends` or `examples`: the
+  setup picker does not change what the climber did that month. A named setup
+  outside the scope is not added to the period.
+- With `month` or `year`, `period` is never null. A scope with nothing in it
+  answers zero first sends and no examples.
+
+The period costs no extra read. The per-setup counts come from the sends
+already read for `setups`, and the three examples are drawn as before
+(`examplesWithArt`: the climbs, the walls not already read, the climber's
+boards). Grade rows are built only for a setup with a first send in the period,
+since a grade is completed on one of its first sends' dates.
 
 The pure builder is `buildProfileBenchmarks` in `@boardsesh/profile-stats`
 (`summary/benchmarks.ts`). The resolver only reads rows.
