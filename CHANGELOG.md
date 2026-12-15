@@ -4,6 +4,13 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-15
+
+### New
+
+- MoonBoard problems now show an estimated grade (≈) at the angle they weren't set at ([#8737](https://github.com/boardsesh/boardsesh/pull/8737))
+- Share links for a monthly recap are ready on the web: friends who open one see your month's card, with a link to get Boardsesh. The app starts sharing these links in a coming update. ([#8743](https://github.com/boardsesh/boardsesh/pull/8743))
+
 ## 2026-12-14
 
 ### App update

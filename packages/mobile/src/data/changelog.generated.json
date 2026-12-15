@@ -1,6 +1,20 @@
 {
-  "generatedAt": "2026-12-14T18:53:17.263Z",
+  "generatedAt": "2026-12-15T01:40:46.040Z",
   "entries": [
+    {
+      "prNumber": 8737,
+      "category": "new",
+      "title": "MoonBoard problems now show an estimated grade (≈) at the angle they weren't set at",
+      "mergedAt": "2026-12-15T01:30:39Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8737"
+    },
+    {
+      "prNumber": 8743,
+      "category": "new",
+      "title": "Share links for a monthly recap are ready on the web: friends who open one see your month's card, with a link to get Boardsesh. The app starts sharing these links in a coming update.",
+      "mergedAt": "2026-12-15T01:20:08Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8743"
+    },
     {
       "prNumber": 8685,
       "category": "fixed",
