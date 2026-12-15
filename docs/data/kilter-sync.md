@@ -137,6 +137,15 @@ The reason this isn't a plain `onConflictDoUpdate(target: kilterId)` is that Pos
 
 **Sessions.** At the end of the logs phase, still inside the flush transaction, the writer groups the ticks it inserted or moved into inferred sessions (`reconcileImportedTicks`, one call per run of climbing the flush touched, not per tick). An update passes both the old and the new `climbed_at`, since a moved climb can leave one session and join another. A soft-detach keeps the tick's time, so it is not passed. It needs `INFERRED_SESSIONS_ENABLED=true` in the worker environment, and a grouping failure is logged without rolling the flush back. See [inferred-sessions.md](inferred-sessions.md#rollout).
 
+### Local logbook deletions
+
+After deduplication, each flush skips PUTs matching this climber's
+[deleted log IDs](ascents-and-attempts.md#deleting-an-entry-from-a-connected-board)
+before either lookup. REMOVEs still detach their matching rows. The detach
+saves the old log UUID in `kilter_detached_id` until re-adoption. That lets a
+delete between flushes remember the right log. If another tick already holds
+the live ID, deleting the detached copy leaves that live entry alone.
+
 ### Why `board_climb_ratings` is its own table
 
 Kilter exposes ratings as a first-class resource, separate from logs, with their own UUID (`climb_rating_uuid`). The 2.10.1 package contains a `/api/v2/climb-rating/` URL, but its write contract remains unchecked. We need a stable home for both pulled and pushed rows, with surrogate keys (`kilter_id` and `aurora_id`) that are **partial-unique on NOT NULL** so a Boardsesh-originated rating can later be adopted by either backend without colliding with other not-yet-synced rows.
