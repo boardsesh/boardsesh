@@ -313,3 +313,26 @@ export const ProfileSummaryInputSchema = z.object({
   layoutId: z.number().int().positive().nullish(),
   timeZone: z.string().max(64).nullish(),
 });
+
+/**
+ * `profileBenchmarks` input. Same month, year and zone rules as
+ * `ProfileSummaryInputSchema`. A setup names one board, layout and angle; a
+ * board with no list there answers with no setup rather than an error.
+ */
+export const ProfileBenchmarksInputSchema = z.object({
+  boardType: BoardNameSchema.nullish(),
+  layoutId: z.number().int().positive().nullish(),
+  setup: z
+    .object({
+      boardType: BoardNameSchema,
+      layoutId: z.number().int().positive(),
+      angle: z.number().int().min(0).max(90),
+    })
+    .nullish(),
+  month: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Month must be YYYY-MM')
+    .nullish(),
+  year: z.number().int().min(1970).max(9999).nullish(),
+  timeZone: z.string().max(64).nullish(),
+});

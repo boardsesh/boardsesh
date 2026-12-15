@@ -43,7 +43,7 @@ const effectiveDifficulty = sql<number | null>`COALESCE(${ticks.difficulty}, ${c
 // (ascents.ts), and then the stored day no longer describes it. MoonBoard CSV
 // imports are the only date-only origin; they are stored at noon UTC. Aurora,
 // Kilter and JSON-export ticks carry real timestamps.
-const dayPrecision = sql<boolean>`COALESCE(
+export const dayPrecision = sql<boolean>`COALESCE(
   (${ticks.reportingTimePrecision} = 'day' AND ${ticks.reportingClimbedAt} = ${ticks.climbedAt})
     OR ${ticks.origin} = 'moonboard_import',
   false

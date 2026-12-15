@@ -76,3 +76,32 @@ export {
   type HeroSentenceParams,
 } from './hero-sentence';
 export { buildProfileSummary, type BuildProfileSummaryInput, type ProfileSummary } from './build-profile-summary';
+export {
+  benchmarkEntryOf,
+  benchmarkFitsBoard,
+  benchmarkKeyOf,
+  benchmarkLayoutKeyOf,
+  benchmarkSetupKeyOf,
+  benchmarkWallsByLayout,
+  indexBenchmarkList,
+  type BenchmarkBoardFit,
+  type BenchmarkListEntry,
+  type BenchmarkSendFact,
+  type BenchmarkSetupRef,
+} from './benchmark-catalogue';
+export {
+  benchmarkTotals,
+  closestBenchmarkGrade,
+  mergeBenchmarkGradeRows,
+  type BenchmarkGradeRow,
+  type LabelledBenchmarkGradeRow,
+} from './benchmark-grades';
+export {
+  buildProfileBenchmarks,
+  type BenchmarkPeriod,
+  type BuildProfileBenchmarksInput,
+  type ProfileBenchmarkExample,
+  type ProfileBenchmarkPeriodSummary,
+  type ProfileBenchmarks,
+  type ProfileBenchmarkSetup,
+} from './benchmarks';

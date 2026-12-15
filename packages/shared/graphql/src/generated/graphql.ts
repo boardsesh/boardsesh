@@ -9186,6 +9186,123 @@ export type ProfileAngleCount = {
   ticks: Scalars['Int']['output'];
 };
 
+/** A benchmark first sent in the period, with what a board thumbnail needs to draw it. */
+export type ProfileBenchmarkClimb = {
+  __typename?: 'ProfileBenchmarkClimb';
+  angle: Scalars['Int']['output'];
+  boardType: Scalars['String']['output'];
+  climbName?: Maybe<Scalars['String']['output']>;
+  climbUuid: Scalars['String']['output'];
+  /** ISO 8601 instant of the first send. */
+  climbedAt: Scalars['String']['output'];
+  /** Local date of the first send, YYYY-MM-DD. */
+  date: Scalars['String']['output'];
+  /** The list's grade. */
+  difficulty: Scalars['Int']['output'];
+  frames?: Maybe<Scalars['String']['output']>;
+  layoutId: Scalars['Int']['output'];
+  /** The board to draw it on: the wall it was logged on, else the climber's own board it fits. */
+  renderBoard?: Maybe<RenderBoardConfig>;
+  /** How the first send went: flash or send. */
+  status: TickStatus;
+};
+
+/**
+ * One grade of a setup's list. difficulty is the list's own grade, never the
+ * crowd's; label it on the setup's board, which may read ids its own way.
+ */
+export type ProfileBenchmarkGrade = {
+  __typename?: 'ProfileBenchmarkGrade';
+  /** Local date (YYYY-MM-DD) the last benchmark of the grade was first sent, when every one is. Null while one is to do. */
+  completedOn?: Maybe<Scalars['String']['output']>;
+  difficulty: Scalars['Int']['output'];
+  done: Scalars['Int']['output'];
+  total: Scalars['Int']['output'];
+};
+
+/** What happened to the setup's list in the requested month or year: the recap's numbers. */
+export type ProfileBenchmarkPeriod = {
+  __typename?: 'ProfileBenchmarkPeriod';
+  /** Difficulty ids of the grades whose last benchmark was first sent in the period, easiest first. */
+  completedGrades: Array<Scalars['Int']['output']>;
+  /** Up to three of them, hardest first, then the latest first send. */
+  examples: Array<ProfileBenchmarkClimb>;
+  /** Benchmarks first sent in the period. */
+  firstSends: Scalars['Int']['output'];
+  month?: Maybe<Scalars['String']['output']>;
+  year?: Maybe<Scalars['Int']['output']>;
+};
+
+/** A setup with its counts. done and total are cumulative: every send ever, whatever the Profile's period. */
+export type ProfileBenchmarkSetup = {
+  __typename?: 'ProfileBenchmarkSetup';
+  angle: Scalars['Int']['output'];
+  /** The board's own word for its list: 'verified' on Kilter, 'benchmark' elsewhere. A label, never a maker's endorsement. */
+  benchmarkTerm: Scalars['String']['output'];
+  boardType: Scalars['String']['output'];
+  /** Benchmarks of this setup sent (flash or send) at its angle. */
+  done: Scalars['Int']['output'];
+  /** Benchmarks of this setup first sent in the requested month or year. 0 without one. */
+  firstSendsInPeriod: Scalars['Int']['output'];
+  layoutId: Scalars['Int']['output'];
+  /** The hold sets counted for, from the same wall. Null when no wall is known. */
+  setIds?: Maybe<Array<Scalars['Int']['output']>>;
+  /** The size counted for: the wall the climber logged most of these benchmark sends on. Null when no wall is known, and then every size counts. */
+  sizeId?: Maybe<Scalars['Int']['output']>;
+  /** Benchmarks on the list that fit the wall, plus any of them sent elsewhere. */
+  total: Scalars['Int']['output'];
+};
+
+/** One board, layout and angle: the unit a benchmark list is counted per. */
+export type ProfileBenchmarkSetupInput = {
+  angle: Scalars['Int']['input'];
+  boardType: Scalars['String']['input'];
+  layoutId: Scalars['Int']['input'];
+};
+
+export type ProfileBenchmarkTotals = {
+  __typename?: 'ProfileBenchmarkTotals';
+  done: Scalars['Int']['output'];
+  total: Scalars['Int']['output'];
+};
+
+export type ProfileBenchmarks = {
+  __typename?: 'ProfileBenchmarks';
+  /**
+   * The started, unfinished grade with the highest share done (ties: fewer left,
+   * then the easier grade), on the difficulty-id scale. A client that merges ids
+   * reading alike (4a, 4b and 4c are all V0) recomputes it from the merged rows
+   * with closestBenchmarkGrade.
+   */
+  closest?: Maybe<ProfileBenchmarkGrade>;
+  /** The setup's grades, easiest first, only grades with a benchmark. */
+  grades: Array<ProfileBenchmarkGrade>;
+  overall: ProfileBenchmarkTotals;
+  /** Null without month or year. */
+  period?: Maybe<ProfileBenchmarkPeriod>;
+  /** The setup the grades describe. Null when the scope has no benchmark send, or the setup asked for has no list. */
+  setup?: Maybe<ProfileBenchmarkSetup>;
+  /** Every setup in scope with a benchmark send, most sends first: the setup picker's rows. */
+  setups: Array<ProfileBenchmarkSetup>;
+  /** The zone the dates were read in: the requested one, or UTC. */
+  timeZone: Scalars['String']['output'];
+};
+
+export type ProfileBenchmarksInput = {
+  /** The Profile scope's board. Lists only its setups and picks the default among them. Missing means every board. */
+  boardType?: InputMaybe<Scalars['String']['input']>;
+  /** One layout of boardType. Ignored without boardType. */
+  layoutId?: InputMaybe<Scalars['Int']['input']>;
+  /** YYYY-MM: the recap's month, for period. Wins over year. */
+  month?: InputMaybe<Scalars['String']['input']>;
+  /** One setup by name. Missing means the setup with the most benchmark sends in scope. */
+  setup?: InputMaybe<ProfileBenchmarkSetupInput>;
+  /** IANA zone a send's local date is read in, as ProfileSummaryInput.timeZone. Defaults to UTC. */
+  timeZone?: InputMaybe<Scalars['String']['input']>;
+  /** The recap's year, for period, when month is missing. */
+  year?: InputMaybe<Scalars['Int']['input']>;
+};
+
 /** One row of the scope menu's board list: sends and ticks per board type and layout in the resolved period. */
 export type ProfileBoardCount = {
   __typename?: 'ProfileBoardCount';
@@ -10368,6 +10485,11 @@ export type Query = {
    */
   profile?: Maybe<UserProfile>;
   /**
+   * A climber's benchmark completion, from the ticks the viewer may see (the
+   * userTicks rules). Readable without signing in.
+   */
+  profileBenchmarks: ProfileBenchmarks;
+  /**
    * A climber's Profile summary for one scope, computed from the ticks the
    * viewer may see (the userTicks rules). Readable without signing in.
    */
@@ -11472,6 +11594,12 @@ export type QueryPopularBoardConfigsArgs = {
 
 /** Root query type for all read operations. */
 export type QueryPrivacyRelationshipArgs = {
+  userId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryProfileBenchmarksArgs = {
+  input: ProfileBenchmarksInput;
   userId: Scalars['ID']['input'];
 };
 
@@ -19508,6 +19636,105 @@ export type BoardShareLinkEligibilityQuery = {
   } | null;
 };
 
+export type ProfileBenchmarkSetupFieldsFragment = {
+  __typename?: 'ProfileBenchmarkSetup';
+  boardType: string;
+  layoutId: number;
+  angle: number;
+  benchmarkTerm: string;
+  sizeId?: number | null;
+  setIds?: Array<number> | null;
+  done: number;
+  total: number;
+  firstSendsInPeriod: number;
+};
+
+export type ProfileBenchmarkGradeFieldsFragment = {
+  __typename?: 'ProfileBenchmarkGrade';
+  difficulty: number;
+  done: number;
+  total: number;
+  completedOn?: string | null;
+};
+
+export type GetProfileBenchmarksQueryVariables = Exact<{
+  userId: Scalars['ID']['input'];
+  input: ProfileBenchmarksInput;
+}>;
+
+export type GetProfileBenchmarksQuery = {
+  __typename?: 'Query';
+  profileBenchmarks: {
+    __typename?: 'ProfileBenchmarks';
+    timeZone: string;
+    setup?: {
+      __typename?: 'ProfileBenchmarkSetup';
+      boardType: string;
+      layoutId: number;
+      angle: number;
+      benchmarkTerm: string;
+      sizeId?: number | null;
+      setIds?: Array<number> | null;
+      done: number;
+      total: number;
+      firstSendsInPeriod: number;
+    } | null;
+    setups: Array<{
+      __typename?: 'ProfileBenchmarkSetup';
+      boardType: string;
+      layoutId: number;
+      angle: number;
+      benchmarkTerm: string;
+      sizeId?: number | null;
+      setIds?: Array<number> | null;
+      done: number;
+      total: number;
+      firstSendsInPeriod: number;
+    }>;
+    grades: Array<{
+      __typename?: 'ProfileBenchmarkGrade';
+      difficulty: number;
+      done: number;
+      total: number;
+      completedOn?: string | null;
+    }>;
+    overall: { __typename?: 'ProfileBenchmarkTotals'; done: number; total: number };
+    closest?: {
+      __typename?: 'ProfileBenchmarkGrade';
+      difficulty: number;
+      done: number;
+      total: number;
+      completedOn?: string | null;
+    } | null;
+    period?: {
+      __typename?: 'ProfileBenchmarkPeriod';
+      month?: string | null;
+      year?: number | null;
+      firstSends: number;
+      completedGrades: Array<number>;
+      examples: Array<{
+        __typename?: 'ProfileBenchmarkClimb';
+        boardType: string;
+        layoutId: number;
+        climbUuid: string;
+        climbName?: string | null;
+        angle: number;
+        difficulty: number;
+        status: TickStatus;
+        climbedAt: string;
+        date: string;
+        frames?: string | null;
+        renderBoard?: {
+          __typename?: 'RenderBoardConfig';
+          layoutId: number;
+          sizeId: number;
+          setIds: Array<number>;
+        } | null;
+      }>;
+    } | null;
+  };
+};
+
 export type ProfileGradeRefFieldsFragment = { __typename?: 'ProfileGradeRef'; difficulty: number; boardType: string };
 
 export type ProfileSummaryTotalsFieldsFragment = {
@@ -22031,6 +22258,49 @@ export const PlaylistFieldsFragmentDoc = {
     },
   ],
 } as unknown as DocumentNode<PlaylistFieldsFragment, unknown>;
+export const ProfileBenchmarkSetupFieldsFragmentDoc = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'ProfileBenchmarkSetupFields' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'ProfileBenchmarkSetup' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'benchmarkTerm' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'sizeId' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'setIds' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'done' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'total' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'firstSendsInPeriod' } },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ProfileBenchmarkSetupFieldsFragment, unknown>;
+export const ProfileBenchmarkGradeFieldsFragmentDoc = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'ProfileBenchmarkGradeFields' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'ProfileBenchmarkGrade' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'done' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'total' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'completedOn' } },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ProfileBenchmarkGradeFieldsFragment, unknown>;
 export const ProfileGradeRefFieldsFragmentDoc = {
   kind: 'Document',
   definitions: [
@@ -30412,6 +30682,186 @@ export const BoardShareLinkEligibilityDocument = {
     },
   ],
 } as unknown as DocumentNode<BoardShareLinkEligibilityQuery, BoardShareLinkEligibilityQueryVariables>;
+export const GetProfileBenchmarksDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetProfileBenchmarks' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'ProfileBenchmarksInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'profileBenchmarks' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'userId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'setup' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'FragmentSpread', name: { kind: 'Name', value: 'ProfileBenchmarkSetupFields' } },
+                    ],
+                  },
+                },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'setups' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'FragmentSpread', name: { kind: 'Name', value: 'ProfileBenchmarkSetupFields' } },
+                    ],
+                  },
+                },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'grades' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'FragmentSpread', name: { kind: 'Name', value: 'ProfileBenchmarkGradeFields' } },
+                    ],
+                  },
+                },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'overall' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'done' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'total' } },
+                    ],
+                  },
+                },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'closest' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'FragmentSpread', name: { kind: 'Name', value: 'ProfileBenchmarkGradeFields' } },
+                    ],
+                  },
+                },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'period' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'month' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'year' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'firstSends' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'examples' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'status' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'climbedAt' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'date' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'frames' } },
+                            {
+                              kind: 'Field',
+                              name: { kind: 'Name', value: 'renderBoard' },
+                              selectionSet: {
+                                kind: 'SelectionSet',
+                                selections: [
+                                  { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'sizeId' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'setIds' } },
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                      },
+                      { kind: 'Field', name: { kind: 'Name', value: 'completedGrades' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'timeZone' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'ProfileBenchmarkSetupFields' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'ProfileBenchmarkSetup' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'benchmarkTerm' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'sizeId' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'setIds' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'done' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'total' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'firstSendsInPeriod' } },
+        ],
+      },
+    },
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'ProfileBenchmarkGradeFields' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'ProfileBenchmarkGrade' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'done' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'total' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'completedOn' } },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetProfileBenchmarksQuery, GetProfileBenchmarksQueryVariables>;
 export const GetProfileSummaryDocument = {
   kind: 'Document',
   definitions: [
