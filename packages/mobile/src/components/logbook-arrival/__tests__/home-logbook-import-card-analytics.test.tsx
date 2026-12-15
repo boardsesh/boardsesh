@@ -2,14 +2,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, renderHook } from '@testing-library/react';
 
-type CardState =
-  | { kind: 'copying'; boardType: string; startedAt: string; stale: boolean }
-  | { kind: 'done'; boardType: string; arrival: { hardestSend: null; goToClimb: null; firstClimbedAt: null } };
-
 const mocks = vi.hoisted(() => ({
   enabled: true,
   shownSetting: true,
-  state: null as CardState | null,
+  state: null as HomeLogbookCardState | null,
   push: vi.fn(),
   shown: vi.fn(),
   tapped: vi.fn(),
@@ -47,14 +43,20 @@ vi.mock('../HomeLogbookImportCardView', () => ({
 }));
 
 import { HomeLogbookImportCard, useHomeLogbookImportNotice } from '../HomeLogbookImportCard';
+import type { HomeLogbookCardState } from '../../../lib/logbook-import/logbook-import-state';
 
-const COPYING: CardState = { kind: 'copying', boardType: 'kilter', startedAt: '2026-12-01T00:00:00Z', stale: false };
-const DONE: CardState = {
+const COPYING: HomeLogbookCardState = {
+  kind: 'copying',
+  boardType: 'kilter',
+  startedAt: '2026-12-01T00:00:00Z',
+  stale: false,
+};
+// Only the fields the card reads; the rest of an arrival does not reach analytics.
+const DONE = {
   kind: 'done',
   boardType: 'kilter',
   arrival: { hardestSend: null, goToClimb: null, firstClimbedAt: null },
-};
-
+} as unknown as HomeLogbookCardState;
 describe('HomeLogbookImportCard analytics', () => {
   beforeEach(() => {
     mocks.enabled = true;
