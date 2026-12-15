@@ -9220,14 +9220,27 @@ export type ProfileBenchmarkGrade = {
   total: Scalars['Int']['output'];
 };
 
-/** What happened to the setup's list in the requested month or year: the recap's numbers. */
+/**
+ * What happened in the requested month or year on every setup in scope (every
+ * board when boardType is missing), whichever setup is answered: the recap's
+ * numbers.
+ */
 export type ProfileBenchmarkPeriod = {
   __typename?: 'ProfileBenchmarkPeriod';
-  /** Difficulty ids of the grades whose last benchmark was first sent in the period, easiest first. */
+  /**
+   * The answered setup's completedGradesInPeriod: difficulty ids of its grades
+   * whose last benchmark was first sent in the period, easiest first. Empty when no
+   * setup is answered. Ids from two lists are two different grades, so every
+   * other setup's are on setups[].completedGradesInPeriod.
+   */
   completedGrades: Array<Scalars['Int']['output']>;
-  /** Up to three of them, hardest first, then the latest first send. */
+  /** Up to three of them from any setup in scope, hardest first, then the latest first send. Each names its board, layout and angle. */
   examples: Array<ProfileBenchmarkClimb>;
-  /** Benchmarks first sent in the period. */
+  /**
+   * Benchmarks first sent in the period on every setup in scope: the sum of
+   * setups[].firstSendsInPeriod. A climb that is a benchmark at two angles is two
+   * list entries and counts once per angle.
+   */
   firstSends: Scalars['Int']['output'];
   month?: Maybe<Scalars['String']['output']>;
   year?: Maybe<Scalars['Int']['output']>;
@@ -9240,6 +9253,12 @@ export type ProfileBenchmarkSetup = {
   /** The board's own word for its list: 'verified' on Kilter, 'benchmark' elsewhere. A label, never a maker's endorsement. */
   benchmarkTerm: Scalars['String']['output'];
   boardType: Scalars['String']['output'];
+  /**
+   * Difficulty ids of this setup's grades whose last benchmark was first sent in
+   * the requested month or year, easiest first. Empty without one. Label them on
+   * this setup's board.
+   */
+  completedGradesInPeriod: Array<Scalars['Int']['output']>;
   /** Benchmarks of this setup sent (flash or send) at its angle. */
   done: Scalars['Int']['output'];
   /** Benchmarks of this setup first sent in the requested month or year. 0 without one. */
@@ -9278,7 +9297,7 @@ export type ProfileBenchmarks = {
   /** The setup's grades, easiest first, only grades with a benchmark. */
   grades: Array<ProfileBenchmarkGrade>;
   overall: ProfileBenchmarkTotals;
-  /** Null without month or year. */
+  /** Null without month or year. With one it is never null, even when nothing is in scope. */
   period?: Maybe<ProfileBenchmarkPeriod>;
   /** The setup the grades describe. Null when the scope has no benchmark send, or the setup asked for has no list. */
   setup?: Maybe<ProfileBenchmarkSetup>;
@@ -9295,7 +9314,11 @@ export type ProfileBenchmarksInput = {
   layoutId?: InputMaybe<Scalars['Int']['input']>;
   /** YYYY-MM: the recap's month, for period. Wins over year. */
   month?: InputMaybe<Scalars['String']['input']>;
-  /** One setup by name. Missing means the setup with the most benchmark sends in scope. */
+  /**
+   * One setup by name. Missing means the setup with the most benchmark sends in
+   * scope. It picks what setup, grades, overall and closest describe; period still
+   * covers every setup in scope.
+   */
   setup?: InputMaybe<ProfileBenchmarkSetupInput>;
   /** IANA zone a send's local date is read in, as ProfileSummaryInput.timeZone. Defaults to UTC. */
   timeZone?: InputMaybe<Scalars['String']['input']>;
