@@ -413,7 +413,7 @@ function moonBoardZoneCoordinates(layoutId: number, placementHoleId: SQL): { x: 
  *
  * `displayDifficulty` must be the effective-stats reader (`statsCol`), so this
  * composes with cross-angle. Mirrored by `gradeValueSql` in
- * packages/mobile/src/db/queries/search-climbs-local.ts.
+ * packages/mobile/src/db/queries/grade-sql-local.ts.
  */
 export function gradeValueSql(displayDifficulty: SQL, gradeSource: ClimbSearchParams['gradeSource']): SQL {
   const upstreamGrade = sql`ROUND(${displayDifficulty}::numeric, 0)`;

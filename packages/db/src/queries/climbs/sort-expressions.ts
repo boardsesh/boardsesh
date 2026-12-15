@@ -64,7 +64,7 @@ export function climbSortColumns(options: ClimbSortColumnOptions): {
  * MoonBoard only, and never a `setter_only` grade. Reads the joined
  * `board_climb_grades` row's own board type, so it needs no board parameter and
  * means the same thing in the Climbs search and in a playlist view. Mirrored by
- * `moonboardEstimateSortSql` in packages/mobile/src/db/queries/search-climbs-local.ts.
+ * `moonboardEstimateSortSql` in packages/mobile/src/db/queries/grade-sql-local.ts.
  */
 export function moonboardEstimateSortSql(): SQL {
   return sql`CASE WHEN ${boardClimbGrades.boardType} = 'moonboard' AND ${boardClimbGrades.confidence} IS DISTINCT FROM 'setter_only'

@@ -789,7 +789,7 @@ the board's grade, then (MoonBoard only, never `setter_only`) the Boardsesh
 grade, so an `≈V8` sorts among the V8s instead of with the ungraded climbs. A
 personal grade still comes first. The helper is `moonboardEstimateSortSql` in
 `packages/db/src/queries/climbs/sort-expressions.ts`, mirrored in
-`packages/mobile/src/db/queries/search-climbs-local.ts`. It reads the joined
+`packages/mobile/src/db/queries/grade-sql-local.ts`. It reads the joined
 grade row's own board type, so the Climbs search and playlist views share it.
 The server cannot see the flag, so with the flag off these rows still sort by
 the estimate while their label stays blank.
