@@ -44,6 +44,7 @@ function fingerprintOf(source: MoonBoardCatalogProblem): string {
   return mapped.holdFingerprint;
 }
 
+/** Facts of a run that writes variant aliases, unless overridden. */
 function facts(overrides: Partial<CatalogVariantFacts> = {}): CatalogVariantFacts {
   return {
     unlistedRows: new Map([
@@ -52,6 +53,7 @@ function facts(overrides: Partial<CatalogVariantFacts> = {}): CatalogVariantFact
     methodByListedUuid: new Map(),
     inboundAliases: new Map(),
     variantAliasUuids: new Set(),
+    aliasNewVariants: true,
     ...overrides,
   };
 }
@@ -225,6 +227,90 @@ void test('a problem aliased as a variant before is skipped, not merged, once th
   assert.equal(counters.matched, 0);
   assert.equal(counters.skippedHijacked, 1);
   assert.deepEqual([aliases.length, climbs.length], [0, 0], "the twin's name and stats stay");
+});
+
+const aliasedBefore = new Map([
+  [TWIN, TWIN],
+  [OWNED, TWIN],
+  [OWN_ID, TWIN],
+]);
+
+const busyVariant = variant({
+  configurations: [{ apiId: 1, grade: '6B', userGrade: '6B', configuration: '40°', repeats: 9000 }],
+});
+
+/** A run that does not write variant aliases must leave the twin's data and every alias alone. */
+function assertKeptWithoutStaging(overrides: Partial<StageCatalogBatchArgs>) {
+  const { aliases, climbs, stats, counters } = stage({
+    problems: [busyVariant, problem({ id: 810000, name: 'Twin' })],
+    ...overrides,
+  });
+  assert.equal(counters.aliasedVariants, 1);
+  assert.equal(counters.skippedHijacked, 0);
+  assert.equal(counters.sharedClimbInBatch, 0, 'the variant never contests the twin for its climb row');
+  assert.deepEqual(
+    climbs.map((climb) => [climb.uuid, climb.name]),
+    [[TWIN, 'Twin']],
+  );
+  assert.equal(stats[0].upstreamAscensionistCount, 30);
+  assert.equal(aliasFor(aliases, OWNED), undefined, 'no variant alias is staged');
+  assert.equal(aliasFor(aliases, OWN_ID), undefined);
+}
+
+void test('without the opt-in, a variant is kept off its twin and nothing of it is staged', () => {
+  assertKeptWithoutStaging({ variantFacts: facts({ aliasNewVariants: false }) });
+});
+
+void test('without the opt-in, a variant aliased before keeps its aliases and never merges over the twin', () => {
+  assertKeptWithoutStaging({
+    canonicalByAlias: aliasedBefore,
+    variantFacts: facts({ aliasNewVariants: false, variantAliasUuids: new Set([OWNED, OWN_ID]) }),
+  });
+});
+
+void test('without the opt-in, a variant whose row already redirects to the twin does not merge over it', () => {
+  // An ordinary redirect (for example a repaired dedup alias) hides the row from the hijack guard.
+  assertKeptWithoutStaging({
+    canonicalByAlias: new Map([
+      [TWIN, TWIN],
+      [OWNED, TWIN],
+    ]),
+    variantFacts: facts({ aliasNewVariants: false }),
+  });
+});
+
+void test("an alias from the problem's own id into its owned row does not block the rule", () => {
+  const { aliases, counters } = stage({
+    problems: [variant()],
+    canonicalByAlias: new Map([
+      [TWIN, TWIN],
+      [OWNED, OWNED],
+      [OWN_ID, OWNED],
+    ]),
+    variantFacts: facts({ inboundAliases: new Map([[OWNED, [OWN_ID]]]) }),
+  });
+  assert.equal(counters.aliasedVariants, 1);
+  assert.equal(aliasFor(aliases, OWN_ID)?.canonicalUuid, TWIN);
+});
+
+void test('an old legacy alias that resolves through the owned row points straight at the twin', () => {
+  const oldAngle = legacyCatalogClimbUuid({ id: VARIANT_ID, angle: 25 });
+  const { aliases, counters } = stage({
+    problems: [variant()],
+    canonicalByAlias: new Map([
+      [TWIN, TWIN],
+      [OWNED, OWNED],
+      [oldAngle, OWNED],
+    ]),
+    variantFacts: facts({ inboundAliases: new Map([[OWNED, [oldAngle]]]) }),
+  });
+  assert.equal(counters.aliasedVariants, 1);
+  assert.deepEqual(aliasFor(aliases, oldAngle), {
+    boardType: 'moonboard',
+    aliasUuid: oldAngle,
+    canonicalUuid: TWIN,
+    source: moonBoardVariantAliasSource(NO_KICKBOARD),
+  });
 });
 
 void test('an older alias at an angle the variant is no longer graded at takes the variant source', () => {

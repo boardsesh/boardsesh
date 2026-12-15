@@ -7,10 +7,13 @@ import type { CatalogAliasRow } from './batch.js';
 import {
   catalogAliasRows,
   catalogClimbUuid,
+  catalogFingerprintKey,
   existingClimbUuidsForProblem,
   legacyCatalogClimbUuid,
   terminalCanonicalUuid,
+  type ExistingCatalogClimb,
   type MappedCatalogClimb,
+  type MoonBoardCatalogProblem,
 } from './catalog-helpers.js';
 import { fingerprintFromHolds } from './moonboard-2024-helpers.js';
 
@@ -26,6 +29,11 @@ import { fingerprintFromHolds } from './moonboard-2024-helpers.js';
 // The rule only covers the case the merge guards refused before: the variant
 // already owns an old unlisted row of its own. Every other case keeps the
 // guards (see matchMethodVariant for each condition).
+//
+// Writing the aliases is opt-in (`aliasNewVariants`): only a full import
+// turns it on. Every run still recognises a variant and stages nothing for it,
+// so a run that does not opt in (a daily comparison) never merges a variant
+// over its twin and never moves an alias.
 // =============================================================================
 
 type UnlistedCatalogRow = { layoutId: number; fingerprint: string; method: string | null };
@@ -40,6 +48,8 @@ export type CatalogVariantFacts = {
   inboundAliases: ReadonlyMap<string, readonly string[]>;
   /** Aliases an earlier run wrote under the variant rule. */
   variantAliasUuids: ReadonlySet<string>;
+  /** Write a matched variant's aliases. Without it a variant is recognised and left as it is. */
+  aliasNewVariants: boolean;
 };
 
 type VariantDb = PostgresJsDatabase<Record<string, never>>;
@@ -48,6 +58,7 @@ type VariantDb = PostgresJsDatabase<Record<string, never>>;
 export async function loadCatalogVariantFacts(
   db: VariantDb,
   canonicalByAlias: ReadonlyMap<string, string>,
+  options: { aliasNewVariants: boolean },
 ): Promise<CatalogVariantFacts> {
   const unlisted = and(
     eq(boardClimbs.boardType, 'moonboard'),
@@ -128,6 +139,7 @@ export async function loadCatalogVariantFacts(
     methodByListedUuid,
     inboundAliases,
     variantAliasUuids: new Set(variantAliases.map((row) => row.aliasUuid)),
+    aliasNewVariants: options.aliasNewVariants,
   };
 }
 
@@ -222,9 +234,11 @@ export function wasAliasedAsVariant(
 /**
  * The alias rows that make a variant resolve to its twin: the problem's id
  * alias, a legacy alias per graded angle, every row it owns, and any other of
- * its ids that already resolves to the twin (an older merge at an angle it is
- * no longer graded at). All of them take the variant source, so the withdrawn
- * pass, which skips variant aliases, can never reach the twin through one.
+ * its ids that already resolves to the twin or to one of its owned rows (an
+ * older merge, or a legacy alias at an angle it is no longer graded at). Each
+ * points straight at the twin, so a reader that follows one hop never lands on
+ * an unlisted row. All of them take the variant source, so the withdrawn pass,
+ * which skips variant aliases, can never reach the twin through one.
  * The twin's self-alias is left out, so the twin keeps its own source.
  */
 export function variantAliasRows(args: {
@@ -237,13 +251,15 @@ export function variantAliasRows(args: {
   canonicalByAlias: ReadonlyMap<string, string>;
 }): CatalogAliasRow[] {
   const { problemId, gradedAngles, angles, twinUuid, variant, canonicalByAlias } = args;
-  const alreadyAtTwin = [...problemIds(problemId, angles)].filter(
-    (uuid) => canonicalByAlias.has(uuid) && terminalCanonicalUuid(uuid, canonicalByAlias) === twinUuid,
-  );
+  const variantTerminals = new Set([twinUuid, ...variant.ownedUuids]);
+  const alreadyVariant = [...problemIds(problemId, angles)].filter((uuid) => {
+    const terminal = canonicalByAlias.has(uuid) ? terminalCanonicalUuid(uuid, canonicalByAlias) : undefined;
+    return terminal !== undefined && variantTerminals.has(terminal);
+  });
   const aliasUuids = new Set([
     ...catalogAliasRows({ problemId, angles: gradedAngles, canonicalUuid: twinUuid }).map((row) => row.aliasUuid),
     ...variant.ownedUuids,
-    ...alreadyAtTwin,
+    ...alreadyVariant,
   ]);
   aliasUuids.delete(twinUuid);
   return [...aliasUuids].map((aliasUuid) => ({
@@ -252,6 +268,70 @@ export function variantAliasRows(args: {
     canonicalUuid: twinUuid,
     source: moonBoardVariantAliasSource(variant.method),
   }));
+}
+
+/**
+ * The batch step for a problem whose holds matched the listed climb
+ * `twinUuid`. Returns `variant` for a method variant, whose aliases it stages
+ * only when the run opted in (and nothing else either way); `guarded` when an
+ * earlier run aliased it as a variant and it no longer qualifies (the caller
+ * counts it as hijacked); or undefined to let the usual guards decide.
+ */
+export function stageMethodVariant(args: {
+  problem: MoonBoardCatalogProblem;
+  mapped: MappedCatalogClimb;
+  /** ownedClimbAngles of the problem. */
+  angles: number[];
+  twinUuid: string;
+  existingIndex: ReadonlyMap<string, readonly ExistingCatalogClimb[]>;
+  existingClimbUuids: ReadonlySet<string>;
+  canonicalByAlias: ReadonlyMap<string, string>;
+  facts: CatalogVariantFacts | undefined;
+  aliasByUuid: Map<string, CatalogAliasRow>;
+  warn: (message: string) => void;
+}): 'variant' | 'guarded' | undefined {
+  const { problem, mapped, angles, twinUuid, canonicalByAlias, facts } = args;
+  const variant = matchMethodVariant({
+    problemId: problem.id,
+    mapped,
+    angles,
+    twinUuid,
+    twinNames: (args.existingIndex.get(catalogFingerprintKey(mapped.layoutId, mapped.holdFingerprint)) ?? [])
+      .filter((candidate) => candidate.uuid === twinUuid)
+      .map((candidate) => candidate.name),
+    existingClimbUuids: args.existingClimbUuids,
+    canonicalByAlias,
+    facts,
+  });
+  if (variant && !facts?.aliasNewVariants) {
+    return 'variant';
+  }
+  if (variant) {
+    const gradedAngles = mapped.stats.map((stat) => stat.angle);
+    for (const aliasRow of variantAliasRows({
+      problemId: problem.id,
+      gradedAngles,
+      angles,
+      twinUuid,
+      variant,
+      canonicalByAlias,
+    })) {
+      args.aliasByUuid.set(aliasRow.aliasUuid, aliasRow);
+    }
+    return 'variant';
+  }
+  // Aliased as a variant before, but the rule no longer holds. Its rows now
+  // redirect to the twin, so the hijack guard cannot see them, and a merge
+  // would write this problem's name and stats over the twin's.
+  if (wasAliasedAsVariant(problem.id, angles, facts)) {
+    args.warn(
+      `   ⚠️  Skipping problem ${problem.id} ("${problem.name}"): an earlier run aliased it to climb ` +
+        `${twinUuid} as a method variant, and it no longer qualifies. Merging would overwrite that climb. ` +
+        `Reconcile it by hand, then re-run this import.`,
+    );
+    return 'guarded';
+  }
+  return undefined;
 }
 
 /**

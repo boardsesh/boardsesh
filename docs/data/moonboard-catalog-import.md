@@ -100,7 +100,7 @@ they never overwrite a grade with null or shrink an ascent count.
 | `skippedAmbiguous` | several listed rows already share the holds | **0** |
 | `skippedDrifted` | hold-match miss, but the problem already owns rows | **0** |
 | `skippedHijacked` | merging would repoint other rows the problem owns, listed or not | a handful |
-| `aliasedVariants` | method variant of a listed twin, aliased to the twin (see below) | a handful |
+| `aliasedVariants` | method variant of a listed twin: nothing of its own written (see below) | a handful |
 
 `skippedDrifted` above zero means a problem's holds changed under a climb we
 already imported — the import cannot tell that apart from a parser regression, so
@@ -131,12 +131,26 @@ must hold, or the usual guards decide:
   same method, and resolves to itself or already to the twin;
 - no other alias points at those rows.
 
-Any of the problem's ids that already resolve to the twin, such as a legacy
-alias at an angle it is no longer graded at, take the variant source too. If a
-problem aliased as a variant stops qualifying later (a relabelled method, or a
-twin that gains the same method), it is counted in `skippedHijacked` and left
-alone rather than merged over the twin. An alias that goes back to an ordinary
-source drops the variant source.
+Any of the problem's ids that already resolve to the twin or to one of its own
+old rows, such as a legacy alias at an angle it is no longer graded at, take the
+variant source too, and every one points straight at the twin. If a problem
+aliased as a variant stops qualifying later (a relabelled method, or a twin that
+gains the same method), it is counted in `skippedHijacked` and left alone rather
+than merged over the twin. An alias that goes back to an ordinary source drops
+the variant source.
+
+Writing the aliases is opt-in: the command-line import sets
+`aliasMethodVariants`, and a library caller sets it only on a full import. A run
+without it still recognises a variant and counts it in `aliasedVariants`, but
+stages nothing for it: no alias, no name, no stats. So such a run never merges a
+variant over its twin and never moves an alias, and a withdrawn variant still
+never unlists the twin.
+
+A variant never keeps its twin listed either. If the twin's own problem is
+withdrawn while the variant is still published, a full import unlists the twin,
+and a daily comparison holds the withdrawal back until someone reconciles it by
+hand. If an earlier run merged a variant's name and stats onto its twin through
+an ordinary redirect, the next run restores the twin's own.
 
 The logbook import reads the method from the alias source and adds a short
 line to the tick's comment naming the variant's method. A withdrawn variant

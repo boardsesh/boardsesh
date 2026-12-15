@@ -99,6 +99,11 @@ export type MoonBoardCatalogImportOptions = MoonBoardCatalogDatabase & {
   /** Import only the board file whose `holdsetup` matches. */
   holdsetup?: number;
   /**
+   * Write method variants' aliases to their listed twin (variants.ts). Only a
+   * full import sets it. Without it a variant is still kept off its twin.
+   */
+  aliasMethodVariants?: boolean;
+  /**
    * Also write the report here, atomically. The directory is checked (exists,
    * accepts a write) and any stale report removed before anything else runs.
    */
@@ -294,7 +299,9 @@ export async function runMoonBoardCatalogImport(
         const existing = await buildExistingIndex(client, db, logger);
 
         // Read once: the variant rule only looks at rows that existed before this run.
-        const variantFacts = await loadCatalogVariantFacts(db, existing.canonicalByAlias);
+        const variantFacts = await loadCatalogVariantFacts(db, existing.canonicalByAlias, {
+          aliasNewVariants: options.aliasMethodVariants === true,
+        });
         for (const file of files) {
           // Set as the very first thing for this file — before even reading
           // it — and cleared on every "not actually this file's problem" exit

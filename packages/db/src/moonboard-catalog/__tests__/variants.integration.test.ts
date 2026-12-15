@@ -26,6 +26,8 @@ const VARIANT_ID = 920001;
 const TWIN = catalogClimbUuid({ id: TWIN_ID });
 const OWNED = legacyCatalogClimbUuid({ id: VARIANT_ID, angle: 40 });
 const ID_ALIAS = catalogClimbUuid({ id: VARIANT_ID });
+const OLD_ANGLE = legacyCatalogClimbUuid({ id: VARIANT_ID, angle: 25 });
+const VARIANT_SOURCE = moonBoardVariantAliasSource('method_no_kickboard');
 
 function problem(id: number, name: string, climbMethod: string, repeats: number): MoonBoardCatalogProblem {
   return {
@@ -76,15 +78,27 @@ async function withScratchDatabase(run: (url: string, sql: postgres.Sql) => Prom
   }
 }
 
-async function importBoard(url: string, problems: MoonBoardCatalogProblem[]) {
+async function importBoard(url: string, problems: MoonBoardCatalogProblem[], aliasMethodVariants = true) {
   const result = await runMoonBoardCatalogImport({
     catalogDir: writeBoard(problems),
     dryRun: false,
     databaseUrl: url,
     logger: silent,
+    aliasMethodVariants,
   });
   assert.equal(result.outcome, 'completed', result.report.error);
   return result.report.totals;
+}
+
+/** The variant's own row from an older import: unlisted, same holds as the twin, self-aliased. */
+async function seedOwnedRow(sql: postgres.Sql) {
+  await sql`INSERT INTO board_climbs (uuid, board_type, layout_id, setter_username, name, frames, is_listed, characteristics)
+  SELECT ${OWNED}, board_type, layout_id, setter_username, 'Twin No Kick', frames, false, ARRAY['method_no_kickboard']
+  FROM board_climbs WHERE uuid = ${TWIN}`;
+  await sql`INSERT INTO board_climb_holds (board_type, climb_uuid, hold_id, frame_number, hold_state)
+  SELECT board_type, ${OWNED}, hold_id, frame_number, hold_state FROM board_climb_holds WHERE climb_uuid = ${TWIN}`;
+  await sql`INSERT INTO board_climb_aliases (board_type, alias_uuid, canonical_uuid, source)
+  VALUES ('moonboard', ${OWNED}, ${OWNED}, 'older-import')`;
 }
 
 const aliasRows = (sql: postgres.Sql) =>
@@ -99,14 +113,7 @@ void test(
       const twin = problem(TWIN_ID, 'Twin', 'Any marked holds', 40);
       const variant = problem(VARIANT_ID, 'Twin No Kick', 'No kickboard', 9000);
       await importBoard(url, [twin]);
-      // The variant's own row from an older import: unlisted, same holds, self-aliased.
-      await sql`INSERT INTO board_climbs (uuid, board_type, layout_id, setter_username, name, frames, is_listed, characteristics)
-      SELECT ${OWNED}, board_type, layout_id, setter_username, 'Twin No Kick', frames, false, ARRAY['method_no_kickboard']
-      FROM board_climbs WHERE uuid = ${TWIN}`;
-      await sql`INSERT INTO board_climb_holds (board_type, climb_uuid, hold_id, frame_number, hold_state)
-      SELECT board_type, ${OWNED}, hold_id, frame_number, hold_state FROM board_climb_holds WHERE climb_uuid = ${TWIN}`;
-      await sql`INSERT INTO board_climb_aliases (board_type, alias_uuid, canonical_uuid, source)
-      VALUES ('moonboard', ${OWNED}, ${OWNED}, 'older-import')`;
+      await seedOwnedRow(sql);
       const twinSource = (await aliasRows(sql)).find((row) => row.alias_uuid === TWIN)?.source;
 
       for (const run of [1, 2]) {
@@ -117,7 +124,7 @@ void test(
         for (const uuid of [ID_ALIAS, OWNED]) {
           assert.deepEqual(
             aliases.find((row) => row.alias_uuid === uuid),
-            { alias_uuid: uuid, canonical_uuid: TWIN, source: moonBoardVariantAliasSource('method_no_kickboard') },
+            { alias_uuid: uuid, canonical_uuid: TWIN, source: VARIANT_SOURCE },
             `run ${run}`,
           );
         }
@@ -147,6 +154,49 @@ void test(
       assert.equal(relabelled.matched, 0);
       const [{ name: twinName }] = await sql`SELECT name FROM board_climbs WHERE uuid = ${TWIN}`;
       assert.equal(twinName, 'Twin');
+    });
+  },
+);
+
+void test(
+  'without the opt-in a variant is kept but not aliased, and own aliases into its row go straight to the twin',
+  { skip: !adminUrl },
+  async () => {
+    await withScratchDatabase(async (url, sql) => {
+      const twin = problem(TWIN_ID, 'Twin', 'Any marked holds', 40);
+      const variant = problem(VARIANT_ID, 'Twin No Kick', 'No kickboard', 9000);
+      await importBoard(url, [twin]);
+      await seedOwnedRow(sql);
+      // Older imports also pointed the variant's id and an old angle at its own row.
+      await sql`INSERT INTO board_climb_aliases (board_type, alias_uuid, canonical_uuid, source)
+      VALUES ('moonboard', ${ID_ALIAS}, ${OWNED}, 'older-import'), ('moonboard', ${OLD_ANGLE}, ${OWNED}, 'older-import')`;
+      const before = await aliasRows(sql);
+
+      const unopted = await importBoard(url, [variant, twin], false);
+      assert.equal(unopted.aliasedVariants, 1, 'recognised as a variant');
+      assert.equal(unopted.skippedHijacked, 0);
+      assert.deepEqual(await aliasRows(sql), before, 'nothing is aliased without the opt-in');
+
+      const first = await importBoard(url, [variant, twin]);
+      assert.equal(first.aliasedVariants, 1);
+      const aliases = await aliasRows(sql);
+      for (const uuid of [ID_ALIAS, OWNED, OLD_ANGLE]) {
+        assert.deepEqual(
+          aliases.find((row) => row.alias_uuid === uuid),
+          { alias_uuid: uuid, canonical_uuid: TWIN, source: VARIANT_SOURCE },
+          `${uuid} points straight at the twin after the first run`,
+        );
+      }
+
+      // A later run that does not opt in (a daily comparison) leaves the twin and the variant aliases alone.
+      const later = await importBoard(url, [variant, twin], false);
+      assert.equal(later.aliasedVariants, 1);
+      assert.equal(later.skippedHijacked, 0);
+      assert.equal(later.matched, 1);
+      assert.deepEqual(await aliasRows(sql), aliases);
+      const [twinRow] = await sql`SELECT c.name, s.upstream_ascensionist_count::int AS repeats
+        FROM board_climbs c JOIN board_climb_stats s ON s.climb_uuid = c.uuid WHERE c.uuid = ${TWIN}`;
+      assert.deepEqual({ ...twinRow }, { name: 'Twin', repeats: 40 });
     });
   },
 );

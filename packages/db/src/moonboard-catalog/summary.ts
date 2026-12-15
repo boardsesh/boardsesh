@@ -21,7 +21,7 @@ export function logStagedBoard(logger: CatalogImportLogger, staging: CatalogBatc
       `${counters.skippedAmbiguous} skipped as ambiguous (duplicate listed rows), ` +
       `${counters.skippedDrifted} skipped as drifted (holds changed under an imported climb), ` +
       `${counters.skippedHijacked} skipped to protect climb rows a merge would repoint, ` +
-      `${counters.aliasedVariants} method variants aliased to their twin; ` +
+      `${counters.aliasedVariants} method variants of a listed twin; ` +
       `${counters.withdrawn} withdrawn upstream (${withdrawnClimbUuids.length} climbs to unlist)`,
   );
   if (withdrawnSamples.length > 0) {
@@ -46,7 +46,9 @@ export function logCatalogRunSummary(logger: CatalogImportLogger, totals: Catalo
   logger.info(`   Stats upserted:   ${totals.stats}`);
   logger.info(`   Holds upserted:   ${totals.holds}`);
   logger.info(`   Problems skipped: ${totals.skippedProblems}`);
-  logger.info(`   Variants aliased: ${totals.aliasedVariants} (same holds as a listed twin, another method)`);
+  logger.info(
+    `   Method variants: ${totals.aliasedVariants} (same holds as a listed twin, nothing of their own written)`,
+  );
   logger.info(
     `   Withdrawn:        ${totals.withdrawn} upstream, ${totals.withdrawnWithClimbs} of them own climb rows, ` +
       `${totals.unlisted} climbs unlisted`,
