@@ -1,5 +1,6 @@
 import { canServeLocalUserData, getLocalUserId, OPINION_MODE_SQL, type SqlExecutor } from '@boardsesh/offline-sync';
 import { toLogbookEntry, type LogbookEntry, type TickStatus } from '@boardsesh/board-react';
+import { TICK_GROUP_SQL } from './tick-twins-local';
 import { tickRevisionKnownLocalSql } from './climb-revisions-local';
 
 import type { ClimbOpinion } from '@boardsesh/shared-schema';
@@ -132,8 +133,7 @@ export async function readTickRowsLocal(
          AND (t.user_id = ? OR t.user_id IS NULL)
          AND t.status IN ('flash', 'send', 'attempt')
          AND t.climb_uuid IS NOT NULL AND t.angle IS NOT NULL AND t.climbed_at IS NOT NULL
-       GROUP BY t.climb_uuid, t.angle, t.climbed_at, t.is_mirror, t.status, t.attempt_count,
-         t.quality, t.difficulty, t.is_benchmark, t.comment`,
+       GROUP BY ${TICK_GROUP_SQL}`,
       [ownerUserId, boardName, ...(chunk ?? []), ownerUserId],
     );
     for (const row of rows) {

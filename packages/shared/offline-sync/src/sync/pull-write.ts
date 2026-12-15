@@ -73,7 +73,9 @@ export function buildMultiRowInsertSql(
     return `INSERT OR REPLACE INTO boardsesh_ticks (${columnList}) VALUES ${valuesClause}
       ON CONFLICT (uuid) DO UPDATE SET ${assignments.join(', ')}
       WHERE NOT EXISTS (SELECT 1 FROM pending_mutations WHERE table_name = 'boardsesh_ticks'
-        AND operation = 'update' AND status = 'pending' AND entity_key = excluded.uuid)`;
+        AND operation = 'update' AND status = 'pending'
+        AND (entity_key = excluded.uuid OR excluded.uuid IN (
+          SELECT value FROM json_each(CASE WHEN json_valid(payload) THEN payload END, '$.twinUuids'))))`;
   }
   if (!preserveNewerRows) {
     return `INSERT OR REPLACE INTO ${tableName} (${columnList}) VALUES ${valuesClause}`;

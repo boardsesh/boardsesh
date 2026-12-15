@@ -8,6 +8,7 @@ import {
 } from '@boardsesh/offline-sync';
 import type { ClimbOpinion } from '@boardsesh/shared-schema';
 import { readClimbOpinionLocal } from '../db/queries/get-climb-opinion-local';
+import { readTickTwinUuids } from '../db/queries/tick-twins-local';
 import { enqueueMeasuredMutation } from './offline-write-context';
 import { captureLocalWriteWindow } from './local-write-window';
 import { runLocalWrite } from './interactive-write';
@@ -24,10 +25,12 @@ type TickRow = Pick<
 };
 
 const pendingWrite = `SELECT idempotency_key FROM pending_mutations WHERE table_name = 'boardsesh_ticks'
-  AND (idempotency_key = ? OR entity_key = ?) ORDER BY id DESC LIMIT 1`;
+  AND (idempotency_key = ? OR entity_key = ? OR
+    ? IN (SELECT value FROM json_each(CASE WHEN json_valid(payload) THEN payload END, '$.twinUuids')))
+  ORDER BY id DESC LIMIT 1`;
 
 export async function hasPendingTickWrite(db: SqlExecutor, uuid: string) {
-  return !!(await db.getFirstAsync(pendingWrite, [uuid, uuid]));
+  return !!(await db.getFirstAsync(pendingWrite, [uuid, uuid, uuid]));
 }
 
 export async function updateTickLocal(
@@ -68,12 +71,27 @@ export async function updateTickLocal(
       const isBenchmark = input.isBenchmark ?? !!tick.isBenchmark;
       const comment = input.comment ?? tick.comment;
       const climbedAt = input.climbedAt ?? tick.climbedAt;
-      const previous = await txn.getFirstAsync<{ idempotency_key: string }>(pendingWrite, [uuid, uuid]);
+      const previous = await txn.getFirstAsync<{ idempotency_key: string }>(pendingWrite, [uuid, uuid, uuid]);
       if (previous?.idempotency_key !== key) {
+        // Capture the group before changing its key. Move every copy before
+        // checking for remaining ticks, but send only one update to the server.
+        const twinUuids = await readTickTwinUuids(txn, owner, uuid);
         await txn.runAsync(
           `UPDATE boardsesh_ticks SET angle = ?, status = ?, attempt_count = ?, quality = ?,
-        difficulty = ?, is_benchmark = ?, comment = ?, climbed_at = ?, updated_at = ? WHERE uuid = ?`,
-          [angle, status, attemptCount, quality, difficulty, Number(isBenchmark), comment, climbedAt, now, uuid],
+        difficulty = ?, is_benchmark = ?, comment = ?, climbed_at = ?, updated_at = ?
+        WHERE uuid IN (SELECT value FROM json_each(?))`,
+          [
+            angle,
+            status,
+            attemptCount,
+            quality,
+            difficulty,
+            Number(isBenchmark),
+            comment,
+            climbedAt,
+            now,
+            JSON.stringify([uuid, ...twinUuids]),
+          ],
         );
         let vacatedAngle: number | undefined;
         if (
@@ -98,7 +116,7 @@ export async function updateTickLocal(
           txn,
           'boardsesh_ticks',
           'update',
-          { uuid, ...input, ...identity, opinionAt, vacatedAngle },
+          { uuid, ...input, ...identity, opinionAt, vacatedAngle, twinUuids: twinUuids.length ? twinUuids : undefined },
           key,
           { entityKey: uuid, dependsOnKey: previous?.idempotency_key },
         );

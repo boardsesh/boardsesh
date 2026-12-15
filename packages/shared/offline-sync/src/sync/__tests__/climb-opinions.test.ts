@@ -55,17 +55,25 @@ describe('offline climb opinions', () => {
     });
   });
 
-  it('keeps a locally edited snapshot through a stale pull until the outbox acknowledges it', async () => {
-    const pull = buildMultiRowInsertSql('boardsesh_ticks', ['uuid', 'quality'], 1);
-    await db.runAsync(pull, ['one', 2]);
-    await enqueue(db, 'boardsesh_ticks', 'update', { uuid: 'one', quality: 2, qualityEdited: true }, 'update-one', {
-      entityKey: 'one',
-    });
-    await db.runAsync(pull, ['one', 5]);
-    expect(await db.getFirstAsync('SELECT quality FROM boardsesh_ticks')).toEqual({ quality: 2 });
+  it('protects a pending edit and its twins from stale pulls until acknowledgement', async () => {
+    const pull = buildMultiRowInsertSql('boardsesh_ticks', ['uuid', 'quality'], 3);
+    const qualities = () => db.getAllAsync('SELECT quality FROM boardsesh_ticks ORDER BY uuid');
+    await db.runAsync(pull, ['one', 2, 'twin', 2, 'unrelated', 3]);
+    await enqueue(
+      db,
+      'boardsesh_ticks',
+      'update',
+      { uuid: 'one', twinUuids: ['twin'], quality: 2, qualityEdited: true },
+      'update-one',
+      {
+        entityKey: 'one',
+      },
+    );
+    await db.runAsync(pull, ['one', 5, 'twin', 5, 'unrelated', 4]);
+    expect(await qualities()).toEqual([{ quality: 2 }, { quality: 2 }, { quality: 4 }]);
     await db.runAsync("DELETE FROM pending_mutations WHERE entity_key = 'one'");
-    await db.runAsync(pull, ['one', 4]);
-    expect(await db.getFirstAsync('SELECT quality FROM boardsesh_ticks')).toEqual({ quality: 4 });
+    await db.runAsync(pull, ['one', 4, 'twin', 4, 'unrelated', 4]);
+    expect(await qualities()).toEqual([{ quality: 4 }, { quality: 4 }, { quality: 4 }]);
   });
 
   it('only marks opinion coverage after a successful pull for the current account', async () => {

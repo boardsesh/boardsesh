@@ -10,7 +10,7 @@ import { createTestDatabase, type TestSqliteDb } from '@boardsesh/offline-sync/t
 import type { ClimbSearchInput } from '@boardsesh/shared-schema';
 import { mergeOpinions, readClimbOpinionLocal, readClimbOpinionState } from '../get-climb-opinion-local';
 import { getTicksLocal } from '../get-ticks-local';
-import { searchClimbsLocal } from '../search-climbs-local';
+import { countClimbsLocal, searchClimbsLocal } from '../search-climbs-local';
 
 let db: TestSqliteDb;
 const key = { boardType: 'kilter', climbUuid: 'problem', angle: 40 };
@@ -78,6 +78,39 @@ describe('local vote', () => {
       quality: null,
       difficulty: 26,
     });
+  });
+
+  it('falls back to the public grade in downloaded search, counts and sorting after a withdrawal', async () => {
+    await db.execAsync(`INSERT INTO sync_meta (key,value) VALUES ('checkpoint:climb-opinions-mode','read');
+      INSERT INTO boardsesh_ticks
+        (uuid, board_type, climb_uuid, user_id, angle, is_mirror, status, quality, difficulty, climbed_at)
+      VALUES ('attempt', 'kilter', 'problem', 'owner', 40, 0, 'attempt', 1, 17, '2026-01-01T00:00:00Z');
+      INSERT INTO board_climbs (uuid, board_type, layout_id, name, is_listed, is_draft, frames_count, compatible_size_ids)
+      VALUES ('problem', 'kilter', 1, 'Problem', 1, 0, 1, '[5]'), ('other', 'kilter', 1, 'Other', 1, 0, 1, '[5]');
+      INSERT INTO board_climb_stats (board_type, climb_uuid, angle, display_difficulty, ascensionist_count)
+      VALUES ('kilter', 'problem', 40, 18, 0), ('kilter', 'other', 40, 19, 1);`);
+    const search = {
+      boardName: 'kilter',
+      layoutId: 1,
+      sizeId: 5,
+      setIds: '',
+      angle: 40,
+      page: 0,
+      pageSize: 20,
+      sortBy: 'difficulty',
+      sortOrder: 'desc',
+      useMyGrades: true,
+    } as ClimbSearchInput;
+    const order = async () => (await searchClimbsLocal(db, search)).climbs.map((climb) => climb.uuid);
+    expect(await order()).toEqual(['problem', 'other']);
+    await writeLocalClimbOpinion(db, 'owner', { ...key, difficultyEdited: true }, next);
+    expect(await order()).toEqual(['other', 'problem']);
+    const filter = { ...search, minGrade: 18, maxGrade: 18, onlyRatedByMe: true, minUserRating: 4 };
+    expect(await countClimbsLocal(db, filter)).toBe(1);
+    expect((await searchClimbsLocal(db, filter)).climbs).toMatchObject([{ uuid: 'problem', myDifficulty: null }]);
+    await writeLocalClimbOpinion(db, 'owner', { ...key, qualityEdited: true }, next);
+    expect(await countClimbsLocal(db, { ...filter, minUserRating: 1 })).toBe(0);
+    expect(await countClimbsLocal(db, { ...filter, onlyRatedByMe: false })).toBe(1);
   });
 
   it('keeps historical tick values while filtering on a newer decision, including a clear', async () => {
