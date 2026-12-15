@@ -1,3 +1,4 @@
+import { getMoonBoardMethod, moonBoardMethodToCharacteristic } from '@boardsesh/shared-schema/characteristics';
 import type { boardClimbs, boardClimbStats, boardClimbHolds, boardClimbAliases } from '../schema/boards/unified.js';
 import {
   catalogAliasRows,
@@ -24,6 +25,7 @@ import {
   guardUnmatchedVariant,
   stageMethodVariant,
   type CatalogVariantFacts,
+  type ClimbRecord,
 } from './variants.js';
 import { withdrawnClimbsToUnlist } from './withdrawn-unlist.js';
 
@@ -135,8 +137,13 @@ export type StageCatalogBatchArgs = {
   repeatedOwners?: ReadonlyMap<number, string>;
   /** A daily run needs every owner, including the losers of same-holds folds. */
   onResolved?: (problem: MoonBoardCatalogProblem, uuid: string, mapped: MappedCatalogClimb, accepted: boolean) => void;
+  onVariant?: (problem: MoonBoardCatalogProblem, aliases: CatalogAliasRow[], twin?: ClimbRecord) => void;
   onWithdrawn?: (problem: MoonBoardCatalogProblem, owned: string[]) => void;
-  onConflict?: (problem: MoonBoardCatalogProblem, kind: 'ambiguous' | 'drifted' | 'hijacked') => void;
+  onConflict?: (
+    problem: MoonBoardCatalogProblem,
+    kind: 'ambiguous' | 'drifted' | 'hijacked',
+    twin?: ClimbRecord,
+  ) => void;
 };
 
 /** How many withdrawn problems to keep for the run log. Enough to eyeball, not enough to drown it. */
@@ -190,7 +197,17 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
   const withdrawnAliasView = aliasesWithoutVariants(canonicalByAlias, args.variantFacts);
   const climbRecord = climbRecordLookup(problems, canonicalByAlias);
 
-  for (const problem of problems) {
+  // Process default twins first on every daily run, including replay after
+  // a commit. Keep source order for ties within each group and full imports.
+  const defaults: MoonBoardCatalogProblem[] = [];
+  const methods: MoonBoardCatalogProblem[] = [];
+  if (args.onVariant) {
+    for (const problem of problems) {
+      const group = moonBoardMethodToCharacteristic(problem.climbMethod) ? methods : defaults;
+      group.push(problem);
+    }
+  }
+  for (const problem of args.onVariant ? defaults.concat(methods) : problems) {
     if (problemSkipReason(problem) === 'withdrawn') {
       counters.skippedProblems++;
       counters.withdrawn++;
@@ -222,29 +239,19 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
       counters.skippedProblems++;
       continue;
     }
+    const repeatedOwner = args.repeatedOwners?.get(problem.id);
+    const resolved = repeatedOwner
+      ? { uuid: repeatedOwner, matched: true, ambiguous: false }
+      : resolveCatalogClimbUuid(mapped, existingIndex);
     for (const stat of mapped.stats) {
       if (stat.difficultyId === undefined) {
         recordUnmappedMoonBoardGrade(unmappedGrades, stat.sourceGrade);
       }
     }
-    const repeatedOwner = args.repeatedOwners?.get(problem.id);
-    const resolved = repeatedOwner
-      ? { uuid: repeatedOwner, matched: true, ambiguous: false }
-      : resolveCatalogClimbUuid(mapped, existingIndex);
 
-    // Multiple DISTINCT listed rows share this problem's holds. Two causes:
-    //   1. The moonboard_angle_dedup_backfill migration (#3849) hasn't run against this
-    //      database yet, so both angle-rows of the problem are still
-    //      separately listed. Running it fixes this one.
-    //   2. The database IS migrated, but the dedup migration deliberately left this group
-    //      alone: it only collapses a same-signature group whose members
-    //      all sit at DISTINCT angles, so a cross-problem duplicate class
-    //      (the real "birthday cake trail mix" vs the junk problem named
-    //      "name", four listed rows on one signature) survives for manual
-    //      follow-up. Running migrations again changes nothing here.
-    // Either way, writing through would double-count ascents across two
-    // listed rows and point a legacy alias at whichever row the name
-    // tie-break happened to land on. Loud skip, not a silent guess.
+    // A pre-dedup database or a cross-problem duplicate group may have
+    // multiple listed rows for one fingerprint. Never let a name tie-break
+    // redirect a legacy alias or split ascents between those rows.
     if (resolved.ambiguous) {
       args.onConflict?.(problem, 'ambiguous');
       counters.skippedAmbiguous++;
@@ -257,31 +264,39 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
       continue;
     }
 
-    // Both guards below ask "which climb rows does this problem already own?"
-    // over the same angle set: today's graded angles plus every angle MoonBoard
-    // has ever been imported at (see ownedClimbAngles).
+    // Check ownership at all historical angles as well as today's.
     const angles = ownedClimbAngles(mapped.stats.map((stat) => stat.angle));
 
-    // A method variant of the listed twin it matched shares the twin's climb:
-    // at most its aliases are staged, so the twin's own data stays. One whose
-    // ids already resolve to its twin keeps them when the twin is no longer
-    // listed and nothing matches (variants.ts).
-    const variantStep = resolved.matched
-      ? stageMethodVariant({
+    const facts = args.variantFacts;
+    const unmatched =
+      !resolved.matched && guardUnmatchedVariant({ problem, mapped, angles, canonicalByAlias, facts, warn });
+    const key = catalogFingerprintKey(layoutId, mapped.holdFingerprint);
+    const staged = stagedUuidByFingerprint.get(key);
+    const dailyMethod = args.onVariant && !resolved.matched && getMoonBoardMethod(mapped.characteristics);
+    const twin = dailyMethod && staged ? bestByUuid.get(staged) : undefined;
+    const twinUuid = resolved.matched ? resolved.uuid : twin && staged;
+    const variantStep =
+      unmatched ||
+      (twinUuid &&
+        stageMethodVariant({
           problem,
           mapped,
           angles,
-          twinUuid: resolved.uuid,
-          existingIndex,
+          twinUuid,
+          facts,
           existingClimbUuids,
           canonicalByAlias,
-          facts: args.variantFacts,
+          existingIndex: twin ? new Map([[key, [{ uuid: twinUuid, name: twin.name }]]]) : existingIndex,
           climbRecord,
           aliasByUuid,
           warn,
-        })
-      : guardUnmatchedVariant({ problem, mapped, angles, canonicalByAlias, facts: args.variantFacts, warn });
+          onVariant: args.onVariant,
+          onConflict: args.onConflict,
+        }));
     if (variantStep) {
+      if (unmatched) {
+        args.onConflict?.(problem, 'hijacked');
+      }
       counters[variantStep === 'variant' ? 'aliasedVariants' : 'skippedHijacked']++;
       continue;
     }
@@ -335,22 +350,15 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
       }
     }
 
-    // Two DISTINCT problems in this file can share holds without either one
-    // matching the database (both brand new). They resolve to different
-    // id-based uuids, so bestByUuid alone would insert BOTH — and every later
-    // run then sees two listed rows on one fingerprint and skips the pair as
-    // ambiguous, permanently. Collapse them onto the uuid this batch already
-    // staged for those holds; which problem's data survives is still
-    // isBetterCatalogClimb's call, made by resolveIncumbentReplacement below.
+    // New same-holds problems share the first staged UUID. The strongest
+    // record still wins the ordinary stats contest below.
     let uuid = resolved.uuid;
     if (!resolved.matched) {
-      const fingerprintKey = catalogFingerprintKey(mapped.layoutId, mapped.holdFingerprint);
-      const stagedUuid = stagedUuidByFingerprint.get(fingerprintKey);
-      if (stagedUuid === undefined) {
-        stagedUuidByFingerprint.set(fingerprintKey, uuid);
-      } else if (stagedUuid !== uuid) {
+      if (staged === undefined) {
+        stagedUuidByFingerprint.set(key, uuid);
+      } else if (staged !== uuid) {
         counters.foldedInBatch++;
-        uuid = stagedUuid;
+        uuid = staged;
       }
     }
 

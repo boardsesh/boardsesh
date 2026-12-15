@@ -1,11 +1,25 @@
 import { createHash } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
-import { boardClimbs as climbs, boardClimbStats as stats } from '../schema/boards/unified.js';
+import {
+  boardClimbAliases as aliases,
+  boardClimbs as climbs,
+  boardClimbStats as stats,
+} from '../schema/boards/unified.js';
 import { statsBatchKey } from './catalog-helpers.js';
 import { writeCatalogBoard, type CatalogTx } from './board-writes.js';
 import type { dailySelection, DailyCatalogResult } from './daily.js';
 
 type DailySelection = ReturnType<ReturnType<typeof dailySelection>['select']>;
+
+function readVariantAliases(tx: CatalogTx, rows: DailySelection['variantAliases']) {
+  const keys = rows.map((row) => row.aliasUuid);
+  return tx
+    .select({ alias: aliases.aliasUuid, uuid: aliases.canonicalUuid, source: aliases.source })
+    .from(aliases)
+    .where(and(eq(aliases.boardType, 'moonboard'), inArray(aliases.aliasUuid, keys)))
+    .orderBy(aliases.aliasUuid)
+    .for('update');
+}
 
 /**
  * Rehearse the write itself. A live run must match the same source bytes,
@@ -25,9 +39,17 @@ export async function writeDailyBoard(
   const { affectedClimbUuids, statsOnly, changedProblemIds, withdrawnOwners } = selection;
   const unlistings: DailyCatalogResult['unlistings'] = [];
   const unlistedClimbUuids = staging.withdrawnClimbUuids;
-  const keys = [...affectedClimbUuids, ...unlistedClimbUuids].sort();
+  const { variantAliases } = selection;
+  const twinUuids = new Set(variantAliases.map((row) => row.canonicalUuid));
+  const keys = [...new Set([...affectedClimbUuids, ...unlistedClimbUuids, ...twinUuids])].sort();
   const digest = createHash('sha256').update(sourceDigest);
   digest.update(JSON.stringify([layoutId, affectedClimbUuids, unlistedClimbUuids, targets]));
+  // A redirect of an existing alias and a new insert can have identical
+  // counts and destinations. Bind the previous owner and method as well.
+  for (let i = 0; i < variantAliases.length; i += 2000) {
+    const rows = variantAliases.slice(i, i + 2000);
+    digest.update(JSON.stringify([rows, await readVariantAliases(tx, rows)]));
+  }
   const unlisted = new Set(unlistedClimbUuids);
   const requiredStats = new Set(
     staging.stats.filter((s) => statsOnly.has(s.climbUuid)).map((s) => statsBatchKey(s.climbUuid, s.angle)),
@@ -49,6 +71,7 @@ export async function writeDailyBoard(
       .orderBy(climbs.uuid)
       .for('update');
     for (const row of existing) {
+      twinUuids.delete(row.uuid);
       if (
         row.boardType !== 'moonboard' ||
         row.owner !== null ||
@@ -94,11 +117,31 @@ export async function writeDailyBoard(
     }
     digest.update(JSON.stringify(upstream));
   }
+  // An unchanged baseline hole cannot become the target of a new alias.
+  for (const row of staging.climbs) {
+    twinUuids.delete(row.uuid);
+  }
+  if (twinUuids.size) {
+    throw new Error('Missing listed twin for a daily method variant');
+  }
   if (requiredStats.size) {
     throw new Error('Missing catalog stats for a repeated move');
   }
   const written = { climbs: 0, stats: 0, aliases: 0, holds: 0, unlisted: 0 };
   written.unlisted = await writeCatalogBoard(tx, staging, written);
+  // A variant may have angles the twin has never had. Verify every redirect
+  // and its method inside the transaction, independently of the twin's grades.
+  for (let i = 0; i < variantAliases.length; i += 2000) {
+    const expected = variantAliases.slice(i, i + 2000);
+    const stored = await readVariantAliases(tx, expected);
+    const byAlias = new Map(stored.map((r) => [r.alias, r]));
+    for (const row of expected) {
+      const found = byAlias.get(row.aliasUuid);
+      if (found?.uuid !== row.canonicalUuid || found.source !== row.source) {
+        throw new Error('Daily variant alias verification failed');
+      }
+    }
+  }
   if (written.unlisted !== unlistings.length) {
     throw new Error('Daily unlisting count does not match the locked review');
   }

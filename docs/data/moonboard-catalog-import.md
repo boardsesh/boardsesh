@@ -183,11 +183,24 @@ A variant with no row of its own and no alias at the twin yet is recognised on
 its first run too, so its stats never reach the twin. Older imports sent it
 through the ordinary merge; recovery from that is described below.
 
-Writing the aliases is opt-in: the command-line import sets
-`aliasMethodVariants`, and a library caller sets it only on a full import. A run
-without it still recognises a variant and counts it in `aliasedVariants`, but
-stages nothing for it: no alias, no name, no stats. So such a run never merges a
-variant over its twin and never moves an alias.
+On full imports the command line enables `aliasMethodVariants`. Other full
+import callers can opt in. Without the option the importer still recognises
+variants and keeps their stats off the twin.
+
+Daily comparisons always stage aliases for new or changed variants. The twin
+keeps its own grades, even when a variant has more ascents or a different
+angle. If both appear for the first time in a capture, the default problem
+is staged first. When two different methods qualify and neither a listed
+nor a default twin exists, stop for review. The digest covers the selected
+alias keys, previous and proposed destinations and method sources. The transaction verifies all three, including on replay.
+A method change on either problem can turn a former ordinary duplicate into a
+variant. Recompute the winning grade and mark the former duplicate's aliases.
+An unrelated edit to a twin does not backfill unchanged variants. A changed
+variant with an unsafe redirect blocks the setup.
+
+Deploy the variant-aware logbook worker and the variant tick note grant before
+enabling daily writes. Reapply the catalog writer grants for reading and
+updating `board_climb_aliases.source` as well.
 
 A variant never keeps its twin listed either. If the twin's own problem is
 withdrawn while the variant is still published, a full import unlists the twin,
