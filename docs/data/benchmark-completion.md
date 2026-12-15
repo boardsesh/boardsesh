@@ -197,10 +197,13 @@ which reads as no page.
    `useNativeClimbRender` with its grade, board, angle and date beside it as
    text.
 4. "All time: 114 of 260 on Kilter Original · 40°" for the setup with the most
-   first sends. When the page runs out of room this line goes first, then the
-   last climb.
+   first sends.
 
-VoiceOver reads the whole page as one sentence, everything included.
+When the board art has no room (large text, a small phone), the page drops
+things in this order. The all-time line goes first. Then climbs go, from the
+last. Then grade lines fold into "+N more", from the easiest. One climb and one
+grade always stay. VoiceOver reads the whole page as one sentence, everything
+included.
 
 **Merged grades.** A grade line has to be right, so only provable lines are
 shown:

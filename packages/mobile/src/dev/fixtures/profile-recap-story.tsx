@@ -64,7 +64,7 @@ export function RecapStory({
       onReady();
     }
   }, [index, options.page, artCount, onReady, onError]);
-  const Thumbnail = useRecapStoryThumbnail(artCount, onReady, onError);
+  const Thumbnail = useRecapStoryThumbnail(onReady, onError);
 
   const recap = summary.recap;
   const shareable = pages.some((page) => page.kind === 'share' && page.shareable);

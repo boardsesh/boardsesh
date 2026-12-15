@@ -64,6 +64,17 @@ describe('benchmarksPageText', () => {
     expect(text.more).toBe('benchmarksMore {"count":1}');
     expect(new Set(text.grades.map((line) => line.key)).size).toBe(3);
   });
+
+  it('folds the grade lines a crowded page leaves out into "+N more", keeping the hardest', () => {
+    const page = pageOf(RECAP_BENCHMARKS_YEAR, { kind: 'year', year: 2026 });
+    const text = benchmarksPageText(page, format, 1);
+    expect(text.grades).toHaveLength(1);
+    expect(text.grades[0]?.text).toContain('"grade":"V4"');
+    expect(text.more).toBe('benchmarksMore {"count":3}');
+    expect(benchmarksPageText(page, format, 0).grades).toHaveLength(1);
+    // VoiceOver still reads every line.
+    expect(benchmarksPageSummary(page, format)).toContain('"grade":"V1"');
+  });
 });
 
 describe('benchmarksPageSummary', () => {

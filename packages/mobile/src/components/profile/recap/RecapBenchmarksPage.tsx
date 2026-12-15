@@ -39,15 +39,17 @@ export type RecapBenchmarksPageProps = {
  * The benchmarks first sent in the month or year: the count, the grades finished, then up to three
  * of the climbs, each its own board render with its board named beside it, and the all-time count
  * on the busiest setup at the foot. When the room runs short (large text, a small phone) the
- * all-time line goes first, then the last climb, never the hardest; VoiceOver's sentence names all
- * of them either way. Nothing moves, so Reduce Motion changes nothing here.
+ * all-time line goes first, then climbs from the last, then grade lines from the easiest into
+ * "+N more", keeping one climb and one grade; VoiceOver's sentence names all of them either way.
+ * Nothing moves, so Reduce Motion changes nothing here.
  */
 export const RecapBenchmarksPage = memo(function RecapBenchmarksPage({
   page,
   Thumbnail,
   format,
 }: RecapBenchmarksPageProps) {
-  const text = benchmarksPageText(page, format);
+  const [gradesDropped, setGradesDropped] = useState(0);
+  const text = benchmarksPageText(page, format, page.gradeLines.length - gradesDropped);
   const art = useMemo(() => page.examples.map(artOf), [page.examples]);
   const [slot, onLayout] = useStorySlot();
   const [overallDropped, setOverallDropped] = useState(false);
@@ -56,9 +58,17 @@ export const RecapBenchmarksPage = memo(function RecapBenchmarksPage({
   const drawsArt = art.some((item) => item !== undefined);
   const artHeight = drawsArt ? yearTopClimbArtHeight(slot.height, lines.length) : 0;
   const showsOverall = text.overall !== null && !overallDropped;
-  // Art too small to read is crowding too: the all-time line makes room before the holds go.
-  if (showsOverall && drawsArt && slot.height > 0 && artHeight === 0) {
-    setOverallDropped(true);
+  // Measured (the slot always has a width) and too small for readable art, or for anything at
+  // all: the words around it give way one at a time until the holds fit.
+  const crowded = slot.width > 0 && (drawsArt ? artHeight === 0 : slot.height === 0);
+  if (crowded) {
+    if (showsOverall) {
+      setOverallDropped(true);
+    } else if (lines.length > 1) {
+      setDropped(dropped + 1);
+    } else if (text.grades.length > 1) {
+      setGradesDropped(gradesDropped + 1);
+    }
   }
   const onListLayout = useCallback(
     (event: LayoutChangeEvent) => {

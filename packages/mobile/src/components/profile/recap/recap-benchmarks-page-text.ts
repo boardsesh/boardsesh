@@ -11,7 +11,15 @@ import type { RecapFormat } from './recap-page-text';
 // "Verified", one on Tension says "benchmark"; the headline says "Verified" only when every board
 // with a first send in the period is a Kilter (`benchmarkTermOfScope`).
 
-export function benchmarksPageText(page: RecapBenchmarksPage, format: RecapFormat) {
+/**
+ * The page's words. `gradeLimit` is how many grade lines the page has room for (always at least
+ * one); the lines it leaves out join "+N more".
+ */
+export function benchmarksPageText(
+  page: RecapBenchmarksPage,
+  format: RecapFormat,
+  gradeLimit: number = page.gradeLines.length,
+) {
   const { t } = format;
   const verified = benchmarkTermOfScope(null, page.boardTypes) === 'verified';
   const count = page.firstSends;
@@ -27,7 +35,9 @@ export function benchmarksPageText(page: RecapBenchmarksPage, format: RecapForma
       ? t('mobile.profileSummary.recap.benchmarksYearVerified', { count, year })
       : t('mobile.profileSummary.recap.benchmarksYearBenchmark', { count, year });
   }
-  const grades = page.gradeLines.map((line) => {
+  const shownLines = page.gradeLines.slice(0, Math.max(1, gradeLimit));
+  const moreGrades = page.moreGrades + page.gradeLines.length - shownLines.length;
+  const grades = shownLines.map((line) => {
     const values = { grade: line.label, setup: benchmarkSetupLabel(line.setup) };
     return {
       key: `${benchmarkSetupKeyOf(line.setup)}:${line.difficulty}`,
@@ -41,7 +51,7 @@ export function benchmarksPageText(page: RecapBenchmarksPage, format: RecapForma
   return {
     headline,
     grades,
-    more: page.moreGrades > 0 ? t('mobile.profileSummary.recap.benchmarksMore', { count: page.moreGrades }) : null,
+    more: moreGrades > 0 ? t('mobile.profileSummary.recap.benchmarksMore', { count: moreGrades }) : null,
     examples: page.examples.map((example) => ({
       key: `${benchmarkSetupKeyOf(example)}:${example.climbUuid}`,
       name: example.climbName ?? t('mobile.profileSummary.topSends.untitled'),

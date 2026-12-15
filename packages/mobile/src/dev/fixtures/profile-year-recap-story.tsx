@@ -63,7 +63,7 @@ export function YearRecapStory({
       onReady();
     }
   }, [index, options.page, artCount, onReady, onError]);
-  const Thumbnail = useRecapStoryThumbnail(artCount, onReady, onError);
+  const Thumbnail = useRecapStoryThumbnail(onReady, onError);
 
   const first = pages[0];
   const title = first?.kind === 'yearSends' ? yearRecapTitle(first.year, first.soFar, format) : '';
