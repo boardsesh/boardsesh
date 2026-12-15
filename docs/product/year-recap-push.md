@@ -1,8 +1,8 @@
 # Year recap push
 
-Once a year, a climber with a big logbook year gets one push: "Your 2026 on the wall is ready" / "64 sends over 38 days, month by month." It points the climber at that year's recap story (epic #8682) and goes out at the hour of day they usually log ticks. This page covers who gets it, when, how it stays once a year, the switch, the dry run and what older apps do with it.
+Once a year, a climber with a big logbook year gets one push: "Your 2026 on the wall is ready" / "64 sends over 38 days, month by month." It goes out at the hour of day they usually log ticks, and a tap opens that year's recap story (`/profile-recap?year=2026`, epic #8682). This page covers who gets it, when, how it stays once a year, the switch, the dry run and what older apps do with it.
 
-Code: `packages/backend/src/services/year-recap-push/` (schedule, tick reads in `activity.ts`, the sweep's memory in `standing.ts`, push, sweep, flag), `packages/backend/src/scripts/year-recap-push-audience.ts` (dry run).
+Code: `packages/backend/src/services/year-recap-push/` (schedule, tick reads in `activity.ts`, the sweep's memory in `standing.ts`, push, sweep, flag), `packages/backend/src/scripts/year-recap-push-audience.ts` (dry run), `packages/mobile/src/notifications/handlers.ts` (the tap).
 
 ## When
 
@@ -113,7 +113,20 @@ Strings live under `push.yearRecap*` in `packages/shared/i18n/locales/<locale>/n
 
 Before every attempt the driver (`spray-detection-notifications.ts`) rechecks the flag, that the notice is still this climber's, that it is still inside the window and was queued less than 3 hours ago (a push held up past the climber's hour is dropped, not sent late), and that the year still clears the bar; the counts are read then.
 
-The data is `{ type: 'follow', userId: '', notificationType: 'year_recap_ready', notificationUuid, recapYear }`. `type: 'follow'` is a carrier for apps that predate this push: every JS bundle opens the Profile tab for `follow`, and the Profile tab has never read `userId`. The app's own route for the push comes in a follow-up change; until then every app opens the Profile tab. The notification row exists only for the deliveries: the feed and the unread count never list it (`NOTIFICATION_TYPES_OUTSIDE_DEFAULT_RULE`).
+The data is `{ type: 'follow', userId: '', notificationType: 'year_recap_ready', notificationUuid, recapYear }`. `type: 'follow'` is a carrier for apps that predate this push: every JS bundle opens the Profile tab for `follow`, and the Profile tab has never read `userId`. The notification row exists only for the deliveries: the feed and the unread count never list it (`NOTIFICATION_TYPES_OUTSIDE_DEFAULT_RULE`).
+
+## The tap (app)
+
+| App | What a tap does |
+| --- | --- |
+| With this route, `profile-summary` on | Opens `/profile-recap?year=2026&source=push`: that year's story on every board, the way the push counted it |
+| With this route, `profile-summary` off | Opens the Profile tab |
+| With this route, flags not loaded yet | Waits, and handles the tap once the flags resolve |
+| An older JS bundle | Reads `type: 'follow'` and opens the Profile tab |
+
+The feed's copy for the type ("Your year on the wall is ready") exists only because the app checks every notification type has words; the feed never shows the row.
+
+`Recap Played` from a story the push opened carries `source: 'push'` (POSTHOG_INVENTORY.md). No new event names; the backend sends no PostHog events for this push.
 
 ## Cost
 
