@@ -188,7 +188,7 @@ export function buildAscentTickConditions(validated: AscentFeedFilterInput, user
 }
 
 /** Conditions that need the canonical board_climbs join (layout + name search). */
-function buildAscentClimbConditions(validated: AscentFeedFilterInput, viewerUserId: string | null | undefined) {
+export function buildAscentClimbConditions(validated: AscentFeedFilterInput, viewerUserId: string | null | undefined) {
   return [
     tickPrivacyCondition(viewerUserId),
     // These feeds are unauthenticated and take `boardTypes` / `layoutIds` from the
