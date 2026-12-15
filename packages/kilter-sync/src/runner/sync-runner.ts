@@ -103,37 +103,31 @@ export async function recordKilterFailure(
   database: RunnerDb,
   cred: KilterCredentialRecord,
   error: Error,
+  recordRoutineOutcome?: RunCycleOptions['recordRoutineOutcome'],
 ): Promise<{ status: 'error' | 'expired' | null; transient: boolean }> {
   const attemptAt = new Date();
   const credentialMatches = and(
     eq(auroraCredentials.userId, cred.userId),
     eq(auroraCredentials.boardType, KILTER_BOARD_TYPE),
   );
-  if (isTransientKilterError(error)) {
-    await database
-      .update(auroraCredentials)
-      .set({
-        lastSyncAttemptAt: attemptAt,
-        consecutiveFailures: sql`COALESCE(${auroraCredentials.consecutiveFailures}, 0) + 1`,
-        lastSyncError: error.message,
-        updatedAt: attemptAt,
-      })
-      .where(credentialMatches);
-    return { status: null, transient: true };
-  }
-  const status = error instanceof KilterApiError && error.code === 'invalid_grant' ? 'expired' : 'error';
+  const transient = isTransientKilterError(error);
+  const expired = error instanceof KilterApiError && error.code === 'invalid_grant';
+  const permanentStatus = expired ? 'expired' : 'error';
+  const status = transient ? null : permanentStatus;
   await database
     .update(auroraCredentials)
     .set({
-      syncStatus: status,
-      syncError: error.message,
+      ...(status ? { syncStatus: status, syncError: error.message } : {}),
       lastSyncError: error.message,
       consecutiveFailures: sql`COALESCE(${auroraCredentials.consecutiveFailures}, 0) + 1`,
       lastSyncAttemptAt: attemptAt,
       updatedAt: attemptAt,
     })
     .where(credentialMatches);
-  return { status, transient: false };
+  if (!expired && retryAfterOf(error) === undefined) {
+    await recordRoutineOutcome?.(database, 'failed');
+  }
+  return { status, transient };
 }
 
 /**
@@ -346,9 +340,9 @@ export class SyncRunner {
         throw error;
       }
       const err = error instanceof Error ? error : new Error(String(error));
-      const recorded = resolved.transaction
-        ? await resolved.transaction((transaction) => recordKilterFailure(transaction, cred, err))
-        : await recordKilterFailure(db, cred, err);
+      const writeFailure = (database: RunnerDb) =>
+        recordKilterFailure(database, cred, err, resolved.recordRoutineOutcome);
+      const recorded = resolved.transaction ? await resolved.transaction(writeFailure) : await writeFailure(db);
       if (recorded.transient) {
         this.log(
           `[KilterSyncRunner] Transient sync failure for user ${cred.userId} (attempt ${
@@ -456,6 +450,7 @@ export class SyncRunner {
           updatedAt: now,
         })
         .where(and(eq(auroraCredentials.userId, cred.userId), eq(auroraCredentials.boardType, KILTER_BOARD_TYPE)));
+      await options.recordRoutineOutcome?.(database, 'succeeded');
     };
     if (options.transaction) {
       await options.transaction(markActive);

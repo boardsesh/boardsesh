@@ -1,5 +1,5 @@
 import type { LocationBatchWriter } from '@boardsesh/location-sync';
-import type { ProviderSyncDb, SyncBatchRunner } from '@boardsesh/db/queries';
+import type { ProviderSyncDb, RoutineSyncRecorder, SyncBatchRunner } from '@boardsesh/db/queries';
 
 /**
  * Context passed to the `onError` callback. `userId`/`board` are the original
@@ -50,6 +50,8 @@ export type SyncRunnerConfig = {
 };
 
 export type SyncCredentialOptions = {
+  /** Only the routine worker provides this, never interactive syncs or the daemon. */
+  recordRoutineOutcome?: RoutineSyncRecorder;
   /**
    * Runs every credential write and every user-sync page in one transaction
    * behind the caller's fences. Provider HTTP never runs inside it.

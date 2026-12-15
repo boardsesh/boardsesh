@@ -48,7 +48,7 @@ const multiFake = {
 };
 const asModule = (family: object) => family as unknown as BackgroundJobFamilyModule;
 
-type WorkHandler = (jobs: Array<{ data: unknown }>) => Promise<void>;
+type WorkHandler = (jobs: Array<{ data: unknown }>) => Promise<unknown>;
 
 function fakeBoss(existingKeys: string[] = []) {
   let workHandler: WorkHandler | undefined;
@@ -74,9 +74,13 @@ function fakeBoss(existingKeys: string[] = []) {
   };
 }
 
-const database = {} as unknown as DbInstance;
+const saveManifest = vi.fn().mockResolvedValue(undefined);
+const manifestValues = vi.fn(() => ({ onConflictDoUpdate: saveManifest }));
+const database = { insert: () => ({ values: manifestValues }) } as unknown as DbInstance;
 
 beforeEach(() => {
+  saveManifest.mockClear();
+  manifestValues.mockClear();
   fakes.fanOut.mockReset();
   fakes.enqueue.mockReset();
   fakes.families.splice(0, fakes.families.length, batchFake);
@@ -141,6 +145,7 @@ describe('startBatchSchedules', () => {
     await startBatchSchedules(asPgBoss, database, { BATCH_FAMILIES_DISABLED: 'batch-fake,multi-fake' });
     expect(boss.schedule).not.toHaveBeenCalled();
     expect(boss.work).not.toHaveBeenCalled();
+    expect(manifestValues).toHaveBeenCalledWith({ id: 'current', schedules: [] });
     expect(unscheduledKeys()).toEqual(new Set(['batch-fake/hourly', 'batch-fake/nightly', 'retired-family/daily']));
     expect(boss.unschedule.mock.calls.every(([queue]) => queue === BACKGROUND_SCHEDULE_QUEUE)).toBe(true);
   });
@@ -148,6 +153,14 @@ describe('startBatchSchedules', () => {
   it('sweeps stale keys, then schedules each enabled schedule and starts one worker', async () => {
     const { boss, asPgBoss } = fakeBoss(['batch-fake/hourly', 'retired-family/daily']);
     await startBatchSchedules(asPgBoss, database, { BATCH_FAMILIES_DISABLED: 'multi-fake' });
+    expect(manifestValues).toHaveBeenCalledWith({
+      id: 'current',
+      schedules: [
+        { key: 'batch-fake/hourly', cron: '7 * * * *', tz: 'UTC' },
+        { key: 'batch-fake/nightly', cron: '0 3 * * *', tz: 'Australia/Sydney' },
+      ],
+    });
+    expect(saveManifest.mock.invocationCallOrder[0]).toBeLessThan(boss.schedule.mock.invocationCallOrder[0]);
     expect(boss.unschedule.mock.calls).toEqual([[BACKGROUND_SCHEDULE_QUEUE, 'retired-family/daily']]);
     expect(boss.unschedule.mock.invocationCallOrder[0]).toBeLessThan(boss.schedule.mock.invocationCallOrder[0]);
     expect(boss.schedule.mock.calls).toEqual([
@@ -186,6 +199,7 @@ describe('startBatchSchedules', () => {
   it('on an unknown family, removes every schedule and throws without scheduling', async () => {
     const { boss, asPgBoss, unscheduledKeys } = fakeBoss(['batch-fake/hourly', 'retired-family/daily']);
     await expect(startBatchSchedules(asPgBoss, database, { BATCH_FAMILIES_DISABLED: 'typo' })).rejects.toThrow('typo');
+    expect(saveManifest).not.toHaveBeenCalled();
     expect(unscheduledKeys()).toEqual(new Set(['batch-fake/hourly', 'batch-fake/nightly', 'retired-family/daily']));
     expect(boss.schedule).not.toHaveBeenCalled();
     expect(boss.work).not.toHaveBeenCalled();
@@ -206,12 +220,22 @@ describe('startBatchSchedules', () => {
     fakes.enqueue
       .mockResolvedValueOnce({ runId: 'a', alreadyQueued: true })
       .mockResolvedValueOnce({ runId: 'b', alreadyQueued: false });
-    await tick({ family: 'batch-fake', key: 'hourly' });
+    expect(await tick({ family: 'batch-fake', key: 'hourly' })).toEqual({ enqueued: 1, alreadyQueued: 1, failed: 0 });
     expect(fakes.fanOut).toHaveBeenCalledWith(database);
     expect(fakes.enqueue.mock.calls).toEqual([
       [database, asPgBoss, { family: 'batch-fake', payload: {}, singletonKey: 'board-1', role: undefined }],
       [database, asPgBoss, { family: 'batch-fake', payload: {}, singletonKey: undefined, role: undefined }],
     ]);
+  });
+
+  it('continues to register schedules if the monitoring write fails', async () => {
+    const { asPgBoss, boss } = fakeBoss();
+    const logged = vi.spyOn(logger, 'error').mockImplementation(() => logger);
+    saveManifest.mockRejectedValueOnce(new Error('private database details'));
+    await startBatchSchedules(asPgBoss, database, {});
+    expect(boss.schedule).toHaveBeenCalledTimes(2);
+    expect(logged).toHaveBeenCalledWith('[batch-schedules] could not record expected schedules');
+    logged.mockRestore();
   });
 });
 

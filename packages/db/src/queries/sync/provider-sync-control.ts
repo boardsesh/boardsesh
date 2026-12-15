@@ -31,6 +31,7 @@ import { backgroundJobRuns } from '../../schema/app/background-job-runs';
 import { providerSyncControls } from '../../schema/app/provider-sync-controls';
 import { auroraCredentials } from '../../schema/auth/mappings';
 import { BackgroundJobAttemptLostError } from '../background-jobs';
+import { rowsOf } from '../util/rows';
 
 /** Any Drizzle Postgres database or transaction. */
 export type ProviderSyncDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
@@ -44,6 +45,37 @@ export type ProviderSyncDb = PgDatabase<PgQueryResultHKT, Record<string, unknown
 export type SyncBatchRunner = <Result>(callback: (transaction: ProviderSyncDb) => Promise<Result>) => Promise<Result>;
 
 export type ProviderSyncKey = { userId: string; boardType: string };
+
+/** Record only the last eligible routine result, alongside the credential write in its fenced transaction. */
+export type RoutineSyncRecorder = (transaction: ProviderSyncDb, outcome: 'succeeded' | 'failed') => Promise<void>;
+
+export function routineSyncRecorder(
+  fence: ProviderSyncKey & { linkGeneration: string; runId: string },
+): RoutineSyncRecorder {
+  return async (transaction, outcome) => {
+    // Worker images may arrive before the production migration. Probe the
+    // catalog without referencing a missing column and aborting the sync.
+    const columns = await transaction.execute(sql`
+      SELECT attname FROM pg_catalog.pg_attribute
+      WHERE attrelid = to_regclass('provider_sync_controls')
+        AND attname IN ('last_routine_outcome', 'last_routine_outcome_at')
+        AND NOT attisdropped AND has_column_privilege(attrelid, attnum, 'UPDATE')
+    `);
+    if (rowsOf(columns).length !== 2) {
+      return;
+    }
+    await transaction
+      .update(providerSyncControls)
+      .set({ lastRoutineOutcome: outcome, lastRoutineOutcomeAt: sql`clock_timestamp()` })
+      .where(
+        and(
+          keyMatches(fence),
+          eq(providerSyncControls.linkGeneration, fence.linkGeneration),
+          eq(providerSyncControls.activeRunId, fence.runId),
+        ),
+      );
+  };
+}
 
 /** The link this job was queued for has been relinked or unlinked since. Never retry. */
 export class StaleLinkGenerationError extends Error {
@@ -100,6 +132,8 @@ export async function rotateLinkGeneration(
         notifyRequester: false,
         activeRunId: null,
         activeLeaseUntil: null,
+        lastRoutineOutcome: null,
+        lastRoutineOutcomeAt: null,
         updatedAt: sql`now()`,
       },
     })
@@ -122,10 +156,13 @@ export async function rotateLinkGeneration(
  * no queued job is fenced off by it.
  */
 export async function ensureProviderSyncControl(transaction: ProviderSyncDb, key: ProviderSyncKey): Promise<void> {
-  await transaction
-    .insert(providerSyncControls)
-    .values({ userId: key.userId, boardType: key.boardType, linked: true })
-    .onConflictDoNothing();
+  // Drizzle's insert names even defaulted columns. A worker that deploys
+  // before the migrator must still be able to adopt a legacy link.
+  await transaction.execute(sql`
+    INSERT INTO ${providerSyncControls} (user_id, board_type, linked)
+    VALUES (${key.userId}, ${key.boardType}, true)
+    ON CONFLICT DO NOTHING
+  `);
 }
 
 /**
