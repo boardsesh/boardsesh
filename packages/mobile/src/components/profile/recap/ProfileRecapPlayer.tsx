@@ -47,12 +47,13 @@ function storyOf(snapshot: RecapSnapshot, format: RecapFormat) {
       title: yearRecapTitle(first.year, first.soFar, format),
     };
   }
-  const kind = summary.recap?.kind ?? 'soFar';
+  // `soFar` is a short month: that month's own sends, told without the weeks.
+  const kind = summary.recap?.kind ?? 'full';
   const month = summary.recap?.month ?? '';
   return {
     story: { period: 'month', kind } satisfies RecapStoryIdentity,
     span: { month } satisfies RecapShareSpan,
-    title: recapTitle(kind, month, format),
+    title: recapTitle(month, format),
   };
 }
 

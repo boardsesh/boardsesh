@@ -6,13 +6,19 @@ import { buildTopSends, type ProfileTopSend } from './top-sends';
 import { buildTotals, type ProfileTotals } from './totals';
 
 // The monthly recap: the month's sessions in date order, each with one grade
-// tile per send. A month with fewer than RECAP_MIN_SENDS sends makes a thin
-// story, so it becomes a "so far" recap of the climber's latest sends instead.
+// tile per send. It is always the month's own ticks, however few: a month with
+// fewer than RECAP_MIN_SENDS sends is a short recap, the same numbers told in
+// fewer pages (`buildRecapPages`). Nothing from another month ever appears.
 
 export const RECAP_MIN_SENDS = 10;
-/** A "so far" recap shows at most this many tiles: the latest sends. */
-export const RECAP_SO_FAR_MAX_TILES = 24;
 
+/**
+ * How long the month's story is. `full`: RECAP_MIN_SENDS sends or more.
+ * `soFar`: a short month, under RECAP_MIN_SENDS. Both are the month's own
+ * ticks. The name is the wire's (`ProfileRecapKind` in GraphQL) and the
+ * analytics': app builds that shipped before short months told the month read
+ * `soFar` as an all-time story, so the value stays.
+ */
 export type RecapKind = 'full' | 'soFar';
 
 /** One send. `boardType` labels the grade (MoonBoard reads its ids its own way). */
@@ -40,17 +46,13 @@ export type RecapSession = {
 export type ProfileRecap = {
   /** The month the recap is for, `YYYY-MM`. */
   month: string;
-  /**
-   * `full`: the month's own ticks, every session in it (attempt-only ones
-   * included), one tile per distinct climb sent that month.
-   * `soFar`: all-time ticks; only the sessions holding the latest
-   * RECAP_SO_FAR_MAX_TILES tiles.
-   */
+  /** `full` from RECAP_MIN_SENDS sends in the month, `soFar` under it: a shorter story of the same month. */
   kind: RecapKind;
-  /** Totals of the ticks the recap is built from: the month (`full`) or all time (`soFar`). */
+  /** The month's totals. */
   totals: ProfileTotals;
   grades: GradePyramidRow[];
   topSend: ProfileTopSend | null;
+  /** Every session of the month (attempt-only ones included), one tile per distinct climb sent that month. */
   sessions: RecapSession[];
 };
 
@@ -100,11 +102,7 @@ function sessionsOf(ticks: readonly PreparedTick[]): Map<string, { first: Prepar
   return sessions;
 }
 
-function buildSessions(
-  ticks: readonly PreparedTick[],
-  placedTiles: readonly PlacedTile[],
-  keepEmptySessions: boolean,
-): RecapSession[] {
+function buildSessions(ticks: readonly PreparedTick[], placedTiles: readonly PlacedTile[]): RecapSession[] {
   const tilesBySession = new Map<string, RecapTile[]>();
   for (const { tile, sessionKey } of placedTiles) {
     const tiles = tilesBySession.get(sessionKey);
@@ -116,16 +114,12 @@ function buildSessions(
   }
   const sessions: RecapSession[] = [];
   for (const [key, { first, ticks: tickCount }] of sessionsOf(ticks)) {
-    const tiles = tilesBySession.get(key) ?? [];
-    if (tiles.length === 0 && !keepEmptySessions) {
-      continue;
-    }
     sessions.push({
       key,
       date: first.date,
       startedAt: new Date(first.climbedMs).toISOString(),
       ticks: tickCount,
-      tiles,
+      tiles: tilesBySession.get(key) ?? [],
     });
   }
   return sessions;
@@ -135,27 +129,20 @@ type BuildRecapInput = {
   month: string;
   /** The chosen board's ticks in `month`. */
   monthTicks: readonly PreparedTick[];
-  /** The chosen board's ticks of all time. */
-  allTimeTicks: readonly PreparedTick[];
 };
 
-/** The recap for `month`, or null when the climber has never sent anything on the chosen board. */
-export function buildRecap({ month, monthTicks, allTimeTicks }: BuildRecapInput): ProfileRecap | null {
-  const monthTotals = buildTotals(monthTicks);
-  const kind: RecapKind = monthTotals.sends >= RECAP_MIN_SENDS ? 'full' : 'soFar';
-  const sourceTicks = kind === 'full' ? monthTicks : allTimeTicks;
-  const totals = kind === 'full' ? monthTotals : buildTotals(allTimeTicks);
+/** The recap for `month`, or null when nothing was sent in it on the chosen board. */
+export function buildRecap({ month, monthTicks }: BuildRecapInput): ProfileRecap | null {
+  const totals = buildTotals(monthTicks);
   if (totals.sends === 0) {
     return null;
   }
-  const placedTiles = placeTiles(sourceTicks);
-  const shownTiles = kind === 'full' ? placedTiles : placedTiles.slice(-RECAP_SO_FAR_MAX_TILES);
   return {
     month,
-    kind,
+    kind: totals.sends >= RECAP_MIN_SENDS ? 'full' : 'soFar',
     totals,
-    grades: buildGradePyramid(sourceTicks),
-    topSend: buildTopSends(sourceTicks, 1)[0] ?? null,
-    sessions: buildSessions(sourceTicks, shownTiles, kind === 'full'),
+    grades: buildGradePyramid(monthTicks),
+    topSend: buildTopSends(monthTicks, 1)[0] ?? null,
+    sessions: buildSessions(monthTicks, placeTiles(monthTicks)),
   };
 }

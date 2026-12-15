@@ -7,7 +7,7 @@ import { buildProfileSummary, type ProfileSummary, type ProfileSummaryScopeInput
 import { act, cleanup, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { establishedFacts, PROFILE_STORY_NOW, typicalFacts } from '../../../../dev/fixtures/profile-summary-facts';
+import { establishedFacts, PROFILE_STORY_NOW, shortMonthFacts } from '../../../../dev/fixtures/profile-summary-facts';
 
 type Listener = (state: string) => void;
 const fake = vi.hoisted(() => ({
@@ -210,7 +210,7 @@ describe('ProfileRecapPlayer while playing', () => {
     expect(opened).toEqual(['sends', 'sessions', 'weeks', 'topClimb', 'grades', 'share']);
 
     // A background refetch lands with a different arc.
-    fake.summary = summaryOf(typicalFacts());
+    fake.summary = summaryOf(shortMonthFacts());
     view.rerender(<ProfileRecapPlayer onClose={() => {}} linkUserId={null} />);
     expect(lastView()?.pages.map((page) => page.kind)).toEqual(opened);
     expect(recapPlayed()).toEqual([]);
@@ -225,6 +225,21 @@ describe('ProfileRecapPlayer while playing', () => {
     expect(recapPlayed()).toHaveLength(1);
     view.unmount();
     expect(recapPlayed()).toHaveLength(1);
+  });
+
+  it('plays a short month as that month, shares it, and reports it as soFar', () => {
+    fake.summary = summaryOf(shortMonthFacts());
+    const view = render(<ProfileRecapPlayer onClose={() => {}} linkUserId={null} />);
+    expect(lastView()?.pages.map((page) => page.kind)).toEqual(['sends', 'sessions', 'topClimb', 'grades', 'share']);
+    expect(lastView()).toMatchObject({ title: 'mobile.profileSummary.recap.titleMonth', share: { available: true } });
+    expect(fake.shareInputs.at(-1)).toMatchObject({
+      span: { month: '2026-12' },
+      story: { period: 'month', kind: 'soFar' },
+      title: 'mobile.profileSummary.recap.titleMonth',
+    });
+
+    view.unmount();
+    expect(recapPlayed()).toEqual([['Recap Played', expect.objectContaining({ period: 'month', kind: 'soFar' })]]);
   });
 
   it('shares in the zone the summary was built in', () => {

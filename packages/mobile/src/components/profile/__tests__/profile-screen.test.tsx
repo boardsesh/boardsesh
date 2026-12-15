@@ -262,7 +262,7 @@ describe('ProfileScreen', () => {
   it("opens the recap story from your own profile, and offers no recap on anyone else's", async () => {
     renderScreen();
     await waitFor(() => expect(lastBody().kind).toBe('ready'));
-    act(() => readyContent().actions.onPlayRecap?.({ kind: 'full', month: '2026-12' }));
+    act(() => readyContent().actions.onPlayRecap?.({ kind: 'month', month: '2026-12' }));
     act(() => readyContent().actions.onPlayRecap?.({ kind: 'year', year: 2026, soFar: false }));
     act(() => readyContent().actions.onPlayRecap?.({ kind: 'yearImport', year: 2026, boardType: 'kilter' }));
     expect(screen.pushed).toEqual(['/profile-recap', 'year:2026', 'import']);

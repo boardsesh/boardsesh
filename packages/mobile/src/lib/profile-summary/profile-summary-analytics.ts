@@ -40,7 +40,7 @@ export function trackProfileSectionTapped(section: ProfileSummaryTapSection, mod
   send(profileSectionTapped({ section, own: mode === 'self' }));
 }
 
-/** Which recap story played: a month's (`full` or `soFar`) or a year's (always `full`). */
+/** Which recap story played: a month's (`full`, or `soFar` for a short month) or a year's (always `full`). */
 export type RecapStoryIdentity = { period: RecapPeriodProperty; kind: RecapKindProperty };
 
 /** `source` is `push` only when the year recap push opened the story. */

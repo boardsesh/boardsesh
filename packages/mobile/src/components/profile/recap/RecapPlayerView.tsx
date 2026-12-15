@@ -29,7 +29,7 @@ export type RecapPlayerViewProps = {
   screenReader: boolean;
   /** Overrides the motion Reduce Motion and the screen reader allow: off in captures. */
   animate?: boolean;
-  /** Null when this recap cannot be shared (a "so far" recap). */
+  /** Null when this recap cannot be shared (one narrowed to a layout). */
   share: RecapShareControls | null;
   /** The profile is private: the image holds sends only its owner sees. */
   isPrivate: boolean;
