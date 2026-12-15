@@ -310,6 +310,19 @@
         "unlisted": "Non in elenco",
         "private": "Privato"
       },
+      "claim": {
+        "action": "Rivendica il numero di serie",
+        "title": "Rivendica un controller per {{board}}",
+        "description": "È già collegato a un altro pannello? Invia il numero di serie al team di Boardsesh per una verifica privata. Controlleremo il pannello prima di unire i duplicati.",
+        "serial": "Numero di serie del controller",
+        "invalid": "Usa da 4 a 32 lettere, cifre, trattini o due punti.",
+        "photo": "Aggiungi uno screenshot o una foto (facoltativo)",
+        "remove": "Rimuovi {{file}}",
+        "send": "Invia per la verifica",
+        "submitted": "Boardsesh ha ricevuto la richiesta. Per ora il pannello non è cambiato.",
+        "pending": "Hai già una richiesta in esame per questo pannello. La richiesta precedente resta invariata.",
+        "error": "Invio non riuscito. Controlla la connessione e i tuoi permessi in palestra, poi riprova."
+      },
       "printPoster": "Stampa poster",
       "addDialog": {
         "title": "Aggiungi uno dei tuoi pannelli",

@@ -49,3 +49,4 @@ export * from './new-benchmarks';
 export * from './logbook-import';
 export * from './profile-summary';
 export * from './profile-benchmarks';
+export * from './board-serial-claims';

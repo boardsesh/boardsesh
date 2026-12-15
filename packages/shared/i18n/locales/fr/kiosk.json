@@ -308,6 +308,19 @@
         "unlisted": "Non répertoriée",
         "private": "Privée"
       },
+      "claim": {
+        "action": "Revendiquer un numéro de série",
+        "title": "Revendiquer un contrôleur pour {{board}}",
+        "description": "Déjà associé à une autre board ? Transmets le numéro de série à l’équipe Boardsesh pour un examen privé. Nous vérifierons la board avant de fusionner les doublons.",
+        "serial": "Numéro de série du contrôleur",
+        "invalid": "Utilise 4 à 32 lettres, chiffres, tirets ou deux-points.",
+        "photo": "Ajouter une capture d’écran ou une photo (facultatif)",
+        "remove": "Retirer {{file}}",
+        "send": "Soumettre la demande",
+        "submitted": "Boardsesh a reçu ta demande. Ta board reste inchangée pour le moment.",
+        "pending": "Une demande est déjà en cours pour cette board. Ta demande précédente reste inchangée.",
+        "error": "Impossible de transmettre la demande. Vérifie ta connexion et tes droits dans la salle, puis réessaie."
+      },
       "printPoster": "Imprimer l'affiche",
       "addDialog": {
         "title": "Ajoute une de tes boards",

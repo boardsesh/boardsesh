@@ -28,4 +28,6 @@ export const recentMigrationsSQL = `
   ${migration('0370_logbook_first_imported_at')};
   DROP TABLE IF EXISTS user_year_recap_pushes;
   ${withoutEnumChanges(migration('0372_year_recap_push'))};
+  DROP TABLE IF EXISTS board_serial_claims;
+  ${migration('0373_board_serial_claims')};
 `;

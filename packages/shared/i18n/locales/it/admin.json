@@ -837,7 +837,17 @@
     "loadMore": "Carica altre",
     "tabs": {
       "reports": "Segnalazioni",
+      "serialClaims": "Richieste di numeri di serie",
       "setupChanges": "Configurazioni cambiate dai climber"
+    },
+    "claim": {
+      "description": "Verifica che il controller e il pannello corrispondano prima di unire i duplicati. Chiudi la richiesta dopo la verifica.",
+      "serial": "Numero di serie richiesto {{serial}}",
+      "photo": "Vedi immagine",
+      "photoError": "Impossibile aprire l’immagine. Riprova.",
+      "stale": "Il pannello, la palestra o i permessi di chi ha fatto la richiesta sono cambiati. Verifica i dettagli prima di procedere.",
+      "close": "Chiudi richiesta",
+      "confirm": "Chiudendo la richiesta elimini il numero di serie e la foto inviati. I pannelli restano invariati."
     },
     "setupChanges": {
       "description": "Ogni configurazione di pannello cambiata dalla proposta di un climber, prima le più recenti. Succede solo nelle palestre che nessuno gestisce. Annulla rimette la configurazione precedente finché il pannello ha ancora quella del climber.",

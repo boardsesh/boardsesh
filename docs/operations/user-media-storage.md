@@ -1,13 +1,13 @@
 # User media storage
 
-Where avatars, gym images, beta-video thumbnails, spray wall photos and user data exports live, and how the backend reaches them.
+Where avatars, gym images, beta-video thumbnails, spray wall photos, controller claim evidence and user data exports live, and how the backend reaches them.
 
 ## The buckets
 
 | Bucket | Handle | Provider | Access | Contents |
 | --- | --- | --- | --- | --- |
 | `boardsesh-user-media` | `media` | Cloudflare R2 | Public through the `media.boardsesh.com` custom domain | `beta-link-thumbnails/{instagram,tiktok}/…`, `avatars/<userId>.<ext>`, `gym-logos/<uuid>.<ext>`, `gym-photos/<uuid>.<ext>`, `feedback-screenshots/<uuid>.<ext>`, `spray-walls/<wall uuid>/<32 hex>.jpg`, and every `@<size>.jpg` resize variant |
-| `boardsesh-user-private` | `private` | Cloudflare R2 | No custom domain, therefore unreachable from the internet | `user-data-exports/<userId>/<boardType>/<isoWeek>.json`, `spray-walls/<wallUuid>/<photoId>.jpg` (+ its `@<size>.jpg` variant and, for a photo over 2048 px, its `<photoId>-full.jpg` copy), `spray-training/exports/<exportId>/…` (the vetted spray wall training set: copies of approved, owner-consented wall photos with their labels; the newest two exports are kept, see `docs/product/spray-walls.md`), `moonboard-ocr-test-data/<ts>-<uuid>/…` |
+| `boardsesh-user-private` | `private` | Cloudflare R2 | No custom domain, therefore unreachable from the internet | `board-serial-claims/<claimUuid>.jpg`, `user-data-exports/<userId>/<boardType>/<isoWeek>.json`, `spray-walls/<wallUuid>/<photoId>.jpg` (+ its `@<size>.jpg` variant and, for a photo over 2048 px, its `<photoId>-full.jpg` copy), `spray-training/exports/<exportId>/…` (the vetted spray wall training set: copies of approved, owner-consented wall photos with their labels; the newest two exports are kept, see `docs/product/spray-walls.md`), `moonboard-ocr-test-data/<ts>-<uuid>/…` |
 | `boardsesh-board-snapshots` | `snapshots` | Cloudflare R2 | Public through `snapshots.boardsesh.com` after the gated publisher/reader cutover | `board-snapshots/**` — see `docs/data/board-snapshots.md` |
 | `boardsesh-static-assets` | — (published by CI, not the backend) | Cloudflare R2 | Public through `assets.boardsesh.com`; `assets-r2.boardsesh.com` remains available for staging | `static/v1/<sha256>.<ext>` — repo-owned board art, icons, brand marks; see `docs/operations/static-assets.md` |
 
@@ -24,6 +24,14 @@ private, and deleting the wall, null the key and delete the object; the copy has
 resize variants. See `docs/product/spray-walls.md`.
 
 **On R2 the bucket IS the privacy boundary.** R2 implements no object ACLs and no bucket policies, so there is no way to make one prefix of a bucket private. A custom domain or the independent `r2.dev` URL publishes the whole bucket. That is why exports live in a separate bucket, why the private bucket has no custom domain, and why the Cloudflare config disables `r2.dev` on every declared bucket.
+
+## Controller claim photos
+
+The [controller claim form](../product/directory-reports.md#claim-a-controller-serial-number-privately) uses a single authenticated multipart POST to `/api/board-serial-claims`. The server re-encodes optional JPEG evidence, stripping metadata, and saves it under a random claim UUID. There are no public URLs or resize variants. The object and the authenticated GET response both use `Cache-Control: private, no-store`. Only global admins can request the photo, and only while the claim is open.
+
+Configure a dedicated `PRIVATE_*` bucket with no public URL. Photos fail closed if private storage would fall back to legacy credentials, advertise a public base URL or share a bucket name with media or snapshots. Gym staff can still submit the serial alone.
+
+Closing a claim removes its photo before clearing the stored serial. If object deletion fails, the claim stays in the queue for retry. After an ambiguous transaction or storage failure, reconcile the object UUID with `board_serial_claims` before treating a photo as unattached. Never publish these images to the media bucket.
 
 ## Why R2 and not Tigris
 

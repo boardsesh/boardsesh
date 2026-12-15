@@ -8,12 +8,12 @@ import type { BoardSetupChange } from '@boardsesh/shared-schema';
  * came to.
  */
 
-/** The page's two tabs: the report queue, and climbers' setup changes. */
-export type BoardReportsTab = 'reports' | 'setup-changes';
+/** The two report queues and climbers' setup changes. */
+export type BoardReportsTab = 'reports' | 'setup-changes' | 'serial-claims';
 
-/** `?tab=setup-changes` opens the climbers' setup changes; anything else the report queue. */
+/** Unknown links open the directory queue. */
 export function readBoardReportsTab(value: string | string[] | undefined | null): BoardReportsTab {
-  return value === 'setup-changes' ? 'setup-changes' : 'reports';
+  return value === 'setup-changes' || value === 'serial-claims' ? value : 'reports';
 }
 
 /**

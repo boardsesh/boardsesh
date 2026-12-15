@@ -308,6 +308,19 @@
         "unlisted": "Unlisted",
         "private": "Private"
       },
+      "claim": {
+        "action": "Claim serial number",
+        "title": "Claim a controller for {{board}}",
+        "description": "Already linked to another board? Send the serial number to the Boardsesh team for a private review. We’ll check the wall before merging any copies.",
+        "serial": "Controller serial number",
+        "invalid": "Use 4–32 letters, numbers, hyphens or colons.",
+        "photo": "Add a screenshot or photo (optional)",
+        "remove": "Remove {{file}}",
+        "send": "Send for review",
+        "submitted": "Sent to Boardsesh for review. Your board hasn’t changed yet.",
+        "pending": "You already have a claim in review for this board. Your earlier submission is unchanged.",
+        "error": "Couldn’t send the claim. Check your connection and staff access, then try again."
+      },
       "printPoster": "Print poster",
       "addDialog": {
         "title": "Add one of your boards",

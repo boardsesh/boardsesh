@@ -2612,6 +2612,13 @@
       "when": 1797313614122,
       "tag": "0372_year_recap_push",
       "breakpoints": true
+    },
+    {
+      "idx": 373,
+      "version": "7",
+      "when": 1797320397601,
+      "tag": "0373_board_serial_claims",
+      "breakpoints": true
     }
   ]
 }

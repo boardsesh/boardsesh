@@ -31,8 +31,7 @@ import { handleDatabaseHealthCheck, handleHealthCheck } from './handlers/health'
 import { recordDbConnectRetry } from './services/db-health';
 import { handleSessionJoin } from './handlers/join';
 import { handleAvatarUpload } from './handlers/avatars';
-import { handleGymLogoUpload } from './handlers/gym-logos';
-import { handleGymPhotoDelete, handleGymPhotoUpload } from './handlers/gym-photos';
+import { gymUploadHandler } from './handlers/gym-uploads';
 import { handleSprayWallPhotoUpload } from './handlers/spray-wall-photos';
 import { handleGithubFeedbackWebhook } from './handlers/github-feedback-webhook';
 import { handleFeedbackScreenshotUpload } from './handlers/feedback-screenshots';
@@ -524,20 +523,9 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
         return;
       }
 
-      // Gym logo upload endpoint (handle OPTIONS for CORS preflight)
-      if (pathname === '/api/gym-logos' && (req.method === 'POST' || req.method === 'OPTIONS')) {
-        await handleGymLogoUpload(req, res);
-        return;
-      }
-
-      // Gym photo upload / removal endpoint (handle OPTIONS for CORS preflight)
-      if (pathname === '/api/gym-photos' && (req.method === 'POST' || req.method === 'OPTIONS')) {
-        await handleGymPhotoUpload(req, res);
-        return;
-      }
-
-      if (pathname === '/api/gym-photos' && req.method === 'DELETE') {
-        await handleGymPhotoDelete(req, res);
+      const gymUpload = gymUploadHandler(pathname, req.method);
+      if (gymUpload) {
+        await gymUpload(req, res, url);
         return;
       }
 

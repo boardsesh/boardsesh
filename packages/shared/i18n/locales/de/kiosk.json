@@ -308,6 +308,19 @@
         "unlisted": "Nicht gelistet",
         "private": "Privat"
       },
+      "claim": {
+        "action": "Seriennummer beanspruchen",
+        "title": "Controller für {{board}} beanspruchen",
+        "description": "Schon mit einem anderen Board verknüpft? Schick dem Boardsesh-Team die Seriennummer zur vertraulichen Prüfung. Wir prüfen das Board, bevor wir Duplikate zusammenführen.",
+        "serial": "Seriennummer des Controllers",
+        "invalid": "Verwende 4–32 Buchstaben, Ziffern, Bindestriche oder Doppelpunkte.",
+        "photo": "Screenshot oder Foto hinzufügen (optional)",
+        "remove": "{{file}} entfernen",
+        "send": "Zur Prüfung senden",
+        "submitted": "Boardsesh hat deine Anfrage erhalten. Dein Board bleibt vorerst unverändert.",
+        "pending": "Deine Anfrage für dieses Board wird bereits geprüft. Deine vorige Anfrage bleibt unverändert.",
+        "error": "Anfrage fehlgeschlagen. Prüfe deine Verbindung und deine Rechte in der Halle und versuch es erneut."
+      },
       "printPoster": "Poster drucken",
       "addDialog": {
         "title": "Eines deiner Boards hinzufügen",

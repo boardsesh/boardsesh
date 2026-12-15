@@ -837,7 +837,17 @@
     "loadMore": "Cargar más",
     "tabs": {
       "reports": "Reportes",
+      "serialClaims": "Solicitudes de números de serie",
       "setupChanges": "Cambios de configuración de escaladores"
+    },
+    "claim": {
+      "description": "Antes de fusionar plafones, comprueba que el controlador y el plafón coincidan. Cierra la solicitud tras revisarla.",
+      "serial": "Número de serie reclamado {{serial}}",
+      "photo": "Ver imagen",
+      "photoError": "No se ha podido abrir la imagen. Inténtalo de nuevo.",
+      "stale": "Ha cambiado el plafón, el rocódromo o el acceso de quien hizo la solicitud. Verifica los datos antes de actuar.",
+      "close": "Cerrar solicitud",
+      "confirm": "Al cerrar se borran el número de serie y la foto enviados. Los plafones no cambiarán."
     },
     "setupChanges": {
       "description": "Cada configuración de plafón que cambió la sugerencia de un escalador, las más nuevas primero. Solo pasa en rocódromos que nadie gestiona. Deshacer recupera la configuración anterior mientras el plafón siga con la del escalador.",

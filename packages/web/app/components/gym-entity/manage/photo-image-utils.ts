@@ -1,5 +1,5 @@
 // Pure decision logic for the gym photo uploader. The DOM/canvas work lives in
-// gym-photo-uploader.tsx; everything a unit test can pin down without a browser
+// encode-gym-photo.ts; everything a unit test can pin down without a browser
 // (encoding choice, dimension math) lives here. Display-URL resolution for
 // stored photos lives in app/lib/gym-logo-display-url.ts, shared with the
 // public gym page.

@@ -837,7 +837,17 @@
     "loadMore": "Load more",
     "tabs": {
       "reports": "Reports",
+      "serialClaims": "Serial claims",
       "setupChanges": "Setup changes by climbers"
+    },
+    "claim": {
+      "description": "Check that the controller and wall match before consolidating boards. Close the claim after reviewing it.",
+      "serial": "Claimed serial {{serial}}",
+      "photo": "View evidence",
+      "photoError": "Couldn’t open the image. Try again.",
+      "stale": "The board, gym or claimant’s access has changed. Verify the details before acting.",
+      "close": "Close claim",
+      "confirm": "Closing removes the submitted serial and photo. It leaves the boards unchanged."
     },
     "setupChanges": {
       "description": "Every board setup a climber's suggestion changed, newest first. This only happens at gyms nobody runs. Undo puts the old setup back while the board still has the climber's.",

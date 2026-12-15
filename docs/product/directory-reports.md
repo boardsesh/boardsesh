@@ -6,6 +6,20 @@ The product decisions behind it are in [gym-board-governance.md](gym-board-gover
 
 Epic #8043. Built in PR 3 of 8; the mobile report and review sheets (PR 4), the web dialog, staff queue and admin queue (PR 5) and the claim notices (PR 6) build on it.
 
+## Claim a controller serial number privately
+
+When a controller is linked to someone else’s board, the gym owner or a gym admin can ask Boardsesh to check it. Editors, community moderators and ordinary board owners cannot claim a serial on the gym’s behalf.
+
+1. Open **Manage gym → Boards**. On mobile, **Boards near your gym** in the gym’s staff tools opens this page.
+2. Choose **Claim serial number** on the gym’s linked Aurora board. Enter the controller serial and optionally attach one cropped screenshot or photo (JPG, PNG or WebP).
+3. Choose **Send for review**. The receipt confirms a pending review. Repeating the request for the same gym, board and account leaves the first submission intact.
+
+**For Boardsesh admins** — open **Board reports → Serial claims** (`/admin/board-reports?tab=serial-claims`). Verify the claimant’s current role, the physical wall, setup and serial before consolidating any copies with the existing board tools. Check the board UUID against the target. A warning flags changes to the claimant’s role or the gym and board link. Treat each claim as a request for review, never proof of ownership by itself.
+
+Choose **Close claim** after reviewing. This removes the submitted serial and any [private evidence](../operations/user-media-storage.md#controller-claim-photos) and records who closed it and when. Neither submitting nor closing changes a board, its controller binding, or anyone’s history.
+
+The private queue is separate from ordinary directory reports. Only global Boardsesh admins can read pending claims and photos. Evidence stays out of report notes, digests, GitHub and notifications.
+
 ## What can be reported
 
 | Target | Reasons (id → what the climber picks) |

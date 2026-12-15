@@ -1315,6 +1315,22 @@ export type BoardQueuePreviewItem = {
 /** Why a climber reported a board. relist_request is filed only by the board's creator, after gym staff removed it. */
 export type BoardReportReason = 'duplicate' | 'gone' | 'other' | 'relist_request' | 'wrong_place' | 'wrong_setup';
 
+/** Pending support request, visible only to global admins. A stale target can still be closed. */
+export type BoardSerialClaim = {
+  __typename?: 'BoardSerialClaim';
+  boardName?: Maybe<Scalars['String']['output']>;
+  boardSlug?: Maybe<Scalars['String']['output']>;
+  boardUuid?: Maybe<Scalars['ID']['output']>;
+  claimantName?: Maybe<Scalars['String']['output']>;
+  createdAt: Scalars['String']['output'];
+  currentTarget: Scalars['Boolean']['output'];
+  gymName?: Maybe<Scalars['String']['output']>;
+  gymUuid?: Maybe<Scalars['ID']['output']>;
+  hasPhoto: Scalars['Boolean']['output'];
+  serialNumber: Scalars['String']['output'];
+  uuid: Scalars['ID']['output'];
+};
+
 /**
  * Auto-recorded board configuration that the current user was on the last time
  * they connected to a controller with the given serial. Acts as a fallback for
@@ -6047,6 +6063,8 @@ export type Mutation = {
    * only permits a later matching source refresh and writes an audit record.
    */
   clearLocationSyncFreeze: ClearLocationSyncFreezeResult;
+  /** Discard the submitted serial and photo after manual review. Never changes a board. */
+  closeBoardSerialClaim: Scalars['Boolean']['output'];
   /**
    * Land a reviewed reset: apply the decisions and publish the draft, in ONE
    * transaction under the wall lock.
@@ -7084,6 +7102,11 @@ export type MutationChooseBoardForSerialArgs = {
 /** Root mutation type for all write operations. */
 export type MutationClearLocationSyncFreezeArgs = {
   input: ClearLocationSyncFreezeInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationCloseBoardSerialClaimArgs = {
+  claimUuid: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -9889,6 +9912,8 @@ export type Query = {
   adminAppFeedback: AdminAppFeedbackResult;
   /** Stored editable metadata for one active board. Global admins only. */
   adminBoard?: Maybe<AdminBoard>;
+  /** Oldest first, up to 50 pending claims. Global admin only. */
+  adminBoardSerialClaims: Array<BoardSerialClaim>;
   /**
    * Every change a climber's suggested setup made to a board, newest first, with
    * where each one stands. Global admins only. first defaults to 50 (at most 100).
@@ -11021,6 +11046,11 @@ export type QueryAdminAppFeedbackArgs = {
 /** Root query type for all read operations. */
 export type QueryAdminBoardArgs = {
   boardUuid: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryAdminBoardSerialClaimsArgs = {
+  offset?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -17338,6 +17368,34 @@ export type InstagramBetaScanQuery = {
     }>;
   };
 };
+
+export type AdminBoardSerialClaimsQueryVariables = Exact<{
+  offset?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+export type AdminBoardSerialClaimsQuery = {
+  __typename?: 'Query';
+  adminBoardSerialClaims: Array<{
+    __typename?: 'BoardSerialClaim';
+    uuid: string;
+    createdAt: string;
+    claimantName?: string | null;
+    gymUuid?: string | null;
+    gymName?: string | null;
+    boardUuid?: string | null;
+    boardName?: string | null;
+    boardSlug?: string | null;
+    currentTarget: boolean;
+    serialNumber: string;
+    hasPhoto: boolean;
+  }>;
+};
+
+export type CloseBoardSerialClaimMutationVariables = Exact<{
+  claimUuid: Scalars['ID']['input'];
+}>;
+
+export type CloseBoardSerialClaimMutation = { __typename?: 'Mutation'; closeBoardSerialClaim: boolean };
 
 export type BoardseshGradeQueryVariables = Exact<{
   boardName: Scalars['String']['input'];
@@ -24336,6 +24394,88 @@ export const InstagramBetaScanDocument = {
     },
   ],
 } as unknown as DocumentNode<InstagramBetaScanQuery, InstagramBetaScanQueryVariables>;
+export const AdminBoardSerialClaimsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'AdminBoardSerialClaims' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'offset' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'adminBoardSerialClaims' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'offset' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'offset' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'claimantName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymUuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'boardUuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'boardSlug' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'currentTarget' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'serialNumber' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'hasPhoto' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<AdminBoardSerialClaimsQuery, AdminBoardSerialClaimsQueryVariables>;
+export const CloseBoardSerialClaimDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'CloseBoardSerialClaim' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'claimUuid' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'closeBoardSerialClaim' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'claimUuid' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'claimUuid' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<CloseBoardSerialClaimMutation, CloseBoardSerialClaimMutationVariables>;
 export const BoardseshGradeDocument = {
   kind: 'Document',
   definitions: [
