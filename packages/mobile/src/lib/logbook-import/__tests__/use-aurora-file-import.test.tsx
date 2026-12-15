@@ -6,6 +6,8 @@ type ImportEvent = { type: string; step?: string; results?: unknown };
 
 const mocks = vi.hoisted(() => ({
   track: vi.fn(),
+  generation: 1,
+  flagLive: true,
   fileText: vi.fn(() => Promise.resolve('{"user":{}}')),
   getDocument: vi.fn(() => Promise.resolve({ canceled: false, assets: [{ uri: 'file:///export.json', size: 100 }] })),
   stream: vi.fn((_brand: string, _data: unknown, _onEvent: (event: ImportEvent) => void) => Promise.resolve()),
@@ -33,6 +35,11 @@ vi.mock('@boardsesh/shared-schema', () => ({
 vi.mock('../../aurora-credentials', () => ({ streamAuroraImport: mocks.stream }));
 vi.mock('../../integrations/board-import-completion', () => ({ invalidateOwnDataAfterImport: vi.fn() }));
 vi.mock('../../integrations/import-picker-types', () => ({ getImportPickerTypes: () => ['application/json'] }));
+vi.mock('../../auth-store', () => ({
+  captureAuthCredentialGeneration: () => mocks.generation,
+  isAuthCredentialGenerationCurrent: (generation: number) => generation === mocks.generation,
+}));
+vi.mock('../logbook-import-flag', () => ({ isLogbookImportOnboardingLive: () => mocks.flagLive }));
 vi.mock('../use-logbook-imports', () => ({ LOGBOOK_IMPORTS_QUERY_KEY: ['logbook-imports'] }));
 
 import { useAuroraFileImport } from '../use-aurora-file-import';
@@ -57,6 +64,8 @@ async function pickedFile() {
 describe('useAuroraFileImport analytics', () => {
   beforeEach(() => {
     mocks.track.mockReset();
+    mocks.generation = 1;
+    mocks.flagLive = true;
     mocks.fileText.mockReset().mockResolvedValue('{"user":{}}');
     mocks.stream.mockReset().mockResolvedValue(undefined);
   });
@@ -90,7 +99,8 @@ describe('useAuroraFileImport analytics', () => {
     ]);
   });
 
-  it('still ends the import it started after the climber leaves the page', async () => {
+  // The stream's ending, held until the test lets it land.
+  function deferredStream(): () => void {
     let finish: () => void = () => {};
     mocks.stream.mockImplementation(
       (_brand, _data, onEvent) =>
@@ -101,6 +111,11 @@ describe('useAuroraFileImport analytics', () => {
           };
         }),
     );
+    return () => finish();
+  }
+
+  it('still ends the import it started after the climber leaves the page, same account', async () => {
+    const finish = deferredStream();
     const { result, unmount } = await pickedFile();
     act(() => result.current.confirmImport());
     unmount();
@@ -109,6 +124,37 @@ describe('useAuroraFileImport analytics', () => {
       ['started', null],
       ['succeeded', false],
     ]);
+  });
+
+  it('sends no ending once another account has signed in', async () => {
+    const finish = deferredStream();
+    const { result, unmount } = await pickedFile();
+    act(() => result.current.confirmImport());
+    unmount();
+    // A signs out and B signs in: two new credential generations.
+    mocks.generation += 2;
+    await act(async () => finish());
+    expect(fileEvents().map((props) => props.outcome)).toEqual(['started']);
+  });
+
+  it('sends no ending once the flag was switched off before it finished', async () => {
+    const finish = deferredStream();
+    const { result } = await pickedFile();
+    act(() => result.current.confirmImport());
+    mocks.flagLive = false;
+    await act(async () => finish());
+    expect(fileEvents().map((props) => props.outcome)).toEqual(['started']);
+  });
+
+  it('sends no failed ending under another account either', async () => {
+    mocks.stream.mockImplementation(async () => {
+      mocks.generation += 1;
+      throw new Error('import_failed');
+    });
+    const { result } = await pickedFile();
+    act(() => result.current.confirmImport());
+    await waitFor(() => expect(result.current.phase.kind).toBe('error'));
+    expect(fileEvents().map((props) => props.outcome)).toEqual(['started']);
   });
 
   it('sends failed at the file stage for a file it cannot read, with no started', async () => {

@@ -11,6 +11,7 @@ import {
   type StrippedAuroraExportData,
 } from '@boardsesh/shared-schema';
 import { streamAuroraImport } from '../aurora-credentials';
+import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../auth-store';
 import {
   MAX_IMPORT_SIZE_BYTES,
   auroraImportStepLabel,
@@ -26,6 +27,7 @@ import {
   trackLogbookFileImportStarted,
   trackLogbookFileImportSucceeded,
 } from './logbook-import-analytics';
+import { isLogbookImportOnboardingLive } from './logbook-import-flag';
 import { LOGBOOK_IMPORTS_QUERY_KEY } from './use-logbook-imports';
 
 /** Where bringing one export file in stands. */
@@ -149,13 +151,19 @@ export function useAuroraFileImport(brand: AuroraBoardName) {
     setPhase({ kind: 'importing', stepLabel: null });
     trackLogbookFileImportStarted(brand);
     // One ending per start, sent even after the climber left the page: the
-    // stream runs on, and the server keeps what it copied.
+    // stream runs on, and the server keeps what it copied. Not sent once
+    // another account has signed in (it would land on that climber) or the
+    // flag has been switched off since.
+    const generation = captureAuthCredentialGeneration();
     let ended = false;
     const end = (partial: boolean | null) => {
       if (ended) {
         return;
       }
       ended = true;
+      if (!isAuthCredentialGenerationCurrent(generation) || !isLogbookImportOnboardingLive()) {
+        return;
+      }
       if (partial === null) {
         trackLogbookFileImportFailed(brand, 'import');
       } else {
