@@ -1936,4 +1936,6 @@ A rejected edit pauses its dependent edits on the same tick. Other ticks can sti
 
 Downloaded spray climbs count a local send at the same angle after a restart. A rejected send stays available for correction and does not count as the first ascent. Losing local coverage resets the opinion mode so historical grades remain visible until an enabled pull completes.
 
+When correcting a rejected move, a queued note inherits the repaired angle. A later deliberate angle change keeps its destination and vote time. The last correction runs after the queued edits, so an intermediate move cannot clear a vote at the final destination. Rejected spray sends use the original status and angle to distinguish a failed conversion from an edit to a confirmed send. A parked edit has never reached the server and cannot cancel a confirmed send.
+
 The additive SQLite views keep schema version 16. Installation rewinds only the tick and opinion cursors once so existing retired climb IDs pick up canonical keys. The outbox, tick UUIDs and downloaded rows stay in place. Deleting the owner stamp clears the cache and cursors even on a previous bundle. See the [migration and rollback guide](climb-opinions.md).

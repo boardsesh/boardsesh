@@ -29,6 +29,32 @@ export async function hasPendingTickWrite(db: SqlExecutor, uuid: string) {
   return !!(await readPendingTickWrite(db, uuid));
 }
 
+type TickLocation = Pick<TickRow, 'boardType' | 'climbUuid'> & { owner: string; group: string[] };
+
+async function vacatedAngle(
+  txn: SqlExecutor,
+  { owner, boardType, climbUuid, group }: TickLocation,
+  previous: number,
+  next: number,
+) {
+  if (previous === next) {
+    return undefined;
+  }
+  const remaining = await txn.getFirstAsync(
+    `SELECT 1 FROM boardsesh_ticks WHERE board_type = ? AND climb_uuid = ? AND angle = ?
+      AND (user_id = ? OR user_id IS NULL) AND uuid NOT IN (SELECT value FROM json_each(?)) LIMIT 1`,
+    [boardType, climbUuid, previous, owner, JSON.stringify(group)],
+  );
+  return remaining ? undefined : previous;
+}
+
+type QueuedEdit = UpdateTickVariables['input'] & {
+  uuid: string;
+  previousAngle: number;
+  angle: number;
+  vacatedAngle?: number;
+};
+
 // A permanent validation error needs a changed payload. Revive only the
 // rejected update at the head of this tick's own parked chain. The trigger
 // resumes its descendants, and the full correction follows them in FIFO order.
@@ -37,8 +63,9 @@ async function repairRejectedUpdate(
   uuid: string,
   tailKey: string,
   input: UpdateTickVariables['input'],
+  location: TickLocation,
 ) {
-  const root = await txn.getFirstAsync<{ id: number; payload: string; idempotency_key: string }>(
+  const [root, ...parked] = await txn.getAllAsync<{ id: number; payload: string; last_error: string | null }>(
     `WITH RECURSIVE chain(key) AS (
        SELECT ?
        UNION
@@ -46,13 +73,14 @@ async function repairRejectedUpdate(
        WHERE m.table_name='boardsesh_ticks' AND m.operation='update' AND m.entity_key=?
          AND m.status='dead_letter' AND m.last_error='BLOCKED_TICK_EDIT'
      )
-     SELECT m.id, m.payload, m.idempotency_key FROM pending_mutations m JOIN chain ON chain.key=m.idempotency_key
+     SELECT m.id, m.payload, m.last_error FROM pending_mutations m JOIN chain ON chain.key=m.idempotency_key
      WHERE m.table_name='boardsesh_ticks' AND m.operation='update' AND m.entity_key=?
-       AND m.status='dead_letter' AND m.last_error IS NOT 'BLOCKED_TICK_EDIT'
-       AND m.last_error IS NOT ? AND m.retry_count < m.max_retries`,
+       AND m.status='dead_letter' AND (m.last_error='BLOCKED_TICK_EDIT' OR
+         (m.last_error IS NOT ? AND m.retry_count < m.max_retries))
+     ORDER BY m.id`,
     [tailKey, uuid, uuid, SPRAY_GRADE_REQUIRED],
   );
-  if (!root) {
+  if (!root || root.last_error === 'BLOCKED_TICK_EDIT') {
     return false;
   }
   const original = JSON.parse(root.payload) as Record<string, unknown>;
@@ -77,9 +105,15 @@ async function repairRejectedUpdate(
       corrected[field] = input[field];
     }
   }
+  // With later edits, apply the corrected destination only in the final
+  // write. Visiting it before a parked move would withdraw its own votes
+  // when the intermediate move replays.
+  if (parked.length && corrected.angle !== original.angle && typeof original.previousAngle === 'number') {
+    corrected.angle = original.previousAngle;
+  }
   const moved = corrected.angle !== original.angle;
-  if (moved && corrected.angle === original.previousAngle) {
-    delete corrected.vacatedAngle;
+  if (moved && typeof original.previousAngle === 'number' && typeof corrected.angle === 'number') {
+    corrected.vacatedAngle = await vacatedAngle(txn, location, original.previousAngle, corrected.angle);
   }
   // New votes belong only to the final edit and its clock. Don't transplant
   // a rejected angle's votes onto a different angle.
@@ -94,12 +128,38 @@ async function repairRejectedUpdate(
   if (payload === root.payload) {
     return false;
   }
+  // Each Logbook edit includes an angle, even a note-only change. Carry the
+  // correction through inherited snapshots before the trigger resumes them.
+  // A deliberate later move still chooses its own destination and votes.
+  let replayAngle = typeof corrected.angle === 'number' ? corrected.angle : undefined;
+  if (replayAngle !== undefined) {
+    for (const child of parked) {
+      const edit = JSON.parse(child.payload) as QueuedEdit;
+      if (edit.uuid !== uuid || typeof edit.angle !== 'number' || typeof edit.previousAngle !== 'number') {
+        throw new Error('Retry the rejected tick before editing it');
+      }
+      if (edit.previousAngle === replayAngle) {
+        replayAngle = edit.angle;
+        continue;
+      }
+      if (edit.angle === edit.previousAngle) {
+        edit.angle = replayAngle;
+        // A vote made on the rejected angle cannot follow a note to another angle.
+        edit.qualityEdited = false;
+        edit.difficultyEdited = false;
+      }
+      edit.previousAngle = replayAngle;
+      edit.vacatedAngle = await vacatedAngle(txn, location, replayAngle, edit.angle);
+      replayAngle = edit.angle;
+      await txn.runAsync('UPDATE pending_mutations SET payload=? WHERE id=?', [JSON.stringify(edit), child.id]);
+    }
+  }
   await txn.runAsync(
     `UPDATE pending_mutations SET payload=?, status='pending', retry_count=0, last_error=NULL
      WHERE id=? AND status='dead_letter'`,
     [payload, root.id],
   );
-  return { direct: root.idempotency_key === tailKey };
+  return { replayAngle };
 }
 
 export async function updateTickLocal(
@@ -159,17 +219,14 @@ export async function updateTickLocal(
         // A pending edit may have addressed a different copy. The backend expands
         // only the visible tick, so keep targeting that UUID while it is in this group.
         const target = previous?.entity_key && group.includes(previous.entity_key) ? previous.entity_key : uuid;
+        const location = { boardType, climbUuid, owner, group };
         let previousAngle = tick.angle;
         if (previous?.status === 'dead_letter' && previous.last_error !== SPRAY_GRADE_REQUIRED) {
-          const recovery = await repairRejectedUpdate(txn, target, previous.idempotency_key, input);
+          const recovery = await repairRejectedUpdate(txn, target, previous.idempotency_key, input, location);
           if (!recovery) {
             throw new Error('Retry the rejected tick before editing it');
           }
-          // A repaired head already targets the new angle. The final edit must
-          // not withdraw a standalone opinion at the never-accepted angle.
-          if (recovery.direct && input.angle != null) {
-            previousAngle = angle;
-          }
+          previousAngle = recovery.replayAngle ?? tick.angle;
         }
         const twinUuids = group.filter((member) => member !== target);
         await txn.runAsync(
@@ -189,17 +246,6 @@ export async function updateTickLocal(
             JSON.stringify(group),
           ],
         );
-        let vacatedAngle: number | undefined;
-        if (
-          previousAngle !== angle &&
-          !(await txn.getFirstAsync(
-            `SELECT 1 FROM boardsesh_ticks WHERE board_type = ? AND climb_uuid = ? AND angle = ?
-          AND (user_id = ? OR user_id IS NULL) LIMIT 1`,
-            [boardType, climbUuid, previousAngle, owner],
-          ))
-        ) {
-          vacatedAngle = previousAngle;
-        }
         const repaired =
           boardType === 'spray' &&
           previous &&
@@ -218,7 +264,8 @@ export async function updateTickLocal(
               uuid: target,
               opinionAt,
               previousAngle,
-              vacatedAngle,
+              previousStatus: boardType === 'spray' ? tick.status : undefined,
+              vacatedAngle: await vacatedAngle(txn, location, previousAngle, angle),
               twinUuids: twinUuids.length ? twinUuids : undefined,
             },
             key,

@@ -1,5 +1,5 @@
 import { it, expect, onTestFinished, vi } from 'vitest';
-import { GET_MY_CLIMB_OPINION } from '@boardsesh/graphql/operations';
+import { GET_MY_CLIMB_OPINION, type UpdateTickVariables } from '@boardsesh/graphql/operations';
 import type { QueryClient } from '@tanstack/react-query';
 import { db, notifyOutboxChangedMock } from './offline-mutation-fixture';
 import { readActivityTicksLocal } from '../../db/queries/get-activity-ticks-local';
@@ -252,4 +252,67 @@ it('does not move rejected votes when correcting the status and angle', async ()
   expect(JSON.parse(root.payload)).not.toHaveProperty('vacatedAngle');
   expect(await readClimbOpinionLocal(db, 'owner', { ...key, angle: 30 })).toBeNull();
   expect(await readClimbOpinionLocal(db, 'owner', key)).toMatchObject({ difficulty: 22 });
+});
+
+it('rebases parked note snapshots when undoing a rejected move to another angle', async () => {
+  await seed();
+  const edit = (input: UpdateTickVariables['input']) => updateTickLocal(db, 'owner', { uuid: 'old', input });
+  await edit({ angle: 30, boardUuid: 'wrong', comment: 'Move' });
+  await edit({ angle: 30, comment: 'Note' });
+  await edit({ angle: 30, quality: 2, qualityEdited: true, comment: 'Second' });
+  await db.execAsync(`UPDATE pending_mutations SET status='dead_letter', last_error='BAD_USER_INPUT'
+    WHERE id=(SELECT MIN(id) FROM pending_mutations)`);
+  await runMigrations(db);
+  await edit({ angle: 40, boardUuid: null, comment: 'Fixed', qualityEdited: false, difficultyEdited: false });
+  const queued = await db.getAllAsync<{ payload: string }>('SELECT payload FROM pending_mutations ORDER BY id');
+  const payloads = queued.map(({ payload }) => JSON.parse(payload));
+  expect(payloads.map((update) => update.comment)).toEqual(['Fixed', 'Note', 'Second', 'Fixed']);
+  for (const update of payloads) {
+    expect(update).toMatchObject({ uuid: 'old', previousAngle: 40, angle: 40 });
+    expect(update.vacatedAngle).toBeUndefined();
+    expect(update.qualityEdited).toBeFalsy();
+  }
+  expect(await readClimbOpinionLocal(db, 'owner', key)).toMatchObject({ quality: 4, difficulty: 22 });
+  expect(await readClimbOpinionLocal(db, 'owner', { ...key, angle: 30 })).toBeNull();
+});
+
+it.each(['attempt', 'send', 'flash'])(
+  'records the status before the offline %s edit for spray stats',
+  async (status) => {
+    await seed();
+    await db.runAsync("UPDATE boardsesh_ticks SET board_type='spray', status=? WHERE uuid='old'", [status]);
+    await updateTickLocal(db, 'owner', { uuid: 'old', input: { status: 'send', angle: 40, boardUuid: 'wrong' } });
+    const [root] = await peekPending(db);
+    expect(JSON.parse(root.payload)).toMatchObject({ previousStatus: status, previousAngle: 40 });
+  },
+);
+
+it('does not visit the correction angle before a deliberate parked move', async () => {
+  await seed();
+  const target = { ...key, angle: 45 };
+  await writeSyncedClimbOpinion(db, 'owner', {
+    ...target,
+    quality: 3,
+    difficulty: 20,
+    ratingUpdatedAt: now,
+    difficultyUpdatedAt: now,
+  });
+  const edit = (input: UpdateTickVariables['input']) => updateTickLocal(db, 'owner', { uuid: 'old', input });
+  await edit({ angle: 30, boardUuid: 'wrong' });
+  await edit({ angle: 30, comment: 'Parked' });
+  await edit({ angle: 35, quality: 2, qualityEdited: true, opinionAt: now });
+  await db.execAsync(`UPDATE pending_mutations SET status='dead_letter', last_error='TICK_BOARD_INCOMPATIBLE'
+    WHERE id=(SELECT MIN(id) FROM pending_mutations)`);
+  await edit({ angle: 45, boardUuid: null, qualityEdited: false, difficultyEdited: false });
+  const queued = await db.getAllAsync<{ payload: string }>('SELECT payload FROM pending_mutations ORDER BY id');
+  const edits = queued.map(({ payload }) => JSON.parse(payload));
+  expect(edits.map(({ previousAngle, angle }) => [previousAngle, angle])).toEqual([
+    [40, 40],
+    [40, 40],
+    [40, 35],
+    [35, 45],
+  ]);
+  expect(edits[2]).toMatchObject({ qualityEdited: true, quality: 2, opinionAt: now, vacatedAngle: 40 });
+  expect(edits[3]).toMatchObject({ vacatedAngle: 35 });
+  expect(await readClimbOpinionLocal(db, 'owner', target)).toMatchObject({ quality: 3, difficulty: 20 });
 });
