@@ -334,7 +334,9 @@ void test('restores only an identifiable legacy MoonBoard attempt before replaci
       'partial',
       'partial',
     ];
-    await tx.execute(sql`INSERT INTO board_climb_aliases VALUES ('moonboard','old','one')`);
+    await tx.execute(
+      sql`INSERT INTO board_climb_aliases VALUES ('moonboard','old','retired'),('moonboard','retired','one')`,
+    );
     await tx.execute(sql`INSERT INTO board_climb_ratings(board_type,climb_uuid,angle,user_id,rating,created_at)
       SELECT 'moonboard', name, 40, 'climber', 4, timestamp '2025-01-03 12:00'
       FROM unnest(ARRAY['one','ambiguous','has-stars','missing','late','claimed','partial']) AS name`);
@@ -380,14 +382,15 @@ void test('restores only an identifiable legacy MoonBoard attempt before replaci
 });
 
 void test(
-  'a legacy rating on a retired ID uses the matched attempt for ties and cannot undo a clear',
+  'a legacy rating on chained IDs uses the matched attempt for ties and cannot undo a clear',
   local,
   async () => {
     await withHistory(async (tx) => {
       const attempt = uuidv5(JSON.stringify(['moonboard-logbook', 'climber', 'account', '1']), uuidv5.URL);
       const send = '00000000-0000-5000-a000-000000000001';
       const retired = '00000000-0000-5000-a000-000000000000';
-      await tx.execute(sql`INSERT INTO board_climb_aliases VALUES ('moonboard', ${retired}, 'problem')`);
+      await tx.execute(sql`INSERT INTO board_climb_aliases VALUES
+        ('moonboard', ${retired}, 'intermediate'), ('moonboard','intermediate','problem'), ('moonboard','problem','problem')`);
       await tx.execute(sql`INSERT INTO board_climb_ratings(board_type,climb_uuid,angle,user_id,rating,created_at)
       VALUES ('moonboard',${retired},40,'climber',4,'2025-01-03 12:00')`);
       await tx.execute(sql`INSERT INTO boardsesh_ticks (uuid, board_type, status, quality, origin, climbed_at)
@@ -417,6 +420,19 @@ void test(
     });
   },
 );
+
+void test('MoonBoard votes follow retired IDs to their terminal climb and skip looping aliases', local, async () => {
+  await withHistory(async (tx) => {
+    await tx.execute(sql`INSERT INTO board_climb_aliases VALUES
+      ('moonboard','older','old'),('moonboard','old','problem'),('moonboard','a','b'),('moonboard','b','a')`);
+    await tx.execute(sql`INSERT INTO boardsesh_ticks(board_type,climb_uuid,quality,difficulty,climbed_at)
+      VALUES ('moonboard','older',4,17,'2025-01-03'), ('moonboard','a',1,20,'2025-01-04')`);
+    await protectGradeBaseline(tx);
+    assert.equal((await backfillClimbOpinions(tx, { apply: true })).changes, 1);
+    const [vote] = await tx.select().from(opinions);
+    assert.deepEqual([vote.climbUuid, vote.rating, vote.difficulty], ['problem', 4, 17]);
+  });
+});
 
 for (const change of ['deleted', 'converted to a send', 'missing change history']) {
   void test(`a project ${change} before migration cannot give another attempt its stars`, local, async () => {
