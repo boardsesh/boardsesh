@@ -1,7 +1,7 @@
 import { intersectInferredPrivacy, loadInferredPrivacy, writeInferredPrivacy, type InferredPrivacy } from './privacy';
 import { and, eq, inArray, notExists, or, sql } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
-import * as dbSchema from '@boardsesh/db/schema';
+import * as dbSchema from '../../../schema/index';
 import {
   reconcileWindow,
   type ExistingExplicitSession,
@@ -10,7 +10,6 @@ import {
   type SessionMerge,
 } from '@boardsesh/session-inference';
 import { parseClimbedAt } from './timestamps';
-import { logger } from '../../utils/logger';
 import { loadReconciliationWindow, type ReconciliationTransaction } from './window-loader';
 
 /**
@@ -24,6 +23,12 @@ import { loadReconciliationWindow, type ReconciliationTransaction } from './wind
 export function inferredSessionsEnabled(): boolean {
   return process.env.INFERRED_SESSIONS_ENABLED === 'true';
 }
+
+/**
+ * Where reconciliation's warnings go. The backend passes its winston logger; a caller
+ * that passes nothing gets `console`.
+ */
+export type InferredSessionLogger = { warn(message: string): void };
 
 /** What a reconciliation would do, before anything is written. */
 export type PlannedReconciliation = {
@@ -91,7 +96,7 @@ export async function planReconciliation(
   tx: ReconciliationTransaction,
   userId: string,
   touchedAt: Date,
-  options: { ignoreFeatureFlag?: boolean; rejectTruncatedWindow?: boolean } = {},
+  options: { ignoreFeatureFlag?: boolean; rejectTruncatedWindow?: boolean; logger?: InferredSessionLogger } = {},
 ): Promise<PlannedReconciliation | null> {
   if (!options.ignoreFeatureFlag && !inferredSessionsEnabled()) {
     return null;
@@ -103,7 +108,7 @@ export async function planReconciliation(
     if (options.rejectTruncatedWindow) {
       throw new Error(message);
     }
-    logger.warn(`[inferredSessions] ${message}; leaving assignments unchanged`);
+    (options.logger ?? console).warn(`[inferredSessions] ${message}; leaving assignments unchanged`);
     return null;
   }
   if (ticks.length === 0) {
@@ -175,10 +180,11 @@ export async function reconcileInferredSessions(
   tx: ReconciliationTransaction,
   userId: string,
   touchedAt: Date,
-  options: { preserveExistingSessions?: boolean; rejectTruncatedWindow?: boolean } = {},
+  options: { preserveExistingSessions?: boolean; rejectTruncatedWindow?: boolean; logger?: InferredSessionLogger } = {},
 ): Promise<ReconcileResult | null> {
   const planned = await planReconciliation(tx, userId, touchedAt, {
     rejectTruncatedWindow: options.rejectTruncatedWindow,
+    logger: options.logger,
   });
   if (!planned) {
     return null;

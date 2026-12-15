@@ -41,8 +41,7 @@ import { captureBackendEvent } from '../../../services/analytics/posthog';
 import { logger } from '../../../utils/logger';
 import { canAttributeTickToBoard } from '@boardsesh/board-config';
 import { findTickClimb, tickBoardFitsClimb } from './board-options';
-import { reconcileInferredSessions } from '../../../services/inferred-sessions/reconcile';
-import { parseClimbedAt } from '../../../services/inferred-sessions/timestamps';
+import { parseClimbedAt, reconcileInferredSessions } from '@boardsesh/db/queries/sessions/inferred';
 import { tickReportingTime } from '../../../services/reporting-time';
 import { publishSessionWallChangedByTick } from '../../../services/session-wall-refresh';
 import {
@@ -1063,7 +1062,7 @@ export const tickMutations = {
       // logical ascent's rows share one climbed_at and would otherwise reconcile the
       // same window repeatedly.
       for (const climbedAt of new Set(affectedTicks.map((tick) => tick.climbedAt))) {
-        await reconcileInferredSessions(tx, userId, parseClimbedAt(climbedAt));
+        await reconcileInferredSessions(tx, userId, parseClimbedAt(climbedAt), { logger });
       }
 
       return { affectedTicks, detachedBetaLinks: detachedBetaLinks.length > 0 };
@@ -1656,7 +1655,7 @@ export const tickMutations = {
         // transaction so the tick and its assignment commit together. Inert unless
         // INFERRED_SESSIONS_ENABLED is set. A tick that already carries an explicit
         // session still goes through, because the run around it may need redrawing.
-        await reconcileInferredSessions(tx, userId, parseClimbedAt(createdTick.climbedAt));
+        await reconcileInferredSessions(tx, userId, parseClimbedAt(createdTick.climbedAt), { logger });
 
         return [createdTick];
       },
@@ -2047,7 +2046,7 @@ export const tickMutations = {
           ...existingTicks.map((tick) => tick.climbedAt),
           ...updatedTicks.map((tick) => tick.climbedAt),
         ])) {
-          await reconcileInferredSessions(tx, userId, parseClimbedAt(climbedAt));
+          await reconcileInferredSessions(tx, userId, parseClimbedAt(climbedAt), { logger });
         }
 
         // Numeric historical attribution is not proof of a held board link.

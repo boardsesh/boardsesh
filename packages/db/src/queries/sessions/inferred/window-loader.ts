@@ -1,21 +1,23 @@
 import { and, asc, eq, gte, lte } from 'drizzle-orm';
-import * as dbSchema from '@boardsesh/db/schema';
+import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
+import * as dbSchema from '../../../schema/index';
 import {
   SESSION_GAP_MS,
   expandReconciliationWindow,
   isReconciliationBoundary,
   type InferenceTick,
 } from '@boardsesh/session-inference';
-import { db } from '../../db/client';
 import { parseClimbedAt } from './timestamps';
 
 /**
- * The transaction handle the tick mutations already open. Reconciliation runs inside
- * that same transaction so a tick and its session assignment commit together — v1 fired
- * assignment after the insert and outside the transaction, with the failure swallowed,
- * so a hiccup left ticks unassigned until the nightly cron caught them.
+ * The transaction handle the caller already opened: the backend's tick mutations, or a
+ * sync worker's import. Any drizzle Postgres transaction fits, the same shape
+ * `src/queries/**` takes. Reconciliation runs inside that same transaction so a tick and
+ * its session assignment commit together — v1 fired assignment after the insert and
+ * outside the transaction, with the failure swallowed, so a hiccup left ticks unassigned
+ * until the nightly cron caught them.
  */
-export type ReconciliationTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type ReconciliationTransaction = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 
 /**
  * How wide a slice of the climber's ticks to pull on the first attempt.

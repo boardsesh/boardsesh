@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import * as schema from '@boardsesh/db/schema';
+import * as schema from '../../../schema/index';
 import type { PrivacyResourceAudience } from '@boardsesh/privacy';
 import type { ReconciliationTransaction } from './window-loader';
 

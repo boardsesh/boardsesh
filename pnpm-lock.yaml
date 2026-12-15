@@ -519,6 +519,12 @@ importers:
       '@boardsesh/playlist-generator':
         specifier: workspace:*
         version: link:../shared/playlist-generator
+      '@boardsesh/privacy':
+        specifier: workspace:*
+        version: link:../shared/privacy
+      '@boardsesh/session-inference':
+        specifier: workspace:*
+        version: link:../shared/session-inference
       '@boardsesh/shared-schema':
         specifier: workspace:*
         version: link:../shared-schema
