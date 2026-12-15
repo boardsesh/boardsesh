@@ -24,6 +24,7 @@ import {
   populateDenormalizedColumns,
   recomputeClimbStatsBulk,
   foreignPlaylistOwnerGuard,
+  lockUserTicksForImport,
   type ClimbStatsKey,
 } from '@boardsesh/db/queries';
 import {
@@ -33,6 +34,7 @@ import {
 } from '@boardsesh/sync-runtime';
 import { normalizeTimestamp } from './normalize-timestamp';
 import { correctFlashStatusForUser } from './flash-status-correction';
+import { BATCH_SIZE, batchInsertTicks, getExistingTickKeys } from './json-import-tick-writes';
 import { reconcileImportedTicks } from '@boardsesh/db/queries/sessions/inferred';
 
 // Re-exported so existing importers (`@boardsesh/aurora-sync/json-import`, and
@@ -42,7 +44,6 @@ import { reconcileImportedTicks } from '@boardsesh/db/queries/sessions/inferred'
 export { normalizeTimestamp };
 export { correctFlashStatusForUser };
 
-const BATCH_SIZE = 100;
 const FALLBACK_NAME_CHUNK_SIZE = 50;
 const MIN_FALLBACK_NAME_KEY_LENGTH = 3;
 
@@ -897,70 +898,6 @@ async function resolveQuestionPlaceholderClimbNames(
 }
 
 // ---------------------------------------------------------------------------
-// Cross-source dedup: fetch existing tick keys for this user + board
-// ---------------------------------------------------------------------------
-
-async function getExistingTickKeys(
-  db: PgDatabase<PgQueryResultHKT, Record<string, unknown>>,
-  userId: string,
-  boardType: BoardType,
-): Promise<Set<string>> {
-  const existing = await db
-    .select({
-      climbUuid: boardseshTicks.climbUuid,
-      angle: boardseshTicks.angle,
-      climbedAt: boardseshTicks.climbedAt,
-    })
-    .from(boardseshTicks)
-    .where(and(eq(boardseshTicks.userId, userId), eq(boardseshTicks.boardType, boardType)));
-
-  return new Set(
-    existing.map((row) => {
-      const normalized = normalizeTimestamp(row.climbedAt);
-      return `${row.climbUuid}:${row.angle}:${normalized}`;
-    }),
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Batch insert helper
-// ---------------------------------------------------------------------------
-
-async function batchInsertTicks(
-  db: PgDatabase<PgQueryResultHKT, Record<string, unknown>>,
-  rows: (typeof boardseshTicks.$inferInsert)[],
-  conflictSet: Record<string, ReturnType<typeof sql>>,
-  step: 'ascents' | 'attempts',
-  fallbackTotal: number,
-  onProgress?: (event: ImportProgressEvent) => void,
-): Promise<number> {
-  if (rows.length === 0) {
-    onProgress?.({ type: 'progress', step, current: fallbackTotal, total: fallbackTotal });
-    return 0;
-  }
-
-  let imported = 0;
-  for (let i = 0; i < rows.length; i += BATCH_SIZE) {
-    const batch = rows.slice(i, i + BATCH_SIZE);
-
-    await db.insert(boardseshTicks).values(batch).onConflictDoUpdate({
-      target: boardseshTicks.auroraId,
-      set: conflictSet,
-    });
-
-    imported += batch.length;
-    onProgress?.({
-      type: 'progress',
-      step,
-      current: Math.min(i + BATCH_SIZE, rows.length),
-      total: rows.length,
-    });
-  }
-
-  return imported;
-}
-
-// ---------------------------------------------------------------------------
 // Self-healing remediation for #3301
 // ---------------------------------------------------------------------------
 
@@ -1426,6 +1363,9 @@ export async function importJsonExportData(
 
   // Step 4: Get existing tick keys for cross-source dedup
   onProgress?.({ type: 'progress', step: 'dedup', message: 'Checking for duplicates...' });
+  // Read before the tick lock on purpose: holding it while every row is built would make
+  // the climber's live saves wait for that work too. A tick written between this read and
+  // the locked write below is absorbed by the upsert on `aurora_id`, never duplicated.
   const existingKeys = await getExistingTickKeys(db, userId, boardType);
 
   // Natural keys of the merged-shape attempts, used to heal any send an earlier
@@ -1541,6 +1481,10 @@ export async function importJsonExportData(
   let healedMislabeledSends = 0;
   let healedMirrorFlags = 0;
   await db.transaction(async (tx) => {
+    // First, before any tick row: the climber's tick lock, which live saves, edits and
+    // the pull appliers take too, then the first-import stamp the upserts below could
+    // otherwise move (docs/data/inferred-sessions.md, "Locking").
+    await lockUserTicksForImport(tx, userId, boardType);
     result.ascents.imported = await batchInsertTicks(
       tx,
       ascentRows,

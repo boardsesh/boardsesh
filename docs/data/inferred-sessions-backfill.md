@@ -14,7 +14,10 @@ the script does not authorize running `--apply` against production.
   per window. Reports new sessions, runs assigned to explicit sessions, merges,
   emptied sessions, and new-session size/duration. Explicit-assignment totals
   include ticks already assigned there; they are not counts of newly moved ticks.
-- `--apply`: use the same planner in a serializable transaction per window. Counts
+- `--apply`: use the same planner in a serializable transaction per window. Each
+  window takes the climber's tick lock first, so live saves and imports for that
+  climber wait for it, and a window that waited behind one is retried (up to three
+  attempts) when its snapshot turns out stale (40001 or an anchor race). Counts
   newly inserted sessions only after commit. The flag enables inference only in
   this process; it does not change the backend service's feature flag.
 - By default the backfill refuses every window requiring a merge or emptied-session

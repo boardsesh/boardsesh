@@ -45,7 +45,12 @@ import { parseClimbedAt, reconcileInferredSessions } from '@boardsesh/db/queries
 import { tickReportingTime } from '../../../services/reporting-time';
 import { publishSessionWallChangedByTick } from '../../../services/session-wall-refresh';
 import {
-  acquireUserTickMutationLock,
+  TickMutationSurfaceChangedError,
+  lockTicksForLiveMutation,
+  lockTicksForLiveSave,
+  retryTickMutationOnChangedSurface,
+} from './tick-mutation-concurrency';
+import {
   isDirectAuroraTwin,
   isRealAuroraPullRow,
   lockBoardSerialWrite,
@@ -695,29 +700,6 @@ const auroraMutationTwin = aliasedTable(dbSchema.boardseshTicks, 'aurora_mutatio
 
 type TickMutationTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-class TickMutationSurfaceChangedError extends Error {}
-
-async function retryTickMutationOnChangedSurface<T>(operation: () => Promise<T>): Promise<T> {
-  const maxAttempts = 2;
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    try {
-      return await operation();
-    } catch (error) {
-      if (!(error instanceof TickMutationSurfaceChangedError)) {
-        throw error;
-      }
-      if (attempt === maxAttempts) {
-        throw new GraphQLError('The tick or board changed while saving. Please try again.', {
-          extensions: { code: 'TICK_CHANGED_RETRY' },
-        });
-      }
-    }
-  }
-  throw new GraphQLError('The tick or board changed while saving. Please try again.', {
-    extensions: { code: 'TICK_CHANGED_RETRY' },
-  });
-}
-
 /**
  * Convert a client timestamp to the UTC wall-clock text PostgreSQL stores for
  * `timestamp without time zone`, without serializing its fraction through a
@@ -1005,7 +987,7 @@ export const tickMutations = {
     const userId = ctx.userId!;
 
     const mutationResult = await db.transaction(async (tx) => {
-      await acquireUserTickMutationLock(tx, userId);
+      await lockTicksForLiveMutation(tx, userId);
       const affectedTicks = await selectTickMutationGroupForUpdate(tx, uuid, userId, 'delete');
       const affectedUuids = affectedTicks.map((tick) => tick.uuid);
 
@@ -1451,6 +1433,9 @@ export const tickMutations = {
     // we detect that, return the original row, and skip every side effect below.
     const [tick] = await db.transaction(
       async (tx) => {
+        // First, before any row lock: the climber's tick lock, so the grouping below
+        // sees an import's ticks rather than racing it (docs/data/inferred-sessions.md).
+        await lockTicksForLiveSave(tx, userId);
         // A spray climb can be hard-deleted by its setter while nobody has
         // logged it (`deleteClimb`, #5960). The visibility check above ran
         // outside this transaction, so it cannot stop a delete committing
@@ -1904,7 +1889,7 @@ export const tickMutations = {
 
     const mutationResult = await retryTickMutationOnChangedSurface(() =>
       db.transaction(async (tx) => {
-        await acquireUserTickMutationLock(tx, userId);
+        await lockTicksForLiveMutation(tx, userId);
         const lockContext = await lockUpdateTickMutationSurface(tx, uuid, userId, validatedInput.boardUuid);
         const { selectedBoard, selectedByLink } = lockContext;
         const existingTicks = await selectTickMutationGroupForUpdate(tx, uuid, userId, 'update');
