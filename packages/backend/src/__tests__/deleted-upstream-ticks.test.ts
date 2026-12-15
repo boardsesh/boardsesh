@@ -125,6 +125,17 @@ describe('logbook deletion across one-way sync', () => {
     expect(await ticks()).toEqual([]);
   });
 
+  it('does not suppress an ID already linked to another live tick', async () => {
+    await link('kilter');
+    await pullKilter(log('active'));
+    const [live] = await ticks();
+    await localTick({ angle: 45, kilterDetachedAt: climbedAt, kilterDetachedId: 'active' });
+    await remove('local-tick');
+    expect(await remembered()).toEqual([]);
+    await pullKilter(log('active', { angle: 40 }));
+    expect(await ticks()).toMatchObject([{ uuid: live.uuid, kilterId: 'active', angle: 40 }]);
+  });
+
   it.each(['insert', 'adoption'] as const)('retiring a moved ID survives another replay after %s', async (mode) => {
     await link('kilter');
     await pullKilter(log('moved'));
