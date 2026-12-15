@@ -44,6 +44,7 @@ vi.mock('../../lib/ble/rogue-timer-ble', () => ({
 const scenario = vi.hoisted(() => ({
   timerName: null as string | null,
   boardConnected: false,
+  confirmedWallDeviceHold: false,
   targetSeconds: 60 as number | null,
   mode: 'afterTick' as 'afterTick' | 'onTheMinute',
   nowMs: Date.parse('2026-10-24T10:00:00.000Z'),
@@ -52,7 +53,12 @@ vi.mock('../../lib/graphql/use-active-board', () => ({
   useActiveBoard: () => ({ data: scenario.timerName ? { timerName: scenario.timerName } : null }),
 }));
 vi.mock('../../hooks/use-session-timer-driver', () => ({
-  useSessionTimerDriver: () => ({ canDriveGymTimer: scenario.boardConnected }),
+  useSessionTimerDriver: (confirmedWallDeviceHold = false) => ({
+    canDriveGymTimer: scenario.boardConnected || confirmedWallDeviceHold,
+  }),
+}));
+vi.mock('../../hooks/use-confirmed-wall-device-hold', () => ({
+  useConfirmedWallDeviceHold: () => scenario.confirmedWallDeviceHold,
 }));
 vi.mock('../../hooks/use-effective-rest-pacing', () => ({
   useEffectiveRestPacing: () => ({ targetSeconds: scenario.targetSeconds, mode: scenario.mode }),
@@ -124,6 +130,7 @@ function resetScenario() {
   controllerMock.onDisconnect.mockClear();
   scenario.timerName = null;
   scenario.boardConnected = false;
+  scenario.confirmedWallDeviceHold = false;
   scenario.targetSeconds = 60;
   scenario.mode = 'afterTick';
   scenario.nowMs = T0;
@@ -171,6 +178,35 @@ describe('RogueTimerProvider', () => {
     rerender();
     await waitFor(() => expect(controllerMock.disconnect).toHaveBeenCalled());
     expect(result.current.status).toBe('idle');
+  });
+
+  it('connects after a confirmed virtual take and cancels pending keys when ownership is lost', async () => {
+    scenario.timerName = 'Rogue Home Timer';
+    const { result, rerender } = renderHook(() => useRogueTimer(), { wrapper });
+    expect(controllerMock.connectByName).not.toHaveBeenCalled();
+
+    scenario.confirmedWallDeviceHold = true;
+    rerender();
+    await waitFor(() => expect(result.current.isConnected).toBe(true));
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    act(() => {
+      noteSessionTimerTick(nowIso(), scenario.nowMs);
+    });
+    expect(pressed()).toEqual([RogueTimerCommand.STOPWATCH]);
+
+    scenario.confirmedWallDeviceHold = false;
+    rerender();
+    await advance(1000);
+    expect(result.current.status).toBe('idle');
+    expect(controllerMock.disconnect).toHaveBeenCalled();
+    expect(pressed()).toEqual([RogueTimerCommand.STOPWATCH]);
+
+    act(() => {
+      noteSessionTimerTick(nowIso(), scenario.nowMs);
+    });
+    await advance(1000);
+    expect(pressed()).toEqual([RogueTimerCommand.STOPWATCH]);
   });
 
   it('reacts to an unsolicited timer drop instead of showing a stale "connected" badge', async () => {
