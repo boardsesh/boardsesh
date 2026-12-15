@@ -5,7 +5,7 @@ import { db } from '../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { acquireUserTickMutationLock } from '@boardsesh/db/queries';
 import { reconcileImportedTicks } from '@boardsesh/db/queries/sessions/inferred';
-import { tickMutations } from '../graphql/resolvers/ticks/mutations';
+import { saveLiveTick as saveTickFor, settlesWithin, waitForTickLockWaiter } from './helpers/tick-lock-contention';
 
 vi.mock('../events', () => ({ publishSocialEvent: vi.fn(async () => undefined) }));
 vi.mock('../graphql/resolvers/ticks/debounced-climb-stats-publisher', () => ({
@@ -29,10 +29,9 @@ const OTHER_CLIMBER = 'live-lock-other';
 const CLIMB_UUID = 'live-lock-climb';
 const MINUTE = 60 * 1000;
 const BASE = Date.UTC(2026, 4, 12, 18, 0, 0);
-/** `USER_TICK_MUTATION_LOCK_SEED` in packages/db/src/queries/ticks/user-tick-mutation-lock.ts. */
-const USER_TICK_LOCK_SEED = 0x5449434b;
 
 const iso = (epochMs: number) => new Date(epochMs).toISOString().replace('T', ' ').replace('Z', '');
+const saveLiveTick = (userId: string, climbedAtMs: number) => saveTickFor(userId, 'kilter', CLIMB_UUID, climbedAtMs);
 
 async function seedFixtures() {
   for (const userId of [IMPORTING_CLIMBER, OTHER_CLIMBER]) {
@@ -53,26 +52,6 @@ async function cleanup() {
   const climbers = [IMPORTING_CLIMBER, OTHER_CLIMBER];
   await db.delete(dbSchema.boardseshTicks).where(inArray(dbSchema.boardseshTicks.userId, climbers));
   await db.delete(dbSchema.boardSessions).where(inArray(dbSchema.boardSessions.createdByUserId, climbers));
-}
-
-function saveLiveTick(userId: string, climbedAtMs: number) {
-  return tickMutations.saveTick(
-    null,
-    {
-      input: {
-        boardType: 'kilter',
-        climbUuid: CLIMB_UUID,
-        angle: 40,
-        isMirror: false,
-        status: 'send',
-        attemptCount: 1,
-        isBenchmark: false,
-        comment: '',
-        climbedAt: new Date(climbedAtMs).toISOString(),
-      },
-    },
-    { connectionId: 'live-save-lock', isAuthenticated: true, userId },
-  );
 }
 
 /**
@@ -110,35 +89,6 @@ async function openImportBatch() {
   });
   await lockHeld;
   return { commit, committed };
-}
-
-/** Wait until some backend is queued on this climber's tick lock. */
-async function waitForTickLockWaiter(userId: string): Promise<void> {
-  const deadline = Date.now() + 5_000;
-  while (Date.now() < deadline) {
-    const rows = await db.execute<{ waiting: number }>(sql`
-      SELECT count(*)::int AS waiting FROM pg_locks
-      WHERE locktype = 'advisory' AND NOT granted AND objsubid = 1
-        AND ((classid::bigint << 32) | objid::bigint) = hashtextextended(${userId}, ${USER_TICK_LOCK_SEED}::bigint)
-    `);
-    if (Array.from(rows)[0]?.waiting > 0) {
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
-  throw new Error(`nothing queued on the tick lock for ${userId}`);
-}
-
-async function settlesWithin<T>(work: Promise<T>, milliseconds: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`still blocked after ${milliseconds} ms`)), milliseconds);
-  });
-  try {
-    return await Promise.race([work, timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 async function sessionIdsOf(userId: string) {

@@ -1,4 +1,5 @@
 import { isReconciliationBoundary } from '@boardsesh/session-inference';
+import { acquireUserTickMutationLock } from '../../ticks/user-tick-mutation-lock';
 import { inferredSessionsEnabled, reconcileInferredSessions, type InferredSessionLogger } from './reconcile';
 import { parseClimbedAt } from './timestamps';
 import type { ReconciliationTransaction } from './window-loader';
@@ -246,5 +247,29 @@ export async function reconcileImportedTicks(
         return null;
       }
     }
+  });
+}
+
+/**
+ * {@link reconcileImportedTicks} for an importer whose inserts already committed outside
+ * any transaction of its own (the MoonBoard CSV import). Each scope is a fresh
+ * transaction that takes the per-user tick lock before it reads a tick, so the grouping
+ * serialises with live saves, edits and other imports for this climber, in the same
+ * order they use: user lock first, then rows. A live save that lands between the
+ * inserts and this call is grouped here with them.
+ */
+export function reconcileCommittedImportedTicks(
+  db: ReconciliationTransaction,
+  userId: string,
+  climbedAts: Iterable<string | Date>,
+  options: Omit<ImportedTickReconcileOptions, 'scope'> = {},
+): Promise<ImportedTickReconcileSummary> {
+  return reconcileImportedTicks(db, userId, climbedAts, {
+    ...options,
+    scope: (work) =>
+      db.transaction(async (tx) => {
+        await acquireUserTickMutationLock(tx, userId);
+        return work(tx);
+      }),
   });
 }

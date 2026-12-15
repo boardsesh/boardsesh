@@ -24,6 +24,7 @@ import {
   populateDenormalizedColumns,
   recomputeClimbStatsBulk,
   foreignPlaylistOwnerGuard,
+  acquireUserTickMutationLock,
   type ClimbStatsKey,
 } from '@boardsesh/db/queries';
 import {
@@ -1541,6 +1542,8 @@ export async function importJsonExportData(
   let healedMislabeledSends = 0;
   let healedMirrorFlags = 0;
   await db.transaction(async (tx) => {
+    // First, before any tick row: the per-user tick lock every tick writer takes (inferred-sessions.md).
+    await acquireUserTickMutationLock(tx, userId);
     result.ascents.imported = await batchInsertTicks(
       tx,
       ascentRows,
@@ -1595,8 +1598,7 @@ export async function importJsonExportData(
     // upsert never reaches them and this UPDATE is the only correction channel.
     healedMirrorFlags = await healJsonImportMirrorFlags(tx, boardType, userId, mirroredTickKeys, now);
 
-    // Group the written ticks into sessions, once per window, in this transaction. An
-    // upsert keeps climbed_at: aurora_id is derived from it. Never throws.
+    // Group the written ticks into sessions in this transaction (an upsert keeps climbed_at). Never throws.
     await reconcileImportedTicks(
       tx,
       userId,
@@ -1604,16 +1606,14 @@ export async function importJsonExportData(
     );
   });
 
-  // Structured breadcrumb (info-level, not an error) so we can measure how often
-  // the merged-shape Aurora export path actually fires in prod — and confirm the
-  // #3301 discriminator assumption against real Tension/TB2 imports. Uses
-  // console (with key=value fields) rather than the backend winston logger on
-  // purpose: this shared package must not depend on `packages/backend`, and it
-  // already logs via console elsewhere. The backend captures stdout regardless.
-  // Counterpart breadcrumb for #3521. Whether Aurora's account export carries a
-  // mirror field at all was unverified when this shipped — no real export was
-  // available to check — so this is how prod answers it: a non-zero
-  // mirroredRecords on a real import confirms the field exists and is named
+  // Structured breadcrumb (info-level, not an error) so we can measure how often the merged-shape
+  // Aurora export path actually fires in prod — and confirm the #3301 discriminator assumption
+  // against real Tension/TB2 imports. Uses console (with key=value fields) rather than the backend
+  // winston logger on purpose: this shared package must not depend on `packages/backend`, and it
+  // already logs via console elsewhere. The backend captures stdout regardless. Counterpart
+  // breadcrumb for #3521. Whether Aurora's account export carries a mirror field at all was
+  // unverified when this shipped — no real export was available to check — so this is how prod
+  // answers it: a non-zero mirroredRecords on a real import confirms the field exists and is named
   // `is_mirror`. Counts only, no user content.
   if (mirroredTickKeys.length > 0 || healedMirrorFlags > 0) {
     console.info(

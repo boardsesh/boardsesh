@@ -4,7 +4,7 @@ import { v5 as uuidv5 } from 'uuid';
 import { MOONBOARD_GRADES, MOONBOARD_LAYOUTS } from '@boardsesh/board-config';
 import { boardseshTicks } from '@boardsesh/db/schema';
 import { recomputeClimbStatsBulk, rowsOf, type ClimbStatsKey } from '@boardsesh/db/queries';
-import { reconcileImportedTicks } from '@boardsesh/db/queries/sessions/inferred';
+import { reconcileCommittedImportedTicks } from '@boardsesh/db/queries/sessions/inferred';
 import {
   DEFAULT_MOONBOARD_IMPORT_ANGLE,
   classifyMoonBoardLogRow,
@@ -657,9 +657,9 @@ export async function importMoonBoardExportData(
     }
   }
 
-  // The batches above committed one by one, so the grouping runs in transactions of
-  // its own: a window that fails is logged and left for the next write, never thrown.
-  await reconcileImportedTicks(db, userId, insertedClimbedAts, { logger });
+  // The batches above committed one by one, so the grouping runs in transactions of its own, each
+  // taking the user tick lock first. A failed window is logged and left for the next write.
+  await reconcileCommittedImportedTicks(db, userId, insertedClimbedAts, { logger });
 
   const recomputeKeyList = [...recomputeKeys.values()];
   if (recomputeKeyList.length > 0) {

@@ -21,6 +21,15 @@ import {
   tickGrouping,
   whileNewSessionsAreRefused,
 } from './helpers/imported-sessions';
+import { pausingAtTickLock, saveLiveTick, settlesWithin, waitForTickLockWaiter } from './helpers/tick-lock-contention';
+
+vi.mock('../events', () => ({ publishSocialEvent: vi.fn(async () => undefined) }));
+vi.mock('../graphql/resolvers/ticks/debounced-climb-stats-publisher', () => ({
+  queueClimbStatsRecompute: vi.fn(),
+  recomputeClimbStatsNow: vi.fn(async () => undefined),
+}));
+vi.mock('../graphql/resolvers/sessions/debounced-stats-publisher', () => ({ publishDebouncedSessionStats: vi.fn() }));
+vi.mock('../graphql/resolvers/board-presence/stats', () => ({ queueBoardStatsPublish: vi.fn() }));
 
 /**
  * The file imports (an Aurora JSON export, a MoonBoard CSV) group what they
@@ -89,8 +98,41 @@ const moonRows = [
   moonRow(3, MOON_PROBLEMS[2], EVENING),
 ];
 
-const importMoon = (logs: MoonBoardExportLogRow[]) =>
-  importMoonBoardExportData(moonDb, MOON_USER, { user: { username: 'import-sessions' }, logs }, () => {});
+const importMoon = (logs: MoonBoardExportLogRow[], handle = moonDb) =>
+  importMoonBoardExportData(handle, MOON_USER, { user: { username: 'import-sessions' }, logs }, () => {});
+
+/**
+ * Run an import that stops right after it takes the climber's tick lock, log a live
+ * tick meanwhile, and prove the live save queued on that lock until the import committed.
+ */
+async function liveSaveDuringImport(
+  userId: string,
+  runImport: (handle: typeof db) => Promise<unknown>,
+  liveSave: () => Promise<unknown>,
+): Promise<void> {
+  const paused = pausingAtTickLock(db);
+  const importRun = runImport(paused.handle);
+  await settlesWithin(paused.lockHeld, 5_000);
+  let saveSettled = false;
+  const save = liveSave().finally(() => {
+    saveSettled = true;
+  });
+  try {
+    await waitForTickLockWaiter(userId);
+    expect(saveSettled).toBe(false);
+  } finally {
+    paused.release();
+    await importRun;
+  }
+  await settlesWithin(save, 5_000);
+}
+
+async function expectOneSession(userId: string, tickCount: number): Promise<void> {
+  const sessionIds = (await tickGrouping(userId)).map((tick) => tick.sessionId);
+  expect(sessionIds).toHaveLength(tickCount);
+  expect(sessionIds[0]).not.toBeNull();
+  expect(new Set(sessionIds).size).toBe(1);
+}
 
 beforeAll(async () => {
   await db.execute(
@@ -168,6 +210,21 @@ describe('file imports group imported ticks into sessions', () => {
       }
       await expectImportKeptWithoutSessions(JSON_USER, 3);
     });
+
+    it('holds a live save until its write transaction commits, then groups it in', async () => {
+      await liveSaveDuringImport(
+        JSON_USER,
+        (handle) =>
+          importJsonExportData(
+            handle as unknown as typeof importDb,
+            JSON_USER,
+            'tension',
+            jsonExport([EVENING], [EVENING + HOUR]),
+          ),
+        () => saveLiveTick(JSON_USER, 'tension', JSON_CLIMB_UUID, EVENING + HOUR / 2),
+      );
+      await expectOneSession(JSON_USER, 3);
+    });
   });
 
   describe('MoonBoard CSV (moonboard_import)', () => {
@@ -206,6 +263,17 @@ describe('file imports group imported ticks into sessions', () => {
       const result = await whileNewSessionsAreRefused(MOON_USER, () => importMoon(moonRows));
       expect(result.ticks.imported).toBe(3);
       await expectImportKeptWithoutSessions(MOON_USER, 3);
+    });
+
+    it('holds a live save until its grouping transaction commits, then groups it in', async () => {
+      // The inserts commit batch by batch; the lock is taken by the grouping transaction.
+      const liveClimbUuid = uuidv5(`moonboard:${MOON_PROBLEMS[1]}`, MOON_NAMESPACE);
+      await liveSaveDuringImport(
+        MOON_USER,
+        (handle) => importMoon([moonRows[0], moonRows[2]], handle as unknown as typeof moonDb),
+        () => saveLiveTick(MOON_USER, 'moonboard', liveClimbUuid, EVENING - NOON + HOUR / 2),
+      );
+      await expectOneSession(MOON_USER, 3);
     });
   });
 });
