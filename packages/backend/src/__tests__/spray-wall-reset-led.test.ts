@@ -229,6 +229,29 @@ describe('LED setup on a published reset replacement', () => {
     await expect(read(source.uuid)).resolves.toEqual({ viewerCanEdit: false, setup: latest });
   });
 
+  it('rejects a source LED save if the replacement publishes between lookup and lock', async () => {
+    const source = await createPublishedWall();
+    const original = await save(source.uuid, settings);
+    const clone = await reset(source.uuid);
+
+    // Let publish commit after the save read a live wall, before its transaction starts.
+    const realTransaction = db.transaction.bind(db);
+    const publishFirst = vi.spyOn(db, 'transaction').mockImplementationOnce(async (work, config) => {
+      await publish(clone.uuid);
+      return realTransaction(work, config);
+    });
+    try {
+      await expect(save(source.uuid, { brightness: 51 })).rejects.toMatchObject({
+        extensions: { code: 'SPRAY_WALL_ARCHIVED' },
+      });
+    } finally {
+      publishFirst.mockRestore();
+    }
+
+    await expect(read(source.uuid)).resolves.toEqual({ viewerCanEdit: false, setup: original });
+    expect((await read(clone.uuid))?.setup).toMatchObject({ ...settings, boardUuid: clone.uuid, layout: null });
+  });
+
   it('retains the physical layout for review when the replacement has no corners', async () => {
     const source = await createPublishedWall();
     const layout = wiredLayout(source.photoKey);

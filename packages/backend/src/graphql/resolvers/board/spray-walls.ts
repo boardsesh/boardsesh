@@ -249,7 +249,7 @@ export function sprayWallArchivedError(): GraphQLError {
  * transaction, so a caller that already holds it pays nothing.
  *
  * Only for writes that would change what the wall IS: setting or editing a
- * climb, and every hold and version writer. Ticks, deleting a draft climb,
+ * climb, saving the LED setup, and every hold and version writer. Ticks, deleting a draft climb,
  * discarding a draft version, renaming, the look and deleting the wall stay
  * allowed on an archived wall (docs/product/spray-walls.md, "Archive and reset").
  */
