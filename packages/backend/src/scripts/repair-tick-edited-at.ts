@@ -9,6 +9,9 @@
  * *_synced_at, so COALESCE(edited_at, updated_at) no longer reads as an edit.
  *
  * A tick is repaired only when all of these hold:
+ * - it came from a provider (origin is not 'native'). Push-back never sends a later
+ *   Boardsesh edit upstream, so on a native tick "edited since sync" may be true, and
+ *   it is the only thing that keeps an older upstream copy off the climber's edit;
  * - COALESCE(edited_at, updated_at) is inside the assignment window below;
  * - it reads as edited by the Aurora guard, the Kilter guard or both;
  * - it equals, to the microsecond, the created_at of an inferred session owned by the
@@ -20,20 +23,29 @@
  * value sticks, updated_at stays put, phones re-pull nothing and no logbook_changes row
  * is written. Each batch is one short transaction holding the climber's tick mutation
  * lock. A repaired tick no longer matches, so re-running is safe and resumes by itself.
- * See docs/data/inferred-sessions-backfill.md#repairing-frozen-edit-guards.
  *
- * vp exec tsx packages/backend/src/scripts/repair-tick-edited-at.ts --user <id>
- * vp exec tsx packages/backend/src/scripts/repair-tick-edited-at.ts --user <id> --apply
+ * --apply lists every repaired tick, with its old and new edited_at, in --undo-file
+ * (default: a timestamped CSV in the working directory). The file is created before
+ * anything is written, and each batch is appended and flushed before it commits, so the
+ * list is never short. --undo <file> puts the old values back on ticks that still hold
+ * the repaired one. See docs/data/inferred-sessions-backfill.md#repairing-frozen-edit-guards.
+ *
+ * From /app/packages/backend in the backend image:
+ * node --import tsx src/scripts/repair-tick-edited-at.ts --user <id>
+ * node --import tsx src/scripts/repair-tick-edited-at.ts --user <id> --apply
+ * node --import tsx src/scripts/repair-tick-edited-at.ts --undo <file> --apply
  */
 
-import { and, asc, between, eq, exists, gt, gte, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, between, eq, exists, gt, gte, inArray, isNotNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import * as dbSchema from '@boardsesh/db/schema';
 import { acquireUserTickMutationLock, tickEditedAt } from '@boardsesh/db/queries';
 import { closePool } from '@boardsesh/db/client';
+import { closeSync, fsyncSync, openSync, writeSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { db } from '../db/client';
 import { logger } from '../utils/logger';
+import { UNDO_HEADER, undoLine, undoRepair } from './repair-tick-edited-at-undo';
 
 const LOG = '[repair-tick-edited-at]';
 
@@ -56,12 +68,27 @@ export type Options = {
   batchSize: number;
   delayMs: number;
   progressEvery: number;
+  /** Where a repair --apply lists what it changed. */
+  undoFile: string;
+  /** A list from an earlier --apply to put back. */
+  undoFrom: string | null;
 };
+
+const defaultUndoFile = () => `tick-edited-at-repair-${new Date().toISOString().replace(/[:.]/g, '-')}.csv`;
 
 export function parseArgs(argv: string[]): Options {
   const flags = new Map<string, string>();
   const switches = new Set(['--apply', '--simulate']);
-  const parameters = new Set(['--user', '--limit', '--resume-from', '--batch-size', '--delay-ms', '--progress-every']);
+  const parameters = new Set([
+    '--user',
+    '--limit',
+    '--resume-from',
+    '--batch-size',
+    '--delay-ms',
+    '--progress-every',
+    '--undo-file',
+    '--undo',
+  ]);
   for (let index = 0; index < argv.length; index++) {
     const flag = argv[index];
     if (flags.has(flag)) {
@@ -88,6 +115,12 @@ export function parseArgs(argv: string[]): Options {
   if (flags.has('--user') && flags.has('--limit')) {
     throw new Error('--user and --limit are mutually exclusive');
   }
+  if (flags.has('--undo-file') && (!flags.has('--apply') || flags.has('--undo'))) {
+    throw new Error('--undo-file only goes with a repair --apply');
+  }
+  if (flags.has('--undo') && ['--user', '--limit', '--resume-from'].some((flag) => flags.has(flag))) {
+    throw new Error('--undo covers every climber in its file; drop --user, --limit and --resume-from');
+  }
   const integer = (flag: string, fallback: number, minimum: number, maximum = 2147483647): number => {
     const argument = flags.get(flag);
     if (argument === undefined) {
@@ -107,6 +140,8 @@ export function parseArgs(argv: string[]): Options {
     batchSize: integer('--batch-size', 500, 1, 5000),
     delayMs: integer('--delay-ms', 0, 0),
     progressEvery: integer('--progress-every', 25, 1),
+    undoFile: flags.get('--undo-file') ?? defaultUndoFile(),
+    undoFrom: flags.get('--undo') ?? null,
   };
 }
 
@@ -120,6 +155,7 @@ const kilterFrozen = and(isNotNull(ticks.kilterSyncedAt), gt(editTime, ticks.kil
 
 /** The repair signature. Every column reference resolves to the nearest boardsesh_ticks in scope. */
 const repairable = and(
+  ne(ticks.origin, 'native'),
   between(editTime, REPAIR_WINDOW_START, REPAIR_WINDOW_END),
   or(auroraFrozen, kilterFrozen),
   exists(
@@ -189,36 +225,64 @@ async function climbersToRepair(options: Options): Promise<string[]> {
   );
 }
 
-/** Repair one climber in batches of `batchSize`, one transaction each. Returns the rows written. */
-export async function repairClimber(userId: string, batchSize: number, delayMs = 0): Promise<number> {
+/**
+ * Repair one climber in batches of `batchSize`, one transaction each. Each batch is
+ * appended to `undoFd` and flushed before it commits. Returns the rows written.
+ */
+export async function repairClimber(userId: string, batchSize: number, undoFd: number, delayMs = 0): Promise<number> {
   let written = 0;
   for (;;) {
     const batch = await db.transaction(async (tx) => {
       await acquireUserTickMutationLock(tx, userId);
       await tx.execute(sql`SET LOCAL boardsesh.tick_edited_at_repair = 'on'`);
-      const ids = tx
-        .select({ id: ticks.id })
+      // FOR UPDATE holds the old values steady until the UPDATE below.
+      const before = await tx
+        .select({ id: ticks.id, uuid: ticks.uuid, editedAt: ticks.editedAt })
         .from(ticks)
         .where(and(eq(ticks.userId, userId), repairable))
         .orderBy(asc(ticks.id))
-        .limit(batchSize);
-      // The signature is repeated on the outer UPDATE so a row a concurrent writer
-      // changed after the id scan is re-checked against its new version.
+        .limit(batchSize)
+        .for('update');
+      if (before.length === 0) {
+        return 0;
+      }
+      // The signature is repeated so the UPDATE re-checks every row it writes.
       const rows = await tx
         .update(ticks)
         .set({ editedAt: sql`LEAST(${ticks.auroraSyncedAt}, ${ticks.kilterSyncedAt})` })
-        .where(and(eq(ticks.userId, userId), inArray(ticks.id, ids), repairable))
-        .returning({ id: ticks.id, stillFrozen: sql<boolean>`${or(auroraFrozen, kilterFrozen)}` });
+        .where(
+          and(
+            eq(ticks.userId, userId),
+            inArray(
+              ticks.id,
+              before.map((row) => row.id),
+            ),
+            repairable,
+          ),
+        )
+        .returning({
+          id: ticks.id,
+          editedAt: ticks.editedAt,
+          stillFrozen: sql<boolean>`${or(auroraFrozen, kilterFrozen)}`,
+        });
       // RETURNING sees the row after the triggers. If they did not keep the value
       // (0374 missing, setting ignored), roll back rather than loop on the same rows.
-      if (rows.some((row) => row.stillFrozen)) {
+      if (rows.some((row) => row.stillFrozen || row.editedAt === null)) {
         throw new Error('edited_at did not stick; is migration 0374 deployed?');
       }
+      const old = new Map(before.map((row) => [row.id, row]));
+      const lines = rows.map((row) => {
+        const { uuid, editedAt } = old.get(row.id)!;
+        return undoLine({ id: String(row.id), uuid, oldEditedAt: editedAt, newEditedAt: row.editedAt!, userId });
+      });
+      writeSync(undoFd, lines.join(''));
+      fsyncSync(undoFd);
       return rows.length;
     });
     written += batch;
-    // A repaired row stops matching the signature, so a short batch means none are left.
-    if (batch < batchSize) {
+    // Stop only on an empty batch. The re-check can drop a row from a full batch, and
+    // a short batch then would leave this climber's later rows unrepaired.
+    if (batch === 0) {
       return written;
     }
     await sleep(delayMs);
@@ -234,8 +298,24 @@ function describeCounts(label: string, counts: GuardCounts): string {
 }
 
 export async function runRepair(options: Options): Promise<number> {
+  if (options.undoFrom !== null) {
+    return undoRepair(options.undoFrom, options);
+  }
+  // Create the undo list before anything is written: no list, no repair. 'wx' also
+  // refuses to overwrite an earlier run's list.
+  const undoFd = options.apply ? openSync(options.undoFile, 'wx') : null;
+  try {
+    return await repair(options, undoFd);
+  } finally {
+    if (undoFd !== null) {
+      closeSync(undoFd);
+    }
+  }
+}
+
+async function repair(options: Options, undoFd: number | null): Promise<number> {
   const scope = options.userId ? `user=${options.userId}` : 'all climbers';
-  logger.info(`${LOG} ${options.apply ? 'APPLYING' : 'SIMULATING'} for ${scope}`);
+  logger.info(`${LOG} ${undoFd !== null ? 'APPLYING' : 'SIMULATING'} for ${scope}`);
 
   const before = await countGuards(options.userId);
   logger.info(describeCounts(`${LOG} before`, before));
@@ -252,10 +332,14 @@ export async function runRepair(options: Options): Promise<number> {
       (options.limit !== null ? ` (limited to ${options.limit})` : ''),
   );
 
-  if (!options.apply) {
+  if (undoFd === null) {
     logger.info(`${LOG} simulation: nothing was written. Re-run with --apply to commit.`);
     return 0;
   }
+  writeSync(undoFd, `${UNDO_HEADER}\n`);
+  fsyncSync(undoFd);
+  const undoPath = resolve(options.undoFile);
+  logger.info(`${LOG} listing every change in ${undoPath}`);
 
   let processed = 0;
   let written = 0;
@@ -263,7 +347,7 @@ export async function runRepair(options: Options): Promise<number> {
   let firstFailedUserId: string | null = null;
   for (const userId of userIds) {
     try {
-      written += await repairClimber(userId, options.batchSize, options.delayMs);
+      written += await repairClimber(userId, options.batchSize, undoFd, options.delayMs);
     } catch (error) {
       failed++;
       firstFailedUserId ??= userId;
@@ -281,6 +365,7 @@ export async function runRepair(options: Options): Promise<number> {
   const after = await countGuards(options.userId);
   logger.info(`${LOG} done: ${processed} climber(s), ${written} tick(s) repaired, ${failed} failure(s)`);
   logger.info(describeCounts(`${LOG} after`, after));
+  logger.info(`${LOG} undo list: ${undoPath}. Copy it off this container before the next deploy.`);
   if (failed > 0) {
     const recoveryScope = options.userId ? `--user ${options.userId}` : `--resume-from ${firstFailedUserId}`;
     const recoveryLimit = options.limit !== null ? ` --limit ${options.limit}` : '';
