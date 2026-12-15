@@ -1,6 +1,6 @@
 import { getMoonBoardMethod } from '@boardsesh/shared-schema/characteristics';
 import { moonBoardVariantAliasSource } from '../moonboard/variant-alias.js';
-import type { CatalogAliasRow } from './batch.js';
+import type { CatalogAliasRow, StageCatalogBatchArgs } from './batch.js';
 import {
   catalogAliasRows,
   catalogFingerprintKey,
@@ -37,10 +37,8 @@ export {
 // variant never takes the ordinary merge: that merge would write its stats
 // onto the twin, and the stats upsert never lowers an ascent count.
 //
-// Writing the aliases is opt-in (`aliasNewVariants`): only a full import
-// turns it on. Every run still recognises a variant and stages nothing for it,
-// so a run that does not opt in (a daily comparison) never merges a variant
-// over its twin and never moves an alias.
+// Full imports opt in to alias writes. Daily comparisons select the changed
+// variants' aliases separately from the ordinary winners.
 // =============================================================================
 
 /** A problem the rule treats as its twin's method variant. */
@@ -255,6 +253,8 @@ export function stageMethodVariant(args: {
   /** climbRecordLookup over the file being staged. */
   climbRecord: (climb: ListedClimb) => ClimbRecord | undefined;
   aliasByUuid: Map<string, CatalogAliasRow>;
+  onVariant?: StageCatalogBatchArgs['onVariant'];
+  onConflict?: StageCatalogBatchArgs['onConflict'];
   warn: (message: string) => void;
 }): 'variant' | 'guarded' | undefined {
   const { problem, mapped, angles, twinUuid, canonicalByAlias, facts } = args;
@@ -285,6 +285,7 @@ export function stageMethodVariant(args: {
     facts,
   });
   const guard = (reason: string) => {
+    args.onConflict?.(problem, 'hijacked', twinRecord);
     args.warn(
       `   ⚠️  Skipping problem ${problem.id} ("${problem.name}"): ${reason} ` +
         `Reconcile it by hand, then re-run this import.`,
@@ -354,6 +355,7 @@ export function stageMethodVariant(args: {
     );
   }
   if (facts?.aliasNewVariants) {
+    args.onVariant?.(problem, aliasRows, twinRecord);
     for (const aliasRow of aliasRows) {
       args.aliasByUuid.set(aliasRow.aliasUuid, aliasRow);
     }

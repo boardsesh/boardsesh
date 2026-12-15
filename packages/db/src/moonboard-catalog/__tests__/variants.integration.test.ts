@@ -112,7 +112,7 @@ void test(
         );
       }
 
-      // A later run that does not opt in (a daily comparison) leaves the twin and the variant aliases alone.
+      // A later run that does not opt in (a full library import) leaves the twin and the variant aliases alone.
       const later = await importBoard(url, [variant, twin], false);
       assert.equal(later.aliasedVariants, 1);
       assert.equal(later.skippedHijacked, 0);

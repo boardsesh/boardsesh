@@ -103,8 +103,8 @@ export type MoonBoardCatalogImportOptions = MoonBoardCatalogDatabase & {
   /** Compare one complete setup with its last verified capture. */
   daily?: DailyCatalogOptions;
   /**
-   * Write method variants' aliases to their listed twin (variants.ts). Only a
-   * full import sets it. Without it a variant is still kept off its twin.
+   * Opt in to variant aliases on a full import. Daily comparisons always
+   * include aliases of changed variants in the rehearsed plan.
    */
   aliasMethodVariants?: boolean;
   /**
@@ -318,7 +318,7 @@ export async function runMoonBoardCatalogImport(
 
         // Read once: the variant rule only looks at rows that existed before this run.
         const variantFacts = await loadCatalogVariantFacts(db, existing.canonicalByAlias, {
-          aliasNewVariants: options.aliasMethodVariants === true,
+          aliasNewVariants: options.daily !== undefined || options.aliasMethodVariants === true,
         });
         for (const file of files) {
           // Set as the very first thing for this file — before even reading

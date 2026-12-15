@@ -237,15 +237,17 @@ export async function writeCatalogBoard(
   // aliases (moonboard:{id}:{angle} → canonical) so problem-id lookups from
   // the logbook importer resolve merged/legacy climbs.
   for (let i = 0; i < aliasRecords.length; i += BATCH_SIZE) {
+    const update = catalogAliasConflictUpdate();
     const result = await tx
       .insert(boardClimbAliases)
       .values(aliasRecords.slice(i, i + BATCH_SIZE))
       .onConflictDoUpdate({
         target: [boardClimbAliases.boardType, boardClimbAliases.aliasUuid],
         setWhere: written
-          ? sql`${boardClimbAliases.canonicalUuid} IS DISTINCT FROM excluded.canonical_uuid`
+          ? sql`${boardClimbAliases.canonicalUuid} IS DISTINCT FROM excluded.canonical_uuid
+              OR ${boardClimbAliases.source} IS DISTINCT FROM ${update.source}`
           : undefined,
-        set: catalogAliasConflictUpdate(),
+        set: update,
       });
     if (written) {
       written.aliases += result.count;

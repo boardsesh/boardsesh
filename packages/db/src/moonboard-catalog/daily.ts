@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { moonBoardMethodToCharacteristic } from '@boardsesh/shared-schema/characteristics';
 import type { ExistingCatalogIndex } from './board-writes.js';
 import { moonBoardGradeToDifficultyId } from './moonboard-helpers.js';
 import { dailyHolds, repeatedMoveOwners } from './daily-holds.js';
-import type { CatalogBatchStaging, StageCatalogBatchArgs } from './batch.js';
+import { moonBoardVariantMethod } from '../moonboard/variant-alias.js';
+import type { CatalogAliasRow, CatalogBatchStaging, StageCatalogBatchArgs } from './batch.js';
 import {
   catalogAliasRows,
   catalogClimbUuid,
@@ -209,6 +211,7 @@ export function dailySelection(
   const previous = readFileSync(join(options.baselineDir, file), 'utf8');
   const baseline: Snapshot = JSON.parse(previous);
   const { changed, missingOwners } = findChanges(baseline, current);
+  const prior = new Map(baseline.problems.map((p) => [p.id, p]));
   const { absent, blocked } = missingOwnership(missingOwners, existing);
   const repeatedOwners = repeatedMoveOwners(
     baseline.problems,
@@ -221,6 +224,8 @@ export function dailySelection(
   const statsOnly = new Set(repeatedOwners.values());
   const sourceDigest = createHash('sha256').update(previous).update('\0').update(raw).digest('hex');
   const affected = new Set<string>();
+  const variantAliases = new Map<string, CatalogAliasRow>();
+  const activeTwins = new Set<string>();
   const questionableGrades = new Map<string, MoonBoardCatalogProblem>();
   const withdrawnKeys = new Set<string>();
   const withdrawnOwners = new Map<string, number[]>();
@@ -259,10 +264,50 @@ export function dailySelection(
         targets.push({ problemId: problem.id, climbUuid: uuid, angle });
       }
     },
-    onConflict(problem, kind) {
+    onVariant(problem, rows, twin) {
+      // Two new, differently named methods have no listed or default
+      // owner. Never let file order choose which method owns the climb.
+      if (
+        twin?.method &&
+        !existing.climbUuids.has(rows[0].canonicalUuid) &&
+        (changed.has(problem.id) || changed.has(twin.problemId))
+      ) {
+        throw new Error('Ambiguous new method variants in daily capture');
+      }
+      // A method change on either record can turn a former stats winner
+      // into a variant. Recompute the ordinary winner and mark its former
+      // competitor's aliases, even when only the twin changed method.
+      const previous = prior.get(problem.id);
+      const oldTwin = twin && prior.get(twin.problemId);
+      const oldMethod = moonBoardMethodToCharacteristic(previous?.climbMethod);
+      const twinMethod = moonBoardMethodToCharacteristic(oldTwin?.climbMethod);
+      const ordinary =
+        previous &&
+        (!oldMethod ||
+          oldMethod === twinMethod ||
+          previous.name.trim().toLowerCase() === oldTwin?.name.trim().toLowerCase());
+      if (ordinary && (changed.has(problem.id) || (oldTwin && twinMethod !== twin?.method))) {
+        changed.add(problem.id);
+        if (existing.climbUuids.has(rows[0].canonicalUuid)) {
+          affected.add(rows[0].canonicalUuid);
+        }
+      }
+      unresolved.delete(problem);
+      for (const row of rows) {
+        activeTwins.add(row.canonicalUuid);
+        if (changed.has(problem.id)) {
+          variantAliases.set(row.aliasUuid, row);
+        }
+      }
+    },
+    onConflict(problem, kind, twin) {
       // Only a conflict on a completely unchanged problem may be skipped.
       // Advancing over a new grade on an ambiguous climb would lose it.
-      if (changed.has(problem.id)) {
+      const twinChangedMethod =
+        twin &&
+        changed.has(twin.problemId) &&
+        moonBoardMethodToCharacteristic(prior.get(twin.problemId)?.climbMethod) !== twin.method;
+      if (changed.has(problem.id) || twinChangedMethod) {
         throw new Error(`New identity conflict in daily capture for problem ${problem.id} (${kind})`);
       }
     },
@@ -301,6 +346,15 @@ export function dailySelection(
     // old problem alias is positive evidence that someone else may still
     // publish the climb. Require explicit withdrawal of every such owner.
     const unlist = new Set(full.withdrawnClimbUuids.filter((uuid) => affected.has(uuid)));
+    // The full import protects an owner's own still-published record even
+    // when it could not be mapped. Daily must also hold the checkpoint so
+    // the withdrawal is retried when that owner's data becomes usable.
+    const live = new Set(full.climbs.map((row) => row.uuid));
+    for (const uuid of withdrawnOwners.keys()) {
+      if (affected.has(uuid) && !live.has(uuid) && !unlist.has(uuid)) {
+        blocked.add(uuid);
+      }
+    }
     if (unlist.size > 0) {
       // A missing or unusable problem can own a canonical row directly,
       // without a stored alias. Check those keys as well as all redirects.
@@ -310,6 +364,13 @@ export function dailySelection(
           if (uuid) {
             absent.add(uuid);
           }
+        }
+      }
+      // A new variant may have no stored redirect yet. Its still-active
+      // identity needs manual reconciliation before hiding its twin.
+      for (const uuid of activeTwins) {
+        if (unlist.delete(uuid)) {
+          blocked.add(uuid);
         }
       }
       for (const uuid of absent) {
@@ -340,11 +401,21 @@ export function dailySelection(
       climbs: changedClimbs.filter((c) => !statsOnly.has(c.uuid)),
       stats: full.stats.filter((s) => affected.has(s.climbUuid)),
       holds: full.holds.filter((h) => affected.has(h.climbUuid) && !statsOnly.has(h.climbUuid)),
-      aliases: full.aliases.filter((a) => affected.has(a.canonicalUuid) && !statsOnly.has(a.canonicalUuid)),
+      aliases: full.aliases.filter((row) =>
+        moonBoardVariantMethod(row.source)
+          ? variantAliases.has(row.aliasUuid)
+          : affected.has(row.canonicalUuid) && !statsOnly.has(row.canonicalUuid),
+      ),
       withdrawnClimbUuids: [...unlist],
     };
     // Do not retarget a live alias even if it doesn't have its own climb row.
-    for (const { aliasUuid, canonicalUuid } of staging.aliases) {
+    for (const row of staging.aliases) {
+      const { aliasUuid, canonicalUuid } = row;
+      // stageMethodVariant already proved any redirect of its own unlisted
+      // row. No ordinary alias gets this exception.
+      if (variantAliases.get(aliasUuid) === row) {
+        continue;
+      }
       if (aliases.has(aliasUuid) && terminalCanonicalUuid(aliasUuid, aliases) !== canonicalUuid) {
         throw new Error('Conflicting alias in daily capture');
       }
@@ -361,6 +432,7 @@ export function dailySelection(
     return {
       staging,
       affectedClimbUuids,
+      variantAliases: [...variantAliases.values()].sort((a, b) => a.aliasUuid.localeCompare(b.aliasUuid)),
       statsOnly,
       targets: verificationTargets,
       sourceDigest,
