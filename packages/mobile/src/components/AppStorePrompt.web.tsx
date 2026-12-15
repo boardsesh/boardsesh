@@ -16,6 +16,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button } from './Button';
+import { CardActionRow } from './CardActionRow';
 import { Text } from './Text';
 import { track } from '../lib/analytics';
 import { reportError } from '../lib/error-reporting';
@@ -126,22 +127,23 @@ export function AppStorePrompt({ surface, style }: AppStorePromptProps) {
         <Text variant="subheadline" color={systemColors.secondaryLabel}>
           {t('mobile.storePrompt.body')}
         </Text>
-        <View style={styles.cardActions}>
-          <Button
-            testID="store-prompt-dismiss"
-            title={t('mobile.storePrompt.dismiss')}
-            onPress={handleDismiss}
-            variant="text"
-            size="small"
-          />
-          <Button
-            testID="store-prompt-install"
-            title={installLabel}
-            onPress={handleInstall}
-            variant="filled"
-            size="small"
-          />
-        </View>
+        <CardActionRow
+          primary={{
+            testID: 'store-prompt-install',
+            title: installLabel,
+            onPress: handleInstall,
+            variant: 'filled',
+            size: 'small',
+          }}
+          secondary={{
+            testID: 'store-prompt-dismiss',
+            title: t('mobile.storePrompt.dismiss'),
+            onPress: handleDismiss,
+            variant: 'text',
+            size: 'small',
+          }}
+          style={styles.cardActions}
+        />
       </View>
     );
   }
@@ -179,10 +181,6 @@ const styles = StyleSheet.create({
     gap: spacing[2],
   },
   cardActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    gap: spacing[2],
     marginTop: spacing[1],
   },
   stack: {

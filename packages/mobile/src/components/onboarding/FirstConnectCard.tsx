@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
-import { Button } from '../Button';
+import { CardActionRow } from '../CardActionRow';
 import { useLightbulbControl } from '../ble/use-lightbulb-control';
 import { track } from '../../lib/analytics';
 import { nowMs } from '../../lib/clock';
@@ -246,25 +246,25 @@ function FirstConnectCardBody({ boardName, boardHasLights, style }: FirstConnect
           late), and an iOS button host that mounts off screen keeps a ~50pt
           inset on its label. The fix for any list-header button that
           mounts while the list is scrolled. */}
-      <View style={styles.actions}>
-        <Button
-          title={attempt === 'failed' ? t('mobile.firstConnect.card.tryAgain') : t('mobile.firstConnect.card.connect')}
-          variant="filled"
-          size="small"
-          icon="lightbulb"
-          loading={busy}
-          disabled={busy}
-          onPress={handleConnect}
-          ignoreContainerSafeArea
-        />
-        <Button
-          title={t('mobile.firstConnect.card.noLights')}
-          variant="text"
-          size="small"
-          onPress={handleNoLights}
-          ignoreContainerSafeArea
-        />
-      </View>
+      <CardActionRow
+        primary={{
+          title: attempt === 'failed' ? t('mobile.firstConnect.card.tryAgain') : t('mobile.firstConnect.card.connect'),
+          variant: 'filled',
+          size: 'small',
+          icon: 'lightbulb',
+          loading: busy,
+          disabled: busy,
+          onPress: handleConnect,
+          ignoreContainerSafeArea: true,
+        }}
+        secondary={{
+          title: t('mobile.firstConnect.card.noLights'),
+          variant: 'text',
+          size: 'small',
+          onPress: handleNoLights,
+          ignoreContainerSafeArea: true,
+        }}
+      />
     </View>
   );
 }
@@ -288,11 +288,5 @@ const styles = StyleSheet.create({
   },
   close: {
     padding: spacing[1],
-  },
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: spacing[2],
   },
 });

@@ -10,6 +10,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { Button } from '../Button';
+import { CardActionRow } from '../CardActionRow';
 import { Card } from '../Card';
 import { EmptyState } from '../EmptyState';
 import { Icon } from '../Icon';
@@ -524,11 +525,9 @@ export const GymClaimCardBlock = memo(function GymClaimCardBlock({
             </Text>
           </View>
           {card === 'denied' ? (
-            <Button
-              title={t('mobile.gymPage.claimRetry')}
-              variant="tonal"
-              onPress={actions.onClaim}
-              style={styles.claimButton}
+            <CardActionRow
+              primary={{ title: t('mobile.gymPage.claimRetry'), variant: 'tonal', onPress: actions.onClaim }}
+              style={styles.claimActions}
             />
           ) : null}
         </View>
@@ -552,11 +551,13 @@ export const GymClaimCardBlock = memo(function GymClaimCardBlock({
         <Text variant="subheadline" tone="secondary">
           {t('mobile.gymPage.claimBody')}
         </Text>
-        <Button
-          title={card === 'signIn' ? t('mobile.gymPage.claimCtaSignedOut') : t('mobile.gymPage.claimCta')}
-          variant="tonal"
-          onPress={card === 'signIn' ? actions.onSignIn : actions.onClaim}
-          style={styles.claimButton}
+        <CardActionRow
+          primary={{
+            title: card === 'signIn' ? t('mobile.gymPage.claimCtaSignedOut') : t('mobile.gymPage.claimCta'),
+            variant: 'tonal',
+            onPress: card === 'signIn' ? actions.onSignIn : actions.onClaim,
+          }}
+          style={styles.claimActions}
         />
       </View>
     );
@@ -632,9 +633,8 @@ const styles = StyleSheet.create({
   claim: {
     gap: spacing[2],
   },
-  claimButton: {
+  claimActions: {
     marginTop: spacing[2],
-    alignSelf: 'flex-start',
   },
   pending: {
     flexDirection: 'row',

@@ -6,7 +6,7 @@
 //   [   For 45 seconds after each climb lights, every climb…  ]
 //   [   [💡   You are driving the wall   (me)]   ← the real button  ]
 //   [   The frosted button means every climb you pick lights…    ]
-//   [   [Lighting settings]                         [Got it]       ]
+//   [                              [Lighting settings]  [Got it]   ]
 //
 // The player docks it as the first section under the board, above Logbook: its
 // headline sits in the Logbook peek's slot, and the board never moves or shrinks
@@ -22,11 +22,11 @@
 // says when it should go: Got it, close, Lighting settings, or a drive started.
 
 import { memo, useEffect, useMemo, useRef } from 'react';
-import { Platform, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { PressableSurface } from '../PressableSurface';
-import { Button } from '../Button';
+import { CardActionRow } from '../CardActionRow';
 import { Icon } from '../Icon';
 import { Text } from '../Text';
 import { useTheme } from '../../providers/theme-provider';
@@ -55,8 +55,6 @@ export type PlayerPreviewTipExit = 'got_it' | 'close' | 'settings' | 'drive';
 const CLOSE_TARGET = Platform.OS === 'android' ? 48 : 44;
 /** The buttons' floor on Android, where a small Compose button lands at 40 dp. */
 const ACTION_MIN_HEIGHT = Platform.OS === 'android' ? 48 : 44;
-/** From this font scale the two buttons stack, each the card's full width. */
-export const PLAYER_PREVIEW_TIP_STACK_FONT_SCALE = 1.5;
 
 const noop = () => {};
 
@@ -117,9 +115,7 @@ function PlayerPreviewTipComponent({
 }: PlayerPreviewTipProps) {
   const { t } = useTranslation('common');
   const { brandColors, systemColors } = useTheme();
-  const { fontScale } = useWindowDimensions();
   const screenReaderEnabled = useScreenReaderEnabled();
-  const stacked = fontScale >= PLAYER_PREVIEW_TIP_STACK_FONT_SCALE;
 
   const windowLine = resolvePreviewFirstWindowLine({ plan: keepLighting, alwaysDrive });
 
@@ -208,28 +204,26 @@ function PlayerPreviewTipComponent({
       <Text variant="subheadline" color={systemColors.label} testID="player-preview-tip-frost">
         {frostText}
       </Text>
-      <View style={[styles.actions, stacked && styles.actionsStacked]}>
-        <Button
-          testID="player-preview-tip-settings"
-          title={t('mobile.onboarding.tips.previewFirst.settings')}
-          variant="text"
-          size="small"
-          minHeight={ACTION_MIN_HEIGHT}
-          ignoreContainerSafeArea
-          onPress={() => onExit('settings')}
-          style={stacked ? styles.actionStacked : undefined}
-        />
-        <Button
-          testID="player-preview-tip-done"
-          title={t('mobile.onboarding.tips.previewFirst.done')}
-          variant="tonal"
-          size="small"
-          minHeight={ACTION_MIN_HEIGHT}
-          ignoreContainerSafeArea
-          onPress={() => onExit('got_it')}
-          style={stacked ? styles.actionStacked : undefined}
-        />
-      </View>
+      <CardActionRow
+        primary={{
+          testID: 'player-preview-tip-done',
+          title: t('mobile.onboarding.tips.previewFirst.done'),
+          variant: 'tonal',
+          size: 'small',
+          minHeight: ACTION_MIN_HEIGHT,
+          ignoreContainerSafeArea: true,
+          onPress: () => onExit('got_it'),
+        }}
+        secondary={{
+          testID: 'player-preview-tip-settings',
+          title: t('mobile.onboarding.tips.previewFirst.settings'),
+          variant: 'text',
+          size: 'small',
+          minHeight: ACTION_MIN_HEIGHT,
+          ignoreContainerSafeArea: true,
+          onPress: () => onExit('settings'),
+        }}
+      />
     </View>
   );
 }
@@ -295,18 +289,5 @@ const styles = StyleSheet.create({
   },
   sample: {
     flexDirection: 'row',
-  },
-  actions: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: spacing[2],
-  },
-  actionsStacked: {
-    flexDirection: 'column-reverse',
-    alignItems: 'stretch',
-  },
-  actionStacked: {
-    alignSelf: 'stretch',
   },
 });

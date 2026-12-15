@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 vi.mock('react-native', () => ({
+  useWindowDimensions: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }),
   Platform: { OS: 'ios' },
   DynamicColorIOS: (appearances: { light: string }) => appearances.light,
   PlatformColor: (name: string) => name,

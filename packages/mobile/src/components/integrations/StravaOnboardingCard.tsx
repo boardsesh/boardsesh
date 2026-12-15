@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Text } from '../Text';
 import { Button } from '../Button';
+import { CardActionRow } from '../CardActionRow';
 import { TextAction } from '../TextAction';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { PromptCardShell } from '../offline/PromptCardShell';
@@ -99,9 +100,14 @@ function StravaOnboardingCardComponent({
         <Text variant="subheadline" color={systemColors.secondaryLabel}>
           {t('summary.stravaOnboarding.full')}
         </Text>
-        <View style={styles.leading}>
-          <Button title={t('summary.stravaOnboarding.ok')} variant="text" size="small" onPress={onAcknowledgeFull} />
-        </View>
+        <CardActionRow
+          primary={{
+            title: t('summary.stravaOnboarding.ok'),
+            variant: 'text',
+            size: 'small',
+            onPress: onAcknowledgeFull,
+          }}
+        />
       </PromptCardShell>
     );
   }

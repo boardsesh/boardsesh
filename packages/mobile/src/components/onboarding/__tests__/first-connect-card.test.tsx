@@ -70,6 +70,8 @@ vi.mock('react-native', () => ({
     create: (styles: Record<string, unknown>) => styles,
   },
   AccessibilityInfo: { announceForAccessibility: announceMock },
+  Platform: { OS: 'ios' },
+  useWindowDimensions: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }),
 }));
 
 // Resolves against the real en-US catalog, with {{placeholder}} interpolation.

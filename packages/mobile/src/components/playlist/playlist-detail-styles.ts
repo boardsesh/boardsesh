@@ -152,9 +152,6 @@ export const createStyles = (textStyles: TypographyScale) =>
       fontWeight: '600',
       marginBottom: 2,
     },
-    bannerButton: {
-      alignSelf: 'flex-start',
-    },
     footer: {
       paddingVertical: 20,
       alignItems: 'center',

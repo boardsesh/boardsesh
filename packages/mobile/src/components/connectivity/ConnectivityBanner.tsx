@@ -26,7 +26,7 @@ import type { TFunction } from 'i18next';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
 import type { IconName } from '../icon-map';
-import { Button } from '../Button';
+import { CardActionRow, type CardAction } from '../CardActionRow';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { useTheme } from '../../providers/theme-provider';
 import { useAuth } from '../../providers/auth-provider';
@@ -53,12 +53,20 @@ const ANNOUNCE_DEBOUNCE_MS = 300;
 type BannerTint = 'warning' | 'primary' | 'success' | 'none';
 
 type BannerAction = {
-  key: string;
   label: string;
   onPress: () => void;
   variant: 'tonal' | 'text';
   loading: boolean;
 };
+
+/** A banner action as one of the card's buttons: the first is the primary, a second the quieter one. */
+const toCardAction = ({ label, variant, loading, onPress }: BannerAction): CardAction => ({
+  title: label,
+  variant,
+  size: 'small',
+  loading,
+  onPress,
+});
 
 type BannerPresentation = {
   icon: IconName;
@@ -125,7 +133,7 @@ function ConnectivityBannerContent() {
       ? t('mobile.connectivity.pending', { count: pendingCount })
       : null;
 
-  const actions = useMemo(
+  const [primaryAction, secondaryAction] = useMemo(
     () => resolveActions({ state, t, showsAccountUi, retry, stayOffline, goOnline, openSyncIssues }),
     [state, t, showsAccountUi, retry, stayOffline, goOnline, openSyncIssues],
   );
@@ -267,19 +275,11 @@ function ConnectivityBannerContent() {
                 <Icon name="close" size={16} color={systemColors.secondaryLabel} />
               </PressableSurface>
             </View>
-            {actions.length > 0 ? (
-              <View style={styles.actions}>
-                {actions.map((action) => (
-                  <Button
-                    key={action.key}
-                    title={action.label}
-                    variant={action.variant}
-                    size="small"
-                    loading={action.loading}
-                    onPress={action.onPress}
-                  />
-                ))}
-              </View>
+            {primaryAction ? (
+              <CardActionRow
+                primary={toCardAction(primaryAction)}
+                secondary={secondaryAction ? toCardAction(secondaryAction) : undefined}
+              />
             ) : null}
           </Animated.View>
         )}
@@ -400,7 +400,6 @@ function resolveActions({
   if (state.kind === 'needs_retry') {
     return [
       {
-        key: 'sync-issues',
         label: t('mobile.connectivity.recovering.openSyncIssues'),
         onPress: openSyncIssues,
         variant: 'tonal',
@@ -418,7 +417,6 @@ function resolveActions({
     }
     return [
       {
-        key: 'go-online',
         label: t('mobile.connectivity.offlineMode.goOnline'),
         onPress: goOnline,
         variant: 'tonal',
@@ -430,7 +428,6 @@ function resolveActions({
   if (state.reason === 'backend_unreachable') {
     const actions: BannerAction[] = [
       {
-        key: 'retry',
         label: t('mobile.connectivity.serverDown.retry'),
         onPress: retry,
         variant: 'tonal',
@@ -439,7 +436,6 @@ function resolveActions({
     ];
     if (showsAccountUi) {
       actions.push({
-        key: 'stay-offline',
         label: t('mobile.connectivity.serverDown.stayOffline'),
         onPress: stayOffline,
         variant: 'text',
@@ -516,11 +512,5 @@ const styles = StyleSheet.create({
   },
   close: {
     padding: spacing[1],
-  },
-  actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: spacing[2],
   },
 });

@@ -4,7 +4,7 @@ import { useIsFocused } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { workoutMainBlocksText } from '@boardsesh/workout-summary';
-import { Button } from '../Button';
+import { CardActionRow } from '../CardActionRow';
 import { Card } from '../Card';
 import { Icon } from '../Icon';
 import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
@@ -171,12 +171,14 @@ const StartSessionCard = memo(function StartSessionCard({ onStart }: { onStart: 
             {t('mobile.home.sections.session.startBody')}
           </Text>
         )}
-        <Button
-          title={t('mobile.home.sections.session.startTitle')}
-          variant="filled"
-          icon="record"
-          onPress={onStart}
-          testID="home-session-start"
+        <CardActionRow
+          primary={{
+            title: t('mobile.home.sections.session.startTitle'),
+            variant: 'filled',
+            icon: 'record',
+            onPress: onStart,
+            testID: 'home-session-start',
+          }}
         />
       </View>
     </Card>

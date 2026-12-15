@@ -16,9 +16,9 @@ vi.mock('../../Text', () => ({
 }));
 vi.mock('../../Icon', () => ({ Icon: () => createElement('i', { 'data-testid': 'icon' }) }));
 vi.mock('../../Avatar', () => ({ Avatar: () => createElement('i', { 'data-testid': 'avatar' }) }));
-vi.mock('../../Button', () => ({
-  Button: ({ title, onPress }: { title: string; onPress: () => void }) =>
-    createElement('button', { type: 'button', onClick: onPress }, title),
+vi.mock('../../CardActionRow', () => ({
+  CardActionRow: ({ primary }: { primary: { title: string; onPress: () => void } }) =>
+    createElement('button', { type: 'button', onClick: primary.onPress }, primary.title),
 }));
 vi.mock('../../PressableSurface', () => ({
   PressableSurface: ({

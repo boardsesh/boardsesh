@@ -12,7 +12,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
-import { Button } from '../Button';
+import { CardActionRow } from '../CardActionRow';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { useSprayWallArchiveState } from '../../lib/spray/use-spray-wall-archive';
@@ -76,7 +76,9 @@ const ArchivedNotice = memo(function ArchivedNotice({
         </Text>
       </View>
       {replacedByWallUuid ? (
-        <Button title={t('sprayArchive.switchToNew')} variant="text" onPress={switchToReplacement} />
+        <CardActionRow
+          primary={{ title: t('sprayArchive.switchToNew'), variant: 'text', onPress: switchToReplacement }}
+        />
       ) : null}
     </View>
   );

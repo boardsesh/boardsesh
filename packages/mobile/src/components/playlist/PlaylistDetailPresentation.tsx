@@ -36,6 +36,7 @@ import { selectByVariant } from '../../theme/variants';
 import { ActivityIndicator } from '../ActivityIndicator';
 import type { ClimbListRowRenderContentArgs } from '../ClimbListRow';
 import { Button } from '../Button';
+import { CardActionRow } from '../CardActionRow';
 import { ButtonSurfaceProvider } from '../Button.surface';
 import { MaterialAppbarBackAction } from '../chrome/MaterialAppbarBackAction';
 import { Icon } from '../Icon';
@@ -956,7 +957,7 @@ function MaterialEmptyState({
 }
 
 /** Switch-board banner for a playlist whose board differs from the active one:
- *  a board glyph + the prompt, then a filled CTA into `/boards`. */
+ *  a board glyph + the prompt, then a filled CTA into `/boards` at the trailing edge. */
 function BoardMismatchBanner({
   banner,
   systemColors,
@@ -991,12 +992,8 @@ function BoardMismatchBanner({
       {/* The banner scrolls with the list, so its native button can sit above
           the screen; without this it keeps the top safe-area inset and draws
           its label below its own frame once scrolled back. */}
-      <Button
-        title={banner.cta}
-        onPress={banner.onPress}
-        size="medium"
-        style={styles.bannerButton}
-        ignoreContainerSafeArea
+      <CardActionRow
+        primary={{ title: banner.cta, onPress: banner.onPress, size: 'medium', ignoreContainerSafeArea: true }}
       />
     </View>
   );

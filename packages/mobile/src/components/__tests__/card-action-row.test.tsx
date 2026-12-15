@@ -1,0 +1,291 @@
+// @vitest-environment jsdom
+// CardActionRow: a card's buttons at its trailing edge (the right left to right,
+// the left right to left), stacked full width with the primary on top at a
+// large text size or when the labels don't fit, every Button prop passed
+// through. Laid out with Yoga, React Native's layout engine.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
+import type { LayoutChangeEvent } from 'react-native';
+
+const ctrl = vi.hoisted(() => ({
+  fontScale: 1,
+  os: 'ios' as 'ios' | 'android' | 'web',
+  layoutHandlers: new Map<Element, (event: LayoutChangeEvent) => void>(),
+}));
+
+vi.mock('react-native', async () => {
+  const { flattenStyle } = await import('../../../test/flatten-style');
+  return {
+    Platform: {
+      get OS() {
+        return ctrl.os;
+      },
+    },
+    StyleSheet: { create: <T,>(styles: T): T => styles },
+    useWindowDimensions: () => ({ width: 393, height: 852, scale: 3, fontScale: ctrl.fontScale }),
+    View: ({
+      children,
+      style,
+      testID,
+      onLayout,
+    }: {
+      children?: ReactNode;
+      style?: unknown;
+      testID?: string;
+      onLayout?: (event: LayoutChangeEvent) => void;
+    }) =>
+      createElement(
+        'div',
+        {
+          'data-testid': testID,
+          'data-style': JSON.stringify(flattenStyle(style)),
+          ref: (element: Element | null) => {
+            if (element && onLayout) {
+              ctrl.layoutHandlers.set(element, onLayout);
+            }
+          },
+        },
+        children,
+      ),
+  };
+});
+
+vi.mock('../Button', async () => {
+  const { flattenStyle } = await import('../../../test/flatten-style');
+  return {
+    Button: ({
+      title,
+      onPress,
+      accessibilityLabel,
+      variant,
+      minHeight,
+      style,
+      testID,
+    }: {
+      title: string;
+      onPress: () => void;
+      accessibilityLabel?: string;
+      variant?: string;
+      minHeight?: number;
+      style?: unknown;
+      testID?: string;
+    }) =>
+      createElement(
+        'button',
+        {
+          onClick: onPress,
+          'aria-label': accessibilityLabel ?? title,
+          'data-testid': testID,
+          'data-title': title,
+          'data-variant': variant ?? 'filled',
+          'data-min-height': minHeight === undefined ? 'unset' : String(minHeight),
+          'data-style': JSON.stringify(flattenStyle(style)),
+        },
+        title,
+      ),
+  };
+});
+
+import { CardActionRow, type CardAction } from '../CardActionRow';
+import { layOutRendered } from '../../../test/yoga-rendered-layout';
+
+/** A card's content width on a 393pt phone: 16pt gutters and 16pt card padding. */
+const CARD_WIDTH = 329;
+/** Each label's width in the row, as the native button would measure it. */
+const LABEL_WIDTHS: Record<string, number> = {
+  'Bring my Kilter logbook': 196,
+  'Not now': 82,
+  'Mein MoonBoard-Routenbuch importieren': 268,
+  'Jetzt nicht': 96,
+};
+
+const bring: CardAction = { title: 'Bring my Kilter logbook', onPress: () => {}, testID: 'bring' };
+const notNow: CardAction = { title: 'Not now', variant: 'text', onPress: () => {}, testID: 'not-now' };
+
+function layOut(root: Element, direction: 'ltr' | 'rtl' = 'ltr') {
+  return layOutRendered(
+    root,
+    CARD_WIDTH,
+    (element) => {
+      if (element.tagName !== 'BUTTON') {
+        return null;
+      }
+      return { width: LABEL_WIDTHS[element.getAttribute('data-title') ?? ''] ?? 120, height: 44 };
+    },
+    direction,
+  );
+}
+
+function fireLayout(element: Element, width: number) {
+  const handler = ctrl.layoutHandlers.get(element);
+  if (!handler) {
+    throw new Error('That element has no onLayout');
+  }
+  act(() => handler({ nativeEvent: { layout: { x: 0, y: 0, width, height: 44 } } } as LayoutChangeEvent));
+}
+
+/** The row reports the card's width and each button its label's, as native layout would. */
+function measureRow(row: HTMLElement, containerWidth: number) {
+  fireLayout(row, containerWidth);
+  for (const button of Array.from(row.querySelectorAll('button'))) {
+    fireLayout(button.parentElement as Element, LABEL_WIDTHS[button.getAttribute('data-title') ?? ''] ?? 120);
+  }
+}
+
+const buttonTitles = (row: HTMLElement) =>
+  Array.from(row.querySelectorAll('button')).map((button) => button.getAttribute('data-title'));
+const styleOf = (element: Element) => JSON.parse(element.getAttribute('data-style') ?? '{}') as Record<string, unknown>;
+
+beforeEach(() => {
+  ctrl.fontScale = 1;
+  ctrl.os = 'ios';
+  ctrl.layoutHandlers.clear();
+});
+afterEach(cleanup);
+
+describe('CardActionRow', () => {
+  it('puts one action at the trailing edge', () => {
+    const { getByTestId } = render(<CardActionRow primary={bring} testID="row" />);
+    const row = getByTestId('row');
+    const layout = layOut(row);
+    const box = layout.boxOf(getByTestId('bring'));
+    expect(box.right).toBe(CARD_WIDTH);
+    expect(box.left).toBe(CARD_WIDTH - 196);
+    layout.free();
+  });
+
+  it('puts the primary last and the quieter action just before it, left to right', () => {
+    const { getByTestId } = render(<CardActionRow primary={bring} secondary={notNow} testID="row" />);
+    const row = getByTestId('row');
+    expect(buttonTitles(row)).toEqual(['Not now', 'Bring my Kilter logbook']);
+    const layout = layOut(row);
+    const primary = layout.boxOf(getByTestId('bring'));
+    const secondary = layout.boxOf(getByTestId('not-now'));
+    expect(primary.right).toBe(CARD_WIDTH);
+    expect(secondary.right).toBe(primary.left - 8);
+    expect(primary.top).toBe(secondary.top);
+    layout.free();
+  });
+
+  it('mirrors right to left: the primary takes the left edge, the quieter action sits to its right', () => {
+    const { getByTestId } = render(<CardActionRow primary={bring} secondary={notNow} testID="row" />);
+    const layout = layOut(getByTestId('row'), 'rtl');
+    const primary = layout.boxOf(getByTestId('bring'));
+    const secondary = layout.boxOf(getByTestId('not-now'));
+    expect(primary.left).toBe(0);
+    expect(secondary.left).toBe(primary.right + 8);
+    layout.free();
+  });
+
+  it('never hard-codes a side: trailing comes from the row direction alone', () => {
+    const { getByTestId } = render(<CardActionRow primary={bring} secondary={notNow} testID="row" />);
+    const style = styleOf(getByTestId('row'));
+    expect(style).toMatchObject({ flexDirection: 'row', justifyContent: 'flex-end' });
+    expect(Object.keys(style).some((key) => /left|right/i.test(key))).toBe(false);
+  });
+
+  it('stacks at a large text size, the primary on top and both the card’s full width', () => {
+    ctrl.fontScale = 1.35;
+    const { getByTestId } = render(<CardActionRow primary={bring} secondary={notNow} testID="row" />);
+    const row = getByTestId('row');
+    // A screen reader reaches the primary first, as it is drawn.
+    expect(buttonTitles(row)).toEqual(['Bring my Kilter logbook', 'Not now']);
+    expect(styleOf(getByTestId('bring'))).toEqual({ alignSelf: 'stretch' });
+    expect(styleOf(getByTestId('not-now'))).toEqual({ alignSelf: 'stretch' });
+    const layout = layOut(row);
+    const primarySlot = layout.boxOf(getByTestId('bring').parentElement as Element);
+    const secondarySlot = layout.boxOf(getByTestId('not-now').parentElement as Element);
+    expect(primarySlot.width).toBe(CARD_WIDTH);
+    expect(secondarySlot.width).toBe(CARD_WIDTH);
+    expect(secondarySlot.top).toBe(primarySlot.bottom + 8);
+    layout.free();
+  });
+
+  it('keeps the row just under the large text step', () => {
+    ctrl.fontScale = 1.29;
+    const { getByTestId } = render(<CardActionRow primary={bring} secondary={notNow} testID="row" />);
+    expect(styleOf(getByTestId('row'))).toMatchObject({ flexDirection: 'row' });
+  });
+
+  it('stacks when the two labels don’t fit side by side, and goes back once they do', () => {
+    const german: CardActionRowPropsPair = {
+      primary: { title: 'Mein MoonBoard-Routenbuch importieren', onPress: () => {}, testID: 'import' },
+      secondary: { title: 'Jetzt nicht', variant: 'text', onPress: () => {}, testID: 'later' },
+    };
+    const { getByTestId } = render(<CardActionRow {...german} testID="row" />);
+    const row = getByTestId('row');
+    expect(styleOf(row)).toMatchObject({ flexDirection: 'row' });
+    const rowButton = getByTestId('import');
+
+    // 268 + 8 + 96 = 372 points side by side, on a 329-point card.
+    measureRow(row, CARD_WIDTH);
+    expect(styleOf(row)).toMatchObject({ flexDirection: 'column' });
+    expect(buttonTitles(row)).toEqual(['Mein MoonBoard-Routenbuch importieren', 'Jetzt nicht']);
+    expect(styleOf(getByTestId('import'))).toEqual({ alignSelf: 'stretch' });
+    // A fresh button: a native one that hugged its label would keep that width.
+    expect(getByTestId('import')).not.toBe(rowButton);
+
+    // Stretched, a button reports the card's width; that is not its label's.
+    fireLayout(getByTestId('import').parentElement as Element, CARD_WIDTH);
+    expect(styleOf(row)).toMatchObject({ flexDirection: 'column' });
+
+    // A wider card (landscape, iPad) fits them again.
+    fireLayout(row, 420);
+    expect(styleOf(row)).toMatchObject({ flexDirection: 'row', justifyContent: 'flex-end' });
+    expect(buttonTitles(row)).toEqual(['Jetzt nicht', 'Mein MoonBoard-Routenbuch importieren']);
+  });
+
+  it('stays in the row when the measured labels fit', () => {
+    const { getByTestId } = render(<CardActionRow primary={bring} secondary={notNow} testID="row" />);
+    const row = getByTestId('row');
+    measureRow(row, CARD_WIDTH);
+    expect(styleOf(row)).toMatchObject({ flexDirection: 'row' });
+  });
+
+  it('measures a new label again', () => {
+    const long: CardAction = { title: 'Mein MoonBoard-Routenbuch importieren', onPress: () => {}, testID: 'import' };
+    const later: CardAction = { title: 'Jetzt nicht', variant: 'text', onPress: () => {}, testID: 'later' };
+    const { getByTestId, rerender } = render(<CardActionRow primary={long} secondary={later} testID="row" />);
+    measureRow(getByTestId('row'), CARD_WIDTH);
+    expect(styleOf(getByTestId('row'))).toMatchObject({ flexDirection: 'column' });
+
+    rerender(<CardActionRow primary={bring} secondary={notNow} testID="row" />);
+    expect(styleOf(getByTestId('row'))).toMatchObject({ flexDirection: 'row' });
+    measureRow(getByTestId('row'), CARD_WIDTH);
+    expect(styleOf(getByTestId('row'))).toMatchObject({ flexDirection: 'row' });
+  });
+
+  it('passes every label, test id and press through untouched', () => {
+    const onBring = vi.fn();
+    const onNotNow = vi.fn();
+    const { getByTestId } = render(
+      <CardActionRow
+        primary={{ ...bring, onPress: onBring, accessibilityLabel: 'Bring my Kilter logbook to Boardsesh' }}
+        secondary={{ ...notNow, onPress: onNotNow }}
+        testID="row"
+      />,
+    );
+    const primary = getByTestId('bring');
+    expect(primary.textContent).toBe('Bring my Kilter logbook');
+    expect(primary.getAttribute('aria-label')).toBe('Bring my Kilter logbook to Boardsesh');
+    expect(getByTestId('not-now').getAttribute('data-variant')).toBe('text');
+    fireEvent.click(primary);
+    fireEvent.click(getByTestId('not-now'));
+    expect(onBring).toHaveBeenCalledTimes(1);
+    expect(onNotNow).toHaveBeenCalledTimes(1);
+  });
+
+  it('lifts the browser’s 40px button to a 44pt target, and leaves native to its own floor', () => {
+    const { getByTestId, unmount } = render(<CardActionRow primary={bring} testID="row" />);
+    expect(getByTestId('bring').getAttribute('data-min-height')).toBe('unset');
+    unmount();
+
+    ctrl.os = 'web';
+    const web = render(<CardActionRow primary={bring} secondary={{ ...notNow, minHeight: 48 }} testID="row" />);
+    expect(web.getByTestId('bring').getAttribute('data-min-height')).toBe('44');
+    expect(web.getByTestId('not-now').getAttribute('data-min-height')).toBe('48');
+  });
+});
+
+type CardActionRowPropsPair = { primary: CardAction; secondary: CardAction };

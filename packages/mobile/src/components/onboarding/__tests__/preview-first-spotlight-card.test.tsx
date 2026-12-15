@@ -31,6 +31,7 @@ vi.mock('react-native', () => ({
   Platform: { OS: 'ios', select: (spec: Record<string, unknown>) => spec.ios ?? spec.default },
   PlatformColor: (name: string) => name,
   DynamicColorIOS: ({ light }: { light: string }) => light,
+  useWindowDimensions: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }),
 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({

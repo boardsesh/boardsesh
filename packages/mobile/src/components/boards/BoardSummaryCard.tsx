@@ -5,7 +5,7 @@ import { formatBoardDisplayName } from '@boardsesh/board-config';
 import { Card } from '../Card';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
-import { Button } from '../Button';
+import { CardActionRow } from '../CardActionRow';
 import { PressableSurface } from '../PressableSurface';
 import { ArtRow } from '../ArtRow';
 import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
@@ -127,15 +127,16 @@ export function BoardSummaryCardView({
           <Text variant="subheadline" color={systemColors.secondaryLabel}>
             {tClimbs('mobile.emptyState.boardRestoreFailed.description')}
           </Text>
-          <Button title={tCommon('actions.retry')} onPress={onRetry} variant="outlined" />
+          <CardActionRow primary={{ title: tCommon('actions.retry'), onPress: onRetry, variant: 'outlined' }} />
         </View>
       );
     }
     if (hasNoBoard) {
       return (
-        <View style={styles.actions}>
-          <Button title={t('mobile.session.chooseBoard')} onPress={onChangeBoard} variant="outlined" />
-        </View>
+        <CardActionRow
+          primary={{ title: t('mobile.session.chooseBoard'), onPress: onChangeBoard, variant: 'outlined' }}
+          style={styles.actions}
+        />
       );
     }
     return null;
@@ -172,6 +173,5 @@ const styles = StyleSheet.create({
   actions: {
     gap: spacing[2],
     marginTop: spacing[3],
-    alignItems: 'flex-start',
   },
 });

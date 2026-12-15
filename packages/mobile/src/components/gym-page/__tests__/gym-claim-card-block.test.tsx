@@ -7,6 +7,8 @@ import type { GymPageActions } from '../GymPageSections';
 type Children = { children?: ReactNode };
 
 vi.mock('react-native', () => ({
+  Platform: { OS: 'ios' },
+  useWindowDimensions: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }),
   View: ({ children, testID }: Children & { testID?: string }) =>
     createElement('div', { 'data-testid': testID }, children),
   StyleSheet: { create: (styles: Record<string, unknown>) => styles, hairlineWidth: 1 },

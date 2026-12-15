@@ -3,7 +3,7 @@ import { AppState, StyleSheet, View, type StyleProp, type ViewStyle } from 'reac
 import { useTranslation } from 'react-i18next';
 import { Card } from '../Card';
 import { Text } from '../Text';
-import { Button } from '../Button';
+import { CardActionRow, type CardAction } from '../CardActionRow';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { canOpenAppSettings, openAppSettings } from '../../lib/open-app-settings';
@@ -124,6 +124,23 @@ export function LocationAskCard({ surface, permission, onAllow, onRecheck, style
     trackLocationAskAnswered(surface, 'not_now', permission);
   };
 
+  const notNow: CardAction = {
+    title: t('mobile.locationAsk.notNow'),
+    size: 'small',
+    variant: 'text',
+    onPress: onPressNotNow,
+  };
+  const allow: CardAction | null = canAllow
+    ? {
+        title: settingsOnly ? t('mobile.locationAsk.openSettings') : t('mobile.locationAsk.allow'),
+        size: 'small',
+        variant: 'tonal',
+        icon: 'location',
+        disabled: asking,
+        onPress: onPressAllow,
+      }
+    : null;
+
   return (
     <View style={style} testID="location-ask-card">
       <Card>
@@ -136,19 +153,8 @@ export function LocationAskCard({ surface, permission, onAllow, onRecheck, style
               {canAllow ? t('mobile.locationAsk.body') : t('mobile.locationAsk.browserBody')}
             </Text>
           </View>
-          <View style={styles.buttonRow}>
-            {canAllow ? (
-              <Button
-                title={settingsOnly ? t('mobile.locationAsk.openSettings') : t('mobile.locationAsk.allow')}
-                size="small"
-                variant="tonal"
-                icon="location"
-                disabled={asking}
-                onPress={onPressAllow}
-              />
-            ) : null}
-            <Button title={t('mobile.locationAsk.notNow')} size="small" variant="text" onPress={onPressNotNow} />
-          </View>
+          {/* In a browser that can't open its settings, Not now is the only way on. */}
+          <CardActionRow primary={allow ?? notNow} secondary={allow ? notNow : undefined} />
         </View>
       </Card>
     </View>
@@ -161,10 +167,5 @@ const styles = StyleSheet.create({
   },
   copy: {
     gap: spacing[1],
-  },
-  buttonRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
   },
 });

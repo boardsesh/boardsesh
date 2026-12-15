@@ -91,9 +91,7 @@ type ClimbListRowMockProps = {
 // The gym roster is a React Query hook and this harness mounts no QueryClient.
 // Undefined is the single-board gym, which is what most of these tests describe.
 const gymRoster = vi.hoisted(() => ({ boards: undefined as unknown[] | undefined }));
-vi.mock('../../../lib/graphql/hooks/use-gym-boards', () => ({
-  useGymBoards: () => ({ data: gymRoster.boards }),
-}));
+vi.mock('../../../lib/graphql/hooks/use-gym-boards', () => ({ useGymBoards: () => ({ data: gymRoster.boards }) }));
 // Self-subscribing (React Query, Reanimated, expo-router); its own suite covers
 // what it draws. Here: where it mounts and what the panel hands it.
 const liveSessionsBlock = vi.hoisted(() => ({ props: [] as Array<Record<string, unknown>> }));
@@ -132,6 +130,8 @@ vi.mock('react-native', () => {
     );
 
   return {
+    Platform: { OS: 'ios' },
+    useWindowDimensions: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }),
     StyleSheet: {
       flatten: (style: unknown) => Object.assign({}, ...[style].flat(10).filter(Boolean)),
       create: (styles: Record<string, unknown>) => styles,
