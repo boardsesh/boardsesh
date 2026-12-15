@@ -31,6 +31,7 @@ import {
 } from '../services/og-family/load-profile-recap';
 import { canonicalTimeZone, isRecapMonthOpen } from '../services/og-family/profile-recap-model';
 import { verifyProfileRecapLink } from '../services/og-family/profile-recap-link';
+import { admitSignedRecapSummaryRead } from './og-recap-summary-limit';
 import { ProfileSummaryInputSchema } from '../validation/schemas';
 
 // The same limits as `/og/climb`: one image per crawl, and a card costs a render.
@@ -94,6 +95,20 @@ function sendJson(req: IncomingMessage, res: ServerResponse, status: number, bod
   res.end(req.method === 'HEAD' ? undefined : encoded);
 }
 
+/** Answers a spent limit with the 429 and returns false; anything else is rethrown. */
+function answerRateLimit(req: IncomingMessage, res: ServerResponse, error: unknown): false {
+  if (!(error instanceof RateLimitError)) {
+    throw error;
+  }
+  res.writeHead(429, {
+    'Content-Type': 'application/json',
+    'Retry-After': String(error.retryAfterSeconds),
+    'Cache-Control': 'no-store',
+  });
+  res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ error: 'Rate limit exceeded' }));
+  return false;
+}
+
 /** Applies the IP and peer limits. Returns false when the response has been sent. */
 async function passRateLimit(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
   try {
@@ -106,17 +121,20 @@ async function passRateLimit(req: IncomingMessage, res: ServerResponse): Promise
     );
     return true;
   } catch (error) {
-    if (error instanceof RateLimitError) {
-      res.writeHead(429, {
-        'Content-Type': 'application/json',
-        'Retry-After': String(error.retryAfterSeconds),
-        'Cache-Control': 'no-store',
-      });
-      res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ error: 'Rate limit exceeded' }));
-      return false;
-    }
-    throw error;
+    return answerRateLimit(req, res, error);
   }
+}
+
+/** The summary's limits: www's signed read by its visitor (`og-recap-summary-limit.ts`), anything else by address. */
+async function passSummaryRateLimit(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
+  try {
+    if (await admitSignedRecapSummaryRead(req)) {
+      return true;
+    }
+  } catch (error) {
+    return answerRateLimit(req, res, error);
+  }
+  return passRateLimit(req, res);
 }
 
 /** A loader that threw: a refusal is the one 404, a full queue a 503, anything else a 500. */
@@ -427,7 +445,7 @@ export async function handleOgProfileRecapSummary(req: IncomingMessage, res: Ser
     sendNotFound(req, res);
     return;
   }
-  if (!(await passRateLimit(req, res))) {
+  if (!(await passSummaryRateLimit(req, res))) {
     return;
   }
   let summary: ProfileRecapSummary | null;
