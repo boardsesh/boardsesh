@@ -202,7 +202,9 @@ off the signature. The script prints the same counts, split per guard.
 
 Open the backend shell as in [Target and executable](#target-and-executable), after the
 repair PR is deployed. Keep this one shell for the whole repair: the undo lists live on
-the container's disk, and the next deploy or restart removes them.
+the container's disk, and the next deploy or restart removes them. Every push to main
+deploys the backend, so hold merges to main until the fleet run ends. Copy the canary
+and 10-climber lists off (below) as soon as each run finishes, not at the end.
 
 ```sh
 railway ssh --project afceee45-0af1-46b3-abbe-8b9094c23bc6 \
@@ -311,7 +313,10 @@ The `boardsesh_homelab_dr` slot is capped at 16 GiB
 ([DR architecture](../operations/postgres-dr-architecture.md)). Stop the run (Ctrl-C;
 the open batch rolls back) if `retained_wal` passes 4 GiB, `wal_status` is not
 `reserved`, or replay lag keeps growing past five minutes. Resume later with the printed
-`--resume-from` and a larger `--delay-ms`. Expect index bloat until autovacuum catches up.
+`--resume-from` and a larger `--delay-ms`. A manual stop prints no `--resume-from`:
+re-run the same command with a new `--undo-file` (repaired ticks no longer match, so it
+picks up where it stopped), or pass the last progress line's `last=` id as
+`--resume-from`. Expect index bloat until autovacuum catches up.
 
 A failure is logged with the climber's id. The run continues and ends with a
 `--resume-from` retry command and exit code 1. Every run, retries included, needs a new
@@ -319,10 +324,11 @@ A failure is logged with the climber's id. The run continues and ends with a
 few signature ticks that changed while the run was going.
 
 Before closing the shell, list the undo files, then copy each one to your machine and
-compare line counts:
+compare checksums. A line count can match a copy whose line endings a terminal turned
+into CRLF, and the undo refuses such a file:
 
 ```sh
-wc -l /app/packages/backend/repair-*.csv
+sha256sum /app/packages/backend/repair-*.csv
 ```
 
 ```sh
@@ -330,7 +336,7 @@ railway ssh --project afceee45-0af1-46b3-abbe-8b9094c23bc6 \
   --environment 8cd7204e-8ba4-4790-bb64-6a150971eacd \
   --service 5912f97f-aa1e-4274-8fbf-eed5da0dceb9 \
   -- cat /app/packages/backend/repair-fleet.csv > repair-fleet.csv
-wc -l repair-fleet.csv
+shasum -a 256 repair-fleet.csv
 ```
 
 Keep the copies with the run's notes. They hold tick and climber ids, nothing else.
