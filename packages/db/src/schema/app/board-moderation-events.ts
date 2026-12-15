@@ -80,6 +80,7 @@ export type BoardModerationEventDetails = {
   merge?: {
     canonicalBoardUuid: string;
     duplicateBoardUuids: string[];
+    unlinkedBoardUuids?: string[];
     allowOwnershipChange?: boolean;
     before: Array<{
       uuid: string;
