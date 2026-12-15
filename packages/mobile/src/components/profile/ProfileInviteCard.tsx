@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, cardCorners, spacing } from '../../theme/tokens';
-import { Button } from '../Button';
+import { CardActionRow } from '../CardActionRow';
 import { Icon } from '../Icon';
 import type { IconName } from '../icon-map';
 import { PressableSurface } from '../PressableSurface';
@@ -48,9 +48,10 @@ export const ProfileInviteCard = memo(function ProfileInviteCard({
         <Text variant="subheadline" tone="secondary">
           {body}
         </Text>
-        <View style={styles.action}>
-          <Button title={actionLabel} onPress={onAction} variant="filled" size="small" />
-        </View>
+        <CardActionRow
+          primary={{ title: actionLabel, onPress: onAction, variant: 'filled', size: 'small' }}
+          style={styles.action}
+        />
       </View>
       <PressableSurface
         onPress={onDismiss}
@@ -86,8 +87,8 @@ const styles = StyleSheet.create({
   text: { flex: 1, minWidth: 0, gap: spacing[1] },
   // Leave room for the close button, which sits in the corner.
   title: { paddingRight: spacing[4] },
-  // On the trailing edge, nearest the thumb; `flex-end` follows the reading direction.
-  action: { alignSelf: 'flex-end', marginTop: spacing[2] },
+  // The room above the button; the shared row puts it on the trailing edge.
+  action: { marginTop: spacing[2] },
   closeTarget: {
     position: 'absolute',
     top: spacing[1],
