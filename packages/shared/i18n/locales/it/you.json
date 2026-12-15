@@ -477,7 +477,9 @@
         "rowA11yComplete": "{{grade}}: {{done}} su {{total}}, completato",
         "setupA11y": "Configurazione del pannello: {{setup}}",
         "emptyTitle": "Ancora nessun blocco benchmark chiuso",
-        "emptyBody": "Chiudi un blocco benchmark a questa inclinazione e conterà qui."
+        "emptyBody": "Chiudi un blocco benchmark a questa inclinazione e conterà qui.",
+        "emptyTitleVerified": "Ancora nessun blocco verificato chiuso",
+        "emptyBodyVerified": "Chiudi un blocco verificato a questa inclinazione e conterà qui."
       },
       "months": {
         "title": "Mese per mese",

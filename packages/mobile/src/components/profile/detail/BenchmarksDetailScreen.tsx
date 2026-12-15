@@ -45,9 +45,8 @@ export const BenchmarksDetailScreen = memo(function BenchmarksDetailScreen({
   const { data, isCurrent, query } = useProfileBenchmarks({ userId, scope: benchmarkScope, setup });
   const model = useBenchmarkModel(data);
 
-  const title = useBenchmarkTitle(
-    model?.term ?? benchmarkTermOfBoard(setup?.boardType ?? initialSetup?.boardType ?? scope.boardType),
-  );
+  const term = model?.term ?? benchmarkTermOfBoard(setup?.boardType ?? initialSetup?.boardType ?? scope.boardType);
+  const title = useBenchmarkTitle(term);
   useEffect(() => {
     navigation.setOptions({ title });
   }, [navigation, title]);
@@ -68,6 +67,8 @@ export const BenchmarksDetailScreen = memo(function BenchmarksDetailScreen({
       <BenchmarksDetailView
         model={model}
         stale={!isCurrent}
+        selectedSetup={setup}
+        term={term}
         onSelectSetup={setSetup}
         bottomInset={scrollBottomPadding}
         refreshing={isRefetching}

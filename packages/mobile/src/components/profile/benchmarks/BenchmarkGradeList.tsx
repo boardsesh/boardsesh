@@ -127,6 +127,6 @@ const styles = StyleSheet.create({
   trackStacked: { alignSelf: 'stretch' },
   fill: { height: BAR_HEIGHT },
   countColumn: { flexDirection: 'row', justifyContent: 'flex-end', flexShrink: 0 },
-  counts: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
+  counts: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   check: { alignItems: 'center' },
 });

@@ -4,6 +4,7 @@ import {
   benchmarkSetupLabel,
   isSameBenchmarkSetup,
   type BenchmarkModel,
+  type BenchmarkTerm,
 } from '../../../lib/profile-benchmarks/benchmark-model';
 import type { BenchmarkSetupRequest } from '../../../lib/profile-benchmarks/use-profile-benchmarks';
 import { spacing } from '../../../theme/tokens';
@@ -22,6 +23,10 @@ export type BenchmarksDetailViewProps = {
   model: BenchmarkModel | null;
   /** The answer is the setup before, standing in while the one picked loads. */
   stale?: boolean;
+  /** The setup asked for. It names the picker while its answer loads; the answer's own setup otherwise. */
+  selectedSetup?: BenchmarkSetupRequest | null;
+  /** The board's word for its list, for the empty state, which has no answer to read it from. */
+  term?: BenchmarkTerm;
   onSelectSetup: (setup: BenchmarkSetupRequest) => void;
   bottomInset: number;
   refreshing?: boolean;
@@ -31,13 +36,15 @@ export type BenchmarksDetailViewProps = {
 /** "Kilter Original · 40°", as a menu of every setup with a send when there is more than one. */
 const SetupPicker = memo(function SetupPicker({
   model,
+  selected,
   onSelect,
 }: {
   model: BenchmarkModel;
+  selected: BenchmarkSetupRequest;
   onSelect: (setup: BenchmarkSetupRequest) => void;
 }) {
   const { t } = useProfileFormat();
-  const current = benchmarkSetupLabel(model.setup);
+  const current = benchmarkSetupLabel(selected);
   // A native menu can deliver a tap queued before this render: read the latest setups then.
   const setupsRef = useRef(model.setups);
   setupsRef.current = model.setups;
@@ -54,9 +61,9 @@ const SetupPicker = memo(function SetupPicker({
     () =>
       model.setups.map((setup) => ({
         label: benchmarkSetupLabel(setup),
-        selected: isSameBenchmarkSetup(setup, model.setup),
+        selected: isSameBenchmarkSetup(setup, selected),
       })),
-    [model.setups, model.setup],
+    [model.setups, selected],
   );
   // The capsule ends inside the row and cuts a long label at large text sizes rather than running
   // off the screen; the open menu and VoiceOver still name the whole setup.
@@ -90,6 +97,8 @@ const SetupPicker = memo(function SetupPicker({
 export const BenchmarksDetailView = memo(function BenchmarksDetailView({
   model,
   stale = false,
+  selectedSetup,
+  term = 'benchmark',
   onSelectSetup,
   bottomInset,
   refreshing,
@@ -125,8 +134,9 @@ export const BenchmarksDetailView = memo(function BenchmarksDetailView({
     [model, text, subline, stale],
   );
   const hero = useMemo(
-    () => (model ? <SetupPicker model={model} onSelect={onSelectSetup} /> : null),
-    [model, onSelectSetup],
+    () =>
+      model ? <SetupPicker model={model} selected={selectedSetup ?? model.setup} onSelect={onSelectSetup} /> : null,
+    [model, selectedSetup, onSelectSetup],
   );
   if (!model) {
     return (
@@ -134,8 +144,16 @@ export const BenchmarksDetailView = memo(function BenchmarksDetailView({
         <View style={styles.empty}>
           <EmptyState
             size="section"
-            title={t('mobile.profileSummary.benchmarks.emptyTitle')}
-            body={t('mobile.profileSummary.benchmarks.emptyBody')}
+            title={
+              term === 'verified'
+                ? t('mobile.profileSummary.benchmarks.emptyTitleVerified')
+                : t('mobile.profileSummary.benchmarks.emptyTitle')
+            }
+            body={
+              term === 'verified'
+                ? t('mobile.profileSummary.benchmarks.emptyBodyVerified')
+                : t('mobile.profileSummary.benchmarks.emptyBody')
+            }
           />
         </View>
       </ScrollView>

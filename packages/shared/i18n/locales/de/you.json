@@ -477,7 +477,9 @@
         "rowA11yComplete": "{{grade}}: {{done}} von {{total}}, abgeschlossen",
         "setupA11y": "Board-Setup: {{setup}}",
         "emptyTitle": "Noch kein Benchmark-Boulder getoppt",
-        "emptyBody": "Toppe einen Benchmark-Boulder in diesem Winkel, dann zählt er hier."
+        "emptyBody": "Toppe einen Benchmark-Boulder in diesem Winkel, dann zählt er hier.",
+        "emptyTitleVerified": "Noch kein verifizierter Boulder getoppt",
+        "emptyBodyVerified": "Toppe einen verifizierten Boulder in diesem Winkel, dann zählt er hier."
       },
       "months": {
         "title": "Monat für Monat",

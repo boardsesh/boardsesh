@@ -1,5 +1,6 @@
 import type { LogbookOpenSource } from '@boardsesh/analytics';
 import { createLocalCalendar, type ProfileSummary } from '@boardsesh/profile-stats';
+import { useQueryClient } from '@tanstack/react-query';
 import { memo, useCallback, useImperativeHandle, useMemo, useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
@@ -10,6 +11,7 @@ import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import type { ScrollEdgeBackdrop } from '../../hooks/use-scroll-edge-backdrop';
 import { nowMs } from '../../lib/clock';
 import { usePublicProfile } from '../../lib/graphql/hooks/use-social';
+import { PROFILE_BENCHMARKS_QUERY_KEY } from '../../lib/profile-benchmarks/use-profile-benchmarks';
 import { PROFILE_SECTIONS, useProfileSectionLayout, visibleProfileSections } from '../../lib/profile-sections';
 import {
   isSameProfileScope,
@@ -303,11 +305,16 @@ export const ProfileScreen = memo(function ProfileScreen({
 
   const { refetch: refetchSummary, isRefetching } = query;
   const refetchProfile = publicProfile.refetch;
+  const queryClient = useQueryClient();
   const refresh = useCallback(() => {
     void refetchSummary();
     void refetchProfile();
     refetchPreviews();
-  }, [refetchSummary, refetchProfile, refetchPreviews]);
+    // The Benchmarks card owns its query; a send logged since must move its count with the rest.
+    if (userId) {
+      void queryClient.invalidateQueries({ queryKey: [PROFILE_BENCHMARKS_QUERY_KEY, userId] });
+    }
+  }, [refetchSummary, refetchProfile, refetchPreviews, queryClient, userId]);
 
   // The placard reads only this scope's own answer: the previous scope's numbers are not an answer.
   const {

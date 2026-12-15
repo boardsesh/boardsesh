@@ -90,7 +90,7 @@ export const BENCHMARKS_ONE_COMPLETE = answerOf(
 
 const KILTER_40_FIRST = setupOf('kilter', 1, 40, 1, 267);
 
-/** One send ever, a 6c V5 at Kilter Original 40°: "1 of 38" is the closest grade. */
+/** One send ever, a 6c V5 at Kilter Original 40°: "1 of 18" is the closest grade. */
 export const BENCHMARKS_ONLY_ONE = answerOf(
   KILTER_40_FIRST,
   [KILTER_40_FIRST],

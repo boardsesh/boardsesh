@@ -477,7 +477,9 @@
         "rowA11yComplete": "{{grade}} : {{done}} sur {{total}}, terminé",
         "setupA11y": "Réglage de la board : {{setup}}",
         "emptyTitle": "Aucun bloc benchmark enchaîné pour l'instant",
-        "emptyBody": "Enchaîne un bloc benchmark à cet angle et il comptera ici."
+        "emptyBody": "Enchaîne un bloc benchmark à cet angle et il comptera ici.",
+        "emptyTitleVerified": "Aucun bloc vérifié enchaîné pour l'instant",
+        "emptyBodyVerified": "Enchaîne un bloc vérifié à cet angle et il comptera ici."
       },
       "months": {
         "title": "Mois par mois",

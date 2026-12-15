@@ -477,7 +477,9 @@
         "rowA11yComplete": "{{grade}}: {{done}} de {{total}}, completo",
         "setupA11y": "Configuración del plafón: {{setup}}",
         "emptyTitle": "Aún no hay bloques benchmark encadenados",
-        "emptyBody": "Encadena un bloque benchmark en este ángulo y contará aquí."
+        "emptyBody": "Encadena un bloque benchmark en este ángulo y contará aquí.",
+        "emptyTitleVerified": "Aún no hay bloques verificados encadenados",
+        "emptyBodyVerified": "Encadena un bloque verificado en este ángulo y contará aquí."
       },
       "months": {
         "title": "Mes a mes",

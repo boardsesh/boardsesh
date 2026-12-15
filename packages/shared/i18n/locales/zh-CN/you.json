@@ -477,7 +477,9 @@
         "rowA11yComplete": "{{grade}}：{{done}}/{{total}}，已完成",
         "setupA11y": "训练板设置：{{setup}}",
         "emptyTitle": "还没有完攀 Benchmark",
-        "emptyBody": "在这个角度完攀一条 Benchmark，就会计入这里。"
+        "emptyBody": "在这个角度完攀一条 Benchmark，就会计入这里。",
+        "emptyTitleVerified": "还没有完攀已认证线路",
+        "emptyBodyVerified": "在这个角度完攀一条已认证线路，就会计入这里。"
       },
       "months": {
         "title": "逐月",
