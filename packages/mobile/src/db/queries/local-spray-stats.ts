@@ -1,3 +1,5 @@
+import { SPRAY_GRADE_REQUIRED } from '@boardsesh/offline-sync/error-classification';
+
 // Count even a send with no grade, but preserve the earliest graded send
 // for the legacy grade fallback. Scope both decisions to this owner and angle.
 export function localSprayGradeJoin(
@@ -22,6 +24,13 @@ export function localSprayGradeJoin(
         AND NOT EXISTS (
           SELECT 1 FROM pending_mutations rejected
           WHERE rejected.table_name = 'boardsesh_ticks' AND rejected.status = 'dead_letter'
+            AND rejected.last_error IS NOT 'BLOCKED_TICK_EDIT'
+            -- An unrelated rejected edit cannot undo a confirmed send. For
+            -- older payloads the first-send grade error is explicit evidence.
+            AND (rejected.operation = 'create' OR rejected.last_error = '${SPRAY_GRADE_REQUIRED}'
+              OR (rejected.operation = 'update' AND CASE WHEN json_valid(rejected.payload) THEN
+                json_extract(rejected.payload, '$.previousStatus') = 'attempt' OR
+                json_extract(rejected.payload, '$.previousAngle') <> first_tick.angle END))
             AND (rejected.idempotency_key = first_tick.uuid OR rejected.entity_key = first_tick.uuid OR
               first_tick.uuid IN (SELECT value FROM json_each(
                 CASE WHEN json_valid(rejected.payload) THEN rejected.payload END, '$.twinUuids')))

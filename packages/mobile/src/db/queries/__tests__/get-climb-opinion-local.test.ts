@@ -221,6 +221,59 @@ it('keeps the exact-angle spray send after restart for search, project filters a
   expect(await detail(40)).toMatchObject({ ascensionist_count: 1 });
   expect(await detail(45)).toMatchObject({ ascensionist_count: 0 });
 
+  const confirmed = await detail(40);
+  expect(confirmed?.difficulty).toBeTruthy();
+  await enqueue(db, 'boardsesh_ticks', 'create', { uuid: 'first' }, 'first');
+  const update = {
+    uuid: 'repeat',
+    previousAngle: 40,
+    previousStatus: 'send',
+    status: 'send',
+    angle: 40,
+    boardUuid: 'wrong',
+  };
+  await enqueue(db, 'boardsesh_ticks', 'update', update, 'edit', { entityKey: 'repeat' });
+  await db.execAsync("UPDATE pending_mutations SET status='dead_letter', last_error='TICK_BOARD_UNAVAILABLE'");
+  await runMigrations(db);
+  const expected = { ascensionist_count: 1, difficulty: confirmed?.difficulty };
+  expect(await detail(40)).toMatchObject(expected);
+  expect((await searchClimbsLocal(db, input)).climbs[0]).toMatchObject(expected);
+  expect(await countClimbsLocal(db, { ...input, projectsOnly: true })).toBe(0);
+  for (const prior of [{ previousStatus: 'flash' }, { previousStatus: undefined, comment: 'Old note' }]) {
+    await db.runAsync("UPDATE pending_mutations SET payload=? WHERE idempotency_key='edit'", [
+      JSON.stringify({ ...update, ...prior }),
+    ]);
+    expect(await detail(40)).toMatchObject(expected);
+  }
+  for (const prior of [{ previousStatus: 'attempt' }, { previousAngle: 45 }]) {
+    await db.runAsync("UPDATE pending_mutations SET payload=? WHERE idempotency_key='edit'", [
+      JSON.stringify({ ...update, ...prior }),
+    ]);
+    expect(await detail(40)).toMatchObject({ ascensionist_count: 0 });
+  }
+  // A pull restored the confirmed 40° tick after rejecting the move. The
+  // queued 30° note never reached the server and cannot invalidate that send.
+  await db.runAsync("UPDATE pending_mutations SET payload=? WHERE idempotency_key='edit'", [
+    JSON.stringify({ ...update, angle: 30 }),
+  ]);
+  await enqueue(
+    db,
+    'boardsesh_ticks',
+    'update',
+    { ...update, previousAngle: 30, angle: 30, comment: 'Parked' },
+    'child',
+    {
+      entityKey: 'repeat',
+      dependsOnKey: 'edit',
+    },
+  );
+  await runMigrations(db);
+  expect(await db.getFirstAsync("SELECT last_error FROM pending_mutations WHERE idempotency_key='child'")).toEqual({
+    last_error: 'BLOCKED_TICK_EDIT',
+  });
+  expect(await detail(40)).toMatchObject(expected);
+  await db.execAsync('DELETE FROM pending_mutations');
+
   // Both an ungraded first send and an attempted conversion can be retained
   // for correction. Neither is evidence of a successful first ascent.
   await enqueue(db, 'boardsesh_ticks', 'create', { uuid: 'first' }, 'first');
