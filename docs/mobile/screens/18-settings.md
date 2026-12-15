@@ -6,6 +6,22 @@ the account and Wall display stacks. Native form models and controls live under
 `packages/mobile/src/settings/`. Credentials use their secure authentication
 store, not the general preferences store.
 
+## What's new: installed app details
+
+The App updates card in `app/changelog.tsx` always shows the installed native
+version on Android and iOS using `expo-application`. OTA launches retain the
+update-age detail on a separate line; the downloaded bundle never replaces the
+installed version.
+
+Android also shows “Google Play” or “Sideloaded APK” when the optional
+`install-source` native module can classify the installation metadata. Unknown,
+conflicting, or unavailable metadata leaves the source label hidden. An absent
+installer or failed marketing install-referrer lookup does not prove sideloading.
+This is informational metadata, not an authenticity check.
+
+Source detection needs a new Android binary. Binaries without the module still
+show their native version; iOS and web never query Android installation metadata.
+
 ## Appearance and layout
 
 **Screen:** `packages/mobile/app/settings/index.tsx`
