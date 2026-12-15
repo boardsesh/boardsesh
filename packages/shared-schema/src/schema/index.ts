@@ -55,6 +55,7 @@ import { releaseContextTypeDefs } from './release-context';
 import { cncPacksTypeDefs } from './cnc-packs';
 import { offlineWriteDeliveryTypeDefs } from './offline-write-delivery';
 import { directoryReportsTypeDefs } from './directory-reports';
+import { boardSerialClaimsTypeDefs } from './board-serial-claims';
 import { newBenchmarksTypeDefs } from './new-benchmarks';
 import { logbookImportTypeDefs } from './logbook-import';
 
@@ -118,6 +119,7 @@ export const typeDefs = [
   appWorkoutsTypeDefs,
   connectedAppsTypeDefs,
   directoryReportsTypeDefs,
+  boardSerialClaimsTypeDefs,
   newBenchmarksTypeDefs,
   logbookImportTypeDefs,
 ];

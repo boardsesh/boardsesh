@@ -94,6 +94,7 @@ import { socialLocationSyncFreezeQueries, socialLocationSyncFreezeMutations } fr
 import { socialGymOwnerReassignQueries, socialGymOwnerReassignMutations } from './social/gym-owner-reassign';
 import { socialGymClaimRevertMutations } from './social/gym-claim-revert';
 import { socialGymReportMutations } from './social/gym-reports';
+import { boardSerialClaimQueries, boardSerialClaimMutations } from './social/board-serial-claims';
 import { directoryReportQueries, directoryReportMutations } from './social/directory-reports';
 import {
   socialNotificationQueries,
@@ -200,6 +201,7 @@ export const resolvers = {
     ...crewFeedQueries,
     ...socialNotificationQueries,
     ...directoryReportQueries,
+    ...boardSerialClaimQueries,
     ...socialProposalQueries,
     ...proposalReportReleaseContextQueries,
     ...socialRoleQueries,
@@ -268,6 +270,7 @@ export const resolvers = {
     ...socialGymClaimRevertMutations,
     ...socialGymReportMutations,
     ...directoryReportMutations,
+    ...boardSerialClaimMutations,
     ...socialNotificationMutations,
     ...notificationDeviceMutations,
     ...socialProposalMutations,

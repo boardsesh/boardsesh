@@ -223,8 +223,8 @@ describe('GymBoardsTab — permission gating', () => {
       myBoards: [],
     });
     render(<GymBoardsTab gym={gym} onGymChange={vi.fn()} />);
-
     await screen.findByText('Foreign Board');
+    expect(screen.getAllByRole('button', { name: 'Claim serial number' })).toHaveLength(2);
     expect(screen.getAllByRole('button', { name: /^remove from gym$/i })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /unlink/i })).toBeNull();
     expect(screen.queryByText(/only the board's owner/i)).toBeNull();
@@ -233,10 +233,10 @@ describe('GymBoardsTab — permission gating', () => {
   it('tells gym editors what they can do: remove and add nearby boards, not link their own or delete', async () => {
     mockSessionUserId.current = 'user-editor';
     const editorGym = { ...gym, ownerId: 'user-owner', myRole: 'editor' } as unknown as Gym;
-    stubRequests({ gymBoards: [], myBoards: [] });
+    stubRequests({ gymBoards: [makeBoard({ name: 'Practice' })], myBoards: [] });
     render(<GymBoardsTab gym={editorGym} onGymChange={vi.fn()} />);
-
-    await screen.findByText(/no boards linked yet/i);
+    await screen.findByText('Practice');
+    expect(screen.queryByRole('button', { name: 'Claim serial number' })).toBeNull();
     expect(screen.queryByRole('button', { name: /add a board/i })).toBeNull();
     expect(screen.getByText(/you can remove boards climbers added/i)).toBeTruthy();
   });

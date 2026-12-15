@@ -16,9 +16,9 @@ import * as relations from '../relations/index';
 
 class QueryLogger implements Logger {
   logQuery(query: string, params: unknown[]): void {
-    const timestamp = new Date().toISOString();
-    console.info(`[SQL ${timestamp}] ${query}`);
-    if (params.length > 0) {
+    console.info(`[SQL ${new Date().toISOString()}] ${query}`);
+    // Claim submissions contain private controller serials, even in debug mode.
+    if (params.length > 0 && !query.includes('board_serial_claims')) {
       console.info(`[SQL params] ${JSON.stringify(params)}`);
     }
   }

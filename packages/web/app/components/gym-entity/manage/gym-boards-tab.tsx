@@ -20,7 +20,8 @@ import type { TFunction } from 'i18next';
 import AddOutlined from '@mui/icons-material/AddOutlined';
 import LinkOffOutlined from '@mui/icons-material/LinkOffOutlined';
 import AddLinkOutlined from '@mui/icons-material/AddLinkOutlined';
-import PrintOutlined from '@mui/icons-material/PrintOutlined';
+import { BoardPosterAction } from './board-poster-action';
+import { SerialClaimAction } from './serial-claim-action';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import FlagOutlined from '@mui/icons-material/FlagOutlined';
@@ -61,8 +62,6 @@ import { boardOriginFor, type StrayBoard, type UserBoard } from '@boardsesh/shar
 import { isBoardRemovedByGymError, isSystemBoardDeleteInsteadError } from '@boardsesh/graphql/errors';
 import { boardTypeLabel } from '@boardsesh/board-constants';
 import { themeTokens } from '@/app/theme/theme-config';
-import LocaleLink from '@/app/components/i18n/locale-link';
-import { boardPosterConsoleHref } from '@/app/lib/board-poster';
 import { canManageGymBoards, linkableBoards } from './gym-board-permissions';
 import ConfirmDialog from './confirm-dialog';
 import type { GymManageTabProps } from './tab-props';
@@ -520,6 +519,7 @@ export function GymBoardAssociation({
                          actions in the fixed-width secondary slot would run over
                          the board's name on a phone. */}
                   <BoardPosterAction board={board} />
+                  {canLinkBoards && <SerialClaimAction board={board} gymUuid={gym.uuid} disabled={actionPending} />}
                   {allowDelete && board.canDelete === true && (
                     <Button
                       size="small"
@@ -681,32 +681,6 @@ export function GymBoardAssociation({
         />
       )}
     </Box>
-  );
-}
-
-/**
- * "Print poster" for one board row (#4415), or nothing when the board gets no
- * poster: a private Spraywall, a Spraywall with no slug yet, or an LED board
- * that is Followers, Invite-only or Only me. `boardPosterConsoleHref` applies
- * the poster page's own rule, so the console never offers a link that 404s for
- * a reason it could have known.
- */
-function BoardPosterAction({ board }: { board: UserBoard }) {
-  const { t } = useTranslation('kiosk');
-  const posterHref = boardPosterConsoleHref(board);
-  if (!posterHref) {
-    return null;
-  }
-  return (
-    <Button
-      size="small"
-      component={LocaleLink}
-      href={posterHref}
-      startIcon={<PrintOutlined />}
-      sx={{ textTransform: 'none' }}
-    >
-      {t('manage.boards.printPoster')}
-    </Button>
   );
 }
 

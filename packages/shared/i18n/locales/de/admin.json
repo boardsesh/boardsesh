@@ -837,7 +837,17 @@
     "loadMore": "Mehr laden",
     "tabs": {
       "reports": "Meldungen",
+      "serialClaims": "Seriennummern",
       "setupChanges": "Einrichtungen, die Kletterer*innen geändert haben"
+    },
+    "claim": {
+      "description": "Prüfe vor dem Zusammenführen, ob Controller und Board zusammengehören. Schließe die Anfrage nach der Prüfung.",
+      "serial": "Beanspruchte Seriennummer {{serial}}",
+      "photo": "Bild ansehen",
+      "photoError": "Bild konnte nicht geöffnet werden. Versuch es erneut.",
+      "stale": "Das Board, die Halle oder die Zugriffsrechte der anfragenden Person haben sich geändert. Prüfe zuerst die Angaben.",
+      "close": "Anfrage schließen",
+      "confirm": "Beim Schließen werden die eingereichte Seriennummer und das Foto gelöscht. Die Boards bleiben unverändert."
     },
     "setupChanges": {
       "description": "Jede Board-Einrichtung, die ein Vorschlag von Kletterer*innen geändert hat, die neuesten zuerst. Das passiert nur in Hallen, die niemand leitet. Rückgängig stellt die alte Einrichtung wieder her, solange das Board noch die vorgeschlagene hat.",

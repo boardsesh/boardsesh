@@ -837,7 +837,17 @@
     "loadMore": "Charger plus",
     "tabs": {
       "reports": "Signalements",
+      "serialClaims": "Demandes de numéro de série",
       "setupChanges": "Configurations changées par des grimpeurs"
+    },
+    "claim": {
+      "description": "Vérifie que le contrôleur et la board correspondent avant de fusionner les doublons. Clôture la demande après examen.",
+      "serial": "Numéro de série demandé {{serial}}",
+      "photo": "Voir l’image",
+      "photoError": "Impossible d’ouvrir l’image. Réessaie.",
+      "stale": "La board, la salle ou les droits de la personne qui a fait la demande ont changé. Vérifie les informations avant d’agir.",
+      "close": "Clôturer la demande",
+      "confirm": "La clôture supprime le numéro de série et la photo transmis. Les boards restent inchangées."
     },
     "setupChanges": {
       "description": "Chaque configuration de board qu'une proposition de grimpeur a changée, les plus récentes d'abord. Ça n'arrive que dans les salles que personne ne gère. Annuler remet l'ancienne configuration tant que la board a encore celle du grimpeur.",

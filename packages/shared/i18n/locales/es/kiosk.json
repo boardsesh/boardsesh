@@ -308,6 +308,19 @@
         "unlisted": "No listado",
         "private": "Privado"
       },
+      "claim": {
+        "action": "Reclamar número de serie",
+        "title": "Reclamar un controlador para {{board}}",
+        "description": "¿Ya está vinculado a otro plafón? Envía el número de serie al equipo de Boardsesh para una revisión privada. Comprobaremos el plafón antes de fusionar duplicados.",
+        "serial": "Número de serie del controlador",
+        "invalid": "Usa de 4 a 32 letras, números, guiones o dos puntos.",
+        "photo": "Añadir una captura o foto (opcional)",
+        "remove": "Quitar {{file}}",
+        "send": "Enviar a revisión",
+        "submitted": "Boardsesh ha recibido tu solicitud. Tu plafón aún no ha cambiado.",
+        "pending": "Ya tienes una solicitud en revisión para este plafón. Se conserva el envío anterior.",
+        "error": "No se ha podido enviar la solicitud. Comprueba la conexión y tus permisos en el rocódromo e inténtalo de nuevo."
+      },
       "printPoster": "Imprimir póster",
       "addDialog": {
         "title": "Añade uno de tus plafones",

@@ -308,6 +308,19 @@
         "unlisted": "不公开列出",
         "private": "私密"
       },
+      "claim": {
+        "action": "认领序列号",
+        "title": "为 {{board}} 认领控制器",
+        "description": "控制器已关联其他训练板？请将序列号提交给 Boardsesh 团队私下审核。我们会先核实训练板，再合并重复记录。",
+        "serial": "控制器序列号",
+        "invalid": "请输入 4–32 个字符，可用字母、数字、连字符或冒号。",
+        "photo": "添加截图或照片（选填）",
+        "remove": "移除 {{file}}",
+        "send": "提交审核",
+        "submitted": "已提交给 Boardsesh 审核。训练板暂未更改。",
+        "pending": "你已为这块训练板提交过申请，正在审核中。之前的申请未更改。",
+        "error": "提交失败。请检查网络连接和岩馆管理权限后重试。"
+      },
       "printPoster": "打印海报",
       "addDialog": {
         "title": "添加你拥有的训练板",
