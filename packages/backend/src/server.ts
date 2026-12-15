@@ -985,7 +985,7 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
           socketDestroyed: res.socket?.destroyed,
         })
       ) {
-        logger.info('Request aborted by client', { method: req.method, url: req.url });
+        logger.info('Request aborted by client', { method: req.method, url: req.url?.split('?')[0] });
         // An upstream reset carries the same codes, with the client still waiting.
         dropUnfinishedResponse(res);
         return;
