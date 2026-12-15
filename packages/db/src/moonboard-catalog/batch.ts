@@ -15,6 +15,7 @@ import {
   type ExistingCatalogClimb,
   type MappedCatalogClimb,
   type MoonBoardCatalogProblem,
+  type MoonBoardCatalogHold,
 } from './catalog-helpers.js';
 import { recordUnmappedMoonBoardGrade } from './moonboard-helpers.js';
 import {
@@ -128,6 +129,14 @@ export type StageCatalogBatchArgs = {
    */
   variantFacts?: CatalogVariantFacts;
   onWarning?: (message: string) => void;
+  /** Normalize holds before matching a daily capture against stored rows. */
+  parseHolds?: (problem: MoonBoardCatalogProblem) => MoonBoardCatalogHold[] | null;
+  /** Verified direct ownership for collisions caused solely by repeated moves. */
+  repeatedOwners?: ReadonlyMap<number, string>;
+  /** A daily run needs every owner, including the losers of same-holds folds. */
+  onResolved?: (problem: MoonBoardCatalogProblem, uuid: string, mapped: MappedCatalogClimb, accepted: boolean) => void;
+  onWithdrawn?: (problem: MoonBoardCatalogProblem, owned: string[]) => void;
+  onConflict?: (problem: MoonBoardCatalogProblem, kind: 'ambiguous' | 'drifted' | 'hijacked') => void;
 };
 
 /** How many withdrawn problems to keep for the run log. Enough to eyeball, not enough to drown it. */
@@ -195,6 +204,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
         existingClimbUuids,
         canonicalByAlias: withdrawnAliasView,
       });
+      args.onWithdrawn?.(problem, climbUuids);
       if (climbUuids.length > 0) {
         counters.withdrawnWithClimbs++;
         for (const uuid of climbUuids) {
@@ -207,7 +217,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
       continue;
     }
 
-    const mapped = catalogProblemToClimbs(problem, layoutId);
+    const mapped = catalogProblemToClimbs(problem, layoutId, args.parseHolds);
     if (!mapped) {
       counters.skippedProblems++;
       continue;
@@ -217,7 +227,10 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
         recordUnmappedMoonBoardGrade(unmappedGrades, stat.sourceGrade);
       }
     }
-    const resolved = resolveCatalogClimbUuid(mapped, existingIndex);
+    const repeatedOwner = args.repeatedOwners?.get(problem.id);
+    const resolved = repeatedOwner
+      ? { uuid: repeatedOwner, matched: true, ambiguous: false }
+      : resolveCatalogClimbUuid(mapped, existingIndex);
 
     // Multiple DISTINCT listed rows share this problem's holds. Two causes:
     //   1. The moonboard_angle_dedup_backfill migration (#3849) hasn't run against this
@@ -233,6 +246,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
     // listed rows and point a legacy alias at whichever row the name
     // tie-break happened to land on. Loud skip, not a silent guess.
     if (resolved.ambiguous) {
+      args.onConflict?.(problem, 'ambiguous');
       counters.skippedAmbiguous++;
       warn(
         `   ⚠️  Skipping problem ${problem.id} ("${problem.name}"): multiple listed rows already share its holds ` +
@@ -284,6 +298,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
         existingClimbUuids,
       });
       if (driftedUuids.length > 0) {
+        args.onConflict?.(problem, 'drifted');
         counters.skippedDrifted++;
         warn(
           `   ⚠️  Skipping problem ${problem.id} ("${problem.name}"): its holds no longer match the climb rows it ` +
@@ -307,6 +322,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
         canonicalByAlias,
       });
       if (hijackedUuids.length > 0) {
+        args.onConflict?.(problem, 'hijacked');
         counters.skippedHijacked++;
         warn(
           `   ⚠️  Skipping problem ${problem.id} ("${problem.name}"): its holds match climb ${resolved.uuid}, but the ` +
@@ -366,6 +382,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
       counters.sharedClimbInBatch++;
     }
     const decision = resolveIncumbentReplacement(uuid, mapped, incumbent);
+    args.onResolved?.(problem, uuid, mapped, decision.accept);
     if (!decision.accept) {
       continue;
     }

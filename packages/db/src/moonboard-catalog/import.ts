@@ -3,6 +3,8 @@ import path from 'path';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { describeDatabaseHost } from '../client/config.js';
+import { dailyInputFiles, dailySelection, type DailyCatalogOptions, type DailyCatalogResult } from './daily.js';
+import { writeDailyBoard } from './daily-write.js';
 import { stageCatalogBatch } from './batch.js';
 import { buildExistingIndex, writeCatalogBoard } from './board-writes.js';
 import { HOLDSETUP_TO_LAYOUT, type MoonBoardCatalogFile } from './catalog-helpers.js';
@@ -98,6 +100,8 @@ export type MoonBoardCatalogImportOptions = MoonBoardCatalogDatabase & {
   dryRun: boolean;
   /** Import only the board file whose `holdsetup` matches. */
   holdsetup?: number;
+  /** Compare one complete setup with its last verified capture. */
+  daily?: DailyCatalogOptions;
   /**
    * Write method variants' aliases to their listed twin (variants.ts). Only a
    * full import sets it. Without it a variant is still kept off its twin.
@@ -130,6 +134,8 @@ export type MoonBoardCatalogImportResult = {
    * Pass them to backfillMoonBoardRequiredSetIds as `climbUuids`.
    */
   insertedClimbUuids: string[];
+  /** Actual daily writes and retry-safe verification targets. The regular report counts full input. */
+  daily?: DailyCatalogResult;
 };
 
 /** Opens the run's one connection, logging the target first exactly as the CLI always has. */
@@ -177,6 +183,7 @@ export async function runMoonBoardCatalogImport(
   const boards: CatalogBoardRunReport[] = [];
   const totals = zeroCatalogRunCounters();
   const insertedClimbUuids: string[] = [];
+  let dailyResult: DailyCatalogResult | undefined;
   let runError: string | undefined;
   let failedFile: string | undefined;
   let outcome: MoonBoardCatalogImportOutcome = 'completed';
@@ -204,7 +211,7 @@ export async function runMoonBoardCatalogImport(
         report = buildReport();
       }
     }
-    return { report, outcome, insertedClimbUuids };
+    return { report, outcome, insertedClimbUuids, ...(dailyResult ? { daily: dailyResult } : {}) };
   };
 
   // Validated and prepared before anything else touches the catalog directory
@@ -284,6 +291,12 @@ export async function runMoonBoardCatalogImport(
   // finish() always runs afterward.
   let client: postgres.Sql | undefined;
   try {
+    if (options.daily !== undefined) {
+      if (!onlyHoldsetup || !Object.hasOwn(HOLDSETUP_TO_LAYOUT, onlyHoldsetup)) {
+        throw new Error('Unknown daily holdsetup');
+      }
+      files = dailyInputFiles(options.daily, onlyHoldsetup, dryRun, catalogDir, files);
+    }
     client = openConnection(options, logger);
     const db = drizzle(client);
 
@@ -296,7 +309,12 @@ export async function runMoonBoardCatalogImport(
       const lockBackendPid = lockResult.backendPid;
 
       try {
-        const existing = await buildExistingIndex(client, db, logger);
+        const existing = await buildExistingIndex(
+          client,
+          db,
+          logger,
+          options.daily && onlyHoldsetup ? HOLDSETUP_TO_LAYOUT[onlyHoldsetup] : undefined,
+        );
 
         // Read once: the variant rule only looks at rows that existed before this run.
         const variantFacts = await loadCatalogVariantFacts(db, existing.canonicalByAlias, {
@@ -315,6 +333,9 @@ export async function runMoonBoardCatalogImport(
           const raw = fs.readFileSync(path.join(catalogDir, file), 'utf-8');
           const dump: MoonBoardCatalogFile = JSON.parse(raw);
           const layoutId = HOLDSETUP_TO_LAYOUT[dump.holdsetup];
+          if (options.daily && dump.holdsetup !== onlyHoldsetup) {
+            throw new Error('Daily setup changed');
+          }
           if (!layoutId) {
             logger.warn(`⚠️  ${file}: unknown holdsetup ${dump.holdsetup}, skipping`);
             failedFile = undefined; // a skip, not a failure
@@ -342,7 +363,9 @@ export async function runMoonBoardCatalogImport(
             `\n📖 ${file} — holdsetup ${dump.holdsetup} → layout ${layoutId}, ${dump.problems.length} problems`,
           );
 
+          const selection = options.daily && dailySelection(options.daily, file, raw, dump, existing);
           const staging = stageCatalogBatch({
+            ...selection?.observe,
             problems: dump.problems,
             layoutId,
             existingIndex: existing.index,
@@ -352,6 +375,7 @@ export async function runMoonBoardCatalogImport(
             onWarning: (message) => logger.error(message),
           });
           logStagedBoard(logger, staging);
+          const dailyBoard = selection?.select(staging);
 
           // Counted inside the transaction, read after it. On a dry run the
           // transaction is rolled back but this keeps its value, which is the
@@ -378,7 +402,12 @@ export async function runMoonBoardCatalogImport(
                 throw new Error(`Run lock lost inside the board transaction for ${file}: ${txLockCheck.reason}`);
               }
 
-              unlistedThisFile = await writeCatalogBoard(tx, staging);
+              if (dailyBoard) {
+                dailyResult = await writeDailyBoard(tx, dailyBoard, layoutId, options.daily?.expectedDigest);
+                unlistedThisFile = dailyResult.written.unlisted;
+              } else {
+                unlistedThisFile = await writeCatalogBoard(tx, staging);
+              }
 
               if (dryRun) {
                 throw DRY_RUN_ROLLBACK;
@@ -416,7 +445,7 @@ export async function runMoonBoardCatalogImport(
           boards.push({ holdsetup: dump.holdsetup, layoutId, file, ...boardCounters });
           // New = not among the catalog climbs indexed before the run. Catalog
           // uuids are namespace-derived, so they never collide with a user climb.
-          for (const climb of climbs) {
+          for (const climb of dailyBoard?.staging.climbs ?? climbs) {
             if (!existing.climbUuids.has(climb.uuid)) {
               insertedClimbUuids.push(climb.uuid);
             }

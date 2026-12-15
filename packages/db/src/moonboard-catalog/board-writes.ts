@@ -6,6 +6,7 @@ import { blendedQualityAverageSql } from '../queries/climb-stats/quality-blend.j
 import { mergeCatalogCharacteristicsSql } from '../queries/climbs/catalog-characteristics.js';
 import { boardClimbAliases, boardClimbHolds, boardClimbStats, boardClimbs } from '../schema/boards/unified.js';
 import type { CatalogBatchStaging } from './batch.js';
+import type { DailyCatalogResult } from './daily.js';
 import { buildExistingCatalogMatchIndex, catalogAliasConflictUpdate } from './catalog-helpers.js';
 import type { CatalogImportLogger } from './logger.js';
 import { fingerprintFromHolds } from './moonboard-2024-helpers.js';
@@ -28,6 +29,7 @@ const BATCH_SIZE = 2000;
 export type ExistingCatalogIndex = {
   index: ReturnType<typeof buildExistingCatalogMatchIndex>;
   climbUuids: Set<string>;
+  unlistedClimbUuids: Set<string>;
   canonicalByAlias: Map<string, string>;
 };
 
@@ -47,6 +49,7 @@ export async function buildExistingIndex(
   client: postgres.Sql,
   db: CatalogDb,
   logger: CatalogImportLogger,
+  layoutId?: number,
 ): Promise<ExistingCatalogIndex> {
   logger.info('   Building match index from existing MoonBoard climbs...');
   const fingerprintByUuid = new Map<string, string>();
@@ -61,6 +64,14 @@ export async function buildExistingIndex(
     SELECT climb_uuid, hold_id, hold_state
     FROM board_climb_holds
     WHERE board_type = 'moonboard'
+      ${
+        layoutId === undefined
+          ? client``
+          : client`AND climb_uuid IN (
+          SELECT uuid FROM board_climbs
+          WHERE board_type = 'moonboard' AND user_id IS NULL AND layout_id = ${layoutId}
+        )`
+      }
     ORDER BY climb_uuid
   `.cursor(50000);
   for await (const rows of holdCursor) {
@@ -98,7 +109,12 @@ export async function buildExistingIndex(
   const index = buildExistingCatalogMatchIndex(climbRows, fingerprintByUuid, canonicalByAlias);
   fingerprintByUuid.clear();
   logger.info(`   Indexed ${climbRows.length} existing climbs (${index.size} hold groups)`);
-  return { index, climbUuids: new Set(climbRows.map((row) => row.uuid)), canonicalByAlias };
+  return {
+    index,
+    climbUuids: new Set(climbRows.map((row) => row.uuid)),
+    unlistedClimbUuids: new Set(climbRows.filter((row) => !row.isListed).map((row) => row.uuid)),
+    canonicalByAlias,
+  };
 }
 
 /**
@@ -106,7 +122,11 @@ export async function buildExistingIndex(
  * how many climbs it stopped listing. The caller owns the transaction, the
  * lock check that opens it and the dry-run rollback that closes it.
  */
-export async function writeCatalogBoard(tx: CatalogTx, staging: CatalogBatchStaging): Promise<number> {
+export async function writeCatalogBoard(
+  tx: CatalogTx,
+  staging: CatalogBatchStaging,
+  written?: DailyCatalogResult['written'],
+): Promise<number> {
   const {
     climbs: climbRecords,
     stats: statsRecords,
@@ -117,22 +137,30 @@ export async function writeCatalogBoard(tx: CatalogTx, staging: CatalogBatchStag
 
   // Climbs — for matched rows the identity columns are already correct, so
   // refresh only the method-derived fields (characteristics/description).
+  const characteristics = mergeCatalogCharacteristicsSql(
+    boardClimbs.characteristics,
+    sql`excluded.characteristics`,
+    Object.values(CLIMB_CHARACTERISTICS).filter(isMethodCharacteristic),
+  );
   for (let i = 0; i < climbRecords.length; i += BATCH_SIZE) {
-    await tx
+    const result = await tx
       .insert(boardClimbs)
       .values(climbRecords.slice(i, i + BATCH_SIZE))
       .onConflictDoUpdate({
         target: boardClimbs.uuid,
-        setWhere: isNull(boardClimbs.userId),
-        set: {
-          characteristics: mergeCatalogCharacteristicsSql(
-            boardClimbs.characteristics,
-            sql`excluded.characteristics`,
-            Object.values(CLIMB_CHARACTERISTICS).filter(isMethodCharacteristic),
-          ),
-          description: sql`excluded.description`,
-        },
+        setWhere: and(
+          isNull(boardClimbs.userId),
+          written
+            ? sql`
+          (${boardClimbs.characteristics}, ${boardClimbs.description})
+          IS DISTINCT FROM (${characteristics}, excluded.description)`
+            : undefined,
+        ),
+        set: { characteristics, description: sql`excluded.description` },
       });
+    if (written) {
+      written.climbs += result.count;
+    }
   }
 
   // Stats — monotonic merge: take the new grade/benchmark, but never null
@@ -153,48 +181,75 @@ export async function writeCatalogBoard(tx: CatalogTx, staging: CatalogBatchStag
     boardseshQualitySum: sql`${boardClimbStats.boardseshQualitySum}`,
     boardseshQualityCount: sql`${boardClimbStats.boardseshQualityCount}`,
   });
+  const difficulty = sql`coalesce(excluded.display_difficulty, ${boardClimbStats.displayDifficulty})`;
+  const average = sql`coalesce(excluded.difficulty_average, ${boardClimbStats.difficultyAverage})`;
+  const total = sql`${resolvedUpstreamAscensionistCount} + coalesce(${boardClimbStats.boardseshAscensionistCount}, 0)`;
+  const rating = sql`coalesce(excluded.upstream_quality_average, ${boardClimbStats.upstreamQualityAverage})`;
   for (let i = 0; i < statsRecords.length; i += BATCH_SIZE) {
-    await tx
+    const result = await tx
       .insert(boardClimbStats)
       .values(statsRecords.slice(i, i + BATCH_SIZE))
       .onConflictDoUpdate({
         target: [boardClimbStats.boardType, boardClimbStats.climbUuid, boardClimbStats.angle],
+        // Compare the values AFTER preserving local counts and votes. Never
+        // advance upstream_synced_at just because another angle changed.
+        setWhere: written
+          ? sql`
+          (${boardClimbStats.displayDifficulty}, ${boardClimbStats.benchmarkDifficulty}, ${boardClimbStats.difficultyAverage},
+           ${boardClimbStats.upstreamAscensionistCount}, ${boardClimbStats.ascensionistCount},
+           ${boardClimbStats.upstreamQualityAverage}, ${boardClimbStats.qualityAverage}, ${boardClimbStats.qualityNormalized})
+          IS DISTINCT FROM
+          (${difficulty}, excluded.benchmark_difficulty, ${average}, ${resolvedUpstreamAscensionistCount},
+           ${total}, ${rating}, ${blendedQuality}, true)`
+          : undefined,
         // Existing-side refs must be table-qualified — a bare column name is
         // ambiguous between the target row and `excluded` in ON CONFLICT.
         set: {
-          displayDifficulty: sql`coalesce(excluded.display_difficulty, ${boardClimbStats.displayDifficulty})`,
+          displayDifficulty: difficulty,
           benchmarkDifficulty: sql`excluded.benchmark_difficulty`,
-          difficultyAverage: sql`coalesce(excluded.difficulty_average, ${boardClimbStats.difficultyAverage})`,
+          difficultyAverage: average,
           upstreamAscensionistCount: resolvedUpstreamAscensionistCount,
-          ascensionistCount: sql`${resolvedUpstreamAscensionistCount} + coalesce(${boardClimbStats.boardseshAscensionistCount}, 0)`,
+          ascensionistCount: total,
           // Manufacturer average lands in upstream_quality_average; quality_average
           // is the blend of it and Boardsesh's own votes.
-          upstreamQualityAverage: sql`coalesce(excluded.upstream_quality_average, ${boardClimbStats.upstreamQualityAverage})`,
+          upstreamQualityAverage: rating,
           qualityAverage: blendedQuality,
           qualityNormalized: sql`true`,
           upstreamSyncedAt: sql`excluded.upstream_synced_at`,
         },
       });
+    if (written) {
+      written.stats += result.count;
+    }
   }
 
   for (let i = 0; i < holdsRecords.length; i += BATCH_SIZE) {
-    await tx
+    const result = await tx
       .insert(boardClimbHolds)
       .values(holdsRecords.slice(i, i + BATCH_SIZE))
       .onConflictDoNothing();
+    if (written) {
+      written.holds += result.count;
+    }
   }
 
   // Self-aliases so resolveCanonicalClimbUuid always hits, plus id-based
   // aliases (moonboard:{id}:{angle} → canonical) so problem-id lookups from
   // the logbook importer resolve merged/legacy climbs.
   for (let i = 0; i < aliasRecords.length; i += BATCH_SIZE) {
-    await tx
+    const result = await tx
       .insert(boardClimbAliases)
       .values(aliasRecords.slice(i, i + BATCH_SIZE))
       .onConflictDoUpdate({
         target: [boardClimbAliases.boardType, boardClimbAliases.aliasUuid],
+        setWhere: written
+          ? sql`${boardClimbAliases.canonicalUuid} IS DISTINCT FROM excluded.canonical_uuid`
+          : undefined,
         set: catalogAliasConflictUpdate(),
       });
+    if (written) {
+      written.aliases += result.count;
+    }
   }
 
   // Stop listing climbs whose problem upstream has withdrawn. Rows,
