@@ -246,7 +246,7 @@ describe('describeLogbookDay', () => {
 });
 
 describe('parseTickTimeLocal parity', () => {
-  // day-rows deliberately inlines the naive-UTC parse instead of depending on
+  // tick-fields deliberately inlines the naive-UTC parse instead of depending on
   // @boardsesh/profile-stats (dep-weight); this pins the two implementations
   // together so a change to the canonical helper can't silently diverge the
   // logbook's day buckets.
