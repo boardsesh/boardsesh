@@ -80,12 +80,25 @@ describe('profileBenchmarks on a private account', () => {
     expect(result.overall).toEqual({ done: 2, total: 5 });
   });
 
+  it.each([
+    ['its owner', owner, 5],
+    ['an accepted follower', approved, 4],
+    ['a stranger with a pending request', stranger, 2],
+    ['an anonymous reader', null, 2],
+  ])('counts the period across every board from the sends %s may see', async (_label, viewer, firstSends) => {
+    const result = await profileBenchmarksFor(owner, { month: '2026-01' }, viewer);
+    expect(result.period?.firstSends).toBe(firstSends);
+    expect(result.period?.examples).toHaveLength(Math.min(firstSends, 3));
+  });
+
   it('answers with no setup, not an error, when nothing is public', async () => {
     await db
       .delete(schema.contentPrivacy)
       .where(and(eq(schema.contentPrivacy.ownerId, owner), eq(schema.contentPrivacy.audience, 'public')));
     const result = await profileBenchmarksFor(owner, KILTER, stranger);
     expect(result).toMatchObject({ setup: null, setups: [], grades: [], overall: { done: 0, total: 0 }, period: null });
+    const withMonth = await profileBenchmarksFor(owner, { month: '2026-01' }, stranger);
+    expect(withMonth).toMatchObject({ setup: null, period: { firstSends: 0, examples: [], completedGrades: [] } });
   });
 });
 
