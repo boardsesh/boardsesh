@@ -437,7 +437,6 @@
         "boardA11y": "{{board}} : {{sends}}",
         "topClimbsTitle": "Meilleures croix de {{year}}",
         "promoTitle": "Ton {{year}} sur le mur",
-        "promoBody": "{{sends}} en {{days}}, mois par mois.",
         "promoAction": "Revois ton année",
         "thinTitle": "Ton {{year}} paraît mince ici",
         "emptyTitle": "Ton {{year}} n'est pas encore là",

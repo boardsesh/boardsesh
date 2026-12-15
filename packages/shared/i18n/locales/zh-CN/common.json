@@ -513,7 +513,8 @@
           "climbingNow": "正在攀爬",
           "beta": "最新 Beta",
           "feed": "动态",
-          "logbookImport": "你的攀爬记录导入"
+          "logbookImport": "你的攀爬记录导入",
+          "yearRecap": "你的年度回顾"
         },
         "descriptions": {
           "week": "攀爬活动、完攀与连续周数",
@@ -525,7 +526,8 @@
           "climbingNow": "可以加入的进行中活动",
           "beta": "你的训练板上的最新 Beta 视频",
           "feed": "岩友的攀爬活动和新线路，始终排在最后。",
-          "logbookImport": "攀爬记录复制期间及导入完成后显示"
+          "logbookImport": "攀爬记录复制期间及导入完成后显示",
+          "yearRecap": "当年完攀 10 次及以上时，在 12 月和 1 月显示"
         },
         "presets": {
           "default": "默认",
