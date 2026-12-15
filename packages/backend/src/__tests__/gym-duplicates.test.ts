@@ -5,6 +5,8 @@ import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
 import { lockFixedSystemOwnerTransaction } from '@boardsesh/db/fixed-system-owner-order';
 import { socialGymDuplicateQueries, socialGymDuplicateMutations } from '../graphql/resolvers/social/gym-duplicates';
+import { resolveCanonicalGymBySlug } from '../graphql/resolvers/social/gyms';
+import { inspectGymDuplicates, mergeAdminGyms, repairGymCanonicalSlug } from '../mcp/gyms/admin-domain';
 
 /**
  * Real-DB coverage for the /admin/gym-duplicates review queue: the admin gate,
@@ -48,8 +50,8 @@ const insertAdminRole = (userId: string) =>
 const insertGym = async (opts: {
   ownerId: string;
   name: string;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
   createdAt?: string;
   uuid?: string;
 }): Promise<{ id: number; uuid: string }> => {
@@ -194,6 +196,19 @@ describe('admin gate', () => {
 });
 
 describe('duplicateGymClusters', () => {
+  it('keeps listings without a complete pin out of distance-based matching', async () => {
+    for (const coordinates of [
+      { latitude: 0, longitude: 0 },
+      { latitude: null, longitude: 0 },
+      { latitude: 0, longitude: null },
+      { latitude: null, longitude: null },
+    ]) {
+      await insertGym({ ownerId: GYM_OWNER, name: 'Same name', ...coordinates });
+    }
+    const result = await socialGymDuplicateQueries.duplicateGymClusters(null, { input: {} }, authCtx(ADMIN));
+    expect(result.totalCount).toBe(0);
+  });
+
   it('tiers a tight cluster A and a drifted cluster B, and prefers a user-owned survivor', async () => {
     // Tier A: two "Alpha Gym" rows ~11 m apart. The system-owned row is more
     // complete (a board), but the user-owned row must still be pre-selected.
@@ -261,6 +276,51 @@ describe('duplicateGymClusters', () => {
 });
 
 describe('mergeGyms', () => {
+  it('merges an unlocated listing by UUID and promotes its slug without changing the chosen gym or board owner', async () => {
+    const canonical = await insertGym({ ownerId: GYM_OWNER, name: 'Board Room', latitude: 47, longitude: 8 });
+    const duplicate = await insertGym({ ownerId: PLAIN_USER, name: 'Boardroom', latitude: null, longitude: null });
+    await insertBoard(duplicate.id, PLAIN_USER);
+    const admin = authCtx(ADMIN);
+    const inspect = () => inspectGymDuplicates([canonical.uuid, duplicate.uuid], admin);
+    const before = await inspect();
+    expect(before.distances[0]?.meters).toBeNull();
+    await mergeAdminGyms(
+      {
+        canonicalGymUuid: canonical.uuid,
+        duplicateGymUuids: [duplicate.uuid],
+        expectedStates: before.gyms.map(({ gymUuid, stateHash }) => ({ gymUuid, stateHash })),
+        allowSystemCanonicalOverride: false,
+        reason: 'Staff confirmed a climber created this listing before the gym opened.',
+      },
+      admin,
+    );
+    const { gyms } = await inspect();
+    const survivor = gyms.find((gym) => gym.gymUuid === canonical.uuid)!;
+    const alias = gyms.find((gym) => gym.gymUuid === duplicate.uuid)!;
+    expect(survivor.boards).toMatchObject([{ ownerId: PLAIN_USER }]);
+    expect(alias).toMatchObject({ mergedIntoGymUuid: canonical.uuid, latitude: null, longitude: null });
+    await repairGymCanonicalSlug(
+      {
+        gymUuid: canonical.uuid,
+        aliasGymUuid: duplicate.uuid,
+        slug: alias.slug!,
+        expectedStateHash: survivor.stateHash,
+        expectedAliasStateHash: alias.stateHash,
+        reason: 'The gym confirmed its original public URL.',
+      },
+      admin,
+    );
+    for (const slug of [survivor.slug!, alias.slug!]) {
+      expect(await resolveCanonicalGymBySlug(slug)).toMatchObject({
+        uuid: canonical.uuid,
+        ownerId: GYM_OWNER,
+        slug: alias.slug,
+        latitude: 47,
+        longitude: 8,
+      });
+    }
+  });
+
   it('re-points a duplicate, suffixes a colliding kiosk slug, resolves the claim conflict, and audits it', async () => {
     const canonical = await insertGym({
       ownerId: GYM_OWNER,
