@@ -1,5 +1,5 @@
-import { memo, useCallback, useMemo, useRef } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import {
   benchmarkSetupLabel,
   isSameBenchmarkSetup,
@@ -12,6 +12,7 @@ import { EmptyState } from '../../EmptyState';
 import { Text } from '../../Text';
 import { BenchmarkGradeList } from '../benchmarks/BenchmarkGradeList';
 import { useBenchmarkText } from '../benchmarks/use-benchmark-text';
+import { heroStatsStack } from '../hero-layout';
 import { ProfileCard } from '../ProfileCard';
 import { ProfileSummaryView, type ProfileSummarySection } from '../ProfileSummaryView';
 import { useProfileFormat } from '../use-profile-format';
@@ -57,6 +58,10 @@ const SetupPicker = memo(function SetupPicker({
       })),
     [model.setups, model.setup],
   );
+  // The capsule ends inside the row and cuts a long label at large text sizes rather than running
+  // off the screen; the open menu and VoiceOver still name the whole setup.
+  const [rowWidth, setRowWidth] = useState<number>();
+  const handleLayout = useCallback((event: LayoutChangeEvent) => setRowWidth(event.nativeEvent.layout.width), []);
   if (model.setups.length < 2) {
     return (
       <Text variant="footnote" tone="secondary" style={styles.caption}>
@@ -65,9 +70,10 @@ const SetupPicker = memo(function SetupPicker({
     );
   }
   return (
-    <View style={styles.picker} testID="profile-benchmarks-setup-picker">
+    <View style={styles.picker} onLayout={handleLayout} testID="profile-benchmarks-setup-picker">
       <AppMenu
         label={current}
+        maxWidth={rowWidth === undefined ? undefined : rowWidth - PICKER_INSET * 2}
         accessibilityLabel={t('mobile.profileSummary.benchmarks.setupA11y', { setup: current })}
         actions={actions}
         onSelectIndex={handleSelect}
@@ -91,6 +97,11 @@ export const BenchmarksDetailView = memo(function BenchmarksDetailView({
 }: BenchmarksDetailViewProps) {
   const { t } = useProfileFormat();
   const text = useBenchmarkText(model);
+  // The picker above names the setup, so the card says only the counts. At the text sizes where the
+  // grades stack, the picker's capsule cuts the setup's name, so the card names it again.
+  const { fontScale } = useWindowDimensions();
+  const pickerCutsSetup = (model?.setups.length ?? 0) > 1 && heroStatsStack(fontScale);
+  const subline = pickerCutsSetup ? text?.subline : (text?.overall ?? undefined);
   const sections = useMemo<ProfileSummarySection[]>(
     () =>
       model && text
@@ -102,8 +113,8 @@ export const BenchmarksDetailView = memo(function BenchmarksDetailView({
               node: (
                 <ProfileCard
                   headline={text.headline}
-                  subline={text.subline}
-                  summaryAccessibilityLabel={`${text.headline}. ${text.subline}`}
+                  subline={subline}
+                  summaryAccessibilityLabel={subline ? `${text.headline}. ${subline}` : text.headline}
                 >
                   <BenchmarkGradeList rows={model.rows} />
                 </ProfileCard>
@@ -111,7 +122,7 @@ export const BenchmarksDetailView = memo(function BenchmarksDetailView({
             },
           ]
         : [],
-    [model, text, stale],
+    [model, text, subline, stale],
   );
   const hero = useMemo(
     () => (model ? <SetupPicker model={model} onSelect={onSelectSetup} /> : null),
@@ -143,8 +154,10 @@ export const BenchmarksDetailView = memo(function BenchmarksDetailView({
   );
 });
 
+const PICKER_INSET = spacing[4];
+
 const styles = StyleSheet.create({
   caption: { paddingHorizontal: spacing[4], paddingTop: spacing[2], paddingBottom: spacing[3] },
-  picker: { flexDirection: 'row', paddingHorizontal: spacing[4], paddingTop: spacing[2], paddingBottom: spacing[3] },
+  picker: { flexDirection: 'row', paddingHorizontal: PICKER_INSET, paddingTop: spacing[2], paddingBottom: spacing[3] },
   empty: { paddingTop: spacing[2] },
 });

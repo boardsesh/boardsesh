@@ -471,7 +471,7 @@
         "completeVerified": "Every {{grade}} Verified climb sent",
         "overallBenchmark": "{{done}} of {{total}} benchmarks",
         "overallVerified": "{{done}} of {{total}} Verified climbs",
-        "subline": "{{overall}} · {{setup}}",
+        "subline": "{{overall}}\n{{setup}}",
         "fraction": "{{done}}/{{total}}",
         "rowA11y": "{{grade}}: {{done}} of {{total}}",
         "rowA11yComplete": "{{grade}}: {{done}} of {{total}}, complete",

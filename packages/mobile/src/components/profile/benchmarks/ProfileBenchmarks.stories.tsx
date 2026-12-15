@@ -37,7 +37,7 @@ function StoryShelf({ data }: { data: ProfileBenchmarksData }) {
 function CardStates() {
   return (
     <StoryPage ground="plain">
-      <StoryPageLabel>Closest: 23 of 31 V4, V3 and below done, December scope</StoryPageLabel>
+      <StoryPageLabel>Closest: 23 of 31 V4, V3+ and below done, December scope</StoryPageLabel>
       <StoryCard data={BENCHMARKS_CLOSEST} allTimeCaption />
       <StoryPageLabel>One grade complete, nothing else started (Tension)</StoryPageLabel>
       <StoryCard data={BENCHMARKS_ONE_COMPLETE} />

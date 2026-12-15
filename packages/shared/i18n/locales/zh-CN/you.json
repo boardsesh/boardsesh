@@ -471,7 +471,7 @@
         "completeVerified": "{{grade}} 已认证线路已全部完攀",
         "overallBenchmark": "Benchmark 已完攀 {{done}}/{{total}} 条",
         "overallVerified": "已认证线路已完攀 {{done}}/{{total}} 条",
-        "subline": "{{overall}} · {{setup}}",
+        "subline": "{{overall}}\n{{setup}}",
         "fraction": "{{done}}/{{total}}",
         "rowA11y": "{{grade}}：{{done}}/{{total}}",
         "rowA11yComplete": "{{grade}}：{{done}}/{{total}}，已完成",

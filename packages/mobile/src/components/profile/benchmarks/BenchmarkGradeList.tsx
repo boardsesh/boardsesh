@@ -1,8 +1,9 @@
 import { DEFAULT_GRADE_COLOR, getGradeColor } from '@boardsesh/board-constants/grade-colors';
 import { memo } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { BenchmarkGradeItem } from '../../../lib/profile-benchmarks/benchmark-model';
 import { useTheme } from '../../../providers/theme-provider';
+import { textFontScale } from '../../../theme/dynamic-type';
 import { borderRadius, spacing } from '../../../theme/tokens';
 import { Icon } from '../../Icon';
 import { Text } from '../../Text';
@@ -21,6 +22,8 @@ const GRADE_COLUMN_MIN = 40;
 // "23/31" at the default size; it grows the same way.
 const COUNT_COLUMN_MIN = 44;
 const CHECK_SIZE = 18;
+// Icon's own cap: the check stops growing at 1.5 times, as every Icon does by default.
+const CHECK_MAX_SCALE = 1.5;
 
 /**
  * Done out of total per grade: the grade in its own column that grows to the widest label, a bar of
@@ -35,6 +38,9 @@ export const BenchmarkGradeList = memo(function BenchmarkGradeList({ rows }: Ben
   const stacked = heroStatsStack(fontScale);
   const labelColumn = useSharedColumnWidth(rows, GRADE_COLUMN_MIN);
   const countColumn = useSharedColumnWidth(rows, COUNT_COLUMN_MIN);
+  // The check grows with the count beside it, so its slot does too: an empty slot on an unfinished
+  // grade keeps every count lined up, and a grown check never runs into its count.
+  const checkWidth = CHECK_SIZE * Math.min(textFontScale('subheadline', fontScale, Platform.OS), CHECK_MAX_SCALE);
   return (
     <View style={styles.list}>
       {rows.map((row) => {
@@ -72,7 +78,7 @@ export const BenchmarkGradeList = memo(function BenchmarkGradeList({ rows }: Ben
               <Text variant="subheadline" tone="secondary" numeric>
                 {t('mobile.profileSummary.benchmarks.fraction', { done: row.done, total: row.total })}
               </Text>
-              <View style={styles.check}>
+              <View style={[styles.check, { width: checkWidth }]}>
                 {row.complete ? (
                   <Icon name="tick.fill" size={CHECK_SIZE} color={systemColors.label} textVariant="subheadline" />
                 ) : null}
@@ -122,5 +128,5 @@ const styles = StyleSheet.create({
   fill: { height: BAR_HEIGHT },
   countColumn: { flexDirection: 'row', justifyContent: 'flex-end', flexShrink: 0 },
   counts: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
-  check: { width: CHECK_SIZE, alignItems: 'center' },
+  check: { alignItems: 'center' },
 });

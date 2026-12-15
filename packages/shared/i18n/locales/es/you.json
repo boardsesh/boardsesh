@@ -471,7 +471,7 @@
         "completeVerified": "Todos los bloques verificados de {{grade}} encadenados",
         "overallBenchmark": "{{done}} de {{total}} bloques benchmark",
         "overallVerified": "{{done}} de {{total}} bloques verificados",
-        "subline": "{{overall}} · {{setup}}",
+        "subline": "{{overall}}\n{{setup}}",
         "fraction": "{{done}}/{{total}}",
         "rowA11y": "{{grade}}: {{done}} de {{total}}",
         "rowA11yComplete": "{{grade}}: {{done}} de {{total}}, completo",

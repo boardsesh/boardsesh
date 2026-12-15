@@ -471,7 +471,7 @@
         "completeVerified": "Alle verifizierten {{grade}}-Boulder getoppt",
         "overallBenchmark": "{{done}} von {{total}} Benchmark-Bouldern",
         "overallVerified": "{{done}} von {{total}} verifizierten Bouldern",
-        "subline": "{{overall}} · {{setup}}",
+        "subline": "{{overall}}\n{{setup}}",
         "fraction": "{{done}}/{{total}}",
         "rowA11y": "{{grade}}: {{done}} von {{total}}",
         "rowA11yComplete": "{{grade}}: {{done}} von {{total}}, abgeschlossen",

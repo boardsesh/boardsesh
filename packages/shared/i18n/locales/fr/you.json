@@ -471,7 +471,7 @@
         "completeVerified": "Tous les blocs vérifiés {{grade}} enchaînés",
         "overallBenchmark": "{{done}} sur {{total}} blocs benchmark",
         "overallVerified": "{{done}} sur {{total}} blocs vérifiés",
-        "subline": "{{overall}} · {{setup}}",
+        "subline": "{{overall}}\n{{setup}}",
         "fraction": "{{done}}/{{total}}",
         "rowA11y": "{{grade}} : {{done}} sur {{total}}",
         "rowA11yComplete": "{{grade}} : {{done}} sur {{total}}, terminé",

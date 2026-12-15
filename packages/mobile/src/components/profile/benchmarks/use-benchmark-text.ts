@@ -40,8 +40,10 @@ export function benchmarkTermOfBoard(boardType: string | null): BenchmarkTerm {
 export type BenchmarkText = {
   title: string;
   headline: string;
-  /** The overall count and the setup it is for, "71 of 420 benchmarks · Kilter Original · 40°". */
+  /** The overall count, then the setup it is for on its own line: "71 of 420 benchmarks", "Kilter Original · 40°". */
   subline: string;
+  /** The overall count alone, or null when it is the headline: the detail screen's sub-line, where the picker names the setup. */
+  overall: string | null;
   setupLabel: string;
 };
 
@@ -79,11 +81,12 @@ export function useBenchmarkText(model: BenchmarkModel | null): BenchmarkText | 
     const setupLabel = benchmarkSetupLabel(model.setup);
     // With no grade to name, the overall count is the headline and the setup alone the sub-line.
     return shape.kind === 'overall'
-      ? { title, headline: overallText, subline: setupLabel, setupLabel }
+      ? { title, headline: overallText, subline: setupLabel, overall: null, setupLabel }
       : {
           title,
           headline,
           subline: t('mobile.profileSummary.benchmarks.subline', { overall: overallText, setup: setupLabel }),
+          overall: overallText,
           setupLabel,
         };
   }, [model, t, title]);

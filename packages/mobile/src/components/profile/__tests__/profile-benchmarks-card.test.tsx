@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // The Benchmarks card: the board's own word for the title, the closest grade in words, "All time"
 // over a month or year, and a check (not a colour) on each complete grade.
+import { formatGradeByDifficultyId } from '@boardsesh/play-view';
 import { cleanup, render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -21,6 +22,7 @@ vi.mock('react-native', () => ({
       { 'data-testid': testID, 'aria-label': accessibilityLabel, 'aria-busy': accessibilityState?.busy },
       children,
     ),
+  Platform: { OS: 'ios' },
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
   useWindowDimensions: () => windowSize,
 }));
@@ -73,8 +75,8 @@ import { benchmarkModelOf } from '../../../lib/profile-benchmarks/benchmark-mode
 import { ProfileBenchmarksCard } from '../benchmarks/ProfileBenchmarksCard';
 import { ProfileBenchmarksShelfView } from '../benchmarks/ProfileBenchmarksShelf';
 
-const V_GRADE: Record<number, string> = { 15: 'V2', 16: 'V3', 17: 'V3', 18: 'V4', 19: 'V4', 20: 'V5', 21: 'V5' };
-const vGrade = (difficulty: number) => V_GRADE[difficulty] ?? (difficulty < 15 ? 'V1' : `V${difficulty - 16}`);
+const vGrade = (difficulty: number, boardType: string) =>
+  formatGradeByDifficultyId(difficulty, 'v-grade', boardType) ?? String(difficulty);
 const noop = () => {};
 
 function modelOf(data: typeof BENCHMARKS_CLOSEST) {
@@ -98,7 +100,7 @@ describe('ProfileBenchmarksCard', () => {
       'benchmarks.headlineVerified{"done":23,"total":31,"grade":"V4"}',
     );
     const subline = container.querySelector('p')?.textContent ?? '';
-    expect(subline).toContain('benchmarks.overallVerified{\\"done\\":115,\\"total\\":247}');
+    expect(subline).toContain('benchmarks.overallVerified{\\"done\\":124,\\"total\\":267}');
     expect(subline).toContain('Kilter Original · 40°');
     expect(container.querySelector('small')).toBeNull();
     expect(container.querySelector('button')?.textContent).toBe('mobile.profileSummary.seeAll');
@@ -121,7 +123,7 @@ describe('ProfileBenchmarksCard', () => {
     windowSize.fontScale = fontScale;
     const { getByTestId } = render(<ProfileBenchmarksCard model={modelOf(BENCHMARKS_CLOSEST)} />);
     const complete = getByTestId('profile-benchmark-row-16');
-    expect(complete.getAttribute('aria-label')).toBe('benchmarks.rowA11yComplete{"grade":"V3","done":28,"total":28}');
+    expect(complete.getAttribute('aria-label')).toBe('benchmarks.rowA11yComplete{"grade":"V3","done":14,"total":14}');
     expect(complete.querySelector('[data-icon="tick.fill"]')).not.toBeNull();
     const open = getByTestId('profile-benchmark-row-18');
     expect(open.getAttribute('aria-label')).toBe('benchmarks.rowA11y{"grade":"V4","done":23,"total":31}');
