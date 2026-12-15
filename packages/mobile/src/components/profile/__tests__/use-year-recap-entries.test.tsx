@@ -11,6 +11,7 @@ const fake = vi.hoisted(() => ({
   pushed: [] as unknown[],
   cardYearRecap: null as unknown,
   cardAsked: [] as Array<{ scope: unknown; enabled: boolean }>,
+  cardLoading: false,
   flagOn: true,
   credentials: [] as Array<{ boardType: string }> | undefined,
   credentialsAsked: [] as boolean[],
@@ -27,8 +28,9 @@ vi.mock('../../../lib/profile-summary/use-profile-summary', () => ({
   useProfileSummary: ({ scope, enabled }: { scope: unknown; enabled: boolean }) => {
     fake.cardAsked.push({ scope, enabled });
     return {
-      summary: enabled ? { yearRecap: fake.cardYearRecap } : null,
-      isCurrent: enabled,
+      summary: enabled && !fake.cardLoading ? { yearRecap: fake.cardYearRecap } : null,
+      isCurrent: enabled && !fake.cardLoading,
+      query: { isLoading: enabled && fake.cardLoading },
     };
   },
 }));
@@ -86,6 +88,7 @@ beforeEach(() => {
     pushed: [],
     cardYearRecap: READY,
     cardAsked: [],
+    cardLoading: false,
     flagOn: true,
     credentials: [],
     credentialsAsked: [],
@@ -127,6 +130,19 @@ describe('the year card', () => {
     expect(result.current.promo).toBeNull();
     expect(entries({ userId: 'climber-2' }).result.current.promo).not.toBeNull();
     expect(entries({ today: '2027-12-02' }).result.current.promo).not.toBeNull();
+  });
+
+  it("stands the Profile's import card down while its year loads or is thin, never for a full year", () => {
+    expect(entries().result.current.importCardStandsDown).toBe(false);
+
+    fake.cardLoading = true;
+    expect(entries().result.current.importCardStandsDown).toBe(true);
+
+    fake.cardLoading = false;
+    fake.cardYearRecap = THIN;
+    expect(entries().result.current.importCardStandsDown).toBe(true);
+    // Outside December and January there is no year card to wait for.
+    expect(entries({ today: '2026-06-15' }).result.current.importCardStandsDown).toBe(false);
   });
 
   it('opens the year story', () => {

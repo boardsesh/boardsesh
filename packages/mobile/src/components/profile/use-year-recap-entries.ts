@@ -32,6 +32,12 @@ export type YearRecapEntries = {
   promo: YearRecapPromo | null;
   /** The board a thin year on screen offers the logbook import on, for the hero's link; null for none. */
   importBoard: string | null;
+  /**
+   * The year card offers the logbook import, or may be about to (its year is still loading, or
+   * is thin): the Profile's own import card stands down, so only one invitation shows and its
+   * `Import Hint` `shown` is not sent for a card nobody saw.
+   */
+  importCardStandsDown: boolean;
   onPlayYear: (year: number) => void;
   /** Opens the logbook import on the board the thin year offers. */
   onImport: () => void;
@@ -63,6 +69,8 @@ export function useYearRecapEntries({
   const cardScope = useMemo(() => everyBoardYearScope(cardYear ?? currentYear, currentYear), [cardYear, currentYear]);
   const card = useProfileSummary({ userId, scope: cardScope, mode: 'self', enabled: cardOpen });
   const cardResult = cardOpen && card.isCurrent ? (card.summary?.yearRecap ?? null) : null;
+  // Only the first load holds the import card back: a year that fails or waits offline does not.
+  const cardLoading = cardOpen && cardResult === null && card.query.isLoading;
 
   const heroThin = isSelf && summary?.yearRecap?.status === 'belowThreshold';
   const cardThin = cardResult?.status === 'belowThreshold';
@@ -97,6 +105,7 @@ export function useYearRecapEntries({
   return {
     promo,
     importBoard: heroThin ? importBoard : null,
+    importCardStandsDown: cardLoading || cardThin,
     onPlayYear,
     onImport,
     onDismissPromo,

@@ -31,6 +31,7 @@ const screen = vi.hoisted(() => ({
   yearRecap: {
     promo: null,
     importBoard: null,
+    importCardStandsDown: false,
     onPlayYear: (year: number) => screen.pushed.push(`year:${year}`),
     onImport: () => screen.pushed.push('import'),
     onDismissPromo: () => {},
@@ -413,6 +414,20 @@ describe('ProfileScreen', () => {
     expect(readyContent().importHint).toBeNull();
     expect(screen.auroraAsked).toBe(0);
     expect(screen.tracked.filter(([name]) => name === 'Import Hint')).toEqual([]);
+  });
+
+  it('shows no import card and sends no Import Hint while the thin year card offers the import', async () => {
+    screen.yearRecap.importCardStandsDown = true;
+    try {
+      server.imported = false;
+      renderScreen();
+      await waitFor(() => expect(screen.auroraAsked).toBe(1));
+      await waitFor(() => expect(lastBody().kind).toBe('ready'));
+      expect(readyContent().importHint).toBeNull();
+      expect(screen.tracked.filter(([name]) => name === 'Import Hint')).toEqual([]);
+    } finally {
+      screen.yearRecap.importCardStandsDown = false;
+    }
   });
 
   it('offers the logbook import once: the import card stands the thin year link down', async () => {

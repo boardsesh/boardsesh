@@ -130,7 +130,7 @@ Progress shows it under the records card, and the one-scroll Profile (`profile-s
 
 The ✕ is one device-wide record (`dismissLogbookImportCard`), cleared at the sign-in boundary like the logbook's link card, so closing the card on either surface closes it on both, including a page already open underneath. Only the Profile sends events (`Import Hint`, POSTHOG_INVENTORY.md).
 
-The yearly recap uses the same hook for a year with fewer than 10 sends: the December and January year card and the hero's link offer the import instead of the story (`use-year-recap-entries.ts`). It passes `ownDismissal`, so the card's ✕ neither hides it nor is read. That entry closes on its own record, once per account and year (`profileYearRecapCardDismissed`). While the year card offers the import, the Profile drops its import card, and while either card is up the hero's link stands down (`ProfileScreen`), so only one invitation shows. It sends no events.
+The yearly recap uses the same hook for a year with fewer than 10 sends: the December and January year card and the hero's link offer the import instead of the story (`use-year-recap-entries.ts`). It passes `ownDismissal`, so the card's ✕ neither hides it nor is read. That entry closes on its own record, once per account and year (`profileYearRecapCardDismissed`). While the year card offers the import, the Profile drops its import card (it stands down from the moment the year card's year is loading or thin, so `Import Hint` `shown` is never sent for a card nobody saw), and while either card is up the hero's link stands down (`ProfileScreen`), so only one invitation shows. It sends no events.
 
 ## Storage
 
