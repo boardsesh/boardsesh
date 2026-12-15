@@ -17,6 +17,13 @@ import {
   type MoonBoardCatalogProblem,
 } from './catalog-helpers.js';
 import { recordUnmappedMoonBoardGrade } from './moonboard-helpers.js';
+import {
+  aliasesWithoutVariants,
+  matchMethodVariant,
+  variantAliasRows,
+  wasAliasedAsVariant,
+  type CatalogVariantFacts,
+} from './variants.js';
 
 // =============================================================================
 // Staging one catalog file's rows
@@ -46,6 +53,8 @@ export type CatalogBatchCounters = {
   skippedDrifted: number;
   /** Skipped: merging would repoint a live climb row the problem owns. */
   skippedHijacked: number;
+  /** Method variants of a listed twin, aliased to it without data of their own (variants.ts). */
+  aliasedVariants: number;
   /** Later problems folded onto an earlier same-holds problem in this batch. */
   foldedInBatch: number;
   /**
@@ -56,7 +65,7 @@ export type CatalogBatchCounters = {
    * to it (aliases are recorded before the contest).
    *
    * Counted so the run log balances: matched + inserted + sharedClimbInBatch
-   * plus every skip counter equals the problems in the file. Without it ~0.4%
+   * + aliasedVariants plus every skip counter equals the problems in the file. Without it ~0.4%
    * of a capture vanishes from the accounting and an operator reconciling the
    * totals cannot tell a collapse from a silent drop. `foldedInBatch` is a
    * narrower subset — only the brand-new-problem case.
@@ -111,6 +120,8 @@ export type StageCatalogBatchArgs = {
   canonicalByAlias: ReadonlyMap<string, string>;
   /** Stamped on every stats row this batch writes. */
   upstreamSyncedAt?: string;
+  /** Existing rows the method-variant rule reads. Without them no problem is treated as a variant. */
+  variantFacts?: CatalogVariantFacts;
   onWarning?: (message: string) => void;
 };
 
@@ -151,6 +162,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
     skippedAmbiguous: 0,
     skippedDrifted: 0,
     skippedHijacked: 0,
+    aliasedVariants: 0,
     foldedInBatch: 0,
     sharedClimbInBatch: 0,
     withdrawn: 0,
@@ -161,6 +173,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
   // still import, but with a NULL grade — indistinguishable from an ungraded
   // project once they're in the table, so name them in the run log.
   const unmappedGrades = new Map<string, number>();
+  const withdrawnAliasView = aliasesWithoutVariants(canonicalByAlias, args.variantFacts);
 
   for (const problem of problems) {
     if (problemSkipReason(problem) === 'withdrawn') {
@@ -174,7 +187,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
         problemId: problem.id,
         angles: ownedClimbAngles([]),
         existingClimbUuids,
-        canonicalByAlias,
+        canonicalByAlias: withdrawnAliasView,
       });
       if (climbUuids.length > 0) {
         counters.withdrawnWithClimbs++;
@@ -228,6 +241,49 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
     // over the same angle set: today's graded angles plus every angle MoonBoard
     // has ever been imported at (see ownedClimbAngles).
     const angles = ownedClimbAngles(mapped.stats.map((stat) => stat.angle));
+
+    // A method variant of the listed twin it matched shares the twin's climb.
+    // Alias it there and stage nothing else, so the twin's own data stays.
+    const variant = resolved.matched
+      ? matchMethodVariant({
+          problemId: problem.id,
+          mapped,
+          angles,
+          twinUuid: resolved.uuid,
+          twinNames: (existingIndex.get(catalogFingerprintKey(mapped.layoutId, mapped.holdFingerprint)) ?? [])
+            .filter((candidate) => candidate.uuid === resolved.uuid)
+            .map((candidate) => candidate.name),
+          existingClimbUuids,
+          canonicalByAlias,
+          facts: args.variantFacts,
+        })
+      : undefined;
+    if (variant) {
+      counters.aliasedVariants++;
+      for (const aliasRow of variantAliasRows({
+        problemId: problem.id,
+        gradedAngles: mapped.stats.map((stat) => stat.angle),
+        angles,
+        twinUuid: resolved.uuid,
+        variant,
+        canonicalByAlias,
+      })) {
+        aliasByUuid.set(aliasRow.aliasUuid, aliasRow);
+      }
+      continue;
+    }
+    // Aliased as a variant before, but the rule no longer holds. Its rows now
+    // redirect to the twin, so the hijack guard below cannot see them, and a
+    // merge would write this problem's name and stats over the twin's.
+    if (resolved.matched && wasAliasedAsVariant(problem.id, angles, args.variantFacts)) {
+      counters.skippedHijacked++;
+      warn(
+        `   ⚠️  Skipping problem ${problem.id} ("${problem.name}"): an earlier run aliased it to climb ` +
+          `${resolved.uuid} as a method variant, and it no longer qualifies. Merging would overwrite that climb. ` +
+          `Reconcile it by hand, then re-run this import.`,
+      );
+      continue;
+    }
 
     if (!resolved.matched) {
       // No hold match, but this problem already owns climb rows from an

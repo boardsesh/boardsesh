@@ -1370,6 +1370,8 @@ jobs:
           src/jobs/__tests__/grade-estimate-upsert.integration.test.ts
           src/moonboard-catalog/__tests__/catalog-helpers.test.ts
           src/moonboard-catalog/__tests__/batch.test.ts
+          src/moonboard-catalog/__tests__/variants.test.ts
+          src/moonboard-catalog/__tests__/variants.integration.test.ts
           src/moonboard-catalog/__tests__/report.test.ts
           src/moonboard-catalog/__tests__/run-lock.test.ts
           src/moonboard-catalog/__tests__/run-lock.integration.test.ts

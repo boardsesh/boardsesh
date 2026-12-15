@@ -27,6 +27,7 @@ import {
   releaseCatalogImportLock,
 } from './run-lock.js';
 import { logCatalogRunSummary, logStagedBoard } from './summary.js';
+import { loadCatalogVariantFacts } from './variants.js';
 
 // =============================================================================
 // MoonBoard catalog import (all 7 boards)
@@ -292,6 +293,8 @@ export async function runMoonBoardCatalogImport(
       try {
         const existing = await buildExistingIndex(client, db, logger);
 
+        // Read once: the variant rule only looks at rows that existed before this run.
+        const variantFacts = await loadCatalogVariantFacts(db, existing.canonicalByAlias);
         for (const file of files) {
           // Set as the very first thing for this file — before even reading
           // it — and cleared on every "not actually this file's problem" exit
@@ -338,6 +341,7 @@ export async function runMoonBoardCatalogImport(
             existingIndex: existing.index,
             existingClimbUuids: existing.climbUuids,
             canonicalByAlias: existing.canonicalByAlias,
+            variantFacts,
             onWarning: (message) => logger.error(message),
           });
           logStagedBoard(logger, staging);
@@ -394,6 +398,7 @@ export async function runMoonBoardCatalogImport(
             skippedAmbiguous: counters.skippedAmbiguous,
             skippedDrifted: counters.skippedDrifted,
             skippedHijacked: counters.skippedHijacked,
+            aliasedVariants: counters.aliasedVariants,
             foldedInBatch: counters.foldedInBatch,
             sharedClimbInBatch: counters.sharedClimbInBatch,
             withdrawn: counters.withdrawn,

@@ -100,6 +100,7 @@ they never overwrite a grade with null or shrink an ascent count.
 | `skippedAmbiguous` | several listed rows already share the holds | **0** |
 | `skippedDrifted` | hold-match miss, but the problem already owns rows | **0** |
 | `skippedHijacked` | merging would repoint other rows the problem owns, listed or not | a handful |
+| `aliasedVariants` | method variant of a listed twin, aliased to the twin (see below) | a handful |
 
 `skippedDrifted` above zero means a problem's holds changed under a climb we
 already imported — the import cannot tell that apart from a parser regression, so
@@ -112,6 +113,34 @@ ones, after which the next import run picks the problem up; any left after that
 need reconciling by hand. The migration takes the import's run lock, so it fails
 without writing anything if an import is running when it deploys; deploy again
 once the import finishes.
+
+**Method variants.** MoonBoard sometimes publishes one set of holds twice: once
+with the default method and once with another, such as "No kickboard". When the
+variant already owns an old unlisted row, the hijack guard used to skip it and
+its logbook entries never resolved. The import now treats it as the twin's
+climb (`variants.ts`). It writes aliases from the variant's ids, and from its own
+old rows, to the twin with source `moonboard-catalog-variant:<method>`, for
+example `moonboard-catalog-variant:method_no_kickboard`. The variant's name,
+grade and stats are not written; the twin keeps its own. Every condition
+must hold, or the usual guards decide:
+
+- its holds match exactly one listed climb on the same layout;
+- it has a method that the twin does not have;
+- the twin is not one of the problem's own rows and does not share its name;
+- every row it owns is unlisted, on that layout, with the same holds and the
+  same method, and resolves to itself or already to the twin;
+- no other alias points at those rows.
+
+Any of the problem's ids that already resolve to the twin, such as a legacy
+alias at an angle it is no longer graded at, take the variant source too. If a
+problem aliased as a variant stops qualifying later (a relabelled method, or a
+twin that gains the same method), it is counted in `skippedHijacked` and left
+alone rather than merged over the twin. An alias that goes back to an ordinary
+source drops the variant source.
+
+The logbook import reads the method from the alias source and adds a short
+line to the tick's comment naming the variant's method. A withdrawn variant
+never unlists its twin: the withdrawn pass ignores variant aliases.
 
 Unmapped grades are reported by name. Add them to `MOONBOARD_GRADE_TO_DIFFICULTY`
 in `moonboard-helpers.ts` and re-run; until then those configurations import with

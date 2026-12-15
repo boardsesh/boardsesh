@@ -20,7 +20,8 @@ export function logStagedBoard(logger: CatalogImportLogger, staging: CatalogBatc
       `${counters.skippedProblems} problems skipped, ` +
       `${counters.skippedAmbiguous} skipped as ambiguous (duplicate listed rows), ` +
       `${counters.skippedDrifted} skipped as drifted (holds changed under an imported climb), ` +
-      `${counters.skippedHijacked} skipped to protect climb rows a merge would repoint; ` +
+      `${counters.skippedHijacked} skipped to protect climb rows a merge would repoint, ` +
+      `${counters.aliasedVariants} method variants aliased to their twin; ` +
       `${counters.withdrawn} withdrawn upstream (${withdrawnClimbUuids.length} climbs to unlist)`,
   );
   if (withdrawnSamples.length > 0) {
@@ -45,6 +46,7 @@ export function logCatalogRunSummary(logger: CatalogImportLogger, totals: Catalo
   logger.info(`   Stats upserted:   ${totals.stats}`);
   logger.info(`   Holds upserted:   ${totals.holds}`);
   logger.info(`   Problems skipped: ${totals.skippedProblems}`);
+  logger.info(`   Variants aliased: ${totals.aliasedVariants} (same holds as a listed twin, another method)`);
   logger.info(
     `   Withdrawn:        ${totals.withdrawn} upstream, ${totals.withdrawnWithClimbs} of them own climb rows, ` +
       `${totals.unlisted} climbs unlisted`,
@@ -60,7 +62,8 @@ export function logCatalogRunSummary(logger: CatalogImportLogger, totals: Catalo
     totals.skippedProblems +
     totals.skippedAmbiguous +
     totals.skippedDrifted +
-    totals.skippedHijacked;
+    totals.skippedHijacked +
+    totals.aliasedVariants;
   logger.info(
     `   Shared a climb:   ${totals.sharedClimbInBatch} problems collapsed onto another problem's climb ` +
       `(${totals.foldedInBatch} of them brand new); their ids still resolve to it`,
