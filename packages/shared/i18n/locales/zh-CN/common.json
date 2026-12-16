@@ -848,6 +848,10 @@
       "intro": "最新更改",
       "currentBuild": "更新于 {{date}}",
       "currentBuildVersion": "版本 {{version}}",
+      "installSource": {
+        "googlePlay": "Google Play",
+        "sideloadedApk": "侧载 APK"
+      },
       "category": {
         "new": "新增",
         "improved": "改进",

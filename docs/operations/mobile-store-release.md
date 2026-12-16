@@ -20,7 +20,55 @@ it as a patch", and general autonomy authorize preparation only. A
 The existing submission machinery remains present; this is an operating rule,
 not a new technical gate. TestFlight beta review remains automatic.
 
-### Embedded icon font patch
+## Launch compatibility below iOS 18
+
+Nitro Modules 0.37.0, pulled in by MMKV, needs the versioned
+`react-native-nitro-modules` patch when building with Xcode 27. Swift C++ interop
+can compile its inline exception helpers against iOS 18-only libc++ symbols
+despite the app's iOS 16.4 deployment target. On older systems, the loader exits
+before `main`, so neither Sentry nor Observe can install a crash handler or send
+a launch event. An empty telemetry search does not establish a successful launch.
+
+The patch backports [Nitro's upstream fix](https://github.com/margelo/nitro/pull/1824):
+the Swift-visible error and pending-promise helpers use `throw` and
+`std::current_exception()`, preserving their errors without the newer symbols.
+The native build checks the compiled app and embedded libraries for strong
+imports of both affected libc++ symbols before uploading a store build.
+
+This requires rebuilt native binaries. An OTA cannot repair an installed binary's
+load commands. Before public release, verify a cold launch on iOS 16 or 17 as
+well as a current iOS version. The newer simulator smoke alone does not prove
+older-system compatibility. Keep the patch until a compatible Nitro release
+contains the fix and the compiled-symbol check passes without it.
+
+## Android gesture cancellation patch
+
+The RNGH 3.3.0 patch for #8427 backports the terminal-state reentrancy guard
+present in 3.4.0. Pointer cancellation synchronously invokes the gesture's touch
+callback. If that callback finishes the gesture, cleanup can clear the native
+orchestrator before the original cancellation resumes. The original transition
+must then return; continuing overwrites the completed state and throws
+"Manually handled gesture had not been assigned to any detector".
+
+This is Android native code and needs a new binary. An OTA cannot patch an
+installed handler. Keep the player and dialog gesture roots: their removal does
+not repair the state-transition lifetime. Retire the patch only after verifying
+the replacement library preserves nested failed, cancelled and ended outcomes.
+
+`vp exec tsx scripts/check-gesture-cancellation-native.ts` compiles the installed
+Kotlin transition into a small JVM fixture. It exercises synchronous cancellation
+callbacks and checks one terminal notification, including ordinary cancellation
+and handlers without tracked pointers. It needs Java and `kotlinc` on PATH, or
+`KOTLIN_COMPILER_CLASSPATH` containing the embeddable compiler and its dependencies
+plus `KOTLIN_STDLIB_PATH`. Android developers can reuse the compiler jars in their
+Gradle cache. A missing compiler fails the runner; it does not skip silently.
+This focused fixture stubs Android pointer transport and orchestrator cleanup;
+it does not replace physical-device player scrolling and queue-drag QA. The
+regular patch check independently rejects loss or reordering of the guard.
+The Android PR gate also runs this fixture after its native unit tests, using
+the Kotlin compiler installed in the Ubuntu runner image. A missing compiler fails that step.
+
+## Embedded icon font patch
 
 The 2.8.1 patch embeds `MaterialDesignIcons.ttf` through `expo-font` on both
 platforms. The font is registered before JavaScript renders icons; Expo's asset
@@ -1242,5 +1290,5 @@ While the latest stamp is the expired 2.8.4 bump (`c9b7614e1c`) and the app
 version is 2.8.3, coordination compares both fingerprints with the accepted
 2.8.3 stamp (`c83ff447f3`). Recovery uses its existing uploads. The expired
 source cannot rebuild. Build tags retain their reservations. The next native
-change goes through normal version planning. Restore the three brace
-edits and remove the matching lint exception when a native release is intended.
+change goes through normal version planning. The iOS 16/17 launch fix restores
+the three brace edits and removes their lint exception as part of that native release.

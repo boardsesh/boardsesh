@@ -2425,7 +2425,7 @@ describe('SprayWallLedSetupScreen', () => {
   });
 
   it('shows a failed upload as the save error, and clears it once one lands', async () => {
-    render(<SprayWallLedSetupScreen wallUuid="wall-1" />);
+    await act(async () => render(<SprayWallLedSetupScreen wallUuid="wall-1" />));
     await screen.findByText('sprayLedSetup.patternTitle');
     expect(screen.queryByText('sprayLedSetup.saveFailed')).toBeNull();
 

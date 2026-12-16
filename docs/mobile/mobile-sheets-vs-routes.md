@@ -6,6 +6,8 @@ the decision tree for picking the family, plus the
 hard rules that explain _why_ — most of them learned the expensive way (see the scars at the
 bottom). When you add a new drawer, picker, menu, or full-screen flow, start here.
 
+For native keyboard and detent resize safety, see [SwiftUI size reporting](swiftui-size-reporting.md).
+
 ## The one-line rule
 
 > **Default to a bottom sheet. Reach for a route only when the surface is a _destination_,

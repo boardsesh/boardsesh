@@ -221,6 +221,7 @@ jobs:
               # editing only their logic must still trigger that job.
               - 'scripts/mobile-fingerprint-inputs-check.ts'
               - 'scripts/mobile-patches-check.ts'
+              - 'scripts/lib/expo-ui-ios-patch-rules.ts'
               - 'scripts/__tests__/expo-sqlite-native-finalize.test.ts'
               - 'scripts/__tests__/fixtures/expo-sqlite-native-finalize.c'
               - 'scripts/__tests__/react-native-text-cache-lock.test.ts'
@@ -751,6 +752,14 @@ jobs:
       # file (*.ios.tsx / *.android.tsx) — a misplaced one crashes the other
       # platform at runtime. The .oxlintrc rule isn't enforced by `vp check`, so
       # this grep guard is the real backstop. See docs/design/expo-ui-components.md.
+      - name: Install source import scan tooling
+        timeout-minutes: 3
+        run: |
+          if ! command -v rg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install --yes --no-install-recommends ripgrep
+          fi
+          rg --version
       - name: Check mobile @expo/ui platform imports
         run: vp run check:mobile-platform-imports
       # The offline-sync engine's drain/scheduler/pull entry points must be

@@ -238,24 +238,74 @@ void test('a new conflict blocks changed stats even when the holds have not move
   });
 });
 
-void test('protect an unmappable or missing owner with only a canonical UUID', { skip }, async () => {
+void test('a live unmappable canonical owner stays listed and holds the checkpoint', { skip }, async () => {
   const twin = { ...example, id: 910002 };
   const withdrawnTwin = { ...twin, dateDeleted: gone.dateDeleted };
   const seed = [example, twin];
-  await exercise(seed, seed, [{ ...example, moves: '' }, withdrawnTwin], async ({ db, files, run }) => {
+  await exercise(seed, seed, [{ ...example, moves: '' }, withdrawnTwin], async ({ db, run }) => {
     const legacy = legacyCatalogClimbUuid({ id: example.id, angle: 40 });
     await db`DELETE FROM board_climb_aliases WHERE alias_uuid = ${legacy}`;
+    const before = await db`SELECT *,xmin FROM board_climbs`;
+    assert.equal(before.length, 1);
+    assert.equal(before[0].uuid, catalogClimbUuid(example));
+    assert.equal(before[0].is_listed, true);
+    const dry = await run();
+    assert.equal(dry.outcome, 'completed', dry.report.error);
+    assert.equal(dry.daily!.unresolvedWithdrawals, 1);
+    assert.deepEqual(dry.daily!.unlistings, []);
+    assert.deepEqual(dry.daily!.written, none);
+    const live = await run(dry.daily!.digest);
+    assert.equal(live.outcome, 'failed');
+    assert.match(live.report.error!, /Cannot publish a daily setup with unresolved withdrawals/);
+    assert.deepEqual(await db`SELECT *,xmin FROM board_climbs`, before);
+  });
+});
+
+void test('protect an alias-only unmappable co-owner or a missing canonical owner', { skip }, async () => {
+  const twin = { ...example, id: 910002 };
+  const withdrawnTwin = { ...twin, dateDeleted: gone.dateDeleted };
+  const seed = [example, twin];
+  await exercise(seed, seed, [gone, { ...twin, moves: '' }], async ({ db, files, run }) => {
+    // The canonical owner withdrew; the holdless co-owner has only its id alias.
+    const twinLegacy = legacyCatalogClimbUuid({ id: twin.id, angle: 40 });
+    await db`DELETE FROM board_climb_aliases WHERE alias_uuid = ${twinLegacy}`;
+    assert.deepEqual(
+      [
+        ...(await db`SELECT alias_uuid,canonical_uuid FROM board_climb_aliases
+          WHERE alias_uuid IN (${catalogClimbUuid(twin)}, ${twinLegacy})`),
+      ],
+      [{ alias_uuid: catalogClimbUuid(twin), canonical_uuid: catalogClimbUuid(example) }],
+    );
     const unusable = await run();
     assert.equal(unusable.outcome, 'completed', unusable.report.error);
     assert.equal(unusable.daily!.unresolvedWithdrawals, 1);
+    assert.deepEqual(unusable.daily!.unlistings, []);
     assert.deepEqual(unusable.daily!.written, none);
+    const unusableLive = await run(unusable.daily!.digest);
+    assert.equal(unusableLive.outcome, 'failed');
+    assert.match(unusableLive.report.error!, /unresolved withdrawals/);
 
+    // Missing canonical ownership still blocks even after both aliases disappear.
+    const legacy = legacyCatalogClimbUuid({ id: example.id, angle: 40 });
+    await db`DELETE FROM board_climb_aliases WHERE alias_uuid = ${legacy}`;
     await db`DELETE FROM board_climb_aliases WHERE alias_uuid = ${catalogClimbUuid(example)}`;
+    assert.equal(
+      (
+        await db`SELECT alias_uuid FROM board_climb_aliases
+        WHERE alias_uuid IN (${legacy}, ${catalogClimbUuid(example)})`
+      ).length,
+      0,
+    );
     files.save(files.catalogDir, [withdrawnTwin]);
     const absent = await run();
     assert.equal(absent.outcome, 'completed', absent.report.error);
     assert.equal(absent.daily!.unresolvedWithdrawals, 1);
+    assert.deepEqual(absent.daily!.unlistings, []);
     assert.deepEqual(absent.daily!.written, none);
+    const absentLive = await run(absent.daily!.digest);
+    assert.equal(absentLive.outcome, 'failed');
+    assert.match(absentLive.report.error!, /unresolved withdrawals/);
+    assert.equal((await db`SELECT is_listed FROM board_climbs`)[0].is_listed, true);
   });
 });
 

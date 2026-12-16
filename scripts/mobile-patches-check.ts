@@ -1,69 +1,49 @@
 /// <reference types="node" />
 
 /**
- * Guards against a silently-dropped patch on a native module.
+ * Guards against silently dropped native/runtime patches.
  *
- * `patchedDependencies` in pnpm-workspace.yaml keys each patch by an EXACT
- * version string (e.g. "react-native-screens@4.25.2"). The moment the resolved
- * version drifts off that key — an Expo SDK bump, `pnpm update`, or a transitive
- * floor raise from expo-router — the dependency installs UNPATCHED and only
- * emits a warning. The app still installs, typechecks, and bundles; the only
- * symptom is a missing NATIVE behavior at runtime that no JS check can see.
+ * `patchedDependencies` keys in pnpm-workspace.yaml are exact versions. An Expo
+ * SDK bump, transitive floor raise or dependency update can install an unpatched
+ * version with only a warning. Typecheck and Metro may still pass while native
+ * behavior disappears on devices.
  *
- * For react-native-screens specifically, the patch adds a
- * `-[UIViewController contentScrollViewForEdge:]` fallback (the
- * `rnscreens_contentScrollViewForEdge` swizzle +
- * `findContentScrollViewInManagedSubtreeFrom` bounded search) so the iOS 26
- * tab-bar minimize tracks the climbs FlashList. Drop the patch and the tab bar
- * just stops minimizing — invisible to typecheck, the Metro bundle, and every
- * existing test, all the way into TestFlight.
+ * react-native-screens adds the iOS 26 contentScrollViewForEdge fallback:
+ * rnscreens_contentScrollViewForEdge plus the bounded
+ * findContentScrollViewInManagedSubtreeFrom search let the tab bar minimize
+ * against the climbs FlashList. Losing it is invisible to JS checks.
  *
- * For @expo/ui, the patch adds the Android `expand()`/`partialExpand()`
- * rejection guard (#3478), the same guard on the `hide()` dismiss path (#4108),
- * and the iOS `onFullyDismissed` post-animation callback. All of it is plain TS
- * that a dropped patch loses just as silently: the Android guards are pure runtime (a
- * dropped patch turns a harmless re-snap into an unhandled rejection on older
- * store binaries, and leaves a dismissed sheet stuck open in JS state) and the
- * iOS wiring is what makes `onFullyDismissed` ever fire. None of it shows up in
- * a bundle.
+ * @expo/ui guards Android expand/partialExpand (#3478) and hide (#4108)
+ * rejections, and wires iOS onFullyDismissed after its animation. Without these
+ * runtime-only changes, older binaries can reject a re-snap or retain a closed
+ * sheet in JS state; the iOS callback never fires. Bundling still succeeds.
  *
- * For @expo/fingerprint, the patch makes isolated-linker package roots
- * hashable and gives their files stable logical ids. Without it, Expo mistakes
- * every autolinked native module for a nested node_modules directory and hashes
- * the source as null; peer-resolution store suffixes also leak into hash ids.
+ * @expo/fingerprint makes isolated-linker package roots hashable with stable
+ * logical ids. Without it, Expo hashes autolinked sources as null after treating
+ * them as nested node_modules, and peer-store suffixes leak into hash ids.
  *
- * For expo-image, the patch keeps filesystem-backed board art out of
- * `UIImage(named:)`, avoiding a synchronous bundle-directory scan on every
- * reload before SDWebImage handles the file URL.
+ * expo-image keeps filesystem board art out of UIImage(named:), avoiding a
+ * synchronous bundle-directory scan before SDWebImage handles the file URL.
  *
- * For expo-sqlite, async operations keep their connection alive through
- * statement finalization. Native statements are marked finalized even when
- * sqlite3_finalize returns an error; otherwise cleanup can reuse a freed pointer.
+ * expo-sqlite keeps connections alive through async statement finalization and
+ * marks statements finalized even when sqlite3_finalize reports an error;
+ * otherwise cleanup can reuse a freed pointer.
  *
- * For expo-updates, the patch makes a binary's embedded `commitTime` HEAD's
- * committer date instead of the moment the build bundled, so update ordering
- * follows commit order (#5021). A dropped patch is invisible everywhere: the
- * manifest still has a plausible timestamp, the bundle is byte-identical, and
- * the only symptom is an OTA published mid-build silently losing to the binary
- * forever — months later, on devices, with a green publish in the log.
+ * expo-updates embeds HEAD's committer date as commitTime (#5021), rather than
+ * bundle time. Losing this patch leaves plausible timestamps and identical JS,
+ * but an OTA published mid-build can silently lose to the binary forever.
  *
- * This check resolves the COPY packages/mobile actually uses (the same one
- * CocoaPods compiles) and asserts the patch's sentinel symbols are present in
- * the installed source. It fails the PR on a cheap Linux runner the instant a
- * patch stops applying — no Xcode required.
+ * Resolve the packages/mobile copies CocoaPods actually compiles and require
+ * sentinels in installed source. Cheap Linux PR checks catch dropped patches.
+ * Installed patched source is not sufficient: Expo can instead link a prebuilt
+ * xcframework, as #5296's Exception.swift patch first demonstrated.
  *
- * A patched node_modules is not a patched binary, though. Expo's precompiled
- * modules (on by default) link a prebuilt xcframework in place of a pod's
- * source, so an `ios/` patch on a precompiled pod applies cleanly here and
- * never reaches the app — exactly how the #5296 Exception.swift patch first
- * went green while ExpoModulesCore shipped as a prebuild. So every rule that
- * edits an `ios/` file must also name a package that builds from source: listed
- * in `expo.autolinking.buildFromSource`, or depending (through its installed
- * spm.config.json `externalDependencies`) on one that is, which is the cascade
- * precompiled_modules.rb applies as `dependency_unavailable`. See
- * {@link checkIosPatchesBuildFromSource}. SDK 58 also ships prebuilt Android AARs;
- * {@link checkExpoUiAndroidPatchesBuildFromSource} checks their Gradle project names
- * for the Filters Expo UI patch separately, because `@expo/ui` does not match `expo-ui`.
+ * Every ios/ rule must build from source, either listed in
+ * expo.autolinking.buildFromSource or via spm.config.json externalDependencies
+ * cascading as dependency_unavailable in precompiled_modules.rb. See
+ * {@link checkIosPatchesBuildFromSource}. SDK 58 also prebuilds Android AARs;
+ * {@link checkExpoUiAndroidPatchesBuildFromSource} checks Gradle project names
+ * separately because @expo/ui does not match expo-ui.
  *
  * Usage: vp run check:mobile-patches
  */
@@ -73,6 +53,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve, dirname, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse as parseYaml } from 'yaml';
+import { expoUiIosPatchRules } from './lib/expo-ui-ios-patch-rules';
 
 /**
  * A substring that must NOT appear inside one specific Objective-C method body.
@@ -120,6 +101,17 @@ export interface PatchRule {
  * package that has neither a rule nor an allowlist entry.
  */
 export const RULES: readonly PatchRule[] = [
+  {
+    package: 'react-native-gesture-handler',
+    file: 'android/src/main/java/com/swmansion/gesturehandler/core/GestureHandler.kt',
+    sentinels: ['Boardsesh #8427'],
+    orderedSentinels: [
+      'cancelPointers()\n\n      // Boardsesh #8427',
+      'if (state == STATE_END || state == STATE_CANCELLED || state == STATE_FAILED) {\n        return\n      }',
+      'val oldState = state',
+    ],
+    patchedKey: 'react-native-gesture-handler@3.3.0',
+  },
   {
     package: 'expo-modules-core',
     file: 'ios/Core/AppContext.swift',
@@ -767,41 +759,7 @@ export const RULES: readonly PatchRule[] = [
     sentinels: ['recoverSettledTouches: props.recoverSettledTouches ?? false'],
     patchedKey: '@expo/ui@58.1.0',
   })),
-  // The iOS half wires the native post-animation dismiss signal through to the
-  // `onFullyDismissed` prop. Drop it and the prop still TYPE-checks (the types
-  // hunk lives in the same patch) but silently never fires — LogAscentSheet,
-  // ClimbFilterSheet, AddToPlaylistSheet and AddBetaVideoSheet all rely on it.
-  {
-    package: '@expo/ui',
-    file: 'src/community/bottom-sheet/BottomSheet.ios.tsx',
-    sentinels: ['onFullyDismissedRef', 'onDismiss={fireCloseCallbacks}', 'coordinator must observe index -1'],
-    orderedSentinels: ['onChangeRef.current?.(-1);', 'onFullyDismissedRef.current?.();'],
-    patchedKey: '@expo/ui@58.1.0',
-  },
-  // SwiftUI RNHostView owners can overlap for the same hosted React view.
-  // The shared native handler must survive until every owner releases its lease;
-  // JS typechecks and bundles cannot detect a missing native touch recognizer.
-  {
-    package: '@expo/ui',
-    file: 'ios/ExpoUITouchHandlerHelper.mm',
-    sentinels: [
-      'static char ExpoUITouchHandlerLeaseCountKey;',
-      'if (leaseCount == nil) {\n        return nil;\n      }',
-      '@(leaseCount.unsignedIntegerValue + 1), OBJC_ASSOCIATION_RETAIN_NONATOMIC);\n      return recognizer;',
-      'objc_setAssociatedObject(touchHandler, &ExpoUITouchHandlerLeaseCountKey, @1, OBJC_ASSOCIATION_RETAIN_NONATOMIC);',
-      'if (![touchHandler isKindOfClass:[RCTSurfaceTouchHandler class]] || touchHandler.view != view)',
-      'if (leaseCount == nil) {\n    return;\n  }',
-      'if (leaseCount.unsignedIntegerValue > 1)',
-      '@(leaseCount.unsignedIntegerValue - 1), OBJC_ASSOCIATION_RETAIN_NONATOMIC);\n    return;',
-      'objc_setAssociatedObject(touchHandler, &ExpoUITouchHandlerLeaseCountKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);',
-    ],
-    orderedSentinels: [
-      'touchHandler.view != view',
-      'if (leaseCount.unsignedIntegerValue > 1)',
-      '[(RCTSurfaceTouchHandler *)touchHandler detachFromView:view];',
-    ],
-    patchedKey: '@expo/ui@58.1.0',
-  },
+  ...expoUiIosPatchRules,
   // ExpoModulesCore uses relative file URLs for xcasset names, so
   // `localAssetName` must keep those while rejecting absolute/hosted file URLs
   // before the leading slash is stripped and `UIImage(named:)` synchronously
@@ -846,10 +804,7 @@ export const RULES: readonly PatchRule[] = [
 ];
 
 /**
- * `patchedDependencies` keys that deliberately have NO rule in {@link RULES},
- * each with the reason. {@link checkPatchInventory} fails on any patched
- * package that is in neither list, so adding a patch forces a decision instead
- * of quietly landing unguarded.
+ * Patch exceptions with reasons; inventory rejects packages absent from RULES and this map.
  */
 export const UNGUARDED_PATCHES: Readonly<Record<string, string>> = {
   'expo-dev-launcher@58.1.0':
@@ -857,6 +812,9 @@ export const UNGUARDED_PATCHES: Readonly<Record<string, string>> = {
     'only reachable through expo-dev-client, so createNodeEnv cannot resolve it from packages/mobile — pnpm does ' +
     "put it in node_modules/.pnpm/node_modules, but that directory is not on packages/mobile's resolution path. " +
     'dev-client-only — it never ships in a store binary.',
+  'react-native-nitro-modules@0.37.0':
+    'MMKV-only peer under the isolated linker; its iOS exception fix is checked in actual release binaries by ' +
+    'scripts/check-ios-libcxx-symbols.ts before simulator launch and TestFlight upload.',
 };
 
 /**

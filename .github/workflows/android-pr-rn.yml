@@ -40,6 +40,8 @@ on:
       - '.github/actions/android-rn-setup/**'
       - '.github/actions/mobile-native-gate/**'
       - 'scripts/check-android-gpu-shaders.ts'
+      - 'scripts/check-gesture-cancellation-native.ts'
+      - 'scripts/__tests__/fixtures/gesture-cancellation.kt'
   workflow_dispatch:
 
 concurrency:
@@ -138,6 +140,9 @@ jobs:
             echo "Testing module project: ${PROJECTS[0]}"
             ./gradlew "${PROJECTS[0]}:testDebugUnitTest" --no-daemon --console=plain --stacktrace
           done
+
+      - name: Run the installed RNGH cancellation regression
+        run: vp exec tsx scripts/check-gesture-cancellation-native.ts
 
   build-apk:
     needs: gate

@@ -619,6 +619,11 @@ jobs:
       - name: Check embedded framework ABI
         run: vp run mobile:abi-check -- --app "$ARCHIVE_PATH/Products/Applications/Boardsesh.app"
 
+      # A newer simulator cannot expose libc++ symbols missing on iOS 16/17.
+      # Check the actual archive before export uploads it to TestFlight.
+      - name: Check older iOS libc++ compatibility
+        run: vp exec tsx scripts/check-ios-libcxx-symbols.ts --app "$ARCHIVE_PATH/Products/Applications/Boardsesh.app"
+
       # The @sentry/react-native "Upload Debug Symbols to Sentry" build phase runs
       # INSIDE the app target's build, and the app's dSYM does not exist yet when
       # it does: in run 30781376709 the phase uploaded at 03:32:14.54 and

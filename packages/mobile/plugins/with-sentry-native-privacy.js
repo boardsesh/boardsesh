@@ -17,7 +17,9 @@ const ENVIRONMENT_TAG = 'boardsesh_environment';
 function removeGeneratedBlock(contents) {
   const hasBegin = contents.includes(BEGIN);
   const hasEnd = contents.includes(END);
-  if (hasBegin !== hasEnd) throw new Error('with-sentry-native-privacy: incomplete generated startup block');
+  if (hasBegin !== hasEnd) {
+    throw new Error('with-sentry-native-privacy: incomplete generated startup block');
+  }
   return contents.replace(
     /^[ \t]*\/\/ @generated begin boardsesh-sentry-privacy[\s\S]*?^[ \t]*\/\/ @generated end boardsesh-sentry-privacy[ \t]*\r?\n?/gm,
     '',
@@ -32,9 +34,13 @@ function hasControlCharacters(contents) {
 }
 
 function resolveOptions({ dsn, environment = 'production' } = {}) {
-  if (dsn !== undefined && typeof dsn !== 'string') throw new Error('with-sentry-native-privacy: DSN must be a string');
+  if (dsn !== undefined && typeof dsn !== 'string') {
+    throw new Error('with-sentry-native-privacy: DSN must be a string');
+  }
   const normalizedDsn = dsn?.trim();
-  if (!normalizedDsn) return null;
+  if (!normalizedDsn) {
+    return null;
+  }
   if (hasControlCharacters(normalizedDsn)) {
     throw new Error('with-sentry-native-privacy: DSN must not contain control characters');
   }
@@ -54,8 +60,12 @@ function kotlinLiteral(contents) {
 }
 
 function addImport(contents, importLine, anchor) {
-  if (contents.includes(importLine)) return contents;
-  if (!anchor.test(contents)) throw new Error(`with-sentry-native-privacy: missing import anchor for ${importLine}`);
+  if (contents.includes(importLine)) {
+    return contents;
+  }
+  if (!anchor.test(contents)) {
+    throw new Error(`with-sentry-native-privacy: missing import anchor for ${importLine}`);
+  }
   return contents.replace(anchor, (line) => `${line}\n${importLine}`);
 }
 
@@ -63,9 +73,13 @@ function addImport(contents, importLine, anchor) {
 function applySwiftSentryPrivacy(contents, options) {
   const source = removeGeneratedBlock(contents);
   const resolved = resolveOptions(options);
-  if (!resolved) return source;
+  if (!resolved) {
+    return source;
+  }
   const launch = /^([ \t]*)(?:public\s+)?override func application\([\s\S]*?\) -> Bool \{[ \t]*\r?\n/m.exec(source);
-  if (!launch) throw new Error('with-sentry-native-privacy: missing Swift application launch method');
+  if (!launch) {
+    throw new Error('with-sentry-native-privacy: missing Swift application launch method');
+  }
   const indent = `${launch[1]}  `;
   const block = [
     BEGIN,
@@ -113,9 +127,13 @@ function applySwiftSentryPrivacy(contents, options) {
 function applyKotlinSentryPrivacy(contents, options) {
   const source = removeGeneratedBlock(contents);
   const resolved = resolveOptions(options);
-  if (!resolved) return source;
+  if (!resolved) {
+    return source;
+  }
   const launch = /^([ \t]*)override fun onCreate\(\) \{[ \t]*\r?\n([ \t]*)super\.onCreate\(\)[ \t]*\r?\n/m.exec(source);
-  if (!launch) throw new Error('with-sentry-native-privacy: missing Kotlin onCreate/super.onCreate startup anchor');
+  if (!launch) {
+    throw new Error('with-sentry-native-privacy: missing Kotlin onCreate/super.onCreate startup anchor');
+  }
   const indent = launch[2];
   const block = [
     BEGIN,
@@ -154,14 +172,16 @@ function applyKotlinSentryPrivacy(contents, options) {
 
 function withSentryNativePrivacy(config, options) {
   let nextConfig = withAppDelegate(config, (modConfig) => {
-    if (modConfig.modResults.language !== 'swift')
+    if (modConfig.modResults.language !== 'swift') {
       throw new Error('with-sentry-native-privacy: expected Swift AppDelegate');
+    }
     modConfig.modResults.contents = applySwiftSentryPrivacy(modConfig.modResults.contents, options);
     return modConfig;
   });
   nextConfig = withMainApplication(nextConfig, (modConfig) => {
-    if (modConfig.modResults.language !== 'kt')
+    if (modConfig.modResults.language !== 'kt') {
       throw new Error('with-sentry-native-privacy: expected Kotlin MainApplication');
+    }
     modConfig.modResults.contents = applyKotlinSentryPrivacy(modConfig.modResults.contents, options);
     return modConfig;
   });
