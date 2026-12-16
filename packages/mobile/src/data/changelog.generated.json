@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-16T09:54:01.728Z",
+  "generatedAt": "2026-12-16T22:46:51.190Z",
   "entries": [
+    {
+      "prNumber": 8814,
+      "category": "new",
+      "title": "Tap a grade in your benchmark progress to see the benchmarks you still have to send",
+      "mergedAt": "2026-12-16T22:42:30Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8814"
+    },
     {
       "prNumber": 8809,
       "category": "new",

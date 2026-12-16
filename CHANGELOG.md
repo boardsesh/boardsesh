@@ -12,6 +12,7 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Tap a grade in your benchmark progress to see the benchmarks you still have to send ([#8814](https://github.com/boardsesh/boardsesh/pull/8814))
 - See your installed app version in What’s New, plus how your Android app was installed when detectable. ([#8809](https://github.com/boardsesh/boardsesh/pull/8809))
 - Your benchmark progress now splits plus grades, so V5 and V5+ each get their own count ([#8813](https://github.com/boardsesh/boardsesh/pull/8813))
 
