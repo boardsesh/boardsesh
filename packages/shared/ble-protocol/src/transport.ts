@@ -8,6 +8,9 @@ export {
   effectiveChunkSizeForMtu,
   splitMessages,
   writeChunkSeries,
+  bounded,
+  raceAbort,
+  throwIfAborted,
   type BleChunkSeriesOptions,
 } from '@boardsesh/ble-core';
 export { MESSAGE_BODY_MAX_LENGTH, AURORA_ADVERTISED_SERVICE_UUID } from '@boardsesh/aurora-ble-protocol';

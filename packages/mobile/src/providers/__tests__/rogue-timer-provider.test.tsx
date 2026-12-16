@@ -73,6 +73,22 @@ describe('RogueTimerProvider', () => {
     expect(pressed()).toEqual([RogueTimerCommand.STOPWATCH]);
   });
 
+  it('drops pending virtual key presses as soon as a board switch starts, before the next render', async () => {
+    scenario.confirmedWallDeviceHold = true;
+    scenario.timerName = 'Rogue Home Timer';
+    const { result } = renderHook(() => useRogueTimer(), { wrapper });
+    await waitFor(() => expect(result.current.isConnected).toBe(true));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    act(() => {
+      noteSessionTimerTick(nowIso(), scenario.nowMs);
+    });
+    expect(pressed()).toEqual([RogueTimerCommand.STOPWATCH]);
+
+    scenario.selectionCurrent = false;
+    await advance(1000);
+    expect(pressed()).toEqual([RogueTimerCommand.STOPWATCH]);
+  });
+
   it('reacts to an unsolicited timer drop instead of showing a stale "connected" badge', async () => {
     scenario.timerName = 'Rogue Home Timer';
     scenario.boardConnected = true;
@@ -177,6 +193,24 @@ describe('RogueTimerProvider runs one connect at a time', () => {
     });
   });
 
+  it('aborts the pending connect on release even after a pairing change cleared its target', async () => {
+    const connects = trackConnects();
+    scenario.timerName = 'Rogue Echo Old';
+    scenario.confirmedWallDeviceHold = true;
+    const { result, rerender } = renderHook(() => useRogueTimer(), { wrapper });
+    scenario.timerName = 'Rogue Echo New';
+    rerender();
+    controllerMock.disconnect.mockClear();
+    scenario.confirmedWallDeviceHold = false;
+    rerender();
+
+    expect(controllerMock.disconnect).toHaveBeenCalled();
+    expect(result.current.status).toBe('idle');
+    await act(async () => connects.pending[0].reject());
+    expect(controllerMock.connectByName).toHaveBeenCalledTimes(1);
+    expect(result.current.status).toBe('idle');
+  });
+
   it('waits for the connect in flight when the paired timer changes, then connects the new one', async () => {
     const connects = trackConnects();
     scenario.timerName = 'Rogue Echo Old';
@@ -190,7 +224,8 @@ describe('RogueTimerProvider runs one connect at a time', () => {
     expect(controllerMock.connectByName).toHaveBeenCalledTimes(1);
     expect(result.current.status).toBe('connecting');
 
-    // The old one never turns up. Only then does the new one get a scan.
+    expect(controllerMock.disconnect).toHaveBeenCalledTimes(1);
+    // The cancelled scan must settle before the new one gets the slot.
     await act(async () => {
       connects.pending[0].reject();
     });
