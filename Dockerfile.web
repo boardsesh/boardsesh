@@ -267,4 +267,4 @@ ENV PORT=3000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
   CMD node -e "require('http').get({host:'127.0.0.1',port:3000,path:'/robots.txt'},(r)=>{r.resume();process.exit(r.statusCode<500?0:1)}).on('error',()=>process.exit(1))"
 
-CMD ["node", "--require", "./packages/web/scripts/public-page-load-guard-preload.cjs", "packages/web/server.js"]
+CMD ["node", "--expose-gc", "--require", "./packages/web/scripts/public-page-load-guard-preload.cjs", "packages/web/server.js"]

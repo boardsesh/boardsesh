@@ -4,8 +4,21 @@ const v8 = require('node:v8');
 const { createPublicPageLoadGuard } = require('../../../scripts/public-page-load-guard.cjs');
 
 async function run() {
-  assert.equal(typeof global.gc, 'undefined', 'Recovery must use natural GC');
-  const guard = createPublicPageLoadGuard({ reportIntervalMs: 0 });
+  const idle = process.argv[2] === 'idle';
+  assert.equal(typeof global.gc, idle ? 'function' : 'undefined');
+  let now = 0;
+  let collection;
+  const guard = createPublicPageLoadGuard({
+    reportIntervalMs: 0,
+    now: () => now,
+    log: () => {},
+    collect: idle
+      ? (options) => {
+          collection = global.gc(options);
+          return collection;
+        }
+      : undefined,
+  });
   let held = [];
   while (v8.getHeapStatistics().used_heap_size / v8.getHeapStatistics().heap_size_limit < 0.72) {
     held.push(Array.from({ length: 256 * 1024 }, () => 7));
@@ -32,6 +45,15 @@ async function run() {
     const initialStatus = await sample();
     delete global[retained];
     held = [];
+    if (idle) {
+      now = 31_000;
+      guard.report();
+      assert.ok(collection instanceof Promise);
+      await collection;
+      const recoveredStatus = await sample();
+      process.stdout.write(JSON.stringify({ initialStatus, recoveredStatus, stats: guard.getStats() }));
+      return;
+    }
     let recoveredAfterMs = null;
     let allocationCount = 0;
     const startedAt = Date.now();

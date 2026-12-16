@@ -260,10 +260,12 @@ activity it emits one `[PublicPageLoadGuard]` aggregate with counters, active an
 peak renders, heap usage/limit, pressure duration and event-loop p99. It never
 records request paths or identities. Pressure that does not recover remains
 visible in `pressureMs`; there is no automatic restart concealing retained
-objects. V8 does not guarantee when idle major GC runs, so admission can remain
-closed until observed heap falls below 60%; investigate sustained `pressureMs`
-before declaring the memory issue fixed. The real-heap regression exercises
-allocation-driven natural GC, not a bounded idle-recovery guarantee.
+objects. Refusing renders can leave V8 idle with collectible objects. The Railway
+web image and soak enable `--expose-gc`. After 30 seconds of pressure the reporter
+requests an asynchronous major collection at most once a minute, with no overlap.
+Check `collectionRequests` and `collectionErrors` alongside `pressureMs`. If heap
+stays above 60% after collection, investigate retained objects. Admission stays
+closed until measured heap recovers. Without the flag, natural GC still applies.
 
 The isolated production soak uses an already-built standalone artifact and the
 seeded local database/backend. Build the artifact with the CI Docker web context;

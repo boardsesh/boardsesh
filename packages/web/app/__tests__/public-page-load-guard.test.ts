@@ -23,6 +23,7 @@ type GuardOptions = {
   reportIntervalMs?: number;
   log?: (metrics: Record<string, unknown>) => void;
   now?: () => number;
+  collect?: () => Promise<void>;
 };
 const { createPublicPageLoadGuard, isPublicCatalogueRequest } = createRequire(import.meta.url)(
   '../../scripts/public-page-load-guard.cjs',
@@ -375,6 +376,49 @@ describe('public catalogue HTTP budget', () => {
       streaming: { ...clean, status: 200, aborted: true },
     });
   });
+
+  it('limits collections while retained heap keeps admission closed', async () => {
+    let now = 0;
+    const pending = deferred();
+    const collect = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue(undefined);
+    const guard = guardWith({ readHeap: () => ({ used: 75, limit: 100 }), now: () => now, collect, log: vi.fn() });
+    const port = await listen(guard.wrap((_request, response) => response.end('ok')));
+    expect((await get(port)).status).toBe(503);
+    guard.report();
+    expect(collect).not.toHaveBeenCalled();
+    now = 30_000;
+    guard.report();
+    expect(collect).toHaveBeenCalledWith({ type: 'major', execution: 'async' });
+    now = 95_000;
+    guard.report();
+    expect(collect).toHaveBeenCalledTimes(1);
+    pending.resolve();
+    await pending.promise;
+    guard.report();
+    await Promise.resolve();
+    now += 30_000;
+    guard.report();
+    expect(collect).toHaveBeenCalledTimes(2);
+    expect((await get(port)).status).toBe(503);
+  });
+
+  it('recovers disposable heap without continued allocation traffic', async () => {
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      [
+        '--expose-gc',
+        '--max-old-space-size=256',
+        fileURLToPath(new URL('./fixtures/public-page-load-guard-pressure.cjs', import.meta.url)),
+        'idle',
+      ],
+      { timeout: 15_000, env: { ...process.env, NODE_OPTIONS: '' } },
+    );
+    expect(JSON.parse(stdout)).toMatchObject({
+      initialStatus: 503,
+      recoveredStatus: 200,
+      stats: { pressure: false, collectionRequests: 1, collectionErrors: 0 },
+    });
+  }, 20_000);
 
   it('reopens after allocation-driven natural GC collects disposable heap pressure', async () => {
     const { stdout } = await promisify(execFile)(
