@@ -53,6 +53,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve, dirname, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse as parseYaml } from 'yaml';
+import { expoUiIosPatchRules } from './lib/expo-ui-ios-patch-rules';
 
 /**
  * A substring that must NOT appear inside one specific Objective-C method body.
@@ -758,41 +759,7 @@ export const RULES: readonly PatchRule[] = [
     sentinels: ['recoverSettledTouches: props.recoverSettledTouches ?? false'],
     patchedKey: '@expo/ui@58.1.0',
   })),
-  // The iOS half wires the native post-animation dismiss signal through to the
-  // `onFullyDismissed` prop. Drop it and the prop still TYPE-checks (the types
-  // hunk lives in the same patch) but silently never fires — LogAscentSheet,
-  // ClimbFilterSheet, AddToPlaylistSheet and AddBetaVideoSheet all rely on it.
-  {
-    package: '@expo/ui',
-    file: 'src/community/bottom-sheet/BottomSheet.ios.tsx',
-    sentinels: ['onFullyDismissedRef', 'onDismiss={fireCloseCallbacks}', 'coordinator must observe index -1'],
-    orderedSentinels: ['onChangeRef.current?.(-1);', 'onFullyDismissedRef.current?.();'],
-    patchedKey: '@expo/ui@58.1.0',
-  },
-  // SwiftUI RNHostView owners can overlap for the same hosted React view.
-  // The shared native handler must survive until every owner releases its lease;
-  // JS typechecks and bundles cannot detect a missing native touch recognizer.
-  {
-    package: '@expo/ui',
-    file: 'ios/ExpoUITouchHandlerHelper.mm',
-    sentinels: [
-      'static char ExpoUITouchHandlerLeaseCountKey;',
-      'if (leaseCount == nil) {\n        return nil;\n      }',
-      '@(leaseCount.unsignedIntegerValue + 1), OBJC_ASSOCIATION_RETAIN_NONATOMIC);\n      return recognizer;',
-      'objc_setAssociatedObject(touchHandler, &ExpoUITouchHandlerLeaseCountKey, @1, OBJC_ASSOCIATION_RETAIN_NONATOMIC);',
-      'if (![touchHandler isKindOfClass:[RCTSurfaceTouchHandler class]] || touchHandler.view != view)',
-      'if (leaseCount == nil) {\n    return;\n  }',
-      'if (leaseCount.unsignedIntegerValue > 1)',
-      '@(leaseCount.unsignedIntegerValue - 1), OBJC_ASSOCIATION_RETAIN_NONATOMIC);\n    return;',
-      'objc_setAssociatedObject(touchHandler, &ExpoUITouchHandlerLeaseCountKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);',
-    ],
-    orderedSentinels: [
-      'touchHandler.view != view',
-      'if (leaseCount.unsignedIntegerValue > 1)',
-      '[(RCTSurfaceTouchHandler *)touchHandler detachFromView:view];',
-    ],
-    patchedKey: '@expo/ui@58.1.0',
-  },
+  ...expoUiIosPatchRules,
   // ExpoModulesCore uses relative file URLs for xcasset names, so
   // `localAssetName` must keep those while rejecting absolute/hosted file URLs
   // before the leading slash is stripped and `UIImage(named:)` synchronously

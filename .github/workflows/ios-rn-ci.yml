@@ -12,6 +12,9 @@ on:
       - 'pnpm-workspace.yaml'
       - 'patches/**'
       - 'scripts/prepare-rn-ios-tests.mjs'
+      - 'scripts/check-swiftui-size-native.ts'
+      - 'scripts/__tests__/swiftui-size-native.test.ts'
+      - 'scripts/__tests__/fixtures/swiftui-size-reentrancy.swift'
       - 'scripts/mobile-framework-abi-check.ts'
       - 'scripts/__tests__/mobile-framework-abi-check.test.ts'
       - 'scripts/check-ios-libcxx-symbols.ts'
@@ -98,6 +101,9 @@ jobs:
 
       - name: Install Node.js dependencies
         run: vp install --frozen-lockfile
+
+      - name: Check SwiftUI size reporting
+        run: vp test run --project scripts scripts/__tests__/swiftui-size-native.test.ts scripts/__tests__/expo-ui-sizing-patch.test.ts --reporter=agent
 
       - name: Test WLED hotspot HTTP transport
         run: |

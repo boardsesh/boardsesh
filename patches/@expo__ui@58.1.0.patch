@@ -1085,3 +1085,192 @@ index ba36efa..3713df4 100644
          onDismissRequest: ()=>{
              onDismissRequest?.();
          }
+diff --git a/ios/RNHostView.swift b/ios/RNHostView.swift
+--- a/ios/RNHostView.swift
++++ b/ios/RNHostView.swift
+@@ -2,6 +2,7 @@
+ 
+ import SwiftUI
+ import ExpoModulesCore
++import Foundation
+ 
+ internal final class RNHostViewProps: ExpoSwiftUI.ViewProps {
+   @Field var matchContentsHorizontal: Bool = false
+@@ -42,7 +43,6 @@
+ 
+   @ObservedObject var props: RNHostViewProps
+   @StateObject private var touchHandler = RNHostTouchHandler()
+-  @State private var lastReportedSize = ReportedSize()
+ 
+   var body: some View {
+     hostedContent
+@@ -100,17 +100,7 @@
+       // axis with no proposal, e.g. the height in a vertical `ScrollView`, its own 10 pt default.
+       Children()
+         .frame(maxWidth: .infinity, maxHeight: .infinity)
+-        .background(
+-          GeometryReader { geometry in
+-            Color.clear.modifier(
+-              AnimatedSizeReporter(
+-                size: geometry.size,
+-                shadowNodeProxy: props.shadowNodeProxy,
+-                lastReported: lastReportedSize
+-              )
+-            )
+-          }
+-        )
++        .background(ReportAnimatedHostSize(shadowNodeProxy: props.shadowNodeProxy))
+     }
+   }
+ 
+@@ -306,6 +296,25 @@
+   }
+ }
+ 
++// State belongs to the fill branch's mount, not to an RNHostView that can switch branches.
++// Old animation copies keep their stopped coordinator when a new background appears.
++private struct ReportAnimatedHostSize: SwiftUI.View {
++  let shadowNodeProxy: ExpoSwiftUI.ShadowNodeProxy
++  @State private var lastReportedSize = ReportedSize()
++
++  var body: some SwiftUI.View {
++    GeometryReader { geometry in
++      Color.clear.modifier(
++        AnimatedSizeReporter(
++          size: geometry.size,
++          shadowNodeProxy: shadowNodeProxy,
++          lastReported: lastReportedSize
++        )
++      )
++    }
++  }
++}
++
+ // Sets Yoga node size from every size SwiftUI lays the hosted content out at
+ // SwiftUI drives `animatableData` through each interpolated size of an animated resize, not only
+ // its destination, so the hosted React Native tree follows the animation
+@@ -326,21 +335,108 @@
+   // that is not animated reach Yoga from here instead.
+   func body(content: Content) -> some View {
+     content
+-      .onAppear { report(size) }
++      .onAppear {
++        lastReported.beginReporting()
++        report(size)
++      }
+       .onChange(of: size) { newValue in report(newValue) }
+-  }
+-
+-  // Both paths repeat a size they already sent; Yoga only needs to hear each size once.
++      .onDisappear { lastReported.endReporting() }
++  }
++
++  // Fabric must not mount another SwiftUI layout from inside animatableData's setter.
+   private func report(_ size: CGSize) {
+-    if lastReported.value == size {
+-      return
+-    }
+-    lastReported.value = size
+-    shadowNodeProxy.setViewSize?(size)
+-  }
+-}
+-
+-// The size last sent to Yoga for an `RNHostView`, shared by every copy of its reporter.
+-private final class ReportedSize {
+-  var value: CGSize?
+-}
++    lastReported.report(size, to: shadowNodeProxy)
++  }
++}
++
++// Animatable can report off-main. The lock protects state only; delivery and lifecycle are main-only.
++// Every reporter copy shares this coordinator, and queued work retains neither it nor its proxy.
++private final class ReportedSize: @unchecked Sendable {
++  private let stateLock = NSLock()
++  private var isActive = false
++  private var generation: UInt64 = 0
++  private var deliveryScheduled = false
++  private var pendingSize: CGSize?
++  private weak var pendingProxy: ExpoSwiftUI.ShadowNodeProxy?
++  private var deliveredSize: CGSize?
++  private weak var deliveredProxy: ExpoSwiftUI.ShadowNodeProxy?
++
++  @MainActor
++  func beginReporting() {
++    reset(isActive: true)
++  }
++
++  @MainActor
++  func endReporting() {
++    reset(isActive: false)
++  }
++
++  private func reset(isActive: Bool) {
++    stateLock.lock()
++    defer { stateLock.unlock() }
++    self.isActive = isActive
++    generation &+= 1
++    deliveryScheduled = false
++    pendingSize = nil
++    pendingProxy = nil
++    deliveredSize = nil
++    deliveredProxy = nil
++  }
++
++  func report(_ size: CGSize, to proxy: ExpoSwiftUI.ShadowNodeProxy) {
++    stateLock.lock()
++    guard isActive else {
++      stateLock.unlock()
++      return
++    }
++    // Replace pending before deduplicating: A delivered, B queued, then A must discard B.
++    pendingSize = size
++    pendingProxy = proxy
++    guard !deliveryScheduled else {
++      stateLock.unlock()
++      return
++    }
++    if deliveredSize == size && deliveredProxy === proxy {
++      pendingSize = nil
++      pendingProxy = nil
++      stateLock.unlock()
++      return
++    }
++    deliveryScheduled = true
++    let expectedGeneration = generation
++    stateLock.unlock()
++
++    DispatchQueue.main.async { [weak self] in
++      self?.deliver(expectedGeneration)
++    }
++  }
++
++  @MainActor
++  private func deliver(_ expectedGeneration: UInt64) {
++    stateLock.lock()
++    // An old queued block must not clear a newer appearance's pending delivery.
++    guard isActive, generation == expectedGeneration else {
++      stateLock.unlock()
++      return
++    }
++    let size = pendingSize
++    let proxy = pendingProxy
++    pendingSize = nil
++    pendingProxy = nil
++    deliveryScheduled = false
++    guard let size, let proxy, let publish = proxy.setViewSize else {
++      stateLock.unlock()
++      return
++    }
++    if deliveredSize == size && deliveredProxy === proxy {
++      stateLock.unlock()
++      return
++    }
++    // Dequeue and record atomically so a concurrent report cannot compare against stale delivery.
++    // setViewSize is a stored closure; invoke it only after releasing the state lock.
++    deliveredSize = size
++    deliveredProxy = proxy
++    stateLock.unlock()
++    publish(size)
++  }
++}

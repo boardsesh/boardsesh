@@ -221,6 +221,7 @@ jobs:
               # editing only their logic must still trigger that job.
               - 'scripts/mobile-fingerprint-inputs-check.ts'
               - 'scripts/mobile-patches-check.ts'
+              - 'scripts/lib/expo-ui-ios-patch-rules.ts'
               - 'scripts/__tests__/expo-sqlite-native-finalize.test.ts'
               - 'scripts/__tests__/fixtures/expo-sqlite-native-finalize.c'
               - 'scripts/__tests__/react-native-text-cache-lock.test.ts'
