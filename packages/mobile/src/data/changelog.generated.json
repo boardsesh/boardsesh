@@ -1,6 +1,27 @@
 {
-  "generatedAt": "2026-12-15T11:11:55.856Z",
+  "generatedAt": "2026-12-16T00:32:10.053Z",
   "entries": [
+    {
+      "prNumber": 8813,
+      "category": "new",
+      "title": "Your benchmark progress now splits plus grades, so V5 and V5+ each get their own count",
+      "mergedAt": "2026-12-16T00:27:26Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8813"
+    },
+    {
+      "prNumber": 8807,
+      "category": "fixed",
+      "title": "Resize newly drawn Spraywall holds without a warning interrupting the editor.",
+      "mergedAt": "2026-12-15T22:42:11Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8807"
+    },
+    {
+      "prNumber": 8789,
+      "category": "new",
+      "title": "Your Logbook now groups climbs under the session you climbed them in; tap a session to see the whole day",
+      "mergedAt": "2026-12-15T22:35:52Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8789"
+    },
     {
       "prNumber": 8802,
       "category": "new",
