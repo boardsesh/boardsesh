@@ -1133,13 +1133,12 @@ export function ClimbFilterSheet({
 
   const holdFilterCount = countFilteredHolds(selectedBoardFilters.holdsFilter);
   const zoneActive = selectedBoardFilters.zoneBox != null;
-  const ruleFilter = buildClimbRuleFilterControl({
-    show: shownSections.rules,
-    boardName,
-    filters: selectedFilters,
-    t,
-    updateFilters,
-  });
+  // Keyed on the rule selection, so the memo'd Rules section skips other filters' re-renders.
+  const { climbRules } = selectedFilters;
+  const ruleFilter = useMemo(
+    () => buildClimbRuleFilterControl({ show: shownSections.rules, boardName, climbRules, t, updateFilters }),
+    [shownSections.rules, boardName, climbRules, t, updateFilters],
+  );
   const occupiedGeometryAvailable = occupiedPlacements?.geometryKnown === true;
   const overlapOptions = useMemo(
     () => [

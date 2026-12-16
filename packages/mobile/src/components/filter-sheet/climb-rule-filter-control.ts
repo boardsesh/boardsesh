@@ -24,17 +24,17 @@ export type ClimbRuleFilterControl = {
 export function buildClimbRuleFilterControl(input: {
   show: boolean;
   boardName: string;
-  filters: ClimbFilters;
+  climbRules: ClimbFilters['climbRules'];
   t: TFunction<'climbs'>;
   /** The sheet's updater: a toggle builds on the latest selection, not this render's. */
   updateFilters: (update: (previous: ClimbFilters) => ClimbFilters) => void;
 }): ClimbRuleFilterControl | null {
-  const { show, boardName, filters, t, updateFilters } = input;
+  const { show, boardName, climbRules, t, updateFilters } = input;
   const options = show && boardName ? climbRuleFilterOptions(boardName) : [];
   if (options.length === 0) {
     return null;
   }
-  const selected = selectedClimbRules(filters);
+  const selected = selectedClimbRules({ climbRules });
   return {
     title: t('mobile.filter.rules.label'),
     description: t('mobile.filter.rules.description'),

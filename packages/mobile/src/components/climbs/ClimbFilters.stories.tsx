@@ -90,7 +90,7 @@ function FiltersStory({ onReady, onError }: { onReady: () => void; onError: (err
   const ruleFilter = buildClimbRuleFilterControl({
     show: true,
     boardName: STORY_BOARD.boardName,
-    filters,
+    climbRules: filters.climbRules,
     t,
     updateFilters: (update) => setFiltersPatch(update(filters)),
   });
