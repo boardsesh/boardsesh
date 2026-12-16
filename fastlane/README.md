@@ -703,7 +703,7 @@ The user owns pausing the old campaigns. The existing IDs `2144850955` and
 `2143695506` are excluded from automation. New campaigns are assembled paused,
 then eligible groups and their campaigns are enabled on the first apply. A CPP
 ad awaiting Apple approval leaves its group paused; rerun apply after approval,
-or let the next configuration merge retry it. No scheduled retries run.
+or let the next configuration merge retry it if automatic apply is enabled. No scheduled retries run.
 
 ### Credentials
 
@@ -728,8 +728,10 @@ paste private keys or tokens into PR descriptions, reports, or logs.
 ### Reconciliation and CI
 
 PRs validate configuration and preview expansion offline without credentials.
-Merging relevant configuration/tooling changes to `main` runs a live plan and
-then applies the committed configuration. The Apple Ads workflow also supports
+After installing the Production secrets, run a manual plan from `main` and
+review the proposed spend. Automatic writes are off by default. Set the GitHub
+repository variable `APPLE_ADS_AUTO_APPLY=true` to run a live plan and apply
+on relevant merges to `main`. The Apple Ads workflow also supports
 manual audit, plan, and apply dispatches from `main`. Account-scoped concurrency
 serializes writers; reports are retained for 14 days.
 

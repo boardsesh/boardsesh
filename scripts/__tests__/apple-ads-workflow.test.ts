@@ -34,6 +34,9 @@ describe('Apple Ads workflow boundaries', () => {
     const reconcile = workflow.jobs.reconcile;
     expect(reconcile.if).toContain("github.event_name != 'pull_request'");
     expect(reconcile.if).toContain("github.ref == 'refs/heads/main'");
+    expect(reconcile.if).toContain(
+      "&& (github.event_name == 'workflow_dispatch' || vars.APPLE_ADS_AUTO_APPLY == 'true')",
+    );
     expect(reconcile.environment).toBe('Production');
     expect(workflow.permissions).toEqual({ contents: 'read' });
     expect(workflow.concurrency['cancel-in-progress']).toBe(false);

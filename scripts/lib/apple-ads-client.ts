@@ -14,7 +14,9 @@ type SdkMethod = (...args: unknown[]) => Promise<unknown>;
 export async function appleAdsClient(config: AdsConfig): Promise<AdsClient> {
   function required(name: string) {
     const credential = process.env[name];
-    if (!credential) throw new Error(`Missing ${name}`);
+    if (!credential) {
+      throw new Error(`Missing ${name}`);
+    }
     return credential;
   }
   const sdk = await createAppleAdsApi({
@@ -29,7 +31,9 @@ export async function appleAdsClient(config: AdsConfig): Promise<AdsClient> {
   const context = `adAccountId=${config.adAccountId}`;
   async function call(name: string, args: unknown[], read: boolean): Promise<Row> {
     const method: unknown = (sdk as unknown as Row)[name];
-    if (typeof method !== 'function') throw new Error('Unsupported pinned Apple Ads SDK operation');
+    if (typeof method !== 'function') {
+      throw new Error('Unsupported pinned Apple Ads SDK operation');
+    }
     for (let attempt = 0; ; attempt++) {
       try {
         return row(at(await (method as SdkMethod).apply(sdk, args), 'data'));
@@ -60,7 +64,9 @@ export async function appleAdsClient(config: AdsConfig): Promise<AdsClient> {
         return [row(response.result)];
       }
       const resources: Row[] = [];
-      for (let offset = 0; offset < 100_000; offset += 200) {
+      let total: number | undefined;
+      while (resources.length < 100_000) {
+        const offset = resources.length;
         const response = await call(
           queryMethods[kind],
           [
@@ -76,21 +82,42 @@ export async function appleAdsClient(config: AdsConfig): Promise<AdsClient> {
           ],
           true,
         );
-        if (!Array.isArray(response.result)) throw new Error('Invalid Apple Ads query response');
+        if (!Array.isArray(response.result)) {
+          throw new Error('Invalid Apple Ads query response');
+        }
         const page = response.result.map(row);
         resources.push(...page);
-        const total = at(response, 'pagination', 'totalCount');
-        if (page.length < 200 || (typeof total === 'number' && resources.length >= total)) return resources;
+        const count = at(response, 'pagination', 'totalCount');
+        if (count != null) {
+          if (
+            typeof count !== 'number' ||
+            !Number.isSafeInteger(count) ||
+            count < resources.length ||
+            (total !== undefined && total !== count)
+          ) {
+            throw new Error('Inconsistent Apple Ads inventory count');
+          }
+          total = count;
+        }
+        if (total === undefined ? page.length < 200 : resources.length === total) {
+          return resources;
+        }
+        if (!page.length) {
+          throw new Error('Incomplete Apple Ads inventory');
+        }
       }
       throw new Error('Apple Ads pagination exceeded bounded inventory');
     },
     async create(kind, payload) {
-      if (!['campaigns', 'adgroups', 'keywords', 'creatives', 'ads'].includes(kind))
+      if (!['campaigns', 'adgroups', 'keywords', 'creatives', 'ads'].includes(kind)) {
         throw new Error('Read-only Apple Ads resource');
+      }
       return row((await call(`${kind}Post`, [context, payload], false)).result);
     },
     async update(kind, identifier, payload) {
-      if (!['campaigns', 'adgroups', 'keywords', 'ads'].includes(kind)) throw new Error('Immutable Apple Ads resource');
+      if (!['campaigns', 'adgroups', 'keywords', 'ads'].includes(kind)) {
+        throw new Error('Immutable Apple Ads resource');
+      }
       return row((await call(`${kind}IdPut`, [identifier, context, payload], false)).result);
     },
   };

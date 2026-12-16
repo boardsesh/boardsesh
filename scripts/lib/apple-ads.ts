@@ -17,27 +17,64 @@ export interface AdsClient {
   create(kind: Kind, payload: Row): Promise<Row>;
   update(kind: Kind, id: string, payload: Row): Promise<Row>;
 }
+function readyForActivation(ad: Row, creative: Row): boolean {
+  if (
+    ad.status !== 'ENABLED' ||
+    at(creative, 'eligibility', 'status') !== 'ELIGIBLE' ||
+    creative.systemStatus !== 'VALID'
+  ) {
+    return false;
+  }
+  const reasons = ad.systemStatusReasons;
+  if (ad.systemStatus === 'RUNNING') {
+    return reasons == null || (Array.isArray(reasons) && reasons.length === 0);
+  }
+  return (
+    ad.systemStatus === 'NOT_RUNNING' &&
+    Array.isArray(reasons) &&
+    reasons.length > 0 &&
+    reasons.every((reason) => reason === 'PAUSED_BY_USER')
+  );
+}
+
+function checkCreative(creative: Row, appId: number, page: Row) {
+  if (
+    creative.creativeType !== 'CUSTOM_PRODUCT_PAGE' ||
+    String(at(creative, 'destination', 'parameters', 'adamId')) !== String(appId) ||
+    at(creative, 'destination', 'parameters', 'productPageId') !== identifier(page)
+  ) {
+    throw new Error('Creative identity does not match configured CPP');
+  }
+}
+
 function identifier(resource: Row): string {
-  if (!['string', 'number'].includes(typeof resource.id) || !String(resource.id))
+  if (!['string', 'number'].includes(typeof resource.id) || !String(resource.id)) {
     throw new Error('Apple resource missing identity');
+  }
   return String(resource.id);
 }
 function unique(resources: Row[], name: string): Row | undefined {
   const matches = resources.filter((resource) => resource.name === name && resource.deleted !== true);
-  if (matches.length > 1) throw new Error(`Ambiguous Apple resource: ${name}`);
+  if (matches.length > 1) {
+    throw new Error(`Ambiguous Apple resource: ${name}`);
+  }
   return matches[0];
 }
 function subset(actual: unknown, expected: unknown): boolean {
-  if (Array.isArray(expected)) return JSON.stringify(actual) === JSON.stringify(expected);
-  if (expected && typeof expected === 'object')
+  if (Array.isArray(expected)) {
+    return JSON.stringify(actual) === JSON.stringify(expected);
+  }
+  if (expected && typeof expected === 'object') {
     return Object.entries(expected).every(([key, entry]) => subset(at(actual, key), entry));
+  }
   if (
     typeof actual === 'string' &&
     typeof expected === 'string' &&
     /^\d+(\.\d+)?$/.test(actual) &&
     /^\d+(\.\d+)?$/.test(expected)
-  )
+  ) {
     return Number(actual) === Number(expected);
+  }
   return actual === expected;
 }
 function snapshot(resource: Row) {
@@ -58,8 +95,9 @@ export async function reconcile(
 ): Promise<AdsReport> {
   const report: AdsReport = { action, changes: [], groups: [], campaigns: [], pending: [] };
   const account = await client.account();
-  if (String(account.id) !== String(config.adAccountId) || account.currency !== config.currency)
+  if (String(account.id) !== String(config.adAccountId) || account.currency !== config.currency) {
     throw new Error('Apple Ads account or currency mismatch');
+  }
   const inventory = (await client.list('campaigns', { promotedObjectId: String(config.appId) })).filter(
     (resource) => String(resource.promotedObjectId) === String(config.appId) && resource.deleted !== true,
   );
@@ -107,8 +145,9 @@ export async function reconcile(
       (resource) =>
         !config.legacyCampaignIds.includes(Number(resource.id)) && !desiredNames.includes(String(resource.name)),
     )
-  )
+  ) {
     throw new Error('Unexpected app campaign: preserve its configuration as paused or resolve identity before apply');
+  }
   const needsContent = config.campaigns.some(
     (campaign) => campaign.status === 'ENABLED' && campaign.groups.some((group) => group.status === 'ENABLED'),
   );
@@ -129,17 +168,20 @@ export async function reconcile(
         }) ||
         (Array.isArray(existing.sharedBudgets) && existing.sharedBudgets.length > 0) ||
         existing.endTime)
-    )
+    ) {
       throw new Error('Managed campaign has incompatible immutable scope or schedule');
-    if (existing && config.legacyCampaignIds.includes(Number(existing.id)))
+    }
+    if (existing && config.legacyCampaignIds.includes(Number(existing.id))) {
       throw new Error('Managed campaign conflicts with legacy identity');
+    }
     const groups = existing
       ? (await client.list('adgroups', { campaignId: Number(existing.id) })).filter(
           (resource) => resource.deleted !== true,
         )
       : [];
-    if (groups.some((resource) => !campaign.groups.some((group) => groupName(group) === resource.name)))
+    if (groups.some((resource) => !campaign.groups.some((group) => groupName(group) === resource.name))) {
       throw new Error('Unexpected ad group: retain a paused configuration entry');
+    }
     const mappedPages = new Map<string, Row>();
     if (campaign.status === 'PAUSED') {
       prepared.push({ campaign, existing, groups, pages: mappedPages });
@@ -152,21 +194,28 @@ export async function reconcile(
         (String(matchedGroup.campaignId) !== String(existing?.id) ||
           matchedGroup.pricingModel !== 'CPT' ||
           matchedGroup.endTime)
-      )
+      ) {
         throw new Error('Managed ad group has incompatible scope or schedule');
-      if (group.status === 'PAUSED') continue;
+      }
+      if (group.status === 'PAUSED') {
+        continue;
+      }
       if (matchedGroup) {
         const existingKeywords = await client.list('keywords', { adGroupId: Number(matchedGroup.id) });
         const keywordKeys = existingKeywords
           .filter((keyword) => keyword.deleted !== true)
           .map((keyword) => `${String(keyword.text).toLowerCase()}/${String(keyword.matchType)}`);
-        if (new Set(keywordKeys).size !== keywordKeys.length) throw new Error('Duplicate keyword identity');
+        if (new Set(keywordKeys).size !== keywordKeys.length) {
+          throw new Error('Duplicate keyword identity');
+        }
       }
       const page = unique(
         pages.filter((resource) => resource.state === 'VISIBLE' && Number(resource.adamId) === config.appId),
         references[group.target],
       );
-      if (!page) throw new Error(`Missing visible CPP for ${group.target}`);
+      if (!page) {
+        throw new Error(`Missing visible CPP for ${group.target}`);
+      }
       const locales = await client.list('locales', { productPageId: identifier(page), languageCode: campaign.locale });
       if (
         !locales.some(
@@ -183,8 +232,9 @@ export async function reconcile(
                 (at(assets, 'assets') as unknown[]).length > 0,
             ),
         )
-      )
+      ) {
         throw new Error(`CPP has no compatible locale for ${campaign.country}/${group.target}`);
+      }
       if (
         !eligibility.some(
           (resource) =>
@@ -194,20 +244,17 @@ export async function reconcile(
             resource.supplySource === 'APPSTORE' &&
             resource.deviceClass === 'IPHONE',
         )
-      )
+      ) {
         throw new Error(`App is not eligible for Search Results in ${campaign.country}`);
+      }
       const expectedCreativeName = `${config.namespace} ${group.target} ${identifier(page)}`;
       const expectedCreative = unique(
         await client.list('creatives', { name: expectedCreativeName }),
         expectedCreativeName,
       );
-      if (
-        expectedCreative &&
-        (expectedCreative.creativeType !== 'CUSTOM_PRODUCT_PAGE' ||
-          String(at(expectedCreative, 'destination', 'parameters', 'adamId')) !== String(config.appId) ||
-          at(expectedCreative, 'destination', 'parameters', 'productPageId') !== identifier(page))
-      )
-        throw new Error('Creative identity does not match configured CPP');
+      if (expectedCreative) {
+        checkCreative(expectedCreative, config.appId, page);
+      }
       if (matchedGroup) {
         const expectedAdName = `${groupName(group)} ${identifier(page)}`;
         const expectedAd = unique(await client.list('ads', { adGroupId: Number(matchedGroup.id) }), expectedAdName);
@@ -216,15 +263,18 @@ export async function reconcile(
           (!expectedCreative ||
             String(expectedAd.adGroupId) !== String(matchedGroup.id) ||
             String(expectedAd.creativeId) !== String(expectedCreative.id))
-        )
+        ) {
           throw new Error('Ad identity does not match configured creative');
+        }
       }
       mappedPages.set(group.target, page);
     }
     prepared.push({ campaign, existing, groups, pages: mappedPages });
   }
   async function ensure(kind: Kind, existing: Row | undefined, create: Row, update: Row): Promise<Row> {
-    if (existing && subset(existing, update)) return existing;
+    if (existing && subset(existing, update)) {
+      return existing;
+    }
     report.changes.push({
       kind,
       operation: existing ? 'update' : 'create',
@@ -232,12 +282,16 @@ export async function reconcile(
       name: create.name,
       fields: existing ? update : create,
     });
-    if (action !== 'apply') return existing ?? { ...create, id: -1 };
+    if (action !== 'apply') {
+      return existing ?? { ...create, id: -1 };
+    }
     if (existing) {
       const fresh = (await client.list(kind, { id: existing.id })).find(
         (resource) => String(resource.id) === identifier(existing),
       );
-      if (!fresh || snapshot(fresh) !== snapshot(existing)) throw new Error('Concurrent Apple Ads edit; rerun plan');
+      if (!fresh || snapshot(fresh) !== snapshot(existing)) {
+        throw new Error('Concurrent Apple Ads edit; rerun plan');
+      }
     }
     // Never retry ambiguous writes. A rerun rediscovers successful creates by immutable name.
     const changed = existing
@@ -249,7 +303,9 @@ export async function reconcile(
     const expectedFields = Object.fromEntries(
       Object.entries(existing ? update : create).filter(([key]) => key !== 'startTime'),
     );
-    if (!fresh || !subset(fresh, expectedFields)) throw new Error('Apple Ads read-back did not confirm mutation');
+    if (!fresh || !subset(fresh, expectedFields)) {
+      throw new Error('Apple Ads read-back did not confirm mutation');
+    }
     return fresh;
   }
   const bidStrategy = (bid?: string) => ({
@@ -260,7 +316,9 @@ export async function reconcile(
   for (const entry of prepared) {
     const { campaign } = entry;
     if (campaign.status === 'PAUSED') {
-      if (entry.existing) await ensure('campaigns', entry.existing, entry.existing, { status: 'PAUSED' });
+      if (entry.existing) {
+        await ensure('campaigns', entry.existing, entry.existing, { status: 'PAUSED' });
+      }
       report.campaigns.push({
         id: entry.existing?.id,
         country: campaign.country,
@@ -295,7 +353,9 @@ export async function reconcile(
     for (const group of campaign.groups) {
       if (group.status === 'PAUSED') {
         const existingGroup = unique(entry.groups, groupName(group));
-        if (existingGroup) await ensure('adgroups', existingGroup, existingGroup, { status: 'PAUSED' });
+        if (existingGroup) {
+          await ensure('adgroups', existingGroup, existingGroup, { status: 'PAUSED' });
+        }
         report.groups.push({
           country: campaign.country,
           target: group.target,
@@ -333,7 +393,9 @@ export async function reconcile(
             String(resource.text).toLowerCase() === term.toLowerCase() &&
             resource.matchType === 'EXACT',
         );
-        if (keyword.length > 1) throw new Error('Duplicate keyword identity');
+        if (keyword.length > 1) {
+          throw new Error('Duplicate keyword identity');
+        }
         const fields = { status: group.status, bid: { amount: money(group.maxCptBid), currency: config.currency } };
         await ensure(
           'keywords',
@@ -347,8 +409,9 @@ export async function reconcile(
           resource.deleted !== true &&
           (!group.keywords.some((term) => term.toLowerCase() === String(resource.text).toLowerCase()) ||
             resource.matchType !== 'EXACT'),
-      ))
+      )) {
         await ensure('keywords', keyword, keyword, { status: 'PAUSED' });
+      }
       const creativeName = `${config.namespace} ${group.target} ${identifier(page)}`;
       const creatives = await client.list('creatives', { name: creativeName });
       let creative = await ensure(
@@ -365,29 +428,24 @@ export async function reconcile(
         },
         {},
       );
-      if (
-        Number(creative.id) > 0 &&
-        (creative.creativeType !== 'CUSTOM_PRODUCT_PAGE' ||
-          String(at(creative, 'destination', 'parameters', 'adamId')) !== String(config.appId) ||
-          at(creative, 'destination', 'parameters', 'productPageId') !== identifier(page))
-      )
-        throw new Error('Creative identity does not match configured CPP');
+      if (Number(creative.id) > 0) {
+        checkCreative(creative, config.appId, page);
+      }
       const ads = persisted ? await client.list('ads', { adGroupId: Number(remoteGroup.id) }) : [];
       const adName = `${groupName(group)} ${identifier(page)}`;
       let ad = unique(ads, adName);
-      if (ad && (String(ad.adGroupId) !== String(remoteGroup.id) || String(ad.creativeId) !== String(creative.id)))
+      if (ad && (String(ad.adGroupId) !== String(remoteGroup.id) || String(ad.creativeId) !== String(creative.id))) {
         throw new Error('Ad identity does not match configured creative');
-      const alreadyReady =
-        ad &&
-        at(creative, 'eligibility', 'status') === 'ELIGIBLE' &&
-        creative.systemStatus === 'VALID' &&
-        ad.systemStatus === 'RUNNING';
-      if (!alreadyReady && remoteGroup.status === 'ENABLED')
+      }
+      const alreadyReady = ad && readyForActivation(ad, creative);
+      if (!alreadyReady && remoteGroup.status === 'ENABLED') {
         remoteGroup = await ensure('adgroups', remoteGroup, remoteGroup, { status: 'PAUSED' });
+      }
       for (const other of ads.filter(
         (resource) => resource.deleted !== true && resource.status === 'ENABLED' && resource.name !== adName,
-      ))
+      )) {
         await ensure('ads', other, other, { status: 'PAUSED' });
+      }
       ad = await ensure(
         'ads',
         ad,
@@ -396,16 +454,20 @@ export async function reconcile(
       );
       if (action === 'apply') {
         const refreshed = unique(await client.list('creatives', { name: creativeName }), creativeName);
-        if (!refreshed) throw new Error('Creative disappeared before activation');
+        if (!refreshed) {
+          throw new Error('Creative disappeared before activation');
+        }
+        checkCreative(refreshed, config.appId, page);
+        if (identifier(refreshed) !== String(ad.creativeId)) {
+          throw new Error('Creative changed before activation');
+        }
         creative = refreshed;
       }
-      const ready =
-        at(creative, 'eligibility', 'status') === 'ELIGIBLE' &&
-        creative.systemStatus === 'VALID' &&
-        Array.isArray(ad.systemStatusReasons) &&
-        ad.systemStatusReasons.every((reason) => reason === 'PAUSED_BY_USER');
+      const ready = readyForActivation(ad, creative);
       const desiredStatus = ready ? group.status : 'PAUSED';
-      if (!ready) report.pending.push(`${campaign.country}/${group.target}`);
+      if (!ready) {
+        report.pending.push(`${campaign.country}/${group.target}`);
+      }
       remoteGroup = await ensure('adgroups', remoteGroup, remoteGroup, { status: desiredStatus });
       report.groups.push({
         country: campaign.country,

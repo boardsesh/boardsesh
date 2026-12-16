@@ -133,6 +133,34 @@ describe('Apple Ads reconciliation', () => {
     await reconcile(fixture(), references, client, 'apply');
     expect(client.writes).toHaveLength(count);
   });
+  it.each([
+    ['NOT_RUNNING', [], 'PAUSED'],
+    ['NOT_RUNNING', ['PAUSED_BY_USER'], 'ENABLED'],
+    ['NOT_RUNNING', ['PAUSED_BY_USER', 'PENDING'], 'PAUSED'],
+    ['RUNNING', null, 'ENABLED'],
+    ['RUNNING', undefined, 'ENABLED'],
+    ['UNKNOWN', [], 'PAUSED'],
+  ] as const)('handles %s with reasons %j as %s', async (systemStatus, systemStatusReasons, expected) => {
+    const client = new FakeClient();
+    await reconcile(fixture(), references, client, 'apply');
+    Object.assign(client.records.ads[0], { systemStatus, systemStatusReasons });
+    await reconcile(fixture(), references, client, 'apply');
+    expect(client.records.adgroups[0].status).toBe(expected);
+  });
+  it('rejects a replacement creative before activation', async () => {
+    class ChangedClient extends FakeClient {
+      override async list(kind: Kind, filters: Row = {}) {
+        const result = await super.list(kind, filters);
+        if (kind === 'creatives' && this.records.ads.length) {
+          result[0].id = 999;
+        }
+        return result;
+      }
+    }
+    const client = new ChangedClient();
+    await expect(reconcile(fixture(), references, client, 'apply')).rejects.toThrow('Creative changed');
+    expect(client.records.adgroups[0].status).toBe('PAUSED');
+  });
   it('fails before writes for unknown app campaigns', async () => {
     const client = new FakeClient();
     client.records.campaigns.push({ id: 99, name: 'Renamed managed campaign', promotedObjectId: '6761350784' });
@@ -283,8 +311,11 @@ describe('emergency pause without CPP dependencies', () => {
     client.records.pages = [];
     client.records.eligibilities = [];
     const count = client.writes.length;
-    if (scope === 'campaign') config.campaigns[0].status = 'PAUSED';
-    else config.campaigns[0].groups[0].status = 'PAUSED';
+    if (scope === 'campaign') {
+      config.campaigns[0].status = 'PAUSED';
+    } else {
+      config.campaigns[0].groups[0].status = 'PAUSED';
+    }
     await reconcile(config, references, client, 'apply');
     expect(client.writes.slice(count)).toHaveLength(1);
     expect(client.writes.at(-1)?.payload).toEqual({ status: 'PAUSED' });

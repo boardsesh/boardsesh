@@ -28,8 +28,9 @@ function config() {
   return validateConfig(JSON.parse(readFileSync('app-stores/apple/ads.json', 'utf8')));
 }
 async function client() {
-  for (const key of ['CLIENT_ID', 'TEAM_ID', 'KEY_ID', 'PRIVATE_KEY_PATH'])
+  for (const key of ['CLIENT_ID', 'TEAM_ID', 'KEY_ID', 'PRIVATE_KEY_PATH']) {
     vi.stubEnv(`APPLE_ADS_${key}`, 'secret-fixture');
+  }
   factory.mockResolvedValue(sdk);
   return appleAdsClient(config());
 }
@@ -97,6 +98,14 @@ describe('Apple Ads official SDK boundary', () => {
     expect(sdk.campaignsQueryPost.mock.calls[1][0]).toBe('adAccountId=21374740');
     expect(sdk.campaignsQueryPost.mock.calls[1][1].pagination.offset).toBe(200);
     expect(factory.mock.calls[0][0].logger).toBeNull();
+  });
+  it('follows short pages and refuses truncated inventory', async () => {
+    const adapter = await client();
+    sdk.campaignsQueryPost
+      .mockResolvedValueOnce({ data: { result: [{ id: 1 }], pagination: { totalCount: 2 } } })
+      .mockResolvedValueOnce({ data: { result: [] } });
+    await expect(adapter.list('campaigns')).rejects.toThrow('Incomplete');
+    expect(sdk.campaignsQueryPost.mock.calls[1][1].pagination.offset).toBe(1);
   });
   it('never blindly retries ambiguous creates or leaks response secrets', async () => {
     const adapter = await client();
