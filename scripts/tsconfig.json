@@ -334,6 +334,7 @@
     "mobile-profile-ios.ts",
     "mobile-simulator-lease.ts",
     "mobile-simulator-smoke.ts",
+    "__tests__/mobile-platform-imports-guard.test.ts",
     "ios-release-launch-smoke.ts",
     "__tests__/ios-release-launch-smoke.test.ts",
     "__tests__/ios-release-launch-smoke-workflow.test.ts",
