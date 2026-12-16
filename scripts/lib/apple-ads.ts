@@ -1,3 +1,5 @@
+import { auditAds } from './apple-ads-audit';
+import { discoveryState, instant, subset, snapshot, checkCreative, readyForActivation } from './apple-ads-bindings';
 /** Code-owned Apple Ads reconciliation. Remote payloads are validated at the boundary. */
 import {
   at,
@@ -17,36 +19,6 @@ export interface AdsClient {
   create(kind: Kind, payload: Row): Promise<Row>;
   update(kind: Kind, id: string, payload: Row): Promise<Row>;
 }
-function readyForActivation(ad: Row, creative: Row): boolean {
-  if (
-    ad.status !== 'ENABLED' ||
-    at(creative, 'eligibility', 'status') !== 'ELIGIBLE' ||
-    creative.systemStatus !== 'VALID'
-  ) {
-    return false;
-  }
-  const reasons = ad.systemStatusReasons;
-  if (ad.systemStatus === 'RUNNING') {
-    return reasons == null || (Array.isArray(reasons) && reasons.length === 0);
-  }
-  return (
-    ad.systemStatus === 'NOT_RUNNING' &&
-    Array.isArray(reasons) &&
-    reasons.length > 0 &&
-    reasons.every((reason) => reason === 'PAUSED_BY_USER')
-  );
-}
-
-function checkCreative(creative: Row, appId: number, page: Row) {
-  if (
-    creative.creativeType !== 'CUSTOM_PRODUCT_PAGE' ||
-    String(at(creative, 'destination', 'parameters', 'adamId')) !== String(appId) ||
-    at(creative, 'destination', 'parameters', 'productPageId') !== identifier(page)
-  ) {
-    throw new Error('Creative identity does not match configured CPP');
-  }
-}
-
 function identifier(resource: Row): string {
   if (!['string', 'number'].includes(typeof resource.id) || !String(resource.id)) {
     throw new Error('Apple resource missing identity');
@@ -59,26 +31,6 @@ function unique(resources: Row[], name: string): Row | undefined {
     throw new Error(`Ambiguous Apple resource: ${name}`);
   }
   return matches[0];
-}
-function subset(actual: unknown, expected: unknown): boolean {
-  if (Array.isArray(expected)) {
-    return JSON.stringify(actual) === JSON.stringify(expected);
-  }
-  if (expected && typeof expected === 'object') {
-    return Object.entries(expected).every(([key, entry]) => subset(at(actual, key), entry));
-  }
-  if (
-    typeof actual === 'string' &&
-    typeof expected === 'string' &&
-    /^\d+(\.\d+)?$/.test(actual) &&
-    /^\d+(\.\d+)?$/.test(expected)
-  ) {
-    return Number(actual) === Number(expected);
-  }
-  return actual === expected;
-}
-function snapshot(resource: Row) {
-  return JSON.stringify(resource);
 }
 export interface AdsReport {
   action: string;
@@ -102,48 +54,17 @@ export async function reconcile(
     (resource) => String(resource.promotedObjectId) === String(config.appId) && resource.deleted !== true,
   );
   if (action === 'audit') {
-    const creatives = await client.list('creatives');
-    for (const campaign of inventory) {
-      report.campaigns.push({
-        id: campaign.id,
-        name: campaign.name,
-        status: campaign.status,
-        systemStatus: campaign.systemStatus,
-        dailyBudget: campaign.dailyBudget,
-        managed: !config.legacyCampaignIds.includes(Number(campaign.id)),
-      });
-      for (const group of await client.list('adgroups', { campaignId: Number(campaign.id) })) {
-        const ads = await client.list('ads', { adGroupId: Number(group.id) });
-        report.groups.push({
-          id: group.id,
-          name: group.name,
-          campaignId: campaign.id,
-          status: group.status,
-          systemStatus: group.systemStatus,
-          ads: ads.map((ad) => {
-            const creative = creatives.find((candidate) => String(candidate.id) === String(ad.creativeId));
-            return {
-              id: ad.id,
-              name: ad.name,
-              status: ad.status,
-              systemStatus: ad.systemStatus,
-              systemStatusReasons: ad.systemStatusReasons,
-              creativeType: creative?.creativeType,
-              productPageId: at(creative, 'destination', 'parameters', 'productPageId'),
-              eligibility: creative?.eligibility,
-              fallbackRisk: creative?.creativeType !== 'CUSTOM_PRODUCT_PAGE' || ad.systemStatus !== 'RUNNING',
-            };
-          }),
-        });
-      }
-    }
-    return report;
+    return auditAds(config, client, inventory, report);
   }
+  const discovery = await discoveryState(config, inventory, client);
+  const pinnedCreatives = config.version === 2 ? (await client.list('creatives')).filter((x) => !x.deleted) : [];
   const desiredNames = config.campaigns.map((campaign) => campaignName(config, campaign));
   if (
     inventory.some(
       (resource) =>
-        !config.legacyCampaignIds.includes(Number(resource.id)) && !desiredNames.includes(String(resource.name)),
+        resource.id !== config.discovery?.campaignId &&
+        !config.legacyCampaignIds.includes(Number(resource.id)) &&
+        !desiredNames.includes(String(resource.name)),
     )
   ) {
     throw new Error('Unexpected app campaign: preserve its configuration as paused or resolve identity before apply');
@@ -157,6 +78,12 @@ export async function reconcile(
   // Complete preflight before the first write.
   for (const campaign of config.campaigns) {
     const existing = unique(inventory, campaignName(config, campaign));
+    if (campaign.id && existing?.id !== campaign.id) {
+      throw new Error('Campaign binding mismatch');
+    }
+    if (campaign.endTime && !Number.isFinite(instant(existing?.endTime))) {
+      throw new Error('Missing remote campaign expiry');
+    }
     if (
       existing &&
       (String(existing.adAccountId) !== String(config.adAccountId) ||
@@ -167,7 +94,7 @@ export async function reconcile(
           supplyPlacement: { include: ['APPSTORE_SEARCH_RESULTS'] },
         }) ||
         (Array.isArray(existing.sharedBudgets) && existing.sharedBudgets.length > 0) ||
-        existing.endTime)
+        (!campaign.endTime && existing.endTime))
     ) {
       throw new Error('Managed campaign has incompatible immutable scope or schedule');
     }
@@ -183,12 +110,22 @@ export async function reconcile(
       throw new Error('Unexpected ad group: retain a paused configuration entry');
     }
     const mappedPages = new Map<string, Row>();
+    if (campaign.endTime && instant(campaign.endTime) <= Date.now() && campaign.status !== 'PAUSED') {
+      if (instant(existing?.endTime) !== instant(campaign.endTime)) {
+        throw new Error('Cannot change expiry to a past date');
+      }
+      report.campaigns.push({ id: campaign.id, country: campaign.country, status: 'EXPIRED' });
+      continue;
+    }
     if (campaign.status === 'PAUSED') {
       prepared.push({ campaign, existing, groups, pages: mappedPages });
       continue;
     }
     for (const group of campaign.groups) {
       const matchedGroup = unique(groups, groupName(group));
+      if (group.id && matchedGroup?.id !== group.id) {
+        throw new Error('Group binding mismatch');
+      }
       if (
         matchedGroup &&
         (String(matchedGroup.campaignId) !== String(existing?.id) ||
@@ -248,16 +185,22 @@ export async function reconcile(
         throw new Error(`App is not eligible for Search Results in ${campaign.country}`);
       }
       const expectedCreativeName = `${config.namespace} ${group.target} ${identifier(page)}`;
-      const expectedCreative = unique(
-        await client.list('creatives', { name: expectedCreativeName }),
-        expectedCreativeName,
-      );
+      const expectedCreative = group.creativeId
+        ? pinnedCreatives.find((r) => r.id === group.creativeId)
+        : unique(await client.list('creatives', { name: expectedCreativeName }), expectedCreativeName);
       if (expectedCreative) {
         checkCreative(expectedCreative, config.appId, page);
       }
       if (matchedGroup) {
         const expectedAdName = `${groupName(group)} ${identifier(page)}`;
-        const expectedAd = unique(await client.list('ads', { adGroupId: Number(matchedGroup.id) }), expectedAdName);
+        const ads = (await client.list('ads', { adGroupId: Number(matchedGroup.id) })).filter((a) => !a.deleted);
+        if (group.adId && ads.length !== 1) {
+          throw new Error('Unexpected ad inventory');
+        }
+        const expectedAd = unique(ads, expectedAdName);
+        if (group.adId && expectedAd?.id !== group.adId) {
+          throw new Error('Ad binding mismatch');
+        }
         if (
           expectedAd &&
           (!expectedCreative ||
@@ -283,7 +226,7 @@ export async function reconcile(
       fields: existing ? update : create,
     });
     if (action !== 'apply') {
-      return existing ?? { ...create, id: -1 };
+      return existing ? { ...existing, ...update } : { ...create, id: -1 };
     }
     if (existing) {
       const fresh = (await client.list(kind, { id: existing.id })).find(
@@ -308,6 +251,35 @@ export async function reconcile(
     }
     return fresh;
   }
+  // Make room for any reallocation before raising budgets or resuming campaigns.
+  if (discovery) {
+    for (const entry of prepared) {
+      const { campaign, existing } = entry;
+      if (!existing || existing.status !== 'ENABLED') {
+        continue;
+      }
+      if (campaign.status === 'PAUSED' || (campaign.endTime && instant(existing.endTime) <= Date.now())) {
+        entry.existing = await ensure('campaigns', existing, existing, { status: 'PAUSED' });
+      } else if (Number(at(existing, 'dailyBudget', 'value', 'amount')) > Number(campaign.dailyBudget)) {
+        entry.existing = await ensure('campaigns', existing, existing, {
+          dailyBudget: { value: { amount: money(campaign.dailyBudget), currency: config.currency } },
+        });
+      }
+    }
+    const { campaign, group, settings } = discovery;
+    await ensure('adgroups', group, group, { automatedKeywordsOptIn: settings.searchMatch });
+    await ensure('campaigns', campaign, campaign, {
+      dailyBudget: { value: { amount: money(settings.dailyBudget), currency: config.currency } },
+      status: settings.status,
+    });
+    report.campaigns.push({
+      id: campaign.id,
+      name: campaign.name,
+      status: settings.status,
+      dailyBudget: settings.dailyBudget,
+      searchMatch: settings.searchMatch,
+    });
+  }
   const bidStrategy = (bid?: string) => ({
     bidStrategyType: 'MANUAL_CPT',
     bidStrategyGoal: 'TAP',
@@ -328,6 +300,9 @@ export async function reconcile(
       continue;
     }
     const campaignFields = {
+      ...(campaign.endTime && instant(entry.existing?.endTime) !== instant(campaign.endTime)
+        ? { endTime: campaign.endTime }
+        : {}),
       dailyBudget: { value: { amount: money(campaign.dailyBudget), currency: config.currency } },
       bidStrategy: bidStrategy(),
       targeting: {
@@ -413,10 +388,10 @@ export async function reconcile(
         await ensure('keywords', keyword, keyword, { status: 'PAUSED' });
       }
       const creativeName = `${config.namespace} ${group.target} ${identifier(page)}`;
-      const creatives = await client.list('creatives', { name: creativeName });
+      const creatives = group.creativeId ? pinnedCreatives : await client.list('creatives', { name: creativeName });
       let creative = await ensure(
         'creatives',
-        unique(creatives, creativeName),
+        group.creativeId ? creatives.find((r) => r.id === group.creativeId) : unique(creatives, creativeName),
         {
           name: creativeName,
           creativeType: 'CUSTOM_PRODUCT_PAGE',
@@ -437,9 +412,15 @@ export async function reconcile(
       if (ad && (String(ad.adGroupId) !== String(remoteGroup.id) || String(ad.creativeId) !== String(creative.id))) {
         throw new Error('Ad identity does not match configured creative');
       }
+      if (group.adId && ad?.id !== group.adId) {
+        throw new Error('Ad changed before activation');
+      }
       const alreadyReady = ad && readyForActivation(ad, creative);
       if (!alreadyReady && remoteGroup.status === 'ENABLED') {
         remoteGroup = await ensure('adgroups', remoteGroup, remoteGroup, { status: 'PAUSED' });
+      }
+      if (group.adId && ads.filter((a) => !a.deleted).length !== 1) {
+        throw new Error('Ad inventory changed');
       }
       for (const other of ads.filter(
         (resource) => resource.deleted !== true && resource.status === 'ENABLED' && resource.name !== adName,
@@ -453,7 +434,9 @@ export async function reconcile(
         { status: group.status },
       );
       if (action === 'apply') {
-        const refreshed = unique(await client.list('creatives', { name: creativeName }), creativeName);
+        const refreshed = group.creativeId
+          ? (await client.list('creatives', { id: group.creativeId }))[0]
+          : unique(await client.list('creatives', { name: creativeName }), creativeName);
         if (!refreshed) {
           throw new Error('Creative disappeared before activation');
         }

@@ -683,27 +683,29 @@ JSON report. Relative paths resolve from the repository root. Audit shows
 configured ads and delivery blockers; an enabled status alone does not prove
 that Apple is serving the intended artwork.
 
-The initial configuration enables four campaigns in account `21374740` for
-Boardsesh (`6761350784`), using account currency AUD:
+### Live campaigns and budget
 
-| Country | Daily budget |
-| --- | ---: |
-| United States | AUD 50 |
-| Australia | AUD 20 |
-| Canada | AUD 15 |
-| Germany | AUD 15 |
+Version 3 binds existing campaign, group, ad and creative IDs to four board pages.
+Set the total daily allocation and the board bid ceiling in the Production
+secrets `APPLE_ADS_DAILY_BUDGET_AUD` and `APPLE_ADS_MAX_CPT_AUD`. Use the same
+environment variables for local live runs. Keep absolute amounts out of Git,
+run logs and artifacts. Never put them in the PR description.
 
-The initial maximum cost-per-tap bid is AUD 1.00 per board group. Search Match
-is off. Germany uses the German CPP assets; other starting markets use English.
-Apple's actual locale/device eligibility is checked before activation. Budgets,
-bids, keywords, and desired running status are configured in code; this version
-does not optimize them from performance reports.
+Set each campaign's `budgetPercent` to its share of the private daily total.
+Include discovery and paused campaigns in the 100% allocation. Pausing leaves
+the share unused. Cent rounding assigns spare cents to the largest remainders.
+The `bidPercent` on each exact group scales its private ceiling, rounded down.
+The existing shared group's keyword bids remain untouched.
+The first test ends at 08:00 UTC on 30 December
+2026 (19:00 Sydney). Apple enforces the end time. An unchanged expired campaign
+is skipped. To extend it, review a new explicit UTC end time in a PR. Removing
+an end time is invalid.
 
-The user owns pausing the old campaigns. The existing IDs `2144850955` and
-`2143695506` are excluded from automation. New campaigns are assembled paused,
-then eligible groups and their campaigns are enabled on the first apply. A CPP
-ad awaiting Apple approval leaves its group paused; rerun apply after approval,
-or let the next configuration merge retry it if automatic apply is enabled. No scheduled retries run.
+The shared discovery campaign (US, AU, ES) has its own allocation. Its budget
+covers Search Match and existing keywords together. The four migrated exact
+keywords must remain paused there, including after expiry. Other discovery
+keywords and bids stay unchanged. The dormant Kilter campaign must stay paused.
+Apple can vary actual spend by day.
 
 ### Credentials
 
@@ -727,22 +729,27 @@ paste private keys or tokens into PR descriptions, reports, or logs.
 
 ### Reconciliation and CI
 
-PRs validate configuration and preview expansion offline without credentials.
-After installing the Production secrets, run a manual plan from `main` and
-review the proposed spend. Automatic writes are off by default. Set the GitHub
-repository variable `APPLE_ADS_AUTO_APPLY=true` to run a live plan and apply
-on relevant merges to `main`. The Apple Ads workflow also supports
-manual audit, plan, and apply dispatches from `main`. Account-scoped concurrency
-serializes writers; reports are retained for 14 days.
+1. Edit `app-stores/apple/ads.json` in a pull request. Keep IDs stable.
+   Change budgets, bids, exact terms, statuses, Search Match or expiry.
+2. Check the offline preview artifact and percentage allocation in Actions.
+   Pull requests have no access to Production secrets.
+3. Merge the reviewed manifest. The Apple Ads workflow uses Production
+   credentials for a live plan on main. Review the proposed changes in
+   `apple-ads-result`. Reports expire after 14 days.
+4. Dispatch `apply` from main for the reviewed change. It plans again before
+   writes. Run `audit` to check active ads and `plan` to verify zero drift.
 
-Generated campaign/group names are stable identities. Do not rename them or
-add manual campaign/group structures for this app: unexpected or duplicate
-identities stop reconciliation before mutation rather than creating replacements.
-Pause an entry in configuration to retire it; removing campaign/group entries
-is not a deletion mechanism. Keywords and custom ads inside managed groups are
-code-owned; remote-only keywords are paused. No campaign, group, keyword, or ad
-history is deleted. Configured fields are reconciled, and concurrent edits are
-reported instead of overwritten blindly.
+When `APPLE_ADS_AUTO_APPLY=true`, manifest merges plan and apply automatically.
+Pending ads block automatic writes. Unset the variable for plan-only merges.
+Reports show fields that change and omit monetary values.
+Changes to dependencies or tooling alone never trigger writes. A superseded
+commit is skipped. Dispatch a fresh plan on main if needed.
+
+The bound manifest refuses missing or substituted paid resources. Remove a
+keyword to pause it, or pause a group in place. Do not remove groups or
+campaigns. V1 creation fixtures are supported for tests only. A valid creative
+with no eligibility field requires a running ad with no blockers. An explicit
+ineligibility always blocks activation.
 
 Apple can fall back to default artwork when a custom ad is unavailable. The
 audit reports default ads, custom-ad status, and eligibility blockers; it does

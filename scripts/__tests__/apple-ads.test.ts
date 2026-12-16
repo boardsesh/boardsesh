@@ -1,3 +1,5 @@
+import { resolveBudget } from '../lib/apple-ads-budget';
+import { boundFixture } from './fixtures/apple-ads';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
@@ -95,13 +97,9 @@ class FakeClient implements AdsClient {
 }
 describe('Apple Ads manifest', () => {
   it('expands the agreed four campaigns, budgets and sixteen groups', () => {
-    const config = validateConfig(JSON.parse(readFileSync('app-stores/apple/ads.json', 'utf8')));
-    expect(config.campaigns.map((campaign) => [campaign.country, money(campaign.dailyBudget)])).toEqual([
-      ['US', '50.00'],
-      ['AU', '20.00'],
-      ['CA', '15.00'],
-      ['DE', '15.00'],
-    ]);
+    const config = resolveBudget(JSON.parse(readFileSync('app-stores/apple/ads.json', 'utf8')));
+    expect(config.version).toBe(2);
+
     expect(config.campaigns.flatMap((campaign) => campaign.groups)).toHaveLength(16);
   });
   it.each(['-1', '0', '1.001', 'NaN', 2])('rejects unsafe monetary input %s', (amount) =>
@@ -269,7 +267,19 @@ describe('Apple Ads failure boundaries', () => {
     expect(client.writes).toHaveLength(count);
   });
   it('creates all sixteen groups and reruns without changes', async () => {
-    const config = validateConfig(JSON.parse(readFileSync('app-stores/apple/ads.json', 'utf8')));
+    const config = boundFixture();
+    // Exercise unbound creation without borrowing the IDs of the live campaigns.
+    config.version = 1;
+    delete config.discovery;
+    for (const c of config.campaigns) {
+      delete c.id;
+      delete c.endTime;
+      for (const g of c.groups) {
+        delete g.id;
+        delete g.adId;
+        delete g.creativeId;
+      }
+    }
     const client = new FakeClient();
     const allReferences = {
       kilter: 'Boardsesh Kilter',
@@ -284,7 +294,7 @@ describe('Apple Ads failure boundaries', () => {
       state: 'VISIBLE',
     }));
     client.records.locales = client.records.pages.flatMap((page) =>
-      ['en-US', 'de-DE'].map((languageCode) => ({
+      ['en-US', 'de-DE', 'en-CA', 'en-AU'].map((languageCode) => ({
         ...client.records.locales[0],
         productPageId: page.id,
         languageCode,

@@ -2,7 +2,8 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { appleAdsClient } from './lib/apple-ads-client';
-import { campaignName, groupName, reconcile, row, validateConfig } from './lib/apple-ads';
+import { publicReport, resolveBudget } from './lib/apple-ads-budget';
+import { campaignName, groupName, reconcile, row } from './lib/apple-ads';
 export async function main(args: string[]) {
   const allowed = new Set(['--action', '--config', '--output', '--offline']);
   const options = new Map<string, string>();
@@ -25,9 +26,8 @@ export async function main(args: string[]) {
   if (!['audit', 'plan', 'apply'].includes(action)) {
     throw new Error('Action must be audit, plan or apply');
   }
-  const config = validateConfig(
-    JSON.parse(await readFile(resolve(options.get('--config') ?? 'app-stores/apple/ads.json'), 'utf8')),
-  );
+  const raw = row(JSON.parse(await readFile(resolve(options.get('--config') ?? 'app-stores/apple/ads.json'), 'utf8')));
+  const config = resolveBudget(raw, options.has('--offline') ? undefined : process.env);
   const manifest = row(JSON.parse(await readFile(resolve('app-stores/apple/custom-product-pages.json'), 'utf8')));
   const targets = row(manifest.targets);
   const references = Object.fromEntries(
@@ -44,15 +44,30 @@ export async function main(args: string[]) {
       adAccountId: config.adAccountId,
       appId: config.appId,
       currency: config.currency,
+      totalBudgetPercent: 100,
+      discovery: {
+        campaignId: config.discovery?.campaignId,
+        adGroupId: config.discovery?.adGroupId,
+        status: config.discovery?.status,
+        searchMatch: config.discovery?.searchMatch,
+        budgetPercent: Number(config.discovery?.dailyBudget),
+      },
+      excludedCampaignIds: config.legacyCampaignIds,
       campaigns: config.campaigns.map((campaign) => ({
+        id: campaign.id,
+        endTime: campaign.endTime,
+        locale: campaign.locale,
         name: campaignName(config, campaign),
         country: campaign.country,
         status: campaign.status,
-        dailyBudget: campaign.dailyBudget,
+        budgetPercent: Number(campaign.dailyBudget),
         groups: campaign.groups.map((group) => ({
+          id: group.id,
+          adId: group.adId,
+          creativeId: group.creativeId,
           name: groupName(group),
           cppReferenceName: references[group.target],
-          maxCptBid: group.maxCptBid,
+          bidPercent: Number(group.maxCptBid),
           status: group.status,
           keywords: group.keywords,
           matchType: 'EXACT',
@@ -61,7 +76,9 @@ export async function main(args: string[]) {
       })),
     };
   } else {
-    report = await reconcile(config, references, await appleAdsClient(config), action as 'audit' | 'plan' | 'apply');
+    report = publicReport(
+      await reconcile(config, references, await appleAdsClient(config), action as 'audit' | 'plan' | 'apply'),
+    );
   }
   const serialized = `${JSON.stringify(report, null, 2)}\n`;
   if (options.has('--output')) {
