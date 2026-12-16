@@ -6,6 +6,10 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ## 2026-12-16
 
+### App update
+
+A new version shipped to the App Store.
+
 ### New
 
 - See your installed app version in What’s New, plus how your Android app was installed when detectable. ([#8809](https://github.com/boardsesh/boardsesh/pull/8809))
