@@ -75,7 +75,7 @@ function withPeriod(
   };
 }
 
-// Kilter Original at 40°: V0 to V3 done before the period, 23 of 31 V4 and a start on V5 and V6.
+// Kilter Original at 40°: V0 to V3+ done before the period, 14 of 18 V4 and a start on V5 and V6.
 const KILTER_GRADES: readonly GradeSpec[] = [
   [10, 6, 6, '2026-02-11'],
   [11, 5, 5, '2026-02-11'],
@@ -107,14 +107,14 @@ export const RECAP_BENCHMARKS_TENSION_DECEMBER = withPeriod(
   [tensionExample(0, 'Slate Ladder', 20, '2026-12-09'), tensionExample(1, 'Low Tide', 18, '2026-12-04')],
 );
 
-// The same Kilter setup in December: the last 6a+ (V3) went on 3 December, its 6a ones in October.
+// The same Kilter setup in December: the last 6a+ (V3+) went on 3 December.
 const KILTER_DECEMBER_GRADES: readonly GradeSpec[] = KILTER_GRADES.map(([difficulty, done, total, completedOn]) =>
   difficulty === 17 ? [difficulty, done, total, '2026-12-03'] : [difficulty, done, total, completedOn],
 );
 
 /**
- * December on Kilter alone: four Verified climbs first sent over two angles, every V3 Verified
- * climb at 40° finished (its 6a ones in October, the last 6a+ in December), and three climbs.
+ * December on Kilter alone: four Verified climbs first sent over two angles, every V3+ Verified
+ * climb at 40° finished (the last 6a+ in December), and three climbs.
  */
 export const RECAP_BENCHMARKS_KILTER_DECEMBER = withPeriod(
   answerOf(
@@ -130,7 +130,7 @@ export const RECAP_BENCHMARKS_KILTER_DECEMBER = withPeriod(
   ],
 );
 
-// Kilter Original at 40° over 2026: V1, V2 and V4 finished in the year (V4's 6b in March, 6b+ in August).
+// Kilter Original at 40° over 2026: V1, V2, V4 (6b, March) and V4+ (6b+, August) finished in the year.
 const KILTER_YEAR_GRADES: readonly GradeSpec[] = [
   [10, 6, 6, '2025-11-02'],
   [11, 5, 5, '2025-11-02'],
@@ -148,8 +148,8 @@ const KILTER_YEAR_GRADES: readonly GradeSpec[] = [
 ];
 
 /**
- * 2026 on Kilter and Tension: 50 benchmarks first sent, three grades finished on the Kilter and
- * every V3 benchmark on the Tension, so the page names three and counts one more.
+ * 2026 on Kilter and Tension: 50 benchmarks first sent, four grades finished on the Kilter and
+ * every V3 and V3+ benchmark on the Tension, so the page names three and counts three more.
  */
 export const RECAP_BENCHMARKS_YEAR = withPeriod(
   answerOf(

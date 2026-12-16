@@ -96,7 +96,7 @@ function headlineOf(
  * The card and detail screen's model for one answer, or null when there is nothing to show: no
  * setup (no list on the scope's boards, nothing the viewer may see) or not one benchmark sent.
  * Grades are named on the setup's board in the climber's grade format, the benchmark way
- * (`benchmarkGradeLabeller`): "V4" is 6b and 6b+ together.
+ * (`benchmarkGradeLabeller`): "V0" is 4a to 4c together, and 6c+ is its own "V5+".
  */
 export function benchmarkModelOf(
   data: ProfileBenchmarksData | null,

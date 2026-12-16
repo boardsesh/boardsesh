@@ -57,7 +57,7 @@ export type RecapBenchmarkGradeLine = {
   benchmarkTerm: string;
   /** The lowest difficulty id under the label. */
   difficulty: number;
-  /** The grade as benchmark completion names it (`benchmarkGradeLabeller`): "V4" holds 6b and 6b+. */
+  /** The grade as benchmark completion names it (`benchmarkGradeLabeller`): "V0" holds 4a to 4c, "V4+" is 6b+. */
   label: string;
 };
 
@@ -101,7 +101,7 @@ const refOf = ({ boardType, layoutId, angle }: BenchmarkSetupRef): BenchmarkSetu
 
 /**
  * The answered setup's grades finished in the period, hardest first, exact: its rows carry the date
- * each id was completed, so a merged grade ("V4" is 6b and 6b+) is finished on the later of its
+ * each id was completed, so a merged grade ("V1" is 5a and 5b) is finished on the later of its
  * parts' dates, and only once both are.
  */
 function answeredSetupLines(
