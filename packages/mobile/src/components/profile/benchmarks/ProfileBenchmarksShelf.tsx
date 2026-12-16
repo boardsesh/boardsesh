@@ -1,6 +1,7 @@
 import { memo, useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import type { BenchmarkModel } from '../../../lib/profile-benchmarks/benchmark-model';
+import type { BenchmarkGradeItem, BenchmarkModel } from '../../../lib/profile-benchmarks/benchmark-model';
+import { useOpenBenchmarkGrade } from '../../../lib/profile-benchmarks/use-open-benchmark-grade';
 import type { BenchmarkSetupRequest } from '../../../lib/profile-benchmarks/use-profile-benchmarks';
 import { useProfileBenchmarks } from '../../../lib/profile-benchmarks/use-profile-benchmarks';
 import { SHELF_SECTION_GAP } from '../../ShelfHeader';
@@ -16,6 +17,8 @@ export type ProfileBenchmarksShelfProps = {
   /** The Profile shows a month or a year, not all time. */
   allTimeCaption: boolean;
   onOpen: (setup: BenchmarkSetupRequest) => void;
+  /** The climber's own Profile: a grade opens its unsent benchmarks on the Climbs tab. */
+  isSelf?: boolean;
 };
 
 /**
@@ -29,12 +32,20 @@ export const ProfileBenchmarksShelf = memo(function ProfileBenchmarksShelf({
   layoutId,
   allTimeCaption,
   onOpen,
+  isSelf = false,
 }: ProfileBenchmarksShelfProps) {
   const scope = useMemo(() => ({ boardType, layoutId }), [boardType, layoutId]);
   const { data, isCurrent } = useProfileBenchmarks({ userId, scope, setup: null });
   const model = useBenchmarkModel(data);
+  const openGrade = useOpenBenchmarkGrade(model);
   return (
-    <ProfileBenchmarksShelfView model={model} stale={!isCurrent} allTimeCaption={allTimeCaption} onOpen={onOpen} />
+    <ProfileBenchmarksShelfView
+      model={model}
+      stale={!isCurrent}
+      allTimeCaption={allTimeCaption}
+      onOpen={onOpen}
+      onSelectGrade={isSelf ? openGrade : undefined}
+    />
   );
 });
 
@@ -45,6 +56,7 @@ export type ProfileBenchmarksShelfViewProps = {
   stale: boolean;
   allTimeCaption: boolean;
   onOpen: (setup: BenchmarkSetupRequest) => void;
+  onSelectGrade?: (row: BenchmarkGradeItem) => void;
 };
 
 /** The shelf as drawn, props only: the connected shelf and the stories both render it. */
@@ -53,6 +65,7 @@ export const ProfileBenchmarksShelfView = memo(function ProfileBenchmarksShelfVi
   stale,
   allTimeCaption,
   onOpen,
+  onSelectGrade,
 }: ProfileBenchmarksShelfViewProps) {
   const setup = model?.setup;
   const open = useCallback(() => {
@@ -69,7 +82,12 @@ export const ProfileBenchmarksShelfView = memo(function ProfileBenchmarksShelfVi
       accessibilityState={stale ? { busy: true } : undefined}
       testID="profile-benchmarks-shelf"
     >
-      <ProfileBenchmarksCard model={model} allTimeCaption={allTimeCaption} onSeeAll={open} />
+      <ProfileBenchmarksCard
+        model={model}
+        allTimeCaption={allTimeCaption}
+        onSeeAll={open}
+        onSelectGrade={onSelectGrade}
+      />
     </View>
   );
 });

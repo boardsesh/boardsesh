@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import type { BenchmarkModel } from '../../../lib/profile-benchmarks/benchmark-model';
+import type { BenchmarkGradeItem, BenchmarkModel } from '../../../lib/profile-benchmarks/benchmark-model';
 import { ProfileCard } from '../ProfileCard';
 import { useProfileFormat } from '../use-profile-format';
 import { BenchmarkGradeList } from './BenchmarkGradeList';
@@ -13,6 +13,8 @@ export type ProfileBenchmarksCardProps = {
    */
   allTimeCaption?: boolean;
   onSeeAll?: () => void;
+  /** Opens a grade's unsent benchmarks: the climber's own Profile only. */
+  onSelectGrade?: (row: BenchmarkGradeItem) => void;
 };
 
 /**
@@ -24,6 +26,7 @@ export const ProfileBenchmarksCard = memo(function ProfileBenchmarksCard({
   model,
   allTimeCaption = false,
   onSeeAll,
+  onSelectGrade,
 }: ProfileBenchmarksCardProps) {
   const { t } = useProfileFormat();
   const text = useBenchmarkText(model);
@@ -39,7 +42,7 @@ export const ProfileBenchmarksCard = memo(function ProfileBenchmarksCard({
       subline={text.subline}
       summaryAccessibilityLabel={`${text.headline}. ${text.subline}`}
     >
-      <BenchmarkGradeList rows={model.cardRows} />
+      <BenchmarkGradeList rows={model.cardRows} onSelectRow={onSelectGrade} />
     </ProfileCard>
   );
 });

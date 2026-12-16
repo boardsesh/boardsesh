@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   DEFAULT_CLIMB_FILTER_STATE,
   DEFAULT_CLIMB_BOARD_FILTER_STATE,
@@ -8,6 +8,11 @@ import type { ClimbSearchContextValue } from '../../providers/climb-search-provi
 import { getLastSearch, saveLastSearch } from '../../lib/last-search-store';
 import { boardGeometryKey, withoutGeometryFilters } from '../../lib/climb-filter-session-reducer';
 import { filtersForBoard, statusForAuth } from '../../lib/climb-filter-types';
+import {
+  getClimbSearchIntentVersion,
+  subscribeToClimbSearchIntent,
+  takeClimbSearchIntent,
+} from '../../lib/climb-search-intent';
 
 type Options = Pick<ClimbSearchContextValue, 'filters' | 'boardFilters' | 'name' | 'replaceSearch'> & {
   boardConfig: BoardSearchConfig | null;
@@ -20,6 +25,10 @@ type Options = Pick<ClimbSearchContextValue, 'filters' | 'boardFilters' | 'name'
  * all of it, and switching to another board keeps the filters but clears the
  * climb name and the hold and zone picks, which only mean something on the
  * board they were set on (the same rule as the playlist filter session).
+ *
+ * A search another screen left for the tab (`climb-search-intent`) replaces it
+ * once the restore is done and the intent's board is active, so the restore
+ * never lands on top of it.
  *
  * Storage is read once per sign-in state. A board switch after that works on
  * the search already in memory, so a change still inside the save debounce is
@@ -83,6 +92,21 @@ export function usePersistedClimbSearch(options: Options) {
     };
   }, [scopeKey]);
   const ready = scopeKey !== null && restoredScope === scopeKey;
+  const intentVersion = useSyncExternalStore(
+    subscribeToClimbSearchIntent,
+    getClimbSearchIntentVersion,
+    getClimbSearchIntentVersion,
+  );
+  useEffect(() => {
+    const { boardConfig: board, isAuthenticated: authenticated, replaceSearch: replace } = latest.current;
+    if (!ready || !board) {
+      return;
+    }
+    const intent = takeClimbSearchIntent(board);
+    if (intent) {
+      replace(filtersForBoard(statusForAuth(intent.filters, authenticated), board.boardName), '', intent.boardFilters);
+    }
+  }, [ready, scopeKey, intentVersion]);
   useEffect(() => {
     if (!boardConfig || !ready) {
       return;

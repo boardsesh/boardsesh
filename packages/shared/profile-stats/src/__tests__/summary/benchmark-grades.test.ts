@@ -45,16 +45,18 @@ describe('closestBenchmarkGrade', () => {
 describe('mergeBenchmarkGradeRows', () => {
   const vGrade = (difficulty: number) => (difficulty === 18 || difficulty === 19 ? 'V4' : `id${difficulty}`);
 
-  it('sums rows that read alike, easiest first, keeping the lowest id', () => {
+  it('sums rows that read alike, easiest first, keeping the lowest id and the highest', () => {
     expect(mergeBenchmarkGradeRows([row(20, 1, 9), row(19, 10, 12), row(18, 13, 19)], vGrade)).toEqual([
-      { label: 'V4', difficulty: 18, done: 23, total: 31, completedOn: null },
-      { label: 'id20', difficulty: 20, done: 1, total: 9, completedOn: null },
+      { label: 'V4', difficulty: 18, maxDifficulty: 19, done: 23, total: 31, completedOn: null },
+      { label: 'id20', difficulty: 20, maxDifficulty: 20, done: 1, total: 9, completedOn: null },
     ]);
   });
 
   it('is complete only when every merged row is, on the latest date', () => {
     const merged = mergeBenchmarkGradeRows([row(18, 3, 3, '2026-02-01'), row(19, 2, 2, '2026-03-04')], vGrade);
-    expect(merged).toEqual([{ label: 'V4', difficulty: 18, done: 5, total: 5, completedOn: '2026-03-04' }]);
+    expect(merged).toEqual([
+      { label: 'V4', difficulty: 18, maxDifficulty: 19, done: 5, total: 5, completedOn: '2026-03-04' },
+    ]);
     const partial = mergeBenchmarkGradeRows([row(18, 3, 3, '2026-02-01'), row(19, 1, 2)], vGrade);
     expect(partial[0].completedOn).toBeNull();
   });

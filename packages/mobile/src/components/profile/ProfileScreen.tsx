@@ -275,13 +275,14 @@ export const ProfileScreen = memo(function ProfileScreen({
                 layoutId={scope.layoutId}
                 allTimeCaption={benchmarksAllTime}
                 onOpen={openBenchmarks}
+                isSelf={isSelf}
               />
             ),
             playlists: <ProfilePlaylistsShelf userId={userId} />,
             betaVideos: <ProfileBetaShelf userId={userId} />,
           }
         : {},
-    [userId, scope.boardType, scope.layoutId, benchmarksAllTime, openBenchmarks],
+    [userId, scope.boardType, scope.layoutId, benchmarksAllTime, openBenchmarks, isSelf],
   );
 
   // Where your own page has Edit sections: the climbs they set, hidden when they set none.

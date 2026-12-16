@@ -7,6 +7,7 @@ import type { LastSearch } from '../../../lib/last-search-store';
 const storage = vi.hoisted(() => ({ getLastSearch: vi.fn(), saveLastSearch: vi.fn() }));
 vi.mock('../../../lib/last-search-store', () => storage);
 import { usePersistedClimbSearch } from '../use-persisted-climb-search';
+import { resetClimbSearchIntentForTests, setClimbSearchIntent } from '../../../lib/climb-search-intent';
 
 type Options = Parameters<typeof usePersistedClimbSearch>[0];
 function deferredSearch() {
@@ -48,9 +49,63 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  resetClimbSearchIntentForTests();
+});
 
 describe('usePersistedClimbSearch', () => {
+  it('applies a search another screen left only after the restore, and only once', async () => {
+    const request = deferredSearch();
+    storage.getLastSearch.mockReturnValueOnce(request.promise);
+    const intentFilters = { ...DEFAULT_CLIMB_FILTER_STATE, minGrade: 20, maxGrade: 21, hideCompleted: true };
+    setClimbSearchIntent({
+      boardType: 'kilter',
+      layoutId: 1,
+      filters: intentFilters,
+      boardFilters: { onlyBenchmarks: true },
+    });
+    const screen = setup();
+    expect(screen.initialProps.replaceSearch).not.toHaveBeenCalled();
+    await finish(request, saved('last search'));
+    expect(screen.initialProps.replaceSearch).toHaveBeenNthCalledWith(
+      1,
+      DEFAULT_CLIMB_FILTER_STATE,
+      'last search',
+      DEFAULT_CLIMB_BOARD_FILTER_STATE,
+    );
+    expect(screen.initialProps.replaceSearch).toHaveBeenLastCalledWith(intentFilters, '', { onlyBenchmarks: true });
+    screen.rerender({ ...screen.initialProps, name: 'typed' });
+    expect(screen.initialProps.replaceSearch).toHaveBeenCalledTimes(2);
+    screen.unmount();
+  });
+
+  it('applies a search left while the tab is already open, and waits for its board', async () => {
+    const request = deferredSearch();
+    storage.getLastSearch.mockReturnValueOnce(request.promise);
+    const screen = setup();
+    await finish(request, null);
+    const replace = screen.initialProps.replaceSearch as ReturnType<typeof vi.fn>;
+    replace.mockClear();
+    const intent = {
+      boardType: 'moonboard',
+      layoutId: 2,
+      filters: { ...DEFAULT_CLIMB_FILTER_STATE, hideCompleted: true },
+      boardFilters: { onlyBenchmarks: true },
+    };
+    act(() => {
+      setClimbSearchIntent(intent);
+    });
+    // Still on the Kilter: the MoonBoard search waits for its board.
+    expect(replace).not.toHaveBeenCalled();
+    screen.rerender({
+      ...screen.initialProps,
+      boardConfig: { boardName: 'moonboard', layoutId: 2, sizeId: 1, setIds: '1', angle: 40 },
+    });
+    expect(replace).toHaveBeenLastCalledWith(intent.filters, '', { onlyBenchmarks: true });
+    screen.unmount();
+  });
+
   it('ignores a previous board restore that completes after the current board', async () => {
     const first = deferredSearch();
     const second = deferredSearch();

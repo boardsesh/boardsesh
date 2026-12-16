@@ -21,6 +21,8 @@ export const BENCHMARK_CARD_ROWS = 5;
 export type BenchmarkGradeItem = {
   /** The lowest difficulty id under the label: stable across a refetch, so a list key. */
   difficulty: number;
+  /** The highest difficulty id under the label: "V0" is 10 (4a) to 12 (4c). */
+  maxDifficulty: number;
   label: string;
   done: number;
   total: number;
@@ -35,6 +37,8 @@ export type BenchmarkHeadline =
 export type BenchmarkModel = {
   term: BenchmarkTerm;
   setup: BenchmarkSetupRequest;
+  /** The climber's wall the list was fitted to (size and hold sets), when the server named one. */
+  wall: BenchmarkWall | null;
   /** Every grade of the setup, easiest first, ids that read alike merged. */
   rows: BenchmarkGradeItem[];
   /** The Profile card's short list around the focus grade. */
@@ -43,8 +47,12 @@ export type BenchmarkModel = {
   overall: { done: number; total: number };
 };
 
+/** A wall's size and hold sets, as the server sends them for a setup. */
+export type BenchmarkWall = { sizeId: number; setIds: number[] };
+
 const toItem = (row: LabelledBenchmarkGradeRow): BenchmarkGradeItem => ({
   difficulty: row.difficulty,
+  maxDifficulty: row.maxDifficulty,
   label: row.label,
   done: row.done,
   total: row.total,
@@ -132,6 +140,7 @@ export function benchmarkModelOf(
   return {
     term: benchmarkTermOf(setup.benchmarkTerm),
     setup: { boardType: setup.boardType, layoutId: setup.layoutId, angle: setup.angle },
+    wall: setup.sizeId != null && setup.setIds ? { sizeId: setup.sizeId, setIds: [...setup.setIds] } : null,
     rows,
     cardRows: benchmarkGradeWindow(rows, benchmarkFocusIndex(merged, closest), BENCHMARK_CARD_ROWS),
     headline,

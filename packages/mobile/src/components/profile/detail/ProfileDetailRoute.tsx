@@ -76,7 +76,13 @@ export function ProfileDetailRoute() {
     // Benchmarks reads its own query; the server applies the same privacy rules either way.
     const screen =
       kind === 'benchmarks' ? (
-        <BenchmarksDetailScreen key={own ? 'own' : 'other'} userId={userId} scope={scope} initialSetup={setup} />
+        <BenchmarksDetailScreen
+          key={own ? 'own' : 'other'}
+          userId={userId}
+          scope={scope}
+          initialSetup={setup}
+          isSelf={own}
+        />
       ) : (
         <ProfileDetailScreen
           key={own ? 'own' : 'other'}

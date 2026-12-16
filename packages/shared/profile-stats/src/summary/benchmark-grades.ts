@@ -53,8 +53,12 @@ export function closestBenchmarkGrade<Row extends Progress>(rows: readonly Row[]
   return best;
 }
 
-/** A row merged with the others that read the same in the climber's grade format. */
-export type LabelledBenchmarkGradeRow = BenchmarkGradeRow & { label: string };
+/**
+ * A row merged with the others that read the same in the climber's grade format. `difficulty` is
+ * the lowest id under the label and `maxDifficulty` the highest, so "V0" (4a to 4c) is ids 10..12:
+ * the grade range a search for the row's climbs asks for.
+ */
+export type LabelledBenchmarkGradeRow = BenchmarkGradeRow & { label: string; maxDifficulty: number };
 
 /** The later of two YYYY-MM-DD dates, or null while either grade is unfinished. */
 function laterDate(left: string | null, right: string | null): string | null {
@@ -84,9 +88,10 @@ export function mergeBenchmarkGradeRows(
     const label = labelOf(row.difficulty);
     const existing = merged.get(label);
     if (!existing) {
-      merged.set(label, { ...row, label });
+      merged.set(label, { ...row, label, maxDifficulty: row.difficulty });
       continue;
     }
+    existing.maxDifficulty = row.difficulty;
     existing.done += row.done;
     existing.total += row.total;
     existing.completedOn = laterDate(existing.completedOn, row.completedOn);
