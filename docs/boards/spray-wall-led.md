@@ -448,8 +448,10 @@ also requires review. Moving only the grid corners realigns an existing LED
 setup even on an already calibrated photo. The same projection moves edited
 holes, LED positions, strip endpoints and manual nut links together.
 The cable, skips, pairs and physical LED indices stay
-intact. Changing the grid dimensions or LED pattern still uses the normal
-grid expansion or rebuild flow. Hold IDs are new, so safely convertible legacy
+intact. A single-row or single-column alignment that would change lower or
+upper LED assignments is refused, leaving the saved installation intact.
+Changing the grid dimensions or LED pattern still uses the normal grid
+expansion or rebuild flow. Hold IDs are new, so safely convertible legacy
 hold links become nut links and the remaining old hold links are not copied.
 LED saves and reset publication take the same wall lock. A save is either
 included in the copy or refused once the source has been archived. An

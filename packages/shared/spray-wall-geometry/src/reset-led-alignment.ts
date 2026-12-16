@@ -1,4 +1,4 @@
-import { originalPosition } from './hold-led-mapping';
+import { buildSprayLedMapping, originalPosition } from './hold-led-mapping';
 import { mapPoint } from './homography';
 import { wallFrame } from './led-layout';
 import { readTnutLayout, type TnutCorners, type TnutLayout, type TnutPoint } from './tnut-layout';
@@ -38,6 +38,18 @@ function resetProjection(layout: TnutLayout, corners: TnutCorners): Project | nu
   });
 }
 
+/** A one-axis projection does not preserve the hidden corners' perspective.
+ * Refuse it if that would change which physical LEDs serve a mounting nut.
+ * Vertical roles use grid coordinates, so this comparison needs no photo size. */
+function sameVerticalRoles(before: TnutLayout, after: TnutLayout): boolean {
+  const roles = (layout: TnutLayout) =>
+    buildSprayLedMapping(layout, { width: 1, height: 1 }, []).holes.map(({ ledIds, aboveLedIds }) => [
+      [...ledIds].sort(),
+      [...aboveLedIds].sort(),
+    ]);
+  return JSON.stringify(roles(before)) === JSON.stringify(roles(after));
+}
+
 /** Reposition an unchanged installation on a reset photo without regenerating
  * the grid, LED identities or cable. The editor supplies the old corners even
  * when the current draft already contains the new ones. */
@@ -58,7 +70,7 @@ export function realignResetLedLayout(layout: TnutLayout, corners: TnutCorners):
   if (new Set(holes.map(key)).size < new Set(layout.holes.map(key)).size) {
     return null;
   }
-  return readTnutLayout({
+  const aligned = readTnutLayout({
     ...layout,
     corners,
     holes,
@@ -81,4 +93,13 @@ export function realignResetLedLayout(layout: TnutLayout, corners: TnutCorners):
       })),
     },
   });
+  if (
+    aligned &&
+    (layout.rows === 1 || layout.columns === 1) &&
+    (layout.ledPlacement === 'below' || layout.ledPlacement === 'alternating') &&
+    !sameVerticalRoles(layout, aligned)
+  ) {
+    return null;
+  }
+  return aligned;
 }
