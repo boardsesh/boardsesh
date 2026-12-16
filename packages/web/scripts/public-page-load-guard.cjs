@@ -117,8 +117,13 @@ function createPublicPageLoadGuard(options = {}) {
     completed: 0,
     capacity: 0,
     pressureRejected: 0,
+    collectionRequests: 0,
+    collectionErrors: 0,
     deadline: 0,
   };
+  const collect = options.collect ?? global.gc;
+  let lastCollection = -Infinity;
+  let collecting = false;
   let pressure = false;
   let pressureSince = null;
   let lastActivity = 0;
@@ -138,8 +143,33 @@ function createPublicPageLoadGuard(options = {}) {
     return heap;
   }
 
+  // Refusing renders also removes the allocations that normally drive major GC.
+  // Only the periodic reporter requests a collection. Never admit traffic on
+  // elapsed time alone, even if the collection succeeds.
+  async function requestCollection() {
+    collecting = true;
+    lastCollection = now();
+    counters.collectionRequests += 1;
+    try {
+      await collect({ type: 'major', execution: 'async' });
+    } catch {
+      counters.collectionErrors += 1;
+    } finally {
+      collecting = false;
+    }
+  }
+
   function report() {
     const heap = pressureState();
+    if (
+      pressure &&
+      typeof collect === 'function' &&
+      !collecting &&
+      now() - pressureSince >= REPORT_INTERVAL_MS &&
+      now() - lastCollection >= 60_000
+    ) {
+      void requestCollection();
+    }
     const activity = counters.admitted + counters.capacity + counters.pressureRejected;
     if (activity !== lastActivity || counters.active > 0 || pressure) {
       log({
