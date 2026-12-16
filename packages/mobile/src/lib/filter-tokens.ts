@@ -23,10 +23,12 @@ import {
   getClimbTypeFilter,
   isClimbTypeFilterActive,
   DEFAULT_CLIMB_FILTER_STATE,
+  selectedClimbRules,
+  climbRuleTogglePatch,
   type ClimbFilterState,
   type ClimbBoardFilterState,
 } from '@boardsesh/climb-filters';
-import { buildFilterLabels, buildSortLabel, formatSettersLabel } from './filter-labels';
+import { buildFilterLabels, buildSortLabel, climbRuleFilterLabel, formatSettersLabel } from './filter-labels';
 import { gradeBoundLabels, type NamedGradeStop } from './grade-stops';
 import type { GradeBound } from '../providers/climb-search-provider';
 import { benchmarkFilterLabel } from './benchmark-term';
@@ -211,6 +213,15 @@ export function getActiveFilterTokens({
       key: 'beta',
       label: labels.betaOnly(),
       clear: () => patchFilters({ onlyWithBetaVideos: undefined }),
+    });
+  }
+
+  // One token per selected climb rule, so one can go without the others.
+  for (const rule of selectedClimbRules(filters)) {
+    tokens.push({
+      key: `rule:${rule}`,
+      label: climbRuleFilterLabel(rule, t),
+      clear: () => patchFilters(climbRuleTogglePatch(filters, rule, false)),
     });
   }
 

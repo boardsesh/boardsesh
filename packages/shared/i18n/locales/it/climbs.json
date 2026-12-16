@@ -560,6 +560,14 @@
         "atMostOne": "≤1 presa",
         "noneToken": "Nessuna presa illuminata in comune",
         "atMostOneToken": "≤1 presa illuminata in comune"
+      },
+      "rules": {
+        "label": "Regole",
+        "description": "Blocchi con una qualsiasi delle regole scelte. Senza piedi include i blocchi in campus.",
+        "footless": "Senza piedi",
+        "footlessKickboard": "Senza piedi + kickboard",
+        "noKickboard": "Niente kickboard",
+        "noMatch": "Vietato accoppiare"
       }
     },
     "search": {

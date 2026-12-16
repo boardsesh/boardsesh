@@ -560,7 +560,15 @@
       "nameToken": "« {{name}} »",
       "drafts": "Mes brouillons",
       "popularityUnrepeated": "Non répétés",
-      "wallDrafts": "Brouillons"
+      "wallDrafts": "Brouillons",
+      "rules": {
+        "label": "Règles",
+        "description": "Blocs avec l'une des règles choisies. Sans pieds inclut les blocs en campus.",
+        "footless": "Sans pieds",
+        "footlessKickboard": "Sans pieds + kickboard",
+        "noKickboard": "Sans kickboard",
+        "noMatch": "Une main par prise"
+      }
     },
     "search": {
       "recentFilters": "Récents",

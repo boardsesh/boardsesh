@@ -560,7 +560,15 @@
       "nameToken": "“{{name}}”",
       "drafts": "My drafts",
       "popularityUnrepeated": "Unrepeated",
-      "wallDrafts": "Drafts"
+      "wallDrafts": "Drafts",
+      "rules": {
+        "label": "Rules",
+        "description": "Climbs with any rule you pick. Footless includes campus climbs.",
+        "footless": "Footless",
+        "footlessKickboard": "Footless + kickboard",
+        "noKickboard": "No kickboard",
+        "noMatch": "No matching"
+      }
     },
     "search": {
       "recentFilters": "Recent",

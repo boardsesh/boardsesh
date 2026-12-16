@@ -27,6 +27,7 @@ import type { RecentFilter } from '../../lib/recent-filter-store';
 import type { MoreOption, MoreRow } from '../MoreForm.types';
 import type { SegmentOption } from '../SegmentedControl.types';
 import type { ClimbFilterFormModel, ClimbFilterFormRow, ClimbFilterFormSection } from '../ClimbFilterForm.types';
+import { climbRuleFormSection, type ClimbRuleFilterControl } from './climb-rule-filter-control';
 
 /** The Popularity menu: Unrepeated, then Any and the min-ascents buckets. */
 const POPULARITY_KEYS = ['any', 'projects', '2', '10', '100', '1000'] as const;
@@ -118,6 +119,8 @@ export type ClimbFilterFormInput = {
   showFollowing: boolean;
   showBeta: boolean;
   boardFit: { value: boolean; onChange: (value: boolean) => void } | null;
+  /** The Rules section (climb-rule-filter-control.ts); null hides it. */
+  rules: ClimbRuleFilterControl | null;
   pickers: Record<FilterPickerRowKey, PickerRowInput>;
   sort: SortInput;
   /** The last row: opens the Quick filters settings screen. */
@@ -480,6 +483,7 @@ export function buildClimbFilterFormModel(input: ClimbFilterFormInput): ClimbFil
     progressSection(input),
     qualitySection(input),
     climbSection(input),
+    climbRuleFormSection(input.rules),
     input.layerOverlap ?? null,
     pickerSection(input),
     sortSection(input),

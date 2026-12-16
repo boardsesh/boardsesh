@@ -1,5 +1,6 @@
 import { DEFAULT_CLIMB_FILTER_STATE, isClimbTypeFilterActive, type AnySortClimbFilterState } from './filter-state';
 import { isProgressFilterActive } from './progress-filter';
+import { isClimbRuleFilterActive } from './climb-rule-filter';
 import type { ClimbBoardFilterState } from './board-filter-state';
 
 /**
@@ -46,6 +47,10 @@ export function countActiveFiltersBeyondGrade(
     count += 1;
   }
   if (filters.includeOtherAngles) {
+    count += 1;
+  }
+  // Several rules are one "match any" choice, so they count once.
+  if (isClimbRuleFilterActive(filters)) {
     count += 1;
   }
   // The four tick flags are one conceptual axis (the "Your progress" selector),

@@ -4,6 +4,7 @@ import { SHARED_EVENTS } from '@boardsesh/analytics';
 import {
   countActiveFilters,
   hasActiveBoardFilters,
+  selectedClimbRules,
   type BoardSearchConfig,
   type ClimbBoardFilterState,
 } from '@boardsesh/climb-filters';
@@ -112,6 +113,9 @@ export function useClimbSearchAnalytics({
       sortBy: filters.sortBy,
       sortOrder: filters.sortOrder,
       setterCount: filters.setter?.length ?? 0,
+      // The climb rules picked (#5533), comma-joined in display order ('' = none):
+      // which rules climbers actually filter by, e.g. footless on MoonBoard.
+      climbRules: selectedClimbRules(filters).join(','),
       minAscents: filters.minAscents ?? 0,
       minRating: filters.minRating ?? 0,
       // Zero-result filter snapshot: the fields above already cover

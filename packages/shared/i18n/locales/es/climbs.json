@@ -560,7 +560,15 @@
       "nameToken": "«{{name}}»",
       "drafts": "Mis borradores",
       "popularityUnrepeated": "Sin repetir",
-      "wallDrafts": "Borradores"
+      "wallDrafts": "Borradores",
+      "rules": {
+        "label": "Reglas",
+        "description": "Bloques con cualquiera de las reglas que elijas. Sin pies incluye los bloques de campus.",
+        "footless": "Sin pies",
+        "footlessKickboard": "Sin pies + repisa",
+        "noKickboard": "Sin repisa inferior",
+        "noMatch": "Sin igualar"
+      }
     },
     "search": {
       "recentFilters": "Recientes",

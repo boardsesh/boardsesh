@@ -1,5 +1,6 @@
 import type { BoardName, ZoneMatchMode } from '@boardsesh/shared-schema';
 import type { ConfidenceTier } from '../grade-model/constants';
+import { normalizeCharacteristicsAny } from './climb-rule-filter';
 
 /**
  * Route parameters identifying a specific board configuration.
@@ -52,6 +53,9 @@ export type ClimbSearchParams = {
   onlyTallClimbs?: boolean;
   onlyWideClimbs?: boolean;
   onlyWithBetaVideos?: boolean;
+  // Climb rules (#5533): climbs carrying ANY of these characteristic tokens.
+  // Deduped and sorted by the mapper, so it is part of a stable cache key.
+  characteristicsAny?: string[];
   // Hold filters: per-hold partial map of {STATE: 'include' | 'exclude'} entries.
   // Walked at SQL build time by `createClimbFilters`. Shape is intentionally
   // loose (Record<string, unknown>) here so this package doesn't depend on
@@ -156,6 +160,7 @@ export type ClimbSearchInputLike = {
   onlyTallClimbs?: boolean | null;
   onlyWideClimbs?: boolean | null;
   onlyWithBetaVideos?: boolean | null;
+  characteristicsAny?: string[] | null;
   holdsFilter?: Record<string, unknown> | null;
   hideAttempted?: boolean | null;
   hideCompleted?: boolean | null;
@@ -299,6 +304,7 @@ export function mapSearchInputToParams(input: ClimbSearchInputLike): ClimbSearch
     onlyTallClimbs: input.onlyTallClimbs ?? undefined,
     onlyWideClimbs: input.onlyWideClimbs ?? undefined,
     onlyWithBetaVideos: input.onlyWithBetaVideos ?? undefined,
+    characteristicsAny: normalizeCharacteristicsAny(input.characteristicsAny),
     holdsFilter: input.holdsFilter && Object.keys(input.holdsFilter).length > 0 ? input.holdsFilter : undefined,
     hideAttempted: input.hideAttempted ?? undefined,
     hideCompleted: input.hideCompleted ?? undefined,

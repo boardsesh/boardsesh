@@ -292,6 +292,8 @@ export const climbTypeDefs = /* GraphQL */ `
     onlyWideClimbs: Boolean
     "Only show climbs that have a beta video"
     onlyWithBetaVideos: Boolean
+    "Only climbs carrying any of these rule tokens (method_footless, campus, no_match, ...)"
+    characteristicsAny: [String!]
     "Hold filter object: { holdId: 'ANY' | 'NOT', ... }"
     holdsFilter: JSON
     "Hide climbs the user has attempted (requires auth)"

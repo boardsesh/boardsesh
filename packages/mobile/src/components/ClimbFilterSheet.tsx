@@ -32,9 +32,8 @@ import {
   type ProgressFilter,
   type ClimbTypeFilter,
 } from '@boardsesh/climb-filters';
-import { Text } from './Text';
-import { SegmentedControl } from './SegmentedControl';
-import { FilterSheetSection } from './filter-sheet/FilterSheetSection';
+import { FilterLayerOverlapSection } from './filter-sheet/FilterLayerOverlapSection';
+import { buildClimbRuleFilterControl } from './filter-sheet/climb-rule-filter-control';
 import { SheetTopBar } from './SheetTopBar';
 import { ClimbFilterForm } from './ClimbFilterForm';
 import { ClimbFilterSurface } from './ClimbFilterSurface';
@@ -112,6 +111,8 @@ export type ClimbFilterSheetSections = {
   liked?: boolean;
   following?: boolean;
   beta?: boolean;
+  /** Rules (footless, no matching...). A playlist hides it: its view has no rule filter. */
+  rules?: boolean;
 };
 
 /**
@@ -205,6 +206,7 @@ const ALL_SECTIONS: Required<ClimbFilterSheetSections> = {
   liked: true,
   following: true,
   beta: true,
+  rules: true,
 };
 const NO_RECENT_FILTERS: readonly RecentFilter[] = [];
 
@@ -1131,6 +1133,13 @@ export function ClimbFilterSheet({
 
   const holdFilterCount = countFilteredHolds(selectedBoardFilters.holdsFilter);
   const zoneActive = selectedBoardFilters.zoneBox != null;
+  const ruleFilter = buildClimbRuleFilterControl({
+    show: shownSections.rules,
+    boardName,
+    filters: selectedFilters,
+    t,
+    updateFilters,
+  });
   const occupiedGeometryAvailable = occupiedPlacements?.geometryKnown === true;
   const overlapOptions = useMemo(
     () => [
@@ -1313,6 +1322,7 @@ export function ClimbFilterSheet({
         showFollowing: isAuthenticated && shownSections.following,
         showBeta: shownSections.beta,
         boardFit: boardFit ?? null,
+        rules: ruleFilter,
         pickers: {
           setters: {
             show: shownSections.setters,
@@ -1446,20 +1456,13 @@ export function ClimbFilterSheet({
             subRoute={subRoute}
             layerOverlapControl={
               supportsLayerOverlap ? (
-                <FilterSheetSection title={t('mobile.filter.layerOverlap.label')}>
-                  <Text variant="footnote">
-                    {occupiedGeometryAvailable
-                      ? t('mobile.filter.layerOverlap.description')
-                      : t('mobile.filter.layerOverlap.unavailable')}
-                  </Text>
-                  <SegmentedControl<BoardOverlapFilter>
-                    options={overlapOptions}
-                    selectedKey={selectedBoardFilters.quantumOverlap ?? 'off'}
-                    onSelect={handleOverlapChange}
-                    disabledKeys={disabledOverlapKeys}
-                    accessibilityLabel={t('mobile.filter.layerOverlap.label')}
-                  />
-                </FilterSheetSection>
+                <FilterLayerOverlapSection
+                  geometryAvailable={occupiedGeometryAvailable}
+                  options={overlapOptions}
+                  selected={selectedBoardFilters.quantumOverlap ?? 'off'}
+                  disabledKeys={disabledOverlapKeys}
+                  onSelect={handleOverlapChange}
+                />
               ) : undefined
             }
             scrollContentStyle={scrollContentStyle}
@@ -1521,6 +1524,7 @@ export function ClimbFilterSheet({
             handleReshuffle={handleReshuffle}
             sortOrderOptions={sortOrderOptions}
             handleSortOrderChange={handleSortOrderChange}
+            ruleFilter={ruleFilter}
           />
         )}
       </View>
@@ -1535,11 +1539,5 @@ const styles = StyleSheet.create({
     width: 36,
     height: 5,
     borderRadius: 3,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  followingSection: {
-    marginTop: spacing[4],
   },
 });
