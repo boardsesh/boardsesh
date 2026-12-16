@@ -126,7 +126,10 @@ runs:
         # the only job that runs them (prepare-rn-ios-tests.mjs + xcodebuild
         # test-without-building). Build whenever the tests or their harness move.
         if [ "$PLATFORM" = ios ] && [ -n "$(changed \
-              packages/mobile/ios-tests scripts/prepare-rn-ios-tests.mjs)" ]; then
+              packages/mobile/ios-tests scripts/prepare-rn-ios-tests.mjs \
+              scripts/check-swiftui-size-native.ts \
+              scripts/__tests__/swiftui-size-native.test.ts \
+              scripts/__tests__/fixtures/swiftui-size-reentrancy.swift)" ]; then
           build "iOS Swift tests changed"
         fi
 
