@@ -1,6 +1,6 @@
 // `profileBenchmarks` answers for the Benchmarks card and detail stories. Difficulty ids are the
-// shared Aurora scale. In the default V format 10 to 12 all read V0 and share a row, and so do 18
-// (6b) and 19 (6b+) as V4: a benchmark list has no "V4+" row.
+// shared Aurora scale. In the default V format 10 to 12 all read V0 and share a row, while 18
+// (6b) and 19 (6b+) are two rows, V4 and V4+.
 import type { ProfileBenchmarksData } from '@boardsesh/graphql/operations';
 
 export type Setup = NonNullable<ProfileBenchmarksData['setup']>;
@@ -49,7 +49,7 @@ export function answerOf(
   };
 }
 
-// V0 to V3 finished, 23 of 31 V4 (14 of 18 at 6b, 9 of 13 at 6b+) and a start on V5 and V6.
+// V0 to V3+ finished, 14 of 18 V4 (6b), 9 of 13 V4+ (6b+) and a start on V5, V5+ and V6.
 const KILTER_40_GRADES: readonly GradeSpec[] = [
   [10, 6, 6, '2026-02-11'],
   [11, 5, 5, '2026-02-11'],
@@ -74,12 +74,12 @@ const KILTER_40 = setupOf('kilter', 1, 40, 124, 267);
 const KILTER_45 = setupOf('kilter', 1, 45, 31, 233);
 const KILTER_50 = setupOf('kilter', 1, 50, 4, 198);
 
-/** Kilter Original at 40°: 23 of 31 V4 Verified climbs is the closest grade; V3 and below are done. */
+/** Kilter Original at 40°: 14 of 18 V4 Verified climbs is the closest grade; V3+ and below are done. */
 export const BENCHMARKS_CLOSEST = answerOf(KILTER_40, [KILTER_40, KILTER_45, KILTER_50], KILTER_40_GRADES);
 
 const TENSION_MIRROR_40 = setupOf('tension', 10, 40, 12, 100);
 
-/** Tension Mirror at 40°: every V3 (6a and 6a+) benchmark sent and nothing else started, so the headline names V3. */
+/** Tension Mirror at 40°: every V3 (6a) and V3+ (6a+) benchmark sent and nothing else started, so the headline names V3+. */
 export const BENCHMARKS_ONE_COMPLETE = answerOf(
   TENSION_MIRROR_40,
   [TENSION_MIRROR_40],
@@ -95,7 +95,7 @@ export const BENCHMARKS_ONE_COMPLETE = answerOf(
 
 const KILTER_40_FIRST = setupOf('kilter', 1, 40, 1, 267);
 
-/** One send ever, a 6c V5 at Kilter Original 40°: "1 of 58" (6c and 6c+) is the closest grade. */
+/** One send ever, a 6c V5 at Kilter Original 40°: "1 of 23" V5 is the closest grade. */
 export const BENCHMARKS_ONLY_ONE = answerOf(
   KILTER_40_FIRST,
   [KILTER_40_FIRST],

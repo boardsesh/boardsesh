@@ -94,7 +94,7 @@ describe('ProfileBenchmarksCard', () => {
     const { container } = render(<ProfileBenchmarksCard model={modelOf(BENCHMARKS_CLOSEST)} onSeeAll={noop} />);
     expect(container.querySelector('h2')?.textContent).toBe('mobile.profileSummary.benchmarks.titleVerified');
     expect(container.querySelector('h3')?.textContent).toBe(
-      'benchmarks.headlineVerified{"done":23,"total":31,"grade":"V4"}',
+      'benchmarks.headlineVerified{"done":14,"total":18,"grade":"V4"}',
     );
     const subline = container.querySelector('p')?.textContent ?? '';
     expect(subline).toContain('benchmarks.overallVerified{\\"done\\":124,\\"total\\":267}');
@@ -112,7 +112,7 @@ describe('ProfileBenchmarksCard', () => {
   it('calls the list Benchmarks elsewhere and names a finished grade', () => {
     const { container } = render(<ProfileBenchmarksCard model={modelOf(BENCHMARKS_ONE_COMPLETE)} />);
     expect(container.querySelector('h2')?.textContent).toBe('mobile.profileSummary.benchmarks.titleBenchmark');
-    expect(container.querySelector('h3')?.textContent).toBe('benchmarks.completeBenchmark{"grade":"V3"}');
+    expect(container.querySelector('h3')?.textContent).toBe('benchmarks.completeBenchmark{"grade":"V3+"}');
     expect(container.querySelector('p')?.textContent).toContain('Tension Mirror · 40°');
   });
 
@@ -120,13 +120,13 @@ describe('ProfileBenchmarksCard', () => {
     windowSize.fontScale = fontScale;
     const { getByTestId } = render(<ProfileBenchmarksCard model={modelOf(BENCHMARKS_CLOSEST)} />);
     const complete = getByTestId('profile-benchmark-row-16');
-    expect(complete.getAttribute('aria-label')).toBe('benchmarks.rowA11yComplete{"grade":"V3","done":28,"total":28}');
+    expect(complete.getAttribute('aria-label')).toBe('benchmarks.rowA11yComplete{"grade":"V3","done":14,"total":14}');
     expect(complete.querySelector('[data-icon="tick.fill"]')).not.toBeNull();
     const open = getByTestId('profile-benchmark-row-18');
-    expect(open.getAttribute('aria-label')).toBe('benchmarks.rowA11y{"grade":"V4","done":23,"total":31}');
+    expect(open.getAttribute('aria-label')).toBe('benchmarks.rowA11y{"grade":"V4","done":14,"total":18}');
     expect(open.querySelector('[data-icon]')).toBeNull();
     expect(open.textContent).toContain('V4');
-    expect(open.textContent).toContain('benchmarks.fraction{"done":23,"total":31}');
+    expect(open.textContent).toContain('benchmarks.fraction{"done":14,"total":18}');
   });
 });
 

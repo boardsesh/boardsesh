@@ -4,10 +4,17 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-16
+
+### New
+
+- Your benchmark progress now splits plus grades, so V5 and V5+ each get their own count ([#8813](https://github.com/boardsesh/boardsesh/pull/8813))
+
 ## 2026-12-15
 
 ### New
 
+- Your Logbook now groups climbs under the session you climbed them in; tap a session to see the whole day ([#8789](https://github.com/boardsesh/boardsesh/pull/8789))
 - Your year recap now shows the board you climbed most, with each board's share of your sends. ([#8802](https://github.com/boardsesh/boardsesh/pull/8802))
 - Ticks imported from a MoonBoard variant, like "No kickboard", say which version you climbed, including ticks you had already logged in Boardsesh ([#8750](https://github.com/boardsesh/boardsesh/pull/8750))
 - MoonBoard problems set without the kickboard now land on their matching climb when you import your logbook ([#8749](https://github.com/boardsesh/boardsesh/pull/8749))
@@ -23,6 +30,7 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### Fixed
 
+- Resize newly drawn Spraywall holds without a warning interrupting the editor. ([#8807](https://github.com/boardsesh/boardsesh/pull/8807))
 - Fixes made in the Kilter or Tension app keep reaching your Boardsesh logbook after your climbs get grouped into sessions ([#8797](https://github.com/boardsesh/boardsesh/pull/8797))
 - More of your MoonBoard logbook comes across, including ticks on older problems. ([#8770](https://github.com/boardsesh/boardsesh/pull/8770))
 - Pick a month on your Profile and its recap is that month, even a quiet one ([#8784](https://github.com/boardsesh/boardsesh/pull/8784))

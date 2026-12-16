@@ -238,7 +238,7 @@ void test('a new conflict blocks changed stats even when the holds have not move
   });
 });
 
-void test('a live canonical owner stays listed without holds or its legacy alias', { skip }, async () => {
+void test('a live unmappable canonical owner stays listed and holds the checkpoint', { skip }, async () => {
   const twin = { ...example, id: 910002 };
   const withdrawnTwin = { ...twin, dateDeleted: gone.dateDeleted };
   const seed = [example, twin];
@@ -251,13 +251,12 @@ void test('a live canonical owner stays listed without holds or its legacy alias
     assert.equal(before[0].is_listed, true);
     const dry = await run();
     assert.equal(dry.outcome, 'completed', dry.report.error);
-    assert.equal(dry.daily!.unresolvedWithdrawals, 0);
+    assert.equal(dry.daily!.unresolvedWithdrawals, 1);
     assert.deepEqual(dry.daily!.unlistings, []);
     assert.deepEqual(dry.daily!.written, none);
     const live = await run(dry.daily!.digest);
-    assert.equal(live.outcome, 'completed', live.report.error);
-    assert.deepEqual(live.daily!.unlistings, []);
-    assert.deepEqual(live.daily!.written, none);
+    assert.equal(live.outcome, 'failed');
+    assert.match(live.report.error!, /Cannot publish a daily setup with unresolved withdrawals/);
     assert.deepEqual(await db`SELECT *,xmin FROM board_climbs`, before);
   });
 });

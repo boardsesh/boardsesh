@@ -1009,7 +1009,7 @@ describe('paired cable actions', () => {
     await waitFor(() => expect(controls.layout?.wiring?.paths).toEqual([['b', 'a']]));
     expect(controls.preview.showPair).toHaveBeenCalledExactlyOnceWith(4);
     expect(controls.layout?.wiring?.initialSkip).toBe(4);
-    expect(controls.preview.show).toHaveBeenLastCalledWith([6]);
+    await waitFor(() => expect(controls.preview.show).toHaveBeenLastCalledWith([6]));
     expect(controls.changed).toHaveBeenCalledTimes(2);
     fireEvent.click(screen.getByText('overlay undo'));
     expect(controls.layout?.wiring?.paths).toEqual([]);

@@ -6,8 +6,9 @@ import {
   type RecapBenchmarkSetupFacts,
 } from '../../summary/recap-benchmarks';
 
-// Difficulty ids on the shared scale: 16 6a, 17 6a+ (both V3), 18 6b, 19 6b+ (both V4), 20 6c,
-// 21 6c+ (both V5), 22 7a (V6 alone), 23 7a+ (V7 alone).
+// Difficulty ids on the shared scale: 10 4a, 11 4b, 12 4c (all V0), 13 5a, 14 5b (both V1), 15 5c
+// (V2), 16 6a (V3), 17 6a+ (V3+), 18 6b (V4), 19 6b+ (V4+), 20 6c (V5), 21 6c+ (V5+), 22 7a (V6),
+// 23 7a+ (V7).
 const NOVEMBER = { kind: 'month', month: '2026-11' } as const;
 
 function setupOf(
@@ -101,50 +102,63 @@ describe('buildRecapBenchmarks', () => {
         label: 'V5',
         art: { frames: 'p1r12', layoutId: 10, sizeId: 7, setIds: [1, 2] },
       }),
-      // 6b+ is the list's V4: never "V4+". No art joined, so the words play alone.
-      expect.objectContaining({ boardType: 'tension', label: 'V4', art: null }),
+      // 6b+ reads V4+, as on every other screen. No art joined, so the words play alone.
+      expect.objectContaining({ boardType: 'tension', label: 'V4+', art: null }),
     ]);
   });
 
   it('dates a merged grade on the answered setup by its last part, and only once every part is done', () => {
     const kilter = setupOf('kilter', 40, { firstSends: 3 });
-    // 6b finished in October and 6b+ in November: V4 was finished in November.
-    // 6c finished in November but 6c+ still open: V5 is not finished.
+    // 4a finished in November but 4b still open: V0 is not finished.
+    // 5a finished in October and 5b in November: V1 was finished in November.
+    // 6b+ finished in November with 6b still open: V4+ is a grade of its own, so it is finished.
     const grades = [
-      { difficulty: 18, done: 18, total: 18, completedOn: '2026-10-20' },
-      { difficulty: 19, done: 13, total: 13, completedOn: '2026-11-03' },
-      { difficulty: 20, done: 23, total: 23, completedOn: '2026-11-09' },
-      { difficulty: 21, done: 8, total: 35, completedOn: null },
+      { difficulty: 10, done: 6, total: 6, completedOn: '2026-11-09' },
+      { difficulty: 11, done: 2, total: 5, completedOn: null },
+      { difficulty: 13, done: 8, total: 8, completedOn: '2026-10-20' },
+      { difficulty: 14, done: 9, total: 9, completedOn: '2026-11-03' },
+      { difficulty: 18, done: 8, total: 18, completedOn: null },
+      { difficulty: 19, done: 13, total: 13, completedOn: '2026-11-12' },
     ];
     const facts = factsOf([kilter], { grades });
     expect(buildRecapBenchmarks(vGrade(facts), NOVEMBER)?.gradeLines).toEqual([
       {
         setup: { boardType: 'kilter', layoutId: 1, angle: 40 },
         benchmarkTerm: 'verified',
-        difficulty: 18,
-        label: 'V4',
+        difficulty: 19,
+        label: 'V4+',
+      },
+      {
+        setup: { boardType: 'kilter', layoutId: 1, angle: 40 },
+        benchmarkTerm: 'verified',
+        difficulty: 13,
+        label: 'V1',
       },
     ]);
-    // In Font every grade stands alone: 6C and 6B+ were finished in November, hardest first.
+    // In Font every grade stands alone: 6B+, 5B and 4A were finished in November, hardest first.
     const font = buildRecapBenchmarks({ facts, gradeFormat: 'font' }, NOVEMBER);
-    expect(font?.gradeLines.map((line) => line.label)).toEqual(['6C', '6B+']);
+    expect(font?.gradeLines.map((line) => line.label)).toEqual(['6B+', '5B', '4A']);
   });
 
   it('names a merged grade on another setup only when every part of it was finished in the period', () => {
     const kilter = setupOf('kilter', 40, { firstSends: 1 });
     // Not the answered setup: only its finished ids are known, not which ids its list has.
-    const tension = setupOf('tension', 40, { firstSends: 6, completed: [16, 18, 19, 22] });
+    const tension = setupOf('tension', 40, { firstSends: 6, completed: [10, 13, 14, 18, 22] });
     const facts = factsOf([kilter, tension]);
-    // 6a alone may be all of V3 on this list, or half: left out. 6b and 6b+ make all of V4. 7a is all of V6.
-    expect(buildRecapBenchmarks(vGrade(facts), NOVEMBER)?.gradeLines.map((line) => line.label)).toEqual(['V6', 'V4']);
-    // The Font span is set with thin spaces around the dash.
+    // 4a alone may be all of V0 on this list, or a third: left out. 5a and 5b make all of V1.
+    // 6b is all of V4 (6b+ is V4+), and 7a is all of V6. Three lines named, none left over.
+    expect(buildRecapBenchmarks(vGrade(facts), NOVEMBER)?.gradeLines.map((line) => line.label)).toEqual([
+      'V6',
+      'V4',
+      'V1',
+    ]);
     expect(
       buildRecapBenchmarks({ facts, gradeFormat: 'both' }, NOVEMBER)?.gradeLines.map((line) => line.label),
-    ).toEqual(['V6 / 7A', 'V4 / 6B\u2009–\u20096B+']);
-    // In Font every finished id is a grade of its own: four lines, three named.
+    ).toEqual(['V6 / 7A', 'V4 / 6B', 'V1 / 5A–5B']);
+    // In Font every finished id is a grade of its own: five lines, three named.
     const font = buildRecapBenchmarks({ facts, gradeFormat: 'font' }, NOVEMBER);
-    expect(font?.gradeLines.map((line) => line.label)).toEqual(['7A', '6B+', '6B']);
-    expect(font?.moreGrades).toBe(1);
+    expect(font?.gradeLines.map((line) => line.label)).toEqual(['7A', '6B', '5B']);
+    expect(font?.moreGrades).toBe(2);
   });
 
   it('follows the board: MoonBoard 6A+ is the only V3, so it alone finishes V3', () => {
