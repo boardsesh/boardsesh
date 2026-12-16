@@ -17,16 +17,18 @@ import {
   status,
   type PullRequest,
 } from './lib/marketing-video/github';
-import { publishedReel, publishReel, refreshInstagramToken } from './lib/marketing-video/instagram';
+import { publishReel, refreshInstagramToken } from './lib/marketing-video/instagram';
 import {
   archivedVideo,
   identify,
   needsRenewal,
+  planReview,
   preview,
   promote,
   readReview,
   readVideo,
   reviewKey,
+  reviewedPost,
   reviewStatus,
   saveReview,
   verifyReview,
@@ -55,7 +57,7 @@ function fetchData(sha: string) {
   );
 }
 
-async function describe(client: S3Client, project: Project, cut: Cut) {
+function describe(project: Project, cut: Cut) {
   const lines = [
     `### ${project.id} · [Watch preview](${previewOrigin}/${cut.key})`,
     'Available until ' + new Date(cut.created + 30 * 86400_000).toISOString().slice(0, 10) + ' UTC.',
@@ -64,18 +66,20 @@ async function describe(client: S3Client, project: Project, cut: Cut) {
   if (!config) {
     lines.push('Archive only.');
   } else {
-    const post = await publishedReel({ ...store(client), postId: config.postId });
-    if (post) {
+    const post = cut.instagram;
+    if (post?.action === 'already-published') {
       lines.push(
         'Already published. This edit updates the archive only.' +
           (post.permalink ? ` [Open Reel](${post.permalink})` : ''),
       );
-    } else {
+    } else if (post?.action === 'publish') {
       lines.push(
         '**Publishes to Instagram on merge** · ' +
           config.postId +
           (config.shareToFeed ? ' · Also share to feed' : ' · Reels only'),
       );
+    } else {
+      throw new Error('Missing reviewed Instagram decision');
     }
     lines.push(captionBlock(config.caption));
   }
@@ -83,7 +87,7 @@ async function describe(client: S3Client, project: Project, cut: Cut) {
 }
 
 async function renderCut(client: S3Client, project: Project, pr: PullRequest, last: Review | undefined) {
-  const identity = identify(project, pr.head.sha);
+  const identity = await planReview(client, project, pr.head.sha);
   const cached = last?.cuts.find((entry) => entry.id === identity.id && entry.inputs === identity.inputs);
   if (cached) {
     try {
@@ -141,7 +145,7 @@ async function build() {
     for (const project of projects) {
       const cut = await renderCut(client, project, pr, last);
       cuts.push(cut);
-      sections.push(await describe(client, project, cut));
+      sections.push(describe(project, cut));
     }
     assertCurrent(pr);
     const receipt = { pr: pr.number, head: rev, cuts };
@@ -182,18 +186,24 @@ async function release() {
       projects.map((project) => identify(project, pr.head.sha)),
     );
     const urls: string[] = [];
-    for (const entry of receipt.cuts) {
-      const url = await promote(client, entry);
+    for (const [index, entry] of receipt.cuts.entries()) {
+      const url = await promote(client, receipt, index);
       urls.push(url);
       sections.push(`[Watch ${entry.id}](${url}) · Permanent copy`);
     }
     for (const [index, project] of projects.entries()) {
-      if (!project.instagram) {
+      const cut = receipt.cuts[index];
+      const instagram = reviewedPost(project, cut);
+      if (!instagram) {
+        if (cut.instagram?.action === 'already-published') {
+          const link = cut.instagram.permalink;
+          sections[index] += link ? ` · [Already posted on Instagram](${link})` : ' · Already posted on Instagram';
+        }
         continue;
       }
       const result = await publishReel({
         ...store(client),
-        ...project.instagram,
+        ...instagram,
         videoUrl: urls[index],
         sha256: receipt.cuts[index].sha256,
       });
@@ -254,7 +264,7 @@ async function renew() {
       for (const [index, entry] of receipt.cuts.entries()) {
         const refreshed = await preview(client, number, entry, await readVideo(client, entry));
         cuts.push(refreshed);
-        sections.push(await describe(client, projects[index], refreshed));
+        sections.push(describe(projects[index], refreshed));
       }
       assertCurrent(pr);
       const renewed = { ...receipt, cuts };
@@ -268,9 +278,10 @@ async function renew() {
         continue;
       }
       failures.push(number);
-      // Keep retrying daily while the existing preview remains valid.
-      if (receipt.cuts.some((entry) => Date.now() - entry.created >= 30 * 86400_000)) {
-        status(pr, 'failure', 'Preview expired. Rerun the capture workflow.');
+      // The next daily attempt may be too late. Block the merge before the
+      // public URL disappears, even when the original CI job already passed.
+      if (receipt.cuts.some((entry) => Date.now() - entry.created >= 29 * 86400_000)) {
+        status(pr, 'failure', 'Preview renewal failed. Refresh the preview before merging.');
       }
     }
   }

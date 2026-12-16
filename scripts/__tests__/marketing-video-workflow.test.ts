@@ -4,16 +4,23 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProject } from '../lib/marketing-video/scaffold';
-import { readProjects } from '../lib/marketing-video/inputs';
+import { loadProject } from '../lib/marketing-video/project';
+import { archiveHintKey, capturePlan } from '../lib/marketing-video/capture-plan';
+import { approvedOrigin } from '../lib/marketing-video/storage';
+import { readProjects, renderIdentity } from '../lib/marketing-video/inputs';
 
 const github = vi.hoisted(() => vi.fn());
+const statusWrites = vi.hoisted(() => [] as { context: string; state: string; description: string }[]);
 const fakeGit = vi.hoisted(() => ({ root: '' }));
 vi.mock('node:child_process', async (original) => {
   const commands = await original<typeof import('node:child_process')>();
   return {
     ...commands,
-    execFileSync(command: string, args: string[], options: object) {
+    execFileSync(command: string, args: string[], options: { input?: string }) {
       if (command === 'gh') {
+        if (options.input && args[1].includes('/statuses/')) {
+          statusWrites.push(JSON.parse(options.input));
+        }
         return JSON.stringify(github(...args));
       }
       if (command === 'git' && fakeGit.root) {
@@ -56,8 +63,10 @@ beforeEach(() => {
   vi.stubEnv('GITHUB_REPOSITORY', repository);
 });
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   github.mockReset();
+  statusWrites.length = 0;
   if (fakeGit.root) {
     rmSync(fakeGit.root, { recursive: true, force: true });
     fakeGit.root = '';
@@ -65,6 +74,52 @@ afterEach(() => {
 });
 
 describe('marketing video workflow', () => {
+  it('skips native jobs for a fresh caption PR and falls back when the approved video is missing', async () => {
+    fakeGit.root = mkdtempSync(join(tmpdir(), 'video-caption-'));
+    const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+    git('init', '--quiet');
+    const path = join(fakeGit.root, 'marketing/videos/demo');
+    createProject(path, 'demo');
+    writeFileSync(
+      join(path, 'video.toml'),
+      `id = "demo"
+format = "reel"
+[[scenes]]
+type = "app"
+story = "year-recap-player--top-board"
+duration = 4
+[publish.instagram]
+post_id = "demo"
+caption = "caption.md"`,
+    );
+    git('add', 'marketing');
+    const key = archiveHintKey(renderIdentity(loadProject(path), git('write-tree')));
+    writeFileSync(join(path, 'caption.md'), 'The edited caption');
+    git('add', 'marketing');
+    const next = git('write-tree');
+    const project = loadProject(path);
+    const digest = 'd'.repeat(64);
+    let present = true;
+    const read = vi.fn((url: string, options: RequestInit) => {
+      if (url === approvedOrigin + '/' + key) {
+        return new Response(digest);
+      }
+      if (present && url === approvedOrigin + '/demo/' + digest + '.mp4' && options.method === 'HEAD') {
+        return new Response(null, { headers: { 'content-length': '256', 'content-type': 'video/mp4' } });
+      }
+      return new Response(null, { status: 404 });
+    });
+    vi.stubGlobal('fetch', read);
+    expect(await capturePlan([project], next)).toMatchObject({ ids: [], platforms: [] });
+    const android = {
+      ...project,
+      id: 'other',
+      scenes: [{ type: 'app', platform: 'android', duration: 5, story: 'home--feed' } as const],
+    };
+    expect(await capturePlan([project, android], next)).toMatchObject({ ids: ['other'], platforms: ['android'] });
+    present = false;
+    expect(await capturePlan([project], next)).toMatchObject({ ids: ['demo'], platforms: ['ios'] });
+  });
   it('matches only a completed capture of the current PR and identifies forks', async () => {
     const { inspectRun } = await import('../lib/marketing-video/github');
     const fork = { full_name: 'contributor/fork' };
@@ -117,6 +172,46 @@ describe('marketing video workflow', () => {
       github.mockReturnValueOnce(entries);
       expect(() => assertPreviewStatus(pr, 'verified')).toThrow('No passing status');
     }
+  });
+
+  it('keeps first previews in the rollup and blocks a previously green head on failure or expiry', async () => {
+    const { status: report, assertPreviewStatus } = await import('../lib/marketing-video/github');
+    github.mockReturnValueOnce([]);
+    report(pr, 'success', 'verified');
+    expect(statusWrites).toMatchObject([{ state: 'success', context: 'marketing-video/42', description: 'verified' }]);
+    statusWrites.length = 0;
+    github.mockReturnValueOnce([status]);
+    report(pr, 'failure', 'Preview expired');
+    expect(statusWrites).toMatchObject([
+      { context: 'ci-status', state: 'failure' },
+      { context: 'marketing-video/42', state: 'failure' },
+    ]);
+    const failed = statusWrites.map((entry) => ({ ...entry, creator: status.creator }));
+    github.mockReturnValueOnce([failed[0], status]);
+    expect(() => assertPreviewStatus(pr, 'verified')).toThrow('No passing');
+    statusWrites.length = 0;
+    github.mockReturnValueOnce(failed);
+    report(pr, 'pending', 'Rendering again');
+    expect(statusWrites.map((entry) => entry.state)).toEqual(['pending', 'pending']);
+    const retry = statusWrites.map((entry) => ({ ...entry, creator: status.creator }));
+    statusWrites.length = 0;
+    for (const check_runs of [
+      [],
+      [{ app: { id: 15368 }, head_sha: '0'.repeat(40), name: 'ci-status' }],
+      [{ app: { id: 1 }, head_sha: head, name: 'ci-status' }],
+    ]) {
+      github.mockReturnValueOnce(retry).mockReturnValueOnce({ check_runs });
+      expect(() => report(pr, 'success', 'verified')).toThrow('Wait for the ci-status job');
+      expect(statusWrites).toEqual([]);
+    }
+    github
+      .mockReturnValueOnce(retry)
+      .mockReturnValueOnce({ check_runs: [{ app: { id: 15368 }, head_sha: head, name: 'ci-status' }] });
+    report(pr, 'success', 'verified');
+    expect(statusWrites).toMatchObject([
+      { context: 'marketing-video/42', state: 'success' },
+      { context: 'ci-status', state: 'success' },
+    ]);
   });
 
   it('waits for the current PR status and blocks on missing or failed previews', () => {

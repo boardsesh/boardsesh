@@ -31,6 +31,7 @@ jobs:
     timeout-minutes: 12
     outputs:
       platforms: ${{ steps.projects.outputs.platforms }}
+      projects: ${{ steps.projects.outputs.projects }}
       cache: ${{ steps.projects.outputs.cache }}
     steps:
       - uses: actions/checkout@v6
@@ -120,6 +121,7 @@ jobs:
       - if: steps.cache.outputs.cache-hit != 'true'
         env:
           SCREENSHOT_APK_PATH: ${{ steps.apk.outputs.apk_path }}
+          VIDEO_CAPTURE_PROJECTS: ${{ needs.plan.outputs.projects }}
         run: vp exec tsx scripts/marketing-video.ts capture "$PLATFORM"
       - uses: actions/upload-artifact@v4
         with:

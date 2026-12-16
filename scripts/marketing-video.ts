@@ -1,10 +1,12 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createProject } from './lib/marketing-video/scaffold';
-import { loadProject, validateAssets, validateVideoId, type Project } from './lib/marketing-video/project';
-import { captureFingerprint, prProjectIds, projectsRoot, readProjects, workDir } from './lib/marketing-video/inputs';
-import { createVideoClient, hydrateAssets, importAsset, sha256 } from './lib/marketing-video/storage';
+import { loadProject, validateVideoId, type Project } from './lib/marketing-video/project';
+import { addAssetReference } from './lib/marketing-video/asset-manifest';
+import { capturePlan } from './lib/marketing-video/capture-plan';
+import { prProjectIds, projectsRoot, readProjects, workDir } from './lib/marketing-video/inputs';
+import { createVideoClient, hydrateAssets, importAsset } from './lib/marketing-video/storage';
 
 async function capture(project: Project, dir: string, platform: 'ios' | 'android') {
   if (!project.scenes.some((scene) => scene.type === 'app' && scene.platform === platform)) {
@@ -42,22 +44,20 @@ async function main([action, input, path, alias]: string[]) {
     const revision = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
     const projects = readProjects(revision, ids, join(workDir, 'jobs', action));
     if (action === 'plan') {
-      const platforms = [
-        ...new Set(
-          projects.flatMap((project) =>
-            project.scenes.flatMap((scene) => (scene.type === 'app' ? [scene.platform] : [])),
-          ),
-        ),
-      ];
-      const cache = sha256(
-        JSON.stringify(projects.map((project) => [project.id, captureFingerprint(project, revision)])),
+      const plan = await capturePlan(projects, revision);
+      appendFileSync(
+        process.env.GITHUB_OUTPUT!,
+        `platforms=${JSON.stringify(plan.platforms)}\ncache=${plan.cache}\nprojects=${plan.ids.join(',')}\n`,
       );
-      appendFileSync(process.env.GITHUB_OUTPUT!, `platforms=${JSON.stringify(platforms)}\ncache=${cache}\n`);
     } else {
       if (input !== 'ios' && input !== 'android') {
         throw new Error('Expected a capture platform');
       }
+      const requested = new Set(process.env.VIDEO_CAPTURE_PROJECTS?.split(','));
       for (const project of projects) {
+        if (!requested.has(project.id)) {
+          continue;
+        }
         await capture(project, resolve(workDir, 'captures', input, project.id), input);
       }
     }
@@ -78,12 +78,8 @@ async function main([action, input, path, alias]: string[]) {
     if (!path || !existsSync(join(dir, 'video.toml'))) {
       throw new Error('Pass an existing project ID and a file to import.');
     }
-    const manifest = join(dir, 'assets.json');
-    const assets = existsSync(manifest) ? validateAssets(JSON.parse(readFileSync(manifest, 'utf8'))) : {};
     const name = alias ?? basename(path);
-    const entry = await importAsset(createVideoClient(), path, join(workDir, 'assets'), name);
-    writeFileSync(manifest + '.tmp', JSON.stringify({ ...assets, ...entry }, null, 2) + '\n', { flag: 'wx' });
-    renameSync(manifest + '.tmp', manifest);
+    await addAssetReference(dir, name, () => importAsset(createVideoClient(), path, join(workDir, 'assets'), name));
     console.log('Imported ' + name + '. Reference this name in video.toml.');
     return;
   }

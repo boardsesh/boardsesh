@@ -121,3 +121,7 @@ export function prProjectIds(base: string) {
     git('diff', '--name-only', '--no-renames', '-z', checkedSha(base) + '...HEAD', '--', projectsRoot).split('\0'),
   );
 }
+
+export function renderIdentity(project: Project, revision: string) {
+  return { id: project.id, inputs: sha256(fingerprint(project) + captureFingerprint(project, revision)) };
+}

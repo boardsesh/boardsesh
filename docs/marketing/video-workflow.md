@@ -88,6 +88,8 @@ share_to_feed = true
 
 Only `format = "reel"` accepts this section. `share_to_feed` defaults to true. Captions are plain text with 1–2,200 characters. A post ID is unique across the account. Keep the same ID through edits and retries. Once published, that ID will only update the archive. Use a new ID solely to request another post.
 
+The review records the destination account and whether the post already exists. Changing accounts invalidates that review. Preview again before merging. An edit marked **Already published** stays archive-only, including on release retries.
+
 ## Review and merge
 
 1. Open a PR against `main`. Check the **Marketing videos** comment for the head commit, each public preview, the caption and whether merging will post. The video check feeds `ci-status`. Every changed project must pass. Removing an entire project leaves archived videos and existing Reels intact.
@@ -96,6 +98,10 @@ Only `format = "reel"` accepts this section. `share_to_feed` defaults to true. C
 4. Merge only the reviewed revision. The release checks the successful status, recipe, posting instructions and MP4 digest. It promotes the reviewed bytes before posting. Use `https://videos.boardsesh.com/<id>/<sha256>.mp4` from the updated comment for embeds. A subsequent edit gets its own URL if the bytes change.
 
 Capture runs with read-only repository access. Only sample app takes travel through short-lived Actions artifacts. The trusted workflow reads project text from Git objects, checks every asset hash, and runs custom code inside a networkless renderer without credentials. Source downloads, review receipts and Instagram tokens stay out of PR artifacts. The renderer and publishing workflows come from `main`. Merge changes to that tooling before relying on them in a video PR.
+
+A new caption-only PR can skip both simulators. The capture job checks the public output checksum and MP4 availability for the same render inputs. The trusted job verifies the approved file against its private index before reusing it. A missing public file triggers a fresh recording.
+
+After a successful preview, a rerun or failed renewal can block the commit again. GitHub requires [both the check run and the commit status](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks) when they share the required name `ci-status`. The preview workflow can clear its own block only when the actual Actions check exists. If daily renewal keeps failing, the block starts on day 29 to keep the link valid through the next scheduled attempt.
 
 ## One-time production setup
 
@@ -117,8 +123,8 @@ Capture runs with read-only repository access. Only sample app takes travel thro
 
 | Symptom | Action |
 | --- | --- |
-| Missing or failed preview | Fix the project or storage setup. Rerun **Marketing Video Capture** for the current commit, then rerun failed CI jobs. Capture artifacts expire after two days. |
-| Release failed | Read the merged PR comment. After fixing the cause, run **Marketing Video Release** on `main` with that merged PR number. A missing or expired unpromoted preview cannot be rebuilt by the release. Submit a new reviewed revision. |
+| Missing or failed preview | Fix the project or storage setup. Rerun **Marketing Video Capture** for the current commit, then rerun failed CI jobs. Capture artifacts expire after two days. If GitHub no longer offers reruns, push a new revision for review. |
+| Release failed | Read the merged PR comment. After fixing the cause, run **Marketing Video Release** on `main` with that merged PR number. Only files already promoted by that exact review can resume after expiry. An identical file from a different release cannot replace a missing preview. Submit a new reviewed revision if needed. |
 | Instagram timeout | The job checks the saved container once per minute for up to five minutes. Only confirmed unpublished transient failures retry, up to three times. Check the live account if the outcome stays uncertain. Resume the original release to reconcile the same record. Never delete the record or assign another ID to recover. |
 | Reel published without a link | Publication is final. Reruns can retrieve a missing link when a media ID is available. If Instagram omitted the caption, check the live post. |
 | Token expired or revoked | Replace the long-lived token in **Production** and resume the release. The Monday maintenance run refreshes valid tokens at least 24 hours old and stores each refresh encrypted using the bootstrap token. Rotation starts a new chain. |

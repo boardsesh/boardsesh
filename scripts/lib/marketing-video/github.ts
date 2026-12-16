@@ -111,17 +111,8 @@ export function assertCurrent(pr: PullRequest) {
   }
 }
 
-export function status(pr: PullRequest, state: 'pending' | 'success' | 'failure', description: string) {
-  api('/statuses/' + pr.head.sha, {
-    state,
-    context: 'marketing-video/' + pr.number,
-    description,
-    target_url: actionsUrl,
-  });
-}
-
-export function assertPreviewStatus(pr: PullRequest, description: string) {
-  const latest = list(
+function reviewStatuses(pr: PullRequest) {
+  const statuses = list(
     '/commits/' + pr.head.sha + '/statuses',
     z.object({
       context: z.string(),
@@ -129,8 +120,64 @@ export function assertPreviewStatus(pr: PullRequest, description: string) {
       description: z.string().nullable(),
       creator: z.object({ login: z.string() }).nullable(),
     }),
-  ).find((entry) => entry.context === 'marketing-video/' + pr.number && entry.creator?.login === 'github-actions[bot]');
-  if (latest?.state !== 'success' || latest.description !== description) {
+  ).filter((entry) => entry.creator?.login === 'github-actions[bot]');
+  const context = 'marketing-video/' + pr.number;
+  const marker = 'Video review #' + pr.number + ' ';
+  const gate = statuses.find((entry) => entry.context === 'ci-status');
+  return {
+    context,
+    marker,
+    latest: statuses.find((entry) => entry.context === context),
+    gate: gate?.description?.startsWith(marker) ? gate : undefined,
+  };
+}
+
+// A required check run and a commit status of the same name must BOTH pass.
+// After a passing preview the original CI job may already be complete, or
+// older than GitHub's rerun window. Only invalidate a previous pass here.
+// Never create a passing substitute for a missing CI workflow.
+// https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks
+export function status(pr: PullRequest, state: 'pending' | 'success' | 'failure', description: string) {
+  const { context, marker, latest, gate } = reviewStatuses(pr);
+  const write = (name: string, summary: string) =>
+    api('/statuses/' + pr.head.sha, {
+      state,
+      context: name,
+      description: summary,
+      target_url: actionsUrl,
+    });
+  if (state !== 'success' && (latest?.state === 'success' || gate)) {
+    write('ci-status', marker + description);
+  }
+  if (state === 'success' && gate) {
+    const checks = z
+      .object({
+        check_runs: z.array(
+          z.object({
+            app: z.object({ id: z.number() }).nullable(),
+            head_sha: z.string(),
+            name: z.string(),
+          }),
+        ),
+      })
+      .parse(api('/commits/' + pr.head.sha + '/check-runs?check_name=ci-status&filter=latest'));
+    if (
+      !checks.check_runs.some(
+        (check) => check.app?.id === 15368 && check.head_sha === pr.head.sha && check.name === 'ci-status',
+      )
+    ) {
+      throw new Error('Wait for the ci-status job on this commit, then rerun Marketing Video Preview.');
+    }
+  }
+  write(context, description);
+  if (state === 'success' && gate) {
+    write('ci-status', marker + 'verified');
+  }
+}
+
+export function assertPreviewStatus(pr: PullRequest, description: string) {
+  const { latest, gate } = reviewStatuses(pr);
+  if (latest?.state !== 'success' || latest.description !== description || (gate && gate.state !== 'success')) {
     throw new Error('No passing status for this exact video review');
   }
 }
