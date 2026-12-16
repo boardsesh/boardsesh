@@ -143,7 +143,9 @@ Limits that apply to every app (see section 6 for request rates):
 - 10 apps per developer account.
 - 25 climbers connected to an app at once, and 20 new connections in any 24
   hours. A reconnect counts as new. The console shows both numbers on each app.
-  If your app needs more, email support@boardsesh.com with the app's client id
+  These default connection limits exist only to prevent abuse, as a defence
+  in depth safeguard. We’re happy to increase them: email
+  [support@boardsesh.com](mailto:support@boardsesh.com) with the app's client ID
   and how many climbers you expect. A Boardsesh admin changes the cap for that
   app. There is no request form.
 - The consent screen tells climbers that Boardsesh has not reviewed your app.
