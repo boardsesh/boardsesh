@@ -50,7 +50,7 @@ describe('benchmarkModelOf', () => {
     // 6b and 6b+ are two rows, V4 and V4+, as every other screen labels them.
     expect(model?.rows.find((row) => row.label === 'V4')).toEqual({
       difficulty: 18,
-      maxDifficulty: 19,
+      maxDifficulty: 18,
       label: 'V4',
       done: 14,
       total: 18,
@@ -58,6 +58,7 @@ describe('benchmarkModelOf', () => {
     });
     expect(model?.rows.find((row) => row.label === 'V4+')).toEqual({
       difficulty: 19,
+      maxDifficulty: 19,
       label: 'V4+',
       done: 9,
       total: 13,

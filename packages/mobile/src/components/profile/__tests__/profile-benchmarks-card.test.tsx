@@ -155,7 +155,7 @@ describe('ProfileBenchmarksCard grade taps', () => {
     expect(open.tagName).toBe('BUTTON');
     expect(open.getAttribute('title')).toBe('mobile.profileSummary.benchmarks.rowHint');
     fireEvent.click(open);
-    expect(onSelectGrade).toHaveBeenCalledWith(expect.objectContaining({ difficulty: 18, maxDifficulty: 19 }));
+    expect(onSelectGrade).toHaveBeenCalledWith(expect.objectContaining({ difficulty: 18, maxDifficulty: 18 }));
     expect(getByTestId('profile-benchmark-row-16').tagName).toBe('DIV');
   });
 
