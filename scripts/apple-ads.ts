@@ -8,16 +8,23 @@ export async function main(args: string[]) {
   const options = new Map<string, string>();
   for (let index = 0; index < args.length; index++) {
     const key = args[index];
-    if (!allowed.has(key) || options.has(key)) throw new Error('Unknown or duplicate Apple Ads argument');
-    if (key === '--offline') options.set(key, 'true');
-    else {
+    if (!allowed.has(key) || options.has(key)) {
+      throw new Error('Unknown or duplicate Apple Ads argument');
+    }
+    if (key === '--offline') {
+      options.set(key, 'true');
+    } else {
       const argument = args[++index];
-      if (!argument || argument.startsWith('--')) throw new Error('Missing Apple Ads argument');
+      if (!argument || argument.startsWith('--')) {
+        throw new Error('Missing Apple Ads argument');
+      }
       options.set(key, argument);
     }
   }
   const action = options.get('--action') ?? 'plan';
-  if (!['audit', 'plan', 'apply'].includes(action)) throw new Error('Action must be audit, plan or apply');
+  if (!['audit', 'plan', 'apply'].includes(action)) {
+    throw new Error('Action must be audit, plan or apply');
+  }
   const config = validateConfig(
     JSON.parse(await readFile(resolve(options.get('--config') ?? 'app-stores/apple/ads.json'), 'utf8')),
   );
@@ -28,7 +35,9 @@ export async function main(args: string[]) {
   );
   let report: unknown;
   if (options.has('--offline')) {
-    if (action !== 'plan') throw new Error('Offline mode supports plan only');
+    if (action !== 'plan') {
+      throw new Error('Offline mode supports plan only');
+    }
     report = {
       action: 'plan',
       offline: true,
@@ -51,10 +60,13 @@ export async function main(args: string[]) {
         })),
       })),
     };
-  } else
+  } else {
     report = await reconcile(config, references, await appleAdsClient(config), action as 'audit' | 'plan' | 'apply');
+  }
   const serialized = `${JSON.stringify(report, null, 2)}\n`;
-  if (options.has('--output')) await writeFile(resolve(options.get('--output')!), serialized);
+  if (options.has('--output')) {
+    await writeFile(resolve(options.get('--output')!), serialized);
+  }
   process.stdout.write(serialized);
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
