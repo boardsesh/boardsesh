@@ -24,14 +24,14 @@ export interface CppStoryCapture {
 }
 
 /** Hash the actual checkout, including new source files, rather than claiming a backend recording. */
-export function cppStorySourceSha256(root = ROOT): string {
+export function cppStorySourceSha256(root = ROOT, include = isReplayCapturePath): string {
   const paths = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], {
     cwd: root,
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
   })
     .split('\0')
-    .filter((path) => isReplayCapturePath(path) && existsSync(join(root, path)));
+    .filter((path) => include(path) && existsSync(join(root, path)));
   if (!paths.length) {
     throw new Error('No story capture sources found');
   }

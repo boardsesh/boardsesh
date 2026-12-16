@@ -7,11 +7,11 @@
  * many shots without rebooting.
  */
 
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, openSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { commandExists, runCapture, runInherit, sleepSeconds } from './exec';
+import { commandExists, runCapture, sleepSeconds } from './exec';
 import { SYSTEM_IMAGE, adbPath, avdmanagerPath, emulatorPath, resolveAndroidHome } from './android-sdk';
 
 const LOG = '[android-emulator]';
@@ -35,20 +35,17 @@ export function avdExists(name: string, env: NodeJS.ProcessEnv): boolean {
     .includes(name);
 }
 
-export function ensureAvd(env: NodeJS.ProcessEnv, name = AVD_NAME): void {
+export function ensureAvd(env: NodeJS.ProcessEnv, name = AVD_NAME, image = SYSTEM_IMAGE): void {
   if (avdExists(name, env)) {
     return;
   }
   const home = resolveAndroidHome();
-  console.log(`${LOG} Creating AVD ${name} (${SYSTEM_IMAGE}, ${AVD_DEVICE_PROFILE})...`);
-  // `echo no` declines the "create a custom hardware profile?" prompt.
-  const status = runInherit(
-    'sh',
-    [
-      '-c',
-      `echo no | "${avdmanagerPath(home)}" create avd -n "${name}" -k "${SYSTEM_IMAGE}" -d ${AVD_DEVICE_PROFILE} --force`,
-    ],
-    { env },
+  console.log(`${LOG} Creating AVD ${name} (${image}, ${AVD_DEVICE_PROFILE})...`);
+  // Decline the "create a custom hardware profile?" prompt.
+  const { status } = spawnSync(
+    avdmanagerPath(home),
+    ['create', 'avd', '-n', name, '-k', image, '-d', AVD_DEVICE_PROFILE],
+    { env, input: 'no\n', stdio: ['pipe', 'inherit', 'inherit'] },
   );
   if (status !== 0) {
     throw new Error(`Failed to create AVD ${name}`);
@@ -72,7 +69,8 @@ export function resolveRunningEmulator(env: NodeJS.ProcessEnv): string | null {
 
 function waitForBoot(serial: string, env: NodeJS.ProcessEnv, timeoutSeconds = 300): boolean {
   const adb = adbPath(resolveAndroidHome());
-  runCapture(adb, ['-s', serial, 'wait-for-device'], { env });
+  // Poll even before adb sees the device. wait-for-device has no deadline
+  // when a new emulator fails to start.
   const deadline = Date.now() + timeoutSeconds * 1000;
   while (Date.now() < deadline) {
     const booted = runCapture(adb, ['-s', serial, 'shell', 'getprop', 'sys.boot_completed'], { env });
@@ -88,6 +86,8 @@ function waitForBoot(serial: string, env: NodeJS.ProcessEnv, timeoutSeconds = 30
 }
 
 export interface BootOptions {
+  /** Select the CPU architecture when creating a fresh AVD. */
+  systemImage?: string;
   /** Reuse an already-running emulator instead of booting a new one (default true). */
   reuse?: boolean;
   /** Boot with `-no-window` (default true). */
@@ -122,7 +122,7 @@ export function bootEmulator(env: NodeJS.ProcessEnv, options: BootOptions = {}):
     }
   }
 
-  ensureAvd(env, avdName);
+  ensureAvd(env, avdName, options.systemImage);
   mkdirSync(BOARDSESH_DIR, { recursive: true });
   const logFd = openSync(EMULATOR_LOG, 'w');
 

@@ -2471,6 +2471,14 @@ describe('the apply loop, driven end to end against a stubbed Cloudflare API', (
     ]);
   });
 
+  function expectOtherLifecycleRules(requests: ReturnType<typeof stubCloudflareApi>) {
+    const updates = requests.filter(({ method, pathname }) => method === 'PUT' && pathname.endsWith('/lifecycle'));
+    const expected = desiredR2Buckets.filter(
+      (bucket) => bucket.lifecycleRule && bucket.name !== 'boardsesh-user-private',
+    );
+    expect(updates.map(({ pathname }) => pathname.split('/').at(-2))).toEqual(expected.map((bucket) => bucket.name));
+  }
+
   it.each([
     { ...USER_EXPORT_LIFECYCLE_RULE, conditions: { prefix: 'spray-walls/' } },
     {
@@ -2495,11 +2503,7 @@ describe('the apply loop, driven end to end against a stubbed Cloudflare API', (
         pathname: `${privateBucketPath}/domains/managed`,
         body: { enabled: false },
       });
-      // Only the blocked bucket is held back: another bucket's own rule still converges.
-      const lifecyclePuts = requests
-        .filter((request) => request.method === 'PUT' && request.pathname.endsWith('/lifecycle'))
-        .map((request) => request.pathname.split('/').at(-2));
-      expect(lifecyclePuts).toEqual(['boardsesh-ota-backups', 'boardsesh-store-creatives', 'boardsesh-ota-sourcemaps']);
+      expectOtherLifecycleRules(requests);
       expect(
         requests.some((request) => request.method === 'POST' && request.pathname.endsWith('/domains/custom')),
       ).toBe(true);
@@ -2541,11 +2545,7 @@ describe('the apply loop, driven end to end against a stubbed Cloudflare API', (
         pathname: '/client/v4/accounts/account-1/r2/buckets/boardsesh-user-private/domains/managed',
         body: { enabled: false },
       });
-      // Only the blocked bucket is held back: another bucket's own rule still converges.
-      const lifecyclePuts = requests
-        .filter((request) => request.method === 'PUT' && request.pathname.endsWith('/lifecycle'))
-        .map((request) => request.pathname.split('/').at(-2));
-      expect(lifecyclePuts).toEqual(['boardsesh-ota-backups', 'boardsesh-store-creatives', 'boardsesh-ota-sourcemaps']);
+      expectOtherLifecycleRules(requests);
     },
   );
 

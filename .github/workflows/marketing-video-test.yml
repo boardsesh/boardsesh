@@ -1,0 +1,33 @@
+name: Marketing Video Renderer Test
+
+# Tooling PRs can exercise the real Linux sandbox before the protected
+# workflow on main picks it up. No credentials, uploads or live projects.
+on:
+  pull_request:
+    paths:
+      - '.github/marketing-video/**'
+      - '.github/workflows/marketing-video-*.yml'
+      - 'scripts/lib/marketing-video/**'
+      - 'scripts/marketing-video*.ts'
+      - 'scripts/__tests__/marketing-video*.test.ts'
+
+permissions:
+  contents: read
+
+jobs:
+  render-starter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: '22.x'
+          cache: false
+      - run: vp install --frozen-lockfile
+      - run: bash .github/marketing-video/build.sh
+      - run: vp test run --reporter=agent scripts/__tests__/marketing-video-render.test.ts
+        env:
+          MARKETING_VIDEO_TEST_DOCKER: '1'
