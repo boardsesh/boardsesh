@@ -1,7 +1,5 @@
-Nouveautés de la version 2.8.3
+Nouveautés de la version 2.8.5
 
-- Découvre les playlists de ta board, les tiennes en haut et une sélection Boardsesh. Élargis à toutes les boards.
-- Cherche playlists et grimpeurs sur toutes les boards.
-- Enregistre les playlists d'autres grimpeurs et vois qui les a créées.
-- Partage une playlist avec un message qui dit ce qu'elle contient ; les liens s'ouvrent dans l'app. Les nouvelles playlists sont publiques.
-- Playlists faites par Boardsesh pour la MoonBoard et d'autres boards.
+- Si tu utilises les cotations V, tu peux désormais suivre séparément ta progression sur les blocs de référence en V5 et en V5+.
+- Tes bilans mensuels et annuels indiquent combien de nouveaux blocs de référence tu as enchaînés. Ton bilan annuel montre aussi sur quelle board tu as le plus grimpé.
+- Dans « Nouveautés », tu peux voir ta version de l’app et, si la détection est possible, comment tu as installé Boardsesh.

@@ -1,7 +1,5 @@
-Novità della versione 2.8.3
+Novità della versione 2.8.5
 
-- "Scopri" mostra le playlist per il tuo pannello, le tue in alto e una scelta di Boardsesh. Allarga a tutti i pannelli quando vuoi.
-- Cerca playlist e climber su tutti i pannelli.
-- Salva le playlist di altri climber e guarda chi le ha create.
-- Condividi qualsiasi playlist con un messaggio che dice cosa contiene. I link si aprono nell'app. Le nuove playlist sono pubbliche.
-- Playlist create da Boardsesh anche per la MoonBoard e altri pannelli.
+- Se usi la scala V, ora puoi seguire separatamente i tuoi progressi sui benchmark di grado V5 e V5+.
+- I riepiloghi mensili e annuali mostrano quanti nuovi benchmark hai chiuso. In quello annuale puoi anche vedere su quale pannello hai scalato di più.
+- In “Novità” puoi vedere la versione dell’app e, se rilevabile, come hai installato Boardsesh.
