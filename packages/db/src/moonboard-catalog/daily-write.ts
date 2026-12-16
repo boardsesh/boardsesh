@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
+import { getMoonBoardMethod } from '@boardsesh/shared-schema/characteristics';
 import { and, eq, inArray } from 'drizzle-orm';
 import {
   boardClimbAliases as aliases,
   boardClimbs as climbs,
   boardClimbStats as stats,
 } from '../schema/boards/unified.js';
+import { verifyLegacyOwner } from './daily-legacy-repeats.js';
 import { statsBatchKey } from './catalog-helpers.js';
 import { writeCatalogBoard, type CatalogTx } from './board-writes.js';
 import type { dailySelection, DailyCatalogResult } from './daily.js';
@@ -39,11 +41,17 @@ export async function writeDailyBoard(
   const { affectedClimbUuids, statsOnly, changedProblemIds, withdrawnOwners } = selection;
   const unlistings: DailyCatalogResult['unlistings'] = [];
   const unlistedClimbUuids = staging.withdrawnClimbUuids;
-  const { variantAliases } = selection;
+  const { variantAliases, legacyRepeats } = selection;
+  for (const [uuid, owner] of legacyRepeats) {
+    await verifyLegacyOwner(tx, uuid, owner);
+  }
   const twinUuids = new Set(variantAliases.map((row) => row.canonicalUuid));
   const keys = [...new Set([...affectedClimbUuids, ...unlistedClimbUuids, ...twinUuids])].sort();
   const digest = createHash('sha256').update(sourceDigest);
   digest.update(JSON.stringify([layoutId, affectedClimbUuids, unlistedClimbUuids, targets]));
+  if (legacyRepeats.size) {
+    digest.update(JSON.stringify([...legacyRepeats]));
+  }
   // A redirect of an existing alias and a new insert can have identical
   // counts and destinations. Bind the previous owner and method as well.
   for (let i = 0; i < variantAliases.length; i += 2000) {
@@ -59,6 +67,7 @@ export async function writeDailyBoard(
     const existing = await tx
       .select({
         uuid: climbs.uuid,
+        name: climbs.name,
         boardType: climbs.boardType,
         layout: climbs.layoutId,
         listed: climbs.isListed,
@@ -72,6 +81,10 @@ export async function writeDailyBoard(
       .for('update');
     for (const row of existing) {
       twinUuids.delete(row.uuid);
+      const legacy = legacyRepeats.get(row.uuid);
+      if (legacy && (row.name !== legacy.name || getMoonBoardMethod(row.characteristics) !== legacy.method)) {
+        throw new Error('Unverified legacy daily catalog climb');
+      }
       if (
         row.boardType !== 'moonboard' ||
         row.owner !== null ||
@@ -90,7 +103,8 @@ export async function writeDailyBoard(
         unlistings.push({ climbUuid: row.uuid, problemIds: problemIds.sort((a, b) => a - b) });
       }
     }
-    digest.update(JSON.stringify(existing));
+    // Preserve the existing digest format for other setups. Legacy titles are bound above.
+    digest.update(JSON.stringify(existing.map(({ name: _name, ...row }) => row)));
     // Native ascents and votes may legitimately change while the scheduler
     // runs. Compare manufacturer fields and let the writer merge live local data.
     const upstream = await tx
@@ -113,6 +127,22 @@ export async function writeDailyBoard(
       }
     }
     for (const row of upstream) {
+      const legacy = legacyRepeats.get(row.uuid);
+      if (legacy) {
+        const incoming = staging.stats.find((s) => s.climbUuid === row.uuid);
+        if (
+          !incoming ||
+          incoming.angle !== row.angle ||
+          incoming.upstreamAscensionistCount !== legacy.next ||
+          (row.ascents !== legacy.previous && row.ascents !== legacy.next) ||
+          row.grade !== incoming.displayDifficulty ||
+          row.benchmark !== incoming.benchmarkDifficulty ||
+          row.average !== incoming.difficultyAverage ||
+          row.quality !== incoming.upstreamQualityAverage
+        ) {
+          throw new Error('Unverified legacy daily catalog stats');
+        }
+      }
       requiredStats.delete(statsBatchKey(row.uuid, row.angle));
     }
     digest.update(JSON.stringify(upstream));

@@ -253,6 +253,7 @@ export function stageMethodVariant(args: {
   /** climbRecordLookup over the file being staged. */
   climbRecord: (climb: ListedClimb) => ClimbRecord | undefined;
   aliasByUuid: Map<string, CatalogAliasRow>;
+  allowLegacyRepeat?: StageCatalogBatchArgs['allowLegacyRepeat'];
   onVariant?: StageCatalogBatchArgs['onVariant'];
   onConflict?: StageCatalogBatchArgs['onConflict'];
   warn: (message: string) => void;
@@ -321,9 +322,17 @@ export function stageMethodVariant(args: {
   }
   // The file does not hold the twin's own problem, and the twin's stored row
   // carries this method. That may be the twin's own method, or one an earlier
-  // ordinary merge of this or another variant wrote. Either way neither path
-  // is safe.
+  // ordinary merge of this or another variant wrote. Only daily can prove
+  // an exclusive historical owner and constrain the write to its repeats.
   if (candidate.twinHasMethod) {
+    if (
+      !twinRecord &&
+      twinOwnEntry &&
+      !candidate.ownedUuids.length &&
+      args.allowLegacyRepeat?.(problem, mapped, twinUuid)
+    ) {
+      return undefined;
+    }
     return guard(
       `it matches climb ${twinUuid} like a method variant, but that climb already carries the same method, ` +
         `possibly from an earlier merge of a variant, and this file does not hold that climb's own problem. ` +

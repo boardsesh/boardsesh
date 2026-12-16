@@ -133,6 +133,8 @@ export type StageCatalogBatchArgs = {
   onWarning?: (message: string) => void;
   /** Normalize holds before matching a daily capture against stored rows. */
   parseHolds?: (problem: MoonBoardCatalogProblem) => MoonBoardCatalogHold[] | null;
+  /** Daily only. Verify an exclusive repeat-count update before allowing a same-method match. */
+  allowLegacyRepeat?: (problem: MoonBoardCatalogProblem, mapped: MappedCatalogClimb, uuid: string) => boolean;
   /** Verified direct ownership for collisions caused solely by repeated moves. */
   repeatedOwners?: ReadonlyMap<number, string>;
   /** A daily run needs every owner, including the losers of same-holds folds. */
@@ -290,6 +292,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
           climbRecord,
           aliasByUuid,
           warn,
+          allowLegacyRepeat: args.allowLegacyRepeat,
           onVariant: args.onVariant,
           onConflict: args.onConflict,
         }));
@@ -362,13 +365,8 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
       }
     }
 
-    // Record the aliases before the dedupe below: when two problems collapse
-    // onto one climb (same holds) we drop the weaker problem's data, but we
-    // still want BOTH problem ids to resolve to the survivor. The self-alias
-    // lets resolveCanonicalClimbUuid hit; the id-based alias (added whenever the
-    // climb's canonical uuid isn't this problem's own) makes the climb
-    // addressable by its MoonBoard problem id; the per-angle legacy aliases keep
-    // the personal-logbook importer's `moonboard:{id}:{angle}` lookup resolving.
+    // Before the contest, keep the self, problem-id and graded-angle
+    // aliases of every owner so logbook ticks still resolve for losers.
     for (const aliasRow of catalogAliasRows({
       problemId: problem.id,
       angles: mapped.stats.map((stat) => stat.angle),
