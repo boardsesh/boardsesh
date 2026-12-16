@@ -14,10 +14,8 @@
 //     virtual hold on a wall-device board (`canDriveGymTimer`). When ownership
 //     ends, we drop the timer too.
 //
-//  3. The radio has ONE scan slot (react-native-ble-plx). A reconnect scan and a
-//     pairing scan must never run at once: whichever starts second replaces the
-//     first, and a reconnect stops every scan when it settles. So pairing scans
-//     go through `schedulePairingScan`, which waits for a reconnect in flight,
+//  3. The radio has ONE scan slot (react-native-ble-plx). Pairing scans go
+//     through `schedulePairingScan`, which waits for a reconnect in flight,
 //     and no reconnect starts while a pairing scan holds the slot.
 //
 // What the timer shows follows the session timer (#5397): RogueSessionTimerSink
@@ -98,7 +96,7 @@ const MAX_RECONNECT_ATTEMPTS = 4;
 const STABLE_CONNECTION_MS = 30_000;
 
 export function RogueTimerProvider({ children }: { children: ReactNode }) {
-  const { data: activeBoard } = useActiveBoard();
+  const { data: activeBoard, isBoardSelectionCurrent } = useActiveBoard();
   const confirmedWallDeviceHold = useConfirmedWallDeviceHold();
   const { canDriveGymTimer } = useSessionTimerDriver(confirmedWallDeviceHold);
   // Empty string / null both mean "no timer paired".
@@ -152,22 +150,25 @@ export function RogueTimerProvider({ children }: { children: ReactNode }) {
       if (connectedTargetRef.current === timerName) {
         return;
       }
+      // A changed target invalidates the old attempt even if a native step
+      // is still pending. Its promise must settle before we reuse the slot.
+      if (connectedTargetRef.current !== null) {
+        connectedTargetRef.current = null;
+        clearStableTimer();
+        setDeviceName(undefined);
+        setStatus('idle');
+        void controller.disconnect();
+      }
       // A pairing scan holds the slot, and a reconnect scan now would replace
       // it. Wait: the pairing scan's release re-runs this effect.
       if (openPairingScansRef.current > 0) {
         connectDeferredRef.current = true;
         return;
       }
-      // An earlier connect is still scanning or connecting on this controller
-      // (the paired timer changed under it, or the board LED flapped). Its run
-      // was cleaned up, so it is cancelled. A second one now would overlap it:
-      // the first one's settle stops every scan, and its cancelled path
-      // disconnects whatever link the controller holds by then. Wait for it to
-      // settle, then try again. Its target no longer counts as held, or a
-      // switch back to that timer would read as already connected.
+      // Wait until the cancelled attempt has released the controller before
+      // starting another. A switch back must not reuse its stale target.
       const pendingConnect = connectAttemptRef.current;
       if (pendingConnect !== null) {
-        connectedTargetRef.current = null;
         setStatus('connecting');
         void pendingConnect.then(() => {
           if (!cancelled) {
@@ -241,7 +242,7 @@ export function RogueTimerProvider({ children }: { children: ReactNode }) {
       // "not active" rather than a stale error. setStatus('idle') is a no-op
       // when already idle (React bails), so this is cheap on every idle render.
       connectDeferredRef.current = false;
-      if (connectedTargetRef.current !== null) {
+      if (connectedTargetRef.current !== null || connectAttemptRef.current !== null || controller.isConnected()) {
         connectedTargetRef.current = null;
         void controller.disconnect();
       }
@@ -324,9 +325,16 @@ export function RogueTimerProvider({ children }: { children: ReactNode }) {
     [status, deviceName, schedulePairingScan],
   );
 
+  const canSend =
+    status === 'connected' && canDriveGymTimer && timerName !== null && connectedTargetRef.current === timerName;
   return (
     <RogueTimerContext.Provider value={value}>
-      {status === 'connected' && canDriveGymTimer ? <RogueSessionTimerSink controller={controller} /> : null}
+      {canSend ? (
+        <RogueSessionTimerSink
+          controller={controller}
+          isSelectionCurrent={confirmedWallDeviceHold ? isBoardSelectionCurrent : undefined}
+        />
+      ) : null}
       {children}
     </RogueTimerContext.Provider>
   );
@@ -338,7 +346,13 @@ export function RogueTimerProvider({ children }: { children: ReactNode }) {
  * never pair one. It re-renders on rest-timer store writes and pacing changes (a
  * few per rest) and wakes once per fixed window: no per-second work.
  */
-function RogueSessionTimerSink({ controller }: { controller: RogueTimerController }) {
+function RogueSessionTimerSink({
+  controller,
+  isSelectionCurrent,
+}: {
+  controller: RogueTimerController;
+  isSelectionCurrent?: () => boolean;
+}) {
   const restTimerState = useRestTimerState();
   const { targetSeconds, mode } = useEffectiveRestPacing();
   const { sessionId } = useQueueSessionId();
@@ -366,7 +380,8 @@ function RogueSessionTimerSink({ controller }: { controller: RogueTimerControlle
               await wait(KEY_SEQUENCE_GAP_MS - sinceLastPressMs);
             }
           }
-          if (disposed) {
+          // Board storage can be switching before React publishes the new selection.
+          if (disposed || (isSelectionCurrent && !isSelectionCurrent())) {
             return;
           }
           try {
@@ -388,7 +403,7 @@ function RogueSessionTimerSink({ controller }: { controller: RogueTimerControlle
         queueRef.current = null;
       }
     };
-  }, [controller]);
+  }, [controller, isSelectionCurrent]);
 
   // The last snapshot, null until the first: connecting is never a reason to
   // restart the clock on the wall.

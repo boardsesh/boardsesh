@@ -44,12 +44,16 @@ const scenario = vi.hoisted(() => ({
   timerName: null as string | null,
   boardConnected: false,
   confirmedWallDeviceHold: false,
+  selectionCurrent: true,
   targetSeconds: 60 as number | null,
   mode: 'afterTick' as 'afterTick' | 'onTheMinute',
   nowMs: Date.parse('2026-10-24T10:00:00.000Z'),
 }));
 vi.mock('../../lib/graphql/use-active-board', () => ({
-  useActiveBoard: () => ({ data: scenario.timerName ? { timerName: scenario.timerName } : null }),
+  useActiveBoard: () => ({
+    data: scenario.timerName ? { timerName: scenario.timerName } : null,
+    isBoardSelectionCurrent: () => scenario.selectionCurrent,
+  }),
 }));
 vi.mock('../../hooks/use-session-timer-driver', () => ({
   useSessionTimerDriver: (confirmedWallDeviceHold = false) => ({
@@ -123,6 +127,7 @@ function resetScenario() {
   scenario.timerName = null;
   scenario.boardConnected = false;
   scenario.confirmedWallDeviceHold = false;
+  scenario.selectionCurrent = true;
   scenario.targetSeconds = 60;
   scenario.mode = 'afterTick';
   scenario.nowMs = T0;
