@@ -1,7 +1,5 @@
-Neu in 2.8.3
+Neu in 2.8.5
 
-- Ein Fehler, bei dem die App auf dem iPhone beim Wechsel zwischen Bouldern einfrieren konnte, ist behoben.
-- „Entdecken“ zeigt Playlists für dein Board, deine eigenen ganz oben und einen Boardsesh-Tipp. Erweitere jederzeit auf alle Boards.
-- Finde auf allen Boards öffentliche Playlists und die Kletterer*innen, die sie erstellt haben. Speichere deine Lieblingsplaylists.
-- Wähle beim Erstellen einer Playlist, wer sie sehen kann. Beim Teilen einer öffentlichen Playlist zeigt die Nachricht das Board und die Anzahl der Boulder.
-- Playlists von Boardsesh gibt es jetzt auch für MoonBoard und weitere Boards.
+- Wenn du die V-Skala nutzt, siehst du deinen Fortschritt bei Benchmarks für V5 und V5+ jetzt getrennt.
+- Deine Monats- und Jahresrückblicke zeigen, wie viele neue Benchmarks du geschafft hast. Im Jahresrückblick siehst du auch, an welchem Board du am meisten geklettert bist.
+- Wir haben einen Absturz beim App-Start unter iOS 16 und 17 behoben.

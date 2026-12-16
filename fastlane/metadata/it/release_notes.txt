@@ -1,7 +1,5 @@
-Novità della versione 2.8.3
+Novità della versione 2.8.5
 
-- Abbiamo risolto un problema che poteva bloccare l’app su iPhone quando passavi da un blocco all’altro.
-- "Scopri" mostra le playlist per il tuo pannello, le tue in alto e una scelta di Boardsesh. Allarga a tutti i pannelli quando vuoi.
-- Cerca le playlist pubbliche di diversi pannelli e i climber che le hanno create. Salva le tue playlist preferite.
-- Quando crei una playlist, scegli chi può vederla. Quando condividi una playlist pubblica, il messaggio indica il pannello e il numero di blocchi.
-- Playlist create da Boardsesh anche per la MoonBoard e altri pannelli.
+- Se usi la scala V, ora puoi seguire separatamente i tuoi progressi sui benchmark di grado V5 e V5+.
+- I riepiloghi mensili e annuali mostrano quanti nuovi benchmark hai chiuso. In quello annuale puoi anche vedere su quale pannello hai scalato di più.
+- Abbiamo risolto un problema che poteva far chiudere l’app all’avvio su iOS 16 e 17.

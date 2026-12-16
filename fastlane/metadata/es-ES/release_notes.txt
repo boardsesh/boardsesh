@@ -1,7 +1,5 @@
-Novedades de la versión 2.8.3
+Novedades de la versión 2.8.5
 
-- Corregimos un fallo que podía bloquear la app al cambiar de bloque en el iPhone.
-- Descubre playlists para tu plafón, con las tuyas arriba y una selección de Boardsesh. Amplía a todos los plafones cuando quieras.
-- Busca playlists públicas de distintos plafones y a quienes las crearon. Guarda tus playlists favoritas.
-- Elige quién puede ver tu playlist al crearla. Al compartir una playlist pública, el mensaje incluye el plafón y el número de bloques.
-- Playlists hechas por Boardsesh ahora también para MoonBoard y más plafones.
+- Si usas la escala V, ahora puedes ver por separado tu progreso en los bloques de referencia de V5 y V5+.
+- Tus resúmenes mensuales y anuales muestran cuántos bloques de referencia nuevos encadenaste. En el resumen anual también verás en qué plafón escalaste más.
+- Corregimos un fallo que hacía que la app se cerrara al abrirla en iOS 16 y 17.
