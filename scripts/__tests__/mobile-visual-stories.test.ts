@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { cppStoryCaptures, readVisualStoryCaptures, storyForCaptureName } from '../lib/mobile-visual-stories';
-import { CPP_TARGETS, readCppPage } from '../lib/screenshot-cpp';
+import { CPP_TARGETS, readCppPage, resolveCppRecipes } from '../lib/screenshot-cpp';
 
 const maestroRoot = resolve(import.meta.dirname, '../../packages/mobile/.maestro');
 describe('visual capture inventory', () => {
@@ -25,6 +25,16 @@ describe('visual capture inventory', () => {
       expect(captures.map((capture) => capture.name + '.png').sort()).toEqual(
         [...new Set(page.recipes[device].flatMap((recipe) => recipe.sources))].sort(),
       );
+      const slug = device === 'ipad' ? 'ipad-pro-13-inch-m5' : 'iphone-16-pro-max';
+      const names = captures.map((capture) => capture.name + '.png');
+      expect(resolveCppRecipes(page, slug, names, 'view-stories')).toEqual(page.recipes[device]);
+      expect(() => resolveCppRecipes(page, slug, names.slice(1), 'view-stories')).toThrow('Incomplete CPP capture');
+      expect(() => resolveCppRecipes(page, slug, [...names, 'extra.png'], 'view-stories')).toThrow(
+        'Incomplete CPP capture',
+      );
+      if (target === 'kilter' && device === 'phone') {
+        expect(() => resolveCppRecipes(page, slug, names)).toThrow('04-led.png');
+      }
       for (const [index, board] of page.heroBoards.entries()) {
         expect(captures.find((capture) => capture.name === `hero-${index + 1}`)?.storyId).toBe(`player--${board.id}`);
       }

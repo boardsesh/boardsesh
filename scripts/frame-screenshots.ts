@@ -856,10 +856,6 @@ export async function frameDirectory(options: FrameDirectoryOptions): Promise<st
   if (options.cpp && options.platform !== 'ios') {
     throw new Error('CPP framing requires iOS');
   }
-  const recipes = options.cpp
-    ? resolveCppRecipes(readCppPage(options.cpp), options.device, names)
-    : resolveScreenshotRecipes(options.platform, options.device, names, options.locale);
-  const outputNames = recipes.map((recipe) => recipe.output);
   const captures = names.map((name) => ({ name, buffer: readFileSync(join(input, name)) }));
   const offenders =
     options.platform === 'ios' ? findOffenders(options.device, captures) : findGooglePlayImageOffenders(captures);
@@ -890,6 +886,10 @@ export async function frameDirectory(options: FrameDirectoryOptions): Promise<st
       input,
     );
   }
+  const recipes = options.cpp
+    ? resolveCppRecipes(readCppPage(options.cpp), options.device, names, cppCapture?.kind)
+    : resolveScreenshotRecipes(options.platform, options.device, names, options.locale);
+  const outputNames = recipes.map((recipe) => recipe.output);
   const capturesByName = new Map(captures.map((capture) => [capture.name, capture.buffer]));
   mkdirSync(dirname(output), { recursive: true });
   const staging = mkdtempSync(join(dirname(output), '.framing-'));

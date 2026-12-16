@@ -283,15 +283,8 @@ export function cppCaptureNames(page: CppPage, device: string): string[] {
     );
   // Capture all genuine native scenes even when a presentation recipe omits
   // one. Changing a layout must never reduce the recorded source contract.
-  const resolveEntryScreenshotName = () => {
-    if (spray) {
-      return '08-holds.png' as const;
-    }
-    if (device.startsWith('ipad-')) {
-      return '08-kiosk.png' as const;
-    }
-    return '08-island.png' as const;
-  };
+  const standardEntry = device.startsWith('ipad-') ? '08-kiosk.png' : '08-island.png';
+  const entry = spray ? '08-holds.png' : standardEntry;
   return [
     'hero-1.png',
     'hero-2.png',
@@ -305,19 +298,25 @@ export function cppCaptureNames(page: CppPage, device: string): string[] {
     '05-queue.png',
     '06-workout.png',
     spray ? '07-playlist.png' : '07-status.png',
-    ...(nativeCardFixture ? [] : [resolveEntryScreenshotName()]),
+    ...(nativeCardFixture ? [] : [entry]),
   ].sort();
 }
 export function resolveCppRecipes(
   page: CppPage,
   device: string,
   capturedNames: readonly string[],
+  kind?: string,
 ): readonly ScreenshotRecipe[] {
-  const expected = cppCaptureNames(page, device);
+  const recipes = page.recipes[device.startsWith('ipad-') ? 'ipad' : 'phone'];
+  // Story capture renders only the sources used by this presentation. Legacy replays record every scene.
+  const expected =
+    kind === 'view-stories'
+      ? [...new Set(recipes.flatMap((recipe) => recipe.sources))].sort()
+      : cppCaptureNames(page, device);
   if (expected.join('\n') !== [...capturedNames].sort().join('\n')) {
     throw new Error(`Incomplete CPP capture: expected ${expected.join(', ')}; found ${capturedNames.join(', ')}`);
   }
-  return page.recipes[device.startsWith('ipad-') ? 'ipad' : 'phone'];
+  return recipes;
 }
 export function assertCppCaptureReady(
   target: CppTarget,
