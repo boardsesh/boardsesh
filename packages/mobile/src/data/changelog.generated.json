@@ -1,6 +1,41 @@
 {
-  "generatedAt": "2026-12-16T00:32:10.053Z",
+  "generatedAt": "2026-12-16T09:16:12.317Z",
   "entries": [
+    {
+      "prNumber": 8809,
+      "category": "new",
+      "title": "See your installed app version in What’s New, plus how your Android app was installed when detectable.",
+      "mergedAt": "2026-12-16T09:06:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8809"
+    },
+    {
+      "prNumber": 8577,
+      "category": "fixed",
+      "title": "The mirror button on your lock screen now shows a flip, matching the app",
+      "mergedAt": "2026-12-16T09:06:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8577"
+    },
+    {
+      "prNumber": 8432,
+      "category": "fixed",
+      "title": "Scroll between the board and logbook without Android restarting during gesture cancellation.",
+      "mergedAt": "2026-12-16T09:06:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8432"
+    },
+    {
+      "prNumber": 8798,
+      "category": "fixed",
+      "title": "Boardsesh opens again on iPhones and iPads running iOS 16 or 17.",
+      "mergedAt": "2026-12-16T09:06:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8798"
+    },
+    {
+      "prNumber": 8821,
+      "category": "fixed",
+      "title": "Finish your session and keep its recap without the app closing.",
+      "mergedAt": "2026-12-16T09:06:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8821"
+    },
     {
       "prNumber": 8813,
       "category": "new",

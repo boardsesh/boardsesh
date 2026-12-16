@@ -8,7 +8,15 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### New
 
+- See your installed app version in What’s New, plus how your Android app was installed when detectable. ([#8809](https://github.com/boardsesh/boardsesh/pull/8809))
 - Your benchmark progress now splits plus grades, so V5 and V5+ each get their own count ([#8813](https://github.com/boardsesh/boardsesh/pull/8813))
+
+### Fixed
+
+- The mirror button on your lock screen now shows a flip, matching the app ([#8577](https://github.com/boardsesh/boardsesh/pull/8577))
+- Scroll between the board and logbook without Android restarting during gesture cancellation. ([#8432](https://github.com/boardsesh/boardsesh/pull/8432))
+- Boardsesh opens again on iPhones and iPads running iOS 16 or 17. ([#8798](https://github.com/boardsesh/boardsesh/pull/8798))
+- Finish your session and keep its recap without the app closing. ([#8821](https://github.com/boardsesh/boardsesh/pull/8821))
 
 ## 2026-12-15
 
