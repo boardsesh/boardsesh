@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The Benchmarks card: the board's own word for the title, the closest grade in words, "All time"
 // over a month or year, and a check (not a colour) on each complete grade.
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -34,6 +34,21 @@ vi.mock('../../Icon', () => ({
   Icon: ({ name }: { name: string }) => createElement('i', { 'data-icon': name }),
 }));
 vi.mock('../../ShelfHeader', () => ({ SHELF_SECTION_GAP: 24 }));
+vi.mock('../../PressableSurface', () => ({
+  PressableSurface: ({
+    children,
+    testID,
+    accessibilityLabel,
+    accessibilityHint,
+    onPress,
+  }: ElementProps & { accessibilityHint?: string; onPress?: () => void }) =>
+    createElement(
+      'button',
+      { 'data-testid': testID, 'aria-label': accessibilityLabel, title: accessibilityHint, onClick: onPress },
+      children,
+    ),
+}));
+vi.mock('../../../lib/profile-benchmarks/use-open-benchmark-grade', () => ({ useOpenBenchmarkGrade: () => vi.fn() }));
 vi.mock('../ProfileSummaryView', () => ({ PROFILE_STALE_OPACITY: 0.5 }));
 vi.mock('../ProfileCard', () => ({
   ProfileCard: ({
@@ -127,6 +142,27 @@ describe('ProfileBenchmarksCard', () => {
     expect(open.querySelector('[data-icon]')).toBeNull();
     expect(open.textContent).toContain('V4');
     expect(open.textContent).toContain('benchmarks.fraction{"done":14,"total":18}');
+  });
+});
+
+describe('ProfileBenchmarksCard grade taps', () => {
+  it('opens an unfinished grade and leaves a finished one a plain row', () => {
+    const onSelectGrade = vi.fn();
+    const { getByTestId } = render(
+      <ProfileBenchmarksCard model={modelOf(BENCHMARKS_CLOSEST)} onSelectGrade={onSelectGrade} />,
+    );
+    const open = getByTestId('profile-benchmark-row-18');
+    expect(open.tagName).toBe('BUTTON');
+    expect(open.getAttribute('title')).toBe('mobile.profileSummary.benchmarks.rowHint');
+    fireEvent.click(open);
+    expect(onSelectGrade).toHaveBeenCalledWith(expect.objectContaining({ difficulty: 18, maxDifficulty: 18 }));
+    expect(getByTestId('profile-benchmark-row-16').tagName).toBe('DIV');
+  });
+
+  it("draws no buttons without a handler: someone else's Profile", () => {
+    const { container } = render(<ProfileBenchmarksCard model={modelOf(BENCHMARKS_CLOSEST)} />);
+    expect(container.querySelectorAll('[data-testid^="profile-benchmark-row-"]').length).toBeGreaterThan(0);
+    expect(container.querySelector('button[data-testid^="profile-benchmark-row-"]')).toBeNull();
   });
 });
 

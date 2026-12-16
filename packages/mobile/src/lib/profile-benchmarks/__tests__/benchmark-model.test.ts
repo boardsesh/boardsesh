@@ -50,6 +50,7 @@ describe('benchmarkModelOf', () => {
     // 6b and 6b+ are two rows, V4 and V4+, as every other screen labels them.
     expect(model?.rows.find((row) => row.label === 'V4')).toEqual({
       difficulty: 18,
+      maxDifficulty: 18,
       label: 'V4',
       done: 14,
       total: 18,
@@ -57,13 +58,21 @@ describe('benchmarkModelOf', () => {
     });
     expect(model?.rows.find((row) => row.label === 'V4+')).toEqual({
       difficulty: 19,
+      maxDifficulty: 19,
       label: 'V4+',
       done: 9,
       total: 13,
       complete: false,
     });
-    // 4a, 4b and 4c: one V0 row under the lowest id.
-    expect(model?.rows[0]).toEqual({ difficulty: 10, label: 'V0', done: 15, total: 15, complete: true });
+    // 4a, 4b and 4c: one V0 row from the lowest id to the highest.
+    expect(model?.rows[0]).toEqual({
+      difficulty: 10,
+      maxDifficulty: 12,
+      label: 'V0',
+      done: 15,
+      total: 15,
+      complete: true,
+    });
     // In Font every id is its own grade, and "both" merges as V does, naming the Font span.
     expect(benchmarkModelOf(BENCHMARKS_CLOSEST, fontGrade)?.rows).toHaveLength(17);
     const both = benchmarkModelOf(BENCHMARKS_CLOSEST, 'both');
@@ -106,6 +115,15 @@ describe('benchmarkModelOf', () => {
     expect(model?.headline).toEqual({ kind: 'progress', grade: 'V5', done: 1, total: 23 });
     expect(model?.overall).toEqual({ done: 1, total: 267 });
     expect(model?.cardRows.map((row) => row.label)).toEqual(['V4', 'V4+', 'V5', 'V5+', 'V6']);
+  });
+
+  it('carries the wall the list was fitted to, when the server names one', () => {
+    expect(benchmarkModelOf(BENCHMARKS_CLOSEST, vGrade)?.wall).toBeNull();
+    const fitted = {
+      ...BENCHMARKS_CLOSEST,
+      setup: BENCHMARKS_CLOSEST.setup ? { ...BENCHMARKS_CLOSEST.setup, sizeId: 10, setIds: [1, 20] } : null,
+    };
+    expect(benchmarkModelOf(fitted, vGrade)?.wall).toEqual({ sizeId: 10, setIds: [1, 20] });
   });
 
   it('keeps every setup with a send for the picker, without their counts', () => {

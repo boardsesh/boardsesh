@@ -532,11 +532,14 @@
         "fraction": "{{done}}/{{total}}",
         "rowA11y": "{{grade}}：{{done}}/{{total}}",
         "rowA11yComplete": "{{grade}}：{{done}}/{{total}}，已完成",
+        "rowHint": "显示你还没完攀的线路",
         "setupA11y": "训练板设置：{{setup}}",
         "emptyTitle": "还没有完攀 Benchmark",
         "emptyBody": "在这个角度完攀一条 Benchmark，就会计入这里。",
         "emptyTitleVerified": "还没有完攀已认证线路",
-        "emptyBodyVerified": "在这个角度完攀一条已认证线路，就会计入这里。"
+        "emptyBodyVerified": "在这个角度完攀一条已认证线路，就会计入这里。",
+        "noBoard": "把 {{setup}} 添加到你的岩板，就能爬这些线路",
+        "openFailed": "无法打开这些线路，请重试。"
       },
       "months": {
         "title": "逐月",

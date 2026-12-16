@@ -532,11 +532,14 @@
         "fraction": "{{done}}/{{total}}",
         "rowA11y": "{{grade}}: {{done}} de {{total}}",
         "rowA11yComplete": "{{grade}}: {{done}} de {{total}}, completo",
+        "rowHint": "Muestra los que aún no has encadenado",
         "setupA11y": "Configuración del plafón: {{setup}}",
         "emptyTitle": "Aún no hay bloques benchmark encadenados",
         "emptyBody": "Encadena un bloque benchmark en este ángulo y contará aquí.",
         "emptyTitleVerified": "Aún no hay bloques verificados encadenados",
-        "emptyBodyVerified": "Encadena un bloque verificado en este ángulo y contará aquí."
+        "emptyBodyVerified": "Encadena un bloque verificado en este ángulo y contará aquí.",
+        "noBoard": "Añade {{setup}} a tus plafones para escalarlos",
+        "openFailed": "No se pudieron abrir esos bloques. Inténtalo de nuevo."
       },
       "months": {
         "title": "Mes a mes",

@@ -532,11 +532,14 @@
         "fraction": "{{done}}/{{total}}",
         "rowA11y": "{{grade}} : {{done}} sur {{total}}",
         "rowA11yComplete": "{{grade}} : {{done}} sur {{total}}, terminé",
+        "rowHint": "Affiche ceux que tu n'as pas encore enchaînés",
         "setupA11y": "Réglage de la board : {{setup}}",
         "emptyTitle": "Aucun bloc benchmark enchaîné pour l'instant",
         "emptyBody": "Enchaîne un bloc benchmark à cet angle et il comptera ici.",
         "emptyTitleVerified": "Aucun bloc vérifié enchaîné pour l'instant",
-        "emptyBodyVerified": "Enchaîne un bloc vérifié à cet angle et il comptera ici."
+        "emptyBodyVerified": "Enchaîne un bloc vérifié à cet angle et il comptera ici.",
+        "noBoard": "Ajoute {{setup}} à tes boards pour les grimper",
+        "openFailed": "Impossible d'ouvrir ces blocs. Réessaie."
       },
       "months": {
         "title": "Mois par mois",

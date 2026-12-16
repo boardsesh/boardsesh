@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useBottomChromeMetrics } from '../../../hooks/use-bottom-chrome-metrics';
 import { useOfflineQueryState } from '../../../hooks/use-offline-query-state';
 import { benchmarkSetupsOf } from '../../../lib/profile-benchmarks/benchmark-model';
+import { useOpenBenchmarkGrade } from '../../../lib/profile-benchmarks/use-open-benchmark-grade';
 import {
   useProfileBenchmarks,
   type BenchmarkSetupRequest,
@@ -23,6 +24,8 @@ export type BenchmarksDetailScreenProps = {
   scope: ProfileScopeRequest;
   /** The setup the card showed, from the route. Null asks for the default. */
   initialSetup: BenchmarkSetupRequest | null;
+  /** The climber's own Profile: a grade opens its unsent benchmarks on the Climbs tab. */
+  isSelf?: boolean;
 };
 
 /**
@@ -34,6 +37,7 @@ export const BenchmarksDetailScreen = memo(function BenchmarksDetailScreen({
   userId,
   scope,
   initialSetup,
+  isSelf = false,
 }: BenchmarksDetailScreenProps) {
   const { t } = useTranslation('you');
   const navigation = useNavigation();
@@ -45,6 +49,7 @@ export const BenchmarksDetailScreen = memo(function BenchmarksDetailScreen({
   );
   const { data, isCurrent, query } = useProfileBenchmarks({ userId, scope: benchmarkScope, setup });
   const model = useBenchmarkModel(data);
+  const openGrade = useOpenBenchmarkGrade(model);
   // The last answer's setups outlive a failed fetch of a setup just picked, so the picker can leave it.
   const answered = useMemo(() => benchmarkSetupsOf(data), [data]);
   const [setups, setSetups] = useState(answered);
@@ -78,6 +83,7 @@ export const BenchmarksDetailScreen = memo(function BenchmarksDetailScreen({
         setups={setups}
         term={term}
         onSelectSetup={setSetup}
+        onSelectGrade={isSelf && isCurrent ? openGrade : undefined}
         bottomInset={scrollBottomPadding}
         refreshing={isRefetching}
         onRefresh={refresh}

@@ -6,6 +6,7 @@ import { useTheme } from '../../../providers/theme-provider';
 import { textFontScale } from '../../../theme/dynamic-type';
 import { borderRadius, spacing } from '../../../theme/tokens';
 import { Icon } from '../../Icon';
+import { PressableSurface } from '../../PressableSurface';
 import { Text } from '../../Text';
 import { heroStatsStack } from '../hero-layout';
 import { useProfileFormat } from '../use-profile-format';
@@ -14,6 +15,11 @@ import { useSharedColumnWidth } from '../use-shared-column-width';
 export type BenchmarkGradeListProps = {
   /** Easiest first. */
   rows: readonly BenchmarkGradeItem[];
+  /**
+   * Opens a grade's benchmarks still to send. Given only on the climber's own Profile, and a
+   * complete grade stays a plain row: there is nothing left to send there.
+   */
+  onSelectRow?: (row: BenchmarkGradeItem) => void;
 };
 
 const BAR_HEIGHT = 10;
@@ -29,9 +35,10 @@ const CHECK_MAX_SCALE = 1.5;
  * Done out of total per grade: the grade in its own column that grows to the widest label, a bar of
  * the share done, the count as numbers, and a check on a grade that is complete. The bar's colour is
  * the grade's and only repeats what the count says; the check says "complete" without it. At large
- * text sizes the bar drops under the grade and count.
+ * text sizes the bar drops under the grade and count. With `onSelectRow`, an unfinished grade is a
+ * button that opens its unsent benchmarks.
  */
-export const BenchmarkGradeList = memo(function BenchmarkGradeList({ rows }: BenchmarkGradeListProps) {
+export const BenchmarkGradeList = memo(function BenchmarkGradeList({ rows, onSelectRow }: BenchmarkGradeListProps) {
   const { t } = useProfileFormat();
   const { systemColors } = useTheme();
   const { fontScale } = useWindowDimensions();
@@ -86,29 +93,42 @@ export const BenchmarkGradeList = memo(function BenchmarkGradeList({ rows }: Ben
             </View>
           </View>
         );
+        const content = stacked ? (
+          <>
+            <View style={styles.headRow}>
+              {grade}
+              {count}
+            </View>
+            {track}
+          </>
+        ) : (
+          <>
+            {grade}
+            {track}
+            {count}
+          </>
+        );
+        const rowStyle = stacked ? styles.stackedRow : styles.row;
+        const testID = `profile-benchmark-row-${row.difficulty}`;
+        if (onSelectRow && !row.complete) {
+          return (
+            <PressableSurface
+              key={row.difficulty}
+              feedback="opacity"
+              style={rowStyle}
+              onPress={() => onSelectRow(row)}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              accessibilityHint={t('mobile.profileSummary.benchmarks.rowHint')}
+              testID={testID}
+            >
+              {content}
+            </PressableSurface>
+          );
+        }
         return (
-          <View
-            key={row.difficulty}
-            style={stacked ? styles.stackedRow : styles.row}
-            accessible
-            accessibilityLabel={label}
-            testID={`profile-benchmark-row-${row.difficulty}`}
-          >
-            {stacked ? (
-              <>
-                <View style={styles.headRow}>
-                  {grade}
-                  {count}
-                </View>
-                {track}
-              </>
-            ) : (
-              <>
-                {grade}
-                {track}
-                {count}
-              </>
-            )}
+          <View key={row.difficulty} style={rowStyle} accessible accessibilityLabel={label} testID={testID}>
+            {content}
           </View>
         );
       })}

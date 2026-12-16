@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEve
 import {
   benchmarkSetupLabel,
   isSameBenchmarkSetup,
+  type BenchmarkGradeItem,
   type BenchmarkModel,
   type BenchmarkTerm,
 } from '../../../lib/profile-benchmarks/benchmark-model';
@@ -30,6 +31,8 @@ export type BenchmarksDetailViewProps = {
   /** The board's word for its list, for the empty state, which has no answer to read it from. */
   term?: BenchmarkTerm;
   onSelectSetup: (setup: BenchmarkSetupRequest) => void;
+  /** Opens a grade's unsent benchmarks: the climber's own Profile only. */
+  onSelectGrade?: (row: BenchmarkGradeItem) => void;
   bottomInset: number;
   refreshing?: boolean;
   onRefresh?: () => void;
@@ -103,6 +106,7 @@ export const BenchmarksDetailView = memo(function BenchmarksDetailView({
   setups,
   term = 'benchmark',
   onSelectSetup,
+  onSelectGrade,
   bottomInset,
   refreshing,
   onRefresh,
@@ -129,13 +133,13 @@ export const BenchmarksDetailView = memo(function BenchmarksDetailView({
                   subline={subline}
                   summaryAccessibilityLabel={subline ? `${text.headline}. ${subline}` : text.headline}
                 >
-                  <BenchmarkGradeList rows={model.rows} />
+                  <BenchmarkGradeList rows={model.rows} onSelectRow={onSelectGrade} />
                 </ProfileCard>
               ),
             },
           ]
         : [],
-    [model, text, subline, stale],
+    [model, text, subline, stale, onSelectGrade],
   );
   const hero = useMemo(
     () => (shown ? <BenchmarkSetupPicker setups={setups} selected={shown} onSelect={onSelectSetup} /> : null),
