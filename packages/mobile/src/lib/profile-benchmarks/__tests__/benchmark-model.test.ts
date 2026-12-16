@@ -7,7 +7,7 @@ import {
 } from '../../../dev/fixtures/profile-benchmarks-data';
 import { benchmarkModelOf, benchmarkSetupLabel, benchmarkSetupsOf, isSameBenchmarkSetup } from '../benchmark-model';
 
-// The benchmark labels: in the V format 4a to 4c are one V0 row and 6b and 6b+ one V4 row.
+// The benchmark labels: in the V format 4a to 4c are one V0 row, and 6b and 6b+ are V4 and V4+.
 const vGrade = 'v-grade' as const;
 const fontGrade = 'font' as const;
 
@@ -22,22 +22,44 @@ describe('benchmarkModelOf', () => {
     expect(benchmarkModelOf(noSends, vGrade)).toBeNull();
   });
 
-  it('names the closest grade, 23 of 31 V4, and the overall count', () => {
+  it('names the closest grade, 14 of 18 V4, and the overall count', () => {
     const model = benchmarkModelOf(BENCHMARKS_CLOSEST, vGrade);
     expect(model?.term).toBe('verified');
-    expect(model?.headline).toEqual({ kind: 'progress', grade: 'V4', done: 23, total: 31 });
+    expect(model?.headline).toEqual({ kind: 'progress', grade: 'V4', done: 14, total: 18 });
     expect(model?.overall).toEqual({ done: 124, total: 267 });
   });
 
   it('merges ids that read alike in the climber format, and only those', () => {
     const model = benchmarkModelOf(BENCHMARKS_CLOSEST, vGrade);
-    expect(model?.rows.map((row) => row.label)).toEqual(['V0', 'V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8', 'V9']);
-    // 6b and 6b+: one V4 row, as the catalogue grades them. No "V4+" row.
+    expect(model?.rows.map((row) => row.label)).toEqual([
+      'V0',
+      'V1',
+      'V2',
+      'V3',
+      'V3+',
+      'V4',
+      'V4+',
+      'V5',
+      'V5+',
+      'V6',
+      'V7',
+      'V8',
+      'V8+',
+      'V9',
+    ]);
+    // 6b and 6b+ are two rows, V4 and V4+, as every other screen labels them.
     expect(model?.rows.find((row) => row.label === 'V4')).toEqual({
       difficulty: 18,
       label: 'V4',
-      done: 23,
-      total: 31,
+      done: 14,
+      total: 18,
+      complete: false,
+    });
+    expect(model?.rows.find((row) => row.label === 'V4+')).toEqual({
+      difficulty: 19,
+      label: 'V4+',
+      done: 9,
+      total: 13,
       complete: false,
     });
     // 4a, 4b and 4c: one V0 row under the lowest id.
@@ -45,8 +67,9 @@ describe('benchmarkModelOf', () => {
     // In Font every id is its own grade, and "both" merges as V does, naming the Font span.
     expect(benchmarkModelOf(BENCHMARKS_CLOSEST, fontGrade)?.rows).toHaveLength(17);
     const both = benchmarkModelOf(BENCHMARKS_CLOSEST, 'both');
-    expect(both?.rows).toHaveLength(10);
-    expect(both?.headline).toEqual({ kind: 'progress', grade: 'V4 / 6B\u2009–\u20096B+', done: 23, total: 31 });
+    expect(both?.rows).toHaveLength(14);
+    expect(both?.rows[0].label).toBe('V0 / 4A–4C');
+    expect(both?.headline).toEqual({ kind: 'progress', grade: 'V4 / 6B', done: 14, total: 18 });
   });
 
   it('picks the closest grade again on the merged rows', () => {
@@ -67,22 +90,22 @@ describe('benchmarkModelOf', () => {
 
   it('lists five grades on the card around the closest one', () => {
     const model = benchmarkModelOf(BENCHMARKS_CLOSEST, vGrade);
-    expect(model?.cardRows.map((row) => row.label)).toEqual(['V2', 'V3', 'V4', 'V5', 'V6']);
+    expect(model?.cardRows.map((row) => row.label)).toEqual(['V3', 'V3+', 'V4', 'V4+', 'V5']);
     expect(model?.cardRows.map((row) => row.complete)).toEqual([true, true, false, false, false]);
   });
 
   it('names a finished grade when nothing else is started, and lists the grades above it', () => {
     const model = benchmarkModelOf(BENCHMARKS_ONE_COMPLETE, vGrade);
     expect(model?.term).toBe('benchmark');
-    expect(model?.headline).toEqual({ kind: 'complete', grade: 'V3' });
-    expect(model?.cardRows.map((row) => row.label)).toEqual(['V2', 'V3', 'V4', 'V5']);
+    expect(model?.headline).toEqual({ kind: 'complete', grade: 'V3+' });
+    expect(model?.cardRows.map((row) => row.label)).toEqual(['V3', 'V3+', 'V4', 'V4+', 'V5']);
   });
 
   it('reads one send as 1 of the grade', () => {
     const model = benchmarkModelOf(BENCHMARKS_ONLY_ONE, vGrade);
-    expect(model?.headline).toEqual({ kind: 'progress', grade: 'V5', done: 1, total: 58 });
+    expect(model?.headline).toEqual({ kind: 'progress', grade: 'V5', done: 1, total: 23 });
     expect(model?.overall).toEqual({ done: 1, total: 267 });
-    expect(model?.cardRows.map((row) => row.label)).toEqual(['V3', 'V4', 'V5', 'V6', 'V7']);
+    expect(model?.cardRows.map((row) => row.label)).toEqual(['V4', 'V4+', 'V5', 'V5+', 'V6']);
   });
 
   it('keeps every setup with a send for the picker, without their counts', () => {

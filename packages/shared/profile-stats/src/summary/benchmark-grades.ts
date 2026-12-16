@@ -66,11 +66,11 @@ function laterDate(left: string | null, right: string | null): string | null {
 
 /**
  * One row per grade label, easiest first. The server counts per difficulty id;
- * in the V format several ids are one grade (4a, 4b and 4c are all V0; 6b and
- * 6b+ are both V4), and the climber means "every V4 benchmark", so their rows
+ * in the V format several ids are one grade (4a, 4b and 4c are all V0; 5a and
+ * 5b are both V1), and the climber means "every V0 benchmark", so their rows
  * sum. `labelOf` decides what reads alike: benchmark completion passes
- * `benchmarkGradeLabeller` (`@boardsesh/play-view`), which drops the "+" other
- * screens put on 6b+ ("V4+") in the V format and keeps Font ids apart. The merged row keeps
+ * `benchmarkGradeLabeller` (`@boardsesh/play-view`), which keeps the "+" split
+ * (6c is V5, 6c+ is V5+) and keeps Font ids apart. The merged row keeps
  * the lowest id, and it is complete only when every row in it is, on the latest
  * of their dates. Rows must all be on one board, as one setup's rows are.
  */

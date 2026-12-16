@@ -27,12 +27,13 @@ The entry's grade is `ROUND(benchmark_difficulty)` on the board's difficulty-id
 scale: the list's own grade, never the crowd's or the Boardsesh grade. The
 client labels it. Ids that read alike in the climber's grade format share one
 row on the phone (`mergeBenchmarkGradeRows`): in the V format 4a, 4b and 4c are
-all V0, so "V0" counts the three. 6b and 6b+ are both V4 in the catalogue, so
-"V4" counts both: a benchmark list has no "V4+" row, though other screens label
-6b+ that way. A Font climber sees every id on its own row, and "V and Font"
-names the span, "V4 / 6B – 6B+". One helper decides the labels
-(`benchmarkGradeLabeller` in `@boardsesh/play-view`), on the setup's own board:
-MoonBoard's 6A is V2, so its 6A+ is the only V3.
+all V0, so "V0" counts the three. The "+" split matches every other screen:
+6c is V5 and 6c+ is V5+, so they are two rows. A grade only gets a row when the
+list has benchmarks at it. A Font climber sees every id on its own row, and "V
+and Font" names the Font grades a row covers, "V5+ / 6C+" or "V0 / 4A–4C". One
+helper decides the labels (`benchmarkGradeLabeller` in `@boardsesh/play-view`),
+on the setup's own board: MoonBoard's 6A is V2, so its 6A+ is the only V3 and
+reads "V3", never "V3+".
 
 ### Fit to the climber's wall
 
@@ -209,12 +210,12 @@ included.
 shown:
 
 - On the answered setup the rows carry `completedOn`, so the lines merge the
-  way the Profile card does (`mergeBenchmarkGradeRows`). In the V format, "V4"
-  (6b and 6b+) is finished in the period only when both parts are complete and
+  way the Profile card does (`mergeBenchmarkGradeRows`). In the V format, "V1"
+  (5a and 5b) is finished in the period only when both parts are complete and
   the later of the two was completed in the period.
 - Any other setup carries only `completedGradesInPeriod`. A grade counts when
   every id that reads as it is in that list, and is labelled from those ids.
-  When 6b+ was finished in the period and 6b before it, the V4 line is left out,
+  When 5b was finished in the period and 5a before it, the V1 line is left out,
   because the setup's grade rows are not in the answer. In the Font format
   every id is its own grade, so nothing is left out.
 - Grades on two setups are never merged. "Every V4 on the Kilter at 40°" and

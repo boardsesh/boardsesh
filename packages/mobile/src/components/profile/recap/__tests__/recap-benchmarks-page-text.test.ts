@@ -52,7 +52,7 @@ describe('benchmarksPageText', () => {
     const text = benchmarksPageText(pageOf(RECAP_BENCHMARKS_KILTER_DECEMBER, DECEMBER), format);
     expect(text.headline).toBe('benchmarksMonthVerified {"count":4,"month":"month:2026-12"}');
     expect(text.grades.map((line) => line.text)).toEqual([
-      expect.stringMatching(/^benchmarksGradeVerified \{"grade":"V3","setup":"Kilter[^"]* · 40°"\}$/),
+      expect.stringMatching(/^benchmarksGradeVerified \{"grade":"V3\+","setup":"Kilter[^"]* · 40°"\}$/),
     ]);
   });
 
@@ -60,8 +60,8 @@ describe('benchmarksPageText', () => {
     const text = benchmarksPageText(pageOf(RECAP_BENCHMARKS_YEAR, { kind: 'year', year: 2026 }), format);
     expect(text.headline).toBe('benchmarksYearBenchmark {"count":50,"year":2026}');
     expect(text.grades).toHaveLength(3);
-    expect(text.grades[0]?.text).toMatch(/^benchmarksGradeVerified \{"grade":"V4","setup":"Kilter/);
-    expect(text.more).toBe('benchmarksMore {"count":1}');
+    expect(text.grades[0]?.text).toMatch(/^benchmarksGradeVerified \{"grade":"V4\+","setup":"Kilter/);
+    expect(text.more).toBe('benchmarksMore {"count":3}');
     expect(new Set(text.grades.map((line) => line.key)).size).toBe(3);
   });
 
@@ -69,11 +69,11 @@ describe('benchmarksPageText', () => {
     const page = pageOf(RECAP_BENCHMARKS_YEAR, { kind: 'year', year: 2026 });
     const text = benchmarksPageText(page, format, 1);
     expect(text.grades).toHaveLength(1);
-    expect(text.grades[0]?.text).toContain('"grade":"V4"');
-    expect(text.more).toBe('benchmarksMore {"count":3}');
+    expect(text.grades[0]?.text).toContain('"grade":"V4+"');
+    expect(text.more).toBe('benchmarksMore {"count":5}');
     expect(benchmarksPageText(page, format, 0).grades).toHaveLength(1);
     // VoiceOver still reads every line.
-    expect(benchmarksPageSummary(page, format)).toContain('"grade":"V1"');
+    expect(benchmarksPageSummary(page, format)).toContain('"grade":"V2"');
   });
 });
 

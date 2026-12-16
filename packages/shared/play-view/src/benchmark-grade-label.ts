@@ -1,44 +1,38 @@
 import { formatGradeBand, formatGradeByDifficultyId, type GradeDisplayFormat } from './grade-display';
 
-/** The V label without the app's "+" split: 6b and 6b+ are both "V4" on a benchmark list. */
-function baseVGrade(difficultyId: number, boardName: string): string | null {
-  const label = formatGradeByDifficultyId(difficultyId, 'v-grade', boardName);
-  return label ? label.replace(/\+$/, '') : null;
-}
-
 /**
  * How benchmark completion names a list's grades, in one place so the Profile
  * card, the detail screen and the recap pages cannot disagree. Give it every
  * difficulty id on one setup's list; it returns the label of each. Ids that get
  * the same label are one row (`mergeBenchmarkGradeRows`).
  *
- * A climber chasing "every V4 benchmark" means the catalogue's V4, which holds
- * 6b and 6b+. Other screens split those as V4 and V4+; a benchmark list does
- * not:
+ * Grades read the way every other screen reads them, "+" split included:
  *
- * - `'v-grade'`: the base V grade, no "+". 6b and 6b+ are both `"V4"`.
- * - `'font'`: unchanged. 6B and 6B+ are different grades there.
- * - `'both'`: the base V grade and the Font grades it covers on this list,
- *   `"V4 / 6B – 6B+"`, or `"V4 / 6B"` when the list has only one of them.
+ * - `'v-grade'`: the app's V label. 6c is `"V5"` and 6c+ is `"V5+"`; 4a, 4b
+ *   and 4c are all `"V0"`, so they are one row.
+ * - `'font'`: the Font grade. 6C and 6C+ are different grades there.
+ * - `'both'`: the V label and the Font grades it covers on this list,
+ *   `"V5 / 6C"`, `"V5+ / 6C+"`, `"V0 / 4A – 4C"`.
+ *
+ * A row only exists for a grade the list has benchmarks at, so a board with no
+ * 6c+ benchmark shows no V5+ row.
  *
  * `boardName` picks the board's own conversion: MoonBoard's 6A is V2, so its
- * 6A+ is the only V3. An id the board's scale does not know reads as the id.
+ * 6A+ is the only V3 and reads `"V3"`, never `"V3+"`. An id the board's scale
+ * does not know reads as the id.
  */
 export function benchmarkGradeLabeller(
   difficultyIds: readonly number[],
   format: GradeDisplayFormat,
   boardName: string,
 ): (difficultyId: number) => string {
-  if (format === 'font') {
-    return (difficultyId) => formatGradeByDifficultyId(difficultyId, 'font', boardName) ?? String(difficultyId);
-  }
-  if (format === 'v-grade') {
-    return (difficultyId) => baseVGrade(difficultyId, boardName) ?? String(difficultyId);
+  if (format !== 'both') {
+    return (difficultyId) => formatGradeByDifficultyId(difficultyId, format, boardName) ?? String(difficultyId);
   }
   // 'both': the Font span of a V grade depends on which of its ids are on the list.
   const idsByVGrade = new Map<string, number[]>();
   for (const difficultyId of new Set(difficultyIds)) {
-    const vGrade = baseVGrade(difficultyId, boardName);
+    const vGrade = formatGradeByDifficultyId(difficultyId, 'v-grade', boardName);
     if (vGrade) {
       idsByVGrade.set(vGrade, [...(idsByVGrade.get(vGrade) ?? []), difficultyId]);
     }
@@ -51,5 +45,6 @@ export function benchmarkGradeLabeller(
       labels.set(difficultyId, label);
     }
   }
-  return (difficultyId) => labels.get(difficultyId) ?? baseVGrade(difficultyId, boardName) ?? String(difficultyId);
+  return (difficultyId) =>
+    labels.get(difficultyId) ?? formatGradeByDifficultyId(difficultyId, 'both', boardName) ?? String(difficultyId);
 }
