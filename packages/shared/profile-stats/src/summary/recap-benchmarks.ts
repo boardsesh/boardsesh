@@ -1,4 +1,4 @@
-import { getBoulderGradesForBoard } from '@boardsesh/board-constants/boulder-grade-mapping';
+import { getBoulderGradesForBoard, MOONBOARD_DIFFICULTY_IDS } from '@boardsesh/board-constants/boulder-grade-mapping';
 import { benchmarkGradeLabeller, type GradeDisplayFormat } from '@boardsesh/play-view';
 import { benchmarkSetupKeyOf, type BenchmarkSetupRef } from './benchmark-catalogue';
 import { mergeBenchmarkGradeRows } from './benchmark-grades';
@@ -139,8 +139,12 @@ function otherSetupLines(setup: RecapBenchmarkSetupFacts, gradeFormat: GradeDisp
   if (completed.length === 0) {
     return [];
   }
-  const scaleIds = getBoulderGradesForBoard(setup.boardType).map((grade) => grade.difficulty_id);
-  // What reads alike: the base V grade, or each Font grade alone.
+  // Benchmark grades come from the catalogue, not rounded community averages.
+  // MoonBoard's label table also resolves 5B/5C, but its benchmarks never use them.
+  const scaleIds = getBoulderGradesForBoard(setup.boardType)
+    .map((grade) => grade.difficulty_id)
+    .filter((id) => setup.boardType !== 'moonboard' || MOONBOARD_DIFFICULTY_IDS.has(id));
+  // What reads alike: the app's V label (plus split included), or each Font grade alone.
   const groupOf = benchmarkGradeLabeller(scaleIds, gradeFormat === 'font' ? 'font' : 'v-grade', setup.boardType);
   const labelOf = benchmarkGradeLabeller(completed, gradeFormat, setup.boardType);
   const done = new Set(completed);
