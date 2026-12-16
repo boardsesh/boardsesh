@@ -1392,7 +1392,7 @@ jobs:
           src/moonboard-catalog/__tests__/run-lock.test.ts
           src/moonboard-catalog/__tests__/run-lock.integration.test.ts
           src/moonboard-catalog/__tests__/import.integration.test.ts
-          src/moonboard-catalog/__tests__/daily.integration.test.ts
+          src/moonboard-catalog/__tests__/daily*.integration.test.ts
           src/moonboard-catalog/__tests__/database-url.test.ts
           scripts/import-moonboard-catalog-args.test.ts
       # These native node:test suites must run explicitly: the writer and

@@ -5,6 +5,7 @@ import { moonBoardMethodToCharacteristic } from '@boardsesh/shared-schema/charac
 import type { ExistingCatalogIndex } from './board-writes.js';
 import { moonBoardGradeToDifficultyId } from './moonboard-helpers.js';
 import { dailyHolds, repeatedMoveOwners } from './daily-holds.js';
+import { legacyRepeatOwners } from './daily-legacy-repeats.js';
 import { moonBoardVariantMethod } from '../moonboard/variant-alias.js';
 import type { CatalogAliasRow, CatalogBatchStaging, StageCatalogBatchArgs } from './batch.js';
 import {
@@ -222,6 +223,7 @@ export function dailySelection(
     changed,
   );
   const statsOnly = new Set(repeatedOwners.values());
+  const legacy = legacyRepeatOwners(prior, current.problems, existing, content);
   const sourceDigest = createHash('sha256').update(previous).update('\0').update(raw).digest('hex');
   const affected = new Set<string>();
   const variantAliases = new Map<string, CatalogAliasRow>();
@@ -233,6 +235,13 @@ export function dailySelection(
   const targets: Omit<DailyCatalogTarget, 'displayDifficulty'>[] = [];
   const observe: Partial<StageCatalogBatchArgs> = {
     repeatedOwners,
+    allowLegacyRepeat(problem, mapped, uuid) {
+      if (!changed.has(problem.id) || !legacy.accept(problem, mapped, uuid)) {
+        return false;
+      }
+      statsOnly.add(uuid);
+      return true;
+    },
     parseHolds(problem) {
       const holds = dailyHolds(problem);
       if (!holds && changed.has(problem.id)) {
@@ -434,6 +443,7 @@ export function dailySelection(
       affectedClimbUuids,
       variantAliases: [...variantAliases.values()].sort((a, b) => a.aliasUuid.localeCompare(b.aliasUuid)),
       statsOnly,
+      legacyRepeats: legacy.owners,
       targets: verificationTargets,
       sourceDigest,
       changedProblemIds: [...changed].sort((a, b) => a - b),
