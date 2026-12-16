@@ -82,6 +82,7 @@ jobs:
           vp exec ruby tests/store_review_submission_test.rb
           vp exec ruby tests/store_release_control_test.rb
           vp exec ruby tests/store_audit_test.rb
+          vp exec ruby tests/approved_listing_test.rb
           vp exec ruby tests/apple_ads_test.rb
           vp exec ruby tests/creative_assets_test.rb
           vp exec ruby tests/custom_product_pages_test.rb

@@ -755,3 +755,9 @@ Apple can fall back to default artwork when a custom ad is unavailable. The
 audit reports default ads, custom-ad status, and eligibility blockers; it does
 not promise to permanently prevent Apple's fallback. The existing PostHog Apple
 Ads dashboard remains the reporting surface.
+
+## Marketing handoff
+
+The private marketing repo supplies approved listing files via its listing export. Include the receipt in the same release PR. Release automation retains release notes and promotional text. Website content, capture tooling and final build submission stay here.
+
+Set the repository variable `CPP_PUBLISHER` to `marketing` only after the private Mac workflow has verified its first complete capture. This disables the app workflow’s custom page writes independently of screenshot upload settings. Leave it unset for the legacy publisher until cutover.

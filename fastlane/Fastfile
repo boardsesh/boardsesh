@@ -1,19 +1,15 @@
-# Store listing, review, screenshot and Apple Ads lanes. See fastlane/README.md.
 # Screenshot lanes stage each device tree under its store locale. Play listing
 # updates use lib/play_listing.rb to preserve releases in review.
 
 require "fileutils"
 require "tmpdir"
-
 opt_out_usage
 default_platform(:ios)
-
 REPO_ROOT = File.expand_path("..", __dir__)
 APPLE_SCREENSHOTS_ROOT = File.join(REPO_ROOT, "app-stores", "apple", "screenshots")
 GOOGLE_SCREENSHOTS_DIR = File.join(REPO_ROOT, "app-stores", "google", "screenshots", "pixel-2")
 EXPECTED_DELIVER_LOCALES = ["en-US", "es-ES", "es-MX", "fr-FR", "de-DE", "it"].freeze
 SUPPLY_LOCALE = "en-US"
-
 APP_IDENTIFIER = "com.boardsesh.app"
 
 # Committed store listing text. deliver reads <metadata_path>/<locale>/*.txt;
@@ -572,6 +568,8 @@ platform :ios do
 
   desc "Upload App Store listing text + What's New to the editable version (no binary, no screenshots, no review)"
   lane :metadata do |options|
+    require File.join(REPO_ROOT, "fastlane", "lib", "approved_listing")
+    ApprovedListing.verify!(APPLE_METADATA_DIR, legacy: ENV["LEGACY_PINNED_LISTING"] == "true")
     if ENV.key?("DELIVER_RESET_RATINGS")
       UI.user_error!("Remove DELIVER_RESET_RATINGS before pushing listing text; this lane must leave the owner's rating reset request unchanged.")
     end
@@ -917,6 +915,8 @@ platform :android do
   # kept the old icon and copy). A failure there is the signal to send it by hand.
   desc "Upload Play Store listing text (title + short/full description) — no binary, no changelog, no images"
   lane :metadata do
+    require File.join(REPO_ROOT, "fastlane", "lib", "approved_listing")
+    ApprovedListing.verify!(APPLE_METADATA_DIR, legacy: ENV["LEGACY_PINNED_LISTING"] == "true")
     # "What's new" ships with the AAB at release time (upload_beta reads
     # changelogs/default.txt), so release notes are not touched here.
     push_play_listing(parts: ["listing"])
