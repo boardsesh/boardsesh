@@ -8,6 +8,7 @@ on:
       - 'scripts/apple-ads.ts'
       - 'scripts/lib/apple-ads*'
       - 'scripts/__tests__/apple-ads*.test.ts'
+      - 'scripts/__tests__/fixtures/apple-ads.ts'
       - 'fastlane/Fastfile'
       - 'fastlane/tests/apple_ads_test.rb'
       - '.github/workflows/apple-ads.yml'
@@ -17,13 +18,6 @@ on:
     branches: [main]
     paths:
       - 'app-stores/apple/ads.json'
-      - 'app-stores/apple/custom-product-pages.json'
-      - 'scripts/apple-ads.ts'
-      - 'scripts/lib/apple-ads*'
-      - 'fastlane/Fastfile'
-      - '.github/workflows/apple-ads.yml'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
   workflow_dispatch:
     inputs:
       action:
@@ -60,13 +54,16 @@ jobs:
         run: vp test run scripts/__tests__/apple-ads*.test.ts --reporter=agent
       - name: Preview campaign expansion offline
         run: vp exec node --import tsx scripts/apple-ads.ts --action plan --config app-stores/apple/ads.json --offline --output "$RUNNER_TEMP/apple-ads-preview.json"
+      - name: Show proposed daily budget
+        run: |
+          node -e 'const report = require(process.argv[1]); console.log("### Apple Ads daily budget", report.totalBudgetPercent, "% allocated including discovery")' "$RUNNER_TEMP/apple-ads-preview.json" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: apple-ads-preview
           path: ${{ runner.temp }}/apple-ads-preview.json
           retention-days: 14
   reconcile:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.APPLE_ADS_AUTO_APPLY == 'true')
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
     runs-on: ubuntu-latest
     environment: Production
     timeout-minutes: 20
@@ -108,7 +105,10 @@ jobs:
         if: steps.source.outputs.fresh == 'true'
         working-directory: fastlane
         env:
-          REQUESTED_ACTION: ${{ inputs.action || 'apply' }}
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_ACTION: ${{ inputs.action || (github.event_name == 'push' && vars.APPLE_ADS_AUTO_APPLY == 'true' && 'apply' || 'plan') }}
+          APPLE_ADS_DAILY_BUDGET_AUD: ${{ secrets.APPLE_ADS_DAILY_BUDGET_AUD }}
+          APPLE_ADS_MAX_CPT_AUD: ${{ secrets.APPLE_ADS_MAX_CPT_AUD }}
           APPLE_ADS_CLIENT_ID: ${{ secrets.APPLE_ADS_CLIENT_ID }}
           APPLE_ADS_TEAM_ID: ${{ secrets.APPLE_ADS_TEAM_ID }}
           APPLE_ADS_KEY_ID: ${{ secrets.APPLE_ADS_KEY_ID }}
@@ -126,8 +126,16 @@ jobs:
           printf '%s' "$APPLE_ADS_PRIVATE_KEY_BASE64" | base64 --decode > "$APPLE_ADS_PRIVATE_KEY_PATH"
           if [ "$REQUESTED_ACTION" = apply ]; then
             bundle exec fastlane ios ads action:plan output:"$RUNNER_TEMP/apple-ads-plan.json"
+            if [ "$GITHUB_EVENT_NAME" = push ]; then
+              node -e 'const report = require(process.argv[1]); if (report.action !== "plan" || report.pending.length !== 0) throw Error("Automatic apply blocked by pending ads")' "$RUNNER_TEMP/apple-ads-plan.json"
+            fi
+            [ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA" ] || { echo '::error::Main advanced during planning'; exit 1; }
           fi
           bundle exec fastlane ios ads action:"$REQUESTED_ACTION" output:"$RUNNER_TEMP/apple-ads-result.json"
+      - name: Summarize live reconciliation
+        if: steps.source.outputs.fresh == 'true'
+        run: |
+          node -e 'const report = require(process.argv[1]); console.log("### Apple Ads", report.action, "·", report.changes.length, "changes ·", report.pending.length, "pending groups")' "$RUNNER_TEMP/apple-ads-result.json" >> "$GITHUB_STEP_SUMMARY"
       - name: Retain ads plan and readback
         if: always()
         uses: actions/upload-artifact@v4

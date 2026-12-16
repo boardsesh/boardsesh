@@ -1,3 +1,4 @@
+import { resolveBudget } from '../lib/apple-ads-budget';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 const { factory, sdk } = vi.hoisted(() => ({
   factory: vi.fn(),
@@ -22,10 +23,10 @@ const { factory, sdk } = vi.hoisted(() => ({
 }));
 vi.mock('@apple/apple-ads-platform', () => ({ createAppleAdsApi: factory }));
 import { appleAdsClient } from '../lib/apple-ads-client';
-import { validateConfig, type Kind } from '../lib/apple-ads';
+import { type Kind } from '../lib/apple-ads';
 import { readFileSync } from 'node:fs';
 function config() {
-  return validateConfig(JSON.parse(readFileSync('app-stores/apple/ads.json', 'utf8')));
+  return resolveBudget(JSON.parse(readFileSync('app-stores/apple/ads.json', 'utf8')));
 }
 async function client() {
   for (const key of ['CLIENT_ID', 'TEAM_ID', 'KEY_ID', 'PRIVATE_KEY_PATH']) {

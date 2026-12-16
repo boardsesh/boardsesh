@@ -34,14 +34,13 @@ describe('Apple Ads workflow boundaries', () => {
     const reconcile = workflow.jobs.reconcile;
     expect(reconcile.if).toContain("github.event_name != 'pull_request'");
     expect(reconcile.if).toContain("github.ref == 'refs/heads/main'");
-    expect(reconcile.if).toContain(
-      "&& (github.event_name == 'workflow_dispatch' || vars.APPLE_ADS_AUTO_APPLY == 'true')",
-    );
+    expect(reconcile.if).toContain("&& (github.event_name == 'workflow_dispatch' || github.event_name == 'push')");
     expect(reconcile.environment).toBe('Production');
     expect(workflow.permissions).toEqual({ contents: 'read' });
     expect(workflow.concurrency['cancel-in-progress']).toBe(false);
     expect(workflow.concurrency.group).toContain('apple-ads-21374740');
     expect(workflow.on).not.toHaveProperty('schedule');
+    expect(workflow.on.push).toEqual({ branches: ['main'], paths: ['app-stores/apple/ads.json'] });
     for (const step of reconcile.steps) {
       expect(step.uses ?? '').not.toContain('actions/cache');
       expect(step.with?.cache).not.toBe(true);
@@ -55,7 +54,9 @@ describe('Apple Ads workflow boundaries', () => {
 
   it('previews live changes before applying and cleans up private keys', () => {
     const step = workflow.jobs.reconcile.steps.find((entry) => entry.name === 'Reconcile Apple Ads');
-    expect(step?.env?.REQUESTED_ACTION).toBe("${{ inputs.action || 'apply' }}");
+    expect(step?.env?.REQUESTED_ACTION).toBe(
+      "${{ inputs.action || (github.event_name == 'push' && vars.APPLE_ADS_AUTO_APPLY == 'true' && 'apply' || 'plan') }}",
+    );
     expect(step?.if).toBe("steps.source.outputs.fresh == 'true'");
     const guard = workflow.jobs.reconcile.steps.find(
       (entry) => entry.name === 'Verify current main before paid writes',
@@ -69,6 +70,12 @@ describe('Apple Ads workflow boundaries', () => {
     expect(step?.run).not.toContain('${{');
     expect(step?.run?.indexOf('action:plan')).toBeLessThan(step?.run?.indexOf('action:"$REQUESTED_ACTION"') ?? 0);
     expect(step?.env).toHaveProperty('APPLE_ADS_PRIVATE_KEY_BASE64');
+    expect(step?.env).toHaveProperty('APPLE_ADS_DAILY_BUDGET_AUD');
+    expect(step?.env).toHaveProperty('APPLE_ADS_MAX_CPT_AUD');
+    const script = step!.run!;
+    expect(script.indexOf('report.pending.length !== 0')).toBeGreaterThan(script.indexOf('action:plan'));
+    expect(script.indexOf('git/ref/heads/main')).toBeGreaterThan(script.indexOf('report.pending.length !== 0'));
+    expect(script.indexOf('git/ref/heads/main')).toBeLessThan(script.indexOf('action:"$REQUESTED_ACTION"'));
     const artifact = workflow.jobs.reconcile.steps.find((entry) => entry.uses?.startsWith('actions/upload-artifact'));
     expect(artifact?.with?.path).not.toContain('.pem');
   });

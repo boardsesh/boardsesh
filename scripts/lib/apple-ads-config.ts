@@ -1,11 +1,16 @@
 export type Row = Record<string, unknown>;
 export interface GroupConfig {
+  id?: number;
+  adId?: number;
+  creativeId?: number;
   target: string;
   maxCptBid: string;
   status: 'ENABLED' | 'PAUSED';
   keywords: string[];
 }
 export interface CampaignConfig {
+  id?: number;
+  endTime?: string;
   country: string;
   dailyBudget: string;
   status: 'ENABLED' | 'PAUSED';
@@ -18,6 +23,14 @@ export interface AdsConfig {
   appId: number;
   currency: string;
   namespace: string;
+  discovery?: {
+    campaignId: number;
+    adGroupId: number;
+    dailyBudget: string;
+    status: 'ENABLED' | 'PAUSED';
+    searchMatch: boolean;
+    pausedExactKeywords: string[];
+  };
   legacyCampaignIds: number[];
   campaigns: CampaignConfig[];
 }
@@ -42,7 +55,7 @@ export function money(amount: unknown): string {
 export function validateConfig(input: unknown): AdsConfig {
   const config = row(input) as unknown as AdsConfig;
   if (
-    config.version !== 1 ||
+    ![1, 2].includes(config.version) ||
     !Number.isSafeInteger(config.adAccountId) ||
     config.adAccountId <= 0 ||
     !Number.isSafeInteger(config.appId) ||
@@ -97,6 +110,14 @@ export function validateConfig(input: unknown): AdsConfig {
       }
     }
   }
+  if (config.version === 2) {
+    validateBindings(config);
+  } else if (
+    config.discovery ||
+    config.campaigns.some((c) => c.id || c.endTime || c.groups.some((g) => g.id || g.adId || g.creativeId))
+  ) {
+    throw new Error('Bindings require version 2');
+  }
   return config;
 }
 export function campaignName(config: AdsConfig, campaign: CampaignConfig) {
@@ -104,4 +125,47 @@ export function campaignName(config: AdsConfig, campaign: CampaignConfig) {
 }
 export function groupName(group: GroupConfig) {
   return `${group.target} Exact`;
+}
+
+function validateBindings(config: AdsConfig) {
+  const d = config.discovery;
+  if (
+    config.adAccountId !== 21374740 ||
+    config.appId !== 6761350784 ||
+    config.currency !== 'AUD' ||
+    config.namespace !== 'Boardsesh Managed' ||
+    config.legacyCampaignIds.length !== 1 ||
+    config.legacyCampaignIds[0] !== 2143695506 ||
+    !d ||
+    d.campaignId !== 2144850955 ||
+    d.adGroupId !== 2151728892 ||
+    !['ENABLED', 'PAUSED'].includes(d.status) ||
+    typeof d.searchMatch !== 'boolean' ||
+    !Array.isArray(d.pausedExactKeywords) ||
+    JSON.stringify([...d.pausedExactKeywords].sort()) !==
+      JSON.stringify(['kilter', 'moonboard', 'spray wall', 'tension'])
+  ) {
+    throw new Error('Invalid Boardsesh campaign bindings');
+  }
+  money(d.dailyBudget);
+  const ids = new Set<number>([...config.legacyCampaignIds, d.campaignId, d.adGroupId]);
+  function reserve(id?: number) {
+    if (!id || !Number.isSafeInteger(id) || id < 1 || ids.has(id)) {
+      throw new Error('Missing or duplicate Apple Ads binding');
+    }
+    ids.add(id);
+  }
+  for (const c of config.campaigns) {
+    reserve(c.id);
+    if (!c.endTime || !Number.isFinite(Date.parse(c.endTime)) || new Date(c.endTime).toISOString() !== c.endTime) {
+      throw new Error('Expected UTC campaign expiry with milliseconds');
+    }
+    for (const g of c.groups) {
+      reserve(g.id);
+      reserve(g.adId);
+      if (!g.creativeId || !Number.isSafeInteger(g.creativeId) || g.creativeId < 1) {
+        throw new Error('Missing creative binding');
+      }
+    }
+  }
 }
