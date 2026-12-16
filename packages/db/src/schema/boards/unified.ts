@@ -858,13 +858,13 @@ export const boardClimbStats = pgTable(
     // with quality_average = upstream_quality_average = 0 and no Boardsesh
     // votes. Migration 0151 already nulled this exact "unrated" 0-sentinel
     // once ("Prod: 22,498 rows... moonboard 19,883") and the MoonBoard problems
-    // importer writes it straight back: import-moonboard-problems.ts passes the
+    // importer wrote it straight back: import-moonboard-problems.ts passed the
     // dump's `userRating` through verbatim, and MoonBoard uses 0 for "not rated
-    // yet" (see #4617). `> 0` therefore fails the migration outright (23514
+    // yet" (#4617). `> 0` therefore fails the migration outright (23514
     // check_violation on ADD CONSTRAINT's table rewrite) against real data, so
     // the lower bound is relaxed to admit 0.
     //
-    // TIGHTEN TO `> 0` once #4617 lands: fix the importer, re-run a 0151-style
+    // TIGHTEN TO `> 0` next: #4617 fixed the importer; re-run a 0151-style
     // backfill (0151 predates the 0166/0167 split, so upstream_quality_average
     // was never cleaned), then narrow both bounds here. Until then this still
     // catches the actually-impossible cases (negative, >5) a broken blend or

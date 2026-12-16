@@ -9,6 +9,7 @@ import {
   moveToHoldState,
   moonBoardGradeToDifficultyId,
   moonBoardGradeConflictFields,
+  moonBoardRatingToQuality,
   recordUnmappedMoonBoardGrade,
   uuidv5,
   MOONBOARD_UUID_NAMESPACE,
@@ -251,5 +252,31 @@ void describe('moonBoardGradeConflictFields', () => {
       const text = sqlText(fragment).toLowerCase();
       assert.ok(text.startsWith('coalesce('), `${name} should be COALESCE-wrapped, got: ${text}`);
     }
+  });
+});
+
+// Issue #4617: the legacy dump importer (scripts/import-moonboard-problems.ts)
+// and the daily catalog mapper both store this value in quality_average and
+// upstream_quality_average, so an unrated problem must come back as NULL.
+void describe('moonBoardRatingToQuality', () => {
+  void it('maps the unrated sentinel 0 to null', () => {
+    assert.equal(moonBoardRatingToQuality(0), null);
+  });
+
+  void it('maps a missing rating to null', () => {
+    assert.equal(moonBoardRatingToQuality(null), null);
+    assert.equal(moonBoardRatingToQuality(undefined), null);
+  });
+
+  void it('maps ratings off the 1-5 star scale to null', () => {
+    for (const rating of [-1, 0.5, 5.01, 6, Number.NaN, Number.POSITIVE_INFINITY]) {
+      assert.equal(moonBoardRatingToQuality(rating), null, `rating ${rating}`);
+    }
+  });
+
+  void it('keeps a rated problem at its value, including both ends of the scale', () => {
+    assert.equal(moonBoardRatingToQuality(1), 1);
+    assert.equal(moonBoardRatingToQuality(3.6), 3.6);
+    assert.equal(moonBoardRatingToQuality(5), 5);
   });
 });
