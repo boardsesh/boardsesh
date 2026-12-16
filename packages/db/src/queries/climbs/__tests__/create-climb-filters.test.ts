@@ -205,25 +205,20 @@ void describe('createClimbFilters: zone modes', () => {
     assert.match(rendered, /JOIN\s+zone_bp/);
     assert.match(rendered, /zone_bp\.hole_id\s*=\s*zone_ch\.hold_id/);
     assert.match(rendered, /MOD\(\(zone_bp\.hole_id - 1\), 11\)/);
-    assert.match(rendered, /1\.1 \+/);
-    // Loose on the trailing digits: the vertical origin is computed in floating
-    // point (18 * 0.94 renders as 16.919999999999998), so pinning it exactly
-    // asserts the formatter rather than the calibration.
-    assert.match(rendered, /16\.9\d* -/);
+    // The calibrated numbers themselves are checked against the client's zone
+    // frame, cell by cell, in moonboard-zone-coordinates.test.ts.
     assert.doesNotMatch(rendered, /zone_bh\.x\s*>?=/);
     assert.doesNotMatch(rendered, /zone_bh\.y\s*>?=/);
     assert.doesNotMatch(rendered, /zone_bp\.set_id IN/);
   });
 
-  void it('uses Mini MoonBoard calibration for Mini anyHold zones', () => {
+  void it('uses the Mini MoonBoard grid for Mini anyHold zones', () => {
     const filters = createClimbFilters(
       { board_name: 'moonboard', layout_id: 6, size_id: 1, set_ids: [], angle: 40 },
       { zoneBox, zoneMode: 'anyHold' },
     );
 
     const rendered = sqlToString(filters.zoneConditions[0]);
-    assert.match(rendered, /1\.1517 \+/);
-    assert.match(rendered, /11\.04\d* -/);
     assert.match(rendered, /12 - \(FLOOR/);
   });
 

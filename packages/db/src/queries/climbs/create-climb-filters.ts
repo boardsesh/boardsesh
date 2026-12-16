@@ -1,11 +1,6 @@
 import { type SQL, desc, eq, gt, isNotNull, sql, like, notLike, inArray, isNull, or, and } from 'drizzle-orm';
 import { QueryBuilder, alias } from 'drizzle-orm/pg-core';
-import {
-  getMoonBoardGeometryByLayoutId,
-  isSizeScopedBoard,
-  supportsLayerOverlapFiltering,
-  woodsHoldIdsInZone,
-} from '@boardsesh/board-config';
+import { isSizeScopedBoard, supportsLayerOverlapFiltering, woodsHoldIdsInZone } from '@boardsesh/board-config';
 import { getTallWideScope } from '@boardsesh/board-constants/product-sizes';
 import { BOULDER_GRADES } from '@boardsesh/board-constants/boulder-grade-mapping';
 import { climbNameLikePattern } from '@boardsesh/climb-filters';
@@ -25,6 +20,7 @@ import { hasNameQuery, type BoardRouteParams, type ClimbSearchParams } from './t
 import { realBenchmarkCondition } from './benchmark';
 import { followedAuthorCondition } from './followed-authors';
 import { climbHoldPlacementMatchSql } from './placement-match';
+import { moonBoardZoneCoordinates } from './moonboard-zone-coordinates';
 import {
   browsedAngleRestrictionSql,
   effectiveStatsColumn,
@@ -383,22 +379,6 @@ export function climbTypeConditions(searchParams: Pick<ClimbSearchParams, 'bould
     return [gt(boardClimbs.framesCount, 1)];
   }
   return [];
-}
-
-function moonBoardZoneCoordinates(layoutId: number, placementHoleId: SQL): { x: SQL; y: SQL } {
-  const geometry = getMoonBoardGeometryByLayoutId(layoutId);
-  const { leftMargin, rightMargin, topMargin, bottomMargin } = geometry.calibration;
-  const horizontalOrigin = leftMargin * geometry.numColumns;
-  const horizontalScale = 1 - leftMargin - rightMargin;
-  const verticalOrigin = geometry.rowTop * (1 - topMargin);
-  const verticalScale = (geometry.rowTop / geometry.numRows) * (1 - topMargin - bottomMargin);
-  const cellIndex = sql`(${placementHoleId} - 1)`;
-  const row = sql`(FLOOR(${cellIndex} / ${geometry.numColumns}) + 1)`;
-
-  return {
-    x: sql`${horizontalOrigin} + (MOD(${cellIndex}, ${geometry.numColumns}) + 0.5) * ${horizontalScale}`,
-    y: sql`${verticalOrigin} - (${geometry.rowTop} - ${row} + 0.5) * ${verticalScale}`,
-  };
 }
 
 /**
