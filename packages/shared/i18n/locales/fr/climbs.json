@@ -148,7 +148,7 @@
     "title": "Grade Boardsesh",
     "moonboardBody": "Nous n'avons pas encore de données de cotation communautaires pour le MoonBoard. Enregistre tes croix Moon sur Boardsesh pour aider à la débloquer.",
     "woodsBody": "Nous n'avons pas encore de données de cotation communautaires pour le Woods Board. Enregistre tes croix sur le Woods pour aider à la débloquer.",
-    "sprayBody": "Sur une Spraywall, la crew cote chaque bloc. La première ascension fixe la cotation, puis la cotation de chaque grimpeur la fait évoluer.",
+    "sprayBody": "Sur une Spraywall, la crew cote chaque bloc. Tu peux proposer une cotation dès un essai, même avant la première croix.",
     "loadError": "Impossible de charger le grade pour le moment.",
     "byAngle": "Sa difficulté selon l'angle",
     "summaryLocal": "local",
@@ -372,7 +372,7 @@
       "dateLabel": "Date",
       "timeLabel": "Heure",
       "gradeLabel": "Ma cotation",
-      "gradeHelp": "La cotation affichée pour toi sur ce bloc. Pas besoin de l’avoir enchaîné.",
+      "gradeHelp": "Ta dernière cotation à cet angle compte, même sur un essai.",
       "starsLabel": "Étoiles",
       "triesLabel": "Essais",
       "noteLabel": "Note",
@@ -405,7 +405,7 @@
       "setTriesAria_one": "Mettre {{count}} essai",
       "setTriesAria_other": "Mettre {{count}} essais",
       "moreTriesAria": "Un essai de plus",
-      "firstAscent": "Première ascension : fixe la cotation du bloc pour enregistrer une croix.",
+      "firstAscent": "Ce bloc n’a pas encore de cotation. Choisis-en une pour enregistrer la première croix.",
       "boardAngleMeta": "{{board}} · {{angle}}°"
     },
     "filter": {

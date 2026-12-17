@@ -678,10 +678,10 @@ tick's status and queue item exactly as from the sheet (`docs/product/workout-st
 - **Sent** logs a flash when the climber has no tick on the climb at this angle and no fall on this queue item
   earlier in the block, else a send (`deriveAscentType`). While the logbook is still loading it says send, as the
   sheet does.
-- **A spray climb nobody has sent** needs a grade, which only the sheet asks for, so Sent opens Log ascent instead.
-  Fell still logs at once: a try sets no grade. The queue's copy of the climb never hears of a send, so once the
-  climber's own send is in this block's tick log (this queue item) or their logbook (this angle), later Sents log in
-  one tap again.
+- **Sent opens Log ascent** on an unsent spray climb only when the selected angle has no grade yet.
+  A grade suggested on an attempt is enough to keep one-tap logging available. Fell always logs at once.
+  Quick Tick loads the climber's own stars and grade for this angle. Changing angle refreshes each
+  untouched field independently. Notes and tries stay put. Clearing a field withdraws only that vote.
 - **One tap at a time.** A second tap within 700 ms (`ONE_TAP_GUARD_MS`), on either button, is dropped, and so is a
   tap while a save for that queue item is still in flight. A fumbled double tap logs one go, never a fall and a send.
   The guard, the in-flight saves and the saved line are shared by every Fell / Sent on screen

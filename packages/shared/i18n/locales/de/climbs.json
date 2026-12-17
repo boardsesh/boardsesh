@@ -148,7 +148,7 @@
     "title": "Boardsesh-Grad",
     "moonboardBody": "Für MoonBoard haben wir noch keine Grad-Daten aus der Community. Trag deine Moon-Begehungen auf Boardsesh ein, damit es losgehen kann.",
     "woodsBody": "Für das Woods Board haben wir noch keine Grad-Daten aus der Community. Trag deine Woods-Begehungen auf Boardsesh ein, damit es losgehen kann.",
-    "sprayBody": "An einer Spraywall bewertet die Crew jeden Boulder. Die Erstbegehung legt den Grad fest, danach verschiebt ihn jede weitere Bewertung.",
+    "sprayBody": "An einer Spraywall bewertet die Crew jeden Boulder. Du kannst schon bei einem Versuch einen Grad vorschlagen, auch vor der Erstbegehung.",
     "loadError": "Der Grad konnte gerade nicht geladen werden.",
     "byAngle": "Wie er sich je Winkel klettert",
     "summaryLocal": "lokal",
@@ -372,7 +372,7 @@
       "dateLabel": "Datum",
       "timeLabel": "Zeit",
       "gradeLabel": "Mein Grad",
-      "gradeHelp": "Der Grad, den du bei diesem Boulder siehst. Geht auch ohne Begehung.",
+      "gradeHelp": "Dein letzter Grad bei diesem Winkel zählt, auch bei einem Versuch.",
       "starsLabel": "Sterne",
       "triesLabel": "Versuche",
       "noteLabel": "Notiz",
@@ -405,7 +405,7 @@
       "setTriesAria_one": "Auf {{count}} Versuch setzen",
       "setTriesAria_other": "Auf {{count}} Versuche setzen",
       "moreTriesAria": "Ein Versuch mehr",
-      "firstAscent": "Erstbegehung: Lege den Grad des Boulders fest, um eine Begehung einzutragen.",
+      "firstAscent": "Dieser Boulder hat noch keinen Grad. Wähle einen, um die Erstbegehung einzutragen.",
       "boardAngleMeta": "{{board}} · {{angle}}°"
     },
     "filter": {
