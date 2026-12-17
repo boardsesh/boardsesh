@@ -1,8 +1,13 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
-import type { SaveTickMutationResponse, SaveTickMutationVariables } from '@boardsesh/graphql/operations';
+import type {
+  SaveTickMutationResponse,
+  SaveTickMutationVariables,
+  UpdateTickVariables,
+  UpdateTickResponse,
+} from '@boardsesh/graphql/operations';
 import type { ClimbStatsForClimbEntry } from '@boardsesh/graphql/operations';
-import type { ClimbStatsEvent } from '@boardsesh/shared-schema';
+import type { ClimbOpinion, ClimbStatsEvent } from '@boardsesh/shared-schema';
 import type { SaveClimbInput, UpdateClimbInput } from '@boardsesh/shared-schema';
 import type { SaveClimbResponse, UpdateClimbResponse } from './climb-helpers';
 
@@ -106,6 +111,11 @@ export type BoardAdapter = {
     variables: SaveTickMutationVariables,
     helpers: { queryClient: QueryClient; executeHttp: ExecuteHttp },
   ) => Promise<SaveTickMutationResponse['saveTick'] | null>;
+  /** A queued edit retains the raw snapshot and its independent opinion intent. */
+  updateTickOffline?: (
+    variables: UpdateTickVariables,
+    queryClient: QueryClient,
+  ) => Promise<(UpdateTickResponse['updateTick'] & { currentOpinion: ClimbOpinion; preserveBoard: boolean }) | null>;
   /**
    * Optional read of which climb version each of the climber's own ticks was
    * logged on, keyed by tick uuid, for the given climbs. Mobile answers from

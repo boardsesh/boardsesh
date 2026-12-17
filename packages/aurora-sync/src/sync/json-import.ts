@@ -24,6 +24,8 @@ import {
   populateDenormalizedColumns,
   recomputeClimbStatsBulk,
   syncImportedTickOpinions,
+  climbOpinionReadsEnabled,
+  markClimbStatsRecomputePending,
   climbOpinionWritesEnabled,
   foreignPlaylistOwnerGuard,
   lockUserTicksForImport,
@@ -1460,6 +1462,7 @@ export async function importJsonExportData(
 
   // Step 7: Batch-insert ascents and attempts, plus self-heal any pre-#3301
   // mislabeled sends and pre-#3521 dropped mirror flags, all in one transaction.
+  let opinionKeys: ClimbStatsKey[] = [];
   let healedMislabeledSends = 0;
   let healedMirrorFlags = 0;
   await db.transaction(async (tx) => {
@@ -1513,13 +1516,16 @@ export async function importJsonExportData(
     // Repair mirror flags even when dedup skipped the row (#3521).
     healedMirrorFlags = await healJsonImportMirrorFlags(tx, boardType, userId, mirroredTickKeys, now);
     if (climbOpinionWritesEnabled()) {
-      await syncImportedTickOpinions(
+      opinionKeys = await syncImportedTickOpinions(
         tx,
         userId,
         boardType,
         'json_import',
         [...ascentRows, ...attemptRows].flatMap((row) => row.auroraId ?? []),
       );
+      if (climbOpinionReadsEnabled()) {
+        await markClimbStatsRecomputePending(tx, opinionKeys);
+      }
     }
 
     // Group the written ticks into sessions, once per window, in this transaction. An
@@ -1531,17 +1537,7 @@ export async function importJsonExportData(
     );
   });
 
-  // Structured breadcrumb (info-level, not an error) so we can measure how often
-  // the merged-shape Aurora export path actually fires in prod — and confirm the
-  // #3301 discriminator assumption against real Tension/TB2 imports. Uses
-  // console (with key=value fields) rather than the backend winston logger on
-  // purpose: this shared package must not depend on `packages/backend`, and it
-  // already logs via console elsewhere. The backend captures stdout regardless.
-  // Counterpart breadcrumb for #3521. Whether Aurora's account export carries a
-  // mirror field at all was unverified when this shipped — no real export was
-  // available to check — so this is how prod answers it: a non-zero
-  // mirroredRecords on a real import confirms the field exists and is named
-  // `is_mirror`. Counts only, no user content.
+  // Aggregate only. Record provider support for merged bids and mirrors (#3521).
   if (mirroredTickKeys.length > 0 || healedMirrorFlags > 0) {
     console.info(
       `[aurora-import][3521] mirrored records: boardType=${boardType} mirroredRecords=${mirroredTickKeys.length} healedMirrorFlags=${healedMirrorFlags}`,
@@ -1576,7 +1572,7 @@ export async function importJsonExportData(
       angle: key.angle,
     });
   }
-  const importedAscentKeyList = [...importedAscentKeys.values()];
+  const importedAscentKeyList = [...importedAscentKeys.values(), ...opinionKeys];
   await recomputeClimbStatsBulk(db, importedAscentKeyList);
 
   // Step 8: Import circuits as playlists (separate transaction per circuit

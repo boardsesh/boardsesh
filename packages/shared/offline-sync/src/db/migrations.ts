@@ -452,5 +452,27 @@ export async function runMigrations(db: OfflineDatabase): Promise<SchemaCompatib
     });
   }
 
+  // Additive user cache only. Raising schema_version would lock the previous
+  // stable bundle out of its v16 logbook and outbox after an OTA rollback.
+  // A rolled-back bundle doesn't know this table, so its normal stamp removal
+  // also needs to wipe the cache when accounts change.
+  await db.execAsync(`CREATE TABLE IF NOT EXISTS board_climb_ratings (
+    user_id TEXT NOT NULL,
+    board_type TEXT NOT NULL,
+    climb_uuid TEXT NOT NULL,
+    angle INTEGER NOT NULL,
+    quality INTEGER,
+    difficulty INTEGER,
+    rating_updated_at TEXT,
+    difficulty_updated_at TEXT,
+    updated_at TEXT,
+    PRIMARY KEY (board_type, climb_uuid, angle)
+  );
+  CREATE TRIGGER IF NOT EXISTS clear_climb_opinions_on_logout
+    AFTER DELETE ON sync_meta WHEN OLD.key = 'local_user_id'
+    BEGIN
+      DELETE FROM board_climb_ratings;
+      DELETE FROM sync_meta WHERE key IN ('checkpoint:board_climb_ratings', 'checkpoint:climb-opinions-mode');
+    END;`);
   return classifySchemaVersion(LATEST_SCHEMA_VERSION);
 }

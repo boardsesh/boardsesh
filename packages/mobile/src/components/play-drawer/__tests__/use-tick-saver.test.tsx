@@ -5,12 +5,7 @@ import { createElement, type ReactNode } from 'react';
 import { logbookClimbAngleKey, type LogbookEntry, type SaveTickOptions } from '@boardsesh/board-react';
 import { MIN_ATTEMPT_COUNT } from '@boardsesh/play-view';
 
-// The one save path every mobile tick takes. The Log ascent sheet's behaviour on
-// top of it (labels, tries control, reset after save) is covered by
-// use-quick-tick-form.test.tsx; this file pins the contract the later callers
-// (the workout player's one-tap buttons) build on: what reaches the mutation,
-// the order of the side effects after a save, and the error copy.
-
+// The save contract shared by Quick Tick and one-tap workout logging.
 const CLIMB_UUID = 'climb-1';
 const ANGLE = 40;
 const NOW_MS = 1_760_000_000_000;
@@ -309,9 +304,8 @@ describe('useTickSaver save input', () => {
   it('sends the climb, the fields, the session and the board in one tick', () => {
     const { result } = renderSaver();
 
-    expect(result.current.save(fields({ quality: 3, difficulty: 18, comment: 'heel hook', isMirror: true }))).toBe(
-      true,
-    );
+    const tick = fields({ quality: 3, difficulty: 18, comment: 'heel hook', isMirror: true, qualityEdited: true });
+    expect(result.current.save(tick)).toBe(true);
 
     expect(saveMock.mutateAsync).toHaveBeenCalledTimes(1);
     expect(sentInput()).toEqual({
@@ -322,6 +316,9 @@ describe('useTickSaver save input', () => {
       attemptCount: 2,
       quality: 3,
       difficulty: 18,
+      qualityEdited: true,
+      difficultyEdited: false,
+      opinionAt: expect.any(String),
       isBenchmark: false,
       baseAscensionistCount: undefined,
       comment: 'heel hook',

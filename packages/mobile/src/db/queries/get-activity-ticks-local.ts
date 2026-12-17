@@ -1,5 +1,6 @@
 import { canServeLocalUserData, getLocalUserId, type SqlExecutor } from '@boardsesh/offline-sync';
 import type { ProjectTickEntry, WeekActivityEntry } from '@boardsesh/profile-stats';
+import { TICK_GROUP_SQL } from './tick-twins-local';
 
 /**
  * One tick for Home's own-climbing cards: This week (#7690) and Back to your
@@ -64,8 +65,7 @@ export async function readActivityTicksLocal(db: SqlExecutor, viewerId: string):
        AND t.status IN ('flash', 'send', 'attempt')
        AND t.board_type IS NOT NULL AND t.climb_uuid IS NOT NULL
        AND t.angle IS NOT NULL AND t.climbed_at IS NOT NULL
-     GROUP BY t.board_type, t.climb_uuid, t.angle, t.climbed_at, t.is_mirror, t.status, t.attempt_count,
-       t.quality, t.difficulty, t.is_benchmark, t.comment`,
+     GROUP BY ${TICK_GROUP_SQL}`,
     [ownerUserId],
   );
   // Do not publish a batch read across a wipe or a re-stamp.

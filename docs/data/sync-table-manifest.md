@@ -160,8 +160,12 @@ Pull only the signed-in climber’s current votes, ordered by `(updated_at, id)`
 `climb_uuid`, `angle`, `quality`, `difficulty`, `rating_updated_at`, `difficulty_updated_at` and `updated_at`.
 
 Each decision time applies to one field. An explicit withdrawal sends a null vote and its decision
-time, even after the last tick disappears. A delayed pull must preserve newer pending edits. While
-opinion reads are disabled the server returns an empty page with the incoming cursor unchanged.
+time, even after the last tick disappears. A delayed pull must preserve newer pending edits.
+
+Request the root `climbOpinionReadsEnabled` field alongside every page. When it is true, an empty page
+means there are no new decisions. When false, ignore cached opinions. The server returns an empty
+page with the incoming cursor unchanged. Older servers may reject either field. In that case use
+the legacy tick fields and leave other sync tables running.
 
 ### `playlists` — `syncPlaylists` (user data)
 

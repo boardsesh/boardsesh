@@ -280,6 +280,8 @@ export {
 } from './sync/checkpoints';
 export type { SyncCheckpoint } from './sync/checkpoints';
 export { TABLE_CONFIGS, USER_DATA_TABLES, BOARD_DATA_TABLES } from './sync/table-config';
+export { graphqlErrorRejectsUnknownInputField } from './mutation-queue/error-classification';
+export { OPINION_MODE_SQL, writeLocalClimbOpinion } from './sync/climb-opinions';
 export type { TableSyncConfig } from './sync/table-config';
 export {
   TABLE_INVALIDATE_KEYS,

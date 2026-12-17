@@ -1,3 +1,4 @@
+import type { LogbookEntry } from '@boardsesh/board-react';
 import { useMemo } from 'react';
 import { logbookClimbAngleKey, useOptionalBoardActions, useOptionalBoardLogbook } from '@boardsesh/board-react';
 import { clampToBoulderScale, pickLatestGradedTick } from '@boardsesh/logbook';
@@ -21,6 +22,23 @@ export type MyGrade =
   // `climbedAt` is null when the grade came from a search row, which carries the
   // number but not the tick it came from.
   | { status: 'set'; difficultyId: number; climbedAt: string | null };
+
+// A backdated edit may own today's grade. A null with a decision time
+// withdraws it, so do not search earlier tick snapshots in that case.
+function currentGrade(entries: readonly LogbookEntry[] | undefined) {
+  let newest = null;
+  let hasCurrentOpinion = false;
+  for (const { currentOpinion } of entries ?? []) {
+    if (currentOpinion) {
+      hasCurrentOpinion = true;
+    }
+    const changedAt = currentOpinion?.difficultyUpdatedAt;
+    if (currentOpinion && changedAt && (!newest || Date.parse(changedAt) > Date.parse(newest.climbed_at))) {
+      newest = { difficulty: currentOpinion.difficulty, climbed_at: changedAt };
+    }
+  }
+  return hasCurrentOpinion ? newest : pickLatestGradedTick(entries);
+}
 
 const UNKNOWN: MyGrade = { status: 'unknown' };
 const NONE: MyGrade = { status: 'none' };
@@ -117,7 +135,7 @@ export function useMyGrade(climbUuid: string, angle: number, options: UseMyGrade
     // The logbook is the freshest source — it carries an optimistic tick the
     // moment it is saved — so it wins whenever it has resolved this climb.
     if (logbookResolved) {
-      const latest = pickLatestGradedTick(entries);
+      const latest = currentGrade(entries);
       if (!latest || latest.difficulty == null) {
         return NONE;
       }
@@ -131,7 +149,7 @@ export function useMyGrade(climbUuid: string, angle: number, options: UseMyGrade
       }
       return { status: 'set', difficultyId: clampToBoulderScale(rowDifficulty), climbedAt: null };
     }
-    const displayGrade = pickLatestGradedTick(displayEntries);
+    const displayGrade = currentGrade(displayEntries);
     if (displayGrade?.difficulty != null) {
       return {
         status: 'set',

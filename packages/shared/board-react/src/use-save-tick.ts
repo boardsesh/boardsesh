@@ -103,6 +103,9 @@ export function useSaveTick(boardName: BoardName | null) {
           attemptCount: options.attemptCount,
           quality: options.quality,
           difficulty: options.difficulty,
+          qualityEdited: options.qualityEdited,
+          difficultyEdited: options.difficultyEdited,
+          opinionAt: options.opinionAt,
           isBenchmark: options.isBenchmark,
           comment: options.comment,
           climbedAt: options.climbedAt,
@@ -190,6 +193,19 @@ export function useSaveTick(boardName: BoardName | null) {
       // outbox document), so the saved row's version is not known and the
       // send counts until a later read fills it in (`isTickOnCurrentHolds`).
       const savedEntry = toLogbookEntry(savedTick);
+      // A queued edit can win even when backdated. Give it its own clocks so
+      // the mounted drawer need not wait for replay and a second logbook read.
+      if (boardName && options.opinionAt && (options.qualityEdited || options.difficultyEdited)) {
+        savedEntry.currentOpinion = {
+          boardType: boardName,
+          climbUuid: options.climbUuid,
+          angle: options.angle,
+          quality: options.qualityEdited ? (options.quality ?? null) : null,
+          difficulty: options.difficultyEdited ? (options.difficulty ?? null) : null,
+          ratingUpdatedAt: options.qualityEdited ? options.opinionAt : null,
+          difficultyUpdatedAt: options.difficultyEdited ? options.opinionAt : null,
+        };
+      }
       // `setQueriesData` (not `setQueryData`) so a logbook cache that was
       // removed mid-flight (e.g. invalidate fired between mutate and
       // success) is NOT recreated. setQueriesData iterates already-existing
@@ -218,6 +234,8 @@ export function useSaveTick(boardName: BoardName | null) {
       // Queued saves refresh server-backed lists when the outbox confirms the write.
       if (delivery !== 'queued') {
         invalidateTickPlaylists(queryClient);
+        void queryClient.invalidateQueries({ queryKey: ['localTicks', options.climbUuid] });
+        void queryClient.invalidateQueries({ queryKey: ['logbook', boardName, 'fetch'] });
       }
       onTickSaved?.(options.climbUuid, options.angle);
 
