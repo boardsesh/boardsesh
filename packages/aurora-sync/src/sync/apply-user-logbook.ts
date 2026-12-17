@@ -5,6 +5,9 @@ import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { boardseshTicks, logbookSyncSkips, type LogbookSyncSkipReason } from '@boardsesh/db/schema';
 import {
   recomputeClimbStatsBulk,
+  syncImportedTickOpinions,
+  withdrawClimbOpinionIfNoTicks,
+  climbOpinionWritesEnabled,
   inferUserUtcOffsetSeconds,
   adoptionMatchScoreSeconds,
   MAX_USER_UTC_OFFSET_SECONDS,
@@ -31,41 +34,11 @@ import {
 } from './logbook-row-values';
 
 /**
- * Shared apply logic for the Aurora live pull (ascents + bids), used by BOTH
- * the daemon path (packages/aurora-sync/src/sync/user-sync.ts) and the web
- * cron path (packages/web/app/lib/data-sync/aurora/user-sync.ts) so the
- * timezone-correctness, cross-source claim, soft-delete and edit-clobber
- * behaviour lives in one place.
+ * The daemon and web cron share these rules for ascents and bids:
  *
- * The three behaviours PR4 adds over the previous naive `INSERT … ON CONFLICT
- * (aurora_id)` upsert:
- *
- *  1. Timezone-correct timestamps (§work-item 1). Aurora's naive
- *     "YYYY-MM-DD HH:MM:SS" is UTC; the old `new Date(...).toISOString()`
- *     parsed it as server-local time and shifted every pulled tick by the
- *     deployment's UTC offset. `normalizeTimestamp` pins it to UTC — and makes
- *     the pulled climbed_at IDENTICAL to what the JSON import wrote for the same
- *     ascent, which is what the claim below keys on.
- *
- *  2. Cross-source claim (§work-item 3). On an aurora_id miss, before inserting
- *     a twin, natural-key-match the incoming ascent against the user's existing
- *     json_import / native rows (widened window + per-user offset inference for
- *     pre-fix, timezone-shifted history) and CLAIM the row — stamp
- *     aurora_id/aurora_type/aurora_synced_at, keep origin (origin records FIRST
- *     creation). No twin inserted.
- *
- *  3. Soft-delete honouring (§work-item 5, ascents only). Aurora sets
- *     is_listed=false to tombstone a deleted logbook entry. We stop upserting it
- *     as a live tick: a pull-owned row (origin aurora_pull/kilter_pull) is
- *     deleted; a CLAIMED native/json_import row just has its aurora markers
- *     cleared and the tick is kept (the user still owns it in Boardsesh).
- *
- *  4. Edit-clobber guard (§work-item 7). A by-aurora-id re-sync only overwrites
- *     a row with no local edit since the last sync (COALESCE(edited_at,
- *     updated_at) ≤ aurora_synced_at; a session regroup is not an edit) AND
- *     whose payload changed: no pointless writes, no clobbering a local edit.
- *
- * Operates on the caller's transaction handle — does not open its own.
+ * Normalize timestamps in UTC. Claim matching JSON/native ticks without
+ * changing their origin. Remove only upstream-owned tombstones. Keep
+ * local edits and never duplicate a claimed tick.
  */
 
 type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
@@ -151,8 +124,11 @@ function normalizeBid(item: AuroraApiRow): NormalizedLogbookRow {
     isMirror: toBool(item.is_mirror),
     status: 'attempt',
     attemptCount: int4OrNull(item.bid_count || 1) ?? 1,
-    quality: null,
-    difficulty: null,
+    quality:
+      climbOpinionWritesEnabled() && item.quality != null && item.quality !== ''
+        ? qualityWithinCheck(convertQuality(Number(item.quality)))
+        : null,
+    difficulty: climbOpinionWritesEnabled() ? int4OrNull(item.difficulty) : null,
     isBenchmark: false,
     comment: stripUnstorableText(item.comment ? String(item.comment) : ''),
     climbedAt: normalizeTimestamp(String(item.climbed_at)),
@@ -941,7 +917,8 @@ export async function applyAuroraAscents(
   await lockUserTicksForImport(db, userId, boardName);
 
   const movedClimbedAts: string[] = [];
-  touchedKeys.push(...(await applyAuroraTombstones(db, boardName, userId, tombstoneIds, movedClimbedAts)));
+  const removed = await applyAuroraTombstones(db, boardName, userId, tombstoneIds, movedClimbedAts);
+  touchedKeys.push(...removed);
 
   const unique = dedupeByAuroraId(live);
   for (const batch of chunk(unique, WRITE_CHUNK_SIZE)) {
@@ -974,6 +951,20 @@ export async function applyAuroraAscents(
     skips,
   );
 
+  if (climbOpinionWritesEnabled()) {
+    touchedKeys.push(
+      ...(await syncImportedTickOpinions(
+        db,
+        userId,
+        boardName,
+        'aurora_pull',
+        unique.map((row) => row.auroraId),
+      )),
+    );
+    for (const key of removed) {
+      await withdrawClimbOpinionIfNoTicks(db, { ...key, userId });
+    }
+  }
   await recompute(db, touchedKeys);
 }
 
@@ -1031,5 +1022,9 @@ export async function applyAuroraBids(
     skips,
   );
 
+  const bidIds = unique.map((row) => row.auroraId);
+  if (climbOpinionWritesEnabled()) {
+    touchedKeys.push(...(await syncImportedTickOpinions(db, userId, boardName, 'aurora_pull', bidIds)));
+  }
   await recompute(db, touchedKeys);
 }

@@ -113,3 +113,31 @@ dbTest('a full snapshot of rated attempts on distinct climbs writes in bounded i
   });
   assert.equal((await sql!`SELECT count(*)::int AS rows FROM board_climb_ratings`)[0].rows, 10_000);
 });
+
+dbTest('opinion writes date attempts by day and protect a later native choice on replay', async () => {
+  const previous = process.env.BOARDSESH_CLIMB_OPINIONS;
+  process.env.BOARDSESH_CLIMB_OPINIONS = 'write';
+  try {
+    await importRecording([project(1, 4)]);
+    assert.equal((await tickRows())[0].quality, 4);
+    const read = async () =>
+      (
+        await sql!`SELECT rating,rating_origin,extract(epoch from rating_updated_at)::bigint::text AS decided FROM board_climb_ratings`
+      )[0];
+    assert.deepEqual(
+      { ...(await read()) },
+      { rating: 4, rating_origin: 'moonboard_import', decided: String(Date.parse('2026-01-02') / 1000) },
+    );
+    await sql!`UPDATE board_climb_ratings SET rating=2,rating_origin='native',rating_updated_at='2026-01-03T08:00:00Z'`;
+    await importRecording([project(2, 1, '03')]);
+    assert.equal((await read()).rating, 2);
+    await importRecording([project(3, 5, '04')]);
+    assert.equal((await read()).rating, 5);
+  } finally {
+    if (previous === undefined) {
+      delete process.env.BOARDSESH_CLIMB_OPINIONS;
+    } else {
+      process.env.BOARDSESH_CLIMB_OPINIONS = previous;
+    }
+  }
+});
