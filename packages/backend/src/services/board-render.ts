@@ -728,13 +728,7 @@ async function loadOgFamilyPlane(
  * Draw one board for the share-card family's art slot: the WASM overlay, and the
  * board-sized plane from `ogFamilyPlaneCache`. The caller holds a render slot.
  */
-export async function renderOgFamilyArtLayers(art: OgFamilyArtSpec): Promise<{
-  layers: OgFamilyArtLayers;
-  bokeh: ReturnType<typeof getOgBokehInput>;
-  wasmMs: number;
-  planeMs: number;
-  planeHit: boolean;
-}> {
+export async function renderOgFamilyArtLayers(art: OgFamilyArtSpec, cover = false) {
   const renderer = overlayRenderer;
   if (!renderer) {
     throw new Error('Board renderer is not initialised');
@@ -758,7 +752,9 @@ export async function renderOgFamilyArtLayers(art: OgFamilyArtSpec): Promise<{
     { mirrored: art.mirrored },
   );
   const wasmT0 = performance.now();
-  const overlay = await renderer.render(JSON.stringify(prepared.config));
+  const overlay = await renderer.render(
+    JSON.stringify(cover ? { ...prepared.config, veil: undefined } : prepared.config),
+  );
   const wasmMs = performance.now() - wasmT0;
 
   const planeT0 = performance.now();
@@ -921,7 +917,7 @@ export async function renderOgFamilyArt(params: OgFamilyRenderParams): Promise<O
     let bokeh: ReturnType<typeof getOgBokehInput> = content.fieldGlow ?? { points: [], source: { w: 1200, h: 630 } };
 
     if (art && content.slot !== 'none') {
-      const rendered = await renderOgFamilyArtLayers(art);
+      const rendered = await renderOgFamilyArtLayers(art, !!content.gradient);
       artLayers = rendered.layers;
       bokeh = rendered.bokeh;
       wasmMs = rendered.wasmMs;
@@ -938,7 +934,7 @@ export async function renderOgFamilyArt(params: OgFamilyRenderParams): Promise<O
     if (!params.reddit) {
       noteOgIconState(iconError, 'family');
     }
-    const background = await renderFrostedBokehBuffer(bokeh);
+    const background = content.gradient ?? (await renderFrostedBokehBuffer(bokeh));
     const encoded = await composeOgFamilyCard({ background, slot: content.slot, art: artLayers, textLayers });
     const composeMs = performance.now() - composeT0;
 

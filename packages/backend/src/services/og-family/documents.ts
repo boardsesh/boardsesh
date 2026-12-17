@@ -5,6 +5,7 @@ export const OG_PLAYLIST_GATE = parse(/* GraphQL */ `
   query OgPlaylistGate($playlistId: ID!) {
     playlist(playlistId: $playlistId) {
       name
+      color
       boardType
       isPublic
       gradeSummary {

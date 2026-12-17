@@ -1,3 +1,4 @@
+import { dimCoverPlane, gradientCanvas, visiblePortion } from './og-art-layers';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -431,6 +432,7 @@ export type OgFamilyDots = {
 export type OgFamilyAside = { eyebrow: string; title: string; lines: readonly string[] };
 
 export type OgFamilyCardContent = {
+  gradient?: readonly [string, string];
   slot: OgFamilySlot;
   fontFamily?: string;
   identity?: OgFamilyIdentity;
@@ -1026,7 +1028,7 @@ export async function renderOgFamilyTextLayers(content: OgFamilyCardContent) {
   const { layers } = body;
   // The icon goes in before the wordmark, so the wordmark stays the last layer.
   const wordmark = await renderRaster(
-    `<span size="16pt" weight="700" letter_spacing="1800" foreground="${WORDMARK_COLOR}">BOARDSESH</span>`,
+    `<span size="16pt" weight="700" letter_spacing="1800" foreground="${content.gradient ? '#FFFFFF' : WORDMARK_COLOR}">BOARDSESH</span>`,
     { fontFamily: content.fontFamily },
   );
   const wordmarkLeft = OG_FAMILY_WORDMARK_RIGHT - wordmark.width;
@@ -1141,24 +1143,6 @@ export async function renderOgFamilyPhotoLayers(photo: {
   };
 }
 
-/** Cut the visible rectangle out of a board-sized raw plane when it is not the whole plane. */
-async function visiblePortion(
-  raw: Buffer,
-  width: number,
-  height: number,
-  placement: OgFamilyBoardPlacement,
-): Promise<{ input: Buffer; raw: { width: number; height: number; channels: 4 } }> {
-  const { sourceLeft, sourceTop, visibleWidth, visibleHeight } = placement;
-  if (sourceLeft === 0 && sourceTop === 0 && visibleWidth === width && visibleHeight === height) {
-    return { input: raw, raw: { width, height, channels: 4 } };
-  }
-  const input = await sharp(raw, { raw: { width, height, channels: 4 } })
-    .extract({ left: sourceLeft, top: sourceTop, width: visibleWidth, height: visibleHeight })
-    .raw()
-    .toBuffer();
-  return { input, raw: { width: visibleWidth, height: visibleHeight, channels: 4 } };
-}
-
 /**
  * Build the final card: bokeh, family scrim, the art (if any), the text.
  *
@@ -1166,8 +1150,8 @@ async function visiblePortion(
  * is left of every text column, so the art can never sit under the words.
  */
 export async function composeOgFamilyCard(params: {
-  /** Raw RGBA frosted backdrop, already at canvas size. */
-  background: Buffer;
+  /** Canvas-sized raw RGBA bokeh, or a playlist gradient. */
+  background: Buffer | readonly [string, string];
   slot: OgFamilySlot;
   art: OgFamilyArtLayers | null;
   textLayers: readonly sharp.OverlayOptions[];
@@ -1176,10 +1160,11 @@ export async function composeOgFamilyCard(params: {
 }): Promise<{ buffer: Buffer; contentType: string }> {
   const { background, slot, art, textLayers, format } = params;
 
-  const layers: sharp.OverlayOptions[] = [{ input: buildOgFamilyScrim(slot) }];
+  const cover = !Buffer.isBuffer(background);
+  const layers: sharp.OverlayOptions[] = cover ? [] : [{ input: buildOgFamilyScrim(slot) }];
   if (art) {
     const { placement } = art;
-    if (art.frame) {
+    if (art.frame && !cover) {
       layers.push({
         input: createOgFrameBuffer({
           left: placement.canvasLeft,
@@ -1190,7 +1175,12 @@ export async function composeOgFamilyCard(params: {
       });
     }
     if (art.plane) {
-      const plane = await visiblePortion(art.plane, art.width, art.height, placement);
+      const plane = await visiblePortion(
+        cover ? dimCoverPlane(art.plane) : art.plane,
+        art.width,
+        art.height,
+        placement,
+      );
       layers.push({ ...plane, left: placement.canvasLeft, top: placement.canvasTop, blend: 'over' });
     }
     if (art.overlay) {
@@ -1200,9 +1190,11 @@ export async function composeOgFamilyCard(params: {
   }
   layers.push(...textLayers);
 
-  const composited = sharp(background, {
-    raw: { width: OG_IMAGE_WIDTH, height: OG_IMAGE_HEIGHT, channels: 4 },
-  }).composite(layers);
+  const canvas = cover
+    ? gradientCanvas(background)
+    : sharp(background, {
+        raw: { width: OG_IMAGE_WIDTH, height: OG_IMAGE_HEIGHT, channels: 4 },
+      });
 
-  return encodeOgCard(composited, format);
+  return encodeOgCard(canvas.composite(layers), format);
 }

@@ -61,6 +61,7 @@
     "@boardsesh/new-benchmarks": "workspace:*",
     "@boardsesh/offline-sync": "workspace:*",
     "@boardsesh/play-view": "workspace:*",
+    "@boardsesh/playlist-covers": "workspace:*",
     "@boardsesh/pr-body": "workspace:*",
     "@boardsesh/privacy": "workspace:*",
     "@boardsesh/profile-stats": "workspace:*",

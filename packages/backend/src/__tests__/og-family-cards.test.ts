@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { getVGradeColor } from '@boardsesh/board-constants/grade-colors';
+import { gradeCoverStops, coverFallbackGradient } from '@boardsesh/playlist-covers';
 import { SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
 import { getDefaultRenderBoard } from '@boardsesh/board-config';
 import { buildBoardRenderByteCacheKey, buildOgFamilyByteKey, buildOgFamilyPlaneKey } from '../services/board-render';
@@ -103,7 +105,7 @@ describe('default render boards', () => {
 });
 
 describe('grade band', () => {
-  it('spans two grades as coloured runs', () => {
+  it('spans two grades in both scales', () => {
     const band = buildGradeBand('kilter', { p10Difficulty: 21, p90Difficulty: 26 });
 
     expect(band?.heroRuns.map((run) => run.text)).toEqual(['V5', '–', 'V9']);
@@ -132,6 +134,7 @@ describe('playlist card content', () => {
   const art = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', frames: 'p1r12' };
   const base = {
     name: 'Benchmarks',
+    playlistId: 'benchmarks',
     boardName: 'kilter',
     climbCount: 117,
     art,
@@ -141,6 +144,8 @@ describe('playlist card content', () => {
   it('puts the band in the hero and the count below it', () => {
     const content = buildPlaylistCardContent({ ...base, summary: { p10Difficulty: 21, p90Difficulty: 26 } });
 
+    expect(content.gradient).toEqual(gradeCoverStops(getVGradeColor('V5')!, getVGradeColor('V9')));
+    expect(content.hero.runs.every((run) => run.color === '#FFFFFF')).toBe(true);
     expect(heroText(content)).toBe('V5–V9');
     expect(allText(content)).toContain('117 climbs');
     expect(allText(content)).toContain('Benchmarks');
@@ -159,6 +164,7 @@ describe('playlist card content', () => {
   it('gives the hero to the count, in white, with no grades', () => {
     const content = buildPlaylistCardContent({ ...base, summary: null });
 
+    expect(content.gradient).toEqual(coverFallbackGradient(null, base.playlistId));
     expect(heroText(content)).toBe('117');
     expect(content.hero.wrap).toBe(false);
   });

@@ -61,6 +61,17 @@ function range(low: string, high: string) {
 }
 
 describe('layoutPlaylistPageHeader', () => {
+  it('keeps a smart list’s emoji clear of a wide board and centres it without one', () => {
+    const preset = { ...PHONE, range: null, kicker: '', stamp: 'none' as const };
+    const smart = layoutPlaylistPageHeader({ ...preset, aspect: 1.4 });
+    const empty = layoutPlaylistPageHeader({ ...preset, aspect: null });
+    expect(smart.lines).toEqual([]);
+    expect(smart.lockupLeft + smart.lockupWidth).toBeLessThan(smart.plate!.left);
+    expect(smart.fontSize).toBeLessThan(smart.lockupWidth);
+    expect(empty.lockupLeft + empty.lockupWidth / 2).toBe(PHONE.width / 2);
+    expect(empty.height).toBe(smart.height);
+  });
+
   it('starts the title near 365pt on an iPhone 16 Pro', () => {
     const layout = layoutPlaylistPageHeader({
       ...PHONE,

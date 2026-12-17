@@ -308,6 +308,9 @@ importers:
       '@boardsesh/play-view':
         specifier: workspace:*
         version: link:../shared/play-view
+      '@boardsesh/playlist-covers':
+        specifier: workspace:*
+        version: link:../shared/playlist-covers
       '@boardsesh/pr-body':
         specifier: workspace:*
         version: link:../shared/pr-body

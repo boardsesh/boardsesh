@@ -18,7 +18,9 @@ import { act, render, fireEvent } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import type { Climb } from '@boardsesh/queue';
 import type { Climb as SchemaClimb } from '@boardsesh/shared-schema';
-import { COVER_FALLBACK_PALETTE } from '@boardsesh/playlist-covers';
+import type { PlaylistDetailCoverProps } from '../PlaylistDetailCover';
+import type { PlaylistPageHeaderProps } from '../PlaylistPageHeader';
+import { COVER_FALLBACK_PALETTE, playlistCoverColors } from '@boardsesh/playlist-covers';
 
 const ctrl = vi.hoisted(() => ({
   // The queue's current climb and a view-only preview's, for the row highlight.
@@ -417,19 +419,7 @@ vi.mock('../PlaylistAddToQueueRow', () => ({
 // The cover's own drawing is covered by playlist-detail-cover.test; here only
 // what the header hands it.
 vi.mock('../PlaylistDetailCover', () => ({
-  PlaylistDetailCover: ({
-    coverId,
-    color,
-    icon,
-    candidates,
-    pending,
-  }: {
-    coverId: string;
-    color?: string;
-    icon?: string;
-    candidates: readonly { climbUuid: string }[];
-    pending: boolean;
-  }) =>
+  PlaylistDetailCover: ({ coverId, color, icon, candidates, pending }: PlaylistDetailCoverProps) =>
     createElement('div', {
       'data-detail-cover': coverId,
       'data-cover-color': color ?? '',
@@ -441,19 +431,10 @@ vi.mock('../PlaylistDetailCover', () => ({
 
 // A graded list's page header (H1): its geometry is in playlist-page-header-layout.test; here only what it is handed.
 vi.mock('../PlaylistPageHeader', () => ({
-  PlaylistPageHeader: ({
-    grade,
-    candidates,
-    pending,
-    stamp,
-  }: {
-    grade: { range: { line: string } };
-    candidates: readonly { climbUuid: string }[];
-    pending: boolean;
-    stamp: { creatorName?: string; saveCount?: number } | null;
-  }) =>
+  PlaylistPageHeader: ({ grade, smartIcon, stops, candidates, pending, stamp }: PlaylistPageHeaderProps) =>
     createElement('div', {
-      'data-page-header': grade.range.line,
+      'data-page-header': grade?.range.line ?? smartIcon,
+      'data-stops': stops.join(','),
       'data-cover-candidates': candidates.map((candidate) => candidate.climbUuid).join(','),
       'data-cover-pending': String(pending),
       'data-stamp-name': stamp?.creatorName ?? '',
@@ -873,6 +854,16 @@ describe('PlaylistDetailView', () => {
       <PlaylistDetailView {...makeProps({ hero: { name: 'P', climbCount: 0 }, creatorSlot: <span>by Sam</span> })} />,
     );
     expect(getByText('by Sam')).not.toBeNull();
+  });
+
+  it.each(['liquidGlass', 'material'] as const)('opens a smart list on its preset gradient on %s', (variant) => {
+    ctrl.variant = variant;
+    const hero = { name: 'Liked', climbCount: 0, coverId: 'smart:LIKED_CLIMBS', smartIcon: '❤️', color: '#EC4899' };
+    const { container } = render(<PlaylistDetailView {...makeProps({ hero })} />);
+    const header = container.querySelector('[data-page-header="❤️"]');
+    const { gradient } = playlistCoverColors({ color: hero.color, playlistId: hero.coverId });
+    expect(header?.getAttribute('data-stops')).toBe(gradient.join(','));
+    expect(container.querySelector('[data-detail-cover]')).toBeNull();
   });
 
   describe('graded page header (H1)', () => {

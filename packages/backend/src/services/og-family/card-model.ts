@@ -13,6 +13,8 @@ import {
   type OgFamilySlot,
 } from '@boardsesh/board-render/og-family';
 import { BOARD_TYPE_LABELS, toFlatFrames, type BoardName } from '@boardsesh/board-constants';
+import { gradeCoverStops, coverFallbackGradient, tameForWhite } from '@boardsesh/playlist-covers';
+import { getVGradeColor } from '@boardsesh/board-constants/grade-colors';
 import { getBoulderGradesForBoard } from '@boardsesh/board-constants/boulder-grade-mapping';
 import {
   parseBoardPath,
@@ -121,12 +123,9 @@ export function buildPlaylistArt(boardName: BoardName, climbs: readonly Playlist
 
 export type PlaylistSummaryForCard = { p10Difficulty: number; p90Difficulty: number } | null | undefined;
 
-type GradeBand = { heroRuns: OgFamilyRow['runs']; fontRuns: OgFamilyRow['runs'] };
+type GradeBand = { heroRuns: OgFamilyRow['runs']; fontRuns: OgFamilyRow['runs']; gradient?: readonly [string, string] };
 
-/**
- * The band as coloured runs: `V5–V9` over `6c+ to 7c`. Null when no grades resolve,
- * which puts the count in the hero slot instead.
- */
+/** Keep both grade scales in white over the app's V-grade gradient. */
 export function buildGradeBand(boardName: string, summary: PlaylistSummaryForCard): GradeBand | null {
   if (!summary) {
     return null;
@@ -138,25 +137,16 @@ export function buildGradeBand(boardName: string, summary: PlaylistSummaryForCar
     return null;
   }
 
-  const lowColor = ogFamilyGradeColor(low.font_grade);
-  const highColor = ogFamilyGradeColor(high.font_grade);
-  const heroRuns =
-    low.v_grade === high.v_grade
-      ? [{ text: low.v_grade, color: lowColor }]
-      : [
-          { text: low.v_grade, color: lowColor },
-          { text: '–', color: OG_FAMILY_MUTED },
-          { text: high.v_grade, color: highColor },
-        ];
-  const fontRuns =
-    low.font_grade === high.font_grade
-      ? [{ text: low.font_grade, color: lowColor }]
-      : [
-          { text: low.font_grade, color: lowColor },
-          { text: ' to ', color: OG_FAMILY_MUTED },
-          { text: high.font_grade, color: highColor },
-        ];
-  return { heroRuns, fontRuns };
+  const lowColor = getVGradeColor(low.v_grade);
+  const highColor = getVGradeColor(high.v_grade);
+  const firstColor = lowColor ?? highColor;
+  const range = (start: string, end: string, separator: string) =>
+    (start === end ? [start] : [start, separator, end]).map((text) => ({ text, color: '#FFFFFF' }));
+  return {
+    heroRuns: range(low.v_grade, high.v_grade, '–'),
+    fontRuns: range(low.font_grade, high.font_grade, ' to '),
+    gradient: firstColor ? gradeCoverStops(firstColor, lowColor ? highColor : null) : undefined,
+  };
 }
 
 function climbCountLabel(climbCount: number): string {
@@ -169,6 +159,8 @@ function climbCountLabel(climbCount: number): string {
  * count on `Playlist.climbCount`, which also counts drafts and hidden spray climbs.
  */
 export function buildPlaylistCardContent(params: {
+  playlistId: string;
+  color?: string | null;
   name: string;
   boardName: string;
   climbCount: number;
@@ -183,27 +175,30 @@ export function buildPlaylistCardContent(params: {
   const countText = `${climbCount.toLocaleString('en-US')} ${climbCountLabel(climbCount)}`;
 
   const nameRow: OgFamilyRow = {
-    runs: [{ text: drawnName, color: OG_FAMILY_WHITE }],
+    runs: [{ text: drawnName, color: '#FFFFFF' }],
     sizePt: 27,
     weight: 700,
     maxLines: 2,
     gapBelow: 8,
   };
   const boardRow: OgFamilyRow = {
-    runs: [{ text: boardLine, color: OG_FAMILY_MUTED }],
+    runs: [{ text: boardLine, color: '#FFFFFF' }],
     sizePt: 16,
     weight: 500,
   };
 
   const band = buildGradeBand(boardName, summary);
+  const [start, end] = band?.gradient ?? coverFallbackGradient(params.color, params.playlistId);
+  const gradient = [tameForWhite(start), end] as const;
   if (!band) {
     return {
       slot,
+      gradient,
       fontFamily,
-      hero: { runs: [{ text: climbCount.toLocaleString('en-US'), color: OG_FAMILY_WHITE }], maxPt: 78, wrap: false },
+      hero: { runs: [{ text: climbCount.toLocaleString('en-US'), color: '#FFFFFF' }], maxPt: 78, wrap: false },
       rows: [
         {
-          runs: [{ text: climbCountLabel(climbCount), color: OG_FAMILY_MUTED }],
+          runs: [{ text: climbCountLabel(climbCount), color: '#FFFFFF' }],
           sizePt: 24,
           weight: 600,
           gapBelow: 16,
@@ -216,12 +211,13 @@ export function buildPlaylistCardContent(params: {
 
   return {
     slot,
+    gradient,
     fontFamily,
     hero: { runs: band.heroRuns, maxPt: 78, wrap: false },
     rows: [
       // 40px is the floor at which the Font band is still readable at 110px.
       { runs: band.fontRuns, sizePt: 32, weight: 700, gapBelow: 16 },
-      { runs: [{ text: countText, color: OG_FAMILY_WHITE }], sizePt: 19, weight: 600, gapBelow: 10 },
+      { runs: [{ text: countText, color: '#FFFFFF' }], sizePt: 19, weight: 600, gapBelow: 10 },
       ...(drawnName ? [nameRow] : []),
       boardRow,
     ],

@@ -45,6 +45,7 @@ const cards: [string, OgFamilyCardContent][] = [
   [
     'playlist with a long name',
     buildPlaylistCardContent({
+      playlistId: 'benchmarks',
       name: LONG,
       boardName: 'kilter',
       climbCount: 1_117,
