@@ -4,6 +4,8 @@ import { rowsOf } from '../util/rows';
 import { setSerialPlan } from '../util/serial-plan';
 import { blendedQualityAverageSql } from './quality-blend';
 import { deriveGradeFromTicksSql, ownedGradeIsOursSql } from './real-catalog-data';
+import { climbOpinionReadsEnabled } from '../climb-opinion-rollout';
+import { opinionAggregates, opinionSeed } from './opinion-aggregates';
 import { climberVoteGradeArms } from './climber-vote-grade';
 
 // Any drizzle-orm PgDatabase (postgres-js client, the script client, the
@@ -83,49 +85,10 @@ type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
  * that writes the grade — per-writer rule in deriveGradeFromTicksSql; a new
  * writer of display_difficulty needs a marker rule there too.
  *
- * quality_average is the materialized BLEND of the upstream quality average and
- * Boardsesh's native ratings (blendedQualityAverageSql, quality-blend.ts) — the
- * mirror of how ascensionist_count blends upstream + Boardsesh counts:
- *   - OWNED climbs (board_climbs.user_id NOT NULL): no upstream side, so
- *     quality_average stays a plain AVG(quality) FILTER (WHERE quality BETWEEN
- *     1 AND 5) over ALL flash/send ticks of any origin.
- *   - NON-owned climbs: quality_average = blend(upstream_quality_average,
- *     upstream_ascensionist_count, boardsesh_quality_sum, boardsesh_quality_count),
- *     rewritten in the SAME statement that recomputes the Boardsesh terms.
- *
- * The recompute OWNS boardsesh_quality_sum / boardsesh_quality_count (the blend's
- * Boardsesh side), computed as one vote per climber: each climber's LATEST rated
- * native flash/send tick (max climbed_at, tie-break max id) with quality 1..5 and
- * origin = 'native', excluding detached ticks. A climber re-ticking the same
- * climb does NOT multiply their vote — only their latest attached rating counts.
- * Imported ratings (aurora_pull / kilter_pull / json_import) are already reflected
- * in upstream_quality_average and are deliberately excluded here so they are not
- * double-counted. The recompute never writes upstream_quality_average (the upstream
- * syncs own it).
- *
- * The defensive seed is GUARDED on the climb existing in board_climbs (#3528)
- * AND a matching non-detached flash/send tick still existing at the key.
- * A tick can carry any string as its climb_uuid — saveTick's Zod schema is
- * shape-only and boardsesh_ticks has no FK to board_climbs — so an unguarded
- * seed minted a permanent board_climb_stats row for whatever key a tick landed
- * on, and the non-owned branch below then wrote real counts into it (77 such
- * orphan rows in prod). Both seeds now insert only when board_climbs has a row
- * for (board_type, climb_uuid); the lookup rides board_climbs_pkey.
- *
- * The tick-existence guard applies ONLY to INSERT. The UPDATE always receives
- * every requested key so deleting/detaching/downgrading the final send clears
- * an existing row's Boardsesh-owned aggregates while preserving its upstream
- * fields. A matching send at a new angle remains legitimate and seeds a row.
- *
- * That seed is deliberately guarded on the CLIMB, not on (climb, angle): a tick
- * at an angle the catalog has no stats row for is legitimate and must still seed
- * — that is the whole reason the seed exists. Tightening this to (climb, angle)
- * would break real ticks, and there is a test whose only job is to fail if you do.
- *
- * This includes MoonBoard: the requested angle records the wall the climber
- * used, even when the catalog retains a different legacy angle (#5534).
- * New MoonBoard catalog stats still leave grades to the catalog writers;
- * deriveGradeFromTicksSql excludes them from tick-derived grading.
+ * With opinion reads on, an eligible current vote can seed stats for a real
+ * climb even before a send. Votes do not create first ascents or senders.
+ * Owned climbs count all voters. The catalogue blend counts native votes only
+ * to avoid duplicating upstream opinions. The rollback path uses send history.
  *
  * Seeded rows carry quality_normalized = TRUE. Every value the row can ever
  * hold is on the canonical 1-5 scale: the Boardsesh blend is built from native
@@ -173,6 +136,7 @@ export async function recomputeClimbStats(
   // Non-owned quality blend: stored upstream terms + the freshly aggregated
   // Boardsesh vote. s.upstream_* are the OLD/current row values (recompute never
   // changes them), so the bare column reference is correct here.
+  const currentOpinions = climbOpinionReadsEnabled();
   const singleKeyBlend = blendedQualityAverageSql({
     upstreamQualityAverage: sql`s.upstream_quality_average`,
     upstreamAscensionistCount: sql`s.upstream_ascensionist_count`,
@@ -204,7 +168,7 @@ export async function recomputeClimbStats(
     //
     // INSERT ... SELECT FROM board_climbs makes the catalog lookup one guard;
     // the correlated tick EXISTS is the second. The SELECT yields exactly one
-    // row only for a real climb with a matching attached flash/send. When
+    // row only for a real climb with a send or active opinion. When
     // nothing is seeded the UPDATE below still runs, so an existing row can be
     // cleared after its final send disappears; a never-seeded key simply
     // matches no row and this function returns undefined.
@@ -223,7 +187,7 @@ export async function recomputeClimbStats(
         FROM board_climbs bc
        WHERE bc.uuid = ${climbUuid}
          AND bc.board_type = ${boardType}
-         AND EXISTS (
+         AND (EXISTS (
            SELECT 1
              FROM boardsesh_ticks seed_tick
             WHERE seed_tick.board_type = ${boardType}
@@ -231,7 +195,7 @@ export async function recomputeClimbStats(
               AND seed_tick.angle = ${angle}
               AND seed_tick.status IN ('flash','send')
               AND seed_tick.kilter_detached_at IS NULL
-         )
+         ) ${opinionSeed(singleKeyVoteKey)})
       ON CONFLICT (board_type, climb_uuid, angle) DO NOTHING;
     `);
 
@@ -314,11 +278,10 @@ export async function recomputeClimbStats(
           AND bt.status IN ('flash','send')
           AND bt.kilter_detached_at IS NULL
       ),
-      -- The blend's Boardsesh side: one vote per climber = their LATEST rated
-      -- native flash/send tick (max climbed_at, tie-break max id). origin filter
-      -- keeps imported ratings out (they're already in upstream_quality_average).
-      -- Always exactly one row (aggregate over a possibly-empty set).
-      bs_quality AS (
+      ${
+        currentOpinions
+          ? opinionAggregates(singleKeyVoteKey)
+          : sql`      bs_quality AS (
         SELECT SUM(latest.quality)::double precision AS bs_quality_sum,
                COUNT(*)::bigint                      AS bs_quality_count
           FROM (
@@ -335,7 +298,8 @@ export async function recomputeClimbStats(
                AND bt.kilter_detached_at IS NULL
              ORDER BY bt.user_id, bt.climbed_at DESC, bt.id DESC
           ) latest
-      ),
+      )`
+      },
       owner AS (
         SELECT bc.user_id IS NOT NULL AS boardsesh_owned,
                ${ownedGradeIsOursSql('bc')} AS boardsesh_graded
@@ -362,14 +326,12 @@ export async function recomputeClimbStats(
                ascensionist_count           = COALESCE(s.upstream_ascensionist_count, 0)
                                             + COALESCE(agg.distinct_senders, 0),
                -- Boardsesh side of the quality blend (both NULL when no votes).
-               -- Owned climbs are never blended (quality_average is a plain AVG),
-               -- so these blend-input columns are meaningless there — keep them
-               -- NULL so they carry a single consistent meaning (non-owned only).
+               -- Owned climbs expose a voter count for zero-send ratings.
                boardsesh_quality_sum        = CASE
                  WHEN COALESCE((SELECT boardsesh_owned FROM owner), FALSE) THEN NULL
                  ELSE bq.bs_quality_sum END,
                boardsesh_quality_count      = CASE
-                 WHEN COALESCE((SELECT boardsesh_owned FROM owner), FALSE) THEN NULL
+                 WHEN COALESCE((SELECT boardsesh_owned FROM owner), FALSE) THEN ${currentOpinions ? sql`NULLIF(bq.all_voters, 0)` : sql`NULL`}
                  ELSE NULLIF(bq.bs_quality_count, 0) END,
                fa_username = CASE
                  WHEN COALESCE((SELECT boardsesh_owned FROM owner), FALSE)
@@ -381,11 +343,11 @@ export async function recomputeClimbStats(
                    THEN agg.first_at
                  ELSE s.fa_at
                END,
-               -- Owned climbs: plain AVG over all ticks. Non-owned: the blend of
+               -- Owned climbs use the unblended average. Non-owned: the blend of
                -- upstream_quality_average and the Boardsesh vote just computed.
                quality_average = CASE
                  WHEN COALESCE((SELECT boardsesh_owned FROM owner), FALSE)
-                   THEN agg.avg_quality
+                   THEN ${currentOpinions ? sql`bq.avg_quality` : sql`agg.avg_quality`}
                  ELSE ${singleKeyBlend}
                END,
                quality_normalized = CASE
@@ -399,14 +361,14 @@ export async function recomputeClimbStats(
                  ${singleKeyVote.grade}
                  WHEN COALESCE((SELECT boardsesh_graded FROM owner), FALSE)
                    OR COALESCE((SELECT derive_from_ticks FROM grade_source), FALSE)
-                   THEN agg.avg_difficulty
+                   THEN ${currentOpinions ? sql`bq.avg_difficulty` : sql`agg.avg_difficulty`}
                  ELSE s.difficulty_average
                END,
                display_difficulty = CASE
                  ${singleKeyVote.grade}
                  WHEN COALESCE((SELECT boardsesh_graded FROM owner), FALSE)
                    OR COALESCE((SELECT derive_from_ticks FROM grade_source), FALSE)
-                   THEN agg.avg_difficulty
+                   THEN ${currentOpinions ? sql`bq.avg_difficulty` : sql`agg.avg_difficulty`}
                  ELSE s.display_difficulty
                END,
                -- Provenance marker: set when a grade was derived, cleared when the
@@ -415,7 +377,7 @@ export async function recomputeClimbStats(
                  ${singleKeyVote.gradedAt}
                  WHEN COALESCE((SELECT boardsesh_graded FROM owner), FALSE)
                    OR COALESCE((SELECT derive_from_ticks FROM grade_source), FALSE)
-                   THEN (CASE WHEN agg.avg_difficulty IS NULL THEN NULL ELSE (now() AT TIME ZONE 'UTC') END)
+                   THEN (CASE WHEN ${currentOpinions ? sql`bq.avg_difficulty` : sql`agg.avg_difficulty`} IS NULL THEN NULL ELSE (now() AT TIME ZONE 'UTC') END)
                  ELSE s.tick_graded_at
                END
           FROM agg, bs_quality bq
@@ -485,6 +447,7 @@ export async function recomputeClimbStatsBulk(db: DrizzleDb, keys: ClimbStatsKey
 
   // Same non-owned quality blend as the single-key path; s.upstream_* are the
   // current stored values (this UPDATE never changes them).
+  const currentOpinions = climbOpinionReadsEnabled();
   const bulkBlend = blendedQualityAverageSql({
     upstreamQualityAverage: sql`s.upstream_quality_average`,
     upstreamAscensionistCount: sql`s.upstream_ascensionist_count`,
@@ -510,8 +473,8 @@ export async function recomputeClimbStatsBulk(db: DrizzleDb, keys: ClimbStatsKey
 
     // Defensive seed for keys whose stats row doesn't exist yet (ticks can
     // arrive at angles the saveClimb seed didn't cover). Guarded on both the
-    // climb existing in board_climbs (#3528) and a matching attached flash/send
-    // tick — see the module doc. The board_climbs EXISTS rides board_climbs_pkey,
+    // climb existing in board_climbs (#3528) and a send or current opinion.
+    // The board_climbs EXISTS rides board_climbs_pkey,
     // one probe per key. Existing keys still reach the UPDATE below even when
     // that tick guard is now false.
     await db.execute(sql`
@@ -526,7 +489,7 @@ export async function recomputeClimbStatsBulk(db: DrizzleDb, keys: ClimbStatsKey
           WHERE bc.uuid = k.climb_uuid
             AND bc.board_type = k.board_type
        )
-         AND EXISTS (
+         AND (EXISTS (
            SELECT 1
              FROM boardsesh_ticks seed_tick
             WHERE seed_tick.board_type = k.board_type
@@ -534,7 +497,7 @@ export async function recomputeClimbStatsBulk(db: DrizzleDb, keys: ClimbStatsKey
               AND seed_tick.angle = k.angle
               AND seed_tick.status IN ('flash','send')
               AND seed_tick.kilter_detached_at IS NULL
-         )
+         ) ${opinionSeed(bulkVoteKey)})
       ON CONFLICT (board_type, climb_uuid, angle) DO NOTHING;
     `);
 
@@ -614,10 +577,10 @@ export async function recomputeClimbStatsBulk(db: DrizzleDb, keys: ClimbStatsKey
            AND bt.kilter_detached_at IS NULL
          ORDER BY bt.board_type, bt.climb_uuid, bt.angle, bt.climbed_at ASC
       ),
-      -- The blend's Boardsesh side, per key: one vote per climber = their LATEST
-      -- rated native flash/send tick (max climbed_at, tie-break max id). origin
-      -- filter keeps imported ratings out (already in upstream_quality_average).
-      bs_quality AS (
+      ${
+        currentOpinions
+          ? opinionAggregates()
+          : sql`      bs_quality AS (
         SELECT latest.board_type, latest.climb_uuid, latest.angle,
                SUM(latest.quality)::double precision AS bs_quality_sum,
                COUNT(*)::bigint                      AS bs_quality_count
@@ -636,16 +599,16 @@ export async function recomputeClimbStatsBulk(db: DrizzleDb, keys: ClimbStatsKey
              ORDER BY bt.board_type, bt.climb_uuid, bt.angle, bt.user_id, bt.climbed_at DESC, bt.id DESC
           ) latest
          GROUP BY latest.board_type, latest.climb_uuid, latest.angle
-      )
+      )`
+      }
       UPDATE board_climb_stats s
          SET boardsesh_ascensionist_count = COALESCE(c.distinct_senders, 0),
              ascensionist_count           = COALESCE(s.upstream_ascensionist_count, 0)
                                           + COALESCE(c.distinct_senders, 0),
              -- Boardsesh side of the quality blend (both NULL when no votes).
-             -- NULL for owned climbs — they're never blended, so these
-             -- blend-input columns carry a single consistent meaning (non-owned).
+             -- Owned climbs expose their voter count without upstream blending.
              boardsesh_quality_sum        = CASE WHEN owned.boardsesh_owned THEN NULL ELSE bq.bs_quality_sum END,
-             boardsesh_quality_count      = CASE WHEN owned.boardsesh_owned THEN NULL ELSE NULLIF(bq.bs_quality_count, 0) END,
+             boardsesh_quality_count      = CASE WHEN owned.boardsesh_owned THEN ${currentOpinions ? sql`NULLIF(bq.all_voters, 0)` : sql`NULL`} ELSE NULLIF(bq.bs_quality_count, 0) END,
              -- Owned climbs re-derive FA from the earliest tick; non-owned
              -- climbs preserve the manufacturer's stored FA verbatim (never
              -- derived or filled from ticks — see the module doc).
@@ -657,21 +620,21 @@ export async function recomputeClimbStatsBulk(db: DrizzleDb, keys: ClimbStatsKey
                                   ELSE s.fa_at END,
              -- Owned climbs: plain AVG. Non-owned: blend of upstream_quality_average
              -- and the Boardsesh vote (bq), rewritten in this same statement.
-             quality_average    = CASE WHEN owned.boardsesh_owned THEN sd.avg_quality    ELSE ${bulkBlend} END,
+             quality_average    = CASE WHEN owned.boardsesh_owned THEN ${currentOpinions ? sql`bq.avg_quality` : sql`sd.avg_quality`}    ELSE ${bulkBlend} END,
              quality_normalized = CASE WHEN owned.boardsesh_owned THEN TRUE              ELSE s.quality_normalized END,
              -- Grade columns (#4798): derive when the climb is ours or the row's
              -- grade is ours to write; otherwise upstream's grade stands.
              difficulty_average = CASE ${bulkVote.grade}
                                        WHEN owned.boardsesh_graded OR ${deriveGradeFromTicksSql('s')}
-                                         THEN sd.avg_difficulty ELSE s.difficulty_average END,
+                                         THEN ${currentOpinions ? sql`bq.avg_difficulty` : sql`sd.avg_difficulty`} ELSE s.difficulty_average END,
              display_difficulty = CASE ${bulkVote.grade}
                                        WHEN owned.boardsesh_graded OR ${deriveGradeFromTicksSql('s')}
-                                         THEN sd.avg_difficulty ELSE s.display_difficulty END,
+                                         THEN ${currentOpinions ? sql`bq.avg_difficulty` : sql`sd.avg_difficulty`} ELSE s.display_difficulty END,
              -- Provenance marker: set when a grade was derived, cleared when the
              -- derive yields nothing. UTC wall time, like the upstream stamps.
              tick_graded_at     = CASE ${bulkVote.gradedAt}
                                        WHEN owned.boardsesh_graded OR ${deriveGradeFromTicksSql('s')}
-                                         THEN (CASE WHEN sd.avg_difficulty IS NULL THEN NULL ELSE (now() AT TIME ZONE 'UTC') END)
+                                         THEN (CASE WHEN ${currentOpinions ? sql`bq.avg_difficulty` : sql`sd.avg_difficulty`} IS NULL THEN NULL ELSE (now() AT TIME ZONE 'UTC') END)
                                          ELSE s.tick_graded_at END
         FROM keys k
         LEFT JOIN counts c

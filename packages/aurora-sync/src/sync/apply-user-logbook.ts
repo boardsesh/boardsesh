@@ -6,7 +6,7 @@ import { boardseshTicks, logbookSyncSkips, type LogbookSyncSkipReason } from '@b
 import {
   recomputeClimbStatsBulk,
   syncImportedTickOpinions,
-  withdrawClimbOpinionIfNoTicks,
+  rowsOf,
   climbOpinionWritesEnabled,
   inferUserUtcOffsetSeconds,
   adoptionMatchScoreSeconds,
@@ -467,6 +467,8 @@ function isLocallyEdited(stored: ComparedRow): boolean {
   return Date.parse(stored.editedAt) > Date.parse(stored.auroraSyncedAt);
 }
 
+type OpinionChanges = { acceptedIds: string[]; vacated: ClimbStatsKey[] };
+
 async function applyLogbookChunk(
   db: DrizzleDb,
   boardName: AuroraBoardName,
@@ -477,8 +479,10 @@ async function applyLogbookChunk(
   claimStatuses: Array<'flash' | 'send' | 'attempt'>,
   skips: LogbookSkipRecord[],
   movedClimbedAts: string[],
+  opinions: OpinionChanges,
 ): Promise<ClimbStatsKey[]> {
   const touched: ClimbStatsKey[] = [];
+  const accepted = new Set<string>();
   // A climb time is passed only where the write can move a tick in time (sessions).
   const addKey = (climbUuid: string, angle: number, climbedAt?: string) => {
     touched.push({ boardType: boardName, climbUuid, angle });
@@ -712,7 +716,7 @@ async function applyLogbookChunk(
         updated_at: now,
       })),
     );
-    await target.execute(sql`
+    const result = await target.execute(sql`
       UPDATE boardsesh_ticks AS t SET
         climb_uuid = u.climb_uuid,
         angle = u.angle,
@@ -747,12 +751,17 @@ async function applyLogbookChunk(
       -- the write itself.
       WHERE t.aurora_id = u.aurora_id
         AND t.user_id = ${userId}
+        AND t.board_type = ${boardName}
         -- Re-check at write time. A rolling-deploy node that does not yet take
         -- the shared advisory lock can edit after the SELECT above; comparing
         -- timestamp columns here also preserves Postgres microseconds that JS
         -- Date.parse cannot represent.
         AND (t.aurora_synced_at IS NULL OR COALESCE(t.edited_at, t.updated_at) <= t.aurora_synced_at)
+      RETURNING t.aurora_id
     `);
+    for (const { aurora_id } of rowsOf<{ aurora_id: string }>(result)) {
+      accepted.add(aurora_id);
+    }
   };
 
   const writeInserts = async (target: DrizzleDb, rows: NormalizedLogbookRow[]): Promise<void> => {
@@ -785,40 +794,15 @@ async function applyLogbookChunk(
         auroraSyncedAt: now,
       })),
     );
+    for (const row of rows) {
+      accepted.add(row.auroraId);
+    }
   };
 
-  // --- Writes ---
-  //
-  // ONE savepoint around the chunk's three batched writes (#3871). Without it,
-  // a single row Postgres refuses aborts the caller's transaction — and that
-  // transaction spans EVERY synced table plus the sync checkpoint, so one bad
-  // ascent rolls back bids, tags and circuits and stops the watermark
-  // advancing. The next cycle re-fetches the same row and re-crashes: the
-  // user's logbook stops updating permanently, with nothing surfaced.
-  //
-  // Rolling back to the savepoint leaves the outer transaction healthy, so the
-  // chunk can be replayed row by row and lose only the offending row. This is
-  // PR #3872's skip-and-log philosophy (issue #3520) one layer down, at
-  // DB-execution time instead of parse time.
-  //
-  // Cost bound. postgres.js issues `savepoint sN` and, on error, `rollback to
-  // sN` — but on SUCCESS it issues nothing at all (see its `scope()`: the
-  // commit/release branch is guarded by `if (!name)`, which is false for a
-  // named savepoint). So each savepoint stays open until the outer COMMIT and
-  // costs one subtransaction.
-  //
-  // syncUserData opens a fresh transaction per Aurora PAGE, so the happy-path
-  // count is (page size / WRITE_CHUNK_SIZE) — ~10 for a 1000-row page,
-  // comfortably under the 64-subxid backend cache threshold past which other
-  // backends fall back to pg_subtrans lookups.
-  //
-  // The replay path costs more: a chunk that falls back adds up to
-  // `claims + updates + inserts` further savepoints (≤ WRITE_CHUNK_SIZE, i.e.
-  // ~100), so ONE fully-bad chunk in a 1000-row page takes the page to ~110 and
-  // over the threshold. That is a rare, self-limiting degradation — the poison
-  // rows get quarantined and skipped on the next cycle rather than replayed
-  // forever — but it is the number to reason about when tuning either constant.
-  // Raising the page size raises both: keep a page under ~6400 rows.
+  // One savepoint per chunk protects the cross-table checkpoint (#3871).
+  // A failed statement rolls the entire chunk back. Reset its opinion list
+  // before isolating bad rows in individual savepoints. A 1,000-row page
+  // normally uses 10 savepoints, below Postgres's 64 cached subtransactions.
   try {
     await db.transaction(async (savepoint) => {
       const sp = savepoint as unknown as DrizzleDb;
@@ -827,6 +811,7 @@ async function applyLogbookChunk(
       await writeInserts(sp, inserts);
     });
   } catch (batchError) {
+    accepted.clear();
     console.warn(
       `[aurora-sync] batched ${auroraType} write failed for user ${userId} on ${boardName} (${incoming.length} row(s)); retrying row by row: ${errorMessage(batchError)}`,
     );
@@ -865,6 +850,16 @@ async function applyLogbookChunk(
     await replay(inserts, writeInserts, (row) => ({ auroraId: row.auroraId, payload: row }));
   }
 
+  if (climbOpinionWritesEnabled()) {
+    // Only an accepted write can contribute a fresh vote. A skipped local
+    // edit may store historical fields that are no longer the user's choice.
+    opinions.acceptedIds.push(...accepted);
+    for (const { row, stored } of updates) {
+      if (accepted.has(row.auroraId) && (row.climbUuid !== stored.climbUuid || row.angle !== stored.angle)) {
+        opinions.vacated.push({ boardType: boardName, climbUuid: stored.climbUuid, angle: stored.angle });
+      }
+    }
+  }
   return touched;
 }
 
@@ -895,15 +890,8 @@ export async function applyAuroraAscents(
     if (isAuroraListedFalse(item.is_listed)) {
       tombstoneIds.push(String(item.uuid));
     } else {
-      // A single row with an unparseable timestamp (missing/garbage
-      // climbed_at, or a created_at so malformed the climbed_at fallback
-      // above doesn't save it), or one carrying a value Postgres could never
-      // store, must not abort the whole payload: this runs inside
-      // syncUserData's one cross-table transaction, so an uncaught throw here
-      // rolls back every OTHER table that already synced this attempt AND
-      // blocks the checkpoint from advancing — the next attempt just re-fetches
-      // and re-crashes on the same poison row forever (#3520). Skip-and-record
-      // the one row; every other row in the payload still lands.
+      // Quarantine malformed rows individually. A poisoned page must not
+      // roll back other tables or block the sync cursor forever (#3520).
       try {
         live.push(normalizeAscent(item));
       } catch (error) {
@@ -919,6 +907,7 @@ export async function applyAuroraAscents(
   const movedClimbedAts: string[] = [];
   const removed = await applyAuroraTombstones(db, boardName, userId, tombstoneIds, movedClimbedAts);
   touchedKeys.push(...removed);
+  const opinions: OpinionChanges = { acceptedIds: [], vacated: removed };
 
   const unique = dedupeByAuroraId(live);
   for (const batch of chunk(unique, WRITE_CHUNK_SIZE)) {
@@ -933,6 +922,7 @@ export async function applyAuroraAscents(
         ['flash', 'send'],
         skips,
         movedClimbedAts,
+        opinions,
       )),
     );
   }
@@ -953,17 +943,8 @@ export async function applyAuroraAscents(
 
   if (climbOpinionWritesEnabled()) {
     touchedKeys.push(
-      ...(await syncImportedTickOpinions(
-        db,
-        userId,
-        boardName,
-        'aurora_pull',
-        unique.map((row) => row.auroraId),
-      )),
+      ...(await syncImportedTickOpinions(db, userId, boardName, 'aurora_pull', opinions.acceptedIds, opinions.vacated)),
     );
-    for (const key of removed) {
-      await withdrawClimbOpinionIfNoTicks(db, { ...key, userId });
-    }
   }
   await recompute(db, touchedKeys);
 }
@@ -998,11 +979,23 @@ export async function applyAuroraBids(
 
   await lockUserTicksForImport(db, userId, boardName);
 
+  const opinions: OpinionChanges = { acceptedIds: [], vacated: [] };
   const unique = dedupeByAuroraId(live);
   const movedClimbedAts: string[] = [];
   for (const batch of chunk(unique, WRITE_CHUNK_SIZE)) {
     touchedKeys.push(
-      ...(await applyLogbookChunk(db, boardName, userId, batch, now, 'bids', ['attempt'], skips, movedClimbedAts)),
+      ...(await applyLogbookChunk(
+        db,
+        boardName,
+        userId,
+        batch,
+        now,
+        'bids',
+        ['attempt'],
+        skips,
+        movedClimbedAts,
+        opinions,
+      )),
     );
   }
   await reconcileImportedTicks(db, userId, movedClimbedAts);
@@ -1022,9 +1015,10 @@ export async function applyAuroraBids(
     skips,
   );
 
-  const bidIds = unique.map((row) => row.auroraId);
   if (climbOpinionWritesEnabled()) {
-    touchedKeys.push(...(await syncImportedTickOpinions(db, userId, boardName, 'aurora_pull', bidIds)));
+    touchedKeys.push(
+      ...(await syncImportedTickOpinions(db, userId, boardName, 'aurora_pull', opinions.acceptedIds, opinions.vacated)),
+    );
   }
   await recompute(db, touchedKeys);
 }
