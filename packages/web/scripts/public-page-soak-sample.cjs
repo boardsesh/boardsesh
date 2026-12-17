@@ -29,6 +29,13 @@ process.on('message', (message) => {
   }
   const heap = v8.getHeapStatistics();
   const guard = http[Symbol.for('boardsesh.public-page-load-guard')];
+  const stats = guard?.getStats();
+  if (message.snapshotPath) {
+    if (!message.forceGc || stats?.active !== 0) {
+      throw new Error('Heap snapshots require a drained, collected sample');
+    }
+    v8.writeHeapSnapshot(message.snapshotPath);
+  }
   process.send?.({
     type: 'public-page-soak-sample',
     requestId: message.requestId,
@@ -38,6 +45,7 @@ process.on('message', (message) => {
     heapUsedBytes: heap.used_heap_size,
     heapLimitBytes: heap.heap_size_limit,
     rssBytes: process.memoryUsage().rss,
-    guard: guard?.getStats(),
+    guard: stats,
+    snapshotPath: message.snapshotPath,
   });
 });
