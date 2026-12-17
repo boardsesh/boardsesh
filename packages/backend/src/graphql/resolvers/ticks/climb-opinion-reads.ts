@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { climbOpinionReadsEnabled, resolveCanonicalClimbUuid } from '@boardsesh/db/queries';
 import { boardClimbAliases, boardClimbRatings as ratings, boardseshTicks as ticks } from '@boardsesh/db/schema';
 import type { ClimbOpinion, ConnectionContext } from '@boardsesh/shared-schema';
@@ -55,13 +55,18 @@ export async function getMyClimbOpinion(
   // An enabled, empty opinion must blank the last angle's untouched fields.
   return {
     boardType,
-    climbUuid,
+    climbUuid: canonicalUuid,
     angle,
     quality: row?.quality ?? null,
     difficulty: row?.difficulty ?? null,
     ratingUpdatedAt: row?.ratingUpdatedAt?.toISOString() ?? null,
     difficultyUpdatedAt: row?.difficultyUpdatedAt?.toISOString() ?? null,
   };
+}
+
+// Older logs retain the retired ID. Clients can request history by either ID.
+export function matchesOwnerClimb(climbUuids: string[]) {
+  return or(inArray(ticks.climbUuid, climbUuids), inArray(boardClimbAliases.canonicalUuid, climbUuids))!;
 }
 
 /** Piggyback on the existing one-to-one join only for authenticated logbooks. */
@@ -80,9 +85,9 @@ export function ownerTickOpinions() {
       eq(ratings.climbUuid, sql`COALESCE(${boardClimbAliases.canonicalUuid}, ${ticks.climbUuid})`),
     ),
     fields: {
-      effectiveQuality: sql<number | null>`COALESCE(${ticks.quality}, ${quality})`,
+      effectiveQuality: effectiveQualityExpr,
       currentOpinion: sql<ClimbOpinion>`json_build_object(
-        'boardType', ${ticks.boardType}, 'climbUuid', ${ticks.climbUuid}, 'angle', ${ticks.angle},
+        'boardType', ${ticks.boardType}, 'climbUuid', COALESCE(${boardClimbAliases.canonicalUuid}, ${ticks.climbUuid}), 'angle', ${ticks.angle},
         'quality', ${quality}, 'difficulty', ${difficulty},
         'ratingUpdatedAt', ${ratings.ratingUpdatedAt}, 'difficultyUpdatedAt', ${ratings.difficultyUpdatedAt}
       )`,

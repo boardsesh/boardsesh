@@ -1,8 +1,12 @@
-import type { BoardseshTick } from '@boardsesh/db/schema';
+import { sql, notInArray } from 'drizzle-orm';
+import { GraphQLError } from 'graphql';
+import { rowsFromResult } from '@boardsesh/db/client';
+import { boardseshTicks, type BoardseshTick } from '@boardsesh/db/schema';
 import {
   climbOpinionWritesEnabled,
   climbOpinionReadsEnabled,
   markClimbStatsRecomputePending,
+  pinnedCommunityGradeSql,
   resolveCanonicalClimbUuid,
   upsertClimbOpinion,
   withdrawClimbOpinionIfNoTicks,
@@ -34,20 +38,56 @@ function changedField(
   return submitted;
 }
 
+function decisionAt(timestamp?: string | null) {
+  return timestamp == null ? undefined : new Date(Math.min(Date.now(), parseClimbedAt(timestamp).getTime()));
+}
+
+// Check after the write, in the same transaction. A cached grade, stale
+// offline choice or an untouched snapshot from another angle is not a vote.
+// Ignore this whole logical tick, including any grouped attempt twins.
+async function requireFirstSendGrade(tx: Transaction, tick: BoardseshTick, group: string[]) {
+  const { boardType, climbUuid, angle } = tick;
+  const pinned = pinnedCommunityGradeSql({
+    boardType: sql`${boardType}`,
+    climbUuid: sql`${climbUuid}`,
+    angle: sql`${angle}`,
+  });
+  const result = await tx.execute(sql`
+    SELECT 1 WHERE ${pinned} IS NOT NULL OR EXISTS (
+      SELECT 1 FROM board_climb_ratings
+      WHERE board_type = ${boardType} AND climb_uuid = ${climbUuid} AND angle = ${angle}
+        AND difficulty_updated_at IS NOT NULL AND difficulty IS NOT NULL
+        AND (kilter_detached_at IS NULL OR difficulty_origin <> 'kilter_pull')
+    ) OR EXISTS (
+      SELECT 1 FROM board_climb_stats
+      WHERE board_type = ${boardType} AND climb_uuid = ${climbUuid} AND angle = ${angle}
+        AND tick_graded_at IS NULL AND display_difficulty > 1
+    ) OR EXISTS (
+      SELECT 1 FROM boardsesh_ticks
+      WHERE board_type = ${boardType} AND climb_uuid = ${climbUuid} AND angle = ${angle}
+        AND status IN ('flash','send') AND kilter_detached_at IS NULL
+        AND ${notInArray(boardseshTicks.uuid, group)}
+    )
+  `);
+  if (rowsFromResult(result).length === 0) {
+    throw new GraphQLError('A grade is required for the first send of an ungraded spray climb.', {
+      extensions: { code: 'BAD_USER_INPUT', reason: 'SPRAY_CLIMB_GRADE_REQUIRED' },
+    });
+  }
+}
+
 export async function saveTickOpinion(
   tx: Transaction,
   tick: BoardseshTick,
   input: OpinionInput,
   previous?: BoardseshTick,
+  group = [tick.uuid],
 ): Promise<void> {
   if (!climbOpinionWritesEnabled()) {
     return;
   }
   const rating = changedField(input.qualityEdited, input.quality, previous?.quality);
   const difficulty = changedField(input.difficultyEdited, input.difficulty, previous?.difficulty);
-  if (rating === undefined && difficulty === undefined) {
-    return;
-  }
 
   // Use the time the climber chose the vote, including offline. For an older
   // queued save the only reliable timestamp is the climb date. A phone with
@@ -55,8 +95,7 @@ export async function saveTickOpinion(
   const submittedAt =
     input.opinionAt ??
     (!previous && input.qualityEdited == null && input.difficultyEdited == null ? tick.climbedAt : undefined);
-  const decision =
-    submittedAt == null ? undefined : new Date(Math.min(Date.now(), parseClimbedAt(submittedAt).getTime()));
+  const decision = decisionAt(submittedAt);
 
   const changed = await upsertClimbOpinion(tx, {
     userId: tick.userId,
@@ -69,6 +108,14 @@ export async function saveTickOpinion(
     boardId: tick.boardId,
     decidedAt: decision,
   });
+  if (
+    tick.boardType === 'spray' &&
+    tick.status !== 'attempt' &&
+    climbOpinionReadsEnabled() &&
+    (!previous || previous.status === 'attempt' || previous.angle !== tick.angle)
+  ) {
+    await requireFirstSendGrade(tx, tick, group);
+  }
   if (changed && !previous && climbOpinionReadsEnabled()) {
     await markClimbStatsRecomputePending(tx, [tick]);
   }
@@ -82,7 +129,7 @@ export async function saveTickOpinion(
  */
 export async function reconcileTickOpinions(
   tx: Transaction,
-  previous: TickKey[],
+  previous: (TickKey & Pick<BoardseshTick, 'uuid'>)[],
   edit?: { tick: BoardseshTick; input: OpinionInput; original: BoardseshTick },
 ): Promise<TickKey[]> {
   const enabled = climbOpinionWritesEnabled();
@@ -104,11 +151,17 @@ export async function reconcileTickOpinions(
     const keep = destination && identity(destination);
     for (const [id, key] of affected) {
       if (id !== keep) {
-        await withdrawClimbOpinionIfNoTicks(tx, key);
+        await withdrawClimbOpinionIfNoTicks(tx, key, decisionAt(edit?.input.opinionAt));
       }
     }
     if (edit && destination) {
-      await saveTickOpinion(tx, { ...edit.tick, ...destination }, edit.input, edit.original);
+      await saveTickOpinion(
+        tx,
+        { ...edit.tick, ...destination },
+        edit.input,
+        edit.original,
+        previous.map(({ uuid }) => uuid),
+      );
     }
   }
   if (destination) {

@@ -214,6 +214,7 @@ reads. Without it they write ticks with no session, as before.
 
 | Grant | Tables |
 | --- | --- |
+| SELECT | `board_climb_ratings (board_type, climb_uuid, angle, rating, rating_updated_at, rating_origin, difficulty, difficulty_updated_at, difficulty_origin, kilter_detached_at)` for the aggregate repair after opinion cutover |
 | SELECT | `boardsesh_ticks (id, user_id, board_type, climb_uuid, angle, status, origin, quality, difficulty, climbed_at, updated_at, kilter_id, kilter_synced_at, kilter_detached_at, climb_revision)`, `board_climbs (uuid, board_type, user_id, holds_revision_number)`, `users (id, name)`, `user_profiles (user_id, display_name)`, `climb_community_status (board_type, climb_uuid, angle, community_grade)`, `board_difficulty_grades (board_type, difficulty, boulder_name)` |
 | SELECT, INSERT, UPDATE | `board_climb_stats` |
 | SELECT, INSERT, UPDATE, DELETE | `climb_stats_recompute_pending` (UPDATE because the drain reads it `FOR UPDATE SKIP LOCKED`; INSERT because every recompute batch first upserts a marker per key to hold its lock) |
