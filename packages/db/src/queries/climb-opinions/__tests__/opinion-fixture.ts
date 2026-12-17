@@ -1,0 +1,57 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import postgres from 'postgres';
+import type { JobDatabase } from '../../../jobs/types';
+
+const migrations = new URL('../../../../drizzle/', import.meta.url);
+
+function migration(suffix: string): string {
+  const filename = readdirSync(migrations).find((name) => name.endsWith('_' + suffix + '.sql'));
+  if (!filename) {
+    throw new Error('Missing migration ' + suffix);
+  }
+  return readFileSync(new URL(filename, migrations), 'utf8');
+}
+
+export const key = { boardType: 'kilter', userId: 'climber', climbUuid: 'problem', angle: 40 };
+
+/** Use the real migration and session-local tables. No application tables are touched. */
+export async function inOpinionFixture(check: (tx: JobDatabase) => Promise<void>, seedLegacy = false): Promise<void> {
+  const url = process.env.MIGRATION_REPLAY_DB_URL;
+  if (!url) {
+    throw new Error('Set MIGRATION_REPLAY_DB_URL to a scratch Postgres');
+  }
+  const client = postgres(url, { max: 1, prepare: false });
+  try {
+    await drizzle(client).transaction(async (tx) => {
+      const [create, , unique] = migration('spicy_photon').split('--> statement-breakpoint');
+      await tx.execute(sql.raw(create.replace('CREATE TABLE', 'CREATE TEMP TABLE')));
+      await tx.execute(sql.raw(unique));
+      await tx.execute(sql.raw(migration('spooky_kat_farrell')));
+      await tx.execute(sql.raw(migration('puzzling_kabuki')));
+      if (seedLegacy) {
+        await tx.execute(sql`
+          INSERT INTO board_climb_ratings (board_type, climb_uuid, angle, user_id,
+            rating, difficulty_grade_id, kilter_id, comment, created_at)
+          VALUES ('kilter','problem',40,'climber',3,21,'upstream','memo','2026-01-02 00:00:00')
+        `);
+      }
+      for (const statement of migration('climb_opinions').split('--> statement-breakpoint')) {
+        await tx.execute(sql.raw(statement));
+      }
+      await tx.execute(sql`
+        CREATE TEMP TABLE boardsesh_ticks (
+          id bigserial, uuid text DEFAULT gen_random_uuid()::text,
+          board_type text DEFAULT 'kilter', climb_uuid text DEFAULT 'problem', angle int DEFAULT 40,
+          user_id text DEFAULT 'climber', kilter_detached_at timestamp, kilter_id text, kilter_synced_at timestamp,
+          status text DEFAULT 'attempt', board_id bigint, climbed_at timestamp DEFAULT now(),
+          origin text DEFAULT 'native', difficulty int, quality int
+        )
+      `);
+      await check(tx);
+    });
+  } finally {
+    await client.end();
+  }
+}
