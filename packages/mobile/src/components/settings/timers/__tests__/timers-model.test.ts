@@ -31,6 +31,7 @@ function makeInput(
   return {
     t: echo,
     rest: {
+      personal: { label: 'Only my climbs', description: 'Personal rest', enabled: false, onChange: vi.fn() },
       targetSeconds: 180,
       mode: 'afterTick',
       autoAdvance: false,
@@ -67,6 +68,7 @@ describe('buildTimersModel', () => {
     expect(buildTimersModel(makeInput()).sections.map((section) => section.key)).toEqual(['rest', 'cues']);
     expect(rowsOf(makeInput()).map((row) => row.key)).toEqual([
       'restLength',
+      'restTimerPersonal',
       'restMode',
       'autoAdvance',
       'countdownCues',
@@ -307,6 +309,7 @@ describe('the gym timer section', () => {
     });
     expect(rowsOf(input).map((row) => row.key)).toEqual([
       'restLength',
+      'restTimerPersonal',
       'restMode',
       'autoAdvance',
       'countdownCues',

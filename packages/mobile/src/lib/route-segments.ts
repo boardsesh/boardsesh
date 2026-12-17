@@ -163,18 +163,9 @@ export function isAccessoryHostRoute(segments: Segments): boolean {
 const SESSION_TAB = 'record';
 
 /**
- * True on the Session tab's own page, where the root rest-timer pill is hidden
- * while the timer is IDLE (armed, waiting for the first climb). That page shows
- * the timer's settings inline, so an idle pill only stacked a fourth layer over
- * it between Start and the MiniPlayer. Once a rest is counting the pill comes
- * back: outside a workout block nothing inline shows the running time. Pushed
- * Session pages (summary, settings, a climber's profile) always keep the pill,
- * like every other screen. Hiding it is presentation only: the timer keeps
- * running and the Live Activity is driven by the timer store, not by the pill.
- *
- * The bottom-chrome metrics combine this with the timer's idle state into
- * `restTimerPillHiddenOnRoute`, which both the pill host and the reserve read,
- * so a hidden pill never leaves its 54pt reserve behind.
+ * The Session tab offers Start workout inline, so the floating copy can hide
+ * there. An armed rest still needs its pill to open the manual controls.
+ * The host and its reserve both read `restTimerPillHiddenOnRoute`.
  */
 export function isRestTimerPillHiddenRoute(segments: Segments): boolean {
   return isTopLevelTabRoute(segments) && segments[1] === SESSION_TAB;

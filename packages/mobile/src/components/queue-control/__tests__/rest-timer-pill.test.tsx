@@ -226,8 +226,8 @@ describe('RestTimerPill', () => {
       'mobile.restTimer.waitingForTick',
     );
     expect(elapsedColor(container)).toBe('#AAAAAA');
-    expect(harness.viewer?.title).toBe('mobile.restTimer.noTickAria:1m. mobile.restTimer.waitingForTick');
-
+    expect(harness.viewer?.title).toBe('mobile.restTimer.noTickAria:1m');
+    expect(harness.pressable?.accessibilityActions).toBeUndefined();
     expect(container.querySelector('[data-testid="rest-timer-pill"]')?.getAttribute('data-label')).toBe(
       'mobile.restTimer.noTickAria:1m',
     );
@@ -378,14 +378,14 @@ describe('RestTimerPill', () => {
     );
 
     act(() => harness.pressable?.onAccessibilityAction?.({ nativeEvent: { actionName: 'rest-timer-reset' } }));
-    // Reset puts the whole rest back on the clock.
     expect(elapsedText(container)).toBe('1:00');
+    act(() => pauseRestTimer(harness.nowMs));
+    act(() => harness.pressable?.onAccessibilityAction?.({ nativeEvent: { actionName: 'rest-timer-reset' } }));
+    expect(harness.pressable?.accessibilityActions).toBeUndefined();
   });
 
   it('carries no auto-advance glyph — the pill is time, the sheet is settings', () => {
-    // The brand-violet skip glyph read as a button you could press, next to a
-    // pill that IS pressable but opens the sheet. Auto-advance state lives in the
-    // sheet and the Record-tab card.
+    // Auto-advance belongs in the sheet. A second glyph reads as a separate button.
     harness.settings = { ...harness.settings, restTimerAutoAdvance: true };
     armWithTick();
     const { container } = render(<RestTimerPill onPress={vi.fn()} />);
@@ -474,7 +474,7 @@ describe('RestTimerHeroClock', () => {
     const { container } = render(<RestTimerHeroClock />);
 
     expect(heroDigits(container)?.getAttribute('data-color')).toBe('#AAAAAA');
-    expect(heroCaption(container)).toBe('mobile.restTimer.waitingForTick');
+    expect(heroCaption(container)).toBe('mobile.restTimer.startHint');
   });
 
   it('dims to secondary and says so when paused', () => {

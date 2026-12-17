@@ -156,17 +156,12 @@ export type BottomChromeInputs = {
   /** A prepared workout uses the same pill reserve before its timer is armed. */
   workoutStartPending?: boolean;
   /**
-   * Whether the focused route hides the root rest-timer pill while the timer is
-   * idle (`isRestTimerPillHiddenRoute`: the Session tab's own page, which shows
-   * the timer's settings inline). `false` (the default) leaves every other call
-   * site byte-identical.
+   * Whether the route already offers Start workout inline (the Session tab).
    */
   restTimerIdleHiddenRoute?: boolean;
   /**
    * Whether the rest timer is counting a rest (it has something to count from:
-   * a logged climb, or the on-the-minute anchor). Idle means armed but waiting
-   * for the first climb. The Session page shows the pill again while it counts,
-   * because nothing inline there shows the running time outside a workout block.
+   * a logged climb, a manual start or the on-the-minute anchor).
    */
   restTimerCounting?: boolean;
   /**
@@ -299,9 +294,8 @@ export type BottomChromeMetrics = {
   contentColumnLeft: number;
   contentColumnRight: number;
   /**
-   * Whether the focused route hides the pill right now: the Session page while
-   * the timer is idle. The root pill host gates on this same value, so the pill
-   * and its reserve come and go together (see `shouldRenderRestTimerPill`).
+   * Hide the duplicate Start workout pill on Session. An armed rest timer
+   * keeps its sheet entry there even before the first log.
    */
   restTimerPillHiddenOnRoute: boolean;
   /**
@@ -419,8 +413,8 @@ export function computeBottomChromeMetrics({
   measuredTabContentInsetRight = null,
   hideOnScrollTabBar = false,
 }: BottomChromeInputs): BottomChromeMetrics {
-  // The Session page keeps an idle pill off screen; a counting one comes back.
-  const restTimerPillHiddenOnRoute = restTimerIdleHiddenRoute && !restTimerCounting;
+  // Keep Start and the open sheet reachable while a rest waits for a log.
+  const restTimerPillHiddenOnRoute = restTimerIdleHiddenRoute && workoutStartPending && !restTimerCounting;
   // Regular-width iPad with the detail pane mounted: the left sidebar replaces
   // the bottom tab bar and the selected-climb pane replaces the floating queue
   // toolbar, so nothing floats at the bottom. Every offset collapses to the raw

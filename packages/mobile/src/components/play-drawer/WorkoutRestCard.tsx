@@ -62,6 +62,7 @@ type WorkoutRestCardProps = {
   boardName: string;
   /** This phone's place in the crew (`useSessionTimerDriver`), for who moves the wall when it is not this phone. */
   role: WallDriverRole;
+  personal?: boolean;
   pacerDisplayName: string | null;
   onSkipRest: () => void;
   onGoNow: () => void;
@@ -89,6 +90,7 @@ const RestCardBody = memo(function RestCardBody({
   model,
   boardName,
   role,
+  personal,
   pacerDisplayName,
   onSkipRest,
   onGoNow,
@@ -116,6 +118,7 @@ const RestCardBody = memo(function RestCardBody({
     ? restCardCaptionText(model.caption, t, {
         gradeOf: (caption) => resolveGrade(caption.item.climb, boardName).label,
         role,
+        personal,
         pacerDisplayName,
       })
     : null;
@@ -243,6 +246,7 @@ export function restCardHeadingText(heading: WorkoutRestCardHeading, t: TFunctio
 type CaptionContext = {
   gradeOf: (caption: Extract<WorkoutRestCardCaption, { kind: 'nextClimb' }>) => string | null;
   role: WallDriverRole;
+  personal?: boolean;
   pacerDisplayName: string | null;
 };
 
@@ -254,7 +258,7 @@ type CaptionContext = {
 export function restCardCaptionText(
   caption: WorkoutRestCardCaption,
   t: TFunction<'session'>,
-  { gradeOf, role, pacerDisplayName }: CaptionContext,
+  { gradeOf, role, personal, pacerDisplayName }: CaptionContext,
 ): RestCardLine {
   switch (caption.kind) {
     case 'nextRep': {
@@ -287,6 +291,9 @@ export function restCardCaptionText(
         }),
       );
     case 'movedByHolder':
+      if (personal) {
+        return sameLine(t('mobile.restTimer.personalNoAdvance'));
+      }
       // The crew's own lines, so the card and the rest timer sheet agree.
       if (role === 'unheld') {
         return sameLine(t('mobile.restTimer.crew.autoAdvanceUnheld'));

@@ -14,6 +14,7 @@ import type { SettingsTranslate } from '../root/settings-pages';
 export type TimersModelInput = {
   t: SettingsTranslate;
   rest: {
+    personal: { label: string; description: string; enabled: boolean; onChange: (enabled: boolean) => void };
     /** The saved rest length; `null` is Off. */
     targetSeconds: number | null;
     mode: RestTimerMode;
@@ -259,6 +260,40 @@ export function buildTimersModel(input: TimersModelInput): MoreFormModel {
   };
   const autoAdvanceSubtitle = resolveAutoAdvanceSubtitle();
 
+  const cadenceRows: MoreRow[] = [];
+  let cadenceFooter: string | undefined;
+  if (!rest.personal.enabled) {
+    if (rest.mode === 'afterTick') {
+      cadenceFooter = t('mobile.settings.timers.modeAfterTickHint');
+    } else {
+      cadenceFooter = t('mobile.settings.timers.modeOnTheMinuteHint');
+    }
+    cadenceRows.push(
+      {
+        kind: 'segmented',
+        key: 'restMode',
+        label: t('mobile.settings.timers.modeLabel'),
+        options: modeOptions,
+        selectedKey: rest.mode,
+        onSelect: (key) => {
+          const next = modeOptions.find((option) => option.key === key);
+          if (next) {
+            rest.onModeChange(next.key);
+          }
+        },
+      },
+      {
+        kind: 'toggle',
+        key: 'autoAdvance',
+        label: t('mobile.settings.timers.autoAdvance'),
+        subtitle: autoAdvanceSubtitle,
+        value: rest.autoAdvance,
+        disabled: rest.autoAdvanceBlockedByCrew || !hasLength,
+        onValueChange: rest.onAutoAdvanceChange,
+      },
+    );
+  }
+
   const cueRows: MoreRow[] = [
     {
       kind: 'toggle',
@@ -299,10 +334,7 @@ export function buildTimersModel(input: TimersModelInput): MoreFormModel {
       {
         key: 'rest',
         title: t('mobile.settings.timers.restTitle'),
-        footer:
-          rest.mode === 'afterTick'
-            ? t('mobile.settings.timers.modeAfterTickHint')
-            : t('mobile.settings.timers.modeOnTheMinuteHint'),
+        footer: cadenceFooter,
         rows: [
           {
             kind: 'select',
@@ -313,27 +345,14 @@ export function buildTimersModel(input: TimersModelInput): MoreFormModel {
             onSelect: (key) => rest.onTargetChange(key === OFF_KEY ? null : Number(key)),
           },
           {
-            kind: 'segmented',
-            key: 'restMode',
-            label: t('mobile.settings.timers.modeLabel'),
-            options: modeOptions,
-            selectedKey: rest.mode,
-            onSelect: (key) => {
-              const next = modeOptions.find((option) => option.key === key);
-              if (next) {
-                rest.onModeChange(next.key);
-              }
-            },
-          },
-          {
             kind: 'toggle',
-            key: 'autoAdvance',
-            label: t('mobile.settings.timers.autoAdvance'),
-            subtitle: autoAdvanceSubtitle,
-            value: rest.autoAdvance,
-            disabled: rest.autoAdvanceBlockedByCrew || !hasLength,
-            onValueChange: rest.onAutoAdvanceChange,
+            key: 'restTimerPersonal',
+            label: rest.personal.label,
+            subtitle: rest.personal.description,
+            value: rest.personal.enabled,
+            onValueChange: rest.personal.onChange,
           },
+          ...cadenceRows,
         ],
       },
       {

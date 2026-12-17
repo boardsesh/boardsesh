@@ -36,7 +36,9 @@ import type { CrewRestCadence } from './crew-rest-cadence';
 import { getRestTimerStartMs, type RestTimerMode } from './rest-timer';
 import { getAfterTickRestFloorMs, isTickFreshEnoughToArm } from './rest-timer-auto-advance';
 import {
+  sameCrewConfig,
   sameStagePacing,
+  type CrewConfigFields,
   spendAdvanceOnce,
   type CrewRestConfig,
   type RestTimerLastTick,
@@ -88,6 +90,8 @@ export type RestTimerState = {
   cycleId: number;
   /** Last tick we saw, for the display's "no tick yet" state and a11y copy. */
   lastTickAt: string | null;
+  /** An older session read must never undo an explicit Start, Pause or Reset. */
+  lastManualControlMs?: number;
   /**
    * Set when an auto-advance found nothing to advance to. Stops the scheduler
    * beating against an exhausted queue, and lets the UI say why. Cleared by the
@@ -502,6 +506,18 @@ export function invalidateRestTimerAcceptedTick(): void {
   setState({ ...state, qualifyingTickAcceptedAtMs: null, cycleId: state.cycleId + 1 });
 }
 
+/** Primary action in the sheet and on a long press of the pill. A manual
+ * start uses the same RESET as a running restart, never a fabricated tick. */
+export function toggleRestTimer(nowMs: number): void {
+  if (!state.isRunning) {
+    resumeRestTimer(nowMs);
+  } else if (state.anchorMs === null) {
+    resetRestTimer(nowMs);
+  } else {
+    pauseRestTimer(nowMs);
+  }
+}
+
 export function pauseRestTimer(nowMs: number): void {
   if (!state.armed || !state.isRunning) {
     return;
@@ -511,6 +527,7 @@ export function pauseRestTimer(nowMs: number): void {
     state.anchorMs === null ? state.pausedElapsedSeconds : Math.max(0, Math.floor((nowMs - state.anchorMs) / 1000));
   setState({
     ...state,
+    lastManualControlMs: nowMs,
     isRunning: false,
     qualifyingTickAcceptedAtMs: null,
     pausedElapsedSeconds: elapsedSeconds,
@@ -526,6 +543,7 @@ export function resumeRestTimer(nowMs: number): void {
   invalidateRestTimerControlIntent();
   setState({
     ...state,
+    lastManualControlMs: nowMs,
     isRunning: true,
     // Rebase the anchor so the frozen elapsed carries across the pause.
     anchorMs: nowMs - state.pausedElapsedSeconds * 1000,
@@ -546,7 +564,10 @@ export function resetRestTimer(nowMs: number): void {
   invalidateRestTimerControlIntent();
   setState({
     ...state,
+    lastManualControlMs: nowMs,
     anchorMs: state.isRunning ? nowMs : null,
+    // Match the crew's RESET. Starting again cannot spend a previous send.
+    lastTick: null,
     qualifyingTickAcceptedAtMs: null,
     pausedElapsedSeconds: 0,
     cycleId: state.cycleId + 1,
@@ -804,18 +825,7 @@ export function applyRestTimerStagePacing(
 }
 
 function sameCrewTimerConfig(left: CrewRestCadence['config'], right: CrewRestCadence['config']): boolean {
-  if (left === null || right === null) {
-    return left === right;
-  }
-  return (
-    left.mode === right.mode &&
-    left.targetSeconds === right.targetSeconds &&
-    left.autoAdvance === right.autoAdvance &&
-    (left.autoAdvanceOnce === true) === (right.autoAdvanceOnce === true) &&
-    left.advanceOn === right.advanceOn &&
-    left.source === right.source &&
-    left.setByParticipantId === right.setByParticipantId
-  );
+  return sameCrewConfig(left, right) && left?.setByParticipantId === right?.setByParticipantId;
 }
 
 function sameLastTick(left: RestTimerLastTick | null, right: RestTimerLastTick | null): boolean {
@@ -823,24 +833,6 @@ function sameLastTick(left: RestTimerLastTick | null, right: RestTimerLastTick |
     return left === right;
   }
   return left.status === right.status && left.queueItemUuid === right.queueItemUuid;
-}
-
-/** The fields a CONFIGURE carries. */
-type CrewPacingFields = Pick<
-  CrewRestConfig,
-  'mode' | 'targetSeconds' | 'autoAdvance' | 'autoAdvanceOnce' | 'advanceOn' | 'source'
->;
-
-/** The fields a CONFIGURE carries, compared one by one. */
-function sameCrewPacingFields(left: CrewPacingFields, right: CrewPacingFields): boolean {
-  return (
-    left.mode === right.mode &&
-    left.targetSeconds === right.targetSeconds &&
-    left.autoAdvance === right.autoAdvance &&
-    (left.autoAdvanceOnce === true) === (right.autoAdvanceOnce === true) &&
-    left.advanceOn === right.advanceOn &&
-    left.source === right.source
-  );
 }
 
 /**
@@ -865,9 +857,9 @@ export function setCrewRestPacingDraft(config: CrewRestConfig): boolean {
  * draft goes unless the climber has changed it again since, in which case the
  * newer one is still on its way.
  */
-export function settleCrewRestPacingDraft(sent: CrewPacingFields): void {
+export function settleCrewRestPacingDraft(sent: CrewConfigFields): void {
   const draft = state.crewPacingDraft;
-  if (draft === null || !sameCrewPacingFields(draft, sent)) {
+  if (draft === null || !sameCrewConfig(draft, sent)) {
     return;
   }
   setState({ ...state, crewPacingDraft: null });
@@ -930,7 +922,7 @@ export function adoptCrewCadence(
     if (
       state.crewPacingDraft === null ||
       previous === null ||
-      (config !== null && sameCrewPacingFields(state.crewPacingDraft, config))
+      (config !== null && sameCrewConfig(state.crewPacingDraft, config))
     ) {
       return null;
     }

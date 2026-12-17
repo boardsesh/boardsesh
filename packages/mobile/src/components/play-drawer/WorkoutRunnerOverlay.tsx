@@ -83,7 +83,7 @@ function WorkoutRunnerOverlayContent({
   onSeeWorkout,
 }: WorkoutRunnerOverlayContentProps) {
   const { readout, currentItem, nextItem } = useWorkoutRunner(sessionId, run);
-  const { role, pacerDisplayName } = useSessionTimerDriver();
+  const { role, pacerDisplayName, blockedReason } = useSessionTimerDriver();
   // What the timer really runs on (a crew clock wins over the stage), so Skip
   // rest shows only where the tap, which reads the same, would move the wall.
   const effectivePacing = useEffectiveRestPacing();
@@ -149,6 +149,7 @@ function WorkoutRunnerOverlayContent({
       model={restCard}
       boardName={boardName}
       role={role}
+      personal={blockedReason === 'personal'}
       pacerDisplayName={pacerDisplayName}
       onSkipRest={handleSkipRest}
       onGoNow={handleGoNow}

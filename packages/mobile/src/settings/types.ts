@@ -206,6 +206,8 @@ export type AppSettings = {
   restTimerAutoAdvance: boolean;
   /** `afterTick` re-anchors on every tick; `onTheMinute` holds a fixed cadence. */
   restTimerMode: RestTimerMode;
+  /** Count only this climber's rests, independently of the session clock. */
+  restTimerPersonal: boolean;
   /**
    * Count the rest down on the Lock Screen, in the Dynamic Island and in the
    * Android session notification (#6513). On by default: arming the timer is
