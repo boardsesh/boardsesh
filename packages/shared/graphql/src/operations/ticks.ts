@@ -1,31 +1,9 @@
 import { gql } from 'graphql-request';
-import type { Tick, SaveTickInput, GetTicksInput, RenderBoardConfig } from '@boardsesh/shared-schema';
-import type { TickReportingTimeInput } from '@boardsesh/shared-schema';
+import type { Tick, SaveTickInput, RenderBoardConfig } from '@boardsesh/shared-schema';
+import type { TickReportingTimeInput, TickOpinionIntent } from '@boardsesh/shared-schema';
 import type { UpdateTickInput as GeneratedUpdateTickInput } from '../generated/graphql';
 
-export const GET_TICKS = gql`
-  query GetTicks($input: GetTicksInput!) {
-    ticks(input: $input) {
-      uuid
-      climbUuid
-      angle
-      isMirror
-      status
-      attemptCount
-      quality
-      effectiveQuality
-      difficulty
-      boardseshDifficulty
-      boardseshConfidence
-      isBenchmark
-      comment
-      climbedAt
-      upvotes
-      downvotes
-      commentCount
-    }
-  }
-`;
+export * from './tick-opinions';
 
 export const GET_USER_TICKS = gql`
   query GetUserTicks($userId: ID!, $boardType: String!) {
@@ -82,26 +60,6 @@ export const SAVE_TICK = gql`
 `;
 
 // Partial types matching the fields each query actually requests
-type TickFromGetTicks = Pick<
-  Tick,
-  | 'uuid'
-  | 'climbUuid'
-  | 'angle'
-  | 'isMirror'
-  | 'status'
-  | 'attemptCount'
-  | 'quality'
-  | 'effectiveQuality'
-  | 'difficulty'
-  | 'boardseshDifficulty'
-  | 'boardseshConfidence'
-  | 'isBenchmark'
-  | 'comment'
-  | 'climbedAt'
-  | 'upvotes'
-  | 'downvotes'
-  | 'commentCount'
->;
 type TickFromGetUserTicks = Pick<
   Tick,
   | 'climbUuid'
@@ -128,14 +86,6 @@ type TickFromSaveTick = Pick<
   | 'comment'
   | 'climbedAt'
 >;
-
-export type GetTicksQueryVariables = {
-  input: GetTicksInput;
-};
-
-export type GetTicksQueryResponse = {
-  ticks: TickFromGetTicks[];
-};
 
 export type GetUserTicksQueryVariables = {
   userId: string;
@@ -623,7 +573,7 @@ export type DeleteTickVariables = {
   uuid: string;
 };
 
-export type UpdateTickInput = {
+export type UpdateTickInput = TickOpinionIntent & {
   privacy?: { audience: 'public' | 'followers' | 'only_me'; privacyRevision: number };
   boardUuid?: string | null;
   status?: 'flash' | 'send' | 'attempt';

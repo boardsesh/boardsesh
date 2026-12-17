@@ -106,6 +106,7 @@ async function sessionIdsOf(userId: string) {
 
 describe('saveTick and the per-user tick lock (real DB)', () => {
   beforeEach(async () => {
+    vi.stubEnv('BOARDSESH_CLIMB_OPINIONS', undefined);
     process.env.INFERRED_SESSIONS_ENABLED = 'true';
     await cleanup();
     await seedFixtures();
@@ -114,6 +115,7 @@ describe('saveTick and the per-user tick lock (real DB)', () => {
   // Per test: vitest reuses workers across files, so a skipped afterAll would leave
   // reconciliation on for the next suite.
   afterEach(() => {
+    vi.unstubAllEnvs();
     delete process.env.INFERRED_SESSIONS_ENABLED;
   });
 
@@ -185,7 +187,22 @@ describe('saveTick and the per-user tick lock (real DB)', () => {
     expect(during).toBe(before);
   });
 
-  it('takes no lock while inferred sessions are off', async () => {
+  it('waits for imports when only climb opinion writes are enabled', async () => {
+    const importBatch = await openImportBatch();
+    delete process.env.INFERRED_SESSIONS_ENABLED;
+    vi.stubEnv('BOARDSESH_CLIMB_OPINIONS', 'write');
+    const liveSave = saveLiveTick(IMPORTING_CLIMBER, BASE + 40 * MINUTE);
+    try {
+      await waitForTickLockWaiter(IMPORTING_CLIMBER);
+    } finally {
+      importBatch.commit();
+      await importBatch.committed;
+    }
+    await settlesWithin(liveSave, 5_000);
+    expect(await sessionIdsOf(IMPORTING_CLIMBER)).toHaveLength(3);
+  });
+
+  it('takes no lock when inferred sessions and opinion writes are both off', async () => {
     const importBatch = await openImportBatch();
     try {
       delete process.env.INFERRED_SESSIONS_ENABLED;
