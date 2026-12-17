@@ -100,6 +100,8 @@ export type PlaylistDetailHero = {
    */
   coverId?: string;
   icon?: string;
+  /** Smart lists show their preset emoji in place of the grade range. */
+  smartIcon?: string;
   /**
    * The climbs the cover may draw, best first (`usePlaylistDetailCover`): it
    * draws the first that renders. None: the colour cover with the emoji.
@@ -269,23 +271,14 @@ const NO_COVER_GRADE: PlaylistCoverGradeProps = {};
 const renderNoHeaderTitle = () => <View collapsable={false} accessible={false} />;
 
 /**
- * Shared hero + paginated climb list for the playlist-detail and
- * smart-playlist-detail screens. Renders the cover header (the Discover round-4
- * grade cover at 240pt: the list's grade range over a gradient of its grade
- * colours with one of its climbs on a tilted plate, or the colour cover for a
- * list with no grades; then the title, the creator and a muted line), then a
- * FlashList of `ClimbListRow`s rendered from `renderBoard`, paginating via
- * `fetchNextPage` as the list nears its end.
+ * Playlist and smart-list detail share the header, scroll math and paginated
+ * climb list. Smart lists use their preset colour and emoji with one climb.
+ * Liquid Glass puts the gradient under the native toolbar; Material starts
+ * the artwork below its opaque app bar.
  *
  * `renderBoard` is the user's active board for the common case. Rows whose
  * climbs do not fit that board render against their own board config and are
  * dimmed; the play drawer owns the incompatibility message when opened.
- *
- * Two presentations: the Liquid Glass variant runs the page's top under the
- * transparent native header in a wash of the cover's colour; the Material
- * 3 variant swaps in a Paper `Appbar.Header` over a tonal hero band. Both share
- * the cover, the scroll math, FlashList, list state, and row rendering — only
- * the hero chrome + state visuals branch.
  */
 export type PlaylistDetailPresentationProps = PlaylistDetailViewProps & {
   renderItem: import('@shopify/flash-list').FlashListProps<Climb>['renderItem'];
@@ -554,11 +547,11 @@ export function PlaylistDetailPresentation({
   // is, #8488).
   const coverId = hero.coverId ?? hero.name;
   const coverGrade = usePlaylistCoverGrade(hero.coverGrade ?? NO_COVER_GRADE);
-  const gradeColor = coverGrade?.stops[0];
-  const baseColor = useMemo(
-    () => gradeColor ?? playlistCoverColors({ color: hero.color, playlistId: coverId }).spine,
-    [gradeColor, hero.color, coverId],
+  const stops = useMemo(
+    () => coverGrade?.stops ?? playlistCoverColors({ color: hero.color, playlistId: coverId }).gradient,
+    [coverGrade, hero.color, coverId],
   );
+  const baseColor = stops[0];
   const islandFillStyle = useMemo(
     () => ({
       experimental_backgroundImage: `linear-gradient(to bottom, ${baseColor} ${insets.top}px, transparent ${insets.top}px)`,
@@ -643,8 +636,18 @@ export function PlaylistDetailPresentation({
   };
   const addToQueueNode = resolveAddToQueueNode();
 
-  // The cover, then the title, the creator and the muted line under it: the
-  // same pieces in both variants.
+  const pageStamp = coverGrade ? (hero.stamp ?? null) : null;
+  const pageHeader =
+    hero.smartIcon || (coverGrade && !isMaterial) ? (
+      <PlaylistPageHeader
+        grade={coverGrade}
+        smartIcon={hero.smartIcon}
+        stops={stops}
+        candidates={hero.coverCandidates ?? NO_COVER_CANDIDATES}
+        pending={hero.coverPending ?? false}
+        stamp={pageStamp}
+      />
+    ) : null;
   const coverNode = (
     <PlaylistDetailCover
       coverId={coverId}
@@ -684,13 +687,17 @@ export function PlaylistDetailPresentation({
               ListHeaderComponent={
                 <>
                   <View onLayout={handleHeroLayout} style={styles.materialHero}>
+                    {pageHeader}
                     <View
                       style={[
                         styles.materialHeroBand,
-                        { paddingTop: headerBarHeight + spacing[4], backgroundColor: systemColors.secondaryBackground },
+                        {
+                          paddingTop: pageHeader ? 0 : headerBarHeight + spacing[4],
+                          backgroundColor: systemColors.secondaryBackground,
+                        },
                       ]}
                     >
-                      <View style={styles.coverFrame}>{coverNode}</View>
+                      {pageHeader ? null : <View style={styles.coverFrame}>{coverNode}</View>}
                       <View style={styles.materialHeroNameRow}>
                         <Text
                           variant="title1"
@@ -788,10 +795,7 @@ export function PlaylistDetailPresentation({
   // and its buttons, gone by the cover's foot, so the title sits on the page.
   // Tamed, so the header's glass over it stays quiet.
   const pageWash = [baseColor, baseColor, withAlpha(baseColor, 0)] as const;
-  // A graded list opens on the page header (H1): the gradient full bleed with
-  // the range, the stamp and the climb, fading into the page. The stamp then
-  // carries the creator and the save count, so the lines below drop them.
-  const pageStamp = coverGrade ? (hero.stamp ?? null) : null;
+  // The stamp already carries the creator and save count.
   const glassMutedLine = pageStamp?.saveCount != null && pageStamp.saveCount > 0 ? countLine : mutedLine;
   const glassCreatorSlot = pageStamp?.creatorName ? null : creatorSlot;
 
@@ -799,14 +803,7 @@ export function PlaylistDetailPresentation({
     <View style={styles.hero}>
       {/* Measured: the header bar takes over once the title has gone under it. */}
       <View onLayout={handleHeroLayout}>
-        {coverGrade ? (
-          <PlaylistPageHeader
-            grade={coverGrade}
-            candidates={hero.coverCandidates ?? NO_COVER_CANDIDATES}
-            pending={hero.coverPending ?? false}
-            stamp={pageStamp}
-          />
-        ) : (
+        {pageHeader ?? (
           // Clear the native header's back + action buttons over the wash.
           <View style={[styles.coverWash, { paddingTop: insets.top + spacing[12] + spacing[2] }]}>
             <LinearGradient
@@ -820,7 +817,7 @@ export function PlaylistDetailPresentation({
             {coverNode}
           </View>
         )}
-        <View style={[styles.heroTitleRow, coverGrade ? styles.heroTitleRowFlush : null]}>
+        <View style={[styles.heroTitleRow, pageHeader ? styles.heroTitleRowFlush : null]}>
           <Text variant="title1" emphasized numberOfLines={3} color={systemColors.label} style={styles.heroNameFlex}>
             {hero.name}
           </Text>

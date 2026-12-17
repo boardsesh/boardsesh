@@ -86,7 +86,8 @@ export type PageHeaderLayoutInput = {
   width: number;
   /** The status bar's height (the safe area's top). */
   topInset: number;
-  range: GradeCoverRange;
+  /** Smart lists use an emoji instead of a range. */
+  range: GradeCoverRange | null;
   /** "KILTER 40°", as drawn: the column holds it on one line. */
   kicker: string;
   /** The plate's board, width over height; null draws no plate. */
@@ -165,18 +166,9 @@ export function layoutPlaylistPageHeader({
   const reach = slotTop + slotHeight * TYPE_REACH;
   const stampSpace = stamp !== 'none' ? STAMP_GAP + PAGE_HEADER_STAMP_HEIGHT : 0;
 
-  const oneLine: Candidate[] = PAGE_HEADER_LADDER.map((fontSize) => ({ fontSize, lines: [range.line] }));
-  const stacked: Candidate[] = range.stacked
-    ? PAGE_HEADER_LADDER.map((fontSize) => ({ fontSize, lines: range.stacked ?? [] }))
-    : [];
-  const fits = (candidate: Candidate) =>
-    lockupWidth(candidate) <= room && slotTop + lockupHeight(candidate) + stampSpace <= reach;
-  // The largest that fits; one line wins a tie. The column always holds the
-  // smallest size (stacked, or the one grade), so the fallback is a guard only.
-  const pick =
-    [...oneLine, ...stacked].filter(fits).sort((first, second) => second.fontSize - first.fontSize)[0] ??
-    stacked[stacked.length - 1] ??
-    oneLine[oneLine.length - 1];
+  const pick = range
+    ? fitRange(range, room, reach - slotTop - stampSpace)
+    : { fontSize: Math.max(1, Math.min(PAGE_HEADER_LADDER[0], Math.floor(room * 0.76))), lines: [] };
 
   return {
     fontSize: pick.fontSize,
@@ -190,4 +182,19 @@ export function layoutPlaylistPageHeader({
     fadeTo: slotBottom,
     height: slotBottom + FOOT,
   };
+}
+
+function fitRange(range: GradeCoverRange, room: number, availableHeight: number): Candidate {
+  const oneLine: Candidate[] = PAGE_HEADER_LADDER.map((fontSize) => ({ fontSize, lines: [range.line] }));
+  const stacked: Candidate[] = range.stacked
+    ? PAGE_HEADER_LADDER.map((fontSize) => ({ fontSize, lines: range.stacked ?? [] }))
+    : [];
+  const fits = (candidate: Candidate) => lockupWidth(candidate) <= room && lockupHeight(candidate) <= availableHeight;
+  // The largest that fits; one line wins a tie. The column always holds the
+  // smallest size (stacked, or the one grade), so the fallback is a guard only.
+  return (
+    [...oneLine, ...stacked].filter(fits).sort((first, second) => second.fontSize - first.fontSize)[0] ??
+    stacked[stacked.length - 1] ??
+    oneLine[oneLine.length - 1]
+  );
 }

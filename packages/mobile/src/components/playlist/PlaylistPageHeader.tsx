@@ -9,8 +9,9 @@ import { compactSaveCount, decimalSeparatorFor, playlistStampLabel } from '../..
 import { useCoverCandidate } from '../../lib/playlists/use-cover-candidate';
 import { scopedRouter as router } from '../../lib/routing/scoped-navigation';
 import { useTheme } from '../../providers/theme-provider';
-import { withAlpha } from '../../theme/colors';
+import { materialSurfaces, withAlpha } from '../../theme/colors';
 import { iosDarkColors, iosSystemColors } from '../../theme/ios-colors';
+import { selectByVariant } from '../../theme/variants';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { READABLE_CONTENT_WIDTH } from '../ReadableColumn';
@@ -55,7 +56,9 @@ const FADE_START = { x: 0, y: 0 } as const;
 const FADE_END = { x: 0, y: 1 } as const;
 
 export type PlaylistPageHeaderProps = {
-  grade: PlaylistCoverGrade;
+  grade: PlaylistCoverGrade | null;
+  smartIcon?: string;
+  stops: readonly [string, string];
   /** The climbs the plate may draw, best first: the first that renders. */
   candidates: readonly PlaylistCoverRender[];
   /** The first page is loading: keep the plate's room, draw no climb yet. */
@@ -64,15 +67,16 @@ export type PlaylistPageHeaderProps = {
 };
 
 /**
- * The playlist page's header for a graded list (Discover round 5, H1): the
- * grade gradient full bleed behind the status bar and the toolbar, the range
- * top-left, the stamp under it, and one climb standing straight on the right,
+ * A graded list's range and stamp, or a smart list's preset emoji, over a
+ * full-bleed gradient with one climb standing straight on the right,
  * its unlit holds dimmed. The gradient fades into the page (black in dark mode,
  * white in light) under the plate; the title follows below. Nothing is drawn
  * over the climb.
  */
 export const PlaylistPageHeader = memo(function PlaylistPageHeader({
   grade,
+  smartIcon,
+  stops,
   candidates,
   pending,
   stamp,
@@ -89,10 +93,11 @@ export const PlaylistPageHeader = memo(function PlaylistPageHeader({
     }
   }, []);
   const insets = useSafeAreaInsets();
-  const { colorScheme } = useTheme();
+  const { colorScheme, variant } = useTheme();
   const { render, onRenderError } = useCoverCandidate(candidates);
   // The plate's room comes from the first candidate's board, ready or not, so the range doesn't jump when it lands.
-  const firstCandidate = candidates[0];
+  // A smart list can span boards. Centre its emoji if none of them can draw.
+  const firstCandidate = grade ? candidates[0] : render;
   const fallbackAspect = pending ? PAGE_HEADER_DEFAULT_ASPECT : null;
   const aspect = firstCandidate ? coverBoardAspect(firstCandidate) : fallbackAspect;
   const renderUuid = render?.climbUuid;
@@ -110,14 +115,17 @@ export const PlaylistPageHeader = memo(function PlaylistPageHeader({
       layoutPlaylistPageHeader({
         width,
         topInset: insets.top,
-        range: grade.range,
-        kicker: grade.kicker,
+        range: grade?.range ?? null,
+        kicker: grade?.kicker ?? '',
         aspect,
         stamp: stampKind,
       }),
-    [width, insets.top, grade.range, grade.kicker, aspect, stampKind],
+    [width, insets.top, grade?.range, grade?.kicker, aspect, stampKind],
   );
-  const background = colorScheme === 'dark' ? iosDarkColors.background : iosSystemColors.white;
+  const background = selectByVariant(variant, {
+    liquidGlass: colorScheme === 'dark' ? iosDarkColors.background : iosSystemColors.white,
+    material: materialSurfaces[colorScheme].secondaryBackground,
+  });
   const fade = useMemo(
     () =>
       [
@@ -136,6 +144,8 @@ export const PlaylistPageHeader = memo(function PlaylistPageHeader({
       foot: { top: layout.fadeTo, backgroundColor: background },
       // The kicker and the range keep to the text column, so neither reaches the climb.
       lockup: { left: layout.lockupLeft, top: layout.lockupTop, width: layout.lockupWidth },
+      emoji: { fontSize: layout.fontSize, lineHeight: Math.round(layout.fontSize * 1.4) },
+      emojiSlot: { height: layout.fadeFrom - layout.lockupTop },
       kicker: { fontSize: PAGE_HEADER_KICKER, lineHeight: kickerLineHeight(PAGE_HEADER_KICKER) },
       range: {
         width: layout.lockupWidth,
@@ -151,7 +161,7 @@ export const PlaylistPageHeader = memo(function PlaylistPageHeader({
   return (
     <View style={frames.root} onLayout={handleLayout}>
       <View style={[StyleSheet.absoluteFill, styles.clip]}>
-        <GradeGround stops={grade.stops} />
+        <GradeGround stops={stops} />
       </View>
       <LinearGradient
         pointerEvents="none"
@@ -165,35 +175,48 @@ export const PlaylistPageHeader = memo(function PlaylistPageHeader({
       {render && layout.plate && !pending ? (
         <CoverPlate render={render} plate={layout.plate} onArtError={handleArtError} />
       ) : null}
-      <View
-        style={[styles.lockup, frames.lockup]}
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel={gradeCoverAccessibilityLabel(grade, t)}
-      >
-        <RNText
-          allowFontScaling={false}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.8}
-          style={[styles.kicker, frames.kicker]}
+      {grade ? (
+        <View
+          style={[styles.lockup, frames.lockup]}
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={gradeCoverAccessibilityLabel(grade, t)}
         >
-          {grade.kicker}
-        </RNText>
-        {layout.lines.map((line) => (
-          // A V-grade is never cut: should the width estimate run short, the line shrinks to fit.
           <RNText
-            key={line}
             allowFontScaling={false}
             numberOfLines={1}
             adjustsFontSizeToFit
-            minimumFontScale={0.6}
-            style={[styles.range, frames.range]}
+            minimumFontScale={0.8}
+            style={[styles.kicker, frames.kicker]}
           >
-            {line}
+            {grade.kicker}
           </RNText>
-        ))}
-      </View>
+          {layout.lines.map((line) => (
+            // A V-grade is never cut: should the width estimate run short, the line shrinks to fit.
+            <RNText
+              key={line}
+              allowFontScaling={false}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
+              style={[styles.range, frames.range]}
+            >
+              {line}
+            </RNText>
+          ))}
+        </View>
+      ) : (
+        <View
+          style={[styles.lockup, frames.lockup, styles.emojiSlot, frames.emojiSlot]}
+          accessible={false}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <RNText allowFontScaling={false} style={frames.emoji}>
+            {smartIcon}
+          </RNText>
+        </View>
+      )}
       {stamp && hasStamp ? (
         <View style={[styles.stampSlot, frames.stamp]}>
           <PageStamp stamp={stamp} />
@@ -275,6 +298,7 @@ const styles = StyleSheet.create({
   band: { position: 'absolute', left: 0, right: 0 },
   foot: { bottom: 0 },
   lockup: { position: 'absolute' },
+  emojiSlot: { alignItems: 'center', justifyContent: 'center' },
   kicker: { color: iosSystemColors.white, fontWeight: '800', letterSpacing: KICKER_LETTER_SPACING },
   range: { color: iosSystemColors.white, fontWeight: '900' },
   stampSlot: { position: 'absolute', flexDirection: 'row' },

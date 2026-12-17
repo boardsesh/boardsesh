@@ -27,10 +27,9 @@ import {
   parseMyClimbsSegment,
   type MyClimbsSegment,
 } from '../../../../src/lib/my-climbs/my-climbs-drafts';
-import { ClimbListRowSkeleton } from '../../../../src/components/ClimbListRowSkeleton';
+import { usePlaylistDetailCover } from '../../../../src/lib/playlists/playlist-detail-cover';
 import {
   PlaylistDetailView,
-  SKELETON_PLACEHOLDERS,
   PlaylistStateHeader,
   PlaylistFilterBar,
   type PlaylistDetailEmptyState,
@@ -424,6 +423,15 @@ function SmartPlaylistBody({
   // My climbs counts its published climbs, then its drafts: "8 climbs · 3 drafts".
   const publishedCount = createdCounts?.count ?? meta?.climbCount;
   const draftCount = myDraftCount ?? drafts.totalCount;
+  // Keep the same published cover across filters and My climbs segments.
+  // Drafts are never candidates, even when that segment is open.
+  const cover = usePlaylistDetailCover({
+    rows: allClimbs,
+    boardType: firstClimbBoardType,
+    activeBoard: renderBoard,
+    inOwnOrder: settledView.key === null,
+    loading: query.isLoading,
+  });
   const hero = useMemo(() => {
     // Under a filtering view, page 0's meta counts the list before the filters.
     const climbCount = (isMyClimbs ? publishedCount : meta?.climbCount) ?? allClimbs.length;
@@ -436,11 +444,13 @@ function SmartPlaylistBody({
           : undefined,
       color: preset?.color,
       coverId: preset ? smartPlaylistCoverId(preset.type) : undefined,
-      icon: preset?.icon,
+      smartIcon: preset?.icon,
+      coverCandidates: cover.candidates,
+      coverPending: cover.pending,
       subtitle: meta?.userName,
       description: isMyClimbs ? t('library.smart.createdClimbs.description') : undefined,
     };
-  }, [preset, meta, allClimbs.length, t, isMyClimbs, publishedCount, draftCount]);
+  }, [preset, meta, allClimbs.length, t, isMyClimbs, publishedCount, draftCount, cover]);
 
   // The empty state follows the response on screen. A failed load (a view can
   // be rate limited, and a big Liked list costs more to sort) says so and offers
@@ -644,21 +654,6 @@ function SmartPlaylistBody({
     );
   }
 
-  // My climbs keeps its hero and segment up while either side loads: the list
-  // shows its own placeholder rows, so switching sides never blanks the page.
-  if (!isMyClimbs && query.isLoading && allClimbs.length === 0) {
-    return (
-      <View style={styles.skeletonContainer}>
-        <PlaylistStateHeader />
-        <View style={styles.skeletonList}>
-          {SKELETON_PLACEHOLDERS.map((key) => (
-            <ClimbListRowSkeleton key={key} />
-          ))}
-        </View>
-      </View>
-    );
-  }
-
   return (
     <>
       {showingDrafts ? (
@@ -721,12 +716,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 32,
     gap: 8,
-  },
-  skeletonContainer: {
-    flex: 1,
-  },
-  skeletonList: {
-    paddingTop: 64,
   },
   stateTitle: {
     marginTop: 12,
