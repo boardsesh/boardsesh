@@ -1,5 +1,5 @@
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
-import { climbOpinionReadsEnabled, resolveCanonicalClimbUuid } from '@boardsesh/db/queries';
+import { climbOpinionReadsEnabled, resolveCanonicalClimbUuid, resolvedAliasUuid } from '@boardsesh/db/queries';
 import { boardClimbAliases, boardClimbRatings as ratings, boardseshTicks as ticks } from '@boardsesh/db/schema';
 import type { ClimbOpinion, ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
@@ -21,6 +21,8 @@ const difficulty = sql<
 // Keep exact, fixed-width microseconds on both paths. A provider can
 // detach and relink without changing either vote's decision timestamp.
 const revision = sql<string>`to_char(${ratings.updatedAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+export const syncTickClimbUuid = sql`COALESCE((SELECT ${resolvedAliasUuid} FROM board_climb_aliases
+  WHERE board_type = t.board_type AND alias_uuid = t.climb_uuid), t.climb_uuid)`;
 export const syncOpinionColumns = sql`user_id, board_type, climb_uuid, angle, ${quality} AS quality, ${difficulty} AS difficulty,
   rating_updated_at AT TIME ZONE 'UTC' AS rating_updated_at,
   difficulty_updated_at AT TIME ZONE 'UTC' AS difficulty_updated_at, ${revision} AS updated_at`;
@@ -69,9 +71,34 @@ export async function getMyClimbOpinion(
   };
 }
 
+// Preserve the existing metadata and grade joins, including their table
+// name, while resolving MoonBoard redirects to the same ID as syncTicks.
+export function ownerClimbAliases(boardType: string) {
+  if (boardType !== 'moonboard') {
+    return boardClimbAliases;
+  }
+  return db
+    .select({
+      boardType: boardClimbAliases.boardType,
+      aliasUuid: boardClimbAliases.aliasUuid,
+      canonicalUuid: resolvedAliasUuid.as('canonical_uuid'),
+    })
+    .from(boardClimbAliases)
+    .as('board_climb_aliases');
+}
+
 // Older logs retain the retired ID. Clients can request history by either ID.
-export function matchesOwnerClimb(climbUuids: string[]) {
-  return or(inArray(ticks.climbUuid, climbUuids), inArray(boardClimbAliases.canonicalUuid, climbUuids))!;
+export function matchesOwnerClimb(boardType: string, climbUuids: string[]) {
+  const direct = or(inArray(ticks.climbUuid, climbUuids), inArray(boardClimbAliases.canonicalUuid, climbUuids))!;
+  if (boardType !== 'moonboard') {
+    return direct;
+  }
+  // A client with a stale catalogue can also filter by an intermediate ID.
+  const roots = db
+    .select({ uuid: resolvedAliasUuid })
+    .from(boardClimbAliases)
+    .where(and(eq(boardClimbAliases.boardType, boardType), inArray(boardClimbAliases.aliasUuid, climbUuids)));
+  return or(direct, inArray(sql`COALESCE(${boardClimbAliases.canonicalUuid}, ${ticks.climbUuid})`, roots))!;
 }
 
 /** Piggyback on the existing one-to-one join only for authenticated logbooks. */

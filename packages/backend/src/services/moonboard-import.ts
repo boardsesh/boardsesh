@@ -11,6 +11,7 @@ import {
   climbOpinionReadsEnabled,
   markClimbStatsRecomputePending,
   recomputeClimbStatsBulk,
+  resolvedAliasUuid,
   rowsOf,
   type ClimbStatsKey,
 } from '@boardsesh/db/queries';
@@ -210,7 +211,7 @@ async function resolveClimbUuidById(
     )
     SELECT
       candidate_input.candidate_uuid AS "candidateUuid",
-      COALESCE(board_climb_aliases.canonical_uuid, board_climbs.uuid) AS "canonicalUuid",
+      board_climbs.uuid AS "canonicalUuid",
       board_climbs.angle AS "climbAngle",
       board_climb_stats.display_difficulty AS "displayDifficulty"
     FROM candidate_input
@@ -219,7 +220,7 @@ async function resolveClimbUuidById(
      AND board_climb_aliases.alias_uuid = candidate_input.candidate_uuid
     LEFT JOIN board_climbs
       ON board_climbs.board_type = 'moonboard'
-     AND board_climbs.uuid = COALESCE(board_climb_aliases.canonical_uuid, candidate_input.candidate_uuid)
+     AND board_climbs.uuid = CASE WHEN board_climb_aliases.alias_uuid IS NULL THEN candidate_input.candidate_uuid ELSE ${resolvedAliasUuid} END
     LEFT JOIN board_climb_stats
       ON board_climb_stats.board_type = 'moonboard'
      AND board_climb_stats.climb_uuid = board_climbs.uuid
@@ -291,7 +292,7 @@ async function queryNameCandidates(
     )
     SELECT DISTINCT
       name_input.lookup_key AS "lookupKey",
-      COALESCE(board_climb_aliases.canonical_uuid, board_climbs.uuid) AS "canonicalUuid",
+      COALESCE(${resolvedAliasUuid}, board_climbs.uuid) AS "canonicalUuid",
       ${NORMALIZED_CLIMB_NAME_SQL} = name_input.lookup_name AS "exactName",
       board_climbs.setter_username AS "setterUsername",
       board_climb_stats.display_difficulty AS "displayDifficulty"
@@ -306,8 +307,9 @@ async function queryNameCandidates(
      AND board_climb_aliases.alias_uuid = board_climbs.uuid
     LEFT JOIN board_climb_stats
       ON board_climb_stats.board_type = 'moonboard'
-     AND board_climb_stats.climb_uuid = COALESCE(board_climb_aliases.canonical_uuid, board_climbs.uuid)
+     AND board_climb_stats.climb_uuid = COALESCE(${resolvedAliasUuid}, board_climbs.uuid)
      AND board_climb_stats.angle = name_input.angle
+    WHERE board_climb_aliases.alias_uuid IS NULL OR ${resolvedAliasUuid} IS NOT NULL
   `);
   return rowsOf<MoonBoardNameMatchRow>(matchResult);
 }
@@ -407,21 +409,14 @@ async function findExistingTickKeys(
   const climbUuids = [...new Set(rows.map((row) => row.climbUuid))];
   const climbedOnValues = [...new Set(rows.map((row) => climbedOn(row)))];
   const angleValues = [...new Set(rows.map((row) => row.angle))];
-  const climbUuidArraySql = sql.join(
-    climbUuids.map((climbUuid) => sql`${climbUuid}`),
-    sql`, `,
-  );
-  const climbedOnArraySql = sql.join(
-    climbedOnValues.map((climbedOnValue) => sql`${climbedOnValue}`),
-    sql`, `,
-  );
-  const angleArraySql = sql.join(
-    angleValues.map((angle) => sql`${angle}`),
-    sql`, `,
-  );
+  const parameters = (entries: (string | number)[]) =>
+    sql.join(
+      entries.map((entry) => sql`${entry}`),
+      sql`, `,
+    );
   const existingResult = await db.execute<ExistingTickRow>(sql`
     SELECT
-      COALESCE(board_climb_aliases.canonical_uuid, boardsesh_ticks.climb_uuid) AS "climbUuid",
+      COALESCE(${resolvedAliasUuid}, boardsesh_ticks.climb_uuid) AS "climbUuid",
       boardsesh_ticks.angle AS "angle",
       to_char(boardsesh_ticks.climbed_at::date, 'YYYY-MM-DD') AS "climbedOn"
     FROM boardsesh_ticks
@@ -430,9 +425,9 @@ async function findExistingTickKeys(
      AND board_climb_aliases.alias_uuid = boardsesh_ticks.climb_uuid
     WHERE boardsesh_ticks.user_id = ${userId}
       AND boardsesh_ticks.board_type = 'moonboard'
-      AND boardsesh_ticks.angle = ANY(ARRAY[${angleArraySql}]::integer[])
-      AND COALESCE(board_climb_aliases.canonical_uuid, boardsesh_ticks.climb_uuid) = ANY(ARRAY[${climbUuidArraySql}]::text[])
-      AND boardsesh_ticks.climbed_at::date = ANY(ARRAY[${climbedOnArraySql}]::date[])
+      AND boardsesh_ticks.angle = ANY(ARRAY[${parameters(angleValues)}]::integer[])
+      AND COALESCE(${resolvedAliasUuid}, boardsesh_ticks.climb_uuid) = ANY(ARRAY[${parameters(climbUuids)}]::text[])
+      AND boardsesh_ticks.climbed_at::date = ANY(ARRAY[${parameters(climbedOnValues)}]::date[])
   `);
 
   return new Set(
