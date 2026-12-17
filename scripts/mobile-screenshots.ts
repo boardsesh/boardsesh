@@ -202,7 +202,6 @@ import {
 import { launchIosCaptureReady, waitForIosCaptureReady } from './lib/ios-capture-ready';
 import { bootIosCaptureDevice } from './lib/ios-capture-boot';
 import { snapshotCaptureLogs, waitForCaptureLogLine, type CaptureLogBoundary } from './lib/capture-readiness-logs';
-import { iosStoryNavigationFlow } from './lib/ios-story-navigation';
 import {
   matchScreenshotBoardCandidates,
   parseScreenshotBoardSelectors,
@@ -217,6 +216,9 @@ import {
 } from './lib/mobile-stories';
 import {
   readVisualStoryCaptures,
+  saveStoryScreenshot,
+  storyNavigationFlow,
+  type ReadyStory,
   cppStoryCaptures,
   storyForCaptureName,
   type VisualStoryCapture,
@@ -4952,6 +4954,19 @@ function prepareNativeActivityCapture(
 
 /** Visual captures load only injected view props; the smoke runner retains real application providers. */
 function runVisualStories(options: ScreenshotOptions, platform: 'ios' | 'android'): number {
+  const result = visualStorySession(options, platform).next();
+  if (!result.done) {
+    throw new Error('Screenshot session unexpectedly requested video capture');
+  }
+  return result.value;
+}
+
+/** Only video mode yields. Iterator cleanup keeps the device and Metro alive during each async recording. */
+export function* visualStorySession(
+  options: ScreenshotOptions,
+  platform: 'ios' | 'android',
+  video?: { captures: VisualStoryCapture[]; port: number },
+): Generator<ReadyStory, number> {
   if (!commandExists(platform === 'ios' ? 'xcrun' : 'adb')) {
     if (platform === 'ios') {
       console.log(`${LOG} Skipped: iOS simulator tooling is unavailable.`);
@@ -4976,7 +4991,13 @@ function runVisualStories(options: ScreenshotOptions, platform: 'ios' | 'android
     throw new Error('No ready Android emulator');
   }
   const appPath =
-    platform === 'ios' ? resolveAppPath(options) : ensureAndroidApk({ appPath: options.appPath ?? undefined });
+    platform === 'ios'
+      ? resolveAppPath(options)
+      : ensureAndroidApk({
+          appPath: options.appPath ?? undefined,
+          requireFresh: video ? true : undefined,
+          abi: video && process.arch === 'arm64' ? 'arm64-v8a' : 'x86_64',
+        });
   const localeTargets =
     platform === 'ios'
       ? resolveAppStoreLocaleTargets(options.appLocales)
@@ -4984,6 +5005,9 @@ function runVisualStories(options: ScreenshotOptions, platform: 'ios' | 'android
   const variant = (options.variant ?? (platform === 'ios' ? 'liquidGlass' : 'material')) as StoryVariant;
   const storySourceSha256 = options.cpp ? cppStorySourceSha256() : undefined;
   const storyEnv = buildStoryEnv(process.env);
+  if (video) {
+    storyEnv.EXPO_PUBLIC_STORY_VIDEO_PORT = String(video.port);
+  }
   const metroEnv = platform === 'ios' ? captureMetroRuntimeEnv(storyEnv, MOBILE_DIR) : storyEnv;
   const metro = startMetro(metroEnv);
   let nativeBackend: ScreenshotBackendSession | null = null;
@@ -5048,7 +5072,7 @@ function runVisualStories(options: ScreenshotOptions, platform: 'ios' | 'android
           runCapture('xcrun', ['simctl', 'terminate', device.udid, APP_ID]);
         } else {
           installDevClient('adb', device.udid, appPath);
-          connectDevClient('adb', device.udid, []);
+          connectDevClient('adb', device.udid, video ? [video.port] : []);
           applyCleanAndroidStatusBar(device.udid);
         }
         const readinessPaths = descriptor ? [METRO_LOG_PATH, IOS_DEVICE_LOG_PATH] : [METRO_LOG_PATH];
@@ -5091,7 +5115,9 @@ function runVisualStories(options: ScreenshotOptions, platform: 'ios' | 'android
         }
         for (const localeTarget of localeTargets) {
           const passes: Array<{ captures: VisualStoryCapture[]; inner: boolean }> = [];
-          if (options.cpp && options.cpp !== 'all') {
+          if (video) {
+            passes.push({ captures: video.captures, inner: false });
+          } else if (options.cpp && options.cpp !== 'all') {
             passes.push({
               captures: cppStoryCaptures(
                 readCppPage(options.cpp),
@@ -5154,26 +5180,18 @@ function runVisualStories(options: ScreenshotOptions, platform: 'ios' | 'android
                   throw new Error('Story root did not restart for a fresh native capture');
                 }
               }
+              const shot = Date.now();
               const route = capture.nativeActivityBoard
                 ? `dev/stories/native-live-activity?board=${capture.nativeActivityBoard}&server=${encodeURIComponent(`http://localhost:${nativeBackend!.port}`)}&shot=${Date.now()}`
-                : `${storyRoute({ id: capture.storyId, theme: options.theme, variant, renderMode: options.renderMode ?? 'aura' })}&locale=${localeTarget.appLocale}`;
+                : `${storyRoute({ id: capture.storyId, theme: options.theme, variant, renderMode: options.renderMode ?? 'aura' }, shot)}&locale=${localeTarget.appLocale}`;
               const flowFile = join(captureDir, 'navigate-story.yaml');
               writeFileSync(
                 flowFile,
-                descriptor
-                  ? iosStoryNavigationFlow(
-                      APP_ID,
-                      `com.boardsesh.app://${route}`,
-                      pass.inner ? 'LANDSCAPE_LEFT' : descriptor.orientation,
-                    )
-                  : [
-                      `appId: ${ANDROID_DEV_PACKAGE}`,
-                      '---',
-                      `- openLink: com.boardsesh.app://${route}`,
-                      '- tapOn:',
-                      '    text: Open',
-                      '    optional: true',
-                    ].join('\n') + '\n',
+                storyNavigationFlow(
+                  descriptor ? APP_ID : ANDROID_DEV_PACKAGE,
+                  `com.boardsesh.app://${route}`,
+                  pass.inner ? 'LANDSCAPE_LEFT' : descriptor?.orientation,
+                ),
               );
               const offset = metroLogOffset(METRO_LOG_PATH);
               const nativeBoundary = descriptor ? snapshotCaptureLogs([IOS_DEVICE_LOG_PATH], IOS_DEVICE_LOG_PATH) : [];
@@ -5196,40 +5214,17 @@ function runVisualStories(options: ScreenshotOptions, platform: 'ios' | 'android
               } else {
                 settleAfterStory(capture.storyId, METRO_LOG_PATH, offset, 0, LOG, nativeBoundary);
               }
-              const path = join(captureDir, `${capture.name}.png`);
-              if (descriptor) {
-                const captureStatus = hingeLog
-                  ? captureDuoDisplay(device.udid, pass.inner ? 'open' : 'closed', path)
-                  : runCapture('xcrun', ['simctl', 'io', device.udid, 'screenshot', path]).status;
-                if (captureStatus !== 0) {
-                  throw new Error(`Native screenshot failed for ${capture.name}`);
-                }
-                if (hingeLog && !pngIsLit(path)) {
-                  throw new Error(`Duo display is dark for ${capture.name}`);
-                }
+              if (video) {
+                const logs = [{ path: METRO_LOG_PATH, offset }, ...nativeBoundary];
+                yield { deviceId: device.udid, name: capture.name, shot, logs };
               } else {
-                const descriptor = openSync(path, 'w');
-                try {
-                  const result = spawnSync('adb', ['-s', device.udid, 'exec-out', 'screencap', '-p'], {
-                    stdio: ['ignore', descriptor, 'inherit'],
-                  });
-                  if (result.status !== 0) {
-                    throw new Error(`Android screenshot failed for ${capture.name}`);
-                  }
-                } finally {
-                  closeSync(descriptor);
-                }
-              }
-              if (
-                capture.nativeActivityBoard &&
-                runCapture('vp', ['exec', 'tsx', 'scripts/assert-native-island-capture.ts', path]).status !== 0
-              ) {
-                throw new Error('The native screenshot does not contain the expanded Dynamic Island');
-              }
-              if (!existsSync(path) || statSync(path).size < 1000) {
-                throw new Error(`Empty screenshot: ${capture.name}`);
+                const pose = pass.inner ? 'open' : 'closed';
+                saveStoryScreenshot(capture, captureDir, device.udid, platform, hingeLog ? pose : null, runCapture);
               }
             }
+          }
+          if (video) {
+            continue;
           }
           if (descriptor && !hingeLog && normalizeCapturedIosScreenshots(captureDir, descriptor) !== 0) {
             throw new Error('Screenshot orientation normalization failed');

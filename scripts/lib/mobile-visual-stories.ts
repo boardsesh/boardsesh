@@ -1,4 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { closeSync, openSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { captureDuoDisplay, pngIsLit } from './ios-duo-hinge';
+import { iosStoryNavigationFlow } from './ios-story-navigation';
+import type { CaptureLogBoundary } from './capture-readiness-logs';
 import type { CppPage } from './screenshot-cpp';
 import {
   CPP_STORY_SCENES,
@@ -10,6 +15,66 @@ export interface VisualStoryCapture {
   name: string;
   storyId: string;
   nativeActivityBoard?: string;
+}
+
+export interface ReadyStory {
+  deviceId: string;
+  name: string;
+  shot: number;
+  logs: CaptureLogBoundary[];
+}
+
+export function storyNavigationFlow(appId: string, url: string, orientation?: 'PORTRAIT' | 'LANDSCAPE_LEFT') {
+  if (orientation) {
+    return iosStoryNavigationFlow(appId, url, orientation);
+  }
+  return [`appId: ${appId}`, '---', `- openLink: ${url}`, '- tapOn:', '    text: Open', '    optional: true', ''].join(
+    '\n',
+  );
+}
+
+/** Still capture runs only after readiness. Video users take over the same device instead. */
+export function saveStoryScreenshot(
+  capture: VisualStoryCapture,
+  directory: string,
+  deviceId: string,
+  platform: 'ios' | 'android',
+  hinge: 'open' | 'closed' | null,
+  run: (command: string, args: string[]) => { status: number },
+): void {
+  const path = join(directory, `${capture.name}.png`);
+  if (platform === 'ios') {
+    const status = hinge
+      ? captureDuoDisplay(deviceId, hinge, path)
+      : run('xcrun', ['simctl', 'io', deviceId, 'screenshot', path]).status;
+    if (status !== 0) {
+      throw new Error(`Native screenshot failed for ${capture.name}`);
+    }
+    if (hinge && !pngIsLit(path)) {
+      throw new Error(`Duo display is dark for ${capture.name}`);
+    }
+  } else {
+    const descriptor = openSync(path, 'w');
+    try {
+      const result = spawnSync('adb', ['-s', deviceId, 'exec-out', 'screencap', '-p'], {
+        stdio: ['ignore', descriptor, 'inherit'],
+      });
+      if (result.status !== 0) {
+        throw new Error(`Android screenshot failed for ${capture.name}`);
+      }
+    } finally {
+      closeSync(descriptor);
+    }
+  }
+  if (
+    capture.nativeActivityBoard &&
+    run('vp', ['exec', 'tsx', 'scripts/assert-native-island-capture.ts', path]).status !== 0
+  ) {
+    throw new Error('The native screenshot does not contain the expanded Dynamic Island');
+  }
+  if (statSync(path).size < 1000) {
+    throw new Error(`Empty screenshot: ${capture.name}`);
+  }
 }
 
 /** Every shipping image names its view explicitly. Never substitute another board's geometry. */

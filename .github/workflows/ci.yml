@@ -32,6 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     outputs:
+      videos: ${{ steps.filter.outputs.videos }}
       anyJs: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.anyJs }}
       docs: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.docs }}
       web: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.web }}
@@ -94,40 +95,15 @@ jobs:
       # to main is the backstop for whatever the PR filter misses, and the
       # filter is deliberately narrow (see the `dockerWeb:` block below). #4653.
       dockerWeb: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.dockerWeb }}
-      # The board-renderer Rust crate (packages/board-renderer/{core,ffi,wasm}/src,
-      # its workspace Cargo.toml/Cargo.lock) — matches neither anyJs (not
-      # TS/JS) nor mobile (which only covers the built wasm/pkg/** artifact),
-      # so a Rust-only PR would otherwise run zero jobs. Gates the
-      # `renderer-rust` job (see below).
+      # The renderer Rust sources need a separate gate from the generated WASM.
       boardRenderer: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.boardRenderer }}
-      # True if any downstream job's gate would fire. This used to gate the
-      # `setup` job (vp install + build:db + a `built-packages` artifact every
-      # heavy job downloaded); that job was deleted because @boardsesh/db and
-      # @boardsesh/shared-schema resolve through `src/*.ts` in their exports
-      # maps — nothing in the repo ever consumed those dist dirs — and it cost
-      # ~69s of serialized latency in front of every gated job. The output is
-      # kept (no consumer today) because it is the one place that records the
-      # union of every downstream gate, and scripts/__tests__/
-      # ci-location-sync-workflow.test.ts asserts on its terms; keep it in sync
-      # with the job `if:`s below so a future job can gate on it again.
+      # Historical union of downstream package filters, pinned by
+      # ci-location-sync-workflow.test.ts. Independent guards use their own gates.
       runAny: ${{ github.event_name != 'pull_request' || steps.filter.outputs.anyJs == 'true' || steps.filter.outputs.web == 'true' || steps.filter.outputs.i18nCatalogs == 'true' || steps.filter.outputs.sharedSchema == 'true' || steps.filter.outputs.sharedDeps == 'true' || steps.filter.outputs.backend == 'true' || steps.filter.outputs.authCompatibility == 'true' || steps.filter.outputs.mobile == 'true' || steps.filter.outputs.ocr == 'true' || steps.filter.outputs.locationSync == 'true' || steps.filter.outputs.auroraCircuitArbitration == 'true' || steps.filter.outputs.rootCi == 'true' || steps.filter.outputs.staticAssets == 'true' }}
-      # NOTE: deployConfig, storeMetadata, mobileLocales, screenshotCjk, restSurface,
-      # pg18Artifacts and boardRenderer are deliberately NOT part of runAny —
-      # the deploy-config, listing-guards, screenshot-cjk, rest-surface and pg18-artifacts steps
-      # of the `guards` job and the renderer-rust job gate on their own filters,
-      # so a PR touching only their files runs nothing else.
+      # Listing, deploy, screenshot, REST, PG, Rust and video checks gate independently.
     steps:
-      # No actions/checkout here on purpose: on `pull_request` dorny/paths-filter
-      # reads the changed-file list from the REST API (no working tree needed),
-      # and on `push` the filter step is skipped outright and every output above
-      # hardcodes `true`. The checkout was 8-58s at the very head of the run.
-      #
-      # The one thing the API costs us is a ceiling: `GET /pulls/{n}/files` tops
-      # out at 3000 files, and a truncated list would evaluate a filter to
-      # `false` and silently skip a job that should have run — the failure mode
-      # this whole `changes` job exists to avoid. Fail closed instead, and say
-      # what to do about it. (Needs `pull-requests: read`, subsumed by the
-      # workflow-level `pull-requests: write`.)
+      # On PRs the filter uses GitHub's changed-file list without checkout.
+      # Fail closed before the API's 3,000-file limit can hide required checks.
       - name: Guard against paths-filter API truncation
         if: github.event_name == 'pull_request' && github.event.pull_request.changed_files > 2900
         run: echo "::error::PR exceeds the paths-filter API window; re-add actions/checkout to the changes job" && exit 1
@@ -136,6 +112,8 @@ jobs:
         uses: dorny/paths-filter@v3
         with:
           filters: |
+            videos:
+              - 'marketing/videos/**'
             anyJs:
               - '**/*.ts'
               - '**/*.tsx'
@@ -2504,12 +2482,33 @@ jobs:
       - run: vp run build:docs
       - run: vp test run --project docs --project docs-links --project deploy-docs-subdomain --reporter=agent
 
+  video-preview:
+    needs: changes
+    if: github.event_name == 'pull_request' && github.base_ref == 'main' && needs.changes.outputs.videos == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 235
+    permissions:
+      contents: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/wait-marketing-preview.sh
+          sparse-checkout-cone-mode: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash scripts/wait-marketing-preview.sh
+
   # The required context must aggregate every gating job. The guards job includes
   # the ungated large-files check; do not restore the retired standalone jobs.
   # scripts/__tests__/ci-status-rollup.test.ts checks the current job graph.
   # See docs/qa/ci-required-checks.md for absent-check recovery.
   ci-status:
     needs:
+      - video-preview
       - changes
       - lint
       - typecheck

@@ -73,6 +73,8 @@ const SDK_PACKAGES_BUILD_ONLY_CORE = SDK_PACKAGES_CORE.filter(
 );
 
 export interface EnsureSdkOptions {
+  /** Allow a recording on an ARM host to use the corresponding emulator image. */
+  systemImage?: string;
   /** Also install build-tools — only needed for the local Gradle fallback build. */
   includeBuildTools?: boolean;
   /**
@@ -141,11 +143,18 @@ function findJava21(): string | null {
   }
 
   const override = process.env.JAVA21_HOME ?? process.env.JAVA_21_HOME;
-  if (override && existsSync(join(override, 'bin', 'java'))) {
+  if (override && isJdk21(override)) {
     return override;
   }
-  if (existsSync(join(JDK21_HOME, 'bin', 'java'))) {
+  if (isJdk21(JDK21_HOME)) {
     return JDK21_HOME;
+  }
+  if (process.platform === 'darwin') {
+    const prefix = process.arch === 'arm64' ? '/opt/homebrew' : '/usr/local';
+    const home = join(prefix, 'opt/openjdk@21/libexec/openjdk.jdk/Contents/Home');
+    if (isJdk21(home)) {
+      return home;
+    }
   }
 
   const searchDirs = ['/usr/lib/jvm', '/usr/java', join(homedir(), '.sdkman', 'candidates', 'java')];
@@ -167,6 +176,9 @@ function findJava21(): string | null {
 }
 
 function downloadJava21(): string {
+  if (process.platform !== 'linux' || process.arch !== 'x64') {
+    throw new Error('Install JDK 21 and set JAVA_HOME to its home directory before starting the Android emulator.');
+  }
   console.log(
     `${LOG} Provisioning Temurin JDK 21 (~190MB; sdkmanager/avdmanager/Gradle need it, this box has only JDK 26)...`,
   );
@@ -300,7 +312,9 @@ export function ensureAndroidSdk(options: EnsureSdkOptions = {}): AndroidToolcha
   mkdirSync(home, { recursive: true });
 
   const wanted = [
-    ...(options.buildOnly ? SDK_PACKAGES_BUILD_ONLY_CORE : SDK_PACKAGES_CORE),
+    ...(options.buildOnly
+      ? SDK_PACKAGES_BUILD_ONLY_CORE
+      : SDK_PACKAGES_CORE.map((pkg) => (pkg === SYSTEM_IMAGE ? (options.systemImage ?? SYSTEM_IMAGE) : pkg))),
     ...(options.includeBuildTools ? SDK_PACKAGES_BUILD : []),
   ];
   const needCmdlineTools = !hasCurrentCmdlineTools(home);

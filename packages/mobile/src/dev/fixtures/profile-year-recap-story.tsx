@@ -36,6 +36,7 @@ export function YearRecapStory({
   options,
   onReady,
   onError,
+  videoPlaying,
 }: { fixture: YearRecapStoryFixture; options: YearRecapStoryOptions } & StoryRenderControls) {
   const format = useProfileFormat();
   const { gradeFormat } = useGradeFormat();
@@ -74,6 +75,7 @@ export function YearRecapStory({
 
   return (
     <RecapPlayerView
+      key={videoPlaying ? 'play' : 'still'}
       pages={pages}
       title={title}
       player={player}
@@ -82,8 +84,8 @@ export function YearRecapStory({
       Thumbnail={Thumbnail}
       reduceMotion={options.reduceMotion ?? false}
       screenReader={false}
-      // A capture shows each page as it lands: final numbers, bars at full length.
-      animate={false}
+      // Remount on cue to sweep in from zero. Hold this page for the whole take.
+      animate={!!videoPlaying && !options.reduceMotion}
       share={share}
       isPrivate={options.isPrivate ?? false}
       onClose={noop}

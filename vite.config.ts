@@ -1,3 +1,4 @@
+import { videoTasks } from './scripts/lib/video-tasks';
 import { defineConfig } from 'vite-plus';
 
 const shellQuote = (filePath: string) => `'${filePath.replaceAll("'", "'\\''")}'`;
@@ -749,32 +750,7 @@ export default defineConfig({
         command: 'tsx scripts/help-convert-clips.ts',
         cache: false,
       },
-      // Homepage showcase video. `video:record` drives the simulators and
-      // writes the footage + anchors under .boardsesh/showcase-video/work
-      // (runbook: docs/marketing/showcase-video.md); `video:render` renders
-      // marketing/showcase-video/ frame by frame in Chromium and encodes
-      // its targets: homepage + social by default, `--target all` for the store
-      // and ad cuts (see its --help). `video` runs both.
-      'video:record': {
-        command: 'tsx scripts/showcase-video-record.ts',
-        cache: false,
-      },
-      'video:tutorial': {
-        command: 'tsx scripts/instructional-video.ts',
-        cache: false,
-      },
-      'video:tutorial:publish': {
-        command: 'tsx scripts/instructional-video-publish.ts',
-        cache: false,
-      },
-      'video:render': {
-        command: 'tsx packages/web/scripts/render-showcase-video.ts',
-        cache: false,
-      },
-      video: {
-        command: 'vp run video:record && vp run video:render',
-        cache: false,
-      },
+      ...videoTasks,
       // The /help/spray-walls walkthrough uses current iPhone takes.
       'video:spray-walkthrough': {
         command: 'tsx packages/web/scripts/render-spray-walkthrough.ts',

@@ -14,6 +14,9 @@ the `boardsesh-docs` Pages project before applying that DNS entry.
 
 - `boardsesh-user-media` serves public user media at `media.boardsesh.com`.
 - `boardsesh-user-private` holds exports and OCR submissions without a domain.
+- [Marketing videos](../marketing/video-workflow.md) keep sources and review records private in
+  `boardsesh-video-assets` and `boardsesh-video-state`. Public cuts use `boardsesh-video-previews`
+  at `video-previews.boardsesh.com` for 30 days and `boardsesh-videos` at `videos.boardsesh.com` permanently.
 - `boardsesh-static-assets` declares the unchanged public hostname `assets.boardsesh.com`;
   the staging domain `assets-r2.boardsesh.com` remains available for verification.
 - `boardsesh-board-snapshots` stages mobile bootstrap data at `snapshots.boardsesh.com`.

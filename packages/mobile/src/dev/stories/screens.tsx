@@ -104,8 +104,10 @@ function ComponentStoryCanvas({
   const [laidOut, setLaidOut] = useState(false);
   const [contentReady, setContentReady] = useState(story.readiness !== 'explicit');
   const [failed, setFailed] = useState(false);
+  const [videoPlaying, setVideoPlaying] = useState(false);
   const controls = useMemo<StoryRenderControls>(
     () => ({
+      videoPlaying,
       onReady: () => setContentReady(true),
       onError: (error: unknown) => {
         setFailed(true);
@@ -113,12 +115,45 @@ function ComponentStoryCanvas({
         console.error(`[stories] error ${entry.id} ${error instanceof Error ? error.message : String(error)}`);
       },
     }),
-    [entry.id],
+    [entry.id, videoPlaying],
   );
   const onLayout = useCallback(() => setLaidOut(true), []);
 
+  // Hold the entry animation until the host has seen the ready marker and
+  // started recording. A fresh shot nonce prevents a stale request from playing.
+  const ready = focused && laidOut && contentReady && rendererReady && !failed;
   useEffect(() => {
-    if (!focused || !laidOut || !contentReady || !rendererReady || failed) {
+    const port = process.env.EXPO_PUBLIC_STORY_VIDEO_PORT;
+    if (!ready || !shot || !port || videoPlaying) {
+      return;
+    }
+    const request = new AbortController();
+    void fetch(`http://127.0.0.1:${port}/play/${encodeURIComponent(shot)}`, { signal: request.signal })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error('Story recording cue rejected');
+        }
+        if (!request.signal.aborted) {
+          setVideoPlaying(true);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!request.signal.aborted) {
+          controls.onError(error);
+        }
+      });
+    return () => request.abort();
+  }, [controls, ready, shot, videoPlaying]);
+
+  useEffect(() => {
+    if (videoPlaying) {
+      // eslint-disable-next-line no-console
+      console.log(`[stories] playing ${shot}`);
+    }
+  }, [shot, videoPlaying]);
+
+  useEffect(() => {
+    if (!ready) {
       return;
     }
     let finalFrame: number | undefined;
@@ -131,7 +166,7 @@ function ComponentStoryCanvas({
         cancelAnimationFrame(finalFrame);
       }
     };
-  }, [entry.id, shot, focused, laidOut, contentReady, rendererReady, failed]);
+  }, [entry.id, shot, ready]);
 
   if (story.layout === 'fullscreen') {
     return (

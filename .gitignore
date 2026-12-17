@@ -216,3 +216,14 @@ packages/docs/app/velvet.generated.css
 # Generated API operation references.
 packages/docs/content/docs/api/partner/operations/
 packages/docs/content/docs/api/rest/operations/
+
+# Author media belongs in private R2. Keep local renders under .boardsesh/.
+/marketing/videos/**/*.[mM][pP]4
+/marketing/videos/**/*.[mM][oO][vV]
+/marketing/videos/**/*.webm
+/marketing/videos/**/*.m4v
+/marketing/videos/**/*.mp3
+/marketing/videos/**/*.m4a
+/marketing/videos/**/*.wav
+/marketing/videos/**/*.aac
+/marketing/videos/**/*.flac

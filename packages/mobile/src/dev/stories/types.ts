@@ -5,6 +5,8 @@ import type { ReactNode } from 'react';
  * presentation providers (theme, i18n, native navigation, sheets and portals).
  */
 export type StoryRenderControls = {
+  /** True only once the video recorder has started. Still captures remain static. */
+  videoPlaying?: boolean;
   /** Call only after required images/board art and the intended view state have painted. */
   onReady: () => void;
   /** Asset or render failures must fail the capture, not produce an empty screenshot. */

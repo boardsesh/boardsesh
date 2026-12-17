@@ -86,6 +86,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -97,6 +98,26 @@ function flushPaints() {
 }
 
 describe('story capture readiness', () => {
+  it('holds motion until painted and cued, then resets it for the next recording', async () => {
+    installStory('explicit');
+    vi.stubEnv('EXPO_PUBLIC_STORY_VIDEO_PORT', '4192');
+    const cue = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', cue);
+    const screen = render(<StoryScreen />);
+    fireEvent.click(screen.getByTestId('canvas'));
+    expect(cue).not.toHaveBeenCalled();
+    expect(controls.videoPlaying).toBe(false);
+    await act(async () => controls.onReady());
+    expect(cue).toHaveBeenCalledWith(
+      'http://127.0.0.1:4192/play/first',
+      expect.objectContaining({ signal: expect.anything() }),
+    );
+    expect(controls.videoPlaying).toBe(true);
+    expect(console.log).toHaveBeenCalledWith('[stories] playing first');
+    fixture.shot = 'second';
+    screen.rerender(<StoryScreen />);
+    expect(controls.videoPlaying).toBe(false);
+  });
   it('mounts no content until final orientation, then requires assets and layout', () => {
     installStory('explicit');
     fixture.captureOrientation = 'landscape';
