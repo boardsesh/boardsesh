@@ -856,22 +856,6 @@ export async function frameDirectory(options: FrameDirectoryOptions): Promise<st
   if (options.cpp && options.platform !== 'ios') {
     throw new Error('CPP framing requires iOS');
   }
-  const recipes = options.cpp
-    ? resolveCppRecipes(readCppPage(options.cpp), options.device, names)
-    : resolveScreenshotRecipes(options.platform, options.device, names, options.locale);
-  const outputNames = recipes.map((recipe) => recipe.output);
-  const captures = names.map((name) => ({ name, buffer: readFileSync(join(input, name)) }));
-  const offenders =
-    options.platform === 'ios' ? findOffenders(options.device, captures) : findGooglePlayImageOffenders(captures);
-  for (const capture of captures) {
-    if (capture.buffer.length < MIN_RAW_BYTES) {
-      offenders.push({ file: capture.name, reason: `raw capture is under ${MIN_RAW_BYTES} bytes; likely blank` });
-    }
-  }
-  if (offenders.length) {
-    throw new Error(offenders.map(({ file, reason }) => `${file}: ${reason}`).join('\n'));
-  }
-  const catalog = readCaptionCatalog(options.locale);
   const cppCapture = options.cpp
     ? (JSON.parse(readFileSync(join(input, 'cpp-capture.json'), 'utf8')) as {
         kind?: string;
@@ -890,6 +874,22 @@ export async function frameDirectory(options: FrameDirectoryOptions): Promise<st
       input,
     );
   }
+  const recipes = options.cpp
+    ? resolveCppRecipes(readCppPage(options.cpp), options.device, names, cppCapture?.kind)
+    : resolveScreenshotRecipes(options.platform, options.device, names, options.locale);
+  const outputNames = recipes.map((recipe) => recipe.output);
+  const captures = names.map((name) => ({ name, buffer: readFileSync(join(input, name)) }));
+  const offenders =
+    options.platform === 'ios' ? findOffenders(options.device, captures) : findGooglePlayImageOffenders(captures);
+  for (const capture of captures) {
+    if (capture.buffer.length < MIN_RAW_BYTES) {
+      offenders.push({ file: capture.name, reason: `raw capture is under ${MIN_RAW_BYTES} bytes; likely blank` });
+    }
+  }
+  if (offenders.length) {
+    throw new Error(offenders.map(({ file, reason }) => `${file}: ${reason}`).join('\n'));
+  }
+  const catalog = readCaptionCatalog(options.locale);
   const capturesByName = new Map(captures.map((capture) => [capture.name, capture.buffer]));
   mkdirSync(dirname(output), { recursive: true });
   const staging = mkdtempSync(join(dirname(output), '.framing-'));
