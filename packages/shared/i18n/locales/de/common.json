@@ -8,7 +8,8 @@
   "mobile": {
     "highlightShare": {
       "beta": "Beta",
-      "betaHint": "Mit Beta legst du einen kompakten Sticker über dein Klettervideo. In Storys entfällt der Name Boardsesh.",
+      "text": "Text",
+      "betaHint": "Wähle Beta für einen Sticker mit Board oder Text für einen ohne. Wenn du direkt in einer Story teilst, entfällt der Name Boardsesh.",
       "copySticker": "Sticker kopieren",
       "copiedSticker": "Sticker kopiert",
       "copyStickerFailed": "Sticker konnte nicht kopiert werden. Speichere ihn in Fotos.",

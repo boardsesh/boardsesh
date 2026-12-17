@@ -9,6 +9,7 @@ import {
 } from '../board-render';
 import { loadCardAvatar, type CardAvatar } from '../og-family/load-avatar';
 import { runPhotoRead } from '../og-family/card-read-limit';
+import type { ArtworkInput } from './input';
 import type { ArtworkModel } from './model';
 import { chartMarkup } from './render-chart';
 import { artworkCopy } from './render-copy';
@@ -22,7 +23,7 @@ import {
   type Layer,
 } from './render-frame';
 
-type Style = 'card' | 'minimal' | 'visual' | 'beta';
+type Style = ArtworkInput['style'];
 type Avatar = CardAvatar | null;
 
 const BOARD_BOXES = {
@@ -90,7 +91,7 @@ async function avatarLayers(avatars: Avatar[], x: number, y: number, size: numbe
   );
 }
 
-async function readBoard(model: ArtworkModel, style: Style): Promise<SessionCardArtTile | null> {
+async function readBoard(model: ArtworkModel, style: Exclude<Style, 'text'>): Promise<SessionCardArtTile | null> {
   if (style === 'minimal' || (model.kind !== 'climb' && model.kind !== 'playlist') || !model.art) {
     return null;
   }
@@ -130,6 +131,30 @@ async function brandLayers(x: number, y: number): Promise<Layer[]> {
   const icon = await brandIcon();
   const name = await lettering({ text: 'Boardsesh', size: 42, x: icon ? x + 28 : x, y, width: 442 });
   return icon ? [name, { input: icon, left: name.left - 56, top: y - 21 }] : [name];
+}
+
+async function textSticker(model: Extract<ArtworkModel, { kind: 'climb' }>, branded: boolean): Promise<Buffer> {
+  const { headline } = artworkCopy(model, false);
+  const details = [model.grade, `${model.angle}°`].filter(Boolean).join(' * ');
+  const rows = [
+    { text: headline, size: 88, weight: 900 },
+    { text: details, size: 68, weight: 800 },
+    ...(branded ? [{ text: 'Boardsesh', size: 44, weight: 700 }] : []),
+  ];
+  // Keep each row on one line and fit the PNG to the ink, even for short names.
+  const width = 900;
+  const padding = 24;
+  const lines = await Promise.all(
+    rows.map((row) => lettering({ ...row, width: width - padding * 2, x: width / 2, y: 0 })),
+  );
+  const inset = Math.min(...lines.map((line) => line.left)) - padding;
+  let top = padding;
+  const layers = lines.map((line) => {
+    const layer = { input: line.input, left: line.left - inset, top };
+    top += line.height + padding;
+    return layer;
+  });
+  return outlinedSticker(layers, width - inset * 2, top);
 }
 
 /** The full board takes most of the sticker, leaving more of the clip visible
@@ -233,6 +258,12 @@ async function sticker(
 
 /** A private PNG. No final bytes, roster or session-specific art enter the shared preview cache. */
 export async function renderInstagramArtwork(model: ArtworkModel, style: Style, branded: boolean): Promise<Buffer> {
+  if (style === 'text') {
+    if (model.kind !== 'climb') {
+      throw new Error('Text stickers require a climb');
+    }
+    return runOnRenderSemaphore(() => textSticker(model, branded));
+  }
   // The board takes its own render slot. Finish that work and the CDN reads
   // before taking the slot for composition, including on a one-slot worker.
   if (style === 'beta') {

@@ -8,7 +8,8 @@
   "mobile": {
     "highlightShare": {
       "beta": "Beta",
-      "betaHint": "选择 Beta，为攀爬视频添加小巧的线路贴纸。直接分享到快拍时会隐藏 Boardsesh 名称。",
+      "text": "文字",
+      "betaHint": "选择「Beta」可显示训练板，选择「文字」则只显示文字。直接分享到快拍时会隐藏 Boardsesh 名称。",
       "copySticker": "复制贴纸",
       "copiedSticker": "已复制贴纸",
       "copyStickerFailed": "无法复制贴纸，请尝试保存到相册。",

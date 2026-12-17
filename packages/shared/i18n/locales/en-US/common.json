@@ -8,7 +8,8 @@
   "mobile": {
     "highlightShare": {
       "beta": "Beta",
-      "betaHint": "Choose Beta for a compact sticker over your climbing video. Stories omit the Boardsesh name.",
+      "text": "Text",
+      "betaHint": "Choose Beta to show the board or Text to leave it out. Sharing directly to Stories hides the Boardsesh name.",
       "copySticker": "Copy sticker",
       "copiedSticker": "Sticker copied",
       "copyStickerFailed": "Couldn’t copy the sticker. Try saving it to Photos.",

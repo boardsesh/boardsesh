@@ -8,6 +8,7 @@ import type { ArtworkModel } from '../model';
 import { renderInstagramArtwork } from '../render';
 import { chartMarkup } from '../render-chart';
 import { artworkCopy } from '../render-copy';
+import * as frame from '../render-frame';
 
 const art = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', frames: 'p1080r15p1202r12' };
 const climb = {
@@ -145,8 +146,24 @@ describe('Instagram artwork', () => {
     }
   });
 
-  it('rejects Beta for non-climb exports', async () => {
-    await expect(renderInstagramArtwork(session, 'beta', true)).rejects.toThrow('require a climb');
+  it('renders only the name, grade * angle and wordmark on a transparent Text sticker', async () => {
+    const lettering = vi.spyOn(frame, 'lettering');
+    const board = vi.spyOn(boardRenderer, 'renderSessionCardArt');
+    const icon = vi.spyOn(boardRenderer, 'noteOgIconState');
+    const saved = await renderInstagramArtwork(climb, 'text', true);
+    expect(lettering.mock.calls.map(([row]) => row.text)).toEqual([climb.name, 'V5 * 40°', 'Boardsesh']);
+    expect(board).not.toHaveBeenCalled();
+    expect(icon).not.toHaveBeenCalled();
+    expect((await sharp(saved).stats()).channels[3]).toMatchObject({ min: 0, max: 255 });
+
+    lettering.mockClear();
+    const story = await renderInstagramArtwork({ ...climb, grade: null }, 'text', false);
+    expect(lettering.mock.calls.map(([row]) => row.text)).toEqual([climb.name, '40°']);
+    expect((await sharp(story).metadata()).height).toBeLessThan((await sharp(saved).metadata()).height);
+  });
+
+  it.each(['beta', 'text'] as const)('rejects %s for non-climb exports', async (style) => {
+    await expect(renderInstagramArtwork(session, style, true)).rejects.toThrow('require a climb');
   });
 
   it('keeps the wordmark if the icon is unavailable', async () => {

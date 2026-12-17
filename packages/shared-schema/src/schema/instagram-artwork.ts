@@ -25,6 +25,8 @@ export const instagramArtworkTypeDefs = /* GraphQL */ `
     visual
     "Compact transparent climb overlay for beta footage."
     beta
+    "Climb name, grade and angle without a board diagram."
+    text
   }
 
   input InstagramArtworkInput {

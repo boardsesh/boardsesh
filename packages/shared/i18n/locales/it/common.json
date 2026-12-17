@@ -8,7 +8,8 @@
   "mobile": {
     "highlightShare": {
       "beta": "Beta",
-      "betaHint": "Scegli Beta per aggiungere un adesivo compatto al video del blocco. Le storie non includono il nome Boardsesh.",
+      "text": "Testo",
+      "betaHint": "Scegli Beta per mostrare il pannello o Testo per nasconderlo. Se condividi direttamente nelle storie, il nome Boardsesh non compare.",
       "copySticker": "Copia adesivo",
       "copiedSticker": "Adesivo copiato",
       "copyStickerFailed": "Impossibile copiare l’adesivo. Prova a salvarlo in Foto.",

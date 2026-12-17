@@ -12,6 +12,7 @@ import { ModalSheet } from '../ModalSheet';
 import { SegmentedControl } from '../SegmentedControl';
 import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
+import { ScrollableTabs } from '../navigation/ScrollableTabs';
 import { LARGE_SNAP_POINTS } from '../sheet-snap-points';
 import { useHighlightArtwork } from './use-highlight-artwork';
 
@@ -45,6 +46,7 @@ export default function HighlightShareSheet({ request: { target, url }, generati
     }
   }
 
+  const FormatPicker = target.kind === 'climb' ? ScrollableTabs : SegmentedControl;
   const cardHint = target.kind === 'climb' ? t('mobile.highlightShare.betaHint') : t('mobile.highlightShare.reelHint');
   const message = {
     copiedSticker: t('mobile.highlightShare.copiedSticker'),
@@ -105,12 +107,17 @@ export default function HighlightShareSheet({ request: { target, url }, generati
             accessibilityLabel={t('mobile.highlightShare.results')}
           />
         )}
-        <SegmentedControl<InstagramArtworkStyle>
+        <FormatPicker<InstagramArtworkStyle>
           options={[
             { key: 'card', label: t('mobile.highlightShare.card') },
+            ...(target.kind === 'climb'
+              ? [
+                  { key: 'beta' as const, label: t('mobile.highlightShare.beta') },
+                  { key: 'text' as const, label: t('mobile.highlightShare.text') },
+                ]
+              : []),
             { key: 'minimal', label: t('mobile.highlightShare.minimal') },
             { key: 'visual', label: t('mobile.highlightShare.visual') },
-            ...(target.kind === 'climb' ? [{ key: 'beta' as const, label: t('mobile.highlightShare.beta') }] : []),
           ]}
           selectedKey={style}
           onSelect={(key) => {
@@ -188,7 +195,7 @@ export default function HighlightShareSheet({ request: { target, url }, generati
             )}
           </>
         )}
-        {style === 'beta' && (
+        {artwork.canCopySticker && (
           <Button
             icon="copy"
             title={t('mobile.highlightShare.copySticker')}

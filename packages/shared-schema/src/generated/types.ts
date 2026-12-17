@@ -5532,7 +5532,12 @@ export type InstagramArtworkKind = 'climb' | 'month' | 'playlist' | 'profile' | 
 
 export type InstagramArtworkStyle =
   /** Compact transparent climb overlay for beta footage. */
-  'beta' | 'card' | 'minimal' | 'visual';
+  | 'beta'
+  | 'card'
+  | 'minimal'
+  /** Climb name, grade and angle without a board diagram. */
+  | 'text'
+  | 'visual';
 
 /** A scanned post whose climb name matched multiple climbs — the user picks one. */
 export type InstagramBetaAmbiguous = {

@@ -97,12 +97,13 @@ export function useHighlightArtwork(
 
   // Never flash a previous style or another crew's image while the new request starts.
   const image = preview?.input === input ? preview.image : undefined;
+  const canCopySticker = style === 'beta' || style === 'text';
   async function send(action: Action) {
     const sticker = style !== 'card';
     if (!image || flight.current || !isAuthCredentialGenerationCurrent(generation)) {
       return;
     }
-    if (action === 'copySticker' && style !== 'beta') {
+    if (action === 'copySticker' && !canCopySticker) {
       return;
     }
     if ((action === 'story' || action === 'reel') && (!available?.[action] || (action === 'reel' && !sticker))) {
@@ -191,5 +192,14 @@ export function useHighlightArtwork(
     }
   }
 
-  return { available, busy, feedback, image, send, cancel, retry: () => setRetryCount((count) => count + 1) };
+  return {
+    available,
+    busy,
+    feedback,
+    image,
+    canCopySticker,
+    send,
+    cancel,
+    retry: () => setRetryCount((count) => count + 1),
+  };
 }

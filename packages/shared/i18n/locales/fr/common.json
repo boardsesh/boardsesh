@@ -8,7 +8,8 @@
   "mobile": {
     "highlightShare": {
       "beta": "Beta",
-      "betaHint": "Choisis Beta pour ajouter un sticker compact à ta vidéo de grimpe. Les stories masquent le nom Boardsesh.",
+      "text": "Texte",
+      "betaHint": "Choisis Beta pour afficher la board ou Texte pour la masquer. Le partage direct en story masque le nom Boardsesh.",
       "copySticker": "Copier le sticker",
       "copiedSticker": "Sticker copié",
       "copyStickerFailed": "Impossible de copier le sticker. Essaie de l’enregistrer dans Photos.",

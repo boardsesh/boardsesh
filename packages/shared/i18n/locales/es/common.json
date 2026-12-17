@@ -283,7 +283,8 @@
   "mobile": {
     "highlightShare": {
       "beta": "Beta",
-      "betaHint": "Elige Beta para superponer un sticker compacto al vídeo de tu bloque. Las historias no incluyen el nombre de Boardsesh.",
+      "text": "Texto",
+      "betaHint": "Elige Beta para mostrar el plafón o Texto para ocultarlo. Al compartir directamente en historias, se oculta el nombre de Boardsesh.",
       "copySticker": "Copiar sticker",
       "copiedSticker": "Sticker copiado",
       "copyStickerFailed": "No se pudo copiar el sticker. Prueba a guardarlo en Fotos.",

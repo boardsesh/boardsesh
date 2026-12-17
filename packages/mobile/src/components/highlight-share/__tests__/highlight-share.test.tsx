@@ -46,6 +46,9 @@ vi.mock('../../SegmentedControl', () => ({
       </button>
     )),
 }));
+vi.mock('../../navigation/ScrollableTabs', async () => ({
+  ScrollableTabs: (await import('../../SegmentedControl')).SegmentedControl,
+}));
 vi.mock('../../Text', () => ({ Text: ({ children }: { children: ReactNode }) => <span>{children}</span> }));
 vi.mock('../../SheetTopBar', () => ({
   SheetTopBar: ({ trailing }: { trailing: SheetTopBarTrailing }) => (
@@ -108,6 +111,16 @@ import { useHighlightShare } from '../../../hooks/use-highlight-share';
 import { HighlightShareHost } from '../HighlightShareHost';
 
 const target = { kind: 'session', id: 'session-1', scope: 'both' } as const;
+const climb = {
+  kind: 'climb',
+  id: 'climb-1',
+  angle: 40,
+  boardType: 'kilter',
+  layoutId: 1,
+  sizeId: 7,
+  setIds: '1,20',
+  mirrored: true,
+} as const;
 const url = 'https://www.boardsesh.com/session/session-1';
 const preview = { createInstagramArtwork: 'preview-png' };
 const clip = { uri: 'file:///cache/ImagePicker/clip.mp4', duration: 9100 };
@@ -130,19 +143,10 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('highlight share sheet', () => {
-  it('copies the compact climb overlay as PNG bytes for an existing video', async () => {
-    sheet({
-      kind: 'climb',
-      id: 'climb-1',
-      angle: 40,
-      boardType: 'kilter',
-      layoutId: 1,
-      sizeId: 7,
-      setIds: '1,20',
-      mirrored: true,
-    });
+  it.each(['beta', 'text'])('copies the %s climb sticker as PNG bytes for an existing video', async (style) => {
+    sheet(climb);
     await screen.findByText('preview-png');
-    click('beta');
+    click(style);
     await screen.findByText('preview-png');
     calls.request.mockResolvedValueOnce({ createInstagramArtwork: 'data:image/png;base64,UE5H' });
     expect(screen.getByRole('button', { name: 'saveSticker' })).toBeTruthy();
@@ -150,7 +154,7 @@ describe('highlight share sheet', () => {
     await screen.findByText('copiedSticker');
     expect(calls.copySticker).toHaveBeenCalledWith('UE5H');
     expect(calls.request.mock.calls.at(-1)?.[0].variables.input).toMatchObject({
-      style: 'beta',
+      style,
       mirrored: true,
       angle: 40,
       branded: true,
@@ -198,6 +202,7 @@ describe('highlight share sheet', () => {
     await screen.findByText('preview-png');
     expect(screen.queryByText('reel')).toBeNull();
     expect(screen.queryByText('beta')).toBeNull();
+    expect(screen.queryByText('text')).toBeNull();
     click('crew');
     await screen.findByText('preview-png');
     click('story');
@@ -217,25 +222,28 @@ describe('highlight share sheet', () => {
     expect(calls.request.mock.calls[0][0].variables.input.crew).toBe(true);
   });
 
-  it.each(['visual', 'minimal'])('hands a %s sticker and a separate local clip to Reels', async (style) => {
-    sheet();
-    await screen.findByText('preview-png');
-    click(style);
-    await screen.findByText('preview-png');
-    click('reel');
-    await waitFor(() =>
-      expect(calls.share).toHaveBeenCalledWith({
-        action: 'reel',
-        sticker: true,
-        videoUri: clip.uri,
-        imageUri: 'file:///image.png',
-      }),
-    );
-    expect(calls.pick).toHaveBeenCalledWith(expect.objectContaining({ mediaTypes: ['videos'] }));
-    expect(calls.request.mock.calls.at(-1)?.[0].variables.input).toMatchObject({ style, branded: true });
-    expect(JSON.stringify(calls.request.mock.calls)).not.toContain(clip.uri);
-    expect(calls.release).toHaveBeenCalledWith(true);
-  });
+  it.each(['visual', 'minimal', 'beta', 'text'])(
+    'hands a %s sticker and a separate local clip to Reels',
+    async (style) => {
+      sheet(style === 'text' || style === 'beta' ? climb : target);
+      await screen.findByText('preview-png');
+      click(style);
+      await screen.findByText('preview-png');
+      click('reel');
+      await waitFor(() =>
+        expect(calls.share).toHaveBeenCalledWith({
+          action: 'reel',
+          sticker: true,
+          videoUri: clip.uri,
+          imageUri: 'file:///image.png',
+        }),
+      );
+      expect(calls.pick).toHaveBeenCalledWith(expect.objectContaining({ mediaTypes: ['videos'] }));
+      expect(calls.request.mock.calls.at(-1)?.[0].variables.input).toMatchObject({ style, branded: true });
+      expect(JSON.stringify(calls.request.mock.calls)).not.toContain(clip.uri);
+      expect(calls.release).toHaveBeenCalledWith(true);
+    },
+  );
 
   it('does not hand off a cached image if access was revoked after preview', async () => {
     sheet();

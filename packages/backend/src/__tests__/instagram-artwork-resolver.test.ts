@@ -50,6 +50,24 @@ describe('Instagram export boundary', () => {
     expect(renderInstagramArtwork).not.toHaveBeenCalled();
   });
 
+  it('checks the selected climb before rendering a text-only sticker', async () => {
+    const input = {
+      ...settings,
+      kind: 'climb',
+      style: 'text',
+      id: 'climb-1',
+      boardType: 'kilter',
+      layoutId: 1,
+      sizeId: 10,
+      setIds: '1,20',
+      angle: 40,
+      mirrored: false,
+    } as const;
+    await expect(subject(input)).resolves.toBeNull();
+    expect(loadArtworkModel).toHaveBeenCalledWith(input, 'climber');
+    expect(renderInstagramArtwork).not.toHaveBeenCalled();
+  });
+
   it.each<InstagramArtworkInput>([
     session,
     { ...settings, kind: 'month', period: '2026-12', timeZone: 'UTC' },
@@ -65,6 +83,7 @@ describe('Instagram export boundary', () => {
     { ...settings, kind: 'year', period: '2026-07', timeZone: 'UTC' },
     { ...settings, kind: 'profile', id: 'id', crew: true },
     { ...settings, kind: 'session', id: 'id', style: 'beta' },
+    { ...settings, kind: 'profile', id: 'id', style: 'text' },
     { ...settings, kind: 'playlist', id: 'id', gradeFormat: 'unknown' },
     { ...settings, kind: 'climb', id: 'id' },
     { ...session, id: 'daily:climber:2026-12-18' },

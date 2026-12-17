@@ -22,7 +22,7 @@ export const artworkInputSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     ...settings,
     kind: z.literal('climb'),
-    style: settings.style.or(z.literal('beta')),
+    style: settings.style.or(z.enum(['beta', 'text'])),
     id: ClimbUuidSchema,
     boardType: BoardNameSchema,
     layoutId: z.int32().nonnegative(),
