@@ -60,6 +60,33 @@ describe('connected opinions', () => {
     await sync(newer);
     expect(await current()).toEqual(accepted);
   });
+  it('merges split surrogate records independently and treats a newer zero as an explicit withdrawal', async () => {
+    const grade = put('2024-03-01T00:00:00Z', null, 24);
+    const older = put('2024-02-01T00:00:00Z', 4, 18);
+    const stars = {
+      ...older,
+      object_id: 'provider-2',
+      data: { ...older.data, climb_rating_uuid: 'provider-2' },
+    } as PowerSyncOp;
+    await db.transaction((tx) => applyClimbRatings(tx, key.userId, [grade, stars], new Map(), () => {}));
+    expect(await current()).toMatchObject({
+      rating: 4,
+      difficulty: 24,
+      kilterId: 'provider-1',
+      ratingUpdatedAt: new Date('2024-02-01'),
+    });
+    const middle = put('2024-02-15T00:00:00Z', 5, 21);
+    await sync({
+      ...middle,
+      object_id: 'provider-2',
+      data: { ...middle.data, climb_rating_uuid: 'provider-2' },
+    } as PowerSyncOp);
+    expect(await current()).toMatchObject({ rating: 5, difficulty: 24, kilterId: 'provider-1' });
+    await sync(put('2024-04-01T00:00:00Z', 0, 24));
+    expect(await current()).toMatchObject({ rating: null, difficulty: 24, ratingUpdatedAt: new Date('2024-04-01') });
+    await sync(stars);
+    expect((await current()).rating).toBeNull();
+  });
   it('merges only stored provider rows and resolves each field independently', async () => {
     const ids = ['opinion-a', 'opinion-b', 'opinion-c'];
     await db.insert(boardseshTicks).values(
