@@ -648,7 +648,7 @@ export function buildJoinAndWhere(
   // Tall / Wide over the synced compatible_size_ids, then the climb rules over the
   // synced characteristics; each mirrors the server (see the two modules).
   pushSizeGridFiltersLocal(input, boardType, push);
-  pushClimbRuleFilterLocal(input, push);
+  pushClimbRuleFilterLocal(input, boardType, push);
 
   // Personal progress against local ticks (device is single-user).
   const currentHoldsOnly = context === 'catalogue';

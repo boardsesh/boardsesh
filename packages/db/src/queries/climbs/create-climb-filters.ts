@@ -1053,7 +1053,7 @@ export const createClimbFilters = (
   }
 
   // Climb rules (footless, no matching, ...): see ./climb-rule-filter.
-  const ruleConditions = climbRuleConditions(searchParams.characteristicsAny);
+  const ruleConditions = climbRuleConditions(searchParams.characteristicsAny, params.board_name);
 
   // Set membership filter: exclude climbs that use holds from sets the user doesn't own.
   // The <@ operator checks that every set a climb requires is in the user's selected sets.

@@ -560,6 +560,14 @@
         "atMostOne": "≤1 个岩点",
         "noneToken": "无已亮岩点重叠",
         "atMostOneToken": "≤1 个已亮岩点重叠"
+      },
+      "rules": {
+        "label": "规则",
+        "description": "显示符合任一所选规则的线路。不用脚包括无脚攀爬线路。",
+        "footless": "不用脚",
+        "footlessKickboard": "不用脚 + 踢脚板",
+        "noKickboard": "不用踢脚板",
+        "noMatch": "禁止并手"
       }
     },
     "search": {

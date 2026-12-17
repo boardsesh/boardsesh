@@ -13,15 +13,29 @@ const moonBoard: BoardRouteParams = { board_name: 'moonboard', layout_id: 2, siz
 
 void describe('climbRuleConditions', () => {
   void it('adds nothing without tokens', () => {
-    assert.deepEqual(climbRuleConditions(undefined), []);
-    assert.deepEqual(climbRuleConditions([]), []);
+    assert.deepEqual(climbRuleConditions(undefined, 'kilter'), []);
+    assert.deepEqual(climbRuleConditions([], 'kilter'), []);
   });
 
   void it('is one array overlap over the requested tokens', () => {
-    const [condition] = climbRuleConditions(['method_footless', 'no_match']);
+    const [condition] = climbRuleConditions(['method_footless', 'no_match'], 'moonboard');
     const query = dialect.sqlToQuery(condition);
     assert.match(query.sql, /"board_climbs"\."characteristics" && ARRAY\[\$1, \$2\]::text\[\]/);
+    assert.doesNotMatch(query.sql, /description/);
     assert.deepEqual(query.params, ['method_footless', 'no_match']);
+  });
+
+  void it('falls back to the description for No matching on an Aurora board, only when the array is NULL', () => {
+    const [condition] = climbRuleConditions(['no_match'], 'kilter');
+    const query = dialect.sqlToQuery(condition);
+    assert.match(query.sql, /"board_climbs"\."characteristics" IS NULL AND/);
+    assert.match(query.sql, /LOWER\(COALESCE\("board_climbs"\."description", ''\)\) LIKE 'no match%'/);
+    assert.match(query.sql, /~\*/);
+  });
+
+  void it('leaves the description out when No matching is not selected', () => {
+    const [condition] = climbRuleConditions(['method_footless'], 'kilter');
+    assert.doesNotMatch(dialect.sqlToQuery(condition).sql, /description/);
   });
 });
 
