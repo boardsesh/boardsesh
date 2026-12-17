@@ -19,6 +19,7 @@ import {
 } from '@boardsesh/graphql/operations';
 import {
   isBetaVideoUrl,
+  isInstagramShareUrl,
   isInstagramUrl,
   isTikTokUrl,
   BETA_VIDEO_URL_VALIDATION_MESSAGE,
@@ -121,7 +122,7 @@ const AttachBetaLinkForm: React.FC<AttachBetaLinkFormProps> = ({
       let platform: 'TikTok' | 'Instagram' | 'Unknown' = 'Unknown';
       if (isTikTokUrl(trimmed)) {
         platform = 'TikTok';
-      } else if (isInstagramUrl(trimmed)) {
+      } else if (isInstagramUrl(trimmed) || isInstagramShareUrl(trimmed)) {
         platform = 'Instagram';
       }
       track('Beta Video Added', { boardType, climbUuid, tickUuid, platform });

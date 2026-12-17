@@ -56,6 +56,9 @@ function ShareBetaScreen() {
   const preview = useBetaLinkPreview(link);
   const caption = preview.data?.caption ?? null;
   const thumbnail = preview.data?.thumbnail ?? null;
+  // The preview already resolved an Instagram /share/ handle to the reel permalink;
+  // attach that so a second resolution during a brief Instagram outage can't fail.
+  const attachLink = preview.data?.link ?? link;
 
   const [searchText, setSearchText] = useState('');
   const [committedQuery, setCommittedQuery] = useState('');
@@ -121,7 +124,13 @@ function ShareBetaScreen() {
       }
       setAttachError(null);
       attach.mutate(
-        { boardType: ascent.boardType, climbUuid: ascent.climbUuid, link, angle: ascent.angle, tickUuid: ascent.uuid },
+        {
+          boardType: ascent.boardType,
+          climbUuid: ascent.climbUuid,
+          link: attachLink,
+          angle: ascent.angle,
+          tickUuid: ascent.uuid,
+        },
         {
           onSuccess: () => {
             // The picker had no product analytics at all, so "does anyone use
@@ -151,7 +160,7 @@ function ShareBetaScreen() {
         },
       );
     },
-    [attach, hasCaption, isSearching, link, router, showToast, t],
+    [attach, attachLink, hasCaption, isSearching, link, router, showToast, t],
   );
 
   const renderItem = useCallback(

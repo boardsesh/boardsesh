@@ -28,7 +28,8 @@ import { publishSocialEvent } from '../../../events';
 import { publishDebouncedSessionStats } from '../sessions/debounced-stats-publisher';
 import { queueClimbStatsRecompute, recomputeClimbStatsNow } from './debounced-climb-stats-publisher';
 import { lockSprayClimbAgainstDelete } from '../climbs/spray-climb-lock';
-import { getInstagramMediaId, isInstagramUrl, normalizeBetaVideoUrl } from '../../../lib/instagram-meta';
+import { getInstagramMediaId, isInstagramUrl } from '../../../lib/instagram-meta';
+import { canonicalizeBetaVideoUrl } from '../beta-videos/instagram-share-link';
 import {
   InstagramBetaValidationError,
   validateInstagramBetaLink,
@@ -1420,7 +1421,7 @@ export const tickMutations = {
     // fatal: the user explicitly chose this URL for this climb and should see
     // the "post a separate reel" message.
     const tickVideoUrl = videoUrlForTickStatus(validatedInput.status, validatedInput.videoUrl);
-    const attachedVideoUrl = tickVideoUrl ? normalizeBetaVideoUrl(tickVideoUrl) : tickVideoUrl;
+    const attachedVideoUrl = tickVideoUrl ? await canonicalizeBetaVideoUrl(ctx, tickVideoUrl) : tickVideoUrl;
     const betaPlan: BetaLinkInsertPlan = attachedVideoUrl
       ? await validateAndEnrichBetaLinkInsert(ctx, validatedInput.boardType, climbUuid, attachedVideoUrl, {
           onSameClimbDup: 'skip',
@@ -1742,9 +1743,8 @@ export const tickMutations = {
     requireAuthenticated(ctx);
 
     const validated = validateInput(AttachBetaLinkInputSchema, input, 'input');
-    // Strip Instagram share-attribution params (`?igsh=...`) before the dedup
-    // probe and insert so the stored `link` opens straight to the reel.
-    const normalizedLink = normalizeBetaVideoUrl(validated.link);
+    // Resolve /share/ links to the reel permalink and strip ?igsh=, so dedup and storage use the reel.
+    const normalizedLink = await canonicalizeBetaVideoUrl(ctx, validated.link);
     const userId = ctx.userId!;
     const now = new Date().toISOString();
 

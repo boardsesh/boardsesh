@@ -38,6 +38,7 @@ const state = vi.hoisted(() => ({
   authenticated: true,
   profileId: 'user-1' as string | undefined,
   caption: 'Purple People Eater on the garage wall' as string | null,
+  previewLink: undefined as string | undefined,
   ascents: [] as AscentFeedItem[],
   suggestions: [] as AscentFeedItem[],
   feedPending: false,
@@ -202,7 +203,10 @@ vi.mock('../../src/lib/graphql/hooks', () => ({
   }),
   useAscentCaptionMatches: () => ({ data: state.suggestions }),
   useAttachBetaLink: () => ({ isPending: state.attachPending, mutate }),
-  useBetaLinkPreview: () => ({ data: { caption: state.caption, thumbnail: null }, isLoading: false }),
+  useBetaLinkPreview: () => ({
+    data: { link: state.previewLink, caption: state.caption, thumbnail: null },
+    isLoading: false,
+  }),
 }));
 
 vi.mock('../../src/lib/graphql/extract-error-message', () => ({
@@ -277,6 +281,7 @@ beforeEach(() => {
   state.authenticated = true;
   state.profileId = 'user-1';
   state.caption = 'Purple People Eater on the garage wall';
+  state.previewLink = undefined;
   state.ascents = [];
   state.suggestions = [];
   state.feedPending = false;
@@ -338,6 +343,17 @@ describe('ShareBetaScreen — attaching', () => {
       angle: 40,
       tickUuid: 'tick-1',
     });
+  });
+
+  it('attaches the reel permalink the preview resolved from a share link', () => {
+    state.link = 'https://www.instagram.com/share/BAc2efKhvK';
+    state.previewLink = 'https://www.instagram.com/reel/Dg6Z-7hRH7c/';
+    state.ascents = [makeAscent('tick-1')];
+
+    const { getByRole } = render(<ShareBetaScreen />);
+    fireEvent.click(getByRole('button', { name: 'attach-tick-1' }));
+
+    expect(mutate.mock.calls[0][0]).toMatchObject({ link: 'https://www.instagram.com/reel/Dg6Z-7hRH7c/' });
   });
 
   it('reports the attach with the section it came from', () => {

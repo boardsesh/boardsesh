@@ -20,7 +20,7 @@ import { useTranslation } from 'react-i18next';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
-import { isBetaVideoUrl, isInstagramUrl, isTikTokUrl } from '@boardsesh/shared-schema';
+import { isBetaVideoUrl, isInstagramShareUrl, isInstagramUrl, isTikTokUrl } from '@boardsesh/shared-schema';
 import { buildInstagramCaption } from '@boardsesh/climb-actions';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { ModalSheet } from './ModalSheet';
@@ -151,7 +151,7 @@ export function AddBetaVideoSheet({
           let platform: 'TikTok' | 'Instagram' | 'Unknown' = 'Unknown';
           if (isTikTokUrl(trimmed)) {
             platform = 'TikTok';
-          } else if (isInstagramUrl(trimmed)) {
+          } else if (isInstagramUrl(trimmed) || isInstagramShareUrl(trimmed)) {
             platform = 'Instagram';
           }
           track(SHARED_EVENTS.BetaVideoAdded, { boardType: boardName, climbUuid: climb.uuid, platform });
