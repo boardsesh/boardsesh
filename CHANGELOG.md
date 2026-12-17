@@ -4,6 +4,12 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-17
+
+### Fixed
+
+- Paste the link from Instagram's Copy link button to add your beta video ([#8697](https://github.com/boardsesh/boardsesh/pull/8697))
+
 ## 2026-12-16
 
 ### App update

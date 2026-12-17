@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-16T22:46:51.190Z",
+  "generatedAt": "2026-12-17T21:02:10.094Z",
   "entries": [
+    {
+      "prNumber": 8697,
+      "category": "fixed",
+      "title": "Paste the link from Instagram's Copy link button to add your beta video",
+      "mergedAt": "2026-12-17T20:57:00Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8697"
+    },
     {
       "prNumber": 8814,
       "category": "new",
