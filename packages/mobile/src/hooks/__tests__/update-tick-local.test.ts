@@ -6,7 +6,7 @@ import {
   peekPending,
   runMigrations,
   stampLocalUserId,
-  writeLocalClimbOpinion,
+  writeSyncedClimbOpinion,
 } from '@boardsesh/offline-sync';
 import { readClimbOpinionLocal } from '../../db/queries/get-climb-opinion-local';
 import { updateTickLocal, hasPendingTickWrite } from '../../offline/update-tick-local';
@@ -20,12 +20,13 @@ async function seed() {
   await stampLocalUserId(db, 'owner');
   await db.execAsync(`INSERT INTO boardsesh_ticks (uuid, user_id, board_type, climb_uuid, angle, status, quality, difficulty, climbed_at)
     VALUES ('old','owner','kilter','climb',40,'send',1,17,'2025-01-01T00:00:00Z');`);
-  await writeLocalClimbOpinion(
-    db,
-    'owner',
-    { ...key, qualityEdited: true, quality: 4, difficultyEdited: true, difficulty: 22 },
-    now,
-  );
+  await writeSyncedClimbOpinion(db, 'owner', {
+    ...key,
+    quality: 4,
+    difficulty: 22,
+    ratingUpdatedAt: now,
+    difficultyUpdatedAt: now,
+  });
 }
 
 it('queues a clear on an older tick and preserves the untouched current grade across restart', async () => {

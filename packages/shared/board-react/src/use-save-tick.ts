@@ -49,6 +49,30 @@ function nextTempUuid(): string {
   return `temp-${Date.now()}-${tempUuidCounter}`;
 }
 
+// The save response carries the historical tick, not a fresh opinion. The
+// form may have read a standalone vote on a climb with no previous tick.
+// Preserve its clocks on both the temporary entry and its replacement.
+function optimisticOpinion(boardName: BoardName | null, options: SaveTickOptions): LogbookEntry['currentOpinion'] {
+  const { priorOpinion, climbUuid, angle, qualityEdited, difficultyEdited, opinionAt } = options;
+  if (!boardName || !opinionAt) {
+    return undefined;
+  }
+  const prior =
+    priorOpinion?.boardType === boardName && priorOpinion.climbUuid === climbUuid && priorOpinion.angle === angle
+      ? priorOpinion
+      : null;
+  return {
+    boardType: boardName,
+    climbUuid,
+    angle,
+    partial: prior ? prior.partial : true,
+    quality: qualityEdited ? (options.quality ?? null) : (prior?.quality ?? null),
+    difficulty: difficultyEdited ? (options.difficulty ?? null) : (prior?.difficulty ?? null),
+    ratingUpdatedAt: qualityEdited ? opinionAt : (prior?.ratingUpdatedAt ?? null),
+    difficultyUpdatedAt: difficultyEdited ? opinionAt : (prior?.difficultyUpdatedAt ?? null),
+  };
+}
+
 /**
  * Save a tick (logbook entry) via GraphQL mutation. Provides optimistic
  * updates against the accumulated logbook cache: inserts a temp entry on
@@ -184,6 +208,7 @@ export function useSaveTick(boardName: BoardName | null) {
         beginOptimisticAscent(statsKey, statsToken, authEpoch, baseAscensionistCount);
       }
       const optimisticEntry = buildOptimisticTickEntry(options, tempUuid);
+      optimisticEntry.currentOpinion = optimisticOpinion(boardName, options);
       queryClient.setQueryData<LogbookEntry[]>(accumulatedKey, (existing = []) => [optimisticEntry, ...existing]);
 
       return { tempUuid, authEpoch, statsKey, statsToken, readLifecycleGeneration };
@@ -193,18 +218,8 @@ export function useSaveTick(boardName: BoardName | null) {
       // outbox document), so the saved row's version is not known and the
       // send counts until a later read fills it in (`isTickOnCurrentHolds`).
       const savedEntry = toLogbookEntry(savedTick);
-      // A queued edit can win even when backdated. Give it its own clocks so
-      // the mounted drawer need not wait for replay and a second logbook read.
-      if (boardName && options.opinionAt && (options.qualityEdited || options.difficultyEdited)) {
-        savedEntry.currentOpinion = {
-          boardType: boardName,
-          climbUuid: options.climbUuid,
-          angle: options.angle,
-          quality: options.qualityEdited ? (options.quality ?? null) : null,
-          difficulty: options.difficultyEdited ? (options.difficulty ?? null) : null,
-          ratingUpdatedAt: options.qualityEdited ? options.opinionAt : null,
-          difficultyUpdatedAt: options.difficultyEdited ? options.opinionAt : null,
-        };
+      if (savedEntry.currentOpinion === undefined) {
+        savedEntry.currentOpinion = optimisticOpinion(boardName, options);
       }
       // `setQueriesData` (not `setQueryData`) so a logbook cache that was
       // removed mid-flight (e.g. invalidate fired between mutate and

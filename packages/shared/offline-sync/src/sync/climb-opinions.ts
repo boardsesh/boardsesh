@@ -1,5 +1,6 @@
 import type { OfflineDatabase, SqlExecutor } from '../database';
-import { runGuardedPullWrite } from './pull-write';
+import { buildMultiRowInsertSql, runGuardedPullWrite } from './pull-write';
+import { TABLE_CONFIGS } from './table-config';
 
 const modeKey = 'checkpoint:climb-opinions-mode';
 // Absent until the first complete pull. Only an enabled, complete mirror
@@ -19,42 +20,50 @@ export async function markOpinionCoverage(db: OfflineDatabase, enabled: boolean,
   });
 }
 
-const opinionInsert = `INSERT INTO board_climb_ratings
-  (user_id, board_type, climb_uuid, angle, quality, difficulty, rating_updated_at, difficulty_updated_at, updated_at)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  ON CONFLICT (board_type, climb_uuid, angle) DO UPDATE SET
-    quality = CASE WHEN excluded.rating_updated_at IS NOT NULL THEN excluded.quality ELSE quality END,
-    difficulty = CASE WHEN excluded.difficulty_updated_at IS NOT NULL THEN excluded.difficulty ELSE difficulty END,
-    rating_updated_at = COALESCE(excluded.rating_updated_at, rating_updated_at),
-    difficulty_updated_at = COALESCE(excluded.difficulty_updated_at, difficulty_updated_at),
-    updated_at = excluded.updated_at WHERE user_id = excluded.user_id`;
-
-type TickOpinion = {
+type SyncedClimbOpinion = {
   boardType: string;
   climbUuid: string;
   angle: number;
-  quality?: number | null;
-  difficulty?: number | null;
-  qualityEdited?: boolean | null;
-  difficultyEdited?: boolean | null;
-  opinionAt?: string | null;
+  quality: number | null;
+  difficulty: number | null;
+  ratingUpdatedAt: string | null;
+  difficultyUpdatedAt: string | null;
+  updatedAt?: string | null;
 };
 
-/** Write inside the tick's transaction, replacing only fields edited in this gesture. */
-export async function writeLocalClimbOpinion(db: SqlExecutor, owner: string | null, tick: TickOpinion, now: string) {
-  if (!owner || (!tick.qualityEdited && !tick.difficultyEdited)) {
+const upsertOpinion = buildMultiRowInsertSql('board_climb_ratings', TABLE_CONFIGS.board_climb_ratings.localColumns, 1);
+
+/** Use the same revision guard on targeted responses and pull pages. */
+export async function writeSyncedClimbOpinion(db: SqlExecutor, owner: string, opinion: SyncedClimbOpinion) {
+  const values = [
+    owner,
+    opinion.boardType,
+    opinion.climbUuid,
+    opinion.angle,
+    opinion.quality,
+    opinion.difficulty,
+    opinion.ratingUpdatedAt,
+    opinion.difficultyUpdatedAt,
+  ];
+  if (opinion.updatedAt !== undefined) {
+    await db.runAsync(upsertOpinion, [...values, opinion.updatedAt]);
     return;
   }
-  const opinionAt = tick.opinionAt ?? now;
-  await db.runAsync(opinionInsert, [
-    owner,
-    tick.boardType,
-    tick.climbUuid,
-    tick.angle,
-    tick.qualityEdited ? (tick.quality ?? null) : null,
-    tick.difficultyEdited ? (tick.difficulty ?? null) : null,
-    tick.qualityEdited ? opinionAt : null,
-    tick.difficultyEdited ? opinionAt : null,
-    opinionAt,
-  ]);
+  // A legacy API has no row revision. Only field decision clocks are
+  // available during rollback. Never use the device clock as a version.
+  await db.runAsync(
+    `INSERT INTO board_climb_ratings
+      (user_id, board_type, climb_uuid, angle, quality, difficulty, rating_updated_at, difficulty_updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (board_type, climb_uuid, angle) DO UPDATE SET
+        (quality, rating_updated_at) = (
+          SELECT quality, rating_updated_at WHERE julianday(rating_updated_at) > julianday(excluded.rating_updated_at)
+          UNION ALL SELECT excluded.quality, excluded.rating_updated_at LIMIT 1),
+        (difficulty, difficulty_updated_at) = (
+          SELECT difficulty, difficulty_updated_at WHERE julianday(difficulty_updated_at) > julianday(excluded.difficulty_updated_at)
+          UNION ALL SELECT excluded.difficulty, excluded.difficulty_updated_at LIMIT 1),
+        updated_at = NULL
+      WHERE user_id = excluded.user_id`,
+    values,
+  );
 }

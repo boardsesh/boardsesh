@@ -2,13 +2,13 @@ import { randomUUID } from 'expo-crypto';
 import type { UpdateTickResponse, UpdateTickVariables } from '@boardsesh/graphql/operations';
 import {
   isLocalDataStampedFor,
-  writeLocalClimbOpinion,
+  repairRejectedSprayTick,
   type OfflineDatabase,
   type SqlExecutor,
 } from '@boardsesh/offline-sync';
 import type { ClimbOpinion } from '@boardsesh/shared-schema';
 import { readClimbOpinionLocal } from '../db/queries/get-climb-opinion-local';
-import { readTickTwinUuids } from '../db/queries/tick-twins-local';
+import { readPendingTickWrite, readTickTwinUuids } from '../db/queries/tick-twins-local';
 import { enqueueMeasuredMutation } from './offline-write-context';
 import { captureLocalWriteWindow } from './local-write-window';
 import { runLocalWrite } from './interactive-write';
@@ -24,13 +24,8 @@ type TickRow = Pick<
   isBenchmark: number;
 };
 
-const pendingWrite = `SELECT idempotency_key, entity_key FROM pending_mutations WHERE table_name = 'boardsesh_ticks'
-  AND (idempotency_key = ? OR entity_key = ? OR
-    ? IN (SELECT value FROM json_each(CASE WHEN json_valid(payload) THEN payload END, '$.twinUuids')))
-  ORDER BY id DESC LIMIT 1`;
-
 export async function hasPendingTickWrite(db: SqlExecutor, uuid: string) {
-  return !!(await db.getFirstAsync(pendingWrite, [uuid, uuid, uuid]));
+  return !!(await readPendingTickWrite(db, uuid));
 }
 
 export async function updateTickLocal(
@@ -43,6 +38,7 @@ export async function updateTickLocal(
   const now = new Date().toISOString();
   const opinionAt = input.opinionAt ?? now;
   let edited: EditedTick | null = null;
+  let repairedKey: string | undefined;
   await runLocalWrite(
     db,
     'boardsesh_ticks',
@@ -71,11 +67,12 @@ export async function updateTickLocal(
       const isBenchmark = input.isBenchmark ?? !!tick.isBenchmark;
       const comment = input.comment ?? tick.comment;
       const climbedAt = input.climbedAt ?? tick.climbedAt;
-      const previous = await txn.getFirstAsync<{ idempotency_key: string; entity_key: string | null }>(pendingWrite, [
-        uuid,
-        uuid,
-        uuid,
-      ]);
+      const previous = await readPendingTickWrite(txn, uuid);
+      // SQLITE_BUSY can surface after a successful commit. An in-place
+      // correction retains its original key, so a retry must recognise it too.
+      if (repairedKey && (previous?.idempotency_key !== repairedKey || previous.status !== 'dead_letter')) {
+        return;
+      }
       if (previous?.idempotency_key !== key) {
         // Capture the group before changing its key. Move every copy before
         // checking for remaining ticks, but send only one update to the server.
@@ -111,30 +108,32 @@ export async function updateTickLocal(
           ))
         ) {
           vacatedAngle = tick.angle;
-          await writeLocalClimbOpinion(
+        }
+        const repaired =
+          boardType === 'spray' &&
+          previous &&
+          (await repairRejectedSprayTick(txn, target, previous.idempotency_key, { ...input, angle, opinionAt }));
+        if (repaired) {
+          repairedKey = previous.idempotency_key;
+        } else {
+          // The queue handler strips local identity metadata from UpdateTickInput.
+          await enqueueMeasuredMutation(
             txn,
-            owner,
-            { ...identity, angle: tick.angle, qualityEdited: true, difficultyEdited: true, opinionAt },
-            now,
+            'boardsesh_ticks',
+            'update',
+            {
+              ...input,
+              ...identity,
+              uuid: target,
+              opinionAt,
+              previousAngle: tick.angle,
+              vacatedAngle,
+              twinUuids: twinUuids.length ? twinUuids : undefined,
+            },
+            key,
+            { entityKey: target, dependsOnKey: previous?.idempotency_key },
           );
         }
-        await writeLocalClimbOpinion(txn, owner, { ...identity, ...input, opinionAt }, now);
-        // The queue handler strips local identity metadata from UpdateTickInput.
-        await enqueueMeasuredMutation(
-          txn,
-          'boardsesh_ticks',
-          'update',
-          {
-            ...input,
-            ...identity,
-            uuid: target,
-            opinionAt,
-            vacatedAngle,
-            twinUuids: twinUuids.length ? twinUuids : undefined,
-          },
-          key,
-          { entityKey: target, dependsOnKey: previous?.idempotency_key },
-        );
       }
       const currentOpinion = await readClimbOpinionLocal(txn, owner, identity);
       edited = {

@@ -41,7 +41,7 @@ export async function getTicksLocal(
       attemptCount: row.attempt_count ?? 1,
       quality: row.quality,
       currentOpinion: currentOpinionForTick(row, input.boardType),
-      effectiveQuality: row.quality ?? row.current_quality,
+      effectiveQuality: row.quality,
       difficulty: row.difficulty,
       boardseshDifficulty: null,
       boardseshConfidence: null,

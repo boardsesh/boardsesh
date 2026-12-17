@@ -3,8 +3,6 @@ import { toLogbookEntry, type LogbookEntry, type TickStatus } from '@boardsesh/b
 import { TICK_GROUP_SQL } from './tick-twins-local';
 import { tickRevisionKnownLocalSql } from './climb-revisions-local';
 
-import type { ClimbOpinion } from '@boardsesh/shared-schema';
-
 export type LocalTickRow = {
   opinion_mode: 'read' | 'off' | null;
   current_quality: number | null;
@@ -26,7 +24,7 @@ export type LocalTickRow = {
   revision_known: number;
 };
 
-export function currentOpinionForTick(row: LocalTickRow, boardType: string): ClimbOpinion | undefined {
+export function currentOpinionForTick(row: LocalTickRow, boardType: string): LogbookEntry['currentOpinion'] {
   if (
     row.opinion_mode === 'off' ||
     (row.opinion_mode !== 'read' && !row.rating_updated_at && !row.difficulty_updated_at)
@@ -34,6 +32,7 @@ export function currentOpinionForTick(row: LocalTickRow, boardType: string): Cli
     return undefined;
   }
   return {
+    ...(row.opinion_mode !== 'read' && !row.difficulty_updated_at ? { partial: true as const } : {}),
     boardType,
     climbUuid: row.climb_uuid,
     angle: row.angle,
@@ -75,7 +74,7 @@ export async function readClimbTicksLocal(
         attemptCount: row.attempt_count ?? 1,
         quality: row.quality,
         currentOpinion: currentOpinionForTick(row, boardName),
-        effectiveQuality: row.quality ?? row.current_quality,
+        effectiveQuality: row.quality,
         difficulty: row.difficulty,
         comment: row.comment ?? '',
         climbedAt: row.climbed_at,
@@ -127,7 +126,7 @@ export async function readTickRowsLocal(
          MAX(t.climb_revision) AS climb_revision,
          MAX(CASE WHEN ${tickRevisionKnownLocalSql('t')} THEN 1 ELSE 0 END) AS revision_known
        FROM boardsesh_ticks t
-       LEFT JOIN board_climb_ratings opinion ON opinion.board_type = t.board_type
+       LEFT JOIN local_climb_opinions opinion ON opinion.board_type = t.board_type
          AND opinion.climb_uuid = t.climb_uuid AND opinion.angle = t.angle AND opinion.user_id = ?
        WHERE t.board_type = ? ${climbFilter}
          AND (t.user_id = ? OR t.user_id IS NULL)

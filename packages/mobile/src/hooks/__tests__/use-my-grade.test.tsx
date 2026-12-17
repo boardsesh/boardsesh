@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 
 type Entry = {
-  currentOpinion?: { difficulty: number | null; difficultyUpdatedAt: string | null };
+  currentOpinion?: { difficulty: number | null; difficultyUpdatedAt: string | null; partial?: true };
   climb_uuid: string;
   angle: number;
   difficulty: number | null;
@@ -97,6 +97,91 @@ describe('useMyGrade', () => {
   it('reports none when the climb is fetched but carries no graded tick', () => {
     setLogbook([entry({ difficulty: null })]);
     const { result } = renderHook(() => useMyGrade('a', 40));
+    expect(result.current.status).toBe('none');
+  });
+
+  it('keeps a standalone Kilter grade through an empty logbook response until withdrawal', () => {
+    setLogbook([], []);
+    const { result, rerender } = renderHook((rowDifficulty: number | null) => useMyGrade('a', 40, { rowDifficulty }), {
+      initialProps: 22 as number | null,
+    });
+    expect(result.current).toEqual({ status: 'set', difficultyId: 22, climbedAt: null });
+    setLogbook([entry({ angle: 30, difficulty: 18 })]);
+    rerender(22);
+    expect(result.current).toEqual({ status: 'set', difficultyId: 22, climbedAt: null });
+    rerender(null);
+    expect(result.current.status).toBe('none');
+    expect(ctrl.localGradeEnabled.every((enabled) => !enabled)).toBe(true);
+  });
+
+  it('respects an explicit grade withdrawal over an older search row and tick', () => {
+    setLogbook([entry({ currentOpinion: { difficulty: null, difficultyUpdatedAt: '2026-08-01T00:00:00Z' } })]);
+    const { result } = renderHook(() => useMyGrade('a', 40, { rowDifficulty: 22 }));
+    expect(result.current.status).toBe('none');
+  });
+
+  it('keeps a standalone grade while only a stars decision is known on the first tick', () => {
+    setLogbook([]);
+    const { result, rerender } = renderHook(() => useMyGrade('a', 40, { rowDifficulty: 22 }));
+    expect(result.current).toMatchObject({ status: 'set', difficultyId: 22 });
+    setLogbook([
+      entry({ difficulty: null, currentOpinion: { partial: true, difficulty: null, difficultyUpdatedAt: null } }),
+    ]);
+    rerender();
+    expect(result.current).toMatchObject({ status: 'set', difficultyId: 22 });
+    expect(ctrl.localGradeEnabled.every((enabled) => !enabled)).toBe(true);
+
+    // The full read can explicitly establish there is no opinion at this angle.
+    setLogbook([entry({ currentOpinion: { difficulty: null, difficultyUpdatedAt: null } })]);
+    rerender();
+    expect(result.current.status).toBe('none');
+  });
+
+  it('never falls through to a queue grade if a partial save did clear the grade', () => {
+    setLogbook([
+      entry({
+        currentOpinion: {
+          partial: true,
+          difficulty: null,
+          difficultyUpdatedAt: '2026-09-01T00:00:00Z',
+        },
+      }),
+    ]);
+    const { result } = renderHook(() => useMyGrade('a', 40, { localFallback: true, rowDifficulty: 22 }));
+    expect(result.current.status).toBe('none');
+    expect(ctrl.localGradeEnabled).toEqual([false]);
+  });
+
+  it('keeps a stars-only snapshot out of the legacy grade fallback', () => {
+    setLogbook([
+      entry({ uuid: 'old', difficulty: 22 }),
+      entry({
+        uuid: 'new',
+        difficulty: 14,
+        climbed_at: '2026-09-01T00:00:00Z',
+        currentOpinion: { partial: true, difficulty: null, difficultyUpdatedAt: null },
+      }),
+    ]);
+    const { result } = renderHook(() => useMyGrade('a', 40));
+    expect(result.current).toMatchObject({ status: 'set', difficultyId: 22 });
+  });
+
+  it('checks standalone decisions before trusting a queue snapshot after a last-tick move', () => {
+    setLogbook([entry({ angle: 45 })]);
+    const { result, rerender } = renderHook(() => useMyGrade('a', 40, { localFallback: true, rowDifficulty: 22 }));
+    expect(result.current).toMatchObject({ status: 'set', difficultyId: 22 });
+    ctrl.localGrade = null;
+    rerender();
+    expect(result.current.status).toBe('none');
+  });
+
+  it('keeps the standalone local grade available to the drawer after an empty logbook response', () => {
+    setLogbook([]);
+    ctrl.localGrade = { difficulty: 22, climbedAt: '2026-08-01T00:00:00.000Z' };
+    const { result, rerender } = renderHook(() => useMyGrade('a', 40, { localFallback: true }));
+    expect(result.current).toMatchObject({ status: 'set', difficultyId: 22 });
+    ctrl.localGrade = null;
+    rerender();
     expect(result.current.status).toBe('none');
   });
 

@@ -24,8 +24,7 @@ const saveMock = vi.hoisted(() => {
   };
   return {
     state,
-    // Settles before it returns: `then` runs its handler at once, so a tap's side
-    // effects are done when the tap returns.
+    // Run the tap's side effects synchronously before returning.
     mutateAsync: vi.fn((_input: unknown) => ({
       // oxlint-disable-next-line unicorn/no-thenable -- a save double that settles before it returns
       then: (onSaved: (result: unknown) => void, onFailed: (error: unknown) => void) => {
@@ -82,6 +81,7 @@ vi.mock('@boardsesh/board-react', async (importOriginal) => {
   };
 });
 vi.mock('../../../providers/toast-provider', () => ({ useToast: () => toastMock }));
+vi.mock('../../../lib/graphql/hooks', () => ({ useClimb: () => ({}) }));
 vi.mock('../../../providers/board-presence-provider', () => ({
   useBoardPresenceControls: () => presenceState,
 }));

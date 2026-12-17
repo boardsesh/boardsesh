@@ -27,17 +27,29 @@ export type MyGrade =
 // withdraws it, so do not search earlier tick snapshots in that case.
 function currentGrade(entries: readonly LogbookEntry[] | undefined) {
   let newest = null;
-  let hasCurrentOpinion = false;
+  let hasCompleteOpinion = false;
+  let hasPartialOpinion = false;
   for (const { currentOpinion } of entries ?? []) {
-    if (currentOpinion) {
-      hasCurrentOpinion = true;
+    if (!currentOpinion) {
+      continue;
     }
-    const changedAt = currentOpinion?.difficultyUpdatedAt;
-    if (currentOpinion && changedAt && (!newest || Date.parse(changedAt) > Date.parse(newest.climbed_at))) {
+    if (currentOpinion.partial) {
+      hasPartialOpinion = true;
+    } else {
+      hasCompleteOpinion = true;
+    }
+    const changedAt = currentOpinion.difficultyUpdatedAt;
+    if (changedAt && (!newest || Date.parse(changedAt) > Date.parse(newest.climbed_at))) {
       newest = { difficulty: currentOpinion.difficulty, climbed_at: changedAt };
     }
   }
-  return hasCurrentOpinion ? newest : pickLatestGradedTick(entries);
+  if (newest || hasCompleteOpinion) {
+    return newest;
+  }
+  // With only a partial stars decision, the grade can still be on a search
+  // row or in SQLite. Never promote the saved tick's snapshot to a new vote.
+  const legacyEntries = hasPartialOpinion ? entries?.filter((entry) => !entry.currentOpinion) : entries;
+  return legacyEntries?.length ? pickLatestGradedTick(legacyEntries) : undefined;
 }
 
 const UNKNOWN: MyGrade = { status: 'unknown' };
@@ -48,14 +60,12 @@ export type UseMyGradeOptions = {
    * The `myDifficulty` the search row arrived with (#4828), or `undefined` when
    * the search did not project one. The server and the on-device search both
    * project it whenever they filtered or sorted by the climber's grade, so it is
-   * exactly the number that placed the row. Used only while the logbook has not
-   * resolved this climb — which offline is always, since the logbook is a
-   * network fetch — so a row the list put in the V10 band never reads V0.
+   * exactly the number that placed the row. A provider can supply it without
+   * a tick, even after an empty logbook response.
    */
   rowDifficulty?: number | null;
   /**
-   * Read the grade from the device's own ticks table while the logbook is
-   * unresolved and there is no row value. One SQLite lookup per call, so this
+   * Check the device for decisions newer than the queue snapshot. One SQLite lookup per call, so this
    * is for single-climb surfaces (the play drawer), never per list row.
    */
   localFallback?: boolean;
@@ -87,9 +97,10 @@ export type UseMyGradeOptions = {
  * list filtered and sorted the row by another. That mismatch is the whole defect
  * #4828 exists to close, so the two halves read the same number or neither does.
  *
- * Sources, in order: the logbook once it has resolved this climb; else the
- * `myDifficulty` the search row carries; else the list's local tick batch or
- * the drawer's local tick query. The network logbook is never persisted, so
+ * The logbook wins when it has a decision. The drawer checks the device
+ * before using a queue snapshot. Lists use the search row's `myDifficulty`
+ * or the local tick batch without per-row queries.
+ * The network logbook is never persisted, so
  * offline these fallbacks keep the displayed grade consistent with the
  * climber's own grade used by on-device filtering and sorting.
  */
@@ -116,14 +127,18 @@ export function useMyGrade(climbUuid: string, angle: number, options: UseMyGrade
   const personalGradesEnabled = usePersonalGradesActive();
   const boardName = useOptionalBoardActions()?.boardName ?? null;
   const logbookResolved = hasLogbook && isFetched;
-  // Only asked for when nothing better exists: the logbook is unresolved and the
-  // caller has no row value. Online the logbook lands and wins; offline this is
-  // the only source the drawer has.
+  // A standalone Kilter opinion has no tick to carry it. A fetched empty
+  // bucket rules out historical ticks, but says nothing about that opinion.
+  const logbookGrade = useMemo(
+    () => (logbookResolved && personalGradesEnabled ? currentGrade(entries) : undefined),
+    [entries, logbookResolved, personalGradesEnabled],
+  );
   const localGrade = useLocalMyGrade(
     climbUuid,
     boardName,
     angle,
-    personalGradesEnabled && localFallback && !logbookResolved && rowDifficulty === undefined,
+    personalGradesEnabled && localFallback && logbookGrade === undefined,
+    !logbookResolved && rowDifficulty === undefined && !displayCovered,
   );
 
   return useMemo<MyGrade>(() => {
@@ -133,23 +148,41 @@ export function useMyGrade(climbUuid: string, angle: number, options: UseMyGrade
       return NONE;
     }
     // The logbook is the freshest source — it carries an optimistic tick the
-    // moment it is saved — so it wins whenever it has resolved this climb.
-    if (logbookResolved) {
-      const latest = currentGrade(entries);
-      if (!latest || latest.difficulty == null) {
+    // moment it is saved. Its null opinion also overrides a stale search grade.
+    if (logbookGrade !== undefined) {
+      if (logbookGrade?.difficulty == null) {
         return NONE;
       }
-      return { status: 'set', difficultyId: clampToBoulderScale(latest.difficulty), climbedAt: latest.climbed_at };
+      return {
+        status: 'set',
+        difficultyId: clampToBoulderScale(logbookGrade.difficulty),
+        climbedAt: logbookGrade.climbed_at,
+      };
     }
-    // Next, the number the search row was filtered and sorted by. A null here
-    // is a real answer — the search looked and found no graded tick.
+    // A queue entry can outlive a move or deletion of the final tick. Its
+    // projected grade is just a fallback if the mirror has no answer.
+    if (localGrade !== undefined) {
+      if (localGrade === null) {
+        return NONE;
+      }
+      return {
+        status: 'set',
+        difficultyId: clampToBoulderScale(localGrade.difficulty),
+        climbedAt: localGrade.climbedAt,
+      };
+    }
+    // Never let an older search result undo an explicit withdrawal.
+    const displayGrade = logbookResolved ? null : currentGrade(displayEntries);
+    if (displayGrade?.difficulty === null) {
+      return NONE;
+    }
+    // Next, the number the search row was filtered and sorted by.
     if (rowDifficulty !== undefined) {
       if (rowDifficulty == null) {
         return NONE;
       }
       return { status: 'set', difficultyId: clampToBoulderScale(rowDifficulty), climbedAt: null };
     }
-    const displayGrade = currentGrade(displayEntries);
     if (displayGrade?.difficulty != null) {
       return {
         status: 'set',
@@ -157,17 +190,6 @@ export function useMyGrade(climbUuid: string, angle: number, options: UseMyGrade
         climbedAt: displayGrade.climbed_at,
       };
     }
-    if (displayCovered) {
-      return NONE;
-    }
-    // Last, the device's own ticks table. `undefined` means it was not read
-    // (offline downloads off, no handle, still loading): genuinely unknown.
-    if (localGrade === undefined) {
-      return UNKNOWN;
-    }
-    if (localGrade === null) {
-      return NONE;
-    }
-    return { status: 'set', difficultyId: clampToBoulderScale(localGrade.difficulty), climbedAt: localGrade.climbedAt };
-  }, [personalGradesEnabled, logbookResolved, entries, rowDifficulty, displayEntries, displayCovered, localGrade]);
+    return logbookResolved || displayCovered ? NONE : UNKNOWN;
+  }, [personalGradesEnabled, logbookGrade, logbookResolved, rowDifficulty, displayEntries, displayCovered, localGrade]);
 }
