@@ -42,6 +42,11 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
+// Incoming links do not use the outbound native share sheet.
+vi.mock('../highlight-share-provider', () => ({
+  HighlightShareProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+
 const authState = { isAuthenticated: true };
 vi.mock('../auth-provider', () => ({
   useAuth: () => authState,

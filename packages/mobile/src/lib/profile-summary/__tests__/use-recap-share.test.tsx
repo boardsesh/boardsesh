@@ -5,6 +5,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fake = vi.hoisted(() => ({
+  highlight: null as ReturnType<typeof vi.fn> | null,
   offline: false,
   requests: [] as unknown[],
   linkError: null as unknown,
@@ -18,6 +19,7 @@ const fake = vi.hoisted(() => ({
   reported: 0,
 }));
 
+vi.mock('../../../hooks/use-highlight-share', () => ({ useHighlightShare: () => fake.highlight }));
 vi.mock('../../graphql/client', () => ({
   getHttpClient: () => ({
     request: async (_document: unknown, variables: unknown) => {
@@ -75,6 +77,7 @@ async function shareOnce(input: RecapShareInput = DECEMBER) {
 
 beforeEach(() => {
   Object.assign(fake, {
+    highlight: null,
     offline: false,
     requests: [],
     linkError: null,
@@ -94,6 +97,35 @@ afterEach(() => {
 });
 
 describe('useRecapShare', () => {
+  it('keeps native previews available when the legacy signed link cannot be created', async () => {
+    fake.highlight = vi.fn().mockResolvedValueOnce('more').mockResolvedValueOnce('opened');
+    fake.linkError = graphqlError('SERVICE_UNAVAILABLE');
+    const first = await shareOnce();
+    expect(first.result.current.available).toBe(true);
+    expect(fake.highlight).toHaveBeenCalledWith({
+      target: {
+        kind: 'month',
+        period: '2026-12',
+        timeZone: DECEMBER.timeZone,
+        boardType: 'kilter',
+      },
+    });
+    await shareOnce({
+      ...DECEMBER,
+      span: { year: 2025 },
+      story: { ...DECEMBER.story, period: 'year' },
+      boardType: null,
+    });
+    expect(fake.highlight).toHaveBeenLastCalledWith({
+      target: {
+        kind: 'year',
+        period: '2025',
+        timeZone: DECEMBER.timeZone,
+      },
+    });
+    expect(fake.requests).toHaveLength(1);
+  });
+
   it("asks for the month in the summary's zone with the board filter, and shares the image", async () => {
     const { result } = await shareOnce();
     // The zone the recap was built in, not the device's zone now: the card must match the story.

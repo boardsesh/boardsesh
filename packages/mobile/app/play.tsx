@@ -1,3 +1,4 @@
+import { HighlightShareHost } from '../src/components/highlight-share/HighlightShareHost';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -278,6 +279,7 @@ function PlayScreen() {
         player's lightbulb (when disconnected) presents OVER the player. Claims
         the picker, suppressing the app-root instance while mounted. */}
       <DevicePickerSheetHost registerExternal />
+      <HighlightShareHost />
       <RouteSheetsBusyReporter queueSheetUp={queueSheetUp} />
     </Animated.View>
   );

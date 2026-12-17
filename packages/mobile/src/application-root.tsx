@@ -394,10 +394,10 @@ function RootLayout() {
                                                           white-screened every install that took the OTA. #2565. */}
                                                           <BottomChromeMetricsProvider>
                                                             <LogbookDeleteProvider>
-                                                              <DrawerHostProvider>
-                                                                <IntegrationSmokeBoundary>
-                                                                  <DeepLinkProvider>
-                                                                    <ShareTargetProvider>
+                                                              <ShareTargetProvider recordedSession={!!integrationSmoke}>
+                                                                <DrawerHostProvider>
+                                                                  <IntegrationSmokeBoundary>
+                                                                    <DeepLinkProvider>
                                                                       <TabBarHeightProvider>
                                                                         <UserDrawerProvider>
                                                                           <NavigationScopePublisher />
@@ -822,10 +822,10 @@ function RootLayout() {
                                                                       <InstallReferrerTracker />
                                                                       <AppleAdsAttributionTracker />
                                                                       <KeychainNamespaceMigration />
-                                                                    </ShareTargetProvider>
-                                                                  </DeepLinkProvider>
-                                                                </IntegrationSmokeBoundary>
-                                                              </DrawerHostProvider>
+                                                                    </DeepLinkProvider>
+                                                                  </IntegrationSmokeBoundary>
+                                                                </DrawerHostProvider>
+                                                              </ShareTargetProvider>
                                                             </LogbookDeleteProvider>
                                                             {/* Carries the toast offset up to ToastProvider, whose
                                                             overlay stays above BottomSheetModalProvider (so gorhom's

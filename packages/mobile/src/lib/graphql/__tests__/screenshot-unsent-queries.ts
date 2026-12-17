@@ -120,6 +120,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   // Home's Fresh beta shelf (#6289), off by default; captures shoot the default Home.
   'GetRecentBetaLinks',
   // Strava session actions are gated off in native screenshot captures.
+  // Recorded sessions retain GetSessionDetail and have no native share host.
+  'GetSessionDetailWithArtwork',
   'GetSessionHealthExport',
   'GetSessionIntegrationExport',
   // F3 resync (#6666): only in now-slot mode. Screenshot mode runs no PostHog and pins no env value for queue-now-slot.

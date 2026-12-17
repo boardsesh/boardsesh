@@ -1,3 +1,4 @@
+import { instagramArtworkTypeDefs } from './instagram-artwork';
 import { adminBoardsTypeDefs } from './admin-boards';
 import { privacyTypeDefs } from './privacy';
 import { scalarTypeDefs } from './scalars';
@@ -76,6 +77,7 @@ export const typeDefs = [
   activityFeedTypeDefs,
   profileStatsTypeDefs,
   profileSummaryTypeDefs,
+  instagramArtworkTypeDefs,
   profileBenchmarksTypeDefs,
   playlistsTypeDefs,
   boardEntitiesTypeDefs,

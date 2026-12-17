@@ -2146,8 +2146,8 @@ export function PlayCore({
     setDrawerPreviewItem((current) => reanchorPreviewAtAngle(current, angle, previewClimbAtAngle));
   }, [previewClimbAtAngle, angle, setDrawerPreviewItem]);
 
-  // Tracked as an intent, with a toast when the share sheet throws (shared with the MiniPlayer's).
   const handleShare = useShareClimbAction({
+    mirrored: isMirrored,
     climb: displayedClimb ?? null,
     boardName,
     layoutId,

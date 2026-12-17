@@ -16,6 +16,7 @@ type ShareClimbActionArgs = {
   sizeId: number;
   setIds: string;
   angle: number;
+  mirrored?: boolean;
   source: ShareClimbSource;
   analyticsContext?: AnalyticsEventProperties;
 };
@@ -36,12 +37,13 @@ export function useShareClimbAction({
   sizeId,
   setIds,
   angle,
+  mirrored,
   source,
   analyticsContext,
 }: ShareClimbActionArgs): () => void {
   const { t } = useTranslation('session');
   const { showToast } = useToast();
-  const shareClimb = useShareClimb({ climb, boardName, layoutId, sizeId, setIds, angle });
+  const shareClimb = useShareClimb({ climb, boardName, layoutId, sizeId, setIds, angle, mirrored });
   return useCallback(() => {
     if (!climb) {
       return;

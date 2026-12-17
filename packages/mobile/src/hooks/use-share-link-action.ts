@@ -2,11 +2,13 @@ import { useCallback } from 'react';
 import { hapticSelection } from '../lib/haptics';
 import { shareLink } from '../lib/share-link';
 import { prewarmShareCaches } from '../lib/share-prewarm';
+import { useHighlightShare, type HighlightTarget } from './use-highlight-share';
 import { useToast } from '../providers/toast-provider';
 
 export type ShareLinkActionOptions = {
   /** A loading or unavailable link cannot be shared. */
   url: string | null;
+  highlight?: HighlightTarget;
   message: string;
   copiedMessage: string;
   errorMessage: string;
@@ -24,6 +26,7 @@ export type ShareLinkActionOptions = {
 /** The same share action for native bar items, icon buttons and sheet buttons. */
 export function useShareLinkAction({
   url,
+  highlight,
   message,
   copiedMessage,
   errorMessage,
@@ -31,14 +34,18 @@ export function useShareLinkAction({
   prewarmOgImageUrl,
   prepare,
 }: ShareLinkActionOptions): () => void {
+  const openHighlight = useHighlightShare();
   const { showToast } = useToast();
   return useCallback(() => {
     if (!url) {
       return;
     }
     hapticSelection();
-    const share = () => {
+    const share = async () => {
       onShare?.();
+      if (highlight && openHighlight && (await openHighlight({ target: highlight, url })) !== 'more') {
+        return;
+      }
       // Start the render without delaying the share sheet or the browser's tap permission.
       if (prewarmOgImageUrl) {
         void prewarmShareCaches(url, prewarmOgImageUrl);
@@ -53,14 +60,25 @@ export function useShareLinkAction({
       );
     };
     if (!prepare) {
-      share();
+      void share();
       return;
     }
     // The preparer reports its own failures; false just means no sheet.
     void prepare().then((ready) => {
       if (ready) {
-        share();
+        void share();
       }
     });
-  }, [url, message, copiedMessage, errorMessage, onShare, prewarmOgImageUrl, prepare, showToast]);
+  }, [
+    url,
+    message,
+    copiedMessage,
+    errorMessage,
+    onShare,
+    prewarmOgImageUrl,
+    prepare,
+    showToast,
+    openHighlight,
+    highlight,
+  ]);
 }

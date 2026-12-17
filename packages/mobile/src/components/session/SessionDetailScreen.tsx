@@ -139,6 +139,7 @@ export default function SessionDetailScreen() {
   // the screen instead: the summary card right under it already leads with the name.
   const headerTitle = useVariantValue({ liquidGlass: title, material: '' }) || t('mobileDetail.title');
   const canShare = !!session && !isPending;
+  const artworkScope = !isDaily && session?.artworkScope;
   useEffect(() => {
     navigation.setOptions({
       headerShown: true,
@@ -147,6 +148,7 @@ export default function SessionDetailScreen() {
         ? () => (
             <ShareIconButton
               appearance="nativeHeader"
+              highlight={artworkScope ? { kind: 'session', id: sessionId, scope: artworkScope } : undefined}
               url={`${WEB_BASE_URL}/session/${encodeURIComponent(sessionId)}`}
               message={t('detail.shareText')}
               accessibilityLabel={t('detail.share')}
@@ -157,7 +159,7 @@ export default function SessionDetailScreen() {
           )
         : undefined,
     });
-  }, [navigation, headerTitle, canShare, sessionId, isDaily, t]);
+  }, [navigation, headerTitle, canShare, artworkScope, sessionId, isDaily, t]);
 
   if (isPending || !session) {
     return (

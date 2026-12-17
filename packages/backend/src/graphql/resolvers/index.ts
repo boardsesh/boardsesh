@@ -1,3 +1,4 @@
+import { createInstagramArtwork, sessionArtworkScope } from './instagram-artwork';
 import { adminBoardQueries, adminBoardMutations } from './social/admin-boards';
 import { offlineWriteDeliveryMutations } from './sync/offline-write-delivery';
 import { boardSessionPrivacyResolvers } from './shared/board-session-privacy';
@@ -140,6 +141,7 @@ import { cncPackMutations } from './cnc-packs/mutations';
 export const resolvers = {
   // Scalar types
   JSON: GraphQLJSON,
+  SessionDetail: { artworkScope: sessionArtworkScope },
 
   // Root operation types
   Query: {
@@ -292,6 +294,7 @@ export const resolvers = {
     ...connectedAppsMutations,
     ...cncPackMutations,
     ...profileRecapShareMutations,
+    createInstagramArtwork,
     ...cncComputationMutations,
   },
 

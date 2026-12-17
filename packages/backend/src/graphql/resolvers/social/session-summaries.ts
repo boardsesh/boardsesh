@@ -2,7 +2,7 @@ import { and, count, countDistinct, eq, inArray, isNull, sql } from 'drizzle-orm
 import { alias } from 'drizzle-orm/pg-core';
 import type { GraphQLResolveInfo } from 'graphql';
 import * as dbSchema from '@boardsesh/db/schema';
-import { getGradeLabel } from '@boardsesh/db/queries';
+import { getGradeLabel, sessionCoMemberCondition } from '@boardsesh/db/queries';
 import { getLayoutDisplayName } from '@boardsesh/profile-stats';
 import type { ConnectionContext, LogbookSession } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
@@ -167,6 +167,11 @@ export async function loadLogbookPageSessions({
       status: sessions.status,
       endedAt: sessions.endedAt,
       isPermanent: sessions.isPermanent,
+      // Only the viewer's own logbook offers artwork. Reconciled ticks alone
+      // don't grant membership. Resolve the whole page without per-row requests.
+      canExport: isOwner
+        ? sessionCoMemberCondition(sql`${climberUserId}::text`, sessions.id, viewerUserId)
+        : sql<boolean>`false`,
       createdByUserId: sessions.createdByUserId,
     })
     .from(sessions)
@@ -234,6 +239,7 @@ export async function loadLogbookPageSessions({
       // updateSession's rule: only the creator may rename or edit. An
       // inferred session is created for its climber.
       viewerCanEdit: viewerUserId !== null && session.createdByUserId === viewerUserId,
+      viewerCanShareArtwork: session.canExport && (session.status === 'ended' || session.endedAt !== null),
       name: session.name,
       firstTickAt: aggregate.firstTickAt,
       lastTickAt: aggregate.lastTickAt,

@@ -5,6 +5,7 @@ import {
 } from '@boardsesh/graphql/operations';
 import { hasGraphqlErrorCode, isNetworkError } from '@boardsesh/offline-sync/error-classification';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useHighlightShare } from '../../hooks/use-highlight-share';
 import { captureAuthCredentialGeneration } from '../auth-store';
 import { getConnectivitySnapshot } from '../connectivity/connectivity-store';
 import { reportHandledError } from '../error-reporting';
@@ -73,6 +74,7 @@ export function useRecapShare({ span, timeZone, boardType, story, title }: Recap
   // Primitives for the callback's deps: the caller's objects are rebuilt every render.
   const month = 'month' in span ? span.month : null;
   const year = 'year' in span ? span.year : null;
+  const openHighlight = useHighlightShare();
   const { period, kind } = story;
   const [available, setAvailable] = useState(!unavailableThisLaunch);
   const [sharing, setSharing] = useState(false);
@@ -88,13 +90,29 @@ export function useRecapShare({ span, timeZone, boardType, story, title }: Recap
   }, []);
 
   const share = useCallback(() => {
-    if (inFlight.current || unavailableThisLaunch) {
+    if (inFlight.current || (unavailableThisLaunch && !openHighlight)) {
       return;
     }
     inFlight.current = true;
     setSharing(true);
     setError(null);
     const run = async () => {
+      if (openHighlight) {
+        const outcome = await openHighlight({
+          target: {
+            kind: period,
+            period: month ?? String(year),
+            timeZone,
+            ...(boardType === null ? {} : { boardType }),
+          },
+        });
+        if (outcome !== 'more') {
+          return outcome;
+        }
+        if (!mounted.current) {
+          return 'dismissed' as const;
+        }
+      }
       // `errorOf` reads the same snapshot, so this lands as `offline`.
       if (getConnectivitySnapshot().effectiveOffline) {
         throw new Error('Offline');
@@ -141,7 +159,7 @@ export function useRecapShare({ span, timeZone, boardType, story, title }: Recap
           setSharing(false);
         }
       });
-  }, [month, year, timeZone, boardType, period, kind, title]);
+  }, [month, year, timeZone, boardType, period, kind, title, openHighlight]);
 
-  return { available, sharing, error, share };
+  return { available: !!openHighlight || available, sharing, error, share };
 }

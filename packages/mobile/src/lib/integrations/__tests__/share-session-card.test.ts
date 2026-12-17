@@ -30,6 +30,10 @@ vi.mock('react-native', () => ({
 vi.mock('expo-file-system', () => ({
   Paths: { cache: 'cache' },
   Directory: class {
+    uri: string;
+    constructor(root: string, name: string) {
+      this.uri = `${root}/${name}`;
+    }
     exists = true;
     delete() {
       mocks.files.clear();
@@ -38,8 +42,8 @@ vi.mock('expo-file-system', () => ({
   },
   File: class {
     uri: string;
-    constructor(_directory: unknown, name: string) {
-      this.uri = `cache/${name}`;
+    constructor(directory: unknown, name?: string) {
+      this.uri = typeof directory === 'string' ? directory : `cache/${name}`;
     }
     get exists() {
       return mocks.files.get(this.uri)?.exists ?? false;
@@ -62,6 +66,7 @@ vi.mock('../../auth-store', () => ({
     return () => mocks.authListeners.delete(listener);
   },
 }));
+import { trackPickedClip } from '../../temporary-share-image';
 import { shareSessionCard } from '../share-session-card';
 const image = 'data:image/png;base64,cHJpdmF0ZS1jYXJk';
 beforeEach(() => {
@@ -80,6 +85,24 @@ afterEach(() => {
 });
 
 describe('private session card share files', () => {
+  it('removes only a temporary video exported by ImagePicker, never the original', () => {
+    const clip = 'cache/ImagePicker/ab-cd.mp4';
+    mocks.files.set(clip, { exists: true, contents: 'clip' });
+    expect(trackPickedClip('file:///Photos/recording.mp4', 1)).toBeUndefined();
+    expect(trackPickedClip('cache/ImagePicker/../other.mp4', 1)).toBeUndefined();
+    trackPickedClip(clip, 1)?.(false);
+    expect(mocks.files.has(clip)).toBe(false);
+  });
+
+  it('retains only a successfully shared clip through the Android grace period', async () => {
+    mocks.platform = 'android';
+    const clip = 'cache/ImagePicker/ab-cd.mp4';
+    mocks.files.set(clip, { exists: true, contents: 'clip' });
+    trackPickedClip(clip, 1)?.(true);
+    expect(mocks.files.has(clip)).toBe(true);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(mocks.files.has(clip)).toBe(false);
+  });
   it('hands a PNG to the OS and cleans it after the iOS chooser closes', async () => {
     mocks.share.mockImplementation(async (uri: string) => {
       expect(mocks.files.get(uri)?.contents).toBe('cHJpdmF0ZS1jYXJk');

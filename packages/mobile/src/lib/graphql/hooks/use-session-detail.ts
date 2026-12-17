@@ -1,5 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { GET_SESSION_DETAIL, type GetSessionDetailQueryResponse } from '@boardsesh/graphql/operations';
+import { useSessionArtworkRequest } from './use-session-artwork-request';
+import {
+  GET_SESSION_DETAIL,
+  GET_SESSION_DETAIL_WITH_ARTWORK,
+  type GetSessionDetailQueryResponse,
+} from '@boardsesh/graphql/operations';
 import {
   GET_SESSION,
   GET_SESSION_OWNER,
@@ -14,16 +19,17 @@ const SESSION_DETAIL_STALE_TIME_MS = 30 * 1000;
 /**
  * Full detail for a single past session (the Strava-style activity view):
  * aggregate stats, participant breakdown, grade distribution, and the full
- * per-climb tick list. Backed by the shared `GET_SESSION_DETAIL` operation,
- * which is reused unchanged from web.
+ * per-climb tick list. Backed by the shared session detail operation with
+ * an optional native sharing field.
  */
 export function useSessionDetail(sessionId: string | undefined) {
+  const request = useSessionArtworkRequest();
   return useQuery({
     queryKey: ['sessionDetail', sessionId],
     queryFn: () =>
-      getHttpClient()
-        .request<GetSessionDetailQueryResponse>(GET_SESSION_DETAIL, { sessionId })
-        .then((response) => response.sessionDetail),
+      request<GetSessionDetailQueryResponse>(GET_SESSION_DETAIL_WITH_ARTWORK, { sessionId }, GET_SESSION_DETAIL).then(
+        (response) => response.sessionDetail,
+      ),
     enabled: !!sessionId,
     staleTime: SESSION_DETAIL_STALE_TIME_MS,
   });

@@ -27,23 +27,23 @@ const HOSTED_SESSION = 'logbook-viewer-fields-hosted';
 const FLAT_FEED = `query Flat($userId: ID!, $input: AscentFeedInput) {
   userAscentsFeed(userId: $userId, input: $input) {
     items { uuid sessionId importedFrom }
-    sessions { sessionId viewerCanEdit }
+    sessions { sessionId viewerCanEdit viewerCanShareArtwork }
   }
 }`;
 const GROUPED_FEED = `query Grouped($userId: ID!, $input: AscentFeedInput) {
   userGroupedAscentsFeed(userId: $userId, input: $input) {
     groups { items { uuid importedFrom } }
-    sessions { sessionId viewerCanEdit }
+    sessions { sessionId viewerCanEdit viewerCanShareArtwork }
   }
 }`;
 
 type FlatPage = {
   items: Array<{ uuid: string; sessionId: string | null; importedFrom: string | null }>;
-  sessions: Array<{ sessionId: string; viewerCanEdit: boolean }>;
+  sessions: Array<{ sessionId: string; viewerCanEdit: boolean; viewerCanShareArtwork: boolean }>;
 };
 type GroupedPage = {
   groups: Array<{ items: Array<{ uuid: string; importedFrom: string | null }> }>;
-  sessions: Array<{ sessionId: string; viewerCanEdit: boolean }>;
+  sessions: Array<{ sessionId: string; viewerCanEdit: boolean; viewerCanShareArtwork: boolean }>;
 };
 
 const viewer = (userId: string | null): ConnectionContext =>
@@ -121,6 +121,20 @@ beforeAll(async () => {
   await insertTick('logbook-viewer-fields-json', null, '2026-10-03T10:00:00Z', 'json_import');
   await insertTick('logbook-viewer-fields-moon', null, '2026-10-04T10:00:00Z', 'moonboard_import');
   await insertTick('logbook-viewer-fields-native', null, '2026-10-05T10:00:00Z');
+});
+
+describe('viewerCanShareArtwork', () => {
+  it('offers completed sessions on your own logbook, including sessions hosted by another climber', async () => {
+    const page = await run<FlatPage>(FLAT_FEED, CLIMBER);
+    expect(
+      page.sessions
+        .filter((session) => session.viewerCanShareArtwork)
+        .map((session) => session.sessionId)
+        .sort(),
+    ).toEqual([OWN_SESSION, INFERRED_SESSION, HOSTED_SESSION].sort());
+    const visiting = await run<FlatPage>(FLAT_FEED, HOST);
+    expect(visiting.sessions.some((session) => session.viewerCanShareArtwork)).toBe(false);
+  });
 });
 
 describe('viewerCanEdit', () => {

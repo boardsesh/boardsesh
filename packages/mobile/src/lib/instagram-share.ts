@@ -1,0 +1,65 @@
+import Constants from 'expo-constants';
+import { requireOptionalNativeModule } from 'expo-modules-core';
+import { PermissionsAndroid, Platform } from 'react-native';
+
+type InstagramEditor = 'story' | 'reel';
+type InstagramArtwork = {
+  action: InstagramEditor | 'save';
+  imageUri: string;
+  sticker: boolean;
+  videoUri?: string;
+};
+
+type InstagramShareModule = {
+  isAvailable(action: InstagramEditor): Promise<boolean>;
+  save(imageUri: string): Promise<void>;
+  // A video means Reel. Stories take a background card or a standalone sticker.
+  open(appId: string, imageUri: string, sticker: boolean, videoUri: string | null): Promise<void>;
+};
+
+const native = requireOptionalNativeModule<InstagramShareModule>('BoardseshInstagramShare');
+const appId: unknown = Constants.expoConfig?.extra?.instagramAppId;
+const instagramAppId = typeof appId === 'string' && /^\d+$/.test(appId) ? appId : null;
+
+/** A pre-upgrade binary can still offer the existing Share and Copy link actions. */
+export function hasInstagramShareModule(): boolean {
+  return native != null;
+}
+
+export async function isInstagramAvailable(action: InstagramEditor): Promise<boolean> {
+  if (!native || !instagramAppId) {
+    return false;
+  }
+  try {
+    return await native.isAvailable(action);
+  } catch {
+    return false;
+  }
+}
+
+/** Resolves on editor launch or completed file save. Only Instagram knows whether a post was published. */
+export async function shareInstagramArtwork({ action, imageUri, sticker, videoUri }: InstagramArtwork): Promise<void> {
+  if (!native) {
+    throw new Error('Instagram sharing requires a newer native build');
+  }
+  if (action === 'save') {
+    // MediaStore allows adding our own files without a storage prompt since Android 10.
+    if (Platform.OS === 'android' && Platform.Version < 29) {
+      const status = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE);
+      if (status !== PermissionsAndroid.RESULTS.GRANTED) {
+        throw new Error('Photo save permission denied');
+      }
+    }
+    return native.save(imageUri);
+  }
+  if (!instagramAppId) {
+    throw new Error('Unavailable Instagram app ID');
+  }
+  if (action === 'story') {
+    return native.open(instagramAppId, imageUri, sticker, null);
+  }
+  if (!sticker || !videoUri) {
+    throw new Error('Reels require a video and sticker');
+  }
+  return native.open(instagramAppId, imageUri, sticker, videoUri);
+}

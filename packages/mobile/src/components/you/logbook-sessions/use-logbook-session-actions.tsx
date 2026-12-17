@@ -14,6 +14,7 @@ import { track } from '../../../lib/analytics';
 import { WEB_BASE_URL } from '../../../lib/env';
 import { useSessionDetail } from '../../../lib/graphql/hooks/use-session-detail';
 import { sessionDetailHref } from '../../../lib/routing/session-detail-href';
+import { useHighlightShare } from '../../../hooks/use-highlight-share';
 import { shareLink } from '../../../lib/share-link';
 import { buildSessionRecapOgImageUrl, prewarmShareCaches } from '../../../lib/share-prewarm';
 import { useQueueSessionId } from '../../../providers/queue-provider';
@@ -104,9 +105,19 @@ export function useLogbookSessionActions({ viewerIsOwner }: { viewerIsOwner: boo
   );
 
   const { showToast } = useToast();
+  const openHighlight = useHighlightShare();
   const shareSession = useCallback(
-    (sessionId: string) => {
+    async (sessionId: string, summary: LogbookParent['summary']) => {
       const url = `${WEB_BASE_URL}/session/${encodeURIComponent(sessionId)}`;
+      if (openHighlight && summary?.viewerCanShareArtwork && !summary.isLive) {
+        const outcome = await openHighlight({
+          target: { kind: 'session', id: sessionId, scope: summary.participantCount > 1 ? 'both' : 'personal' },
+          url,
+        });
+        if (outcome !== 'more') {
+          return;
+        }
+      }
       const ogImageUrl = buildSessionRecapOgImageUrl(sessionId);
       // Start the recap card's render without delaying the share sheet.
       if (ogImageUrl) {
@@ -121,7 +132,7 @@ export function useLogbookSessionActions({ viewerIsOwner }: { viewerIsOwner: boo
         () => showToast(tSession('detail.shareError'), 'error'),
       );
     },
-    [showToast, tSession],
+    [showToast, tSession, openHighlight],
   );
 
   const selectMenuAction = useCallback(
@@ -132,7 +143,7 @@ export function useLogbookSessionActions({ viewerIsOwner }: { viewerIsOwner: boo
         return;
       }
       if (kind === 'share') {
-        shareSession(sessionId);
+        void shareSession(sessionId, parent.summary);
         return;
       }
       setEditTarget({ sessionId, focusName: kind === 'rename' });

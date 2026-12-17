@@ -18,6 +18,7 @@
 // a screen that says so beats a route that 404s or a queue nobody can act on.
 // Keeping the gate in the screen also covers any future host of it.
 
+import { HighlightShareHost } from '../src/components/highlight-share/HighlightShareHost';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { HeaderLeadingButton } from '../src/components/HeaderActionButtons';
@@ -60,6 +61,7 @@ function ModerationRoute() {
           ),
         }}
       />
+      <HighlightShareHost />
       <ModerationFeedScreen
         highlightProposalUuid={params.proposalUuid}
         climbUuid={params.climbUuid}

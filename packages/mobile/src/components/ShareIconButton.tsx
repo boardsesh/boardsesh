@@ -1,3 +1,4 @@
+import type { HighlightTarget } from '../hooks/use-highlight-share';
 import type { ColorValue } from 'react-native';
 import { GlassIconButton } from './GlassIconButton';
 import { ChromeIconButton } from './ChromeIconButton';
@@ -6,6 +7,7 @@ import { useShareLinkAction } from '../hooks/use-share-link-action';
 
 type ShareIconButtonProps = {
   url: string;
+  highlight?: HighlightTarget;
   message: string;
   accessibilityLabel: string;
   /** Toast after the browser app copies the link because it has no share menu. */
@@ -31,6 +33,7 @@ type ShareIconButtonProps = {
  */
 export function ShareIconButton({
   url,
+  highlight,
   message,
   accessibilityLabel,
   copiedMessage,
@@ -44,6 +47,7 @@ export function ShareIconButton({
   const { systemColors } = useTheme();
   const handlePress = useShareLinkAction({
     url,
+    highlight,
     message,
     copiedMessage,
     errorMessage,

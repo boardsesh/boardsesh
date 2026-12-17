@@ -5509,6 +5509,31 @@ export type HoldStat = {
   totalUses: Scalars['Int']['output'];
 };
 
+export type InstagramArtworkInput = {
+  angle?: InputMaybe<Scalars['Int']['input']>;
+  boardType?: InputMaybe<Scalars['String']['input']>;
+  branded: Scalars['Boolean']['input'];
+  crew?: InputMaybe<Scalars['Boolean']['input']>;
+  gradeFormat: Scalars['String']['input'];
+  /** Climb, playlist, profile or completed session identifier. Monthly and yearly recaps always belong to the caller. */
+  id?: InputMaybe<Scalars['ID']['input']>;
+  kind: InstagramArtworkKind;
+  layoutId?: InputMaybe<Scalars['Int']['input']>;
+  mirrored?: InputMaybe<Scalars['Boolean']['input']>;
+  /** YYYY-MM or YYYY for the selected recap. */
+  period?: InputMaybe<Scalars['String']['input']>;
+  setIds?: InputMaybe<Scalars['String']['input']>;
+  sizeId?: InputMaybe<Scalars['Int']['input']>;
+  style: InstagramArtworkStyle;
+  timeZone?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type InstagramArtworkKind = 'climb' | 'month' | 'playlist' | 'profile' | 'session' | 'year';
+
+export type InstagramArtworkStyle =
+  /** Compact transparent climb overlay for beta footage. */
+  'beta' | 'card' | 'minimal' | 'visual';
+
 /** A scanned post whose climb name matched multiple climbs — the user picks one. */
 export type InstagramBetaAmbiguous = {
   __typename?: 'InstagramBetaAmbiguous';
@@ -5983,6 +6008,8 @@ export type LogbookSession = {
   upvotes: Scalars['Int']['output'];
   /** True when the viewer created the session (inferred sessions belong to their climber): the same rule updateSession applies. */
   viewerCanEdit: Scalars['Boolean']['output'];
+  /** The logbook owner is a current member of this completed session. */
+  viewerCanShareArtwork: Scalars['Boolean']['output'];
   /** Each counted tick's wall as its row reads it (boardDisplayName, else the climb's layout name), deduplicated. No angle. */
   wallLabels: Array<Scalars['String']['output']>;
 };
@@ -6186,6 +6213,8 @@ export type Mutation = {
    * when the gym already has the maximum number of kiosks.
    */
   createGymKiosk: GymKiosk;
+  /** Creates a private PNG data URL for the current viewer, or null if unavailable. */
+  createInstagramArtwork?: Maybe<Scalars['String']['output']>;
   /**
    * Mint a short-lived, single-use handoff code for starting the provider's
    * browser OAuth flow (GET /integrations/:provider/start?handoff=...). Keeps
@@ -7202,6 +7231,11 @@ export type MutationCreateGymArgs = {
 /** Root mutation type for all write operations. */
 export type MutationCreateGymKioskArgs = {
   input: CreateGymKioskInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationCreateInstagramArtworkArgs = {
+  input: InstagramArtworkInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -13167,6 +13201,8 @@ export type Session = {
   users: Array<SessionUser>;
 };
 
+export type SessionArtworkScope = 'both' | 'crew' | 'personal';
+
 /**
  * Event when the session's stored boardPath changes — today carries angle
  * changes from any participant's angle selector. Recipients update their
@@ -13208,6 +13244,8 @@ export type SessionConnectionState = 'CONNECTED' | 'RECONNECTING';
 /** Full detail for a single session, including all ticks. */
 export type SessionDetail = {
   __typename?: 'SessionDetail';
+  /** Which completed session results this viewer can export. Null for live sessions and nonparticipants. */
+  artworkScope?: Maybe<SessionArtworkScope>;
   boardTypes: Array<Scalars['String']['output']>;
   commentCount: Scalars['Int']['output'];
   downvotes: Scalars['Int']['output'];
@@ -17016,6 +17054,9 @@ export type ResolversTypes = ResolversObject<{
   HoldOutlineOverride: ResolverTypeWrapper<HoldOutlineOverride>;
   HoldStat: ResolverTypeWrapper<HoldStat>;
   ID: ResolverTypeWrapper<Scalars['ID']['output']>;
+  InstagramArtworkInput: InstagramArtworkInput;
+  InstagramArtworkKind: InstagramArtworkKind;
+  InstagramArtworkStyle: InstagramArtworkStyle;
   InstagramBetaAmbiguous: ResolverTypeWrapper<InstagramBetaAmbiguous>;
   InstagramBetaCandidate: ResolverTypeWrapper<InstagramBetaCandidate>;
   InstagramBetaMatch: ResolverTypeWrapper<InstagramBetaMatch>;
@@ -17257,6 +17298,7 @@ export type ResolversTypes = ResolversObject<{
   SendDeviceLogsResponse: ResolverTypeWrapper<SendDeviceLogsResponse>;
   SerialBoardRequestCard: ResolverTypeWrapper<SerialBoardRequestCard>;
   Session: ResolverTypeWrapper<Session>;
+  SessionArtworkScope: SessionArtworkScope;
   SessionBoardPathChanged: ResolverTypeWrapper<SessionBoardPathChanged>;
   SessionBoardSerialChanged: ResolverTypeWrapper<SessionBoardSerialChanged>;
   SessionCardFormat: SessionCardFormat;
@@ -17762,6 +17804,7 @@ export type ResolversParentTypes = ResolversObject<{
   HoldOutlineOverride: HoldOutlineOverride;
   HoldStat: HoldStat;
   ID: Scalars['ID']['output'];
+  InstagramArtworkInput: InstagramArtworkInput;
   InstagramBetaAmbiguous: InstagramBetaAmbiguous;
   InstagramBetaCandidate: InstagramBetaCandidate;
   InstagramBetaMatch: InstagramBetaMatch;
@@ -21378,6 +21421,7 @@ export type LogbookSessionResolvers<
   totalSends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   upvotes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   viewerCanEdit?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  viewerCanShareArtwork?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   wallLabels?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -21572,6 +21616,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationCreateGymKioskArgs, 'input'>
+  >;
+  createInstagramArtwork?: Resolver<
+    Maybe<ResolversTypes['String']>,
+    ParentType,
+    ContextType,
+    RequireFields<MutationCreateInstagramArtworkArgs, 'input'>
   >;
   createIntegrationOAuthHandoff?: Resolver<
     ResolversTypes['String'],
@@ -25351,6 +25401,7 @@ export type SessionDetailResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['SessionDetail'] = ResolversParentTypes['SessionDetail'],
 > = ResolversObject<{
+  artworkScope?: Resolver<Maybe<ResolversTypes['SessionArtworkScope']>, ParentType, ContextType>;
   boardTypes?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   commentCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   downvotes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
