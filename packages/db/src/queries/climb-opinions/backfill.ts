@@ -31,9 +31,10 @@ export type BackfillOptions = {
 // eligible. A native decision takes precedence over a provider on a tie.
 // Kilter's separate rating can exist without a tick. Do not re-date the copy
 // its importer wrote to a linked tick as if the user voted a second time.
-// A connected logbook can claim a CSV tick carrying the catalogue grade.
-// Require the exact logbook-generated UUID (uuid-ossp from migration 0060),
-// since only newly created connected ticks imported a personal grade.
+// A connected logbook can claim an existing tick without changing its
+// values or UUID. Native v4 ticks retain their exact time and personal grade.
+// Both importers generate v5 IDs. Only the connected ID proves a personal
+// grade, since the CSV importer stored the catalogue grade on the tick.
 // The persistent cutoff excludes prefills from repeats after the first run.
 function candidates(userIds: SQL): SQL {
   return sql`
@@ -44,10 +45,21 @@ function candidates(userIds: SQL): SQL {
           AND table_name = ${CLIMB_OPINION_BASELINE.tableName}
       ), now() AT TIME ZONE 'UTC') AS date
     ),
+    eligible_ticks AS (
+      SELECT t.*, CASE WHEN t.origin = 'moonboard_import' AND t.board_type = 'moonboard'
+          AND t.uuid ~* '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+          AND EXISTS (SELECT 1 FROM moonboard_logbook_entries m WHERE m.tick_uuid = t.uuid AND m.user_id = t.user_id)
+        THEN 'native' ELSE t.origin::text END AS opinion_origin
+      FROM boardsesh_ticks AS t
+      WHERE t.user_id IN (${userIds}) AND t.kilter_detached_at IS NULL
+        AND (t.quality IS NOT NULL OR t.difficulty IS NOT NULL)
+        AND t.created_at <= (SELECT date FROM cutoff)
+        AND t.updated_at <= (SELECT date FROM cutoff)
+    ),
     history AS (
       SELECT t.user_id, t.board_type, COALESCE(a.canonical_uuid, t.climb_uuid) AS climb_uuid, t.angle,
         t.quality AS rating,
-        CASE WHEN t.origin = 'moonboard_import' AND NOT EXISTS (
+        CASE WHEN t.opinion_origin = 'moonboard_import' AND NOT EXISTS (
                SELECT 1 FROM moonboard_logbook_entries m WHERE m.tick_uuid = t.uuid AND m.user_id = t.user_id
                  AND t.uuid = uuid_generate_v5(uuid_ns_url(), array_to_json(
                    ARRAY['moonboard-logbook', m.user_id, m.account_id, m.entry_id]
@@ -56,39 +68,40 @@ function candidates(userIds: SQL): SQL {
              WHEN t.status IN ('flash', 'send') AND t.kilter_id IS NOT NULL AND t.difficulty = r.difficulty_grade_id
                   AND (t.origin = 'kilter_pull' OR (t.kilter_synced_at IS NOT NULL AND t.updated_at <= t.kilter_synced_at))
              THEN NULL ELSE t.difficulty END AS difficulty,
-        t.status::text AS status, t.board_id, t.origin::text AS origin,
-        (CASE WHEN t.origin = 'moonboard_import' THEN date_trunc('day', t.climbed_at)
-              ELSE t.climbed_at END) AT TIME ZONE 'UTC' AS decided_at, t.uuid
-      FROM boardsesh_ticks AS t
+        t.status::text AS status, t.board_id, t.opinion_origin AS origin,
+        (CASE WHEN t.opinion_origin = 'moonboard_import' THEN date_trunc('day', t.climbed_at)
+              ELSE t.climbed_at END) AT TIME ZONE 'UTC' AS decided_at, t.uuid, NULL::text AS provider_id
+      FROM eligible_ticks AS t
       LEFT JOIN board_climb_aliases AS a ON a.board_type = t.board_type AND a.alias_uuid = t.climb_uuid
       LEFT JOIN board_climb_ratings AS r
         ON r.user_id = t.user_id AND r.board_type = t.board_type
         AND r.climb_uuid = COALESCE(a.canonical_uuid, t.climb_uuid) AND r.angle = t.angle
-      WHERE t.user_id IN (${userIds}) AND t.kilter_detached_at IS NULL
-        AND (t.quality IS NOT NULL OR t.difficulty IS NOT NULL)
-        AND t.created_at <= (SELECT date FROM cutoff)
-        AND t.updated_at <= (SELECT date FROM cutoff)
       UNION ALL
       SELECT user_id, board_climb_ratings.board_type, COALESCE(a.canonical_uuid, climb_uuid), angle,
         CASE WHEN rating_updated_at IS NULL THEN rating END,
         CASE WHEN difficulty_updated_at IS NULL THEN difficulty_grade_id END,
-        NULL, NULL, 'kilter_pull', created_at AT TIME ZONE 'UTC', kilter_id
+        NULL, NULL, 'kilter_pull', created_at AT TIME ZONE 'UTC', kilter_id, kilter_id
       FROM board_climb_ratings
       LEFT JOIN board_climb_aliases AS a ON a.board_type = board_climb_ratings.board_type AND a.alias_uuid = climb_uuid
       WHERE user_id IN (${userIds}) AND ${hasLegacySourceTime}
         AND created_at <= (SELECT date FROM cutoff)
     ),
+    verified AS (
+      SELECT * FROM history WHERE decided_at <= (SELECT date FROM cutoff) AT TIME ZONE 'UTC'
+    ),
     stars AS (
       SELECT DISTINCT ON (user_id, board_type, climb_uuid, angle)
-        user_id, board_type, climb_uuid, angle, rating, origin AS rating_origin, decided_at AS rating_updated_at
-      FROM history WHERE rating BETWEEN 1 AND 5
+        user_id, board_type, climb_uuid, angle, rating, origin AS rating_origin, decided_at AS rating_updated_at,
+        provider_id AS rating_kilter_id
+      FROM verified WHERE rating BETWEEN 1 AND 5
       ORDER BY user_id, board_type, climb_uuid, angle, decided_at DESC, (origin = 'native') DESC, uuid DESC
     ),
     grades AS (
       SELECT DISTINCT ON (user_id, board_type, climb_uuid, angle)
         user_id, board_type, climb_uuid, angle, difficulty, origin AS difficulty_origin,
-        decided_at AS difficulty_updated_at, status AS difficulty_status, board_id AS difficulty_board_id
-      FROM history WHERE difficulty IN (${validDifficulties})
+        decided_at AS difficulty_updated_at, status AS difficulty_status, board_id AS difficulty_board_id,
+        provider_id AS difficulty_kilter_id
+      FROM verified WHERE difficulty IN (${validDifficulties})
       ORDER BY user_id, board_type, climb_uuid, angle, decided_at DESC, (origin = 'native') DESC, uuid DESC
     ),
     candidates AS (
@@ -111,10 +124,12 @@ function batchStatement(accounts: string[], apply: boolean): SQL {
   const changed = apply
     ? sql`INSERT INTO board_climb_ratings (
           user_id, board_type, climb_uuid, angle, rating, rating_origin, rating_updated_at,
-          difficulty, difficulty_origin, difficulty_updated_at, difficulty_status, difficulty_board_id
+          difficulty, difficulty_origin, difficulty_updated_at, difficulty_status, difficulty_board_id,
+          rating_kilter_id, difficulty_kilter_id
         )
         SELECT user_id, board_type, climb_uuid, angle, rating, rating_origin, rating_updated_at,
-          difficulty, difficulty_origin, difficulty_updated_at, difficulty_status, difficulty_board_id
+          difficulty, difficulty_origin, difficulty_updated_at, difficulty_status, difficulty_board_id,
+          rating_kilter_id, difficulty_kilter_id
         FROM candidates WHERE true
         ON CONFLICT (board_type, climb_uuid, angle, user_id) DO UPDATE
         SET ${sql.join(assignments, sql`, `)} WHERE ${setWhere} RETURNING 1`

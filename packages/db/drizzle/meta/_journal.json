@@ -2647,6 +2647,20 @@
       "when": 1797374060248,
       "tag": "0377_opinion_sync_cursor",
       "breakpoints": true
+    },
+    {
+      "idx": 378,
+      "version": "7",
+      "when": 1797374154445,
+      "tag": "0378_kilter_opinion_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 379,
+      "version": "7",
+      "when": 1797374171585,
+      "tag": "0379_kilter_opinion_lookups",
+      "breakpoints": true
     }
   ]
 }

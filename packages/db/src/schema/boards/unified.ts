@@ -643,8 +643,10 @@ export const boardClimbRatings = pgTable(
     // Capture each source independently so editing stars cannot re-date a grade.
     ratingUpdatedAt: timestamp('rating_updated_at', { withTimezone: true }),
     ratingOrigin: text('rating_origin'),
+    ratingKilterId: text('rating_kilter_id'),
     difficultyUpdatedAt: timestamp('difficulty_updated_at', { withTimezone: true }),
     difficultyOrigin: text('difficulty_origin'),
+    difficultyKilterId: text('difficulty_kilter_id'),
     difficultyStatus: text('difficulty_status'),
     difficultyBoardId: bigint('difficulty_board_id', { mode: 'number' }),
     // Raw provider ID, including placeholders and unmapped future grades.
@@ -652,25 +654,18 @@ export const boardClimbRatings = pgTable(
     comment: text('comment').default(''),
     weight: doublePrecision('weight'),
     kilterId: text('kilter_id'),
+    // The link can change suppliers without changing the row's original creation date.
+    kilterCreatedAt: timestamp('kilter_created_at', { withTimezone: true }),
+    // Even undated provider metadata has already gone through the live writer.
+    kilterSourceChecked: boolean('kilter_source_checked').notNull().default(false),
     auroraId: text('aurora_id'),
-    // Stamped when Kilter sends a REMOVE (soft-detach): the upstream rating was
-    // deleted. Mirrors boardsesh_ticks.kilter_detached_at (schema/app/ascents.ts)
-    // — the detach clears kilter_id, which alone makes the row indistinguishable
-    // from a rating Boardsesh authored and never pushed, so push-back would
-    // re-create it upstream once the POST is wired. It also stops the row from
-    // feeding the `effectiveQuality` fallback in the ascents feeds, because
-    // Kilter never sends another PUT for a rating it has already deleted.
-    // Cleared when a later PUT re-links the same climb_rating_uuid
-    // (REMOVE-then-PUT snapshot redelivery).
-    // NOTE: this table stores timestamps in Date mode (see createdAt/updatedAt);
-    // boardsesh_ticks uses string mode. Writers must hand drizzle a Date here.
+    // A row can merge independent suppliers for stars and grade. A REMOVE
+    // clears the affected value and origin, retaining its supplier and clock
+    // for an exact PUT replay. Only losing the final link marks the whole row
+    // detached, excluding it from push-back and historical rating fallbacks.
     kilterDetachedAt: timestamp('kilter_detached_at'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
-    // No `ON UPDATE` trigger — matches the project-wide convention (see
-    // boardsesh_ticks, playlists, etc.). Every writer is responsible for
-    // explicitly setting `updatedAt: new Date()` in its UPDATE/upsert
-    // SET clause. Drift here is a real risk; centralising it via a
-    // trigger is a follow-up that affects every table at once.
+    // Writers must stamp updated_at themselves for incremental offline pulls.
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
   (table) => ({
@@ -682,11 +677,13 @@ export const boardClimbRatings = pgTable(
     ),
     // Account-scoped offline pulls page by (updated_at, id), including withdrawals.
     syncCursorIdx: index('board_climb_ratings_sync_cursor_idx').on(table.userId, table.updatedAt, table.id),
-    // Surrogate-key unique indexes scoped to rows that actually carry
-    // the surrogate (WHERE … IS NOT NULL). Without the partial
-    // predicate the unique constraint only kicks in by accident of
-    // Postgres' "NULLs are distinct" behaviour — relying on that
-    // misleads readers and breaks if we ever tighten the schema.
+    // Split records can move independently of the main provider link.
+    ratingSourceIdx: index('board_climb_ratings_star_source_idx')
+      .on(table.ratingKilterId)
+      .where(sql`${table.ratingKilterId} IS NOT NULL`),
+    gradeSourceIdx: index('board_climb_ratings_grade_source_idx')
+      .on(table.difficultyKilterId)
+      .where(sql`${table.difficultyKilterId} IS NOT NULL`),
     kilterIdUnique: uniqueIndex('board_climb_ratings_kilter_id_unique')
       .on(table.kilterId)
       .where(sql`${table.kilterId} IS NOT NULL`),

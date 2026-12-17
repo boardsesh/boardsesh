@@ -737,26 +737,26 @@ export const schemaSQL = `
     "difficulty" integer,
     "rating_updated_at" timestamptz,
     "rating_origin" text,
+    "rating_kilter_id" text,
     "difficulty_updated_at" timestamptz,
     "difficulty_origin" text,
+    "difficulty_kilter_id" text,
     "difficulty_status" text,
     "difficulty_board_id" bigint,
     "difficulty_grade_id" integer,
     "comment" text DEFAULT '',
     "weight" double precision,
     "kilter_id" text,
+    "kilter_created_at" timestamptz, "kilter_source_checked" BOOLEAN NOT NULL DEFAULT false,
     "aurora_id" text,
-    -- Upstream-deleted marker (kilter-sync REMOVE soft-detach). Read paths
-    -- exclude a stamped row from the effectiveQuality fallback.
     "kilter_detached_at" timestamp,
     "created_at" timestamp DEFAULT now() NOT NULL,
     "updated_at" timestamp DEFAULT now() NOT NULL,
     CONSTRAINT "board_climb_ratings_rating_range" CHECK ("rating" IS NULL OR ("rating" >= 1 AND "rating" <= 5))
   );
   CREATE UNIQUE INDEX IF NOT EXISTS "board_climb_ratings_user_climb_angle_idx" ON "board_climb_ratings" ("board_type", "climb_uuid", "angle", "user_id");
-  -- The two surrogate uniques are PARTIAL (NOT NULL only) so a Boardsesh-originated
-  -- rating can sit unsynced without colliding with every other unsynced row. They are
-  -- GLOBAL, not user-scoped: one climb_rating_uuid lives on at most one row table-wide.
+  -- Surrogate uniqueness is global for linked rows only. One provider ID
+  -- belongs to at most one row across all users.
   -- kilter-sync's ratings upsert can only name ONE conflict target, so it has to make
   -- these unreachable before the statement runs (see applyClimbRatings). Leaving them
   -- out of this test schema is what let a duplicate-key regression reach production and
