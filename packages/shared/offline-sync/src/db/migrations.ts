@@ -37,7 +37,7 @@ import {
 } from './schema';
 import { applyBusyTimeout } from './pragmas';
 import { requeueTransportDeadLetters, setDeadLetterRecoveryNotice } from '../mutation-queue/dead-letter-recovery';
-import { ensureMutationQueueDependencies } from '../mutation-queue/schema';
+import { ensureMutationQueueDependencies, TICK_FAILURE_TRIGGERS } from '../mutation-queue/schema';
 import type { OfflineDatabase, SqlExecutor } from '../database';
 import { ensureOfflineWriteDeliveryJournal } from '../mutation-queue/delivery-journal';
 import { LOCAL_OPINION_VIEWS } from './local-opinion-views';
@@ -475,6 +475,7 @@ export async function runMigrations(db: OfflineDatabase): Promise<SchemaCompatib
       DELETE FROM board_climb_ratings;
       DELETE FROM sync_meta WHERE key IN ('checkpoint:board_climb_ratings', 'checkpoint:climb-opinions-mode');
     END;
+  ${TICK_FAILURE_TRIGGERS}
   ${LOCAL_OPINION_VIEWS}`);
   return classifySchemaVersion(LATEST_SCHEMA_VERSION);
 }

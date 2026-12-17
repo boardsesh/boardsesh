@@ -25,10 +25,11 @@ export type LocalTickRow = {
 };
 
 export function currentOpinionForTick(row: LocalTickRow, boardType: string): LogbookEntry['currentOpinion'] {
-  if (
-    row.opinion_mode === 'off' ||
-    (row.opinion_mode !== 'read' && !row.rating_updated_at && !row.difficulty_updated_at)
-  ) {
+  // Explicit null clears an earlier cached opinion on a reads-off rollback.
+  if (row.opinion_mode === 'off') {
+    return null;
+  }
+  if (row.opinion_mode !== 'read' && !row.rating_updated_at && !row.difficulty_updated_at) {
     return undefined;
   }
   return {

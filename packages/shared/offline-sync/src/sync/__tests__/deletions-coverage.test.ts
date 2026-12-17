@@ -125,7 +125,9 @@ describe('resetUserDataForLostCoverage', () => {
     }
     expect(seededRows).toBeGreaterThan(0);
 
+    await db.execAsync("INSERT OR REPLACE INTO sync_meta (key,value) VALUES ('checkpoint:climb-opinions-mode','read')");
     const { rowsCleared } = await resetUserDataForLostCoverage(db, NOW);
+    expect(await readMeta(db, 'checkpoint:climb-opinions-mode')).toBeNull();
 
     expect(rowsCleared).toBe(seededRows);
     for (const tableName of USER_DATA_TABLES) {
