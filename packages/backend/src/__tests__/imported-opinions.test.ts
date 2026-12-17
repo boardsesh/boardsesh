@@ -435,6 +435,48 @@ describe('connected opinions', () => {
     });
     expect(await apply()).toEqual([]);
   });
+  it.each(['json_import', 'aurora_pull'] as const)(
+    'accepts a correction by the same %s tick at its original climb date',
+    async (origin) => {
+      const uuid = 'opinion-corrected';
+      const climbedAt = '2025-01-02T06:00:00Z';
+      await db
+        .insert(boardseshTicks)
+        .values({ ...key, uuid, auroraId: uuid, climbedAt, status: 'attempt', origin, quality: 3, difficulty: 17 });
+      await syncImportedTickOpinions(db, key.userId, key.boardType, origin, [uuid]);
+      await upsertClimbOpinion(db, { ...key, difficulty: null, decidedAt: new Date(climbedAt) });
+      await db.update(boardseshTicks).set({ quality: 4, difficulty: 22 }).where(eq(boardseshTicks.uuid, uuid));
+      const pull = () => syncImportedTickOpinions(db, key.userId, key.boardType, 'aurora_pull', [uuid]);
+      expect(await pull()).toHaveLength(1);
+      expect(await current()).toMatchObject({
+        rating: 4,
+        ratingOrigin: origin,
+        difficulty: null,
+        difficultyOrigin: 'native',
+      });
+      expect(await pull()).toEqual([]);
+    },
+  );
+  it('keeps the per-field timestamp tie winner when a provider replays only the other log', async () => {
+    const tick = {
+      ...key,
+      climbedAt: '2025-01-02T06:00:00Z',
+      status: 'attempt' as const,
+      origin: 'aurora_pull' as const,
+    };
+    await db.insert(boardseshTicks).values([
+      { ...tick, uuid: 'same-a', auroraId: 'same-a', quality: 2, difficulty: 17 },
+      { ...tick, uuid: 'same-z', auroraId: 'same-z', quality: 5, difficulty: null },
+    ]);
+    const pull = (...ids: string[]) => syncImportedTickOpinions(db, key.userId, key.boardType, 'aurora_pull', ids);
+    await pull('same-z', 'same-a');
+    expect(await current()).toMatchObject({ rating: 5, difficulty: 17 });
+    expect(await pull('same-a')).toEqual([]);
+    await db.update(boardseshTicks).set({ quality: 3, difficulty: 20 }).where(eq(boardseshTicks.uuid, 'same-a'));
+    await pull('same-a');
+    expect(await current()).toMatchObject({ rating: 5, difficulty: 20 });
+    expect(await pull('same-z')).toEqual([]);
+  });
   it('keeps MoonBoard CSV catalogue grades out of personal votes', async () => {
     const uuid = 'moonboard-opinion';
     await db.insert(boardseshTicks).values({

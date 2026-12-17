@@ -1,13 +1,20 @@
-import { gt, sql, type SQL } from 'drizzle-orm';
+import { setTimeout as pause } from 'node:timers/promises';
+import { and, eq, gt, sql, type SQL } from 'drizzle-orm';
 import type { JobDatabase } from '../../jobs/types';
 import { users } from '../../schema/auth/users';
-import { boardClimbRatings } from '../../schema/boards/unified';
-import { CLIMB_OPINION_BASELINE, climbOpinionWritesEnabled, protectGradeBaseline } from '../climb-opinion-rollout';
+import { boardseshTicks } from '../../schema/app/ascents';
+import { boardClimbRatings, boardSharedSyncs } from '../../schema/boards/unified';
+import {
+  CLIMB_OPINION_BASELINE,
+  climbOpinionWritesEnabled,
+  gradeBaselineProtected,
+  RolloutError,
+} from '../climb-opinion-rollout';
 import { acquireUserTickMutationLock } from '../ticks/user-tick-mutation-lock';
 import { conflictSetEntries } from '../util/conflict-guard';
 import { rowsOf } from '../util/rows';
 import { climbOpinionConflict } from './index';
-import { validDifficulties, hasLegacySourceTime } from './legacy';
+import { validDifficulties, hasLegacySourceTime, hasLegacyMoonRating } from './legacy';
 
 export type BackfillCounts = {
   accounts: number;
@@ -17,11 +24,15 @@ export type BackfillCounts = {
   projectedStars: number;
   projectedGrades: number;
   changes: number;
+  excludedUpdates: number;
+  excludedCatalogueGrades: number;
+  excludedKilterCopies: number;
 };
 
 export type BackfillOptions = {
   apply: boolean;
   batchSize?: number;
+  pauseMs?: number;
   afterUserId?: string;
   /** Called only after the batch commits. The cursor is private, never print it. */
   checkpoint?: (lastUserId: string, counts: BackfillCounts) => void;
@@ -39,34 +50,40 @@ export type BackfillOptions = {
 function candidates(userIds: SQL): SQL {
   return sql`
     cutoff AS (
-      SELECT COALESCE((
-        SELECT last_synchronized_at::timestamptz AT TIME ZONE 'UTC' FROM board_shared_syncs
-        WHERE board_type = ${CLIMB_OPINION_BASELINE.boardType}
-          AND table_name = ${CLIMB_OPINION_BASELINE.tableName}
-      ), now() AT TIME ZONE 'UTC') AS date
+      SELECT COALESCE(last_synchronized_at::timestamptz, now()) AT TIME ZONE 'UTC' AS date,
+        metadata->>'throughUser' AS through_user, metadata->>'historyLoaded' = 'true' AS loaded
+      FROM (SELECT 1) AS singleton
+      LEFT JOIN board_shared_syncs ON board_type = ${CLIMB_OPINION_BASELINE.boardType}
+        AND table_name = ${CLIMB_OPINION_BASELINE.tableName}
+    ),
+    -- An inferred-session or note edit advances updated_at even though no vote
+    -- changed. Only filter such rows once this account was actually processed.
+    rated_ticks AS (
+      SELECT t.*, (t.updated_at > c.date AND (c.loaded OR t.user_id <= c.through_user)) IS TRUE AS skip_update
+      FROM boardsesh_ticks AS t CROSS JOIN cutoff c
+      WHERE t.user_id IN (${userIds}) AND t.kilter_detached_at IS NULL
+        AND (t.quality IS NOT NULL OR t.difficulty IS NOT NULL) AND t.created_at <= c.date
     ),
     eligible_ticks AS (
       SELECT t.*, CASE WHEN t.origin = 'moonboard_import' AND t.board_type = 'moonboard'
           AND t.uuid ~* '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
           AND EXISTS (SELECT 1 FROM moonboard_logbook_entries m WHERE m.tick_uuid = t.uuid AND m.user_id = t.user_id)
         THEN 'native' ELSE t.origin::text END AS opinion_origin
-      FROM boardsesh_ticks AS t
-      WHERE t.user_id IN (${userIds}) AND t.kilter_detached_at IS NULL
-        AND (t.quality IS NOT NULL OR t.difficulty IS NOT NULL)
-        AND t.created_at <= (SELECT date FROM cutoff)
-        AND t.updated_at <= (SELECT date FROM cutoff)
+      FROM rated_ticks AS t WHERE NOT skip_update
     ),
-    history AS (
+    tick_history AS (
       SELECT t.user_id, t.board_type, COALESCE(a.canonical_uuid, t.climb_uuid) AS climb_uuid, t.angle,
-        t.quality AS rating,
+        t.quality AS rating, t.difficulty AS raw_grade,
         CASE WHEN t.opinion_origin = 'moonboard_import' AND NOT EXISTS (
                SELECT 1 FROM moonboard_logbook_entries m WHERE m.tick_uuid = t.uuid AND m.user_id = t.user_id
                  AND t.uuid = uuid_generate_v5(uuid_ns_url(), array_to_json(
                    ARRAY['moonboard-logbook', m.user_id, m.account_id, m.entry_id]
                  )::text)::text
              ) THEN NULL
+             -- Session and note edits also advance updated_at. A later touch
+             -- cannot prove a new decision matching the synced provider grade.
              WHEN t.status IN ('flash', 'send') AND t.kilter_id IS NOT NULL AND t.difficulty = r.difficulty_grade_id
-                  AND (t.origin = 'kilter_pull' OR (t.kilter_synced_at IS NOT NULL AND t.updated_at <= t.kilter_synced_at))
+                  AND (t.origin = 'kilter_pull' OR t.kilter_synced_at IS NOT NULL)
              THEN NULL ELSE t.difficulty END AS difficulty,
         t.status::text AS status, t.board_id, t.opinion_origin AS origin,
         (CASE WHEN t.opinion_origin = 'moonboard_import' THEN date_trunc('day', t.climbed_at)
@@ -76,6 +93,18 @@ function candidates(userIds: SQL): SQL {
       LEFT JOIN board_climb_ratings AS r
         ON r.user_id = t.user_id AND r.board_type = t.board_type
         AND r.climb_uuid = COALESCE(a.canonical_uuid, t.climb_uuid) AND r.angle = t.angle
+    ),
+    history AS (
+      SELECT user_id, board_type, climb_uuid, angle, rating, difficulty, status, board_id, origin, decided_at, uuid, provider_id
+      FROM tick_history
+      UNION ALL
+      SELECT user_id, board_climb_ratings.board_type, COALESCE(a.canonical_uuid, climb_uuid), angle,
+        rating, NULL, NULL, NULL, 'moonboard_import', date_trunc('day', created_at) AT TIME ZONE 'UTC', climb_uuid, NULL
+      FROM board_climb_ratings
+      LEFT JOIN board_climb_aliases AS a ON a.board_type = board_climb_ratings.board_type AND a.alias_uuid = climb_uuid
+      -- Legacy created_at is the source day at neutral noon, not ingestion
+      -- time. Apply the cutoff only to the normalized date in verified.
+      WHERE user_id IN (${userIds}) AND ${hasLegacyMoonRating}
       UNION ALL
       SELECT user_id, board_climb_ratings.board_type, COALESCE(a.canonical_uuid, climb_uuid), angle,
         CASE WHEN rating_updated_at IS NULL THEN rating END,
@@ -147,12 +176,83 @@ function batchStatement(accounts: string[], apply: boolean): SQL {
     changes AS (${changed})
     SELECT COUNT(*)::int AS keys, COUNT(stars)::int AS "historicalStars", COUNT(grade)::int AS "historicalGrades",
       COUNT(next_stars)::int AS "projectedStars", COUNT(next_grade)::int AS "projectedGrades",
+      (SELECT COUNT(*)::int FROM rated_ticks WHERE skip_update) AS "excludedUpdates",
+      (SELECT COUNT(*)::int FROM tick_history WHERE raw_grade IS NOT NULL AND difficulty IS NULL
+        AND origin = 'moonboard_import') AS "excludedCatalogueGrades",
+      (SELECT COUNT(*)::int FROM tick_history WHERE raw_grade IS NOT NULL AND difficulty IS NULL
+        AND origin <> 'moonboard_import') AS "excludedKilterCopies",
       (SELECT COUNT(*)::int FROM changes) AS changes
     FROM projection`;
 }
 
+const baseline = and(
+  eq(boardSharedSyncs.boardType, CLIMB_OPINION_BASELINE.boardType),
+  eq(boardSharedSyncs.tableName, CLIMB_OPINION_BASELINE.tableName),
+);
+
+async function limitBatch(tx: JobDatabase) {
+  await tx.execute(sql`SET LOCAL statement_timeout = '5s'`);
+  await tx.execute(sql`SET LOCAL lock_timeout = '1s'`);
+}
+
+// Count only enough indexed rows to split a page. Never hold tick locks
+// during planning. One oversized account is a batch of its own.
+async function planPage(db: JobDatabase, after: string | undefined, batchSize: number) {
+  const budget = 200;
+  const page = await db.transaction(async (tx) => {
+    await limitBatch(tx);
+    return tx
+      .select({
+        id: users.id,
+        ticks: sql<number>`(SELECT count(*)::int FROM (
+      SELECT 1 FROM ${boardseshTicks} WHERE boardsesh_ticks.user_id = users.id LIMIT ${budget + 1}
+    ) bounded)`,
+      })
+      .from(users)
+      .where(after === undefined ? undefined : gt(users.id, after))
+      .orderBy(users.id)
+      .limit(batchSize);
+  });
+  const batches: string[][] = [];
+  let running = 0;
+  for (const { id, ticks } of page) {
+    if (!batches.length || running + ticks > budget) {
+      batches.push([]);
+      running = 0;
+    }
+    batches[batches.length - 1].push(id);
+    running += ticks;
+  }
+  return batches;
+}
+
+// Advance in the same commit as the votes. The private file can lag a commit,
+// but cannot skip an unprocessed account or make an edited tick eligible again.
+async function advanceHistory(tx: JobDatabase, throughUser?: string) {
+  await tx
+    .update(boardSharedSyncs)
+    .set({
+      metadata:
+        throughUser === undefined
+          ? sql`(coalesce(metadata, '{}'::jsonb) - 'throughUser') || '{"historyLoaded":true}'::jsonb`
+          : sql`coalesce(metadata, '{}'::jsonb) || jsonb_build_object('throughUser', ${throughUser}::text)`,
+    })
+    .where(
+      and(
+        baseline,
+        sql`metadata->>'historyLoaded' IS DISTINCT FROM 'true'`,
+        throughUser === undefined
+          ? undefined
+          : sql`(metadata->>'throughUser' IS NULL OR metadata->>'throughUser' < ${throughUser})`,
+      ),
+    );
+}
+
 export async function backfillClimbOpinions(db: JobDatabase, options: BackfillOptions): Promise<BackfillCounts> {
-  const { apply, batchSize = 25, checkpoint } = options;
+  const { apply, batchSize = 25, checkpoint, pauseMs = 0 } = options;
+  if (!Number.isSafeInteger(pauseMs) || pauseMs < 0 || pauseMs > 60000) {
+    throw new RolloutError('Choose a --pause-ms between 0 and 60000.');
+  }
   if (!Number.isSafeInteger(batchSize) || batchSize < 1 || batchSize > 100) {
     throw new Error('Batch size must be an integer from 1 to 100.');
   }
@@ -160,9 +260,23 @@ export async function backfillClimbOpinions(db: JobDatabase, options: BackfillOp
     if (!climbOpinionWritesEnabled()) {
       throw new Error('Deploy and enable all opinion writers before applying.');
     }
-    // Persist the publication fence once, before reading any users. A partial
-    // run or a rollback of public reads must not unfreeze the old model.
-    await protectGradeBaseline(db);
+    if (!(await gradeBaselineProtected(db))) {
+      throw new RolloutError('Run --prepare before enabling writers and applying history.');
+    }
+    if (options.afterUserId !== undefined) {
+      const [safe] = await db
+        .select({ id: boardSharedSyncs.tableName })
+        .from(boardSharedSyncs)
+        .where(
+          and(
+            baseline,
+            sql`(metadata->>'historyLoaded' = 'true' OR metadata->>'throughUser' >= ${options.afterUserId})`,
+          ),
+        );
+      if (!safe) {
+        throw new RolloutError('Checkpoint ahead of committed history. Restart without --resume.');
+      }
+    }
   }
   let after = options.afterUserId;
   const counts: BackfillCounts = {
@@ -173,39 +287,55 @@ export async function backfillClimbOpinions(db: JobDatabase, options: BackfillOp
     projectedStars: 0,
     projectedGrades: 0,
     changes: 0,
+    excludedUpdates: 0,
+    excludedCatalogueGrades: 0,
+    excludedKilterCopies: 0,
   };
   for (;;) {
-    const page = await db
-      .select({ id: users.id })
-      .from(users)
-      .where(after === undefined ? undefined : gt(users.id, after))
-      .orderBy(users.id)
-      .limit(batchSize);
-    if (!page.length) {
+    const batches = await planPage(db, after, batchSize);
+    if (!batches.length) {
+      if (apply) {
+        await db.transaction(async (tx) => {
+          await limitBatch(tx);
+          await advanceHistory(tx);
+        });
+      }
       return counts;
     }
-    const accounts = page.map(({ id }) => id);
-    const batch = await db.transaction(async (tx) => {
-      if (apply) {
-        // Match the tick/import writers' lock order. Select history after
-        // acquiring locks so a concurrent withdrawal or move is visible.
-        for (const userId of accounts) {
-          await acquireUserTickMutationLock(tx, userId);
-        }
+    for (const accounts of batches) {
+      if (counts.accounts && pauseMs) {
+        await pause(pauseMs);
       }
-      const result = await tx.execute(batchStatement(accounts, apply));
-      return rowsOf<Omit<BackfillCounts, 'accounts'>>(result)[0];
-    });
-    counts.accounts += accounts.length;
-    counts.keys += batch.keys;
-    counts.historicalStars += batch.historicalStars;
-    counts.historicalGrades += batch.historicalGrades;
-    counts.projectedStars += batch.projectedStars;
-    counts.projectedGrades += batch.projectedGrades;
-    counts.changes += batch.changes;
-    after = accounts[accounts.length - 1];
-    if (apply) {
-      checkpoint?.(after, { ...counts });
+      const last = accounts[accounts.length - 1];
+      const batch = await db.transaction(async (tx) => {
+        await limitBatch(tx);
+        if (apply) {
+          // Match the tick/import writers' lock order. Select history after
+          // acquiring locks so a concurrent withdrawal or move is visible.
+          for (const userId of accounts) {
+            await acquireUserTickMutationLock(tx, userId);
+          }
+        }
+        const result = await tx.execute(batchStatement(accounts, apply));
+        if (apply) {
+          await advanceHistory(tx, last);
+        }
+        return rowsOf<Omit<BackfillCounts, 'accounts'>>(result)[0];
+      });
+      counts.accounts += accounts.length;
+      counts.keys += batch.keys;
+      counts.historicalStars += batch.historicalStars;
+      counts.historicalGrades += batch.historicalGrades;
+      counts.projectedStars += batch.projectedStars;
+      counts.projectedGrades += batch.projectedGrades;
+      counts.changes += batch.changes;
+      counts.excludedUpdates += batch.excludedUpdates;
+      counts.excludedCatalogueGrades += batch.excludedCatalogueGrades;
+      counts.excludedKilterCopies += batch.excludedKilterCopies;
+      after = last;
+      if (apply) {
+        checkpoint?.(after, { ...counts });
+      }
     }
   }
 }

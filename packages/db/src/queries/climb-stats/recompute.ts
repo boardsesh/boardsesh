@@ -1,3 +1,5 @@
+import { sortedDistinct, type ClimbStatsKey } from './stats-keys';
+export type { ClimbStatsKey } from './stats-keys';
 import { sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { rowsOf } from '../util/rows';
@@ -85,6 +87,11 @@ type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
  * that writes the grade — per-writer rule in deriveGradeFromTicksSql; a new
  * writer of display_difficulty needs a marker rule there too.
  *
+ * The seed guards on the climb's existence (#3528). A missing stats row at
+ * this angle is legitimate, including a MoonBoard tick at a different angle
+ * from the catalogue (#5534). The seed regression test protects that case.
+ * Existing stats must still update after the last qualifying tick goes away.
+ *
  * With opinion reads on, an eligible current vote can seed stats for a real
  * climb even before a send. Votes do not create first ascents or senders.
  * Owned climbs count all voters. The catalogue blend counts native votes only
@@ -107,12 +114,6 @@ export type DiffRow = {
   new_bs: number | string | null;
   new_total: number | string | null;
   new_fa: string | null;
-};
-
-export type ClimbStatsKey = {
-  boardType: string;
-  climbUuid: string;
-  angle: number;
 };
 
 // Keep bulk statements well under Postgres's parameter ceiling and bound the
@@ -402,14 +403,6 @@ export async function recomputeClimbStats(
   return diff;
 }
 
-function dedupeKeys(keys: ClimbStatsKey[]): ClimbStatsKey[] {
-  const seen = new Map<string, ClimbStatsKey>();
-  for (const key of keys) {
-    seen.set(`${key.boardType} ${key.climbUuid} ${key.angle}`, key);
-  }
-  return [...seen.values()];
-}
-
 /**
  * Recompute many keys with the same rules as recomputeClimbStats, set-based:
  * one seed INSERT + one aggregate UPDATE per chunk of ≤500 keys. No diff/log —
@@ -439,15 +432,18 @@ function dedupeKeys(keys: ClimbStatsKey[]): ClimbStatsKey[] {
  * device whose cursor passed that start while the import ran still pulls them.
  * sync_seq stays as the trigger set it.
  */
-export async function recomputeClimbStatsBulk(db: DrizzleDb, keys: ClimbStatsKey[]): Promise<void> {
-  const distinct = dedupeKeys(keys);
+export async function recomputeClimbStatsBulk(
+  db: DrizzleDb,
+  keys: ClimbStatsKey[],
+  currentOpinions = climbOpinionReadsEnabled(),
+): Promise<void> {
+  const distinct = sortedDistinct(keys);
   if (distinct.length === 0) {
     return;
   }
 
   // Same non-owned quality blend as the single-key path; s.upstream_* are the
   // current stored values (this UPDATE never changes them).
-  const currentOpinions = climbOpinionReadsEnabled();
   const bulkBlend = blendedQualityAverageSql({
     upstreamQualityAverage: sql`s.upstream_quality_average`,
     upstreamAscensionistCount: sql`s.upstream_ascensionist_count`,
@@ -466,6 +462,7 @@ export async function recomputeClimbStatsBulk(db: DrizzleDb, keys: ClimbStatsKey
       chunk.map((key) => key.boardType),
       bulkVoteKey,
       's',
+      currentOpinions,
     );
     const payload = JSON.stringify(
       chunk.map((key) => ({ board_type: key.boardType, climb_uuid: key.climbUuid, angle: key.angle })),
@@ -497,7 +494,7 @@ export async function recomputeClimbStatsBulk(db: DrizzleDb, keys: ClimbStatsKey
               AND seed_tick.angle = k.angle
               AND seed_tick.status IN ('flash','send')
               AND seed_tick.kilter_detached_at IS NULL
-         ) ${opinionSeed(bulkVoteKey)})
+         ) ${opinionSeed(bulkVoteKey, currentOpinions)})
       ON CONFLICT (board_type, climb_uuid, angle) DO NOTHING;
     `);
 

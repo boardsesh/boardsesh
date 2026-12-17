@@ -8,7 +8,17 @@ export const validDifficulties = sql.join(
   sql`, `,
 );
 
-// Before the two decision clocks, only Kilter wrote standalone opinions.
+// The original MoonBoard import (#8717) stored rated attempts separately
+// from the tick and marked the calendar day at exactly noon UTC. Compare at
+// midnight, as for live logbook imports. Exclude unverified creation dates.
+export const hasLegacyMoonRating = sql`(
+  ${opinions.boardType} = 'moonboard' AND ${opinions.ratingUpdatedAt} IS NULL
+  AND ${opinions.kilterId} IS NULL AND ${opinions.auroraId} IS NULL
+  AND ${opinions.rating} BETWEEN 1 AND 5 AND ${opinions.createdAt}::time = time '12:00'
+  AND date_trunc('day', ${opinions.createdAt}) <= (now() AT TIME ZONE 'UTC')
+)`;
+
+// Kilter wrote standalone opinions before the two decision clocks.
 // An upstream created_at went through a JS Date, with millisecond precision.
 // An absent/invalid date defaulted BOTH timestamps to transaction now().
 // Also reject sub-millisecond defaults whose updated_at has since changed.

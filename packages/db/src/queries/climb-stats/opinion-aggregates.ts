@@ -14,8 +14,8 @@ function matches(key: Key) {
   return sql`r.board_type = ${key.boardType} AND r.climb_uuid = ${key.climbUuid} AND r.angle = ${key.angle}`;
 }
 
-export function opinionSeed(key: Key) {
-  if (!climbOpinionReadsEnabled()) {
+export function opinionSeed(key: Key, currentOpinions = climbOpinionReadsEnabled()) {
+  if (!currentOpinions) {
     return sql``;
   }
   return sql`OR EXISTS (

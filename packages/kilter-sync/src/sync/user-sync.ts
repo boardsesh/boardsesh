@@ -19,6 +19,7 @@ import {
 } from '@boardsesh/db/schema';
 import {
   climbOpinionWritesEnabled,
+  climbOpinionReadsEnabled,
   resolveCanonicalClimbUuid,
   recomputeClimbStatsBulk,
   inferUserUtcOffsetSeconds,
@@ -1276,11 +1277,8 @@ async function applyLogChunk(
     touchedClimbedAts.push(...inserted.map((row) => row.climbedAt));
   }
 
-  // Recompute board_climb_stats for every (climb, angle) this flush wrote — new
-  // pulls, updates/adoptions (old and new key), and removed rows. A log skipped
-  // above (identical re-sync, local edit pending push-back, divergent or foreign
-  // kilter_id) wrote nothing, so its key has nothing to recompute. PowerSync
-  // redelivers whole logbooks, so most of a typical flush is identical re-syncs.
+  // Record inserts alongside adoptions, moves and removals. A full snapshot
+  // mostly redelivers unchanged ticks, which need no further stats writes.
   for (const n of inserts) {
     addTouchedKey(n.canonical, n.raw.angle);
   }
@@ -1293,8 +1291,8 @@ export async function applyRatingGradesToTicks(
   userId: string,
   keys: ReadonlyArray<Pick<ClimbStatsKey, 'climbUuid' | 'angle'>>,
 ): Promise<ClimbStatsKey[]> {
-  // The new opinion belongs to this angle, not to every historical send.
-  if (climbOpinionWritesEnabled() || keys.length === 0) {
+  // Legacy readers still use the provider grade throughout dual writes.
+  if (climbOpinionReadsEnabled() || keys.length === 0) {
     return [];
   }
   const syncedAt = new Date().toISOString();
