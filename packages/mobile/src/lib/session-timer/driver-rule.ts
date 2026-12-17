@@ -7,10 +7,10 @@
 // to everyone, so only the climber holding the wall may move it; anyone else's
 // timer counts for their own pacing and never touches the shared queue.
 //
-// The gym timer (Rogue) is a separate question with today's answer kept: it is
-// driven over THIS phone's Bluetooth link, so only a phone holding that link
-// talks to it. Never widened by a virtual hold, so a phone without the LED link
-// never scans for or connects to the timer.
+// The gym timer (Rogue) has one local driver: the physical BLE holder,
+// or the confirmed local virtual holder of a board explicitly lit by a wall
+// device. A lit bulb, a solo queue or an unconfirmed virtual take alone does
+// not give permission to connect to shared gym equipment.
 
 import type { BoardConnection } from '../../components/play-drawer/lightbulb-control';
 
@@ -41,6 +41,8 @@ export type SessionTimerDriverInput = {
   inAppBoardConnection: BoardConnection;
   /** This phone holds the board's Bluetooth link. */
   localBleConnected: boolean;
+  /** A local virtual take confirmed by the live, board-scoped holder feed. */
+  confirmedWallDeviceHold: boolean;
   /** The peer holding the wall, when there is one. */
   holderDisplayName: string | null;
 };
@@ -64,6 +66,7 @@ export function deriveSessionTimerDriver({
   isCrewSession,
   inAppBoardConnection,
   localBleConnected,
+  confirmedWallDeviceHold,
   holderDisplayName,
 }: SessionTimerDriverInput): SessionTimerDriver {
   const role = roleFor(isCrewSession, inAppBoardConnection);
@@ -71,10 +74,35 @@ export function deriveSessionTimerDriver({
   return {
     role,
     canAdvanceQueue,
-    canDriveGymTimer: localBleConnected,
+    canDriveGymTimer: localBleConnected || (confirmedWallDeviceHold && inAppBoardConnection === 'connectedByMe'),
     // An unheld wall blocks for the same reason as a held one: until someone
     // takes it, moving the shared queue from here would move it for everyone.
     blockedReason: canAdvanceQueue ? null : 'crewPassenger',
     pacerDisplayName: role === 'passenger' ? holderDisplayName : null,
   };
+}
+
+// Virtual takes are optimistic until a climb report reaches the server. Unlike
+// the radio, they do not have physical exclusivity. Require a live, matching
+// board binding and a named holder matching this phone's signed-in viewer.
+// The server identifies accounts (not devices); the local hold is also needed
+// so a second phone signed into that account cannot merely observe and drive.
+export function isConfirmedWallDeviceHold(args: {
+  wallDevice: boolean;
+  wallHeldLocally: boolean;
+  wallHeldByOtherUser: boolean;
+  presenceLive: boolean;
+  boardMatches: boolean;
+  holderUserId: string | null;
+  viewerUserId: string | null;
+}): boolean {
+  return (
+    args.wallDevice &&
+    args.wallHeldLocally &&
+    !args.wallHeldByOtherUser &&
+    args.presenceLive &&
+    args.boardMatches &&
+    args.viewerUserId !== null &&
+    args.holderUserId === args.viewerUserId
+  );
 }

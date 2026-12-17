@@ -3,13 +3,14 @@
 // people's climb.
 import { describe, expect, it } from 'vitest';
 import type { BoardConnection } from '../../../components/play-drawer/lightbulb-control';
-import { deriveSessionTimerDriver, type SessionTimerDriverInput } from '../driver-rule';
+import { deriveSessionTimerDriver, isConfirmedWallDeviceHold, type SessionTimerDriverInput } from '../driver-rule';
 
 function driverFor(overrides: Partial<SessionTimerDriverInput>) {
   return deriveSessionTimerDriver({
     isCrewSession: false,
     inAppBoardConnection: 'disconnected',
     localBleConnected: false,
+    confirmedWallDeviceHold: false,
     holderDisplayName: null,
     ...overrides,
   });
@@ -68,7 +69,7 @@ describe('in a crew', () => {
 });
 
 describe('the gym timer', () => {
-  it('follows this phone’s Bluetooth link alone, as it always has', () => {
+  it('preserves the physical Bluetooth path', () => {
     expect(driverFor({ localBleConnected: true }).canDriveGymTimer).toBe(true);
     expect(driverFor({ localBleConnected: false }).canDriveGymTimer).toBe(false);
   });
@@ -86,4 +87,45 @@ describe('the gym timer', () => {
       driverFor({ isCrewSession: true, inAppBoardConnection: 'heldByPeer', localBleConnected: true }).canDriveGymTimer,
     ).toBe(true);
   });
+});
+
+describe('wall-device gym timer ownership', () => {
+  const valid = {
+    wallDevice: true,
+    wallHeldLocally: true,
+    wallHeldByOtherUser: false,
+    presenceLive: true,
+    boardMatches: true,
+    holderUserId: 'me',
+    viewerUserId: 'me',
+  };
+  it('allows the confirmed driver in solo and crew sessions', () => {
+    for (const isCrewSession of [false, true]) {
+      expect(
+        driverFor({
+          isCrewSession,
+          inAppBoardConnection: 'connectedByMe',
+          confirmedWallDeviceHold: isConfirmedWallDeviceHold(valid),
+        }).canDriveGymTimer,
+      ).toBe(true);
+    }
+  });
+  it.each([
+    { wallDevice: false },
+    { wallHeldLocally: false },
+    { wallHeldByOtherUser: true },
+    { presenceLive: false },
+    { boardMatches: false },
+    { holderUserId: 'peer' },
+    { holderUserId: null },
+    { viewerUserId: null },
+  ])('refuses an unsafe or unconfirmed virtual claim (%j)', (override) => {
+    expect(isConfirmedWallDeviceHold({ ...valid, ...override })).toBe(false);
+  });
+  it.each<BoardConnection>(['heldByPeer', 'disconnected'])(
+    'does not let a stale confirmation override %s',
+    (inAppBoardConnection) => {
+      expect(driverFor({ inAppBoardConnection, confirmedWallDeviceHold: true }).canDriveGymTimer).toBe(false);
+    },
+  );
 });
