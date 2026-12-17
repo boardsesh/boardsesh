@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import type { ClimbSearchInput } from '@boardsesh/shared-schema';
+import { isBetaVideoFilterActive, type ClimbSearchInput } from '@boardsesh/shared-schema';
 import { offlineAwareRequest } from '../offline-request';
 import { SEARCH_CLIMBS_COUNT, type SearchClimbsCountQueryResponse } from '../operations';
 import { SEARCH_CLIMBS_COUNT_QUERY_KEY } from '../query-keys';
@@ -16,7 +16,8 @@ const TAP_COUNT_STALE_MS = 5 * 60 * 1000;
  * search is scoped to the account that asked, so its key carries the user id.
  */
 export function searchClimbsCountQueryKey(input: ClimbSearchInput, userId: string | null | undefined) {
-  return [...SEARCH_CLIMBS_COUNT_QUERY_KEY, input, ...(input.onlyFollowedAuthors ? [userId] : [])] as const;
+  const accountScoped = !!input.onlyFollowedAuthors || isBetaVideoFilterActive(input);
+  return [...SEARCH_CLIMBS_COUNT_QUERY_KEY, input, ...(accountScoped ? [userId] : [])] as const;
 }
 
 /**

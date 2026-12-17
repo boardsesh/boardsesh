@@ -141,6 +141,33 @@ describe('getRecentFilters sanitizer', () => {
     expect(result[0]?.filters.minGrade).toBe(10);
   });
 
+  it.each([undefined, 20])('hides personal-beta recents signed out, including a grade of %s', async (minGrade) => {
+    const { getRecentFilters } = await import('../recent-filter-store');
+    await seed([
+      {
+        id: 'personal-beta',
+        label: 'Without beta from me',
+        filters: { sortBy: 'ascents', sortOrder: 'desc', status: 'any', betaVideoFilter: 'without_my_beta', minGrade },
+        searchText: '',
+        timestamp: 1,
+      },
+      {
+        id: 'public-beta',
+        label: 'Without beta',
+        filters: { sortBy: 'ascents', sortOrder: 'desc', status: 'any', betaVideoFilter: 'without_beta' },
+        searchText: '',
+        timestamp: 0,
+      },
+    ]);
+    expect((await getRecentFilters({ isAuthenticated: false })).map(({ id }) => id)).toEqual(['public-beta']);
+    // Reading signed out does not rewrite storage: the original search is
+    // available again, with its matching label and choices, after sign-in.
+    expect((await getRecentFilters({ isAuthenticated: true })).map(({ id }) => id)).toEqual([
+      'personal-beta',
+      'public-beta',
+    ]);
+  });
+
   it('normalizes entries missing status (legacy app versions) to status="any"', async () => {
     const { getRecentFilters } = await import('../recent-filter-store');
     await seed([

@@ -38,7 +38,7 @@ const CHIP_FILTER_FIELDS: Record<PlaylistPinnableChipKind, readonly PlaylistFilt
   accuracy: ['gradeAccuracy'],
   progress: PROGRESS_FIELDS,
   climbType: ['boulders', 'routes'],
-  beta: ['onlyWithBetaVideos'],
+  beta: ['betaVideoFilter', 'onlyWithBetaVideos'],
   benchmarks: ['onlyBenchmarks'],
   popularity: ['minAscents', 'status'],
   rating: ['minRating'],
@@ -67,7 +67,7 @@ const BOARD_SCOPED_SECTION_FIELDS = {
   progress: PROGRESS_FIELDS,
   liked: ['onlyFavorited'],
   following: ['onlyFollowedAuthors'],
-  beta: ['onlyWithBetaVideos'],
+  beta: ['betaVideoFilter', 'onlyWithBetaVideos'],
   holds: ['holdsFilter'],
   zone: ['zoneBox'],
 } as const satisfies Partial<Record<keyof ClimbFilterSheetSections, readonly PlaylistFilterField[]>>;

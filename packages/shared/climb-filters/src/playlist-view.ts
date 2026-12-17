@@ -156,6 +156,7 @@ const ACTIVE_BOARD_ONLY_STATE_FIELDS = [
   'onlyFavorited',
   'onlyFollowedAuthors',
   'onlyWithBetaVideos',
+  'betaVideoFilter',
   'onlyTallClimbs',
   'onlyWideClimbs',
 ] as const satisfies ReadonlyArray<keyof ClimbFilterState>;
@@ -208,6 +209,7 @@ export function withoutPlaylistActiveBoardOnlyFilters(
     onlyFavorited: _onlyFavorited,
     onlyFollowedAuthors: _onlyFollowedAuthors,
     onlyWithBetaVideos: _onlyWithBetaVideos,
+    betaVideoFilter: _betaVideoFilter,
     onlyTallClimbs: _onlyTallClimbs,
     onlyWideClimbs: _onlyWideClimbs,
     ...allRowsFilters

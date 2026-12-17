@@ -544,9 +544,14 @@
       "wideClimbs": "Breite Boulder",
       "wideDescription": "Nutzen die 10x10-Seitenerweiterung",
       "wideLockedHint": "Gesperrt. Halte den Filter „Breit“ gedrückt, um ihn zu entsperren.",
-      "betaVideos": "Nur mit Beta-Video",
+      "betaVideos": "Beta-Videos",
       "betaVideosShort": "🎥 Beta",
-      "betaVideosDescription": "Nur Boulder mit Beta-Video",
+      "betaVideoFilter": {
+        "any": "Alle",
+        "with_beta": "Mit Beta",
+        "without_beta": "Ohne Beta",
+        "without_my_beta": "Ohne Beta von mir"
+      },
       "boardFit": {
         "label": "Passt auf mein Board",
         "switch": "Nur Boulder, die auf mein Board passen",

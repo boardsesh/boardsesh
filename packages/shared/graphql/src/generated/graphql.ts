@@ -903,6 +903,8 @@ export type BetaLinkPreview = {
   username?: Maybe<Scalars['String']['output']>;
 };
 
+export type BetaVideoFilter = 'any' | 'with_beta' | 'without_beta' | 'without_my_beta';
+
 /**
  * One board sharing a (non-unique) BLE serial, shown to the user when a serial
  * maps to more than one board so they can pick which wall they're at. Location
@@ -2024,6 +2026,8 @@ export type ClimbRevisionEditor = {
 export type ClimbSearchInput = {
   /** Board angle in degrees */
   angle: Scalars['Int']['input'];
+  /** Filter beta availability at any angle; an explicit mode overrides onlyWithBetaVideos */
+  betaVideoFilter?: InputMaybe<BetaVideoFilter>;
   /** Board type (e.g., 'kilter', 'tension') */
   boardName: Scalars['String']['input'];
   /** Include single-frame climbs (boulders). Omitting both boulders and routes matches all climb types; set boulders=true with routes=false (or omit routes) to filter to boulders only. */
@@ -8896,6 +8900,8 @@ export type PlaylistClimbSort = 'added' | 'ascents' | 'difficulty' | 'name' | 'p
  * without them they match nothing.
  */
 export type PlaylistClimbViewInput = {
+  /** Filter beta availability on the active board, at any angle */
+  betaVideoFilter?: InputMaybe<BetaVideoFilter>;
   /** Include single-frame climbs (boulders). Omitting both boulders and routes matches all climb types. */
   boulders?: InputMaybe<Scalars['Boolean']['input']>;
   /** Grade accuracy filter (maximum gap between the displayed grade and the average grade) */

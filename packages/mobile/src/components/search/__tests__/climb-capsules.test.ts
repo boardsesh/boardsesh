@@ -4,7 +4,6 @@
 // and visibility rules, plus what each capsule commits, so moving the row onto
 // shared descriptors changed nothing a climber can see or tap.
 import { describe, expect, it, vi } from 'vitest';
-import type { TFunction } from 'i18next';
 import { createElement } from 'react';
 import { DEFAULT_CLIMB_FILTER_STATE, SORT_OPTIONS } from '@boardsesh/climb-filters';
 import { DEFAULT_PINNED_CHIPS, PINNABLE_CHIP_CATALOG } from '../../../lib/pinnable-chips';
@@ -12,54 +11,8 @@ import type { RecentFilter } from '../../../lib/recent-filter-store';
 import { isCapsuleActive } from '../../filter-capsules/CapsuleRow.logic';
 import type { Capsule, MenuCapsule, RailCapsule, ToggleMenuCapsule } from '../../filter-capsules/CapsuleRow.types';
 import { buildClimbCapsules } from '../climb-capsules';
+import { capsuleByKey, makeProps, mockT } from './climb-capsule-fixtures';
 import type { DimensionChip, FilterChipRowProps } from '../FilterChipRow.types';
-
-// Returns the key, with the interpolated count where there is one, so each
-// assertion names the exact catalog key in play.
-const mockT = ((key: string, options?: { count?: number }) =>
-  options?.count == null ? key : `${key}(${options.count})`) as unknown as TFunction<'climbs'>;
-
-function makeProps(overrides: Partial<FilterChipRowProps> = {}): FilterChipRowProps {
-  return {
-    pinnedChips: DEFAULT_PINNED_CHIPS,
-    activeFilterCount: 0,
-    onOpenFilters: vi.fn(),
-    recentFilters: [],
-    currentFilters: DEFAULT_CLIMB_FILTER_STATE,
-    currentSearchText: '',
-    onApplyRecent: vi.fn(),
-    onClearRecent: vi.fn(),
-    gradeLabel: 'Grade',
-    gradeActive: false,
-    onOpenGrade: vi.fn(),
-    gradeRailOpen: false,
-    onCloseGrade: vi.fn(),
-    dimensionChips: [],
-    minAscents: undefined,
-    onChangePopularity: vi.fn(),
-    minRating: undefined,
-    onChangeRating: vi.fn(),
-    progress: 'all',
-    onChangeProgress: vi.fn(),
-    canFilterProgress: true,
-    collection: 'any',
-    onChangeCollection: vi.fn(),
-    canFilterPersonalCollections: true,
-    isSprayWall: false,
-    sortBy: DEFAULT_CLIMB_FILTER_STATE.sortBy,
-    sortActive: false,
-    onChangeSort: vi.fn(),
-    accuracyValue: 'off',
-    onChangeAccuracy: vi.fn(),
-    climbType: 'boulders',
-    onChangeClimbType: vi.fn(),
-    betaActive: false,
-    onToggleBeta: vi.fn(),
-    benchmarksActive: false,
-    onToggleBenchmarks: vi.fn(),
-    ...overrides,
-  };
-}
 
 function dimension(key: 'tall' | 'wide', state: Partial<DimensionChip> = {}): DimensionChip {
   return { key, active: false, locked: false, onToggle: vi.fn(), onToggleLock: vi.fn(), ...state };
@@ -68,18 +21,6 @@ function dimension(key: 'tall' | 'wide', state: Partial<DimensionChip> = {}): Di
 /** [kind, key, label, active] per capsule, in order: what a climber sees. */
 function summarize(capsules: Capsule[]): [string, string, string, boolean][] {
   return capsules.map((capsule) => [capsule.kind, capsule.key, capsule.label, isCapsuleActive(capsule)]);
-}
-
-function capsuleByKey<K extends Capsule['kind']>(
-  capsules: Capsule[],
-  key: string,
-  kind: K,
-): Extract<Capsule, { kind: K }> {
-  const capsule = capsules.find((candidate) => candidate.key === key);
-  if (!capsule || capsule.kind !== kind) {
-    throw new Error(`missing ${kind} capsule ${key}`);
-  }
-  return capsule as Extract<Capsule, { kind: K }>;
 }
 
 describe('buildClimbCapsules: the resting row', () => {
@@ -145,7 +86,7 @@ describe('buildClimbCapsules: every chip pinned and set', () => {
     sortActive: true,
     accuracyValue: '0.1',
     climbType: 'routes',
-    betaActive: true,
+    betaVideoFilter: 'with_beta',
   });
 
   it('renders in catalog order with each value as its label', () => {
@@ -160,7 +101,7 @@ describe('buildClimbCapsules: every chip pinned and set', () => {
       ['menu', 'climbType', 'mobile.filter.climbType.routes', true],
       ['toggleMenu', 'tall', 'mobile.search.chips.tall', true],
       ['toggleMenu', 'wide', 'mobile.search.chips.wide', true],
-      ['toggle', 'beta', 'mobile.filter.betaVideos', true],
+      ['menu', 'beta', 'mobile.filter.betaVideoFilter.with_beta', true],
       ['menu', 'popularity', '10+', true],
       ['menu', 'rating', 'mobile.search.rating(3)', true],
       ['menu', 'sort', 'mobile.filter.sort.quality', true],
@@ -487,12 +428,12 @@ describe('buildClimbCapsules: what each capsule commits', () => {
 
   it('wires the Filters, Beta and sort-at-rest capsules', () => {
     const onOpenFilters = vi.fn();
-    const onToggleBeta = vi.fn();
-    const capsules = pinnedEverything({ onOpenFilters, onToggleBeta });
+    const onChangeBetaVideoFilter = vi.fn();
+    const capsules = pinnedEverything({ onOpenFilters, onChangeBetaVideoFilter });
     capsuleByKey(capsules, 'filters', 'sheet').onPress();
-    capsuleByKey(capsules, 'beta', 'toggle').onPress();
+    capsuleByKey(capsules, 'beta', 'menu').onSelect('without_beta');
     expect(onOpenFilters).toHaveBeenCalledTimes(1);
-    expect(onToggleBeta).toHaveBeenCalledTimes(1);
+    expect(onChangeBetaVideoFilter).toHaveBeenCalledTimes(1);
     // A default sort rests as "Sort by", unlit, with the key still checked.
     const sort = menu(capsules, 'sort');
     expect([sort.label, sort.active, sort.selected]).toEqual(['mobile.filter.sortBy', false, 'ascents']);

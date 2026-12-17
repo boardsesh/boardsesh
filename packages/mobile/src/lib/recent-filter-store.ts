@@ -1,10 +1,11 @@
+import { resolveBetaVideoFilter } from '@boardsesh/shared-schema';
 import {
   SORT_OPTIONS,
   STATUS_FILTER_VALUES,
   hasActiveClimbFilters,
   normalizeRetiredFilters,
 } from '@boardsesh/climb-filters';
-import type { ClimbFilters } from './climb-filter-types';
+import { statusForAuth, type ClimbFilters } from './climb-filter-types';
 import { getFilterKey } from './filter-key';
 import { deleteSecureValue, readSecureValue, writeSecureValue } from './secure-store-io';
 
@@ -93,7 +94,7 @@ function stripAuthGatedFields(filters: ClimbFilters): ClimbFilters {
   for (const field of AUTH_GATED_FIELDS) {
     delete sanitized[field];
   }
-  return sanitized;
+  return statusForAuth(sanitized, false);
 }
 
 /**
@@ -120,7 +121,11 @@ export async function getRecentFilters(options?: { isAuthenticated?: boolean }):
     }
     const valid = parsed.filter(isValidEntry).map(normalizeEntry).filter(stillFilters).slice(0, MAX_ITEMS);
     if (options?.isAuthenticated === false) {
-      return valid.map((entry) => ({ ...entry, filters: stripAuthGatedFields(entry.filters) }));
+      // Saved labels describe the whole search. Clearing only its personal
+      // beta choice would leave a pill that promises a different filter.
+      return valid
+        .filter((entry) => resolveBetaVideoFilter(entry.filters) !== 'without_my_beta')
+        .map((entry) => ({ ...entry, filters: stripAuthGatedFields(entry.filters) }));
     }
     return valid;
   } catch {

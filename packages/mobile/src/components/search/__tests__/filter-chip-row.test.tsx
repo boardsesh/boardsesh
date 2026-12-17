@@ -80,8 +80,8 @@ const PROPS: FilterChipRowProps = {
   benchmarksActive: false,
   onToggleBenchmarks: noop,
   onChangeClimbType: noop,
-  betaActive: false,
-  onToggleBeta: noop,
+  betaVideoFilter: 'any',
+  onChangeBetaVideoFilter: noop,
 };
 
 function renderIn(variant: 'liquidGlass' | 'material') {

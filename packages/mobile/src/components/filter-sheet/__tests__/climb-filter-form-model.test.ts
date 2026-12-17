@@ -289,7 +289,6 @@ describe('buildClimbFilterFormModel', () => {
       const setFiltersPatch = vi.fn();
       const input = makeInput({ setFiltersPatch });
       const cases: [string, string, string][] = [
-        ['theClimb', 'beta', 'onlyWithBetaVideos'],
         ['theClimb', 'tall', 'onlyTallClimbs'],
         ['theClimb', 'wide', 'onlyWideClimbs'],
         ['theClimb', 'otherAngles', 'includeOtherAngles'],
@@ -419,5 +418,33 @@ describe('buildClimbFilterFormModel', () => {
       (row as Extract<MoreRow, { kind: 'nav' }>).onPress();
       expect(onPress).toHaveBeenCalledOnce();
     });
+  });
+});
+
+describe('beta filter form menu', () => {
+  it('reads a legacy filter and writes mutually exclusive choices', () => {
+    const input = makeInput({ filters: { ...baseFilters, onlyWithBetaVideos: true } });
+    const row = rowOf(input, 'theClimb', 'beta', 'select');
+    expect(row.selectedKey).toBe('with_beta');
+    expect(row.options.map(({ key }) => key)).toEqual(['any', 'with_beta', 'without_beta', 'without_my_beta']);
+    row.onSelect('without_beta');
+    expect(input.setFiltersPatch).toHaveBeenLastCalledWith({
+      betaVideoFilter: 'without_beta',
+      onlyWithBetaVideos: undefined,
+    });
+    row.onSelect('any');
+    expect(input.setFiltersPatch).toHaveBeenLastCalledWith({
+      betaVideoFilter: undefined,
+      onlyWithBetaVideos: undefined,
+    });
+  });
+
+  it('hides the personal mode signed out and refuses a stale personal selection', () => {
+    const input = makeInput({ isAuthenticated: false });
+    const row = rowOf(input, 'theClimb', 'beta', 'select');
+    expect(row.options.map(({ key }) => key)).toEqual(['any', 'with_beta', 'without_beta']);
+    row.onSelect('without_my_beta');
+    row.onSelect('invalid');
+    expect(input.setFiltersPatch).not.toHaveBeenCalled();
   });
 });

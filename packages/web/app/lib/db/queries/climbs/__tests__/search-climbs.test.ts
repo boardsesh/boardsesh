@@ -32,6 +32,12 @@ function makeSearchParams(overrides: Partial<SearchRequestPagination> = {}): Sea
 }
 
 describe('buildClimbSearchParamsJson', () => {
+  it('forwards the selected beta mode to the shared search', () => {
+    const params: unknown = JSON.parse(
+      buildClimbSearchParamsJson(makeSearchParams({ betaVideoFilter: 'without_beta' })),
+    );
+    expect(params).toMatchObject({ betaVideoFilter: 'without_beta' });
+  });
   const zoneBox = { edgeLeft: -10, edgeRight: 10, edgeBottom: 20, edgeTop: 80 };
 
   it('includes zoneMode in the cache params when a zone is active', () => {

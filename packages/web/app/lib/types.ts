@@ -1,5 +1,9 @@
 import type { HoldRenderData } from '../components/board-renderer/types';
-import type { BoardName as SharedBoardName, ZoneMatchMode as SharedZoneMatchMode } from '@boardsesh/shared-schema';
+import type {
+  BetaVideoFilter,
+  BoardName as SharedBoardName,
+  ZoneMatchMode as SharedZoneMatchMode,
+} from '@boardsesh/shared-schema';
 import type { SetIdList } from './board-data';
 
 export type Climb = {
@@ -151,6 +155,7 @@ export type SearchRequest = {
   onlyTallClimbs: boolean;
   onlyWideClimbs: boolean;
   onlyWithBetaVideos: boolean;
+  betaVideoFilter?: BetaVideoFilter;
   settername: string[];
   setternameSuggestion: string;
   holdsFilter: HoldsFilter;

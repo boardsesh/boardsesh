@@ -169,7 +169,7 @@ describe('getFilterSummary', () => {
 
   it('shows the beta videos filter part when enabled', () => {
     const filters: ClimbFilters = { ...DEFAULT_FILTERS, onlyWithBetaVideos: true };
-    expect(getFilterSummary(filters, '', mockGrades, mockT)).toBe('mobile.filter.betaVideosShort');
+    expect(getFilterSummary(filters, '', mockGrades, mockT)).toBe('mobile.filter.betaVideoFilter.with_beta');
   });
 
   it('names the other-angles switch so its recent pill is not a bare "Filters"', () => {

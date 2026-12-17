@@ -9,7 +9,7 @@ import {
 import { getTallWideScope } from '@boardsesh/board-constants/product-sizes';
 import { BOULDER_GRADES } from '@boardsesh/board-constants/boulder-grade-mapping';
 import { climbNameLikePattern } from '@boardsesh/climb-filters';
-import { USER_SPECIFIC_SEARCH_PARAMS, type BoardName } from '@boardsesh/shared-schema';
+import { USER_SPECIFIC_SEARCH_PARAMS, resolveBetaVideoFilter, type BoardName } from '@boardsesh/shared-schema';
 import {
   boardClimbs,
   boardClimbStats,
@@ -18,11 +18,11 @@ import {
   boardClimbHolds,
   boardPlacements,
   boardHoles,
-  boardBetaLinks,
   userFavorites,
 } from '../../schema/index';
 import { hasNameQuery, type BoardRouteParams, type ClimbSearchParams } from './types';
 import { realBenchmarkCondition } from './benchmark';
+import { betaVideoFilterConditions } from './beta-video-filter';
 import { followedAuthorCondition } from './followed-authors';
 import { climbHoldPlacementMatchSql } from './placement-match';
 import {
@@ -1056,21 +1056,7 @@ export const createClimbFilters = (
     );
   }
 
-  // Beta-videos filter: keep only climbs that have at least one beta link the
-  // user could actually watch (is_listed true or NULL — exclude explicitly
-  // hidden links). Applies on every board, unlike the size-gated tall/wide
-  // filters above.
-  const betaVideosConditions: SQL[] = [];
-
-  if (searchParams.onlyWithBetaVideos) {
-    betaVideosConditions.push(sql`EXISTS (
-      SELECT 1
-      FROM ${boardBetaLinks} bl
-      WHERE bl.board_type = ${params.board_name}
-        AND bl.climb_uuid = ${boardClimbs.uuid}
-        AND bl.is_listed IS NOT FALSE
-    )`);
-  }
+  const betaVideosConditions = betaVideoFilterConditions(params, searchParams, userId);
 
   // Set membership filter: exclude climbs that use holds from sets the user doesn't own.
   // The <@ operator checks that every set a climb requires is in the user's selected sets.
@@ -1484,6 +1470,7 @@ export const PLAYLIST_FILTER_SCOPE = {
   onlyFavorited: 'activeBoardOnly',
   onlyFollowedAuthors: 'activeBoardOnly',
   onlyWithBetaVideos: 'activeBoardOnly',
+  betaVideoFilter: 'activeBoardOnly',
   onlyTallClimbs: 'activeBoardOnly',
   onlyWideClimbs: 'activeBoardOnly',
   holdsFilter: 'activeBoardOnly',
@@ -1600,6 +1587,11 @@ export function createPlaylistClimbFilters(
 
   const { onlyActiveBoard, ...climbSearchParams } = searchParams;
   const buildParams: ClimbSearchParams = { ...climbSearchParams };
+  const betaMode = resolveBetaVideoFilter(buildParams);
+  if (betaMode === 'any') {
+    delete buildParams.betaVideoFilter;
+    delete buildParams.onlyWithBetaVideos;
+  }
   for (const key of UNSUPPORTED_PARAM_KEYS) {
     if (key !== 'onlyActiveBoard') {
       delete buildParams[key];
@@ -1629,6 +1621,7 @@ export function createPlaylistClimbFilters(
   const filters = createClimbFilters(activeBoardParams ?? NO_ACTIVE_BOARD_PARAMS, buildParams, userId);
 
   const allRows: SQL[] = [
+    ...(betaMode === 'without_my_beta' && !userId ? [sql`false`] : []),
     ...filters.nameCondition,
     ...filters.setterNameCondition,
     ...filters.climbTypeConditions,

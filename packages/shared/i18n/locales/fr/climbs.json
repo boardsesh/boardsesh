@@ -544,9 +544,14 @@
       "wideClimbs": "Voies larges",
       "wideDescription": "Utilisent l'extension 10x10",
       "wideLockedHint": "Verrouillé. Appuie longuement sur le filtre « Larges » pour le déverrouiller.",
-      "betaVideos": "Avec vidéo de beta uniquement",
+      "betaVideos": "Vidéos de beta",
       "betaVideosShort": "🎥 Beta",
-      "betaVideosDescription": "Uniquement les voies avec une vidéo de beta",
+      "betaVideoFilter": {
+        "any": "Tous",
+        "with_beta": "Avec beta",
+        "without_beta": "Sans beta",
+        "without_my_beta": "Sans ma beta"
+      },
       "boardFit": {
         "label": "Adaptés à ma board",
         "switch": "Seulement les blocs adaptés à ma board",

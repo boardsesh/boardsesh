@@ -1,5 +1,5 @@
 import { gql } from 'graphql-request';
-import type { Climb, HoldsFilter, ZoneMatchMode } from '@boardsesh/shared-schema';
+import type { BetaVideoFilter, Climb, HoldsFilter, ZoneMatchMode } from '@boardsesh/shared-schema';
 
 // Slim fragment for search/list views.
 //
@@ -183,6 +183,7 @@ export type ClimbSearchInputVariables = {
     onlyTallClimbs?: boolean;
     onlyWideClimbs?: boolean;
     onlyWithBetaVideos?: boolean;
+    betaVideoFilter?: BetaVideoFilter;
     holdsFilter?: HoldsFilter;
     hideAttempted?: boolean;
     hideCompleted?: boolean;

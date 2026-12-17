@@ -270,6 +270,7 @@ describe('active-board-only filters', () => {
         'onlyFavorited',
         'onlyFollowedAuthors',
         'onlyWithBetaVideos',
+        'betaVideoFilter',
         'onlyTallClimbs',
         'onlyWideClimbs',
         'holdsFilter',
@@ -285,6 +286,7 @@ describe('active-board-only filters', () => {
       hideCompleted: true,
       onlyFavorited: true,
       onlyWithBetaVideos: true,
+      betaVideoFilter: 'without_my_beta',
       minRating: 3,
       minGrade: 12,
     };

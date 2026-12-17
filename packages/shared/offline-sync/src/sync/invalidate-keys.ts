@@ -54,11 +54,18 @@ export const TABLE_INVALIDATE_KEYS: Record<string, InvalidateKeys> = {
     ['infiniteSearchClimbs'],
     ['searchClimbsCount'],
     ['sessionWorkouts'],
+    // A queued tick may attach beta, changing every missing-beta playlist view.
+    ['playlistClimbs'],
+    ['playlistSetters'],
     ['smartPlaylist', 'RECOMMENDED_AT_LEVEL'],
     ['smartPlaylist', 'RECOMMENDED_CROWD_FAVORITES'],
     ['smartPlaylist', 'RECOMMENDED_HIDDEN_GEMS'],
     ['smartPlaylist', 'RECOMMENDED_FRESH'],
     ['smartPlaylist', 'PROJECTS'],
+    ['smartPlaylist', 'LIKED_CLIMBS'],
+    ['smartPlaylist', 'CREATED_CLIMBS'],
+    ['smartPlaylist', 'FIVE_STARS'],
+    ['smartPlaylist', 'MOST_REPEATED'],
     ['mySmartPlaylistCounts'],
   ],
 

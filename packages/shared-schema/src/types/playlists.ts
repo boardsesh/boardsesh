@@ -69,6 +69,7 @@ export type PlaylistClimbViewInput = Pick<
   | 'onlyTallClimbs'
   | 'onlyWideClimbs'
   | 'onlyWithBetaVideos'
+  | 'betaVideoFilter'
   | 'boulders'
   | 'routes'
   | 'projectsOnly'

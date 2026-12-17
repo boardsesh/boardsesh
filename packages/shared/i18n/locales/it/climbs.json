@@ -534,9 +534,14 @@
       "wideClimbs": "Blocchi larghi",
       "wideDescription": "Usano l'espansione laterale 10x10",
       "wideLockedHint": "Bloccato. Tieni premuto il chip Larghi per sbloccare.",
-      "betaVideos": "Solo con video della beta",
+      "betaVideos": "Video della beta",
       "betaVideosShort": "🎥 Beta",
-      "betaVideosDescription": "Solo blocchi con un video della beta",
+      "betaVideoFilter": {
+        "any": "Qualsiasi",
+        "with_beta": "Con beta",
+        "without_beta": "Senza beta",
+        "without_my_beta": "Senza la mia beta"
+      },
       "boardFit": {
         "label": "Adatti al mio pannello",
         "switch": "Solo blocchi adatti al mio pannello",

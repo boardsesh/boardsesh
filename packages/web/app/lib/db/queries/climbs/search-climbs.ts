@@ -1,4 +1,5 @@
 import 'server-only';
+import { isBetaVideoFilterActive } from '@boardsesh/shared-schema';
 import { unstable_cache } from 'next/cache';
 import { getReadDb } from '@/app/lib/db/db';
 import { searchClimbs as sharedSearchClimbs, mapSearchInputToParams } from '@boardsesh/db/queries';
@@ -150,6 +151,7 @@ export function buildClimbSearchParamsJson(searchParams: SearchRequestPagination
       onlyTallClimbs: searchParams.onlyTallClimbs,
       onlyWideClimbs: searchParams.onlyWideClimbs,
       onlyWithBetaVideos: searchParams.onlyWithBetaVideos,
+      betaVideoFilter: searchParams.betaVideoFilter,
       holdsFilter: searchParams.holdsFilter,
       zoneBox: searchParams.zoneBox,
       zoneMode: searchParams.zoneBox ? searchParams.zoneMode : undefined,
@@ -199,7 +201,10 @@ export async function cachedSearchClimbs(
   const isLiveSearchDataBoard = hasLiveSearchData(params.board_name);
   const explicitlyCacheable = options?.cacheable === true;
   const cacheable =
-    (options?.cacheable ?? !userId) && searchParams.sortBy !== 'random' && (explicitlyCacheable || !isMoonboard);
+    (options?.cacheable ?? !userId) &&
+    !isBetaVideoFilterActive(searchParams) &&
+    searchParams.sortBy !== 'random' &&
+    (explicitlyCacheable || !isMoonboard);
 
   const setIdsStr = [...params.set_ids].sort((a, b) => a - b).join(',');
   const searchParamsJson = buildClimbSearchParamsJson(searchParams);

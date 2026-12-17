@@ -1,4 +1,9 @@
-import type { ClimbSearchInput } from '@boardsesh/shared-schema';
+import {
+  isBetaVideoFilterActive,
+  resolveBetaVideoFilter,
+  type BetaVideoFilter,
+  type ClimbSearchInput,
+} from '@boardsesh/shared-schema';
 
 export const SORT_OPTIONS = ['ascents', 'quality', 'difficulty', 'name', 'popular', 'creation', 'random'] as const;
 export type SortOption = (typeof SORT_OPTIONS)[number];
@@ -50,6 +55,7 @@ export type ClimbFilterState = {
   onlyTallClimbs?: boolean;
   onlyWideClimbs?: boolean;
   onlyWithBetaVideos?: boolean;
+  betaVideoFilter?: BetaVideoFilter;
   // Also list climbs set at another angle, graded and ranked at their own set
   // angle. Only angle-bound boards (Woods, `angleBoundClimbs` in
   // @boardsesh/board-config) offer the switch; there the browsed angle alone is
@@ -164,7 +170,7 @@ export function hasActiveClimbFilters(
   if (state.onlyWideClimbs) {
     return true;
   }
-  if (state.onlyWithBetaVideos) {
+  if (isBetaVideoFilterActive(state)) {
     return true;
   }
   if (state.includeOtherAngles) {
@@ -241,33 +247,7 @@ export function applyStatusChange(_previous: ClimbFilterState, newStatus: Status
   }
 }
 
-/**
- * Filters an older app stored that no longer have a control, normalized on read
- * of a stored search or recent pill:
- *
- * - "established" is retired as a user-facing status (it's the same lever as
- *   `minAscents >= 2`, now folded into the Popularity control). Map it to `any`
- *   while preserving `minAscents`, so the UI never holds a status that has no
- *   control and the active-filter count doesn't double-count the one lever.
- *   The enum value is kept for back-compat.
- * - `holdIntegrity` was the spray-wall "Holds" filter (Current / All / Intact /
- *   Lost holds). It is gone: a climb that lost a hold is listed with a badge,
- *   and the app sends no integrity filter for a wall list. A stored value is
- *   dropped so it is not written back with the next save.
- *
- * Returns the same reference when there is nothing to change.
- */
-export function normalizeRetiredFilters(state: ClimbFilterState): ClimbFilterState {
-  const { holdIntegrity: retiredHoldIntegrity, ...withoutHoldIntegrity } = state as ClimbFilterState & {
-    holdIntegrity?: unknown;
-  };
-  const statusRetired = state.status === 'established';
-  if (retiredHoldIntegrity === undefined && !statusRetired) {
-    return state;
-  }
-  const base: ClimbFilterState = retiredHoldIntegrity === undefined ? state : withoutHoldIntegrity;
-  return statusRetired ? { ...base, status: 'any' } : base;
-}
+export { normalizeRetiredFilters } from './filter-normalization';
 
 export type BoardSearchConfig = {
   boardName: string;
@@ -296,6 +276,7 @@ export type SharedClimbFilterInputFields = Pick<
   | 'onlyTallClimbs'
   | 'onlyWideClimbs'
   | 'onlyWithBetaVideos'
+  | 'betaVideoFilter'
   | 'hideAttempted'
   | 'hideCompleted'
   | 'showOnlyAttempted'
@@ -362,7 +343,12 @@ export function toSharedClimbFilterInputFields(
   if (state.onlyWideClimbs) {
     fields.onlyWideClimbs = true;
   }
-  if (state.onlyWithBetaVideos) {
+  if (state.betaVideoFilter !== undefined) {
+    const betaMode = resolveBetaVideoFilter(state);
+    if (betaMode !== 'any') {
+      fields.betaVideoFilter = betaMode;
+    }
+  } else if (state.onlyWithBetaVideos) {
     fields.onlyWithBetaVideos = true;
   }
   if (state.hideAttempted) {

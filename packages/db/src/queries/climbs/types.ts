@@ -1,4 +1,4 @@
-import type { BoardName, ZoneMatchMode } from '@boardsesh/shared-schema';
+import type { BetaVideoFilter, BoardName, ZoneMatchMode } from '@boardsesh/shared-schema';
 import type { ConfidenceTier } from '../grade-model/constants';
 
 /**
@@ -52,6 +52,7 @@ export type ClimbSearchParams = {
   onlyTallClimbs?: boolean;
   onlyWideClimbs?: boolean;
   onlyWithBetaVideos?: boolean;
+  betaVideoFilter?: BetaVideoFilter;
   // Hold filters: per-hold partial map of {STATE: 'include' | 'exclude'} entries.
   // Walked at SQL build time by `createClimbFilters`. Shape is intentionally
   // loose (Record<string, unknown>) here so this package doesn't depend on
@@ -156,6 +157,7 @@ export type ClimbSearchInputLike = {
   onlyTallClimbs?: boolean | null;
   onlyWideClimbs?: boolean | null;
   onlyWithBetaVideos?: boolean | null;
+  betaVideoFilter?: BetaVideoFilter | null;
   holdsFilter?: Record<string, unknown> | null;
   hideAttempted?: boolean | null;
   hideCompleted?: boolean | null;
@@ -298,7 +300,8 @@ export function mapSearchInputToParams(input: ClimbSearchInputLike): ClimbSearch
     onlyBenchmarks: input.onlyBenchmarks ?? undefined,
     onlyTallClimbs: input.onlyTallClimbs ?? undefined,
     onlyWideClimbs: input.onlyWideClimbs ?? undefined,
-    onlyWithBetaVideos: input.onlyWithBetaVideos ?? undefined,
+    onlyWithBetaVideos: input.betaVideoFilter != null ? undefined : (input.onlyWithBetaVideos ?? undefined),
+    betaVideoFilter: input.betaVideoFilter === 'any' ? undefined : (input.betaVideoFilter ?? undefined),
     holdsFilter: input.holdsFilter && Object.keys(input.holdsFilter).length > 0 ? input.holdsFilter : undefined,
     hideAttempted: input.hideAttempted ?? undefined,
     hideCompleted: input.hideCompleted ?? undefined,

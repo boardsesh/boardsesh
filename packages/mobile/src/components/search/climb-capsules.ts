@@ -19,6 +19,8 @@
 // never worded two ways.
 
 import type { TFunction } from 'i18next';
+import { isBetaVideoFilter } from '@boardsesh/shared-schema';
+import { betaVideoFilterLabel, betaVideoFilterOptions } from '../../lib/beta-video-filter';
 import {
   CLIMB_TYPE_VALUES,
   PROGRESS_FILTER_VALUES,
@@ -92,8 +94,8 @@ export function buildClimbCapsules(props: FilterChipRowProps, t: TFunction<'clim
     climbType,
     onChangeClimbType,
     defaultClimbType = 'boulders',
-    betaActive,
-    onToggleBeta,
+    betaVideoFilter,
+    onChangeBetaVideoFilter,
     benchmarksActive,
     onToggleBenchmarks,
     sortControl,
@@ -281,14 +283,22 @@ export function buildClimbCapsules(props: FilterChipRowProps, t: TFunction<'clim
           onPress: onToggleBenchmarks,
         };
 
-      // Beta videos: a plain on/off toggle.
       case 'beta':
         return {
-          kind: 'toggle',
+          kind: 'menu',
           key: 'beta',
-          label: t('mobile.filter.betaVideos'),
-          active: betaActive,
-          onPress: onToggleBeta,
+          label: betaVideoFilter === 'any' ? t('mobile.filter.betaVideos') : betaVideoFilterLabel(betaVideoFilter, t),
+          active: betaVideoFilter !== 'any',
+          options: betaVideoFilterOptions(canFilterPersonalCollections, t).map(({ key, label }) => ({
+            value: key,
+            label,
+          })),
+          selected: betaVideoFilter,
+          onSelect: (mode) => {
+            if (isBetaVideoFilter(mode) && (canFilterPersonalCollections || mode !== 'without_my_beta')) {
+              onChangeBetaVideoFilter(mode);
+            }
+          },
         };
 
       // Popularity ▾: min-ascents buckets (the conflict-clear is upstream).

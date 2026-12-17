@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { QueryInvalidator } from '../../database';
 import { createInvalidationBatch } from '../invalidation-batch';
+import { TABLE_INVALIDATE_KEYS } from '../invalidate-keys';
 
 type Filters = Parameters<QueryInvalidator['invalidateQueries']>[0];
 
@@ -15,6 +16,21 @@ function recordingClient() {
 }
 
 describe('createInvalidationBatch', () => {
+  it('refreshes a Liked playlist once when beta ticks and favorites sync together', () => {
+    const { client, filtersFor } = recordingClient();
+    const batch = createInvalidationBatch(client);
+    batch.add(TABLE_INVALIDATE_KEYS.boardsesh_ticks);
+    batch.add(TABLE_INVALIDATE_KEYS.user_favorites);
+    batch.flush();
+    const likedRefreshes = filtersFor('smartPlaylist').filter(
+      ({ queryKey }) => queryKey.length === 1 || queryKey[1] === 'LIKED_CLIMBS',
+    );
+    expect(likedRefreshes).toEqual([{ queryKey: ['smartPlaylist', 'LIKED_CLIMBS'] }]);
+    expect(filtersFor('playlistClimbs')).toEqual([{ queryKey: ['playlistClimbs'] }]);
+    expect(filtersFor('playlistSetters')).toEqual([{ queryKey: ['playlistSetters'] }]);
+    expect(filtersFor('smartPlaylist')).toContainEqual({ queryKey: ['smartPlaylist', 'CREATED_CLIMBS'] });
+  });
+
   it('invalidates nothing until it is flushed', () => {
     const { client, invalidateQueries } = recordingClient();
     const batch = createInvalidationBatch(client);

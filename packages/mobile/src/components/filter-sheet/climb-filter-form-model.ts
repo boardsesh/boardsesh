@@ -11,6 +11,8 @@
 
 import type { ReactNode } from 'react';
 import type { TFunction } from 'i18next';
+import { isBetaVideoFilter, resolveBetaVideoFilter } from '@boardsesh/shared-schema';
+import { betaVideoFilterOptions, betaVideoFilterPatch } from '../../lib/beta-video-filter';
 import {
   SORT_OPTIONS,
   type ClimbTypeFilter,
@@ -359,11 +361,16 @@ function climbSection(input: ClimbFilterFormInput): ClimbFilterFormSection {
   }
   if (input.showBeta) {
     rows.push({
-      kind: 'toggle',
+      kind: 'select',
       key: 'beta',
-      label: t('mobile.filter.betaVideosDescription'),
-      value: !!filters.onlyWithBetaVideos,
-      onValueChange: (value) => setFiltersPatch({ onlyWithBetaVideos: value || undefined }),
+      label: t('mobile.filter.betaVideos'),
+      options: betaVideoFilterOptions(input.isAuthenticated, t),
+      selectedKey: resolveBetaVideoFilter(filters),
+      onSelect: (mode) => {
+        if (isBetaVideoFilter(mode) && (input.isAuthenticated || mode !== 'without_my_beta')) {
+          setFiltersPatch(betaVideoFilterPatch(mode));
+        }
+      },
     });
   }
   if (boardFit) {

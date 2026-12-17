@@ -135,6 +135,7 @@ export const PlaylistClimbViewInputSchema = z
     onlyTallClimbs: true,
     onlyWideClimbs: true,
     onlyWithBetaVideos: true,
+    betaVideoFilter: true,
     boulders: true,
     routes: true,
     projectsOnly: true,

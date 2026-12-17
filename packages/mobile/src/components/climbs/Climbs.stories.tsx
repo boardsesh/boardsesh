@@ -197,8 +197,8 @@ export function ClimbsStory({
       onChangeAccuracy={noop}
       climbType="boulders"
       onChangeClimbType={noop}
-      betaActive={false}
-      onToggleBeta={noop}
+      betaVideoFilter="any"
+      onChangeBetaVideoFilter={noop}
       benchmarksActive={false}
       onToggleBenchmarks={noop}
       sortBy="ascents"

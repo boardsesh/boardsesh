@@ -26,6 +26,7 @@ import {
 } from '@boardsesh/play-view/readable-url-utils';
 import { isNumericId } from './board-route-paths';
 import type { PopularBoardConfig } from '@boardsesh/shared-schema';
+import { betaVideoFilterFromUrlParam, betaVideoFilterToUrlParams } from './beta-video-filter-url';
 import { MOONBOARD_LAYOUTS } from '@boardsesh/board-config/moonboard-metadata';
 import { normalizeMinAscentsFilter, normalizeMinRatingFilter } from '@/app/lib/climb-quality-filter-options';
 import { detectLocale } from '@/app/lib/i18n/detect-locale';
@@ -120,7 +121,6 @@ export const searchParamsToUrlParams = (input: SearchRequestPagination): URLSear
   const onlyBenchmarks = safeInput.onlyBenchmarks ?? DEFAULT_SEARCH_PARAMS.onlyBenchmarks;
   const onlyTallClimbs = safeInput.onlyTallClimbs ?? DEFAULT_SEARCH_PARAMS.onlyTallClimbs;
   const onlyWideClimbs = safeInput.onlyWideClimbs ?? DEFAULT_SEARCH_PARAMS.onlyWideClimbs;
-  const onlyWithBetaVideos = safeInput.onlyWithBetaVideos ?? DEFAULT_SEARCH_PARAMS.onlyWithBetaVideos;
   const settername = safeInput.settername ?? DEFAULT_SEARCH_PARAMS.settername;
   const setternameSuggestion = safeInput.setternameSuggestion ?? DEFAULT_SEARCH_PARAMS.setternameSuggestion;
   const holdsFilter = safeInput.holdsFilter ?? DEFAULT_SEARCH_PARAMS.holdsFilter;
@@ -177,9 +177,7 @@ export const searchParamsToUrlParams = (input: SearchRequestPagination): URLSear
   if (onlyWideClimbs !== DEFAULT_SEARCH_PARAMS.onlyWideClimbs) {
     params.onlyWideClimbs = onlyWideClimbs.toString();
   }
-  if (onlyWithBetaVideos !== DEFAULT_SEARCH_PARAMS.onlyWithBetaVideos) {
-    params.onlyWithBetaVideos = onlyWithBetaVideos.toString();
-  }
+  Object.assign(params, betaVideoFilterToUrlParams(safeInput));
   if (settername && settername.length > 0) {
     params.settername = settername.join(',');
   }
@@ -366,6 +364,7 @@ export const urlParamsToSearchParams = (urlParams: URLSearchParams): SearchReque
     onlyTallClimbs: urlParams.get('onlyTallClimbs') === 'true',
     onlyWideClimbs: urlParams.get('onlyWideClimbs') === 'true',
     onlyWithBetaVideos: urlParams.get('onlyWithBetaVideos') === 'true',
+    ...betaVideoFilterFromUrlParam(urlParams.get('betaVideoFilter')),
     settername:
       urlParams
         .get('settername')
@@ -440,6 +439,7 @@ export const parsedRouteSearchParamsToSearchParams = (urlParams: SearchRequestPa
     onlyTallClimbs: String(urlParams.onlyTallClimbs) === 'true',
     onlyWideClimbs: String(urlParams.onlyWideClimbs) === 'true',
     onlyWithBetaVideos: String(urlParams.onlyWithBetaVideos) === 'true',
+    ...betaVideoFilterFromUrlParam(urlParams.betaVideoFilter),
     // The zone filter is serialised as four separate query params; the typed
     // SearchRequestPagination shape doesn't capture that, so read off the raw
     // route record. Without this, SSR list pages hit the GraphQL search with

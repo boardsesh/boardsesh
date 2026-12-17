@@ -398,3 +398,13 @@ describe('buildNameFilterToken', () => {
     expect(buildNameFilterToken('   ', mockT, vi.fn())).toBeNull();
   });
 });
+
+describe('beta filter tokens', () => {
+  it.each(['with_beta', 'without_beta', 'without_my_beta'] as const)('names and clears %s', (betaVideoFilter) => {
+    const { tokens, patchFilters } = build({ ...DEFAULT_FILTERS, betaVideoFilter, onlyWithBetaVideos: true });
+    expect(tokens).toHaveLength(1);
+    expect(tokens[0]).toMatchObject({ key: 'beta', label: `mobile.filter.betaVideoFilter.${betaVideoFilter}` });
+    tokens[0].clear();
+    expect(patchFilters).toHaveBeenCalledWith({ betaVideoFilter: undefined, onlyWithBetaVideos: undefined });
+  });
+});

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { Climb } from '@boardsesh/shared-schema';
+import { resolveBetaVideoFilter, type Climb } from '@boardsesh/shared-schema';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import {
   countActiveFilters,
@@ -123,7 +123,8 @@ export function useClimbSearchAnalytics({
         zeroResultGradeAccuracy: filters.gradeAccuracy ?? null,
         zeroResultOnlyTallClimbs: filters.onlyTallClimbs ?? false,
         zeroResultOnlyWideClimbs: filters.onlyWideClimbs ?? false,
-        zeroResultOnlyWithBetaVideos: filters.onlyWithBetaVideos ?? false,
+        zeroResultOnlyWithBetaVideos: resolveBetaVideoFilter(filters) === 'with_beta',
+        zeroResultBetaVideoFilter: resolveBetaVideoFilter(filters),
         zeroResultIncludeOtherAngles: filters.includeOtherAngles ?? false,
         zeroResultBoulders: filters.boulders ?? true,
         zeroResultRoutes: filters.routes ?? false,

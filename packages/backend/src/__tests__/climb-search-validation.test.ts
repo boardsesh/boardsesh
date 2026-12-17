@@ -179,3 +179,27 @@ describe('ClimbSearchInputSchema covers every ClimbSearchInput SDL field (#3975)
     expect(zodFields).toEqual(sdlFields);
   });
 });
+
+describe('ClimbSearchInputSchema beta availability', () => {
+  it('accepts each mode and carries it into the shared search params', () => {
+    for (const betaVideoFilter of ['with_beta', 'without_beta', 'without_my_beta'] as const) {
+      const parsed = ClimbSearchInputSchema.parse({ ...base, betaVideoFilter });
+      expect(mapSearchInputToParams(parsed).betaVideoFilter).toBe(betaVideoFilter);
+    }
+    expect(ClimbSearchInputSchema.safeParse({ ...base, betaVideoFilter: 'unknown' }).success).toBe(false);
+  });
+
+  it('lets an explicit Any override the legacy flag and keeps default cache params neutral', () => {
+    const parsed = ClimbSearchInputSchema.parse({ ...base, betaVideoFilter: 'any', onlyWithBetaVideos: true });
+    const mapped = mapSearchInputToParams(parsed);
+    expect(mapped.betaVideoFilter).toBeUndefined();
+    expect(mapped.onlyWithBetaVideos).toBeUndefined();
+  });
+
+  it('keeps the legacy flag for installed clients and prefers a new mode', () => {
+    expect(mapSearchInputToParams({ onlyWithBetaVideos: true }).onlyWithBetaVideos).toBe(true);
+    const mapped = mapSearchInputToParams({ betaVideoFilter: 'without_beta', onlyWithBetaVideos: true });
+    expect(mapped.betaVideoFilter).toBe('without_beta');
+    expect(mapped.onlyWithBetaVideos).toBeUndefined();
+  });
+});

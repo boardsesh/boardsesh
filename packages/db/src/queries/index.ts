@@ -33,3 +33,4 @@ export * from './privacy';
 export * from './system-accounts';
 export * from './playlists/index';
 export * from './benchmark-marks/index';
+export * from './activity-privacy';

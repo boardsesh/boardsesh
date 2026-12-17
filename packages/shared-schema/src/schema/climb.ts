@@ -1,4 +1,11 @@
 export const climbTypeDefs = /* GraphQL */ `
+  enum BetaVideoFilter {
+    any
+    with_beta
+    without_beta
+    without_my_beta
+  }
+
   enum DraftScope {
     OWN
     WALL
@@ -292,6 +299,8 @@ export const climbTypeDefs = /* GraphQL */ `
     onlyWideClimbs: Boolean
     "Only show climbs that have a beta video"
     onlyWithBetaVideos: Boolean
+    "Filter beta availability at any angle; an explicit mode overrides onlyWithBetaVideos"
+    betaVideoFilter: BetaVideoFilter
     "Hold filter object: { holdId: 'ANY' | 'NOT', ... }"
     holdsFilter: JSON
     "Hide climbs the user has attempted (requires auth)"

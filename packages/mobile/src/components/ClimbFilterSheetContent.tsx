@@ -4,6 +4,7 @@ import { BottomSheetScrollView } from '@expo/ui/community/bottom-sheet';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../providers/theme-provider';
 import type { Grade } from '@boardsesh/shared-schema';
+import { BetaVideoFilterMenu } from './filter-sheet/BetaVideoFilterMenu';
 import {
   SORT_OPTIONS,
   PROGRESS_FILTER_VALUES,
@@ -583,17 +584,15 @@ export function ClimbFilterSheetContent({
             </>
           ) : null}
 
-          {/* Beta videos — a content property of the climb, not a quality signal.
-                  A group header carries the pin; the switch uses the descriptive line
-                  as its label so "Beta videos" isn't worded twice. */}
+          {/* Beta is one choice in both the sheet and its pinned menu. */}
           {shownSections.beta ? (
             <>
               <View style={filterSheetStyles.subsectionGap} />
               <FilterLabelRow label={t('mobile.filter.betaVideos')} {...pinProps('beta')} />
-              <SwitchRow
-                label={t('mobile.filter.betaVideosDescription')}
-                value={!!selectedFilters.onlyWithBetaVideos}
-                onValueChange={(value) => setFiltersPatch({ onlyWithBetaVideos: value || undefined })}
+              <BetaVideoFilterMenu
+                filters={selectedFilters}
+                isAuthenticated={isAuthenticated}
+                onChange={setFiltersPatch}
               />
             </>
           ) : null}

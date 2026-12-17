@@ -13,7 +13,8 @@
 // mapping into @boardsesh/climb-filters, parameterized over the state shape.
 
 import type { TFunction } from 'i18next';
-import type { Grade } from '@boardsesh/shared-schema';
+import { resolveBetaVideoFilter, type Grade } from '@boardsesh/shared-schema';
+import { betaVideoFilterPatch } from './beta-video-filter';
 import {
   getGradeName,
   applyStatusChange,
@@ -206,11 +207,12 @@ export function getActiveFilterTokens({
     tokens.push({ key: 'wide', label: labels.wideOnly(), clear: () => patchFilters({ onlyWideClimbs: undefined }) });
   }
 
-  if (filters.onlyWithBetaVideos) {
+  const betaMode = resolveBetaVideoFilter(filters);
+  if (betaMode !== 'any') {
     tokens.push({
       key: 'beta',
-      label: labels.betaOnly(),
-      clear: () => patchFilters({ onlyWithBetaVideos: undefined }),
+      label: labels.betaVideos(betaMode),
+      clear: () => patchFilters(betaVideoFilterPatch('any')),
     });
   }
 

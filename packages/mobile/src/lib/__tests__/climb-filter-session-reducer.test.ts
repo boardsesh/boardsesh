@@ -97,12 +97,6 @@ describe('climbFilterSessionReducer', () => {
     expect(state.filters.status).toBe('any');
   });
 
-  it('toggles beta videos on and back off', () => {
-    const on = climbFilterSessionReducer(freshState(), { type: 'toggleBeta' });
-    expect(on.filters.onlyWithBetaVideos).toBe(true);
-    expect(climbFilterSessionReducer(on, { type: 'toggleBeta' }).filters.onlyWithBetaVideos).toBeUndefined();
-  });
-
   it('pausing shows the default view and keeps the sort aside; resuming gives the sort back, not the filters', () => {
     const paused = climbFilterSessionReducer(busyState(), { type: 'pauseView' });
     expect(paused.sort).toEqual(DEFAULT_SORT);

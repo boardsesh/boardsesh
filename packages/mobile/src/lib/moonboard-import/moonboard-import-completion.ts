@@ -36,16 +36,12 @@ export const MOONBOARD_IMPORT_REFRESHED_LIMIT = 20;
 
 /**
  * What a MoonBoard import fills in beyond what every board import does
- * (`invalidateOwnDataAfterImport`): favorites, the Liked list, and
- * a playlist's detail row. The same keys the offline sync refreshes after
- * pulling `user_favorites` and `playlists` (`TABLE_INVALIDATE_KEYS` in
+ * (`invalidateOwnDataAfterImport`): favorite status and a playlist's detail
+ * row. The common tick refresh already covers the Liked list. These match
+ * the offline sync refreshes for `user_favorites` and `playlists` (`TABLE_INVALIDATE_KEYS` in
  * `@boardsesh/offline-sync`); the test checks they stay a subset of those.
  */
-export const MOONBOARD_IMPORT_EXTRA_KEYS = [
-  ['favoriteStatus'],
-  ['smartPlaylist', 'LIKED_CLIMBS'],
-  ['playlist'],
-] as const;
+export const MOONBOARD_IMPORT_EXTRA_KEYS = [['favoriteStatus'], ['playlist']] as const;
 
 /** The request id of a finished import, or null for anything else. */
 export function completedMoonBoardImportRequestId(status: MoonBoardImportStatus | undefined): string | null {

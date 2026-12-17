@@ -24,6 +24,7 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useBetaVideoFilter } from './use-beta-video-filter';
 import {
   countActiveFilters,
   climbTypePatch,
@@ -262,7 +263,7 @@ export function useClimbFilterSession<K extends string, P extends FilterChipKind
     (value: ClimbTypeFilter) => dispatch({ type: 'patchFilters', patch: climbTypePatch(value) }),
     [],
   );
-  const handleToggleBeta = useCallback(() => dispatch({ type: 'toggleBeta' }), []);
+  const [betaVideoFilter, handleChangeBetaVideoFilter] = useBetaVideoFilter(filters, patchFilters);
   const handleToggleBenchmarks = useCallback(() => dispatch({ type: 'toggleBenchmarks' }), []);
   const handleToggleBoardFit = useCallback(() => dispatch({ type: 'toggleBoardFit' }), []);
   const handleChipSortSelect = useCallback((value: string) => {
@@ -540,7 +541,6 @@ export function useClimbFilterSession<K extends string, P extends FilterChipKind
   const climbType = getClimbTypeFilter(filters, defaultFilters);
   const defaultClimbType = getClimbTypeFilter(defaultFilters, defaultFilters);
   const accuracyValue = filters.gradeAccuracy ?? 'off';
-  const betaActive = !!filters.onlyWithBetaVideos;
   const chipRowProps = useMemo<FilterChipRowProps>(
     () => ({
       pinnedChips: pinned,
@@ -571,8 +571,8 @@ export function useClimbFilterSession<K extends string, P extends FilterChipKind
       climbType,
       onChangeClimbType: handleChangeClimbType,
       defaultClimbType,
-      betaActive,
-      onToggleBeta: handleToggleBeta,
+      betaVideoFilter,
+      onChangeBetaVideoFilter: handleChangeBetaVideoFilter,
       benchmarksActive,
       onToggleBenchmarks: handleToggleBenchmarks,
       boardFit: chipBoardFit,
@@ -604,8 +604,8 @@ export function useClimbFilterSession<K extends string, P extends FilterChipKind
       climbType,
       handleChangeClimbType,
       defaultClimbType,
-      betaActive,
-      handleToggleBeta,
+      betaVideoFilter,
+      handleChangeBetaVideoFilter,
       benchmarksActive,
       handleToggleBenchmarks,
       chipBoardFit,

@@ -26,9 +26,8 @@ import {
 import { act, fireEvent, render, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CLIMB_FILTER_STATE, type ClimbBoardFilterState } from '@boardsesh/climb-filters';
-import type { ClimbFilters } from '../../lib/climb-filter-types';
 import type { RecentFilter } from '../../lib/recent-filter-store';
-import { ClimbFilterSheet } from '../ClimbFilterSheet';
+import { ClimbFilterSheet, type ClimbFilters } from '../ClimbFilterSheet';
 import { emitSetterFilterSelection } from '../../lib/setter-filter-handoff';
 import { hapticSelection } from '../../lib/haptics';
 import { emitHoldsFilterSelection } from '../../lib/hold-filter-handoff';
@@ -196,6 +195,7 @@ type TextInputProps = {
 
 vi.mock('react-native', () => ({
   Platform: platformMock,
+  Text: 'span',
   useWindowDimensions: () => ({ width: 390, height: 844 }),
   View: ({ children, style, testID }: { children?: ReactNode; style?: StyleProp; testID?: string }) =>
     createElement(
@@ -965,9 +965,9 @@ describe('ClimbFilterSheet live selections and dismissal', () => {
     authMock.isAuthenticated = false;
     rendered.rerender(<ClimbFilterSheet {...rendered.props} />);
     expect(rendered.queryByTestId('segment-drafts')).toBeNull();
-    fireEvent.click(rendered.getByTestId('switch-mobile.filter.betaVideosDescription'));
+    fireEvent.click(rendered.getByText('mobile.filter.betaVideoFilter.with_beta'));
     expect(onSelectionChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({ status: 'any', onlyWithBetaVideos: true }),
+      expect.objectContaining({ status: 'any', betaVideoFilter: 'with_beta', onlyWithBetaVideos: undefined }),
       currentBoardFilters,
     );
   });
