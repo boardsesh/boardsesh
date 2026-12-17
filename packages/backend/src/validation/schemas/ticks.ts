@@ -52,13 +52,15 @@ const TickReportingTimeInputSchema = z.object({
   timeZone: z.string().max(96).nullish(),
 });
 
+const opinionTime = z.iso
+  .datetime({ offset: true })
+  .refine((date) => Number.isFinite(Date.parse(date)) && isAfterYearZero(date))
+  .optional();
 const tickOpinionIntent = {
   qualityEdited: z.boolean().optional(),
   difficultyEdited: z.boolean().optional(),
-  opinionAt: z.iso
-    .datetime({ offset: true })
-    .refine((date) => Number.isFinite(Date.parse(date)) && isAfterYearZero(date))
-    .optional(),
+  opinionAt: opinionTime,
+  qualityOpinionAt: opinionTime,
 };
 
 export const GetMyClimbOpinionSchema = z

@@ -16,6 +16,8 @@ export const ticksTypeDefs = /* GraphQL */ `
     difficulty: Int
     ratingUpdatedAt: String
     difficultyUpdatedAt: String
+    "Server row revision in UTC, including provider removals and relinks."
+    updatedAt: String
   }
 
   type TickBoardOption {
@@ -144,6 +146,7 @@ export const ticksTypeDefs = /* GraphQL */ `
     difficultyEdited: Boolean
     "ISO instant the climber chose the opinions, independent of the climb date or offline delivery."
     opinionAt: String
+    qualityOpinionAt: String
     privacy: PrivacyPublicationInput
     "Optional client-generated UUID for offline idempotent replay"
     uuid: ID
@@ -199,6 +202,7 @@ export const ticksTypeDefs = /* GraphQL */ `
     difficultyEdited: Boolean
     "ISO instant the climber chose the opinions, independent of the climb date or offline delivery."
     opinionAt: String
+    qualityOpinionAt: String
     privacy: PrivacyPublicationInput
     "Omit to preserve attribution; null clears it; a UUID selects a compatible physical board."
     boardUuid: String

@@ -11,6 +11,7 @@ export const GET_MY_CLIMB_OPINION = gql`
       difficulty
       ratingUpdatedAt
       difficultyUpdatedAt
+      updatedAt
     }
   }
 `;

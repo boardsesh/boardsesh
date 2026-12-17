@@ -1942,6 +1942,8 @@ export type ClimbOpinion = {
   difficultyUpdatedAt?: Maybe<Scalars['String']['output']>;
   quality?: Maybe<Scalars['Int']['output']>;
   ratingUpdatedAt?: Maybe<Scalars['String']['output']>;
+  /** Server row revision in UTC, including provider removals and relinks. */
+  updatedAt?: Maybe<Scalars['String']['output']>;
 };
 
 /** Playlist membership for a single climb in a batch query. */
@@ -12998,6 +13000,7 @@ export type SaveTickInput = {
   quality?: InputMaybe<Scalars['Int']['input']>;
   /** True to set or explicitly clear the star vote, false to keep it. */
   qualityEdited?: InputMaybe<Scalars['Boolean']['input']>;
+  qualityOpinionAt?: InputMaybe<Scalars['String']['input']>;
   reportingTime?: InputMaybe<TickReportingTimeInput>;
   /** Session ID if in a session */
   sessionId?: InputMaybe<Scalars['String']['input']>;
@@ -16146,6 +16149,7 @@ export type UpdateTickInput = {
   quality?: InputMaybe<Scalars['Int']['input']>;
   /** True to set or explicitly clear the star vote, false to keep it. */
   qualityEdited?: InputMaybe<Scalars['Boolean']['input']>;
+  qualityOpinionAt?: InputMaybe<Scalars['String']['input']>;
   reportingTime?: InputMaybe<TickReportingTimeInput>;
   /** Result of the attempt */
   status?: InputMaybe<TickStatus>;
@@ -21912,6 +21916,7 @@ export type GetMyClimbOpinionQuery = {
     difficulty?: number | null;
     ratingUpdatedAt?: string | null;
     difficultyUpdatedAt?: string | null;
+    updatedAt?: string | null;
   } | null;
 };
 
@@ -35563,6 +35568,7 @@ export const GetMyClimbOpinionDocument = {
                 { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'ratingUpdatedAt' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'difficultyUpdatedAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'updatedAt' } },
               ],
             },
           },

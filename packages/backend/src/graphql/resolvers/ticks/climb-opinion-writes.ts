@@ -42,7 +42,7 @@ function decisionAt(timestamp?: string | null) {
   return timestamp == null ? undefined : new Date(Math.min(Date.now(), parseClimbedAt(timestamp).getTime()));
 }
 
-// Check after the write, in the same transaction. A cached grade, stale
+// Check inside the tick transaction. A cached grade, stale
 // offline choice or an untouched snapshot from another angle is not a vote.
 // Ignore this whole logical tick, including any grouped attempt twins.
 async function requireFirstSendGrade(tx: Transaction, tick: BoardseshTick, group: string[]) {
@@ -97,6 +97,17 @@ export async function saveTickOpinion(
     (!previous && input.qualityEdited == null && input.difficultyEdited == null ? tick.climbedAt : undefined);
   const decision = decisionAt(submittedAt);
 
+  const firstSendCandidate =
+    tick.boardType === 'spray' &&
+    tick.status !== 'attempt' &&
+    climbOpinionReadsEnabled() &&
+    (!previous || previous.status === 'attempt' || previous.angle !== tick.angle);
+  // A graded project doesn't require a replacement grade if the climber
+  // withdraws their earlier suggestion while sending it. Otherwise verify
+  // after the write so only an accepted grade can qualify a new project.
+  if (firstSendCandidate && difficulty === null) {
+    await requireFirstSendGrade(tx, tick, group);
+  }
   const changed = await upsertClimbOpinion(tx, {
     userId: tick.userId,
     boardType: tick.boardType,
@@ -107,13 +118,9 @@ export async function saveTickOpinion(
     status: tick.status,
     boardId: tick.boardId,
     decidedAt: decision,
+    ratingDecidedAt: decisionAt(input.qualityOpinionAt),
   });
-  if (
-    tick.boardType === 'spray' &&
-    tick.status !== 'attempt' &&
-    climbOpinionReadsEnabled() &&
-    (!previous || previous.status === 'attempt' || previous.angle !== tick.angle)
-  ) {
+  if (firstSendCandidate && difficulty !== null) {
     await requireFirstSendGrade(tx, tick, group);
   }
   if (changed && !previous && climbOpinionReadsEnabled()) {
