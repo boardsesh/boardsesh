@@ -244,16 +244,16 @@ class NativeUploadLanesTest < Minitest::Test
       (@app_store_uploads ||= []) << options
     end
   end
-
   def setup
     @original_env = ENV.to_h
     @root = Dir.mktmpdir("native-upload-lanes-")
     @fastlane_directory = File.join(@root, "fastlane")
     FileUtils.mkdir_p(File.join(@fastlane_directory, "lib"))
+    FileUtils.cp(File.expand_path("../lib/approved_listing.rb", __dir__), File.join(@fastlane_directory, "lib"))
     FileUtils.cp(File.expand_path("../Deliverfile", __dir__), File.join(@fastlane_directory, "Deliverfile"))
     File.write(File.join(@fastlane_directory, "lib", "android_release.rb"), "# Stubbed runner above\n")
     File.write(File.join(@fastlane_directory, "lib", "play_listing.rb"), "# Stubbed runner above\n")
-    # Pure constants, required for real at the top of this file.
+    ENV["LEGACY_PINNED_LISTING"] = "true"
     File.write(File.join(@fastlane_directory, "lib", "app_store_version_states.rb"), "# Real constants loaded above\n")
     File.write(File.join(@fastlane_directory, "lib", "screenshot_upload.rb"), "# Real helper loaded above\n")
     @dsl = Module.new

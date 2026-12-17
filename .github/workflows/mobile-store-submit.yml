@@ -267,6 +267,10 @@ jobs:
           git fetch --quiet --no-tags --depth=1 origin "$RELEASE_SHA"
           rm -rf fastlane/metadata
           git checkout "$RELEASE_SHA" -- fastlane/metadata
+          if ! git cat-file -e "$RELEASE_SHA:fastlane/metadata/marketing-approved.json" 2>/dev/null &&
+             ! git cat-file -e "$RELEASE_SHA:fastlane/lib/approved_listing.rb" 2>/dev/null; then
+            echo 'LEGACY_PINNED_LISTING=true' >> "$GITHUB_ENV"
+          fi
 
       - uses: voidzero-dev/setup-vp@v1
         with:

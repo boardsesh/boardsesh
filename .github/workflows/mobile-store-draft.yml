@@ -510,6 +510,10 @@ jobs:
           git fetch --quiet --no-tags origin "$RELEASE_SOURCE_SHA"
           rm -rf fastlane/metadata
           git checkout "$RELEASE_SOURCE_SHA" -- fastlane/metadata
+          if ! git cat-file -e "$RELEASE_SOURCE_SHA:fastlane/metadata/marketing-approved.json" 2>/dev/null &&
+             ! git cat-file -e "$RELEASE_SOURCE_SHA:fastlane/lib/approved_listing.rb" 2>/dev/null; then
+            echo 'LEGACY_PINNED_LISTING=true' >> "$GITHUB_ENV"
+          fi
 
       - name: Setup Ruby and fastlane
         uses: ruby/setup-ruby@v1
@@ -740,6 +744,10 @@ jobs:
           git fetch --quiet --no-tags origin "$RELEASE_SOURCE_SHA"
           rm -rf fastlane/metadata
           git checkout "$RELEASE_SOURCE_SHA" -- fastlane/metadata
+          if ! git cat-file -e "$RELEASE_SOURCE_SHA:fastlane/metadata/marketing-approved.json" 2>/dev/null &&
+             ! git cat-file -e "$RELEASE_SOURCE_SHA:fastlane/lib/approved_listing.rb" 2>/dev/null; then
+            echo 'LEGACY_PINNED_LISTING=true' >> "$GITHUB_ENV"
+          fi
 
       - name: Setup Ruby and fastlane
         uses: ruby/setup-ruby@v1
