@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { type ReactNode, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HighlightTarget } from '../../../hooks/use-highlight-share';
+import type { SheetTopBarTrailing } from '../../SheetTopBar';
 import type { ButtonProps } from '../../Button.types';
 import type { SegmentedControlProps } from '../../SegmentedControl.types';
 
@@ -46,14 +47,22 @@ vi.mock('../../SegmentedControl', () => ({
     )),
 }));
 vi.mock('../../Text', () => ({ Text: ({ children }: { children: ReactNode }) => <span>{children}</span> }));
-vi.mock('../../SheetTopBar', () => ({ SheetTopBar: () => null }));
+vi.mock('../../SheetTopBar', () => ({
+  SheetTopBar: ({ trailing }: { trailing: SheetTopBarTrailing }) => (
+    <button disabled={trailing.disabled} onClick={trailing.onPress} aria-label={trailing.accessibilityLabel}>
+      {trailing.label}
+    </button>
+  ),
+}));
 vi.mock('../../ModalSheet', () => ({
   ModalSheet: ({
     visible,
+    header,
     children,
     onFullyDismissed,
   }: {
     visible: boolean;
+    header: ReactNode;
     children: ReactNode;
     onFullyDismissed: () => void;
   }) => {
@@ -62,7 +71,12 @@ vi.mock('../../ModalSheet', () => ({
         onFullyDismissed();
       }
     }, [visible, onFullyDismissed]);
-    return visible ? <div>{children}</div> : null;
+    return visible ? (
+      <div>
+        {header}
+        {children}
+      </div>
+    ) : null;
   },
 }));
 vi.mock('../../sheet-snap-points', () => ({ LARGE_SNAP_POINTS: ['90%'] }));
@@ -131,6 +145,7 @@ describe('highlight share sheet', () => {
     click('beta');
     await screen.findByText('preview-png');
     calls.request.mockResolvedValueOnce({ createInstagramArtwork: 'data:image/png;base64,UE5H' });
+    expect(screen.getByRole('button', { name: 'saveSticker' })).toBeTruthy();
     click('copySticker');
     await screen.findByText('copiedSticker');
     expect(calls.copySticker).toHaveBeenCalledWith('UE5H');
@@ -164,7 +179,8 @@ describe('highlight share sheet', () => {
     expect(screen.queryByText('story')).toBeNull();
     click('retry');
     await screen.findByText('preview-png');
-    click('saveCard');
+    expect(screen.getByRole('button', { name: 'saveCard' })).toBeTruthy();
+    click('save');
     await screen.findByText('saved');
     expect(calls.request.mock.calls.at(-1)?.[0].variables.input).toEqual({
       kind: 'session',

@@ -69,6 +69,23 @@ export default function HighlightShareSheet({ request: { target, url }, generati
         <SheetTopBar
           title={t('mobile.highlightShare.title')}
           leading={{ kind: 'close', onPress: () => close('dismissed') }}
+          trailing={
+            image === null
+              ? {
+                  kind: 'forward',
+                  label: t('mobile.highlightShare.retry'),
+                  onPress: artwork.retry,
+                }
+              : {
+                  kind: 'forward',
+                  label: t('mobile.highlightShare.save'),
+                  accessibilityLabel:
+                    style === 'card' ? t('mobile.highlightShare.saveCard') : t('mobile.highlightShare.saveSticker'),
+                  onPress: () => void artwork.send('save'),
+                  disabled,
+                  loading: busy === 'save',
+                }
+          }
         />
       }
     >
@@ -126,7 +143,6 @@ export default function HighlightShareSheet({ request: { target, url }, generati
               <Text color={materialSurfaces.dark.label} style={styles.center}>
                 {t('mobile.highlightShare.unavailable')}
               </Text>
-              <Button variant="filled" title={t('mobile.highlightShare.retry')} onPress={artwork.retry} />
             </View>
           )}
         </View>
@@ -182,14 +198,6 @@ export default function HighlightShareSheet({ request: { target, url }, generati
             onPress={() => void artwork.send('copySticker')}
           />
         )}
-        <Button
-          icon="photo"
-          title={style === 'card' ? t('mobile.highlightShare.saveCard') : t('mobile.highlightShare.saveSticker')}
-          variant={available?.story || (available?.reel && style !== 'card') ? 'outlined' : 'filled'}
-          disabled={disabled}
-          loading={busy === 'save'}
-          onPress={() => void artwork.send('save')}
-        />
         <View style={styles.row}>
           <Button
             style={styles.flex}
