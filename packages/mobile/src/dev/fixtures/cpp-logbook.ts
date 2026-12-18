@@ -2,7 +2,6 @@ import { getBoulderGradesForBoard } from '@boardsesh/board-constants/boulder-gra
 import { filtersForStatusSegment } from '@boardsesh/logbook';
 import type { StoryBoardPresentation } from '../stories/story-board-fixture';
 import { buildStoryAscents } from './ascents';
-import { STORY_CLIMBS } from './climbs';
 
 // Keep the same local climbing hours and day dividers on every capture host.
 export const CPP_LOGBOOK_NOW = new Date(2026, 11, 13, 12).getTime();
@@ -15,11 +14,7 @@ export function buildCppLogbook(fixture: StoryBoardPresentation) {
     layoutIds: fixture.spray ? [] : [layoutId],
     ...filtersForStatusSegment(fixture.attemptsOnly ? 'attempts' : 'all'),
   };
-  // The Kilter Original scene has one climb. Two more Original problems use
-  // the same placement ids on the 12×12 board (checked in the fixture tests).
-  const climbs =
-    boardName === 'kilter' && layoutId === 1 ? [...fixture.climbs, STORY_CLIMBS[0], STORY_CLIMBS[4]] : fixture.climbs;
-  const ticks = buildStoryAscents({ ...fixture, climbs }).map((tick) => ({
+  const ticks = buildStoryAscents(fixture).map((tick) => ({
     ...tick,
     wall: fixture.label,
     difficulty: grades.find((grade) => grade.difficulty_name === tick.difficultyName)?.difficulty_id ?? null,

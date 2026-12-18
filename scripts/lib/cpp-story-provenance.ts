@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { canonicalJson } from './screenshot-fixtures';
 import { isReplayCapturePath } from './screenshot-capture-source';
 import { cppStoryCaptures } from './mobile-visual-stories';
-import { readCppPage, type CppTarget } from './screenshot-cpp';
+import { readCppPage, resolveCppRecipes, type CppTarget } from './screenshot-cpp';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const digest = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
@@ -23,8 +23,13 @@ export interface CppStoryCapture {
   captures: Array<{ name: string; storyId: string; nativeActivityBoard?: string; sha256: string }>;
 }
 
+/** The native Island thumbnail is served from the page's pinned backend replay. */
+export function isCppStorySource(path: string) {
+  return isReplayCapturePath(path) || /^app-stores\/apple\/cpp-fixtures\/[^/]+\.json$/.test(path);
+}
+
 /** Hash the actual checkout, including new source files, rather than claiming a backend recording. */
-export function cppStorySourceSha256(root = ROOT, include = isReplayCapturePath): string {
+export function cppStorySourceSha256(root = ROOT, include = isCppStorySource): string {
   const paths = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], {
     cwd: root,
     encoding: 'utf8',
@@ -89,4 +94,43 @@ export function assertCppStoryCapture(
   if (canonicalJson(candidate) !== canonicalJson(rebuilt)) {
     throw new Error('CPP story scene or pixel provenance changed');
   }
+}
+
+/** Recorded replays include unused native scenes. View stories capture the exact
+ * input set for the current recipes and obtain physical cards separately. */
+export function resolveCppFrameInput(
+  input: string,
+  names: readonly string[],
+  expected: Pick<CppStoryCapture, 'target' | 'locale' | 'device'>,
+) {
+  const page = readCppPage(expected.target);
+  const proof: unknown = JSON.parse(readFileSync(join(input, 'cpp-capture.json'), 'utf8'));
+  if (!proof || typeof proof !== 'object' || !('target' in proof) || proof.target !== expected.target) {
+    throw new Error('CPP raw captures lack target and fixture provenance');
+  }
+  if ('kind' in proof && proof.kind === 'view-stories') {
+    assertCppStoryCapture(proof, { ...expected, sourceSha256: cppStorySourceSha256() }, input);
+    const required = proof.captures.map(({ name }) => name + '.png').sort();
+    const actual = [...names].sort();
+    if (actual.length !== required.length || required.some((name, index) => actual[index] !== name)) {
+      throw new Error(`Incomplete CPP story capture: expected ${required.join(', ')}; found ${actual.join(', ')}`);
+    }
+    return {
+      recipes: page.recipes[expected.device.startsWith('ipad-') ? 'ipad' : 'phone'],
+      provenance: { storyCapture: proof },
+    };
+  }
+  if ('kind' in proof || !('verified' in proof)) {
+    throw new Error('Unknown CPP capture provenance');
+  }
+  // A first recording is diagnostic only. Never copy a fixture pin from
+  // unverified input into the presentation used by the upload gate.
+  const fixtureSha256 = 'fixtureSha256' in proof ? proof.fixtureSha256 : undefined;
+  if (fixtureSha256 !== undefined && (typeof fixtureSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(fixtureSha256))) {
+    throw new Error('Invalid CPP recording fixture pin');
+  }
+  if (proof.verified !== (fixtureSha256 !== undefined)) {
+    throw new Error('Invalid CPP recording verification');
+  }
+  return { recipes: resolveCppRecipes(page, expected.device, names), provenance: { fixtureSha256 } };
 }
