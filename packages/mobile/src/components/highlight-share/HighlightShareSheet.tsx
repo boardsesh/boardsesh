@@ -1,11 +1,9 @@
 import type { InstagramArtworkStyle } from '@boardsesh/graphql/operations';
 import { materialSurfaces } from '@boardsesh/velvet-tokens';
-import { setStringAsync } from 'expo-clipboard';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { HighlightOutcome, HighlightRequest } from '../../hooks/use-highlight-share';
-import { isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { cardCorners, spacing } from '../../theme/tokens';
 import { Button } from '../Button';
 import { ModalSheet } from '../ModalSheet';
@@ -29,7 +27,6 @@ export default function HighlightShareSheet({ request: { target, url }, generati
   const [visible, setVisible] = useState(true);
   const [style, setStyle] = useState<InstagramArtworkStyle>('card');
   const [crew, setCrew] = useState(false);
-  const [copied, setCopied] = useState<boolean>();
   const artwork = useHighlightArtwork(target, generation, style, crew, () => close('opened'));
   const { available, image, busy, feedback } = artwork;
   const previewHeight = Math.max(206, Math.min(384, height * 0.35));
@@ -40,15 +37,11 @@ export default function HighlightShareSheet({ request: { target, url }, generati
     setVisible(false);
   }
 
-  async function copy() {
-    if (url && isAuthCredentialGenerationCurrent(generation)) {
-      setCopied(await setStringAsync(url).catch(() => false));
-    }
-  }
-
   const FormatPicker = target.kind === 'climb' ? ScrollableTabs : SegmentedControl;
   const cardHint = target.kind === 'climb' ? t('mobile.highlightShare.betaHint') : t('mobile.highlightShare.reelHint');
   const message = {
+    copiedLink: null,
+    copyLinkFailed: t('mobile.highlightShare.copyFailed'),
     copiedSticker: t('mobile.highlightShare.copiedSticker'),
     copyStickerFailed: t('mobile.highlightShare.copyStickerFailed'),
     saved: t('mobile.highlightShare.saved'),
@@ -153,7 +146,7 @@ export default function HighlightShareSheet({ request: { target, url }, generati
             </View>
           )}
         </View>
-        {feedback && (
+        {feedback && message[feedback] && (
           <Text accessibilityLiveRegion="polite" style={styles.center}>
             {message[feedback]}
           </Text>
@@ -217,15 +210,14 @@ export default function HighlightShareSheet({ request: { target, url }, generati
           {url && (
             <Button
               style={styles.flex}
-              title={copied ? t('mobile.highlightShare.copied') : t('mobile.highlightShare.copy')}
+              title={feedback === 'copiedLink' ? t('mobile.highlightShare.copied') : t('mobile.highlightShare.copy')}
               variant="text"
               icon="copy"
               disabled={!!busy}
-              onPress={() => void copy()}
+              onPress={() => void artwork.copyLink(url)}
             />
           )}
         </View>
-        {copied === false && <Text accessibilityLiveRegion="polite">{t('mobile.highlightShare.copyFailed')}</Text>}
       </View>
     </ModalSheet>
   );

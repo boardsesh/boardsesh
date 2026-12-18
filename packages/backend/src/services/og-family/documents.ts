@@ -20,7 +20,10 @@ export const OG_PLAYLIST_CLIMBS = parse(/* GraphQL */ `
     playlistClimbs(input: $input) {
       totalCount
       climbs {
+        boardType
         layoutId
+        compatibleSizeIds
+        requiredSetIds
         frames
       }
     }

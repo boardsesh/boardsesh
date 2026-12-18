@@ -16,6 +16,7 @@ const calls = vi.hoisted(() => ({
   copy: vi.fn(),
   write: vi.fn(),
   release: vi.fn(),
+  stage: vi.fn(),
   track: vi.fn(),
   finish: vi.fn(),
   current: true,
@@ -103,7 +104,7 @@ vi.mock('../../../lib/auth-store', () => ({
   },
 }));
 vi.mock('../../../lib/temporary-share-image', () => ({
-  trackPickedClip: () => calls.release,
+  stagePickedClip: calls.stage,
   validateShareImage: vi.fn(),
   withTemporaryShareImage: calls.write,
 }));
@@ -127,7 +128,9 @@ const climb = {
 } as const;
 const url = 'https://www.boardsesh.com/session/session-1';
 const preview = { createInstagramArtwork: 'preview-png' };
-const clip = { uri: 'file:///cache/ImagePicker/clip.mp4', duration: 9100 };
+const filename = '8d41c561-1f90-4e25-8b26-96a9aa67c9bd.mp4';
+const clip = { uri: `file:///cache/ImagePicker/${filename}`, duration: 9100 };
+const stagedUri = `file:///cache/boardsesh-reel-clips/${filename}`;
 const click = (text: string) => fireEvent.click(screen.getByText(text));
 function sheet(subject: HighlightTarget = target) {
   return render(<HighlightShareSheet request={{ target: subject, url }} generation={1} onFinish={calls.finish} />);
@@ -139,6 +142,7 @@ beforeEach(() => {
   calls.available.mockResolvedValue(true);
   calls.request.mockResolvedValue(preview);
   calls.pick.mockResolvedValue({ canceled: false, assets: [clip] });
+  calls.stage.mockReturnValue({ uri: stagedUri, release: calls.release });
   calls.copy.mockResolvedValue(true);
   calls.write.mockImplementation(async (_png: string, _generation: number, send: (uri: string) => Promise<void>) =>
     send('file:///image.png'),
@@ -166,7 +170,7 @@ describe('Share your beta', () => {
         action: 'reel',
         sticker: true,
         imageUri: 'file:///image.png',
-        videoUri: clip.uri,
+        videoUri: stagedUri,
         caption,
       }),
     );
@@ -221,6 +225,23 @@ describe('Share your beta', () => {
 });
 
 describe('highlight share sheet', () => {
+  it('shows only the latest clipboard confirmation when alternating a sticker and link', async () => {
+    sheet(climb);
+    click('text');
+    await screen.findByText('preview-png');
+    calls.request.mockResolvedValue({ createInstagramArtwork: 'data:image/png;base64,UE5H' });
+    click('copySticker');
+    await screen.findByText('copiedSticker');
+    click('copy');
+    await screen.findByText('copied');
+    expect(screen.queryByText('copiedSticker')).toBeNull();
+    click('copySticker');
+    await screen.findByText('copiedSticker');
+    expect(screen.queryByText('copied')).toBeNull();
+    expect(calls.copySticker).toHaveBeenCalledTimes(2);
+    expect(calls.copy).toHaveBeenCalledWith(url);
+  });
+
   it.each(['beta', 'text'])('copies the %s climb sticker as PNG bytes for an existing video', async (style) => {
     sheet(climb);
     await screen.findByText('preview-png');
@@ -312,13 +333,14 @@ describe('highlight share sheet', () => {
         expect(calls.share).toHaveBeenCalledWith({
           action: 'reel',
           sticker: true,
-          videoUri: clip.uri,
+          videoUri: stagedUri,
           imageUri: 'file:///image.png',
         }),
       );
       expect(calls.pick).toHaveBeenCalledWith(expect.objectContaining({ mediaTypes: ['videos'] }));
       expect(calls.request.mock.calls.at(-1)?.[0].variables.input).toMatchObject({ style, branded: true });
       expect(JSON.stringify(calls.request.mock.calls)).not.toContain(clip.uri);
+      expect(JSON.stringify(calls.request.mock.calls)).not.toContain(stagedUri);
       expect(calls.release).toHaveBeenCalledWith(true);
     },
   );
@@ -344,10 +366,27 @@ describe('highlight share sheet', () => {
     expect(calls.request.mock.calls[0][0].signal.aborted).toBe(true);
   });
 
-  it('stays in the preview on cancellation and discards oversized clips', async () => {
+  it.each([undefined, 0, 1024])(
+    'rejects oversized staged clips before rendering despite picker size %s',
+    async (fileSize) => {
+      calls.pick.mockResolvedValueOnce({ canceled: false, assets: [{ ...clip, fileSize }] });
+      calls.stage.mockReturnValueOnce(undefined);
+      sheet();
+      click('minimal');
+      await screen.findByText('preview-png');
+      calls.request.mockClear();
+      click('reel');
+      await screen.findByText('clip');
+      expect(calls.stage).toHaveBeenCalledWith(clip.uri, 1);
+      expect(calls.request).not.toHaveBeenCalled();
+      expect(calls.share).not.toHaveBeenCalled();
+    },
+  );
+
+  it('stays in the preview on cancellation and discards overlong clips', async () => {
     calls.pick
       .mockResolvedValueOnce({ canceled: true })
-      .mockResolvedValueOnce({ canceled: false, assets: [{ ...clip, fileSize: 80_000_000 }] });
+      .mockResolvedValueOnce({ canceled: false, assets: [{ ...clip, duration: 60_001 }] });
     sheet();
     click('minimal');
     await screen.findByText('preview-png');
@@ -359,6 +398,16 @@ describe('highlight share sheet', () => {
     await screen.findByText('clip');
     expect(calls.release).toHaveBeenCalledWith(false);
     expect(calls.share).not.toHaveBeenCalled();
+  });
+
+  it('uses a valid staged file when the picker reports a larger original video', async () => {
+    calls.pick.mockResolvedValueOnce({ canceled: false, assets: [{ ...clip, fileSize: 80_000_000 }] });
+    sheet();
+    click('visual');
+    await screen.findByText('preview-png');
+    click('reel');
+    await waitFor(() => expect(calls.share).toHaveBeenCalledWith(expect.objectContaining({ videoUri: stagedUri })));
+    expect(calls.release).toHaveBeenCalledWith(true);
   });
 
   it('checks each destination independently', async () => {

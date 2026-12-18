@@ -21,11 +21,34 @@ const allText = (content: {
 }) => [heroText(content), ...content.rows.map((row) => row.runs.map((run) => run.text).join(''))].join('\n');
 
 describe('playlist art', () => {
+  const kilter = { boardType: 'kilter', layoutId: 1, compatibleSizeIds: null, requiredSetIds: null };
+
+  it('uses the 8×10 Woods hold map and skips Woods climbs with no known size', () => {
+    const woods = { ...kilter, boardType: 'woods', requiredSetIds: [1], frames: 'p44r4p77r3' };
+    expect(buildPlaylistArt('woods', [woods])).toBeNull();
+    expect(buildPlaylistArt('woods', [woods, { ...woods, compatibleSizeIds: [1] }])).toMatchObject({
+      boardName: 'woods',
+      layoutId: 1,
+      sizeId: 1,
+      setIds: '1',
+      frames: woods.frames,
+    });
+  });
+
+  it('ignores other boards and incompatible sets in a mixed playlist', () => {
+    const art = buildPlaylistArt('kilter', [
+      { ...kilter, boardType: 'woods', compatibleSizeIds: [1], frames: 'p44r4' },
+      { ...kilter, requiredSetIds: [99999], frames: 'p3000r12' },
+      { ...kilter, compatibleSizeIds: [10], frames: 'p1140r12' },
+    ]);
+    expect(art).toMatchObject({ boardName: 'kilter', sizeId: 10, frames: 'p1140r12' });
+  });
+
   it('lights the first climb on the dominant layout, and only that climb', () => {
     const art = buildPlaylistArt('kilter', [
-      { layoutId: 8, frames: 'p3000r12' },
-      { layoutId: 1, frames: 'p1r12p2r13' },
-      { layoutId: 1, frames: 'p9r12' },
+      { ...kilter, layoutId: 8, frames: 'p3000r12' },
+      { ...kilter, frames: 'p1r12p2r13' },
+      { ...kilter, frames: 'p9r12' },
     ]);
 
     expect(art?.layoutId).toBe(1);
@@ -35,11 +58,11 @@ describe('playlist art', () => {
   it('keeps a climb whole, however many holds it uses', () => {
     const frames = Array.from({ length: 120 }, (_unused, index) => `p${1000 + index}r12`).join('');
 
-    expect(buildPlaylistArt('kilter', [{ layoutId: 1, frames }])?.frames).toBe(frames);
+    expect(buildPlaylistArt('kilter', [{ ...kilter, frames }])?.frames).toBe(frames);
   });
 
   it('flattens a multi-frame climb so a hold it clears still shows', () => {
-    const frames = buildPlaylistArt('kilter', [{ layoutId: 1, frames: 'p1r12p2r13,p3r14' }])?.frames;
+    const frames = buildPlaylistArt('kilter', [{ ...kilter, frames: 'p1r12p2r13,p3r14' }])?.frames;
 
     expect(frames?.match(/p\d+/g)).toEqual(['p1', 'p2', 'p3']);
   });
@@ -47,19 +70,21 @@ describe('playlist art', () => {
   it('skips a climb with no frames', () => {
     expect(
       buildPlaylistArt('kilter', [
-        { layoutId: 1, frames: null },
-        { layoutId: 1, frames: 'p5r12' },
+        { ...kilter, frames: null },
+        { ...kilter, frames: 'p5r12' },
       ])?.frames,
     ).toBe('p5r12');
   });
 
   it('has no art with no drawable climb', () => {
     expect(buildPlaylistArt('kilter', [])).toBeNull();
-    expect(buildPlaylistArt('kilter', [{ layoutId: null, frames: 'p1r12' }])).toBeNull();
+    expect(buildPlaylistArt('kilter', [{ ...kilter, layoutId: null, frames: 'p1r12' }])).toBeNull();
   });
 
   it('never draws a spray wall through the catalogue path', () => {
-    expect(buildPlaylistArt('spray', [{ layoutId: 90001, frames: 'p501r1' }])).toBeNull();
+    expect(
+      buildPlaylistArt('spray', [{ ...kilter, boardType: 'spray', layoutId: 90001, frames: 'p501r1' }]),
+    ).toBeNull();
   });
 });
 

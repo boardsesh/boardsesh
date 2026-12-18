@@ -332,7 +332,7 @@ describe('public artwork', () => {
       kind: 'playlist',
       name: 'Fridays',
       climbCount: 1,
-      art: { frames },
+      art: { frames, boardName: 'kilter', sizeId: 10 },
     });
     await db.update(schema.playlists).set({ isPublic: false }).where(eq(schema.playlists.id, playlistId));
     expect(await loadArtworkModel(input, owner)).toBeNull();

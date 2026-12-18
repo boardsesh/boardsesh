@@ -5,7 +5,7 @@ import {
   type InstagramArtworkInput,
   type InstagramArtworkStyle,
 } from '@boardsesh/graphql/operations';
-import { setImageAsync } from 'expo-clipboard';
+import { setImageAsync, setStringAsync } from 'expo-clipboard';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useGradeFormat } from '../../hooks/use-grade-format';
@@ -13,10 +13,18 @@ import type { HighlightTarget } from '../../hooks/use-highlight-share';
 import { isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { getHttpClient } from '../../lib/graphql/client';
 import { isBetaReelAvailable, isInstagramAvailable, shareInstagramArtwork } from '../../lib/instagram-share';
-import { trackPickedClip, validateShareImage, withTemporaryShareImage } from '../../lib/temporary-share-image';
+import { stagePickedClip, validateShareImage, withTemporaryShareImage } from '../../lib/temporary-share-image';
 
 type Action = 'story' | 'reel' | 'save' | 'copySticker';
-type Feedback = 'copiedSticker' | 'copyStickerFailed' | 'saved' | 'invalidClip' | 'failed' | 'saveFailed';
+type Feedback =
+  | 'copiedLink'
+  | 'copyLinkFailed'
+  | 'copiedSticker'
+  | 'copyStickerFailed'
+  | 'saved'
+  | 'invalidClip'
+  | 'failed'
+  | 'saveFailed';
 type Preview = { input: InstagramArtworkInput; image: string | null };
 
 async function render(input: InstagramArtworkInput, generation: number, signal: AbortSignal) {
@@ -47,7 +55,7 @@ export function useHighlightArtwork(
   const [available, setAvailable] = useState<{ story: boolean; reel: boolean }>();
   const [preview, setPreview] = useState<Preview>();
   const [retryCount, setRetryCount] = useState(0);
-  const [busy, setBusy] = useState<Action>();
+  const [busy, setBusy] = useState<Action | 'copyLink'>();
   const [feedback, setFeedback] = useState<Feedback>();
   const flight = useRef<AbortController | null>(null);
   const betaComposer = reelCaption !== undefined;
@@ -111,6 +119,27 @@ export function useHighlightArtwork(
   // Never flash a previous style or another crew's image while the new request starts.
   const image = preview?.input === input ? preview.image : undefined;
   const canCopySticker = style === 'beta' || style === 'text';
+
+  // Links work before artwork loads. A link and a sticker share the same
+  // clipboard, so keep only the result of the last write visible.
+  async function copyLink(url: string) {
+    if (flight.current || !isAuthCredentialGenerationCurrent(generation)) {
+      return;
+    }
+    const controller = new AbortController();
+    flight.current = controller;
+    setBusy('copyLink');
+    setFeedback(undefined);
+    const copied = await setStringAsync(url).catch(() => false);
+    if (flight.current === controller) {
+      flight.current = null;
+      setBusy(undefined);
+      if (isAuthCredentialGenerationCurrent(generation)) {
+        setFeedback(copied ? 'copiedLink' : 'copyLinkFailed');
+      }
+    }
+  }
+
   async function send(action: Action) {
     const sticker = style !== 'card';
     if (!input || !image || flight.current || !isAuthCredentialGenerationCurrent(generation)) {
@@ -127,10 +156,9 @@ export function useHighlightArtwork(
     flight.current = controller;
     setBusy(action);
     setFeedback(undefined);
-    let releaseClip: ReturnType<typeof trackPickedClip>;
+    let stagedClip: ReturnType<typeof stagePickedClip>;
     let handedOff = false;
     try {
-      let videoUri: string | undefined;
       if (action === 'reel') {
         const result = await launchImageLibraryAsync({ mediaTypes: ['videos'], videoMaxDuration: 60 });
         if (result.canceled) {
@@ -140,18 +168,14 @@ export function useHighlightArtwork(
         if (!clip) {
           return;
         }
-        releaseClip = trackPickedClip(clip.uri, generation);
+        stagedClip = stagePickedClip(clip.uri, generation);
         if (!current()) {
           return;
         }
-        if (
-          (clip.duration != null && (clip.duration < 3000 || clip.duration > 60_000)) ||
-          (clip.fileSize != null && clip.fileSize > 50 * 1024 * 1024)
-        ) {
+        if (!stagedClip || (clip.duration != null && (clip.duration < 3000 || clip.duration > 60_000))) {
           setFeedback('invalidClip');
           return;
         }
-        videoUri = clip.uri;
       }
       // Recheck private access after preview and any time spent picking a clip.
       // Direct Stories must omit the wordmark. Saved artwork and Reel stickers carry it.
@@ -173,7 +197,7 @@ export function useHighlightArtwork(
           if (!current()) {
             return;
           }
-          await shareInstagramArtwork({ action, imageUri, sticker, videoUri, caption: reelCaption });
+          await shareInstagramArtwork({ action, imageUri, sticker, videoUri: stagedClip?.uri, caption: reelCaption });
           handedOff = true;
         },
         action !== 'save',
@@ -197,7 +221,7 @@ export function useHighlightArtwork(
         setFeedback(failures[action]);
       }
     } finally {
-      releaseClip?.(handedOff);
+      stagedClip?.release(handedOff);
       if (flight.current === controller) {
         flight.current = null;
         setBusy(undefined);
@@ -211,6 +235,7 @@ export function useHighlightArtwork(
     feedback,
     image,
     canCopySticker,
+    copyLink,
     send,
     cancel,
     retry: () => setRetryCount((count) => count + 1),

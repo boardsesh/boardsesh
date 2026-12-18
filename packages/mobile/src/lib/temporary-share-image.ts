@@ -6,13 +6,39 @@ import { isAuthCredentialGenerationCurrent, subscribeAuthCredentialGenerationCha
 
 const PNG_PREFIX = 'data:image/png;base64,';
 const MAX_CARD_DATA_URL_LENGTH = 4 * 1024 * 1024;
+const MAX_CLIP_BYTES = 50 * 1024 * 1024;
 const ANDROID_SHARE_GRACE_MS = 60_000;
+const STALE_SHARE_MS = 24 * 60 * 60 * 1000;
+const CARD_CACHE = 'boardsesh-session-cards';
+const CLIP_CACHE = 'boardsesh-reel-clips';
 let initialized = false;
 let subscribed = false;
 const cleanups = new Set<() => void>();
 
-function cardDirectory(): Directory {
-  return new Directory(Paths.cache, 'boardsesh-session-cards');
+function shareDirectory(name: typeof CARD_CACHE | typeof CLIP_CACHE, generation: number): Directory {
+  if (!initialized) {
+    // A killed process loses the in-memory release timers. Reclaim only our
+    // own files on the next share, never the picker's shared cache. Recent
+    // Android grants may still be in use, so restart their foreground grace.
+    for (const cache of [CARD_CACHE, CLIP_CACHE]) {
+      const directory = new Directory(Paths.cache, cache);
+      if (!directory.exists) {
+        continue;
+      }
+      for (const entry of directory.list()) {
+        if (entry instanceof File) {
+          const recent = Date.now() - (entry.lastModified ?? Date.now()) < STALE_SHARE_MS;
+          trackTemporaryFile(entry, generation)(recent);
+        }
+      }
+    }
+    initialized = true;
+  }
+  const directory = new Directory(Paths.cache, name);
+  if (!directory.exists) {
+    directory.create({ intermediates: true });
+  }
+  return directory;
 }
 
 export function validateShareImage(imageDataUrl: string, generation: number): void {
@@ -32,14 +58,7 @@ export async function withTemporaryShareImage(
   retainForReceiver = true,
 ): Promise<void> {
   validateShareImage(imageDataUrl, generation);
-  const directory = cardDirectory();
-  if (!initialized) {
-    if (directory.exists) {
-      directory.delete();
-    }
-    directory.create({ intermediates: true });
-    initialized = true;
-  }
+  const directory = shareDirectory(CARD_CACHE, generation);
   const file = new File(directory, `session-${randomUUID()}.png`);
   const release = trackTemporaryFile(file, generation);
   let shared = false;
@@ -56,13 +75,43 @@ export async function withTemporaryShareImage(
   }
 }
 
-/** Only the picker's generated copy is ours. Never remove a library asset or another app file. */
-export function trackPickedClip(uri: string, generation: number) {
+/** Expo exports the selected video to ImagePicker/<UUID>.<extension> on both platforms. */
+export function stagePickedClip(uri: string, generation: number) {
   const folder = new Directory(Paths.cache, 'ImagePicker').uri.replace(/\/$/, '') + '/';
-  if (!uri.startsWith(folder) || !/^[a-z0-9_-]+\.[a-z0-9]+$/i.test(uri.slice(folder.length))) {
+  const filename = uri.slice(folder.length);
+  if (!uri.startsWith(folder) || !/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}\.[a-z\d]+$/i.test(filename)) {
     return undefined;
   }
-  return trackTemporaryFile(new File(uri), generation);
+  const file = new File(uri);
+  try {
+    if (!isAuthCredentialGenerationCurrent(generation) || !file.exists) {
+      removeTemporaryFile(file);
+      return undefined;
+    }
+    const directory = shareDirectory(CLIP_CACHE, generation);
+    // Same-volume rename. Expo updates file.uri to point to the new location.
+    file.moveSync(new File(directory, filename));
+    // Picker metadata can describe the original asset, not the exported clip.
+    const size = file.size;
+    if (!(size >= 1 && size <= MAX_CLIP_BYTES)) {
+      removeTemporaryFile(file);
+      return undefined;
+    }
+    return { uri: file.uri, release: trackTemporaryFile(file, generation) };
+  } catch (error) {
+    removeTemporaryFile(file);
+    throw error;
+  }
+}
+
+function removeTemporaryFile(file: File) {
+  try {
+    if (file.exists) {
+      file.delete();
+    }
+  } catch (error) {
+    reportHandledError(error, { tags: { source: 'integration', op: 'session-card-cleanup' } });
+  }
 }
 
 function trackTemporaryFile(file: File, generation: number) {
@@ -73,15 +122,8 @@ function trackTemporaryFile(file: File, generation: number) {
       clearTimeout(cleanupTimer);
     }
     foregroundSubscription?.remove();
-    try {
-      if (file.exists) {
-        file.delete();
-      }
-    } catch (error) {
-      reportHandledError(error, { tags: { source: 'integration', op: 'session-card-cleanup' } });
-    } finally {
-      cleanups.delete(cleanup);
-    }
+    removeTemporaryFile(file);
+    cleanups.delete(cleanup);
   };
   if (!subscribed) {
     subscribeAuthCredentialGenerationChanges(() => {

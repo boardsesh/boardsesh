@@ -105,6 +105,20 @@ const BOARD_CAPTION_CONFIG: Record<string, BoardCaptionConfig> = {
     hashtags: '#climbing #bouldering',
     separator: ' ',
   },
+  woods: {
+    kind: 'simple',
+    name: 'Woods Board',
+    displayName: 'Woods',
+    hashtags: '#climbing #bouldering',
+    separator: ' ',
+  },
+  quantum: {
+    kind: 'simple',
+    name: 'Quantum Board',
+    displayName: 'Quantum',
+    hashtags: '#climbing #bouldering',
+    separator: ' ',
+  },
   moonboard: {
     kind: 'custom',
     displayName: 'MoonBoard',
