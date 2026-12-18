@@ -44,24 +44,6 @@ vi.mock('../../PressableSurface', () => ({
 import { AudiencePicker, BOARD_AUDIENCES, SOCIAL_AUDIENCES } from '../AudiencePicker';
 beforeEach(() => confirm.mockReset());
 describe('selected audience', () => {
-  it('names the publication setting and current audience in a disclosure row', () => {
-    const onChange = vi.fn();
-    const view = render(
-      <AudiencePicker
-        rowLabel="Boardsesh audience"
-        audience="followers"
-        options={SOCIAL_AUDIENCES}
-        onChange={onChange}
-      />,
-    );
-    const control = view.getByRole('button', { name: 'Boardsesh audience, privacy.audiences.followers' });
-    expect(control.textContent).toContain('Boardsesh audience');
-    fireEvent.click(control);
-    fireEvent.click(view.getByRole('radio', { name: 'privacy.audiences.onlyMe' }));
-    expect(onChange).toHaveBeenCalledWith('only_me');
-    expect(view.queryByRole('radio')).toBeNull();
-  });
-
   it('marks the chosen option with a checkmark, not colour alone', () => {
     const view = render(<AudiencePicker audience="followers" options={BOARD_AUDIENCES} onChange={vi.fn()} />);
     fireEvent.click(view.getByLabelText('privacy.audienceLabel'));

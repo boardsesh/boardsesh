@@ -4,8 +4,6 @@ import { useScopedSheetError } from '../hooks/use-scoped-sheet-error';
 import { InlineSheetError } from './InlineSheetError';
 import { useUnsavedSheetGuard } from '../hooks/use-unsaved-sheet-guard';
 import { AccessibleBottomSheetTextInput as BottomSheetTextInput } from './AccessibleBottomSheetTextInput';
-import { usePublicationAudience } from './privacy/use-publication-audience';
-import { PublicationAudiencePicker } from './privacy/PublicationAudiencePicker';
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, View, StyleSheet, type ViewInstance } from 'react-native';
 
@@ -135,7 +133,6 @@ export function AddBetaVideoSheet({
     }
   }, [caption, climb, boardName, showToast, t, setSubmitError]);
 
-  const privacy = usePublicationAudience(climb?.uuid ?? '', visible);
   const trimmed = url.trim();
   const hasInput = trimmed.length > 0;
   const isValid = hasInput && isBetaVideoUrl(trimmed);
@@ -153,7 +150,6 @@ export function AddBetaVideoSheet({
         climbUuid: climb.uuid,
         link: trimmed,
         angle,
-        ...(privacy.publication ? { privacy: privacy.publication } : {}),
       },
       {
         onSuccess: () => {
@@ -173,7 +169,7 @@ export function AddBetaVideoSheet({
         },
       },
     );
-  }, [climb, isValid, attach, boardName, trimmed, angle, showToast, t, onClose, setSubmitError, privacy.publication]);
+  }, [climb, isValid, attach, boardName, trimmed, angle, showToast, t, onClose, setSubmitError]);
 
   // A form: large, so the field and its keyboard both fit (HIG Sheets).
   const snapPoints = LARGE_SNAP_POINTS;
@@ -220,25 +216,18 @@ export function AddBetaVideoSheet({
     >
       <View style={styles.container}>
         <InlineSheetError message={submitError} visible={visible} scope={climb?.uuid ?? 'beta'} />
-        <View>
-          <View style={styles.section}>
-            <Text variant="headline" accessibilityRole="header">
-              {t('mobile.betaVideos.pasteSectionLabel')}
-            </Text>
-            <BetaUrlField
-              value={url}
-              invalid={showError}
-              onChangeText={(next) => {
-                setUrl(next);
-                setSubmitError(null);
-              }}
-              onSubmit={handleSubmit}
-            />
-          </View>
-          <PublicationAudiencePicker
-            privacy={privacy}
-            disabled={attach.isPending}
-            rowLabel={t('mobile.betaVideos.boardseshAudience')}
+        <View style={styles.section}>
+          <Text variant="headline" accessibilityRole="header">
+            {t('mobile.betaVideos.pasteSectionLabel')}
+          </Text>
+          <BetaUrlField
+            value={url}
+            invalid={showError}
+            onChangeText={(next) => {
+              setUrl(next);
+              setSubmitError(null);
+            }}
+            onSubmit={handleSubmit}
           />
         </View>
 
