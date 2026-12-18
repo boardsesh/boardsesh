@@ -23,6 +23,7 @@ export function AudiencePicker<TAudience extends PrivacyResourceAudience>({
   reconfirmPublic = false,
   resource = false,
   label,
+  rowLabel,
   defaultExpanded = false,
   onExpandedChange,
 }: {
@@ -34,6 +35,8 @@ export function AudiencePicker<TAudience extends PrivacyResourceAudience>({
   reconfirmPublic?: boolean;
   resource?: boolean;
   label?: string;
+  /** Show the setting and selected audience together in a full-width disclosure row. */
+  rowLabel?: string;
   /** Open with the options showing, for a host that reveals the picker on demand. */
   defaultExpanded?: boolean;
   /** Told when the options open or close, so that host can fold back up. */
@@ -68,15 +71,30 @@ export function AudiencePicker<TAudience extends PrivacyResourceAudience>({
       <PressableSurface
         disabled={disabled}
         onPress={() => setExpanded(!expanded)}
-        accessibilityLabel={t('privacy.audienceLabel', { audience: labels[audience] })}
+        accessibilityLabel={
+          rowLabel ? `${rowLabel}, ${labels[audience]}` : t('privacy.audienceLabel', { audience: labels[audience] })
+        }
         accessibilityState={{ disabled, expanded }}
         style={[
           styles.control,
+          rowLabel && styles.row,
           { padding: spacing[3], gap: spacing[2], borderRadius: radii.button, borderColor: systemColors.separator },
         ]}
       >
         <Icon name={audience === 'public' ? 'people' : 'lock'} size={18} color={systemColors.secondaryLabel} />
-        <Text>{labels[audience]}</Text>
+        {rowLabel ? (
+          <>
+            <Text variant="subheadline" style={styles.rowLabel}>
+              {rowLabel}
+            </Text>
+            <Text variant="subheadline" tone="secondary" style={styles.rowValue}>
+              {labels[audience]}
+            </Text>
+            <Icon name={expanded ? 'chevron.up' : 'chevron.down'} size={14} color={systemColors.secondaryLabel} />
+          </>
+        ) : (
+          <Text>{labels[audience]}</Text>
+        )}
       </PressableSurface>
       {expanded && !disabled
         ? options.map((option) => {
@@ -117,6 +135,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
+  },
+  row: {
+    alignSelf: 'stretch',
+    borderWidth: 0,
+  },
+  rowLabel: {
+    flex: 1,
+  },
+  rowValue: {
+    flexShrink: 1,
+    maxWidth: '45%',
   },
   option: {
     flexDirection: 'row',
