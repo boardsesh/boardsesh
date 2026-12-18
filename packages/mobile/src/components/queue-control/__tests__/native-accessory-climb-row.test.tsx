@@ -996,11 +996,10 @@ describe('NativeAccessoryClimbRow', () => {
       },
     );
 
-    // `AccessoryPlacement` is UIKit's platter placement and is sent only from the
-    // platter: a tap on the Material card must keep reading as a JS-bar tap.
-    it('sends no analytics placement from the bulb or the tick on the Material card', () => {
-      const climb = queue.state.currentClimbQueueItem?.climb as Climb;
-      const { container } = render(<NativeAccessoryClimbRow climb={climb} placement="regular" host="materialCard" />);
+    it.each(['materialCard', 'classicAccessory'] as const)('omits UIKit placement for %s taps', (host) => {
+      layout.width = 305; // The iPhone row beside Return to Session.
+      const { container } = render(<NativeAccessoryClimbRow climb={makeClimb()} placement="regular" host={host} />);
+      expect(getMeasuredMiniPlayerBar()?.rowWidth).toBe(host === 'classicAccessory' ? 305 : 386);
       expect(container.querySelector('[data-board-control]')?.getAttribute('data-placement')).toBe('');
       expect(container.querySelector('[data-tick="true"]')?.getAttribute('data-placement')).toBe('');
     });

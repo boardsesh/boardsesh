@@ -2,6 +2,7 @@
 import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ButtonProps } from '../../Button.types';
 
 const router = vi.hoisted(() => ({ push: vi.fn(), navigate: vi.fn() }));
 const analytics = vi.hoisted(() => ({ track: vi.fn() }));
@@ -81,8 +82,12 @@ vi.mock('../../Card', () => ({
   Card: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
 }));
 vi.mock('../../Button', () => ({
-  Button: ({ title, onPress, testID }: { title: string; onPress: () => void; testID?: string }) =>
-    createElement('button', { onClick: onPress, 'data-testid': testID }, title),
+  Button: ({ title, onPress, testID, ignoreContainerSafeArea }: ButtonProps) =>
+    createElement(
+      'button',
+      { onClick: onPress, 'data-testid': testID, 'data-ignore-insets': ignoreContainerSafeArea },
+      title,
+    ),
 }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../Text', () => ({
@@ -156,6 +161,7 @@ describe('HomeSessionSection', () => {
     render(createElement(HomeSessionSection));
     expect(screen.getByText('mobile.home.sections.session.startBody')).toBeTruthy();
     expect(screen.getByTestId('home-session-start').textContent).toBe('mobile.home.sections.session.startTitle');
+    expect(screen.getByTestId('home-session-start').getAttribute('data-ignore-insets')).toBe('true');
     expect(screen.queryByTestId('home-session-last-workout')).toBeNull();
     expect(screen.queryByTestId('home-session-open')).toBeNull();
   });

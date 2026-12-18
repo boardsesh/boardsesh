@@ -84,11 +84,8 @@ const PHONE_ACCESSORY_CONTENT_GUTTER = 42;
  */
 export const MATERIAL_MINI_PLAYER_CARD_INSET = 8;
 
-/**
- * Who draws the bar around the row: UIKit's tab-bar accessory platter (iOS 26),
- * or the Material card the JS shell floats above its own tab bar.
- */
-export type MiniPlayerHost = 'nativeAccessory' | 'materialCard';
+/** UIKit's platter, the classic iPhone's frosted bar, or the Material card. */
+export type MiniPlayerHost = 'nativeAccessory' | 'classicAccessory' | 'materialCard';
 
 /**
  * The window width a phone's bar does not get. The card has no content padding

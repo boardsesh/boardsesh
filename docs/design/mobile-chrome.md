@@ -514,6 +514,8 @@ older iPhone is the variant with the chrome degraded, not Material.
   math matches the bar actually on screen:
   - `nativeTabBar` (`useNativeTabBar()`): Liquid Glass on any iPhone or iPad, iOS 18 included, gets
     the system UIKit tab bar through `NativeTabs` (HIG, Tab bars); on iPad it adapts to a sidebar.
+    Keep `disableTransparentOnScrollEdge` enabled so Home content stays behind the system
+    backdrop on iOS 17 and 18. On iOS 26 and later, UIKit draws its own background.
     Material, Android and the JS tablet shell keep the JS `Tabs` + `MaterialTabBar` / rail.
   - **Android phones hide the bar on scroll** (M3 hide-on-scroll, the counterpart of iOS 26's
     minimize). On a top-level tab root the bar is drawn over the content, and scrolling down 24dp
@@ -558,8 +560,10 @@ older iPhone is the variant with the chrome degraded, not Material.
     lit LEDs. The collapsed platter's climb link also speaks the connection as its accessibility
     value, plus "Driving the wall" while this phone drives; the open one doesn't, because its bulb
     already does.
-    Wherever it is false, including the native bar on iOS 18, the floating JS `PersistentQueueBar`
-    carries the same climb, positioned above whichever bar is on screen.
+    On classic iPhones (iOS 17 and 18), `PersistentQueueBar` floats that same regular row
+    above the tabs in a 56pt frosted pill, 16pt from each edge. It stays expanded. During a
+    live session, the shortcut back to Session takes the leading slot outside the Session tab.
+    Other fallbacks keep the floating climb capsule or Material card.
 - Surfaces degrade in `GlassSurface` via `useEffectiveSurfaceMode()`: `glass` (iOS 26) → `blur`
   (iOS < 26 frosted) → `material`/`solid` (Android, Reduce Transparency). `Button` uses native
   SwiftUI on iOS, native Compose on Android, and Paper on web; the iOS outlined/tonal tier explicitly

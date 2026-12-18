@@ -5,15 +5,15 @@ import { useBarClimb } from './use-bar-climb';
 import type { MiniPlayerHost } from './mini-player-controls';
 
 type MiniPlayerAccessoryBodyProps = {
-  /** UIKit's placement on the iOS 26 accessory; the Material card is always `regular`. */
+  /** UIKit's placement on the iOS 26 accessory; floating bars are always `regular`. */
   placement: AccessoryPlacement;
-  /** Who draws the bar around the row: the native platter or the Material card. */
+  /** Who draws the bar around the row: UIKit or a floating bar. */
   host: MiniPlayerHost;
 };
 
 /**
  * The MiniPlayer's content, shared by the iOS 26 tab-bar bottom accessory
- * ({@link QueueBottomAccessory}) and the Material card
+ * ({@link QueueBottomAccessory}) and both floating bars
  * (`FloatingMiniPlayerCard`): the bar's climb plus its controls. That climb is
  * the climber's last pick, or the queue's current when THAT changed after it
  * (`useBarClimb`, owner decision A).

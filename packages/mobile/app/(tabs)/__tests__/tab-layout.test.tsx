@@ -305,6 +305,7 @@ vi.mock('expo-router/native-tabs', () => {
   const NativeTabs = Object.assign(
     ({
       children,
+      disableTransparentOnScrollEdge,
       minimizeBehavior,
       iconColor,
       labelStyle,
@@ -315,6 +316,7 @@ vi.mock('expo-router/native-tabs', () => {
     }: {
       children?: ReactNode;
       sidebarAdaptable?: boolean;
+      disableTransparentOnScrollEdge?: boolean;
       minimizeBehavior?: string;
       iconColor?: unknown;
       labelStyle?: unknown;
@@ -335,6 +337,7 @@ vi.mock('expo-router/native-tabs', () => {
         'nav',
         {
           'data-tabs': 'true',
+          'data-disable-transparent-on-scroll-edge': String(disableTransparentOnScrollEdge),
           'data-registered-trigger-names': JSON.stringify(names),
           'data-sidebar-adaptable': String(sidebarAdaptable ?? false),
           'data-minimize-behavior': minimizeBehavior ?? '',
@@ -371,6 +374,8 @@ import { resetClimbsTabBarSearchLaunchChoiceForTests } from '../../../src/hooks/
 import { setSetting as setLoadedSetting } from '../../../src/settings/hooks';
 
 describe('TabLayout', () => {
+  const expectedTabOrder = ['home', 'record', 'discover', 'profile', 'climbs'];
+
   beforeEach(() => {
     cfg.bottomChromeAvailable = true;
     cfg.jsQueueReserve = 0;
@@ -507,7 +512,7 @@ describe('TabLayout', () => {
       trigger.getAttribute('data-trigger'),
     );
 
-    expect(triggerNames).toEqual(['home', 'record', 'discover', 'profile', 'climbs']);
+    expect(triggerNames).toEqual(expectedTabOrder);
   });
 
   it.each([
@@ -681,13 +686,7 @@ describe('TabLayout', () => {
 
     render(<TabLayout />);
 
-    expect(cfg.materialScreens.map((screen) => screen.name)).toEqual([
-      'home',
-      'record',
-      'discover',
-      'profile',
-      'climbs',
-    ]);
+    expect(cfg.materialScreens.map((screen) => screen.name)).toEqual(expectedTabOrder);
   });
 
   it('gives an iOS 18 iPhone on Liquid Glass the native tab bar, not the JS Material bar', () => {
@@ -704,7 +703,18 @@ describe('TabLayout', () => {
     const triggerNames = Array.from(container.querySelectorAll('[data-trigger]')).map((trigger) =>
       trigger.getAttribute('data-trigger'),
     );
-    expect(triggerNames).toEqual(['home', 'record', 'discover', 'profile', 'climbs']);
+    expect(triggerNames).toEqual(expectedTabOrder);
+  });
+
+  it('keeps the classic iOS tab background visible over Home at the scroll edge', () => {
+    cfg.variant = 'liquidGlass';
+    cfg.platformVersion = '17.5';
+    cfg.glassCapable = false;
+
+    const { container } = render(<TabLayout />);
+    const tabs = container.querySelector('[data-tabs="true"]');
+
+    expect(tabs?.getAttribute('data-disable-transparent-on-scroll-edge')).toBe('true');
   });
 
   it('leaves the iOS 26-only extras off the iOS 18 native bar', () => {
@@ -735,13 +745,7 @@ describe('TabLayout', () => {
 
     expect(container.querySelector('[data-tabs-material="true"]')).not.toBeNull();
     expect(container.querySelector('[data-tabs="true"]')).toBeNull();
-    expect(cfg.materialScreens.map((screen) => screen.name)).toEqual([
-      'home',
-      'record',
-      'discover',
-      'profile',
-      'climbs',
-    ]);
+    expect(cfg.materialScreens.map((screen) => screen.name)).toEqual(expectedTabOrder);
   });
 
   it('keeps native iPad tabs across a sidebar resize', () => {
@@ -811,13 +815,7 @@ describe('TabLayout', () => {
     expect(container.querySelector('[data-ipad-wall-column="true"]')).toBeNull();
     expect(container.querySelector('[data-tablet-sidebar="true"]')?.getAttribute('data-show-wall-cell')).toBe('true');
     expect(container.querySelector('[data-tabs="true"]')).toBeNull();
-    expect(cfg.materialScreens.map((screen) => screen.name)).toEqual([
-      'home',
-      'record',
-      'discover',
-      'profile',
-      'climbs',
-    ]);
+    expect(cfg.materialScreens.map((screen) => screen.name)).toEqual(expectedTabOrder);
   });
 
   it('mounts the same shell on an Android tablet (Material variant, regular width, no NativeTabs)', () => {
@@ -835,13 +833,7 @@ describe('TabLayout', () => {
     expect(container.querySelector('[data-tablet-sidebar="true"]')).not.toBeNull();
     expect(container.querySelector('[data-ipad-play-pane="true"]')).not.toBeNull();
     expect(container.querySelector('[data-tabs="true"]')).toBeNull();
-    expect(cfg.materialScreens.map((screen) => screen.name)).toEqual([
-      'home',
-      'record',
-      'discover',
-      'profile',
-      'climbs',
-    ]);
+    expect(cfg.materialScreens.map((screen) => screen.name)).toEqual(expectedTabOrder);
   });
 
   it('keeps a compact Android tablet (small multi-window split) on the Material bar, no rail', () => {
@@ -886,13 +878,7 @@ describe('TabLayout', () => {
     expect(container.querySelector('[data-tablet-sidebar="true"]')).not.toBeNull();
     expect(container.querySelector('[data-ipad-play-pane="true"]')).not.toBeNull();
     expect(container.querySelector('[data-ipad-wall-column="true"]')).not.toBeNull();
-    expect(cfg.materialScreens.map((screen) => screen.name)).toEqual([
-      'home',
-      'record',
-      'discover',
-      'profile',
-      'climbs',
-    ]);
+    expect(cfg.materialScreens.map((screen) => screen.name)).toEqual(expectedTabOrder);
   });
 
   it('suppresses the detail pane on the tightest regular portraits, keeping the list full width', () => {

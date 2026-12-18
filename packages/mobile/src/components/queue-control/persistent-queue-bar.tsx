@@ -7,7 +7,8 @@
  * native iOS 26 bottom accessory isn't already owning it),
  * then lays it out per variant via {@link ActiveContextBar}:
  *
- *   Liquid Glass / fallback   [ grade · name ]        [ ✓ tick ]
+ *   Classic iPhone          [ art · name / byline · controls · tick ]
+ *   Other glass fallbacks     [ grade · name ]        [ ✓ tick ]
  *     centered capsule + standalone hero tick (tap = PlayDrawer)
  *
  *   Material                 ╭ ▢ name · byline   ⏭  💡  ✓ ╮
@@ -24,8 +25,6 @@ import { Platform } from 'react-native';
 import { MATERIAL_MINI_PLAYER_CARD_GAP, TOOLBAR_RESERVE, TAB_BAR_HEIGHT, glassSize } from '../../theme/layout';
 import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { useQueueSessionId } from '../../providers/queue-provider';
-import { useTheme } from '../../providers/theme-provider';
-import { resolveMiniPlayerHost } from '../../hooks/mini-player-host';
 import { isTopLevelTabRoute, tabsActiveSegment } from '../../lib/route-segments';
 import { useCurrentClimbSurface } from '../../hooks/use-current-climb-surface';
 import { ActiveContextBar } from './ActiveContextBar';
@@ -42,10 +41,8 @@ import { useBarClimb } from './use-bar-climb';
 export { TOOLBAR_RESERVE, TAB_BAR_HEIGHT };
 
 export function PersistentQueueBar() {
-  const { variant } = useTheme();
   const segments = useSegments();
-  const { home, sidebarShell } = useCurrentClimbSurface();
-  const miniPlayerHost = resolveMiniPlayerHost({ home, variant, platformOS: Platform.OS, sidebarShell });
+  const { home, sidebarShell, miniPlayerHost } = useCurrentClimbSurface();
   const browserSidebar = Platform.OS === 'web' && sidebarShell;
   // sessionId-only subscription (mirrors the tab layout's own read) — a "return to
   // session" affordance while a session is live and the user isn't already on the
@@ -101,6 +98,19 @@ export function PersistentQueueBar() {
   // the screen it's already on.
   const onRecordTab = tabsActiveSegment(segments) === 'record';
   const showReturnToSession = sessionId !== null && !onRecordTab;
+
+  if (miniPlayerHost === 'classicAccessory') {
+    return (
+      <ActiveContextBar
+        fillPrimary
+        primary={
+          <FloatingMiniPlayerCard host="classicAccessory">
+            {showReturnToSession ? <ReturnToSessionButton /> : null}
+          </FloatingMiniPlayerCard>
+        }
+      />
+    );
+  }
 
   // The capsule follows the nav bar too: an Android phone with the Liquid Glass
   // preference still gets the Material bar, which still hides on scroll, and the

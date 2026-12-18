@@ -6,6 +6,7 @@ import type { CurrentClimbHome } from './current-climb-surface';
  * Which MiniPlayer bar this device draws, if any:
  *
  * - `nativeAccessory`: the iOS 26 tab-bar accessory (iPhone, iPad, the Duo).
+ * - `classicAccessory`: the regular row floating above the classic iPhone tabs.
  * - `materialCard`: the floating Material card above the JS tab bar (Android,
  *   and any Material-variant iPhone without the native accessory), plus the
  *   browser sidebar shell, where it accompanies the selection pane.
@@ -20,11 +21,13 @@ export function resolveMiniPlayerHost({
   variant,
   platformOS,
   sidebarShell = false,
+  classicPhone = false,
 }: {
   home: CurrentClimbHome;
   variant: UiVariant;
   platformOS?: string;
   sidebarShell?: boolean;
+  classicPhone?: boolean;
 }): MiniPlayerHost | null {
   if (home === 'nativeAccessory') {
     return 'nativeAccessory';
@@ -35,6 +38,9 @@ export function resolveMiniPlayerHost({
   }
   if (home === 'floatingBar' && variant === 'material') {
     return 'materialCard';
+  }
+  if (home === 'floatingBar' && classicPhone) {
+    return 'classicAccessory';
   }
   return null;
 }
