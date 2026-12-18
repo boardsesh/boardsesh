@@ -1,1 +1,1 @@
-MoonBoard,Kilter,Tension,kilterboard,moon,escalade,grimpe,bloc,led,ouvreur,Woods,spray,wall,pan,mur
+MoonBoard,Kilter,Tension,kilterboard,moon,grimpe,led,ouvreur,Woods,spray,wall,pan,mur,carnet,séance
