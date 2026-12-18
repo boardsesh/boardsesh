@@ -2,7 +2,7 @@ diff --git a/ios/RNSScreen.mm b/ios/RNSScreen.mm
 index 049fd22..9cbb0ca 100644
 --- a/ios/RNSScreen.mm
 +++ b/ios/RNSScreen.mm
-@@ -1151,10 +1151,43 @@ RNS_IGNORE_SUPER_CALL_END
+@@ -1255,10 +1255,43 @@ RNS_IGNORE_SUPER_CALL_END
    }
  }
  

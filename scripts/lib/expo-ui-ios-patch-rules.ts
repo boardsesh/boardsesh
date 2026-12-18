@@ -9,7 +9,7 @@ export const expoUiIosPatchRules = [
     file: 'src/community/bottom-sheet/BottomSheet.ios.tsx',
     sentinels: ['onFullyDismissedRef', 'onDismiss={fireCloseCallbacks}', 'coordinator must observe index -1'],
     orderedSentinels: ['onChangeRef.current?.(-1);', 'onFullyDismissedRef.current?.();'],
-    patchedKey: '@expo/ui@58.1.0',
+    patchedKey: '@expo/ui@58.2.0',
   },
   // SwiftUI RNHostView owners can overlap for the same hosted React view.
   // The shared native handler must survive until every owner releases its lease;
@@ -33,7 +33,7 @@ export const expoUiIosPatchRules = [
       'if (leaseCount.unsignedIntegerValue > 1)',
       '[(RCTSurfaceTouchHandler *)touchHandler detachFromView:view];',
     ],
-    patchedKey: '@expo/ui@58.1.0',
+    patchedKey: '@expo/ui@58.2.0',
   },
   // Sizing inside animatableData can synchronously mount SwiftUI again through Fabric.
   // Keep delivery deferred, coalesced and scoped to a mounted reporter.
@@ -63,6 +63,6 @@ export const expoUiIosPatchRules = [
       'deliveredSize = size',
       'stateLock.unlock()\n    publish(size)',
     ],
-    patchedKey: '@expo/ui@58.1.0',
+    patchedKey: '@expo/ui@58.2.0',
   },
 ] as const;
