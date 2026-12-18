@@ -44,11 +44,11 @@ describe('isolated OTA staging', () => {
     ['', '13', 1],
     ['12', '', 1],
     ['12,14', '13', 1],
-  ])('checks archive IDs %s and %s before downloading', (ios, android, status) => {
+  ] as const)('checks archive IDs %s and %s before downloading', (ios, android, status) => {
     const step = assemble.steps.find(
       (candidate: { name?: string }) => candidate.name === 'Require both platform archive IDs',
     );
-    const result = spawnSync('bash', ['-c', step.run], { env: { IOS_ID: ios, ANDROID_ID: android } });
+    const result = spawnSync('bash', ['-c', step.run], { env: { ...process.env, IOS_ID: ios, ANDROID_ID: android } });
     expect(result.status).toBe(status);
   });
 
