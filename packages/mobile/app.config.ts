@@ -555,6 +555,14 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       // /join page is the no-app fallback. Changing this requires a native
       // rebuild (it's baked into AndroidManifest.xml).
       intentFilters: [
+        // The Android Sharesheet delivers links in ACTION_SEND / EXTRA_TEXT.
+        // Keep this separate from verified App Links. expo-share-intent reads
+        // text/plain on launch and onNewIntent, treating other types as files.
+        {
+          action: 'SEND',
+          category: ['DEFAULT'],
+          data: { mimeType: 'text/plain' },
+        },
         {
           action: 'VIEW',
           autoVerify: true,
@@ -767,30 +775,14 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
           enableBackgroundRecording: false,
         },
       ],
-      // Makes Boardsesh a share target so a beta video link shared from
-      // Instagram/TikTok (the OS share sheet) opens the app. iOS gets a no-UI
-      // Share Extension that redirects into the host app; Android gets an
-      // ACTION_SEND text intent filter. Restricted to links/text only (no
-      // image/movie/file activation rules) so it never appears for raw media.
-      // iosAppGroupIdentifier reuses the existing group.com.boardsesh.app (also
-      // the plugin default of group.<bundleId>) shared with the widget target;
-      // ./plugins/with-share-intent-app-group-dedup collapses the duplicate the
-      // plugin otherwise leaves in the main app's entitlements. Registered
-      // before @bacons/apple-targets — the share extension and the widget are
-      // independent Xcode targets, but EAS managed credentials must extend
-      // provisioning profiles for both com.boardsesh.app.share-extension and
-      // com.boardsesh.app.widgets on the next native build (NOT deliverable via
-      // OTA). androidIntentFilters only accepts text/* | image/* | video/* | */*.
+      // The iOS extension sends links and text into the same beta picker.
+      // Reuse the widget App Group (deduplicated by the first plugin above).
+      // Register before @bacons/apple-targets. EAS needs separate profiles for
+      // com.boardsesh.app.share-extension and com.boardsesh.app.widgets.
       //
-      // iosShareExtensionName MUST NOT sanitize to the main app target name
-      // 'Boardsesh' (Expo names the main target after `name`, project is
-      // Boardsesh.xcodeproj). expo-share-intent derives the extension's Xcode
-      // target name from this value via .replace(/[^a-zA-Z0-9]/g,''), then bails
-      // ("already exists … Skipping") if a target with that name exists — so
-      // 'Boardsesh' collided with the main app and the extension was silently
-      // never created (the share option never appeared in any iOS build). The
-      // raw value is also the extension's CFBundleDisplayName, i.e. the label in
-      // the share sheet's top app-icon row, so keep it short to avoid truncation.
+      // Keep the share sheet label short and distinct from 'Boardsesh'.
+      // expo-share-intent strips non-alphanumerics to name the Xcode target
+      // and silently skips the extension if that name matches the app target.
       [
         'expo-share-intent',
         {
@@ -800,7 +792,9 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
           },
           iosShareExtensionName: 'Boardsesh Beta',
           iosAppGroupIdentifier: 'group.com.boardsesh.app',
-          androidIntentFilters: ['text/*'],
+          // Skip the plugin's broad text/* manifest filter. The native
+          // module remains autolinked and handles the SEND filter above.
+          disableAndroid: true,
         },
       ],
       // Signs the Android `release` build type with our keystore when the
