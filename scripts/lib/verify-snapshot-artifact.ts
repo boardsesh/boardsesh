@@ -128,7 +128,9 @@ export function verifySqlite(
       if (allowedTables.includes('board_climbs')) {
         const privateClimbs = database
           .prepare(
-            'SELECT count(*) AS count FROM board_climbs WHERE user_id IS NOT NULL OR (is_draft IS NOT NULL AND is_draft <> 0)',
+            `SELECT count(*) AS count FROM board_climbs
+             WHERE user_id IS NOT NULL OR is_boardsesh_authored IS NOT 0
+                OR (is_draft IS NOT NULL AND is_draft <> 0)`,
           )
           .get()?.count;
         requireCondition(privateClimbs === 0, `${artifact.key}: authored or draft climbs in public snapshot`);

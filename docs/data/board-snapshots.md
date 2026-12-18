@@ -1888,6 +1888,7 @@ revert, no export change needed.
 ## Account privacy and snapshot rollout
 
 Public artifacts now contain only published imported climbs with `user_id IS NULL`
+and `is_boardsesh_authored = 0`
 (never a draft: `is_draft IS NOT TRUE`), their stats and grades, and imported beta
 without an account/tick/board association. The catalogue artifact's beta links and
 aliases skip drafts the same way.
@@ -1936,8 +1937,10 @@ layout's climb set. The separate format-1 catalogue is checked for excluded spra
 rows and forbidden beta association columns using the shared export contract.
 Where password columns are present, they must contain NULL or the shared
 redaction marker, never a credential.
-These artifact checks cannot reconstruct source-only provenance such as
-`is_boardsesh_authored` or a beta row's removed ownership columns. They do not
+The verifier requires an explicit zero in the schema-16 `is_boardsesh_authored`
+column even when a climb has no linked account. A missing or unknown authorship
+flag fails verification. The checks cannot reconstruct a beta row's removed
+ownership columns from the catalogue. They do not
 verify historical-object withdrawal, installed readers, or production audience
 policies; those remain separate release gates.
 

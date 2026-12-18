@@ -56,7 +56,10 @@ async function sqliteFixture(
       );
     } else {
       const cursorColumn = kind === 'grades' ? 'computed_at' : 'updated_at';
-      const privacyColumns = tableName === 'board_climbs' ? ', user_id TEXT, is_draft INTEGER, is_listed INTEGER' : '';
+      const privacyColumns =
+        tableName === 'board_climbs'
+          ? ', user_id TEXT, is_boardsesh_authored INTEGER DEFAULT 0, is_draft INTEGER, is_listed INTEGER'
+          : '';
       const storage = artifactShape === 2 ? ', PRIMARY KEY (board_type, climb_uuid)) WITHOUT ROWID' : ')';
       database.exec(
         `CREATE TABLE ${tableName} (uuid TEXT, climb_uuid TEXT, board_type TEXT, layout_id INTEGER, ${cursorColumn} TEXT, sync_seq INTEGER${privacyColumns}${storage}`,
