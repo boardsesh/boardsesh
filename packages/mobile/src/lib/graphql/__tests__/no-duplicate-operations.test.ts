@@ -31,28 +31,13 @@ const MOBILE_SCAN_ROOTS = [join(MOBILE_ROOT, 'src'), join(MOBILE_ROOT, 'app')];
  * way out, never a way to silence the check for a new one.
  */
 const KNOWN_DUPLICATES: Readonly<Record<string, string>> = {
-  // Mobile's text is the one the app sends and the one the screenshot replay
-  // set recorded. The shared `QUEUE_UPDATES` selects the same fields in another
-  // order and is sent only by the backend test harness
-  // (packages/backend/src/__tests__/helpers/headless-queue-client.ts).
-  // Merging them means moving SUBSCRIPTION_CLIMB_FIELDS and
-  // SUBSCRIPTION_QUEUE_ITEM_FIELDS into the shared queue-session module beside
-  // its own CLIMB_FIELDS (recorded `JoinSession` pins that order, so both lists
-  // would stay), and rewriting the two backend tests that read these constants
-  // out of mobile's operations.ts by path: queue-climb-field-contract.test.ts
-  // and operations-schema-validation.test.ts. Those tests are what stops queue
-  // fields flapping between peers (#3927, #3995), so that is its own PR.
-  QueueUpdates: 'recorded with mobile text; shared copy is test-harness only and guarded by backend contract tests',
-  // Same shape as QueueUpdates, and here the selections really differ: the
-  // shared one also selects `SessionStatsUpdated.ticks`, which mobile leaves
-  // out on purpose (its live view shows aggregates only), and lacks
-  // `SessionNameChanged`. Mobile's text is recorded, so the shared copy has to
-  // become mobile's text; if the backend harness turns out to need `ticks`, it
-  // gets its own named operation.
-  SessionUpdates: 'recorded with mobile text; shared copy selects ticks and lacks SessionNameChanged',
+  // Keep both recorded subscriptions until the backend field-contract tests
+  // and the queue harness use the same selections as the mobile app.
+  QueueUpdates: 'mobile preserves the recorded queue item field order and the backend tests check parity',
+  SessionUpdates: 'shared selects SessionStatsUpdated.ticks while mobile selects SessionNameChanged',
 };
 
-const OPERATION_DEFINITION_PATTERN = /\b(?:query|mutation|subscription)\s+([A-Za-z_]\w*)\s*[({]/g;
+const OPERATION_DEFINITION_PATTERN = /\b(?:query|mutation|subscription)\s+([A-Za-z_]\w*)\s*[({@]/g;
 
 /**
  * The names of the GraphQL operations written out in `sourceText`.
@@ -61,9 +46,11 @@ const OPERATION_DEFINITION_PATTERN = /\b(?:query|mutation|subscription)\s+([A-Za
  * above)" is not a definition. Pure, so it can be exercised with inline samples.
  */
 export function operationNamesDefinedIn(sourceText: string): Set<string> {
-  const withoutComments = sourceText.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+  const withoutComments = sourceText.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)(?:\/\/|#).*$/gm, '$1');
   const names = new Set<string>();
-  for (const match of withoutComments.matchAll(OPERATION_DEFINITION_PATTERN)) names.add(match[1]);
+  for (const match of withoutComments.matchAll(OPERATION_DEFINITION_PATTERN)) {
+    names.add(match[1]);
+  }
   return names;
 }
 
@@ -73,7 +60,9 @@ function listProductSourceFiles(directory: string, files: string[] = []): string
     if (entry.isDirectory()) {
       // Tests mock documents inline, and codegen output repeats every shared
       // document as a string key.
-      if (entry.name === '__tests__' || entry.name === 'generated' || entry.name === 'node_modules') continue;
+      if (entry.name === '__tests__' || entry.name === 'generated' || entry.name === 'node_modules') {
+        continue;
+      }
       listProductSourceFiles(full, files);
     } else if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) {
       files.push(full);
@@ -129,7 +118,7 @@ describe('GraphQL operations defined in mobile', () => {
       'Mobile defines a GraphQL operation that a shared package already defines. Two documents under one name ' +
         'drift apart, and a caller that switches from one to the other silently loses fields (#6076). Delete the ' +
         'mobile copy and import the shared document. If the shared one lacks a field the app reads, add it there; ' +
-        'if that operation is recorded for screenshot replay, read docs/mobile-screenshot-fixtures.md first.',
+        'if that operation is recorded for screenshot replay, read docs/qa/mobile-screenshot-fixtures.md first.',
     ).toEqual([]);
   });
 
@@ -160,6 +149,11 @@ describe('operationNamesDefinedIn', () => {
       'const NOTHING = 1;',
     ].join('\n');
     expect(operationNamesDefinedIn(source).size).toBe(0);
+  });
+
+  it('sees directives before a selection and ignores GraphQL comments', () => {
+    const source = 'const doc = gql`\n  # query OldProfile { id }\n  query GetProfile @client { id }\n`;';
+    expect([...operationNamesDefinedIn(source)]).toEqual(['GetProfile']);
   });
 
   it('ignores prose that names an operation kind without defining one', () => {
