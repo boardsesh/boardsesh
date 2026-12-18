@@ -1,4 +1,6 @@
 import { AppState, Platform } from 'react-native';
+import type { BleConnectionDiagnostics } from '../sentry';
+import type { DiagnosticAttributes } from '../mobile-diagnostics';
 import { type Device, type Characteristic, type BleError } from 'react-native-ble-plx';
 import {
   UART_SERVICE_UUID,
@@ -23,6 +25,12 @@ import { isLikelyBoardDevice } from './board-device-filter';
 import { HIGH_POWER_BOARD_SCAN_OPTIONS } from './scan-options';
 import { BleEvidenceCollector, blePlxEvidencePacket, type BleConnectionEvidence } from './controller-evidence';
 import { upsertDiscoveredDevice } from './scan-device-cache';
+import {
+  backgroundSafeDelay,
+  connectionTimeoutError,
+  remainingNativeTimeoutMs,
+  settleBeforeDeadline,
+} from './connect-deadline';
 import { setBackgroundSafeTimeout } from './background-safe-timeout';
 import type {
   BleAdapterOptions,
@@ -51,61 +59,6 @@ const MIN_RETRY_CONNECT_WINDOW_MS = 2_000;
 // the fallback when negotiation fails.
 const REQUESTED_ATT_MTU = 247;
 const DEFAULT_ATT_MTU = 23;
-
-// The connect stage waits on the native clock as well as the JS one, so a
-// connect from the session notification's bulb (#7038) still gets its retry and
-// still ends on time while Android has paused JS timers. iOS gets the plain JS
-// timer from the same helper.
-const backgroundSafeDelay = (ms: number) =>
-  new Promise<void>((resolve) => {
-    setBackgroundSafeTimeout(resolve, ms);
-  });
-
-type DeadlineSettlement<T> =
-  | { kind: 'fulfilled'; result: T }
-  | { kind: 'rejected'; error: unknown }
-  | { kind: 'deadline' };
-
-/**
- * Settle one connect-stage operation without extending the stage's shared
- * deadline. Both fulfillment and rejection handlers stay attached after the
- * deadline wins, so a late native promise cannot become an unhandled rejection.
- */
-async function settleBeforeDeadline<T>(
-  operation: () => Promise<T>,
-  deadlineMs: number,
-): Promise<DeadlineSettlement<T>> {
-  const remainingMs = deadlineMs - performance.now();
-  if (remainingMs <= 0) {
-    return { kind: 'deadline' };
-  }
-
-  let cancelDeadline: (() => void) | null = null;
-  const operationSettlement = Promise.resolve()
-    .then(operation)
-    .then(
-      (result): DeadlineSettlement<T> => ({ kind: 'fulfilled', result }),
-      (error: unknown): DeadlineSettlement<T> => ({ kind: 'rejected', error }),
-    );
-  const deadlineSettlement = new Promise<DeadlineSettlement<T>>((resolve) => {
-    cancelDeadline = setBackgroundSafeTimeout(() => resolve({ kind: 'deadline' }), remainingMs);
-  });
-
-  return Promise.race([operationSettlement, deadlineSettlement]).finally(() => {
-    cancelDeadline?.();
-  });
-}
-
-// What is left of the connect budget, in whole milliseconds, for ble-plx's
-// native connect timeout (#7038). Rounded up and never below 1: ble-plx reads
-// an integer, and a 0 would time the attempt out before it began.
-function remainingNativeTimeoutMs(deadlineMs: number): number {
-  return Math.max(1, Math.ceil(deadlineMs - performance.now()));
-}
-
-function connectionTimeoutError(): Error {
-  return new Error('Connection timed out — board may be powered off');
-}
 
 /**
  * Whether the inter-chunk pacing timer will actually fire right now.
@@ -191,12 +144,14 @@ export class RNBleAdapter implements BluetoothAdapter {
   // (133 or 147), null when Android left the status out, and undefined when no
   // retry ran. For analytics: which handshake failure the retry was spent on.
   private lastConnectFirstAttemptCode: number | null | undefined = undefined;
+  private readonly onDiagnosticPhase?: BleAdapterOptions['onDiagnosticPhase'];
 
   constructor(
     private readonly devicePicker: DevicePickerFn,
     private readonly scanFamily: BoardScanFamily = 'aurora',
     options?: BleAdapterOptions,
   ) {
+    this.onDiagnosticPhase = options?.onDiagnosticPhase;
     this.preferWriteWithResponse = options?.preferWriteWithResponse ?? false;
     this.enableAndroidConnectRetry = options?.enableAndroidConnectRetry ?? false;
   }
@@ -299,6 +254,32 @@ export class RNBleAdapter implements BluetoothAdapter {
     throw secondAttempt.error;
   }
 
+  private diagnosticPhase(phase: string, attributes?: DiagnosticAttributes): void {
+    try {
+      this.onDiagnosticPhase?.(phase, attributes);
+    } catch {
+      /* No transport side effects. */
+    }
+  }
+
+  async getConnectionDiagnostics(): Promise<BleConnectionDiagnostics | null> {
+    const characteristic = this.writeCharacteristic;
+    if (!this.connectedDevice || !characteristic) {
+      return null;
+    }
+    const usesWithoutResponse =
+      !this.preferWriteWithResponse &&
+      (this.scanFamily !== 'moonboard' || (characteristic.isWritableWithoutResponse ?? true));
+    return {
+      chosenWriteType: usesWithoutResponse ? 'withoutResponse' : 'withResponse',
+      supportsWriteWithoutResponse: characteristic.isWritableWithoutResponse,
+      supportsWriteWithResponse: characteristic.isWritableWithResponse,
+      negotiatedMtu: this.negotiatedMtu,
+      chunkSize:
+        this.scanFamily === 'moonboard' ? MAX_BLUETOOTH_MESSAGE_SIZE : effectiveChunkSizeForMtu(this.negotiatedMtu),
+    };
+  }
+
   async isAvailable(): Promise<boolean> {
     return waitForBlePoweredOn();
   }
@@ -367,6 +348,7 @@ export class RNBleAdapter implements BluetoothAdapter {
 
     // The picker opens at the tap for every connect: in `searching` with a saved
     // board, straight into the list without one.
+    this.diagnosticPhase('picker-present');
     this.devicePicker(
       (onUpdate, onScanStopped, listeners) => {
         updateListener = onUpdate;
@@ -408,6 +390,7 @@ export class RNBleAdapter implements BluetoothAdapter {
       // actively in the foreground and merges ADV + SCAN_RSP before filtering, so
       // the native iOS path keeps its service filter on purpose.
       // High-power scan options (LowLatency on Android) — see scan-options.ts.
+      this.diagnosticPhase('scan-start');
       noteBleScanStarted(scanToken);
       void getBleManager().startDeviceScan(null, HIGH_POWER_BOARD_SCAN_OPTIONS, (scanError, scannedDevice) => {
         if (scanError) {
@@ -502,6 +485,7 @@ export class RNBleAdapter implements BluetoothAdapter {
         [...devices.values()].find((device) => device.deviceId === selectedDeviceId)?.evidence,
       );
       this.controllerEvidence = { scan: evidenceCollector.snapshot(selectedDeviceId, true), selectedDeviceId };
+      this.diagnosticPhase('picker-selected', { devicesFound: devices.size });
     } finally {
       this.controllerEvidence = {
         ...this.controllerEvidence,
@@ -532,6 +516,7 @@ export class RNBleAdapter implements BluetoothAdapter {
       }
     }
 
+    this.diagnosticPhase('native-connect');
     const { connected, retrySucceeded } = await this.connectSelectedDevice(selectedDeviceId, scanStopped);
 
     let deviceWithServices: Device;
@@ -548,6 +533,7 @@ export class RNBleAdapter implements BluetoothAdapter {
       // fewer GATT ops we throw at it, the better.
       // `||` (not `??`) is deliberate: ble-plx types mtu as number, so the only
       // bad runtime values are falsy ones (0/NaN), which must also fall back.
+      this.diagnosticPhase('mtu-request');
       if (this.scanFamily === 'moonboard') {
         this.negotiatedMtu = DEFAULT_ATT_MTU;
       } else {
@@ -560,6 +546,7 @@ export class RNBleAdapter implements BluetoothAdapter {
         }
       }
 
+      this.diagnosticPhase('service-discovery', { mtu: this.negotiatedMtu });
       const discoveredDevice = await connected.discoverAllServicesAndCharacteristics();
       // services() reads the already-discovered cache; telemetry cannot make a
       // usable connection fail when an older adapter does not expose it.
@@ -614,6 +601,7 @@ export class RNBleAdapter implements BluetoothAdapter {
 
     this.connectedDevice = deviceWithServices;
     this.writeCharacteristic = writeCharacteristic;
+    this.diagnosticPhase('transport-ready', { mtu: this.negotiatedMtu });
 
     this.disconnectSubscription = getBleManager().onDeviceDisconnected(selectedDeviceId, (error, _device) => {
       this.connectedDevice = null;

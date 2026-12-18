@@ -55,6 +55,7 @@ import {
 import { useAppColorScheme } from '../providers/theme-provider';
 import { addErrorBreadcrumb, reportError } from '../lib/error-reporting';
 import { track } from '../lib/analytics';
+import { beginDiagnosticOperation, diagnosticErrorAttributes } from '../lib/mobile-diagnostics';
 import { reconcileOverlayIndexWithDisk, sweepBoardArtCache } from '../lib/sweep-caches';
 import { measureFreeCacheSpaceBytes } from '../lib/cache-dir-io';
 import {
@@ -838,50 +839,8 @@ function reportOverlayLoadFailure(params: {
   reportOverlayLoadDiagnosticOnce(kind, context.boardName, failuresThisSession);
 }
 
-/**
- * Why a render failed, at a cardinality Sentry can group on.
- *
- * `disk_full` is the device being out of space, which is a user condition rather
- * than a defect in this code: the write cannot succeed, and every recycled
- * FlashList row tries again.
- */
-type RenderFailureKind = 'disk_full' | 'render_failed';
-
-/** iOS's NSFileManager wording, plus the POSIX shapes Android surfaces. */
-const DISK_FULL_PATTERN = /out of space|ENOSPC|No space left/i;
-
-/**
- * Below this much free space, a failed write is the disk — whatever language the
- * OS said so in.
- *
- * A board overlay PNG is a few hundred KB, so 32 MB is far more headroom than one
- * write needs: this is not "would this render have fit", it is "this phone is out
- * of room", the same condition the English wording describes. The margin covers
- * the gap between our probe and the write, and iOS's habit of refusing writes
- * before the volume literally hits zero.
- */
-const DISK_FULL_FREE_SPACE_BYTES = 32 * 1024 * 1024;
-
-/**
- * @param freeDiskBytes free space on the cache volume, or null when unavailable.
- *
- * The message match is the fast path, but `NSError.localizedDescription` is
- * TRANSLATED: on a Spanish, French or German phone a full volume reads "no hay
- * espacio suficiente" / "n'a plus d'espace" / "nicht genügend Speicherplatz" and
- * matches none of the English wording. Misclassifying that as `render_failed`
- * costs exactly the storm this whole path exists to stop — no back-off, no sweep,
- * every recycled row re-encoding a PNG it cannot write. Free space is the same
- * question asked in a way no locale can change the answer to.
- */
-export function classifyRenderFailure(message: string, freeDiskBytes: number | null = null): RenderFailureKind {
-  if (DISK_FULL_PATTERN.test(message)) {
-    return 'disk_full';
-  }
-  if (freeDiskBytes !== null && freeDiskBytes < DISK_FULL_FREE_SPACE_BYTES) {
-    return 'disk_full';
-  }
-  return 'render_failed';
-}
+import { classifyRenderFailure, type RenderFailureKind } from './render-failure';
+export { classifyRenderFailure } from './render-failure';
 
 const reportedRenderFailures = new Set<RenderFailureKind>();
 
@@ -2864,6 +2823,12 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
 
     const cachedEntry = getRenderedOverlay(currentCacheKey);
     if (cachedEntry) {
+      if (playSurface) {
+        const cachedDiagnostic = beginDiagnosticOperation('render', 'board.foreground', {
+          attributes: { boardName, layoutId, sizeId, cacheHit: true, foreground: true },
+        });
+        cachedDiagnostic.finish('success');
+      }
       // Sync map already has it — make sure local state reflects that
       // (covers prop changes mid-mount that pick up a previously rendered
       // overlay).
@@ -3003,12 +2968,20 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
       return 'full' as const;
     };
     const renderPriority: RenderPriority = resolveRenderPriority();
+    // Foreground requests only: recycled thumbnails must not flood crash context.
+    const renderDiagnostic = playSurface
+      ? beginDiagnosticOperation('render', 'board.foreground', {
+          attributes: { boardName, layoutId, sizeId, renderMode: renderPriority, foreground: true },
+        })
+      : undefined;
+    renderDiagnostic?.step('queued');
     const renderRequest = requestRender(currentCacheKey, renderPriority, () =>
       getOrStartInflightRender(currentCacheKey, () => {
         const configJson = JSON.stringify({
           ...boardConfig.configBase,
           frames: flatFrames,
         });
+        renderDiagnostic?.step('native_execute');
         return nativeModule.renderHoldsOverlay(configJson, currentCacheKey);
       }),
     );
@@ -3035,6 +3008,7 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
         if (Date.now() - stallArmedAtMs > RENDER_STALL_TIMEOUT_MS + RENDER_STALL_TIMER_SLACK_MS) {
           return;
         }
+        renderDiagnostic?.step('stalled', { failureCategory: 'render_stalled' });
         const stall = renderRequest.snapshot();
         // eslint-disable-next-line no-console
         console.warn(
@@ -3052,6 +3026,7 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
 
     renderRequest.promise
       .then((renderedEntry) => {
+        renderDiagnostic?.finish('success');
         clearRenderStallWatchdog();
         // Discard a stale resolution (props moved on while this render was in
         // flight) — see latestCacheKeyRef. The sync map above still keeps the
@@ -3071,8 +3046,10 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
         // render was never attempted, so nothing below applies. First, before
         // the log line and both telemetry paths.
         if (isRenderCancelled(error)) {
+          renderDiagnostic?.finish('cancelled');
           return;
         }
+        renderDiagnostic?.finish('failure', diagnosticErrorAttributes(error));
         const message = error instanceof Error ? error.message : String(error);
         // A renderer that cannot honour this config's marker overrides is a
         // designed capability fallback (a native binary that predates marker
@@ -3178,6 +3155,7 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
       // nobody else shares it, the scheduler drops it unasked; a render already
       // inside native finishes and is cached for the next visit regardless.
       renderRequest.release();
+      renderDiagnostic?.finish('cancelled');
       clearRenderStallWatchdog();
       // A retry armed by the run being torn down is stale: the effect is about
       // to run again anyway (a dep changed) or the surface is unmounting. The

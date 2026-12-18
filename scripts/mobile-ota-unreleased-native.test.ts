@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { hashSourceMapExport } from './lib/mobile-sourcemap-artifacts';
 import { APP_CONFIG_PATH } from './lib/mobile-release-version';
 import { nativeReleaseMessage, NATIVE_BASELINE_TAG } from './lib/native-release';
 import { prepareNativeVersionRestoration, prepareNativeVersionStamp, writeNativeStamp } from './mobile-native-release';
@@ -93,6 +94,7 @@ function fixture(kind: 'bump' | 'adoption' | 'restoration' = 'bump') {
         updates: { requestHeaders: { 'expo-app-id': 'a1111111-1111-4111-8111-111111111111' } },
       }),
     );
+    receipt.platforms[platform].fileHashes = hashSourceMapExport(root);
   }
   writeFileSync(join(stagePath, 'receipt.json'), JSON.stringify(receipt));
   const live = {
@@ -194,10 +196,11 @@ describe('immediate unreleased-native OTA admission', () => {
   it('holds an unstamped native runtime and rejects an altered archive/source', () => {
     const repository = fixture();
     repository.receipt.platforms.ios.runtimeVersion = 'c'.repeat(40);
-    writeFileSync(join(repository.options.stagePath, 'receipt.json'), JSON.stringify(repository.receipt));
     const configPath = join(repository.options.stagePath, 'ios/expoConfig.json');
     const config = JSON.parse(readFileSync(configPath, 'utf8')) as Record<string, unknown>;
     writeFileSync(configPath, JSON.stringify({ ...config, runtimeVersion: 'c'.repeat(40) }));
+    repository.receipt.platforms.ios.fileHashes = hashSourceMapExport(join(repository.options.stagePath, 'ios'));
+    writeFileSync(join(repository.options.stagePath, 'receipt.json'), JSON.stringify(repository.receipt));
     expect(classifyUnreleasedNativeOta(repository.options)).toMatchObject({ eligible: false });
     expect(() => classifyUnreleasedNativeOta({ ...repository.options, sourceSha: repository.rawSource })).toThrow(
       'pinned source',

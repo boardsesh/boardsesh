@@ -180,6 +180,8 @@ jobs:
             scripts/lib/mobile-release-policy.ts \
             scripts/lib/release-tags.ts \
             scripts/lib/ota-preview-boot-receipt.ts \
+            scripts/lib/ota-archive.ts \
+            scripts/lib/mobile-sourcemap-artifacts.ts \
             scripts/lib/ota-publish-protocol.ts \
             scripts/lib/ota-boot-check.ts \
             scripts/mobile-ota-unlock-wait.mjs \
@@ -187,7 +189,11 @@ jobs:
             scripts/lib/eoas.ts \
             scripts/lib/mobile-publish-retry.ts \
             scripts/lib/ota-branch-probe.ts \
-            scripts/mobile-upload-sourcemaps.ts
+            scripts/mobile-upload-sourcemaps.ts \
+            scripts/mobile-ota-promote.ts \
+            scripts/lib/xprem-admin.mts \
+            scripts/lib/ota-unlock-receipt.ts \
+            scripts/lib/ota-stable-github.ts
           do
             echo "Snapshotting trusted OTA tooling: $source_path"
             if ! git show "$GITHUB_SHA:$source_path" > "$tooling_root/$source_path"; then
@@ -397,13 +403,19 @@ jobs:
           cp "$tooling_root/scripts/lib/mobile-release-policy.ts" scripts/lib/mobile-release-policy.ts
           cp "$tooling_root/scripts/lib/release-tags.ts" scripts/lib/release-tags.ts
           cp "$tooling_root/scripts/lib/ota-preview-boot-receipt.ts" scripts/lib/ota-preview-boot-receipt.ts
+          cp "$tooling_root/scripts/lib/ota-archive.ts" scripts/lib/ota-archive.ts
+          cp "$tooling_root/scripts/lib/mobile-sourcemap-artifacts.ts" scripts/lib/mobile-sourcemap-artifacts.ts
           cp "$tooling_root/scripts/lib/ota-publish-protocol.ts" scripts/lib/ota-publish-protocol.ts
           cp "$tooling_root/scripts/lib/ota-boot-check.ts" scripts/lib/ota-boot-check.ts
           cp "$tooling_root/scripts/lib/eoas.ts" scripts/lib/eoas.ts
           cp "$tooling_root/scripts/lib/mobile-publish-retry.ts" scripts/lib/mobile-publish-retry.ts
           cp "$tooling_root/scripts/lib/ota-branch-probe.ts" scripts/lib/ota-branch-probe.ts
           cp "$tooling_root/scripts/mobile-upload-sourcemaps.ts" scripts/mobile-upload-sourcemaps.ts
-          git add scripts/mobile-publish.ts scripts/lib/eoas.ts scripts/lib/mobile-publish-retry.ts scripts/lib/ota-branch-probe.ts scripts/mobile-upload-sourcemaps.ts scripts/lib/mobile-release-policy.ts scripts/lib/release-tags.ts scripts/lib/ota-preview-boot-receipt.ts scripts/lib/ota-publish-protocol.ts scripts/lib/ota-boot-check.ts
+          cp "$tooling_root/scripts/mobile-ota-promote.ts" scripts/mobile-ota-promote.ts
+          cp "$tooling_root/scripts/lib/xprem-admin.mts" scripts/lib/xprem-admin.mts
+          cp "$tooling_root/scripts/lib/ota-unlock-receipt.ts" scripts/lib/ota-unlock-receipt.ts
+          cp "$tooling_root/scripts/lib/ota-stable-github.ts" scripts/lib/ota-stable-github.ts
+          git add scripts/mobile-publish.ts scripts/lib/eoas.ts scripts/lib/mobile-publish-retry.ts scripts/lib/ota-branch-probe.ts scripts/mobile-upload-sourcemaps.ts scripts/lib/mobile-release-policy.ts scripts/lib/release-tags.ts scripts/lib/ota-preview-boot-receipt.ts scripts/lib/ota-archive.ts scripts/lib/mobile-sourcemap-artifacts.ts scripts/lib/ota-publish-protocol.ts scripts/lib/ota-boot-check.ts scripts/mobile-ota-promote.ts scripts/lib/xprem-admin.mts scripts/lib/ota-unlock-receipt.ts scripts/lib/ota-stable-github.ts
           if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -479,6 +491,7 @@ jobs:
         env:
           EOO_TOKEN: ${{ secrets.EOO_TOKEN }}
           OTA_EXPECT_RUNTIME_VERSION: ${{ steps.fingerprint.outputs.runtime_version }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           PLATFORM: ${{ matrix.platform }}
           GOOGLE_MAPS_API_KEY: ${{ matrix.platform == 'android' && secrets.GOOGLE_MAPS_API_KEY || '' }}
           VERSION: ${{ inputs.version }}
@@ -486,28 +499,33 @@ jobs:
         run: |
           vp run mobile:publish -- --channel production --platform "$PLATFORM" --message "Backport to v$VERSION ($FIX_COMMITS)"
 
-      - name: Upload backport OTA source maps to Sentry
-        id: upload_sourcemaps
+      - name: Retain OTA diagnostic exports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ota-diagnostics-${{ github.sha }}-${{ github.run_attempt }}-${{ matrix.platform }}
+          retention-days: 30
+          path: packages/mobile/diagnostic-artifacts/
+
+      - name: Verify backport OTA source map receipt
+        id: verify_sourcemaps
         if: ${{ !inputs.dry_run && steps.publish.outcome == 'success' }}
         continue-on-error: true
-        timeout-minutes: 30
         env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           PLATFORM: ${{ matrix.platform }}
-        # The old anchor's vite.config may not define the new task. The trusted,
-        # dependency-light helper was overlaid above, so invoke it directly.
-        run: node --import tsx scripts/mobile-upload-sourcemaps.ts --platform "$PLATFORM"
+        # Frozen anchors may lack the Vite task. Invoke the trusted helper directly.
+        run: node --import tsx scripts/mobile-upload-sourcemaps.ts --verify-receipt production --platform "$PLATFORM"
 
       - name: Dry-run note
         if: ${{ inputs.dry_run }}
         run: echo "::notice::dry_run — verified the fingerprint match for ${{ matrix.platform }} but skipped the publish. Re-run with dry_run unchecked to ship."
 
-      - name: Warn that the published backport source maps are missing
-        if: ${{ always() && !inputs.dry_run && steps.publish.outcome == 'success' && steps.upload_sourcemaps.outcome != 'success' }}
-        run: echo "::warning::The ${{ matrix.platform }} backport OTA is live, but its Sentry source-map upload did not succeed. Recreate the exact export before another eoas publish replaces dist."
+      - name: Warn about an invalid backport source map receipt
+        if: ${{ always() && !inputs.dry_run && steps.publish.outcome == 'success' && steps.verify_sourcemaps.outcome != 'success' }}
+        run: echo "::warning::The ${{ matrix.platform }} backport OTA is live, but its retained source map receipt could not be verified. Inspect the OTA diagnostics artifact."
 
-      - name: Require the published backport source-map upload
-        if: ${{ always() && !inputs.dry_run && steps.publish.outcome == 'success' && steps.upload_sourcemaps.outcome != 'success' }}
+      - name: Require a valid backport source map receipt
+        if: ${{ always() && !inputs.dry_run && steps.publish.outcome == 'success' && steps.verify_sourcemaps.outcome != 'success' }}
         run: |
-          echo "::error::The published ${{ matrix.platform }} backport has no accepted Sentry source maps."
+          echo "::error::The published ${{ matrix.platform }} backport has an invalid source map receipt."
           exit 1

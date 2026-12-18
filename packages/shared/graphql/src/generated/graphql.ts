@@ -472,6 +472,8 @@ export type AppFeedbackContext = {
   __typename?: 'AppFeedbackContext';
   climbName?: Maybe<Scalars['String']['output']>;
   climbUuid?: Maybe<Scalars['String']['output']>;
+  /** Private identifiers. Any resolver returning this context must require admin access. */
+  diagnostics?: Maybe<FeedbackDiagnostics>;
   difficulty?: Maybe<Scalars['String']['output']>;
   sessionId?: Maybe<Scalars['String']['output']>;
   sessionName?: Maybe<Scalars['String']['output']>;
@@ -3856,11 +3858,38 @@ export type FavoritesCount = {
 export type FeedbackContextInput = {
   climbName?: InputMaybe<Scalars['String']['input']>;
   climbUuid?: InputMaybe<Scalars['String']['input']>;
+  /**
+   * Optional diagnostic fields are validated individually by the backend.
+   * Reports from newer apps may include unrecognized fields.
+   */
+  diagnostics?: InputMaybe<Scalars['JSON']['input']>;
   difficulty?: InputMaybe<Scalars['String']['input']>;
   sessionId?: InputMaybe<Scalars['String']['input']>;
   sessionName?: InputMaybe<Scalars['String']['input']>;
   url?: InputMaybe<Scalars['String']['input']>;
   userAgent?: InputMaybe<Scalars['String']['input']>;
+};
+
+/**
+ * Private, best-effort telemetry identifiers for feedback investigation.
+ * Available only through the authenticated admin dashboard.
+ */
+export type FeedbackDiagnostics = {
+  __typename?: 'FeedbackDiagnostics';
+  easClientId?: Maybe<Scalars['String']['output']>;
+  lastUserOperationId?: Maybe<Scalars['String']['output']>;
+  launchId?: Maybe<Scalars['String']['output']>;
+  nativeStartupId?: Maybe<Scalars['String']['output']>;
+  otaBranch?: Maybe<Scalars['String']['output']>;
+  otaIsEmbedded?: Maybe<Scalars['Boolean']['output']>;
+  otaRuntimeVersion?: Maybe<Scalars['String']['output']>;
+  otaUpdateId?: Maybe<Scalars['String']['output']>;
+  posthogDistinctId?: Maybe<Scalars['String']['output']>;
+  posthogSessionId?: Maybe<Scalars['String']['output']>;
+  previousLaunchCrashed?: Maybe<Scalars['Boolean']['output']>;
+  previousLaunchId?: Maybe<Scalars['String']['output']>;
+  reportId?: Maybe<Scalars['String']['output']>;
+  schemaVersion?: Maybe<Scalars['Int']['output']>;
 };
 
 /**
@@ -17972,6 +18001,23 @@ export type AdminAppFeedbackQuery = {
         sessionName?: string | null;
         url?: string | null;
         userAgent?: string | null;
+        diagnostics?: {
+          __typename?: 'FeedbackDiagnostics';
+          schemaVersion?: number | null;
+          reportId?: string | null;
+          launchId?: string | null;
+          previousLaunchId?: string | null;
+          nativeStartupId?: string | null;
+          lastUserOperationId?: string | null;
+          posthogDistinctId?: string | null;
+          posthogSessionId?: string | null;
+          easClientId?: string | null;
+          otaUpdateId?: string | null;
+          otaBranch?: string | null;
+          otaRuntimeVersion?: string | null;
+          previousLaunchCrashed?: boolean | null;
+          otaIsEmbedded?: boolean | null;
+        } | null;
       } | null;
     }>;
     statusCounts: {
@@ -18035,6 +18081,23 @@ export type UpdateAppFeedbackStatusMutation = {
       sessionName?: string | null;
       url?: string | null;
       userAgent?: string | null;
+      diagnostics?: {
+        __typename?: 'FeedbackDiagnostics';
+        schemaVersion?: number | null;
+        reportId?: string | null;
+        launchId?: string | null;
+        previousLaunchId?: string | null;
+        nativeStartupId?: string | null;
+        lastUserOperationId?: string | null;
+        posthogDistinctId?: string | null;
+        posthogSessionId?: string | null;
+        easClientId?: string | null;
+        otaUpdateId?: string | null;
+        otaBranch?: string | null;
+        otaRuntimeVersion?: string | null;
+        previousLaunchCrashed?: boolean | null;
+        otaIsEmbedded?: boolean | null;
+      } | null;
     } | null;
   };
 };
@@ -25737,6 +25800,29 @@ export const AdminAppFeedbackDocument = {
                             { kind: 'Field', name: { kind: 'Name', value: 'sessionName' } },
                             { kind: 'Field', name: { kind: 'Name', value: 'url' } },
                             { kind: 'Field', name: { kind: 'Name', value: 'userAgent' } },
+                            {
+                              kind: 'Field',
+                              name: { kind: 'Name', value: 'diagnostics' },
+                              selectionSet: {
+                                kind: 'SelectionSet',
+                                selections: [
+                                  { kind: 'Field', name: { kind: 'Name', value: 'schemaVersion' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'reportId' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'launchId' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'previousLaunchId' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'nativeStartupId' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'lastUserOperationId' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'posthogDistinctId' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'posthogSessionId' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'easClientId' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'otaUpdateId' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'otaBranch' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'otaRuntimeVersion' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'previousLaunchCrashed' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'otaIsEmbedded' } },
+                                ],
+                              },
+                            },
                           ],
                         },
                       },
@@ -25859,6 +25945,29 @@ export const UpdateAppFeedbackStatusDocument = {
                       { kind: 'Field', name: { kind: 'Name', value: 'sessionName' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'url' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'userAgent' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'diagnostics' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'schemaVersion' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'reportId' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'launchId' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'previousLaunchId' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'nativeStartupId' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'lastUserOperationId' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'posthogDistinctId' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'posthogSessionId' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'easClientId' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'otaUpdateId' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'otaBranch' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'otaRuntimeVersion' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'previousLaunchCrashed' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'otaIsEmbedded' } },
+                          ],
+                        },
+                      },
                     ],
                   },
                 },

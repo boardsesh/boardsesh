@@ -708,6 +708,7 @@ jobs:
           # app-scoped EOO_TOKEN. The production channel→branch mapping is a one-time
           # dashboard step, so no admin creds are needed here.
           EOO_TOKEN: ${{ secrets.EOO_TOKEN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           # Metro's store lives at $TMPDIR/metro-cache: the verified store, or a
           # fresh one under runner.temp that is never saved. See the cache-key step.
           TMPDIR: ${{ steps.metro_verify.outputs.store_ready == 'true' && format('{0}/metro-ota', runner.temp) || runner.temp }}
@@ -721,18 +722,13 @@ jobs:
           if [ -n "$INPUT_MESSAGE" ]; then args+=(--message "$INPUT_MESSAGE"); fi
           vp run mobile:publish -- "${args[@]}"
 
-      # A direct dual-platform publish reuses packages/mobile/dist. Keep this
-      # non-blocking here so Android, changelog, publish notification, and health
-      # reporting still complete; the explicit terminal gate below turns the run
-      # red after those operational steps.
-      - name: Upload iOS OTA source maps to Sentry
-        id: upload_sourcemaps_ios
+      # Publication already waited for Sentry. Verify the accepted export
+      # offline before Android replaces dist, then enforce the terminal gate.
+      - name: Verify iOS OTA source map receipt
+        id: verify_sourcemaps_ios
         if: steps.publish_ios.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 30
-        env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-        run: vp run mobile:upload-sourcemaps -- --platform ios
+        run: vp exec node --import tsx scripts/mobile-upload-sourcemaps.ts --verify-receipt "$OTA_BRANCH" --platform ios
 
       - name: Publish Android OTA
         id: publish_android
@@ -740,6 +736,7 @@ jobs:
         continue-on-error: true
         env:
           EOO_TOKEN: ${{ secrets.EOO_TOKEN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           # Must match the Android native prebuild (android-apk-rn.yml) so the
           # resolved android.config.googleMaps block — and the freshly-resolved
           # fingerprint — agree with the binary. (No fingerprint override: see the
@@ -753,21 +750,30 @@ jobs:
           if [ -n "$INPUT_MESSAGE" ]; then args+=(--message "$INPUT_MESSAGE"); fi
           vp run mobile:publish -- "${args[@]}"
 
-      - name: Upload Android OTA source maps to Sentry
-        id: upload_sourcemaps_android
+      - name: Retain OTA diagnostic exports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ota-diagnostics-${{ matrix.platform }}-${{ github.sha }}-${{ github.run_attempt }}
+          retention-days: 30
+          path: packages/mobile/diagnostic-artifacts/
+
+      - name: Verify Android OTA source map receipt
+        id: verify_sourcemaps_android
         if: steps.publish_android.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 30
-        env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-        run: vp run mobile:upload-sourcemaps -- --platform android
+        run: vp exec node --import tsx scripts/mobile-upload-sourcemaps.ts --verify-receipt "$OTA_BRANCH" --platform android
 
       - name: Save the platform export and its frozen inputs
         id: pack
-        if: inputs.stage_for_production_deploy && (steps.publish_ios.outcome == 'success' || steps.publish_android.outcome == 'success')
+        if: >-
+          inputs.stage_for_production_deploy &&
+          ((matrix.platform == 'ios' && steps.verify_sourcemaps_ios.outcome == 'success') ||
+           (matrix.platform == 'android' && steps.verify_sourcemaps_android.outcome == 'success'))
         run: |
           set -euo pipefail
           cp -a packages/mobile/dist "ota-stage/$INPUT_PLATFORM"
+          cp "packages/mobile/diagnostic-artifacts/$INPUT_PLATFORM/receipt.json" "ota-stage/$INPUT_PLATFORM-receipt.json"
           cp packages/mobile/src/data/changelog.generated.json CHANGELOG.md ota-stage/
           if [ -f "$RUNNER_TEMP/discord-changelog.md" ]; then cp "$RUNNER_TEMP/discord-changelog.md" ota-stage/; else : > ota-stage/discord-changelog.md; fi
           tar -cf "$RUNNER_TEMP/export.tar" -C ota-stage .
@@ -775,7 +781,7 @@ jobs:
           echo "${INPUT_PLATFORM}_digest=$digest" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         id: staged
-        if: inputs.stage_for_production_deploy && (steps.publish_ios.outcome == 'success' || steps.publish_android.outcome == 'success')
+        if: inputs.stage_for_production_deploy && steps.pack.outcome == 'success'
         with:
           name: ota-export-${{ matrix.platform }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/export.tar
@@ -1090,28 +1096,25 @@ jobs:
             | curl -sS --fail-with-body -X POST -H "Content-Type: application/json" -d @- "$DISCORD_DEPLOY_WEBHOOK" || \
               echo "::warning::Failed to post Discord notification (see status above)"
 
-      # Source-map upload is deliberately non-atomic with OTA publish: by the time
-      # Sentry accepts the Debug ID, the update is already live. Surface that exact
-      # degraded state in the Actions log before the terminal gate turns the run
-      # red. The one Discord failure notification below includes both publish and
-      # source-map outcomes, avoiding a second alert for this same failure.
-      - name: Warn that published OTA source maps are missing
-        if: always() && ((steps.publish_ios.outcome == 'success' && steps.upload_sourcemaps_ios.outcome != 'success') || (steps.publish_android.outcome == 'success' && steps.upload_sourcemaps_android.outcome != 'success'))
+      # Publication succeeded even when the retained receipt cannot be
+      # verified. Report that distinction in one failure notification.
+      - name: Warn about invalid OTA source map receipts
+        if: always() && ((steps.publish_ios.outcome == 'success' && steps.verify_sourcemaps_ios.outcome != 'success') || (steps.publish_android.outcome == 'success' && steps.verify_sourcemaps_android.outcome != 'success'))
         env:
           IOS_PUBLISH_OUTCOME: ${{ steps.publish_ios.outcome }}
           ANDROID_PUBLISH_OUTCOME: ${{ steps.publish_android.outcome }}
-          IOS_MAP_OUTCOME: ${{ steps.upload_sourcemaps_ios.outcome }}
-          ANDROID_MAP_OUTCOME: ${{ steps.upload_sourcemaps_android.outcome }}
+          IOS_MAP_OUTCOME: ${{ steps.verify_sourcemaps_ios.outcome }}
+          ANDROID_MAP_OUTCOME: ${{ steps.verify_sourcemaps_android.outcome }}
         run: |
           platforms=""
           [ "$IOS_PUBLISH_OUTCOME" = "success" ] && [ "$IOS_MAP_OUTCOME" != "success" ] && platforms="iOS"
           [ "$ANDROID_PUBLISH_OUTCOME" = "success" ] && [ "$ANDROID_MAP_OUTCOME" != "success" ] && platforms="${platforms:+$platforms, }Android"
-          echo "::warning::The $platforms OTA is live, but its Sentry source-map upload did not succeed. Recreate the exact platform export before another eoas publish replaces dist."
+          echo "::warning::The $platforms OTA is live, but its retained source map receipt could not be verified. Inspect the OTA diagnostics artifact."
 
-      - name: Require every published OTA source-map upload
-        if: always() && ((steps.publish_ios.outcome == 'success' && steps.upload_sourcemaps_ios.outcome != 'success') || (steps.publish_android.outcome == 'success' && steps.upload_sourcemaps_android.outcome != 'success'))
+      - name: Require valid OTA source map receipts
+        if: always() && ((steps.publish_ios.outcome == 'success' && steps.verify_sourcemaps_ios.outcome != 'success') || (steps.publish_android.outcome == 'success' && steps.verify_sourcemaps_android.outcome != 'success'))
         run: |
-          echo "::error::At least one published OTA has no accepted Sentry source maps."
+          echo "::error::At least one published OTA has an invalid source map receipt."
           exit 1
 
       - name: Notify deployments channel of failure
@@ -1122,14 +1125,14 @@ jobs:
           COMMIT_SHA: ${{ github.sha }}
           IOS_OUTCOME: ${{ steps.publish_ios.outcome }}
           ANDROID_OUTCOME: ${{ steps.publish_android.outcome }}
-          IOS_MAP_OUTCOME: ${{ steps.upload_sourcemaps_ios.outcome }}
-          ANDROID_MAP_OUTCOME: ${{ steps.upload_sourcemaps_android.outcome }}
+          IOS_MAP_OUTCOME: ${{ steps.verify_sourcemaps_ios.outcome }}
+          ANDROID_MAP_OUTCOME: ${{ steps.verify_sourcemaps_android.outcome }}
         run: |
           if [ -z "$DISCORD_DEPLOY_WEBHOOK" ]; then
             echo "DISCORD_DEPLOY_WEBHOOK not set — skipping notification"
             exit 0
           fi
-          CONTENT=$(printf '🚨 **Production OTA workflow failed** on `%s`\n• iOS publish: %s · source maps: %s\n• Android publish: %s · source maps: %s\n• Any successful platform remains published; no automatic rollback was attempted.\n<%s>' \
+          CONTENT=$(printf '🚨 **Production OTA workflow failed** on `%s`\n• iOS publish: %s · map receipt: %s\n• Android publish: %s · map receipt: %s\n• Any successful platform remains published; no automatic rollback was attempted.\n<%s>' \
             "${COMMIT_SHA:0:7}" "$IOS_OUTCOME" "$IOS_MAP_OUTCOME" "$ANDROID_OUTCOME" "$ANDROID_MAP_OUTCOME" "$RUN_URL")
           jq -n --arg content "$CONTENT" '{content: $content, allowed_mentions: {parse: []}}' \
             | curl -sS --fail-with-body -X POST -H "Content-Type: application/json" -d @- "$DISCORD_DEPLOY_WEBHOOK" || \
@@ -1188,6 +1191,7 @@ jobs:
             cmp --silent "ota-stage/$file" "ota-android/$file" || { echo "::error::Staging inputs differ for $file"; exit 1; }
           done
           mv ota-android/android ota-stage/android
+          mv ota-android/android-receipt.json ota-stage/android-receipt.json
       - name: Record staged export fingerprints and hashes
         run: |
           set -euo pipefail
@@ -1199,10 +1203,25 @@ jobs:
           ios_hash="$(sha256sum "ota-stage/ios/$ios_bundle" | cut -d' ' -f1)"
           android_hash="$(sha256sum "ota-stage/android/$android_bundle" | cut -d' ' -f1)"
           update_message="$(git log -1 --format=%s "$GITHUB_SHA")"
-          jq -n --slurpfile baseline ota-stage/baseline.json --slurpfile early_baseline ota-stage/early-baseline.json --arg sha "$GITHUB_SHA" --arg message "$update_message" \
+          jq -ne --slurpfile baseline ota-stage/baseline.json --slurpfile early_baseline ota-stage/early-baseline.json \
+            --slurpfile ios_receipt ota-stage/ios-receipt.json --slurpfile android_receipt ota-stage/android-receipt.json \
+            --arg sha "$GITHUB_SHA" --arg message "$update_message" \
             --arg ios_runtime "$ios_runtime" --arg android_runtime "$android_runtime" \
-            --arg ios_hash "$ios_hash" --arg android_hash "$android_hash" \
-            '{commitHash:$sha,message:$message,baselineProductionUpdateIds:$baseline[0],baselineEarlyUpdateIds:$early_baseline[0],platforms:{ios:{runtimeVersion:$ios_runtime,bundleSha256:$ios_hash},android:{runtimeVersion:$android_runtime,bundleSha256:$android_hash}}}' \
+            --arg ios_bundle "$ios_bundle" --arg android_bundle "$android_bundle" \
+            --arg ios_hash "$ios_hash" --arg android_hash "$android_hash" '
+              def verified($receipts; $platform; $runtime; $bundle; $hash):
+                $receipts[0] as $r |
+                if ($receipts | length) == 1 and $r.mapsAccepted == true and $r.branch == "pr-staging"
+                  and $r.platform == $platform and $r.commitHash == $sha and $r.runtimeVersion == $runtime
+                  and $r.bundleSha256 == $hash and $r.fileHashes[$bundle] == $hash
+                then {runtimeVersion:$runtime, bundleSha256:$hash, fileHashes:$r.fileHashes}
+                else error("Invalid staging receipt for " + $platform) end;
+              {commitHash:$sha, message:$message,
+               baselineProductionUpdateIds:$baseline[0], baselineEarlyUpdateIds:$early_baseline[0],
+               platforms:{
+                 ios:verified($ios_receipt; "ios"; $ios_runtime; $ios_bundle; $ios_hash),
+                 android:verified($android_receipt; "android"; $android_runtime; $android_bundle; $android_hash)
+               }}' \
             > ota-stage/receipt.json
       - name: Verify both staged updates appear in the picker
         run: node --experimental-strip-types scripts/mobile-ota-stage-verify.ts ota-stage/receipt.json

@@ -24,6 +24,8 @@
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { resolve, dirname } from 'node:path';
+import { createSentryUploadEnvironment } from './mobile-upload-sourcemaps';
+import { exportAndPublishOta, publishEasExports } from './lib/ota-archive';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { recordPreviewPlatformReceipt } from './lib/ota-preview-boot-receipt';
 import { EOAS_PACKAGE_SPEC, SELF_HOSTED_UPLOAD_RATE_PER_SECOND } from './lib/eoas';
@@ -32,7 +34,6 @@ import {
   publishSelfHostedPlatformWithRetry,
   type OtaPublishPlatform,
   type PlatformPublishOutcome,
-  type PublishConfirmation,
 } from './lib/mobile-publish-retry';
 import {
   SURFABILITY_CONFIRM_DELAYS_MS,
@@ -467,18 +468,6 @@ async function publishToSelfHostedBranch(
 
   const updateMessage = resolveUpdateMessage(explicitMessage);
 
-  // eoas publish targets a server BRANCH (--branch holds the uploaded
-  // update). We deliberately do NOT pass --channel: in eoas@3 it's a DEPRECATED
-  // client-side no-op — it only sets RELEASE_CHANNEL during config resolution; it
-  // is NOT sent to the server, does NOT create a channel, and does NOT drive
-  // rollouts. Production's channel→branch mapping is declared in infra/ota/config.ts;
-  // per-PR previews use branch surfing. Progressive rollouts are branch + runtimeVersion scoped
-  // (--rollout-percentage targets a branch's runtimeVersion), not channel scoped.
-  // EOAS_PACKAGE_SPEC pins the CLI to the deployed server's version; the two
-  // move together (see scripts/lib/eoas.ts). From 3.1.2 the CLI paces its own asset uploads
-  // (--upload-rate) and retries 429/5xx itself, so the whole-command retry ladder
-  // in lib/mobile-publish-retry.ts is now a backstop rather than the first line
-  // of defence against storage throttling.
   console.log(`[mobile:publish] Mode:     ${selfHostedPublishModeLabel(branchName)}`);
   console.log(`[mobile:publish] Server:   ${serverUrl}`);
   console.log(`[mobile:publish] Branch:   ${branchName}`);
@@ -491,8 +480,7 @@ async function publishToSelfHostedBranch(
   // the caller's env can't redirect a production publish.
   const eoasEnv = { ...process.env };
   delete eoasEnv.EAS_BUILD;
-  // eoas re-spawns `vp exec expo export`. Fail before uploading anything if
-  // the workspace's Expo binary is not resolvable. `vp` is deliberately the
+  // Fail before uploading anything if Expo cannot be resolved. `vp` is deliberately the
   // stable boundary: approved-release backports can check out Bun-era anchors.
   const preflight = spawnSync('vp', ['exec', 'expo', '--version'], { cwd: MOBILE_DIR, stdio: 'ignore' });
   if (preflight.status !== 0) {
@@ -512,11 +500,11 @@ async function publishToSelfHostedBranch(
     return platformEnv;
   };
 
-  // Resolved lazily as two agreeing reads per platform, then cached (~20s total). It is
-  // only ever needed for a `pr-<n>` publish in CI. A local publish resolves a hash
-  // no shipped binary runs (@expo/fingerprint is not deterministic across macOS and
-  // Linux), so the check is skipped there rather than answered wrongly.
-  const verifiable = PREVIEW_BRANCH_PATTERN.test(branchName) && runsInGithubActions();
+  // Reuse the exact runtime for the preview check and boot receipt.
+  // PR checkouts never get Sentry credentials. Only numbered previews use
+  // eoas directly. Production, pr-staging and backports require verified maps.
+  const preview = PREVIEW_BRANCH_PATTERN.test(branchName);
+  const verifiable = preview && runsInGithubActions();
   const previewReceiptPath = process.env.OTA_PREVIEW_RECEIPT_PATH;
   if (previewReceiptPath && (!verifiable || requestedSelfHostedPlatforms(platform).length !== 1)) {
     throw new Error('Preview receipts require one preview platform in GitHub Actions.');
@@ -532,45 +520,65 @@ async function publishToSelfHostedBranch(
     return runtimeVersions.get(target) ?? null;
   };
 
-  // Checks branch availability after a finalize 524. Same probe
-  // as the post-publish verification below, so the two can never disagree; null
-  // (nothing to probe with) reads as "not confirmed" and the ordinary ladder runs.
-  const confirmPublished: PublishConfirmation = async (confirmedPlatform) => {
-    const result = await isPreviewBranchSurfable(branchName, confirmedPlatform, serverUrl, {
-      runtimeVersion: runtimeVersionFor(confirmedPlatform),
-      // The short schedule checks branch availability, not this attempt's bundle
-      // identity. The retry ladder is behind it, so a wrong "no" costs one more attempt
-      // rather than a red X. The full propagation-tolerant schedule would spend a
-      // large share of the ~2.5-minute re-export it exists to avoid.
-      delaysMs: SURFABILITY_CONFIRM_DELAYS_MS,
+  // A token failure must precede the export and every publication request.
+  if (!preview) {
+    createSentryUploadEnvironment(process.env);
+  }
+  if (!preview && !shouldAllowDirtyTree()) {
+    const trackedChanges = execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], {
+      cwd: ROOT_DIR,
+      encoding: 'utf8',
     });
-    return result?.kind === 'surfable';
-  };
-
+    if (trackedChanges.trim()) {
+      throw new Error('Refusing an OTA export from a dirty tracked working tree.');
+    }
+  }
+  const commitHash = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT_DIR, encoding: 'utf8' }).trim();
   const platforms = requestedSelfHostedPlatforms(platform);
   const outcomes = await publishPlatformsSequentially(platforms, async (requestedPlatform) => {
     const publishEnv = authorizePublishRuntime(requestedPlatform, platformEnvFor(requestedPlatform));
-    const eoasArgs = buildSelfHostedEoasArgs(branchName, requestedPlatform, updateMessage, {
-      allowDirtyTree: shouldAllowDirtyTree(),
-      retainExport: Boolean(previewReceiptPath),
+    if (preview) {
+      delete publishEnv.SENTRY_AUTH_TOKEN;
+      const args = buildSelfHostedEoasArgs(branchName, requestedPlatform, updateMessage, {
+        retainExport: Boolean(previewReceiptPath),
+      });
+      return publishSelfHostedPlatformWithRetry(
+        { platform: requestedPlatform, command: 'vp', args: ['dlx', ...args], cwd: MOBILE_DIR, env: publishEnv },
+        {
+          confirmPublished: async (target) => {
+            const result = await isPreviewBranchSurfable(branchName, target, serverUrl, {
+              runtimeVersion: runtimeVersionFor(target),
+              delaysMs: SURFABILITY_CONFIRM_DELAYS_MS,
+            });
+            return result?.kind === 'surfable';
+          },
+        },
+      );
+    }
+    const environment = { ...publishEnv, EXPO_NO_DOTENV: '1' };
+    const runtimeVersion = resolvePublishedRuntimeVersion(requestedPlatform, environment);
+    if (!runtimeVersion) {
+      throw new Error(`Cannot publish ${requestedPlatform} without a stable runtime version.`);
+    }
+    const result = await exportAndPublishOta({
+      mobileDir: MOBILE_DIR,
+      environment,
+      platform: requestedPlatform,
+      runtimeVersion,
+      branch: branchName,
+      commitHash,
+      message: updateMessage,
+      manifestUrl: serverUrl,
+      token: process.env.EOO_TOKEN ?? '',
     });
-    console.log('');
-    console.log(`[mobile:publish] Running ${requestedPlatform}: vp dlx ${eoasArgs.join(' ')}`);
-    console.log('');
-    return publishSelfHostedPlatformWithRetry(
-      {
-        platform: requestedPlatform,
-        command: 'vp',
-        args: ['dlx', ...eoasArgs],
-        cwd: MOBILE_DIR,
-        env: publishEnv,
-      },
-      {
-        confirmPublished,
-      },
-    );
+    return {
+      platform: requestedPlatform,
+      success: true,
+      attempts: 1,
+      failureKind: null,
+      noChange: result === 'no-change',
+    };
   });
-
   console.log('');
   console.log(`[mobile:publish] Platform results: ${outcomes.map(summarizePlatformOutcome).join(', ')}`);
   if (outcomes.some((outcome) => !outcome.success)) {
@@ -595,7 +603,6 @@ async function publishToSelfHostedBranch(
     if (!runtimeVersion) {
       throw new Error('Cannot attest preview without the publisher runtime version.');
     }
-    const commitHash = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT_DIR, encoding: 'utf8' }).trim();
     await recordPreviewPlatformReceipt({
       platform: target,
       runtimeVersion,
@@ -748,6 +755,9 @@ export function buildEasUpdateArgs(sanitizedBranch: string, updateMessage: strin
     '--platform',
     platform,
     '--non-interactive',
+    '--skip-bundler',
+    '--input-dir',
+    'dist',
   ];
 }
 
@@ -779,25 +789,12 @@ export async function main(args: string[] = process.argv.slice(2)): Promise<numb
   console.log(`[mobile:publish] Platform: ${platform}`);
   console.log('');
 
-  const easArgs = buildEasUpdateArgs(sanitizedBranch, updateMessage, platform);
-
-  console.log(`[mobile:publish] Running: vp dlx ${easArgs.join(' ')}`);
-  console.log('');
-
-  const result = spawnSync('vp', ['dlx', ...easArgs], {
-    cwd: MOBILE_DIR,
-    stdio: 'inherit',
-    env: { ...process.env, PATH: process.env.PATH },
-  });
-
-  if (result.status !== 0) {
-    console.error('');
-    console.error('[mobile:publish] Update failed.');
-    if (result.status === 1) {
-      console.error('[mobile:publish] Make sure you are logged in: vp dlx eas-cli@16 login');
-      console.error('[mobile:publish] And the project is linked: vp dlx eas-cli@16 init (from packages/mobile/)');
-    }
-    return result.status ?? 1;
+  createSentryUploadEnvironment(process.env);
+  const exitCode = publishEasExports(MOBILE_DIR, requestedSelfHostedPlatforms(platform), (target) =>
+    buildEasUpdateArgs(sanitizedBranch, updateMessage, target),
+  );
+  if (exitCode !== 0) {
+    return exitCode;
   }
 
   console.log('');

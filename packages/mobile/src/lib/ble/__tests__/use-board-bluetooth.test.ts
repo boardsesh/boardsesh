@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
+import { makeFakeAdapter, makeWriteSpy } from './fake-board-adapter';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { Alert } from 'react-native';
+import { getDiagnosticSnapshot, initializeMobileDiagnostics } from '../../mobile-diagnostics';
 import type { HoldPlacement } from '../../../components/board-renderer/types';
 import {
   reactNativePermissionHarness,
@@ -215,13 +217,10 @@ import { WOODS_LED_MAPS } from '@boardsesh/board-constants/woods';
 import { getWoodsBoardDetails } from '@boardsesh/board-config';
 import { toFlatFrames } from '@boardsesh/board-constants/hold-states';
 import {
-  bleConnectReportLevel,
-  bleWriteDiagnosticsProperties,
   convertToMirroredFramesString,
   dispatchMoonboardPacket,
   dispatchWoodsPacket,
   moonboardNumRowsForNative,
-  resolveWriteSignal,
   useBoardBluetooth,
   type BleConnectionHandle,
 } from '../use-board-bluetooth';
@@ -254,29 +253,6 @@ beforeEach(() => {
 
 function makePlacement(id: number, mirroredHoldId: number | null): HoldPlacement {
   return { id, mirroredHoldId, cx: 0, cy: 0, r: 10 };
-}
-
-type FakeAdapterOverrides = Partial<Record<'isAvailable' | 'requestAndConnect' | 'disconnect' | 'write', unknown>>;
-
-/**
- * A `write` spy typed with the adapter's real signature, so a test can decode the
- * bytes that reached the board. `makeFakeAdapter`'s override map is `unknown`-typed
- * (it takes any shape of stub), which erases that on the returned object.
- */
-function makeWriteSpy() {
-  return vi.fn<(data: Uint8Array, signal?: AbortSignal) => Promise<void>>().mockResolvedValue(undefined);
-}
-
-function makeFakeAdapter(overrides: FakeAdapterOverrides = {}) {
-  return {
-    prepareBoardConnection: vi.fn().mockResolvedValue(undefined),
-    isAvailable: vi.fn().mockResolvedValue(true),
-    requestAndConnect: vi.fn().mockResolvedValue({ deviceId: 'device-1', deviceName: 'Kilter Board#123@3' }),
-    disconnect: vi.fn().mockResolvedValue(undefined),
-    write: vi.fn().mockResolvedValue(undefined),
-    onDisconnect: vi.fn(() => () => {}),
-    ...overrides,
-  };
 }
 
 // ── Tests ───────────────────────────────────────────────────────────────
@@ -506,7 +482,115 @@ describe('useBoardBluetooth', () => {
     expect(failure?.[1]).not.toHaveProperty('bleEvidence');
   });
 
+  it('uses the active Android adapter diagnostics before the first write', async () => {
+    const getConnectionDiagnostics = vi.fn().mockResolvedValue({
+      negotiatedMtu: 247,
+      chunkSize: 244,
+      chosenWriteType: 'withoutResponse',
+      supportsWriteWithoutResponse: true,
+    });
+    const fakeAdapter = makeFakeAdapter({ getConnectionDiagnostics });
+    vi.mocked(createBluetoothAdapter).mockReturnValue(
+      fakeAdapter as unknown as ReturnType<typeof createBluetoothAdapter>,
+    );
+    initializeMobileDiagnostics({ launchId: 'android-test-launch' });
+    const { result } = renderHook(() => useBoardBluetooth({ boardName: 'kilter', layoutId: 1, sizeId: 1 }));
+    await act(async () => {
+      await result.current.connect();
+    });
+    expect(getConnectionDiagnostics).toHaveBeenCalledOnce();
+    const snapshot = getDiagnosticSnapshot();
+    expect(snapshot.completed.ble).toMatchObject({
+      name: 'connect',
+      outcome: 'success',
+      attributes: { mtu: 247, chunkSize: 244, writeType: 'withoutResponse' },
+    });
+    expect(snapshot.active).toEqual([]);
+  });
+
+  it.each(['explicit_user', 'link_drop'])(
+    'handles %s while diagnostics are pending without writing',
+    async (trigger) => {
+      initializeMobileDiagnostics({ launchId: 'cancelled-test-launch' });
+      let releaseDiagnostics: ((diagnostics: null) => void) | undefined;
+      let diagnosticsStarted: (() => void) | undefined;
+      const started = new Promise<void>((resolve) => {
+        diagnosticsStarted = resolve;
+      });
+      const diagnostics = new Promise<null>((resolve) => {
+        releaseDiagnostics = resolve;
+      });
+      let dropLink: (() => void) | undefined;
+      const fakeAdapter = {
+        ...makeFakeAdapter({
+          getConnectionDiagnostics: vi.fn(() => {
+            diagnosticsStarted?.();
+            return diagnostics;
+          }),
+        }),
+        onDisconnect: vi.fn((callback: () => void) => {
+          dropLink = callback;
+          return () => {};
+        }),
+      };
+      vi.mocked(createBluetoothAdapter).mockReturnValue(
+        fakeAdapter as unknown as ReturnType<typeof createBluetoothAdapter>,
+      );
+      const { result } = renderHook(() => useBoardBluetooth({ boardName: 'kilter', layoutId: 1, sizeId: 1 }));
+      let pending: Promise<boolean> | undefined;
+      await act(async () => {
+        pending = result.current.connect('p100r12');
+        await started;
+      });
+      await act(async () => {
+        if (trigger === 'link_drop') {
+          dropLink?.();
+        } else {
+          await result.current.disconnect();
+        }
+      });
+      let connected: boolean | undefined;
+      await act(async () => {
+        releaseDiagnostics?.(null);
+        connected = await pending;
+      });
+      expect(connected).toBe(false);
+      expect(getDiagnosticSnapshot().active).toEqual([]);
+      const failures = mockTrack.mock.calls.filter(([name]) => name === 'Bluetooth Connection Failed');
+      if (trigger === 'link_drop') {
+        expect(getDiagnosticSnapshot().completed.ble).toMatchObject({ name: 'connect', outcome: 'failure' });
+        expect(failures).toHaveLength(1);
+        expect(failures[0][1]).toMatchObject({ failureReason: 'dropped_after_connect' });
+        expect(Alert.alert).toHaveBeenCalledExactlyOnceWith('ble.connectionFailedTitle', 'bluetooth.connectFailed');
+      } else {
+        expect(getDiagnosticSnapshot().completed.ble).toMatchObject({ name: 'connect', outcome: 'cancelled' });
+        expect(failures).toEqual([]);
+        expect(Alert.alert).not.toHaveBeenCalled();
+      }
+      expect(result.current.isConnected).toBe(false);
+      expect(fakeAdapter.write).not.toHaveBeenCalled();
+      expect(mockTrack.mock.calls.find(([name]) => name === 'Bluetooth Connection Success')).toBeUndefined();
+    },
+  );
+
+  it('finishes the diagnostic operation when the picker is cancelled', async () => {
+    initializeMobileDiagnostics({ launchId: 'cancel-test-launch' });
+    const fakeAdapter = makeFakeAdapter({
+      requestAndConnect: vi.fn().mockRejectedValue(new Error('Device selection cancelled')),
+    });
+    vi.mocked(createBluetoothAdapter).mockReturnValue(
+      fakeAdapter as unknown as ReturnType<typeof createBluetoothAdapter>,
+    );
+    const { result } = renderHook(() => useBoardBluetooth({ boardName: 'kilter', layoutId: 1, sizeId: 1 }));
+    await act(async () => {
+      await result.current.connect();
+    });
+    expect(getDiagnosticSnapshot().completed.ble).toMatchObject({ name: 'connect', outcome: 'cancelled' });
+    expect(getDiagnosticSnapshot().active).toEqual([]);
+  });
+
   it('shows permission copy and stops before adapter availability when Android BLE permission is denied', async () => {
+    initializeMobileDiagnostics({ launchId: 'permission_denied-test-launch' });
     reactNativePermissionHarness.permissionsAndroid.requestMultiple.mockResolvedValue({
       BLUETOOTH_SCAN: 'denied',
       BLUETOOTH_CONNECT: 'granted',
@@ -525,6 +609,12 @@ describe('useBoardBluetooth', () => {
     });
 
     expect(connected).toBe(false);
+    expect(getDiagnosticSnapshot().active).toEqual([]);
+    expect(getDiagnosticSnapshot().completed.ble).toMatchObject({
+      name: 'connect',
+      outcome: 'failure',
+      attributes: { failureCategory: 'permission_denied' },
+    });
     expect(Alert.alert).toHaveBeenCalledWith('ble.permissionRequired', 'ble.errorPermissionDenied', [
       { text: 'ble.cancel', style: 'cancel' },
       { text: 'ble.tryAgain', onPress: expect.any(Function) },
@@ -597,6 +687,7 @@ describe('useBoardBluetooth', () => {
     expect(secondConnectResult).toBe(false);
     expect(createBluetoothAdapter).toHaveBeenCalledTimes(1);
     expect(createBluetoothAdapter).toHaveBeenCalledWith(expect.any(Function), 'moonboard', {
+      onDiagnosticPhase: expect.any(Function),
       preferWriteWithResponse: false,
       boardName: 'moonboard',
     });
@@ -630,6 +721,7 @@ describe('useBoardBluetooth', () => {
     });
 
     expect(createBluetoothAdapter).toHaveBeenCalledWith(expect.any(Function), 'aurora', {
+      onDiagnosticPhase: expect.any(Function),
       preferWriteWithResponse: false,
       boardName: 'kilter',
     });
@@ -1491,7 +1583,7 @@ describe('useBoardBluetooth', () => {
     );
   });
 
-  it('aborts queued and in-flight writes on disconnect', async () => {
+  it.each(['caller', 'disconnect'])('aborts in-flight writes on %s cancellation', async (trigger) => {
     const write = vi.fn(
       (_packet: Uint8Array, signal?: AbortSignal) =>
         new Promise<void>((_resolve, reject) => {
@@ -1506,20 +1598,23 @@ describe('useBoardBluetooth', () => {
 
     const { result } = renderHook(() => useBoardBluetooth({ boardName: 'moonboard', layoutId: 1, sizeId: 1 }));
 
-    await act(async () => {
-      await result.current.connect();
-    });
+    await act(() => expect(result.current.connect()).resolves.toBe(true));
 
+    const caller = new AbortController();
     let pendingSend!: Promise<boolean | undefined>;
     await act(async () => {
-      pendingSend = result.current.sendFramesToBoard('p1r12');
+      pendingSend = result.current.sendFramesToBoard('p1r12', false, caller.signal);
       await Promise.resolve();
-      await result.current.disconnect();
+      if (trigger === 'caller') {
+        caller.abort();
+      } else {
+        await result.current.disconnect();
+      }
     });
 
-    // The aborted write resolves as a cancellation (undefined), not a failure.
     await expect(pendingSend).resolves.toBeUndefined();
-    expect(fakeAdapter.disconnect).toHaveBeenCalled();
+    expect(getDiagnosticSnapshot().completed.ble).toMatchObject({ name: 'send', outcome: 'cancelled' });
+    expect(fakeAdapter.disconnect).toHaveBeenCalledTimes(trigger === 'caller' ? 0 : 1);
   });
 
   it('disposes the adapter when a write fails on a dead link', async () => {
@@ -1543,14 +1638,11 @@ describe('useBoardBluetooth', () => {
 
     const { result } = renderHook(() => useBoardBluetooth({ boardName: 'kilter', layoutId: 1, sizeId: 1 }));
 
-    await act(async () => {
-      await result.current.connect();
-    });
+    await act(() => expect(result.current.connect()).resolves.toBe(true));
     expect(result.current.isConnected).toBe(true);
 
-    await act(async () => {
-      await result.current.sendFramesToBoard('p100r12');
-    });
+    await act(() => expect(result.current.sendFramesToBoard('p100r12')).resolves.toBe(false));
+    expect(getDiagnosticSnapshot().completed.ble).toMatchObject({ name: 'send', outcome: 'failure' });
 
     expect(fakeAdapter.disconnect).toHaveBeenCalled();
     expect(result.current.isConnected).toBe(false);
@@ -1769,17 +1861,20 @@ describe('useBoardBluetooth', () => {
     recoveredHook.unmount();
   });
 
-  it('attaches per-write transport diagnostics to the send-success event (#3230)', async () => {
+  it('records success if the caller aborts during post-write diagnostics (#3230)', async () => {
     const writeDiagnostics: BleWriteDiagnostics = {
       chunkSize: 244,
       chunkCount: 2,
       negotiatedMtu: 247,
       lastResumeSource: 'poll',
     };
-    // The adapter reports getLastWriteDiagnostics — the iOS-native / ble-plx path.
+    const caller = new AbortController();
     const fakeAdapter = {
       ...makeFakeAdapter(),
-      getLastWriteDiagnostics: vi.fn().mockResolvedValue(writeDiagnostics),
+      getLastWriteDiagnostics: vi.fn(async () => {
+        caller.abort();
+        return writeDiagnostics;
+      }),
     };
     vi.mocked(createBluetoothAdapter).mockReturnValue(
       fakeAdapter as unknown as ReturnType<typeof createBluetoothAdapter>,
@@ -1793,14 +1888,11 @@ describe('useBoardBluetooth', () => {
     });
 
     const { result } = renderHook(() => useBoardBluetooth({ boardName: 'kilter', layoutId: 1, sizeId: 1 }));
-    await act(async () => {
-      await result.current.connect();
-    });
-    await act(async () => {
-      await result.current.sendFramesToBoard('p100r13');
-    });
+    await act(() => expect(result.current.connect()).resolves.toBe(true));
+    await act(() => expect(result.current.sendFramesToBoard('p100r13', false, caller.signal)).resolves.toBe(true));
 
-    expect(fakeAdapter.getLastWriteDiagnostics).toHaveBeenCalled();
+    expect(caller.signal.aborted).toBe(true);
+    expect(getDiagnosticSnapshot().completed.ble).toMatchObject({ name: 'send', outcome: 'success' });
     const successCall = mockTrack.mock.calls.find(([name]) => name === 'Climb Sent to Board Success');
     expect(successCall?.[1]).toMatchObject({
       bleChunkSize: 244,
@@ -2091,6 +2183,7 @@ describe('useBoardBluetooth', () => {
     });
 
     expect(createBluetoothAdapter).toHaveBeenCalledWith(expect.any(Function), 'moonboard', {
+      onDiagnosticPhase: expect.any(Function),
       preferWriteWithResponse: true,
       boardName: 'woods',
     });
@@ -2244,6 +2337,7 @@ describe('useBoardBluetooth', () => {
     });
 
     expect(createBluetoothAdapter).toHaveBeenCalledWith(expect.any(Function), 'moonboard', {
+      onDiagnosticPhase: expect.any(Function),
       preferWriteWithResponse: true,
       boardName: 'woods',
     });
@@ -2394,22 +2488,18 @@ describe('useBoardBluetooth', () => {
     });
 
     const { result } = renderHook(() => useBoardBluetooth({ boardName: 'moonboard', layoutId: 1, sizeId: 1 }));
-    await act(async () => {
-      await result.current.connect();
-    });
+    await act(() => expect(result.current.connect()).resolves.toBe(true));
     expect(result.current.isConnected).toBe(true);
 
     // First dead-link write: reported, but the link is kept (could be transient).
-    await act(async () => {
-      await result.current.sendFramesToBoard('p100r12');
-    });
+    await act(() => expect(result.current.sendFramesToBoard('p100r12')).resolves.toBe(false));
+    expect(getDiagnosticSnapshot().completed.ble).toMatchObject({ name: 'send', outcome: 'failure' });
     expect(result.current.isConnected).toBe(true);
     expect(fakeAdapter.disconnect).not.toHaveBeenCalled();
 
     // Second consecutive failure: now treat it as dead and drop so the bulb goes out.
-    await act(async () => {
-      await result.current.sendFramesToBoard('p101r12');
-    });
+    await act(() => expect(result.current.sendFramesToBoard('p101r12')).resolves.toBe(false));
+    expect(getDiagnosticSnapshot().completed.ble).toMatchObject({ name: 'send', outcome: 'failure' });
     expect(result.current.isConnected).toBe(false);
     expect(fakeAdapter.disconnect).toHaveBeenCalled();
 
@@ -5644,24 +5734,6 @@ describe('moonboardNumRowsForNative', () => {
   });
 });
 
-describe('bleConnectReportLevel', () => {
-  it('does not report a user-cancelled picker dismissal (null)', () => {
-    expect(bleConnectReportLevel('user_cancelled')).toBeNull();
-  });
-
-  it('downgrades environmental failures to warning', () => {
-    expect(bleConnectReportLevel('board_not_found')).toBe('warning');
-    expect(bleConnectReportLevel('connect_failed')).toBe('warning');
-    expect(bleConnectReportLevel('permission_denied')).toBe('warning');
-  });
-
-  it('keeps genuine faults at error level', () => {
-    expect(bleConnectReportLevel('unavailable')).toBe('error');
-    expect(bleConnectReportLevel('service_missing')).toBe('error');
-    expect(bleConnectReportLevel('unknown')).toBe('error');
-  });
-});
-
 describe('getBleEncodingSignature', () => {
   it('changes when MoonBoard adjacent-hold encoding is enabled', () => {
     expect(getBleEncodingSignature('moonboard', false)).toBe('default');
@@ -5671,150 +5743,6 @@ describe('getBleEncodingSignature', () => {
   it('ignores the MoonBoard-only preference for Aurora boards', () => {
     expect(getBleEncodingSignature('kilter', false)).toBe('default');
     expect(getBleEncodingSignature('kilter', true)).toBe('default');
-  });
-});
-
-describe('bleWriteDiagnosticsProperties', () => {
-  it('returns an empty object for null or undefined diagnostics', () => {
-    expect(bleWriteDiagnosticsProperties(null)).toEqual({});
-    expect(bleWriteDiagnosticsProperties(undefined)).toEqual({});
-  });
-
-  it('drops unreported fields instead of spreading undefined keys (Android reports only MTU/chunking)', () => {
-    expect(bleWriteDiagnosticsProperties({ origin: 'js', negotiatedMtu: 247, chunkSize: 244, chunkCount: 2 })).toEqual({
-      bleWriteOrigin: 'js',
-      bleNegotiatedMtu: 247,
-      bleChunkSize: 244,
-      bleChunkCount: 2,
-    });
-  });
-
-  it('maps every field to its ble*-prefixed analytics prop', () => {
-    const diagnostics: BleWriteDiagnostics = {
-      origin: 'native',
-      writeType: 'withoutResponse',
-      initialWriteType: 'withoutResponse',
-      finalWriteType: 'withResponse',
-      writeTypeSource: 'watchdogFallback',
-      chunkSize: 244,
-      chunkCount: 3,
-      negotiatedMaxWriteWithoutResponse: 244,
-      negotiatedMtu: 247,
-      parkCount: 2,
-      peripheralIsReadyFired: true,
-      lastResumeSource: 'poll',
-      maxParkMs: 30,
-      totalParkMs: 45,
-      watchdogTripped: false,
-      canSendAtTrip: true,
-      durationMs: 88,
-    };
-
-    expect(bleWriteDiagnosticsProperties(diagnostics)).toEqual({
-      bleWriteOrigin: 'native',
-      bleWriteType: 'withResponse',
-      bleInitialWriteType: 'withoutResponse',
-      bleFinalWriteType: 'withResponse',
-      bleWriteTypeSource: 'watchdogFallback',
-      bleChunkSize: 244,
-      bleChunkCount: 3,
-      bleMaxWriteWithoutResponse: 244,
-      bleNegotiatedMtu: 247,
-      bleParkCount: 2,
-      blePeripheralIsReadyFired: true,
-      bleLastResumeSource: 'poll',
-      bleMaxParkMs: 30,
-      bleTotalParkMs: 45,
-      bleWatchdogTripped: false,
-      bleCanSendAtTrip: true,
-      bleWriteDurationMs: 88,
-    });
-  });
-});
-
-describe('resolveWriteSignal', () => {
-  // The Expo-web relight regression: after the connect-time first send (which
-  // carries no caller signal), every AutoSender send passed a caller signal
-  // through the native generation-signal merge. Web now bypasses that merge and
-  // passes the caller signal straight through, mirroring the proven Next.js web
-  // app. These lock in that platform split.
-
-  it('web: passes the caller signal straight through (no merge wrapper)', () => {
-    const caller = new AbortController();
-    const generation = new AbortController();
-    const { combinedSignal } = resolveWriteSignal(caller.signal, generation.signal, 'web');
-    // Same object — not a merged wrapper — so nothing the app does to the
-    // generation controller can touch this write.
-    expect(combinedSignal).toBe(caller.signal);
-  });
-
-  it('web: aborting the generation controller does NOT abort the write signal', () => {
-    const caller = new AbortController();
-    const generation = new AbortController();
-    const { combinedSignal } = resolveWriteSignal(caller.signal, generation.signal, 'web');
-
-    generation.abort();
-
-    // The whole point of the fix: a generation-controller abort can no longer
-    // silently no-op a web relight the way the merged signal could.
-    expect(combinedSignal.aborted).toBe(false);
-  });
-
-  it('web: falls back to the generation signal when there is no caller signal (connect-time send)', () => {
-    const generation = new AbortController();
-    const { combinedSignal } = resolveWriteSignal(undefined, generation.signal, 'web');
-    expect(combinedSignal).toBe(generation.signal);
-  });
-
-  it('web: a caller signal already aborted before the call stays aborted (no silent swallow)', () => {
-    const caller = new AbortController();
-    caller.abort();
-    const generation = new AbortController();
-    const { combinedSignal } = resolveWriteSignal(caller.signal, generation.signal, 'web');
-    // Passed straight through — an already-aborted caller signal must read as
-    // aborted immediately, not get lost in a merge wrapper.
-    expect(combinedSignal).toBe(caller.signal);
-    expect(combinedSignal.aborted).toBe(true);
-  });
-
-  it('native: merges caller + generation so a reconnect (generation abort) cancels the write', () => {
-    const caller = new AbortController();
-    const generation = new AbortController();
-    const { combinedSignal } = resolveWriteSignal(caller.signal, generation.signal, 'ios');
-
-    // A distinct merged signal, not either input by identity.
-    expect(combinedSignal).not.toBe(caller.signal);
-    expect(combinedSignal).not.toBe(generation.signal);
-    expect(combinedSignal.aborted).toBe(false);
-
-    generation.abort();
-    expect(combinedSignal.aborted).toBe(true);
-  });
-
-  it('native: the merged signal also aborts when the caller signal aborts', () => {
-    const caller = new AbortController();
-    const generation = new AbortController();
-    const { combinedSignal } = resolveWriteSignal(caller.signal, generation.signal, 'android');
-
-    caller.abort();
-    expect(combinedSignal.aborted).toBe(true);
-  });
-
-  it('native: dispose detaches the merge listeners so a later abort is inert', () => {
-    const caller = new AbortController();
-    const generation = new AbortController();
-    const { combinedSignal, dispose } = resolveWriteSignal(caller.signal, generation.signal, 'android');
-
-    dispose();
-    generation.abort();
-    // Detached before the abort — the merged controller never saw it.
-    expect(combinedSignal.aborted).toBe(false);
-  });
-
-  it('native: falls back to the generation signal when there is no caller signal', () => {
-    const generation = new AbortController();
-    const { combinedSignal } = resolveWriteSignal(undefined, generation.signal, 'ios');
-    expect(combinedSignal).toBe(generation.signal);
   });
 });
 
@@ -6369,6 +6297,7 @@ describe('useBoardBluetooth when Bluetooth is unavailable (#5654)', () => {
   });
 
   it('says Bluetooth is unavailable, not "allow permissions", in a browser with no Web Bluetooth', async () => {
+    initializeMobileDiagnostics({ launchId: 'unsupported-test-launch' });
     permissionStatusOverride.status = 'unsupported';
     const { result } = renderHook(() => useBoardBluetooth({ boardName: 'kilter', layoutId: 1, sizeId: 1 }));
 
@@ -6378,6 +6307,12 @@ describe('useBoardBluetooth when Bluetooth is unavailable (#5654)', () => {
     });
 
     expect(connected).toBe(false);
+    expect(getDiagnosticSnapshot().active).toEqual([]);
+    expect(getDiagnosticSnapshot().completed.ble).toMatchObject({
+      name: 'connect',
+      outcome: 'failure',
+      attributes: { failureCategory: 'unsupported' },
+    });
     expect(Alert.alert).toHaveBeenCalledWith('ble.connectionFailedTitle', 'bluetooth.unavailable');
     expect(alertTitles()).not.toContain('ble.permissionRequired');
     expect(createBluetoothAdapter).not.toHaveBeenCalled();

@@ -106,6 +106,12 @@ const KEEP_RULES = `
     native <methods>;
 }
 
+# The tester abort JNI export names MobileDiagnosticsModule.nativeAbort.
+# Keep that contract explicit alongside the renderer bridge above.
+-keepclasseswithmembernames class com.boardsesh.diagnostics.MobileDiagnosticsModule {
+    native <methods>;
+}
+
 # @sentry/react-native compares this react-native-screens class name as a
 # STRING in RNSentryReactFragmentLifecycleTracer.java to decide when navigation
 # has drawn. R8 may shrink the class, but its name must survive for first-draw
