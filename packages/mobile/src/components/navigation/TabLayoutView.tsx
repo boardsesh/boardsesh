@@ -239,6 +239,9 @@ export function TabLayoutView({
     // iOS 26 UIKit feature (react-native-screens logs a warning for any other
     // value below 26), so the iOS 18 bar keeps the system default.
     <NativeTabs
+      // Keep UIKit's backdrop behind the labels when Home scrolls under the
+      // classic bar. iOS 26+ draws its own background and ignores this prop.
+      disableTransparentOnScrollEdge
       sidebarAdaptable={deviceLayout.isPad}
       minimizeBehavior={tabBarMinimizeBehavior}
       unstable_nativeProps={accessoryNativeProps}

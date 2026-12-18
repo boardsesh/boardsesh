@@ -514,6 +514,8 @@ older iPhone is the variant with the chrome degraded, not Material.
   math matches the bar actually on screen:
   - `nativeTabBar` (`useNativeTabBar()`): Liquid Glass on any iPhone or iPad, iOS 18 included, gets
     the system UIKit tab bar through `NativeTabs` (HIG, Tab bars); on iPad it adapts to a sidebar.
+    Keep `disableTransparentOnScrollEdge` enabled so Home content stays behind the system
+    backdrop on iOS 17 and 18. On iOS 26 and later, UIKit draws its own background.
     Material, Android and the JS tablet shell keep the JS `Tabs` + `MaterialTabBar` / rail.
   - **Android phones hide the bar on scroll** (M3 hide-on-scroll, the counterpart of iOS 26's
     minimize). On a top-level tab root the bar is drawn over the content, and scrolling down 24dp

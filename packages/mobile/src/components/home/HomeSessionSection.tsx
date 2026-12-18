@@ -177,6 +177,8 @@ const StartSessionCard = memo(function StartSessionCard({ onStart }: { onStart: 
             variant: 'filled',
             icon: 'record',
             onPress: onStart,
+            // Keep the SwiftUI label inside its card as it scrolls under the iOS header.
+            ignoreContainerSafeArea: true,
             testID: 'home-session-start',
           }}
         />
