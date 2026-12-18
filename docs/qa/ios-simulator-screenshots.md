@@ -21,6 +21,21 @@ The iOS story runner separately waits 120 seconds for a fresh `[stories] root re
 
 Story links open in portrait so iPad system-confirmation taps do not use rotated landscape accessibility coordinates. The runner tolerates an absent confirmation, retries a visible “Open in Boardsesh?” prompt at most three times, and asserts it disappeared. After confirmation it switches to the requested capture orientation. The dev story harness withholds the story canvas until window dimensions match that orientation, so the fresh story-ready marker still requires final-orientation content, assets and layout. A Stories index with the system prompt still visible indicates navigation failure, not missing board artwork. These checks require native validation; a successful Maestro tap alone does not prove navigation.
 
+For custom product page stills, Maestro opens the first story of each pass and
+sets the final orientation. The runner captures full screens first and then
+relaunches the app separately for Queue, Filters and Wall Status. This keeps
+a sheet from covering the next shot even if the underlying screen reports
+ready. The exported order still follows the page recipes.
+
+Later view stories use `simctl openurl` on that
+simulator to avoid starting a new XCTest driver for every image. The runner
+requires a fresh ready marker with the exact story ID and shot number in
+the requested orientation. A failed open or silent timeout gets one retry
+after terminating the app, waiting for a fresh story root and opening a new
+shot with Maestro. This also clears a prior sheet that blocked presentation.
+Explicit rendering errors still fail the capture. Native Live Activities,
+video and the main store listing keep their usual Maestro navigation.
+
 Production screenshot-driving hooks have been removed. Showcase and tutorial video recorders retain live integration behavior through dev-only transport injection and real application controls. Native Live Activity captures still use the actual system API through the isolated dev setup.
 
 See [Mobile view stories](../mobile/mobile-stories.md), [recorded fixtures](mobile-screenshot-fixtures.md) and [the integration gate](mobile-e2e-gate.md).
@@ -29,8 +44,12 @@ See [Mobile view stories](../mobile/mobile-stories.md), [recorded fixtures](mobi
 
 For repeated Duo helper startup failures, `duo-startup-diagnostics.yml` is a main-only diagnostic dispatch with a full historical main `source_sha`. Its optional `runner` selects `xcode-27` (default) or `xcode-27-xlarge` for a controlled capacity comparison; the larger runner requires organization access and uses paid capacity. Both choices retain the same toolchain checks, helper, and 35-minute job limit. It runs that commit's unchanged boot and hinge build/install functions on a fresh Duo, with Xcode 27B52 / SDK 27.2 (24B8118). It does not start the app or capture/store pipeline. The diagnostic parent observes the child independently, so synchronous historical commands retain their own deadlines and failure decisions. Process snapshots contain executable names and PIDs, not arguments or environment values. It samples worker-owned simctl commands, newly appeared launchctl processes whose simulator UDID matches (ownership is checked privately; raw environment text is never retained), and SpringBoard PIDs identified by the helper log: one-second samples, five-second command bounds, at most two per PID and 24 overall. Marker timestamps mean observed-at, not exact native event time. The observer checks a 30-minute worker budget between bounded commands, followed by bounded shutdown; the job has a 35-minute outer ceiling; artifacts are retained even on failure. These diagnostics distinguish a blocked native command from a coordinator that never initializes; they do not convert cleanup failures into success. Constructor-marked SpringBoard and launchctl PIDs become candidates independently of global process discovery, using their first observed marker time. Before sampling, a targeted check requires the same executable, a process birth no later than that observation, and the owned simulator UDID; candidates expire after 120 seconds. A bounded direct-child query also discovers worker-owned simctl commands when global discovery fails. Discovery records preserve raw status, signal, timeout/error and elapsed duration, plus poll intervals, load averages and free memory; private ownership environments are never serialized.
 
-The standard screenshot matrix now sends only the iPhone Duo to `xcode-27-xlarge`;
-the other four devices, the Pro Max probe, and CPP captures remain on `xcode-27`.
+The standard screenshot matrix sends only the iPhone Duo to `xcode-27-xlarge`.
+The other four devices, the Pro Max probe and CPP captures default to `xcode-27`.
+CPP capture jobs have the same 90-minute limit as the primary listing.
+When standard iPad runners time out or disconnect, a manual dispatch on main
+can opt into paid capacity with `cpp_ipad_xlarge=true`. The option changes
+only the CPP iPad jobs and defaults to off on every new dispatch.
 The same historical hinge helper and toolchain succeeded on xlarge in run
 `44068744445` after standard-runner diagnostics showed severe host pressure.
 Chinese campaign `44497174438`, Duo job `135486652928`, reproduced cleanup

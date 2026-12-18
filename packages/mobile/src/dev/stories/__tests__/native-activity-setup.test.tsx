@@ -52,6 +52,7 @@ describe('actual native activity capture setup', () => {
       serverUrl: 'http://localhost:4812',
       wsUrl: 'ws://127.0.0.1:1',
       widgetNavigationAllowed: false,
+      boardConnection: 'connectedByMe',
       isPartySession: false,
       boardBackgroundPaths: ['/bundled/moonboard-thumb.webp'],
     });
@@ -68,6 +69,8 @@ describe('actual native activity capture setup', () => {
     expect(state.native.updateActivity.mock.calls[0][0]).toMatchObject({
       renderMode: 'aura',
       climbUuid: accessory,
+      boardConnection: 'connectedByMe',
+      widgetNavigationAllowed: false,
       climbName: 'BIRTHDAY CAKE TRAIL MIX',
       climbDifficulty: '6b+/V4',
       currentIndex: 0,
@@ -96,6 +99,7 @@ describe('actual native activity capture setup', () => {
     });
     expect(state.native.startSession.mock.calls[0][0].renderMode).toBe('classic');
     const update = state.native.updateActivity.mock.calls[0][0];
+    expect(update.boardConnection).toBe('disconnected');
     expect(update).toMatchObject({ renderMode: 'classic', climbUuid: 'story-kilter-1-10', totalClimbs: 1 });
     expect(console.log).toHaveBeenCalledWith(
       '[stories] native started kilter-original-12x12 story-kilter-1-10-classic.webp',

@@ -222,6 +222,10 @@ on:
         type: choice
         default: none
         options: [none, all, kilter, tension, moonboard, spray]
+      cpp_ipad_xlarge:
+        description: 'Use paid xcode-27-xlarge capacity only for custom page iPad captures on main.'
+        type: boolean
+        default: false
       cpp_action:
         description: 'Plan and create skip native capture. Stage-assets fills drafts or refreshes pinned approved versions without submitting for review.'
         type: choice
@@ -320,6 +324,7 @@ jobs:
         env:
           CPP_TARGET: ${{ inputs.cpp_target || 'none' }}
           CPP_ACTION: ${{ inputs.cpp_action || 'capture' }}
+          CPP_IPAD_XLARGE: ${{ inputs.cpp_ipad_xlarge || 'false' }}
           CPP_APPROVED_VERSIONS: ${{ inputs.cpp_approved_versions || '' }}
           CPP_KEYWORD_IDS: ${{ inputs.cpp_keyword_ids || '' }}
           DEVICE_SELECTION: ${{ inputs.devices || 'common' }}
@@ -338,6 +343,10 @@ jobs:
           FROZEN_NOW: ${{ inputs.frozen_now || '' }}
         run: |
           set -euo pipefail
+          if [ "$CPP_IPAD_XLARGE" = true ] && { [ "$EVENT_NAME" != workflow_dispatch ] || [ "$GITHUB_REF" != refs/heads/main ]; }; then
+            echo '::error::Paid CPP iPad runners require a manual dispatch on main.'
+            exit 1
+          fi
           if [ -n "$CPP_APPROVED_VERSIONS" ] && [ "$CPP_ACTION" != stage-assets ]; then
             echo '::error::cpp_approved_versions is only valid for stage-assets.'
             exit 1
@@ -1459,8 +1468,10 @@ jobs:
   cpp-capture:
     needs: [setup, ios-build, cpp-bootstrap]
     if: ${{ !cancelled() && needs.setup.result == 'success' && needs.ios-build.result == 'success' && (needs.cpp-bootstrap.result == 'success' || needs.cpp-bootstrap.result == 'skipped') && (inputs.cpp_target || 'none') != 'none' && inputs.cpp_action != 'plan' && inputs.cpp_action != 'create' && (inputs.cpp_record_run_id || '') == '' }}
-    runs-on: xcode-27
-    timeout-minutes: 65
+    # Cold iPads exceeded 65 minutes in run 50314112509. Match the main
+    # listing's job budget while retaining the per-command deadlines.
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.cpp_ipad_xlarge == true && startsWith(matrix.device.slug, 'ipad-') && 'xcode-27-xlarge' || 'xcode-27' }}
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       # Recording shards share one owned session; avoid competing leader connections.

@@ -134,7 +134,7 @@ describe('story capture readiness', () => {
     expect(console.log).not.toHaveBeenCalled();
     act(() => controls.onReady());
     flushPaints();
-    expect(console.log).toHaveBeenCalledExactlyOnceWith('[stories] ready sample--loaded');
+    expect(console.log).toHaveBeenCalledExactlyOnceWith('[stories] ready sample--loaded shot=first');
   });
 
   it('discards old readiness when orientation no longer matches and content remounts', () => {
@@ -154,7 +154,7 @@ describe('story capture readiness', () => {
     expect(console.log).not.toHaveBeenCalled();
     act(() => controls.onReady());
     flushPaints();
-    expect(console.log).toHaveBeenCalledExactlyOnceWith('[stories] ready sample--loaded');
+    expect(console.log).toHaveBeenCalledExactlyOnceWith('[stories] ready sample--loaded shot=first');
   });
   it('waits for the requested renderer even after content and layout are ready', () => {
     installStory('explicit');
@@ -167,7 +167,7 @@ describe('story capture readiness', () => {
     fixture.rendererReady = true;
     screen.rerender(<StoryScreen />);
     flushPaints();
-    expect(console.log).toHaveBeenCalledExactlyOnceWith('[stories] ready sample--loaded');
+    expect(console.log).toHaveBeenCalledExactlyOnceWith('[stories] ready sample--loaded shot=first');
   });
 
   it('leaves native header options to tab views while hiding the standalone story header', () => {
@@ -191,7 +191,7 @@ describe('story capture readiness', () => {
     fixture.focused = true;
     screen.rerender(<StoryScreen />);
     flushPaints();
-    expect(console.log).toHaveBeenCalledExactlyOnceWith('[stories] ready sample--loaded');
+    expect(console.log).toHaveBeenCalledExactlyOnceWith('[stories] ready sample--loaded shot=first');
   });
 
   it('redirects tab stories before rendering content or readiness', () => {
@@ -223,7 +223,7 @@ describe('story capture readiness', () => {
     expect(console.log).not.toHaveBeenCalled();
     act(() => controls.onReady());
     flushPaints();
-    expect(console.log).toHaveBeenCalledExactlyOnceWith('[stories] ready sample--loaded');
+    expect(console.log).toHaveBeenCalledExactlyOnceWith('[stories] ready sample--loaded shot=first');
   });
 
   it('requires layout even when assets resolve first', () => {
@@ -234,7 +234,7 @@ describe('story capture readiness', () => {
     expect(console.log).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('canvas'));
     flushPaints();
-    expect(console.log).toHaveBeenCalledExactlyOnceWith('[stories] ready sample--loaded');
+    expect(console.log).toHaveBeenCalledExactlyOnceWith('[stories] ready sample--loaded shot=first');
   });
 
   it('fails asset errors without later reporting a successful paint', () => {
@@ -264,6 +264,7 @@ describe('story capture readiness', () => {
     act(() => controls.onReady());
     flushPaints();
     expect(console.log).toHaveBeenCalledTimes(2);
+    expect(console.log).toHaveBeenLastCalledWith('[stories] ready sample--loaded shot=second');
   });
 
   it('reports renderer failures under the requested story id', () => {

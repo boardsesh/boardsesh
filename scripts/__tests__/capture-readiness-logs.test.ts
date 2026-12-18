@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { snapshotCaptureLogs, waitForCaptureLogLine } from '../lib/capture-readiness-logs';
 import { launchIosCaptureReady } from '../lib/ios-capture-ready';
-import { settleAfterStory } from '../lib/mobile-stories';
+import { settleAfterStory, StoryReadyTimeout } from '../lib/mobile-stories';
 
 vi.mock('../lib/exec', () => ({ sleepSeconds: vi.fn() }));
 let directory: string;
@@ -17,6 +17,23 @@ beforeEach(() => {
   }
 });
 afterEach(() => rmSync(directory, { recursive: true, force: true }));
+
+it('requires the requested paint after a direct link and catches errors across both attempts', () => {
+  const boundaries = snapshotCaptureLogs(paths);
+  const ready = '[stories] ready wall-status--connected';
+  const settle = () => settleAfterStory('wall-status--connected', paths[0], 0, 0, '[test]', boundaries.slice(1), 123);
+  appendFileSync(paths[0], `${ready}\n${ready} shot=122\n${ready} shot=1234\n`);
+  const clock = vi.spyOn(Date, 'now').mockReturnValueOnce(0).mockReturnValue(16000);
+  try {
+    expect(settle).toThrow(StoryReadyTimeout);
+  } finally {
+    clock.mockRestore();
+  }
+  appendFileSync(paths[1], `${ready} shot=123\u001b[0m\n`);
+  expect(settle).not.toThrow();
+  appendFileSync(paths[0], '[stories] error root Missing asset\n');
+  expect(settle).toThrow('Missing asset');
+});
 
 it('accepts native-only root readiness without accepting an earlier process marker', () => {
   const marker = '[stories] root ready';

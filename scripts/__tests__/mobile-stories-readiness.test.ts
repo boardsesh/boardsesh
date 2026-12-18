@@ -13,7 +13,7 @@ vi.mock('../lib/metro-dev-server', () => ({
   readMetroLogSince: (offset: number, path: string) => readFileSync(path).subarray(offset).toString('utf8'),
 }));
 vi.mock('../lib/exec', () => ({ sleepSeconds: mocks.sleep }));
-import { settleAfterStory, storyRoute } from '../lib/mobile-stories';
+import { buildStoryEnv, settleAfterStory, storyRoute } from '../lib/mobile-stories';
 
 let directory: string;
 let logPath: string;
@@ -29,6 +29,16 @@ afterEach(() => {
 });
 
 describe('visual captures require readiness evidence', () => {
+  it('preserves the Expo environment and removes screenshot credentials only from the story copy', () => {
+    const original = {
+      NODE_ENV: 'development',
+      EXPO_PUBLIC_SCREENSHOT_PASSWORD: 'test',
+      EXPO_PUBLIC_STORY_MODE: '0',
+    } as const;
+    expect(buildStoryEnv(original)).toEqual({ NODE_ENV: 'development', EXPO_PUBLIC_STORY_MODE: '1' });
+    expect(original.EXPO_PUBLIC_SCREENSHOT_PASSWORD).toBe('test');
+    expect(original.EXPO_PUBLIC_STORY_MODE).toBe('0');
+  });
   it('refuses a missing log instead of sleeping and taking an unverified image', () => {
     expect(() => settleAfterStory('sample--loaded', join(directory, 'absent.log'), 0, 2, '[shots]')).toThrow(
       /cannot verify/,

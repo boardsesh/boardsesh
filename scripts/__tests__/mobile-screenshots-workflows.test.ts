@@ -202,6 +202,7 @@ describe('mobile-screenshots-ios.yml probe gate', () => {
       'publish_baseline',
       'content_baseline',
       'cpp_target',
+      'cpp_ipad_xlarge',
       'cpp_action',
       'cpp_keyword_ids',
       'cpp_approved_versions',
@@ -291,9 +292,8 @@ describe('mobile-screenshots-ios.yml probe gate', () => {
       { matrix: { device: { slug: deviceSlug } } },
     );
     expect(runner).toBe(expectedRunner);
-    // The probe is always a Pro Max; CPPs never include the Duo.
+    // The probe is always a Pro Max. The CPP runner has a separate opt-in.
     expect(workflow.jobs.probe['runs-on']).toBe('xcode-27');
-    expect(workflow.jobs['cpp-capture']['runs-on']).toBe('xcode-27');
   });
 
   it.each<{ selection: string; locales: string; eventName?: string; uploadInput?: string }>([

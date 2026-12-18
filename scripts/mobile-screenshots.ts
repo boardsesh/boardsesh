@@ -217,9 +217,10 @@ import {
 import {
   readVisualStoryCaptures,
   saveStoryScreenshot,
-  storyNavigationFlow,
+  writeIslandFlow,
+  navigateVisualStory,
   type ReadyStory,
-  cppStoryCaptures,
+  cppStillPlan,
   iosPhoneCaptures,
   type VisualStoryCapture,
 } from './lib/mobile-visual-stories';
@@ -4903,6 +4904,14 @@ function endNativeActivityCapture(deviceId: string, captureDir: string): void {
   }
 }
 
+function nativeActivityContainer(deviceId: string): string {
+  const container = runCapture('xcrun', ['simctl', 'get_app_container', deviceId, APP_ID, 'group.com.boardsesh.app']);
+  if (container.status !== 0 || !container.stdout.trim()) {
+    throw new Error('Native activity app-group container unavailable');
+  }
+  return container.stdout.trim();
+}
+
 /** Wait for the real native thumbnail cache, then expand ActivityKit before capturing pixels. */
 function prepareNativeActivityCapture(
   deviceId: string,
@@ -4922,11 +4931,7 @@ function prepareNativeActivityCapture(
   if (!filename) {
     throw new Error(line ?? 'Native activity did not initialize');
   }
-  const container = runCapture('xcrun', ['simctl', 'get_app_container', deviceId, APP_ID, 'group.com.boardsesh.app']);
-  if (container.status !== 0 || !container.stdout.trim()) {
-    throw new Error('Native activity app-group container unavailable');
-  }
-  const thumbnail = join(container.stdout.trim(), 'thumbnails', filename);
+  const thumbnail = join(nativeActivityContainer(deviceId), 'thumbnails', filename);
   const deadline = Date.now() + 30000;
   while ((!existsSync(thumbnail) || statSync(thumbnail).size === 0) && Date.now() < deadline) {
     runCapture('sleep', ['0.25']);
@@ -4934,19 +4939,7 @@ function prepareNativeActivityCapture(
   if (!existsSync(thumbnail) || statSync(thumbnail).size === 0) {
     throw new Error(`Native activity thumbnail did not load: ${filename}`);
   }
-  const flow = join(captureDir, 'expand-native-activity.yaml');
-  writeFileSync(
-    flow,
-    [
-      `appId: ${APP_ID}`,
-      '---',
-      '- pressKey: home',
-      '- longPressOn:',
-      '    point: "50%,3%"',
-      '- waitForAnimationToEnd:',
-      '    timeout: 5000',
-    ].join('\n') + '\n',
-  );
+  const flow = writeIslandFlow(captureDir, APP_ID);
   if (runIosScreenshotMaestro(['--device', deviceId, 'test', flow], { deviceId, cpp: true, captureDir }) !== 0) {
     throw new Error('Could not expand the native Live Activity');
   }
@@ -5076,14 +5069,13 @@ export function* visualStorySession(
           applyCleanAndroidStatusBar(device.udid);
         }
         const readinessPaths = descriptor ? [METRO_LOG_PATH, IOS_DEVICE_LOG_PATH] : [METRO_LOG_PATH];
-        let rootBoundary = snapshotCaptureLogs(readinessPaths, descriptor ? IOS_DEVICE_LOG_PATH : undefined);
+        let rootBoundary: CaptureLogBoundary[];
         const launchStoryApp = () => {
+          rootBoundary = snapshotCaptureLogs(readinessPaths, IOS_DEVICE_LOG_PATH);
           const launchArgs = iosSimulatorLaunchArgs(device.udid);
           const launchResult = runCapture('xcrun', launchArgs, simulatorLaunchEnv());
-          writeFileSync(
-            join(captureDir, 'ios-launch.json'),
-            JSON.stringify({ args: launchArgs, ...launchResult }, null, 2),
-          );
+          const evidence = JSON.stringify({ args: launchArgs, ...launchResult }, null, 2);
+          writeFileSync(join(captureDir, 'ios-launch.json'), evidence);
           if (launchResult.status !== 0) {
             throw new Error(`Story app launch failed: ${launchResult.stderr}`);
           }
@@ -5091,9 +5083,16 @@ export function* visualStorySession(
         if (descriptor) {
           launchStoryApp();
         } else {
+          rootBoundary = snapshotCaptureLogs(readinessPaths);
           launchDevClient('adb', device.udid);
         }
         const waitForRoot = () => waitForCaptureLogLine(isStoryRootReadyLine, rootBoundary, 120) !== null;
+        const relaunch = () => {
+          if (runCapture('xcrun', ['simctl', 'terminate', device.udid, APP_ID]).status !== 0) {
+            throw new Error('Could not stop the previous story process');
+          }
+          launchStoryApp();
+        };
         const rootReady = descriptor
           ? waitForIosCaptureReady({
               waitReady: waitForRoot,
@@ -5101,27 +5100,26 @@ export function* visualStorySession(
                 preserveNativeFailure();
                 console.log(`${LOG} Story root not ready; terminating and re-launching (attempt ${attempt}/3)...`);
               },
-              relaunch: () => {
-                if (runCapture('xcrun', ['simctl', 'terminate', device.udid, APP_ID]).status !== 0) {
-                  throw new Error('Could not stop the previous story process');
-                }
-                rootBoundary = snapshotCaptureLogs(readinessPaths, descriptor ? IOS_DEVICE_LOG_PATH : undefined);
-                launchStoryApp();
-              },
+              relaunch,
             })
           : waitForRoot();
         if (!rootReady) {
           throw new Error('Isolated story root did not become ready after bounded launch attempts');
         }
         for (const localeTarget of localeTargets) {
+          if (options.cpp && !video && nativeActivityStarted) {
+            endNativeActivityCapture(device.udid, captureDir);
+            nativeActivityStarted = false;
+          }
           const passes: Array<{ captures: VisualStoryCapture[]; inner: boolean }> = [];
           if (video) {
             passes.push({ captures: video.captures, inner: false });
           } else if (options.cpp && options.cpp !== 'all') {
             passes.push({
-              captures: cppStoryCaptures(
+              captures: cppStillPlan(
                 readCppPage(options.cpp),
                 descriptor && isIpadScreenshotDevice(descriptor) ? 'ipad' : 'phone',
+                localeTarget !== localeTargets[0],
               ),
               inner: false,
             });
@@ -5155,62 +5153,50 @@ export function* visualStorySession(
                 if (runCapture('xcrun', ['simctl', 'terminate', device.udid, APP_ID]).status !== 0) {
                   throw new Error('Could not stop the previous native thumbnail producer');
                 }
-                const container = runCapture('xcrun', [
-                  'simctl',
-                  'get_app_container',
-                  device.udid,
-                  APP_ID,
-                  'group.com.boardsesh.app',
-                ]);
-                if (container.status !== 0 || !container.stdout.trim()) {
-                  throw new Error('Native activity app-group container unavailable');
-                }
-                clearNativeCaptureThumbnails(container.stdout.trim());
-                const restartBoundary = snapshotCaptureLogs(
-                  readinessPaths,
-                  descriptor ? IOS_DEVICE_LOG_PATH : undefined,
-                );
-                if (
-                  runCapture('xcrun', iosSimulatorLaunchArgs(device.udid), simulatorLaunchEnv()).status !== 0 ||
-                  !waitForCaptureLogLine(isStoryRootReadyLine, restartBoundary, 120)
-                ) {
+                clearNativeCaptureThumbnails(nativeActivityContainer(device.udid));
+                launchStoryApp();
+                if (!waitForRoot()) {
                   throw new Error('Story root did not restart for a fresh native capture');
                 }
               }
-              const shot = Date.now();
-              const route = capture.nativeActivityBoard
-                ? `dev/stories/native-live-activity?board=${capture.nativeActivityBoard}&server=${encodeURIComponent(`http://localhost:${nativeBackend!.port}`)}&shot=${Date.now()}`
-                : `${storyRoute({ id: capture.storyId, theme: options.theme, variant, renderMode: options.renderMode ?? 'aura' }, shot)}&locale=${localeTarget.appLocale}`;
-              const flowFile = join(captureDir, 'navigate-story.yaml');
-              writeFileSync(
-                flowFile,
-                storyNavigationFlow(
-                  descriptor ? APP_ID : ANDROID_DEV_PACKAGE,
-                  `com.boardsesh.app://${route}`,
-                  pass.inner ? 'LANDSCAPE_LEFT' : descriptor?.orientation,
-                ),
-              );
               const offset = metroLogOffset(METRO_LOG_PATH);
               const nativeBoundary = descriptor ? snapshotCaptureLogs([IOS_DEVICE_LOG_PATH], IOS_DEVICE_LOG_PATH) : [];
-              const args = ['--device', device.udid, 'test', flowFile];
-              const status = descriptor
-                ? runIosScreenshotMaestro(args, { deviceId: device.udid, cpp: false, captureDir })
-                : runInherit('maestro', args, process.env, captureDir);
-              if (status !== 0) {
-                throw new Error(`Story navigation failed for ${capture.storyId}`);
-              }
-              if (capture.nativeActivityBoard) {
-                nativeActivityStarted = true;
-                prepareNativeActivityCapture(
-                  device.udid,
-                  capture.nativeActivityBoard,
-                  offset,
-                  captureDir,
-                  nativeBoundary,
-                );
-              } else {
-                settleAfterStory(capture.storyId, METRO_LOG_PATH, offset, 0, LOG, nativeBoundary);
-              }
+              const shot = navigateVisualStory({
+                appId: descriptor ? APP_ID : ANDROID_DEV_PACKAGE,
+                storyId: capture.storyId,
+                directory: captureDir,
+                orientation: pass.inner ? 'LANDSCAPE_LEFT' : descriptor?.orientation,
+                cppNavigation: capture.cppNavigation,
+                route: (nonce) =>
+                  capture.nativeActivityBoard
+                    ? `dev/stories/native-live-activity?board=${capture.nativeActivityBoard}&server=${encodeURIComponent(`http://localhost:${nativeBackend!.port}`)}&shot=${nonce}`
+                    : `${storyRoute({ id: capture.storyId, theme: options.theme, variant, renderMode: options.renderMode ?? 'aura' }, nonce)}&locale=${localeTarget.appLocale}`,
+                openUrl: (url) => runCapture('xcrun', ['simctl', 'openurl', device.udid, url], undefined, 15000).status,
+                restart: () => {
+                  relaunch();
+                  return waitForRoot();
+                },
+                runFlow: (flow) => {
+                  const args = ['--device', device.udid, 'test', flow];
+                  return descriptor
+                    ? runIosScreenshotMaestro(args, { deviceId: device.udid, cpp: false, captureDir })
+                    : runInherit('maestro', args, process.env, captureDir);
+                },
+                waitForPaint: (nonce) => {
+                  if (capture.nativeActivityBoard) {
+                    nativeActivityStarted = true;
+                    prepareNativeActivityCapture(
+                      device.udid,
+                      capture.nativeActivityBoard,
+                      offset,
+                      captureDir,
+                      nativeBoundary,
+                    );
+                  } else {
+                    settleAfterStory(capture.storyId, METRO_LOG_PATH, offset, 0, LOG, nativeBoundary, nonce);
+                  }
+                },
+              });
               if (video) {
                 const logs = [{ path: METRO_LOG_PATH, offset }, ...nativeBoundary];
                 yield { deviceId: device.udid, name: capture.name, shot, logs };
