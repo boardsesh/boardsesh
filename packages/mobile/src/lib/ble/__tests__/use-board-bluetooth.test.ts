@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { makeFakeAdapter, makeWriteSpy } from './fake-board-adapter';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { Alert } from 'react-native';
@@ -254,31 +255,6 @@ function makePlacement(id: number, mirroredHoldId: number | null): HoldPlacement
   return { id, mirroredHoldId, cx: 0, cy: 0, r: 10 };
 }
 
-type FakeAdapterOverrides = Partial<
-  Record<'isAvailable' | 'requestAndConnect' | 'disconnect' | 'write' | 'getConnectionDiagnostics', unknown>
->;
-
-/**
- * A `write` spy typed with the adapter's real signature, so a test can decode the
- * bytes that reached the board. `makeFakeAdapter`'s override map is `unknown`-typed
- * (it takes any shape of stub), which erases that on the returned object.
- */
-function makeWriteSpy() {
-  return vi.fn<(data: Uint8Array, signal?: AbortSignal) => Promise<void>>().mockResolvedValue(undefined);
-}
-
-function makeFakeAdapter(overrides: FakeAdapterOverrides = {}) {
-  return {
-    prepareBoardConnection: vi.fn().mockResolvedValue(undefined),
-    isAvailable: vi.fn().mockResolvedValue(true),
-    requestAndConnect: vi.fn().mockResolvedValue({ deviceId: 'device-1', deviceName: 'Kilter Board#123@3' }),
-    disconnect: vi.fn().mockResolvedValue(undefined),
-    write: vi.fn().mockResolvedValue(undefined),
-    onDisconnect: vi.fn(() => () => {}),
-    ...overrides,
-  };
-}
-
 // ── Tests ───────────────────────────────────────────────────────────────
 
 describe('useBoardBluetooth', () => {
@@ -532,46 +508,70 @@ describe('useBoardBluetooth', () => {
     expect(snapshot.active).toEqual([]);
   });
 
-  it('does not send or reconnect after disconnect while diagnostics are pending', async () => {
-    initializeMobileDiagnostics({ launchId: 'cancelled-test-launch' });
-    let releaseDiagnostics: ((diagnostics: null) => void) | undefined;
-    let diagnosticsStarted: (() => void) | undefined;
-    const started = new Promise<void>((resolve) => {
-      diagnosticsStarted = resolve;
-    });
-    const diagnostics = new Promise<null>((resolve) => {
-      releaseDiagnostics = resolve;
-    });
-    const fakeAdapter = makeFakeAdapter({
-      getConnectionDiagnostics: vi.fn(() => {
-        diagnosticsStarted?.();
-        return diagnostics;
-      }),
-    });
-    vi.mocked(createBluetoothAdapter).mockReturnValue(
-      fakeAdapter as unknown as ReturnType<typeof createBluetoothAdapter>,
-    );
-    const { result } = renderHook(() => useBoardBluetooth({ boardName: 'kilter', layoutId: 1, sizeId: 1 }));
-    let pending: Promise<boolean> | undefined;
-    await act(async () => {
-      pending = result.current.connect('p100r12');
-      await started;
-    });
-    await act(async () => {
-      await result.current.disconnect();
-    });
-    let connected: boolean | undefined;
-    await act(async () => {
-      releaseDiagnostics?.(null);
-      connected = await pending;
-    });
-    expect(connected).toBe(false);
-    expect(getDiagnosticSnapshot().active).toEqual([]);
-    expect(getDiagnosticSnapshot().completed.ble).toMatchObject({ name: 'connect', outcome: 'cancelled' });
-    expect(result.current.isConnected).toBe(false);
-    expect(fakeAdapter.write).not.toHaveBeenCalled();
-    expect(mockTrack.mock.calls.find(([name]) => name === 'Bluetooth Connection Success')).toBeUndefined();
-  });
+  it.each(['explicit_user', 'link_drop'])(
+    'handles %s while diagnostics are pending without writing',
+    async (trigger) => {
+      initializeMobileDiagnostics({ launchId: 'cancelled-test-launch' });
+      let releaseDiagnostics: ((diagnostics: null) => void) | undefined;
+      let diagnosticsStarted: (() => void) | undefined;
+      const started = new Promise<void>((resolve) => {
+        diagnosticsStarted = resolve;
+      });
+      const diagnostics = new Promise<null>((resolve) => {
+        releaseDiagnostics = resolve;
+      });
+      let dropLink: (() => void) | undefined;
+      const fakeAdapter = {
+        ...makeFakeAdapter({
+          getConnectionDiagnostics: vi.fn(() => {
+            diagnosticsStarted?.();
+            return diagnostics;
+          }),
+        }),
+        onDisconnect: vi.fn((callback: () => void) => {
+          dropLink = callback;
+          return () => {};
+        }),
+      };
+      vi.mocked(createBluetoothAdapter).mockReturnValue(
+        fakeAdapter as unknown as ReturnType<typeof createBluetoothAdapter>,
+      );
+      const { result } = renderHook(() => useBoardBluetooth({ boardName: 'kilter', layoutId: 1, sizeId: 1 }));
+      let pending: Promise<boolean> | undefined;
+      await act(async () => {
+        pending = result.current.connect('p100r12');
+        await started;
+      });
+      await act(async () => {
+        if (trigger === 'link_drop') {
+          dropLink?.();
+        } else {
+          await result.current.disconnect();
+        }
+      });
+      let connected: boolean | undefined;
+      await act(async () => {
+        releaseDiagnostics?.(null);
+        connected = await pending;
+      });
+      expect(connected).toBe(false);
+      expect(getDiagnosticSnapshot().active).toEqual([]);
+      const failures = mockTrack.mock.calls.filter(([name]) => name === 'Bluetooth Connection Failed');
+      if (trigger === 'link_drop') {
+        expect(getDiagnosticSnapshot().completed.ble).toMatchObject({ name: 'connect', outcome: 'failure' });
+        expect(failures).toHaveLength(1);
+        expect(failures[0][1]).toMatchObject({ failureReason: 'dropped_after_connect' });
+        expect(Alert.alert).toHaveBeenCalledExactlyOnceWith('ble.connectionFailedTitle', 'bluetooth.connectFailed');
+      } else {
+        expect(getDiagnosticSnapshot().completed.ble).toMatchObject({ name: 'connect', outcome: 'cancelled' });
+        expect(failures).toEqual([]);
+        expect(Alert.alert).not.toHaveBeenCalled();
+      }
+      expect(result.current.isConnected).toBe(false);
+      expect(fakeAdapter.write).not.toHaveBeenCalled();
+      expect(mockTrack.mock.calls.find(([name]) => name === 'Bluetooth Connection Success')).toBeUndefined();
+    },
+  );
 
   it('finishes the diagnostic operation when the picker is cancelled', async () => {
     initializeMobileDiagnostics({ launchId: 'cancel-test-launch' });

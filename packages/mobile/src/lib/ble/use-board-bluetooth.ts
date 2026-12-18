@@ -529,6 +529,7 @@ type ActiveBleConnectionLifetime = {
   configIdentity: string;
   startedAtMs: number;
   setupComplete: boolean;
+  disconnectTrigger?: BleDisconnectTrigger;
   controllerEvidence?: BleConnectionEvidence;
   attribution: Omit<BleConnectionEnded, 'reason' | 'disconnectTrigger' | 'connectionDurationSec' | 'disconnectInfo'>;
 };
@@ -1019,6 +1020,7 @@ export function useBoardBluetooth({
         return false;
       }
 
+      lifetime.disconnectTrigger = disconnectTrigger;
       activeConnectionLifetimeRef.current = null;
       if (notify) {
         onConnectionEndedRef.current?.({
@@ -2196,30 +2198,25 @@ export function useBoardBluetooth({
         // this connect-time write instead of having to be inferred from a
         // millisecond gap against Bluetooth Connection Success.
         const connectionDiagnostics = (await adapter.getConnectionDiagnostics?.().catch(() => null)) ?? null;
-        // The diagnostic read yields to disconnect/config-switch teardown too.
-        // Never write or restore tags for a connection that ended during that await.
-        if (adapterRef.current !== adapter) {
+        // The diagnostic read can outlive the connection. A deliberate teardown
+        // cancels setup silently. A link drop needs the same failure report as
+        // a drop during the first write, without restoring tags or writing.
+        let initialSendResult: boolean | undefined;
+        if (adapterRef.current === adapter && activeConnectionLifetimeRef.current === connectionLifetime) {
+          setBleDiagnosticsTags(connectionDiagnostics);
+          connectDiagnostic.step('transport-ready', connectionAttributes(connectionDiagnostics));
+          if (initialFrames) {
+            connectDiagnostic.step('initial-write');
+            initialSendResult = await sendFramesToBoard(initialFrames, mirrored, undefined, { sendSource: 'connect' });
+          }
+        } else if (connectionLifetime.disconnectTrigger !== 'link_drop') {
           connectInitialSendRef.current = null;
           connectDiagnostic.finish('cancelled');
           return false;
         }
-        setBleDiagnosticsTags(connectionDiagnostics);
-        connectDiagnostic.step('transport-ready', connectionAttributes(connectionDiagnostics));
-        let initialSendResult: boolean | undefined;
-        if (initialFrames) {
-          connectDiagnostic.step('initial-write');
-          initialSendResult = await sendFramesToBoard(initialFrames, mirrored, undefined, { sendSource: 'connect' });
-        }
 
-        // The initial write can kill the link it just rode in on: out of range
-        // during the handshake, the box powered off, or a second phone stealing a
-        // last-connection-wins board. Both teardown routes (sendFramesToBoard's
-        // isDisconnectionError branch, and the adapter's own onDisconnect
-        // subscription registered above) run clearConnectionAfterDrop, which nulls
-        // adapterRef. Without this check connect() went on to setIsConnected(true)
-        // over a null adapter: a lit lightbulb, every later send early-returning
-        // with skipReason 'no_adapter', and onConnectSuccess claiming a board hold
-        // in board presence that we cannot write to (#3875).
+        // A disconnect event or a failed write clears the adapter during
+        // setup. Never claim success or board presence over a dead link (#3875).
         //
         // A third, non-drop route reaches this bail: the config-switch effect
         // below. Its deps (boardName/layoutId/sizeId/setIds) are route-derived provider
@@ -2255,7 +2252,7 @@ export function useBoardBluetooth({
             layoutId,
             sizeId,
             // Sits alongside the classifyBleFailure categories used by the catch
-            // block below; this one is only reachable from the initial write.
+            // block below. The link dropped during setup or the initial write.
             failureReason: 'dropped_after_connect',
           });
           if (showBrowserBluetoothGuidance) {
