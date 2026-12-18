@@ -6,12 +6,12 @@ require "net/http"
 require "uri"
 require "open3"
 require_relative "asc_client"
-
+require_relative "cpp_capture_provenance"
+require_relative "cpp_approved_refresh"
 # Wire shapes verified against Apple's App Store Connect OpenAPI (2026-10-06):
 # https://developer.apple.com/sample-code/app-store-connect/app-store-connect-openapi-specification.zip
 module BoardseshCPP
   Error = BoardseshASC::Error
-
   Client = BoardseshASC::Client
 
   # Independent readback of the reviewed v2 receipt. A manifest digest alone is
@@ -100,6 +100,7 @@ module BoardseshCPP
   end
 
   class Runner
+    include ApprovedRefresh
     EDITABLE = %w[PREPARE_FOR_SUBMISSION READY_FOR_REVIEW REJECTED].freeze
     REVIEWING = %w[WAITING_FOR_REVIEW IN_REVIEW ACCEPTED].freeze
     DISPLAY_DIMENSIONS = {
@@ -118,7 +119,7 @@ module BoardseshCPP
       @retained_source = retained_source
     end
 
-    def run(target: "all", action: "plan")
+    def run(target: "all", action: "plan", approved_versions_json: "")
       raise Error, "CPP action must be plan, create, stage-assets, upload, or submit" unless %w[plan create stage-assets upload submit].include?(action)
       if @retained_source
         raise Error, "Retained CPP source is restricted to one stage-assets target" unless action == "stage-assets" && target != "all"
@@ -127,6 +128,7 @@ module BoardseshCPP
       targets = @manifest.fetch("targets")
       selected = target == "all" ? targets.keys : [target]
       raise Error, "Unknown CPP target #{target}" unless selected.all? { |name| targets.key?(name) }
+      return refresh_approved(selected, targets, action, approved_versions_json) unless approved_versions_json.empty?
       return read_only_plan(selected, targets) if action == "plan"
       return create_drafts(selected, targets) if action == "create"
       return stage_assets(selected, targets) if action == "stage-assets"
@@ -199,11 +201,12 @@ module BoardseshCPP
       end
       current = staging_version(page, entry.fetch("version").fetch("id"))
       remote = snapshot(current)
+      validate_cleared_draft(entry, remote) if entry["draftId"]
       unless keywords_preserved?(entry.fetch("keywordMemberships"), remote)
         raise Error, "CPP #{entry.fetch('target')} keyword memberships changed before asset staging; no keywords were edited"
       end
       unless compatible?(current, entry.fetch("assets"), manage_keywords: false, remote_snapshot: remote)
-        raise Error, "CPP #{entry.fetch('target')} has conflicting draft assets; no assets were deleted"
+        raise Error, "CPP #{entry.fetch('target')} has conflicting assets. Inspect the draft before staging"
       end
       entry["unchanged"] = identical?(current, entry.fetch("assets"), manage_keywords: false, remote_snapshot: remote)
       reconcile_localized_assets(entry, current, remote, manage_keywords: false) unless entry.fetch("unchanged")
@@ -418,6 +421,7 @@ module BoardseshCPP
       fixture = JSON.parse(File.read(File.expand_path(fixture_reference, @root)))
       fixture_hash = fixture.fetch("sha256")
       raise Error, "CPP #{name} fixtureReference has no valid SHA256" unless fixture_hash.match?(/\A[a-f0-9]{64}\z/)
+      capture = CaptureProvenance.new(@root, name, fixture_hash, retained: !@retained_source.nil?)
       screenshot_root = File.expand_path(config.fetch("screenshotsRoot"), @root)
       expected_root = File.join(@root, "app-stores", "apple", "cpp", name, "screenshots")
       raise Error, "CPP #{name} screenshotRoot must be isolated at #{expected_root}" unless screenshot_root == expected_root
@@ -437,7 +441,7 @@ module BoardseshCPP
             raise Error, "CPP #{name}/#{store_locale}/#{device} needs presentation.json provenance" unless File.file?(presentation_path)
             presentation = JSON.parse(File.read(presentation_path))
             provenance = presentation.fetch("cpp", {})
-            unless presentation["version"] == 1 && presentation["locale"] == app_locale && provenance["target"] == name && provenance["manifestSha256"] == @manifest_sha256 && provenance["fixtureSha256"] == fixture_hash
+            unless presentation["version"] == 1 && presentation["locale"] == app_locale && provenance["target"] == name && provenance["manifestSha256"] == @manifest_sha256 && capture.valid?(provenance)
               raise Error, "CPP #{name}/#{store_locale}/#{device} has stale target, manifest, or fixture provenance; recapture and frame this set"
             end
             actual = Dir.glob(File.join(folder, "*.png")).map { |path| File.basename(path) }.sort
@@ -537,17 +541,6 @@ module BoardseshCPP
 
     def localizations(version)
       @client.list("/v1/appCustomProductPageVersions/#{version.fetch('id')}/appCustomProductPageLocalizations?limit=200")
-    end
-
-    def snapshot(version)
-      localizations(version).to_h do |localization|
-        sets = @client.list("/v1/appCustomProductPageLocalizations/#{localization.fetch('id')}/appScreenshotSets?limit=200")
-        screenshot_sets = sets.to_h do |set|
-          [set.dig("attributes", "screenshotDisplayType"), { "set" => set, "screenshots" => @client.list("/v1/appScreenshotSets/#{set.fetch('id')}/appScreenshots?limit=200") }]
-        end
-        keywords = @client.list("/v1/appCustomProductPageLocalizations/#{localization.fetch('id')}/searchKeywords?limit=200").map { |keyword| keyword.fetch("id") }
-        [localization.dig("attributes", "locale"), { "localization" => localization, "sets" => screenshot_sets, "keywords" => keywords }]
-      end
     end
 
     def matching_screenshot?(remote, local)
@@ -653,10 +646,10 @@ module BoardseshCPP
         image = @client.request("GET", "/v1/appScreenshots/#{image.fetch('id')}").fetch("data")
         state = image.dig("attributes", "assetDeliveryState", "state")
         return image if state == "COMPLETE" && matching_screenshot?(image, local)
-        raise Error, "Screenshot #{local.fetch('fileName')} failed Apple processing (#{state}); no assets were deleted" if %w[FAILED ERROR].include?(state)
+        raise Error, "Screenshot #{local.fetch('fileName')} failed Apple processing (#{state}). Inspect the draft in App Store Connect" if %w[FAILED ERROR].include?(state)
         @sleeper.call(5)
       end
-      raise Error, "Screenshot #{local.fetch('fileName')} processing exceeded 300 seconds; re-run to resume"
+      raise Error, "Screenshot #{local.fetch('fileName')} processing exceeded 300 seconds. Inspect the draft before resuming"
     end
 
     def submit(entries)

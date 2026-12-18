@@ -223,12 +223,16 @@ on:
         default: none
         options: [none, all, kilter, tension, moonboard, spray]
       cpp_action:
-        description: 'CPP action. plan/create skip native capture; stage-assets fills existing drafts without keyword edits or review.'
+        description: 'Plan and create skip native capture. Stage-assets fills drafts or refreshes pinned approved versions without submitting for review.'
         type: choice
         default: capture
         options: [plan, create, capture, stage-assets, upload, submit]
       cpp_keyword_ids:
         description: 'Verified Apple keyword ID mapping JSON: locale -> keyword -> ID.'
+        type: string
+        default: ''
+      cpp_approved_versions:
+        description: 'Optional for stage-assets on main. Map each selected target to its APPROVED Apple version ID in JSON to create new drafts and replace inherited draft screenshots. No keyword edits or review submission.'
         type: string
         default: ''
       cpp_record_run_id:
@@ -316,6 +320,10 @@ jobs:
         env:
           CPP_TARGET: ${{ inputs.cpp_target || 'none' }}
           CPP_ACTION: ${{ inputs.cpp_action || 'capture' }}
+          CPP_APPROVED_VERSIONS: ${{ inputs.cpp_approved_versions || '' }}
+          CPP_KEYWORD_IDS: ${{ inputs.cpp_keyword_ids || '' }}
+          DEVICE_SELECTION: ${{ inputs.devices || 'common' }}
+          CONTENT_BASELINE: ${{ inputs.content_baseline || 'compare' }}
           FIXTURES_MODE: ${{ inputs.fixtures || 'replay' }}
           LOCALES: ${{ inputs.locales || '' }}
           UPLOAD_DEFAULT: ${{ inputs.upload || 'false' }}
@@ -330,6 +338,10 @@ jobs:
           FROZEN_NOW: ${{ inputs.frozen_now || '' }}
         run: |
           set -euo pipefail
+          if [ -n "$CPP_APPROVED_VERSIONS" ] && [ "$CPP_ACTION" != stage-assets ]; then
+            echo '::error::cpp_approved_versions is only valid for stage-assets.'
+            exit 1
+          fi
           if [ -n "$CPP_RECORD_RUN_ID" ]; then
             if ! [[ "$CPP_RECORD_RUN_ID" =~ ^[1-9][0-9]*$ ]] || [ "$EVENT_NAME" != workflow_dispatch ] ||
               ! [[ "$CPP_TARGET" =~ ^(kilter|tension|moonboard|spray)$ ]] || [ "$CPP_ACTION" != capture ] ||
@@ -373,6 +385,30 @@ jobs:
           if [ "$CPP_ACTION" != capture ] && [ "$CPP_ACTION" != plan ] && { [ "$FIXTURES_MODE" != replay ] || [ -n "$LOCALES" ]; }; then
             echo '::error::CPP staging/upload/submit requires replay and the full locale/device matrix.'
             exit 1
+          fi
+          if [ -n "$CPP_APPROVED_VERSIONS" ]; then
+            if [ "$FLOW" != app-store ] || [ "$GATE" != full ] || [ "$DEVICE_SELECTION" != common ] ||
+              [ "$CONTENT_BASELINE" != compare ] || [ -n "$FIXTURE_SNAPSHOT$CPP_SCENARIO$RENDER_MODE$BOARDS$FROZEN_NOW$CPP_KEYWORD_IDS" ]; then
+              echo '::error::Creating drafts from approved versions requires a full App Store replay without overrides.'
+              exit 1
+            fi
+            python3 - "$targets" <<'PY'
+          import json, os, re, sys
+
+          def unique_keys(pairs):
+              if len(dict(pairs)) != len(pairs):
+                  raise ValueError("duplicate target")
+              return dict(pairs)
+
+          try:
+              versions = json.loads(os.environ["CPP_APPROVED_VERSIONS"], object_pairs_hook=unique_keys)
+          except ValueError:
+              sys.exit("::error::cpp_approved_versions must be valid JSON without duplicate keys.")
+          if (not isinstance(versions, dict) or set(versions) != set(json.loads(sys.argv[1]))
+                  or not all(isinstance(version, str) and re.fullmatch(r"[A-Za-z0-9-]{1,128}", version) for version in versions.values())
+                  or len(set(versions.values())) != len(versions)):
+              sys.exit("::error::Provide one distinct APPROVED Apple version ID for each selected CPP target only.")
+          PY
           fi
           if [ "$CPP_TARGET" = all ] && { [ -n "$FIXTURE_SNAPSHOT" ] || [ "$FIXTURES_MODE" != replay ]; }; then
             echo '::error::A candidate snapshot or recording is scoped to one CPP.'
@@ -1630,7 +1666,8 @@ jobs:
         with:
           target: ${{ inputs.cpp_target || 'none' }}
           action: ${{ inputs.cpp_action || 'capture' }}
-          keyword-ids: ${{ inputs.cpp_keyword_ids || vars.ASC_CPP_KEYWORD_IDS_JSON || '' }}
+          approved-versions: ${{ inputs.cpp_approved_versions || '' }}
+          keyword-ids: ${{ (inputs.cpp_approved_versions || '') == '' && (inputs.cpp_keyword_ids || vars.ASC_CPP_KEYWORD_IDS_JSON) || '' }}
           key-id: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           issuer-id: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           key-base64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}

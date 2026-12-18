@@ -3,6 +3,11 @@ import { STORY_BOARDS } from './boards';
 import type { StoryBoardPresentation } from '../stories/story-board-fixture';
 import { getBoulderGradesForBoard } from '@boardsesh/board-constants/boulder-grade-mapping';
 
+// On the 402pt iPhone 16 Pro, Start covers the selected grade in the unscrolled view.
+export function cppWorkoutView(width: number) {
+  return width <= 402 ? 'compact' : 'volume';
+}
+
 /** Exact board fixtures plus intentionally selected local view state. No replay provenance. */
 export function createCppStoryPresentation(target: CppStoryTarget, scene: string): StoryBoardPresentation {
   const { boardId, label } = CPP_STORY_TARGETS[target];

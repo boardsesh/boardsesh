@@ -11,14 +11,12 @@ import { CPP_MANIFEST_PATH, CPP_TARGETS, readCppPage } from '../lib/screenshot-c
 import { STORE_CAPTION_LOCALES } from '../lib/screenshot-presentation';
 
 /**
- * The screenshot runs gate themselves twice over: a `workflow_run` trigger plus a
- * shipped-binary check decide whether a native deploy is worth capturing at all,
- * and on iOS one probe shard then decides whether the other fifteen macOS runners
- * are worth spending. Both decisions live entirely in trigger blocks and job
+ * The shipped-binary check gates automatic captures. On iOS one probe shard
+ * decides whether the remaining 24 shards run. Both decisions live in triggers and job
  * `needs`/`if` expressions, which nothing else type-checks and which cannot be
  * exercised from a branch — a `workflow_run` workflow always runs the copy of
  * itself that sits on the default branch. A single wrong `result ==` there either
- * burns sixteen runners after every JS-only push or silently stops capturing
+ * burns runners after every JS-only push or silently stops capturing
  * anything at all. So the wiring is pinned here.
  */
 
@@ -206,6 +204,7 @@ describe('mobile-screenshots-ios.yml probe gate', () => {
       'cpp_target',
       'cpp_action',
       'cpp_keyword_ids',
+      'cpp_approved_versions',
       'cpp_record_run_id',
       'cpp_scenario',
     ]);
@@ -224,6 +223,7 @@ describe('mobile-screenshots-ios.yml probe gate', () => {
     expect(dispatch.inputs?.cpp_target.default).toBe('none');
     expect(dispatch.inputs?.cpp_action.default).toBe('capture');
     expect(dispatch.inputs?.cpp_keyword_ids.default).toBe('');
+    expect(dispatch.inputs?.cpp_approved_versions.default).toBe('');
     expect(dispatch.inputs?.cpp_scenario.default).toBe('');
   });
 

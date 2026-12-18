@@ -642,18 +642,41 @@ source commit, skips native builds/captures, and retains the `cpp-create` artifa
 with page IDs, URLs, app ownership, and version states. Subsequent upload and
 submit still enforce the complete image and keyword gates below.
 
-Stage-assets fills existing current editable drafts with screenshots and
+By default, stage-assets fills existing current editable drafts with screenshots and
 localized promotional text so you can submit their content for review yourself.
 Dispatch from `main` with `cpp_action: stage-assets`, replay fixtures, empty
 locales, and default-listing upload/baseline flags off. It uses the full native
 capture matrix, source-SHA check, export validation, Production credentials,
 and the shared store writer mutex. Create the named drafts separately first;
-staging never creates a page or version, edits visibility, or submits review.
+ordinary staging never creates a page or version, edits visibility, or submits review.
 Every selected draft is verified before the first write. Existing keyword
 memberships must remain unchanged, and new localizations remain unassigned.
 Missing approved terms or keyword ID mappings do not block this explicit action;
 Apple allows assigning eligible keywords later. The full upload and submit actions
 still enforce every keyword gate below.
+
+To refresh approved CPPs with **no editable version**, first run `plan` and
+confirm the page links and assignments. On a manual full replay from `main`,
+set `cpp_action` to `stage-assets` and `cpp_approved_versions` to a JSON
+object containing the exact target names and each CPP's current `versionId`,
+for example `{"kilter":"<approved-CPP-version-ID>"}` for one target. The
+`approvedVersionId` in the keyword catalog refers to the app version.
+Leave keyword, fixture and device overrides empty. This explicit option maps
+to `ASC_CPP_APPROVED_VERSIONS_JSON` in the lane.
+
+Fastlane verifies the native exports for all selected pages before writing.
+It creates one new version per approved page, retaining the link, visibility,
+deep link, promotional text and exact keyword IDs per locale. It replaces only
+the new draft's own inherited screenshot copies after checking distinct IDs,
+ordered filenames, byte counts, checksums and completed processing. The final
+readback checks every screenshot and keyword membership. No review is submitted.
+
+After interruption, inspect the draft ID in the log and run `plan` again.
+The approval input cannot be reused for an existing draft. Only use ordinary
+staging to fill an empty or compatible partial set when every locale has its
+approved keyword IDs and the approved promotional text exactly matches the
+checked-out manifest. Otherwise, or if inherited and replacement assets are
+mixed, inspect and recover that specific draft in App Store Connect.
 
 Upload reconciles separate CPP drafts and uploads screenshots and
 localized promotional copy. Submit also creates or resumes a CPP-only review
