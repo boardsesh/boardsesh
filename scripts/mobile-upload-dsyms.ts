@@ -18,33 +18,19 @@
  * uploading nothing useful again.
  */
 
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { existsSync, lstatSync, readdirSync, realpathSync, statSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { uploadNativeSymbols, type SpawnSentryCli, type UploadSummary } from './lib/mobile-native-symbols';
+export { parseUploadSummary, type UploadSummary } from './lib/mobile-native-symbols';
 import { createSentryUploadEnvironment } from './mobile-upload-sourcemaps';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_MOBILE_DIR = resolve(REPO_ROOT, 'packages', 'mobile');
 /** Matches ARCHIVE_PATH in .github/workflows/ios-testflight-rn.yml. */
 const DEFAULT_ARCHIVE_PATH = resolve(DEFAULT_MOBILE_DIR, 'ios', 'build', 'Boardsesh.xcarchive');
-
-/**
- * Bound the upload. This step gates the TestFlight export, so a sentry-cli that
- * hangs on a network stall would otherwise hold the release until the job's own
- * 60-minute timeout. Ten minutes is far longer than the ~1.4s the real upload
- * takes (run 30781376709) while still leaving room for a slow-but-alive run.
- */
-const UPLOAD_TIMEOUT_MS = 10 * 60 * 1000;
-/** Node's 1 MB default would kill a healthy upload whose listing grew past it. */
-const UPLOAD_MAX_BUFFER_BYTES = 32 * 1024 * 1024;
-
-type SpawnSentryCli = (
-  executable: string,
-  args: string[],
-  options: { cwd: string; env: NodeJS.ProcessEnv; encoding: 'utf8'; timeout: number; maxBuffer: number },
-) => { status: number | null; stdout?: string; stderr?: string; error?: Error };
 
 export interface UploadDsymsOptions {
   archivePath?: string;
@@ -55,7 +41,7 @@ export interface UploadDsymsOptions {
 export interface UploadDsymsDependencies {
   resolveSentryCli?: (mobileDir: string) => string;
   spawnSentryCli?: SpawnSentryCli;
-  verifyUuids?: (archivePath: string, dsyms: ArchiveDsyms) => string[] | void;
+  verifyUuids?: (archivePath: string, dsyms: ArchiveDsyms) => string[];
 }
 
 export interface ArchiveDsyms {
@@ -65,15 +51,6 @@ export interface ArchiveDsyms {
   bundleNames: string[];
   /** The subset named `*.app.dSYM` — the main app, where statically linked pods' DWARF lives. */
   appBundleNames: string[];
-}
-
-export interface UploadSummary {
-  /** `Found N debug information files` — everything sentry-cli discovered locally. */
-  found: number;
-  /** `Uploaded N missing debug information files` — the subset Sentry did not already have. */
-  uploaded: number;
-  /** How many of the uploaded entries were real dSYMs (`arm64 debug companion`). */
-  debugCompanions: number;
 }
 
 export interface UploadDsymsResult extends UploadSummary {
@@ -199,7 +176,7 @@ export function verifyArchiveUuids(archivePath: string, dsyms: ArchiveDsyms): st
   mkdirSync(receiptDir, { recursive: true });
   writeFileSync(
     join(receiptDir, 'inventory.json'),
-    JSON.stringify({ commit: process.env.GITHUB_SHA ?? null, inventory }, null, 2),
+    JSON.stringify({ commit: process.env.NATIVE_SOURCE_SHA ?? process.env.GITHUB_SHA ?? null, inventory }, null, 2),
   );
   return [...new Set(inventory.flatMap((entry) => entry.uuids.map((uuid) => uuid.split(':')[0])))];
 }
@@ -252,24 +229,6 @@ export function resolveSentryCli(mobileDirInput: string): string {
   return executablePath;
 }
 
-/**
- * Read the counts out of `sentry-cli debug-files upload` output.
- *
- * `debug companion` is the line an actual dSYM produces; `executable` is the
- * stripped binary that #4202 was uploading instead. Note that a re-run against
- * an archive Sentry already has legitimately reports zero of both — the command
- * only lists what it newly uploaded — so this is reported, not asserted.
- */
-export function parseUploadSummary(output: string): UploadSummary {
-  const foundMatch = output.match(/Found (\d+) debug information file/);
-  const uploadedMatch = output.match(/Uploaded (\d+) missing debug information file/);
-  return {
-    found: foundMatch ? Number(foundMatch[1]) : 0,
-    uploaded: uploadedMatch ? Number(uploadedMatch[1]) : 0,
-    debugCompanions: (output.match(/debug companion\)/g) ?? []).length,
-  };
-}
-
 export function uploadArchiveDsyms(
   options: UploadDsymsOptions = {},
   dependencies: UploadDsymsDependencies = {},
@@ -279,11 +238,10 @@ export function uploadArchiveDsyms(
   // SENTRY_AUTH_TOKEN still exercises every local assertion.
   const archiveDsyms = collectArchiveDsyms(options.archivePath ?? DEFAULT_ARCHIVE_PATH);
   const uploadEnvironment = createSentryUploadEnvironment(options.environment ?? process.env);
-  const expectedIds =
-    (dependencies.verifyUuids ?? verifyArchiveUuids)(
-      resolve(options.archivePath ?? DEFAULT_ARCHIVE_PATH),
-      archiveDsyms,
-    ) ?? [];
+  const expectedIds = (dependencies.verifyUuids ?? verifyArchiveUuids)(
+    resolve(options.archivePath ?? DEFAULT_ARCHIVE_PATH),
+    archiveDsyms,
+  );
   const executablePath = (dependencies.resolveSentryCli ?? resolveSentryCli)(mobileDir);
 
   console.log(
@@ -291,53 +249,14 @@ export function uploadArchiveDsyms(
       archiveDsyms.bundleNames.join(', '),
   );
 
-  const spawnSentryCli: SpawnSentryCli =
-    dependencies.spawnSentryCli ?? ((executable, args, spawnOptions) => spawnSync(executable, args, spawnOptions));
-  const uploadResult = spawnSentryCli(
+  const summary = uploadNativeSymbols({
     executablePath,
-    [
-      'debug-files',
-      'upload',
-      '--wait',
-      ...(expectedIds.length ? ['--require-all', ...expectedIds.flatMap((debugId) => ['--id', debugId])] : []),
-      archiveDsyms.dsymsDir,
-    ],
-    {
-      cwd: mobileDir,
-      env: uploadEnvironment,
-      encoding: 'utf8',
-      timeout: UPLOAD_TIMEOUT_MS,
-      maxBuffer: UPLOAD_MAX_BUFFER_BYTES,
-    },
-  );
-  if (uploadResult.error) {
-    const { code } = uploadResult.error as NodeJS.ErrnoException;
-    throw new Error(
-      code === 'ETIMEDOUT'
-        ? `sentry-cli did not finish within ${UPLOAD_TIMEOUT_MS / 60_000} minutes and was killed: ${uploadResult.error.message}`
-        : `Could not run sentry-cli: ${uploadResult.error.message}`,
-    );
-  }
-  // Echo stderr on stderr (and first) so a failure is the thing you see in the
-  // CI log, not something buried under the upload listing.
-  if (uploadResult.stderr) {
-    console.error(uploadResult.stderr.trimEnd());
-  }
-  if (uploadResult.stdout) {
-    console.log(uploadResult.stdout.trimEnd());
-  }
-  const output = `${uploadResult.stdout ?? ''}${uploadResult.stderr ?? ''}`;
-  if (uploadResult.status !== 0) {
-    throw new Error(`sentry-cli debug-files upload failed with exit code ${uploadResult.status ?? 'unknown'}.`);
-  }
-
-  const summary = parseUploadSummary(output);
-  if (summary.found < 1) {
-    throw new Error(
-      `sentry-cli found no debug information files in ${archiveDsyms.dsymsDir}, but the directory holds ` +
-        `${archiveDsyms.bundleNames.length} dSYM bundle(s). Something is wrong with the archive or the CLI invocation.`,
-    );
-  }
+    mobileDir,
+    environment: uploadEnvironment,
+    directory: archiveDsyms.dsymsDir,
+    expectedIds,
+    spawnSentryCli: dependencies.spawnSentryCli,
+  });
 
   // Everything fed to sentry-cli here came out of `<archive>/dSYMs`, so EVERY
   // file it newly uploads should be a debug companion — a partial count is as

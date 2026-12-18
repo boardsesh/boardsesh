@@ -202,8 +202,11 @@ uploader contract.
   `libboard_renderer_ffi.so`, and tester `libboardsesh_diagnostics.so`. Release builds retain private unstripped ELF files;
   packaged library build IDs must match files containing DWARF. Third-party
   stripped AAR libraries cannot be treated as owned source symbols.
-- Native DIF uploads use `--wait` and local identity/DWARF validation. CLI 3.8
-  does not offer `--strict` for that subcommand.
+- Native symbol uploads validate local identity and DWARF, then run
+  `debug-files upload --wait --id` for each owned Debug ID. Each scan must
+  find a match and finish successfully. CLI 3.8.2 checks `--require-all`
+  against newly processed files and can reject files Sentry already stores.
+  Recovery uses the trusted workflow's uploader after packaging the stamped binary.
 
 - Android R8 mappings retain the release branch's manifest UUID and upload
   under that same UUID. The Sentry Android Gradle plugin stays unapplied;

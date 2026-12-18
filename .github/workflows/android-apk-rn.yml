@@ -639,6 +639,17 @@ jobs:
           node packages/mobile/node_modules/@sentry/react-native/scripts/copy-debugid.js "$packager_map" "$map_path"
           vp exec tsx scripts/mobile-upload-embedded-sourcemaps.ts android "$packaged_bundle" "$map_path"
 
+      # Recover stamped binaries using the workflow's symbol checks only after packaging.
+      - name: Restore trusted native symbol uploader
+        env:
+          TRUSTED_WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$TRUSTED_WORKFLOW_SHA"
+          for tooling_path in scripts/lib/mobile-native-symbols.ts scripts/mobile-upload-android-symbols.ts; do
+            git show "$TRUSTED_WORKFLOW_SHA:$tooling_path" > "$tooling_path"
+          done
+
       - name: Upload Android native symbols
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
