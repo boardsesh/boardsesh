@@ -170,6 +170,17 @@
       "reporter": "报告提交者的账户 ID",
       "needsReply": "需要回复",
       "clearReporter": "显示所有报告提交者"
+    },
+    "diagnostics": {
+      "title": "私密诊断信息",
+      "context": "遥测上下文",
+      "copy": "复制诊断信息",
+      "copied": "诊断信息已复制",
+      "sentryQuery": "Sentry 启动查询",
+      "previousSentryQuery": "上次 Sentry 启动查询",
+      "posthogQuery": "PostHog 身份筛选",
+      "observeQuery": "Observe 设备筛选",
+      "openSentry": "在 Sentry 中查找此次启动"
     }
   },
   "retention": {

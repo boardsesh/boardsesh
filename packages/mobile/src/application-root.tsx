@@ -1,13 +1,9 @@
-// Import first so Sentry.init() runs (and installs its global handler) before
-// any other module side-effect — notably posthog-client's analytics init and the
-// worklet-serialization global-error-capture install, which must wrap Sentry's
-// handler, not the other way round.
+// Install Sentry before PostHog and worklet error handlers wrap it.
 import { wrapWithSentry } from './lib/sentry';
-// Import second: calls Observe.configure() at module scope. It MUST have run
-// before the first screen mounts — expo-observe's router integration reads
-// isInitialized() when a screen mounts and throws if it changes afterwards — so
-// this cannot become a hook or an effect. See observe-bootstrap.ts.
+// Configure Observe before the router reads isInitialized() on first mount.
 import './lib/observe-bootstrap';
+// Stamp the runtime launch before application operations begin.
+import './lib/mobile-diagnostics-bootstrap';
 import { loadIntegrationSmoke } from './dev/integration/load';
 import { NavigationScopePublisher } from './components/navigation/NavigationScopePublisher';
 import { LogbookDeleteProvider } from './providers/logbook-delete-provider';

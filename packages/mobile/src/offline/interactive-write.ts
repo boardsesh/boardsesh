@@ -1,3 +1,4 @@
+import { runDiagnosticOperation } from '../lib/mobile-diagnostics';
 import {
   runCoordinatedImmediateWrite,
   runLocalWriteWithRetry,
@@ -46,41 +47,48 @@ export function runLocalWrite(
   } = {},
 ): Promise<void> {
   const { deadlineMs, assertCurrent } = writeWindow;
-  return runLocalWriteWithRetry(
-    async (attempt) => {
-      assertCurrent();
-      if (__DEV__ && !outboxOnly) {
-        const injectedFault = takeInjectedWriteFault('before-task');
-        if (injectedFault) {
-          throw injectedFault;
-        }
-      }
-      const foregroundTimeout =
-        attempt === 1 ? OFFLINE_DB_FOREGROUND_WRITE_TIMEOUT_MS : OFFLINE_DB_RETRY_BUSY_TIMEOUT_MS;
-      const timeoutMs = outboxOnly ? OFFLINE_DB_FALLBACK_BUSY_TIMEOUT_MS : foregroundTimeout;
-      // Queue only the transaction on the published handle. Retry sleeps
-      // must release the turn.
-      const site = outboxOnly ? 'tick-outbox-only' : tableName;
-      await runCoordinatedImmediateWrite(
-        db,
-        { site, priority: 'foreground', deadlineMs, timeoutMs, beforeOpen: assertCurrent },
-        async (txn) => {
+  return runDiagnosticOperation(
+    'data',
+    outboxOnly ? 'sqlite.outbox_fallback' : 'sqlite.write',
+    (diagnostic) =>
+      runLocalWriteWithRetry(
+        async (attempt) => {
+          diagnostic.step('transaction', { attempt });
           assertCurrent();
-          await task(txn);
-          assertCurrent();
+          if (__DEV__ && !outboxOnly) {
+            const injectedFault = takeInjectedWriteFault('before-task');
+            if (injectedFault) {
+              throw injectedFault;
+            }
+          }
+          const foregroundTimeout =
+            attempt === 1 ? OFFLINE_DB_FOREGROUND_WRITE_TIMEOUT_MS : OFFLINE_DB_RETRY_BUSY_TIMEOUT_MS;
+          const timeoutMs = outboxOnly ? OFFLINE_DB_FALLBACK_BUSY_TIMEOUT_MS : foregroundTimeout;
+          // Queue only the transaction on the published handle. Retry sleeps
+          // must release the turn.
+          const site = outboxOnly ? 'tick-outbox-only' : tableName;
+          await runCoordinatedImmediateWrite(
+            db,
+            { site, priority: 'foreground', deadlineMs, timeoutMs, beforeOpen: assertCurrent },
+            async (txn) => {
+              assertCurrent();
+              await task(txn);
+              assertCurrent();
+            },
+          );
+          if (__DEV__ && !outboxOnly) {
+            const injectedFault = takeInjectedWriteFault('after-commit');
+            if (injectedFault) {
+              throw injectedFault;
+            }
+          }
         },
-      );
-      if (__DEV__ && !outboxOnly) {
-        const injectedFault = takeInjectedWriteFault('after-commit');
-        if (injectedFault) {
-          throw injectedFault;
-        }
-      }
-    },
-    {
-      ...localWriteRetryOptions(tableName, operation),
-      budgetMs: Math.max(0, deadlineMs - Date.now()),
-    },
+        {
+          ...localWriteRetryOptions(tableName, operation),
+          budgetMs: Math.max(0, deadlineMs - Date.now()),
+        },
+      ),
+    { table: tableName, kind: operation },
   );
 }
 

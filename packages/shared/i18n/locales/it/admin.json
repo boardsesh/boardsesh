@@ -132,6 +132,17 @@
       "reporter": "ID account di chi ha segnalato",
       "needsReply": "In attesa di risposta",
       "clearReporter": "Mostra tutti gli autori"
+    },
+    "diagnostics": {
+      "title": "Diagnostica privata",
+      "context": "Contesto di telemetria",
+      "copy": "Copia diagnostica",
+      "copied": "Diagnostica copiata",
+      "sentryQuery": "Ricerca avvio in Sentry",
+      "previousSentryQuery": "Ricerca avvio precedente in Sentry",
+      "posthogQuery": "Filtro identità PostHog",
+      "observeQuery": "Filtro dispositivo Observe",
+      "openSentry": "Trova questo avvio in Sentry"
     }
   },
   "retention": {

@@ -9,7 +9,7 @@
  */
 
 import { spawn } from 'node:child_process';
-import { SURFABILITY_CONFIRM_BUDGET_MINUTES, SURFABILITY_PROBE_BUDGET_MINUTES } from './ota-branch-probe';
+import { SURFABILITY_CONFIRM_BUDGET_MINUTES, SURFABILITY_PROBE_BUDGET_MINUTES } from './ota-branch-probe.ts';
 
 /**
  * Backoff ladder for one platform, in wait order: 34 minutes total, sized to
@@ -73,11 +73,11 @@ export const SELF_HOSTED_PREVIEW_WORST_CASE_MINUTES_PER_PLATFORM =
   PREVIEW_RUNTIME_RESOLUTION_BUDGET_MINUTES;
 
 /**
- * Everything a publish job does around the publish steps themselves. Each of
- * the two source-map uploads reserves 30 minutes in the workflow. Keep the
+ * Each platform uploads its maps before publication. Budget 30 minutes
+ * per platform for those validated uploads and their retries. Keep the
  * remaining 10 minutes for checkout, setup-vp, `vp install`, changelog and the
  * health check, which measured ~3 minutes in run 30855435091.
- * mobile-ota-publish-workflow.test.ts re-reads those step timeouts and fails if
+ * mobile-ota-publish-workflow.test.ts reads the retry budgets and fails if
  * they outgrow this allowance.
  */
 export const SELF_HOSTED_PUBLISH_JOB_OVERHEAD_MINUTES = 70;

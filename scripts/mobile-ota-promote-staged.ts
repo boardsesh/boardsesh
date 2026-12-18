@@ -10,6 +10,7 @@ import {
   validateExport,
   verifyServedExport,
 } from './mobile-ota-promote.ts';
+import { assertSourceMapExportHashes } from './lib/mobile-sourcemap-artifacts.ts';
 import type { StageReceipt } from './mobile-ota-promote.ts';
 import type { OtaPlatform, ValidatedExport } from './lib/ota-publish-protocol.ts';
 
@@ -48,6 +49,8 @@ export function preflightStagedPromotion(stage: string, sourceSha: string): Stag
     if (configRuntime !== receipt.platforms[platform].runtimeVersion && !usesFingerprintPolicy) {
       throw new Error(`${platform} archived Expo config runtime differs from its receipt.`);
     }
+    // Reject stale or altered assets and source maps before the production unlock.
+    assertSourceMapExportHashes(join(stage, platform), receipt.platforms[platform].fileHashes);
   }
   return { receipt, exports };
 }

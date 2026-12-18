@@ -163,6 +163,9 @@ describe('with-android-minify', () => {
     it('keeps the fragment class name Sentry compares as a string', () => {
       expect(plugin.KEEP_RULES).toContain('-keepnames class com.swmansion.rnscreens.ScreenStackFragment');
       expect(plugin.KEEP_RULES).not.toContain('-keepnames class com.swmansion.rnscreens.events.ScreenAppearEvent');
+      expect(plugin.KEEP_RULES).toContain(
+        '-keepclasseswithmembernames class com.boardsesh.diagnostics.MobileDiagnosticsModule',
+      );
     });
 
     it('keeps line numbers so a retraced stack trace still points at a line', () => {
@@ -194,6 +197,17 @@ describe('with-android-minify', () => {
       const fqn = symbol!.replaceAll('_', '.');
       expect(fqn).toBe('com.boardsesh.boardrenderer.BoardRendererBridge');
       expect(plugin.KEEP_RULES).toContain(fqn);
+    });
+
+    it('pins the tester abort JNI class and method actually exported', () => {
+      const nativeSource = readFileSync(
+        join(MOBILE_ROOT, 'modules/mobile-diagnostics/android/src/main/cpp/diagnostics.cpp'),
+        'utf8',
+      );
+      expect(nativeSource).toContain('Java_com_boardsesh_diagnostics_MobileDiagnosticsModule_nativeAbort');
+      expect(plugin.KEEP_RULES).toContain(
+        '-keepclasseswithmembernames class com.boardsesh.diagnostics.MobileDiagnosticsModule',
+      );
     });
 
     // Breaks on a @sentry/react-native bump — which is the point: that bump is

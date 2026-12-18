@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { hashSourceMapExport } from './lib/mobile-sourcemap-artifacts';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -60,6 +61,7 @@ function fixture() {
       updates: { requestHeaders: { 'expo-app-id': APP_ID, 'expo-channel-name': 'production' } },
     };
     writeFileSync(join(root, 'expoConfig.json'), JSON.stringify(expoClient));
+    receipt.platforms[platform].fileHashes = hashSourceMapExport(root);
     manifests[platform] = {
       id: receipt.baselineProductionUpdateIds[platform],
       runtimeVersion: receipt.platforms[platform].runtimeVersion,

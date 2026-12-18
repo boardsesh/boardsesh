@@ -46,6 +46,7 @@ import type {
   AppFeedbackStatusCounts,
   AppFeedbackTypeFilter,
 } from '@boardsesh/shared-schema';
+import { FeedbackDiagnostics } from './feedback-diagnostics';
 import FeedbackConversation from './feedback-conversation';
 
 const PAGE_SIZE = 50;
@@ -109,21 +110,7 @@ function statusChipColor(status: AppFeedbackStatus): 'info' | 'warning' | 'succe
   }
 }
 
-function DetailRow({ label, value }: { label: string; value: string | null | undefined }) {
-  if (!value) {
-    return null;
-  }
-  return (
-    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-      <Typography variant="caption" sx={{ fontWeight: 600, color: 'var(--neutral-500)', minWidth: 90 }}>
-        {label}
-      </Typography>
-      <Typography variant="caption" sx={{ color: 'var(--neutral-700)', wordBreak: 'break-word' }}>
-        {value}
-      </Typography>
-    </Box>
-  );
-}
+import { DetailRow } from './feedback-detail-row';
 
 export default function FeedbackPanel() {
   const { t } = useTranslation('admin');
@@ -601,6 +588,7 @@ export default function FeedbackPanel() {
                               />
                             </>
                           )}
+                          <FeedbackDiagnostics diagnostics={report.context?.diagnostics} setSnackbar={setSnackbar} />
                           {report.screenshotUrls.length > 0 && (
                             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                               <Typography

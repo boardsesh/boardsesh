@@ -66,12 +66,15 @@ describe('device-token header placement', () => {
     expect(callers).toEqual([join('src', 'lib', 'auth.ts')]);
 
     const auth = readFileSync(join(mobileRoot, 'src', 'lib', 'auth.ts'), 'utf8');
-    const credentialsSignIn = auth.slice(
-      auth.indexOf('export async function signInWithCredentials('),
-      auth.indexOf('export async function registerWithCredentials('),
-    );
+    const signInStart = auth.indexOf('async function signInWithCredentialsInternal(');
+    const registrationStart = auth.indexOf('async function registerWithCredentialsInternal(');
+    expect(signInStart).toBeGreaterThanOrEqual(0);
+    expect(registrationStart).toBeGreaterThan(signInStart);
+    const credentialsSignIn = auth.slice(signInStart, registrationStart);
     expect(credentialsSignIn).toContain('deviceTokenHeadersForCredentialsSignIn(email)');
     expect(credentialsSignIn).toContain('`${BACKEND_URL}/auth/native/credentials`');
+    expect(credentialsSignIn).toContain('...deviceTokenHeaders');
+    expect(auth.split('...deviceTokenHeaders').length - 1).toBe(1);
     expect(auth.split('deviceTokenHeadersForCredentialsSignIn(').length - 1).toBe(1);
   });
 
