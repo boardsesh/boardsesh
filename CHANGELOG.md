@@ -24,6 +24,7 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Share an Instagram or TikTok link to Boardsesh on Android and pick the climb to attach it to. ([#8847](https://github.com/boardsesh/boardsesh/pull/8847))
 - Keep the mini player visible while opening its ⋯ menu. ([#7272](https://github.com/boardsesh/boardsesh/pull/7272))
 - Interrupted board downloads on iPhone can recover in more languages. ([#8674](https://github.com/boardsesh/boardsesh/pull/8674))
 - Share beta videos over 50 MB to Instagram Reels with your Boardsesh sticker. ([#8846](https://github.com/boardsesh/boardsesh/pull/8846))

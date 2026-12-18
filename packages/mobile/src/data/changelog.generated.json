@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-18T08:24:41.662Z",
+  "generatedAt": "2026-12-18T09:20:15.419Z",
   "entries": [
+    {
+      "prNumber": 8847,
+      "category": "fixed",
+      "title": "Share an Instagram or TikTok link to Boardsesh on Android and pick the climb to attach it to.",
+      "mergedAt": "2026-12-18T08:56:04Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8847"
+    },
     {
       "prNumber": 8831,
       "category": "new",
