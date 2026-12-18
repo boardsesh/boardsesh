@@ -1,9 +1,10 @@
 /// <reference types="node" />
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { EXPECTED_APP_STORE_LOCALES } from './assert-screenshot-dimensions';
 
 // The listing copy in fastlane/metadata/ has hard per-field caps that nothing
@@ -22,7 +23,6 @@ const PLAY_METADATA = resolve(APPLE_METADATA, 'android');
 
 /** Apple: field -> cap. Files not listed here (the URLs) have no length limit. */
 const APPLE_LIMITS: Record<string, number> = {
-  'name.txt': 30,
   'subtitle.txt': 30,
   'promotional_text.txt': 170,
   'keywords.txt': 100,
@@ -71,6 +71,40 @@ function fileSet(root: string, locale: string): string[] {
 }
 
 describe('App Store listing copy', () => {
+  it('keeps the read-only name audit separate from both store uploads', () => {
+    const workflow = parse(readFileSync(join(REPO_ROOT, '.github/workflows/mobile-store-metadata.yml'), 'utf8'));
+    expect(workflow.on.workflow_dispatch.inputs.platform.options).toContain('ios-name-check');
+    expect(workflow.jobs.ios.if).toContain("github.event.inputs.platform == 'ios-name-check'");
+    expect(workflow.jobs.android.if).toBe(
+      "${{ github.event_name != 'workflow_dispatch' || github.event.inputs.platform == 'android' || github.event.inputs.platform == 'all' }}",
+    );
+    const steps: Array<{ run?: string; if?: string }> = workflow.jobs.ios.steps;
+    expect(steps.filter((step) => step.run?.includes('bundle exec fastlane'))).toEqual([
+      expect.objectContaining({
+        if: "${{ inputs.platform == 'ios-name-check' }}",
+        run: 'bundle exec fastlane ios verify_name',
+      }),
+      expect.objectContaining({
+        if: "${{ inputs.platform != 'ios-name-check' }}",
+        run: expect.stringContaining('bundle exec fastlane ios metadata'),
+      }),
+    ]);
+  });
+
+  it('keeps the Boardsesh name out of deliver, including default locale overrides', () => {
+    for (const entry of readdirSync(APPLE_METADATA, { withFileTypes: true })) {
+      if (entry.name === 'android') {
+        continue;
+      }
+      expect(entry.isSymbolicLink(), entry.name).toBe(false);
+      const files = entry.isDirectory() ? readdirSync(join(APPLE_METADATA, entry.name)) : [entry.name];
+      expect(
+        files.map((file) => file.toLowerCase()),
+        entry.name,
+      ).not.toContain('name.txt');
+    }
+  });
+
   it('has listing text for every default screenshot locale and Simplified Chinese', () => {
     // Chinese listing text ships independently of the default screenshot matrix.
     // Keep its capture-only screenshots out of the complete upload contract.
@@ -215,6 +249,12 @@ describe('Spanish listing copy', () => {
 });
 
 describe('Play listing copy', () => {
+  it.each(playLocales())('keeps the %s title exactly Boardsesh', (locale) => {
+    const path = join(PLAY_METADATA, locale, 'title.txt');
+    expect(lstatSync(path).isFile()).toBe(true);
+    expect(readFileSync(path, 'utf8').replace(/\r?\n$/, '')).toBe('Boardsesh');
+  });
+
   it('has listing text for every app language', () => {
     expect(playLocales()).toEqual(['de-DE', 'en-US', 'es-ES', 'fr-FR', 'it-IT', 'zh-CN']);
   });

@@ -3,6 +3,7 @@
 require "digest"
 require "json"
 require_relative "android_release"
+require_relative "app_store_name"
 
 # Pushes the committed Google Play listing (text, images, phone screenshots) in one
 # edit of our own and commits it with changesInReviewBehavior=ERROR_IF_IN_REVIEW.
@@ -15,8 +16,9 @@ require_relative "android_release"
 #
 # Everything else mirrors the supply calls these lanes used (supply 2.240.1,
 # uploader.rb and client.rb), so the store ends up the same: the listing is read
-# and only fields with a committed file are replaced, images upload as they are,
-# and screenshots sync by SHA-256 in order (matching leading images are kept, the
+# and its title is fixed to Boardsesh. Other fields change only when a file
+# supplies them. Images upload as they are. Screenshots sync by SHA-256
+# in order (matching leading images are kept, the
 # rest are deleted, the remainder uploads). No release, track or changelog is
 # touched, and the commit is never retried with relaxed flags.
 module BoardseshPlayListing
@@ -113,10 +115,14 @@ module BoardseshPlayListing
       end
       fields = LISTING_FIELDS.to_h { |field| [field.to_sym, existing&.public_send(field)] }
       files.each do |field, path|
+        next if field == "title"
         text = File.read(path, encoding: "UTF-8")
         raise Error, "#{language}/#{field}.txt must be UTF-8" unless text.valid_encoding?
         fields[field.to_sym] = text
       end
+      # Play replaces the entire listing. Neither older release files nor an
+      # existing localized title may supply the app name, even for a new locale.
+      fields[:title] = BoardseshStoreName::NAME
       listing = @model_factory.call("Listing", { language: language, **fields })
       @service.update_edit_listing(PACKAGE_NAME, edit_id, language, listing)
       @log << "#{language}: listing #{files.keys.join(', ')}"

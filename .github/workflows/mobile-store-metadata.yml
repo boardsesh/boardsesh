@@ -30,9 +30,8 @@ name: Mobile Store Metadata
 # ios metadata lane also skips cleanly when there's no editable version (see the
 # Fastfile), so the iOS job no longer burns the budget either.
 #
-# Also dispatched with platform: ios by mobile-store-draft.yml right after it
-# creates the App Store version for a release, because the automatic run below
-# skips iOS whenever no version is editable yet (see the ios metadata lane).
+# mobile-store-draft.yml runs the same lane with the pinned release metadata.
+# Manual ios-name-check reads App Information without editing either store.
 #
 # Runs automatically when the committed listing assets change on main
 # (fastlane/metadata/**, fastlane/Fastfile, or app-stores/google/screenshots/**),
@@ -61,7 +60,7 @@ on:
   workflow_dispatch:
     inputs:
       platform:
-        description: 'Which store(s) to push listing text to'
+        description: 'Select stores to update or ios-name-check for a read-only Apple name audit'
         required: true
         type: choice
         default: all
@@ -69,6 +68,7 @@ on:
           - all
           - ios
           - android
+          - ios-name-check
 
 concurrency:
   group: mobile-store-metadata-${{ github.ref }}
@@ -78,7 +78,7 @@ jobs:
   ios:
     # Push runs (no input) push both stores; a manual run honours the platform input.
     # (Job-level `if` can't read the `env` context, so gate on the raw inputs here.)
-    if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.platform == 'ios' || github.event.inputs.platform == 'all' }}
+    if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.platform == 'ios' || github.event.inputs.platform == 'ios-name-check' || github.event.inputs.platform == 'all' }}
     runs-on: ubuntu-latest
     # A backstop only: the metadata lane skips cleanly when nothing is editable, so
     # the happy path is a couple of minutes. Kept well under the shared 20 so a
@@ -130,7 +130,18 @@ jobs:
           grep -q 'BEGIN PRIVATE KEY' "$key_path" || { echo "::error::APP_STORE_CONNECT_API_KEY_BASE64 did not decode to an App Store Connect private key."; exit 1; }
           echo "ASC_KEY_PATH=$key_path" >> "$GITHUB_ENV"
 
+      - name: Verify localized App Store names without editing the listing
+        if: ${{ inputs.platform == 'ios-name-check' }}
+        working-directory: fastlane
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          FASTLANE_SKIP_UPDATE_CHECK: '1'
+          FASTLANE_DISABLE_ANIMATION: '1'
+        run: bundle exec fastlane ios verify_name
+
       - name: Upload App Store listing text
+        if: ${{ inputs.platform != 'ios-name-check' }}
         working-directory: fastlane
         env:
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}

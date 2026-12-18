@@ -78,6 +78,7 @@ jobs:
           vp exec ruby tests/screenshot_upload_test.rb
           vp exec ruby tests/testflight_distribution_test.rb
           vp exec ruby tests/play_listing_test.rb
+          vp exec ruby tests/app_store_name_test.rb
           vp exec ruby tests/store_submission_status_test.rb
           vp exec ruby tests/store_review_submission_test.rb
           vp exec ruby tests/store_release_control_test.rb
@@ -94,5 +95,7 @@ jobs:
       - name: Verify pinned metadata uploader leaves rating resets untouched
         working-directory: fastlane
         run: vp exec bundle exec ruby tests/metadata_rating_reset_contract_test.rb
+      - name: Verify store names and the read-only audit workflow
+        run: vp test run --project scripts scripts/store-metadata-limits.test.ts --reporter=agent
       - name: Verify native triggers, exact promotion and the merge-back submission
         run: vp test run scripts/native-release-workflows.test.ts scripts/__tests__/mobile-native-build-source.test.ts scripts/mobile-native-release.test.ts scripts/__tests__/testflight-build.test.ts scripts/__tests__/testflight-notes.test.ts scripts/__tests__/testflight-distribution-workflow.test.ts scripts/__tests__/mobile-store-android-audit.test.ts scripts/__tests__/mobile-store-android-beta.test.ts scripts/__tests__/mobile-store-android-production.test.ts scripts/__tests__/mobile-store-android-draft-guard.test.ts scripts/__tests__/mobile-store-android-draft.test.ts scripts/lib/google-play-tracks.test.ts scripts/__tests__/mobile-store-android-review-pending.test.ts scripts/__tests__/push-run-superseded.test.ts scripts/__tests__/mobile-store-submit-target.test.ts scripts/__tests__/mobile-store-submit-android.test.ts scripts/__tests__/mobile-store-submit-workflow.test.ts scripts/__tests__/mobile-screenshots-workflows.test.ts scripts/__tests__/mobile-cut-release-tags.test.ts scripts/__tests__/apple-ads*.test.ts --reporter=agent

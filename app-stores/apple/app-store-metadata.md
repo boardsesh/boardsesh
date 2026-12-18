@@ -2,9 +2,10 @@
 
 > **Listing text is source-controlled in `fastlane/metadata/en-US/`** and pushed to
 > App Store Connect by the `ios metadata` lane (see `fastlane/Fastfile` and the
-> `Mobile Store Metadata` workflow). Edit the `.txt` files there, not the prose
-> below — the App Name, Subtitle, Description, Keywords, Promotional Text, and
-> What's New copy live in `name.txt`, `subtitle.txt`, `description.txt`,
+> `Mobile Store Metadata` workflow). The app name is always **Boardsesh** in
+> every language. Manage it in App Store Connect under App Information.
+> Keep `name.txt` out of Fastlane. Subtitle, Description, Keywords, Promotional
+> Text and What's New copy live in `subtitle.txt`, `description.txt`,
 > `keywords.txt`, `promotional_text.txt`, and `release_notes.txt` respectively.
 > The listing is localized: `en-US` (default), `es-ES`, `es-MX`, `fr-FR`,
 > `de-DE`, `it`, and `zh-Hans` each have their own folder under `fastlane/metadata/`.
@@ -22,12 +23,9 @@
 > in `packages/mobile/app.config.ts`. Adding a listing locale without adding it
 > there leaves the page claiming English only.
 >
-> **A brand-new locale needs no App Store Connect setup.** `deliver` activates the
-> language on the editable version itself — adding `de-DE/` and merging was enough
-> (`Activating version language de-DE...` in the 2026-08-03 run). What it does need
-> is an _editable_ version to write onto: between releases there often isn't one, and
-> the `ios metadata` lane skips cleanly and says so. Create the version in App Store
-> Connect first, then dispatch.
+> **For a new locale**, verify the name is exactly `Boardsesh` in App Information
+> before adding the translated listing. `deliver` activates the version language
+> once an editable version exists. Between releases the lane skips that upload.
 >
 > This doc keeps the operational material that `deliver` can't upload: review
 > notes, privacy labels, and the screenshot map.
@@ -36,7 +34,7 @@
 
 | Field              | Value                                          |
 | ------------------ | ---------------------------------------------- |
-| App Name           | see name.txt                                   |
+| App Name           | Boardsesh in every language                    |
 | Subtitle           | see subtitle.txt                               |
 | Bundle ID          | com.boardsesh.app                              |
 | Category           | Health & Fitness (primary), Sports (secondary) |
@@ -52,7 +50,8 @@ Canonical: [`fastlane/metadata/en-US/keywords.txt`](../../fastlane/metadata/en-U
 
 ## Description
 
-Canonical: [`fastlane/metadata/en-US/description.txt`](../../fastlane/metadata/en-US/description.txt). App Name and Subtitle live in [`name.txt`](../../fastlane/metadata/en-US/name.txt) and [`subtitle.txt`](../../fastlane/metadata/en-US/subtitle.txt).
+Edit [the description](../../fastlane/metadata/en-US/description.txt) and
+[the subtitle](../../fastlane/metadata/en-US/subtitle.txt) in Fastlane.
 
 ## What's New
 
