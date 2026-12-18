@@ -1,1 +1,1 @@
-MoonBoard,Kilter,Tension,kilterboard,moon,climbing,bouldering,logbook,led,Woods,spray,wall,home,gym
+MoonBoard,Kilter,Tension,kilterboard,moon,training,logbook,led,Woods,spray,wall,home,gym,spraywall

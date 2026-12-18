@@ -172,7 +172,7 @@ Go to **Grow > Store presence > Main store listing**. The listing text (short de
 
 | Field             | Value                                   |
 | ----------------- | --------------------------------------- |
-| App name          | Boardsesh (30 char max)                 |
+| App name          | Copy from title.txt (30 char max)       |
 | Short description | Copy from metadata file (80 char max)   |
 | Full description  | Copy from metadata file (4000 char max) |
 
