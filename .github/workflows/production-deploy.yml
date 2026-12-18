@@ -905,8 +905,8 @@ jobs:
       && (needs.migrate.result == 'success' || (needs.detect-changes.outputs.web_changed != 'true' && needs.detect-changes.outputs.backend_changed != 'true' && needs.migrate.result == 'skipped'))
       && (needs.deploy-production-backend.result == 'success' || (needs.detect-changes.outputs.backend_changed != 'true' && needs.deploy-production-backend.result == 'skipped'))
     runs-on: ubuntu-latest
-    # 45 minutes for the promotion itself, plus up to 110 for the server-rollout wait.
-    timeout-minutes: 155
+    # 110 for server readiness, 45 for promotion, 10 for setup and 25 per platform for Sentry.
+    timeout-minutes: 215
     environment: ${{ needs.detect-changes.outputs.critical_ota == 'true' && 'ota-stable-release' || 'Production' }}
     permissions:
       contents: read
@@ -948,11 +948,13 @@ jobs:
           node-version: '22.x'
 
       - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
+        if: needs.detect-changes.outputs.critical_ota != 'true'
         with:
           node-version: '22.x'
           cache: false
 
       - name: Install trusted diagnostics uploader dependencies
+        if: needs.detect-changes.outputs.critical_ota != 'true'
         run: vp install --frozen-lockfile
 
       - name: Require live backend schema

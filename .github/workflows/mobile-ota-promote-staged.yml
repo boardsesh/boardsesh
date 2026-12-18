@@ -16,7 +16,8 @@ permissions:
 jobs:
   promote:
     runs-on: ubuntu-latest
-    timeout-minutes: 175
+    # Allow 175 for readiness, unlock and promotion, 10 for setup and 25 per platform for Sentry.
+    timeout-minutes: 235
     environment: Production
     permissions:
       contents: read

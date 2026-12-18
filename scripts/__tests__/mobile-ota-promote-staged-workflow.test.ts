@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { dualUploadMinutes } from './helpers/ota-sourcemap-workflow';
 
 interface Step {
   name?: string;
@@ -65,7 +66,7 @@ it('holds the production lane through readiness, unlock and promotion with narro
   expect(job.environment).toBe('Production');
   expect(job.permissions).toEqual({ contents: 'read', actions: 'write' });
   expect(job.concurrency).toEqual({ group: 'mobile-ota-production', 'cancel-in-progress': false, queue: 'max' });
-  expect(job['timeout-minutes']).toBeGreaterThanOrEqual(130);
+  expect(job['timeout-minutes']).toBeGreaterThanOrEqual(175 + 10 + dualUploadMinutes);
   const names = job.steps.map((entry) => entry.name);
   const preflight = names.indexOf('Validate both archived exports before unlocking');
   const unlock = names.indexOf('Await trusted main-only production unlock');

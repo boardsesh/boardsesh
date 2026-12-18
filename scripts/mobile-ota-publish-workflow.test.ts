@@ -17,7 +17,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { SOURCE_MAP_UPLOAD_ATTEMPT_TIMEOUT_MS, SOURCE_MAP_UPLOAD_RETRY_DELAYS_MS } from './mobile-upload-sourcemaps';
+import { dualUploadMinutes } from './__tests__/helpers/ota-sourcemap-workflow';
 import { isNativeAppAffecting } from './lib/app-build-inputs.mjs';
 
 import {
@@ -148,7 +148,8 @@ describe('production OTA workflow reliability', () => {
     expect(waitMinutes).toBeGreaterThan(0);
     for (const name of ['promote-mobile-ota', 'promote-early-mobile-ota']) {
       const promotionTimeout = Number(jobBlock(pipeline, name).match(/timeout-minutes: (\d+)/)?.[1]);
-      expect(promotionTimeout).toBeGreaterThanOrEqual(45 + waitMinutes);
+      const uploader = name === 'promote-mobile-ota' ? 10 + dualUploadMinutes : 0;
+      expect(promotionTimeout).toBeGreaterThanOrEqual(45 + waitMinutes + uploader);
     }
     const timeout = Number(jobBlock(production, 'publish').match(/timeout-minutes: (\d+)/)?.[1]);
     expect(timeout).toBeGreaterThanOrEqual(minimumPublishJobTimeoutMinutes(2, false, true) + waitMinutes);
@@ -286,10 +287,6 @@ describe('production OTA workflow reliability', () => {
   it('keeps the job-overhead allowance above the steps it is meant to cover', () => {
     // Source maps now upload inside each platform publish. Include both
     // bounded retry ladders as well as explicit workflow step timeouts.
-    const delays = SOURCE_MAP_UPLOAD_RETRY_DELAYS_MS;
-    const uploadBudgetMs =
-      (delays.length + 1) * SOURCE_MAP_UPLOAD_ATTEMPT_TIMEOUT_MS +
-      delays.reduce<number>((total, delay) => total + delay, 0);
     const publishJob = jobBlock(production, 'publish');
     const stepTimeouts = [...publishJob.matchAll(/^ {8}timeout-minutes: (\d+)$/gm)].map(([, minutes]) =>
       Number(minutes),
@@ -303,7 +300,7 @@ describe('production OTA workflow reliability', () => {
 
     expect(stepTimeouts).toContain(PRODUCTION_OTA_UNLOCK_BUDGET_MINUTES);
     expect(SELF_HOSTED_PUBLISH_JOB_OVERHEAD_MINUTES + PRODUCTION_OTA_UNLOCK_BUDGET_MINUTES).toBeGreaterThan(
-      stepTimeoutTotal + 2 * Math.ceil(uploadBudgetMs / 60_000),
+      stepTimeoutTotal + dualUploadMinutes,
     );
   });
 

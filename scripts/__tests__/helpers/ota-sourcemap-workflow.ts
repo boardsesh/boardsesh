@@ -2,6 +2,16 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { expect } from 'vitest';
+import {
+  SOURCE_MAP_UPLOAD_ATTEMPT_TIMEOUT_MS,
+  SOURCE_MAP_UPLOAD_RETRY_DELAYS_MS,
+} from '../../mobile-upload-sourcemaps';
+
+const delays = SOURCE_MAP_UPLOAD_RETRY_DELAYS_MS;
+const uploadBudgetMs =
+  (delays.length + 1) * SOURCE_MAP_UPLOAD_ATTEMPT_TIMEOUT_MS +
+  delays.reduce<number>((total, delay) => total + delay, 0);
+export const dualUploadMinutes = 2 * Math.ceil(uploadBudgetMs / 60_000);
 
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 function readRepositoryFile(relativePath: string): string {
