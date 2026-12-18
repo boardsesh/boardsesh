@@ -106,6 +106,40 @@ describe('extractSharedLink', () => {
     expect(extractSharedLink({ webUrl, text })).toBe(webUrl);
   });
 
+  it('keeps the first supported link when Expo skips a parenthesized URL', () => {
+    const first = 'https://www.instagram.com/reel/first/';
+    const webUrl = 'https://vm.tiktok.com/second/';
+    expect(extractSharedLink({ webUrl, text: `(${first}) and ${webUrl}` })).toBe(first);
+  });
+
+  it.each([',', '、', '，', ';', '。'])('separates URLs joined by %s without a space', (separator) => {
+    const webUrl = 'https://example.com/me';
+    const link = 'https://www.instagram.com/reel/first/';
+    expect(extractSharedLink({ webUrl, text: webUrl + separator + link })).toBe(link);
+  });
+
+  it('does not pass two adjacent URLs to the TikTok prefix validator as one link', () => {
+    const first = 'https://vm.tiktok.com/first/';
+    expect(extractSharedLink({ webUrl: null, text: first + ',https://instagram.com/reel/second/' })).toBe(first);
+  });
+
+  it.each(['.', ':'])('splits at %s even if Expo inferred both URLs together', (separator) => {
+    const first = 'https://vm.tiktok.com/first/';
+    const text = first + separator + 'https://instagram.com/reel/second/';
+    expect(extractSharedLink({ webUrl: text, text })).toBe(first);
+  });
+
+  it.each(['。没问题', '—best'])('stops before adjacent caption prose %s', (suffix) => {
+    const webUrl = 'https://www.instagram.com/reel/first/';
+    expect(extractSharedLink({ webUrl, text: webUrl + suffix })).toBe(webUrl);
+  });
+
+  it('preserves commas inside caption URL query values even when Expo truncates the URL', () => {
+    const webUrl = 'https://vm.tiktok.com/first/?tags=a';
+    const link = webUrl + ',b';
+    expect(extractSharedLink({ webUrl, text: 'Watch ' + link })).toBe(link);
+  });
+
   it('also cleans a later link when Expo inferred an unrelated URL', () => {
     const webUrl = 'https://example.com/';
     const link = 'https://www.instagram.com/reel/abc/';

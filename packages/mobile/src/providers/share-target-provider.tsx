@@ -25,23 +25,21 @@ function cleanCaptionLink(token: string): string {
 }
 
 /**
- * Expo infers webUrl from Android's EXTRA_TEXT and can already have removed
- * quotes or emoji. Prefer that URL, then look for a beta link later in the
- * caption if Expo picked an unrelated URL.
+ * Expo can skip a parenthesized link or truncate a query when it infers
+ * webUrl from Android's EXTRA_TEXT. Read captions in their original order.
  */
 export function extractSharedLink(shareIntent: Pick<ShareIntent, 'webUrl' | 'text'> | null): string | null {
   const webUrl = shareIntent?.webUrl?.trim();
   const text = shareIntent?.text?.trim() ?? '';
-  if (webUrl) {
-    // iOS mirrors a structured URL into text. Punctuation inside its query
-    // or fragment can be significant, even at the end of the URL.
-    const fromCaption = text.includes(webUrl) && (text !== webUrl || !/[?#]/.test(webUrl));
-    const link = fromCaption ? cleanCaptionLink(webUrl) : webUrl;
-    if (isBetaVideoUrl(link)) {
-      return link;
-    }
+  // iOS mirrors its structured URL into text. Keep query and fragment
+  // punctuation intact, and prefer a separate URL over unrelated text.
+  if (webUrl && (!text.includes(webUrl) || (text === webUrl && /[?#]/.test(webUrl))) && isBetaVideoUrl(webUrl)) {
+    return webUrl;
   }
-  for (const [token] of text.matchAll(/https?:\/\/[^\s\p{Pe}\p{Pi}\p{Pf}>"']+/giu)) {
+
+  // Split only before another URL so query values like ?tags=a,b survive.
+  const caption = text.replace(/[.,;:!?](?=https?:\/\/)/giu, ' ');
+  for (const [token] of caption.matchAll(/https?:\/\/[^\s\p{Pe}\p{Pi}\p{Pf}>"'…。，、；：！？—–]+/giu)) {
     const link = cleanCaptionLink(token);
     if (isBetaVideoUrl(link)) {
       return link;
