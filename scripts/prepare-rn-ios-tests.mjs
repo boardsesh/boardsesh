@@ -17,46 +17,22 @@ const CONCURRENCY_GATE_DIAGNOSTICS_PROJECT_PATH =
   'LiveActivityIntentDiagnosticsConcurrencyGate/LiveActivityIntentDiagnostics.swift';
 
 const TEST_SOURCE_FILES = [
-  {
-    sourcePath: '../ios-tests/LiveActivityWidgetTests.swift',
-    projectPath: 'BoardseshTests/LiveActivityWidgetTests.swift',
-  },
-  {
-    sourcePath: '../ios-tests/BoardBleWriteFlowTests.swift',
-    projectPath: 'BoardseshTests/BoardBleWriteFlowTests.swift',
-  },
-  {
-    sourcePath: '../ios-tests/BoardBleImplicitRelightStateTests.swift',
-    projectPath: 'BoardseshTests/BoardBleImplicitRelightStateTests.swift',
-  },
-  {
-    sourcePath: '../ios-tests/BoardBleDisconnectTests.swift',
-    projectPath: 'BoardseshTests/BoardBleDisconnectTests.swift',
-  },
-  {
-    sourcePath: '../ios-tests/BoardBleServiceDiscoveryTests.swift',
-    projectPath: 'BoardseshTests/BoardBleServiceDiscoveryTests.swift',
-  },
-  {
-    sourcePath: '../ios-tests/BoardBleRelightAuthorizationTests.swift',
-    projectPath: 'BoardseshTests/BoardBleRelightAuthorizationTests.swift',
-  },
-  {
-    sourcePath: '../ios-tests/BoardBleAssociationTests.swift',
-    projectPath: 'BoardseshTests/BoardBleAssociationTests.swift',
-  },
-  {
-    sourcePath: '../ios-tests/BoardBleCentralCreationTests.swift',
-    projectPath: 'BoardseshTests/BoardBleCentralCreationTests.swift',
-  },
-  {
-    sourcePath: '../ios-tests/BoardRendererErrorClassificationTests.swift',
-    projectPath: 'BoardseshTests/BoardRendererErrorClassificationTests.swift',
-  },
-  {
-    sourcePath: '../ios-tests/WoodsBoardBleTests.swift',
-    projectPath: 'BoardseshTests/WoodsBoardBleTests.swift',
-  },
+  ...[
+    'LiveActivityWidgetTests.swift',
+    'WidgetNavigationTargetTests.swift',
+    'BoardBleWriteFlowTests.swift',
+    'BoardBleImplicitRelightStateTests.swift',
+    'BoardBleDisconnectTests.swift',
+    'BoardBleServiceDiscoveryTests.swift',
+    'BoardBleRelightAuthorizationTests.swift',
+    'BoardBleAssociationTests.swift',
+    'BoardBleCentralCreationTests.swift',
+    'BoardRendererErrorClassificationTests.swift',
+    'WoodsBoardBleTests.swift',
+  ].map((name) => ({
+    sourcePath: `../ios-tests/${name}`,
+    projectPath: `BoardseshTests/${name}`,
+  })),
   {
     sourcePath: '../modules/board-renderer/ios/BoardRendererErrorClassification.swift',
     projectPath: 'BoardseshTests/BoardRendererSources/BoardRendererErrorClassification.swift',

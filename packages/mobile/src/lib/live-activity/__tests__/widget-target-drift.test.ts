@@ -95,6 +95,7 @@ const TYPESCRIPT_COMPLETION_CLASSES = {
   bleFailure: true,
   mirrorNotCommitted: true,
   nothingDriving: true,
+  relayHolder: true,
 } as const satisfies Record<LiveActivityIntentCompletionClass, true>;
 
 type SwiftConditionalBranch = {
@@ -347,6 +348,29 @@ describe('Widget target Swift drift', () => {
     expect(darwinPost).toBeGreaterThan(bleDiagnostic);
   });
 
+  it('carries the iOS press time through the Darwin handoff and the JS event buffer', () => {
+    const intent = readFileSync(join(MODULE_IOS, 'ClimbNavigationIntent.swift'), 'utf8');
+    const bridge = readFileSync(join(MODULE_IOS, 'LiveActivityModule.swift'), 'utf8');
+    const settled = intent.indexOf('SharedLockScreenPress.settle(pressId, in: defaults, now: settledAt)');
+    const timestamp = intent.indexOf('"pressSettledAtMs": settledAt.timeIntervalSince1970 * 1000');
+    const snapshot = intent.indexOf('defaults.set(move, forKey: SharedConstants.widgetNavigateActionKey)');
+    expect(settled).toBeGreaterThanOrEqual(0);
+    expect(timestamp).toBeGreaterThan(settled);
+    expect(snapshot).toBeGreaterThan(timestamp);
+    expect(intent.indexOf('postQueueNavigateDarwinNotification()')).toBeGreaterThan(snapshot);
+    const guard = intent.indexOf('guard target.isCurrent(in: defaults) else { return }');
+    expect(guard).toBeGreaterThan(settled);
+    expect(guard).toBeLessThan(snapshot);
+    const validate = bridge.indexOf('WidgetNavigationTarget.currentQueue(for: move, in: defaults)');
+    const fallback = bridge.indexOf('SessionWebSocketManager.shared.navigateToItem(');
+    const attach = bridge.indexOf('body["pressSettledAtMs"] = move?["pressSettledAtMs"] as? Double');
+    expect(validate).toBeGreaterThanOrEqual(0);
+    expect(fallback).toBeGreaterThan(validate);
+    expect(attach).toBeGreaterThan(fallback);
+    expect(bridge).toContain('body["relayed"] = move?["relayed"] as? Bool');
+    expect(bridge.indexOf('emitOrBuffer(name: "queueNavigate", body: body)')).toBeGreaterThan(attach);
+  });
+
   // JS hears a lock-screen press only at its Darwin post, after the board
   // write. The press stamp covers that gap, so JS's timed-drive end check never
   // lets go of the board under a press on its way to the wall.
@@ -367,7 +391,7 @@ describe('Widget target Swift drift', () => {
 
     const begin = navigationSource.indexOf('SharedLockScreenPress.begin(');
     const network = navigationSource.indexOf('await WidgetNetworking.sendNavigation(');
-    const rejectedGuard = navigationSource.indexOf('guard navigationResult != .serverRejected else {');
+    const rejectedGuard = navigationSource.indexOf('guard navigationResult != .serverRejected, stillAvailable else {');
     const settleTurnedDown = navigationSource.indexOf(settleCall);
     const indexSaved = navigationSource.indexOf('SharedQueueState.saveCurrentIndex(');
     const bleWrite = navigationSource.indexOf('LiveActivityBleBridge.writeBoardForIntent(');
