@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 
 vi.mock('../../auth-interceptor', () => ({ authenticatedFetch: vi.fn() }));
 vi.mock('../../env', () => ({ BACKEND_URL: 'https://api.example.test/' }));
+vi.mock('../../native-app-identity', () => ({
+  nativeAppVariant: 'production',
+  nativeIdentity: { scheme: 'com.boardsesh.app' },
+}));
 vi.mock('expo-web-browser', () => ({ openAuthSessionAsync: vi.fn() }));
 
 const { BoardAccountError } = await import('../../aurora-credentials');
