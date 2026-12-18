@@ -17,6 +17,8 @@ interface WorkflowStep {
   if?: string;
 }
 interface WorkflowJob {
+  'runs-on': string;
+  'timeout-minutes': number;
   steps: WorkflowStep[];
   needs?: string | string[];
   environment?: string;
@@ -24,6 +26,7 @@ interface WorkflowJob {
   strategy?: { 'max-parallel'?: number | string };
 }
 const workflow = parse(readFileSync('.github/workflows/mobile-screenshots-ios.yml', 'utf8')) as {
+  on: { workflow_dispatch: { inputs: Record<string, { default: unknown }> } };
   jobs: Record<string, WorkflowJob>;
   concurrency: { group: string };
 };
@@ -53,6 +56,7 @@ function compute(overrides: NodeJS.ProcessEnv = {}) {
       ...process.env,
       CPP_TARGET: 'all',
       CPP_ACTION: 'capture',
+      CPP_IPAD_XLARGE: 'false',
       CPP_APPROVED_VERSIONS: '',
       CPP_KEYWORD_IDS: '',
       DEVICE_SELECTION: 'common',
@@ -156,6 +160,28 @@ describe('CPP workflow isolation and matrix', () => {
       ...overrides,
     });
     expect(result.status).not.toBe(0);
+  });
+  it('limits paid capture capacity to explicit main dispatches for iPads', () => {
+    expect(compute({ CPP_IPAD_XLARGE: 'true', GITHUB_REF: 'refs/heads/MAIN' }).status).not.toBe(0);
+    expect(compute({ CPP_IPAD_XLARGE: 'true' }).status).toBe(0);
+    expect(workflow.on.workflow_dispatch.inputs.cpp_ipad_xlarge.default).toBe(false);
+    const capture = workflow.jobs['cpp-capture'];
+    expect(capture['timeout-minutes']).toBe(90);
+    const runner = (slug: string, enabled: boolean, ref = 'refs/heads/main', event = 'workflow_dispatch') =>
+      runInNewContext(capture['runs-on'].slice(3, -2), {
+        matrix: { device: { slug } },
+        github: { ref, event_name: event },
+        inputs: { cpp_ipad_xlarge: enabled },
+        startsWith: (name: string, prefix: string) => name.startsWith(prefix),
+      });
+    for (const slug of ['ipad-pro-11-inch-m5', 'ipad-pro-13-inch-m5']) {
+      expect(runner(slug, false)).toBe('xcode-27');
+      expect(runner(slug, true)).toBe('xcode-27-xlarge');
+      expect(runner(slug, true, 'refs/heads/feature')).toBe('xcode-27');
+      expect(runner(slug, true, 'refs/heads/main', 'workflow_run')).toBe('xcode-27');
+    }
+    expect(runner('iphone-16-pro-max', true)).toBe('xcode-27');
+    expect(runner('iphone-16-pro', true)).toBe('xcode-27');
   });
   it('serializes only CPP record shards sharing an owned session and preserves eight parallel replay shards', () => {
     expect(workflow.jobs['cpp-capture'].strategy?.['max-parallel']).toBe(
