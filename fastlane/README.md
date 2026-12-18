@@ -680,8 +680,16 @@ For Apple Search Results videos, follow the [Mac setup and account requirements]
 Run from the repository root with a screenshot dev client built from the release
 source. The recorder uses live accounts by default. Run crew recordings serially.
 Check the recording credentials and the [retained physical footage](../docs/marketing/live-activity-creative-captures.md#retain-and-reuse-physical-video)
-before starting Kilter or Tension. Use `--backend local` for seeded previews
-when live accounts are unavailable. Keep those previews separate from store assets.
+before starting Kilter or Tension. The commands below use the live demo accounts.
+
+For a partial rehearsal, `--backend local` uses seeded data. The default seed
+lacks a Spray wall, so the recorder skips the Spray shots in the Kilter and
+Spray videos. A complete local rehearsal needs a separate demo with a real
+wall photo, traced holds, climbs and local board snapshots. For the two-phone
+crew shot, verify the QR code and the joining climber's avatar on screen.
+If the recorder cannot measure a required control in the native menu, stop
+and check the capture flow. Keep layout checks enabled and seeded previews
+separate from store assets.
 
 ```bash
 kind=kilter
