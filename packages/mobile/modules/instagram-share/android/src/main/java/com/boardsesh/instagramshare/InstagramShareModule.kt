@@ -55,7 +55,7 @@ class InstagramShareModule : Module() {
         appId: String, imageUri: String, sticker: Boolean, videoUri: String?, caption: String? = null
     ) {
         val image = contentUri(localFile(imageUri, 10L * 1024 * 1024))
-        val video = videoUri?.let { contentUri(localFile(it, 50L * 1024 * 1024)) }
+        val video = videoUri?.let { contentUri(localFile(it)) }
         val intent = if (video != null) {
             require(sticker) { "Reels require a sticker" }
             Intent(REEL).apply {
@@ -100,7 +100,7 @@ class InstagramShareModule : Module() {
         activity.startActivity(intent)
     }
 
-    private fun localFile(rawUri: String, maxBytes: Long): File {
+    private fun localFile(rawUri: String, maxBytes: Long = Long.MAX_VALUE): File {
         val uri = Uri.parse(rawUri)
         require(uri.scheme == "file") { "Expected a local file" }
         val file = File(requireNotNull(uri.path)).canonicalFile

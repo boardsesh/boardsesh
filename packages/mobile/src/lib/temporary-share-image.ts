@@ -6,7 +6,6 @@ import { isAuthCredentialGenerationCurrent, subscribeAuthCredentialGenerationCha
 
 const PNG_PREFIX = 'data:image/png;base64,';
 const MAX_CARD_DATA_URL_LENGTH = 4 * 1024 * 1024;
-const MAX_CLIP_BYTES = 50 * 1024 * 1024;
 const ANDROID_SHARE_GRACE_MS = 60_000;
 const STALE_SHARE_MS = 24 * 60 * 60 * 1000;
 const CARD_CACHE = 'boardsesh-session-cards';
@@ -93,7 +92,7 @@ export function stagePickedClip(uri: string, generation: number) {
     file.moveSync(new File(directory, filename));
     // Picker metadata can describe the original asset, not the exported clip.
     const size = file.size;
-    if (!(size >= 1 && size <= MAX_CLIP_BYTES)) {
+    if (!Number.isFinite(size) || size <= 0) {
       removeTemporaryFile(file);
       return undefined;
     }

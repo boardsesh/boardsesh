@@ -50,7 +50,8 @@ public class InstagramShareModule: Module {
         }
         let video: Data?
         if let videoUri {
-            guard sticker, let clip = Self.readAsset(videoUri, maxBytes: 50 * 1024 * 1024) else {
+            // Map the local video so reading a large Reel doesn't require a full heap copy.
+            guard sticker, let clip = Self.readAsset(videoUri, options: .alwaysMapped) else {
                 promise.reject("ERR_VIDEO", "Cannot read local Reel video")
                 return
             }
@@ -63,7 +64,9 @@ public class InstagramShareModule: Module {
         }
     }
 
-    private static func readAsset(_ uri: String, maxBytes: Int) -> Data? {
+    private static func readAsset(
+        _ uri: String, maxBytes: Int = .max, options: Data.ReadingOptions = .mappedIfSafe
+    ) -> Data? {
         guard let url = URL(string: uri), url.isFileURL,
               let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else {
             return nil
@@ -73,7 +76,7 @@ public class InstagramShareModule: Module {
               let properties = try? asset.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]),
               properties.isRegularFile == true, let size = properties.fileSize,
               size > 0, size <= maxBytes else { return nil }
-        return try? Data(contentsOf: asset, options: .mappedIfSafe)
+        return try? Data(contentsOf: asset, options: options)
     }
 
     private static func saveToPhotos(_ image: Data, promise: Promise) {
