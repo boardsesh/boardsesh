@@ -6,6 +6,7 @@ import { renderHoldsOverlay } from '../../../modules/board-renderer/src';
 import { LayeredClimbImage } from '../../components/LayeredClimbImage';
 import type { StorySprayGeometry } from '../fixtures/boards';
 import type { StoryRenderControls } from './types';
+import { storySprayOverlayKey } from './story-spray-overlay-key';
 const photos = {
   'spray-liz': require('../fixtures/spray/spray-liz.jpg'),
   'spray-cherry': require('../fixtures/spray/spray-cherry.jpg'),
@@ -61,12 +62,7 @@ export function StorySprayBoard({
   }, [geometry.photoId, onError]);
   useEffect(() => {
     let cancelled = false;
-    // A deterministic content hash namespaces this dev-only render away from the live overlay cache.
-    let hash = 2166136261;
-    for (let index = 0; index < config.length; index++) {
-      hash = Math.imul(hash ^ config.charCodeAt(index), 16777619);
-    }
-    void renderHoldsOverlay(config, `story-${geometry.photoId}-${(hash >>> 0).toString(16)}`).then((uri) => {
+    void renderHoldsOverlay(config, storySprayOverlayKey(geometry.photoId, config)).then((uri) => {
       if (!cancelled) {
         setOverlay({ frames, uri });
       }
