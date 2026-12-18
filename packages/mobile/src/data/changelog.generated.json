@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-18T05:25:12.456Z",
+  "generatedAt": "2026-12-18T06:23:59.801Z",
   "entries": [
+    {
+      "prNumber": 8842,
+      "category": "fixed",
+      "title": "On older iPhones, the active climb has a wider bar with room for its name and controls. Tabs stay readable as you scroll Home.",
+      "mergedAt": "2026-12-18T05:56:06Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8842"
+    },
     {
       "prNumber": 8841,
       "category": "fixed",
