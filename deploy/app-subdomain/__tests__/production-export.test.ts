@@ -9,6 +9,7 @@ import { parse } from 'yaml';
 const root = resolve(import.meta.dirname, '../../..');
 type Step = { name?: string; uses?: string; run?: string; with?: Record<string, string> };
 type Workflow = {
+  on: { pull_request?: { paths: string[] } };
   env: Record<string, string>;
   permissions: Record<string, string>;
   jobs: Record<string, { needs: string | string[]; if: string; steps: Step[] }>;
@@ -47,6 +48,12 @@ describe('browser export preparation', () => {
 
   it('keeps comparison opt-in, read-only and independent from publication', () => {
     const comparison = workflow('expo-web-comparison.yml');
+    expect(comparison.on.pull_request?.paths).toEqual(
+      expect.arrayContaining([
+        'scripts/lib/patch-expo-web-pwa-manifest.mjs',
+        'scripts/lib/inspect-expo-web-export.mjs',
+      ]),
+    );
     expect(comparison.permissions).toEqual({ contents: 'read' });
     expect(comparison.jobs.compare.if).toContain("vars.EXPO_WEB_COMPARE == 'true'");
     expect(comparison.jobs.compare.if).toContain('github.event.pull_request.head.repo.full_name == github.repository');

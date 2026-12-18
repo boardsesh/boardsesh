@@ -191,6 +191,13 @@ function isBackendAffecting(filePath) {
 
 function isWebAffecting(filePath) {
   return !(
+    filePath === 'scripts/deploy-timings.ts' ||
+    filePath === '.github/workflows/expo-web-comparison.yml' ||
+    filePath === 'scripts/build-expo-web-export.sh' ||
+    filePath === 'scripts/lib/prepare-expo-web-production.sh' ||
+    filePath === 'scripts/lib/verify-expo-web-production.sh' ||
+    filePath === 'scripts/lib/patch-expo-web-pwa-manifest.mjs' ||
+    filePath === 'scripts/lib/inspect-expo-web-export.mjs' ||
     filePath.startsWith('mobile/') ||
     filePath.startsWith('packages/mobile/') ||
     filePath.startsWith('packages/docs/') ||

@@ -478,24 +478,22 @@ void test('script tests alongside deploy controls still affect every target', ()
   }
 });
 
-void test('treats every input of the app.boardsesh.com export as app-affecting', () => {
-  // The export recipe and the manifest patcher it shells out to both decide what
-  // the subdomain serves, so a change to either has to fire deploy-app-web (and
-  // with it the post-deploy manifest smoke). A patcher-only PR would otherwise
-  // merge green, deploy nothing, and leave the author believing it shipped.
-  // W-24 / #4438.
-  for (const filePath of ['scripts/build-expo-web-export.sh', 'scripts/lib/patch-expo-web-pwa-manifest.mjs']) {
-    assert.deepEqual(classifyChangedFiles([filePath]), {
-      web: true,
-      backend: false,
-      app: true,
-      ota: false,
-      cloudflare: false,
-      staticAssets: false,
-      docs: false,
-    });
+void test('limits Expo exports to the browser app and excludes comparison and reporting tools', () => {
+  const webPage = 'packages/web/app/page.tsx';
+  for (const path of ['scripts/deploy-timings.ts', '.github/workflows/expo-web-comparison.yml']) {
+    assert.deepEqual(classifyChangedFiles([path]), classifyChangedFiles([]));
+    assert.deepEqual(classifyChangedFiles([path, webPage]), classifyChangedFiles([webPage]));
   }
-
+  for (const path of [
+    'scripts/build-expo-web-export.sh',
+    'scripts/lib/patch-expo-web-pwa-manifest.mjs',
+    'scripts/lib/inspect-expo-web-export.mjs',
+    'scripts/lib/prepare-expo-web-production.sh',
+    'scripts/lib/verify-expo-web-production.sh',
+  ]) {
+    assert.deepEqual(classifyChangedFiles([path]), { ...classifyChangedFiles([]), app: true });
+    assert.equal(classifyChangedFiles([path, 'packages/web/app/page.tsx']).web, true);
+  }
   for (const filePath of ['pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json']) {
     assert.deepEqual(classifyChangedFiles([filePath]), {
       web: true,

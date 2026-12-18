@@ -27,6 +27,15 @@ describe('production deployment timing', () => {
     });
     expect(result?.timings[0]).toMatchObject({ queue: 2, duration: 175, finish: 180 });
   });
+  it('includes a failed follow-up only in the workflow duration', () => {
+    const result = measureRelease(run, [
+      job('deploy-app-web', 180),
+      { ...job('push-promoted-changelog', 260), conclusion: 'failure' },
+      { ...job('notify-failure', 265), conclusion: 'skipped' },
+      { ...job('unfinished', 300), completed_at: null, conclusion: null },
+    ]);
+    expect(result).toMatchObject({ seconds: 180, lastJobSeconds: 260 });
+  });
   it('does not count failed, held or build-only runs', () => {
     expect(measureRelease({ ...run, conclusion: 'failure' }, [job('deploy-app-web', 100)])).toBeNull();
     expect(

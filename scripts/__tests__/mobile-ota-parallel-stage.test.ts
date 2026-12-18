@@ -1,7 +1,7 @@
 /// <reference types="node" />
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -51,6 +51,57 @@ describe('isolated OTA staging', () => {
     const result = spawnSync('bash', ['-c', step.run], { env: { ...process.env, IOS_ID: ios, ANDROID_ID: android } });
     expect(result.status).toBe(status);
   });
+
+  it.each(['ios', 'android', 'missing digest', null])(
+    'checks both original digests before extraction (%s)',
+    (fault) => {
+      const directory = mkdtempSync(join(tmpdir(), 'ota-transfer-'));
+      try {
+        const pack = publish.steps.find((step: { id?: string }) => step.id === 'pack');
+        const verify = assemble.steps.find(
+          (step: { name?: string }) => step.name === 'Verify platform archives before extracting',
+        );
+        const digests: Record<string, string> = {};
+        for (const platform of ['ios', 'android']) {
+          const runner = join(directory, platform);
+          const output = join(runner, 'outputs');
+          for (const path of ['ota-stage', 'packages/mobile/dist', 'packages/mobile/src/data']) {
+            mkdirSync(join(runner, path), { recursive: true });
+          }
+          writeFileSync(join(runner, 'packages/mobile/dist/bundle.js'), platform);
+          writeFileSync(join(runner, 'packages/mobile/src/data/changelog.generated.json'), '{}');
+          writeFileSync(join(runner, 'CHANGELOG.md'), 'Release');
+          const packed = spawnSync('bash', ['-c', pack.run], {
+            cwd: runner,
+            encoding: 'utf8',
+            env: { ...process.env, INPUT_PLATFORM: platform, RUNNER_TEMP: runner, GITHUB_OUTPUT: output },
+          });
+          expect(packed.status, packed.stderr).toBe(0);
+          const [key, digest] = readFileSync(output, 'utf8').trim().split('=');
+          expect(key).toBe(platform + '_digest');
+          expect(publish.outputs[key]).toContain('steps.pack.outputs.' + key);
+          expect(verify.env[key.toUpperCase()]).toContain('needs.publish.outputs.' + key);
+          digests[key.toUpperCase()] = digest;
+          if (fault === platform) {
+            appendFileSync(join(runner, 'export.tar'), 'changed');
+          }
+        }
+        if (fault === 'missing digest') {
+          digests.ANDROID_DIGEST = '';
+        }
+        const verified = spawnSync('bash', ['-c', verify.run], {
+          cwd: directory,
+          encoding: 'utf8',
+          env: { ...process.env, ...digests, RUNNER_TEMP: directory },
+        });
+        expect(verified.status, verified.stderr).toBe(fault ? 1 : 0);
+        expect(existsSync(join(directory, 'ota-stage/ios/bundle.js'))).toBe(!fault);
+        expect(existsSync(join(directory, 'ota-android/android/bundle.js'))).toBe(!fault);
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    },
+  );
 
   it.each([
     'ios-runtime',

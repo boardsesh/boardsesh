@@ -234,6 +234,8 @@ jobs:
       matrix:
         platform: ${{ fromJSON(inputs.stage_for_production_deploy && '["ios","android"]' || '["direct"]') }}
     outputs:
+      ios_digest: ${{ steps.pack.outputs.ios_digest }}
+      android_digest: ${{ steps.pack.outputs.android_digest }}
       ios_archive: ${{ steps.archive.outputs.ios }}
       android_archive: ${{ steps.archive.outputs.android }}
     # Only this publisher needs dispatch permission. No admin login is exposed.
@@ -241,36 +243,12 @@ jobs:
       contents: read
       actions: write
     runs-on: ubuntu-latest
-    # Direct production publishes share one lane with native republishes,
-    # backports, staged promotions and the stable tick. Staging has its own lane
-    # so it can overlap production publishes and the web/backend builds;
-    # promotion later takes the production lane.
-    #
-    # The lane sits on THIS job, not the workflow. A group held at workflow level
-    # is held by every job in the run, and on 2026-10-24 run 40105607795 published
-    # in ten minutes, then its notify job never got a runner and held the lane for
-    # 27 hours: queued publishes, native republishes and the hourly stable tick
-    # queued behind a job that was only going to post to Discord. Job timeouts
-    # never fire on a job that never starts. production-deploy-watchdog.yml's
-    # mobile-ota-production lane breaks a run parked at a gate.
-    #
-    # The staging-only jobs above (resolve-staging-runtimes,
-    # capture-staging-baselines) run outside the staging lane. That is safe:
-    # staging runs only come from production-deploy.yml's workflow_call, and
-    # that workflow is serialised by its own `production-deploy` group, so two
-    # staging runs never overlap. Both jobs only read.
-    #
-    # QUEUE, never supersede. cancel-in-progress governs only the RUNNING job —
-    # by default GitHub still cancels an existing *pending* one when a new one
-    # queues. That used to be harmless (the winner republished the latest state
-    # anyway), but the native workflows now dispatch a per-PLATFORM republish to
-    # un-strand a binary they just uploaded, and those don't cover for each other:
-    # an iOS republish running + an Android republish pending + any push to main
-    # would drop the Android one, leaving Android installs frozen on their embedded
-    # bundle until the next Android native build. Manual republishes keep their
-    # places in a long queue instead of coalescing.
-    # Never silently dropping a republish is the whole point. Must stay in
-    # lockstep with mobile-ota-backport.yml, which shares this group.
+    # Only this job holds a publish lane. A stalled notification once held
+    # the production lane for 27 hours. Direct publishes share it with native
+    # republishes, backports and stable promotion. Keep queue: max in sync
+    # with mobile-ota-backport.yml so a new push cannot evict a pending
+    # platform republish. The parent serializes staging runs, so its two
+    # platforms can stage independently while production remains available.
     concurrency:
       group: ${{ inputs.stage_for_production_deploy && format('mobile-ota-staging-{0}', matrix.platform) || 'mobile-ota-production' }}
       cancel-in-progress: false
@@ -785,17 +763,22 @@ jobs:
         run: vp run mobile:upload-sourcemaps -- --platform android
 
       - name: Save the platform export and its frozen inputs
+        id: pack
         if: inputs.stage_for_production_deploy && (steps.publish_ios.outcome == 'success' || steps.publish_android.outcome == 'success')
         run: |
+          set -euo pipefail
           cp -a packages/mobile/dist "ota-stage/$INPUT_PLATFORM"
           cp packages/mobile/src/data/changelog.generated.json CHANGELOG.md ota-stage/
           if [ -f "$RUNNER_TEMP/discord-changelog.md" ]; then cp "$RUNNER_TEMP/discord-changelog.md" ota-stage/; else : > ota-stage/discord-changelog.md; fi
+          tar -cf "$RUNNER_TEMP/export.tar" -C ota-stage .
+          digest=$(sha256sum "$RUNNER_TEMP/export.tar" | cut -d' ' -f1)
+          echo "${INPUT_PLATFORM}_digest=$digest" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         id: staged
         if: inputs.stage_for_production_deploy && (steps.publish_ios.outcome == 'success' || steps.publish_android.outcome == 'success')
         with:
           name: ota-export-${{ matrix.platform }}-${{ github.run_attempt }}
-          path: ota-stage/
+          path: ${{ runner.temp }}/export.tar
           retention-days: 7
           if-no-files-found: error
       - id: archive
@@ -1175,12 +1158,29 @@ jobs:
         with:
           artifact-ids: ${{ needs.publish.outputs.ios_archive }}
           merge-multiple: true
-          path: ota-stage
+          path: ${{ runner.temp }}/ios
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           artifact-ids: ${{ needs.publish.outputs.android_archive }}
           merge-multiple: true
-          path: ota-android
+          path: ${{ runner.temp }}/android
+      - name: Verify platform archives before extracting
+        env:
+          IOS_DIGEST: ${{ needs.publish.outputs.ios_digest }}
+          ANDROID_DIGEST: ${{ needs.publish.outputs.android_digest }}
+        run: |
+          set -euo pipefail
+          verify_archive() {
+            [[ "$1" =~ ^[a-f0-9]{64}$ ]] || exit 1
+            local actual
+            actual=$(sha256sum "$RUNNER_TEMP/$2/export.tar" | cut -d' ' -f1)
+            [[ "$actual" == "$1" ]]
+          }
+          verify_archive "$IOS_DIGEST" ios
+          verify_archive "$ANDROID_DIGEST" android
+          mkdir ota-stage ota-android
+          tar -xf "$RUNNER_TEMP/ios/export.tar" -C ota-stage
+          tar -xf "$RUNNER_TEMP/android/export.tar" -C ota-android
       - name: Require the same frozen inputs on both runners
         run: |
           set -euo pipefail

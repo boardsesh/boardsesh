@@ -554,7 +554,9 @@ artifact ID to both platform jobs. iOS and Android run on separate runners
 with independent `mobile-ota-staging-<platform>` locks and transform stores.
 The parent workflow still serializes main pushes. A failed platform leaves the
 other job running for diagnostics and blocks promotion. After both source-map
-gates pass, `assemble-stage` checks the two archives have identical runtimes,
+gates pass, `assemble-stage` checks each archive against the SHA-256 digest
+its publisher recorded before upload. Both must match before either archive
+is extracted. It then checks that the two exports have identical runtimes,
 manifest baselines and changelogs, then verifies both updates in the picker and
 uploads a single `mobile-ota-stage` artifact. Measure the time through assembly,
 including transfers, when comparing serial and parallel staging.

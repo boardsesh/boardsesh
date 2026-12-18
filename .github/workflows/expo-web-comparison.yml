@@ -17,6 +17,8 @@ on:
       - pnpm-workspace.yaml
       - scripts/build-expo-web-export.sh
       - scripts/lib/*expo-web*.sh
+      - scripts/lib/patch-expo-web-pwa-manifest.mjs
+      - scripts/lib/inspect-expo-web-export.mjs
       - .github/workflows/expo-web-comparison.yml
 
 permissions:

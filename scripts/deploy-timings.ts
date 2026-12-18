@@ -70,7 +70,12 @@ export function measureRelease(run: Run, jobs: Job[]) {
     attempt: run.run_attempt,
     services,
     seconds: Math.max(...gates.map((job) => job.finish)),
-    lastJobSeconds: Math.max(...timings.map((job) => job.finish)),
+    // A best-effort changelog push can fail after the last verified service.
+    lastJobSeconds: Math.max(
+      ...jobs.flatMap((job) =>
+        job.conclusion !== 'skipped' && job.completed_at ? [seconds(run.created_at, job.completed_at)] : [],
+      ),
+    ),
     timings,
   };
 }
