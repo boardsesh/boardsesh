@@ -267,10 +267,24 @@ Check `collectionRequests` and `collectionErrors` alongside `pressureMs`. If hea
 stays above 60% after collection, investigate retained objects. Admission stays
 closed until measured heap recovers. Without the flag, natural GC still applies.
 
+After five continuous minutes of pressure, the next 30-second report sends
+one Sentry error per process and episode with `component=public-page-load-guard`.
+The recovery log records the first measurement at or below 60%. Rejection and
+collection counts are process totals. Compare their changes on the same replica.
+
+On 17 December 2026 UTC, one web replica rejected catalogue traffic for over
+18 hours while health checks still passed. Check the affected replica's
+`pressureMs`, `active` and `admitted` alongside Railway HTTP status counts for
+`/view/`. If admission stays closed after repeated collections, retain the
+aggregate logs and deployment ID. Use the normal production replacement
+procedure for the last known good image. Confirm real climb HTML returns 200,
+the missing-climb probe returns 404 with CDN no-store, and admissions increase
+on the replacement. Watch pressure and 503 counts for 24 hours.
+
 The isolated production soak uses an already-built standalone artifact and the
 seeded local database/backend. Build the artifact with the CI Docker web context;
 do not run `vp run build` against a developer's active Next cache. Export at least
-800 real public climb paths to a JSON array, then run:
+10,000 distinct real public climb paths to a JSON array, then run:
 
 ```sh
 vp exec node packages/web/scripts/public-page-soak.mjs \
@@ -294,7 +308,12 @@ The report records source hashes, optional beta/related-section failures and
 Next's final shutdown code/duration. At least half of successful bodies must
 include available related content; heap-pressure rejections or a forced shutdown
 make the run fail. Stop the producer before judging Next's drain behavior.
-A shorter diagnostic run intentionally cannot pass.
+A shorter diagnostic run intentionally cannot pass. For local diagnosis add
+`--minutes 2 --snapshot-dir <private-ignored-directory>` to capture a drained
+post-GC heap each minute. Use a separate standalone directory away from the
+typecheck build. Include matching public board-slug URLs for burst testing.
+Snapshots may contain secrets. Keep them local, exclude them from artifacts
+and delete them after inspecting the retaining paths.
 The ordinary HTTP tests separately exercise overload, deadlines and cancellation;
 a synthetic HTTP handler alone does not prove production Next retention.
 
@@ -315,7 +334,7 @@ the 60-minute measurement. Internal PRs that change
 `.github/workflows/public-page-soak.yml` trigger it; after the workflow reaches
 the default branch, use Actions → Public page sustained load → Run workflow
 and select the ref to validate. Ordinary app PRs and schedules do not start it.
-Download `public-page-soak-<run-id>-<attempt>` for the canonical/request corpora,
+Download `public-page-soak-<run-id>-<attempt>` for the canonical corpus,
 report, runtime/fixture logs and host/container resource samples, including on
 failure. A failed or missing report leaves the sustained-load gate unmet.
 
@@ -337,6 +356,18 @@ keep `AfterContext`, work-unit stores and render/fetch state alive whenever
 another owner retained the response. A controlled test holding 100 closed
 responses retained all 100 request graphs before the change and none afterwards;
 callback order, `after()` tasks and fetch-metric cleanup were preserved.
+
+In the production Turbopack App Router renderer, the patch also replaces the
+lazy stack of the successful render's cache abort reason with a fixed string.
+The signal still aborts with the original Error type and message. Failure stacks
+are unchanged. V8's unformatted stack held the Node Immediate receiver, whose
+queue links reached other requests' async stores. A long-lived socket retaining
+one render could therefore keep many completed responses alive. In a two-minute
+local board-slug burst at 2,400 attempts/minute, the second drained snapshot
+showed 898 responses on that chain before the change and zero after it. This
+reproduces a retention mechanism locally. No production heap was captured.
+On Next upgrades run the installed-renderer retention fixture and repeat the
+soak before removing the patch or changing the runtime variant.
 
 The same patch removes a duplicate upstream-response abort listener from the
 HTTP proxy. Its common cleanup already destroys that response on downstream

@@ -132,21 +132,14 @@ jobs:
             --workdir /app/packages/db --entrypoint node boardsesh-backend:public-page-soak \
             --import tsx scripts/export-public-page-soak-paths.ts /artifacts/canonical-paths.json \
             > artifacts/public-page-soak/export.log 2>&1
-          # The driver requests RSC every third attempt. Keep a multiple-of-three
-          # cycle so only RSC requests receive Next's empty cache-buster; HTML
-          # keeps its canonical clean path. This removes an artificial307 hop.
           vp exec node --input-type=module <<'NODE'
-          import { readFileSync, writeFileSync } from 'node:fs';
+          import { readFileSync } from 'node:fs';
           const directory = 'artifacts/public-page-soak';
           const canonical = JSON.parse(readFileSync(`${directory}/canonical-paths.json`, 'utf8'));
-          if (new Set(canonical).size !== 5000 || canonical.some(path => !/^\/moonboard\/[^/?]+\/[^/?]+\/[^/?]+\/40\/view\/[^/?]+$/.test(path))) {
-            throw new Error('Expected 5,000 distinct canonical public fixture paths');
+          if (new Set(canonical).size !== 10002 || canonical.some(path => !/^\/moonboard\/[^/?]+\/[^/?]+\/[^/?]+\/40\/view\/[^/?]+$/.test(path))) {
+            throw new Error('Expected 10,002 distinct canonical public fixture paths');
           }
-          const requests = canonical.slice(0, canonical.length - canonical.length % 3)
-            .map((path, index) => index % 3 === 0 ? `${path}?_rsc=` : path);
-          if (new Set(requests).size < 800 || requests.length % 3 !== 0) throw new Error('Invalid request corpus');
-          writeFileSync(`${directory}/request-paths.json`, JSON.stringify(requests));
-          console.log(`${canonical.length} canonical paths; ${requests.length} distinct request paths`);
+          console.log(`${canonical.length} canonical paths`);
           NODE
 
       - name: Start the current backend
@@ -179,7 +172,7 @@ jobs:
             -v "$PWD/artifacts/public-page-soak:/artifacts" \
             --entrypoint node boardsesh-web:public-page-soak \
             /soak-source/packages/web/scripts/public-page-soak.mjs \
-            --standalone-dir /app/packages/web --paths-file /artifacts/request-paths.json \
+            --standalone-dir /app/packages/web --paths-file /artifacts/canonical-paths.json \
             --guard-preload /app/packages/web/scripts/public-page-load-guard-preload.cjs \
             --minutes 60 --requests-per-minute 800 --revision "$GITHUB_SHA" --output /artifacts/report.json
           (

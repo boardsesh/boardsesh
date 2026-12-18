@@ -1,5 +1,5 @@
 import { fork } from 'node:child_process';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
@@ -24,13 +24,20 @@ const maximumOutstanding = 64;
 if (!Number.isFinite(minutes) || minutes < 1 || !Number.isFinite(requestsPerMinute) || requestsPerMinute < 1) {
   throw new Error('Soak duration and rate must be positive numbers');
 }
-const paths = JSON.parse(await readFile(pathsFile, 'utf8'));
+const suppliedPaths = JSON.parse(await readFile(pathsFile, 'utf8'));
 if (
-  !Array.isArray(paths) ||
-  new Set(paths).size < 800 ||
-  paths.some((path) => typeof path !== 'string' || !path.startsWith('/') || !path.includes('/view/'))
+  !Array.isArray(suppliedPaths) ||
+  suppliedPaths.some((path) => typeof path !== 'string' || !/^\/[^/?#][^?#]*\/view\/[^/?#]+(?:\?_rsc=)?$/.test(path))
 ) {
-  throw new Error('Supply at least 800 real public climb paths; fabricated 404s do not exercise climb rendering');
+  throw new Error('Supply canonical public climb paths with only the optional ?_rsc= suffix');
+}
+const paths = [...new Set(suppliedPaths.map((path) => path.split('?')[0]))];
+if (paths.length < 10_000) {
+  throw new Error('Supply at least 10,000 distinct real public climb paths');
+}
+const snapshotRoot = option('snapshot-dir');
+if (process.argv.includes('--snapshot-dir') && (!snapshotRoot || minutes >= 60 || process.env.CI)) {
+  throw new Error('Pass --snapshot-dir <private local folder> only for short diagnostic runs outside CI');
 }
 
 // Refuse production data even when the caller accidentally inherits a live shell.
@@ -63,6 +70,9 @@ if (new URL(process.env.BACKEND_INTERNAL_URL).pathname !== '/graphql') {
   throw new Error('BACKEND_INTERNAL_URL must include the /graphql endpoint path');
 }
 
+// Heap snapshots contain process secrets. Never put them in a CI report or
+// reuse another run's files. mkdtemp creates a new mode-0700 subdirectory.
+const snapshotDirectory = snapshotRoot ? await mkdtemp(resolve(snapshotRoot, 'soak-')) : undefined;
 const reservation = createServer();
 await new Promise((resolveListen, reject) => {
   reservation.once('error', reject);
@@ -166,10 +176,13 @@ function takeSample(forceGc) {
       return;
     }
     const requestId = ++sampleSequence;
+    const snapshotPath =
+      forceGc && snapshotDirectory ? resolve(snapshotDirectory, `sample-${requestId}.heapsnapshot`) : undefined;
+    const timeoutMs = snapshotPath ? 120_000 : 5_000;
     const timeout = setTimeout(() => {
       server.removeListener('message', onSample);
-      reject(new Error('Standalone did not return a heap sample within five seconds'));
-    }, 5_000);
+      reject(new Error(`Standalone did not return a heap sample within ${timeoutMs} ms`));
+    }, timeoutMs);
     function onSample(message) {
       if (message?.type !== 'public-page-soak-sample' || message.requestId !== requestId) {
         return;
@@ -179,7 +192,7 @@ function takeSample(forceGc) {
       resolveSample(message);
     }
     server.on('message', onSample);
-    server.send({ type: 'public-page-soak-sample', forceGc, requestId }, (error) => {
+    server.send({ type: 'public-page-soak-sample', forceGc, requestId, snapshotPath }, (error) => {
       if (!error) {
         return;
       }
@@ -242,15 +255,17 @@ try {
   );
   let collectedRetentionBaseline = false;
   sampler = setInterval(async () => {
-    if (sampling) {
+    // Leave the last sample to the final drain, even if the timer fires a
+    // fraction of a second early and would otherwise write another snapshot.
+    if (sampling || performance.now() >= endAt - 1_000) {
       return;
     }
     sampling = true;
     try {
-      const forceGc = !collectedRetentionBaseline && performance.now() - startedAt >= 29.5 * 60_000;
+      const forceGc =
+        Boolean(snapshotDirectory) || (!collectedRetentionBaseline && performance.now() - startedAt >= 29.5 * 60_000);
       if (forceGc) {
         producerPaused = true;
-        await Promise.allSettled(outstanding);
       }
       const sample = forceGc ? await takeQuiescentSample() : await takeSample(false);
       if (forceGc) {
@@ -288,7 +303,7 @@ try {
     }
     const path = paths[attempted % paths.length];
     const sequence = attempted++;
-    const pending = fetch(`${origin}${path}`, {
+    const pending = fetch(`${origin}${path}${sequence % 3 === 0 ? '?_rsc=' : ''}`, {
       signal: AbortSignal.timeout(15_000),
       headers:
         sequence % 3 === 0
@@ -338,9 +353,11 @@ try {
   const finalWindow = samples.filter((sample) => sample.forcedGc && sample.timestamp >= Date.now() - 31 * 60_000);
   const retainedGrowthBytes =
     finalWindow.length > 1 ? finalWindow.at(-1).heapUsedBytes - finalWindow[0].heapUsedBytes : null;
+  const distinctAttemptedPaths = Math.min(attempted, paths.length);
   const passed =
     !fatal &&
     minutes >= 60 &&
+    distinctAttemptedPaths >= 10_000 &&
     finalWindow.length >= 2 &&
     finalWindow.every((sample) => sample.guard?.active === 0) &&
     retainedGrowthBytes <= 64 * 1024 * 1024 &&
@@ -358,7 +375,8 @@ try {
     passed,
     minutes,
     requestsPerMinute,
-    distinctPaths: new Set(paths).size,
+    distinctPaths: paths.length,
+    distinctAttemptedPaths,
     evidence,
     targetRequests: minutes * requestsPerMinute,
     achievedRateFraction: attempted / (minutes * requestsPerMinute),

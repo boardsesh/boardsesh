@@ -85,3 +85,12 @@ describe.each(templates)('installed template %s', (template) => {
     expect(report().throwing.remainingCloseListeners).toBe(0);
   });
 });
+
+it('releases request stores while React keeps successful render signals alive', async () => {
+  const { stdout } = await execute(
+    process.execPath,
+    ['--expose-gc', fileURLToPath(new URL('./fixtures/next-render-retention.cjs', import.meta.url))],
+    { env: { ...process.env, NODE_OPTIONS: '', NODE_ENV: 'production' }, timeout: 10_000 },
+  );
+  expect(stdout.trim()).toBe('0');
+}, 15_000);

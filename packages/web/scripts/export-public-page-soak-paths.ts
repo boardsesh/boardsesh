@@ -6,6 +6,9 @@ import { boardClimbAliases, boardClimbs, boardClimbStats } from '@boardsesh/db/s
 import { getDefaultRenderBoard } from '@boardsesh/board-config/resolve-render-board';
 import { tryBuildReadableClimbViewPath } from '@boardsesh/play-view/readable-url-utils';
 
+// One in three requests uses RSC. Keep that assignment stable across cycles.
+const corpusSize = 10_002;
+
 async function main() {
   const output = process.argv[2];
   if (!output) {
@@ -63,7 +66,7 @@ async function main() {
             ),
           )
           .orderBy(asc(boardClimbs.uuid))
-          .limit(10_000);
+          .limit(corpusSize * 2);
       },
       { isolationLevel: 'repeatable read', accessMode: 'read only' },
     );
@@ -84,12 +87,12 @@ async function main() {
       if (path) {
         paths.add(path);
       }
-      if (paths.size === 5_000) {
+      if (paths.size === corpusSize) {
         break;
       }
     }
-    if (paths.size < 5_000) {
-      throw new Error(`Expected 5,000 public fixture paths, found ${paths.size}`);
+    if (paths.size < corpusSize) {
+      throw new Error(`Expected ${corpusSize} public fixture paths, found ${paths.size}`);
     }
     await writeFile(output, JSON.stringify([...paths]));
     console.info(`Exported ${paths.size} distinct canonical MoonBoard fixture paths`);

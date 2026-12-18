@@ -7,6 +7,7 @@ const INSTALLED = Symbol.for('boardsesh.public-page-load-guard');
 const DEFAULT_MAX_CONCURRENCY = 16;
 const DEFAULT_TIMEOUT_MS = 10_000;
 const REPORT_INTERVAL_MS = 30_000;
+const PRESSURE_ALERT_MS = 5 * 60_000;
 
 function positiveInteger(raw, fallback, maximum) {
   if (!/^\d+$/.test(String(raw ?? ''))) {
@@ -126,6 +127,9 @@ function createPublicPageLoadGuard(options = {}) {
   let collecting = false;
   let pressure = false;
   let pressureSince = null;
+  let pressureReporter;
+  let alerted = false;
+  let recovery = null;
   let lastActivity = 0;
   const loopDelay = monitorEventLoopDelay({ resolution: 20 });
   loopDelay.enable();
@@ -137,10 +141,36 @@ function createPublicPageLoadGuard(options = {}) {
       pressure = true;
       pressureSince = now();
     } else if (pressure && fraction <= 0.6) {
+      if (alerted) {
+        // A request can observe recovery and a new episode between reports.
+        // Keep only the aggregate and notify outside the request context.
+        recovery = pressureMetrics(heap);
+        alerted = false;
+      }
       pressure = false;
       pressureSince = null;
     }
     return heap;
+  }
+
+  function pressureMetrics(heap) {
+    return {
+      heapUsedBytes: heap.used,
+      heapLimitBytes: heap.limit,
+      pressureMs: now() - pressureSince,
+      pressureRejected: counters.pressureRejected,
+      collectionRequests: counters.collectionRequests,
+      collectionErrors: counters.collectionErrors,
+    };
+  }
+
+  function notifyPressure(event, metrics) {
+    try {
+      pressureReporter(event, metrics);
+    } catch {
+      // Telemetry must never take down the server while it is already overloaded.
+      console.warn('[PublicPageLoadGuard] Failed to report pressure event', event);
+    }
   }
 
   // Refusing renders also removes the allocations that normally drive major GC.
@@ -161,6 +191,14 @@ function createPublicPageLoadGuard(options = {}) {
 
   function report() {
     const heap = pressureState();
+    if (recovery) {
+      notifyPressure('recovered', recovery);
+      recovery = null;
+    }
+    if (pressureReporter && pressure && !alerted && now() - pressureSince >= PRESSURE_ALERT_MS) {
+      alerted = true;
+      notifyPressure('sustained', pressureMetrics(heap));
+    }
     if (
       pressure &&
       typeof collect === 'function' &&
@@ -257,6 +295,9 @@ function createPublicPageLoadGuard(options = {}) {
   return {
     wrap,
     report,
+    setPressureReporter(reporter) {
+      pressureReporter = reporter;
+    },
     getStats: () => ({ ...counters, pressure }),
     close: () => {
       if (reporter) {

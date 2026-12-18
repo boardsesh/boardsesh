@@ -34,6 +34,8 @@ export async function register() {
 
     // Sentry first, so the throw below is reported rather than only printed.
     await import('./sentry.server.config');
+    const { installCataloguePressureAlerts } = await import('./app/lib/observability/catalogue-pressure.server');
+    installCataloguePressureAlerts();
 
     if (webDatabaseRefusal) {
       // Same reasoning as the origin check below: a process left running would
