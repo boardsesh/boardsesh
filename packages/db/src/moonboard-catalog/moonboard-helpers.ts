@@ -66,6 +66,20 @@ export function moonBoardGradeToDifficultyId(grade: string): number | undefined 
   return MOONBOARD_GRADE_TO_DIFFICULTY[normalizedGrade as keyof typeof MOONBOARD_GRADE_TO_DIFFICULTY];
 }
 
+/**
+ * MoonBoard's community star rating as a `quality_average`, or null when the
+ * problem is unrated. MoonBoard writes `0` for "nobody has rated this yet";
+ * storing that sentinel renders as 0 stars and drags every average it joins
+ * (migration 0151 had to clean it once, issue #4617). Anything outside the
+ * 1-5 star scale, or not a finite number, is treated as unrated too.
+ */
+export function moonBoardRatingToQuality(userRating: number | null | undefined): number | null {
+  if (typeof userRating !== 'number' || !Number.isFinite(userRating)) {
+    return null;
+  }
+  return userRating >= 1 && userRating <= 5 ? userRating : null;
+}
+
 /** Record a non-empty source grade that the shared MoonBoard map cannot resolve. */
 export function recordUnmappedMoonBoardGrade(
   counts: Map<string, number>,

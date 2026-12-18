@@ -4,6 +4,7 @@ import {
   MOONBOARD_UUID_NAMESPACE,
   HOLD_STATE_CODES,
   moonBoardGradeToDifficultyId,
+  moonBoardRatingToQuality,
 } from './moonboard-helpers.js';
 import { fingerprintFromHolds, methodDescription } from './moonboard-2024-helpers.js';
 import { moonBoardMethodToCharacteristic } from '@boardsesh/shared-schema/characteristics';
@@ -90,7 +91,7 @@ export type MappedCatalogClimbStats = {
   sourceGrade: string;
   isBenchmark: boolean;
   ascensionistCount: number;
-  // null when userRating is 0/absent — 0 isn't on the 1-5 quality scale.
+  // null when userRating is 0/absent/off the 1-5 scale (moonBoardRatingToQuality).
   qualityAverage: number | null;
 };
 
@@ -522,7 +523,6 @@ export function mapCatalogProblemStructural(
 
 /** Map a single graded configuration into its per-angle stats payload. */
 export function mapCatalogConfigStats(config: MoonBoardCatalogConfiguration, angle: number): MappedCatalogClimbStats {
-  const rating = config.userRating ?? 0;
   const difficultyId = moonBoardGradeToDifficultyId(config.grade);
   // Prefer the community's own userGrade over the setter's grade for
   // userDifficultyId, falling back to the setter grade when userGrade is
@@ -535,7 +535,7 @@ export function mapCatalogConfigStats(config: MoonBoardCatalogConfiguration, ang
     sourceGrade: config.grade ?? '',
     isBenchmark: Boolean(config.isBenchmark),
     ascensionistCount: config.repeats ?? 0,
-    qualityAverage: rating > 0 ? rating : null,
+    qualityAverage: moonBoardRatingToQuality(config.userRating),
   };
 }
 
