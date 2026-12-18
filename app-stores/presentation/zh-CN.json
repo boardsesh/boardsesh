@@ -75,9 +75,17 @@
     "headline": "多种训练板，一个应用",
     "description": "各块训练板，共用一份攀爬记录。"
   },
-  "storeCrew": {
-    "headline": "你的岩友，\n一个队列。",
-    "description": "一起添加线路，每个人都能选择下一条。"
+  "storePresence": {
+    "headline": "现在亮的是哪条线？",
+    "description": "看看是谁亮了这条线，再回顾之前亮过的线路。"
+  },
+  "storeProjects": {
+    "headline": "收藏你的目标线路",
+    "description": "把想爬的线路存进线路清单，下次接着爬。"
+  },
+  "storeWorkout": {
+    "headline": "为本次攀爬安排训练",
+    "description": "选好目标难度，练金字塔或 4×4。"
   },
   "storeSpray": {
     "headline": "你的 Spraywall，\n也能用。",

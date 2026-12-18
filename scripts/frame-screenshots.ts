@@ -406,14 +406,18 @@ export async function frameShowcaseComposition(
 ): Promise<Buffer> {
   const boardLabels = validateScreenshotBoardLabels(options.boardLabels, layout, sources.length);
   const boards = layout === 'store-boards';
-  const boardCount = 3;
-  if (sources.length !== (boards ? boardCount : 1)) {
+  const presence = layout === 'store-presence';
+  const expectedCount = presence ? 2 : 1;
+  if (sources.length !== (boards ? 3 : expectedCount)) {
     throw new Error(`Invalid showcase source count for ${layout}`);
   }
   const sourceSizes = sources.map(readPngDimensions);
   const sourceSize = sourceSizes[0];
   if (sourceSizes.some((size) => size.width !== sourceSize.width || size.height !== sourceSize.height)) {
     throw new Error('Showcase sources must come from the same capture device');
+  }
+  if (presence && sourceSize.width >= sourceSize.height) {
+    throw new Error('Live board presence requires portrait captures');
   }
   if (options.outputCanvas && layout !== 'store-live-activity') {
     throw new Error('Separate output canvases are only supported for native Live Activity card fixtures');
@@ -441,7 +445,7 @@ export async function frameShowcaseComposition(
     : (options.outputCanvas ?? sourceSize);
   const wide = width > height;
   const tablet = wide && !options.placement;
-  const light = layout === 'store-wall' || layout === 'store-spray' || layout === 'wall-column';
+  const light = presence || layout === 'store-wall' || layout === 'store-spray' || layout === 'wall-column';
   const base = light ? materialSurfaces.light : materialSurfaces.dark;
   // Same violet ground as the showcase stage; UI pixels retain their native appearance.
   const colors = {
@@ -544,18 +548,19 @@ export async function frameShowcaseComposition(
         top: labelTop,
       });
     }
-  } else if (!wide && (layout === 'store-queue' || layout === 'store-wall')) {
-    // These details are lifted from the same full native capture shown below.
-    // Queue: first two rows and their contributor avatars. Wall: the current-climb
-    // card in the expanded wall sheet (the presenting header is empty in this story).
-    const crop = layout === 'store-queue' ? { top: 0.195, height: 0.34 } : { top: 0.26, height: 0.125 };
+  } else if (!wide && (presence || layout === 'store-queue' || layout === 'store-wall')) {
+    // Both 3× phones have the same header at y186–317. Leave 30px padding above and below.
+    const wallCrop = presence
+      ? { top: 156 / sourceSize.height, height: 192 / sourceSize.height }
+      : { top: 0.26, height: 0.125 };
+    const crop = layout === 'store-queue' ? { top: 0.195, height: 0.34 } : wallCrop;
     const detailWidth = region.width;
     const detailHeight = detailWidth * aspect * crop.height;
     const screenTop = region.top + detailHeight + height * 0.025;
     const screenWidth = Math.min(region.width, (region.top + region.height - screenTop) / aspect);
     panels.push(
       { raw: sources[0], left: region.left, top: region.top, width: detailWidth, crop },
-      { raw: sources[0], left: (width - screenWidth) / 2, top: screenTop, width: screenWidth },
+      { raw: sources[1] ?? sources[0], left: (width - screenWidth) / 2, top: screenTop, width: screenWidth },
     );
   } else if (tablet && layout === 'wall-column') {
     const panelWidth = Math.min(region.width * 0.82, region.height / aspect);
@@ -577,33 +582,20 @@ export async function frameShowcaseComposition(
         },
       },
     );
-  } else if (layout === 'store-live-activity') {
-    if (aspect > 1) {
-      // Preserve the entire native Lock Screen, including clock, wallpaper and
-      // controls. The panel adds only an exterior border; no fake camera UI.
-      const panelWidth = Math.min(region.width, region.height / aspect);
-      const panelHeight = panelWidth * aspect;
-      panels.push({
-        raw: sources[0],
-        left: region.left + (region.width - panelWidth) / 2,
-        top: region.top + (region.height - panelHeight) / 2,
-        width: panelWidth,
-      });
-    } else {
-      // A reviewed native card, already cropped on the physical device. Its
-      // dimensions identify the source card, not this App Store canvas or a phone.
-      const cardWidth = Math.floor(Math.min(region.width, region.height / aspect));
-      const card = await sharp(sources[0]).resize(cardWidth).png().toBuffer({ resolveWithObject: true });
-      foreground.push({
-        input: card.data,
-        left: Math.round(region.left + (region.width - card.info.width) / 2),
-        top: Math.round(
-          wide
-            ? region.top + (region.height - card.info.height) / 2
-            : Math.min(copyTop + copyHeight + height * 0.1, height - margin - card.info.height),
-        ),
-      });
-    }
+  } else if (layout === 'store-live-activity' && aspect <= 1) {
+    // A reviewed native card, already cropped on the physical device. Its
+    // dimensions identify the source card, not this App Store canvas or a phone.
+    const cardWidth = Math.floor(Math.min(region.width, region.height / aspect));
+    const card = await sharp(sources[0]).resize(cardWidth).png().toBuffer({ resolveWithObject: true });
+    foreground.push({
+      input: card.data,
+      left: Math.round(region.left + (region.width - card.info.width) / 2),
+      top: Math.round(
+        wide
+          ? region.top + (region.height - card.info.height) / 2
+          : Math.min(copyTop + copyHeight + height * 0.1, height - margin - card.info.height),
+      ),
+    });
   } else if (layout === 'store-island') {
     // Keep the actual native silhouette and contents; omit wallpaper and the
     // decorative screenshot border. Center the Island on the complete canvas.
@@ -617,6 +609,7 @@ export async function frameShowcaseComposition(
       top: Math.round(Math.max(copyTop + copyHeight + height * 0.085, (height - island.info.height) / 2)),
     });
   } else {
+    // Include the entire screen, including the clock and controls on portrait Lock Screens.
     const panelWidth = Math.min(region.width, region.height / aspect);
     const panelHeight = panelWidth * aspect;
     panels.push({
@@ -638,12 +631,7 @@ export async function frameShowcaseComposition(
   });
 }
 
-/**
- * The landscape (iPad) arrangement: copy in a left column, capture(s) filling the
- * right. Portrait keeps its own geometry in `frameComposition` — the two must not
- * be merged, because every phone frame in the published baseline depends on the
- * portrait arithmetic staying exactly as it is.
- */
+// Keep iPad's left-column layout separate from the portrait baseline geometry.
 async function frameLandscape(
   sources: readonly Buffer[],
   caption: ScreenshotCaption,

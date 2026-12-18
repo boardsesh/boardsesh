@@ -5,7 +5,7 @@ import { View, FlatList } from 'react-native';
 import type { BottomSheetModal } from '../sheet-presentation';
 import type { BoardPresenceClimb, Climb } from '@boardsesh/shared-schema';
 import { getGradeColor, DEFAULT_GRADE_COLOR } from '@boardsesh/board-constants/grade-colors';
-import { useStoryBoardFixture } from '../../dev/stories/story-board-fixture';
+import { useStoryBoardFixture, useStoryWallPresence } from '../../dev/stories/story-board-fixture';
 import { useStoryBoardRenderStyle } from '../../dev/fixtures/board-render-style';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useVisibleArtReadiness } from '../../dev/stories/use-visible-art-readiness';
@@ -54,21 +54,7 @@ const Thumbnail = memo(function Thumbnail({
 });
 export function WallStatusScene({ onReady, onError }: StoryRenderControls) {
   const { board: STORY_BOARD, climbs, label } = useStoryBoardFixture();
-  const presence = useMemo(
-    () =>
-      climbs.map((climb, index): BoardPresenceClimb => ({
-        climbUuid: climb.uuid,
-        name: climb.name,
-        frames: climb.frames,
-        grade: climb.difficulty,
-        angle: STORY_BOARD.angle,
-        seq: index,
-        sentAt: '2026-11-15T10:00:00Z',
-        sentByDisplayName: index ? 'Alex' : 'Sam',
-        setter: climb.setter_username,
-      })),
-    [climbs, STORY_BOARD],
-  );
+  const presence = useStoryWallPresence();
   const samples = useMemo(() => new Map(climbs.map((climb) => [climb.uuid, climb])), [climbs]);
   const sampleFor = useCallback((climb: BoardPresenceClimb) => samples.get(climb.climbUuid)!, [samples]);
   const { systemColors, brandColors } = useTheme();

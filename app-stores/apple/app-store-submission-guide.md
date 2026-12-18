@@ -45,16 +45,19 @@ for capture data.
 | --------------------- | ------------- | ----------- |
 | iPhone 16 Pro Max     | 1320 × 2868   | Portrait    |
 | iPhone 16 Pro         | 1206 × 2622   | Portrait    |
+| iPhone Duo inner      | 2853 × 2007   | Landscape   |
+| iPhone Duo outer      | 1398 × 2034   | Portrait    |
 | iPad Pro 13-inch (M5) | 2752 × 2064   | Landscape   |
 | iPad Pro 11-inch (M5) | 2420 × 1668   | Landscape   |
 
-The common matrix captures both iPhone display sizes and both iPads. The
-five app languages (`en-US`, `es`, `fr`, `de`, `it`) produce 20 capture shards and
-24 storefront sets: Spanish supplies both `es-ES` and `es-MX`, French and
-German map to `fr-FR` and `de-DE`, and Italian maps to `it`. Nine images per phone
-and six per iPad produce 180 default-listing screenshots. Italian phone slot 07
-shows `07-session-detail.png` until a reviewed Italian physical Live Activity
-fixture exists. iPad has its own six-image kiosk-first story.
+The common matrix covers iPhone 16 Pro Max, iPhone 16 Pro, iPhone Duo and
+both iPads. Five app languages (`en-US`, `es`, `fr`, `de`, `it`) produce 25 capture
+shards, 30 storefront sets and 228 images. Spanish supplies both `es-ES` and
+`es-MX`. Use `--locales en-US,es,fr,de,it,zh-CN` to include Apple's `zh-Hans`
+folder for 30 shards, 35 storefront sets and 266 images. Each standard phone
+has nine images, Duo has five inner and three outer images, and each iPad has six.
+Italian and Simplified Chinese use the native session recap in phone slot 07
+until reviewed physical Live Activity fixtures exist for those languages.
 Use the actual PNG dimensions and the repository's dimension gate to verify
 slot assignment. [Apple screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications)
 
@@ -62,8 +65,8 @@ slot assignment. [Apple screenshot specifications](https://developer.apple.com/h
 
 The new story leads with Kilter, a spray wall and MoonBoard together, then a
 dedicated spray-wall scene on a light background, additional supported boards,
-the shared queue, wall status, logbook, workouts,
-Dynamic Island and climb search. Its full output map is in
+live board presence, a project playlist, Profile, session workouts,
+Lock Screen controls and climb search. Its full output map is in
 [App Store metadata](app-store-metadata.md#screenshots).
 
 Capture the default campaign from its dedicated sanitized replay fixture:
@@ -78,16 +81,16 @@ recorded board types before capture. Do not substitute another board or bypass
 the check. The spray photo is a permitted real wall image bundled for replay.
 
 Native sources are retained under `app-stores/apple/raw-screenshots/`; the nine
-composed iPhone images are under `app-stores/apple/screenshots/`. iPads retain
-six images. Review the entire locale/device matrix before upload. Diagnostic
+composed standard iPhone images are under `app-stores/apple/screenshots/`.
+Duo retains eight images and iPads retain six. Review the entire locale/device matrix before upload. Diagnostic
 record/live runs retain the old capture recipe and cannot publish a store set.
 
 ### Review before uploading
 
 1. Inspect each contact sheet at store thumbnail size; confirm board labels and readable copy.
 2. Inspect full-size images for missing holds, loading states and obscured controls.
-3. Check Spanish, French and German text, including the captured native UI.
-4. Verify the shared queue, distinct on-wall status and real Dynamic Island controls.
+3. Check every selected language, including text inside the app.
+4. Match the Climbs capsule to the wall sheet, then check Profile and workouts.
 5. Run the complete screenshot dimension and content gates before staging an upload.
 
 Only real app captures and permitted wall photography belong in these assets;

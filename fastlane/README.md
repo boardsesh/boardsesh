@@ -475,8 +475,12 @@ version is editable and inspect the contact sheets and upload result.
 For a Profile refresh, first capture with `upload=false` and
 `publish_baseline=false`. Check `05-profile.png` on both iPads and the closed
 iPhone Duo for the one-scroll Profile with its time and board selector.
-On both standard iPhones check `05-one-logbook.png` for the standalone Logbook
-with climbs across boards. The phone campaign keeps Profile as a raw source.
+On both standard iPhones check `03-your-crew.png` for the Climbs header capsule
+and the matching climb, grade and sender in the wall sheet. Check
+`04-on-the-wall.png` for the project playlist and `05-one-logbook.png` for Profile.
+The upload filename stays fixed. The frame uses `09-profile.png`, while
+`08-logbook.png` remains in the raw capture set. Check that the workout frame
+shows pyramids and 4×4s. The target grade can fall below the smaller phone’s fold.
 See the [capture mapping](../docs/marketing/app-store-creative-assets.md#capture-prerequisite-and-campaign-order)
 before changing a story or a fixture.
 

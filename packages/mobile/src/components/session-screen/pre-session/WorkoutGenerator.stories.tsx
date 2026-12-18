@@ -40,7 +40,14 @@ const presentation: WorkoutPresentation = {
   formatGradeByDifficultyId: (grade, board) => formatGradeByDifficultyId(grade, 'v-grade', board),
 };
 const rowAssetId = (row: PreviewListRow) => (row.kind === 'climb' ? (row.preview.item.climb?.uuid ?? null) : null);
-function WorkoutGeneratorStory({ onReady, onError }: StoryRenderControls) {
+// On the closed Duo the floating Start button overlaps the first row of workout
+// choices at the top of the form. Scroll the real list to show the options.
+const DUO_OPTIONS_OFFSET = 300;
+function WorkoutGeneratorStory({
+  onReady,
+  onError,
+  focusOptions = false,
+}: StoryRenderControls & { focusOptions?: boolean }) {
   const fixture = useStoryBoardFixture();
   const { left, right } = useHorizontalSafeArea();
   const STORY_BOARD = fixture.board;
@@ -105,10 +112,16 @@ function WorkoutGeneratorStory({ onReady, onError }: StoryRenderControls) {
   const [footerHeight, setFooterHeight] = useState(SESSION_START_FAB_HEIGHT);
   const listRef = useRef<FlashListRef<PreviewListRow>>(null);
   const boardReady = useRef(false);
+  const positioned = useRef(!focusOptions);
   const expected = useRef<Set<string> | null>(null);
   const displayed = useRef(new Set<string>());
   const reportReady = useCallback(() => {
-    if (boardReady.current && expected.current && [...expected.current].every((id) => displayed.current.has(id))) {
+    if (
+      positioned.current &&
+      boardReady.current &&
+      expected.current &&
+      [...expected.current].every((id) => displayed.current.has(id))
+    ) {
       onReady();
     }
   }, [onReady]);
@@ -125,7 +138,7 @@ function WorkoutGeneratorStory({ onReady, onError }: StoryRenderControls) {
   }, [reportReady]);
   // onLoad follows the list's first committed item measurements. Read geometry
   // so a header-only viewport does not wait for unmounted preview thumbnails.
-  const onLoad = useCallback(() => {
+  const readViewport = useCallback(() => {
     const list = listRef.current;
     if (!list) {
       return;
@@ -138,6 +151,22 @@ function WorkoutGeneratorStory({ onReady, onError }: StoryRenderControls) {
     );
     reportReady();
   }, [reportReady, rows]);
+  const onLoad = useCallback(() => {
+    if (focusOptions) {
+      listRef.current?.scrollToOffset({ offset: DUO_OPTIONS_OFFSET, animated: false });
+      return;
+    }
+    readViewport();
+  }, [focusOptions, readViewport]);
+  const onScroll = useCallback<NonNullable<FlashListProps<PreviewListRow>['onScroll']>>(
+    ({ nativeEvent }) => {
+      if (!positioned.current && Math.abs(nativeEvent.contentOffset.y - DUO_OPTIONS_OFFSET) < 1) {
+        positioned.current = true;
+        readViewport();
+      }
+    },
+    [readViewport],
+  );
   const onViewableItemsChanged = useCallback<NonNullable<FlashListProps<PreviewListRow>['onViewableItemsChanged']>>(
     ({ viewableItems }) => {
       expected.current = new Set(
@@ -231,6 +260,7 @@ function WorkoutGeneratorStory({ onReady, onError }: StoryRenderControls) {
             header={header}
             listProps={{
               onLoad,
+              onScroll: focusOptions ? onScroll : undefined,
               onViewableItemsChanged,
               viewabilityConfig: VIEWABILITY,
             }}
@@ -270,6 +300,13 @@ function WorkoutGeneratorStory({ onReady, onError }: StoryRenderControls) {
 export default {
   title: 'Screens / Workout generator',
   stories: {
+    options: {
+      name: 'Workout options',
+      layout: 'fullscreen',
+      tab: 'record',
+      readiness: 'explicit',
+      render: (controls) => <WorkoutGeneratorStory {...controls} focusOptions />,
+    },
     volume: {
       name: 'Volume workout',
       layout: 'fullscreen',

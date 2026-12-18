@@ -75,10 +75,17 @@
     "headline": "One app for all your boards",
     "description": "One logbook for every board."
   },
-  "storeCrew": {
-    "headline": "Your crew.\nOne queue.",
-    "description": "Add climbs together. Everyone can pick what’s next.",
-    "emphasis": "queue."
+  "storePresence": {
+    "headline": "See what’s lit\nright now",
+    "description": "See who lit the climb and what was on before."
+  },
+  "storeProjects": {
+    "headline": "Save your projects",
+    "description": "Keep your climbs in a playlist for next time."
+  },
+  "storeWorkout": {
+    "headline": "Build a workout for your session",
+    "description": "Pick your grade and train with pyramids or 4×4s."
   },
   "storeSpray": {
     "headline": "Your Spraywall,\ntoo.",

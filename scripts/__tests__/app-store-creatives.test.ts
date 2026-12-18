@@ -193,8 +193,8 @@ describe('multiboard App Store campaign', () => {
       '12-decoy-board-view.png',
       '13-grasshopper-board-view.png',
     ]);
-    expect(recipes[2].sources).toContain('12-decoy-board-view.png');
-    expect(recipes[3].sources).toEqual(['15-crew-queue.png']);
+    expect(recipes[3].sources).toEqual(['03-climbs.png', '16-wall-status.png']);
+    expect(recipes[4].sources).toEqual(['07-playlist-detail.png']);
     expect(recipes[7]).toMatchObject({ sources: [], liveActivity: { boardFamily: 'kilter' } });
     for (const missing of ['14-spray-board-view.png', '12-decoy-board-view.png', '16-wall-status.png']) {
       expect(() =>
@@ -214,18 +214,16 @@ describe('multiboard App Store campaign', () => {
   });
 
   it.each(CAPTION_LOCALES)(
-    'renders localized opening, crew and island without overflowing: %s',
+    'renders localized opening, live board and island without overflowing: %s',
     async (locale) => {
       const raw = await capture();
       const catalog = readCaptionCatalog(locale);
-      for (const [caption, layout] of [
-        [catalog.storeBoards, 'store-boards'],
-        [catalog.storeSpray, 'store-spray'],
-        [catalog.storeCrew, 'store-queue'],
-        [catalog.storeIsland, 'store-island'],
+      for (const [caption, layout, sources] of [
+        [catalog.storeBoards, 'store-boards', [raw, raw, raw]],
+        [catalog.storeSpray, 'store-spray', [raw]],
+        [catalog.storePresence, 'store-presence', [raw, raw]],
+        [catalog.storeIsland, 'store-island', [await islandCapture()]],
       ] as const) {
-        const sources =
-          layout === 'store-boards' ? [raw, raw, raw] : [layout === 'store-island' ? await islandCapture() : raw];
         const framed = await frameShowcaseComposition(sources, caption, layout);
         expect(await sharp(framed).metadata()).toMatchObject({ width: 1206, height: 2622, hasAlpha: false });
         if (layout === 'store-spray') {

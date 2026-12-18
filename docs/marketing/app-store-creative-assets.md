@@ -15,8 +15,9 @@ The first screenshot shows Kilter, the permitted spray wall in the center
 foreground, and MoonBoard. The second gives the spray wall its own light
 marketing background. The third, “More boards. Same app.” in English, shows
 Woods/Decoy/Grasshopper and names compatibility with Touchstone and So iLL.
-The shared crew queue is fourth. Wall status, the multiboard logbook, workouts,
-Dynamic Island and climb search complete the story. See the
+Live board presence comes fourth, showing who lit the climb and the wall’s
+recent history. A project playlist, Profile, session workouts, Live Activity
+and climb search complete the story. See the
 [exact output filenames](../../app-stores/apple/app-store-metadata.md#screenshots).
 Keep iPad's six-image kiosk-first story.
 
@@ -44,9 +45,10 @@ and three outer images. Each iPad contributes six images. Sources
 remain under `app-stores/apple/raw-screenshots/`; composed sets are under
 `app-stores/apple/screenshots/`, with presentation manifests and contact sheets.
 The explicit `--flow app-store-campaign` alias selects the same iOS campaign.
-Italian phone slot 07 uses `07-session-detail.png`, framed from native
-`04-session-detail.png` with the `session` caption, until a reviewed Italian
-physical Live Activity fixture exists.
+Use `--locales en-US,es,fr,de,it,zh-CN` for all seven storefronts, including
+`zh-Hans` (30 shards, 35 sets, 266 images). Italian and Simplified Chinese
+use `07-session-detail.png`, framed from native `04-session-detail.png`, until
+reviewed physical Live Activity captures exist in those languages.
 
 The iOS listing selects native stories in
 [`mobile-visual-stories.ts`](../../scripts/lib/mobile-visual-stories.ts).
@@ -56,8 +58,19 @@ stories does not require a new network replay archive.
 | Device | Native source | Story | Listing image |
 | --- | --- | --- | --- |
 | Both iPads and closed iPhone Duo | `05-profile` | `profile-summary--established` | `05-profile.png` |
-| Both standard iPhones | `08-logbook` | `logbook-screen--cross-board` | `05-one-logbook.png` |
-| Both standard iPhones | `09-profile` | `profile-summary--established` | Raw capture only |
+| Both standard iPhones | `09-profile` | `profile-summary--established` | `05-one-logbook.png` (stable upload name) |
+| Both standard iPhones | `08-logbook` | `logbook-screen--cross-board` | Raw capture only |
+
+On both standard iPhones, `03-your-crew.png` pairs the native header capsule
+from `03-climbs.png` (`climbs--wall`) with the complete `16-wall-status.png`
+sheet. Check the climb, grade and sender match. `04-on-the-wall.png` uses
+`07-playlist-detail.png` to show saved projects.
+
+The session workout frame uses the native workout builder and the `storeWorkout`
+caption. Check the pyramid and 4×4 options on each size. The target grade
+can sit below the fold on the smaller phone. For the closed Duo, the dedicated
+`workout-generator--options` story scrolls the native form to keep both workout
+choices above the floating Start button. Capture waits for the scroll to settle.
 
 Explicit `--fixtures record` and `--fixtures off` retain the legacy diagnostic
 flow. The iOS workflow refuses store upload or baseline publication from these

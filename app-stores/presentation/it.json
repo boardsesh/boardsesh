@@ -75,10 +75,17 @@
     "headline": "Un'app per\ntutti i tuoi pannelli",
     "description": "Un solo diario per ogni pannello."
   },
-  "storeCrew": {
-    "headline": "La tua crew.\nUna coda.",
-    "description": "Aggiungete blocchi insieme. Tutti possono scegliere il prossimo.",
-    "emphasis": "coda."
+  "storePresence": {
+    "headline": "Quale blocco è illuminato?",
+    "description": "Scopri chi l’ha illuminato e i blocchi precedenti."
+  },
+  "storeProjects": {
+    "headline": "Salva i tuoi progetti",
+    "description": "Crea una playlist di blocchi per la prossima sessione."
+  },
+  "storeWorkout": {
+    "headline": "Crea il tuo allenamento",
+    "description": "Scegli il grado e allenati con piramidi o 4×4."
   },
   "storeSpray": {
     "headline": "Anche la tua\nSpraywall.",
