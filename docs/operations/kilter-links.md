@@ -1,0 +1,27 @@
+# Deploy Boardsesh Links
+
+[Reddit app](https://developers.reddit.com/apps/boardsesh-links) · [Developer test community](https://www.reddit.com/r/boardsesh_links_dev/) · [Moderator instructions](../../integrations/kilter-links/README.md)
+
+The integration lives in `integrations/kilter-links`. Its independent pnpm workspace keeps Devvit dependencies out of the app and mobile lockfile. Run these commands from that directory.
+
+```sh
+vp install --frozen-lockfile
+vp exec tsc --noEmit
+vp exec vitest run --reporter=agent
+node src/preview.ts 'https://portal.kiltergrips.com/search/climbs?angle=35&climbUuid=e5de1310-b226-42f8-a2e0-96c32454f2f4'
+```
+
+The preview reads public Boardsesh data without using Reddit credentials. Pass a Boardsesh Kilter `/view/` URL to see the image-only payload. Original and Homewall links accept compact and dashed UUIDs. The app never fetches a user-supplied URL. The [smartlink renderer](../web/og-climb.md) receives the shared angle, even when the webpage uses a different canonical angle.
+
+## Private builds
+
+1. Pull requests run the isolated tests, type check and bundle without a deployment secret.
+2. Once merged, select **Actions → Kilter Links → Run workflow → main**. The upload job uses the `kilter-links` GitHub environment, restricted to branch `main`. Only the upload step receives `DEVVIT_AUTH_TOKEN`. Keep the app name and registered test subreddit in `devvit.json` to avoid invoking the CLI's first-time app wizard.
+3. Check the uploaded version with `vp exec devvit view boardsesh-links`. The workflow uploads a private version. To update the test install, run `vp exec devvit install r/boardsesh_links_dev boardsesh-links@VERSION` with that version. Verify with `vp exec devvit list installs r/boardsesh_links_dev`. Reinstall a previously verified version to roll back.
+4. For a credential rotation, have the app owner use `vp exec devvit login` locally. Verify that the GitHub environment only accepts the main branch. Set its secret with `gh secret set DEVVIT_AUTH_TOKEN --repo boardsesh/boardsesh --env kilter-links < "$HOME/.devvit/token"`. This is an account credential. Never log it, place it in the app directory or expose it to pull requests.
+
+## Release boundaries
+
+The app accepts only r/boardsesh_links_dev and r/kilterboard. Verify text, image display, opt-out, duplicate delivery and disabling in the private test community first. A reply may be missed after a timeout because the app claims each source before writing. It skips items older than 15 minutes and never backfills.
+
+A private build cannot activate r/kilterboard. Before a rollout, confirm the pilot with moderators, provide app-specific privacy and terms links, and request Reddit review of external links and HTTP access under the [Devvit rules](https://developers.reddit.com/docs/devvit_rules). Request [Public Limited distribution](https://developers.reddit.com/docs/guides/launch/launch-guide) for r/kilterboard. A moderator with Everything permissions can install an approved version from the app page and enable the reply setting. The workflow does not submit for review, install on r/kilterboard or change any settings.

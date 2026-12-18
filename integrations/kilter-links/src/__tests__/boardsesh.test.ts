@@ -1,0 +1,162 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Readable } from 'node:stream';
+import { matchShare } from '../match.ts';
+import { resolveShare } from '../catalogue.ts';
+import { contentFor } from '../reply.ts';
+
+const compact = '9c148ce710184d489401fc7c17caee4c';
+const home =
+  'https://www.boardsesh.com/kilter/homewall/10x12-full-ride/main-kicker_main_aux-kicker_aux/35/view/gfo-scheune-a-tribute-to-thringen-' +
+  compact;
+const body = 'About this climb [' + home + '](' + home + ') is verified.';
+const expected = { uuid: compact, angle: 35, boardseshLayout: 8 } as const;
+const row = {
+  ...expected,
+  name: 'Test problem',
+  setter_username: 'Example',
+  layoutId: 8,
+  is_draft: false,
+  is_hidden: false,
+  frames: 'p4151r45p4182r45',
+  difficulty: '6c+/V5',
+  statsAngle: 35,
+  compatibleSizeIds: [25],
+};
+
+describe('Boardsesh climb URLs', () => {
+  it('preserves the shared angle and returns only the image', async () => {
+    expect(matchShare({ title: '', body })).toEqual(expected);
+    const card = await resolveShare(expected, async () => Response.json({ data: { home: row, original: null } }));
+    expect(contentFor(expected, card!)).toEqual({ image: card!.image });
+    expect(new URL(card!.image!).searchParams.get('angle')).toBe('35');
+    expect(new URL(card!.image!).searchParams.get('g')).toBe('6c+/V5');
+    expect(contentFor(expected, { label: 'x', url: home })).toBeUndefined();
+  });
+  it('also matches dashed IDs and bare domains with a query', () => {
+    const uuid = '12345678-1234-4abc-baaa-123456789012';
+    const url =
+      'https://boardsesh.com/kilter/original/12x14-commercial/screw_bolt/40/view/my-example-' + uuid + '?from=share';
+    expect(matchShare({ title: '', url })).toEqual({ angle: 40, uuid, boardseshLayout: 1 });
+  });
+  it('checks the actual layout', async () => {
+    expect(
+      await resolveShare({ ...expected, boardseshLayout: 1 }, async () =>
+        Response.json({ data: { home: row, original: null } }),
+      ),
+    ).toBeUndefined();
+  });
+  it.each([
+    home + ' ' + home.replace('/35/', '/40/'),
+    home.replace('www.', 'untrusted.'),
+    home.replace('.com/', '.com.example/'),
+    home.replace('/view/', '/list/'),
+    home.replace('35/', '36/'),
+    home.slice(0, -1),
+    '[no bot] ' + home,
+    '> ' + home,
+  ])('ignores invalid or ambiguous links %s', (text) => {
+    expect(matchShare({ title: text })).toBeUndefined();
+  });
+});
+
+const sdk = vi.hoisted(() => ({
+  listener: vi.fn(),
+  getPostById: vi.fn(),
+  getCommentById: vi.fn(),
+  getCurrentSubreddit: vi.fn(),
+  submitComment: vi.fn(),
+  upload: vi.fn(),
+  getAll: vi.fn(),
+  set: vi.fn(),
+}));
+vi.mock('@devvit/web/server', async (importActual) => {
+  const { RichTextBuilder } = await importActual<typeof import('@devvit/web/server')>();
+  return {
+    RichTextBuilder,
+    createServer: (handler: () => void) => {
+      sdk.listener = vi.fn(handler);
+      return { listen: vi.fn() };
+    },
+    getServerPort: () => 0,
+    context: { appSlug: 'boardsesh-links', subredditName: 'kilterboard' },
+    media: sdk,
+    settings: sdk,
+    redis: sdk,
+    reddit: sdk,
+  };
+});
+import '../server.ts';
+
+const source = {
+  authorId: 't2_example',
+  authorName: 'Climber',
+  subredditName: 'kilterboard',
+  createdAt: new Date(),
+  body,
+};
+const post = { ...source, title: 'Climb', id: 't3_example' };
+const comment = { ...source, id: 't1_example', postId: post.id };
+async function trigger(input: unknown) {
+  const req = Object.assign(Readable.from([JSON.stringify(input)]), { method: 'POST', url: '/internal/kilter' });
+  const res = { writeHead: vi.fn().mockReturnThis(), end: vi.fn() };
+  await sdk.listener(req, res);
+  expect(res.writeHead).toHaveBeenCalledWith(200, expect.anything());
+}
+const event = { type: 'CommentCreate', post, comment, author: { name: source.authorName } };
+describe('Reddit delivery', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sdk.getAll.mockResolvedValue({ reply: true });
+    sdk.getPostById.mockResolvedValue({ ...post, createdAt: new Date(0) });
+    sdk.getCommentById.mockResolvedValue(comment);
+    sdk.getCurrentSubreddit.mockResolvedValue({ settings: { allowedMediaInComments: ['static'] } });
+    sdk.set.mockResolvedValue('OK');
+    sdk.upload.mockResolvedValue({ mediaUrl: 'https://i.redd.it/test.jpg' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ data: { home: row, original: null } })),
+    );
+  });
+  it('does not route unknown events to the parent post', async () => {
+    await trigger({ post });
+    await trigger({ ...event, type: 'CommentUpdate' });
+    expect(sdk.getAll).not.toHaveBeenCalled();
+    expect(sdk.getPostById).not.toHaveBeenCalled();
+  });
+  it.each(['CommentCreate', 'PostCreate'])('submits just one image to the right parent for %s', async (type) => {
+    if (type === 'PostCreate') {
+      sdk.getPostById.mockResolvedValue(post);
+    }
+    await trigger({ ...event, type });
+    const id = type === 'PostCreate' ? post.id : comment.id;
+    expect(sdk.set).toHaveBeenCalledWith('reply:' + id, '1', expect.objectContaining({ nx: true }));
+    expect(sdk.submitComment).toHaveBeenCalledTimes(1);
+    const submitted = sdk.submitComment.mock.calls[0][0];
+    expect(submitted.id).toBe(id);
+    expect(JSON.parse(submitted.richtext.build())).toEqual({
+      document: [{ e: 'img', mediaUrl: 'https://i.redd.it/test.jpg' }],
+    });
+  });
+  it('never posts a fallback when uploads fail, images are disabled or disallowed', async () => {
+    sdk.upload.mockRejectedValueOnce(Error('test failure'));
+    await trigger(event);
+    sdk.getCurrentSubreddit.mockResolvedValueOnce({ settings: { allowedMediaInComments: [] } });
+    await trigger(event);
+    sdk.getAll.mockResolvedValueOnce({ reply: true, diagram: false });
+    await trigger(event);
+    expect(sdk.upload).toHaveBeenCalledTimes(1);
+    expect(sdk.submitComment).not.toHaveBeenCalled();
+  });
+  it('ignores app replies, filtered comments and locked threads', async () => {
+    await trigger({ ...event, author: { name: 'boardsesh-links' } });
+    sdk.getCommentById.mockResolvedValueOnce({ ...comment, removed: true });
+    await trigger(event);
+    sdk.getPostById.mockResolvedValueOnce({ ...post, locked: true });
+    await trigger(event);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(sdk.submitComment).not.toHaveBeenCalled();
+  });
+});

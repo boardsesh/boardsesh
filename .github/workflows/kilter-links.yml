@@ -1,0 +1,73 @@
+name: Kilter Links
+
+on:
+  pull_request:
+    paths:
+      - 'integrations/kilter-links/**'
+      - '.github/workflows/kilter-links.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: integrations/kilter-links
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require main for manual uploads
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        working-directory: .
+        run: |
+          echo '::error::Dispatch Kilter Links from main.'
+          exit 1
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: integrations/kilter-links
+      # setup-vp runs from the checkout root. Install only the isolated bot below.
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
+        with:
+          node-version: '24.x'
+          cache: false
+          run-install: false
+      - run: vp install --frozen-lockfile
+      - run: vp exec tsc --noEmit
+      - run: vp exec vitest run --reporter=agent
+      - run: vp exec esbuild src/server.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist/server/index.cjs
+
+  upload:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'boardsesh/boardsesh'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: kilter-links
+    concurrency:
+      group: kilter-links-upload
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: integrations/kilter-links
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
+        with:
+          node-version: '24.x'
+          cache: false
+          run-install: false
+      - run: vp install --frozen-lockfile
+      # Register and playtest the app locally before using this workflow.
+      - name: Upload a private build to Devvit
+        env:
+          DEVVIT_AUTH_TOKEN: ${{ secrets.DEVVIT_AUTH_TOKEN }}
+        run: |
+          if [[ -z "$DEVVIT_AUTH_TOKEN" ]]; then
+            echo '::error::Set DEVVIT_AUTH_TOKEN in the kilter-links environment.'
+            exit 1
+          fi
+          node -e "const app = require('./devvit.json'); if (app.name !== 'boardsesh-links' || app.dev?.subreddit !== 'boardsesh_links_dev') throw Error('Check Devvit registration before uploading')"
+          vp exec devvit upload
