@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-18T06:23:59.801Z",
+  "generatedAt": "2026-12-18T07:39:31.420Z",
   "entries": [
+    {
+      "prNumber": 8846,
+      "category": "fixed",
+      "title": "Share beta videos over 50 MB to Instagram Reels with your Boardsesh sticker.",
+      "mergedAt": "2026-12-18T06:40:23Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8846"
+    },
     {
       "prNumber": 8842,
       "category": "fixed",
@@ -11600,6 +11607,19 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-18T05:56:46Z",
+      "sha": "0bae65c4314f586d4890b263a52d3be75d7a8177",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "72d57bf823fb5ecd47a9a6be37736faa06bebe0d",
+        "ios": "9da87a71d249d5818c1ed39ff815ae69867e160a"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-18T01:56:41Z",

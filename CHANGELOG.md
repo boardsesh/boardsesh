@@ -19,6 +19,7 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Share beta videos over 50 MB to Instagram Reels with your Boardsesh sticker. ([#8846](https://github.com/boardsesh/boardsesh/pull/8846))
 - On older iPhones, the active climb has a wider bar with room for its name and controls. Tabs stay readable as you scroll Home. ([#8842](https://github.com/boardsesh/boardsesh/pull/8842))
 - Paste a beta link right at the top of Add Beta, or choose a video for Instagram with the caption ready to copy. ([#8841](https://github.com/boardsesh/boardsesh/pull/8841))
 - Shared climb links stay available when lots of people open climbs at once. ([#8835](https://github.com/boardsesh/boardsesh/pull/8835))
