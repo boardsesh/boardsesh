@@ -224,10 +224,14 @@ export function settleAfterStory(
 
 /** Story captures never inherit live-app fixture transports or test credentials. */
 export function buildStoryEnv(baseEnv: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const storyEnv = Object.fromEntries(
-    Object.entries(baseEnv).filter(([key]) => !key.startsWith('EXPO_PUBLIC_SCREENSHOT_')),
-  );
-  return { ...storyEnv, EXPO_PUBLIC_STORY_MODE: '1' };
+  const storyEnv = { ...baseEnv };
+  for (const key of Object.keys(storyEnv)) {
+    if (key.startsWith('EXPO_PUBLIC_SCREENSHOT_')) {
+      delete storyEnv[key];
+    }
+  }
+  storyEnv.EXPO_PUBLIC_STORY_MODE = '1';
+  return storyEnv;
 }
 
 export function isStoryRootReadyLine(line: string): boolean {
