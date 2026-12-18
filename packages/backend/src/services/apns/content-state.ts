@@ -10,7 +10,29 @@
  */
 
 import type { QueueState } from '../room-manager';
-import type { LiveActivityContentState } from './index';
+
+export interface LiveActivityContentState {
+  climbName: string;
+  climbDifficulty: string;
+  angle: number;
+  currentIndex: number;
+  totalClimbs: number;
+  hasNext: boolean;
+  hasPrevious: boolean;
+  climbUuid: string;
+  queueItemUuid?: string;
+  mirrored?: boolean;
+  /**
+   * Per-token board-connection state, derived from the board's current holder
+   * (see board-connection.ts). OPTIONAL on the device: when omitted, iOS falls
+   * back to its own App-Group state. The base `buildContentStateFromQueueState`
+   * never sets these — they're stamped per-group at send time once the holder is
+   * resolved (see `sendGroupedNotification`).
+   */
+  boardConnection?: 'connectedByMe' | 'heldByPeer' | 'disconnected';
+  /** The peer holder's display name; only set alongside `heldByPeer`. */
+  holderDisplayName?: string;
+}
 
 export function buildContentStateFromQueueState(queueState: QueueState): LiveActivityContentState | null {
   const currentItem = queueState.currentClimbQueueItem;

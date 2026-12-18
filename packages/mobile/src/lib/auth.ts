@@ -18,6 +18,7 @@ import { BACKEND_URL, WEB_BASE_URL } from './env';
 import { clientIdentityHeaders } from './client-identity';
 import { parseVerifiedAuthResult, type VerifiedAuthResult } from './verified-auth-result';
 import { deviceTokenHeadersForCredentialsSignIn, rememberDeviceTokenFromReply } from './device-token-store';
+import { googleIosClientId, nativeAppVariant, nativeIdentity } from './native-app-identity';
 
 export type AuthProvider = 'google' | 'apple';
 
@@ -33,14 +34,10 @@ export function isGoogleSignInConfigured(): boolean {
   if (!process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID) {
     return false;
   }
-  // iOS additionally needs the iOS client ID: GoogleSignin.configure reads it
-  // for the native flow, and app.config.ts derives the required URL scheme from
-  // it. The scheme-only override isn't enough — configure would have no client
-  // ID and signIn() would throw. (EXPO_PUBLIC_* are inlined at JS-bundle build
-  // time, so an OTA update must be built with the same Google config as the
-  // binary it lands on.)
+  // A scheme override alone cannot configure GoogleSignin. Each OTA must
+  // inline the same client ID as the installed app whose scheme it uses.
   if (Platform.OS === 'ios') {
-    return Boolean(process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID);
+    return Boolean(googleIosClientId);
   }
   return true;
 }
@@ -178,7 +175,7 @@ function configureGoogleSignin(): void {
   // running build's SHA-1 likely isn't registered (see docs/operations/android-sideload-build.md).
   GoogleSignin.configure({
     webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
-    iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
+    iosClientId: googleIosClientId,
   });
   googleConfigured = true;
 }
@@ -233,7 +230,7 @@ export async function signInWithGoogle(): Promise<OAuthSignInResult> {
 // The browser-OAuth fallback's deep-link return URL. Matches the web app's
 // NATIVE_OAUTH_CALLBACK_SCHEME (packages/web/app/lib/auth/native-oauth-config.ts):
 // /api/auth/native/callback redirects here with `?transferToken=…` on success.
-const NATIVE_OAUTH_REDIRECT = 'com.boardsesh.app://auth/callback';
+const NATIVE_OAUTH_REDIRECT = `${nativeIdentity.scheme}://auth/callback`;
 
 /**
  * Exchange a single-use transfer token (minted by the web app's
@@ -315,7 +312,7 @@ async function exchangeTransferToken(transferToken: string): Promise<OAuthSignIn
  */
 async function signInWithProviderWeb(provider: AuthProvider): Promise<OAuthSignInResult> {
   const attemptId = generateNonce();
-  const nativeCallbackUrl = `${WEB_BASE_URL}/api/auth/native/callback?next=${encodeURIComponent('/')}&provider=${provider}&attemptId=${attemptId}`;
+  const nativeCallbackUrl = `${WEB_BASE_URL}/api/auth/native/callback?next=${encodeURIComponent('/')}&provider=${provider}&attemptId=${attemptId}&appVariant=${nativeAppVariant}`;
   const startUrl = `${WEB_BASE_URL}/auth/native-start?provider=${provider}&callbackUrl=${encodeURIComponent(nativeCallbackUrl)}`;
 
   // Register the Linking url-listener BEFORE opening the browser (raceBrowserSignIn

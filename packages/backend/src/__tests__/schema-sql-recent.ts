@@ -30,4 +30,5 @@ export const recentMigrationsSQL = `
   ${withoutEnumChanges(migration('0372_year_recap_push'))};
   ${migration('0373_tick_edited_at')};
   ${migration('0374_tick_edited_at_trigger')};
+  ${migration('0376_dev_push_token_bundle_id')};
 `;

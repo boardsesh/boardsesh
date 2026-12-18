@@ -1,3 +1,4 @@
+import { getAppleAudiences, getGoogleAudiences } from './native-oauth-audiences';
 import {
   captureRegistrationContext,
   insertPreEnforcementPasswordIdentity,
@@ -1342,20 +1343,6 @@ function validStagedNativeSubject(subject: unknown): subject is string {
 }
 
 /**
- * The configured Google OAuth client IDs. Any of the iOS / Android / Web
- * client IDs is an accepted `aud` because @react-native-google-signin issues
- * ID tokens whose audience is the *webClientId*, while a raw native flow can
- * produce a platform-client audience.
- */
-function getGoogleAudiences(): string[] {
-  return [
-    process.env.GOOGLE_IOS_CLIENT_ID,
-    process.env.GOOGLE_ANDROID_CLIENT_ID,
-    process.env.GOOGLE_WEB_CLIENT_ID,
-  ].filter((clientId): clientId is string => typeof clientId === 'string' && clientId.length > 0);
-}
-
-/**
  * Best-effort nonce check, enforced only when the client supplies a `nonce`.
  * Apple echoes the request nonce into the token's `nonce` claim verbatim
  * (expo-apple-authentication passes it unmodified), so the client SHA-256-hashes
@@ -1397,7 +1384,7 @@ async function verifyProviderIdentityToken(
       }
       const { payload } = await jwtVerify(identityToken, appleJwks, {
         issuer: APPLE_ISSUER,
-        audience: APPLE_BUNDLE_ID,
+        audience: getAppleAudiences(APPLE_BUNDLE_ID),
         // Both providers sign id tokens with RS256; pin it so a future JWKS that
         // also advertises a weaker/asymmetric-confusable alg can't be selected.
         algorithms: ['RS256'],

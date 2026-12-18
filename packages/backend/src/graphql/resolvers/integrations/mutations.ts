@@ -1,3 +1,4 @@
+import type { NativeAppVariant } from '@boardsesh/shared-schema/native-app-identity';
 import { GraphQLError } from 'graphql';
 import type { ConnectionContext, IntegrationStatus, IntegrationExportResult } from '@boardsesh/shared-schema';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
@@ -89,12 +90,20 @@ export const integrationMutations = {
    */
   createIntegrationOAuthHandoff: async (
     _: unknown,
-    args: { provider: IntegrationStatus['provider']; autoSyncOnConnect?: boolean | null },
+    args: {
+      provider: IntegrationStatus['provider'];
+      autoSyncOnConnect?: boolean | null;
+      appVariant?: NativeAppVariant | null;
+    },
     ctx: ConnectionContext,
   ): Promise<string> => {
     requireAuthenticated(ctx);
     await applyRateLimit(ctx, 10, 'createIntegrationOAuthHandoff');
-    const { provider, autoSyncOnConnect } = validateInput(CreateIntegrationOAuthHandoffSchema, args, 'args');
+    const { provider, autoSyncOnConnect, appVariant } = validateInput(
+      CreateIntegrationOAuthHandoffSchema,
+      args,
+      'args',
+    );
     const providerName = providerEnumToDb(provider);
     // Check the slots before the climber leaves for Strava: finding out after
     // they authorised would strand a grant we cannot use.
@@ -109,6 +118,7 @@ export const integrationMutations = {
       userId: ctx.userId!,
       provider: providerName,
       autoSyncOnConnect: autoSyncOnConnect === true,
+      appVariant: appVariant ?? undefined,
     });
   },
 

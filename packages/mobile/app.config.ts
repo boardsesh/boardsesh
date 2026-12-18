@@ -2,6 +2,7 @@ import { execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { ExpoConfig, ConfigContext } from 'expo/config';
+import { resolveGoogleIosUrlScheme } from './plugins/google-ios-url-scheme.js';
 
 /**
  * Languages the binary ships, as iOS language codes. Single source for two things
@@ -28,9 +29,8 @@ export function localeStringsPath(language: string): string {
 //
 // Hardcoded rather than imported from SUPPORTED_BOARDS: this file is evaluated
 // by Expo's config loader, EAS and the fingerprint tooling, which do not all
-// resolve TypeScript-source workspace packages, and today it imports nothing
-// outside node builtins. scripts/mobile-ci-env-parity.test.ts fails when the two
-// lists differ, so a tenth board cannot ship without its prefix.
+// resolve TypeScript-source workspace packages. Only import Node builtins and
+// local JavaScript here. scripts/mobile-ci-env-parity.test.ts checks this list.
 export const ANDROID_BOARD_LINK_PREFIXES = [
   '/kilter/',
   '/tension/',
@@ -299,26 +299,12 @@ function isDevBuildProfile(): boolean {
   // EAS_BUILD_PROFILE is set by `eas build` per the profile in eas.json.
   // Treat unset (local `expo prebuild` / dev runs) as a dev build too.
   const profile = process.env.EAS_BUILD_PROFILE;
-  return profile === undefined || profile === 'development' || profile === 'development-device';
-}
-
-// Native Google Sign-In registers the reversed iOS OAuth client id as a
-// CFBundleURLScheme so its account-picker redirect lands back in the app.
-// Prefer an explicit override; otherwise derive it from the iOS client id.
-// Returns null when neither is set (Apple-only dev builds) so `expo prebuild`
-// stays valid without Google credentials — the real EAS build supplies them.
-function resolveGoogleIosUrlScheme(): string | null {
-  const explicit = process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME;
-  if (explicit && explicit.length > 0) {
-    return explicit;
-  }
-  const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
-  if (!iosClientId) {
-    return null;
-  }
-  // 1234-abc.apps.googleusercontent.com → com.googleusercontent.apps.1234-abc
-  const match = iosClientId.match(/^(.+)\.apps\.googleusercontent\.com$/);
-  return match ? `com.googleusercontent.apps.${match[1]}` : null;
+  return (
+    profile === undefined ||
+    profile === 'development' ||
+    profile === 'development-device' ||
+    profile === 'development-testflight'
+  );
 }
 
 export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchEnabled?: boolean } => {
@@ -339,22 +325,27 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
   // separate Android package so the dev-client APK installs side-by-side with the
   // production app, shows a distinct name, and wears reddish hue-shifted icons
   // (packages/mobile/dev-assets, regenerate via `vp run mobile:make-dev-icons`).
-  // Deliberately scoped to Android identity + icons: `scheme`, ios.bundleIdentifier,
-  // and the iOS entitlement/App-Group block stay on the production values (changing
-  // the scheme breaks OAuth deep-link redirects; the iOS entitlements are irrelevant
-  // to an Android-only build). See docs/operations/android-sideload-build.md.
+  // BOARDSESH_APP_VARIANT is scoped to Android identity + icons: `scheme`,
+  // ios.bundleIdentifier and the iOS entitlement/App-Group block stay on the
+  // production values for it. See docs/operations/android-sideload-build.md.
+  // iOS identity is opt-in separately (BOARDSESH_IOS_APP_VARIANT=dev) so Android dev
+  // builds preserve their schemes. See docs/operations/ios-dev-client-testflight.md.
   const isDevVariant = process.env.BOARDSESH_APP_VARIANT === 'dev';
-  const appName = isDevVariant ? 'Boardsesh Dev' : 'Boardsesh';
+  const isIosDevVariant = process.env.BOARDSESH_IOS_APP_VARIANT === 'dev';
+  const hasDevIdentity = isDevVariant || isIosDevVariant;
+  const iosBundleIdentifier = isIosDevVariant ? 'com.boardsesh.app.dev' : 'com.boardsesh.app';
+  const iosAppGroupIdentifier = `group.${iosBundleIdentifier}`;
+  const appName = hasDevIdentity ? 'Boardsesh Dev' : 'Boardsesh';
   const androidPackage = isDevVariant ? 'com.boardsesh.app.dev' : 'com.boardsesh.app';
   // EAS file environment variable for this Android package's Firebase config.
   const googleServicesFile = process.env.GOOGLE_SERVICES_JSON?.trim();
-  const iconPath = isDevVariant ? './dev-assets/icon.png' : './assets/icon.png';
-  const adaptiveIconPath = isDevVariant ? './dev-assets/adaptive-icon.png' : './assets/adaptive-icon.png';
-  const splashIconPath = isDevVariant ? './dev-assets/splash-icon.png' : './assets/splash-icon.png';
+  const iconPath = hasDevIdentity ? './dev-assets/icon.png' : './assets/icon.png';
+  const adaptiveIconPath = hasDevIdentity ? './dev-assets/adaptive-icon.png' : './assets/adaptive-icon.png';
+  const splashIconPath = hasDevIdentity ? './dev-assets/splash-icon.png' : './assets/splash-icon.png';
 
   // Only register the Google Sign-In config plugin when we can supply a valid
   // iosUrlScheme; without Google credentials the entry is omitted (Apple-only).
-  const googleIosUrlScheme = resolveGoogleIosUrlScheme();
+  const googleIosUrlScheme = resolveGoogleIosUrlScheme(isIosDevVariant);
   type PluginEntry = NonNullable<ExpoConfig['plugins']>[number];
   const googleSignInPlugin: PluginEntry[] = googleIosUrlScheme
     ? [['@react-native-google-signin/google-signin', { iosUrlScheme: googleIosUrlScheme }]]
@@ -369,7 +360,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
     slug: 'boardsesh',
     owner: 'boardsesh',
     version: '2.9.0',
-    scheme: 'com.boardsesh.app',
+    scheme: iosBundleIdentifier,
     orientation: 'portrait',
     icon: iconPath,
     userInterfaceStyle: 'automatic',
@@ -452,7 +443,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
         }
       : {}),
     ios: {
-      bundleIdentifier: 'com.boardsesh.app',
+      bundleIdentifier: iosBundleIdentifier,
       appStoreUrl: IOS_APP_STORE_URL,
       // Required by @bacons/apple-targets to assign the widget extension
       // target's DEVELOPMENT_TEAM build setting. Matches the existing main
@@ -464,7 +455,8 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       // fallback. The matching apple-app-site-association is served by
       // packages/web at /.well-known/apple-app-site-association. Changing this
       // requires a native rebuild (it's baked into the entitlements).
-      associatedDomains: ['applinks:www.boardsesh.com', 'applinks:boardsesh.com'],
+      // Public links keep opening the production app; Dev uses its custom scheme.
+      associatedDomains: isIosDevVariant ? [] : ['applinks:www.boardsesh.com', 'applinks:boardsesh.com'],
       // Sign in with Apple. Expo injects the com.apple.developer.applesignin
       // entitlement; the capability must also be enabled on the com.boardsesh.app
       // App ID in the Apple Developer portal (manual, one-time). App Review
@@ -479,8 +471,8 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       // and APNs (so ActivityKit can register Live Activity push tokens).
       // These carried over from the retired Capacitor app's App.entitlements.
       entitlements: {
-        'com.apple.security.application-groups': ['group.com.boardsesh.app'],
-        'keychain-access-groups': ['$(AppIdentifierPrefix)group.com.boardsesh.app'],
+        'com.apple.security.application-groups': [iosAppGroupIdentifier],
+        'keychain-access-groups': [`$(AppIdentifierPrefix)${iosAppGroupIdentifier}`],
         'aps-environment': 'production',
         // Joining a WLED controller's own hotspot to install Bluetooth support
         // (modules/wifi-join, #7553). The Hotspot Configuration capability must
@@ -526,7 +518,9 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
         // (the expanded $(AppIdentifierPrefix) is only available in Info.plist
         // build settings, not in Swift code). Must match the value in the
         // keychain-access-groups entitlement above.
-        BoardseshKeychainAccessGroup: '$(AppIdentifierPrefix)group.com.boardsesh.app',
+        BoardseshKeychainAccessGroup: `$(AppIdentifierPrefix)${iosAppGroupIdentifier}`,
+        BoardseshAppGroupIdentifier: iosAppGroupIdentifier,
+        BoardseshHostBundleIdentifier: iosBundleIdentifier,
       },
     },
     android: {
@@ -811,7 +805,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
             NSExtensionActivationSupportsText: true,
           },
           iosShareExtensionName: 'Boardsesh Beta',
-          iosAppGroupIdentifier: 'group.com.boardsesh.app',
+          iosAppGroupIdentifier,
           androidIntentFilters: ['text/*'],
         },
       ],

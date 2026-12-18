@@ -168,6 +168,14 @@ describe('handleIntegrationOAuthStart', () => {
     expect(res.headers.Location).toBe('com.boardsesh.app://integrations/strava?status=error&reason=capacity_full');
   });
 
+  it('keeps a full-capacity rejection on the Dev app when that app started the handoff', async () => {
+    getIntegrationAdmission.mockResolvedValueOnce({ available: false, unavailableReason: 'full', remainingSlots: 0 });
+    const handoff = signIntegrationHandoff({ userId: 'user-42', provider: 'strava', appVariant: 'dev' });
+    const res = makeRes();
+    await handleIntegrationOAuthStart({}, res, 'strava', startUrl(`?handoff=${encodeURIComponent(handoff)}`));
+    expect(res.headers.Location).toBe('com.boardsesh.app.dev://integrations/strava?status=error&reason=capacity_full');
+  });
+
   it('rejects a replayed handoff when Redis enforces single-use', async () => {
     redisState.connected = true;
     redisState.setResults = ['OK', null]; // first consume wins, second loses
@@ -347,12 +355,17 @@ describe('handleIntegrationOAuthCallback', () => {
   });
 
   it('carries the auto-upload disclosure from the handoff through the state to the credential', async () => {
-    const handoff = signIntegrationHandoff({ userId: 'user-42', provider: 'strava', autoSyncOnConnect: true });
+    const handoff = signIntegrationHandoff({
+      userId: 'user-42',
+      provider: 'strava',
+      appVariant: 'dev',
+      autoSyncOnConnect: true,
+    });
     const startRes = makeRes();
     getIntegrationAdmission.mockResolvedValueOnce(OPEN_ADMISSION);
     await handleIntegrationOAuthStart({}, startRes, 'strava', startUrl(`?handoff=${encodeURIComponent(handoff)}`));
     const state = new URL(startRes.headers.Location).searchParams.get('state');
-    expect(verifyIntegrationState(state)).toMatchObject({ autoSyncOnConnect: true });
+    expect(verifyIntegrationState(state)).toMatchObject({ autoSyncOnConnect: true, appVariant: 'dev' });
     exchangeCode.mockResolvedValueOnce(VALID_TOKENS);
     const res = makeRes();
     await handleIntegrationOAuthCallback(
@@ -362,5 +375,6 @@ describe('handleIntegrationOAuthCallback', () => {
       callbackUrl(`?code=abc&scope=read,activity:write&state=${encodeURIComponent(state)}`),
     );
     expect(upsertCredential).toHaveBeenCalledWith('user-42', 'strava', VALID_TOKENS, { autoSyncOnConnect: true });
+    expect(res.headers.Location).toBe('com.boardsesh.app.dev://integrations/strava?status=connected');
   });
 });

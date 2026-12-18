@@ -10,6 +10,7 @@ export const IntegrationProviderArgsSchema = z.object({
 });
 
 export const CreateIntegrationOAuthHandoffSchema = IntegrationProviderArgsSchema.extend({
+  appVariant: z.enum(['production', 'dev']).nullish(),
   autoSyncOnConnect: z.boolean().nullish(),
 });
 

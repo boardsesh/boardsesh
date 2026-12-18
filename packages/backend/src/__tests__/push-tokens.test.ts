@@ -13,7 +13,15 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vite-plus/test';
-import type { ConnectionContext } from '@boardsesh/shared-schema';
+import {
+  VALID_TOKEN,
+  INVALID_TOKEN,
+  SESSION_ID,
+  OTHER_SESSION_ID,
+  USER_ID,
+  authedCtx,
+  anonCtx,
+} from './helpers/push-token-fixtures';
 import { activityPushTokens } from '@boardsesh/db/schema/app';
 import { boardSessionParticipants } from '../db/schema';
 import { logger } from '../utils/logger';
@@ -132,34 +140,6 @@ const loggerInfoSpy = vi.spyOn(logger, 'info').mockImplementation(() => logger);
 const loggerWarnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
 const loggerErrorSpy = vi.spyOn(logger, 'error').mockImplementation(() => logger);
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-const VALID_TOKEN = 'a'.repeat(64); // 64 hex chars
-const INVALID_TOKEN = 'not-a-real-hex-token';
-const SESSION_ID = 'session-test-1';
-const OTHER_SESSION_ID = 'session-test-2';
-const USER_ID = 'user-test-1';
-
-function authedCtx(userId = USER_ID): ConnectionContext {
-  return {
-    connectionId: `http-${userId}`,
-    sessionId: undefined,
-    userId,
-    isAuthenticated: true,
-  };
-}
-
-function anonCtx(): ConnectionContext {
-  return {
-    connectionId: 'http-anon-1',
-    sessionId: undefined,
-    userId: undefined,
-    isAuthenticated: false,
-  };
-}
-
 function resetAllMocks(): void {
   vi.clearAllMocks();
   requireResourceAccessMock.mockReset().mockResolvedValue(undefined);
@@ -218,6 +198,34 @@ describe('registerActivityPushToken', () => {
       ),
     ).rejects.toThrow('not a participant');
   });
+
+  it('rejects unknown app identities before persisting a token', async () => {
+    await expect(
+      pushTokenMutations.registerActivityPushToken(
+        undefined,
+        { sessionId: SESSION_ID, token: VALID_TOKEN, bundleId: 'com.other.app' },
+        authedCtx(),
+      ),
+    ).rejects.toThrow('Invalid Live Activity bundle identifier');
+    expect(insertReturn.values).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, null, 'com.boardsesh.app', 'com.boardsesh.app.dev'])(
+    'persists the registered identity %s with a production fallback',
+    async (bundleId) => {
+      await pushTokenMutations.registerActivityPushToken(
+        undefined,
+        { sessionId: SESSION_ID, token: VALID_TOKEN, bundleId },
+        authedCtx(),
+      );
+      expect(insertReturn.values).toHaveBeenCalledWith(
+        expect.objectContaining({ bundleId: bundleId ?? 'com.boardsesh.app' }),
+      );
+      expect(insertOnConflictDoUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ set: expect.objectContaining({ bundleId: bundleId ?? 'com.boardsesh.app' }) }),
+      );
+    },
+  );
 
   it('rejects bad token format', async () => {
     await expect(
@@ -378,7 +386,7 @@ describe('registerActivityPushToken', () => {
     await new Promise((resolve) => setImmediate(resolve));
     expect(sendLiveActivityUpdateToTokensMock).toHaveBeenCalledWith(
       SESSION_ID,
-      [{ token: VALID_TOKEN, userId: USER_ID }],
+      [{ token: VALID_TOKEN, userId: USER_ID, bundleId: 'com.boardsesh.app' }],
       expect.objectContaining({ climbUuid: 'c1' }),
       { source: 'registration' },
     );
@@ -399,35 +407,23 @@ describe('unregisterActivityPushToken', () => {
     resetAllMocks();
   });
 
-  it('rejects unauthenticated callers', async () => {
+  it.each([
+    { condition: 'unauthenticated callers', caller: anonCtx(), token: VALID_TOKEN, error: 'Authentication required' },
+    {
+      condition: 'authenticated non-participants',
+      participant: false,
+      caller: authedCtx(),
+      token: VALID_TOKEN,
+      error: 'not a participant',
+    },
+    { condition: 'bad token format', caller: authedCtx(), token: INVALID_TOKEN, error: 'Invalid APNs token format' },
+  ])('rejects $condition', async ({ caller, token, error, participant = true }) => {
+    if (!participant) {
+      participantRows.mockReturnValue([]);
+    }
     await expect(
-      pushTokenMutations.unregisterActivityPushToken(
-        undefined,
-        { sessionId: SESSION_ID, token: VALID_TOKEN },
-        anonCtx(),
-      ),
-    ).rejects.toThrow('Authentication required');
-  });
-
-  it('rejects authenticated non-participants', async () => {
-    participantRows.mockReturnValue([]);
-    await expect(
-      pushTokenMutations.unregisterActivityPushToken(
-        undefined,
-        { sessionId: SESSION_ID, token: VALID_TOKEN },
-        authedCtx(),
-      ),
-    ).rejects.toThrow('not a participant');
-  });
-
-  it('rejects bad token format', async () => {
-    await expect(
-      pushTokenMutations.unregisterActivityPushToken(
-        undefined,
-        { sessionId: SESSION_ID, token: INVALID_TOKEN },
-        authedCtx(),
-      ),
-    ).rejects.toThrow('Invalid APNs token format');
+      pushTokenMutations.unregisterActivityPushToken(undefined, { sessionId: SESSION_ID, token }, caller),
+    ).rejects.toThrow(error);
   });
 
   it('issues DELETE scoped by token AND sessionId for valid input', async () => {

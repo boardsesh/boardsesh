@@ -9,6 +9,12 @@
  */
 
 import apn from '@parse/node-apn';
+import {
+  getTokenRegistrationsForSession,
+  sendByBundle,
+  type LiveActivityTokenRegistration,
+} from './token-registrations';
+export type { LiveActivityTokenRegistration } from './token-registrations';
 import { eq } from 'drizzle-orm';
 import { activityPushTokens } from '@boardsesh/db/schema/app';
 import { db } from '../../db/client';
@@ -21,34 +27,12 @@ import {
 import { logger } from '../../utils/logger';
 import { type BoardHolder } from './board-connection';
 import { projectLiveActivityContent } from './privacy';
-import { emptyLiveActivityContentState } from './content-state';
+import { emptyLiveActivityContentState, type LiveActivityContentState } from './content-state';
+export type { LiveActivityContentState } from './content-state';
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
-
-export interface LiveActivityContentState {
-  climbName: string;
-  climbDifficulty: string;
-  angle: number;
-  currentIndex: number;
-  totalClimbs: number;
-  hasNext: boolean;
-  hasPrevious: boolean;
-  climbUuid: string;
-  queueItemUuid?: string;
-  mirrored?: boolean;
-  /**
-   * Per-token board-connection state, derived from the board's current holder
-   * (see board-connection.ts). OPTIONAL on the device: when omitted, iOS falls
-   * back to its own App-Group state. The base `buildContentStateFromQueueState`
-   * never sets these — they're stamped per-group at send time once the holder is
-   * resolved (see `sendGroupedNotification`).
-   */
-  boardConnection?: 'connectedByMe' | 'heldByPeer' | 'disconnected';
-  /** The peer holder's display name; only set alongside `heldByPeer`. */
-  holderDisplayName?: string;
-}
 
 /**
  * Resolves the current board holder for a session, or null when it can't be
@@ -71,11 +55,6 @@ interface DebouncedEntry {
   /** Last `source` passed to `sendLiveActivityUpdate` for this entry. The
    *  latest call wins on coalesce — same convention as `latestState`. */
   source: SendSource;
-}
-
-export interface LiveActivityTokenRegistration {
-  token: string;
-  userId: string | null;
 }
 
 interface DeliveryCounts {
@@ -281,18 +260,6 @@ export async function shutdownApns(): Promise<void> {
 // Internal helpers
 // ---------------------------------------------------------------------------
 
-async function getTokenRegistrationsForSession(sessionId: string): Promise<LiveActivityTokenRegistration[]> {
-  const rows = await db
-    .select({ token: activityPushTokens.token, userId: activityPushTokens.userId })
-    .from(activityPushTokens)
-    .where(eq(activityPushTokens.sessionId, sessionId));
-
-  return rows.map((registration) => ({
-    token: registration.token,
-    userId: registration.userId ?? null,
-  }));
-}
-
 async function deleteStaleToken(token: string): Promise<void> {
   try {
     await db.delete(activityPushTokens).where(eq(activityPushTokens.token, token));
@@ -419,11 +386,30 @@ async function sendNotification(
     return { sent: 0, failed: 0, stale: 0 };
   }
 
+  // Split at the send boundary so every path (including end and heartbeat)
+  // addresses the app that registered each token, after privacy projection.
+  return sendByBundle(registrations, bundleId, async (group) =>
+    sendBundleNotification(sessionId, group, event, contentState, options),
+  );
+}
+
+async function sendBundleNotification(
+  sessionId: string,
+  registrations: LiveActivityTokenRegistration[],
+  event: 'update' | 'end',
+  contentState: LiveActivityContentState | undefined,
+  options: SendOptions,
+) {
+  if (!provider) {
+    return { sent: 0, failed: 0, stale: 0 };
+  }
+  const topicBundleId = registrations[0].bundleId ?? bundleId;
+
   const tokens = registrations.map((registration) => registration.token);
   metrics.sendsAttempted += tokens.length;
 
   const notification = new apn.Notification();
-  notification.topic = `${bundleId}.push-type.liveactivity`;
+  notification.topic = `${topicBundleId}.push-type.liveactivity`;
   notification.pushType = 'liveactivity';
   notification.priority = 10;
 

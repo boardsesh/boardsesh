@@ -1,3 +1,4 @@
+import { nativeAppVariant, nativeIdentity } from '../native-app-identity';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
@@ -19,7 +20,7 @@ export type StravaConnectResult = 'connected' | 'error' | 'cancelled' | 'full';
 /** Where the climber tapped Connect. Sent with the connect analytics. */
 export type StravaConnectSource = 'settings' | 'session_summary';
 
-const STRAVA_REDIRECT_URL = 'com.boardsesh.app://integrations/strava';
+const STRAVA_REDIRECT_URL = `${nativeIdentity.scheme}://integrations/strava`;
 
 /** The handoff mutation's `extensions.code` when every athlete slot is taken. */
 export const INTEGRATION_FULL_CODE = 'INTEGRATION_FULL';
@@ -87,7 +88,11 @@ export async function connectStrava(source: StravaConnectSource): Promise<Strava
   try {
     // Every connect surface discloses the automatic uploads before the tap, so
     // this client may ask for them to start on (old clients omit it: off).
-    const variables: CreateIntegrationOAuthHandoffVariables = { provider: 'STRAVA', autoSyncOnConnect: true };
+    const variables: CreateIntegrationOAuthHandoffVariables = {
+      provider: 'STRAVA',
+      autoSyncOnConnect: true,
+      ...(nativeAppVariant === 'dev' ? { appVariant: nativeAppVariant } : {}),
+    };
     const response = await getHttpClient().request<CreateIntegrationOAuthHandoffResponse>(
       CREATE_INTEGRATION_OAUTH_HANDOFF,
       variables,

@@ -7242,6 +7242,7 @@ export type MutationCreateInstagramArtworkArgs = {
 
 /** Root mutation type for all write operations. */
 export type MutationCreateIntegrationOAuthHandoffArgs = {
+  appVariant?: InputMaybe<NativeAppVariant>;
   autoSyncOnConnect?: InputMaybe<Scalars['Boolean']['input']>;
   provider: IntegrationProvider;
 };
@@ -7608,6 +7609,7 @@ export type MutationRegenerateCncPackArgs = {
 
 /** Root mutation type for all write operations. */
 export type MutationRegisterActivityPushTokenArgs = {
+  bundleId?: InputMaybe<Scalars['String']['input']>;
   sessionId: Scalars['ID']['input'];
   token: Scalars['String']['input'];
 };
@@ -8281,6 +8283,8 @@ export type MyGymsInput = {
   /** Offset for pagination */
   offset?: InputMaybe<Scalars['Int']['input']>;
 };
+
+export type NativeAppVariant = 'dev' | 'production';
 
 /** A new benchmark on a shelf, ranked for the climber who asked. */
 export type NewBenchmarkClimb = {

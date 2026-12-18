@@ -60,12 +60,17 @@ export type GetStravaSlotsResponse = {
 };
 
 export const CREATE_INTEGRATION_OAUTH_HANDOFF = gql`
-  mutation CreateIntegrationOAuthHandoff($provider: IntegrationProvider!, $autoSyncOnConnect: Boolean) {
-    createIntegrationOAuthHandoff(provider: $provider, autoSyncOnConnect: $autoSyncOnConnect)
+  mutation CreateIntegrationOAuthHandoff(
+    $provider: IntegrationProvider!
+    $autoSyncOnConnect: Boolean
+    $appVariant: NativeAppVariant
+  ) {
+    createIntegrationOAuthHandoff(provider: $provider, autoSyncOnConnect: $autoSyncOnConnect, appVariant: $appVariant)
   }
 `;
 
 export type CreateIntegrationOAuthHandoffVariables = {
+  appVariant?: 'production' | 'dev';
   provider: IntegrationProvider;
   /**
    * True only from a client that tells the climber, before the connect tap,

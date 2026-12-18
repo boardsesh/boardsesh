@@ -1072,16 +1072,14 @@ export const mutationsTypeDefs = /* GraphQL */ `
     """
     revokeRole(input: RevokeRoleInput!): Boolean!
 
-    # ============================================
     # APNs Push Token Mutations (auth required)
-    # ============================================
 
     """
     Register an APNs device token for Live Activity push updates in a session.
     Caller must be authenticated and be a participant in the session.
     Upserts: if the token already exists, updates the associated session.
     """
-    registerActivityPushToken(sessionId: ID!, token: String!): Boolean!
+    registerActivityPushToken(sessionId: ID!, token: String!, bundleId: String): Boolean!
 
     """
     Unregister an APNs device token for Live Activity push updates.
@@ -1138,9 +1136,7 @@ export const mutationsTypeDefs = /* GraphQL */ `
     """
     submitQaVerdict(input: SubmitQaVerdictInput!): QaVerdict!
 
-    # ============================================
     # External Platform Integration Mutations
-    # ============================================
 
     """
     Mint a short-lived, single-use handoff code for starting the provider's
@@ -1150,7 +1146,11 @@ export const mutationsTypeDefs = /* GraphQL */ `
     upload automatically pass autoSyncOnConnect: true; without it a new
     connection starts with automatic uploads off.
     """
-    createIntegrationOAuthHandoff(provider: IntegrationProvider!, autoSyncOnConnect: Boolean): String!
+    createIntegrationOAuthHandoff(
+      provider: IntegrationProvider!
+      autoSyncOnConnect: Boolean
+      appVariant: NativeAppVariant
+    ): String!
 
     """
     Unlink an external platform integration. Revokes the token on the

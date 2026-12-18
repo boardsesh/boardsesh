@@ -1,3 +1,4 @@
+import { parseNativeAppVariant, type NativeAppVariant } from '@boardsesh/shared-schema/native-app-identity';
 // Signed, purpose-bound tokens for the integration OAuth handshake.
 //
 // Two token kinds share the same HMAC envelope but are never interchangeable
@@ -56,6 +57,7 @@ const CLOCK_SKEW_TOLERANCE_SECONDS = 5;
 type TokenPurpose = 'oauth-state' | 'oauth-handoff';
 
 type SignedPayload = {
+  appVariant?: NativeAppVariant;
   purpose: TokenPurpose;
   userId: string;
   provider: ProviderName;
@@ -67,13 +69,14 @@ type SignedPayload = {
 };
 
 export type VerifiedIntegrationToken = {
+  appVariant?: NativeAppVariant;
   userId: string;
   provider: ProviderName;
   nonce: string;
   autoSyncOnConnect: boolean;
 };
 
-type SignInput = { userId: string; provider: ProviderName; autoSyncOnConnect?: boolean };
+type SignInput = { userId: string; provider: ProviderName; autoSyncOnConnect?: boolean; appVariant?: NativeAppVariant };
 
 function signPayload(input: SignInput, purpose: TokenPurpose, lifetimeSeconds: number): string {
   const signingKey = getSigningKey();
@@ -84,6 +87,7 @@ function signPayload(input: SignInput, purpose: TokenPurpose, lifetimeSeconds: n
   const now = Math.floor(Date.now() / 1000);
   const payload: SignedPayload = {
     purpose,
+    ...(input.appVariant ? { appVariant: input.appVariant } : {}),
     userId: input.userId,
     provider: input.provider,
     nonce: crypto.randomBytes(16).toString('base64url'),
@@ -167,7 +171,12 @@ function verifySignedPayload(
     return null;
   }
 
+  const appVariant = parseNativeAppVariant(payload.appVariant);
+  if (!appVariant) {
+    return null;
+  }
   return {
+    ...(payload.appVariant ? { appVariant } : {}),
     userId: payload.userId,
     provider: payload.provider,
     nonce: payload.nonce,

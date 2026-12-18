@@ -2,14 +2,20 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { eq, inArray } from 'drizzle-orm';
 import {
   activityPushTokens,
-  boardSessions,
   boardSessionParticipants,
   boardClimbs,
   resourcePrivacy,
   resourceGrants,
   userProfiles,
 } from '@boardsesh/db/schema';
-import { users } from '@boardsesh/db/schema/auth';
+import {
+  insertSession,
+  insertTokens,
+  insertUser,
+  insertTokenForUser,
+  contentStateForToken,
+  tokensForSession,
+} from './helpers/apns-fixtures';
 import { db } from '../db/client';
 import type { LiveActivityContentState } from '../services/apns';
 import type { BoardHolder } from '../services/apns/board-connection';
@@ -21,7 +27,7 @@ interface MockSendResult {
 
 type MockSend = (notification: Record<string, unknown>, tokens: string[]) => Promise<MockSendResult>;
 
-const { mockSend, mockShutdown, ProviderCtor, NotificationCtor } = vi.hoisted(() => {
+const { mockSend, ProviderCtor, NotificationCtor } = vi.hoisted(() => {
   const mockSend = vi.fn<MockSend>(async () => ({ sent: [], failed: [] }));
   const mockShutdown = vi.fn(async () => undefined);
   // Arrow-function implementations can't be invoked with `new`. The SUT does
@@ -98,7 +104,7 @@ interface ApnsModule {
   hasPendingSend: (sessionId: string) => boolean;
   sendLiveActivityUpdateToTokens: (
     sessionId: string,
-    registrations: Array<{ token: string; userId: string | null }>,
+    registrations: Array<{ token: string; userId: string | null; bundleId?: string }>,
     contentState: LiveActivityContentState,
   ) => Promise<void>;
   sendLiveActivityUpdate: (sessionId: string, contentState: LiveActivityContentState) => void;
@@ -108,60 +114,6 @@ interface ApnsModule {
 
 async function loadApns(): Promise<ApnsModule> {
   return (await import('../services/apns')) as unknown as ApnsModule;
-}
-
-async function insertSession(sessionId: string): Promise<void> {
-  await db.insert(boardSessions).values({
-    id: sessionId,
-    boardPath: 'kilter',
-    status: 'active',
-  });
-}
-
-async function insertTokens(sessionId: string, tokens: string[]): Promise<void> {
-  if (tokens.length === 0) {
-    return;
-  }
-  await db.insert(activityPushTokens).values(
-    tokens.map((token) => ({
-      token,
-      sessionId,
-    })),
-  );
-}
-
-async function insertUser(userId: string): Promise<void> {
-  await db
-    .insert(users)
-    .values({ id: userId, email: `${userId}@apns-test.local`, name: userId })
-    .onConflictDoNothing();
-}
-
-async function insertTokenForUser(sessionId: string, token: string, userId: string | null): Promise<void> {
-  await db.insert(activityPushTokens).values({ token, sessionId, userId });
-}
-
-/** content-state of the first send whose token set includes `token`. */
-function contentStateForToken(
-  calls: [Record<string, unknown>, string[]][],
-  token: string,
-): (LiveActivityContentState & Record<string, unknown>) | undefined {
-  for (const [notification, tokens] of calls) {
-    if (!tokens.includes(token)) {
-      continue;
-    }
-    const aps = notification.aps as { 'content-state'?: LiveActivityContentState & Record<string, unknown> };
-    return aps['content-state'];
-  }
-  return undefined;
-}
-
-async function tokensForSession(sessionId: string): Promise<string[]> {
-  const rows = await db
-    .select({ token: activityPushTokens.token })
-    .from(activityPushTokens)
-    .where(eq(activityPushTokens.sessionId, sessionId));
-  return rows.map((r) => r.token).sort();
 }
 
 // Tiny test-only debounce/retry windows. Real production values are 1_000 ms
@@ -244,6 +196,51 @@ describe('APNs Live Activity service', () => {
     await apns.shutdownApns();
     apns.__resetApnsForTests();
     restoreEnv(envSnapshot);
+  });
+
+  it('splits immediate sends by app topic, retaining the configured legacy fallback', async () => {
+    const sessionId = 'apns-app-topics';
+    await insertSession(sessionId);
+    setApnsEnv();
+    apns.initializeApns();
+    await apns.sendLiveActivityUpdateToTokens(
+      sessionId,
+      [
+        { token: 'production-token', userId: null, bundleId: 'com.boardsesh.app' },
+        { token: 'dev-token', userId: null, bundleId: 'com.boardsesh.app.dev' },
+        { token: 'legacy-token', userId: null },
+      ],
+      sampleContentState,
+    );
+    expect(mockSend.mock.calls.map(([notification, tokens]) => [notification.topic, tokens])).toEqual([
+      ['com.boardsesh.app.push-type.liveactivity', ['production-token']],
+      ['com.boardsesh.app.dev.push-type.liveactivity', ['dev-token']],
+      ['com.boardsesh.test.push-type.liveactivity', ['legacy-token']],
+    ]);
+  });
+
+  it('uses stored app topics for debounced updates and session end', async () => {
+    const sessionId = 'apns-stored-app-topics';
+    await insertSession(sessionId);
+    await db.insert(activityPushTokens).values([
+      { token: 'stored-production-token', sessionId },
+      { token: 'stored-dev-token', sessionId, bundleId: 'com.boardsesh.app.dev' },
+    ]);
+    setApnsEnv();
+    apns.initializeApns();
+    apns.sendLiveActivityUpdate(sessionId, sampleContentState);
+    await waitForSettle();
+    expect(new Set(mockSend.mock.calls.map(([notification]) => notification.topic))).toEqual(
+      new Set(['com.boardsesh.app.push-type.liveactivity', 'com.boardsesh.app.dev.push-type.liveactivity']),
+    );
+    mockSend.mockClear();
+    await apns.endLiveActivity(sessionId);
+    expect(new Set(mockSend.mock.calls.map(([notification]) => notification.topic))).toEqual(
+      new Set(['com.boardsesh.app.push-type.liveactivity', 'com.boardsesh.app.dev.push-type.liveactivity']),
+    );
+    expect(mockSend.mock.calls.every(([notification]) => (notification.aps as { event: string }).event === 'end')).toBe(
+      true,
+    );
   });
 
   describe('initializeApns', () => {

@@ -1,9 +1,8 @@
 // @ts-nocheck — __tests__ is excluded from tsconfig.json, so the type-aware
 // lint can't resolve node globals or `node:*` specifiers. Type-checking happens
 // at test-run time via vitest.
-import { EventEmitter } from 'node:events';
+import { makeRequest, makeResponse, parseBody, type MockReq, type MockRes } from './helpers/native-oauth-http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Socket } from 'node:net';
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
 import { users, accounts, authEmailProjection, userProfiles, mobileRefreshTokens } from '@boardsesh/db/schema/auth';
 
@@ -143,77 +142,6 @@ const { jwtVerify } = await import('jose');
 const { handleNativeAuthOAuth, __resetNativeAuthStateForTests, __fillRateLimitMapForTests } =
   await import('../handlers/native-auth');
 
-// ---------------------------------------------------------------------------
-// Request / response helpers (mirror native-auth-credentials.test.ts)
-// ---------------------------------------------------------------------------
-
-interface MockReq extends EventEmitter {
-  method?: string;
-  url?: string;
-  headers: Record<string, string | string[]>;
-  socket: Partial<Socket>;
-  destroy: () => void;
-}
-
-function makeRequest(opts: { method: string; body?: unknown; rawBody?: string; remoteAddress?: string }): MockReq {
-  const emitter = new EventEmitter() as MockReq;
-  emitter.method = opts.method;
-  emitter.url = '/auth/native/oauth';
-  emitter.headers = {};
-  emitter.socket = { remoteAddress: opts.remoteAddress ?? '127.0.0.1' };
-  emitter.destroy = vi.fn();
-
-  setImmediate(() => {
-    if (opts.rawBody !== undefined) {
-      emitter.emit('data', Buffer.from(opts.rawBody, 'utf8'));
-    } else if (opts.body !== undefined) {
-      emitter.emit('data', Buffer.from(JSON.stringify(opts.body), 'utf8'));
-    }
-    emitter.emit('end');
-  });
-
-  return emitter;
-}
-
-interface MockRes {
-  statusCode: number;
-  body: string;
-  headers: Record<string, unknown>;
-  headersSent: boolean;
-  writeHead: (status: number, headers?: Record<string, unknown>) => void;
-  end: (body?: string) => void;
-  setHeader: (name: string, value: unknown) => void;
-}
-
-function makeResponse(): MockRes {
-  const res: MockRes = {
-    statusCode: 0,
-    body: '',
-    headers: {},
-    headersSent: false,
-    writeHead(status, headers) {
-      this.statusCode = status;
-      this.headersSent = true;
-      if (headers) {
-        Object.assign(this.headers, headers);
-      }
-    },
-    end(body) {
-      if (body !== undefined) {
-        this.body = body;
-      }
-    },
-    setHeader(name, value) {
-      this.headers[name] = value;
-    },
-  };
-  return res;
-}
-
-function parseBody(res: MockRes): Record<string, unknown> {
-  return JSON.parse(res.body) as Record<string, unknown>;
-}
-
 function queueSelect(rows: unknown[]): void {
   mockDbSelectQueue.push(rows);
 }
@@ -237,6 +165,48 @@ describe('handleNativeAuthOAuth', () => {
     mockDbSelectQueue.length = 0;
     insertCalls.length = 0;
     updateCalls.length = 0;
+  });
+
+  it('adds configured Dev Apple audience while keeping signature verification', async () => {
+    vi.stubEnv('APPLE_DEV_BUNDLE_ID', 'com.boardsesh.app.dev');
+    jwtVerify.mockRejectedValueOnce(new Error('invalid signature'));
+    const res = makeResponse();
+    try {
+      await callHandler(makeRequest({ method: 'POST', body: { provider: 'apple', identityToken: 'bad' } }), res);
+      expect(jwtVerify).toHaveBeenCalledWith(
+        'bad',
+        expect.anything(),
+        expect.objectContaining({
+          audience: ['com.boardsesh.app', 'com.boardsesh.app.dev'],
+          algorithms: ['RS256'],
+        }),
+      );
+      expect(res.statusCode).toBe(401);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('adds the configured Dev Google audience to the existing clients', async () => {
+    vi.stubEnv('GOOGLE_IOS_DEV_CLIENT_ID', 'dev-ios.apps.googleusercontent.com');
+    jwtVerify.mockRejectedValueOnce(new Error('invalid signature'));
+    const res = makeResponse();
+    try {
+      await callHandler(makeRequest({ method: 'POST', body: { provider: 'google', identityToken: 'bad' } }), res);
+      expect(jwtVerify).toHaveBeenCalledWith(
+        'bad',
+        expect.anything(),
+        expect.objectContaining({
+          audience: expect.arrayContaining([
+            'dev-ios.apps.googleusercontent.com',
+            'web-client.apps.googleusercontent.com',
+          ]),
+        }),
+      );
+      expect(res.statusCode).toBe(401);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it.each(['0', '1'])('creates a public OAuth account with controls enabled=%s', async (flag) => {
