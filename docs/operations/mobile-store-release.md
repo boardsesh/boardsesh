@@ -20,6 +20,32 @@ it as a patch", and general autonomy authorize preparation only. A
 The existing submission machinery remains present; this is an operating rule,
 not a new technical gate. TestFlight beta review remains automatic.
 
+## Minimum OS exploratory testing
+
+For every native release, test each shipping platform at its supported minimum.
+Read `MinimumOSVersion` from the built iOS app and `minSdkVersion` from the merged
+Android release manifest. Recheck these values for each candidate so the test
+matrix follows changes in support.
+
+1. Install the candidate on a device at that minimum. Cold-launch it, then
+   background and reopen it. Check for crashes, blank screens and stuck loading.
+2. Sign in with a valid test account. Check Home and live sessions. Distinguish
+   an empty list from a failed request. Retry after a restart.
+3. Scroll Home in light and dark mode. Check the tab labels and buttons at the
+   top, mid-scroll and at the end of the page.
+4. Pick a climb in Climbs. Minimize it, switch tabs, reopen it from the active
+   climb bar and open the log sheet. Check the selected climb and tap targets.
+5. Explore the native features changed in this release, including interrupted
+   flows and recovery. Use physical hardware for Bluetooth and other device-only
+   behavior.
+
+Record the version, build number, source SHA, device, OS or API level, scenarios,
+results and screenshots in the release QA notes. Label simulator or emulator
+runs and identify the build tested. If the minimum runtime is unavailable, test
+the oldest available version and flag the missing coverage in the handoff.
+Leave minimum-version QA open until it passes. CI launch checks and newer OS
+runs alone cannot establish compatibility at the minimum.
+
 ## Launch compatibility below iOS 18
 
 MMKV accepts any Nitro Modules peer version. The workspace pins 0.37.2,
@@ -36,9 +62,8 @@ Keep the compiled-symbol check on the app and embedded libraries for every
 simulator and store build, including future Nitro upgrades.
 
 This requires rebuilt native binaries. An OTA cannot repair an installed binary's
-load commands. Before public release, verify a cold launch on iOS 16 or 17 as
-well as a current iOS version. The newer simulator smoke alone does not prove
-older-system compatibility.
+load commands. Before public release, verify a cold launch on the minimum
+supported iOS version and on a current iOS version.
 
 ## Android gesture cancellation patch
 
@@ -1092,7 +1117,8 @@ after the shipped fingerprint moves on.
 
 1. Merge native work into main and wait for its stamp and tester builds of the open version.
 2. Check Discord Users assignment, beta-review state, and Android tester availability.
-3. QA the exact uploaded candidates and inspect their drafts, listing, and screenshots.
+3. QA the exact uploaded candidates, complete [minimum OS exploratory testing](#minimum-os-exploratory-testing)
+   and inspect their drafts, listing, and screenshots.
 4. Plan the explicit build pair, then submit it in phases: Android at 5% through
    Android Production Release first, then the release owner submits iOS in App
    Store Connect with phased release on (Phased release: hold at 5%, above).
