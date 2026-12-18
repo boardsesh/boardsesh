@@ -10,6 +10,7 @@ export type LogbookSession = {
   isLive: boolean;
   /** True when the viewer created the session, so Rename and Edit are theirs to use. */
   viewerCanEdit: boolean;
+  viewerCanShareArtwork?: boolean;
   name: string | null;
   firstTickAt: string;
   lastTickAt: string;

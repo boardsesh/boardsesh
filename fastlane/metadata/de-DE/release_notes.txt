@@ -1,5 +1,5 @@
-Neu in 2.8.5
+Neu in 2.9.0
 
-- Wenn du die V-Skala nutzt, siehst du deinen Fortschritt bei Benchmarks für V5 und V5+ jetzt getrennt.
-- Deine Monats- und Jahresrückblicke zeigen, wie viele neue Benchmarks du geschafft hast. Im Jahresrückblick siehst du auch, an welchem Board du am meisten geklettert bist.
-- Wir haben einen Absturz beim App-Start unter iOS 16 und 17 behoben.
+- Leg einen Sticker über dein Beta-Video in Instagram Reels. „Board“ zeigt die Griffe, „Text“ den Namen des Boulders, den Grad und den Winkel. Verschieb den Sticker, damit jeder Zug zu sehen ist.
+- Teile Boulder, öffentliche Playlists und öffentliche Profile in Instagram-Storys und Reels.
+- Teile nach der Session deine eigenen Ergebnisse oder die deiner Crew. Auch deine Monats- und Jahresrückblicke kannst du teilen.

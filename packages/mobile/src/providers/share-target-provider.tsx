@@ -9,6 +9,7 @@ import { useShareIntent, type ShareIntent } from 'expo-share-intent';
 import { useTranslation } from 'react-i18next';
 import { isBetaVideoUrl } from '@boardsesh/shared-schema';
 import { useAuth } from './auth-provider';
+import { HighlightShareProvider } from './highlight-share-provider';
 import { useToast } from './toast-provider';
 
 // Stash for a beta link shared before sign-in. Mirrors DeepLinkProvider's
@@ -56,7 +57,7 @@ export function extractSharedLink(shareIntent: Pick<ShareIntent, 'webUrl' | 'tex
  * stashed in AsyncStorage and replayed once `useAuth().isAuthenticated` flips
  * true. Non-beta URLs are rejected with a toast and never routed.
  */
-export function ShareTargetProvider({ children }: { children: ReactNode }) {
+export function ShareTargetProvider({ children, recordedSession }: { children: ReactNode; recordedSession?: boolean }) {
   const consentSettled = useConsentSettled();
   const router = useRouter();
   const segments = useSegments();
@@ -166,5 +167,5 @@ export function ShareTargetProvider({ children }: { children: ReactNode }) {
     };
   }, [isAuthenticated, navigateToShare, consentSettled]);
 
-  return <>{children}</>;
+  return recordedSession ? <>{children}</> : <HighlightShareProvider>{children}</HighlightShareProvider>;
 }

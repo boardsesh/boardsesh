@@ -242,10 +242,11 @@ export const GET_CREW_FEED = gql`
   ${CREW_CLIMB_FIELDS}
 `;
 
-export const GET_SESSION_DETAIL = gql`
-  query GetSessionDetail($sessionId: ID!) {
+export const GET_SESSION_DETAIL_WITH_ARTWORK = gql`
+  query GetSessionDetailWithArtwork($sessionId: ID!) {
     sessionDetail(sessionId: $sessionId) {
       sessionId
+      artworkScope
       sessionType
       sessionName
       ownerUserId
@@ -326,6 +327,12 @@ export const GET_SESSION_DETAIL = gql`
     }
   }
 `;
+
+// Keep the public site independent of the native artwork capability.
+export const GET_SESSION_DETAIL = GET_SESSION_DETAIL_WITH_ARTWORK.replace(
+  'GetSessionDetailWithArtwork',
+  'GetSessionDetail',
+).replace('      artworkScope\n', '');
 
 export const SET_SESSION_HEALTHKIT_WORKOUT_ID = gql`
   mutation SetSessionHealthKitWorkoutId($sessionId: ID!, $workoutId: String!) {

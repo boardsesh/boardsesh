@@ -6,15 +6,15 @@ import { usePublicationAudience } from './privacy/use-publication-audience';
 import { PublicationAudiencePicker } from './privacy/PublicationAudiencePicker';
 // "Share your beta" modal — the outbound half of the beta-video flow. It hands
 // the climber a ready-to-paste, board-aware caption (with the climb name baked
-// in so the share-back auto-match can recover the climb), copies it, opens
-// Instagram to post the reel, and explains the share-sheet → Boardsesh step that
+// in so the share-back auto-match can recover the climb), opens the Reel editor
+// with a sticker or the camera, and explains the share-sheet → Boardsesh step that
 // brings the link back. A manual "already have a link?" paste field is kept at
 // the bottom as a fallback (reuses the attachBetaLink mutation).
 //
 // Driven by a controlled `visible` prop (mirrors AddToPlaylistSheet): the
 // ModalSheet coordinator presents it above the play drawer's own native modal.
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
-import { View, StyleSheet, type ViewInstance } from 'react-native';
+import { lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, View, StyleSheet, type ViewInstance } from 'react-native';
 
 import { useTranslation } from 'react-i18next';
 import * as Clipboard from 'expo-clipboard';
@@ -29,6 +29,8 @@ import { Button } from './Button';
 import { SheetTopBar } from './SheetTopBar';
 import { useSheetScrollIntoView } from './sheet-scroll-into-view';
 import { openInstagram } from '../lib/instagram';
+import { climbShareTarget } from '../lib/climb-share-target';
+import { useHighlightShare } from '../hooks/use-highlight-share';
 import { track } from '../lib/analytics';
 import { useAttachBetaLink } from '../lib/graphql/hooks';
 import { extractGraphqlMessage } from '../lib/graphql/extract-error-message';
@@ -38,11 +40,15 @@ import { spacing, borderRadius } from '../theme/tokens';
 import { textStyles } from '../theme/typography';
 import { LARGE_SNAP_POINTS } from './sheet-snap-points';
 
+const BetaReelLauncher = lazy(() => import('./highlight-share/BetaReelLauncher'));
+
 type AddBetaVideoSheetProps = {
   visible: boolean;
   climb: Climb | null;
   boardName: BoardName;
   layoutId: number;
+  sizeId: number;
+  setIds: string;
   angle: number;
   /** Request an animated close (pan-down, after submit). */
   onClose: () => void;
@@ -56,6 +62,8 @@ export function AddBetaVideoSheet({
   climb,
   boardName,
   layoutId,
+  sizeId,
+  setIds,
   angle,
   onClose,
   onFullyDismissed,
@@ -64,6 +72,14 @@ export function AddBetaVideoSheet({
   const { showToast } = useToast();
   const { systemColors } = useTheme();
   const [url, setUrl] = useState('');
+  const shareHighlights = useHighlightShare();
+  const target = useMemo(
+    () =>
+      visible && climb && shareHighlights
+        ? climbShareTarget(climb, { boardName, layoutId, sizeId, setIds, angle })?.highlight
+        : null,
+    [visible, climb, shareHighlights, boardName, layoutId, sizeId, setIds, angle],
+  );
 
   const attach = useAttachBetaLink();
 
@@ -170,6 +186,17 @@ export function AddBetaVideoSheet({
   const snapPoints = LARGE_SNAP_POINTS;
   const submitDisabled = !isValid || attach.isPending;
 
+  const cameraButton = (
+    <Button
+      title={t('mobile.betaVideos.openInstagram')}
+      variant="outlined"
+      size="medium"
+      icon="instagram"
+      onPress={handleOpenInstagram}
+      style={styles.actionButton}
+    />
+  );
+
   const header = (
     <SheetTopBar
       title={t('mobile.betaVideos.shareTitle')}
@@ -218,14 +245,13 @@ export function AddBetaVideoSheet({
         </StepRow>
 
         <StepRow index={2} title={t('mobile.betaVideos.step2Title')}>
-          <Button
-            title={t('mobile.betaVideos.openInstagram')}
-            variant="outlined"
-            size="medium"
-            icon="instagram"
-            onPress={handleOpenInstagram}
-            style={styles.actionButton}
-          />
+          {target ? (
+            <Suspense fallback={<ActivityIndicator />}>
+              <BetaReelLauncher target={target} caption={caption} cameraButton={cameraButton} />
+            </Suspense>
+          ) : (
+            cameraButton
+          )}
         </StepRow>
 
         <StepRow index={3} title={t('mobile.betaVideos.step3Title')}>

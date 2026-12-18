@@ -1,5 +1,5 @@
-Novità della versione 2.8.5
+Novità della versione 2.9.0
 
-- Se usi la scala V, ora puoi seguire separatamente i tuoi progressi sui benchmark di grado V5 e V5+.
-- I riepiloghi mensili e annuali mostrano quanti nuovi benchmark hai chiuso. In quello annuale puoi anche vedere su quale pannello hai scalato di più.
-- Abbiamo risolto un problema che poteva far chiudere l’app all’avvio su iOS 16 e 17.
+- Aggiungi un adesivo al video della beta su Instagram Reels. Scegli «Pannello» per mostrare le prese o «Testo» per vedere il nome del blocco, il grado e l’inclinazione. Sposta l’adesivo dove preferisci.
+- Condividi blocchi, playlist pubbliche e profili pubblici nelle storie e nei reel di Instagram.
+- A fine session, condividi i tuoi risultati o quelli della crew. Puoi condividere anche i riepiloghi mensili e annuali.

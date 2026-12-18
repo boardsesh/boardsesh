@@ -124,6 +124,8 @@ function renderSheet() {
       climb: CLIMB,
       boardName: 'kilter',
       layoutId: 1,
+      sizeId: 7,
+      setIds: '1,20',
       angle: 40,
       onClose: vi.fn(),
     }),

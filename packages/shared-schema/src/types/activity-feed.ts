@@ -444,6 +444,7 @@ export type SessionDetailTick = {
 };
 
 export type SessionDetail = {
+  artworkScope?: 'personal' | 'crew' | 'both' | null;
   sessionId: string;
   sessionType: 'party' | 'daily_highlight';
   sessionName?: string | null;

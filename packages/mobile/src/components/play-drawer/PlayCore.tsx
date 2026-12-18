@@ -165,6 +165,7 @@ import { nowMs } from '../../lib/clock';
 import { DEFAULT_PLAYER_BUTTONS_POSITION } from '../../lib/player-buttons';
 import { useDrawerDismissGesture } from './use-drawer-dismiss-gesture';
 import { useFullLogbookSheet } from './logbook/use-full-logbook-sheet';
+import { useBetaVideoComposer } from './use-beta-video-composer';
 import { usePushAfterPlayerDismiss } from './use-push-after-player-dismiss';
 import { RestTimerPillHost } from '../queue-control/RestTimerPillHost';
 import { useWorkoutRun } from '../../lib/workout-run-store';
@@ -443,16 +444,11 @@ export function PlayCore({
   const [previewMirrorFlip, setPreviewMirrorFlip] = useState<{ climbUuid: string; mirrored: boolean } | null>(null);
   const [isTickBarActive, setIsTickBarActive] = useState(false);
   const [activeSubDrawer, setActiveSubDrawer] = useState<ActiveSubDrawer>('none');
-  const [addBetaVideoOpen, setAddBetaVideoOpen] = useState(false);
   // The climb whose full climber-logs list is open. Keyed on the uuid (like
   // `previewMirrorFlip`) so moving to another climb closes the sheet without an effect.
   const [climberLogsClimbUuid, setClimberLogsClimbUuid] = useState<string | null>(null);
   // Composer targets stay pinned while the climber types. A credential change
   // drops them and remounts the composers.
-  const [betaVideoTarget, setBetaVideoTarget] = usePrivacyScopedState<{
-    climb: Climb;
-    boardConfig: BoardConfig;
-  }>(null);
   // Keep the same target for a tick opened from the menu or FAB.
   const [tickTarget, setTickTarget] = usePrivacyScopedState<{
     climb: Climb;
@@ -2146,8 +2142,8 @@ export function PlayCore({
     setDrawerPreviewItem((current) => reanchorPreviewAtAngle(current, angle, previewClimbAtAngle));
   }, [previewClimbAtAngle, angle, setDrawerPreviewItem]);
 
-  // Tracked as an intent, with a toast when the share sheet throws (shared with the MiniPlayer's).
   const handleShare = useShareClimbAction({
+    mirrored: isMirrored,
     climb: displayedClimb ?? null,
     boardName,
     layoutId,
@@ -2831,24 +2827,7 @@ export function PlayCore({
     layoutId,
   ]);
 
-  // Pin the current target before opening the beta composer.
-  const handleOpenAddBetaVideo = useCallback(() => {
-    if (!displayedClimb) {
-      return;
-    }
-    setBetaVideoTarget({ climb: displayedClimb, boardConfig: { boardName, layoutId, sizeId, setIds, angle } });
-    setAddBetaVideoOpen(true);
-  }, [displayedClimb, boardName, layoutId, sizeId, setIds, angle, setBetaVideoTarget]);
-
-  // ⋯ beta: pin the climb/board the menu was opened for so a party-session
-  // queue/angle change mid-menu can't retarget the sheet (#3505).
-  const handleOpenAddBetaVideoForClimb = useCallback(
-    (targetClimb: Climb, targetBoardConfig: BoardConfig) => {
-      setBetaVideoTarget({ climb: targetClimb, boardConfig: targetBoardConfig });
-      setAddBetaVideoOpen(true);
-    },
-    [setBetaVideoTarget],
-  );
+  const betaComposer = useBetaVideoComposer(displayedClimb, renderBoardConfig, isPreview ? isMirrored : undefined);
 
   // ⋯ tick: open the drawer's OWN in-tree tick sheet (it stacks above the `/play`
   // modal) instead of the root LogAscent sheet, which mounts behind `/play` —
@@ -2899,8 +2878,7 @@ export function PlayCore({
     [setReportTarget],
   );
 
-  // Same rule as handleCloseAddBetaVideo: leave reportTarget alone while the
-  // sheet animates out, the next open overwrites it.
+  // Leave reportTarget alone while the sheet animates out. The next open overwrites it.
   const handleCloseReportClimb = useCallback(() => {
     setReportClimbOpen(false);
   }, []);
@@ -2916,13 +2894,13 @@ export function PlayCore({
   );
   const climbActionPresentersRef = useRef({
     tick: handleOpenTickForClimb,
-    beta: handleOpenAddBetaVideoForClimb,
+    beta: betaComposer.openPinned,
     report: handleOpenReportClimbForClimb,
     playlist: handleOpenAddToPlaylistForClimb,
   });
   climbActionPresentersRef.current = {
     tick: handleOpenTickForClimb,
-    beta: handleOpenAddBetaVideoForClimb,
+    beta: betaComposer.openPinned,
     report: handleOpenReportClimbForClimb,
     playlist: handleOpenAddToPlaylistForClimb,
   };
@@ -2940,13 +2918,6 @@ export function PlayCore({
 
   const handleCloseAddToPlaylist = useCallback(() => {
     setAddToPlaylistOpen(false);
-  }, []);
-
-  // Don't clear betaVideoTarget here: the sheet is still animating out and reads
-  // from it, so nulling it mid-dismiss would swap the shown climb for a frame. The
-  // next open overwrites it with the newly selected target.
-  const handleCloseAddBetaVideo = useCallback(() => {
-    setAddBetaVideoOpen(false);
   }, []);
 
   // Logbook card "See full logbook": the virtualised history sheet.
@@ -3444,7 +3415,7 @@ export function PlayCore({
   const routeHasOpenWork =
     isTickBarActive ||
     activeSubDrawer !== 'none' ||
-    addBetaVideoOpen ||
+    betaComposer.visible ||
     addToPlaylistOpen ||
     reportClimbOpen ||
     sectionsSettingsOpen ||
@@ -3754,7 +3725,7 @@ export function PlayCore({
                                         onToggleMirror={handleMirror}
                                         onOpenAngle={isAngleAdjustable ? handleOpenAngleSelector : undefined}
                                         onTick={handleOpenTickForClimb}
-                                        onAddBetaVideo={handleOpenAddBetaVideoForClimb}
+                                        onAddBetaVideo={betaComposer.openFromPlayer}
                                         onReportClimb={handleOpenReportClimbForClimb}
                                         onSelectPlaylist={handleOpenAddToPlaylistForClimb}
                                         onOpenQueue={handleOpenQueueFromMenu}
@@ -3988,7 +3959,7 @@ export function PlayCore({
                               onFirstSectionHeaderLayout={onSectionHeaderMeasured}
                               onFirstSectionLayout={handleFirstSectionLayout}
                               onFirstSectionToggle={handleFirstSectionToggle}
-                              onAddBetaVideo={isAuthenticated ? handleOpenAddBetaVideo : undefined}
+                              onAddBetaVideo={isAuthenticated ? betaComposer.openDisplayed : undefined}
                               onOpenFullLogbook={handleOpenFullLogbook}
                               onOpenClimberLogs={handleOpenClimberLogs}
                               onOpenClimberProfile={handleOpenClimberProfile}
@@ -4023,7 +3994,7 @@ export function PlayCore({
           sectionsSettingsOpen={sectionsSettingsOpen}
           sectionsListActiveHolds={sectionsListActiveHolds}
           buttonsPreviewBoard={buttonsPreviewBoard}
-          addBetaVideoOpen={addBetaVideoOpen}
+          addBetaVideoOpen={betaComposer.visible}
           addToPlaylistOpen={addToPlaylistOpen}
           fullLogbookClimbUuid={fullLogbookClimbUuid}
           climberLogsOpen={climberLogsOpen}
@@ -4038,7 +4009,7 @@ export function PlayCore({
             displayedLit ? (displayedClimbUuid ?? null) : (wallClimbUuid ?? currentClimbQueueItem?.climb.uuid ?? null)
           }
           composerCredentialScope={composerCredentialScope}
-          betaVideoTarget={betaVideoTarget}
+          betaVideoTarget={betaComposer.target}
           playlistTarget={playlistTarget}
           reportTarget={reportTarget}
           tickTarget={tickTarget}
@@ -4049,7 +4020,7 @@ export function PlayCore({
           onAngleChange={handleDrawerAngleChange}
           handleCloseSectionsSettings={handleCloseSectionsSettings}
           handleCloseSubDrawer={handleCloseSubDrawer}
-          handleCloseAddBetaVideo={handleCloseAddBetaVideo}
+          handleCloseAddBetaVideo={betaComposer.close}
           handleCloseAddToPlaylist={handleCloseAddToPlaylist}
           handleCloseFullLogbook={handleCloseFullLogbook}
           handleCloseClimberLogs={handleCloseClimberLogs}

@@ -1,3 +1,4 @@
+import { useHighlightShare } from './use-highlight-share';
 import { useCallback } from 'react';
 import { Share } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -5,8 +6,7 @@ import { useToast } from '../providers/toast-provider';
 import { shareLink } from '../lib/share-link';
 import { buildReadableClimbViewPath } from '@boardsesh/play-view/readable-url-utils';
 import type { Climb } from '@boardsesh/shared-schema';
-import { supportsPublicClimbLinks } from '@boardsesh/board-config';
-import { isBoardConfigReleased } from '@boardsesh/board-config/visibility';
+import { climbShareTarget } from '../lib/climb-share-target';
 import { CLIMB_SHARE_BASE_URL } from '../lib/env';
 import { buildOgImageUrl, prewarmShareCaches } from '../lib/share-prewarm';
 import { buildSprayClimbSharePath, sprayWallVisibility, type SprayWallVisibility } from '../lib/spray/spray-share';
@@ -19,6 +19,7 @@ type ShareClimbArgs = {
   sizeId: number;
   setIds: string;
   angle: number;
+  mirrored?: boolean;
 };
 
 type ShareTarget = { path: string | null; sprayVisibility: SprayWallVisibility | null };
@@ -71,19 +72,17 @@ function resolveShareTarget(
   };
 }
 
-export function useShareClimb({ climb, boardName, layoutId, sizeId, setIds, angle }: ShareClimbArgs) {
+export function useShareClimb({ climb, boardName, layoutId, sizeId, setIds, angle, mirrored }: ShareClimbArgs) {
   const { t } = useTranslation('session');
+  const openHighlight = useHighlightShare();
   const { showToast } = useToast();
   return useCallback(async () => {
-    if (
-      !climb ||
-      climb.is_draft === true ||
-      !supportsPublicClimbLinks(boardName) ||
-      !isBoardConfigReleased(boardName, { layoutId, sizeId, setIds: setIds.split(',').map(Number) })
-    ) {
+    const board = { boardName, layoutId, sizeId, setIds, angle };
+    const share = climb && climbShareTarget(climb, board, mirrored);
+    if (!climb || !share) {
       return;
     }
-    const { path, sprayVisibility } = resolveShareTarget(climb, { boardName, layoutId, sizeId, setIds, angle });
+    const { path, sprayVisibility } = resolveShareTarget(climb, board);
 
     if (!path) {
       await Share.share({ message: climb.name });
@@ -91,6 +90,12 @@ export function useShareClimb({ climb, boardName, layoutId, sizeId, setIds, angl
     }
 
     const url = `${CLIMB_SHARE_BASE_URL}${path}`;
+    if (openHighlight && share.highlight) {
+      const outcome = await openHighlight({ target: share.highlight, url });
+      if (outcome !== 'more') {
+        return;
+      }
+    }
     const fallbackOgImageUrl = buildOgImageUrl({
       boardName,
       layoutId,
@@ -105,5 +110,5 @@ export function useShareClimb({ climb, boardName, layoutId, sizeId, setIds, angl
     if (result === 'copied') {
       showToast(t('detail.shareSuccess'), 'success');
     }
-  }, [climb, boardName, layoutId, sizeId, setIds, angle, showToast, t]);
+  }, [climb, boardName, layoutId, sizeId, setIds, angle, mirrored, showToast, t, openHighlight]);
 }

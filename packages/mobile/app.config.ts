@@ -332,6 +332,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
   const isScreenshotBuild = process.env.BOARDSESH_SCREENSHOT_BUILD === '1';
   const webPlatform = resolveWebPlatforms(process.env.BOARDSESH_WEB);
   const webHeadOrigin = resolveWebHeadOrigin(process.env.BOARDSESH_WEB, process.env.EXPO_PUBLIC_WEB_URL);
+  const instagramAppId = process.env.EXPO_PUBLIC_INSTAGRAM_APP_ID?.trim() || '1454694906649541';
 
   // The "Boardsesh Dev" variant (set by .github/workflows/android-apk-dev-client.yml
   // and `expo prebuild` runs that pass BOARDSESH_APP_VARIANT=dev). It ships under a
@@ -367,7 +368,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
     name: appName,
     slug: 'boardsesh',
     owner: 'boardsesh',
-    version: '2.8.5',
+    version: '2.9.0',
     scheme: 'com.boardsesh.app',
     orientation: 'portrait',
     icon: iconPath,
@@ -490,6 +491,9 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
         CFBundleLocalizations: [...APP_LOCALIZATIONS],
+        FacebookAppID: instagramAppId,
+        LSApplicationQueriesSchemes: ['instagram-stories', 'instagram-reels'],
+        NSPhotoLibraryAddUsageDescription: 'Boardsesh saves the cards and stickers you choose to your photo library.',
         // Ordinary iPhone screens stay portrait through the navigation stack;
         // fullscreen T-nut calibration can rotate. iPad remains freely rotatable.
         UISupportedInterfaceOrientations: [
@@ -734,25 +738,17 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       ],
       'expo-updates',
       'expo-web-browser',
-      // Photo-library access for picking a profile avatar (Edit Profile screen),
-      // a spray wall photo and a feedback screenshot, plus camera access for
-      // photographing a spray wall (epic #5346, SW-09).
-      // Adds NSPhotoLibraryUsageDescription + NSCameraUsageDescription on iOS. On
-      // Android (expo-image-picker 57.0.14) the config plugin adds only RECORD_AUDIO;
-      // CAMERA and READ/WRITE_EXTERNAL_STORAGE (maxSdkVersion 32) come from the
-      // library's own AndroidManifest.xml through manifest merge, and there is no
-      // READ_MEDIA_IMAGES. Native change, ships on the next build (not OTA).
-      // The camera permission landed ahead of the UI that opens it, so that JS slice
-      // could ship by OTA into a fleet whose binary already declares it.
-      //
-      // These are the base/en strings. The localized prompts come from
-      // locales/<lang>.json (the `locales` map above), kept in step by
-      // scripts/mobile-locales-parity.test.ts.
+      // Camera and image/video picker. Saving artwork on iOS has a separate
+      // add-only prompt above. Keep prompts in sync with locales/<lang>.json
+      // (scripts/mobile-locales-parity.test.ts).
+      // Android gets RECORD_AUDIO from the plugin and CAMERA and READ/WRITE_EXTERNAL_STORAGE
+      // (maxSdkVersion 32) from its manifest. Saving to Photos only requests
+      // WRITE_EXTERNAL_STORAGE below Android 10. No READ_MEDIA_IMAGES needed.
       [
         'expo-image-picker',
         {
           photosPermission:
-            'Boardsesh uses your photo library so you can pick a profile picture, a photo of your wall, or a screenshot to send with feedback.',
+            'Boardsesh lets you pick a profile photo, a wall photo, a screenshot for feedback or a video for a Reel.',
           cameraPermission: 'Boardsesh uses your camera so you can photograph a wall and set climbs on it.',
         },
       ],
@@ -933,6 +929,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
     ],
     extra: {
       ...config.extra,
+      instagramAppId,
       // One `router` key, two independent contributors: `headOrigin` needs
       // EXPO_PUBLIC_WEB_URL, `asyncRoutes` only needs BOARDSESH_WEB. Spread
       // together so setting one cannot drop the other — and omitted entirely

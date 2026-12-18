@@ -60,6 +60,7 @@ export function PlaylistShareButton({
   }
   return (
     <ShareIconButton
+      highlight={{ kind: 'playlist', id: uuid }}
       url={`${WEB_BASE_URL}/playlists/${encodeURIComponent(uuid)}`}
       message={message}
       accessibilityLabel={t('detail.share')}

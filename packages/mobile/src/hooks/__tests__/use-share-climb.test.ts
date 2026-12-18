@@ -4,11 +4,13 @@ import { renderHook, act } from '@testing-library/react';
 import { BOARD_RENDER_VERSION } from '@boardsesh/board-render/version';
 
 const ctrl = vi.hoisted(() => ({
+  highlight: null as ReturnType<typeof vi.fn> | null,
   os: 'ios' as string,
   showToast: vi.fn(),
   setStringAsync: vi.fn(async () => true),
   t: (key: string) => key,
 }));
+vi.mock('../use-highlight-share', () => ({ useHighlightShare: () => ctrl.highlight }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: ctrl.t }) }));
 vi.mock('../../providers/toast-provider', () => ({ useToast: () => ({ showToast: ctrl.showToast }) }));
 vi.mock('expo-clipboard', () => ({ setStringAsync: ctrl.setStringAsync }));
@@ -89,9 +91,29 @@ const climbWithFrames = {
 const expectedOgImageUrl = `https://ws.boardsesh.com/og/climb?board_name=kilter&layout_id=1&size_id=7&set_ids=1%2C20&frames=p1145r15p1146r12&format=jpeg&render_mode=aura&field_color=%23181225&v=${BOARD_RENDER_VERSION}`;
 
 describe('useShareClimb', () => {
+  it('previews the current mirror and angle, retaining the link for system share', async () => {
+    ctrl.highlight = vi.fn().mockResolvedValue('opened');
+    const { result } = renderHook(() => useShareClimb({ ...baseArgs, climb, mirrored: true }));
+    await act(async () => result.current());
+    expect(ctrl.highlight).toHaveBeenCalledWith({
+      url: expectedReadableShareUrl,
+      target: {
+        kind: 'climb',
+        id: 'climb-uuid-123',
+        boardType: 'kilter',
+        layoutId: 1,
+        sizeId: 7,
+        setIds: '1,20',
+        angle: 40,
+        mirrored: true,
+      },
+    });
+    expect(shareMock).not.toHaveBeenCalled();
+  });
   beforeEach(() => {
     vi.clearAllMocks();
     ctrl.os = 'ios';
+    ctrl.highlight = null;
     ctrl.setStringAsync.mockResolvedValue(true);
     fetchMock.mockResolvedValue({ ok: true, text: async () => '' });
     vi.stubGlobal('fetch', fetchMock);

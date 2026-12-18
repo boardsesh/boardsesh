@@ -26,6 +26,7 @@ import {
 import { BOARD_TYPES, type LogbookEntry } from '@boardsesh/profile-stats';
 import type { ActivityFeedInput } from '@boardsesh/shared-schema';
 import { getHttpClient } from '../client';
+import { useSessionArtworkRequest } from './use-session-artwork-request';
 
 const PROFILE_STALE_TIME_MS = 30 * 1000;
 const FEED_PAGE_SIZE = 20;
@@ -168,18 +169,16 @@ export function useUserAscentsFeed(
   options?: LogbookFeedOptions,
 ) {
   const withSessions = options?.withSessions === true;
+  const request = useSessionArtworkRequest();
   return useInfiniteQuery({
     queryKey: ['userAscentsFeed', userId, input, withSessions],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
-      getHttpClient().request<LogbookAscentsFeedResponse>(
-        withSessions ? GET_USER_ASCENTS_FEED_WITH_SESSIONS : GET_USER_ASCENTS_FEED,
-        {
-          userId,
-          // Spread caller input first so the paginator's limit/offset always win.
-          input: { ...input, limit: FEED_PAGE_SIZE, offset: pageParam },
-        },
-      ),
+      request<LogbookAscentsFeedResponse>(withSessions ? GET_USER_ASCENTS_FEED_WITH_SESSIONS : GET_USER_ASCENTS_FEED, {
+        userId,
+        // Spread caller input first so the paginator's limit/offset always win.
+        input: { ...input, limit: FEED_PAGE_SIZE, offset: pageParam },
+      }),
     // Offset from pageParam arithmetic, NOT from summing cached item counts:
     // the optimistic delete strip shrinks cached pages, and a count-derived
     // offset would then re-request (and re-receive) rows the list already has.
@@ -207,11 +206,12 @@ export function useUserGroupedAscentsFeed(
   options?: LogbookFeedOptions,
 ) {
   const withSessions = options?.withSessions === true;
+  const request = useSessionArtworkRequest();
   return useInfiniteQuery({
     queryKey: ['userGroupedAscentsFeed', userId, input, withSessions],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
-      getHttpClient().request<LogbookGroupedAscentsFeedResponse>(
+      request<LogbookGroupedAscentsFeedResponse>(
         withSessions ? GET_USER_GROUPED_ASCENTS_FEED_WITH_SESSIONS : GET_USER_GROUPED_ASCENTS_FEED,
         {
           userId,

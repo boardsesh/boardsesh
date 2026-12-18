@@ -130,6 +130,36 @@ function configForSize(boardName: BoardName, layoutId: number, sizeId: number): 
   return { layoutId, sizeId, setIds: sets.map((set) => set.id) };
 }
 
+/** Public playlist art has no owner or tick board to consult. Never substitute
+ * a different size when the climb explicitly rules out the layout default. */
+export function resolveCatalogRenderBoard(
+  args: Omit<ResolveRenderBoardArgs, 'ownerBoards' | 'tickBoard'>,
+): RenderBoardConfig | null {
+  const { boardType, climbLayoutId, compatibleSizeIds, requiredSetIds } = args;
+  const boardName = toBoardName(boardType);
+  if (!boardName || boardName === 'spray' || climbLayoutId == null) {
+    return null;
+  }
+  const sizes = compatibleSizeIds?.length ? compatibleSizeIds : null;
+  const preferred = resolveRenderBoard({ ...args, tickBoard: null, ownerBoards: [] });
+  if (preferred && climbFitsBoard(preferred, sizes, requiredSetIds)) {
+    return preferred;
+  }
+  // Woods uses a different hold map for each size. Its resolver deliberately
+  // returns null for a climb without a known size.
+  if (boardName === 'woods' || boardName === 'moonboard') {
+    return null;
+  }
+  const candidates = candidateSizesForLayout(boardName, climbLayoutId, sizes);
+  for (const size of [...candidates].sort((a, b) => getSizeRank(boardName, b.id) - getSizeRank(boardName, a.id))) {
+    const board = configForSize(boardName, climbLayoutId, size.id);
+    if (board && climbFitsBoard(board, sizes, requiredSetIds)) {
+      return board;
+    }
+  }
+  return null;
+}
+
 /**
  * Rung 4 — the no-information default: the layout's biggest size with every set
  * installed. Covers MoonBoard (one fixed size, sets per layout) and the orphaned

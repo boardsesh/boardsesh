@@ -5506,6 +5506,36 @@ export type HoldStat = {
   totalUses: Scalars['Int']['output'];
 };
 
+export type InstagramArtworkInput = {
+  angle?: InputMaybe<Scalars['Int']['input']>;
+  boardType?: InputMaybe<Scalars['String']['input']>;
+  branded: Scalars['Boolean']['input'];
+  crew?: InputMaybe<Scalars['Boolean']['input']>;
+  gradeFormat: Scalars['String']['input'];
+  /** Climb, playlist, profile or completed session identifier. Monthly and yearly recaps always belong to the caller. */
+  id?: InputMaybe<Scalars['ID']['input']>;
+  kind: InstagramArtworkKind;
+  layoutId?: InputMaybe<Scalars['Int']['input']>;
+  mirrored?: InputMaybe<Scalars['Boolean']['input']>;
+  /** YYYY-MM or YYYY for the selected recap. */
+  period?: InputMaybe<Scalars['String']['input']>;
+  setIds?: InputMaybe<Scalars['String']['input']>;
+  sizeId?: InputMaybe<Scalars['Int']['input']>;
+  style: InstagramArtworkStyle;
+  timeZone?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type InstagramArtworkKind = 'climb' | 'month' | 'playlist' | 'profile' | 'session' | 'year';
+
+export type InstagramArtworkStyle =
+  /** Compact transparent climb overlay for beta footage. */
+  | 'beta'
+  | 'card'
+  | 'minimal'
+  /** Climb name, grade and angle without a board diagram. */
+  | 'text'
+  | 'visual';
+
 /** A scanned post whose climb name matched multiple climbs — the user picks one. */
 export type InstagramBetaAmbiguous = {
   __typename?: 'InstagramBetaAmbiguous';
@@ -5980,6 +6010,8 @@ export type LogbookSession = {
   upvotes: Scalars['Int']['output'];
   /** True when the viewer created the session (inferred sessions belong to their climber): the same rule updateSession applies. */
   viewerCanEdit: Scalars['Boolean']['output'];
+  /** The logbook owner is a current member of this completed session. */
+  viewerCanShareArtwork: Scalars['Boolean']['output'];
   /** Each counted tick's wall as its row reads it (boardDisplayName, else the climb's layout name), deduplicated. No angle. */
   wallLabels: Array<Scalars['String']['output']>;
 };
@@ -6183,6 +6215,8 @@ export type Mutation = {
    * when the gym already has the maximum number of kiosks.
    */
   createGymKiosk: GymKiosk;
+  /** Creates a private PNG data URL for the current viewer, or null if unavailable. */
+  createInstagramArtwork?: Maybe<Scalars['String']['output']>;
   /**
    * Mint a short-lived, single-use handoff code for starting the provider's
    * browser OAuth flow (GET /integrations/:provider/start?handoff=...). Keeps
@@ -7199,6 +7233,11 @@ export type MutationCreateGymArgs = {
 /** Root mutation type for all write operations. */
 export type MutationCreateGymKioskArgs = {
   input: CreateGymKioskInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationCreateInstagramArtworkArgs = {
+  input: InstagramArtworkInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -13164,6 +13203,8 @@ export type Session = {
   users: Array<SessionUser>;
 };
 
+export type SessionArtworkScope = 'both' | 'crew' | 'personal';
+
 /**
  * Event when the session's stored boardPath changes — today carries angle
  * changes from any participant's angle selector. Recipients update their
@@ -13205,6 +13246,8 @@ export type SessionConnectionState = 'CONNECTED' | 'RECONNECTING';
 /** Full detail for a single session, including all ticks. */
 export type SessionDetail = {
   __typename?: 'SessionDetail';
+  /** Which completed session results this viewer can export. Null for live sessions and nonparticipants. */
+  artworkScope?: Maybe<SessionArtworkScope>;
   boardTypes: Array<Scalars['String']['output']>;
   commentCount: Scalars['Int']['output'];
   downvotes: Scalars['Int']['output'];
@@ -17086,15 +17129,16 @@ export type GetCrewFeedQuery = {
   };
 };
 
-export type GetSessionDetailQueryVariables = Exact<{
+export type GetSessionDetailWithArtworkQueryVariables = Exact<{
   sessionId: Scalars['ID']['input'];
 }>;
 
-export type GetSessionDetailQuery = {
+export type GetSessionDetailWithArtworkQuery = {
   __typename?: 'Query';
   sessionDetail?: {
     __typename?: 'SessionDetail';
     sessionId: string;
+    artworkScope?: SessionArtworkScope | null;
     sessionType: string;
     sessionName?: string | null;
     ownerUserId?: string | null;
@@ -18164,6 +18208,12 @@ export type HoldHeatmapQuery = {
   }>;
 };
 
+export type CreateInstagramArtworkMutationVariables = Exact<{
+  input: InstagramArtworkInput;
+}>;
+
+export type CreateInstagramArtworkMutation = { __typename?: 'Mutation'; createInstagramArtwork?: string | null };
+
 export type LiveSessionFieldsFragment = {
   __typename?: 'LiveSession';
   sessionId: string;
@@ -18517,6 +18567,7 @@ export type GetUserAscentsFeedWithSessionsQuery = {
       origin: string;
       isLive: boolean;
       viewerCanEdit: boolean;
+      viewerCanShareArtwork: boolean;
       name?: string | null;
       firstTickAt: string;
       lastTickAt: string;
@@ -18620,6 +18671,7 @@ export type GetUserGroupedAscentsFeedWithSessionsQuery = {
       origin: string;
       isLive: boolean;
       viewerCanEdit: boolean;
+      viewerCanShareArtwork: boolean;
       name?: string | null;
       firstTickAt: string;
       lastTickAt: string;
@@ -23718,13 +23770,13 @@ export const GetCrewFeedDocument = {
     },
   ],
 } as unknown as DocumentNode<GetCrewFeedQuery, GetCrewFeedQueryVariables>;
-export const GetSessionDetailDocument = {
+export const GetSessionDetailWithArtworkDocument = {
   kind: 'Document',
   definitions: [
     {
       kind: 'OperationDefinition',
       operation: 'query',
-      name: { kind: 'Name', value: 'GetSessionDetail' },
+      name: { kind: 'Name', value: 'GetSessionDetailWithArtwork' },
       variableDefinitions: [
         {
           kind: 'VariableDefinition',
@@ -23749,6 +23801,7 @@ export const GetSessionDetailDocument = {
               kind: 'SelectionSet',
               selections: [
                 { kind: 'Field', name: { kind: 'Name', value: 'sessionId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'artworkScope' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'sessionType' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'sessionName' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'ownerUserId' } },
@@ -23866,7 +23919,7 @@ export const GetSessionDetailDocument = {
       },
     },
   ],
-} as unknown as DocumentNode<GetSessionDetailQuery, GetSessionDetailQueryVariables>;
+} as unknown as DocumentNode<GetSessionDetailWithArtworkQuery, GetSessionDetailWithArtworkQueryVariables>;
 export const SetSessionHealthKitWorkoutIdDocument = {
   kind: 'Document',
   definitions: [
@@ -26475,6 +26528,42 @@ export const HoldHeatmapDocument = {
     },
   ],
 } as unknown as DocumentNode<HoldHeatmapQuery, HoldHeatmapQueryVariables>;
+export const CreateInstagramArtworkDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'CreateInstagramArtwork' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'InstagramArtworkInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'createInstagramArtwork' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<CreateInstagramArtworkMutation, CreateInstagramArtworkMutationVariables>;
 export const FollowedLiveSessionsDocument = {
   kind: 'Document',
   definitions: [
@@ -27189,6 +27278,7 @@ export const GetUserAscentsFeedWithSessionsDocument = {
                       { kind: 'Field', name: { kind: 'Name', value: 'origin' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'isLive' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'viewerCanEdit' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'viewerCanShareArtwork' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'name' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'firstTickAt' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'lastTickAt' } },
@@ -27358,6 +27448,7 @@ export const GetUserGroupedAscentsFeedWithSessionsDocument = {
                       { kind: 'Field', name: { kind: 'Name', value: 'origin' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'isLive' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'viewerCanEdit' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'viewerCanShareArtwork' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'name' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'firstTickAt' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'lastTickAt' } },

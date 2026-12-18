@@ -1,3 +1,4 @@
+import { HighlightShareHost } from '../src/components/highlight-share/HighlightShareHost';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -33,6 +34,7 @@ function ProfileRecapScreen() {
   }, []);
   return (
     <View style={styles.backing}>
+      <HighlightShareHost />
       <ProfileRecapPlayer
         onClose={close}
         linkUserId={singleParam(userId)}

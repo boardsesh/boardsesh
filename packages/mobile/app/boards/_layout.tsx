@@ -1,3 +1,4 @@
+import { HighlightShareHost } from '../../src/components/highlight-share/HighlightShareHost';
 import { Stack, router } from 'expo-router';
 import { SprayWizardExitButton } from '../../src/components/spray-wall/SprayWizardExitButton';
 import { resolveBoardReturnTo } from '../../src/lib/boards/board-return-to';
@@ -193,6 +194,7 @@ function BoardsLayout() {
           }}
         />
       </Stack>
+      <HighlightShareHost />
     </GymRouteStackContext.Provider>
   );
 }

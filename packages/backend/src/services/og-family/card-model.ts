@@ -15,9 +15,9 @@ import {
 import { BOARD_TYPE_LABELS, toFlatFrames, type BoardName } from '@boardsesh/board-constants';
 import { getBoulderGradesForBoard } from '@boardsesh/board-constants/boulder-grade-mapping';
 import {
-  getDefaultRenderBoard,
   parseBoardPath,
   parseNamedBoardPath,
+  resolveCatalogRenderBoard,
   resolveRenderBoard,
   supportsStaticBoardRender,
   type RenderBoardConfig,
@@ -78,46 +78,45 @@ export function isRenderableConfig(config: BoardConfig): boolean {
 
 export const PLAYLIST_ART_PAGE_SIZE = 20;
 
-export type PlaylistArtClimb = { layoutId: number | null; frames: string | null };
+export type PlaylistArtClimb = {
+  boardType: string | null;
+  layoutId: number | null;
+  compatibleSizeIds: number[] | null;
+  requiredSetIds: number[] | null;
+  frames: string | null;
+};
 
 /**
  * The art for a playlist: one climb, the first in the list's own order on the
  * most-used layout of its first page, in that climb's real LED colours.
  */
 export function buildPlaylistArt(boardName: BoardName, climbs: readonly PlaylistArtClimb[]): OgFamilyArtSpec | null {
-  const withLayout = climbs.flatMap((climb) => {
-    // A multi-frame climb is the union of its frames, not frame 0.
-    const frames = toFlatFrames(climb.frames, boardName);
-    return climb.layoutId !== null && frames ? [{ layoutId: climb.layoutId, frames }] : [];
-  });
-  const [firstClimb] = withLayout;
-  if (!firstClimb) {
-    return null;
+  // Legacy playlists can mix boards. Layout and hold IDs are board-local.
+  const groups = new Map<number, PlaylistArtClimb[]>();
+  for (const climb of climbs) {
+    if (climb.boardType !== boardName || climb.layoutId === null || !climb.frames) {
+      continue;
+    }
+    const group = groups.get(climb.layoutId) ?? [];
+    group.push(climb);
+    groups.set(climb.layoutId, group);
   }
-
-  const countByLayout = new Map<number, number>();
-  for (const climb of withLayout) {
-    countByLayout.set(climb.layoutId, (countByLayout.get(climb.layoutId) ?? 0) + 1);
+  // Stable sort preserves playlist order on ties. A Woods board in particular
+  // can reuse hold IDs for different positions on different sizes.
+  const ranked = [...groups.values()].sort((left, right) => right.length - left.length);
+  for (const { layoutId, compatibleSizeIds, requiredSetIds, frames } of ranked.flat()) {
+    const board = resolveCatalogRenderBoard({
+      boardType: boardName,
+      climbLayoutId: layoutId,
+      compatibleSizeIds,
+      requiredSetIds,
+    });
+    const art = buildClimbArt(boardName, frames, board);
+    if (art?.frames) {
+      return art;
+    }
   }
-  // Ties go to the layout that appears first, which is the one the owner put first.
-  const dominantLayoutId = [...countByLayout].reduce((best, entry) => (entry[1] > best[1] ? entry : best))[0];
-
-  const defaultBoard = getDefaultRenderBoard(boardName, dominantLayoutId);
-  if (!defaultBoard) {
-    return null;
-  }
-  const config: BoardConfig = {
-    boardName,
-    layoutId: defaultBoard.layoutId,
-    sizeId: defaultBoard.sizeId,
-    setIds: defaultBoard.setIds.join(','),
-  };
-  if (!isRenderableConfig(config)) {
-    return null;
-  }
-
-  const litClimb = withLayout.find((climb) => climb.layoutId === dominantLayoutId) ?? firstClimb;
-  return { ...config, frames: litClimb.frames };
+  return null;
 }
 
 export type PlaylistSummaryForCard = { p10Difficulty: number; p90Difficulty: number } | null | undefined;

@@ -16,6 +16,8 @@ export const logbookSessionsTypeDefs = /* GraphQL */ `
     isLive: Boolean!
     "True when the viewer created the session (inferred sessions belong to their climber): the same rule updateSession applies."
     viewerCanEdit: Boolean!
+    "The logbook owner is a current member of this completed session."
+    viewerCanShareArtwork: Boolean!
     "The session's name, when someone named it."
     name: String
     "The climber's first readable tick in the session (ISO 8601, UTC)."

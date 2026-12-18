@@ -298,6 +298,9 @@ importers:
       '@boardsesh/offline-sync':
         specifier: workspace:*
         version: link:../shared/offline-sync
+      '@boardsesh/play-view':
+        specifier: workspace:*
+        version: link:../shared/play-view
       '@boardsesh/pr-body':
         specifier: workspace:*
         version: link:../shared/pr-body

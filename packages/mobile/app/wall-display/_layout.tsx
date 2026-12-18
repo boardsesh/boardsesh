@@ -1,3 +1,4 @@
+import { HighlightShareHost } from '../../src/components/highlight-share/HighlightShareHost';
 import { useEffect, useMemo } from 'react';
 import { Stack } from 'expo-router';
 import { DevicePickerSheetHost } from '../../src/components/ble/DevicePickerSheetHost';
@@ -46,6 +47,7 @@ function WallDisplayLayout() {
         <Stack.Screen name="settings" options={{ headerShown: false }} />
         <Stack.Screen name="session/[sessionId]" options={{ headerShown: true }} />
       </Stack>
+      <HighlightShareHost />
       {/* Claims the picker from the app-root host while mounted, as /play does, so
           Connect in the kiosk presents over this modal instead of behind it. */}
       <DevicePickerSheetHost registerExternal />

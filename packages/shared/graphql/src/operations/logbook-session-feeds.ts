@@ -60,6 +60,7 @@ export const GET_USER_ASCENTS_FEED_WITH_SESSIONS = gql`
         origin
         isLive
         viewerCanEdit
+        viewerCanShareArtwork
         name
         firstTickAt
         lastTickAt
@@ -153,6 +154,7 @@ export const GET_USER_GROUPED_ASCENTS_FEED_WITH_SESSIONS = gql`
         origin
         isLive
         viewerCanEdit
+        viewerCanShareArtwork
         name
         firstTickAt
         lastTickAt

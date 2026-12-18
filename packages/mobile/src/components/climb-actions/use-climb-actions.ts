@@ -269,8 +269,8 @@ export function useClimbActions({
   const moderationEnabled = useClimbModerationEnabled();
   const ownDeleteClimb = useDeleteClimbAction();
   const requestDeleteClimb = hostDeleteClimb ?? ownDeleteClimb;
-  // Native share sheet — the same action the play drawer uses.
   const shareClimb = useShareClimb({
+    mirrored: mirrorControl?.isMirrored,
     climb,
     boardName: boardConfig?.boardName ?? '',
     layoutId: boardConfig?.layoutId ?? 0,
