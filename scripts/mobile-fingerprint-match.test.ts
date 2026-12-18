@@ -1,6 +1,6 @@
 /// <reference types="node" />
 
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 
 import { describe, expect, it } from 'vitest';
 
@@ -56,13 +56,22 @@ describe('normalizeFingerprint', () => {
 // fallback — that gap shipped a broken republish job (ERR_MODULE_NOT_FOUND) that
 // every unit test above stayed green through. Spawn it exactly as the workflow does.
 describe('CLI invocation (node --experimental-strip-types)', () => {
-  it('resolves its imports and prints a verdict, matching the workflow invocation', () => {
-    const scriptPath = new URL('./mobile-fingerprint-match.ts', import.meta.url).pathname;
-    const stdout = execFileSync(
+  const scriptPath = new URL('./mobile-fingerprint-match.ts', import.meta.url).pathname;
+
+  it.each([
+    [SHIPPED, SHIPPED, 0, 'mismatch=false'],
+    [OTHER, SHIPPED, 0, 'mismatch=true'],
+    [SHIPPED, SHIPPED.slice(0, 12), 1, ''],
+    ['', SHIPPED, 1, ''],
+    [OTHER.slice(0, 12), SHIPPED, 1, ''],
+    [OTHER, 'invalid', 1, ''],
+  ] as const)('distinguishes drift from invalid fingerprints (%s, %s)', (resolved, expected, status, verdict) => {
+    const result = spawnSync(
       process.execPath,
-      ['--experimental-strip-types', scriptPath, '--resolved', SHIPPED, '--expected', SHIPPED],
+      ['--experimental-strip-types', scriptPath, '--resolved', resolved, '--expected', expected],
       { encoding: 'utf8' },
     );
-    expect(stdout.trim()).toBe('mismatch=false');
+    expect(result.status).toBe(status);
+    expect(result.stdout.trim()).toBe(verdict);
   });
 });

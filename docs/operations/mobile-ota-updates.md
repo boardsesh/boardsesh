@@ -2045,11 +2045,12 @@ reads the fleet as healthy (the same blind spot noted for the V2 cutover above).
 **The fix is an ordering invariant:** for a given fingerprint, at least one publish must happen
 strictly *after* the last binary carrying it finished bundling. Each native workflow therefore
 dispatches `mobile-ota-production.yml` once its store upload lands, passing `expect_fingerprint`
-(the value it just tagged and embedded). The dispatched run re-resolves the fingerprint and
+(the full 40-character lowercase hash embedded in the binary). The dispatched run re-resolves the fingerprint and
 **skips** if `main` has since moved to a new native change — publishing under the new fingerprint
-would ship JS assuming native code that binary lacks. That leaves the just-shipped binary
-permanently on its embedded bundle, which is correct: its replacement is already building, and
-`mobile-ota-backport.yml` is the escape hatch if that cohort needs a JS fix meanwhile.
+would ship JS assuming native code that binary lacks. A verified mismatch records the skip in the
+run summary and exits successfully without generating a changelog or sending a deployment alert.
+A failed or incomplete fingerprint resolution still fails the job. The older binary keeps its
+embedded bundle and compatible updates. Use `mobile-ota-backport.yml` if that cohort needs a JS fix.
 
 Two details that make it hold:
 
