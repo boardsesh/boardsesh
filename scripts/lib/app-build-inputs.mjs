@@ -22,6 +22,8 @@ const COMMON_BUILD_INPUTS = new Set([
 
 const BROWSER_BUILD_INPUTS = new Set([
   'scripts/build-expo-web-export.sh',
+  'scripts/lib/prepare-expo-web-production.sh',
+  'scripts/lib/verify-expo-web-production.sh',
   'scripts/lib/patch-expo-web-pwa-manifest.mjs',
   'scripts/lib/inspect-expo-web-export.mjs',
   'scripts/lib/carry-over-expo-web-chunks.mjs',

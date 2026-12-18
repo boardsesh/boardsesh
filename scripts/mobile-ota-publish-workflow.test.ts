@@ -114,12 +114,11 @@ describe('production OTA workflow reliability', () => {
   });
 
   it('serializes runs without cancelling an active publish and has enough retry time', () => {
-    expect(production).toContain("'mobile-ota-staging' || 'mobile-ota-production'");
     expect(production).toContain('cancel-in-progress: false');
     const timeout = Number(jobBlock(production, 'publish').match(/timeout-minutes: (\d+)/)?.[1]);
-    // iOS then Android in one job, so the job must outlast two full backoff
-    // budgets. Killed mid-backoff, the run dies by timeout and never reports
-    // `s3-slowdown` or fires the failure notification.
+    // Direct publishes still run iOS then Android in one job. A timeout
+    // during either backoff kills the run before it can report
+    // `s3-slowdown` or fire the failure notification.
     expect(timeout).toBeGreaterThanOrEqual(minimumPublishJobTimeoutMinutes(2, false, true));
   });
 
@@ -500,11 +499,10 @@ describe('production OTA workflow reliability', () => {
       ['mobile-ota-production.yml', productionWorkflow.jobs.publish.concurrency ?? {}],
       ['mobile-ota-backport.yml', (parse(backport) as { concurrency: Concurrency }).concurrency],
     ] as const) {
-      // Read the PARSED concurrency block, not the workflow text: both files
-      // explain `queue: max` in a comment right above the setting, so a
-      // `toContain('queue: max')` stays green when the setting itself is deleted.
       if (name === 'mobile-ota-production.yml') {
-        expect(concurrency.group).toContain("'mobile-ota-staging' || 'mobile-ota-production'");
+        expect(concurrency.group).toContain(
+          "format('mobile-ota-staging-{0}', matrix.platform) || 'mobile-ota-production'",
+        );
       } else {
         expect(concurrency.group, `${name} must share the production lane`).toBe('mobile-ota-production');
       }

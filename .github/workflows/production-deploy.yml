@@ -114,6 +114,10 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+          # Keep the full commit graph for cumulative diffs, without historical blobs.
+          sparse-checkout: |
+            scripts/lib
+            packages/shared/pr-body
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -193,6 +197,9 @@ jobs:
       web_railway_origin: ${{ steps.resolve.outputs.web_railway_origin }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /scripts/production-web-deploy-targets.mjs
 
       - name: Resolve web deploy targets
         id: resolve
@@ -331,6 +338,8 @@ jobs:
         id: buildx-hosted
         uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4
         with:
+          # GitHub discards this VM after one job. Avoid waiting for buildx rm.
+          cleanup: false
           cache-binary: false
 
       - name: Extract web image metadata
@@ -403,43 +412,9 @@ jobs:
           # present in the build env.
           secrets: |
             SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN }}
-          # A REGISTRY cache on GHCR, not `type=gha`. The gha backend cannot
-          # work for these images: the repo cache measured 36.45 GB across 227
-          # entries on 2026-09-02 against GitHub's 10 GB ceiling, so eviction is
-          # continuous — four distinct ~843 MB dependency-layer blobs were
-          # written in 19 hours, meaning the scope missed on essentially every
-          # build. Two of them were byte-identical to layers GHCR was already
-          # storing, so the same blob was paid for twice.
-          #
-          # `web-main` was additionally a scope NOBODY wrote (the `cache-to` was
-          # removed on purpose to protect the mobile gradle caches), so this
-          # `cache-from` was a guaranteed miss and every production web build
-          # ran cold — 8m00s-9m24s across six deploys with zero variance.
-          #
-          # Moving to the registry RETURNS 5.91 GB to the gha budget rather than
-          # spending it, which is strictly better for the mobile PRs the original
-          # refusal was protecting. GitHub Packages storage and bandwidth are
-          # free for public packages, and this job already holds push
-          # credentials.
-          #
-          # The ref is a tag on the SAME image repository on purpose: when a
-          # cached layer is also an image layer, the blob already exists there
-          # under the same digest, so the export is a manifest write plus "layer
-          # already exists" instead of a second upload of the same bytes.
-          #
-          # `mode=max` is mandatory here, not cosmetic: Dockerfile.web is
-          # multi-stage, and both the dependency layer (47.0s) and `next build`
-          # (118.0s) live in the `builder` stage and contribute nothing to the
-          # final image. `mode=min` would cache the three cheap runner COPYs and
-          # none of the expensive work.
-          #
-          # `image-manifest=true` + `oci-mediatypes=true` are the pair GHCR
-          # needs; neither works without the other. No `compression=zstd` — the
-          # image export stays gzip for Railway, and a zstd cache would force
-          # every layer to be compressed a second time.
-          #
-          # `ignore-error=true` because this is the production deploy path: a
-          # GHCR 5xx while exporting a cache must not turn a shipped release red.
+          # Share intermediate dependency layers via GHCR. The Actions cache
+          # evicts these large layers under mobile CI load. Keep mode=max for
+          # builder stages and never block release on cache export errors.
           cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ env.WEB_IMAGE_NAME }}:buildcache-main
           cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ env.WEB_IMAGE_NAME }}:buildcache-main,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
 
@@ -475,9 +450,10 @@ jobs:
         with:
           node-version: '22.x'
           cache: false
+          run-install: false
 
       - name: Install dependencies
-        run: vp install --frozen-lockfile
+        run: vp install --filter boardsesh-monorepo... --frozen-lockfile
 
       - name: Log in to GHCR
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
@@ -502,6 +478,7 @@ jobs:
 
       - name: Publish and validate immutable Next assets
         env:
+          NEXT_STATIC_REQUESTS_PER_SECOND: ${{ vars.NEXT_STATIC_REQUESTS_PER_SECOND }}
           STATIC_ASSETS_S3_BUCKET_NAME: ${{ secrets.STATIC_ASSETS_S3_BUCKET_NAME }}
           STATIC_ASSETS_AWS_ACCESS_KEY_ID: ${{ secrets.STATIC_ASSETS_AWS_ACCESS_KEY_ID }}
           STATIC_ASSETS_AWS_SECRET_ACCESS_KEY: ${{ secrets.STATIC_ASSETS_AWS_SECRET_ACCESS_KEY }}
@@ -598,6 +575,8 @@ jobs:
         id: buildx-hosted
         uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4
         with:
+          # GitHub discards this VM after one job. Avoid waiting for buildx rm.
+          cleanup: false
           cache-binary: false
 
       - name: Extract metadata
@@ -668,37 +647,49 @@ jobs:
     environment: Production
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/*/
+            /patches/
+            /packages/*/package.json
+            /packages/board-renderer/wasm/package.json
+            /packages/web/patches/
+            /packages/db/patches/
+            /packages/db/scripts/
+            /packages/db/src/
+            /packages/db/tsconfig.json
+            /packages/db/drizzle/*.sql
+            /packages/db/drizzle/meta/_journal.json
+            /packages/board-constants/
+            /packages/shared/
+            /packages/shared-schema/
+            /packages/sync-runtime/
+            /scripts/lib/
 
       - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
         with:
           node-version: '22.x'
           cache: false
+          run-install: false
 
       - name: Install dependencies
-        run: vp install --frozen-lockfile
+        run: vp install --filter @boardsesh/db... --frozen-lockfile
 
       - name: Verify direct database connection
         env:
           DATABASE_DIRECT_ENDPOINT: ${{ vars.DATABASE_DIRECT_ENDPOINT }}
           MIGRATOR_DATABASE_URL: ${{ secrets.MIGRATOR_DATABASE_URL }}
-        run: vp exec tsx packages/db/scripts/verify-direct-database.ts
+        run: vp exec pnpm --filter @boardsesh/db exec tsx scripts/verify-direct-database.ts
 
       - name: Run database migrations
         env:
-          # Migrations run as the dedicated boardsesh_migrator role, never as
-          # the shared secrets.DATABASE_URL identity: that secret is also what
-          # the Vercel build's page-data collection connects with, and after
-          # the PG16 role transition it carries the boardsesh_runtime
-          # credential, which deliberately cannot run DDL.
+          # The runtime login cannot run DDL. Reserve the migrator session
+          # and SET ROLE to its NOLOGIN owner for the whole migration.
           DATABASE_URL: ${{ secrets.MIGRATOR_DATABASE_URL }}
-          # The five-variable migration execution contract
-          # (docs/operations/postgres-18-migration.md §"Target roles and secrets") makes
-          # the runner reserve one session, SET ROLE to the NOLOGIN owner for
-          # DDL — the migrator itself deliberately cannot CREATE — and
-          # reconcile runtime ACLs afterward. All five must be set together;
-          # without them the runner's own `CREATE SCHEMA IF NOT EXISTS
-          # "drizzle"` fails as the migrator with "permission denied for
-          # database railway".
+          # Keep all five role settings together to reconcile runtime ACLs.
+          # See docs/operations/postgres-18-migration.md, Target roles and secrets.
           MIGRATION_OWNER_ROLE: boardsesh_owner
           MIGRATION_LOGIN_ROLE: boardsesh_migrator
           EXPECTED_MIGRATION_DATABASE: railway
@@ -714,7 +705,7 @@ jobs:
       - name: Initialize local place search
         env:
           DB_URL: ${{ secrets.DATABASE_URL }}
-        run: vp run db:import-places -- --if-empty
+        run: vp exec pnpm --filter @boardsesh/db run db:import-places --if-empty
 
   # Round 5b of the DSM saga (#5352, #5369). Migration 0225 tried to set
   # `max_parallel_workers_per_gather = 0` with `ALTER DATABASE ... SET`, which
@@ -780,6 +771,12 @@ jobs:
     environment: Production
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          sparse-checkout: |
+            .github/actions/railway-redeploy
+            .github/actions/railway-rollback
+            scripts
+            packages/shared/board-render/src/generated
 
       - name: Show image being deployed
         run: |
@@ -1262,6 +1259,12 @@ jobs:
     environment: Production
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          sparse-checkout: |
+            .github/actions/railway-redeploy
+            .github/actions/railway-rollback
+            scripts
+            packages/web/app/lib
 
       # The smoke below is a .ts file run by plain `node` (type stripping), so
       # this job needs a pinned Node 22.x — and the composite action's poll runs
@@ -1291,15 +1294,8 @@ jobs:
 
       - name: Post-deploy smoke against the Railway web origin
         id: railway-smoke
-        # Runs AFTER the deploy, so it is a detector, not a gate — it can turn
-        # the job red (and fire notify-failure) but can never block a deploy from
-        # going out. A fail-closed deploy gate stopped production deploys for two
-        # days once already (#3977).
-        #
-        # Always capture the outcome so a failure can restore the exact
-        # last-known-good deployment before the job turns red. Railway now
-        # serves www, so this smoke is live: a failure rolls the service back
-        # and then fails the job.
+        # Capture failures after deployment so the rollback can restore the
+        # captured last-known-good deployment before failing this job.
         if: steps.railway-redeploy.outcome == 'success'
         continue-on-error: true
         env:
@@ -1323,10 +1319,6 @@ jobs:
           SMOKE_EXPECTED_RELEASE: ${{ github.sha }}
         run: node scripts/warm-marketing-pages.ts
 
-      # Unconditional since the Vercel scrub. While Vercel still served www a
-      # Railway smoke failure was a shadow signal and rolling back would have
-      # been noise; now it is the live origin, so a failed smoke must restore
-      # the captured last-known-good deployment.
       - name: Restore the previous Railway web deployment
         id: railway-rollback
         if: steps.railway-smoke.outcome == 'failure'
@@ -1527,8 +1519,42 @@ jobs:
   # Vercel Instant Rollback probe that used to automate it went away with Vercel.
   # Browser GraphQL documents share the native schema contract. Publish them
   # after the same backend rollout so new fields validate on the live API.
+  # Overlap export with server builds. App-only releases export directly in
+  # deploy-app-web to avoid another runner, install and artifact round trip.
+  prepare-app-web:
+    needs: detect-changes
+    if: >-
+      needs.detect-changes.outputs.app_changed == 'true'
+      && vars.APP_WEB_DEPLOY_HOLD == ''
+      && (needs.detect-changes.outputs.web_changed == 'true' || needs.detect-changes.outputs.backend_changed == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      digest: ${{ steps.export.outputs.digest }}
+      artifact: ${{ steps.export.outputs.artifact }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
+        with:
+          node-version: '22.x'
+          cache: false
+          run-install: false
+      - run: vp install --frozen-lockfile
+      - id: export
+        run: bash scripts/lib/prepare-expo-web-production.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.export.outputs.artifact }}
+          path: ${{ runner.temp }}/app-standalone.tar
+          if-no-files-found: error
+          retention-days: 7
+
   deploy-app-web:
-    needs: [detect-changes, sync-static-assets, migrate, deploy-production-backend]
+    needs: [detect-changes, sync-static-assets, prepare-app-web, migrate, deploy-production-backend]
     if: >-
       !cancelled()
       && needs.detect-changes.result == 'success'
@@ -1549,70 +1575,38 @@ jobs:
         with:
           node-version: '22.x'
           cache: false
+          run-install: false
 
       - name: Install dependencies
         run: vp install --frozen-lockfile
 
-      - name: Build standalone Expo web export (production env baked in)
-        # The EXPO_PUBLIC_* values come from the workflow-level `env:` block
-        # (see the header) so mobile-ci-env-parity can read them; the export
-        # inherits them, no per-step re-declaration needed.
-        #
-        # BOARDSESH_EXPORT_EXPECT_URLS is inert until sibling PR #3797 lands the
-        # `--clear` + env-assertion support; once it does, it becomes the
-        # in-export stale-env detector. The independent grep step below covers us
-        # regardless of merge order.
-        run: |
-          BOARDSESH_EXPORT_EXPECT_URLS="https://ws.boardsesh.com https://www.boardsesh.com" \
-          bash scripts/build-expo-web-export.sh --subdomain "$RUNNER_TEMP/app-standalone"
+      - name: Download only this production run's export
+        if: needs.prepare-app-web.result == 'success'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ needs.prepare-app-web.outputs.artifact }}
+          path: ${{ runner.temp }}/prepared-app
 
       - name: Verify production origins and telemetry keys are baked into the bundles
-        # Belt-and-braces stale-env guard, independent of #3797's
-        # BOARDSESH_EXPORT_EXPECT_URLS. `expo export` reuses Metro's transform
-        # cache even when EXPO_PUBLIC_* change, so an old env can silently ship;
-        # grep the emitted JS bundles for each expected value and fail otherwise.
-        #
-        # The telemetry keys are checked here for the same reason the origins
-        # are: EXPO_PUBLIC_* are inlined at build time, so "the workflow set it"
-        # and "the bundle contains it" are different claims. This step asserts
-        # the second. It does NOT prove either SDK initialises under
-        # react-native-web — that needs the preview check in the PR body.
         env:
+          PREPARATION: ${{ needs.prepare-app-web.result }}
+          EXPECTED_DIGEST: ${{ needs.prepare-app-web.outputs.digest }}
           POSTHOG_KEY: ${{ vars.NEXT_PUBLIC_POSTHOG_KEY }}
         run: |
           set -euo pipefail
-          js_glob="$RUNNER_TEMP/app-standalone/_expo/static/js/web"
-          for origin in ws.boardsesh.com www.boardsesh.com; do
-            if ! grep -rql "$origin" "$js_glob"/*.js; then
-              echo "::error::Expected origin '$origin' not found in $js_glob/*.js — stale env baked into the export?" >&2
-              exit 1
-            fi
-            echo "ok: found '$origin' in the emitted bundles"
-          done
-
-          # Sentry: match the DSN's ingest host, not the whole DSN, so the log
-          # never echoes the key portion.
-          if ! grep -rql "o4510644927660032.ingest.us.sentry.io" "$js_glob"/*.js; then
-            echo "::error::Sentry DSN not baked into the export — app.boardsesh.com would ship with no crash reporting." >&2
-            exit 1
-          fi
-          echo "ok: found the Sentry ingest host in the emitted bundles"
-
-          if [ -z "${POSTHOG_KEY:-}" ]; then
-            echo "::error::vars.NEXT_PUBLIC_POSTHOG_KEY is unset — the export would ship with analytics disabled." >&2
-            exit 1
-          fi
-          if ! grep -rql "$POSTHOG_KEY" "$js_glob"/*.js; then
-            echo "::error::PostHog key not baked into the export — app.boardsesh.com would ship with no analytics." >&2
-            exit 1
-          fi
-          echo "ok: found the PostHog key in the emitted bundles"
-
-          if ! grep -rql "production-web" "$js_glob"/*.js; then
-            echo "::error::EXPO_PUBLIC_SENTRY_ENVIRONMENT not baked in — app events would be indistinguishable from the native fleet." >&2
-            exit 1
-          fi
-          echo "ok: found the production-web environment tag in the emitted bundles"
+          case "$PREPARATION" in
+            success)
+              cd "$RUNNER_TEMP/prepared-app"
+              [[ "$EXPECTED_DIGEST" =~ ^[a-f0-9]{64}$ ]]
+              actual=$(sha256sum app-standalone.tar | cut -d' ' -f1)
+              [[ "$actual" == "$EXPECTED_DIGEST" ]] || { echo "::error::Browser archive digest mismatch"; exit 1; }
+              tar -xf app-standalone.tar -C "$RUNNER_TEMP"
+              cd "$GITHUB_WORKSPACE"
+              ;;
+            skipped) bash scripts/lib/prepare-expo-web-production.sh ;;
+            *) echo "::error::Browser export failed or was cancelled"; exit 1 ;;
+          esac
+          bash scripts/lib/verify-expo-web-production.sh
 
       - name: Carry the previous deploys' chunks forward
         id: carryover
@@ -1995,6 +1989,7 @@ jobs:
         deploy-web-railway,
         deploy-production-backend,
         deploy-cloudflare,
+        prepare-app-web,
         deploy-app-web,
         deploy-docs,
       ]
@@ -2019,6 +2014,7 @@ jobs:
           DEPLOY_WEB_RAILWAY: ${{ needs.deploy-web-railway.result }}
           DEPLOY_BACKEND: ${{ needs.deploy-production-backend.result }}
           DEPLOY_CLOUDFLARE: ${{ needs.deploy-cloudflare.result }}
+          PREPARE_APP_WEB: ${{ needs.prepare-app-web.result }}
           DEPLOY_APP_WEB: ${{ needs.deploy-app-web.result }}
           DEPLOY_DOCS: ${{ needs.deploy-docs.result }}
           STAGE_MOBILE_OTA: ${{ needs.stage-mobile-ota.result }}
@@ -2033,8 +2029,8 @@ jobs:
             exit 0
           fi
           # URL wrapped in <…> so Discord suppresses the inline preview embed.
-          CONTENT=$(printf '🚨 **Production deploy failed** on \`%s\`\n• detect-changes: %s\n• stage-mobile-ota: %s\n• promote-mobile-ota: %s\n• promote-early-mobile-ota: %s\n• verify-mobile-ota: %s\n• resolve-web-targets: %s\n• sync-static-assets: %s\n• build-web: %s\n• publish-next-assets: %s\n• build-backend: %s\n• migrate: %s\n• verify-serial-plan: %s\n• deploy-web-railway: %s\n• deploy-production-backend: %s\n• deploy-cloudflare: %s\n• deploy-app-web: %s\n• deploy-docs: %s\n<%s>' \
-            "${COMMIT_SHA:0:7}" "$DETECT_CHANGES" "$STAGE_MOBILE_OTA" "$PROMOTE_MOBILE_OTA" "$EARLY_MOBILE_OTA" "$VERIFY_MOBILE_OTA" "$RESOLVE_WEB_TARGETS" "$SYNC_STATIC_ASSETS" "$BUILD_WEB" "$PUBLISH_NEXT_ASSETS" "$BUILD_BACKEND" "$MIGRATE" "$VERIFY_SERIAL_PLAN" "$DEPLOY_WEB_RAILWAY" "$DEPLOY_BACKEND" "$DEPLOY_CLOUDFLARE" "$DEPLOY_APP_WEB" "$DEPLOY_DOCS" "$RUN_URL")
+          CONTENT=$(printf '🚨 **Production deploy failed** on \`%s\`\n• detect-changes: %s\n• stage-mobile-ota: %s\n• promote-mobile-ota: %s\n• promote-early-mobile-ota: %s\n• verify-mobile-ota: %s\n• resolve-web-targets: %s\n• sync-static-assets: %s\n• build-web: %s\n• publish-next-assets: %s\n• build-backend: %s\n• migrate: %s\n• verify-serial-plan: %s\n• deploy-web-railway: %s\n• deploy-production-backend: %s\n• deploy-cloudflare: %s\n• prepare-app-web: %s\n• deploy-app-web: %s\n• deploy-docs: %s\n<%s>' \
+            "${COMMIT_SHA:0:7}" "$DETECT_CHANGES" "$STAGE_MOBILE_OTA" "$PROMOTE_MOBILE_OTA" "$EARLY_MOBILE_OTA" "$VERIFY_MOBILE_OTA" "$RESOLVE_WEB_TARGETS" "$SYNC_STATIC_ASSETS" "$BUILD_WEB" "$PUBLISH_NEXT_ASSETS" "$BUILD_BACKEND" "$MIGRATE" "$VERIFY_SERIAL_PLAN" "$DEPLOY_WEB_RAILWAY" "$DEPLOY_BACKEND" "$DEPLOY_CLOUDFLARE" "$PREPARE_APP_WEB" "$DEPLOY_APP_WEB" "$DEPLOY_DOCS" "$RUN_URL")
           # --fail-with-body surfaces Discord's status + error body (e.g. 429,
           # rotated webhook) in the log instead of failing silently. Don't let a
           # webhook hiccup fail the job — the alert is best-effort.
@@ -2067,6 +2063,7 @@ jobs:
         deploy-web-railway,
         deploy-production-backend,
         deploy-cloudflare,
+        prepare-app-web,
         deploy-app-web,
         deploy-docs,
       ]
@@ -2098,6 +2095,8 @@ jobs:
           # The cumulative baseline may predate many canceled pending runs.
           # Full history guarantees the shipped-PR range is available.
           fetch-depth: 0
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /package.json
 
       - name: Notify Discord (deployed + promoted)
         env:

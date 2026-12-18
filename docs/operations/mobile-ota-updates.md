@@ -549,6 +549,16 @@ and leaves production OTA unchanged. Production deploys are serialized, so a
 newer main push waits while the current staged OTA finishes; the next run then
 stages changes since the last successful production deploy. If main advanced,
 the in-flight run leaves its generated changelog for the newer run to publish.
+Staging generates the changelog once during runtime resolution, then passes its
+artifact ID to both platform jobs. iOS and Android run on separate runners
+with independent `mobile-ota-staging-<platform>` locks and transform stores.
+The parent workflow still serializes main pushes. A failed platform leaves the
+other job running for diagnostics and blocks promotion. After both source-map
+gates pass, `assemble-stage` checks the two archives have identical runtimes,
+manifest baselines and changelogs, then verifies both updates in the picker and
+uploads a single `mobile-ota-stage` artifact. Measure the time through assembly,
+including transfers, when comparing serial and parallel staging.
+
 The stage records each platform's production manifest ID before publishing;
 promotion refuses to overwrite a manual or native republish that changed either ID.
 The promoter uses each archived export's `metadata.json` for asset media types,
@@ -694,14 +704,14 @@ ladder converts a hard failure into a slow success, because each retry re-runs a
 and re-fires the identical burst. Do not shorten the ladder on the strength of 3.1.2 until a week of
 publishes says so — and note that three workflows' `timeout-minutes` floors are derived from it.
 
-Because both budgets are spent sequentially, a fully throttled production run can take ~98 minutes
+Because direct publishes spend both budgets sequentially, a fully throttled direct run can take ~98 minutes
 before it reports failure. The publish jobs' `timeout-minutes` must stay above that: a job killed
 mid-backoff dies by timeout, losing both the `s3-slowdown` diagnosis and the failure notification.
 `scripts/mobile-ota-publish-workflow.test.ts` derives each floor from the ladder via
 `minimumPublishJobTimeoutMinutes()`, so widening the budget again fails CI until the timeouts follow.
 None of this costs anything on a healthy publish, which never sleeps and finishes in under 10 minutes.
 
-When both platforms are requested, iOS then Android publish sequentially and Android still runs if
+When a direct dispatch requests both platforms, iOS then Android publish in sequence. Android still runs if
 iOS fails. The run fails unless every requested platform succeeds, but it does not automatically
 roll back a platform that already published. A single eoas invocation can still upload some objects
 before its server-row write fails; making that internal PUT/database operation atomic requires an
@@ -743,8 +753,8 @@ speedup; a green run with no compatible preview is not a cache benchmark.
 
 Before this cache, every OTA export started cold. The iOS export alone logged `Bundled 141682ms`
 for 6,545 modules, about 142 s of a 3 min 15 s publish step, and Android paid the same again.
-The `publish` job of `mobile-ota-production.yml` now starts its two exports from a warm Metro
-transform store left by an earlier successful publish, and leaves one for the next. `ci.yml`'s
+Each `publish` runner in `mobile-ota-production.yml` can reuse a signed Metro transform store
+from an earlier successful publish in the same lane. `ci.yml`'s
 `mobile-bundle` job measured 178 s cold against 90 s warm for the same exports. Expect each publish
 step to lose roughly half its bundle time once warm; the first warm staging run is the measurement
 to check.
@@ -762,7 +772,8 @@ to check.
   `packages/mobile/.env`, on top of the lockfile, workspace, Metro config, babel config,
   `app.config.ts` and `patches/**`. The publish steps must not set an `EXPO_PUBLIC_*` of their own,
   because the key step would not see it.
-- **Key and artifact name.** The key is `metro-ota-<os>-<inputs hash>-<inlined env hash>-`. The
+- **Key and artifact name.** The key is `metro-ota-<os>-<lane>-<inputs hash>-<inlined env hash>-`.
+  The lane is `ios`, `android` or `direct` so simultaneous writes have distinct names. The
   store travels as the artifact `metro-ota-store-<first 40 hex of sha256(key)>`, so a dependency
   bump or any `EXPO_PUBLIC_*` change starts cold.
 - **Who makes it.** Only `publish` runs on `main` (the staging call from `production-deploy.yml`,

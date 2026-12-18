@@ -110,7 +110,11 @@ describe('production-deploy.yml: the app.boardsesh.com deploy hold', () => {
     // a run the ping announces. Editing one alone opens a silent hole (held and
     // unannounced) or double-fires (deployed and announced as held).
     expect(jobCondition('deploy-app-web')?.replace(HOLD_CLEAR, HOLD_SET)).toBe(jobCondition('notify-app-web-held'));
-    expect(jobs['notify-app-web-held'].needs).toEqual(jobs['deploy-app-web'].needs);
+    // A hold suppresses preparation too, so the ping need not await it.
+    expect(jobs['notify-app-web-held'].needs).toEqual(
+      jobs['deploy-app-web'].needs?.filter((job) => job !== 'prepare-app-web'),
+    );
+    expect(jobCondition('prepare-app-web')).toContain(HOLD_CLEAR);
   });
 
   it('reports a hold in the success notification instead of "unchanged"', () => {
