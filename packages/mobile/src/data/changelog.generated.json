@@ -1,6 +1,22 @@
 {
-  "generatedAt": "2026-12-18T00:40:28.785Z",
+  "generatedAt": "2026-12-18T02:26:59.422Z",
   "entries": [
+    {
+      "prNumber": 8834,
+      "category": "new",
+      "title": "Share climbs, playlists, profiles and recaps to Instagram Stories and Reels.",
+      "mergedAt": "2026-12-18T01:55:18Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8834",
+      "body": "Choose a beta clip and open Instagram with a board or text sticker."
+    },
+    {
+      "prNumber": 8836,
+      "category": "new",
+      "title": "Choose Only my climbs so your crew’s laps don’t restart your rest.",
+      "mergedAt": "2026-12-18T01:44:21Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8836",
+      "body": "Start, pause, resume or reset a rest from the timer sheet."
+    },
     {
       "prNumber": 8835,
       "category": "fixed",

@@ -6,6 +6,13 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ## 2026-12-18
 
+### New
+
+- Share climbs, playlists, profiles and recaps to Instagram Stories and Reels. ([#8834](https://github.com/boardsesh/boardsesh/pull/8834))
+  Choose a beta clip and open Instagram with a board or text sticker.
+- Choose Only my climbs so your crew’s laps don’t restart your rest. ([#8836](https://github.com/boardsesh/boardsesh/pull/8836))
+  Start, pause, resume or reset a rest from the timer sheet.
+
 ### Fixed
 
 - Shared climb links stay available when lots of people open climbs at once. ([#8835](https://github.com/boardsesh/boardsesh/pull/8835))
