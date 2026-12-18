@@ -397,7 +397,7 @@ rename redraws the card. A Pango failure costs the words, not the card.
 `packages/shared/board-render/src/og-family.ts` is the layout the other share
 cards render through, the climb card included. The surface supplies an art slot
 and a text stack; the ground (`#181225`), the frosted bokeh, the scrim, the column
-and the wordmark are fixed. Since the climb card moved onto it, `og-family.ts` is
+and the wordmark are shared defaults. Playlist cards use their cover gradient instead of bokeh and a scrim. Since the climb card moved onto it, `og-family.ts` is
 in `OPAQUE_RENDER_INPUTS`: an edit to it moves `BOARD_RENDER_VERSION` and every
 climb card URL with it. `og-family-blocks.ts` (avatar, pill, dots, bars) is not. The `full` slot's numbers live in `headers.ts`
 (`OG_CARD_BOARD_BOX`, `OG_CARD_COLUMN_LEFT`, `placeOgBoard`) so the browser's render
@@ -458,7 +458,11 @@ fresh, and it runs on every non-concurrent request.
 not `Playlist.climbCount`, which also counts drafts and hidden spray climbs. Other
 callers of `climbCount` are unchanged.
 
-**Playlist art.** One climb, in its real LED colours: the first in the list's own
+**Playlist art.** The diagonal gradient follows the mobile cover's V-grade colours
+on the board's scale. A single grade fades to a darker shade. Ungraded lists use
+the saved colour or a stable palette colour from the playlist ID. White text sits
+directly on the gradient. The board has no frame or veil and the unlit holds
+draw at 40% opacity. One climb, in its real LED colours: the first in the list's own
 order on the dominant `layoutId` of its first page, drawn on `getDefaultRenderBoard`'s
 config for that layout. A multi-frame climb is flattened (`toFlatFrames`) so a hold it
 clears still shows. The card never merges several climbs onto one board.

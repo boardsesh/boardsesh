@@ -133,6 +133,7 @@ export function loadPlaylistCard(playlistId: string, fontFamily: string): Promis
         name: string;
         boardType: string;
         isPublic: boolean;
+        color: string | null;
         gradeSummary: PlaylistSummaryForCard;
       } | null;
     }>(OG_PLAYLIST_GATE, { playlistId }, context);
@@ -154,6 +155,8 @@ export function loadPlaylistCard(playlistId: string, fontFamily: string): Promis
     const boardName = playlist.boardType as BoardName;
     const art = buildPlaylistArt(boardName, climbs);
     const content = buildPlaylistCardContent({
+      playlistId,
+      color: playlist.color,
       name: playlist.name,
       boardName,
       climbCount: totalCount,

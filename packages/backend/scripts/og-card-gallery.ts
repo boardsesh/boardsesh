@@ -175,6 +175,7 @@ async function main() {
       name: 'playlist',
       art: kilterArt,
       content: cards.buildPlaylistCardContent({
+        playlistId: 'benchmarks',
         name: 'Tuesday crimps',
         boardName: 'kilter',
         climbCount: 42,

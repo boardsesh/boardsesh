@@ -298,6 +298,9 @@ importers:
       '@boardsesh/offline-sync':
         specifier: workspace:*
         version: link:../shared/offline-sync
+      '@boardsesh/playlist-covers':
+        specifier: workspace:*
+        version: link:../shared/playlist-covers
       '@boardsesh/pr-body':
         specifier: workspace:*
         version: link:../shared/pr-body
