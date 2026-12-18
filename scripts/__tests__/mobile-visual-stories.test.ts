@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   cppStoryCaptures,
+  iosPhoneCaptures,
   iosStoreCapture,
   readVisualStoryCaptures,
   storyForCaptureName,
@@ -46,12 +47,18 @@ describe('visual capture inventory', () => {
     });
   });
 
-  it('positions only the closed Duo workout above the floating Start button', () => {
+  it('positions workouts above the floating Start button on compact phones', () => {
     expect(readVisualStoryCaptures(resolve(maestroRoot, 'app-store-duo.yaml'), 'ios-store')).toContainEqual({
       name: '07-workout-generator',
       storyId: 'workout-generator--options',
     });
-    expect(iosStoreCapture('05-workout-generator.png').storyId).toBe('workout-generator--volume');
+    const standard = IOS_CAMPAIGN_CAPTURE_NAMES.map(iosStoreCapture);
+    expect(iosPhoneCaptures('iphone-16-pro-max')).toEqual(standard);
+    expect(iosPhoneCaptures('iphone-16-pro')).toEqual(
+      standard.map((capture) =>
+        capture.name === '05-workout-generator' ? { ...capture, storyId: 'workout-generator--compact' } : capture,
+      ),
+    );
     expect(iosStoreCapture('03-workout-generator.png').storyId).toBe('workout-generator--volume');
     expect(storyForCaptureName('07-workout-generator')).toBe('workout-generator--volume');
   });

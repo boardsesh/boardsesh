@@ -5,6 +5,7 @@ import { captureDuoDisplay, pngIsLit } from './ios-duo-hinge';
 import { iosStoryNavigationFlow } from './ios-story-navigation';
 import type { CaptureLogBoundary } from './capture-readiness-logs';
 import type { CppPage } from './screenshot-cpp';
+import { IOS_CAMPAIGN_CAPTURE_NAMES } from './screenshot-presentation';
 import {
   CPP_STORY_SCENES,
   CPP_STORY_TARGETS,
@@ -151,6 +152,17 @@ export function storyForCaptureName(name: string, surface: CaptureSurface = 'def
 export function iosStoreCapture(filename: string): VisualStoryCapture {
   const name = filename.replace(/\.png$/, '');
   return { name, storyId: storyForCaptureName(filename, 'ios-store') };
+}
+
+export function iosPhoneCaptures(device: string): VisualStoryCapture[] {
+  return IOS_CAMPAIGN_CAPTURE_NAMES.map((filename) => {
+    const capture = iosStoreCapture(filename);
+    // The floating Start button covers the last workout choices in longer translations.
+    if (device === 'iphone-16-pro' && capture.name === '05-workout-generator') {
+      return { ...capture, storyId: 'workout-generator--compact' };
+    }
+    return capture;
+  });
 }
 
 /** Existing capture filenames remain the store/help contract; commands are story-only. */

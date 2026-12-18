@@ -220,7 +220,7 @@ import {
   storyNavigationFlow,
   type ReadyStory,
   cppStoryCaptures,
-  iosStoreCapture,
+  iosPhoneCaptures,
   type VisualStoryCapture,
 } from './lib/mobile-visual-stories';
 
@@ -5131,7 +5131,7 @@ export function* visualStorySession(
             passes.push({ captures: readVisualStoryCaptures(outer, 'ios-store'), inner: false });
             passes.push({ captures: readVisualStoryCaptures(inner, 'ios-store'), inner: true });
           } else if (descriptor && options.flow === 'app-store-campaign' && !isIpadScreenshotDevice(descriptor)) {
-            passes.push({ captures: IOS_CAMPAIGN_CAPTURE_NAMES.map(iosStoreCapture), inner: false });
+            passes.push({ captures: iosPhoneCaptures(deviceSlug(descriptor.name)), inner: false });
           } else {
             const flow = descriptor ? iosSourceFlowFile(options, descriptor) : flowFileForPlatform(options, 'android');
             const iosStore = descriptor && ['app-store', 'app-store-campaign'].includes(options.flow);

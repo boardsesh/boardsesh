@@ -40,14 +40,12 @@ const presentation: WorkoutPresentation = {
   formatGradeByDifficultyId: (grade, board) => formatGradeByDifficultyId(grade, 'v-grade', board),
 };
 const rowAssetId = (row: PreviewListRow) => (row.kind === 'climb' ? (row.preview.item.climb?.uuid ?? null) : null);
-// On the closed Duo the floating Start button overlaps the first row of workout
-// choices at the top of the form. Scroll the real list to show the options.
-const DUO_OPTIONS_OFFSET = 300;
+// Keep the workout choices above Start while retaining the block title on each phone.
 function WorkoutGeneratorStory({
   onReady,
   onError,
-  focusOptions = false,
-}: StoryRenderControls & { focusOptions?: boolean }) {
+  optionsOffset = 0,
+}: StoryRenderControls & { optionsOffset?: number }) {
   const fixture = useStoryBoardFixture();
   const { left, right } = useHorizontalSafeArea();
   const STORY_BOARD = fixture.board;
@@ -112,7 +110,8 @@ function WorkoutGeneratorStory({
   const [footerHeight, setFooterHeight] = useState(SESSION_START_FAB_HEIGHT);
   const listRef = useRef<FlashListRef<PreviewListRow>>(null);
   const boardReady = useRef(false);
-  const positioned = useRef(!focusOptions);
+  const positioned = useRef(optionsOffset === 0);
+  const listLoaded = useRef(false);
   const expected = useRef<Set<string> | null>(null);
   const displayed = useRef(new Set<string>());
   const reportReady = useCallback(() => {
@@ -132,10 +131,17 @@ function WorkoutGeneratorStory({
     },
     [reportReady],
   );
+  // Wait for the board thumbnail before scrolling it out of the initial viewport.
+  const positionOptions = useCallback(() => {
+    if (listLoaded.current && boardReady.current && !positioned.current) {
+      listRef.current?.scrollToOffset({ offset: optionsOffset, animated: false });
+    }
+  }, [optionsOffset]);
   const markBoardReady = useCallback(() => {
     boardReady.current = true;
+    positionOptions();
     reportReady();
-  }, [reportReady]);
+  }, [positionOptions, reportReady]);
   // onLoad follows the list's first committed item measurements. Read geometry
   // so a header-only viewport does not wait for unmounted preview thumbnails.
   const readViewport = useCallback(() => {
@@ -152,20 +158,24 @@ function WorkoutGeneratorStory({
     reportReady();
   }, [reportReady, rows]);
   const onLoad = useCallback(() => {
-    if (focusOptions) {
-      listRef.current?.scrollToOffset({ offset: DUO_OPTIONS_OFFSET, animated: false });
+    listLoaded.current = true;
+    if (optionsOffset) {
+      positionOptions();
       return;
     }
     readViewport();
-  }, [focusOptions, readViewport]);
+  }, [optionsOffset, positionOptions, readViewport]);
   const onScroll = useCallback<NonNullable<FlashListProps<PreviewListRow>['onScroll']>>(
     ({ nativeEvent }) => {
-      if (!positioned.current && Math.abs(nativeEvent.contentOffset.y - DUO_OPTIONS_OFFSET) < 1) {
+      // iOS can coalesce the nonanimated scroll with a 52pt large-title collapse.
+      // Only accept the requested position through that header adjustment.
+      const overshoot = nativeEvent.contentOffset.y - optionsOffset;
+      if (!positioned.current && overshoot > -1 && overshoot < 53) {
         positioned.current = true;
         readViewport();
       }
     },
-    [readViewport],
+    [optionsOffset, readViewport],
   );
   const onViewableItemsChanged = useCallback<NonNullable<FlashListProps<PreviewListRow>['onViewableItemsChanged']>>(
     ({ viewableItems }) => {
@@ -260,7 +270,7 @@ function WorkoutGeneratorStory({
             header={header}
             listProps={{
               onLoad,
-              onScroll: focusOptions ? onScroll : undefined,
+              onScroll: optionsOffset ? onScroll : undefined,
               onViewableItemsChanged,
               viewabilityConfig: VIEWABILITY,
             }}
@@ -305,7 +315,14 @@ export default {
       layout: 'fullscreen',
       tab: 'record',
       readiness: 'explicit',
-      render: (controls) => <WorkoutGeneratorStory {...controls} focusOptions />,
+      render: (controls) => <WorkoutGeneratorStory {...controls} optionsOffset={300} />,
+    },
+    compact: {
+      name: 'Compact phone workout',
+      layout: 'fullscreen',
+      tab: 'record',
+      readiness: 'explicit',
+      render: (controls) => <WorkoutGeneratorStory {...controls} optionsOffset={150} />,
     },
     volume: {
       name: 'Volume workout',

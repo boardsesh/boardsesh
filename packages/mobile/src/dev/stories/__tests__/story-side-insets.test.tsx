@@ -128,6 +128,8 @@ vi.mock('../../../components/session-screen/pre-session/PreSessionPresentation',
         {header}
         <button onClick={load}>Load list</button>
         <button onClick={() => scroll(0)}>At top</button>
+        <button onClick={() => scroll(150)}>At compact workout</button>
+        <button onClick={() => scroll(202)}>After title collapse</button>
         <button onClick={() => scroll(300)}>At workout</button>
       </div>
     );
@@ -169,6 +171,23 @@ describe('story content beside native navigation', () => {
     getByText('At workout').click();
     expect(onReady).toHaveBeenCalledTimes(1);
   });
+
+  it.each(['At compact workout', 'After title collapse'])(
+    'waits for the board and compact scroll at %s',
+    (position) => {
+      scrollToOffset.mockClear();
+      const onReady = vi.fn();
+      const { getByText } = render(workoutStories.stories.compact.render({ onReady, onError: noop }));
+      getByText('Load list').click();
+      expect(scrollToOffset).not.toHaveBeenCalled();
+      getByText('Paint board').click();
+      expect(scrollToOffset).toHaveBeenCalledWith({ offset: 150, animated: false });
+      getByText('At workout').click();
+      expect(onReady).not.toHaveBeenCalled();
+      getByText(position).click();
+      expect(onReady).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('keeps the workout form inside the production session side clearance', () => {
     config.left = 280;
