@@ -102,6 +102,15 @@ export const STORY_ANIMATED_CLIMBS: Climb[] = [
   },
 ];
 
+// Let the real climb row use its localized Project subtitle when the setter,
+// send count and rating only exist to fill the fixture.
+export function withoutStoryPlaceholders(climb: Climb): Climb {
+  if (climb.setter_username === 'Story climber' || climb.setter_username === 'Test User') {
+    return { ...climb, setter_username: '', ascensionist_count: 0, quality_average: '0', stars: 0 };
+  }
+  return climb;
+}
+
 // A static first-frame projection keeps thumbnails and player captures stable;
 // the full authentic sequences remain available for animation stories above.
 export const STORY_CLIMBS: Climb[] = STORY_ANIMATED_CLIMBS.map((climb) => ({

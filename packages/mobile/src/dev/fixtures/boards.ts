@@ -2,7 +2,7 @@ import sprayGeometry from './spray/geometry.json';
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
 import { HOLD_STATE_MAP } from '@boardsesh/board-constants/hold-states';
 import { getBoardRenderData } from '../../lib/board-details';
-import { STORY_CLIMBS } from './climbs';
+import { STORY_CLIMBS, withoutStoryPlaceholders } from './climbs';
 import recorded from '../../lib/board-render/fixtures/recorded-climbs.json';
 
 export type StoryBoardConfig = {
@@ -206,14 +206,16 @@ for (const id of ['spray-liz', 'spray-cherry', 'spray-bowlo'] as const) {
   STORY_BOARDS[id] = {
     board,
     spray: { width: source.width, height: source.height, holds: source.holds, photoId: id },
-    climbs: source.climbs.map((climb) => ({
-      ...STORY_CLIMBS[0],
-      ...climb,
-      boardType: 'spray',
-      layoutId: source.layoutId,
-      angle: 40,
-      framesCount: 1,
-    })),
+    climbs: source.climbs.map((climb) =>
+      withoutStoryPlaceholders({
+        ...STORY_CLIMBS[0],
+        ...climb,
+        boardType: 'spray',
+        layoutId: source.layoutId,
+        angle: 40,
+        framesCount: 1,
+      }),
+    ),
   };
 }
 STORY_BOARDS.spray = STORY_BOARDS['spray-liz'];

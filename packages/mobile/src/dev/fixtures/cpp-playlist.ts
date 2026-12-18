@@ -3,16 +3,11 @@ import { toQueueClimbs } from '../../lib/climb-types';
 import { playlistCoverGradeProps } from '../../lib/playlists/playlist-cover-grade';
 import { playlistDetailCoverCandidates } from '../../lib/playlists/playlist-detail-cover';
 import type { StoryBoardPresentation } from '../stories/story-board-fixture';
+import { withoutStoryPlaceholders } from './climbs';
 
 export function cppProjectsPlaylist(presentation: StoryBoardPresentation, title: string) {
   const { board } = presentation;
-  // The Original and spray fixtures use placeholder setters, ratings and send
-  // counts. Let the real climb row show its localized Project subtitle instead.
-  const climbs = toQueueClimbs(presentation.climbs).map((climb) =>
-    climb.setter_username === 'Story climber' || climb.setter_username === 'Test User'
-      ? { ...climb, setter_username: '', ascensionist_count: 0, quality_average: '0', stars: 0 }
-      : climb,
-  );
+  const climbs = toQueueClimbs(presentation.climbs.map(withoutStoryPlaceholders));
   const artwork = { coverId: `story-${board.boardName}-projects`, color: '#7654A3', icon: '🚩' };
   if (board.boardName === 'spray') {
     // The bundled wall is outside the downloaded wall cache. Keep its real
