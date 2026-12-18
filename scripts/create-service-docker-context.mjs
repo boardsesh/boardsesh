@@ -47,21 +47,11 @@ const services = {
   },
   web: {
     dockerfile: 'Dockerfile.web',
-    // @boardsesh/mobile used to ride along because Dockerfile.web's builder
-    // stage ran the static Expo web export. W-24 (#4438) deleted that step, so
-    // the mobile workspace and the export script below are now dead weight in
-    // this context — retained only until W-26 (#4442) does the slimming pass.
-    // Nothing in the image invokes either.
-    rootPackageNames: ['@boardsesh/web', '@boardsesh/mobile'],
-    // Repo-root scripts copied under source/scripts. `tailscale-hostname.ts` is
-    // load-bearing: packages/web/scripts/dev-with-tailscale.ts imports it and
-    // Next's production type-check covers packages/web/scripts, so the module
-    // must resolve inside the build context. The export script (and the manifest
-    // patcher it shells out to) is no longer invoked by the Dockerfile — kept as
-    // a pair so the copied script stays runnable, and both go in W-26 (#4442).
+    // app.boardsesh.com exports separately. Keep all workspace manifests for
+    // the frozen install but only copy the Next application's source closure.
+    rootPackageName: '@boardsesh/web',
+    // Next type-checks web scripts that import these repository helpers.
     extraSourceFiles: [
-      'scripts/build-expo-web-export.sh',
-      'scripts/lib/patch-expo-web-pwa-manifest.mjs',
       'scripts/lib/tailscale-hostname.ts',
       // The design capture script is also included by Next's type-check.
       'scripts/lib/design-previews.ts',

@@ -12,7 +12,7 @@ import {
   SURFABILITY_PROBE_DELAYS_MS,
   type Platform,
   type ProbeOutcome,
-} from './lib/ota-branch-probe';
+} from './lib/ota-branch-probe.ts';
 
 type Receipt = { platforms: { ios: { runtimeVersion: string }; android: { runtimeVersion: string } } };
 const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));

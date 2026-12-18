@@ -109,7 +109,7 @@ describe('production-deploy browser schema gate', () => {
 
   it('waits on DB migration and backend deployment before publishing the browser bundle', () => {
     expect(mappingEntry(job, 'needs', 4)).toBe(
-      '    needs: [detect-changes, sync-static-assets, migrate, deploy-production-backend]',
+      '    needs: [detect-changes, sync-static-assets, prepare-app-web, migrate, deploy-production-backend]',
     );
   });
 

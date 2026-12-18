@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vite-plus/test';
-import { parseNextStaticAssetArguments, readNextStaticAssetEnvironment } from './upload-next-static-assets';
+import { describe, expect, it, vi } from 'vite-plus/test';
+import {
+  publicationPacing,
+  parseNextStaticAssetArguments,
+  readNextStaticAssetEnvironment,
+} from './upload-next-static-assets';
 
 const environment = {
   STATIC_ASSETS_S3_BUCKET_NAME: 'static-assets',
@@ -61,6 +65,43 @@ describe('Next static asset publisher CLI', () => {
       expect(() =>
         readNextStaticAssetEnvironment({ ...environment, STATIC_ASSETS_AWS_ENDPOINT_URL: endpoint }),
       ).toThrow('HTTPS endpoint');
+    }
+  });
+});
+
+describe('asset publication pacing', () => {
+  it.each([
+    [undefined, 200],
+    ['100', 200],
+    ['10', 100],
+    ['20', 50],
+  ] as const)('bounds concurrent starts for %s', async (setting, interval) => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(0);
+      const pacing = publicationPacing(setting);
+      const calls = Promise.all(
+        Array.from({ length: 3 }, async () => {
+          await pacing.beforeRequest();
+          return Date.now();
+        }),
+      );
+      await vi.runAllTimersAsync();
+      expect(await calls).toEqual([0, interval, 2 * interval]);
+      pacing.onRetry();
+      const retry = Promise.all(
+        Array.from({ length: 3 }, async () => {
+          await pacing.beforeRequest();
+          return Date.now();
+        }),
+      );
+      await vi.runAllTimersAsync();
+      const [first, second, third] = await retry;
+      expect(first - 2 * interval).toBe(200);
+      expect(second - first).toBe(200);
+      expect(third - second).toBe(200);
+    } finally {
+      vi.useRealTimers();
     }
   });
 });

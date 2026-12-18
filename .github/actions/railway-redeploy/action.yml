@@ -238,6 +238,10 @@ runs:
         OBSERVED_CANCELLED_DEPLOYMENT_ID=""
         CONSECUTIVE_READ_ERRORS=0
         SUCCESS_CONFIRMATIONS=0
+        LAST_OBSERVED_STATUS=""
+        # The CLI reports deployment states, not separate pull/startup times.
+        # Keep the observation clock independent of retries and confirmation.
+        SECONDS=0
         echo "automatic_recovery_safe=false" >> "$GITHUB_OUTPUT"
 
         for attempt in {1..90}; do
@@ -299,12 +303,17 @@ runs:
           fi
 
           CONSECUTIVE_READ_ERRORS=0
-          echo "Attempt ${attempt}: deployment=${CURRENT_ID:-unknown} status=${CURRENT_STATUS:-unknown}"
+          echo "Attempt ${attempt}: deployment=${CURRENT_ID:-unknown} status=${CURRENT_STATUS:-unknown} wait=${SECONDS}s"
+          if [ "$CURRENT_STATUS" != "$LAST_OBSERVED_STATUS" ]; then
+            LAST_OBSERVED_STATUS=$CURRENT_STATUS
+            echo "- Railway observed $CURRENT_STATUS after ${SECONDS}s of polling." >> "${GITHUB_STEP_SUMMARY:-/dev/null}" || true
+          fi
 
           case "$CURRENT_STATUS" in
             SUCCESS)
               SUCCESS_CONFIRMATIONS=$((SUCCESS_CONFIRMATIONS + 1))
               if [ "$SUCCESS_CONFIRMATIONS" -ge 3 ]; then
+                echo "- Railway confirmed SUCCESS after ${SECONDS}s of polling." >> "${GITHUB_STEP_SUMMARY:-/dev/null}" || true
                 exit 0
               fi
               ;;

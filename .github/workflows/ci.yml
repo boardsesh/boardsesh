@@ -361,7 +361,7 @@ jobs:
             # rather than a convenient `packages/**`:
             #
             #   * `packages/web/**` — the app itself, next.config.mjs included.
-            #   * the 37 workspace packages @boardsesh/web transitively depends
+            #   * the workspace packages @boardsesh/web transitively depends
             #     on, taken from the same dependencies/optionalDependencies/
             #     peerDependencies walk create-service-docker-context.mjs runs.
             #     scripts/__tests__/ci-docker-web-workflow.test.ts re-derives
@@ -386,15 +386,8 @@ jobs:
             #     gut the gate and go green. Measured cost: ci.yml took 50 of the
             #     last 4,941 commits (~1%).
             #
-            # KNOWN BLIND SPOT, accepted deliberately: packages/mobile/**,
-            # packages/shared/offline-sync/** and packages/shared/
-            # key-value-storage/** ARE copied into the web context (services.web
-            # roots at @boardsesh/mobile too), but nothing in the image builds or
-            # runs them — W-24/#4438 deleted the Expo export step from the
-            # builder stage and W-26/#4442 drops them from the context. Mobile is
-            # by far the highest-churn tree in the repo, so gating a 4-minute
-            # build on it would make most PRs pay for bytes the runner never
-            # sees. The unconditional main-push build is the backstop.
+            # Expo exports separately. Only web and its transitive dependencies
+            # contribute source to the Next image.
             dockerWeb:
               - 'packages/web/**'
               - 'packages/shared/store-links/**'
@@ -408,7 +401,6 @@ jobs:
               - 'packages/crypto/**'
               - 'packages/db/**'
               - 'packages/location-sync/**'
-              - 'packages/moonboard-ocr/**'
               - 'packages/shared-schema/**'
               - 'packages/shared/analytics/**'
               - 'packages/shared/auth-protocol/**'
@@ -468,8 +460,6 @@ jobs:
               - 'package.json'
               - 'patches/**'
               - 'scripts/create-service-docker-context.mjs'
-              - 'scripts/build-expo-web-export.sh'
-              - 'scripts/lib/patch-expo-web-pwa-manifest.mjs'
               - 'scripts/lib/tailscale-hostname.ts'
               - 'scripts/lib/design-previews.ts'
               - 'scripts/lib/dev-object-store.ts'

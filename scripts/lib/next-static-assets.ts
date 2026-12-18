@@ -165,8 +165,8 @@ function storageStatus(error: unknown): number | undefined {
   return typeof status === 'number' ? status : undefined;
 }
 
-function createSerializedLimiter(): RequestStartLimiter {
-  const limit = createRequestStartLimiter(5);
+export function serializedRequestLimiter(rate: number): RequestStartLimiter {
+  const limit = createRequestStartLimiter(rate);
   let previous = Promise.resolve();
   return () => {
     const next = previous.then(limit);
@@ -182,6 +182,7 @@ export type PublishNextStaticAssetsOptions = {
   cdnOrigin?: string;
   fetchImpl?: typeof fetch;
   beforeRequest?: RequestStartLimiter;
+  onRetry?: () => void;
   sleep?: (milliseconds: number) => Promise<void>;
   concurrency?: number;
   requestTimeoutMs?: number;
@@ -219,7 +220,7 @@ export async function publishNextStaticAssets(
   if (!Number.isInteger(requestTimeoutMs) || requestTimeoutMs < 1 || requestTimeoutMs > 120_000) {
     throw new Error('Request timeout must be an integer from 1 to 120000 milliseconds');
   }
-  const beforeRequest = options.beforeRequest ?? createSerializedLimiter();
+  const beforeRequest = options.beforeRequest ?? serializedRequestLimiter(5);
   const fetchImpl = options.fetchImpl ?? fetch;
   const sleep =
     options.sleep ??
@@ -239,6 +240,7 @@ export async function publishNextStaticAssets(
         ) {
           throw error;
         }
+        options.onRetry?.();
         await sleep(calculatePublicValidationDelay(attempt));
       }
     }
@@ -341,6 +343,7 @@ export async function publishNextStaticAssets(
           break;
         }
         if (attempt < attempts) {
+          options.onRetry?.();
           await sleep(calculatePublicValidationDelay(attempt));
         }
       }

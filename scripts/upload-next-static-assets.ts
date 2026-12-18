@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { S3Client } from '@aws-sdk/client-s3';
-import { publishNextStaticAssets } from './lib/next-static-assets';
+import { publishNextStaticAssets, serializedRequestLimiter } from './lib/next-static-assets';
 
 export function parseNextStaticAssetArguments(arguments_: readonly string[]): { directory: string } {
   const forwardedArguments = arguments_[0] === '--' ? arguments_.slice(1) : arguments_;
@@ -48,13 +48,43 @@ export function readNextStaticAssetEnvironment(
   };
 }
 
+// Keep queued workers on one clock even when a retry lowers the rate.
+export function publicationPacing(setting: string | undefined) {
+  const initialRate = setting === '20' || setting === '10' ? Number(setting) : 5;
+  const fast = serializedRequestLimiter(initialRate);
+  const conservative = serializedRequestLimiter(5);
+  let slowed = false;
+  return {
+    async beforeRequest() {
+      await fast();
+      if (slowed) {
+        await conservative();
+      }
+    },
+    onRetry() {
+      if (initialRate === 5 || slowed) {
+        return;
+      }
+      slowed = true;
+      // Reserve the first slow slot for the request that triggered backoff.
+      void conservative();
+      console.warn('Next asset retry: limiting the remaining publication to five requests per second.');
+    },
+  };
+}
+
 export async function main(arguments_: readonly string[] = process.argv.slice(2)): Promise<void> {
   const { directory } = parseNextStaticAssetArguments(arguments_);
   const { bucket, ...configuration } = readNextStaticAssetEnvironment();
   // The publisher owns retries so one attempt's deadline includes the complete streamed body.
   const client = new S3Client({ ...configuration, maxAttempts: 1 });
   try {
-    const result = await publishNextStaticAssets({ directory, bucket, client });
+    const result = await publishNextStaticAssets({
+      directory,
+      bucket,
+      client,
+      ...publicationPacing(process.env.NEXT_STATIC_REQUESTS_PER_SECOND),
+    });
     console.log(
       `Next static assets verified: ${result.assets} files, ${result.uploaded} uploaded, ${result.existing} retained, ${result.bytes} bytes. No objects deleted.`,
     );

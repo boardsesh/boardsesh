@@ -3,10 +3,14 @@ import { resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { GetObjectCommand, HeadObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import { discoverNextStaticAssets, publishNextStaticAssets, type NextStaticAsset } from './lib/next-static-assets';
+import {
+  discoverNextStaticAssets,
+  publishNextStaticAssets,
+  serializedRequestLimiter,
+  type NextStaticAsset,
+} from './lib/next-static-assets';
 import {
   assertRemoteStaticAssetMetadata,
-  createRequestStartLimiter,
   readResponseBodyWithinLimit,
   type RequestStartLimiter,
 } from './lib/static-asset-upload';
@@ -36,15 +40,7 @@ export type BenchmarkReport = {
   failure?: string;
 };
 
-export function serializedRequestLimiter(rate: number): RequestStartLimiter {
-  const limit = createRequestStartLimiter(rate);
-  let previous = Promise.resolve();
-  return () => {
-    const next = previous.then(limit);
-    previous = next.catch(() => {});
-    return next;
-  };
-}
+export { serializedRequestLimiter };
 
 function responseStatus(response: unknown): number {
   if (response && typeof response === 'object' && '$metadata' in response) {

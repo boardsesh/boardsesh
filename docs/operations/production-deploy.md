@@ -35,6 +35,11 @@ attempted build has passed, and only then do the deploy jobs run —
 runs at all is controlled by the `WEB_DEPLOY_TARGETS` Production-environment
 variable — see [Web deploy targets](#web-deploy-targets) below.
 
+When a server image is also changing, `prepare-app-web` exports the browser
+app in parallel. Only the verified archive from this run is eligible for release.
+See [Expo browser deployment](expo-web-deployment.md) for the optional PR
+comparison. PR results never gate a merge or supply production bytes.
+
 `deploy-app-web` publishes the browser app after any required database migration
 and backend deployment succeed. Releases that only change the app can publish
 when both of those jobs skip.
@@ -717,6 +722,33 @@ served as the warm rollback during the cut-over window is gone. Steps 2 and 3
 above — the dashboard rollback and the immutable `:sha-<short>` retag — are the
 web rollback levers.
 
+## Measure deployment time
+
+Run `vp exec tsx scripts/deploy-timings.ts 30` with a GitHub login that can read
+Actions. It returns JSON for the latest 30 successful main pushes that shipped
+a service and the 30 before those. The median target is below 300 seconds.
+Compare equivalent service lists and check the slowest 10% as well. The report
+lists failed, cancelled and no-deploy runs separately.
+
+The clock starts when GitHub creates the workflow run (the closest available
+proxy for push time). It stops when the last deployment or mobile verification
+job completes. Job timings include queue time, duration, completion offset and
+individual steps in seconds. Use the last completion offset rather than adding
+parallel jobs. The final job time includes follow-up work like notifications.
+Partial retries count from the original run creation time.
+
+The December 18 baseline through [run 50193737388](https://github.com/boardsesh/boardsesh/actions/runs/50193737388)
+was 1,055.5 seconds at the median and 1,716 seconds at p90. One of 30 shipped
+in under five minutes. Measure another 30 after rollout before claiming a win.
+
+The web context keeps all workspace manifests for the frozen install and copies
+only the web dependency tree into the source layer. GitHub-hosted runners discard
+the VM after the job, so they skip Buildx removal. Persistent runners still
+remove the local builder reference. The migration job installs the database
+workspace and its dependency tree. It runs the connection and migration checks
+on every eligible release. Railway summaries show observed state transitions
+and the final confirmation time, including time waiting for the platform.
+
 ## Benchmark Next asset publication
 
 `benchmark-next-static-assets.yml` is a manual, main-only benchmark on a
@@ -741,7 +773,15 @@ If an object is deleted after preflight, the conditional upload can recreate the
 same immutable bytes; the benchmark stops when it detects a created object,
 unexpected request errors or retries. The measurements cover an already-published
 asset set, not first-upload propagation. The workflow does not promote an image,
-deploy an application, or change the normal publisher's five-request limit.
+deploy an application, or change the production rate.
+
+The Production variable `NEXT_STATIC_REQUESTS_PER_SECOND` accepts `10` or `20`.
+Unset it to restore the default of five. Other values also use five. Before
+raising the limit, check the retained benchmark and test first uploads on an
+isolated store and CDN. Verify hashes, metadata and headers on both CDN requests.
+During publication the first retry lowers the shared rate to five for the rest
+of the job. Reset the variable on throttling or verification errors. Integrity
+failures still block image promotion.
 
 ## Where the images are built
 
