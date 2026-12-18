@@ -652,6 +652,17 @@ jobs:
           bundle_path="$ARCHIVE_PATH/Products/Applications/Boardsesh.app/main.jsbundle"
           vp exec tsx scripts/mobile-upload-embedded-sourcemaps.ts ios "$bundle_path" packages/mobile/ios/build/main.jsbundle.map
 
+      # Recover stamped binaries using the workflow's symbol checks only after packaging.
+      - name: Restore trusted native symbol uploader
+        env:
+          TRUSTED_WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$TRUSTED_WORKFLOW_SHA"
+          for tooling_path in scripts/lib/mobile-native-symbols.ts scripts/mobile-upload-dsyms.ts; do
+            git show "$TRUSTED_WORKFLOW_SHA:$tooling_path" > "$tooling_path"
+          done
+
       - name: Upload iOS dSYMs to Sentry
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}

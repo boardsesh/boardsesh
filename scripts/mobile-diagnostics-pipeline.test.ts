@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { uploadNativeSymbols } from './lib/mobile-native-symbols';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -13,6 +14,70 @@ import {
 import { assertMatchingMachOUuids, parseMachOUuids } from './mobile-upload-dsyms';
 import { validateEmbeddedDebugId } from './mobile-upload-embedded-sourcemaps';
 import { auditNativeDiagnosticEvent } from './mobile-diagnostics-audit';
+
+describe('native symbol uploads', () => {
+  const options = {
+    executablePath: 'sentry-cli',
+    directory: '/native',
+    mobileDir: '/mobile',
+    environment: process.env,
+    expectedIds: ['app', 'extension', 'extension'],
+  };
+
+  it('accepts existing and newly processed symbols only after each ID matches', () => {
+    const calls: string[][] = [];
+    const summary = uploadNativeSymbols({
+      ...options,
+      spawnSentryCli: (_executable, args) => {
+        calls.push(args);
+        const outcome = args.includes('app')
+          ? '> Uploaded 1 missing debug information file\nOK app (Boardsesh; arm64 debug companion)'
+          : '> Nothing to upload, all files are on the server';
+        return { status: 0, stdout: '> Found 1 debug information file\n' + outcome };
+      },
+    });
+    expect(calls).toEqual(['app', 'extension'].map((id) => ['debug-files', 'upload', '--wait', '--id', id, '/native']));
+    expect(summary).toEqual({ found: 2, uploaded: 1, debugCompanions: 1 });
+  });
+
+  it('refuses an empty inventory or a missing ID even with duplicate matches for another ID', () => {
+    expect(() => uploadNativeSymbols({ ...options, expectedIds: [] })).toThrow('No owned debug IDs');
+    expect(() =>
+      uploadNativeSymbols({
+        ...options,
+        spawnSentryCli: (_executable, args) => ({
+          status: 0,
+          stdout: args.includes('app') ? '> Found 2 debug information files' : '> Found 0 debug information files',
+        }),
+      }),
+    ).toThrow('no debug information files for extension');
+  });
+
+  it('fails if Sentry rejected a matching ELF file', () => {
+    expect(() =>
+      uploadNativeSymbols({
+        ...options,
+        expectedIds: ['elf'],
+        spawnSentryCli: () => ({ status: 1, stdout: '> Found 1 debug information file' }),
+      }),
+    ).toThrow('exit code 1');
+  });
+
+  it.each([
+    ['ios-testflight-rn', 'Upload iOS dSYMs to Sentry', 'scripts/mobile-upload-dsyms.ts'],
+    ['android-apk-rn', 'Upload Android native symbols', 'scripts/mobile-upload-android-symbols.ts'],
+  ])('uses trusted symbol tooling after packaging in %s', (name, upload, wrapper) => {
+    const workflow = readFileSync(new URL(`../.github/workflows/${name}.yml`, import.meta.url), 'utf8');
+    const restore = workflow.indexOf('- name: Restore trusted native symbol uploader');
+    expect(restore).toBeGreaterThan(workflow.indexOf('- name: Validate and upload'));
+    expect(restore).toBeLessThan(workflow.indexOf('- name: ' + upload));
+    const step = workflow.slice(restore, workflow.indexOf('- name: ' + upload));
+    expect(step).toContain('TRUSTED_WORKFLOW_SHA: ${{ github.workflow_sha }}');
+    expect(step).toContain('scripts/lib/mobile-native-symbols.ts ' + wrapper);
+    expect(step).toContain('git show "$TRUSTED_WORKFLOW_SHA:$tooling_path"');
+    expect(step).not.toContain('SENTRY_AUTH_TOKEN');
+  });
+});
 
 describe('native artifact gates', () => {
   it('uses the NDK readelf symlink by name and rejects a broken target', () => {

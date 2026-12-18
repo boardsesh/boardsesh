@@ -17,6 +17,7 @@ import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { createSentryUploadEnvironment } from './mobile-upload-sourcemaps';
+import { uploadNativeSymbols } from './lib/mobile-native-symbols';
 import { resolveSentryCli } from './mobile-upload-dsyms';
 
 export const OWNED_ANDROID_LIBRARIES = [
@@ -210,7 +211,7 @@ export function uploadAndroidSymbols(mobileDir = resolve('packages/mobile')): vo
   }
   writeFileSync(
     join(receiptDir, 'inventory.json'),
-    JSON.stringify({ commit: process.env.GITHUB_SHA ?? null, inventory }, null, 2),
+    JSON.stringify({ commit: process.env.NATIVE_SOURCE_SHA ?? process.env.GITHUB_SHA ?? null, inventory }, null, 2),
   );
   const cliPath = resolveSentryCli(mobileDir);
   const expectedIds = new Set<string>();
@@ -228,23 +229,13 @@ export function uploadAndroidSymbols(mobileDir = resolve('packages/mobile')): vo
       ),
     );
   }
-  execFileSync(
-    cliPath,
-    [
-      'debug-files',
-      'upload',
-      '--wait',
-      '--require-all',
-      ...[...expectedIds].flatMap((debugId) => ['--id', debugId]),
-      receiptDir,
-    ],
-    {
-      cwd: mobileDir,
-      env: environment,
-      stdio: 'inherit',
-      timeout: 600_000,
-    },
-  );
+  uploadNativeSymbols({
+    executablePath: cliPath,
+    mobileDir,
+    environment,
+    directory: receiptDir,
+    expectedIds: [...expectedIds],
+  });
   writeFileSync(
     join(receiptDir, 'accepted.json'),
     JSON.stringify({
