@@ -24,10 +24,12 @@ The preview reads public Boardsesh data without using Reddit credentials. Pass a
 
 Uploading requests [HTTP Fetch approval](https://developers.reddit.com/docs/capabilities/server/http-fetch) for `ws.boardsesh.com`. Check **Domain exceptions** in [Developer Settings](https://developers.reddit.com/apps/boardsesh-links/developer-settings). Even a private install cannot look up climbs while the request is pending. Wait for approval before testing live links.
 
-With permission to post in the private test community, enable replies and images. Share a new Kilter portal post and check for a web link plus a graphic. Add a Boardsesh climb URL in a comment and check for an image alone. Inspect `vp exec devvit logs boardsesh_links_dev --since 10m` for trigger failures. Keep test threads private.
+The [demo thread](https://www.reddit.com/r/boardsesh_links_dev/comments/1ynpmhe/whiteshirt_at_35_kilter_link_preview_test/) in r/boardsesh_links_dev is public. It shows two saved examples. A private Devvit upload does not make the subreddit private. Check visibility and obtain permission for the intended audience before enabling replies or posting. Leave replies paused between tests.
+
+For an authorized live test, enable replies and images. Share a new Kilter portal post and check for a web link plus a graphic. Add a Boardsesh climb URL in a comment and check for an image alone. Inspect `vp exec devvit logs boardsesh_links_dev --since 10m` for trigger failures. Use only public climb links in a public test.
 
 ## Release boundaries
 
-The app accepts only r/boardsesh_links_dev and r/kilterboard. Verify text, image display, opt-out, duplicate delivery and disabling in the private test community first. A reply may be missed after a timeout because the app claims each source before writing. It skips items older than 15 minutes and never backfills.
+The app accepts only r/boardsesh_links_dev and r/kilterboard. Verify text, image display, opt-out, duplicate delivery and disabling in the test community first. A reply may be missed after a timeout because the app claims each source before writing. It skips items older than 15 minutes and never backfills.
 
 A private build cannot activate r/kilterboard. Before a rollout, confirm the pilot with moderators, provide app-specific privacy and terms links, and request Reddit review of external links and HTTP access under the [Devvit rules](https://developers.reddit.com/docs/devvit_rules). Request [Public Limited distribution](https://developers.reddit.com/docs/guides/launch/launch-guide) for r/kilterboard. A moderator with Everything permissions can install an approved version from the app page and enable the reply setting. The workflow does not submit for review, install on r/kilterboard or change any settings.
