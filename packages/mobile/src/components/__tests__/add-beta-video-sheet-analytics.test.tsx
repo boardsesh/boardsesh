@@ -76,11 +76,11 @@ vi.mock('../Text', () => ({
 }));
 vi.mock('../Icon', () => ({ Icon: () => null }));
 vi.mock('../Button', () => ({
-  Button: ({ title, onPress }: { title?: string; onPress?: () => Promise<void> }) => {
+  Button: ({ title, onPress, variant }: { title?: string; onPress?: () => Promise<void>; variant?: string }) => {
     if (title) {
       captured.buttons[title] = onPress;
     }
-    return createElement('button', null, title);
+    return createElement('button', { 'data-variant': variant }, title);
   },
 }));
 vi.mock('../../lib/instagram', () => ({ openInstagram: vi.fn(async () => ({ opened: true, usedFallback: false })) }));
@@ -142,6 +142,16 @@ function typeAndSubmit(url: string) {
 }
 
 describe('AddBetaVideoSheet attach analytics', () => {
+  it('keeps Instagram secondary while a link is being entered', () => {
+    const sheet = renderSheet();
+    const camera = sheet.getByText('mobile.betaVideos.openInstagram');
+    expect(camera.getAttribute('data-variant')).toBe('filled');
+    act(() => captured.onChangeText?.('https://www.instagram.com/reel/ABC123/'));
+    expect(camera.getAttribute('data-variant')).toBe('outlined');
+    act(() => captured.onChangeText?.('  '));
+    expect(camera.getAttribute('data-variant')).toBe('filled');
+  });
+
   it('passes the pinned climb and caption into the sticker picker and still accepts the posted link', async () => {
     highlight.enabled = true;
     const sheet = renderSheet();
@@ -161,9 +171,11 @@ describe('AddBetaVideoSheet attach analytics', () => {
         },
       }),
     );
+    act(() => captured.onChangeText?.('https://www.instagram.com/reel/ABC123/'));
+    expect(highlight.launcher).toHaveBeenLastCalledWith(expect.objectContaining({ actionVariant: 'outlined' }));
     typeAndSubmit('https://www.instagram.com/reel/ABC123/');
     expect(attach.mutate).toHaveBeenCalledWith(
-      expect.objectContaining({ climbUuid: 'climb-1', angle: 40 }),
+      { boardType: 'kilter', climbUuid: 'climb-1', angle: 40, link: 'https://www.instagram.com/reel/ABC123/' },
       expect.anything(),
     );
   });
@@ -230,31 +242,3 @@ describe('AddBetaVideoSheet attach analytics', () => {
     });
   });
 });
-
-// This suite exercises the existing flow before the server privacy rollout.
-vi.mock('../../lib/graphql/hooks/use-privacy', () => ({ usePrivacySettings: () => ({ data: undefined }) }));
-vi.mock('../privacy/PublicationAudiencePicker', () => ({
-  PublicationAudiencePicker: () => null,
-  SESSION_AUDIENCES: ['public', 'followers', 'invite_only'],
-}));
-vi.mock('../privacy/ContentAudienceControl', () => ({
-  ContentAudienceControl: () => null,
-  SESSION_AUDIENCES: ['public', 'followers', 'invite_only'],
-}));
-vi.mock('../privacy/ResourcePrivacyControl', () => ({
-  ResourcePrivacyControl: () => null,
-  SESSION_AUDIENCES: ['public', 'followers', 'invite_only'],
-}));
-vi.mock('../privacy/AudiencePicker', () => ({
-  AudiencePicker: () => null,
-  SESSION_AUDIENCES: ['public', 'followers', 'invite_only'],
-}));
-vi.mock('../privacy/use-publication-audience', () => ({
-  usePublicationAudience: () => ({
-    enabled: false,
-    isPrivate: false,
-    audience: 'public',
-    publication: undefined,
-    chooseAudience: () => {},
-  }),
-}));

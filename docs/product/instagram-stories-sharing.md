@@ -60,13 +60,14 @@ Choose Reel to pick a local clip, or use Copy sticker or Save sticker to Photos 
 
 ### Share your beta
 
-Climbers can also add a sticker while attaching a beta video to a climb.
+Open **Add beta video** on a climb to attach a link or create a reel.
 
-1. **Your caption.** Boardsesh copies the suggested caption when you open Instagram. Copy caption also lets you copy it separately.
-2. **Post it as a reel.** The preview starts with Board, the same sticker as Beta in the Share sheet. Switch to Text to hide the diagram. Tap Choose video for Instagram and pick a clip. Boardsesh copies the caption and opens Instagram with the clip and sticker as separate layers. Paste the caption into Instagram before posting.
-3. **Send it back to Boardsesh.** Share the posted Reel to Boardsesh or paste its link into the sheet to attach it to the climb.
+- **Already have a link?** Paste a public Instagram or TikTok link and confirm in the top bar. While you enter a link, the Instagram button stays available with less emphasis.
+- **Create a reel** starts with the **Board** sticker, the same design as **Beta** in the Share sheet. Choose **Text** to leave out the diagram. Tap **Choose video for Instagram** and pick a clip. Instagram opens with the clip and sticker as separate layers.
 
-Choose None in step 2 to open the Instagram camera without a sticker. If the app build or climb doesn’t support stickers, or Instagram isn’t installed, step 2 keeps the existing Open Instagram button and website fallback.
+Choose **None** and tap **Open Instagram** to film without a sticker. When a climb or app build doesn’t support stickers, the sheet offers **Open Instagram** directly. If Instagram isn’t installed, the button opens the website.
+
+Boardsesh copies the caption when you open Instagram. You can also use **Copy caption** separately. Paste the caption before posting, then share the reel to Boardsesh or paste its link at the top of the sheet.
 
 ## Full-screen cards
 

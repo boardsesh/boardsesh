@@ -6,17 +6,17 @@ import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
 import { track } from '../../lib/analytics';
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
 import type { ClimbHighlight } from '../../lib/climb-share-target';
-import { cardCorners } from '../../theme/tokens';
+import { cardCorners, spacing } from '../../theme/tokens';
 import { Button } from '../Button';
 import { SegmentedControl } from '../SegmentedControl';
 import { Text } from '../Text';
 import { useHighlightArtwork } from './use-highlight-artwork';
 
 type StickerChoice = 'beta' | 'text' | 'none';
-type Props = { target: ClimbHighlight; caption: string; cameraButton: ReactNode };
+type Props = { target: ClimbHighlight; caption: string; cameraButton: ReactNode; actionVariant: 'filled' | 'outlined' };
 
 /** Keep the beta sheet mounted for attaching the posted link when the climber returns. */
-export default function BetaReelLauncher({ target, caption, cameraButton }: Props) {
+export default function BetaReelLauncher({ target, caption, cameraButton, actionVariant }: Props) {
   const { t } = useTranslation('session');
   const { t: common } = useTranslation('common');
   const [generation] = useState(captureAuthCredentialGeneration);
@@ -43,6 +43,7 @@ export default function BetaReelLauncher({ target, caption, cameraButton }: Prop
   if (!available.reel) {
     return cameraButton;
   }
+  const showBoard = choice === 'beta' && image !== null;
   let hint = t('mobile.betaVideos.stickerHint');
   if (feedback === 'invalidClip') {
     hint = common('mobile.highlightShare.clip');
@@ -51,7 +52,9 @@ export default function BetaReelLauncher({ target, caption, cameraButton }: Prop
   }
   return (
     <>
-      <Text variant="subheadline">{t('mobile.betaVideos.stickerLabel')}</Text>
+      <Text variant="subheadline" emphasized>
+        {t('mobile.betaVideos.stickerLabel')}
+      </Text>
       <SegmentedControl<StickerChoice>
         accessibilityLabel={t('mobile.betaVideos.stickerLabel')}
         options={[
@@ -70,27 +73,33 @@ export default function BetaReelLauncher({ target, caption, cameraButton }: Prop
         cameraButton
       ) : (
         <>
-          {image !== null && (
-            <View style={[styles.preview, { height: choice === 'beta' ? 158 : 88 }]}>
-              {image ? (
-                <Image
-                  accessible
-                  accessibilityLabel={common('mobile.highlightShare.stickerPreview')}
-                  source={{ uri: image }}
-                  style={styles.image}
-                  resizeMode="contain"
-                />
-              ) : (
-                <ActivityIndicator accessibilityLabel={common('mobile.highlightShare.loading')} />
-              )}
-            </View>
-          )}
-          <Text variant="footnote" tone="secondary" accessibilityLiveRegion="polite">
-            {hint}
-          </Text>
+          <View style={showBoard ? styles.boardRow : undefined}>
+            {image !== null && (
+              <View style={[styles.preview, choice === 'beta' ? styles.board : styles.text]}>
+                {image ? (
+                  <Image
+                    accessible
+                    accessibilityLabel={common('mobile.highlightShare.stickerPreview')}
+                    source={{ uri: image }}
+                    style={styles.image}
+                    resizeMode="contain"
+                  />
+                ) : (
+                  <ActivityIndicator accessibilityLabel={common('mobile.highlightShare.loading')} />
+                )}
+              </View>
+            )}
+            <Text variant="footnote" style={showBoard ? styles.boardHint : undefined} accessibilityLiveRegion="polite">
+              {hint}
+            </Text>
+          </View>
           <Button
             title={image === null ? common('mobile.highlightShare.retry') : t('mobile.betaVideos.chooseClip')}
-            variant="outlined"
+            variant={actionVariant}
+            size="large"
+            icon={image === null ? 'refresh' : 'instagram'}
+            style={styles.actionButton}
+            ignoreContainerSafeArea
             disabled={image === undefined || !!busy}
             loading={!!busy}
             onPress={image === null ? retry : () => void send('reel')}
@@ -102,6 +111,17 @@ export default function BetaReelLauncher({ target, caption, cameraButton }: Prop
 }
 
 const styles = StyleSheet.create({
+  actionButton: {
+    width: '100%',
+  },
+  boardRow: {
+    flexDirection: 'row',
+    gap: spacing[3],
+    alignItems: 'center',
+  },
+  boardHint: { flex: 1 },
+  board: { width: '36%', height: 112 },
+  text: { height: 88, marginBottom: spacing[2] },
   preview: {
     ...cardCorners,
     justifyContent: 'center',

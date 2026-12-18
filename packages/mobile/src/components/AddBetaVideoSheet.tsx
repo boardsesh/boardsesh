@@ -1,19 +1,10 @@
+// Both the play drawer and standalone sheets keep this form mounted while
+// Instagram opens, so the posted link can be attached on return.
 import { useScopedSheetError } from '../hooks/use-scoped-sheet-error';
 import { InlineSheetError } from './InlineSheetError';
 import { useUnsavedSheetGuard } from '../hooks/use-unsaved-sheet-guard';
 import { AccessibleBottomSheetTextInput as BottomSheetTextInput } from './AccessibleBottomSheetTextInput';
-import { usePublicationAudience } from './privacy/use-publication-audience';
-import { PublicationAudiencePicker } from './privacy/PublicationAudiencePicker';
-// "Share your beta" modal — the outbound half of the beta-video flow. It hands
-// the climber a ready-to-paste, board-aware caption (with the climb name baked
-// in so the share-back auto-match can recover the climb), opens the Reel editor
-// with a sticker or the camera, and explains the share-sheet → Boardsesh step that
-// brings the link back. A manual "already have a link?" paste field is kept at
-// the bottom as a fallback (reuses the attachBetaLink mutation).
-//
-// Driven by a controlled `visible` prop (mirrors AddToPlaylistSheet): the
-// ModalSheet coordinator presents it above the play drawer's own native modal.
-import { lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, View, StyleSheet, type ViewInstance } from 'react-native';
 
 import { useTranslation } from 'react-i18next';
@@ -142,7 +133,6 @@ export function AddBetaVideoSheet({
     }
   }, [caption, climb, boardName, showToast, t, setSubmitError]);
 
-  const privacy = usePublicationAudience(climb?.uuid ?? '', visible);
   const trimmed = url.trim();
   const hasInput = trimmed.length > 0;
   const isValid = hasInput && isBetaVideoUrl(trimmed);
@@ -160,7 +150,6 @@ export function AddBetaVideoSheet({
         climbUuid: climb.uuid,
         link: trimmed,
         angle,
-        ...(privacy.publication ? { privacy: privacy.publication } : {}),
       },
       {
         onSuccess: () => {
@@ -180,17 +169,20 @@ export function AddBetaVideoSheet({
         },
       },
     );
-  }, [climb, isValid, attach, boardName, trimmed, angle, showToast, t, onClose, setSubmitError, privacy.publication]);
+  }, [climb, isValid, attach, boardName, trimmed, angle, showToast, t, onClose, setSubmitError]);
 
   // A form: large, so the field and its keyboard both fit (HIG Sheets).
   const snapPoints = LARGE_SNAP_POINTS;
   const submitDisabled = !isValid || attach.isPending;
 
+  // Once a link is being entered, Attach is the primary action.
+  const instagramVariant = hasInput ? 'outlined' : 'filled';
   const cameraButton = (
     <Button
       title={t('mobile.betaVideos.openInstagram')}
-      variant="outlined"
-      size="medium"
+      variant={instagramVariant}
+      size="large"
+      ignoreContainerSafeArea
       icon="instagram"
       onPress={handleOpenInstagram}
       style={styles.actionButton}
@@ -226,49 +218,10 @@ export function AddBetaVideoSheet({
     >
       <View style={styles.container}>
         <InlineSheetError message={submitError} visible={visible} scope={climb?.uuid ?? 'beta'} />
-        <PublicationAudiencePicker privacy={privacy} disabled={attach.isPending} />
-        <StepRow index={1} title={t('mobile.betaVideos.step1Title')}>
-          <View style={[styles.captionBox, { borderColor: systemColors.separator }]}>
-            <Text variant="subheadline" color={systemColors.secondaryLabel}>
-              {caption}
-            </Text>
-          </View>
-          <Button
-            title={t('mobile.betaVideos.copyCaption')}
-            variant="filled"
-            size="medium"
-            icon="copy"
-            disabled={!caption}
-            onPress={handleCopyCaption}
-            style={styles.actionButton}
-          />
-        </StepRow>
-
-        <StepRow index={2} title={t('mobile.betaVideos.step2Title')}>
-          {target ? (
-            <Suspense fallback={<ActivityIndicator />}>
-              <BetaReelLauncher target={target} caption={caption} cameraButton={cameraButton} />
-            </Suspense>
-          ) : (
-            cameraButton
-          )}
-        </StepRow>
-
-        <StepRow index={3} title={t('mobile.betaVideos.step3Title')}>
-          <Text variant="subheadline" color={systemColors.secondaryLabel}>
-            {t('mobile.betaVideos.shareBackInstructions')}
+        <View style={styles.section}>
+          <Text variant="headline" accessibilityRole="header">
+            {t('mobile.betaVideos.pasteSectionLabel')}
           </Text>
-        </StepRow>
-
-        <View style={styles.pasteSection}>
-          <View style={styles.divider}>
-            <View style={[styles.dividerLine, { backgroundColor: systemColors.separator }]} />
-            <Text variant="footnote" color={systemColors.secondaryLabel}>
-              {t('mobile.betaVideos.pasteSectionLabel')}
-            </Text>
-            <View style={[styles.dividerLine, { backgroundColor: systemColors.separator }]} />
-          </View>
-
           <BetaUrlField
             value={url}
             invalid={showError}
@@ -278,6 +231,45 @@ export function AddBetaVideoSheet({
             }}
             onSubmit={handleSubmit}
           />
+        </View>
+
+        <View style={[styles.divider, { backgroundColor: systemColors.separator }]} />
+
+        <View style={styles.section}>
+          <Text variant="headline" accessibilityRole="header">
+            {t('mobile.betaVideos.reelTitle')}
+          </Text>
+          <View style={[styles.captionBox, { backgroundColor: systemColors.secondaryGroupedBackground }]}>
+            <Text variant="subheadline" style={styles.caption}>
+              {caption}
+            </Text>
+            <View style={[styles.divider, { backgroundColor: systemColors.separator }]} />
+            <Button
+              title={t('mobile.betaVideos.copyCaption')}
+              variant="text"
+              icon="copy"
+              ignoreContainerSafeArea
+              disabled={!caption}
+              onPress={handleCopyCaption}
+              style={styles.actionButton}
+            />
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          {target ? (
+            <Suspense fallback={<ActivityIndicator />}>
+              <BetaReelLauncher
+                target={target}
+                caption={caption}
+                cameraButton={cameraButton}
+                actionVariant={instagramVariant}
+              />
+            </Suspense>
+          ) : (
+            cameraButton
+          )}
+          <Text variant="footnote">{t('mobile.betaVideos.shareBackInstructions')}</Text>
         </View>
       </View>
     </ModalSheet>
@@ -299,21 +291,21 @@ function BetaUrlField({ value, invalid, onChangeText, onSubmit }: BetaUrlFieldPr
   const { systemColors, brandColors } = useTheme();
   const fieldRef = useRef<ViewInstance>(null);
   const scrollIntoView = useSheetScrollIntoView();
-  const focusedRef = useRef(false);
+  const [focused, setFocused] = useState(false);
   const handleFocus = useCallback(() => {
-    focusedRef.current = true;
+    setFocused(true);
   }, []);
   const handleBlur = useCallback(() => {
-    focusedRef.current = false;
+    setFocused(false);
   }, []);
   // The error line grows the wrapper after the focus reveal measured it, so
   // scroll again to keep the error above the keyboard. `follow`, not `reveal`:
   // it never moves the sheet's detent.
   const handleLayout = useCallback(() => {
-    if (focusedRef.current && fieldRef.current) {
+    if (focused && fieldRef.current) {
       scrollIntoView?.follow(fieldRef.current);
     }
-  }, [scrollIntoView]);
+  }, [focused, scrollIntoView]);
   return (
     <View ref={fieldRef} style={styles.urlField} onLayout={handleLayout}>
       <BottomSheetTextInput
@@ -322,6 +314,7 @@ function BetaUrlField({ value, invalid, onChangeText, onSubmit }: BetaUrlFieldPr
         sheetRevealTargetRef={fieldRef}
         onFocus={handleFocus}
         onBlur={handleBlur}
+        accessibilityLabel={t('mobile.betaVideos.urlPlaceholder')}
         placeholder={t('mobile.betaVideos.urlPlaceholder')}
         placeholderTextColor={systemColors.secondaryLabel}
         keyboardType="url"
@@ -329,7 +322,14 @@ function BetaUrlField({ value, invalid, onChangeText, onSubmit }: BetaUrlFieldPr
         autoCorrect={false}
         returnKeyType="send"
         onSubmitEditing={onSubmit}
-        style={[styles.input, { color: systemColors.label, borderColor: systemColors.separator }]}
+        style={[
+          styles.input,
+          {
+            color: systemColors.label,
+            backgroundColor: systemColors.secondaryGroupedBackground,
+            borderColor: focused ? brandColors.primary : systemColors.separator,
+          },
+        ]}
       />
       {invalid && (
         <Text variant="footnote" color={brandColors.error}>
@@ -340,82 +340,32 @@ function BetaUrlField({ value, invalid, onChangeText, onSubmit }: BetaUrlFieldPr
   );
 }
 
-type StepRowProps = {
-  index: number;
-  title: string;
-  children?: ReactNode;
-};
-
-function StepRow({ index, title, children }: StepRowProps) {
-  const { brandColors } = useTheme();
-  return (
-    <View style={styles.step}>
-      <View style={styles.stepHeader}>
-        <View style={[styles.stepBadge, { backgroundColor: brandColors.primaryFill }]}>
-          <Text variant="footnote" color={brandColors.onPrimary} style={styles.stepBadgeText}>
-            {index}
-          </Text>
-        </View>
-        <Text variant="headline" style={styles.stepTitle}>
-          {title}
-        </Text>
-      </View>
-      {children}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: spacing[4],
-    paddingTop: spacing[2],
+    paddingTop: spacing[3],
     paddingBottom: spacing[6],
-    gap: spacing[4],
-  },
-  step: {
-    gap: spacing[2],
-  },
-  stepHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
-  },
-  stepBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: borderRadius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepBadgeText: {
-    fontWeight: '700',
-  },
-  stepTitle: {
-    flex: 1,
-  },
-  captionBox: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: borderRadius.md,
-    padding: spacing[3],
-  },
-  actionButton: {
-    alignSelf: 'flex-start',
-  },
-  pasteSection: {
     gap: spacing[3],
   },
-  divider: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  section: {
     gap: spacing[2],
   },
-  dividerLine: {
-    flex: 1,
+  divider: {
     height: StyleSheet.hairlineWidth,
   },
+  captionBox: {
+    borderRadius: borderRadius.lg,
+    paddingHorizontal: spacing[3],
+  },
+  caption: {
+    paddingVertical: spacing[2],
+  },
+  actionButton: {
+    width: '100%',
+  },
   input: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: borderRadius.md,
+    borderWidth: 2,
+    borderRadius: borderRadius.lg,
     paddingHorizontal: spacing[3],
     paddingVertical: spacing[3],
     fontSize: textStyles.callout.fontSize,
