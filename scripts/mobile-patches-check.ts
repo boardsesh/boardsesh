@@ -126,7 +126,7 @@ export const RULES: readonly PatchRule[] = [
       'hasPostedAppContextDestroys = true',
       'moduleRegistry.post(event: .appContextDestroys)',
     ],
-    patchedKey: 'expo-modules-core@58.2.1',
+    patchedKey: 'expo-modules-core@58.2.3',
   },
   {
     package: 'expo-modules-core',
@@ -140,7 +140,7 @@ export const RULES: readonly PatchRule[] = [
       'case .failure(let error):\n          promise.reject(error)',
     ],
     forbiddenSubstrings: ['case .failure(let error as any Error):'],
-    patchedKey: 'expo-modules-core@58.2.1',
+    patchedKey: 'expo-modules-core@58.2.3',
   },
   // #7737: Expo's Android view managers drop Fabric view commands. The Aura
   // overlay receives each wall-swap frame as a command from a UI-thread worklet.
@@ -151,7 +151,7 @@ export const RULES: readonly PatchRule[] = [
       'interface ExpoViewCommandReceiver {',
       'fun receiveViewCommand(commandId: String, args: List<Any?>): Boolean',
     ],
-    patchedKey: 'expo-modules-core@58.2.1',
+    patchedKey: 'expo-modules-core@58.2.3',
   },
   ...(
     [
@@ -166,7 +166,7 @@ export const RULES: readonly PatchRule[] = [
       'receiver.receiveViewCommand(commandId, args?.toArrayList() ?: emptyList())',
       'super.receiveCommand(view, commandId, args)',
     ],
-    patchedKey: 'expo-modules-core@58.2.1',
+    patchedKey: 'expo-modules-core@58.2.3',
   })),
   // Pin the callable source and both distributed JS entrypoints: exporting a
   // type alone cannot stop recording in a compiled native replay SDK.
@@ -283,7 +283,7 @@ export const RULES: readonly PatchRule[] = [
       'closePromise',
       'finalizeStatementWithErrorPreservation',
     ],
-    patchedKey: 'expo-sqlite@58.0.18',
+    patchedKey: 'expo-sqlite@58.0.19',
   })),
   // SDK 58 moved statements into their own native classes and fixes finalization
   // upstream. Keep asserting finalized-before-throw so an upgrade cannot lose it.
@@ -307,7 +307,7 @@ export const RULES: readonly PatchRule[] = [
         if (error != null) {
           throw SQLiteErrorException(error)`,
     ],
-    patchedKey: 'expo-sqlite@58.0.18',
+    patchedKey: 'expo-sqlite@58.0.19',
   },
   {
     package: 'expo-sqlite',
@@ -322,7 +322,7 @@ export const RULES: readonly PatchRule[] = [
       if let message = result.message {
         throw SQLiteErrorException(message)`,
     ],
-    patchedKey: 'expo-sqlite@58.0.18',
+    patchedKey: 'expo-sqlite@58.0.19',
   },
   {
     package: 'expo-sqlite',
@@ -337,7 +337,7 @@ export const RULES: readonly PatchRule[] = [
       'UInt(bitPattern: ObjectIdentifier($0)) < UInt(bitPattern: ObjectIdentifier($1))',
       'databases.reversed().forEach { $0.statementLifecycleLock.unlock() }',
     ],
-    patchedKey: 'expo-sqlite@58.0.18',
+    patchedKey: 'expo-sqlite@58.0.19',
   },
   {
     package: 'expo-sqlite',
@@ -347,7 +347,7 @@ export const RULES: readonly PatchRule[] = [
       'statementLifecycleLock.lock()',
       'defer { statementLifecycleLock.unlock() }',
     ],
-    patchedKey: 'expo-sqlite@58.0.18',
+    patchedKey: 'expo-sqlite@58.0.19',
   },
   {
     package: 'expo-sqlite',
@@ -357,13 +357,13 @@ export const RULES: readonly PatchRule[] = [
       'private func close(database: NativeDatabase) throws {\n    database.statementLifecycleLock.lock()',
       'defer { database.statementLifecycleLock.unlock() }',
     ],
-    patchedKey: 'expo-sqlite@58.0.18',
+    patchedKey: 'expo-sqlite@58.0.19',
   },
   {
     package: 'react-native',
     file: 'ReactCommon/react/renderer/scheduler/Scheduler.h',
     sentinels: ['std::shared_ptr<std::atomic<bool>> delegateInvalidated_;'],
-    patchedKey: 'react-native@0.88.1',
+    patchedKey: 'react-native@0.88.2',
   },
   {
     package: 'react-native',
@@ -376,7 +376,7 @@ export const RULES: readonly PatchRule[] = [
       'if (*invalidated) {\n              return;',
       'if (*invalidated) {\n            return;',
     ],
-    patchedKey: 'react-native@0.88.1',
+    patchedKey: 'react-native@0.88.2',
   },
   {
     package: 'react-native',
@@ -388,7 +388,7 @@ export const RULES: readonly PatchRule[] = [
       'auto generatedValue = generator();\n    std::lock_guard<std::mutex> lock(mutex_);\n    if (auto it = map_.find(key); it != map_.end())',
       'list_.emplace_front(key, std::move(generatedValue));',
     ],
-    patchedKey: 'react-native@0.88.1',
+    patchedKey: 'react-native@0.88.2',
   },
   {
     package: 'react-native-ble-plx',
@@ -434,7 +434,7 @@ export const RULES: readonly PatchRule[] = [
       'findContentScrollViewInManagedSubtreeFrom',
       'RNSManagedContentScrollViewSearchMaxDepth',
     ],
-    patchedKey: 'react-native-screens@4.30.1',
+    patchedKey: 'react-native-screens@4.31.0',
   },
   // `scrollEdgeEffects` on a native-stack screen reaches a FlashList only through
   // this fallback: upstream walks first children, which stops at any leading
@@ -448,7 +448,7 @@ export const RULES: readonly PatchRule[] = [
       'scrollView = rnscreens_findOwnEdgeEffectScrollView(self, self, RNSEdgeEffectScrollViewSearchMaxDepth);',
       'if (view != screen && [view isKindOfClass:RNSScreenView.class]) {',
     ],
-    patchedKey: 'react-native-screens@4.30.1',
+    patchedKey: 'react-native-screens@4.31.0',
   },
   // The bottom-accessory relayout nudge. No single sentinel is enough, because
   // this hunk has TWO regressions to guard, in opposite directions.
@@ -487,7 +487,7 @@ export const RULES: readonly PatchRule[] = [
       '[_controller setBottomAccessory:nil animated:YES];',
       '[self rnscreens_scheduleBottomAccessoryRelayoutAfterVisibilityChange];',
     ],
-    patchedKey: 'react-native-screens@4.30.1',
+    patchedKey: 'react-native-screens@4.31.0',
     forbiddenInMethod: [
       {
         method: 'applyBottomAccessoryVisibility',
@@ -530,7 +530,7 @@ export const RULES: readonly PatchRule[] = [
       'static const CGFloat RNSTabsBottomAccessoryMaxWidth = 689.0;',
       'return CGSizeMake(MIN(size.width, RNSTabsBottomAccessoryMaxWidth), size.height);',
     ],
-    patchedKey: 'react-native-screens@4.30.1',
+    patchedKey: 'react-native-screens@4.31.0',
     forbiddenInMethod: [
       {
         method: 'sizeThatFits',
@@ -574,7 +574,7 @@ export const RULES: readonly PatchRule[] = [
       'hideSwallowingMissingNativeHandler();',
       'const close = hideSwallowingMissingNativeHandler;',
     ],
-    patchedKey: '@expo/ui@58.1.0',
+    patchedKey: '@expo/ui@58.2.0',
   },
   // Native Android filters keep the sheet and both scroll axes in one Compose
   // tree. Without these hooks an upgrade silently loses picker restoration,
@@ -601,7 +601,7 @@ export const RULES: readonly PatchRule[] = [
       'retainedState?.let { return it }',
       'controller.obtainState(initialPosition, density)',
     ],
-    patchedKey: '@expo/ui@58.1.0',
+    patchedKey: '@expo/ui@58.2.0',
   },
   ...['LazyColumn', 'LazyRow'].map((kind): PatchRule => ({
     package: '@expo/ui',
@@ -611,7 +611,7 @@ export const RULES: readonly PatchRule[] = [
       'state = listState',
       '.then(scrollController.cancelScrollOnTouch())',
     ],
-    patchedKey: '@expo/ui@58.1.0',
+    patchedKey: '@expo/ui@58.2.0',
   })),
   {
     package: '@expo/ui',
@@ -624,19 +624,19 @@ export const RULES: readonly PatchRule[] = [
       'OnViewDestroys { view: LazyRowView ->',
       'OnViewDestroys { view: LazyColumnView ->',
     ],
-    patchedKey: '@expo/ui@58.1.0',
+    patchedKey: '@expo/ui@58.2.0',
   },
   {
     package: '@expo/ui',
     file: 'android/src/main/java/expo/modules/ui/ModifierRegistry.kt',
     sentinels: ['val isSelected = params.selected', 'isSelected?.let { selected = it }'],
-    patchedKey: '@expo/ui@58.1.0',
+    patchedKey: '@expo/ui@58.2.0',
   },
   {
     package: '@expo/ui',
     file: 'android/src/main/java/expo/modules/ui/SemanticsModifier.kt',
     sentinels: ['@Field val selected: Boolean? = null'],
-    patchedKey: '@expo/ui@58.1.0',
+    patchedKey: '@expo/ui@58.2.0',
   },
   // Opt in only the Filters sheet: Foundation 1.12.1 can retain its animation
   // flag after a settled drag, which makes the parent consume every touch down.
@@ -749,7 +749,7 @@ export const RULES: readonly PatchRule[] = [
       'getDeclaredField(',
       'sheetGesturesEnabled = false',
     ],
-    patchedKey: '@expo/ui@58.1.0',
+    patchedKey: '@expo/ui@58.2.0',
   },
   ...(
     ['src/jetpack-compose/ModalBottomSheet/index.tsx', 'build/jetpack-compose/ModalBottomSheet/index.js'] as const
@@ -757,7 +757,7 @@ export const RULES: readonly PatchRule[] = [
     package: '@expo/ui',
     file,
     sentinels: ['recoverSettledTouches: props.recoverSettledTouches ?? false'],
-    patchedKey: '@expo/ui@58.1.0',
+    patchedKey: '@expo/ui@58.2.0',
   })),
   ...expoUiIosPatchRules,
   // ExpoModulesCore uses relative file URLs for xcasset names, so
@@ -799,7 +799,7 @@ export const RULES: readonly PatchRule[] = [
       'Math.min(committerTime, now)',
       'commitTime: resolveEmbeddedCommitTime(projectRoot),',
     ],
-    patchedKey: 'expo-updates@58.0.23',
+    patchedKey: 'expo-updates@58.0.24',
   },
 ];
 
@@ -807,14 +807,11 @@ export const RULES: readonly PatchRule[] = [
  * Patch exceptions with reasons; inventory rejects packages absent from RULES and this map.
  */
 export const UNGUARDED_PATCHES: Readonly<Record<string, string>> = {
-  'expo-dev-launcher@58.1.0':
+  'expo-dev-launcher@58.1.1':
     'raises the iOS dev-launcher request timeout from 10s to 120s. Under an isolated linker the package is ' +
     'only reachable through expo-dev-client, so createNodeEnv cannot resolve it from packages/mobile — pnpm does ' +
     "put it in node_modules/.pnpm/node_modules, but that directory is not on packages/mobile's resolution path. " +
     'dev-client-only — it never ships in a store binary.',
-  'react-native-nitro-modules@0.37.0':
-    'MMKV-only peer under the isolated linker; its iOS exception fix is checked in actual release binaries by ' +
-    'scripts/check-ios-libcxx-symbols.ts before simulator launch and TestFlight upload.',
 };
 
 /**

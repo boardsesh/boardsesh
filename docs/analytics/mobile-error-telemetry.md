@@ -171,10 +171,10 @@ These native changes require a new store binary. An OTA cannot replace the nativ
 crash handler on an installed binary. The unwinder fix preserves the original
 failure; it does not resolve an application's underlying out-of-memory condition.
 
-Worklets 0.14.0 pairs with Reanimated 4.8.0; both published compatibility maps
-support React Native 0.88.1. They retain the existing exclusions from Expo's exact
-0.13.0 and 4.7.1 recommendations. Keep the isolated browser runtime on Reanimated
-4.8.0 as well, and rebuild both native binaries before distributing this runtime.
+Worklets 0.14.2 pairs with Reanimated 4.8.1; both published compatibility maps
+support React Native 0.88.2. They retain the existing exclusions from Expo's exact
+0.13.3 and 4.7.1 recommendations. Keep the isolated browser runtime on Reanimated
+4.8.1 as well, and rebuild both native binaries before distributing this runtime.
 The earlier 0.13.1 patch only updated Jest resolution; these upgrades do not claim
 to fix an application's out-of-memory condition.
 

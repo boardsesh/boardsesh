@@ -2,7 +2,7 @@ diff --git a/build/community/bottom-sheet/types.d.ts b/build/community/bottom-sh
 index cf72b27..1162b3e 100644
 --- a/build/community/bottom-sheet/types.d.ts
 +++ b/build/community/bottom-sheet/types.d.ts
-@@ -159,6 +159,11 @@ export interface BottomSheetProps {
+@@ -169,6 +169,11 @@ export interface BottomSheetProps {
       * Alias for `onClose`.
       */
      onDismiss?: () => void;
@@ -101,7 +101,7 @@ index 2900e12..e426c5f 100644
  function extractBackgroundColor(
    backgroundStyle: BottomSheetProps['backgroundStyle']
  ): string | undefined {
-@@ -125,13 +145,26 @@ export function BottomSheet(props: BottomSheetProps) {
+@@ -132,13 +152,26 @@ export function BottomSheet(props: BottomSheetProps) {
    }, [fireCloseCallbacks]);
  
    const methods: BottomSheetMethods = useMemo(() => {
@@ -131,7 +131,7 @@ index 2900e12..e426c5f 100644
          return;
        }
        const clampedIndex = clampIndex(index);
-@@ -143,22 +176,16 @@ export function BottomSheet(props: BottomSheetProps) {
+@@ -150,22 +183,16 @@ export function BottomSheet(props: BottomSheetProps) {
          // Native ModalBottomSheet has two states: partial (~50%) and expanded (full).
          // Map index 0 → partialExpand(), last index → expand().
          if (clampedIndex === maxIndex) {
@@ -193,7 +193,7 @@ diff --git a/src/community/bottom-sheet/types.ts b/src/community/bottom-sheet/ty
 index 51326fb..7674ed7 100644
 --- a/src/community/bottom-sheet/types.ts
 +++ b/src/community/bottom-sheet/types.ts
-@@ -178,6 +178,12 @@ export interface BottomSheetProps {
+@@ -190,6 +190,12 @@ export interface BottomSheetProps {
     */
    onDismiss?: () => void;
  
@@ -210,7 +210,7 @@ diff --git a/android/src/main/java/expo/modules/ui/LazyRowView.kt b/android/src/
 index 3db48d8..9adfb95 100644
 --- a/android/src/main/java/expo/modules/ui/LazyRowView.kt
 +++ b/android/src/main/java/expo/modules/ui/LazyRowView.kt
-@@ -28,6 +28,7 @@ data class LazyRowProps(
+@@ -27,6 +27,7 @@ data class LazyRowProps(
    val horizontalArrangement: MutableState<HorizontalArrangement?> = mutableStateOf(null),
    val verticalAlignment: MutableState<VerticalAlignment?> = mutableStateOf(null),
    val contentPadding: MutableState<ContentPadding?> = mutableStateOf(null),
@@ -218,7 +218,7 @@ index 3db48d8..9adfb95 100644
    val modifiers: MutableState<ModifierList> = mutableStateOf(emptyList())
  ) : ComposeProps
  
-@@ -35,6 +36,7 @@ data class LazyRowProps(
+@@ -34,6 +35,7 @@ data class LazyRowProps(
  class LazyRowView(context: Context, appContext: AppContext) :
    ExpoComposeView<LazyRowProps>(context, appContext) {
    override val props = LazyRowProps()
@@ -226,7 +226,7 @@ index 3db48d8..9adfb95 100644
  
    private val composableChildCount: MutableIntState = mutableIntStateOf(0)
  
-@@ -51,6 +53,7 @@ class LazyRowView(context: Context, appContext: AppContext) :
+@@ -45,6 +47,7 @@ class LazyRowView(context: Context, appContext: AppContext) :
    @Composable
    override fun ComposableScope.Content() {
      recomposeScope = currentRecomposeScope
@@ -234,7 +234,7 @@ index 3db48d8..9adfb95 100644
      val horizontalArrangement = props.horizontalArrangement.value?.toComposeArrangement() ?: Arrangement.Start
  
      val verticalAlignment = props.verticalAlignment.value?.toComposeAlignment() ?: Alignment.Top
-@@ -58,8 +61,10 @@ class LazyRowView(context: Context, appContext: AppContext) :
+@@ -52,8 +55,10 @@ class LazyRowView(context: Context, appContext: AppContext) :
      val padding = props.contentPadding.value
  
      LazyRow(
@@ -250,7 +250,7 @@ diff --git a/android/src/main/java/expo/modules/ui/LazyColumnView.kt b/android/s
 index 9e19dba..72dbb46 100644
 --- a/android/src/main/java/expo/modules/ui/LazyColumnView.kt
 +++ b/android/src/main/java/expo/modules/ui/LazyColumnView.kt
-@@ -39,6 +39,7 @@ data class LazyColumnProps(
+@@ -38,6 +38,7 @@ data class LazyColumnProps(
    val verticalArrangement: MutableState<VerticalArrangement?> = mutableStateOf(null),
    val horizontalAlignment: MutableState<HorizontalAlignment?> = mutableStateOf(null),
    val contentPadding: MutableState<ContentPadding?> = mutableStateOf(null),
@@ -258,7 +258,7 @@ index 9e19dba..72dbb46 100644
    val modifiers: MutableState<ModifierList> = mutableStateOf(emptyList())
  ) : ComposeProps
  
-@@ -46,6 +47,7 @@ data class LazyColumnProps(
+@@ -45,6 +46,7 @@ data class LazyColumnProps(
  class LazyColumnView(context: Context, appContext: AppContext) :
    ExpoComposeView<LazyColumnProps>(context, appContext) {
    override val props = LazyColumnProps()
@@ -266,7 +266,7 @@ index 9e19dba..72dbb46 100644
  
    private val composableChildCount: MutableIntState = mutableIntStateOf(0)
  
-@@ -62,6 +64,7 @@ class LazyColumnView(context: Context, appContext: AppContext) :
+@@ -56,6 +58,7 @@ class LazyColumnView(context: Context, appContext: AppContext) :
    @Composable
    override fun ComposableScope.Content() {
      recomposeScope = currentRecomposeScope
@@ -274,7 +274,7 @@ index 9e19dba..72dbb46 100644
      val verticalArrangement = props.verticalArrangement.value?.toComposeArrangement() ?: Arrangement.Top
  
      val horizontalAlignment = props.horizontalAlignment.value?.toComposeAlignment() ?: Alignment.Start
-@@ -69,8 +72,10 @@ class LazyColumnView(context: Context, appContext: AppContext) :
+@@ -63,8 +66,10 @@ class LazyColumnView(context: Context, appContext: AppContext) :
      val padding = props.contentPadding.value
  
      LazyColumn(
@@ -341,7 +341,7 @@ index debff9b..34ed2ee 100644
  import androidx.compose.ui.unit.DpOffset
  import androidx.compose.ui.unit.dp
  import androidx.compose.ui.zIndex
-@@ -738,12 +739,14 @@ object ModifierRegistry {
+@@ -740,12 +741,14 @@ object ModifierRegistry {
        val params = recordFromMap<SemanticsParams>(map, appContext)
        val type = params.contentType.toContentType()
        val description = params.contentDescription
@@ -471,7 +471,7 @@ diff --git a/src/jetpack-compose/modifiers/index.ts b/src/jetpack-compose/modifi
 index 91a0e72..9e8854a 100644
 --- a/src/jetpack-compose/modifiers/index.ts
 +++ b/src/jetpack-compose/modifiers/index.ts
-@@ -488,6 +488,8 @@ export type SemanticsConfig = {
+@@ -498,6 +498,8 @@ export type SemanticsConfig = {
     * content does not read well aloud, as with an abbreviation or a glyph.
     */
    contentDescription?: string;
@@ -484,7 +484,7 @@ diff --git a/build/jetpack-compose/modifiers/index.d.ts b/build/jetpack-compose/
 index 5a667d6..b43bd5e 100644
 --- a/build/jetpack-compose/modifiers/index.d.ts
 +++ b/build/jetpack-compose/modifiers/index.d.ts
-@@ -344,6 +344,8 @@ export type SemanticsConfig = {
+@@ -351,6 +351,8 @@ export type SemanticsConfig = {
       * content does not read well aloud, as with an abbreviation or a glyph.
       */
      contentDescription?: string;
@@ -1029,7 +1029,7 @@ diff --git a/src/jetpack-compose/ModalBottomSheet/index.tsx b/src/jetpack-compos
 index c3225b1..40330e9 100644
 --- a/src/jetpack-compose/ModalBottomSheet/index.tsx
 +++ b/src/jetpack-compose/ModalBottomSheet/index.tsx
-@@ -69,6 +69,15 @@ export interface ModalBottomSheetProps {
+@@ -72,6 +72,15 @@ export interface ModalBottomSheetProps {
     * @platform android
     */
    initialFullyExpanded?: boolean;
@@ -1045,7 +1045,7 @@ index c3225b1..40330e9 100644
    /**
     * The background color of the bottom sheet.
     */
-@@ -119,6 +128,7 @@ function transformProps(props: ModalBottomSheetProps): NativeModalBottomSheetPro
+@@ -132,6 +141,7 @@ function transformProps(props: ModalBottomSheetProps): NativeModalBottomSheetPro
      ...restProps,
      skipPartiallyExpanded: props.skipPartiallyExpanded ?? false,
      initialFullyExpanded: props.initialFullyExpanded ?? false,
@@ -1057,7 +1057,7 @@ diff --git a/build/jetpack-compose/ModalBottomSheet/index.d.ts b/build/jetpack-c
 index 6d3806c..0f02af6 100644
 --- a/build/jetpack-compose/ModalBottomSheet/index.d.ts
 +++ b/build/jetpack-compose/ModalBottomSheet/index.d.ts
-@@ -55,6 +55,15 @@ export interface ModalBottomSheetProps {
+@@ -57,6 +57,15 @@ export interface ModalBottomSheetProps {
       * @platform android
       */
      initialFullyExpanded?: boolean;

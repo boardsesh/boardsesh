@@ -14,8 +14,8 @@ function checkSource(candidate: string) {
     throw new Error('No Expo UI native sizing rule registered');
   }
   return checkPatchesApplied([sizingRule], {
-    patchedDependencies: { [sizingRule.patchedKey]: 'patches/@expo__ui@58.1.0.patch' },
-    readInstalledVersion: () => '58.1.0',
+    patchedDependencies: { [sizingRule.patchedKey]: 'patches/@expo__ui@58.2.0.patch' },
+    readInstalledVersion: () => '58.2.0',
     readInstalledFile: () => candidate,
   }).errors;
 }

@@ -81,7 +81,7 @@ describe('the shipped React Native text cache guard', () => {
       [cacheRule],
       makeEnv({
         patchedDependencies: { [cacheRule.patchedKey]: `patches/${cacheRule.patchedKey}.patch` },
-        versions: { 'react-native': '0.88.1' },
+        versions: { 'react-native': '0.88.2' },
         files: { [`react-native::${cacheRule.file}`]: source },
       }),
     );
@@ -97,7 +97,7 @@ describe('the shipped React Native text cache guard', () => {
 });
 
 describe('the shipped expo-sqlite lifetime guards', () => {
-  const sqliteKey = 'expo-sqlite@58.0.18';
+  const sqliteKey = 'expo-sqlite@58.0.19';
   const sqliteRules = REAL_RULES.filter((rule) => rule.package === 'expo-sqlite');
   const helperSource = `
 beginAsyncOperation();
@@ -181,7 +181,7 @@ private func close(database: NativeDatabase) throws {
     },
   ];
 
-  function checkSqliteSources(overrides: Record<string, string> = {}, version = '58.0.18') {
+  function checkSqliteSources(overrides: Record<string, string> = {}, version = '58.0.19') {
     return checkPatchesApplied(
       sqliteRules,
       makeEnv({
@@ -271,7 +271,7 @@ private func postAppContextDestroysOnce() {
 }
 `;
 
-  function checkSource(installedSource: string, version = '58.2.1') {
+  function checkSource(installedSource: string, version = '58.2.3') {
     return checkPatchesApplied(
       [coreRule],
       makeEnv({
@@ -319,7 +319,7 @@ describe('the shipped Expo async-function Swift compiler guard', () => {
       [coreRule],
       makeEnv({
         patchedDependencies: { [coreRule.patchedKey]: `patches/${coreRule.patchedKey}.patch` },
-        versions: { 'expo-modules-core': '58.2.1' },
+        versions: { 'expo-modules-core': '58.2.3' },
         files: { [`expo-modules-core::${coreRule.file}`]: installedSource },
       }),
     );
@@ -1074,7 +1074,7 @@ describe('versionFromKey', () => {
 // ---------------------------------------------------------------------------
 
 const TABS_FILE = 'ios/tabs/host/RNSTabsHostComponentView.mm';
-const TABS_KEY = 'react-native-screens@4.30.1';
+const TABS_KEY = 'react-native-screens@4.31.0';
 const TABS_RULES: PatchRule[] = [
   {
     package: PKG,
@@ -1219,7 +1219,7 @@ const TABS_SELF_ARMING_SOURCE = TABS_FIXED_SOURCE.replace(
 const tabsEnv = (source: string) =>
   makeEnv({
     patchedDependencies: { [TABS_KEY]: `patches/${TABS_KEY}.patch` },
-    versions: { [PKG]: '4.30.1' },
+    versions: { [PKG]: '4.31.0' },
     files: { [`${PKG}::${TABS_FILE}`]: source },
   });
 
@@ -1403,7 +1403,7 @@ describe('the shipped react-native-screens tab-host rule', () => {
       [shippedRule as PatchRule],
       makeEnv({
         patchedDependencies: { [TABS_KEY]: `patches/${TABS_KEY}.patch` },
-        versions: { [PKG]: '4.30.1' },
+        versions: { [PKG]: '4.31.0' },
         files: { [`${PKG}::ios/tabs/host/RNSTabsHostComponentView.mm`]: TABS_ATTACH_ONLY_SOURCE },
       }),
     );
@@ -1440,7 +1440,7 @@ ${body}
       [shippedRule as PatchRule],
       makeEnv({
         patchedDependencies: { [TABS_KEY]: `patches/${TABS_KEY}.patch` },
-        versions: { [PKG]: '4.30.1' },
+        versions: { [PKG]: '4.31.0' },
         files: { [`${PKG}::${ACCESSORY_FILE}`]: source },
       }),
     );
@@ -1845,7 +1845,7 @@ describe('checkExpoUiAndroidPatchesBuildFromSource', () => {
     package: '@expo/ui',
     file: 'android/src/main/java/expo/modules/ui/LazyRowView.kt',
     sentinels: [],
-    patchedKey: '@expo/ui@58.1.0',
+    patchedKey: '@expo/ui@58.2.0',
   };
   const published: AndroidModuleConfig = { android: { publication: { repository: 'local-maven-repo' } } };
 

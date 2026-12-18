@@ -1,6 +1,6 @@
 # SwiftUI-hosted React Native size reporting
 
-The `@expo/ui` 58.1.0 patch defers `AnimatedSizeReporter` delivery until the current
+The `@expo/ui` patch defers `AnimatedSizeReporter` delivery until the current
 SwiftUI layout or animation callback has returned. This addresses the native sizing
 cycle seen in [BOARDSESH-15A](https://boardsesh.sentry.io/issues/BOARDSESH-15A) and
 [BOARDSESH-11N](https://boardsesh.sentry.io/issues/BOARDSESH-11N).

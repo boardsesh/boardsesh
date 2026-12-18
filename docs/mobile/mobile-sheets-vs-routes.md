@@ -1244,8 +1244,8 @@ per sheet so an account change resets each draft.
   avatar taps reuse one route before it mounts (#7124). User search, connections, profiles and Settings
   opened directly from a tab resolve into that tab's stack, preserving the tab bar.
   My playlists closes the menu first, then uses `router.navigate` to reach Discover's
-  playlist list. After the menu has popped, `dismissTo` from another tab targets the
-  tab navigator with an unsupported `POP_TO` action (#6508).
+  playlist list. Expo Router 58.1.1 also supports `dismissTo` across tabs. Its tab
+  navigator now handles the `POP_TO` action that failed in #6508.
   Support opens the in-app browser while the iOS Account sheet stays mounted.
   React unmount plus one frame does not mean native modal dismissal has finished;
   opening the browser during that dismissal can immediately close it again. A

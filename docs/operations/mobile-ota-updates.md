@@ -257,28 +257,26 @@ install, since the device couldn't verify the manifest came from us.
 
 ## Expo SDK 58 native upgrade
 
-The 2.8.1 release train uses Expo 58.1.1, React Native 0.88.1 and React 19.3.0.
-The December refresh follows Expo 58.1.1's bundled version map and keeps every
-Expo dependency exact-pinned. Modules Core advances to 58.2.1, Router to
-58.0.34, UI to 58.1.0, Observe to 58.1.0, and fingerprint to 0.22.0. The root
-Expo CLI stays aligned at 58.1.23. SQLite remains on 58.0.18.
+The year-end release follows [Expo 58.1.4's bundled versions](https://unpkg.com/expo@58.1.4/bundledNativeModules.json)
+with React Native 0.88.2, React and ReactDOM 19.3.0, and Screens 4.31.0.
+Keep every Expo dependency exact-pinned, including the root CLI at 58.1.26.
+UI 58.2.0, Modules Core 58.2.3, SQLite 58.0.19, Updates 58.0.24 and Dev
+Launcher 58.1.1 retain their local patches. SQLite speeds up closing connections
+with many open statements. Updates fixes a missed startup state change between
+the first render and listener registration.
 
-The SDK 58 patch refresh also pins File System to 58.0.16, Location to 58.0.24
-and Notifications to 58.1.11. UI and Modules Core retain the local source patches
-and source-build requirements. Expo 58.1.1 updates Metro to 0.88.1, so validate
-both native exports and the isolated browser export against the custom resolver.
-Notifications now reports `Notification.date` in milliseconds on iOS, matching
-Android; the app routes notifications by identifier and payload and does not
-convert that timestamp. Check notification taps on both cold and warm launches.
+Router 58.1.1 and Metro 0.88.2 affect the native and isolated browser exports.
+Validate all three exports against the custom resolver. Notifications 58.1.12
+reports `Notification.date` in milliseconds on iOS, matching Android. The app
+routes notifications by identifier and payload. Check notification taps on
+both cold and warm launches.
 
-The existing Expo exclusions allow Reanimated 4.8.0 with Worklets 0.14.0,
-and Sentry 8.37.0. Reanimated's published compatibility map supports
-React Native 0.88 with Worklets 0.14; the isolated browser runtime also pins
-Reanimated 4.8.0. QRCode SVG advances to 6.3.56. React and ReactDOM remain on
-Expo's exact 19.3.0 recommendation, Gesture Handler on 3.3.0, Safe Area Context
-on 5.11.1, SVG on 15.16.1, and DateTimePicker on 9.2.1. React Native 0.88.1 remains the latest
-stable core release at this refresh. Keep these SDK-managed versions aligned
-with the bundled map rather than adding new install exclusions.
+The existing Expo exclusions allow Reanimated 4.8.1 with Worklets 0.14.2,
+SVG 15.16.2 and Sentry 8.37.0. Reanimated's compatibility map supports React
+Native 0.88 with Worklets 0.14. The isolated browser runtime also pins React
+Native 0.88.2 and Reanimated 4.8.1. Keep Gesture Handler at 3.3.0 with its
+Android cancellation guard. MMKV uses Nitro Modules 0.37.2 for the
+[launch fix below iOS 18](mobile-store-release.md#launch-compatibility-below-ios-18).
 
 Preserve the source builds and the RN scheduler, Screens, fingerprint, dev
 launcher, Updates, image, UI, SQLite and Modules Core patches. The UI patch
@@ -290,9 +288,9 @@ native binaries before receiving bundles for these fingerprints. On fresh native
 builds, check sheet rotation and tab safe areas, Android layout animations,
 SQLite close/reopen, cold/warm app launch, and crash symbolication.
 
-Refresh references: [Expo 58.1.1 bundled versions](https://unpkg.com/expo@58.1.1/bundledNativeModules.json),
-[Reanimated 4.8.0](https://github.com/software-mansion/react-native-reanimated/releases/tag/4.8.0),
-[Worklets 0.14.0](https://github.com/software-mansion/react-native-reanimated/releases/tag/worklets-0.14.0),
+Refresh references:
+[Reanimated 4.8.1](https://github.com/software-mansion/react-native-reanimated/releases/tag/4.8.1),
+[Worklets 0.14.2](https://github.com/software-mansion/react-native-reanimated/releases/tag/worklets-0.14.2),
 and [fingerprint 0.22.0 changelog](https://github.com/expo/expo/blob/sdk-58/packages/@expo/fingerprint/CHANGELOG.md).
 
 Modules Core 58.1.0 supplies the `AsyncFunctionDefinition` compiler fix upstream:
@@ -340,7 +338,7 @@ ambient React namespace. The compiler regression exercises both declaration
 variants against that mixed context before and after the import.
 
 `with-react-native-source-builds` forces React Native source builds on iOS so the
-scheduler lifetime fix in `patches/react-native@0.88.1.patch` actually compiles.
+scheduler lifetime fix in `patches/react-native@0.88.2.patch` actually compiles.
 React Native 0.88 removed the runtime flag used by our previous workaround for
 #5293 without retaining its delegate invalidation. The compile gate checks the
 source patch and rejects archives linked against prebuilt React. Expect a slower
@@ -516,7 +514,7 @@ crash-reported unhandled rejection.
 
 Rule: any imperative native call that could be OTA-ahead of the native binary must be guarded (a
 `.catch` / capability probe / `requireOptionalNativeModule` null-check) so it degrades to a no-op
-instead of throwing. For `@expo/ui` sheets the guard lives in `patches/@expo__ui@58.1.0.patch`.
+instead of throwing. For `@expo/ui` sheets the guard lives in `patches/@expo__ui@58.2.0.patch`.
 
 ### Invariant: an OTA can't claim a manifest flag the binary lacks
 
@@ -2074,7 +2072,7 @@ publish step exited 0" is a proxy; the 2026-09-01 stranding had a green publish 
 
 #### The root fix: `commitTime` is the commit's date
 
-The rail above routes around the defect; `patches/expo-updates@58.0.23.patch` removes it (#5021).
+The rail above routes around the defect; `patches/expo-updates@58.0.24.patch` removes it (#5021).
 The patched `resolveEmbeddedCommitTime` in `utils/build/createManifestForBuildAsync.js` embeds
 **HEAD's committer date** instead of the moment the build bundled, so ordering follows commit order
 — the semantics everyone already assumed. It required replacement native builds, because `patches/**` is a

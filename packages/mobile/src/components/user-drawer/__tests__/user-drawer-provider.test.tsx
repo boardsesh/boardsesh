@@ -12,7 +12,7 @@ vi.mock('../../PressableSurface', async () => {
       createElement(Pressable, { ...props, onPress: props.disabled ? undefined : props.onPress }),
   };
 });
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { assert, describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { createElement, useEffect, type ReactNode } from 'react';
 import { TabRouter, type TabNavigationState } from 'expo-router/build/react-navigation/routers/TabRouter';
@@ -591,20 +591,17 @@ function playlistNavigationState(initialTab: 'profile' | 'discover', queueMenu =
         },
       ];
     };
-    const targetRoutes = resolveTargetRoutes();
     const action = resolveNavigationDestination({
-      targetState: { routes: targetRoutes },
+      targetState: { routes: resolveTargetRoutes() },
       navigationState: rootState,
       routeNode: rootNode,
       registry,
       action: { type, payload: {} },
     });
+    assert.isDefined(action, `Router rejected ${type} to ${href}`);
     const tree = indexNavigationTree(rootState);
     const origin = tree.nodes.get(action.target ?? rootState.key);
-    expect(origin).toBeDefined();
-    if (!origin) {
-      return;
-    }
+    assert.isDefined(origin);
     const result = reduceNavigationTree(action, registry, { tree, origin });
     if (result.handled) {
       rootState = result.nextState;
@@ -662,11 +659,11 @@ function playlistNavigationState(initialTab: 'profile' | 'discover', queueMenu =
 }
 
 describe('My playlists switches to the existing Discover tab', () => {
-  it('keeps Profile selected when the stack-only dismissTo action reaches the tab router', () => {
+  it('switches from Profile to the Discover playlist list when dismissTo reaches the tab router', () => {
     const navigation = playlistNavigationState('profile');
     routerMock.dismissTo('/(tabs)/discover/all');
-    expect(navigation.tab()).toBe('profile');
-    expect(navigation.screen()).toBe('index');
+    expect(navigation.tab()).toBe('discover');
+    expect(navigation.screen()).toBe('all');
   });
 
   it.each(['ios', 'android', 'web'])(
