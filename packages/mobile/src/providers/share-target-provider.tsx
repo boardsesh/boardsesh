@@ -19,20 +19,30 @@ import { useToast } from './toast-provider';
 // stash is the durable path across the login redirect.
 const PENDING_SHARE_KEY = 'boardsesh_pending_share_link';
 
+// Strip caption punctuation and joined emoji, preserving slashes and query padding.
+function cleanCaptionLink(token: string): string {
+  return token.replace(/[\p{So}\p{Sk}\p{Cf}\uFE0F.,;:!?…。，、；：！？]+$/u, '');
+}
+
 /**
- * Android sends EXTRA_TEXT. expo-share-intent guesses webUrl from its first
- * URL, which can be an unrelated caption link or include punctuation. Keep a
- * valid structured link (including iOS shares), then scan the original text.
+ * Expo infers webUrl from Android's EXTRA_TEXT and can already have removed
+ * quotes or emoji. Prefer that URL, then look for a beta link later in the
+ * caption if Expo picked an unrelated URL.
  */
 export function extractSharedLink(shareIntent: Pick<ShareIntent, 'webUrl' | 'text'> | null): string | null {
   const webUrl = shareIntent?.webUrl?.trim();
-  const text = shareIntent?.text ?? '';
-  // A URL inferred from a caption needs the same cleanup as any other token.
-  if (webUrl && (text.trim() === webUrl || !text.includes(webUrl)) && isBetaVideoUrl(webUrl)) {
-    return webUrl;
+  const text = shareIntent?.text?.trim() ?? '';
+  if (webUrl) {
+    // iOS mirrors a structured URL into text. Punctuation inside its query
+    // or fragment can be significant, even at the end of the URL.
+    const fromCaption = text.includes(webUrl) && (text !== webUrl || !/[?#]/.test(webUrl));
+    const link = fromCaption ? cleanCaptionLink(webUrl) : webUrl;
+    if (isBetaVideoUrl(link)) {
+      return link;
+    }
   }
-  for (const [token] of text.matchAll(/https?:\/\/[^\s)\]}>"'«»]+/giu)) {
-    const link = token.replace(/[\p{So}\p{Sk}\uFE0F.,;:!?…]+$/u, '');
+  for (const [token] of text.matchAll(/https?:\/\/[^\s\p{Pe}\p{Pi}\p{Pf}>"']+/giu)) {
+    const link = cleanCaptionLink(token);
     if (isBetaVideoUrl(link)) {
       return link;
     }

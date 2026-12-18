@@ -97,6 +97,31 @@ describe('extractSharedLink', () => {
     );
   });
 
+  it.each([
+    ['https://www.instagram.com/reel/abc/', 'Watch “https://www.instagram.com/reel/abc/”'],
+    ['https://www.instagram.com/reel/abc/', '看 https://www.instagram.com/reel/abc/。'],
+    ['https://instagram.com/reel/abc/', 'https://instagram.com/reel/abc/🏋️‍♀️'],
+    ['https://vm.tiktok.com/abc/', 'Watch “https://vm.tiktok.com/abc/”'],
+  ])('keeps the clean link Expo inferred from %s in %s', (webUrl, text) => {
+    expect(extractSharedLink({ webUrl, text })).toBe(webUrl);
+  });
+
+  it('also cleans a later link when Expo inferred an unrelated URL', () => {
+    const webUrl = 'https://example.com/';
+    const link = 'https://www.instagram.com/reel/abc/';
+    expect(extractSharedLink({ webUrl, text: webUrl + ' 看 “' + link + '”🏋️‍♀️' })).toBe(link);
+  });
+
+  it('removes sentence punctuation from a bare TikTok share', () => {
+    const text = 'https://vm.tiktok.com/abc/.';
+    expect(extractSharedLink({ webUrl: text, text })).toBe('https://vm.tiktok.com/abc/');
+  });
+
+  it('keeps a structured iOS URL with a query intact', () => {
+    const webUrl = 'https://vm.tiktok.com/abc/?share=abc.';
+    expect(extractSharedLink({ webUrl, text: webUrl })).toBe(webUrl);
+  });
+
   it('preserves query padding in a shared caption', () => {
     const link = 'https://www.instagram.com/reel/abc123/?igsh=abc==';
     expect(extractSharedLink({ webUrl: link, text: 'See ' + link })).toBe(link);
