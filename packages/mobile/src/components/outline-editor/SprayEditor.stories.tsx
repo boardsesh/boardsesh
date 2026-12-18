@@ -144,6 +144,7 @@ function SprayEditorStory({ onReady, onError }: StoryRenderControls) {
       <Stack.Screen
         options={{
           headerShown: true,
+          headerBackButtonDisplayMode: 'minimal',
           title: t('sprayMaintenance.screenTitle'),
           headerTransparent: false,
           headerRight: tablet

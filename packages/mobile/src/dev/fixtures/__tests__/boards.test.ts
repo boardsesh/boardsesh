@@ -31,6 +31,13 @@ describe('story board fixtures', () => {
       }
     }
   });
+  it('omits placeholder credits from spray players and search while keeping named setters', () => {
+    for (const climb of STORY_BOARDS['spray-liz'].climbs) {
+      expect(climb).toMatchObject({ setter_username: '', ascensionist_count: 0, quality_average: '0', stars: 0 });
+    }
+    expect(STORY_BOARDS['spray-cherry'].climbs[0].setter_username).toBe('Alex');
+    expect(STORY_BOARDS['spray-bowlo'].climbs[0].setter_username).toBe('Alex');
+  });
   it.each(['spray-liz', 'spray-cherry', 'spray-bowlo'])('%s bundles its original photograph', (name) => {
     const photo = readFileSync(resolve(import.meta.dirname, '../spray', `${name}.jpg`));
     expect(photo[0]).toBe(0xff);
