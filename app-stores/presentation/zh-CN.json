@@ -84,7 +84,7 @@
     "description": "把想爬的线路存进线路清单，下次接着爬。"
   },
   "storeWorkout": {
-    "headline": "为本次攀爬安排训练",
+    "headline": "为本次攀爬\n安排训练",
     "description": "选好目标难度，练金字塔或 4×4。"
   },
   "storeSpray": {

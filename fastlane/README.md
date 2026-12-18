@@ -480,7 +480,8 @@ and the matching climb, grade and sender in the wall sheet. Check
 `04-on-the-wall.png` for the project playlist and `05-one-logbook.png` for Profile.
 The upload filename stays fixed. The frame uses `09-profile.png`, while
 `08-logbook.png` remains in the raw capture set. Check that the workout frame
-shows pyramids and 4×4s. The target grade can fall below the smaller phone’s fold.
+shows pyramids and 4×4s. On iPhone 16 Pro and the closed Duo,
+check the selected grade is visible above the floating Start button.
 See the [capture mapping](../docs/marketing/app-store-creative-assets.md#capture-prerequisite-and-campaign-order)
 before changing a story or a fixture.
 

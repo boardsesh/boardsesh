@@ -67,8 +67,8 @@ sheet. Check the climb, grade and sender match. `04-on-the-wall.png` uses
 `07-playlist-detail.png` to show saved projects.
 
 The session workout frame uses the native workout builder and the `storeWorkout`
-caption. Check the pyramid and 4×4 options on each size. The target grade
-can sit below the fold on the smaller phone. For the closed Duo, the dedicated
+caption. Check the pyramid and 4×4 options on each size. For the closed Duo
+and iPhone 16 Pro, the dedicated
 `workout-generator--options` story scrolls the native form to keep both workout
 choices above the floating Start button. Capture waits for the scroll to settle.
 
