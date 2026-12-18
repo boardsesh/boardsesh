@@ -1339,16 +1339,6 @@ const declaredPartnerApiFloodExemptRules = partnerApiFloodExemptRules(
  * were added there in the same change: they send people back and were relying
  * on passing by default, which this rule ends.
  *
- * **What it costs.** A first-time human visitor landing on a climb page from
- * search gets one sub-second check, then a `cf_clearance` cookie covers them.
- * At roughly 30-50 real web visitors a day that is a small price for dropping
- * the majority of origin renders.
- *
- * Deliberately NOT excluding signed-in visitors on a session-cookie check. The
- * WAF can only test that a cookie NAME is present, so `Cookie:
- * <session-name>=anything` would be a one-line bypass for the scraper. The
- * clearance cookie already keeps a logged-in climber from being re-challenged.
- *
  * **Broadened from `/view/` alone to `/view/` + `/list` + `/setter/` three
  * hours after it shipped, because the farm did not leave — it moved.** Same
  * nine rotating strings, measured 2026-09-11 08:34-08:53 UTC (n=501): zero
@@ -1365,28 +1355,37 @@ const declaredPartnerApiFloodExemptRules = partnerApiFloodExemptRules(
  * Mastodon, Teams and a plain Safari string all got `403 cf-mitigated:
  * challenge` and never saw the tag.
  *
- * That is structural, not a tuning problem: **you cannot JavaScript-challenge a
- * page you want people to share**, because naming every unfurler that will ever
- * exist is not a list anyone can finish. The allow list was widened anyway so
- * the common ones survive if `/view/` is ever re-challenged, but the durable
- * answer is to leave shareable surfaces out of this rule.
- *
- * It costs nothing today: the farm had already abandoned `/view/` entirely by
- * the 08:34 sample. If it returns there, the lever is a non-JavaScript signal,
- * not this one.
- *
- * The homepage is deliberately still NOT challenged. The farm hit it 8 times
- * in that window, and it is the one page a real first-time visitor is most
- * likely to land on before any clearance cookie exists.
- *
- * `/setter/` is a `contains`, not a `starts_with`, so the `/de`, `/es` and
- * `/fr` twins come along; Cloudflare cannot strip a locale prefix. `/list`
- * keeps `ends_with` to match the cache rule's definition of the same surface.
+ * On 2026-12-18 the farm returned with rotating IPs. Match only the observed
+ * desktop signatures on anonymous climb GETs. Keep link previews, verified
+ * bots and Next.js data requests out of this branch. Cookie names are a
+ * convenience exemption, never proof of identity. See docs/operations/cloudflare.md.
  */
+const climbDesktopAgents = [
+  ...['Windows NT 10.0; Win64; x64', 'Macintosh; Intel Mac OS X 10_15_7'].flatMap((platform) =>
+    [150, 151, 152, 153, 154].map(
+      (major) => `Mozilla/5.0 (${platform}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`,
+    ),
+  ),
+  ...[155, 156].map(
+    (major) => `Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:${major}.0) Gecko/20100101 Firefox/${major}.0`,
+  ),
+];
+
+const anonymousClimbChallenge =
+  `(http.request.method eq "GET" and http.request.uri.path contains "${CLIMB_VIEW_PATH_SEGMENT}"` +
+  ` and not starts_with(http.request.uri.path, "${WWW_API_PATH_PREFIX}") and not cf.client.bot` +
+  ` and not (any(http.request.headers["${RSC_REQUEST_HEADER_NAME}"][*] != ""))` +
+  ` and not (http.request.uri.query contains "${RSC_QUERY_PARAM}")` +
+  [SESSION_COOKIE_NAME_SUBSTRING, ...FIRST_PARTY_SESSION_COOKIE_NAME_SUBSTRINGS]
+    .map((name) => ` and not (http.cookie contains "${name}")`)
+    .join('') +
+  ` and lower(http.user_agent) in {${climbDesktopAgents.map((agent) => JSON.stringify(agent.toLowerCase())).join(' ')}})`;
+
 export const BOARD_CONTENT_CHALLENGE_EXPRESSION =
   `(http.host eq "${WWW_HOSTNAME}"` +
   ` and (ends_with(http.request.uri.path, "${LIST_PAGE_PATH_SUFFIX}")` +
-  ` or http.request.uri.path contains "${SETTER_PATH_SEGMENT}"))` +
+  ` or http.request.uri.path contains "${SETTER_PATH_SEGMENT}"` +
+  ` or ${anonymousClimbChallenge}))` +
   ` and not (http.request.method eq "GET" and ${claudeSearchTokenExpression})`;
 
 /**

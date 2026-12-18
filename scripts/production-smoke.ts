@@ -340,7 +340,7 @@ function missingRequiredShards(response: SmokeResponse): RequiredSitemapShard[] 
  * managed challenge (`BOARD_CONTENT_CHALLENGE_EXPRESSION` in
  * `infra/cloudflare/config.ts`), and this smoke's User-Agent is not on
  * `CRAWLER_ALLOW_TOKENS`. The 30-minute www run would get the challenge page
- * instead of the 404 and fail every time. `/view/` is only rate-limited, and one
+ * instead of the 404 and fail every time. `/view/` challenges only selected desktop UAs, and one
  * request per run with two retries stays far under that limit.
  */
 export const MISSING_CLIMB_VIEW_PATH =

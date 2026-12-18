@@ -1124,12 +1124,10 @@ describe('www cost-control rules (#4650)', () => {
   it('lowercases the user agent in every WAF expression', () => {
     // Cloudflare's `contains` is CASE-SENSITIVE. Without lower(), the rule installs
     // cleanly and matches nothing — the worst kind of failure, because it looks done.
-    // Not every rule matches on user agent — the climb-view challenge is
-    // path-only, because the population it exists for rotates its UA. The
-    // invariant is narrower than "every rule names an agent": every READ of the
-    // header must be a lowered one.
     for (const rule of desired.wafRules) {
-      const comparisons = [...rule.expression.matchAll(/lower\(http\.user_agent\) contains "([^"]*)"/g)];
+      const comparisons = [
+        ...rule.expression.matchAll(/lower\(http\.user_agent\) (?:contains|in) ("[^"]*"|\{[^}]*\})/g),
+      ];
       for (const [, token] of comparisons) {
         expect(token).toBe(token.toLowerCase());
       }
@@ -1218,58 +1216,41 @@ describe('www cost-control rules (#4650)', () => {
     }
   });
 
-  it('challenges every surface the farm moved to, and not the homepage', () => {
-    // Parses the SHIPPED expression rather than restating its logic. A helper
-    // that re-implemented the three clauses would pass no matter what the rule
-    // actually said, which is the failure mode worth guarding against here.
+  it('limits the climb challenge to anonymous desktop page loads while preserving list and setter coverage', () => {
     const expression = desired.wafRules.find(
       (rule) => rule.description === BOARD_CONTENT_CHALLENGE_RULE_DESCRIPTION,
     )!.expression;
-
-    const containsTokens = [...expression.matchAll(/http\.request\.uri\.path contains "([^"]+)"/g)].map(
-      ([, token]) => token,
-    );
-    const endsWithTokens = [...expression.matchAll(/ends_with\(http\.request\.uri\.path, "([^"]+)"\)/g)].map(
-      ([, token]) => token,
-    );
-    // If the expression ever stops using these two forms this test would start
-    // passing vacuously, so assert it still parses into something.
-    expect(containsTokens.length + endsWithTokens.length).toBeGreaterThan(0);
-
-    const challenged = (path: string): boolean =>
-      containsTokens.some((token) => path.includes(token)) || endsWithTokens.some((token) => path.endsWith(token));
-
-    // What the farm actually fetched in the 2026-09-11 08:34-08:53 window,
-    // after the /view/-only rule pushed it off climb pages: 102 /setter/,
-    // 67 /list.
-    for (const path of [
-      '/de/tension/two-mirror/12-high-x-12-wide/wood_plastic/50/list',
-      '/kilter/original/12x12-square/screw_bolt/40/list',
-      '/setter/someclimber',
-      '/fr/setter/someclimber',
+    const request = {
+      host: WWW_HOSTNAME,
+      method: 'GET',
+      pathname: '/fr/b/board/40/view/climb',
+      userAgent:
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36',
+    };
+    expect(evaluateCrawlerExpression(expression, request)).toBe(true);
+    for (const pathname of ['/de/kilter/layout/40/view/example', '/setter/name', '/fr/setter/name', '/board/list']) {
+      expect(evaluateCrawlerExpression(expression, { ...request, pathname })).toBe(true);
+    }
+    for (const override of [
+      { pathname: '/' },
+      { pathname: '/api/v1/view/climb' },
+      { host: 'app.boardsesh.com' },
+      { method: 'POST' },
+      { method: 'HEAD' },
+      { verified: true },
+      { rsc: true },
+      { query: '_rsc=123' },
+      { userAgent: 'Mozilla/5.0 AppleWebKit/605.1.15 Safari/605.1.15' },
+      { userAgent: request.userAgent + ' Preview/1.0' },
+      ...[SESSION_COOKIE_NAME_SUBSTRING, ...FIRST_PARTY_SESSION_COOKIE_NAME_SUBSTRINGS].map((name) => ({
+        cookie: `__Secure-${name}=session`,
+      })),
     ]) {
-      expect(challenged(path), `${path} must be challenged`).toBe(true);
+      expect(evaluateCrawlerExpression(expression, { ...request, ...override }), JSON.stringify(override)).toBe(false);
     }
-
-    // Climb pages must NOT be challenged. They are the surface people share,
-    // and an unfurler reading og:image executes no JavaScript, so a challenge
-    // is an unconditional fail for every one of them — that is how previews
-    // broke on 2026-09-11. Naming every unfurler is not a finishable list, so
-    // shareable surfaces stay out of this rule.
-    for (const path of [
-      '/kilter/original/12x12-square/screw_bolt/40/view/some-climb',
-      '/de/kilter/original/12x12-square/screw_bolt/40/view/some-climb',
-      '/b/kilter-original-12x12/40/view/some-climb',
-    ]) {
-      expect(challenged(path), `${path} must stay shareable`).toBe(false);
-    }
-
-    // The homepage stays open on purpose — it is where a real first-time
-    // visitor lands before any clearance cookie exists, and the farm hit it
-    // 8 times against 169 for the surfaces above.
-    for (const path of ['/', '/about', '/legal', '/gyms']) {
-      expect(challenged(path), `${path} must stay open`).toBe(false);
-    }
+    expect(evaluateCrawlerExpression(expression, { ...request, pathname: '/board/list', userAgent: 'browser' })).toBe(
+      true,
+    );
   });
 
   it('lets every link unfurler past the ruleset, challenge or not', () => {
@@ -1319,8 +1300,7 @@ describe('www cost-control rules (#4650)', () => {
     );
     expect(challengeRule?.action).toBe('managed_challenge');
     expect(challengeRule?.expression).toContain(`http.host eq "${WWW_HOSTNAME}"`);
-    // Never the climb-view surface: see the shareability case above.
-    expect(challengeRule?.expression).not.toContain('/view/');
+    expect(challengeRule?.expression).toContain('http.request.uri.path contains "/view/"');
 
     // Last, because it is the only rule that can catch a real browser string.
     // Anything we have a verdict on must be judged before it.
@@ -1357,10 +1337,28 @@ describe('www cost-control rules (#4650)', () => {
 /** Interpret the small grammar shipped by these WAF rules, including scoped exceptions. */
 function evaluateCrawlerExpression(
   expression: string,
-  request: { pathname: string; userAgent: string; method: string; host: string },
+  request: {
+    pathname: string;
+    userAgent: string;
+    method: string;
+    host: string;
+    verified?: boolean;
+    cookie?: string;
+    query?: string;
+    rsc?: boolean;
+  },
 ): boolean {
   const quotedStrings = (set: string): string[] => [...set.matchAll(/"([^"]*)"/g)].map(([, text]) => text);
   let parsed = expression
+    .replaceAll('cf.client.bot', String(!!request.verified))
+    .replaceAll('any(http.request.headers["rsc"][*] != "")', String(!!request.rsc))
+    .replace(/http\.cookie contains "([^"]*)"/g, (_match, name: string) => String(!!request.cookie?.includes(name)))
+    .replace(/http\.request\.uri\.query contains "([^"]*)"/g, (_match, key: string) =>
+      String(!!request.query?.includes(key)),
+    )
+    .replace(/lower\(http\.user_agent\) in \{([^}]*)\}/g, (_match, set: string) =>
+      String(quotedStrings(set).includes(request.userAgent.toLowerCase())),
+    )
     .replace(/substring\(http\.request\.uri\.path, 0, (\d+)\) in \{([^}]*)\}/g, (_match, length: string, set: string) =>
       String(quotedStrings(set).includes(request.pathname.slice(0, Number(length)))),
     )
