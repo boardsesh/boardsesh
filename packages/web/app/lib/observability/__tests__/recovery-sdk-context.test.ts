@@ -16,7 +16,7 @@ const browser = sdkRequire('@sentry/react') as {
   }) => unknown;
   httpContextIntegration(): {
     preprocessEvent(event: Record<string, unknown>, hint: object, client: unknown): void;
-    processSegmentSpan(span: { attributes: Record<string, unknown> }): void;
+    processSpan(span: { is_segment: boolean; attributes: Record<string, unknown> }): void;
   };
 };
 
@@ -54,10 +54,12 @@ describe('installed browser Sentry context on recovery links', () => {
         expect(scrubbed).not.toContain(token);
         expect(scrubbed).not.toContain('Climber');
         expect(scrubbed).not.toContain('src=mail');
-        const span = { attributes: { 'sentry.op': 'navigation' } as Record<string, unknown> };
-        expect(typeof integration.processSegmentSpan).toBe('function');
-        integration.processSegmentSpan(span);
+        // HttpContext now processes every span, but only a segment receives
+        // the page URL and referrer. Exercise that path with the installed SDK.
+        const span = { is_segment: true, attributes: { 'sentry.op': 'navigation' } as Record<string, unknown> };
+        integration.processSpan(span);
         expect(JSON.stringify(span)).toContain(token);
+        expect(JSON.stringify(span)).toContain('callbackUrl=');
         const scrubbedSpan = JSON.stringify(scrubPasswordRecoveryEvent(span));
         expect(scrubbedSpan).not.toContain(token);
         expect(scrubbedSpan).not.toContain('Climber');
