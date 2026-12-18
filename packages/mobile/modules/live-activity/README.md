@@ -110,7 +110,7 @@ Either way, the intent writes the new queue index to
 `SharedConstants.sharedDefaults` and then posts a Darwin notification:
 
 - Name: `SharedConstants.queueNavigateNotification` (`com.boardsesh.app.queueNavigate`)
-- Payload: passed via UserDefaults keys (`widgetNavigateActionKey`, `widgetNavigateCorrelationIdKey`, plus the updated queue state under `queueItemsKey` / `currentIndexKey`) — Darwin notifications themselves carry no userInfo.
+- `widgetNavigateActionKey` stores the action, queue index, correlation ID, WebSocket fallback flag and `pressSettledAtMs` together. Darwin notifications carry no userInfo. The app forwards the original press time with each buffered `queueNavigate` event so a second press cannot make a stale relay move look fresh.
 
 The main app's `LiveActivityModule` registers an observer on
 `OnStartObserving` (when the first JS listener attaches) — actually on

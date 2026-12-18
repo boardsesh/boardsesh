@@ -170,26 +170,6 @@ enum ClimbNavigationIntent {
         }
         #endif
 
-        // Always tell the JS side that navigation happened so its reducer can
-        // run the optimistic `dispatchWidgetNavigation` path on board routes.
-        // On HTTP success we use the static correlationId the backend will
-        // echo back; on failure we set pendingActionKey so the Darwin handler
-        // (in the main app) sends a WebSocket mutation fallback with a fresh
-        // UUID before notifying JS.
-        defaults.set(direction.rawValue, forKey: SharedConstants.widgetNavigateActionKey)
-        if navigationResult == .success && wallControl.requiresServerAuthorization {
-            defaults.set(httpSuccessCorrelationId, forKey: SharedConstants.widgetNavigateCorrelationIdKey)
-            defaults.removeObject(forKey: SharedConstants.pendingActionKey)
-        } else if navigationResult == .retryableFailure {
-            // Mutation-fallback path: handler generates its own UUID, writes
-            // it back to widgetNavigateCorrelationIdKey, then notifies JS.
-            defaults.set(direction.rawValue, forKey: SharedConstants.pendingActionKey)
-            defaults.removeObject(forKey: SharedConstants.widgetNavigateCorrelationIdKey)
-        } else {
-            defaults.set(UUID().uuidString, forKey: SharedConstants.widgetNavigateCorrelationIdKey)
-            defaults.removeObject(forKey: SharedConstants.pendingActionKey)
-        }
-
         // Wait for the native BLE write to drain before waking JS via the
         // Darwin notification. Without this, the JS-side BluetoothAutoSender
         // can dispatch its own write for the same climb while BoardBleManager
@@ -216,12 +196,27 @@ enum ClimbNavigationIntent {
                 await LiveActivityManager.shared.rerenderForLightingWindow()
             }
         }
-        // Settled once any drive it starts is stored, and before the post: a
-        // timed drive JS finds over from here on was over by this press, which
-        // ends it keeping the board, as its `queueNavigate` will.
-        SharedLockScreenPress.settle(pressId, in: defaults)
         #endif
 
+        // Settle once any drive is stored. A later press can already own the
+        // timed-drive stamp, so keep this press's time with its own move.
+        let settledAt = Date()
+        #if !WIDGET_EXTENSION
+        SharedLockScreenPress.settle(pressId, in: defaults, now: settledAt)
+        #endif
+
+        // Publish one snapshot after the last await. Neither the Darwin
+        // handler nor a buffered JS listener should read a newer press's
+        // index or timestamp. HTTP success uses the server's own-echo ID.
+        let usesServerEcho = navigationResult == .success && wallControl.requiresServerAuthorization
+        let move: [String: Any] = [
+            "action": direction.rawValue,
+            "currentIndex": newIndex,
+            "correlationId": usesServerEcho ? httpSuccessCorrelationId : UUID().uuidString,
+            "needsMutationFallback": navigationResult == .retryableFailure,
+            "pressSettledAtMs": settledAt.timeIntervalSince1970 * 1000
+        ]
+        defaults.set(move, forKey: SharedConstants.widgetNavigateActionKey)
         postQueueNavigateDarwinNotification()
         #if !WIDGET_EXTENSION
         diagnosticRun.mark(.darwinPosted)

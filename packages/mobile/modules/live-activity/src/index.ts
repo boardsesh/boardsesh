@@ -540,12 +540,10 @@ export type LiveActivityKeepLightingConfig = {
 };
 
 /**
- * The last iOS Lock Screen or Dynamic Island Next / Previous, as
- * `getLockScreenPress` reads it. The intent stamps it in flight before its
- * server request and board write, and settles it just before the Darwin post
- * that becomes `queueNavigate`. A press the party server turns down settles
- * too, with no `queueNavigate` after: its stamp may cover an earlier press
- * still writing the board. Epoch ms.
+ * `getLockScreenPress` tracks the latest iOS Lock Screen or Dynamic Island Next / Previous.
+ * The stamp starts before the request and board write, then settles before the Darwin post.
+ * Rejections settle without posting because the stamp may cover an earlier board write.
+ * Times are epoch ms. Buffered navigation events carry their own settlement time.
  */
 export type LiveActivityLockScreenPress = {
   pressId: string;
@@ -568,6 +566,8 @@ export type WidgetQueueNavigateEvent = {
   action: 'next' | 'previous';
   currentIndex: number;
   correlationId: string;
+  /** Epoch milliseconds for this iOS press. Absent on Android and older binaries. */
+  pressSettledAtMs?: number;
 };
 
 export type LiveActivityIntentDiagnosticKind =

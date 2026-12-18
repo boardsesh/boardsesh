@@ -1473,10 +1473,10 @@ describe('DriveModeWatcher: a stop from the Lock Screen bulb', () => {
 // that lights an original MoonBoard through the phone that holds it. Native
 // wrote nothing (the card said `relaying`), so JS relays the press's climb.
 describe('DriveModeWatcher: a press on a relaying phone', () => {
-  function navigate(currentIndex = 1): void {
+  function navigate(currentIndex = 1, pressSettledAtMs?: number): void {
     act(() => {
       for (const listener of lockScreen.navigateListeners) {
-        listener({ action: 'next', currentIndex, correlationId: 'corr-relay' });
+        listener({ action: 'next', currentIndex, correlationId: 'corr-relay', pressSettledAtMs });
       }
     });
   }
@@ -1519,10 +1519,10 @@ describe('DriveModeWatcher: a press on a relaying phone', () => {
     expect(relay.send).not.toHaveBeenCalled();
   });
 
-  it('drops an iOS press the intent settled long ago', () => {
-    lockScreen.press = { pressId: 'p', expiresAtMs: Date.now(), settledAtMs: Date.now() - 60_000 };
+  it('drops a buffered iOS press even when a newer press has settled', () => {
+    lockScreen.press = { pressId: 'later', expiresAtMs: Date.now(), settledAtMs: Date.now() };
     mount();
-    navigate(1);
+    navigate(1, Date.now() - 60_000);
     expect(relay.send).not.toHaveBeenCalled();
     expect(getDriveMode()).toBeNull();
   });

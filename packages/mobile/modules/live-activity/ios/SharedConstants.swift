@@ -60,20 +60,11 @@ enum SharedConstants {
     /// previous build's images (e.g. overlay-only thumbnails from before board
     /// compositing).
     static let thumbnailCacheVersionKey = "bs_thumbnail_cache_version"
-    static let pendingActionKey = "bs_pending_action"
-    /// Action ("next" | "previous") associated with the most recent Darwin
-    /// notification. Always written by the intent; the Darwin handler reads
-    /// it before notifying JS. Distinct from `pendingActionKey`, which is
-    /// only written when the HTTP path failed and a WebSocket-mutation
-    /// fallback is required.
+    /// Each Darwin post hands over the action, index, correlation ID, fallback
+    /// flag and settlement time together. Older builds stored just the action
+    /// here and used the two legacy keys below.
     static let widgetNavigateActionKey = "bs_widget_navigate_action"
-    /// CorrelationId associated with the most recent Darwin notification.
-    /// On HTTP success this is `'widget-navigate'` (matches the constant the
-    /// backend's `/api/widget/navigate` handler uses when broadcasting
-    /// `CurrentClimbChanged`). On HTTP failure this is the UUID the Darwin
-    /// handler generates for its WebSocket-mutation fallback. The JS bridge
-    /// adds whichever value to `pendingCurrentClimbUpdates` so the matching
-    /// server echo is treated as own-echo.
+    static let pendingActionKey = "bs_pending_action"
     static let widgetNavigateCorrelationIdKey = "bs_widget_navigate_correlation_id"
     static let bleBoardConfigKey = "bs_ble_board_config"
     /// CBPeripheral.identifier (a per-install, per-device stable UUID — not the

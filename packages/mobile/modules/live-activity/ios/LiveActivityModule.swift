@@ -458,51 +458,36 @@ public class LiveActivityModule: Module {
         emitPendingMirror()
         guard let defaults = SharedConstants.sharedDefaults else { return }
 
-        guard let action = defaults.string(forKey: SharedConstants.widgetNavigateActionKey) else {
-            if let legacyAction = defaults.string(forKey: SharedConstants.pendingActionKey) {
-                handleLegacyMutationFallback(defaults: defaults, action: legacyAction)
-            }
-            return
-        }
+        let move = defaults.dictionary(forKey: SharedConstants.widgetNavigateActionKey)
+        // Older widgets used separate keys, or just a pending fallback action.
+        let legacyPending = defaults.string(forKey: SharedConstants.pendingActionKey)
+        guard let action = move?["action"] as? String
+            ?? defaults.string(forKey: SharedConstants.widgetNavigateActionKey)
+            ?? legacyPending else { return }
+        let correlationId = move?["correlationId"] as? String
+            ?? defaults.string(forKey: SharedConstants.widgetNavigateCorrelationIdKey)
+            ?? UUID().uuidString
+        let needsMutationFallback = (move?["needsMutationFallback"] as? Bool) ?? (legacyPending != nil)
         defaults.removeObject(forKey: SharedConstants.widgetNavigateActionKey)
-
-        let needsMutationFallback = defaults.string(forKey: SharedConstants.pendingActionKey) != nil
         defaults.removeObject(forKey: SharedConstants.pendingActionKey)
-
-        let (items, currentIndex) = SharedQueueState.load(from: defaults)
-
-        let storedCorrelationId = defaults.string(forKey: SharedConstants.widgetNavigateCorrelationIdKey)
         defaults.removeObject(forKey: SharedConstants.widgetNavigateCorrelationIdKey)
-        let correlationId = storedCorrelationId ?? UUID().uuidString
 
-        if needsMutationFallback, !items.isEmpty, currentIndex >= 0, currentIndex < items.count {
+        let (items, latestIndex) = SharedQueueState.load(from: defaults)
+        let currentIndex = (move?["currentIndex"] as? Int) ?? latestIndex
+        if needsMutationFallback, items.indices.contains(currentIndex) {
             let item = items[currentIndex]
             SessionWebSocketManager.shared.navigateToItem(item, at: currentIndex, totalItems: items, correlationId: correlationId)
         }
 
-        emitOrBuffer(name: "queueNavigate", body: [
+        var body: [String: Any] = [
             "action": action,
             "currentIndex": currentIndex,
             "correlationId": correlationId
-        ])
-    }
-
-    private func handleLegacyMutationFallback(defaults: UserDefaults, action: String) {
-        defaults.removeObject(forKey: SharedConstants.pendingActionKey)
-
-        let (items, currentIndex) = SharedQueueState.load(from: defaults)
-        let correlationId = UUID().uuidString
-
-        if !items.isEmpty, currentIndex >= 0, currentIndex < items.count {
-            let item = items[currentIndex]
-            SessionWebSocketManager.shared.navigateToItem(item, at: currentIndex, totalItems: items, correlationId: correlationId)
+        ]
+        if let settledAt = move?["pressSettledAtMs"] as? Double {
+            body["pressSettledAtMs"] = settledAt
         }
-
-        emitOrBuffer(name: "queueNavigate", body: [
-            "action": action,
-            "currentIndex": currentIndex,
-            "correlationId": correlationId
-        ])
+        emitOrBuffer(name: "queueNavigate", body: body)
     }
 
     // MARK: - Push Token Registration
@@ -977,6 +962,8 @@ public class LiveActivityModule: Module {
             defaults.removeObject(forKey: SharedConstants.currentIndexKey)
             defaults.removeObject(forKey: SharedConstants.sessionIdKey)
             defaults.removeObject(forKey: SharedConstants.pendingActionKey)
+            defaults.removeObject(forKey: SharedConstants.widgetNavigateActionKey)
+            defaults.removeObject(forKey: SharedConstants.widgetNavigateCorrelationIdKey)
             defaults.removeObject(forKey: SharedConstants.pendingMirrorKey)
             defaults.removeObject(forKey: SharedConstants.pendingMirrorRequestKey)
             defaults.removeObject(forKey: SharedConstants.widgetNavigateUrlKey)
