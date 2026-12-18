@@ -20,6 +20,44 @@ enum ClimbNavigationDirection: String {
     }
 }
 
+/// What the intent selected before yielding to the server, ActivityKit or
+/// Bluetooth. A later press can commit and post while this one is suspended.
+struct WidgetNavigationTarget {
+    let sessionId: String
+    let index: Int
+    let itemUuid: String
+
+    private func matches(_ items: [SharedQueueItem], session: String?) -> Bool {
+        session == sessionId && items.indices.contains(index) && items[index].uuid == itemUuid
+    }
+
+    /// Before committing, the starting item can still be current or the
+    /// server echo can already have moved to our target. Once committed,
+    /// only the target itself remains valid.
+    func isCurrent(in defaults: UserDefaults, orStartingItem startingItem: SharedQueueItem? = nil) -> Bool {
+        let (items, currentIndex) = SharedQueueState.load(from: defaults)
+        guard matches(items, session: defaults.string(forKey: SharedConstants.sessionIdKey)),
+              items.indices.contains(currentIndex) else { return false }
+        return currentIndex == index || items[currentIndex].uuid == startingItem?.uuid
+    }
+
+    /// Validate again at the Darwin observer, before either a WebSocket
+    /// fallback or JS sees a move. Older builds only posted the direction.
+    static func currentQueue(for move: [String: Any]?, in defaults: UserDefaults)
+        -> (items: [SharedQueueItem], currentIndex: Int)? {
+        let queue = SharedQueueState.load(from: defaults)
+        guard let move else { return queue }
+        guard let sessionId = move["sessionId"] as? String,
+              let index = move["currentIndex"] as? Int,
+              let itemUuid = move["queueItemUuid"] as? String,
+              index == queue.currentIndex else { return nil }
+        let target = WidgetNavigationTarget(sessionId: sessionId, index: index, itemUuid: itemUuid)
+        guard target.matches(queue.items, session: defaults.string(forKey: SharedConstants.sessionIdKey))
+        else { return nil }
+        return queue
+    }
+}
+
 /// Shared body for `NextClimbIntent.perform()` and
 /// `PreviousClimbIntent.perform()`. Compiled into both the `App` and
 /// `BoardseshWidgets` targets so the same code runs whether iOS routes the
@@ -73,12 +111,16 @@ enum ClimbNavigationIntent {
         let relaying = SharedBoardRelay.isRelaying(in: defaults)
 
         let (items, currentIndex) = SharedQueueState.load(from: defaults)
-        guard let newIndex = direction.newIndex(from: currentIndex, count: items.count) else {
+        guard let sessionId = defaults.string(forKey: SharedConstants.sessionIdKey),
+              let newIndex = direction.newIndex(from: currentIndex, count: items.count) else {
             #if !WIDGET_EXTENSION
             completionClass = .navigationOutOfBounds
             #endif
             return
         }
+
+        let newItem = items[newIndex]
+        let target = WidgetNavigationTarget(sessionId: sessionId, index: newIndex, itemUuid: newItem.uuid)
 
         // The press is in flight from here until just before the Darwin post
         // (`SharedLockScreenPress`): JS's timed-drive end check waits for it
@@ -110,21 +152,24 @@ enum ClimbNavigationIntent {
             navigationResult = .success
         }
 
-        guard navigationResult != .serverRejected else {
+        // The session or target slot may have changed during the network wait.
+        let startingItem = items.indices.contains(currentIndex) ? items[currentIndex] : nil
+        let stillAvailable = !wallControl.requiresServerAuthorization ||
+            target.isCurrent(in: defaults, orStartingItem: startingItem)
+        guard navigationResult != .serverRejected, stillAvailable else {
             #if !WIDGET_EXTENSION
-            completionClass = .serverRejected
+            completionClass = stillAvailable ? .serverRejected : .navigationOutOfBounds
             // No write and no Darwin post: JS never hears this press. Settled,
             // not removed: an earlier press whose stamp this one covered may
             // still be writing the board.
             SharedLockScreenPress.settle(pressId, in: defaults)
             #endif
-            logger.notice("\(label).perform() rejected by server; skipping local widget, BLE, and JS fallback updates")
+            logger.notice("\(label).perform() rejected or superseded, skipping local widget, BLE and JS updates")
             return
         }
 
         SharedQueueState.saveCurrentIndex(newIndex, to: defaults)
 
-        let newItem = items[newIndex]
         // A relaying phone's card stays the relaying card (held, plus the
         // relay read from the App Group at render); everyone else's shows
         // the bulb lit, since Prev/Next are only shown when this device
@@ -160,7 +205,7 @@ enum ClimbNavigationIntent {
         // the Darwin/WebSocket fallback, whose mutation path owns repainting.
         #if !WIDGET_EXTENSION
         let bleWriteTask: Task<Bool, Never>?
-        if navigationResult == .success, !relaying {
+        if navigationResult == .success, !relaying, target.isCurrent(in: defaults) {
             diagnosticRun.mark(.bleStarted)
             bleWriteTask = Task {
                 await LiveActivityBleBridge.writeBoardForIntent(items: items, currentIndex: newIndex)
@@ -192,7 +237,7 @@ enum ClimbNavigationIntent {
             // the Darwin post so JS, if it is running, adopts it with the
             // move. The optimistic frame above went out before the drive
             // existed, so redraw once more.
-            if writeSucceeded, SharedLightingWindowRuntime.recordPress(in: defaults) != nil {
+            if writeSucceeded, target.isCurrent(in: defaults), SharedLightingWindowRuntime.recordPress(in: defaults) != nil {
                 await LiveActivityManager.shared.rerenderForLightingWindow()
             }
         }
@@ -208,10 +253,14 @@ enum ClimbNavigationIntent {
         // Publish one snapshot after the last await. Neither the Darwin
         // handler nor a buffered JS listener should read a newer press's
         // index or timestamp. HTTP success uses the server's own-echo ID.
+        guard target.isCurrent(in: defaults) else { return }
         let usesServerEcho = navigationResult == .success && wallControl.requiresServerAuthorization
         let move: [String: Any] = [
             "action": direction.rawValue,
-            "currentIndex": newIndex,
+            "sessionId": target.sessionId,
+            "currentIndex": target.index,
+            "queueItemUuid": target.itemUuid,
+            "relayed": relaying,
             "correlationId": usesServerEcho ? httpSuccessCorrelationId : UUID().uuidString,
             "needsMutationFallback": navigationResult == .retryableFailure,
             "pressSettledAtMs": settledAt.timeIntervalSince1970 * 1000

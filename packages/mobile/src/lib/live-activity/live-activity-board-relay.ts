@@ -64,3 +64,15 @@ export function deriveLiveActivityBoardPresence({
   }
   return { boardConnection, holderDisplayName, boardRelay: null };
 }
+
+// iOS stamps the handoff just before posting. A longer delay means the
+// app was suspended. Android and older binaries send no stamp.
+export const RELAYED_PRESS_MAX_AGE_MS = 10_000;
+
+export function isStaleRelayedPress(pressSettledAtMs?: number | null, now = Date.now()): boolean {
+  return (
+    typeof pressSettledAtMs === 'number' &&
+    Number.isFinite(pressSettledAtMs) &&
+    now - pressSettledAtMs > RELAYED_PRESS_MAX_AGE_MS
+  );
+}

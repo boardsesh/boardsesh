@@ -1,4 +1,5 @@
 import type { ClimbQueueItem } from '@boardsesh/queue';
+import { isStaleRelayedPress } from '../../lib/live-activity/live-activity-board-relay';
 import type { KeepLightingPlan, KeepLightingSettingKey } from '../../lib/keep-lighting';
 import {
   readLiveActivityLightingWindow,
@@ -17,6 +18,8 @@ import {
   stopDrivingForLink,
   type DriveModeState,
 } from './drive-mode-store';
+
+export { RELAYED_PRESS_MAX_AGE_MS } from '../../lib/live-activity/live-activity-board-relay';
 
 /**
  * Lock Screen, Dynamic Island and Android notification Next / Previous each
@@ -481,14 +484,7 @@ export function startRelayedPressDrive({
 }): boolean {
   endTimedDriveOverAtPress(now);
   if (!item) return false;
-  if (
-    pressSettledAtMs !== null &&
-    pressSettledAtMs !== undefined &&
-    Number.isFinite(pressSettledAtMs) &&
-    now - pressSettledAtMs > RELAYED_PRESS_MAX_AGE_MS
-  ) {
-    return false;
-  }
+  if (isStaleRelayedPress(pressSettledAtMs, now)) return false;
   // Entered before the send, so a relay that doesn't land belongs to the
   // drive's lost-path episode and ends it.
   const armed = plan !== null && getDriveMode() === null;
@@ -512,13 +508,6 @@ export function startRelayedPressDrive({
   }
   return sent;
 }
-
-/**
- * How old an iOS relayed press may be when JS hears it. The intent settles a
- * press just before its Darwin post, so a fresh one is milliseconds old; one
- * older than this waited out a suspended app.
- */
-export const RELAYED_PRESS_MAX_AGE_MS = 10_000;
 
 /**
  * Tests only: forget which lock-screen write was settled, and when this JS

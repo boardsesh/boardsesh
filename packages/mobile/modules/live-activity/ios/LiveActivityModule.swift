@@ -472,8 +472,7 @@ public class LiveActivityModule: Module {
         defaults.removeObject(forKey: SharedConstants.pendingActionKey)
         defaults.removeObject(forKey: SharedConstants.widgetNavigateCorrelationIdKey)
 
-        let (items, latestIndex) = SharedQueueState.load(from: defaults)
-        let currentIndex = (move?["currentIndex"] as? Int) ?? latestIndex
+        guard let (items, currentIndex) = WidgetNavigationTarget.currentQueue(for: move, in: defaults) else { return }
         if needsMutationFallback, items.indices.contains(currentIndex) {
             let item = items[currentIndex]
             SessionWebSocketManager.shared.navigateToItem(item, at: currentIndex, totalItems: items, correlationId: correlationId)
@@ -484,9 +483,8 @@ public class LiveActivityModule: Module {
             "currentIndex": currentIndex,
             "correlationId": correlationId
         ]
-        if let settledAt = move?["pressSettledAtMs"] as? Double {
-            body["pressSettledAtMs"] = settledAt
-        }
+        body["pressSettledAtMs"] = move?["pressSettledAtMs"] as? Double
+        body["relayed"] = move?["relayed"] as? Bool
         emitOrBuffer(name: "queueNavigate", body: body)
     }
 

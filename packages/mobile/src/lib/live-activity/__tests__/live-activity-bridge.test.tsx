@@ -2,7 +2,11 @@
 import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClimbQueueItem } from '@boardsesh/queue';
-import type { WidgetMirrorEvent } from '../../../../modules/live-activity/src/index';
+import type {
+  BoardControlEvent,
+  WidgetMirrorEvent,
+  WidgetQueueNavigateEvent,
+} from '../../../../modules/live-activity/src/index';
 import { LiveActivityBridge } from '../live-activity-bridge';
 import { resetLastPickForTests, setLastPick } from '../../last-pick-store';
 import {
@@ -12,17 +16,6 @@ import {
   markDriveLive,
   resetDriveModeForTests,
 } from '../../../components/play-drawer/drive-mode-store';
-
-type QueueNavigateEvent = {
-  action: 'next' | 'previous';
-  currentIndex: number;
-  correlationId: string;
-};
-
-type BoardControlEvent = {
-  action: 'reconnect' | 'reassert' | 'stopDriving' | 'relay';
-  correlationId: string;
-};
 
 function makeItem(index: number): ClimbQueueItem {
   return {
@@ -50,7 +43,7 @@ const widget = vi.hoisted(() => ({
   pendingMirror: vi.fn(async (): Promise<WidgetMirrorEvent | null> => null),
   acknowledgeMirror: vi.fn(async () => {}),
   acknowledgeMirrorRequest: vi.fn(async () => {}),
-  listener: null as null | ((event: QueueNavigateEvent) => void),
+  listener: null as null | ((event: WidgetQueueNavigateEvent) => void),
   boardControlListener: null as null | ((event: BoardControlEvent) => void),
   useLiveActivity: vi.fn((_args: unknown) => ({ activityStartCount: 0 })),
   updateRestTimer: vi.fn(async (_options: unknown) => {}),
@@ -191,7 +184,7 @@ vi.mock('../live-activity-plugin', () => ({
       widget.mirrorListener = null;
     };
   },
-  addWidgetQueueNavigateListener: (listener: (event: QueueNavigateEvent) => void) => {
+  addWidgetQueueNavigateListener: (listener: (event: WidgetQueueNavigateEvent) => void) => {
     widget.listener = listener;
     return () => {
       widget.listener = null;
@@ -400,39 +393,44 @@ describe('LiveActivityBridge widget navigation (always-live)', () => {
     expect(widget.useLiveActivity).toHaveBeenLastCalledWith(expect.objectContaining({ nativePairingRevision: 0 }));
   });
 
-  it('navigates to the absolute index the widget reports (not a relative step)', () => {
+  it.each([
+    { action: 'next', currentIndex: 1 },
+    { action: 'previous', currentIndex: 0 },
+  ] as const)('dispatches one absolute Android $action with the echo ID', ({ action, currentIndex }) => {
     renderBridge();
-
-    act(() => {
-      widget.listener?.({ action: 'next', currentIndex: 1, correlationId: 'widget-navigate' });
-    });
-
-    // Maps currentIndex → queue[currentIndex] and forwards the correlationId so
-    // the racing CurrentClimbChanged echo is suppressed by the reducer.
-    expect(queue.dispatchWidgetNavigation).toHaveBeenCalledTimes(1);
-    expect(queue.dispatchWidgetNavigation).toHaveBeenCalledWith(threeItemQueue[1], 'widget-navigate', {
+    const correlationId = 'widget-navigate';
+    act(() => widget.listener?.({ action, currentIndex, correlationId }));
+    const target = threeItemQueue[currentIndex];
+    expect(queue.dispatchWidgetNavigation).toHaveBeenCalledExactlyOnceWith(target, correlationId, {
       sendMutation: true,
     });
   });
 
-  it('does not double-advance: a single tap dispatches exactly one absolute move', () => {
+  it('drops stale iOS navigation before a live relayed drive can follow the changed climb', () => {
+    platform.android = false;
+    boardState.boardConnection = 'disconnected';
     renderBridge();
-
-    act(() => {
-      widget.listener?.({ action: 'previous', currentIndex: 0, correlationId: 'widget-navigate' });
-    });
-
-    expect(queue.dispatchWidgetNavigation).toHaveBeenCalledTimes(1);
-    expect(queue.dispatchWidgetNavigation).toHaveBeenCalledWith(threeItemQueue[0], 'widget-navigate', {
-      sendMutation: true,
-    });
+    enterDriveMode({ startedBy: 'tap', sessionId: 'session-1', boardId: 7, relayed: true });
+    markDriveLive({});
+    try {
+      expect(getDriveMode()).toMatchObject({ phase: 'live', relayed: true, windowMs: null });
+      const press = { action: 'next', currentIndex: 1, correlationId: 'ios-relay' } as const;
+      act(() => widget.listener?.({ ...press, pressSettledAtMs: Date.now() - 60_000 }));
+      expect(queue.dispatchWidgetNavigation).not.toHaveBeenCalled();
+      act(() => widget.listener?.({ ...press, pressSettledAtMs: Date.now() }));
+      expect(queue.dispatchWidgetNavigation).toHaveBeenCalledExactlyOnceWith(threeItemQueue[1], 'ios-relay');
+    } finally {
+      resetDriveModeForTests();
+    }
   });
 
-  it('keeps iOS navigation local because its native intent already publishes', () => {
+  it('keeps direct iOS navigation local and drops a stale relay after changing links', () => {
     platform.android = false;
     renderBridge();
+    const press = { action: 'next', currentIndex: 1, pressSettledAtMs: Date.now() - 60_000 } as const;
     act(() => {
-      widget.listener?.({ action: 'next', currentIndex: 1, correlationId: 'ios-native' });
+      widget.listener?.({ ...press, correlationId: 'old-relay', relayed: true });
+      widget.listener?.({ ...press, correlationId: 'ios-native' });
     });
     expect(queue.dispatchWidgetNavigation).toHaveBeenCalledExactlyOnceWith(threeItemQueue[1], 'ios-native');
   });

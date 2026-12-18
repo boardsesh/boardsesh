@@ -358,10 +358,16 @@ describe('Widget target Swift drift', () => {
     expect(timestamp).toBeGreaterThan(settled);
     expect(snapshot).toBeGreaterThan(timestamp);
     expect(intent.indexOf('postQueueNavigateDarwinNotification()')).toBeGreaterThan(snapshot);
-    const read = bridge.indexOf('move?["pressSettledAtMs"] as? Double');
-    const attach = bridge.indexOf('body["pressSettledAtMs"] = settledAt');
-    expect(read).toBeGreaterThanOrEqual(0);
-    expect(attach).toBeGreaterThan(read);
+    const guard = intent.indexOf('guard target.isCurrent(in: defaults) else { return }');
+    expect(guard).toBeGreaterThan(settled);
+    expect(guard).toBeLessThan(snapshot);
+    const validate = bridge.indexOf('WidgetNavigationTarget.currentQueue(for: move, in: defaults)');
+    const fallback = bridge.indexOf('SessionWebSocketManager.shared.navigateToItem(');
+    const attach = bridge.indexOf('body["pressSettledAtMs"] = move?["pressSettledAtMs"] as? Double');
+    expect(validate).toBeGreaterThanOrEqual(0);
+    expect(fallback).toBeGreaterThan(validate);
+    expect(attach).toBeGreaterThan(fallback);
+    expect(bridge).toContain('body["relayed"] = move?["relayed"] as? Bool');
     expect(bridge.indexOf('emitOrBuffer(name: "queueNavigate", body: body)')).toBeGreaterThan(attach);
   });
 
@@ -385,7 +391,7 @@ describe('Widget target Swift drift', () => {
 
     const begin = navigationSource.indexOf('SharedLockScreenPress.begin(');
     const network = navigationSource.indexOf('await WidgetNetworking.sendNavigation(');
-    const rejectedGuard = navigationSource.indexOf('guard navigationResult != .serverRejected else {');
+    const rejectedGuard = navigationSource.indexOf('guard navigationResult != .serverRejected, stillAvailable else {');
     const settleTurnedDown = navigationSource.indexOf(settleCall);
     const indexSaved = navigationSource.indexOf('SharedQueueState.saveCurrentIndex(');
     const bleWrite = navigationSource.indexOf('LiveActivityBleBridge.writeBoardForIntent(');

@@ -10,7 +10,7 @@ import { useQueue } from '../../providers/queue-provider';
 import { useBoardConnectionState } from '../../components/ble/use-board-connection-state';
 import { useNativeClimbRender } from '../../hooks/use-native-climb-render';
 import { useLiveActivity } from './use-live-activity';
-import { deriveLiveActivityBoardPresence } from './live-activity-board-relay';
+import { deriveLiveActivityBoardPresence, isStaleRelayedPress } from './live-activity-board-relay';
 import { relayClimbThroughHolder } from '../board-relay/relay-path-store';
 import { LiveActivityRestTimerSync } from './live-activity-rest-timer';
 import { LiveActivityLightingSync } from './live-activity-lighting';
@@ -232,6 +232,8 @@ export function LiveActivityBridge({ boardName, layoutId, sizeId, setIds }: Live
   // Refs keep the listener subscribed once: the queue + dispatch read the latest
   // values without re-running the effect (and re-registering the native listener)
   // on every queue mutation.
+  const relayingRef = useRef(presence.boardRelay === 'relaying');
+  relayingRef.current = presence.boardRelay === 'relaying';
   const queueRef = useRef(state.queue);
   queueRef.current = state.queue;
   const dispatchWidgetNavigationRef = useRef(dispatchWidgetNavigation);
@@ -247,6 +249,10 @@ export function LiveActivityBridge({ boardName, layoutId, sizeId, setIds }: Live
       if (isAndroidSessionPresence) {
         dispatchWidgetNavigationRef.current(queue[event.currentIndex], event.correlationId, { sendMutation: true });
       } else {
+        // An active relayed drive follows queue changes independently of
+        // DriveModeWatcher's explicit send. Reject the same stale press here.
+        const relaying = event.relayed || relayingRef.current || getDriveMode()?.relayed;
+        if (relaying && isStaleRelayedPress(event.pressSettledAtMs)) return;
         dispatchWidgetNavigationRef.current(queue[event.currentIndex], event.correlationId);
       }
     });
@@ -270,8 +276,6 @@ export function LiveActivityBridge({ boardName, layoutId, sizeId, setIds }: Live
   // changes when a board is (de)selected).
   const bluetoothRef = useRef(bluetooth);
   bluetoothRef.current = bluetooth;
-  const relayingRef = useRef(presence.boardRelay === 'relaying');
-  relayingRef.current = presence.boardRelay === 'relaying';
   useEffect(() => {
     const unsubscribe = addBoardControlListener((event) => {
       const bluetoothCtx = bluetoothRef.current;
