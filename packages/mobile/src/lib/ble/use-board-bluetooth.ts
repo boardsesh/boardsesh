@@ -1829,11 +1829,8 @@ export function useBoardBluetooth({
         }
       };
 
-      // Queue behind whatever write is already running or pending.
-      // writeChainRef.current is never left rejected (the bookkeeping below
-      // coerces both outcomes), so a single fulfilled-arm .then suffices here;
-      // the rejected arm below is belt-and-suspenders so a future edit that
-      // lets performSend throw still can't wedge the chain.
+      // Queue behind pending writes. Resolve the chain on both outcomes so
+      // even an unexpected rejection from performSend cannot block later writes.
       const releaseWriteActivity = writeActivityStore?.begin();
       const queuedSend = writeChainRef.current.then(performSend);
       writeChainRef.current = queuedSend.then(
@@ -1842,9 +1839,10 @@ export function useBoardBluetooth({
       );
       try {
         const sendResult = await queuedSend;
+        // A settled write can be followed by teardown or cancellation during diagnostics.
         const outcome = sendResult ? 'success' : 'failure';
-        const settled = typeof sendResult === 'boolean' ? outcome : 'superseded';
-        sendDiagnostic.finish(combinedSignal.aborted ? 'cancelled' : settled);
+        const unfinished = combinedSignal.aborted ? 'cancelled' : 'superseded';
+        sendDiagnostic.finish(typeof sendResult === 'boolean' ? outcome : unfinished);
         return sendResult;
       } catch (error) {
         sendDiagnostic.finish('failure', diagnosticErrorAttributes(error));
