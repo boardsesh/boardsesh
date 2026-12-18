@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-17T21:02:10.094Z",
+  "generatedAt": "2026-12-18T00:40:28.785Z",
   "entries": [
+    {
+      "prNumber": 8835,
+      "category": "fixed",
+      "title": "Shared climb links stay available when lots of people open climbs at once.",
+      "mergedAt": "2026-12-18T00:35:38Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8835"
+    },
     {
       "prNumber": 8697,
       "category": "fixed",

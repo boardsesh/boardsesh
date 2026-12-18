@@ -4,6 +4,12 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-18
+
+### Fixed
+
+- Shared climb links stay available when lots of people open climbs at once. ([#8835](https://github.com/boardsesh/boardsesh/pull/8835))
+
 ## 2026-12-17
 
 ### Fixed
