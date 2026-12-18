@@ -159,7 +159,7 @@ export function iosPhoneCaptures(device: string): VisualStoryCapture[] {
     const capture = iosStoreCapture(filename);
     // The floating Start button covers the last workout choices in longer translations.
     if (device === 'iphone-16-pro' && capture.name === '05-workout-generator') {
-      return { ...capture, storyId: 'workout-generator--options' };
+      return { ...capture, storyId: 'workout-generator--compact' };
     }
     return capture;
   });

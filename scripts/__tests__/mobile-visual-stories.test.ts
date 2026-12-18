@@ -56,7 +56,7 @@ describe('visual capture inventory', () => {
     expect(iosPhoneCaptures('iphone-16-pro-max')).toEqual(standard);
     expect(iosPhoneCaptures('iphone-16-pro')).toEqual(
       standard.map((capture) =>
-        capture.name === '05-workout-generator' ? { ...capture, storyId: 'workout-generator--options' } : capture,
+        capture.name === '05-workout-generator' ? { ...capture, storyId: 'workout-generator--compact' } : capture,
       ),
     );
     expect(iosStoreCapture('03-workout-generator.png').storyId).toBe('workout-generator--volume');
