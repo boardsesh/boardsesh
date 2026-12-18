@@ -227,3 +227,6 @@ packages/docs/content/docs/api/rest/operations/
 /marketing/videos/**/*.wav
 /marketing/videos/**/*.aac
 /marketing/videos/**/*.flac
+# Private crash diagnostics and unstripped owned native symbols.
+packages/mobile/diagnostic-artifacts/
+packages/mobile/modules/**/android/symbols/

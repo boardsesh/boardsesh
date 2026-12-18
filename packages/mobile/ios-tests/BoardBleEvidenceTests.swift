@@ -1,3 +1,4 @@
+import CoreBluetooth
 import Foundation
 import XCTest
 
@@ -76,5 +77,93 @@ final class BoardBleEvidenceTests: XCTestCase {
         let newScan = BoardBleEvidenceScan(scanId: "new")
         XCTAssertTrue(newScan.devices.isEmpty)
         XCTAssertEqual(newScan.dictionary(selectedDeviceId: "same-handle")["scanId"] as? String, "new")
+    }
+}
+
+/// Operation IDs follow the actual transport on the manager's serial queue.
+@available(iOS 17.0, *)
+final class BoardBleOperationEvidenceTests: XCTestCase {
+    private var manager: BoardBleManager!
+    private var scheduler: FakeBleTimerScheduler!
+
+    override func setUp() {
+        super.setUp()
+        scheduler = FakeBleTimerScheduler()
+        manager = BoardBleManager(timerScheduler: scheduler, createCentralManagerEagerly: false)
+        let hooks = manager.testHooks
+        hooks.sync {
+            hooks.setConfiguration(nil)
+            hooks.setStopScanOverride {}
+            hooks.setCancelPeripheralConnectionOverride { _ in }
+            hooks.setConnectPeripheralOverride { _ in }
+            hooks.setCentralState(.poweredOn)
+        }
+    }
+
+    override func tearDown() {
+        manager = nil
+        scheduler = nil
+        super.tearDown()
+    }
+
+    func testLateConnectAfterTimeoutDoesNotReportConnected() {
+        let hooks = manager.testHooks
+        let peripheral = FakeWritablePeripheral()
+        var phases: [String] = []
+        hooks.observeNativeDiagnostics { phase, _ in phases.append(phase) }
+        hooks.sync {
+            hooks.setDiscoveredPeripheral(peripheral)
+            hooks.connect(deviceId: peripheral.identifier.uuidString) { _ in }
+            guard let timeout = scheduler.lastOneShot(label: "connectTimeout") else {
+                XCTFail("Expected a pending connection")
+                return
+            }
+            timeout.fire()
+            hooks.fireDidConnect(peripheral: peripheral)
+            XCTAssertTrue(phases.contains("connect-failed"))
+            XCTAssertFalse(phases.contains("connected"))
+        }
+    }
+
+    func testDiagnosticIdsFollowQueuedWritesRatherThanLatestEnqueue() {
+        let hooks = manager.testHooks
+        let peripheral = FakeWritablePeripheral(canSendDefault: false, maxWriteValueLength: 20)
+        let characteristic = CBMutableCharacteristic(
+            type: CBUUID(string: "6E400002-B5A3-F393-E0A9-E50E24DCCA9E"),
+            properties: .writeWithoutResponse,
+            value: nil,
+            permissions: [.writeable]
+        )
+        var events: [(phase: String, operationId: String)] = []
+        hooks.observeNativeDiagnostics { phase, operationId in events.append((phase, operationId)) }
+        hooks.sync {
+            hooks.setConnection(peripheral: peripheral, characteristic: characteristic)
+            manager.write(data: Data([1])) { _, _ in }
+            manager.write(data: Data([2])) { _, _ in }
+        }
+        let enqueuedIds = hooks.sync { events.filter { $0.phase == "write-request" }.map { $0.operationId } }
+        XCTAssertEqual(enqueuedIds.count, 2)
+        XCTAssertNotEqual(enqueuedIds.first, enqueuedIds.last)
+        hooks.sync {
+            peripheral.canSendDefault = true
+            guard let timer = scheduler.repeatingTimers.first else {
+                XCTFail("Expected a write flow control timer")
+                return
+            }
+            timer.fire()
+        }
+        hooks.sync {
+            for _ in 0..<2 {
+                guard let timer = scheduler.lastOneShot(label: "chunkDelay") else {
+                    XCTFail("Expected a queued chunk timer")
+                    return
+                }
+                timer.fire()
+            }
+        }
+        let sentIds = hooks.sync { events.filter { $0.phase == "first-write-without-response" }.map { $0.operationId } }
+        let completedIds = hooks.sync { events.filter { $0.phase == "write-completed" }.map { $0.operationId } }
+        XCTAssertEqual(sentIds, enqueuedIds)
+        XCTAssertEqual(completedIds, enqueuedIds)
     }
 }

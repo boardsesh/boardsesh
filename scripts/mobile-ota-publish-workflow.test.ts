@@ -17,6 +17,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { dualUploadMinutes } from './__tests__/helpers/ota-sourcemap-workflow';
 import { isNativeAppAffecting } from './lib/app-build-inputs.mjs';
 
 import {
@@ -147,7 +148,8 @@ describe('production OTA workflow reliability', () => {
     expect(waitMinutes).toBeGreaterThan(0);
     for (const name of ['promote-mobile-ota', 'promote-early-mobile-ota']) {
       const promotionTimeout = Number(jobBlock(pipeline, name).match(/timeout-minutes: (\d+)/)?.[1]);
-      expect(promotionTimeout).toBeGreaterThanOrEqual(45 + waitMinutes);
+      const uploader = name === 'promote-mobile-ota' ? 10 + dualUploadMinutes : 0;
+      expect(promotionTimeout).toBeGreaterThanOrEqual(45 + waitMinutes + uploader);
     }
     const timeout = Number(jobBlock(production, 'publish').match(/timeout-minutes: (\d+)/)?.[1]);
     expect(timeout).toBeGreaterThanOrEqual(minimumPublishJobTimeoutMinutes(2, false, true) + waitMinutes);
@@ -283,28 +285,22 @@ describe('production OTA workflow reliability', () => {
   });
 
   it('keeps the job-overhead allowance above the steps it is meant to cover', () => {
-    // SELF_HOSTED_PUBLISH_JOB_OVERHEAD_MINUTES is an estimate, and the source-map
-    // uploads are the bulk of it. They carry their own `timeout-minutes`, so
-    // raising those silently erodes the headroom every publish job's timeout is
-    // derived from. Re-read them here instead of trusting the constant's comment.
-    // Select by indentation rather than by position: a job-level key sits at 4
-    // spaces and a step-level one at 8, so this stays correct no matter what
-    // order the keys appear in.
+    // Source maps now upload inside each platform publish. Include both
+    // bounded retry ladders as well as explicit workflow step timeouts.
     const publishJob = jobBlock(production, 'publish');
     const stepTimeouts = [...publishJob.matchAll(/^ {8}timeout-minutes: (\d+)$/gm)].map(([, minutes]) =>
       Number(minutes),
     );
     const stepTimeoutTotal = stepTimeouts.reduce((total, minutes) => total + minutes, 0);
 
-    // Guard the selector itself: the job-level timeout must not be in this set,
-    // otherwise the comparison below would be measuring the wrong thing.
+    // The job timeout is separate from step timeouts (four vs eight spaces).
     const jobTimeout = Number(publishJob.match(/^ {4}timeout-minutes: (\d+)$/m)?.[1]);
     expect(jobTimeout).toBeGreaterThan(0);
     expect(stepTimeouts).not.toContain(jobTimeout);
 
-    expect(stepTimeouts.length).toBeGreaterThanOrEqual(2);
+    expect(stepTimeouts).toContain(PRODUCTION_OTA_UNLOCK_BUDGET_MINUTES);
     expect(SELF_HOSTED_PUBLISH_JOB_OVERHEAD_MINUTES + PRODUCTION_OTA_UNLOCK_BUDGET_MINUTES).toBeGreaterThan(
-      stepTimeoutTotal,
+      stepTimeoutTotal + dualUploadMinutes,
     );
   });
 

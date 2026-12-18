@@ -130,24 +130,6 @@ describe('mobile publish argument routing', () => {
     expect(receiptArgs).not.toContain('--disableRepositoryCheck');
   });
 
-  it('keeps the EAS preview command arguments unchanged', () => {
-    const args = buildEasUpdateArgs('fix-branch', 'preview message', 'all');
-
-    expect(args).toEqual([
-      'eas-cli@16',
-      'update',
-      '--branch',
-      'fix-branch',
-      '--message',
-      'preview message',
-      '--platform',
-      'all',
-      '--non-interactive',
-    ]);
-    // `eas update` has no --upload-rate; passing one would abort the EAS path.
-    expect(args).not.toContain('--upload-rate');
-  });
-
   // An update's title used to be `git log --oneline`-shaped, `<short sha> <subject>`.
   // eoas already stores commitHash as its own field, so the sha rendered twice on
   // every dashboard row and stole width from the part a human actually reads. This

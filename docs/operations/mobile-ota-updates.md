@@ -199,7 +199,7 @@ from source maps stored with each update. Both need the Enterprise licence.
 | Built by       | `eas build` (`mobile:preview-build`)     | bare `expo prebuild` + xcodebuild/gradle (the `ios-testflight-rn` / `android-apk-rn` workflows)                                                                                 |
 | Hosting        | EAS free tier (`u.expo.dev`)             | self-hosted expo-open-ota V3 (`updates.boardsesh.com`)                                                                                                                          |
 | Channel source | `channel` in `eas.json`                  | `expo-channel-name` request header baked in by `expo prebuild`                                                                                                                  |
-| Publish        | `vp run mobile:publish` (→ `eas update`) | auto on push to `main` (`mobile-ota-production.yml`); manual: publish one platform, then immediately run `mobile:upload-sourcemaps` (→ `eoas publish` + Sentry Debug ID upload) |
+| Publish        | `vp run mobile:publish` (→ `eas update`) | `mobile-ota-production.yml` on push to `main`, or `vp run mobile:publish -- --channel production` manually. Sentry must accept the maps first. |
 
 A third path rides the **same self-hosted server**: per-PR `pr-<number>` branches that let any user
 validate a specific PR on a compatible store/TestFlight build via **Test a PR preview** —
@@ -554,9 +554,12 @@ The parent workflow still serializes main pushes. A failed platform leaves the
 other job running for diagnostics and blocks promotion. After both source-map
 gates pass, `assemble-stage` checks each archive against the SHA-256 digest
 its publisher recorded before upload. Both must match before either archive
-is extracted. It then checks that the two exports have identical runtimes,
-manifest baselines and changelogs, then verifies both updates in the picker and
-uploads a single `mobile-ota-stage` artifact. Measure the time through assembly,
+is extracted. Each archive carries its accepted Sentry receipt beside the export.
+Assembly checks that both runners used the same runtimes, manifest baselines
+and changelog. It matches each receipt to `pr-staging`, the commit, platform,
+runtime and bundle hash, then records the full file hashes for promotion.
+After both updates appear in the picker, it uploads one `mobile-ota-stage`
+artifact. Measure the time through assembly,
 including transfers, when comparing serial and parallel staging.
 
 The stage records each platform's production manifest ID before publishing;
@@ -610,34 +613,26 @@ regenerating it, then `changelog-discord-summary.ts` diffs the two snapshots and
 entries grouped as New / Improved / Fixed. When nothing new shipped (changelog unchanged) it falls
 back to the triggering commit's subject.
 
-**Manual** (one branch, ad hoc) — publish exactly one platform, then upload that export's source
-maps before running `eoas` again:
+**Manual publish for one platform.** Set the app-scoped `EOO_TOKEN` from the dashboard and
+`SENTRY_AUTH_TOKEN` in the environment. The V3 server rejects Expo tokens. Start from a clean
+checkout with the release's native build environment.
 
 ```sh
 EXPO_UPDATES_URL=https://updates.boardsesh.com/manifest \
-EOO_TOKEN=eoo_… \
   vp run mobile:publish -- --channel production --platform ios --message "fix: <what>"
-
-SENTRY_AUTH_TOKEN=sntrys_… \
-  vp run mobile:upload-sourcemaps -- --platform ios
 ```
 
-The wrapper translates its `--channel production` selector to `eoas publish --branch production`.
-It deliberately does not pass eoas's deprecated `--channel` option; channel creation and mapping are
-control-plane operations described below. The production publish runs
-`eoas publish --branch production --dumpSourcemap --outputDir dist`, which exports the bundle plus
-its external map and uploads the OTA bundle to our storage via the server. `eoas` reads the server
-URL from `updates.url` in `app.config.ts`, so `EXPO_UPDATES_URL` must be present.
-**Auth is `EOO_TOKEN`, not an Expo token:** the V3 control-plane server rejects Expo tokens, so
-publish/rollback need an app-scoped `eoo_` key minted in the dashboard. The CLI is pinned to
-**`eoas@3.2.6`** via `EOAS_PACKAGE_SPEC` in `scripts/lib/eoas.ts` (V3 routes are app-scoped; a `v2`
-CLI 404s) — see [Versions](#versions-the-cli-pin-and-the-server-image) for the pin↔image rule. Every
-self-hosted publish also passes `--upload-rate 5` to pace its asset uploads; the reasoning is below.
+The wrapper uses `production` as the self-hosted branch. Channel creation and mapping remain
+separate control-plane operations. The publisher exports once, waits for Sentry to process the
+maps and then uploads that exact export to the OTA server. See [OTA source maps and Sentry](#ota-source-maps-and-sentry)
+for receipt verification and recovery.
 
-For Android, use `--platform android` on both commands and provide the same
-`GOOGLE_MAPS_API_KEY` used by the Android native build while publishing. Do not use `--platform all`:
-each `eoas publish` removes and recreates `packages/mobile/dist`, so the second platform would erase
-the first platform's source maps before they reached Sentry.
+For Android, use `--platform android` and provide the same `GOOGLE_MAPS_API_KEY` used by the
+Android native build. With `--platform all`, the publisher removes that key from the iOS
+environment and retains each platform's export separately.
+
+PR previews use **`eoas@3.2.6`** via `EOAS_PACKAGE_SPEC` in `scripts/lib/eoas.ts`.
+See [Versions](#versions-the-cli-pin-and-the-server-image) for the pin and server image rule.
 
 ### The throttle, and what actually fixes it
 
@@ -668,9 +663,9 @@ superseded.
 `eoas`/xprem **3.1.2** (2026-08-19) fixes the first two, and we take both:
 
 - **`--upload-rate`** caps how many uploads start per second, enforced by a token-bucket limiter
-  awaited before each upload. Every self-hosted publish passes `--upload-rate 5`
-  (`SELF_HOSTED_UPLOAD_RATE_PER_SECOND` in `scripts/lib/eoas.ts`) — production and per-PR previews
-  alike, since the previews are the concurrent ones. The CLI default is 10; the limiter is per
+  awaited before each upload. PR previews pass `--upload-rate 5`
+  (`SELF_HOSTED_UPLOAD_RATE_PER_SECOND` in `scripts/lib/eoas.ts`). The trusted archive publisher
+  spaces upload starts by at least 200 ms. The CLI default is 10. The limiter is per
   process, so at 11 concurrent jobs the default would still aim ~110 starts/sec at one bucket. At 5
   that peak is ~55/sec and a lone publish still starts all 380 assets inside ~76 seconds.
 - **Status-aware retries.** `fetchWithRetries` now retries 429 and 5xx, honours `Retry-After`, backs
@@ -683,9 +678,10 @@ superseded.
   branch. **It needs the Railway image on `xprem:v3.2.6`**; until then the CLI-side halves above are
   what we have. It degrades safely (an unavailable copy just falls back to a normal upload).
 
-The whole-command retry ladder below is therefore now a **backstop**, not the first line of defence.
+Trusted releases retry transient publication failures from the retained export, preserving the
+exact bytes Sentry accepted. PR previews use the whole-command retry ladder below.
 
-**Transient upload failures** are retried only when eoas output contains the exact S3 SlowDown XML
+**Transient preview upload failures** are retried only when eoas output contains the exact S3 SlowDown XML
 response or an explicit HTTP 429 or 5xx status. This includes an object-store `HeadObject`
 429 during final verification, as seen in Production Deploy run `45073152969`.
 Each platform gets at most six attempts, with 1, 3, 5, 10,
@@ -878,42 +874,32 @@ oversized store.
 
 ### OTA source maps and Sentry
 
-Production and approved-release backport workflows publish and upload in this order: iOS OTA → iOS
-maps → Android OTA → Android maps. Before either platform publishes, a shared compatibility
-preflight checks the installed uploader and its dependencies; it needs neither a Sentry token nor
-an Expo export. The audited SDK versions are exactly `7.11.0`, `8.24.0`, `8.32.0`
-and `8.33.0`; other versions stop the
-workflow before publishing. The wrapper derives executable bundles from the requested
-platform in `dist/metadata.json` (the primary bundle plus declared DOM component JavaScript), then
-validates each bundle/map pair and map Debug ID. Public-folder JavaScript is not update executable
-metadata and is ignored. Only validated pairs are copied into an isolated working directory for
-the installed official Expo uploader, whose recursive scan cannot see other files in `dist`.
-SDKs 8.24.0, 8.32.0 and 8.33.0 delegate to `@sentry/expo-upload-sourcemaps`; all audited versions use the same exact
-bundle/map pairing and Debug ID contract. These SDKs' native build phases also resolve their own
-CLI dependency. The native dependency check follows that resolution instead of requiring it to
-match the direct CLI used by the standalone dSYM uploader. The 8.33.0 SDK's Expo
-uploader entrypoint, delegated CLI and Xcode wrapper retain the 8.32.0 contract:
-adjacent bundle/map pairing, Debug ID conversion, Hermes Debug ID references and
-nonzero upload exit propagation. Sentry matches the running
-OTA bundle to its map by Debug ID. It deliberately receives no synthetic release or dist, so the
-SDK's native release/dist continue to describe the installed store binary.
+Production, staging and approved-release backports require Sentry acceptance **before**
+publication. The shared preflight checks the installed uploader and its dependencies without
+a Sentry token or an Expo export. The audited SDK versions are `7.11.0`, `8.24.0`, `8.28.0`,
+`8.32.0`, `8.33.0`, `8.35.0` and `8.37.0`. Other versions stop before publication.
+
+For each platform the publisher reads executable bundles from `dist/metadata.json`, including
+declared DOM component JavaScript. It ignores unrelated public-folder JavaScript. It validates
+each bundle/map pair and Debug ID, then stages only those pairs in an isolated directory.
+The installed Sentry CLI runs `sourcemaps upload --wait --strict` for each pair, with
+`--debug-id-reference` for Hermes bytecode. Debug IDs link each OTA bundle to its map.
+The native release and dist continue to identify the installed store binary.
 
 Expo 57 declares DOM component JavaScript under `www.bundle`, but independently content-hashes its
 map filename. All audited uploaders require an exact adjacent `<bundle>.map`, so the wrapper rejects
 such an export with an actionable error instead of silently omitting executable code. Boardsesh does
 not currently use Expo DOM components; add an audited pairing/upload path before introducing one.
 
-Publishing and source-map acceptance are **not atomic**. The OTA can already be live when Sentry
-rejects its map. CI therefore lets changelog, deployment notice, and health reporting finish, warns
-that crash frames may remain minified, and then fails the workflow. For a manual retry, return to the
-exact same commit/tree, platform, and build environment that produced the live OTA, rerun that one
-platform's publish to regenerate `dist`, and immediately run `mobile:upload-sourcemaps` before any
-other `eoas publish`. A newer tree or different environment can produce a different Debug ID and
-cannot repair the already-published artifact. When the failed run retained no exact export
-artifacts, recover the current main runtime by publishing a fresh OTA from main with
-the fixed uploader and require successful uploads for both platforms. That gives the fresh
-update readable crash frames; repairing a historical update still requires its exact bundle/map
-artifacts and matching Debug IDs.
+If Sentry rejects the maps, publication stops for that platform. To retry from a retained
+export, follow the [diagnostic publication gate](#diagnostic-publication-gate). A new export
+can produce different Debug IDs and cannot repair a historical bundle.
+
+After a successful publication, the workflow verifies the receipt offline before the next
+export replaces `dist`. It checks `mapsAccepted`, branch, platform and commit, then compares
+the hashes of both the retained export and `dist` against the receipt. If this check fails,
+the OTA may already be live. Inspect the private diagnostic artifact and the published update
+before deciding on recovery. The check makes no second Sentry upload.
 
 **Progressive rollouts** are a control-plane feature: `eoas publish --branch production
 --rollout-percentage N` ships to only `N%` of the channel's installs. Finish or revert
@@ -3672,10 +3658,9 @@ above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.y
   reach the same timeout, which the in-app picker showed as "building" for the whole time (the chip
   reads the `pr-preview` deployment, which the publish job holds open). Any other 5xx, and a 524 seen
   next to permanent-error evidence, still walk the full backoff ladder.
-- **Source maps stay local to the runner.** The shared publisher generates external maps for these
-  exports, but the preview workflow intentionally has no `SENTRY_AUTH_TOKEN` and never uploads them.
-  It runs PR-authored code, so granting a Sentry upload credential would cross the preview security
-  boundary. The next platform publish replaces `dist`; the runner discards the final copy.
+- **PR previews run without Sentry credentials.** The isolated `eoas` path runs PR-authored
+  code. It neither requests external source maps nor uploads them to Sentry. The boot receipt
+  can still retain the preview export in `dist` until the next platform publish.
 - **Fingerprint parity.** A native-change PR resolves a new fingerprint no shipped binary has, so
   that platform is **skipped** — `vp run check:mobile-ota-compat` (the same engine as
   `mobile-ota-check.yml`) gates each platform, and the PR comment says so. The env is held
@@ -3951,3 +3936,34 @@ Captured on an iPhone 17 Pro simulator running iOS 26.5:
 [automatic canary](images/whats-new-release-controls/canary-ios.png),
 [active preview](images/whats-new-release-controls/preview-ios.png), and
 [expanded options](images/whats-new-release-controls/options-ios.png).
+
+## Diagnostic publication gate
+
+A trusted self-hosted publish exports once with source maps, validates each bundle's
+Debug ID against its map, and waits for Sentry map acceptance before acquiring
+the publication lease. It publishes the same exported bytes using the archived
+protocol uploader. Production, staging and release backports share this gate.
+PR previews on `pr-<number>` use the isolated eoas publisher. Their workflow
+withholds `SENTRY_AUTH_TOKEN` from branch code. The existing schema compatibility,
+native fingerprint, signing, trust and concurrency checks remain required.
+
+Failed uploads/publication retain private diagnostic artifacts for 30 days.
+`vp run mobile:ota-retry --
+packages/mobile/diagnostic-artifacts/ios/receipt.json` verifies the archived
+hashes and Debug IDs, retries acceptance, and publishes the archive without
+running Metro again. Keep receipts and artifacts private and untracked. A retry
+preserves its original branch, runtime, commit, and message. A fresh publish
+replaces the platform archive after verifying the copy against its receipt,
+so files left by a previous export cannot enter a retry. Do not rebuild an
+archive and assume its maps describe previously exported bytes.
+
+Existing v1 controller checkpoints without export file hashes remain readable
+for monitoring and rollback. Starting a new publication requires its original
+verified file-hash manifest; restage an older candidate with current tooling.
+Do not create trusted receipts by hashing an unverified retained archive.
+
+Native SDK/capture changes alter the native runtime and require store binaries.
+Older release backports retain the audited Sentry 7.11 uploader; new binaries
+use SDK 8.37. Neither path may publish when required artifacts are missing or
+uploads fail. Deploy the feedback GraphQL SDL before clients adding diagnostic
+fields; the nullable JSONB fields themselves require no database migration.

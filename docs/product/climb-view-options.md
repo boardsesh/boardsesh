@@ -893,8 +893,10 @@ climb).
     insets, artwork and label padding. 343 pt and up gives 3; Duo closed (~290 pt) and a 320 pt Display Zoom
     iPhone give 1. With one slot the bar keeps the bulb while the board is free or this phone's timed drive
     runs (its ring is the time left), otherwise Log;
-  - iPad and the open Duo: `floor((w − b − 160) / 44)`, which fits every button. `b` is 68 pt on a 48 pt platter and
-    74 pt on iPad's ~62 pt one (below);
+  - iPad and the open Duo normally fit `floor((w − b − 160) / 44)` controls, at least one. The insets,
+    artwork and padding (`b`) use 68 pt on a 48 pt platter and 74 pt on a tall one. When two controls fit,
+    the native accessory allows a third if the name still has 140 pt. That keeps ⋯ beside 💡 ✓ as a 375 pt
+    iPad window settles to a 355 pt bar. A fourth control still needs 160 pt for the name.
   - before the first layout: 3 on an iPhone, everything when wide, so the common bar doesn't redraw.
 - Every slot sits at one even 44 pt pitch, on every bar, as on Music's (#7048).
 - Platter height (`accessoryPlatterGeometry`): the row fills the platter UIKit gives it, so the controls centre in it.
@@ -980,6 +982,16 @@ sheet's push), with the existing `mobile.boardPresence.wallDisplay.open` label.
 4. Add beta video, Edit, Fork
 5. Climb view (settings), Open in Kilter / Tension app
 6. Report, Delete
+
+On the native iOS accessory, UIKit can conceal the whole glass bar while a menu opens (#7106).
+The existing Paper portal hosts the menu at the root and aligns it with a non-interactive slot
+in the accessory (`MiniPlayerMenuAnchor`). The floating Material card keeps its menu in place.
+
+The screens patch publishes native `moving`, `settled` and `detached` events. Only a settled,
+visible regular accessory on an eligible tab route shows the portal button. The native sampler
+tracks ancestor views and layers, sends no per-frame JavaScript updates and stops on settlement,
+timeout or hiding. A change of climb, account, actions or geometry invalidates the measurements.
+The button stays hidden until a compatible binary reports a settled position.
 
 - Favourite, Share, Open queue, Mirror and Change angle appear only while the bar is not showing that button and
   could (`miniPlayerMenuHiddenButtons` over `isMiniPlayerButtonAvailable`): switched off, or no room. So signed out

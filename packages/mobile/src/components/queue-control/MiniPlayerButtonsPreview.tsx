@@ -132,6 +132,7 @@ export const MiniPlayerButtonsPreview = memo(function MiniPlayerButtonsPreview({
         return PREVIEW_PHONE_ROW_WIDTH;
       };
       return miniPlayerSlotCount({
+        host,
         placement,
         rowWidth: measuredBar?.rowWidth ?? resolveRowWidth(),
         widthBesideName: measuredBar?.widthBesideName ?? (wide ? WIDE_WIDTH_BESIDE_NAME : PHONE_WIDTH_BESIDE_NAME),

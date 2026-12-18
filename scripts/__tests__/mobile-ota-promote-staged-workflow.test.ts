@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { dualUploadMinutes } from './helpers/ota-sourcemap-workflow';
 
 interface Step {
   name?: string;
@@ -36,7 +37,7 @@ const step = (name: string) => {
   }
   return entry;
 };
-it('requires a pinned source and trusted main controller without dependency installs', () => {
+it('installs the trusted uploader from the pinned main lockfile before restoring staged artifacts', () => {
   expect(Object.keys(workflow.on)).toEqual(['workflow_dispatch']);
   expect(workflow.on.workflow_dispatch.inputs.source_run_id).toMatchObject({ required: true, type: 'string' });
   expect(step('Refuse any ref but main').if).toBe("github.ref != 'refs/heads/main'");
@@ -46,7 +47,14 @@ it('requires a pinned source and trusted main controller without dependency inst
     'fetch-depth': 0,
     'persist-credentials': false,
   });
-  expect(source).not.toMatch(/\b(?:vp|npm|pnpm|yarn)\s+(?:install|exec|ci|dlx)\b/);
+  const installation = step('Install trusted diagnostics uploader dependencies');
+  expect(installation.run).toBe('vp install --frozen-lockfile');
+  expect(job.steps.indexOf(installation)).toBeLessThan(
+    job.steps.indexOf(step('Restore pinned trusted staging artifact')),
+  );
+  expect(source.replace('vp install --frozen-lockfile', '')).not.toMatch(
+    /\b(?:vp|npm|pnpm|yarn)\s+(?:install|exec|ci|dlx)\b/,
+  );
   for (const entry of job.steps) {
     if (entry.uses) {
       expect(entry.uses).toMatch(/@[a-f0-9]{40}$/);
@@ -58,7 +66,7 @@ it('holds the production lane through readiness, unlock and promotion with narro
   expect(job.environment).toBe('Production');
   expect(job.permissions).toEqual({ contents: 'read', actions: 'write' });
   expect(job.concurrency).toEqual({ group: 'mobile-ota-production', 'cancel-in-progress': false, queue: 'max' });
-  expect(job['timeout-minutes']).toBeGreaterThanOrEqual(130);
+  expect(job['timeout-minutes']).toBeGreaterThanOrEqual(175 + 10 + dualUploadMinutes);
   const names = job.steps.map((entry) => entry.name);
   const preflight = names.indexOf('Validate both archived exports before unlocking');
   const unlock = names.indexOf('Await trusted main-only production unlock');
@@ -87,6 +95,7 @@ it('scopes the token to the archived full production publisher and reports parti
   const publishing = step('Promote exact staged iOS and Android exports to production');
   expect(publishing.env?.EOO_TOKEN).toBe('${{ secrets.EOO_TOKEN }}');
   expect(publishing.env).toMatchObject({
+    SENTRY_AUTH_TOKEN: '${{ secrets.SENTRY_AUTH_TOKEN }}',
     OTA_UNLOCK_RECEIPT: '${{ runner.temp }}/ota-unlock-receipt.json',
     OTA_UNLOCK_RUN_ID: '${{ steps.unlock.outputs.run_id }}',
     OTA_UNLOCK_REQUEST_ID: '${{ steps.unlock.outputs.request_id }}',
@@ -94,6 +103,7 @@ it('scopes the token to the archived full production publisher and reports parti
   });
   for (const entry of job.steps) {
     if (entry !== publishing) {
+      expect(entry.env?.SENTRY_AUTH_TOKEN).toBeUndefined();
       expect(entry.env?.EOO_TOKEN).toBeUndefined();
     }
   }

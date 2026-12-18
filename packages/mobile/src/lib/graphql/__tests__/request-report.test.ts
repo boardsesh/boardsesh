@@ -31,6 +31,7 @@ const variables: ReportVariables = {
 /** Run real GraphQL coercion behind graphql-request without network or native modules. */
 function server(inputType: ReportInputType, supportsReleaseContext: boolean) {
   const schema = buildSchema(`
+    input FeedbackContextInput { pathname: String }
     input ReleaseContextInput {
       channel: String
       branch: String
@@ -40,6 +41,7 @@ function server(inputType: ReportInputType, supportsReleaseContext: boolean) {
     }
     input ${inputType} {
       comment: String!
+      context: FeedbackContextInput
       screenshotKeys: [String!]
       ${supportsReleaseContext ? 'releaseContext: ReleaseContextInput' : ''}
     }
@@ -79,6 +81,22 @@ function rejection(message: string, extra: Record<string, unknown> = {}): unknow
 const unknownReleaseField = 'Field "releaseContext" is not defined by type "SubmitAppFeedbackInput".';
 
 describe('requestReport preview compatibility', () => {
+  it.each([true, false])('drops only rejected feedback fields with release support %s', async (supportsRelease) => {
+    const { request, fetch, resolveReport } = server('SubmitAppFeedbackInput', supportsRelease);
+    const context = { pathname: '/climbs', diagnostics: { reportId: 'original-report' } };
+    const report = { input: { ...variables.input, context } };
+    await expect(requestReport(request, report, 'SubmitAppFeedbackInput')).resolves.toEqual({ submitReport: true });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(resolveReport).toHaveBeenCalledTimes(1);
+    expect(resolveReport.mock.calls[0]?.[0].input).toEqual({
+      comment: variables.input.comment,
+      screenshotKeys: variables.input.screenshotKeys,
+      context: { pathname: '/climbs' },
+      ...(supportsRelease ? { releaseContext: variables.input.releaseContext } : {}),
+    });
+    expect(report.input.context.diagnostics.reportId).toBe('original-report');
+  });
+
   it.each(REPORT_INPUT_TYPES)('submits to old %s schemas with exactly one resolver execution', async (inputType) => {
     const { request, fetch, resolveReport } = server(inputType, false);
     const originalVariables = structuredClone(variables);

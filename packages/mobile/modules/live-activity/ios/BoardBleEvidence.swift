@@ -109,3 +109,110 @@ struct BoardBleEvidenceScan {
                 "devices": candidates.map(\.dictionary), "droppedCount": droppedCount]
     }
 }
+
+/// Connect-time BLE write diagnostics, surfaced to JS (Sentry tags + analytics)
+/// so a "bulb lights but the board doesn't respond" report can be diagnosed
+/// without Console.app: we can see whether the characteristic advertised
+/// `.writeWithoutResponse` (firmware) or not (which on iOS 26.x routed Aurora to
+/// the stalling write-with-response path), and the negotiated write lengths.
+struct BoardBleConnectionDiagnostics {
+    let characteristicProperties: Int   // CBCharacteristicProperties.rawValue
+    let supportsWriteWithoutResponse: Bool
+    let chosenWriteType: String         // "withoutResponse" | "withResponse"
+    let maxWriteWithResponse: Int
+    let maxWriteWithoutResponse: Int
+}
+
+/// Who enqueued a write: the JS bridge (`BoardBleModule.write`) or native code
+/// (widget intents, stall-recovery re-lights, clear-on-connect). Surfaced in the
+/// per-write telemetry so PostHog can segment the two populations.
+enum BoardBleWriteOrigin: String {
+    case js
+    case native
+}
+
+/// Who asked for the connection currently being brought up. Stamped at every
+/// `connectOnBleQueue` CALL SITE — never inside it, because that funnel is
+/// shared by the automatic paths, so a flag set there could not tell a human
+/// apart from a retry. Read at the single write-ready success point to decide
+/// whether the wall may be re-lit from the persisted shared queue without
+/// anyone asking for it (#4499).
+enum BoardBleConnectOrigin: String {
+    /// `connect(deviceId:)` over the JS bridge — the in-app device picker or an
+    /// in-app silent reconnect the user triggered.
+    case userConnect
+    /// The Live Activity lightbulb / `ReconnectBoardIntent`.
+    case liveActivityIntent
+    /// Automatic link cycling after a write stall (#3181).
+    case writeStallRecovery
+    /// CoreBluetooth state restoration adopted a link this process never
+    /// requested. Never authorises an implicit re-light.
+    case restored
+}
+
+enum BoardBleWriteTypeSource: String {
+    case defaultWithoutResponse
+    case watchdogFallback
+    case learnedPersistentFallback
+    case moonboardCharacteristic
+    // Woods mandates acknowledged writes up front (spec §8) — its own source so
+    // telemetry doesn't mislabel a Woods write as a MoonBoard characteristic.
+    case woodsProtocol
+    // Proactive: the box advertises a bare Aurora name with no `#serial@apiLevel`
+    // suffix (a mid-2025+ Kilter-built, write-with-response-only box). We start
+    // this connection on with-response instead of eating the without-response
+    // stall first. Name-driven, so a healthy serial'd box never trips it.
+    case bareNameHint
+}
+
+/// Per-write transport telemetry (#3230): how a single queued write moved
+/// through the without-response flow-control machinery. Attached to the JS
+/// write promise (success) or stashed for `getLastWriteDiagnostics` (failure)
+/// so `Climb Sent to Board` events carry a measurable before/after for the
+/// iOS 26.5 `peripheralIsReady` stall.
+struct BoardBleWriteTelemetry {
+    let origin: String
+    let initialWriteType: String
+    var finalWriteType: String
+    var writeTypeSource: String
+    var chunkSize: Int
+    var chunkCount: Int
+    let negotiatedMaxWriteWithoutResponse: Int
+    let startedAt: DispatchTime     // internal timing anchor; not surfaced
+    var parkCount = 0               // times a chunk parked on canSendWriteWithoutResponse
+    var peripheralIsReadyFired = false
+    var lastResumeSource: String?   // "callback" | "poll"
+    var maxParkMs = 0
+    var totalParkMs = 0
+    var watchdogTripped = false
+    var canSendAtTrip: Bool?        // canSendWriteWithoutResponse when the watchdog fired
+    var durationMs = 0
+
+    var writeType: String { finalWriteType }
+
+    var analyticsDictionary: [String: Any] {
+        var dictionary: [String: Any] = [
+            "origin": origin,
+            "writeType": finalWriteType,
+            "initialWriteType": initialWriteType,
+            "finalWriteType": finalWriteType,
+            "writeTypeSource": writeTypeSource,
+            "chunkSize": chunkSize,
+            "chunkCount": chunkCount,
+            "negotiatedMaxWriteWithoutResponse": negotiatedMaxWriteWithoutResponse,
+            "parkCount": parkCount,
+            "peripheralIsReadyFired": peripheralIsReadyFired,
+            "maxParkMs": maxParkMs,
+            "totalParkMs": totalParkMs,
+            "watchdogTripped": watchdogTripped,
+            "durationMs": durationMs,
+        ]
+        if let lastResumeSource {
+            dictionary["lastResumeSource"] = lastResumeSource
+        }
+        if let canSendAtTrip {
+            dictionary["canSendAtTrip"] = canSendAtTrip
+        }
+        return dictionary
+    }
+}

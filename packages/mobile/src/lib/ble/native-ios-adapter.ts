@@ -1,3 +1,6 @@
+import { nativeDisconnectInfo } from './transport-diagnostics';
+import type { BleConnectionDiagnostics } from '../sentry';
+import type { DiagnosticAttributes } from '../mobile-diagnostics';
 import {
   AURORA_ADVERTISED_SERVICE_UUID,
   UART_SERVICE_UUID,
@@ -10,7 +13,6 @@ import {
   type NativeBleConnectDiagnostics,
   type NativeBlePreparedConnectResult,
   type NativeBlePrepareBoardConnectionOptions,
-  type NativeBleDisconnectEvent,
   type NativeBleScanEvent,
 } from '../../../modules/live-activity/src/index';
 import type {
@@ -41,45 +43,13 @@ import {
   requestBluetoothAuthorization,
 } from './bluetooth-authorization';
 
-/**
- * True when the running binary ships the newer BoardBle native surface
- * (`getConnectedDevice`, the `connected` event, unfiltered scanning). JS rides
- * OTA updates onto older binaries, so every new native capability is gated on
- * this check.
- */
-export function nativeBleSupportsConnectionAdoption(): boolean {
-  return typeof boardBleNative?.getConnectedDevice === 'function';
-}
+import { nativeBleSupportsPreparedConnections, nativeBleSupportsConnectionAdoption } from './native-ios-capabilities';
 
-/** Only a binary with both halves can bind configuration to one connection attempt. */
-export function nativeBleSupportsPreparedConnections(): boolean {
-  return (
-    typeof boardBleNative?.prepareBoardConnection === 'function' &&
-    typeof boardBleNative?.connectPreparedBoard === 'function'
-  );
-}
-
-/**
- * True when this binary's Swift BLE layer can encode and drive `boardName`
- * natively (packet builder + manager dispatch + write type). Binaries ≥ #3314
- * export the supported set as the `nativeBoardControlBoards` constant; on
- * older binaries (and on Android, where the module is null) the constant is
- * absent and the pre-#3314 surface applies — everything except Woods, whose
- * frames the old Swift encoder would misencode as Aurora.
- */
-export function nativeBleSupportsBoard(boardName: string | undefined): boolean {
-  // An unknown board is never claimed as natively drivable — a caller without
-  // a board name gets the safe ble-plx / hidden-controls answer on every
-  // binary generation.
-  if (boardName === undefined) {
-    return false;
-  }
-  const supportedBoards = boardBleNative?.nativeBoardControlBoards;
-  if (Array.isArray(supportedBoards)) {
-    return supportedBoards.includes(boardName);
-  }
-  return boardName !== 'woods';
-}
+export {
+  nativeBleSupportsBoard,
+  nativeBleSupportsConnectionAdoption,
+  nativeBleSupportsPreparedConnections,
+} from './native-ios-capabilities';
 
 function uint8ArrayToHex(bytes: Uint8Array): string {
   let hex = '';
@@ -88,21 +58,6 @@ function uint8ArrayToHex(bytes: Uint8Array): string {
     hex += value.toString(16).padStart(2, '0');
   }
   return hex;
-}
-
-// Normalise the native `disconnected` event into the cross-adapter shape. The
-// Swift layer attaches the CoreBluetooth NSError (code/domain/description) for a
-// real link drop, or a `context` marker for a drop it caused itself during
-// write-stall recovery. Older binaries emit deviceId only, leaving every field
-// undefined — read as "platform didn't report a reason".
-function nativeDisconnectInfo(payload: NativeBleDisconnectEvent): BleDisconnectInfo {
-  return {
-    source: 'native-ios',
-    iosErrorCode: payload.errorCode,
-    errorDomain: payload.errorDomain,
-    description: payload.errorDescription,
-    context: payload.context,
-  };
 }
 
 // Adapter that drives the BoardBleManager Swift singleton via the
@@ -149,6 +104,35 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
     if (!boardBleNative) {
       throw new Error('BoardBle native module not linked — rebuild the preview client');
     }
+  }
+
+  private diagnosticPhase(phase: string, attributes?: DiagnosticAttributes): void {
+    try {
+      this.options.onDiagnosticPhase?.(phase, attributes);
+    } catch {
+      /* Transport cannot fail diagnostics. */
+    }
+  }
+
+  async getConnectionDiagnostics(): Promise<BleConnectionDiagnostics | null> {
+    if (!this.connectedDeviceId || typeof boardBleNative?.getConnectedDevice !== 'function') {
+      return null;
+    }
+    const deviceId = this.connectedDeviceId;
+    const device = await boardBleNative.getConnectedDevice().catch(() => null);
+    if (device?.deviceId !== deviceId || this.connectedDeviceId !== deviceId) {
+      return null;
+    }
+    // Do not retain native peripheral identifiers in generic diagnostic snapshots.
+    return {
+      characteristicProperties: device.characteristicProperties,
+      supportsWriteWithoutResponse: device.supportsWriteWithoutResponse,
+      chosenWriteType: device.chosenWriteType,
+      maxWriteWithResponse: device.maxWriteWithResponse,
+      maxWriteWithoutResponse: device.maxWriteWithoutResponse,
+      connectOrigin: device.connectOrigin,
+      implicitRelightSuppressed: device.implicitRelightSuppressed,
+    };
   }
 
   async isAvailable(): Promise<boolean> {
@@ -273,6 +257,7 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
 
     // The picker opens at the tap for every connect: in `searching` with a saved
     // board, straight into the list without one.
+    this.diagnosticPhase('picker-present');
     this.devicePicker(
       (onUpdate, onScanStopped, listeners) => {
         updateListener = onUpdate;
@@ -362,6 +347,7 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
         );
       };
       const scanServiceUuids = resolveScanServiceUuids();
+      this.diagnosticPhase('scan-start');
       if (typeof native.startScanWithEvidence === 'function') {
         await native.startScanWithEvidence(scanServiceUuids, evidenceCollector.scanId);
       } else {
@@ -392,6 +378,7 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
         [...devices.values()].find((device) => device.deviceId === selectedDeviceId)?.evidence,
       );
       this.controllerEvidence = { ...this.controllerEvidence, selectedDeviceId };
+      this.diagnosticPhase('picker-selected', { devicesFound: devices.size });
     } finally {
       // A late advert after a cancel or a pick must not auto-select.
       autoSelecting = false;
@@ -465,6 +452,7 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
     // re-attribute a previous failure to this connect.
     this.lastConnectDiagnostics = null;
     try {
+      this.diagnosticPhase('native-connect');
       if (preparationGeneration !== this.preparationGeneration) {
         throw new Error('Board connection preparation superseded');
       }
@@ -494,6 +482,7 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
           scan: this.controllerEvidence!.scan,
         };
       }
+      this.diagnosticPhase('transport-ready');
     } catch (error) {
       // A rejected connect can't carry structured data (Expo), so on failure
       // fetch the services the board actually exposed from the module stash for

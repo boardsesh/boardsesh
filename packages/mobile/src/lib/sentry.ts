@@ -1,5 +1,8 @@
 import type { ComponentType } from 'react';
 import * as Sentry from '@sentry/react-native';
+import { nativeMobileDiagnostics } from '../../modules/mobile-diagnostics/src';
+import { getDiagnosticSnapshot, setDiagnosticSink } from './mobile-diagnostics';
+import { canRunNativeAbort, runNativeAbort } from './sentry-native-abort';
 import { installGlobalErrorCapture } from './global-error-capture';
 import { resolveAppEnvironment } from './app-environment';
 import type { InterruptedLiveActivityIntentDiagnostic } from './live-activity/live-activity-plugin';
@@ -28,6 +31,11 @@ const sentryDsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
  * (TestFlight / internal) and production builds are both `!__DEV__`.
  */
 export const isSentryEnabled = !!sentryDsn && !__DEV__;
+
+// Contexts → mobile_diagnostics → completed/active → operation → attributes.
+// The SDK's default depth of 3 replaces operations with "[Object]" on JS errors.
+// The recorder independently caps this context at 32 KB.
+export const MOBILE_DIAGNOSTICS_NORMALIZE_DEPTH = 6;
 
 // @expo/ui's Android bottom sheet fires `sheetRef.partialExpand()` / `expand()`
 // fire-and-forget inside `snapToIndex` (community/bottom-sheet/BottomSheet.android.tsx).
@@ -186,6 +194,12 @@ if (isSentryEnabled) {
     // can't fill, and the reason Sentry is back. attachStacktrace gives
     // captureMessage calls a stack too.
     enableNativeCrashHandling: true,
+    enableNdk: true,
+    enableNdkScopeSync: true,
+    enableTombstone: true,
+    enableHistoricalTombstoneReporting: false,
+    maxBreadcrumbs: 100,
+    normalizeDepth: MOBILE_DIAGNOSTICS_NORMALIZE_DEPTH,
     attachStacktrace: true,
     // App-hang / ANR tracking. This is what catches the freezes users actually
     // report in the wild (e.g. Galaxy S24 / Pixel 10) with a JS stack pinned to
@@ -212,6 +226,29 @@ if (isSentryEnabled) {
   // their native errors out of production; pre-JS errors use the build value.
   Sentry.setTag('boardsesh_environment', resolveAppEnvironment());
 }
+
+// Keep bounded operation snapshots in the native-synchronized global scope. A
+// sink failure is contained here and by the recorder; diagnostics cannot fail a flow.
+setDiagnosticSink((snapshot, breadcrumb) => {
+  if (!isSentryEnabled) {
+    return;
+  }
+  try {
+    const { breadcrumbs: _breadcrumbs, ...context } = snapshot;
+    Sentry.setContext('mobile_diagnostics', context);
+    if (snapshot.launch.launchId) {
+      Sentry.setTag('launch_id', snapshot.launch.launchId);
+    }
+    if (nativeMobileDiagnostics?.nativeStartupId) {
+      Sentry.setTag('native_startup_id', nativeMobileDiagnostics.nativeStartupId);
+    }
+    if (breadcrumb) {
+      Sentry.addBreadcrumb(breadcrumb);
+    }
+  } catch {
+    /* Capture remains best effort, including native bridge teardown. */
+  }
+});
 
 // Sentry tags must be primitives; coerce non-scalar values to a readable string
 // rather than dropping them so triage data survives. Objects/arrays would
@@ -260,92 +297,8 @@ export function applyErrorContextToScope(scope: SentryScopeLike, context?: Error
   }
 }
 
-/** Result of normalizing a captured value into something Sentry can render usefully. */
-export type NormalizedCapturedError = {
-  error: Error;
-  extra?: Record<string, unknown>;
-};
-
-// Structural shape of a browser Event/CloseEvent/ErrorEvent — every field is
-// `unknown` on purpose since we only trust it after checking its runtime type.
-type EventLike = {
-  type?: unknown;
-  code?: unknown;
-  reason?: unknown;
-  wasClean?: unknown;
-  target?: unknown;
-};
-
-/**
- * Strip a WebSocket URL down to protocol+host+pathname so a captured auth
- * token or session id in the query string (or userinfo) never reaches
- * Sentry. Returns undefined for anything that isn't a parseable URL string.
- */
-function sanitizeSocketUrl(url: unknown): string | undefined {
-  if (typeof url !== 'string' || !url) {
-    return undefined;
-  }
-  try {
-    const parsed = new URL(url);
-    return `${parsed.protocol}//${parsed.host}${parsed.pathname}`;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * Normalizes a value on its way to `Sentry.captureException`. graphql-ws's
- * `dispose()` and raw `wsClient.subscribe` error sinks reject/forward the
- * browser's native `Event`/`CloseEvent` objects (not `Error` instances) on a
- * WebSocket failure — Sentry renders those as `<unknown>` / `Event` /
- * `anonymous`, discarding the close code and reason that would actually
- * explain the failure (#4241).
- *
- * Duck-types on a `type` field rather than `instanceof Event`/`CloseEvent`:
- * RN/Hermes' DOM-event polyfills aren't reliable across native vs. Expo-web,
- * so structural detection is the only check that holds in both. A match is
- * rewrapped as a proper `Error` (message carries the event type and close
- * code, when present) with the code/reason/wasClean/readyState/sanitized
- * socket URL surfaced as `extra` so triage isn't blind. Anything already an
- * `Error` passes through unchanged; anything else (string, number, plain
- * object with no `type`) falls back to `new Error(String(value))` so no
- * value is ever handed to Sentry raw.
- */
-export function normalizeCapturedValueForSentry(value: unknown): NormalizedCapturedError {
-  if (value instanceof Error) {
-    return { error: value };
-  }
-  if (typeof value === 'object' && value !== null && 'type' in value) {
-    const eventLike = value as EventLike;
-    const type = typeof eventLike.type === 'string' ? eventLike.type : 'unknown';
-    const code = typeof eventLike.code === 'number' ? eventLike.code : undefined;
-    const extra: Record<string, unknown> = { type };
-    if (code !== undefined) {
-      extra.code = code;
-    }
-    if (typeof eventLike.reason === 'string' && eventLike.reason) {
-      extra.reason = eventLike.reason;
-    }
-    if (typeof eventLike.wasClean === 'boolean') {
-      extra.wasClean = eventLike.wasClean;
-    }
-    if (typeof eventLike.target === 'object' && eventLike.target !== null) {
-      const target = eventLike.target as { readyState?: unknown; url?: unknown };
-      if (typeof target.readyState === 'number') {
-        extra.readyState = target.readyState;
-      }
-      const sanitizedUrl = sanitizeSocketUrl(target.url);
-      if (sanitizedUrl) {
-        extra.url = sanitizedUrl;
-      }
-    }
-    return {
-      error: new Error(`WebSocket ${type}${code !== undefined ? ` (code ${code})` : ''}`),
-      extra,
-    };
-  }
-  return { error: new Error(String(value)) };
-}
+import { normalizeCapturedValueForSentry } from './sentry-normalization';
+export { normalizeCapturedValueForSentry, type NormalizedCapturedError } from './sentry-normalization';
 
 /**
  * Report an error to Sentry if it is active. No-op otherwise. The optional
@@ -467,10 +420,16 @@ const BLE_DIAGNOSTIC_TAG_KEYS = [
   'ble_max_without_response',
   'ble_connect_origin',
   'ble_relight_suppressed',
+  'ble_mtu',
+  'ble_chunk_size',
+  'ble_supports_with_response',
 ] as const;
 
 export type BleConnectionDiagnostics = {
   characteristicProperties?: number;
+  negotiatedMtu?: number;
+  chunkSize?: number;
+  supportsWriteWithResponse?: boolean;
   supportsWriteWithoutResponse?: boolean;
   // Mirrors NativeBleConnectedDevice.chosenWriteType so a new write-type string
   // is caught at this boundary rather than silently widened.
@@ -503,6 +462,15 @@ export function applyBleDiagnosticsToScope(scope: TagScope, diagnostics: BleConn
       scope.setTag(key, undefined);
     }
     return;
+  }
+  if (diagnostics.negotiatedMtu !== undefined) {
+    scope.setTag('ble_mtu', diagnostics.negotiatedMtu);
+  }
+  if (diagnostics.chunkSize !== undefined) {
+    scope.setTag('ble_chunk_size', diagnostics.chunkSize);
+  }
+  if (diagnostics.supportsWriteWithResponse !== undefined) {
+    scope.setTag('ble_supports_with_response', String(diagnostics.supportsWriteWithResponse));
   }
   if (diagnostics.chosenWriteType !== undefined) {
     scope.setTag('ble_chosen_write_type', diagnostics.chosenWriteType);
@@ -625,6 +593,29 @@ export function nativeSentryCrash(): void {
     return;
   }
   Sentry.nativeCrash();
+}
+
+/** Filter deliberate crashes by source/test_run_id without changing crash grouping. */
+export function setSentryDiagnosticTestContext(kind: string, testRunId: string): void {
+  if (!isSentryEnabled) {
+    return;
+  }
+  try {
+    Sentry.setTag('source', 'sentry-test');
+    Sentry.setTag('sentry_test_kind', kind);
+    Sentry.setTag('test_run_id', testRunId);
+  } catch {
+    /* Diagnostic controls remain best effort. */
+  }
+}
+
+export function canNativeAbortSentryCrash(): boolean {
+  return canRunNativeAbort(isSentryEnabled, nativeMobileDiagnostics);
+}
+
+/** Real libc abort with native scope attribution in the same call, avoiding async RN setters. */
+export function nativeAbortSentryCrash(testRunId: string): boolean {
+  return runNativeAbort(isSentryEnabled, nativeMobileDiagnostics, testRunId, getDiagnosticSnapshot());
 }
 
 // Wrap the RN global error handler regardless of whether Sentry is enabled: the

@@ -1,0 +1,15 @@
+diff --git a/ios/FileSystemDownloadTask.swift b/ios/FileSystemDownloadTask.swift
+--- a/ios/FileSystemDownloadTask.swift
++++ b/ios/FileSystemDownloadTask.swift
+@@ -462,3 +462,10 @@ private final class DownloadTaskDelegate: NSObject, NetworkTaskDelegate {
+-    promise.reject(UnableToDownloadException(error.localizedDescription))
++    let failure = UnableToDownloadException(error.localizedDescription)
++    // Only background URLSessions have identifiers. Preserve the code across locales (#7987).
++    if nsError.domain == NSURLErrorDomain, nsError.code == NSURLErrorCannotDecodeRawData,
++       session.configuration.identifier != nil {
++      promise.reject("NSURLErrorCannotDecodeRawData", failure.reason)
++      return
++    }
++    promise.reject(failure)
+   }
+ }

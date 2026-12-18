@@ -170,6 +170,17 @@
       "reporter": "ID du compte ayant signalé le bug",
       "needsReply": "Réponse attendue",
       "clearReporter": "Afficher tous les auteurs"
+    },
+    "diagnostics": {
+      "title": "Diagnostic privé",
+      "context": "Contexte de télémétrie",
+      "copy": "Copier le diagnostic",
+      "copied": "Diagnostic copié",
+      "sentryQuery": "Recherche du démarrage dans Sentry",
+      "previousSentryQuery": "Recherche du démarrage précédent dans Sentry",
+      "posthogQuery": "Filtre d’identité PostHog",
+      "observeQuery": "Filtre d’appareil Observe",
+      "openSentry": "Rechercher ce démarrage dans Sentry"
     }
   },
   "retention": {

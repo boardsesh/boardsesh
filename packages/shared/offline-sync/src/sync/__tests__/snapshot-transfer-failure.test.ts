@@ -41,10 +41,25 @@ describe('snapshot transfer failures', () => {
     expect(classifySnapshotTransferFailure(cause)).toBeNull();
   });
 
-  it('prefers a stable Foundation code when the native exception supplies it', () => {
+  it('recognizes the patched Expo rejection without recognizing its localized message', () => {
+    const nativeError = Object.assign(new Error('Unable to download a file: untranslated'), {
+      code: 'NSURLErrorCannotDecodeRawData',
+    });
+    const wrapped = new Error('FileSystemDownloadTask.start rejected', { cause: nativeError });
+
+    expect(isSnapshotBackgroundDecodeError(nativeError.message)).toBe(false);
+    expect(isSnapshotBackgroundDecodeError(nativeError)).toBe(true);
+    expect(isSnapshotBackgroundDecodeError(wrapped)).toBe(true);
+    // Only the background download adapter can translate this into a retryable interruption.
+    expect(classifySnapshotTransferFailure(wrapped)).toBeNull();
+    expect(isNetworkError(wrapped)).toBe(false);
+  });
+
+  it('limits the Foundation match to raw data decoding in the URL error domain', () => {
     expect(isSnapshotBackgroundDecodeError({ domain: 'NSURLErrorDomain', code: -1015 })).toBe(true);
-    expect(isSnapshotBackgroundDecodeError({ code: 'NSURLErrorCannotDecodeRawData' })).toBe(true);
     expect(isSnapshotBackgroundDecodeError({ domain: 'AnotherDomain', code: -1015 })).toBe(false);
+    expect(isSnapshotBackgroundDecodeError({ domain: 'NSURLErrorDomain', code: -1016 })).toBe(false);
+    expect(isSnapshotBackgroundDecodeError({ code: 'NSURLErrorCannotDecodeContentData' })).toBe(false);
   });
 
   it.each([new Error('Unable to download a file: server returned HTTP 416'), { status: 416 }, { statusCode: 416 }])(

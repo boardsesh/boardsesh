@@ -57,6 +57,7 @@ printf '%s\\n' "$attempt" > "$CI_BUILD_ATTEMPTS"
 if [ "$attempt" -eq 1 ]; then
   if [ "$CI_BUILD_OMIT_PATCHED_SOURCE" != 1 ]; then
     echo 'CompileC /fixture/RNSScrollViewFinder.o /fixture/RNSScrollViewFinder.mm'
+    echo 'SwiftCompile normal arm64 /fixture/expo-file-system/ios/FileSystemDownloadTask.swift'
   fi
   echo 'SwiftCompile normal arm64 /fixture/expo-modules-core/ios/Core/Exceptions/Exception.swift'
   echo 'SwiftCompile normal arm64 /fixture/expo-image/ios/ImageView.swift'
@@ -78,16 +79,10 @@ exit "$CI_BUILD_RETRY_STATUS"
     CI_BUILD_OMIT_PATCHED_SOURCE: options.omitPatchedSource ? '1' : '0',
     CI_BUILD_RETRY_STATUS: String(options.retryStatus ?? 0),
   };
-  const build = spawnSync(
-    'bash',
-    ['-e', '-c', requiredStep('Build the Release app (compiles startup + Pods + patched native modules)').run!],
-    { cwd: directory, env, encoding: 'utf8', timeout: 5_000 },
-  );
-  const assertions = spawnSync(
-    'bash',
-    ['-e', '-c', requiredStep('Assert app startup and patched native modules really compiled').run!],
-    { cwd: directory, env, encoding: 'utf8', timeout: 5_000 },
-  );
+  const runStep = (name: string) =>
+    spawnSync('bash', ['-e', '-c', requiredStep(name).run!], { cwd: directory, env, encoding: 'utf8', timeout: 5_000 });
+  const build = runStep('Build the Release app (compiles startup + Pods + patched native modules)');
+  const assertions = runStep('Assert app startup and patched native modules really compiled');
   expect(build.error).toBeUndefined();
   expect(assertions.error).toBeUndefined();
   return {
@@ -245,6 +240,7 @@ exec "$@"
     expect(build.status).toBe(0);
     expect(assertions.status).toBe(1);
     expect(assertions.stdout).toContain('RNScreens RNSScrollViewFinder.mm was not compiled');
+    expect(assertions.stdout).toContain('ExpoFileSystem FileSystemDownloadTask.swift was not compiled');
   });
 
   it('still fails when both builds fail and does not add another retry', () => {

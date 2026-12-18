@@ -32,8 +32,8 @@
  */
 
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { cpSync, mkdirSync, mkdtempSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import {
@@ -64,15 +64,12 @@ import { validateUnlockReceipt } from './lib/ota-unlock-receipt.ts';
 import type { UnlockProof } from './lib/ota-unlock-receipt.ts';
 
 export { validateExport };
+import { uploadMobileSourceMaps, assertSourceMapExportHashes } from './mobile-upload-sourcemaps.ts';
+import { parseStageReceipt, type StageReceipt } from './lib/ota-archive.ts';
+export { parseStageReceipt, publishArchivedOta, type StageReceipt } from './lib/ota-archive.ts';
 
-export interface StageReceipt {
-  commitHash: string;
-  message: string;
-  platforms: Record<OtaPlatform, { runtimeVersion: string; bundleSha256: string }>;
-  baselineProductionUpdateIds: Record<OtaPlatform, string | null>;
-}
+export type { OtaPlatform } from './lib/ota-publish-protocol.ts';
 
-const SHA256 = /^[0-9a-f]{64}$/i;
 const BRANCH_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 function selectedPlatforms(input: readonly OtaPlatform[] | undefined): readonly OtaPlatform[] {
@@ -115,41 +112,6 @@ export async function connectEmptyBranchReader(manifestUrl: string, appId: strin
     },
   });
 }
-const COMMIT_SHA = /^[0-9a-f]{40}$/i;
-
-export function parseStageReceipt(input: unknown): StageReceipt {
-  const raw = object(input, 'Stage receipt');
-  const commitHash = string(raw.commitHash, 'Stage commitHash');
-  if (!COMMIT_SHA.test(commitHash)) {
-    throw new Error('Stage commitHash must be a 40-character SHA.');
-  }
-  const message = string(raw.message, 'Stage message');
-  const platforms = object(raw.platforms, 'Stage platforms');
-  const parsedPlatforms = {} as StageReceipt['platforms'];
-  for (const platform of ['ios', 'android'] as const) {
-    const entry = object(platforms[platform], `Stage ${platform}`);
-    const runtimeVersion = string(entry.runtimeVersion, `${platform} runtimeVersion`);
-    const bundleSha256 = string(entry.bundleSha256, `${platform} bundleSha256`);
-    if (!/^[0-9a-f]{40}$/i.test(runtimeVersion)) {
-      throw new Error(`${platform} runtimeVersion must be a fingerprint SHA.`);
-    }
-    if (!SHA256.test(bundleSha256)) {
-      throw new Error(`${platform} bundleSha256 must be a SHA-256 digest.`);
-    }
-    parsedPlatforms[platform] = { runtimeVersion, bundleSha256 };
-  }
-  const baseline = object(raw.baselineProductionUpdateIds, 'Stage baselineProductionUpdateIds');
-  const baselineProductionUpdateIds = {} as StageReceipt['baselineProductionUpdateIds'];
-  for (const platform of ['ios', 'android'] as const) {
-    const updateId = baseline[platform];
-    if (updateId !== null && (typeof updateId !== 'string' || !UPDATE_ID.test(updateId))) {
-      throw new Error(`${platform} baseline production update ID must be a UUID-shaped ID or null.`);
-    }
-    baselineProductionUpdateIds[platform] = updateId;
-  }
-  return { commitHash, message, platforms: parsedPlatforms, baselineProductionUpdateIds };
-}
-
 export function parsePromoteArgs(argv: string[]): {
   receipt: string;
   iosExport: string;
@@ -625,6 +587,8 @@ export async function promoteArchivedOta(options: {
     ios: validateExport(options.iosExport, 'ios', receipt.platforms.ios.bundleSha256),
     android: validateExport(options.androidExport, 'android', receipt.platforms.android.bundleSha256),
   };
+  assertSourceMapExportHashes(options.iosExport, receipt.platforms.ios.fileHashes);
+  assertSourceMapExportHashes(options.androidExport, receipt.platforms.android.fileHashes);
   if (exports.ios.appId !== exports.android.appId) {
     throw new Error('iOS and Android exports have different expo-app-id values.');
   }
@@ -1013,10 +977,8 @@ async function main(): Promise<void> {
   if (args.verifyEmptyTarget && !args.branch.startsWith('pr-')) {
     throw new Error('--verify-empty-target requires an explicit pr- branch.');
   }
-  const receipt = args.verifyEmptyTarget
-    ? parseStageReceipt(JSON.parse(readFileSync(args.receipt, 'utf8')) as unknown)
-    : null;
-  const emptyBranchReader = receipt
+  const receipt = parseStageReceipt(JSON.parse(readFileSync(args.receipt, 'utf8')) as unknown);
+  const emptyBranchReader = args.verifyEmptyTarget
     ? await connectEmptyBranchReader(
         manifestUrl,
         validateExport(args.iosExport, 'ios', receipt.platforms.ios.bundleSha256).appId,
@@ -1026,20 +988,42 @@ async function main(): Promise<void> {
   if (unlockPath && process.env.GITHUB_REF !== 'refs/heads/main') {
     throw new Error('Unlock receipt publication requires the trusted main workflow.');
   }
+  const unlockAuthorization = unlockPath
+    ? {
+        receipt: JSON.parse(readFileSync(unlockPath, 'utf8')) as unknown,
+        proof: {
+          repository: process.env.GITHUB_REPOSITORY ?? '',
+          requestId: process.env.OTA_UNLOCK_REQUEST_ID ?? '',
+          runId: Number(process.env.OTA_UNLOCK_RUN_ID),
+          headSha: process.env.OTA_UNLOCK_HEAD_SHA ?? '',
+        },
+      }
+    : undefined;
+  // Reject invalid controller proof before any authenticated symbol upload.
+  if (unlockAuthorization) {
+    validateUnlockReceipt(unlockAuthorization.receipt, unlockAuthorization.proof, {
+      appId: validateExport(args.iosExport, 'ios', receipt.platforms.ios.bundleSha256).appId,
+      runtimes: {
+        ios: receipt.platforms.ios.runtimeVersion,
+        android: receipt.platforms.android.runtimeVersion,
+      },
+      baselines: receipt.baselineProductionUpdateIds,
+    });
+  }
+  // A promotion is a publication too: re-confirm processing for the exact
+  // archived maps before any production upload lease can be requested.
+  assertSourceMapExportHashes(args.iosExport, receipt.platforms.ios.fileHashes);
+  assertSourceMapExportHashes(args.androidExport, receipt.platforms.android.fileHashes);
+  const mobileDir = resolve('packages/mobile');
+  for (const platform of ['ios', 'android'] as const) {
+    const promotionRoot = join(mobileDir, 'diagnostic-artifacts', 'promotion');
+    mkdirSync(promotionRoot, { recursive: true });
+    const outputDir = mkdtempSync(join(promotionRoot, `${platform}-`));
+    cpSync(platform === 'ios' ? args.iosExport : args.androidExport, outputDir, { recursive: true });
+    uploadMobileSourceMaps({ platform, mobileDir, outputDir });
+  }
   await promoteArchivedOta({
-    ...(unlockPath
-      ? {
-          unlockAuthorization: {
-            receipt: JSON.parse(readFileSync(unlockPath, 'utf8')) as unknown,
-            proof: {
-              repository: process.env.GITHUB_REPOSITORY ?? '',
-              requestId: process.env.OTA_UNLOCK_REQUEST_ID ?? '',
-              runId: Number(process.env.OTA_UNLOCK_RUN_ID),
-              headSha: process.env.OTA_UNLOCK_HEAD_SHA ?? '',
-            },
-          },
-        }
-      : {}),
+    ...(unlockAuthorization ? { unlockAuthorization } : {}),
     receiptPath: args.receipt,
     iosExport: args.iosExport,
     androidExport: args.androidExport,

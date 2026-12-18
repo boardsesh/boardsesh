@@ -43,6 +43,8 @@ android {
   }
 }
 
+apply from: file('../../sentry-android.gradle')
+
 dependencies {
   // JVM unit tests for the cache-dir recovery helper (re-create a reclaimed
   // overlay cache dir, retry the PNG write once). Run via

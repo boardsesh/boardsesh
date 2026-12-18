@@ -433,10 +433,9 @@ export class SnapshotArtifactTruncatedError extends Error {
 
 /**
  * The iOS background URLSession was interrupted while decoding a response body.
- * Expo surfaces NSURLErrorCannotDecodeRawData as localized prose without a stable
- * code, so the mobile adapter converts the known platform signatures into this
- * renderer-independent signal. It belongs on the bounded transport retry
- * ladder, not the structural artifact/device budget.
+ * The mobile adapter recognises NSURLErrorCannotDecodeRawData by its code or
+ * known localized descriptions from older Expo binaries. This signal uses
+ * the bounded transport retry budget.
  */
 export class SnapshotBackgroundTransferInterruptedError extends Error {
   constructor(message: string, options?: ErrorOptions) {

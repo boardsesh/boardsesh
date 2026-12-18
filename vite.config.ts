@@ -1,3 +1,4 @@
+import { mobileDiagnosticsTasks } from './scripts/lib/mobile-diagnostics-tasks';
 import { videoTasks } from './scripts/lib/video-tasks';
 import { defineConfig } from 'vite-plus';
 
@@ -1638,14 +1639,7 @@ export default defineConfig({
         command: 'tsx scripts/mobile-publish.ts',
         cache: false,
       },
-      'mobile:upload-sourcemaps': {
-        command: 'tsx scripts/mobile-upload-sourcemaps.ts',
-        cache: false,
-      },
-      'mobile:upload-dsyms': {
-        command: 'tsx scripts/mobile-upload-dsyms.ts',
-        cache: false,
-      },
+      ...mobileDiagnosticsTasks,
       // Reads the BUILT app, not the manifests: asserts every embedded framework
       // exports the symbols its siblings bind against. Needs a .app argument and
       // macOS `nm`, so it lives here rather than in the check:mobile-* wall that

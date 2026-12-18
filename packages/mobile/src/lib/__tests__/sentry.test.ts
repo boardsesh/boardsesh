@@ -1,12 +1,16 @@
 import { describe, it, expect, vi } from 'vitest';
+import { createRequire } from 'node:module';
 import type { ComponentType } from 'react';
 import type { InterruptedLiveActivityIntentDiagnostic } from '../../../modules/live-activity/src/index';
+import { createDiagnosticRecorder } from '../mobile-diagnostics';
 
 // Spy on the SDK so we can assert the disabled-build contract. Under vitest
 // `__DEV__` is true (vite.config define) and no DSN is set, so `isSentryEnabled`
 // is false for the whole suite — exactly the dev / no-DSN / test build path,
 // which must stay a silent no-op (never construct, send, or wrap). vi.mock takes
 // precedence over the vite alias stub so we can assert the spies are untouched.
+vi.mock('../../../modules/mobile-diagnostics/src', () => ({ nativeMobileDiagnostics: null }));
+
 vi.mock('@sentry/react-native', () => ({
   init: vi.fn(),
   withScope: vi.fn(),
@@ -19,7 +23,6 @@ vi.mock('@sentry/react-native', () => ({
 
 import * as Sentry from '@sentry/react-native';
 import {
-  applyBleDiagnosticsToScope,
   applyCapturedValueNormalization,
   applyChunkLoadFingerprint,
   applyErrorContextToScope,
@@ -36,7 +39,27 @@ import {
   isSentryEnabled,
   toSentryTag,
   LIVE_ACTIVITY_INTENT_INTERRUPTED_FINGERPRINT,
+  MOBILE_DIAGNOSTICS_NORMALIZE_DEPTH,
 } from '../sentry';
+
+it('retains active and completed operation details through the installed SDK normalization', () => {
+  // Resolve the RN SDK's actual core dependency without loading React Native in Node.
+  const requireFromTest = createRequire(import.meta.url);
+  const requireFromSentry = createRequire(requireFromTest.resolve('@sentry/react-native/package.json'));
+  const { normalize } = requireFromSentry('@sentry/core') as {
+    normalize: (input: unknown, depth: number) => unknown;
+  };
+  const recorder = createDiagnosticRecorder();
+  recorder.initialize({ launchId: 'launch-test', nativeStartupId: 'process-test' });
+  const connection = recorder.begin('ble', 'connect');
+  connection.step('first-write', { mtu: 247, chunkSize: 180 });
+  const auth = recorder.begin('auth', 'refresh', { parentId: connection.id });
+  auth.finish('failure', { status: 401 });
+  const { breadcrumbs: _breadcrumbs, ...context } = recorder.snapshot();
+  const contexts = { mobile_diagnostics: context };
+
+  expect(normalize(contexts, MOBILE_DIAGNOSTICS_NORMALIZE_DEPTH)).toEqual(contexts);
+});
 
 describe('isSentryEnabled', () => {
   it('is false in dev / test (no DSN + __DEV__)', () => {
@@ -210,68 +233,6 @@ describe('applyErrorContextToScope', () => {
     expect(scope.setTag).not.toHaveBeenCalled();
     expect(scope.setExtra).not.toHaveBeenCalled();
     expect(scope.setFingerprint).not.toHaveBeenCalled();
-  });
-});
-
-describe('applyBleDiagnosticsToScope', () => {
-  function makeScope() {
-    return { setTag: vi.fn() };
-  }
-
-  it('sets each provided tag and stringifies the boolean for filter-friendliness', () => {
-    const scope = makeScope();
-    applyBleDiagnosticsToScope(scope, {
-      chosenWriteType: 'withoutResponse',
-      supportsWriteWithoutResponse: false,
-      characteristicProperties: 12,
-      maxWriteWithResponse: 512,
-      maxWriteWithoutResponse: 185,
-    });
-    expect(scope.setTag).toHaveBeenCalledWith('ble_chosen_write_type', 'withoutResponse');
-    expect(scope.setTag).toHaveBeenCalledWith('ble_supports_without_response', 'false'); // string, not boolean
-    expect(scope.setTag).toHaveBeenCalledWith('ble_char_properties', 12);
-    expect(scope.setTag).toHaveBeenCalledWith('ble_max_with_response', 512);
-    expect(scope.setTag).toHaveBeenCalledWith('ble_max_without_response', 185);
-  });
-
-  it('skips fields that are undefined', () => {
-    const scope = makeScope();
-    applyBleDiagnosticsToScope(scope, { chosenWriteType: 'withResponse' });
-    expect(scope.setTag).toHaveBeenCalledTimes(1);
-    expect(scope.setTag).toHaveBeenCalledWith('ble_chosen_write_type', 'withResponse');
-  });
-
-  it('clears every BLE tag (sets undefined) when given null', () => {
-    const scope = makeScope();
-    applyBleDiagnosticsToScope(scope, null);
-    expect(scope.setTag).toHaveBeenCalledTimes(7);
-    for (const key of [
-      'ble_chosen_write_type',
-      'ble_supports_without_response',
-      'ble_char_properties',
-      'ble_max_with_response',
-      'ble_max_without_response',
-      'ble_connect_origin',
-      'ble_relight_suppressed',
-    ]) {
-      expect(scope.setTag).toHaveBeenCalledWith(key, undefined);
-    }
-  });
-
-  // #4499 — the zombie reconnect is not reproducible on demand, so these two
-  // tags are the only way to see the gate firing in the field.
-  it('tags how the connection came to be and whether the re-light was suppressed', () => {
-    const scope = makeScope();
-    applyBleDiagnosticsToScope(scope, { connectOrigin: 'restored', implicitRelightSuppressed: true });
-    expect(scope.setTag).toHaveBeenCalledWith('ble_connect_origin', 'restored');
-    expect(scope.setTag).toHaveBeenCalledWith('ble_relight_suppressed', 'true');
-  });
-
-  it('treats the empty connect origin the bridge sends for an unknown link as absent', () => {
-    const scope = makeScope();
-    applyBleDiagnosticsToScope(scope, { connectOrigin: '', implicitRelightSuppressed: false });
-    expect(scope.setTag).toHaveBeenCalledTimes(1);
-    expect(scope.setTag).toHaveBeenCalledWith('ble_relight_suppressed', 'false');
   });
 });
 

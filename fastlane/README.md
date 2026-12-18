@@ -22,9 +22,34 @@ cd fastlane && bundle exec fastlane ios next_build_number
 cd fastlane && bundle exec fastlane android next_version_code
 ```
 
-## Pending release — 2.8.3
+## Pending release — 2.9.0
 
-The next patch is **2.8.3**. `packages/mobile/app.config.ts` supplies the marketing
+The [2.9.0 store copy](https://github.com/boardsesh/boardsesh/pull/8834)
+covers [Instagram sharing](../docs/product/instagram-stories-sharing.md).
+Climbers can move a Board or Text sticker over their own beta video in Reels,
+share climbs, public playlists and public profiles to Stories and Reels, and
+share personal or crew results after a session plus monthly and yearly recaps.
+The seven Apple and six Play locales use the same three highlights.
+
+1. After merge, verify both selected binaries report **2.9.0** from
+   `packages/mobile/app.config.ts`. Record each build number or versionCode,
+   immutable build tag and source SHA from the upload receipt. Check the sticker
+   stays movable in Instagram on both platforms.
+2. Check the editable Apple version before refreshing its text. Run
+   `bundle exec fastlane ios metadata expected_version:2.9.0` from `fastlane/`
+   if needed and check for a skipped upload. Play reads the localized changelogs
+   during `android upload_beta`. The `android metadata` lane only edits listing text.
+3. Verify the [screenshots](#screenshots--ios-screenshots-android-screenshots)
+   and review [local custom product page videos](#local-custom-product-page-videos)
+   separately. Follow the [store release runbook](../docs/operations/mobile-store-release.md)
+   for the final audit. The release owner submits the iOS version in App Store Connect.
+
+## Archived release preparation — 2.8.3
+
+The build and upload instructions below record the 2.8.3 preparation.
+Use the 2.9.0 section above for the current release.
+
+The patch target was **2.8.3**. `packages/mobile/app.config.ts` supplies the marketing
 version for both stores; each selected binary must report 2.8.3. The stores
 accepted 2.8.2, recorded by `release/ios-v2.8.2-1f21bcc3e573` (source
 `9017dfe212da2a72eb56fb7b134179b5bf11aff7`) and
@@ -87,7 +112,7 @@ Record actual build identities and store readiness separately from this copy.
 ## Archived release preparation — 2.8.2
 
 The following records the 2.8.2 preparation. Its version-specific build and upload
-instructions are historical; use the 2.8.3 section above for the current patch.
+instructions are historical. Use the 2.9.0 section above for the current release.
 
 The next patch is **2.8.2**. `packages/mobile/app.config.ts` supplies the marketing
 version for both stores; each selected binary must report 2.8.2. Apple already
@@ -147,7 +172,7 @@ Record actual build identities and store readiness separately from this copy.
 ## Archived release preparation — 2.8.0
 
 The following records the 2.8.0 preparation. Its version-specific build and upload
-instructions are historical; use the 2.8.3 section above for the current patch.
+instructions are historical. Use the 2.9.0 section above for the current release.
 
 The next feature release is **2.8.0**, replacing the unreleased 2.7.1 target.
 `packages/mobile/app.config.ts` is the marketing-version source for both stores;
@@ -436,14 +461,21 @@ locale/device set in the canonical upload tree before publication. Explicit
 record/live captures are diagnostic; the iOS workflow requires replay for store
 upload and baseline publication.
 
-The `Mobile Screenshots (iOS)` manual workflow dispatch uploads only with
-`upload = true` and all 20 native shards successful for the complete App Store
-locale/device set. Failed captures still retain diagnostics and run image gates,
-but cannot prepare Apple credentials or upload. Capture-only defaults leave the
-store unchanged. Qualifying
-automatic release-train runs can also upload a complete verified set. The Android
-workflow is separate. See [mobile store release](../docs/operations/mobile-store-release.md)
-for the trigger and review sequence.
+For a manual refresh, dispatch **Mobile Screenshots (iOS)** on `main` at the
+release commit with `flow=app-store`, `gate=full`, `devices=common`,
+`fixtures=replay`, `cpp_target=none` and `upload=true`. Confirm the intended
+version is editable and inspect the contact sheets and upload result.
+
+- Leave `locales` empty for the 25 default capture jobs across five languages.
+- Run separately with `locales=zh-CN` and `publish_baseline=false` to replace
+  only the five Chinese device sets in Apple's `zh-Hans` localization.
+- Use `upload=false` for capture only. A failed capture blocks the upload.
+
+**Mobile Screenshots (Android)** retains the captured images as an artifact.
+For a Play refresh, `commit_to_main=true` on a manual run commits the PNGs
+and triggers **Mobile Store Metadata**. See the
+[listing runbook](../docs/operations/mobile-store-release.md#3-listing-material)
+for automatic captures and upload checks.
 
 ### Apple Header and Search Results
 
@@ -641,6 +673,45 @@ URLs and review states. [Apple's submission process](https://developer.apple.com
 
 Mocked automation tests run with `vp exec ruby fastlane/tests/custom_product_pages_test.rb`.
 Ruby and Bundler are supplied by the existing macOS/CI Fastlane toolchain.
+
+### Local custom product page videos
+
+For Apple Search Results videos, follow the [Mac setup and account requirements](../docs/marketing/showcase-video.md#prerequisites-macos-only).
+Run from the repository root with a screenshot dev client built from the release
+source. The recorder uses live accounts by default. Run crew recordings serially.
+Check the recording credentials and the [retained physical footage](../docs/marketing/live-activity-creative-captures.md#retain-and-reuse-physical-video)
+before starting Kilter or Tension. The commands below use the live demo accounts.
+
+For a partial rehearsal, `--backend local` uses seeded data. The default seed
+lacks a Spray wall, so the recorder skips the Spray shots in the Kilter and
+Spray videos. A complete local rehearsal needs a separate demo with a real
+wall photo, traced holds, climbs and local board snapshots. For the two-phone
+crew shot, verify the QR code and the joining climber's avatar on screen.
+If the recorder cannot measure a required control in the native menu, stop
+and check the capture flow. Keep layout checks enabled and seeded previews
+separate from store assets.
+
+```bash
+kind=kilter
+locale=en-US
+takes="$(vp exec tsx scripts/store-videos-gate.ts takes "$kind")"
+case "$kind" in kilter|tension) takes="$takes,crew" ;; esac
+vp run video:record -- --kind "$kind" --locale "$locale" --only "$takes" \
+  --app-path packages/mobile/.app-cache/Boardsesh.app
+case "$kind" in
+  kilter|tension)
+    vp exec tsx scripts/import-live-activity-footage.ts hydrate \
+      --target "$kind" --kind "$kind" --locale "$locale" ;;
+esac
+vp run video:render -- --target store-search --variant "$kind" --locale "$locale"
+```
+
+Repeat for `kilter`, `tension`, `moonboard` and `spray` in `en-US`, `es`, `fr`
+and `de`. Kilter and Tension require a [reviewed physical Live Activity ending](../docs/marketing/live-activity-creative-captures.md#retain-and-reuse-physical-video).
+Inspect `search-results.mp4`, its poster and provenance manifest under
+`.boardsesh/app-store-creatives/<kind>/<locale>/`. Rendering is local.
+The [creative asset runbook](../docs/marketing/app-store-creative-assets.md#localized-search-videos-and-asset-library-automation)
+covers the separate `ios creatives` upload, placement and Apple asset review.
 
 ## Auth
 
