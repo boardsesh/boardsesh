@@ -193,7 +193,6 @@ export function wideRowCapacityWidth(record: MeasuredRowWidth | null, layoutKey:
   return record.layoutKey === layoutKey ? record.widest : record.latest;
 }
 
-/** How the bar is drawn right now. */
 /** Everything in the row that is not the name or a slot: insets, the artwork and its gap, the label padding. */
 export function accessoryWidthBesideName(geometry: AccessoryPlatterGeometry, hasThumbnail: boolean): number {
   return (
@@ -205,6 +204,7 @@ export function accessoryWidthBesideName(geometry: AccessoryPlatterGeometry, has
 }
 
 export type MiniPlayerBarShape = {
+  host?: MiniPlayerHost;
   placement: 'regular' | 'inline';
   /** Regular capacity width, or a live measured width for rails/wide layouts. */
   rowWidth: number | null;
@@ -218,22 +218,13 @@ export type MiniPlayerBarShape = {
 const UNMEASURED_WIDE_SLOTS = 99;
 
 /**
- * How many 44pt controls the bar holds.
- *
- * - Inline (the tab bar minimized) holds one, as Music's MiniPlayer drops its
- *   controls there (WWDC25 "Build a UIKit app with the new design").
- * - An iPhone holds as many as fit beside a 140pt name, three at most, Board
- *   light and Log included: three at 360pt, two at 333pt, one on the Duo's
- *   closed display and a 320pt Display Zoom iPhone.
- * - iPad and the open Duo hold as many as fit beside a 160pt name, which is
- *   every button the climber has on. The slots sit at one even pitch, as on
- *   Music's bar (#7048).
- * - Before the first layout the row guesses the answer most bars measure (three
- *   on an iPhone, everything when wide), so the common bar never redraws on its
- *   first measurement: UIKit snapshots the platter, and a redraw then is the
- *   doubled-text case.
+ * The minimized bar holds one control. Phones allow up to three beside a
+ * 140pt name. Wide bars reserve 160pt for the name (#7048), except that
+ * the native menu can use the phone minimum beside Board light and Log.
+ * Before layout, guess the usual count to avoid doubled text when UIKit
+ * snapshots the platter during a redraw.
  */
-export function miniPlayerSlotCount({ placement, rowWidth, widthBesideName, wide }: MiniPlayerBarShape): number {
+export function miniPlayerSlotCount({ placement, rowWidth, widthBesideName, wide, host }: MiniPlayerBarShape): number {
   if (placement === 'inline') {
     return 1;
   }
@@ -242,6 +233,11 @@ export function miniPlayerSlotCount({ placement, rowWidth, widthBesideName, wide
   }
   const nameFloor = wide ? ACCESSORY_MIN_NAME_WIDTH : PHONE_ACCESSORY_MIN_NAME_WIDTH;
   const fit = Math.max(1, Math.floor((rowWidth - widthBesideName - nameFloor) / ACCESSORY_SLOT_WIDTH));
+  // A 375pt iPad window can measure 375pt on mount but only 355pt after resizing.
+  const nameWithMenu = rowWidth - widthBesideName - 3 * ACCESSORY_SLOT_WIDTH;
+  if (wide && host === 'nativeAccessory' && fit === 2 && nameWithMenu >= PHONE_ACCESSORY_MIN_NAME_WIDTH) {
+    return 3;
+  }
   return wide ? fit : Math.min(PHONE_MINI_PLAYER_MAX_SLOTS, fit);
 }
 
