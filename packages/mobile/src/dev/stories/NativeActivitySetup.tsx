@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { liveActivityNative, type LiveActivityQueueItem } from '../../../modules/live-activity/src';
-import { STORY_BOARDS } from '../fixtures/boards';
+import { nativeActivityFixture } from '../fixtures/native-activity';
 import { parseSetIds } from '../../lib/board-presence/parse-set-ids';
 
 /** Initializes actual ActivityKit UI for native-system captures, outside the application providers. */
@@ -41,10 +41,7 @@ export default function NativeActivitySetup() {
       if (!server || !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(server)) {
         throw new Error('Native captures require the local read-only replay server');
       }
-      const fixture = STORY_BOARDS[boardId as keyof typeof STORY_BOARDS];
-      if (!fixture?.climbs.length) {
-        throw new Error(`Missing native board fixture ${boardId}`);
-      }
+      const fixture = nativeActivityFixture(boardId);
       const { ensureBackgroundsCached } = await import('../../lib/background-image-cache');
       const backgrounds = await ensureBackgroundsCached({
         boardName: fixture.board.boardName,
@@ -81,7 +78,7 @@ export default function NativeActivitySetup() {
         widgetNavigationAllowed: false,
         isPartySession: false,
         boardConnection: 'disconnected',
-        renderMode: 'classic',
+        renderMode: fixture.renderMode,
         boardBackgroundPaths: backgrounds.paths,
       });
       if (cancelled) {
@@ -103,11 +100,11 @@ export default function NativeActivitySetup() {
         widgetNavigationAllowed: false,
         isPartySession: false,
         boardConnection: 'disconnected',
-        renderMode: 'classic',
+        renderMode: fixture.renderMode,
       });
       if (!cancelled) {
         setStatus(current.climbName);
-        console.log(`[stories] native started ${boardId} ${current.climbUuid}-classic.webp`);
+        console.log(`[stories] native started ${boardId} ${current.climbUuid}-${fixture.renderMode}.webp`);
       }
     };
     lifecycleRef.current = lifecycleRef.current.then(prepare).catch((error: unknown) => {

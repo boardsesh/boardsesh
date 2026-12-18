@@ -2,8 +2,14 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { assertCppStoryCapture, createCppStoryCapture } from '../lib/cpp-story-provenance';
-import { CPP_TARGETS, readCppPage } from '../lib/screenshot-cpp';
+import {
+  assertCppStoryCapture,
+  cppStorySourceSha256,
+  createCppStoryCapture,
+  isCppStorySource,
+  resolveCppFrameInput,
+} from '../lib/cpp-story-provenance';
+import { CPP_TARGETS, cppCaptureNames, readCppPage } from '../lib/screenshot-cpp';
 import { cppStoryCaptures } from '../lib/mobile-visual-stories';
 const roots: string[] = [];
 afterEach(() => {
@@ -23,6 +29,66 @@ function setup(target: (typeof CPP_TARGETS)[number], device = 'iphone-16-pro-max
   };
 }
 describe('explicit CPP story provenance', () => {
+  it('includes the replay pin used by the native Island but excludes generated output', () => {
+    expect(isCppStorySource(readCppPage('moonboard').fixtureReference!)).toBe(true);
+    expect(isCppStorySource('app-stores/apple/cpp/moonboard/metadata/en-US/presentation.json')).toBe(false);
+  });
+
+  it.each(CPP_TARGETS)(
+    'frames %s with the exact phone and iPad story inventory',
+    (target) => {
+      const sourceSha256 = cppStorySourceSha256();
+      for (const device of ['iphone-16-pro', 'ipad-pro-11-inch-m5']) {
+        const { root, capture } = setup(target, device);
+        const page = readCppPage(target);
+        const recipes = page.recipes[device.startsWith('ipad-') ? 'ipad' : 'phone'];
+        const names = [...new Set(recipes.flatMap((recipe) => recipe.sources))];
+        const proof = { ...capture, sourceSha256 };
+        writeFileSync(join(root, 'cpp-capture.json'), JSON.stringify(proof));
+        expect(resolveCppFrameInput(root, names, proof)).toEqual({ recipes, provenance: { storyCapture: proof } });
+        expect(recipes).toHaveLength(9);
+      }
+    },
+    30_000,
+  );
+
+  it('rejects missing, extra and duplicate PNGs without relaxing the recorded inventory', () => {
+    const { root, capture } = setup('kilter', 'iphone-16-pro');
+    const proof = { ...capture, sourceSha256: cppStorySourceSha256() };
+    const path = join(root, 'cpp-capture.json');
+    const names = capture.captures.map(({ name }) => name + '.png');
+    expect(names).not.toContain('04-led.png');
+    writeFileSync(path, JSON.stringify(proof));
+    for (const invalid of [names.slice(1), [...names, '04-led.png'], [...names, names[0]]]) {
+      expect(() => resolveCppFrameInput(root, invalid, proof)).toThrow('Incomplete CPP story capture');
+    }
+    const recording = { target: 'kilter', fixtureSha256: 'a'.repeat(64), verified: true };
+    writeFileSync(path, JSON.stringify(recording));
+    expect(() => resolveCppFrameInput(root, names, proof)).toThrow('Incomplete CPP capture');
+    const recorded = cppCaptureNames(readCppPage('kilter'), capture.device);
+    expect(resolveCppFrameInput(root, recorded, proof).provenance).toEqual({ fixtureSha256: recording.fixtureSha256 });
+  }, 30_000);
+
+  it('frames initial recordings without a pin and rejects ambiguous replay evidence', () => {
+    const { root, expected } = setup('kilter');
+    const path = join(root, 'cpp-capture.json');
+    const names = cppCaptureNames(readCppPage('kilter'), expected.device);
+    const initial = { target: 'kilter', verified: false };
+    writeFileSync(path, JSON.stringify(initial));
+    expect(resolveCppFrameInput(root, names, expected).provenance.fixtureSha256).toBeUndefined();
+    const pin = { fixtureSha256: 'a'.repeat(64) };
+    for (const invalid of [
+      { ...initial, ...pin },
+      { ...initial, verified: true },
+      { ...initial, ...pin, verified: true, kind: 'unknown' },
+      { ...initial, verified: true, fixtureSha256: 'bad' },
+      { target: 'kilter', ...pin },
+    ]) {
+      writeFileSync(path, JSON.stringify(invalid));
+      expect(() => resolveCppFrameInput(root, names, expected)).toThrow(/CPP/);
+    }
+  });
+
   it.each(CPP_TARGETS)('accepts complete %s scene pixels for phone and iPad', (target) => {
     for (const device of ['iphone-16-pro-max', 'ipad-pro-13-inch-m5']) {
       const { root, expected, capture } = setup(target, device);

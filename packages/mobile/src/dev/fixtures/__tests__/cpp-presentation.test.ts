@@ -7,7 +7,9 @@ import { cppWorkoutView, createCppStoryPresentation } from '../cpp-presentation'
 import { buildStoryAscents } from '../ascents';
 import { STORY_BOARDS } from '../boards';
 import { getBoulderGradesForBoard } from '@boardsesh/board-constants/boulder-grade-mapping';
+import { HOLD_STATE_MAP } from '@boardsesh/board-constants/hold-states';
 import { buildStoryWorkout } from '../workout';
+import { STORY_CLIMBS } from '../climbs';
 
 describe('CPP scene board identity', () => {
   it.each([
@@ -23,13 +25,14 @@ describe('CPP scene board identity', () => {
     '%s keeps its primary geometry in every scene',
     (target) => {
       const primary = STORY_BOARDS[CPP_STORY_TARGETS[target].boardId];
+      const samples = target === 'kilter' ? [...primary.climbs, ...STORY_CLIMBS] : primary.climbs;
       for (const scene of CPP_STORY_SCENES[target]) {
         const presentation = createCppStoryPresentation(target, scene);
         expect(presentation.board).toBe(primary.board);
         expect(presentation.spray).toBe(primary.spray);
         expect(presentation.climbs.length).toBeGreaterThan(0);
         for (const climb of presentation.climbs) {
-          expect(primary.climbs).toContain(climb);
+          expect(samples).toContain(climb);
         }
         for (const ascent of buildStoryAscents(presentation)) {
           expect(ascent.boardType).toBe(primary.board.boardName);
@@ -42,6 +45,31 @@ describe('CPP scene board identity', () => {
       }
     },
   );
+  it('keeps the current Kilter climb and two distinct 12×12 problems in every CPP scene', () => {
+    const primary = STORY_BOARDS['kilter-original-12x12'];
+    const { board } = primary;
+    const geometry = getBoardRenderData({ ...board, setIds: board.setIds.split(',').map(Number) });
+    const holds = new Set(geometry?.holdsData.map((hold) => hold.id));
+    expect(primary.climbs).toHaveLength(1);
+    for (const scene of CPP_STORY_SCENES.kilter) {
+      const { climbs } = createCppStoryPresentation('kilter', scene);
+      expect(climbs[0]).toBe(primary.climbs[0]);
+      expect(climbs.map((climb) => climb.uuid)).toEqual([
+        primary.climbs[0].uuid,
+        '087E758319804A8181F6E540139D8829',
+        '9E55C65719C2453F94508D7F7567E403',
+      ]);
+      for (const climb of climbs) {
+        expect(climb).toMatchObject({ boardType: 'kilter', layoutId: board.layoutId, angle: board.angle });
+        const markers = [...climb.frames.matchAll(/p(\d+)r(\d+)/g)];
+        expect(markers.length).toBeGreaterThan(0);
+        for (const [, placement, role] of markers) {
+          expect(holds.has(Number(placement)), climb.name).toBe(true);
+          expect(HOLD_STATE_MAP.kilter[Number(role)], climb.name).toBeDefined();
+        }
+      }
+    }
+  });
   it('shows MoonBoard attempts without silently applying that state to other targets', () => {
     expect(
       buildStoryAscents(createCppStoryPresentation('moonboard', 'logbook')).every(

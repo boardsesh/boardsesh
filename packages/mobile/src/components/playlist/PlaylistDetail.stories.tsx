@@ -5,7 +5,12 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import type { DiscoverablePlaylist, Playlist } from '@boardsesh/graphql/operations/playlists';
 import { useTranslation } from 'react-i18next';
 import { STORY_BOARDS } from '../../dev/fixtures/boards';
-import { StoryBoardFixtureContext, type StoryBoardPresentation } from '../../dev/stories/story-board-fixture';
+import { sprayProjectsPlaylist } from '../../dev/fixtures/cpp-playlist';
+import {
+  StoryBoardFixtureContext,
+  useStoryBoardFixture,
+  type StoryBoardPresentation,
+} from '../../dev/stories/story-board-fixture';
 import { StoryClimbArtObserverProvider, StoryClimbRow } from '../../dev/stories/StoryClimbRow';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useVisibleArtReadiness } from '../../dev/stories/use-visible-art-readiness';
@@ -371,6 +376,12 @@ function PlaylistStory({
     </StoryBoardFixtureContext.Provider>
   );
 }
+export function SprayProjectsStory(controls: StoryRenderControls) {
+  const presentation = useStoryBoardFixture();
+  const playlist = useMemo(() => sprayProjectsPlaylist(presentation), [presentation]);
+  return <PlaylistStory {...controls} {...playlist} />;
+}
+
 const stories: StoryModule = {
   title: 'Discover / Playlist',
   stories: {

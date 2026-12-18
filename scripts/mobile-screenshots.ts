@@ -4918,7 +4918,7 @@ function prepareNativeActivityCapture(
     [{ path: METRO_LOG_PATH, offset }, ...nativeBoundary],
     30,
   );
-  const filename = line?.match(/\[stories\] native started [a-z0-9-]+ ([A-Za-z0-9-]+-classic\.webp)/)?.[1];
+  const filename = line?.match(/\[stories\] native started [a-z0-9-]+ ([A-Za-z0-9-]+-(?:classic|aura)\.webp)/)?.[1];
   if (!filename) {
     throw new Error(line ?? 'Native activity did not initialize');
   }

@@ -1,4 +1,4 @@
-import { assertCppStoryCapture, cppStorySourceSha256, type CppStoryCapture } from './lib/cpp-story-provenance';
+import { resolveCppFrameInput } from './lib/cpp-story-provenance';
 /// <reference types="node" />
 
 import {
@@ -40,7 +40,7 @@ import {
   type ScreenshotLayout,
 } from './lib/screenshot-presentation';
 
-import { readCppPage, resolveCppRecipes, isCppTarget, CPP_MANIFEST_PATH, type CppTarget } from './lib/screenshot-cpp';
+import { isCppTarget, CPP_MANIFEST_PATH, type CppTarget } from './lib/screenshot-cpp';
 
 type MaterialSurface = Record<keyof (typeof materialSurfaces)['dark'], string>;
 
@@ -844,9 +844,10 @@ export async function frameDirectory(options: FrameDirectoryOptions): Promise<st
   if (options.cpp && options.platform !== 'ios') {
     throw new Error('CPP framing requires iOS');
   }
-  const recipes = options.cpp
-    ? resolveCppRecipes(readCppPage(options.cpp), options.device, names)
-    : resolveScreenshotRecipes(options.platform, options.device, names, options.locale);
+  const cpp = options.cpp
+    ? resolveCppFrameInput(input, names, { target: options.cpp, locale: options.locale, device: options.device })
+    : undefined;
+  const recipes = cpp?.recipes ?? resolveScreenshotRecipes(options.platform, options.device, names, options.locale);
   const outputNames = recipes.map((recipe) => recipe.output);
   const captures = names.map((name) => ({ name, buffer: readFileSync(join(input, name)) }));
   const offenders =
@@ -860,24 +861,6 @@ export async function frameDirectory(options: FrameDirectoryOptions): Promise<st
     throw new Error(offenders.map(({ file, reason }) => `${file}: ${reason}`).join('\n'));
   }
   const catalog = readCaptionCatalog(options.locale);
-  const cppCapture = options.cpp
-    ? (JSON.parse(readFileSync(join(input, 'cpp-capture.json'), 'utf8')) as {
-        kind?: string;
-        target?: string;
-        fixtureSha256?: string;
-        verified?: boolean;
-      })
-    : undefined;
-  if (options.cpp && cppCapture?.target !== options.cpp) {
-    throw new Error('CPP raw captures lack target and fixture provenance');
-  }
-  if (options.cpp && cppCapture?.kind === 'view-stories') {
-    assertCppStoryCapture(
-      cppCapture,
-      { target: options.cpp, locale: options.locale, device: options.device, sourceSha256: cppStorySourceSha256() },
-      input,
-    );
-  }
   const capturesByName = new Map(captures.map((capture) => [capture.name, capture.buffer]));
   mkdirSync(dirname(output), { recursive: true });
   const staging = mkdtempSync(join(dirname(output), '.framing-'));
@@ -885,14 +868,12 @@ export async function frameDirectory(options: FrameDirectoryOptions): Promise<st
     version: PRESENTATION_VERSION,
     locale: options.locale,
     files: {},
-    ...(options.cpp
+    ...(options.cpp && cpp
       ? {
           cpp: {
             target: options.cpp,
             manifestSha256: sha256Screenshot(readFileSync(CPP_MANIFEST_PATH)),
-            ...(cppCapture?.kind === 'view-stories'
-              ? { storyCapture: cppCapture as CppStoryCapture }
-              : { fixtureSha256: cppCapture?.fixtureSha256 }),
+            ...cpp.provenance,
           },
         }
       : {}),

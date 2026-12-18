@@ -9,6 +9,18 @@ Caption copy lives in `app-stores/presentation/{en-US,es,fr,de}.json`.
 
 ## The nine-image story
 
+The framer reads `cpp-capture.json` before choosing the required inputs.
+View stories require the exact PNGs referenced by that page's phone or iPad
+recipes. The framer verifies scene IDs, source revision and every PNG hash.
+Physical Live Activity cards use their own verified captures. Recorded
+replays still require the full recording inventory, including unused scenes
+such as `04-led.png` on Kilter.
+
+MoonBoard's iPhone Dynamic Island uses the two Aura thumbnails in the pinned
+MoonBoard replay. When changing that pin, check the climb IDs, frames and
+render mode in `packages/mobile/src/dev/fixtures/native-activity.ts`. A pin
+change invalidates the story source hash, so capture the images again.
+
 Every CPP opens with two real board trios, in this order:
 
 1. **Supports Kilter**, **Supports Tension**, **Supports MoonBoard**, or
@@ -29,8 +41,9 @@ The remaining seven feature screenshots retain their existing relative order,
 native source captures, and style. They cover discovery/filtering, logbook,
 queue, workout, wall status and Dynamic Island (iPad kiosk), or spray setting,
 projects and hold review. The standalone **See your next move** image is absent.
-All nine outputs and promotional text are localized. The complete raw capture
-contract remains 13 scenes even when a presentation omits a source.
+All nine outputs and promotional text are localized. The 13-scene inventory
+applies to recorded replays. A first recording can be framed for inspection
+without a fixture pin, but only a verified replay can publish that recording.
 
 The owner confirmed that Kilter account linking is permanently enabled. Legacy
 Aurora export import also remains available. Tension import is available without

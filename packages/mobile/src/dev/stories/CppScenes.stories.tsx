@@ -10,7 +10,7 @@ import workout from '../../components/session-screen/pre-session/WorkoutGenerato
 import status from '../../components/board-presence/WallStatus.stories';
 import kiosk from '../../components/board-presence/wall-kiosk/WallKiosk.stories';
 import setting from '../../components/outline-editor/SprayEditor.stories';
-import playlist from '../../components/playlist/PlaylistDetail.stories';
+import playlist, { SprayProjectsStory } from '../../components/playlist/PlaylistDetail.stories';
 import pickers from '../../components/climbs/ClimbPickers.stories';
 
 function CppWorkout(controls: StoryRenderControls) {
@@ -26,7 +26,7 @@ const scenes: Record<string, ComponentStory> = {
   status: status.stories.connected,
   kiosk: kiosk.stories.live,
   setting: setting.stories.setting,
-  playlist: playlist.stories.populated,
+  playlist: { ...playlist.stories.populated, render: (controls) => <SprayProjectsStory {...controls} /> },
   holds: pickers.stories.holds,
 };
 export default {
