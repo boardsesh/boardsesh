@@ -31,6 +31,7 @@ function makeInput(overrides: Partial<ClimbFilterFormInput> = {}): ClimbFilterFo
     },
     recent: { items: [], currentId: undefined, onSelect: vi.fn() },
     grade: { rail: null, height: 52 },
+    rules: null,
     accuracy: { options: [{ key: 'off', label: 'Off' }], onSelect: vi.fn() },
     progress: {
       labels: { all: 'All', sent: 'Sent', projects: 'Projects' } as unknown as Record<never, string>,

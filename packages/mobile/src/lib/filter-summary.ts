@@ -63,6 +63,7 @@ export function getFilterSummary(
       onlyTallClimbs: filters.onlyTallClimbs,
       onlyWideClimbs: filters.onlyWideClimbs,
       onlyWithBetaVideos: filters.onlyWithBetaVideos,
+      climbRules: filters.climbRules,
       includeOtherAngles: filters.includeOtherAngles,
       status: filters.status,
       hideAttempted: filters.hideAttempted,

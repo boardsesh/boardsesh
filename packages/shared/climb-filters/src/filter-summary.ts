@@ -1,6 +1,7 @@
 import type { Grade } from '@boardsesh/shared-schema';
 import { getGradeName } from './grade-lookup';
 import { flagsToProgress, type ProgressFilter } from './progress-filter';
+import { selectedClimbRules } from './climb-rule-filter';
 
 export type FilterSummaryLabels = {
   gradeRange: (min: string, max: string) => string;
@@ -17,6 +18,8 @@ export type FilterSummaryLabels = {
   tallOnly?: () => string;
   wideOnly?: () => string;
   betaOnly?: () => string;
+  // The selected climb rules (already in display order and known), e.g. "Footless".
+  climbRules?: (rules: string[]) => string;
   otherAngles?: () => string;
   status?: (kind: 'drafts' | 'established' | 'projects') => string;
   hideAttempted?: () => string;
@@ -49,6 +52,7 @@ export type BaseFilters = {
   onlyTallClimbs?: boolean;
   onlyWideClimbs?: boolean;
   onlyWithBetaVideos?: boolean;
+  climbRules?: readonly string[];
   includeOtherAngles?: boolean;
   status?: 'any' | 'drafts' | 'established' | 'projects';
   hideAttempted?: boolean;
@@ -133,6 +137,11 @@ export function getBaseFilterParts(
 
   if (filters.onlyWithBetaVideos && labels.betaOnly) {
     parts.push(labels.betaOnly());
+  }
+
+  const climbRules = selectedClimbRules(filters);
+  if (climbRules.length > 0 && labels.climbRules) {
+    parts.push(labels.climbRules(climbRules));
   }
 
   if (filters.includeOtherAngles && labels.otherAngles) {

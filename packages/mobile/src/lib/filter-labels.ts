@@ -3,6 +3,7 @@
 // the active-filter token chips never word a filter differently.
 
 import type { TFunction } from 'i18next';
+import { CLIMB_CHARACTERISTICS } from '@boardsesh/shared-schema';
 import {
   gradeAccuracyBucket,
   type FilterSummaryLabels,
@@ -42,6 +43,27 @@ export function progressFilterLabel(value: ProgressFilter, t: TFunction<'climbs'
   }
 }
 
+/**
+ * Label for a climb rule in the Rules filter (#5533), by its token. Spelled out
+ * ("No kickboard"), not the row badge's "No KB", because a filter chip has room
+ * and a climber picking a rule should not have to decode it. Literal `t` keys
+ * for the i18n linter; an unknown token reads as itself.
+ */
+export function climbRuleFilterLabel(rule: string, t: TFunction<'climbs'>): string {
+  switch (rule) {
+    case CLIMB_CHARACTERISTICS.METHOD_FOOTLESS:
+      return t('mobile.filter.rules.footless');
+    case CLIMB_CHARACTERISTICS.METHOD_FOOTLESS_KICKBOARD:
+      return t('mobile.filter.rules.footlessKickboard');
+    case CLIMB_CHARACTERISTICS.NO_KICKBOARD:
+      return t('mobile.filter.rules.noKickboard');
+    case CLIMB_CHARACTERISTICS.NO_MATCH:
+      return t('mobile.filter.rules.noMatch');
+    default:
+      return rule;
+  }
+}
+
 export function buildFilterLabels(t: TFunction<'climbs'>): ClimbFilterLabels {
   return {
     // Both ends reading the same is one grade, not a range: a rail chip can
@@ -69,6 +91,8 @@ export function buildFilterLabels(t: TFunction<'climbs'>): ClimbFilterLabels {
     tallOnly: () => t('mobile.filter.tallClimbs'),
     wideOnly: () => t('mobile.filter.wideClimbs'),
     betaOnly: () => t('mobile.filter.betaVideosShort'),
+    // One part for the whole "match any" selection: "Footless, Campus".
+    climbRules: (rules) => rules.map((rule) => climbRuleFilterLabel(rule, t)).join(', '),
     // Already short, so the switch row and the summary / token share one label.
     otherAngles: () => t('mobile.filter.otherAngles'),
     // The community `projects` status now reads as "Unrepeated" (matching the

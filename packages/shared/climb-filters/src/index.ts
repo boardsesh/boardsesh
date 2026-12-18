@@ -12,3 +12,4 @@ export * from './climb-name-pattern';
 export * from './playlist-view';
 export * from './climb-type-filter';
 export * from './sort-patches';
+export * from './climb-rule-filter';

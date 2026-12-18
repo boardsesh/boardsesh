@@ -1,18 +1,20 @@
 // Climb and Hold types
 import type { MoonBoardHoldsInput } from './new-climb-feed';
 import type { RenderBoardConfig } from './activity-feed';
+import type { HoldsFilter, ZoneBoxInput, ZoneMatchMode } from './climb-search-filters';
+
+export type {
+  HoldFilterEntry,
+  HoldFilterMode,
+  HoldFilterType,
+  HoldsFilter,
+  ZoneBoxInput,
+  ZoneMatchMode,
+} from './climb-search-filters';
 
 export type HoldState = 'OFF' | 'STARTING' | 'FINISH' | 'HAND' | 'FOOT' | 'ANY' | 'NOT' | 'AUX';
 export type LitupHold = { state: HoldState; color: string; displayColor: string };
 export type LitUpHoldsMap = Record<number, LitupHold>;
-
-// Search filter shape: each hold can carry a partial map of type→mode filters,
-// e.g. { STARTING: 'include', FOOT: 'exclude' }. ANY means "hold present in any
-// state". A hold with an empty entry should be removed from the filter.
-export type HoldFilterType = 'STARTING' | 'HAND' | 'FINISH' | 'FOOT' | 'ANY';
-export type HoldFilterMode = 'include' | 'exclude';
-export type HoldFilterEntry = Partial<Record<HoldFilterType, HoldFilterMode>>;
-export type HoldsFilter = Record<string, HoldFilterEntry>;
 
 export type Climb = {
   uuid: string;
@@ -172,20 +174,6 @@ export type ClimbInput = {
   revisionNumber?: number | null;
 };
 
-/**
- * Bounding box on the board grid (same coordinate space as board_holes.x/y
- * and board_climbs edge columns). Used to filter search results to climbs
- * whose entire bounding box sits inside the zone.
- */
-export type ZoneBoxInput = {
-  edgeLeft: number;
-  edgeRight: number;
-  edgeBottom: number;
-  edgeTop: number;
-};
-
-export type ZoneMatchMode = 'allHolds' | 'anyHold';
-
 export type ClimbSearchInput = {
   boardName: string;
   layoutId: number;
@@ -216,6 +204,9 @@ export type ClimbSearchInput = {
   onlyTallClimbs?: boolean;
   onlyWideClimbs?: boolean;
   onlyWithBetaVideos?: boolean;
+  // Climb rules: keep climbs carrying ANY of these characteristic tokens
+  // (`CLIMB_RULE_FILTER_TOKENS` in ../characteristics). Absent or empty = no filter.
+  characteristicsAny?: string[];
   // Hold filters: per-hold partial type→mode map (see HoldFilterEntry).
   holdsFilter?: HoldsFilter;
   // Personal progress filters

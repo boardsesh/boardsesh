@@ -1,15 +1,16 @@
 import { getLocalUserId, type OfflineDatabase } from '@boardsesh/offline-sync';
-import type { BoardName, Climb, ClimbSearchInput } from '@boardsesh/shared-schema';
+import type { Climb, ClimbSearchInput } from '@boardsesh/shared-schema';
 import { resolveClimbNoMatch } from '@boardsesh/shared-schema';
 import { getBoardCapabilities, isSizeScopedBoard, supportsLayerOverlapFiltering } from '@boardsesh/board-config';
 import { MAX_OCCUPIED_PLACEMENTS } from '@boardsesh/board-layers';
-import { getTallWideScope } from '@boardsesh/board-constants';
 import { BOULDER_GRADES } from '@boardsesh/board-constants/boulder-grade-mapping';
 import { climbNameLikePattern } from '@boardsesh/climb-filters';
 import { getGradeLabel, getClimbStars } from '../../lib/grade-label';
 import { followedAuthorsLocalCondition } from './followed-authors-local';
 import { tickOnCurrentHoldsLocalSql } from './climb-revisions-local';
 import { gradeValueSql, moonboardEstimateSortSql } from './grade-sql-local';
+import { pushSizeGridFiltersLocal } from './size-grid-filter-local';
+import { pushClimbRuleFilterLocal } from './climb-rule-filter-local';
 
 /**
  * On-device climb search over local SQLite (board_climbs ⋈ board_climb_stats),
@@ -644,37 +645,10 @@ export function buildJoinAndWhere(
     );
   }
 
-  // Tall / Wide (size-grid) filters over the synced compatible_size_ids —
-  // mirrors the server (create-climb-filters.ts) so an online and offline search
-  // return the same rows. getTallWideScope fails closed (empty sets) when the
-  // active size is the shortest/narrowest in its axis or the board has no grid,
-  // so the filter then matches nothing (`0 = 1`), exactly like the server's
-  // `false`. The `IS NOT NULL` guard matches the server's `NOT (NULL && …)` NULL
-  // handling (a null array is not tall/wide) — json_each(NULL) would otherwise
-  // yield an empty set that a bare NOT EXISTS reads as a match.
-  if (input.onlyTallClimbs || input.onlyWideClimbs) {
-    const { narrowerSizeIds, shorterSizeIds, hasNarrower, hasShorter } = getTallWideScope(
-      boardType as BoardName,
-      input.layoutId,
-      input.sizeId,
-    );
-    const pushSizeGridFilter = (enabled: boolean | null | undefined, hasSmaller: boolean, smallerSizeIds: number[]) => {
-      if (!enabled) {
-        return;
-      }
-      if (!hasSmaller) {
-        push('0 = 1');
-        return;
-      }
-      const placeholders = smallerSizeIds.map(() => '?').join(', ');
-      push(
-        `c.compatible_size_ids IS NOT NULL AND NOT EXISTS (SELECT 1 FROM json_each(c.compatible_size_ids) WHERE value IN (${placeholders}))`,
-        ...smallerSizeIds,
-      );
-    };
-    pushSizeGridFilter(input.onlyTallClimbs, hasShorter, shorterSizeIds);
-    pushSizeGridFilter(input.onlyWideClimbs, hasNarrower, narrowerSizeIds);
-  }
+  // Tall / Wide over the synced compatible_size_ids, then the climb rules over the
+  // synced characteristics; each mirrors the server (see the two modules).
+  pushSizeGridFiltersLocal(input, boardType, push);
+  pushClimbRuleFilterLocal(input, boardType, push);
 
   // Personal progress against local ticks (device is single-user).
   const currentHoldsOnly = context === 'catalogue';

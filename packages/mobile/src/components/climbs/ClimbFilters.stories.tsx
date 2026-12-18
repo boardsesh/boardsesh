@@ -27,6 +27,7 @@ import {
   type ClimbBoardFilterState,
 } from '@boardsesh/climb-filters';
 import { buildClimbFilterFormModel, type ClimbFilterFormInput } from '../filter-sheet/climb-filter-form-model';
+import { buildClimbRuleFilterControl } from '../filter-sheet/climb-rule-filter-control';
 import { ClimbFilterForm } from '../ClimbFilterForm';
 import { ClimbFilterSurface } from '../ClimbFilterSurface';
 import type { ClimbFilterSurfaceHandle } from '../ClimbFilterSurface.types';
@@ -86,7 +87,15 @@ function FiltersStory({ onReady, onError }: { onReady: () => void; onError: (err
     onChange: (bound: { minGradeId?: number; maxGradeId?: number }) =>
       setFiltersPatch({ minGrade: bound.minGradeId, maxGrade: bound.maxGradeId }),
   };
+  const ruleFilter = buildClimbRuleFilterControl({
+    show: true,
+    boardName: STORY_BOARD.boardName,
+    climbRules: filters.climbRules,
+    t,
+    updateFilters: (update) => setFiltersPatch(update(filters)),
+  });
   const input: ClimbFilterFormInput = {
+    rules: ruleFilter,
     t,
     filters,
     isAuthenticated: true,
@@ -315,6 +324,7 @@ function FiltersStory({ onReady, onError }: { onReady: () => void; onError: (err
               handleReshuffle={noop}
               sortOrderOptions={input.sort.orderOptions ?? []}
               handleSortOrderChange={(order) => setFiltersPatch({ sortOrder: order === 'asc' ? 'asc' : 'desc' })}
+              ruleFilter={ruleFilter}
             />
           )}
         </ModalSheet>

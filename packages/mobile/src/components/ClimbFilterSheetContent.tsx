@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '../providers/theme-provider';
 import type { Grade } from '@boardsesh/shared-schema';
 import {
-  SORT_OPTIONS,
   PROGRESS_FILTER_VALUES,
   flagsToProgress,
   type SortOption,
@@ -36,7 +35,9 @@ import { StarRating } from './StarRating';
 import { SwitchRow } from './SwitchRow';
 import { benchmarkFilterLabel, isVerifiedBoard } from '../lib/benchmark-term';
 import { FilterTappableRow } from './filter-sheet/FilterTappableRow';
-import { Button } from './Button';
+import { FilterRulesSection } from './filter-sheet/FilterRulesSection';
+import { FilterSortSection } from './filter-sheet/FilterSortSection';
+import type { ClimbRuleFilterControl } from './filter-sheet/climb-rule-filter-control';
 export type ClimbFilterSheetContentProps = {
   subRoute: Pick<ComponentProps<typeof BottomSheetScrollView>, 'onScroll' | 'onContentSizeChange'> & {
     scrollRef?: Ref<ComponentRef<typeof BottomSheetScrollView>>;
@@ -119,6 +120,8 @@ export type ClimbFilterSheetContentProps = {
   handleReshuffle: () => void;
   sortOrderOptions: { key: string; label: string }[];
   handleSortOrderChange: (sortOrder: string) => void;
+  /** The Rules section (footless, no matching...); null hides it. */
+  ruleFilter: ClimbRuleFilterControl | null;
 };
 const POPULARITY_BUCKETS: readonly (number | undefined)[] = [undefined, 2, 10, 100, 1000];
 export function ClimbFilterSheetContent({
@@ -183,77 +186,11 @@ export function ClimbFilterSheetContent({
   handleReshuffle,
   sortOrderOptions,
   handleSortOrderChange,
+  ruleFilter,
 }: ClimbFilterSheetContentProps) {
   const { t } = useTranslation('climbs');
   const { systemColors } = useTheme();
   const trackColor = systemColors.fill;
-  const renderSortDetail = (control: FilterSortControl) => {
-    if (control.showReshuffle) {
-      return (
-        <>
-          <View style={filterSheetStyles.subsectionGap} />
-          <Button
-            title={t('mobile.filter.sort.reshuffle')}
-            onPress={control.onReshuffle}
-            variant="tonal"
-            size="medium"
-            icon="shuffle"
-          />
-        </>
-      );
-    } else {
-      if (control.orderOptions) {
-        return (
-          <>
-            <View style={filterSheetStyles.subsectionGap} />
-            <FilterLabelRow label={t('mobile.filter.sortOrderLabel')} />
-            <View style={filterSheetStyles.controlGap} />
-            <SegmentedControl
-              options={control.orderOptions}
-              selectedKey={control.order}
-              onSelect={control.onOrderChange}
-              accessibilityLabel={t('mobile.filter.sortOrderLabel')}
-            />
-          </>
-        );
-      } else {
-        return null;
-      }
-    }
-  };
-  const renderSortOrderControls = () => {
-    if (sortControl) {
-      return null;
-    }
-    if (selectedFilters.sortBy === 'random') {
-      return (
-        <>
-          <View style={filterSheetStyles.subsectionGap} />
-          <Button
-            title={t('mobile.filter.sort.reshuffle')}
-            onPress={handleReshuffle}
-            variant="tonal"
-            size="medium"
-            icon="shuffle"
-          />
-        </>
-      );
-    }
-    return (
-      <>
-        <View style={filterSheetStyles.subsectionGap} />
-        <FilterLabelRow label={t('mobile.filter.sortOrderLabel')} />
-        <View style={filterSheetStyles.controlGap} />
-        <SegmentedControl
-          options={sortOrderOptions}
-          selectedKey={selectedFilters.sortOrder}
-          onSelect={handleSortOrderChange}
-          textVariant="footnote"
-          trackColor={trackColor}
-        />
-      </>
-    );
-  };
   return (
     <BottomSheetScrollView
       ref={subRoute.scrollRef}
@@ -614,48 +551,20 @@ export function ClimbFilterSheetContent({
           ) : null}
         </FilterSheetSection>
 
-        {/* 6 · SORT — sort key + direction (or reshuffle for random). */}
-        <FilterSheetSection title={t('mobile.filter.section.sort')}>
-          <FilterLabelRow label={t('mobile.filter.sortBy')} {...pinProps('sort')} />
-          {/* Flex-wrap (matching the popularity/rating chip rows above), not a
-                  horizontal ScrollView: a gesture-handler ScrollView nested in the
-                  native bottom sheet collapsed the chip row's height on iOS and
-                  clipped the labels. SORT_OPTIONS is short, so wrapping is fine. */}
-          {sortControl ? (
-            // A list's own sorts: its keys, then its directions in words
-            // ("Easiest first"), Shuffle again for Random, nothing for a
-            // one-direction key such as the playlist's own order.
-            <>
-              <FilterChipGroup>
-                {sortControl.options.map((option) => (
-                  <FilterChip
-                    key={option.key}
-                    label={option.label}
-                    value={option.key}
-                    selected={sortControl.selected === option.key}
-                    onPress={sortControl.onSelect}
-                  />
-                ))}
-              </FilterChipGroup>
-              {renderSortDetail(sortControl)}
-            </>
-          ) : (
-            <FilterChipGroup>
-              {SORT_OPTIONS.map((option) => (
-                <FilterChip
-                  key={option}
-                  label={sortLabels[option]}
-                  value={option}
-                  selected={selectedFilters.sortBy === option}
-                  onPress={handleSortByChange}
-                />
-              ))}
-            </FilterChipGroup>
-          )}
-          {/* For random, direction is meaningless — swap the asc/desc control for
-                  an explicit reshuffle button (re-tapping the Random chip also works). */}
-          {renderSortOrderControls()}
-        </FilterSheetSection>
+        {ruleFilter ? <FilterRulesSection control={ruleFilter} /> : null}
+
+        {/* 7 · SORT — sort key + direction (or reshuffle for random). */}
+        <FilterSortSection
+          sortControl={sortControl}
+          sortBy={selectedFilters.sortBy}
+          sortOrder={selectedFilters.sortOrder}
+          sortLabels={sortLabels}
+          sortOrderOptions={sortOrderOptions}
+          handleSortByChange={handleSortByChange}
+          handleSortOrderChange={handleSortOrderChange}
+          handleReshuffle={handleReshuffle}
+          pinProps={pinProps('sort')}
+        />
       </View>
     </BottomSheetScrollView>
   );

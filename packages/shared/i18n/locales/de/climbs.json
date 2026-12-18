@@ -560,7 +560,15 @@
       "nameToken": "„{{name}}“",
       "drafts": "Meine Entwürfe",
       "popularityUnrepeated": "Unwiederholt",
-      "wallDrafts": "Entwürfe"
+      "wallDrafts": "Entwürfe",
+      "rules": {
+        "label": "Regeln",
+        "description": "Boulder mit einer der gewählten Regeln. Ohne Füße schließt Campus-Boulder ein.",
+        "footless": "Ohne Füße",
+        "footlessKickboard": "Ohne Füße + Fußleiste",
+        "noKickboard": "Ohne Fußleiste",
+        "noMatch": "Kein Matchen"
+      }
     },
     "search": {
       "recentFilters": "Zuletzt",

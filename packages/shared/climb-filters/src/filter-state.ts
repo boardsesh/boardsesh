@@ -1,4 +1,5 @@
 import type { ClimbSearchInput } from '@boardsesh/shared-schema';
+import { climbRuleSearchInput, isClimbRuleFilterActive } from './climb-rule-filter';
 
 export const SORT_OPTIONS = ['ascents', 'quality', 'difficulty', 'name', 'popular', 'creation', 'random'] as const;
 export type SortOption = (typeof SORT_OPTIONS)[number];
@@ -50,6 +51,8 @@ export type ClimbFilterState = {
   onlyTallClimbs?: boolean;
   onlyWideClimbs?: boolean;
   onlyWithBetaVideos?: boolean;
+  // Climb rules by token ('method_footless', 'no_match', ...): see ./climb-rule-filter.
+  climbRules?: string[];
   // Also list climbs set at another angle, graded and ranked at their own set
   // angle. Only angle-bound boards (Woods, `angleBoundClimbs` in
   // @boardsesh/board-config) offer the switch; there the browsed angle alone is
@@ -167,7 +170,7 @@ export function hasActiveClimbFilters(
   if (state.onlyWithBetaVideos) {
     return true;
   }
-  if (state.includeOtherAngles) {
+  if (state.includeOtherAngles || isClimbRuleFilterActive(state)) {
     return true;
   }
   if (state.hideAttempted) {
@@ -474,6 +477,11 @@ export function toClimbSearchInput(
   // the everyday search unchanged.
   if (state.includeOtherAngles) {
     input.crossAngleStats = true;
+  }
+  // Climbs-only for now: a playlist view has no rule filter.
+  const characteristicsAny = climbRuleSearchInput(state);
+  if (characteristicsAny) {
+    input.characteristicsAny = characteristicsAny;
   }
   // A playlist has no drafts view, so this status flag is the Climbs list's own.
   if (statusToFlags(state.status).onlyDrafts) {

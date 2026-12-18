@@ -52,7 +52,7 @@ export const PLAYLIST_ACTIVE_BOARD_ONLY_CHIPS: readonly PlaylistPinnableChipKind
 
 /**
  * The sheet rows a playlist always hides. Recent and My drafts mean nothing
- * inside a playlist, and Other angles is ignored by the playlist query. The
+ * inside a playlist, and Other angles and Rules are ignored by the playlist query. The
  * Setters, Hold types and Board region pickers stay: they open the Discover
  * stack's picker routes (`pickers` on the sheet).
  */
@@ -60,6 +60,7 @@ const PLAYLIST_SHEET_SECTIONS: ClimbFilterSheetSections = {
   recent: false,
   drafts: false,
   otherAngles: false,
+  rules: false,
 };
 
 /** The sheet rows whose filters may need an active board, and the fields each one sets. */

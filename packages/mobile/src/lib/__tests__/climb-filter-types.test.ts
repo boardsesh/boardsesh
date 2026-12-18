@@ -85,4 +85,13 @@ describe('filtersForBoard', () => {
     const filters: ClimbFilters = { ...DEFAULT_FILTERS, minGrade: 10 };
     expect(filtersForBoard(filters, 'kilter')).toBe(filters);
   });
+
+  it('drops a climb rule the board cannot carry and keeps the rest (#5533)', () => {
+    const filters: ClimbFilters = {
+      ...DEFAULT_FILTERS,
+      climbRules: ['method_footless', 'method_footless_kickboard', 'no_match'],
+    };
+    expect(filtersForBoard(filters, 'moonboard')).toBe(filters);
+    expect(filtersForBoard(filters, 'kilter').climbRules).toEqual(['method_footless', 'no_match']);
+  });
 });
