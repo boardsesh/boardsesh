@@ -307,7 +307,7 @@ export function NativeAccessoryClimbRow({
           verticalTabBar,
           gutter: miniPlayerPhoneGutter(host),
         });
-  const slotCount = miniPlayerSlotCount({ placement, rowWidth: capacityWidth, widthBesideName, wide });
+  const slotCount = miniPlayerSlotCount({ placement, rowWidth: capacityWidth, widthBesideName, wide, host });
   // Tell the View options preview what this device's open bar measures.
   useEffect(() => {
     if (placement === 'regular' && capacityWidth !== null) {

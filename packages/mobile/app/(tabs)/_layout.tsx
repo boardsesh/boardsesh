@@ -1,3 +1,4 @@
+import { useCallback, useMemo } from 'react';
 import { useSegments } from 'expo-router';
 import { Platform, useWindowDimensions } from 'react-native';
 import { IpadWallColumn } from '../../src/components/board-presence/IpadWallColumn';
@@ -5,6 +6,11 @@ import { MaterialTabBar } from '../../src/components/navigation/MaterialTabBar';
 import { TabLayoutView } from '../../src/components/navigation/TabLayoutView';
 import { TabletSidebar } from '../../src/components/navigation/TabletSidebar';
 import { IpadPlayPane } from '../../src/components/play-drawer/IpadPlayPane';
+import {
+  AccessoryPresentationContext,
+  createAccessoryPresentationStore,
+  type AccessoryPresentationEvent,
+} from '../../src/components/queue-control/accessory-presentation';
 import { QueueBottomAccessory } from '../../src/components/queue-control/QueueBottomAccessory';
 import { useAccessoryHostRoute } from '../../src/hooks/use-accessory-host-route';
 import { useClimbsTabBarSearch, useClimbsTabBarSearchAvailable } from '../../src/hooks/use-climbs-tab-bar-search';
@@ -33,10 +39,6 @@ import {
 // change in Settings applies from the next start. Explicit routes keep their
 // destination; screenshot captures still start at Home.
 export const unstable_settings = { initialRouteName: getAppEntryTab() };
-
-// Hoisted so NativeTabs sees a stable prop object; only the route flips between them.
-const ACCESSORY_SHOWN_NATIVE_PROPS = { ios: { bottomAccessoryHidden: false } } as const;
-const ACCESSORY_HIDDEN_NATIVE_PROPS = { ios: { bottomAccessoryHidden: true } } as const;
 
 /**
  * Bottom tabs. Every iPhone and iPad on the Liquid Glass variant gets the system
@@ -86,6 +88,14 @@ export default function TabLayout() {
   // `isAccessoryHostRoute`. Bottom-chrome arbitration mirrors this surface, so the real
   // mount matches the reserved metrics.
   const onAccessoryHostRoute = useAccessoryHostRoute();
+  const accessoryHostMounted = onAccessoryHostRoute && nativeAccessoryActive && hasCurrentClimb;
+  // The regular and inline trees share one store for this mount. An old host's
+  // late callbacks cannot resurrect its menu after a replacement mounts.
+  const accessoryPresentation = useMemo(createAccessoryPresentationStore, [accessoryHostMounted]);
+  const handleAccessoryPresentation = useCallback(
+    (event: { nativeEvent: AccessoryPresentationEvent }) => accessoryPresentation.publish(event.nativeEvent),
+    [accessoryPresentation],
+  );
   const hasLiveSession = sessionId !== null;
   const showRecordBadge = isBluetoothConnected || hasLiveSession;
   // Keep blurred tabs' native (Fabric) trees resident on Android so a tab switch is a
@@ -141,10 +151,16 @@ export default function TabLayout() {
   // own inset instead (HoldFilterPicker; the zone footer already does). The iPad
   // "On the Wall" kiosk hides it too: its hero already shows the lit climb. The
   // bottom-chrome metrics mirror this expression so nothing is reserved for it.
-  const accessoryNativeProps =
-    nativeAccessoryActive && isAccessoryHiddenRoute(segments) && !verticalTabBar
-      ? ACCESSORY_HIDDEN_NATIVE_PROPS
-      : ACCESSORY_SHOWN_NATIVE_PROPS;
+  const accessoryHidden = nativeAccessoryActive && isAccessoryHiddenRoute(segments) && !verticalTabBar;
+  const accessoryNativeProps = useMemo(
+    () => ({
+      ios: {
+        bottomAccessoryHidden: accessoryHidden,
+        onBottomAccessoryPresentationChange: handleAccessoryPresentation,
+      },
+    }),
+    [accessoryHidden, handleAccessoryPresentation],
+  );
   // The live wall gets a dedicated column in landscape (room for sidebar + browse
   // list + detail pane + wall) and falls back to a strip atop the pane in portrait
   // (see resolveWallSurface). Gated on a bound board so an empty column never sits
@@ -215,7 +231,13 @@ export default function TabLayout() {
       sidebar={<TabletSidebar showWallCell={!showRichWallSurface} />}
       detailPane={<IpadPlayPane />}
       wallColumn={<IpadWallColumn />}
-      accessory={onAccessoryHostRoute && nativeAccessoryActive && hasCurrentClimb ? <QueueBottomAccessory /> : null}
+      accessory={
+        accessoryHostMounted ? (
+          <AccessoryPresentationContext.Provider value={accessoryPresentation}>
+            <QueueBottomAccessory />
+          </AccessoryPresentationContext.Provider>
+        ) : null
+      }
     />
   );
 }
