@@ -1013,7 +1013,7 @@ back because GraphQL, WebSockets, and `/og` share that hostname.
   of `boardsesh-backend` on 2026-09-10 had Applebot issuing 173 of the 436
   `/graphql` requests on the service.
 
-  3. `managed_challenge` on the scraped surfaces (`/list`, `/setter/`), **last**. Climb pages are deliberately excluded — see the shareability rule below. This is the only
+  3. `managed_challenge` on the scraped surfaces (`/list`, `/setter/`), **last**. Selected desktop climb requests also qualify as described below. This is the only
      rule that can catch an ordinary browser string, so every agent we have a
      verdict on has to be judged before it.
 
@@ -1069,17 +1069,19 @@ back because GraphQL, WebSockets, and `/og` share that hostname.
   itself was fine throughout — the break was that nothing could read the page
   pointing at it.
 
-  **The rule to carry forward: never JavaScript-challenge a surface you want
-  people to share.** Naming every unfurler that will ever exist is not a list
-  anyone can finish. The allow list was widened anyway (Signal, Bluesky,
-  Mastodon, Teams, Skype, Reddit and the common embed services) so the frequent
-  ones survive if `/view/` is ever re-challenged, and
-  `cloudflare-apply.test.ts` pins all of them — but the durable answer is to
-  keep shareable surfaces out of the rule.
+  **December 18, 2026.** Rotating IPs again requested the same climb after
+  503s. The final rule now also challenges anonymous GETs containing `/view/`
+  on www for exact Windows and macOS Chrome 150–154 and Windows Firefox
+  155–156 user agents. Known preview services still skip first. Verified bots,
+  API paths, RSC fetches and browsers carrying a legacy or Better Auth session
+  cookie are excluded from this additional branch. Cookie names and browser
+  strings are spoofable. They reduce friction and cannot authenticate a visitor.
 
-  Dropping `/view/` cost nothing: the farm had already abandoned it by the 08:34
-  sample. If it returns there, the lever is a non-JavaScript signal, not this
-  one.
+  Compare origin climb volume and 5xx rates with Cloudflare challenge events.
+  Check an anonymous matching browser, a signed-in visit and a shared link
+  preview. A preview tool impersonating an exact desktop signature can still
+  be challenged. If previews or navigation break, remove the
+  `anonymousClimbChallenge` branch only and preserve list and setter coverage.
 
   The rule's description string still reads `boardsesh:climb-view-challenge`
   even though it now covers three surfaces. That is the never-rename contract:
