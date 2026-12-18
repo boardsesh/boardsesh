@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Existing flow fixtures begin after the privacy choice has settled.
 vi.mock('../../lib/consent-hooks', () => ({ useConsentSettled: () => true }));
+import { grantAnalyticsForTest } from '../../../test/consent-fixture';
 import { render, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +11,8 @@ const linkState = vi.hoisted(() => ({
   initialUrl: null as string | null,
   listener: null as ((event: { url: string }) => void) | null,
 }));
+const binary = vi.hoisted(() => ({ nativeAppVariant: 'production' }));
+vi.mock('../../lib/native-app-identity', () => binary);
 const authState = vi.hoisted(() => ({ isAuthenticated: false }));
 const gate = vi.hoisted(() => ({ relaxesAnonymousRoutes: false, appWorkoutsEnabled: true }));
 vi.mock('../feature-flags-provider', () => ({ useAppWorkoutsFlag: () => gate.appWorkoutsEnabled }));
@@ -70,7 +73,9 @@ const PENDING_LEGACY_PREVIEW_KEY = 'boardsesh_pending_legacy_preview';
 const LEGACY_PREVIEW_LINK = 'https://www.boardsesh.com/preview/pr-1234';
 
 beforeEach(() => {
+  grantAnalyticsForTest();
   navigateMock.mockClear();
+  binary.nativeAppVariant = 'production';
   linkState.initialUrl = null;
   linkState.listener = null;
   authState.isAuthenticated = false;
@@ -81,6 +86,12 @@ beforeEach(() => {
   // Each test is its own launch: the provider handles a launch URL once per process.
   resetHandledLaunchBoardUrlForTests();
 });
+
+function remountWithAuth(unmount: () => void, isAuthenticated: boolean) {
+  unmount();
+  authState.isAuthenticated = isAuthenticated;
+  return render(createElement(DeepLinkProvider, { children: null }));
+}
 
 describe('DeepLinkProvider — read-only session history', () => {
   const exportId = '3c2d56f7-1f63-4c63-9c48-3c239b14727d';
@@ -95,9 +106,7 @@ describe('DeepLinkProvider — read-only session history', () => {
       expect(readPendingSessionHistory(store.get(PENDING_SESSION_HISTORY_KEY) ?? null)).toBe(exportId),
     );
     expect(navigateMock).not.toHaveBeenCalled();
-    signedOut.unmount();
-    authState.isAuthenticated = true;
-    render(createElement(DeepLinkProvider, { children: null }));
+    remountWithAuth(signedOut.unmount, true);
     await waitFor(() =>
       expect(navigateMock).toHaveBeenCalledWith({
         pathname: '/history/session/[exportId]',
@@ -175,9 +184,7 @@ describe('DeepLinkProvider — partner workout links', () => {
     const signedOut = render(createElement(DeepLinkProvider, { children: null }));
     await waitFor(() => expect(readPendingAppWorkout(store.get(PENDING_APP_WORKOUT_KEY) ?? null)).toBe('wk_training'));
     expect(navigateMock).not.toHaveBeenCalled();
-    signedOut.unmount();
-    authState.isAuthenticated = true;
-    const signedIn = render(createElement(DeepLinkProvider, { children: null }));
+    const signedIn = remountWithAuth(signedOut.unmount, true);
     await waitFor(() =>
       expect(navigateMock).toHaveBeenCalledExactlyOnceWith({
         pathname: '/w/[workoutId]',
@@ -185,9 +192,7 @@ describe('DeepLinkProvider — partner workout links', () => {
       }),
     );
     expect(store.has(PENDING_APP_WORKOUT_KEY)).toBe(false);
-    signedIn.unmount();
-    authState.isAuthenticated = false;
-    render(createElement(DeepLinkProvider, { children: null }));
+    remountWithAuth(signedIn.unmount, false);
     await settleProvider();
     expect(store.has(PENDING_APP_WORKOUT_KEY)).toBe(false);
   });
@@ -286,9 +291,7 @@ describe('DeepLinkProvider — board and climb links', () => {
 
     // The auth gate swaps the tree on sign-in, so the provider mounts again
     // with the same launch URL and a session.
-    unmount();
-    authState.isAuthenticated = true;
-    const signedIn = render(createElement(DeepLinkProvider, { children: null }));
+    const signedIn = remountWithAuth(unmount, true);
 
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith(CLIMB_PATH));
     expect(navigateMock).toHaveBeenCalledTimes(1);
@@ -320,19 +323,22 @@ describe('DeepLinkProvider — board and climb links', () => {
     await waitFor(() => expect(storedBoardLink()?.path).toBe(`/b/the-garage?wall=${WALL_UUID}`));
   });
 
-  it("keeps a board share link's token through sign-in, then opens it so the board can redeem it", async () => {
+  it.each([
+    ['production', 'https://www.boardsesh.com/'],
+    ['production', 'com.boardsesh.app://'],
+    ['dev', 'com.boardsesh.app.dev://'],
+  ])('replays a %s board invite once after sign-in from %s', async (variant, prefix) => {
+    binary.nativeAppVariant = variant;
     const token = 'Ab3_dE-fGhIjKlMnOpQrSt';
     const { unmount } = render(createElement(DeepLinkProvider, { children: null }));
     await waitFor(() => expect(linkState.listener).not.toBeNull());
 
-    linkState.listener?.({ url: `https://www.boardsesh.com/b/the-garage?invite=${token}&utm_source=share` });
+    linkState.listener?.({ url: `${prefix}b/the-garage?invite=${token}&utm_source=share` });
     await waitFor(() => expect(storedBoardLink()?.path).toBe(`/b/the-garage?invite=${token}`));
 
-    unmount();
-    authState.isAuthenticated = true;
-    render(createElement(DeepLinkProvider, { children: null }));
+    remountWithAuth(unmount, true);
 
-    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith(`/b/the-garage?invite=${token}`));
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledExactlyOnceWith(`/b/the-garage?invite=${token}`));
     expect(store.has(PENDING_BOARD_LINK_KEY)).toBe(false);
   });
 
@@ -367,9 +373,7 @@ describe('DeepLinkProvider — board and climb links', () => {
     await settleProvider();
 
     // Hours later they sign out. The launch URL is still what it was.
-    signedIn.unmount();
-    authState.isAuthenticated = false;
-    render(createElement(DeepLinkProvider, { children: null }));
+    remountWithAuth(signedIn.unmount, false);
     await settleProvider();
 
     expect(store.has(PENDING_BOARD_LINK_KEY)).toBe(false);
@@ -381,15 +385,11 @@ describe('DeepLinkProvider — board and climb links', () => {
     await waitFor(() => expect(storedBoardLink()?.path).toBe(CLIMB_PATH));
 
     // Sign in: the stash is opened and cleared.
-    signedOut.unmount();
-    authState.isAuthenticated = true;
-    const signedIn = render(createElement(DeepLinkProvider, { children: null }));
+    const signedIn = remountWithAuth(signedOut.unmount, true);
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith(CLIMB_PATH));
 
     // Sign out. The provider sees the same launch URL a second time, signed out.
-    signedIn.unmount();
-    authState.isAuthenticated = false;
-    const signedOutAgain = render(createElement(DeepLinkProvider, { children: null }));
+    const signedOutAgain = remountWithAuth(signedIn.unmount, false);
     await settleProvider();
     expect(store.has(PENDING_BOARD_LINK_KEY)).toBe(false);
 
@@ -409,6 +409,7 @@ describe('DeepLinkProvider — board and climb links', () => {
   it.each([
     ['a profile link', 'https://www.boardsesh.com/profile/someone'],
     ['a gym page', 'https://www.boardsesh.com/gym/the-gym'],
+    ['a Dev scheme in the production app', 'com.boardsesh.app.dev://b/the-garage'],
     ['another host', 'https://evil.example/kilter/1/7/1,20/40/list'],
     ['a board path the app has no route for', 'https://www.boardsesh.com/kilter/1/7/1,20/40/edit/x'],
   ])('ignores %s', async (_label, url) => {
@@ -461,9 +462,7 @@ describe('DeepLinkProvider — board and climb links', () => {
     await settleProvider();
     expect(storedBoardLink()?.path).toBe('/b/the-garage');
 
-    signedOut.unmount();
-    authState.isAuthenticated = true;
-    render(createElement(DeepLinkProvider, { children: null }));
+    remountWithAuth(signedOut.unmount, true);
     await settleProvider();
 
     expect(navigateMock).not.toHaveBeenCalled();
@@ -503,9 +502,7 @@ describe('DeepLinkProvider — board and climb links', () => {
     const signedIn = render(createElement(DeepLinkProvider, { children: null }));
     await expect(didReplayBoardLink()).resolves.toBe(true);
 
-    signedIn.unmount();
-    authState.isAuthenticated = false;
-    render(createElement(DeepLinkProvider, { children: null }));
+    remountWithAuth(signedIn.unmount, false);
     await settleProvider();
 
     await expect(didReplayBoardLink()).resolves.toBe(false);
@@ -520,6 +517,3 @@ describe('DeepLinkProvider — board and climb links', () => {
     expect(store.has(PENDING_BOARD_LINK_KEY)).toBe(false);
   });
 });
-
-import { grantAnalyticsForTest } from '../../../test/consent-fixture';
-beforeEach(() => grantAnalyticsForTest());

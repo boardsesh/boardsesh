@@ -32,13 +32,14 @@ import {
   type GymQrSearchParams,
 } from '@boardsesh/analytics';
 import { SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
+import { nativeAppIdentity, type NativeAppVariant } from '@boardsesh/shared-schema/native-app-identity';
 import { parseDeepLinkQueryEntries } from '../deep-link-query';
 import { isReadOnlyAnonymousPath, isSafeReturnPath } from './read-only-routes';
 import { stripLocalePrefix } from './strip-locale-prefix';
 import { BOARD_INVITE_PARAM, isBoardInviteToken } from '../board-share/board-share-link';
 
-/** `https://www.boardsesh.com`, the apex, or the app's own scheme, up to where the path starts. */
-const BOARDSESH_LINK_PREFIX = /^(?:https:\/\/(?:www\.)?boardsesh\.com(?=[/?#]|$)|com\.boardsesh\.app:\/\/)/i;
+/** Trusted HTTPS hosts, or a custom scheme to check against the installed binary below. */
+const BOARDSESH_LINK_PREFIX = /^(?:https:\/\/(?:www\.)?boardsesh\.com(?=[/?#]|$)|([a-z][a-z\d+.-]*):\/\/)/i;
 
 /** An unlisted spray wall's share link names the wall as `?wall={uuid}` (spray-share.ts). */
 const WALL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -67,12 +68,15 @@ function qrLandingParams(entries: ReadonlyArray<readonly [string, string]>): Gym
  * one: another host, a join link, a profile, a malformed path. A locale prefix
  * (`/es/kilter/…`) is dropped, because the app's route tree has none.
  */
-export function parseBoardLinkPath(url: string | null | undefined): string | null {
+export function parseBoardLinkPath(
+  url: string | null | undefined,
+  variant: NativeAppVariant = 'production',
+): string | null {
   if (!url) {
     return null;
   }
   const prefix = BOARDSESH_LINK_PREFIX.exec(url);
-  if (!prefix) {
+  if (!prefix || (prefix[1] && prefix[1].toLowerCase() !== nativeAppIdentity(variant).scheme)) {
     return null;
   }
 

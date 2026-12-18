@@ -11,6 +11,15 @@ describe('parseBoardLinkPath', () => {
     expect(parseBoardLinkPath(`https://www.boardsesh.com${CLIMB_PATH}`)).toBe(CLIMB_PATH);
   });
 
+  it('accepts only the installed app scheme for custom links and keeps shared HTTPS links', () => {
+    const devLink = `com.boardsesh.app.dev://${CLIMB_PATH.slice(1)}`;
+    expect(parseBoardLinkPath(devLink, 'dev')).toBe(CLIMB_PATH);
+    expect(parseBoardLinkPath(devLink, 'production')).toBeNull();
+    expect(parseBoardLinkPath(`com.boardsesh.app://${CLIMB_PATH}`, 'dev')).toBeNull();
+    expect(parseBoardLinkPath(`com.boardsesh.app.dev.evil://${CLIMB_PATH}`, 'dev')).toBeNull();
+    expect(parseBoardLinkPath(`https://www.boardsesh.com${CLIMB_PATH}`, 'dev')).toBe(CLIMB_PATH);
+  });
+
   it.each(SUPPORTED_BOARDS)('accepts a %s climb link', (boardName) => {
     const path = `/${boardName}/1/7/1,20/40/view/the-proj-a1b2c3d4`;
     expect(parseBoardLinkPath(`https://www.boardsesh.com${path}`)).toBe(path);

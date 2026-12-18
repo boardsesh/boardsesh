@@ -6,6 +6,7 @@ import * as Linking from 'expo-linking';
 import { useRouter, type Href } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { reportHandledError } from '../lib/error-reporting';
+import { nativeAppVariant } from '../lib/native-app-identity';
 import { isLegacyPreviewLink } from '../lib/legacy-preview-link';
 import { RELAXES_ANONYMOUS_ROUTES } from '../lib/routing/anonymous-auth-gate';
 import { isBoardLinkPath, parseBoardLinkPath } from '../lib/routing/board-deep-link';
@@ -304,7 +305,7 @@ export function DeepLinkProvider({ children }: { children: ReactNode }) {
         void handleLegacyPreview();
         return;
       }
-      const boardPath = parseBoardLinkPath(url);
+      const boardPath = parseBoardLinkPath(url, nativeAppVariant);
       if (boardPath) {
         void handleBoardLink(url, boardPath, isLaunchUrl);
       }
