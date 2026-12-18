@@ -16,10 +16,10 @@ function firstParam(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
-function logReady(id: string): void {
+function logReady(id: string, shot: string): void {
   // The shots script waits for this line in the Metro log before capturing.
   // eslint-disable-next-line no-console
-  console.log(`[stories] ready ${id}`);
+  console.log(`[stories] ready ${id}${shot ? ` shot=${encodeURIComponent(shot)}` : ''}`);
 }
 
 /**
@@ -158,7 +158,7 @@ function ComponentStoryCanvas({
     }
     let finalFrame: number | undefined;
     const frame = requestAnimationFrame(() => {
-      finalFrame = requestAnimationFrame(() => logReady(entry.id));
+      finalFrame = requestAnimationFrame(() => logReady(entry.id, shot));
     });
     return () => {
       cancelAnimationFrame(frame);

@@ -21,6 +21,21 @@ The iOS story runner separately waits 120 seconds for a fresh `[stories] root re
 
 Story links open in portrait so iPad system-confirmation taps do not use rotated landscape accessibility coordinates. The runner tolerates an absent confirmation, retries a visible “Open in Boardsesh?” prompt at most three times, and asserts it disappeared. After confirmation it switches to the requested capture orientation. The dev story harness withholds the story canvas until window dimensions match that orientation, so the fresh story-ready marker still requires final-orientation content, assets and layout. A Stories index with the system prompt still visible indicates navigation failure, not missing board artwork. These checks require native validation; a successful Maestro tap alone does not prove navigation.
 
+For custom product page stills, Maestro opens the first story of each pass and
+sets the final orientation. The runner captures full screens first and then
+relaunches the app separately for Queue, Filters and Wall Status. This keeps
+a sheet from covering the next shot even if the underlying screen reports
+ready. The exported order still follows the page recipes.
+
+Later view stories use `simctl openurl` on that
+simulator to avoid starting a new XCTest driver for every image. The runner
+requires a fresh ready marker with the exact story ID and shot number in
+the requested orientation. A failed open or silent timeout gets one retry
+after terminating the app, waiting for a fresh story root and opening a new
+shot with Maestro. This also clears a prior sheet that blocked presentation.
+Explicit rendering errors still fail the capture. Native Live Activities,
+video and the main store listing keep their usual Maestro navigation.
+
 Production screenshot-driving hooks have been removed. Showcase and tutorial video recorders retain live integration behavior through dev-only transport injection and real application controls. Native Live Activity captures still use the actual system API through the isolated dev setup.
 
 See [Mobile view stories](../mobile/mobile-stories.md), [recorded fixtures](mobile-screenshot-fixtures.md) and [the integration gate](mobile-e2e-gate.md).

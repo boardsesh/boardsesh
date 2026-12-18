@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process';
-import { closeSync, openSync, readFileSync, statSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { captureDuoDisplay, pngIsLit } from './ios-duo-hinge';
-import { iosStoryNavigationFlow } from './ios-story-navigation';
+import { iosStoryNavigationFlow, orientedStoryUrl } from './ios-story-navigation';
+import { StoryReadyTimeout } from './mobile-stories';
 import type { CaptureLogBoundary } from './capture-readiness-logs';
 import type { CppPage } from './screenshot-cpp';
 import { IOS_CAMPAIGN_CAPTURE_NAMES } from './screenshot-presentation';
@@ -12,7 +13,10 @@ import {
   type CppStoryTarget,
 } from '../../packages/mobile/src/dev/fixtures/cpp-scenes';
 
+type CppNavigation = 'prime' | 'reuse' | 'restart' | 'reprime';
+
 export interface VisualStoryCapture {
+  cppNavigation?: CppNavigation;
   name: string;
   storyId: string;
   nativeActivityBoard?: string;
@@ -32,6 +36,57 @@ export function storyNavigationFlow(appId: string, url: string, orientation?: 'P
   return [`appId: ${appId}`, '---', `- openLink: ${url}`, '- tapOn:', '    text: Open', '    optional: true', ''].join(
     '\n',
   );
+}
+
+interface StoryNavigation {
+  appId: string;
+  storyId: string;
+  directory: string;
+  orientation?: 'PORTRAIT' | 'LANDSCAPE_LEFT';
+  cppNavigation?: CppNavigation;
+  route: (shot: number) => string;
+  openUrl: (url: string) => number;
+  restart: () => boolean;
+  runFlow: (path: string) => number;
+  waitForPaint: (expectedShot?: number) => void;
+}
+
+/** Maestro handles permission and rotation on the first view. Subsequent CPP
+ * stills can reuse both. An unanswered link gets one new shot via Maestro. */
+export function navigateVisualStory(request: StoryNavigation): number {
+  const { orientation, cppNavigation, storyId } = request;
+  const restart = () => {
+    if (!request.restart()) {
+      throw new Error(`Story root did not restart for ${storyId}`);
+    }
+  };
+  if (orientation && (cppNavigation === 'restart' || cppNavigation === 'reprime')) {
+    restart();
+  }
+  const url = (shot: number) => `com.boardsesh.app://${request.route(shot)}`;
+  let shot = Date.now();
+  if (orientation && (cppNavigation === 'reuse' || cppNavigation === 'restart')) {
+    if (request.openUrl(orientedStoryUrl(url(shot), orientation)) === 0) {
+      try {
+        request.waitForPaint(shot);
+        return shot;
+      } catch (error) {
+        if (!(error instanceof StoryReadyTimeout)) {
+          throw error;
+        }
+      }
+    }
+    console.warn(`[mobile:screenshots] Retrying ${storyId} with Maestro after a fresh launch`);
+    restart();
+    shot = Math.max(shot + 1, Date.now());
+  }
+  const flow = join(request.directory, 'navigate-story.yaml');
+  writeFileSync(flow, storyNavigationFlow(request.appId, url(shot), orientation));
+  if (request.runFlow(flow) !== 0) {
+    throw new Error(`Story navigation failed for ${storyId}`);
+  }
+  request.waitForPaint(orientation && cppNavigation ? shot : undefined);
+  return shot;
 }
 
 /** Still capture runs only after readiness. Video users take over the same device instead. */
@@ -205,4 +260,24 @@ export function cppStoryCaptures(page: CppPage, device: 'phone' | 'ipad'): Visua
     }
     return { name, storyId: `cpp-scenes--${target}-${scene}` };
   });
+}
+
+/** A native sheet can stay above a newly focused tab after that tab reports
+ * ready. Photograph full screens first, then open each sheet in a clean app.
+ * Only scheduling changes. The manifest still uses cppStoryCaptures order. */
+export function cppStillPlan(page: CppPage, device: 'phone' | 'ipad', nextLocale: boolean): VisualStoryCapture[] {
+  const screens: VisualStoryCapture[] = [];
+  const sheets: VisualStoryCapture[] = [];
+  const activities: VisualStoryCapture[] = [];
+  for (const capture of cppStoryCaptures(page, device)) {
+    if (capture.nativeActivityBoard) {
+      activities.push(capture);
+    } else if (/-(queue|search|status)$/.test(capture.storyId)) {
+      sheets.push({ ...capture, cppNavigation: 'restart' });
+    } else {
+      const first = nextLocale ? 'reprime' : 'prime';
+      screens.push({ ...capture, cppNavigation: screens.length ? 'reuse' : first });
+    }
+  }
+  return [...screens, ...sheets, ...activities];
 }

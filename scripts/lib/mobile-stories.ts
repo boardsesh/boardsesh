@@ -13,6 +13,7 @@
 
 import { existsSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import {
   DEFAULT_METRO_PORT,
   METRO_LOG_PATH,
@@ -152,6 +153,8 @@ export function resolveMetroLogPath(explicit: string | null, rootDir: string, po
   return existing[0] ?? METRO_LOG_PATH;
 }
 
+export class StoryReadyTimeout extends Error {}
+
 /** A visual capture succeeds only after the requested view reports readiness. */
 export function settleAfterStory(
   id: string,
@@ -160,18 +163,27 @@ export function settleAfterStory(
   _fallbackSettleSeconds: number,
   logPrefix: string,
   additionalLogs: readonly CaptureLogBoundary[] = [],
+  expectedShot?: number,
 ): void {
   if (!existsSync(logPath)) {
     throw new Error(`${logPrefix} No Metro log at ${logPath}; cannot verify story ${id}. Pass --metro-log.`);
   }
   const boundaries = [{ path: logPath, offset }, ...additionalLogs];
-  const matches = (candidate: string) => findStoryLogEvent(candidate, id) !== null;
+  const matches = (candidate: string) => {
+    const event = findStoryLogEvent(candidate, id);
+    if (event?.kind !== 'ready' || expectedShot === undefined) {
+      return event !== null;
+    }
+    return stripVTControlCharacters(candidate)
+      .trimEnd()
+      .endsWith(`[stories] ready ${event.storyId} shot=${expectedShot}`);
+  };
   const line = additionalLogs.length
     ? waitForCaptureLogLine(matches, boundaries, STORY_READY_TIMEOUT_SECONDS)
     : waitForMetroLogLine(matches, offset, STORY_READY_TIMEOUT_SECONDS, logPath);
   const event = line === null ? null : findStoryLogEvent(line, id);
   if (event === null) {
-    throw new Error(
+    throw new StoryReadyTimeout(
       `${logPrefix} Story ${id} did not report readiness within ${STORY_READY_TIMEOUT_SECONDS}s. ` +
         `Check required assets and the Metro log at ${logPath}.`,
     );
@@ -204,7 +216,8 @@ export function settleAfterStory(
     }
   };
   assertNoFailure();
-  sleepSeconds(STORY_READY_SETTLE_SECONDS);
+  // Direct simulator links do not have Maestro's animation wait.
+  sleepSeconds(expectedShot === undefined ? STORY_READY_SETTLE_SECONDS : 1.5);
   assertNoFailure();
   console.log(`${logPrefix} Story ${event.storyId} is ready.`);
 }

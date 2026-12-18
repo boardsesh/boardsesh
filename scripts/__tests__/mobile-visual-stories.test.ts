@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   cppStoryCaptures,
+  cppStillPlan,
   iosPhoneCaptures,
   iosStoreCapture,
   readVisualStoryCaptures,
@@ -119,6 +120,29 @@ describe('visual capture inventory', () => {
       for (const capture of captures.filter(({ name }) => !/^(hero|other)-/.test(name) && name !== '08-island')) {
         expect(capture.storyId).toBe(`cpp-scenes--${target}-${capture.name.replace(/^\d+-/, '')}`);
       }
+    }
+  });
+  it.each(CPP_TARGETS)('isolates every %s sheet without changing recipe inputs', (target) => {
+    const page = readCppPage(target);
+    for (const device of ['phone', 'ipad'] as const) {
+      const plan = cppStillPlan(page, device, false);
+      const canonical = cppStoryCaptures(page, device);
+      expect(plan.map(({ name }) => name).sort()).toEqual(canonical.map(({ name }) => name).sort());
+      expect(plan[0].cppNavigation).toBe('prime');
+      expect(cppStillPlan(page, device, true)[0].cppNavigation).toBe('reprime');
+      const firstSheet = plan.findIndex(({ cppNavigation }) => cppNavigation === 'restart');
+      expect(firstSheet).toBeGreaterThan(plan.findIndex(({ name }) => name.endsWith('-workout')));
+      expect(plan.slice(1, firstSheet).every(({ cppNavigation }) => cppNavigation === 'reuse')).toBe(true);
+      for (const capture of plan.slice(firstSheet)) {
+        if (capture.nativeActivityBoard) {
+          expect(capture).toBe(plan.at(-1));
+          expect(capture.cppNavigation).toBeUndefined();
+        } else {
+          expect(capture.cppNavigation).toBe('restart');
+          expect(capture.storyId).toMatch(/-(queue|search|status)$/);
+        }
+      }
+      expect(plan.filter(({ cppNavigation }) => cppNavigation === 'restart')).toHaveLength(target === 'spray' ? 2 : 3);
     }
   });
   it('rejects a target whose primary board has no corresponding scene fixture', () => {
