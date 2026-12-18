@@ -1,5 +1,5 @@
-Nouveautés de la version 2.8.5
+Nouveautés de la version 2.9.0
 
-- Si tu utilises les cotations V, tu peux désormais suivre séparément ta progression sur les blocs de référence en V5 et en V5+.
-- Tes bilans mensuels et annuels indiquent combien de nouveaux blocs de référence tu as enchaînés. Ton bilan annuel montre aussi sur quelle board tu as le plus grimpé.
-- Nous avons corrigé un bug qui pouvait fermer l’app au démarrage sous iOS 16 et 17.
+- Ajoute un sticker à ta vidéo de beta dans Instagram Reels. Choisis « Board » pour montrer les prises ou « Texte » pour afficher le nom du bloc, la cotation et l’angle. Déplace le sticker pour dégager le passage clé.
+- Partage des blocs, des playlists publiques et des profils publics en story ou en reel sur Instagram.
+- En fin de séance, partage tes résultats ou ceux de ton crew. Tu peux aussi partager tes bilans mensuels et annuels.

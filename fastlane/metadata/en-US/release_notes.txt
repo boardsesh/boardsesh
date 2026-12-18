@@ -1,5 +1,5 @@
-New in 2.8.5
+New in 2.9.0
 
-- See how many new benchmarks you sent in your monthly and yearly recaps. Your year in review also shows which board you climbed on most.
-- If you use V grades, you can now track benchmark progress separately for grades like V5 and V5+.
-- Fixed a crash that could stop Boardsesh from opening on iOS 16 and 17.
+- Add a sticker to your beta video in Instagram Reels. Choose Board to show the holds or Text for the climb name, grade and angle. Drag the sticker out of the way of the crux.
+- Share climbs, public playlists and public profiles to Instagram Stories and Reels.
+- After a session, share your own stats or the crew’s. You can also share your monthly and yearly recaps.

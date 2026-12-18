@@ -1,5 +1,5 @@
-Novedades de la versión 2.8.5
+Novedades de la versión 2.9.0
 
-- Si usas la escala V, ahora puedes ver por separado tu progreso en los bloques de referencia de V5 y V5+.
-- Tus resúmenes mensuales y anuales muestran cuántos bloques de referencia nuevos encadenaste. En el resumen anual también verás en qué plafón escalaste más.
-- Corregimos un fallo que hacía que la app se cerrara al abrirla en iOS 16 y 17.
+- Agrega un sticker a tu video de beta en Instagram Reels. Elige «Plafón» para mostrar las presas o «Texto» para ver el nombre del bloque, el grado y el ángulo. Mueve el sticker para que se vea cada paso.
+- Comparte bloques, playlists públicas y perfiles públicos en historias y reels de Instagram.
+- Al terminar una sesión, comparte tus resultados o los del grupo. También puedes compartir tus resúmenes mensuales y anuales.

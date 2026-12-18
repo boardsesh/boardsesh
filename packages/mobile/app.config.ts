@@ -368,7 +368,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
     name: appName,
     slug: 'boardsesh',
     owner: 'boardsesh',
-    version: '2.8.5',
+    version: '2.9.0',
     scheme: 'com.boardsesh.app',
     orientation: 'portrait',
     icon: iconPath,
