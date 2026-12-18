@@ -20,31 +20,24 @@ import { useToast } from './toast-provider';
 const PENDING_SHARE_KEY = 'boardsesh_pending_share_link';
 
 /**
- * Pull the first http(s) URL out of a shared payload. The OS share sheet usually
- * hands us a clean `webUrl`, but some apps share a caption + link as plain text
- * ("nice send https://instagram.com/reel/..."), and isBetaVideoUrl is anchored
- * ^...$ so it rejects surrounding words. Prefer the structured webUrl, then the
- * first URL token inside the text. Exported for unit testing.
+ * Android sends EXTRA_TEXT. expo-share-intent guesses webUrl from its first
+ * URL, which can be an unrelated caption link or include punctuation. Keep a
+ * valid structured link (including iOS shares), then scan the original text.
  */
 export function extractSharedLink(shareIntent: Pick<ShareIntent, 'webUrl' | 'text'> | null): string | null {
-  if (!shareIntent) {
-    return null;
-  }
-  const webUrl = shareIntent.webUrl?.trim();
-  if (webUrl) {
+  const webUrl = shareIntent?.webUrl?.trim();
+  const text = shareIntent?.text ?? '';
+  // A URL inferred from a caption needs the same cleanup as any other token.
+  if (webUrl && (text.trim() === webUrl || !text.includes(webUrl)) && isBetaVideoUrl(webUrl)) {
     return webUrl;
   }
-  // Stop the URL before whitespace and closing wrappers ("(url)", "<url>",
-  // "url"), then strip trailing sentence punctuation / emoji glued to the URL
-  // ("...reel/abc🔥", "...reel/abc."). Without this, those trailing chars fail
-  // the anchored isBetaVideoUrl check and a valid link gets rejected. A trailing
-  // "/" (canonical IG/TikTok form) and query/fragment chars are preserved.
-  const match = shareIntent.text?.match(/https?:\/\/[^\s)\]}>"'«»]+/u);
-  if (!match) {
-    return null;
+  for (const [token] of text.matchAll(/https?:\/\/[^\s)\]}>"'«»]+/giu)) {
+    const link = token.replace(/[\p{So}\p{Sk}\uFE0F.,;:!?…]+$/u, '');
+    if (isBetaVideoUrl(link)) {
+      return link;
+    }
   }
-  const trimmed = match[0].replace(/[\s\p{S}.,;:!?…]+$/u, '');
-  return trimmed.length > 0 ? trimmed : null;
+  return null;
 }
 
 /**
@@ -129,9 +122,6 @@ export function ShareTargetProvider({ children, recordedSession }: { children: R
     const link = extractSharedLink(shareIntent);
     resetShareIntent();
     if (!link) {
-      return;
-    }
-    if (!isBetaVideoUrl(link)) {
       showToast(t('mobile.betaVideos.urlInvalid'), 'error');
       return;
     }

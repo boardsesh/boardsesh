@@ -57,11 +57,6 @@ vi.mock('../toast-provider', () => ({
   useToast: () => ({ showToast: showToastMock }),
 }));
 
-// Treat Instagram/TikTok URLs as valid beta links; everything else invalid.
-vi.mock('@boardsesh/shared-schema', () => ({
-  isBetaVideoUrl: (url: string) => /instagram\.com|tiktok\.com/.test(url),
-}));
-
 import { ShareTargetProvider, extractSharedLink } from '../share-target-provider';
 
 const INSTAGRAM_LINK = 'https://instagram.com/reel/abc123';
@@ -102,6 +97,11 @@ describe('extractSharedLink', () => {
     );
   });
 
+  it('preserves query padding in a shared caption', () => {
+    const link = 'https://www.instagram.com/reel/abc123/?igsh=abc==';
+    expect(extractSharedLink({ webUrl: link, text: 'See ' + link })).toBe(link);
+  });
+
   it('strips an emoji glued directly onto the URL', () => {
     expect(extractSharedLink({ webUrl: null, text: 'crushed it https://www.instagram.com/reel/abc123🔥' })).toBe(
       'https://www.instagram.com/reel/abc123',
@@ -138,6 +138,39 @@ describe('ShareTargetProvider', () => {
       expect(navigateMock).toHaveBeenCalledWith({ pathname: '/share-beta', params: { link: INSTAGRAM_LINK } });
     });
     expect(resetShareIntentMock).toHaveBeenCalled();
+    expect(storage.has(PENDING_SHARE_KEY)).toBe(false);
+  });
+
+  it('finds the first beta link in Android shared text even when the inferred URL is unrelated', () => {
+    const webUrl = 'https://example.com/profile';
+    const link = 'https://www.instagram.com/share/reel/ABC123/?igsh=xyz';
+    shareState.hasShareIntent = true;
+    shareState.shareIntent = { webUrl, text: ` ${webUrl}\nSee (${link}) and https://vm.tiktok.com/another/` };
+
+    renderProvider();
+
+    expect(navigateMock).toHaveBeenCalledExactlyOnceWith({ pathname: '/share-beta', params: { link } });
+    expect(resetShareIntentMock).toHaveBeenCalledOnce();
+  });
+
+  it.each([INSTAGRAM_LINK, 'https://vm.tiktok.com/abc/'])('removes caption punctuation from an inferred %s', (link) => {
+    shareState.hasShareIntent = true;
+    shareState.shareIntent = { webUrl: `${link}.`, text: `Watch ${link}.` };
+
+    renderProvider();
+
+    expect(navigateMock).toHaveBeenCalledExactlyOnceWith({ pathname: '/share-beta', params: { link } });
+  });
+
+  it('explains plain text without a beta link and discards it', () => {
+    shareState.hasShareIntent = true;
+    shareState.shareIntent = { webUrl: null, text: 'just a caption' };
+
+    renderProvider();
+
+    expect(showToastMock).toHaveBeenCalledWith('mobile.betaVideos.urlInvalid', 'error');
+    expect(resetShareIntentMock).toHaveBeenCalledOnce();
+    expect(navigateMock).not.toHaveBeenCalled();
     expect(storage.has(PENDING_SHARE_KEY)).toBe(false);
   });
 
