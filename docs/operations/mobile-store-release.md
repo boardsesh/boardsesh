@@ -534,10 +534,16 @@ runs on every `main` push that touches `fastlane/metadata/**`, the Fastfile, or
 the committed Play screenshots, and pushes listing text plus the Play icon and
 feature graphic. The iOS half can only write onto an _editable_ App Store
 version, so when the copy lands before a version exists (the normal order, §1)
-that run skips iOS; `mobile-store-draft.yml` dispatches it again with
-`platform: ios` right after it creates the version (§4), so the text and What's
-New land without anyone running it by hand. Dispatch it manually only to re-push
-unchanged copy.
+that run skips iOS. After creating a version, `mobile-store-draft.yml` runs
+the same lane with the release's pinned metadata (§4).
+
+The app name is always **Boardsesh** in every language. Verify it under
+App Information in App Store Connect. The six version-level text fields in
+the listing audit do not cover the app name. Keep Apple `name.txt` files
+out of the release inputs and use exactly `Boardsesh` in every Play
+`title.txt`. Never rerun an old metadata workflow to repair a listing.
+Use the current guarded workflow on `main`. Select `ios-name-check` in
+**Mobile Store Metadata** to check the Apple names without editing either store.
 
 An iOS listing text push keeps the version's phased release and rating reset
 request as they are on App Store Connect (#7225). Every iOS push runs the same

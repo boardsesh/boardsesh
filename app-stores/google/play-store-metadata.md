@@ -21,7 +21,7 @@
 
 | Field              | Value                         |
 | ------------------ | ----------------------------- |
-| App Name           | see title.txt                 |
+| App Name           | Boardsesh in every language   |
 | Package Name       | com.boardsesh.app             |
 | Category           | Health & Fitness              |
 | Tags               | Sports, Fitness               |
@@ -35,7 +35,9 @@
 
 ## Short Description
 
-Canonical: [`fastlane/metadata/android/en-US/short_description.txt`](../../fastlane/metadata/android/en-US/short_description.txt) (Play limit: 80 characters). App Name lives in [`title.txt`](../../fastlane/metadata/android/en-US/title.txt) (Play limit: 30 characters).
+Edit [the short description](../../fastlane/metadata/android/en-US/short_description.txt)
+within the 80-character limit. Every [title.txt](../../fastlane/metadata/android/en-US/title.txt)
+must contain exactly `Boardsesh`.
 
 ## Full Description
 

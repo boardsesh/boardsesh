@@ -95,7 +95,8 @@ class MetadataRatingResetContractTest
     ENV["FASTLANE_SKIP_UPDATE_CHECK"] = "1"
     ENV.delete("DELIVER_RESET_RATINGS")
     @directory = Dir.mktmpdir("metadata-rating-reset-contract-")
-    FileUtils.mkdir_p(File.join(@directory, "fastlane"))
+    FileUtils.mkdir_p(File.join(@directory, "fastlane", "lib"))
+    FileUtils.ln_s(File.expand_path("../lib/app_store_name.rb", __dir__), File.join(@directory, "fastlane", "lib", "app_store_name.rb"))
     FileUtils.cp(File.expand_path("../Deliverfile", __dir__), File.join(@directory, "fastlane", "Deliverfile"))
     @original_cache = Deliver.cache.dup
   end
@@ -121,17 +122,22 @@ class MetadataRatingResetContractTest
     end
   end
 
-  def upload_metadata(configuration, version)
+  def upload_metadata(configuration, version, app_info: nil)
     app = Struct.new(:id).new("fake-app")
     Deliver.cache[:app] = app
     uploaded_text = []
     localization = Struct.new(:locale).new("zh-Hans")
     localization.define_singleton_method(:update) { |attributes:| uploaded_text << attributes }
     uploader = Deliver::UploadMetadata.new(configuration)
-    uploader.define_singleton_method(:detect_languages) { ["zh-Hans"] }
+    if app_info
+      uploader.load_from_filesystem
+      uploader.assign_defaults
+    else
+      uploader.define_singleton_method(:detect_languages) { ["zh-Hans"] }
+      uploader.define_singleton_method(:updating_localized_app_info?) { |_app, _info| false }
+    end
     uploader.define_singleton_method(:verify_available_version_languages!) { |_app, _languages| [localization] }
-    uploader.define_singleton_method(:fetch_edit_app_info) { |_app| nil }
-    uploader.define_singleton_method(:updating_localized_app_info?) { |_app, _info| false }
+    uploader.define_singleton_method(:fetch_edit_app_info) { |_app| app_info }
     uploader.define_singleton_method(:fetch_edit_app_store_version) { |_app, _platform| version }
     uploader.define_singleton_method(:sleep) { |_seconds| }
     %i[review_information app_clip_review_information review_attachment_file routing_app_coverage_file app_rating].each do |method|
@@ -145,6 +151,35 @@ class MetadataRatingResetContractTest
       Spaceship::ConnectAPI.define_singleton_method(:get_app_store_versions, original_get_versions)
     end
     uploaded_text
+  end
+
+  def test_old_release_files_defaults_and_explicit_options_cannot_send_apple_names
+    configuration = action_configuration(phase_present: false)
+    metadata = File.join(@directory, "metadata")
+    %w[default en-US zh-Hans fr-FR].each { |locale| FileUtils.mkdir_p(File.join(metadata, locale)) }
+    File.write(File.join(metadata, "default", "name.txt"), "BoardSesh")
+    File.write(File.join(metadata, "zh-Hans", "name.txt"), "Boardsesh：训练板抱石")
+    File.write(File.join(metadata, "default", "subtitle.txt"), "Climb with friends")
+    File.write(File.join(metadata, "zh-Hans", "subtitle.txt"), "一起攀爬")
+    File.write(File.join(metadata, "en-US", "privacy_url.txt"), "https://boardsesh.com/privacy")
+    configuration[:metadata_path] = metadata
+    configuration[:name] = { "en-US" => "Boardsesh: Board Climbing" }
+    writes = {}
+    localizations = %w[en-US zh-Hans fr-FR].map do |locale|
+      record = Struct.new(:locale, :name, :subtitle, :privacy_policy_url).new(locale, "Boardsesh", "Old")
+      record.define_singleton_method(:update) { |attributes:| writes[locale] = attributes }
+      record
+    end
+    info = Object.new
+    info.define_singleton_method(:get_app_info_localizations) { localizations }
+    info.define_singleton_method(:update_categories) { |category_id_map:| raise unless category_id_map.empty? }
+    version = RemoteVersion.new(reset_present: false, phase_present: false)
+    assert_equal [{ "description" => "与伙伴一起攀爬。" }], upload_metadata(configuration, version, app_info: info)
+    assert_equal({
+      "en-US" => { "subtitle" => "Climb with friends", "privacy_policy_url" => "https://boardsesh.com/privacy" },
+      "zh-Hans" => { "subtitle" => "一起攀爬" },
+      "fr-FR" => { "subtitle" => "Climb with friends" }
+    }, writes)
   end
 
   def test_real_action_and_metadata_uploader_never_read_create_or_delete_rating_resets

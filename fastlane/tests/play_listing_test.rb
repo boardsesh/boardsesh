@@ -122,14 +122,24 @@ class PlayListingTest < Minitest::Test
       :validate_edit, :commit_edit], @play.calls.map(&:first)
     assert_equal({ changes_in_review_behavior: "ERROR_IF_IN_REVIEW", changes_not_sent_for_review: false }, commit_call.last)
     updates = @play.calls.select { |call| call.first == :update_edit_listing }.to_h { |call| [call[3], call[4]] }
-    # Only fields with a committed file change, and text is sent as committed (supply did the same).
-    assert_equal({ language: "en-US", title: "Boardsesh\n", short_description: "Climb with your crew\n",
+    # Only the title is fixed. Descriptions keep the committed line endings.
+    assert_equal({ language: "en-US", title: "Boardsesh", short_description: "Climb with your crew\n",
       full_description: "Long copy\n", video: "https://youtube.example/v" }, updates.fetch("en-US"))
     # A language Play does not have yet starts from an empty listing.
-    assert_equal({ language: "de-DE", title: "Boardsesh\n", short_description: nil, full_description: nil, video: nil }, updates.fetch("de-DE"))
+    assert_equal({ language: "de-DE", title: "Boardsesh", short_description: nil, full_description: nil, video: nil }, updates.fetch("de-DE"))
     assert_equal "committed", receipt.fetch("action")
     assert_equal %w[de-DE en-US], receipt.fetch("languages")
     refute @play.calls.any? { |call| %i[upload_edit_image delete_edit_image list_edit_images].include?(call.first) }
+  end
+
+  def test_stale_missing_and_translated_titles_cannot_enter_a_listing_update
+    File.write(File.join(@directory, "de-DE", "title.txt"), "Boardsesh: Klettern am Board\n")
+    File.delete(File.join(@directory, "en-US", "title.txt"))
+    @play.listings["en-US"] = { title: "BoardSesh", short_description: "Old", full_description: "Old", video: nil }
+    runner(["listing"]).run
+    updates = @play.calls.select { |call| call.first == :update_edit_listing }
+    assert_equal %w[de-DE en-US], updates.map { |call| call[3] }
+    assert_equal ["Boardsesh", "Boardsesh"], updates.map { |call| call[4].fetch(:title) }
   end
 
   def test_images_replace_single_images_only

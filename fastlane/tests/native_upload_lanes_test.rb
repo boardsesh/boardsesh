@@ -7,6 +7,7 @@ require "json"
 require "open3"
 require_relative "../lib/app_store_version_states"
 require_relative "../lib/screenshot_upload"
+require_relative "../lib/app_store_name"
 
 # Execute the actual lane blocks without loading Fastlane or contacting stores.
 module UI
@@ -19,12 +20,11 @@ module UI
   def self.important(_message); end
 end
 
-# `require "spaceship"` in a lane resolves to this empty file, so the stand-ins
-# below are all the lane sees of App Store Connect.
+# Resolve store SDK imports to local stand-ins only.
 SPACESHIP_STUB_DIRECTORY = Dir.mktmpdir("spaceship-stub-")
 File.write(File.join(SPACESHIP_STUB_DIRECTORY, "spaceship.rb"), "# Stand-ins live in native_upload_lanes_test.rb\n")
 FileUtils.mkdir_p(File.join(SPACESHIP_STUB_DIRECTORY, "deliver"))
-%w[loader sync_screenshots].each do |filename|
+%w[loader sync_screenshots upload_metadata].each do |filename|
   File.write(File.join(SPACESHIP_STUB_DIRECTORY, "deliver", "#{filename}.rb"), "# Stand-ins live in native_upload_lanes_test.rb\n")
 end
 $LOAD_PATH.unshift(SPACESHIP_STUB_DIRECTORY)
@@ -32,6 +32,14 @@ Minitest.after_run { FileUtils.remove_entry(SPACESHIP_STUB_DIRECTORY) }
 
 module Spaceship
   module ConnectAPI
+    def self.get_app_infos(app_id:, limit:)
+      info = Struct.new(:state).new("PREPARE_FOR_SUBMISSION")
+      def info.get_app_info_localizations(limit:)
+        [Struct.new(:locale, :name).new("en-US", "Boardsesh")]
+      end
+      Struct.new(:to_models).new([info])
+    end
+
     module Platform
       IOS = "IOS"
     end
@@ -84,7 +92,6 @@ FakeEditVersion = Struct.new(:version_string, :selected_build_id) do
 end
 
 FakeApp = Struct.new(:id, :edit_version) do
-  # Spaceship defaults the platform to iOS; the metadata lane relies on that.
   def get_edit_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS)
     edit_version if platform == Spaceship::ConnectAPI::Platform::IOS
   end
@@ -95,6 +102,7 @@ FakeScreenshot = Struct.new(:language, :path)
 FakeScreenshotLocalization = Struct.new(:locale, :paths)
 
 module Deliver
+  class UploadMetadata; end
   module Loader
     class << self
       attr_accessor :staged_paths
@@ -253,9 +261,9 @@ class NativeUploadLanesTest < Minitest::Test
     FileUtils.cp(File.expand_path("../Deliverfile", __dir__), File.join(@fastlane_directory, "Deliverfile"))
     File.write(File.join(@fastlane_directory, "lib", "android_release.rb"), "# Stubbed runner above\n")
     File.write(File.join(@fastlane_directory, "lib", "play_listing.rb"), "# Stubbed runner above\n")
-    # Pure constants, required for real at the top of this file.
-    File.write(File.join(@fastlane_directory, "lib", "app_store_version_states.rb"), "# Real constants loaded above\n")
-    File.write(File.join(@fastlane_directory, "lib", "screenshot_upload.rb"), "# Real helper loaded above\n")
+    %w[app_store_version_states screenshot_upload app_store_name].each do |file|
+      File.write(File.join(@fastlane_directory, "lib", "#{file}.rb"), "# Real helper loaded above\n")
+    end
     @dsl = Module.new
     @dsl.extend(LaneDsl)
     @dsl.module_eval(File.read(File.expand_path("../Fastfile", __dir__)), File.join(@fastlane_directory, "Fastfile"))
@@ -281,9 +289,7 @@ class NativeUploadLanesTest < Minitest::Test
     { "type" => "appStoreVersions", "attributes" => { "versionString" => version_string, "platform" => platform, state_attribute => state } }
   end
 
-  # Runs the iOS draft lane for 2.7.1 against the given App Store versions. The
-  # Fastfile's helper methods are module instance methods, so the lane's `self`
-  # (the module) extends itself to reach them, as fastlane's runner can.
+  # Run the real draft lane for 2.7.1 against the supplied store versions.
   def run_ios_draft(app_store_versions, edit_version: FakeEditVersion.new("2.7.1"))
     File.write(File.join(@fastlane_directory, "lib", "asc_client.rb"), "# Stubbed client above\n")
     @dsl.extend(@dsl)
@@ -299,9 +305,7 @@ class NativeUploadLanesTest < Minitest::Test
     Dir.chdir(@fastlane_directory) { @dsl.lanes.fetch([:ios, :draft_submission]).call }
   end
 
-  # deliver renames the editable version to the version it is asked to draft, so
-  # a train draft of 2.7.1 would silently retitle the 2.7.0 someone is about to
-  # submit. The lane must refuse before deliver ever runs.
+  # Refuse before Deliver can rename an existing editable version.
   def test_ios_draft_refuses_to_rename_another_open_version
     %w[PREPARE_FOR_SUBMISSION DEVELOPER_REJECTED REJECTED METADATA_REJECTED INVALID_BINARY
        READY_FOR_REVIEW WAITING_FOR_REVIEW IN_REVIEW].each do |state|
@@ -459,8 +463,7 @@ class NativeUploadLanesTest < Minitest::Test
     assert_equal false, @dsl.app_store_uploads.first.fetch(:submit_for_review)
   end
 
-  # deliver's phased_release defaults to false, and false deletes the version's
-  # phased release (#7225). The listing push passes what App Store Connect holds.
+  # Deliver's default deletes the phased release (#7225).
   def test_ios_metadata_keeps_an_existing_phased_release
     summary_path = File.join(@root, "step-summary.md")
     ENV["GITHUB_STEP_SUMMARY"] = summary_path
@@ -534,10 +537,7 @@ class NativeUploadLanesTest < Minitest::Test
     assert_nil @dsl.app_store_uploads
   end
 
-  # deliver only reaches its phased-release and rating-reset step when
-  # skip_metadata is false (UploadMetadata#upload returns first thing
-  # otherwise). Metadata uploads preserve the phased-release boolean and leave
-  # rating reset requests to the genuine nil configured in Deliverfile.
+  # Only uploads with metadata can change phased release or rating resets.
   def test_every_app_store_upload_leaves_version_settings_alone
     run_ios_draft([app_store_version("2.6.0", "READY_FOR_DISTRIBUTION")])
     write_default_screenshot_campaign
@@ -558,8 +558,7 @@ class NativeUploadLanesTest < Minitest::Test
     end
   end
 
-  # The same rule over the Fastfile's text, so a deliver call in a lane the test
-  # above does not run is held to it too.
+  # Check even the lanes this test does not execute.
   def test_every_deliver_call_in_the_fastfile_skips_metadata_or_passes_version_settings
     source = File.read(File.expand_path("../Fastfile", __dir__))
     calls = []

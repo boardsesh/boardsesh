@@ -510,13 +510,25 @@ Source of truth is the committed `fastlane/metadata/` tree (see
 ```
 fastlane/metadata/
   en-US/                      # deliver (App Store Connect)
-    name.txt  subtitle.txt  description.txt  keywords.txt
+    subtitle.txt  description.txt  keywords.txt
     release_notes.txt         # "What's New in This Version"
     support_url.txt  marketing_url.txt  privacy_url.txt
   android/en-US/              # supply (Google Play)
     title.txt  short_description.txt  full_description.txt
     changelogs/default.txt    # "What's new" (see note below)
 ```
+
+**The app name is always `Boardsesh` in every language.** Manage the Apple
+name in App Store Connect under App Information. Keep `name.txt` out of
+the metadata tree, including the default locale. The iOS upload must omit the
+name even when using metadata from an older native release. On Google Play,
+every `title.txt` must contain exactly `Boardsesh`. Put translated search
+terms in subtitles, keywords or descriptions.
+
+To check the Apple names without uploading anything, dispatch **Mobile Store
+Metadata** from `main` with `platform: ios-name-check` or run
+`bundle exec fastlane ios verify_name` from `fastlane/` with the normal Apple
+API credentials. Check the reported locales in App Information if it fails.
 
 - **`ios metadata`** updates the **editable** App Store version's text
   (`skip_binary_upload`, `skip_screenshots`, `submit_for_review: false`). It does
