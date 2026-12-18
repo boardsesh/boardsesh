@@ -41,10 +41,17 @@ Every CPP opens with two real board trios, in this order:
 | MoonBoard | 2016, Masters 2019, 2024 | Kilter Original 12×12, Tension Board 2 Mirror, Woods 12×12 |
 | Spray wall | Liz's Wall, Cherry's Wall, The Bowlo | Kilter Original 12×12, Tension Board 2 Mirror, MoonBoard 2024 |
 
-The remaining seven feature screenshots retain their existing relative order,
-native source captures, and style. They cover discovery/filtering, logbook,
-queue, workout, wall status and Dynamic Island (iPad kiosk), or spray setting,
-projects and hold review. The standalone **See your next move** image is absent.
+On phones and iPads, screenshot 3 shows the native Projects playlist for
+Kilter Original, Tension Board 2 or MoonBoard 2024. The cover uses the grades
+and board art of that list's climbs. Kilter keeps its grade example at 5.
+MoonBoard keeps the shared queue at 4. Spray leads with setting at 3 and
+shows the playlist for Liz's wall at 5, with wall photos in the climb rows.
+
+The manifest marks a single-screen replacement with `"story": "playlist"`.
+For these slots, `cppStoryRecipes` uses `07-playlist.png` and the localized
+`cppPlaylist` caption for capture, framing and verification. The existing
+recorded flows lack manufacturer playlists and keep their own queue or
+grade source and caption. Spray already records its project list.
 All nine outputs and promotional text are localized. The 13-scene inventory
 applies to recorded replays. A first recording can be framed for inspection
 without a fixture pin, but only a verified replay can publish that recording.
@@ -549,7 +556,7 @@ isolated under `app-stores/apple/cpp/<target>/`, with the upload tree at
 
 1. Inspect both trios: three distinct target variants, then three other families.
 2. Inspect all nine images for the correct board, useful content, and readable localized copy.
-3. Check the shared queue, LED/setting scene, and actual Island/kiosk/hold editor surface.
+3. Check the playlist cover and rows match the board. Verify MoonBoard's queue and Island, the iPad kiosk and Spray's hold editor.
 4. Review every full-resolution image and contact sheet; retain source hashes and presentation manifests.
 5. Run the existing screenshot gates before upload; never publish record-mode diagnostic output.
 

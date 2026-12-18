@@ -129,14 +129,14 @@ describe('board-specific CPP openings', () => {
     ]);
   });
 
-  it('keeps the existing seven feature scenes in order for phones and iPads', () => {
+  it('keeps seven recorded feature scenes in order for phones and iPads', () => {
     for (const device of devices) {
       const island = device.startsWith('ipad-') ? 'cppKiosk' : 'cppIsland';
       const expected = {
         kilter: [
-          'cppKilterGrade',
-          'cppKilterLogbookImport',
           'cppQueue',
+          'cppKilterLogbookImport',
+          'cppKilterGrade',
           device.startsWith('ipad-') ? 'cppKiosk' : 'cppLiveActivity',
           'cppSearch',
           'cppWorkout',
@@ -163,7 +163,7 @@ describe('board-specific CPP openings', () => {
         spray: [
           'cppSpraySetting',
           'cppQueue',
-          'cppSprayProjects',
+          'cppPlaylist',
           'cppLogbook',
           'cppSprayHolds',
           'cppSearch',

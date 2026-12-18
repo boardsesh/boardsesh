@@ -10,7 +10,7 @@ import {
   resolveCppFrameInput,
 } from '../lib/cpp-story-provenance';
 import { CPP_TARGETS, cppCaptureNames, readCppPage } from '../lib/screenshot-cpp';
-import { cppStoryCaptures } from '../lib/mobile-visual-stories';
+import { cppStoryCaptures, cppStoryRecipes } from '../lib/mobile-visual-stories';
 const roots: string[] = [];
 afterEach(() => {
   roots.splice(0).forEach((root) => rmSync(root, { recursive: true, force: true }));
@@ -41,7 +41,7 @@ describe('explicit CPP story provenance', () => {
       for (const device of ['iphone-16-pro', 'ipad-pro-11-inch-m5']) {
         const { root, capture } = setup(target, device);
         const page = readCppPage(target);
-        const recipes = page.recipes[device.startsWith('ipad-') ? 'ipad' : 'phone'];
+        const recipes = cppStoryRecipes(page, device.startsWith('ipad-') ? 'ipad' : 'phone');
         const names = [...new Set(recipes.flatMap((recipe) => recipe.sources))];
         const proof = { ...capture, sourceSha256 };
         writeFileSync(join(root, 'cpp-capture.json'), JSON.stringify(proof));

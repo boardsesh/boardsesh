@@ -167,9 +167,9 @@
     "description": "Tes croix Kilter, Tension et MoonBoard aussi.",
     "emphasis": "même carnet"
   },
-  "cppSprayProjects": {
-    "headline": "Retrouve tes\nprojets",
-    "description": "Les blocs travaillés, pas encore enchaînés."
+  "cppPlaylist": {
+    "headline": "Lance ta\nplaylist",
+    "description": "Enregistre tes projets et grimpe-les dans l’ordre."
   },
   "cppSpraySetting": {
     "headline": "Ouvre sur ton\nmur de spray",

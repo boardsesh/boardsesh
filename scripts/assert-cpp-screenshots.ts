@@ -1,3 +1,4 @@
+import { cppStoryRecipes } from './lib/mobile-visual-stories';
 import { assertCppStoryCapture, cppStorySourceSha256 } from './lib/cpp-story-provenance';
 /// <reference types="node" />
 
@@ -186,11 +187,11 @@ export function assertCppScreenshots(
         const base = join(inputRoot, 'app-stores/apple/cpp', target);
         const folder = join(base, 'screenshots', storeLocale, device);
         const rawFolder = join(base, 'raw-screenshots', storeLocale, device);
-        const recipes = page.recipes[device.startsWith('ipad-') ? 'ipad' : 'phone'];
+        const family = device.startsWith('ipad-') ? 'ipad' : 'phone';
         const actual = readdirSync(folder)
           .filter((filename) => filename.endsWith('.png'))
           .sort();
-        const expected = recipes.map(({ output }) => output).sort();
+        const expected = page.recipes[family].map(({ output }) => output).sort();
         if (actual.join('\n') !== expected.join('\n')) {
           throw new Error(`CPP ${target}/${storeLocale}/${device} is incomplete`);
         }
@@ -229,6 +230,7 @@ export function assertCppScreenshots(
             throw new Error(`CPP ${target}/${storeLocale}/${device} has stale or unverified provenance`);
           }
         }
+        const recipes = presentation.cpp.storyCapture ? cppStoryRecipes(page, family) : page.recipes[family];
         const pngs = recipes.map((recipe) => {
           const buffer = readFileSync(join(folder, recipe.output));
           const metadata = (presentation.files as Record<string, unknown>)[recipe.output];

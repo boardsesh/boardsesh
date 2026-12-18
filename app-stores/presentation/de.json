@@ -167,9 +167,9 @@
     "description": "Auch Begehungen von Kilter, Tension und MoonBoard.",
     "emphasis": "ein Routenbuch"
   },
-  "cppSprayProjects": {
-    "headline": "Zurück zu\ndeinen Projekten",
-    "description": "Boulder, an denen du dran bist, noch nicht getoppt."
+  "cppPlaylist": {
+    "headline": "Starte deine\nPlaylist",
+    "description": "Klettere deine Projekte der Reihe nach."
   },
   "cppSpraySetting": {
     "headline": "Setz an deiner\nSpraywall",

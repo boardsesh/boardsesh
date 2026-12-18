@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   cppStoryCaptures,
+  cppStoryRecipes,
   cppStillPlan,
   iosPhoneCaptures,
   iosStoreCapture,
@@ -112,7 +113,7 @@ describe('visual capture inventory', () => {
     for (const device of ['phone', 'ipad'] as const) {
       const captures = cppStoryCaptures(page, device);
       expect(captures.map((capture) => capture.name + '.png').sort()).toEqual(
-        [...new Set(page.recipes[device].flatMap((recipe) => recipe.sources))].sort(),
+        [...new Set(cppStoryRecipes(page, device).flatMap((recipe) => recipe.sources))].sort(),
       );
       for (const [index, board] of page.heroBoards.entries()) {
         expect(captures.find((capture) => capture.name === `hero-${index + 1}`)?.storyId).toBe(`player--${board.id}`);
@@ -122,6 +123,41 @@ describe('visual capture inventory', () => {
       }
     }
   });
+  it.each(CPP_TARGETS)('shows the %s playlist without changing recorded replay inputs', (target) => {
+    const page = readCppPage(target);
+    for (const device of ['phone', 'ipad'] as const) {
+      const recipes = cppStoryRecipes(page, device);
+      const slot = target === 'spray' ? 4 : 2;
+      expect(recipes[slot]).toEqual({
+        output: page.recipes[device][slot].output,
+        caption: 'cppPlaylist',
+        layout: 'screen',
+        sources: ['07-playlist.png'],
+      });
+      expect(cppStoryCaptures(page, device)).toContainEqual({
+        storyId: `cpp-scenes--${target}-playlist`,
+        name: '07-playlist',
+      });
+      expect(recipes.some(({ sources }) => sources.includes('05-queue.png'))).toBe(
+        target === 'moonboard' || target === 'spray',
+      );
+      expect(page.recipes[device].some(({ sources }) => sources.includes('05-queue.png'))).toBe(true);
+      if (target !== 'spray') {
+        expect(page.recipes[device][slot].sources).not.toContain('07-playlist.png');
+      }
+    }
+  });
+
+  it('refuses to hide a composite or a native card with a playlist', () => {
+    const page = readCppPage('kilter');
+    for (const slot of [0, 5]) {
+      const invalid = { ...page.recipes.phone[slot], story: 'playlist' };
+      expect(() => cppStoryRecipes({ ...page, recipes: { ...page.recipes, phone: [invalid] } }, 'phone')).toThrow(
+        'Unsupported CPP story',
+      );
+    }
+  });
+
   it.each(CPP_TARGETS)('isolates every %s sheet without changing recipe inputs', (target) => {
     const page = readCppPage(target);
     for (const device of ['phone', 'ipad'] as const) {
@@ -142,7 +178,9 @@ describe('visual capture inventory', () => {
           expect(capture.storyId).toMatch(/-(queue|search|status)$/);
         }
       }
-      expect(plan.filter(({ cppNavigation }) => cppNavigation === 'restart')).toHaveLength(target === 'spray' ? 2 : 3);
+      expect(plan.filter(({ cppNavigation }) => cppNavigation === 'restart')).toHaveLength(
+        target === 'moonboard' ? 3 : 2,
+      );
     }
   });
   it('rejects a target whose primary board has no corresponding scene fixture', () => {

@@ -6,7 +6,7 @@ import { iosStoryNavigationFlow, orientedStoryUrl } from './ios-story-navigation
 import { StoryReadyTimeout } from './mobile-stories';
 import type { CaptureLogBoundary } from './capture-readiness-logs';
 import type { CppPage } from './screenshot-cpp';
-import { IOS_CAMPAIGN_CAPTURE_NAMES } from './screenshot-presentation';
+import { IOS_CAMPAIGN_CAPTURE_NAMES, type ScreenshotRecipe } from './screenshot-presentation';
 import {
   CPP_STORY_SCENES,
   CPP_STORY_TARGETS,
@@ -265,6 +265,20 @@ export function readVisualStoryCaptures(flowFile: string, surface: CaptureSurfac
   return captures;
 }
 
+/** Only view stories can render a board-specific playlist outside Spray.
+ * Recordings still use the manifest's original queue or grade capture. */
+export function cppStoryRecipes(page: CppPage, device: 'phone' | 'ipad'): ScreenshotRecipe[] {
+  return page.recipes[device].map((recipe) => {
+    if (!('story' in recipe)) {
+      return recipe;
+    }
+    if (recipe.story !== 'playlist' || recipe.sources.length !== 1 || recipe.liveActivity || recipe.boardLabels) {
+      throw new Error(`Unsupported CPP story for ${recipe.output}`);
+    }
+    return { output: recipe.output, caption: 'cppPlaylist', layout: 'screen', sources: ['07-playlist.png'] };
+  });
+}
+
 export function cppStoryCaptures(page: CppPage, device: 'phone' | 'ipad'): VisualStoryCapture[] {
   const target = (Object.keys(CPP_STORY_TARGETS) as CppStoryTarget[]).find(
     (candidate) => CPP_STORY_TARGETS[candidate].boardId === page.primaryBoard.id,
@@ -272,7 +286,7 @@ export function cppStoryCaptures(page: CppPage, device: 'phone' | 'ipad'): Visua
   if (!target) {
     throw new Error(`No CPP scene fixtures for ${page.primaryBoard.id}`);
   }
-  const names = [...new Set(page.recipes[device].flatMap((recipe) => recipe.sources))];
+  const names = [...new Set(cppStoryRecipes(page, device).flatMap((recipe) => recipe.sources))];
   return names.map((filename) => {
     const name = filename.replace(/\.png$/, '');
     if (name === ISLAND_SHOT) {
