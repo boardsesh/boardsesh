@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useWindowDimensions } from 'react-native';
 import type { SearchBarCommands } from 'react-native-screens';
 import { buildStoryAscents } from '../../dev/fixtures/ascents';
+import { buildCrossBoardLogbook, CROSS_BOARD_NOW, CROSS_BOARD_SESSIONS } from '../../dev/fixtures/cross-board-logbook';
 import { useStoryBoardFixture } from '../../dev/stories/story-board-fixture';
 import type { StoryModule } from '../../dev/stories/types';
 import { useStoryBottomInset } from '../../dev/stories/use-story-bottom-inset';
@@ -29,7 +30,15 @@ import { useLogbookFilterSurfaces } from './use-logbook-filter-surfaces';
 import { useLogbookFilters } from './use-logbook-filters';
 import type { LogbookGradeScale } from './use-logbook-grade-scale';
 
-type ScreenState = 'populated' | 'december' | 'searching' | 'emptyFiltered' | 'empty' | 'offline' | 'other';
+type ScreenState =
+  | 'populated'
+  | 'crossBoard'
+  | 'december'
+  | 'searching'
+  | 'emptyFiltered'
+  | 'empty'
+  | 'offline'
+  | 'other';
 
 const noop = () => {};
 const formatStoryGrade = (grade: string | null | undefined, board?: string | null) =>
@@ -47,7 +56,10 @@ const isPinned = (kind: LogbookPinnableChipKind) => LOGBOOK_DEFAULT_PINNED_CHIPS
 // Two December 2026 sessions, for the scoped story.
 const DECEMBER_TIMES = ['2026-12-12T18:40:00.000Z', '2026-12-12T18:20:00.000Z', '2026-12-04T19:10:00.000Z'];
 const OCTOBER_NOW = Date.parse('2026-10-26T12:00:00Z');
-const DECEMBER_NOW = Date.parse('2026-12-15T12:00:00Z');
+const STORY_CLOCKS: Partial<Record<ScreenState, number>> = {
+  december: Date.parse('2026-12-15T12:00:00Z'),
+  crossBoard: CROSS_BOARD_NOW,
+};
 
 function storyScope(state: ScreenState, boardType: string) {
   if (state === 'december') {
@@ -66,27 +78,26 @@ function LogbookScreenStory({ state }: { state: ScreenState }) {
   const own = state !== 'other';
   const boardType = fixture.board.boardName;
 
-  const ascents = useMemo(
-    () =>
-      buildStoryAscents(fixture).map((ascent, index) => ({
-        ...ascent,
-        wall: fixture.label,
-        climbedAt: state === 'december' ? (DECEMBER_TIMES[index] ?? DECEMBER_TIMES[2]) : ascent.climbedAt,
-      })),
-    [fixture, state],
-  );
+  const ascents = useMemo(() => {
+    if (state === 'crossBoard') {
+      return buildCrossBoardLogbook();
+    }
+    return buildStoryAscents(fixture).map((ascent, index) => ({
+      ...ascent,
+      wall: fixture.label,
+      climbedAt: state === 'december' ? (DECEMBER_TIMES[index] ?? DECEMBER_TIMES[2]) : ascent.climbedAt,
+    }));
+  }, [fixture, state]);
   // Searching for the first word of the first climb's name, so a row matches.
   const searchTerm = state === 'searching' ? (ascents[0]?.climbName.split(' ')[0] ?? '') : '';
-  const boardOptions = useMemo(
-    () => [
-      {
-        boardType,
-        label: formatBoardDisplayName(boardType),
-        layouts: [{ layoutId: fixture.board.layoutId, label: getLayoutDisplayName(boardType, fixture.board.layoutId) }],
-      },
-    ],
-    [boardType, fixture.board.layoutId],
-  );
+  const boardOptions = useMemo(() => {
+    const boards = state === 'crossBoard' ? CROSS_BOARD_SESSIONS.map(({ fixture }) => fixture.board) : [fixture.board];
+    return boards.map(({ boardName, layoutId }) => ({
+      boardType: boardName,
+      label: formatBoardDisplayName(boardName),
+      layouts: [{ layoutId, label: getLayoutDisplayName(boardName, layoutId) }],
+    }));
+  }, [fixture.board, state]);
 
   // The real filter state, surfaces and scope pins; a story never saves (persist: false).
   const scope = useMemo(() => storyScope(state, boardType), [state, boardType]);
@@ -119,7 +130,7 @@ function LogbookScreenStory({ state }: { state: ScreenState }) {
     return buildLogbookListRows(visible, { hasMore: false });
   }, [state, ascents, searchTerm]);
 
-  const now = state === 'december' ? DECEMBER_NOW : OCTOBER_NOW;
+  const now = STORY_CLOCKS[state] ?? OCTOBER_NOW;
   const renderItem = useCallback(
     ({ item }: { item: LogbookScreenListRow }) => {
       if (item.type === 'divider') {
@@ -206,6 +217,7 @@ const stories: StoryModule = {
   title: 'You / Logbook screen',
   stories: {
     populated: screenStory('Your logbook, search in the bar', 'populated'),
+    crossBoard: screenStory('Kilter, MoonBoard and Tension in one logbook', 'crossBoard'),
     december: screenStory('Opened on December 2026 and a board', 'december'),
     searching: screenStory('Searching by climb name', 'searching'),
     emptyFiltered: screenStory('No climbs match the filters', 'emptyFiltered'),

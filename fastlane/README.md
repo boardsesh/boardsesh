@@ -447,8 +447,9 @@ the supply-style `en-US/images/phoneScreenshots/` structure and synced by
 SHA-256 (matching leading images stay, the rest are replaced). It commits through
 the review-protected Play listing runner described below.
 
-The default iOS replay campaign produces nine composed iPhone images from
-18 real captures and retains the six-image iPad story. Five app locales on five devices
+The default iOS replay campaign produces nine images for each standard iPhone
+from 17 simulator captures and, where available, a physical Live Activity
+capture. Each iPad has six images. Five app locales on five devices
 generate 25 native shards and 30 storefront sets, containing 228 default-listing
 images (the iPhone Duo set adds eight per storefront).
 Italian phone slot 07 uses `07-session-detail.png`, framed from the native
@@ -470,6 +471,14 @@ version is editable and inspect the contact sheets and upload result.
 - Run separately with `locales=zh-CN` and `publish_baseline=false` to replace
   only the five Chinese device sets in Apple's `zh-Hans` localization.
 - Use `upload=false` for capture only. A failed capture blocks the upload.
+
+For a Profile refresh, first capture with `upload=false` and
+`publish_baseline=false`. Check `05-profile.png` on both iPads and the closed
+iPhone Duo for the one-scroll Profile with its time and board selector.
+On both standard iPhones check `05-one-logbook.png` for the standalone Logbook
+with climbs across boards. The phone campaign keeps Profile as a raw source.
+See the [capture mapping](../docs/marketing/app-store-creative-assets.md#capture-prerequisite-and-campaign-order)
+before changing a story or a fixture.
 
 **Mobile Screenshots (Android)** retains the captured images as an artifact.
 For a Play refresh, `commit_to_main=true` on a manual run commits the PNGs

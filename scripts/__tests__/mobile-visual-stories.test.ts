@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { cppStoryCaptures, readVisualStoryCaptures, storyForCaptureName } from '../lib/mobile-visual-stories';
+import {
+  cppStoryCaptures,
+  iosStoreCapture,
+  readVisualStoryCaptures,
+  storyForCaptureName,
+} from '../lib/mobile-visual-stories';
 import { CPP_TARGETS, readCppPage } from '../lib/screenshot-cpp';
+import { IOS_CAMPAIGN_CAPTURE_NAMES } from '../lib/screenshot-presentation';
 
 const maestroRoot = resolve(import.meta.dirname, '../../packages/mobile/.maestro');
 describe('visual capture inventory', () => {
@@ -18,6 +24,33 @@ describe('visual capture inventory', () => {
       expect(capture.storyId).toMatch(/^[a-z0-9-]+--[a-z0-9-]+$/);
     }
   });
+
+  it('uses the one-scroll Profile and its full Logbook in the iPhone capture inventory', () => {
+    const profileScreens = expect.arrayContaining([
+      { name: '09-profile', storyId: 'profile-summary--established' },
+      { name: '08-logbook', storyId: 'logbook-screen--cross-board' },
+    ]);
+    expect(IOS_CAMPAIGN_CAPTURE_NAMES.map(iosStoreCapture)).toEqual(profileScreens);
+    expect(readVisualStoryCaptures(resolve(maestroRoot, 'app-store.yaml'), 'ios-store')).toEqual(profileScreens);
+  });
+
+  it.each(['app-store-ipad.yaml', 'app-store-duo.yaml'])('uses the one-scroll Profile in %s', (filename) => {
+    expect(readVisualStoryCaptures(resolve(maestroRoot, filename), 'ios-store')).toContainEqual({
+      name: '05-profile',
+      storyId: 'profile-summary--established',
+    });
+  });
+
+  it('keeps the Android composite and help screenshots on their existing views', () => {
+    const android = readVisualStoryCaptures(resolve(maestroRoot, 'app-store-android.yaml'));
+    expect(android).toContainEqual({ name: '06-profile', storyId: 'progress--overview' });
+    expect(android).toContainEqual({ name: '14-logbook', storyId: 'logbook--populated' });
+    expect(readVisualStoryCaptures(resolve(maestroRoot, 'help.yaml'))).toContainEqual({
+      name: '08-logbook',
+      storyId: 'logbook--populated',
+    });
+  });
+
   it.each(CPP_TARGETS)('uses each exact CPP board geometry for %s', (target) => {
     const page = readCppPage(target);
     for (const device of ['phone', 'ipad'] as const) {

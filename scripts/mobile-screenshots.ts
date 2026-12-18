@@ -220,7 +220,7 @@ import {
   storyNavigationFlow,
   type ReadyStory,
   cppStoryCaptures,
-  storyForCaptureName,
+  iosStoreCapture,
   type VisualStoryCapture,
 } from './lib/mobile-visual-stories';
 
@@ -5126,19 +5126,16 @@ export function* visualStorySession(
               inner: false,
             });
           } else if (descriptor && usesDuoStoreFlow(options, descriptor)) {
-            passes.push({ captures: readVisualStoryCaptures(join(MAESTRO_DIR, 'app-store-duo.yaml')), inner: false });
-            passes.push({ captures: readVisualStoryCaptures(join(MAESTRO_DIR, DUO_INNER_FLOW_FILE)), inner: true });
+            const outer = join(MAESTRO_DIR, 'app-store-duo.yaml');
+            const inner = join(MAESTRO_DIR, DUO_INNER_FLOW_FILE);
+            passes.push({ captures: readVisualStoryCaptures(outer, 'ios-store'), inner: false });
+            passes.push({ captures: readVisualStoryCaptures(inner, 'ios-store'), inner: true });
           } else if (descriptor && options.flow === 'app-store-campaign' && !isIpadScreenshotDevice(descriptor)) {
-            passes.push({
-              captures: IOS_CAMPAIGN_CAPTURE_NAMES.map((filename) => ({
-                name: filename.replace(/\.png$/, ''),
-                storyId: storyForCaptureName(filename),
-              })),
-              inner: false,
-            });
+            passes.push({ captures: IOS_CAMPAIGN_CAPTURE_NAMES.map(iosStoreCapture), inner: false });
           } else {
             const flow = descriptor ? iosSourceFlowFile(options, descriptor) : flowFileForPlatform(options, 'android');
-            passes.push({ captures: readVisualStoryCaptures(flow), inner: false });
+            const iosStore = descriptor && ['app-store', 'app-store-campaign'].includes(options.flow);
+            passes.push({ captures: readVisualStoryCaptures(flow, iosStore ? 'ios-store' : 'default'), inner: false });
           }
           for (const pass of passes) {
             if (hingeLog) {
