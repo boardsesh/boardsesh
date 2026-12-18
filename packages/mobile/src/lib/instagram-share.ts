@@ -8,6 +8,8 @@ type InstagramArtwork = {
   imageUri: string;
   sticker: boolean;
   videoUri?: string;
+  /** Plain text for the climber to paste into their Reel caption. */
+  caption?: string;
 };
 
 type InstagramShareModule = {
@@ -15,6 +17,7 @@ type InstagramShareModule = {
   save(imageUri: string): Promise<void>;
   // A video means Reel. Stories take a background card or a standalone sticker.
   open(appId: string, imageUri: string, sticker: boolean, videoUri: string | null): Promise<void>;
+  openReelWithCaption?(appId: string, imageUri: string, videoUri: string, caption: string): Promise<void>;
 };
 
 const native = requireOptionalNativeModule<InstagramShareModule>('BoardseshInstagramShare');
@@ -37,8 +40,19 @@ export async function isInstagramAvailable(action: InstagramEditor): Promise<boo
   }
 }
 
+/** A regular Reel handoff on older iOS builds would overwrite the copied caption. */
+export async function isBetaReelAvailable(): Promise<boolean> {
+  return typeof native?.openReelWithCaption === 'function' && isInstagramAvailable('reel');
+}
+
 /** Resolves on editor launch or completed file save. Only Instagram knows whether a post was published. */
-export async function shareInstagramArtwork({ action, imageUri, sticker, videoUri }: InstagramArtwork): Promise<void> {
+export async function shareInstagramArtwork({
+  action,
+  imageUri,
+  sticker,
+  videoUri,
+  caption,
+}: InstagramArtwork): Promise<void> {
   if (!native) {
     throw new Error('Instagram sharing requires a newer native build');
   }
@@ -60,6 +74,12 @@ export async function shareInstagramArtwork({ action, imageUri, sticker, videoUr
   }
   if (!sticker || !videoUri) {
     throw new Error('Reels require a video and sticker');
+  }
+  if (caption) {
+    if (typeof native.openReelWithCaption !== 'function') {
+      throw new Error('Reel captions require a newer native build');
+    }
+    return native.openReelWithCaption(instagramAppId, imageUri, videoUri, caption);
   }
   return native.open(instagramAppId, imageUri, sticker, videoUri);
 }

@@ -56,7 +56,17 @@ Climb → Share offers two extra transparent stickers for beta videos.
 - **Beta** shows the climb name above the full board. The selected holds match the current mirrored view. The grade and angle sit below the diagram, for example **V8 · 40°**. The sticker leaves out the board name and field labels.
 - **Text** leaves more of the video visible. Three centered lines show the climb name, the grade and angle (for example `V8 * 40°`), and Boardsesh. There’s no board diagram or app icon. If the climb has no grade, the second line shows just the angle. Direct sharing to Stories omits the Boardsesh line.
 
-Choose Reel to pick a local clip, or use Copy sticker or Save sticker to Photos for a video already in progress. Support for pasting and importing transparent PNGs depends on the receiving editor. Boardsesh accepts clips from 3 to 60 seconds, up to 50 MB. A Reel receives a local video and a separate sticker. The clipboard and saved files contain the PNG only.
+Choose Reel to pick a local clip, or use Copy sticker or Save sticker to Photos for a video already in progress. Support for pasting and importing transparent PNGs depends on the receiving editor. Boardsesh accepts clips from 3 to 60 seconds, up to 50 MB. A Reel receives a local video and a separate sticker. Copy sticker and Save sticker to Photos export only the PNG.
+
+### Share your beta
+
+Climbers can also add a sticker while attaching a beta video to a climb.
+
+1. **Your caption.** Boardsesh copies the suggested caption when you open Instagram. Copy caption also lets you copy it separately.
+2. **Post it as a reel.** The preview starts with Board, the same sticker as Beta in the Share sheet. Switch to Text to hide the diagram. Tap Choose video for Instagram and pick a clip. Boardsesh copies the caption and opens Instagram with the clip and sticker as separate layers. Paste the caption into Instagram before posting.
+3. **Send it back to Boardsesh.** Share the posted Reel to Boardsesh or paste its link into the sheet to attach it to the climb.
+
+Choose None in step 2 to open the Instagram camera without a sticker. If the app build or climb doesn’t support stickers, or Instagram isn’t installed, step 2 keeps the existing Open Instagram button and website fallback.
 
 ## Full-screen cards
 

@@ -10,6 +10,14 @@ import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const analytics = vi.hoisted(() => ({ track: vi.fn() }));
+const highlight = vi.hoisted(() => ({ enabled: false, launcher: vi.fn() }));
+vi.mock('../../hooks/use-highlight-share', () => ({ useHighlightShare: () => (highlight.enabled ? vi.fn() : null) }));
+vi.mock('../highlight-share/BetaReelLauncher', () => ({
+  default: (props: { caption: string }) => {
+    highlight.launcher(props);
+    return createElement('div', null, 'reel sticker');
+  },
+}));
 
 // The attach mutation. `mutate` synchronously invokes the success callback so
 // the component's onSuccess (where the analytics fire) runs inline in the test.
@@ -33,6 +41,7 @@ const clipboard = vi.hoisted(() => ({ setStringAsync: vi.fn(async (_text: string
 vi.mock('../../lib/analytics', () => ({ track: analytics.track }));
 
 vi.mock('react-native', () => ({
+  ActivityIndicator: () => null,
   Platform: { OS: 'ios' },
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
@@ -96,6 +105,8 @@ const CLIMB = {
 } as unknown as Parameters<typeof AddBetaVideoSheet>[0]['climb'];
 
 beforeEach(() => {
+  highlight.enabled = false;
+  highlight.launcher.mockClear();
   analytics.track.mockClear();
   attach.mutate.mockClear();
   attach.isPending = false;
@@ -112,6 +123,8 @@ function renderSheet() {
       climb: CLIMB,
       boardName: 'kilter',
       layoutId: 1,
+      sizeId: 7,
+      setIds: '1,20',
       angle: 40,
       onClose: vi.fn(),
     }),
@@ -129,6 +142,32 @@ function typeAndSubmit(url: string) {
 }
 
 describe('AddBetaVideoSheet attach analytics', () => {
+  it('passes the pinned climb and caption into the sticker picker and still accepts the posted link', async () => {
+    highlight.enabled = true;
+    const sheet = renderSheet();
+    await sheet.findByText('reel sticker');
+    expect(highlight.launcher).toHaveBeenCalledWith(
+      expect.objectContaining({
+        caption: expect.stringContaining('Test Climb'),
+        target: {
+          kind: 'climb',
+          id: 'climb-1',
+          boardType: 'kilter',
+          layoutId: 1,
+          sizeId: 7,
+          setIds: '1,20',
+          angle: 40,
+          mirrored: false,
+        },
+      }),
+    );
+    typeAndSubmit('https://www.instagram.com/reel/ABC123/');
+    expect(attach.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ climbUuid: 'climb-1', angle: 40 }),
+      expect.anything(),
+    );
+  });
+
   it('fires "Beta Video Added" with platform "TikTok" on a successful submit', () => {
     renderSheet();
     typeAndSubmit('https://www.tiktok.com/@user/video/123');

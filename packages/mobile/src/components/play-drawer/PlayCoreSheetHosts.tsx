@@ -155,6 +155,8 @@ export function PlayCoreSheetHosts({
           climb={betaVideoTarget?.climb ?? displayedClimb ?? null}
           boardName={(betaVideoTarget?.boardConfig.boardName ?? boardName) as BoardName}
           layoutId={betaVideoTarget?.boardConfig.layoutId ?? layoutId}
+          sizeId={betaVideoTarget?.boardConfig.sizeId ?? sizeId}
+          setIds={betaVideoTarget?.boardConfig.setIds ?? setIds}
           angle={betaVideoTarget?.boardConfig.angle ?? angle}
           onClose={handleCloseAddBetaVideo}
         />

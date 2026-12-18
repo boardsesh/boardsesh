@@ -16,6 +16,7 @@ const calls = vi.hoisted(() => ({
   copy: vi.fn(),
   write: vi.fn(),
   release: vi.fn(),
+  track: vi.fn(),
   finish: vi.fn(),
   current: true,
   authChanged: () => {},
@@ -86,7 +87,9 @@ vi.mock('../../sheet-snap-points', () => ({ LARGE_SNAP_POINTS: ['90%'] }));
 vi.mock('../../../theme/tokens', () => ({ cardCorners: {}, spacing: {} }));
 vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'font' }) }));
 vi.mock('../../../lib/graphql/client', () => ({ getHttpClient: () => ({ request: calls.request }) }));
+vi.mock('../../../lib/analytics', () => ({ track: calls.track }));
 vi.mock('../../../lib/instagram-share', () => ({
+  isBetaReelAvailable: calls.available,
   isInstagramAvailable: calls.available,
   shareInstagramArtwork: calls.share,
   hasInstagramShareModule: () => true,
@@ -106,6 +109,7 @@ vi.mock('../../../lib/temporary-share-image', () => ({
 }));
 
 import HighlightShareSheet from '../HighlightShareSheet';
+import BetaReelLauncher from '../BetaReelLauncher';
 import { HighlightShareProvider } from '../../../providers/highlight-share-provider';
 import { useHighlightShare } from '../../../hooks/use-highlight-share';
 import { HighlightShareHost } from '../HighlightShareHost';
@@ -141,6 +145,80 @@ beforeEach(() => {
   );
 });
 afterEach(cleanup);
+
+describe('Share your beta', () => {
+  const caption = 'Mighty Morphin V8 @ 40°';
+  function beta() {
+    return render(<BetaReelLauncher target={climb} caption={caption} cameraButton={<button>camera</button>} />);
+  }
+
+  it.each(['beta', 'text'])('opens a Reel with the %s sticker and a pasteable caption', async (style) => {
+    beta();
+    await screen.findByText('preview-png');
+    expect(calls.request.mock.calls[0][0].variables.input).toMatchObject({ ...climb, style: 'beta' });
+    if (style === 'text') {
+      click('textSticker');
+      await screen.findByText('preview-png');
+    }
+    click('chooseClip');
+    await waitFor(() =>
+      expect(calls.share).toHaveBeenCalledWith({
+        action: 'reel',
+        sticker: true,
+        imageUri: 'file:///image.png',
+        videoUri: clip.uri,
+        caption,
+      }),
+    );
+    expect(calls.request.mock.calls.at(-1)?.[0].variables.input).toMatchObject({
+      ...climb,
+      gradeFormat: 'font',
+      style,
+      branded: true,
+    });
+    expect(JSON.stringify(calls.request.mock.calls)).not.toContain(caption);
+    expect(calls.track).toHaveBeenCalledWith('Beta Instagram Opened', expect.objectContaining({ opened: true }));
+    expect(screen.getByText('chooseClip')).toBeTruthy();
+  });
+
+  it('keeps the camera path without generating a sticker when the native handoff is unavailable', async () => {
+    calls.available.mockResolvedValue(false);
+    beta();
+    await screen.findByText('camera');
+    expect(screen.queryByText('chooseClip')).toBeNull();
+    expect(calls.request).not.toHaveBeenCalled();
+  });
+
+  it('lets the climber opt out or retry when the artwork is unavailable', async () => {
+    calls.request.mockRejectedValueOnce(new Error('offline'));
+    beta();
+    await screen.findByText('stickerFailed');
+    click('retry');
+    await screen.findByText('preview-png');
+    click('noSticker');
+    expect(screen.getByText('camera')).toBeTruthy();
+    expect(screen.queryByText('preview-png')).toBeNull();
+    expect(calls.request).toHaveBeenCalledTimes(2);
+    expect(calls.pick).not.toHaveBeenCalled();
+  });
+
+  it('leaves the clipboard alone when the clip picker is cancelled or the composer closes', async () => {
+    const picker = Promise.withResolvers<unknown>();
+    calls.pick.mockResolvedValueOnce({ canceled: true }).mockReturnValueOnce(picker.promise);
+    const composer = beta();
+    await screen.findByText('preview-png');
+    await act(async () => {
+      click('chooseClip');
+    });
+    click('chooseClip');
+    composer.unmount();
+    await act(async () => picker.resolve({ canceled: false, assets: [clip] }));
+    expect(calls.release).toHaveBeenCalledWith(false);
+    expect(calls.share).not.toHaveBeenCalled();
+    expect(calls.copy).not.toHaveBeenCalled();
+    expect(calls.track).not.toHaveBeenCalled();
+  });
+});
 
 describe('highlight share sheet', () => {
   it.each(['beta', 'text'])('copies the %s climb sticker as PNG bytes for an existing video', async (style) => {

@@ -1,6 +1,7 @@
 import ExpoModulesCore
 import Photos
 import UIKit
+import UniformTypeIdentifiers
 
 public class InstagramShareModule: Module {
     private static let story = "instagram-stories://share"
@@ -29,25 +30,36 @@ public class InstagramShareModule: Module {
         }
 
         AsyncFunction("open") { (appID: String, imageUri: String, sticker: Bool, videoUri: String?, promise: Promise) in
-            // Keep file I/O on Expo's module queue. Restrict both inputs to our
-            // cache, where the artwork and expo-image-picker's local copy live.
-            guard let image = Self.readAsset(imageUri, maxBytes: 10 * 1024 * 1024) else {
-                promise.reject("ERR_IMAGE", "Cannot read local artwork")
+            Self.share(appID: appID, imageUri: imageUri, sticker: sticker, videoUri: videoUri, caption: nil, promise: promise)
+        }
+
+        AsyncFunction("openReelWithCaption") {
+            (appID: String, imageUri: String, videoUri: String, caption: String, promise: Promise) in
+            Self.share(appID: appID, imageUri: imageUri, sticker: true, videoUri: videoUri, caption: caption, promise: promise)
+        }
+    }
+
+    private static func share(
+        appID: String, imageUri: String, sticker: Bool, videoUri: String?, caption: String?, promise: Promise
+    ) {
+        // Keep file I/O on Expo's module queue. Restrict both inputs to our
+        // cache, where the artwork and expo-image-picker's local copy live.
+        guard let image = Self.readAsset(imageUri, maxBytes: 10 * 1024 * 1024) else {
+            promise.reject("ERR_IMAGE", "Cannot read local artwork")
+            return
+        }
+        let video: Data?
+        if let videoUri {
+            guard sticker, let clip = Self.readAsset(videoUri, maxBytes: 50 * 1024 * 1024) else {
+                promise.reject("ERR_VIDEO", "Cannot read local Reel video")
                 return
             }
-            let video: Data?
-            if let videoUri {
-                guard sticker, let clip = Self.readAsset(videoUri, maxBytes: 50 * 1024 * 1024) else {
-                    promise.reject("ERR_VIDEO", "Cannot read local Reel video")
-                    return
-                }
-                video = clip
-            } else {
-                video = nil
-            }
-            DispatchQueue.main.async {
-                Self.openInstagram(appID: appID, image: image, sticker: sticker, video: video, promise: promise)
-            }
+            video = clip
+        } else {
+            video = nil
+        }
+        DispatchQueue.main.async {
+            Self.openInstagram(appID: appID, image: image, sticker: sticker, video: video, caption: caption, promise: promise)
         }
     }
 
@@ -84,7 +96,9 @@ public class InstagramShareModule: Module {
     }
 
     @MainActor
-    private static func openInstagram(appID: String, image: Data, sticker: Bool, video: Data?, promise: Promise) {
+    private static func openInstagram(
+        appID: String, image: Data, sticker: Bool, video: Data?, caption: String?, promise: Promise
+    ) {
         let scheme = video == nil ? "\(story)?source_application=\(appID)" : reel
         guard let url = URL(string: scheme), UIApplication.shared.canOpenURL(url) else {
             promise.reject("ERR_UNAVAILABLE", "Instagram editor unavailable")
@@ -95,8 +109,14 @@ public class InstagramShareModule: Module {
         if let video {
             // Meta's Swift Reels contract uses separate items, including the
             // app ID. Stories use a single item and the app ID in the URL.
+            // Offer plain text for Paste on the first item. A separate write
+            // to pasteboard.string would replace the entire Reel payload.
+            var background = ["com.instagram.sharedSticker.backgroundVideo": video]
+            if let caption {
+                background[UTType.utf8PlainText.identifier] = Data(caption.utf8)
+            }
             items = [
-                ["com.instagram.sharedSticker.backgroundVideo": video],
+                background,
                 ["com.instagram.sharedSticker.stickerImage": image],
                 ["com.instagram.sharedSticker.appID": appID],
             ]

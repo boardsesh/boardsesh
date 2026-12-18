@@ -12,7 +12,7 @@ import { useGradeFormat } from '../../hooks/use-grade-format';
 import type { HighlightTarget } from '../../hooks/use-highlight-share';
 import { isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { getHttpClient } from '../../lib/graphql/client';
-import { isInstagramAvailable, shareInstagramArtwork } from '../../lib/instagram-share';
+import { isBetaReelAvailable, isInstagramAvailable, shareInstagramArtwork } from '../../lib/instagram-share';
 import { trackPickedClip, validateShareImage, withTemporaryShareImage } from '../../lib/temporary-share-image';
 
 type Action = 'story' | 'reel' | 'save' | 'copySticker';
@@ -38,9 +38,10 @@ async function render(input: InstagramArtworkInput, generation: number, signal: 
 export function useHighlightArtwork(
   target: HighlightTarget,
   generation: number,
-  style: InstagramArtworkStyle,
+  style: InstagramArtworkStyle | null,
   crew: boolean,
   onOpened: () => void,
+  reelCaption?: string,
 ) {
   const { gradeFormat } = useGradeFormat();
   const [available, setAvailable] = useState<{ story: boolean; reel: boolean }>();
@@ -49,15 +50,17 @@ export function useHighlightArtwork(
   const [busy, setBusy] = useState<Action>();
   const [feedback, setFeedback] = useState<Feedback>();
   const flight = useRef<AbortController | null>(null);
-  const input = useMemo<InstagramArtworkInput>(
-    () => ({
-      ...(target.kind === 'session'
-        ? { kind: target.kind, id: target.id, crew: target.scope === 'crew' || (target.scope === 'both' && crew) }
-        : target),
-      gradeFormat,
-      style,
-      branded: true,
-    }),
+  const betaComposer = reelCaption !== undefined;
+  const input = useMemo<InstagramArtworkInput | null>(
+    () =>
+      style && {
+        ...(target.kind === 'session'
+          ? { kind: target.kind, id: target.id, crew: target.scope === 'crew' || (target.scope === 'both' && crew) }
+          : target),
+        gradeFormat,
+        style,
+        branded: true,
+      },
     [target, style, gradeFormat, crew],
   );
 
@@ -67,16 +70,26 @@ export function useHighlightArtwork(
   }, []);
 
   useEffect(() => {
+    if (betaComposer) {
+      void isBetaReelAvailable().then((reel) => setAvailable({ story: false, reel }));
+      return;
+    }
     void Promise.all([isInstagramAvailable('story'), isInstagramAvailable('reel')]).then(([story, reel]) =>
       setAvailable({ story, reel }),
     );
-  }, []);
+  }, [betaComposer]);
 
+  // The beta sheet also opens for attaching an existing link. Don't render
+  // artwork for the camera-only flow or a binary without caption support.
+  const previewEnabled = !betaComposer || available?.reel === true;
   useEffect(() => {
-    const controller = new AbortController();
     setFeedback(undefined);
     setPreview(undefined);
     setBusy(undefined);
+    if (!input || !previewEnabled) {
+      return;
+    }
+    const controller = new AbortController();
     void render(input, generation, controller.signal).then(
       (image) => {
         if (!controller.signal.aborted) {
@@ -93,14 +106,14 @@ export function useHighlightArtwork(
       cancel();
       controller.abort();
     };
-  }, [input, generation, retryCount, cancel]);
+  }, [input, generation, retryCount, cancel, previewEnabled]);
 
   // Never flash a previous style or another crew's image while the new request starts.
   const image = preview?.input === input ? preview.image : undefined;
   const canCopySticker = style === 'beta' || style === 'text';
   async function send(action: Action) {
     const sticker = style !== 'card';
-    if (!image || flight.current || !isAuthCredentialGenerationCurrent(generation)) {
+    if (!input || !image || flight.current || !isAuthCredentialGenerationCurrent(generation)) {
       return;
     }
     if (action === 'copySticker' && !canCopySticker) {
@@ -160,7 +173,7 @@ export function useHighlightArtwork(
           if (!current()) {
             return;
           }
-          await shareInstagramArtwork({ action, imageUri, sticker, videoUri });
+          await shareInstagramArtwork({ action, imageUri, sticker, videoUri, caption: reelCaption });
           handedOff = true;
         },
         action !== 'save',

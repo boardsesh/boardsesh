@@ -1541,9 +1541,8 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
                 key={composerCredentialScope}
                 visible={betaVideoVisible}
                 climb={betaVideoData.climb}
+                {...betaVideoData.boardConfig}
                 boardName={betaVideoData.boardConfig.boardName as BoardName}
-                layoutId={betaVideoData.boardConfig.layoutId}
-                angle={betaVideoData.boardConfig.angle}
                 onClose={closeAddBetaVideo}
                 onFullyDismissed={clearBetaVideoSheet}
               />

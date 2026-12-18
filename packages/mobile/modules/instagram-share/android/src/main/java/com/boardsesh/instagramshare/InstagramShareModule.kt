@@ -1,12 +1,15 @@
 package com.boardsesh.instagramshare
 
 import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.PersistableBundle
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import expo.modules.kotlin.exception.Exceptions
@@ -40,41 +43,61 @@ class InstagramShareModule : Module() {
         }
 
         AsyncFunction("open") { appId: String, imageUri: String, sticker: Boolean, videoUri: String? ->
-            val image = contentUri(localFile(imageUri, 10L * 1024 * 1024))
-            val video = videoUri?.let { contentUri(localFile(it, 50L * 1024 * 1024)) }
-            val intent = if (video != null) {
-                require(sticker) { "Reels require a sticker" }
-                Intent(REEL).apply {
-                    setDataAndType(video, "video/*")
-                    putExtra(Intent.EXTRA_STREAM, video)
-                    putExtra("source_application", context.packageName)
-                    putExtra("com.instagram.platform.extra.APPLICATION_ID", appId)
-                }
-            } else {
-                Intent(STORY).apply {
-                    putExtra("source_application", appId)
-                    if (sticker) {
-                        type = "image/png"
-                        putExtra("top_background_color", "#302451")
-                        putExtra("bottom_background_color", "#181225")
-                    } else {
-                        setDataAndType(image, "image/png")
-                    }
-                }
-            }
-
-            if (sticker) intent.putExtra("interactive_asset_uri", image)
-            intent.setPackage(INSTAGRAM)
-            // EXTRA_STREAM and interactive_asset_uri alone do not propagate read
-            // grants. ClipData covers both layers for the receiving activity's
-            // lifetime without leaving persistent permissions behind.
-            intent.clipData = ClipData.newRawUri(null, video ?: image).apply {
-                if (video != null) addItem(ClipData.Item(image))
-            }
-            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            check(intent.resolveActivity(context.packageManager) != null) { "Instagram editor unavailable" }
-            appContext.throwingActivity.startActivity(intent)
+            openInstagram(appId, imageUri, sticker, videoUri)
         }
+
+        AsyncFunction("openReelWithCaption") { appId: String, imageUri: String, videoUri: String, caption: String ->
+            openInstagram(appId, imageUri, true, videoUri, caption)
+        }
+    }
+
+    private fun openInstagram(
+        appId: String, imageUri: String, sticker: Boolean, videoUri: String?, caption: String? = null
+    ) {
+        val image = contentUri(localFile(imageUri, 10L * 1024 * 1024))
+        val video = videoUri?.let { contentUri(localFile(it, 50L * 1024 * 1024)) }
+        val intent = if (video != null) {
+            require(sticker) { "Reels require a sticker" }
+            Intent(REEL).apply {
+                setDataAndType(video, "video/*")
+                putExtra(Intent.EXTRA_STREAM, video)
+                putExtra("source_application", context.packageName)
+                putExtra("com.instagram.platform.extra.APPLICATION_ID", appId)
+            }
+        } else {
+            Intent(STORY).apply {
+                putExtra("source_application", appId)
+                if (sticker) {
+                    type = "image/png"
+                    putExtra("top_background_color", "#302451")
+                    putExtra("bottom_background_color", "#181225")
+                } else {
+                    setDataAndType(image, "image/png")
+                }
+            }
+        }
+
+        if (sticker) intent.putExtra("interactive_asset_uri", image)
+        intent.setPackage(INSTAGRAM)
+        // EXTRA_STREAM and interactive_asset_uri alone do not propagate read
+        // grants. ClipData covers both layers for the receiving activity's
+        // lifetime without leaving persistent permissions behind.
+        intent.clipData = ClipData.newRawUri(null, video ?: image).apply {
+            if (video != null) addItem(ClipData.Item(image))
+        }
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        check(intent.resolveActivity(context.packageManager) != null) { "Instagram editor unavailable" }
+        val activity = appContext.throwingActivity
+        // Leave the intent's ClipData exclusively for read grants. Copy the
+        // caption for manual paste only after validating the assets and editor.
+        if (video != null && caption != null) {
+            val clip = ClipData.newPlainText(null, caption)
+            clip.description.extras = PersistableBundle().apply {
+                putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+            }
+            checkNotNull(activity.getSystemService(ClipboardManager::class.java)).setPrimaryClip(clip)
+        }
+        activity.startActivity(intent)
     }
 
     private fun localFile(rawUri: String, maxBytes: Long): File {

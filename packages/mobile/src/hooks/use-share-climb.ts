@@ -6,8 +6,7 @@ import { useToast } from '../providers/toast-provider';
 import { shareLink } from '../lib/share-link';
 import { buildReadableClimbViewPath } from '@boardsesh/play-view/readable-url-utils';
 import type { Climb } from '@boardsesh/shared-schema';
-import { supportsPublicClimbLinks } from '@boardsesh/board-config';
-import { isBoardConfigReleased } from '@boardsesh/board-config/visibility';
+import { climbShareTarget } from '../lib/climb-share-target';
 import { CLIMB_SHARE_BASE_URL } from '../lib/env';
 import { buildOgImageUrl, prewarmShareCaches } from '../lib/share-prewarm';
 import { buildSprayClimbSharePath, sprayWallVisibility, type SprayWallVisibility } from '../lib/spray/spray-share';
@@ -78,15 +77,12 @@ export function useShareClimb({ climb, boardName, layoutId, sizeId, setIds, angl
   const openHighlight = useHighlightShare();
   const { showToast } = useToast();
   return useCallback(async () => {
-    if (
-      !climb ||
-      climb.is_draft === true ||
-      !supportsPublicClimbLinks(boardName) ||
-      !isBoardConfigReleased(boardName, { layoutId, sizeId, setIds: setIds.split(',').map(Number) })
-    ) {
+    const board = { boardName, layoutId, sizeId, setIds, angle };
+    const share = climb && climbShareTarget(climb, board, mirrored);
+    if (!climb || !share) {
       return;
     }
-    const { path, sprayVisibility } = resolveShareTarget(climb, { boardName, layoutId, sizeId, setIds, angle });
+    const { path, sprayVisibility } = resolveShareTarget(climb, board);
 
     if (!path) {
       await Share.share({ message: climb.name });
@@ -94,20 +90,8 @@ export function useShareClimb({ climb, boardName, layoutId, sizeId, setIds, angl
     }
 
     const url = `${CLIMB_SHARE_BASE_URL}${path}`;
-    if (openHighlight && !sprayVisibility) {
-      const outcome = await openHighlight({
-        target: {
-          kind: 'climb',
-          id: climb.uuid,
-          boardType: boardName,
-          layoutId,
-          sizeId,
-          setIds,
-          angle,
-          mirrored: mirrored ?? !!climb.mirrored,
-        },
-        url,
-      });
+    if (openHighlight && share.highlight) {
+      const outcome = await openHighlight({ target: share.highlight, url });
       if (outcome !== 'more') {
         return;
       }
