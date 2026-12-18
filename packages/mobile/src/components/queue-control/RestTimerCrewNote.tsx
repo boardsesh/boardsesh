@@ -1,11 +1,5 @@
-// The line that tells a climber the rest timer is the crew's (#5382). In the
-// sheet: "Your crew shares this rest timer. Changes here go to everyone in the
-// session." On the Record tab's arm row: "Turns it on or off for everyone in
-// this session." And, on either, when the crew's clock uses something this app
-// cannot run, that it needs an update to follow it.
-//
-// Only in a crew: a lone climber's session clock is theirs alone, and saying
-// "everyone" there would read as a warning about nobody.
+// Shared timer notices (#5382) for the sheet and Session tab. The personal
+// switch replaces these with a description of whose climbs count.
 
 import { StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';

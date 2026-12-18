@@ -22,6 +22,7 @@
 // adoption rule apply to it too. A failed send is reported and dropped: the
 // next change, or the next seed, brings the phone back in step.
 
+import { getSetting } from '../settings';
 import type { SessionRestCadenceInput, SetSessionRestCadencePayload } from '@boardsesh/shared-schema/generated';
 import {
   restTimerForegroundGeneration,
@@ -110,7 +111,7 @@ export function createCrewRestPublisher({
 
   const armedHere = (): boolean => {
     const state = getState();
-    return state.armed && state.armedForSessionId === sessionId;
+    return state.armed && state.armedForSessionId === sessionId && getSetting('restTimerPersonal') !== true;
   };
 
   async function pump(): Promise<void> {
@@ -283,6 +284,14 @@ export function createCrewRestPublisher({
   return {
     handleLocalAction(action) {
       if (disposed || action.sessionId !== sessionId) {
+        return;
+      }
+      if (getSetting('restTimerPersonal') === true) {
+        // Re-arming locally on opt-out also cancels edits waiting behind a send.
+        // A reply already on the wire is filtered by handleCrewCadenceChange.
+        cancelPendingConfigure();
+        queue.length = 0;
+        lastPublishedConfig = null;
         return;
       }
       switch (action.type) {

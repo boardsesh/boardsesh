@@ -72,7 +72,12 @@ vi.mock('../../../providers/queue-provider', () => ({
   useIsCrewSession: () => false,
 }));
 
-vi.mock('../../../settings', () => ({ getSetting: (key: string) => harness.settings[key] }));
+vi.mock('../../../settings', () => ({
+  getSetting: (key: string) => harness.settings[key],
+  useSetting: (key: string) => [harness.settings[key]],
+}));
+
+vi.mock('../../../hooks/use-session-timer-driver', () => ({ useSessionTimerDriver: () => ({ role: 'solo' }) }));
 
 vi.mock('../../../lib/clock', () => ({ nowMs: () => harness.nowMs }));
 

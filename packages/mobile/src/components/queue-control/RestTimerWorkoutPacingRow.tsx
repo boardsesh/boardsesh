@@ -34,6 +34,9 @@ export function RestTimerWorkoutPacingRow({ stage, inset = true }: RestTimerWork
   const summary = pacingSummary(stage, stageName, t);
 
   const resolveAdvance = () => {
+    if (driverBlockedReason === 'personal') {
+      return t('mobile.restTimer.personalNoAdvance');
+    }
     if (driverBlockedReason !== null) {
       return t('mobile.restTimer.autoAdvanceBlocked');
     }

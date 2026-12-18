@@ -16,6 +16,7 @@ vi.mock('../../components/ble/use-board-connection-state', () => ({
   useBoardConnectionState: () => inputs.connection,
 }));
 
+import { setSetting } from '../../settings';
 import { useSessionTimerDriver } from '../use-session-timer-driver';
 
 beforeEach(() => {
@@ -36,6 +37,20 @@ describe('useSessionTimerDriver', () => {
       blockedReason: 'crewPassenger',
       pacerDisplayName: 'Sam',
     });
+  });
+
+  it('never lets a personal rest move a shared wall or drive the gym timer, even for the holder', () => {
+    inputs.isCrewSession = true;
+    inputs.connection = { inAppBoardConnection: 'connectedByMe', localConnected: true, holderDisplayName: null };
+    setSetting('restTimerPersonal', true);
+    const { result, unmount } = renderHook(() => useSessionTimerDriver());
+    expect(result.current).toMatchObject({
+      canAdvanceQueue: false,
+      canDriveGymTimer: false,
+      blockedReason: 'personal',
+    });
+    unmount();
+    setSetting('restTimerPersonal', false);
   });
 
   it('hands back the same object while the answer is unchanged', () => {

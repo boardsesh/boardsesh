@@ -9,10 +9,7 @@ import type { WallDriverRole } from '../../lib/session-timer/driver-rule';
 // two hosts (root and play drawer) owns its own open state — see
 // RestTimerPillHost.
 //
-// Reading order is the order a climber reaches for things: the clock they came
-// to look at, the rest length they change most, what happens when it runs out,
-// the cadence they set once, and the transport last — at the bottom, in the
-// thumb zone, because it is the only part you press without reading.
+// Keep the clock and manual controls together, above the pacing options.
 
 import { useMemo } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -265,24 +262,26 @@ export function RestTimerSheetView({
   onChange,
   onPresented,
   isRunning,
-  waitingForFirstTick,
-  onTogglePause: handleTogglePause,
+  canStart,
+  onToggle,
   onReset: handleReset,
   onTurnOff: handleTurnOff,
   clock,
   crewNote,
+  personal,
   length,
   cadence,
   autoAdvance,
   lockScreen,
 }: RestTimerSheetProps & {
   isRunning: boolean;
-  waitingForFirstTick: boolean;
-  onTogglePause: () => void;
+  canStart: boolean;
+  onToggle: () => void;
   onReset: () => void;
   onTurnOff: () => void;
   clock: ReactNode;
   crewNote?: ReactNode;
+  personal: ReactNode;
   length: ReactNode;
   cadence: ReactNode;
   autoAdvance?: ReactNode;
@@ -290,12 +289,13 @@ export function RestTimerSheetView({
 }) {
   const { t } = useTranslation('session');
   const { fontScale } = useWindowDimensions();
-  // Memoized: `Button` is a native host, so a fresh style object every render is
-  // a fresh prop on both of them. Same shared height, 2:1 split and Dynamic Type
-  // cap as the tick sheet's BottomActionBar (48pt, labels stop at 1.3x) — two different native
-  // controls left to measure themselves land about 7pt apart and the row reads
-  // crooked. Pinned buttons render at `.regular` control size so both fill the pin.
-  const transportStyles = useMemo(() => transportButtonStyles(tickActionHeight(fontScale)), [fontScale]);
+  // Equal widths leave room for translations. Pin both native buttons to
+  // the same height and Dynamic Type cap as the tick sheet.
+  const buttonStyle = useMemo(() => ({ flex: 1, height: tickActionHeight(fontScale) }), [fontScale]);
+  let toggleTitle = t('mobile.restTimer.start');
+  if (!canStart) {
+    toggleTitle = isRunning ? t('mobile.restTimer.pause') : t('mobile.restTimer.resume');
+  }
 
   return (
     // A bounded scroll body keeps the final action reachable at accessibility
@@ -322,6 +322,30 @@ export function RestTimerSheetView({
         {/* A crew's clock is everyone's: say so before the controls that change it. */}
         {crewNote}
 
+        <View style={styles.transportRow}>
+          <Button
+            title={toggleTitle}
+            icon={!canStart && isRunning ? 'pause' : 'play.fill'}
+            onPress={onToggle}
+            variant="filled"
+            size="large"
+            maxFontSizeMultiplier={TICK_ACTION_MAX_FONT_SCALE}
+            style={buttonStyle}
+          />
+          <Button
+            title={t('mobile.restTimer.reset')}
+            icon="refresh"
+            onPress={handleReset}
+            disabled={canStart}
+            variant="tonal"
+            size="large"
+            maxFontSizeMultiplier={TICK_ACTION_MAX_FONT_SCALE}
+            style={buttonStyle}
+          />
+        </View>
+
+        {personal}
+
         {/* Rest, then cadence, then what happens when it runs out — the order
             you set them up in. The auto-advance switch carries no section
             heading: it names itself, and a caption over a single switch is a
@@ -333,32 +357,6 @@ export function RestTimerSheetView({
         {autoAdvance}
 
         {lockScreen}
-
-        {/* Transport last, in the thumb zone. Tonal Reset rather than a text
-            button: same silhouette as Pause, one emphasis step down, so it stops
-            reading as a link floating beside a button. */}
-        <View style={styles.transportRow}>
-          <Button
-            title={isRunning ? t('mobile.restTimer.pause') : t('mobile.restTimer.resume')}
-            icon={isRunning ? 'pause' : 'play.fill'}
-            onPress={handleTogglePause}
-            disabled={waitingForFirstTick}
-            variant="filled"
-            size="large"
-            maxFontSizeMultiplier={TICK_ACTION_MAX_FONT_SCALE}
-            style={transportStyles.primary}
-          />
-          <Button
-            title={t('mobile.restTimer.reset')}
-            icon="refresh"
-            onPress={handleReset}
-            disabled={waitingForFirstTick}
-            variant="tonal"
-            size="large"
-            maxFontSizeMultiplier={TICK_ACTION_MAX_FONT_SCALE}
-            style={transportStyles.secondary}
-          />
-        </View>
 
         {/* The one way to turn the timer off from wherever you happen to be. A
             STOP glyph, not a clock: the clock is the same glyph as the pill that
@@ -372,15 +370,6 @@ export function RestTimerSheetView({
       </View>
     </ModalSheet>
   );
-}
-
-/** The transport row's two buttons: one shared height, and the 2:1 split that
- *  makes Pause the bigger object. Mirrors `actionButtonStyles` in BottomActionBar. */
-function transportButtonStyles(height: number) {
-  return {
-    primary: { flex: 2, height },
-    secondary: { flex: 1, height },
-  };
 }
 
 const styles = StyleSheet.create({
@@ -419,7 +408,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing[3],
     paddingHorizontal: TICK_GUTTER,
-    marginTop: spacing[6],
+    marginVertical: spacing[4],
   },
   destructiveGroup: {
     marginTop: spacing[8],

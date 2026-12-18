@@ -8,15 +8,11 @@ import { canAdoptRestTimerAcceptance } from './rest-timer-foreground-state';
 // revision floor and the last subscribe seed.
 //
 // The rules, from the workouts contracts (§10):
-//   - A change at or below the revision this phone holds is dropped, unless it
-//     is a snapshot (the subscribe seed, or a reply after the server lost
-//     state), which replaces everything and resets the floor.
-//   - An armed clock is taken when this phone is already armed for that
-//     session, or another member set it, or (on the subscribe seed only) this
-//     phone set it and has not turned the timer off here since launch. So a
-//     cold start brings back the setter's live clock and the setter keeps
-//     pacing the wall (Marco, 2026-10-25), while an echo of this phone's own
-//     ARM can never re-arm a timer it has since turned off.
+//   - Only a snapshot (subscribe seed or lost server state) can lower the revision.
+//   - Personal timers retain the latest change for rejoining without adopting it.
+//   - Otherwise follow an armed clock if already armed, or if another member
+//     set it. A seed can also restore our own clock after a cold start if we
+//     haven't explicitly turned it off. A late ARM echo never re-arms it.
 //   - A mode or advance rule this app does not know makes the clock
 //     unsupported: it is held (config null) so the scheduler never fires on it.
 //   - Every instant is server epoch ms on the wire and is converted when the
@@ -33,7 +29,14 @@ import type {
   SessionRestCadenceInput,
 } from '@boardsesh/shared-schema/generated';
 import type { RestTimerMode } from './rest-timer';
-import type { CrewConfigFields, CrewRestConfig, RestAdvanceRule, RestTimerLastTick } from './rest-timer-pacing';
+import { getSetting } from '../settings';
+import {
+  sameCrewConfig,
+  type CrewConfigFields,
+  type CrewRestConfig,
+  type RestAdvanceRule,
+  type RestTimerLastTick,
+} from './rest-timer-pacing';
 import type { SessionRestCadenceChangeWire, SessionRestCadenceWire } from './graphql/operations';
 import {
   adoptCrewCadence,
@@ -45,7 +48,7 @@ import {
 } from './rest-timer-store';
 import { noteServerTimeFromEvent, noteServerTimeFromMutation, serverToLocalMs, localToServerMs } from './server-clock';
 
-export { spendAdvanceOnce, type CrewConfigFields } from './rest-timer-pacing';
+export { sameCrewConfig, spendAdvanceOnce, type CrewConfigFields } from './rest-timer-pacing';
 
 /**
  * The crew clock as the rest-timer store holds it: the server's state with
@@ -179,26 +182,11 @@ export function parseCrewRestCadence(
   };
 }
 
-/** Field by field, so a freshly built config compares equal to the one held. */
-export function sameCrewConfig(left: CrewConfigFields | null, right: CrewConfigFields | null): boolean {
-  if (left === null || right === null) {
-    return left === right;
-  }
-  return (
-    left.mode === right.mode &&
-    left.targetSeconds === right.targetSeconds &&
-    left.autoAdvance === right.autoAdvance &&
-    (left.autoAdvanceOnce === true) === (right.autoAdvanceOnce === true) &&
-    left.advanceOn === right.advanceOn &&
-    left.source === right.source
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Taking a change: the revision floor, the adoption rule, the seed
 // ---------------------------------------------------------------------------
 
-let revisionFloor: { sessionId: string; revision: number } | null = null;
+let latest: { sessionId: string; change: SessionRestCadenceChangeWire } | null = null;
 const liveTickAcceptances = new Set<string>();
 export function noteLiveCrewTickAcceptance(acceptanceId: string): void {
   liveTickAcceptances.add(acceptanceId);
@@ -237,12 +225,8 @@ let lastSnapshot: CrewCadenceSnapshot | null = null;
 const snapshotListeners = new Set<(snapshot: CrewCadenceSnapshot) => void>();
 
 /**
- * What became of a change:
- *   adopted      the store now follows it
- *   cleared      the crew turned the clock off, so this phone's timer is off too
- *   unsupported  held, but never fired on (a mode or rule this app lacks)
- *   ignored      armed clock this phone may not take (see the adoption rule)
- *   stale        at or below the revision already held
+ * A clock may be adopted, cleared or held as unsupported. Personal timers
+ * ignore even fresh updates. Stale updates only contribute a clock sample.
  */
 export type CrewCadenceOutcome = 'adopted' | 'cleared' | 'unsupported' | 'ignored' | 'stale';
 
@@ -278,18 +262,19 @@ export function handleCrewCadenceChange(
   if (ownParticipantId !== null) {
     ownParticipant = { sessionId, participantId: ownParticipantId };
   }
-  if (revisionFloor?.sessionId !== sessionId) {
-    revisionFloor = null;
+  if (latest?.sessionId !== sessionId) {
+    latest = null;
   }
-  if (!change.isSnapshot && revisionFloor !== null && change.revision <= revisionFloor.revision) {
+  if (!change.isSnapshot && latest !== null && change.revision <= latest.change.revision) {
     // Too old to take, but its clock sample still counts: a FIRE that came back
     // refused or too late is often the round trip that shows the offset was out.
     reconvertHeldCrewCadence(sessionId);
     return 'stale';
   }
-  revisionFloor = { sessionId, revision: change.revision };
-
-  const outcome = applyCrewCadence(change, sessionId, ownParticipantId);
+  // Keep the revision and clock even when resting alone, for an explicit rejoin.
+  latest = { sessionId, change };
+  const personal = getSetting('restTimerPersonal') === true;
+  const outcome = personal ? 'ignored' : applyCrewCadence(change, sessionId, ownParticipantId);
   if (change.isSnapshot) {
     lastSnapshot = { sessionId, hasClock: change.restCadence != null };
     for (const listener of snapshotListeners) {
@@ -299,10 +284,24 @@ export function handleCrewCadenceChange(
   return outcome;
 }
 
+/** Rejoin the latest clock as a seed, without sending an ARM or re-sampling old server time. */
+export function rejoinCrewRestClock(sessionId: string, serverNow: number): 'joined' | 'off' | 'unknown' {
+  if (latest?.sessionId !== sessionId) {
+    return 'unknown';
+  }
+  if (!latest.change.restCadence) {
+    return 'off';
+  }
+  const seed = { ...latest.change, isSnapshot: true, serverNow: String(serverNow) };
+  applyCrewCadence(seed, sessionId, null, true);
+  return 'joined';
+}
+
 function applyCrewCadence(
   change: SessionRestCadenceChangeWire,
   sessionId: string,
   ownParticipantId: string | null,
+  rejoining = false,
 ): CrewCadenceOutcome {
   const state = getRestTimerState();
   const wire = change.restCadence ?? null;
@@ -322,7 +321,7 @@ function applyCrewCadence(
   // own ARM after it turned the timer off must never turn it back on.
   const restoresOwnClock =
     change.isSnapshot && setBy !== null && setBy === ownParticipantId && !state.armed && !turnedOffHere.has(sessionId);
-  if (!armedFor(state, sessionId) && !setByAnotherMember && !restoresOwnClock) {
+  if (!rejoining && !armedFor(state, sessionId) && !setByAnotherMember && !restoresOwnClock) {
     return 'ignored';
   }
   const crew = parseCrewRestCadence(sessionId, change.revision, wire);
@@ -404,7 +403,7 @@ export function subscribeCrewCadenceSnapshots(listener: (snapshot: CrewCadenceSn
 
 /** Forget the floor and the seed: the session went, or tests. */
 export function resetCrewCadenceLink(): void {
-  revisionFloor = null;
+  latest = null;
   lastSnapshot = null;
   ownParticipant = null;
 }

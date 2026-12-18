@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { SwitchRow } from '../../components/SwitchRow';
 import { RestTimerHeroClockView, type RestTimerDisplay } from '../../components/queue-control/RestTimerViews';
 import { RestTimerPacerCaptionView } from '../../components/queue-control/RestTimerPacerCaption';
 import { RestTimerCrewNoteView } from '../../components/queue-control/RestTimerCrewNote';
@@ -46,6 +48,8 @@ export function RestTimerScene({
   stage?: RestTimerStagePacing;
   onReady: () => void;
 }) {
+  const { t } = useTranslation('session');
+  const [personal, setPersonal] = useState(false);
   const [visible, setVisible] = useState(true);
   const [running, setRunning] = useState(true);
   const [target, setTarget] = useState<number | null>(stage?.targetSeconds ?? 120);
@@ -64,25 +68,37 @@ export function RestTimerScene({
       onPresented={onReady}
       onClose={close}
       isRunning={running}
-      waitingForFirstTick={false}
-      onTogglePause={() => setRunning((previous) => !previous)}
+      canStart={!running && elapsed === 0}
+      onToggle={() => setRunning((previous) => !previous)}
       onReset={() => setElapsed(0)}
       onTurnOff={close}
       clock={
         <RestTimerHeroClockView
           display={display}
           pacer={
-            <RestTimerPacerCaptionView
-              role={role}
-              pacerDisplayName="Sam"
-              variant="subheadline"
-              centered
-              scalesWithText
-            />
+            personal ? null : (
+              <RestTimerPacerCaptionView
+                role={role}
+                pacerDisplayName="Sam"
+                variant="subheadline"
+                centered
+                scalesWithText
+              />
+            )
           }
         />
       }
-      crewNote={<RestTimerCrewNoteView placement="sheet" status="shared" isCrewSession={role !== 'solo'} />}
+      personal={
+        <SwitchRow
+          label={t('mobile.restTimer.personal')}
+          description={stage ? t('mobile.restTimer.personalWorkoutHint') : t('mobile.restTimer.personalHint')}
+          value={personal}
+          onValueChange={setPersonal}
+        />
+      }
+      crewNote={
+        personal ? null : <RestTimerCrewNoteView placement="sheet" status="shared" isCrewSession={role !== 'solo'} />
+      }
       length={
         stage ? (
           <RestTimerWorkoutPacingRow stage={stage} />
@@ -91,10 +107,12 @@ export function RestTimerScene({
         )
       }
       cadence={
-        stage ? null : <RestTimerCadenceSettingView inset mode={mode} targetSeconds={target} onSelect={setMode} />
+        stage || personal ? null : (
+          <RestTimerCadenceSettingView inset mode={mode} targetSeconds={target} onSelect={setMode} />
+        )
       }
       autoAdvance={
-        stage ? null : (
+        stage || personal ? null : (
           <RestTimerAutoAdvanceSettingView
             autoAdvance={autoAdvance}
             setAutoAdvance={setAutoAdvance}

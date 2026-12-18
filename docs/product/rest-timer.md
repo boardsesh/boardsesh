@@ -27,6 +27,39 @@ The durable preferences (rest length, cadence, auto-advance, sound, countdown cu
 `packages/mobile/src/settings`. Arming never survives a cold start, with one exception: a live crew
 clock comes back from the session's seed, whoever set it (see "The crew's clock" under "Which phone moves the wall").
 
+## Personal rests and manual controls
+
+Open the timer on the Session tab or in the player. The timer stays accessible
+while it waits for the first climb, including after a paused reset. The Session
+tab still hides the duplicate Start workout button for a prepared workout.
+
+- **Start** counts from now without logging a climb. With a rest length set it
+  counts down. With the length off it counts up.
+- **Pause** freezes the clock. **Resume** continues from that time.
+- **Reset** restarts a running rest or clears a paused one for the next Start.
+  It clears the tick that could advance a workout. A late session read cannot
+  undo a manual action with a climb logged before that action.
+
+By default these controls operate on the shared clock in a session. Choose
+**Only my climbs** on the Session tab, in the sheet or in Settings › Timers
+to keep your own clock. You can set it before turning the timer on. The choice
+survives a restart. Turning the timer on remains a separate action.
+
+Personal rests count from your most recent logged attempt, send or flash.
+The saved rest length and cues apply. Fixed windows and auto-advance are set
+aside until you switch back. Timed workout stages still set the pace for the
+climber doing that workout. In a crew, a personal timer cannot move the wall
+or drive a paired gym clock. If the board holder wants the shared timer to
+advance the queue, they must switch back or hand over control.
+
+`changePersonalRestTimer` switches clocks. The publisher drops queued controls
+and sends no personal actions, including when a session starts or reconnects.
+Session events and mutation replies still update the last known crew clock and
+its revision. Turning the option off rejoins that clock without overwriting it.
+If the crew has no clock, switching back with an active timer starts a new
+shared one. If the first session update is still pending, the phone waits for
+it before starting a shared clock. Only the latest change for this session is retained.
+
 ## Zero and short workout rests
 
 Workout after-tick rests have no forced ten-second changeover. `null` remains
@@ -307,8 +340,8 @@ into the train.
 The scheduler fires only where `canAdvanceQueue` is true, and the sheet's auto-advance switch is
 disabled with the reason everywhere else, so the two can never disagree.
 
-**The crew's clock (#5382).** In a session the backend keeps one rest clock every member
-follows (wire and reducer: "Crew rest clock" in `docs/backend/websocket-implementation.md`). A phone
+**The crew's clock (#5382).** In a session the backend keeps one rest clock members
+follow by default (wire and reducer: "Crew rest clock" in `docs/backend/websocket-implementation.md`). A phone
 follows it once it arms the timer, or once another member does: the pill appears on every phone
 in the crew.
 
@@ -460,6 +493,7 @@ against the live timer; shoot it with the clock frozen for a still.
 | --- | --- | --- |
 | `restTimerTargetSeconds` | Off | effective pacing |
 | `restTimerMode` | `afterTick` | effective pacing |
+| `restTimerPersonal` | off | clock sharing, pacing and wall controls |
 | `restTimerAutoAdvance` | off | effective pacing |
 | `restTimerSound` | on | `playRestTimerCue`, on a binary that can play sound |
 | `restTimerCountdownCues` | on | the countdown buzz; a switch in Settings › Timers |
@@ -472,7 +506,7 @@ agree. The root row shows the rest length (or Off).
 
 | Section | Rows |
 | --- | --- |
-| Rest | Rest length (a menu: Off, 0:30 to 10:00 in 30 s rungs, plus a saved length that sits between rungs), cadence, auto-advance |
+| Rest | Rest length (a menu: Off, 0:30 to 10:00 in 30 s rungs, plus a saved length that sits between rungs), Only my climbs, cadence and auto-advance when sharing |
 | Cues | Countdown (`restTimerCountdownCues`), Sound (only when `isRestTimerSoundAvailable()`), Lock Screen (`restTimerShowOnLockScreen`, only when `sessionPresenceSupportsRestTimer`; the sheet's switch is the same setting) |
 | Gym timer | One row per board the climber owns, with its paired Rogue timer (under the board's name past text size 1.3); Remove under a paired one. Signed out: no section |
 

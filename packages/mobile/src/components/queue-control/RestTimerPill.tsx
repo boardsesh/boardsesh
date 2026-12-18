@@ -4,7 +4,7 @@ import { useRestTimerState } from '../../hooks/use-rest-timer';
 import { useEffectiveRestPacing } from '../../hooks/use-effective-rest-pacing';
 import { nowMs } from '../../lib/clock';
 import { hapticMedium } from '../../lib/haptics';
-import { pauseRestTimer, resetRestTimer, resumeRestTimer } from '../../lib/rest-timer-store';
+import { resetRestTimer, toggleRestTimer } from '../../lib/rest-timer-store';
 import {
   formatRestTimerElapsed,
   formatRestTimerSigned,
@@ -84,11 +84,11 @@ export function useRestTimerDisplay(): RestTimerDisplay {
   const leadSeconds = getRestTimerCountdownLeadSeconds(targetSeconds);
 
   const resolvePhase = (): RestTimerPhase => {
+    if (anchorMs === null && pausedElapsedSeconds === 0) {
+      return 'waiting' as const;
+    }
     if (!isRunning) {
       return 'paused' as const;
-    }
-    if (anchorMs === null) {
-      return 'waiting' as const;
     }
     if (queueEnded) {
       return 'queueEnded' as const;
@@ -143,12 +143,8 @@ export function RestTimerPill(props: RestTimerPillProps) {
   const display = useRestTimerDisplay();
   const togglePause = useCallback(() => {
     hapticMedium();
-    if (display.isRunning) {
-      pauseRestTimer(nowMs());
-    } else {
-      resumeRestTimer(nowMs());
-    }
-  }, [display.isRunning]);
+    toggleRestTimer(nowMs());
+  }, []);
   const reset = useCallback(() => resetRestTimer(nowMs()), []);
   return (
     <RestTimerPillView

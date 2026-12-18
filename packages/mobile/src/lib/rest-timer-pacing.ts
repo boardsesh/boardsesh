@@ -98,6 +98,21 @@ export type CrewConfigFields = Pick<
   'mode' | 'targetSeconds' | 'autoAdvance' | 'autoAdvanceOnce' | 'advanceOn' | 'source'
 >;
 
+/** Field by field, so a freshly built config compares equal to the one held. */
+export function sameCrewConfig(left: CrewConfigFields | null, right: CrewConfigFields | null): boolean {
+  if (left === null || right === null) {
+    return left === right;
+  }
+  return (
+    left.mode === right.mode &&
+    left.targetSeconds === right.targetSeconds &&
+    left.autoAdvance === right.autoAdvance &&
+    (left.autoAdvanceOnce === true) === (right.autoAdvanceOnce === true) &&
+    left.advanceOn === right.advanceOn &&
+    left.source === right.source
+  );
+}
+
 /** A local move spends a once-only clock's advance, as the server's FIRE does. */
 export function spendAdvanceOnce(config: CrewConfigFields): CrewConfigFields {
   if (config.autoAdvanceOnce !== true) {

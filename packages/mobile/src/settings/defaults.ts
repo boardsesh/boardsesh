@@ -32,6 +32,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   restTimerTargetSeconds: null,
   restTimerAutoAdvance: false,
   restTimerMode: 'afterTick',
+  restTimerPersonal: false,
   restTimerShowOnLockScreen: true,
   theme: 'system',
   startupScreen: 'climbs',

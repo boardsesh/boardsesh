@@ -29,7 +29,7 @@ export type SessionTimerDriver = {
   /** May this phone drive the Rogue gym timer. */
   canDriveGymTimer: boolean;
   /** Why the auto-advance controls are off, for the sheet to say out loud. */
-  blockedReason: 'crewPassenger' | null;
+  blockedReason: 'crewPassenger' | 'personal' | null;
   /** Who paces the wall instead of this phone. Set only for a passenger with a named holder. */
   pacerDisplayName: string | null;
 };
@@ -37,6 +37,8 @@ export type SessionTimerDriver = {
 export type SessionTimerDriverInput = {
   /** Someone else is in this session, past the arming dwell (`useIsCrewSession`). */
   isCrewSession: boolean;
+  /** In a crew, personal rests never drive the shared queue or gym clock. */
+  personal?: boolean;
   /** Wall ownership as the in-app surfaces see it, virtual holds included. */
   inAppBoardConnection: BoardConnection;
   /** This phone holds the board's Bluetooth link. */
@@ -62,19 +64,27 @@ function roleFor(isCrewSession: boolean, inAppBoardConnection: BoardConnection):
 
 export function deriveSessionTimerDriver({
   isCrewSession,
+  personal,
   inAppBoardConnection,
   localBleConnected,
   holderDisplayName,
 }: SessionTimerDriverInput): SessionTimerDriver {
   const role = roleFor(isCrewSession, inAppBoardConnection);
-  const canAdvanceQueue = role === 'solo' || role === 'holder';
+  const personalInCrew = isCrewSession && personal === true;
+  const canAdvanceQueue = role === 'solo' || (role === 'holder' && !personalInCrew);
+  // An unheld wall blocks for the same reason as a held one: until someone
+  // takes it, moving the shared queue from here would move it for everyone.
+  let blockedReason: SessionTimerDriver['blockedReason'] = null;
+  if (personalInCrew) {
+    blockedReason = 'personal';
+  } else if (!canAdvanceQueue) {
+    blockedReason = 'crewPassenger';
+  }
   return {
     role,
     canAdvanceQueue,
-    canDriveGymTimer: localBleConnected,
-    // An unheld wall blocks for the same reason as a held one: until someone
-    // takes it, moving the shared queue from here would move it for everyone.
-    blockedReason: canAdvanceQueue ? null : 'crewPassenger',
+    canDriveGymTimer: localBleConnected && !personalInCrew,
+    blockedReason,
     pacerDisplayName: role === 'passenger' ? holderDisplayName : null,
   };
 }
