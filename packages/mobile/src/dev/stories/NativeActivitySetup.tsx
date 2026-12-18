@@ -67,6 +67,9 @@ export default function NativeActivitySetup() {
         mirrored: false,
       }));
       const current = queue[0];
+      // Present the controls shown to the connected climber. Capture only
+      // observes them and the story transport stays on loopback.
+      const boardConnection = boardId === 'moonboard-2024' ? 'connectedByMe' : 'disconnected';
       const sessionId = `native-capture-${shot ?? 'current'}`;
       await liveActivityNative.startSession({
         ...fixture.board,
@@ -77,7 +80,7 @@ export default function NativeActivitySetup() {
         wsUrl: 'ws://127.0.0.1:1',
         widgetNavigationAllowed: false,
         isPartySession: false,
-        boardConnection: 'disconnected',
+        boardConnection,
         renderMode: fixture.renderMode,
         boardBackgroundPaths: backgrounds.paths,
       });
@@ -99,7 +102,7 @@ export default function NativeActivitySetup() {
         hasPrevious: false,
         widgetNavigationAllowed: false,
         isPartySession: false,
-        boardConnection: 'disconnected',
+        boardConnection,
         renderMode: fixture.renderMode,
       });
       if (!cancelled) {

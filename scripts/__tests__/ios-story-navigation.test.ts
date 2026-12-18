@@ -1,10 +1,12 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseAllDocuments } from 'yaml';
+import sharp from 'sharp';
 import { iosStoryNavigationFlow } from '../lib/ios-story-navigation';
-import { navigateVisualStory } from '../lib/mobile-visual-stories';
+import { navigateVisualStory, saveStoryScreenshot, writeIslandFlow } from '../lib/mobile-visual-stories';
 import { StoryReadyTimeout } from '../lib/mobile-stories';
 
 describe('iOS story navigation confirmation', () => {
@@ -62,6 +64,45 @@ describe('reusing an oriented CPP simulator', () => {
       waitForPaint: vi.fn(),
     };
   }
+
+  it('runs the Island CLI and rejects a plain screen through the pixel check', async () => {
+    const path = join(setup().directory, 'plain.png');
+    await sharp({ create: { width: 1206, height: 2622, channels: 3, background: '#ffffff' } })
+      .png()
+      .toFile(path);
+    const check = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/assert-native-island-capture.ts', path], {
+      encoding: 'utf8',
+    });
+    expect(check.status).toBe(1);
+    expect(check.stderr).toContain('Expanded Dynamic Island silhouette is missing');
+  });
+
+  it('captures inside the expansion flow and never overwrites it with a later home screen', () => {
+    const { directory, appId } = setup();
+    const capture = { name: '08-island', storyId: 'native-live-activity', nativeActivityBoard: 'moonboard-2024' };
+    const path = join(directory, '08-island.png');
+    writeFileSync(path, 'previous locale');
+    const flow = writeIslandFlow(directory, appId);
+    expect(existsSync(path)).toBe(false);
+    const steps = parseAllDocuments(readFileSync(flow, 'utf8'))[1].toJSON();
+    expect(steps.slice(-3)).toEqual([
+      { longPressOn: { point: '50%,3%' } },
+      {
+        extendedWaitUntil: { visible: '^(Next climb|Bloque siguiente|Bloc suivant|Nächster Boulder)$', timeout: 15000 },
+      },
+      { takeScreenshot: '08-island' },
+    ]);
+    const pixels = Buffer.alloc(4096, 42);
+    writeFileSync(path, pixels);
+    const run = vi.fn(() => ({ status: 0 }));
+    saveStoryScreenshot(capture, directory, 'device', 'ios', null, run);
+    expect(run).toHaveBeenCalledExactlyOnceWith('vp', ['exec', 'tsx', 'scripts/assert-native-island-capture.ts', path]);
+    expect(readFileSync(path)).toEqual(pixels);
+    run.mockReturnValue({ status: 1 });
+    expect(() => saveStoryScreenshot(capture, directory, 'device', 'ios', null, run)).toThrow(
+      'expanded Dynamic Island',
+    );
+  });
 
   it('preserves the orientation, locale and exact shot when the scheme is already approved', () => {
     const session = setup();

@@ -217,6 +217,7 @@ import {
 import {
   readVisualStoryCaptures,
   saveStoryScreenshot,
+  writeIslandFlow,
   navigateVisualStory,
   type ReadyStory,
   cppStillPlan,
@@ -4938,19 +4939,7 @@ function prepareNativeActivityCapture(
   if (!existsSync(thumbnail) || statSync(thumbnail).size === 0) {
     throw new Error(`Native activity thumbnail did not load: ${filename}`);
   }
-  const flow = join(captureDir, 'expand-native-activity.yaml');
-  writeFileSync(
-    flow,
-    [
-      `appId: ${APP_ID}`,
-      '---',
-      '- pressKey: home',
-      '- longPressOn:',
-      '    point: "50%,3%"',
-      '- waitForAnimationToEnd:',
-      '    timeout: 5000',
-    ].join('\n') + '\n',
-  );
+  const flow = writeIslandFlow(captureDir, APP_ID);
   if (runIosScreenshotMaestro(['--device', deviceId, 'test', flow], { deviceId, cpp: true, captureDir }) !== 0) {
     throw new Error('Could not expand the native Live Activity');
   }

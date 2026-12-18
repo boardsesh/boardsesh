@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { closeSync, openSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { captureDuoDisplay, pngIsLit } from './ios-duo-hinge';
 import { iosStoryNavigationFlow, orientedStoryUrl } from './ios-story-navigation';
@@ -89,6 +89,33 @@ export function navigateVisualStory(request: StoryNavigation): number {
   return shot;
 }
 
+const ISLAND_SHOT = '08-island';
+
+/** The Island can collapse while the XCTest driver is shutting down. Save
+ * the pixels in the same flow that verifies the expanded widget controls. */
+export function writeIslandFlow(directory: string, appId: string): string {
+  const flow = join(directory, 'expand-native-activity.yaml');
+  rmSync(join(directory, ISLAND_SHOT + '.png'), { force: true });
+  writeFileSync(
+    flow,
+    [
+      `appId: ${appId}`,
+      '---',
+      '- pressKey: home',
+      '- waitForAnimationToEnd:',
+      '    timeout: 5000',
+      '- longPressOn:',
+      '    point: "50%,3%"',
+      '- extendedWaitUntil:',
+      '    visible: "^(Next climb|Bloque siguiente|Bloc suivant|Nächster Boulder)$"',
+      '    timeout: 15000',
+      `- takeScreenshot: ${ISLAND_SHOT}`,
+      '',
+    ].join('\n'),
+  );
+  return flow;
+}
+
 /** Still capture runs only after readiness. Video users take over the same device instead. */
 export function saveStoryScreenshot(
   capture: VisualStoryCapture,
@@ -96,10 +123,18 @@ export function saveStoryScreenshot(
   deviceId: string,
   platform: 'ios' | 'android',
   hinge: 'open' | 'closed' | null,
-  run: (command: string, args: string[]) => { status: number },
+  run: (command: string, args: string[]) => { status: number; stderr?: string },
 ): void {
   const path = join(directory, `${capture.name}.png`);
-  if (platform === 'ios') {
+  if (capture.nativeActivityBoard) {
+    if (platform !== 'ios' || capture.name !== ISLAND_SHOT) {
+      throw new Error('Unexpected native activity capture');
+    }
+    const validation = run('vp', ['exec', 'tsx', 'scripts/assert-native-island-capture.ts', path]);
+    if (validation.status !== 0) {
+      throw new Error(`Invalid expanded Dynamic Island: ${validation.stderr?.trim() || 'validation failed'}`);
+    }
+  } else if (platform === 'ios') {
     const status = hinge
       ? captureDuoDisplay(deviceId, hinge, path)
       : run('xcrun', ['simctl', 'io', deviceId, 'screenshot', path]).status;
@@ -121,12 +156,6 @@ export function saveStoryScreenshot(
     } finally {
       closeSync(descriptor);
     }
-  }
-  if (
-    capture.nativeActivityBoard &&
-    run('vp', ['exec', 'tsx', 'scripts/assert-native-island-capture.ts', path]).status !== 0
-  ) {
-    throw new Error('The native screenshot does not contain the expanded Dynamic Island');
   }
   if (statSync(path).size < 1000) {
     throw new Error(`Empty screenshot: ${capture.name}`);
@@ -246,7 +275,7 @@ export function cppStoryCaptures(page: CppPage, device: 'phone' | 'ipad'): Visua
   const names = [...new Set(page.recipes[device].flatMap((recipe) => recipe.sources))];
   return names.map((filename) => {
     const name = filename.replace(/\.png$/, '');
-    if (name === '08-island') {
+    if (name === ISLAND_SHOT) {
       return { name, storyId: 'native-live-activity', nativeActivityBoard: page.primaryBoard.id };
     }
     const board = /^(hero|other)-([123])$/.exec(name);

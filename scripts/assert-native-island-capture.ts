@@ -6,4 +6,7 @@ const file = process.argv[2];
 if (!file) {
   throw new Error('Expected the native screenshot filename');
 }
-await extractScreenshotIsland(readFileSync(file));
+extractScreenshotIsland(readFileSync(file)).catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
+});

@@ -20,6 +20,10 @@ MoonBoard's iPhone Dynamic Island uses the two Aura thumbnails in the pinned
 MoonBoard replay. When changing that pin, check the climb IDs, frames and
 render mode in `packages/mobile/src/dev/fixtures/native-activity.ts`. A pin
 change invalidates the story source hash, so capture the images again.
+The local story shows the connected climber's controls using a loopback
+replay. Maestro waits for the expanded Next control without tapping it and
+takes the screenshot before leaving the flow. Framing still checks the real
+Island silhouette.
 
 Every CPP opens with two real board trios, in this order:
 
@@ -238,7 +242,7 @@ attempt, terminates only its owned process group with a one-second SIGTERM grace
 and SIGKILL fallback, and lets the existing diagnostics and fresh-boot retry run.
 An independent 30-minute Maestro limit also fails the attempt. That limit does
 not guarantee that two attempts, simulator startup, and diagnostics fit within
-the shard's 65-minute job limit. Failed native diagnostic commands and the failure
+the shard's 90-minute job limit. Failed native diagnostic commands and the failure
 screenshot each have a 15-second hard limit. Native content checks remain required.
 CI also collects existing CPP failure files after cancellation, with a 15-second
 limit on the additional simulator log query, so a later job timeout retains the
