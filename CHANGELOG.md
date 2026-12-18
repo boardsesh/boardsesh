@@ -12,6 +12,11 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Filter climbs by rules: Footless, Footless + kickboard, No kickboard and No matching ([#8831](https://github.com/boardsesh/boardsesh/pull/8831))
+  Footless also finds campus climbs, and you can pick more than one rule at once
+- Scan a friend's board code right from Boardsesh. ([#8209](https://github.com/boardsesh/boardsesh/pull/8209))
+- Scan a board code from Add a board to open an invite or join your crew. ([#8839](https://github.com/boardsesh/boardsesh/pull/8839))
+  On iPad, the mini player stays visible when you open its menu.
 - Share climbs, playlists, profiles and recaps to Instagram Stories and Reels. ([#8834](https://github.com/boardsesh/boardsesh/pull/8834))
   Choose a beta clip and open Instagram with a board or text sticker.
 - Choose Only my climbs so your crew’s laps don’t restart your rest. ([#8836](https://github.com/boardsesh/boardsesh/pull/8836))
@@ -19,6 +24,8 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Keep the mini player visible while opening its ⋯ menu. ([#7272](https://github.com/boardsesh/boardsesh/pull/7272))
+- Interrupted board downloads on iPhone can recover in more languages. ([#8674](https://github.com/boardsesh/boardsesh/pull/8674))
 - Share beta videos over 50 MB to Instagram Reels with your Boardsesh sticker. ([#8846](https://github.com/boardsesh/boardsesh/pull/8846))
 - On older iPhones, the active climb has a wider bar with room for its name and controls. Tabs stay readable as you scroll Home. ([#8842](https://github.com/boardsesh/boardsesh/pull/8842))
 - Paste a beta link right at the top of Add Beta, or choose a video for Instagram with the caption ready to copy. ([#8841](https://github.com/boardsesh/boardsesh/pull/8841))

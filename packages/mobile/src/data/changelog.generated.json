@@ -1,6 +1,43 @@
 {
-  "generatedAt": "2026-12-18T07:39:31.420Z",
+  "generatedAt": "2026-12-18T08:24:41.662Z",
   "entries": [
+    {
+      "prNumber": 8831,
+      "category": "new",
+      "title": "Filter climbs by rules: Footless, Footless + kickboard, No kickboard and No matching",
+      "mergedAt": "2026-12-18T08:21:57Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8831",
+      "body": "Footless also finds campus climbs, and you can pick more than one rule at once"
+    },
+    {
+      "prNumber": 7272,
+      "category": "fixed",
+      "title": "Keep the mini player visible while opening its ⋯ menu.",
+      "mergedAt": "2026-12-18T07:58:10Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/7272"
+    },
+    {
+      "prNumber": 8674,
+      "category": "fixed",
+      "title": "Interrupted board downloads on iPhone can recover in more languages.",
+      "mergedAt": "2026-12-18T07:58:10Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8674"
+    },
+    {
+      "prNumber": 8209,
+      "category": "new",
+      "title": "Scan a friend's board code right from Boardsesh.",
+      "mergedAt": "2026-12-18T07:58:10Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8209"
+    },
+    {
+      "prNumber": 8839,
+      "category": "new",
+      "title": "Scan a board code from Add a board to open an invite or join your crew.",
+      "mergedAt": "2026-12-18T07:58:08Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8839",
+      "body": "On iPad, the mini player stays visible when you open its menu."
+    },
     {
       "prNumber": 8846,
       "category": "fixed",
@@ -11607,6 +11644,17 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-18T06:42:38Z",
+      "sha": "e1beb405f8af3d88c581f7e977279d0b7c8b5e91",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "64895df183230deb4acaaa261cc06d95c02be776"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-18T05:56:46Z",
