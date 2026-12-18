@@ -19,6 +19,7 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Paste a beta link right at the top of Add Beta, or choose a video for Instagram with the caption ready to copy. ([#8841](https://github.com/boardsesh/boardsesh/pull/8841))
 - Shared climb links stay available when lots of people open climbs at once. ([#8835](https://github.com/boardsesh/boardsesh/pull/8835))
 
 ## 2026-12-17

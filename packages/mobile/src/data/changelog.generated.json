@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-18T02:58:13.865Z",
+  "generatedAt": "2026-12-18T05:25:12.456Z",
   "entries": [
+    {
+      "prNumber": 8841,
+      "category": "fixed",
+      "title": "Paste a beta link right at the top of Add Beta, or choose a video for Instagram with the caption ready to copy.",
+      "mergedAt": "2026-12-18T05:22:15Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8841"
+    },
     {
       "prNumber": 8834,
       "category": "new",
