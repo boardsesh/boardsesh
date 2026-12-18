@@ -123,21 +123,34 @@ const VIEW_BY_NAME: Record<string, string> = {
   setting: 'spray-editor--setting',
 };
 
-export function storyForCaptureName(name: string): string {
+// Help reuses 08-logbook and Android has its own Profile composite. Keep those
+// inventories unchanged when selecting the one-scroll screens for the App Store.
+type CaptureSurface = 'ios-store' | 'default';
+const IOS_STORE_VIEW_BY_NAME: Record<string, string> = {
+  ...VIEW_BY_NAME,
+  profile: 'profile-summary--established',
+  logbook: 'logbook-screen--cross-board',
+};
+
+export function storyForCaptureName(name: string, surface: CaptureSurface = 'default'): string {
   const key = name.replace(/\.png$/, '').replace(/^\d+-/, '');
-  const story = VIEW_BY_NAME[key];
+  const story = (surface === 'ios-store' ? IOS_STORE_VIEW_BY_NAME : VIEW_BY_NAME)[key];
   if (!story) {
     throw new Error(`No view story registered for capture ${name}`);
   }
   return story;
 }
 
+export function iosStoreCapture(filename: string): VisualStoryCapture {
+  return { name: filename.replace(/\.png$/, ''), storyId: storyForCaptureName(filename, 'ios-store') };
+}
+
 /** Existing capture filenames remain the store/help contract; commands are story-only. */
-export function readVisualStoryCaptures(flowFile: string): VisualStoryCapture[] {
+export function readVisualStoryCaptures(flowFile: string, surface: CaptureSurface = 'default'): VisualStoryCapture[] {
   const source = readFileSync(flowFile, 'utf8');
   const captures = [...source.matchAll(/^\s*- takeScreenshot:\s*([\w-]+)\s*$/gm)].map((match) => ({
     name: match[1],
-    storyId: storyForCaptureName(match[1]),
+    storyId: storyForCaptureName(match[1], surface),
   }));
   if (!captures.length) {
     throw new Error(`Visual flow has no captures: ${flowFile}`);

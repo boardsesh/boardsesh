@@ -34,17 +34,30 @@ sanitizing a replacement.
 vp run mobile:screenshots -- --platform ios --fixtures replay --theme dark --devices common --locales all
 ```
 
-The common matrix contains iPhone 16 Pro Max, iPhone 16 Pro, and both existing
-landscape iPads, across five app locales (`en-US`, `es`, `fr`, `de`, `it`). That
-is 20 capture shards and 24 storefront sets because Spanish supplies two Apple
-locales; Italian writes Apple's `it` folder. The default listing has 180 images.
-The campaign captures 18 native sources per iPhone and frames nine output images. Sources
+The common matrix contains iPhone 16 Pro Max, iPhone 16 Pro, iPhone Duo and both
+landscape iPads across five app locales (`en-US`, `es`, `fr`, `de`, `it`). That
+is 25 capture shards and 30 storefront sets because Spanish supplies two Apple
+locales. Italian writes Apple's `it` folder. The default listing has 228 images.
+Each standard iPhone uses 17 simulator captures plus a physical Live Activity
+capture where available, framed into nine images. Duo contributes five inner
+and three outer images. Each iPad contributes six images. Sources
 remain under `app-stores/apple/raw-screenshots/`; composed sets are under
 `app-stores/apple/screenshots/`, with presentation manifests and contact sheets.
 The explicit `--flow app-store-campaign` alias selects the same iOS campaign.
 Italian phone slot 07 uses `07-session-detail.png`, framed from native
 `04-session-detail.png` with the `session` caption, until a reviewed Italian
 physical Live Activity fixture exists.
+
+The iOS listing selects native stories in
+[`mobile-visual-stories.ts`](../../scripts/lib/mobile-visual-stories.ts).
+The store flow files supply capture names. Changing the Profile and Logbook
+stories does not require a new network replay archive.
+
+| Device | Native source | Story | Listing image |
+| --- | --- | --- | --- |
+| Both iPads and closed iPhone Duo | `05-profile` | `profile-summary--established` | `05-profile.png` |
+| Both standard iPhones | `08-logbook` | `logbook-screen--cross-board` | `05-one-logbook.png` |
+| Both standard iPhones | `09-profile` | `profile-summary--established` | Raw capture only |
 
 Explicit `--fixtures record` and `--fixtures off` retain the legacy diagnostic
 flow. The iOS workflow refuses store upload or baseline publication from these
