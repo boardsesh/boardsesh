@@ -167,9 +167,9 @@
     "description": "Anche ripetizioni su Kilter, Tension e MoonBoard.",
     "emphasis": "stesso diario"
   },
-  "cppSprayProjects": {
-    "headline": "Ritrova i tuoi\nprogetti",
-    "description": "I blocchi provati ma non ancora chiusi."
+  "cppPlaylist": {
+    "headline": "Avvia la tua\nplaylist",
+    "description": "Salva i tuoi progetti e scalali in ordine."
   },
   "cppSpraySetting": {
     "headline": "Traccia sulla tua\nSpraywall",

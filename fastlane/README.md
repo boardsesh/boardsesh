@@ -606,6 +606,12 @@ workflow_dispatch inputs still feed it.
 
 ## Custom product pages — `ios cpp`
 
+For a [playlist screenshot refresh](../docs/marketing/app-store-custom-product-pages.md#the-nine-image-story),
+recapture the complete page from the current view stories. Check screenshot 3
+on Kilter, Tension and MoonBoard and screenshot 5 on Spray for each device.
+Previous recordings lack the manufacturer playlist scenes. For approved
+pages with no editable draft, use the pinned `stage-assets` procedure below.
+
 The CPP manifest is `app-stores/apple/custom-product-pages.json`. Create empty
 App Store Connect drafts first, then capture and frame the complete image sets
 before upload or submission:

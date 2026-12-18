@@ -5,7 +5,7 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import type { DiscoverablePlaylist, Playlist } from '@boardsesh/graphql/operations/playlists';
 import { useTranslation } from 'react-i18next';
 import { STORY_BOARDS } from '../../dev/fixtures/boards';
-import { sprayProjectsPlaylist } from '../../dev/fixtures/cpp-playlist';
+import { cppProjectsPlaylist } from '../../dev/fixtures/cpp-playlist';
 import {
   StoryBoardFixtureContext,
   useStoryBoardFixture,
@@ -376,9 +376,11 @@ function PlaylistStory({
     </StoryBoardFixtureContext.Provider>
   );
 }
-export function SprayProjectsStory(controls: StoryRenderControls) {
+export function CppProjectsStory(controls: StoryRenderControls) {
   const presentation = useStoryBoardFixture();
-  const playlist = useMemo(() => sprayProjectsPlaylist(presentation), [presentation]);
+  const { t } = useTranslation('common');
+  const title = t('mobile.settings.climbList.samplePlaylistOne');
+  const playlist = useMemo(() => cppProjectsPlaylist(presentation, title), [presentation, title]);
   return <PlaylistStory {...controls} {...playlist} />;
 }
 

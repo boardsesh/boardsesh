@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { canonicalJson } from './screenshot-fixtures';
 import { isReplayCapturePath } from './screenshot-capture-source';
-import { cppStoryCaptures } from './mobile-visual-stories';
+import { cppStoryCaptures, cppStoryRecipes } from './mobile-visual-stories';
 import { readCppPage, resolveCppRecipes, type CppTarget } from './screenshot-cpp';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -116,7 +116,7 @@ export function resolveCppFrameInput(
       throw new Error(`Incomplete CPP story capture: expected ${required.join(', ')}; found ${actual.join(', ')}`);
     }
     return {
-      recipes: page.recipes[expected.device.startsWith('ipad-') ? 'ipad' : 'phone'],
+      recipes: cppStoryRecipes(page, expected.device.startsWith('ipad-') ? 'ipad' : 'phone'),
       provenance: { storyCapture: proof },
     };
   }

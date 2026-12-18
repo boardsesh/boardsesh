@@ -167,9 +167,9 @@
     "description": "Y tus encadenes de Kilter, Tension, MoonBoard.",
     "emphasis": "mismo logbook"
   },
-  "cppSprayProjects": {
-    "headline": "Vuelve a tus\nproyectos",
-    "description": "Bloques trabajados que aún no has encadenado."
+  "cppPlaylist": {
+    "headline": "Dale al play",
+    "description": "Guarda tus proyectos en una playlist y escálalos en orden."
   },
   "cppSpraySetting": {
     "headline": "Monta en tu\nmuro de spray",

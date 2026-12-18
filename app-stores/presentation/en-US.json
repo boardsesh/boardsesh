@@ -167,9 +167,9 @@
     "description": "Kilter, Tension and MoonBoard sends too.",
     "emphasis": "same logbook"
   },
-  "cppSprayProjects": {
-    "headline": "Back to your\nprojects",
-    "description": "Climbs you’ve worked but not sent."
+  "cppPlaylist": {
+    "headline": "Hit play on\nyour projects",
+    "description": "Save your climbs in a playlist for next session."
   },
   "cppSpraySetting": {
     "headline": "Set on your\nspray wall",
