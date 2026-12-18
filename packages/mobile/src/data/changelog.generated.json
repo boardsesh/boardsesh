@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T09:20:15.419Z",
+  "generatedAt": "2026-12-18T11:39:29.999Z",
   "entries": [
     {
       "prNumber": 8847,
@@ -11651,6 +11651,19 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-18T08:56:04Z",
+      "sha": "c07747f69b0b3456a7e4df756107c7337e13b61d",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "2297bbd8d143a9a5c81c7eea2d109889d5953c53",
+        "ios": "ab9b5bb4f51fc657aab5d968011ff502cb799efc"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-18T06:42:38Z",
