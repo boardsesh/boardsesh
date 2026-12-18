@@ -552,6 +552,14 @@ Its discovery artifact lists approved terms, eligible opaque keyword IDs, curren
 assignments, and page owners. Configure `ASC_CPP_KEYWORD_IDS_JSON` (or workflow
 `cpp_keyword_ids`) with verified locale/term-to-ID mappings; the lane never guesses
 IDs from response order or opaque encodings.
+
+For a screenshot refresh with unchanged assignments, use
+[`stage-assets` with approved CPP version IDs](../../fastlane/README.md)
+from a full manual replay on `main`. Select only approved pages without drafts.
+The lane verifies the existing page URL, copies localized keyword memberships
+and limits replacement to inherited screenshots in the newly created draft.
+Inspect the new draft separately from the primary listing before review.
+
 `upload` reconciles stable reference names, localized promotional text, ordered
 screenshots, and keyword assignments. It reuses editable drafts, creates a new
 version for an approved page when content changes, skips identical content, and

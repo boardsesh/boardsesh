@@ -476,12 +476,12 @@ platform :ios do
     app = Spaceship::ConnectAPI::App.find(APP_IDENTIFIER)
     UI.user_error!("App #{APP_IDENTIFIER} not found on App Store Connect") unless app
     keyword_mapping_json = ENV.fetch("ASC_CPP_KEYWORD_IDS_JSON", "{}").strip
-    keyword_ids = %w[create stage-assets].include?(action) ? {} : JSON.parse(keyword_mapping_json.empty? ? "{}" : keyword_mapping_json)
+    keyword_ids = %w[create stage-assets].include?(action) && ENV["ASC_CPP_APPROVED_VERSIONS_JSON"].to_s.empty? ? {} : JSON.parse(keyword_mapping_json.empty? ? "{}" : keyword_mapping_json)
     client = BoardseshCPP::Client.new(token: -> { Spaceship::ConnectAPI.token.refresh! if Spaceship::ConnectAPI.token.expired?; Spaceship::ConnectAPI.token.text })
     results = BoardseshCPP::Runner.new(
       client: client, repo_root: REPO_ROOT, manifest: manifest, manifest_sha256: Digest::SHA256.hexdigest(manifest_bytes), app_id: app.id,
       keyword_ids: keyword_ids, retained_source: retained_source, log: ->(message) { UI.message(message) }
-    ).run(target: target, action: action)
+    ).run(target: target, action: action, approved_versions_json: ENV.fetch("ASC_CPP_APPROVED_VERSIONS_JSON", ""))
     results.each do |result|
       line = "CPP #{result.fetch('target')}: #{result.fetch('action')} | #{result['state'] || 'new page'} | #{result['url'] || 'URL available after creation'}"
       UI.message(line)

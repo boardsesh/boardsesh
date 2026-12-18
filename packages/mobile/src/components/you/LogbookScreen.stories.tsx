@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useWindowDimensions } from 'react-native';
 import type { SearchBarCommands } from 'react-native-screens';
 import { buildStoryAscents } from '../../dev/fixtures/ascents';
+import { buildCppLogbook, CPP_LOGBOOK_NOW } from '../../dev/fixtures/cpp-logbook';
 import { buildCrossBoardLogbook, CROSS_BOARD_NOW, CROSS_BOARD_SESSIONS } from '../../dev/fixtures/cross-board-logbook';
 import { useStoryBoardFixture } from '../../dev/stories/story-board-fixture';
 import type { StoryModule } from '../../dev/stories/types';
@@ -32,6 +33,7 @@ import type { LogbookGradeScale } from './use-logbook-grade-scale';
 
 type ScreenState =
   | 'populated'
+  | 'cpp'
   | 'crossBoard'
   | 'december'
   | 'searching'
@@ -57,6 +59,7 @@ const isPinned = (kind: LogbookPinnableChipKind) => LOGBOOK_DEFAULT_PINNED_CHIPS
 const DECEMBER_TIMES = ['2026-12-12T18:40:00.000Z', '2026-12-12T18:20:00.000Z', '2026-12-04T19:10:00.000Z'];
 const OCTOBER_NOW = Date.parse('2026-10-26T12:00:00Z');
 const STORY_CLOCKS: Partial<Record<ScreenState, number>> = {
+  cpp: CPP_LOGBOOK_NOW,
   december: Date.parse('2026-12-15T12:00:00Z'),
   crossBoard: CROSS_BOARD_NOW,
 };
@@ -77,8 +80,12 @@ function LogbookScreenStory({ state }: { state: ScreenState }) {
   const { fontScale } = useWindowDimensions();
   const own = state !== 'other';
   const boardType = fixture.board.boardName;
+  const cpp = useMemo(() => (state === 'cpp' ? buildCppLogbook(fixture) : null), [fixture, state]);
 
   const ascents = useMemo(() => {
+    if (cpp) {
+      return cpp.ascents;
+    }
     if (state === 'crossBoard') {
       return buildCrossBoardLogbook();
     }
@@ -87,7 +94,7 @@ function LogbookScreenStory({ state }: { state: ScreenState }) {
       wall: fixture.label,
       climbedAt: state === 'december' ? (DECEMBER_TIMES[index] ?? DECEMBER_TIMES[2]) : ascent.climbedAt,
     }));
-  }, [fixture, state]);
+  }, [cpp, fixture, state]);
   // Searching for the first word of the first climb's name, so a row matches.
   const searchTerm = state === 'searching' ? (ascents[0]?.climbName.split(' ')[0] ?? '') : '';
   const boardOptions = useMemo(() => {
@@ -100,7 +107,7 @@ function LogbookScreenStory({ state }: { state: ScreenState }) {
   }, [fixture.board, state]);
 
   // The real filter state, surfaces and scope pins; a story never saves (persist: false).
-  const scope = useMemo(() => storyScope(state, boardType), [state, boardType]);
+  const scope = useMemo(() => cpp?.scope ?? storyScope(state, boardType), [cpp, state, boardType]);
   const logbookFilters = useLogbookFilters({ persist: false, own, initialFilters: scope });
   const pinned = useMemo(() => logbookPinsWithScope(LOGBOOK_DEFAULT_PINNED_CHIPS, scope), [scope]);
   const surfaces = useLogbookFilterSurfaces({
@@ -212,6 +219,9 @@ function screenStory(name: string, state: ScreenState) {
     render: () => <LogbookScreenStory state={state} />,
   };
 }
+
+// Only the custom product pages supply the matching board presentation.
+export const cppLogbookStory = screenStory('Board logbook', 'cpp');
 
 const stories: StoryModule = {
   title: 'You / Logbook screen',

@@ -4,10 +4,10 @@ require "minitest/autorun"
 require "tmpdir"
 require "fileutils"
 require_relative "../lib/custom_product_pages"
-
+require_relative "cpp_capture_provenance_tests"
+require_relative "cpp_approved_refresh_tests"
 class RetainedCppSourceTest < Minitest::Test
   MANIFEST_PATH = "app-stores/apple/custom-product-pages.json"
-
   def git(*args)
     output, status = Open3.capture2e("git", "-C", @root, *args)
     raise output unless status.success?
@@ -227,6 +227,7 @@ class RetainedCppSourceTest < Minitest::Test
 end
 
 class CustomProductPagesTest < Minitest::Test
+  include CppCaptureProvenanceTests, CppApprovedRefreshTests
   class FakeTransport
     attr_accessor :use_ssl, :open_timeout, :read_timeout
     attr_reader :requests
@@ -246,7 +247,6 @@ class CustomProductPagesTest < Minitest::Test
 
   class FakeApple
     attr_reader :writes, :uploads, :resources, :reads
-
     def initialize
       @writes, @uploads, @reads = [], [], []
       @resources = Hash.new { |hash, key| hash[key] = {} }
@@ -266,7 +266,7 @@ class CustomProductPagesTest < Minitest::Test
     def list(path)
       @reads << path
       route = path.split("?").first.split("/").reject(&:empty?)
-      _, owner_type, owner_id, related = route
+      _, owner_type, owner_id, related = route.reject { |part| part == "relationships" }
       if related == "searchKeywords"
         ids = owner_type == "appStoreVersionLocalizations" ? @keyword_ids : @resources.fetch(owner_type).fetch(owner_id).fetch("keywords", [])
         return ids.map { |id| { "type" => "appKeywords", "id" => id } }
