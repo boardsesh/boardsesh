@@ -3,10 +3,9 @@
 /**
  * Guards against silently dropped native/runtime patches.
  *
- * `patchedDependencies` keys in pnpm-workspace.yaml are exact versions. An Expo
- * SDK bump, transitive floor raise or dependency update can install an unpatched
- * version with only a warning. Typecheck and Metro may still pass while native
- * behavior disappears on devices.
+ * `patchedDependencies` in pnpm-workspace.yaml pins each patch to an exact
+ * version. An upgrade can drop a patch with only a warning while typechecking
+ * and bundling still pass.
  *
  * react-native-screens adds the iOS 26 contentScrollViewForEdge fallback:
  * rnscreens_contentScrollViewForEdge plus the bounded
@@ -29,9 +28,8 @@
  * marks statements finalized even when sqlite3_finalize reports an error;
  * otherwise cleanup can reuse a freed pointer.
  *
- * expo-updates embeds HEAD's committer date as commitTime (#5021), rather than
- * bundle time. Losing this patch leaves plausible timestamps and identical JS,
- * but an OTA published mid-build can silently lose to the binary forever.
+ * expo-updates uses HEAD's committer date as commitTime (#5021) so a newer OTA
+ * published mid-build can supersede the binary.
  *
  * Resolve the packages/mobile copies CocoaPods actually compiles and require
  * sentinels in installed source. Cheap Linux PR checks catch dropped patches.
@@ -53,6 +51,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve, dirname, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse as parseYaml } from 'yaml';
+import { expoFileSystemPatchRule } from './lib/expo-file-system-patch-rule';
 import { expoUiIosPatchRules } from './lib/expo-ui-ios-patch-rules';
 
 /**
@@ -274,6 +273,7 @@ export const RULES: readonly PatchRule[] = [
     ],
     patchedKey: 'posthog-react-native-session-replay@1.6.0',
   },
+  expoFileSystemPatchRule,
   ...(['src/SQLiteDatabase.ts', 'build/SQLiteDatabase.js'] as const).map((file) => ({
     package: 'expo-sqlite',
     file,
