@@ -56,7 +56,7 @@ Climb → Share offers two extra transparent stickers for beta videos.
 - **Beta** shows the climb name above the full board. The selected holds match the current mirrored view. The grade and angle sit below the diagram, for example **V8 · 40°**. The sticker leaves out the board name and field labels.
 - **Text** leaves more of the video visible. Three centered lines show the climb name, the grade and angle (for example `V8 * 40°`), and Boardsesh. There’s no board diagram or app icon. If the climb has no grade, the second line shows just the angle. Direct sharing to Stories omits the Boardsesh line.
 
-Choose Reel to pick a local clip, or use Copy sticker or Save sticker to Photos for a video already in progress. Support for pasting and importing transparent PNGs depends on the receiving editor. Boardsesh accepts clips from 3 to 60 seconds, up to 50 MB. A Reel receives a local video and a separate sticker. Copy sticker and Save sticker to Photos export only the PNG.
+Choose Reel to pick a local clip, or use Copy sticker or Save sticker to Photos for a video already in progress. Support for pasting and importing transparent PNGs depends on the receiving editor. Boardsesh accepts clips from 3 to 60 seconds without a file size limit. A Reel receives a local video and a separate sticker. Copy sticker and Save sticker to Photos export only the PNG.
 
 ### Share your beta
 

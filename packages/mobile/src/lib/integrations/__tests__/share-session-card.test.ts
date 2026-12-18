@@ -119,20 +119,23 @@ describe('temporary Reel videos', () => {
     expect([...mocks.files.keys()]).toEqual([uri]);
   });
 
-  it.each([0, 50 * 1024 * 1024 + 1])('rejects and removes an exported clip of %i bytes', (size) => {
+  it.each([0, Number.NaN])('rejects and removes a clip with an invalid byte count of %s', (size) => {
     mocks.files.set(picked, { contents: 'clip', size });
     expect(stagePickedClip(picked, 1)).toBeUndefined();
     expect(mocks.files.size).toBe(0);
   });
 
-  it('moves only the selected clip and removes it after cancellation', () => {
-    mocks.files.set(picked, { contents: 'clip', size: 50 * 1024 * 1024 });
-    const clip = stagePickedClip(picked, 1);
-    expect(clip?.uri).toBe(staged);
-    expect([...mocks.files.keys()]).toEqual([staged]);
-    clip?.release(false);
-    expect(mocks.files.size).toBe(0);
-  });
+  it.each([50 * 1024 * 1024 + 1, 512 * 1024 * 1024])(
+    'stages a %i-byte clip and removes it after cancellation',
+    (size) => {
+      mocks.files.set(picked, { contents: 'clip', size });
+      const clip = stagePickedClip(picked, 1);
+      expect(clip?.uri).toBe(staged);
+      expect([...mocks.files.keys()]).toEqual([staged]);
+      clip?.release(false);
+      expect(mocks.files.size).toBe(0);
+    },
+  );
 
   it('cleans a staged clip and a late picker response on account change', () => {
     mocks.platform = 'android';

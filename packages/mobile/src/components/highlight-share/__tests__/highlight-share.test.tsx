@@ -390,7 +390,7 @@ describe('highlight share sheet', () => {
   });
 
   it.each([undefined, 0, 1024])(
-    'rejects oversized staged clips before rendering despite picker size %s',
+    'stops before rendering when staging fails despite picker size %s',
     async (fileSize) => {
       calls.pick.mockResolvedValueOnce({ canceled: false, assets: [{ ...clip, fileSize }] });
       calls.stage.mockReturnValueOnce(undefined);
