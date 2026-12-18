@@ -137,6 +137,9 @@ export function storyForCaptureName(name: string, surface: CaptureSurface = 'def
   if (surface === 'ios-store' && capture === '03-climbs') {
     return 'climbs--wall';
   }
+  if (surface === 'ios-store' && capture === '07-workout-generator') {
+    return 'workout-generator--options';
+  }
   const key = capture.replace(/^\d+-/, '');
   const story = (surface === 'ios-store' ? IOS_STORE_VIEW_BY_NAME : VIEW_BY_NAME)[key];
   if (!story) {

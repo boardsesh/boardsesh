@@ -73,8 +73,12 @@ vi.mock('../../../components/climbs/ClimbsView', async () => {
 });
 vi.mock('../../../hooks/use-glass-capability', () => ({ useGlassCapability: () => null }));
 vi.mock('../StorySprayBoard', () => ({ StorySprayBoard: () => null }));
-vi.mock('../StoryBoard', () => ({ StoryBoard: () => null }));
-vi.mock('../../../components/boards/BoardSummaryCard', () => ({ BoardSummaryCardView: () => null }));
+vi.mock('../StoryBoard', () => ({
+  StoryBoard: ({ onReady }: { onReady: () => void }) => <button onClick={onReady}>Paint board</button>,
+}));
+vi.mock('../../../components/boards/BoardSummaryCard', () => ({
+  BoardSummaryCardView: ({ thumbnail }: { thumbnail: ReactNode }) => thumbnail,
+}));
 vi.mock('../../../components/session-screen/RecordTopChrome', () => ({ RecordTopChromeView: () => null }));
 vi.mock('../../../components/session-screen/RestTimerArmRow', () => ({ RestTimerArmRowView: () => null }));
 vi.mock('../../../components/session-screen/SessionVisibilityRow', () => ({ SessionVisibilityRow: () => null }));
@@ -83,7 +87,7 @@ vi.mock('../../../components/session-screen/pre-session/GeneratorPickerCard', ()
   GeneratorPickerCardView: () => null,
 }));
 vi.mock('../../../components/session-screen/pre-session/PreSessionHeaderView', () => ({
-  PreSessionHeaderView: () => null,
+  PreSessionHeaderView: ({ board }: { board: ReactNode }) => board,
 }));
 vi.mock('../../../components/session-screen/pre-session/WorkoutPreviewSection', () => ({
   WorkoutPreviewSection: () => null,
@@ -97,8 +101,37 @@ vi.mock('../../../components/session-screen/SessionStartFab', () => ({
 }));
 vi.mock('../../../lib/climb-to-queue-item', () => ({ climbToQueueItem: () => ({}) }));
 vi.mock('../../fixtures/workout', () => ({ buildStoryWorkout: () => ({ climbs: [], targetGrade: 10 }) }));
+const scrollToOffset = vi.hoisted(() => vi.fn());
+type WorkoutCaptureProps = {
+  header: ReactNode;
+  listRef: { current: unknown };
+  listProps: {
+    onLoad: () => void;
+    onScroll?: (event: { nativeEvent: { contentOffset: { y: number } } }) => void;
+  };
+};
 vi.mock('../../../components/session-screen/pre-session/PreSessionPresentation', () => ({
-  PreSessionPresentation: () => <div data-testid="workout-content" />,
+  PreSessionPresentation: ({ header, listRef, listProps }: WorkoutCaptureProps) => {
+    const scroll = (y: number) => listProps.onScroll?.({ nativeEvent: { contentOffset: { y } } });
+    const load = () => {
+      listRef.current = {
+        scrollToOffset,
+        computeVisibleIndices: () => ({ startIndex: 0, endIndex: -1 }),
+        getAbsoluteLastScrollOffset: () => 300,
+        getFirstItemOffset: () => 1000,
+        getWindowSize: () => ({ height: 678 }),
+      };
+      listProps.onLoad();
+    };
+    return (
+      <div data-testid="workout-content">
+        {header}
+        <button onClick={load}>Load list</button>
+        <button onClick={() => scroll(0)}>At top</button>
+        <button onClick={() => scroll(300)}>At workout</button>
+      </div>
+    );
+  },
 }));
 import workoutStories from '../../../components/session-screen/pre-session/WorkoutGenerator.stories';
 import { ClimbsStory } from '../../../components/climbs/Climbs.stories';
@@ -125,6 +158,18 @@ describe('story content beside native navigation', () => {
     rerender(<ClimbsStory scene="populated" onReady={noop} />);
     expect(styleOf(getByTestId('climbs-content'))).toMatchObject({ left: 0, right: 0 });
   });
+  it('waits for the native Duo workout scroll before reporting capture readiness', () => {
+    const onReady = vi.fn();
+    const { getByText } = render(workoutStories.stories.options.render({ onReady, onError: noop }));
+    getByText('Paint board').click();
+    getByText('Load list').click();
+    expect(scrollToOffset).toHaveBeenCalledWith({ offset: 300, animated: false });
+    getByText('At top').click();
+    expect(onReady).not.toHaveBeenCalled();
+    getByText('At workout').click();
+    expect(onReady).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the workout form inside the production session side clearance', () => {
     config.left = 280;
     const { getByTestId } = render(workoutStories.stories.volume.render({ onReady: noop, onError: noop }));

@@ -46,6 +46,16 @@ describe('visual capture inventory', () => {
     });
   });
 
+  it('positions only the closed Duo workout above the floating Start button', () => {
+    expect(readVisualStoryCaptures(resolve(maestroRoot, 'app-store-duo.yaml'), 'ios-store')).toContainEqual({
+      name: '07-workout-generator',
+      storyId: 'workout-generator--options',
+    });
+    expect(iosStoreCapture('05-workout-generator.png').storyId).toBe('workout-generator--volume');
+    expect(iosStoreCapture('03-workout-generator.png').storyId).toBe('workout-generator--volume');
+    expect(storyForCaptureName('07-workout-generator')).toBe('workout-generator--volume');
+  });
+
   it.each(CAPTION_LOCALES)('frames the current Profile and session workouts on every Apple device in %s', (locale) => {
     for (const device of [
       'iphone-16-pro',

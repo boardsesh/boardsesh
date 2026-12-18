@@ -68,7 +68,9 @@ sheet. Check the climb, grade and sender match. `04-on-the-wall.png` uses
 
 The session workout frame uses the native workout builder and the `storeWorkout`
 caption. Check the pyramid and 4×4 options on each size. The target grade
-can sit below the fold on the smaller phone.
+can sit below the fold on the smaller phone. For the closed Duo, the dedicated
+`workout-generator--options` story scrolls the native form to keep both workout
+choices above the floating Start button. Capture waits for the scroll to settle.
 
 Explicit `--fixtures record` and `--fixtures off` retain the legacy diagnostic
 flow. The iOS workflow refuses store upload or baseline publication from these
