@@ -21,7 +21,7 @@
 
 | Field              | Value                         |
 | ------------------ | ----------------------------- |
-| App Name           | Boardsesh                     |
+| App Name           | see title.txt                 |
 | Package Name       | com.boardsesh.app             |
 | Category           | Health & Fitness              |
 | Tags               | Sports, Fitness               |

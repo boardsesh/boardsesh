@@ -36,7 +36,7 @@
 
 | Field              | Value                                          |
 | ------------------ | ---------------------------------------------- |
-| App Name           | Boardsesh (name.txt)                           |
+| App Name           | see name.txt                                   |
 | Subtitle           | see subtitle.txt                               |
 | Bundle ID          | com.boardsesh.app                              |
 | Category           | Health & Fitness (primary), Sports (secondary) |
