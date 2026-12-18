@@ -60,38 +60,39 @@ Canonical: [`fastlane/metadata/en-US/release_notes.txt`](../../fastlane/metadata
 
 ## Screenshots
 
-The native capture and framing pipeline produces iPhone portrait and iPad
-landscape screenshots. `--devices common --locales all` covers iPhone 16 Pro Max,
-iPhone 16 Pro, and the 13-inch and 11-inch iPads in five app languages
-(`en-US`, `es`, `fr`, `de`, `it`). Spanish is copied to both Apple Spanish locales;
-Italian writes the `it` folder. The default listing has 20 capture shards,
-24 storefront sets and 180 images. iPhone and iPad carry different stories.
+The common matrix covers iPhone 16 Pro Max, iPhone 16 Pro, iPhone Duo and
+both iPads. Five app languages (`en-US`, `es`, `fr`, `de`, `it`) produce 25 capture
+shards, 30 storefront sets and 228 images. Spanish supplies both `es-ES` and
+`es-MX`. Use `--locales en-US,es,fr,de,it,zh-CN` to include Apple's `zh-Hans`
+folder for 30 shards, 35 storefront sets and 266 images. Each standard phone
+has nine images, Duo has five inner and three outer images, and each iPad has six.
 
 ### iPhone — nine-image campaign
 
-The default iOS replay capture uses 18 native sources and composes
-these nine outputs. Filename prefixes set the store display order:
+The default iOS replay capture uses 17 simulator sources plus a physical
+Live Activity where available. Filename prefixes set the store display order.
 
 | Output                  | Headline / benefit               | Native content                                                       |
 | ----------------------- | -------------------------------- | -------------------------------------------------------------------- |
-| `00-your-boards.png`    | Your boards. One app.            | Kilter, spray wall in the center foreground, and MoonBoard.          |
-| `01-spray-wall.png`     | Your spray wall, too.            | The real wall photo on a light marketing background.                |
+| `00-your-boards.png`    | One app for all your boards      | Kilter, spray wall in the center foreground, and MoonBoard.          |
+| `01-spray-wall.png`     | Your spray wall, too.            | The real wall photo on a light marketing background.                 |
 | `02-more-boards.png`    | More boards. Same app.           | Woods, Decoy and Grasshopper; copy also names Touchstone and So iLL. |
-| `03-your-crew.png`      | Your crew. One queue.            | The shared queue and contributor avatars.                            |
-| `04-on-the-wall.png`    | See what's on the wall.          | Current wall status while browsing another climb.                    |
-| `05-one-logbook.png`    | All your boards. One logbook.    | Native logbook entries from several boards.                          |
-| `06-session-plan.png`   | Give your session a plan.        | The native workout generator.                                        |
-| `07-dynamic-island.png` | Next climb. From Dynamic Island. | Real expanded Live Activity controls.                                |
+| `03-your-crew.png`      | See what’s lit right now         | Climbs header capsule above the full wall activity sheet.            |
+| `04-on-the-wall.png`    | Save your projects               | A playlist for the next session.                                     |
+| `05-one-logbook.png`    | All your boards. One profile.    | Profile with monthly activity and top sends.                         |
+| `06-session-plan.png`   | Build a workout for your session | Choose a target grade, pyramids or 4×4s.                             |
+| `07-live-activity.png`  | Next climb. Outside the app.     | Real Lock Screen Live Activity controls.                             |
 | `08-next-project.png`   | Find your next project.          | Native climb search and filters.                                     |
 
-Italian uses `07-session-detail.png` in slot 07, framed from the native
-`04-session-detail.png` capture with the `session` caption. Its session recap
-replaces the physical Live Activity image until a reviewed Italian fixture exists.
+Italian and Simplified Chinese use `07-session-detail.png` in slot 07, framed from the native
+`04-session-detail.png` capture with the `session` caption. These session recaps
+replace the physical Live Activity image until reviewed fixtures exist.
 The other locales retain the Live Activity slot.
 
 The opening puts spray walls alongside supported boards; the second image gives
 the new spray feature its own scene. The third broadens board compatibility,
-then the fourth shows the shared queue. Compositions reuse the showcase video's typography and palette around
+then the fourth shows live board activity. Filenames stay fixed for Fastlane.
+Compositions reuse the showcase video's typography and palette around
 real captures. They do not manufacture app controls or use AI-generated images.
 
 The campaign uses the dedicated `app-stores/apple/campaign-fixtures.json` pin
@@ -111,14 +112,14 @@ gets mounted by the wall. So it leads with the kiosk, then shows the complete
 browse screen. The current landscape UI has no trailing wall column; the browse
 frame preserves the full native list instead of enlarging an obsolete crop.
 
-| Output                     | What the image shows                                                                           |
-| -------------------------- | ---------------------------------------------------------------------------------------------- |
-| `00-wall-kiosk.png`        | The wall kiosk: the lit climb, readable from the mat.                                          |
+| Output                     | What the image shows                                                                                        |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `00-wall-kiosk.png`        | The wall kiosk: the lit climb, readable from the mat.                                                       |
 | `01-wall-status.png`       | The complete native Climbs list, with the climb-search caption. The filename is retained for upload parity. |
-| `02-home.png`              | The crew's activity feed.                                                                      |
-| `03-discover.png`          | The playlist library.                                                                          |
-| `04-workout-generator.png` | The Record tab's workout generator.                                                            |
-| `05-profile.png`           | Sends and progress across every board.                                                         |
+| `02-home.png`              | The crew's activity feed.                                                                                   |
+| `03-discover.png`          | The playlist library.                                                                                       |
+| `04-workout-generator.png` | The session workout builder.                                                                                |
+| `05-profile.png`           | Sends and progress across every board.                                                                      |
 
 It runs on the same six captures the sidebar flow already takes, each feeding one
 frame, so it needs no board switching and no extra fixtures.

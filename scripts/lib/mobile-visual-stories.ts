@@ -133,7 +133,11 @@ const IOS_STORE_VIEW_BY_NAME: Record<string, string> = {
 };
 
 export function storyForCaptureName(name: string, surface: CaptureSurface = 'default'): string {
-  const key = name.replace(/\.png$/, '').replace(/^\d+-/, '');
+  const capture = name.replace(/\.png$/, '');
+  if (surface === 'ios-store' && capture === '03-climbs') {
+    return 'climbs--wall';
+  }
+  const key = capture.replace(/^\d+-/, '');
   const story = (surface === 'ios-store' ? IOS_STORE_VIEW_BY_NAME : VIEW_BY_NAME)[key];
   if (!story) {
     throw new Error(`No view story registered for capture ${name}`);
@@ -142,7 +146,8 @@ export function storyForCaptureName(name: string, surface: CaptureSurface = 'def
 }
 
 export function iosStoreCapture(filename: string): VisualStoryCapture {
-  return { name: filename.replace(/\.png$/, ''), storyId: storyForCaptureName(filename, 'ios-store') };
+  const name = filename.replace(/\.png$/, '');
+  return { name, storyId: storyForCaptureName(filename, 'ios-store') };
 }
 
 /** Existing capture filenames remain the store/help contract; commands are story-only. */

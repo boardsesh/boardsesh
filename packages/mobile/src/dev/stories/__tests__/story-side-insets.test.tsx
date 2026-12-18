@@ -50,6 +50,9 @@ vi.mock('../../../components/chrome/GlassActionToolbar', () => ({
   GlassActionToolbar: () => null,
   GlassToolbarAction: () => null,
 }));
+vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ formatGrade: String }) }));
+vi.mock('../../../components/Avatar', () => ({ Avatar: () => null }));
+vi.mock('../../../components/queue-control/WallStatusCapsuleView', () => ({ WallStatusCapsuleView: () => null }));
 vi.mock('../../../components/Icon', () => ({ Icon: () => null }));
 vi.mock('../../../components/Text', () => ({ Text: () => null }));
 vi.mock('../../../components/climbs/ClimbsEmptyState', () => ({ ClimbsEmptyState: () => null }));

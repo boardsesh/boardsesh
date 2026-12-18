@@ -32,7 +32,9 @@ export const CAPTION_IDS = [
   'moreBoards',
   'crossBoardLogbook',
   'storeBoards',
-  'storeCrew',
+  'storePresence',
+  'storeProjects',
+  'storeWorkout',
   'storeSpray',
   'storeMoreBoards',
   'storeIsland',
@@ -127,7 +129,7 @@ const DUO_CAPTIONS: Readonly<Record<string, CaptionId>> = {
   '04-playlist-detail.png': 'playlist',
   '05-profile.png': 'profile',
   '06-session-detail.png': 'session',
-  '07-workout-generator.png': 'workout',
+  '07-workout-generator.png': 'storeWorkout',
 };
 const ANDROID_CAPTIONS: Readonly<Record<string, CaptionId>> = {
   '00-tension-board-view.png': 'board',
@@ -169,6 +171,7 @@ export type ScreenshotLayout =
   | 'store-spray'
   | 'store-queue'
   | 'store-wall'
+  | 'store-presence'
   | 'store-island'
   | 'store-live-activity';
 export interface ScreenshotRecipe {
@@ -228,10 +231,16 @@ const IOS_CAMPAIGN_RECIPES: readonly ScreenshotRecipe[] = [
     layout: 'store-boards',
     sources: ['11-woods-board-view.png', '12-decoy-board-view.png', '13-grasshopper-board-view.png'],
   },
-  { output: '03-your-crew.png', caption: 'storeCrew', layout: 'store-queue', sources: ['15-crew-queue.png'] },
-  { output: '04-on-the-wall.png', caption: 'wallStatus', layout: 'store-wall', sources: ['16-wall-status.png'] },
-  { output: '05-one-logbook.png', caption: 'crossBoardLogbook', layout: 'screen', sources: ['08-logbook.png'] },
-  { output: '06-session-plan.png', caption: 'workout', layout: 'screen', sources: ['05-workout-generator.png'] },
+  // Fastlane and recovery validate these stable filenames, even when the featured screen changes.
+  {
+    output: '03-your-crew.png',
+    caption: 'storePresence',
+    layout: 'store-presence',
+    sources: ['03-climbs.png', '16-wall-status.png'],
+  },
+  { output: '04-on-the-wall.png', caption: 'storeProjects', layout: 'screen', sources: ['07-playlist-detail.png'] },
+  { output: '05-one-logbook.png', caption: 'profile', layout: 'screen', sources: ['09-profile.png'] },
+  { output: '06-session-plan.png', caption: 'storeWorkout', layout: 'screen', sources: ['05-workout-generator.png'] },
   {
     output: '07-live-activity.png',
     caption: 'storeLiveActivity',
@@ -265,12 +274,7 @@ export function resolveScreenshotRecipes(
   const actualNames = [...captureNames].sort();
   // Sorting copies ignores capture order while retaining duplicate-name rejection.
   const matches = (expected: readonly string[]) => [...expected].sort().join('\n') === actualNames.join('\n');
-  if (
-    platform === 'ios' &&
-    device !== 'iphone-duo' &&
-    device.startsWith('iphone-') &&
-    matches(IOS_CAMPAIGN_CAPTURE_NAMES)
-  ) {
+  if (mapping === PHONE_CAPTIONS && matches(IOS_CAMPAIGN_CAPTURE_NAMES)) {
     // These locales have no reviewed physical Live Activity capture yet. Show the
     // genuine localized session screen in that slot, keeping nine phone images.
     return locale === 'it' || locale === 'zh-CN'
@@ -286,14 +290,9 @@ export function resolveScreenshotRecipes(
         )
       : IOS_CAMPAIGN_RECIPES;
   }
-  // The iPad listing is its own campaign, not the phone set in landscape: the
-  // wall kiosk leads, followed by the complete browse screen. The current
-  // landscape UI has no trailing wall column to lift out of the capture.
-  // It runs on the same six captures the sidebar flow already takes, so it needs
-  // no board switching and no extra fixtures.
-  //
-  // Preserve the six-image iPad campaign. Board-family scenes are separate
-  // isolated stories; adding a campaign frame requires an explicit recipe.
+  // The six-image iPad campaign leads with the wall kiosk and the full browse
+  // screen. Keep the sidebar flow's six captures. Board-family scenes are
+  // separate stories and require an explicit recipe.
   if (platform === 'ios' && device.startsWith('ipad-') && matches(legacyNames)) {
     return [
       { output: '00-wall-kiosk.png', caption: 'storeBoards', layout: 'screen', sources: ['00-wall.png'] },
@@ -303,7 +302,7 @@ export function resolveScreenshotRecipes(
       { output: '03-discover.png', caption: 'discover', layout: 'screen', sources: ['04-discover.png'] },
       {
         output: '04-workout-generator.png',
-        caption: 'workout',
+        caption: 'storeWorkout',
         layout: 'screen',
         sources: ['03-workout-generator.png'],
       },

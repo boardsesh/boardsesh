@@ -75,10 +75,17 @@
     "headline": "Una app para\ntus plafones",
     "description": "Un logbook para todos tus plafones."
   },
-  "storeCrew": {
-    "headline": "Tu grupo.\nUna cola.",
-    "description": "Añadid bloques juntos y elegid el siguiente.",
-    "emphasis": "cola."
+  "storePresence": {
+    "headline": "¿Qué bloque está iluminado?",
+    "description": "Mira quién lo iluminó y qué bloques hubo antes."
+  },
+  "storeProjects": {
+    "headline": "Guarda tus proyectos",
+    "description": "Crea una lista de bloques para tu próxima sesión."
+  },
+  "storeWorkout": {
+    "headline": "Crea un entrenamiento para tu sesión",
+    "description": "Elige tu grado y entrena con pirámides o 4×4."
   },
   "storeSpray": {
     "headline": "Tu Spraywall,\ntambién.",

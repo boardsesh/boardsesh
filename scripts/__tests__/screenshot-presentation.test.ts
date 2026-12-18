@@ -1319,7 +1319,7 @@ describe('store screenshot presentation', () => {
   // headline of each locale across them; German's "Live-Warteschlange." is the
   // string that actually breaks, and it breaks at a 0.07 headline scale.
   it('fits the longest iPad headline in every remaining accepted size', async () => {
-    const campaign = ['wallKiosk', 'boardFamily', 'wallStatus', 'home', 'discover', 'workout', 'profile'] as const;
+    const campaign = ['wallKiosk', 'boardFamily', 'wallStatus', 'home', 'discover', 'storeWorkout', 'profile'] as const;
     const covered = new Set(
       Object.values(ACCEPTED_SIZES)
         .map((sizes) => `${sizes[0].width}x${sizes[0].height}`)

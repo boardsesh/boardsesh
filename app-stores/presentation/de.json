@@ -75,10 +75,17 @@
     "headline": "Eine App für\nalle deine Boards",
     "description": "Ein Routenbuch für jedes Board."
   },
-  "storeCrew": {
-    "headline": "Deine Crew.\nEine Warteschlange.",
-    "description": "Fügt gemeinsam Boulder hinzu und wählt den nächsten.",
-    "emphasis": "Warteschlange."
+  "storePresence": {
+    "headline": "Was leuchtet gerade?",
+    "description": "Sieh, wer den Boulder beleuchtet hat und welche vorher dran waren."
+  },
+  "storeProjects": {
+    "headline": "Speichere deine Projekte",
+    "description": "Stell dir eine Playlist für die nächste Session zusammen."
+  },
+  "storeWorkout": {
+    "headline": "Plane dein Training",
+    "description": "Wähle deinen Zielgrad und trainiere mit Pyramiden oder 4×4."
   },
   "storeSpray": {
     "headline": "Deine Spraywall\nist auch dabei.",

@@ -8,7 +8,12 @@ import {
   storyForCaptureName,
 } from '../lib/mobile-visual-stories';
 import { CPP_TARGETS, readCppPage } from '../lib/screenshot-cpp';
-import { IOS_CAMPAIGN_CAPTURE_NAMES } from '../lib/screenshot-presentation';
+import {
+  CAPTION_LOCALES,
+  IOS_CAMPAIGN_CAPTURE_NAMES,
+  resolveScreenshotRecipes,
+  screenshotCaptions,
+} from '../lib/screenshot-presentation';
 
 const maestroRoot = resolve(import.meta.dirname, '../../packages/mobile/.maestro');
 describe('visual capture inventory', () => {
@@ -39,6 +44,39 @@ describe('visual capture inventory', () => {
       name: '05-profile',
       storyId: 'profile-summary--established',
     });
+  });
+
+  it.each(CAPTION_LOCALES)('frames the current Profile and session workouts on every Apple device in %s', (locale) => {
+    for (const device of [
+      'iphone-16-pro',
+      'iphone-16-pro-max',
+      'iphone-duo',
+      'ipad-pro-11-inch-m5',
+      'ipad-pro-13-inch-m5',
+    ]) {
+      const standardPhone = device.startsWith('iphone-16-');
+      const captures = standardPhone ? IOS_CAMPAIGN_CAPTURE_NAMES : Object.keys(screenshotCaptions('ios', device));
+      const recipes = resolveScreenshotRecipes('ios', device, captures, locale);
+      if (standardPhone) {
+        expect(iosStoreCapture('03-climbs.png').storyId).toBe('climbs--wall');
+        expect(iosStoreCapture('16-wall-status.png').storyId).toBe('wall-status--connected');
+        expect(recipes[3]).toMatchObject({
+          caption: 'storePresence',
+          layout: 'store-presence',
+          sources: ['03-climbs.png', '16-wall-status.png'],
+        });
+        expect(recipes[4]).toMatchObject({ caption: 'storeProjects', sources: ['07-playlist-detail.png'] });
+      }
+      expect(recipes[5]).toMatchObject({
+        output: standardPhone ? '05-one-logbook.png' : '05-profile.png',
+        caption: 'profile',
+        sources: [standardPhone ? '09-profile.png' : '05-profile.png'],
+      });
+      const workout = recipes.find((recipe) =>
+        recipe.sources.some((source) => source.endsWith('-workout-generator.png')),
+      );
+      expect(workout?.caption).toBe('storeWorkout');
+    }
   });
 
   it('keeps the Android composite and help screenshots on their existing views', () => {

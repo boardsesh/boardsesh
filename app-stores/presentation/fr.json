@@ -75,10 +75,17 @@
     "headline": "Une app pour\ntoutes tes boards",
     "description": "Un carnet pour toutes tes boards."
   },
-  "storeCrew": {
-    "headline": "Ton crew.\nUne file.",
-    "description": "Ajoutez des blocs ensemble et choisissez le suivant.",
-    "emphasis": "file."
+  "storePresence": {
+    "headline": "Quel bloc est allumé ?",
+    "description": "Retrouve qui l’a allumé et les blocs précédents."
+  },
+  "storeProjects": {
+    "headline": "Garde tes projets",
+    "description": "Crée une playlist de blocs pour ta prochaine séance."
+  },
+  "storeWorkout": {
+    "headline": "Crée ton entraînement",
+    "description": "Choisis ta cotation et enchaîne les pyramides ou les 4×4."
   },
   "storeSpray": {
     "headline": "Ton Spraywall,\nlui aussi.",
