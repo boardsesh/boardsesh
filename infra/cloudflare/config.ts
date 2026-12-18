@@ -1355,22 +1355,11 @@ const declaredPartnerApiFloodExemptRules = partnerApiFloodExemptRules(
  * Mastodon, Teams and a plain Safari string all got `403 cf-mitigated:
  * challenge` and never saw the tag.
  *
- * On 2026-12-18 the farm returned with rotating IPs. Match only the observed
- * desktop signatures on anonymous climb GETs. Keep link previews, verified
- * bots and Next.js data requests out of this branch. Cookie names are a
- * convenience exemption, never proof of identity. See docs/operations/cloudflare.md.
+ * Browser versions rotated beyond the observed desktop signatures within hours.
+ * Include browsers that request HTML and Mozilla-compatible clients that omit
+ * Accept. Known preview agents skip first. Cookie names are a convenience
+ * exemption, never proof of identity. See docs/operations/cloudflare.md.
  */
-const climbDesktopAgents = [
-  ...['Windows NT 10.0; Win64; x64', 'Macintosh; Intel Mac OS X 10_15_7'].flatMap((platform) =>
-    [150, 151, 152, 153, 154].map(
-      (major) => `Mozilla/5.0 (${platform}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`,
-    ),
-  ),
-  ...[155, 156].map(
-    (major) => `Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:${major}.0) Gecko/20100101 Firefox/${major}.0`,
-  ),
-];
-
 const anonymousClimbChallenge =
   `(http.request.method eq "GET" and http.request.uri.path contains "${CLIMB_VIEW_PATH_SEGMENT}"` +
   ` and not starts_with(http.request.uri.path, "${WWW_API_PATH_PREFIX}") and not cf.client.bot` +
@@ -1379,7 +1368,7 @@ const anonymousClimbChallenge =
   [SESSION_COOKIE_NAME_SUBSTRING, ...FIRST_PARTY_SESSION_COOKIE_NAME_SUBSTRINGS]
     .map((name) => ` and not (http.cookie contains "${name}")`)
     .join('') +
-  ` and lower(http.user_agent) in {${climbDesktopAgents.map((agent) => JSON.stringify(agent.toLowerCase())).join(' ')}})`;
+  ` and (lower(http.user_agent) contains "mozilla/" or any(http.request.headers["accept"][*] contains "text/html")))`;
 
 export const BOARD_CONTENT_CHALLENGE_EXPRESSION =
   `(http.host eq "${WWW_HOSTNAME}"` +
