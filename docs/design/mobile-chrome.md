@@ -560,8 +560,10 @@ older iPhone is the variant with the chrome degraded, not Material.
     lit LEDs. The collapsed platter's climb link also speaks the connection as its accessibility
     value, plus "Driving the wall" while this phone drives; the open one doesn't, because its bulb
     already does.
-    Wherever it is false, including the native bar on iOS 18, the floating JS `PersistentQueueBar`
-    carries the same climb, positioned above whichever bar is on screen.
+    On classic iPhones (iOS 17 and 18), `PersistentQueueBar` floats that same regular row
+    above the tabs in a 56pt frosted pill, 16pt from each edge. It stays expanded. During a
+    live session, the shortcut back to Session takes the leading slot outside the Session tab.
+    Other fallbacks keep the floating climb capsule or Material card.
 - Surfaces degrade in `GlassSurface` via `useEffectiveSurfaceMode()`: `glass` (iOS 26) → `blur`
   (iOS < 26 frosted) → `material`/`solid` (Android, Reduce Transparency). `Button` uses native
   SwiftUI on iOS, native Compose on Android, and Paper on web; the iOS outlined/tonal tier explicitly

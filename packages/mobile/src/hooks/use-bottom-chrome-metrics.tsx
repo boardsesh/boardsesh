@@ -25,7 +25,6 @@ import { useTabChrome } from './use-bottom-accessory';
 import { useDeviceLayout } from './use-device-layout';
 import { useVerticalTabBar } from './use-vertical-tab-bar';
 import { useCurrentClimbSurface } from './use-current-climb-surface';
-import { resolveMiniPlayerHost } from './mini-player-host';
 import {
   computeBottomChromeMetrics,
   trackExpandedTabContentInset,
@@ -116,9 +115,8 @@ function useComputedBottomChromeMetrics(): BottomChromeMetrics {
   // too, because the pane is absent there. The native iPad is not this shell: the
   // same resolver the floating bar and the rest pill read keeps it on the
   // native-tab path below.
-  const { sidebarShell, home } = useCurrentClimbSurface();
+  const { sidebarShell, home, miniPlayerHost } = useCurrentClimbSurface();
   const usesSidebar = insideTabs && sidebarShell;
-  const miniPlayerHost = resolveMiniPlayerHost({ home, variant, platformOS: Platform.OS, sidebarShell });
   const sidebarMiniPlayer = usesSidebar && Platform.OS === 'web' && miniPlayerHost === 'materialCard';
   const detailPaneOwnsQueue = usesSidebar && home === 'detailPane' && !sidebarMiniPlayer;
   // iPhone Duo (closed, or open in landscape with the split) keeps the phone

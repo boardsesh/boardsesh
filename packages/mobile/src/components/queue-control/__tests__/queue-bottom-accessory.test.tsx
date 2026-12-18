@@ -120,14 +120,14 @@ describe('QueueBottomAccessory', () => {
     expect(container.querySelector('[data-native-row]')?.getAttribute('data-host')).toBe('nativeAccessory');
   });
 
-  // The Material card injects its placement instead of asking UIKit, so it never
+  // Each floating bar injects its placement instead of asking UIKit, so it never
   // reads NativeTabs and stays regular whatever the native hook would say.
-  it('takes an injected placement and host for the Material card', () => {
+  it.each(['materialCard', 'classicAccessory'] as const)('uses the regular row for %s', (host) => {
     cfg.placement = 'inline';
-    const { container } = render(<MiniPlayerAccessoryBody placement="regular" host="materialCard" />);
+    const { container } = render(<MiniPlayerAccessoryBody placement="regular" host={host} />);
     const row = container.querySelector('[data-native-row]');
     expect(row?.getAttribute('data-placement')).toBe('regular');
-    expect(row?.getAttribute('data-host')).toBe('materialCard');
+    expect(row?.getAttribute('data-host')).toBe(host);
     expect(row?.getAttribute('data-climb-name')).toBe('Tea Magic');
     expect(container.childNodes).toHaveLength(1);
   });

@@ -187,9 +187,7 @@ function ClimbLabel({
 }
 
 /**
- * Content for the iOS 26 tab-bar bottom accessory, and for the Material card
- * (`FloatingMiniPlayerCard`, `host="materialCard"`), which draws the same row.
- * UIKit supplies the glass platter, so this stays bare: the current climb, the
+ * Shared row for UIKit and both floating MiniPlayers: the current climb, the
  * climber's MiniPlayer buttons (#6940), then the lightbulb and the tick at the
  * trailing edge. In a timed workout block the climber's buttons step aside for
  * one-tap Fell / Sent (`useMiniPlayerWorkoutOutcome`). How many controls fit is `miniPlayerSlotCount`; which ones is
@@ -198,12 +196,8 @@ function ClimbLabel({
  * tick once someone holds it, except during Put on board's timed drive, when
  * the bulb's draining ring is the only sign of how long picks keep lighting.
  * A mark on the thumbnail says who holds it, in both placements. The
- * displayed climb is resolved once by {@link QueueBottomAccessory} and passed in,
- * so this component never re-gates (a second gate could blank the live platter for
- * a frame, which UIKit snapshotted as doubled text). Tap-to-open is shared with
- * the floating capsule via useAccessoryClimbTap. Its plain grade + board thumbnail
- * are tuned for the platter, so they intentionally differ from the floating
- * capsule's colorized grade.
+ * parent resolves the climb once so UIKit never snapshots a blank row.
+ * The capsule shares useAccessoryClimbTap but draws a colorized grade.
  */
 export function NativeAccessoryClimbRow({
   climb,
@@ -302,13 +296,17 @@ export function NativeAccessoryClimbRow({
   // The open wide bar draws Music's iPad layout: ⏮ ⏭ first, ⋯ before 💡 ✓.
   const wideLayout = miniPlayerUsesWideLayout({ wide, placement });
   const rowWidth = wide ? wideRowCapacityWidth(measuredRowWidth, layoutKey) : (measuredRowWidth?.latest ?? null);
-  const capacityWidth = miniPlayerCapacityWidth({
-    windowWidth,
-    rowWidth,
-    wide,
-    verticalTabBar,
-    gutter: miniPlayerPhoneGutter(host),
-  });
+  // The classic row can share its width with Return to session and never collapses.
+  const capacityWidth =
+    host === 'classicAccessory' && rowWidth !== null
+      ? rowWidth
+      : miniPlayerCapacityWidth({
+          windowWidth,
+          rowWidth,
+          wide,
+          verticalTabBar,
+          gutter: miniPlayerPhoneGutter(host),
+        });
   const slotCount = miniPlayerSlotCount({ placement, rowWidth: capacityWidth, widthBesideName, wide });
   // Tell the View options preview what this device's open bar measures.
   useEffect(() => {
