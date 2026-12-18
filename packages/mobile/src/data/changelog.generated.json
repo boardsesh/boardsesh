@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T02:52:04.781Z",
+  "generatedAt": "2026-12-18T02:58:13.865Z",
   "entries": [
     {
       "prNumber": 8834,
@@ -11591,9 +11591,11 @@
       "date": "2026-12-18T01:56:41Z",
       "sha": "233c0378c0da5539bf164c098a7a4a72ff0047f0",
       "platforms": [
+        "android",
         "ios"
       ],
       "fingerprints": {
+        "android": "ad63d4533ba9c5dd814b47a3aadca7e637a2cae2",
         "ios": "f631565671988d0c5aee3a1f103c8492954ce0bb"
       }
     },
