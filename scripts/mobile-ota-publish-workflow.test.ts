@@ -337,6 +337,7 @@ describe('production OTA workflow reliability', () => {
     expect(android).toContain('if: always()');
     expect(android).toContain("steps.generate.outcome == 'success'");
     expect(android).toContain('continue-on-error: true');
+    expect(summary).toContain("steps.generate.outcome == 'success'");
     expect(summary).toContain('all_success');
     expect(summary).toContain('any_success');
     expect(summary).toContain('no automatic rollback was attempted');
@@ -452,13 +453,12 @@ describe('production OTA workflow reliability', () => {
     const verify = stepBlock(production, 'Verify the fingerprint still matches the build that asked for this');
     expect(verify).toContain('runtimeversion:resolve --platform "$PLATFORM"');
     expect(verify).toContain('scripts/mobile-fingerprint-match.ts');
-    // A mismatch is a SKIP, not a failure: the binary is simply unreachable now
-    // and a new native build is already on the way.
+    // Resolver errors fail the job. Only a verified mismatch skips publication.
+    expect(verify).toContain('set -euo pipefail');
     expect(verify).toContain('::warning::');
 
-    // The assertion that stops this being decorative. A resolve step whose output
-    // nothing consumes would leave the guard inert while every check above passed.
-    for (const stepName of ['Publish iOS OTA', 'Publish Android OTA']) {
+    // Skipping generation also skips the aggregate failure check (even with always()).
+    for (const stepName of ['Generate changelog', 'Publish iOS OTA', 'Publish Android OTA']) {
       expect(stepBlock(production, stepName), `${stepName} must honour the fingerprint verdict`).toContain(
         "steps.expect.outputs.mismatch != 'true'",
       );

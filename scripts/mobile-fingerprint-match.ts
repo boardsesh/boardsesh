@@ -48,9 +48,17 @@ function main(): void {
   const argv = process.argv.slice(2).filter((arg) => arg !== '--');
   const resolved = readFlag(argv, '--resolved');
   const expected = readFlag(argv, '--expected');
-  // Print the verdict for `>> "$GITHUB_OUTPUT"`. A mismatch is a SKIP, not a
-  // failure — a new binary is already building for the new fingerprint — so this
-  // always exits 0 and lets the workflow decide what to do with `mismatch`.
+  // Only two valid fingerprints can prove a native change. A failed resolve
+  // must still alert even when the workflow treats drift as a successful skip.
+  const fullRuntime = /^[0-9a-f]{40}$/;
+  if (!fullRuntime.test(resolved)) {
+    throw new Error('Expected Expo to resolve a full native fingerprint');
+  }
+  // The manifest probe sends the expected runtime verbatim, so a tag prefix
+  // cannot verify a republish even if it identifies the right build.
+  if (!fullRuntime.test(expected)) {
+    throw new Error('Expected the full native fingerprint from the requesting build');
+  }
   const mismatch = !fingerprintPrefixMatches(resolved, expected);
   process.stdout.write(`mismatch=${mismatch}\n`);
 }

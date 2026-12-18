@@ -34,7 +34,7 @@ on:
         default: 'all'
       expect_fingerprint:
         description: >-
-          Only publish if the current fingerprint still matches this one. Set by the
+          Only publish if the current fingerprint matches this full 40-character hash. Set by the
           native build workflows when they republish after a store upload; leave
           empty for a normal manual publish.
         required: false
@@ -387,7 +387,7 @@ jobs:
           # Mirrors the per-platform split on the publish steps below.
           GOOGLE_MAPS_API_KEY: ${{ github.event.inputs.platform == 'android' && secrets.GOOGLE_MAPS_API_KEY || '' }}
         run: |
-          set -uo pipefail
+          set -euo pipefail
           # A republish is always for ONE platform: the fingerprints differ per
           # platform, so a single expect_fingerprint can't validate both.
           if [ "$PLATFORM" != "ios" ] && [ "$PLATFORM" != "android" ]; then
@@ -396,8 +396,8 @@ jobs:
           fi
           # Keep stderr visible: a resolve that fails for a reason other than drift
           # (missing dep, config error) should surface its own cause.
-          raw="$(cd packages/mobile && vp exec expo-updates runtimeversion:resolve --platform "$PLATFORM" || true)"
-          fp="$(printf '%s' "$raw" | jq -r '.runtimeVersion // empty' 2>/dev/null || true)"
+          raw="$(cd packages/mobile && vp exec expo-updates runtimeversion:resolve --platform "$PLATFORM")"
+          fp="$(printf '%s' "$raw" | jq -r '.runtimeVersion // empty')"
           verdict="$(node --experimental-strip-types scripts/mobile-fingerprint-match.ts \
             --resolved "$fp" --expected "$EXPECT_FINGERPRINT")"
           echo "$verdict" >> "$GITHUB_OUTPUT"
@@ -406,7 +406,8 @@ jobs:
           # `…48.000Z` / `…48Z` pair doesn't order correctly.
           echo "started_at=$(date -u +%Y-%m-%dT%H:%M:%S)" >> "$GITHUB_OUTPUT"
           if [ "$verdict" = "mismatch=true" ]; then
-            echo "::warning::main now resolves $PLATFORM fingerprint \"${fp:-<unresolved>}\", not $EXPECT_FINGERPRINT. Skipping the republish: the binary that asked for it can only ever run its embedded bundle now, and a new native build is already on the way. Use mobile-ota-backport.yml if that cohort needs a JS fix."
+            echo "::warning::Skipping $PLATFORM republish for $EXPECT_FINGERPRINT because main now resolves $fp."
+            echo "Skipped $PLATFORM republish. The native runtime changed from $EXPECT_FINGERPRINT to $fp." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::notice::$PLATFORM fingerprint still matches $EXPECT_FINGERPRINT — republishing so the new binary has an update newer than its embedded bundle."
           fi
@@ -463,7 +464,9 @@ jobs:
 
       - name: Generate changelog
         id: generate
-        if: steps.gate.outputs.configured == 'true'
+        # The publish summary requires successful generation. A superseded build
+        # should produce neither a publish failure nor a success announcement.
+        if: steps.gate.outputs.configured == 'true' && steps.expect.outputs.mismatch != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
