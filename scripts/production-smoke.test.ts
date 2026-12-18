@@ -557,10 +557,7 @@ describe('www production smoke checks', () => {
       expect(query).toMatch(/^smoke-run=[0-9a-z]+$/);
     });
 
-    it('stays off the paths the www managed challenge covers', () => {
-      // boardsesh:climb-view-challenge challenges every `/list` and `/setter/`
-      // path on www, and this smoke's User-Agent is not allowlisted, so the
-      // 30-minute run would read a challenge page instead of the 404.
+    it('probes a missing climb view rather than a list or setter', () => {
       const [path] = check.path.split('?');
       expect(path.endsWith(LIST_PAGE_PATH_SUFFIX)).toBe(false);
       expect(path).not.toContain(SETTER_PATH_SEGMENT);

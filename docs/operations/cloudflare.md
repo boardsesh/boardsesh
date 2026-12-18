@@ -1013,7 +1013,7 @@ back because GraphQL, WebSockets, and `/og` share that hostname.
   of `boardsesh-backend` on 2026-09-10 had Applebot issuing 173 of the 436
   `/graphql` requests on the service.
 
-  3. `managed_challenge` on the scraped surfaces (`/list`, `/setter/`), **last**. Selected desktop climb requests also qualify as described below. This is the only
+  3. `managed_challenge` on the scraped surfaces (`/list`, `/setter/`), **last**. Anonymous browser visits to climbs also qualify as described below. This is the only
      rule that can catch an ordinary browser string, so every agent we have a
      verdict on has to be judged before it.
 
@@ -1071,16 +1071,18 @@ back because GraphQL, WebSockets, and `/og` share that hostname.
 
   **December 18, 2026.** Rotating IPs again requested the same climb after
   503s. The final rule now also challenges anonymous GETs containing `/view/`
-  on www for exact Windows and macOS Chrome 150–154 and Windows Firefox
-  155–156 user agents. Known preview services still skip first. Verified bots,
+  on www across desktop and mobile. Chrome 158 traffic continued after the
+  initial version list shipped. Match a `Mozilla/` user agent (case insensitive)
+  or an Accept header containing `text/html`. The production smoke sends
+  neither. Known preview services still skip first. Verified bots,
   API paths, RSC fetches and browsers carrying a legacy or Better Auth session
   cookie are excluded from this additional branch. Cookie names and browser
   strings are spoofable. They reduce friction and cannot authenticate a visitor.
 
   Compare origin climb volume and 5xx rates with Cloudflare challenge events.
   Check an anonymous matching browser, a signed-in visit and a shared link
-  preview. A preview tool impersonating an exact desktop signature can still
-  be challenged. If previews or navigation break, remove the
+  preview. Unknown previews requesting HTML or using a browser signature
+  can be challenged. If previews or navigation break, remove the
   `anonymousClimbChallenge` branch only and preserve list and setter coverage.
 
   The rule's description string still reads `boardsesh:climb-view-challenge`
@@ -1459,9 +1461,8 @@ final: Node calls it on the first `write` or on `end`, however the body is sent.
   404s without a CDN cache TTL") checks the whole path on every deploy against
   the Railway origin, and every 30 minutes against www. It asks for a climb that
   does not exist, because a missing climb view 404s with the same day-long
-  header. It avoids list URLs because the `boardsesh:climb-view-challenge` rule
-  challenges every `/list` and `/setter/` path on www, and the smoke's
-  User-Agent is not allowlisted. Cloudflare passes `CDN-Cache-Control`
+  header. The smoke user agent skips custom challenges on GET via
+  `CRAWLER_ALLOW_TOKENS`. Cloudflare passes `CDN-Cache-Control`
   downstream; only `Cloudflare-CDN-Cache-Control` stays at the edge. The check
   adds a query key that changes on every run, so the edge has never stored the
   URL it asks for.

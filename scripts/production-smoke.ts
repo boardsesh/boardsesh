@@ -335,13 +335,8 @@ function missingRequiredShards(response: SmokeResponse): RequiredSitemapShard[] 
  * the page renders, then the page 404s: the same shape as the list page 404
  * Cloudflare kept serving on 2026-11-22.
  *
- * Not a list URL on purpose. On www, every path ending in `/list` (and every
- * `/setter/` path) sits behind the `boardsesh:climb-view-challenge`
- * managed challenge (`BOARD_CONTENT_CHALLENGE_EXPRESSION` in
- * `infra/cloudflare/config.ts`), and this smoke's User-Agent is not on
- * `CRAWLER_ALLOW_TOKENS`. The 30-minute www run would get the challenge page
- * instead of the 404 and fail every time. `/view/` challenges only selected desktop UAs, and one
- * request per run with two retries stays far under that limit.
+ * The smoke GET skips custom challenges through CRAWLER_ALLOW_TOKENS.
+ * It checks the origin response and cache headers, not browser clearance.
  */
 export const MISSING_CLIMB_VIEW_PATH =
   '/kilter/original/12x12-square/screw_bolt/40/view/not-a-real-climb-00000000000000000000000000000000';

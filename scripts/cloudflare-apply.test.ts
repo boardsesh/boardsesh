@@ -1216,18 +1216,22 @@ describe('www cost-control rules (#4650)', () => {
     }
   });
 
-  it('limits the climb challenge to anonymous desktop page loads while preserving list and setter coverage', () => {
-    const expression = desired.wafRules.find(
-      (rule) => rule.description === BOARD_CONTENT_CHALLENGE_RULE_DESCRIPTION,
-    )!.expression;
+  const climbGet = { host: WWW_HOSTNAME, method: 'GET', pathname: '/fr/b/board/40/view/climb' };
+  const challenge = desired.wafRules.find((rule) => rule.description === BOARD_CONTENT_CHALLENGE_RULE_DESCRIPTION)!;
+
+  it('limits the climb challenge to anonymous browser page loads while preserving list and setter coverage', () => {
+    const { expression } = challenge;
     const request = {
-      host: WWW_HOSTNAME,
-      method: 'GET',
-      pathname: '/fr/b/board/40/view/climb',
-      userAgent:
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36',
+      ...climbGet,
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/158.0.0.0 Safari/537.36',
     };
-    expect(evaluateCrawlerExpression(expression, request)).toBe(true);
+    for (const browser of [
+      { userAgent: 'Mozilla/5.0 Firefox/132.0' },
+      { userAgent: 'Mozilla/5.0 (iPhone) Mobile Safari/605.1' },
+      { userAgent: 'Other', accept: 'text/html,*/*' },
+    ]) {
+      expect(evaluateCrawlerExpression(expression, { ...request, ...browser })).toBe(true);
+    }
     for (const pathname of ['/de/kilter/layout/40/view/example', '/setter/name', '/fr/setter/name', '/board/list']) {
       expect(evaluateCrawlerExpression(expression, { ...request, pathname })).toBe(true);
     }
@@ -1240,26 +1244,18 @@ describe('www cost-control rules (#4650)', () => {
       { verified: true },
       { rsc: true },
       { query: '_rsc=123' },
-      { userAgent: 'Mozilla/5.0 AppleWebKit/605.1.15 Safari/605.1.15' },
-      { userAgent: request.userAgent + ' Preview/1.0' },
+      { userAgent: 'boardsesh-production-smoke/1.0', accept: '*/*' },
       ...[SESSION_COOKIE_NAME_SUBSTRING, ...FIRST_PARTY_SESSION_COOKIE_NAME_SUBSTRINGS].map((name) => ({
         cookie: `__Secure-${name}=session`,
       })),
     ]) {
       expect(evaluateCrawlerExpression(expression, { ...request, ...override }), JSON.stringify(override)).toBe(false);
     }
-    expect(evaluateCrawlerExpression(expression, { ...request, pathname: '/board/list', userAgent: 'browser' })).toBe(
-      true,
-    );
   });
 
-  it('lets every link unfurler past the ruleset, challenge or not', () => {
-    // The 2026-09-11 regression in one assertion. An unfurler reads og:image
-    // and executes no JavaScript, so if it is not on the allow list (whose
-    // action is `skip`) a managed challenge fails it outright and the share
-    // preview goes blank. Measured that day: Signal, Bluesky, Mastodon and
-    // Teams all returned `403 cf-mitigated: challenge` on a live climb page.
+  it('skips the ruleset for smoke and preview GETs even when they request HTML', () => {
     const unfurlers: [string, string][] = [
+      ['Smoke', 'boardsesh-production-smoke/1.0'],
       ['Slack', 'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)'],
       ['Discord', 'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)'],
       ['Twitter', 'Twitterbot/1.0'],
@@ -1275,16 +1271,14 @@ describe('www cost-control rules (#4650)', () => {
       ['Reddit', 'Mozilla/5.0 (compatible; redditbot/1.0)'],
     ];
     for (const [label, userAgent] of unfurlers) {
-      const matched = CRAWLER_ALLOW_TOKENS.some((token) => userAgent.toLowerCase().includes(token));
-      expect(matched, `${label} must be allow-listed or its link previews break`).toBe(true);
+      const request = { ...climbGet, userAgent, accept: 'text/html' };
+      expect(evaluateCrawlerExpression(allowRule!.expression, request), label).toBe(true);
     }
   });
 
   it('balances its parentheses', () => {
     // A stray paren installs nothing and the deploy still goes green.
-    const expression = desired.wafRules.find(
-      (rule) => rule.description === BOARD_CONTENT_CHALLENGE_RULE_DESCRIPTION,
-    )!.expression;
+    const { expression } = challenge;
     const opens = expression.split('(').length - 1;
     const closes = expression.split(')').length - 1;
     expect(opens).toBe(closes);
@@ -1346,6 +1340,7 @@ function evaluateCrawlerExpression(
     cookie?: string;
     query?: string;
     rsc?: boolean;
+    accept?: string;
   },
 ): boolean {
   const quotedStrings = (set: string): string[] => [...set.matchAll(/"([^"]*)"/g)].map(([, text]) => text);
@@ -1356,8 +1351,9 @@ function evaluateCrawlerExpression(
     .replace(/http\.request\.uri\.query contains "([^"]*)"/g, (_match, key: string) =>
       String(!!request.query?.includes(key)),
     )
-    .replace(/lower\(http\.user_agent\) in \{([^}]*)\}/g, (_match, set: string) =>
-      String(quotedStrings(set).includes(request.userAgent.toLowerCase())),
+    .replaceAll(
+      'any(http.request.headers["accept"][*] contains "text/html")',
+      String(!!request.accept?.includes('text/html')),
     )
     .replace(/substring\(http\.request\.uri\.path, 0, (\d+)\) in \{([^}]*)\}/g, (_match, length: string, set: string) =>
       String(quotedStrings(set).includes(request.pathname.slice(0, Number(length)))),
