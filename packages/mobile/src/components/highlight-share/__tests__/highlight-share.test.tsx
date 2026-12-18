@@ -34,8 +34,8 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 vi.mock('expo-image-picker', () => ({ launchImageLibraryAsync: calls.pick }));
 vi.mock('expo-clipboard', () => ({ setStringAsync: calls.copy, setImageAsync: calls.copySticker }));
 vi.mock('../../Button', () => ({
-  Button: ({ title, disabled, onPress }: ButtonProps) => (
-    <button disabled={disabled} onClick={onPress}>
+  Button: ({ title, disabled, onPress, variant }: ButtonProps) => (
+    <button data-variant={variant} disabled={disabled} onClick={onPress}>
       {title}
     </button>
   ),
@@ -152,9 +152,32 @@ afterEach(cleanup);
 
 describe('Share your beta', () => {
   const caption = 'Mighty Morphin V8 @ 40°';
-  function beta() {
-    return render(<BetaReelLauncher target={climb} caption={caption} cameraButton={<button>camera</button>} />);
+  function launcher(actionVariant: 'filled' | 'outlined') {
+    return (
+      <BetaReelLauncher
+        target={climb}
+        caption={caption}
+        cameraButton={<button>camera</button>}
+        actionVariant={actionVariant}
+      />
+    );
   }
+  function beta() {
+    return render(launcher('filled'));
+  }
+
+  it('keeps the selected sticker when the link becomes the primary action', async () => {
+    const sheet = beta();
+    await screen.findByText('preview-png');
+    click('textSticker');
+    await screen.findByText('preview-png');
+    expect(screen.getByText('chooseClip').getAttribute('data-variant')).toBe('filled');
+    sheet.rerender(launcher('outlined'));
+    expect(screen.getByText('chooseClip').getAttribute('data-variant')).toBe('outlined');
+    expect(screen.getByText('preview-png')).toBeTruthy();
+    expect(calls.request).toHaveBeenCalledTimes(2);
+    expect(calls.request.mock.calls.at(-1)?.[0].variables.input.style).toBe('text');
+  });
 
   it.each(['beta', 'text'])('opens a Reel with the %s sticker and a pasteable caption', async (style) => {
     beta();

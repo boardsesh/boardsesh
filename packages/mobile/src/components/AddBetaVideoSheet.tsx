@@ -175,10 +175,12 @@ export function AddBetaVideoSheet({
   const snapPoints = LARGE_SNAP_POINTS;
   const submitDisabled = !isValid || attach.isPending;
 
+  // Once a link is being entered, Attach is the primary action.
+  const instagramVariant = hasInput ? 'outlined' : 'filled';
   const cameraButton = (
     <Button
       title={t('mobile.betaVideos.openInstagram')}
-      variant="filled"
+      variant={instagramVariant}
       size="large"
       ignoreContainerSafeArea
       icon="instagram"
@@ -246,6 +248,7 @@ export function AddBetaVideoSheet({
               title={t('mobile.betaVideos.copyCaption')}
               variant="text"
               icon="copy"
+              ignoreContainerSafeArea
               disabled={!caption}
               onPress={handleCopyCaption}
               style={styles.actionButton}
@@ -256,7 +259,12 @@ export function AddBetaVideoSheet({
         <View style={styles.section}>
           {target ? (
             <Suspense fallback={<ActivityIndicator />}>
-              <BetaReelLauncher target={target} caption={caption} cameraButton={cameraButton} />
+              <BetaReelLauncher
+                target={target}
+                caption={caption}
+                cameraButton={cameraButton}
+                actionVariant={instagramVariant}
+              />
             </Suspense>
           ) : (
             cameraButton

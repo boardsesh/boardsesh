@@ -13,10 +13,10 @@ import { Text } from '../Text';
 import { useHighlightArtwork } from './use-highlight-artwork';
 
 type StickerChoice = 'beta' | 'text' | 'none';
-type Props = { target: ClimbHighlight; caption: string; cameraButton: ReactNode };
+type Props = { target: ClimbHighlight; caption: string; cameraButton: ReactNode; actionVariant: 'filled' | 'outlined' };
 
 /** Keep the beta sheet mounted for attaching the posted link when the climber returns. */
-export default function BetaReelLauncher({ target, caption, cameraButton }: Props) {
+export default function BetaReelLauncher({ target, caption, cameraButton, actionVariant }: Props) {
   const { t } = useTranslation('session');
   const { t: common } = useTranslation('common');
   const [generation] = useState(captureAuthCredentialGeneration);
@@ -95,7 +95,7 @@ export default function BetaReelLauncher({ target, caption, cameraButton }: Prop
           </View>
           <Button
             title={image === null ? common('mobile.highlightShare.retry') : t('mobile.betaVideos.chooseClip')}
-            variant="filled"
+            variant={actionVariant}
             size="large"
             icon={image === null ? 'refresh' : 'instagram'}
             style={styles.actionButton}
