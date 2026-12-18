@@ -32,7 +32,7 @@ jobs:
       # setup-vp runs from the checkout root. Install only the isolated bot below.
       - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
         with:
-          node-version: '24.x'
+          node-version: '22.x'
           cache: false
           run-install: false
       - run: vp install --frozen-lockfile
@@ -56,7 +56,7 @@ jobs:
           sparse-checkout: integrations/kilter-links
       - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
         with:
-          node-version: '24.x'
+          node-version: '22.x'
           cache: false
           run-install: false
       - run: vp install --frozen-lockfile
