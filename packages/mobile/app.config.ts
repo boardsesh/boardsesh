@@ -2,6 +2,7 @@ import { execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { ExpoConfig, ConfigContext } from 'expo/config';
+import { cameraPlugins } from './plugins/camera-plugins.js';
 
 /**
  * Languages the binary ships, as iOS language codes. Single source for two things
@@ -28,9 +29,9 @@ export function localeStringsPath(language: string): string {
 //
 // Hardcoded rather than imported from SUPPORTED_BOARDS: this file is evaluated
 // by Expo's config loader, EAS and the fingerprint tooling, which do not all
-// resolve TypeScript-source workspace packages, and today it imports nothing
-// outside node builtins. scripts/mobile-ci-env-parity.test.ts fails when the two
-// lists differ, so a tenth board cannot ship without its prefix.
+// resolve TypeScript-source workspace packages. Runtime imports use Node builtins
+// and local JavaScript. scripts/mobile-ci-env-parity.test.ts fails when the
+// two lists differ, so a tenth board cannot ship without its prefix.
 export const ANDROID_BOARD_LINK_PREFIXES = [
   '/kilter/',
   '/tension/',
@@ -612,7 +613,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
         'FOREGROUND_SERVICE_CONNECTED_DEVICE',
         'POST_NOTIFICATIONS',
         // Photographing a spray wall (epic #5346, SW-09). expo-image-picker's
-        // plugin already adds CAMERA when `cameraPermission` is set below, but
+        // plugin already adds CAMERA when `cameraPermission` is set, but
         // that string is also what turns the iOS prompt on, so the Android name
         // is listed here too: the two knobs are independent and a future edit to
         // one should not silently drop the other.
@@ -738,20 +739,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       ],
       'expo-updates',
       'expo-web-browser',
-      // Camera and image/video picker. Saving artwork on iOS has a separate
-      // add-only prompt above. Keep prompts in sync with locales/<lang>.json
-      // (scripts/mobile-locales-parity.test.ts).
-      // Android gets RECORD_AUDIO from the plugin and CAMERA and READ/WRITE_EXTERNAL_STORAGE
-      // (maxSdkVersion 32) from its manifest. Saving to Photos only requests
-      // WRITE_EXTERNAL_STORAGE below Android 10. No READ_MEDIA_IMAGES needed.
-      [
-        'expo-image-picker',
-        {
-          photosPermission:
-            'Boardsesh lets you pick a profile photo, a wall photo, a screenshot for feedback or a video for a Reel.',
-          cameraPermission: 'Boardsesh uses your camera so you can photograph a wall and set climbs on it.',
-        },
-      ],
+      ...cameraPlugins(),
       'react-native-ble-plx',
       // Brand tint #8C4A52 matches brandColors.tint — kept as a literal here
       // because app.config.ts runs at build time, before any theme provider.
