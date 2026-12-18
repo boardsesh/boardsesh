@@ -113,7 +113,7 @@ createServer(async (req, res) => {
       body += chunk;
     }
     await handle(JSON.parse(body));
-    res.writeHead(200, { 'Content-Type': 'application/json' }).end('{}');
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': 2 }).end('{}');
   } catch {
     console.error('Kilter share processing failed');
     res.writeHead(500).end();

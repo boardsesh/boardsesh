@@ -100,7 +100,8 @@ async function trigger(input: unknown) {
   const req = Object.assign(Readable.from([JSON.stringify(input)]), { method: 'POST', url: '/internal/kilter' });
   const res = { writeHead: vi.fn().mockReturnThis(), end: vi.fn() };
   await sdk.listener(req, res);
-  expect(res.writeHead).toHaveBeenCalledWith(200, expect.anything());
+  expect(res.writeHead).toHaveBeenCalledWith(200, { 'Content-Type': 'application/json', 'Content-Length': 2 });
+  expect(res.end).toHaveBeenCalledWith('{}');
 }
 const event = { type: 'CommentCreate', post, comment, author: { name: source.authorName } };
 describe('Reddit delivery', () => {

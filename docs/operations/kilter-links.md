@@ -20,6 +20,12 @@ The preview reads public Boardsesh data without using Reddit credentials. Pass a
 3. Check the uploaded version with `vp exec devvit view boardsesh-links`. The workflow uploads a private version. To update the test install, run `vp exec devvit install r/boardsesh_links_dev boardsesh-links@VERSION` with that version. Verify with `vp exec devvit list installs r/boardsesh_links_dev`. Reinstall a previously verified version to roll back.
 4. For a credential rotation, have the app owner use `vp exec devvit login` locally. Verify that the GitHub environment only accepts the main branch. Set its secret with `gh secret set DEVVIT_AUTH_TOKEN --repo boardsesh/boardsesh --env kilter-links < "$HOME/.devvit/token"`. This is an account credential. Never log it, place it in the app directory or expose it to pull requests.
 
+## Verify the live integration
+
+Uploading requests [HTTP Fetch approval](https://developers.reddit.com/docs/capabilities/server/http-fetch) for `ws.boardsesh.com`. Check **Domain exceptions** in [Developer Settings](https://developers.reddit.com/apps/boardsesh-links/developer-settings). Even a private install cannot look up climbs while the request is pending. Wait for approval before testing live links.
+
+With permission to post in the private test community, enable replies and images. Share a new Kilter portal post and check for a web link plus a graphic. Add a Boardsesh climb URL in a comment and check for an image alone. Inspect `vp exec devvit logs boardsesh_links_dev --since 10m` for trigger failures. Keep test threads private.
+
 ## Release boundaries
 
 The app accepts only r/boardsesh_links_dev and r/kilterboard. Verify text, image display, opt-out, duplicate delivery and disabling in the private test community first. A reply may be missed after a timeout because the app claims each source before writing. It skips items older than 15 minutes and never backfills.
