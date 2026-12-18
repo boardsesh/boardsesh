@@ -95,7 +95,6 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetMyRoles',
   'GetMySprayWallLifecycle',
   'GetMySprayWalls',
-  'GetNearbySessions',
   'GetNotificationActors',
   'GetNotifications',
   // Only a real BLE scan sends observed identities; capture flows do not scan.

@@ -13,7 +13,7 @@ import { reportEnqueueRevived, reportEnqueueSuppressed } from '../offline/outbox
 import { notifyOutboxChanged } from '../offline/outbox-store';
 import { runLocalWrite, runOrderedToggle } from '../offline/interactive-write';
 import { captureLocalWriteWindow, type LocalWriteWindow } from '../offline/local-write-window';
-import type { SaveTickMutationVariables } from '../lib/graphql/operations';
+import type { SaveTickMutationVariables } from '@boardsesh/graphql/operations/ticks';
 import { readAuthorSnapshot, saveAuthorSnapshot, updateAuthorSnapshot } from '../db/queries/followed-authors-local';
 
 export async function writeAuthorFollowLocal(

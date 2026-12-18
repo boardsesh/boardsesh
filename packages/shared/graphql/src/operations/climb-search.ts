@@ -1,27 +1,31 @@
 import { gql } from 'graphql-request';
-import type { Climb, HoldsFilter, ZoneMatchMode } from '@boardsesh/shared-schema';
+import type { Climb, ClimbSearchInput } from '@boardsesh/shared-schema';
 
-// Slim fragment for search/list views.
+// GetClimb and SearchClimbs replay against recorded document hashes.
+// Preserve field order when editing these lists (docs/qa/mobile-screenshot-fixtures.md).
+
+// Selection for search/list views.
 //
 // It used to omit `description` on the premise that no list UI renders it.
 // #4494 overturned that premise: opening a climb from the list lands in the
 // play drawer, which renders the setter's notes, so a search result that drops
 // the field leaves the drawer blank for every climb reached through the list.
-// Both copies of this selection — this one and mobile's hand-maintained twin in
-// packages/mobile/src/lib/graphql/operations.ts — now carry it, and
 // packages/backend/src/__tests__/operations-schema-validation.test.ts guards
-// both against being re-slimmed. Cost is small: mean description length in the
+// it against being re-slimmed. Cost is small: mean description length in the
 // catalog is 18 characters (max 254) against a `frames` string already on the
 // wire.
 // published_at/created_at are used by the create form to enforce the 24h
 // post-publish edit window.
 const CLIMB_SEARCH_FIELDS = `
   uuid
-  setter_username
-  name
-  frames
   boardType
   layoutId
+  setter_username
+  userId
+  name
+  description
+  frames
+  controllerRouteUuid
   angle
   statsAngle
   ascensionist_count
@@ -31,29 +35,31 @@ const CLIMB_SEARCH_FIELDS = `
   difficulty_error
   benchmark_difficulty
   is_draft
+  is_hidden
   is_no_match
   characteristics
   published_at
   created_at
+  userAscents
+  userAttempts
   framesCount
   framesPace
   boardseshDifficulty
   boardseshConfidence
-  description
   compatibleSizeIds
   missingHoldCount
 `;
 
-// Full fragment for single-climb views that need all fields
 const CLIMB_DETAIL_FIELDS = `
   uuid
+  boardType
+  layoutId
   setter_username
   userId
   name
   description
   frames
-  boardType
-  layoutId
+  controllerRouteUuid
   angle
   statsAngle
   ascensionist_count
@@ -63,10 +69,12 @@ const CLIMB_DETAIL_FIELDS = `
   difficulty_error
   mirrored
   benchmark_difficulty
+  is_no_match
   characteristics
   userAscents
   userAttempts
   is_draft
+  is_hidden
   created_at
   published_at
   framesCount
@@ -84,52 +92,6 @@ export const SEARCH_CLIMBS = gql`
         ${CLIMB_SEARCH_FIELDS}
       }
       hasMore
-    }
-  }
-`;
-
-// Used by the drafts drawer only — a separately-named operation so drafts can
-// be traced apart from ordinary search in logs and caches. It selects the same
-// fields as SEARCH_CLIMBS; `description` (which the create form needs to
-// repopulate a draft without a second round-trip) used to be the one addition,
-// and is now in the shared list.
-export const SEARCH_DRAFT_CLIMBS = gql`
-  query SearchDraftClimbs($input: ClimbSearchInput!) {
-    searchClimbs(input: $input) {
-      climbs {
-        ${CLIMB_SEARCH_FIELDS}
-      }
-      hasMore
-    }
-  }
-`;
-
-export const SEARCH_CLIMBS_COUNT = gql`
-  query SearchClimbsCount($input: ClimbSearchInput!) {
-    searchClimbs(input: $input) {
-      totalCount
-    }
-  }
-`;
-
-export const GET_CLIMB = gql`
-  query GetClimb(
-    $boardName: String!
-    $layoutId: Int!
-    $sizeId: Int!
-    $setIds: String!
-    $angle: Int!
-    $climbUuid: ID!
-  ) {
-    climb(
-      boardName: $boardName
-      layoutId: $layoutId
-      sizeId: $sizeId
-      setIds: $setIds
-      angle: $angle
-      climbUuid: $climbUuid
-    ) {
-      ${CLIMB_DETAIL_FIELDS}
     }
   }
 `;
@@ -159,64 +121,63 @@ export const GET_SPRAY_CLIMB = gql`
   }
 `;
 
-// Type for the search input
-export type ClimbSearchInputVariables = {
-  input: {
-    boardName: string;
-    layoutId: number;
-    sizeId: number;
-    setIds: string;
-    angle: number;
-    page?: number;
-    pageSize?: number;
-    gradeAccuracy?: string;
-    minGrade?: number;
-    maxGrade?: number;
-    minAscents?: number;
-    minRating?: number;
-    sortBy?: string;
-    sortOrder?: string;
-    sortSeed?: string;
-    name?: string;
-    setter?: string[];
-    onlyFollowedAuthors?: boolean;
-    onlyTallClimbs?: boolean;
-    onlyWideClimbs?: boolean;
-    onlyWithBetaVideos?: boolean;
-    holdsFilter?: HoldsFilter;
-    hideAttempted?: boolean;
-    hideCompleted?: boolean;
-    showOnlyAttempted?: boolean;
-    showOnlyCompleted?: boolean;
-    minUserRating?: number;
-    onlyRatedByMe?: boolean;
-    onlyDrafts?: boolean;
-    draftScope?: 'OWN' | 'WALL';
-    onlyFavorited?: boolean;
-    projectsOnly?: boolean;
-    boulders?: boolean;
-    routes?: boolean;
-    zoneBox?: {
-      edgeLeft: number;
-      edgeRight: number;
-      edgeBottom: number;
-      edgeTop: number;
-    };
-    zoneMode?: ZoneMatchMode;
-  };
+export type SearchClimbsQueryVariables = {
+  input: ClimbSearchInput;
 };
 
-// Type for the search response - uses the Climb type from the app
-export type ClimbSearchResponse = {
+export type SearchClimbsQueryResponse = {
   searchClimbs: {
     climbs: Climb[];
-    totalCount?: number;
     hasMore: boolean;
   };
 };
 
-export type ClimbSearchCountResponse = {
+export const SEARCH_CLIMBS_COUNT = gql`
+  query SearchClimbsCount($input: ClimbSearchInput!) {
+    searchClimbs(input: $input) {
+      totalCount
+    }
+  }
+`;
+
+export type SearchClimbsCountQueryResponse = {
   searchClimbs: {
     totalCount: number;
   };
+};
+
+export const GET_CLIMB = gql`
+  query GetClimb(
+    $boardName: String!
+    $layoutId: Int!
+    $sizeId: Int!
+    $setIds: String!
+    $angle: Int!
+    $climbUuid: ID!
+  ) {
+    climb(
+      boardName: $boardName
+      layoutId: $layoutId
+      sizeId: $sizeId
+      setIds: $setIds
+      angle: $angle
+      climbUuid: $climbUuid
+    ) {
+      ${CLIMB_DETAIL_FIELDS}
+    }
+  }
+`;
+
+export type GetClimbQueryVariables = {
+  sprayWallUuid?: string;
+  boardName: string;
+  layoutId: number;
+  sizeId: number;
+  setIds: string;
+  angle: number;
+  climbUuid: string;
+};
+
+export type GetClimbQueryResponse = {
+  climb: Climb | null;
 };
