@@ -22,6 +22,7 @@ export async function inOpinionFixture(check: (tx: JobDatabase) => Promise<void>
   if (!url) {
     throw new Error('Set MIGRATION_REPLAY_DB_URL to a scratch Postgres');
   }
+  const rollback = new Error('Rollback the scratch schema and any fixture extensions');
   const client = postgres(url, { max: 1, prepare: false });
   try {
     await drizzle(client).transaction(async (tx) => {
@@ -46,11 +47,22 @@ export async function inOpinionFixture(check: (tx: JobDatabase) => Promise<void>
           board_type text DEFAULT 'kilter', climb_uuid text DEFAULT 'problem', angle int DEFAULT 40,
           user_id text DEFAULT 'climber', kilter_detached_at timestamp, kilter_id text, kilter_synced_at timestamp,
           status text DEFAULT 'attempt', board_id bigint, climbed_at timestamp DEFAULT now(),
-          origin text DEFAULT 'native', difficulty int, quality int
+          origin text DEFAULT 'native', difficulty int, quality int,
+          created_at timestamp DEFAULT '2025-01-01', updated_at timestamp DEFAULT '2025-01-01'
+        )
+      `);
+      await tx.execute(sql`
+        CREATE TEMP TABLE board_climb_aliases (
+          board_type text, alias_uuid text, canonical_uuid text, PRIMARY KEY (board_type, alias_uuid)
         )
       `);
       await check(tx);
+      throw rollback;
     });
+  } catch (error) {
+    if (error !== rollback) {
+      throw error;
+    }
   } finally {
     await client.end();
   }
