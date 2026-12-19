@@ -901,53 +901,28 @@ export function buildWwwHtmlCachePathPrefixes(): string[] {
 }
 
 /**
- * List and climb-view HTML on www — the surface `packages/web/middleware.ts`
- * decorates with `CDN-Cache-Control: s-maxage=86400, stale-while-revalidate=604800`
- * (TTLs from app/lib/list-page-cache.ts).
- *
- * Those headers have been inert since www moved behind this proxy: measured
- * 2026-09-02, a logged-out list page returns the header and
- * `cf-cache-status: DYNAMIC`, because Cloudflare caches by file extension by
- * default and an HTML page route has none. Every crawler hit re-renders at the
- * single us-west2 Railway replica against Postgres. This rule is what makes the
- * origin's own declared TTL take effect.
- *
- * Read as five ANDed gates:
- *
- * 1. `http.host` — www only. ws, assets, app and updates keep serving themselves.
- * 2. Shape — a `/list` suffix or a `/view/` segment, the two things
- *    `getListPageCacheTTL` and `getClimbViewPageCacheTTL` key on. Cloudflare
- *    cannot count path segments without `matches`, which needs a Business plan,
- *    so the segment-count half of those functions is not reproduced; the origin
- *    still applies it, and gate 5 defers to the origin.
- * 3. Prefix — the full {locale} × {board tree root} cross product, because the
- *    middleware tests the first segment of the LOCALE-STRIPPED path and
- *    Cloudflare cannot strip. Enumerated rather than loosened so a future www
- *    route that happens to end in `/list` and sets its own public max-age
- *    cannot inherit this rule.
- * 4. Bypasses — session cookie, RSC header, `?_rsc`, a spray wall's `?wall=`,
- *    a home board's `?invite=`. See the constants above.
- *    `Vary` is not a substitute for any of them: Cloudflare ignores it except
- *    for Accept-Encoding.
- * 5. `edge_ttl: bypass_by_default` on the rule itself, which is the real
- *    guarantee: a response with no cacheable directive never enters the edge.
- *    A list page carrying a user-specific filter (`?onlyDrafts=true`,
- *    `?minUserRating=4`) was measured returning `Cache-Control: private,
- *    no-cache, no-store` and NO `CDN-Cache-Control`, so it bypasses without the
- *    expression having to enumerate USER_SPECIFIC_SEARCH_PARAMS.
- *
- * Not bypassed on purpose: the legacy numeric `/view/` URLs that 308 to their
- * slug form. Caching that deterministic redirect is the point — see the comment
- * on CLIMB_VIEW_PAGE_CACHE_TTL_SECONDS in list-page-cache.ts.
+ * Lists retain their existing query and locale semantics. Only clean, anonymous
+ * catalogue documents may reuse a climb entry. Exclude router headers here:
+ * Cloudflare does not partition HTML by Next's Vary header. The final Node
+ * writer checks visibility and response safety before opting in via CDN TTL.
+ * The origin's no-store default applies to all aliases and localized views.
  */
 export const WWW_HTML_CACHE_EXPRESSION =
   `(http.host eq "${WWW_HOSTNAME}"` +
-  ` and (http.request.uri.path contains "${CLIMB_VIEW_PATH_SEGMENT}"` +
-  ` or ends_with(http.request.uri.path, "${LIST_PAGE_PATH_SUFFIX}")` +
-  ` or http.request.uri.path contains "${CLIMB_VIEW_PATH_SEGMENT}")` +
-  ` and (${buildWwwHtmlCachePathPrefixes()
-    .map((pathPrefix) => `starts_with(http.request.uri.path, "${pathPrefix}")`)
-    .join(' or ')})` +
+  ` and ((ends_with(http.request.uri.path, "${LIST_PAGE_PATH_SUFFIX}") and not (http.request.uri.path contains "${CLIMB_VIEW_PATH_SEGMENT}")` +
+  ` and (${buildExactPathPrefixesExpression(buildWwwHtmlCachePathPrefixes())}))` +
+  ` or (http.request.uri.path contains "${CLIMB_VIEW_PATH_SEGMENT}"` +
+  ` and http.request.method in {"GET" "HEAD"} and http.request.uri.query eq ""` +
+  ` and not (http.cookie contains "${MARKETING_LOCALE_COOKIE}")` +
+  [
+    'authorization',
+    'next-url',
+    'x-nextjs-data',
+    ...MARKETING_ROUTER_HEADERS.filter((header) => header !== RSC_REQUEST_HEADER_NAME),
+  ]
+    .map((header) => ` and not (any(http.request.headers["${header}"][*] != ""))`)
+    .join('') +
+  ` and (${buildExactPathPrefixesExpression(WWW_HTML_CACHE_ROOT_SEGMENTS.filter((root) => root !== 'b').map((root) => `/${root}/`))})))` +
   ` and not starts_with(http.request.uri.path, "${WWW_API_PATH_PREFIX}")` +
   ` and not (http.cookie contains "${SESSION_COOKIE_NAME_SUBSTRING}")` +
   FIRST_PARTY_SESSION_COOKIE_NAME_SUBSTRINGS.map((name) => ` and not (http.cookie contains "${name}")`).join('') +

@@ -4,6 +4,7 @@ import { visuallyHidden } from '@mui/utils';
 import { buildBoardArtLayers, toDarkArtUrl } from '@/app/components/board-renderer/util';
 import { getServerTranslation } from '@/app/lib/i18n/server';
 import GradeTile from '@/app/components/climb-front-door/grade-tile';
+import { climbLinkProps } from '@/app/components/climb-front-door/climb-link-props';
 import LocaleLink from '@/app/components/i18n/locale-link';
 import { formatSends, type TranslateSends } from '@/app/lib/format-climb-stats';
 import { formatFontGrade, formatVGrade } from '@/app/lib/grade-colors';
@@ -247,7 +248,12 @@ function SimilarClimbRow({
   if (climbViewPath) {
     return (
       <Box component="li" className={styles.item}>
-        <LocaleLink href={climbViewPath} prefetch={false} className={styles.row}>
+        <LocaleLink
+          href={climbViewPath}
+          {...climbLinkProps(boardType, boardSlug)}
+          prefetch={false}
+          className={styles.row}
+        >
           {rowInner}
         </LocaleLink>
       </Box>

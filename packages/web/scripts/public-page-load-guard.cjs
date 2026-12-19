@@ -1,4 +1,8 @@
 const http = require('node:http');
+
+// Shared across Next's instrumentation and RSC bundles. The context must never
+// retain the request, response or React tree after a render.
+const climbCacheKey = Symbol.for('boardsesh.climb-document-cache');
 const { syncBuiltinESMExports } = require('node:module');
 const { monitorEventLoopDelay } = require('node:perf_hooks');
 const v8 = require('node:v8');
@@ -278,7 +282,9 @@ function createPublicPageLoadGuard(options = {}) {
 
       let handled;
       try {
-        handled = Reflect.apply(handler, this, [request, response]);
+        const context = http.ServerResponse[climbCacheKey];
+        const serve = () => Reflect.apply(handler, this, [request, response]);
+        handled = context ? context.run(request, serve) : serve();
       } catch (error) {
         handlerSettled = true;
         sendUnavailable(response);

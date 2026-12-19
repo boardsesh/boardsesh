@@ -317,6 +317,15 @@ context. The sitemap still uses the popular group for eligibility, including
 its size and hold-set filters. It then uses each eligible climb's own
 compatibility to build the published URL.
 
+## Physical board climb links
+
+A physical board link preserves the gym, board and angle for the person
+opening it. On catalogue climbs those URLs are alternate copies. List rows,
+captions, angle links, gym previews and similar climbs retain the physical
+href with `rel="nofollow"` and prefetch disabled. Crawlers can ignore the
+hint. Canonical catalogue links and spray-wall climb links remain discoverable.
+See [Cloudflare cache eligibility](../operations/cloudflare.md#public-catalogue-climb-html).
+
 ## Translated climb views
 
 Catalogue climb views in both the config-tuple and `/b` route trees, including

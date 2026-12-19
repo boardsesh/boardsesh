@@ -6,6 +6,7 @@ import Typography from '@mui/material/Typography';
 import MuiLink from '@mui/material/Link';
 import type { BoardDiscoveryBoard, BoardDiscoveryClimb } from '@boardsesh/shared-schema';
 import { SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
+import { catalogueAliasLinkProps } from '@/app/components/climb-front-door/climb-link-props';
 import LocaleLink from '@/app/components/i18n/locale-link';
 import { getBoardImageDetailsForBoard } from '@/app/lib/board-image-details';
 import { boardArtColorScheme, buildBoardRenderUrl } from '@/app/components/board-renderer/util';
@@ -65,7 +66,12 @@ export default function GymPopularClimbPreview({
       <Typography variant="body2" sx={{ color: 'var(--neutral-500)', mb: 2 }}>
         {description}
       </Typography>
-      <MuiLink component={LocaleLink} href={preview.href} sx={{ display: 'block', width: '100%', maxWidth: 320 }}>
+      <MuiLink
+        component={LocaleLink}
+        href={preview.href}
+        {...catalogueAliasLinkProps}
+        sx={{ display: 'block', width: '100%', maxWidth: 320 }}
+      >
         <Box
           component="img"
           src={preview.url}

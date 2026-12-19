@@ -1310,7 +1310,63 @@ cover all five locales and keep the public climb translation payload below half
 the former compressed size. That budget measures translation data, not total
 HTML size or a guaranteed reduction in the Railway bill.
 
-`packages/web/middleware.ts` has decorated list pages and climb-view pages with
+#### Public catalogue climb HTML
+
+The application defaults to private, uncached climb documents. Only a clean
+anonymous GET for a public manufacturer's catalogue climb can receive
+`Cloudflare-CDN-Cache-Control: public, s-maxage=2592000, must-revalidate`.
+This [Cloudflare-specific directive](https://developers.cloudflare.com/cache/concepts/cdn-cache-control/)
+leaves browsers and other CDNs on `no-store`. Cloudflare can evict entries
+before 30 days. The cache key remains the full URL.
+
+The production preload records request eligibility before Next removes router
+headers. The page and a device-neutral document shell must both opt in. Before
+admission the origin checks the climb and all recommendations against the
+primary database with a 350 ms ceiling. Each must be listed, visible, published
+and manufacturer-owned. The final writer requires a 200 HTML response without
+Set-Cookie or redirects. Beta videos, unavailable sections, unknown IDs, board
+aliases (`/b/`), spray walls, Quantum, localized paths, request parameters,
+credentials, saved language cookies and Flight requests stay uncached.
+
+**Activation**
+
+1. Deploy the Cloudflare rule first. Confirm the web service runs a single
+   active Node process, retains old Next assets for at least a month and
+   shares a working `REVALIDATE_SECRET` with the backend.
+2. Give the web service a dedicated `CLOUDFLARE_CLIMB_PURGE_TOKEN` scoped to
+   Cache Purge on boardsesh.com only, and `CLOUDFLARE_CLIMB_ZONE_ID` for that
+   zone. Set them together. Keep the CI configuration token separate.
+3. On the first candidate the server purges an unused probe tag. Success is
+   remembered for one hour and failure for one minute. Verify an eligible
+   anonymous GET twice from one Cloudflare location, with no cache-busting
+   headers. Expect MISS then HIT. Check the origin for the Cloudflare-only
+   TTL and `Cache-Tag`, which the edge consumes. Verify a board alias, signed-in
+   request and missing climb do not hit the entry.
+4. Use the authenticated backend revalidation path for the chosen UUID and
+   verify the next GET misses. A successful API response alone does not
+   establish eviction. No live purge is part of a build or test.
+
+**Invalidation and rollback**
+
+Each document carries a [cache tag](https://developers.cloudflare.com/cache/how-to/purge-cache/purge-by-tags/)
+for every included climb, `climb-` plus its lowercase UUID without hyphens.
+The internal revalidation route queues Next tag expiration and requests
+Cloudflare invalidation. It pauses new cache fills while purging and for 15
+seconds afterward, and rejects renders begun before invalidation. This
+coordination is process-local. Multiple active replicas need shared coordination.
+
+The backend notification is best effort. A missed notification, failed purge,
+concurrent fill at the edge or import outside that path can leave stale data
+for up to 30 days. On a 502 or a backend web-revalidate warning, retry the
+authenticated revalidation and verify the MISS. If necessary purge the tag in
+Cloudflare directly. To roll back, disable climb eligibility at the edge while
+preserving list coverage, remove both web variables and invalidate existing
+entries before restoring eligibility. Changing origin headers cannot evict a
+stored document.
+
+#### List HTML
+
+`packages/web/middleware.ts` has decorated list pages with
 `CDN-Cache-Control: s-maxage=86400, stale-while-revalidate=604800` since long
 before www moved to Railway (TTLs from `app/lib/list-page-cache.ts`). Those
 headers were **inert**: Cloudflare had no cache rule for www HTML, and it caches
@@ -1386,14 +1442,9 @@ Two things about that second clause:
   dangerous state — a rule that caches HTML *without* the RSC bypass — cannot
   be reached by that failure, only by someone deleting the clause.
 
-The path gate is the full {locale prefix} × {board tree root} cross product
-(4 × 9 = 36 `starts_with` clauses, 2,187 of the 4,096 characters a rule
-expression may hold), because the middleware tests the first segment of the
-**locale-stripped** path and Cloudflare cannot strip a prefix. A test reads
-`SUPPORTED_BOARDS` and `SUPPORTED_LOCALES` from their real source files and
-fails if either list grows without this one; another fails at 3,072 characters,
-so the cross product's growth gets compacted deliberately rather than
-discovered as a 400 during a production apply.
+The list gate includes the cross product of locales and board roots. The
+climb gate includes unprefixed catalogue roots only. Grouping exact prefixes
+by length keeps the expression below Cloudflare's 4,096-character limit.
 
 **Known behaviour change: `/es`, `/fr` and `/de` pages stop handing out the
 sticky-locale cookie once they are served from cache.** The middleware sets
@@ -1443,7 +1494,7 @@ at boot, before the first request. When a 4xx or 5xx carries
 `no-store`. The guard sits in `writeHead` because that is where the status is
 final: Node calls it on the first `write` or on `end`, however the body is sent.
 
-- Redirects keep their TTL. The legacy climb-view 308 is cached on purpose.
+- List redirects retain their TTL. Climb redirects always use no-store.
 - An error response that never had a shared-cache header gets none added.
 - The middleware cannot make this decision. It would need the page's own
   database reads to know whether a URL will 404, and the URL that failed was a
@@ -1460,8 +1511,7 @@ final: Node calls it on the first `write` or on `end`, however the body is sent.
 - The production smoke (`scripts/production-smoke.ts`, "a missing climb view
   404s without a CDN cache TTL") checks the whole path on every deploy against
   the Railway origin, and every 30 minutes against www. It asks for a climb that
-  does not exist, because a missing climb view 404s with the same day-long
-  header. The smoke user agent skips custom challenges on GET via
+  does not exist to confirm the 404 carries no shared TTL. The smoke user agent skips custom challenges on GET via
   `CRAWLER_ALLOW_TOKENS`. Cloudflare passes `CDN-Cache-Control`
   downstream; only `Cloudflare-CDN-Cache-Control` stays at the edge. The check
   adds a query key that changes on every run, so the edge has never stored the
@@ -1718,8 +1768,8 @@ show() { curl -s -o /dev/null -D - "$@" | grep -iE '^(HTTP|cf-cache-status|age|l
 show "$L"
 show "$L"
 
-# 2. Same for a climb view, and for a locale twin. Pick a real climb URL from
-#    https://www.boardsesh.com/sitemap.xml.
+# 2. Board-specific climb links always bypass. For public catalogue HTML
+#    use the activation checks above.
 show 'https://www.boardsesh.com/b/<board-slug>/40/view/<climb-uuid>'
 
 # 3. Signed in: BYPASS, every time. Paste a real session cookie from a logged-in

@@ -4,6 +4,7 @@ import React, { useMemo } from 'react';
 import Box from '@mui/material/Box';
 import MuiLink from '@mui/material/Link';
 import type { LogbookEntry } from '@boardsesh/board-react';
+import { climbLinkProps } from '@/app/components/climb-front-door/climb-link-props';
 import LocaleLink from '@/app/components/i18n/locale-link';
 import ClimbThumbnail from '@/app/components/climb-card/climb-thumbnail';
 import ClimbTitle from '@/app/components/climb-card/climb-title';
@@ -17,7 +18,7 @@ import type { BoardImageDetails, Climb } from '@/app/lib/types';
 import type { ClimbThumbnailCrop } from '@/app/lib/climb-thumbnail-crop';
 
 /**
- * One crawlable climb row. Ordinary discovery uses the canonical config-tuple
+ * One climb row. Ordinary discovery uses the canonical config-tuple
  * URL; named-board pages explicitly retain their physical-board identity.
  *
  * Lives in its own module rather than inside `static-climb-list.tsx` so
@@ -207,6 +208,7 @@ const StaticClimbRow = ({
     <MuiLink
       component={LocaleLink}
       href={href}
+      {...climbLinkProps(boardDetails.board_name, boardSlug)}
       prefetch={false}
       underline="none"
       color="inherit"

@@ -3,7 +3,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import GymPopularClimbPreview, { type GymPopularPreviewBoard } from '../gym-popular-climb-preview';
 vi.mock('@/app/components/i18n/locale-link', () => ({
-  default: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
+  default: ({ href, rel, children }: { href: string; rel?: string; children: ReactNode }) => (
+    <a href={href} rel={rel}>
+      {children}
+    </a>
+  ),
 }));
 const board = {
   uuid: 'wall-id',
@@ -31,6 +35,7 @@ describe('optional local gym climb preview', () => {
     expect(
       new URL(screen.getByRole('img').getAttribute('src')!, 'https://example.com').searchParams.get('frames'),
     ).toBe('p1r12');
+    expect(screen.getByRole('link').getAttribute('rel')).toBe('nofollow');
     expect(screen.getByRole('link').getAttribute('href')).toBe('/b/gym-kilter/35/view/local-favourite-popular');
   });
   it('omits missing local data rather than presenting presence as popularity', () => {

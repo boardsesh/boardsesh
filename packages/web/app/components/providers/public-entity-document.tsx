@@ -1,3 +1,4 @@
+import { markNeutralClimbShell } from '@/app/lib/climb-document-cache.server';
 import type React from 'react';
 import MarketingDocument from '@/app/components/marketing/marketing-document';
 import { classifyMarketingBrowser } from '@/app/lib/marketing-platform';
@@ -14,12 +15,13 @@ export default function PublicEntityDocument({
   locale: Locale;
   requestHeaders: Headers;
 }) {
+  const sharedHtml = markNeutralClimbShell();
   return (
     <MarketingDocument
       locale={locale}
       displayFontClassName={documentDisplayFont.variable}
-      initialBrowser={classifyMarketingBrowser(requestHeaders.get('user-agent') ?? '')}
-      sharedHtml={false}
+      initialBrowser={sharedHtml ? undefined : classifyMarketingBrowser(requestHeaders.get('user-agent') ?? '')}
+      sharedHtml={sharedHtml}
     >
       {children}
     </MarketingDocument>

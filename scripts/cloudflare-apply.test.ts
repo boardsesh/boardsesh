@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { MARKETING_ROUTER_HEADERS } from '../packages/web/app/lib/marketing-page-cache';
 import { diffR2Bucket, r2CorsHasUnmanagedRules } from '../infra/cloudflare/plan';
 import { API_HOSTNAME as BACKEND_API_HOSTNAME } from '../packages/backend/src/handlers/api-host';
 import { CloudflareApiRequestError, isAuthorizationError } from './cloudflare-apply';
@@ -77,7 +78,6 @@ import {
   WWW_RAILWAY_CNAME_TARGET,
   WS_HOSTNAME,
   UPDATES_HOSTNAME,
-  buildWwwHtmlCachePathPrefixes,
   desiredCloudflareState,
   CLOUDFLARE_WORKER_EGRESS_ADDRESS,
   CLOUDFLARE_ZONE_PLAN,
@@ -1340,13 +1340,20 @@ function evaluateCrawlerExpression(
     cookie?: string;
     query?: string;
     rsc?: boolean;
+    header?: string;
     accept?: string;
   },
 ): boolean {
   const quotedStrings = (set: string): string[] => [...set.matchAll(/"([^"]*)"/g)].map(([, text]) => text);
   let parsed = expression
     .replaceAll('cf.client.bot', String(!!request.verified))
-    .replaceAll('any(http.request.headers["rsc"][*] != "")', String(!!request.rsc))
+    .replace(/any\(http\.request\.headers\["([^"]+)"\]\[\*\] != ""\)/g, (_match, name: string) =>
+      String((name === 'rsc' && !!request.rsc) || request.header === name),
+    )
+    .replaceAll('http.request.uri.query eq ""', String(!request.query))
+    .replace(/http\.request\.method in \{([^}]*)\}/g, (_match, methods: string) =>
+      String(quotedStrings(methods).includes(request.method)),
+    )
     .replace(/http\.cookie contains "([^"]*)"/g, (_match, name: string) => String(!!request.cookie?.includes(name)))
     .replace(/http\.request\.uri\.query contains "([^"]*)"/g, (_match, key: string) =>
       String(!!request.query?.includes(key)),
@@ -2938,13 +2945,7 @@ describe('www list + climb-view HTML cache rule (#4652)', () => {
   }
 
   it('is declared, eligible for cache, and leaves both TTLs to the origin', () => {
-    // bypass_by_default is the whole safety model: Next overwrites Cache-Control
-    // with `private, no-cache, no-store` on these routes and the middleware adds
-    // CDN-Cache-Control alongside, which Cloudflare ranks higher — so a response
-    // the origin did NOT decorate (a user-specific filter, the sticky-locale
-    // 307) arrives with no cacheable directive and bypasses on its own.
-    // override_origin would be actively dangerous: it ignores the origin and
-    // strips Set-Cookie in order to cache.
+    // override_origin would ignore privacy directives and strip Set-Cookie.
     expect(htmlCacheRule).toBeDefined();
     expect(htmlCacheRule?.action).toBe('set_cache_settings');
     expect(htmlCacheRule?.action_parameters.cache).toBe(true);
@@ -2957,37 +2958,43 @@ describe('www list + climb-view HTML cache rule (#4652)', () => {
     expect(expression).toContain(`http.host eq "${WWW_HOSTNAME}"`);
     expect(expression).toContain(`ends_with(http.request.uri.path, "${LIST_PAGE_PATH_SUFFIX}")`);
     expect(expression).toContain(`http.request.uri.path contains "${CLIMB_VIEW_PATH_SEGMENT}"`);
-    // Host-scoped, like every other rule here: ws serves /graphql, WebSocket
-    // upgrades and the og cards, none of which may become cache-eligible HTML.
     expect(expression).not.toContain(WS_HOSTNAME);
     expect(expression).not.toContain(ASSETS_HOSTNAME);
   });
 
-  it('admits the real board page URLs and nothing else on www', () => {
-    const pathPrefixes = buildWwwHtmlCachePathPrefixes();
-    const admitted = (pathname: string) => pathPrefixes.some((pathPrefix) => pathname.startsWith(pathPrefix));
-
-    // Both trees, plus locale twins. Lists opt in with origin TTL headers;
-    // climb documents opt out with no-store despite matching this URL rule.
-    expect(admitted('/kilter/homewall/7x10-full-ride/main_aux/40/list')).toBe(true);
-    expect(admitted('/b/some-gym-kilter/40/list')).toBe(true);
-    expect(admitted('/de/tension/8/25/15,17/40/view/abc-uuid')).toBe(true);
-    expect(admitted('/fr/b/some-gym-kilter/40/view/abc-uuid')).toBe(true);
-    // Everything else on www stays out of the rule even before the origin gets
-    // a say: a future route ending in /list must not inherit a 24h edge TTL
-    // just because it shares a suffix.
-    expect(admitted('/gyms/kilter/list')).toBe(false);
-    expect(admitted('/setter/marco')).toBe(false);
-    expect(admitted('/playlists/abc/list')).toBe(false);
-    expect(admitted('/api/v1/kilter/list')).toBe(false);
+  it('admits anonymous catalogue documents and preserves localized lists', () => {
+    const request = {
+      method: 'GET',
+      host: WWW_HOSTNAME,
+      userAgent: 'browser',
+      pathname: '/kilter/layout/size/set/40/view/climb',
+    };
+    expect(evaluateCrawlerExpression(expression, request)).toBe(true);
+    for (const pathname of ['/de/b/wall/40/list', '/kilter/homewall/7x10-full-ride/main_aux/40/list']) {
+      expect(evaluateCrawlerExpression(expression, { ...request, pathname })).toBe(true);
+    }
+    for (const override of [
+      ...[
+        '/b/wall/40/view/climb',
+        '/es' + request.pathname,
+        '/spray/a/b/c/40/view/climb',
+        '/gyms/kilter/list',
+        '/setter/marco',
+        '/playlists/abc/list',
+        '/api/v1/kilter/list',
+      ].map((pathname) => ({ pathname })),
+      ...['authorization', 'next-url', 'x-nextjs-data', ...MARKETING_ROUTER_HEADERS].map((header) => ({ header })),
+      { cookie: 'boardsesh-locale=fr' },
+      { cookie: 'boardsesh.session_token=test' },
+      { query: 'size=1' },
+      { method: 'POST' },
+    ]) {
+      expect(evaluateCrawlerExpression(expression, { ...request, ...override }), JSON.stringify(override)).toBe(false);
+    }
   });
 
   it('carries a prefix for every board tree root, in every locale prefix', () => {
-    // The middleware tests the first segment of the LOCALE-STRIPPED path against
-    // SUPPORTED_BOARDS; Cloudflare cannot strip a prefix, so the rule enumerates
-    // the cross product. A board or locale added upstream and not here costs the
-    // cache SILENTLY, which is exactly the failure this reads the real lists to
-    // catch.
+    // Guard the list prefix cross product against newly supported boards and locales.
     const schemaBoards = stringArrayLiteral(
       readFileSync('packages/shared-schema/src/types/board-config.ts', 'utf8'),
       'export const SUPPORTED_BOARDS',
@@ -3013,20 +3020,16 @@ describe('www list + climb-view HTML cache rule (#4652)', () => {
 
     for (const localePrefix of WWW_HTML_CACHE_LOCALE_PREFIXES) {
       for (const rootSegment of ['b', ...servedBoards]) {
-        expect(expression).toContain(`starts_with(http.request.uri.path, "${localePrefix}/${rootSegment}/")`);
+        expect(expression).toContain(`"${localePrefix}/${rootSegment}/"`);
       }
       for (const board of excluded) {
-        expect(expression).not.toContain(`starts_with(http.request.uri.path, "${localePrefix}/${board}/")`);
+        expect(expression).not.toContain(`"${localePrefix}/${board}/"`);
       }
     }
   });
 
   it('bypasses a signed-in request on every session-cookie name variant', () => {
-    // The origin does NOT help here: a request carrying a session cookie was
-    // measured still getting `CDN-Cache-Control: s-maxage=86400`, so without
-    // this clause a signed-in response could populate the shared anonymous
-    // entry. Vary is no substitute — Cloudflare ignores it below Enterprise for
-    // everything except Accept-Encoding.
+    // A cache hit bypasses the origin. Exclude sessions at the edge too.
     expect(expression).toContain(`not (http.cookie contains "${SESSION_COOKIE_NAME_SUBSTRING}")`);
     // Spelled out as well as interpolated: a constant renamed to something that
     // matches no real cookie would satisfy the interpolated form on its own.
@@ -3073,7 +3076,6 @@ describe('www list + climb-view HTML cache rule (#4652)', () => {
     for (const path of ['/api/auth/session', '/api/auth/csrf', '/api/internal/ws-auth']) {
       expect(path.startsWith(WWW_API_PATH_PREFIX)).toBe(true);
     }
-    // The only other www cache rule is the board render's own prefix.
     expect(BOARD_RENDER_CACHE_EXPRESSION).toBe(
       '(http.host eq "www.boardsesh.com" and starts_with(http.request.uri.path, "/api/internal/board-render"))',
     );
@@ -3124,12 +3126,7 @@ describe('www list + climb-view HTML cache rule (#4652)', () => {
   });
 
   it('stays well inside the 4096-character ruleset expression limit', () => {
-    // Cloudflare caps a rule expression at 4096 characters and the locale ×
-    // board prefix set is a cross product, so it grows multiplicatively. Failing
-    // The six-locale prefix set is 3323 characters. Reserve at least 512
-    // characters below the real limit, while keeping exact starts_with paths
-    // rather than broadening the rule to nested occurrences of board names.
-    // Another locale will require deliberate compaction before production apply.
+    // Group exact prefixes by length to reserve space for more boards and locales.
     expect(expression.length).toBeGreaterThan(0);
     expect(expression.length).toBeLessThan(3584);
   });

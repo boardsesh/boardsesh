@@ -9,6 +9,7 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { visuallyHidden } from '@mui/utils';
+import { climbLinkProps } from '@/app/components/climb-front-door/climb-link-props';
 import LocaleLink from '@/app/components/i18n/locale-link';
 import { formatFontGrade, formatVGrade } from '@/app/lib/grade-colors';
 import { getServerTranslation } from '@/app/lib/i18n/server';
@@ -193,12 +194,9 @@ function GradeCellContent({
  * "Grades at every angle": one row per angle the climb has stats for, with its
  * grade, sends and quality, from the `angleStats` the page already loaded.
  *
- * The angle dimension is the front door's worst duplicate-content problem — one
- * climb, N near-identical pages — and this table turns it into an internal-link
- * mesh: every other angle is a real `<a href>` a crawler follows. Every row is
- * rendered; a board tops out around 15 angles, and nothing a crawler should
- * follow sits behind a disclosure. The angle being viewed is text, marked
- * `aria-current`, never a self-link.
+ * Other angles stay accessible through real links. Catalogue links on a
+ * physical board carry a nofollow hint to reduce duplicate crawling across
+ * walls. The current angle is text marked `aria-current`.
  */
 export default async function AngleTable({
   boardDetails,
@@ -264,7 +262,13 @@ export default async function AngleTable({
                         </Box>
                       </>
                     ) : (
-                      <MuiLink component={LocaleLink} href={angleHref(stats.angle)} underline="hover" sx={angleLinkSx}>
+                      <MuiLink
+                        component={LocaleLink}
+                        href={angleHref(stats.angle)}
+                        {...climbLinkProps(boardDetails.board_name, boardSlug)}
+                        underline="hover"
+                        sx={angleLinkSx}
+                      >
                         {/* "25°" on screen; the link's name, for a screen reader and
                           as anchor text, is "Climb name at 25°". */}
                         <Box component="span" aria-hidden="true">

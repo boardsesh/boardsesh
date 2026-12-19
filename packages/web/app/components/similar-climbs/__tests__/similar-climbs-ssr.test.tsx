@@ -11,8 +11,8 @@ vi.mock('@/app/lib/i18n/server', () => ({
   getServerTranslation: async () => ({ t: (key: string) => key, locale: 'en-US' }),
 }));
 vi.mock('@/app/components/i18n/locale-link', () => ({
-  default: ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => (
-    <a href={href} className={className}>
+  default: ({ href, rel, children, className }: React.ComponentProps<'a'>) => (
+    <a href={href} rel={rel} className={className}>
       {children}
     </a>
   ),
@@ -84,18 +84,20 @@ describe('public related-climb server render', () => {
   });
 
   it('preserves the named wall for compatible climbs', async () => {
-    expect(await renderRows({ boardSlug: 'gym-wall' })).toContain(
-      'href="/b/gym-wall/40/view/similar-boulder-0-SIMILAR0"',
-    );
+    const html = await renderRows({ boardSlug: 'gym-wall' });
+    expect(html.match(/rel="nofollow"/g)).toHaveLength(seededClimbs.length);
+    expect(html).toContain('href="/b/gym-wall/40/view/similar-boulder-0-SIMILAR0"');
   });
 
   it('draws and links an incompatible Woods climb on its actual size', async () => {
     const html = await renderRows({
       boardType: 'woods',
+      boardSlug: 'large-woods',
       viewerBoardDetails: { ...makeBoardDetails(), board_name: 'woods', size_id: 2 },
       climbs: [{ ...makeSimilarClimb(0), compatibleSizeIds: [1] }],
     });
     const href = html.match(/href="(\/woods\/[^"]*)"/)?.[1] ?? '';
+    expect(html).not.toContain('rel="nofollow"');
     expect(href).toContain('8x10');
     expect(href).not.toContain('12x12');
   });
