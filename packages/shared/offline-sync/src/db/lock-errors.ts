@@ -58,10 +58,7 @@ const LOCK_MARKERS = /database is locked|database table is locked|sqlite_busy|sq
 const BUSY_CONTROL_BYTE = String.fromCharCode(5);
 const BUSY_RESULT_CODE = new RegExp(`error code\\s*(?:${BUSY_CONTROL_BYTE}|5)\\s*:`, 'i');
 
-function isLockedLink(error: unknown): boolean {
-  if (error instanceof WriteQueueTimeoutError) {
-    return true;
-  }
+function isSqliteLock(error: unknown): boolean {
   const message = messageOf(error);
   if (message !== null) {
     if (LOCK_MARKERS.test(message)) {
@@ -85,12 +82,18 @@ function isLockedLink(error: unknown): boolean {
   return false;
 }
 
-/**
- * True when `error` (or anything up to three `.cause` links deep) is SQLite
- * write-lock contention rather than a broken database.
- */
+/** A writer deadline can expire in the app queue or while opening a connection. */
+export function getWriteLockSource(error: unknown): 'writer_timeout' | 'sqlite' | null {
+  const chain = causeChain(error);
+  if (chain.some((cause) => cause instanceof WriteQueueTimeoutError)) {
+    return 'writer_timeout';
+  }
+  return chain.some(isSqliteLock) ? 'sqlite' : null;
+}
+
+/** Both writer deadlines and native SQLite lock errors allow a retry. */
 export function isDatabaseLockedError(error: unknown): boolean {
-  return causeChain(error).some(isLockedLink);
+  return getWriteLockSource(error) !== null;
 }
 
 /** SQLITE_BUSY — another connection holds the lock this statement needs. */

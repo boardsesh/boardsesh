@@ -166,18 +166,25 @@ export async function runCoordinatedWrite<T>(
  */
 export function runCoordinatedImmediateWrite(
   db: OfflineDatabase,
-  options: WriteOptions & { beforeOpen?: () => void },
+  options: WriteOptions & {
+    beforeOpen?: () => void;
+    /** Limit SQLite's lock wait independently of the time spent in the queue. */
+    busyTimeoutMs?: number;
+  },
   task: (transaction: SqlExecutor) => Promise<void>,
 ): Promise<void> {
   const attemptDeadline = Math.min(options.deadlineMs, Date.now() + (options.timeoutMs ?? Infinity));
   return runCoordinatedWrite(db, { ...options, deadlineMs: attemptDeadline }, (remainingMs) => {
     options.beforeOpen?.();
     return db.withExclusiveTransactionAsync(async (transaction) => {
-      const busyMs = Math.min(remainingMs, attemptDeadline - Date.now());
+      const busyMs = Math.min(remainingMs, attemptDeadline - Date.now(), options.busyTimeoutMs ?? Infinity);
       if (busyMs <= 0) {
         throw new WriteQueueTimeoutError();
       }
-      await beginImmediateWrite(transaction, busyMs);
+      // A separate busy cap means the queue may spend almost the whole
+      // deadline. Include setup right up to BEGIN in that case.
+      const lockDeadline = options.busyTimeoutMs === undefined ? undefined : attemptDeadline;
+      await beginImmediateWrite(transaction, busyMs, lockDeadline);
       await task(transaction);
     });
   });

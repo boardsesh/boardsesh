@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { BoardAdapter } from '@boardsesh/board-react';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
-import { OFFLINE_LOCAL_WRITE_BUDGET_MS, beginGlobalPurge } from '@boardsesh/offline-sync';
+import { OFFLINE_LOCAL_WRITE_BUDGET_MS, beginGlobalPurge, WriteQueueTimeoutError } from '@boardsesh/offline-sync';
 import {
   credential,
   drainMutationQueueMock,
@@ -108,10 +108,18 @@ describe('BoardAdapterWrapper tick degrade + telemetry', () => {
     try {
       writeTickLocalMock.mockImplementationOnce(async () => {
         clock.mockReturnValue(1_000 + OFFLINE_LOCAL_WRITE_BUDGET_MS);
-        throw new Error('database is locked');
+        throw new WriteQueueTimeoutError();
       });
       const { savedTick } = await saveTick();
       expect(savedTick).toBeNull();
+      expect(trackMock).toHaveBeenCalledWith(
+        SHARED_EVENTS.OfflineTickLocalWriteFailed,
+        expect.objectContaining({ lockSource: 'writer_timeout', isLockError: true, outcome: 'fell_through' }),
+      );
+      expect(reportHandledErrorMock).toHaveBeenCalledWith(
+        expect.any(WriteQueueTimeoutError),
+        expect.objectContaining({ tags: expect.objectContaining({ lock_source: 'writer_timeout' }) }),
+      );
       expect(enqueueTickOutboxOnlyMock).not.toHaveBeenCalled();
       expect(triggerSyncMock).not.toHaveBeenCalled();
     } finally {
@@ -167,6 +175,7 @@ describe('BoardAdapterWrapper tick degrade + telemetry', () => {
     expect(savedTick).toMatchObject({ uuid: 'uuid-fixed', climbUuid: 'climb-1', angle: 40 });
     expect(trackMock).toHaveBeenCalledWith(SHARED_EVENTS.OfflineTickLocalWriteFailed, {
       isLockError: true,
+      lockSource: 'sqlite',
       wasOffline: true,
       error: expect.any(String),
       outcome: 'queued',
@@ -286,12 +295,14 @@ describe('BoardAdapterWrapper tick degrade + telemetry', () => {
           kind: 'tick-local-write',
           was_offline: expectedWasOffline,
           is_lock_error: expectedIsLockError,
+          lock_source: expectedIsLockError ? 'sqlite' : 'none',
           outcome: 'queued',
         },
       }),
     );
     expect(trackMock).toHaveBeenCalledWith(SHARED_EVENTS.OfflineTickLocalWriteFailed, {
       isLockError: expectedIsLockError,
+      lockSource: expectedIsLockError ? 'sqlite' : null,
       wasOffline: expectedWasOffline,
       error: expect.any(String),
       outcome: 'queued',

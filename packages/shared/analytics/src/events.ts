@@ -1888,11 +1888,10 @@ export const SHARED_EVENTS = {
   // a retry succeeded. 'exhausted' means the caller received an error and
   // may still have a fallback, as for ticks.
   // Props: { tableName, operation, attempts, outcome: 'recovered' | 'exhausted',
-  // isLockError, wasOffline, elapsedMs, jsRestartCount }. `jsRestartCount` is how
-  // many times expo-updates restarted the JS runtime in this process (null where
-  // unknown). On Android a reload leaves an open write transaction holding the
-  // lock until the process dies (#6689), so `exhausted` with a count above zero,
-  // repeating all session, is that orphan.
+  // isLockError, lockSource, outboxOnly, wasOffline, elapsedMs, jsRestartCount }.
+  // 'writer_timeout' includes queue and connection setup. 'sqlite' indicates
+  // a native lock error. Other errors have null lockSource. A JS restart in
+  // this process is useful context for #6689, never proof of a leaked lock.
   OfflineLocalWriteAttemptFailed: 'Offline Local Write Attempt Failed',
   // Offline sync — the FIRST attempt of one of the sync engine's own SQLite
   // writes lost the write lock, so its retry ladder ran (#5851). Covers every
@@ -1914,14 +1913,11 @@ export const SHARED_EVENTS = {
   OfflineSyncWriteRetried: 'Offline Sync Write Retried',
   // Offline sync — the local SQLite write behind an offline tick threw. `outcome`
   // says what happened next: 'queued' means the outbox-only fallback still saved
-  // the tick and it will sync; 'fell_through' means it did not, and the direct
-  // network save is the last chance (fine online, a lost tick offline).
-  // `wasOffline` is the dimension that splits those two, and `isLockError` says
-  // whether it was write-lock contention (#4314) rather than a broken database.
-  // Exactly one per failed local write, on every exit path. A failed write also
-  // emits one `Offline Local Write Attempt Failed` — two layers of one story (the
-  // write ladder and the degrade), not a double count. A RECOVERED write emits
-  // only that one, never this. Props: { isLockError, wasOffline, error,
+  // the tick. 'fell_through' routes to a direct network save. Neither outcome
+  // proves delivery. The main write and its fallback can each emit a separate
+  // `Offline Local Write Attempt Failed` event, distinguished by outboxOnly.
+  // A retry that recovers the main write never emits this event.
+  // Props: { isLockError, lockSource, wasOffline, error,
   // outcome: 'queued' | 'fell_through' }.
   OfflineTickLocalWriteFailed: 'Offline Tick Local Write Failed',
   // Offline sync — the deletions-coverage verdict for one sync cycle, reported
