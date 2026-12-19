@@ -1,6 +1,6 @@
 name: Mobile Screenshots (Android)
 
-# Captures native Play Store / onboarding screenshots from the RN app via Maestro
+# Captures native Play Store / onboarding screenshots from the RN app via isolated stories
 # (scripts/mobile-screenshots.ts), uploads them as a build artifact, and posts the
 # set to the Discord deploy channel as a preview. Never gates PRs. There is no
 # cron.
@@ -379,6 +379,10 @@ jobs:
       # Maestro flow. It lives in a composite action because the mobile E2E gate
       # (mobile-e2e-gate.yml) boots the same emulator with the same APK for its
       # navigation smoke, and two copies of the AVD settings would drift.
+      - name: Isolate the committed Play baseline from generated output
+        if: (inputs.flow || 'app-store') == 'app-store'
+        run: mv app-stores/google/screenshots "$RUNNER_TEMP/play-baseline"
+
       - name: Capture Android screenshots
         id: capture
         uses: ./.github/actions/android-emulator-capture
@@ -452,11 +456,8 @@ jobs:
         if: ${{ (inputs.flow || 'app-store') == 'app-store' }}
         run: |
           set -euo pipefail
-          baseline="$RUNNER_TEMP/committed-screenshots"
-          mkdir -p "$baseline"
-          git archive HEAD app-stores/google/screenshots | tar -x -C "$baseline"
           vp run screenshot:assert-content -- --dir app-stores/google/screenshots \
-            --baseline-dir "$baseline/app-stores/google/screenshots"
+            --baseline-dir "$RUNNER_TEMP/play-baseline"
 
       - name: Assert screenshot dimensions
         # Onboarding captures different screens; smoke records no screenshots.
@@ -568,13 +569,14 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      # On failure this directory can still contain the checkout's old Play set.
       - name: Upload screenshots artifact
-        if: always()
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: mobile-screenshots-android
-          path: app-stores/google/screenshots/**
-          if-no-files-found: warn
+          path: ${{ inputs.flow == 'onboarding' && 'app-stores/onboarding/google/screenshots/**' || 'app-stores/google/screenshots/**' }}
+          if-no-files-found: error
           retention-days: 14
 
       # Device logcat + Maestro view hierarchy from the capture (collected inside

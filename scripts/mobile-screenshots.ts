@@ -4967,7 +4967,8 @@ export function* visualStorySession(
     }
     throw new Error('Android platform tooling (adb) is unavailable');
   }
-  if (!commandExists('maestro')) {
+  const playStore = platform === 'android' && !video && options.flow === 'app-store';
+  if (!playStore && !commandExists('maestro')) {
     throw new Error(`Maestro not found. ${MAESTRO_INSTALL_HINT}`);
   }
   if (portInUse(METRO_PORT)) {
@@ -5133,7 +5134,9 @@ export function* visualStorySession(
           } else {
             const flow = descriptor ? iosSourceFlowFile(options, descriptor) : flowFileForPlatform(options, 'android');
             const iosStore = descriptor && ['app-store', 'app-store-campaign'].includes(options.flow);
-            passes.push({ captures: readVisualStoryCaptures(flow, iosStore ? 'ios-store' : 'default'), inner: false });
+            const androidSurface = playStore ? 'android-store' : 'default';
+            const captures = readVisualStoryCaptures(flow, iosStore ? 'ios-store' : androidSurface);
+            passes.push({ captures, inner: false });
           }
           for (const pass of passes) {
             if (hingeLog) {
@@ -5162,6 +5165,7 @@ export function* visualStorySession(
               const offset = metroLogOffset(METRO_LOG_PATH);
               const nativeBoundary = descriptor ? snapshotCaptureLogs([IOS_DEVICE_LOG_PATH], IOS_DEVICE_LOG_PATH) : [];
               const shot = navigateVisualStory({
+                playDevice: playStore ? device.udid : undefined,
                 appId: descriptor ? APP_ID : ANDROID_DEV_PACKAGE,
                 storyId: capture.storyId,
                 directory: captureDir,
@@ -5185,13 +5189,8 @@ export function* visualStorySession(
                 waitForPaint: (nonce) => {
                   if (capture.nativeActivityBoard) {
                     nativeActivityStarted = true;
-                    prepareNativeActivityCapture(
-                      device.udid,
-                      capture.nativeActivityBoard,
-                      offset,
-                      captureDir,
-                      nativeBoundary,
-                    );
+                    const board = capture.nativeActivityBoard;
+                    prepareNativeActivityCapture(device.udid, board, offset, captureDir, nativeBoundary);
                   } else {
                     settleAfterStory(capture.storyId, METRO_LOG_PATH, offset, 0, LOG, nativeBoundary, nonce);
                   }

@@ -149,6 +149,10 @@ for attempt in $(seq 1 "$attempts"); do
     exit 0
   fi
   if [ "$attempt" -lt "$attempts" ]; then
+    if ! timeout 10s adb get-state 2>/dev/null | grep -qx device; then
+      echo "::error::Android emulator disconnected. Restart the job with a fresh emulator."
+      exit 1
+    fi
     echo "::warning::capture attempt ${attempt}/${attempts} failed; retrying with a fresh install + Metro"
     # Let the previous orchestrator's Metro / readiness process group exit and
     # release their ports before the next attempt binds them.
