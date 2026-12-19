@@ -106,6 +106,7 @@ const VERDICTS: Record<string, Verdict> = {
   'app/api/internal/refresh-sitemap-climbs/route.ts': 'keep-external',
   'app/api/internal/beta-link-thumbnail/route.ts': 'keep-caller',
   'app/api/internal/revalidate-climb/route.ts': 'keep-caller',
+  'app/api/internal/revalidate-marketing/route.ts': 'keep-caller',
   'app/api/internal/climb-search-cache/revalidate/route.ts': 'keep-caller',
   'app/api/internal/controllers/route.ts': 'keep-caller',
   'app/api/internal/set-password/route.ts': 'keep-caller',
@@ -281,6 +282,7 @@ describe('REST surface inventory (issue #1889)', () => {
     // stays historical. #7596 B5e1 added the forced re-sign-in route and the
     // provider-security route; B5e2 the first-password route.
     // #8140 adds the retained Next asset redirect used by the filesystem-miss rewrite.
-    expect(derived.size).toBe(44);
+    // #8870 adds marketing invalidation for directory writes and production deploys.
+    expect(derived.size).toBe(45);
   });
 });
