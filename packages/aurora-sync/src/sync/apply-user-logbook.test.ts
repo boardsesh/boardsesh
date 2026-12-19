@@ -6,10 +6,15 @@ import type { SQL } from 'drizzle-orm';
 // cross-source claim exercises the actual matching logic.
 vi.mock('@boardsesh/db/queries', async (importActual) => {
   const actual = await importActual<typeof import('@boardsesh/db/queries')>();
-  return { ...actual, lockUserTicksForImport: vi.fn(), recomputeClimbStatsBulk: vi.fn() };
+  return {
+    ...actual,
+    lockUserTicksForImport: vi.fn(),
+    recomputeClimbStatsBulk: vi.fn(),
+    syncImportedTickOpinions: vi.fn().mockResolvedValue([]),
+  };
 });
 
-import { recomputeClimbStatsBulk } from '@boardsesh/db/queries';
+import { recomputeClimbStatsBulk, syncImportedTickOpinions } from '@boardsesh/db/queries';
 import { logbookSyncSkips } from '@boardsesh/db/schema';
 import { applyAuroraAscents, applyAuroraBids } from './apply-user-logbook';
 
@@ -41,15 +46,8 @@ function writeFingerprint(value: unknown): string {
   }
 }
 
-/**
- * Hand-rolled Drizzle-tx shim, same philosophy as the kilter-sync suite: no
- * real DB, records every call, returns seeded SELECT results in order.
- *
- * `rejectTickWritesContaining` simulates Postgres refusing a statement: ANY
- * boardsesh_ticks write whose bound content mentions the marker throws, exactly
- * as a real constraint violation would — so a batched write covering the poison
- * row fails, and the row-by-row replay then fails only on that one row.
- */
+// Record writes and return seeded SELECT results. Refuse marked statements
+// to exercise batched rollback and individual replay on a poisoned row.
 function createTx(opts: { selectResults?: Row[][]; rejectTickWritesContaining?: string } = {}) {
   const calls: CallRecord[] = [];
   const selectResults = opts.selectResults ?? [];
@@ -590,12 +588,7 @@ describe('applyAuroraAscents — malformed-row isolation (#3520)', () => {
 
 describe('applyLogbookChunk — DB-level write isolation (#3871)', () => {
   it("does not abort the caller's transaction when Postgres refuses a row: rolls back to the savepoint and resolves", async () => {
-    // THE bug. applyAuroraAscents runs inside syncUserData's ONE transaction
-    // spanning every synced table plus the sync checkpoint, and ascents are
-    // applied BEFORE bids, tags and circuits. A throw here rolls all of them
-    // back and stops the watermark advancing, so the next cycle re-fetches the
-    // same row and re-crashes — forever. Resolving is what lets the rest of
-    // that loop run at all.
+    // The page checkpoint and later tables must survive one rejected row.
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       const { tx, calls } = createTx({
@@ -620,6 +613,7 @@ describe('applyLogbookChunk — DB-level write isolation (#3871)', () => {
 
   it('replays the chunk row by row so only the refused row is lost', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubEnv('BOARDSESH_CLIMB_OPINIONS', 'write');
     try {
       const { tx, insertValues, calls } = createTx({
         selectResults: [[], []],
@@ -635,8 +629,10 @@ describe('applyLogbookChunk — DB-level write isolation (#3871)', () => {
       // Batched INSERT refused → three single-row INSERTs, two of which land.
       const landed = insertValues.flat().map((row) => row.auroraId);
       expect(landed).toEqual(['aur-ok-1', 'aur-ok-2']);
+      expect(syncImportedTickOpinions).toHaveBeenCalledWith(tx, 'user-1', 'kilter', 'aurora_pull', landed, []);
       expect(calls.filter((c) => c.kind === 'rollback')).toHaveLength(2); // batch + the one bad row
     } finally {
+      vi.unstubAllEnvs();
       warnSpy.mockRestore();
     }
   });
