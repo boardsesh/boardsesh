@@ -1020,9 +1020,8 @@ printf 'shipped=true\\nsource_sha=%s\\n' "$STUB_BINARY_SHA" >> "$GITHUB_OUTPUT"
         "(inputs.flow || 'app-store') == 'app-store'",
       );
     }
-    for (const name of ['Upload native captures for review', 'Upload screenshots artifact']) {
-      expect(steps.find((step) => step.name === name)?.if, name).toBe('always()');
-    }
+    expect(steps.find((step) => step.name === 'Upload native captures for review')?.if).toBe('always()');
+    expect(steps.find((step) => step.name === 'Upload screenshots artifact')?.if).toBe('success()');
     expect(steps.find((step) => step.name === 'Upload recorded fixtures')?.if).toBe(
       "${{ always() && inputs.fixtures == 'record' }}",
     );

@@ -18,3 +18,5 @@ For complete store/help/CPP captures use `vp run mobile:screenshots -- --flow <f
 Production screenshot-driving hooks have been removed. Showcase and tutorial video recorders retain live integration behavior through dev-only transport injection and real application controls. Native Live Activity captures still use the actual system API through the isolated dev setup.
 
 See [Mobile view stories](../mobile/mobile-stories.md), [recorded fixtures](mobile-screenshot-fixtures.md) and [the integration gate](mobile-e2e-gate.md).
+
+The Play workflow opens isolated stories with an explicit ADB intent to the dev client. It waits for the matching story and shot in the Metro log before each screencap. Capture wall status and queue last so a sheet cannot cover a later board. Maestro remains required for smoke and onboarding. If the emulator disconnects, rerun the failed job with a new AVD. Only use the framed artifact from a successful capture.

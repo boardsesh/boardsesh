@@ -148,6 +148,12 @@ for attempt in $(seq 1 "$attempts"); do
     echo "capture succeeded on attempt ${attempt}/${attempts}"
     exit 0
   fi
+  if ! timeout 10s adb get-state 2>/dev/null | grep -qx device; then
+    free -m || true
+    sudo -n dmesg 2>/dev/null | grep -Ei 'out of memory: killed process|qemu.*(segfault|trap)' | tail -5 || true
+    echo "::error::Android emulator disconnected. Restart the job with a fresh emulator."
+    exit 1
+  fi
   if [ "$attempt" -lt "$attempts" ]; then
     echo "::warning::capture attempt ${attempt}/${attempts} failed; retrying with a fresh install + Metro"
     # Let the previous orchestrator's Metro / readiness process group exit and
