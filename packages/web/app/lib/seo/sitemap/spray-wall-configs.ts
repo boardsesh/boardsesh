@@ -1,6 +1,7 @@
 import 'server-only';
+import { listedSprayClimb, discoverableSprayWall } from './spray-visibility';
 import { unstable_cache } from 'next/cache';
-import { and, count, eq, isNotNull, isNull } from 'drizzle-orm';
+import { count, eq } from 'drizzle-orm';
 import { SPRAY_SET, SPRAY_SET_IDS } from '@boardsesh/board-config';
 import type { PopularBoardConfig } from '@boardsesh/shared-schema';
 import { dbzRead } from '@/app/lib/db/db';
@@ -103,34 +104,8 @@ export function buildPublicSprayWallQuery(db: typeof dbzRead) {
     })
     .from(sprayWalls)
     .innerJoin(userBoards, eq(userBoards.uuid, sprayWalls.boardUuid))
-    .leftJoin(
-      boardClimbs,
-      and(
-        eq(boardClimbs.boardType, 'spray'),
-        eq(boardClimbs.layoutId, sprayWalls.layoutId),
-        eq(boardClimbs.isListed, true),
-        eq(boardClimbs.isDraft, false),
-        eq(boardClimbs.isHidden, false),
-      ),
-    )
-    .where(
-      and(
-        eq(userBoards.boardType, 'spray'),
-        eq(userBoards.isPublic, true),
-        isNotNull(userBoards.slug),
-        // `IS NULL`, not a boolean column: both tables soft-delete, so the rows
-        // of a deleted wall are still here to be selected.
-        isNull(userBoards.deletedAt),
-        isNull(sprayWalls.deletedAt),
-        isNotNull(sprayWalls.currentVersionId),
-        // An admin-hidden wall reads as private to everybody but its owner, and a
-        // crawler is never the owner (SW-17).
-        isNull(sprayWalls.hiddenAt),
-        // A wall replaced by a reset is read-only and out of every listing; its
-        // successor is the page worth crawling.
-        isNull(sprayWalls.archivedAt),
-      ),
-    )
+    .leftJoin(boardClimbs, listedSprayClimb())
+    .where(discoverableSprayWall())
     .groupBy(sprayWalls.layoutId, userBoards.slug, userBoards.name, userBoards.angle);
 }
 
@@ -177,10 +152,14 @@ async function fetchPublicSprayWallConfigs(): Promise<SitemapSprayWallConfig[]> 
   return configs;
 }
 
-const cachedPublicSprayWallConfigs = unstable_cache(fetchPublicSprayWallConfigs, ['sitemap-spray-wall-configs'], {
-  revalidate: SPRAY_REVALIDATE_SECONDS,
-  tags: [SPRAY_CACHE_TAG],
-});
+const cachedPublicSprayWallConfigs = unstable_cache(
+  fetchPublicSprayWallConfigs,
+  ['sitemap-spray-wall-configs-listed'],
+  {
+    revalidate: SPRAY_REVALIDATE_SECONDS,
+    tags: [SPRAY_CACHE_TAG],
+  },
+);
 
 let cachedConfigs: { builtAt: number; configs: SitemapSprayWallConfig[] } | null = null;
 let configsInFlight: Promise<SitemapSprayWallConfig[]> | null = null;

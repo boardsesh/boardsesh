@@ -1188,8 +1188,11 @@ describes this enforcement for crawlers it considers noncompliant in its
 [Bot Preference Sync explanation](https://blog.cloudflare.com/bot-preference-sync/).
 
 The repo-managed `boardsesh:perplexity-public-guides` custom rule matches only GET
-requests on www for PerplexityBot and eleven exact public document paths: the
-six guides, homepage, `/boards`, `/robots.txt`, sitemap index and guide shard.
+requests on www identifying as PerplexityBot. The original eleven paths now
+expand to the 78 exact marketing cache paths plus `/robots.txt`, the sitemap
+index and the guide shard. The exception shares the cache rule's query,
+session, authorization, router and language redirect exclusions. A matching
+user agent does not establish identity. Keep the scope public and read-only.
 It must precede `boardsesh:allow-search-crawlers`, whose skip of the remaining
 custom rules would otherwise prevent evaluation. It skips only the bot phase;
 it does not exempt API/auth/write traffic or climb-view pages, and does not

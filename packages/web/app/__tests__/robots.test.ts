@@ -1,7 +1,11 @@
-import { describe, it, expect } from 'vite-plus/test';
+import { describe, it, expect, vi } from 'vite-plus/test';
 import robots from '../robots';
 
-function getRules(result: ReturnType<typeof robots>) {
+const walls = vi.hoisted(() => vi.fn(async () => [{ sprayWallSlug: 'garage' }]));
+vi.mock('../lib/seo/robots-spray-walls', () => ({ getRobotsSprayWalls: walls }));
+const baseline = await robots();
+
+function getRules(result: Awaited<ReturnType<typeof robots>>) {
   return Array.isArray(result.rules) ? result.rules[0] : result.rules;
 }
 
@@ -42,8 +46,37 @@ function isPathCrawlable(rules: ReturnType<typeof getRules>, url: string): boole
 }
 
 describe('robots', () => {
+  it('steers only Applebot away from duplicate climbs across locales', () => {
+    const apple = Array.isArray(baseline.rules) && baseline.rules.find((rule) => rule.userAgent === 'Applebot');
+    if (!apple) {
+      throw new Error('Missing Applebot group');
+    }
+    for (const prefix of ['', '/es', '/fr', '/de', '/it', '/zh-CN']) {
+      const alias = prefix + '/b/garage-other/40/view/climb';
+      expect(isPathCrawlable(apple, alias)).toBe(false);
+      expect(isPathCrawlable(getRules(baseline), alias)).toBe(true);
+      for (const path of ['/b/garage/40/view/climb', '/b/other/40/list', '/kilter/1/7/1/40/view/climb', '/apps']) {
+        expect(isPathCrawlable(apple, prefix + path)).toBe(true);
+      }
+    }
+    expect(isPathCrawlable(apple, '/api/og/profile')).toBe(true);
+    expect(isPathCrawlable(apple, '/api/internal/dev-metadata')).toBe(false);
+    expect(isPathCrawlable(apple, '/auth/login')).toBe(false);
+  });
+
+  it('falls back to the default group on incomplete or unsafe exceptions', async () => {
+    walls
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce([{ sprayWallSlug: 'bad\nDisallow: /' }])
+      .mockResolvedValueOnce(Array(3000).fill({ sprayWallSlug: 'long-wall-name' }));
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const result = await robots();
+      expect(result.rules).not.toContainEqual(expect.objectContaining({ userAgent: 'Applebot' }));
+      expect(getRules(result)).toEqual(getRules(baseline));
+    }
+  });
   it('restricts Claude search content crawling while preserving its public and image access', () => {
-    const rules = robots().rules;
+    const rules = baseline.rules;
     const allRules = Array.isArray(rules) ? rules : [rules];
     const claudeRules = allRules.find((rule) => toList(rule.userAgent).includes('claude-searchbot'));
     expect(claudeRules).toBeDefined();
@@ -87,7 +120,7 @@ describe('robots', () => {
     expect(toList(claudeRules.userAgent)).not.toContain('oai-searchbot');
   });
   it('opts blocked crawlers out without closing traditional search or share previews', () => {
-    const rules = robots().rules;
+    const rules = baseline.rules;
     expect(Array.isArray(rules)).toBe(true);
     const allRules = Array.isArray(rules) ? rules : [rules];
     const blockedRule = allRules.find((rule) => toList(rule.userAgent).includes('gptbot'));
@@ -109,31 +142,29 @@ describe('robots', () => {
     // robots.txt is the polite half of the Yandex block; the Cloudflare WAF
     // rule and the middleware 403 are the enforcing halves. Declaring it here
     // is what lets a well-behaved crawler stop before it costs us a render.
-    const rules = robots().rules;
+    const rules = baseline.rules;
     const allRules = Array.isArray(rules) ? rules : [rules];
     const blockedRule = allRules.find((rule) => toList(rule.userAgent).includes('gptbot'));
     expect(toList(blockedRule?.userAgent)).toEqual(
       expect.arrayContaining(['yandexbot', 'yandexrenderresourcesbot', 'lightpanda']),
     );
-    // Applebot stays out of it — it still indexes us. Only its writes are cut,
-    // and that happens in instrumentation-client.ts, not here.
     expect(toList(blockedRule?.userAgent)).not.toContain('applebot');
   });
   it('allows crawling the root path', () => {
-    const result = robots();
+    const result = baseline;
     const rules = getRules(result);
     expect(rules.userAgent).toBe('*');
     expect(toList(rules.allow)).toEqual(expect.arrayContaining(['/']));
   });
 
   it('disallows crawling /api/, /auth/, and /settings', () => {
-    const result = robots();
+    const result = baseline;
     const rules = getRules(result);
     expect(rules.disallow).toEqual(expect.arrayContaining(['/api/', '/auth/', '/settings']));
   });
 
   it('never re-adds a Disallow for a surface that now redirects into the app', () => {
-    const rules = getRules(robots());
+    const rules = getRules(baseline);
 
     // W-19 (#4437) deleted /feed and /you*. Both now 307 to app.boardsesh.com,
     // and a crawler that is not allowed to fetch the URL never sees the 307 —
@@ -144,12 +175,12 @@ describe('robots', () => {
   });
 
   it('includes a sitemap URL', () => {
-    const result = robots();
+    const result = baseline;
     expect(result.sitemap).toBe('https://www.boardsesh.com/sitemap.xml');
   });
 
   it('carves out Googlebot-Image access to OG images and the board-render LCP image despite the blanket /api/ disallow', () => {
-    const rules = getRules(robots());
+    const rules = getRules(baseline);
 
     // Each of these is fetched by a crawler as an image: the OG cards for the
     // setter/profile/playlist/session pages (buildVersionedOgImagePath emits
@@ -164,7 +195,7 @@ describe('robots', () => {
   });
 
   it('keeps the surviving private surfaces closed and lets crawlers reach the deleted ones', () => {
-    const rules = getRules(robots());
+    const rules = getRules(baseline);
 
     expect(isPathCrawlable(rules, '/auth/signin')).toBe(false);
     expect(isPathCrawlable(rules, '/settings')).toBe(false);

@@ -927,16 +927,20 @@ export const WWW_HTML_CACHE_EXPRESSION =
   ` and not (http.request.uri.query contains "${SPRAY_WALL_CAPABILITY_QUERY}")` +
   ` and not (http.request.uri.query contains "${BOARD_INVITE_QUERY}"))`;
 
+const MARKETING_DOCUMENT_GUARDS =
+  ` and http.request.uri.query eq ""` +
+  ` and not (any(http.request.headers["authorization"][*] != ""))` +
+  MARKETING_ROUTER_HEADERS.map((header) => ` and not (any(http.request.headers["${header}"][*] != ""))`).join('') +
+  MARKETING_SESSION_COOKIE_SUBSTRINGS.map((name) => ` and not (http.cookie contains "${name}")`).join('') +
+  ` and not (http.request.uri.path in {${MARKETING_LOCALE_REDIRECT_PATHS.map((pathname) => `"${pathname}"`).join(' ')}} and http.cookie contains "${MARKETING_LOCALE_COOKIE}")`;
+
 /** Exact public documents; no locale aliases, queries, credentials or router requests. */
 export const WWW_MARKETING_HTML_CACHE_EXPRESSION =
   `(http.host eq "${WWW_HOSTNAME}"` +
   ` and http.request.method in {"GET" "HEAD"}` +
   ` and http.request.uri.path in {${MARKETING_CACHE_PATHS.map((pathname) => `"${pathname}"`).join(' ')}}` +
-  ` and http.request.uri.query eq ""` +
-  ` and not (any(http.request.headers["authorization"][*] != ""))` +
-  MARKETING_ROUTER_HEADERS.map((header) => ` and not (any(http.request.headers["${header}"][*] != ""))`).join('') +
-  MARKETING_SESSION_COOKIE_SUBSTRINGS.map((name) => ` and not (http.cookie contains "${name}")`).join('') +
-  ` and not (http.request.uri.path in {${MARKETING_LOCALE_REDIRECT_PATHS.map((pathname) => `"${pathname}"`).join(' ')}} and http.cookie contains "${MARKETING_LOCALE_COOKIE}"))`;
+  MARKETING_DOCUMENT_GUARDS +
+  ')';
 
 /**
  * The allow list lives in crawler-policy.ts beside the block list, so the
@@ -1065,24 +1069,17 @@ export const CRAWLER_BLOCK_EXPRESSION = `(${buildUserAgentExpression(CRAWLER_BLO
 
 /**
  * Bot Preference Sync's training rule catches PerplexityBot even while Search
- * is allowed. Exempt only these public rollout documents from the bot phase;
+ * is allowed. Exempt only these cached marketing paths and discovery documents from the bot phase;
  * API, auth, climb-view and write traffic retain every existing protection.
  * This must run before the general crawler allow rule skips the custom phase.
  */
 export const PERPLEXITY_PUBLIC_GUIDE_PATHS = [
-  '/',
-  '/boards',
-  '/apps',
-  '/apps/kilter',
-  '/apps/aurora',
-  '/apps/moonboard',
-  '/apps/woods',
-  '/compare/spray-wall-apps',
+  ...MARKETING_CACHE_PATHS,
   '/sitemap.xml',
   '/sitemaps/app-guides.xml',
   '/robots.txt',
 ] as const;
-export const PERPLEXITY_PUBLIC_GUIDES_EXPRESSION = `(http.request.method eq "GET" and http.host eq "${WWW_HOSTNAME}" and lower(http.user_agent) contains "perplexitybot" and http.request.uri.path in {${PERPLEXITY_PUBLIC_GUIDE_PATHS.map((path) => `"${path}"`).join(' ')}})`;
+export const PERPLEXITY_PUBLIC_GUIDES_EXPRESSION = `(http.request.method eq "GET" and http.host eq "${WWW_HOSTNAME}" and lower(http.user_agent) contains "perplexitybot" and http.request.uri.path in {${PERPLEXITY_PUBLIC_GUIDE_PATHS.map((path) => `"${path}"`).join(' ')}}${MARKETING_DOCUMENT_GUARDS})`;
 
 /**
  * Default-deny for self-identified automation: a GET whose UA carries a

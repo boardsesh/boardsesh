@@ -245,6 +245,15 @@ keeps its existing canonical exclusions. Share links and app handoff still work.
 Spray climb views keep their own visibility and indexation policy because their
 `/b/` URL is their only canonical surface.
 
+Applebot gets a separate `robots.txt` group discouraging `/b/*/*/view/` in
+each locale. Longer allow patterns preserve the canonical climbs of published
+spray walls using the sitemap visibility checks and a fresh slug lookup. Unlisted boards and boards attached
+to undiscoverable gyms stay out of that list. If the lookup takes over one
+second, fails, or cannot produce a safe, bounded list, Applebot follows the
+default group. This guidance leaves direct requests and link previews intact.
+After deployment, check the Applebot group on `/robots.txt` and compare Railway
+Applebot requests to board aliases and catalogue URLs separately.
+
 No current sitemap builder publishes catalogue climb aliases. The climb source
 sets `boardSlug` only for spray groups; catalogue groups build config-tuple URLs,
 and the boards shard does the same for list pages. Search Console's historical
