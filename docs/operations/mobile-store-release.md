@@ -1144,10 +1144,17 @@ branch does not change when their commits enter main. Do not squash away that an
 
 ### Check the Reel and beta screenshots
 
-Local iOS view stories keep the published screenshot order and filenames.
-The former search position now shows the beta picker. Check image 7 on Kilter,
-6 on MoonBoard and Tension, and 8 on Spray. Older recorded replays still show
-the original filters at those positions.
+Local iOS view stories keep the original capture filenames. The former search
+position now shows the beta picker. Check capture 7 on Kilter, 6 on MoonBoard
+and Tension, and 8 on Spray. Older recorded replays still show the original
+filters at those positions.
+
+For the 2.9.0 Kilter and MoonBoard drafts, move the Reel sticker to position 3
+in App Store Connect after staging. Playlists move to position 4. Keep the
+first two board shots and the relative order of all remaining screenshots.
+Verify all nine image IDs and their order across five locales and four display
+sizes per page. Generate a fresh review plan after reordering. The local capture
+filenames alone cannot confirm the order on Apple.
 
 Compare the first climb in the native picker with the climb above it. Kilter
 and Tension can match a quoted name in the Reel caption. MoonBoard and Spray

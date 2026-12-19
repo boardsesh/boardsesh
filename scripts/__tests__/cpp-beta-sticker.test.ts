@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 import { describe, expect, it, vi } from 'vitest';
-import { cppBetaSticker, isCppBetaStickerSource } from '../lib/cpp-beta-sticker';
+import { cppBetaSticker } from '../lib/cpp-beta-sticker';
+import { isCppBetaStickerSource } from '../lib/screenshot-capture-source';
 
 describe('custom page Reel stickers', () => {
   it('includes the production artwork, overlay renderer and board photos in capture provenance', () => {

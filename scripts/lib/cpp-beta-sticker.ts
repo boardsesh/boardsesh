@@ -4,17 +4,6 @@ import { fileURLToPath } from 'node:url';
 type StickerTarget = 'kilter' | 'moonboard' | 'tension';
 const imagesRoot = fileURLToPath(new URL('../../packages/web/public/', import.meta.url));
 
-/** Story provenance already covers scripts, native fixtures, shared code and the icon. */
-export function isCppBetaStickerSource(path: string): boolean {
-  return (
-    /^packages\/backend\/src\/services\/(?:board-render|og-family\/card-model|instagram-artwork\/render(?:-frame|-copy|-chart)?)\.ts$/.test(
-      path,
-    ) ||
-    path.startsWith('packages/board-renderer/wasm/pkg/') ||
-    /^packages\/web\/public\/images\/(?:kilter|moonboard|tension)\/.+\.webp$/.test(path)
-  );
-}
-
 // The mobile package is CommonJS under tsx and ES modules under Vitest.
 function mobileExports<Exports>(module: Exports & { default?: Exports }): Exports {
   return module.default ?? module;
