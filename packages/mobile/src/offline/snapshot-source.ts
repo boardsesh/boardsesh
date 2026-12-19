@@ -3,7 +3,7 @@
 // injects to warm a freshly-enabled board scope from a pre-built artifact
 // instead of paging the whole catalog over GraphQL. See
 // packages/backend/src/scripts/export-board-snapshots.ts for what this
-// downloads: a per-(boardType, layoutId) SQLite file uploaded to Tigris/S3
+// downloads: a per-(boardType, layoutId) SQLite file uploaded to R2
 // under `board-snapshots/v1-gzip/` (the prefix the shipped builds point at),
 // plus `manifest.json` listing every artifact's URL, stored size, content
 // encoding, and resume watermarks. Live artifacts are gzip-encoded and this

@@ -18,7 +18,6 @@ import {
   APEX_ORIGINLESS_ADDRESS,
   APEX_REDIRECT_RULE_DESCRIPTION,
   ASSETS_CACHE_RULE_DESCRIPTION,
-  ASSETS_CNAME_TARGET,
   NEXT_STATIC_REQUEST_HEADER_RULE_DESCRIPTION,
   NEXT_STATIC_CACHE_RULE_DESCRIPTION,
   ASSETS_HOSTNAME,
@@ -153,7 +152,8 @@ function requiredFullyManagedDnsRecord(name: string): FullyManagedDnsRecordDesir
 }
 
 const wsDnsRecord = requiredDnsRecord(WS_HOSTNAME);
-// Historical Tigris fixture still exercises generic DNS convergence.
+// Historical DNS fixture still exercises generic DNS convergence.
+const ASSETS_CNAME_TARGET = 'boardsesh-static-assets.t3.tigrisbucket.io';
 const assetsDnsRecord: FullyManagedDnsRecordDesired = {
   management: 'full',
   name: ASSETS_HOSTNAME,

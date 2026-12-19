@@ -8,7 +8,7 @@
  * cron, or deletes a workflow schedule, has to update this pin. `cutOver`
  * marks a family whose workflow schedule is gone: the family alone owns it.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -65,9 +65,7 @@ describe('batch family crons', () => {
       '15 7 * * *',
       '7,22,37,52 * * * *',
     ]);
-    const { on } = workflow('export-board-snapshots.yml');
-    expect(on).not.toHaveProperty('schedule');
-    expect(on).toHaveProperty('workflow_dispatch');
+    expect(existsSync(resolve(REPO_ROOT, '.github/workflows/export-board-snapshots.yml'))).toBe(false);
   });
   it.each(PINS)(
     '$family.name fires at $crons UTC; $workflow cut over: $cutOver',
