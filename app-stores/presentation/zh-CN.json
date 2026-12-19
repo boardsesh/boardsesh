@@ -163,6 +163,16 @@
     "headline": "岩馆训练板，\n同一份攀爬记录",
     "description": "也能记录 Kilter、Tension 和 MoonBoard 完攀。"
   },
+  "cppReel": {
+    "headline": "给你的 Reels\n加上训练板贴纸",
+    "description": "把短视频分享到 Boardsesh，点选线路就能关联 Beta。",
+    "emphasis": "加上训练板贴纸"
+  },
+  "cppLinkBeta": {
+    "headline": "把 Beta\n分享给岩友",
+    "description": "把短视频分享到 Boardsesh，点选你刚完攀的线路。",
+    "emphasis": "分享给岩友"
+  },
   "cppPlaylist": {
     "headline": "按清单逐条爬",
     "description": "把想磕的线存进线路清单，下次接着爬。"

@@ -1,3 +1,6 @@
+import { frameCppBeta } from './lib/cpp-beta-frame';
+import { escapeMarkup, renderShowcaseText } from './lib/screenshot-text';
+export { renderShowcaseText } from './lib/screenshot-text';
 import { resolveCppFrameInput } from './lib/cpp-story-provenance';
 /// <reference types="node" />
 
@@ -64,10 +67,6 @@ process.env.FONTCONFIG_FILE = join(PRESENTATION_ROOT, 'fonts', 'fonts.conf');
 // macOS otherwise selects CoreText, which ignores Pango's fontfile catalogue
 // and silently substitutes system fonts even when these TTFs are present.
 process.env.PANGOCAIRO_BACKEND = 'fc';
-
-function escapeMarkup(text: string): string {
-  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-}
 
 async function renderText(text: string, size: number, width: number, color: string, bold = false) {
   return sharp({
@@ -143,7 +142,7 @@ export async function frameComposition(
   caption: ScreenshotCaption,
   layout: ScreenshotLayout,
   showcase = false,
-  options: { boardLabels?: readonly string[]; outputCanvas?: NativeCaptureSize } = {},
+  options: { cpp?: CppTarget; boardLabels?: readonly string[]; outputCanvas?: NativeCaptureSize } = {},
 ): Promise<Buffer> {
   validateScreenshotBoardLabels(options.boardLabels, layout, sources.length);
   if (showcase || layout.startsWith('store-')) {
@@ -352,53 +351,13 @@ export async function frameStoreHeader(
   return sharp(background).composite(layers).flatten({ background: '#110A20' }).removeAlpha().png().toBuffer();
 }
 
-/** Load pinned faces through Pango, including the italic face used inside a headline. */
-export async function renderShowcaseText(
-  text: string,
-  size: number,
-  width: number,
-  color: string,
-  options: {
-    bold?: boolean;
-    emphasis?: string;
-    accent?: string;
-  } = {},
-) {
-  const fonts = join(PRESENTATION_ROOT, 'fonts');
-  if (options.emphasis) {
-    if (!text.includes(options.emphasis)) {
-      throw new Error('Showcase emphasis must appear in its headline');
-    }
-  }
-  let markup = escapeMarkup(text);
-  if (options.emphasis) {
-    markup = markup.replace(
-      escapeMarkup(options.emphasis),
-      `<span font_family="Instrument Serif" style="italic" weight="normal" foreground="${options.accent ?? color}">${escapeMarkup(options.emphasis)}</span>`,
-    );
-  }
-  return sharp({
-    text: {
-      text: `<span foreground="${color}">${markup}</span>`,
-      font: `Inter Tight ${options.bold ? 'Bold ' : ''}${size}`,
-      fontfile: join(fonts, `InterTight-${options.bold ? 'Bold' : 'Regular'}.ttf`),
-      width,
-      dpi: 72,
-      rgba: true,
-      wrap: 'word',
-      spacing: 0,
-    },
-  })
-    .png()
-    .toBuffer({ resolveWithObject: true });
-}
-
 /** Still compositions use complete native PNGs, never the video's downsampled JPEG frames. */
 export async function frameShowcaseComposition(
   sources: readonly Buffer[],
   caption: ScreenshotCaption,
   layout: ScreenshotLayout,
   options: {
+    cpp?: CppTarget;
     placement?: StoreCreativePlacement;
     boardLabels?: readonly string[];
     outputCanvas?: NativeCaptureSize;
@@ -407,7 +366,7 @@ export async function frameShowcaseComposition(
   const boardLabels = validateScreenshotBoardLabels(options.boardLabels, layout, sources.length);
   const boards = layout === 'store-boards';
   const presence = layout === 'store-presence';
-  const expectedCount = presence ? 2 : 1;
+  const expectedCount = presence || (layout === 'store-beta' && options.cpp === 'spray') ? 2 : 1;
   if (sources.length !== (boards ? 3 : expectedCount)) {
     throw new Error(`Invalid showcase source count for ${layout}`);
   }
@@ -436,6 +395,12 @@ export async function frameShowcaseComposition(
   }
   if (options.placement && !boards) {
     throw new Error('Creative placements require the three-board opening');
+  }
+  if (layout === 'store-beta') {
+    if (!options.cpp) {
+      throw new Error('Beta artwork requires a custom product page');
+    }
+    return frameCppBeta(sources[0], caption, options.cpp, sources[1]);
   }
   if (options.placement === 'header') {
     return frameStoreHeader(sources);
@@ -898,7 +863,7 @@ export async function frameDirectory(options: FrameDirectoryOptions): Promise<st
         catalog[recipe.caption],
         recipe.layout,
         options.platform === 'ios',
-        { boardLabels: recipe.boardLabels, outputCanvas },
+        { cpp: options.cpp, boardLabels: recipe.boardLabels, outputCanvas },
       );
       writeFileSync(join(staging, name), framed);
       thumbnails.push(await sharp(framed).resize({ width: 270 }).toBuffer({ resolveWithObject: true }));

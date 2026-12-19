@@ -420,6 +420,7 @@ describe('store screenshot presentation', () => {
     const size = ACCEPTED_SIZES[device][0];
     const pixels = Buffer.alloc(size.width * size.height * 3, 57);
     randomBytes(size.width * 64 * 3).copy(pixels);
+    pixels.fill(28, size.width * 888 * 3, size.width * (888 + 92 * 3) * 3);
     const raw = await sharp(pixels, { raw: { ...size, channels: 3 } })
       .png()
       .toBuffer();
@@ -441,8 +442,7 @@ describe('store screenshot presentation', () => {
     writeFileSync(join(input, 'cpp-capture.json'), JSON.stringify(storyCapture));
     const saved = await frameDirectory({ platform: 'ios', cpp: 'spray', device, locale: 'en-US', input, output });
     expect(saved).toHaveLength(9);
-    // The general presentation reader intentionally returns only image metadata;
-    // the CPP publication gate reads and validates its own provenance envelope.
+    // Only the CPP gate checks provenance. The generic reader returns image metadata.
     const manifest = JSON.parse(
       readFileSync(join(output, PRESENTATION_MANIFEST), 'utf8'),
     ) as import('../lib/screenshot-presentation').PresentationManifest;

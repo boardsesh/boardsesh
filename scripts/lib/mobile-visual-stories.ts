@@ -265,10 +265,27 @@ export function readVisualStoryCaptures(flowFile: string, surface: CaptureSurfac
   return captures;
 }
 
-/** Only view stories can render a board-specific playlist outside Spray.
- * Recordings still use the manifest's original queue or grade capture. */
+/** Only native stories can show the board-specific playlist and beta picker.
+ * Original backend recordings retain the manifest's queue, grade and filter scenes. */
 export function cppStoryRecipes(page: CppPage, device: 'phone' | 'ipad'): ScreenshotRecipe[] {
   return page.recipes[device].map((recipe) => {
+    if (recipe.caption === 'cppSearch' || recipe.caption === 'cppTensionSearch') {
+      if (
+        'story' in recipe ||
+        recipe.sources.length !== 1 ||
+        recipe.sources[0] !== '02-search.png' ||
+        recipe.liveActivity ||
+        recipe.boardLabels
+      ) {
+        throw new Error(`Unsupported CPP search replacement for ${recipe.output}`);
+      }
+      return {
+        output: recipe.output,
+        caption: page.primaryBoard.family === 'spray' ? 'cppLinkBeta' : 'cppReel',
+        layout: 'store-beta',
+        sources: page.primaryBoard.family === 'spray' ? ['02-beta.png', 'hero-1.png'] : ['02-beta.png'],
+      };
+    }
     if (!('story' in recipe)) {
       return recipe;
     }

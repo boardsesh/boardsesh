@@ -167,6 +167,16 @@
     "description": "Tes croix Kilter, Tension et MoonBoard aussi.",
     "emphasis": "même carnet"
   },
+  "cppReel": {
+    "headline": "Des stickers\npour tes reels",
+    "description": "Partage ton reel avec Boardsesh. Touche le bloc pour y ajouter ta beta.",
+    "emphasis": "pour tes reels"
+  },
+  "cppLinkBeta": {
+    "headline": "Ta beta\nsur le bloc",
+    "description": "Partage ton reel avec Boardsesh et touche le bloc que tu as enchaîné.",
+    "emphasis": "sur le bloc"
+  },
   "cppPlaylist": {
     "headline": "Lance ta\nplaylist",
     "description": "Enregistre tes projets et grimpe-les dans l’ordre."

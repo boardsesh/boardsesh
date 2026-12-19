@@ -5,10 +5,17 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { STORY_ASCENTS } from '../../dev/fixtures/ascents';
 import { STORY_CLIMBS } from '../../dev/fixtures/climbs';
+import { buildCppBetaShare } from '../../dev/fixtures/cpp-beta';
 import { StoryBoard } from '../../dev/stories/StoryBoard';
+import { StorySprayBoard } from '../../dev/stories/StorySprayBoard';
+import { useStoryBoardFixture } from '../../dev/stories/story-board-fixture';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useVisibleArtReadiness } from '../../dev/stories/use-visible-art-readiness';
+import { nowMs } from '../../lib/clock';
+import { formatRelativeTime } from '../../lib/format-relative-time';
 import { buildShareBetaListItems, type ShareBetaListItem } from '../../lib/share-beta-list';
+import { useTheme } from '../../providers/theme-provider';
+import { spacing } from '../../theme/tokens';
 import { BetaVideoCardView } from '../play-drawer/BetaVideoCardView';
 import { Text } from '../Text';
 import { ProfileBetaShelfView } from '../you/ProfileBetaShelfView';
@@ -30,30 +37,59 @@ const clips: BetaLink[] = [0, 1, 2, 3].map((index) => ({
   tick_uuid: null,
   board_id: null,
 }));
-function ShareStory({ onReady, onError }: StoryRenderControls) {
+export function CppBetaStory(controls: StoryRenderControls) {
+  const presentation = useStoryBoardFixture();
+  const fixture = useMemo(() => buildCppBetaShare(presentation), [presentation]);
+  return <ShareStory {...controls} fixture={fixture} />;
+}
+
+function ShareStory({
+  onReady,
+  onError,
+  fixture,
+}: StoryRenderControls & { fixture?: ReturnType<typeof buildCppBetaShare> }) {
   const { t } = useTranslation('session');
+  const { brandColors, systemColors } = useTheme();
   const [searchText, setSearchText] = useState('');
   const [attached, setAttached] = useState(false);
   const { onDisplayed: markReady, onViewableItemsChanged } = useVisibleArtReadiness(shareAssetId, onReady);
+  const feed = fixture?.ascents ?? STORY_ASCENTS;
   const ascents = useMemo(
-    () => STORY_ASCENTS.filter((ascent) => ascent.climbName?.toLowerCase().includes(searchText.toLowerCase())),
-    [searchText],
+    () => feed.filter((ascent) => ascent.climbName?.toLowerCase().includes(searchText.toLowerCase())),
+    [feed, searchText],
   );
   const listItems = useMemo(
-    () => buildShareBetaListItems({ ascents, suggestions: ascents.slice(0, 1), isSearching: searchText.length > 0 }),
-    [ascents, searchText],
+    () =>
+      buildShareBetaListItems({
+        ascents,
+        suggestions: fixture?.suggestions ?? ascents.slice(0, 1),
+        isSearching: searchText.length > 0,
+      }),
+    [ascents, fixture, searchText],
   );
 
   const activate = useCallback(() => setAttached(true), []);
   const renderItem = useCallback(
-    ({ item }: { item: ShareBetaListItem }) =>
-      item.kind === 'section' ? (
-        <Text variant="footnote" style={{ paddingHorizontal: 16, paddingVertical: 8 }}>
-          {item.source === 'suggested'
-            ? t('mobile.betaVideos.shareSuggestedTitle')
-            : t('mobile.betaVideos.shareOtherAscents')}
-        </Text>
-      ) : (
+    ({ item }: { item: ShareBetaListItem }) => {
+      if (item.kind === 'section') {
+        const suggested = item.source === 'suggested';
+        return (
+          <Text
+            emphasized
+            variant="footnote"
+            color={suggested ? brandColors.primary : systemColors.secondaryLabel}
+            style={{ paddingHorizontal: spacing[4], paddingTop: spacing[3], paddingBottom: spacing[1] }}
+            accessibilityRole="header"
+          >
+            {suggested ? t('mobile.betaVideos.shareSuggestedTitle') : t('mobile.betaVideos.shareOtherAscents')}
+          </Text>
+        );
+      }
+      const index = feed.findIndex((ascent) => ascent.uuid === item.ascent.uuid);
+      const climb = (fixture?.climbs ?? STORY_CLIMBS)[index];
+      const onDisplayed = () => markReady(item.ascent.uuid);
+      const relativeTime = formatRelativeTime(new Date(nowMs() - (index + 1) * 15 * 60_000).toISOString());
+      return (
         <ShareBetaAscentRowView
           ascent={item.ascent}
           source={item.source}
@@ -61,19 +97,25 @@ function ShareStory({ onReady, onError }: StoryRenderControls) {
           boardseshActive={false}
           formatGrade={formatStoryGrade}
           formatGradeByDifficultyId={noDifficultyGrade}
-          relativeTime="2 hours ago"
+          relativeTime={fixture ? relativeTime : '2 hours ago'}
           thumbnail={
             <View style={{ width: 60, height: 76 }}>
-              <StoryBoard
-                climb={STORY_CLIMBS[STORY_ASCENTS.findIndex((ascent) => ascent.uuid === item.ascent.uuid)]}
-                onReady={() => markReady(item.ascent.uuid)}
-                onError={onError}
-              />
+              {fixture?.spray ? (
+                <StorySprayBoard
+                  geometry={fixture.spray}
+                  frames={climb.frames}
+                  onReady={onDisplayed}
+                  onError={onError}
+                />
+              ) : (
+                <StoryBoard board={fixture?.board} climb={climb} onReady={onDisplayed} onError={onError} />
+              )}
             </View>
           }
         />
-      ),
-    [activate, markReady, onError, t],
+      );
+    },
+    [activate, brandColors.primary, feed, fixture, markReady, onError, systemColors.secondaryLabel, t],
   );
   return (
     <ShareBetaView
@@ -81,7 +123,11 @@ function ShareStory({ onReady, onError }: StoryRenderControls) {
       onSignIn={noop}
       onClose={noop}
       thumbnail={null}
-      caption={attached ? 'Beta attached' : 'Finally linked the moves. Keep the left heel high!'}
+      caption={
+        attached
+          ? t('mobile.betaVideos.attachSuccess')
+          : (fixture?.caption ?? 'Finally linked the moves. Keep the left heel high!')
+      }
       link={clips[0].link}
       previewLoading={false}
       searchText={searchText}

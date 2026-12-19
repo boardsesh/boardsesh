@@ -167,6 +167,16 @@
     "description": "Auch Begehungen von Kilter, Tension und MoonBoard.",
     "emphasis": "ein Routenbuch"
   },
+  "cppReel": {
+    "headline": "Board-Sticker\nfür deine Reels",
+    "description": "Teile dein Reel mit Boardsesh. Tipp auf den Boulder, um deine Beta zu verlinken.",
+    "emphasis": "für deine Reels"
+  },
+  "cppLinkBeta": {
+    "headline": "Deine Beta\nam Boulder",
+    "description": "Teile dein Reel mit Boardsesh und tipp auf den Boulder, den du getoppt hast.",
+    "emphasis": "am Boulder"
+  },
   "cppPlaylist": {
     "headline": "Starte deine\nPlaylist",
     "description": "Klettere deine Projekte der Reihe nach."

@@ -330,6 +330,8 @@ describe('CPP screenshot upload integrity', () => {
         const presentation = JSON.parse(readFileSync(path, 'utf8')) as TestPresentation;
         linkSync(deviceFixtures.get(device)!.path, join(raw, '07-playlist.png'));
         unlinkSync(join(raw, '05-queue.png'));
+        linkSync(deviceFixtures.get(device)!.path, join(raw, '02-beta.png'));
+        unlinkSync(join(raw, '02-search.png'));
         const storyCapture = createCppStoryCapture(
           {
             target: 'kilter',

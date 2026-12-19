@@ -1142,6 +1142,30 @@ or environment. Keep `build-*`, `fingerprint-*`, and `release/*` tags protected.
 Historical release-branch PRs remain part of changelog discovery because their base
 branch does not change when their commits enter main. Do not squash away that ancestry.
 
+### Check the Reel and beta screenshots
+
+Local iOS view stories keep the original capture filenames. The former search
+position now shows the beta picker. Check capture 7 on Kilter, 6 on MoonBoard
+and Tension, and 8 on Spray. Older recorded replays still show the original
+filters at those positions.
+
+For the 2.9.0 Kilter and MoonBoard drafts, move the Reel sticker to position 3
+in App Store Connect after staging. Playlists move to position 4. Keep the
+first two board shots and the relative order of all remaining screenshots.
+Verify all nine image IDs and their order across five locales and four display
+sizes per page. Generate a fresh review plan after reordering. The local capture
+filenames alone cannot confirm the order on Apple.
+
+Compare the first climb in the native picker with the climb above it. Kilter
+and Tension can match a quoted name in the Reel caption. MoonBoard and Spray
+show a recent ascent for manual selection. The board stickers use the same
+renderer as the Reel export. Spray uses the wall photo from the native
+climb view because that board has no sticker option.
+
+Check the grade, angle, selected holds and first row on iPhone and iPad
+in each locale. A change to the story, rendering inputs or captions requires
+a fresh capture. A local capture does not qualify as a retained replay.
+
 ### Stage the exact reviewed CPP replay
 
 `mobile-cpp-retained-replay.yml` reuses the original native replay artifacts. It

@@ -1,6 +1,6 @@
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
 import { STORY_BOARD, STORY_CLIMBS } from './climbs';
-import type { StoryBoardPresentation } from '../stories/story-board-fixture';
+import type { StoryBoardPresentation } from './boards';
 export function buildStoryAscents({ board, climbs, label, attemptsOnly }: StoryBoardPresentation): AscentFeedItem[] {
   return climbs.slice(0, 4).map((climb, index) => {
     const resolveStatus = () => {
