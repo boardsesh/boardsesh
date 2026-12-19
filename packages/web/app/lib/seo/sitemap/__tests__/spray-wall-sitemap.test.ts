@@ -181,6 +181,9 @@ describe('the public spray wall query', () => {
 
   it('selects only walls their owner made public', () => {
     expect(normalised).toMatch(/"user_boards"\."is_public" = \$\d+/);
+    const unlisted = normalised.match(/"user_boards"\."is_unlisted" = \$(\d+)/);
+    expect(params[Number(unlisted?.[1]) - 1]).toBe(false);
+    expect(normalised).toContain('not discovery_gym.is_listed');
     expect(params).toContain(true);
   });
 
