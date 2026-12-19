@@ -161,6 +161,31 @@ describe('buildRecapBenchmarks', () => {
     expect(font?.moreGrades).toBe(2);
   });
 
+  it.each([
+    ['v-grade', ['V2', 'V1']],
+    ['both', ['V2 / 6A', 'V1 / 5A']],
+    ['font', ['6A', '5A']],
+  ] as const)('counts only MoonBoard catalogue grades on another setup in %s', (gradeFormat, labels) => {
+    // MoonBoard offers 5+ (id 13) and 6A (id 16), never 5B/5C (ids 14/15).
+    // The label lookup keeps 14/15 for rounded averages, not benchmark denominators.
+    const moon = setupOf('moonboard', 40, { firstSends: 2, completed: [13, 16] });
+    const grades = [13, 16].map((difficulty) => ({
+      difficulty,
+      done: 1,
+      total: 1,
+      completedOn: '2026-11-12',
+    }));
+    for (const period of [NOVEMBER, { kind: 'year', year: 2026 }] as const) {
+      const periodFields = period.kind === 'year' ? { month: null, year: 2026 } : {};
+      const answered = factsOf([moon], { grades, period: periodFields });
+      const other = factsOf([setupOf('kilter', 40), moon], { period: periodFields });
+      const answeredLines = buildRecapBenchmarks({ facts: answered, gradeFormat }, period)?.gradeLines;
+      const otherLines = buildRecapBenchmarks({ facts: other, gradeFormat }, period)?.gradeLines;
+      expect(otherLines?.map((line) => line.label)).toEqual(labels);
+      expect(otherLines).toEqual(answeredLines);
+    }
+  });
+
   it('follows the board: MoonBoard 6A+ is the only V3, so it alone finishes V3', () => {
     const moon = setupOf('moonboard', 40, { firstSends: 1, completed: [17] });
     const facts = factsOf([setupOf('kilter', 40), moon]);
