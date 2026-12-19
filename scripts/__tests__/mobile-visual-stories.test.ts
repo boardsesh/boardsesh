@@ -148,6 +148,25 @@ describe('visual capture inventory', () => {
     }
   });
 
+  it.each(CPP_TARGETS)('links beta on %s without advertising unsupported stickers', (target) => {
+    const page = readCppPage(target);
+    for (const device of ['phone', 'ipad'] as const) {
+      const originals = page.recipes[device];
+      const slot = originals.findIndex(({ sources }) => sources.includes('02-search.png'));
+      expect(cppStoryRecipes(page, device)[slot]).toEqual({
+        output: originals[slot].output,
+        caption: target === 'spray' ? 'cppLinkBeta' : 'cppReel',
+        layout: 'store-beta',
+        sources: target === 'spray' ? ['02-beta.png', 'hero-1.png'] : ['02-beta.png'],
+      });
+      expect(cppStoryCaptures(page, device)).toContainEqual({
+        storyId: `cpp-scenes--${target}-beta`,
+        name: '02-beta',
+      });
+      expect(originals[slot].sources).toEqual(['02-search.png']);
+    }
+  });
+
   it('refuses to hide a composite or a native card with a playlist', () => {
     const page = readCppPage('kilter');
     for (const slot of [0, 5]) {
@@ -179,7 +198,7 @@ describe('visual capture inventory', () => {
         }
       }
       expect(plan.filter(({ cppNavigation }) => cppNavigation === 'restart')).toHaveLength(
-        target === 'moonboard' ? 3 : 2,
+        target === 'moonboard' ? 2 : 1,
       );
     }
   });

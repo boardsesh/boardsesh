@@ -167,6 +167,16 @@
     "description": "Anche ripetizioni su Kilter, Tension e MoonBoard.",
     "emphasis": "stesso diario"
   },
+  "cppReel": {
+    "headline": "Adesivi\nper i tuoi reel",
+    "description": "Condividi il reel con Boardsesh. Tocca il blocco per collegare la tua beta.",
+    "emphasis": "per i tuoi reel"
+  },
+  "cppLinkBeta": {
+    "headline": "La tua beta\nsul blocco",
+    "description": "Condividi il reel con Boardsesh e tocca il blocco che hai chiuso.",
+    "emphasis": "sul blocco"
+  },
   "cppPlaylist": {
     "headline": "Avvia la tua\nplaylist",
     "description": "Salva i tuoi progetti e scalali in ordine."

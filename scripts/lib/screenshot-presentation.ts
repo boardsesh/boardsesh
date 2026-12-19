@@ -1,3 +1,10 @@
+import { CAPTION_LOCALES, type CaptionLocale } from './screenshot-locales';
+export {
+  CAPTION_LOCALES,
+  STORE_CAPTION_LOCALES,
+  captionLocaleForStore,
+  type CaptionLocale,
+} from './screenshot-locales';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -51,6 +58,8 @@ export const CAPTION_IDS = [
   'cppMoonboardSets',
   'cppOtherBoards',
   'cppPlaylist',
+  'cppReel',
+  'cppLinkBeta',
   'cppQueue',
   'cppSearch',
   'cppSprayHolds',
@@ -67,8 +76,6 @@ export const CAPTION_IDS = [
   'cppWorkout',
 ] as const;
 export type CaptionId = (typeof CAPTION_IDS)[number];
-export const CAPTION_LOCALES = ['en-US', 'es', 'fr', 'de', 'it', 'zh-CN'] as const;
-export type CaptionLocale = (typeof CAPTION_LOCALES)[number];
 export interface ScreenshotCaption {
   headline: string;
   description: string;
@@ -76,27 +83,6 @@ export interface ScreenshotCaption {
   emphasis?: string;
 }
 export type CaptionCatalog = Record<CaptionId, ScreenshotCaption>;
-
-export const STORE_CAPTION_LOCALES: Readonly<Record<string, CaptionLocale>> = {
-  'en-US': 'en-US',
-  'es-ES': 'es',
-  'es-MX': 'es',
-  'fr-FR': 'fr',
-  'de-DE': 'de',
-  it: 'it',
-  'zh-Hans': 'zh-CN',
-};
-
-export function captionLocaleForStore(platform: 'ios' | 'android', storeLocale: string): CaptionLocale {
-  if (platform === 'android') {
-    return 'en-US';
-  }
-  const locale = STORE_CAPTION_LOCALES[storeLocale];
-  if (!locale) {
-    throw new Error(`No screenshot captions for Apple store locale ${storeLocale}`);
-  }
-  return locale;
-}
 
 const PHONE_CAPTIONS: Readonly<Record<string, CaptionId>> = {
   '00-board-view.png': 'board',
@@ -166,6 +152,7 @@ export type ScreenshotLayout =
   | 'wall-status'
   | 'wall-column'
   | 'cross-board-logbook'
+  | 'store-beta'
   | 'store-hero'
   | 'store-boards'
   | 'store-spray'

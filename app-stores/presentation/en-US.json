@@ -167,6 +167,16 @@
     "description": "Kilter, Tension and MoonBoard sends too.",
     "emphasis": "same logbook"
   },
+  "cppReel": {
+    "headline": "Reel stickers\nfor your sends",
+    "description": "Share your Reel to Boardsesh.\nTap the climb to link your beta.",
+    "emphasis": "for your sends"
+  },
+  "cppLinkBeta": {
+    "headline": "Your beta,\non the climb",
+    "description": "Share your Reel to Boardsesh and tap the climb you sent.",
+    "emphasis": "on the climb"
+  },
   "cppPlaylist": {
     "headline": "Hit play on\nyour projects",
     "description": "Save your climbs in a playlist for next session."

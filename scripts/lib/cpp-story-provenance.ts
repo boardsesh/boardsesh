@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isCppBetaStickerSource } from './cpp-beta-sticker';
 import { canonicalJson } from './screenshot-fixtures';
 import { isReplayCapturePath } from './screenshot-capture-source';
 import { cppStoryCaptures, cppStoryRecipes } from './mobile-visual-stories';
@@ -25,7 +26,12 @@ export interface CppStoryCapture {
 
 /** The native Island thumbnail is served from the page's pinned backend replay. */
 export function isCppStorySource(path: string) {
-  return isReplayCapturePath(path) || /^app-stores\/apple\/cpp-fixtures\/[^/]+\.json$/.test(path);
+  return (
+    path === 'packages/shared-schema/src/caption-climb-match.ts' ||
+    isReplayCapturePath(path) ||
+    isCppBetaStickerSource(path) ||
+    /^app-stores\/apple\/cpp-fixtures\/[^/]+\.json$/.test(path)
+  );
 }
 
 /** Hash the actual checkout, including new source files, rather than claiming a backend recording. */

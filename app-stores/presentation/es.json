@@ -167,6 +167,16 @@
     "description": "Y tus encadenes de Kilter, Tension, MoonBoard.",
     "emphasis": "mismo logbook"
   },
+  "cppReel": {
+    "headline": "Pegatinas\npara tus reels",
+    "description": "Comparte tu reel con Boardsesh. Toca el bloque para vincular tu beta.",
+    "emphasis": "para tus reels"
+  },
+  "cppLinkBeta": {
+    "headline": "Tu beta\nen el bloque",
+    "description": "Comparte tu reel con Boardsesh y toca el bloque que has encadenado.",
+    "emphasis": "en el bloque"
+  },
   "cppPlaylist": {
     "headline": "Dale al play",
     "description": "Guarda tus proyectos en una playlist y escálalos en orden."

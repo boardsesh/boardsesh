@@ -1,13 +1,9 @@
 import type { BoardPresenceClimb } from '@boardsesh/shared-schema';
 import { createContext, useContext, useMemo } from 'react';
 import { STORY_BOARD, STORY_CLIMBS } from '../fixtures/climbs';
-import type { StoryBoardFixture } from '../fixtures/boards';
+import type { StoryBoardPresentation } from '../fixtures/boards';
 
-export type StoryBoardPresentation = StoryBoardFixture & {
-  label: string;
-  attemptsOnly?: boolean;
-  gradeRange?: { minGrade: number; maxGrade: number; label: string };
-};
+export type { StoryBoardPresentation } from '../fixtures/boards';
 const DEFAULT_PRESENTATION: StoryBoardPresentation = {
   board: STORY_BOARD,
   climbs: STORY_CLIMBS,

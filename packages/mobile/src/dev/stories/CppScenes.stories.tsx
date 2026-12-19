@@ -12,6 +12,7 @@ import kiosk from '../../components/board-presence/wall-kiosk/WallKiosk.stories'
 import setting from '../../components/outline-editor/SprayEditor.stories';
 import playlist, { CppProjectsStory } from '../../components/playlist/PlaylistDetail.stories';
 import pickers from '../../components/climbs/ClimbPickers.stories';
+import beta, { CppBetaStory } from '../../components/share-beta/Beta.stories';
 
 function CppWorkout(controls: StoryRenderControls) {
   const { width } = useWindowDimensions();
@@ -28,6 +29,7 @@ const scenes: Record<string, ComponentStory> = {
   setting: setting.stories.setting,
   playlist: { ...playlist.stories.populated, render: (controls) => <CppProjectsStory {...controls} /> },
   holds: pickers.stories.holds,
+  beta: { ...beta.stories.share, render: (controls) => <CppBetaStory {...controls} /> },
 };
 export default {
   title: 'Store / Custom product pages',

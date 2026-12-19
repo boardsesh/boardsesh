@@ -1,7 +1,6 @@
 import { CPP_STORY_TARGETS, type CppStoryTarget } from './cpp-scenes';
-import { STORY_BOARDS } from './boards';
+import { STORY_BOARDS, type StoryBoardPresentation } from './boards';
 import { STORY_CLIMBS } from './climbs';
-import type { StoryBoardPresentation } from '../stories/story-board-fixture';
 import { getBoulderGradesForBoard } from '@boardsesh/board-constants/boulder-grade-mapping';
 
 // On the 402pt iPhone 16 Pro, Start covers the selected grade in the unscrolled view.
@@ -19,7 +18,7 @@ export function createCppStoryPresentation(target: CppStoryTarget, scene: string
     boardId === 'kilter-original-12x12' ? [...fixture.climbs, STORY_CLIMBS[0], STORY_CLIMBS[4]] : fixture.climbs;
   const grades = getBoulderGradesForBoard(fixture.board.boardName);
   const minimum = grades.find((grade) => grade.v_grade === 'V4')!;
-  const maximum = grades.findLast((grade) => grade.v_grade === 'V7')!;
+  const maximum = grades.filter((grade) => grade.v_grade === 'V7').at(-1)!;
   const gradeRange =
     target === 'moonboard' && scene === 'search'
       ? {

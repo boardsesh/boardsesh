@@ -30,6 +30,7 @@ function setup(target: (typeof CPP_TARGETS)[number], device = 'iphone-16-pro-max
 }
 describe('explicit CPP story provenance', () => {
   it('includes the replay pin used by the native Island but excludes generated output', () => {
+    expect(isCppStorySource('packages/shared-schema/src/caption-climb-match.ts')).toBe(true);
     expect(isCppStorySource(readCppPage('moonboard').fixtureReference!)).toBe(true);
     expect(isCppStorySource('app-stores/apple/cpp/moonboard/metadata/en-US/presentation.json')).toBe(false);
   });

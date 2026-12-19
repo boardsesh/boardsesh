@@ -19,6 +19,11 @@ export type StorySprayGeometry = {
   holds: { id: number; cx: number; cy: number; r: number; outline: number[] | null }[];
 };
 export type StoryBoardFixture = { board: StoryBoardConfig; climbs: Climb[]; spray?: StorySprayGeometry };
+export type StoryBoardPresentation = StoryBoardFixture & {
+  label: string;
+  attemptsOnly?: boolean;
+  gradeRange?: { minGrade: number; maxGrade: number; label: string };
+};
 const configurations: Record<string, StoryBoardConfig> = {
   decoy: {
     boardName: 'decoy',
