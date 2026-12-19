@@ -68,6 +68,7 @@ const BOARDSESH_GRADE_TICK_JOIN = boardseshGradeTickJoin({
   aliases: 'board_climb_aliases',
 });
 import type { z } from 'zod';
+import { getMyClimbOpinion, ownerTickOpinions } from './climb-opinion-reads';
 import { logbookClimbJoinVisibility, logbookTickRowConditions } from './logbook-visibility';
 
 import {
@@ -306,6 +307,7 @@ type AscentFeedRow = {
 };
 
 export const tickQueries = {
+  getMyClimbOpinion,
   /**
    * Get ticks for the authenticated user with optional filtering by climb UUIDs
    */
@@ -341,21 +343,17 @@ export const tickQueries = {
       conditions.push(inArray(dbSchema.boardseshTicks.climbUuid, input.climbUuids));
     }
 
-    // Fetch ticks with layoutId from unified board_climbs table
+    const opinions = ownerTickOpinions();
     const results = await db
       .select({
         tick: dbSchema.boardseshTicks,
         layoutId: dbSchema.boardClimbs.layoutId,
         boardseshDifficulty: boardseshDifficultyExpr,
         boardseshConfidence: boardseshConfidenceExpr,
-        effectiveQuality: effectiveQualityExpr,
+        ...opinions.fields,
       })
       .from(dbSchema.boardseshTicks)
-      // Resolve dedup-merged climbs: a tick may point at an alias UUID that was
-      // deduplicated away (no row in board_climbs). The alias table maps it to
-      // the canonical UUID, which is what board_climbs is keyed on. Ticks already
-      // pointing at a canonical have a self-alias or no alias row, so COALESCE
-      // falls back to the tick's own climb_uuid (identical to the old join).
+      // Resolve retired UUIDs for both climb metadata and current opinions.
       .leftJoin(
         dbSchema.boardClimbAliases,
         and(
@@ -373,16 +371,12 @@ export const tickQueries = {
       // Boardsesh grade for this tick's climb at the tick's OWN angle (aliases
       // resolved via the join above). LEFT JOIN so an ungraded climb still returns.
       .leftJoin(dbSchema.boardClimbGrades, BOARDSESH_GRADE_TICK_JOIN)
-      // Synced-rating fallback for quality — see boardClimbRatingsJoinCondition.
-      .leftJoin(dbSchema.boardClimbRatings, boardClimbRatingsJoinCondition)
+      .leftJoin(dbSchema.boardClimbRatings, opinions.join)
       .where(and(...conditions))
       .orderBy(desc(dbSchema.boardseshTicks.climbedAt))
       .catch(logFailedRead);
 
-    // Batch-fetch social aggregates in two grouped queries instead of running
-    // a correlated subquery per row — this resolver is unbounded (no LIMIT),
-    // so a user with thousands of ticks would otherwise hit thousands of
-    // `comments` / `vote_counts` lookups on every accumulated-logbook refresh.
+    // Batch social totals to avoid one lookup per tick on unbounded logbooks.
     const tickUuids = results.map((r) => r.tick.uuid);
     const [voteRows, commentRows] =
       tickUuids.length > 0
@@ -421,7 +415,8 @@ export const tickQueries = {
     const voteMap = new Map(voteRows.map((v) => [v.entityId, v]));
     const commentMap = new Map(commentRows.map((c) => [c.entityId, Number(c.commentCount)]));
 
-    return results.map(({ tick, layoutId, boardseshDifficulty, boardseshConfidence, effectiveQuality }) => {
+    return results.map((row) => {
+      const { tick, layoutId, boardseshDifficulty, boardseshConfidence, effectiveQuality, currentOpinion } = row;
       const votes = voteMap.get(tick.uuid);
       return {
         uuid: tick.uuid,
@@ -434,6 +429,7 @@ export const tickQueries = {
         status: tick.status,
         attemptCount: tick.attemptCount,
         quality: tick.quality,
+        currentOpinion,
         effectiveQuality: effectiveQuality != null ? Number(effectiveQuality) : null,
         difficulty: tick.difficulty,
         isBenchmark: tick.isBenchmark,

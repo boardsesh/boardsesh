@@ -1938,6 +1938,17 @@ export type ClimbMirrored = {
   uuid?: Maybe<Scalars['ID']['output']>;
 };
 
+export type ClimbOpinion = {
+  __typename?: 'ClimbOpinion';
+  angle: Scalars['Int']['output'];
+  boardType: Scalars['String']['output'];
+  climbUuid: Scalars['String']['output'];
+  difficulty?: Maybe<Scalars['Int']['output']>;
+  difficultyUpdatedAt?: Maybe<Scalars['String']['output']>;
+  quality?: Maybe<Scalars['Int']['output']>;
+  ratingUpdatedAt?: Maybe<Scalars['String']['output']>;
+};
+
 /** Playlist membership for a single climb in a batch query. */
 export type ClimbPlaylistMembership = {
   __typename?: 'ClimbPlaylistMembership';
@@ -10472,6 +10483,8 @@ export type Query = {
    * deliberately resurrect them. Merged gyms are excluded.
    */
   frozenLocationSyncEntities: FrozenLocationSyncEntityConnection;
+  /** The signed-in climber's current votes. Null when the feature is off. */
+  getMyClimbOpinion?: Maybe<ClimbOpinion>;
   /**
    * Get global activity feed of all recent ascents.
    * No authentication required.
@@ -11051,6 +11064,8 @@ export type Query = {
    * Optional layoutId/sizeId scope grades to the climbs of that layout/size via board_climbs.
    */
   syncClimbGrades: SyncResult;
+  /** Pull the signed-in climber's current votes, including withdrawn fields. */
+  syncClimbOpinions: SyncResult;
   /**
    * Pull board climb stats for a board type, changed since the cursor (reference data).
    * Optional layoutId/sizeId scope stats to the climbs of that layout/size via board_climbs.
@@ -11615,6 +11630,13 @@ export type QueryFrozenLocationSyncEntitiesArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryGetMyClimbOpinionArgs = {
+  angle: Scalars['Int']['input'];
+  boardType: Scalars['String']['input'];
+  climbUuid: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryGlobalAscentsFeedArgs = {
   input?: InputMaybe<FollowingAscentsFeedInput>;
 };
@@ -12166,6 +12188,12 @@ export type QuerySyncClimbGradesArgs = {
   sizeId?: InputMaybe<Scalars['Int']['input']>;
   snapshotClimbWatermark?: InputMaybe<SyncCursorInput>;
   sprayWallUuid?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Root query type for all read operations. */
+export type QuerySyncClimbOpinionsArgs = {
+  cursor?: InputMaybe<SyncCursorInput>;
+  limit?: Scalars['Int']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -13026,15 +13054,21 @@ export type SaveTickInput = {
   comment: Scalars['String']['input'];
   /** Difficulty rating */
   difficulty?: InputMaybe<Scalars['Int']['input']>;
+  /** True to set or explicitly clear the grade vote, false to keep it. */
+  difficultyEdited?: InputMaybe<Scalars['Boolean']['input']>;
   /** Whether this is a benchmark climb */
   isBenchmark: Scalars['Boolean']['input'];
   /** Whether climb was mirrored */
   isMirror: Scalars['Boolean']['input'];
   /** Layout ID for board resolution */
   layoutId?: InputMaybe<Scalars['Int']['input']>;
+  /** ISO instant the climber chose the opinions, independent of the climb date or offline delivery. */
+  opinionAt?: InputMaybe<Scalars['String']['input']>;
   privacy?: InputMaybe<PrivacyPublicationInput>;
   /** Quality rating (1-5) */
   quality?: InputMaybe<Scalars['Int']['input']>;
+  /** True to set or explicitly clear the star vote, false to keep it. */
+  qualityEdited?: InputMaybe<Scalars['Boolean']['input']>;
   reportingTime?: InputMaybe<TickReportingTimeInput>;
   /** Session ID if in a session */
   sessionId?: InputMaybe<Scalars['String']['input']>;
@@ -15685,6 +15719,8 @@ export type Tick = {
   commentCount?: Maybe<Scalars['Int']['output']>;
   /** When this record was created (ISO 8601) */
   createdAt: Scalars['String']['output'];
+  /** Live votes, available only on the signed-in climber’s own ticks query. */
+  currentOpinion?: Maybe<ClimbOpinion>;
   /** User's personal grade override as a difficulty_id. Null means the user did not attach a personal grade — read `effectiveDifficulty` for the value to display (it falls back to the climb's consensus). See docs/data/ascents-and-attempts.md. */
   difficulty?: Maybe<Scalars['Int']['output']>;
   /** Number of downvotes on this tick. Null unless populated by a read query. */
@@ -16174,11 +16210,17 @@ export type UpdateTickInput = {
   comment?: InputMaybe<Scalars['String']['input']>;
   /** User's difficulty rating */
   difficulty?: InputMaybe<Scalars['Int']['input']>;
+  /** True to set or explicitly clear the grade vote, false to keep it. */
+  difficultyEdited?: InputMaybe<Scalars['Boolean']['input']>;
   /** Whether this is a benchmark ascent */
   isBenchmark?: InputMaybe<Scalars['Boolean']['input']>;
+  /** ISO instant the climber chose the opinions, independent of the climb date or offline delivery. */
+  opinionAt?: InputMaybe<Scalars['String']['input']>;
   privacy?: InputMaybe<PrivacyPublicationInput>;
   /** User's quality rating (1-5) */
   quality?: InputMaybe<Scalars['Int']['input']>;
+  /** True to set or explicitly clear the star vote, false to keep it. */
+  qualityEdited?: InputMaybe<Scalars['Boolean']['input']>;
   reportingTime?: InputMaybe<TickReportingTimeInput>;
   /** Result of the attempt */
   status?: InputMaybe<TickStatus>;
@@ -16854,6 +16896,7 @@ export type ResolversTypes = ResolversObject<{
   ClimbLogsResult: ResolverTypeWrapper<ClimbLogsResult>;
   ClimbMatchResult: ResolverTypeWrapper<ClimbMatchResult>;
   ClimbMirrored: ResolverTypeWrapper<ClimbMirrored>;
+  ClimbOpinion: ResolverTypeWrapper<ClimbOpinion>;
   ClimbPlaylistMembership: ResolverTypeWrapper<ClimbPlaylistMembership>;
   ClimbQueueItem: ResolverTypeWrapper<ClimbQueueItem>;
   ClimbQueueItemInput: ClimbQueueItemInput;
@@ -17646,6 +17689,7 @@ export type ResolversParentTypes = ResolversObject<{
   ClimbLogsResult: ClimbLogsResult;
   ClimbMatchResult: ClimbMatchResult;
   ClimbMirrored: ClimbMirrored;
+  ClimbOpinion: ClimbOpinion;
   ClimbPlaylistMembership: ClimbPlaylistMembership;
   ClimbQueueItem: ClimbQueueItem;
   ClimbQueueItemInput: ClimbQueueItemInput;
@@ -19388,6 +19432,20 @@ export type ClimbMirroredResolvers<
   stateHash?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   stateHashOrdered?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   uuid?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ClimbOpinionResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ClimbOpinion'] = ResolversParentTypes['ClimbOpinion'],
+> = ResolversObject<{
+  angle?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  climbUuid?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  difficulty?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  difficultyUpdatedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  quality?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  ratingUpdatedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -24341,6 +24399,12 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryFrozenLocationSyncEntitiesArgs, 'input'>
   >;
+  getMyClimbOpinion?: Resolver<
+    Maybe<ResolversTypes['ClimbOpinion']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryGetMyClimbOpinionArgs, 'angle' | 'boardType' | 'climbUuid'>
+  >;
   globalAscentsFeed?: Resolver<
     ResolversTypes['FollowingAscentsFeedResult'],
     ParentType,
@@ -24957,6 +25021,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QuerySyncClimbGradesArgs, 'audience' | 'boardType' | 'limit'>
+  >;
+  syncClimbOpinions?: Resolver<
+    ResolversTypes['SyncResult'],
+    ParentType,
+    ContextType,
+    RequireFields<QuerySyncClimbOpinionsArgs, 'limit'>
   >;
   syncClimbStats?: Resolver<
     ResolversTypes['SyncResult'],
@@ -26704,6 +26774,7 @@ export type TickResolvers<
   comment?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   commentCount?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  currentOpinion?: Resolver<Maybe<ResolversTypes['ClimbOpinion']>, ParentType, ContextType>;
   difficulty?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   downvotes?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   effectiveDifficulty?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
@@ -27095,6 +27166,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   ClimbLogsResult?: ClimbLogsResultResolvers<ContextType>;
   ClimbMatchResult?: ClimbMatchResultResolvers<ContextType>;
   ClimbMirrored?: ClimbMirroredResolvers<ContextType>;
+  ClimbOpinion?: ClimbOpinionResolvers<ContextType>;
   ClimbPlaylistMembership?: ClimbPlaylistMembershipResolvers<ContextType>;
   ClimbQueueItem?: ClimbQueueItemResolvers<ContextType>;
   ClimbRevision?: ClimbRevisionResolvers<ContextType>;

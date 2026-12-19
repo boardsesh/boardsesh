@@ -2,7 +2,24 @@
 
 export type TickStatus = 'flash' | 'send' | 'attempt';
 
+export type ClimbOpinion = {
+  boardType: string;
+  climbUuid: string;
+  angle: number;
+  quality: number | null;
+  difficulty: number | null;
+  ratingUpdatedAt: string | null;
+  difficultyUpdatedAt: string | null;
+};
+
+export type TickOpinionIntent = {
+  qualityEdited?: boolean;
+  difficultyEdited?: boolean;
+  opinionAt?: string;
+};
+
 export type Tick = {
+  currentOpinion?: ClimbOpinion | null;
   uuid: string;
   userId: string;
   boardType: string;
@@ -64,7 +81,7 @@ export type TickReportingTimeInput = {
   timeZone?: string | null;
 };
 
-export type SaveTickInput = {
+export type SaveTickInput = TickOpinionIntent & {
   privacy?: { audience: 'public' | 'followers' | 'only_me'; privacyRevision: number };
   uuid?: string;
   boardType: string;
