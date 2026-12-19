@@ -223,7 +223,7 @@ export const AUTOMATION_SIGNATURE_TOKENS = [
  */
 export const LOCALE_PATH_SEGMENTS = ['es', 'fr', 'de', 'it', 'zh-CN'] as const;
 
-function withLocaleForms(paths: readonly string[]): string[] {
+export function withLocaleForms(paths: readonly string[]): string[] {
   return paths.flatMap((path) => [path, ...LOCALE_PATH_SEGMENTS.map((localeSegment) => `/${localeSegment}${path}`)]);
 }
 

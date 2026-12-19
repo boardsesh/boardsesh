@@ -1704,9 +1704,16 @@ describe('Perplexity public-guide bot exception (#8122)', () => {
   const exception = desired.wafRules.find((rule) => rule.description === PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION)!;
   // Parse only the shipped expression's deliberately small grammar, rather than
   // trusting a second copy of the config's path list to decide what matches.
-  const expressionParts = exception.expression.match(
-    /^\(http\.request\.method eq "([^"]+)" and http\.host eq "([^"]+)" and lower\(http\.user_agent\) contains "([^"]+)" and http\.request\.uri\.path in \{((?:"[^"]+" ?)+)\}\)$/,
+  const guards = WWW_MARKETING_HTML_CACHE_EXPRESSION.slice(
+    WWW_MARKETING_HTML_CACHE_EXPRESSION.indexOf(' and http.request.uri.query'),
   );
+  expect(exception.expression.endsWith(guards)).toBe(true);
+  expect(exception.expression.length).toBeLessThan(4096);
+  const expressionParts = exception.expression
+    .slice(0, -guards.length)
+    .match(
+      /^\(http\.request\.method eq "([^"]+)" and http\.host eq "([^"]+)" and lower\(http\.user_agent\) contains "([^"]+)" and http\.request\.uri\.path in \{((?:"[^"]+" ?)+)\}$/,
+    );
   if (!expressionParts) {
     throw new Error('Unexpected public-guide exception grammar');
   }
@@ -1718,28 +1725,21 @@ describe('Perplexity public-guide bot exception (#8122)', () => {
     agent.toLowerCase().includes(agentToken) &&
     allowedPaths.includes(path);
 
-  it.each([
-    '/',
-    '/boards',
-    '/apps',
-    '/apps/kilter',
-    '/apps/aurora',
-    '/apps/moonboard',
-    '/apps/woods',
-    '/compare/spray-wall-apps',
-    '/sitemap.xml',
-    '/sitemaps/app-guides.xml',
-    '/robots.txt',
-  ])('exempts the public rollout document %s', (path) => {
-    expect(matches(path)).toBe(true);
-    expect(matches(path, 'GET', 'www.boardsesh.com', 'Mozilla/5.0 (compatible; perplexitybot/1.0)')).toBe(true);
-  });
+  it.each([...MARKETING_CACHE_PATHS, '/sitemap.xml', '/sitemaps/app-guides.xml', '/robots.txt'])(
+    'exempts the public rollout document %s',
+    (path) => {
+      expect(matches(path)).toBe(true);
+      expect(matches(path, 'GET', 'www.boardsesh.com', 'Mozilla/5.0 (compatible; perplexitybot/1.0)')).toBe(true);
+    },
+  );
 
   it.each([
     '/api/auth/session',
     '/auth/login',
     '/settings',
     '/apps/kilter/private',
+    '/developers/gym-mcp',
+    '/support',
     '/apps/other',
     '/sitemaps/climbs/1.xml.gz',
     '/b/kilter/40/view/climb-id',

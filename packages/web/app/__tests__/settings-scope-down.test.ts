@@ -12,10 +12,12 @@
  *  - `/settings` keeps no redirect rule in any locale, and
  *  - `/settings` stays in `robots.ts`'s disallow list.
  */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+vi.mock('../lib/seo/robots-spray-walls', () => ({ getRobotsSprayWalls: async () => [] }));
 
 const WEB_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -127,7 +129,7 @@ describe('settings scope-down', () => {
     // array as `/feed` and `/you`, which W-19 removed, and it is a utility
     // surface that must stay out of the index.
     const robotsModule = await import('../robots');
-    const rules = robotsModule.default().rules;
+    const rules = (await robotsModule.default()).rules;
     const ruleList = Array.isArray(rules) ? rules : [rules];
     const disallowed = ruleList.flatMap((rule) => {
       const disallow = rule?.disallow ?? [];

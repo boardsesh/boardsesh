@@ -2,11 +2,47 @@ import type { MetadataRoute } from 'next';
 import { absoluteUrl } from '@/app/lib/seo/base-url';
 import {
   BLOCKED_CRAWLER_TOKENS,
+  withLocaleForms,
   CLAUDE_SEARCH_CRAWLER_TOKEN,
   CLAUDE_SEARCH_RESTRICTED_ROBOTS_PATHS,
 } from './lib/crawler-policy';
 
-export default function robots(): MetadataRoute.Robots {
+import { getRobotsSprayWalls } from './lib/seo/robots-spray-walls';
+
+export const dynamic = 'force-dynamic';
+
+// Catalogue aliases and canonical spray climbs share /b/. Only publish the
+// restriction when every public spray exception fits in the same robots file.
+async function applebotRules(allow: string[], disallow: string[]) {
+  try {
+    const walls = await getRobotsSprayWalls();
+    const exceptions: string[] = [];
+    let remaining = 400_000; // Leave room under 500 KiB for other groups and CDN directives.
+    for (const { sprayWallSlug } of walls) {
+      if (!/^[a-zA-Z0-9_-]+$/.test(sprayWallSlug)) {
+        return [];
+      }
+      for (const path of withLocaleForms([`/b/${sprayWallSlug}/*/view/`])) {
+        remaining -= path.length + 9;
+        if (remaining < 0) {
+          return [];
+        }
+        exceptions.push(path);
+      }
+    }
+    return [
+      {
+        userAgent: 'Applebot',
+        allow: [...allow, ...exceptions],
+        disallow: [...disallow, ...withLocaleForms(['/b/*/*/view/'])],
+      },
+    ];
+  } catch {
+    return [];
+  }
+}
+
+export default async function robots(): Promise<MetadataRoute.Robots> {
   const publicAllows = ['/', '/api/og/', '/api/internal/board-render'];
   const privateDisallows = ['/api/', '/auth/', '/settings'];
   return {
@@ -37,6 +73,7 @@ export default function robots(): MetadataRoute.Robots {
         userAgent: [...BLOCKED_CRAWLER_TOKENS, 'Google-Extended'],
         disallow: '/',
       },
+      ...(await applebotRules(publicAllows, privateDisallows)),
     ],
     sitemap: absoluteUrl('/sitemap.xml'),
   };
