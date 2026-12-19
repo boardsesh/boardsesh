@@ -16,6 +16,7 @@ import { localeHref } from '@/app/lib/i18n/locale-href';
 import { createPageMetadata, absoluteUrl } from '@/app/lib/seo/metadata';
 import JsonLd from '@/app/lib/seo/json-ld';
 import type { DirectorySearchParams } from '@/app/gyms/directory-facets';
+import { approveMarketingDirectory } from '@/app/lib/marketing-document-cache.server';
 import { fetchSprayDirectory } from '@/app/spraywalls/find/directory-data';
 import {
   buildSprayDirectoryHref,
@@ -44,7 +45,8 @@ export async function generateMetadata({ searchParams }: RouteProps) {
 }
 
 export default async function SprayWallDirectoryPage({ searchParams }: RouteProps) {
-  const query = parseSprayDirectoryQuery(await searchParams);
+  const params = await searchParams;
+  const query = parseSprayDirectoryQuery(params);
   if (query.page > SPRAY_DIRECTORY_MAX_PAGE) {
     notFound();
   }
@@ -55,6 +57,10 @@ export default async function SprayWallDirectoryPage({ searchParams }: RouteProp
   ]);
   if (result.ok && query.page > 1 && (query.page - 1) * SPRAY_DIRECTORY_PAGE_SIZE >= result.connection.totalCount) {
     notFound();
+  }
+  // publicSprayWalls always runs with anonymous authority and no data cache.
+  if (result.ok && Object.keys(params).length === 0) {
+    approveMarketingDirectory(SPRAY_DIRECTORY_PATH);
   }
   const breadcrumbs = [
     { name: gyms('breadcrumb.home'), path: '/' },

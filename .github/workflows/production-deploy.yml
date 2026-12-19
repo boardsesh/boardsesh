@@ -443,6 +443,7 @@ jobs:
     outputs:
       rollback_deployment_id: ${{ steps.retained-compatibility.outputs.verified_previous_deployment_id }}
       rollback_release: ${{ steps.retained-compatibility.outputs.verified_previous_release }}
+      marketing_tags: ${{ steps.marketing-impact.outputs.tags }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
@@ -496,6 +497,13 @@ jobs:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
           EXPECTED_IMAGE: ${{ needs.build-web.outputs.image }}:production
         run: node scripts/web-origin-compatibility.ts --base "$RAILWAY_WEB_ORIGIN"
+
+      - name: Identify changed marketing documents against the live web release
+        id: marketing-impact
+        env:
+          LIVE_WEB_RELEASE: ${{ steps.retained-compatibility.outputs.verified_previous_release }}
+          DEPLOYMENT_BASE_SHA: ${{ needs.detect-changes.outputs.deployment_base_sha }}
+        run: node scripts/marketing-cache-impact.ts
 
       - name: Promote the verified web image
         env:
@@ -1322,12 +1330,22 @@ jobs:
           node scripts/retained-next-assets-smoke.ts --base "$RAILWAY_WEB_ORIGIN"
           node scripts/current-next-assets-smoke.ts --base "$RAILWAY_WEB_ORIGIN"
 
+      # Only invalidate after origin smoke. Failure alerts and leaves the
+      # successful baseline unchanged for a retry, without rolling back web.
+      - name: Invalidate changed marketing documents
+        if: success() && steps.railway-smoke.outcome == 'success' && needs.publish-next-assets.outputs.marketing_tags != '[]'
+        env:
+          MARKETING_TAGS: ${{ needs.publish-next-assets.outputs.marketing_tags }}
+          MARKETING_REVALIDATE_SECRET: ${{ secrets.MARKETING_REVALIDATE_SECRET }}
+        run: node scripts/revalidate-marketing-pages.ts
+
       - name: Warm anonymous marketing documents at the public edge
-        if: steps.railway-smoke.outcome == 'success'
+        if: success() && steps.railway-smoke.outcome == 'success' && needs.publish-next-assets.outputs.marketing_tags != '[]'
         # A cold edge is slower but healthy. Warming must never cause rollback.
         continue-on-error: true
         env:
           SMOKE_EXPECTED_RELEASE: ${{ github.sha }}
+          MARKETING_TAGS: ${{ needs.publish-next-assets.outputs.marketing_tags }}
         run: node scripts/warm-marketing-pages.ts
 
       - name: Restore the previous Railway web deployment

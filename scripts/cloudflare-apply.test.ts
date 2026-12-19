@@ -4,7 +4,11 @@ import { readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { MARKETING_ROUTER_HEADERS } from '../packages/web/app/lib/marketing-page-cache';
+import {
+  MARKETING_CACHE_PATHS,
+  MARKETING_LOCALE_REDIRECT_PATHS,
+  MARKETING_ROUTER_HEADERS,
+} from '../packages/web/app/lib/marketing-page-cache';
 import { diffR2Bucket, r2CorsHasUnmanagedRules } from '../infra/cloudflare/plan';
 import { API_HOSTNAME as BACKEND_API_HOSTNAME } from '../packages/backend/src/handlers/api-host';
 import { CloudflareApiRequestError, isAuthorizationError } from './cloudflare-apply';
@@ -3610,19 +3614,14 @@ describe('anonymous marketing HTML cache rule (#8140)', () => {
     expect(expression.length).toBeLessThan(3584);
     expect(desired.cacheRules.length).toBeLessThanOrEqual(10);
   });
-  it('admits only the exact published unprefixed documents', () => {
-    const paths = [...expression.matchAll(/http.request.uri.path in \{([^}]+)\}/g)].flatMap((match) =>
+  it('admits only reviewed public paths and preserves saved-language redirects', () => {
+    const sets = [...expression.matchAll(/http.request.uri.path in \{([^}]+)\}/g)].map((match) =>
       [...match[1].matchAll(/"([^"]+)"/g)].map((quoted) => quoted[1]),
     );
-    expect(paths).toEqual([
-      '/',
-      '/apps',
-      '/apps/kilter',
-      '/apps/aurora',
-      '/apps/moonboard',
-      '/apps/woods',
-      '/compare/spray-wall-apps',
-    ]);
+    expect(sets).toEqual([MARKETING_CACHE_PATHS, MARKETING_LOCALE_REDIRECT_PATHS]);
+    expect(sets[0]).toHaveLength(78);
+    expect(sets[1]).toHaveLength(12);
+    expect(expression).not.toContain('gym-mcp');
     expect(expression).toContain('http.host eq "www.boardsesh.com"');
     expect(expression).toContain('http.request.method in {"GET" "HEAD"}');
     expect(expression).toContain('http.request.uri.query eq ""');
@@ -3641,7 +3640,7 @@ describe('anonymous marketing HTML cache rule (#8140)', () => {
     ]) {
       expect(expression).toContain(`not (any(http.request.headers["${header}"][*] != ""))`);
     }
-    expect(expression).toContain('not (http.request.uri.path eq "/" and http.cookie contains "boardsesh-locale")');
+    expect(expression).toContain('and http.cookie contains "boardsesh-locale")');
   });
 });
 

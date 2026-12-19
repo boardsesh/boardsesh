@@ -1095,18 +1095,18 @@ describe('middleware forwards the routing pathname header', () => {
 describe('English-only app guide routing', () => {
   it('keeps a French language preference through an English guide visit and return', () => {
     const frenchBoards = middleware(makeRequest('/fr/boards'));
-    const frenchPreference = frenchBoards.cookies.get(LOCALE_COOKIE);
-    expect(frenchPreference?.value).toBe('fr');
+    expect(frenchBoards.cookies.get(LOCALE_COOKIE)).toBeUndefined();
+    const frenchPreference = 'fr'; // Persisted by DocumentLocaleProvider.
 
     const guideAlias = makeRequest('/es/apps/kilter?ref=test&tag=one&tag=two');
-    guideAlias.cookies.set(LOCALE_COOKIE, frenchPreference!.value);
+    guideAlias.cookies.set(LOCALE_COOKIE, frenchPreference);
     const redirect = middleware(guideAlias);
     expect(redirect.status).toBe(307);
     expect(redirect.headers.get('location')).toBe('http://localhost:3000/apps/kilter?ref=test&tag=one&tag=two');
     expect(redirect.headers.has('set-cookie')).toBe(false);
 
     const englishGuide = makeRequest(redirect.headers.get('location')!);
-    englishGuide.cookies.set(LOCALE_COOKIE, frenchPreference!.value);
+    englishGuide.cookies.set(LOCALE_COOKIE, frenchPreference);
     englishGuide.headers.set(LOCALE_HEADER, 'es');
     const guide = middleware(englishGuide);
     expect(guide.status).toBe(200);
@@ -1117,7 +1117,7 @@ describe('English-only app guide routing', () => {
     expect(guide.headers.get(`x-middleware-request-${PATHNAME_HEADER}`)).toBe('/apps/kilter');
 
     const returnToBoards = makeRequest('/boards');
-    returnToBoards.cookies.set(LOCALE_COOKIE, frenchPreference!.value);
+    returnToBoards.cookies.set(LOCALE_COOKIE, frenchPreference);
     const localizedReturn = middleware(returnToBoards);
     expect(localizedReturn.status).toBe(307);
     expect(localizedReturn.headers.get('location')).toBe('http://localhost:3000/fr/boards');
@@ -1356,12 +1356,12 @@ describe('anonymous marketing HTML caching', () => {
 });
 
 describe('prerendered locale homepage routing', () => {
-  it.each(['es', 'fr', 'de', 'it'])('keeps /%s on its own static route and preserves the locale cookie', (locale) => {
+  it.each(['es', 'fr', 'de', 'it'])('keeps /%s on its own static route without setting a shared cookie', (locale) => {
     const response = middleware(makeRequest(`/${locale}`));
     expect(response.status).toBe(200);
     expect(response.headers.has('x-middleware-rewrite')).toBe(false);
     expect(response.headers.get(`x-middleware-request-${LOCALE_HEADER}`)).toBe(locale);
-    expect(response.cookies.get(LOCALE_COOKIE)?.value).toBe(locale);
+    expect(response.cookies.get(LOCALE_COOKIE)).toBeUndefined();
     expect(response.headers.get('cache-control')).toBe('private, no-store');
     expect(response.headers.get('cdn-cache-control')).toBe('no-store');
   });

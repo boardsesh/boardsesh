@@ -1,3 +1,4 @@
+import { invalidateSprayWallEdit } from '../../../lib/directory-revalidation';
 import {
   canAccessResource,
   canAccessResourceWithoutLink,
@@ -4255,12 +4256,8 @@ async function runUpdateSprayWall(input: unknown, ctx: ConnectionContext, privac
   const loaded = await loadEditableWall(ctx, validated.uuid);
   const { wall, board } = loaded;
 
-  // Everything else on this mutation follows `requireBoardEditAccess`, which a
-  // gym owner/admin and a community leader also pass. Visibility does not: this
-  // is the switch that puts a photograph of somebody's home on the open web and
-  // starts announcing their climbs, and the person who took the photograph is
-  // the only one who gets to throw it. A gym admin can still edit the gym's
-  // wall — they cannot publish it to the world.
+  // Only the owner can publish a home photo and announce their climbs.
+  // Other editors (gym staff and community leaders) cannot change visibility.
   //
   // BOTH halves, not just `isPublic`. `is_unlisted` is not the lesser flag it
   // looks like: on a wall it is the SHARE LINK, and `viewerCanSeeSprayWall` and
@@ -4765,6 +4762,7 @@ async function runUpdateSprayWall(input: unknown, ctx: ConnectionContext, privac
         wallUpdates.trainingConsentAt = new Date();
       }
 
+      invalidateSprayWallEdit(tx, boardNow, updates);
       await tx.update(dbSchema.sprayWalls).set(wallUpdates).where(eq(dbSchema.sprayWalls.id, wall.id));
     });
   } catch (error) {

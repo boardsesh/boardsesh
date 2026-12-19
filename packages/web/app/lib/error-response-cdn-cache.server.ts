@@ -1,3 +1,8 @@
+import {
+  installMarketingDocumentContext,
+  approvedMarketingRoute,
+  directoryTag,
+} from './marketing-document-cache.server';
 import { approvedClimbTags, CLIMB_EDGE_TTL, installClimbDocumentContext } from './climb-document-cache.server';
 // Server code (node:http), but without `import 'server-only'`: `instrumentation.ts`
 // installs this at boot, outside the React server layer that package needs.
@@ -237,6 +242,7 @@ export function installErrorResponseCdnCacheGuard(
   responseClass: { prototype: ServerResponse } = ServerResponse,
 ): boolean {
   installClimbDocumentContext();
+  installMarketingDocumentContext();
   const { prototype } = responseClass;
   if (Object.prototype.hasOwnProperty.call(prototype, GUARD_INSTALLED)) {
     return false;
@@ -286,6 +292,23 @@ export function installErrorResponseCdnCacheGuard(
       );
       return Reflect.apply(originalWriteHead, this, [statusCode, ...privateRest]) as ServerResponse;
     }
+    const route = approvedMarketingRoute(this.req);
+    if (
+      route &&
+      statusCode === 200 &&
+      isHtml &&
+      !hasSetCookie &&
+      !headerArguments.length &&
+      !this.hasHeader('location')
+    ) {
+      this.setHeader('Cache-Control', 'private, no-store');
+      this.setHeader('CDN-Cache-Control', 'no-store');
+      this.setHeader('Vercel-CDN-Cache-Control', 'no-store');
+      this.setHeader('Cloudflare-CDN-Cache-Control', `public, s-maxage=${route.ttl}, must-revalidate`);
+      this.setHeader('Cache-Tag', route.group ? `${route.tag},${directoryTag(route.group)}` : route.tag);
+      this.setHeader('Vary', marketingVary(this, headerArguments));
+      return Reflect.apply(originalWriteHead, this, [statusCode, ...rest]) as ServerResponse;
+    }
     const isMarketing =
       this.getHeader('cache-control') === MARKETING_CACHE_CONTROL ||
       this.getHeader('cdn-cache-control') === MARKETING_CDN_CACHE_CONTROL ||
@@ -296,7 +319,13 @@ export function installErrorResponseCdnCacheGuard(
       );
     const unsafeMarketingResponse =
       isMarketing &&
-      (statusCode < 200 || statusCode >= 300 || hasSetCookie || !isHtml || !isMarketingDocumentRequest(this));
+      // An opted-in deployment must never fall back to an untagged 5-minute
+      // document during a purge, on probe failure or after Next strips headers.
+      (!!process.env.MARKETING_REVALIDATE_SECRET?.trim() ||
+        statusCode !== 200 ||
+        hasSetCookie ||
+        !isHtml ||
+        !isMarketingDocumentRequest(this));
     if (!isErrorStatus(Number(statusCode)) && !unsafeMarketingResponse) {
       if (isMarketing) {
         const vary = marketingVary(this, headerArguments);

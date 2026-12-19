@@ -2,6 +2,7 @@ const http = require('node:http');
 
 // Shared across Next's instrumentation and RSC bundles. The context must never
 // retain the request, response or React tree after a render.
+const marketingCacheKey = Symbol.for('boardsesh.marketing-document-cache');
 const climbCacheKey = Symbol.for('boardsesh.climb-document-cache');
 const { syncBuiltinESMExports } = require('node:module');
 const { monitorEventLoopDelay } = require('node:perf_hooks');
@@ -66,7 +67,10 @@ function matchesPublicCataloguePath(pathname) {
     return segments.length <= 2;
   }
   if (family === 'gyms') {
-    return segments.length === 1;
+    return segments.length === 1 || (segments.length === 2 && ['kilter', 'moonboard', 'tension'].includes(segments[1]));
+  }
+  if (family === 'spraywalls' && segments.length === 2 && segments[1] === 'find') {
+    return true;
   }
   if (family === 'b') {
     return (
@@ -234,8 +238,11 @@ function createPublicPageLoadGuard(options = {}) {
 
   function wrap(handler) {
     return function guardedRequestListener(request, response) {
+      const marketing = http.ServerResponse[marketingCacheKey];
+      const serve = () => Reflect.apply(handler, this, [request, response]);
+      const render = () => (marketing ? marketing.run(request, serve) : serve());
       if (!isPublicCatalogueRequest(request.method, request.url)) {
-        return Reflect.apply(handler, this, [request, response]);
+        return render();
       }
       pressureState();
       if (pressure || counters.active >= maximum) {
@@ -283,8 +290,7 @@ function createPublicPageLoadGuard(options = {}) {
       let handled;
       try {
         const context = http.ServerResponse[climbCacheKey];
-        const serve = () => Reflect.apply(handler, this, [request, response]);
-        handled = context ? context.run(request, serve) : serve();
+        handled = context ? context.run(request, render) : render();
       } catch (error) {
         handlerSettled = true;
         sendUnavailable(response);

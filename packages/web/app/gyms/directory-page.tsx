@@ -1,5 +1,6 @@
 import { isBoardTypeVisible } from '@boardsesh/board-config/visibility';
-import { getBoardVisibilityFlags } from '@/app/lib/boards/board-visibility.server';
+import { approveMarketingDirectory, isMarketingDirectoryCandidate } from '@/app/lib/marketing-document-cache.server';
+import { getBoardDirectoryVisibility } from '@/app/lib/boards/board-visibility.server';
 import 'server-only';
 import React from 'react';
 import type { Metadata } from 'next';
@@ -97,23 +98,30 @@ export async function renderGymDirectory(facet: DirectoryFacet, props: Directory
     notFound();
   }
 
+  const edgeFill = Object.keys(searchParams).length === 0 && isMarketingDirectoryCandidate();
   const viewerPromise = getPosthogDistinctId();
-  const visibilityPromise = viewerPromise.then(getBoardVisibilityFlags);
+  const visibilityPromise = viewerPromise.then(getBoardDirectoryVisibility);
   const requestedTypes = Array.isArray(searchParams.boardType) ? searchParams.boardType : [searchParams.boardType];
   const hasGatedFilter = requestedTypes.some(
     (boardType) => boardType !== undefined && !isBoardTypeVisible(boardType.trim().toLowerCase()),
   );
   // Ordinary directory queries do not depend on the rollout. Start them alongside
   // the session/flag read; only a requested gated type needs that decision first.
-  const [{ t, locale }, distinctId, visibilityFlags, storeButtonLabels, facetCountsResult, ordinaryPage] =
-    await Promise.all([
-      getServerTranslation('gyms'),
-      viewerPromise,
-      visibilityPromise,
-      getStoreButtonLabels(),
-      fetchFacetCounts(),
-      hasGatedFilter ? Promise.resolve(null) : fetchDirectoryPage(queryWithoutRollout),
-    ]);
+  const [
+    { t, locale },
+    distinctId,
+    { flags: visibilityFlags, shareable },
+    storeButtonLabels,
+    facetCountsResult,
+    ordinaryPage,
+  ] = await Promise.all([
+    getServerTranslation('gyms'),
+    viewerPromise,
+    visibilityPromise,
+    getStoreButtonLabels(),
+    fetchFacetCounts(edgeFill),
+    hasGatedFilter ? Promise.resolve(null) : fetchDirectoryPage(queryWithoutRollout, { fresh: edgeFill }),
+  ]);
   const query = parseDirectoryQuery(facet, searchParams, visibilityFlags);
   const pageResult = ordinaryPage ?? (await fetchDirectoryPage(query));
   // Claim mode focuses the search and puts a claim button on unclaimed gyms.
@@ -174,6 +182,9 @@ export async function renderGymDirectory(facet: DirectoryFacet, props: Directory
     notFound();
   }
 
+  if (edgeFill && distinctId === null && shareable) {
+    approveMarketingDirectory(FACET_BASE_PATHS[facet]);
+  }
   const numberFormat = new Intl.NumberFormat(locale);
   const formatNumber = (value: number) => numberFormat.format(value);
   const visibleGyms = pageResult.gyms.map((gym) => ({

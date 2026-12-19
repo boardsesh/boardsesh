@@ -1,3 +1,4 @@
+import { invalidateGymAndWallDirectories } from '../../../lib/directory-revalidation';
 import { and, eq, inArray, isNull, ne, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
@@ -750,10 +751,8 @@ export const socialGymStrayBoardMutations = {
       }
     });
 
-    // The board has moved and that write is committed. If it was the last board
-    // on a synced listing, fold that now-empty listing into this gym so it stops
-    // showing up in search as a board-less twin (#4188). A failure here must not
-    // turn a successful attach into a GraphQL error.
+    // Fold an emptied synced listing into the gym (#4188). A failed fold
+    // must not turn an already committed attach into a GraphQL error.
     if (validatedInput.allowSourceGymMerge !== false && target.currentGymId != null && target.currentGymId !== gym.id) {
       try {
         await retireEmptiedSourceGym(target.currentGymId, gym, userId, ownerOrderMode);
@@ -768,6 +767,7 @@ export const socialGymStrayBoardMutations = {
         });
       }
     }
+    invalidateGymAndWallDirectories();
     return true;
   },
 

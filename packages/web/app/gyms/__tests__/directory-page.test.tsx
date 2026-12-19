@@ -2,7 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
 
 vi.mock('server-only', () => ({}));
-vi.mock('@/app/lib/boards/board-visibility.server', () => ({ getBoardVisibilityFlags: async () => ({}) }));
+const approveMarketingDirectory = vi.hoisted(() => vi.fn());
+const isMarketingDirectoryCandidate = vi.hoisted(() => vi.fn());
+const getBoardDirectoryVisibility = vi.hoisted(() => vi.fn());
+vi.mock('@/app/lib/marketing-document-cache.server', () => ({
+  approveMarketingDirectory,
+  isMarketingDirectoryCandidate,
+}));
+vi.mock('@/app/lib/boards/board-visibility.server', () => ({ getBoardDirectoryVisibility }));
 
 const notFound = vi.hoisted(() =>
   vi.fn(() => {
@@ -32,6 +39,9 @@ const props = { searchParams: Promise.resolve({}) };
 
 beforeEach(() => {
   notFound.mockClear();
+  approveMarketingDirectory.mockClear();
+  isMarketingDirectoryCandidate.mockReturnValue(true);
+  getBoardDirectoryVisibility.mockResolvedValue({ flags: {}, shareable: true });
   getPosthogDistinctId.mockReset().mockResolvedValue('user-uuid-1');
   fetchDirectoryPage.mockReset().mockResolvedValue({ ok: true, gyms: [], totalCount: 0 });
   fetchFacetCounts
@@ -44,6 +54,35 @@ beforeEach(() => {
     i18n: {},
     locale: 'en-US',
   }));
+});
+
+describe('shared gym snapshots', () => {
+  it('uses fresh cards and counts for all anonymous base paths', async () => {
+    getPosthogDistinctId.mockResolvedValue(null);
+    for (const facet of ['all', 'kilter', 'tension', 'moonboard'] as const) {
+      await renderGymDirectory(facet, props);
+      expect(fetchDirectoryPage).toHaveBeenLastCalledWith(expect.anything(), { fresh: true });
+      expect(fetchFacetCounts).toHaveBeenLastCalledWith(true);
+      expect(approveMarketingDirectory).toHaveBeenLastCalledWith(facet === 'all' ? '/gyms' : '/gyms/' + facet);
+    }
+  });
+
+  it('rejects signed-in, filtered, degraded and ineligible renders', async () => {
+    await renderGymDirectory('all', props);
+    getPosthogDistinctId.mockResolvedValue(null);
+    await renderGymDirectory('all', { searchParams: Promise.resolve({ q: 'Bristol' }) });
+    expect(fetchFacetCounts).toHaveBeenLastCalledWith(false);
+    fetchFacetCounts.mockResolvedValueOnce({ ok: false });
+    await renderGymDirectory('all', props);
+    fetchDirectoryPage.mockResolvedValueOnce({ ok: false });
+    await renderGymDirectory('all', props);
+    getBoardDirectoryVisibility.mockResolvedValueOnce({ flags: {}, shareable: false });
+    await renderGymDirectory('all', props);
+    isMarketingDirectoryCandidate.mockReturnValue(false);
+    await renderGymDirectory('all', props);
+    expect(fetchFacetCounts).toHaveBeenLastCalledWith(false);
+    expect(approveMarketingDirectory).not.toHaveBeenCalled();
+  });
 });
 
 describe('store button (#6027)', () => {
@@ -136,7 +175,7 @@ describe('reachability', () => {
     await renderGymDirectory('all', { searchParams: Promise.resolve({ page: '3' }) });
 
     expect(fetchDirectoryPage).toHaveBeenCalledTimes(1);
-    expect(fetchDirectoryPage).toHaveBeenCalledWith(expect.objectContaining({ page: 3 }));
+    expect(fetchDirectoryPage).toHaveBeenCalledWith(expect.objectContaining({ page: 3 }), { fresh: false });
   });
 });
 

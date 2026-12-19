@@ -11,6 +11,8 @@ import { BOARD_INVITE_PARAM, isBoardInviteRequest, searchCarriesBoardInvite } fr
 import { isProfileRecapSharePath } from './app/lib/profile-recap-share-capability';
 import {
   isCacheableMarketingRequest,
+  marketingRoute,
+  MARKETING_WARM_ROUTES,
   MARKETING_CACHE_CONTROL,
   MARKETING_CDN_CACHE_CONTROL,
   MARKETING_CACHE_VARY,
@@ -75,7 +77,7 @@ export function middleware(request: NextRequest) {
     response.headers.set('Vercel-CDN-Cache-Control', 'no-store');
   }
   if (
-    (strippedPath === '/' || isAppGuidePath(strippedPath)) &&
+    (strippedPath === '/' || isAppGuidePath(strippedPath) || marketingRoute(request.nextUrl.pathname)) &&
     !isCacheableMarketingRequest({
       method: request.method,
       pathname: request.nextUrl.pathname,
@@ -308,7 +310,7 @@ function routeRequest(request: NextRequest) {
   if (!isApi && !isAppGuide && locale === DEFAULT_LOCALE && !isCrawler) {
     const cookieLocale = request.cookies.get(LOCALE_COOKIE)?.value;
     if (isSupportedLocale(cookieLocale) && cookieLocale !== DEFAULT_LOCALE) {
-      const target = new URL(`/${cookieLocale}${pathname}`, request.url);
+      const target = new URL(`/${cookieLocale}${pathname === '/' ? '' : pathname}`, request.url);
       target.search = request.nextUrl.search;
       // 307 (not 308): browsers cache 308 indefinitely, so a user who
       // clears their locale cookie would still be redirected to /es/...
@@ -343,7 +345,7 @@ function routeRequest(request: NextRequest) {
   // a shared /es/... link from a friend persists for the recipient too.
   // Crawlers never acquire it — see the sticky-locale redirect gate above for
   // why a cookie-persisting crawler must never be handed this cookie.
-  if (locale !== DEFAULT_LOCALE && !isCrawler) {
+  if (locale !== DEFAULT_LOCALE && !isCrawler && !marketingRoute(pathname)) {
     response.cookies.set(LOCALE_COOKIE, locale, {
       path: '/',
       sameSite: 'lax',
@@ -393,8 +395,13 @@ function routeRequest(request: NextRequest) {
       headers: request.headers,
     })
   ) {
-    // Only anonymous, URL-determined documents get this public policy. The
-    // final-response guard revokes it on errors, redirects and Set-Cookie.
+    // New pages stay private until the wire guard approves the completed render.
+    if (!MARKETING_WARM_ROUTES.some((path) => path === pathname)) {
+      response.headers.set('Cache-Control', 'private, no-store');
+      response.headers.set('CDN-Cache-Control', 'no-store');
+      response.headers.append('Vary', MARKETING_CACHE_VARY);
+      return response;
+    }
     response.headers.set('Cache-Control', MARKETING_CACHE_CONTROL);
     response.headers.set('CDN-Cache-Control', MARKETING_CDN_CACHE_CONTROL);
     response.headers.set('Vercel-CDN-Cache-Control', MARKETING_CDN_CACHE_CONTROL);

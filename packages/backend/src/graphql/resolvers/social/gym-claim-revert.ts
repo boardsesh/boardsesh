@@ -1,3 +1,4 @@
+import { invalidateDirectory } from '../../../lib/directory-revalidation';
 import { and, eq, ne, or, sql } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import type { ConnectionContext, RevertGymClaimResult } from '@boardsesh/shared-schema';
@@ -244,6 +245,7 @@ export const socialGymClaimRevertMutations = {
       };
     });
 
+    invalidateDirectory('gyms');
     // After the commit, so a notice that can't be written never undoes the revert.
     try {
       await sendClaimDeniedNotice(db, claim);

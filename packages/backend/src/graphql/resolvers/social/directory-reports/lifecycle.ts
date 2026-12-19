@@ -1,3 +1,8 @@
+import {
+  invalidateBoardDirectories,
+  invalidateBoardEdit,
+  invalidateGymAndWallDirectories,
+} from '../../../../lib/directory-revalidation';
 import { and, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import * as dbSchema from '@boardsesh/db/schema';
 import type { BoardModerationActorRole, DirectoryReport, NewBoardModerationEvent } from '@boardsesh/db/schema';
@@ -42,10 +47,8 @@ import { sendDirectoryNotices, type PendingDirectoryNotice } from './notices';
 // field, so it closes nothing. Every close tells the reporters, and every staff
 // action on a climber's board tells its creator (notices.ts).
 //
-// The analytics events here are queued with `afterCommit` and sent once the
-// action's transaction commits, so an action that rolls back counts nothing.
-// Every transaction that reaches these hooks is opened with
-// `transactionWithAfterCommit`.
+// Every caller uses `transactionWithAfterCommit` so both analytics and
+// directory invalidation wait for a successful commit.
 
 /** `updateBoard` fields whose change fixes a "set up wrong" report. */
 export const REPORT_FIXING_BOARD_FIELDS: ReadonlySet<string> = new Set([
@@ -196,9 +199,7 @@ async function notifyReporters(
 }
 
 /**
- * The role someone acting on a board closes its reports in: its creator, the
- * staff of its gym (owner or admin), or anyone else with edit reach (a
- * community leader or admin), who reads as `admin`.
+ * Resolve report authority as creator, gym staff or admin (including community leaders).
  */
 async function boardActorResolverRole(
   executor: DirectoryExecutor,
@@ -235,6 +236,7 @@ export async function onBoardEdited(
     actorRole?: BoardModerationActorRole;
   },
 ): Promise<void> {
+  invalidateBoardEdit(executor, input);
   const fixes =
     input.fields === undefined
       ? REPORT_FIXING_MUTATIONS.has(input.mutation)
@@ -315,6 +317,7 @@ export async function onGymDeleted(
   executor: DirectoryExecutor,
   input: { gymId: number; actorUserId: string; role: Extract<DirectoryReportResolverRole, 'creator' | 'admin'> },
 ): Promise<void> {
+  invalidateGymAndWallDirectories(executor);
   const resolution = { resolvedBy: input.actorUserId, role: input.role };
   await resolveWaitingReports(
     executor,
@@ -336,12 +339,13 @@ export async function onGymDeleted(
 export async function onBoardDeleted(
   executor: DirectoryExecutor,
   input: {
-    board: { id: number; uuid: string; ownerId: string; gymId: number | null };
+    board: { id: number; uuid: string; ownerId: string; gymId: number | null; boardType: string };
     actorUserId: string;
     actorRole: BoardModerationActorRole;
   },
 ): Promise<void> {
   const { board, actorUserId, actorRole } = input;
+  invalidateBoardDirectories(executor, board);
   afterCommit(executor, () =>
     captureBackendEvent('Board Deleted', { properties: { by: analyticsActorFor(actorRole) } }),
   );
@@ -395,6 +399,9 @@ export async function onBoardModerationEvent(
   const board = boards.get(event.boardId);
   if (!board) {
     return;
+  }
+  if (event.action === 'removed_from_gym' || event.action === 'relinked') {
+    invalidateBoardDirectories(executor, board, true);
   }
   const actorUserId = event.actorUserId ?? null;
   const isStaff = event.actorRole !== 'board_owner';

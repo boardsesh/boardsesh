@@ -38,6 +38,22 @@ describe('marketing deployment warm-up', () => {
     }
   });
 
+  it('only warms changed static URLs, accepting browser no-store when the edge cached HTML', async () => {
+    const fetchImpl = vi.fn(async (url: string | URL | Request) =>
+      requestUrl(url).endsWith('/api/health')
+        ? Response.json({ release: RELEASE })
+        : new Response(DOCUMENT, {
+            headers: { 'content-type': 'text/html', 'cache-control': 'private, no-store', 'cf-cache-status': 'HIT' },
+          }),
+    );
+    await warmMarketingPages(RELEASE, fetchImpl, ['marketing-en-US-apps-kilter', 'marketing-fr-about']);
+    expect(fetchImpl.mock.calls.map(([url]) => new URL(requestUrl(url)).pathname)).toEqual([
+      '/api/health',
+      '/apps/kilter',
+      '/apps/kilter',
+    ]);
+  });
+
   it('reports stale cached documents as skipped even when origin health is current', async () => {
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const fetchImpl = vi.fn(async (url: string | URL | Request) =>

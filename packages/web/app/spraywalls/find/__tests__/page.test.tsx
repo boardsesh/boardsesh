@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
 
+const approveMarketingDirectory = vi.hoisted(() => vi.fn());
+vi.mock('@/app/lib/marketing-document-cache.server', () => ({ approveMarketingDirectory }));
 const { fetchDirectory, locale } = vi.hoisted(() => ({ fetchDirectory: vi.fn(), locale: { current: 'en-US' } }));
 vi.mock('../directory-data', () => ({ fetchSprayDirectory: fetchDirectory }));
 vi.mock('server-only', () => ({}));
@@ -55,6 +57,7 @@ const wall = {
 };
 
 beforeEach(() => {
+  approveMarketingDirectory.mockClear();
   locale.current = 'en-US';
   fetchDirectory
     .mockReset()
@@ -62,6 +65,15 @@ beforeEach(() => {
 });
 
 describe('spray wall directory SSR', () => {
+  it('admits only successful unfiltered public results', async () => {
+    await Page({ searchParams: Promise.resolve({ q: 'Somewhere' }) });
+    fetchDirectory.mockResolvedValueOnce({ ok: false });
+    await Page({ searchParams: Promise.resolve({}) });
+    expect(approveMarketingDirectory).not.toHaveBeenCalled();
+    await Page({ searchParams: Promise.resolve({}) });
+    expect(approveMarketingDirectory).toHaveBeenCalledWith('/spraywalls/find');
+  });
+
   it('renders useful text, wall links and pagination before hydration', async () => {
     const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ angle: '40' }) }));
     const container = document.createElement('div');

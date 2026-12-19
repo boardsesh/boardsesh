@@ -121,7 +121,7 @@ export function approvedClimbTags(request: IncomingMessage): string | undefined 
 
 function isAnonymousDocument(request: IncomingMessage): boolean {
   // Next can remove Flight headers before middleware. Check the wire headers.
-  const excludedHeaders = ['authorization', 'next-url', 'x-nextjs-data', ...MARKETING_ROUTER_HEADERS];
+  const excludedHeaders = ['authorization', ...MARKETING_ROUTER_HEADERS];
   for (let index = 0; index < request.rawHeaders.length; index += 2) {
     const name = request.rawHeaders[index].toLowerCase();
     if (excludedHeaders.includes(name)) {
