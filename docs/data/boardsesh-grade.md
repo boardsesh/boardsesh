@@ -1074,3 +1074,26 @@ vp run db:refresh-moonboard-wide-angle-estimates -- --publish
   fields the server does, and the play-drawer grade section + by-angle chart
   read the `boardseshGrade`/`boardseshGradesForAngles` ops local-first from it,
   so the grade works with no network.
+
+## Keeping the published estimate independent during #8719
+
+Deploy the publication guard to the batch worker and the CLI before starting
+the opinion migration. The new opinion writers stay off while the schema and
+importers roll out. Set `BOARDSESH_CLIMB_OPINIONS=write` on the writers to
+collect opinions, then run the backfill before enabling `read` on all services.
+The read setting also keeps writes enabled. Unset means the old paths.
+
+The first applied backfill records the cutover in `board_shared_syncs` under
+`boardsesh / __local_climb_opinion_baseline__`. The existing rows in
+`board_climb_grades` retain their predictions, model and coefficient versions,
+and computation dates. Publication takes the same transaction lock as the
+cutover and checks again before writing. An overlapping old refresh either
+finishes before the cutover or publishes nothing. Dry runs and validation
+remain available. Roll back reads to `write` without removing the marker.
+
+This deliberately holds the last validated estimates, including their
+confidence levels. New climbs can still use community grades. Do not resume
+the old publisher on changed inputs. Compare the frozen baseline with both
+attempt weights on independent later observations before enabling a versioned
+replacement. Spray wall votes and the separate MoonBoard projection producers
+are independent of this publisher.
