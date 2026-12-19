@@ -3,6 +3,8 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { v5 as uuidv5 } from 'uuid';
 import { classifyMoonBoardLogRow } from '@boardsesh/shared-schema/moonboard-import';
 import { boardseshTicks } from '../schema/app/ascents.js';
+import { syncImportedTickOpinions } from '../queries/climb-opinions/import-ticks.js';
+import { climbOpinionWritesEnabled } from '../queries/climb-opinion-rollout.js';
 import { lockUserTicksForImport } from '../queries/ticks/first-imported-tick.js';
 import { recomputeClimbStatsBulk } from '../queries/climb-stats/recompute.js';
 import { reconcileImportedTicks, type ReconcileScope } from '../queries/sessions/inferred/imported-ticks.js';
@@ -336,7 +338,8 @@ export async function applyMoonBoardLogbook(
             status: row.status,
             attemptCount: row.attemptCount,
             difficulty: row.difficulty,
-            quality: row.quality,
+            // After cutover preserve a rated attempt's historical stars too.
+            quality: row.quality ?? (climbOpinionWritesEnabled() ? (attemptRatings.get(row.entryId) ?? null) : null),
             comment: withVariantNote(row.comment, variant?.note),
             isBenchmark: row.isBenchmark,
             climbedAt: row.climbedAt,
@@ -370,6 +373,13 @@ export async function applyMoonBoardLogbook(
       );
       notes.attempt_rating_kept_separately = kept.written;
       notes.attempt_rating_already_rated = kept.alreadyRated;
+      await syncImportedTickOpinions(
+        db,
+        userId,
+        'moonboard',
+        'moonboard_import',
+        plan.filter(({ match }) => match.action === 'insert').map(({ tickUuid }) => tickUuid),
+      );
       // Acquire the statistics row locks before writing list timestamps. Reuse
       // the recompute's guarded seed for missing alias rows and the worker's
       // existing grants. This extra pass is needed only when importing lists.

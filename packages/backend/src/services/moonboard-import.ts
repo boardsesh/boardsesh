@@ -1,9 +1,17 @@
 import { sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { v5 as uuidv5 } from 'uuid';
-import { MOONBOARD_GRADES, MOONBOARD_LAYOUTS } from '@boardsesh/board-config';
+import { moonBoardGradeToDifficultyId, moonBoardLayoutIdForSetup } from './moonboard-export-scale';
+export { moonBoardGradeToDifficultyId, moonBoardLayoutIdForSetup };
 import { boardseshTicks } from '@boardsesh/db/schema';
-import { recomputeClimbStatsBulk, rowsOf, type ClimbStatsKey } from '@boardsesh/db/queries';
+import {
+  acquireUserTickMutationLock,
+  climbOpinionWritesEnabled,
+  syncImportedTickOpinions,
+  recomputeClimbStatsBulk,
+  rowsOf,
+  type ClimbStatsKey,
+} from '@boardsesh/db/queries';
 import { reconcileCommittedImportedTicks } from '@boardsesh/db/queries/sessions/inferred';
 import {
   DEFAULT_MOONBOARD_IMPORT_ANGLE,
@@ -109,42 +117,8 @@ type PendingInsertRow = {
 };
 
 const MOONBOARD_CLIMB_UUID_NAMESPACE = '6ba7b810-9dad-11d1-80b4-00c04fd430c8';
-// Moon only exports logs from its 25° and 40° boards.
 const MOONBOARD_IMPORT_ANGLES = new Set([25, 40]);
 const INSERT_BATCH_SIZE = 100;
-const GRADE_TO_DIFFICULTY_ID = new Map<string, number>(
-  MOONBOARD_GRADES.flatMap((grade) => [
-    [grade.value.toUpperCase(), grade.difficultyId],
-    [grade.label.split('/')[0].toUpperCase(), grade.difficultyId],
-  ]),
-);
-
-// Grades the MoonBoard picker no longer offers but an older export can still
-// carry; keep them importable on the shared ids the catalog importer uses.
-GRADE_TO_DIFFICULTY_ID.set('5A', 13);
-GRADE_TO_DIFFICULTY_ID.set('5B', 14);
-GRADE_TO_DIFFICULTY_ID.set('5C', 15);
-// Moon's 25° 2024 problems export their easiest grade as a bare "5"; the
-// catalogue stores those climbs at the same difficulty as 5+.
-GRADE_TO_DIFFICULTY_ID.set('5', 13);
-
-export function moonBoardGradeToDifficultyId(grade: string): number | undefined {
-  return GRADE_TO_DIFFICULTY_ID.get(grade.trim().toUpperCase());
-}
-
-function normalizeLayoutName(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]/g, '');
-}
-
-const LAYOUT_ID_BY_SETUP_NAME = new Map<string, number>(
-  Object.values(MOONBOARD_LAYOUTS).map((layout) => [normalizeLayoutName(layout.name), layout.id]),
-);
-
-/** Maps Moon's "Setup" column ("MoonBoard 2016", "MoonBoard Masters 2017") to our layout id. */
-export function moonBoardLayoutIdForSetup(setup: string): number | undefined {
-  return LAYOUT_ID_BY_SETUP_NAME.get(normalizeLayoutName(setup));
-}
-
 // Applied to both the export's names and the catalogue's, so case, padding and
 // curly-vs-straight apostrophes don't stop a match.
 function normalizeProblemName(name: string): string {
@@ -187,8 +161,7 @@ function parseMoonBoardDate(date: string): string | null {
 }
 
 function importTickUuid(userId: string, row: ResolvedMoonBoardLogRow): string {
-  // Id-based 40° rows keep the key earlier imports used, so re-importing an old
-  // export stays a no-op.
+  // Keep the original key for 40° rows.
   const climbIdentity = row.row.problemId ?? row.climbUuid;
   const keyParts: (string | number)[] = [
     'moonboard-import',
@@ -282,10 +255,6 @@ function nameLookupKey(name: string, layoutId: number | null, angle: number): st
 const WINDOWS_1252_EXTRA_CHARACTERS = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
 const LOST_CHARACTER_PATTERN = `(\\?|[^\u0001-\u007F\u00A0-\u00FF${WINDOWS_1252_EXTRA_CHARACTERS}])`;
 
-/**
- * Anchored Postgres regex for a name with "?" placeholders, or null when it has
- * none. Every other character must match literally.
- */
 export function lossyNamePattern(normalizedName: string): string | null {
   if (!normalizedName.includes('?')) {
     return null;
@@ -346,10 +315,6 @@ async function queryNameCandidates(
   return rowsOf<MoonBoardNameMatchRow>(matchResult);
 }
 
-/**
- * Loads every catalogue climb that shares a row's name, at the row's angle and
- * within its layout when the export names one.
- */
 async function findNameCandidates(
   db: DrizzleDb,
   lookups: MoonBoardNameLookup[],
@@ -568,7 +533,7 @@ export async function importMoonBoardExportData(
       attemptCount: classifiedRow.attemptCount,
       difficulty,
       climbUuid,
-      quality: classifiedRow.status === 'attempt' ? null : row.rating,
+      quality: classifiedRow.status === 'attempt' && !climbOpinionWritesEnabled() ? null : row.rating,
     });
   }
 
@@ -625,16 +590,32 @@ export async function importMoonBoardExportData(
       continue;
     }
 
-    const insertedRows = await db
-      .insert(boardseshTicks)
-      .values(rowsToInsert.map((pendingRow) => pendingRow.insert))
-      .onConflictDoNothing()
-      .returning({
-        uuid: boardseshTicks.uuid,
-        climbUuid: boardseshTicks.climbUuid,
-        angle: boardseshTicks.angle,
-        status: boardseshTicks.status,
-      });
+    const insert = (tx: DrizzleDb) =>
+      tx
+        .insert(boardseshTicks)
+        .values(rowsToInsert.map((pendingRow) => pendingRow.insert))
+        .onConflictDoNothing()
+        .returning({
+          uuid: boardseshTicks.uuid,
+          climbUuid: boardseshTicks.climbUuid,
+          angle: boardseshTicks.angle,
+          status: boardseshTicks.status,
+        });
+
+    const insertedRows = climbOpinionWritesEnabled()
+      ? await db.transaction(async (tx) => {
+          await acquireUserTickMutationLock(tx, userId);
+          const inserted = await insert(tx);
+          await syncImportedTickOpinions(
+            tx,
+            userId,
+            'moonboard',
+            'moonboard_csv',
+            inserted.map((tick) => tick.uuid),
+          );
+          return inserted;
+        })
+      : await insert(db);
 
     const uncountedInsertedIds = new Set(insertedRows.map((insertedRow) => insertedRow.uuid));
 
@@ -647,7 +628,7 @@ export async function importMoonBoardExportData(
       uncountedInsertedIds.delete(pendingRow.insert.uuid);
       insertedClimbedAts.push(pendingRow.insert.climbedAt);
       countImportedResult(result, pendingRow.source);
-      if (pendingRow.source.status !== 'attempt') {
+      if (pendingRow.source.status !== 'attempt' || climbOpinionWritesEnabled()) {
         recomputeKeys.set(`${pendingRow.source.climbUuid}:${pendingRow.source.angle}`, {
           boardType: 'moonboard',
           climbUuid: pendingRow.source.climbUuid,
