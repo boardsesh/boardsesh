@@ -20,7 +20,11 @@ vi.mock('@/app/lib/i18n/server', () => ({
   }),
 }));
 vi.mock('@/app/components/i18n/locale-link', () => ({
-  default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
+  default: ({ href, rel, children, prefetch }: React.ComponentProps<'a'> & { prefetch?: boolean }) => (
+    <a href={href} rel={rel} data-prefetch={prefetch}>
+      {children}
+    </a>
+  ),
 }));
 
 const BOARD: BoardRouteIdentity = { board_name: 'kilter', layout_id: 1, size_id: 10, set_ids: [1, 20] };
@@ -101,6 +105,7 @@ describe('AngleTable', () => {
 
   it('links every other angle on the config-tuple tree with a real href', async () => {
     const html = await renderTable();
+    expect(html).not.toContain('rel="nofollow"');
     expect(html).toContain(`href="${buildCanonicalClimbViewUrl(BOARD, 25, 'CLIMB123', 'Test Climb')}"`);
     expect(html).toContain(`href="${buildCanonicalClimbViewUrl(BOARD, 50, 'CLIMB123', 'Test Climb')}"`);
     expect(html).not.toContain(`href="${buildCanonicalClimbViewUrl(BOARD, 40, 'CLIMB123', 'Test Climb')}"`);
@@ -110,6 +115,14 @@ describe('AngleTable', () => {
     const html = await renderTable({ boardSlug: 'northside kilter' });
     expect(html).toContain(`href="${constructBoardSlugViewUrl('northside%20kilter', 25, 'CLIMB123', 'Test Climb')}"`);
     expect(html).not.toContain('href="/kilter/');
+    expect(html.match(/rel="nofollow"/g)).toHaveLength(2);
+    expect(html.match(/data-prefetch="false"/g)).toHaveLength(2);
+  });
+
+  it('keeps the physical board links crawlable when they are the only spray climb URLs', async () => {
+    const html = await renderTable({ boardSlug: 'spray-wall', boardDetails: { ...BOARD, board_name: 'spray' } });
+    expect(html).toContain('href="/b/spray-wall/25/view/');
+    expect(html).not.toContain('rel="nofollow"');
   });
 
   it('marks the current angle as this page and never links it', async () => {

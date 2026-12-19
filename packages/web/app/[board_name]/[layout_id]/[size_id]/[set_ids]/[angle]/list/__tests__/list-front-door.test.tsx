@@ -83,8 +83,17 @@ vi.mock('@/app/lib/i18n/server', () => ({
 // Every prop a caller hands the link reaches the anchor, so `aria-label` and
 // `aria-current` stay assertable.
 vi.mock('@/app/components/i18n/locale-link', () => ({
-  default: ({ href, children, ...anchorProps }: { href: string; children: React.ReactNode }) => (
-    <a href={href} {...anchorProps}>
+  default: ({
+    href,
+    children,
+    prefetch,
+    ...anchorProps
+  }: {
+    href: string;
+    children: React.ReactNode;
+    prefetch?: boolean;
+  }) => (
+    <a href={href} data-prefetch={prefetch} {...anchorProps}>
       {children}
     </a>
   ),
@@ -298,6 +307,8 @@ describe('front door stage: the first climb as the hero', () => {
 
     expect(caption?.textContent).toContain('list.frontDoor.stage.caption');
     expect(link?.textContent).toBe('leistenliebe');
+    expect(link?.getAttribute('rel')).toBeNull();
+    expect(link?.getAttribute('data-prefetch')).toBeNull();
     expect(link?.getAttribute('href')).toBe(
       buildCanonicalClimbViewUrl(boardDetails, 40, FIRST_CLIMB.uuid, 'leistenliebe'),
     );
@@ -312,7 +323,10 @@ describe('front door stage: the first climb as the hero', () => {
   it('keeps the /b board in the caption link on the slug tree', async () => {
     const page = parseHtml(await renderList({ climbs: [FIRST_CLIMB], tree: 'slug' }));
 
-    expect(page.querySelector('[data-testid="list-stage-caption"] a')?.getAttribute('href')).toBe(
+    const link = page.querySelector('[data-testid="list-stage-caption"] a');
+    expect(link?.getAttribute('rel')).toBe('nofollow');
+    expect(link?.getAttribute('data-prefetch')).toBe('false');
+    expect(link?.getAttribute('href')).toBe(
       constructBoardSlugViewUrl('my-garage-board', 40, FIRST_CLIMB.uuid, 'leistenliebe'),
     );
   });

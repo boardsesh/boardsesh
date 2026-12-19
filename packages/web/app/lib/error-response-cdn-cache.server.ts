@@ -1,3 +1,4 @@
+import { approvedClimbTags, CLIMB_EDGE_TTL, installClimbDocumentContext } from './climb-document-cache.server';
 // Server code (node:http), but without `import 'server-only'`: `instrumentation.ts`
 // installs this at boot, outside the React server layer that package needs.
 import {
@@ -195,7 +196,7 @@ function isHeadersArgument(argument: unknown): argument is HeadersArgument {
 }
 
 /**
- * Wraps `writeHead` so climb documents always remain private/no-store, and a
+ * Wraps `writeHead` so climb documents default to private/no-store, and a
  * 4xx or 5xx never leaves this process carrying a shared-cache TTL.
  *
  * Why here and not in the middleware: the middleware stamps
@@ -235,6 +236,7 @@ function isHeadersArgument(argument: unknown): argument is HeadersArgument {
 export function installErrorResponseCdnCacheGuard(
   responseClass: { prototype: ServerResponse } = ServerResponse,
 ): boolean {
+  installClimbDocumentContext();
   const { prototype } = responseClass;
   if (Object.prototype.hasOwnProperty.call(prototype, GUARD_INSTALLED)) {
     return false;
@@ -250,12 +252,32 @@ export function installErrorResponseCdnCacheGuard(
     } catch {
       // Malformed requests still pass through the ordinary error guard below.
     }
+    const headerArguments = rest.filter(isHeadersArgument);
+    const hasSetCookie =
+      this.hasHeader('set-cookie') || headerArguments.some((headers) => headerArgumentContains(headers, 'set-cookie'));
+    const isHtml =
+      finalHeader(this, headerArguments, 'content-type').split(';')[0].trim().toLowerCase() === 'text/html';
     if (pathname && isClimbViewRequest(pathname)) {
       // Enforce the policy at the actual write, even if a renderer or a later
       // object/flat-array writeHead argument replaced middleware's headers.
       this.setHeader('Cache-Control', 'private, no-store');
       for (const headerName of SHARED_CACHE_HEADERS) {
         this.setHeader(headerName, 'no-store');
+      }
+      // Only Cloudflare receives the long TTL. The browser and other shared
+      // caches cannot participate in our tag invalidation protocol.
+      const safeDocument =
+        statusCode === 200 &&
+        !hasSetCookie &&
+        isHtml &&
+        !headerArguments.length &&
+        !this.hasHeader('location') &&
+        !this.hasHeader('x-middleware-rewrite');
+      const tags = safeDocument ? approvedClimbTags(this.req) : undefined;
+      if (tags) {
+        this.setHeader('Cloudflare-CDN-Cache-Control', CLIMB_EDGE_TTL);
+        this.setHeader('Cache-Tag', tags);
+        return Reflect.apply(originalWriteHead, this, [statusCode, ...rest]) as ServerResponse;
       }
       const privateRest = rest.map((argument) =>
         isHeadersArgument(argument)
@@ -264,7 +286,6 @@ export function installErrorResponseCdnCacheGuard(
       );
       return Reflect.apply(originalWriteHead, this, [statusCode, ...privateRest]) as ServerResponse;
     }
-    const headerArguments = rest.filter(isHeadersArgument);
     const isMarketing =
       this.getHeader('cache-control') === MARKETING_CACHE_CONTROL ||
       this.getHeader('cdn-cache-control') === MARKETING_CDN_CACHE_CONTROL ||
@@ -273,10 +294,6 @@ export function installErrorResponseCdnCacheGuard(
           headerArgumentContains(headers, 'cache-control', MARKETING_CACHE_CONTROL) ||
           headerArgumentContains(headers, 'cdn-cache-control', MARKETING_CDN_CACHE_CONTROL),
       );
-    const hasSetCookie =
-      this.hasHeader('set-cookie') || headerArguments.some((headers) => headerArgumentContains(headers, 'set-cookie'));
-    const isHtml =
-      finalHeader(this, headerArguments, 'content-type').split(';')[0].trim().toLowerCase() === 'text/html';
     const unsafeMarketingResponse =
       isMarketing &&
       (statusCode < 200 || statusCode >= 300 || hasSetCookie || !isHtml || !isMarketingDocumentRequest(this));

@@ -7,6 +7,7 @@ import Button from '@mui/material/Button';
 import MuiLink from '@mui/material/Link';
 import Typography from '@mui/material/Typography';
 import { visuallyHidden } from '@mui/utils';
+import { climbLinkProps } from '@/app/components/climb-front-door/climb-link-props';
 import LocaleLink from '@/app/components/i18n/locale-link';
 import BoardAppGuideLink from '@/app/components/marketing/board-app-guide-link';
 import StaticClimbList from '@/app/components/climb-list/static-climb-list';
@@ -426,7 +427,12 @@ function FirstClimbCaption({
         {fillNodeSlot(
           captionTemplate,
           CAPTION_CLIMB_SLOT,
-          <MuiLink component={LocaleLink} href={href} sx={captionLinkSx}>
+          <MuiLink
+            component={LocaleLink}
+            href={href}
+            {...climbLinkProps(boardDetails.board_name, boardSlug)}
+            sx={captionLinkSx}
+          >
             {climb.name?.trim() || unnamedLabel}
           </MuiLink>,
         )}

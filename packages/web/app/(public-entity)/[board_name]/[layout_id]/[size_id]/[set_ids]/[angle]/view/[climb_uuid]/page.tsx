@@ -1,3 +1,4 @@
+import { prepareClimbDocument } from '@/app/lib/climb-document-cache.server';
 import { withClimbStage } from '@/app/lib/observability/climb-performance';
 import { climbBoardForSearch, climbGradeForSearch } from '@/app/lib/seo/climb-display';
 import { buildClimbSearchDescription } from '@/app/lib/seo/search-description';
@@ -284,6 +285,8 @@ export default async function ClimbViewPage(props: { params: Promise<BoardRouteP
         catalogAngle: currentClimb.catalogAngle,
         angleStats,
       });
+
+      await prepareClimbDocument(handoffPath, parsedParams.board_name, currentClimb.uuid, relatedContent);
 
       return (
         <>
