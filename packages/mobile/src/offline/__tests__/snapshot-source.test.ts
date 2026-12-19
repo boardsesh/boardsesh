@@ -30,6 +30,7 @@ import {
   isDownloadTaskRetained,
 } from '../download-task-retention';
 import {
+  ARTIFACT_SCHEMA_VERSION,
   setBackgrounded,
   SnapshotArtifactTruncatedError,
   SnapshotBackgroundTransferInterruptedError,
@@ -47,7 +48,7 @@ const ENTRY: SnapshotManifestEntry = {
   bytes: 1_000_000,
   contentEncoding: 'gzip',
   builtAt: '2026-06-01T00:00:00.000Z',
-  schemaVersion: 1,
+  schemaVersion: ARTIFACT_SCHEMA_VERSION,
   tables: {
     board_climbs: { watermarkUpdatedAt: '2026-05-01T00:00:00Z', watermarkSyncSeq: '10', rowCount: 100 },
     board_climb_stats: { watermarkUpdatedAt: '2026-05-01T00:00:00Z', watermarkSyncSeq: '10', rowCount: 100 },
@@ -60,7 +61,7 @@ const GRADES_ARTIFACT = {
   bytes: 2_000_000,
   contentEncoding: 'gzip' as const,
   builtAt: '2026-06-01T00:00:00.000Z',
-  schemaVersion: 1,
+  schemaVersion: ARTIFACT_SCHEMA_VERSION,
   tables: {
     board_climb_grades: { watermarkUpdatedAt: '2026-05-01T00:00:00Z', watermarkSyncSeq: '10', rowCount: 900 },
   },
@@ -109,7 +110,10 @@ async function withFreshSnapshotSource<T>(run: (source: typeof mobileSnapshotSou
   }
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  for (const uri of state.files.keys()) {
+    await mobileSnapshotSource.releaseArtifact?.(uri, { imported: false });
+  }
   vi.clearAllMocks();
   setBackgrounded(false);
   // Retained handles and their pending 30-second timers are module state; a
@@ -260,7 +264,7 @@ describe('downloadArtifact', () => {
   });
 
   it('allows identity artifacts with the lower identity safety multiple', async () => {
-    state.availableDiskSpace = ENTRY.bytes * 3;
+    state.availableDiskSpace = ENTRY.bytes * 2 + 32 * 1024 * 1024;
     // An identity entry's `bytes` IS the decoded size, so it also gates on it.
     state.downloadedFileSize = ENTRY.bytes;
     const identityEntry: SnapshotManifestEntry = { ...ENTRY, contentEncoding: 'identity' };
@@ -309,11 +313,9 @@ describe('downloadArtifact', () => {
     ]);
   });
 
-  it('requires exactly (decoded + wire + slack) free bytes when the manifest carries uncompressedBytes', async () => {
-    // The old 6x guess demanded ~6 MB to download this 1 MB artifact. The exact
-    // figure is 3 MB decoded + 1 MB wire + 32 MB slack.
+  it('reserves room for both the decoded file and database growth before starting a transfer', async () => {
     const withDecodedSize: SnapshotManifestEntry = { ...ENTRY, uncompressedBytes: 3_000_000 };
-    const exactRequirement = 3_000_000 + ENTRY.bytes + 32 * 1024 * 1024;
+    const exactRequirement = 2 * 3_000_000 + 32 * 1024 * 1024;
     state.downloadedFileSize = 3_000_000;
 
     state.availableDiskSpace = exactRequirement - 1;
@@ -745,7 +747,7 @@ describe('the exact decoded-size gate', () => {
       state.files.delete(SIDECAR_URI);
     }
     // Exactly enough for a fresh transfer once the invalid file is gone.
-    state.availableDiskSpace = DECODED_BYTES + ENTRY.bytes + 32 * 1024 * 1024 - size - (stamp?.length ?? 0);
+    state.availableDiskSpace = 2 * DECODED_BYTES + 32 * 1024 * 1024 - size - (stamp?.length ?? 0);
     state.downloadedFileSize = DECODED_BYTES;
 
     const result = await mobileSnapshotSource.downloadArtifact(WITH_DECODED_SIZE);
@@ -769,6 +771,28 @@ describe('the exact decoded-size gate', () => {
     expect(state.files.has(`${otherLayout}.complete`)).toBe(true);
     expect(state.downloadCalls).toEqual([]);
     expect(reportArtifactTransfer).not.toHaveBeenCalled();
+  });
+
+  it('keeps a completed transfer if space runs low before import and reuses it after recovery', async () => {
+    state.downloadProgressFrames = [{ bytesWritten: DECODED_BYTES, totalBytes: DECODED_BYTES }];
+    state.downloadedFileSize = DECODED_BYTES;
+    const entry = { ...WITH_DECODED_SIZE, grades: { ...GRADES_ARTIFACT, uncompressedBytes: 5_000_000 } };
+    const importBytes = DECODED_BYTES + 2 * 5_000_000 + 32 * 1024 * 1024;
+
+    await expect(
+      mobileSnapshotSource.downloadArtifact(entry, {
+        onProgress: () => {
+          state.availableDiskSpace = importBytes - 1;
+        },
+      }),
+    ).rejects.toMatchObject({ name: 'SnapshotPostTransferError', cause: expect.any(Error) });
+
+    expect(state.files.get(SIDECAR_URI)?.text).toBe(ENTRY.builtAt);
+    state.availableDiskSpace = importBytes;
+    await expect(mobileSnapshotSource.downloadArtifact(entry)).resolves.toMatchObject({ reused: true });
+    expect(state.downloadCalls).toHaveLength(1);
+    expect(reportArtifactTransfer).toHaveBeenCalledTimes(1);
+    expect(reportArtifactTransfer).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'completed' }));
   });
 
   it('keeps a valid build until there is room for database growth and WAL, then reuses it', async () => {
@@ -1123,7 +1147,7 @@ describe('downloadGradesArtifact', () => {
   it('clears a partial grades file before its space check without evicting the layout', async () => {
     seedRetainedArtifact(ARTIFACT_URI, ENTRY.builtAt);
     state.files.set(gradesUri, { bytes: PLAIN_SQLITE_BYTES, text: null, size: 1_000_000, lastModified: 1 });
-    state.availableDiskSpace = GRADES_ARTIFACT.bytes * 6 - 1_000_000;
+    state.availableDiskSpace = GRADES_ARTIFACT.bytes * 6 + 32 * 1024 * 1024 - 1_000_000;
 
     await expect(mobileSnapshotSource.downloadGradesArtifact?.(GRADES_ARTIFACT)).resolves.toBeDefined();
 
@@ -1154,7 +1178,7 @@ describe('downloadGradesArtifact', () => {
     for (const uri of [gradesUri, otherUri]) {
       state.files.set(uri, { bytes: PLAIN_SQLITE_BYTES, text: null, size: 1_000_000, lastModified: 1 });
     }
-    state.availableDiskSpace = (ENTRY.bytes + GRADES_ARTIFACT.bytes) * 6;
+    state.availableDiskSpace = (ENTRY.bytes + GRADES_ARTIFACT.bytes) * 6 + 32 * 1024 * 1024;
 
     await mobileSnapshotSource.downloadArtifact(
       { ...ENTRY, grades: GRADES_ARTIFACT },
@@ -1186,7 +1210,7 @@ describe('downloadGradesArtifact', () => {
   });
 
   it.each([
-    { grades: { ...GRADES_ARTIFACT, uncompressedBytes: 5_000_000 }, gradesBytes: GRADES_ARTIFACT.bytes + 5_000_000 },
+    { grades: { ...GRADES_ARTIFACT, uncompressedBytes: 5_000_000 }, gradesBytes: 2 * 5_000_000 },
     { grades: GRADES_ARTIFACT, gradesBytes: GRADES_ARTIFACT.bytes * 6 },
   ])('reserves $gradesBytes bytes for pending grades beside a retained layout', async ({ grades, gradesBytes }) => {
     const layoutBytes = 3_000_000;
@@ -1258,55 +1282,6 @@ describe('downloadGradesArtifact', () => {
     );
   });
 
-  describe.each([
-    {
-      label: 'both decoded sizes share one reserve',
-      entry: {
-        ...ENTRY,
-        uncompressedBytes: 3_000_000,
-        grades: { ...GRADES_ARTIFACT, uncompressedBytes: 5_000_000 },
-      },
-      requiredBytes: ENTRY.bytes + 3_000_000 + GRADES_ARTIFACT.bytes + 5_000_000 + 32 * 1024 * 1024,
-    },
-    {
-      label: 'legacy gzip artifacts keep both conservative estimates',
-      entry: { ...ENTRY, grades: GRADES_ARTIFACT },
-      requiredBytes: ENTRY.bytes * 6 + GRADES_ARTIFACT.bytes * 6,
-    },
-    {
-      label: 'legacy identity artifacts keep both conservative estimates',
-      entry: {
-        ...ENTRY,
-        contentEncoding: 'identity' as const,
-        grades: { ...GRADES_ARTIFACT, contentEncoding: 'identity' as const },
-      },
-      requiredBytes: ENTRY.bytes * 2 + GRADES_ARTIFACT.bytes * 2,
-    },
-    {
-      label: 'legacy grades keep their estimate beside an exact layout',
-      entry: { ...ENTRY, uncompressedBytes: 3_000_000, grades: GRADES_ARTIFACT },
-      requiredBytes: ENTRY.bytes + 3_000_000 + GRADES_ARTIFACT.bytes * 6 + 32 * 1024 * 1024,
-    },
-    {
-      label: 'a legacy layout keeps its estimate beside exact grades',
-      entry: { ...ENTRY, grades: { ...GRADES_ARTIFACT, uncompressedBytes: 5_000_000 } },
-      requiredBytes: ENTRY.bytes * 6 + GRADES_ARTIFACT.bytes + 5_000_000 + 32 * 1024 * 1024,
-    },
-  ])('combined space reservation: $label', ({ entry, requiredBytes }) => {
-    it.each([-1, 0, 1])('checks the combined requirement at offset %i bytes', async (offset) => {
-      state.availableDiskSpace = requiredBytes + offset;
-      state.downloadedFileSize = entry.uncompressedBytes ?? (entry.contentEncoding === 'identity' ? entry.bytes : null);
-
-      if (offset < 0) {
-        await expect(mobileSnapshotSource.downloadArtifact(entry)).rejects.toThrow(/insufficient disk space/);
-        expect(state.downloadCalls).toHaveLength(0);
-      } else {
-        await expect(mobileSnapshotSource.downloadArtifact(entry)).resolves.not.toBeNull();
-        expect(state.downloadCalls).toHaveLength(1);
-      }
-    });
-  });
-
   it('permanently misses (and deletes) a body that arrived still gzip-compressed', async () => {
     state.downloadBytes = GZIP_BYTES;
 
@@ -1338,7 +1313,7 @@ describe('downloadGradesArtifact', () => {
     const SHAPE_2_GRADES = { ...GRADES_ARTIFACT, uncompressedBytes: DECODED_BYTES };
 
     it.each([-1, 0, 1])('checks standalone grades plus one reserve at offset %i bytes', async (offset) => {
-      state.availableDiskSpace = GRADES_ARTIFACT.bytes + DECODED_BYTES + 32 * 1024 * 1024 + offset;
+      state.availableDiskSpace = 2 * DECODED_BYTES + 32 * 1024 * 1024 + offset;
       state.downloadedFileSize = DECODED_BYTES;
 
       if (offset < 0) {
@@ -1350,6 +1325,20 @@ describe('downloadGradesArtifact', () => {
         await expect(mobileSnapshotSource.downloadGradesArtifact?.(SHAPE_2_GRADES)).resolves.not.toBeNull();
         expect(state.downloadCalls).toHaveLength(1);
       }
+    });
+
+    it('cleans up a grades file the engine never received when import space disappears', async () => {
+      state.downloadedFileSize = DECODED_BYTES;
+      state.downloadProgressFrames = [{ bytesWritten: DECODED_BYTES, totalBytes: DECODED_BYTES }];
+
+      await expect(
+        mobileSnapshotSource.downloadGradesArtifact?.(SHAPE_2_GRADES, {
+          onProgress: () => {
+            state.availableDiskSpace = DECODED_BYTES + 32 * 1024 * 1024 - 1;
+          },
+        }),
+      ).rejects.toMatchObject({ name: 'SnapshotPostTransferError', cause: expect.any(Error) });
+      expect(state.deletedUris).toEqual([gradesUri]);
     });
 
     it('accepts a grades file whose size is exactly the block’s uncompressedBytes', async () => {

@@ -54,7 +54,7 @@ import {
 } from './snapshot-bootstrap';
 import { classifySnapshotBootstrapFailure, type SnapshotBootstrapFailureReason } from './bootstrap-failure-reason';
 import type { GradesDownloadRecord, LayoutDownloadRecord } from './snapshot-download-records';
-import { classifySnapshotTransferFailure } from './snapshot-transfer-failure';
+import { classifySnapshotTransferFailure, SnapshotPostTransferError } from './snapshot-transfer-failure';
 import { createDownloadFunnelGuard } from './download-funnel-guard';
 import {
   createScopeDownloadLifecycle,
@@ -2041,12 +2041,9 @@ async function runBootstrapPhase(params: {
     teardownReason: (scopeKey) => teardownVerdict(scopeKey)?.reason ?? null,
   });
 
-  // Wrapped ONCE here rather than at each of the eight report sites: every one of
-  // them already builds a payload with the cause in hand, so deriving `reason` and
-  // defaulting `aborted` centrally keeps them untouched and makes it impossible for
-  // a future arm to forget either field (issue #4314). The guard is settled from
-  // the same place for the same reason: a report site cannot forget to mark itself
-  // terminal if marking itself is not something it does.
+  // Settle the guard and derive telemetry once for all report sites (#4314).
+  // A source can reject a verified file before import, so the download stage
+  // alone cannot tell us whether the bytes arrived.
   const onSnapshotBootstrapError = rawSnapshotBootstrapError
     ? (report: BootstrapErrorInput): void => {
         funnelGuard.settle(report.scopeKey);
@@ -2057,6 +2054,7 @@ async function runBootstrapPhase(params: {
           transferCompleted:
             report.stage === 'import' ||
             report.stage === 'grades-import' ||
+            report.cause instanceof SnapshotPostTransferError ||
             report.cause instanceof SnapshotPermanentMissError,
         });
       }
