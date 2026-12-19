@@ -625,18 +625,8 @@ export const boardClimbIngestSkips = pgTable(
   }),
 );
 
-// Per-user-per-climb rating, separate from the per-tick quality/difficulty
-// pair on boardsesh_ticks. Kilter exposes ratings as their own first-class
-// resource (POST /api/climb-rating/) and we need a stable home for both
-// the pulled-down rows and the rows we push back, so this is its own
-// table rather than columns on boardsesh_ticks. The aurora-equivalent
-// path could adopt it later; for v1 only kilter-sync writes here.
-//
-// kilter_id and aurora_id are nullable surrogate keys with partial
-// unique indexes (WHERE … IS NOT NULL) — a single row can carry both
-// (e.g. a rating that originated in Aurora and then Kilter mirrored it
-// back), and Boardsesh-originated rows carry neither until a sync
-// adopts them.
+// One current pair of opinions per climber, climb and angle. Ticks retain
+// their historical values. The same row can carry both provider IDs.
 export const boardClimbRatings = pgTable(
   'board_climb_ratings',
   {
@@ -648,11 +638,16 @@ export const boardClimbRatings = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     rating: integer('rating'),
-    // Opaque Kilter `difficulty_grade_id` — no FK to a local grades
-    // table because that mapping is owned upstream and may add new
-    // grade IDs we haven't synced yet. Treat as a pass-through integer
-    // and resolve to a display string at read time via the existing
-    // grade-lookup tables.
+    difficulty: integer('difficulty'),
+    // A null opinion WITH a timestamp records an explicit withdrawal.
+    // Capture each source independently so editing stars cannot re-date a grade.
+    ratingUpdatedAt: timestamp('rating_updated_at', { withTimezone: true }),
+    ratingOrigin: text('rating_origin'),
+    difficultyUpdatedAt: timestamp('difficulty_updated_at', { withTimezone: true }),
+    difficultyOrigin: text('difficulty_origin'),
+    difficultyStatus: text('difficulty_status'),
+    difficultyBoardId: bigint('difficulty_board_id', { mode: 'number' }),
+    // Raw provider ID, including placeholders and unmapped future grades.
     difficultyGradeId: integer('difficulty_grade_id'),
     comment: text('comment').default(''),
     weight: doublePrecision('weight'),

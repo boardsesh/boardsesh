@@ -726,10 +726,7 @@ export const schemaSQL = `
     PRIMARY KEY ("board_type", "climb_uuid", "angle")
   );
 
-  -- Per-user, per-(board, climb, angle) star rating pulled from the climber's
-  -- own Kilter account. The tick resolvers LEFT JOIN this to fall back to the
-  -- synced rating when a tick's own quality is null. Mirrors board_climb_ratings
-  -- in packages/db/src/schema/boards/unified.ts.
+  -- Current independent stars and grade for each climber, climb and angle.
   CREATE TABLE IF NOT EXISTS "board_climb_ratings" (
     "id" bigserial PRIMARY KEY NOT NULL,
     "board_type" text NOT NULL,
@@ -737,6 +734,13 @@ export const schemaSQL = `
     "angle" integer NOT NULL,
     "user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
     "rating" integer,
+    "difficulty" integer,
+    "rating_updated_at" timestamptz,
+    "rating_origin" text,
+    "difficulty_updated_at" timestamptz,
+    "difficulty_origin" text,
+    "difficulty_status" text,
+    "difficulty_board_id" bigint,
     "difficulty_grade_id" integer,
     "comment" text DEFAULT '',
     "weight" double precision,
@@ -758,12 +762,7 @@ export const schemaSQL = `
   -- out of this test schema is what let a duplicate-key regression reach production and
   -- wedge the kilter user sync for 30+ days.
   CREATE UNIQUE INDEX IF NOT EXISTS "board_climb_ratings_kilter_id_unique" ON "board_climb_ratings" ("kilter_id") WHERE "kilter_id" IS NOT NULL;
-  -- aurora_id has the same structural hazard as kilter_id, but no writer today:
-  -- board_climb_ratings is written ONLY by kilter-sync's applyClimbRatings, and
-  -- nothing anywhere sets aurora_id. The column and index exist so an Aurora
-  -- rating can be adopted later. Whoever adds that writer needs the same
-  -- reconcile-before-upsert treatment kilter_id got — a single-target
-  -- ON CONFLICT on the natural key does NOT cover this index.
+  -- Writers assigning aurora_id must reconcile this second conflict target too.
   CREATE UNIQUE INDEX IF NOT EXISTS "board_climb_ratings_aurora_id_unique" ON "board_climb_ratings" ("aurora_id") WHERE "aurora_id" IS NOT NULL;
 
   -- Mirrors packages/db schema/boards/unified.ts boardClimbStatsHistory. The
