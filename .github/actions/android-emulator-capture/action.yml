@@ -242,7 +242,9 @@ runs:
         # a developer's machine. The iOS side pins the same thing per launch
         # with SIMCTL_CHILD_TZ; the local emulator gets it in
         # scripts/lib/android-emulator.ts.
-        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -timezone UTC
+        # Play boards lost the SwiftShader emulator at the first native draw.
+        # Use Mesa for Play only. Preserve the smoke gate's graphics configuration.
+        emulator-options: -no-window -gpu ${{ inputs.flow == 'app-store' && 'lavapipe' || 'swiftshader_indirect' }} -no-snapshot -noaudio -no-boot-anim -camera-back none -timezone UTC
         disable-animations: true
         script: bash "$GITHUB_WORKSPACE/scripts/ci-android-screenshot-capture.sh"
       env:

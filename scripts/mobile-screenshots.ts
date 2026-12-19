@@ -5143,13 +5143,11 @@ export function* visualStorySession(
               setDuoPose(device.udid, pass.inner ? 'open' : 'closed', hingeLog);
             }
             for (const capture of pass.captures) {
-              if (capture.nativeActivityBoard && !descriptor) {
-                throw new Error('Native Live Activity captures require iOS');
-              }
-              if (capture.nativeActivityBoard && !nativeBackend) {
-                nativeBackend = startScreenshotBackend({ ...options, fixtures: 'replay' });
-              }
               if (capture.nativeActivityBoard) {
+                if (!descriptor) {
+                  throw new Error('Native Live Activity captures require iOS');
+                }
+                nativeBackend ??= startScreenshotBackend({ ...options, fixtures: 'replay' });
                 // End the activity and stop its process before evicting pixels:
                 // endSession alone does not cancel native thumbnail tasks.
                 endNativeActivityCapture(device.udid, captureDir);
@@ -5192,7 +5190,8 @@ export function* visualStorySession(
                     const board = capture.nativeActivityBoard;
                     prepareNativeActivityCapture(device.udid, board, offset, captureDir, nativeBoundary);
                   } else {
-                    settleAfterStory(capture.storyId, METRO_LOG_PATH, offset, 0, LOG, nativeBoundary, nonce);
+                    const timeout = playStore ? 90 : undefined;
+                    settleAfterStory(capture.storyId, METRO_LOG_PATH, offset, 0, LOG, nativeBoundary, nonce, timeout);
                   }
                 },
               });

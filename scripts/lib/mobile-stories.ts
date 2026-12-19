@@ -164,6 +164,7 @@ export function settleAfterStory(
   logPrefix: string,
   additionalLogs: readonly CaptureLogBoundary[] = [],
   expectedShot?: number,
+  timeoutSeconds = STORY_READY_TIMEOUT_SECONDS,
 ): void {
   if (!existsSync(logPath)) {
     throw new Error(`${logPrefix} No Metro log at ${logPath}; cannot verify story ${id}. Pass --metro-log.`);
@@ -179,12 +180,12 @@ export function settleAfterStory(
       .endsWith(`[stories] ready ${event.storyId} shot=${expectedShot}`);
   };
   const line = additionalLogs.length
-    ? waitForCaptureLogLine(matches, boundaries, STORY_READY_TIMEOUT_SECONDS)
-    : waitForMetroLogLine(matches, offset, STORY_READY_TIMEOUT_SECONDS, logPath);
+    ? waitForCaptureLogLine(matches, boundaries, timeoutSeconds)
+    : waitForMetroLogLine(matches, offset, timeoutSeconds, logPath);
   const event = line === null ? null : findStoryLogEvent(line, id);
   if (event === null) {
     throw new StoryReadyTimeout(
-      `${logPrefix} Story ${id} did not report readiness within ${STORY_READY_TIMEOUT_SECONDS}s. ` +
+      `${logPrefix} Story ${id} did not report readiness within ${timeoutSeconds}s. ` +
         `Check required assets and the Metro log at ${logPath}.`,
     );
   }
