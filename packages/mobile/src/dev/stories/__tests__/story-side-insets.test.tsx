@@ -2,7 +2,7 @@
 import { render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
-const config = vi.hoisted(() => ({ left: 0, right: 0, variant: 'liquidGlass' }));
+const config = vi.hoisted(() => ({ left: 0, right: 0, variant: 'liquidGlass', os: 'ios' }));
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: config.left, right: config.right }),
 }));
@@ -10,6 +10,11 @@ vi.mock('react-native', async () => {
   const { createElement } = await import('react');
   const { flattenStyle } = await import('../../../../test/flatten-style');
   return {
+    Platform: {
+      get OS() {
+        return config.os;
+      },
+    },
     StyleSheet: { create: <T,>(styles: T) => styles },
     View: ({ children, style }: { children?: ReactNode; style?: unknown }) =>
       createElement('div', { 'data-style': JSON.stringify(flattenStyle(style)) }, children),
@@ -131,6 +136,7 @@ vi.mock('../../../components/session-screen/pre-session/PreSessionPresentation',
         <button onClick={() => scroll(150)}>At compact workout</button>
         <button onClick={() => scroll(202)}>After title collapse</button>
         <button onClick={() => scroll(300)}>At workout</button>
+        <button onClick={() => scroll(380)}>At Play workout</button>
       </div>
     );
   },
@@ -143,7 +149,7 @@ function styleOf(element: Element | null): Record<string, unknown> {
   expect(element).not.toBeNull();
   return JSON.parse(element?.getAttribute('data-style') ?? '{}') as Record<string, unknown>;
 }
-beforeEach(() => Object.assign(config, { left: 0, right: 0, variant: 'liquidGlass' }));
+beforeEach(() => Object.assign(config, { left: 0, right: 0, variant: 'liquidGlass', os: 'ios' }));
 describe('story content beside native navigation', () => {
   it.each([
     { left: 280, right: 0 },
@@ -160,15 +166,23 @@ describe('story content beside native navigation', () => {
     rerender(<ClimbsStory scene="populated" onReady={noop} />);
     expect(styleOf(getByTestId('climbs-content'))).toMatchObject({ left: 0, right: 0 });
   });
-  it('waits for the native Duo workout scroll before reporting capture readiness', () => {
+  it.each([
+    { os: 'ios', offset: 300, position: 'At workout' },
+    { os: 'android', offset: 380, position: 'At Play workout' },
+  ])('waits for the $os workout scroll before reporting capture readiness', ({ os, offset, position }) => {
+    config.os = os;
+    scrollToOffset.mockClear();
     const onReady = vi.fn();
     const { getByText } = render(workoutStories.stories.options.render({ onReady, onError: noop }));
     getByText('Paint board').click();
     getByText('Load list').click();
-    expect(scrollToOffset).toHaveBeenCalledWith({ offset: 300, animated: false });
+    expect(scrollToOffset).toHaveBeenCalledWith({ offset, animated: false });
     getByText('At top').click();
+    if (os === 'android') {
+      getByText('At workout').click();
+    }
     expect(onReady).not.toHaveBeenCalled();
-    getByText('At workout').click();
+    getByText(position).click();
     expect(onReady).toHaveBeenCalledTimes(1);
   });
 

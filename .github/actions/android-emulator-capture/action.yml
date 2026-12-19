@@ -1,6 +1,6 @@
 name: Android emulator capture
 description: >
-  Resolve the dev-client APK, boot a KVM emulator and run one Maestro flow on it
+  Resolve the dev-client APK, boot a KVM emulator and run one capture flow on it
   through scripts/ci-android-screenshot-capture.sh. Shared by
   mobile-screenshots-android.yml (the Play Store capture) and
   mobile-e2e-gate.yml (the navigation smoke), so the two cannot drift apart on
@@ -176,6 +176,7 @@ runs:
         echo "Disk after cleanup:"; df -h /
 
     - name: Install Maestro
+      if: inputs.flow != 'app-store'
       shell: bash
       env:
         MAESTRO_VERSION: 2.6.1
@@ -241,7 +242,9 @@ runs:
         # a developer's machine. The iOS side pins the same thing per launch
         # with SIMCTL_CHILD_TZ; the local emulator gets it in
         # scripts/lib/android-emulator.ts.
-        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -timezone UTC
+        # Play boards lost the SwiftShader emulator at the first native draw.
+        # Use Mesa for Play only. Preserve the smoke gate's graphics configuration.
+        emulator-options: -no-window -gpu ${{ inputs.flow == 'app-store' && 'lavapipe' || 'swiftshader_indirect' }} -no-snapshot -noaudio -no-boot-anim -camera-back none -timezone UTC
         disable-animations: true
         script: bash "$GITHUB_WORKSPACE/scripts/ci-android-screenshot-capture.sh"
       env:

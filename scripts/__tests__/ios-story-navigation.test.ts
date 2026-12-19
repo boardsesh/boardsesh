@@ -170,7 +170,7 @@ describe('reusing an oriented CPP simulator', () => {
     expect(first.waitForPaint).toHaveBeenCalledWith(123);
   });
 
-  it('keeps normal iOS and Android navigation on Maestro', () => {
+  it('keeps normal iOS and non-Play Android navigation on Maestro', () => {
     for (const overrides of [{ cppNavigation: undefined }, { orientation: undefined }]) {
       const session = { ...setup(), ...overrides };
       expect(navigateVisualStory(session)).toBe(123);

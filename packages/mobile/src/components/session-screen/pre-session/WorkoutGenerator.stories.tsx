@@ -2,7 +2,7 @@ import { readFlashListViewport } from '../../../dev/stories/use-visible-art-read
 import { useVariantValue } from '../../../theme/variants';
 import type { FlashListRef, FlashListProps } from '@shopify/flash-list';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { HorizontalSafeAreaApplied, useHorizontalSafeArea } from '../../../hooks/use-horizontal-safe-area';
 import { useTranslation } from 'react-i18next';
 import { useStorySessionFooterBottom } from '../../../dev/stories/use-story-bottom-inset';
@@ -315,7 +315,9 @@ export default {
       layout: 'fullscreen',
       tab: 'record',
       readiness: 'explicit',
-      render: (controls) => <WorkoutGeneratorStory {...controls} optionsOffset={300} />,
+      render: (controls) => (
+        <WorkoutGeneratorStory {...controls} optionsOffset={Platform.OS === 'android' ? 380 : 300} />
+      ),
     },
     compact: {
       name: 'Compact phone workout',

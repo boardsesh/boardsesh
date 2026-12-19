@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { closeSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ANDROID_DEV_PACKAGE, ANDROID_SCHEME } from './android-app';
 import { captureDuoDisplay, pngIsLit } from './ios-duo-hinge';
 import { iosStoryNavigationFlow, orientedStoryUrl } from './ios-story-navigation';
 import { StoryReadyTimeout } from './mobile-stories';
@@ -38,7 +39,22 @@ export function storyNavigationFlow(appId: string, url: string, orientation?: 'P
   );
 }
 
+// adb shell joins its arguments before parsing them on the device. Preserve
+// query separators as data and only allow the generated story route grammar.
+export function playStoryIntent(serial: string, route: string): string[] {
+  if (!/^dev\/stories\/[a-z0-9-]+\?[a-zA-Z0-9_.%=&-]+$/.test(route)) {
+    throw new Error('Invalid Android story route');
+  }
+  return [
+    '-s',
+    serial,
+    'shell',
+    `am start -a android.intent.action.VIEW -d '${ANDROID_SCHEME}://${route}' -p ${ANDROID_DEV_PACKAGE}`,
+  ];
+}
+
 interface StoryNavigation {
+  playDevice?: string;
   appId: string;
   storyId: string;
   directory: string;
@@ -65,6 +81,19 @@ export function navigateVisualStory(request: StoryNavigation): number {
   }
   const url = (shot: number) => `com.boardsesh.app://${request.route(shot)}`;
   let shot = Date.now();
+  if (request.playDevice) {
+    const result = spawnSync('adb', playStoryIntent(request.playDevice, request.route(shot)), {
+      encoding: 'utf8',
+      timeout: 15000,
+    });
+    if (result.status !== 0 || /^Error:/m.test(result.stderr + result.stdout)) {
+      throw new Error(
+        `Android story navigation failed for ${storyId}: ${result.error?.message ?? result.stderr + result.stdout}`,
+      );
+    }
+    request.waitForPaint(shot);
+    return shot;
+  }
   if (orientation && (cppNavigation === 'reuse' || cppNavigation === 'restart')) {
     if (request.openUrl(orientedStoryUrl(url(shot), orientation)) === 0) {
       try {
@@ -210,7 +239,7 @@ const VIEW_BY_NAME: Record<string, string> = {
 
 // Help reuses 08-logbook and Android has its own Profile composite. Keep those
 // inventories unchanged when selecting the one-scroll screens for the App Store.
-type CaptureSurface = 'ios-store' | 'default';
+type CaptureSurface = 'ios-store' | 'android-store' | 'default';
 const IOS_STORE_VIEW_BY_NAME: Record<string, string> = {
   ...VIEW_BY_NAME,
   profile: 'profile-summary--established',
@@ -219,6 +248,9 @@ const IOS_STORE_VIEW_BY_NAME: Record<string, string> = {
 
 export function storyForCaptureName(name: string, surface: CaptureSurface = 'default'): string {
   const capture = name.replace(/\.png$/, '');
+  if (surface === 'android-store' && capture === '05-workout-generator') {
+    return 'workout-generator--options';
+  }
   if (surface === 'ios-store' && capture === '03-climbs') {
     return 'climbs--wall';
   }
