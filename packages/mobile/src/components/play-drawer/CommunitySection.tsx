@@ -11,6 +11,7 @@ import { buildAngleGradeBars } from './community-utils';
 import { useClimbStatsHistory } from '../../lib/graphql/hooks';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { formatQuality } from '../../lib/format-climb-stats';
+import { getClimbStars } from '../../lib/grade-label';
 import { useTheme } from '../../providers/theme-provider';
 import { iosSystemColors } from '../../theme/ios-colors';
 import { spacing } from '../../theme/tokens';
@@ -45,17 +46,15 @@ export const CommunitySection = memo(function CommunitySection({
     qualityAverage,
   });
 
-  const liveQualityAverage = liveStats.qualityAverage;
-  const qualityNum = liveQualityAverage == null ? Number.NaN : parseFloat(liveQualityAverage);
-  const hasQuality = qualityNum > 0;
-  const formattedQuality = hasQuality && liveQualityAverage != null ? formatQuality(liveQualityAverage) : null;
+  const formattedQuality = liveStats.qualityAverage == null ? null : formatQuality(liveStats.qualityAverage);
+  const fullStars = getClimbStars(formattedQuality);
+  const hasQuality = fullStars > 0;
   const hasAscensionists = liveStats.ascensionistCount > 0;
 
   const starIcons = useMemo(() => {
     if (!hasQuality) {
       return null;
     }
-    const fullStars = Math.floor(qualityNum);
     return Array.from({ length: 5 }, (_, starIndex) => (
       <Icon
         key={starIndex}
@@ -64,7 +63,7 @@ export const CommunitySection = memo(function CommunitySection({
         color={starIndex < fullStars ? iosSystemColors.starGold : systemColors.tertiaryLabel}
       />
     ));
-  }, [qualityNum, hasQuality, systemColors.tertiaryLabel]);
+  }, [fullStars, hasQuality, systemColors.tertiaryLabel]);
 
   const angleBars = useMemo(
     () => buildAngleGradeBars(history, gradeFormat, boardName),
