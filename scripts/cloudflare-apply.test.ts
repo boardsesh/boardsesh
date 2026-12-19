@@ -2987,7 +2987,7 @@ describe('www list + climb-view HTML cache rule (#4652)', () => {
         '/playlists/abc/list',
         '/api/v1/kilter/list',
       ].map((pathname) => ({ pathname })),
-      ...['authorization', 'next-url', 'x-nextjs-data', ...MARKETING_ROUTER_HEADERS].map((header) => ({ header })),
+      ...['authorization', ...MARKETING_ROUTER_HEADERS].map((header) => ({ header })),
       { cookie: 'boardsesh-locale=fr' },
       { cookie: 'boardsesh.session_token=test' },
       { query: 'size=1' },

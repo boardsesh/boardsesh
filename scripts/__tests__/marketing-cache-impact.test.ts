@@ -95,7 +95,8 @@ describe('marketing deployment scope', () => {
     ['membersTitle', ['for-gyms']],
     ['boardAppGuideLink', ['bring-your-logbook', 'boards']],
     ['claimGym', ['home', 'for-gyms']],
-    ['sprayRoute', ['home', 'for-gyms', 'boards']],
+    ['sprayRoute', ['home', 'for-gyms', 'boards', 'spraywalls-find']],
+    ['compatibility', ['for-gyms', 'spraywalls-find']],
   ] as const)('refreshes only the consumers of website.%s in one language', (section, slugs) => {
     const tags = changedMarketingTags(['packages/shared/i18n/locales/fr/website.json'], (file) => {
       const prior = JSON.parse(readFileSync(file, 'utf8'));

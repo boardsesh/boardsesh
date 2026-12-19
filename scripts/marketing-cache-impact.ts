@@ -146,7 +146,7 @@ export const websiteSections = new Map([
     partnerBody contact sprayLead sprayRoute`.split(/\s+/),
   ],
   ['/bring-your-logbook', ['boardAppGuideLink']],
-  ['/spraywalls/find', ['sprayDirectory']],
+  ['/spraywalls/find', ['sprayDirectory', 'sprayRoute', 'compatibility']],
 ]);
 const knownWebsiteSections = new Set([...websiteSections.values()].flat());
 
