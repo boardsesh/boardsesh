@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { randomBytes, randomUUID } from 'node:crypto';
-import { createServer, type Server } from 'node:http';
+import { startCredentialProofServer } from './credential-proof-server';
 import { hash } from 'bcryptjs';
 import { eq } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
@@ -21,12 +21,11 @@ import {
   prepareProjectionUnderUsersTableLock,
   reserveEnforcedEmail,
 } from '../../backend/src/auth/current-store/email-reservations';
-import { handleCurrentStoreWebSignOut } from '../../backend/src/handlers/current-store-web-signout';
-import { handleCurrentStoreWebAuth } from '../../backend/src/handlers/current-store-web-auth';
-import { handleCurrentStoreWebOAuth } from '../../backend/src/handlers/current-store-web-oauth';
+import { registerTransferProofs } from './browser-transfer-proofs';
 import { recordSecurityMutation } from '../../backend/src/auth/current-store/security-mutations';
 import { lockEnforcedProjection } from '../../backend/src/auth/current-store/foundation-context';
 import { readFirstPartySession } from '../../backend/src/auth/authority/session-reader';
+import { resetAllRateLimits } from '../../backend/src/utils/rate-limiter';
 import { bridgeLegacyCredential } from '../../backend/src/auth/authority/bridge';
 import { bridgeTokenKey } from '../../backend/src/auth/authority/session-token';
 import { recordFunctionLevelIdentityMirrorForTests } from '../../backend/src/auth/authority/mirror-activation';
@@ -43,6 +42,9 @@ const holder = vi.hoisted(() => {
     database: undefined as unknown,
     beforeEncode: undefined as (() => void) | undefined,
     routeCredential: undefined as string | undefined,
+    nativeTransferRequests: 0,
+    dropNativeTransferReply: false,
+    nativeTransferUnavailable: false,
   };
 });
 vi.mock('next-auth/jwt', async (original) => {
@@ -102,6 +104,7 @@ vi.mock('../app/lib/auth/admitted-session.server', async (original) => ({
 }));
 import { GET as mountedNativeCallback } from '../app/api/auth/native/callback/route';
 import { authOptions } from '../app/lib/auth/auth-options';
+import { patchNextRequestIo } from './route-harness';
 import {
   createPasswordCommandClient,
   AuthBackendUnavailableError,
@@ -121,7 +124,7 @@ vi.mock('../app/lib/auth/credential-admission.server', async (original) => ({
   },
 }));
 
-let server: Server;
+let server: Awaited<ReturnType<typeof startCredentialProofServer>>;
 let origin: string;
 const secret = 'synthetic-web-backend-proof-secret';
 const rpcSecret = 'synthetic-web-private-proof-rpc-secret-6975';
@@ -186,30 +189,18 @@ describe('real backend RPC → real web JWT callback → encrypted cookie admiss
         .set({ phase: 'enforced' })
         .where(eq(authEmailProjection.projectionId, projectionId));
     });
-    server = createServer((request, response) => {
-      const dispatchCredentialRequest = () => {
-        if (request.url?.includes('/web-oauth/v1/')) {
-          return handleCurrentStoreWebOAuth(request, response, environment.database);
-        }
-        if (request.url?.endsWith('/signout')) {
-          return handleCurrentStoreWebSignOut(request, response, environment.database);
-        }
-        return handleCurrentStoreWebAuth(request, response, environment.database);
-      };
-      void dispatchCredentialRequest().catch(() => {
-        response.writeHead(500);
-        response.end();
-      });
-    });
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-    const address = server.address();
-    if (!address || typeof address === 'string') {
-      throw new Error('Missing owned server address');
-    }
-    origin = `http://127.0.0.1:${address.port}`;
+    patchNextRequestIo();
+    server = await startCredentialProofServer(environment.database, holder);
+    origin = server.origin;
   });
   beforeEach(() => {
     holder.routeCredential = undefined;
+    holder.nativeTransferRequests = 0;
+    resetAllRateLimits();
+    holder.dropNativeTransferReply = false;
+    holder.nativeTransferUnavailable = false;
+    vi.stubEnv('AUTH_BROWSER_SESSION_MODE', 'legacy');
+    vi.stubEnv('AUTH_CUTOFF_ENFORCEMENT', 'enforce');
     vi.stubEnv('NEXTAUTH_SECRET', secret);
     vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'backend-staging');
     vi.stubEnv('CURRENT_STORE_AUTH_RPC_SECRET', rpcSecret);
@@ -229,7 +220,7 @@ describe('real backend RPC → real web JWT callback → encrypted cookie admiss
   });
   afterAll(async () => {
     if (server) {
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await server.close();
     }
     await environment?.close();
   });
@@ -671,4 +662,13 @@ describe('real backend RPC → real web JWT callback → encrypted cookie admiss
       ).toHaveLength(1);
     },
   );
+
+  registerTransferProofs({
+    getDatabase: () => environment.database,
+    signIn,
+    secret,
+    holder,
+    authority,
+    decodeCookie: (token) => decode({ token, secret }),
+  });
 });

@@ -2,8 +2,6 @@ import { assertNativeRevocationActivationConfiguration } from './auth/authority/
 import { assertWebSessionWriterActivationConfiguration } from './auth/current-store/web-session-configuration';
 import { assertBrowserSessionModeConfiguration } from './auth/authority/browser-session-mode';
 import { assertAccountGuessLimitConfiguration } from './auth/password-guess-limit';
-import { handleCurrentStoreWebSignOut } from './handlers/current-store-web-signout';
-import { handleCurrentStoreWebSession } from './handlers/current-store-web-session';
 import { handleProviderSecurity } from './handlers/provider-security';
 import { handleFirstPassword } from './handlers/first-password';
 import { handleControllerPreview } from './handlers/controller-preview';
@@ -90,12 +88,9 @@ import {
   stopRefreshTokenCleanup,
 } from './handlers/native-auth';
 import { handleApnsStats } from './handlers/apns-stats';
-import { handleCurrentStoreWebAuth } from './handlers/current-store-web-auth';
-import { handleCurrentStorePasswordLogin } from './handlers/current-store-password-login';
-import { handleCurrentStoreRegistration } from './handlers/current-store-registration';
+import { currentStoreBrowserHandler } from './handlers/current-store-browser-routes';
 import { handleGuessLimitCommand } from './handlers/guess-limit-commands';
 import { GUESS_LIMIT_PREFIX } from '@boardsesh/auth-protocol';
-import { handleCurrentStoreWebOAuth } from './handlers/current-store-web-oauth';
 import { handleCurrentStoreBatchSystemUsers } from './handlers/current-store-batch-system-users';
 import { handleCurrentStoreLocationSync } from './handlers/current-store-location-sync';
 import { handleIntegrationOAuthStart, handleIntegrationOAuthCallback } from './handlers/integrations-oauth';
@@ -853,39 +848,9 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
         await handleCurrentStoreBatchSystemUsers(req, res);
         return;
       }
-      if (pathname.startsWith('/api/internal/auth/current-store/password/v1/')) {
-        await handleCurrentStorePasswordLogin(req, res);
-        return;
-      }
-      if (pathname.startsWith('/api/internal/auth/current-store/registration/v1/')) {
-        await handleCurrentStoreRegistration(req, res);
-        return;
-      }
-      if (pathname === '/api/internal/auth/current-store/signout') {
-        await handleCurrentStoreWebSignOut(req, res);
-        return;
-      }
-      if (pathname.startsWith('/api/internal/auth/current-store/web-session/v1/')) {
-        await handleCurrentStoreWebSession(req, res);
-        return;
-      }
-      if (
-        pathname.startsWith('/api/internal/auth/current-store/web-oauth/v1/') ||
-        pathname.startsWith('/api/internal/auth/current-store/pre-enforcement-web-oauth/v1/')
-      ) {
-        await handleCurrentStoreWebOAuth(req, res);
-        return;
-      }
-      if (
-        pathname === '/api/internal/auth/current-store/register' ||
-        pathname === '/api/internal/auth/current-store/password' ||
-        pathname === '/api/internal/auth/current-store/verify-email' ||
-        pathname === '/api/internal/auth/current-store/resend-verification' ||
-        pathname === '/api/internal/auth/current-store/forgot-password' ||
-        pathname === '/api/internal/auth/current-store/reset-password' ||
-        pathname === '/api/internal/auth/current-store/set-password'
-      ) {
-        await handleCurrentStoreWebAuth(req, res);
+      const browserHandler = currentStoreBrowserHandler(pathname);
+      if (browserHandler) {
+        await browserHandler(req, res);
         return;
       }
 

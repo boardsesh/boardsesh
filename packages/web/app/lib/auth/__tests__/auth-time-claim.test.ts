@@ -97,7 +97,7 @@ import * as Sentry from '@sentry/nextjs';
 import * as schema from '@/app/lib/db/schema';
 import { GET, POST } from '@/app/api/auth/[...nextauth]/route';
 import { authOptions } from '../auth-options';
-import { issueNativeOAuthTransferToken } from '../native-oauth-transfer';
+import { registerTransferPublicationTests } from './transfer-publication-cases';
 import { createWebOAuthIdentityAuthRequest } from '../web-oauth-auth.server';
 
 // Only the database, the backend admission call and Next's ambient request I/O are
@@ -246,35 +246,6 @@ describe('auth_time through the real NextAuth handler', () => {
     expect(claims?.sub).toBe(climber.id);
     expect(claims?.authSessionId).toBe('old-login');
     expect(claims).not.toHaveProperty('auth_time');
-  });
-
-  it('never records a native transfer sign-in', async () => {
-    const response = await invoke('callback/native-oauth', {
-      transferToken: issueNativeOAuthTransferToken({ userId: climber.id, nextPath: '/' }),
-      csrfToken,
-      json: 'true',
-      callbackUrl: baseUrl,
-    });
-    expect(response.status).toBe(200);
-    remember(response);
-
-    const claims = await currentSessionClaims();
-    expect(claims?.sub).toBe(climber.id);
-    expect(claims).not.toHaveProperty('auth_time');
-  });
-
-  it('signs in once per native transfer token', async () => {
-    const transferToken = issueNativeOAuthTransferToken({ userId: climber.id, nextPath: '/' });
-    const signIn = () =>
-      invoke('callback/native-oauth', { transferToken, csrfToken, json: 'true', callbackUrl: baseUrl });
-
-    const first = await signIn();
-    expect(first.status).toBe(200);
-    expect(first.headers.getSetCookie().some((header) => header.startsWith(`${SESSION_COOKIE}=`))).toBe(true);
-
-    const replay = await signIn();
-    expect(replay.status).not.toBe(200);
-    expect(replay.headers.getSetCookie().some((header) => header.startsWith(`${SESSION_COOKIE}=`))).toBe(false);
   });
 
   it('stays out of the session JSON the browser reads', async () => {
@@ -512,25 +483,6 @@ describe('gen beside auth_time', () => {
     expect((await currentSessionClaims())?.gen).toBe(3);
   });
 
-  it.each([0, 3])(
-    'inherits native transfer generation %s despite a later primary generation, without claiming authentication age',
-    async (generation) => {
-      databaseRows.set(schema.authSubjectCutoffs, [{ generation: 4 }]);
-      remember(
-        await invoke('callback/native-oauth', {
-          transferToken: issueNativeOAuthTransferToken({ userId: climber.id, nextPath: '/', generation }),
-          csrfToken,
-          json: 'true',
-          callbackUrl: baseUrl,
-        }),
-      );
-
-      const claims = await currentSessionClaims();
-      expect(claims?.gen).toBe(generation);
-      expect(claims).not.toHaveProperty('auth_time');
-    },
-  );
-
   it('keeps the sign-in generation when the cookie rotates after the generation moved', async () => {
     databaseRows.set(schema.authSubjectCutoffs, [{ generation: 3 }]);
     remember(await signInWithPassword());
@@ -710,31 +662,6 @@ describe('buffered SID sign-out writer through the real public NextAuth handler'
 });
 
 describe('native transfer source proof at actual cookie publication', () => {
-  it.each([0, 3, 4])(
-    'admits only the unchanged signed legacy generation %s after primary reset',
-    async (generation) => {
-      transferAdmission.enabled = true;
-      databaseRows.set(schema.authSubjectCutoffs, [{ generation: 4 }]);
-      const response = await invoke('callback/native-oauth', {
-        transferToken: issueNativeOAuthTransferToken({ userId: climber.id, nextPath: '/', generation }),
-        csrfToken,
-        json: 'true',
-        callbackUrl: baseUrl,
-      });
-      expect(transferAdmission.generations).toEqual([generation]);
-      expect(response.status).toBe(generation === 4 ? 200 : 401);
-      if (generation !== 4) {
-        expect(response.headers.getSetCookie()).toEqual([]);
-      } else {
-        remember(response);
-        const claims = await currentSessionClaims();
-        expect(claims?.gen).toBe(4);
-        expect(claims).not.toHaveProperty('auth_time');
-        expect(claims).not.toHaveProperty('link_guarded');
-      }
-    },
-  );
-
   it('keeps full inherited proof ahead of legacy generation and the primary generation', async () => {
     databaseRows.set(schema.authSubjectCutoffs, new Error('A proved transfer must not read the primary stamp'));
     const earlierSignIn = SIGN_IN_AT_SECONDS - 3600;
@@ -794,4 +721,18 @@ describe('native transfer source proof at actual cookie publication', () => {
       }),
     ).rejects.toThrow('Backend web credential proof required');
   });
+});
+
+registerTransferPublicationTests({
+  climber,
+  databaseRows,
+  insertedMarkers,
+  transferAdmission,
+  remember,
+  currentSessionClaims,
+  sessionCookie: SESSION_COOKIE,
+  signInAt: SIGN_IN_AT_MS,
+  transferSignIn(transferToken) {
+    return invoke('callback/native-oauth', { transferToken, csrfToken, json: 'true', callbackUrl: baseUrl });
+  },
 });
