@@ -1,0 +1,23 @@
+{
+  "name": "boardsesh-links",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "bundle": "esbuild src/server.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist/server/index.cjs",
+    "typecheck": "tsc --noEmit",
+    "preview": "node src/preview.ts"
+  },
+  "dependencies": {
+    "@devvit/web": "0.15.8"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "devvit": "0.15.8",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3",
+    "vitest": "5.1.0"
+  },
+  "packageManager": "pnpm@11.22.0"
+}
