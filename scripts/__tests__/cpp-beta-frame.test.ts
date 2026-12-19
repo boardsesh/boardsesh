@@ -4,9 +4,9 @@ import { frameShowcaseComposition } from '../frame-screenshots';
 import { firstBetaRow } from '../lib/cpp-beta-frame';
 import { readCaptionCatalog } from '../lib/screenshot-presentation';
 
-async function sample(width: number, height: number, top: number, rowHeight: number) {
-  const pixels = Buffer.alloc(width * height * 3);
-  pixels.fill(28, width * top * 3, width * (top + rowHeight) * 3);
+async function sample(width: number, height: number, top: number, rowHeight: number, background = 0, row = 28) {
+  const pixels = Buffer.alloc(width * height * 3, background);
+  pixels.fill(row, width * top * 3, width * (top + rowHeight) * 3);
   return sharp(pixels, { raw: { width, height, channels: 3 } })
     .png()
     .toBuffer();
@@ -17,6 +17,10 @@ describe('Reel and beta composition', () => {
     const raw = await sample(1206, 2622, 1049, 276);
     expect(await firstBetaRow(raw, 'kilter', false)).toEqual({ left: 0, top: 945, width: 1206, height: 380 });
     expect(await firstBetaRow(raw, 'moonboard', false)).toEqual({ left: 0, top: 1049, width: 1206, height: 276 });
+  });
+  it('finds the first row when the capture uses the light theme', async () => {
+    const raw = await sample(1206, 2622, 980, 276, 255, 242);
+    expect(await firstBetaRow(raw, 'moonboard', false)).toEqual({ left: 0, top: 980, width: 1206, height: 276 });
   });
   it('enlarges the ascent on a landscape tablet without the empty right side', async () => {
     const raw = await sample(2420, 1668, 536, 184);

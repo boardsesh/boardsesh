@@ -54,8 +54,9 @@ export async function firstBetaRow(raw: Buffer, target: CppTarget, wide: boolean
     .greyscale()
     .raw()
     .toBuffer();
-  const rowTop = edge.findIndex((tone, index) => index >= 210 * scale && tone === 28);
-  const rowBottom = edge.findIndex((tone, index) => index > rowTop && tone !== 28);
+  const start = 210 * scale;
+  const rowTop = edge.findIndex((tone, index) => index > start && tone !== edge[start]);
+  const rowBottom = edge.findIndex((tone, index) => index > rowTop && tone !== edge[rowTop]);
   if (rowTop < 0 || Math.abs(rowBottom - rowTop - 92 * scale) > 2) {
     throw new Error('Missing first native beta ascent');
   }
