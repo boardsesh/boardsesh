@@ -302,6 +302,7 @@ jobs:
               - 'scripts/cloudflare-apply.test.ts'
               - 'packages/web/app/lib/marketing-page-cache.ts'
               - 'scripts/marketing-cache-impact.ts'
+              - 'packages/shared/i18n/locales/en-US/website.json'
               - 'scripts/__tests__/marketing-cache-impact.test.ts'
               - 'scripts/revalidate-marketing-pages.ts'
               - 'scripts/warm-marketing-pages*.ts'
