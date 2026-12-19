@@ -1,3 +1,4 @@
+import { invalidateDirectory } from '../lib/directory-revalidation';
 import { and, asc, eq, exists, inArray, isNull, or } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import { z } from 'zod';
@@ -420,6 +421,7 @@ export async function mergeDuplicateBoards(input: MergeDuplicateBoardsInput, con
             details,
           });
         }
+        invalidateDirectory('gyms', transaction);
         afterCommit(transaction, () => {
           // Privacy invalidation clears only merged-away identities. Once those
           // clears finish, seed the survivor from every affected active session;

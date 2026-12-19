@@ -9,6 +9,7 @@ import {
 } from './r2-lifecycle';
 import {
   MARKETING_CACHE_PATHS,
+  MARKETING_LOCALE_REDIRECT_PATHS,
   MARKETING_LOCALE_COOKIE,
   MARKETING_ROUTER_HEADERS,
   MARKETING_SESSION_COOKIE_SUBSTRINGS,
@@ -914,12 +915,7 @@ export const WWW_HTML_CACHE_EXPRESSION =
   ` or (http.request.uri.path contains "${CLIMB_VIEW_PATH_SEGMENT}"` +
   ` and http.request.method in {"GET" "HEAD"} and http.request.uri.query eq ""` +
   ` and not (http.cookie contains "${MARKETING_LOCALE_COOKIE}")` +
-  [
-    'authorization',
-    'next-url',
-    'x-nextjs-data',
-    ...MARKETING_ROUTER_HEADERS.filter((header) => header !== RSC_REQUEST_HEADER_NAME),
-  ]
+  ['authorization', ...MARKETING_ROUTER_HEADERS.filter((header) => header !== RSC_REQUEST_HEADER_NAME)]
     .map((header) => ` and not (any(http.request.headers["${header}"][*] != ""))`)
     .join('') +
   ` and (${buildExactPathPrefixesExpression(WWW_HTML_CACHE_ROOT_SEGMENTS.filter((root) => root !== 'b').map((root) => `/${root}/`))})))` +
@@ -940,7 +936,7 @@ export const WWW_MARKETING_HTML_CACHE_EXPRESSION =
   ` and not (any(http.request.headers["authorization"][*] != ""))` +
   MARKETING_ROUTER_HEADERS.map((header) => ` and not (any(http.request.headers["${header}"][*] != ""))`).join('') +
   MARKETING_SESSION_COOKIE_SUBSTRINGS.map((name) => ` and not (http.cookie contains "${name}")`).join('') +
-  ` and not (http.request.uri.path eq "/" and http.cookie contains "${MARKETING_LOCALE_COOKIE}"))`;
+  ` and not (http.request.uri.path in {${MARKETING_LOCALE_REDIRECT_PATHS.map((pathname) => `"${pathname}"`).join(' ')}} and http.cookie contains "${MARKETING_LOCALE_COOKIE}"))`;
 
 /**
  * The allow list lives in crawler-policy.ts beside the block list, so the

@@ -1,3 +1,4 @@
+import { invalidateBoardWrite, invalidateBoardDirectories } from '../../../lib/directory-revalidation';
 import { boardGymListedCondition } from '@boardsesh/db/queries';
 import { z } from 'zod';
 import { BoardNameSchema, normalizeSerial } from '../../../validation/schemas/primitives';
@@ -2765,8 +2766,8 @@ export async function updateBoardRecord(
         .set(updateValues)
         .where(eq(dbSchema.userBoards.id, board.id))
         .returning();
-      // Someone other than the creator changed it: on the record, in the same
-      // transaction, against the board as it is now.
+      invalidateBoardWrite(tx, lockedBoard, updateValues);
+      // Record staff edits against the locked board.
       await recordStaffBoardEdit(tx, {
         actorUserId: userId,
         board: {
@@ -2811,7 +2812,6 @@ export async function updateBoardRecord(
     }
   }
 
-  // Update PostGIS location column (guarded — see syncLocationGeography)
   if (validatedInput.latitude !== undefined || validatedInput.longitude !== undefined) {
     await syncLocationGeography({
       table: 'user_boards',
@@ -3391,9 +3391,8 @@ export const socialBoardMutations = {
       board = await insertGuardedBoard(gymId);
     }
 
-    // Populate the PostGIS `location` columns. These run AFTER the transaction,
-    // each guarded on its own inside syncLocationGeography — see that helper for
-    // why a failure here must never fail the mutation.
+    invalidateBoardDirectories(db, board);
+    // Location writes remain best effort after the transaction.
     if (incomingLocation.latitude != null && incomingLocation.longitude != null) {
       const { latitude, longitude } = incomingLocation;
 

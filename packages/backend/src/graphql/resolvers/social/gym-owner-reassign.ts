@@ -1,3 +1,4 @@
+import { invalidateDirectory } from '../../../lib/directory-revalidation';
 import { and, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import type {
@@ -305,6 +306,7 @@ export const socialGymOwnerReassignMutations = {
       };
     });
 
+    invalidateDirectory('gyms');
     logger.info('Gym ownership reassigned by global admin', {
       gymUuid: result.gymUuid,
       previousOwnerId: result.previousOwnerId,

@@ -7,7 +7,7 @@ import {
 } from '@boardsesh/graphql/operations';
 import type { SearchGymsInput } from '@boardsesh/shared-schema';
 import { toGymBoardFilterInput } from '@boardsesh/gym-filters';
-import { createCachedGraphQLQuery } from '@/app/lib/graphql/server-cached-client';
+import { createCachedGraphQLQuery, executeGraphQLInternal } from '@/app/lib/graphql/server-cached-client';
 import { DIRECTORY_PAGE_SIZE, type DirectoryFacet, type DirectoryQuery } from './directory-facets';
 
 const DIRECTORY_CACHE_TAG = 'gym-directory';
@@ -83,6 +83,17 @@ export function toSearchGymsInput(query: DirectoryQuery, offset: number, limit: 
   };
 }
 
+// Never promote a stale Next entry (including a gym that just went private)
+// into a fresh Cloudflare document after a purge. Filtered requests keep
+// their usual data cache and do not fill the edge.
+function runLiveDirectoryQuery(variables: { input: SearchGymsInput }) {
+  return executeGraphQLInternal<SearchGymsDirectoryQueryResponse>(
+    SEARCH_GYMS_DIRECTORY,
+    variables,
+    AbortSignal.timeout(DIRECTORY_TIMEOUT_MS),
+  );
+}
+
 function reportDirectoryFailure(operation: string, error: unknown): void {
   console.error(`${operation} failed:`, error);
   // The flag module reports its own failures; so does this one. A directory
@@ -97,13 +108,14 @@ function reportDirectoryFailure(operation: string, error: unknown): void {
  */
 export async function fetchDirectoryPage(
   query: DirectoryQuery,
-  options: { prioritizeClaimed?: boolean; limit?: number } = {},
+  options: { prioritizeClaimed?: boolean; limit?: number; fresh?: boolean } = {},
 ): Promise<DirectoryPageResult> {
   const limit = options.limit ?? DIRECTORY_PAGE_SIZE;
   const offset = (query.page - 1) * limit;
 
   try {
-    const response = await runDirectoryQuery({
+    const runQuery = options.fresh ? runLiveDirectoryQuery : runDirectoryQuery;
+    const response = await runQuery({
       input: {
         ...toSearchGymsInput(query, offset, limit),
         ...(options.prioritizeClaimed ? { prioritizeClaimed: true } : {}),
@@ -126,9 +138,10 @@ export async function fetchDirectoryPage(
 export type FacetCounts = Record<DirectoryFacet, number>;
 export type FacetCountsResult = { ok: true; counts: FacetCounts } | { ok: false };
 
-export async function fetchFacetTotal(boardTypes: string[]): Promise<number | null> {
+export async function fetchFacetTotal(boardTypes: string[], fresh = false): Promise<number | null> {
   try {
-    const response = await runFacetCountQuery({
+    const runQuery = fresh ? runLiveDirectoryQuery : runFacetCountQuery;
+    const response = await runQuery({
       input: {
         ...(boardTypes.length > 0 ? { boardTypes } : {}),
         requireSlug: true,
@@ -165,14 +178,14 @@ export async function fetchFacetTotal(boardTypes: string[]): Promise<number | nu
  * A single failed total fails the whole set rather than showing three real
  * numbers next to a fabricated zero.
  */
-export async function fetchFacetCounts(): Promise<FacetCountsResult> {
+export async function fetchFacetCounts(fresh = false): Promise<FacetCountsResult> {
   // Spelled out rather than mapped over BOARD_FACETS so the destructuring is a
   // real tuple and a renamed facet is a compile error, not a silent zero.
   const [all, kilter, moonboard, tension] = await Promise.all([
-    fetchFacetTotal([]),
-    fetchFacetTotal(['kilter']),
-    fetchFacetTotal(['moonboard']),
-    fetchFacetTotal(['tension']),
+    fetchFacetTotal([], fresh),
+    fetchFacetTotal(['kilter'], fresh),
+    fetchFacetTotal(['moonboard'], fresh),
+    fetchFacetTotal(['tension'], fresh),
   ]);
 
   if (all === null || kilter === null || moonboard === null || tension === null) {

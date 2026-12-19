@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { DirectoryQuery } from '../directory-facets';
 
-const { request } = vi.hoisted(() => ({ request: vi.fn() }));
+const { request, live } = vi.hoisted(() => ({ request: vi.fn(), live: vi.fn() }));
 vi.mock('server-only', () => ({}));
-vi.mock('@/app/lib/graphql/server-cached-client', () => ({ createCachedGraphQLQuery: () => request }));
-import { fetchDirectoryPage } from '../directory-data';
+vi.mock('@/app/lib/graphql/server-cached-client', () => ({
+  createCachedGraphQLQuery: () => request,
+  executeGraphQLInternal: live,
+}));
+import { fetchDirectoryPage, fetchFacetCounts } from '../directory-data';
 
 const query: DirectoryQuery = { query: '', boardTypes: [], latitude: null, longitude: null, radiusKm: null, page: 1 };
 
@@ -13,6 +16,23 @@ beforeEach(() => {
 });
 
 describe('directory query isolation', () => {
+  it('bypasses stale cards and facet counts for a new edge fill', async () => {
+    live.mockReset().mockResolvedValue({ searchGyms: { gyms: [], totalCount: 3 } });
+    expect(await fetchDirectoryPage(query, { fresh: true })).toMatchObject({ ok: true, totalCount: 3 });
+    expect(await fetchFacetCounts(true)).toMatchObject({
+      ok: true,
+      counts: { all: 3, kilter: 3, moonboard: 3, tension: 3 },
+    });
+    expect(request).not.toHaveBeenCalled();
+    expect(live).toHaveBeenCalledTimes(5);
+    expect(live).toHaveBeenNthCalledWith(
+      1,
+      expect.anything(),
+      { input: { limit: 24, offset: 0, requireSlug: true, requireLocation: true } },
+      expect.anything(),
+    );
+  });
+
   it('searches the selected city by coordinates without using its label as gym text', async () => {
     await fetchDirectoryPage({
       ...query,

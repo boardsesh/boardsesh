@@ -2,10 +2,12 @@
 /// <reference types="node" />
 
 import { pathToFileURL } from 'node:url';
-import { MARKETING_CACHE_PATHS } from '../packages/web/app/lib/marketing-page-cache.ts';
+import { setTimeout as pause } from 'node:timers/promises';
+import { readMarketingTags } from './revalidate-marketing-pages.ts';
+import { MARKETING_WARM_ROUTES, marketingRoute } from '../packages/web/app/lib/marketing-page-cache.ts';
 
 /** Exact anonymous documents only. No credentials, query strings or router requests. */
-export const MARKETING_WARM_PATHS = MARKETING_CACHE_PATHS;
+export const MARKETING_WARM_PATHS = MARKETING_WARM_ROUTES;
 
 const MAX_DOCUMENT_BYTES = 2_000_000;
 
@@ -35,7 +37,17 @@ async function readDocument(response: Response): Promise<string> {
 }
 
 /** Warming reaches this runner's edge; it does not prepopulate every Cloudflare location. */
-export async function warmMarketingPages(expectedRelease: string, fetchImpl: typeof fetch = fetch): Promise<void> {
+export async function warmMarketingPages(
+  expectedRelease: string,
+  fetchImpl: typeof fetch = fetch,
+  changedTags?: readonly string[],
+): Promise<void> {
+  const targets = MARKETING_WARM_PATHS.filter(
+    (path) => !changedTags || changedTags.includes(marketingRoute(path)!.tag),
+  );
+  if (!targets.length) {
+    return;
+  }
   if (!/^[a-f0-9]{40}$/.test(expectedRelease)) {
     throw new Error('Expected a full release SHA');
   }
@@ -51,7 +63,7 @@ export async function warmMarketingPages(expectedRelease: string, fetchImpl: typ
   if (!identity || typeof identity !== 'object' || !('release' in identity) || identity.release !== expectedRelease) {
     throw new Error('Public origin is not serving the deployed release; skipping warm-up');
   }
-  for (const pathname of MARKETING_WARM_PATHS) {
+  for (const pathname of targets) {
     for (let pass = 1; pass <= 2; pass++) {
       const response = await fetchImpl(`${origin}${pathname}`, {
         redirect: 'error',
@@ -73,7 +85,10 @@ export async function warmMarketingPages(expectedRelease: string, fetchImpl: typ
       }
       const html = await readDocument(response);
       const sharedTtl = Number(sharedPolicy.match(/(?:^|,)\s*s-maxage=(\d+)/i)?.[1] ?? 0);
-      if (!/<h1[\s>]/i.test(html) || sharedTtl <= 0 || /private|no-store/i.test(sharedPolicy)) {
+      // Cloudflare consumes its own TTL. The browser sees private/no-store.
+      const edgeStatus = response.headers.get('cf-cache-status');
+      const servedByCache = edgeStatus === 'HIT' || edgeStatus === 'MISS';
+      if (!/<h1[\s>]/i.test(html) || (!servedByCache && (sharedTtl <= 0 || /private|no-store/i.test(sharedPolicy)))) {
         throw new Error(`Document at ${pathname} is missing content or shared caching`);
       }
       const releaseMeta = html.match(/<meta\b[^>]*\bname=["']boardsesh-release["'][^>]*>/i)?.[0];
@@ -88,8 +103,15 @@ export async function warmMarketingPages(expectedRelease: string, fetchImpl: typ
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  warmMarketingPages(process.env.SMOKE_EXPECTED_RELEASE ?? '').catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : 'Marketing warm-up failed');
-    process.exitCode = 1;
-  });
+  const tags = process.env.MARKETING_TAGS;
+  // Web suppresses new fills for 15 seconds after an invalidation.
+  if (tags) {
+    await pause(16_000);
+  }
+  warmMarketingPages(process.env.SMOKE_EXPECTED_RELEASE ?? '', fetch, tags ? readMarketingTags(tags) : undefined).catch(
+    (error: unknown) => {
+      console.error(error instanceof Error ? error.message : 'Marketing warm-up failed');
+      process.exitCode = 1;
+    },
+  );
 }

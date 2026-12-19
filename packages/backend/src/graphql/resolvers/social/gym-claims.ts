@@ -1,3 +1,4 @@
+import { invalidateDirectory } from '../../../lib/directory-revalidation';
 import { createHash, randomUUID } from 'node:crypto';
 import { eq, ne, gt, gte, or, and, isNull, desc, asc, count, sql, inArray, lte } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
@@ -376,11 +377,10 @@ async function loadUserEmail(userId: string): Promise<string | null> {
  *
  * Every caller runs this AFTER `applyGymClaim` has committed the transfer, so
  * nothing in here may throw: the gym has already changed hands, and a Postgres
- * hiccup on the address lookup would otherwise hand the admin a GraphQL error
- * for an approval that in fact went through. Telling someone about a transfer
- * is strictly less important than the transfer itself.
+ * hiccup on the address lookup must not turn a successful transfer into a GraphQL error.
  */
 async function notifyClaimApplied(result: ClaimApplied): Promise<void> {
+  invalidateDirectory('gyms');
   try {
     await createGymManageAccessNotification(result.claimantUserId, result.gymUuid, result.gymName);
     const claimantEmail = result.claimEmail ?? (await loadUserEmail(result.claimantUserId));

@@ -1,3 +1,4 @@
+import { invalidateGymAndWallDirectories } from '../../../lib/directory-revalidation';
 import { and, eq, inArray, isNull, sql, type SQLWrapper } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
@@ -597,8 +598,6 @@ export const socialGymDuplicateMutations = {
         warnings: ReturnType<typeof toKioskWarnings>;
       }> = [];
 
-      // Merge one duplicate at a time so each audit row carries that duplicate's
-      // own moved counts, moved-row ids, and warnings.
       for (const duplicate of duplicates) {
         const mergeResult = await mergeGymsIntoCanonical(tx, canonical.candidate, [duplicate.candidate]);
 
@@ -623,6 +622,7 @@ export const socialGymDuplicateMutations = {
       return perDuplicate;
     });
 
+    invalidateGymAndWallDirectories();
     return { canonicalGymUuid: validatedInput.canonicalGymUuid, results };
   },
 

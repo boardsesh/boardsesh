@@ -102,6 +102,12 @@ function isProductionDeployTestFile(filePath) {
   );
 }
 
+function sharedWebPolicy(filePath) {
+  return (
+    filePath === 'packages/web/app/lib/crawler-policy.ts' || filePath === 'packages/web/app/lib/marketing-page-cache.ts'
+  );
+}
+
 // Cloudflare zone config-as-code: the desired state and the script that
 // converges it. Deliberately NOT web-affecting (see isWebAffecting) — a cache
 // rule or WAF edit changes the edge, not the Next build, so it must not queue a
@@ -111,7 +117,7 @@ function isCloudflareAffecting(filePath) {
     filePath.startsWith('infra/cloudflare/') ||
     filePath === 'infra/ota/hosting.json' ||
     filePath === 'infra/ota/server.ts' ||
-    filePath === 'packages/web/app/lib/crawler-policy.ts' ||
+    sharedWebPolicy(filePath) ||
     filePath === 'scripts/cloudflare-apply.ts' ||
     filePath === 'scripts/cloudflare-apply.test.ts'
   );
@@ -207,7 +213,7 @@ function isWebAffecting(filePath) {
     filePath === 'scripts/production-backend-smoke.mjs' ||
     isProductionDeployTestFile(filePath) ||
     isProductionDeployWatchdogFile(filePath) ||
-    (isCloudflareAffecting(filePath) && filePath !== 'packages/web/app/lib/crawler-policy.ts')
+    (isCloudflareAffecting(filePath) && !sharedWebPolicy(filePath))
   );
 }
 

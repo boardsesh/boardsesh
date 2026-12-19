@@ -1,3 +1,4 @@
+import { invalidateDirectory, invalidateGymEdit } from '../../../lib/directory-revalidation';
 import { GraphQLError } from 'graphql';
 import { v4 as uuidv4 } from 'uuid';
 import {
@@ -1564,6 +1565,7 @@ export const socialGymMutations = {
             imageUrl: validatedInput.imageUrl ?? null,
           })
           .returning();
+        invalidateDirectory('gyms', tx);
         return { kind: 'created' as const, gym: createdGym };
       });
 
@@ -1587,7 +1589,6 @@ export const socialGymMutations = {
     }
     const { gym } = outcome;
 
-    // Populate PostGIS location column if lat/lon provided (guarded — see syncLocationGeography)
     if (validatedInput.latitude != null && validatedInput.longitude != null) {
       await syncLocationGeography({
         table: 'gyms',
@@ -1598,7 +1599,6 @@ export const socialGymMutations = {
       });
     }
 
-    // Optionally link a board
     if (validatedInput.boardUuid) {
       const [board] = await db
         .select({ id: dbSchema.userBoards.id, ownerId: dbSchema.userBoards.ownerId })
@@ -1783,6 +1783,7 @@ export const socialGymMutations = {
         updateValues.slug = validatedInput.slug;
       }
       const [row] = await tx.update(dbSchema.gyms).set(updateValues).where(eq(dbSchema.gyms.id, gym.id)).returning();
+      invalidateGymEdit(tx, updateValues, before);
       if (before && row) {
         const previous: Record<string, unknown> = before;
         const next: Record<string, unknown> = row;
@@ -1805,7 +1806,6 @@ export const socialGymMutations = {
       return row;
     });
 
-    // Update PostGIS location column (guarded — see syncLocationGeography)
     if (validatedInput.latitude !== undefined || validatedInput.longitude !== undefined) {
       await syncLocationGeography({
         table: 'gyms',

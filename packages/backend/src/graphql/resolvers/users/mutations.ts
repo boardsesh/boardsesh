@@ -1,3 +1,4 @@
+import { invalidateGymAndWallDirectories } from '../../../lib/directory-revalidation';
 import { eq, and, isNull, sql } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import { randomUUID } from 'node:crypto';
@@ -501,8 +502,7 @@ export const userMutations = {
       throw accountDeletionUnavailable();
     }
 
-    // Kiosks showing one of the account's boards keep their last snapshot until
-    // something wakes them: the boards are gone, so send each one a tombstone.
+    invalidateGymAndWallDirectories();
     for (const boardId of previewBoardIds) {
       try {
         await publishBoardQueuePreviewTombstoneForBoard(boardId);

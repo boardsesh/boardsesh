@@ -8,7 +8,8 @@ import { SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
 import { boardTypeLabel } from '@boardsesh/board-constants';
 import { supportsStaticBoardRender } from '@boardsesh/board-config';
 import { isBoardTypeVisible } from '@boardsesh/board-config/visibility';
-import { getBoardVisibilityFlags } from '@/app/lib/boards/board-visibility.server';
+import { approveMarketingDirectory } from '@/app/lib/marketing-document-cache.server';
+import { getBoardDirectoryVisibility } from '@/app/lib/boards/board-visibility.server';
 import { PageShell, PageSection } from '@/app/components/ui/page-shell';
 import LocaleLink from '@/app/components/i18n/locale-link';
 import { getServerTranslation } from '@/app/lib/i18n/server';
@@ -34,11 +35,14 @@ export async function generateMetadata() {
 }
 
 export default async function SupportedBoardsPage() {
-  const [{ t, locale }, labels, visibilityFlags] = await Promise.all([
+  const [{ t, locale }, labels, { flags: visibilityFlags, shareable }] = await Promise.all([
     getServerTranslation('website'),
     getStoreButtonLabels(),
-    getBoardVisibilityFlags(),
+    getBoardDirectoryVisibility(),
   ]);
+  if (shareable) {
+    approveMarketingDirectory('/boards');
+  }
   const visibleBoards = SUPPORTED_BOARDS.filter((board) => isBoardTypeVisible(board, visibilityFlags));
   return (
     <PageShell title={t('boardsTitle')} lead={t('boardsLead')} width="wide">

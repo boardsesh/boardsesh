@@ -18,9 +18,14 @@ vi.mock('@/app/lib/db/db', () => ({
     },
   },
 }));
-const rollout = vi.hoisted(() => ({ enabled: false }));
+const approveMarketingDirectory = vi.hoisted(() => vi.fn());
+vi.mock('@/app/lib/marketing-document-cache.server', () => ({ approveMarketingDirectory }));
+const rollout = vi.hoisted(() => ({ enabled: false, shareable: true }));
 vi.mock('@/app/lib/boards/board-visibility.server', () => ({
-  getBoardVisibilityFlags: async () => ({ 'quantum-board': rollout.enabled }),
+  getBoardDirectoryVisibility: async () => ({
+    flags: { 'quantum-board': rollout.enabled },
+    shareable: rollout.shareable,
+  }),
 }));
 vi.mock('@/app/lib/i18n/server', () => ({
   getServerTranslation: async (namespace: string | readonly string[]) => ({
@@ -55,6 +60,19 @@ async function renderPage() {
 }
 
 describe('supported boards public entry', () => {
+  it('admits the gallery only after a public flag decision', async () => {
+    approveMarketingDirectory.mockClear();
+    rollout.shareable = false;
+    try {
+      await SupportedBoardsPage();
+      expect(approveMarketingDirectory).not.toHaveBeenCalled();
+    } finally {
+      rollout.shareable = true;
+    }
+    await SupportedBoardsPage();
+    expect(approveMarketingDirectory).toHaveBeenCalledWith('/boards');
+  });
+
   it('shows the Quantum compatibility link only when rollout is enabled', async () => {
     expect((await renderPage()).querySelector('#quantum')).toBeNull();
     rollout.enabled = true;

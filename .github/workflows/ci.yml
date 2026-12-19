@@ -300,6 +300,12 @@ jobs:
               - 'scripts/__tests__/production-deploy-serial-plan.test.ts'
               - 'scripts/__tests__/static-asset-deploy-origin.test.ts'
               - 'scripts/cloudflare-apply.test.ts'
+              - 'packages/web/app/lib/marketing-page-cache.ts'
+              - 'scripts/marketing-cache-impact.ts'
+              - 'packages/shared/i18n/locales/en-US/website.json'
+              - 'scripts/__tests__/marketing-cache-impact.test.ts'
+              - 'scripts/revalidate-marketing-pages.ts'
+              - 'scripts/warm-marketing-pages*.ts'
               # Reads ci.yml, which reaches this job via rootCi; named here so
               # editing the suite alone also triggers it.
               - 'scripts/__tests__/ci-docker-web-workflow.test.ts'
@@ -1029,6 +1035,8 @@ jobs:
             scripts/__tests__/production-deploy-serial-plan.test.ts \
             scripts/__tests__/static-asset-deploy-origin.test.ts \
             scripts/cloudflare-apply.test.ts \
+            scripts/__tests__/marketing-cache-impact.test.ts \
+            scripts/warm-marketing-pages.test.ts \
             scripts/__tests__/ci-docker-web-workflow.test.ts \
             scripts/__tests__/public-page-overflow-workflow.test.ts \
             scripts/__tests__/service-image-build-cache.test.ts \

@@ -1,3 +1,4 @@
+import { invalidateDirectory } from '../../../lib/directory-revalidation';
 import { GraphQLError } from 'graphql';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
@@ -210,15 +211,14 @@ export const sprayWallModerationMutations = {
         await purgeSprayWallFeedItems(tx, loaded.wall.layoutId);
       }
 
-      // Acting on the wall answers every report waiting on it, whichever way the
-      // admin went: an unhide is "looked at it, it is fine", and leaving those
-      // rows pending would put the wall back in the queue forever.
+      // Both hide and unhide resolve the reports. Otherwise they requeue forever.
       await tx
         .update(dbSchema.sprayWallReports)
         .set({ reviewedAt: now, reviewedBy: ctx.userId! })
         .where(and(eq(dbSchema.sprayWallReports.wallId, loaded.wall.id), isNull(dbSchema.sprayWallReports.reviewedAt)));
     });
 
+    invalidateDirectory('spraywalls');
     logger.info('Spray wall hidden flag set', {
       layoutId: loaded.wall.layoutId,
       hidden: validated.hidden,

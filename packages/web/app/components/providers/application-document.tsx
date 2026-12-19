@@ -1,5 +1,7 @@
 import { buildDocsUrl } from '@boardsesh/docs-links';
 import React from 'react';
+import { PATHNAME_HEADER } from '@/app/lib/request-pathname-header';
+import { marketingRoute } from '@/app/lib/marketing-page-cache';
 import { documentDisplayFont } from './document-display-font';
 import ApplicationProviderStack from './application-provider-stack';
 import { CONSENT_PREPAINT_SCRIPT } from '@/app/lib/consent';
@@ -19,6 +21,7 @@ export default async function ApplicationDocument({
   locale: Locale;
   requestHeaders: Headers;
 }) {
+  const shared = !!marketingRoute(requestHeaders.get(PATHNAME_HEADER) ?? '');
   const DevTranslationEditor =
     process.env.NODE_ENV === 'development'
       ? (await import('@/app/components/i18n/dev-translation-editor')).default
@@ -45,8 +48,8 @@ export default async function ApplicationDocument({
           locale={locale}
           enableExpoAuthBridge={process.env.BOARDSESH_WEB === '1'}
           resources={resources}
-          initialBrowser={classifyMarketingBrowser(requestHeaders.get('user-agent') ?? '')}
-          sharesMarketingHtml={false}
+          initialBrowser={classifyMarketingBrowser(shared ? '' : (requestHeaders.get('user-agent') ?? ''))}
+          sharesMarketingHtml={shared}
           developerHref={developerHref}
           devEditor={
             DevTranslationEditor ? (

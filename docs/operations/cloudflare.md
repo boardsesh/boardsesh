@@ -1908,21 +1908,55 @@ analytics; kiosks show no banner and use minimal operational telemetry.
 
 ### Anonymous marketing HTML (#8140)
 
-The `boardsesh:www-marketing-html-edge-cache` rule admits exact,
-unprefixed public documents: `/`, `/apps`, `/apps/kilter`, `/apps/aurora`,
-`/apps/moonboard`, `/apps/woods` and `/compare/spray-wall-apps`. It uses the
-origin's 300-second shared-cache lifetime and a further 300-second stale window.
-Browsers revalidate (`max-age=0`). This is the eighth managed cache rule; it is
-separate because combining it with the board expression exceeds Cloudflare's
-4096-character expression limit.
+The `boardsesh:www-marketing-html-edge-cache` rule uses the exact paths in
+`packages/web/app/lib/marketing-page-cache.ts`. Cloudflare honors a dedicated
+TTL on successful anonymous HTML. Browsers and other CDNs receive no-store.
 
-The marketing branch and middleware both bypass queries, authorization, session
-cookies (legacy, Better Auth login and bridged, including secure/chunked names)
-and Next router requests. Homepage requests carrying `boardsesh-locale` bypass
-so a saved-language redirect still executes. Guide URLs are English-only and
-ignore that language preference. Other locale homepages remain uncached.
-`Vary` includes Cookie, Authorization and the Next router fields for shared
-caches that honor them; Cloudflare's explicit request gates remain essential.
+| Public document | Maximum edge lifetime | URL count |
+| --- | --- | --- |
+| English app guides, hub and comparison | 30 days | 6 |
+| About, For gyms and Bring your logbook | 30 days | 18 |
+| Homepage, legal and privacy | 24 hours | 18 |
+| Boards, gyms and the three gym facets | 1 hour | 30 |
+| Spray wall finder | 15 minutes | 6 |
+
+The five translated prefixes are `/de`, `/es`, `/fr`, `/it` and `/zh-CN`.
+Translated documents save language after hydration so shared HTML never sets a
+cookie. Without JavaScript a direct visit preserves the URL language for that
+page only. Unprefixed pages with a saved language bypass the cache for the
+redirect, except the English-only guides. Queries, credentials, session cookies,
+router traffic, redirects, errors and responses setting cookies stay outside.
+Gym MCP, support, playlists, build plans and account pages have no entry.
+Directory renders must opt in after successful public data and rollout checks.
+
+#### Activation and invalidation
+
+Use the existing web Cloudflare purge token, zone ID and backend revalidation
+secret documented under public catalogue climb HTML. Additionally configure
+the same dedicated `MARKETING_REVALIDATE_SECRET` on Railway production web and
+GitHub Production. With that secret absent only the original seven documents
+retain their five-minute policy. The first render may bypass during the shared
+Cloudflare permissions probe. No page waits for the probe.
+
+On deployment the asset publisher compares the new source to the live release
+and last successful workflow baseline. It follows page and layout imports and
+maps changed translation sections to affected route and language tags. The
+production web job submits known tags to `/api/internal/revalidate-marketing`
+after origin smoke. Unrelated deploys retain cached HTML and hashed assets.
+Changes to the route registry currently refresh all registered marketing pages.
+The dependency scan does not infer external data changes or runtime-generated
+imports. Update its mapping when adding indirect dependencies or translation
+namespaces. A failed purge fails the workflow without rolling back a healthy
+origin. Retry after checking credentials. Purge removed URLs separately.
+
+Backend mutations use `REVALIDATE_SECRET` and the same endpoint with
+`{"group":"gyms"}` or `{"group":"spraywalls"}`. After changing a board launch
+flag externally, POST `{"group":"boards"}` with that bearer token to expire
+the server flag and both board and gym directories. Repeat the appropriate
+group after out-of-band imports or web-revalidate warnings. Verify HTTP 204,
+wait 15 seconds, then check for MISS followed by HIT in one location.
+Notifications are best effort. Missed invalidations can leave stale entries
+until expiry. The in-flight render guard assumes one active web process.
 
 Shared marketing HTML must contain deterministic platform markup and no recent
 beta cards. Fresh beta waits for session resolution, sends a signed-in viewer's
@@ -1941,8 +1975,7 @@ before keeping the marketing TTL. It withdraws ordinary and CDN cache
 directives on Flight/non-HTML responses, ineligible requests, redirects, errors
 and responses setting cookies, while preserving intentional board 308s.
 
-After deployment, read each target twice with a normal browser User-Agent and
-no cookies: the repeat should return `cf-cache-status: HIT` and the public cache
-policy. Check a session-cookie request, saved-language homepage and RSC request
-separately: none should reuse that document. Rollback disables the
-marketing rule; existing board caching stays enabled.
+After deployment check a repeated anonymous GET, a signed-in request, an RSC
+request and a saved-language redirect. Only the anonymous HTML should hit.
+For rollback disable the marketing edge rule and purge existing marketing tags
+before restoring eligibility. Board climb caching has a separate rule.

@@ -1,3 +1,4 @@
+import { invalidateDirectory } from '../../lib/directory-revalidation';
 import { createHash } from 'node:crypto';
 import { and, asc, count, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
@@ -172,8 +173,6 @@ export async function repairGymCanonicalSlug(input: CanonicalSlugRepairInput, co
       }
     }
     const now = new Date();
-    // The alias stays deleted. Exchanging its slug keeps the survivor's old URL
-    // resolving through the exact same merge graph, without manufacturing a gym.
     await db
       .update(tables.gyms)
       .set({ slug: gym.slug, updatedAt: now, syncFrozenAt: now })
@@ -193,6 +192,7 @@ export async function repairGymCanonicalSlug(input: CanonicalSlugRepairInput, co
       after: { slug: input.slug, ownerId: gym.ownerId, aliasGymUuid: alias.uuid, aliasSlug: gym.slug },
       details: { expectedStateHash: input.expectedStateHash, expectedAliasStateHash: input.expectedAliasStateHash },
     });
+    invalidateDirectory('gyms');
     return {
       gymUuid: gym.uuid,
       slug: input.slug,
