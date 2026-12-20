@@ -2,7 +2,7 @@ import type { InstagramArtworkStyle } from '@boardsesh/graphql/operations';
 import { materialSurfaces } from '@boardsesh/velvet-tokens';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Image, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { HighlightOutcome, HighlightRequest } from '../../hooks/use-highlight-share';
 import type { ManagedSheetHandle } from '../../providers/sheet-presentation-provider';
 import { cardCorners, spacing } from '../../theme/tokens';
@@ -11,7 +11,7 @@ import { ModalSheet } from '../ModalSheet';
 import { SegmentedControl } from '../SegmentedControl';
 import { SheetTopBar, type SheetTopBarTrailing } from '../SheetTopBar';
 import { Text } from '../Text';
-import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
+import { useHighlightMenuSize } from './use-highlight-menu-size';
 import { HighlightActions, type Destination } from './HighlightActions';
 import { HighlightClimbSummary } from './HighlightClimbSummary';
 import { HighlightStyles } from './HighlightStyles';
@@ -30,6 +30,7 @@ export default function HighlightShareSheet({ request, generation, onFinish }: P
   const { t } = useTranslation('common');
   const { height } = useWindowDimensions();
   const sheet = useRef<ManagedSheetHandle>(null);
+  const { snapPoints, onMenuLayout } = useHighlightMenuSize();
   const outcome = useRef<HighlightOutcome>('dismissed');
   const [visible, setVisible] = useState(true);
   const [editor, setEditor] = useState<Editor>();
@@ -61,13 +62,17 @@ export default function HighlightShareSheet({ request, generation, onFinish }: P
       style = 'minimal';
     }
     setEditor({ destination: next, style });
-    sheet.current?.snapToIndex(1);
+    if (Platform.OS !== 'android') {
+      sheet.current?.snapToIndex(1);
+    }
   }
 
   function back() {
     artwork.cancel();
     setEditor(undefined);
-    sheet.current?.snapToIndex(0);
+    if (Platform.OS !== 'android') {
+      sheet.current?.snapToIndex(0);
+    }
   }
 
   const message = {
@@ -120,7 +125,8 @@ export default function HighlightShareSheet({ request, generation, onFinish }: P
     <ModalSheet
       ref={sheet}
       visible={visible}
-      snapPoints={MEDIUM_LARGE_SNAP_POINTS}
+      snapPoints={snapPoints}
+      androidContentSized
       scrollable
       onClose={() => {
         artwork.cancel();
@@ -142,7 +148,7 @@ export default function HighlightShareSheet({ request, generation, onFinish }: P
         </>
       }
     >
-      <View style={styles.body}>
+      <View key={editor ? 'editor' : 'actions'} style={styles.body} onLayout={editor ? undefined : onMenuLayout}>
         {!editor ? (
           <>
             {target.kind === 'climb' && climbSummary && <HighlightClimbSummary target={target} climb={climbSummary} />}

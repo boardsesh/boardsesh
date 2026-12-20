@@ -23,6 +23,7 @@ const calls = vi.hoisted(() => ({
 }));
 
 vi.mock('react-native', () => ({
+  Platform: { OS: 'ios' },
   View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   ActivityIndicator: () => <div>loading</div>,
   Image: ({ source }: { source: { uri: string } }) => <span>{source.uri}</span>,
@@ -95,7 +96,7 @@ vi.mock('../../ModalSheet', () => ({
     ) : null;
   },
 }));
-vi.mock('../../sheet-snap-points', () => ({ MEDIUM_LARGE_SNAP_POINTS: ['50%', '90%'] }));
+vi.mock('../use-highlight-menu-size', () => ({ useHighlightMenuSize: () => ({ snapPoints: ['50%', '90%'] }) }));
 vi.mock('../../../theme/tokens', () => ({ cardCorners: {}, spacing: {}, borderRadius: {} }));
 vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'font' }) }));
 vi.mock('../../../lib/graphql/client', () => ({ getHttpClient: () => ({ request: calls.request }) }));
