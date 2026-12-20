@@ -188,6 +188,7 @@ export const QueueSheet = forwardRef<QueueSheetHandle, QueueSheetProps>(function
         currentClimbQueueItem={currentClimbQueueItem}
         historyCount={historyCount}
         active={isPresented}
+        queueVisible={activeOrPresented}
         presentation="sheet"
         onClose={onClose}
         onClimbPress={onClimbPress}

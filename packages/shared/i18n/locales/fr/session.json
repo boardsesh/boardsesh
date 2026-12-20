@@ -489,6 +489,8 @@
     "queue": {
       "unknownClimb": "Bloc inconnu",
       "removeClimb": "Supprimer le bloc",
+      "skipList": "Liste · sauté au balayage",
+      "skipBoard": "Autre board · ignoré",
       "positionLabel": "position {{position}}",
       "addedByAria": "Ajouté par {{name}}",
       "syncError": "Erreur de synchronisation de la file",

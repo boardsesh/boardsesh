@@ -7,8 +7,12 @@ import {
 } from '@boardsesh/queue';
 import type { ActiveBoardForCompatibility } from '@boardsesh/board-config';
 import {
+  findQueuedListNeighbour,
+  isListWalkEntry,
   prepareQueueNavigation,
+  resolveTrackPosition,
   selectNextQueueItemWithSuggestions,
+  swipeWalksPast,
   type PreparedQueueNavigation,
   type ReachableClimbPredicate,
 } from './queue-navigation';
@@ -28,6 +32,96 @@ type QueueWalkOptions = QueueWalkBoard & {
   /** F3 now-slot mode: the History / Up next line while nothing is current. */
   historyCount?: number | null;
 };
+
+export type UpNextSkipReason = 'list' | 'incompatible';
+
+/**
+ * Queue rows a swipe reaches, keyed by absolute index so the sheet can mark
+ * skips without moving entries or changing the edit and drag coordinates.
+ *
+ * Scan the queue once for playable picks, then follow just the queued part
+ * of the list. The first peek leaves the queue for good. Walking every
+ * suggestion or rescanning the remaining queue per step would be costly for
+ * the player badge, which updates even with the sheet closed.
+ */
+export function projectUpNext(
+  queue: ClimbQueue,
+  currentItem: ClimbQueueItem | null,
+  source: PlaylistSuggestionSource | null,
+  { historyCount, activeConfig, isReachable }: QueueWalkOptions = {},
+): { count: number; skipped: ReadonlyMap<number, UpNextSkipReason> } {
+  const start = upNextStart(queue, currentItem, historyCount);
+  const skipped = new Map<number, UpNextSkipReason>();
+  if (!source && !activeConfig) {
+    return { count: queue.length - start, skipped };
+  }
+
+  const prepared = source ? prepareQueueNavigation(queue) : undefined;
+  let position = resolveTrackPosition(queue, currentItem, source, prepared);
+  let lastPlayed = currentItem ? start - 1 : -1;
+  let aheadOnly = position.kind === 'upNext';
+  for (let index = start; index < queue.length; index += 1) {
+    const item = queue[index];
+    if (position.kind !== 'off' && source && isListWalkEntry(item, source)) {
+      skipped.set(index, 'list');
+      continue;
+    }
+    if (swipeWalksPast(item, activeConfig, isReachable)) {
+      skipped.set(index, 'incompatible');
+      continue;
+    }
+    lastPlayed = index;
+    if (!source) {
+      continue;
+    }
+    if (position.kind === 'off') {
+      position = resolveTrackPosition(queue, item, source, prepared);
+      aheadOnly = position.kind === 'upNext';
+    } else {
+      // A manual pick of the list successor advances the list. Other picks
+      // leave it where it was and resume only at an entry ahead of them.
+      const next = (position.kind === 'list' ? position.trackIndex : position.resumeIndex) + 1;
+      aheadOnly = source.climbs[next]?.uuid !== item.climb?.uuid;
+      if (!aheadOnly) {
+        position = { kind: 'list', trackIndex: next };
+      }
+    }
+  }
+
+  // The list can reuse an adjacent saved row. Count that exact entry, never
+  // another copy of the climb that the walk left behind (#7237, #7250).
+  if (source && prepared && position.kind !== 'off' && lastPlayed >= 0) {
+    let next = (position.kind === 'list' ? position.trackIndex : position.resumeIndex) + 1;
+    while (skipped.size && next < source.climbs.length) {
+      const neighbour = findQueuedListNeighbour(
+        queue,
+        lastPlayed,
+        source.climbs[next].uuid,
+        1,
+        activeConfig,
+        isReachable,
+        aheadOnly,
+      );
+      const index = neighbour && prepared.firstIndexByUuid.get(neighbour.uuid);
+      if (index == null || !skipped.delete(index)) {
+        break;
+      }
+      // Moving behind an explicit pick makes that pick Next again. The
+      // forward walk ends on this repeated entry, before any further list rows.
+      if (
+        index < lastPlayed &&
+        !isListWalkEntry(queue[lastPlayed], source) &&
+        !swipeWalksPast(queue[lastPlayed], activeConfig, isReachable)
+      ) {
+        break;
+      }
+      lastPlayed = index;
+      aheadOnly = false;
+      next += 1;
+    }
+  }
+  return { count: queue.length - start - skipped.size, skipped };
+}
 
 /**
  * Walk forward from `from` along `source` exactly as successive swipes do, and

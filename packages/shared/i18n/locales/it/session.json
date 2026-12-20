@@ -489,6 +489,8 @@
     "queue": {
       "unknownClimb": "Blocco sconosciuto",
       "removeClimb": "Rimuovi blocco",
+      "skipList": "Lista · salta scorrendo",
+      "skipBoard": "Altro pannello · saltato",
       "positionLabel": "posizione {{position}}",
       "addedByAria": "Aggiunto da {{name}}",
       "syncError": "Errore di sincronizzazione della coda",
