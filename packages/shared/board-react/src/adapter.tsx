@@ -1,4 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
+import type { ClimbUpdateReceiptVariables } from '@boardsesh/graphql/operations/new-climb-feed';
 import type { QueryClient } from '@tanstack/react-query';
 import type { SaveTickMutationResponse, SaveTickMutationVariables } from '@boardsesh/graphql/operations';
 import type { ClimbStatsForClimbEntry } from '@boardsesh/graphql/operations';
@@ -46,6 +47,11 @@ export type BoardAdapter = {
   isAuthLoading: boolean;
   executeHttp: ExecuteHttp;
   executeWs: ExecuteWs;
+  /** Read only an already-committed edit from the server after a lost reply. */
+  readClimbUpdateReceipt?: (
+    identity: ClimbUpdateReceiptVariables,
+    signal: AbortSignal,
+  ) => Promise<UpdateClimbResponse | null>;
   /** Atomic local climb + replay storage; null keeps the platform's network path. */
   saveClimbOffline?: (
     input: SaveClimbInput,

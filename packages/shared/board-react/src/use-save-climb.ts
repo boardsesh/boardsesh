@@ -8,7 +8,8 @@ import {
   type UpdateClimbMutationResponse,
 } from '@boardsesh/graphql/operations/new-climb-feed';
 import type { BoardName, UpdateClimbInput } from '@boardsesh/shared-schema';
-import { useBoardAdapter } from './adapter';
+import { GraphQLMutationTimeoutError } from '@boardsesh/graphql-client';
+import { useBoardAdapter, type BoardAdapter } from './adapter';
 import {
   isDuplicateClimbError,
   toSaveClimbInput,
@@ -135,7 +136,54 @@ export type UpdateClimbOptions = UpdateClimbInput & {
   onlineAttempt?: { retry: boolean; onStart: () => void };
 };
 
+// On resume the deadline can fire before a socket delivers its reply. Check
+// the original receipt once over HTTP. Never resend an edit automatically:
+// it might not have reached the server, and newer work could now be there.
+async function confirmTimedOutEdit(
+  error: unknown,
+  { uuid, boardType, clientMutationId, sprayWallUuid }: UpdateClimbInput,
+  authEpoch: number | undefined,
+  { isAuthEpochCurrent, readClimbUpdateReceipt }: BoardAdapter,
+): Promise<UpdateClimbMutationResponse> {
+  if (
+    !(error instanceof GraphQLMutationTimeoutError) ||
+    error.operationName !== 'UpdateClimb' ||
+    !clientMutationId ||
+    !readClimbUpdateReceipt ||
+    authEpoch === undefined ||
+    !isAuthEpochCurrent?.(authEpoch)
+  ) {
+    throw error;
+  }
+
+  // Bound the extra wait even if HTTP deadlines are disabled or the transport
+  // ignores cancellation. A failed confirmation preserves the original error.
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      resolve(null);
+      controller.abort();
+    }, 2_000);
+  });
+  try {
+    const receipt = await Promise.race([
+      readClimbUpdateReceipt({ clientMutationId, climbUuid: uuid, boardType, sprayWallUuid }, controller.signal),
+      deadline,
+    ]);
+    if (receipt?.uuid === uuid && typeof receipt.isDraft === 'boolean' && isAuthEpochCurrent(authEpoch)) {
+      return { updateClimb: receipt };
+    }
+  } catch {
+    // An older API or lost connection cannot confirm this edit.
+  } finally {
+    clearTimeout(timer);
+  }
+  throw error;
+}
+
 export function useUpdateClimb() {
+  const adapter = useBoardAdapter();
   const {
     isAuthenticated,
     executeWs,
@@ -144,7 +192,7 @@ export function useUpdateClimb() {
     captureAuthEpoch,
     isAuthEpochCurrent,
     updateClimbOffline,
-  } = useBoardAdapter();
+  } = adapter;
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -181,7 +229,7 @@ export function useUpdateClimb() {
       const result = await executeWs<UpdateClimbMutationResponse, UpdateClimbMutationVariables>(
         { query: UPDATE_CLIMB_MUTATION, variables },
         climbWriteOptions(authEpoch),
-      );
+      ).catch((error: unknown) => confirmTimedOutEdit(error, variables.input, authEpoch, adapter));
       if (authEpoch === undefined || isAuthEpochCurrent?.(authEpoch) !== false) {
         try {
           await afterClimbWrite?.({

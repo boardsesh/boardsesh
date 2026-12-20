@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
-import { connectivity, credential, executeMock, renderBoardAdapter, wsMocks } from './board-adapter-fixture';
+import { CLIMB_UPDATE_RECEIPT } from '@boardsesh/graphql/operations/new-climb-feed';
+import {
+  connectivity,
+  credential,
+  executeMock,
+  httpRequestMock,
+  renderBoardAdapter,
+  wsMocks,
+} from './board-adapter-fixture';
 import { notifyWsClientDisposed } from '../../lib/graphql/ws-client-lifecycle';
 
 it('refuses to obtain another WebSocket for a climb edit after the account changes', async () => {
@@ -15,6 +23,23 @@ it('refuses to obtain another WebSocket for a climb edit after the account chang
     'Account changed while saving climb',
   );
   expect(wsMocks.getClient).toHaveBeenCalledOnce();
+});
+
+it('checks the committed edit over HTTP with the caller cancellation signal', async () => {
+  const adapter = renderBoardAdapter({ downloadsEnabled: true });
+  const signal = new AbortController().signal;
+  const identity = { clientMutationId: 'receipt', boardType: 'spray', climbUuid: 'climb', sprayWallUuid: 'wall' };
+  const receipt = { uuid: identity.climbUuid, isDraft: true };
+  httpRequestMock.mockResolvedValueOnce({ climbUpdateReceipt: receipt });
+
+  await expect(adapter.readClimbUpdateReceipt?.(identity, signal)).resolves.toEqual(receipt);
+
+  expect(httpRequestMock).toHaveBeenCalledExactlyOnceWith({
+    document: CLIMB_UPDATE_RECEIPT,
+    variables: identity,
+    signal,
+  });
+  expect(executeMock).not.toHaveBeenCalled();
 });
 
 describe('BoardAdapterWrapper offline gating', () => {

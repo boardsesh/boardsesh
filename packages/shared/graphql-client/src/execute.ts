@@ -1,5 +1,11 @@
 import type { Client } from 'graphql-ws';
-import { GraphQLOperationError, GraphQLTransportClosedError, isLikeCloseEvent, parseRateLimitError } from './errors';
+import {
+  GraphQLMutationTimeoutError,
+  GraphQLOperationError,
+  GraphQLTransportClosedError,
+  isLikeCloseEvent,
+  parseRateLimitError,
+} from './errors';
 import { getOperationName } from './operation-name';
 import {
   MUTATION_TIMEOUT_MS,
@@ -107,7 +113,7 @@ export function execute<TData = unknown, TVariables = Record<string, unknown>>(
       let unsubscribe: (() => void) | undefined;
 
       const timer = setTimeout(() => {
-        settle(() => reject(new Error(`GraphQL mutation '${opName}' timed out after ${options.timeoutMs}ms`)));
+        settle(() => reject(new GraphQLMutationTimeoutError(opName, options.timeoutMs)));
       }, options.timeoutMs);
 
       function settle(fn: () => void) {

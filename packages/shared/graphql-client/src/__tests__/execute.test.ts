@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Client, Sink } from 'graphql-ws';
 import { execute } from '../execute';
-import { GraphQLOperationError, GraphQLTransportClosedError } from '../errors';
+import { GraphQLMutationTimeoutError, GraphQLOperationError, GraphQLTransportClosedError } from '../errors';
 
 type FakeClient = Client & {
   emit: (payload: Parameters<NonNullable<Sink['next']>>[0]) => void;
@@ -147,6 +147,8 @@ describe('execute', () => {
     const promise = execute(client, { query: 'mutation Foo { ok }' }, 100);
     vi.advanceTimersByTime(150);
     await expect(promise).rejects.toThrow(/timed out after 100ms/);
+    await expect(promise).rejects.toBeInstanceOf(GraphQLMutationTimeoutError);
+    await expect(promise).rejects.toMatchObject({ operationName: 'Foo', timeoutMs: 100 });
     expect(client.unsubscribe).toHaveBeenCalled();
   });
 

@@ -169,6 +169,22 @@ export const UPDATE_CLIMB_MUTATION = gql`
   }
 `;
 
+export const CLIMB_UPDATE_RECEIPT = gql`
+  query ClimbUpdateReceipt($clientMutationId: ID!, $climbUuid: ID!, $boardType: String!, $sprayWallUuid: String) {
+    climbUpdateReceipt(
+      clientMutationId: $clientMutationId
+      climbUuid: $climbUuid
+      boardType: $boardType
+      sprayWallUuid: $sprayWallUuid
+    ) {
+      uuid
+      createdAt
+      publishedAt
+      isDraft
+    }
+  }
+`;
+
 export const DELETE_DRAFT_CLIMB_MUTATION = gql`
   mutation DeleteDraftClimb($uuid: ID!, $boardType: String!) {
     deleteDraftClimb(uuid: $uuid, boardType: $boardType)
@@ -243,6 +259,17 @@ export type UpdateClimbMutationVariables = {
 
 export type UpdateClimbMutationResponse = {
   updateClimb: UpdateClimbResult;
+};
+
+export type ClimbUpdateReceiptVariables = {
+  clientMutationId: string;
+  climbUuid: string;
+  boardType: string;
+  sprayWallUuid?: string | null;
+};
+
+export type ClimbUpdateReceiptResponse = {
+  climbUpdateReceipt: UpdateClimbResult | null;
 };
 
 export type DeleteDraftClimbMutationVariables = {
