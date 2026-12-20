@@ -4,6 +4,14 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-20
+
+### Fixed
+
+- Public climb lists load faster on boards with few logged ascents at your angle. ([#8892](https://github.com/boardsesh/boardsesh/pull/8892))
+- When you return to an edit after losing connection, Boardsesh can confirm a save that already went through. ([#8891](https://github.com/boardsesh/boardsesh/pull/8891))
+- Log a send more reliably while your board syncs. ([#8878](https://github.com/boardsesh/boardsesh/pull/8878))
+
 ## 2026-12-18
 
 ### App update

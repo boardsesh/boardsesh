@@ -1,6 +1,27 @@
 {
-  "generatedAt": "2026-12-18T11:39:29.999Z",
+  "generatedAt": "2026-12-20T05:39:58.710Z",
   "entries": [
+    {
+      "prNumber": 8892,
+      "category": "fixed",
+      "title": "Public climb lists load faster on boards with few logged ascents at your angle.",
+      "mergedAt": "2026-12-20T05:26:11Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8892"
+    },
+    {
+      "prNumber": 8891,
+      "category": "fixed",
+      "title": "When you return to an edit after losing connection, Boardsesh can confirm a save that already went through.",
+      "mergedAt": "2026-12-20T05:25:45Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8891"
+    },
+    {
+      "prNumber": 8878,
+      "category": "fixed",
+      "title": "Log a send more reliably while your board syncs.",
+      "mergedAt": "2026-12-20T00:25:47Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8878"
+    },
     {
       "prNumber": 8847,
       "category": "fixed",
