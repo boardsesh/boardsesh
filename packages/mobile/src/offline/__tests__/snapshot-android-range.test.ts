@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ARTIFACT_SCHEMA_VERSION,
@@ -6,9 +7,9 @@ import {
   classifySnapshotTransferFailure,
   isNetworkError,
   isScopeDownloadComplete,
-  pullSync,
   readBootstrapRetryState,
   runMigrations,
+  stampLocalUserId,
   type GraphQLFetch,
   type SnapshotManifestEntry,
 } from '@boardsesh/offline-sync';
@@ -17,10 +18,19 @@ import { reachability, state } from './snapshot-source-file-system';
 
 vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 vi.mock('../../lib/env', () => ({ SNAPSHOT_BASE_URL: 'https://example.test/board-snapshots/v1' }));
-vi.mock('../../lib/error-reporting', () => ({ reportHandledError: vi.fn() }));
+vi.mock('../../lib/error-reporting', () => ({ reportHandledError: vi.fn(), addErrorBreadcrumb: vi.fn() }));
+vi.mock('../../lib/analytics', () => ({ track: vi.fn() }));
+vi.mock('../../lib/auth-store', () => ({
+  captureAuthCredentialGeneration: () => 1,
+  isAuthCredentialGenerationCurrent: () => true,
+}));
+vi.mock('../../lib/connectivity/connectivity-store', () => ({
+  getConnectivitySnapshot: () => ({ deviceReachability: 'reachable', backend: 'reachable' }),
+}));
 vi.mock('../artifact-transfer-telemetry', () => ({ reportArtifactTransfer: vi.fn() }));
 
 import { clearRetainedDownloadTasks, isDownloadTaskRetained } from '../download-task-retention';
+import { pullSync } from '../offline-sync-adapter';
 import { mobileSnapshotSource } from '../snapshot-source';
 
 const scopeKey = 'kilter:1:5';
@@ -85,8 +95,10 @@ describe('Android snapshot range responses', () => {
 
   it('waits for cooldowns, stops at the transport cap and completes through paging', async () => {
     const db = createTestDatabase();
+    const queryClient = new QueryClient();
     try {
       await runMigrations(db);
+      await stampLocalUserId(db, 'owner');
       state.downloadError = new Error(nativeRejection);
       const onScopeDownloadComplete = vi.fn();
       const onSnapshotBootstrapError = vi.fn();
@@ -100,7 +112,8 @@ describe('Android snapshot range responses', () => {
       };
       let now = Date.parse(builtAt);
       const pull = () =>
-        pullSync(db, { invalidateQueries: vi.fn() }, fetch, {
+        pullSync(db, queryClient, fetch, {
+          viewerUserId: 'owner',
           enabledBoards: [scopeKey],
           snapshotSource: {
             ...mobileSnapshotSource,
@@ -130,6 +143,7 @@ describe('Android snapshot range responses', () => {
       );
       expect(await isScopeDownloadComplete(db, scopeKey)).toBe(true);
     } finally {
+      queryClient.clear();
       db.close();
     }
   });
