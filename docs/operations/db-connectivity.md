@@ -247,13 +247,25 @@ stats select, and the shared climb search — and deliberately **not** inside
 `withConnectRetry` or `packages/db`, where it would change behaviour for the
 backend, the sync runners and every script.
 
-**Cancellation covers two of the three.** On a timeout the helper calls
-`query.cancel()` the way the health probe does, so a timed-out statement does not
-fire later against a recovered pool. That only works for raw postgres.js
-queries. The list front door's search is drizzle-issued and exposes no
-`.cancel()`, so there the deadline sheds the _caller_ while the statement runs to
-completion still holding its connection. Worth knowing mid-incident: shedding
-list renders does not immediately hand connections back.
+**The two raw postgres.js reads use `query.cancel()`.** On a timeout the helper
+cancels the pending query the way the health probe does, so a timed-out statement
+does not fire later against a recovered pool.
+
+**Public list searches share one budget across their Drizzle transactions (#4738).**
+A queued `BEGIN` can still acquire a connection after the caller times out. The
+search checks the budget before joining the queue, on acquisition and after
+setup. An expired transaction rolls back without issuing a catalogue query.
+The stats search and any fallback use the same clock. Each transaction sets
+`statement_timeout` locally to the smaller of the remaining budget at acquisition
+and any nonzero database limit, in the same round trip that disables parallel
+workers. A running query can outlive the caller by setup and network latency.
+The list still returns a 5xx on failure. Other callers keep their own timeouts.
+
+For a `climb-search` deadline, inspect `searchTransaction` (1 for the first
+search and 2 for the fallback), `searchPhase` (`acquire`, `setup` or `select`)
+and `searchPhaseMs` in the existing list-page error log. Acquisition includes
+connecting and beginning the transaction. The select phase includes committing
+and receiving the result.
 
 Cancelling a **queued** query is free — postgres.js removes it from the queue and
 rejects it locally. Cancelling one that is already **executing** opens a

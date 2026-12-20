@@ -1,12 +1,16 @@
 import 'server-only';
 import { unstable_cache } from 'next/cache';
 import { getReadDb } from '@/app/lib/db/db';
-import { searchClimbs as sharedSearchClimbs, mapSearchInputToParams } from '@boardsesh/db/queries';
+import {
+  searchClimbs as sharedSearchClimbs,
+  mapSearchInputToParams,
+  type SerialPlanReadBudget,
+} from '@boardsesh/db/queries';
 import { getBoardClimbSearchTag } from '@/app/lib/climb-search-cache';
 import type { ParsedBoardRouteParameters, SearchRequestPagination, BoardName, Climb } from '@/app/lib/types';
 import { sortObjectKeys } from '@/app/lib/cache-utils';
 import { resolveClimbNoMatch } from '@/app/lib/no-match-climb';
-import { withReadDeadline } from '@/app/lib/db/read-deadline';
+import { DbReadTimeoutError, FRONT_DOOR_READ_DEADLINE_MS, withReadDeadline } from '@/app/lib/db/read-deadline';
 import { hasLiveSearchData, LIVE_SEARCH_DATA_TTL_SECONDS } from '@/app/lib/live-search-data-boards';
 
 /**
@@ -28,6 +32,48 @@ const CACHE_DURATION_FILTERED_SEARCH = 60 * 60; // 1 hour for filtered searches
  * surface.
  */
 const CACHE_DURATION_LIVE_DATA_FRONT_DOOR = LIVE_SEARCH_DATA_TTL_SECONDS;
+
+/**
+ * Bound the caller even when the pool never hands over a connection. Drizzle
+ * cannot cancel a queued transaction, so check the same clock again when the
+ * transaction starts and before a second search can enter the queue.
+ */
+async function runListSearch(run: (readBudget: SerialPlanReadBudget) => ReturnType<typeof sharedSearchClimbs>) {
+  const startedAt = performance.now();
+  let phaseStartedAt = startedAt;
+  let searchPhase: Parameters<SerialPlanReadBudget>[0] = 'acquire';
+  let searchTransaction = 0;
+  let timedOut = false;
+  const readBudget: SerialPlanReadBudget = (nextPhase) => {
+    const now = performance.now();
+    const remainingMs = FRONT_DOOR_READ_DEADLINE_MS - Math.floor(now - startedAt);
+    if (timedOut || remainingMs <= 0) {
+      throw new DbReadTimeoutError('climb-search', FRONT_DOOR_READ_DEADLINE_MS);
+    }
+    if (nextPhase === 'acquire') {
+      searchTransaction++;
+    }
+    searchPhase = nextPhase;
+    phaseStartedAt = now;
+    return remainingMs;
+  };
+
+  try {
+    return await withReadDeadline('climb-search', run(readBudget));
+  } catch (error) {
+    if (error instanceof DbReadTimeoutError) {
+      timedOut = true;
+      // The list page already logs the error. Include the stuck phase without
+      // any search text, credentials or raw SQL.
+      Object.assign(error, {
+        searchPhase,
+        searchTransaction,
+        searchPhaseMs: Math.floor(performance.now() - phaseStartedAt),
+      });
+    }
+    throw error;
+  }
+}
 
 /**
  * Module-level query function with explicit arguments so unstable_cache holds a
@@ -57,13 +103,8 @@ async function _executeClimbSearch(
   // `mapSearchInputToParams` lives in `@boardsesh/db` so the SSR path and the
   // GraphQL resolver share the same input → params shape. Don't duplicate the
   // falsy-collapse rules here.
-  //
-  // The deadline is what stops a saturated pool turning this into an unbounded
-  // wait — postgres.js queues with no acquire timeout. drizzle exposes no
-  // `.cancel()`, so this bounds the caller, not the statement.
-  const result = await withReadDeadline(
-    'climb-search',
-    sharedSearchClimbs(db, params, mapSearchInputToParams(searchParams), userId),
+  const result = await runListSearch((readBudget) =>
+    sharedSearchClimbs(db, params, mapSearchInputToParams(searchParams), userId, readBudget),
   );
 
   const climbs: Climb[] = result.climbs.map((row) => ({
