@@ -22,6 +22,7 @@
 // adoption rule apply to it too. A failed send is reported and dropped: the
 // next change, or the next seed, brings the phone back in step.
 
+import { hasIncomingCrewTick } from './rest-timer-crew-tick';
 import { getSetting } from '../settings';
 import type { SessionRestCadenceInput, SetSessionRestCadencePayload } from '@boardsesh/shared-schema/generated';
 import {
@@ -81,7 +82,11 @@ export type CrewRestPublisher = {
 };
 
 /** `boundaryAtMs`: when an anchor NOW's beat started on this phone, so the crew's counts from the same instant. */
-type PendingConfigure = { anchor: CrewAnchorRequest; boundaryAtMs: number | null };
+type PendingConfigure = {
+  anchor: CrewAnchorRequest;
+  boundaryAtMs: number | null;
+  departedTickId?: string | null;
+};
 
 /** `onSettled` runs once the server answered, or the send failed. */
 type QueuedSend = { input: SessionRestCadenceInput; config: CrewConfigFields | null; onSettled?: () => void };
@@ -201,7 +206,28 @@ export function createCrewRestPublisher({
         state,
         nowMs: nowMs(),
       });
-      return input === null ? null : { input, config: normalizeCrewConfig(own) };
+      if (input === null) {
+        return null;
+      }
+      const item = state.stagePacing?.queueItemUuid;
+      if (
+        item != null &&
+        state.crew !== null &&
+        own.source === 'stage' &&
+        own.mode === 'afterTick' &&
+        own.advanceOn !== 'deadline'
+      ) {
+        if (input.anchor === 'CLEAR') {
+          // CLEAR excludes the previous visit, including after a quick return.
+          input.tickQueueItemUuid = item;
+          input.tickAcceptanceId = request.departedTickId;
+        } else if (input.anchor === 'KEEP' && hasIncomingCrewTick(state, item)) {
+          // A late shortening must name the exact go it was planned for.
+          input.tickQueueItemUuid = item;
+          input.tickAcceptanceId = state.crew.tickAcceptanceId;
+        }
+      }
+      return { input, config: normalizeCrewConfig(own) };
     });
   }
 
@@ -425,6 +451,7 @@ export function createCrewRestPublisher({
           };
           requestConfigure({
             anchor: resolveAnchor2(),
+            departedTickId: getState().invalidatedCrewAcceptance?.id,
             boundaryAtMs: action.transition === 'anchorNow' ? action.atMs : null,
           });
           return;

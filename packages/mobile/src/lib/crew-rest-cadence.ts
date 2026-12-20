@@ -351,7 +351,7 @@ function applyCrewCadence(
     crew.qualifyingTickAcceptedAtMs = null;
     crew.lastTick = null;
   }
-  adoptCrewCadence(crew, { replaceLocal: change.isSnapshot });
+  adoptCrewCadence(crew, { replaceLocal: change.isSnapshot, action: change.action });
   return crew.config === null ? 'unsupported' : 'adopted';
 }
 

@@ -405,6 +405,26 @@ in the crew.
   for an update. A cadence or settings change on that phone never re-arms or configures the
   session, so it cannot replace the crew's clock. The hold goes with the session.
 
+### Crew workouts across stage changes
+
+A stage change and a crewmate’s tick can reach the holder in either order.
+The builder’s debounced `CONFIGURE CLEAR` names the incoming item in
+`tickQueueItemUuid` and the previous visit’s spent receipt in `tickAcceptanceId`.
+Each server write attempt checks the current clock. A tagged, accepted tick
+for the incoming item with a different ID keeps its rest. A holder leaving a
+climb spends that visit’s tick, even without the workout on that phone. Next
+then Previous cancels pending advances and retries until a fresh go. A new,
+live tagged tick from a crewmate can earn an advance on that climb again.
+
+For `CONFIGURE KEEP`, the same fields identify the live tick the builder saw.
+Either a KEEP or a CLEAR that preserved the incoming tick can shorten a
+running rest. If its old deadline is still ahead and its new deadline is more
+than five seconds behind, the server opens one five-second claim window for
+that receipt. It keeps the elapsed rest and the usual
+revision and beat-spacing checks. A paused clock, a settings change, or an
+untagged tick cannot open this window. Legacy requests retain their existing
+CLEAR and KEEP behavior. Deploy the backend before the mobile update.
+
 Stories: `rest-timer-crew--crew-passenger` (also `--crew-holder`, `--crew-unheld`,
 `--sheet-crew-passenger` and `--sheet-crew-holder`) fake a crew and Sam's clock on one simulator.
 

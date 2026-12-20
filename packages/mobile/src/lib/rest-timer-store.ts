@@ -33,6 +33,14 @@ import { invalidateRestTimerControlIntent } from './rest-timer-foreground-state'
 // announces nothing, so the two never echo each other.
 
 import type { CrewRestCadence } from './crew-rest-cadence';
+import {
+  freshTickAfterAdvance,
+  hasIncomingCrewTick,
+  nextSpentTick,
+  rejectsCrewTick,
+  rememberSpentTick,
+  type SpentCrewTick,
+} from './rest-timer-crew-tick';
 import { getRestTimerStartMs, type RestTimerMode } from './rest-timer';
 import { getAfterTickRestFloorMs, isTickFreshEnoughToArm } from './rest-timer-auto-advance';
 import {
@@ -78,7 +86,7 @@ export type RestTimerState = {
   /** What the countdown counts from. `null` = armed but nothing to count yet. */
   anchorMs: number | null;
   qualifyingTickAcceptedAtMs?: number | null;
-  invalidatedCrewAcceptance?: { sessionId: string; serverMs: number };
+  invalidatedCrewAcceptance?: SpentCrewTick;
   isRunning: boolean;
   /** Frozen elapsed while paused; meaningless while running. */
   pausedElapsedSeconds: number;
@@ -155,10 +163,11 @@ export type RestTimerState = {
    * backend deploy (#5380 QA): the local move never reached the server, the
    * rejoin put the old climb back, and the crew clock's seed brought back the
    * last tick on it, so the finished 4x4 set ran its rest again and moved on a
-   * second time. A fresh tick logged here on that climb clears it: the climber
+   * second time. A fresh local or live peer tick on that climb clears it: the climber
    * went again, and that go earns its own rest. Cleared on arm and disarm.
    */
   advancedFromQueueItemUuid: string | null;
+  advancedFromTickId?: string | null;
 };
 
 const INITIAL_STATE: RestTimerState = {
@@ -248,20 +257,7 @@ function setState(next: RestTimerState): void {
   if (next === state) {
     return;
   }
-  if (
-    next.qualifyingTickAcceptedAtMs == null &&
-    state.qualifyingTickAcceptedAtMs != null &&
-    state.crew?.qualifyingTickAcceptedAtServerMs != null
-  ) {
-    next = {
-      ...next,
-      invalidatedCrewAcceptance: {
-        sessionId: state.crew.sessionId,
-        serverMs: state.crew.qualifyingTickAcceptedAtServerMs,
-      },
-    };
-  }
-  state = next;
+  state = rememberSpentTick(state, next);
   for (const listener of listeners) {
     listener();
   }
@@ -499,6 +495,13 @@ export function noteRestTimerTick(
   announce(tickAction);
 }
 
+/** A manual wall change spends this visit's tick, including on a holder with no local workout. */
+export function leaveCrewRestItem(queueItemUuid: string): void {
+  if (followsCrewTickRule() && state.lastTick?.queueItemUuid === queueItemUuid) {
+    setState({ ...state, lastTick: null, qualifyingTickAcceptedAtMs: null, cycleId: state.cycleId + 1 });
+  }
+}
+
 export function invalidateRestTimerAcceptedTick(): void {
   if (state.qualifyingTickAcceptedAtMs == null) {
     return;
@@ -655,11 +658,11 @@ export function noteRestTimerAutoAdvanceFired(
  * earns another one off the same climb (`advancedFromQueueItemUuid`).
  * Announces nothing: the move itself is the advance the crew clock hears about.
  */
-export function noteRestTimerAdvancedFrom(queueItemUuid: string | null): void {
+export function noteRestTimerAdvancedFrom(queueItemUuid: string | null, tickId = state.crew?.tickAcceptanceId): void {
   if (!state.armed || state.advancedFromQueueItemUuid === queueItemUuid) {
     return;
   }
-  setState({ ...state, advancedFromQueueItemUuid: queueItemUuid });
+  setState({ ...state, advancedFromQueueItemUuid: queueItemUuid, advancedFromTickId: tickId });
 }
 
 /**
@@ -806,7 +809,10 @@ export function applyRestTimerStagePacing(
   if (sameStagePacing(state.stagePacing, next)) {
     return;
   }
-  if (!state.armed || transition === 'none') {
+  // A crewmate's TICK can arrive before the effect that syncs the new stage.
+  // An unchanged CONFIGURE reply will be dropped by the revision floor.
+  const alreadyLogged = transition === 'waitForTick' && hasIncomingCrewTick(state, next?.queueItemUuid);
+  if (!state.armed || transition === 'none' || alreadyLogged) {
     setState({ ...state, stagePacing: next });
     if (state.armed) {
       announce({ type: 'stagePacing', sessionId: state.armedForSessionId, transition, atMs: nowMs });
@@ -911,7 +917,7 @@ export function crewConversionMoved(heldMs: number | null, freshMs: number | nul
  */
 export function adoptCrewCadence(
   crew: CrewRestCadence,
-  { replaceLocal = false }: { replaceLocal?: boolean } = {},
+  { replaceLocal = false, action }: { replaceLocal?: boolean; action?: string | null } = {},
 ): void {
   // A snapshot (the subscribe seed) is the whole truth: it replaces whatever
   // this phone did meanwhile, including an action whose send never landed.
@@ -936,10 +942,14 @@ export function adoptCrewCadence(
   const serverClockHeld =
     previous !== null &&
     previous.config !== null &&
+    previous.tickAcceptanceId === crew.tickAcceptanceId &&
     previous.anchorServerMs === crew.anchorServerMs &&
     previous.isRunning === crew.isRunning &&
     previous.pausedElapsedSeconds === crew.pausedElapsedSeconds;
-  const serverTickHeld = previous !== null && sameLastTick(previous.lastTick, crew.lastTick);
+  const serverTickHeld =
+    previous !== null &&
+    previous.tickAcceptanceId === crew.tickAcceptanceId &&
+    sameLastTick(previous.lastTick, crew.lastTick);
   const lastFiredHeld = previous !== null && previous.lastFiredBeatServerMs === crew.lastFiredBeatServerMs;
   // The crew's instants on this phone's clock, as held unless the server or the offset moved them.
   const crewAnchorMs =
@@ -962,11 +972,7 @@ export function adoptCrewCadence(
   const anchorMs = keepsOwnClock ? state.anchorMs : crewAnchorMs;
   const isRunning = keepsOwnClock ? state.isRunning : crew.isRunning;
   const pausedElapsedSeconds = keepsOwnClock ? state.pausedElapsedSeconds : crew.pausedElapsedSeconds;
-  const rejectsAcceptance =
-    crew.rejectedOwnAcceptance ||
-    (state.invalidatedCrewAcceptance?.sessionId === crew.sessionId &&
-      crew.qualifyingTickAcceptedAtServerMs != null &&
-      crew.qualifyingTickAcceptedAtServerMs <= state.invalidatedCrewAcceptance.serverMs);
+  const rejectsAcceptance = rejectsCrewTick(state.invalidatedCrewAcceptance, crew);
   const resolveLastTick = () => {
     if (rejectsAcceptance) {
       return null;
@@ -982,15 +988,16 @@ export function adoptCrewCadence(
       return state.lastFiredDeadlineMs;
     }
     if (lastFiredHeld && state.lastFiredDeadlineMs === previous.lastFiredBeatMs) {
-      return (
-        // Nothing fired here since: follow the conversion.
-        crewLastFiredBeatMs
-      );
+      // Nothing fired here since. Follow the conversion.
+      return crewLastFiredBeatMs;
     }
     return Math.max(state.lastFiredDeadlineMs ?? crewLastFiredBeatMs, crewLastFiredBeatMs);
   };
   const lastFiredDeadlineMs = resolveLastFiredDeadlineMs();
+  const freshPeerTick =
+    action === 'TICK' && previous !== null && !rejectsAcceptance && freshTickAfterAdvance(state, crew);
   const timerChanged =
+    freshPeerTick ||
     !state.armed ||
     state.armedForSessionId !== crew.sessionId ||
     anchorMs !== state.anchorMs ||
@@ -1006,19 +1013,8 @@ export function adoptCrewCadence(
     crewPacingDraft,
     anchorMs,
     qualifyingTickAcceptedAtMs: rejectsAcceptance ? null : (crew.qualifyingTickAcceptedAtMs ?? null),
-    ...(rejectsAcceptance && crew.qualifyingTickAcceptedAtServerMs != null
-      ? {
-          invalidatedCrewAcceptance: {
-            sessionId: crew.sessionId,
-            serverMs: Math.max(
-              state.invalidatedCrewAcceptance?.sessionId === crew.sessionId
-                ? state.invalidatedCrewAcceptance.serverMs
-                : -Infinity,
-              crew.qualifyingTickAcceptedAtServerMs,
-            ),
-          },
-        }
-      : {}),
+    invalidatedCrewAcceptance: nextSpentTick(state.invalidatedCrewAcceptance, crew, rejectsAcceptance),
+    advancedFromQueueItemUuid: freshPeerTick ? null : state.advancedFromQueueItemUuid,
     isRunning,
     pausedElapsedSeconds,
     lastTick,
