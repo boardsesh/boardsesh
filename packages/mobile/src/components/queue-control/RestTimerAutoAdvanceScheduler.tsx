@@ -35,7 +35,7 @@ import { useTrackPaging } from '../play-drawer/use-track-paging';
 import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import { useEffectiveRestPacing } from '../../hooks/use-effective-rest-pacing';
 import { useSessionTimerDriver } from '../../hooks/use-session-timer-driver';
-import { useRestTimerState } from '../../hooks/use-rest-timer';
+import { useRestTimerState, useRestTimerWallVisit } from '../../hooks/use-rest-timer';
 import { nowMs } from '../../lib/clock';
 import {
   restTimerForegroundGeneration,
@@ -135,6 +135,7 @@ export function RestTimerAutoAdvanceScheduler() {
 
   const { nextClimb, getQueueSnapshot, refreshPlaylistSuggestionSource, setSessionRestCadence } = useQueueActions();
   const { queue, currentClimbQueueItem, historyCount } = useQueueData();
+  const wallVisit = useRestTimerWallVisit(currentClimbQueueItem?.uuid ?? null);
   const playlistSuggestionSource = usePlaylistSuggestionSource();
   // A long list keeps going with the player closed too (#6664): the player
   // pages the track only while it is open, and a hands-free session walks the
@@ -357,7 +358,7 @@ export function RestTimerAutoAdvanceScheduler() {
       }
       const foregroundGeneration = restTimerForegroundGeneration();
       const controlGeneration = restTimerControlGeneration();
-      const wallQueueItemUuid = advanceInputsRef.current.currentClimbQueueItem?.uuid ?? null;
+      const visit = wallVisit.current;
       const sameSession = () =>
         getRestTimerState().crew?.sessionId === crew.sessionId && getQueueSnapshot().sessionId === crew.sessionId;
       const canFinishFire = () =>
@@ -370,7 +371,8 @@ export function RestTimerAutoAdvanceScheduler() {
         getRestTimerState().isRunning &&
         getRestTimerState().crew?.isRunning === true &&
         pacesTheCrew() &&
-        (getQueueSnapshot().currentClimbQueueItem?.uuid ?? null) === wallQueueItemUuid;
+        wallVisit.current === visit &&
+        (getQueueSnapshot().currentClimbQueueItem?.uuid ?? null) === visit.queueItemUuid;
       if (!canFinishFire()) {
         return;
       }
@@ -458,10 +460,7 @@ export function RestTimerAutoAdvanceScheduler() {
       const outcome = planCrewFireOutcome({ applied: payload.applied, change: payload.change, beatServerMs, attempt });
       switch (outcome.kind) {
         case 'advance':
-          if ((advanceInputsRef.current.currentClimbQueueItem?.uuid ?? null) !== wallQueueItemUuid) {
-            return;
-          }
-          noteRestTimerAdvancedFrom(wallQueueItemUuid);
+          noteRestTimerAdvancedFrom(visit.queueItemUuid, crew.tickAcceptanceId);
           playRestTimerCue({ kind: 'advance' });
           nextClimb('rest_timer');
           return;
@@ -501,6 +500,7 @@ export function RestTimerAutoAdvanceScheduler() {
       pacesTheCrew,
       scheduleCrewTimer,
       setSessionRestCadence,
+      wallVisit,
     ],
   );
 

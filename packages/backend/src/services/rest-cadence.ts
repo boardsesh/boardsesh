@@ -13,6 +13,7 @@
 // the stored anchor and interval, never from the phone (see
 // claimableRestCadenceBeatMs).
 
+import { configureRestAnchor } from './rest-cadence-configure';
 import type {
   SessionRestCadence,
   SessionRestCadenceAction,
@@ -180,6 +181,8 @@ export type RestCadenceState = RestCadenceConfig & {
   /** Fresh workout TICK acceptance; consumed once and never renewed by restore. */
   qualifyingTickAcceptedAtMs?: number | null;
   tickAcceptanceId?: string | null;
+  /** A long rest shortened past its beat gets at most one fresh claim window. */
+  shortenedTick?: boolean;
   isRunning: boolean;
   /** What the current cycle counts from; null = waiting for a tick. */
   anchorMs: number | null;
@@ -364,32 +367,6 @@ function restCadenceTickAnchorMs(
 }
 
 /**
- * The anchor a CONFIGURE KEEP from onTheMinute onto afterTick keeps: the rest
- * counts from the last advance. An onTheMinute anchor is its grid's origin,
- * often whole beats before the last one fired, so kept as it is the first
- * afterTick deadline falls before or just after that beat: the spacing fence
- * refuses it, it goes stale, and nothing advances until a TICK, a RESET or a
- * CONFIGURE NOW (#6754 review). A paused clock loses the same stretch from the
- * rest it froze, so RESUME lands on the same rest.
- */
-function restFromLastAdvance(
-  previous: Pick<RestCadenceState, 'anchorMs' | 'lastFiredBeatMs' | 'isRunning' | 'pausedElapsedSeconds'>,
-): Partial<Pick<RestCadenceState, 'anchorMs' | 'pausedElapsedSeconds'>> {
-  if (previous.anchorMs === null || previous.lastFiredBeatMs === null) {
-    return {};
-  }
-  const shiftMs = Math.max(0, previous.lastFiredBeatMs - previous.anchorMs);
-  if (shiftMs === 0) {
-    return {};
-  }
-  const anchorMs = previous.anchorMs + shiftMs;
-  if (previous.isRunning) {
-    return { anchorMs };
-  }
-  return { anchorMs, pausedElapsedSeconds: Math.max(0, previous.pausedElapsedSeconds - Math.ceil(shiftMs / 1000)) };
-}
-
-/**
  * Whether a beat sits too close to the last claimed one to claim: a beat only
  * a CONFIGURE reaching back can produce. A defence in depth behind the TICK
  * floor and the PAUSE bound, so no sequence of actions moves the wall twice
@@ -518,28 +495,17 @@ export function applyRestCadenceAction(
       if (!input.config) {
         return NOT_APPLICABLE;
       }
-      const anchor = input.anchor ?? 'KEEP';
-      let reanchored: Partial<RestCadenceState>;
-      if (anchor === 'NOW') {
-        reanchored = {
-          anchorMs: nowMs - clampMs(input.elapsedMs, MAX_REST_CADENCE_ELAPSED_MS),
-          pausedElapsedSeconds: 0,
-        };
-      } else if (anchor === 'CLEAR') {
-        reanchored = { anchorMs: null };
-      } else if (anchor === 'KEEP' && previous.mode === 'onTheMinute' && input.config.mode === 'afterTick') {
-        reanchored = restFromLastAdvance(previous);
-      } else {
-        reanchored = {};
-      }
       // The whole config comes from the input, autoAdvanceOnce too: a CONFIGURE without it clears a stored one.
       return {
         applicable: true,
         next: {
           ...withoutAdvanceOnce(previous),
           ...pickConfig(input.config),
-          ...(anchor === 'CLEAR' || anchor === 'NOW' ? { qualifyingTickAcceptedAtMs: null } : {}),
-          ...reanchored,
+          ...configureRestAnchor(previous, input, input.config, {
+            nowMs,
+            elapsedMs: clampMs(input.elapsedMs, MAX_REST_CADENCE_ELAPSED_MS),
+            graceMs: REST_CADENCE_FIRE_LATE_TOLERANCE_MS,
+          }),
           setByParticipantId: participantId,
         },
       };
@@ -570,7 +536,14 @@ export function applyRestCadenceAction(
         applicable: true,
         next: {
           ...previous,
-          ...(accepted ? { qualifyingTickAcceptedAtMs: nowMs, tickAcceptanceId: input.tickAcceptanceId ?? null } : {}),
+          // A new attempt on a send-only clock cannot borrow an older send's receipt.
+          ...(lastTick !== previous.lastTick && (accepted || previous.qualifyingTickAcceptedAtMs != null)
+            ? {
+                qualifyingTickAcceptedAtMs: accepted ? nowMs : null,
+                tickAcceptanceId: accepted ? (input.tickAcceptanceId ?? null) : null,
+                shortenedTick: false,
+              }
+            : {}),
           lastTick,
           anchorMs: tickAnchorMs,
           isRunning: true,
@@ -751,6 +724,7 @@ export function isRestCadenceState(candidate: unknown): candidate is RestCadence
     isOneOf(REST_CADENCE_SOURCES, state.source) &&
     typeof state.isRunning === 'boolean' &&
     (state.qualifyingTickAcceptedAtMs === undefined || isNullableNumber(state.qualifyingTickAcceptedAtMs)) &&
+    (state.shortenedTick === undefined || typeof state.shortenedTick === 'boolean') &&
     (state.tickAcceptanceId === undefined || isNullableString(state.tickAcceptanceId)) &&
     isNullableNumber(state.anchorMs) &&
     typeof state.pausedElapsedSeconds === 'number' &&
@@ -791,6 +765,7 @@ export function sameRestCadence(left: RestCadenceState | null, right: RestCadenc
     left.source === right.source &&
     left.isRunning === right.isRunning &&
     left.tickAcceptanceId === right.tickAcceptanceId &&
+    left.shortenedTick === right.shortenedTick &&
     left.qualifyingTickAcceptedAtMs === right.qualifyingTickAcceptedAtMs &&
     left.anchorMs === right.anchorMs &&
     left.pausedElapsedSeconds === right.pausedElapsedSeconds &&

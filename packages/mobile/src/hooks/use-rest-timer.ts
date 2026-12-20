@@ -1,8 +1,8 @@
 // React bindings for the rest-timer store (#5378). Kept out of
 // `lib/rest-timer-store.ts` so that module stays React-free and node-testable.
 
-import { useSyncExternalStore } from 'react';
-import { getRestTimerState, subscribeRestTimer, type RestTimerState } from '../lib/rest-timer-store';
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { getRestTimerState, leaveCrewRestItem, subscribeRestTimer, type RestTimerState } from '../lib/rest-timer-store';
 
 /**
  * The whole runtime state. The store hands back the SAME object between writes,
@@ -22,4 +22,20 @@ export function useRestTimerArmed(): boolean {
     () => getRestTimerState().armed,
     () => false,
   );
+}
+
+/** Distinguish A → B → A while the holder waits for a FIRE or its retry. */
+export function useRestTimerWallVisit(queueItemUuid: string | null) {
+  const visit = useRef({ queueItemUuid });
+  useLayoutEffect(() => {
+    const previous = visit.current.queueItemUuid;
+    if (previous === queueItemUuid) {
+      return;
+    }
+    visit.current = { queueItemUuid };
+    if (previous !== null) {
+      leaveCrewRestItem(previous);
+    }
+  }, [queueItemUuid]);
+  return visit;
 }
