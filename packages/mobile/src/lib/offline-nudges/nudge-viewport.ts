@@ -1,16 +1,18 @@
 import { createContext, useMemo } from 'react';
 import type { View } from 'react-native';
 
+export type ViewportBounds = React.RefObject<Pick<React.ComponentRef<typeof View>, 'measureInWindow'> | null>;
+
 type Viewport = {
   subscribe: (measure: () => void) => () => void;
   onScroll: () => void;
-  bounds?: React.RefObject<React.ComponentRef<typeof View> | null>;
+  bounds?: ViewportBounds;
 };
 
 export const NudgeViewport = createContext<Viewport | null>(null);
 
 /** Reuse the enclosing scroll surface, without polling or updating React on each frame. */
-export function useNudgeViewport(bounds?: React.RefObject<React.ComponentRef<typeof View> | null>): Viewport {
+export function useNudgeViewport(bounds?: ViewportBounds): Viewport {
   return useMemo(() => {
     const listeners = new Set<() => void>();
     return {
