@@ -99,9 +99,12 @@ affect a single request's reading.
 | `databaseBytes` | Already counted | Main file plus WAL and shared memory |
 | `totalBytes` | Already counted | SQLite subtotal plus artifacts and photos |
 
-Zero means absent or empty. An unreadable file leaves its field and dependent
-totals absent and sets `measurementAvailable` to false. Earlier releases report
-only the SQLite subtotal. Never infer the split from those samples.
+A reported missing or empty entry contributes zero. When `info()` throws or
+returns an invalid size for an existing entry, the app omits that field and
+dependent totals and sets `measurementAvailable` to false. Native directory
+totals can silently skip unreadable children, so check artifacts and photos
+independently even when the sample looks complete. Earlier releases report
+only the combined SQLite size. Never infer the split from those samples.
 
 1. On a debuggable Android build with a test account, confirm one committed tick
    and one queued save. Start an independent recorder before requesting a board.
