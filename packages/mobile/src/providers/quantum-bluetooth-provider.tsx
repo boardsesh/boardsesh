@@ -184,6 +184,22 @@ function drivingClimbKey(climb: QuantumPresenceClimb | null): string | null {
     : null;
 }
 
+function queueDriveTarget(modelId: QuantumBoardModelId | null, climb: QuantumPresenceClimb | null, slot: number) {
+  if (!modelId || !climb) {
+    return new Error('Quantum queue moved to no climb before the chosen color could light it');
+  }
+  const model = QUANTUM_MODELS[modelId];
+  const target = buildQuantumClimbLightTarget(
+    climb,
+    getQuantumGeometry(model.layoutId, model.sizeId),
+    model.layoutId,
+    getQuantumGeometryGeneration(model.layoutId, model.sizeId),
+  );
+  return target.ok
+    ? { slot, ...target.target }
+    : new Error(`Quantum queue moved to a climb the chosen color cannot light (${target.reason})`);
+}
+
 type LocalResolvedQuantumRoutePresence = ResolvedQuantumRoutePresence & {
   /** Local-only safety data. sanitizeQuantumRosterForPresence reconstructs the
    * wire shape and never forwards diode addresses to presence or analytics. */
@@ -366,6 +382,7 @@ export function QuantumBluetoothProvider({
     userUuid: string;
     routeUuid: string | null;
     pickWindow: BoardDrivingPickWindow;
+    queueFailure?: { request: number; error: Error };
   } | null>(null);
   const driveRequestRef = useRef(0);
   const driveWritingRef = useRef(false);
@@ -387,8 +404,11 @@ export function QuantumBluetoothProvider({
     queueKeyRef.current = queueKey;
     queueClimbRef.current = queueClimb;
   }, [queueClimb, queueKey]);
-  const clearDrivingIntent = useCallback(() => {
+  const clearDrivingIntent = useCallback((queueError?: Error) => {
     driveRequestRef.current += 1;
+    if (queueError && driveIntentRef.current) {
+      driveIntentRef.current.queueFailure = { request: driveRequestRef.current, error: queueError };
+    }
     driveIntentRef.current = null;
     notifyBoardDrivingIntent();
     setDrivingSlot(null);
@@ -1272,8 +1292,10 @@ export function QuantumBluetoothProvider({
     (
       input: QuantumActivateLayerInput,
       intent: NonNullable<typeof driveIntentRef.current>,
-      currentTarget: () => boolean = () => true,
+      queueGeneration: number,
     ): Promise<void> => {
+      // A different key always advances the generation, even when the queue returns.
+      const currentTarget = () => queueGenerationRef.current === queueGeneration;
       const isEligible = () =>
         driveIntentRef.current === intent &&
         activeConnectionOwnerRef.current === intent.owner &&
@@ -1370,26 +1392,14 @@ export function QuantumBluetoothProvider({
       // latest climb rather than silently lighting the stale selection. If that
       // climb cannot be lit, fail the pick so the sheet stays open and says so;
       // nothing has been armed or written for it yet.
-      const initialQueueClimb = queueClimbRef.current;
       const initialQueueKey = queueKeyRef.current;
       const initialQueueGeneration = queueGenerationRef.current;
-      let initialTarget = input;
-      if (initialQueueGeneration !== queueGenerationAtInvocation) {
-        const modelId = selectedModelIdRef.current;
-        if (!modelId || !initialQueueClimb) {
-          throw new Error('Quantum queue moved to no climb before the chosen color could light it');
-        }
-        const model = QUANTUM_MODELS[modelId];
-        const target = buildQuantumClimbLightTarget(
-          initialQueueClimb,
-          getQuantumGeometry(model.layoutId, model.sizeId),
-          model.layoutId,
-          getQuantumGeometryGeneration(model.layoutId, model.sizeId),
-        );
-        if (!target.ok) {
-          throw new Error(`Quantum queue moved to a climb the chosen color cannot light (${target.reason})`);
-        }
-        initialTarget = { ...target.target, slot: input.slot };
+      const initialTarget =
+        initialQueueGeneration === queueGenerationAtInvocation
+          ? input
+          : queueDriveTarget(selectedModelIdRef.current, queueClimbRef.current, input.slot);
+      if (initialTarget instanceof Error) {
+        throw initialTarget;
       }
       const intent: NonNullable<typeof driveIntentRef.current> = {
         slot: input.slot,
@@ -1404,44 +1414,31 @@ export function QuantumBluetoothProvider({
       setSelectedSlot(input.slot);
       setDrivingSlot(input.slot);
       setDrivingPhase('arming');
-      await enqueueDrive(
-        initialTarget,
-        intent,
-        () => queueGenerationRef.current === initialQueueGeneration && queueKeyRef.current === initialQueueKey,
-      );
+      await enqueueDrive(initialTarget, intent, initialQueueGeneration);
+      // Only the outstanding pick reports a queue stop. A later stop, pick or
+      // disconnect retires that failure even while the roster read is pending.
+      if (intent.queueFailure?.request === driveRequestRef.current && canUseConnection()) {
+        throw intent.queueFailure.error;
+      }
     },
     [canUseConnection, enqueueDrive, requireCurrentPlayer, stopDriving],
   );
 
-  useEffect(() => {
+  // Retire an unlightable target in the same commit as its generation change,
+  // before a pending roster read can resolve the pick.
+  useLayoutEffect(() => {
     const intent = driveIntentRef.current;
-    if (!intent || queueKey === lastDrivenQueueKeyRef.current) {
+    if (!intent || queueKey === lastDrivenQueueKeyRef.current || !canUseConnection()) {
       return;
     }
     lastDrivenQueueKeyRef.current = queueKey;
-    const queueGeneration = queueGenerationRef.current;
-    const modelId = selectedModelIdRef.current;
-    if (!modelId || !queueClimb) {
-      void stopDriving().catch(() => {});
+    const target = queueDriveTarget(selectedModelIdRef.current, queueClimb, intent.slot);
+    if (target instanceof Error) {
+      clearDrivingIntent(target);
       return;
     }
-    const model = QUANTUM_MODELS[modelId];
-    const target = buildQuantumClimbLightTarget(
-      queueClimb,
-      getQuantumGeometry(model.layoutId, model.sizeId),
-      model.layoutId,
-      getQuantumGeometryGeneration(model.layoutId, model.sizeId),
-    );
-    if (!target.ok) {
-      void stopDriving().catch(() => {});
-      return;
-    }
-    void enqueueDrive(
-      { slot: intent.slot, ...target.target },
-      intent,
-      () => queueGenerationRef.current === queueGeneration && queueKeyRef.current === queueKey,
-    ).catch(() => {});
-  }, [enqueueDrive, queueClimb, queueKey, stopDriving]);
+    void enqueueDrive(target, intent, queueGenerationRef.current).catch(() => {});
+  }, [canUseConnection, clearDrivingIntent, enqueueDrive, queueClimb, queueKey]);
 
   useEffect(() => {
     const intent = driveIntentRef.current;

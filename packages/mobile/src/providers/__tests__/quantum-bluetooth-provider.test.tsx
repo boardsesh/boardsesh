@@ -303,6 +303,7 @@ import {
   QuantumBluetoothProvider,
   useQuantumBluetoothActions,
   useQuantumBluetoothState,
+  type QuantumActivateLayerInput,
   type QuantumBluetoothActions,
   type QuantumBluetoothState,
 } from '../quantum-bluetooth-provider';
@@ -2048,6 +2049,11 @@ describe('QuantumBluetoothProvider', () => {
       });
     }
 
+    async function connectAndDrive() {
+      await connectForDriving();
+      await act(async () => latestActions!.startDriving(ACTIVATION));
+    }
+
     it('commits a real MiniPlayer Next to the queue and lights one Quantum replacement', async () => {
       drivingHarness(true);
       await connectForDriving();
@@ -2256,10 +2262,7 @@ describe('QuantumBluetoothProvider', () => {
         });
         return activate(input);
       });
-      let start!: Promise<void>;
-      act(() => {
-        start = latestActions!.startDriving(ACTIVATION);
-      });
+      const start = beginPick();
       await waitFor(() => expect(finishActivation).toBeTypeOf('function'));
       expect(latestState?.drivingPhase).toBe('arming');
       expect(isDrivingWall()).toBe(false);
@@ -2365,10 +2368,7 @@ describe('QuantumBluetoothProvider', () => {
             finishPreflight = resolve;
           }),
       );
-      let start!: Promise<void>;
-      act(() => {
-        start = latestActions!.startDriving({ ...ACTIVATION, climbUuid: ROUTE_UUID });
-      });
+      const start = beginPick({ climbUuid: ROUTE_UUID });
       await waitFor(() => expect(finishPreflight).toBeTypeOf('function'));
       let stop!: Promise<void>;
       act(() => {
@@ -2383,6 +2383,30 @@ describe('QuantumBluetoothProvider', () => {
       expect(controller.remove).not.toHaveBeenCalled();
     });
 
+    async function pauseColorPick(harness: ReturnType<typeof drivingHarness>, stage: 'activate' | 'refresh') {
+      const command = controller[stage];
+      const submit = command.getMockImplementation()!;
+      let finish!: () => void;
+      command.mockImplementationOnce(async (...args: unknown[]) => {
+        await submit(...args);
+        await new Promise<void>((resolve) => {
+          finish = resolve;
+        });
+        return harness.snapshot();
+      });
+      const pick = beginPick();
+      await waitFor(() => expect(finish).toBeTypeOf('function'));
+      return { pick, finish };
+    }
+
+    function beginPick(overrides: Partial<QuantumActivateLayerInput> = {}) {
+      let pick!: Promise<void>;
+      act(() => {
+        pick = latestActions!.startDriving({ ...ACTIVATION, ...overrides });
+      });
+      return pick;
+    }
+
     it.each(['fresh drive', 'same-route resume'] as const)(
       'waits for an issued activation in %s then removes only the confirmed owned target',
       async (startMode) => {
@@ -2394,23 +2418,7 @@ describe('QuantumBluetoothProvider', () => {
             await latestActions!.stopDriving();
           });
         }
-        let finishWrite!: () => void;
-        controller.activate.mockImplementationOnce(async (input: QuantumActivateTransaction) => {
-          input.onMutationSubmitted?.();
-          input.onActivationSubmitted?.();
-          harness.setPlayers([
-            { userId: input.userId, routeId: input.routeId, color: input.color!, remainingSeconds: 90 },
-          ]);
-          await new Promise<void>((resolve) => {
-            finishWrite = resolve;
-          });
-          return harness.snapshot();
-        });
-        let start!: Promise<void>;
-        act(() => {
-          start = latestActions!.startDriving(ACTIVATION);
-        });
-        await waitFor(() => expect(finishWrite).toBeTypeOf('function'));
+        const { pick: start, finish: finishWrite } = await pauseColorPick(harness, 'activate');
         let stop!: Promise<void>;
         act(() => {
           stop = latestActions!.stopDriving();
@@ -2432,20 +2440,7 @@ describe('QuantumBluetoothProvider', () => {
     it('preserves a foreign takeover when stopping an already-issued activation', async () => {
       const harness = drivingHarness();
       await connectForDriving();
-      let finishWrite!: () => void;
-      controller.activate.mockImplementationOnce(async (input: QuantumActivateTransaction) => {
-        input.onMutationSubmitted?.();
-        input.onActivationSubmitted?.();
-        await new Promise<void>((resolve) => {
-          finishWrite = resolve;
-        });
-        return harness.snapshot();
-      });
-      let start!: Promise<void>;
-      act(() => {
-        start = latestActions!.startDriving(ACTIVATION);
-      });
-      await waitFor(() => expect(finishWrite).toBeTypeOf('function'));
+      const { pick: start, finish: finishWrite } = await pauseColorPick(harness, 'activate');
       harness.setPlayers([
         { userId: '20000000-0000-4000-8000-000000000099', routeId: ROUTE_UUID, color: 0x00ff00, remainingSeconds: 90 },
       ]);
@@ -2465,10 +2460,7 @@ describe('QuantumBluetoothProvider', () => {
       'continues A to B to C when C overtakes B after %s submission',
       async (stage) => {
         const harness = drivingHarness();
-        await connectForDriving();
-        await act(async () => {
-          await latestActions!.startDriving(ACTIVATION);
-        });
+        await connectAndDrive();
         let finishWrite!: () => void;
         controller.activate.mockImplementationOnce(async (input: QuantumActivateTransaction) => {
           input.onMutationSubmitted?.();
@@ -2534,9 +2526,7 @@ describe('QuantumBluetoothProvider', () => {
         });
         let initialStart: Promise<void> | undefined;
         if (stage === 'initial target') {
-          act(() => {
-            initialStart = latestActions!.startDriving(ACTIVATION);
-          });
+          initialStart = beginPick();
         } else {
           harness.changeClimb(targetRoute);
         }
@@ -2562,10 +2552,7 @@ describe('QuantumBluetoothProvider', () => {
 
     it('only submits the latest B after B to C to B during asynchronous availability preflight', async () => {
       const harness = drivingHarness();
-      await connectForDriving();
-      await act(async () => {
-        await latestActions!.startDriving(ACTIVATION);
-      });
+      await connectAndDrive();
       let finishPreflight!: () => void;
       let blocked = false;
       localRecovery.isClimbWithdrawn.mockImplementation(async (climbUuid: string) => {
@@ -2596,10 +2583,7 @@ describe('QuantumBluetoothProvider', () => {
 
     it('ignores an unchanged cloned current climb from a full queue sync', async () => {
       const harness = drivingHarness();
-      await connectForDriving();
-      await act(async () => {
-        await latestActions!.startDriving(ACTIVATION);
-      });
+      await connectAndDrive();
       controller.activate.mockClear();
       harness.changeClimb(ROUTE_UUID);
       await act(async () => {
@@ -2611,10 +2595,7 @@ describe('QuantumBluetoothProvider', () => {
 
     it('keeps the confirmed climb lit when stopping a live drive', async () => {
       drivingHarness();
-      await connectForDriving();
-      await act(async () => {
-        await latestActions!.startDriving(ACTIVATION);
-      });
+      await connectAndDrive();
       await act(async () => {
         await latestActions!.stopDriving();
       });
@@ -2639,10 +2620,7 @@ describe('QuantumBluetoothProvider', () => {
         input.onActivationSubmitted?.();
         throw new Error('stale geometry was allowed');
       });
-      let start!: Promise<void>;
-      act(() => {
-        start = latestActions!.startDriving(ACTIVATION);
-      });
+      const start = beginPick();
       await waitFor(() => expect(finishPreflight).toBeTypeOf('function'));
       expect(latestState?.drivingPhase).toBe('arming');
       localRecovery.getQuantumGeometryGeneration.mockReturnValue(2);
@@ -2659,27 +2637,8 @@ describe('QuantumBluetoothProvider', () => {
       async (queueChange) => {
         const harness = drivingHarness();
         await connectForDriving();
-        let finishWrite!: () => void;
-        controller.activate.mockImplementationOnce(async (input: QuantumActivateTransaction) => {
-          input.onMutationSubmitted?.();
-          input.onActivationSubmitted?.();
-          harness.setPlayers([
-            { userId: input.userId, routeId: input.routeId, color: input.color!, remainingSeconds: 90 },
-          ]);
-          await new Promise<void>((resolve) => {
-            finishWrite = resolve;
-          });
-          return harness.snapshot();
-        });
-        let first!: Promise<void>;
-        act(() => {
-          first = latestActions!.startDriving(ACTIVATION);
-        });
-        await waitFor(() => expect(finishWrite).toBeTypeOf('function'));
-        let second!: Promise<void>;
-        act(() => {
-          second = latestActions!.startDriving({ ...ACTIVATION, controllerRouteUuid: THIRD_ROUTE_UUID, slot: 1 });
-        });
+        const { pick: first, finish: finishWrite } = await pauseColorPick(harness, 'activate');
+        const second = beginPick({ controllerRouteUuid: THIRD_ROUTE_UUID, slot: 1 });
         let expectedRoute = ACTIVE_ROUTE_UUID;
         if (queueChange !== 'unchanged clone') {
           harness.changeClimb(ACTIVE_ROUTE_UUID);
@@ -2706,7 +2665,7 @@ describe('QuantumBluetoothProvider', () => {
       },
     );
 
-    it.each([
+    const invalidTargets = [
       ['no current climb', null, 'moved to no climb'],
       [
         'a climb the color cannot light',
@@ -2714,32 +2673,15 @@ describe('QuantumBluetoothProvider', () => {
         { ...queueItem(THIRD_ROUTE_UUID), climb: { ...queueItem(THIRD_ROUTE_UUID).climb, frames: 'p1999999r12' } },
         'cannot light (missing-led-position)',
       ],
-    ] as const)(
+    ] as const;
+
+    it.each(invalidTargets)(
       'fails a color change when the queue moves to %s while the previous write settles',
       async (_queueChange, nextItem, message) => {
         const harness = drivingHarness();
         await connectForDriving();
-        let finishWrite!: () => void;
-        controller.activate.mockImplementationOnce(async (input: QuantumActivateTransaction) => {
-          input.onMutationSubmitted?.();
-          input.onActivationSubmitted?.();
-          harness.setPlayers([
-            { userId: input.userId, routeId: input.routeId, color: input.color!, remainingSeconds: 90 },
-          ]);
-          await new Promise<void>((resolve) => {
-            finishWrite = resolve;
-          });
-          return harness.snapshot();
-        });
-        let first!: Promise<void>;
-        act(() => {
-          first = latestActions!.startDriving(ACTIVATION);
-        });
-        await waitFor(() => expect(finishWrite).toBeTypeOf('function'));
-        let second!: Promise<void>;
-        act(() => {
-          second = latestActions!.startDriving({ ...ACTIVATION, controllerRouteUuid: THIRD_ROUTE_UUID, slot: 1 });
-        });
+        const { pick: first, finish: finishWrite } = await pauseColorPick(harness, 'activate');
+        const second = beginPick({ controllerRouteUuid: THIRD_ROUTE_UUID, slot: 1 });
         harness.changeItem(nextItem);
         await act(async () => {
           finishWrite();
@@ -2770,12 +2712,67 @@ describe('QuantumBluetoothProvider', () => {
       },
     );
 
+    it.each(invalidTargets)(
+      'rejects a pick if the queue moves to %s during its roster read',
+      async (_, item, reason) => {
+        const harness = drivingHarness();
+        await connectForDriving();
+        const { pick, finish } = await pauseColorPick(harness, 'refresh');
+        // A valid change can already be waiting behind this read when the bad climb arrives.
+        if (item) {
+          harness.changeClimb(ACTIVE_ROUTE_UUID);
+        }
+        harness.changeItem(item);
+        await act(async () => {
+          finish();
+          await expect(pick).rejects.toThrow(reason);
+        });
+        expect(controller.activate).not.toHaveBeenCalled();
+        expect(controller.remove).not.toHaveBeenCalled();
+        expect(latestState?.drivingSlot).toBeNull();
+        expect(latestState?.drivingPhase).toBe('off');
+        expect(isDrivingWall()).toBe(false);
+        harness.changeClimb(ROUTE_UUID);
+        await act(async () => latestActions!.startDriving(ACTIVATION));
+        expect(controller.activate).toHaveBeenCalledOnce();
+        expect(latestState?.drivingPhase).toBe('live');
+      },
+    );
+
+    it.each(['new pick', 'stop', 'disconnect', 'lost link'] as const)(
+      'keeps a queue-cancelled pick quiet after a %s during its roster read',
+      async (retirement) => {
+        const harness = drivingHarness();
+        await connectForDriving();
+        const { pick, finish } = await pauseColorPick(harness, 'refresh');
+        harness.changeItem(null);
+        harness.changeClimb(ACTIVE_ROUTE_UUID);
+        await act(async () => {
+          let next: Promise<void> | undefined;
+          if (retirement === 'new pick') {
+            next = latestActions!.startDriving({ ...ACTIVATION, slot: 1 });
+          }
+          if (retirement === 'stop') {
+            next = latestActions!.stopDriving();
+          }
+          if (retirement === 'disconnect') {
+            next = latestActions!.disconnect();
+          }
+          if (retirement === 'lost link') {
+            transport.onDisconnect.mock.calls.at(-1)![0]();
+          }
+          finish();
+          await expect(pick).resolves.toBeUndefined();
+          await next;
+        });
+        expect(controller.activate).toHaveBeenCalledTimes(retirement === 'new pick' ? 1 : 0);
+        expect(latestState?.drivingSlot).toBe(retirement === 'new pick' ? 1 : null);
+      },
+    );
+
     it('ignores a retained stop from the previous physical connection', async () => {
       drivingHarness();
-      await connectForDriving();
-      await act(async () => {
-        await latestActions!.startDriving(ACTIVATION);
-      });
+      await connectAndDrive();
       const previousActions = latestActions!;
       const previousStop = () => previousActions.stopDriving();
       await act(async () => {
@@ -2796,10 +2793,7 @@ describe('QuantumBluetoothProvider', () => {
 
     it('clears driving and the selected color when switching saved boards of the same model', async () => {
       const harness = drivingHarness();
-      await connectForDriving();
-      await act(async () => {
-        await latestActions!.startDriving(ACTIVATION);
-      });
+      await connectAndDrive();
       expect(latestState?.drivingSlot).toBe(0);
       harness.changeBoard('board-B', ACTIVE_ROUTE_UUID);
       await waitFor(() => expect(latestState?.status).toBe('disconnected'));
@@ -2819,10 +2813,7 @@ describe('QuantumBluetoothProvider', () => {
 
     it('requires a new color choice after disconnecting and reconnecting', async () => {
       const harness = drivingHarness();
-      await connectForDriving();
-      await act(async () => {
-        await latestActions!.startDriving(ACTIVATION);
-      });
+      await connectAndDrive();
       await act(async () => {
         await latestActions!.disconnect();
       });
