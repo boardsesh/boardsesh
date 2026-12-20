@@ -1011,13 +1011,13 @@ describe('Android App Links (verified intent filters)', () => {
     expect(prefixes).toEqual(expect.arrayContaining(['/join', '/b/', '/preview', '/auth/reset-password']));
   });
 
-  it('claims www only, because the apex cannot be verified', () => {
+  it('claims www and the short domain, because the boardsesh.com apex cannot be verified', () => {
     // https://boardsesh.com/.well-known/assetlinks.json is a 301 to www, which
     // Google's verifier rejects. On Android 11 and older one unverified host
     // fails verification for every host, so an apex entry here would stop the
     // www links opening the app on those phones.
     const hosts = new Set(verifiedLinkData().map((entry) => entry.host));
-    expect([...hosts]).toEqual(['www.boardsesh.com']);
+    expect(hosts).toEqual(new Set(['www.boardsesh.com', 'bse.sh']));
   });
 
   it('never claims a path that carries the OAuth callback', () => {

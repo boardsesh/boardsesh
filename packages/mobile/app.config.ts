@@ -459,13 +459,11 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       // target's DEVELOPMENT_TEAM build setting. Matches the existing main
       // target value baked into Boardsesh.xcodeproj/project.pbxproj.
       appleTeamId: '9L3HKPZBH3',
-      // Universal Links for the multiplayer join flow:
-      // https://www.boardsesh.com/join/{sessionId} (and the apex domain, since
-      // either can appear in a shared link). The web /join page is the no-app
-      // fallback. The matching apple-app-site-association is served by
-      // packages/web at /.well-known/apple-app-site-association. Changing this
-      // requires a native rebuild (it's baked into the entitlements).
-      associatedDomains: ['applinks:www.boardsesh.com', 'applinks:boardsesh.com'],
+      // Universal Links retain both long-link hosts for existing shares and
+      // /join/{sessionId}. Each host serves its own apple-app-site-association:
+      // packages/web for www, packages/backend for the short share routes.
+      // Associated domains are entitlements and require a native rebuild.
+      associatedDomains: ['applinks:www.boardsesh.com', 'applinks:boardsesh.com', 'applinks:bse.sh'],
       // Sign in with Apple. Expo injects the com.apple.developer.applesignin
       // entitlement; the capability must also be enabled on the com.boardsesh.app
       // App ID in the Apple Developer portal (manual, one-time). App Review
@@ -534,26 +532,15 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       package: androidPackage,
       ...(googleServicesFile ? { googleServicesFile } : {}),
       playStoreUrl: ANDROID_PLAY_STORE_URL,
-      // App Links for board shares, the multiplayer join flow and retired OTA preview links:
-      // https://www.boardsesh.com/b/{slug}/{angle}/list (including ?wall= for unlisted walls),
-      // https://www.boardsesh.com/join/{sessionId} and
-      // https://www.boardsesh.com/preview/pr-N, plus every classic board link
-      // (https://www.boardsesh.com/{board}/.../{angle}/list and .../view/{climb})
-      // through ANDROID_BOARD_LINK_PREFIXES, and the same links under /es, /fr
-      // and /de. A board path the app has no route for falls through
-      // +not-found to Home.
-      // www only, never the apex: boardsesh.com answers assetlinks.json with a
-      // 301 to www, which Google's verifier rejects, and on Android 11 and older
-      // one unverified host fails verification for every host in the app. No
-      // share builder emits an apex link. iOS keeps applinks:boardsesh.com
-      // because Apple's CDN follows that redirect.
+      // Both hosts must serve /.well-known/assetlinks.json directly before release.
+      // Android 11 and older fail verification for every host if one fails.
+      // Leave boardsesh.com out because it redirects to www. iOS retains that
+      // association since Apple's CDN follows the redirect.
+      // www keeps board and climb links (including /b/... with ?wall= for
+      // unlisted walls), join, workouts, playlists and legacy preview links.
       // The preview ingress remains for old shared links; +native-intent maps it
       // to What's New, where xprem's marker is the only branch picker.
-      // autoVerify lets Android open the link directly in the app once the
-      // Digital Asset Links file (served by packages/web at
-      // /.well-known/assetlinks.json) verifies the package signature. The web
-      // /join page is the no-app fallback. Changing this requires a native
-      // rebuild (it's baked into AndroidManifest.xml).
+      // Intent filters are baked into AndroidManifest.xml and require a rebuild.
       intentFilters: [
         // The Android Sharesheet delivers links in ACTION_SEND / EXTRA_TEXT.
         // Keep this separate from verified App Links. expo-share-intent reads
@@ -571,17 +558,23 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
             { scheme: 'https', host: 'www.boardsesh.com', pathPrefix: '/w/' },
             { scheme: 'https', host: 'www.boardsesh.com', pathPrefix: '/preview' },
             { scheme: 'https', host: 'www.boardsesh.com', pathPrefix: '/b/' },
-            ...ANDROID_PLAYLIST_LINK_PREFIXES.map((pathPrefix) => ({
-              scheme: 'https',
-              host: 'www.boardsesh.com',
-              pathPrefix,
-            })),
-            ...[...ANDROID_BOARD_LINK_PREFIXES, ...ANDROID_LOCALISED_BOARD_LINK_PREFIXES].map((pathPrefix) => ({
-              scheme: 'https',
-              host: 'www.boardsesh.com',
-              pathPrefix,
-            })),
+            ...[
+              ...ANDROID_PLAYLIST_LINK_PREFIXES,
+              ...ANDROID_BOARD_LINK_PREFIXES,
+              ...ANDROID_LOCALISED_BOARD_LINK_PREFIXES,
+            ].map((pathPrefix) => ({ scheme: 'https', host: 'www.boardsesh.com', pathPrefix })),
           ],
+          category: ['BROWSABLE', 'DEFAULT'],
+        },
+        {
+          // Separate filter: Android combines every host with every path in a filter.
+          action: 'VIEW',
+          autoVerify: true,
+          data: ['c', 'p', 'u', 't', 's', 'g', 'b'].map((prefix) => ({
+            scheme: 'https',
+            host: 'bse.sh',
+            pathPrefix: `/${prefix}/`,
+          })),
           category: ['BROWSABLE', 'DEFAULT'],
         },
         {

@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import type { ConfigContext } from 'expo/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SHORT_LINK_HOST, SHORT_LINK_PREFIXES } from '@boardsesh/play-view/short-link-url';
 import createExpoConfig from '../../app.config';
 
 afterEach(() => {
@@ -28,6 +29,27 @@ describe('Android Sharesheet', () => {
       { action: 'SEND', category: ['DEFAULT'], data: { mimeType: 'text/plain' } },
     ]);
     expect(config.plugins).toContainEqual(['expo-share-intent', expect.objectContaining({ disableAndroid: true })]);
+  });
+});
+
+describe('Verified public share links', () => {
+  it('claims the short domain on iOS and isolates its supported paths on Android', () => {
+    expect(resolveConfig().ios?.associatedDomains).toContain(`applinks:${SHORT_LINK_HOST}`);
+    const filters = resolveIntentFilters().filter((filter) =>
+      (Array.isArray(filter.data) ? filter.data : [filter.data]).some((entry) => entry?.host === SHORT_LINK_HOST),
+    );
+    expect(filters).toEqual([
+      {
+        action: 'VIEW',
+        autoVerify: true,
+        category: ['BROWSABLE', 'DEFAULT'],
+        data: SHORT_LINK_PREFIXES.map((prefix) => ({
+          scheme: 'https',
+          host: SHORT_LINK_HOST,
+          pathPrefix: `/${prefix}/`,
+        })),
+      },
+    ]);
   });
 });
 
@@ -60,6 +82,6 @@ describe('Android verified App Links', () => {
       .filter((filter) => filter.action === 'VIEW')
       .flatMap((filter) => (Array.isArray(filter.data) ? filter.data : [filter.data]).map((entry) => entry?.host));
     expect(hosts).not.toContain('boardsesh.com');
-    expect(new Set(hosts)).toEqual(new Set(['www.boardsesh.com']));
+    expect(new Set(hosts)).toEqual(new Set(['www.boardsesh.com', SHORT_LINK_HOST]));
   });
 });
