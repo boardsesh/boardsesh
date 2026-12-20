@@ -97,7 +97,7 @@ describe('useShareClimb', () => {
     await act(async () => result.current());
     expect(ctrl.highlight).toHaveBeenCalledWith({
       url: expectedReadableShareUrl,
-      climbSummary: { name: 'Test Climb', frames: 'p1145r15p1146r12' },
+      climbFrames: 'p1145r15p1146r12',
       target: {
         kind: 'climb',
         id: 'climb-uuid-123',

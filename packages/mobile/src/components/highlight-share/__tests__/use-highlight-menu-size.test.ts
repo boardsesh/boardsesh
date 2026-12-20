@@ -11,6 +11,7 @@ vi.mock('react-native', () => ({
   useWindowDimensions: () => ({ height: 874 }),
 }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 60 }) }));
+vi.mock('../../../theme/tokens', () => ({ spacing: { 2: 8, 3: 12, 10: 40, 12: 48 } }));
 vi.mock('../../../hooks/use-window-bottom-inset', () => ({ useWindowBottomInset: () => 34 }));
 vi.mock('../../SheetTopBar', () => ({ SHEET_TOP_BAR_HEIGHT: 56 }));
 
@@ -26,24 +27,40 @@ afterEach(() => {
 describe('opening the share menu', () => {
   it('leaves Android sizing to the native sheet', () => {
     platform.OS = 'android';
-    const { result } = renderHook(useHighlightMenuSize);
+    const { result } = renderHook(() => useHighlightMenuSize(false));
     act(() => result.current.onMenuLayout(menu(500)));
-    expect(result.current.snapPoints).toEqual(['50%', '90%']);
+    expect(result.current.snapPoints).toEqual(['50%', '100%']);
   });
 
-  it('grows past medium when Instagram rows arrive and clears the home indicator', () => {
-    const { result } = renderHook(useHighlightMenuSize);
-    act(() => result.current.onMenuLayout(menu(241)));
-    expect(result.current.snapPoints).toEqual(['50%', '90%']);
+  it('fits the shortcuts and grows when labels wrap without double-counting the bottom inset', () => {
+    const { result } = renderHook(() => useHighlightMenuSize(false));
+    act(() => result.current.onMenuLayout(menu(184)));
+    expect(result.current.snapPoints).toEqual([240, '100%']);
     act(() => result.current.onMenuLayout(menu(343.4)));
-    expect(result.current.snapPoints).toEqual([454, '90%']);
-    act(() => result.current.onMenuLayout(menu(241)));
-    expect(result.current.snapPoints).toEqual(['50%', '90%']);
+    expect(result.current.snapPoints).toEqual([400, '100%']);
+    act(() => result.current.onMenuLayout(menu(184)));
+    expect(result.current.snapPoints).toEqual([240, '100%']);
+  });
+
+  it('gives Story the remaining portrait space after the measured picker and insets', () => {
+    const { result } = renderHook(() => useHighlightMenuSize(false));
+    act(() => result.current.onPickerLayout(menu(88)));
+    expect(result.current.previewHeight).toBe(564);
+    act(() => result.current.onPickerLayout(menu(148)));
+    expect(result.current.previewHeight).toBe(504);
+  });
+
+  it('reserves space for crew controls and keeps artwork readable at large text sizes', () => {
+    const { result } = renderHook(() => useHighlightMenuSize(true));
+    act(() => result.current.onPickerLayout(menu(88)));
+    expect(result.current.previewHeight).toBe(512);
+    act(() => result.current.onPickerLayout(menu(700)));
+    expect(result.current.previewHeight).toBe(206);
   });
 
   it('keeps the scrollable menu below the editor detent at large text sizes', () => {
-    const { result } = renderHook(useHighlightMenuSize);
+    const { result } = renderHook(() => useHighlightMenuSize(false));
     act(() => result.current.onMenuLayout(menu(900)));
-    expect(result.current.snapPoints).toEqual([710, '90%']);
+    expect(result.current.snapPoints).toEqual([789, '100%']);
   });
 });

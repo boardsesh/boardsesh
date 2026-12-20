@@ -56,7 +56,7 @@ Climb → Share offers two extra transparent stickers for beta videos.
 - **Board** (the `beta` artwork style) shows the climb name above the full board. The selected holds match the current mirrored view. The grade and angle sit below the diagram, for example **V8 · 40°**. The sticker leaves out the board name and field labels.
 - **Text** leaves more of the video visible. Three centered lines show the climb name, the grade and angle (for example `V8 * 40°`), and Boardsesh. There’s no board diagram or app icon. If the climb has no grade, the second line shows just the angle. Direct sharing to Stories omits the Boardsesh line.
 
-Choose Instagram Reel to pick a local clip. For a video already in progress, open **Save image or copy sticker**, choose Board or Text and tap Copy sticker or Save. Support for pasting and importing transparent PNGs depends on the receiving editor. Boardsesh accepts clips from 3 to 60 seconds without a file size limit. A Reel receives a local video and a separate sticker. Copy sticker and Save sticker to Photos export only the PNG.
+Choose Reel to pick a local clip. For a video already in progress, open **Save image or copy sticker**, choose Board or Text and tap Copy sticker or Save. Support for pasting and importing transparent PNGs depends on the receiving editor. Boardsesh accepts clips from 3 to 60 seconds without a file size limit. A Reel receives a local video and a separate sticker. Copy sticker and Save sticker to Photos export only the PNG.
 
 ### Share your beta
 
@@ -95,15 +95,15 @@ Under the [session membership rules](./privacy.md#session-members-see-each-other
 
 ## Mobile flow
 
-Share opens one [bottom sheet](../mobile/mobile-sheets-vs-routes.md) across all six content types on iOS and Android. Climbs show their name, board, angle and a local thumbnail. Copy link and Share link work without rendering artwork. Highlights without a URL offer More sharing options instead. Instagram Story and Instagram Reel appear independently when installed and supported. Saving artwork works without Instagram.
+Share opens one [bottom sheet](../mobile/mobile-sheets-vs-routes.md) across all six content types on iOS and Android. Quick Share keeps the climb visible above a row of round shortcuts. A separate row opens the image and sticker options. Copy link and Share link work without rendering artwork. Highlights without a URL offer More sharing options instead. Story and Reel appear independently when installed and supported. Saving artwork works without Instagram.
 
-Choosing a destination expands the sheet. Back cancels pending work and restores the action list. The style picker uses local samples and requests just the selected preview. Stories start with an unbranded Card. Reels offer only stickers and start on Board for climbs or Minimal for other highlights. Climb export starts on Board so Copy sticker is immediately available. All other exports start on Card.
+Choosing an artwork destination expands the sheet. The portrait preview uses the space above the style picker. Back cancels pending work and restores the shortcuts. The style picker uses local samples and requests just the selected preview. Stories start with an unbranded Card. Reels offer only stickers and start on Board for climbs or Minimal for other highlights. Climb export starts on Board so Copy sticker is immediately available. All other exports start on Card.
 
 | Goal | Path from a climb |
 | --- | --- |
 | Send a link to a friend | Share → Share link → phone’s share menu |
-| Post a card | Share → Instagram Story → Open |
-| Add a diagram to footage | Share → Instagram Reel → Choose video |
+| Post a card | Share → Story → Open |
+| Add a diagram to footage | Share → Reel → Choose video |
 | Add text to a clip in progress | Share → Save image or copy sticker → Text → Copy sticker |
 | Save a card | Share → Save image or copy sticker → Card → Save |
 

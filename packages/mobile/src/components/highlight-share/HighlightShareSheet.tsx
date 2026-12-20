@@ -2,7 +2,7 @@ import type { InstagramArtworkStyle } from '@boardsesh/graphql/operations';
 import { materialSurfaces } from '@boardsesh/velvet-tokens';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Image, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, StyleSheet, View } from 'react-native';
 import type { HighlightOutcome, HighlightRequest } from '../../hooks/use-highlight-share';
 import type { ManagedSheetHandle } from '../../providers/sheet-presentation-provider';
 import { cardCorners, spacing } from '../../theme/tokens';
@@ -13,7 +13,6 @@ import { SheetTopBar, type SheetTopBarTrailing } from '../SheetTopBar';
 import { Text } from '../Text';
 import { useHighlightMenuSize } from './use-highlight-menu-size';
 import { HighlightActions, type Destination } from './HighlightActions';
-import { HighlightClimbSummary } from './HighlightClimbSummary';
 import { HighlightStyles } from './HighlightStyles';
 import { useHighlightArtwork } from './use-highlight-artwork';
 
@@ -26,11 +25,11 @@ type Props = {
 type Editor = { destination: Destination; style: InstagramArtworkStyle };
 
 export default function HighlightShareSheet({ request, generation, onFinish }: Props) {
-  const { target, url, climbSummary } = request;
+  const { target, url } = request;
   const { t } = useTranslation('common');
-  const { height } = useWindowDimensions();
   const sheet = useRef<ManagedSheetHandle>(null);
-  const { snapPoints, onMenuLayout } = useHighlightMenuSize();
+  const showScope = target.kind === 'session' && target.scope === 'both';
+  const { snapPoints, onMenuLayout, onPickerLayout, previewHeight } = useHighlightMenuSize(showScope);
   const outcome = useRef<HighlightOutcome>('dismissed');
   const [visible, setVisible] = useState(true);
   const [editor, setEditor] = useState<Editor>();
@@ -42,7 +41,6 @@ export default function HighlightShareSheet({ request, generation, onFinish }: P
     story: destination === 'story',
   });
   const { available, image, busy, feedback } = artwork;
-  const previewHeight = Math.max(206, Math.min(410, height * 0.45));
   const disabled = !image || !!busy;
 
   function close(result: HighlightOutcome) {
@@ -148,26 +146,27 @@ export default function HighlightShareSheet({ request, generation, onFinish }: P
         </>
       }
     >
-      <View key={editor ? 'editor' : 'actions'} style={styles.body} onLayout={editor ? undefined : onMenuLayout}>
+      <View
+        key={editor ? 'editor' : 'actions'}
+        style={editor ? styles.body : undefined}
+        onLayout={editor ? undefined : onMenuLayout}
+      >
         {!editor ? (
-          <>
-            {target.kind === 'climb' && climbSummary && <HighlightClimbSummary target={target} climb={climbSummary} />}
-            <HighlightActions
-              climb={climb}
-              available={available}
-              copied={feedback === 'copiedLink'}
-              onCopy={url ? () => void artwork.copyLink(url) : undefined}
-              onShare={() => {
-                if (!busy) {
-                  close('more');
-                }
-              }}
-              onChoose={choose}
-            />
-          </>
+          <HighlightActions
+            climb={climb}
+            available={available}
+            copied={feedback === 'copiedLink'}
+            onCopy={url ? () => void artwork.copyLink(url) : undefined}
+            onShare={() => {
+              if (!busy) {
+                close('more');
+              }
+            }}
+            onChoose={choose}
+          />
         ) : (
           <>
-            {target.kind === 'session' && target.scope === 'both' && (
+            {showScope && (
               <SegmentedControl
                 options={[
                   { key: 'personal', label: t('mobile.highlightShare.personal') },
@@ -182,7 +181,7 @@ export default function HighlightShareSheet({ request, generation, onFinish }: P
                 accessibilityLabel={t('mobile.highlightShare.results')}
               />
             )}
-            <View style={[styles.stage, { height: previewHeight, width: (previewHeight * 9) / 16 }]}>
+            <View style={[styles.stage, { width: (previewHeight * 9) / 16 }]}>
               {image === undefined && (
                 <ActivityIndicator
                   color={materialSurfaces.dark.accent}
@@ -208,31 +207,33 @@ export default function HighlightShareSheet({ request, generation, onFinish }: P
                 </Text>
               )}
             </View>
-            <HighlightStyles
-              request={request}
-              reel={destination === 'reel'}
-              selected={editor.style}
-              disabled={!!busy}
-              onSelect={(style) => setEditor({ ...editor, style })}
-            />
-            {destination === 'save' && climb && (
-              <View style={styles.copy}>
-                {artwork.canCopySticker ? (
-                  <Button
-                    title={t('mobile.highlightShare.copySticker')}
-                    icon="copy"
-                    variant="text"
-                    disabled={disabled}
-                    loading={busy === 'copySticker'}
-                    onPress={() => void artwork.send('copySticker')}
-                  />
-                ) : (
-                  <Text variant="footnote" tone="secondary" style={styles.center}>
-                    {t('mobile.highlightShare.copyHint')}
-                  </Text>
-                )}
-              </View>
-            )}
+            <View style={styles.options} onLayout={onPickerLayout}>
+              <HighlightStyles
+                request={request}
+                reel={destination === 'reel'}
+                selected={editor.style}
+                disabled={!!busy}
+                onSelect={(style) => setEditor({ ...editor, style })}
+              />
+              {destination === 'save' && climb && (
+                <View style={styles.copy}>
+                  {artwork.canCopySticker ? (
+                    <Button
+                      title={t('mobile.highlightShare.copySticker')}
+                      icon="copy"
+                      variant="text"
+                      disabled={disabled}
+                      loading={busy === 'copySticker'}
+                      onPress={() => void artwork.send('copySticker')}
+                    />
+                  ) : (
+                    <Text variant="footnote" tone="secondary" style={styles.center}>
+                      {t('mobile.highlightShare.copyHint')}
+                    </Text>
+                  )}
+                </View>
+              )}
+            </View>
           </>
         )}
       </View>
@@ -242,7 +243,10 @@ export default function HighlightShareSheet({ request, generation, onFinish }: P
 
 const styles = StyleSheet.create({
   body: { gap: spacing[3], paddingHorizontal: spacing[4], paddingVertical: spacing[2] },
+  options: { gap: spacing[3] },
   stage: {
+    maxWidth: '100%',
+    aspectRatio: 9 / 16,
     ...cardCorners,
     alignSelf: 'center',
     alignItems: 'center',

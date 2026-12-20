@@ -145,16 +145,18 @@ describe('highlight share sheet', () => {
   it('starts with destinations, then previews only the requested style without local climb metadata', async () => {
     render(
       <HighlightShareSheet
-        request={{ target: climb, url, climbSummary: { name: 'Local name', frames: 'p1145r15' } }}
+        request={{ target: climb, url, climbFrames: 'p1145r15' }}
         generation={1}
         onFinish={calls.finish}
       />,
     );
-    await screen.findByText('instagramReel');
+    await screen.findByText('reel');
+    expect(screen.getByRole('button', { name: 'story' }).textContent).toBe('shortStory');
+    expect(screen.getByRole('button', { name: 'instagramReel' }).textContent).toBe('reel');
     expect(screen.queryByText('loading')).toBeNull();
     expect(screen.queryByText('card')).toBeNull();
     expect(calls.request).not.toHaveBeenCalled();
-    click('story');
+    click('shortStory');
     await screen.findByText('preview-png');
     expect(calls.request).toHaveBeenCalledTimes(1);
     expect(calls.request.mock.calls[0][0].variables.input).toEqual({
@@ -165,9 +167,9 @@ describe('highlight share sheet', () => {
     });
     expect(screen.queryByText('copySticker')).toBeNull();
     click('back');
-    click('instagramReel');
+    click('reel');
     await screen.findByText('preview-png');
-    expect(screen.getByText('board').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'board' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.queryByText('card')).toBeNull();
     expect(calls.request.mock.calls[1][0].variables.input).toMatchObject({ style: 'beta', branded: true });
   });
@@ -200,8 +202,8 @@ describe('highlight share sheet', () => {
     expect(screen.queryByText('copySticker')).toBeNull();
     expect(screen.getByText('copyHint')).toBeTruthy();
     click('back');
-    expect(screen.queryByText('story')).toBeNull();
-    expect(screen.queryByText('instagramReel')).toBeNull();
+    expect(screen.queryByText('shortStory')).toBeNull();
+    expect(screen.queryByText('reel')).toBeNull();
     expect(screen.getByText('copy')).toBeTruthy();
   });
 
@@ -213,7 +215,7 @@ describe('highlight share sheet', () => {
         onFinish={calls.finish}
       />,
     );
-    await screen.findByText('story');
+    await screen.findByText('shortStory');
     expect(screen.queryByText('copy')).toBeNull();
     click('more');
     expect(calls.finish).toHaveBeenCalledWith('more');
@@ -259,7 +261,7 @@ describe('highlight share sheet', () => {
     expect(calls.pick).not.toHaveBeenCalled();
     expect(calls.share).not.toHaveBeenCalled();
     click('back');
-    expect(await screen.findByText('instagramReel')).toBeTruthy();
+    expect(await screen.findByText('reel')).toBeTruthy();
   });
 
   it('keeps copy and system share available before the first image arrives', async () => {
@@ -280,7 +282,7 @@ describe('highlight share sheet', () => {
     sheet();
     click('saveImage');
     await screen.findByText('unavailable');
-    expect(screen.queryByText('story')).toBeNull();
+    expect(screen.queryByText('shortStory')).toBeNull();
     click('retry');
     await screen.findByText('preview-png');
     expect(screen.getByRole('button', { name: 'saveCard' })).toBeTruthy();
@@ -299,7 +301,7 @@ describe('highlight share sheet', () => {
 
   it('rechecks crew access and omits the wordmark on direct Stories', async () => {
     sheet();
-    fireEvent.click(await screen.findByText('story'));
+    fireEvent.click(await screen.findByText('shortStory'));
     await screen.findByText('preview-png');
     expect(calls.request.mock.calls[0][0].variables.input.branded).toBe(false);
     expect(screen.queryByText('reel')).toBeNull();
@@ -329,7 +331,7 @@ describe('highlight share sheet', () => {
     'hands a %s sticker and a separate local clip to Reels',
     async (style) => {
       sheet(style === 'text' || style === 'beta' ? climb : target);
-      fireEvent.click(await screen.findByText('instagramReel'));
+      fireEvent.click(await screen.findByText('reel'));
       expect(screen.queryByText('card')).toBeNull();
       click(style === 'beta' ? 'board' : style);
       await screen.findByText('preview-png');
@@ -352,7 +354,7 @@ describe('highlight share sheet', () => {
 
   it('does not hand off a cached image if access was revoked after preview', async () => {
     sheet();
-    fireEvent.click(await screen.findByText('story'));
+    fireEvent.click(await screen.findByText('shortStory'));
     await screen.findByText('preview-png');
     calls.request.mockResolvedValueOnce({ createInstagramArtwork: null });
     click('open');
@@ -379,7 +381,7 @@ describe('highlight share sheet', () => {
       calls.pick.mockResolvedValueOnce({ canceled: false, assets: [{ ...clip, fileSize }] });
       calls.stage.mockReturnValueOnce(undefined);
       sheet();
-      fireEvent.click(await screen.findByText('instagramReel'));
+      fireEvent.click(await screen.findByText('reel'));
       click('minimal');
       await screen.findByText('preview-png');
       calls.request.mockClear();
@@ -396,7 +398,7 @@ describe('highlight share sheet', () => {
       .mockResolvedValueOnce({ canceled: true })
       .mockResolvedValueOnce({ canceled: false, assets: [{ ...clip, duration: 60_001 }] });
     sheet();
-    fireEvent.click(await screen.findByText('instagramReel'));
+    fireEvent.click(await screen.findByText('reel'));
     click('minimal');
     await screen.findByText('preview-png');
     await act(async () => {
@@ -412,7 +414,7 @@ describe('highlight share sheet', () => {
   it('uses a valid staged file when the picker reports a larger original video', async () => {
     calls.pick.mockResolvedValueOnce({ canceled: false, assets: [{ ...clip, fileSize: 80_000_000 }] });
     sheet();
-    fireEvent.click(await screen.findByText('instagramReel'));
+    fireEvent.click(await screen.findByText('reel'));
     click('visual');
     await screen.findByText('preview-png');
     click('chooseVideo');
@@ -423,8 +425,8 @@ describe('highlight share sheet', () => {
   it('checks each destination independently', async () => {
     calls.available.mockImplementation(async (editor: string) => editor === 'story');
     sheet();
-    expect(await screen.findByText('story')).toBeTruthy();
-    expect(screen.queryByText('instagramReel')).toBeNull();
+    expect(await screen.findByText('shortStory')).toBeTruthy();
+    expect(screen.queryByText('reel')).toBeNull();
     expect(calls.request).not.toHaveBeenCalled();
   });
 
@@ -432,7 +434,7 @@ describe('highlight share sheet', () => {
     const picker = Promise.withResolvers<unknown>();
     calls.pick.mockReturnValue(picker.promise);
     sheet();
-    fireEvent.click(await screen.findByText('instagramReel'));
+    fireEvent.click(await screen.findByText('reel'));
     click('visual');
     await screen.findByText('preview-png');
     click('chooseVideo');

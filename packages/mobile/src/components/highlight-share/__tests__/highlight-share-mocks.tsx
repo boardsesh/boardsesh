@@ -28,7 +28,7 @@ vi.mock('react-native', () => ({
   ActivityIndicator: () => <div>loading</div>,
   Image: ({ source }: { source: { uri: string } }) => <span>{source.uri}</span>,
   StyleSheet: { create: (styles: unknown) => styles },
-  useWindowDimensions: () => ({ height: 800 }),
+  useWindowDimensions: () => ({ height: 800, fontScale: 1 }),
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key.split('.').at(-1) }) }));
 vi.mock('expo-image-picker', () => ({ launchImageLibraryAsync: calls.pick }));
@@ -96,7 +96,9 @@ vi.mock('../../ModalSheet', () => ({
     ) : null;
   },
 }));
-vi.mock('../use-highlight-menu-size', () => ({ useHighlightMenuSize: () => ({ snapPoints: ['50%', '90%'] }) }));
+vi.mock('../use-highlight-menu-size', () => ({
+  useHighlightMenuSize: () => ({ snapPoints: ['50%', '100%'], previewHeight: 540 }),
+}));
 vi.mock('../../../theme/tokens', () => ({ cardCorners: {}, spacing: {}, borderRadius: {} }));
 vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'font' }) }));
 vi.mock('../../../lib/graphql/client', () => ({ getHttpClient: () => ({ request: calls.request }) }));
@@ -124,7 +126,7 @@ vi.mock('../../../lib/temporary-share-image', () => ({
 vi.mock('react-native-svg', () => ({
   default: () => null,
   Defs: () => null,
-  LinearGradient: () => null,
+  RadialGradient: () => null,
   Stop: () => null,
   Rect: () => null,
   Circle: () => null,
@@ -132,27 +134,28 @@ vi.mock('react-native-svg', () => ({
 }));
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ brandColors: {}, systemColors: {} }) }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
-vi.mock('../HighlightClimbSummary', () => ({ HighlightClimbSummary: () => null, HighlightBoardThumbnail: () => null }));
-vi.mock('../../ArtRow', () => ({
-  ArtRow: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
-}));
-vi.mock('../../InsetGroupedList', () => ({
-  InsetGroupedList: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-}));
+vi.mock('../HighlightBoardThumbnail', () => ({ HighlightBoardThumbnail: () => null }));
 vi.mock('../../PressableSurface', () => ({
   PressableSurface: ({
+    children,
     accessibilityLabel,
     accessibilityState,
     onPress,
     disabled,
   }: {
+    children: ReactNode;
     accessibilityLabel: string;
-    accessibilityState: { selected: boolean };
+    accessibilityState?: { selected: boolean };
     onPress: () => void;
     disabled: boolean;
   }) => (
-    <button aria-pressed={accessibilityState.selected} disabled={disabled} onClick={onPress}>
-      {accessibilityLabel}
+    <button
+      aria-label={accessibilityLabel}
+      aria-pressed={accessibilityState?.selected}
+      disabled={disabled}
+      onClick={onPress}
+    >
+      {children}
     </button>
   ),
 }));

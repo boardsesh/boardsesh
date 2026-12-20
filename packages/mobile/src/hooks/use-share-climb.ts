@@ -93,7 +93,7 @@ export function useShareClimb({ climb, boardName, layoutId, sizeId, setIds, angl
     if (openHighlight && share.highlight) {
       const outcome = await openHighlight({
         target: share.highlight,
-        climbSummary: { name: climb.name, frames: climb.frames },
+        climbFrames: climb.frames,
         url,
       });
       if (outcome !== 'more') {

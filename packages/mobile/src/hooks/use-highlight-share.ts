@@ -1,5 +1,4 @@
 import { createContext, useContext } from 'react';
-import type { Climb } from '@boardsesh/shared-schema';
 
 export type HighlightTarget =
   | {
@@ -19,7 +18,7 @@ export type HighlightTarget =
 export type HighlightRequest = {
   target: HighlightTarget;
   // Local sheet content only. Artwork requests use the target alone.
-  climbSummary?: Pick<Climb, 'name' | 'frames'>;
+  climbFrames?: string;
   // Share via the system menu after the native preview has fully dismissed.
   url?: string;
 };

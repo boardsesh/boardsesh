@@ -7,7 +7,7 @@ import { borderRadius, spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
-import { HighlightBoardThumbnail } from './HighlightClimbSummary';
+import { HighlightBoardThumbnail } from './HighlightBoardThumbnail';
 
 type Props = {
   request: HighlightRequest;
@@ -23,7 +23,7 @@ const formats: InstagramArtworkStyle[] = ['card', 'beta', 'text', 'minimal', 'vi
 // Use the local climb art and small layout samples. Only the selected format
 // needs an online render, even for a private session or a long recap.
 function Sample({
-  request: { target, climbSummary },
+  request: { target, climbFrames },
   format,
 }: {
   request: HighlightRequest;
@@ -49,8 +49,8 @@ function Sample({
         </>
       );
     }
-    if (target.kind === 'climb' && climbSummary?.frames) {
-      return <HighlightBoardThumbnail target={target} climb={climbSummary} size={thumbnailSize} />;
+    if (target.kind === 'climb' && climbFrames) {
+      return <HighlightBoardThumbnail target={target} frames={climbFrames} size={thumbnailSize} />;
     }
     return (
       <Icon
