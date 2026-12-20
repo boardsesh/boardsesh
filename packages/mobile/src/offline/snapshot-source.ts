@@ -51,7 +51,11 @@ import { SNAPSHOT_DIR_NAME } from './snapshot-paths';
 import { reportHandledError } from '../lib/error-reporting';
 import { resolveSnapshotDownloadStrategy, type SnapshotDownloadStrategy } from './download-strategy';
 import { releaseDownloadTaskAfterNativeCompletion, retainDownloadTask } from './download-task-retention';
-import { reportArtifactTransfer, type ArtifactTransferOutcome } from './artifact-transfer-telemetry';
+import {
+  reportArtifactTransfer,
+  type ArtifactTransferOutcome,
+  type ArtifactTransferReport,
+} from './artifact-transfer-telemetry';
 
 // Fixed per platform for the lifetime of the bundle: iOS uses a background
 // URLSession so locking the phone does not kill a 100 MB transfer; Android uses
@@ -329,6 +333,8 @@ function sweepSupersededArtifacts(keepFileName: string): void {
   }
 }
 
+type TransferTiming = Pick<ArtifactTransferReport, 'firstByteMs' | 'taskFirstProgressMs' | 'taskMs'>;
+
 /**
  * The task strategy passes `sessionType` explicitly on both platforms so the
  * telemetry label and native behaviour cannot drift.
@@ -337,47 +343,39 @@ async function runTransfer(args: {
   strategy: SnapshotDownloadStrategy;
   url: string;
   destination: File;
-  onProgress?: (progress: { bytesWritten: number; totalBytes: number }) => void;
+  onProgress?: SnapshotDownloadOptions['onProgress'];
   signal?: AbortSignal;
+  startedAt: number;
+  timing: TransferTiming;
 }): Promise<File> {
+  const onProgress = ({ bytesWritten, totalBytes }: { bytesWritten: number; totalBytes: number }) => {
+    if (args.timing.firstByteMs === undefined && bytesWritten > 0) {
+      args.timing.firstByteMs = Date.now() - args.startedAt;
+      args.timing.taskFirstProgressMs = Math.round(performance.now() - taskStartedAt);
+    }
+    try {
+      // Android reports -1 for gzip bodies. The engine expects null for unknown totals.
+      args.onProgress?.({ bytesWritten, totalBytes: totalBytes > 0 ? totalBytes : null });
+    } catch {
+      // A broken progress sink must not fail a valid transfer.
+    }
+  };
   const task = File.createDownloadTask(args.url, args.destination, {
     sessionType: args.strategy === 'task-background' ? 'background' : 'foreground',
     ...(args.signal ? { signal: args.signal } : {}),
-    ...(args.onProgress ? { onProgress: args.onProgress } : {}),
+    ...(args.onProgress ? { onProgress } : {}),
   });
-  // Nothing releases the handle here, and nothing may (issue #5297).
+  // Keep the handle pinned across settlement (#5297). Expo 57.0.6 could
+  // resolve a download before the URLSession delegate cleared its task
+  // pointer. Immediate release or GC could then cancel a task during native
+  // teardown and crash the process. See download-task-retention.ts.
   //
-  // `release()` runs iOS's `sharedObjectWillRelease()`, which calls
-  // `downloadTask?.cancel()` with no completed-task guard
-  // (expo-file-system 57.0.6, ios/FileSystemDownloadTask.swift:313-316). The
-  // promise below settles from `didFinishDownloadingTo` (:363-404), but that
-  // pointer is only nilled later, by `didCompleteWithError`'s
-  // `defer { finishTask() }` (:406-408 → :308-324). Releasing on the settling
-  // tick therefore cancels a task Foundation is already tearing down, and the
-  // process dies with EXC_BAD_ACCESS mid-transfer — 6 production crashes over
-  // 15 days, each one costing the climber the whole ~100 MB download.
-  //
-  // Eager release bought nothing to begin with: expo's own
-  // `_runDownloadOperation` finally has already removed the progress
-  // subscription and the abort listener by the time `downloadAsync()` settles,
-  // and the native object retains no bulk memory — the bytes went straight to
-  // disk. Expo documents `release()` as being for objects that "exclusively
-  // retain some native memory", and only once "nothing else will use this
-  // object later on". Something does: the session delegate still calls
-  // `finishTask()` on it.
-  //
-  // Not calling `release()` is not enough on its own, though. Hermes collecting
-  // the handle runs the SAME `sharedObjectWillRelease()`, through the releaser
-  // the shared-object registry wires into the C++ native state's destructor,
-  // and nothing orders that collection after `didCompleteWithError`. So the
-  // handle is pinned for the whole transfer and released only well after it
-  // settles — see download-task-retention.ts for the ownership chain that makes
-  // GC reach the same unguarded cancel.
-  //
-  // Cancellation keeps exactly one owner: `args.signal`, which expo wires to
-  // `DownloadTask.cancel()`. That one is state-guarded, so it is a no-op once
-  // the transfer has completed, cancelled, or errored.
+  // Expo 58.0.18 finishes the task before settling the promise in
+  // didCompleteWithError. Its iOS delegate has already moved the file by
+  // then, so the JS timing below includes that move. Keep the same retention
+  // window for older native runtimes and cancellation owned by args.signal.
   retainDownloadTask(task);
+  const taskStartedAt = performance.now();
   try {
     const file = await task.downloadAsync();
     // `downloadAsync` resolves null ONLY when `pause()` was called, which we
@@ -388,10 +386,8 @@ async function runTransfer(args: {
     }
     return file;
   } finally {
-    // Starts the countdown, never the release itself: the throw path settles
-    // from `didCompleteWithError`'s own `promise.reject(...)`, which runs
-    // before its `defer { finishTask() }`, so a failed transfer sits in the
-    // same window a successful one does.
+    args.timing.taskMs = Math.round(performance.now() - taskStartedAt);
+    // Start the retention countdown on both success and failure.
     releaseDownloadTaskAfterNativeCompletion(task);
   }
 }
@@ -504,7 +500,7 @@ async function downloadSnapshotFile(
   const strategy = activeStrategy;
   const transferId = randomUUID();
   const startedAt = Date.now();
-  let firstByteMs: number | undefined;
+  const timing: TransferTiming = {};
   let backgroundedDuringTransfer = isBackgrounded();
   // The engine's own teardown subscription drives the pause/failure decision;
   // this one only records the fact for telemetry, which is why it reads the
@@ -531,7 +527,7 @@ async function downloadSnapshotFile(
       ...(artifact.expectedDecodedBytes !== undefined ? { expectedDecodedBytes: artifact.expectedDecodedBytes } : {}),
       ...(extra?.bytesOnDisk !== undefined ? { bytesOnDisk: extra.bytesOnDisk } : {}),
       wallMs: Date.now() - startedAt,
-      ...(firstByteMs !== undefined ? { firstByteMs } : {}),
+      ...timing,
       backgroundedDuringTransfer,
       resumed: false,
       ...(extra?.sizeMismatch !== undefined ? { sizeMismatch: extra.sizeMismatch } : {}),
@@ -605,26 +601,9 @@ async function downloadSnapshotFile(
         url: artifact.url,
         destination,
         signal: options?.signal,
-        ...(options?.onProgress
-          ? {
-              onProgress: ({ bytesWritten, totalBytes }: { bytesWritten: number; totalBytes: number }) => {
-                // Separates slow-to-start (DNS/TLS/CDN) from slow-throughput —
-                // three lines that answer the first half of #4394 without a
-                // second round trip to the CDN.
-                if (firstByteMs === undefined && bytesWritten > 0) {
-                  firstByteMs = Date.now() - startedAt;
-                }
-                // Android reports -1 for a gzip body (OkHttp gunzips transparently,
-                // so Content-Length is meaningless); the engine expects null for
-                // "no usable total" and resolves the denominator itself.
-                try {
-                  options.onProgress?.({ bytesWritten, totalBytes: totalBytes > 0 ? totalBytes : null });
-                } catch {
-                  // A broken progress sink must not fail a valid transfer.
-                }
-              },
-            }
-          : {}),
+        onProgress: options?.onProgress,
+        startedAt,
+        timing,
       });
     } catch (error) {
       emitTransfer(options?.signal?.aborted === true ? 'aborted' : 'failed');
