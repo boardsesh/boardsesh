@@ -127,6 +127,12 @@ vp exec tsx scripts/mobile-offline-write-qa.ts --platform android --device emula
 
 ## CI evidence and remaining gates
 
+On 20 December 2026, the [iOS simulator check](https://github.com/boardsesh/boardsesh-science/blob/f87774b9daf6140fcf0f88cdfc0ad5a51805702a/evidence/offline-2026-12-20/ios-simulator.json)
+passed both imports and a same-process JavaScript reload with the writer open.
+The committed pair survived, the interrupted pair rolled back and a new save
+succeeded. This used a development client. Physical phone checks and outcomes
+from the intended release remain open. See the [release decision](https://github.com/boardsesh/boardsesh-science/blob/f87774b9daf6140fcf0f88cdfc0ad5a51805702a/evidence/offline-2026-12-20/README.md).
+
 [Offline native write recovery](../../.github/workflows/mobile-offline-write-qa.yml)
 runs on relevant pull requests and manual dispatch. Android uses a KVM emulator;
 iOS uses one dedicated simulator on the `xcode-27` runner. Simulator apps use the
@@ -152,13 +158,13 @@ Android session-long locks remain owned by #6689; SDK58 Android lifecycle
 verification remains shared with #6707. The old cached-list alias defect is fixed
 upstream in expo-sqlite 58.0.18; do not reapply its SDK57 patch.
 
-The [runtime attribution snapshot](../data/evidence/offline-write-runtime-triage-2026-11-21.json)
+The [runtime attribution snapshot](https://github.com/boardsesh/boardsesh-science/blob/f87774b9daf6140fcf0f88cdfc0ad5a51805702a/evidence/offline-write-runtime-triage-2026-11-21.json)
 retains exact queries, filters and aggregate results. All 59 exhausted events in
 that window belong to older native runtimes. The observed SDK58 cohorts have
 zero retry events but only nine download starts in the complete seven-day
 window; this is limited coverage, not proof of reliability.
 
-The [next completed-day check](../data/evidence/offline-write-runtime-triage-2026-11-22.json)
+The [next completed-day check](https://github.com/boardsesh/boardsesh-science/blob/f87774b9daf6140fcf0f88cdfc0ad5a51805702a/evidence/offline-write-runtime-triage-2026-11-22.json)
 for 21 November UTC returned four retry events: three recovered and one exhausted
 tick on Android 2.7.0, runtime `1e5c2708a94683a437bc4fecf3a601cd58479914`.
 It does not demonstrate a cause on the SDK58 receiving line or establish tick loss.
@@ -181,7 +187,7 @@ its runtime-readiness wait timed out. The current driver uses the explicit nativ
 iOS launch and durable loopback commands described above. Retain those setup
 failures separately from the corrected harness's database results.
 
-The [first Android contention receipt](../data/evidence/offline-write-native-qa-2026-11-22.json)
+The [first Android contention receipt](https://github.com/boardsesh/boardsesh-science/blob/f87774b9daf6140fcf0f88cdfc0ad5a51805702a/evidence/offline-write-native-qa-2026-11-22.json)
 passed on development build 2.8.0/1678 with 369,000 climb and stats rows: fresh
 import completed in 3,441 ms and partial recovery in 5,733 ms, retaining all six
 local/outbox pairs in each database. The deliberate prolonged lock failed within
