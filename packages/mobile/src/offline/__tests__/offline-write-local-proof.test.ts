@@ -152,6 +152,23 @@ describe('ended workout proof after finalization', () => {
     expect(await hasOfflineWriteLocalProof(db, candidate, 'owner')).toBe(true);
   });
 
+  it.each(['live', 'legacy'])('requires a readable plan in the %s slot even at the right revision', async (slot) => {
+    const candidate = {
+      tableName: 'session_workouts',
+      operation: 'create' as const,
+      deliveryId: slot,
+      target: { sessionId, revision: 42 },
+    };
+    for (const run of [{ stages: [] }, { stages: [{ id: 'future', kind: 'future', itemUuids: ['q1'] }] }]) {
+      if (slot === 'live') {
+        await setPreference(WORKOUT_RUN_STORAGE_KEY, { ...record, run });
+      } else {
+        await setPreference(ENDED_WORKOUTS_STORAGE_KEY, { records: [{ ...recap, run }] });
+      }
+      expect(await hasOfflineWriteLocalProof(db, candidate, 'owner')).toBe(false);
+    }
+  });
+
   it('checks the original live slot and ignores explicit foreign ownership', async () => {
     const candidate = {
       tableName: 'session_workouts',

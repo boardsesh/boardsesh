@@ -45,7 +45,12 @@ export async function hasPersistedWorkoutProof(target: Record<string, unknown>, 
         continue;
       }
       const run = readWorkoutRunRecord(slot);
-      if (run?.sessionId === sessionId && run.revision !== undefined && run.revision >= revision) {
+      if (
+        run?.sessionId === sessionId &&
+        run.revision !== undefined &&
+        run.revision >= revision &&
+        buildSessionWorkoutContent(run) !== null
+      ) {
         return true;
       }
     }
@@ -62,14 +67,16 @@ export async function hasPersistedWorkoutProof(target: Record<string, unknown>, 
   if (!recap || recap.userId !== ownerUserId || source?.revision !== recap.revision) {
     return false;
   }
+  const content = buildSessionWorkoutContent(recap);
+  if (!content) {
+    return false;
+  }
   if (!endedWrite) {
     // A live write can be finalized after its run has moved to the recap.
     return recap.revision !== undefined && recap.revision >= revision;
   }
-  const content = buildSessionWorkoutContent(recap);
   return (
     typeof target.endedWorkoutDigest === 'string' &&
-    content !== null &&
     target.endedWorkoutDigest === (await endedWorkoutDigest(ownerUserId, recap.revision, { ...content, revision }))
   );
 }
