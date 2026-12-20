@@ -2,7 +2,7 @@ import { MaterialDesignIcon } from '../MaterialDesignIcon';
 import { memo, useCallback, useMemo, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { SidebarScrollView } from './SidebarScrollView';
+import { SidebarDestinations } from './SidebarDestinations';
 import { useTheme } from '../../providers/theme-provider';
 import { SIDEBAR_WIDTH } from '../../theme/layout';
 import { material, spacing } from '../../theme/tokens';
@@ -153,31 +153,14 @@ export function MaterialNavigationRailView({
         },
       ]}
     >
-      <SidebarScrollView>
-        {/* Primary destinations form one tab group; the account row and the wall cell
-          are labelled siblings outside it, so screen readers read a coherent set. */}
-        <View style={styles.navGroup} accessibilityRole="tablist">
-          {primary.map((destination) => (
-            <RailItem
-              key={destination.segment}
-              destination={destination}
-              focused={destination.segment === activeSegment}
-              onPress={handleNavigate}
-            />
-          ))}
-        </View>
-        <View style={styles.spacer} />
-        {/* Ambient "now on the wall" anchor, pinned above the account row. Hidden when
-          the shell shows the full wall column/strip so there's one wall surface per
-          layout. Reads the Material tonal `systemColors` on Android. */}
-        {wallCell}
-        {/* Profile is a nav destination too, so its `tab` role must live inside a
-          tablist — its own here, keeping the ambient wall cell (a plain button)
-          outside so it doesn't split the primary tab run. */}
-        <View style={styles.accountGroup} accessibilityRole="tablist">
-          <RailItem destination={account} focused={account.segment === activeSegment} onPress={handleNavigate} />
-        </View>
-      </SidebarScrollView>
+      <SidebarDestinations
+        primary={primary}
+        account={account}
+        activeSegment={activeSegment}
+        onPress={handleNavigate}
+        Row={RailItem}
+        wallCell={wallCell}
+      />
     </View>
   );
 }
@@ -185,15 +168,6 @@ export function MaterialNavigationRailView({
 const styles = StyleSheet.create({
   rail: {
     borderRightWidth: StyleSheet.hairlineWidth,
-  },
-  navGroup: {
-    width: '100%',
-    alignItems: 'center',
-    gap: spacing[1],
-  },
-  accountGroup: {
-    width: '100%',
-    alignItems: 'center',
   },
   item: {
     alignItems: 'center',
@@ -213,8 +187,5 @@ const styles = StyleSheet.create({
   label: {
     textAlign: 'center',
     paddingHorizontal: spacing[1],
-  },
-  spacer: {
-    flex: 1,
   },
 });

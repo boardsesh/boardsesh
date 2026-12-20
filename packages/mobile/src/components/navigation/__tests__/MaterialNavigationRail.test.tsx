@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
+import { createElement, type ComponentType, type ReactNode } from 'react';
 
 const cfg = vi.hoisted(() => ({
   segments: ['(tabs)', 'home'] as readonly string[],
@@ -13,11 +13,39 @@ vi.mock('react-native', () => ({
   // branches on `Platform.OS` and only calls `PlatformColor` on iOS.
   Platform: { OS: 'android', select: (spec: Record<string, unknown>) => spec.android ?? spec.default },
   PlatformColor: (name: string) => name,
-  ScrollView: ({ children }: { children?: ReactNode }) => createElement('div', { 'data-scroll': true }, children),
-  View: ({ children, style }: { children?: ReactNode; style?: unknown }) =>
-    createElement('div', { 'data-style': style == null ? '' : JSON.stringify(style) }, children),
+  ScrollView: ({ children, contentContainerStyle }: { children?: ReactNode; contentContainerStyle?: unknown }) =>
+    createElement('div', { 'data-scroll': JSON.stringify(contentContainerStyle) }, children),
+  View: ({ children, accessibilityRole }: { children?: ReactNode; accessibilityRole?: string }) =>
+    createElement('div', { role: accessibilityRole }, children),
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
 }));
+
+vi.mock('@shopify/flash-list', () => ({
+  FlashList: ({
+    data,
+    keyExtractor,
+    renderItem,
+    renderScrollComponent,
+    contentContainerStyle,
+  }: {
+    data: { segment: string }[];
+    keyExtractor: (item: { segment: string }) => string;
+    renderItem: (row: { item: { segment: string } }) => ReactNode;
+    renderScrollComponent: ComponentType<{ children?: ReactNode; contentContainerStyle?: unknown }>;
+    contentContainerStyle: unknown;
+  }) =>
+    createElement(
+      renderScrollComponent,
+      { contentContainerStyle },
+      data.map((item) => {
+        const key = keyExtractor(item);
+        return createElement('div', { key, 'data-virtual-row': key }, renderItem({ item }));
+      }),
+    ),
+}));
+
+vi.mock('../../GlassSurface', () => ({ GlassSurface: () => null }));
+vi.mock('../../Icon', () => ({ Icon: () => null }));
 
 vi.mock('expo-router', () => ({
   useRouter: () => ({ navigate: cfg.navigate }),
@@ -72,6 +100,7 @@ vi.mock('@react-native-vector-icons/material-design-icons', () => ({
 
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({
+    systemColors: { label: '#FFFFFF', secondaryLabel: '#C9C2D4' },
     m3: {
       secondaryContainer: '#4A3C6B',
       onSecondaryContainer: '#E7DEFF',
@@ -87,6 +116,8 @@ vi.mock('../../../providers/theme-provider', () => ({
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn() }));
 
 import { MaterialNavigationRail } from '../MaterialNavigationRail';
+import { IpadSidebar } from '../IpadSidebar';
+import { spacing } from '../../../theme/tokens';
 
 // Rail order: Climbs is the last primary row, as it is the rightmost phone tab;
 // Profile stays pinned at the bottom.
@@ -111,9 +142,32 @@ describe('MaterialNavigationRail', () => {
     expect(renderedOrder.filter((segment) => segment && SEGMENTS.includes(segment))).toEqual(SEGMENTS);
   });
 
-  it('keeps Profile reachable by scrolling past the wall cell in a short window', () => {
-    const { container } = render(<MaterialNavigationRail showWallCell />);
-    expect(container.querySelector('[data-scroll] [data-testid="tablet-rail-profile"]')).not.toBeNull();
+  it.each([
+    { Rail: MaterialNavigationRail, prefix: 'tablet-rail' },
+    { Rail: IpadSidebar, prefix: 'ipad-sidebar' },
+  ])('virtualizes $prefix destinations and scrolls Profile past the wall button', ({ Rail, prefix }) => {
+    cfg.segments = ['(tabs)', 'record'];
+    const { container, rerender } = render(<Rail showWallCell />);
+    const scroll = container.querySelector('[data-scroll]')!;
+    expect(JSON.parse(scroll.getAttribute('data-scroll')!)).toMatchObject({
+      flexGrow: 1,
+      paddingTop: 24 + spacing[3],
+      paddingBottom: 16 + spacing[3],
+    });
+    const [primary, account] = scroll.querySelectorAll('[role="tablist"]');
+    expect(
+      Array.from(primary.querySelectorAll('[data-virtual-row]'), (row) => row.getAttribute('data-virtual-row')),
+    ).toEqual(SEGMENTS.slice(0, -1));
+    expect(primary.querySelector(`[data-testid="${prefix}-record"]`)?.getAttribute('data-selected')).toBe('true');
+    expect(scroll.querySelector('[data-wall-cell]')?.closest('[role="tablist"]')).toBeNull();
+    fireEvent.click(account.querySelector(`[data-testid="${prefix}-profile"]`)!);
+    expect(cfg.navigate).toHaveBeenCalledWith('/profile');
+    cfg.segments = ['(tabs)', 'profile'];
+    rerender(<Rail showWallCell={false} />);
+    expect(container.querySelector('[data-scroll]')).toBe(scroll);
+    expect(scroll.querySelector('[data-wall-cell]')).toBeNull();
+    expect(account.querySelector(`[data-testid="${prefix}-profile"]`)?.getAttribute('data-selected')).toBe('true');
+    expect(primary.querySelector(`[data-testid="${prefix}-record"]`)?.getAttribute('data-selected')).toBe('false');
   });
 
   it('marks only the focused destination selected', () => {
