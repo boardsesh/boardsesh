@@ -91,7 +91,11 @@ export function useShareClimb({ climb, boardName, layoutId, sizeId, setIds, angl
 
     const url = `${CLIMB_SHARE_BASE_URL}${path}`;
     if (openHighlight && share.highlight) {
-      const outcome = await openHighlight({ target: share.highlight, url });
+      const outcome = await openHighlight({
+        target: share.highlight,
+        climbFrames: climb.frames,
+        url,
+      });
       if (outcome !== 'more') {
         return;
       }

@@ -1,114 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { type ReactNode, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HighlightTarget } from '../../../hooks/use-highlight-share';
-import type { SheetTopBarTrailing } from '../../SheetTopBar';
-import type { ButtonProps } from '../../Button.types';
-import type { SegmentedControlProps } from '../../SegmentedControl.types';
-
-const calls = vi.hoisted(() => ({
-  copySticker: vi.fn(),
-  request: vi.fn(),
-  available: vi.fn(),
-  share: vi.fn(),
-  pick: vi.fn(),
-  copy: vi.fn(),
-  write: vi.fn(),
-  release: vi.fn(),
-  stage: vi.fn(),
-  track: vi.fn(),
-  finish: vi.fn(),
-  current: true,
-  authChanged: () => {},
-}));
-
-vi.mock('react-native', () => ({
-  View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  ActivityIndicator: () => <div>loading</div>,
-  Image: ({ source }: { source: { uri: string } }) => <span>{source.uri}</span>,
-  StyleSheet: { create: (styles: unknown) => styles },
-  useWindowDimensions: () => ({ height: 800 }),
-}));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key.split('.').at(-1) }) }));
-vi.mock('expo-image-picker', () => ({ launchImageLibraryAsync: calls.pick }));
-vi.mock('expo-clipboard', () => ({ setStringAsync: calls.copy, setImageAsync: calls.copySticker }));
-vi.mock('../../Button', () => ({
-  Button: ({ title, disabled, onPress, variant }: ButtonProps) => (
-    <button data-variant={variant} disabled={disabled} onClick={onPress}>
-      {title}
-    </button>
-  ),
-}));
-vi.mock('../../SegmentedControl', () => ({
-  SegmentedControl: ({ options, onSelect }: SegmentedControlProps) =>
-    options.map(({ key, label }) => (
-      <button key={key} onClick={() => onSelect(key)}>
-        {label}
-      </button>
-    )),
-}));
-vi.mock('../../navigation/ScrollableTabs', async () => ({
-  ScrollableTabs: (await import('../../SegmentedControl')).SegmentedControl,
-}));
-vi.mock('../../Text', () => ({ Text: ({ children }: { children: ReactNode }) => <span>{children}</span> }));
-vi.mock('../../SheetTopBar', () => ({
-  SheetTopBar: ({ trailing }: { trailing: SheetTopBarTrailing }) => (
-    <button disabled={trailing.disabled} onClick={trailing.onPress} aria-label={trailing.accessibilityLabel}>
-      {trailing.label}
-    </button>
-  ),
-}));
-vi.mock('../../ModalSheet', () => ({
-  ModalSheet: ({
-    visible,
-    header,
-    children,
-    onFullyDismissed,
-  }: {
-    visible: boolean;
-    header: ReactNode;
-    children: ReactNode;
-    onFullyDismissed: () => void;
-  }) => {
-    useEffect(() => {
-      if (!visible) {
-        onFullyDismissed();
-      }
-    }, [visible, onFullyDismissed]);
-    return visible ? (
-      <div>
-        {header}
-        {children}
-      </div>
-    ) : null;
-  },
-}));
-vi.mock('../../sheet-snap-points', () => ({ LARGE_SNAP_POINTS: ['90%'] }));
-vi.mock('../../../theme/tokens', () => ({ cardCorners: {}, spacing: {} }));
-vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'font' }) }));
-vi.mock('../../../lib/graphql/client', () => ({ getHttpClient: () => ({ request: calls.request }) }));
-vi.mock('../../../lib/analytics', () => ({ track: calls.track }));
-vi.mock('../../../lib/instagram-share', () => ({
-  isBetaReelAvailable: calls.available,
-  isInstagramAvailable: calls.available,
-  shareInstagramArtwork: calls.share,
-  hasInstagramShareModule: () => true,
-}));
-vi.mock('../../../lib/auth-store', () => ({
-  isAuthCredentialGenerationCurrent: () => calls.current,
-  captureAuthCredentialGeneration: () => 1,
-  subscribeAuthCredentialGenerationChanges: (listener: () => void) => {
-    calls.authChanged = listener;
-    return () => {};
-  },
-}));
-vi.mock('../../../lib/temporary-share-image', () => ({
-  stagePickedClip: calls.stage,
-  validateShareImage: vi.fn(),
-  withTemporaryShareImage: calls.write,
-}));
-
+import { calls } from './highlight-share-mocks';
 import HighlightShareSheet from '../HighlightShareSheet';
 import BetaReelLauncher from '../BetaReelLauncher';
 import { HighlightShareProvider } from '../../../providers/highlight-share-provider';
@@ -248,16 +142,99 @@ describe('Share your beta', () => {
 });
 
 describe('highlight share sheet', () => {
+  it('starts with destinations, then previews only the requested style without local climb metadata', async () => {
+    render(
+      <HighlightShareSheet
+        request={{ target: climb, url, climbFrames: 'p1145r15' }}
+        generation={1}
+        onFinish={calls.finish}
+      />,
+    );
+    await screen.findByText('reel');
+    expect(screen.getByRole('button', { name: 'story' }).textContent).toBe('shortStory');
+    expect(screen.getByRole('button', { name: 'instagramReel' }).textContent).toBe('reel');
+    expect(screen.queryByText('loading')).toBeNull();
+    expect(screen.queryByText('card')).toBeNull();
+    expect(calls.request).not.toHaveBeenCalled();
+    click('shortStory');
+    await screen.findByText('preview-png');
+    expect(calls.request).toHaveBeenCalledTimes(1);
+    expect(calls.request.mock.calls[0][0].variables.input).toEqual({
+      ...climb,
+      style: 'card',
+      branded: false,
+      gradeFormat: 'font',
+    });
+    expect(screen.queryByText('copySticker')).toBeNull();
+    click('back');
+    click('reel');
+    await screen.findByText('preview-png');
+    expect(screen.getByRole('button', { name: 'board' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByText('card')).toBeNull();
+    expect(calls.request.mock.calls[1][0].variables.input).toMatchObject({ style: 'beta', branded: true });
+  });
+
+  it('cancels a pending preview on Back and keeps link actions usable', async () => {
+    const pending = Promise.withResolvers<typeof preview>();
+    calls.request.mockReturnValueOnce(pending.promise);
+    sheet(climb);
+    click('exportClimb');
+    expect(screen.getByText('loading')).toBeTruthy();
+    expect(calls.snap).toHaveBeenLastCalledWith(1);
+    click('back');
+    expect(calls.snap).toHaveBeenLastCalledWith(0);
+    expect(calls.request.mock.calls[0][0].signal.aborted).toBe(true);
+    await act(async () => pending.resolve(preview));
+    expect(screen.queryByText('preview-png')).toBeNull();
+    click('copy');
+    await screen.findByText('copied');
+    expect(calls.finish).not.toHaveBeenCalled();
+  });
+
+  it('only offers sticker copy on Board and Text in climb export', async () => {
+    calls.available.mockResolvedValue(false);
+    sheet(climb);
+    click('exportClimb');
+    await screen.findByText('preview-png');
+    expect(screen.getByText('copySticker')).toBeTruthy();
+    click('card');
+    await screen.findByText('preview-png');
+    expect(screen.queryByText('copySticker')).toBeNull();
+    expect(screen.getByText('copyHint')).toBeTruthy();
+    click('back');
+    expect(screen.queryByText('shortStory')).toBeNull();
+    expect(screen.queryByText('reel')).toBeNull();
+    expect(screen.getByText('copy')).toBeTruthy();
+  });
+
+  it('retains the system menu fallback for recaps with no URL', async () => {
+    render(
+      <HighlightShareSheet
+        request={{ target: { kind: 'year', period: '2026', timeZone: 'UTC' } }}
+        generation={1}
+        onFinish={calls.finish}
+      />,
+    );
+    await screen.findByText('shortStory');
+    expect(screen.queryByText('copy')).toBeNull();
+    click('more');
+    expect(calls.finish).toHaveBeenCalledWith('more');
+  });
+
   it('shows only the latest clipboard confirmation when alternating a sticker and link', async () => {
     sheet(climb);
+    click('exportClimb');
     click('text');
     await screen.findByText('preview-png');
     calls.request.mockResolvedValue({ createInstagramArtwork: 'data:image/png;base64,UE5H' });
     click('copySticker');
     await screen.findByText('copiedSticker');
+    click('back');
     click('copy');
     await screen.findByText('copied');
     expect(screen.queryByText('copiedSticker')).toBeNull();
+    click('exportClimb');
+    await screen.findByText('data:image/png;base64,UE5H');
     click('copySticker');
     await screen.findByText('copiedSticker');
     expect(screen.queryByText('copied')).toBeNull();
@@ -267,8 +244,8 @@ describe('highlight share sheet', () => {
 
   it.each(['beta', 'text'])('copies the %s climb sticker as PNG bytes for an existing video', async (style) => {
     sheet(climb);
-    await screen.findByText('preview-png');
-    click(style);
+    click('exportClimb');
+    click(style === 'beta' ? 'board' : style);
     await screen.findByText('preview-png');
     calls.request.mockResolvedValueOnce({ createInstagramArtwork: 'data:image/png;base64,UE5H' });
     expect(screen.getByRole('button', { name: 'saveSticker' })).toBeTruthy();
@@ -283,12 +260,14 @@ describe('highlight share sheet', () => {
     });
     expect(calls.pick).not.toHaveBeenCalled();
     expect(calls.share).not.toHaveBeenCalled();
-    expect(screen.getByText('reel')).toBeTruthy();
+    click('back');
+    expect(await screen.findByText('reel')).toBeTruthy();
   });
 
   it('keeps copy and system share available before the first image arrives', async () => {
     calls.request.mockReturnValue(new Promise(() => {}));
     sheet();
+    expect(calls.request).not.toHaveBeenCalled();
     click('copy');
     await screen.findByText('copied');
     expect(calls.copy).toHaveBeenCalledWith(url);
@@ -301,8 +280,9 @@ describe('highlight share sheet', () => {
     calls.available.mockResolvedValue(false);
     calls.request.mockRejectedValueOnce(new Error('offline'));
     sheet();
+    click('saveImage');
     await screen.findByText('unavailable');
-    expect(screen.queryByText('story')).toBeNull();
+    expect(screen.queryByText('shortStory')).toBeNull();
     click('retry');
     await screen.findByText('preview-png');
     expect(screen.getByRole('button', { name: 'saveCard' })).toBeTruthy();
@@ -321,13 +301,15 @@ describe('highlight share sheet', () => {
 
   it('rechecks crew access and omits the wordmark on direct Stories', async () => {
     sheet();
+    fireEvent.click(await screen.findByText('shortStory'));
     await screen.findByText('preview-png');
+    expect(calls.request.mock.calls[0][0].variables.input.branded).toBe(false);
     expect(screen.queryByText('reel')).toBeNull();
-    expect(screen.queryByText('beta')).toBeNull();
+    expect(screen.queryByText('board')).toBeNull();
     expect(screen.queryByText('text')).toBeNull();
     click('crew');
     await screen.findByText('preview-png');
-    click('story');
+    click('open');
     await waitFor(() => expect(calls.finish).toHaveBeenCalledWith('opened'));
     expect(calls.request.mock.calls.at(-1)?.[0].variables.input).toMatchObject({
       crew: true,
@@ -339,6 +321,7 @@ describe('highlight share sheet', () => {
 
   it('offers members without personal ticks the crew image only', async () => {
     sheet({ ...target, scope: 'crew' });
+    click('saveImage');
     await screen.findByText('preview-png');
     expect(screen.queryByText('personal')).toBeNull();
     expect(calls.request.mock.calls[0][0].variables.input.crew).toBe(true);
@@ -348,10 +331,11 @@ describe('highlight share sheet', () => {
     'hands a %s sticker and a separate local clip to Reels',
     async (style) => {
       sheet(style === 'text' || style === 'beta' ? climb : target);
+      fireEvent.click(await screen.findByText('reel'));
+      expect(screen.queryByText('card')).toBeNull();
+      click(style === 'beta' ? 'board' : style);
       await screen.findByText('preview-png');
-      click(style);
-      await screen.findByText('preview-png');
-      click('reel');
+      click('chooseVideo');
       await waitFor(() =>
         expect(calls.share).toHaveBeenCalledWith({
           action: 'reel',
@@ -370,9 +354,10 @@ describe('highlight share sheet', () => {
 
   it('does not hand off a cached image if access was revoked after preview', async () => {
     sheet();
+    fireEvent.click(await screen.findByText('shortStory'));
     await screen.findByText('preview-png');
     calls.request.mockResolvedValueOnce({ createInstagramArtwork: null });
-    click('story');
+    click('open');
     await screen.findByText('failed');
     expect(calls.write).not.toHaveBeenCalled();
     expect(calls.share).not.toHaveBeenCalled();
@@ -382,6 +367,7 @@ describe('highlight share sheet', () => {
     const late = Promise.withResolvers<typeof preview>();
     calls.request.mockReturnValueOnce(late.promise);
     sheet();
+    click('saveImage');
     click('visual');
     await screen.findByText('preview-png');
     await act(async () => late.resolve({ createInstagramArtwork: 'old-card' }));
@@ -395,10 +381,11 @@ describe('highlight share sheet', () => {
       calls.pick.mockResolvedValueOnce({ canceled: false, assets: [{ ...clip, fileSize }] });
       calls.stage.mockReturnValueOnce(undefined);
       sheet();
+      fireEvent.click(await screen.findByText('reel'));
       click('minimal');
       await screen.findByText('preview-png');
       calls.request.mockClear();
-      click('reel');
+      click('chooseVideo');
       await screen.findByText('clip');
       expect(calls.stage).toHaveBeenCalledWith(clip.uri, 1);
       expect(calls.request).not.toHaveBeenCalled();
@@ -411,13 +398,14 @@ describe('highlight share sheet', () => {
       .mockResolvedValueOnce({ canceled: true })
       .mockResolvedValueOnce({ canceled: false, assets: [{ ...clip, duration: 60_001 }] });
     sheet();
+    fireEvent.click(await screen.findByText('reel'));
     click('minimal');
     await screen.findByText('preview-png');
     await act(async () => {
-      click('reel');
+      click('chooseVideo');
     });
     expect(calls.finish).not.toHaveBeenCalled();
-    click('reel');
+    click('chooseVideo');
     await screen.findByText('clip');
     expect(calls.release).toHaveBeenCalledWith(false);
     expect(calls.share).not.toHaveBeenCalled();
@@ -426,9 +414,10 @@ describe('highlight share sheet', () => {
   it('uses a valid staged file when the picker reports a larger original video', async () => {
     calls.pick.mockResolvedValueOnce({ canceled: false, assets: [{ ...clip, fileSize: 80_000_000 }] });
     sheet();
+    fireEvent.click(await screen.findByText('reel'));
     click('visual');
     await screen.findByText('preview-png');
-    click('reel');
+    click('chooseVideo');
     await waitFor(() => expect(calls.share).toHaveBeenCalledWith(expect.objectContaining({ videoUri: stagedUri })));
     expect(calls.release).toHaveBeenCalledWith(true);
   });
@@ -436,19 +425,19 @@ describe('highlight share sheet', () => {
   it('checks each destination independently', async () => {
     calls.available.mockImplementation(async (editor: string) => editor === 'story');
     sheet();
-    click('minimal');
-    await screen.findByText('preview-png');
+    expect(await screen.findByText('shortStory')).toBeTruthy();
     expect(screen.queryByText('reel')).toBeNull();
-    expect(screen.getByText('story')).toBeTruthy();
+    expect(calls.request).not.toHaveBeenCalled();
   });
 
   it('rejects a stale login after the video picker returns', async () => {
     const picker = Promise.withResolvers<unknown>();
     calls.pick.mockReturnValue(picker.promise);
     sheet();
+    fireEvent.click(await screen.findByText('reel'));
     click('visual');
     await screen.findByText('preview-png');
-    click('reel');
+    click('chooseVideo');
     calls.current = false;
     await act(async () => picker.resolve({ canceled: false, assets: [clip] }));
     expect(calls.share).not.toHaveBeenCalled();
@@ -469,6 +458,7 @@ describe('highlight share sheet', () => {
       </HighlightShareProvider>,
     );
     click('menu');
+    fireEvent.click(await screen.findByText('saveImage'));
     const image = await screen.findByText('preview-png');
     expect(screen.getByRole('region').contains(image)).toBe(true);
     await act(async () => {

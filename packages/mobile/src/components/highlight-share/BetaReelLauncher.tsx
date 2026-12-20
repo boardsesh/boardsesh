@@ -34,7 +34,7 @@ export default function BetaReelLauncher({ target, caption, cameraButton, action
         usedFallback: false,
       });
     },
-    caption,
+    { reelCaption: caption },
   );
 
   if (!available) {
