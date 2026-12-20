@@ -34,7 +34,7 @@ import { getSetting } from '../settings';
 import { notifyBootstrapMetadataChanged, notifyScopeDownloadComplete, setSyncProgress } from '../sync';
 import { enqueueTickOutboxOnly, writeTickLocal } from '../hooks/use-offline-mutations';
 import { captureLocalWriteWindow } from '../offline/local-write-window';
-import { getLocalUserId, isDatabaseLockedError, type GraphQLFetch } from '@boardsesh/offline-sync';
+import { getLocalUserId, getWriteLockSource, type GraphQLFetch } from '@boardsesh/offline-sync';
 import { readTickRevisionsLocal } from '../db/queries/climb-revisions-local';
 import { SHARED_EVENTS, sanitizeErrorForAnalytics } from '@boardsesh/analytics';
 import { track } from '../lib/analytics';
@@ -260,7 +260,8 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
               // pull brings the server row back down. Both are strictly better
               // than losing the send, and both self-heal.
               const wasOffline = !isOnline();
-              const isLockError = isDatabaseLockedError(error);
+              const lockSource = getWriteLockSource(error);
+              const isLockError = lockSource !== null;
               let queued = false;
               let fallbackError: unknown = null;
               if (Date.now() < writeWindow.deadlineMs) {
@@ -278,9 +279,8 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
 
               // A fall-through records a routing decision. It cannot tell us
               // whether a commit or the later network save succeeded.
-              // `isLockError` says whether it was write-lock contention
-              // (#4314) or a genuinely broken database, which need completely
-              // different fixes. The reported error object and the `kind` tag are
+              // Keep writer deadlines separate from native SQLite lock errors.
+              // The reported error object and the `kind` tag are
               // the ORIGINAL ones on purpose, so the existing 90-day Sentry trend
               // stays comparable and does not fork on this change.
               const fallbackErrorMessage = () => {
@@ -295,6 +295,7 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
                   kind: 'tick-local-write',
                   was_offline: wasOffline,
                   is_lock_error: isLockError,
+                  lock_source: lockSource ?? 'none',
                   outcome: queued ? 'queued' : 'fell_through',
                 },
                 extra: {
@@ -305,6 +306,7 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
               // Exactly one per failed local write, on both exits.
               track(SHARED_EVENTS.OfflineTickLocalWriteFailed, {
                 isLockError,
+                lockSource,
                 wasOffline,
                 error: sanitizeErrorForAnalytics(error),
                 outcome: queued ? 'queued' : 'fell_through',

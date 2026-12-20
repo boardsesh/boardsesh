@@ -22,6 +22,7 @@
 //   immediately (BOARDSESH-AB/AX).
 
 import type { SqlExecutor } from '../database';
+import { WriteQueueTimeoutError } from './lock-errors';
 
 /**
  * How long a contending statement waits for a held lock before giving up. Five
@@ -185,14 +186,22 @@ export async function applyBulkImportPragmas(db: SqlExecutor): Promise<void> {
  * retry helper goes out of its way to keep intact. Restoring a deferred `BEGIN`
  * first gives the wrapper something to roll back so the original error survives.
  */
-export async function beginImmediateWrite(db: SqlExecutor, timeoutMs: number): Promise<void> {
+export async function beginImmediateWrite(db: SqlExecutor, timeoutMs: number, deadlineMs?: number): Promise<void> {
   // Connection-local, takes no lock, cannot fail — safe inside the empty transaction.
   await applyBusyTimeout(db, timeoutMs);
 
   try {
     // The wrapper's `BEGIN` has taken no locks yet, so this commits nothing.
     await db.execAsync('COMMIT');
-    await db.execAsync('BEGIN IMMEDIATE');
+    // The app can sleep during either native call. Recheck before asking
+    // SQLite for a lock and shorten its wait in the same call as BEGIN.
+    const remainingMs = deadlineMs === undefined ? Infinity : deadlineMs - Date.now();
+    if (remainingMs <= 0) {
+      throw new WriteQueueTimeoutError();
+    }
+    await db.execAsync(
+      remainingMs < timeoutMs ? `PRAGMA busy_timeout = ${remainingMs}; BEGIN IMMEDIATE` : 'BEGIN IMMEDIATE',
+    );
   } catch (error) {
     // Leave a transaction open for expo's unconditional ROLLBACK, whichever of the
     // two statements failed. If COMMIT was the one that threw we are still inside

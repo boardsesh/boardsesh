@@ -399,7 +399,12 @@ export type { PullWriteOutcome, PullWriteSettledReport, PullWriteSizing } from '
 // the sqlite-init retry loop (#4314) can never disagree about which failures
 // count. `classifySqliteLockError` is the same verdict plus the SQLite result
 // code, for callers that tag telemetry with it.
-export { isDatabaseLockedError, classifySqliteLockError, WriteQueueTimeoutError } from './db/lock-errors';
+export {
+  isDatabaseLockedError,
+  getWriteLockSource,
+  classifySqliteLockError,
+  WriteQueueTimeoutError,
+} from './db/lock-errors';
 export type { SqliteLockClassification } from './db/lock-errors';
 
 // The other way a SQLite call fails: the native handle behind it is gone, not

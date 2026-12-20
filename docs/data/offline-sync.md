@@ -1086,9 +1086,12 @@ favorite or follow can go ahead of the next batch. After three consecutive
 foreground admissions past waiting background work, a background writer gets a
 turn. Each priority runs in arrival order.
 
-Queue time consumes the attempt's lock budget. Only the remaining time goes to
-SQLite's `busy_timeout`. An expired waiter leaves the queue without opening a
-transaction. Once admitted, a writer keeps its turn through commit or rollback.
+Ticks keep their place in the queue until the tap's nine-second deadline.
+After admission, SQLite can wait up to 2.5 seconds on the first attempt,
+1.5 seconds on retry and one second per outbox-only attempt. The time left
+before the original deadline caps each wait. Other writers include queue time
+in each attempt's shorter budget. Expired waiters leave without opening a
+transaction. An admitted writer keeps its turn through commit or rollback.
 Never re-enter the coordinator from a transaction. Pass the transaction executor
 to nested helpers and keep network I/O and retry delays outside the turn.
 
@@ -1102,6 +1105,10 @@ a setter can also remove a linked user follow, so all follows wait in one queue.
 Each tap has nine seconds starting at the tap. If that time runs out before the
 retry loop starts, PostHog records `Offline Local Write Attempt Failed` with
 `attempts: 0`, `outcome: exhausted` and the elapsed time since the tap.
+The event's `outboxOnly` flag identifies the smaller tick fallback.
+Both this event and `Offline Tick Local Write Failed` use `lockSource` to
+distinguish an app deadline (`writer_timeout`, including connection setup)
+from a SQLite lock error (`sqlite`). Sentry uses the tag `lock_source`.
 
 The coordinator tracks one JavaScript runtime and handle. Other connections,
 board removal, maintenance, local climb writes, workout outbox writes and the

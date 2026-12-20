@@ -11,7 +11,7 @@
 // only the ladder reports, and only if the first attempt threw.
 
 import {
-  isDatabaseLockedError,
+  getWriteLockSource,
   type LocalWriteRetryOptions,
   type LocalWriteRetryOutcome,
   type WriteQueueTimeoutError,
@@ -26,19 +26,22 @@ export function reportLocalWriteFailure(
   tableName: string,
   operation: 'create' | 'delete',
   failure: LocalWriteRetryOutcome | { error: WriteQueueTimeoutError; elapsedMs: number },
+  outboxOnly = false,
 ): void {
   const retry = 'attempts' in failure ? failure : undefined;
   try {
+    const lockSource = getWriteLockSource(failure.error);
     track(SHARED_EVENTS.OfflineLocalWriteAttemptFailed, {
       tableName,
       operation,
       attempts: retry?.attempts ?? 0,
       elapsedMs: failure.elapsedMs,
       outcome: retry?.recovered ? 'recovered' : 'exhausted',
-      isLockError: isDatabaseLockedError(failure.error),
+      isLockError: lockSource !== null,
+      lockSource,
+      outboxOnly,
       wasOffline: !isOnline(),
-      // Above zero, this runtime came from a reload. On Android a lock that
-      // never frees after one is a transaction the old runtime left open (#6689).
+      // Correlate a restart with contention without assuming its cause (#6689).
       jsRestartCount: getJsRestartCount(),
     });
   } catch (reportError) {
@@ -51,6 +54,7 @@ export function reportLocalWriteFailure(
 export function localWriteRetryOptions(
   tableName: string,
   operation: 'create' | 'delete',
+  outboxOnly = false,
 ): Pick<LocalWriteRetryOptions, 'onSettled'> {
-  return { onSettled: (outcome) => reportLocalWriteFailure(tableName, operation, outcome) };
+  return { onSettled: (outcome) => reportLocalWriteFailure(tableName, operation, outcome, outboxOnly) };
 }

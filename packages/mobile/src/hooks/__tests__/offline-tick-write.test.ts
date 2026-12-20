@@ -37,6 +37,76 @@ function makeTickInput(overrides: Partial<SaveTickInput> = {}): SaveTickInput {
 }
 
 describe('writeTickLocal', () => {
+  it('keeps a tick queued behind a seven-second pull and commits both rows once', async () => {
+    vi.useFakeTimers();
+    const hold = Promise.withResolvers<void>();
+    const first = runPullWrite(db, () => hold.promise, { site: 'page' });
+    const tick = writeTickLocal(db, makeTickInput({ uuid: 'waiting' }), 'waiting').catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(7000);
+    hold.resolve();
+    await first;
+    expect(await tick).toBeUndefined();
+    expect(await db.getFirstAsync<Row>('PRAGMA busy_timeout')).toEqual({ timeout: 2000 });
+    expect(await db.getAllAsync<Row>('SELECT uuid FROM boardsesh_ticks')).toEqual([{ uuid: 'waiting' }]);
+    expect(await db.getAllAsync<Row>('SELECT idempotency_key FROM pending_mutations')).toEqual([
+      { idempotency_key: 'waiting' },
+    ]);
+    expect(notifyOutboxChangedMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('retains priority when a pull releases during the old retry gap', async () => {
+    vi.useFakeTimers();
+    const hold = Promise.withResolvers<void>();
+    const first = runPullWrite(db, () => hold.promise, { site: 'page' });
+    const next = runPullWrite(db, (txn) => txn.getAllAsync<Row>('SELECT uuid FROM boardsesh_ticks'), { site: 'page' });
+    const tick = writeTickLocal(db, makeTickInput(), 'first');
+    await vi.advanceTimersByTimeAsync(2550);
+    hold.resolve();
+    const [, seenByNextPull] = await Promise.all([first, next, tick]);
+    expect(seenByNextPull).toEqual([{ uuid: 'first' }]);
+  });
+
+  it('deducts time spent in transaction setup just before taking the SQLite lock', async () => {
+    vi.useFakeTimers();
+    const writeWindow = captureLocalWriteWindow();
+    const exec = db.execAsync.bind(db);
+    vi.spyOn(db, 'execAsync').mockImplementation(async (sql) => {
+      await exec(sql);
+      if (sql === 'COMMIT') {
+        vi.setSystemTime(writeWindow.deadlineMs - 25);
+      }
+    });
+    await writeTickLocal(db, makeTickInput(), 'short', writeWindow);
+    expect(await db.getFirstAsync<Row>('PRAGMA busy_timeout')).toEqual({ timeout: 25 });
+    expect(await db.getAllAsync<Row>('SELECT uuid FROM boardsesh_ticks')).toEqual([{ uuid: 'short' }]);
+    expect(await db.getAllAsync<Row>('SELECT idempotency_key FROM pending_mutations')).toEqual([
+      { idempotency_key: 'short' },
+    ]);
+  });
+
+  it('restores the transaction on expiry during setup and lets the next tick save', async () => {
+    vi.useFakeTimers();
+    const writeWindow = captureLocalWriteWindow();
+    const exec = db.execAsync.bind(db);
+    const execute = vi.spyOn(db, 'execAsync').mockImplementation(async (sql) => {
+      await exec(sql);
+      if (sql === 'COMMIT') {
+        vi.setSystemTime(writeWindow.deadlineMs);
+      }
+    });
+    await expect(writeTickLocal(db, makeTickInput(), 'late', writeWindow)).rejects.toBeInstanceOf(
+      WriteQueueTimeoutError,
+    );
+    expect(execute).not.toHaveBeenCalledWith(expect.stringContaining('BEGIN IMMEDIATE'));
+    expect(notifyOutboxChangedMock).not.toHaveBeenCalled();
+    execute.mockRestore();
+    await writeTickLocal(db, makeTickInput(), 'next');
+    expect(await db.getAllAsync<Row>('SELECT uuid FROM boardsesh_ticks')).toEqual([{ uuid: 'next' }]);
+    expect(await db.getAllAsync<Row>('SELECT idempotency_key FROM pending_mutations')).toEqual([
+      { idempotency_key: 'next' },
+    ]);
+  });
+
   it('writes a waiting tick before a second pull opens its own connection', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'tick-pull-'));
     const fileDb = createTestDatabase(join(directory, 'boardsesh.db'));
@@ -300,6 +370,22 @@ describe('writeTickLocal', () => {
 // a queued mutation from its payload, so the local boardsesh_ticks row only ever
 // served LOCAL reads (the "waiting to sync" badge, the offline logbook).
 describe('enqueueTickOutboxOnly', () => {
+  it('waits for the writer without extending the fallback SQLite busy timeout', async () => {
+    vi.useFakeTimers();
+    const writeWindow = captureLocalWriteWindow();
+    vi.setSystemTime(writeWindow.deadlineMs - 4500);
+    const hold = Promise.withResolvers<void>();
+    const first = runPullWrite(db, () => hold.promise, { site: 'page' });
+    const fallback = enqueueTickOutboxOnly(db, makeTickInput(), 'waiting', writeWindow);
+    await vi.advanceTimersByTimeAsync(3000);
+    hold.resolve();
+    await Promise.all([first, fallback]);
+    expect(await db.getFirstAsync<Row>('PRAGMA busy_timeout')).toEqual({ timeout: 1000 });
+    expect(await db.getAllAsync<Row>('SELECT idempotency_key FROM pending_mutations')).toEqual([
+      { idempotency_key: 'waiting' },
+    ]);
+  });
+
   it('deducts the queue wait from the time SQLite can spend waiting on an external writer', async () => {
     vi.useFakeTimers();
     const writeWindow = captureLocalWriteWindow();

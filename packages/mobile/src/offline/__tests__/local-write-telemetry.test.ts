@@ -11,6 +11,7 @@ const isOnlineMock = vi.hoisted(() => vi.fn(() => true));
 vi.mock('../offline-sync-adapter', () => ({ isOnline: isOnlineMock }));
 
 import { SHARED_EVENTS } from '@boardsesh/analytics';
+import { WriteQueueTimeoutError } from '@boardsesh/offline-sync';
 import { localWriteRetryOptions } from '../local-write-telemetry';
 import { resetLaunchReloadWindowForTests, setJsRestartCount } from '../../lib/launch-reload-window';
 
@@ -39,9 +40,24 @@ describe('localWriteRetryOptions', () => {
       elapsedMs: 5150,
       outcome: 'recovered',
       isLockError: true,
+      lockSource: 'sqlite',
+      outboxOnly: false,
       wasOffline: false,
       jsRestartCount: null,
     });
+  });
+
+  it('separates an outbox-only writer deadline from SQLite contention', () => {
+    localWriteRetryOptions('boardsesh_ticks', 'create', true).onSettled?.({
+      attempts: 1,
+      error: new Error('transaction failed', { cause: new WriteQueueTimeoutError() }),
+      recovered: false,
+      elapsedMs: 3000,
+    });
+    expect(trackMock).toHaveBeenCalledWith(
+      SHARED_EVENTS.OfflineLocalWriteAttemptFailed,
+      expect.objectContaining({ lockSource: 'writer_timeout', outboxOnly: true, isLockError: true }),
+    );
   });
 
   it('reports an exhausted lock failure', () => {
@@ -74,7 +90,7 @@ describe('localWriteRetryOptions', () => {
 
     expect(trackMock).toHaveBeenCalledWith(
       SHARED_EVENTS.OfflineLocalWriteAttemptFailed,
-      expect.objectContaining({ attempts: 1, isLockError: false, outcome: 'exhausted' }),
+      expect.objectContaining({ attempts: 1, isLockError: false, lockSource: null, outcome: 'exhausted' }),
     );
   });
 
@@ -94,8 +110,6 @@ describe('localWriteRetryOptions', () => {
     );
   });
 
-  // #6689: a lock that never frees after a reload is the old runtime's orphaned
-  // transaction, so every report says whether this runtime came from one.
   it('says how many times this runtime has been restarted', () => {
     setJsRestartCount(1);
 
