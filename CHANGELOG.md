@@ -8,6 +8,7 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### Fixed
 
+- Join Discord opens the invite in Discord or your browser on iPhone. ([#8898](https://github.com/boardsesh/boardsesh/pull/8898))
 - Public climb lists load faster on boards with few logged ascents at your angle. ([#8892](https://github.com/boardsesh/boardsesh/pull/8892))
 - When you return to an edit after losing connection, Boardsesh can confirm a save that already went through. ([#8891](https://github.com/boardsesh/boardsesh/pull/8891))
 - Log a send more reliably while your board syncs. ([#8878](https://github.com/boardsesh/boardsesh/pull/8878))

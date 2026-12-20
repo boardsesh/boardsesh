@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-20T05:39:58.710Z",
+  "generatedAt": "2026-12-20T05:55:58.938Z",
   "entries": [
+    {
+      "prNumber": 8898,
+      "category": "fixed",
+      "title": "Join Discord opens the invite in Discord or your browser on iPhone.",
+      "mergedAt": "2026-12-20T05:53:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8898"
+    },
     {
       "prNumber": 8892,
       "category": "fixed",
