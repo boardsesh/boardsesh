@@ -528,6 +528,7 @@
     "mobileSwitchFailed": "Impossibile passare alla configurazione di quel pannello. Prova Connetti comunque.",
     "cancel": "Annulla",
     "mobileConnectAnyway": "Connetti comunque",
+    "mobileAdvertisedWarning": "Questo controller si identifica come {{board}}. Se ti connetti con la configurazione attuale, potrebbero illuminarsi le prese sbagliate.",
     "mobileConnectAnywayWarning": "Dai nostri dati questo controller appartiene a un'altra configurazione di pannello. Se ti connetti comunque, i blocchi potrebbero illuminarsi in modo errato.",
     "mobileDifferentBoardTitle": "Pannello salvato diverso",
     "mobileDifferentBoardNamedWarning": "Questo controller è collegato a {{name}}, un altro pannello salvato. Se ti connetti comunque, i tuoi blocchi finiscono nel feed del pannello attuale.",

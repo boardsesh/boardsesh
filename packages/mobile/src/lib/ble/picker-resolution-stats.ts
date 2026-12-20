@@ -2,31 +2,27 @@ import { parseSerialNumber } from '@boardsesh/ble-protocol';
 import type { BoardName } from '@boardsesh/shared-schema';
 import type { DiscoveredDevice } from './types';
 import type { ResolvedBoardEntry } from './resolve-serials';
-import { advertisedPickerBoardType, configFromResolvedEntry, type BleBoardConfig } from './board-config-match';
+import {
+  advertisedPickerBoardType,
+  matchingPickerEntry,
+  configFromResolvedEntry,
+  type BleBoardConfig,
+} from './board-config-match';
 import { groupPickerDevices, type PickerBoardTarget } from './picker-device-target';
 
-/**
- * The board type a picker row effectively represents, mirroring DeviceCard: a
- * resolved (saved/recorded) board's real type, else the type parsed from the
- * advertised name. `undefined` when neither can identify it.
- *
- * The resolved board winning is safe because `resolveBleSerialNumbers` already
- * refuses any entry whose type contradicts the advertisement, so the two can no
- * longer disagree — the resolved type is the advertised one, just more specific.
- * If that filter is ever relaxed, this precedence has to flip: it is what let a
- * Tension controller render as a stranger's Kilter board.
- */
+/** An advertised type identifies this device even when a different brand
+ * in the same scan has claimed the serial in the shared lookup map. */
 export function effectiveBoardType(
   device: DiscoveredDevice,
   resolvedBoards: ReadonlyMap<string, ResolvedBoardEntry>,
 ): BoardName | undefined {
+  const advertised = advertisedPickerBoardType(device.name);
+  if (advertised) {
+    return advertised;
+  }
   const serial = parseSerialNumber(device.name);
-  const resolvedEntry = serial ? resolvedBoards.get(serial) : undefined;
-  // A resolved board's real type wins; fall back to the name parse when there's
-  // no resolved entry OR the entry carries no usable board type (e.g. a
-  // corrupted saved board) — otherwise a known board would count as unknown.
-  const resolvedType = resolvedEntry ? configFromResolvedEntry(resolvedEntry)?.boardName : undefined;
-  return resolvedType ?? advertisedPickerBoardType(device.name);
+  const entry = serial ? resolvedBoards.get(serial) : undefined;
+  return entry ? configFromResolvedEntry(entry)?.boardName : undefined;
 }
 
 /**
@@ -134,9 +130,8 @@ export function summarizePickerResolution(
       stats.devicesWithSerial += 1;
     }
 
-    const resolvedEntry = serial ? resolvedBoards.get(serial) : undefined;
-
     const deviceType = effectiveBoardType(device, resolvedBoards);
+    const resolvedEntry = serial ? matchingPickerEntry(resolvedBoards.get(serial), deviceType) : undefined;
     if (deviceType == null || selectedType == null) {
       // Type couldn't be determined, or there's no selected board to compare
       // against — either way it's neither a match nor a mismatch. (No selected

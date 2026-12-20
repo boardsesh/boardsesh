@@ -2,14 +2,12 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { useQuery } from '@tanstack/react-query';
 import { Alert, AppState } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
 import type { ClimbQueueItem } from '@boardsesh/queue';
 import { isClimbOnReachableBoard } from '@boardsesh/queue';
 import type { BoardName, UserBoard } from '@boardsesh/shared-schema';
 import {
   classifyClimbBoardCompatibility,
   findNextCompatibleQueueItem,
-  formatBoardDisplayName,
   normaliseSetIds,
   toBoardName,
   type ActiveBoardForCompatibility,
@@ -52,10 +50,12 @@ import { advertisedBoardTypesBySerial } from '../lib/ble/advertised-board-type';
 import { classifyBleDisconnect, isBluetoothSwitchedOff } from '../lib/ble/disconnect-category';
 import { noteLinkEnded } from '../lib/ble/link-end-store';
 import {
+  matchingPickerEntry,
+  advertisedPickerBoardType,
   decideBlePickerSelection,
-  type BleBoardConfig,
   type PickerSelectionDecision,
 } from '../lib/ble/board-config-match';
+import { pickerMismatchMessage } from '../lib/ble/picker-mismatch-message';
 import { summarizePickerResolution, type PickerResolutionStats } from '../lib/ble/picker-resolution-stats';
 import { listPickerDevices } from '../lib/ble/picker-device-target';
 import { getAndroidLocationPermissionState } from '../lib/ble/android-location-permission';
@@ -376,15 +376,6 @@ function updatePickerSessionWatch(
   }
   const { listedDevices } = listPickerDevices(picker.devices, resolvedBoards, picker.targetBoard, picker.showAllBoards);
   watch.listedCount = listedDevices.length;
-}
-
-function formatPickerBoardConfig(t: TFunction<'settings'>, config: BleBoardConfig): string {
-  return t('boardConfigMismatch.mobileConfigValue', {
-    board: formatBoardDisplayName(config.boardName),
-    layoutId: config.layoutId,
-    sizeId: config.sizeId,
-    setIds: config.setIds,
-  });
 }
 
 type PendingWallReport = {
@@ -2477,8 +2468,12 @@ export function BluetoothProvider({
       const selectedDevice = activePickerState.devices.find((device) => device.deviceId === deviceId);
       const selectedSerial = selectedDevice ? parseSerialNumber(selectedDevice.name) : undefined;
       const advertisedTypes = advertisedBoardTypesBySerial(selectedDevice ? [selectedDevice] : []);
-      const selectedBoardType = selectedSerial ? advertisedTypes.get(selectedSerial) : undefined;
-      const existingEntry = selectedSerial ? resolvedPickerBoardsRef.current.get(selectedSerial) : undefined;
+      const selectedBoardType = advertisedPickerBoardType(selectedDevice?.name);
+      const cachedEntry = () =>
+        selectedSerial
+          ? matchingPickerEntry(resolvedPickerBoardsRef.current.get(selectedSerial), selectedBoardType)
+          : undefined;
+      const existingEntry = cachedEntry();
       const isPickerCurrent = () => {
         const currentPicker = pickerStateRef.current;
         return (
@@ -2498,8 +2493,7 @@ export function BluetoothProvider({
         return (
           currentDevice !== undefined &&
           parseSerialNumber(currentDevice.name) === selectedSerial &&
-          (selectedSerial ? advertisedBoardTypesBySerial([currentDevice]).get(selectedSerial) : undefined) ===
-            selectedBoardType
+          advertisedPickerBoardType(currentDevice.name) === selectedBoardType
         );
       };
       const intent = { isCurrent, isPickerCurrent };
@@ -2510,8 +2504,7 @@ export function BluetoothProvider({
         const resolvedBoards = new Map(resolvedPickerBoardsRef.current);
         // Preserve an already-known recorded/private-geometry mismatch when a
         // refresh is empty or offline instead of silently connecting through it.
-        const selectedEntry =
-          freshEntry ?? (selectedSerial ? resolvedBoards.get(selectedSerial) : undefined) ?? existingEntry;
+        const selectedEntry = matchingPickerEntry(freshEntry, selectedBoardType) ?? cachedEntry() ?? existingEntry;
         if (selectedSerial && selectedEntry) {
           resolvedBoards.set(selectedSerial, selectedEntry);
         }
@@ -2526,43 +2519,29 @@ export function BluetoothProvider({
           return;
         }
 
-        const currentLabel = activeBoardConfig
-          ? formatPickerBoardConfig(t, activeBoardConfig)
-          : t('boardConfigMismatch.mobileUnknownConfig');
-        const recordedLabel = formatPickerBoardConfig(t, decision.config);
-        const differentSavedBoard = Boolean(
-          activeBoardConfig?.boardUuid &&
-          decision.config.boardUuid &&
-          activeBoardConfig.boardUuid !== decision.config.boardUuid,
-        );
-        const resolveMismatchWarning = () => {
-          if (differentSavedBoard) {
-            if (decision.entry.kind === 'saved' && decision.entry.board.name.trim().length > 0) {
-              return t('boardConfigMismatch.mobileDifferentBoardNamedWarning', {
-                name: decision.entry.board.name,
-              });
-            }
-            return t('boardConfigMismatch.mobileDifferentBoardWarning');
-          }
-          return t('boardConfigMismatch.mobileConnectAnywayWarning');
-        };
-        const mismatchWarning = resolveMismatchWarning();
+        const { title, message } = pickerMismatchMessage(t, decision, activeBoardConfig);
         const canSwitch =
-          decision.entry.kind === 'saved' ||
-          (decision.entry.kind === 'recorded' && decision.entry.config.boardUuid != null);
-
-        const mismatchAnalytics = {
-          serial: decision.serial,
-          currentBoardName: activeBoardConfig?.boardName,
-          currentLayoutId: activeBoardConfig?.layoutId,
-          recordedBoardName: decision.config.boardName,
-          recordedLayoutId: decision.config.layoutId,
-          recordedEntryKind: decision.entry.kind,
-          canSwitch,
+          decision.kind === 'mismatch' && (decision.entry.kind === 'saved' || decision.entry.config.boardUuid != null);
+        const analytics =
+          decision.kind === 'mismatch'
+            ? {
+                serial: decision.serial,
+                currentBoardName: activeBoardConfig?.boardName,
+                currentLayoutId: activeBoardConfig?.layoutId,
+                recordedBoardName: decision.config.boardName,
+                recordedLayoutId: decision.config.layoutId,
+                recordedEntryKind: decision.entry.kind,
+                canSwitch,
+              }
+            : undefined;
+        if (analytics) {
+          track(SHARED_EVENTS.BleBoardConfigMismatchShown, analytics);
+        }
+        const trackResolved = (action: 'cancel' | 'connect_anyway' | 'switch_setup') => {
+          if (analytics) {
+            track(SHARED_EVENTS.BleBoardConfigMismatchResolved, { ...analytics, action });
+          }
         };
-        track(SHARED_EVENTS.BleBoardConfigMismatchShown, mismatchAnalytics);
-        const trackResolved = (action: 'cancel' | 'connect_anyway' | 'switch_setup') =>
-          track(SHARED_EVENTS.BleBoardConfigMismatchResolved, { ...mismatchAnalytics, action });
 
         // "Connect anyway" is a warning, not a destructive action — connecting to a
         // working board the user owns isn't dangerous, just possibly mis-mapped.
@@ -2605,21 +2584,17 @@ export function BluetoothProvider({
               ]
             : []),
         ];
-        Alert.alert(
-          differentSavedBoard ? t('boardConfigMismatch.mobileDifferentBoardTitle') : t('boardConfigMismatch.title'),
-          [
-            mismatchWarning,
-            t('boardConfigMismatch.mobileCurrentLabel', { config: currentLabel }),
-            t('boardConfigMismatch.mobileRecordedLabel', { config: recordedLabel }),
-          ].join('\n\n'),
-          buttons,
-        );
+        Alert.alert(title, message, buttons);
       };
 
       // Already-identified saved boards keep the synchronous path. A missing,
       // recorded, or geometry-only row gets a fresh lookup for this exact
       // advertised type/serial before any physical connection can start.
-      if (!selectedSerial || !selectedBoardType || (existingEntry?.kind === 'saved' && existingEntry.board.uuid)) {
+      if (
+        !selectedSerial ||
+        !advertisedTypes.has(selectedSerial) ||
+        (existingEntry?.kind === 'saved' && existingEntry.board.uuid)
+      ) {
         completeSelection();
         return;
       }

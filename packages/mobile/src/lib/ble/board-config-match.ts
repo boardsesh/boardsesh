@@ -1,5 +1,5 @@
 import { normaliseSetIds, toBoardName } from '@boardsesh/board-config';
-import { parseBoardTypeFromDeviceName, parseSerialNumber } from '@boardsesh/ble-protocol';
+import { parseAnyBoardTypeFromDeviceName, parseSerialNumber } from '@boardsesh/ble-protocol';
 import { parseQuantumDeviceSerial } from '@boardsesh/ble-protocol/quantum';
 import type { BoardName } from '@boardsesh/shared-schema';
 import type { DiscoveredDevice } from './types';
@@ -17,6 +17,7 @@ export type BleBoardConfig = {
 
 export type PickerSelectionDecision =
   | { kind: 'forward' }
+  | { kind: 'advertised-mismatch'; boardName: BoardName }
   | { kind: 'mismatch'; serial: string; config: BleBoardConfig; entry: ResolvedBoardEntry };
 
 /** The advertised family shown in the picker. Quantum verifies the model after connecting. */
@@ -24,7 +25,20 @@ export function advertisedPickerBoardType(name: string | undefined): BoardName |
   if (parseQuantumDeviceSerial(name)) {
     return 'quantum';
   }
-  return parseBoardTypeFromDeviceName(name);
+  return parseAnyBoardTypeFromDeviceName(name);
+}
+
+// A scan can contain two brands with the same serial. The lookup map holds
+// only one entry per serial, so check it again for each individual row.
+export function matchingPickerEntry(
+  entry: ResolvedBoardEntry | undefined,
+  advertised: BoardName | undefined,
+): ResolvedBoardEntry | undefined {
+  if (!entry || !advertised) {
+    return entry;
+  }
+  const recordedType = entry.kind === 'saved' ? entry.board.boardType : entry.config.boardName;
+  return advertised === recordedType ? entry : undefined;
 }
 
 export function configFromResolvedEntry(entry: ResolvedBoardEntry): BleBoardConfig | undefined {
@@ -87,17 +101,13 @@ export function decideBlePickerSelection({
 }): PickerSelectionDecision {
   const device = devices.find((candidateDevice) => candidateDevice.deviceId === deviceId);
   const serial = device ? parseSerialNumber(device.name) : undefined;
-  if (!serial) {
-    return { kind: 'forward' };
+  const advertised = advertisedPickerBoardType(device?.name);
+  const resolvedEntry = serial ? matchingPickerEntry(resolvedBoards.get(serial), advertised) : undefined;
+  const config = resolvedEntry ? configFromResolvedEntry(resolvedEntry) : undefined;
+  if (currentBoardConfig && advertised && advertised !== currentBoardConfig.boardName && !config) {
+    return { kind: 'advertised-mismatch', boardName: advertised };
   }
-
-  const resolvedEntry = resolvedBoards.get(serial);
-  if (!resolvedEntry) {
-    return { kind: 'forward' };
-  }
-
-  const config = configFromResolvedEntry(resolvedEntry);
-  if (!config || matchesBleBoardConfig(config, currentBoardConfig)) {
+  if (!serial || !resolvedEntry || !config || matchesBleBoardConfig(config, currentBoardConfig)) {
     return { kind: 'forward' };
   }
 

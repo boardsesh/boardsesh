@@ -670,9 +670,8 @@ describe('DevicePickerSheet for a known gym board (#7125)', () => {
   });
 
   it('lists the intended board first, then unidentified boxes, and hides boards that are elsewhere', () => {
-    // The gym's Tension (-35) and a stranger's Kilter (-25) out-shout both rows
-    // and stay hidden. The bare-name box (-40) is louder than the intended
-    // Kilter (-70) but still sorts after it.
+    // The two loudest unrelated boxes stay hidden. The bare-name box (-40)
+    // is louder than the intended Kilter (-70) but still sorts after it.
     const onSearchAnyBoard = vi.fn();
     const { container } = render(
       <DevicePickerSheet
@@ -715,8 +714,7 @@ describe('DevicePickerSheet for a known gym board (#7125)', () => {
   });
 
   it('lists a bare-name Kilter box with no "not found" copy when the intended board never resolves', () => {
-    // Kilter-built boxes advertise no serial, so nothing can resolve them and
-    // nothing remembers them: hiding them meant "not found" on every connect.
+    // Bare-name Kilter boxes have no serial to resolve. They could be the target.
     const { container } = render(
       <DevicePickerSheet
         {...makeProps({
@@ -812,13 +810,15 @@ describe('DevicePickerSheet for a known gym board (#7125)', () => {
     expect(listedIds(container)).toEqual(['bare', 'unrecorded']);
   });
 
-  it('lists nearby boards while it keeps looking for the target', () => {
+  it('warns about nearby boards of a different type while looking for the target', () => {
+    stats.noneMatchedSelectedType = true;
     const { container } = render(
       <DevicePickerSheet
         {...makeProps({ devices: [tension], targetBoard, isScanning: true, onSearchAnyBoard: vi.fn() })}
       />,
     );
     expect(listedIds(container)).toEqual(['tension']);
+    expect(hasText(container, 'ble.differentBoardType')).toBe(true);
     expect(hasText(container, 'ble.searchingForSavedBoard')).toBe(true);
     expect(hasText(container, 'ble.selectedBoardNotFound')).toBe(false);
   });

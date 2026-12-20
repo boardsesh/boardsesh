@@ -8,6 +8,7 @@ import type { DiscoveredDevice } from '../../lib/ble/types';
 import type { ResolvedBoardEntry } from '../../lib/ble/resolve-serials';
 import {
   advertisedPickerBoardType,
+  matchingPickerEntry,
   configFromResolvedEntry,
   type BleBoardConfig,
 } from '../../lib/ble/board-config-match';
@@ -182,13 +183,14 @@ function BoardPreview({ previewConfig, isUnknown }: { previewConfig?: BleBoardCo
 export const DeviceCard = memo(function DeviceCard({
   device,
   onSelect,
-  resolvedEntry,
+  resolvedEntry: cachedEntry,
   currentBoardConfig,
 }: DeviceCardProps) {
   const { t } = useTranslation('settings');
   const { systemColors } = useTheme();
   const serialNumber = parseSerialNumber(device.name);
   const inferredBoardType = advertisedPickerBoardType(device.name);
+  const resolvedEntry = matchingPickerEntry(cachedEntry, inferredBoardType);
 
   const handlePress = useCallback(() => {
     hapticLight();

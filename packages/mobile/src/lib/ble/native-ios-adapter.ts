@@ -1,12 +1,7 @@
 import { nativeDisconnectInfo } from './transport-diagnostics';
 import type { BleConnectionDiagnostics } from '../sentry';
 import type { DiagnosticAttributes } from '../mobile-diagnostics';
-import {
-  AURORA_ADVERTISED_SERVICE_UUID,
-  UART_SERVICE_UUID,
-  REDBEARLAB_SERVICE_UUID,
-  parseSerialNumber,
-} from '@boardsesh/ble-protocol';
+import { AURORA_ADVERTISED_SERVICE_UUID, UART_SERVICE_UUID, REDBEARLAB_SERVICE_UUID } from '@boardsesh/ble-protocol';
 import {
   boardBleNative,
   type NativeBleConfigureBoardOptions,
@@ -29,6 +24,7 @@ import type {
   DiscoveredDevice,
 } from './types';
 import { SCAN_TIMEOUT_MS, SERIAL_RECONNECT_GRACE_MS } from '@boardsesh/ble-protocol/scan-constants';
+import { matchesRememberedController } from './advertised-board-type';
 import { isLikelyBoardDevice } from './board-device-filter';
 import {
   BleEvidenceCollector,
@@ -308,19 +304,12 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
         pushDevices();
       }
 
-      // Auto-select the stored board only while still `searching`. A MoonBoard
-      // has no serial, so it matches on the remembered BLE device id; Aurora
-      // boards match on the serial parsed from the advertised name.
-      if (autoSelecting) {
-        const matchesDeviceId = targetDeviceId !== undefined && device.deviceId === targetDeviceId;
-        const matchesSerial = targetSerial !== undefined && parseSerialNumber(device.name) === targetSerial;
-        if (matchesDeviceId || matchesSerial) {
-          autoSelecting = false;
-          // Settle the selection BEFORE closing the picker: closing rejects the
-          // picker's promise, which must find the selection already settled.
-          resolveSelection(device.deviceId);
-          targetListeners?.onTargetFound();
-        }
+      if (autoSelecting && matchesRememberedController(device, this.options?.boardName, targetSerial, targetDeviceId)) {
+        autoSelecting = false;
+        // Settle the selection BEFORE closing the picker: closing rejects the
+        // picker's promise, which must find the selection already settled.
+        resolveSelection(device.deviceId);
+        targetListeners?.onTargetFound();
       }
     });
 

@@ -528,6 +528,7 @@
     "mobileSwitchFailed": "Couldn't switch to that board's config. Try Connect anyway.",
     "cancel": "Cancel",
     "mobileConnectAnyway": "Connect anyway",
+    "mobileAdvertisedWarning": "This controller identifies itself as {{board}}. Connecting with your current setup may light the wrong holds.",
     "mobileConnectAnywayWarning": "Our records show this controller belongs to another board setup. Connecting anyway may light climbs incorrectly.",
     "mobileDifferentBoardTitle": "Different saved board",
     "mobileDifferentBoardNamedWarning": "This controller is linked to {{name}}, a different saved board. Connecting anyway puts your climbs in your current board's wall feed.",

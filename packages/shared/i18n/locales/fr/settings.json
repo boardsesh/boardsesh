@@ -528,6 +528,7 @@
     "mobileSwitchFailed": "Impossible de passer à la configuration de cette board. Essayez Connecter quand même.",
     "cancel": "Annuler",
     "mobileConnectAnyway": "Connecter quand même",
+    "mobileAdvertisedWarning": "Ce contrôleur se présente comme {{board}}. Avec ta configuration actuelle, tu risques d’allumer les mauvaises prises.",
     "mobileConnectAnywayWarning": "D'après nos enregistrements, ce contrôleur appartient à une autre configuration de board. Connecter quand même pourrait allumer les voies de façon incorrecte.",
     "mobileDifferentBoardTitle": "Autre board enregistrée",
     "mobileDifferentBoardNamedWarning": "Ce contrôleur est associé à {{name}}, une autre board enregistrée. Si vous vous connectez quand même, vos blocs apparaîtront dans le fil d'activité de votre board actuelle.",

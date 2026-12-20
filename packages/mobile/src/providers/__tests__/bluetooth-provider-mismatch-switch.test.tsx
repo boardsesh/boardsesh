@@ -365,6 +365,13 @@ function renderProvider(props: BoardProps, children?: ReactNode) {
 
 type AlertButton = { text: string; style?: string; onPress?: () => void };
 
+function openPicker(name = 'Tension Board#SN-2@2') {
+  const picker = makeMismatchingPickerState();
+  picker.devices = [{ deviceId: 'device-2', name, rssi: -40 }];
+  bluetooth.state.pickerState = picker;
+  return picker;
+}
+
 function lastAlertButtons(): AlertButton[] {
   const calls = alert.alert.mock.calls;
   const lastCall = calls[calls.length - 1];
@@ -425,10 +432,9 @@ describe('BluetoothProvider mismatch switch', () => {
     cleanup();
   });
 
-  it('waits for a selected serial and offers the correct saved wall before connecting', async () => {
-    const pickerState = makeMismatchingPickerState();
-    pickerState.devices = [{ deviceId: 'device-2', name: 'Kilter Board#99000001@3', rssi: -40 }];
-    bluetooth.state.pickerState = pickerState;
+  it('rechecks a shared serial for the selected type and offers the correct saved wall', async () => {
+    const pickerState = openPicker('Kilter Board#99000001@3');
+    resolvedBoards.value = new Map([['99000001', { kind: 'saved', board: makeBoard({ serialNumber: '99000001' }) }]]);
     const pending = pendingBoardResolution();
     resolvedBoards.resolve.mockReturnValue(pending.promise);
     const savedBoard = makeBoard({ boardType: 'kilter', uuid: 'qa-kilter', serialNumber: '99000001', setIds: '1,20' });
@@ -458,8 +464,7 @@ describe('BluetoothProvider mismatch switch', () => {
   it.each(['dismissed', 'reopened', 'board_changed', 'credentials_changed'] as const)(
     'discards a pending serial lookup after the intent is %s',
     async (change) => {
-      const pickerState = makeMismatchingPickerState();
-      bluetooth.state.pickerState = pickerState;
+      const pickerState = openPicker();
       const pending = pendingBoardResolution();
       resolvedBoards.resolve.mockReturnValue(pending.promise);
       const { rerender } = renderProvider(KILTER_PROPS);
@@ -509,11 +514,20 @@ describe('BluetoothProvider mismatch switch', () => {
     expect(activeBoard.setActiveBoard).not.toHaveBeenCalled();
   });
 
-  it('keeps unknown-controller connect bounded and ignores a result after the deadline', async () => {
+  it('keeps a bare-name mismatch disconnected on cancel', () => {
+    const picker = openPicker('Tension Board');
+    renderProvider(KILTER_PROPS);
+    pickerSheet.props?.onSelect('device-2');
+    expect(lastAlertButtons()).toHaveLength(2);
+    lastAlertButtons()[0]?.onPress?.();
+    expect(picker.handleSelect).not.toHaveBeenCalled();
+    expect(activeBoard.setActiveBoard).not.toHaveBeenCalled();
+  });
+
+  it('waits for confirmation after a lookup timeout and ignores the late result', async () => {
     vi.useFakeTimers();
     try {
-      const pickerState = makeMismatchingPickerState();
-      bluetooth.state.pickerState = pickerState;
+      const pickerState = openPicker();
       const pending = pendingBoardResolution();
       resolvedBoards.resolve.mockReturnValue(pending.promise);
       renderProvider(KILTER_PROPS);
@@ -521,10 +535,13 @@ describe('BluetoothProvider mismatch switch', () => {
       await act(async () => vi.advanceTimersByTimeAsync(2999));
       expect(pickerState.handleSelect).not.toHaveBeenCalled();
       await act(async () => vi.advanceTimersByTimeAsync(1));
-      expect(pickerState.handleSelect).toHaveBeenCalledExactlyOnceWith('device-2');
+      expect(alert.alert.mock.calls[0]?.[1]).toContain('boardConfigMismatch.mobileAdvertisedWarning');
+      expect(lastAlertButtons()).toHaveLength(2);
       await act(async () => pending.resolve(new Map([['SN-2', { kind: 'saved', board: makeBoard() }]])));
-      expect(pickerState.handleSelect).toHaveBeenCalledOnce();
-      expect(alert.alert).not.toHaveBeenCalled();
+      expect(alert.alert).toHaveBeenCalledOnce();
+      expect(pickerState.handleSelect).not.toHaveBeenCalled();
+      lastAlertButtons()[1]?.onPress?.();
+      expect(pickerState.handleSelect).toHaveBeenCalledExactlyOnceWith('device-2');
       expect(activeBoard.setActiveBoard).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
@@ -532,8 +549,7 @@ describe('BluetoothProvider mismatch switch', () => {
   });
 
   it.each(['empty', 'rejected'] as const)('preserves a recorded mismatch when its refresh is %s', async (outcome) => {
-    const pickerState = makeMismatchingPickerState();
-    bluetooth.state.pickerState = pickerState;
+    const pickerState = openPicker();
     resolvedBoards.value = new Map([
       ['SN-2', { kind: 'recorded', config: makeSerialConfig({ boardUuid: 'recorded-wall' }) }],
     ]);
@@ -548,8 +564,7 @@ describe('BluetoothProvider mismatch switch', () => {
   });
 
   it('keeps the picker open when the active-board write rejects a superseded intent', async () => {
-    const pickerState = makeMismatchingPickerState();
-    bluetooth.state.pickerState = pickerState;
+    const pickerState = openPicker();
     resolvedBoards.value = new Map([['SN-2', { kind: 'saved', board: makeBoard() }]]);
     activeBoard.setActiveBoard.mockResolvedValue(false);
     renderProvider(KILTER_PROPS);
@@ -561,8 +576,7 @@ describe('BluetoothProvider mismatch switch', () => {
   });
 
   it('reconnects after an accepted board write propagates its own new configuration', async () => {
-    const pickerState = makeMismatchingPickerState();
-    bluetooth.state.pickerState = pickerState;
+    const pickerState = openPicker();
     resolvedBoards.value = new Map([['SN-2', { kind: 'saved', board: makeBoard() }]]);
     const { rerender } = renderProvider(KILTER_PROPS);
     activeBoard.setActiveBoard.mockImplementation(async (_board, isCurrent) => {
@@ -581,8 +595,7 @@ describe('BluetoothProvider mismatch switch', () => {
   });
 
   it.each([1, 2])('ignores mismatch alert action %s after the active board changes', async (buttonIndex) => {
-    const pickerState = makeMismatchingPickerState();
-    bluetooth.state.pickerState = pickerState;
+    const pickerState = openPicker();
     resolvedBoards.value = new Map([['SN-2', { kind: 'saved', board: makeBoard() }]]);
     const { rerender } = renderProvider(KILTER_PROPS);
     pickerSheet.props?.onSelect('device-2');
@@ -594,8 +607,7 @@ describe('BluetoothProvider mismatch switch', () => {
   });
 
   it('discards a delayed recorded-board fetch when another board becomes active', async () => {
-    const pickerState = makeMismatchingPickerState();
-    bluetooth.state.pickerState = pickerState;
+    const pickerState = openPicker();
     resolvedBoards.value = new Map([
       ['SN-2', { kind: 'recorded', config: makeSerialConfig({ boardUuid: 'recorded-wall' }) }],
     ]);
@@ -705,9 +717,7 @@ describe('BluetoothProvider mismatch switch', () => {
   it.each(['cancel', 'connect_anyway'] as const)(
     'explains a same-config physical-board mismatch and preserves %s',
     (action) => {
-      const pickerState = makeMismatchingPickerState();
-      pickerState.devices = [{ deviceId: 'device-2', name: 'Kilter Board#SN-2@3', rssi: -40 }];
-      bluetooth.state.pickerState = pickerState;
+      const pickerState = openPicker('Kilter Board#SN-2@3');
       resolvedBoards.value = new Map([
         [
           'SN-2',
@@ -736,9 +746,7 @@ describe('BluetoothProvider mismatch switch', () => {
   );
 
   it('reconnects once after only the selected board UUID propagates, with stable callbacks', async () => {
-    const pickerState = makeMismatchingPickerState();
-    pickerState.devices = [{ deviceId: 'device-2', name: 'Kilter Board#SN-2@3', rssi: -40 }];
-    bluetooth.state.pickerState = pickerState;
+    const pickerState = openPicker('Kilter Board#SN-2@3');
     const savedBoard = makeBoard({ boardType: 'kilter', uuid: 'wall-a', setIds: '1,20' });
     resolvedBoards.value = new Map([['SN-2', { kind: 'saved', board: savedBoard }]]);
     const currentProps = { ...KILTER_PROPS, boardUuid: 'wall-b' };
@@ -765,9 +773,7 @@ describe('BluetoothProvider mismatch switch', () => {
   });
 
   it('uses generic physical-board wording for a same-config recorded board', async () => {
-    const pickerState = makeMismatchingPickerState();
-    pickerState.devices = [{ deviceId: 'device-2', name: 'Kilter Board#SN-2@3', rssi: -40 }];
-    bluetooth.state.pickerState = pickerState;
+    const pickerState = openPicker('Kilter Board#SN-2@3');
     resolvedBoards.value = new Map([
       [
         'SN-2',
@@ -786,8 +792,7 @@ describe('BluetoothProvider mismatch switch', () => {
   });
 
   it('waits for the fetched canonical board and fetched configuration before reconnecting', async () => {
-    const pickerState = makeMismatchingPickerState();
-    bluetooth.state.pickerState = pickerState;
+    const pickerState = openPicker();
     resolvedBoards.value = new Map([
       [
         'SN-2',
@@ -836,8 +841,7 @@ describe('BluetoothProvider mismatch switch', () => {
   });
 
   it('waits for fetched hold sets even when the canonical UUID and other props already match', async () => {
-    const pickerState = makeMismatchingPickerState();
-    bluetooth.state.pickerState = pickerState;
+    const pickerState = openPicker();
     resolvedBoards.value = new Map([
       [
         'SN-2',
@@ -867,8 +871,7 @@ describe('BluetoothProvider mismatch switch', () => {
   });
 
   it('carries an armed undo toast through switch-to-board auto-connect', async () => {
-    const pickerState = makeMismatchingPickerState();
-    bluetooth.state.pickerState = pickerState;
+    openPicker();
     const savedBoard = makeBoard();
     resolvedBoards.value = new Map([['SN-2', { kind: 'saved', board: savedBoard }]]);
     presence.enabled = true;
@@ -918,8 +921,7 @@ describe('BluetoothProvider mismatch switch', () => {
     // async switch handler still settles on the (unfaked) microtask queue.
     vi.useFakeTimers();
     try {
-      const pickerState = makeMismatchingPickerState();
-      bluetooth.state.pickerState = pickerState;
+      openPicker();
       const savedBoard = makeBoard();
       resolvedBoards.value = new Map([['SN-2', { kind: 'saved', board: savedBoard }]]);
 
@@ -950,8 +952,7 @@ describe('BluetoothProvider mismatch switch', () => {
   });
 
   it('fetches the saved board for a recorded config with a board uuid and switches to it', async () => {
-    const pickerState = makeMismatchingPickerState();
-    bluetooth.state.pickerState = pickerState;
+    const pickerState = openPicker();
     resolvedBoards.value = new Map([['SN-2', { kind: 'recorded', config: makeSerialConfig({ boardUuid: 'uuid-9' }) }]]);
     const fetchedBoard = makeBoard({ uuid: 'uuid-9' });
     graphql.request.mockResolvedValue({ board: fetchedBoard });
@@ -968,8 +969,7 @@ describe('BluetoothProvider mismatch switch', () => {
   });
 
   it('keeps the picker open and alerts when the recorded-config board fetch fails', async () => {
-    const pickerState = makeMismatchingPickerState();
-    bluetooth.state.pickerState = pickerState;
+    const pickerState = openPicker();
     resolvedBoards.value = new Map([['SN-2', { kind: 'recorded', config: makeSerialConfig({ boardUuid: 'uuid-9' }) }]]);
     graphql.request.mockRejectedValue(new Error('network down'));
 
@@ -987,8 +987,7 @@ describe('BluetoothProvider mismatch switch', () => {
   });
 
   it('treats a null board response for the recorded-config fetch as a failed switch', async () => {
-    const pickerState = makeMismatchingPickerState();
-    bluetooth.state.pickerState = pickerState;
+    const pickerState = openPicker();
     resolvedBoards.value = new Map([['SN-2', { kind: 'recorded', config: makeSerialConfig({ boardUuid: 'uuid-9' }) }]]);
     // The beforeEach default already resolves { board: null } — assert it's
     // surfaced as a failure, not a crash or a silent no-op.
@@ -1233,8 +1232,7 @@ describe('BluetoothProvider mismatch switch', () => {
   });
 
   it('surfaces the switch-failed alert and keeps the picker open when setActiveBoard rejects', async () => {
-    const pickerState = makeMismatchingPickerState();
-    bluetooth.state.pickerState = pickerState;
+    const pickerState = openPicker();
     resolvedBoards.value = new Map([['SN-2', { kind: 'saved', board: makeBoard() }]]);
     activeBoard.setActiveBoard.mockRejectedValue(new Error('storage failed'));
 

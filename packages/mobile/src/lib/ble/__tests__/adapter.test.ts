@@ -54,13 +54,9 @@ vi.mock('../ble-manager', () => ({
   getBleManager: () => mockBleManager,
 }));
 
-// bluetooth-authorization reads the iOS-only BoardBle module (and importing the
-// real module index loads expo-modules-core). Null is Android, web, or a binary
-// without the module: the paths this suite covers, unchanged by the
-// ask-at-first-scan work.
-// SessionPresence is the Android module whose native `delay` keeps the scan and
-// power-on watchdogs running while Android has paused JS timers (#7038). Null by
-// default (iOS, or a binary without it); the #7038 tests install one.
+// No iOS BoardBle authorization module here. SessionPresence's native delay
+// keeps Android watchdogs running with JS timers paused (#7038). Only those
+// tests install it, avoiding a dependency on expo-modules-core.
 const mockNativeModules = vi.hoisted(() => ({
   sessionPresenceNative: null as { delay?: (ms: number) => Promise<void> } | null,
 }));
@@ -86,6 +82,7 @@ vi.mock('@boardsesh/ble-protocol', async (importOriginal) => {
     effectiveChunkSizeForMtu: (mtu: number) => Math.min(Math.max(mtu - 3, 20), 244),
     INTER_CHUNK_DELAY_MS: 0,
     parseSerialNumber: actual.parseSerialNumber,
+    parseAnyBoardTypeFromDeviceName: actual.parseAnyBoardTypeFromDeviceName,
     isRetryableAndroidConnectError: actual.isRetryableAndroidConnectError,
     blePlxErrorCodes: actual.blePlxErrorCodes,
     BleWriteDisconnectedError: actual.BleWriteDisconnectedError,
@@ -1330,11 +1327,13 @@ describe('RNBleAdapter', () => {
       try {
         const captured = setupNeedleBoard();
         const { picker, record } = recordingTargetPicker();
-        const adapter = new RNBleAdapter(picker);
+        const adapter = new RNBleAdapter(picker, 'aurora', { boardName: 'kilter' });
         const connectPromise = adapter.requestAndConnect('NEEDLE');
 
         // 6s in: past the old 4s grace, still inside the current one.
         await vi.advanceTimersByTimeAsync(6_000);
+        captured[0](null, { ...needleAdvert, id: 'other', localName: 'Tension Board#NEEDLE@3' });
+        expect(record.found).toBe(0);
         captured[0](null, needleAdvert);
 
         const connection = await connectPromise;

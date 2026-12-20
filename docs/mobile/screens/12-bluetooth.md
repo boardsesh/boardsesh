@@ -52,6 +52,14 @@ and configuration control the hop. Reconnect waits for that UUID, board type,
 layout, size and normalized hold sets to reach the provider, including a change
 that affects only the UUID or hold sets. The one-shot still expires and fires once.
 
+Two brands can use the same serial number. The picker checks the advertised
+board type before showing a saved name or preview. On selection it retries a
+conflicting lookup with the chosen controller's type. A controller advertising
+another type cannot reconnect automatically, even with a matching serial or
+remembered device ID. If the lookup times out or no record exists, the picker
+still asks before connecting to a different type. Only Cancel and Connect
+anyway are available without a known setup to switch to.
+
 Connecting to a known board sorts each controller into one of three groups
 (`classifyPickerDevice`). **Target**: its serial resolves to that exact board
 UUID, or nothing on record names its board and it is the box this phone

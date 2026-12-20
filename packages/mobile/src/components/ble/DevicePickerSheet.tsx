@@ -428,7 +428,7 @@ export function DevicePickerSheet({
         <>
           {targetRow}
 
-          {!filteringTarget && noneMatchedSelectedType && currentBoardConfig && (
+          {noneMatchedSelectedType && currentBoardConfig && (
             <View style={styles.typeHint}>
               <Text variant="footnote" color={systemColors.secondaryLabel}>
                 {t('ble.differentBoardType', { board: formatBoardDisplayName(currentBoardConfig.boardName) })}

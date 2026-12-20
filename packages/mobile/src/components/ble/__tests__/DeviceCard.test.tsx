@@ -196,6 +196,19 @@ describe('DeviceCard', () => {
     expect(container.querySelector('[data-board-image="kilter"]')).not.toBeNull();
   });
 
+  it('does not label a Tension controller as the Kilter sharing its serial', () => {
+    const { container, getByText, queryByText } = render(
+      <DeviceCard
+        device={{ deviceId: 'radio', name: 'Tension Board#SN-1@3', rssi: -45 }}
+        onSelect={vi.fn()}
+        resolvedEntry={{ kind: 'saved', board: makeBoard() }}
+      />,
+    );
+    expect(getByText('Tension Board#SN-1@3')).not.toBeNull();
+    expect(queryByText('Garage Kilter')).toBeNull();
+    expect(container.querySelector('[data-board-image="kilter"]')).toBeNull();
+  });
+
   it('uses recorded config previews for previously connected controllers', () => {
     const resolvedEntry: ResolvedBoardEntry = { kind: 'recorded', config: makeConfig() };
 

@@ -1,5 +1,5 @@
-import { parseAnyBoardTypeFromDeviceName, parseSerialNumber } from '@boardsesh/ble-protocol';
-import { configFromResolvedEntry } from './board-config-match';
+import { parseSerialNumber } from '@boardsesh/ble-protocol';
+import { advertisedPickerBoardType, configFromResolvedEntry, matchingPickerEntry } from './board-config-match';
 import type { ResolvedBoardEntry } from './resolve-serials';
 import type { DiscoveredDevice } from './types';
 
@@ -46,13 +46,13 @@ export function classifyPickerDevice(
   // Aurora serials are unique only within a board type, and the resolution map
   // is keyed by serial. A controller that says it is a Tension is never the
   // gym's Kilter, whatever its serial resolves to.
-  const advertisedType = parseAnyBoardTypeFromDeviceName(device.name);
+  const advertisedType = advertisedPickerBoardType(device.name);
   if (advertisedType !== undefined && advertisedType !== target.boardName) {
     return 'other';
   }
 
   const serial = parseSerialNumber(device.name);
-  const resolvedEntry = serial ? resolvedBoards.get(serial) : undefined;
+  const resolvedEntry = serial ? matchingPickerEntry(resolvedBoards.get(serial), advertisedType) : undefined;
   const resolvedConfig = resolvedEntry ? configFromResolvedEntry(resolvedEntry) : null;
   if (resolvedConfig) {
     if (resolvedConfig.boardName !== target.boardName) {

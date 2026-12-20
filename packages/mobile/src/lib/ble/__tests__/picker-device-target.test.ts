@@ -72,8 +72,8 @@ describe('classifyPickerDevice', () => {
     );
   });
 
-  it('sets apart anonymous geometry recorded for a different board type', () => {
-    expect(classifyPickerDevice(kilter, new Map([['12345', recorded(null, 'tension')]]), target)).toBe('other');
+  it('ignores anonymous geometry for another brand sharing the serial', () => {
+    expect(classifyPickerDevice(kilter, new Map([['12345', recorded(null, 'tension')]]), target)).toBe('unknown');
   });
 
   it.each([
@@ -85,8 +85,9 @@ describe('classifyPickerDevice', () => {
     expect(Object.fromEntries(matches)).toEqual({ kilter: 'target', tension: 'other' });
   });
 
-  it('sets apart a resolved identity whose type contradicts the target', () => {
-    expect(classifyPickerDevice(kilter, new Map([['12345', recorded('qa-kilter', 'tension')]]), target)).toBe('other');
+  it('uses the recorded type to set apart an unbranded controller', () => {
+    const unknown = { ...kilter, name: 'Controller#12345@3' };
+    expect(classifyPickerDevice(unknown, new Map([['12345', recorded('qa-kilter', 'tension')]]), target)).toBe('other');
   });
 
   it('claims a serial-bearing advert with unknown type when its identity resolves exactly', () => {

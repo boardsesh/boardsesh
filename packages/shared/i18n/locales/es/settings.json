@@ -528,6 +528,7 @@
     "mobileSwitchFailed": "No se pudo cambiar a la configuración de ese plafón. Prueba Conectar igualmente.",
     "cancel": "Cancelar",
     "mobileConnectAnyway": "Conectar igualmente",
+    "mobileAdvertisedWarning": "Este controlador se identifica como {{board}}. Si te conectas con tu configuración actual, podrían iluminarse las presas equivocadas.",
     "mobileConnectAnywayWarning": "Nuestros registros muestran que este controlador pertenece a otra configuración de plafón. Conectar igualmente podría iluminar las vías de forma incorrecta.",
     "mobileDifferentBoardTitle": "Otro plafón guardado",
     "mobileDifferentBoardNamedWarning": "Este controlador está vinculado a {{name}}, otro plafón guardado. Si te conectas igualmente, tus bloques aparecerán en la actividad de tu plafón actual.",
