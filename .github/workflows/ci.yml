@@ -200,6 +200,8 @@ jobs:
               - 'scripts/mobile-fingerprint-inputs-check.ts'
               - 'scripts/mobile-patches-check.ts'
               - 'scripts/lib/expo-ui-ios-patch-rules.ts'
+              - 'scripts/lib/react-native-patch-rules.ts'
+              - 'scripts/__tests__/react-native-file-reader-patch.test.ts'
               - 'scripts/__tests__/expo-sqlite-native-finalize.test.ts'
               - 'scripts/__tests__/fixtures/expo-sqlite-native-finalize.c'
               - 'scripts/__tests__/react-native-text-cache-lock.test.ts'
@@ -712,6 +714,8 @@ jobs:
         run: >-
           vp test run --project scripts
           scripts/__tests__/react-native-text-cache-lock.test.ts --reporter=agent
+      - name: Test installed React Native file reader during restart
+        run: vp test run --project scripts scripts/__tests__/react-native-file-reader-patch.test.ts --reporter=agent
       # The resolver can return a valid fingerprint even when a source is silently
       # absent/null. Assert the four autolinking configs, every discovered native
       # module dir, the fingerprint config, and root patch bodies all contribute.

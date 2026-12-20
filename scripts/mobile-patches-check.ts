@@ -53,6 +53,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse as parseYaml } from 'yaml';
 import { expoFileSystemPatchRule } from './lib/expo-file-system-patch-rule';
 import { expoUiIosPatchRules } from './lib/expo-ui-ios-patch-rules';
+import { reactNativePatchRules } from './lib/react-native-patch-rules';
 
 /**
  * A substring that must NOT appear inside one specific Objective-C method body.
@@ -359,37 +360,7 @@ export const RULES: readonly PatchRule[] = [
     ],
     patchedKey: 'expo-sqlite@58.0.19',
   },
-  {
-    package: 'react-native',
-    file: 'ReactCommon/react/renderer/scheduler/Scheduler.h',
-    sentinels: ['std::shared_ptr<std::atomic<bool>> delegateInvalidated_;'],
-    patchedKey: 'react-native@0.88.2',
-  },
-  {
-    package: 'react-native',
-    file: 'ReactCommon/react/renderer/scheduler/Scheduler.cpp',
-    sentinels: [
-      'Scheduler::~Scheduler() {\n  // Boardsesh #5293:',
-      '*delegateInvalidated_ = true;',
-      'delegateInvalidated_ = std::make_shared<std::atomic<bool>>(false);',
-      'invalidated = delegateInvalidated_',
-      'if (*invalidated) {\n              return;',
-      'if (*invalidated) {\n            return;',
-    ],
-    patchedKey: 'react-native@0.88.2',
-  },
-  {
-    package: 'react-native',
-    file: 'ReactCommon/react/utils/SimpleThreadSafeCache.h',
-    sentinels: [
-      '// Boardsesh #8426:',
-      '// mutex. Concurrent misses may generate twice; the first insertion wins.',
-      '// Copy while locked so a concurrent eviction cannot invalidate an iterator.',
-      'auto generatedValue = generator();\n    std::lock_guard<std::mutex> lock(mutex_);\n    if (auto it = map_.find(key); it != map_.end())',
-      'list_.emplace_front(key, std::move(generatedValue));',
-    ],
-    patchedKey: 'react-native@0.88.2',
-  },
+  ...reactNativePatchRules,
   {
     package: 'react-native-ble-plx',
     file: 'android/src/main/java/com/bleplx/adapter/BleModule.java',
