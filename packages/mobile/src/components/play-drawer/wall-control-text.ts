@@ -58,6 +58,9 @@ function fitsSwitchLabel(boardWord: string): boolean {
  * board's family or name goes straight on to the next.
  */
 export function switchBoardLabel(t: TFunction, switchBoard: WallSwitchBoard | null): string {
+  if (switchBoard?.via === 'preview') {
+    return t('playView.sharedClimb.show');
+  }
   if (switchBoard) {
     const here = new Set([switchBoard.activeBrand, switchBoard.activeName].filter((word) => word !== null));
     for (const word of [switchBoard.name, switchBoard.brand]) {
@@ -157,6 +160,9 @@ function hintText(
       return t('playView.wallControl.moveToGymBoardHint', { board });
     // The full name, whatever the label had room for.
     case 'switchBoardHint':
+      if (switchBoard?.via === 'preview') {
+        return t('playView.sharedClimb.showHint');
+      }
       return t('playView.wallControl.switchBoardHint', { board: switchBoard?.name ?? '' });
     case 'switchBoardPickerHint':
       return t('playView.wallControl.switchBoardPickerHint');

@@ -1,12 +1,7 @@
 import { nativeDisconnectInfo } from './transport-diagnostics';
 import type { BleConnectionDiagnostics } from '../sentry';
 import type { DiagnosticAttributes } from '../mobile-diagnostics';
-import {
-  AURORA_ADVERTISED_SERVICE_UUID,
-  UART_SERVICE_UUID,
-  REDBEARLAB_SERVICE_UUID,
-  parseSerialNumber,
-} from '@boardsesh/ble-protocol';
+import { AURORA_ADVERTISED_SERVICE_UUID, UART_SERVICE_UUID, REDBEARLAB_SERVICE_UUID } from '@boardsesh/ble-protocol';
 import {
   boardBleNative,
   type NativeBleConfigureBoardOptions,
@@ -29,6 +24,7 @@ import type {
   DiscoveredDevice,
 } from './types';
 import { SCAN_TIMEOUT_MS, SERIAL_RECONNECT_GRACE_MS } from '@boardsesh/ble-protocol/scan-constants';
+import { matchesRememberedController } from './advertised-board-type';
 import { isLikelyBoardDevice } from './board-device-filter';
 import {
   BleEvidenceCollector,
@@ -203,12 +199,8 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
   //              scan auto-selects the saved board if it advertises.
   //   found:     auto-select settled the selection FIRST, then tells the picker
   //              to close (onTargetFound). The connect carries on.
-  //   list:      the grace window ran out, or the climber tapped "Search for
-  //              any board". Auto-select stops for good and the picker shows the
-  //              list (onTargetSearchEnded). The climber picks or cancels.
-  // Without a saved board the picker opens straight into `list`. The scan
-  // timeout ends a search still running (backstop), then tells the picker the
-  // scan stopped so it drops its spinner.
+  //   list:      the grace window expired or a row was tapped. Auto-selection
+  //              stays off. The list receives all devices in both visible states.
   async requestAndConnect(targetSerial?: string, targetDeviceId?: string): Promise<BleConnection> {
     const native = this.requireNative();
     const evidenceCollector = new BleEvidenceCollector('native_ios_picker', 'ios');
@@ -246,7 +238,7 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
     let autoSelecting = hasTarget;
     let targetListeners: DevicePickerTargetListeners | null = null;
     // searching → list. Idempotent: the grace timer, the scan timeout and the
-    // picker's "Search for any board" can each call it.
+    // picker's row press can each call it.
     const endTargetSearch = () => {
       if (!autoSelecting) {
         return;
@@ -265,7 +257,7 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
         targetListeners = listeners ?? null;
         pushDevices();
       },
-      hasTarget ? { searchAnyBoard: endTargetSearch } : undefined,
+      hasTarget ? { stopAutoSelect: endTargetSearch } : undefined,
     ).then(resolveSelection, rejectSelection);
 
     // MoonBoard scans are unfiltered on newer binaries (a native service-UUID
@@ -308,19 +300,12 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
         pushDevices();
       }
 
-      // Auto-select the stored board only while still `searching`. A MoonBoard
-      // has no serial, so it matches on the remembered BLE device id; Aurora
-      // boards match on the serial parsed from the advertised name.
-      if (autoSelecting) {
-        const matchesDeviceId = targetDeviceId !== undefined && device.deviceId === targetDeviceId;
-        const matchesSerial = targetSerial !== undefined && parseSerialNumber(device.name) === targetSerial;
-        if (matchesDeviceId || matchesSerial) {
-          autoSelecting = false;
-          // Settle the selection BEFORE closing the picker: closing rejects the
-          // picker's promise, which must find the selection already settled.
-          resolveSelection(device.deviceId);
-          targetListeners?.onTargetFound();
-        }
+      if (autoSelecting && matchesRememberedController(device, this.options?.boardName, targetSerial, targetDeviceId)) {
+        autoSelecting = false;
+        // Settle the selection BEFORE closing the picker: closing rejects the
+        // picker's promise, which must find the selection already settled.
+        resolveSelection(device.deviceId);
+        targetListeners?.onTargetFound();
       }
     });
 
@@ -354,15 +339,13 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
         await native.startScan(scanServiceUuids);
       }
 
-      // Grace window: if the saved board hasn't matched by now, stop auto-selecting
-      // and let the picker show the list. The scan keeps running, so the list
-      // live-updates.
+      // Keep scanning for manual selection after the grace window.
       pickerFallbackId = hasTarget ? setTimeout(endTargetSearch, SERIAL_RECONNECT_GRACE_MS) : undefined;
 
       scanTimeoutId = setTimeout(() => {
         void native.stopScan();
         // Belt-and-suspenders: end a search still running even if the grace
-        // window never fired, so the picker is showing the list.
+        // window never fired.
         endTargetSearch();
         // The picker stays open whatever the scan found: tell it the scan stopped
         // so it drops the spinner. With boards listed the climber can still pick

@@ -591,12 +591,9 @@ describe('DevicePickerSheet while searching for the saved board (#5658)', () => 
     );
   });
 
-  it('shows a spinner, the board it is looking for and "Search for any board", with no list or tips', () => {
-    const onSearchAnyBoard = vi.fn();
+  it('identifies the saved board while waiting for the first device without a separate search button', () => {
     const { container } = render(
-      <DevicePickerSheet
-        {...makeProps({ mode: 'searching', isScanning: true, onSearchAnyBoard, onScanAgain: vi.fn() })}
-      />,
+      <DevicePickerSheet {...makeProps({ mode: 'searching', isScanning: true, onScanAgain: vi.fn() })} />,
     );
 
     expect(container.querySelector('[data-spinner]')).not.toBeNull();
@@ -606,8 +603,7 @@ describe('DevicePickerSheet while searching for the saved board (#5658)', () => 
     expect(hasText(container, 'ble.troubleshootTitle')).toBe(false);
     expect(container.querySelector('[data-button="ble.scanAgain"]')).toBeNull();
 
-    act(() => (container.querySelector('[data-button="ble.searchAnyBoard"]') as HTMLButtonElement).click());
-    expect(onSearchAnyBoard).toHaveBeenCalledOnce();
+    expect(container.querySelector('[data-button="ble.searchAnyBoard"]')).toBeNull();
   });
 
   it('keeps its searching state even when the scan has stopped', () => {
@@ -669,26 +665,20 @@ describe('DevicePickerSheet for a known gym board (#7125)', () => {
     locationHint.servicesWereEnabled = false;
   });
 
-  it('lists the intended board first, then unidentified boxes, and hides boards that are elsewhere', () => {
-    // The gym's Tension (-35) and a stranger's Kilter (-25) out-shout both rows
-    // and stay hidden. The bare-name box (-40) is louder than the intended
-    // Kilter (-70) but still sorts after it.
-    const onSearchAnyBoard = vi.fn();
+  it('lists the intended board first, then unidentified boxes, then all other boards', () => {
     const { container } = render(
       <DevicePickerSheet
         {...makeProps({
           devices: [tension, otherKilter, unknown, kilter],
           resolvedBoards: resolutions,
           targetBoard,
-          onSearchAnyBoard,
         })}
       />,
     );
-    expect(listedIds(container)).toEqual(['kilter', 'unknown']);
-    expect(hasText(container, 'ble.devicesFound:2')).toBe(true);
+    expect(listedIds(container)).toEqual(['kilter', 'unknown', 'other-kilter', 'tension']);
+    expect(hasText(container, 'ble.devicesFound:4')).toBe(true);
     expect(hasText(container, 'ble.selectedBoardNotFound')).toBe(false);
-    act(() => (container.querySelector('[data-button="ble.searchAnyBoard"]') as HTMLButtonElement).click());
-    expect(onSearchAnyBoard).toHaveBeenCalledOnce();
+    expect(container.querySelector('[data-button="ble.searchAnyBoard"]')).toBeNull();
   });
 
   it('sorts unidentified boxes by signal among themselves', () => {
@@ -715,21 +705,19 @@ describe('DevicePickerSheet for a known gym board (#7125)', () => {
   });
 
   it('lists a bare-name Kilter box with no "not found" copy when the intended board never resolves', () => {
-    // Kilter-built boxes advertise no serial, so nothing can resolve them and
-    // nothing remembers them: hiding them meant "not found" on every connect.
+    // Bare-name Kilter boxes have no serial to resolve. They could be the target.
     const { container } = render(
       <DevicePickerSheet
         {...makeProps({
           devices: [tension, unknown],
           resolvedBoards: resolutions,
           targetBoard,
-          onSearchAnyBoard: vi.fn(),
         })}
       />,
     );
-    expect(listedIds(container)).toEqual(['unknown']);
+    expect(listedIds(container)).toEqual(['unknown', 'tension']);
     expect(hasText(container, 'ble.selectedBoardNotFound')).toBe(false);
-    expect(container.querySelector('[data-button="ble.searchAnyBoard"]')).not.toBeNull();
+    expect(container.querySelector('[data-button="ble.searchAnyBoard"]')).toBeNull();
   });
 
   it('lists a stock MoonBoard, which advertises no serial, at a MoonBoard connect', () => {
@@ -742,32 +730,27 @@ describe('DevicePickerSheet for a known gym board (#7125)', () => {
           resolvedBoards: resolutions,
           targetBoard: moonTarget,
           currentBoardConfig: { boardName: 'moonboard', layoutId: 1, sizeId: 1, setIds: '1' },
-          onSearchAnyBoard: vi.fn(),
         })}
       />,
     );
-    expect(listedIds(container)).toEqual(['moon']);
+    expect(listedIds(container)).toEqual(['moon', 'kilter']);
     expect(hasText(container, 'ble.selectedBoardNotFound')).toBe(false);
   });
 
-  it('reveals every device on the explicit escape and keeps RSSI ordering', () => {
-    const { container, rerender } = render(
-      <DevicePickerSheet
-        {...makeProps({ devices: [kilter, tension, unknown], resolvedBoards: resolutions, targetBoard })}
-      />,
-    );
-    rerender(
-      <DevicePickerSheet
-        {...makeProps({
-          devices: [kilter, tension, unknown],
-          resolvedBoards: resolutions,
-          targetBoard,
-          showAllBoards: true,
-        })}
-      />,
-    );
-    expect(listedIds(container)).toEqual(['tension', 'unknown', 'kilter']);
+  it('shows every nearby board during automatic reconnect and after it ends', () => {
+    const props = makeProps({
+      devices: [otherKilter, tension, unknown],
+      isScanning: true,
+      resolvedBoards: resolutions,
+      targetBoard,
+    });
+    const { container, rerender } = render(<DevicePickerSheet {...props} mode="searching" />);
+    expect(listedIds(container)).toEqual(['unknown', 'other-kilter', 'tension']);
+    expect(hasText(container, 'ble.searchingForSavedBoard')).toBe(true);
     expect(container.querySelector('[data-button="ble.searchAnyBoard"]')).toBeNull();
+    rerender(<DevicePickerSheet {...props} mode="list" devices={[...props.devices, kilter]} />);
+    expect(listedIds(container)).toEqual(['kilter', 'unknown', 'other-kilter', 'tension']);
+    expect(hasText(container, 'ble.searchingForSavedBoard')).toBe(false);
   });
 
   it('regroups rows when resolution arrives without selecting a device', () => {
@@ -775,21 +758,18 @@ describe('DevicePickerSheet for a known gym board (#7125)', () => {
     // it lands the intended one is claimed and the stranger's is set apart.
     const props = makeProps({ devices: [tension, otherKilter, kilter], targetBoard, isScanning: true });
     const { container, rerender } = render(<DevicePickerSheet {...props} />);
-    expect(listedIds(container)).toEqual(['other-kilter', 'kilter']);
+    expect(listedIds(container)).toEqual(['other-kilter', 'kilter', 'tension']);
     rerender(<DevicePickerSheet {...props} resolvedBoards={resolutions} />);
-    expect(listedIds(container)).toEqual(['kilter']);
+    expect(listedIds(container)).toEqual(['kilter', 'other-kilter', 'tension']);
     expect(props.onSelect).not.toHaveBeenCalled();
   });
 
   // The scan cache refreshes RSSI in place between pushes, so a list re-sorted
   // when a lookup lands could swap two rows under the climber's thumb.
-  it.each([
-    { label: 'with no intended board', scope: {} },
-    { label: 'after the escape', scope: { targetBoard, showAllBoards: true } },
-  ])('keeps the full list in place when a lookup lands $label', ({ scope }) => {
+  it('keeps the full list in place when a lookup lands with no intended board', () => {
     const quiet = { deviceId: 'quiet', name: 'Kilter Board#K-1@3', rssi: -70 };
     const loud = { deviceId: 'loud', name: 'Kilter Board#K-2@3', rssi: -30 };
-    const props = makeProps({ devices: [quiet, loud], ...scope });
+    const props = makeProps({ devices: [quiet, loud] });
     const { container, rerender } = render(<DevicePickerSheet {...props} />);
     expect(listedIds(container)).toEqual(['loud', 'quiet']);
     const listedBeforeLookup = flatList.lastData;
@@ -812,39 +792,39 @@ describe('DevicePickerSheet for a known gym board (#7125)', () => {
     expect(listedIds(container)).toEqual(['bare', 'unrecorded']);
   });
 
-  it('keeps searching while every controller heard so far is another board', () => {
+  it('warns about nearby boards of a different type while looking for the target', () => {
+    stats.noneMatchedSelectedType = true;
     const { container } = render(
-      <DevicePickerSheet
-        {...makeProps({ devices: [tension], targetBoard, isScanning: true, onSearchAnyBoard: vi.fn() })}
-      />,
+      <DevicePickerSheet {...makeProps({ devices: [tension], targetBoard, isScanning: true })} />,
     );
-    expect(listedIds(container)).toEqual([]);
+    expect(listedIds(container)).toEqual(['tension']);
+    expect(hasText(container, 'ble.differentBoardType')).toBe(true);
     expect(hasText(container, 'ble.searchingForSavedBoard')).toBe(true);
     expect(hasText(container, 'ble.selectedBoardNotFound')).toBe(false);
   });
 
-  it('keeps unresolved and serial-less devices available after escape despite later resolutions', () => {
-    const props = makeProps({ devices: [tension, unknown], targetBoard, showAllBoards: true });
+  it('keeps unresolved and serial-less devices available despite later resolutions', () => {
+    const props = makeProps({ devices: [tension, unknown], targetBoard });
     const { container, rerender } = render(<DevicePickerSheet {...props} />);
-    expect(listedIds(container)).toEqual(['tension', 'unknown']);
+    expect(listedIds(container)).toEqual(['unknown', 'tension']);
     rerender(<DevicePickerSheet {...props} resolvedBoards={resolutions} />);
-    expect(listedIds(container)).toEqual(['tension', 'unknown']);
+    expect(listedIds(container)).toEqual(['unknown', 'tension']);
   });
 
-  it('says "not found" and offers the escape, with the tips but no empty-scan advice, when every board heard is elsewhere', () => {
+  it('lists even identified neighbours with a missing-board hint and no empty-scan advice', () => {
     const { container } = render(
       <DevicePickerSheet
         {...makeProps({
           devices: [tension, otherKilter],
           resolvedBoards: resolutions,
           targetBoard,
-          onSearchAnyBoard: vi.fn(),
         })}
       />,
     );
-    expect(listedIds(container)).toEqual([]);
+    expect(listedIds(container)).toEqual(['other-kilter', 'tension']);
+    expect(hasText(container, 'ble.devicesFound:2')).toBe(true);
     expect(hasText(container, 'ble.selectedBoardNotFound')).toBe(true);
-    expect(container.querySelector('[data-button="ble.searchAnyBoard"]')).not.toBeNull();
+    expect(container.querySelector('[data-button="ble.searchAnyBoard"]')).toBeNull();
     expect(hasText(container, 'ble.noDevicesFound')).toBe(false);
     // The intended board was not heard, so the hardware tips stay once the scan
     // ends. Boards were heard, so nothing is hiding them (no location hint) and
@@ -855,9 +835,7 @@ describe('DevicePickerSheet for a known gym board (#7125)', () => {
   });
 
   it('retains genuine empty-scan troubleshooting for a known target', () => {
-    const { container } = render(
-      <DevicePickerSheet {...makeProps({ devices: [], targetBoard, onSearchAnyBoard: vi.fn(), onNoLeds: vi.fn() })} />,
-    );
+    const { container } = render(<DevicePickerSheet {...makeProps({ devices: [], targetBoard, onNoLeds: vi.fn() })} />);
     expect(hasText(container, 'ble.noDevicesFound')).toBe(true);
     expect(hasText(container, 'ble.troubleshootTitle')).toBe(true);
     expect(locationHint.lastActive).toBe(true);
@@ -870,7 +848,7 @@ describe('DevicePickerSheet for a known gym board (#7125)', () => {
     it('reports the target not listed once, and nothing for tips it never showed', () => {
       const onSeen = vi.fn();
       // Still in the scan's first 5 s, so the tips are not up yet.
-      const props = makeProps({ devices: [tension], targetBoard, isScanning: true, onSearchAnyBoard: vi.fn(), onSeen });
+      const props = makeProps({ devices: [tension], targetBoard, isScanning: true, onSeen });
       const { rerender } = render(<DevicePickerSheet {...props} />);
       expect(onSeen.mock.calls).toEqual([['target_not_listed']]);
       // Another scan push with the same state says nothing new.
@@ -1014,7 +992,7 @@ describe('DevicePickerSheet tips from 5 s into the scan', () => {
       { deviceId: 'nameless', name: 'LED Controller', rssi: -50 },
       new Map<string, ResolvedBoardEntry>(),
     ],
-  ])('keeps them off with only %s listed', (_label, target, box, resolvedBoards) => {
+  ])('keeps them off with %s listed beside another board', (_label, target, box, resolvedBoards) => {
     const { container } = render(
       <DevicePickerSheet
         {...makeProps({ isScanning: true, devices: [tension, box], resolvedBoards, targetBoard: target })}
@@ -1023,7 +1001,7 @@ describe('DevicePickerSheet tips from 5 s into the scan', () => {
     act(() => {
       vi.advanceTimersByTime(30_000);
     });
-    expect(listedIds(container)).toEqual([box.deviceId]);
+    expect(listedIds(container)).toEqual([box.deviceId, 'tension']);
     expect(tipsShown(container)).toBe(false);
     expect(hasText(container, 'ble.searchingForSavedBoard')).toBe(false);
   });
@@ -1048,7 +1026,7 @@ describe('DevicePickerSheet tips from 5 s into the scan', () => {
   });
 
   it('brings them when a lookup names the only listed box as another board', () => {
-    const props = makeProps({ isScanning: true, devices: [kilter], targetBoard, onSearchAnyBoard: vi.fn() });
+    const props = makeProps({ isScanning: true, devices: [kilter], targetBoard });
     const { container, rerender } = render(<DevicePickerSheet {...props} />);
     act(() => {
       vi.advanceTimersByTime(5_000);
@@ -1057,7 +1035,7 @@ describe('DevicePickerSheet tips from 5 s into the scan', () => {
     expect(tipsShown(container)).toBe(false);
 
     rerender(<DevicePickerSheet {...props} resolvedBoards={new Map([['K-1', recordedBoard('qa-other-kilter')]])} />);
-    expect(listedIds(container)).toEqual([]);
+    expect(listedIds(container)).toEqual(['kilter']);
     expect(tipsShown(container)).toBe(true);
   });
 
@@ -1079,7 +1057,7 @@ describe('DevicePickerSheet tips from 5 s into the scan', () => {
   });
 
   it('shows nothing while still searching for the saved board, and the tips at once when the list takes over', () => {
-    const props = makeProps({ isScanning: true, devices: [], mode: 'searching' as const, onSearchAnyBoard: vi.fn() });
+    const props = makeProps({ isScanning: true, devices: [], mode: 'searching' as const });
     const { container, rerender } = render(<DevicePickerSheet {...props} />);
     act(() => {
       vi.advanceTimersByTime(9_000);
@@ -1200,21 +1178,12 @@ describe('DevicePickerSheet tips from 5 s into the scan', () => {
       expect(container.querySelector('[data-list]')).toBeNull();
     });
 
-    it('scrolls "not found" for a known board, its escape and the tips together', () => {
-      const { container } = render(
-        <DevicePickerSheet
-          {...makeProps({
-            devices: [tension],
-            resolvedBoards: resolutions,
-            targetBoard,
-            onSearchAnyBoard: vi.fn(),
-          })}
-        />,
-      );
-      const scroll = scroller(container);
-      expect(hasText(scroll as HTMLElement, 'ble.selectedBoardNotFound')).toBe(true);
-      expect(scroll?.querySelector('[data-button="ble.searchAnyBoard"]')).not.toBeNull();
-      expect(hasText(scroll as HTMLElement, 'ble.troubleshootTitle')).toBe(true);
+    it('shows the missing-board hint above the alternatives and the tips below', () => {
+      const props = makeProps({ devices: [tension], resolvedBoards: resolutions, targetBoard });
+      const { container } = render(<DevicePickerSheet {...props} />);
+      expect(hasText(container, 'ble.selectedBoardNotFound')).toBe(true);
+      expect(listedIds(container)).toEqual(['tension']);
+      expect(hasText(container.querySelector('[data-list]') as HTMLElement, 'ble.troubleshootTitle')).toBe(true);
     });
 
     it('puts the tips at the foot of the list when boards are listed', () => {

@@ -190,9 +190,10 @@ describe('summarizePickerResolution for a picker opened for a known board', () =
 });
 
 describe('effectiveBoardType', () => {
-  it('reads a resolved board type, else the type parsed from the name, else undefined', () => {
+  it('uses the advertised type before a serial record shared across brands', () => {
     const resolvedBoards = new Map<string, ResolvedBoardEntry>([['SN-1', savedEntry('tension')]]);
-    expect(effectiveBoardType(device('d1', 'Kilter Board#SN-1@3'), resolvedBoards)).toBe('tension'); // resolved wins
+    expect(effectiveBoardType(device('d1', 'Kilter Board#SN-1@3'), resolvedBoards)).toBe('kilter');
+    expect(effectiveBoardType(device('d1', 'Controller#SN-1@3'), resolvedBoards)).toBe('tension');
     expect(effectiveBoardType(device('d2', 'Tension Board#SN-9@2'), new Map())).toBe('tension'); // parsed from name
     expect(effectiveBoardType(device('d3'), new Map())).toBeUndefined(); // nameless
   });

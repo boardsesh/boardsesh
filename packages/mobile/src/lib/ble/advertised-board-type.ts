@@ -70,3 +70,20 @@ export function matchesAdvertisedType(
   }
   return boardType === advertisedType;
 }
+
+/** Never auto-connect to a different board family that reused the saved
+ * serial. Keep the device in the scan for an explicit picker decision. */
+export function matchesRememberedController(
+  device: { deviceId: string; name?: string },
+  boardName?: string,
+  targetSerial?: string,
+  targetDeviceId?: string,
+): boolean {
+  const matchesId = targetDeviceId !== undefined && device.deviceId === targetDeviceId;
+  const matchesSerial = targetSerial !== undefined && parseSerialNumber(device.name) === targetSerial;
+  if (!matchesId && !matchesSerial) {
+    return false;
+  }
+  const advertised = boardName && parseAnyBoardTypeFromDeviceName(device.name);
+  return !advertised || advertised === boardName;
+}

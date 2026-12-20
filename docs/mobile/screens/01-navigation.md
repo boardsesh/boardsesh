@@ -299,11 +299,17 @@ gym finder. The onboarding bind (which makes its own offer) and the play
 drawer's wall switch pass `offerOffline: false`: they still follow the board,
 and the "keep boards offline" setting still downloads it, but they never ask.
 
+A shared climb opens in the player without selecting, creating or following a
+board. A named climb link reads the linked board subject to the same access
+checks as a board link. The player keeps the link’s angle local. Only a
+confirmed board switch or a selection in the board picker replaces the saved
+board. See [Shared climbs](../../product/climb-view-options.md#shared-climbs).
+
 The app also follows the board it launched on, once per account and board
 (`Active Board Follow Healed`), when the server says it is neither the climber's
 nor followed. It started as the repair for picks made before #5654, but it is a
 lasting rule: it covers every board the app launches on, including boards bound
-without a pick at all (a party session join, a `/b/` or climb deep link, the
+without a pick at all (a party session join, a board list link, the
 Bluetooth mismatch switch, the drawer's board switch). So a friend's wall you
 joined a session on shows up in Your boards after the next launch. The
 `active-board-follow-heal-kill` mobile flag turns it off fleet-wide; the heal

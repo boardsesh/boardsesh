@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { UserBoard } from '@boardsesh/shared-schema';
-import { classifyPickerDevice, groupPickerDevices } from '../picker-device-target';
+import { classifyPickerDevice, groupPickerDevices, listPickerDevices } from '../picker-device-target';
 import type { ResolvedBoardEntry } from '../resolve-serials';
 
 const target = { boardUuid: 'qa-kilter', boardName: 'kilter' };
@@ -72,8 +72,8 @@ describe('classifyPickerDevice', () => {
     );
   });
 
-  it('sets apart anonymous geometry recorded for a different board type', () => {
-    expect(classifyPickerDevice(kilter, new Map([['12345', recorded(null, 'tension')]]), target)).toBe('other');
+  it('ignores anonymous geometry for another brand sharing the serial', () => {
+    expect(classifyPickerDevice(kilter, new Map([['12345', recorded(null, 'tension')]]), target)).toBe('unknown');
   });
 
   it.each([
@@ -85,8 +85,9 @@ describe('classifyPickerDevice', () => {
     expect(Object.fromEntries(matches)).toEqual({ kilter: 'target', tension: 'other' });
   });
 
-  it('sets apart a resolved identity whose type contradicts the target', () => {
-    expect(classifyPickerDevice(kilter, new Map([['12345', recorded('qa-kilter', 'tension')]]), target)).toBe('other');
+  it('uses the recorded type to set apart an unbranded controller', () => {
+    const unknown = { ...kilter, name: 'Controller#12345@3' };
+    expect(classifyPickerDevice(unknown, new Map([['12345', recorded('qa-kilter', 'tension')]]), target)).toBe('other');
   });
 
   it('claims a serial-bearing advert with unknown type when its identity resolves exactly', () => {
@@ -160,6 +161,36 @@ describe('groupPickerDevices', () => {
     expect(groups.target.map((device) => device.deviceId)).toEqual(['bare']);
     expect(groups.unknown.map((device) => device.deviceId)).toEqual(['other-bare', 'kilter']);
     expect(groups.other.map((device) => device.deviceId)).toEqual(['tension']);
+  });
+});
+
+describe('listPickerDevices', () => {
+  const other = { deviceId: 'other', name: 'Kilter Board#777@3', rssi: -25 };
+  const unknown = { deviceId: 'unknown', name: 'Kilter Board', rssi: -60 };
+  const resolutions = new Map<string, ResolvedBoardEntry>([
+    ['777', { kind: 'saved', board: { ...savedBoard(), uuid: 'smaller-wall', serialNumber: '777' } }],
+    ['12345', recorded('qa-kilter')],
+  ]);
+
+  it('lists a nearby saved wall even when the selected setup has no remembered controller', () => {
+    expect(listPickerDevices([other], resolutions, target)).toEqual({
+      listedDevices: [other],
+      targetNotListed: true,
+    });
+    expect(listPickerDevices([other, unknown], resolutions, target)).toEqual({
+      listedDevices: [unknown, other],
+      targetNotListed: false,
+    });
+  });
+
+  it.each([
+    ['serial', kilter, target],
+    ['device ID', unknown, { ...target, rememberedDeviceId: unknown.deviceId }],
+  ] as const)('keeps alternatives visible alongside a %s match', (_type, late, remembered) => {
+    expect(listPickerDevices([other, late], resolutions, remembered)).toEqual({
+      listedDevices: [late, other],
+      targetNotListed: false,
+    });
   });
 });
 

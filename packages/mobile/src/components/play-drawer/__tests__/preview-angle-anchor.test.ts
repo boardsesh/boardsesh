@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ClimbQueueItem } from '@boardsesh/queue';
 import type { Climb } from '@boardsesh/shared-schema';
-import { previewNeedsAngleReanchor, reanchorPreviewAtAngle } from '../preview-angle-anchor';
+import { previewNeedsAngleReanchor, reanchorPreviewAtAngle, sharedPreviewAtAngle } from '../preview-angle-anchor';
 
 function makeItem(climbUuid: string, angle: number | null): ClimbQueueItem {
   return {
@@ -111,5 +111,27 @@ describe('reanchorPreviewAtAngle', () => {
     expect(reanchorPreviewAtAngle(null, 50, makeClimbAtAngle('climb-a'))).toBeNull();
     expect(reanchorPreviewAtAngle(item, 50, null)).toBe(item);
     expect(reanchorPreviewAtAngle(item, 50, undefined)).toBe(item);
+  });
+});
+
+describe('sharedPreviewAtAngle', () => {
+  it('removes the previous grade until a read for this climb and angle lands', () => {
+    const item = makeItem('shared', 35);
+    expect(sharedPreviewAtAngle(item, 40)).toMatchObject({
+      uuid: item.uuid,
+      climb: { angle: 40, difficulty: '', boardseshDifficulty: null, benchmark_difficulty: null },
+    });
+    expect(reanchorPreviewAtAngle(item, 40, makeClimbAtAngle('shared'))).toBe(item);
+    const updated = reanchorPreviewAtAngle(item, 40, makeClimbAtAngle('shared', { angle: 40, statsAngle: 40 }));
+    expect(sharedPreviewAtAngle(updated!, 40).climb).toMatchObject({
+      angle: 40,
+      difficulty: 'V6',
+      boardseshDifficulty: 21,
+    });
+  });
+
+  it('does not present fallback stats from another angle as the active grade', () => {
+    const updated = reanchorPreviewAtAngle(makeItem('shared', 35), 50, makeClimbAtAngle('shared', { statsAngle: 35 }));
+    expect(sharedPreviewAtAngle(updated!, 50).climb.difficulty).toBe('');
   });
 });

@@ -1061,6 +1061,15 @@
       "otherBoardClimb": "Bloque de {{board}}",
       "otherBoardClimbYoureOn": "Bloque de {{board}} · estás en {{active}}"
     },
+    "sharedClimb": {
+      "show": "Ver en mi plafón",
+      "showHint": "Mira el bloque al ángulo actual de tu plafón sin encender las luces.",
+      "missingHolds": "Este bloque usa presas que no están en tu plafón.",
+      "otherLayout": "Este bloque usa otra distribución de presas.",
+      "similar": "Bloques similares para tu plafón",
+      "confirm": "¿Cambiar a {{board}}?",
+      "remember": "Este plafón seguirá seleccionado cuando vuelvas a abrir la aplicación."
+    },
     "wallControl": {
       "connectHint": "Conecta tu plafón y enciende este bloque",
       "litHint": "Toca para desconectar. Mantén pulsado para los controles del plafón.",

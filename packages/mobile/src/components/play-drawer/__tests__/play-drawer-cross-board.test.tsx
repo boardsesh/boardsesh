@@ -1,20 +1,7 @@
 // @vitest-environment jsdom
-// #5099 — the drawer draws the climb it is SHOWING, on the board that climb
-// belongs to.
-//
-// Browse the Kilter Homewall (layout 8), switch the selected board to the
-// Original 12x12 (layout 1), and the climb that carries over as
-// `currentClimbQueueItem` is still a Homewall climb. Rendered against the
-// 12x12's placements none of its hold ids exist, the renderer drops every hold
-// and returns Ok, and the board comes out as a wash over bare art — no throw,
-// nothing logged.
-//
-// The resolver is unit-tested next to itself (`lib/boards/__tests__`); this file
-// exists because a sound resolver nobody calls leaves the bug exactly where it
-// was. It renders the real PlayDrawer and asserts the joins: which board reaches
-// DeferredBoard, whether the wall button says Switch to {board} (#8510) and
-// which board it targets, and that a neighbouring climb from another board is
-// not peeked under the current art.
+// Real drawer, wall controls and hold placements. Record which climb gets
+// drawn and which button can commit it, including while driving (#5099).
+import { getPlaylistRenderBoardTarget } from '../../../lib/playlists/playlist-climb-render-board';
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render as renderInitial, act, renderHook } from '@testing-library/react';
@@ -30,7 +17,7 @@ import type { SwitchBoardTarget } from '../../../lib/boards/switch-board-target'
 import type { SwitchBoardOutcome } from '../../../lib/boards/use-switch-board';
 import type { SwipePager } from '../use-swipe-pager';
 import { publishHingeStatus, resetHingeStatusForTests } from '../../../lib/device-hinge-store';
-
+vi.mock('../SharedClimbNotice', () => ({ SharedClimbNotice: () => null }));
 type Props = Record<string, unknown>;
 
 const recorded = vi.hoisted(() => ({
@@ -303,13 +290,8 @@ vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 
-// The drawer reads the ACTIVE board — not the one it is drawing — to decide what
-// a forward swipe may land on (#5099, selection half). That is a React Query
-// hook, and this file mounts PlayDrawer with no QueryClientProvider. These cases
-// are about the RENDER board and drive navigation through the mock below, so the
-// answer here is inert; it just has to be the selected 12x12 rather than a
-// throw. Literal instead of a reference to TWELVE_BY_TWELVE because vi.mock
-// factories hoist above that const.
+// The stored board stays put while the preview changes size or angle.
+const gradeRead = vi.hoisted(() => ({ isLoading: false, data: undefined as Climb | undefined }));
 vi.mock('../../../lib/graphql/use-active-board', () => ({
   useActiveBoard: () => ({
     data: { uuid: 'gym-kilter', boardType: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', angle: 40 },
@@ -544,7 +526,7 @@ vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToa
 vi.mock('../../../lib/graphql/hooks', () => ({
   // The preview angle re-anchor asks for the climb at the live angle; nothing
   // here pins a preview at another angle, so it never resolves.
-  useClimb: () => ({ data: undefined }),
+  useClimb: () => gradeRead,
   useGymBoards: () => ({ data: crewGymBoard.boards.length > 0 ? crewGymBoard.boards : undefined }),
   useProfile: () => ({ data: undefined }),
   useToggleFavorite: () => ({ mutate: toggleFavorite }),
@@ -3331,26 +3313,43 @@ describe('preview-first angle changes', () => {
       view.unmount();
     });
 
-    it('still goes back to the wall climb for an angle change of its own', () => {
-      queueState.currentClimbQueueItem = queueItem(TWELVE_CLIMB, 'queue-current');
-      const previewClimb = { ...TWELVE_CLIMB, uuid: 'angle-preview', frames: 'p1200r15' };
-      const previewItem = queueItem(previewClimb, 'preview-slot');
-      const sameBoardTarget = { climb: previewClimb, options: { previewQueueItem: previewItem }, nonce: 1 };
-      act(() => {
-        enterDriveMode({ startedBy: 'swipe', sessionId: null, boardId: null });
-        markDriveLive();
-      });
+    it.each([false, true])('angle change while driving a shared preview: %s', (sharedClimb) => {
+      driveLiveUnlinked();
+      const hold = getPlaylistRenderBoardTarget(TWELVE_BY_TWELVE).holdsData?.[0]?.id;
+      const climb = { ...TWELVE_CLIMB, uuid: 'angle-preview', angle: 35, frames: `p${hold}r15` };
+      const showOnMyBoard = vi.fn();
+      const options = { previewQueueItem: queueItem(climb, 'preview-slot'), sharedClimb, showOnMyBoard };
+      const openTarget = { climb, options, nonce: 1 };
       const sameBoard = (angle: number) =>
         createElement(PlayDrawer, {
           presentation: 'pane',
           boardConfig: { ...TWELVE_BY_TWELVE, angle },
           onOpenQueue: onOpenQueueForDrawer,
-          openTarget: sameBoardTarget,
+          openTarget,
         });
-      const view = render(sameBoard(40));
-      expect(shownClimbUuid()).toBe(previewClimb.uuid);
-      view.rerender(sameBoard(45));
-      expect(shownClimbUuid()).toBe(TWELVE_CLIMB.uuid);
+      const view = render(sameBoard(35));
+      expect(shownClimbUuid()).toBe(climb.uuid);
+      if (sharedClimb) {
+        expect(recorded.actionBar.at(-1)?.wallControl).toMatchObject({ switchBoard: { via: 'preview' } });
+        pressBar('onWallControl');
+        expect(showOnMyBoard).toHaveBeenCalledOnce();
+        gradeRead.isLoading = true;
+      }
+      view.rerender(sameBoard(40));
+      expect(shownClimbUuid()).toBe(sharedClimb ? climb.uuid : TWELVE_CLIMB.uuid);
+      if (!sharedClimb) {
+        return;
+      }
+      pressBar('onWallControl');
+      expect(setCurrentClimb).not.toHaveBeenCalled();
+      expect(lightbulbState.connect).not.toHaveBeenCalled();
+      gradeRead.isLoading = false;
+      gradeRead.data = { ...climb, angle: 40, difficulty: '7B' };
+      view.rerender(sameBoard(40));
+      expect(recorded.actionBar.at(-1)?.wallControl).toMatchObject({ labelKey: 'putOnBoard' });
+      pressBar('onWallControl');
+      expect(setCurrentClimb.mock.calls[0]?.[0].climb).toMatchObject({ uuid: climb.uuid, angle: 40, difficulty: '7B' });
+      gradeRead.data = undefined;
       view.unmount();
     });
   });

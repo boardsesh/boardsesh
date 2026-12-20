@@ -1061,6 +1061,15 @@
       "otherBoardClimb": "Bloc {{board}}",
       "otherBoardClimbYoureOn": "Bloc {{board}} · tu es sur {{active}}"
     },
+    "sharedClimb": {
+      "show": "Voir sur ma board",
+      "showHint": "Affiche ce bloc à l’inclinaison actuelle de ta board sans allumer les prises.",
+      "missingHolds": "Il manque des prises sur ta board pour ce bloc.",
+      "otherLayout": "Ce bloc utilise une autre disposition de prises.",
+      "similar": "Blocs similaires adaptés à ta board",
+      "confirm": "Passer à {{board}} ?",
+      "remember": "Cette board restera sélectionnée à la réouverture de l’appli."
+    },
     "wallControl": {
       "connectHint": "Connecte ta board et allume ce bloc",
       "litHint": "Touche pour déconnecter. Maintiens pour les commandes de la board.",

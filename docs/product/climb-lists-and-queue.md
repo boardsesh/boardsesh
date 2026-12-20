@@ -320,6 +320,10 @@ notification, a deep link), the MiniPlayer's ⏮ ⏭ (`useDrivingWall`), and eve
 
 ### The MiniPlayer shows your last pick (owner decision A, 2026-11-02)
 
+[Shared climb links](climb-view-options.md#shared-climbs) keep the last pick and queue
+intact until the climber puts a climb on the board. The player may redraw the preview
+at the active angle without changing the climb in the bar.
+
 Every tap opens a preview since 2.7, and the player is a modal route that unmounts when it
 closes, so a preview used to vanish with it and the bar went back to the queue's current
 climb. Now the MiniPlayer (the iOS 26 bottom accessory, the JS queue bar on Android and older

@@ -248,31 +248,25 @@ export type PickerState = {
   // New per picker session. Hosts key the sheet on it so a new connect never
   // reuses the previous session's sheet instance.
   sessionId: number;
-  // A first connect to a known board shows only devices resolving to that
-  // physical board. Keep this snapshot and the escape on the session so moving
-  // between root and route sheet hosts cannot reset the climber's choice.
+  // The target affects ordering, never which nearby boards are visible.
   targetBoard?: PickerBoardTarget;
-  showAllBoards: boolean;
-  // Kept EMPTY while `searching`: boards only reach the sheet (and the serial
-  // lookup behind it) once the list is on screen (#5658).
   devices: DiscoveredDevice[];
   /** Read at the existing summary flush, scoped to this picker and adapter. */
   getEvidenceContext?: () => BlePickerEvidenceContext;
   isScanning: boolean;
   handleSelect: (deviceId: string) => void;
   handleCancel: () => void;
-  // `searching`: a connect to the saved board, still auto-selecting it; the sheet
-  // shows a spinner and "Search for any board". `list`: the normal board list.
+  // Only `searching` can auto-select a remembered board. Both modes list all devices.
   mode: 'searching' | 'list';
   // Whether the sheet should be on screen. False for a connect started with the
   // app in the background (the Android notification bulb), and after another
-  // sheet displaced a `searching` picker. Both come back when the list starts.
+  // sheet displaced a `searching` picker. Only a displaced foreground picker returns.
   presented: boolean;
   // A board was selected or the connect ended: the sheet dismisses itself, and
   // only once that dismissal has settled does the host call `handleClosed`.
   closing: boolean;
-  // Stops a saved-device search and/or reveals devices outside targetBoard.
-  handleSearchAnyBoard?: () => void;
+  // A row press must win even while its serial lookup or mismatch alert is pending.
+  stopAutoSelect?: () => void;
   // Another root sheet displaced this one (sheet coordinator). A `searching`
   // picker hides and keeps scanning; a `list` picker cancels, as it always did.
   handleDisplaced: () => void;
@@ -1103,8 +1097,6 @@ export function useBoardBluetooth({
           targetUuid && boardName
             ? { boardUuid: targetUuid, boardName, ...(rememberedDeviceId ? { rememberedDeviceId } : {}) }
             : undefined;
-        // Boards heard while `searching`, held back until the list is on screen.
-        let latestDevices: DiscoveredDevice[] = [];
         // A connect started with the app in the background (the Android session
         // notification's bulb) keeps the silent search: nothing on screen, ever.
         // Whether the climber has seen this sheet decides how the scan ends
@@ -1173,18 +1165,9 @@ export function useBoardBluetooth({
 
         const handleClosed = () => updateSession(() => null);
 
-        const handleSearchAnyBoard = () => {
-          if (settled) {
-            return;
-          }
-          updateSession((current) => ({ ...current, showAllBoards: true }));
-          targetSearch?.searchAnyBoard();
-        };
-
         setPickerState({
           sessionId,
           targetBoard,
-          showAllBoards: false,
           devices: [],
           getEvidenceContext,
           isScanning: true,
@@ -1193,18 +1176,17 @@ export function useBoardBluetooth({
           mode,
           presented: presentedAtOpen,
           closing: false,
-          handleSearchAnyBoard: targetSearch || targetBoard ? handleSearchAnyBoard : undefined,
+          stopAutoSelect: targetSearch?.stopAutoSelect,
           handleDisplaced,
           handleClosed,
         });
 
         subscribe(
           (devices) => {
-            latestDevices = devices;
-            if (mode !== 'list') {
-              return;
+            // A background reconnect has no picker and needs no serial lookups.
+            if (presentedAtOpen && !settled) {
+              updateSession((current) => ({ ...current, devices }));
             }
-            updateSession((current) => ({ ...current, devices }));
           },
           () => {
             // Nobody ever saw this picker: the Android session notification's bulb
@@ -1241,8 +1223,7 @@ export function useBoardBluetooth({
                     // A sheet nobody has seen stays off screen: the list would land
                     // on a paused activity, where nobody can pick from it (#7038).
                     presented: presentedAtOpen,
-                    devices: latestDevices,
-                    handleSearchAnyBoard: targetBoard ? handleSearchAnyBoard : undefined,
+                    stopAutoSelect: undefined,
                   }));
                 },
                 onTargetFound: () => {

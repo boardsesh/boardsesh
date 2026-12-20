@@ -1,5 +1,5 @@
 import { type useRouter } from 'expo-router';
-import type { Climb } from '@boardsesh/shared-schema';
+import type { Climb, UserBoard } from '@boardsesh/shared-schema';
 import type { BoardConfig, OpenPlayDrawerOptions } from '../providers/drawer-host-provider';
 import { climbToQueueItem } from './climb-to-queue-item';
 import { getBoardConfigForPlaylist, renderBoardToPlaylistConfig } from './playlists/board-details-for-playlist';
@@ -39,10 +39,11 @@ export type OpenClimbArgs =
       setIds?: string;
     };
 
-export type OpenClimbOptions = {
+export type OpenClimbOptions =
   /** View-only when true. Otherwise ticks and loaded climbs follow the lighting preference. */
-  preview?: boolean;
-};
+  | { preview?: boolean; sharedClimb?: never }
+  /** A shared link can only preview, including while driving a wall. */
+  | { preview: true; sharedClimb: true; sharedBoard?: UserBoard };
 
 /**
  * Build the play-drawer open options for a climb that is either activated
@@ -69,8 +70,20 @@ export function openClimbInPlayDrawer(args: OpenClimbArgs, deps: OpenClimbDeps, 
   const preview = options?.preview === true || !isDrivingWall();
 
   if (args.kind === 'climb') {
-    openPlayDrawer(args.climb, {
-      ...openModeOptions(args.climb, preview),
+    // A cached detail can omit the board identity the wall checks or the
+    // angle used for regrading. Fill gaps from this query's config only.
+    // Keep explicit identity fields so a mismatch cannot be masked.
+    const climb = options?.sharedClimb
+      ? {
+          ...args.climb,
+          boardType: args.climb.boardType ?? args.boardConfig.boardName,
+          layoutId: args.climb.layoutId ?? args.boardConfig.layoutId,
+          angle: args.climb.angle ?? args.boardConfig.angle,
+        }
+      : args.climb;
+    openPlayDrawer(climb, {
+      ...openModeOptions(climb, preview),
+      ...(options?.sharedClimb && { sharedClimb: true, sharedBoard: options.sharedBoard }),
       boardConfig: args.boardConfig,
     });
     return;

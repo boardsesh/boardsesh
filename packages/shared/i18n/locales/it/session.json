@@ -1061,6 +1061,15 @@
       "otherBoardClimb": "Blocco {{board}}",
       "otherBoardClimbYoureOn": "Blocco {{board}} · in uso: {{active}}"
     },
+    "sharedClimb": {
+      "show": "Mostra sul mio pannello",
+      "showHint": "Guarda il blocco all’inclinazione attuale del pannello senza illuminare le prese.",
+      "missingHolds": "Questo blocco usa prese che mancano sul tuo pannello.",
+      "otherLayout": "Questo blocco usa una disposizione diversa delle prese.",
+      "similar": "Blocchi simili adatti al tuo pannello",
+      "confirm": "Passare a {{board}}?",
+      "remember": "Questo pannello resterà selezionato quando riapri l’app."
+    },
     "wallControl": {
       "connectHint": "Connette il tuo pannello e illumina questo blocco",
       "litHint": "Tocca per disconnettere. Tieni premuto per i controlli del pannello.",

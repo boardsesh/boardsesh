@@ -1061,6 +1061,15 @@
       "otherBoardClimb": "{{board}} climb",
       "otherBoardClimbYoureOn": "{{board}} climb · you're on {{active}}"
     },
+    "sharedClimb": {
+      "show": "Show on my board",
+      "showHint": "Preview this climb at your board’s current angle without lighting it.",
+      "missingHolds": "This climb uses holds your board doesn’t have.",
+      "otherLayout": "This climb uses a different board layout.",
+      "similar": "Similar climbs that fit your board",
+      "confirm": "Switch to {{board}}?",
+      "remember": "This board will stay selected when you reopen the app."
+    },
     "wallControl": {
       "connectHint": "Connects your board and lights this climb",
       "litHint": "Tap to disconnect. Hold for board controls.",

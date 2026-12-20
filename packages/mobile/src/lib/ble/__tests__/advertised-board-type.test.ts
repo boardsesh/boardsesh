@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   advertisedBoardTypesBySerial,
   matchesAdvertisedType,
+  matchesRememberedController,
   sharedAdvertisedBoardType,
 } from '../advertised-board-type';
 
@@ -93,5 +94,21 @@ describe('matchesAdvertisedType', () => {
     expect(matchesAdvertisedType('99', 'kilter', advertisedTypes)).toBe(true);
     expect(matchesAdvertisedType('12345', undefined, advertisedTypes)).toBe(true);
     expect(matchesAdvertisedType('12345', null, advertisedTypes)).toBe(true);
+  });
+});
+
+describe('matchesRememberedController', () => {
+  const kilter = { deviceId: 'a', name: 'Kilter Board#12345@3' };
+  const tension = { deviceId: 'b', name: 'Tension Board#12345@3' };
+
+  it('passes over another brand with the same serial until the right box appears', () => {
+    expect(matchesRememberedController(tension, 'kilter', '12345')).toBe(false);
+    expect(matchesRememberedController(kilter, 'kilter', '12345')).toBe(true);
+  });
+
+  it('honours remembered device IDs unless the type contradicts them', () => {
+    expect(matchesRememberedController(tension, 'kilter', undefined, 'b')).toBe(false);
+    expect(matchesRememberedController({ deviceId: 'b' }, 'kilter', undefined, 'b')).toBe(true);
+    expect(matchesRememberedController(kilter, 'kilter', undefined, 'b')).toBe(false);
   });
 });

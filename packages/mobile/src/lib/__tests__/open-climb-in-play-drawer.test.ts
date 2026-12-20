@@ -75,6 +75,23 @@ describe('openClimbInPlayDrawer', () => {
     });
   });
 
+  it('pins a shared climb with missing fields to the linked wall and angle even while driving', () => {
+    const deps = makeDeps();
+    const climb = { uuid: 'shared', name: 'X' } as Climb;
+    const boardConfig = { boardName: 'kilter', layoutId: 8, sizeId: 25, setIds: '26,27,28,29', angle: 35 };
+    openClimbInPlayDrawer({ kind: 'climb', climb, boardConfig }, deps, { preview: true, sharedClimb: true });
+    const expected = { ...climb, boardType: 'kilter', layoutId: 8, angle: 35 };
+    expect(deps.openPlayDrawer).toHaveBeenCalledWith(
+      expected,
+      expect.objectContaining({
+        sharedClimb: true,
+        boardConfig,
+        previewQueueItem: expect.objectContaining({ climb: expect.objectContaining(expected) }),
+      }),
+    );
+    expect(climb).toEqual({ uuid: 'shared', name: 'X' });
+  });
+
   it('kind:tick with frames opens active with automatic lighting and a resolved board config (no route push)', () => {
     mockedGetBoardConfig.mockReturnValue(KILTER_CONFIG);
     const deps = makeDeps();

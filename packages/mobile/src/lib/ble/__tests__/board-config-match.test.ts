@@ -79,14 +79,52 @@ describe('configFromResolvedEntry', () => {
 });
 
 describe('decideBlePickerSelection', () => {
-  it('forwards unresolved devices', () => {
+  it.each([
+    ['Tension Board', 'tension'],
+    ['Tension Board#SN-2@3', 'tension'],
+    ['MoonBoard', 'moonboard'],
+    ['QB_020099000004', 'quantum'],
+  ])('requires confirmation for a different advertised family without a record (%s)', (name, boardName) => {
     const decision = decideBlePickerSelection({
       deviceId: 'device-1',
-      devices: [{ deviceId: 'device-1', name: 'Kilter Board#SN-1@3', rssi: -40 }],
+      devices: [{ deviceId: 'device-1', name, rssi: -40 }],
       resolvedBoards: new Map(),
       currentBoardConfig: makeCurrentConfig(),
     });
+    expect(decision).toEqual({ kind: 'advertised-mismatch', boardName });
+  });
 
+  it('does not trust a saved Kilter setup for a Tension with the same serial', () => {
+    const decision = decideBlePickerSelection({
+      deviceId: 'device-1',
+      devices: [{ deviceId: 'device-1', name: 'Tension Board#SN-1@3', rssi: -40 }],
+      resolvedBoards: new Map([['SN-1', { kind: 'saved', board: makeBoard() }]]),
+      currentBoardConfig: makeCurrentConfig(),
+    });
+    expect(decision).toEqual({ kind: 'advertised-mismatch', boardName: 'tension' });
+  });
+
+  it.each(['Kilter Board', 'Kilter Board#SN-1@3', 'Unknown'])(
+    'forwards unresolved devices without a known mismatch (%s)',
+    (name) => {
+      const decision = decideBlePickerSelection({
+        deviceId: 'device-1',
+        devices: [{ deviceId: 'device-1', name, rssi: -40 }],
+        resolvedBoards: new Map(),
+        currentBoardConfig: makeCurrentConfig(),
+      });
+
+      expect(decision).toEqual({ kind: 'forward' });
+    },
+  );
+
+  it('never offers a Tension setup when picking a Kilter with the same serial', () => {
+    const decision = decideBlePickerSelection({
+      deviceId: 'device-1',
+      devices: [{ deviceId: 'device-1', name: 'Kilter Board#SN-2@3', rssi: -40 }],
+      resolvedBoards: new Map([['SN-2', { kind: 'recorded', config: makeConfig() }]]),
+      currentBoardConfig: makeCurrentConfig(),
+    });
     expect(decision).toEqual({ kind: 'forward' });
   });
 

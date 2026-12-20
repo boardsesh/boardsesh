@@ -1,16 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-// Mock the ble-protocol exports — the adapter only uses the UUID constants
-// and parseSerialNumber for auto-select matching.
-vi.mock('@boardsesh/ble-protocol', () => ({
+vi.mock('@boardsesh/ble-protocol', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@boardsesh/ble-protocol')>()),
   AURORA_ADVERTISED_SERVICE_UUID: 'AURORA-UUID',
   UART_SERVICE_UUID: 'UART-UUID',
   REDBEARLAB_SERVICE_UUID: 'REDBEARLAB-UUID',
-  parseSerialNumber: (name?: string) => name?.match(/#([^@]+)/)?.[1] ?? undefined,
 }));
 
-// Mock the Expo native module the adapter delegates to. vi.hoisted runs
-// before the vi.mock factory so the shared state is initialized in time.
 type ScanListener = (payload: {
   device: { deviceId: string; name: string };
   localName: string;
@@ -366,7 +362,7 @@ describe('NativeIosBleAdapter scan timeout', () => {
     rssi: -50,
   };
 
-  it('opens the picker at the tap in its searching state and keeps the list back until the grace ends (#5658)', async () => {
+  it('opens the picker at the tap and keeps auto-select enabled until the grace ends (#5658)', async () => {
     const { picker, record } = recordingTargetPicker();
     const adapter = new NativeIosBleAdapter(picker);
     let settledWith: unknown = 'pending';
@@ -380,7 +376,7 @@ describe('NativeIosBleAdapter scan timeout', () => {
     expect(record.targetSearch).toBeDefined();
     await Promise.resolve();
 
-    // The list does not take over before the grace window ends (#3609).
+    // Auto-select stays enabled for the full grace window (#3609).
     await vi.advanceTimersByTimeAsync(SERIAL_RECONNECT_GRACE_MS - 1);
     expect(record.searchEnded).toBe(0);
     await vi.advanceTimersByTimeAsync(1);
@@ -395,7 +391,7 @@ describe('NativeIosBleAdapter scan timeout', () => {
     expect(settledWith).toBe('pending');
   });
 
-  it('lets the user pick the saved board once the grace window has switched to the list', async () => {
+  it('lets the user pick the saved board once automatic selection has ended', async () => {
     const { picker, record } = recordingTargetPicker();
     const adapter = new NativeIosBleAdapter(picker);
     const connectPromise = adapter.requestAndConnect('NEEDLE-SERIAL');
@@ -418,12 +414,14 @@ describe('NativeIosBleAdapter scan timeout', () => {
 
   it('auto-selects the saved board while searching, closes the picker and settles once (#3609, #5658)', async () => {
     const { picker, record } = recordingTargetPicker();
-    const adapter = new NativeIosBleAdapter(picker);
+    const adapter = new NativeIosBleAdapter(picker, 'aurora', { boardName: 'kilter' });
     const connectPromise = adapter.requestAndConnect('NEEDLE-SERIAL');
     await Promise.resolve();
 
     // 6s in: past the old 4s grace, still inside the current one.
     await vi.advanceTimersByTimeAsync(6_000);
+    scanListeners[0]?.({ ...needleAdvert, localName: 'Tension Board#NEEDLE-SERIAL@3' });
+    expect(record.found).toBe(0);
     scanListeners[0]?.(needleAdvert);
 
     const connection = await connectPromise;
@@ -440,16 +438,16 @@ describe('NativeIosBleAdapter scan timeout', () => {
     expect(record.scanStopped).toBe(0);
   });
 
-  it('lists a late match after "Search for any board" instead of auto-selecting it (#5658)', async () => {
+  it('lists a late match without overriding a manual selection (#5658)', async () => {
     const { picker, record } = recordingTargetPicker();
     const adapter = new NativeIosBleAdapter(picker);
     const connectPromise = adapter.requestAndConnect('NEEDLE-SERIAL');
     await Promise.resolve();
 
-    record.targetSearch?.searchAnyBoard();
+    record.targetSearch?.stopAutoSelect();
     expect(record.searchEnded).toBe(1);
     // Idempotent: a second tap, and the grace window later, do nothing more.
-    record.targetSearch?.searchAnyBoard();
+    record.targetSearch?.stopAutoSelect();
     await vi.advanceTimersByTimeAsync(SERIAL_RECONNECT_GRACE_MS);
     expect(record.searchEnded).toBe(1);
 

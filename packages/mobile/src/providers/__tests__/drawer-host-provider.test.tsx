@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-
+vi.mock('../dialog-provider', () => ({ useConfirm: () => vi.fn() }));
 const quantumRollout = vi.hoisted(() => ({ flag: undefined as unknown, isRetired: vi.fn() }));
 vi.mock('../feature-flags-provider', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../feature-flags-provider')>()),
@@ -2249,42 +2249,33 @@ describe('DrawerHostProvider iPad pane open (regular width)', () => {
     expect(routerNavigate).not.toHaveBeenCalled();
   });
 
-  it('applies onAngleChange to the pane override board, leaving the wall column board unchanged', async () => {
-    const hosts: Array<HostValue> = [];
+  it.each([false, true])('scopes pane angle edits to the override (shared link: %s)', (sharedClimb) => {
+    const hosts: HostValue[] = [];
     renderHost((host) => hosts.push(host));
-    await waitFor(() => expect(hosts.at(-1)).toBeDefined());
-
-    const override: BoardConfig = {
-      boardName: 'tension',
-      layoutId: 8,
-      sizeId: 7,
-      setIds: '5,6',
-      angle: 55,
-    };
-    const climb = makeQueueItem('queue-x', 'pane-angle-1').climb as unknown as Climb;
-    act(() => {
-      hosts.at(-1)?.openPlayDrawer(climb, { boardConfig: override });
-    });
-    await waitFor(() => {
-      expect(hosts.at(-1)?.playDrawerPaneProps?.boardConfig).toMatchObject(override);
-    });
-
-    act(() => {
-      hosts.at(-1)?.playDrawerPaneProps?.onAngleChange(30);
-    });
-
-    // The angle write targets the override board the pane is showing…
-    await waitFor(() => {
-      expect(hosts.at(-1)?.playDrawerPaneProps?.boardConfig).toMatchObject({ ...override, angle: 30 });
-    });
-    // …not the stored active board the wall column renders against.
-    expect(hosts.at(-1)?.boardPanelProps?.boardConfig).toMatchObject({
-      boardName: 'kilter',
-      layoutId: 1,
-      sizeId: 10,
-      setIds: '1,2',
-      angle: 40,
-    });
+    const pane = () => hosts.at(-1)?.playDrawerPaneProps;
+    const boardConfig = { boardName: 'tension', layoutId: 8, sizeId: 7, setIds: '5,6', angle: 55 };
+    const item = makeQueueItem('preview');
+    const climb = { ...item.climb, is_hidden: true };
+    queue.setSessionBoardPath.mockClear();
+    act(() => hosts.at(-1)?.openPlayDrawer(climb, { boardConfig, sharedClimb, previewQueueItem: item }));
+    expect(pane()?.boardConfig).toMatchObject(boardConfig);
+    act(() => pane()?.onAngleChange(30));
+    expect(pane()?.boardConfig).toMatchObject({ ...boardConfig, angle: 30 });
+    const stored = hosts.at(-1)?.boardPanelProps?.boardConfig;
+    expect(stored).toMatchObject({ boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,2', angle: 40 });
+    if (sharedClimb) {
+      const options = pane()?.openTarget?.options;
+      expect(options?.previewQueueItem?.climb).toBe(climb);
+      expect(queue.setSessionBoardPath).not.toHaveBeenCalled();
+      act(() => options?.showOnMyBoard?.());
+      expect(pane()?.boardConfig).toEqual(stored);
+      act(() => pane()?.onAngleChange(45));
+      expect(queue.setSessionBoardPath).not.toHaveBeenCalled();
+      act(() => options?.endSharedPreview?.());
+      expect(pane()?.boardConfig).toEqual(stored);
+      expect(pane()?.openTarget).toBeNull();
+      expect(activeBoard.setActiveBoard).not.toHaveBeenCalled();
+    }
   });
 
   describe("the MiniPlayer's angle sheet (#6940)", () => {

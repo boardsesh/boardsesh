@@ -1,15 +1,19 @@
-import { parseAnyBoardTypeFromDeviceName, parseSerialNumber } from '@boardsesh/ble-protocol';
-import { configFromResolvedEntry } from './board-config-match';
+import { parseSerialNumber } from '@boardsesh/ble-protocol';
+import { advertisedPickerBoardType, configFromResolvedEntry, matchingPickerEntry } from './board-config-match';
 import type { ResolvedBoardEntry } from './resolve-serials';
 import type { DiscoveredDevice } from './types';
 
 /**
- * Physical board identity captured when a picker session opens.
+ * Physical board identity for one picker session.
  * `rememberedDeviceId`: the BLE id of the box this phone remembers for that
  * board, when it is remembered by id (a MoonBoard or a serial-less Kilter-built
  * box) and a hang-up's 10 minutes have not run out.
  */
-export type PickerBoardTarget = { boardUuid: string; boardName: string; rememberedDeviceId?: string };
+export type PickerBoardTarget = {
+  boardUuid: string;
+  boardName: string;
+  rememberedDeviceId?: string;
+};
 
 /**
  * How a scanned controller relates to the board a picker session is for.
@@ -23,8 +27,7 @@ export type PickerBoardTarget = { boardUuid: string; boardName: string; remember
  *   every bare-name Kilter or Tension box this phone doesn't remember), a
  *   serial nobody has recorded, or a recording that names no board.
  *
- * The picker lists `target` then `unknown` and hides only `other` until the
- * climber asks for every board (#7125). Nothing resolved in 2,521 of 2,522
+ * The picker lists `target`, `unknown`, then `other`. Nothing resolved in 2,521 of 2,522
  * MoonBoard pickers and half of Android Kilter pickers (30 days to 2026-10-31),
  * so hiding `unknown` as well opened those gym connects on "Your selected board
  * was not found" with nothing listed. For the same reason the picker's tips
@@ -41,13 +44,13 @@ export function classifyPickerDevice(
   // Aurora serials are unique only within a board type, and the resolution map
   // is keyed by serial. A controller that says it is a Tension is never the
   // gym's Kilter, whatever its serial resolves to.
-  const advertisedType = parseAnyBoardTypeFromDeviceName(device.name);
+  const advertisedType = advertisedPickerBoardType(device.name);
   if (advertisedType !== undefined && advertisedType !== target.boardName) {
     return 'other';
   }
 
   const serial = parseSerialNumber(device.name);
-  const resolvedEntry = serial ? resolvedBoards.get(serial) : undefined;
+  const resolvedEntry = serial ? matchingPickerEntry(resolvedBoards.get(serial), advertisedType) : undefined;
   const resolvedConfig = resolvedEntry ? configFromResolvedEntry(resolvedEntry) : null;
   if (resolvedConfig) {
     if (resolvedConfig.boardName !== target.boardName) {
@@ -69,8 +72,8 @@ export function classifyPickerDevice(
 export type PickerDeviceGroups = Record<PickerTargetMatch, DiscoveredDevice[]>;
 
 /**
- * Split a scan into the three groups, keeping scan order inside each. Shared by
- * the picker sheet and the picker analytics so the two count the same rows.
+ * Split a scan into the three groups, keeping scan order inside each. Used by
+ * the picker sheet and the picker analytics.
  */
 export function groupPickerDevices(
   devices: ReadonlyArray<DiscoveredDevice>,
@@ -82,4 +85,19 @@ export function groupPickerDevices(
     groups[classifyPickerDevice(device, resolvedBoards, target)].push(device);
   }
   return groups;
+}
+
+/** Every nearby controller stays selectable. A saved board changes priority only. */
+export function listPickerDevices(
+  devices: DiscoveredDevice[],
+  resolvedBoards: ReadonlyMap<string, ResolvedBoardEntry>,
+  target: PickerBoardTarget | undefined,
+) {
+  if (!target?.boardUuid) {
+    return { listedDevices: devices, targetNotListed: false };
+  }
+  const groups = groupPickerDevices(devices, resolvedBoards, target);
+  // A bare or unresolved box could be the selected board.
+  const targetNotListed = devices.length > 0 && groups.other.length === devices.length;
+  return { listedDevices: [...groups.target, ...groups.unknown, ...groups.other], targetNotListed };
 }

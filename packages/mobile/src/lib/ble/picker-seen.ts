@@ -4,7 +4,7 @@
  * on BLE Picker Devices Resolved:
  *
  * - `target_not_listed`: boards were found, none of them the gym or saved board
- *   the picker was opened for ("Search for any board" is the way on).
+ *   the picker was opened for.
  * - `tips`: the troubleshooting tips (hardware, location permission, Location
  *   services) were on screen.
  */

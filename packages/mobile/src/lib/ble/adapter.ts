@@ -11,7 +11,6 @@ import {
   effectiveChunkSizeForMtu,
   INTER_CHUNK_DELAY_MS,
   MAX_BLUETOOTH_MESSAGE_SIZE,
-  parseSerialNumber,
   isRetryableAndroidConnectError,
   blePlxErrorCodes,
   BleWriteDisconnectedError,
@@ -21,6 +20,7 @@ import { getBleManager } from './ble-manager';
 import { noteBleScanStarted, releaseBleScan } from './ble-scan-slot';
 import { uint8ArrayToBase64, base64ToHex, serviceDataToHex } from './base64';
 import { waitForBlePoweredOn } from './availability';
+import { matchesRememberedController } from './advertised-board-type';
 import { isLikelyBoardDevice } from './board-device-filter';
 import { HIGH_POWER_BOARD_SCAN_OPTIONS } from './scan-options';
 import { BleEvidenceCollector, blePlxEvidencePacket, type BleConnectionEvidence } from './controller-evidence';
@@ -149,7 +149,7 @@ export class RNBleAdapter implements BluetoothAdapter {
   constructor(
     private readonly devicePicker: DevicePickerFn,
     private readonly scanFamily: BoardScanFamily = 'aurora',
-    options?: BleAdapterOptions,
+    private readonly options?: BleAdapterOptions,
   ) {
     this.onDiagnosticPhase = options?.onDiagnosticPhase;
     this.preferWriteWithResponse = options?.preferWriteWithResponse ?? false;
@@ -294,12 +294,8 @@ export class RNBleAdapter implements BluetoothAdapter {
   //              scan auto-selects the saved board if it advertises.
   //   found:     auto-select settled the selection FIRST, then tells the picker
   //              to close (onTargetFound). The connect carries on.
-  //   list:      the grace window ran out, or the climber tapped "Search for
-  //              any board". Auto-select stops for good and the picker shows the
-  //              list (onTargetSearchEnded). The climber picks or cancels.
-  // Without a saved board the picker opens straight into `list`. The scan
-  // timeout ends a search still running (backstop), then tells the picker the
-  // scan stopped so it drops its spinner.
+  //   list:      the grace window expired or a row was tapped. Auto-selection
+  //              stays off. The list receives all devices in both visible states.
   async requestAndConnect(targetSerial?: string, targetDeviceId?: string): Promise<BleConnection> {
     // Reset up front so a reused adapter whose reconnect fails before MTU
     // negotiation can't write with the previous connection's stale MTU, and
@@ -337,7 +333,7 @@ export class RNBleAdapter implements BluetoothAdapter {
     let autoSelecting = hasTarget;
     let targetListeners: DevicePickerTargetListeners | null = null;
     // searching → list. Idempotent: the grace timer, the scan timeout and the
-    // picker's "Search for any board" can each call it.
+    // picker's row press can each call it.
     const endTargetSearch = () => {
       if (!autoSelecting) {
         return;
@@ -356,7 +352,7 @@ export class RNBleAdapter implements BluetoothAdapter {
         targetListeners = listeners ?? null;
         pushDevices();
       },
-      hasTarget ? { searchAnyBoard: endTargetSearch } : undefined,
+      hasTarget ? { stopAutoSelect: endTargetSearch } : undefined,
     ).then(resolveSelection, rejectSelection);
 
     // The scan start and the timers live inside the try so that a
@@ -435,27 +431,20 @@ export class RNBleAdapter implements BluetoothAdapter {
           pushDevices();
         }
 
-        // Auto-select the stored board only while still `searching`. A MoonBoard
-        // has no serial, so it matches on the remembered BLE device id; Aurora
-        // boards match on the serial parsed from the advertised name.
-        if (autoSelecting) {
-          const matchesDeviceId = targetDeviceId !== undefined && device.deviceId === targetDeviceId;
-          const matchesSerial = targetSerial !== undefined && parseSerialNumber(device.name) === targetSerial;
-          if (matchesDeviceId || matchesSerial) {
-            autoSelecting = false;
-            // Settle the selection BEFORE closing the picker: closing rejects the
-            // picker's promise, which must find the selection already settled.
-            resolveSelection(device.deviceId);
-            targetListeners?.onTargetFound();
-          }
+        if (
+          autoSelecting &&
+          matchesRememberedController(device, this.options?.boardName, targetSerial, targetDeviceId)
+        ) {
+          autoSelecting = false;
+          // Settle the selection BEFORE closing the picker: closing rejects the
+          // picker's promise, which must find the selection already settled.
+          resolveSelection(device.deviceId);
+          targetListeners?.onTargetFound();
         }
       });
 
-      // Grace window: if the saved board hasn't matched by now, stop auto-selecting
-      // and let the picker show the list. The scan keeps running, so the list
-      // live-updates. Never for a background connect (#7038): its list is never
-      // shown, so ending auto-select would leave a board that turns up later in
-      // a list nobody can see.
+      // Keep scanning after the grace window. Background connects have no
+      // manual picker, so they keep auto-selecting until the scan stops.
       pickerFallbackId =
         hasTarget && !backgroundConnect ? setTimeout(endTargetSearch, SERIAL_RECONNECT_GRACE_MS) : undefined;
 
@@ -467,7 +456,7 @@ export class RNBleAdapter implements BluetoothAdapter {
           void getBleManager().stopDeviceScan();
         }
         // Belt-and-suspenders: end a search still running even if the grace
-        // window never fired, so the picker is showing the list.
+        // window never fired.
         endTargetSearch();
         // The picker stays open whatever the scan found: tell it the scan stopped
         // so it drops the spinner. With boards listed the climber can still pick

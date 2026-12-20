@@ -1,6 +1,6 @@
 import type { AnalyticsEventProperties } from '@boardsesh/analytics';
 import type { ReactNode } from 'react';
-import type { Climb } from '@boardsesh/shared-schema';
+import type { Climb, UserBoard } from '@boardsesh/shared-schema';
 import type { ClimbQueueItem, PlaylistSuggestionSource, SetCurrentClimbOptions } from '@boardsesh/queue';
 import type { ReadyBoardArtSnapshot } from '../../lib/board-render/ready-board-art';
 import type { SwitchBoardLabels, SwitchBoardTarget } from '../../lib/boards/switch-board-target';
@@ -20,6 +20,12 @@ export type BoardConfig = {
 };
 
 export type PlayDrawerOpenOptions = {
+  /** A shared climb is a private look even when this phone drives the wall. */
+  sharedClimb?: boolean;
+  sharedBoard?: UserBoard;
+  /** Bound by the host. Only changes the board used to render this preview. */
+  showOnMyBoard?: () => void;
+  endSharedPreview?: () => void;
   /** Already displayed art for this exact target; never changes queue semantics. */
   readyBoardArt?: ReadyBoardArtSnapshot;
   /**

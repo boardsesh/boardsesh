@@ -57,19 +57,17 @@ const RESOLVED_BOARDS = new Map<string, ResolvedBoardEntry>([
 ]);
 
 function GymBoardPicker({
-  initiallyShowAll = false,
+  searching = false,
   targetMissing = false,
   withBareKilter = false,
   onReady,
 }: {
-  initiallyShowAll?: boolean;
+  searching?: boolean;
   targetMissing?: boolean;
   withBareKilter?: boolean;
   onReady: () => void;
 }) {
-  const [showAllBoards, setShowAllBoards] = useState(initiallyShowAll);
   const [open, setOpen] = useState(true);
-  const handleSearchAnyBoard = useCallback(() => setShowAllBoards(true), []);
   const handleDismiss = useCallback(() => setOpen(false), []);
 
   return (
@@ -78,13 +76,12 @@ function GymBoardPicker({
       resolvedBoards={RESOLVED_BOARDS}
       currentBoardConfig={KILTER_CONFIG}
       targetBoard={TARGET_BOARD}
-      showAllBoards={showAllBoards}
-      isScanning={false}
+      isScanning={searching}
+      mode={searching ? 'searching' : 'list'}
       open={open}
       onPresented={onReady}
       onDismiss={handleDismiss}
       onSelect={handleDismiss}
-      onSearchAnyBoard={handleSearchAnyBoard}
     />
   );
 }
@@ -99,10 +96,10 @@ const stories: StoryModule = {
       render: ({ onReady }) => <GymBoardPicker onReady={onReady} />,
     },
     allBoards: {
-      name: 'Search for any board reveals both boards',
+      name: 'Nearby boards during reconnect',
       layout: 'fullscreen',
       readiness: 'explicit',
-      render: ({ onReady }) => <GymBoardPicker onReady={onReady} initiallyShowAll />,
+      render: ({ onReady }) => <GymBoardPicker onReady={onReady} searching />,
     },
     targetMissing: {
       name: 'The intended Kilter is not advertising',

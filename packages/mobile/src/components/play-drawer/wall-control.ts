@@ -82,7 +82,7 @@ export type WallControlState =
  *   "Switch to Kilter" on a Kilter reads as a tap that does nothing.
  */
 export type WallSwitchBoard = {
-  via: 'gym' | 'owned' | 'picker';
+  via: 'gym' | 'owned' | 'picker' | 'preview';
   name: string;
   brand: string;
   activeName: string | null;

@@ -128,6 +128,7 @@ export function buildCarriedPaneTarget(
     // schema climb when the route opened it (same cast as PreSessionView).
     climb: preview.item.climb as Climb,
     options: {
+      ...preview.shared,
       previewQueueItem: preview.item,
       previewIsWallClimb: preview.isWallClimb,
       playlistSuggestionSource: preview.suggestionSource,
