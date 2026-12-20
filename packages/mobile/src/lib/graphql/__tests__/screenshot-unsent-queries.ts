@@ -37,6 +37,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'BoardseshGradesForAngles',
   'BrowseProposals',
   'ClimbStatsHistory',
+  // Only a timed-out online climb edit checks its receipt. Capture flows never submit an edit.
+  'ClimbUpdateReceipt',
   'ConfirmSprayWallVisibility',
   'ContentAudience',
   // Discover's shelves with their cover climbs (#8476): only the Discover hub sends them, and its
