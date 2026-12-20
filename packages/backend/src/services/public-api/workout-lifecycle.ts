@@ -1,6 +1,6 @@
-import { and, asc, eq, inArray, isNull, lte, or } from 'drizzle-orm';
+import { and, asc, eq, exists, inArray, isNull, lte, ne, or } from 'drizzle-orm';
 import { CreateWorkoutSchema, FINISHED_WORKOUT_RETENTION_DAYS } from '@boardsesh/public-api';
-import { appWorkouts, appWorkoutRequests } from '@boardsesh/db/schema';
+import { appWorkouts, appWorkoutRequests, boardSessions } from '@boardsesh/db/schema';
 import { users } from '@boardsesh/db/schema/auth';
 import type { PartnerDatabase } from '../../auth/partner/tables';
 import { lockPartnerConnection } from '../../auth/partner/locks';
@@ -28,17 +28,63 @@ export async function lockSessionAppWorkoutUsers(transaction: PartnerDatabase, s
     .for('share');
 }
 
+function guestWorkout(database: PartnerDatabase, sessionId: string, userId: string) {
+  return and(
+    eq(appWorkouts.userId, userId),
+    exists(
+      database
+        .select({ id: boardSessions.id })
+        .from(boardSessions)
+        .where(
+          and(
+            eq(boardSessions.id, sessionId),
+            or(isNull(boardSessions.createdByUserId), ne(boardSessions.createdByUserId, userId)),
+          ),
+        ),
+    ),
+  );
+}
+
+/**
+ * A detached socket can acknowledge a lost reply without repeating a write.
+ * A guest's workout must have finished. A creator's stays open across Leave.
+ */
+export async function canConfirmWorkoutLeave(
+  database: PartnerDatabase,
+  sessionId: string,
+  userId: string,
+): Promise<boolean> {
+  const [workout] = await database
+    .select({ id: appWorkouts.id })
+    .from(appWorkouts)
+    .innerJoin(boardSessions, eq(boardSessions.id, appWorkouts.sessionId))
+    .where(
+      and(
+        eq(appWorkouts.sessionId, sessionId),
+        eq(appWorkouts.userId, userId),
+        or(eq(boardSessions.createdByUserId, userId), eq(appWorkouts.status, 'completed')),
+      ),
+    );
+  return !!workout;
+}
+
 /** Run before locking/updating the session, using the caller's existing pool/transaction. */
 export async function lockSessionAppWorkouts(
   transaction: PartnerDatabase,
   sessionId: string,
+  guestUserId?: string,
 ): Promise<AppWorkoutRow[]> {
   await lockAppWorkoutSession(transaction, sessionId);
-  await lockSessionAppWorkoutUsers(transaction, [sessionId]);
+  // A confirmed Leave only takes the guest's own locks (in lockPartnerConnection).
+  // End and the inactivity sweep must establish the whole party's lock order.
+  if (guestUserId === undefined) {
+    await lockSessionAppWorkoutUsers(transaction, [sessionId]);
+  }
+  const guestOnly = guestUserId === undefined ? undefined : guestWorkout(transaction, sessionId, guestUserId);
   const candidates = await transaction
     .select()
     .from(appWorkouts)
-    .where(and(eq(appWorkouts.sessionId, sessionId), eq(appWorkouts.status, 'started')))
+    .where(and(eq(appWorkouts.sessionId, sessionId), eq(appWorkouts.status, 'started'), guestOnly))
     .orderBy(asc(appWorkouts.userId), asc(appWorkouts.clientId));
   const locked: AppWorkoutRow[] = [];
   for (const candidate of candidates) {

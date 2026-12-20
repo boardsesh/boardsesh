@@ -11520,9 +11520,9 @@ type Mutation {
   createSession(input: CreateSessionInput!): Session!
 
   """
-  Leave the current session.
+  Leave the current session. Pass its ID on confirmed Leave to finish your own guest workout.
   """
-  leaveSession: Boolean!
+  leaveSession(finishGuestWorkoutIn: ID): Boolean!
 
   """
   End a session (active participant only). The optional `notes` is a

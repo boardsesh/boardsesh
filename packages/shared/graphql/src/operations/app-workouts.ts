@@ -26,3 +26,9 @@ export const RECORD_APP_WORKOUT_PLAN = gql`
     recordAppWorkoutPlan(workoutId: $workoutId, plan: $plan)
   }
 `;
+
+export const LEAVE_SESSION_AND_FINISH_GUEST_WORKOUT = gql`
+  mutation LeaveSessionAndFinishGuestWorkout($sessionId: ID!) {
+    leaveSession(finishGuestWorkoutIn: $sessionId)
+  }
+`;
