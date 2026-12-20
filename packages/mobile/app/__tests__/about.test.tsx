@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 
+const linking = vi.hoisted(() => ({ openURL: vi.fn() }));
 const browser = vi.hoisted(() => ({ openBrowserAsync: vi.fn().mockResolvedValue(undefined) }));
 const scrollView = vi.hoisted(() => ({ contentContainerStyle: null as unknown }));
 const routerMock = vi.hoisted(() => ({ push: vi.fn() }));
@@ -15,6 +16,7 @@ const partnerships = vi.hoisted(() => ({
 
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
+  Linking: linking,
   DynamicColorIOS: (appearances: { light: string }) => appearances.light,
   PlatformColor: (colorName: string) => colorName,
   ScrollView: ({ children, contentContainerStyle }: { children?: ReactNode; contentContainerStyle?: unknown }) => {
@@ -101,6 +103,7 @@ import { DISCORD_INVITE_URL } from '../../src/lib/discord';
 import AboutScreen from '../about';
 
 beforeEach(() => {
+  linking.openURL.mockClear();
   browser.openBrowserAsync.mockClear();
   routerMock.push.mockClear();
   partnerships.openPartnershipsEmail.mockClear();
@@ -113,7 +116,7 @@ describe('AboutScreen Discord CTA', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Join Discord' }));
 
-    expect(browser.openBrowserAsync).toHaveBeenCalledWith(DISCORD_INVITE_URL);
+    expect(linking.openURL).toHaveBeenCalledWith(DISCORD_INVITE_URL);
   });
 
   it('adds bottom chrome padding to the ScrollView content', () => {
