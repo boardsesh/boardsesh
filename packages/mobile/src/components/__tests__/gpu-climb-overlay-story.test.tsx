@@ -6,6 +6,7 @@ import type { ComponentStory } from '../../dev/stories/types';
 import type { ClimbOverlayGPUComparison } from '../../../modules/climb-overlay-gpu/src';
 
 const controls = vi.hoisted(() => ({
+  driverBlocked: false,
   available: true,
   compareAvailable: false,
   parameters: {} as Record<string, string>,
@@ -27,6 +28,7 @@ const controls = vi.hoisted(() => ({
   renderRust: vi.fn<(config: string, key: string) => Promise<string>>(),
 }));
 
+vi.mock('../../lib/board-render/gpu-driver', () => ({ isBoardGpuDriverBlocked: () => controls.driverBlocked }));
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
   Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
@@ -116,6 +118,7 @@ async function enableGpu() {
 
 describe('GPU parity story fallback and request ownership', () => {
   beforeEach(() => {
+    controls.driverBlocked = false;
     controls.available = true;
     controls.compareAvailable = false;
     controls.parameters = {};
@@ -126,6 +129,16 @@ describe('GPU parity story fallback and request ownership', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+  });
+
+  it('blocks an explicit comparison deep link on an unsafe driver', async () => {
+    controls.driverBlocked = true;
+    controls.parameters = { gpu: '1', verify: '1' };
+    controls.compareAvailable = true;
+    await openStory();
+    expect(screen.getByText(/disabled for this graphics driver/)).toBeTruthy();
+    expect(screen.queryByTestId('gpu-view')).toBeNull();
+    expect(controls.compare).not.toHaveBeenCalled();
   });
 
   it('starts disabled, draws Rust, and mounts GPU only after an explicit opt-in', async () => {

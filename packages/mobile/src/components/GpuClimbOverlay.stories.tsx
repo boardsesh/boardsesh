@@ -16,6 +16,7 @@ import { renderHoldsOverlay } from '../../modules/board-renderer/src';
 import { FeatureFlagsProvider, useFeatureFlag } from '../providers/feature-flags-provider';
 import { useTheme } from '../providers/theme-provider';
 import { getBoardRenderData } from '../lib/board-details';
+import { isBoardGpuDriverBlocked } from '../lib/board-render/gpu-driver';
 import { ensureBackgroundsCached } from '../lib/background-image-cache';
 import {
   buildGpuParityConfig,
@@ -58,6 +59,9 @@ function Parity() {
   const [enabled, setEnabled] = useState(parameters.enabled);
   useEffect(() => setEnabled(parameters.enabled), [parameters.enabled]);
   const flags = useMemo(() => ({ [GPU_PARITY_FLAG]: enabled }), [enabled]);
+  if (isBoardGpuDriverBlocked()) {
+    return <Text>GPU comparison disabled for this graphics driver.</Text>;
+  }
   return (
     <View style={styles.stack}>
       <View style={styles.toggle}>
@@ -335,13 +339,8 @@ function Comparison() {
   const milliseconds = (duration: number | null | undefined) => {
     if (duration === undefined) {
       return 'pending';
-    } else {
-      if (duration === null) {
-        return 'unavailable';
-      } else {
-        return `${duration.toFixed(1)} ms`;
-      }
     }
+    return duration === null ? 'unavailable' : `${duration.toFixed(1)} ms`;
   };
 
   const renderAvailableGpuOverlay = () => {

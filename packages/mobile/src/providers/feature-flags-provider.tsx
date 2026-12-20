@@ -28,6 +28,7 @@ import {
 import { useFeatureFlagOverrides, type FeatureFlagOverrides } from '../lib/feature-flag-overrides';
 import { isDevBuild } from '../lib/is-dev-build';
 import { climbOverlayGpuApiVersion } from '../lib/board-render/gpu-native-capability';
+import { isBoardGpuDriverBlocked } from '../lib/board-render/gpu-driver';
 import { useSetting } from '../settings';
 import type { FeatureFlagDefinition } from './feature-flag-definition';
 import { earlyUpdatesFlagState, type EarlyUpdatesFlagState } from './early-updates-flag-state';
@@ -825,27 +826,20 @@ export function useWallFrostMotionEnabled(): boolean {
 }
 
 /**
- * The ONE place every GPU surface asks. Remote kill switch, then the climber's
- * GPU acceleration setting (synchronous MMKV, so first render is already right
- * and a flip reaches mounted boards at once), then the rollout.
+ * Check the driver and the saved setting synchronously so even the first
+ * render uses PNG when required. Rollout overrides cannot bypass either.
  */
 export function useGpuClimbOverlayEnabled(boardName?: string, layoutId?: number): boolean {
   const [userEnabled] = useSetting('gpuAcceleration');
-  return auraGpuRolloutEnabled({
-    flag: useFeatureFlag(AURA_GPU_FLAG),
-    policy: useContext(AuraGpuRolloutContext),
-    userEnabled,
-    boardName,
-    layoutId,
-  });
+  const flag = useFeatureFlag(AURA_GPU_FLAG);
+  const policy = useContext(AuraGpuRolloutContext);
+  return !isBoardGpuDriverBlocked() && auraGpuRolloutEnabled({ flag, policy, userEnabled, boardName, layoutId });
 }
 
-/**
- * Whether the GPU acceleration switch in Settings has anything to do: this
- * binary carries the native overlay module and the remote kill switch is not off.
- */
+/** Offer the setting only when the binary, driver and remote switch allow it. */
 export function useGpuAccelerationSettingOffered(): boolean {
-  return climbOverlayGpuApiVersion > 0 && useFeatureFlag(AURA_GPU_FLAG) !== false;
+  const flag = useFeatureFlag(AURA_GPU_FLAG);
+  return climbOverlayGpuApiVersion > 0 && !isBoardGpuDriverBlocked() && flag !== false;
 }
 
 /** The rule behind `useWallFrostMotionEnabled`, for tests. */
