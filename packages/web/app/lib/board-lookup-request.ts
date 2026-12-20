@@ -10,6 +10,19 @@ import { isDeadlineError, SSR_BACKEND_FETCH_TIMEOUT_MS } from './ssr-fetch-deadl
 // results. A fresh request (including Try again) gets a fresh deadline.
 const deadlines = new WeakMap<Headers, Map<string, AbortSignal>>();
 
+function createBoardDeadline(): AbortSignal {
+  // Node 22's AbortSignal.timeout finalizer holds the timer, which inherits
+  // Next's request store. The store keeps the headers alive, and this map
+  // then keeps the signal alive, so the finalizer can never release the timer.
+  // A plain timer releases that context on expiry even for a cached signal.
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+  }, SSR_BACKEND_FETCH_TIMEOUT_MS);
+  timer.unref();
+  return controller.signal;
+}
+
 export async function boardLookupDeadline(slug: string): Promise<AbortSignal> {
   const incoming = await headers();
   let boards = deadlines.get(incoming);
@@ -19,7 +32,7 @@ export async function boardLookupDeadline(slug: string): Promise<AbortSignal> {
   }
   let signal = boards.get(slug);
   if (!signal) {
-    signal = AbortSignal.timeout(SSR_BACKEND_FETCH_TIMEOUT_MS);
+    signal = createBoardDeadline();
     boards.set(slug, signal);
   }
   // A second render can otherwise start credential admission on the same

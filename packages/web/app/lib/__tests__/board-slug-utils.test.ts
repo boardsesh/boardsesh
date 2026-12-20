@@ -1,6 +1,9 @@
 // @vitest-environment node
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { parse, visit } from 'graphql';
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { headers } from 'next/headers';
 
 const { fetchMock, getServerAuthTokenMock } = vi.hoisted(() => ({
@@ -87,12 +90,35 @@ function selectedBoardFields(request: RequestInit | undefined): string[] {
   return fields.sort();
 }
 
+it('releases named-board request headers and responses after their shared deadline', async () => {
+  const { stdout } = await promisify(execFile)(
+    process.execPath,
+    [
+      '--conditions=react-server',
+      '--require',
+      'tsx/cjs',
+      '--expose-gc',
+      'app/__tests__/fixtures/board-lookup-retention.cjs',
+    ],
+    {
+      cwd: fileURLToPath(new URL('../../../', import.meta.url)),
+      env: { ...process.env, NODE_OPTIONS: '', NODE_ENV: 'production' },
+      timeout: 15_000,
+    },
+  );
+  expect(JSON.parse(stdout)).toEqual({ responses: 0, headers: 0 });
+}, 20_000);
+
 describe('resolveBoardBySlug', () => {
   beforeEach(() => {
     warn.mockClear();
     fetchMock.mockReset();
     getServerAuthTokenMock.mockReset();
     getServerAuthTokenMock.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('reauthorizes public anonymous lookups without sending an authorization header', async () => {
@@ -227,20 +253,20 @@ describe('resolveBoardBySlug', () => {
   });
 
   it('does not restart a timed-out page lookup in a second metadata render', async () => {
+    vi.useFakeTimers();
     getServerAuthTokenMock.mockResolvedValue('signed-session-token');
     const incoming = new Headers();
     vi.mocked(headers).mockResolvedValue(incoming);
-    const controller = new AbortController();
-    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(controller.signal);
-    const failure = new DOMException('expired', 'TimeoutError');
     try {
       fetchMock
-        .mockImplementationOnce(async () => {
-          controller.abort(failure);
-          throw failure;
+        .mockImplementationOnce(async (_, request) => {
+          vi.advanceTimersByTime(SSR_BACKEND_FETCH_TIMEOUT_MS);
+          request?.signal?.throwIfAborted();
+          return graphQlResponse(publicBoard);
         })
         .mockResolvedValueOnce(graphQlResponse(publicBoard));
-      await expect(resolveBoardBySlug(publicBoard.slug)).rejects.toBe(failure);
+      await expect(resolveBoardBySlug(publicBoard.slug)).rejects.toMatchObject({ name: 'TimeoutError' });
+      const failure: unknown = fetchMock.mock.calls[0][1]?.signal?.reason;
       await expect(resolveBoardBySlug(publicBoard.slug)).rejects.toBe(failure);
       await expect(resolveClimbViewBoard(publicBoard.slug)).rejects.toBe(failure);
       await expect(resolveBoardBySlugAsStranger(publicBoard.slug)).rejects.toBe(failure);
@@ -252,42 +278,30 @@ describe('resolveBoardBySlug', () => {
       expect(getServerAuthTokenMock).toHaveBeenCalledTimes(2);
       expect(fetchMock).toHaveBeenCalledTimes(2);
     } finally {
-      timeout.mockRestore();
       vi.mocked(headers).mockImplementation(async () => new Headers({ 'x-railway-request-id': 'test-edge-request' }));
     }
   });
 
   it('does not start a board fetch when session admission consumes the deadline', async () => {
-    const controller = new AbortController();
-    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(controller.signal);
-    const failure = new DOMException('expired', 'TimeoutError');
+    vi.useFakeTimers();
     getServerAuthTokenMock.mockImplementationOnce(async () => {
-      controller.abort(failure);
+      vi.advanceTimersByTime(SSR_BACKEND_FETCH_TIMEOUT_MS);
       return 'signed-session-token';
     });
-    try {
-      await expect(resolveBoardBySlug(publicBoard.slug)).rejects.toBe(failure);
-      expect(fetchMock).not.toHaveBeenCalled();
-    } finally {
-      timeout.mockRestore();
-    }
+    await expect(resolveBoardBySlug(publicBoard.slug)).rejects.toMatchObject({ name: 'TimeoutError' });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('never dispatches a second request once the compatibility lookup has timed out', async () => {
-    const controller = new AbortController();
-    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(controller.signal);
-    try {
-      fetchMock.mockImplementationOnce(async () => {
-        controller.abort(new DOMException('expired', 'TimeoutError'));
-        return Response.json({ errors: [{ message: 'Unknown argument "wallUuid"' }] });
-      });
-      await expect(resolveBoardBySlug(publicBoard.slug, privateBoard.uuid)).rejects.toMatchObject({
-        name: 'TimeoutError',
-      });
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-    } finally {
-      timeout.mockRestore();
-    }
+    vi.useFakeTimers();
+    fetchMock.mockImplementationOnce(async () => {
+      vi.advanceTimersByTime(SSR_BACKEND_FETCH_TIMEOUT_MS);
+      return Response.json({ errors: [{ message: 'Unknown argument "wallUuid"' }] });
+    });
+    await expect(resolveBoardBySlug(publicBoard.slug, privateBoard.uuid)).rejects.toMatchObject({
+      name: 'TimeoutError',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('logs the request and attempt ids without the viewer, board or capability on timeout', async () => {
@@ -369,19 +383,22 @@ describe('resolveBoardBySlug', () => {
   // accepts the socket and never answers is otherwise not a failure at all —
   // it is a `/b/{slug}` render that never finishes.
   it('bounds both the anonymous and the authenticated read with the SSR deadline', async () => {
-    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
+    vi.useFakeTimers();
     getServerAuthTokenMock.mockResolvedValueOnce(undefined).mockResolvedValueOnce('signed-session-token');
     fetchMock.mockResolvedValueOnce(graphQlResponse(publicBoard)).mockResolvedValueOnce(graphQlResponse(privateBoard));
 
     await resolveBoardBySlug(publicBoard.slug);
+    vi.advanceTimersByTime(SSR_BACKEND_FETCH_TIMEOUT_MS - 1);
     await resolveBoardBySlug(privateBoard.slug);
 
-    expect(timeoutSpy.mock.calls).toEqual([[SSR_BACKEND_FETCH_TIMEOUT_MS], [SSR_BACKEND_FETCH_TIMEOUT_MS]]);
-    const [, anonymousRequest] = fetchMock.mock.calls[0];
-    const [, authenticatedRequest] = fetchMock.mock.calls[1];
-    expect(anonymousRequest?.signal).toBe(timeoutSpy.mock.results[0].value);
-    expect(authenticatedRequest?.signal).toBe(timeoutSpy.mock.results[1].value);
-    timeoutSpy.mockRestore();
+    const anonymous = fetchMock.mock.calls[0][1]?.signal;
+    const authenticated = fetchMock.mock.calls[1][1]?.signal;
+    expect(anonymous?.aborted).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(anonymous?.reason).toMatchObject({ name: 'TimeoutError' });
+    expect(authenticated?.aborted).toBe(false);
+    vi.advanceTimersByTime(SSR_BACKEND_FETCH_TIMEOUT_MS - 1);
+    expect(authenticated?.reason).toMatchObject({ name: 'TimeoutError' });
   });
 
   it('throws instead of returning null when the deadline fires', async () => {

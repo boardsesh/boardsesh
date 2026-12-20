@@ -288,6 +288,20 @@ procedure for the last known good image. Confirm real climb HTML returns 200,
 the missing-climb probe returns 404 with CDN no-store, and admissions increase
 on the replacement. Watch pressure and 503 counts for 24 hours.
 
+For the 20 December recurrence, check named-board traffic separately. A
+request to `/b/<slug>/<angle>/view/<climb>` resolves the board before fetching
+the climb. The page and its metadata share a three-second lookup deadline
+keyed by the request headers. In Node 22, caching an `AbortSignal.timeout()`
+here kept completed responses alive after expiry. Node's finalization registry
+held the timer, its async context held Next's request store and headers, and
+the headers kept the cached signal reachable. The shared deadline now uses
+an `AbortController` and an unref'd timer that releases the context on expiry.
+Keep the real Next request-store test in `board-slug-utils.test.ts`
+when changing this code. The standard soak below generates only catalogue
+URLs and skips board lookup. For a production check, compare heap lows and
+admission counts on one replica across several thousand successful named-board
+requests. A healthy replacement can serve these pages before the leak builds up.
+
 The isolated production soak uses an already-built standalone artifact and the
 seeded local database/backend. Build the artifact with the CI Docker web context;
 do not run `vp run build` against a developer's active Next cache. Export at least
